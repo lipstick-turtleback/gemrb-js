@@ -1712,3 +1712,14 @@ CreateDerivedStatsBG (BG turn/backstab/monk/lay-on-hands), CreateDerivedStatsIWD
 edition turn/backstab). CREVersion/IE_*/class2kits/turnLevelOffset used with cites. Full
 suite (3195) + lint + web build stay green. Actor.cpp portPercent stays 99. Running
 totals: 421 mechanical ports, 12 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 706: bulk mechanical translation — Actor (batch 23, HoF/HP/useitem)
+
+Continued the Actor bulk translation (owner strategy). **3 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): CreateDerivedStats (level-derived stats + HoF upgrade for BG/IWD2),
+RefreshHP (CON HP bonus per level with dual-class handling), UseItem (use quick item on
+a target with weapon attack-effect delivery). MC_HOF_UPGRADED/MC_WAS_*/SPECF_DRIVEN/
+FX_DURATION constants used with cites. Full suite (3195) + lint + web build stay green.
+Actor.cpp portPercent stays 99. Running totals: 424 mechanical ports, 9 untouched stubs
+(all in Actor.js).

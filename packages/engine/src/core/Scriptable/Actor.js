@@ -3449,9 +3449,54 @@ export class Actor extends Movable {
 		return newActor;
 	}
 
-	/** CreateDerivedStats (Actor.cpp) — STUB, not yet ported. */
+	/** CreateDerivedStats (Actor.cpp:10586–10647) — mechanical port, unverified (level-derived stats + HoF). */
 	createDerivedStats() {
-		console.warn("not implemented: Actor.CreateDerivedStats");
+		console.warn("unverified, mechanically translated: Actor.CreateDerivedStats");
+		this.resetMC();
+		if (this.third) this.createDerivedStatsIWD2();
+		else this.createDerivedStatsBG();
+		// check for HoF upgrade
+		const game = this.services.game;
+		if (
+			!this.InParty &&
+			game?.hofMode &&
+			!(this.BaseStats[IE.IE_MC_FLAGS] & (IE.MC_HOF_UPGRADED | IE.MC_NO_NIGHTMARE_MODS))
+		) {
+			this.BaseStats[IE.IE_MC_FLAGS] |= IE.MC_HOF_UPGRADED;
+			// our summons get less of an hp boost
+			if (this.BaseStats[IE.IE_EA] <= IE.EA_CONTROLLABLE) {
+				this.BaseStats[IE.IE_MAXHITPOINTS] = 2 * this.BaseStats[IE.IE_MAXHITPOINTS] + 20;
+				this.BaseStats[IE.IE_HITPOINTS] = 2 * this.BaseStats[IE.IE_HITPOINTS] + 20;
+			} else {
+				this.BaseStats[IE.IE_MAXHITPOINTS] = 3 * this.BaseStats[IE.IE_MAXHITPOINTS] + 80;
+				this.BaseStats[IE.IE_HITPOINTS] = 3 * this.BaseStats[IE.IE_HITPOINTS] + 80;
+			}
+			if (this.third) {
+				this.BaseStats[IE.IE_CR] += 10;
+				this.BaseStats[IE.IE_STR] += 10;
+				this.BaseStats[IE.IE_DEX] += 10;
+				this.BaseStats[IE.IE_CON] += 10;
+				this.BaseStats[IE.IE_INT] += 10;
+				this.BaseStats[IE.IE_WIS] += 10;
+				this.BaseStats[IE.IE_CHR] += 10;
+				for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+					const level = this.getClassLevel(i);
+					if (!level) continue;
+					this.BaseStats[(this.services.levelslotsiwd2 ?? [])[i]] += 12;
+				}
+				this.BaseStats[IE.IE_SPECFLAGS] |= IE.SPECF_DRIVEN;
+			} else {
+				this.BaseStats[IE.IE_NUMBEROFATTACKS] += 2; // 1 more APR
+				this.toHit?.HandleFxBonus?.(5, true);
+				if (this.BaseStats[IE.IE_XPVALUE])
+					this.BaseStats[IE.IE_XPVALUE] = 2 * this.BaseStats[IE.IE_XPVALUE] + 1000;
+				if (this.BaseStats[IE.IE_GOLD]) this.BaseStats[IE.IE_GOLD] += 75;
+				if (this.BaseStats[IE.IE_LEVEL]) this.BaseStats[IE.IE_LEVEL] += 12;
+				if (this.BaseStats[IE.IE_LEVEL2]) this.BaseStats[IE.IE_LEVEL2] += 12;
+				if (this.BaseStats[IE.IE_LEVEL3]) this.BaseStats[IE.IE_LEVEL3] += 12;
+				for (const savingThrow of this.services.savingThrows ?? []) this.BaseStats[savingThrow]--;
+			}
+		}
 	}
 
 	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — mechanical port, unverified (BG turn/backstab/monk/lay). */
@@ -5616,9 +5661,82 @@ export class Actor extends Movable {
 		return handle.getLengthMs?.() ?? 0;
 	}
 
-	/** RefreshHP (Actor.cpp) — STUB, not yet ported. */
+	/** RefreshHP (Actor.cpp:2921–2998) — mechanical port, unverified (CON HP bonus per level, dual-class). */
 	refreshHP() {
-		console.warn("not implemented: Actor.RefreshHP");
+		console.warn("unverified, mechanically translated: Actor.RefreshHP");
+		// calculate the hp bonus for each level (single/dual/multi class rules per upstream)
+		let bonus;
+		let bonlevel = this.getXPLevel(true);
+		const bonindex = this.BaseStats[IE.IE_CLASS] - 1;
+		const maxLevelForHpRoll = this.services.maxLevelForHpRoll ?? [];
+		// we must limit the levels to the max allowable
+		if (!this.third && bonlevel > (maxLevelForHpRoll[bonindex] ?? 0))
+			bonlevel = maxLevelForHpRoll[bonindex] ?? 0;
+		if (this.isDualClassed()) {
+			let oldbonus = 0;
+			// just the old constitution bonus
+			let oldlevel = this.isDualSwap?.()
+				? this.BaseStats[IE.IE_LEVEL]
+				: this.BaseStats[IE.IE_LEVEL2];
+			bonlevel = this.isDualSwap?.() ? this.BaseStats[IE.IE_LEVEL2] : this.BaseStats[IE.IE_LEVEL];
+			oldlevel =
+				oldlevel > (maxLevelForHpRoll[bonindex] ?? 0)
+					? (maxLevelForHpRoll[bonindex] ?? 0)
+					: oldlevel;
+			// give the bonus only for the levels where there were actually rolls
+			if (oldlevel === (maxLevelForHpRoll[bonindex] ?? 0)) {
+				bonlevel = 0;
+			} else {
+				bonlevel -= oldlevel; // the actual number of "rolling" levels for the new bonus
+				if (bonlevel + oldlevel > (maxLevelForHpRoll[bonindex] ?? 0))
+					bonlevel = (maxLevelForHpRoll[bonindex] ?? 0) - oldlevel;
+			}
+			if (bonlevel < 0) bonlevel = 0;
+			if (this.Modified[IE.IE_MC_FLAGS] & (IE.MC_WAS_FIGHTER | IE.MC_WAS_RANGER)) {
+				oldbonus =
+					this.services.getConstitutionBonus?.(
+						this.services.statConHpWarrior,
+						this.Modified[IE.IE_CON],
+					) ?? 0;
+			} else {
+				oldbonus =
+					this.services.getConstitutionBonus?.(
+						this.services.statConHpNormal,
+						this.Modified[IE.IE_CON],
+					) ?? 0;
+			}
+			bonus = oldbonus * oldlevel;
+			// but if the class is already reactivated ...
+			if (!this.isDualInactive?.()) {
+				// add in the bonus for the levels of the new class (no warrior-to-warrior duals)
+				if (this.Modified[IE.IE_MC_FLAGS] & (IE.MC_WAS_FIGHTER | IE.MC_WAS_RANGER)) {
+					bonus +=
+						bonlevel *
+						(this.services.getConstitutionBonus?.(
+							this.services.statConHpNormal,
+							this.Modified[IE.IE_CON],
+						) ?? 0);
+				} else {
+					bonus += this.getHpAdjustment(bonlevel);
+				}
+			}
+		} else {
+			bonus = this.getHpAdjustment(bonlevel);
+		}
+		if (bonus < 0 && this.Modified[IE.IE_MAXHITPOINTS] + bonus <= 0)
+			bonus = 1 - this.Modified[IE.IE_MAXHITPOINTS];
+		// we still apply the maximum bonus to dead characters, but don't apply to current HP
+		this.Modified[IE.IE_MAXHITPOINTS] += bonus;
+		// temporary con bonuses also modify current HP; this can kill! (EE behavior)
+		// but skip on game load, while old bonuses are still re-applied
+		if (
+			!(this.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD) &&
+			this.Timers.checkHP !== 2 &&
+			bonus !== this.Timers.lastConBonus
+		) {
+			this.setBaseHP(this.BaseStats[IE.IE_HITPOINTS] + bonus - (this.Timers.lastConBonus ?? 0));
+		}
+		this.Timers.lastConBonus = bonus;
 	}
 
 	/** RefreshPCStats (Actor.cpp) — STUB, not yet ported. */
@@ -6959,10 +7077,106 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.UpdateModalState");
 	}
 
-	/** UseItem (Actor.cpp) — STUB, not yet ported. */
+	/** UseItem (Actor.cpp:9819–9922) — mechanical port, unverified (use quick item on a target). */
 	useItem(slot, header, target, flags, damage) {
-		console.warn("not implemented: Actor.UseItem");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.UseItem");
+		const tar = target?.type === 0 /* ST_ACTOR */ ? target : null;
+		if (!tar) return this.useItemPoint(slot, header, target.Pos, flags);
+		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
+		if (this.immobile()) return false;
+		// only one potion per round; skip for our internal attack projectile
+		if (!(flags & this.services.uiNoAura) && this.auraPolluted?.()) return false;
+		const item = this.inventory.getSlotItem(slot);
+		if (!item) return false;
+		const itemRef = item.ItemResRef;
+		const itm = this.services.gameData?.getItem(itemRef);
+		if (!itm) return false; // quick item slot contains invalid item resref
+		if (!this.tryUsingMagicDevice(itm, header)) {
+			this.chargeItem(
+				slot,
+				header,
+				item,
+				itm,
+				flags & this.services.uiSilent,
+				!(flags & this.services.uiNoCharge),
+			);
+			this.AuraCooldown = this.services.attackRoundSize ?? 6;
+			return false;
+		}
+		// item is depleted for today
+		if (itm.useCharge?.(item.Usages, header, false) === 1 /* CHG_DAY */) return false;
+		const pro = itm.getProjectile?.(this, header, target.Pos, slot, flags & this.services.uiMiss);
+		// ChargeItem can break the item, now invalidating everything, so look things up in advance
+		let weaponTypeIdx = 0;
+		const ranged = header === -2;
+		let projectileAnim = 0;
+		if (header < 0 && !(flags & this.services.uiMiss)) {
+			// using a weapon
+			const which = itm.getWeaponHeader?.(ranged);
+			if (!which) return false;
+			weaponTypeIdx = which.DamageType;
+			projectileAnim = which.ProjectileAnimation;
+		}
+		this.chargeItem(
+			slot,
+			header,
+			item,
+			itm,
+			flags & this.services.uiSilent,
+			!(flags & this.services.uiNoCharge),
+		);
+		if (!(flags & this.services.uiNoAura)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		this.resetCommentTime();
+		if (!pro) return false;
+		pro.setCaster?.(
+			this.getGlobalID(),
+			this.services.gameData?.getMiscRule?.("ITEM_CASTERLEVEL") ?? 0,
+		);
+		pro.SFlags &= ~1; // PSF_FLYING
+		if (flags & this.services.uiFake) {
+			return true;
+		} else if (header < 0 && !(flags & this.services.uiMiss)) {
+			// using a weapon
+			const AttackEffect = this.fxqueue.createEffect?.(
+				this.services.fxDamageRef,
+				damage,
+				this.convertDamageType(weaponTypeIdx) << 16,
+				FX_DURATION.INSTANT_LIMITED,
+			);
+			if (AttackEffect) {
+				AttackEffect.Projectile = projectileAnim;
+				AttackEffect.Target = this.services.fxTargetPreset;
+				AttackEffect.Parameter3 = 1;
+				AttackEffect.SourceType = 1;
+				AttackEffect.SourceRef = itemRef;
+				AttackEffect.CasterID = this.getGlobalID();
+				AttackEffect.VariableName = this.getScriptName();
+				AttackEffect.IsVariable = this.svc().pstflags
+					? this.getCriticalType()
+					: flags & this.services.uiCritical;
+				pro.getEffects?.().addEffect?.(AttackEffect, true);
+			}
+			if (ranged) {
+				this.fxqueue.addWeaponEffects?.(pro.getEffects?.(), this.services.fxRangedRef);
+			} else {
+				// EEs add a single bit to fx_melee for only applying with monk fists
+				const param2 =
+					this.inventory.fistsEquipped() && (this.services.getMonkLevel?.(this) ?? 0) ? 4 : 0;
+				this.fxqueue.addWeaponEffects?.(pro.getEffects?.(), this.services.fxMeleeRef, param2);
+				// ignore timestop
+				pro.travelData.flags |= 1; // TravelData::PTF_TIMELESS
+			}
+			this.attackProjectile = pro;
+			// check if critical hit needs a screenshake
+			const pm = this.InParty || (target.type === 0 /* ST_ACTOR */ && target.InParty);
+			if (flags & this.services.uiCritical && this.svc().critHitShake && pm)
+				this.attackProjectile.Shake = 10;
+		} else {
+			// launch it now as we are not attacking
+			this.setOrientation?.(this.Pos, target.Pos, false);
+			this.getCurrentArea()?.addProjectile?.(pro, this.Pos, tar.getGlobalID(), false);
+		}
+		return true;
 	}
 
 	/** UseItemPoint (Actor.cpp:9488–9537) — mechanical port, unverified (use quick item at a point). */
