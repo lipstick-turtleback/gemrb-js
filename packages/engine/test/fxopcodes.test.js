@@ -4594,3 +4594,65 @@ test("Timestop/Disintegrate/Farsee (FXOpcodes.cpp:6439,6899,6919)", () => {
 	D("Farsee").fn(f, f, fx({ Parameter2: 0, Pos: { x: 1, y: 2 } }));
 	assert.deepEqual(explored, [25, 0]);
 });
+
+// ── turn-undead/protection-spell/remove-by-resource (round 630) ─────────────
+
+test("TurnUndead/Protection:Spell2/SpellDec/RemoveEffectsByResource (FXOpcodes.cpp)", async () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// TurnUndead: no-turnable veto
+	const nt = wiredActor(reg, {}, { [IE.IE_NOTURNABLE]: 1 });
+	assert.equal(D("TurnUndead").fn(nt, nt, fx({ Parameter1: 5 })), FX_RESULT.NOT_APPLIED);
+	// TurnUndead: self veto
+	const self = wiredActor(reg);
+	assert.equal(D("TurnUndead").fn(self, self, fx({ Parameter1: 5 })), FX_RESULT.NOT_APPLIED);
+	// TurnUndead: Parameter1 → turn
+	const owner = wiredActor(reg);
+	const tgt = wiredActor(reg);
+	const turns = [];
+	tgt.turn = (o, lvl) => turns.push(lvl);
+	D("TurnUndead").fn(owner, tgt, fx({ Parameter1: 7 }));
+	assert.deepEqual(turns, [7]);
+	// Protection:SpellDec: zero → NOT_APPLIED
+	assert.equal(D("Protection:SpellDec").fn(tgt, tgt, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	// Protection:SpellDec: resource mismatch → immunity (clamps) + APPLIED
+	const p = wiredActor(reg);
+	assert.equal(
+		D("Protection:SpellDec").fn(p, p, fx({ Parameter1: 2, Resource: "A", SourceRef: "B" })),
+		FX_RESULT.APPLIED,
+	);
+	// Protection:SpellDec: match → ABORT
+	assert.equal(
+		D("Protection:SpellDec").fn(p, p, fx({ Parameter1: 2, Resource: "A", SourceRef: "A" })),
+		FX_RESULT.ABORT,
+	);
+	// Protection:Spell2: targeting fail → NOT_APPLIED
+	const q = wiredActor(reg);
+	q.fxqueue = { checkIWDTargeting: () => false };
+	assert.equal(D("Protection:Spell2").fn(owner, q, fx({})), FX_RESULT.NOT_APPLIED);
+	// Protection:Spell2: targeting ok + match → ABORT
+	q.fxqueue = { checkIWDTargeting: () => true };
+	assert.equal(
+		D("Protection:Spell2").fn(owner, q, fx({ Resource: "A", SourceRef: "A" })),
+		FX_RESULT.ABORT,
+	);
+	// RemoveEffectsByResource: removeAllEffectsByResource by source
+	const { EffectQueue, Effect, FX_DURATION } = await import("../src/index.js");
+	const eq = new EffectQueue({ resolveEffect: () => -1 });
+	const e1 = Object.assign(new Effect(), {
+		SourceRef: "SPWI1",
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		Opcode: 1,
+	});
+	const e2 = Object.assign(new Effect(), {
+		SourceRef: "SPWI2",
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		Opcode: 1,
+	});
+	eq.addEffect(e1);
+	eq.addEffect(e2);
+	eq.removeAllEffectsByResource("SPWI1", 12 /* MAX_TIMING_MODE, mode 0 = all */);
+	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "matching source removed");
+	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "other source kept");
+});

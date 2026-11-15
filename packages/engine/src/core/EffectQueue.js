@@ -145,7 +145,7 @@ export const EFFECT_FLAGS = Object.freeze({
 // --- timing classification (EffectQueue.cpp:267–305) ---
 export const TimingType = Object.freeze({ Invalid: -1, Permanent: 0, Delayed: 1, Duration: 2 });
 
-const MAX_TIMING_MODE = FX_DURATION.JUST_EXPIRED + 1; // 12
+export const MAX_TIMING_MODE = FX_DURATION.JUST_EXPIRED + 1; // 12
 const fx_prepared = [
 	TimingType.Duration,
 	TimingType.Permanent,
@@ -756,6 +756,30 @@ export class EffectQueue {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
+	/**
+	 * RemoveAllEffects(resource, timing) (EffectQueue.cpp:1473–1511) — by source
+	 * resource; a sane timing matches as-is, otherwise timing-MAX is a mode
+	 * (1 equipping-only, 2 timed-only, 0/other all).
+	 */
+	removeAllEffectsByResource(removed, timing) {
+		for (const fx of this.effects) {
+			if (timing < MAX_TIMING_MODE) {
+				if (fx.TimingMode !== timing) continue;
+			} else {
+				const mode = timing - MAX_TIMING_MODE;
+				if (mode === 1 && fx.TimingMode !== FX_DURATION.INSTANT_WHILE_EQUIPPED) continue;
+				if (
+					mode === 2 &&
+					(fx.TimingMode === FX_DURATION.INSTANT_WHILE_EQUIPPED ||
+						fx.TimingMode === FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES)
+				)
+					continue;
+			}
+			if (removed !== fx.SourceRef) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
 	}

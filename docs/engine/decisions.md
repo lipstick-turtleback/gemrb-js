@@ -2925,3 +2925,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   converting to a Death opcode with Parameter2 0x200), and Farsee (0xef, visual-
   range map-chunk reveal with the party EF_SHOWMAP=2 window branch and the
   unexplored-point guard) — 1 more test group. FXOpcodes.cpp 292/377 (77%).
+
+## 2026-11-15 — round 630: turn-undead/protection-spell/remove-by-resource (Batch 254)
+
+- Ported EffectQueue.removeAllEffectsByResource (the RemoveAllEffects(resource,
+  timing) overload, EffectQueue.cpp:1473 — sane timing matches as-is, else
+  timing-MAX is a mode: 1 equipping-only, 2 timed-only, 0 all) and exported
+  MAX_TIMING_MODE; plus 4 opcodes: TurnUndead (0x6e, no-turnable/self veto +
+  Parameter1 or owner turn-level), Protection:Spell2 (0xce, IWD targeting +
+  first-apply ABORT), Protection:SpellDec (the fictional decrementing resource
+  immunity), RemoveEffectsByResource (0x141) — 1 more test group. FXOpcodes.cpp
+  296/377 (78%).

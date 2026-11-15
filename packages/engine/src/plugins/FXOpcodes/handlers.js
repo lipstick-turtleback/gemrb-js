@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 77% (partial)
+// Readiness: 78% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,7 +24,15 @@
 
 import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
-import { BNC, EFFECT_FLAGS, FX_RESULT, IMM, matchIds, RL } from "../../core/EffectQueue.js";
+import {
+	BNC,
+	EFFECT_FLAGS,
+	FX_RESULT,
+	IMM,
+	MAX_TIMING_MODE,
+	matchIds,
+	RL,
+} from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
@@ -3219,6 +3227,50 @@ function fxFarsee(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_turn_undead (op 0x6e, FXOpcodes.cpp:3683) — no-turnable / self veto; the
+// turn level is Parameter1 or the owner's turn-undead level.
+function fxTurnUndead(owner, target, fx) {
+	if (target.getStat(IE.IE_NOTURNABLE) || owner === target) return FX_RESULT.NOT_APPLIED;
+	if (fx.Parameter1) {
+		target.turn?.(owner, fx.Parameter1);
+	} else {
+		if (owner?.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
+		target.turn?.(owner, owner.getStat(IE.IE_TURNUNDEADLEVEL));
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_resist_spell2 (op 0xce "Protection:Spell2", FXOpcodes.cpp:5901) — IWD
+// targeting; stops the spell on first apply when the resource matches.
+function fxResistSpell2(owner, target, fx, ctx) {
+	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.Resource !== fx.SourceRef || ctx.useAsLibrary) return FX_RESULT.APPLIED;
+	return FX_RESULT.ABORT;
+}
+
+// fx_resist_spell_dec (op 0x?? "Protection:SpellDec", FXOpcodes.cpp:5916) — a
+// fictional opcode (not in the original engine); decrementing resource immunity.
+function fxResistSpellDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.Resource !== fx.SourceRef) {
+		STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.RESOURCE_DEC);
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.ABORT;
+}
+
+// fx_remove_effects (op 0x141 "RemoveEffectsByResource", FXOpcodes.cpp:8197) —
+// remove by source resource with the timing-mode parameter.
+function fxRemoveEffects(_o, target, fx) {
+	target.fxqueue.removeAllEffectsByResource(fx.Resource, MAX_TIMING_MODE + fx.Parameter2);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3826,6 +3878,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Timestop", wrap(fxTimestop), 0),
 		makeEffectDesc("Disintegrate", wrap(fxDisintegrate), 0),
 		makeEffectDesc("Farsee", wrap(fxFarsee), 0),
+		makeEffectDesc("TurnUndead", wrap(fxTurnUndead), 0),
+		makeEffectDesc("Protection:Spell2", wrap(fxResistSpell2), 0),
+		makeEffectDesc("Protection:SpellDec", wrap(fxResistSpellDec), 0),
+		makeEffectDesc("RemoveEffectsByResource", wrap(fxRemoveEffects), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
