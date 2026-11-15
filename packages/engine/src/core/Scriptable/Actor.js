@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 87% (partial) / 68% (partial)
+// Readiness: 88% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2714,9 +2714,16 @@ export class Actor extends Movable {
 		return `Actor ${this.getScriptName()}`;
 	}
 
-	/** AddAnimation (Actor.cpp) — STUB, not yet ported. */
+	/** AddAnimation (Actor.cpp:2320–2337) — mechanical port, unverified (scripted animation overlay). */
 	addAnimation(resource, gradient, height, flags) {
-		console.warn("not implemented: Actor.AddAnimation");
+		console.warn("unverified, mechanically translated: Actor.AddAnimation");
+		const sca = this.services.gameData?.getScriptedAnimation?.(resource, false);
+		if (!sca) return;
+		sca.ZOffset = height;
+		if (flags & 1 /* AA_PLAYONCE */) sca.playOnce?.();
+		if (flags & 2 /* AA_BLEND */) sca.setBlend?.(); // pst anims need this?
+		if (gradient !== -1) sca.setPalette?.(gradient, 4);
+		this.addVVCell(sca);
 	}
 
 	/** AddEffects (Actor.cpp) — STUB, not yet ported. */
@@ -2835,10 +2842,13 @@ export class Actor extends Movable {
 		return apr * 2;
 	}
 
-	/** CalculateSpeed (Actor.cpp) — STUB, not yet ported. */
+	/** CalculateSpeed (Actor.cpp:5333–5340) — mechanical port, unverified (INI vs rate dispatch). */
 	calculateSpeed(feedback) {
-		console.warn("not implemented: Actor.CalculateSpeed");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.CalculateSpeed");
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
+			return this.calculateSpeedFromINI(feedback);
+		}
+		return this.calculateSpeedFromRate(feedback);
 	}
 
 	/** CalculateSpeedFromINI (Actor.cpp) — STUB, not yet ported. */
@@ -2847,9 +2857,17 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** CalculateSpeedFromRate (Actor.cpp) — STUB, not yet ported. */
+	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — mechanical port, unverified (movement rate / encumbrance). */
 	calculateSpeedFromRate(feedback) {
-		console.warn("not implemented: Actor.CalculateSpeedFromRate");
+		console.warn("unverified, mechanically translated: Actor.CalculateSpeedFromRate");
+		let movementRate = this.getStat(IE.IE_MOVEMENTRATE);
+		const encumbranceFactor = this.getEncumbranceFactor(feedback);
+		if (this.BaseStats[IE.IE_EA] > IE.EA_GOODCUTOFF && !this.third) {
+			// cheating bastards (drow in ar2401 for example) — no encumbrance slowdown
+		} else {
+			movementRate = Math.floor(movementRate / encumbranceFactor);
+		}
+		if (movementRate) return Math.floor(1500 / movementRate);
 		return 0;
 	}
 
@@ -2863,9 +2881,24 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.ChargeItem");
 	}
 
-	/** CheckCleave (Actor.cpp) — STUB, not yet ported. */
+	/** CheckCleave (Actor.cpp:4223–4238) — mechanical port, unverified (IWD2 cleave feat). */
 	checkCleave() {
-		console.warn("not implemented: Actor.CheckCleave");
+		console.warn("unverified, mechanically translated: Actor.CheckCleave");
+		let cleave = this.getFeat(Feat.Cleave);
+		// feat level 1 only enables one cleave per round
+		if (cleave === 1 && this.fxqueue.hasEffect?.(this.services.fxCleaveRef)) cleave = 0;
+		if (cleave) {
+			const fx = this.fxqueue.createEffect?.(
+				this.services.fxCleaveRef,
+				(this.attackcount ?? 0) + 1,
+				0,
+				FX_DURATION.INSTANT_LIMITED,
+			);
+			if (fx) {
+				fx.Duration = this.services.roundSec ?? 6;
+				this.services.applyEffect?.(fx, this, this);
+			}
+		}
 	}
 
 	/** CheckOnDeath (Actor.cpp) — STUB, not yet ported. */
@@ -2909,10 +2942,13 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.CommandActor");
 	}
 
-	/** CopyPortrait (Actor.cpp) — STUB, not yet ported. */
+	/** CopyPortrait (Actor.cpp:6478–6485) — mechanical port, unverified. */
 	copyPortrait(which) {
-		console.warn("not implemented: Actor.CopyPortrait");
-		return null;
+		console.warn("unverified, mechanically translated: Actor.CopyPortrait");
+		const portrait = which ? this.SmallPortrait : this.LargePortrait;
+		if (portrait === "none") return null; // skip our fallback
+		const im = this.services.gameData?.getResourceHolder?.(portrait, true);
+		return im?.getSprite2D?.() ?? null;
 	}
 
 	/** CopySelf (Actor.cpp) — STUB, not yet ported. */
@@ -2941,9 +2977,13 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.CreateStats");
 	}
 
-	/** DestroySelf (Actor.cpp) — STUB, not yet ported. */
+	/** DestroySelf (Actor.cpp:5778–5786) — mechanical port, unverified (cleanup flag + searchmap clear). */
 	destroySelf() {
-		console.warn("not implemented: Actor.DestroySelf");
+		console.warn("unverified, mechanically translated: Actor.DestroySelf");
+		this.InternalFlags |= IF.CLEANUP;
+		this.Timers.removalTime = 0;
+		// clear search map so that a new actor can immediately go there (via ChangeAnimationCore)
+		if (this.area) this.area.clearSearchMapFor(this);
 	}
 
 	/** Disabled (Actor.cpp:10245–10262) — mechanical port, unverified (item-use disable strref). */
@@ -2968,9 +3008,15 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.DisplayHeadHPRatio");
 	}
 
-	/** DisplayStringOrVerbalConstant (Actor.cpp) — STUB, not yet ported. */
+	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — mechanical port, unverified. */
 	displayStringOrVerbalConstant(str, vcStat, vcCount) {
-		console.warn("not implemented: Actor.DisplayStringOrVerbalConstant");
+		console.warn("unverified, mechanically translated: Actor.DisplayStringOrVerbalConstant");
+		const strref = this.services.getStringReference?.(str);
+		if (strref != null && strref !== -1) {
+			this.services.displayStringCore?.(this, strref, 1 | 4 /* DS_CONSOLE | DS_CIRCLE */);
+		} else {
+			this.verbalConstant(vcStat, vcCount);
+		}
 	}
 
 	/** Draw (Actor.cpp) — STUB, not yet ported. */
@@ -2983,9 +3029,12 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.DrawActorSprite");
 	}
 
-	/** DropItem (Actor.cpp) — STUB, not yet ported. */
-	dropItem(resref, flags) {
-		console.warn("not implemented: Actor.DropItem");
+	/** DropItem (Actor.cpp:5937–5948) — mechanical port, unverified (resref + slot overloads merged). */
+	dropItem(resrefOrSlot, flags) {
+		console.warn("unverified, mechanically translated: Actor.DropItem");
+		if (this.inventory.dropItemAtLocation(resrefOrSlot, flags, this.area, this.Pos)) {
+			this.reinitQuickSlots();
+		}
 	}
 
 	/** FindOverlay (Actor.cpp:9272–9278) — mechanical port, unverified (seven eyes overlay). */

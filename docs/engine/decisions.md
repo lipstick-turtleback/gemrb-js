@@ -1539,3 +1539,15 @@ song + turning-off message), SetModalSpell (bardsong fallback). Modal enum/Feat/
 HCStrings/EF_ACTION used with cites. Full suite (3195) + lint + web build stay green.
 Actor.cpp portPercent 86→87. Running totals: 347 mechanical ports, 86 untouched stubs
 (all in Actor.js).
+
+## 2026-11-15 — round 691: bulk mechanical translation — Actor (batch 8, anim/speed/misc)
+
+Continued the Actor bulk translation (owner strategy). **8 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): AddAnimation (scripted animation overlay + AA_PLAYONCE/AA_BLEND),
+CalculateSpeed (INI vs rate dispatch), CalculateSpeedFromRate (movement rate /
+encumbrance), CheckCleave (IWD2 cleave feat), DisplayStringOrVerbalConstant, DestroySelf
+(cleanup flag + searchmap clear), CopyPortrait, DropItem (resref + slot overloads
+merged). FX_DURATION/Feat/IF/DS_* constants used with cites. Full suite (3195) + lint +
+web build stay green. Actor.cpp portPercent 87→88. Running totals: 355 mechanical ports,
+78 untouched stubs (all in Actor.js).
