@@ -2165,3 +2165,13 @@ AF_BLOCKING|AF_ALIVE|AF_IWD2_OVERRIDE). Fixed an operator-precedence bug in the 
 check (grouped the || arms inside the && chain to match upstream). Verified no dupes/
 prefix-shadow (spell shortest first). Actions.cpp portPercent 44→45 (~229/511). Full suite
 (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 743: transcription push — ForceAttack/MoveGlobalObject (+3)
+
+Exposed generateActionDirect on the runtime (ScriptTables.js → textCompiler.generateActionDirect),
+unblocking ForceAttack. Transcribed +3 unchecked handlers: ForceAttack (NIDSpecial3 target-save
+via generateActionDirect for actors, BashDoor for doors/containers), MoveGlobalObject &
+MoveGlobalObjectOffScreen via the MoveGlobalObjectCore helper (getScriptableFromObject2 target,
+offscreen point, createMovementEffect/moveBetweenAreasCore + protagonist moveFamiliars).
+Verified no dupes/prefix-shadow (moveglobal shortest first). Actions.cpp portPercent 45→46
+(~232/511). Full suite (3195) + real-data + lint + web green.

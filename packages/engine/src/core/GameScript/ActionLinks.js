@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 45% (partial) / 91% (partial)
+// Readiness: 46% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -776,6 +776,28 @@ function spellPointCore(sender, action, flags, runtime) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
 	}
 	sender.releaseCurrentAction();
+}
+
+/** MoveGlobalObjectCore (GSUtils.cpp:2681–2707) — unverified, mechanically translated: */
+function moveGlobalObjectCore(sender, action, flags, runtime) {
+	const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+	if (!actor) return;
+	const to = runtime.matching.getScriptableFromObject2(sender, action);
+	if (!to) return;
+	const map = to.getCurrentArea();
+	if (!map) return;
+	let dest = to.Pos;
+	if (flags & CC.OFFSCREEN) {
+		dest = findOffScreenPoint(to, CC.OBJECT, 0, runtime);
+		if (dest.x === 0 && dest.y === 0) dest = findOffScreenPoint(to, CC.OBJECT, 1, runtime);
+	}
+	const game = runtime.matching.game;
+	if (actor.persistent() || !createMovementEffect(game, actor, map.getScriptRef(), dest, 0)) {
+		moveBetweenAreasCore(game, actor, map.getScriptRef(), dest, -1, true);
+		if (actor === game?.getPC(0, false)) {
+			game.moveFamiliars(map.getScriptRef(), dest, -1);
+		}
+	}
 }
 
 export const actionLinksBatch = [
@@ -2472,5 +2494,37 @@ export const actionLinksBatch = [
 		(sender, action, runtime) =>
 			spellPointCore(sender, action, SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	// ForceAttack (Actions.cpp:5318–5338) — unverified, mechanically translated:
+	[
+		"forceattack",
+		(sender, action, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (scr?.Type !== ST_ACTOR) return;
+			const tar = runtime.matching.getScriptableFromObject2(sender, action, GA.NO_DEAD);
+			if (!tar || (tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER))
+				return;
+			if (tar.Type === ST_ACTOR) {
+				// save the target object ID via the NIDSpecial3 gui action
+				if (runtime.gameControl) {
+					scr.addAction(runtime.generateActionDirect("NIDSpecial3()", tar), runtime);
+				}
+			} else {
+				scr.addAction(runtime.generateAction(`BashDoor(${tar.getScriptName()})`), runtime);
+			}
+		},
+		0,
+	],
+	// MoveGlobalObject (Actions.cpp:746–749) — unverified, mechanically translated:
+	[
+		"moveglobalobject",
+		(sender, action, runtime) => moveGlobalObjectCore(sender, action, 0, runtime),
+		0,
+	],
+	// MoveGlobalObjectOffScreen (Actions.cpp:751–754) — unverified, mechanically translated:
+	[
+		"moveglobalobjectoffscreen",
+		(sender, action, runtime) => moveGlobalObjectCore(sender, action, CC.OFFSCREEN, runtime),
+		0,
 	],
 ];

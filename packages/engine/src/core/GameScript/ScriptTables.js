@@ -291,6 +291,7 @@ export function initializeIEScript({
 	});
 	const runtime = new ScriptRuntime({
 		generateAction: (text) => textCompiler.generateAction(text),
+		generateActionDirect: (text, target) => textCompiler.generateActionDirect(text, target),
 		generateTrigger: (text) => textCompiler.generateTrigger(text),
 		...runtimeOptions,
 		hasFeature,
