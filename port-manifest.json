@@ -1668,10 +1668,10 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 630,
-			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + param ops + CheckIWDTargeting + HackColorEffects; remaining plugin-specific helpers later stages RemoveLevelEffects (EffectQueue.cpp:1603, dispel by power/school/sectype/dispellable/remove-first, r614). RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587, r626). RemoveAllEffects(resource,timing) overload (EffectQueue.cpp:1473, r630).",
+			"round": 651,
+			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + param ops + CheckIWDTargeting + HackColorEffects; remaining plugin-specific helpers later stages RemoveLevelEffects (EffectQueue.cpp:1603, dispel by power/school/sectype/dispellable/remove-first, r614). RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587, r626). RemoveAllEffects(resource,timing) overload (EffectQueue.cpp:1473, r630). HasEffectWithParamPair, RemoveAllEffectsWithParam1 and DecreaseParam3OfEffect (EffectQueue.cpp:1594,1813,1852,1876, r651).",
 			"purpose": "Effect dispatch, durations, resistance, and application order.",
-			"portPercent": 87
+			"portPercent": 88
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -6698,8 +6698,8 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 650,
-		"updated": "2026-11-14",
+		"round": 651,
+		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
 	"pending": [

@@ -910,3 +910,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the public entry point before committing the port. The proposed census
   distinguishes missing bodies, warning stubs, reviewed mappings and test
   evidence so a generated declaration cannot advance the completion count.
+
+## 2026-11-15 — round 651: EffectQueue parameter operations
+
+- Ported `HasEffectWithParamPair` and `RemoveAllEffectsWithParam1` through
+  the queue's existing opcode resolver and live-effect helpers
+  (`EffectQueue.cpp:1594–1598,1813–1820`). Ported both overloads of
+  `DecreaseParam3OfEffect` with queue-order absorption and the signed `int`
+  return (`EffectQueue.cpp:1850–1883`). Three headless tests exercise the
+  queue with a bound `OpcodeRegistry`.

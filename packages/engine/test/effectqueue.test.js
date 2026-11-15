@@ -16,12 +16,21 @@ import {
 	IE,
 	isLive,
 	isRemovable,
+	makeEffectDesc,
+	OpcodeRegistry,
 	Point,
 	TimingType,
 	triggeredEffect,
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
+
+function wardQueue() {
+	const registry = new OpcodeRegistry();
+	registry.registerOpcodes([makeEffectDesc("Ward", () => FX_RESULT.APPLIED)]);
+	registry.init({ 12: "Ward" });
+	return new EffectQueue({ resolveEffect: (ref) => registry.resolveEffect(ref) });
+}
 
 test("timing classification tables (EffectQueue.cpp:267–305)", () => {
 	assert.equal(delayType(FX_DURATION.INSTANT_LIMITED), TimingType.Duration);
@@ -98,6 +107,70 @@ test("CountEffects wildcards (EffectQueue.cpp:2211–2228)", () => {
 	assert.equal(q.countEffects(12, 1, 2), 1);
 	assert.equal(q.countEffects(12, 0xffffffff, 0xffffffff, "R1"), 2);
 	assert.equal(q.countEffects(12, 0xffffffff, 0xffffffff, "", "S1"), 2);
+});
+
+test("HasEffectWithParamPair resolves a reference and returns the first live match", () => {
+	const q = wardQueue();
+	q.addEffect(fx({ Opcode: 12, Parameter2: 7, TimingMode: FX_DURATION.JUST_EXPIRED }));
+	q.addEffect(fx({ Opcode: 12, Parameter1: 5, Parameter2: 8 }));
+	const first = fx({ Opcode: 12, Parameter1: 5, Parameter2: 7 });
+	const second = fx({ Opcode: 12, Parameter1: 6, Parameter2: 7 });
+	q.addEffect(first);
+	q.addEffect(second);
+	const ward = { name: "Ward", opcode: -1 };
+	assert.equal(q.hasEffectWithParamPair(ward, 0, 7), first);
+	assert.equal(ward.opcode, 12);
+	assert.equal(q.hasEffectWithParamPair(ward, 6, 7), second);
+	assert.equal(q.hasEffectWithParamPair(ward, 0, 0), null);
+	const unknown = { name: "Unknown", opcode: -1 };
+	assert.equal(q.hasEffectWithParamPair(unknown, 0, 7), null);
+	assert.equal(unknown.opcode, -2);
+});
+
+test("RemoveAllEffectsWithParam1 expires live matches even when Parameter1 is zero", () => {
+	const q = wardQueue();
+	const first = fx({ Opcode: 12, Parameter1: 0, Parameter2: 7 });
+	const second = fx({ Opcode: 12, Parameter1: 0, Parameter2: 8 });
+	const otherParam = fx({ Opcode: 12, Parameter1: 9, Parameter2: 0 });
+	const otherOpcode = fx({ Opcode: 17, Parameter1: 0 });
+	const delayed = fx({ Opcode: 12, Parameter1: 0, TimingMode: FX_DURATION.DELAY_LIMITED });
+	for (const effect of [first, second, otherParam, otherOpcode, delayed]) q.addEffect(effect);
+
+	q.removeAllEffectsWithParam1({ name: "Unknown", opcode: -1 }, 0);
+	assert.equal(first.TimingMode, FX_DURATION.INSTANT_LIMITED);
+	q.removeAllEffectsWithParam1({ name: "Ward", opcode: -1 }, 0);
+	assert.equal(first.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(second.TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(q.getEffectsCount(), 5);
+	assert.equal(otherParam.TimingMode, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(otherOpcode.TimingMode, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(delayed.TimingMode, FX_DURATION.DELAY_LIMITED);
+});
+
+test("DecreaseParam3OfEffect spends live ward charges in order and returns damage left", () => {
+	const q = wardQueue();
+	const expired = fx({
+		Opcode: 12,
+		Parameter2: 7,
+		Parameter3: 40,
+		TimingMode: FX_DURATION.JUST_EXPIRED,
+	});
+	const first = fx({ Opcode: 12, Parameter2: 7, Parameter3: 5 });
+	const wrongParam = fx({ Opcode: 12, Parameter2: 8, Parameter3: 40 });
+	const second = fx({ Opcode: 12, Parameter2: 7, Parameter3: 10 });
+	for (const effect of [expired, first, wrongParam, second]) q.addEffect(effect);
+
+	assert.equal(q.decreaseParam3OfEffect({ name: "Unknown", opcode: -1 }, 3, 7), 3);
+	assert.equal(q.decreaseParam3OfEffect(12, 2, 7), 0);
+	assert.equal(first.Parameter3, 3);
+	assert.equal(second.Parameter3, 10);
+	assert.equal(q.decreaseParam3OfEffect({ name: "Ward", opcode: -1 }, 16, 7), 3);
+	assert.equal(first.Parameter3, 0);
+	assert.equal(second.Parameter3, 0);
+	assert.equal(second.TimingMode, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(expired.Parameter3, 40);
+	assert.equal(wrongParam.Parameter3, 40);
+	assert.equal(q.decreaseParam3OfEffect(12, 0xffffffff, 7), -1, "signed int return");
 });
 
 test("removal marks JUST_EXPIRED + Cleanup sweeps (EffectQueue.cpp:1321,446)", () => {

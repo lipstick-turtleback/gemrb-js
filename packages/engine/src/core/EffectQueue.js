@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 87% (partial)
+// Readiness: 88% (partial) / 87% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -422,6 +422,13 @@ export class EffectQueue {
 		return null;
 	}
 
+	/** HasEffectWithParamPair (EffectQueue.cpp:1813–1820). */
+	hasEffectWithParamPair(effectReference, param1, param2) {
+		const opcode = this.svc().resolveEffect(effectReference);
+		if (opcode < 0) return null;
+		return this.hasOpcodeWithParamPair(opcode, param1, param2);
+	}
+
 	/** HasEffectWithResource (EffectQueue.cpp:2081). */
 	hasOpcodeWithResource(opcode, resource) {
 		for (const fx of this.effects) {
@@ -602,6 +609,25 @@ export class EffectQueue {
 			}
 		}
 		return found;
+	}
+
+	/** DecreaseParam3OfEffect (EffectQueue.cpp:1850–1883) — damage left after absorption. */
+	decreaseParam3OfEffect(effectReference, amount, param2) {
+		const opcode =
+			typeof effectReference === "number"
+				? effectReference
+				: this.svc().resolveEffect(effectReference);
+		let remaining = amount >>> 0;
+		if (opcode < 0) return remaining | 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode || !isLive(fx.TimingMode) || fx.Parameter2 !== param2) continue;
+			const available = fx.Parameter3 >>> 0;
+			const absorbed = Math.min(available, remaining);
+			fx.Parameter3 = available - absorbed;
+			remaining -= absorbed;
+			if (fx.Parameter3 !== 0) return 0;
+		}
+		return remaining | 0;
 	}
 
 	/** CheckIWDTargeting (EffectQueue.cpp:2380–2470) — spell-prot IDS targeting. */
@@ -839,6 +865,11 @@ export class EffectQueue {
 			} else if (fx.Parameter2 !== param) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
+	}
+
+	/** RemoveAllEffectsWithParam1 (EffectQueue.cpp:1594–1598). */
+	removeAllEffectsWithParam1(effectReference, param1) {
+		this.removeAllEffectsWithParam(this.svc().resolveEffect(effectReference), param1, true);
 	}
 
 	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587–1601). */
@@ -1380,21 +1411,9 @@ export class EffectQueue {
 		return 0;
 	}
 
-	/** DecreaseParam3OfEffect (EffectQueue.cpp) — STUB, not yet ported. */
-	decreaseParam3OfEffect(opcode, amount, param2) {
-		console.warn("not implemented: EffectQueue.DecreaseParam3OfEffect");
-		return 0;
-	}
-
 	/** GetNextEffect (EffectQueue.cpp) — STUB, not yet ported. */
 	getNextEffect(f) {
 		console.warn("not implemented: EffectQueue.GetNextEffect");
-		return null;
-	}
-
-	/** HasEffectWithParamPair (EffectQueue.cpp) — STUB, not yet ported. */
-	hasEffectWithParamPair(effectReference, param1, param2) {
-		console.warn("not implemented: EffectQueue.HasEffectWithParamPair");
 		return null;
 	}
 
@@ -1418,11 +1437,6 @@ export class EffectQueue {
 	/** RemoveAllDetrimentalEffects (EffectQueue.cpp) — STUB, not yet ported. */
 	removeAllDetrimentalEffects(opcode, current) {
 		console.warn("not implemented: EffectQueue.RemoveAllDetrimentalEffects");
-	}
-
-	/** RemoveAllEffectsWithParam1 (EffectQueue.cpp) — STUB, not yet ported. */
-	removeAllEffectsWithParam1(effectReference, param1) {
-		console.warn("not implemented: EffectQueue.RemoveAllEffectsWithParam1");
 	}
 
 	/** RemoveBonusMemorizations (EffectQueue.cpp) — STUB, not yet ported. */

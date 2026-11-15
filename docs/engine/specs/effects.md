@@ -151,10 +151,10 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
 - `DecreaseParam3OfEffect` spends `Parameter3` across live records matching
   the opcode and exact `Parameter2`, in queue order. Each match absorbs up to
   its stored amount and loses the same amount from `Parameter3`. The result
-  is the damage left after absorption. Depletion leaves the record in the
-  queue with `Parameter3` zero. The `EffectRef` overload returns the full
-  incoming amount when resolution fails (`EffectQueue.cpp:1850–1883`, PST
-  Cloak of Warding).
+  is the damage left after absorption, returned as a signed 32-bit `int`.
+  Depletion leaves the record in the queue with `Parameter3` zero. The
+  `EffectRef` overload skips absorption when resolution fails
+  (`EffectQueue.cpp:1850–1883`, PST Cloak of Warding).
 
 ### Saving throws (EffectQueue.cpp, around ApplyEffect:1127)
 
