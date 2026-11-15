@@ -67,3 +67,16 @@ Ported round 661 (Batch 284), pinned by `batch284-gamedata-itemsnd.test.js`:
 `itemuse.2da` into `{ stat, table, mcol, vcol, which }` usability rows (column 0 a
 stat name via `TranslateStat`), cached; `which` is clamped to 0/1 (1 = kit) "to
 avoid crashes". A missing table returns `[]` and sets the `_ignoreItemUse` latch.
+
+## GUI color palette (round 671, Batch 294)
+
+Pinned by `batch294-gamedata-colors.test.js`:
+
+- `PreloadColors` (`GameData.cpp:999–1008`) reads `colors.2da` into the
+  name → `Color` map; column 0 is the packed RGBA value (`r<<24 | g<<16 | b<<8 | a`,
+  decoded by the single-arg `Color` constructor). A missing table is a no-op.
+- `GetColor(row)` (`GameData.cpp:1010–1017`) returns the named color, defaulting
+  to `ColorRed` when absent (including before preload).
+- `ModifyColor(idx, newColor)` (`GameData.cpp:1019–1022`) overrides a GUI color by
+  index; the name comes from `DisplayMessage.GetColorName` (injected as the
+  `getColorName` service).

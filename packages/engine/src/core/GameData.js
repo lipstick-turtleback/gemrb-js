@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 60% (partial) / 58% (partial) / 33% (partial)
+// Readiness: 63% (partial) / 58% (partial) / 33% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,6 +24,7 @@ import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
 import { isStar } from "./ie_types.js";
+import { Color, ColorRed } from "./RGBAColor.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { Table } from "./Table.js";
 
@@ -113,6 +114,7 @@ export class GameData {
 		this.EffectCache = new Map();
 		this.tables = new Map();
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
+		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
 		this.SpecialSpells = [];
 		this.SurgeSpells = [];
@@ -758,10 +760,9 @@ export class GameData {
 		return null;
 	}
 
-	/** GetColor (GameData.cpp) — STUB, not yet ported. */
+	/** GetColor (GameData.cpp:1010–1017) — the named color, defaulting to red. */
 	getColor(row) {
-		console.warn("not implemented: GameData.GetColor");
-		return 0;
+		return this.colors.get(row) ?? ColorRed;
 	}
 
 	/** GetFactoryResource (GameData.cpp) — STUB, not yet ported. */
@@ -900,14 +901,26 @@ export class GameData {
 		return 0;
 	}
 
-	/** ModifyColor (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * ModifyColor (GameData.cpp:1019–1022) — override a GUI color by index; the
+	 * name comes from DisplayMessage.GetColorName (injected as getColorName).
+	 */
 	modifyColor(idx, newColor) {
-		console.warn("not implemented: GameData.ModifyColor");
+		const name = this.services.getColorName?.(idx) ?? "";
+		this.colors.set(name, newColor);
 	}
 
-	/** PreloadColors (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * PreloadColors (GameData.cpp:999–1008) — colors.2da into the name → Color
+	 * map (column 0 is the packed RGBA value).
+	 */
 	preloadColors() {
-		console.warn("not implemented: GameData.PreloadColors");
+		const colorTable = this.loadTable("colors", true);
+		if (!colorTable) return;
+		for (let r = 0; r < colorTable.getRowCount(); r++) {
+			const c = colorTable.queryFieldUnsigned(r, 0);
+			this.colors.set(colorTable.getRowName(r), new Color(c));
+		}
 	}
 
 	/**

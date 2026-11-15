@@ -1235,3 +1235,14 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   (`DisplayMessage.js:319` pattern) for the option; `hasInfra` was already a Game
   field (round 666) read by `PartyHasInfravision`.
 - Game.cpp portPercent 73 → 74 (stubs 19 → 18).
+
+## 2026-11-15 — round 671: GameData GUI color palette (Batch 294)
+
+- Ported the color trio: `PreloadColors` (`GameData.cpp:999–1008`, colors.2da into
+  a name → `Color` map, column 0 the packed RGBA decoded by the single-arg `Color`
+  constructor), `GetColor` (`:1010–1017`, named color defaulting to `ColorRed`)
+  and `ModifyColor` (`:1019–1022`, override by GUI index via the injected
+  `getColorName` service standing in for `DisplayMessage.GetColorName`). Added the
+  `colors` map field. Four headless tests (`batch294-gamedata-colors.test.js`) pin
+  them; law recorded in `specs/gamedata-tables.md`.
+- GameData.cpp portPercent 60 → 63 (stubs 11 → 8).
