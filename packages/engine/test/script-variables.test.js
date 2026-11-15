@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseIds } from "@grb/core";
 import { TF_NEGATE } from "../src/core/GameScript/ScriptFlags.js";
+import { variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
 import {
 	AreaMap,
 	Game,
@@ -252,4 +253,147 @@ test("the structural runtime applies the BG2 demo's authored AR0602 startup vari
 	sender.update();
 	assert.equal(sender.locals.find("NewGame")?.value, 1);
 	assert.equal(sender.ScriptTicks, 1);
+});
+
+// ── BitCheck/Global* combination triggers (round 563) ───────────────────────
+
+const vh = Object.fromEntries(variableTriggerLinks.map(([n, f]) => [n, f]));
+const vtrig = (o = {}) => ({
+	int0Parameter: 0,
+	int1Parameter: 0,
+	string0Parameter: "",
+	string1Parameter: "",
+	...o,
+});
+// A variables mock backed by a plain map; null = absent (the engine's veto).
+const vruntime = (map) => ({
+	variables: {
+		checkVariable: (_s, name) => (name in map ? map[name] : null),
+		setVariable: (_s, name, value) => {
+			map[name] = value;
+		},
+	},
+});
+
+test("BitCheck/BitCheckExact/BitGlobal/Xor (Triggers.cpp:507–530,615)", () => {
+	const r = vruntime({ flags: 0b1010 });
+	assert.equal(
+		vh.bitcheck(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1000 }), r),
+		1,
+	);
+	assert.equal(
+		vh.bitcheck(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b0100 }), r),
+		0,
+	);
+	assert.equal(
+		vh.globalband(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1010 }), r),
+		1,
+		"alias",
+	);
+	assert.equal(
+		vh.bitcheckexact(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1010 }), r),
+		1,
+	);
+	assert.equal(
+		vh.bitcheckexact(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1011 }), r),
+		0,
+	);
+	// absent variable → 0
+	assert.equal(vh.bitcheck(null, vtrig({ string0Parameter: "missing", int0Parameter: 1 }), r), 0);
+	// BitGlobal: OR (BitOp 2) then nonzero
+	assert.equal(
+		vh.bitglobal(
+			null,
+			vtrig({ string0Parameter: "flags", int0Parameter: 0b0101, int1Parameter: 2 }),
+			r,
+		),
+		1,
+	);
+	// AND (BitOp 1) to zero
+	assert.equal(
+		vh.bitglobal(
+			null,
+			vtrig({ string0Parameter: "flags", int0Parameter: 0b0101, int1Parameter: 1 }),
+			r,
+		),
+		0,
+	);
+	// Xor
+	assert.equal(
+		vh.xor(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1010 }), r),
+		0,
+		"xor self = 0",
+	);
+	assert.equal(vh.xor(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1111 }), r), 1);
+});
+
+test("GlobalOrGlobal/GlobalAndGlobal/GlobalBAndGlobal/Exact/GlobalBitGlobal (Triggers.cpp:542–606)", () => {
+	const r = vruntime({ a: 0b1100, b: 0b1010, zero: 0 });
+	assert.equal(
+		vh.globalorglobal(null, vtrig({ string0Parameter: "a", string1Parameter: "zero" }), r),
+		1,
+	);
+	assert.equal(
+		vh.globalorglobal(null, vtrig({ string0Parameter: "zero", string1Parameter: "b" }), r),
+		1,
+	);
+	assert.equal(
+		vh.globalorglobal(null, vtrig({ string0Parameter: "zero", string1Parameter: "zero" }), r),
+		0,
+	);
+	assert.equal(
+		vh.globalandglobal(null, vtrig({ string0Parameter: "a", string1Parameter: "b" }), r),
+		1,
+	);
+	assert.equal(
+		vh.globalandglobal(null, vtrig({ string0Parameter: "a", string1Parameter: "zero" }), r),
+		0,
+	);
+	// bitwise AND nonzero: a&b = 0b1000
+	assert.equal(
+		vh.globalbandglobal(null, vtrig({ string0Parameter: "a", string1Parameter: "b" }), r),
+		1,
+	);
+	assert.equal(
+		vh.globalbandglobal(null, vtrig({ string0Parameter: "a", string1Parameter: "zero" }), r),
+		0,
+	);
+	// exact: (a&b)==b ? 0b1000 != 0b1010 → 0; (a&b)==a? no. use b vs a&b
+	assert.equal(
+		vh.globalbandglobalexact(null, vtrig({ string0Parameter: "a", string1Parameter: "b" }), r),
+		0,
+	);
+	assert.equal(
+		vh.globalbandglobalexact(null, vtrig({ string0Parameter: "a", string1Parameter: "a" }), r),
+		1,
+	);
+	// GlobalBitGlobal: a OR b = 0b1110 nonzero
+	assert.equal(
+		vh.globalbitglobal(
+			null,
+			vtrig({ string0Parameter: "a", string1Parameter: "b", int1Parameter: 2 }),
+			r,
+		),
+		1,
+	);
+	// a AND (complement) → 0
+	assert.equal(
+		vh.globalbitglobal(
+			null,
+			vtrig({ string0Parameter: "a", string1Parameter: "a", int1Parameter: 1 }),
+			r,
+		),
+		1,
+		"a&a=a nonzero",
+	);
+});
+
+test("TriggerSetGlobal sets and returns 1 (Triggers.cpp:608–613)", () => {
+	const map = {};
+	const r = vruntime(map);
+	assert.equal(
+		vh.triggersetglobal(null, vtrig({ string0Parameter: "newvar", int0Parameter: 42 }), r),
+		1,
+	);
+	assert.equal(map.newvar, 42);
 });

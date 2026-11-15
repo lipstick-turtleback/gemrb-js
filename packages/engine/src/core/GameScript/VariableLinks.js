@@ -2,12 +2,12 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: BCS variable reads, writes, and comparisons.
-// Readiness: partial, unmeasured / 44% (partial)
+// Readiness: partial, unmeasured / 47% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { GFFlags } from "../globals.js";
+import { BitOp, GFFlags, setBits } from "../globals.js";
 import { AF_MERGESTRINGS, TF_MERGESTRINGS } from "./ScriptFlags.js";
 
 const equal = (a, b) => a === b;
@@ -180,4 +180,111 @@ export const variableTriggerLinks = [
 	], // Triggers.cpp:4881–4886
 	["timeractive", (sender, trigger) => sender.timerActive(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4072–4078
 	["timerexpired", (sender, trigger) => sender.timerExpired(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4064–4070
+	// BitCheck / GlobalBit combinations (Triggers.cpp:507–622). The valid flag
+	// is the engine's null-scope veto (checkVariable returns null when absent).
+	[
+		"bitcheck", // also "globalband" (GameScript.cpp:160 alias)
+		(sender, trigger, { variables }) => {
+			const value = variables.checkVariable(sender, trigger.string0Parameter, "");
+			return value !== null && value & trigger.int0Parameter ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"bitcheckexact",
+		(sender, trigger, { variables }) => {
+			const value = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (value === null) return 0;
+			const tmp = trigger.int0Parameter >>> 0;
+			return (value & tmp) === tmp ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"bitglobal",
+		(sender, trigger, { variables }) => {
+			let value = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (value === null) return 0;
+			const mod = setBits(value, trigger.int0Parameter, trigger.int1Parameter);
+			if (mod !== null) value = mod;
+			return value !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"globalorglobal",
+		(sender, trigger, { variables }) => {
+			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (v1 === null) return 0;
+			if (v1) return 1;
+			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
+			return v2 !== null && v2 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"globalandglobal",
+		(sender, trigger, { variables }) => {
+			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (v1 === null || !v1) return 0;
+			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
+			return v2 !== null && v2 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"globalbandglobal",
+		(sender, trigger, { variables }) => {
+			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (v1 === null) return 0;
+			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
+			return v2 !== null && (v1 & v2) !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"globalbandglobalexact",
+		(sender, trigger, { variables }) => {
+			const v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (v1 === null) return 0;
+			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
+			return v2 !== null && (v1 & v2) === v2 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"globalbitglobal",
+		(sender, trigger, { variables }) => {
+			let v1 = variables.checkVariable(sender, trigger.string0Parameter, "");
+			if (v1 === null) return 0;
+			const v2 = variables.checkVariable(sender, trigger.string1Parameter, "");
+			if (v2 === null) return 0;
+			const mod = setBits(v1, v2, trigger.int1Parameter);
+			if (mod !== null) v1 = mod;
+			return v1 !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
+	[
+		"triggersetglobal", // iwd2, never used (Triggers.cpp:608–613)
+		(sender, trigger, { variables }) => {
+			variables.setVariable(sender, trigger.string0Parameter, trigger.int0Parameter);
+			return 1;
+		},
+		0,
+	],
+	[
+		"xor",
+		(sender, trigger, { variables }) => {
+			const value = variables.checkVariable(sender, trigger.string0Parameter, "");
+			return value !== null && (value ^ trigger.int0Parameter) !== 0 ? 1 : 0;
+		},
+		TF_MERGESTRINGS,
+	],
 ];
+// "globalband" is an alias of BitCheck (GameScript.cpp:160).
+variableTriggerLinks.push([
+	"globalband",
+	variableTriggerLinks.find(([n]) => n === "bitcheck")[1],
+	TF_MERGESTRINGS,
+]);

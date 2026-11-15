@@ -2157,3 +2157,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   overload matches only against empty-resref spells, so it is 0 for a normal
   spellbook. Also fixed the test trig() helper to default resref0/1Parameter
   to "" (undefined !== "" had masked the numeric paths).
+
+## 2026-11-15 — round 563: BitCheck/Global* combination triggers (Batch 187)
+
+- Ported the variable-combination trigger family (Triggers.cpp:507–622) into
+  VariableLinks.js: BitCheck (+ the "globalband" alias, GameScript.cpp:160),
+  BitCheckExact, BitGlobal (HandleBitMod via setBits), GlobalOrGlobal,
+  GlobalAndGlobal, GlobalBAndGlobal, GlobalBAndGlobalExact, GlobalBitGlobal,
+  TriggerSetGlobal and Xor — 3 more test groups. The upstream `valid` out-flag
+  maps to the engine's null-scope veto (checkVariable returns null when the
+  variable is absent), consistent with the ported Global family. g/glt/ggt
+  were already wired (the earlier census miscounted them by function name).
+  Triggers.cpp 44% → 47%.
