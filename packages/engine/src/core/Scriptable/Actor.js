@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 90% (partial) / 68% (partial)
+// Readiness: 91% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2810,9 +2810,27 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** ApplyModal (Actor.cpp) — STUB, not yet ported. */
+	/** ApplyModal (Actor.cpp:8062–8078) — mechanical port, unverified (aoe point / neighbours / self). */
 	applyModal(modalSpell) {
-		console.warn("not implemented: Actor.ApplyModal");
+		console.warn("unverified, mechanically translated: Actor.ApplyModal");
+		const aoe = this.services.modalStates?.[this.Modal.State]?.aoe_spell ?? 0;
+		if (aoe === 1) {
+			this.services.applySpellPoint?.(modalSpell, this.getCurrentArea(), this.Pos, this, 0);
+		} else if (aoe === 2) {
+			// target actors around us manually (iwd2 songs, no aoe projectile)
+			if (!this.area) return;
+			const neighbours =
+				this.area.getAllActorsInRadius?.(
+					this.Pos,
+					GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED,
+					this.getVisualRange() / 2,
+				) ?? [];
+			for (const neighbour of neighbours) {
+				this.services.applySpell?.(modalSpell, neighbour, this, 0);
+			}
+		} else {
+			this.services.applySpell?.(modalSpell, this, this, 0);
+		}
 	}
 
 	/** AttackedBy (Actor.cpp) — STUB, not yet ported. */
@@ -3679,9 +3697,36 @@ export class Actor extends Movable {
 		return this.WMLevelMod;
 	}
 
-	/** HandleActorStance (Actor.cpp) — STUB, not yet ported. */
+	/** HandleActorStance (Actor.cpp:8853–8880) — mechanical port, unverified (stance auto-switch). */
 	handleActorStance() {
-		console.warn("not implemented: Actor.HandleActorStance");
+		console.warn("unverified, mechanically translated: Actor.HandleActorStance");
+		const ca = this.getAnims?.();
+		const stanceID = this.getStance?.();
+		if (ca?.autoSwitchOnEnd) {
+			this.setStance(ca.nextStanceID);
+			ca.autoSwitchOnEnd = false;
+			return true;
+		}
+		const x = RAND(0, 24);
+		if (stanceID === IE_ANI.AWAKE && !x) {
+			this.setStance(IE_ANI.HEAD_TURN);
+			return true;
+		}
+		// added CurrentAction as part of blocking action fixes
+		if (stanceID === IE_ANI.READY && !this.CurrentAction && !this.getNextAction()) {
+			this.setStance(IE_ANI.AWAKE);
+			return true;
+		}
+		if (
+			stanceID === IE_ANI.ATTACK ||
+			stanceID === IE_ANI.ATTACK_JAB ||
+			stanceID === IE_ANI.ATTACK_SLASH ||
+			stanceID === IE_ANI.ATTACK_BACKSLASH ||
+			stanceID === IE_ANI.SHOOT
+		) {
+			this.setStance(this.AttackStance);
+			return true;
+		}
 		return false;
 	}
 
@@ -4925,9 +4970,57 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** UpdateDrawingRegion (Actor.cpp) — STUB, not yet ported. */
+	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — mechanical port, unverified (BBox + mirror/blur/VVC). */
 	updateDrawingRegion() {
-		console.warn("not implemented: Actor.UpdateDrawingRegion");
+		console.warn("unverified, mechanically translated: Actor.UpdateDrawingRegion");
+		const sz = this.size?.() ?? { w: 0, h: 0 };
+		const box = { x: this.Pos.x, y: this.Pos.y, w: sz.w, h: sz.h };
+		const expandForParts = (parts) => {
+			for (const part of parts ?? []) {
+				const anim = part.first ?? part[0];
+				const animframe = anim?.currentFrame?.();
+				if (!animframe) continue;
+				const partBBox = { ...animframe.Frame };
+				partBBox.x = this.Pos.x - partBBox.x;
+				partBBox.y = this.Pos.y - partBBox.y;
+				this.expandToRegion?.(box, partBBox);
+			}
+		};
+		expandForParts(this.currentStance?.anim);
+		expandForParts(this.currentStance?.shadow);
+		box.y -= this.getElevation();
+		// BBox is the box containing the actor and all its equipment, but nothing else
+		this.setBBox?.(box);
+		const mirrorimages = this.Modified[IE.IE_MIRRORIMAGES];
+		for (let i = 0; i < mirrorimages; i++) {
+			const dir = (this.services.mirrorImageLocation ?? [])[i] ?? 0;
+			const mirrorBox = { ...this.BBox };
+			mirrorBox.x += 3 * (this.services.orientdX ?? [])[dir];
+			mirrorBox.y += 3 * (this.services.orientdY ?? [])[dir];
+			this.expandToRegion?.(box, mirrorBox);
+		}
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BLUR) {
+			const face = this.getOrientation();
+			const blurx = Math.floor(
+				((this.services.orientdX ?? [])[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20,
+			);
+			const blury = Math.floor(
+				((this.services.orientdY ?? [])[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20,
+			);
+			const blurBox = { ...this.BBox };
+			blurBox.x -= blurx * 3;
+			blurBox.y -= blury * 3;
+			this.expandToRegion?.(box, blurBox);
+		}
+		for (const vvc of this.vfxQueue ?? []) {
+			const r = vvc.drawingRegion?.();
+			if (r) {
+				if (vvc.SequenceFlags & 2 /* IE_VVC_HEIGHT */) r.y -= this.BBox.h;
+				this.expandToRegion?.(box, r);
+			}
+		}
+		// drawingRegion is the box containing all gfx attached to the actor
+		this.drawingRegion = box;
 	}
 
 	/** UpdateDrawingState (Actor.cpp:8568–8604) — mechanical port, unverified (VVC queue advance). */
@@ -4968,9 +5061,76 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UpdateFatigue (Actor.cpp) — STUB, not yet ported. */
+	/** UpdateFatigue (Actor.cpp:3174–3229) — mechanical port, unverified (fatigue accrual + luck + complaint). */
 	updateFatigue() {
-		console.warn("not implemented: Actor.UpdateFatigue");
+		console.warn("unverified, mechanically translated: Actor.UpdateFatigue");
+		const game = this.services.game;
+		const gc = this.services.gameControl;
+		if (
+			!this.InParty ||
+			!game?.gameTime ||
+			!gc ||
+			gc.inDialog?.() ||
+			this.services.inCutSceneMode?.()
+		)
+			return;
+		let updated = false;
+		const hourSize = this.services.hourSize ?? 300;
+		if (!this.Timers.lastRested) {
+			// just loaded the game; approximate last rest
+			this.Timers.lastRested = game.gameTime - 2 * hourSize * (2 * this.getBase(IE.IE_FATIGUE) + 1);
+			updated = true;
+		} else if (this.Timers.lastFatigueCheck) {
+			const fatigueDiff =
+				Math.floor((game.gameTime - this.Timers.lastRested) / (4 * hourSize)) -
+				Math.floor((this.Timers.lastFatigueCheck - this.Timers.lastRested) / (4 * hourSize));
+			if (fatigueDiff) {
+				this.newBase(IE.IE_FATIGUE, fatigueDiff, MOD_TYPE.ADDITIVE);
+				updated = true;
+			}
+		}
+		this.Timers.lastFatigueCheck = game.gameTime;
+		if (!this.services.hasFeature?.(GFFlags.AREA_OVERRIDE)) {
+			// pst has TNO regeneration stored there
+			const fatigueBonus =
+				this.services.getConstitutionBonus?.(
+					this.services.statConFatigue,
+					this.Modified[IE.IE_CON],
+				) ?? 0;
+			if (this.Modified[IE.IE_FATIGUE] >= fatigueBonus)
+				this.Modified[IE.IE_FATIGUE] -= fatigueBonus;
+			else this.Modified[IE.IE_FATIGUE] = 0;
+		}
+		const luckMod = this.services.resolveStatBonus?.(this, "luck") ?? 0; // fatigmod.2da
+		this.Modified[IE.IE_LUCK] += luckMod;
+		if (luckMod < 0) {
+			this.addPortraitIcon(this.services.piFatigue);
+			if (updated) {
+				// stagger the complaint, so long travels don't cause a fatigue choir
+				this.Timers.fatigueComplaintDelay =
+					(this.services.roll?.(3, this.services.roundSize ?? 6, 0) ?? 0) * 5;
+			}
+		} else {
+			// the icon can be added manually; eg. by spcl321 in bg2 (berserker enrage)
+			if (
+				!this.fxqueue.hasEffectWithParam?.(
+					this.services.fxDisplayPortraitIconRef,
+					this.services.piFatigue,
+				)
+			) {
+				this.disablePortraitIcon(this.services.piFatigue);
+			}
+			this.Timers.fatigueComplaintDelay = 0;
+		}
+		if (this.Timers.fatigueComplaintDelay) {
+			this.Timers.fatigueComplaintDelay--;
+			if (!this.Timers.fatigueComplaintDelay) {
+				this.verbalConstant(
+					this.services.verbalTired,
+					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+				);
+			}
+		}
 	}
 
 	/** UpdateModalState (Actor.cpp) — STUB, not yet ported. */

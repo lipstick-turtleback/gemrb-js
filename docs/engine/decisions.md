@@ -1575,3 +1575,14 @@ quickslot constants dug from PCStatStruct.h and inlined with cites. Fixed a
 noParameterAssign lint error in VerbalConstant. Full suite (3195) + lint + web build stay
 green. Actor.cpp portPercent 89→90. Running totals: 365 mechanical ports, 68 untouched
 stubs (all in Actor.js).
+
+## 2026-11-15 — round 694: bulk mechanical translation — Actor (batch 11, drawing/modal/fatigue)
+
+Continued the Actor bulk translation (owner strategy). **4 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): UpdateDrawingRegion (BBox + mirror-image/blur/VVC expansion), ApplyModal
+(aoe point / neighbours / self dispatch), UpdateFatigue (fatigue accrual + CON bonus +
+luck mod + tired complaint), HandleActorStance (stance auto-switch). IE_ANI/MOD_TYPE/
+IE_MIRRORIMAGES/STATE_BLUR constants used with cites. Full suite (3195) + lint + web build
+stay green. Actor.cpp portPercent 90→91. Running totals: 369 mechanical ports, 64
+untouched stubs (all in Actor.js).
