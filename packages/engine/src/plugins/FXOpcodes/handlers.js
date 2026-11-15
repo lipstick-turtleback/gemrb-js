@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 97% (partial)
+// Readiness: 98% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2981,6 +2981,78 @@ function fxSetPanic(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
+// fx_uncanny_dodge (op 0x1cb, FXOpcodes.cpp:8089) — the low-byte value with the
+// high "bitsy" part preserved; negative modifiers unsupported.
+function fxUncannyDodge(_o, target, fx) {
+	const mask = 0xff;
+	const stat = target.getSafeStat(IE.IE_UNCANNY_DODGE);
+	const high = stat >> 8; // the "bitsy" part
+	const val = fx.Parameter1;
+	if ((val | 0) < 0) {
+		// fx_uncanny_dodge does not support negative modifiers
+	} else if (val === 0) {
+		STAT_SET(target, IE.IE_UNCANNY_DODGE, 0);
+	} else if (val <= mask) {
+		STAT_SET(target, IE.IE_UNCANNY_DODGE, val | high);
+	} else {
+		STAT_SET(target, IE.IE_UNCANNY_DODGE, val | stat);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_transparency_modifier (op 0x3f, FXOpcodes.cpp:2837) — fade in/out (1/2) or
+// flat set; permanent uses the base stat.
+function fxTransparency(_o, target, fx) {
+	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
+	let done = true;
+	let transp;
+	if (fx.Parameter2 === 1 || fx.Parameter2 === 2) {
+		transp = permanent ? target.getBase(IE.IE_TRANSLUCENT) : target.getStat(IE.IE_TRANSLUCENT);
+		if (fx.Parameter2 === 1) {
+			// fade in: the stat setters don't handle minimums, do it ourselves
+			transp -= Math.min(Math.max(fx.Parameter1, 1), transp);
+			done = transp <= 0;
+		} else {
+			// fade out
+			transp += Math.max(fx.Parameter1, 1);
+			done = transp >= 255;
+		}
+	} else {
+		transp = fx.Parameter1;
+	}
+	if (permanent) {
+		target.setBase(IE.IE_TRANSLUCENT, transp);
+		if (done) return FX_RESULT.PERMANENT;
+	} else {
+		target.setStat(IE.IE_TRANSLUCENT, transp, 1);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_disable_button (op 0x90, FXOpcodes.cpp:4669) — the disabled-button bitfield;
+// iwd2 only matches the bg2 constants 0-5.
+function fxDisableButton(_o, target, fx, ctx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	if (book?.isIWDSpellBook?.()) {
+		if (fx.Parameter2 < 6) STAT_BIT_OR(target, IE.IE_DISABLEDBUTTON, 1 << fx.Parameter2);
+	} else {
+		STAT_BIT_OR(target, IE.IE_DISABLEDBUTTON, 1 << fx.Parameter2);
+	}
+	if (fx.FirstApply && target.getStat(IE.IE_EA) < IE.EA_CONTROLLABLE)
+		ctx.setEventFlag?.(8 /* EF_ACTION */);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_renable_button (op 0x117, FXOpcodes.cpp:7578) — remove the disable-button effect.
+function fxRenableButton(_o, target, fx, ctx) {
+	target.fxqueue.removeAllEffectsWithParamAndResource(
+		ctx.resolveEffect("DisableButton"),
+		fx.Parameter2,
+		fx.Resource,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3571,6 +3643,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:HoldNoIcon3", wrap(fxHoldCreatureNoIcon), 0),
 		makeEffectDesc("SaveVsSchoolModifier", wrap(fxGenericEffect), 0),
 		makeEffectDesc("ToHitVsCreature", wrap(fxGenericEffect), 0),
+		makeEffectDesc("UncannyDodge", wrap(fxUncannyDodge), 0),
+		makeEffectDesc("TransparencyModifier", wrap(fxTransparency), 0),
+		makeEffectDesc("DisableButton", wrap(fxDisableButton), 0),
+		makeEffectDesc("RenableButton", wrap(fxRenableButton), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

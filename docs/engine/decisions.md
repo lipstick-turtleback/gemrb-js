@@ -2883,3 +2883,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   hold handler), State:HoldNoIcon2/3 (aliases of the no-icon hold), and the
   generics SaveVsSchoolModifier/ToHitVsCreature — 1 more test group.
   FXOpcodes.cpp 95% → 97% (275/377).
+
+## 2026-11-15 — round 626: uncanny dodge / transparency / buttons (Batch 250)
+
+- Ported EffectQueue.removeAllEffectsWithParamAndResource (EffectQueue.cpp:1587)
+  and 4 opcodes: UncannyDodge (0x1cb, the low-byte value with the high "bitsy"
+  part — IE_UNCANNY_DODGE is a byte stat so the high bits don't survive storage),
+  TransparencyModifier (0x3f, fade in/out vs flat set, permanent base stat),
+  DisableButton (0x90, the disabled-button bitfield with the iwd2 0-5 limit +
+  EF_ACTION seam), RenableButton (0x117, removes by param+resource) — 1 more
+  test group. FXOpcodes.cpp 97% → 98% (279/377).

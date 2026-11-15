@@ -817,6 +817,18 @@ export class EffectQueue {
 		}
 	}
 
+	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587–1601). */
+	removeAllEffectsWithParamAndResource(opcode, param2, resource) {
+		if (opcode < 0) return;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx.Parameter2 !== param2) continue;
+			if (resource && fx.Resource !== resource) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
 	/** RemoveEquippingEffects (EffectQueue.cpp:1396–1409). */
 	removeEquippingEffects(slotCode) {
 		let removed = false;

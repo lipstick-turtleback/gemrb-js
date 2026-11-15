@@ -4394,3 +4394,43 @@ test("SummonDisable/MagicalRest/State:Panic (FXOpcodes.cpp:7394,8039,1868)", () 
 	assert.ok(p.stateGet(IE.STATE_PANIC));
 	assert.equal(fled, 1, "flee action triggered");
 });
+
+// ── uncanny dodge / transparency / disable-button (round 626) ───────────────
+
+test("UncannyDodge/TransparencyModifier/DisableButton/RenableButton (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// UncannyDodge: val 0 → clear
+	const a = wiredActor(reg, {}, { [IE.IE_UNCANNY_DODGE]: 0x105 });
+	D("UncannyDodge").fn(a, a, fx({ Parameter1: 0 }));
+	assert.equal(a.getStat(IE.IE_UNCANNY_DODGE), 0);
+	// UncannyDodge: val <= mask → val | high. IE_UNCANNY_DODGE is a byte stat,
+	// so the high "bitsy" part doesn't survive storage (high=0 here).
+	const b = wiredActor(reg, {}, { [IE.IE_UNCANNY_DODGE]: 0x105 });
+	D("UncannyDodge").fn(b, b, fx({ Parameter1: 3 }));
+	assert.equal(b.getStat(IE.IE_UNCANNY_DODGE), 3, "val | high (byte stat)");
+	// TransparencyModifier: flat set
+	const c = wiredActor(reg);
+	D("TransparencyModifier").fn(c, c, fx({ Parameter1: 128, Parameter2: 0, TimingMode: 0 }));
+	assert.equal(c.getStat(IE.IE_TRANSLUCENT), 128);
+	// TransparencyModifier: fade out (Parameter2=2) from 250 + 10 → 255 done (permanent)
+	const d = wiredActor(reg, {}, { [IE.IE_TRANSLUCENT]: 250 });
+	const res = D("TransparencyModifier").fn(
+		d,
+		d,
+		fx({ Parameter1: 10, Parameter2: 2, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.equal(d.getBase(IE.IE_TRANSLUCENT), 255);
+	assert.equal(res, FX_RESULT.PERMANENT, "fade out done");
+	// DisableButton: bit set
+	const e = wiredActor(reg);
+	D("DisableButton").fn(e, e, fx({ Parameter2: 2, FirstApply: 0 }));
+	assert.ok(e.getStat(IE.IE_DISABLEDBUTTON) & (1 << 2));
+	// RenableButton: removes by param+resource
+	const calls = [];
+	const f = wiredActor(reg);
+	f.fxqueue = { removeAllEffectsWithParamAndResource: (op, p, r) => calls.push([op, p, r]) };
+	D("RenableButton").fn(f, f, fx({ Parameter2: 2, Resource: "" }));
+	assert.deepEqual(calls.at(-1), [reg.resolveEffect("DisableButton"), 2, ""]);
+});
