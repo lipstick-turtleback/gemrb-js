@@ -1866,12 +1866,13 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-completion.test.js",
 				"packages/engine/test/batch72-gamedata-lookups.test.js",
-				"packages/engine/test/batch283-gamedata-tables.test.js"
+				"packages/engine/test/batch283-gamedata-tables.test.js",
+				"packages/engine/test/batch284-gamedata-itemsnd.test.js"
 			],
-			"round": 660,
-			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups + ReadResRefTable/GetFist/GetAreaAlias/ReadSpellProtTable/GetSpellProt ported. Remainder: LoadCreature + animation/sprite/factory (host presentation) + itemsnd/colors/itemuse/monk table readers. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574). ReadResRefTable, GetFist, GetAreaAlias, ReadSpellProtTable/GetSpellProt (GameData.cpp:620,791,689,643,660, r660).",
+			"round": 661,
+			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups + ReadResRefTable/GetFist/GetAreaAlias/ReadSpellProtTable/GetSpellProt + itemsnd family ReadItemSounds/GetItemSound/GetSwingCount + GetItemUse ported; shared translateStat helper extracted. Remainder: LoadCreature + animation/sprite/factory (host presentation) + colors/monk table readers. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574). ReadResRefTable, GetFist, GetAreaAlias, ReadSpellProtTable/GetSpellProt (GameData.cpp:620,791,689,643,660, r660). ReadItemSounds/GetItemSound/GetSwingCount/GetItemUse (GameData.cpp:412,431,456,962, r661).",
 			"purpose": "Cached game resource access and table-driven engine rules.",
-			"portPercent": 56
+			"portPercent": 60
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -6709,7 +6710,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 660,
+		"round": 661,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

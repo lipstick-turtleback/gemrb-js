@@ -38,8 +38,32 @@ column 2 the `DiffMode` relation. `GetSpellProt` lazily loads the table and
 returns a zeroed `badEntry` for an out-of-range index (unsigned upstream, so
 negatives miss too).
 
-**TranslateStat deviation (same as `readDamageTypeTable`):** the `stats` symbol
-is compiled from `ie_stats.h` and not shipped as a table, so the port resolves
-against the transcribed `IE` registry — a numeric cell is the index, a name tries
-the bare then `IE_`-prefixed key, and anything unresolved → 0 (exactly what
-`TranslateStat`'s unknown-name path yields).
+**TranslateStat deviation (shared helper):** the `stats` symbol is compiled from
+`ie_stats.h` and not shipped as a table, so the port resolves against the
+transcribed `IE` registry — a numeric cell is the index, a name tries the bare
+then `IE_`-prefixed key, and anything unresolved → 0 (exactly what
+`TranslateStat`'s unknown-name path yields). Round 661 extracted this as a single
+module-level `translateStat` used by `readDamageTypeTable`, `readSpellProtTable`
+and `getItemUse`.
+
+## Item sounds — ReadItemSounds / GetItemSound / GetSwingCount
+
+Ported round 661 (Batch 284), pinned by `batch284-gamedata-itemsnd.test.js`:
+
+- `ReadItemSounds` (`GameData.cpp:412–429`) reads `itemsnd.2da` into `ItemSounds`
+  (row index → sound resrefs), stopping each row at the first `*` cell. As with
+  `ReadResRefTable`, `QueryField` resolves `*` to the table default, so this works
+  because `itemsnd.2da`'s default is `*`.
+- `GetSwingCount` (`GameData.cpp:456–464`) is the row's sound count minus the 2
+  preceding non-swing columns (TAKE/DROP); a missing type yields −2.
+- `GetItemSound` (`GameData.cpp:431–454`) returns the sound at `(itemType, col)`.
+  The upstream `ResRef& Sound` out-param + bool become a returned `{ sound, ok }`.
+  PST item-animation ids `'1A'..'4A'` remap `itemType` to the last four rows
+  (`size − 4 + digit`). The col bound is checked against the **original**
+  `itemType` before the remap (upstream quirk kept).
+
+## GetItemUse — `GameData.cpp:962–993`
+
+`itemuse.2da` into `{ stat, table, mcol, vcol, which }` usability rows (column 0 a
+stat name via `TranslateStat`), cached; `which` is clamped to 0/1 (1 = kit) "to
+avoid crashes". A missing table returns `[]` and sets the `_ignoreItemUse` latch.

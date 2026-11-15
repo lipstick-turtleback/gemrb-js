@@ -1090,3 +1090,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the transcribed `IE` registry; numeric cell = index; unknown → 0). Documented in
   the new `specs/gamedata-tables.md`.
 - GameData.cpp portPercent 52 → 56 (stubs 20 → 15).
+
+## 2026-11-15 — round 661: GameData itemsnd / itemuse readers (Batch 284)
+
+- Ported the itemsnd family — `ReadItemSounds` (`GameData.cpp:412–429`),
+  `GetItemSound` (`:431–454`, incl. the PST `'1A'..'4A'` remap to the last four
+  rows) and `GetSwingCount` (`:456–464`) — plus `GetItemUse` (`:962–993`). Six
+  headless tests (`batch284-gamedata-itemsnd.test.js`) pin them.
+- **Out-param shape:** `GetItemSound`'s `ResRef& Sound` + bool becomes a returned
+  `{ sound, ok }`; the col bound is checked against the original itemType before
+  the PST remap (upstream quirk kept). `GetItemUse` clamps `which` to 0/1.
+- **Refactor:** extracted the shared `translateStat` (Interface.cpp:4154) into one
+  module-level helper now used by `readDamageTypeTable`, `readSpellProtTable` and
+  `getItemUse` (was three inline copies); behavior unchanged, existing tests green.
+- GameData.cpp portPercent 56 → 60 (stubs 15 → 11).

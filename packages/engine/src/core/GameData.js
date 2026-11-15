@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 56% (partial) / 58% (partial) / 33% (partial)
+// Readiness: 60% (partial) / 58% (partial) / 33% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -88,6 +88,22 @@ const NO_BONUS = new Array(9).fill(0);
 // never try to load it again.
 let xpBonusIgnore = false;
 
+/**
+ * TranslateStat (Interface.cpp:4154–4170) — resolve a 2DA stat cell. A numeric
+ * cell is the index; a name resolves against the transcribed IE registry (bare
+ * then IE_-prefixed key). The compiled `stats` symbol is not shipped as a table,
+ * so this is the documented deviation shared by readDamageTypeTable /
+ * readSpellProtTable / getItemUse; anything unresolved → 0, exactly what
+ * TranslateStat's unknown-name path yields.
+ */
+function translateStat(raw) {
+	const name = String(raw).trim();
+	if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
+	const upper = name.toUpperCase();
+	const v = IE[upper] ?? IE[`IE_${upper}`];
+	return typeof v === "number" ? v : 0;
+}
+
 /** GameData (GameData.h:130–271). */
 export class GameData {
 	constructor(services = {}) {
@@ -116,8 +132,11 @@ export class GameData {
 		this._ignoreDifficulty = false;
 		this._ignoreFist = false;
 		this._ignoreAreaAlias = false;
+		this._ignoreItemUse = false;
 		this.spellProt = []; // ReadSpellProtTable (GameData.cpp:643)
 		this.AreaAliasTable = new Map(); // GetAreaAlias (GameData.cpp:689)
+		this.ItemSounds = new Map(); // ReadItemSounds (GameData.cpp:412)
+		this.itemUse = []; // GetItemUse (GameData.cpp:962)
 		// public presentation tables (host-filled)
 		this.defaultSounds = [];
 		this.castingGlows = [];
@@ -528,14 +547,6 @@ export class GameData {
 			this.DamageInfoMap = map;
 			return map;
 		}
-		// TranslateStat (Interface.cpp:4154–4170): a numeric cell is the index.
-		const translateStat = (raw) => {
-			const name = String(raw).trim();
-			if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
-			const upper = name.toUpperCase();
-			const v = IE[upper] ?? IE[`IE_${upper}`];
-			return typeof v === "number" ? v : 0;
-		};
 		const rows = tm.getRowCount();
 		for (let i = 0; i < rows; i++) {
 			const value = Number.parseInt(tm.queryField(i, 2), 16);
@@ -787,16 +798,55 @@ export class GameData {
 		return fistWeap.queryField(row, lvl);
 	}
 
-	/** GetItemSound (GameData.cpp) — STUB, not yet ported. */
-	getItemSound(sound, itemType, iD, col) {
-		console.warn("not implemented: GameData.GetItemSound");
-		return false;
+	/**
+	 * GetItemSound (GameData.cpp:431–454) — the item sound at (itemType, col),
+	 * lazily loading itemsnd. The upstream `ResRef& Sound` out-param + bool
+	 * become a returned `{ sound, ok }`. PST item-animation types '1A'..'4A'
+	 * remap itemType to the last four rows (size−4 + digit). The col bound is
+	 * checked against the ORIGINAL itemType (upstream quirk kept).
+	 */
+	getItemSound(itemType, id, col) {
+		if (this.ItemSounds.size === 0) this.readItemSounds();
+		const original = this.ItemSounds.get(itemType) ?? [];
+		if (col >= original.length) return { sound: "", ok: false };
+		let type = itemType;
+		if (id && id.length >= 2 && id[1] === "A") {
+			// the last 4 item sounds are used for '1A','2A','3A','4A' (pst)
+			type = this.ItemSounds.size - 4 + (id.charCodeAt(0) - 49); // '1'
+		}
+		if (type < 0 || type >= this.ItemSounds.size) return { sound: "", ok: false };
+		const sound = (this.ItemSounds.get(type) ?? [])[col] ?? "";
+		return { sound, ok: true };
 	}
 
-	/** GetItemUse (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * GetItemUse (GameData.cpp:962–993) — itemuse.2da into {stat, table, mcol,
+	 * vcol, which} usability rows, cached; `which` is clamped to 0/1 (1 = kit).
+	 * Column 0 is a stat name via TranslateStat. Missing table → [] + latch.
+	 */
 	getItemUse() {
-		console.warn("not implemented: GameData.GetItemUse");
-		return 0;
+		if (this._ignoreItemUse) return [];
+		if (this.itemUse.length === 0) {
+			const table = this.loadTable("itemuse");
+			if (!table) {
+				this._ignoreItemUse = true;
+				return [];
+			}
+			const count = table.getRowCount();
+			this.itemUse = [];
+			for (let i = 0; i < count; i++) {
+				let which = table.queryFieldUnsigned(i, 4);
+				if (which !== 1) which = 0; // limiting to 0 or 1 to avoid crashes
+				this.itemUse.push({
+					stat: translateStat(table.queryField(i, 0)),
+					table: table.queryField(i, 1),
+					mcol: table.queryFieldUnsigned(i, 2),
+					vcol: table.queryFieldUnsigned(i, 3),
+					which,
+				});
+			}
+		}
+		return this.itemUse;
 	}
 
 	/** GetMonkBonus (GameData.cpp) — STUB, not yet ported. */
@@ -828,10 +878,14 @@ export class GameData {
 		return this.spellProt[idx];
 	}
 
-	/** GetSwingCount (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * GetSwingCount (GameData.cpp:456–464) — number of swing sounds for an item
+	 * type: the row's sound count minus the 2 preceding non-swing columns
+	 * (TAKE/DROP, the IS_SWINGOFFSET columns). Lazily loads itemsnd.
+	 */
 	getSwingCount(itemType) {
-		console.warn("not implemented: GameData.GetSwingCount");
-		return 0;
+		if (this.ItemSounds.size === 0) this.readItemSounds();
+		return (this.ItemSounds.get(itemType) ?? []).length - 2;
 	}
 
 	/** GetVEFObject (GameData.cpp) — STUB, not yet ported. */
@@ -856,9 +910,25 @@ export class GameData {
 		console.warn("not implemented: GameData.PreloadColors");
 	}
 
-	/** ReadItemSounds (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * ReadItemSounds (GameData.cpp:412–429) — itemsnd.2da into ItemSounds
+	 * (row index → sound resrefs), stopping each row at the first `*` cell
+	 * (which QueryField resolves to the table's `*` default).
+	 */
 	readItemSounds() {
-		console.warn("not implemented: GameData.ReadItemSounds");
+		const itemsnd = this.loadTable("itemsnd");
+		if (!itemsnd) return;
+		const rowCount = itemsnd.getRowCount();
+		const colCount = itemsnd.getColumnCount();
+		for (let i = 0; i < rowCount; i++) {
+			const sounds = [];
+			for (let j = 0; j < colCount; j++) {
+				const snd = itemsnd.queryField(i, j);
+				if (snd === "*") break;
+				sounds.push(snd);
+			}
+			this.ItemSounds.set(i, sounds);
+		}
 	}
 
 	/**
@@ -888,13 +958,6 @@ export class GameData {
 	readSpellProtTable() {
 		const tab = this.loadTable("splprot");
 		if (!tab) return;
-		const translateStat = (raw) => {
-			const name = String(raw).trim();
-			if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
-			const upper = name.toUpperCase();
-			const v = IE[upper] ?? IE[`IE_${upper}`];
-			return typeof v === "number" ? v : 0;
-		};
 		const rowCount = tab.getRowCount();
 		this.spellProt = [];
 		for (let i = 0; i < rowCount; i++) {
