@@ -3693,3 +3693,74 @@ test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () =
 		FX_RESULT.NOT_APPLIED,
 	);
 });
+
+// ── remove/dispel opcodes + RemoveLevelEffects (round 614) ──────────────────
+
+test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (EffectQueue.cpp:1603)", async () => {
+	const { EffectQueue, Effect, FX_DURATION, FX_RESIST, RL } = await import("../src/index.js");
+	const q = new EffectQueue({ resolveEffect: () => -1 });
+	const mk = (power, school, resistance, source) =>
+		Object.assign(new Effect(), {
+			Power: power,
+			PrimaryType: school,
+			Resistance: resistance,
+			SourceRef: source,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			Opcode: 1,
+		});
+	const e1 = mk(3, 1, FX_RESIST.CAN_DISPEL, "SPWI1");
+	const e2 = mk(5, 1, FX_RESIST.CAN_DISPEL, "SPWI2"); // power too high
+	const e3 = mk(2, 2, FX_RESIST.CAN_DISPEL, "SPWI3"); // wrong school
+	const e4 = mk(1, 1, 0, "SPWI4"); // not dispellable
+	q.addEffect(e1);
+	q.addEffect(e2);
+	q.addEffect(e3);
+	q.addEffect(e4);
+	q.removeLevelEffects(3, RL.MATCHSCHOOL | RL.DISPELLABLE, 1, null);
+	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "e1 dispelled");
+	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "e2 power too high");
+	assert.equal(e3.TimingMode, FX_DURATION.INSTANT_LIMITED, "e3 wrong school");
+	assert.equal(e4.TimingMode, FX_DURATION.INSTANT_LIMITED, "e4 not dispellable");
+	// remove-first: only the first matching resource
+	const q2 = new EffectQueue({ resolveEffect: () => -1 });
+	const a1 = mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME");
+	const a2 = mk(1, 1, FX_RESIST.CAN_DISPEL, "SAME");
+	q2.addEffect(a1);
+	q2.addEffect(a2);
+	q2.removeLevelEffects(3, RL.MATCHSCHOOL | RL.REMOVEFIRST, 1, null);
+	assert.equal(a1.TimingMode, FX_DURATION.JUST_EXPIRED, "first removed");
+	assert.equal(a2.TimingMode, FX_DURATION.JUST_EXPIRED, "same resource also removed");
+});
+
+test("RemoveEffect/RemoveImmunity/Dispel handlers (FXOpcodes.cpp:8538,7323,6306)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// RemoveEffect by opcode
+	const calls = [];
+	const a = wiredActor(reg);
+	a.fxqueue = {
+		removeAllEffects: (op) => calls.push(["all", op]),
+		removeAllEffectsWithResource: (op, r) => calls.push(["res", op, r]),
+		removeAllEffectsWithParam: (op, p) => calls.push(["param", op, p]),
+	};
+	D("RemoveEffect").fn(a, a, fx({ Opcode: 0x100, Parameter2: 5, Resource: "" }));
+	assert.deepEqual(calls.at(-1), ["all", 5]);
+	// RemoveEffect by resource
+	D("RemoveEffect").fn(a, a, fx({ Opcode: 0x100, Parameter2: 5, Resource: "SPWI1" }));
+	assert.deepEqual(calls.at(-1), ["res", 5, "SPWI1"]);
+	// RemoveEffect 0x151 by param
+	D("RemoveEffect").fn(a, a, fx({ Opcode: 0x151, Parameter1: 7, Parameter2: 5, Resource: "" }));
+	assert.deepEqual(calls.at(-1), ["param", 5, 7]);
+	// RemoveImmunity
+	D("RemoveImmunity").fn(a, a, fx({ Resource: "SPWI1" }));
+	assert.deepEqual(calls.at(-1), ["res", reg.resolveEffect("Protection:Spell"), "SPWI1"]);
+	// DispelSchool calls removeLevelEffects
+	const dispelCalls = [];
+	const b = wiredActor(reg);
+	b.fxqueue = { removeLevelEffects: (lvl, flags, match) => dispelCalls.push([lvl, flags, match]) };
+	D("DispelSchool").fn(b, b, fx({ Parameter1: 5, Parameter2: 2 }));
+	assert.deepEqual(dispelCalls.at(-1), [5, 2, 2], "RL.MATCHSCHOOL=2");
+	D("DispelSchoolOne").fn(b, b, fx({ Parameter1: 5, Parameter2: 2 }));
+	assert.deepEqual(dispelCalls.at(-1), [5, 2 | 8, 2], "MATCHSCHOOL|REMOVEFIRST");
+});

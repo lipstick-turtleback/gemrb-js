@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 76% (partial)
+// Readiness: 78% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,7 +24,7 @@
 
 import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
-import { BNC, EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.js";
+import { BNC, EFFECT_FLAGS, FX_RESULT, IMM, matchIds, RL } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
@@ -2372,6 +2372,60 @@ function fxGlowRGB(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_remove_effect (op 0x151 "RemoveEffect", FXOpcodes.cpp:8538) — by resource,
+// by param (the 0x151 special case), or by opcode.
+function fxRemoveEffect(_o, target, fx) {
+	if (fx.Resource) {
+		target.fxqueue.removeAllEffectsWithResource(fx.Parameter2, fx.Resource);
+	} else if (fx.Opcode === 0x151 && fx.Parameter1 !== 0xffffffff) {
+		target.fxqueue.removeAllEffectsWithParam(fx.Parameter2, fx.Parameter1);
+	} else {
+		target.fxqueue.removeAllEffects(fx.Parameter2);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_immunity (op 0x10a, FXOpcodes.cpp:7323) — remove a Protection:Spell
+// effect by resource.
+function fxRemoveImmunity(_o, target, fx, ctx) {
+	target.fxqueue.removeAllEffectsWithResource(ctx.resolveEffect("Protection:Spell"), fx.Resource);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_dispel_school (op 0xdc, FXOpcodes.cpp:6306).
+function fxDispelSchool(_o, target, fx) {
+	target.fxqueue.removeLevelEffects(fx.Parameter1, RL.MATCHSCHOOL, fx.Parameter2, target);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_dispel_secondary_type (op 0xdd, FXOpcodes.cpp:6312).
+function fxDispelSecondaryType(_o, target, fx) {
+	target.fxqueue.removeLevelEffects(fx.Parameter1, RL.MATCHSECTYPE, fx.Parameter2, target);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_dispel_school_one (op 0xe5, FXOpcodes.cpp:6424) — remove first only.
+function fxDispelSchoolOne(_o, target, fx) {
+	target.fxqueue.removeLevelEffects(
+		fx.Parameter1,
+		RL.MATCHSCHOOL | RL.REMOVEFIRST,
+		fx.Parameter2,
+		target,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_dispel_secondary_type_one (op 0xe6, FXOpcodes.cpp:6432).
+function fxDispelSecondaryTypeOne(_o, target, fx) {
+	target.fxqueue.removeLevelEffects(
+		fx.Parameter1,
+		RL.MATCHSECTYPE | RL.REMOVEFIRST,
+		fx.Parameter2,
+		target,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2887,6 +2941,12 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Color:BriefRGB", wrap(fxBriefRGB), 0),
 		makeEffectDesc("Color:DarkenRGB", wrap(fxDarkenRGB), 0),
 		makeEffectDesc("Color:GlowRGB", wrap(fxGlowRGB), 0),
+		makeEffectDesc("RemoveEffect", wrap(fxRemoveEffect), 0),
+		makeEffectDesc("RemoveImmunity", wrap(fxRemoveImmunity), 0),
+		makeEffectDesc("DispelSchool", wrap(fxDispelSchool), 0),
+		makeEffectDesc("DispelSecondaryType", wrap(fxDispelSecondaryType), 0),
+		makeEffectDesc("DispelSchoolOne", wrap(fxDispelSchoolOne), 0),
+		makeEffectDesc("DispelSecondaryTypeOne", wrap(fxDispelSecondaryTypeOne), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

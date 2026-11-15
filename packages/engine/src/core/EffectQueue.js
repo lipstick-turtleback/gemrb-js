@@ -23,7 +23,7 @@
 import { DAMAGE } from "../includes/damages.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { eaRelation, withinRange } from "./Core.js";
-import { Effect, FX_DURATION } from "./Effect.js";
+import { Effect, FX_DURATION, FX_RESIST } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { GFFlags } from "./globals.js";
 import { DiffMode } from "./ie_types.js";
@@ -776,6 +776,31 @@ export class EffectQueue {
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Resource !== resource) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
+	/**
+	 * RemoveLevelEffects (EffectQueue.cpp:1603–1650) — dispel by power level with
+	 * school/secondary-type matching, the dispellable filter, and the
+	 * remove-first (one resource) mode. The mschool/msectype feedback rides a seam.
+	 */
+	removeLevelEffects(level, flags, match, target) {
+		let removed = "";
+		for (const fx of this.effects) {
+			if (fx.Power > level) continue;
+			if (removed && removed !== fx.SourceRef) continue;
+			if (flags & RL.MATCHSCHOOL && fx.PrimaryType !== match) continue;
+			if (flags & RL.MATCHSECTYPE && fx.SecondaryType !== match) continue;
+			// if dispellable was not set, or the effect is dispellable, remove it
+			if (flags & RL.DISPELLABLE && !(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+			if (flags & RL.REMOVEFIRST) removed = fx.SourceRef;
+			// provide feedback (presentation seam)
+			if (flags & RL.MATCHSCHOOL) {
+				this.svc().displayDispelFeedback?.("mschool", fx.PrimaryType, target);
+			} else if (flags & RL.MATCHSECTYPE) {
+				this.svc().displayDispelFeedback?.("msectype", fx.SecondaryType, target);
+			}
 		}
 	}
 

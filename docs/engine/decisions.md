@@ -2764,3 +2764,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   HackColorEffects off-hand gradient fixup; BriefRGB is instant) — 3 more test
   groups. Crossed 200 registered opcodes and 3000 unit tests. FXOpcodes.cpp
   73% → 76% (207/377).
+
+## 2026-11-15 — round 614: remove/dispel opcodes (Batch 238)
+
+- Ported EffectQueue.removeLevelEffects (EffectQueue.cpp:1603 — dispel by power
+  level with school/secondary-type matching, the dispellable filter, and the
+  remove-first one-resource mode; the mschool/msectype feedback rides a seam)
+  and 6 opcodes: RemoveEffect (0x151, by resource / by param special case / by
+  opcode), RemoveImmunity (0x10a, Protection:Spell by resource), DispelSchool
+  (0xdc), DispelSecondaryType (0xdd), DispelSchoolOne (0xe5), and
+  DispelSecondaryTypeOne (0xe6) — 2 more test groups. FXOpcodes.cpp 76% → 78%
+  (213/377).
