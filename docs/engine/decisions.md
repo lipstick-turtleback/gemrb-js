@@ -2097,3 +2097,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   declarations mirror the Actions/Triggers/Objects definitions and carry no
   standalone behavior — they count as covered proportionally as those
   handlers land (Objects 82%, Triggers/Actions partial).
+
+## 2026-11-15 — round 559: GameScript.cpp assessment (Batch 183)
+
+- Assessed GameScript.cpp at 90% — a verification audit, no behavior change.
+  The whole script pipeline is ported and faithful: the IDS/link setup
+  (FindLink/Setup*/InitializeObjectIDS in ScriptTables.js), the GameScript
+  instance lifecycle (Update/EvaluateAllBlocks/CacheScript), execution
+  (ExecuteAction with the ActionOverride/sleep/dead exceptions,
+  ExecuteString/EvaluateString), evaluation (Condition::Evaluate OR-block +
+  EFFICIENT_OR semantics, Trigger::Evaluate TF_NEGATE, ResponseSet/Response
+  weighted execution — all verified line-by-line against upstream), record
+  parsing + Object::isNull (ParseBCS.js) and text generation (ParseText.js).
+  The OR-block/empty-condition laws were already pinned in game-script.test.js.
+  Remaining 10%: the Trigger/Action debug dumps and CleanupIEScript
+  (host/debug, no runtime behavior).

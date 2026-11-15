@@ -1934,9 +1934,9 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 375,
-			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered. Exploration actions dispatch to direct fog state. Spawn point actions dispatch to the area model. The direct rest action bindings cover the classic script variants.",
-			"portPercent": null
+			"round": 559,
+			"notes": "Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym, SetupTriggers/Actions/Objects/OverrideActions/OverrideTriggers/SavedTriggers, InitializeObjectIDS/DialogObjectIDS (ScriptTables.js); GameScript ctor/Update/EvaluateAllBlocks/ExecuteString/EvaluateString/ExecuteAction with HandleActionOverride/CheckSleep/CheckDead exceptions (GameScript.js); Condition::Evaluate (OR blocks + EFFICIENT_OR)/Trigger::Evaluate (TF_NEGATE)/ResponseSet::Execute/Response::Execute; CacheScript + record parsing + Object::isNull (ParseBCS.js); GenerateAction/Trigger/Direct (ParseText.js). Remaining: Trigger::dump/Action::dump/printFunction/PrintAction debug dumps + CleanupIEScript (host/debug).",
+			"portPercent": 90
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -6670,7 +6670,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 558,
+		"round": 559,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
