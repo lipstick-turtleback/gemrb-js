@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 36% (partial) / 91% (partial)
+// Readiness: 37% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -39,7 +39,7 @@ import {
 import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
-const { ST_ACTOR, ST_DOOR, ST_CONTAINER } = ScriptableType;
+const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 const FLEE = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
 
@@ -1499,6 +1499,95 @@ export const actionLinksBatch = [
 		"removemapnote",
 		(sender, action) => {
 			sender.getCurrentArea()?.removeMapNote(action.pointParameter);
+		},
+		0,
+	],
+	// AddSpecialAbility (Actions.cpp:5441–5450) — unverified, mechanically translated:
+	[
+		"addspecialability",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.learnSpell(
+				action.resref0Parameter,
+				action.int0Parameter | 2 | 8 /* LS_LEARN | LS_MEMO */,
+			);
+			runtime.setEventFlag?.(8 /* EF_ACTION */);
+		},
+		0,
+	],
+	// BanterBlockFlag (Actions.cpp:7701–7704) — unverified, mechanically translated:
+	[
+		"banterblockflag",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (game) game.BanterBlockFlag = action.int0Parameter;
+		},
+		0,
+	],
+	// BanterBlockTime (Actions.cpp:7706–7709) — unverified, mechanically translated:
+	[
+		"banterblocktime",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (game) game.BanterBlockTime = action.int0Parameter;
+		},
+		0,
+	],
+	// ClearActions (Actions.cpp:3641–3659) — unverified, mechanically translated:
+	[
+		"clearactions",
+		(sender, action, runtime) => {
+			let tar = sender;
+			if (action.objects[1]) {
+				tar = runtime.matching.getScriptableFromObject(sender, action);
+				if (!tar) return;
+			}
+			tar.stop(3);
+			if (tar.Type === ST_ACTOR) tar.setModal(Modal.None);
+		},
+		0,
+	],
+	// ClearAllActions (Actions.cpp:3618–3639) — unverified, mechanically translated:
+	[
+		"clearallactions",
+		(sender, action, runtime) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			let i = map.getActorCount(true);
+			while (i--) {
+				const act = map.getActor(i, true);
+				if (act && act !== sender && act.validTarget(GA.NO_DEAD)) {
+					act.stop(3);
+					act.setModal(Modal.None);
+				}
+			}
+			// clear the game script if the sender is in a master area
+			if (sender.Type !== ST_GLOBAL && map.masterArea) {
+				runtime.matching.game?.stop?.();
+			}
+		},
+		0,
+	],
+	// AddPartyExperience → AddExperienceParty synonym (Actions.cpp) — unverified, mechanically translated:
+	[
+		"addpartyexperience",
+		(sender, action, runtime) => {
+			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+		},
+		0,
+	],
+	// AddXPWorthOnce → AddXPWorth synonym (Actions.cpp) — unverified, mechanically translated:
+	[
+		"addxpworthonce",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const xp = actor.getStat(IE.IE_XPVALUE);
+			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
+			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
 		},
 		0,
 	],

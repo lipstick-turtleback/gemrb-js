@@ -2081,3 +2081,13 @@ AddStoreItem (GSUtils removeStoreItem / createItemCore + Store.addItem stacking 
 GameData.saveStore), AddMapnote (strref/color note, color clamped 0–8) & RemoveMapnote.
 Verified no dupes/prefix-shadow. Actions.cpp portPercent 35→36 (~184/511). Full suite
 (3195) + real-data + lint + web build green.
+
+## 2026-11-15 — round 735: transcription push — ability/banter/clear/XP-synonym batch (+7)
+
+Transcribed +7 unchecked handlers: AddSpecialAbility (learnSpell with LS_LEARN|LS_MEMO +
+EF_ACTION), BanterBlockFlag/BanterBlockTime (game fields), ClearActions (target stop(3) +
+modal clear), ClearAllActions (area-wide stop + modal clear + master-area game stop), and
+the synonyms AddPartyExperience→AddExperienceParty, AddXPWorthOnce→AddXPWorth. Verified no
+dupes/prefix-shadow (addxpworth shorter name already first). Actions.cpp portPercent 36→37
+(~191/511). Full suite (3195) + lint + web green; real-data 3195/3195 on 2 consecutive runs
+(one transient flake did not reproduce).
