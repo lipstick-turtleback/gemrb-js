@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 25% (partial)
+// Readiness: 27% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -30,6 +30,7 @@ import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
+import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 
@@ -629,6 +630,129 @@ function fxFistDamage(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_set_slowed_state (op 0x28, FXOpcodes.cpp:2247) — free action/aegis veto;
+// haste is cured instead, already-slowed is a no-op, else halve APR/speed.
+function fxSetSlowed(_o, target, _fx, ctx) {
+	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
+	if (target.stateGet(IE.STATE_HASTED)) {
+		target.baseStateCure(IE.STATE_HASTED);
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Hasted"));
+		target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.HASTED);
+	} else if (target.stateGet(IE.STATE_SLOWED)) {
+		return FX_RESULT.NOT_APPLIED;
+	} else {
+		target.stateSet(IE.STATE_SLOWED);
+		target.addPortraitIcon(PI.SLOWED);
+		STAT_MUL(target, IE.IE_NUMBEROFATTACKS, 50);
+		STAT_MUL(target, IE.IE_MOVEMENTRATE, 50);
+		STAT_SUB(target, IE.IE_MENTALSPEED, 2);
+	}
+	return FX_RESULT.PERMANENT;
+}
+
+// The disease SLOW arm (FXOpcodes.cpp:3199–3222), shared by RPD_SLOW and the
+// RPD_CONTAGION fallthrough. Returns true when free action/aegis aborts it.
+function diseaseSlowArm(owner, target, fx, ctx) {
+	if (ctx.hasFeature(GFFlags.RULES_3ED)) {
+		if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return true;
+		if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return true;
+		STAT_SUB(target, IE.IE_ARMORCLASS, 2);
+		STAT_SUB(target, IE.IE_TOHIT, 2);
+		STAT_SUB(target, IE.IE_DAMAGEBONUS, 2);
+		STAT_SUB(target, IE.IE_SAVEREFLEX, 2);
+		STAT_MUL(target, IE.IE_MOVEMENTRATE, 50);
+	} else {
+		fxSetSlowed(owner, target, fx, ctx); // bg2 normal slow
+	}
+	return false;
+}
+
+// fx_set_diseased_state (op 0x4e, FXOpcodes.cpp:3151) — the RPD disease modes:
+// timed damage (seconds/percent/points), stat drains, slow/contagion, mold.
+function fxSetDiseased(owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	const count = target.fxqueue.countEffects(
+		ctx.resolveEffect("State:Diseased"),
+		fx.Parameter1,
+		fx.Parameter2,
+		fx.Resource,
+	);
+	if (count > 1) return FX_RESULT.APPLIED;
+
+	let damage = 0;
+	let damageType = DAMAGE.DAMAGE_POISON;
+	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	// Parameter4 is an optional frequency multiplier
+	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	handlePercentageDamage(fx, target, ctx);
+
+	switch (fx.Parameter2) {
+		case OpcodeParams.RPD_SECONDS:
+			damage = 1;
+			if (fx.Parameter1 && gameTime % target.getAdjustedTime(fx.Parameter1 * aRound))
+				return FX_RESULT.APPLIED;
+			break;
+		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
+		case OpcodeParams.RPD_POINTS:
+			damage = fx.Parameter1;
+			if (gameTime % target.getAdjustedTime(aRound)) return FX_RESULT.APPLIED;
+			break;
+		case OpcodeParams.RPD_STR:
+			STAT_SUB(target, IE.IE_STR, fx.Parameter1);
+			break;
+		case OpcodeParams.RPD_DEX:
+			STAT_SUB(target, IE.IE_DEX, fx.Parameter1);
+			break;
+		case OpcodeParams.RPD_CON:
+			STAT_SUB(target, IE.IE_CON, fx.Parameter1);
+			break;
+		case OpcodeParams.RPD_INT:
+			STAT_SUB(target, IE.IE_INT, fx.Parameter1);
+			break;
+		case OpcodeParams.RPD_WIS:
+			STAT_SUB(target, IE.IE_WIS, fx.Parameter1);
+			break;
+		case OpcodeParams.RPD_CHA:
+			STAT_SUB(target, IE.IE_CHR, fx.Parameter1);
+			break;
+		case OpcodeParams.RPD_CONTAGION: // iwd2 aggregate of STR/DEX/CHR, then the slow arm
+			STAT_SUB(target, IE.IE_STR, fx.Parameter1 ? fx.Parameter1 : 2);
+			STAT_SUB(target, IE.IE_DEX, fx.Parameter1 ? fx.Parameter1 : 2);
+			STAT_SUB(target, IE.IE_CHR, fx.Parameter1 ? fx.Parameter1 : 2);
+			if (diseaseSlowArm(owner, target, fx, ctx)) return FX_RESULT.NOT_APPLIED;
+			target.addPortraitIcon(PI.SLOWED);
+			break;
+		case OpcodeParams.RPD_SLOW:
+			if (diseaseSlowArm(owner, target, fx, ctx)) return FX_RESULT.NOT_APPLIED;
+			target.addPortraitIcon(PI.SLOWED);
+			break;
+		case OpcodeParams.RPD_MOLD2:
+		case OpcodeParams.RPD_MOLD: // mold touch (how)
+			target.extstateSet(IE.EXTSTATE_MOLD);
+			target.setSpellState(OpcodeParams.SS_MOLDTOUCH);
+			if (gameTime % target.getAdjustedTime(aRound)) return FX_RESULT.APPLIED;
+			if (fx.Parameter1 < 1) return FX_RESULT.NOT_APPLIED;
+			damage = ctx.roll(fx.Parameter1--, 6, 0);
+			damageType = DAMAGE.DAMAGE_MAGIC;
+			break;
+		case OpcodeParams.RPD_PEST: // cloud of pestilence (iwd2)
+		case OpcodeParams.RPD_DOLOR: // dolorous decay (iwd2)
+			break;
+		default:
+			damage = 1;
+			if (gameTime % target.getAdjustedTime(aRound)) return FX_RESULT.APPLIED;
+			break;
+	}
+	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	if (damage) target.damage(damage, damageType, caster);
+	if (fx.IsVariable) target.addPortraitIcon(fx.IsVariable);
+	target.setSpellState(OpcodeParams.SS_DISEASED);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -907,6 +1031,8 @@ export function buildFxOpcodes(ctx = {}) {
 		getSpecialHealAmount: null,
 		getCasterObject: () => null,
 		addHitterTrigger: null,
+		game: null,
+		time: null,
 		...ctx,
 	};
 	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
@@ -1026,6 +1152,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:Deafness", wrap(fxCureDeaf), 0),
 		makeEffectDesc("State:Infravision", wrap(fxSetInfravision), 0),
 		makeEffectDesc("State:Confused", wrap(fxSetConfused), 0),
+		makeEffectDesc("State:Slowed", wrap(fxSetSlowed), 0),
+		makeEffectDesc("State:Diseased", wrap(fxSetDiseased), 0),
 		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),

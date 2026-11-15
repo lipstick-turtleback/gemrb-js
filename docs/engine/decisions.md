@@ -2405,3 +2405,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   test groups. FXOpcodes.cpp 24% → 25%, Actor.cpp 68% → 69%. The full
   Poisoned/Diseased handlers (CountEffects/GetEffectOrder + the RPD timing
   switch + the slow-state fallthrough) land next on this infrastructure.
+
+## 2026-11-15 — round 583: State:Slowed + State:Diseased DoT (Batch 207)
+
+- Built on the r582 DoT infrastructure: fx_set_slowed_state (op 0x28,
+  FXOpcodes.cpp:2247 — free-action/aegis veto, haste cured instead, already-
+  slowed no-op, else halve APR + movement rate and -2 mental speed) and
+  fx_set_diseased_state (op 0x4e, FXOpcodes.cpp:3151 — the full RPD disease
+  switch: seconds/percent/points timed damage via getAdjustedTime, the
+  STR/DEX/CON/INT/WIS/CHA stat drains, contagion→slow fallthrough with the 3ed
+  AC/ToHit/damage/save drains, mold touch dice damage, the dead/petrified/
+  frozen veto, effect stacking guard, and the SS_DISEASED spell state) — 2 more
+  test groups. Added the game/time ctx seams and the DAMAGE import.
+  FXOpcodes.cpp 25% → 27% (91/377).

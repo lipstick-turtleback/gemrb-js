@@ -11,6 +11,7 @@ import test from "node:test";
 import {
 	Actor,
 	buildFxOpcodes,
+	DAMAGE,
 	Effect,
 	EffectQueue,
 	FX_DURATION,
@@ -1947,4 +1948,79 @@ test("handlePercentageDamage spreads percent DoT across seconds (FXOpcodes.cpp:9
 	const fx3 = { Parameter1: 50, Parameter2: OpcodeParams.RPD_PERCENT, FirstApply: 0, Duration: 30 };
 	assert.equal(handlePercentageDamage(fx3, a, ctx), 0);
 	assert.equal(fx3.Parameter1, 50, "first-apply only");
+});
+
+// ── State:Slowed / State:Diseased DoT (round 583) ───────────────────────────
+
+test("State:Slowed free-action veto / haste cure / halve APR+speed (FXOpcodes.cpp:2247)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Slowed");
+	// free action veto
+	const fa = wiredActor(reg);
+	fa.setSpellState(OpcodeParams.SS_FREEACTION);
+	assert.equal(desc.fn(fa, fa, fx({})), FX_RESULT.NOT_APPLIED);
+	// normal slow: halve APR + movement, mental speed -2
+	const a = wiredActor(
+		reg,
+		{},
+		{ [IE.IE_NUMBEROFATTACKS]: 4, [IE.IE_MOVEMENTRATE]: 10, [IE.IE_MENTALSPEED]: 5 },
+	);
+	const res = desc.fn(a, a, fx({}));
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.ok(a.stateGet(IE.STATE_SLOWED));
+	assert.equal(a.getStat(IE.IE_NUMBEROFATTACKS), 2, "APR halved");
+	assert.equal(a.getStat(IE.IE_MOVEMENTRATE), 5, "speed halved");
+	assert.equal(a.getStat(IE.IE_MENTALSPEED), 3, "mental speed -2");
+	// already slowed → no-op
+	assert.equal(desc.fn(a, a, fx({})), FX_RESULT.NOT_APPLIED);
+	// haste is cured instead
+	const h = wiredActor(reg);
+	h.stateSet(IE.STATE_HASTED);
+	desc.fn(h, h, fx({}));
+	assert.equal(h.stateGet(IE.STATE_HASTED), 0, "haste cured");
+});
+
+test("State:Diseased stat drain / points damage / dead veto (FXOpcodes.cpp:3151)", () => {
+	const reg = buildRegistry();
+	const mkCtx = (gameTime = 0) => ({
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime },
+		time: { defaultTicksPerSec: 15 },
+		roll: (d, s, adj) => adj + d * s,
+		getCasterObject: () => null,
+	});
+	const mkTarget = (_ctx, stats) => {
+		const a = wiredActor(reg, {}, stats);
+		a.damages = [];
+		a.damage = (dmg, type, hitter) => a.damages.push([dmg, type, hitter]);
+		return a;
+	};
+	// dead veto
+	const dead = mkTarget(mkCtx(), {});
+	dead.stateSet(IE.STATE_DEAD);
+	const desc = buildFxOpcodes(mkCtx()).find((d) => d.name === "State:Diseased");
+	assert.equal(
+		desc.fn(dead, dead, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// RPD_STR drain
+	const str = mkTarget(mkCtx(), { [IE.IE_STR]: 15 });
+	buildFxOpcodes(mkCtx())
+		.find((d) => d.name === "State:Diseased")
+		.fn(str, str, fx({ Parameter2: OpcodeParams.RPD_STR, Parameter1: 2 }));
+	assert.equal(str.getStat(IE.IE_STR), 13, "STR drained");
+	assert.ok(str.hasSpellState(OpcodeParams.SS_DISEASED), "diseased spell state");
+	// RPD_POINTS at gameTime 0 → damage applied (0 % step == 0)
+	const pts = mkTarget(mkCtx(0), {});
+	buildFxOpcodes(mkCtx(0))
+		.find((d) => d.name === "State:Diseased")
+		.fn(pts, pts, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 }));
+	assert.deepEqual(pts.damages[0], [5, DAMAGE.DAMAGE_POISON, null], "5 poison damage");
+	// RPD_POINTS off-tick → no damage yet
+	const off = mkTarget(mkCtx(1), {});
+	buildFxOpcodes(mkCtx(1))
+		.find((d) => d.name === "State:Diseased")
+		.fn(off, off, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 }));
+	assert.equal(off.damages.length, 0, "off-tick no damage");
 });
