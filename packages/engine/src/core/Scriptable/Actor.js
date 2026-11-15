@@ -262,6 +262,7 @@ export class Actor extends Movable {
 		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
 		// (chunky-death / animation selection reads it).
 		this.lastDamageType = 0;
+		this.LastDamage = 0; // Actor.h:520 — the numeric damage of the most recent hit
 		// the ArmorClass + ToHitStats combat objects (Actor.h:514–515), owned by the
 		// actor and mirrored into Modified[IE_ARMORCLASS]/[IE_TOHIT]. services may
 		// inject a substitute (tests).
@@ -2042,6 +2043,7 @@ export class Actor extends Movable {
 		if (damage !== 0) {
 			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
 		}
+		this.LastDamage = damage; // Actor.cpp:4499 — DamageTaken triggers read it
 		return damage;
 	}
 

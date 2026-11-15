@@ -74,6 +74,8 @@ const trig = (o = {}) => ({
 	int0Parameter: 0,
 	int1Parameter: 0,
 	string0Parameter: "",
+	resref0Parameter: "",
+	resref1Parameter: "",
 	flags: 0,
 	objectParameter: null,
 	...o,
@@ -706,4 +708,106 @@ test("Acquired/PartyHasItem/PartyHasItemIdentified/InventoryFull (Triggers.cpp:1
 	assert.equal(handlers.inventoryfull(full, trig({}), rt({ target: full })), 1);
 	const empty = invActor([], slotSvc);
 	assert.equal(handlers.inventoryfull(empty, trig({}), rt({ target: empty })), 0);
+});
+
+// ── spell/death/surge/damage trigger batch (round 562) ──────────────────────
+
+test("BreakingPoint/NumDead/SummoningLimit (Triggers.cpp:34,624,859)", () => {
+	// BreakingPoint: happiness < -300
+	const sad = new Table("2DA V1.0\n0\nGOOD NEUTRAL EVIL\nR0 -301 -301 -301");
+	const sender = mkSender({ [IE.IE_ALIGNMENT]: 1 });
+	const gd = { loadTable: (n) => (n === "happy" ? sad : null) };
+	const r = rt({ game: { reputation: 10, services: { gameData: gd } } });
+	assert.equal(handlers.breakingpoint(sender, trig({}), r), 1);
+	const ok = rt({ game: { reputation: 10, services: { gameData: { loadTable: () => null } } } });
+	assert.equal(handlers.breakingpoint(sender, trig({}), ok), 0, "0 happiness not < -300");
+	// NumDead: KAPUTZ variable
+	const rk = rt({ vars: { "KAPUTZ:ogre": 5 }, features: [GFFlags.HAS_KAPUTZ] });
+	assert.equal(
+		handlers.numdead(sender, trig({ string0Parameter: "ogre", int0Parameter: 5 }), rk),
+		1,
+	);
+	assert.equal(
+		handlers.numdeadgt(sender, trig({ string0Parameter: "ogre", int0Parameter: 4 }), rk),
+		1,
+	);
+	assert.equal(
+		handlers.numdeadlt(sender, trig({ string0Parameter: "ogre", int0Parameter: 6 }), rk),
+		1,
+	);
+	// NumDead: BG2 death var format
+	const rb = rt({ vars: { "GLOBAL:SPRITE_IS_DEADogre": 3 } });
+	assert.equal(
+		handlers.numdead(sender, trig({ string0Parameter: "ogre", int0Parameter: 3 }), rb),
+		1,
+	);
+	// NumDead: IWD2 death var format
+	const ri = rt({ vars: { "GLOBAL:_DEADogre": 2 }, features: [GFFlags.IWD2_DEATHVARFORMAT] });
+	assert.equal(
+		handlers.numdead(sender, trig({ string0Parameter: "ogre", int0Parameter: 2 }), ri),
+		1,
+	);
+	// SummoningLimit: map.countSummons
+	const map = { countSummons: (flags, sex) => (sex === IE.SEX_SUMMON ? 4 : 0) };
+	sender.setMap(map);
+	assert.equal(handlers.summoninglimit(sender, trig({ int0Parameter: 4 })), 1);
+	assert.equal(handlers.summoninglimitgt(sender, trig({ int0Parameter: 3 })), 1);
+	assert.equal(handlers.summoninglimitlt(sender, trig({ int0Parameter: 5 })), 1);
+	sender.setMap(null);
+	assert.equal(handlers.summoninglimit(sender, trig({ int0Parameter: 4 })), 0, "no map → 0");
+});
+
+test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell (Triggers.cpp:1260–1340)", () => {
+	const book = {
+		haveSpell: (ref) => ref === "SPWI112" || ref === "SPIN101",
+		knowSpell: (ref) => ref === "SPWI112",
+	};
+	const actor = mkActor({}, { spellbook: book });
+	// upstream quirk: int0==0 && LastMarkedSpell==0 → false even with a resref
+	assert.equal(handlers.havespell(actor, trig({ resref0Parameter: "SPWI112" })), 0);
+	actor.objects.LastMarkedSpell = 2112; // open the guard
+	// HaveSpell by resref
+	assert.equal(handlers.havespell(actor, trig({ resref0Parameter: "SPWI112" })), 1);
+	assert.equal(handlers.havespell(actor, trig({ resref0Parameter: "SPWI999" })), 0);
+	// HaveSpell by number (2112 → SPWI112)
+	assert.equal(handlers.havespell(actor, trig({ int0Parameter: 2112 })), 1);
+	// LastMarkedSpell fallback (3101 → SPIN101)
+	actor.objects.LastMarkedSpell = 3101;
+	assert.equal(handlers.havespell(actor, trig({ int0Parameter: 0 })), 1);
+	// HaveAnySpells calls HaveSpell("") — upstream quirk: the ResRef overload
+	// matches only empty-resref spells, so this is 0 for a normal spellbook.
+	assert.equal(handlers.haveanyspells(actor, trig({})), 0);
+	const anyBook = { haveSpell: (ref) => ref === "" };
+	const anyActor = mkActor({}, { spellbook: anyBook });
+	assert.equal(handlers.haveanyspells(anyActor, trig({})), 1, "path works when book reports any");
+	// HasInnateAbility on an object
+	const target = mkActor({}, { spellbook: book });
+	const r = rt({ target });
+	assert.equal(handlers.hasinnateability(actor, trig({ resref0Parameter: "SPIN101" }), r), 1);
+	assert.equal(handlers.hasinnateability(actor, trig({ int0Parameter: 3101 }), r), 1);
+	// KnowSpell
+	assert.equal(handlers.knowspell(actor, trig({ resref0Parameter: "SPWI112" })), 1);
+	assert.equal(handlers.knowspell(actor, trig({ int0Parameter: 2112 })), 1);
+	assert.equal(handlers.knowspell(actor, trig({ resref0Parameter: "SPWI999" })), 0);
+	// HaveSpellParty
+	const game = { getPartySize: () => 1, getPC: () => actor };
+	const rp = rt({ game });
+	assert.equal(handlers.havespellparty(actor, trig({ resref0Parameter: "SPWI112" }), rp), 1);
+	assert.equal(handlers.havespellparty(actor, trig({ int0Parameter: 2112 }), rp), 1);
+	assert.equal(handlers.havespellparty(actor, trig({ resref0Parameter: "SPWI999" }), rp), 0);
+});
+
+test("DamageTaken/HPLost families (Triggers.cpp:1975–2061)", () => {
+	const actor = mkActor({ [IE.IE_MAXHITPOINTS]: 30 });
+	actor.setBase(IE.IE_HITPOINTS, 10); // lost 20
+	actor.LastDamage = 15;
+	assert.equal(handlers.damagetaken(actor, trig({ int0Parameter: 15 })), 1);
+	assert.equal(handlers.damagetakengt(actor, trig({ int0Parameter: 10 })), 1);
+	assert.equal(handlers.damagetakenlt(actor, trig({ int0Parameter: 20 })), 1);
+	assert.equal(handlers.damagetaken(actor, trig({ int0Parameter: 99 })), 0);
+	const r = rt({ target: actor });
+	assert.equal(handlers.hplost(actor, trig({ int0Parameter: 20 }), r), 1);
+	assert.equal(handlers.hplostgt(actor, trig({ int0Parameter: 15 }), r), 1);
+	assert.equal(handlers.hplostlt(actor, trig({ int0Parameter: 25 }), r), 1);
+	assert.equal(handlers.hplost(actor, trig({ int0Parameter: 10 }), r), 0);
 });

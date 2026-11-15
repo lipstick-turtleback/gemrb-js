@@ -2107,10 +2107,10 @@
 				"packages/engine/test/perception.test.js",
 				"packages/engine/test/area-xp-triggers.test.js"
 			],
-			"round": 561,
+			"round": 562,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js, ~144 of 378 handlers wired incl. the Reaction/Happiness/IDS family (r560) and the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561)) + variable/dialog triggers. Remaining ~62%: the long tail of object-specific triggers and GT/LT variants (NumDead/BreakingPoint/SummoningLimit/BitCheck/Global* combinations/HaveSpell/KnowSpell/NumTimesInteracted/DamageTaken/etc.).",
-			"portPercent": 38
+			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js, ~162 of 378 handlers wired incl. the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562)) + variable/dialog triggers. Remaining ~56%: the long tail of object-specific triggers and GT/LT variants (BitCheck/Global* combinations/NumTimesInteracted/ObjectActionListEmpty/PersonalSpaceDistance/InLine/AtLocation/NearLocation/CreatureHidden/BecameVisible/etc.).",
+			"portPercent": 44
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -3609,9 +3609,10 @@
 				"packages/engine/test/batch69-scriptable-casting.test.js",
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch79-casting-helpers.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 548,
+			"round": 562,
 			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
 			"portPercent": 68
@@ -3639,9 +3640,10 @@
 				"packages/engine/test/batch69-scriptable-casting.test.js",
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch79-casting-helpers.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 548,
+			"round": 562,
 			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod",
 			"portPercent": 68
 		},
@@ -6670,7 +6672,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 561,
+		"round": 562,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

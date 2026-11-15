@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 38% (partial) / 44% (partial)
+// Readiness: 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,6 +18,7 @@ import { GFFlags } from "../globals.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../Inventory.js";
 import { DiffMode } from "../ie_types.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
+import { resolveSpellNameFromNumber } from "../Spell.js";
 import {
 	diffCore,
 	getHappiness,
@@ -313,6 +314,21 @@ function partyItemCount(trigger, runtime, checkBags) {
 		cnt += invOf(actor).countItems(trigger.resref0Parameter, true, checkBags);
 	}
 	return cnt;
+}
+
+const bookOf = (actor) => actor.spellbook ?? actor.services.spellbook;
+
+/** The numeric HaveSpell path resolves the spell number to its canonical resref. */
+const haveSpellNum = (book, num) => book.haveSpell(resolveSpellNameFromNumber(num), 0);
+
+/** NumDead's variable: KAPUTZ direct, else the death-var format (Interface.cpp:168–169,584). */
+function deathVar(sender, trigger, runtime) {
+	if (runtime.hasFeature(GFFlags.HAS_KAPUTZ)) {
+		return runtime.variables.checkVariable(sender, trigger.string0Parameter, "KAPUTZ") >>> 0;
+	}
+	const fmt = runtime.hasFeature(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+	const name = fmt.replace("{}", trigger.string0Parameter);
+	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
 }
 
 /** The game clock the Time triggers read (core->GetGame()->GameTime). */
@@ -1008,4 +1024,128 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
+	// BreakingPoint (Triggers.cpp:34–38) — happiness below -300.
+	[
+		"breakingpoint",
+		(sender, trigger, runtime) => {
+			const game = runtime.matching.game;
+			return getHappiness(sender, game?.reputation ?? 0, game?.services?.gameData) < -300 ? 1 : 0;
+		},
+		0,
+	],
+	// NumDead / GT / LT (Triggers.cpp:624–665) — death variable compare.
+	["numdead", (s, t, r) => (deathVar(s, t, r) === t.int0Parameter >>> 0 ? 1 : 0), 0],
+	["numdeadgt", (s, t, r) => (deathVar(s, t, r) > t.int0Parameter >>> 0 ? 1 : 0), 0],
+	["numdeadlt", (s, t, r) => (deathVar(s, t, r) < t.int0Parameter >>> 0 ? 1 : 0), 0],
+	// SummoningLimit / GT / LT (Triggers.cpp:859–889) — map summon count.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`summoninglimit${suffix}`,
+			(sender, trigger) => {
+				const map = sender.getCurrentArea();
+				if (!map) return 0;
+				return cmp(map.countSummons(GA.NO_DEAD, IE.SEX_SUMMON), trigger.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// HasInnateAbility (Triggers.cpp:1260–1272) — object's spellbook, resref or number.
+	[
+		"hasinnateability",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const book = bookOf(actor);
+			return trigger.resref0Parameter !== ""
+				? book.haveSpell(trigger.resref0Parameter, 0)
+					? 1
+					: 0
+				: haveSpellNum(book, trigger.int0Parameter)
+					? 1
+					: 0;
+		},
+		0,
+	],
+	// HaveSpell (Triggers.cpp:1274–1291) — sender's spellbook, LastMarkedSpell fallback.
+	[
+		"havespell",
+		(sender, trigger) => {
+			const actor = asActor(sender);
+			if (!actor) return 0;
+			if (trigger.int0Parameter === 0 && sender.objects.LastMarkedSpell === 0) return 0;
+			const book = bookOf(actor);
+			if (trigger.resref0Parameter !== "")
+				return book.haveSpell(trigger.resref0Parameter, 0) ? 1 : 0;
+			const spellNum = trigger.int0Parameter || sender.objects.LastMarkedSpell;
+			return haveSpellNum(book, spellNum) ? 1 : 0;
+		},
+		0,
+	],
+	// HaveAnySpells (Triggers.cpp:1293–1301).
+	[
+		"haveanyspells",
+		(sender) => {
+			const actor = asActor(sender);
+			return actor && bookOf(actor).haveSpell("", 0) ? 1 : 0;
+		},
+		0,
+	],
+	// HaveSpellParty (Triggers.cpp:1303–1326).
+	[
+		"havespellparty",
+		(sender, trigger, runtime) => {
+			const game = runtime.matching.game;
+			let i = game?.getPartySize(true) ?? 0;
+			while (i--) {
+				const actor = game.getPC(i, true);
+				if (!actor) continue;
+				const book = bookOf(actor);
+				const has =
+					trigger.resref0Parameter !== ""
+						? book.haveSpell(trigger.resref0Parameter, 0)
+						: haveSpellNum(book, trigger.int0Parameter);
+				if (has) return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// KnowSpell (Triggers.cpp:1328–1340) — gemrb extension.
+	[
+		"knowspell",
+		(sender, trigger) => {
+			const actor = asActor(sender);
+			if (!actor) return 0;
+			const book = bookOf(actor);
+			return trigger.resref0Parameter !== ""
+				? book.knowSpell(trigger.resref0Parameter)
+					? 1
+					: 0
+				: book.knowSpell(resolveSpellNameFromNumber(trigger.int0Parameter))
+					? 1
+					: 0;
+		},
+		0,
+	],
+	// DamageTaken / GT / LT (Triggers.cpp:1975–2015) — sender's LastDamage.
+	["damagetaken", (s, t) => (asActor(s) && asActor(s).LastDamage === t.int0Parameter ? 1 : 0), 0],
+	["damagetakengt", (s, t) => (asActor(s) && asActor(s).LastDamage > t.int0Parameter ? 1 : 0), 0],
+	["damagetakenlt", (s, t) => (asActor(s) && asActor(s).LastDamage < t.int0Parameter ? 1 : 0), 0],
+	// HPLost / GT / LT (Triggers.cpp:2017–2061) — maxHP minus base HP, signed.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`hplost${suffix}`,
+			(sender, trigger, runtime) => {
+				const actor = resolveActor(sender, trigger, runtime);
+				if (!actor) return 0;
+				const lost = (actor.getStat(IE.IE_MAXHITPOINTS) | 0) - (actor.getBase(IE.IE_HITPOINTS) | 0);
+				return cmp(lost, trigger.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
 ];

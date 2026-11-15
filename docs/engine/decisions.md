@@ -2141,3 +2141,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   HasItemCore/StoreHasItemCore, with bag recursion via the inventory's
   querySlotType slotmatrix seam and a null-loader gameData adapter that
   degrades to the primary hasItem check. Triggers.cpp 30% → 38%.
+
+## 2026-11-15 — round 562: spell/death/surge/damage triggers (Batch 186)
+
+- Ported 18 triggers: BreakingPoint (happiness < -300), NumDead/GT/LT (the
+  KAPUTZ variable or the SPRITE_IS_DEAD{}/_DEAD{} death-var format by feature),
+  SummoningLimit/GT/LT (map.CountSummons), HasInnateAbility/HaveSpell/
+  HaveAnySpells/HaveSpellParty/KnowSpell (spellbook; the numeric path resolves
+  via resolveSpellNameFromNumber), DamageTaken/GT/LT and HPLost/GT/LT — 3 more
+  test groups. Added Actor.LastDamage (Actor.h:520, set in the damage path per
+  Actor.cpp:4499) for DamageTaken. Triggers.cpp 38% → 44%.
+- Two upstream quirks kept and pinned: HaveSpell returns false when
+  int0==0 && LastMarkedSpell==0 EVEN IF a resref is given (the guard precedes
+  the resref branch); HaveAnySpells calls HaveSpell("") which the ResRef
+  overload matches only against empty-resref spells, so it is 0 for a normal
+  spellbook. Also fixed the test trig() helper to default resref0/1Parameter
+  to "" (undefined !== "" had masked the numeric paths).
