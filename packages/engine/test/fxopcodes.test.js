@@ -5403,3 +5403,49 @@ test("Protection:Weapons/VisualAnimationEffect/DisableCasting/CreateContingency 
 		.fn(d, d, fx({ Parameter1: 1, Parameter2: 2, SourceRef: "SPWI1" }));
 	assert.equal(flag, 32, "EF_SEQUENCER");
 });
+
+// ── spelltrap/animation-id/damage-animation (round 642) ─────────────────────
+
+test("Spelltrap/AnimationIDModifier/DamageAnimation/AnimationOverrideData (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Spelltrap: zero count → NOT_APPLIED
+	const a = wiredActor(reg);
+	assert.equal(D("Spelltrap").fn(a, a, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	// Spelltrap: normal → overlay + icon
+	const b = wiredActor(reg);
+	D("Spelltrap").fn(b, b, fx({ Parameter1: 3 }));
+	assert.ok(b.getStat(IE.IE_SANCTUARY) & (1 << 2), "spelltrap overlay");
+	assert.ok(b.portraitStates.has(PI.SPELLTRAP));
+	// Spelltrap: Parameter3 → restoreSpellLevel
+	const restored = [];
+	const c = wiredActor(reg);
+	c.restoreSpellLevel = (lvl, t) => restored.push([lvl, t]);
+	const cfx = fx({ Parameter1: 3, Parameter3: 2 });
+	D("Spelltrap").fn(c, c, cfx);
+	assert.deepEqual(restored, [[2, 0]]);
+	assert.equal(cfx.Parameter3, 0, "Parameter3 cleared");
+	// AnimationIDModifier mode 0: non-permanent
+	const d = wiredActor(reg);
+	D("AnimationIDModifier").fn(d, d, fx({ Parameter1: 5, Parameter2: 0 }));
+	assert.equal(d.getStat(IE.IE_ANIMATION_ID), 5);
+	// AnimationIDModifier mode 2: permanent setBase
+	const e = wiredActor(reg);
+	e.fxqueue = { removeAllEffects: () => {} };
+	D("AnimationIDModifier").fn(e, e, fx({ Parameter1: 7, Parameter2: 2 }));
+	assert.equal(e.getBase(IE.IE_ANIMATION_ID), 7);
+	// AnimationIDModifier mode 2 zero: avatar removal
+	const f = wiredActor(reg);
+	f.fxqueue = { removeAllEffects: () => {} };
+	D("AnimationIDModifier").fn(f, f, fx({ Parameter1: 0, Parameter2: 2 }));
+	assert.equal(f.getBase(IE.IE_AVATARREMOVAL), 1);
+	// DamageAnimation: seam
+	const anims = [];
+	const g = wiredActor(reg);
+	g.playDamageAnimation = (type, normal) => anims.push([type, normal]);
+	D("DamageAnimation").fn(g, g, fx({ Parameter1: 0, Parameter2: 4 }));
+	assert.deepEqual(anims.at(-1), [4, true]);
+	// AnimationOverrideData: generic
+	assert.equal(D("AnimationOverrideData").fn(g, g, fx({})), FX_RESULT.APPLIED);
+});

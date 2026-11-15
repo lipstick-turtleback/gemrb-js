@@ -3046,3 +3046,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   with the mage-spell warning), CreateContingency (0xea, cutscene veto + dupe
   guard + the EF_SEQUENCER creation GUI event + LastSpellOnMe) — 1 more test
   group. FXOpcodes.cpp 347/377 (92%).
+
+## 2026-11-15 — round 642: spelltrap/animation-id/damage-animation (Batch 266)
+
+- Ported 4 opcodes: Spelltrap (0x103, the spell-trap overlay + icon, the
+  Parameter3 spell-level restore, gone-to-zero/dead removal), AnimationIDModifier
+  (0x35, the non-permanent/remove/permanent animation-id modes with the
+  zero-value avatar-removal crash guard), DamageAnimation (0x9a, the
+  PlayDamageAnimation seam with the Parameter1 gemrb extension + PST critical
+  high-byte), and AnimationOverrideData (generic) — 1 more test group.
+  FXOpcodes.cpp 351/377 (93%).

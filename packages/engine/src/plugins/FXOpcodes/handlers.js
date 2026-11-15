@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 92% (partial)
+// Readiness: 93% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4102,6 +4102,45 @@ function fxCreateContingency(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_spelltrap (op 0x103 "Spelltrap", FXOpcodes.cpp:7222) — the spell-trap
+// overlay; absorbs spells down to zero.
+function fxSpelltrap(_o, target, fx) {
+	if (fx.Parameter3) {
+		target.restoreSpellLevel?.(fx.Parameter3, 0);
+		fx.Parameter3 = 0;
+	}
+	if (fx.Parameter1 <= 0 || target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	target.setOverlay(OV.OV_SPELLTRAP);
+	target.addPortraitIcon(PI.SPELLTRAP);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_animation_id_modifier (op 0x35, FXOpcodes.cpp:2525) — non-permanent /
+// remove / permanent animation-id change.
+function fxAnimationId(_o, target, fx, ctx) {
+	switch (fx.Parameter2) {
+		default:
+		case 0: // non permanent animation change
+			STAT_SET_PCF(target, IE.IE_ANIMATION_ID, fx.Parameter1);
+			return FX_RESULT.APPLIED;
+		case 1: // remove any non permanent change
+			target.fxqueue.removeAllEffects(ctx.resolveEffect("AnimationIDModifier"));
+			return FX_RESULT.NOT_APPLIED;
+		case 2: // permanent animation id change (also removes previous changes)
+			if (fx.Parameter1) target.setBase(IE.IE_ANIMATION_ID, fx.Parameter1);
+			else target.setBase(IE.IE_AVATARREMOVAL, 1); // avoid crashing
+			target.fxqueue.removeAllEffects(ctx.resolveEffect("AnimationIDModifier"));
+			return FX_RESULT.NOT_APPLIED;
+	}
+}
+
+// fx_damage_animation (op 0x9a, FXOpcodes.cpp:5233) — Parameter1 is a gemrb
+// extension; Parameter2's high byte affects critical damage animations (PST).
+function fxDamageAnimation(_o, target, fx) {
+	target.playDamageAnimation?.(fx.Parameter2, !fx.Parameter1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4772,6 +4811,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("VisualAnimationEffect", wrap(fxVisualAnimationEffect), 0),
 		makeEffectDesc("DisableCasting", wrap(fxDisableSpellcasting), 0),
 		makeEffectDesc("CreateContingency", wrap(fxCreateContingency), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("Spelltrap", wrap(fxSpelltrap), 0),
+		makeEffectDesc("AnimationIDModifier", wrap(fxAnimationId), 0),
+		makeEffectDesc("DamageAnimation", wrap(fxDamageAnimation), 0),
+		makeEffectDesc("AnimationOverrideData", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
