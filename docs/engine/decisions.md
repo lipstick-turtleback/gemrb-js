@@ -2689,3 +2689,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   HolyNonCumulative (0x84 — STR/CON/DEX). Each guards against re-application via
   its STATE_* bit; the EE portrait icon + color mod ride seams — 3 more test
   groups. FXOpcodes.cpp 58% → 60% (155/377).
+
+## 2026-11-15 — round 607: luck/XP/gold/reputation modifiers (Batch 231)
+
+- Ported 7 modifiers: LuckCumulative (0x85, SS_LUCK + luck + damage-luck),
+  ExperienceModifier (0x68, BASE_MOD XP), ExploreModifier (0x126),
+  AuraCleansingModifier (0xbc), MoraleBreakModifier (0x6a, permanent doesn't
+  stick), GoldModifier (0x69 — non-party gold stat vs the party gold on the game
+  object with the additive/absolute/percent modes and the FIXED_MORALE_OPCODE
+  sign flip), and ReputationModifier (0x6c — individual reputation or the EE
+  party-reputation modes with the 100 lower limit) — 2 more test groups.
+  FXOpcodes.cpp 60% → 62% (162/377). IE_EXPLORE clamps to 1 (boolean flag).

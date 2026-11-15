@@ -3241,3 +3241,82 @@ test("ChantNonCumulative/HolyNonCumulative (FXOpcodes.cpp:4268,4281)", () => {
 	assert.equal(b.getStat(IE.IE_CON), 13, "CON +3");
 	assert.equal(b.getStat(IE.IE_DEX), 13, "DEX +3");
 });
+
+// ── luck/XP/explore/aura/morale-break/gold/reputation (round 607) ───────────
+
+test("LuckCumulative/ExperienceModifier/ExploreModifier/AuraCleansing/MoraleBreak (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// LuckCumulative
+	const a = wiredActor(reg, {}, { [IE.IE_LUCK]: 1, [IE.IE_DAMAGELUCK]: 1 });
+	D("LuckCumulative").fn(a, a, fx({ Parameter1: 2 }));
+	assert.equal(a.getStat(IE.IE_LUCK), 3);
+	assert.equal(a.getStat(IE.IE_DAMAGELUCK), 3);
+	assert.ok(a.hasSpellState(OpcodeParams.SS_LUCK));
+	// ExperienceModifier (BASE_MOD)
+	const b = wiredActor(reg, {}, { [IE.IE_XP]: 100 });
+	D("ExperienceModifier").fn(
+		b,
+		b,
+		fx({
+			Parameter1: 50,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		}),
+	);
+	assert.equal(b.getBase(IE.IE_XP), 150);
+	// ExploreModifier (IE_EXPLORE is a boolean flag, clamps to 1)
+	const c = wiredActor(reg);
+	D("ExploreModifier").fn(c, c, fx({ Parameter1: 5, Parameter2: 1 }));
+	assert.equal(c.getStat(IE.IE_EXPLORE), 1, "explore clamps to 1");
+	// AuraCleansingModifier
+	const d = wiredActor(reg);
+	D("AuraCleansingModifier").fn(d, d, fx({ Parameter2: 1 }));
+	assert.equal(d.getStat(IE.IE_AURACLEANSING), 1);
+	// MoraleBreakModifier
+	const e = wiredActor(reg, {}, { [IE.IE_MORALEBREAK]: 5 });
+	D("MoraleBreakModifier").fn(
+		e,
+		e,
+		fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(e.getStat(IE.IE_MORALEBREAK), 8);
+});
+
+test("GoldModifier party/non-party + ReputationModifier (FXOpcodes.cpp:3603,3657)", () => {
+	const reg = buildRegistry();
+	let goldAdded = 0;
+	const game = {
+		partyGold: 100,
+		addGold: (g) => {
+			goldAdded += g;
+		},
+		reputation: 100,
+		setReputation: (r) => {
+			game.reputation = r;
+		},
+	};
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game, hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// party gold additive
+	const a = wiredActor(reg);
+	a.InParty = true;
+	D("GoldModifier").fn(a, a, fx({ Parameter1: 50, Parameter2: MOD_TYPE.ADDITIVE }));
+	assert.equal(goldAdded, 50, "party gold +50");
+	// non-party gold stat
+	const b = wiredActor(reg, {}, { [IE.IE_GOLD]: 10 });
+	D("GoldModifier").fn(b, b, fx({ Parameter1: 5, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	assert.equal(b.getStat(IE.IE_GOLD), 15, "non-party gold stat");
+	// reputation individual (Parameter2 < 3)
+	const c = wiredActor(reg, {}, { [IE.IE_REPUTATION]: 50 });
+	D("ReputationModifier").fn(
+		c,
+		c,
+		fx({ Parameter1: 10, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(c.getStat(IE.IE_REPUTATION), 60);
+	// reputation party cumulative (Parameter2 == 3)
+	D("ReputationModifier").fn(c, c, fx({ Parameter1: 2, Parameter2: 3 }));
+	assert.equal(game.reputation, 120, "party reputation +2*10");
+});

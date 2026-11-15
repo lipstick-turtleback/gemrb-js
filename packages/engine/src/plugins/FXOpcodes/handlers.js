@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 60% (partial)
+// Readiness: 62% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1892,6 +1892,83 @@ function fxSetHoly(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_luck_cumulative (op 0x85 "LuckCumulative", FXOpcodes.cpp:4316).
+function fxLuckCumulative(_o, target, fx) {
+	target.setSpellState(OpcodeParams.SS_LUCK);
+	STAT_ADD(target, IE.IE_LUCK, fx.Parameter1);
+	STAT_ADD(target, IE.IE_DAMAGELUCK, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_experience_modifier (op 0x68, FXOpcodes.cpp:3594).
+function fxExperience(_o, target, fx) {
+	BASE_MOD(target, IE.IE_XP, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_explore_modifier (op 0x126, FXOpcodes.cpp:7339).
+function fxExplore(_o, target, fx) {
+	if (fx.Parameter2) STAT_SET(target, IE.IE_EXPLORE, fx.Parameter1);
+	else STAT_SET(target, IE.IE_EXPLORE, 1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_auracleansing_modifier (op 0xbc, FXOpcodes.cpp:5549).
+function fxAuraCleansing(_o, target, fx) {
+	STAT_SET(target, IE.IE_AURACLEANSING, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_morale_break_modifier (op 0x6a, FXOpcodes.cpp:3633) — permanent morale
+// break doesn't stick.
+function fxMoraleBreak(_o, target, fx) {
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, IE.IE_MORALEBREAK, fx);
+	else STAT_MOD(target, IE.IE_MORALEBREAK, fx);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_gold_modifier (op 0x69, FXOpcodes.cpp:3603) — non-party gold stat; party
+// gold lives on the game object.
+function fxGold(_o, target, fx, ctx) {
+	if (!target.InParty) {
+		STAT_MOD(target, IE.IE_GOLD, fx);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	let gold;
+	switch (fx.Parameter2) {
+		case MOD_TYPE.ADDITIVE:
+			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1;
+			break;
+		case MOD_TYPE.ABSOLUTE:
+			gold = fx.Parameter1 - (game?.partyGold ?? 0);
+			break;
+		case MOD_TYPE.PERCENT:
+			gold = Math.trunc(((game?.partyGold ?? 0) * fx.Parameter1) / 100) - (game?.partyGold ?? 0);
+			break;
+		default:
+			gold = -(fx.Parameter1 | 0);
+			break;
+	}
+	game?.addGold(gold);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_reputation_modifier (op 0x6c, FXOpcodes.cpp:3657) — individual reputation,
+// or the EE party-reputation modes (Parameter2 >= 3, lower limit 100).
+function fxReputation(_o, target, fx, ctx) {
+	if (fx.Parameter2 < 3) {
+		STAT_MOD(target, IE.IE_REPUTATION, fx);
+	} else {
+		const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+		const rep = game?.reputation ?? 0;
+		if (fx.Parameter2 === 3) game?.setReputation(rep + fx.Parameter1 * 10, 100);
+		else if (fx.Parameter2 === 4) game?.setReputation(fx.Parameter1 * 10, 100);
+		else game?.setReputation(Math.trunc((rep * fx.Parameter1) / 100), 100);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2355,6 +2432,13 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("BlessNonCumulative", wrap(fxSetBless), 0),
 		makeEffectDesc("ChantNonCumulative", wrap(fxSetChant), 0),
 		makeEffectDesc("HolyNonCumulative", wrap(fxSetHoly), 0),
+		makeEffectDesc("LuckCumulative", wrap(fxLuckCumulative), 0),
+		makeEffectDesc("ExperienceModifier", wrap(fxExperience), 0),
+		makeEffectDesc("ExploreModifier", wrap(fxExplore), 0),
+		makeEffectDesc("AuraCleansingModifier", wrap(fxAuraCleansing), 0),
+		makeEffectDesc("MoraleBreakModifier", wrap(fxMoraleBreak), 0),
+		makeEffectDesc("GoldModifier", wrap(fxGold), 0),
+		makeEffectDesc("ReputationModifier", wrap(fxReputation), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
