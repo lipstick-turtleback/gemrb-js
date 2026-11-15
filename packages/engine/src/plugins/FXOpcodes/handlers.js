@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 90% (partial)
+// Readiness: 91% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2772,6 +2772,35 @@ function fxDisableOverlay(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// EAM_* allegiance modes (Interface.h:197–202).
+const EAM_ENEMY = 2;
+const EAM_ALLY = 3;
+const EAM_DEFAULT = 5;
+
+// fx_summon_creature (op 0x43, FXOpcodes.cpp:2876) — summon near the effect
+// position; the summoning infrastructure rides a seam.
+const SUMMON_EAMODS = [EAM_ALLY, EAM_ALLY, EAM_DEFAULT, EAM_ALLY, EAM_DEFAULT, EAM_ENEMY, EAM_ALLY];
+function fxSummonCreature(owner, target, fx, ctx) {
+	let eamod = -1;
+	if (fx.Parameter2 < 6) eamod = SUMMON_EAMODS[fx.Parameter2];
+	const newfx = target.fxqueue?.createUnsummonEffect?.(fx) ?? null;
+	ctx.summonCreature?.(fx.Resource, fx.Resource2, owner, target, fx.Pos, eamod, 0, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_unsummon_creature (op 0x44, FXOpcodes.cpp:2899) — doesn't work on PCs;
+// otherwise plays the vanish VVC and destroys the creature.
+function fxUnsummonCreature(_o, target, fx, ctx) {
+	const area = target.getCurrentArea();
+	if (!target.InParty && area) {
+		ctx.playVanishVVC?.(target, fx.Resource);
+		target.destroySelf?.();
+		return FX_RESULT.NOT_APPLIED;
+	}
+	// the original keeps the effect around on partymembers / area-less targets
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3339,6 +3368,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ChangeCritical", wrap(fxGenericEffect), 0),
 		makeEffectDesc("DamageVsCreature", wrap(fxGenericEffect), 0),
 		makeEffectDesc("EnchantmentVsCreatureType", wrap(fxGenericEffect), 0),
+		makeEffectDesc("SummonCreature", wrap(fxSummonCreature), 0),
+		makeEffectDesc("UnsummonCreature", wrap(fxUnsummonCreature), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

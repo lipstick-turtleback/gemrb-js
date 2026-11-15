@@ -4171,3 +4171,49 @@ test("SaveBonus all-five-saves + DisableOverlay + ChangeName/Weather seams (FXOp
 	e.setSpellState(OpcodeParams.SS_FREEACTION);
 	assert.equal(D("MovementRateModifier2").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
 });
+
+// ── SummonCreature / UnsummonCreature (round 622) ───────────────────────────
+
+test("SummonCreature eamod + unsummon effect (FXOpcodes.cpp:2876)", () => {
+	const reg = buildRegistry();
+	const summons = [];
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		summonCreature: (...a) => summons.push(a),
+	};
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "SummonCreature");
+	const a = wiredActor(reg);
+	a.fxqueue = { createUnsummonEffect: () => ({ unsummon: true }) };
+	// Parameter2=0 → EAM_ALLY (3)
+	D.fn(a, a, fx({ Resource: "CRE1", Resource2: "VVC1", Parameter2: 0, Pos: { x: 1, y: 2 } }));
+	assert.equal(summons.length, 1);
+	assert.equal(summons[0][5], 3, "EAM_ALLY");
+	assert.deepEqual(summons[0][7], { unsummon: true }, "unsummon effect");
+	// Parameter2=5 → EAM_ENEMY (2)
+	D.fn(a, a, fx({ Resource: "CRE1", Parameter2: 5 }));
+	assert.equal(summons[1][5], 2, "EAM_ENEMY");
+	// Parameter2=6 → -1 (out of range)
+	D.fn(a, a, fx({ Resource: "CRE1", Parameter2: 6 }));
+	assert.equal(summons[2][5], -1);
+});
+
+test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2899)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "UnsummonCreature");
+	// non-party with area → destroySelf + NOT_APPLIED
+	const a = wiredActor(reg);
+	a.setMap({});
+	let destroyed = 0;
+	a.destroySelf = () => destroyed++;
+	assert.equal(D.fn(a, a, fx({ Resource: "SPGFLSH1" })), FX_RESULT.NOT_APPLIED);
+	assert.equal(destroyed, 1);
+	// party member → APPLIED (keeps effect)
+	const b = wiredActor(reg);
+	b.InParty = true;
+	b.setMap({});
+	assert.equal(D.fn(b, b, fx({})), FX_RESULT.APPLIED);
+	// no area → APPLIED
+	const c = wiredActor(reg);
+	assert.equal(D.fn(c, c, fx({})), FX_RESULT.APPLIED);
+});

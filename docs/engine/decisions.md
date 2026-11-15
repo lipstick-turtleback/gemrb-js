@@ -2842,3 +2842,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   handler — slow/forced/IWD2), and the generics ChangeCritical/DamageVsCreature/
   EnchantmentVsCreatureType — 1 more test group. FXOpcodes.cpp 88% → 90%
   (252/377).
+
+## 2026-11-15 — round 622: SummonCreature / UnsummonCreature (Batch 246)
+
+- Ported fx_summon_creature (op 0x43, FXOpcodes.cpp:2876 — the EAM allegiance
+  table by Parameter2 (IESDP-wrong-values note kept), the CreateUnsummonEffect
+  companion, and the SummonCreature infrastructure seam) and fx_unsummon_creature
+  (op 0x44 — doesn't work on PCs; non-party with an area plays the vanish VVC +
+  DestroySelf, otherwise the effect is kept for later) — 2 more test groups.
+  State:Nondetection was already ported (avoided a duplicate). FXOpcodes.cpp
+  90% → 91% (254/377).
