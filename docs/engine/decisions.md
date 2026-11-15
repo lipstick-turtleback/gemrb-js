@@ -2242,3 +2242,11 @@ Transcribed +4 unchecked handlers: EquipMostDamagingMelee / EquipRanged / EquipW
 (inventory.equipBestWeapon with EQUIP.MELEE/RANGED flags), ChangeColor (clownrge.ids stat 9–14
 → IE_COLORS offset, clownclr.ids low-byte replace). Verified no dupes/prefix-order. Actions.cpp
 portPercent 54→55 (~274/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 752: transcription push — dialog/clear-effects/destination batch (+4)
+
+Transcribed +4 unchecked handlers: ChangeDialogue (setDialog), ClearPartyEffects (party loop
+removeExpiredEffects(0xffffffff)), ClearSpriteEffects (target removeExpiredEffects),
+ChangeDestination (travel-region InfoPoint.Destination via getTileMap().getInfoPoint, ST_TRAVEL).
+Verified no dupes/prefix-order. Actions.cpp portPercent 55→56 (~278/511). Full suite (3195) +
+real-data + lint + web green.

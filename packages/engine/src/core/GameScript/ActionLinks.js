@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 55% (partial) / 91% (partial)
+// Readiness: 56% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -56,7 +56,7 @@ import {
 } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
-const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL } = ScriptableType;
+const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL, ST_TRAVEL } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 const FLEE = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
 
@@ -2953,6 +2953,50 @@ export const actionLinksBatch = [
 			if (stat < 9 || stat > 14) return;
 			stat += IE.IE_COLORS - 9;
 			scr.setBase(stat, (scr.getBase(stat) & ~255) | (action.int1Parameter & 255));
+		},
+		0,
+	],
+	// ChangeDialogue (Actions.cpp:2188–2196) — unverified, mechanically translated:
+	[
+		"changedialogue",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (target) target.setDialog(action.resref0Parameter);
+		},
+		0,
+	],
+	// ClearPartyEffects (Actions.cpp:5574–5582) — unverified, mechanically translated:
+	[
+		"clearpartyeffects",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i--) {
+				const tar = game.getPC(i, false);
+				tar?.fxqueue.removeExpiredEffects(0xffffffff);
+			}
+		},
+		0,
+	],
+	// ClearSpriteEffects (Actions.cpp:5585–5594) — unverified, mechanically translated:
+	[
+		"clearspriteeffects",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (actor) actor.fxqueue.removeExpiredEffects(0xffffffff);
+		},
+		0,
+	],
+	// ChangeDestination (Actions.cpp:6688–6695) — alter travel-region destination; unverified, mechanically translated:
+	[
+		"changedestination",
+		(sender, action) => {
+			const ip = sender
+				.getCurrentArea()
+				?.getTileMap()
+				?.getInfoPoint(action.objects[1]?.objectNameVar);
+			if (ip && ip.Type === ST_TRAVEL) ip.Destination = action.resref0Parameter;
 		},
 		0,
 	],
