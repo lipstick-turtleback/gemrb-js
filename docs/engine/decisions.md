@@ -2044,3 +2044,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   InParty. Plus Nothing (clears) and NearestPC (nearest living PC in the
   sender's area, never self) — 1 more test group. objectLinks now 132
   selectors + myself. Objects.cpp 56% → 68%.
+
+## 2026-11-15 — round 555: IDS targeting functions (Batch 179)
+
+- Ported ID_Alignment (Objects.cpp:1204–1216, both alignment nibbles) and
+  ID_Class (:1251–1319, the idclass helper with the BG2/IWD2 *_ALL class
+  group tables — BG2 fighter_all=fighter+monk, cleric_all=cleric only;
+  IWD2 fighter_all=fighter+paladin+ranger, cleric_all=cleric+druid), wired
+  the align/alignmen/alignmnt aliases, class, and ea→idAllegiance into
+  idsLinks (StatTriggerLinks.js hosts the functions, ScriptLinks.js the
+  table) — 4 more test groups. Class levels ride the actor service seams;
+  the iwd2 switch reads actor.third. Objects.cpp 68% → 74%.
+- ID_ClassMask deferred: GetClassMask needs the classesiwd2 runtime init
+  (the IWD2 class-system port), so it stays pending rather than returning
+  a wrong mask.

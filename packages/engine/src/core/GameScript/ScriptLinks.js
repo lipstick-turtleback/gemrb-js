@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured / 68% (partial)
+// Readiness: partial, unmeasured / 74% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -14,6 +14,7 @@ import { distance, ScriptableType } from "../Core.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
 import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
+import { idAlignment, idAllegiance, idClass } from "./StatTriggerLinks.js";
 
 // Actions.cpp:1076–1122. The count lives in CurrentActionState.
 function wait(sender, ticks) {
@@ -322,8 +323,16 @@ export const objectLinks = [
 ].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 
 // Objects.cpp:1339–1386. The inactive AVClass selector always succeeds.
+// IDS targeting functions (Objects.cpp:1204–1386, idsnames table
+// GameScript.cpp:1266–1281). classmsk awaits the IWD2 class-system port
+// (GetClassMask needs the classesiwd2 init).
 export const idsLinks = [
-	["avclass", () => true],
+	["align", idAlignment],
+	["alignmen", idAlignment],
+	["alignmnt", idAlignment],
+	["avclass", () => true], // defunct in IWD2, always succeeds
+	["class", idClass],
+	["ea", idAllegiance],
 	...[
 		["faction", IE.IE_FACTION],
 		["gender", IE.IE_SEX],

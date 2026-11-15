@@ -7,8 +7,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseIds } from "@grb/core";
+import { idsLinks } from "../src/core/GameScript/ScriptLinks.js";
 import {
+	idAlignment,
 	idAllegiance,
+	idClass,
 	overrideStatsIDS,
 	statTriggerLinks,
 } from "../src/core/GameScript/StatTriggerLinks.js";
@@ -373,4 +376,75 @@ DIALOG_IDS_ORDER 0 2 1`;
 	};
 	assert.equal(runtime.evaluateTrigger(trigger, sender), 1, "StateCheck dispatches to the handler");
 	assert.equal(runtime.evaluateTrigger({ ...trigger, int0Parameter: IE.STATE_CHARMED }, sender), 0);
+});
+
+// ── IDS targeting functions (round 555) ─────────────────────────────────────
+
+test("idAlignment: both nibbles must match (Objects.cpp:1204–1216)", () => {
+	const a = mkActor({ [IE.IE_ALIGNMENT]: 0x11 }); // lawful good
+	assert.equal(idAlignment(a, 0x11), 1, "exact");
+	assert.equal(idAlignment(a, 0x01), 1, "good nibble only");
+	assert.equal(idAlignment(a, 0x10), 1, "lawful nibble only");
+	assert.equal(idAlignment(a, 0x02), 0, "neutral-good mismatch");
+	assert.equal(idAlignment(a, 0x20), 0, "neutral-lawful mismatch");
+	assert.equal(idAlignment(a, 0), 1, "zero parameter matches anything");
+});
+
+test("idClass: specific class + *_ALL groups (Objects.cpp:1251–1319)", () => {
+	// specific class compares against the active class
+	const a = mkActor({}, { getActiveClass: () => 2 });
+	assert.equal(idClass(a, 2), true);
+	assert.equal(idClass(a, 3), false);
+	// BG2 MAGE_ALL = 202 → mage + sorcerer
+	const mage = mkActor({}, { getMageLevel: () => 3, getSorcererLevel: () => 0 });
+	assert.equal(idClass(mage, 202), true);
+	const sorc = mkActor({}, { getMageLevel: () => 0, getSorcererLevel: () => 1 });
+	assert.equal(idClass(sorc, 202), true);
+	// BG2 FIGHTER_ALL = 203 → fighter + monk (NOT paladin/ranger)
+	const fighter = mkActor({}, { getFighterLevel: () => 1 });
+	assert.equal(idClass(fighter, 203), true);
+	const monk = mkActor({}, { getMonkLevel: () => 1 });
+	assert.equal(idClass(monk, 203), true);
+	const paladin = mkActor({}, { getPaladinLevel: () => 5 });
+	assert.equal(idClass(paladin, 203), false, "BG2 fighter_all excludes paladin");
+	// BG2 CLERIC_ALL = 204 → cleric only (druid separate)
+	const cleric = mkActor({}, { getClericLevel: () => 1 });
+	assert.equal(idClass(cleric, 204), true);
+	const druid = mkActor({}, { getDruidLevel: () => 1 });
+	assert.equal(idClass(druid, 204), false, "BG2 cleric_all excludes druid");
+	assert.equal(idClass(druid, 208), true, "DRUID_ALL = 208");
+	// no levels → false
+	assert.equal(idClass(mkActor({}), 202), false);
+});
+
+test("idClass: IWD2 *_ALL groups differ (Objects.cpp:1244–1310)", () => {
+	const iwd2 = (services) => {
+		const a = mkActor({}, services);
+		a.third = true;
+		return a;
+	};
+	// IWD2 FIGHTER_ALL = 205 → fighter + paladin + ranger (not monk)
+	assert.equal(idClass(iwd2({ getPaladinLevel: () => 1 }), 205), true);
+	assert.equal(idClass(iwd2({ getRangerLevel: () => 1 }), 205), true);
+	assert.equal(
+		idClass(iwd2({ getMonkLevel: () => 1 }), 205),
+		false,
+		"iwd2 fighter_all excludes monk",
+	);
+	// IWD2 CLERIC_ALL = 203 → cleric + druid
+	assert.equal(idClass(iwd2({ getDruidLevel: () => 1 }), 203), true);
+	// IWD2 MAGE_ALL = 209
+	assert.equal(idClass(iwd2({ getSorcererLevel: () => 1 }), 209), true);
+});
+
+test("idsLinks wiring: align aliases, class, ea (GameScript.cpp:1266–1281)", () => {
+	const ids = Object.fromEntries(idsLinks);
+	assert.ok(ids.align && ids.alignmen && ids.alignmnt, "three alignment aliases");
+	assert.equal(ids.align, ids.alignmen, "same handler");
+	assert.ok(ids.class && ids.ea && ids.avclass);
+	const a = mkActor({ [IE.IE_ALIGNMENT]: 0x11, [IE.IE_EA]: IE.EA_PC });
+	assert.equal(ids.align(a, 0x11), 1);
+	assert.equal(ids.ea(a, IE.EA_GOODCUTOFF), true, "ea wires idAllegiance");
+	assert.equal(ids.avclass(a, 0), true, "avclass always succeeds");
+	assert.equal(ids.race(a, 99), false, "stat comparators still wired");
 });

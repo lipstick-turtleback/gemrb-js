@@ -54,6 +54,64 @@ export function idAllegiance(actor, parameter) {
 	}
 }
 
+/** ID_Alignment (Objects.cpp:1204–1216) — both alignment nibbles must match. */
+export function idAlignment(actor, parameter) {
+	const value = actor.getStat(IE.IE_ALIGNMENT);
+	let a = parameter & 15;
+	if (a && a !== (value & 15)) return 0;
+	a = parameter & 240;
+	if (a && a !== (value & 240)) return 0;
+	return 1;
+}
+
+// *_ALL class groups differ in iwd2 (Objects.cpp:1244–1246)
+const allBgClasses = [206, 204, 208, 203, 202, 207, 209, 205];
+const allIwd2Classes = [202, 203, 204, 205, 209, 206, 207, 208];
+
+/**
+ * idclass (Objects.cpp:1251–1310) — a specific class ID compares against the
+ * active class; a *_ALL group (202–209) sums the member class levels. Class
+ * levels arrive via the actor service seams until the class system lands.
+ */
+function idclass(actor, parameter, iwd2) {
+	if (parameter < 202 || parameter > 209) {
+		const value = actor.services.getActiveClass?.(actor) ?? 0;
+		return parameter === value;
+	}
+	const classes = iwd2 ? allIwd2Classes : allBgClasses;
+	const lvl = (name) => actor.services[name]?.(actor) ?? 0;
+	let value = 0;
+	if (parameter === classes[4]) {
+		// MAGE_ALL (also sorcerers)
+		value = lvl("getMageLevel") + lvl("getSorcererLevel");
+	} else if (parameter === classes[3]) {
+		// FIGHTER_ALL (iwd2: paladin/ranger; bg2: monk)
+		value = iwd2
+			? lvl("getFighterLevel") + lvl("getPaladinLevel") + lvl("getRangerLevel")
+			: lvl("getFighterLevel") + lvl("getMonkLevel");
+	} else if (parameter === classes[1]) {
+		// CLERIC_ALL (iwd2 also druids)
+		value = iwd2 ? lvl("getClericLevel") + lvl("getDruidLevel") : lvl("getClericLevel");
+	} else if (parameter === classes[7]) {
+		value = lvl("getThiefLevel"); // THIEF_ALL
+	} else if (parameter === classes[0]) {
+		value = lvl("getBardLevel"); // BARD_ALL
+	} else if (parameter === classes[5]) {
+		value = lvl("getPaladinLevel"); // PALADIN_ALL
+	} else if (parameter === classes[2]) {
+		// DRUID_ALL, shaman is a guess
+		value = lvl("getDruidLevel") + lvl("getShamanLevel");
+	} else if (parameter === classes[6]) {
+		value = lvl("getRangerLevel"); // RANGER_ALL
+	}
+	return value > 0;
+}
+
+/** ID_Class (Objects.cpp:1312–1319). */
+export function idClass(actor, parameter) {
+	return idclass(actor, parameter, actor.third);
+}
+
 /**
  * OverrideStatsIDS (GSUtils.cpp:2711–2727) — 3ed remaps a handful of precompiled
  * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
