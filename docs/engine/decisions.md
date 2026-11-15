@@ -2505,3 +2505,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (Actor.cpp:2873). Verified idempotent across refreshes (clear then re-apply,
   no accumulation) — 2 more test groups. Actor.cpp 70% → 71%. Removed
   spellbook-slot-model from the pending queue.
+
+## 2026-11-15 — round 591: pcf_morale panic/recovery PCF (Batch 215)
+
+- Ported pcf_morale (Actor.cpp:827–862) and pcf_morale_break (864–868), wired
+  into registerDefaultPCFs (IE_MORALE/IE_MORALEBREAK): negative morale clamps to
+  0, low morale (<= break, break != 0) triggers Panic unless suppressed by an
+  ACF_OVERRIDE current action, cutscene, the game state-override flag+time, or
+  first run (oldValue 0); rising morale recovers panic (only if genuinely just
+  recovered) and clears actions; otherwise morale clamps to 20; SetCircleSize
+  rides a seam. Added the Actor.panic seam (the RunAway forced-flee AI). This
+  lands the morale half of the state-override-limbs P2 item — 5 new tests.
+  Actor.cpp 71% → 72%. The charm/dire-charm OverrideActions gate (Actor.cpp:4004)
+  remains (overrideActions is a host seam).

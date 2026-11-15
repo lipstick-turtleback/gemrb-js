@@ -3615,12 +3615,13 @@
 				"packages/engine/test/batch79-casting-helpers.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
-				"packages/engine/test/batch59-spellbook.test.js"
+				"packages/engine/test/batch59-spellbook.test.js",
+				"packages/engine/test/batch215-morale.test.js"
 			],
-			"round": 590,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590).",
+			"round": 591,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590). pcf_morale/pcf_morale_break (Actor.cpp:827-868, panic/recovery + state-override/cutscene/ACF_OVERRIDE suppression) + Panic seam (r591).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"portPercent": 71
+			"portPercent": 72
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -6685,7 +6686,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 590,
+		"round": 591,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
@@ -6717,7 +6718,7 @@
 			"id": "state-override-limbs",
 			"priority": "P2",
 			"title": "StateOverride morale and charm gates",
-			"detail": "Game and Map handle the timed helpless override. Actor.cpp:840/4004 still need the override for morale and charm.",
+			"detail": "Morale gate landed r591 (pcf_morale). Remaining: the charm/dire-charm gate in OverrideActions (Actor.cpp:4004, CheckCharmOverride) — overrideActions is currently a host seam.",
 			"cites": ["Actor.cpp:840", "Actor.cpp:4004"],
 			"source": "gameplay-gap-review.md P2"
 		},

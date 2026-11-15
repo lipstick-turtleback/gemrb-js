@@ -407,6 +407,8 @@ export {
 	pcf_hitpoint,
 	pcf_maxhitpoint,
 	pcf_minhitpoint,
+	pcf_morale,
+	pcf_morale_break,
 	pcf_sanctuary,
 	pcf_stat,
 	pcf_stat_cha,

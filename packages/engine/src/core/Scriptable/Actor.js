@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 71% (partial) / 68% (partial)
+// Readiness: 72% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -26,6 +26,7 @@ import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "..
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { WS, WSB } from "../GameData.js";
+import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
@@ -1723,6 +1724,11 @@ export class Actor extends Movable {
 		if (cleric || druid) book.bonusSpells(IE_SPELL_TYPE_PRIEST, this.Modified[IE.IE_WIS]);
 	}
 
+	/** Panic (Actor.cpp:4040) — the forced flee action; rides a seam (RunAway AI). */
+	panic(attacker, mode, extraFeedback) {
+		this.services.panic?.(this, attacker, mode, extraFeedback);
+	}
+
 	/** applyHasteApr — the RefreshEffects haste tail (Actor.cpp:2837–2855). */
 	applyHasteApr() {
 		if (!(this.getStat(IE.IE_STATE_ID) & 0x8000)) return; // STATE_HASTED
@@ -2403,6 +2409,8 @@ export class Actor extends Movable {
 		this.registerPCF(IE.IE_INT, pcf_stat_int);
 		this.registerPCF(IE.IE_WIS, pcf_stat_wis);
 		this.registerPCF(IE.IE_CHR, pcf_stat_cha);
+		this.registerPCF(IE.IE_MORALE, pcf_morale);
+		this.registerPCF(IE.IE_MORALEBREAK, pcf_morale_break);
 	}
 
 	/** GetDialog (Actor.cpp:6487–6504). Feedback carries the actor's short name. */
@@ -2483,6 +2491,51 @@ export function pcf_minhitpoint(actor, _oldValue, hp) {
 		actor.setBaseHP(hp);
 		pcf_hitpoint(actor, 0, hp);
 	}
+}
+
+/**
+ * pcf_morale (Actor.cpp:827–862) — panic on low morale, recover when it rises,
+ * clamp to 20. The state-override (flag+time), cutscene and ACF_OVERRIDE action
+ * all suppress panic; oldValue 0 (first run) also suppresses it.
+ */
+export function pcf_morale(actor, oldValue, newValue) {
+	if (!actor.shouldModifyMorale()) return;
+	if ((actor.BaseStats[IE.IE_MORALE] | 0) < 0) {
+		actor.BaseStats[IE.IE_MORALE] = 0;
+		actor.Modified[IE.IE_MORALE] = 0;
+	}
+	const s = actor.svc();
+	const game = s.game ?? actor.getCurrentArea()?.game ?? actor.services.game;
+	const diff = (newValue | 0) - (oldValue | 0);
+	const cur = actor.getCurrentAction();
+	let overriding = !!(cur && cur.flags & ACF_OVERRIDE);
+	overriding =
+		overriding || !!s.inCutSceneMode?.() || !!(game?.stateOverrideFlag && game?.stateOverrideTime);
+	overriding = overriding || oldValue === 0; // first run
+	const panicked = actor.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC;
+	const lowMorale = actor.Modified[IE.IE_MORALE] <= actor.Modified[IE.IE_MORALEBREAK];
+	if (!panicked && lowMorale && actor.Modified[IE.IE_MORALEBREAK] !== 0 && !overriding) {
+		// iwd2 biases heavily towards running (80/10/10); BG2 uniform 1..3
+		const panicMode = RAND(1, 3);
+		const attacker = game?.getActorByGlobalID?.(actor.objects.LastAttacker) ?? null;
+		actor.panic(attacker, panicMode, true);
+	} else if (panicked && diff > 0) {
+		// recover only if we have really just recovered (not panic from elsewhere)
+		const recovered =
+			actor.Modified[IE.IE_MORALE] - diff <= actor.Modified[IE.IE_MORALEBREAK] && !lowMorale;
+		if (recovered || actor.Modified[IE.IE_MORALEBREAK] === 0) {
+			actor.setBaseBit(IE.IE_STATE_ID, IE.STATE_PANIC, false);
+			actor.clearActions();
+		}
+	} else if (actor.BaseStats[IE.IE_MORALE] > 20) {
+		actor.BaseStats[IE.IE_MORALE] = 20;
+	}
+	s.setCircleSize?.(actor); // for new colour
+}
+
+/** pcf_morale_break (Actor.cpp:864–868) — massage params so diff works for both. */
+export function pcf_morale_break(actor, oldValue, newValue) {
+	pcf_morale(actor, 0, newValue - oldValue);
 }
 
 /** pcf_stat (Actor.cpp:1196–1207) — death-on-zero-stat or floor 1. */
