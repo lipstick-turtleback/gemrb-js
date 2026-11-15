@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 63% (partial) / 44% (partial)
+// Readiness: 67% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -346,6 +346,18 @@ function deathVar(sender, trigger, runtime) {
 function randNumCmp(trigger, runtime, cmp) {
 	if (trigger.int0Parameter <= 0 || trigger.int1Parameter <= 0) return 0;
 	return cmp(trigger.int1Parameter - 1, runtime.randomNumValue % trigger.int0Parameter) ? 1 : 0;
+}
+
+/**
+ * NumBouncingSpellLevelCore / NumImmuneToSpellLevelCore (GSUtils.cpp:2573–2620).
+ * The non-decrementing opcode means "infinite" (0xFFFFFFFF); the decrementing
+ * one carries the remaining count in Parameter1.
+ */
+function spellLevelCountCore(actor, power, plainRef, decRef) {
+	if (!actor?.fxqueue) return 0;
+	if (actor.fxqueue.hasEffectWithPower(plainRef, power)) return 0xffffffff;
+	const fx = actor.fxqueue.hasEffectWithPower(decRef, power);
+	return fx ? fx.Parameter1 : 0;
 }
 
 /** The game clock the Time triggers read (core->GetGame()->GameTime). */
@@ -1687,4 +1699,100 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
+	// HasBounceEffects / HasImmunityEffects (Triggers.cpp:4157–4180).
+	["hasbounceeffects", (s, t, r) => (resolveActor(s, t, r)?.getStat(IE.IE_BOUNCE) ? 1 : 0), 0],
+	["hasimmunityeffects", (s, t, r) => (resolveActor(s, t, r)?.getStat(IE.IE_IMMUNITY) ? 1 : 0), 0],
+	// NumMirrorImages EQ/GT/LT (Triggers.cpp:4387–4420) — signed IE_MIRRORIMAGES.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`nummirrorimages${suffix}`,
+			(s, t, r) => {
+				const actor = resolveActor(s, t, r);
+				return actor && cmp(actor.getStat(IE.IE_MIRRORIMAGES) | 0, t.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// BouncingSpellLevel / ImmuneToSpellLevel (Triggers.cpp:4426–4481).
+	[
+		"bouncingspelllevel",
+		(s, t, r) => {
+			const actor = resolveActor(s, t, r);
+			if (!actor?.fxqueue) return 0;
+			return actor.fxqueue.hasEffectWithPower("Bounce:SpellLevel", t.int0Parameter) ||
+				actor.fxqueue.hasEffectWithPower("Bounce:SpellLevelDec", t.int0Parameter)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	[
+		"immunetospelllevel",
+		(s, t, r) => {
+			const actor = resolveActor(s, t, r);
+			if (!actor?.fxqueue) return 0;
+			return actor.fxqueue.hasEffectWithPower("Protection:Spelllevel", t.int0Parameter) ||
+				actor.fxqueue.hasEffectWithPower("Protection:SpellLevelDec", t.int0Parameter)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// NumBouncingSpellLevel / NumImmuneToSpellLevel EQ/GT/LT (Triggers.cpp:4443–4500).
+	...["bouncing", "immune"].flatMap((kind) => {
+		const plainRef = kind === "bouncing" ? "Bounce:SpellLevel" : "Protection:Spelllevel";
+		const decRef = kind === "bouncing" ? "Bounce:SpellLevelDec" : "Protection:SpellLevelDec";
+		const prefix = kind === "bouncing" ? "numbouncingspelllevel" : "numimmunetospelllevel";
+		return ["", "gt", "lt"].map((suffix) => {
+			const cmp =
+				suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+			return [
+				`${prefix}${suffix}`,
+				(s, t, r) => {
+					const actor = resolveActor(s, t, r);
+					const count = spellLevelCountCore(actor, t.int0Parameter, plainRef, decRef);
+					return cmp(count, t.int1Parameter >>> 0) ? 1 : 0;
+				},
+				0,
+			];
+		});
+	}),
+	// TimeStopCounter EQ/GT/LT (Triggers.cpp:4502–4515) — remaining timestop ticks.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`timestopcounter${suffix}`,
+			(s, t, r) => (cmp(r.matching.game?.remainingTimestop() ?? 0, t.int0Parameter) ? 1 : 0),
+			0,
+		];
+	}),
+	// TimeStopObject (Triggers.cpp:4518–4528) — the timestop caster.
+	[
+		"timestopobject",
+		(sender, trigger, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			return tar?.Type === ScriptableType.ST_ACTOR && tar === runtime.matching.game?.timestopper
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// NumTrappingSpellLevel EQ/GT/LT (Triggers.cpp:4531–4580) — SpellTrap Parameter1.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`numtrappingspelllevel${suffix}`,
+			(s, t, r) => {
+				const actor = resolveActor(s, t, r);
+				if (!actor?.fxqueue) return 0;
+				const fx = actor.fxqueue.hasEffectWithPower("SpellTrap", t.int0Parameter);
+				return cmp(fx ? fx.Parameter1 : 0, t.int1Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
 ];

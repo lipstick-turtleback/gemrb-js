@@ -1216,3 +1216,112 @@ test("EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (Triggers
 	assert.equal(handlers.beeninparty(been, trig({})), 1);
 	assert.equal(handlers.beeninparty(mkActor({}), trig({})), 0);
 });
+
+// ── spell-effect counter trigger batch (round 568) ──────────────────────────
+
+// A fxqueue mock keyed by "ref:power" → effect (or true for infinite).
+const fxActor = (stats, effects = {}) => {
+	const a = mkActor(stats);
+	a.fxqueue = {
+		hasEffectWithPower: (ref, power) => effects[`${ref}:${power}`] ?? null,
+	};
+	return a;
+};
+
+test("HasBounce/HasImmunity/NumMirrorImages (Triggers.cpp:4157,4387)", () => {
+	const sender = mkSender();
+	const bounce = mkActor({ [IE.IE_BOUNCE]: 1 });
+	assert.equal(handlers.hasbounceeffects(sender, trig({}), rt({ target: bounce })), 1);
+	assert.equal(handlers.hasbounceeffects(sender, trig({}), rt({ target: mkActor({}) })), 0);
+	const immune = mkActor({ [IE.IE_IMMUNITY]: 1 });
+	assert.equal(handlers.hasimmunityeffects(sender, trig({}), rt({ target: immune })), 1);
+	const mirror = mkActor({ [IE.IE_MIRRORIMAGES]: 3 });
+	const r = rt({ target: mirror });
+	assert.equal(handlers.nummirrorimages(sender, trig({ int0Parameter: 3 }), r), 1);
+	assert.equal(handlers.nummirrorimagesgt(sender, trig({ int0Parameter: 2 }), r), 1);
+	assert.equal(handlers.nummirrorimageslt(sender, trig({ int0Parameter: 4 }), r), 1);
+});
+
+test("BouncingSpellLevel/NumBouncingSpellLevel + immunity (Triggers.cpp:4426–4500)", () => {
+	const sender = mkSender();
+	// plain bounce → infinite count (0xFFFFFFFF)
+	const plain = fxActor({}, { "Bounce:SpellLevel:3": { Parameter1: 0 } });
+	const r = rt({ target: plain });
+	assert.equal(handlers.bouncingspelllevel(sender, trig({ int0Parameter: 3 }), r), 1);
+	assert.equal(
+		handlers.numbouncingspelllevel(
+			sender,
+			trig({ int0Parameter: 3, int1Parameter: 0xffffffff }),
+			r,
+		),
+		1,
+	);
+	// decrementing bounce → Parameter1 count
+	const dec = fxActor({}, { "Bounce:SpellLevelDec:3": { Parameter1: 5 } });
+	const rd = rt({ target: dec });
+	assert.equal(handlers.bouncingspelllevel(sender, trig({ int0Parameter: 3 }), rd), 1);
+	assert.equal(
+		handlers.numbouncingspelllevel(sender, trig({ int0Parameter: 3, int1Parameter: 5 }), rd),
+		1,
+	);
+	assert.equal(
+		handlers.numbouncingspelllevelgt(sender, trig({ int0Parameter: 3, int1Parameter: 4 }), rd),
+		1,
+	);
+	assert.equal(
+		handlers.numbouncingspelllevellt(sender, trig({ int0Parameter: 3, int1Parameter: 6 }), rd),
+		1,
+	);
+	// immunity mirrors the same shape
+	const imm = fxActor({}, { "Protection:SpellLevelDec:2": { Parameter1: 7 } });
+	const ri = rt({ target: imm });
+	assert.equal(handlers.immunetospelllevel(sender, trig({ int0Parameter: 2 }), ri), 1);
+	assert.equal(
+		handlers.numimmunetospelllevel(sender, trig({ int0Parameter: 2, int1Parameter: 7 }), ri),
+		1,
+	);
+	// no effect → 0
+	assert.equal(
+		handlers.numbouncingspelllevel(
+			sender,
+			trig({ int0Parameter: 9, int1Parameter: 0 }),
+			rt({ target: fxActor({}) }),
+		),
+		1,
+		"count 0 == 0",
+	);
+});
+
+test("TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (Triggers.cpp:4502–4580)", () => {
+	const sender = mkSender();
+	const game = { remainingTimestop: () => 10, timestopper: null };
+	const r = { matching: { game, getScriptableFromObject: () => sender } };
+	assert.equal(handlers.timestopcounter(sender, trig({ int0Parameter: 10 }), r), 1);
+	assert.equal(handlers.timestopcountergt(sender, trig({ int0Parameter: 9 }), r), 1);
+	assert.equal(handlers.timestopcounterlt(sender, trig({ int0Parameter: 11 }), r), 1);
+	// TimeStopObject
+	game.timestopper = sender;
+	assert.equal(handlers.timestopobject(sender, trig({}), r), 1);
+	game.timestopper = null;
+	assert.equal(handlers.timestopobject(sender, trig({}), r), 0);
+	// NumTrappingSpellLevel: SpellTrap Parameter1
+	const trap = fxActor({}, { "SpellTrap:4": { Parameter1: 2 } });
+	const rt2 = rt({ target: trap });
+	assert.equal(
+		handlers.numtrappingspelllevel(sender, trig({ int0Parameter: 4, int1Parameter: 2 }), rt2),
+		1,
+	);
+	assert.equal(
+		handlers.numtrappingspelllevelgt(sender, trig({ int0Parameter: 4, int1Parameter: 1 }), rt2),
+		1,
+	);
+	assert.equal(
+		handlers.numtrappingspelllevellt(sender, trig({ int0Parameter: 4, int1Parameter: 3 }), rt2),
+		1,
+	);
+	assert.equal(
+		handlers.numtrappingspelllevel(sender, trig({ int0Parameter: 9, int1Parameter: 0 }), rt2),
+		1,
+		"no trap → 0",
+	);
+});

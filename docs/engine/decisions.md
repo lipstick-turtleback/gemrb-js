@@ -2219,3 +2219,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Upstream bug kept and pinned: CheckPartyAverageLevel's switch returns 1 for
   EQUALS/LESS_THAN/GREATER_THAN whether or not the comparison matches (both
   the match and break paths return 1); only other DiffMode values return 0.
+
+## 2026-11-15 — round 568: spell-effect counter triggers (Batch 192)
+
+- Ported 20 spell-effect counter triggers: HasBounceEffects/HasImmunityEffects
+  (IE_BOUNCE/IE_IMMUNITY), NumMirrorImages EQ/GT/LT (signed IE_MIRRORIMAGES),
+  BouncingSpellLevel/ImmuneToSpellLevel (the plain + decrementing opcode
+  pairs), NumBouncingSpellLevel/NumImmuneToSpellLevel EQ/GT/LT (via a shared
+  spellLevelCountCore — the plain opcode means infinite 0xFFFFFFFF, the
+  decrementing one carries Parameter1), TimeStopCounter EQ/GT/LT
+  (RemainingTimestop), TimeStopObject (game.timestopper) and
+  NumTrappingSpellLevel EQ/GT/LT (SpellTrap Parameter1) — 3 more test groups.
+  Triggers.cpp 63% → 67%.
