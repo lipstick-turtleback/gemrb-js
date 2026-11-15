@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 64% (partial) / 91% (partial)
+// Readiness: 65% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3451,6 +3451,59 @@ export const actionLinksBatch = [
 			if (!map?.restHeader) return;
 			map.restHeader.dayChance = action.int0Parameter;
 			map.restHeader.nightChance = action.int1Parameter;
+		},
+		0,
+	],
+	// Turn (Actions.cpp:6060–6075) — turn undead; unverified, mechanically translated:
+	[
+		"turn",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (actor.getStat(IE.IE_DISABLEDBUTTON) & (1 << 6) /* ACT_TURN */) return;
+			const skill = actor.getStat(IE.IE_TURNUNDEADLEVEL);
+			if (skill < 1) return;
+			actor.setModal(Modal.TurnUndead);
+		},
+		0,
+	],
+	// Weather (Actions.cpp:5915–5932) — unverified, mechanically translated:
+	[
+		"weather",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			switch (action.int0Parameter & 3 /* WB_FOG */) {
+				case 0: // WB_NORMAL
+					game.startRainOrSnow(false, 0);
+					break;
+				case 1: // WB_RAIN | WB_RARELIGHTNING
+					game.startRainOrSnow(true, 1 | 0x40);
+					break;
+				case 2: // WB_SNOW
+					game.startRainOrSnow(true, 2);
+					break;
+				case 3: // WB_FOG
+					game.startRainOrSnow(true, 3);
+					break;
+				default:
+					break;
+			}
+		},
+		0,
+	],
+	// TurnAMT (Actions.cpp:6077–6088) — unverified, mechanically translated:
+	[
+		"turnamt",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.setOrientation(nextOrientation(actor.getOrientation(), action.int0Parameter), true);
+			actor.setWait(1);
+			sender.releaseCurrentAction();
 		},
 		0,
 	],

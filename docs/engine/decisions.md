@@ -2313,3 +2313,10 @@ Transcribed +4 unchecked handlers: ReputationInc (game.reputation + int0*10), Pl
 (DIE/GET_UP countdown, interruptible variant), SetAreaRestFlag (AREA_TYPE.CAN_REST_INDOORS),
 SetRestEncounterChance (restHeader.dayChance/nightChance). Verified no dupes/prefix-order.
 Actions.cpp portPercent 63→64 (~310/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 761: transcription push — turn/weather batch (+3)
+
+Transcribed +3 unchecked handlers: Turn (IE_DISABLEDBUTTON ACT_TURN=6 guard + IE_TURNUNDEADLEVEL
+skill + Modal.TurnUndead), Weather (startRainOrSnow with WB_NORMAL/RAIN/SNOW/FOG + WB_RARELIGHTNING
+0x40), TurnAMT (nextOrientation + setWait(1)). Verified no dupes/prefix-order (turn before turnamt).
+Actions.cpp portPercent 64→65 (~313/511). Full suite (3195) + real-data + lint + web green.
