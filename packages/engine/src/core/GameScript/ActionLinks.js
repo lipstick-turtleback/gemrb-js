@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 53% (partial) / 91% (partial)
+// Readiness: 54% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2867,6 +2867,52 @@ export const actionLinksBatch = [
 			if (idx > 15) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (target) target.setBase(IE.IE_INTERNAL_0 + idx, action.int1Parameter);
+		},
+		0,
+	],
+	// SetDialogue (Actions.cpp:2179–2186) — unverified, mechanically translated:
+	[
+		"setdialogue",
+		(sender, action) => {
+			const target = asActor(sender);
+			if (target) target.setDialog(action.resref0Parameter);
+		},
+		0,
+	],
+	// StopMoving (Actions.cpp:4933–4941) — unverified, mechanically translated:
+	[
+		"stopmoving",
+		(sender) => {
+			const actor = asActor(sender);
+			if (actor) actor.clearPath();
+		},
+		0,
+	],
+	// Unhide (Actions.cpp:6047–6058) — unverified, mechanically translated:
+	[
+		"unhide",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (actor.Modal.State === Modal.Stealth) actor.setModal(Modal.None);
+			const invis = actor.fxqueue.svc().resolveEffect({ name: "State:Invisible", opcode: -1 });
+			actor.fxqueue.removeAllEffects(invis);
+		},
+		0,
+	],
+	// SetSelection (Actions.cpp:7058–7066) — unverified, mechanically translated:
+	[
+		"setselection",
+		(sender, action, runtime) => {
+			runtime.gameControl?.selectActor(action.int0Parameter, action.int1Parameter);
+		},
+		0,
+	],
+	// StartCombatCounter (Actions.cpp:1914–1919) — battle area song; unverified, mechanically translated:
+	[
+		"startcombatcounter",
+		(sender) => {
+			sender.getCurrentArea()?.playAreaSong(3 /* AreaSong.Battle */, true, true);
 		},
 		0,
 	],

@@ -2228,3 +2228,10 @@ Transcribed +5 unchecked set* handlers: SetScriptName (variable0), SetBeenInPart
 (AREA_TYPE.EXTENDED_NIGHT set/clear), SetInternal (IE_INTERNAL_0+idx, idx≤15). Verified no
 dupes/prefix-order. Actions.cpp portPercent 52→53 (~265/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-15 — round 750: transcription push — dialog/movement/selection batch (+5)
+
+Transcribed +5 unchecked handlers: SetDialogue (setDialog), StopMoving (clearPath), Unhide
+(Stealth modal clear + State:Invisible effect removal), SetSelection (gameControl.selectActor),
+StartCombatCounter (AreaSong.Battle playAreaSong). Verified no dupes/prefix-order. Actions.cpp
+portPercent 53→54 (~270/511). Full suite (3195) + real-data + lint + web green.
