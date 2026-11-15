@@ -1104,3 +1104,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   module-level helper now used by `readDamageTypeTable`, `readSpellProtTable` and
   `getItemUse` (was three inline copies); behavior unchanged, existing tests green.
 - GameData.cpp portPercent 56 → 60 (stubs 15 → 11).
+
+## 2026-11-15 — round 662: Door accessors (Batch 285)
+
+- Ported `SetName` (`Door.cpp:127–130`, sets `ID`), `SetTiles` (`:132–135`,
+  replaces the tile array) and `GetClosestApproach` (`:352–363`, nearer of the
+  two `toOpen` points, returned as `{ point, distance }` for the upstream
+  `unsigned int&` out-param; a tie keeps the first point). Five headless tests
+  (`batch285-door-accessors.test.js`) pin them.
+- Scouted GameData's last data method `GetMonkBonus` but it is blocked on
+  `Actor.GetActiveClass`, which needs the dual-class subsystem (classesiwd2 /
+  mcwasflags) — deferred; moved to Door instead.
+- Door.cpp portPercent 70 → 73 (stubs 8 → 5). Remaining Door stubs are host seams
+  (trigger-area polygons, searchmap impeded blocks, tile overlay).

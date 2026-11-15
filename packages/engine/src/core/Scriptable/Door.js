@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Door.cpp core/Scriptable/Door.h
 // Purpose: Door implementation for world entities and their state.
-// Readiness: 70% (partial) / 75% (partial)
+// Readiness: 73% (partial) / 75% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -11,6 +11,7 @@
 // Tile-overlay rendering and wall-polygon impeded blocks are host-side seams.
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
+import { distance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
 import { Point, Region } from "../Region.js";
@@ -206,10 +207,21 @@ export class Door extends Highlightable {
 		return 0;
 	}
 
-	/** GetClosestApproach (Door.cpp) — STUB, not yet ported. */
-	getClosestApproach(src, distance) {
-		console.warn("not implemented: Door.GetClosestApproach");
-		return null;
+	/**
+	 * GetClosestApproach (Door.cpp:352–363) — the nearer of the two toOpen
+	 * approach points to src. The upstream `unsigned int& distance` out-param
+	 * becomes the returned `{ point, distance }`.
+	 */
+	getClosestApproach(src) {
+		let p = this.toOpen[0];
+		const dist1 = distance(this.toOpen[0], src);
+		const dist2 = distance(this.toOpen[1], src);
+		let dist = dist1;
+		if (dist1 > dist2) {
+			p = this.toOpen[1];
+			dist = dist2;
+		}
+		return { point: p, distance: dist };
 	}
 
 	/** ImpedeBlocks (Door.cpp) — STUB, not yet ported. */
@@ -223,9 +235,9 @@ export class Door extends Highlightable {
 		return 0;
 	}
 
-	/** SetName (Door.cpp) — STUB, not yet ported. */
+	/** SetName (Door.cpp:127–130) — the door's script name is its ID. */
 	setName(name) {
-		console.warn("not implemented: Door.SetName");
+		this.ID = name;
 	}
 
 	/** SetNewOverlay (Door.cpp) — STUB, not yet ported. */
@@ -233,8 +245,8 @@ export class Door extends Highlightable {
 		console.warn("not implemented: Door.SetNewOverlay");
 	}
 
-	/** SetTiles (Door.cpp) — STUB, not yet ported. */
+	/** SetTiles (Door.cpp:132–135) — replace the door's tile indices. */
 	setTiles(tiles) {
-		console.warn("not implemented: Door.SetTiles");
+		this.tiles = tiles;
 	}
 }

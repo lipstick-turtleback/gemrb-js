@@ -442,3 +442,19 @@ bit 0 — see `specs/containers.md`). GemRB itself draws no colored door
 outlines — its interactable feedback is the tooltip/cursor path
 (§11/`interaction.js`) — so this is a stated host convenience, debug-gated
 by rule 5.
+
+## 12. Door accessors (round 662, Batch 285)
+
+Pinned by `batch285-door-accessors.test.js`:
+
+- `SetName(name)` (`Door.cpp:127–130`) sets the door's `ID` (its script name).
+- `SetTiles(tiles)` (`Door.cpp:132–135`) replaces the door's tile-index array.
+- `GetClosestApproach(src)` (`Door.cpp:352–363`) returns the nearer of the two
+  `toOpen` approach points to `src`, as `{ point, distance }` (the upstream
+  `unsigned int& distance` out-param becomes the returned object). A tie keeps
+  the first point (`dist1 > dist2` is the only swap condition); distance is the
+  truncated Euclidean `Distance` (`Core.js distance`).
+
+Still host seams / deferred: `OpenTriggerArea`/`ClosedTriggerArea` (need the
+`doorTrigger.statePolygon` trigger-area model), `ImpedeBlocks`/`BlockedOpen`
+(searchmap paint + actor jump flags), `SetNewOverlay` (tile-overlay rendering).

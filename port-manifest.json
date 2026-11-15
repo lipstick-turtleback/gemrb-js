@@ -3722,14 +3722,15 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 648,
-			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap; tile-overlay/wall-polygon rendering + impeded blocks host-side",
+			"round": 662,
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach; tile-overlay/wall-polygon rendering + impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662).",
 			"tests": [
 				"packages/engine/test/batch67-door.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
-				"packages/engine/test/batch272-rest-doors-map.test.js"
+				"packages/engine/test/batch272-rest-doors-map.test.js",
+				"packages/engine/test/batch285-door-accessors.test.js"
 			],
-			"portPercent": 70
+			"portPercent": 73
 		},
 		"core/Scriptable/Door.h": {
 			"loc": 121,
@@ -6710,7 +6711,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 661,
+		"round": 662,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
