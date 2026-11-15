@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 82% (partial) / 68% (partial)
+// Readiness: 84% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2813,10 +2813,26 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.AttackedBy");
 	}
 
-	/** BAB2APR (Actor.cpp) — STUB, not yet ported. */
+	/** BAB2APR (Actor.cpp:6786–6808) — mechanical port, unverified (IWD2 BAB to attacks/round). */
 	bAB2APR(pBAB, pBABDecrement, checkRapidShot) {
-		console.warn("not implemented: Actor.BAB2APR");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.BAB2APR");
+		let bab = pBAB;
+		if (
+			checkRapidShot &&
+			this.hasSpellState(OpcodeParams.SS_RAPIDSHOT) &&
+			this.weaponInfo[0].extHeader
+		) {
+			const attackTypeLowBits = this.weaponInfo[0].extHeader.AttackType & 0xff;
+			if (attackTypeLowBits === ITEM_AT.BOW || attackTypeLowBits === ITEM_AT.PROJECTILE) {
+				// rapid shot gives another attack; monk speedy handy work only for fists
+				bab += this.BaseAttackBonusDecrement ?? 0;
+			}
+		}
+		let apr = Math.floor((bab - 1) / pBABDecrement) + 1;
+		// 5 is the real max, but not without dualwielding or effects
+		if (apr > 4) apr = 4;
+		// we double the value, since it is stored doubled in other games and effects rely on it
+		return apr * 2;
 	}
 
 	/** CalculateSpeed (Actor.cpp) — STUB, not yet ported. */
@@ -3050,10 +3066,12 @@ export class Actor extends Movable {
 		return oldclass;
 	}
 
-	/** GetActorNameByID (Actor.cpp) — STUB, not yet ported. */
+	/** GetActorNameByID (Actor.cpp:5071–5078) — mechanical port, unverified. */
 	getActorNameByID(iD) {
-		console.warn("not implemented: Actor.GetActorNameByID");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetActorNameByID");
+		const actor = this.getCurrentArea()?.getActorByGlobalID?.(iD);
+		if (!actor) return "<NULL>";
+		return actor.getScriptName();
 	}
 
 	/** GetArmorCode (Actor.cpp:11751–11763) — mechanical port, unverified. */
@@ -3179,16 +3197,30 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** GetCriticalType (Actor.cpp) — STUB, not yet ported. */
+	/** GetCriticalType (Actor.cpp:2409–2417) — mechanical port, unverified (crits.2da by specifics). */
 	getCriticalType() {
-		console.warn("not implemented: Actor.GetCriticalType");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetCriticalType");
+		const tm = this.services.gameData?.loadTable?.("crits", true);
+		if (!tm) return 0;
+		// the ID of this PC (first 2 rows are empty)
+		const row = this.BaseStats[IE.IE_SPECIFIC];
+		// defaults to 0
+		return tm.queryFieldUnsigned(row, 1);
 	}
 
-	/** GetDamageReduction (Actor.cpp) — STUB, not yet ported. */
+	/** GetDamageReduction (Actor.cpp:7694–7722) — mechanical port, unverified (enchantment breach). */
 	getDamageReduction(resistStat, weaponEnchantment) {
-		console.warn("not implemented: Actor.GetDamageReduction");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetDamageReduction");
+		// this is from non-reduction effects, so it ignores enchantment
+		const resisted = this.getSafeStat(resistStat);
+		const ref =
+			resistStat === IE.IE_RESISTMISSILE
+				? this.services.fxMissileDamageReductionRef
+				: this.services.fxDamageReductionRef;
+		const { remaining } = this.fxqueue.sumDamageReduction(ref, weaponEnchantment);
+		// no reduction effects were found, so only use resistance
+		if (remaining === -1) return resisted;
+		return resisted + remaining;
 	}
 
 	/** GetFavoredPenalties (Actor.cpp) — STUB, not yet ported. */
@@ -3217,10 +3249,42 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.GetHit");
 	}
 
-	/** GetHpAdjustment (Actor.cpp) — STUB, not yet ported. */
+	/** GetHpAdjustment (Actor.cpp:6137–6173) — mechanical port, unverified (CON HP bonus per level). */
 	getHpAdjustment(multiplier, modified) {
-		console.warn("not implemented: Actor.GetHpAdjustment");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetHpAdjustment");
+		// only player classes get this bonus; skip dead actors on load so we don't screw their hp
+		if (
+			!this.hasPlayerClass() ||
+			(this.BaseStats[IE.IE_STATE_ID] & IE.STATE_NOSAVE && this.Timers.checkHP === 2)
+		) {
+			return 0;
+		}
+		const stats = modified ? this.Modified : this.BaseStats;
+		let val;
+		// TNO is a special snowflake, but always uses the fighter bonus
+		if (this.svc().pstflags && this.BaseStats[IE.IE_SPECIFIC] === 2) {
+			val =
+				this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ?? 0;
+			const levels = [
+				this.getFighterLevel?.() ?? 0,
+				this.getMageLevel?.() ?? 0,
+				this.getThiefLevel?.() ?? 0,
+			];
+			return val * Math.max(...levels);
+		}
+		// GetClassLevel/IsWarrior takes inactive dual-classes into account, so those would fail here
+		if (this.isWarrior?.()) {
+			val =
+				this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ?? 0;
+		} else {
+			val =
+				this.services.getConstitutionBonus?.(this.services.statConHpNormal, stats[IE.IE_CON]) ?? 0;
+		}
+		// ensure the change does not kill the actor; leave them with 1hp/level worth of hp
+		if (this.BaseStats[IE.IE_HITPOINTS] + val * multiplier <= 0) {
+			return multiplier - this.BaseStats[IE.IE_HITPOINTS];
+		}
+		return val * multiplier;
 	}
 
 	/** GetItemSlotInfo (Actor.cpp) — STUB, not yet ported. */
@@ -3274,15 +3338,39 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetNextStance (Actor.cpp) — STUB, not yet ported. */
+	/** GetNextStance (Actor.cpp:6396–6402) — mechanical port, unverified (debug stance cycle). */
 	getNextStance() {
-		console.warn("not implemented: Actor.GetNextStance");
+		console.warn("unverified, mechanically translated: Actor.GetNextStance");
+		this._debugStance ??= 1; // IE_ANI_AWAKE
+		this._debugStance--;
+		if (this._debugStance < 0) this._debugStance = 18; // MAX_ANIMS - 1
+		this.setStance(this._debugStance);
 	}
 
-	/** GetNonProficiencyPenalty (Actor.cpp) — STUB, not yet ported. */
+	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — mechanical port, unverified. */
 	getNonProficiencyPenalty(stars) {
-		console.warn("not implemented: Actor.GetNonProficiencyPenalty");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetNonProficiencyPenalty");
+		let prof = 0;
+		// iwd2 mode, but everyone is proficient with fists
+		if (!this.inventory.fistsEquipped()) {
+			prof += this.services.gameData?.getWSpecialBonus?.(0, stars) ?? 0;
+		}
+		// add non-proficiency penalty for the rest of the games (stored negative)
+		if (stars === 0 && !this.third) {
+			const clss = this.getActiveClass();
+			const classcount = this.services.classcount ?? 0;
+			// is it a PC class?
+			if (clss < classcount) {
+				// but skip fists, since they don't have a proficiency
+				if (!this.inventory.fistsEquipped()) {
+					prof += this.services.noProfPenalty?.[clss] ?? 0;
+				}
+			} else {
+				// it is not clear what is the penalty for non player classes
+				prof -= 4;
+			}
+		}
+		return prof;
 	}
 
 	/** GetPartyComment (Actor.cpp) — STUB, not yet ported. */
@@ -3424,16 +3512,32 @@ export class Actor extends Movable {
 		return this.weaponInfo[lr ? 1 : 0].extHeader;
 	}
 
-	/** GetWeaponRange (Actor.cpp) — STUB, not yet ported. */
+	/** GetWeaponRange (Actor.cpp:7670–7673) — mechanical port, unverified. */
 	getWeaponRange(leftOrRight) {
-		console.warn("not implemented: Actor.GetWeaponRange");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetWeaponRange");
+		return Math.min(this.weaponInfo[leftOrRight ? 1 : 0].range, this.getVisualRange());
 	}
 
-	/** GetWildMod (Actor.cpp) — STUB, not yet ported. */
+	/** GetWildMod (Actor.cpp:5249–5274) — mechanical port, unverified (wild magic caster-level mod). */
 	getWildMod(level) {
-		console.warn("not implemented: Actor.GetWildMod");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetWildMod");
+		if (this.getStat(IE.IE_KIT) !== (this.services.kitWildmage ?? 0x401e) /* KIT_WILDMAGE */)
+			return 0;
+		// avoid rerolling the mod, since we get called multiple times per cast
+		if (this.WMLevelMod) return 0;
+		const wmLevelMods = this.services.wmLevelMods ?? [];
+		const lvl = Math.max(1, Math.min(level, MAX_LEVEL));
+		const modRange = wmLevelMods.length;
+		if (!modRange) return 0;
+		this.WMLevelMod = wmLevelMods[this.services.roll?.(1, modRange, -1) ?? 0]?.[lvl - 1] ?? 0;
+		this.services.setTokenAsString?.("LEVELDIF", Math.abs(this.WMLevelMod));
+		if (this.services.hasFeedback?.(this.services.ftStates)) {
+			if (this.WMLevelMod > 0)
+				this.services.displayConstantStringName?.(HCStrings.CasterLvlInc, this);
+			else if (this.WMLevelMod < 0)
+				this.services.displayConstantStringName?.(HCStrings.CasterLvlDec, this);
+		}
+		return this.WMLevelMod;
 	}
 
 	/** HandleActorStance (Actor.cpp) — STUB, not yet ported. */
@@ -3671,9 +3775,17 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.PlayArmorSound");
 	}
 
-	/** PlayCritDamageAnimation (Actor.cpp) — STUB, not yet ported. */
+	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — mechanical port, unverified (PST PC melee crit). */
 	playCritDamageAnimation(type) {
-		console.warn("not implemented: Actor.PlayCritDamageAnimation");
+		console.warn("unverified, mechanically translated: Actor.PlayCritDamageAnimation");
+		const tm = this.services.gameData?.loadTable?.("crits");
+		if (!tm) return;
+		// the IDs are in column 1, selected by specifics via GetCriticalType
+		const row = tm.findTableValue?.(1, type);
+		if (row !== -1 /* TableMgr::npos */) {
+			// the animations are listed in column 0
+			this.addAnimation?.(tm.queryField(row, 0), -1, 45, 1 | 2 /* AA_PLAYONCE | AA_BLEND */);
+		}
 	}
 
 	/** PlayDamageAnimation (Actor.cpp) — STUB, not yet ported. */
@@ -4237,9 +4349,22 @@ export class Actor extends Movable {
 		return mcwasflags[OldIsClassID] === mcWas;
 	}
 
-	/** WeaponDamageBonus (Actor.cpp) — STUB, not yet ported. */
+	/** WeaponDamageBonus (Actor.cpp:7675–7690) — mechanical port, unverified (strength to damage). */
 	weaponDamageBonus(wi) {
-		console.warn("not implemented: Actor.WeaponDamageBonus");
+		console.warn("unverified, mechanically translated: Actor.WeaponDamageBonus");
+		if (wi.wflags & 32 /* WEAPON_USESTRENGTH */ || wi.wflags & 64 /* WEAPON_USESTRENGTH_DMG */) {
+			if (this.third) {
+				let bonus = this.getAbilityBonus(IE.IE_STR);
+				// 150% bonus for twohanders
+				if (wi.itemflags & 0x200 /* IE_INV_ITEM_TWOHANDED */) bonus += Math.floor(bonus / 2);
+				// only 50% for the offhand
+				if (wi.wflags & 16 /* WEAPON_LEFTHAND */) bonus = Math.floor(bonus / 2);
+				return bonus;
+			}
+			return (
+				this.svc().getStrengthBonus?.(1, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0
+			);
+		}
 		return 0;
 	}
 

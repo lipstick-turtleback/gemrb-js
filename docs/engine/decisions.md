@@ -1489,3 +1489,17 @@ EF_PORTRAIT/EF_UPDATEANIM/IE_ANI_* inlined as numeric literals with cites. Added
 import. Fixed a noParameterAssign lint error in SetName. Full suite (3195) + lint + web
 build stay green. Actor.cpp portPercent 80→82. Running totals: 313 mechanical ports, 120
 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 687: bulk mechanical translation — Actor (batch 4, combat getters)
+
+Continued the Actor bulk translation (owner strategy). **11 combat-getter methods**
+translated (signatures preserved, bodies best-effort, all marked `unverified,
+mechanically translated:`): GetCriticalType (crits.2da by specifics),
+PlayCritDamageAnimation, GetWeaponRange, WeaponDamageBonus (strength-to-damage with
+twohander/offhand fractions), GetDamageReduction (enchantment breach via
+fxqueue.SumDamageReduction), GetWildMod (wild-mage caster-level roll), GetHpAdjustment
+(CON HP bonus per level, TNO warrior special case), BAB2APR (IWD2 BAB→APR with rapid
+shot), GetNonProficiencyPenalty, GetActorNameByID, GetNextStance. KIT_WILDMAGE/
+WEAPON_*/IE_ANI_*/ITEM_AT constants inlined or imported with cites. Full suite (3195) +
+lint + web build stay green. Actor.cpp portPercent 82→84. Running totals: 324 mechanical
+ports, 109 untouched stubs (all in Actor.js).
