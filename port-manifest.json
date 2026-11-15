@@ -1861,10 +1861,10 @@
 				"packages/engine/test/rest-completion.test.js",
 				"packages/engine/test/batch72-gamedata-lookups.test.js"
 			],
-			"round": 539,
-			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups ported. Remainder: LoadCreature + animation/sprite/factory (host presentation) + itemsnd/colors/areaalias/spellprot/itemuse/fist/monk table readers.",
+			"round": 574,
+			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups ported. Remainder: LoadCreature + animation/sprite/factory (host presentation) + itemsnd/colors/areaalias/spellprot/itemuse/fist/monk table readers. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574).",
 			"purpose": "Cached game resource access and table-driven engine rules.",
-			"portPercent": 50
+			"portPercent": 52
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -2676,9 +2676,10 @@
 			"wave": 5,
 			"status": "partial",
 			"notes": "Central hub implementations distributed across engine modules: HasFeature (GFFlags), ApplySpell/ApplyEffect/ApplySpellPoint (Scriptable cast pipeline), ReadDamageTypeTable (GameData dmginfo), GetDeathVarFormat (NumDead trigger), GetTokenDictionary (tokenDictionary), GetString/GetMBString (TLK seams), GetGame/GetWorldMap/GetCurrentArea accessors. The bulk is host seams by design (rule 5): GameLoop/HandleEvents/GSUpdate, GUI/WindowManager, audio/video drivers, fonts/palettes/cursors/tooltips, save/load UI + CompressSave. Unported behavioral table helpers: Get*Bonus/ResolveStatBonus (need the AbilityTables .dat loader, Interface.cpp:75), slot queries (FindSlot/QuerySlot*), CanUseItemType/CheckItemType, GetRumour, GetListFrom2DA, ReadItem/SanitizeItem/ResolveRandomItem, pause/autopause. Interface.h assessed 35% (r526).",
-			"round": 573,
+			"round": 574,
 			"target": "packages/engine/src/core/GameData.js",
-			"portPercent": 30
+			"tests": ["packages/engine/test/gamedata.test.js"],
+			"portPercent": 33
 		},
 		"core/Interface.h": {
 			"loc": 755,
@@ -6683,7 +6684,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 573,
+		"round": 574,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

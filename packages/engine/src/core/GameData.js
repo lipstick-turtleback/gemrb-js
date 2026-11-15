@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 50% (partial) / 58% (partial) / 30% (partial)
+// Readiness: 52% (partial) / 58% (partial) / 33% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -174,6 +174,126 @@ export class GameData {
 		const tm = raw instanceof Table ? raw : new Table(raw, tableRef);
 		this.tables.set(tableRef, tm);
 		return tm;
+	}
+
+	/**
+	 * ReadAbilityTable (Interface.cpp:140–163) — a 2DA into a column-major
+	 * ieWordSigned array, with the row-name offset hack for tables whose first
+	 * row is not labelled 0.
+	 */
+	readAbilityTable(tablename, columns, rows) {
+		const tab = this.loadTable(tablename, true);
+		if (!tab) return null;
+		const table = new Array(columns * rows).fill(0);
+		let fix = 0;
+		const tmp = tab.getRowName(0);
+		if (tmp && tmp[0] !== "0") {
+			fix = Number.parseInt(tmp, 10) || 0;
+			for (let i = 0; i < fix; i++) {
+				for (let j = 0; j < columns; j++) {
+					table[rows * j + i] = tab.queryFieldSigned(0, j, 16);
+				}
+			}
+		}
+		for (let j = 0; j < columns; j++) {
+			for (let i = 0; i < rows - fix; i++) {
+				table[rows * j + i + fix] = tab.queryFieldSigned(i, j, 16);
+			}
+		}
+		return table;
+	}
+
+	/** AbilityTables (Interface.cpp:75–138) — the bonus .dat tables, lazily loaded. */
+	getAbilityTables() {
+		if (this.abilityTables) return this.abilityTables;
+		const { hasFeature, getMaximumAbility } = this.svc();
+		const size = getMaximumAbility() + 1;
+		const zeros = (n) => new Array(n).fill(0);
+		const t = {
+			strmod: this.readAbilityTable("strmod", 4, size) ?? zeros(size * 4),
+			strmodex: this.readAbilityTable("strmodex", 4, 101) ?? zeros(101 * 4),
+			intmod: this.readAbilityTable("intmod", 5, size) ?? zeros(size * 5),
+			conmod: this.readAbilityTable("hpconbon", 5, size) ?? zeros(size * 5),
+			chrmod: this.readAbilityTable("chrmodst", size, 1) ?? zeros(size),
+			lorebon: zeros(size),
+			dexmod: zeros(size * 3),
+			wisbon: [],
+		};
+		if (!hasFeature(GFFlags.RULES_3ED)) {
+			// no lorebon/dexmod in iwd2
+			t.lorebon = this.readAbilityTable("lorebon", 1, size) ?? t.lorebon;
+			t.dexmod = this.readAbilityTable("dexmod", 3, size) ?? t.dexmod;
+		}
+		// wisxpbon is optional (GetWisdomBonus returns 0 when absent)
+		t.wisbon = this.readAbilityTable("wisxpbon", 1, size) ?? [];
+		this.abilityTables = t;
+		return t;
+	}
+
+	/** GetStrengthBonus (Interface.cpp:3955–3971) — to hit/damage/open doors/weight. */
+	getStrengthBonus(column, value, ex = 0) {
+		if (column < 0 || column > 3) return -9999;
+		const { hasFeature, getMaximumAbility } = this.svc();
+		const max = getMaximumAbility();
+		const val = Math.min(Math.max(value, 0), max);
+		let bonus = 0;
+		const t = this.getAbilityTables();
+		// only 18 (human max) has the differentiating extension
+		if (val === 18 && !hasFeature(GFFlags.RULES_3ED)) {
+			const ext = Math.min(Math.max(ex, 0), 100);
+			bonus += t.strmodex[column * 101 + ext];
+		}
+		return t.strmod[column * (max + 1) + val] + bonus;
+	}
+
+	/** GetIntelligenceBonus (Interface.cpp:3974–3980) — learn spell/max level/etc. */
+	getIntelligenceBonus(column, value) {
+		if (column < 0 || column > 4) return -9999;
+		const max = this.svc().getMaximumAbility();
+		return this.getAbilityTables().intmod[column * (max + 1) + value];
+	}
+
+	/** GetDexterityBonus (Interface.cpp:3982–3994) — reaction/missile/ac. */
+	getDexterityBonus(column, value) {
+		// no dexmod in iwd2, only one modifier type
+		if (this.svc().hasFeature(GFFlags.RULES_3ED)) return Math.trunc(value / 2) - 5;
+		if (column < 0 || column > 2) return -9999;
+		const max = this.svc().getMaximumAbility();
+		return this.getAbilityTables().dexmod[column * (max + 1) + value];
+	}
+
+	/** GetConstitutionBonus (Interface.cpp:3996–4011) — normal/warrior/min/regen. */
+	getConstitutionBonus(column, value) {
+		const { hasFeature, getMaximumAbility } = this.svc();
+		if (hasFeature(GFFlags.RULES_3ED)) {
+			if (column === 3) return 0; // STAT_CON_HP_REGEN
+			return Math.trunc(value / 2) - 5;
+		}
+		if (column < 0 || column > 4) return -9999;
+		const max = getMaximumAbility();
+		return this.getAbilityTables().conmod[column * (max + 1) + value];
+	}
+
+	/** GetCharismaBonus (Interface.cpp:4013–4020) — store price reduction. */
+	getCharismaBonus(column, _value) {
+		const max = this.svc().getMaximumAbility();
+		if (column < 0 || column > max - 1) return -9999;
+		return this.getAbilityTables().chrmod[column];
+	}
+
+	/** GetLoreBonus (Interface.cpp:4022–4030) — lore is a skill in iwd2. */
+	getLoreBonus(column, value) {
+		if (this.svc().hasFeature(GFFlags.RULES_3ED)) return 0;
+		if (column !== 0) return -9999;
+		return this.getAbilityTables().lorebon[value];
+	}
+
+	/** GetWisdomBonus (Interface.cpp:4032–4041) — xp bonus, optional table. */
+	getWisdomBonus(column, value) {
+		const t = this.getAbilityTables();
+		if (!t.wisbon.length) return 0;
+		if (column !== 0) return -9999;
+		return t.wisbon[value];
 	}
 
 	/** GetItem (GameData.cpp:150–172) — RCCache + loader. */

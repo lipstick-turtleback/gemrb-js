@@ -9,6 +9,7 @@ import test from "node:test";
 import {
 	Effect,
 	GameData,
+	GFFlags,
 	Item,
 	SevenEyes,
 	SpecialSpell,
@@ -179,4 +180,81 @@ test("GameData vocabularies (GameData.h:38–81)", () => {
 	gd.setTextSpeed(30);
 	assert.equal(gd.getStepTime(), 15);
 	assert.equal(gd.getTextSpeed(), 30);
+});
+
+// ── AbilityTables loader + Get*Bonus (round 574, Interface.cpp:75–163,3955–4041) ──
+
+// Build a 2DA with `rows` rows (labelled 0..rows-1) and `cols` columns.
+const bonus2da = (rows, cols, fn) => {
+	let s = "2DA V1.0\n0\n";
+	for (let c = 0; c < cols; c++) s += ` C${c}`;
+	s += "\n";
+	for (let r = 0; r < rows; r++) {
+		s += `${r}`;
+		for (let c = 0; c < cols; c++) s += ` ${fn(r, c)}`;
+		s += "\n";
+	}
+	return new Table(s);
+};
+
+function bonusGD(services = {}) {
+	const tables = {
+		strmod: bonus2da(26, 4, (r, c) => r * (c + 1)),
+		strmodex: bonus2da(101, 4, (r) => r),
+		intmod: bonus2da(26, 5, (r, c) => r + c),
+		hpconbon: bonus2da(26, 5, (r, c) => r * 10 + c),
+		dexmod: bonus2da(26, 3, (r, c) => r - c),
+		chrmodst: bonus2da(1, 26, (_r, c) => c * 2),
+		lorebon: bonus2da(26, 1, (r) => r * 3),
+		wisxpbon: bonus2da(26, 1, (r) => r * 5),
+	};
+	return new GameData({ loadTable: (ref) => tables[ref] ?? null, ...services });
+}
+
+test("ReadAbilityTable column-major + GetStrengthBonus strmodex (Interface.cpp:140,3955)", () => {
+	const gd = bonusGD();
+	// strmod[row*1 + col] layout: column-major, value=row
+	assert.equal(gd.getStrengthBonus(0, 10), 10);
+	assert.equal(gd.getStrengthBonus(1, 10), 20);
+	assert.equal(gd.getStrengthBonus(3, 10), 40);
+	// value 18 adds strmodex[column*101 + ex]
+	assert.equal(gd.getStrengthBonus(0, 18, 50), 18 + 50);
+	assert.equal(gd.getStrengthBonus(1, 18, 100), 36 + 100);
+	// clamping + bad column
+	assert.equal(gd.getStrengthBonus(0, 99), 25, "value clamped to max 25");
+	assert.equal(gd.getStrengthBonus(4, 10), -9999, "bad column");
+	assert.equal(gd.getStrengthBonus(-1, 10), -9999);
+});
+
+test("GetDexterity/Constitution/Intelligence bonuses (Interface.cpp:3974–4011)", () => {
+	const gd = bonusGD();
+	assert.equal(gd.getIntelligenceBonus(2, 10), 12, "intmod row+col");
+	assert.equal(gd.getIntelligenceBonus(5, 10), -9999);
+	assert.equal(gd.getDexterityBonus(2, 10), 8, "dexmod row-col");
+	assert.equal(gd.getDexterityBonus(3, 10), -9999);
+	assert.equal(gd.getConstitutionBonus(1, 10), 101, "conmod row*10+col");
+	assert.equal(gd.getConstitutionBonus(5, 10), -9999);
+});
+
+test("3ed ability bonuses use value/2-5 (Interface.cpp:3985,4001)", () => {
+	const gd = bonusGD({ hasFeature: (f) => f === GFFlags.RULES_3ED });
+	assert.equal(gd.getDexterityBonus(0, 18), 4, "18/2-5");
+	assert.equal(gd.getConstitutionBonus(0, 16), 3, "16/2-5");
+	assert.equal(gd.getConstitutionBonus(3, 16), 0, "STAT_CON_HP_REGEN → 0");
+	assert.equal(gd.getLoreBonus(0, 10), 0, "no lorebon in iwd2");
+});
+
+test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4013–4041)", () => {
+	const gd = bonusGD();
+	assert.equal(gd.getCharismaBonus(5, 0), 10, "chrmodst single row, col*2");
+	assert.equal(gd.getCharismaBonus(26, 0), -9999, "column > max-1");
+	assert.equal(gd.getLoreBonus(0, 10), 30, "lorebon row*3");
+	assert.equal(gd.getLoreBonus(1, 10), -9999, "column != 0");
+	assert.equal(gd.getWisdomBonus(0, 10), 50, "wisxpbon row*5");
+	assert.equal(gd.getWisdomBonus(1, 10), -9999);
+	// absent wisxpbon → 0
+	const gdNoWis = new GameData({
+		loadTable: (ref) => (ref === "strmod" ? bonus2da(26, 4, () => 0) : null),
+	});
+	assert.equal(gdNoWis.getWisdomBonus(0, 10), 0, "no wisbon table");
 });

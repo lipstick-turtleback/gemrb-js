@@ -2296,3 +2296,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   CanUseItemType/CheckItemType, GetRumour, GetListFrom2DA and item resolution.
   Consistent with Interface.h at 35% (r526). With this, every oracle source
   file in the ledger carries an assessment.
+
+## 2026-11-15 — round 574: AbilityTables loader + Get*Bonus (Batch 198)
+
+- Ported the AbilityTables bonus-table loader and the seven Get*Bonus methods
+  into GameData (Interface.cpp:75–163, 3955–4041): ReadAbilityTable (the 2DA →
+  column-major ieWordSigned array with the row-name offset hack), the lazy
+  getAbilityTables (strmod/strmodex/intmod/hpconbon/dexmod/chrmodst/lorebon/
+  wisxpbon, with the RULES_3ED exclusions), and GetStrengthBonus (the 18/
+  strmodex extension), GetIntelligenceBonus, GetDexterityBonus,
+  GetConstitutionBonus (3ed value/2-5 + STAT_CON_HP_REGEN→0), GetCharismaBonus,
+  GetLoreBonus, GetWisdomBonus (optional wisxpbon) — 4 more test groups with
+  synthetic 2DA tables. These ride the existing Actor service seams
+  (getStrengthBonus/getDexterityBonus/getArmorFailure etc.), so wiring them is
+  a host concern. Interface.cpp 30% → 33%, GameData.cpp 50% → 52%.
