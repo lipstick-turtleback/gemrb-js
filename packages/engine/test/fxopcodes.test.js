@@ -4065,3 +4065,60 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 	// VisualSpellHit: no map → NOT_APPLIED
 	assert.equal(D("VisualSpellHit").fn(noMap, noMap, fx({})), FX_RESULT.NOT_APPLIED);
 });
+
+// ── Spell:Cast / Spell:CastPoint (round 620) ────────────────────────────────
+
+test("Spell:Cast dead veto + direct cast modes (FXOpcodes.cpp:4741)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "Spell:Cast");
+	const mkOwner = () => {
+		const o = wiredActor(reg);
+		o.casts = [];
+		o.actions = [];
+		o.directlyCastSpell = (t, res, lvl) => o.casts.push([res, lvl]);
+		o.addActionInFront = (a) => o.actions.push(a);
+		o.immediateEvent = () => {};
+		return o;
+	};
+	// dead owner veto
+	const dead = mkOwner();
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D.fn(dead, dead, fx({ Resource: "SPWI112", Parameter2: 1 })), FX_RESULT.NOT_APPLIED);
+	assert.equal(dead.casts.length, 0);
+	// mode 1: caster level
+	const o1 = mkOwner();
+	o1.CasterLevel = 7;
+	D.fn(o1, o1, fx({ Resource: "SPWI112", Parameter2: 1, CasterLevel: 7 }));
+	assert.deepEqual(o1.casts.at(-1), ["SPWI112", 7]);
+	// mode 2: provided level
+	const o2 = mkOwner();
+	D.fn(o2, o2, fx({ Resource: "SPWI112", Parameter2: 2, Parameter1: 5 }));
+	assert.deepEqual(o2.casts.at(-1), ["SPWI112", 5]);
+	// mode 0: ForceSpellRES action via runtime
+	const o3 = mkOwner();
+	o3.services.scriptRuntime = { generateActionDirect: (text) => ({ text }) };
+	D.fn(o3, o3, fx({ Resource: "SPWI112", Parameter2: 0, Parameter1: 0 }));
+	assert.equal(o3.actions.length, 1, "action queued");
+	assert.ok(o3.actions[0].text.includes('ForceSpellRES("SPWI112"'));
+});
+
+test("Spell:CastPoint direct cast + action modes (FXOpcodes.cpp:4798)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "Spell:CastPoint");
+	const o = wiredActor(reg);
+	o.casts = [];
+	o.actions = [];
+	o.directlyCastSpellPoint = (pos, res, lvl) => o.casts.push([res, lvl]);
+	o.addActionInFront = (a) => o.actions.push(a);
+	o.immediateEvent = () => {};
+	// mode 1: caster level
+	D.fn(o, o, fx({ Resource: "SPWI112", Parameter2: 1, CasterLevel: 9, Pos: { x: 1, y: 2 } }));
+	assert.deepEqual(o.casts.at(-1), ["SPWI112", 9]);
+	// mode 0: ForceSpellPointRES action
+	o.services.scriptRuntime = { generateAction: (text) => ({ text }) };
+	D.fn(o, o, fx({ Resource: "SPWI112", Parameter2: 0, Parameter1: 0, Pos: { x: 3, y: 4 } }));
+	assert.ok(o.actions.at(-1).text.includes("ForceSpellPointRES"));
+	assert.ok(o.actions.at(-1).text.includes("[3.4]"));
+});

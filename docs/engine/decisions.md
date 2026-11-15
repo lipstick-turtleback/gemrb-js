@@ -2824,3 +2824,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   sparkle), PlayVisualEffect (0xd6, dead veto + Protection:Animation suppression
   - VVC playback), VisualSpellHit (0x8d, the shtable VVC) — 2 more test groups.
     FXOpcodes.cpp 85% → 87% (240/377).
+
+## 2026-11-15 — round 620: Spell:Cast / Spell:CastPoint (Batch 244)
+
+- Ported fx_cast_spell (op 0x92, FXOpcodes.cpp:4741 — the dead-owner veto, the
+  non-actor target detection at a point via the tilemap container/door/info-point
+  lookups, mode 0 ForceSpellRES action + ImmediateEvent, mode 1 caster-level /
+  mode 2 provided-level DirectlyCastSpell with the SpellResRef save/restore) and
+  fx_cast_spell_point (op 0x94, the ForceSpellPointRES action + DirectlyCastSpellPoint
+  modes) — 2 more test groups. FXOpcodes.cpp 87% → 88% (242/377).

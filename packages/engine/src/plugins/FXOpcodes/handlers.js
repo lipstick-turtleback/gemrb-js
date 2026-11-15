@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 87% (partial)
+// Readiness: 88% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -41,7 +41,7 @@ import {
 } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
-import { IE } from "../../includes/ie_stats.js";
+import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 
@@ -2683,6 +2683,66 @@ function fxVisualSpellHit(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_cast_spell (op 0x92 "Spell:Cast", FXOpcodes.cpp:4741) — mode 0 forces a
+// ForceSpellRES action (non-actor targets at a point); mode 1/2 directly cast.
+function fxCastSpell(owner, target, fx) {
+	if (owner.Type === ScriptableType.ST_ACTOR && !owner.validTarget(GA.NO_DEAD)) {
+		return FX_RESULT.NOT_APPLIED; // prevent eg. True Sight continuing after death
+	}
+	const map = owner.getCurrentArea();
+	const allowsNATarget = !target && map;
+	let nonActor = false;
+	if (allowsNATarget) {
+		const tmap = map.tileMap;
+		nonActor ||= !!tmap?.getContainerByPosition(fx.Pos);
+		nonActor ||= !!tmap?.getDoorByPosition(fx.Pos);
+		nonActor ||= !!tmap?.getInfoPoint(fx.Pos, false);
+	}
+	const runtime = owner.services.scriptRuntime;
+	if (fx.Parameter2 === 0 || nonActor) {
+		// no deplete, no interrupt, caster or provided level
+		const tmp = `ForceSpellRES("${fx.Resource}",[-1],${fx.Parameter1})`;
+		let target2 = nonActor ? map.getScriptable(fx.Pos, 0) : null;
+		if (!target2) target2 = target;
+		if (!target2) return FX_RESULT.NOT_APPLIED;
+		const action = runtime?.generateActionDirect(tmp, target2);
+		if (action) owner.addActionInFront(action);
+		owner.immediateEvent();
+	} else if (fx.Parameter2 === 1) {
+		// no deplete, instant, no interrupt, caster level
+		const old = owner.SpellResRef;
+		owner.directlyCastSpell(target, fx.Resource, fx.CasterLevel, true, false);
+		owner.setSpellResRef(old);
+	} else {
+		// ees introduce 2: provided level
+		const old = owner.SpellResRef;
+		owner.directlyCastSpell(target, fx.Resource, fx.Parameter1, true, false);
+		owner.setSpellResRef(old);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cast_spell_point (op 0x94 "Spell:CastPoint", FXOpcodes.cpp:4798).
+function fxCastSpellPoint(owner, _target, fx) {
+	const runtime = owner.services.scriptRuntime;
+	if (fx.Parameter2 === 0) {
+		const tmp = `ForceSpellPointRES("${fx.Resource}",[${fx.Pos.x}.${fx.Pos.y}],${fx.Parameter1})`;
+		const action = runtime?.generateAction(tmp);
+		if (action) owner.addActionInFront(action);
+		owner.immediateEvent();
+	} else if (fx.Parameter2 === 1) {
+		const old = owner.SpellResRef;
+		owner.directlyCastSpellPoint(fx.Pos, fx.Resource, fx.CasterLevel, true, false);
+		owner.setSpellResRef(old);
+	} else {
+		// gemrb extension to mirror fx_cast_spell
+		const old = owner.SpellResRef;
+		owner.directlyCastSpellPoint(fx.Pos, fx.Resource, fx.Parameter1, true, false);
+		owner.setSpellResRef(old);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3238,6 +3298,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Sparkle", wrap(fxSparkle), 0),
 		makeEffectDesc("PlayVisualEffect", wrap(fxPlayVisualEffect), EFFECT_FLAGS.REINIT_ON_LOAD),
 		makeEffectDesc("VisualSpellHit", wrap(fxVisualSpellHit), 0),
+		makeEffectDesc("Spell:Cast", wrap(fxCastSpell), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("Spell:CastPoint", wrap(fxCastSpellPoint), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
