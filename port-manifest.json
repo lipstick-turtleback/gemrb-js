@@ -5716,16 +5716,16 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
-			"notes": "138 of 377 registered opcodes ported (handlers.js, buildFxOpcodes): the 6 main-ability modifiers (HandleMainStatBonus 3ed rule), 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy/Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode/String/Projectile, SetAIScript, MaximumHPModifier (add/set/multiply types + current-HP latch), AC-vs-damage-type bits, state/icon families + the cure family (Berserk/Blind/Infravision/Poison/Disease/Confusion/Defrost, r576) + State:Infravision/State:Confused setters (r577) + VisualRange/Sex/AIIdentifier/Morale/DamageBonus modifiers (r578) + AttackSpeed/MissileHit/MissileDamage/DisableChunk/CanUseAnyItem/AlwaysBackstab (r579) + AttacksPerRoundModifier/Cure:Sleep (r580) + Cure:Invisible/Protection:Turn/NoCircleState/FistHit/FistDamage (r581) + HandlePercentageDamage DoT helper (r582) + State:Slowed/State:Diseased DoT handlers (r583) + State:Poisoned DoT (r584) + State:Hasted/Haste2/State:Regenerating (r585) + State:Blind/State:Invisible (r586) + Backstab/CastingLevel/SpellDuration modifiers + RPD_ENVENOM wired (r587) + State:Sleep + improved-invisibility wired (r588) + AnimationStateChange/Cure:Panic (r589) + spell-protection family (r593) + bounce family (r594) + LevelDrain/Cure:LevelDrain/Offhand+RightHit (r595) + ToHit/MovementRate/CastingSpeed (r596) + MinimumHP/SetTraps/ToHitBonus (r597) + RemoveCurse (r598) + MassRaiseDead/resurrectCore (r599) + Cure:Death/Death (r600) + PowerWordKill/KillCreatureType/PowerWordSleep/Alignment:Invert/Change (r601, 138 opcodes). Remaining ~84%: the combat/damage/heal core opcodes, summoning/creation, the decrementing protection overlays, and the long tail of misc opcodes. IWDOpcodes (99%) and PSTOpcodes (80%) tracked separately.",
+			"notes": "141 of 377 registered opcodes ported (handlers.js, buildFxOpcodes): the 6 main-ability modifiers (HandleMainStatBonus 3ed rule), 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy/Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode/String/Projectile, SetAIScript, MaximumHPModifier (add/set/multiply types + current-HP latch), AC-vs-damage-type bits, state/icon families + the cure family (Berserk/Blind/Infravision/Poison/Disease/Confusion/Defrost, r576) + State:Infravision/State:Confused setters (r577) + VisualRange/Sex/AIIdentifier/Morale/DamageBonus modifiers (r578) + AttackSpeed/MissileHit/MissileDamage/DisableChunk/CanUseAnyItem/AlwaysBackstab (r579) + AttacksPerRoundModifier/Cure:Sleep (r580) + Cure:Invisible/Protection:Turn/NoCircleState/FistHit/FistDamage (r581) + HandlePercentageDamage DoT helper (r582) + State:Slowed/State:Diseased DoT handlers (r583) + State:Poisoned DoT (r584) + State:Hasted/Haste2/State:Regenerating (r585) + State:Blind/State:Invisible (r586) + Backstab/CastingLevel/SpellDuration modifiers + RPD_ENVENOM wired (r587) + State:Sleep + improved-invisibility wired (r588) + AnimationStateChange/Cure:Panic (r589) + spell-protection family (r593) + bounce family (r594) + LevelDrain/Cure:LevelDrain/Offhand+RightHit (r595) + ToHit/MovementRate/CastingSpeed (r596) + MinimumHP/SetTraps/ToHitBonus (r597) + RemoveCurse (r598) + MassRaiseDead/resurrectCore (r599) + Cure:Death/Death (r600) + PowerWordKill/KillCreatureType/PowerWordSleep/Alignment (r601) + PowerWordStun/State:Charmed/ControlCreature (r602, 141 opcodes). Remaining ~84%: the combat/damage/heal core opcodes, summoning/creation, the decrementing protection overlays, and the long tail of misc opcodes. IWDOpcodes (99%) and PSTOpcodes (80%) tracked separately.",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
 			"tests": [
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 601,
+			"round": 602,
 			"purpose": "Apply the shared Infinity Engine spell and item effect opcodes.",
-			"portPercent": 52
+			"portPercent": 54
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,
@@ -6687,7 +6687,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 601,
+		"round": 602,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

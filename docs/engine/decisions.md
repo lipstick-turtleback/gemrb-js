@@ -2633,3 +2633,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GNE/LNC alignment lookup tables for both/good-evil/lawful-chaotic switching)
   and fx_alignment_change (op 0x39) — 4 more test groups. FXOpcodes.cpp
   50% → 52% (138/377).
+
+## 2026-11-15 — round 602: PowerWordStun + charm opcodes (Batch 226)
+
+- Ported fx_power_word_stun (op 0xd2 — stat-below-limit stun, default 90, the
+  1dx/2dx/3dx duration scaling translated to State:Stun) and fx_set_charmed_state
+  (op 0x05 State:Charmed / ControlCreature, FXOpcodes.cpp:1141 — the bloodrage/
+  prot-from-evil/general vetoes, eye-of-the-mind abort, newest-charm suppression,
+  the caster-enemy/player-charmed latches in DiceThrown/DiceSides, and the full
+  Parameter2 switch: charmed/dire-charm/domination/thrall EA modes with the
+  display-string seams). NO_LEVEL_CHECK flag on State:Charmed — 2 more test
+  groups. FXOpcodes.cpp 52% → 54% (141/377).
+- Charm EA law pinned: a non-party target charmed by a GOOD caster becomes
+  EA_CHARMED, but charmed by an ENEMY caster stays EA_ENEMY; party members become
+  EA_CHARMEDPC/EA_CHARMED by caster allegiance.

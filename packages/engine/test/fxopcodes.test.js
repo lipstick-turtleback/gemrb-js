@@ -2942,3 +2942,71 @@ test("Alignment:Invert/Change (FXOpcodes.cpp:2601,2636)", () => {
 		.fn(c, c, fx({ Parameter2: 0x22 }));
 	assert.equal(c.getStat(IE.IE_ALIGNMENT), 0x22);
 });
+
+// ── PowerWordStun + State:Charmed (round 602) ───────────────────────────────
+
+test("PowerWordStun translates to State:Stun below limit (FXOpcodes.cpp:5992)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0 },
+		time: { round_size: 60 },
+		roll: (d, s) => d * s,
+		hasFeature: () => false,
+		inCutSceneMode: () => false,
+	};
+	const a = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 30 });
+	const fx0 = fx({ Parameter1: 0, Parameter2: IE.IE_HITPOINTS, FirstApply: 1 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "PowerWordStun")
+		.fn(a, a, fx0);
+	assert.equal(fx0.Opcode, reg.resolveEffect("State:Stun"), "translated to stun");
+	// above limit → NOT_APPLIED
+	const b = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 100 });
+	const fx1 = fx({ Parameter1: 0, Parameter2: IE.IE_HITPOINTS });
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "PowerWordStun")
+			.fn(b, b, fx1),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("State:Charmed bloodrage veto + EA modes (FXOpcodes.cpp:1141)", () => {
+	const reg = buildRegistry();
+	const mkCtx = () => ({
+		resolveEffect: (n) => reg.resolveEffect(n),
+		getCasterObject: () => null,
+		hasFeature: () => false,
+	});
+	const desc = buildFxOpcodes(mkCtx()).find((d) => d.name === "State:Charmed");
+	// bloodrage veto
+	const br = wiredActor(reg);
+	br.setSpellState(OpcodeParams.SS_BLOODRAGE);
+	assert.equal(desc.fn(br, br, fx({ Parameter2: 0, FirstApply: 1 })), FX_RESULT.NOT_APPLIED);
+	// normal charm (0): non-party target of a GOOD caster → EA_CHARMED
+	const owner = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC });
+	const a = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_ENEMY });
+	a.fxqueue = { countEffects: () => 1, getEffectOrder: () => 1 };
+	desc.fn(owner, a, fx({ Parameter2: 0, FirstApply: 1 }));
+	assert.ok(a.stateGet(IE.STATE_CHARMED), "charmed state");
+	assert.equal(a.getStat(IE.IE_EA), IE.EA_CHARMED, "non-party charmed by good caster → EA_CHARMED");
+	// non-party charmed by an ENEMY caster → stays EA_ENEMY
+	const enemyOwner = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_ENEMY });
+	const ae = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC });
+	ae.fxqueue = { countEffects: () => 1, getEffectOrder: () => 1 };
+	desc.fn(enemyOwner, ae, fx({ Parameter2: 0, FirstApply: 1 }));
+	assert.equal(ae.getStat(IE.IE_EA), IE.EA_ENEMY, "non-party charmed by enemy → EA_ENEMY");
+	// thrall (5): EA_ENEMY + THRULLCHARM
+	const b = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC });
+	b.fxqueue = { countEffects: () => 1, getEffectOrder: () => 1 };
+	const res = desc.fn(owner, b, fx({ Parameter2: 5, FirstApply: 1 }));
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.equal(b.getStat(IE.IE_EA), IE.EA_ENEMY, "thrall → enemy");
+	assert.equal(b.getStat(IE.IE_THRULLCHARM), 1, "thrall charm flag");
+	// dire charm hostile (3): non-party → EA_ENEMY base
+	const c = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC });
+	c.fxqueue = { countEffects: () => 1, getEffectOrder: () => 1 };
+	desc.fn(owner, c, fx({ Parameter2: 3, FirstApply: 1 }));
+	assert.equal(c.getBase(IE.IE_EA), IE.EA_ENEMY, "dire charm hostile base EA");
+});

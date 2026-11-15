@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 52% (partial)
+// Readiness: 54% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,6 +22,7 @@
 // fx_protection_opcode, fx_stealth_modifier, and the 4 per-damage-type AC
 // modifiers. The remaining ~366 handlers land in subsequent slices.
 
+import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { BNC, EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
@@ -1610,6 +1611,99 @@ function fxAlignmentChange(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_power_word_stun (op 0xd2, FXOpcodes.cpp:5992) — stun if a stat is below a
+// limit (default 90), duration scaled by the stat, translated to State:Stun.
+function fxPowerWordStun(owner, target, fx, ctx) {
+	let limit = 90;
+	if (fx.Parameter1) limit = fx.Parameter1;
+	let stat = target.getStat(fx.Parameter2 & 0xffff);
+	const x = fx.Parameter2 >> 16; // dice sides
+	if (stat > limit) return FX_RESULT.NOT_APPLIED;
+	// delay is 1dx/2dx/3dx depending on the current stat
+	stat = Math.trunc((stat * 3 + limit - 1) / limit);
+	stat = ctx.roll(stat, x ? x : 4, 0) * (ctx.time?.round_size ?? 0);
+	fx.Duration = (ctx.game?.gameTime ?? 0) + stat;
+	fx.TimingMode = FX_DURATION.ABSOLUTE;
+	fx.Opcode = ctx.resolveEffect("State:Stun");
+	return fxSetStun(owner, target, fx, ctx);
+}
+
+// fx_set_charmed_state (op 0x05 "State:Charmed"/ControlCreature, FXOpcodes.cpp:1141)
+// — the charm/dire-charm/domination/thrall EA modes with the caster-enemy and
+// player-charmed latches stored in DiceThrown/DiceSides.
+function fxSetCharmed(owner, target, fx, ctx) {
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_PROTFROMEVIL)) return FX_RESULT.NOT_APPLIED;
+	if (fx.Parameter1 && target.getStat(IE.IE_GENERAL) !== fx.Parameter1)
+		return FX_RESULT.NOT_APPLIED;
+	if (target.extstateGet(IE.EXTSTATE_EYE_MIND)) {
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheMind"));
+		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_MIND]);
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		return FX_RESULT.ABORT;
+	}
+	// suppress all but the newest charm effect on the queue
+	const charmedRef = ctx.resolveEffect("State:Charmed");
+	const count = target.fxqueue.countEffects(charmedRef, -1, -1);
+	if (count > 1 && target.fxqueue.getEffectOrder(charmedRef, fx) < count)
+		return FX_RESULT.PERMANENT;
+
+	let playercharmed;
+	let casterenemy;
+	if (fx.FirstApply) {
+		target.clearActions(); // when charmed, the target forgets its current action
+		const caster = (ctx.getCasterObject ? ctx.getCasterObject(fx) : null) ?? owner;
+		casterenemy =
+			caster?.Type === ScriptableType.ST_ACTOR ? caster.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF : true;
+		if (!fx.DiceThrown) fx.DiceThrown = casterenemy ? 1 : 0;
+		playercharmed = target.InParty;
+		fx.DiceSides = playercharmed ? 1 : 0;
+	} else {
+		casterenemy = !!fx.DiceThrown;
+		playercharmed = !!fx.DiceSides;
+	}
+
+	switch (fx.Parameter2) {
+		case 0: // charmed (neutral after charm)
+		case 1000:
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Charmed");
+			break;
+		case 1: // charmed (hostile after charm)
+		case 1001:
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Charmed");
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			break;
+		case 2: // dire charmed (neutral after charm)
+		case 1002:
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "DireCharmed");
+			break;
+		case 3: // dire charmed (hostile after charm)
+		case 1003:
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "DireCharmed");
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			break;
+		case 4: // controlled by cleric
+		case 1004:
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Controlled");
+			if (!target.InParty) target.setBaseNoPCF(IE.IE_EA, IE.EA_ENEMY);
+			target.setSpellState(OpcodeParams.SS_DOMINATION);
+			break;
+		case 5: // thrall
+		case 1005:
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target, "Charmed");
+			STAT_SET(target, IE.IE_EA, IE.EA_ENEMY);
+			STAT_SET(target, IE.IE_THRULLCHARM, 1);
+			return FX_RESULT.PERMANENT;
+	}
+	target.stateSet(IE.STATE_CHARMED);
+	if (playercharmed) {
+		target.setStat(IE.IE_EA, casterenemy ? IE.EA_CHARMEDPC : IE.EA_CHARMED, 1);
+	} else {
+		target.setStat(IE.IE_EA, casterenemy ? IE.EA_ENEMY : IE.EA_CHARMED, 1);
+	}
+	return FX_RESULT.PERMANENT; // don't stick if permanent
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2055,6 +2149,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("PowerWordSleep", wrap(fxPowerWordSleep), 0),
 		makeEffectDesc("Alignment:Invert", wrap(fxAlignmentInvert), 0),
 		makeEffectDesc("Alignment:Change", wrap(fxAlignmentChange), 0),
+		makeEffectDesc("PowerWordStun", wrap(fxPowerWordStun), 0),
+		makeEffectDesc("State:Charmed", wrap(fxSetCharmed), EFFECT_FLAGS.NO_LEVEL_CHECK),
+		makeEffectDesc("ControlCreature", wrap(fxSetCharmed), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
