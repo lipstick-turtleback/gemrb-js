@@ -2443,3 +2443,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   fallthrough, percent/points), the Parameter5 next-heal latch, the iwd2
   ENHANCED_EFFECTS rounds override, and the first-apply/checkHP==2 anti
   cheat-heal guard — 2 more test groups. FXOpcodes.cpp 28% → 30% (95/377).
+
+## 2026-11-15 — round 586: State:Blind + State:Invisible (Batch 210)
+
+- Ported fx_set_blind_state (op 0x4a, FXOpcodes.cpp:3056): the eye-of-fortitude
+  abort, the PST power-word-blind and EE duration rolls, the -4 (BG2 reverse)
+  / -2 (iwd2) AC+ToHit HandleFxBonus penalty skipped by the BlindFight feat,
+  and the iwd2 50% concealment miss chance. And fx_set_invisible_state
+  (op 0x14, FXOpcodes.cpp:1736): normal/improved/weak invisibility (PST bit,
+  the improved-invisibility CreateEffectCopy seam, iwd2 main-state for weak),
+  the EE hardcoded save bonuses, and the translucent fade Parameter3/4
+  bookkeeping — 2 more test groups. Added the Feat import. FXOpcodes.cpp
+  30% → 32% (97/377).
+- Test pins: the non-permanent AC penalty lands on the generic bonus (read via
+  AC.GetTotal, not natural); STAT_ADD(IE_ETHEREALNESS, 50<<8) clamps to
+  MAXIMUM_VALUES[202]=255 (faithful upstream clamp).

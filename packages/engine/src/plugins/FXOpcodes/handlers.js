@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 30% (partial)
+// Readiness: 32% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -31,6 +31,7 @@ import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { DAMAGE } from "../../includes/damages.js";
+import { Feat } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 
@@ -941,6 +942,99 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_set_blind_state (op 0x4a, FXOpcodes.cpp:3056) — eye-of-fortitude abort, PST
+// power-word-blind + EE duration rolls, the -4/-2 AC/ToHit penalty (unless the
+// BlindFight feat), and the iwd2 50% concealment miss chance.
+function fxSetBlind(_o, target, fx, ctx) {
+	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	// pst power word blind projectile support
+	if (fx.Parameter2 === 1) {
+		fx.Parameter2 = 0;
+		let stat = target.getSafeStat(IE.IE_HITPOINTS);
+		if (stat < 25) stat = ctx.roll(1, 240, 150);
+		else if (stat < 50) stat = ctx.roll(1, 120, 70);
+		else if (stat < 100) stat = ctx.roll(1, 30, 15);
+		else stat = 0;
+		fx.Duration = gameTime + stat;
+	}
+	// ees added iwd-style duration randomization
+	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) && fx.Parameter2) {
+		const newDuration = ctx.roll(fx.Parameter2 & 0x0000ffff, fx.Parameter2 & 0xffff0000, 0);
+		fx.Duration = gameTime + newDuration * ticksPerSec;
+	}
+	// don't do this effect twice (bug exists in BG2, fixed in IWD2)
+	const reverse = ctx.hasFeature(GFFlags.REVERSE_TOHIT);
+	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
+	if (!target.stateGet(IE.STATE_BLIND)) {
+		target.stateSet(IE.STATE_BLIND);
+		// the feat normally exists only in IWD2, but won't hurt
+		if (!(target.getFeat?.(Feat.BlindFight) ?? 0)) {
+			target.addPortraitIcon(PI.BLIND);
+			if (reverse) {
+				// BG2
+				target.AC.HandleFxBonus(-4, permanent);
+				target.ToHit.HandleFxBonus(-4, permanent);
+			} else {
+				// IWD2 (no dex bonus to AC is handled in core)
+				target.AC.HandleFxBonus(-2, permanent);
+			}
+		}
+	}
+	// unaffected by the blind fighting feat
+	if (!reverse) STAT_ADD(target, IE.IE_ETHEREALNESS, 50 << 8); // 50% miss chance
+	// upstream: should be FX_PERMANENT, but the code is a mess here
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_invisible_state (op 0x14, FXOpcodes.cpp:1736) — normal/improved/weak
+// invisibility, the EE save bonuses, and the translucent fade bookkeeping.
+function fxSetInvisible(_o, target, fx, ctx) {
+	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
+	switch (fx.Parameter2) {
+		case 0: // normal
+			if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS)) target.stateSet(IE.STATE_PST_INVIS);
+			else target.stateSet(IE.STATE_INVISIBLE);
+			if (fx.FirstApply || !permanent) target.ToHit.HandleFxBonus(4, permanent);
+			break;
+		case 1: // improved
+			// the originals' improved invisibility spells included two opcodes
+			if (fx.FirstApply && ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+				ctx.applyImprovedInvisibility?.(target, fx); // CreateEffectCopy/ApplyEffect seam
+			}
+			// becomes weak invisibility once detected (Actor.cureInvisibility)
+			target.stateSet(IE.STATE_INVIS2);
+			break;
+		case 2: // EE weak invisibility (iwd2 sets the main state instead)
+			if (ctx.hasFeature(GFFlags.RULES_3ED)) target.stateSet(IE.STATE_INVISIBLE);
+			else target.stateSet(IE.STATE_INVIS2);
+			break;
+		default:
+			break;
+	}
+	if (fx.Parameter2 > 0 && ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+		// hardcoded save bonuses in the ees to avoid stacking issues
+		handleBonus(target, IE.IE_SAVEVSDEATH, 4, fx.TimingMode, ctx);
+		handleBonus(target, IE.IE_SAVEVSWANDS, 4, fx.TimingMode, ctx);
+		handleBonus(target, IE.IE_SAVEVSPOLY, 4, fx.TimingMode, ctx);
+		handleBonus(target, IE.IE_SAVEVSBREATH, 4, fx.TimingMode, ctx);
+		handleBonus(target, IE.IE_SAVEVSSPELL, 4, fx.TimingMode, ctx);
+	}
+	let trans = fx.Parameter4;
+	if (fx.Parameter3) {
+		if (trans >= 240) fx.Parameter3 = 0;
+		else trans += 4;
+	} else {
+		if (trans <= 160) fx.Parameter3 = 1;
+		else trans -= 4;
+	}
+	fx.Parameter4 = trans;
+	STAT_SET(target, IE.IE_TRANSLUCENT, trans);
+	// upstream: probably FX_PERMANENT, but TRANSLUCENT has no saved base stat
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1346,6 +1440,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Hasted", wrap(fxSetHasted), 0),
 		makeEffectDesc("State:Haste2", wrap(fxSetHasted), 0),
 		makeEffectDesc("State:Regenerating", wrap(fxSetRegenerating), 0),
+		makeEffectDesc("State:Blind", wrap(fxSetBlind), 0),
+		makeEffectDesc("State:Invisible", wrap(fxSetInvisible), 0),
 		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),

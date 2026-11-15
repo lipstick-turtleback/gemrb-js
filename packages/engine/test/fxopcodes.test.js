@@ -2132,3 +2132,77 @@ test("State:Regenerating first-apply guard / points heal (FXOpcodes.cpp:3478)", 
 	desc(mkCtx(100)).fn(b, b, bfx);
 	assert.equal(b.getBase(IE.IE_HITPOINTS), before, "latch blocks reapply");
 });
+
+// ── State:Blind / State:Invisible (round 586) ───────────────────────────────
+
+test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FXOpcodes.cpp:3056)", () => {
+	const reg = buildRegistry();
+	const bg2 = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: (f) => f === GFFlags.REVERSE_TOHIT,
+		roll: (d, s, a) => a + d * s,
+		game: { gameTime: 0 },
+		time: { defaultTicksPerSec: 15 },
+	};
+	const desc = buildFxOpcodes(bg2).find((d) => d.name === "State:Blind");
+	const a = wiredActor(reg);
+	const acBefore = a.AC.GetTotal();
+	desc.fn(a, a, fx({ Parameter2: 0, TimingMode: 0 }));
+	assert.ok(a.stateGet(IE.STATE_BLIND), "blind state");
+	assert.ok(a.portraitStates.has(PI.BLIND), "blind icon");
+	assert.notEqual(a.AC.GetTotal(), acBefore, "AC penalty applied");
+	// BlindFight feat skips the penalty/icon
+	const b = wiredActor(reg);
+	b.getFeat = () => 1;
+	const bAc = b.AC.GetTotal();
+	buildFxOpcodes(bg2)
+		.find((d) => d.name === "State:Blind")
+		.fn(b, b, fx({ Parameter2: 0, TimingMode: 0 }));
+	assert.ok(b.stateGet(IE.STATE_BLIND), "still blind");
+	assert.equal(b.AC.GetTotal(), bAc, "feat skips AC penalty");
+	assert.ok(!b.portraitStates.has(PI.BLIND), "feat skips icon");
+	// iwd2 (no reverse) adds etherealness concealment
+	const iwd2 = { ...bg2, hasFeature: () => false };
+	const c = wiredActor(reg, {}, { [IE.IE_ETHEREALNESS]: 0 });
+	buildFxOpcodes(iwd2)
+		.find((d) => d.name === "State:Blind")
+		.fn(c, c, fx({ Parameter2: 0, TimingMode: 0 }));
+	// STAT_ADD(50<<8) clamps to MAXIMUM_VALUES[202]=255 (faithful upstream clamp)
+	assert.equal(c.getStat(IE.IE_ETHEREALNESS), 255, "concealment add clamps to stat max");
+});
+
+test("State:Invisible normal/improved/weak + translucent (FXOpcodes.cpp:1736)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Invisible");
+	// normal → STATE_INVISIBLE
+	const a = wiredActor(reg);
+	desc.fn(
+		a,
+		a,
+		fx({ Parameter2: 0, Parameter4: 100, Parameter3: 0, TimingMode: 0, FirstApply: 1 }),
+	);
+	assert.ok(a.stateGet(IE.STATE_INVISIBLE), "normal invisible");
+	assert.equal(a.getStat(IE.IE_TRANSLUCENT), 100, "translucent set");
+	// improved → INVIS2
+	const b = wiredActor(reg);
+	desc.fn(
+		b,
+		b,
+		fx({ Parameter2: 1, Parameter4: 100, Parameter3: 0, TimingMode: 0, FirstApply: 1 }),
+	);
+	assert.ok(b.stateGet(IE.STATE_INVIS2), "improved → invis2");
+	// weak (EE) → INVIS2
+	const c = wiredActor(reg);
+	desc.fn(
+		c,
+		c,
+		fx({ Parameter2: 2, Parameter4: 100, Parameter3: 0, TimingMode: 0, FirstApply: 1 }),
+	);
+	assert.ok(c.stateGet(IE.STATE_INVIS2), "weak → invis2");
+	// translucent fade: Parameter3=1, trans>=240 → Parameter3 cleared
+	const d = wiredActor(reg);
+	const dfx = fx({ Parameter2: 0, Parameter4: 240, Parameter3: 1, TimingMode: 0, FirstApply: 1 });
+	desc.fn(d, d, dfx);
+	assert.equal(dfx.Parameter3, 0, "fade complete clears Parameter3");
+});
