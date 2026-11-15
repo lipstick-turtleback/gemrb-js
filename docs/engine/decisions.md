@@ -2299,3 +2299,10 @@ getScriptedAnimation VVC, playOnce/duration, setPos; VEF-object branch deferred)
 unchecked handlers: CreateVisualEffect (point), CreateVisualEffectObject (target.Pos). Verified
 no dupes/prefix-order (createvisualeffect before createvisualeffectobject). Actions.cpp
 portPercent 61→62 (~302/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 759: transcription push — hide/play-dead/gabber/reputation batch (+4)
+
+Transcribed +4 unchecked handlers: ForceHide (IE_AVATARREMOVAL=1), PlayDead (DIE/GET_UP stance
+countdown, CurrentActionInterruptible=false), SetGabber (dialogHandler.setSpeaker when inDialog),
+ReputationSet (setReputation int0*10). Verified no dupes/prefix-order. Actions.cpp portPercent
+62→63 (~306/511). Full suite (3195) + real-data + lint + web green.

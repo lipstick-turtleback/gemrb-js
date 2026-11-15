@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 62% (partial) / 91% (partial)
+// Readiness: 63% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3345,6 +3345,59 @@ export const actionLinksBatch = [
 				action.int0Parameter,
 				runtime,
 			);
+		},
+		0,
+	],
+	// ForceHide (Actions.cpp:3181–3193) — unverified, mechanically translated:
+	[
+		"forcehide",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (actor) actor.setBase(IE.IE_AVATARREMOVAL, 1);
+		},
+		0,
+	],
+	// PlayDead (Actions.cpp:3304–3324) — unverified, mechanically translated:
+	[
+		"playdead",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.CurrentActionInterruptible = false;
+			if (!sender.CurrentActionTicks && action.int0Parameter) {
+				sender.CurrentActionState = action.int0Parameter; // countdown on first run
+				actor.setStance(IE_ANI.DIE);
+			}
+			if (sender.CurrentActionState <= 0) {
+				actor.setStance(IE_ANI.GET_UP);
+				sender.releaseCurrentAction();
+				return;
+			}
+			sender.CurrentActionState--;
+		},
+		AF_BLOCKING,
+	],
+	// SetGabber (Actions.cpp:4035–4047) — unverified, mechanically translated:
+	[
+		"setgabber",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_ACTOR) return;
+			const gc = runtime.gameControl;
+			if (gc?.inDialog?.()) gc.dialogHandler?.setSpeaker?.(tar);
+		},
+		0,
+	],
+	// ReputationSet (Actions.cpp:4049–4052) — unverified, mechanically translated:
+	[
+		"reputationset",
+		(sender, action, runtime) => {
+			runtime.matching.game?.setReputation(action.int0Parameter * 10);
 		},
 		0,
 	],
