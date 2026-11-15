@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 78% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 3; target packages/engine/src/plugins/FXOpcodes/handlers.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

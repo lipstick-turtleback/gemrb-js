@@ -4656,3 +4656,77 @@ test("TurnUndead/Protection:Spell2/SpellDec/RemoveEffectsByResource (FXOpcodes.c
 	assert.equal(e1.TimingMode, FX_DURATION.JUST_EXPIRED, "matching source removed");
 	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "other source kept");
 });
+
+// ── slow-poison/swap-hp/apply-effect-item (round 631) ───────────────────────
+
+test("SlowPoison RPD modes + SwapHP + ApplyEffectItem/ItemType (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game: { gameTime: 100 } };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// SlowPoison: seconds→rounds, points×8, rounds→turns
+	const a = wiredActor(reg);
+	const poisonOp = reg.resolveEffect("State:Poisoned");
+	const p1 = { Opcode: poisonOp, Parameter2: OpcodeParams.RPD_SECONDS, Duration: 0, Parameter1: 0 };
+	const p2 = {
+		Opcode: poisonOp,
+		Parameter2: OpcodeParams.RPD_POINTS,
+		Duration: 200,
+		Parameter1: 5,
+	};
+	const p3 = { Opcode: poisonOp, Parameter2: OpcodeParams.RPD_ROUNDS, Duration: 0, Parameter1: 0 };
+	a.fxqueue = { effects: [p1, p2, p3] };
+	D("SlowPoison").fn(a, a, fx({ Parameter2: 0 }));
+	assert.equal(p1.Parameter2, OpcodeParams.RPD_ROUNDS, "seconds→rounds");
+	assert.equal(p2.Duration, 200 * 8 - 100 * 7, "points duration quirk");
+	assert.equal(p2.Parameter1, 35, "points ×7");
+	assert.equal(p3.Parameter2, OpcodeParams.RPD_TURNS, "rounds→turns");
+	// SwapHP: swap caster/target
+	const caster = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 50 });
+	const tgt = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 20 });
+	const sctx = { ...ctx, getCasterObject: () => caster };
+	buildFxOpcodes(sctx)
+		.find((d) => d.name === "SwapHP")
+		.fn(caster, tgt, fx({ Parameter2: 1 }));
+	assert.equal(caster.getBase(IE.IE_HITPOINTS), 20);
+	assert.equal(tgt.getBase(IE.IE_HITPOINTS), 50);
+	// SwapHP mode 0: caster has less → NOT_APPLIED (no swap)
+	const c2 = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 10 });
+	const t2 = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 30 });
+	const s2ctx = { ...ctx, getCasterObject: () => c2 };
+	assert.equal(
+		buildFxOpcodes(s2ctx)
+			.find((d) => d.name === "SwapHP")
+			.fn(c2, t2, fx({ Parameter2: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(c2.getBase(IE.IE_HITPOINTS), 10, "no swap");
+	// ApplyEffectItem: hasItem → applySpell
+	const spells = [];
+	const actx = { ...ctx, applySpell: (res) => spells.push(res) };
+	const b = wiredActor(reg);
+	b.inventory = { hasItem: () => true, hasItemType: () => false };
+	assert.equal(
+		buildFxOpcodes(actx)
+			.find((d) => d.name === "ApplyEffectItem")
+			.fn(b, b, fx({ Resource: "ITEM1", Resource2: "SPWI1" })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(spells, ["SPWI1"]);
+	// ApplyEffectItem: no item → APPLIED
+	b.inventory = { hasItem: () => false, hasItemType: () => false };
+	assert.equal(
+		buildFxOpcodes(actx)
+			.find((d) => d.name === "ApplyEffectItem")
+			.fn(b, b, fx({ Resource: "ITEM1" })),
+		FX_RESULT.APPLIED,
+	);
+	// ApplyEffectItemType: hasItemType → applySpell
+	b.inventory = { hasItem: () => false, hasItemType: () => true };
+	assert.equal(
+		buildFxOpcodes(actx)
+			.find((d) => d.name === "ApplyEffectItemType")
+			.fn(b, b, fx({ Resource: "SPWI2", Parameter2: 5 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(spells, ["SPWI1", "SPWI2"]);
+});

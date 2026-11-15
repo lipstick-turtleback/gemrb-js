@@ -2936,3 +2936,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   first-apply ABORT), Protection:SpellDec (the fictional decrementing resource
   immunity), RemoveEffectsByResource (0x141) — 1 more test group. FXOpcodes.cpp
   296/377 (78%).
+
+## 2026-11-15 — round 631: slow-poison/swap-hp/apply-effect-item (Batch 255)
+
+- Ported 4 opcodes: SlowPoison (0xef, stretches poison/bleeding-wound effects —
+  seconds→rounds, rounds→turns, and the points ×8 duration quirk kept:
+  (duration-gametime)*8+gametime, Parameter1 ×7), SwapHP (0x157, caster/target HP
+  swap with the mode-0 only-if-caster-has-more guard), ApplyEffectItem (0xb6,
+  apply spell if the target has the item), ApplyEffectItemType (0xb7, by item
+  type, immunities unchecked) — 1 more test group. Crossed 300 registered
+  opcodes. FXOpcodes.cpp 300/377 (80%).

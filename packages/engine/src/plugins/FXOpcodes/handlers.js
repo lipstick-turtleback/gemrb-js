@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 78% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3271,6 +3271,63 @@ function fxRemoveEffects(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_slow_poison (op 0xef "SlowPoison", FXOpcodes.cpp:8346) — stretch the poison
+// (or bleeding-wound) effects: seconds→rounds, rounds→turns, points spread ×8.
+function fxSlowPoison(_o, target, fx, ctx) {
+	const poisonOpcode = ctx.resolveEffect(fx.Parameter2 ? "BleedingWounds" : "State:Poisoned");
+	const gameTime = (ctx.game ?? target.services.game)?.gameTime ?? 0;
+	for (const poison of target.fxqueue.effects) {
+		if (poison.Opcode !== poisonOpcode) continue;
+		switch (poison.Parameter2) {
+			case OpcodeParams.RPD_SECONDS:
+				poison.Parameter2 = OpcodeParams.RPD_ROUNDS;
+				break;
+			case OpcodeParams.RPD_POINTS:
+				// upstream quirk: (duration-gametime)*8+gametime, not *7
+				poison.Duration = poison.Duration * 8 - gameTime * 7;
+				poison.Parameter1 *= 7;
+				break;
+			case OpcodeParams.RPD_ROUNDS:
+				poison.Parameter2 = OpcodeParams.RPD_TURNS;
+				break;
+		}
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_swap_hp (op 0x157 "SwapHP", FXOpcodes.cpp:8617) — swap caster/target HP;
+// mode 0 only when the caster has more HP.
+function fxSwapHP(_o, target, fx, ctx) {
+	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	if (!caster || caster.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
+	const hpA = caster.getStat(IE.IE_HITPOINTS);
+	const hpB = target.getStat(IE.IE_HITPOINTS);
+	if (fx.Parameter2 === 0 && hpA <= hpB) return FX_RESULT.NOT_APPLIED;
+	caster.setBase(IE.IE_HITPOINTS, hpB);
+	target.setBase(IE.IE_HITPOINTS, hpA);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_apply_effect_item (op 0xb6, FXOpcodes.cpp:5460) — apply a spell if the
+// target has the item.
+function fxApplyEffectItem(owner, target, fx, ctx) {
+	if (target.inventory.hasItem(fx.Resource, 0)) {
+		ctx.applySpell?.(fx.Resource2, target, owner, fx.Parameter1);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_apply_effect_item_type (op 0xb7, FXOpcodes.cpp:5472) — apply a spell if the
+// target has an item of the type (immunities not checked).
+function fxApplyEffectItemType(owner, target, fx, ctx) {
+	if (target.inventory.hasItemType(fx.Parameter2)) {
+		ctx.applySpell?.(fx.Resource, target, owner, fx.Parameter1);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3882,6 +3939,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Protection:Spell2", wrap(fxResistSpell2), 0),
 		makeEffectDesc("Protection:SpellDec", wrap(fxResistSpellDec), 0),
 		makeEffectDesc("RemoveEffectsByResource", wrap(fxRemoveEffects), 0),
+		makeEffectDesc("SlowPoison", wrap(fxSlowPoison), 0),
+		makeEffectDesc("SwapHP", wrap(fxSwapHP), 0),
+		makeEffectDesc("ApplyEffectItem", wrap(fxApplyEffectItem), 0),
+		makeEffectDesc("ApplyEffectItemType", wrap(fxApplyEffectItemType), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
