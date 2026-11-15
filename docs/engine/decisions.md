@@ -2126,3 +2126,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Provisional Triggers.cpp assessment at 30%: ~120 of 378 handlers wired
   (the major stat/state/time/count/game-state families); the remainder is
   the long tail of object-specific triggers and GT/LT variants.
+
+## 2026-11-15 — round 561: item-trigger family (Batch 185)
+
+- Ported the item-trigger family (Triggers.cpp:890–1276, ~24 handlers):
+  NumItems/GT/LT (NumItemsCore), NumItemsParty/GT/LT (party stack sum with
+  bags), TotalItemCnt/Exclude/GT/LT (all-items minus a resref), Contains
+  (container inventory), StoreHasItem, HasItem/HasItemType (the itemflag.ids
+  negate branch), ItemIsIdentified (the Nothing→LastTalkedToBy filter
+  exception), HasItemSlot, HasItemTypeSlot, HasItemEquipped/Real (backpack/
+  magic-slot/weapon-slot inspection), Acquired, PartyHasItem/Identified and
+  InventoryFull — 4 more test groups. Added NumItemsCore plus inventoryOf/
+  itemGameData/bagChecker helpers; the item cores reuse the ported
+  HasItemCore/StoreHasItemCore, with bag recursion via the inventory's
+  querySlotType slotmatrix seam and a null-loader gameData adapter that
+  degrades to the primary hasItem check. Triggers.cpp 30% → 38%.

@@ -18,9 +18,14 @@ import {
 import {
 	Actor,
 	bg2TimeStruct,
+	Container,
+	CREItem,
 	GFFlags,
 	IE,
+	IE_INV_ITEM,
+	Inventory,
 	initializeIEScript,
+	SLOT,
 	Table,
 	TRIGGER,
 } from "../src/index.js";
@@ -517,4 +522,188 @@ test("Faction/Team/SubRace triggers (Triggers.cpp:198–238)", () => {
 	// zero subrace → plain 0 (no race packing)
 	const target2 = mkActor({ [IE.IE_SUBRACE]: 0, [IE.IE_RACE]: 1 });
 	assert.equal(handlers.subrace(sender, trig({ int0Parameter: 0 }), rt({ target: target2 })), 1);
+});
+
+// ── item-trigger batch (round 561) ──────────────────────────────────────────
+
+function invActor(items = [], services = {}) {
+	const a = mkActor({}, services);
+	const inv = new Inventory(services);
+	inv.setSlotCount(20);
+	for (const [slot, o] of items) inv.Slots[slot] = Object.assign(new CREItem(), o);
+	a.inventory = inv;
+	return a;
+}
+const item = (resref, flags = 0) => ({
+	ItemResRef: resref,
+	Flags: flags,
+	Usages: [1, 0, 0],
+	MaxStackAmount: 0,
+});
+
+test("NumItems/NumItemsParty + TotalItemCnt families (Triggers.cpp:890–1018)", () => {
+	const target = invActor([
+		[0, item("SW1H01")],
+		[1, item("SW1H01")],
+		[2, item("POTN01")],
+	]);
+	const runtime = rt({ target });
+	assert.equal(
+		handlers.numitems(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 2 }), runtime),
+		1,
+	);
+	assert.equal(
+		handlers.numitemsgt(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 1 }), runtime),
+		1,
+	);
+	assert.equal(
+		handlers.numitemslt(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 3 }), runtime),
+		1,
+	);
+	assert.equal(
+		handlers.numitems(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 3 }), runtime),
+		0,
+	);
+	// TotalItemCnt counts all (3); Exclude removes SW1H01 (2)
+	assert.equal(handlers.totalitemcnt(target, trig({ int0Parameter: 3 }), runtime), 1);
+	assert.equal(
+		handlers.totalitemcntexclude(
+			target,
+			trig({ resref0Parameter: "SW1H01", int0Parameter: 1 }),
+			runtime,
+		),
+		1,
+	);
+	assert.equal(handlers.totalitemcntgt(target, trig({ int0Parameter: 2 }), runtime), 1);
+	assert.equal(
+		handlers.totalitemcntexcludelt(
+			target,
+			trig({ resref0Parameter: "SW1H01", int0Parameter: 2 }),
+			runtime,
+		),
+		1,
+	);
+	// NumItemsParty sums the living party
+	const pc2 = invActor([[0, item("SW1H01")]]);
+	const game = { getPartySize: () => 2, getPC: (i) => [target, pc2][i] };
+	const rp = rt({ target, game });
+	assert.equal(
+		handlers.numitemsparty(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 3 }), rp),
+		1,
+	);
+	assert.equal(
+		handlers.numitemspartygt(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 2 }), rp),
+		1,
+	);
+	assert.equal(
+		handlers.numitemspartylt(target, trig({ resref0Parameter: "SW1H01", int0Parameter: 4 }), rp),
+		1,
+	);
+});
+
+test("Contains/StoreHasItem/HasItem/ItemIsIdentified (Triggers.cpp:1020–1104)", () => {
+	const cont = new Container();
+	cont.inventory.setSlotCount(10);
+	cont.inventory.Slots[0] = Object.assign(new CREItem(), item("MISC01"));
+	const rc = rt({ target: cont });
+	assert.equal(handlers.contains(cont, trig({ resref0Parameter: "MISC01" }), rc), 1);
+	assert.equal(handlers.contains(cont, trig({ resref0Parameter: "NOPE" }), rc), 0);
+	// HasItem on an actor
+	const actor = invActor([[0, item("SW1H01")]]);
+	const ra = rt({ target: actor });
+	assert.equal(handlers.hasitem(actor, trig({ resref0Parameter: "SW1H01" }), ra), 1);
+	assert.equal(handlers.hasitem(actor, trig({ resref0Parameter: "NOPE" }), ra), 0);
+	// ItemIsIdentified
+	const idActor = invActor([[0, item("SW1H01", IE_INV_ITEM.IDENTIFIED)]]);
+	const ri = rt({ target: idActor });
+	assert.equal(handlers.itemisidentified(idActor, trig({ resref0Parameter: "SW1H01" }), ri), 1);
+	const unid = invActor([[0, item("SW1H01")]]);
+	assert.equal(
+		handlers.itemisidentified(unid, trig({ resref0Parameter: "SW1H01" }), rt({ target: unid })),
+		0,
+	);
+	// StoreHasItem via gameData store seam
+	const gd = { getStore: () => ({ findItem: (n) => (n === "MISC01" ? 0 : -1) }) };
+	const rs = rt({ game: { services: { gameData: gd } } });
+	assert.equal(
+		handlers.storehasitem(
+			actor,
+			trig({ resref0Parameter: "STORE1", resref1Parameter: "MISC01" }),
+			rs,
+		),
+		1,
+	);
+});
+
+test("HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real (Triggers.cpp:1106–1215)", () => {
+	Inventory.init();
+	Inventory.setWeaponSlot(3);
+	Inventory.setMagicSlot(9);
+	Inventory.setInventorySlot(4);
+	Inventory.setInventorySlot(5);
+	const actor = invActor([
+		[0, item("HELM01")],
+		[3, item("SW1H01", IE_INV_ITEM.EQUIPPED)],
+		[4, item("SW1H02")],
+	]);
+	const r = rt({ target: actor });
+	assert.equal(
+		handlers.hasitemslot(actor, trig({ resref0Parameter: "HELM01", int0Parameter: 0 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.hasitemslot(actor, trig({ resref0Parameter: "HELM01", int0Parameter: 1 }), r),
+		0,
+	);
+	// HasItemTypeSlot via gameData.getItem
+	const gd = { getItem: (n) => (n === "HELM01" ? { ItemType: 12 } : null) };
+	const rg = rt({ target: actor, game: { services: { gameData: gd } } });
+	assert.equal(
+		handlers.hasitemtypeslot(actor, trig({ int0Parameter: 0, int1Parameter: 12 }), rg),
+		1,
+	);
+	assert.equal(
+		handlers.hasitemtypeslot(actor, trig({ int0Parameter: 0, int1Parameter: 99 }), rg),
+		0,
+	);
+	// HasItemEquipped: helm slot 0 (not backpack/magic) → equipped; SW1H02 in backpack → not
+	assert.equal(handlers.hasitemequipped(actor, trig({ resref0Parameter: "HELM01" }), r), 1);
+	assert.equal(handlers.hasitemequipped(actor, trig({ resref0Parameter: "SW1H02" }), r), 0);
+	// HasItemEquippedReal: weapon slot 3 needs EQUIPPED flag
+	assert.equal(handlers.hasitemequippedreal(actor, trig({ resref0Parameter: "SW1H01" }), r), 1);
+	const noEquip = invActor([[3, item("SW1H01")]]);
+	assert.equal(
+		handlers.hasitemequippedreal(
+			noEquip,
+			trig({ resref0Parameter: "SW1H01" }),
+			rt({ target: noEquip }),
+		),
+		0,
+	);
+});
+
+test("Acquired/PartyHasItem/PartyHasItemIdentified/InventoryFull (Triggers.cpp:1217–1276)", () => {
+	const actor = invActor([[0, item("SW1H01", IE_INV_ITEM.ACQUIRED)]]);
+	assert.equal(handlers.acquired(actor, trig({ resref0Parameter: "SW1H01" })), 1);
+	assert.equal(handlers.acquired(actor, trig({ resref0Parameter: "NOPE" })), 0);
+	// PartyHasItem
+	const game = { getPartySize: () => 1, getPC: () => actor };
+	const r = rt({ game });
+	assert.equal(handlers.partyhasitem(actor, trig({ resref0Parameter: "SW1H01" }), r), 1);
+	assert.equal(handlers.partyhasitem(actor, trig({ resref0Parameter: "NOPE" }), r), 0);
+	// PartyHasItemIdentified
+	const idActor = invActor([[0, item("SW1H01", IE_INV_ITEM.IDENTIFIED)]]);
+	const ri = rt({ game: { getPartySize: () => 1, getPC: () => idActor } });
+	assert.equal(handlers.partyhasitemidentified(actor, trig({ resref0Parameter: "SW1H01" }), ri), 1);
+	// InventoryFull: findCandidateSlot(SLOT_INVENTORY, 0) — needs the slotmatrix
+	// seam marking slots as INVENTORY type (the default ANY lacks that bit).
+	const slotSvc = { querySlotType: () => SLOT.INVENTORY };
+	const full = mkActor({}, slotSvc);
+	full.inventory = new Inventory(slotSvc);
+	full.inventory.setSlotCount(2);
+	full.inventory.Slots[0] = Object.assign(new CREItem(), item("A"));
+	full.inventory.Slots[1] = Object.assign(new CREItem(), item("B"));
+	assert.equal(handlers.inventoryfull(full, trig({}), rt({ target: full })), 1);
+	const empty = invActor([], slotSvc);
+	assert.equal(handlers.inventoryfull(empty, trig({}), rt({ target: empty })), 0);
 });

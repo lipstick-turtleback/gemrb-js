@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 30% (partial) / 44% (partial)
+// Readiness: 38% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,9 +15,17 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { ScriptableType, schedule, squaredDistance } from "../Core.js";
 import { GFFlags } from "../globals.js";
+import { IE_INV_ITEM, Inventory, SLOT } from "../Inventory.js";
 import { DiffMode } from "../ie_types.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
-import { diffCore, getHappiness, getReaction, seeCore } from "./GSUtils.js";
+import {
+	diffCore,
+	getHappiness,
+	getReaction,
+	hasItemCore,
+	seeCore,
+	storeHasItemCore,
+} from "./GSUtils.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
@@ -261,6 +269,50 @@ function happinessCompare(compare) {
 		const value = getHappiness(sender, game?.reputation ?? 0, game?.services?.gameData);
 		return compare(value, trigger.int0Parameter) ? 1 : 0;
 	};
+}
+
+// --- item-trigger helpers (Triggers.cpp:890–1262, GSUtils NumItemsCore) ---
+
+const invOf = (actor) => actor.inventory ?? actor.services.inventory;
+
+/** The inventory of an actor or container operand (NumItemsCore/HasItem). */
+function inventoryOf(scr) {
+	if (scr?.Type === ScriptableType.ST_ACTOR) return invOf(scr);
+	if (scr?.Type === ScriptableType.ST_CONTAINER) return scr.inventory;
+	return null;
+}
+
+/** gameData for the item cores; a null-loader adapter degrades to the primary check. */
+function itemGameData(actor, runtime) {
+	return (
+		runtime.matching.game?.services?.gameData ??
+		actor?.services?.gameData ?? { getItem: () => null, freeItem: () => {} }
+	);
+}
+
+/** HasItemCore's bag recursion uses the inventory's slotmatrix seam. */
+function bagChecker(inv) {
+	const qst = inv.svc().querySlotType;
+	return (item, slotType) => qst(item.ItemType) & slotType;
+}
+
+/** NumItemsCore (GSUtils.cpp:2551–2569). */
+function numItemsCore(sender, trigger, runtime) {
+	const inv = inventoryOf(runtime.matching.getScriptableFromObject(sender, trigger));
+	return inv ? inv.countItems(trigger.resref0Parameter, true) : 0;
+}
+
+/** Sum of a resref's stack counts across the living party (NumItemsParty). */
+function partyItemCount(trigger, runtime, checkBags) {
+	const game = runtime.matching.game;
+	let cnt = 0;
+	let i = game?.getPartySize(true) ?? 0;
+	while (i--) {
+		const actor = game.getPC(i, true);
+		if (!actor) continue;
+		cnt += invOf(actor).countItems(trigger.resref0Parameter, true, checkBags);
+	}
+	return cnt;
 }
 
 /** The game clock the Time triggers read (core->GetGame()->GameTime). */
@@ -697,6 +749,262 @@ export const statTriggerLinks = [
 			let value = actor.getStat(IE.IE_SUBRACE);
 			if (value) value |= actor.getStat(IE.IE_RACE) << 16;
 			return value === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// NumItems / GT / LT (Triggers.cpp:953–971) — NumItemsCore compare.
+	["numitems", (s, t, r) => (numItemsCore(s, t, r) === t.int0Parameter ? 1 : 0), 0],
+	["numitemsgt", (s, t, r) => (numItemsCore(s, t, r) > t.int0Parameter ? 1 : 0), 0],
+	["numitemslt", (s, t, r) => (numItemsCore(s, t, r) < t.int0Parameter ? 1 : 0), 0],
+	// NumItemsParty / GT / LT (Triggers.cpp:890–927) — party stack sum, bags counted.
+	["numitemsparty", (s, t, r) => (partyItemCount(t, r, true) === t.int0Parameter ? 1 : 0), 0],
+	["numitemspartygt", (s, t, r) => (partyItemCount(t, r, true) > t.int0Parameter ? 1 : 0), 0],
+	["numitemspartylt", (s, t, r) => (partyItemCount(t, r, true) < t.int0Parameter ? 1 : 0), 0],
+	// TotalItemCnt / Exclude / GT / LT (Triggers.cpp:929–1018) — all items minus a resref.
+	...["", "exclude"].flatMap((variant) => {
+		const count = (s, t, r) => {
+			const inv = inventoryOf(r.matching.getScriptableFromObject(s, t));
+			if (!inv) return null;
+			const total = inv.countItems("", true);
+			return variant === "" ? total : total - inv.countItems(t.resref0Parameter, true);
+		};
+		const suffix = variant === "" ? "" : "exclude";
+		return [
+			[
+				`totalitemcnt${suffix}`,
+				(s, t, r) => {
+					const c = count(s, t, r);
+					return c !== null && c === t.int0Parameter ? 1 : 0;
+				},
+				0,
+			],
+			[
+				`totalitemcnt${suffix}gt`,
+				(s, t, r) => {
+					const c = count(s, t, r);
+					return c !== null && c > t.int0Parameter ? 1 : 0;
+				},
+				0,
+			],
+			[
+				`totalitemcnt${suffix}lt`,
+				(s, t, r) => {
+					const c = count(s, t, r);
+					return c !== null && c < t.int0Parameter ? 1 : 0;
+				},
+				0,
+			],
+		];
+	}),
+	// Contains (Triggers.cpp:1020–1034) — a container's inventory has the item.
+	[
+		"contains",
+		(sender, trigger, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (tar?.Type !== ScriptableType.ST_CONTAINER) return 0;
+			const inv = tar.inventory;
+			return hasItemCore(
+				inv,
+				trigger.resref0Parameter,
+				trigger.int0Parameter,
+				itemGameData(tar, runtime),
+				bagChecker(inv),
+			)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// StoreHasItem (Triggers.cpp:1036–1043) — gemrb extension, store lookup.
+	[
+		"storehasitem",
+		(sender, trigger, runtime) =>
+			storeHasItemCore(
+				trigger.resref0Parameter,
+				trigger.resref1Parameter,
+				itemGameData(sender, runtime),
+			)
+				? 1
+				: 0,
+	],
+	// HasItem / HasItemType (Triggers.cpp:1045–1082).
+	[
+		"hasitem",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr) return 0;
+			const gd = itemGameData(scr, runtime);
+			if (trigger.resref0Parameter === "") {
+				// HasItemType: itemflag.ids bits (IE_ITEM_*), negate=1
+				const actor = asActor(scr);
+				if (!actor) return 0;
+				const inv = invOf(actor);
+				const creFlags = trigger.int1Parameter ? IE_INV_ITEM.DESTRUCTIBLE : 0;
+				return hasItemCore(inv, "", creFlags, gd, bagChecker(inv), trigger.int0Parameter, 1)
+					? 1
+					: 0;
+			}
+			const inv = inventoryOf(scr);
+			return inv &&
+				hasItemCore(inv, trigger.resref0Parameter, trigger.int0Parameter, gd, bagChecker(inv))
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// ItemIsIdentified (Triggers.cpp:1084–1104) — Nothing filter → LastTalkedToBy.
+	[
+		"itemisidentified",
+		(sender, trigger, runtime) => {
+			// hardcode the Nothing filtering exception (most iwd2 dialog uses)
+			if (trigger.objectParameter?.objectFilters?.[0] === 255) {
+				trigger.objectParameter.objectFilters[0] = 19; // LastTalkedToBy
+			}
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const inv = invOf(actor);
+			return hasItemCore(
+				inv,
+				trigger.resref0Parameter,
+				IE_INV_ITEM.IDENTIFIED,
+				itemGameData(actor, runtime),
+				bagChecker(inv),
+			)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// HasItemSlot (Triggers.cpp:1106–1122).
+	[
+		"hasitemslot",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && invOf(actor).hasItemInSlot(trigger.resref0Parameter, trigger.int0Parameter)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// HasItemTypeSlot (Triggers.cpp:1124–1149) — gemrb extension.
+	[
+		"hasitemtypeslot",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const inv = invOf(actor);
+			if (trigger.int0Parameter >= inv.getSlotCount()) return 0;
+			const slot = inv.getSlotItem(trigger.int0Parameter);
+			if (!slot) return 0;
+			const itm = itemGameData(actor, runtime).getItem(slot.ItemResRef);
+			return itm && itm.ItemType === trigger.int1Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// HasItemEquipped (Triggers.cpp:1151–1174) — not in backpack/magic slot.
+	[
+		"hasitemequipped",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const inv = invOf(actor);
+			let skip = 0;
+			let slot = inv.findItem(trigger.resref0Parameter, IE_INV_ITEM.UNDROPPABLE);
+			while (slot !== -1) {
+				if (!inv.inBackpack(slot) && slot !== Inventory.getMagicSlot()) return 1;
+				slot = inv.findItem(trigger.resref0Parameter, IE_INV_ITEM.UNDROPPABLE, ++skip);
+			}
+			return 0;
+		},
+		0,
+	],
+	// HasItemEquippedReal (Triggers.cpp:1176–1215) — weapon slots need EQUIPPED.
+	[
+		"hasitemequippedreal",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const inv = invOf(actor);
+			const firstWeaponSlot = Inventory.getWeaponSlot();
+			let skip = 0;
+			let slot = inv.findItem(trigger.resref0Parameter, IE_INV_ITEM.UNDROPPABLE);
+			while (slot !== -1) {
+				if (slot >= firstWeaponSlot && slot <= firstWeaponSlot + 3) {
+					if (inv.getSlotItem(slot).Flags & IE_INV_ITEM.EQUIPPED) return 1;
+				} else if (!inv.inBackpack(slot) && slot !== Inventory.getMagicSlot()) {
+					return 1;
+				}
+				slot = inv.findItem(trigger.resref0Parameter, IE_INV_ITEM.UNDROPPABLE, ++skip);
+			}
+			return 0;
+		},
+		0,
+	],
+	// Acquired (Triggers.cpp:1217–1230) — sender's recently-acquired item.
+	[
+		"acquired",
+		(sender, trigger) => {
+			const actor = asActor(sender);
+			return actor && invOf(actor).hasItem(trigger.resref0Parameter, IE_INV_ITEM.ACQUIRED) ? 1 : 0;
+		},
+		0,
+	],
+	// PartyHasItem (Triggers.cpp:1232–1244) — gemrb extension, inventory flags.
+	[
+		"partyhasitem",
+		(sender, trigger, runtime) => {
+			const game = runtime.matching.game;
+			let i = game?.getPartySize(true) ?? 0;
+			while (i--) {
+				const actor = game.getPC(i, true);
+				if (!actor) continue;
+				const inv = invOf(actor);
+				if (
+					hasItemCore(
+						inv,
+						trigger.resref0Parameter,
+						trigger.int0Parameter,
+						itemGameData(actor, runtime),
+						bagChecker(inv),
+					)
+				)
+					return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// PartyHasItemIdentified (Triggers.cpp:1246–1260).
+	[
+		"partyhasitemidentified",
+		(sender, trigger, runtime) => {
+			const game = runtime.matching.game;
+			let i = game?.getPartySize(true) ?? 0;
+			while (i--) {
+				const actor = game.getPC(i, true);
+				if (!actor) continue;
+				const inv = invOf(actor);
+				if (
+					hasItemCore(
+						inv,
+						trigger.resref0Parameter,
+						IE_INV_ITEM.IDENTIFIED,
+						itemGameData(actor, runtime),
+						bagChecker(inv),
+					)
+				)
+					return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// InventoryFull (Triggers.cpp:1262–1276) — no candidate inventory slot.
+	[
+		"inventoryfull",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && invOf(actor).findCandidateSlot(SLOT.INVENTORY, 0) === -1 ? 1 : 0;
 		},
 		0,
 	],
