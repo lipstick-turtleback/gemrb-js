@@ -2954,3 +2954,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   gone/dead), Sequencer:Store (0x100, the SEQUENCER portrait icon + deplete the
   four stored spells on first apply via the exists check), and the generics
   SetMeleeEffect/SetRangedEffect — 1 more test group. FXOpcodes.cpp 304/377 (81%).
+
+## 2026-11-15 — round 633: apply-effect family (Batch 257)
+
+- Ported the apply-effect family now that GameData.getEffect + EffectQueue.
+  applyEffect are ready: ApplyEffect (0xb1, executes a file effect in place —
+  inherits target/timing, re-rolls percents, the EE/bg2 bypass-once marker, the
+  EE opcode Parameter3/4/IsVariable copy list, and the FirstApply+IsVariable
+  queue-replacement hack), ApplyEffectCurse (0x11b, inherits RandomValue, never
+  bypasses), ApplyEffectRepeat (0x110, the frequency modes 0-4 with the
+  shorter-duration-duplicate suppression and the IsVariable portrait icon) —
+  1 more test group. FXOpcodes.cpp 307/377 (81%).

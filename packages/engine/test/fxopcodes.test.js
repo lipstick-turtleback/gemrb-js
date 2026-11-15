@@ -4789,3 +4789,87 @@ test("PuppetMarker/Sequencer:Store/SetMeleeEffect/SetRangedEffect (FXOpcodes.cpp
 	assert.equal(D("SetMeleeEffect").fn(c, c, fx({})), FX_RESULT.APPLIED);
 	assert.equal(D("SetRangedEffect").fn(c, c, fx({})), FX_RESULT.APPLIED);
 });
+
+// ── apply-effect/curse/repeat (round 633) ───────────────────────────────────
+
+test("ApplyEffect/ApplyEffectCurse/ApplyEffectRepeat (FXOpcodes.cpp:5372,7618,7412)", () => {
+	const reg = buildRegistry();
+	const mkEffect = () =>
+		Object.assign(new Effect(), { Opcode: 1, Parameter3: 0, Parameter4: 0, IsVariable: 0 });
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		roll: () => 50,
+		gameData: { getEffect: () => mkEffect() },
+	};
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ApplyEffect: no effect file → NOT_APPLIED
+	const noFile = { ...ctx, gameData: { getEffect: () => null } };
+	const a = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(noFile)
+			.find((d) => d.name === "ApplyEffect")
+			.fn(a, a, fx({ Resource: "X" })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// ApplyEffect: FirstApply + IsVariable → addEffect (replace)
+	const added = [];
+	const b = wiredActor(reg);
+	b.fxqueue = { addEffect: (e) => added.push(e), applyEffect: () => FX_RESULT.APPLIED };
+	assert.equal(
+		D("ApplyEffect").fn(b, b, fx({ Resource: "X", FirstApply: 1, IsVariable: 1, Parameter1: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(added.length, 1, "effect added to queue");
+	// ApplyEffect: bg2 (FIXED_MORALE_OPCODE) bypass=Parameter3=0 → resistance checked
+	const applied = [];
+	const c = wiredActor(reg);
+	c.fxqueue = {
+		addEffect: () => {},
+		applyEffect: (t, e, first, resist) => {
+			applied.push(resist);
+			return FX_RESULT.APPLIED;
+		},
+	};
+	const bg2ctx = { ...ctx, hasFeature: (f) => f === GFFlags.FIXED_MORALE_OPCODE };
+	buildFxOpcodes(bg2ctx)
+		.find((x) => x.name === "ApplyEffect")
+		.fn(c, c, fx({ Resource: "X", FirstApply: 1, Parameter1: 0, Parameter3: 0 }));
+	assert.deepEqual(applied, [1], "bg2 bypass=Parameter3=0 → resistance checked");
+	// ApplyEffectCurse: no target → NOT_APPLIED
+	assert.equal(D("ApplyEffectCurse").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
+	// ApplyEffectCurse: IDS match → applyEffect (no bypass)
+	const curseApplied = [];
+	const d = wiredActor(reg);
+	d.fxqueue = {
+		applyEffect: (t, e, first, resist) => {
+			curseApplied.push(resist);
+			return FX_RESULT.APPLIED;
+		},
+	};
+	D("ApplyEffectCurse").fn(d, d, fx({ Resource: "X", Parameter1: 0, FirstApply: 1 }));
+	assert.deepEqual(curseApplied, [0], "curse never bypasses");
+	// ApplyEffectRepeat: an existing SHORTER-duration duplicate suppresses the new one
+	const e = wiredActor(reg);
+	e.fxqueue = { hasEffect: () => ({ Duration: 30 }) };
+	assert.equal(
+		D("ApplyEffectRepeat").fn(e, e, fx({ Resource: "X", Duration: 50 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// ApplyEffectRepeat: once-per-second applies at gameTime 0
+	const repeats = [];
+	const f = wiredActor(reg);
+	f.fxqueue = { hasEffect: () => null };
+	f.getAdjustedTime = (t) => t;
+	const rctx = {
+		...ctx,
+		time: { defaultTicksPerSec: 15 },
+		game: { gameTime: 0 },
+		applyEffect: (e2) => repeats.push(e2),
+		getCasterObject: () => null,
+	};
+	buildFxOpcodes(rctx)
+		.find((x) => x.name === "ApplyEffectRepeat")
+		.fn(f, f, fx({ Resource: "X", Parameter2: 0, Duration: 50 }));
+	assert.equal(repeats.length, 1, "applied at tick 0");
+});

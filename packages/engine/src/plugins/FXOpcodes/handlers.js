@@ -23,10 +23,11 @@
 // modifiers. The remaining ~366 handlers land in subsequent slices.
 
 import { ScriptableType } from "../../core/Core.js";
-import { FX_DURATION } from "../../core/Effect.js";
+import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
 import {
 	BNC,
 	EFFECT_FLAGS,
+	EffectQueue,
 	FX_RESULT,
 	IMM,
 	MAX_TIMING_MODE,
@@ -3359,6 +3360,121 @@ function fxStoreSpellSequencer(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// The EE opcodes that copy Parameter3/4/IsVariable on subsequent runs
+// (FXOpcodes.cpp:5404).
+const APPLY_EFFECT_EE_OPS = new Set([
+	3, 36, 127, 213, 323, 5, 37, 129, 218, 325, 15, 39, 135, 233, 330, 33, 44, 145, 236, 331, 34, 53,
+	210, 241, 335, 35, 71, 211, 246, 342,
+]);
+
+// fx_apply_effect (op 0xb1, FXOpcodes.cpp:5372) — execute a file effect in place
+// of this one; inherits target/timing, re-rolls percents, bypasses checks once.
+function fxApplyEffect(owner, target, fx, ctx) {
+	if (target && !matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) return FX_RESULT.NOT_APPLIED;
+	// bypass probability/immunities/saves; a marker so repeated runs check once
+	let bypass = true; // bg1/iwd1 default
+	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) bypass = fx.Parameter5;
+	else if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) bypass = fx.Parameter3;
+	const myfx = ctx.gameData?.getEffect(fx.Resource);
+	if (!myfx) return FX_RESULT.NOT_APPLIED;
+	myfx.RandomValue = ctx.roll(1, 100, -1);
+	myfx.Target = FX_TARGET.PRESET;
+	myfx.TimingMode = fx.TimingMode;
+	myfx.Duration = fx.Duration;
+	myfx.CasterID = fx.CasterID;
+	myfx.Source = fx.Source;
+	myfx.Parameter6 = fx.Parameter6; // gametime
+	if (
+		!fx.FirstApply &&
+		ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) &&
+		APPLY_EFFECT_EE_OPS.has(myfx.Opcode)
+	) {
+		myfx.Parameter3 = fx.Parameter3;
+		myfx.Parameter4 = fx.Parameter4;
+		myfx.IsVariable = fx.IsVariable;
+	}
+	let ret;
+	if (target) {
+		if (
+			fx.FirstApply &&
+			(fx.IsVariable || fx.TimingMode === FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES)
+		) {
+			// hack: replace this effect with the applied one (for generic effects
+			// that must sit in the queue to be counted by BonusAgainstCreature)
+			target.fxqueue.addEffect(myfx);
+			return FX_RESULT.NOT_APPLIED;
+		}
+		ret = target.fxqueue.applyEffect(target, myfx, fx.FirstApply, bypass ? 0 : 1);
+	} else {
+		const fxqueue = new EffectQueue({ ...ctx, owner });
+		ret = fxqueue.applyEffect(null, myfx, fx.FirstApply, bypass ? 0 : 1);
+	}
+	if (!fx.FirstApply && ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+		fx.Parameter3 = myfx.Parameter3;
+		fx.Parameter4 = myfx.Parameter4;
+		fx.IsVariable = myfx.IsVariable;
+	}
+	// only check resistances once
+	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) fx.Parameter5 = 1;
+	else if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) fx.Parameter3 = 1;
+	return ret;
+}
+
+// fx_apply_effect_curse (op 0x11b, FXOpcodes.cpp:7618) — like ApplyEffect but
+// inherits RandomValue and never bypasses resistances.
+function fxApplyEffectCurse(_o, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	let ret = FX_RESULT.NOT_APPLIED;
+	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
+		const myfx = ctx.gameData?.getEffect(fx.Resource);
+		if (myfx) {
+			myfx.RandomValue = fx.RandomValue;
+			myfx.TimingMode = fx.TimingMode;
+			myfx.Duration = fx.Duration;
+			myfx.Target = FX_TARGET.PRESET;
+			myfx.CasterID = fx.CasterID;
+			ret = target.fxqueue.applyEffect(target, myfx, fx.FirstApply, 0);
+		}
+	}
+	return ret;
+}
+
+// fx_apply_effect_repeat (op 0x110, FXOpcodes.cpp:7412) — re-apply a file effect
+// on a frequency; a longer-duration duplicate suppresses it.
+function fxApplyEffectRepeat(_o, target, fx, ctx) {
+	const oldfx = target.fxqueue.hasEffect("ApplyEffectRepeat");
+	if (oldfx && oldfx.Duration < fx.Duration) return FX_RESULT.NOT_APPLIED;
+	const newfx = ctx.gameData?.getEffect(fx.Resource);
+	if (!newfx) return FX_RESULT.NOT_APPLIED;
+	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * (ctx.time?.defaultTicksPerSec ?? 0);
+	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	const gameTime = (ctx.game ?? target.services.game)?.gameTime ?? 0;
+	const adjusted = (t) => target.getAdjustedTime?.(t) ?? t;
+	switch (fx.Parameter2) {
+		case 0: // once per second
+		case 1:
+			if (gameTime % adjusted(aRound) === 0) ctx.applyEffect?.(newfx, target, caster);
+			break;
+		case 2: // param1 times every second
+			if (gameTime % adjusted(aRound) === 0) {
+				for (let i = 0; i < fx.Parameter1; i++) ctx.applyEffect?.(newfx.clone(), target, caster);
+			}
+			break;
+		case 3: // once every Param1 second
+			if (fx.Parameter1 && gameTime % adjusted(fx.Parameter1 * aRound) === 0) {
+				ctx.applyEffect?.(newfx, target, caster);
+			}
+			break;
+		case 4: // param3 times every Param1 second
+			if (fx.Parameter1 && gameTime % adjusted(fx.Parameter1 * aRound) === 0) {
+				for (let i = 0; i < fx.Parameter3; i++) ctx.applyEffect?.(newfx.clone(), target, caster);
+			}
+			break;
+	}
+	if (fx.IsVariable) target.addPortraitIcon(fx.IsVariable);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3978,6 +4094,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Sequencer:Store", wrap(fxStoreSpellSequencer), EFFECT_FLAGS.TAMING),
 		makeEffectDesc("SetMeleeEffect", wrap(fxGenericEffect), 0),
 		makeEffectDesc("SetRangedEffect", wrap(fxGenericEffect), 0),
+		makeEffectDesc("ApplyEffect", wrap(fxApplyEffect), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("ApplyEffectCurse", wrap(fxApplyEffectCurse), 0),
+		makeEffectDesc("ApplyEffectRepeat", wrap(fxApplyEffectRepeat), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
