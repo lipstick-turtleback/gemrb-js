@@ -1952,9 +1952,9 @@
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/action-links.test.js"
 			],
-			"round": 351,
-			"notes": "Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open.",
-			"portPercent": null
+			"round": 558,
+			"notes": "Flag vocabularies (ACF/TF/AF/MAX/DSF + EscapeArea/MSO/DM/AC/SC/RunAway), the compiled record shapes (ParseBCS plain objects for Object/Trigger/Condition/Action/Response/ResponseSet/ResponseBlock/Script), link structs/typedefs (ScriptTables/ScriptLinks), and the GameScript core (Update/ExecuteAction/CacheScript/bcsCache/running/dead, GenerateAction/Trigger via ParseText) ported. Canary is a C++ memory guard — N/A in JS. The ~700 opcode static declarations mirror Actions/Triggers/Objects definitions (no standalone behavior); covered proportionally as those land (Objects 82%, Triggers/Actions partial).",
+			"portPercent": 40
 		},
 		"core/GameScript/GSUtils.cpp": {
 			"loc": 2726,
@@ -6670,7 +6670,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 557,
+		"round": 558,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

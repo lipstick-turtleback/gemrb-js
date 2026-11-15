@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	AC,
 	ACF_MISSING_OBJECT,
 	ACF_OVERRIDE,
 	ACF_PRECOMPILED,
@@ -16,6 +17,11 @@ import {
 	AF_SCR_INSTANT,
 	AF_SCRIPTLEVEL,
 	AF_SLEEP,
+	DM,
+	EscapeArea,
+	MSO,
+	RunAway,
+	SC,
 	TF_NEGATE,
 } from "../src/core/GameScript/ScriptFlags.js";
 import {
@@ -531,4 +537,17 @@ test("text wrappers enqueue generated actions at the front and preserve trigger 
 	assert.equal(runtime.evaluateString(sender, "Or(4)"), 4);
 	assert.equal(runtime.evaluateString(sender, ""), 0);
 	assert.equal(runtime.evaluateString(sender, "invalid"), 0);
+});
+
+test("action-core flag vocabularies (GameScript.h:23–65,315–319)", () => {
+	assert.deepEqual(EscapeArea, { None: 0, Destroy: 1, DestroyNoSee: 2 });
+	assert.equal(MSO.IGNORE_SEE, 1);
+	assert.equal(MSO.IGNORE_NULL, 32);
+	assert.deepEqual(DM, { LOWER: 1, RAISE: 2, SET: 3 });
+	assert.deepEqual(AC, { NO_SOUND: 1, RUNNING: 2 });
+	assert.equal(SC.NO_DEAD, 1);
+	assert.equal(SC.DEPLETE, 4);
+	assert.equal(SC.INSTANT, 16);
+	assert.equal(SC.NOINTERRUPT, 64);
+	assert.deepEqual(RunAway, { LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
 });

@@ -2082,3 +2082,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   more test group. objectLinks now 137 selectors + myself — every Objects.cpp
   selector is wired. Objects.cpp 78% → 82%; only ID_ClassMask remains (IWD2
   class init).
+
+## 2026-11-15 — round 558: GameScript flag vocabularies + GameScript.h assessment (Batch 182)
+
+- Ported the remaining GameScript.h flag vocabularies to ScriptFlags.js:
+  EscapeArea (None/Destroy/DestroyNoSee), MSO (iwd2 MarkSpellAndObject),
+  DM (pst delta.ids), AC (AttackCore), SC (SpellCore), RunAway — exported
+  and value-pinned (1 more test). These back the EscapeArea/Attack/Spell/
+  RunAway action cores as they land.
+- Assessed GameScript.h at 40%: the flags, compiled record shapes (ParseBCS
+  plain objects), link structs/typedefs and the GameScript core
+  (Update/ExecuteAction/CacheScript/bcsCache, GenerateAction/Trigger) are
+  ported; Canary is a C++ memory guard (N/A in JS); the ~700 opcode static
+  declarations mirror the Actions/Triggers/Objects definitions and carry no
+  standalone behavior — they count as covered proportionally as those
+  handlers land (Objects 82%, Triggers/Actions partial).

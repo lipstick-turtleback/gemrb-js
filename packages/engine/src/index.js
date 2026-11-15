@@ -146,7 +146,7 @@ export {
 } from "./core/GameScript/Matching.js";
 export { ParseBCS } from "./core/GameScript/ParseBCS.js";
 export { ParseText } from "./core/GameScript/ParseText.js";
-export { DSF } from "./core/GameScript/ScriptFlags.js";
+export { AC, DM, DSF, EscapeArea, MSO, RunAway, SC } from "./core/GameScript/ScriptFlags.js";
 export { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 export { ScriptVariables } from "./core/GameScript/ScriptVariables.js";
 export { idAllegiance, overrideStatsIDS } from "./core/GameScript/StatTriggerLinks.js";

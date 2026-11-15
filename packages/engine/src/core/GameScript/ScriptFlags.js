@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.h
 // Purpose: GameScript declarations for game script evaluation and dispatch.
-// Readiness: partial, unmeasured
+// Readiness: 40% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -64,3 +64,36 @@ export const DSF = Object.freeze({
 	RESOLVED: 1024,
 	APPEND: 2048,
 });
+
+/** EscapeArea flags (GameScript.h:23–27). */
+export const EscapeArea = Object.freeze({ None: 0, Destroy: 1, DestroyNoSee: 2 });
+
+/** MarkSpellAndObject flags, iwd2 (GameScript.h:40–46). */
+export const MSO = Object.freeze({
+	IGNORE_SEE: 1,
+	IGNORE_INVALID: 2,
+	RANDOM_SPELL: 4,
+	IGNORE_HAVE: 8,
+	IGNORE_RANGE: 16,
+	IGNORE_NULL: 32,
+});
+
+/** delta.ids modes, pst (GameScript.h:49–51). */
+export const DM = Object.freeze({ LOWER: 1, RAISE: 2, SET: 3 });
+
+/** AttackCore flags (GameScript.h:54–55). */
+export const AC = Object.freeze({ NO_SOUND: 1, RUNNING: 2 });
+
+/** SpellCore flags (GameScript.h:58–65). */
+export const SC = Object.freeze({
+	NO_DEAD: 1,
+	RANGE_CHECK: 2,
+	DEPLETE: 4,
+	SETLEVEL: 8,
+	INSTANT: 16,
+	AURA_CHECK: 32,
+	NOINTERRUPT: 64,
+});
+
+/** RunAwayFlags (GameScript.h:315–319). */
+export const RunAway = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
