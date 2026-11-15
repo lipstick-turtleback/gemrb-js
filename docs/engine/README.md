@@ -5,6 +5,7 @@
 | What is done, pending, and prioritized?      | [Port status](port-status.md)                                                                    |
 | How much of a specific GemRB file is ported? | [GemRB file index](port-files.md)                                                                |
 | Why do we port in this order?                | [Roadmap](full-port-roadmap.md) and [port conventions](full-port-plan.md)                        |
+| Which remaining methods should I port next?  | [Remaining port plan](remaining-port-plan.md)                                                    |
 | How does a subsystem behave?                 | [Engine overview and spec index](overview.md#spec-index) and [BG2 mechanics](mechanics/index.md) |
 | Where do host responsibilities begin?        | [Platform interface](platform-interface.md)                                                      |
 | How do I verify a rule or cite?              | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md)      |

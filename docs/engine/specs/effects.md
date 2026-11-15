@@ -138,6 +138,24 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
   satisfy `ProbabilityRangeMin ≤ v ≤ ProbabilityRangeMax` else the effect
   is dropped on add. The roll stays in the spell layer (RNG-stream parity).
 
+### Parameter-based effect queue operations
+
+- `HasEffectWithParamPair` resolves the `EffectRef` in place and yields null
+  when its opcode is unresolved. The lookup returns the first live record
+  with the resolved opcode and exact `Parameter2`. A zero query `Parameter1`
+  is a wildcard (`EffectQueue.cpp:125–136,1796–1820`).
+- `RemoveAllEffectsWithParam1` resolves the reference and marks every live
+  record with the matching opcode and exact `Parameter1` as `JUST_EXPIRED`.
+  Zero matches zero. The tombstones stay in the queue until `Cleanup`
+  (`EffectQueue.cpp:446–453,1572–1585,1594–1598`).
+- `DecreaseParam3OfEffect` spends `Parameter3` across live records matching
+  the opcode and exact `Parameter2`, in queue order. Each match absorbs up to
+  its stored amount and loses the same amount from `Parameter3`. The result
+  is the damage left after absorption. Depletion leaves the record in the
+  queue with `Parameter3` zero. The `EffectRef` overload returns the full
+  incoming amount when resolution fails (`EffectQueue.cpp:1850–1883`, PST
+  Cloak of Warding).
+
 ### Saving throws (EffectQueue.cpp, around ApplyEffect:1127)
 
 If `saveType != 19`: save vs spell/breath/pellet/staff with `-saveBonus`

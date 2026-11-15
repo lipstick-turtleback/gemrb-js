@@ -186,6 +186,10 @@ complete when the port is.
 
 ## 9. Choose the next port
 
+The [remaining port plan](remaining-port-plan.md) applies this rule to methods,
+script bindings and coupled slices, with concrete starting batches and an
+incremental dependency report design.
+
 Use the [priority queue](port-status.md#pending-work-queue-prioritized) for
 named work. For structural work, use dependency waves and the
 [file index](port-files.md), starting with prerequisites in the earliest

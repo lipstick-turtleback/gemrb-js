@@ -168,6 +168,32 @@ verbs use it. Slot **labels**: BG2's row 9 reads "Shield", rows 15–17
 render under the paperdoll in ours; BG2 drew them on the main toolbar
 (web-native deviation).
 
+## Launcher and ammunition lookups
+
+`GetItemPointer` is private (`Inventory.h:364`). It sets the slot-item out
+parameter from the runtime slot, then returns the loaded item or null when
+the slot is empty, the resref is empty or the item load fails
+(`Inventory.cpp:64–72`). The lookup callers use the slot item when a load
+succeeds. The faithful JS helper returns a `{ creItem, item }` pair on success
+and `null` for misses, with lifetime owned by the resource cache.
+
+- `FindRangedProjectile` scans the ranged slot interval in ascending order,
+  including both ends. It inspects item header zero and takes the first
+  `ProjectileQualifier` that intersects the requested mask. The return value
+  is the relative equipped code `slot - SLOT_MELEE`, or `IW_NO_EQUIPPED`
+  on a miss (`Inventory.cpp:1090–1113`).
+- `FindTypedRangedWeapon` returns `SLOT_FIST` for type zero or a miss. It
+  scans the melee slot interval in ascending order and picks the first ranged
+  weapon header with an intersecting qualifier and either a bow attack type
+  or a projectile attack type with zero charges. Its result is the absolute
+  slot (`Inventory.cpp:1141–1164`).
+- `FindSlotRangedWeapon` casts its slot to a signed integer for the comparison
+  against `SLOT_MELEE`. A slot at or above that bound or an unavailable item
+  returns `SLOT_FIST`. Otherwise it passes the ranged header's qualifier
+  (zero for a missing header) to `FindTypedRangedWeapon`. `FindRangedWeapon`
+  returns `SLOT_FIST` when `Equipped` is nonnegative and otherwise feeds
+  `GetEquippedSlot()` to `FindSlotRangedWeapon` (`Inventory.cpp:1115–1138`).
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two

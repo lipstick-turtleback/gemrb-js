@@ -900,3 +900,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   are tracked separately by the census. Next: mechanically fill stub bodies
   (marking untested copies "not tested yet"), prioritizing 80–90%+ ready files,
   and test public methods with no undefined dependencies.
+
+## 2026-11-15 — planning the remaining method port
+
+- The [remaining port plan](remaining-port-plan.md) applies the roadmap's
+  simple-first rule to individual methods and script-handler families. It
+  starts with EffectQueue parameter operations and Inventory ranged lookups.
+- Draft coupled bodies together in the working batch and verify them through
+  the public entry point before committing the port. The proposed census
+  distinguishes missing bodies, warning stubs, reviewed mappings and test
+  evidence so a generated declaration cannot advance the completion count.
