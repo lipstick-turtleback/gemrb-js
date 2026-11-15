@@ -1913,3 +1913,13 @@ SetAnimationID (locked-palette transfer + PST no-palette hack), UpdateAnimationI
 (selection/panic/berserk color + oscillation), SetSoundFolder (SOUNDFOLDERS *01 prefix
 derivation), GetSoundFolder (TLK + folder path). **All matched upstream — no bugs found.**
 No code changes; full suite (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 723: verification — Actor stats/equipment ports (clean batch)
+
+Continued the verification phase. Reviewed 5 ports side-by-side with Actor.cpp:
+ResetStats (pre-existing, resetCleanup service seam), RefreshHP (single/dual/multi-class
+HP bonus + maxLevelForHpRoll cap), SetUsedWeapon (weapon ref/type + attack-move chances +
+throw stance), SetUsedShield (offhand ref), SetUsedHelmet (helmet ref). **All matched
+upstream — no bugs found.** No code changes; full suite (3195) + lint + web build green;
+real-data suite passed 4 consecutive runs (one transient assertion did not reproduce —
+a pre-existing flaky test, unrelated to this round's no-op changes).
