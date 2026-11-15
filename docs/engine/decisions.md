@@ -1209,3 +1209,15 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   headless tests (`batch291-inventory-equipmentinfo.test.js`) pin it; law recorded
   in `specs/inventory.md`.
 - Inventory.cpp portPercent 60 → 62 (stubs 17 → 16).
+
+## 2026-11-15 — round 669: Game LoadCRTable (Batch 292)
+
+- Ported `LoadCRTable` (`Game.cpp:1534–1551`): reads `moncrate.2da` into the
+  `MAX_LEVEL`(128) × `MAX_CRLEVEL`(32) challenge-rating grid, clamping row/column
+  lookups so the last row/column extends to fill it. This completes the pair with
+  the already-ported `GetXPFromCR` (party-average level → `crtable[level-1][cr-1]/2`).
+  Four headless tests (`batch292-game-crtable.test.js`) pin it; law recorded in
+  `mechanics/progression.md`.
+- Reused the existing `MAX_LEVEL` from `Actor.js` (imported, not redefined — it was
+  already exported via index, so a re-export would have been a duplicate).
+- Game.cpp portPercent 72 → 73 (stubs 20 → 19).

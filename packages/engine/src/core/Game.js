@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 72% (partial) / 88% (partial)
+// Readiness: 73% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,6 +22,7 @@ import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
+import { MAX_LEVEL } from "./Scriptable/Actor.js";
 import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
@@ -1173,9 +1174,30 @@ export class Game extends Scriptable {
 		console.warn("not implemented: Game.InitActorPos");
 	}
 
-	/** LoadCRTable (Game.cpp) — STUB, not yet ported. */
+	/**
+	 * LoadCRTable (Game.cpp:1534–1551) — moncrate.2da into the MAX_LEVEL ×
+	 * MAX_CRLEVEL challenge-rating XP table, clamping row/column lookups to the
+	 * table's actual size (the last row/column extends to fill the grid).
+	 */
 	loadCRTable() {
-		console.warn("not implemented: Game.LoadCRTable");
+		const table =
+			this.services.gameData?.loadTable?.("moncrate", true) ??
+			this.services.loadTable?.("moncrate", true);
+		if (!table) return;
+		const maxrow = table.getRowCount() - 1;
+		this.crtable = [];
+		for (let i = 0; i < MAX_LEVEL; i++) {
+			// row shouldn't be larger than maxrow
+			const row = i < maxrow ? i : maxrow;
+			const maxcol = table.getColumnCount(row) - 1;
+			const crRow = [];
+			for (let j = 0; j < MAX_CRLEVEL; j++) {
+				// col shouldn't be larger than maxcol
+				const col = j < maxcol ? j : maxcol;
+				crRow.push(table.queryFieldSigned(row, col));
+			}
+			this.crtable.push(crRow);
+		}
 	}
 
 	/** LoadMap (Game.cpp) — STUB, not yet ported. */

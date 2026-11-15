@@ -73,6 +73,15 @@ an existing character. [XP implementation](../../../packages/sim/src/game.js#L20
 [Quest action tests](../../../packages/sim/test/quest-actions.test.js) ·
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 
+**IWD2 challenge-rating XP (round 669).** `Game::LoadCRTable`
+(`Game.cpp:1534–1551`) reads `moncrate.2da` into a `MAX_LEVEL`(128) ×
+`MAX_CRLEVEL`(32) grid, clamping row/column lookups so the last row/column
+extends to fill it. `Game::GetXPFromCR` (`Game.cpp:1553–1571`) takes the average
+of the living party's levels, clamps the CR to `1..MAX_CRLEVEL`, and returns
+`crtable[level-1][cr-1] / 2` (the halving is an upstream rebalancing tweak);
+0 when the table is missing or the party is empty. Pinned by
+`batch292-game-crtable.test.js`.
+
 ## Reputation
 
 GemRB stores reputation in tenths. For example, 135 represents
