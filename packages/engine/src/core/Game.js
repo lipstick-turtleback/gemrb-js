@@ -50,6 +50,7 @@ const DUSK_TINT = new Color(0xe0, 0x80, 0x80, 0x40); // dark, reddish
 const AF_DREAM = 8; // Map.h:60
 const AT_PST_DAYNIGHT = 0x400; // Map.h:77
 const WB_RAIN = 1; // Game.h:79
+const WB_SNOW = 2; // Game.h:80
 const learnedAndMemorized = 2 | 8; // LS_LEARN | LS_MEMO (Spellbook.h:34–36).
 const healedMessage = { name: "Protection:String", opcode: -1 };
 const disableRest = { name: "DisableRest", opcode: -1 };
@@ -110,6 +111,7 @@ export class Game extends Scriptable {
 		this.crtable = null; // Game.h — moncrate.2da
 		this.restmovies = []; // Game.h — rest movie list by area type
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
+		this.savedpositions = []; // Game.h:219 — saved location entries (GAMLocationEntry)
 		this.npcs = [];
 		this.maps = [];
 		this.mapIndex = -1;
@@ -946,6 +948,72 @@ export class Game extends Scriptable {
 			}
 		}
 		return this.planepositions[i];
+	}
+
+	/** GetSavedLocationCount (Game.cpp:1129). */
+	getSavedLocationCount() {
+		return this.savedpositions.length;
+	}
+
+	/** ClearSavedLocations (Game.cpp:1134). */
+	clearSavedLocations() {
+		this.savedpositions = [];
+	}
+
+	/** GetSavedLocationEntry (Game.cpp:1139–1157) — grows up to the party size. */
+	getSavedLocationEntry(i) {
+		let current = this.savedpositions.length;
+		if (i >= current) {
+			if (i > this.pcs.length) return null;
+			while (current <= i) {
+				this.savedpositions[current++] = { area: "", x: 0, y: 0 };
+			}
+		}
+		return this.savedpositions[i];
+	}
+
+	/** ClearPlaneLocations (Game.cpp:1159). */
+	clearPlaneLocations() {
+		this.planepositions = [];
+	}
+
+	/** SetExpansion (Game.cpp:2360–2370) — only upgrades, fires EF_EXPANSION. */
+	setExpansion(value) {
+		if (value) {
+			if (this.expansion >= value) return;
+			this.expansion = value;
+		}
+		this.services.setEventFlag?.(512 /* EF_EXPANSION */);
+	}
+
+	/** IsTargeted (Game.cpp:2606–2619) — any PC or controllable NPC targets gid. */
+	isTargeted(gid) {
+		for (const pc of this.pcs) {
+			if (pc.objects.LastTarget === gid) return true;
+			if (pc.objects.LastSpellTarget === gid) return true;
+		}
+		// check also familiars and summons
+		for (const npc of this.npcs) {
+			if (npc.getStat(IE.IE_EA) > IE.EA_CONTROLLABLE) continue;
+			if (npc.objects.LastTarget === gid) return true;
+			if (npc.objects.LastSpellTarget === gid) return true;
+		}
+		return false;
+	}
+
+	/** ResetPartyCommentTimes (Game.cpp:2456–2461). */
+	resetPartyCommentTimes() {
+		for (const pc of this.pcs) pc.services.resetCommentTime?.(pc);
+	}
+
+	/** StartRainOrSnow (Game.cpp:2311–2358) — the conditional guard + weather
+	 * bits; the lightning/snow audio and particle setup ride a host seam. */
+	startRainOrSnow(conditional, w) {
+		if (conditional && w & (WB_RAIN | WB_SNOW)) {
+			if (this.weatherBits & (WB_RAIN | WB_SNOW)) return;
+		}
+		this.weatherBits = w | WB_HASWEATHER;
+		this.services.startWeather?.(w, this);
 	}
 
 	/** AddJournalEntry (Game.cpp:1783–1820) — delegates to the Journal. */

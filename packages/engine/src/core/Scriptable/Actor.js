@@ -698,6 +698,53 @@ export class Actor extends Movable {
 		return level;
 	}
 
+	/** HasPlayerClass (Actor.cpp:11742) — IE_CLASS is a player class. */
+	hasPlayerClass() {
+		const data = this.services.gameData ?? this.getCurrentArea()?.game?.services.gameData;
+		return Boolean(data?.getClassLevelInfo?.(this.getBase(IE.IE_CLASS))?.playerClass);
+	}
+
+	/** IsMultiClassed (Actor.cpp:10649). */
+	isMultiClassed() {
+		const data = this.services.gameData ?? this.getCurrentArea()?.game?.services.gameData;
+		return (data?.getClassLevelInfo?.(this.getBase(IE.IE_CLASS))?.multiclass ?? 0) > 0;
+	}
+
+	/** IsDualClassed (Actor.cpp:10655) — exactly one MC_WAS bit set (critters have garbage). */
+	isDualClassed() {
+		if (!this.hasPlayerClass()) return false;
+		const was = this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY;
+		return was.toString(2).replaceAll("0", "").length === 1;
+	}
+
+	/** GetAnyActiveCasterLevel (Actor.cpp:5303) — priest + wizard, strict for PCs. */
+	getAnyActiveCasterLevel() {
+		const strict = this.hasPlayerClass() ? 1 : 0;
+		return (
+			this.getBaseCasterLevel(IE_SPL.PRIEST, strict) +
+			this.getBaseCasterLevel(IE_SPL.WIZARD, strict)
+		);
+	}
+
+	/** IsInCombat (Actor.cpp:679) — attacking, casting, or fleeing. */
+	isInCombat() {
+		return Boolean(
+			this.objects.LastTarget ||
+				this.objects.LastSpellTarget ||
+				!this.objects.LastTargetPos.isInvalid() ||
+				this.getStat(IE.IE_STATE_ID) & IE.STATE_PANIC,
+		);
+	}
+
+	/** HasVisibleHP (Actor.cpp:11553) — hidden by MC flag, spell state, or extstate. */
+	hasVisibleHP() {
+		const s = this.svc();
+		if (!s.pstflags && this.getStat(IE.IE_MC_FLAGS) & IE.MC_HIDE_HP) return false;
+		if (this.hasSpellState(OpcodeParams.SS_NOHPINFO)) return false;
+		if (this.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_NO_HP) return false;
+		return true;
+	}
+
 	/** CastingLevelBonus (Actor.cpp:2539–2556). */
 	castingLevelBonus(level, type) {
 		switch (type) {

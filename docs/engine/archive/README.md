@@ -10,3 +10,4 @@ decision log is [decisions.md](../decisions.md).
 - [Earlier gameplay coverage table](mechanics-coverage.md)
 - [Original demo-route and subsystem audit](../specs/feature-audit.md)
 - [Decision log through round 373](decisions-through-round-373.md)
+- [Decision log rounds 374–573](decisions-rounds-374-573.md)

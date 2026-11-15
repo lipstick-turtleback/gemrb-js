@@ -14,7 +14,7 @@ import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags } from "../globals.js";
-import { CREItem, SLOT } from "../Inventory.js";
+import { SLOT } from "../Inventory.js";
 import { DiffMode, RESREF_SIZE } from "../ie_types.js";
 import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";

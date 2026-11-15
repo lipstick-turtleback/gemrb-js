@@ -1804,7 +1804,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 648,
+			"round": 649,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1822,7 +1822,8 @@
 				"packages/engine/test/rest-completion.test.js",
 				"packages/engine/test/batch60-game.test.js",
 				"packages/engine/test/fxopcodes.test.js",
-				"packages/engine/test/batch272-rest-doors-map.test.js"
+				"packages/engine/test/batch272-rest-doors-map.test.js",
+				"packages/engine/test/batch274-game-simple-methods.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
 			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648).",
@@ -3621,9 +3622,10 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/batch59-spellbook.test.js",
 				"packages/engine/test/batch215-morale.test.js",
-				"packages/engine/test/batch216-override.test.js"
+				"packages/engine/test/batch216-override.test.js",
+				"packages/engine/test/batch273-actor-simple-methods.test.js"
 			],
-			"round": 644,
+			"round": 649,
 			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590). pcf_morale/pcf_morale_break (Actor.cpp:827-868, panic/recovery + state-override/cutscene/ACF_OVERRIDE suppression) + Panic seam (r591). OverrideActions/CheckCharmOverride/CheckConfusionOverride/ForceOverrideAction (Actor.cpp:3929-4035) wired as the default overrideActions seam (r592). SetOverlay (Actor.cpp:10340, IE_SANCTUARY overlay bit, r593). Resurrect (Actor.cpp:5455, revive at 1HP + death-var reset + EMERGE) + deadArea field (r599). die(killer, giveXP) signature aligned to Actor.cpp:5613 (r600). sendDiedTrigger seam (Actor.cpp:5539, r603). LearnSpell (Actor.cpp:6405, chance-to-learn roll + specialist adjustment + innate auto-memo + XP, r618). IsCriticalEffectEligible (Actor.cpp:7320) + ITEM_AT_* constants (r639). Modal enum + Modal.State field (Actor.h:50,293, r644).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
 			"portPercent": 75
@@ -6696,7 +6698,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 648,
+		"round": 649,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
