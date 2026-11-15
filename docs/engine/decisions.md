@@ -1877,3 +1877,12 @@ mapping), PlaySwingSound (attack VB + stance-specific melee/shoot VBs), PlayArmo
 chance), PlayExistenceSounds (existence-delay random window + audible-range gating). **All
 matched upstream — no bugs found.** No code changes; full suite (3195) + real-data + lint +
 web build stay green.
+
+## 2026-11-15 — round 719: verification — Actor stance/animation/sound ports (clean batch)
+
+Continued the verification phase. Reviewed 5 ports side-by-side with Actor.cpp:
+HandleActorStance (autoSwitch/head-turn/ready/attack stance transitions), GetNextStance
+(debug cycle), UpdateDrawingState (VVC queue advance + overlay-disable + single-element
+vfxDict erase), GetSoundFromINI (monster sound ini keys), GetSoundFromFile (die-only
+vocalize bypass + RESDATA_INI dispatch). **All matched upstream — no bugs found.** No code
+changes; full suite (3195) + real-data + lint + web build stay green.
