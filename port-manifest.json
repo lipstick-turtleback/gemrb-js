@@ -2107,10 +2107,10 @@
 				"packages/engine/test/perception.test.js",
 				"packages/engine/test/area-xp-triggers.test.js"
 			],
-			"round": 360,
+			"round": 560,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + a 75-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception + AreaCheck/AreaType/XP/XPGT/XPLT. Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open.",
-			"portPercent": null
+			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js, ~120 of 378 handlers wired incl. Reaction/Happiness/Alignment/Class/ClassEx/Faction/Team/SubRace added r560) + variable/dialog triggers. Remaining ~70%: the long tail of object-specific triggers and GT/LT variants (NumDead/NumItems/Contains/StoreHasItem/HasItem*/BreakingPoint/SummoningLimit/BitCheck/Global* combinations/etc.).",
+			"portPercent": 30
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -6670,7 +6670,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 559,
+		"round": 560,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

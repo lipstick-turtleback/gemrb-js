@@ -448,3 +448,73 @@ test("idsLinks wiring: align aliases, class, ea (GameScript.cpp:1266–1281)", (
 	assert.equal(ids.avclass(a, 0), true, "avclass always succeeds");
 	assert.equal(ids.race(a, 99), false, "stat comparators still wired");
 });
+
+// ── reaction/happiness/IDS trigger batch (round 560) ────────────────────────
+
+test("Reaction family: GetReaction compare + mark (Triggers.cpp:40–89)", () => {
+	const target = mkActor({ [IE.IE_EA]: IE.EA_ENEMY, [IE.IE_CHR]: 10, [IE.IE_REPUTATION]: 100 });
+	const sender = mkSender();
+	const gameData = { loadTable: () => null }; // no tables → base reaction 10
+	const runtime = rt({ target, game: { reputation: 100, services: { gameData } } });
+	assert.equal(handlers.reaction(sender, trig({ int0Parameter: 10 }), runtime), 1);
+	assert.deepEqual(sender.lastTriggers.at(-1), [TRIGGER.reaction, target.getGlobalID()]);
+	assert.equal(handlers.reactiongt(sender, trig({ int0Parameter: 5 }), runtime), 1);
+	assert.equal(handlers.reactionlt(sender, trig({ int0Parameter: 15 }), runtime), 1);
+	assert.equal(handlers.reaction(sender, trig({ int0Parameter: 99 }), runtime), 0);
+	// non-actor target → 0
+	const runtime2 = rt({ target: null, game: { services: { gameData } } });
+	assert.equal(handlers.reaction(sender, trig({ int0Parameter: 10 }), runtime2), 0);
+});
+
+test("Happiness family: GetHappiness at party reputation (Triggers.cpp:91–109)", () => {
+	const sender = mkSender({ [IE.IE_ALIGNMENT]: 1 }); // good
+	const happy = new Table("2DA V1.0\n0\nGOOD NEUTRAL EVIL\nR0 5 0 -5");
+	const gameData = { loadTable: (n) => (n === "happy" ? happy : null) };
+	const runtime = rt({ game: { reputation: 10, services: { gameData } } });
+	assert.equal(handlers.happiness(sender, trig({ int0Parameter: 5 }), runtime), 1);
+	assert.equal(handlers.happinessgt(sender, trig({ int0Parameter: 0 }), runtime), 1);
+	assert.equal(handlers.happinesslt(sender, trig({ int0Parameter: 10 }), runtime), 1);
+	assert.equal(handlers.happiness(sender, trig({ int0Parameter: 0 }), runtime), 0);
+	assert.equal(sender.lastTriggers.length, 0, "happiness never marks");
+	// no table → 0
+	const runtime2 = rt({
+		game: { reputation: 10, services: { gameData: { loadTable: () => null } } },
+	});
+	assert.equal(handlers.happiness(sender, trig({ int0Parameter: 0 }), runtime2), 1);
+});
+
+test("Alignment/Class/ClassEx triggers (Triggers.cpp:141–196)", () => {
+	const target = mkActor({ [IE.IE_ALIGNMENT]: 0x11 }, { getActiveClass: () => 2 });
+	const sender = mkSender();
+	const runtime = rt({ target });
+	assert.equal(handlers.alignment(sender, trig({ int0Parameter: 0x11 }), runtime), 1);
+	assert.deepEqual(sender.lastTriggers.at(-1), [TRIGGER.alignment, target.getGlobalID()]);
+	assert.equal(handlers.alignment(sender, trig({ int0Parameter: 0x02 }), runtime), 0);
+	assert.equal(handlers.class(sender, trig({ int0Parameter: 2 }), runtime), 1);
+	assert.deepEqual(sender.lastTriggers.at(-1), [TRIGGER.class, target.getGlobalID()]);
+	const before = sender.lastTriggers.length;
+	assert.equal(handlers.classex(sender, trig({ int0Parameter: 2 }), runtime), 1);
+	assert.equal(sender.lastTriggers.length, before, "classex does not mark");
+	assert.equal(handlers.class(sender, trig({ int0Parameter: 3 }), runtime), 0);
+});
+
+test("Faction/Team/SubRace triggers (Triggers.cpp:198–238)", () => {
+	const target = mkActor({
+		[IE.IE_FACTION]: 7,
+		[IE.IE_TEAM]: 3,
+		[IE.IE_SUBRACE]: 5,
+		[IE.IE_RACE]: 1,
+	});
+	const sender = mkSender();
+	const runtime = rt({ target });
+	assert.equal(handlers.faction(sender, trig({ int0Parameter: 7 }), runtime), 1);
+	assert.equal(handlers.faction(sender, trig({ int0Parameter: 8 }), runtime), 0);
+	assert.equal(handlers.team(sender, trig({ int0Parameter: 3 }), runtime), 1);
+	assert.equal(sender.lastTriggers.length, 0, "faction/team never mark");
+	// subrace packs race into the high word
+	assert.equal(handlers.subrace(sender, trig({ int0Parameter: 5 | (1 << 16) }), runtime), 1);
+	assert.equal(handlers.subrace(sender, trig({ int0Parameter: 5 }), runtime), 0);
+	// zero subrace → plain 0 (no race packing)
+	const target2 = mkActor({ [IE.IE_SUBRACE]: 0, [IE.IE_RACE]: 1 });
+	assert.equal(handlers.subrace(sender, trig({ int0Parameter: 0 }), rt({ target: target2 })), 1);
+});

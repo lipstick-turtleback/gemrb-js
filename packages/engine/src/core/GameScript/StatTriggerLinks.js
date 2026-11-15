@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: partial, unmeasured / 44% (partial)
+// Readiness: 30% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,7 +17,7 @@ import { ScriptableType, schedule, squaredDistance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { DiffMode } from "../ie_types.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
-import { diffCore, seeCore } from "./GSUtils.js";
+import { diffCore, getHappiness, getReaction, seeCore } from "./GSUtils.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
@@ -236,6 +236,30 @@ function reputationCompare(compare) {
 		const matched = compare(rep, trigger.int0Parameter >>> 0);
 		if (matched && scr) sender.setLastTrigger(TRIGGER.reputation, scr.getGlobalID());
 		return matched ? 1 : 0;
+	};
+}
+
+/** Reaction family (Triggers.cpp:40–89) — GetReaction on the object; mark reaction. */
+function reactionCompare(compare) {
+	return (sender, trigger, runtime) => {
+		const actor = resolveActor(sender, trigger, runtime);
+		if (!actor) return 0;
+		const game = runtime.matching.game;
+		const value = getReaction(actor, sender, game?.services?.gameData, game, runtime.hasFeature);
+		if (compare(value, trigger.int0Parameter)) {
+			sender.setLastTrigger(TRIGGER.reaction, actor.getGlobalID());
+			return 1;
+		}
+		return 0;
+	};
+}
+
+/** Happiness family (Triggers.cpp:91–109) — GetHappiness at party reputation; no mark. */
+function happinessCompare(compare) {
+	return (sender, trigger, runtime) => {
+		const game = runtime.matching.game;
+		const value = getHappiness(sender, game?.reputation ?? 0, game?.services?.gameData);
+		return compare(value, trigger.int0Parameter) ? 1 : 0;
 	};
 }
 
@@ -602,4 +626,78 @@ export const statTriggerLinks = [
 	["xp", xpCompare((a, b) => a === b), 0],
 	["xpgt", xpCompare((a, b) => a > b), 0],
 	["xplt", xpCompare((a, b) => a < b), 0],
+	// Reaction / ReactionGT / ReactionLT (Triggers.cpp:40–89).
+	["reaction", reactionCompare((a, b) => a === b), 0],
+	["reactiongt", reactionCompare((a, b) => a > b), 0],
+	["reactionlt", reactionCompare((a, b) => a < b), 0],
+	// Happiness / HappinessGT / HappinessLT (Triggers.cpp:91–109).
+	["happiness", happinessCompare((a, b) => a === b), 0],
+	["happinessgt", happinessCompare((a, b) => a > b), 0],
+	["happinesslt", happinessCompare((a, b) => a < b), 0],
+	// Alignment (Triggers.cpp:141–154) — ID_Alignment, marks alignment.
+	[
+		"alignment",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (idAlignment(actor, trigger.int0Parameter)) {
+				sender.setLastTrigger(TRIGGER.alignment, actor.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// Class (Triggers.cpp:172–185) — ID_Class (*_ALL groups), marks class.
+	[
+		"class",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (idClass(actor, trigger.int0Parameter)) {
+				sender.setLastTrigger(TRIGGER.class, actor.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// ClassEx (Triggers.cpp:187–196) — ID_Class without the LastTrigger mark.
+	[
+		"classex",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && idClass(actor, trigger.int0Parameter) ? 1 : 0;
+		},
+		0,
+	],
+	// Faction / Team (Triggers.cpp:198–218) — plain stat equality, no mark.
+	[
+		"faction",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && actor.getStat(IE.IE_FACTION) === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	[
+		"team",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && actor.getStat(IE.IE_TEAM) === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// SubRace (Triggers.cpp:220–238) — subrace | (race << 16) when subrace set.
+	[
+		"subrace",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			let value = actor.getStat(IE.IE_SUBRACE);
+			if (value) value |= actor.getStat(IE.IE_RACE) << 16;
+			return value === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
 ];

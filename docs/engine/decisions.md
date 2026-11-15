@@ -2112,3 +2112,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   The OR-block/empty-condition laws were already pinned in game-script.test.js.
   Remaining 10%: the Trigger/Action debug dumps and CleanupIEScript
   (host/debug, no runtime behavior).
+
+## 2026-11-15 — round 560: Reaction/Happiness/IDS trigger batch (Batch 184)
+
+- Ported 13 triggers (Triggers.cpp:40–238): the Reaction/ReactionGT/
+  ReactionLT family (GetReaction on the resolved object, marks reaction),
+  Happiness/HappinessGT/HappinessLT (GetHappiness at party reputation, no
+  mark), Alignment (ID_Alignment, marks), Class (ID_Class *_ALL groups,
+  marks), ClassEx (ID_Class, no mark), Faction/Team (plain stat equality,
+  no mark) and SubRace (the weird subrace | race<<16 packing) — 4 more test
+  groups. gameData reaches the handlers via Game.services.gameData (the
+  established host seam).
+- Provisional Triggers.cpp assessment at 30%: ~120 of 378 handlers wired
+  (the major stat/state/time/count/game-state families); the remainder is
+  the long tail of object-specific triggers and GT/LT variants.
