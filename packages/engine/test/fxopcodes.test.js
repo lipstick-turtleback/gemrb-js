@@ -23,6 +23,7 @@ import {
 	IF,
 	IMM,
 	Inventory,
+	ieVarsMap,
 	MOD_TYPE,
 	matchIds,
 	OpcodeParams,
@@ -2732,4 +2733,51 @@ test("RemoveCurse PST branch + cursed-item unequip (FXOpcodes.cpp:2029)", () => 
 	desc.fn(a, a, fx({ Parameter2: 0, Resource: "" }));
 	assert.equal(cursedItem.Flags & IE_INV_ITEM.EQUIPPED, 0, "cursed item unequipped");
 	assert.ok(removed.includes(reg.resolveEffect("ApplyEffectCurse")));
+});
+
+// ── Resurrect + MassRaiseDead (round 599) ───────────────────────────────────
+
+test("Actor.resurrect revives a dead actor at 1 HP (Actor.cpp:5455)", () => {
+	const a = wiredActor(
+		buildRegistry(),
+		{},
+		{ [IE.IE_STATE_ID]: IE.STATE_DEAD, [IE.IE_HITPOINTS]: 0, [IE.IE_GENERAL]: 5 },
+	);
+	a.InternalFlags |= IF.FROMGAME;
+	a.resurrect(null);
+	assert.equal(a.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD, 0, "dead state cleared");
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 1, "revived at 1 HP");
+	assert.equal(a.BaseStats[IE.IE_GENERAL], IE.GEN_HUMANOID, "general reset to humanoid");
+	assert.ok(a.InternalFlags & IF.ACTIVE, "active flag set");
+	assert.ok(a.InternalFlags & IF.VISIBLE, "visible flag set");
+	assert.equal(a.getStance(), 14, "EMERGE stance");
+	// not dead → no-op
+	const b = wiredActor(buildRegistry(), {}, { [IE.IE_HITPOINTS]: 20 });
+	b.resurrect(null);
+	assert.equal(b.getBase(IE.IE_HITPOINTS), 20, "living actor unchanged");
+});
+
+test("Actor.resurrect resets the death variable (Actor.cpp:5494)", () => {
+	const locals = new ieVarsMap();
+	locals.set("SPRITE_IS_DEADogre", 3);
+	const game = { locals };
+	const a = wiredActor(buildRegistry(), { game }, { [IE.IE_STATE_ID]: IE.STATE_DEAD });
+	a.setScriptName("ogre");
+	a.resurrect(null);
+	assert.equal(locals.get("SPRITE_IS_DEADogre"), 0, "death var zeroed");
+});
+
+test("MassRaiseDead revives the whole party (FXOpcodes.cpp:7868)", () => {
+	const reg = buildRegistry();
+	const dead1 = wiredActor(reg, {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD, [IE.IE_HITPOINTS]: 0 });
+	const dead2 = wiredActor(reg, {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD, [IE.IE_HITPOINTS]: 0 });
+	const game = { getPartySize: () => 2, getPC: (i) => [dead1, dead2][i] };
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game, getCasterObject: () => null };
+	const owner = wiredActor(reg);
+	const res = buildFxOpcodes(ctx)
+		.find((d) => d.name === "MassRaiseDead")
+		.fn(owner, owner, fx({ Pos: null, Parameter2: 0 }));
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(dead1.getBase(IE.IE_HITPOINTS), 1, "pc1 revived");
+	assert.equal(dead2.getBase(IE.IE_HITPOINTS), 1, "pc2 revived");
 });

@@ -2597,3 +2597,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   items, moves them to the backpack, and drops them on failure; removes the
   ApplyEffectCurse effects). DropItem rides a seam (unported). 2 more test
   groups. FXOpcodes.cpp 46% → 47% (128/377).
+
+## 2026-11-15 — round 599: Resurrect + MassRaiseDead (Batch 223)
+
+- Ported Actor.resurrect (Actor.cpp:5455–5508 — the dead-state guard, keep
+  IF_FROMGAME + set ACTIVE/VISIBLE, clear the dead bit, reset GENERAL to
+  humanoid + state + avatarremoval, reset deadArea, optional reposition,
+  morale 10, revive at 1 HP, stop + EMERGE stance, and the death-variable
+  readjust: KAPUTZ decrement under APP_DEATHVAR else the SPRITE_IS_DEAD/_DEAD
+  local zeroed) and the deadArea field. Ported the FXOpcodes Resurrect helper
+  (resurrectCore — move to the caster's area via moveBetweenAreasCore then
+  revive) and fx_mass_raise_dead (op 0x130, NO_ACTOR, revives the whole party)
+  — 3 more test groups. FXOpcodes.cpp 47% → 48% (129/377), Actor.cpp 74% → 75%.

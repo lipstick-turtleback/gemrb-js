@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 74% (partial) / 68% (partial)
+// Readiness: 75% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -254,6 +254,7 @@ export class Actor extends Movable {
 		this.Spawned = Boolean(services.spawned); // Actor.h — authored ARE or runtime spawn.
 		this.InParty = services.InParty ?? false; // Actor.h:466
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
+		this.deadArea = ""; // Actor.h — the area the actor died in (Reset on resurrect)
 		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
 		this.InTrap = 0;
 		this.disarmTrap = 0;
@@ -1736,6 +1737,41 @@ export class Actor extends Movable {
 	/** Panic (Actor.cpp:4040) — the forced flee action; rides a seam (RunAway AI). */
 	panic(attacker, mode, extraFeedback) {
 		this.services.panic?.(this, attacker, mode, extraFeedback);
+	}
+
+	/**
+	 * Resurrect (Actor.cpp:5455–5508) — revive a dead actor at 1 HP (the resurrect
+	 * spell sets max HP in a separate effect), reset the death variable, emerge.
+	 */
+	resurrect(destPoint) {
+		if (!(this.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD)) return;
+		this.InternalFlags &= IF.FROMGAME; // keep these flags
+		this.InternalFlags |= IF.ACTIVE | IF.VISIBLE;
+		this.setBaseBit(IE.IE_STATE_ID, IE.STATE_DEAD, false);
+		this.BaseStats[IE.IE_GENERAL] = IE.GEN_HUMANOID;
+		this.setBase(IE.IE_STATE_ID, 0);
+		this.setBase(IE.IE_AVATARREMOVAL, 0);
+		this.deadArea = "";
+		if (destPoint && !destPoint.isZero()) this.setPosition(destPoint, true);
+		if (this.shouldModifyMorale()) this.setBase(IE.IE_MORALE, 10);
+		// resurrect spell sets max HP separately; raise dead leaves it at 1
+		this.setBase(IE.IE_HITPOINTS, 1);
+		this.stop();
+		this.setStance(IE_ANI.EMERGE);
+		const s = this.svc();
+		const game = s.game ?? this.getCurrentArea()?.game ?? this.services.game;
+		// readjust the death variable on resurrection
+		const name = this.getScriptName();
+		if (s.hasFeature(GFFlags.HAS_KAPUTZ) && this.AppearanceFlags & 16 /* APP_DEATHVAR */) {
+			const deathVar = `${name}_DEAD`;
+			const value = game?.kaputz?.find(deathVar)?.value ?? 0;
+			if (value > 0) game.kaputz.set(deathVar, value - 1);
+		} else if (!s.hasFeature(GFFlags.HAS_KAPUTZ)) {
+			const fmt = s.hasFeature(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+			const deathVar = fmt.replace("{}", name);
+			if (game?.locals?.find(deathVar)) game.locals.set(deathVar, 0);
+		}
+		this.resetCommentTime();
 	}
 
 	/** ForceOverrideAction (Actor.cpp:3929–3936) — clear the queue, stop, queue the action. */

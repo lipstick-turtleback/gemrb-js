@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 47% (partial)
+// Readiness: 48% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1432,6 +1432,29 @@ function fxRemoveCurse(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// Resurrect helper (FXOpcodes.cpp:941–953) — move to the caster's area if needed,
+// then revive. Shared by raise-dead / mass-raise-dead / resurrection.
+function resurrectCore(owner, target, fx, ctx) {
+	const caster = (ctx.getCasterObject ? ctx.getCasterObject(fx) : null) ?? owner;
+	const area = caster?.getCurrentArea();
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (area && target.getCurrentArea() !== area) {
+		moveBetweenAreasCore(game, target, area.getScriptRef(), fx.Pos, fx.Parameter2, true);
+	}
+	target.resurrect(fx.Pos);
+}
+
+// fx_mass_raise_dead (op 0x130, FXOpcodes.cpp:7868) — revive the whole party.
+function fxMassRaiseDead(owner, _target, fx, ctx) {
+	const game = ctx.game ?? owner?.services?.game;
+	let i = game?.getPartySize(false) ?? 0;
+	while (i--) {
+		const actor = game.getPC(i, false);
+		if (actor) resurrectCore(owner, actor, fx, ctx);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1867,6 +1890,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("SetTrapsModifier", wrap(fxSetTraps), 0),
 		makeEffectDesc("ToHitBonusModifier", wrap(fxToHitBonus), EFFECT_FLAGS.SPECIAL_UNDO),
 		makeEffectDesc("RemoveCurse", wrap(fxRemoveCurse), 0),
+		makeEffectDesc("MassRaiseDead", wrap(fxMassRaiseDead), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
