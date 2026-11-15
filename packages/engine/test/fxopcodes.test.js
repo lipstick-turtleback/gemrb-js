@@ -3092,3 +3092,82 @@ test("Maze combat-only guard + avatar removal + INT duration (FXOpcodes.cpp:6059
 	);
 	assert.equal(c.getStat(IE.IE_AVATARREMOVAL), 0, "cutscene skips avatar removal");
 });
+
+// ── avatar removal + cures + damage luck (round 605) ────────────────────────
+
+test("AvatarRemovalModifier/DamageLuckModifier STAT ops (FXOpcodes.cpp:8031,7033)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const a = wiredActor(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "AvatarRemovalModifier")
+		.fn(a, a, fx({ Parameter2: 1 }));
+	assert.equal(a.getStat(IE.IE_AVATARREMOVAL), 1);
+	const b = wiredActor(reg, {}, { [IE.IE_DAMAGELUCK]: 2 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "DamageLuckModifier")
+		.fn(b, b, fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	assert.equal(b.getStat(IE.IE_DAMAGELUCK), 5);
+});
+
+test("Cure:Intoxication/Sanctuary/CasterHold (FXOpcodes.cpp:5147,5105,7384)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// Cure:Intoxication
+	const t1 = cureTarget(reg);
+	t1.a.BaseStats[IE.IE_INTOXICATION] = 5;
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:Intoxication")
+		.fn(t1.a, t1.a, fx({}));
+	assert.ok(t1.removed.includes(reg.resolveEffect("IntoxicationModifier")));
+	assert.equal(t1.a.getBase(IE.IE_INTOXICATION), 0, "intoxication zeroed");
+	// Cure:Sanctuary
+	const t2 = cureTarget(reg);
+	t2.a.setStat(IE.IE_SANCTUARY, 4, 0);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:Sanctuary")
+		.fn(t2.a, t2.a, fx({}));
+	assert.equal(t2.a.getStat(IE.IE_SANCTUARY), 0, "sanctuary cleared");
+	assert.ok(t2.removed.includes(reg.resolveEffect("Overlay:Sanctuary")));
+	// Cure:CasterHold
+	const t3 = cureTarget(reg);
+	let wait = -1;
+	t3.a.setWait = (w) => {
+		wait = w;
+	};
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:CasterHold")
+		.fn(t3.a, t3.a, fx({}));
+	assert.ok(t3.removed.includes(reg.resolveEffect("PauseTarget")));
+	assert.equal(wait, 0, "wait cleared");
+});
+
+test("Cure:Petrification cures state + iwd2 auto-join (FXOpcodes.cpp:2322)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		game: { joinParty: () => {} },
+	};
+	const a = wiredActor(reg);
+	a.stateSet(IE.STATE_PETRIFIED);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:Petrification")
+		.fn(a, a, fx({}));
+	assert.equal(a.stateGet(IE.STATE_PETRIFIED), 0, "petrification cured");
+	// iwd2 exportable non-party → joinParty + EA_PC
+	let joined = 0;
+	const b = wiredActor(reg, {}, { [IE.IE_MC_FLAGS]: IE.MC_EXPORTABLE, [IE.IE_EA]: IE.EA_ENEMY });
+	b.stateSet(IE.STATE_PETRIFIED);
+	b.setScript = () => {};
+	const iwd2 = {
+		...ctx,
+		hasFeature: (f) => f === GFFlags.RULES_3ED,
+		game: { joinParty: () => joined++ },
+	};
+	buildFxOpcodes(iwd2)
+		.find((d) => d.name === "Cure:Petrification")
+		.fn(b, b, fx({}));
+	assert.equal(joined, 1, "auto-joined");
+	assert.equal(b.getBase(IE.IE_EA), IE.EA_PC, "EA set to PC");
+});

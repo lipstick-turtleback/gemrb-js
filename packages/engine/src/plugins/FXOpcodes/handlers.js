@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 56% (partial)
+// Readiness: 58% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1769,6 +1769,61 @@ function fxMaze(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_avatar_removal_modifier (op 0x13b, FXOpcodes.cpp:8031).
+function fxAvatarRemoval(_o, target, fx) {
+	STAT_SET(target, IE.IE_AVATARREMOVAL, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_cure_intoxication (op 0xa4, FXOpcodes.cpp:5147).
+function fxCureIntoxication(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("IntoxicationModifier"));
+	BASE_SET(target, IE.IE_INTOXICATION, 0);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_sanctuary_state (op 0xa0, FXOpcodes.cpp:5105).
+function fxCureSanctuary(_o, target, _fx, ctx) {
+	STAT_SET(target, IE.IE_SANCTUARY, 0);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("Overlay:Sanctuary"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_unpause_caster (op 0xa3 "Cure:CasterHold", FXOpcodes.cpp:7384).
+function fxCureCasterHold(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("PauseTarget"));
+	target.setWait(0); // unsure, but makes sense
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_damageluck_modifier (op 0xfa, FXOpcodes.cpp:7033).
+function fxDamageLuck(_o, target, fx) {
+	STAT_MOD(target, IE.IE_DAMAGELUCK, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_cure_petrified_state (op 0x2b, FXOpcodes.cpp:2322) — cure petrification;
+// iwd2 auto-joins exportable non-party actors back (no dialog available).
+function fxCurePetrification(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_PETRIFIED);
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (
+		ctx.hasFeature(GFFlags.RULES_3ED) &&
+		!target.InParty &&
+		target.getBase(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE
+	) {
+		game?.joinParty(target, 0);
+		target.setBase(IE.IE_EA, IE.EA_PC);
+		target.setScript("DEFAULT", 4 /* AI_SCRIPT_LEVEL */, true);
+		target.setScript("", 5 /* SCR_RACE */, true);
+		target.setScript("", 6 /* SCR_GENERAL */, true);
+		target.setScript("DPLAYER2", 7 /* SCR_DEFAULT */, false);
+		// the spell doesn't do it
+		target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.PETRIFIED);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2221,6 +2276,13 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Imprisonment", wrap(fxImprisonment), 0),
 		makeEffectDesc("Cure:Imprisonment", wrap(fxFreedom), 0),
 		makeEffectDesc("Maze", wrap(fxMaze), 0),
+		makeEffectDesc("ACVsDamageTypeModifier2", wrap(fxAcVsDamageTypePerType), 0),
+		makeEffectDesc("AvatarRemovalModifier", wrap(fxAvatarRemoval), 0),
+		makeEffectDesc("Cure:Intoxication", wrap(fxCureIntoxication), 0),
+		makeEffectDesc("Cure:Sanctuary", wrap(fxCureSanctuary), 0),
+		makeEffectDesc("Cure:CasterHold", wrap(fxCureCasterHold), 0),
+		makeEffectDesc("DamageLuckModifier", wrap(fxDamageLuck), 0),
+		makeEffectDesc("Cure:Petrification", wrap(fxCurePetrification), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

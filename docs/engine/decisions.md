@@ -2667,3 +2667,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   DELAY_PERMANENT→INSTANT_LIMITED fix for bg2 spwi813, the cutscene no-op, and
   avatar removal + MAZE icon + stop). Added the gameData ctx seam and the LR
   import — 1 more test group. FXOpcodes.cpp 55% → 56% (144/377).
+
+## 2026-11-15 — round 605: avatar removal + cures + damage luck (Batch 229)
+
+- Ported 7 opcodes: ACVsDamageTypeModifier2 (IWD alias of the per-type AC
+  handler), AvatarRemovalModifier (0x13b STAT_SET), Cure:Intoxication (0xa4,
+  removes the IntoxicationModifier effects + zeroes the base stat),
+  Cure:Sanctuary (0xa0, clears IE_SANCTUARY + the Overlay:Sanctuary effects),
+  Cure:CasterHold (0xa3, removes PauseTarget + setWait 0), DamageLuckModifier
+  (0xfa STAT_MOD), and Cure:Petrification (0x2b — base state cure plus the iwd2
+  auto-join of exportable non-party actors: joinParty, EA_PC, the DEFAULT/
+  DPLAYER2 script slots, and the PETRIFIED icon removal) — 3 more test groups.
+  FXOpcodes.cpp 56% → 58% (151/377).
