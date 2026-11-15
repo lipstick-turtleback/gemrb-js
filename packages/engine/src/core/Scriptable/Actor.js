@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 84% (partial) / 68% (partial)
+// Readiness: 85% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3473,10 +3473,17 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** GetSoundFromFile (Actor.cpp) — STUB, not yet ported. */
+	/** GetSoundFromFile (Actor.cpp:8883–8895) — mechanical port, unverified (INI vs 2DA soundset). */
 	getSoundFromFile(sound, index) {
-		console.warn("not implemented: Actor.GetSoundFromFile");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.GetSoundFromFile");
+		// only dying ignores the incapacity to vocalize
+		if (index !== (this.services.verbalDie ?? 0)) {
+			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
+		}
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
+			return this.getSoundFromINI(sound, index);
+		}
+		return this.getSoundFrom2DA(sound, index);
 	}
 
 	/** GetSoundFromINI (Actor.cpp) — STUB, not yet ported. */
@@ -3623,9 +3630,13 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.IdleActions");
 	}
 
-	/** IncrementDeathVariable (Actor.cpp) — STUB, not yet ported. */
+	/** IncrementDeathVariable (Actor.cpp:5924–5934) — mechanical port, unverified (death globals). */
 	incrementDeathVariable(vars, format, name) {
-		console.warn("not implemented: Actor.IncrementDeathVariable");
+		console.warn("unverified, mechanically translated: Actor.IncrementDeathVariable");
+		if (name) {
+			const varname = format.replace("{}", name); // ieVariable::Format
+			this.services.incrementOrCreateVariable?.(vars, varname, 1);
+		}
 	}
 
 	/** InitButtons (Actor.cpp) — STUB, not yet ported. */
@@ -3748,10 +3759,16 @@ export class Actor extends Movable {
 		return this.ReverseToHit ?? 0;
 	}
 
-	/** ListLevels (Actor.cpp) — STUB, not yet ported. */
+	/** ListLevels (Actor.cpp:6506–6518) — mechanical port, unverified (IWD2 class levels). */
 	listLevels() {
-		console.warn("not implemented: Actor.ListLevels");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.ListLevels");
+		if (!this.third) return [];
+		const levels = [];
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			const level = this.getClassLevel(i);
+			if (level) levels.push(level);
+		}
+		return levels;
 	}
 
 	/** ModalSpellSkillCheck (Actor.cpp) — STUB, not yet ported. */
@@ -3818,9 +3835,17 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.PlayWalkSound");
 	}
 
-	/** PlayWarCry (Actor.cpp) — STUB, not yet ported. */
+	/** PlayWarCry (Actor.cpp:3794–3804) — mechanical port, unverified. */
 	playWarCry(range) {
-		console.warn("not implemented: Actor.PlayWarCry");
+		console.warn("unverified, mechanically translated: Actor.PlayWarCry");
+		if (!this.svc().warCries) return;
+		const found = this.verbalConstant(this.services.verbalBattleCry, range, 4 /* DS_CIRCLE */);
+		// for monsters also try their 2da/ini file sounds
+		if (!found && !this.InParty) {
+			const sound = { ref: "" };
+			this.getSoundFromFile(sound, this.services.verbalBattleCry);
+			this.services.playSound?.(sound.ref, this.Pos);
+		}
 	}
 
 	/** ProcessKillXP (Actor.cpp) — STUB, not yet ported. */
@@ -3865,14 +3890,29 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** ResetMC (Actor.cpp) — STUB, not yet ported. */
+	/** ResetMC (Actor.cpp:10570–10581) — mechanical port, unverified (multiclass bits from class). */
 	resetMC() {
-		console.warn("not implemented: Actor.ResetMC");
+		console.warn("unverified, mechanically translated: Actor.ResetMC");
+		if (this.creVersion === CREVersion.V2_2) {
+			this.multiclass = 0;
+		} else {
+			const cls = this.BaseStats[IE.IE_CLASS] - 1;
+			const classcount = this.services.classcount ?? 0;
+			if (cls >= classcount) {
+				this.multiclass = 0;
+			} else {
+				this.multiclass = this.services.multiclassIDs?.[cls] ?? 0;
+			}
+		}
 	}
 
-	/** ResetState (Actor.cpp) — STUB, not yet ported. */
+	/** ResetState (Actor.cpp:10960–10966) — mechanical port, unverified. */
 	resetState() {
-		console.warn("not implemented: Actor.ResetState");
+		console.warn("unverified, mechanically translated: Actor.ResetState");
+		this.cureInvisibility();
+		this.cureSanctuary();
+		this.setModal(0 /* Modal::None */);
+		this.resetCommentTime();
 	}
 
 	/** RestoreSpellLevel (Actor.cpp) — STUB, not yet ported. */
@@ -3881,10 +3921,34 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** SeeAnyOne (Actor.cpp) — STUB, not yet ported. */
+	/** SeeAnyOne (Actor.cpp:11067–11095) — mechanical port, unverified (enemy visibility). */
 	seeAnyOne(enemy, seenby) {
-		console.warn("not implemented: Actor.SeeAnyOne");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.SeeAnyOne");
+		if (!this.area) return false;
+		let flag = (seenby ? 0 : GA.NO_HIDDEN) | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
+		if (enemy) {
+			const ea = this.getSafeStat(IE.IE_EA);
+			if (ea >= 200 /* EA_EVILCUTOFF */) {
+				flag |= GA.NO_ENEMY | GA.NO_NEUTRAL;
+			} else if (ea <= IE.EA_GOODCUTOFF) {
+				flag |= GA.NO_ALLY | GA.NO_NEUTRAL;
+			} else {
+				return false; // neutrals got no enemy
+			}
+		}
+		const range = seenby ? (this.services.voodooVisualRange ?? 0) / 2 : this.getVisualRange() / 2;
+		const visActors = this.area.getAllActorsInRadius?.(this.Pos, flag, range, this) ?? [];
+		let seeEnemy = false;
+		// we need to look harder if we look for seenby anyone
+		for (const toCheck of visActors) {
+			if (seenby) {
+				if (this.services.withinRange?.(toCheck, this.Pos, toCheck.getVisualRange() / 2))
+					seeEnemy = true;
+			} else {
+				seeEnemy = true;
+			}
+		}
+		return seeEnemy;
 	}
 
 	/** SetActionButtonRow (Actor.cpp:9081–9086) — mechanical port, unverified. */
@@ -4228,9 +4292,13 @@ export class Actor extends Movable {
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
 
-	/** StopAttack (Actor.cpp) — STUB, not yet ported. */
+	/** StopAttack (Actor.cpp:6651–6659) — mechanical port, unverified. */
 	stopAttack() {
-		console.warn("not implemented: Actor.StopAttack");
+		console.warn("unverified, mechanically translated: Actor.StopAttack");
+		this.setStance(IE_ANI.READY);
+		this.Timers.lastAttack = 0;
+		this.secondround = false;
+		if (this.InParty) this.services.autopause?.(this.services.autopauseNoTarget, this);
 	}
 
 	/** TouchAttack (Actor.cpp) — STUB, not yet ported. */

@@ -1503,3 +1503,15 @@ shot), GetNonProficiencyPenalty, GetActorNameByID, GetNextStance. KIT_WILDMAGE/
 WEAPON_*/IE_ANI_*/ITEM_AT constants inlined or imported with cites. Full suite (3195) +
 lint + web build stay green. Actor.cpp portPercent 82→84. Running totals: 324 mechanical
 ports, 109 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 688: bulk mechanical translation — Actor (batch 5, state/sound)
+
+Continued the Actor bulk translation (owner strategy). **8 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): StopAttack (READY stance + autopause), ResetMC (multiclass bits from
+class), ResetState (cure invis/sanctuary + modal none), ListLevels (IWD2 class levels),
+IncrementDeathVariable (death globals), SeeAnyOne (enemy visibility with seenby reverse
+check), GetSoundFromFile (INI vs 2DA soundset dispatch), PlayWarCry (verbal constant +
+monster 2da/ini fallback). EA cutoffs/GA flags/DS_CIRCLE inlined with cites. Full suite
+(3195) + lint + web build stay green. Actor.cpp portPercent 84→85. Running totals: 332
+mechanical ports, 101 untouched stubs (all in Actor.js).
