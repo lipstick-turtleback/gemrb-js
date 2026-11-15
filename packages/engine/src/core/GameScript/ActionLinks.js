@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 66% (partial) / 91% (partial)
+// Readiness: 67% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3583,6 +3583,37 @@ export const actionLinksBatch = [
 			act.fxqueue.removeAllEffectsWithParam(disableButton, 2 /* ACT_CAST */);
 			act.fxqueue.removeAllEffectsWithParam(disableButton, 0 /* ACT_STEALTH */);
 			act.applyKit(false, act.getClassID(9 /* ISRANGER */));
+		},
+		0,
+	],
+	// LeaveParty (Actions.cpp:3142–3149) — unverified, mechanically translated:
+	[
+		"leaveparty",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (act) runtime.matching.game?.leaveParty(act);
+		},
+		0,
+	],
+	// Swing (Actions.cpp:3348–3356) — unverified, mechanically translated:
+	[
+		"swing",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setStance(IE_ANI.ATTACK);
+			actor.setWait((runtime.matching.game?.time?.defaultTicksPerSec ?? 15) * 2);
+		},
+		0,
+	],
+	// SwingOnce (Actions.cpp:3359–3367) — unverified, mechanically translated:
+	[
+		"swingonce",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setStance(IE_ANI.ATTACK);
+			actor.setWait(runtime.matching.game?.time?.defaultTicksPerSec ?? 15);
 		},
 		0,
 	],

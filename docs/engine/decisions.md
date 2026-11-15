@@ -2329,3 +2329,13 @@ setMCFlag OR/NAND, DisableButton effects on ACT_TURN=6/ACT_CAST=2/ACT_STEALTH=0
 (createEffect INSTANT_PERMANENT / removeAllEffectsWithParam), regain sets reputation>=100 to
 prevent refalling, fall feedback PaladinFall/RangerFall. Verified no dupes/prefix-order.
 Actions.cpp portPercent 65→66 (~317/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 763: transcription push — leave-party/swing batch (+3) & dup-check lesson
+
+Transcribed +3 unchecked handlers: LeaveParty (game.leaveParty), Swing / SwingOnce
+(IE_ANI.ATTACK + setWait 2×/1× defaultTicksPerSec). **Caught a duplicate:** RandomTurn was
+already registered (named randomTurn fn, ActionLinks.js:886); my file-count duplicate check
+missed the intra-file second entry, which broke secondary-movement.test.js (Object.fromEntries
+takes the last entry). Removed the duplicate and switched the check to count OCCURRENCES across
+all link files, not files. Actions.cpp portPercent 66→67 (~320/511). Full suite (3195) +
+real-data + lint + web green.
