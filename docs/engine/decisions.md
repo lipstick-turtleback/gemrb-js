@@ -2556,3 +2556,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   remove-effect guard; SpellLevelDec also vetoes dead targets and uses the
   BOUNCE icon). Added the BNC import and the STAT_BIT_OR_PCF helper — 2 more
   test groups. FXOpcodes.cpp 38% → 41% (117/377).
+
+## 2026-11-15 — round 595: level drain + offhand/right hit modifiers (Batch 219)
+
+- Ported fx_leveldrain_modifier (op 0xd8, FXOpcodes.cpp:6199 — the dead veto,
+  max-HP reduction capped at maxhp-1 via mod*4, IE_LEVELDRAIN add, the five
+  save bonuses, the to-hit mod/2 estimate, the six thieving-skill 20*mod drains,
+  lore, the LEVELDRAIN icon, and the first-apply current-HP drop),
+  fx_cure_leveldrain (op 0xe0, restoration removes the drain effects), and the
+  OffhandHitModifier/RightHitModifier (0x131/0x132, IE_HITBONUSLEFT/RIGHT
+  STAT_MOD) — 2 more test groups. FXOpcodes.cpp 41% → 43% (121/377).

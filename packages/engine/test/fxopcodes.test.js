@@ -2522,3 +2522,61 @@ test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6
 		);
 	}
 });
+
+// ── level drain + offhand/right hit modifiers (round 595) ───────────────────
+
+test("LevelDrainModifier drains HP/saves/skills/lore (FXOpcodes.cpp:6199)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "LevelDrainModifier");
+	// dead veto
+	const dead = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 40 });
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(desc.fn(dead, dead, fx({ Parameter1: 2, FirstApply: 1 })), FX_RESULT.NOT_APPLIED);
+	// mod 2: x = min(39, 8) = 8
+	const a = wiredActor(
+		reg,
+		{},
+		{
+			[IE.IE_MAXHITPOINTS]: 40,
+			[IE.IE_HITPOINTS]: 40,
+			[IE.IE_TOHIT]: 10,
+			[IE.IE_LORE]: 30,
+			[IE.IE_STEALTH]: 50,
+		},
+	);
+	desc.fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, FirstApply: 1, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_LEVELDRAIN), 2, "level drain +2");
+	assert.equal(a.getStat(IE.IE_MAXHITPOINTS), 32, "maxhp -8");
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 32, "current hp -8 on first apply");
+	assert.equal(a.getStat(IE.IE_TOHIT), 9, "tohit -mod/2");
+	assert.equal(a.getStat(IE.IE_STEALTH), 10, "stealth -20*mod");
+	assert.equal(a.getStat(IE.IE_LORE), 28, "lore -mod");
+	assert.ok(a.portraitStates.has(PI.LEVELDRAIN), "level drain icon");
+	// cap: mod*4 >= maxhp-1 → x = maxhp-1
+	const b = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 5, [IE.IE_HITPOINTS]: 5 });
+	desc.fn(b, b, fx({ Parameter1: 10, FirstApply: 0, TimingMode: 0 }));
+	assert.equal(b.getStat(IE.IE_MAXHITPOINTS), 1, "maxhp capped at 1 (5-4)");
+});
+
+test("Cure:LevelDrain + OffhandHit/RightHit modifiers (FXOpcodes.cpp:6353,7882,7891)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// Cure:LevelDrain removes the drain effects
+	const t = cureTarget(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:LevelDrain")
+		.fn(t.a, t.a, fx({}));
+	assert.ok(t.removed.includes(reg.resolveEffect("LevelDrainModifier")));
+	// OffhandHit / RightHit STAT_MOD
+	for (const [name, stat] of [
+		["OffhandHitModifier", IE.IE_HITBONUSLEFT],
+		["RightHitModifier", IE.IE_HITBONUSRIGHT],
+	]) {
+		const a = wiredActor(reg, {}, { [stat]: 3 });
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === name)
+			.fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+		assert.equal(a.getStat(stat), 5, name);
+	}
+});

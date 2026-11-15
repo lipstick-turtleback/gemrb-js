@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 41% (partial)
+// Readiness: 43% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1267,6 +1267,58 @@ function fxBounceSecondaryTypeDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_cure_leveldrain (op 0xe0 "Cure:LevelDrain", FXOpcodes.cpp:6353) — restoration.
+function fxCureLevelDrain(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("LevelDrainModifier"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_leveldrain_modifier (op 0xd8, FXOpcodes.cpp:6199) — drain levels: max HP,
+// saves, to-hit, skills and lore; current HP drops on first apply.
+function fxLevelDrain(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	// never subtract more than the maximum hitpoints
+	let x = target.getStat(IE.IE_MAXHITPOINTS) - 1;
+	const mod = fx.Parameter1 | 0;
+	if (mod * 4 < x) x = mod * 4;
+	STAT_ADD(target, IE.IE_LEVELDRAIN, mod);
+	STAT_SUB(target, IE.IE_MAXHITPOINTS, x);
+	handleBonus(target, IE.IE_SAVEVSDEATH, -mod, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSWANDS, -mod, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSPOLY, -mod, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSBREATH, -mod, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSSPELL, -mod, fx.TimingMode, ctx);
+	// to-hit is recalculated by class, but estimate it; same for skills
+	STAT_SUB(target, IE.IE_TOHIT, Math.trunc(mod / 2));
+	for (const stat of [
+		IE.IE_STEALTH,
+		IE.IE_TRAPS,
+		IE.IE_PICKPOCKET,
+		IE.IE_HIDEINSHADOWS,
+		IE.IE_DETECTILLUSIONS,
+		IE.IE_SETTRAPS,
+	]) {
+		STAT_SUB(target, stat, 20 * mod);
+	}
+	STAT_SUB(target, IE.IE_LORE, mod);
+	target.addPortraitIcon(PI.LEVELDRAIN);
+	// current hitpoints have no base/modified, only current — drop on first apply
+	if (fx.FirstApply) BASE_SUB(target, IE.IE_HITPOINTS, x);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_left_to_hit_modifier (op 0x131 "OffhandHitModifier", FXOpcodes.cpp:7882).
+function fxOffhandHit(_o, target, fx) {
+	STAT_MOD(target, IE.IE_HITBONUSLEFT, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_right_to_hit_modifier (op 0x132 "RightHitModifier", FXOpcodes.cpp:7891).
+function fxRightHit(_o, target, fx) {
+	STAT_MOD(target, IE.IE_HITBONUSRIGHT, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1691,6 +1743,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Bounce:SpellDec", wrap(fxBounceSpellDec), 0),
 		makeEffectDesc("Bounce:SchoolDec", wrap(fxBounceSchoolDec), 0),
 		makeEffectDesc("Bounce:SecondaryTypeDec", wrap(fxBounceSecondaryTypeDec), 0),
+		makeEffectDesc("Cure:LevelDrain", wrap(fxCureLevelDrain), 0),
+		makeEffectDesc("LevelDrainModifier", wrap(fxLevelDrain), 0),
+		makeEffectDesc("OffhandHitModifier", wrap(fxOffhandHit), 0),
+		makeEffectDesc("RightHitModifier", wrap(fxRightHit), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
