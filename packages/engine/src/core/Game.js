@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 72% (partial) / 76% (partial)
+// Readiness: 72% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -127,6 +127,14 @@ export class Game extends Scriptable {
 		this.anotherArea = "";
 		this.lastMasterArea = "";
 		this.masterAreas = new Set();
+		this.currentWorldMap = ""; // Game.h:274 — ResRef CurrentWorldMap
+		this.currentCampaign = ""; // Game.h:275 — ResRef CurrentCampaign (eg. "SOD")
+		this.randomEncounterArea = ""; // Game.h:273 — ResRef RandomEncounterArea
+		this.currentLink = 0; // Game.h:260 — CurrentLink
+		this.npcAreaViewed = 0; // Game.h:258 — NPCAreaViewed
+		this.npclevels = []; // Game.h:222 — vector<vector<ResRef>> npclevels
+		this.zoomLevel = 100; // Game.h:264 — ee-style zoom (100 = default)
+		this.hofMode = false; // Game.h:285 — HOFMode (read by Actor/Map spawn logic)
 		this.time = services.time ?? bg2TimeStruct();
 		this.journal = new Journal(this, {
 			...services.journalOptions,

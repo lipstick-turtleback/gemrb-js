@@ -1167,3 +1167,21 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   CachedActorsState diff is a deferred perf optimization).
 - Ten headless tests (`batch288-tilemap-finish.test.js`,
   `batch288-gameh-accessors.test.js`) pin the new ports.
+
+## 2026-11-15 — round 666: close Game.h state fields (Batch 289)
+
+- Completed Game.h on the engine side: verified **all** inline accessors are ported
+  (the five single-line `return` bodies plus the multi-line beast/formation/timestop
+  ones), and added the remaining state fields — `hofMode`, `zoomLevel`,
+  `currentWorldMap`, `currentCampaign`, `randomEncounterArea`, `currentLink`,
+  `npcAreaViewed`, `npclevels` (`Game.h:222,258–285`). Three headless tests
+  (`batch289-gameh-state.test.js`) pin the defaults.
+- **`hofMode` was a real gap:** ported code already reads `game.hofMode`
+  (`Actor.cpp` charm gate → `Actor.js:549`, `Map.cpp` spawn counts → `Map.js:1214`)
+  but it was never initialized (undefined). Now explicitly `false` per `Game.h:285`.
+- **`daymovies`/`nightmovies` not added as arrays:** the port's `getDayNightMovie`
+  reads the cached `restmov` table directly (equivalent to upstream's
+  construct-time load into arrays), so the arrays would be redundant.
+- Game.h portPercent 76 → 88. With TileMap finished last round, all five of the
+  owner's <150-LOC files are now complete on the engine side (Video/VFS/
+  TraversabilityCache remainders are host seams / a perf optimization).

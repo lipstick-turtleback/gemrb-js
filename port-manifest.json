@@ -1840,7 +1840,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 665,
+			"round": 666,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1849,11 +1849,12 @@
 				"packages/engine/test/gold-actions.test.js",
 				"packages/engine/test/game-update.test.js",
 				"packages/engine/test/batch60-game.test.js",
-				"packages/engine/test/batch288-gameh-accessors.test.js"
+				"packages/engine/test/batch288-gameh-accessors.test.js",
+				"packages/engine/test/batch289-gameh-state.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations + inline accessors GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/GetLoadedMapCount/PartyHasInfravision/Get-SetTimestopOwner + beasts/formations/whichFormation/hasInfra fields; banter/weather later stages. Inline accessors + BESTIARY_SIZE (Game.h:312,386-406,436,462,478-479, r665).",
-			"portPercent": 76
+			"notes": "COMPLETE on the engine side: all inline accessors ported (GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/GetLoadedMapCount/PartyHasInfravision/Get-SetTimestopOwner/GetGlobal) + state fields beasts/formations/whichFormation/hasInfra/hofMode/zoomLevel/currentWorldMap/currentCampaign/randomEncounterArea/currentLink/npcAreaViewed/npclevels. daymovies/nightmovies read directly from the cached restmov table (equivalent). Remainder: PST maze structs + banter/weather. Inline accessors + BESTIARY_SIZE (Game.h:312,386-406,436,462,478-479, r665). State fields incl hofMode (Game.h:258-285, r666).",
+			"portPercent": 88
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,
@@ -6716,7 +6717,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 665,
+		"round": 666,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
