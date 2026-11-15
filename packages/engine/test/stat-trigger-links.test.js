@@ -1133,3 +1133,86 @@ test("NearSavedLocation/InLine (Triggers.cpp:1661,1583)", () => {
 	scr2.setPos(new Point(0, 20));
 	assert.equal(handlers.inline(sender, trig({}), ri), 0);
 });
+
+// ── party count/gold/level trigger batch (round 567) ────────────────────────
+
+test("PartyCount/PartyCountAlive/PartyGold (Triggers.cpp:2982–3055)", () => {
+	const game = { getPartySize: (alive) => (alive ? 3 : 5), partyGold: 100 };
+	const r = { matching: { game } };
+	assert.equal(handlers.partycounteq(null, trig({ int0Parameter: 5 }), r), 1);
+	assert.equal(handlers.numinparty(null, trig({ int0Parameter: 5 }), r), 1, "alias");
+	assert.equal(handlers.partycountlt(null, trig({ int0Parameter: 6 }), r), 1);
+	assert.equal(handlers.partycountgt(null, trig({ int0Parameter: 4 }), r), 1);
+	assert.equal(handlers.numinpartyalive(null, trig({ int0Parameter: 3 }), r), 1);
+	assert.equal(handlers.numinpartyalivegt(null, trig({ int0Parameter: 2 }), r), 1);
+	assert.equal(handlers.numinpartyalivelt(null, trig({ int0Parameter: 4 }), r), 1);
+	assert.equal(handlers.partygold(null, trig({ int0Parameter: 100 }), r), 1);
+	assert.equal(handlers.partygoldgt(null, trig({ int0Parameter: 99 }), r), 1);
+	assert.equal(handlers.partygoldlt(null, trig({ int0Parameter: 101 }), r), 1);
+});
+
+test("LevelParty/CheckPartyLevel/CheckPartyAverageLevel (Triggers.cpp:3012,3835,3844)", () => {
+	const game = {
+		getPartySize: (alive) => (alive ? 2 : 4),
+		getTotalPartyLevel: (alive) => (alive ? 14 : 20),
+	};
+	const r = { matching: { game } };
+	// average alive = 14/2 = 7
+	assert.equal(handlers.levelparty(null, trig({ int0Parameter: 7 }), r), 1);
+	assert.equal(handlers.levelpartylt(null, trig({ int0Parameter: 8 }), r), 1);
+	assert.equal(handlers.levelpartygt(null, trig({ int0Parameter: 6 }), r), 1);
+	// empty party → 0
+	const empty = { matching: { game: { getPartySize: () => 0, getTotalPartyLevel: () => 0 } } };
+	assert.equal(handlers.levelparty(null, trig({ int0Parameter: 0 }), empty), 0);
+	// CheckPartyLevel: total >= int0
+	assert.equal(handlers.checkpartylevel(null, trig({ int0Parameter: 20 }), r), 1);
+	assert.equal(handlers.checkpartylevel(null, trig({ int0Parameter: 21 }), r), 0);
+	// CheckPartyAverageLevel: upstream bug — 1 for modes 1/2/3 regardless, 0 otherwise
+	assert.equal(
+		handlers.checkpartyaveragelevel(null, trig({ int0Parameter: 999, int1Parameter: 1 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.checkpartyaveragelevel(null, trig({ int0Parameter: 999, int1Parameter: 2 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.checkpartyaveragelevel(null, trig({ int0Parameter: 999, int1Parameter: 3 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.checkpartyaveragelevel(null, trig({ int0Parameter: 5, int1Parameter: 0 }), r),
+		0,
+		"LESS_OR_EQUALS → 0",
+	);
+});
+
+test("EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (Triggers.cpp:2881,2909,4017,4324)", () => {
+	const map = {};
+	const other = {};
+	const pc1 = mkActor({});
+	pc1.setMap(map);
+	const pc2 = mkActor({});
+	pc2.setMap(map);
+	const sender = mkSender();
+	sender.setMap(map);
+	const game = { getPartySize: () => 2, getPC: (i) => [pc1, pc2][i], getCurrentArea: () => map };
+	const r = { matching: { game, getScriptableFromObject: () => pc1 } };
+	assert.equal(handlers.entirepartyonmap(sender, trig({}), r), 1);
+	assert.equal(handlers.anypconmap(sender, trig({}), r), 1);
+	pc2.setMap(other);
+	assert.equal(handlers.entirepartyonmap(sender, trig({}), r), 0, "one PC elsewhere");
+	assert.equal(handlers.anypconmap(sender, trig({}), r), 1, "pc1 still here");
+	// InActiveArea
+	assert.equal(handlers.inactivearea(sender, trig({}), r), 1);
+	pc1.setMap(other);
+	assert.equal(handlers.inactivearea(sender, trig({}), r), 0);
+	// PartyRested
+	assert.equal(handlers.partyrested(sender, trig({})), 0);
+	sender.addTrigger({ triggerID: TRIGGER.partyrested, param1: 0, param2: 0, flags: 0 });
+	assert.equal(handlers.partyrested(sender, trig({})), 1);
+	// BeenInParty
+	const been = mkActor({ [IE.IE_MC_FLAGS]: IE.MC_BEENINPARTY });
+	assert.equal(handlers.beeninparty(been, trig({})), 1);
+	assert.equal(handlers.beeninparty(mkActor({}), trig({})), 0);
+});

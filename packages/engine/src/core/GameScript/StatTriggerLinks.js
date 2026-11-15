@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 59% (partial) / 44% (partial)
+// Readiness: 63% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1537,6 +1537,153 @@ export const statTriggerLinks = [
 			}
 			// PST had a bug and checked non-isometric range
 			return withinRange(sender, p, trigger.int0Parameter) ? 1 : 0;
+		},
+		0,
+	],
+	// PartyCount EQ/LT/GT (Triggers.cpp:2982–2995) — GetPartySize(false).
+	// "numinparty*" are the original link names; "partycount*" are aliases.
+	[
+		"partycounteq",
+		(s, t, r) => (r.matching.game?.getPartySize(false) === t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"partycountlt",
+		(s, t, r) => (r.matching.game?.getPartySize(false) < t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"partycountgt",
+		(s, t, r) => (r.matching.game?.getPartySize(false) > t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"numinparty",
+		(s, t, r) => (r.matching.game?.getPartySize(false) === t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"numinpartylt",
+		(s, t, r) => (r.matching.game?.getPartySize(false) < t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"numinpartygt",
+		(s, t, r) => (r.matching.game?.getPartySize(false) > t.int0Parameter ? 1 : 0),
+		0,
+	],
+	// PartyCountAlive EQ/LT/GT (Triggers.cpp:2997–3010) — GetPartySize(true).
+	[
+		"numinpartyalive",
+		(s, t, r) => (r.matching.game?.getPartySize(true) === t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"numinpartyalivelt",
+		(s, t, r) => (r.matching.game?.getPartySize(true) < t.int0Parameter ? 1 : 0),
+		0,
+	],
+	[
+		"numinpartyalivegt",
+		(s, t, r) => (r.matching.game?.getPartySize(true) > t.int0Parameter ? 1 : 0),
+		0,
+	],
+	// LevelParty EQ/LT/GT (Triggers.cpp:3012–3040) — average alive level.
+	...["", "lt", "gt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "lt" ? (a, b) => a < b : (a, b) => a > b;
+		return [
+			`levelparty${suffix}`,
+			(s, t, r) => {
+				const game = r.matching.game;
+				const count = game?.getPartySize(true) ?? 0;
+				if (!count) return 0;
+				return cmp(Math.trunc(game.getTotalPartyLevel(true) / count), t.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// PartyGold EQ/LT/GT (Triggers.cpp:3042–3055).
+	[
+		"partygold",
+		(s, t, r) => ((r.matching.game?.partyGold ?? 0) === t.int0Parameter >>> 0 ? 1 : 0),
+		0,
+	],
+	[
+		"partygoldgt",
+		(s, t, r) => ((r.matching.game?.partyGold ?? 0) > t.int0Parameter >>> 0 ? 1 : 0),
+		0,
+	],
+	[
+		"partygoldlt",
+		(s, t, r) => ((r.matching.game?.partyGold ?? 0) < t.int0Parameter >>> 0 ? 1 : 0),
+		0,
+	],
+	// CheckPartyLevel (Triggers.cpp:3835–3842) — total level >= int0.
+	[
+		"checkpartylevel",
+		(s, t, r) => ((r.matching.game?.getTotalPartyLevel(false) ?? 0) >= t.int0Parameter ? 1 : 0),
+		0,
+	],
+	// CheckPartyAverageLevel (Triggers.cpp:3844–3873) — upstream bug kept: the
+	// switch returns 1 for EQUALS/LESS_THAN/GREATER_THAN whether or not the
+	// comparison matches (both paths return 1); only other modes return 0.
+	[
+		"checkpartyaveragelevel",
+		(s, t, r) => {
+			const mode = t.int1Parameter;
+			return mode === DiffMode.EQUALS ||
+				mode === DiffMode.LESS_THAN ||
+				mode === DiffMode.GREATER_THAN
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// EntirePartyOnMap / AnyPCOnMap (Triggers.cpp:2881–2907).
+	[
+		"entirepartyonmap",
+		(sender, trigger, runtime) => {
+			const map = sender.getCurrentArea();
+			const game = runtime.matching.game;
+			let i = game?.getPartySize(true) ?? 0;
+			while (i--) {
+				if (game.getPC(i, true)?.getCurrentArea() !== map) return 0;
+			}
+			return 1;
+		},
+		0,
+	],
+	[
+		"anypconmap",
+		(sender, trigger, runtime) => {
+			const map = sender.getCurrentArea();
+			const game = runtime.matching.game;
+			let i = game?.getPartySize(true) ?? 0;
+			while (i--) {
+				if (game.getPC(i, true)?.getCurrentArea() === map) return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// InActiveArea (Triggers.cpp:2909–2920) — object in the game's current area.
+	[
+		"inactivearea",
+		(sender, trigger, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			return tar && runtime.matching.game?.getCurrentArea() === tar.getCurrentArea() ? 1 : 0;
+		},
+		0,
+	],
+	// PartyRested (Triggers.cpp:4017–4020).
+	["partyrested", (sender) => (sender.matchTrigger(TRIGGER.partyrested) ? 1 : 0), 0],
+	// BeenInParty (Triggers.cpp:4324–4332) — MC_BEENINPARTY.
+	[
+		"beeninparty",
+		(sender) => {
+			const actor = asActor(sender);
+			return actor && actor.getStat(IE.IE_MC_FLAGS) & IE.MC_BEENINPARTY ? 1 : 0;
 		},
 		0,
 	],

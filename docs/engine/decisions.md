@@ -2207,3 +2207,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   svtriobj), InLine (the <30-degree collinearity angle test) and
   NearSavedLocation (saved pos / HomeLocation / point variable, PST
   non-isometric range bug kept) — 3 more test groups. Triggers.cpp 56% → 59%.
+
+## 2026-11-15 — round 567: party count/gold/level triggers (Batch 191)
+
+- Ported 22 party triggers: PartyCount EQ/LT/GT (+ the numinparty* original
+  link names), PartyCountAlive EQ/LT/GT, LevelParty EQ/LT/GT (average alive
+  level), PartyGold EQ/LT/GT, CheckPartyLevel (total >= int0),
+  CheckPartyAverageLevel, EntirePartyOnMap/AnyPCOnMap, InActiveArea,
+  PartyRested and BeenInParty (MC_BEENINPARTY) — 3 more test groups.
+  Triggers.cpp 59% → 63%.
+- Upstream bug kept and pinned: CheckPartyAverageLevel's switch returns 1 for
+  EQUALS/LESS_THAN/GREATER_THAN whether or not the comparison matches (both
+  the match and break paths return 1); only other DiffMode values return 0.
