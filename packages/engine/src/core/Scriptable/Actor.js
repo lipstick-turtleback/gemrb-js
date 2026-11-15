@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 78% (partial) / 68% (partial)
+// Readiness: 80% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,6 +22,7 @@ import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
+import { HCStrings } from "../../includes/strrefs.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST } from "../Effect.js";
@@ -2722,14 +2723,51 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.AddEffects");
 	}
 
-	/** AddExperience (Actor.cpp) — STUB, not yet ported. */
+	/** AddExperience (Actor.cpp:8172–8208) — mechanical port, unverified (WIS/difficulty/favored bonus + XP cap). */
 	addExperience(exp, combat) {
-		console.warn("not implemented: Actor.AddExperience");
+		console.warn("unverified, mechanically translated: Actor.AddExperience");
+		let bonus = this.services.getWisdomBonus?.(0, this.Modified[IE.IE_WIS]) ?? 0;
+		const adjustmentPercent =
+			this.services.gameData?.getDifficultyMod?.(1, this.svc().gameDifficulty) ?? 0;
+		// the "Suppress Extra Difficulty Damage" also switches off the XP bonus
+		if (combat && (!this.svc().noExtraDifficultyDmg || adjustmentPercent < 0)) {
+			bonus += adjustmentPercent;
+		}
+		bonus += this.getFavoredPenalties();
+		let xpStat = IE.IE_XP;
+		// decide which particular XP stat to add to (only for TNO's switchable classes)
+		const game = this.services.game;
+		if (this.svc().pstflags && this === game?.getPC(0, false)) {
+			// rule only applies to the protagonist
+			switch (this.BaseStats[IE.IE_CLASS]) {
+				case 4:
+					xpStat = IE.IE_XP_THIEF;
+					break;
+				case 1:
+					xpStat = IE.IE_XP_MAGE;
+					break;
+				case 2:
+				default: // just in case the character was modified
+					break;
+			}
+		}
+		let e = Math.floor((exp * (100 + bonus)) / 100) + this.BaseStats[xpStat];
+		const classID = this.getActiveClass() - 1;
+		const xpCap = this.services.xpCap ?? [];
+		const classcount = this.services.classcount ?? 0;
+		if (classID < classcount && xpCap[classID] > 0 && e > xpCap[classID]) {
+			e = xpCap[classID];
+		}
+		this.setBase(xpStat, e);
 	}
 
-	/** AddVVCell (Actor.cpp) — STUB, not yet ported. */
+	/** AddVVCell (Actor.cpp:9280+) — mechanical port, unverified (vfxDict multimap insert). */
 	addVVCell(vvc) {
-		console.warn("not implemented: Actor.AddVVCell");
+		console.warn("unverified, mechanically translated: Actor.AddVVCell");
+		this.vfxDict ??= new Map();
+		const key = vvc.ResName ?? "";
+		if (!this.vfxDict.has(key)) this.vfxDict.set(key, []);
+		this.vfxDict.get(key).push(vvc);
 	}
 
 	/** AdvanceAnimations (Actor.cpp) — STUB, not yet ported. */
@@ -2841,9 +2879,12 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.CheckWeaponQuickSlot");
 	}
 
-	/** ClearCurrentStanceAnims (Actor.cpp) — STUB, not yet ported. */
+	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — mechanical port, unverified. */
 	clearCurrentStanceAnims() {
-		console.warn("not implemented: Actor.ClearCurrentStanceAnims");
+		console.warn("unverified, mechanically translated: Actor.ClearCurrentStanceAnims");
+		this.currentStance ??= { anim: [], shadow: [] };
+		this.currentStance.anim = [];
+		this.currentStance.shadow = [];
 	}
 
 	/** CommandActor (Actor.cpp) — STUB, not yet ported. */
@@ -2930,21 +2971,57 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.DropItem");
 	}
 
-	/** FindOverlay (Actor.cpp) — STUB, not yet ported. */
+	/** FindOverlay (Actor.cpp:9272–9278) — mechanical port, unverified (seven eyes overlay). */
 	findOverlay(index) {
-		console.warn("not implemented: Actor.FindOverlay");
-		return null;
+		console.warn("unverified, mechanically translated: Actor.FindOverlay");
+		if (index >= OVERLAY_COUNT) return null;
+		// faster than hasvvccell: knows where to look; returns the vvc for manipulation
+		const resource = this.services.overrideVVC?.(this, index) ?? "";
+		const arr = this.getVVCCells(resource);
+		return arr[0] ?? null;
 	}
 
-	/** Gemrb2IWD2Qslot (Actor.cpp) — STUB, not yet ported. */
+	/** Gemrb2IWD2Qslot (Actor.cpp:9099–9128) — mechanical port, unverified (quickslot translation). */
 	gemrb2IWD2Qslot(actslot, slotindex) {
-		console.warn("not implemented: Actor.Gemrb2IWD2Qslot");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.Gemrb2IWD2Qslot");
+		const gemrb2iwd = [
+			11, 12, 3, 71, 72, 73, 0, 0, 14, 80, 83, 82, 81, 10, 7, 8, 0, 0, 0, 0, 2, 15, 4, 9, 13, 5,
+			119, 0, 0, 0, 0, 0,
+		];
+		let a = actslot;
+		if (this.svc().qSlotTranslation && slotindex > 2) {
+			if (a === 100 /* ACT_NONE */) {
+				// do nothing
+			} else if (a >= 80 /* ACT_IWDQSONG */) {
+				a = 110 + (a % 10); // quick songs
+			} else if (a >= 70 /* ACT_IWDQSPEC */) {
+				a = 90 + (a % 10); // quick abilities
+			} else if (a >= 60 /* ACT_IWDQITEM */) {
+				a = 80 + (a % 10); // quick items
+			} else if (a >= 50 /* ACT_IWDQSPELL */) {
+				a = 70 + (a % 10); // quick spells
+			} else if (a >= 40 /* ACT_BARD */) {
+				a = 50 + (a % 10); // spellbooks
+			} else if (a >= 32) {
+				// here be dragons
+			} else {
+				a = gemrb2iwd[a];
+			}
+		}
+		return a;
 	}
 
-	/** GetActionButtonRow (Actor.cpp) — STUB, not yet ported. */
+	/** GetActionButtonRow (Actor.cpp:9088–9097) — mechanical port, unverified. */
 	getActionButtonRow(ar) {
-		console.warn("not implemented: Actor.GetActionButtonRow");
+		console.warn("unverified, mechanically translated: Actor.GetActionButtonRow");
+		// at this point we need the stats for the action button row (only controlled creatures/pcs)
+		this.createStats();
+		this.initButtons(this.getActiveClass(), false);
+		const GUIBT_COUNT = this.services.guibTCount ?? 32;
+		for (let i = 0; i < GUIBT_COUNT; i++) {
+			ar[i] = this.iWD2GemrbQslot(i);
+		}
+		return ar;
 	}
 
 	/** GetActiveClass (Actor.cpp:11655–11682) — mechanical port, unverified (effective class, inactive dual). */
@@ -3186,9 +3263,14 @@ export class Actor extends Movable {
 		return this.getClassLevel(levelslotsbg[cid]);
 	}
 
-	/** GetNextAnimation (Actor.cpp) — STUB, not yet ported. */
+	/** GetNextAnimation (Actor.cpp:6343–6351) — mechanical port, unverified (debug avatar cycle). */
 	getNextAnimation() {
-		console.warn("not implemented: Actor.GetNextAnimation");
+		console.warn("unverified, mechanically translated: Actor.GetNextAnimation");
+		const count = this.services.getAvatarsCount?.() ?? 0;
+		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) - 1;
+		if (rowNum >= count) rowNum = count - 1;
+		const newAnimID = this.services.getAvatarStruct?.(rowNum)?.AnimID ?? 0;
+		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
 	/** GetNextStance (Actor.cpp) — STUB, not yet ported. */
@@ -3208,9 +3290,14 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** GetPrevAnimation (Actor.cpp) — STUB, not yet ported. */
+	/** GetPrevAnimation (Actor.cpp:6353–6361) — mechanical port, unverified (debug avatar cycle). */
 	getPrevAnimation() {
-		console.warn("not implemented: Actor.GetPrevAnimation");
+		console.warn("unverified, mechanically translated: Actor.GetPrevAnimation");
+		const count = this.services.getAvatarsCount?.() ?? 0;
+		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) + 1;
+		if (rowNum >= count) rowNum = 0;
+		const newAnimID = this.services.getAvatarStruct?.(rowNum)?.AnimID ?? 0;
+		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
 	/** GetProficiencyBonus (Actor.cpp) — STUB, not yet ported. */
@@ -3219,10 +3306,17 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	/** GetQuickSlot (Actor.cpp:9352–9362) — mechanical port, unverified. */
 	getQuickSlot(slot) {
-		console.warn("not implemented: Actor.GetQuickSlot");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetQuickSlot");
+		const Inv = this.inventory.constructor;
+		if (!this.inventory.isSlotEmpty(Inv.getMagicSlot())) {
+			return Inv.getMagicSlot();
+		}
+		if (!this.PCStats) {
+			return slot + Inv.getWeaponSlot();
+		}
+		return this.PCStats.QuickWeaponSlots[slot];
 	}
 
 	/** GetSkill (Actor.cpp:10391–10420) — mechanical port, unverified. */
@@ -3308,10 +3402,12 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetVVCCells (Actor.cpp) — STUB, not yet ported. */
+	/** GetVVCCells (Actor.cpp:9252–9256) — mechanical port, unverified (vfxDict multimap range). */
 	getVVCCells(resource) {
-		console.warn("not implemented: Actor.GetVVCCells");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetVVCCells");
+		// vfxDict is a multimap resource → ScriptedAnimation; return the matching range
+		const dict = this.vfxDict ?? new Map();
+		return dict.get(resource) ?? [];
 	}
 
 	/** GetVerbalConstantSound (Actor.cpp) — STUB, not yet ported. */
@@ -3319,10 +3415,12 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.GetVerbalConstantSound");
 	}
 
-	/** GetWeapon (Actor.cpp) — STUB, not yet ported. */
+	/** GetWeapon (Actor.cpp:6389–6394) — mechanical port, unverified (weapon header, arrow for bow+arrow). */
 	getWeapon(leftOrRight) {
-		console.warn("not implemented: Actor.GetWeapon");
-		return null;
+		console.warn("unverified, mechanically translated: Actor.GetWeapon");
+		// only use the shield slot if we are dual wielding
+		const lr = leftOrRight && this.isDualWielding();
+		return this.weaponInfo[lr ? 1 : 0].extHeader;
 	}
 
 	/** GetWeaponRange (Actor.cpp) — STUB, not yet ported. */
@@ -3369,10 +3467,10 @@ export class Actor extends Movable {
 		return Boolean(this.BaseStats[pos] & bit);
 	}
 
-	/** HasVVCCell (Actor.cpp) — STUB, not yet ported. */
+	/** HasVVCCell (Actor.cpp:9241–9244) — mechanical port, unverified. */
 	hasVVCCell(resource) {
-		console.warn("not implemented: Actor.HasVVCCell");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.HasVVCCell");
+		return this.getVVCCells(resource).length > 0;
 	}
 
 	/** HibernateIfAble (Actor.cpp) — STUB, not yet ported. */
@@ -3381,10 +3479,38 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IWD2GemrbQslot (Actor.cpp) — STUB, not yet ported. */
+	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — mechanical port, unverified (quickslot translation). */
 	iWD2GemrbQslot(slotIndex) {
-		console.warn("not implemented: Actor.IWD2GemrbQslot");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.IWD2GemrbQslot");
+		const iwd2gemrb = [
+			0, 0, 20, 2, 22, 25, 0, 14, 15, 23, 13, 0, 1, 24, 8, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+			0, 0, 0, 0,
+		];
+		if (slotIndex >= (this.PCStats?.QSlots?.length ?? 0)) return 0;
+		let qslot = this.PCStats.QSlots[slotIndex];
+		// the first three buttons are hardcoded in gemrb; don't mess with them
+		if (this.svc().qSlotTranslation && slotIndex > 2) {
+			if (qslot === 119) {
+				qslot = 26; // ACT_WILDERNESS, yep...
+			} else if (qslot === 100 /* ACT_NONE */) {
+				// do nothing
+			} else if (qslot >= 110) {
+				qslot = 80 + (qslot % 10); // ACT_IWDQSONG, quick songs
+			} else if (qslot >= 90) {
+				qslot = 70 + (qslot % 10); // ACT_IWDQSPEC, quick abilities
+			} else if (qslot >= 80) {
+				qslot = 60 + (qslot % 10); // ACT_IWDQITEM, quick items
+			} else if (qslot >= 70) {
+				qslot = 50 + (qslot % 10); // ACT_IWDQSPELL, quick spells
+			} else if (qslot >= 50) {
+				qslot = 40 + (qslot % 10); // ACT_BARD, spellbooks
+			} else if (qslot >= 32) {
+				// here be dragons
+			} else {
+				qslot = iwd2gemrb[qslot];
+			}
+		}
+		return qslot;
 	}
 
 	/** IdleActions (Actor.cpp) — STUB, not yet ported. */
@@ -3457,10 +3583,20 @@ export class Actor extends Movable {
 		return dualSwap[tmpclass] === (this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY);
 	}
 
-	/** IsDualWielding (Actor.cpp) — STUB, not yet ported. */
+	/** IsDualWielding (Actor.cpp:6363–6387) — mechanical port, unverified (shield slot is a weapon). */
 	isDualWielding() {
-		console.warn("not implemented: Actor.IsDualWielding");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.IsDualWielding");
+		const Inv = this.inventory.constructor;
+		// if the shield slot is a weapon, we're dual wielding
+		const used = this.inventory.getUsedWeapon(true);
+		const wield = used.item;
+		const slot = used.slot;
+		if (!wield || slot === Inv.getFistSlot() || slot === Inv.getMagicSlot()) return 0;
+		const itm = this.services.gameData?.getItem(wield.ItemResRef, true);
+		if (!itm) return 0;
+		// if the item is usable in weapon slot, then it is weapon
+		const weapon = this.services.checkItemType?.(itm, this.services.slotWeapon ?? 1) ?? 0;
+		return weapon > 0 ? 1 : 0;
 	}
 
 	/** IsInvisibleTo (Actor.cpp:11482–11512) — mechanical port, unverified. */
@@ -3601,9 +3737,13 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.ReinitQuickSlots");
 	}
 
-	/** RemoveVVCells (Actor.cpp) — STUB, not yet ported. */
+	/** RemoveVVCells (Actor.cpp:9258–9268) — mechanical port, unverified. */
 	removeVVCells(vvcIdx) {
-		console.warn("not implemented: Actor.RemoveVVCells");
+		console.warn("unverified, mechanically translated: Actor.RemoveVVCells");
+		const resource = this.services.overrideVVC?.(this, vvcIdx) ?? "";
+		for (const vvc of this.getVVCCells(resource)) {
+			vvc.setPhase?.(2 /* P_RELEASE */);
+		}
 	}
 
 	/** RequiresUMD (Actor.cpp) — STUB, not yet ported. */
@@ -3634,9 +3774,13 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** SetActionButtonRow (Actor.cpp) — STUB, not yet ported. */
+	/** SetActionButtonRow (Actor.cpp:9081–9086) — mechanical port, unverified. */
 	setActionButtonRow(ar) {
-		console.warn("not implemented: Actor.SetActionButtonRow");
+		console.warn("unverified, mechanically translated: Actor.SetActionButtonRow");
+		const GUIBT_COUNT = this.services.guibTCount ?? 32;
+		for (let i = 0; i < GUIBT_COUNT; i++) {
+			this.PCStats.QSlots[i] = ar[i];
+		}
 	}
 
 	/** SetAnimatedTalking (Actor.cpp) — STUB, not yet ported. */
@@ -3675,10 +3819,41 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.SetDefaultActions");
 	}
 
-	/** SetEquippedQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — mechanical port, unverified (marks quickslot equipped). */
 	setEquippedQuickSlot(slot, header) {
-		console.warn("not implemented: Actor.SetEquippedQuickSlot");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.SetEquippedQuickSlot");
+		const Inv = this.inventory.constructor;
+		if (!this.PCStats) {
+			this.inventory.setEquippedSlot(slot, Math.max(0, header));
+			return HCStrings.count;
+		}
+		let s = slot;
+		let h = header;
+		if (s < 0 || s === 1000 /* IW_NO_EQUIPPED */) {
+			if (s === 1000 /* IW_NO_EQUIPPED */) s = Inv.getFistSlot();
+			let i;
+			for (i = 0; i < 8 /* MAX_QUICKWEAPONSLOT */; i++) {
+				if (s + Inv.getWeaponSlot() === this.PCStats.QuickWeaponSlots[i]) {
+					s = i;
+					break;
+				}
+			}
+			// if it is the fist slot and not currently used, then set it up
+			if (i === 8 /* MAX_QUICKWEAPONSLOT */) {
+				this.inventory.setEquippedSlot(1000 /* IW_NO_EQUIPPED */, 0);
+				return HCStrings.count;
+			}
+		}
+		if (h === -1) {
+			h = this.PCStats.QuickWeaponHeaders[s];
+		} else {
+			this.PCStats.QuickWeaponHeaders[s] = h;
+		}
+		s = Inv.getWeaponQuickSlot(this.PCStats.QuickWeaponSlots[s]);
+		if (this.inventory.setEquippedSlot(s, h)) {
+			return HCStrings.count;
+		}
+		return HCStrings.MagicWeapon;
 	}
 
 	/** SetFeat (Actor.cpp:10001–10011) — mechanical port, unverified. */

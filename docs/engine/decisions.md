@@ -1457,3 +1457,21 @@ best-effort, all marked `unverified, mechanically translated:`):
   imports (BitOp/setBits, getOrient/nextOrientation). Fixed a noParameterAssign lint error
   in GetKitIndex. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
   75→78. Running totals: 281 mechanical ports, 152 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 685: bulk mechanical translation — Actor (batch 2)
+
+Continued the Actor bulk translation (owner strategy). **17 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`):
+
+- VVC/overlay: ClearCurrentStanceAnims, HasVVCCell, GetVVCCells, FindOverlay, AddVVCell,
+  RemoveVVCells (vfxDict modeled as a Map resource→array multimap).
+- quickslot/action-button: GetQuickSlot, SetEquippedQuickSlot, SetActionButtonRow,
+  GetActionButtonRow, Gemrb2IWD2Qslot, IWD2GemrbQslot (the gemrb↔iwd2 quickslot
+  translation tables inlined; ACT_* constants as numeric literals with cites).
+- XP/animation/combat: AddExperience (WIS/difficulty/favored bonus + TNO XP-stat split +
+  XP cap), GetNextAnimation, GetPrevAnimation, GetWeapon, IsDualWielding.
+  Added HCStrings import; inventory static slot getters accessed via
+  `this.inventory.constructor`. Full suite (3195) + lint + web build stay green. Actor.cpp
+  portPercent 78→80. Running totals: 298 mechanical ports, 135 untouched stubs (all in
+  Actor.js).
