@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 34% (partial) / 91% (partial)
+// Readiness: 35% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,7 +15,7 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
-import { feet2Pixels, ScriptableType, withinPersonalRange } from "../Core.js";
+import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
 import { GFFlags } from "../globals.js";
@@ -1277,5 +1277,158 @@ export const actionLinksBatch = [
 			);
 		},
 		0,
+	],
+	// AttackOneRound (Actions.cpp:5197–5227) — unverified, mechanically translated:
+	[
+		"attackoneround",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+			if (!tar || (tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (sender.getInternalFlag() & IF.STOPATTACK) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!sender.CurrentActionState) {
+				sender.CurrentActionState = runtime.matching.game?.time?.round_size ?? 100;
+			}
+			attackCore(sender, tar, 0, runtime);
+			if (sender.CurrentActionState <= 1) sender.releaseCurrentAction();
+			else sender.CurrentActionState--;
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// AttackReevaluate (Actions.cpp:5340–5388) — unverified, mechanically translated:
+	[
+		"attackreevaluate",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const game = runtime.matching.game;
+			if (sender.CurrentActionState) {
+				// check if our target is still ok, otherwise reevaluate it
+				const curTar = game?.getActorByGlobalID(sender.CurrentActionTarget);
+				const curAct = asActor(curTar);
+				if (
+					!curTar ||
+					(curAct && !curAct.validTarget(GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_HIDDEN))
+				) {
+					sender.CurrentActionTarget = 0; // grab the target object anew below
+				}
+			} else {
+				sender.CurrentActionState = action.int0Parameter;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+			if (!tar || (tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (sender.getInternalFlag() & IF.STOPATTACK) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			// same target as before: don't play the war cry again
+			let flags = 0;
+			if (sender.objects.LastTargetPersistent === tar.getGlobalID()) flags = AC.NO_SOUND;
+			attackCore(sender, tar, flags, runtime);
+			action.int2Parameter = 1;
+			// moving between areas: stop the normal flow
+			if (sender.getInternalFlag() & IF.USEEXIT) return;
+			sender.CurrentActionState--;
+			if (sender.CurrentActionState <= 0) sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// RunningAttack (Actions.cpp:5229–5249) — unverified, mechanically translated:
+	[
+		"runningattack",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+			if (!tar || (tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (sender.getInternalFlag() & IF.STOPATTACK) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			attackCore(sender, tar, AC.RUNNING, runtime);
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// RunningAttackNoSound (Actions.cpp:5251+) — unverified, mechanically translated:
+	[
+		"runningattacknosound",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+			if (!tar || (tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (sender.getInternalFlag() & IF.STOPATTACK) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			attackCore(sender, tar, AC.RUNNING | AC.NO_SOUND, runtime);
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// BashDoor (Actions.cpp:6594–6647) — unverified, mechanically translated:
+	[
+		"bashdoor",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			const actor = asActor(sender);
+			if (!gc || !actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const target = runtime.matching.getScriptableFromObject(sender, action);
+			if (!target) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			let pos;
+			let dist;
+			if (target.Type === ST_DOOR) {
+				const r = target.getClosestApproach(sender);
+				pos = r.point;
+				dist = r.distance;
+			} else if (target.Type === ST_CONTAINER) {
+				pos = target.Pos;
+				dist = personalDistance(pos, sender);
+			} else {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const maxDist =
+				runtime.maxOperatingDistance ?? (runtime.hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40);
+			if (dist > maxDist) {
+				moveNearerToPoint(sender, pos, maxDist, 0, runtime);
+				return;
+			}
+			// bashing makes the actor visible
+			actor.cureInvisibility();
+			gc.setTargetMode?.(2 /* TargetMode.Attack */);
+			target.tryBashLock?.(actor);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
 	],
 ];

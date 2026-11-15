@@ -2060,3 +2060,16 @@ audit (no other risks; `morale` is a trigger, not an action). **Rule going forwa
 adding a handler, check exact duplicates AND prefix-shadowing across all link files, and
 place any name that extends an existing action after that action's own array entry.**
 Actions.cpp portPercent 33→34 (~174/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 733: transcription push — attack/bash family complete (+5)
+
+Transcribed +5 unchecked handlers completing the core attack family: AttackOneRound &
+AttackReevaluate (CurrentActionState/CurrentActionTarget action-state, reevaluate
+validTarget check, war-cry suppression on same target), RunningAttack &
+RunningAttackNoSound (AttackCore with AC_RUNNING), BashDoor (Door.getClosestApproach /
+container personalDistance, maxOperatingDistance approach, cureInvisibility +
+setTargetMode(Attack) + tryBashLock). Verified no dupes/prefix-shadow (attack* shorter
+name already first). Actions.cpp portPercent 34→35 (~179/511); ActionLinks.js 47 unchecked
+markers. Full suite (3195) + lint + web green; real-data 3195/3195 on 2 consecutive runs
+(one transient flake did not reproduce — pre-existing, unrelated). Remaining attack work:
+ForceAttack/GroupAttack (need NIDSpecial3 / specific-value targeting).
