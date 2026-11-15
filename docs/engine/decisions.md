@@ -2796,3 +2796,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   MovementRateModifier2), Icon:Remove (0xf0), and the generics
   CriticalMissModifier/IgnoreReputationBreakingPoint plus Cure:Invisible2
   (alias) — 2 more test groups. FXOpcodes.cpp 80% → 82% (229/377).
+
+## 2026-11-15 — round 617: variable/spell-remove/timeless opcodes (Batch 241)
+
+- Ported ModifyGlobalVariable (0x109, game.locals set/increment with the IWD
+  empty-resource RETURN_TO_LONELYWOOD hack), ModifyLocalVariable (0x135,
+  target.locals), Spell:Remove (0x93, the 8-char-resource onlyknown quirk +
+  the mode 1/2 deplete loops), and TimelessState (0x136, IE_DISABLETIMESTOP) —
+  2 more test groups. Spell:Learn deferred (needs the full Actor.LearnSpell
+  chance-to-learn roll). FXOpcodes.cpp 82% → 84% (233/377).

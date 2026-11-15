@@ -3860,3 +3860,72 @@ test("ForceVisible/FreeAction/Icon:Remove (FXOpcodes.cpp:4461,5140,6951)", () =>
 	D("Icon:Remove").fn(c, c, fx({ Parameter2: 5 }));
 	assert.deepEqual(rp2.at(-1), [reg.resolveEffect("Icon:Display"), 5]);
 });
+
+// ── variable/spell-remove/timeless opcodes (round 617) ──────────────────────
+
+test("ModifyGlobalVariable/ModifyLocalVariable set + increment (FXOpcodes.cpp:7295,7935)", () => {
+	const reg = buildRegistry();
+	const game = { locals: new ieVarsMap() };
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// global set (Parameter2=0)
+	const a = wiredActor(reg);
+	D("ModifyGlobalVariable").fn(
+		a,
+		a,
+		fx({ Resource: "MYVAR", Parameter1: 5, Parameter2: 0, IsVariable: 1 }),
+	);
+	assert.equal(game.locals.get("MYVAR"), 5);
+	// global increment (Parameter2=1)
+	D("ModifyGlobalVariable").fn(
+		a,
+		a,
+		fx({ Resource: "MYVAR", Parameter1: 3, Parameter2: 1, IsVariable: 1 }),
+	);
+	assert.equal(game.locals.get("MYVAR"), 8);
+	// local set
+	const b = wiredActor(reg);
+	D("ModifyLocalVariable").fn(
+		b,
+		b,
+		fx({ Resource: "LOC", Parameter1: 7, Parameter2: 0, IsVariable: 1 }),
+	);
+	assert.equal(b.locals.get("LOC"), 7);
+	// local increment
+	D("ModifyLocalVariable").fn(
+		b,
+		b,
+		fx({ Resource: "LOC", Parameter1: 2, Parameter2: 1, IsVariable: 1 }),
+	);
+	assert.equal(b.locals.get("LOC"), 9);
+});
+
+test("Spell:Remove modes + TimelessState (FXOpcodes.cpp:5259,7958)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Spell:Remove default: 8-char resource → onlyknown=true
+	const calls = [];
+	const a = wiredActor(reg);
+	a.spellbook = { removeSpell: (r, ok) => calls.push([r, ok]), haveSpell: () => false };
+	D("Spell:Remove").fn(a, a, fx({ Resource: "SPWI1120", Parameter2: 0 }));
+	assert.deepEqual(calls.at(-1), ["SPWI1120", true], "8-char onlyknown");
+	// short resource → onlyknown=false
+	D("Spell:Remove").fn(a, a, fx({ Resource: "SPWI1", Parameter2: 0 }));
+	assert.deepEqual(calls.at(-1), ["SPWI1", false]);
+	// mode 2: deplete Parameter1 times
+	let depletes = 0;
+	const b = wiredActor(reg);
+	b.spellbook = {
+		haveSpell: (r, flags) => {
+			depletes++;
+			return false;
+		},
+	};
+	D("Spell:Remove").fn(b, b, fx({ Resource: "SPWI112", Parameter1: 3, Parameter2: 2 }));
+	assert.equal(depletes, 3, "deplete 3 times");
+	// TimelessState
+	const c = wiredActor(reg);
+	D("TimelessState").fn(c, c, fx({ Parameter2: 1 }));
+	assert.equal(c.getStat(IE.IE_DISABLETIMESTOP), 1);
+});

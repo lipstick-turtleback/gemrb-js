@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 82% (partial)
+// Readiness: 84% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -33,6 +33,7 @@ import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import {
+	HS_DEPLETE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 	MAX_SPELL_LEVEL,
@@ -2525,6 +2526,61 @@ function fxRemovePortraitIcon(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_modify_global_variable (op 0x109, FXOpcodes.cpp:7295) — set/increment a
+// game global; the IWD empty-resource hack returns to Lonelywood.
+function fxModifyGlobalVariable(_o, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (!fx.IsVariable) {
+		fx.VariableName = fx.Resource + fx.Resource2 + fx.Resource3 + fx.Resource4;
+		fx.IsVariable = 1;
+	}
+	if (!fx.Resource) fx.VariableName = "RETURN_TO_LONELYWOOD";
+	const key = fx.Resource;
+	if (fx.Parameter2) game?.locals?.incrementOrCreate(key, fx.Parameter1, false);
+	else game?.locals?.set(key, fx.Parameter1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_modify_local_variable (op 0x135, FXOpcodes.cpp:7935).
+function fxModifyLocalVariable(_o, target, fx) {
+	if (!fx.IsVariable) {
+		fx.VariableName = fx.Resource + fx.Resource2 + fx.Resource3 + fx.Resource4;
+		fx.IsVariable = 1;
+	}
+	const key = fx.Resource;
+	if (fx.Parameter2) target.locals.incrementOrCreate(key, fx.Parameter1, false);
+	else target.locals.set(key, fx.Parameter1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_spell (op 0x93 "Spell:Remove", FXOpcodes.cpp:5259) — the poor IE
+// design: an 8-char resource removes only known spells; mode 1/2 deplete.
+function fxRemoveSpell(_o, target, fx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	switch (fx.Parameter2) {
+		default: {
+			const onlyknown = fx.Resource.length === 8;
+			book.removeSpell(fx.Resource, onlyknown);
+			break;
+		}
+		case 1: // forget all spells of Resource
+			while (book.haveSpell(fx.Resource, HS_DEPLETE)) {
+				/* deplete until gone */
+			}
+			break;
+		case 2: // forget x spells of resource
+			for (let n = fx.Parameter1; n > 0; n--) book.haveSpell(fx.Resource, HS_DEPLETE);
+			break;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_timeless_modifier (op 0x136 "TimelessState", FXOpcodes.cpp:7958).
+function fxTimeless(_o, target, fx) {
+	STAT_SET(target, IE.IE_DISABLETIMESTOP, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3069,6 +3125,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("CriticalMissModifier", wrap(fxGenericEffect), 0),
 		makeEffectDesc("IgnoreReputationBreakingPoint", wrap(fxGenericEffect), 0),
 		makeEffectDesc("Cure:Invisible2", wrap(fxCureInvisible), 0),
+		makeEffectDesc("ModifyGlobalVariable", wrap(fxModifyGlobalVariable), 0),
+		makeEffectDesc("ModifyLocalVariable", wrap(fxModifyLocalVariable), 0),
+		makeEffectDesc("Spell:Remove", wrap(fxRemoveSpell), 0),
+		makeEffectDesc("TimelessState", wrap(fxTimeless), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
