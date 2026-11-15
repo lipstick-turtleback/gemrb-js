@@ -229,6 +229,7 @@ export {
 	ieInventoryType,
 	SLOT,
 	SLOT_AUTOEQUIP,
+	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "./core/Inventory.js";
 export {

@@ -213,6 +213,24 @@ private `#getItemPointer` helper and are pinned headlessly by
 in the port until its `KillSlot`/`EquipItem` callers land. The generated public
 `getItemPointer` duplicate was removed (the private helper is the counterpart).
 
+## Used-weapon resolution (round 667, Batch 290)
+
+Pinned by `batch290-inventory-usedweapon.test.js`:
+
+- `GetUsedWeapon(leftorright)` (`Inventory.cpp:1561–1597`) returns the wielded
+  weapon's `CREItem` as `{ item, slot }` (the upstream `int& slot` out-param).
+  Priority: the **magic weapon slot** overrides everything (when it holds a
+  non-empty resref); `leftorright` reads the **shield slot** and never falls back
+  to the fist; otherwise the equipped slot — and if that slot is a quiver
+  (`QuerySlotEffects & SLOT_EFFECT_MISSILE`), it resolves to the launcher via
+  `FindRangedWeapon`; an empty slot falls back to the **fist**.
+- `GetEquippedExtHeader(header)` (`Inventory.cpp:1387–1397`) returns the given
+  extended header of the **main-hand** used weapon (`GetUsedWeapon(false)`),
+  null when there is no weapon/item/header. Because `Equipped` holds the
+  projectile rather than the launcher, this resolves a quiver to its bow.
+- Added the `SLOT_EFFECT` enum (`Interface.h:220–228`: NONE/ITEM/FIST/MAGIC/
+  MELEE/MISSILE/LEFT/HEAD/ALIAS) that `QuerySlotEffects` returns.
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two

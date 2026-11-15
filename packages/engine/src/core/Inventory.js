@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: 57% (partial)
+// Readiness: 60% (partial) / 57% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -82,6 +82,19 @@ export const IE_INV_DEPLETABLE = IE_INV_ITEM.MAGICAL | IE_INV_ITEM.DESTRUCTIBLE;
 
 // --- equip flags (Inventory.h:104–107) ---
 export const EQUIP = Object.freeze({ NONE: 0, MELEE: 1, RANGED: 2, FORCE: 4 });
+
+// --- slot effects (Interface.h:220–228, QuerySlotEffects returns these) ---
+export const SLOT_EFFECT = Object.freeze({
+	NONE: 0,
+	ITEM: 1,
+	FIST: 2,
+	MAGIC: 3,
+	MELEE: 4,
+	MISSILE: 5,
+	LEFT: 6,
+	HEAD: 7,
+	ALIAS: 100,
+});
 
 /**
  * CREItem (Inventory.h:145–181) — item-instance values (identified, charges,
@@ -1077,20 +1090,58 @@ export class Inventory {
 		return false;
 	}
 
-	/** GetEquippedExtHeader (Inventory.cpp) — STUB, not yet ported. */
+	/**
+	 * GetEquippedExtHeader (Inventory.cpp:1387–1397) — the given extended header
+	 * of the main-hand used weapon (Equipped holds the projectile, not the
+	 * launcher, so GetUsedWeapon resolves it). Null when no weapon/item/header.
+	 */
 	getEquippedExtHeader(header) {
-		console.warn("not implemented: Inventory.GetEquippedExtHeader");
-		return null;
+		const { item: creItem } = this.getUsedWeapon(false); // main hand only
+		if (!creItem) return null;
+		const item = this.svc().getItem(creItem.ItemResRef);
+		if (!item) return null;
+		return item.getExtHeader(header);
 	}
 
 	// GetItemPointer is private upstream (Inventory.h:364) and already ported
 	// as #getItemPointer above — the generated public duplicate was removed
 	// (round 652); no public callers exist.
 
-	/** GetUsedWeapon (Inventory.cpp) — STUB, not yet ported. */
-	getUsedWeapon(leftorright, slot) {
-		console.warn("not implemented: Inventory.GetUsedWeapon");
-		return null;
+	/**
+	 * GetUsedWeapon (Inventory.cpp:1561–1597) — the wielded weapon's CREItem.
+	 * The magic weapon slot overrides everything; `leftorright` reads the shield
+	 * slot (never the fist); otherwise the equipped slot, resolving a quiver to
+	 * its launcher via FindRangedWeapon, falling back to the fist. The upstream
+	 * `int& slot` out-param becomes the returned `{ item, slot }`.
+	 */
+	getUsedWeapon(leftorright) {
+		let slot;
+		let ret;
+		if (SLOT_MAGIC !== -1) {
+			slot = SLOT_MAGIC;
+			ret = this.getSlotItem(slot);
+			if (ret && ret.ItemResRef !== "") return { item: ret, slot };
+		}
+		if (leftorright) {
+			// no shield slot → nothing in the right hand; never return the fist
+			slot = this.getShieldSlot();
+			if (slot >= 0) {
+				ret = this.getSlotItem(slot);
+				return { item: ret ?? null, slot };
+			}
+			return { item: null, slot };
+		}
+		slot = this.getEquippedSlot();
+		if ((this.svc().querySlotEffects(slot) & SLOT_EFFECT.MISSILE) === SLOT_EFFECT.MISSILE) {
+			slot = this.findRangedWeapon();
+		}
+		ret = this.getSlotItem(slot);
+		if (!ret) {
+			// return the fist weapon
+			slot = SLOT_FIST;
+			ret = this.getSlotItem(slot);
+		}
+		return { item: ret ?? null, slot };
 	}
 
 	/** RemoveSlotEffects (Inventory.cpp) — STUB, not yet ported. */

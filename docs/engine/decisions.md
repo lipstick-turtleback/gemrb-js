@@ -1185,3 +1185,15 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
 - Game.h portPercent 76 → 88. With TileMap finished last round, all five of the
   owner's <150-LOC files are now complete on the engine side (Video/VFS/
   TraversabilityCache remainders are host seams / a perf optimization).
+
+## 2026-11-15 — round 667: Inventory used-weapon resolution (Batch 290)
+
+- Ported `GetUsedWeapon` (`Inventory.cpp:1561–1597`, returned as `{ item, slot }`
+  for the upstream `int& slot` out-param) and `GetEquippedExtHeader`
+  (`Inventory.cpp:1387–1397`). Magic-slot override → shield (leftorright, never
+  fist) → equipped slot, resolving a quiver to its launcher via `FindRangedWeapon`,
+  falling back to the fist. Six headless tests
+  (`batch290-inventory-usedweapon.test.js`) pin them on the BG2 slot layout.
+- Added the `SLOT_EFFECT` enum (`Interface.h:220–228`) that `QuerySlotEffects`
+  returns; law recorded in `specs/inventory.md`.
+- Inventory.cpp portPercent 57 → 60 (stubs 19 → 17).
