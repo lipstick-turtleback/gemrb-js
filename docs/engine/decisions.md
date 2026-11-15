@@ -1791,3 +1791,22 @@ UpdateDrawingRegion called `this.size?.()` but upstream `Region box(Pos, Size())
 default-constructed Size (0,0), not a method; replaced with the literal {w:0,h:0}. After
 the fix, no undefined no-arg method calls remain. Full suite (3195) + real-data + lint +
 web build stay green.
+
+## 2026-11-15 — round 712: verification — undefined-method sweep + VVC ports (7 fixes)
+
+Continued the verification phase with a broader sweep for undefined `this.method(...)`
+calls (with args) across the Actor hierarchy, plus a review of the VVC/overlay ports.
+**Found + fixed 7 bugs:**
+
+1. UpdateDrawingRegion called `this.expandToRegion?.(box, r)` — a Region method invoked on
+   the Actor (no-op), so the drawing box never expanded. Replaced with an inline
+   bounding-box `expandBox` helper (4 call sites).
+2. AddVVCell was missing `vvc.SetPos(Pos)` and the `vfxQueue.insert` — VVCs would never
+   render. Added both (vfxQueue is the Actor-owned render queue).
+   3–7. Method-form calls to upstream static helpers / host presentation converted to the
+   injectable service form: GetVarName (×2, checkOnDeath), GetClab + GetClabIWD2 (applyKit),
+   GetIWD2KitIndex (×2, getKitIndex), DrawCircle (Draw → host seam).
+   Verified RemoveVVCells/GetVVCCells/HasVVCCell/FindOverlay match upstream. After the fixes
+   the undefined-method sweep is clean. Full suite (3195) + lint + web build green; real-data
+   suite passed 8 consecutive runs (one transient assertion early on did not reproduce —
+   rendering/service changes are not exercised by the headless sim tests).

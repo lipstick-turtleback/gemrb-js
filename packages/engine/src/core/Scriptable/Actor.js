@@ -2781,10 +2781,14 @@ export class Actor extends Movable {
 	/** AddVVCell (Actor.cpp:9280+) — mechanical port, unverified (vfxDict multimap insert). */
 	addVVCell(vvc) {
 		console.warn("unverified, mechanically translated: Actor.AddVVCell");
+		vvc.setPos?.(this.Pos);
 		this.vfxDict ??= new Map();
 		const key = vvc.ResName ?? "";
 		if (!this.vfxDict.has(key)) this.vfxDict.set(key, []);
 		this.vfxDict.get(key).push(vvc);
+		// vfxQueue owns the VVC (upstream vfxQueue.insert); rendered by Draw/UpdateDrawingState
+		this.vfxQueue ??= [];
+		this.vfxQueue.push(vvc);
 	}
 
 	/** AdvanceAnimations (Actor.cpp:8402–8473) — mechanical port, unverified (stance anim parts in z-order). */
@@ -2908,11 +2912,11 @@ export class Actor extends Movable {
 		// iwd2 has support for multikit characters, so we have more work
 		let clab = "";
 		if (this.creVersion === CREVersion.V2_2) {
-			clab = this.getClabIWD2?.(kit, baseclass) ?? "";
+			clab = this.services.getClabIWD2?.(kit, baseclass) ?? "";
 			cls = baseclass;
 		} else if (row) {
 			// bg2 kit abilities
-			const r = this.getClab?.(row, kitclass) ?? { clab: "", kitclass: 0 };
+			const r = this.services.getClab?.(row, kitclass) ?? { clab: "", kitclass: 0 };
 			clab = r.clab;
 			kitclass = r.kitclass;
 			if (!clab) return false;
@@ -3178,13 +3182,13 @@ export class Actor extends Movable {
 				this.incrementDeathVariable(
 					game.kaputz,
 					format,
-					this.getVarName?.("faction", this.BaseStats[IE.IE_FACTION]),
+					this.services.getVarName?.("faction", this.BaseStats[IE.IE_FACTION]) ?? "",
 				);
 			if (this.AppearanceFlags & 2 /* APP_TEAM */)
 				this.incrementDeathVariable(
 					game.kaputz,
 					format,
-					this.getVarName?.("team", this.BaseStats[IE.IE_TEAM]),
+					this.services.getVarName?.("team", this.BaseStats[IE.IE_TEAM]) ?? "",
 				);
 			if (this.AppearanceFlags & 16 /* APP_DEATHVAR */)
 				this.incrementDeathVariable(game.kaputz, "{}_DEAD", this.getScriptName());
@@ -3783,7 +3787,7 @@ export class Actor extends Movable {
 			if (game?.isTargeted?.(this.getGlobalID()) || gc?.dialogHandler?.getTarget?.() === this) {
 				gc?.drawTargetReticle?.(this, { x: this.Pos.x - vp.x, y: this.Pos.y - vp.y }, 5);
 			} else {
-				this.drawCircle?.(vp);
+				this.services.drawCircle?.(this, vp);
 			}
 		}
 		if (!this.currentStance?.anim?.length) return; // something is wrong, ignore the rest of the vvcs
@@ -4319,14 +4323,14 @@ export class Actor extends Movable {
 		console.warn("unverified, mechanically translated: Actor.GetKitIndex");
 		let kitindex = 0;
 		if (this.creVersion === CREVersion.V2_2) {
-			return this.getIWD2KitIndex?.(kit, baseclass) ?? 0;
+			return this.services.getIWD2KitIndex?.(kit, baseclass) ?? 0;
 		}
 		if ((kit & 0xffffc000) /* BG2_KITMASK */ === 0x4000 /* KIT_BASECLASS */ && !baseclass) {
 			return 0;
 		}
 		if (kitindex === 0) {
 			const bc = baseclass || this.getActiveClass();
-			kitindex = this.getIWD2KitIndex?.(kit, bc) ?? -1;
+			kitindex = this.services.getIWD2KitIndex?.(kit, bc) ?? -1;
 			if (kitindex === -1 /* TableMgr::npos */) kitindex = 0;
 		}
 		return kitindex;
@@ -7401,6 +7405,17 @@ export class Actor extends Movable {
 		console.warn("unverified, mechanically translated: Actor.UpdateDrawingRegion");
 		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
 		const box = { x: this.Pos.x, y: this.Pos.y, w: 0, h: 0 };
+		// Region::ExpandToRegion — grow box to cover r (plain-object regions here)
+		const expandBox = (b, r) => {
+			const minX = Math.min(b.x, r.x);
+			const minY = Math.min(b.y, r.y);
+			const maxX = Math.max(b.x + b.w, r.x + r.w);
+			const maxY = Math.max(b.y + b.h, r.y + r.h);
+			b.x = minX;
+			b.y = minY;
+			b.w = maxX - minX;
+			b.h = maxY - minY;
+		};
 		const expandForParts = (parts) => {
 			for (const part of parts ?? []) {
 				const anim = part.first ?? part[0];
@@ -7409,7 +7424,7 @@ export class Actor extends Movable {
 				const partBBox = { ...animframe.Frame };
 				partBBox.x = this.Pos.x - partBBox.x;
 				partBBox.y = this.Pos.y - partBBox.y;
-				this.expandToRegion?.(box, partBBox);
+				expandBox(box, partBBox);
 			}
 		};
 		expandForParts(this.currentStance?.anim);
@@ -7423,7 +7438,7 @@ export class Actor extends Movable {
 			const mirrorBox = { ...this.BBox };
 			mirrorBox.x += 3 * (this.services.orientdX ?? [])[dir];
 			mirrorBox.y += 3 * (this.services.orientdY ?? [])[dir];
-			this.expandToRegion?.(box, mirrorBox);
+			expandBox(box, mirrorBox);
 		}
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BLUR) {
 			const face = this.getOrientation();
@@ -7436,13 +7451,13 @@ export class Actor extends Movable {
 			const blurBox = { ...this.BBox };
 			blurBox.x -= blurx * 3;
 			blurBox.y -= blury * 3;
-			this.expandToRegion?.(box, blurBox);
+			expandBox(box, blurBox);
 		}
 		for (const vvc of this.vfxQueue ?? []) {
 			const r = vvc.drawingRegion?.();
 			if (r) {
 				if (vvc.SequenceFlags & 2 /* IE_VVC_HEIGHT */) r.y -= this.BBox.h;
-				this.expandToRegion?.(box, r);
+				expandBox(box, r);
 			}
 		}
 		// drawingRegion is the box containing all gfx attached to the actor
