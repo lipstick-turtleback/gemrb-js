@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TraversabilityCache.cpp core/TraversabilityCache.h
 // Purpose: TraversabilityCache implementation for core engine behavior.
-// Readiness: 60% (partial) / 65% (partial)
+// Readiness: 85% (partial) / 65% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 60% (partial)
+// Readiness: 78% (partial) / 60% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

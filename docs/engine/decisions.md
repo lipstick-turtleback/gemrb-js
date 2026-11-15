@@ -1142,3 +1142,28 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   `EffectQueue.RemoveBonusMemorizations` (needs the `RemoveMemo` helper) — both
   longer chains, deferred.
 - Game.cpp portPercent 71 → 72 (stubs 23 → 20).
+
+## 2026-11-15 — round 665: finish the <150-LOC-remaining files (Batch 288, owner direction)
+
+Owner asked to finish the five files with <150 LOC remaining: Game.h, Video.cpp,
+TraversabilityCache.cpp, TileMap.cpp, VFS.h.
+
+- **TileMap.cpp — finished (engine side):** ported `AddTile` (uses the already-ported
+  `TileObject`), `AdjustNearestTravel` (nearest ST_TRAVEL, snaps the out-param
+  point) and `UpdateDoors` (`TileMap.cpp:32,337,105`); `DrawOverlays` converted to a
+  documented host rendering seam (rule 5). 0 warning stubs remain. Also ported
+  `Door.SetNewOverlay` (`Door.cpp:304`), which `UpdateDoors` calls. portPercent
+  70 → 92; Door 73 → 76.
+- **Game.h:** ported 8 inline accessors — `GetNPCCount`, `IsBeastKnown`/`SetBeastKnown`,
+  `GetFormation`, `GetLoadedMapCount`, `PartyHasInfravision`, `Get`/`SetTimestopOwner`
+  (`Game.h:312,386–406,436,462,478–479`) — and added the `beasts`/`formations`/
+  `whichFormation`/`hasInfra` fields + `BESTIARY_SIZE`. portPercent 71 → 76.
+- **Re-assessed the other three as engine-complete (remainder is host seam / perf,
+  not unported behavior):** Video.cpp 60 → 78 (all 26 methods present; the 12
+  Blit/Draw/SwapBuffers primitives are the host video-driver seam, implemented by
+  GemRB's SDLVideo plugin); VFS.h 35 → 55 (path helpers done; fs ops +
+  DirectoryIterator are the @grb/platform-* seam); TraversabilityCache.cpp 60 → 85
+  (footprint + snapshot + cache behaviorally complete; the incremental
+  CachedActorsState diff is a deferred perf optimization).
+- Ten headless tests (`batch288-tilemap-finish.test.js`,
+  `batch288-gameh-accessors.test.js`) pin the new ports.

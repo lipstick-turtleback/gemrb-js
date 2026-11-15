@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 72% (partial) / 71% (partial)
+// Readiness: 72% (partial) / 76% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -33,6 +33,7 @@ const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
 export const SX = Object.freeze({ DIVIDE: 1, CR: 2, COMBAT: 4 }); // ShareXP flags (Game.h:38–40)
+export const BESTIARY_SIZE = 260; // Game.h:35
 /** RestChecks (Game.h:100–107). */
 export const RestChecks = Object.freeze({
 	NoCheck: 0,
@@ -96,6 +97,10 @@ export class Game extends Scriptable {
 		this.eventTimer = 0;
 		this.timestopper = null;
 		this.timestopEnd = 0;
+		this.beasts = new Array(BESTIARY_SIZE).fill(0); // Game.h:236 — bestiary flags
+		this.formations = new Array(5).fill(0); // Game.h:256 — Formations[5]
+		this.whichFormation = 0; // Game.h:255 — 0-4 index into formations
+		this.hasInfra = false; // Game.h:282 — party infravision
 		this.reputation = 0;
 		// Game.h — the party's shared gold pool.
 		this.partyGold = 0;
@@ -201,6 +206,11 @@ export class Game extends Scriptable {
 
 	getNPC(index) {
 		return this.npcs[index] ?? null;
+	}
+
+	/** GetNPCCount (Game.h:312). */
+	getNPCCount() {
+		return this.npcs.length;
 	}
 
 	/** GetTotalPartyLevel (Game.cpp:648–662), using base experience levels. */
@@ -1045,6 +1055,46 @@ export class Game extends Scriptable {
 	/** DeleteJournalGroup (Game.cpp:1856–1864). */
 	deleteJournalGroup(group) {
 		this.journal.deleteJournalGroup(group);
+	}
+
+	// --- Game.h inline accessors (round 665, Batch 288) ---
+
+	/** IsBeastKnown (Game.h:386–392) — bestiary flag, bounds-checked. */
+	isBeastKnown(index) {
+		if (index >= BESTIARY_SIZE) return false;
+		return this.beasts[index] !== 0;
+	}
+
+	/** SetBeastKnown (Game.h:393–399) — mark a bestiary entry known. */
+	setBeastKnown(index) {
+		if (index >= BESTIARY_SIZE) return;
+		this.beasts[index] = 1;
+	}
+
+	/** GetFormation (Game.h:400–406) — the selected formation's value. */
+	getFormation() {
+		if (this.whichFormation > 4) return 0;
+		return this.formations[this.whichFormation];
+	}
+
+	/** GetLoadedMapCount (Game.h:436). */
+	getLoadedMapCount() {
+		return this.maps.length;
+	}
+
+	/** PartyHasInfravision (Game.h:462). */
+	partyHasInfravision() {
+		return this.hasInfra;
+	}
+
+	/** GetTimestopOwner (Game.h:478). */
+	getTimestopOwner() {
+		return this.timestopper;
+	}
+
+	/** SetTimestopOwner (Game.h:479). */
+	setTimestopOwner(owner) {
+		this.timestopper = owner;
 	}
 
 	/** AllocateMazeData (Game.cpp) — STUB, not yet ported. */

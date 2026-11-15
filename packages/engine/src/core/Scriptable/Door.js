@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Door.cpp core/Scriptable/Door.h
 // Purpose: Door implementation for world entities and their state.
-// Readiness: 73% (partial) / 75% (partial)
+// Readiness: 76% (partial) / 75% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -240,9 +240,14 @@ export class Door extends Highlightable {
 		this.ID = name;
 	}
 
-	/** SetNewOverlay (Door.cpp) — STUB, not yet ported. */
+	/**
+	 * SetNewOverlay (Door.cpp:304–308) — swap the tile overlay and re-toggle the
+	 * tiles for the current open state (the overlay redraw itself is the host
+	 * seam via toggleTiles).
+	 */
 	setNewOverlay(overlay) {
-		console.warn("not implemented: Door.SetNewOverlay");
+		this.overlay = overlay;
+		this.toggleTiles(this.isOpen() ? 1 : 0, false);
 	}
 
 	/** SetTiles (Door.cpp:132–135) — replace the door's tile indices. */

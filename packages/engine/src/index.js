@@ -111,7 +111,15 @@ export {
 	TRANSPARENT_FOG,
 } from "./core/FogRenderer.js";
 export { FontManager } from "./core/FontManager.js";
-export { ENP, Game, MAX_CRLEVEL, ProtagonistMode, RestChecks, SX } from "./core/Game.js";
+export {
+	BESTIARY_SIZE,
+	ENP,
+	Game,
+	MAX_CRLEVEL,
+	ProtagonistMode,
+	RestChecks,
+	SX,
+} from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export {

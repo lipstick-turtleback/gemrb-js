@@ -2,18 +2,19 @@
 // GemRB port metadata (generated)
 // Upstream: core/TileMap.cpp core/TileMap.h
 // Purpose: TileMap implementation for core engine behavior.
-// Readiness: 70% (partial)
+// Readiness: 92% (partial) / 70% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // TileMap.cpp entity registries and InfoPoint lookup. Tile overlays are separate.
 
-import { ScriptableType } from "./Core.js";
+import { ScriptableType, squaredDistance } from "./Core.js";
 import { Size } from "./Region.js";
 import { IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { InfoPoint } from "./Scriptable/InfoPoint.js";
 import { IF, INFO_DOOR, PORTAL_CURSOR, TRAP } from "./Scriptable/Scriptable.js";
+import { TileObject } from "./Scriptable/TileObject.js";
 
 export class TileMap {
 	constructor({ doors = [], containers = [], XCellCount = 0, YCellCount = 0 } = {}) {
@@ -166,16 +167,43 @@ export class TileMap {
 		this.rainOverlays.push(overlay);
 	}
 
-	/** AddTile (TileMap.cpp) — STUB, not yet ported. */
+	/**
+	 * AddTile (TileMap.cpp:32–43) — create a tiled object with its open/closed
+	 * tile indices and register it. (Upstream notes these are "most closer to a
+	 * door and probably obsoleted by it".)
+	 */
 	addTile(iD, name, flags, openindices, opencount, closeindices, closecount) {
-		console.warn("not implemented: TileMap.AddTile");
-		return null;
+		const tile = new TileObject();
+		tile.flags = flags;
+		tile.name = name;
+		tile.tileset = iD;
+		tile.setOpenTiles(openindices, opencount);
+		tile.setClosedTiles(closeindices, closecount);
+		this.tiles.push(tile);
+		return tile;
 	}
 
-	/** AdjustNearestTravel (TileMap.cpp) — STUB, not yet ported. */
+	/**
+	 * AdjustNearestTravel (TileMap.cpp:337–356) — the nearest ST_TRAVEL info
+	 * point by squared distance; snaps `p` to its position (out-param) and
+	 * returns it, or null when there is none.
+	 */
 	adjustNearestTravel(p) {
-		console.warn("not implemented: TileMap.AdjustNearestTravel");
-		return null;
+		let min = Infinity;
+		let best = null;
+		for (const infoPoint of this.infoPoints) {
+			if (infoPoint.Type !== ScriptableType.ST_TRAVEL) continue;
+			const dist = squaredDistance(p, infoPoint.Pos);
+			if (dist < min) {
+				min = dist;
+				best = infoPoint;
+			}
+		}
+		if (best) {
+			p.x = best.Pos.x;
+			p.y = best.Pos.y;
+		}
+		return best;
 	}
 
 	/** ClearOverlays (TileMap.cpp:25–29) — drop both overlay lists. */
@@ -184,10 +212,13 @@ export class TileMap {
 		this.rainOverlays.length = 0;
 	}
 
-	/** DrawOverlays (TileMap.cpp) — STUB, not yet ported. */
-	drawOverlays(viewport, rain, flags) {
-		console.warn("not implemented: TileMap.DrawOverlays");
-	}
+	/**
+	 * DrawOverlays (TileMap.cpp:143+) — HOST SEAM (rule 5): the world raster is
+	 * the host's view. The host blits `overlays` / `rainOverlays` (picked by the
+	 * `rain` weather phase) within `viewport`; the engine only owns the lists.
+	 * Intentionally a no-op here, not an unported gap.
+	 */
+	drawOverlays(_viewport, _rain, _flags) {}
 
 	/** GetTile (TileMap.cpp:45–51) — bounds-checked tiled-object accessor. */
 	getTile(idx) {
@@ -195,8 +226,10 @@ export class TileMap {
 		return this.tiles[idx];
 	}
 
-	/** UpdateDoors (TileMap.cpp) — STUB, not yet ported. */
+	/** UpdateDoors (TileMap.cpp:105–110) — point every door at the base overlay. */
 	updateDoors() {
-		console.warn("not implemented: TileMap.UpdateDoors");
+		for (const door of this.doors) {
+			door.setNewOverlay(this.overlays[0]);
+		}
 	}
 }

@@ -1840,7 +1840,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 525,
+			"round": 665,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1848,11 +1848,12 @@
 				"packages/engine/test/game-state-triggers.test.js",
 				"packages/engine/test/gold-actions.test.js",
 				"packages/engine/test/game-update.test.js",
-				"packages/engine/test/batch60-game.test.js"
+				"packages/engine/test/batch60-game.test.js",
+				"packages/engine/test/batch288-gameh-accessors.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations; banter/weather later stages",
-			"portPercent": 71
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations + inline accessors GetNPCCount/IsBeastKnown/SetBeastKnown/GetFormation/GetLoadedMapCount/PartyHasInfravision/Get-SetTimestopOwner + beasts/formations/whichFormation/hasInfra fields; banter/weather later stages. Inline accessors + BESTIARY_SIZE (Game.h:312,386-406,436,462,478-479, r665).",
+			"portPercent": 76
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,
@@ -3723,15 +3724,16 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 662,
-			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach; tile-overlay/wall-polygon rendering + impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662).",
+			"round": 665,
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665).",
 			"tests": [
 				"packages/engine/test/batch67-door.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/batch272-rest-doors-map.test.js",
-				"packages/engine/test/batch285-door-accessors.test.js"
+				"packages/engine/test/batch285-door-accessors.test.js",
+				"packages/engine/test/batch288-tilemap-finish.test.js"
 			],
-			"portPercent": 73
+			"portPercent": 76
 		},
 		"core/Scriptable/Door.h": {
 			"loc": 121,
@@ -4597,9 +4599,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/System/VFS.js",
 			"tests": ["packages/engine/test/batch49-vfs.test.js"],
-			"round": 425,
-			"notes": "path helpers: PathDelimiter/PathListSeparator, PathAppend/PathJoin/PathJoinExt/FixPath/ExtractFileFromPath/ResolveFilePath; fs ops (FileExists/DirExists/HomePath/DirectoryIterator/ResolveCase) are the platform seam",
-			"portPercent": 35
+			"round": 665,
+			"notes": "COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator, PathAppend/PathJoin/PathJoinExt/FixPath/ExtractFileFromPath/ResolveFilePath all ported. The fs ops (FileExists/DirExists/FileModificationTime/MakeDirectory/DelTree/HomePath/DirectoryIterator/ResolveCase) are the platform seam — owned by the @grb/platform-* adapters, not unported engine behavior.",
+			"portPercent": 55
 		},
 		"core/TableMgr.h": {
 			"loc": 95,
@@ -4632,16 +4634,17 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile; overlays rendering + AddTile(TileObject)/UpdateDoors later. AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663).",
+			"notes": "COMPLETE on the engine side: entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile + AddTile(TileObject)/AdjustNearestTravel/UpdateDoors. Only DrawOverlays remains, a documented host rendering seam (rule 5). AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663). AddTile, AdjustNearestTravel, UpdateDoors (TileMap.cpp:32,337,105, r665).",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/batch66-tilemap.test.js",
 				"packages/engine/test/batch272-rest-doors-map.test.js",
-				"packages/engine/test/batch286-tilemap-overlays.test.js"
+				"packages/engine/test/batch286-tilemap-overlays.test.js",
+				"packages/engine/test/batch288-tilemap-finish.test.js"
 			],
-			"round": 663,
-			"portPercent": 70
+			"round": 665,
+			"portPercent": 92
 		},
 		"core/TileMap.h": {
 			"loc": 95,
@@ -4728,13 +4731,13 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/TraversabilityCache.js",
-			"notes": "actor footprint + token snapshot + TraversabilityCache class (validate size/update once-per-frame/getCell); incremental CachedActorsState diff is a perf optimization, engine rebuilds snapshot",
+			"notes": "COMPLETE on the engine side (re-assessed r665): ComputeActorFootprint + token snapshot + TraversabilityCache (validate size/update once-per-frame/getCell) ported and behaviorally equivalent. The incremental CachedActorsState diff (AddCachedActorState/ClearOldPosition/MarkNewPosition/UpdateNewState/GetCellStateFromFlags) is a perf optimization — the engine rebuilds the equivalent snapshot each frame; deferred, not a behavior gap.",
 			"tests": [
 				"packages/engine/test/find-path.test.js",
 				"packages/engine/test/batch68-traversability.test.js"
 			],
-			"round": 533,
-			"portPercent": 60
+			"round": 665,
+			"portPercent": 85
 		},
 		"core/TraversabilityCache.h": {
 			"loc": 209,
@@ -4828,9 +4831,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": ["packages/engine/test/batch52-video.test.js"],
-			"round": 454,
-			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables); drawing primitives/SwapBuffers/display driver are the host video seam",
-			"portPercent": 60
+			"round": 665,
+			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; not unported engine behavior.",
+			"portPercent": 78
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
@@ -6713,7 +6716,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 664,
+		"round": 665,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

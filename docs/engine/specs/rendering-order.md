@@ -219,6 +219,11 @@ The data side of layer 2 (`TMap->DrawOverlays`), pinned by
 - `GetTile` (`TileMap.cpp:45–51`) is a bounds-checked accessor over the tiled
   objects (`tiles`); out-of-range (incl. negative, unsigned upstream) → null.
 
-Deferred: `AddTile` (the largely-unused `TileObject` class), `UpdateDoors`
-(needs `Door.SetNewOverlay`), `DrawOverlays`/`AdjustNearestTravel` (rendering /
-travel-region seams).
+Finished round 665 (Batch 288, `batch288-tilemap-finish.test.js`): `AddTile`
+(`TileMap.cpp:32–43`, builds a `TileObject` with open/closed tile indices),
+`AdjustNearestTravel` (`TileMap.cpp:337–356`, nearest `ST_TRAVEL` info point by
+squared distance, snaps the out-param point) and `UpdateDoors`
+(`TileMap.cpp:105–110`, points every door at `overlays[0]` via
+`Door.SetNewOverlay`, `Door.cpp:304–308`). `DrawOverlays` is the host rendering
+seam (rule 5) — the host blits the overlay lists; the engine only owns them.
+TileMap is now complete on the engine side.
