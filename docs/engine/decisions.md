@@ -2721,3 +2721,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (0x3c — the mage/priest/innate spell-failure + dead-magic modes with the gemrb
   set-value extensions 6/7/8; the upstream fallthroughs written explicitly) —
   2 more test groups. FXOpcodes.cpp 65% → 68% (182/377).
+
+## 2026-11-15 — round 610: wizard/priest spell-slot bonuses (Batch 234)
+
+- Ported fx_bonus_wizard_spells (op 0x2a WizardSpellSlotsModifier,
+  FXOpcodes.cpp:2291) and fx_bonus_priest_spells (op 0x40
+  PriestSpellSlotsModifier, FXOpcodes.cpp:2755): Parameter2 0 doubles memorizable
+  slots up to Parameter1, the HoW 0x200 mode (wizard doubles at Parameter1;
+  priest adds Parameter1 and returns early — the upstream asymmetry kept), and
+  the level-bitfield mode adding Parameter1 slots per set level, all via
+  Spellbook.setMemorizableSpellsCount(bonus=true) — 2 more test groups.
+  FXOpcodes.cpp 68% → 69% (184/377).

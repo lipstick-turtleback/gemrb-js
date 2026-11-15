@@ -3435,3 +3435,75 @@ test("SetConcealment melee/ranged + MiscastMagicModifier (FXOpcodes.cpp:8069,269
 	// bad mode → NOT_APPLIED
 	assert.equal(D("MiscastMagicModifier").fn(d, d, fx({ Parameter2: 99 })), FX_RESULT.NOT_APPLIED);
 });
+
+// ── wizard/priest spell-slot bonuses (round 610) ────────────────────────────
+
+test("WizardSpellSlotsModifier double + bitfield (FXOpcodes.cpp:2291)", async () => {
+	const { Spellbook, IE_SPELL_TYPE_WIZARD } = await import("../src/index.js");
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "WizardSpellSlotsModifier");
+	const mk = () => {
+		const a = wiredActor(reg);
+		const book = new Spellbook();
+		for (let j = 0; j < 3; j++) {
+			const sm = book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, j);
+			sm.SlotCount = 2;
+			sm.SlotCountWithBonus = 2;
+		}
+		a.spellbook = book;
+		return { a, book };
+	};
+	// Parameter2=0, Parameter1=2 → double levels 0,1
+	const { a, book } = mk();
+	D.fn(a, a, fx({ Parameter1: 2, Parameter2: 0 }));
+	assert.equal(
+		book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0).SlotCountWithBonus,
+		4,
+		"level 0 doubled",
+	);
+	assert.equal(
+		book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1).SlotCountWithBonus,
+		4,
+		"level 1 doubled",
+	);
+	assert.equal(
+		book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 2).SlotCountWithBonus,
+		2,
+		"level 2 untouched",
+	);
+	// bitfield Parameter2=0b101 (levels 0,2), Parameter1=3 → add 3
+	const t2 = mk();
+	D.fn(t2.a, t2.a, fx({ Parameter1: 3, Parameter2: 0b101 }));
+	assert.equal(
+		t2.book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0).SlotCountWithBonus,
+		5,
+		"level 0 +3",
+	);
+	assert.equal(
+		t2.book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1).SlotCountWithBonus,
+		2,
+		"level 1 untouched",
+	);
+	assert.equal(
+		t2.book.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 2).SlotCountWithBonus,
+		5,
+		"level 2 +3",
+	);
+});
+
+test("PriestSpellSlotsModifier double + HoW 0x200 (FXOpcodes.cpp:2755)", async () => {
+	const { Spellbook, IE_SPELL_TYPE_PRIEST } = await import("../src/index.js");
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "PriestSpellSlotsModifier");
+	const a = wiredActor(reg);
+	const book = new Spellbook();
+	const sm = book.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 1);
+	sm.SlotCount = 3;
+	sm.SlotCountWithBonus = 3;
+	a.spellbook = book;
+	// HoW 0x200: Parameter1=2 → level 1, add Parameter1 (2)
+	D.fn(a, a, fx({ Parameter1: 2, Parameter2: 0x200 }));
+	assert.equal(sm.SlotCountWithBonus, 5, "HoW adds Parameter1");
+});

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 68% (partial)
+// Readiness: 69% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -32,6 +32,11 @@ import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
+import {
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+	MAX_SPELL_LEVEL,
+} from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
@@ -2111,6 +2116,54 @@ function fxMiscastMagic(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_bonus_wizard_spells (op 0x2a "WizardSpellSlotsModifier", FXOpcodes.cpp:2291)
+// — Parameter2 0 doubles slots up to Parameter1; 0x200 doubles at Parameter1
+// (HoW); else a level bitfield adds Parameter1 slots per set level.
+function fxBonusWizardSpells(_o, target, fx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	if (!fx.Parameter2) {
+		for (let j = 0; j < fx.Parameter1 && j < MAX_SPELL_LEVEL; j++) {
+			book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, j, true);
+		}
+		return FX_RESULT.APPLIED;
+	}
+	if (fx.Parameter2 === 0x200) {
+		const j = fx.Parameter1 - 1;
+		if (j < MAX_SPELL_LEVEL) book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, j, true);
+	}
+	let i = 1;
+	for (let j = 0; j < MAX_SPELL_LEVEL; j++) {
+		if (fx.Parameter2 & i)
+			book.setMemorizableSpellsCount(fx.Parameter1, IE_SPELL_TYPE_WIZARD, j, true);
+		i <<= 1;
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bonus_priest_spells (op 0x40 "PriestSpellSlotsModifier", FXOpcodes.cpp:2755)
+// — as wizard, but the HoW 0x200 branch adds Parameter1 (not doubles) and returns.
+function fxBonusPriestSpells(_o, target, fx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	if (!fx.Parameter2) {
+		for (let j = 0; j < fx.Parameter1 && j < MAX_SPELL_LEVEL; j++) {
+			book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_PRIEST, j, true);
+		}
+		return FX_RESULT.APPLIED;
+	}
+	if (fx.Parameter2 === 0x200) {
+		const j = fx.Parameter1 - 1;
+		book.setMemorizableSpellsCount(fx.Parameter1, IE_SPELL_TYPE_PRIEST, j, true);
+		return FX_RESULT.APPLIED;
+	}
+	let i = 1;
+	for (let j = 0; j < MAX_SPELL_LEVEL; j++) {
+		if (fx.Parameter2 & i)
+			book.setMemorizableSpellsCount(fx.Parameter1, IE_SPELL_TYPE_PRIEST, j, true);
+		i <<= 1;
+	}
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2601,6 +2654,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("TurnLevelModifier", wrap(fxTurnLevel), 0),
 		makeEffectDesc("SetConcealment", wrap(fxSetConcealment), 0),
 		makeEffectDesc("MiscastMagicModifier", wrap(fxMiscastMagic), 0),
+		makeEffectDesc("WizardSpellSlotsModifier", wrap(fxBonusWizardSpells), 0),
+		makeEffectDesc("PriestSpellSlotsModifier", wrap(fxBonusPriestSpells), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
