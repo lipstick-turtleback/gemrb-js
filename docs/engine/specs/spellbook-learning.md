@@ -105,3 +105,25 @@ Ported round 657 (Batch 280), pinned by `batch280-spellbook-booktype.test.js`:
 - `ReleaseMemory()` (`Spellbook.cpp:57–60`, static) resets the `SBInitialized`
   latch so `InitializeSpellbook` re-runs (e.g. on game switch). The JS port keeps
   it static, matching `Spellbook.h:153`.
+
+## DepleteSpell — the DrainSpells path (Spellbook.cpp)
+
+Ported round 658 (Batch 281), pinned by `batch281-spellbook-deplete.test.js`:
+
+- `DepleteSpell(int type)` (`Spellbook.cpp:873–892`) depletes the **highest-level
+  charged** spell of a book type: it scans levels downward (`GetSpellLevelCount`
+  → 0) and, within a page, the first charged memorized spell (via the record
+  overload). For sorcerer types it then runs `DepleteLevel(sm, resRef)`, which
+  also depletes one charged copy of each _other_ resref on the page. Returns true
+  when a spell was depleted, false when none. The JS port merges it with the
+  record overload by first-arg type.
+- The only upstream caller is `fx_drain_spells` (op `0xf4`, `FXOpcodes.cpp:6989–6999`):
+  it loops `Parameter1` times calling `DepleteSpell(type)` (priest if `Parameter2`
+  else wizard), breaking when nothing is left.
+
+**Deferred upstream quirk — `DepleteSpell(type, page, slot)` (`Spellbook.cpp:907–928`):**
+this overload has **no callers** anywhere in GemRB and contains a swapped index —
+the bounds check is `spells[type].size() <= page` but the access is
+`spells[page][type]` (type/page reversed). It is left unported pending a
+keep-vs-fix decision; porting the bug verbatim would introduce an out-of-bounds
+access that the dead C++ path never exercises.

@@ -1036,3 +1036,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   spellbook/fxopcodes tests stay green with the fix.
 - Spellbook.cpp portPercent 88 → 90. Remaining: the two `DepleteSpell(type…)`
   overloads + ORDERED_KNOWN_SPELLS ordering + dump.
+
+## 2026-11-15 — round 658: Spellbook DepleteSpell(type) — DrainSpells path (Batch 281)
+
+- Ported `DepleteSpell(int type)` (`Spellbook.cpp:873–892`), merged with the record
+  overload by first-arg type: depletes the highest-level charged spell of a book
+  type (levels scanned downward), and for sorcerer types also runs `DepleteLevel`.
+  Six headless tests (`batch281-spellbook-deplete.test.js`) pin it, including the
+  `fx_drain_spells` (op 0xf4) drain loop and the sorcerer DepleteLevel interaction.
+- **Deferred upstream quirk (documented, not ported):** `DepleteSpell(type,page,slot)`
+  (`Spellbook.cpp:907–928`) has no callers in GemRB and a swapped index — bounds
+  check `spells[type].size() <= page` but access `spells[page][type]`. Left unported
+  pending a keep-vs-fix decision; porting the bug verbatim would add an
+  out-of-bounds access the dead C++ path never hits. Recorded in the spec.
+- Spellbook.cpp portPercent 90 → 92. Remaining: the deferred (type,page,slot)
+  overload + ORDERED_KNOWN_SPELLS ordering + dump.

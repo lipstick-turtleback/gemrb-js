@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 90% (partial) / 85% (partial)
+// Readiness: 92% (partial) / 85% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -400,12 +400,37 @@ export class Spellbook {
 		return false;
 	}
 
-	/** DepleteSpell(CREMemorizedSpell) (Spellbook.cpp:950–958). */
-	depleteSpell(spl) {
-		if (spl.Flags) {
-			spl.Flags = 0;
-			this.clearSpellInfo();
-			return true;
+	/**
+	 * DepleteSpell (Spellbook.cpp:873–892,950–958) — record and type overloads
+	 * merged by first-arg type. The record form depletes a charged spell
+	 * (Flags→0, clearSpellInfo). The type form depletes the highest-level charged
+	 * spell of that book type (scanning levels downward), and for sorcerer types
+	 * also runs DepleteLevel. Returns true when a spell was depleted. Caller:
+	 * fx_drain_spells (FXOpcodes.cpp:6989–6999, op 0xf4).
+	 * The unused (type,page,slot) overload (:907–928) is deferred — it indexes
+	 * spells[page][type], swapped vs its own bounds check (see spec).
+	 */
+	depleteSpell(splOrType) {
+		if (typeof splOrType !== "number") {
+			if (splOrType.Flags) {
+				splOrType.Flags = 0;
+				this.clearSpellInfo();
+				return true;
+			}
+			return false;
+		}
+		const type = splOrType;
+		if (type >= NUM_BOOK_TYPES) return false;
+		let j = this.getSpellLevelCount(type);
+		while (j--) {
+			const sm = this.spells[type][j];
+			for (const spell of sm.memorizedSpells) {
+				if (!this.depleteSpell(spell)) continue;
+				if (this.sorcerer & (1 << type)) {
+					this.depleteLevel(sm, spell.SpellResRef);
+				}
+				return true;
+			}
 		}
 		return false;
 	}
