@@ -2203,3 +2203,11 @@ GlobalXor/GlobalXorGlobal (bit XOR), GlobalMax/GlobalMaxGlobal, GlobalMin/Global
 (conditional set, faithful to the upstream's set-only-if comparisons). Ordered each shorter
 name before its *Global variant (prefix audit clean). Actions.cpp portPercent 48→50
 (~248/511) — halfway through the action table. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 747: transcription push — heal/trigger/shout batch (+5)
+
+Transcribed +5 unchecked handlers: FullHeal (target.heal(0)), SendTrigger
+(trigger_trigger via TriggerEntry), Shout / GlobalShout / Help (map.shout with local/global
+distance). Deferred GetItem (MoveItemCore), RemovePaladinHood (fallen-paladin kit + button
+disable effects), SetNamelessDeath (INISpawn signature). Verified no dupes/prefix-order.
+Actions.cpp portPercent 50→51 (~253/511). Full suite (3195) + real-data + lint + web green.

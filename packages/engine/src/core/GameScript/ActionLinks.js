@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 50% (partial) / 91% (partial)
+// Readiness: 51% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2694,6 +2694,53 @@ export const actionLinksBatch = [
 			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
 			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
 			runtime.variables.setVariable(sender, action.string0Parameter, v1 ^ v2);
+		},
+		0,
+	],
+	// FullHeal (Actions.cpp:4060–4072) — 0 means full healing; unverified, mechanically translated:
+	[
+		"fullheal",
+		(sender, action, runtime) => {
+			const scr = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (scr) scr.heal(0);
+		},
+		0,
+	],
+	// SendTrigger (Actions.cpp:5131–5138) — unverified, mechanically translated:
+	[
+		"sendtrigger",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (tar) tar.addTrigger(new TriggerEntry(TRIGGER.trigger, action.int0Parameter));
+		},
+		0,
+	],
+	// Shout (Actions.cpp:5140–5152) — unverified, mechanically translated:
+	[
+		"shout",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor || actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return;
+			sender.getCurrentArea()?.shout(actor, action.int0Parameter, false);
+		},
+		0,
+	],
+	// GlobalShout (Actions.cpp:5154–5162) — unlimited shout distance; unverified, mechanically translated:
+	[
+		"globalshout",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor || actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return;
+			sender.getCurrentArea()?.shout(actor, action.int0Parameter, true);
+		},
+		0,
+	],
+	// Help (Actions.cpp:5164–5172) — shout 0; unverified, mechanically translated:
+	[
+		"help",
+		(sender) => {
+			const actor = asActor(sender);
+			if (actor) sender.getCurrentArea()?.shout(actor, 0, false);
 		},
 		0,
 	],
