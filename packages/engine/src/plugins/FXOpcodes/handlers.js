@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 32% (partial)
+// Readiness: 34% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -827,13 +827,16 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			damage = fx.Parameter1;
 			tmp = fx.Parameter3;
 			break;
-		case OpcodeParams.RPD_ENVENOM:
-			// apply the constitution effect directly (not queued); rides a seam
-			// until CreateEffectCopy/ApplyEffect land
-			ctx.applyEnvenomConstitution?.(target, fx);
+		case OpcodeParams.RPD_ENVENOM: {
+			// call the constitution effect like it was this one (don't queue it):
+			// a poison effect could be removed and there is a portrait icon
+			const conOp = ctx.resolveEffect("ConstitutionModifier");
+			const newfx = target.fxqueue.createEffectCopy(fx, conOp, fx.Parameter1, 0);
+			if (newfx) target.fxqueue.applyEffect(target, newfx, fx.FirstApply, 0);
 			damage = 0;
 			tmp = 1;
 			break;
+		}
 		default:
 			tmp = 1;
 			damage = 1;
@@ -1032,6 +1035,51 @@ function fxSetInvisible(_o, target, fx, ctx) {
 	fx.Parameter4 = trans;
 	STAT_SET(target, IE.IE_TRANSLUCENT, trans);
 	// upstream: probably FX_PERMANENT, but TRANSLUCENT has no saved base stat
+	return FX_RESULT.APPLIED;
+}
+
+// fx_backstab_modifier (op 0x107, FXOpcodes.cpp:7262) — the original engine
+// rewrites INSTANT_PERMANENT to INSTANT_PERMANENT_AFTER_BONUSES (kept as-is).
+function fxBackstab(_o, target, fx) {
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+		fx.TimingMode = FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES;
+	}
+	STAT_MOD(target, IE.IE_BACKSTABDAMAGEMULTIPLIER, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_castinglevel_modifier (op 0xbf, FXOpcodes.cpp:5578) — a resource key means
+// a percentual (multiplicative) modifier, else an absolute set.
+function fxCastingLevel(_o, target, fx) {
+	switch (fx.Parameter2) {
+		case 0:
+			if (fx.Resource) STAT_MUL(target, IE.IE_CASTINGLEVELBONUSMAGE, fx.Parameter1);
+			else STAT_SET(target, IE.IE_CASTINGLEVELBONUSMAGE, fx.Parameter1);
+			break;
+		case 1:
+			if (fx.Resource) STAT_MUL(target, IE.IE_CASTINGLEVELBONUSCLERIC, fx.Parameter1);
+			else STAT_SET(target, IE.IE_CASTINGLEVELBONUSCLERIC, fx.Parameter1);
+			break;
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_spell_duration_modifier (op 0x63, FXOpcodes.cpp:3540).
+function fxSpellDuration(_o, target, fx) {
+	switch (fx.Parameter2) {
+		case 0:
+			STAT_SET(target, IE.IE_SPELLDURATIONMODMAGE, fx.Parameter1);
+			break;
+		case 1:
+			STAT_SET(target, IE.IE_SPELLDURATIONMODPRIEST, fx.Parameter1);
+			break;
+		case 2: // bard song (EE only), handled when resolving durations
+			break;
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
 	return FX_RESULT.APPLIED;
 }
 
@@ -1442,6 +1490,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Regenerating", wrap(fxSetRegenerating), 0),
 		makeEffectDesc("State:Blind", wrap(fxSetBlind), 0),
 		makeEffectDesc("State:Invisible", wrap(fxSetInvisible), 0),
+		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
+		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
+		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
 		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),

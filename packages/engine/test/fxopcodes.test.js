@@ -2206,3 +2206,72 @@ test("State:Invisible normal/improved/weak + translucent (FXOpcodes.cpp:1736)", 
 	desc.fn(d, d, dfx);
 	assert.equal(dfx.Parameter3, 0, "fade complete clears Parameter3");
 });
+
+// ── Backstab/CastingLevel/SpellDuration + RPD_ENVENOM (round 587) ───────────
+
+test("BackstabModifier timing rewrite / CastingLevelModifier / SpellDurationModifier (FXOpcodes.cpp:7262,5578,3540)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// Backstab: INSTANT_PERMANENT → AFTER_BONUSES, STAT_MOD
+	const a = wiredActor(reg, {}, { [IE.IE_BACKSTABDAMAGEMULTIPLIER]: 2 });
+	const bfx = fx({
+		Parameter1: 1,
+		Parameter2: MOD_TYPE.ADDITIVE,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+	});
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "BackstabModifier")
+		.fn(a, a, bfx);
+	assert.equal(bfx.TimingMode, FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES, "timing rewritten");
+	assert.equal(a.getStat(IE.IE_BACKSTABDAMAGEMULTIPLIER), 3);
+	// CastingLevel: no resource → SET; resource → MUL
+	const b = wiredActor(reg, {}, { [IE.IE_CASTINGLEVELBONUSMAGE]: 0 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "CastingLevelModifier")
+		.fn(b, b, fx({ Parameter1: 5, Parameter2: 0, Resource: "" }));
+	assert.equal(b.getStat(IE.IE_CASTINGLEVELBONUSMAGE), 5, "absolute set");
+	const c = wiredActor(reg, {}, { [IE.IE_CASTINGLEVELBONUSCLERIC]: 10 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "CastingLevelModifier")
+		.fn(c, c, fx({ Parameter1: 150, Parameter2: 1, Resource: "SPWI101" }));
+	assert.equal(c.getStat(IE.IE_CASTINGLEVELBONUSCLERIC), 15, "percent mul 10*150/100");
+	// SpellDuration: mage/priest/bard
+	const d = wiredActor(reg);
+	buildFxOpcodes(ctx)
+		.find((d2) => d2.name === "SpellDurationModifier")
+		.fn(d, d, fx({ Parameter1: 7, Parameter2: 0 }));
+	assert.equal(d.getStat(IE.IE_SPELLDURATIONMODMAGE), 7);
+	buildFxOpcodes(ctx)
+		.find((d2) => d2.name === "SpellDurationModifier")
+		.fn(d, d, fx({ Parameter1: 3, Parameter2: 1 }));
+	assert.equal(d.getStat(IE.IE_SPELLDURATIONMODPRIEST), 3);
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d2) => d2.name === "SpellDurationModifier")
+			.fn(d, d, fx({ Parameter2: 99 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:1995)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0 },
+		time: { defaultTicksPerSec: 15, round_sec: 6, turn_sec: 60 },
+		getCasterObject: () => null,
+	};
+	const a = wiredActor(reg, {}, { [IE.IE_CON]: 15 });
+	const applied = [];
+	const origApply = a.fxqueue.applyEffect.bind(a.fxqueue);
+	a.fxqueue.applyEffect = (target, fx, first, res) => {
+		applied.push(fx.Opcode);
+		return origApply(target, fx, first, res);
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Poisoned");
+	desc.fn(a, a, fx({ Parameter2: OpcodeParams.RPD_ENVENOM, Parameter1: 3, FirstApply: 1 }));
+	assert.ok(
+		applied.includes(reg.resolveEffect("ConstitutionModifier")),
+		"constitution effect applied",
+	);
+});

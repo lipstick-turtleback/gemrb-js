@@ -2458,3 +2458,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Test pins: the non-permanent AC penalty lands on the generic bonus (read via
   AC.GetTotal, not natural); STAT_ADD(IE_ETHEREALNESS, 50<<8) clamps to
   MAXIMUM_VALUES[202]=255 (faithful upstream clamp).
+
+## 2026-11-15 — round 587: Backstab/CastingLevel/SpellDuration + RPD_ENVENOM (Batch 211)
+
+- Discovered the engine already ports createEffect/createEffectCopy/applyEffect
+  (EffectQueue.js), so wired the previously-deferred RPD_ENVENOM branch to the
+  real createEffectCopy("ConstitutionModifier") + applyEffect (the constitution
+  drain applied directly, not queued). Ported 3 more modifiers: BackstabModifier
+  (0x107 — the INSTANT_PERMANENT→AFTER_BONUSES timing rewrite kept as upstream),
+  CastingLevelModifier (0xbf — resource key → percentual STAT_MUL else STAT_SET,
+  mage/cleric), SpellDurationModifier (0x63 — mage/priest/bard-song) — 2 more
+  test groups. FXOpcodes.cpp 32% → 34% — crossed 100 registered opcodes.
