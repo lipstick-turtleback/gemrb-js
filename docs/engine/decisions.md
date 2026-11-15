@@ -1070,3 +1070,23 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   generator dry-run emits 0 for all five affected files.
 - No portPercent changes (the behavior was already ported); this corrects the
   stub-gap census, which had been overstating the remaining work by these 10.
+
+## 2026-11-15 — round 660: GameData table-driven lookups (Batch 283)
+
+- Ported five GameData table readers on the existing cached `loadTable`/`Table`
+  infrastructure: `ReadResRefTable` (`GameData.cpp:620–641`), `GetFist`
+  (`:791–818`, incl. the EE transposed monkfist branch), `GetAreaAlias`
+  (`:689–714`), and `ReadSpellProtTable`/`GetSpellProt` (`:643–668`, the IWD
+  IDS-targeting entries behind `EffectQueue.checkIWDTargeting`). Seven headless
+  tests (`batch283-gamedata-tables.test.js`) pin them with synthetic 2DAs.
+- **Law kept:** the upstream `static ignore` latches become per-instance `_ignore*`
+  fields; `GetFist` clamps a past-the-end level to the last column; `GetSpellProt`
+  returns a zeroed badEntry for out-of-range (unsigned) indices.
+- **ReadResRefTable `*` subtlety:** `QueryField` resolves a `*` cell to the table
+  _default_ (`2DAImporter.cpp:107–118`), so the `IsStar` reset fires when the
+  default itself is `*` (the usual resref-table case) — the test fixture uses a
+  `*` default accordingly.
+- **TranslateStat** reused the `readDamageTypeTable` convention (resolve against
+  the transcribed `IE` registry; numeric cell = index; unknown → 0). Documented in
+  the new `specs/gamedata-tables.md`.
+- GameData.cpp portPercent 52 → 56 (stubs 20 → 15).

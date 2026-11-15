@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 52% (partial) / 58% (partial) / 33% (partial)
+// Readiness: 56% (partial) / 58% (partial) / 33% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -23,6 +23,7 @@ import { IE } from "../includes/ie_stats.js";
 import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
+import { isStar } from "./ie_types.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { Table } from "./Table.js";
 
@@ -113,6 +114,10 @@ export class GameData {
 		this._ignoreItemAnim = false;
 		this._ignoreRacialTHAC0 = false;
 		this._ignoreDifficulty = false;
+		this._ignoreFist = false;
+		this._ignoreAreaAlias = false;
+		this.spellProt = []; // ReadSpellProtTable (GameData.cpp:643)
+		this.AreaAliasTable = new Map(); // GetAreaAlias (GameData.cpp:689)
 		// public presentation tables (host-filled)
 		this.defaultSounds = [];
 		this.castingGlows = [];
@@ -714,10 +719,26 @@ export class GameData {
 		return null;
 	}
 
-	/** GetAreaAlias (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * GetAreaAlias (GameData.cpp:689–714) — PST worldmap area-name mapping from
+	 * wmaplay.2da (row name → column-0 value), cached; -1 when absent. The
+	 * upstream `static ignore` latch becomes the per-instance _ignoreAreaAlias.
+	 */
 	getAreaAlias(areaName) {
-		console.warn("not implemented: GameData.GetAreaAlias");
-		return 0;
+		if (this._ignoreAreaAlias) return -1;
+		if (this.AreaAliasTable.size === 0) {
+			const table = this.loadTable("wmaplay", true);
+			if (!table) {
+				this._ignoreAreaAlias = true;
+				return -1;
+			}
+			let idx = table.getRowCount();
+			while (idx--) {
+				const key = table.getRowName(idx);
+				this.AreaAliasTable.set(key, table.queryFieldUnsigned(idx, 0));
+			}
+		}
+		return this.AreaAliasTable.has(areaName) ? this.AreaAliasTable.get(areaName) : -1;
 	}
 
 	/** GetBAMSprite (GameData.cpp) — STUB, not yet ported. */
@@ -738,10 +759,32 @@ export class GameData {
 		return 0;
 	}
 
-	/** GetFist (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * GetFist (GameData.cpp:791–818) — the class/level fist weapon from
+	 * fistweap.2da (row = class, column = level, last level extended to
+	 * infinity). EEs use a transposed monk-only table (monkfist.2da) keyed by
+	 * level row / RESREF column. Defaults to "FIST"; the upstream `static
+	 * ignore` latch becomes _ignoreFist.
+	 */
 	getFist(cls, level) {
-		console.warn("not implemented: GameData.GetFist");
-		return "";
+		const defaultFist = "FIST";
+		if (this._ignoreFist) return defaultFist;
+		let fistWeap = this.loadTable("fistweap", true);
+		// ees added their own table that is transposed and only for monks
+		if (!fistWeap && this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+			if (cls !== 20) return defaultFist;
+			fistWeap = this.loadTable("monkfist", true);
+			return fistWeap.queryField(String(level), "RESREF");
+		}
+		if (!fistWeap) {
+			this._ignoreFist = true;
+			return defaultFist;
+		}
+		// extend the last level value to infinity
+		const cols = fistWeap.getColumnCount();
+		const lvl = level >= cols ? cols - 1 : level;
+		const row = fistWeap.getRowIndex(String(cls));
+		return fistWeap.queryField(row, lvl);
 	}
 
 	/** GetItemSound (GameData.cpp) — STUB, not yet ported. */
@@ -774,10 +817,15 @@ export class GameData {
 		return null;
 	}
 
-	/** GetSpellProt (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * GetSpellProt (GameData.cpp:660–668) — the idx-th splprot entry, lazily
+	 * loading the table; a zeroed badEntry when out of range (idx is unsigned
+	 * upstream, so negatives also miss). Feeds EffectQueue.checkIWDTargeting.
+	 */
 	getSpellProt(idx) {
-		console.warn("not implemented: GameData.GetSpellProt");
-		return 0;
+		if (this.spellProt.length === 0) this.readSpellProtTable();
+		if (idx < 0 || idx >= this.spellProt.length) return { stat: 0, value: 0, relation: 0 };
+		return this.spellProt[idx];
 	}
 
 	/** GetSwingCount (GameData.cpp) — STUB, not yet ported. */
@@ -813,14 +861,48 @@ export class GameData {
 		console.warn("not implemented: GameData.ReadItemSounds");
 	}
 
-	/** ReadResRefTable (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * ReadResRefTable (GameData.cpp:620–641) — fill `data` with column 0 of a
+	 * 2DA, one resref per row; `*` marks an empty resource (reset to ""). The
+	 * array is cleared first; returns false when the table is missing.
+	 */
 	readResRefTable(tableName, data) {
-		console.warn("not implemented: GameData.ReadResRefTable");
-		return false;
+		data.length = 0;
+		const tm = this.loadTable(tableName);
+		if (!tm) return false;
+		const count = tm.getRowCount();
+		for (let i = 0; i < count; i++) {
+			let ref = tm.queryField(i, 0);
+			if (isStar(ref)) ref = "";
+			data.push(ref);
+		}
+		return true;
 	}
 
-	/** ReadSpellProtTable (GameData.cpp) — STUB, not yet ported. */
+	/**
+	 * ReadSpellProtTable (GameData.cpp:643–658) — splprot.2da into {stat, value,
+	 * relation} entries. Column 0 is a stat NAME resolved by TranslateStat
+	 * (Interface.cpp:4154); as in readDamageTypeTable we resolve against the
+	 * transcribed IE registry (numeric cell = index, unknown name → 0).
+	 */
 	readSpellProtTable() {
-		console.warn("not implemented: GameData.ReadSpellProtTable");
+		const tab = this.loadTable("splprot");
+		if (!tab) return;
+		const translateStat = (raw) => {
+			const name = String(raw).trim();
+			if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
+			const upper = name.toUpperCase();
+			const v = IE[upper] ?? IE[`IE_${upper}`];
+			return typeof v === "number" ? v : 0;
+		};
+		const rowCount = tab.getRowCount();
+		this.spellProt = [];
+		for (let i = 0; i < rowCount; i++) {
+			this.spellProt.push({
+				stat: translateStat(tab.queryField(i, 0)),
+				value: tab.queryFieldUnsigned(i, 1),
+				relation: tab.queryFieldUnsigned(i, 2),
+			});
+		}
 	}
 }

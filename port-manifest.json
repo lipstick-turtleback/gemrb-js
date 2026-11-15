@@ -1865,12 +1865,13 @@
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-completion.test.js",
-				"packages/engine/test/batch72-gamedata-lookups.test.js"
+				"packages/engine/test/batch72-gamedata-lookups.test.js",
+				"packages/engine/test/batch283-gamedata-tables.test.js"
 			],
-			"round": 574,
-			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups ported. Remainder: LoadCreature + animation/sprite/factory (host presentation) + itemsnd/colors/areaalias/spellprot/itemuse/fist/monk table readers. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574).",
+			"round": 660,
+			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups + ReadResRefTable/GetFist/GetAreaAlias/ReadSpellProtTable/GetSpellProt ported. Remainder: LoadCreature + animation/sprite/factory (host presentation) + itemsnd/colors/itemuse/monk table readers. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574). ReadResRefTable, GetFist, GetAreaAlias, ReadSpellProtTable/GetSpellProt (GameData.cpp:620,791,689,643,660, r660).",
 			"purpose": "Cached game resource access and table-driven engine rules.",
-			"portPercent": 52
+			"portPercent": 56
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -6708,7 +6709,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 659,
+		"round": 660,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
