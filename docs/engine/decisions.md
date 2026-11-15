@@ -1923,3 +1923,24 @@ throw stance), SetUsedShield (offhand ref), SetUsedHelmet (helmet ref). **All ma
 upstream — no bugs found.** No code changes; full suite (3195) + lint + web build green;
 real-data suite passed 4 consecutive runs (one transient assertion did not reproduce —
 a pre-existing flaky test, unrelated to this round's no-op changes).
+
+## 2026-11-15 — round 724: two-tier verification markers + promote 80 proven ports
+
+Owner feedback: (1) track checked/proven vs unchecked methods explicitly, and (2) stop
+making commits with no code changes. Adopted a **two-tier marker convention** (owner
+choice) and made it the tracked source of truth:
+
+- **unchecked** — `console.warn("unverified, mechanically translated: X")` (bulk import).
+- **reviewed** — JSDoc `reviewed against upstream` (code-review proven faithful to GemRB);
+  the runtime warn is removed.
+- **verified** — JSDoc `verified, unit-tested` (pinned by a headless unit test, AGENTS.md
+  rule 8); reserved for the test-pinning phase.
+  Added `scripts/verify-status.mjs` (wired into `npm run port:report`, also `npm run
+verify:status`) which counts the three tiers across `packages/engine/src` and appends a
+  "Verification status" table to `docs/engine/port-status.md`. **Promoted the 80 Actor
+mechanical ports code-review-proven in rounds 709–723** from unchecked→reviewed (removed
+  80 runtime warns, updated 80 JSDoc markers). Also reviewed SetModal/ModalSpellSkillCheck/
+  CheckUsability/SetModalSpell (match). Engine-wide totals now: **433 mechanical ports —
+353 unchecked, 80 reviewed, 0 verified.** Going forward every verification round must
+  promote markers and/or fix code (no doc-only commits). Full suite (3195) + real-data +
+  lint + web build stay green.

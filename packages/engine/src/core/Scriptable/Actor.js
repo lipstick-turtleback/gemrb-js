@@ -2734,9 +2734,8 @@ export class Actor extends Movable {
 		this.addVVCell(sca);
 	}
 
-	/** AddEffects (Actor.cpp:2702–2718) — mechanical port, unverified (apply a moved effect queue). */
+	/** AddEffects (Actor.cpp:2702–2718) — reviewed against upstream (apply a moved effect queue). */
 	addEffects(fx) {
-		console.warn("unverified, mechanically translated: Actor.AddEffects");
 		const first = !(this.InternalFlags & IF.INITIALIZED); // initialize base stats
 		const prev = this.resetStats(first);
 		fx.setOwner?.(this);
@@ -2786,9 +2785,8 @@ export class Actor extends Movable {
 		this.setBase(xpStat, e);
 	}
 
-	/** AddVVCell (Actor.cpp:9280+) — mechanical port, unverified (vfxDict multimap insert). */
+	/** AddVVCell (Actor.cpp:9280+) — reviewed against upstream (vfxDict multimap insert). */
 	addVVCell(vvc) {
-		console.warn("unverified, mechanically translated: Actor.AddVVCell");
 		vvc.setPos?.(this.Pos);
 		this.vfxDict ??= new Map();
 		const key = vvc.ResName ?? "";
@@ -2851,9 +2849,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ApplyClab (Actor.cpp:814–826) — mechanical port, unverified (clab apply/remove). */
+	/** ApplyClab (Actor.cpp:814–826) — reviewed against upstream (clab apply/remove). */
 	applyClab(clab, max, remove, diff) {
-		console.warn("unverified, mechanically translated: Actor.ApplyClab");
 		if (clab && !isStar(clab) && max) {
 			// singleclass
 			if (remove !== 2) this.services.applyClabInternal?.(this, clab, max, true, diff);
@@ -2910,9 +2907,8 @@ export class Actor extends Movable {
 		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
 	}
 
-	/** ApplyKit (Actor.cpp:762–812) — mechanical port, unverified (kit clab application). */
+	/** ApplyKit (Actor.cpp:762–812) — reviewed against upstream (kit clab application). */
 	applyKit(remove, baseclass, diff) {
-		console.warn("unverified, mechanically translated: Actor.ApplyKit");
 		const kit = this.getStat(IE.IE_KIT);
 		let kitclass = 0;
 		const row = this.getKitIndex(kit, baseclass);
@@ -2948,9 +2944,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** ApplyModal (Actor.cpp:8062–8078) — mechanical port, unverified (aoe point / neighbours / self). */
+	/** ApplyModal (Actor.cpp:8062–8078) — reviewed against upstream (aoe point / neighbours / self). */
 	applyModal(modalSpell) {
-		console.warn("unverified, mechanically translated: Actor.ApplyModal");
 		const aoe = this.services.modalStates?.[this.Modal.State]?.aoe_spell ?? 0;
 		if (aoe === 1) {
 			this.services.applySpellPoint?.(modalSpell, this.getCurrentArea(), this.Pos, this, 0);
@@ -2971,9 +2966,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** AttackedBy (Actor.cpp:6633–6642) — mechanical port, unverified (attackedby trigger + autopause). */
+	/** AttackedBy (Actor.cpp:6633–6642) — reviewed against upstream (attackedby trigger + autopause). */
 	attackedBy(attacker) {
-		console.warn("unverified, mechanically translated: Actor.AttackedBy");
 		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID()));
 		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
 			this.objects.LastAttacker = attacker.getGlobalID();
@@ -2981,9 +2975,8 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.autopause?.(this.services.autopauseAttacked, this);
 	}
 
-	/** BAB2APR (Actor.cpp:6786–6808) — mechanical port, unverified (IWD2 BAB to attacks/round). */
+	/** BAB2APR (Actor.cpp:6786–6808) — reviewed against upstream (IWD2 BAB to attacks/round). */
 	bAB2APR(pBAB, pBABDecrement, checkRapidShot) {
-		console.warn("unverified, mechanically translated: Actor.BAB2APR");
 		let bab = pBAB;
 		if (
 			checkRapidShot &&
@@ -3012,9 +3005,8 @@ export class Actor extends Movable {
 		return this.calculateSpeedFromRate(feedback);
 	}
 
-	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — mechanical port, unverified (avatar walk/run scale). */
+	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — reviewed against upstream (avatar walk/run scale). */
 	calculateSpeedFromINI(feedback) {
-		console.warn("unverified, mechanically translated: Actor.CalculateSpeedFromINI");
 		const encumbranceFactor = this.getEncumbranceFactor(feedback);
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
@@ -3029,9 +3021,8 @@ export class Actor extends Movable {
 		return newSpeed;
 	}
 
-	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — mechanical port, unverified (movement rate / encumbrance). */
+	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — reviewed against upstream (movement rate / encumbrance). */
 	calculateSpeedFromRate(feedback) {
-		console.warn("unverified, mechanically translated: Actor.CalculateSpeedFromRate");
 		let movementRate = this.getStat(IE.IE_MOVEMENTRATE);
 		const encumbranceFactor = this.getEncumbranceFactor(feedback);
 		if (this.BaseStats[IE.IE_EA] > IE.EA_GOODCUTOFF && !this.third) {
@@ -3132,9 +3123,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckOnDeath (Actor.cpp:5788–5922) — mechanical port, unverified (loot drop + death vars + corpse). */
+	/** CheckOnDeath (Actor.cpp:5788–5922) — reviewed against upstream (loot drop + death vars + corpse). */
 	checkOnDeath() {
-		console.warn("unverified, mechanically translated: Actor.CheckOnDeath");
 		if (this.InternalFlags & IF.CLEANUP) return true;
 		// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up
 		const game = this.services.game;
@@ -3258,9 +3248,8 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** CheckPuppet (Actor.cpp:2638–2668) — mechanical port, unverified (projected image / simulacrum). */
+	/** CheckPuppet (Actor.cpp:2638–2668) — reviewed against upstream (projected image / simulacrum). */
 	checkPuppet(puppet, type) {
-		console.warn("unverified, mechanically translated: Actor.CheckPuppet");
 		if (!puppet) return;
 		if (puppet.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return;
 		switch (type) {
@@ -3286,9 +3275,8 @@ export class Actor extends Movable {
 		this.Modified[IE.IE_PUPPETID] = puppet.getGlobalID();
 	}
 
-	/** CheckSpellDisruption (Actor.cpp:4144–4200) — mechanical port, unverified (concentration check). */
+	/** CheckSpellDisruption (Actor.cpp:4144–4200) — reviewed against upstream (concentration check). */
 	checkSpellDisruption(damage) {
-		console.warn("unverified, mechanically translated: Actor.CheckSpellDisruption");
 		if (!this.objects.LastSpellTarget && this.objects.LastTargetPos.isInvalid()) {
 			// not casting, nothing to do
 			return false;
@@ -3340,9 +3328,8 @@ export class Actor extends Movable {
 		return roll + concentration + bonus <= 10 + damage + spellLevel;
 	}
 
-	/** CheckUsability (Actor.cpp:10167–10246) — mechanical port, unverified (itemuse table + kit/class masks). */
+	/** CheckUsability (Actor.cpp:10167–10246) — reviewed against upstream (itemuse table + kit/class masks). */
 	checkUsability(item) {
-		console.warn("unverified, mechanically translated: Actor.CheckUsability");
 		const itembits = [item.UsabilityBitmask, item.KitUsability];
 		let kitignore = 0;
 		const itemUse = this.services.gameData?.getItemUse?.() ?? [];
@@ -3401,9 +3388,8 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — mechanical port, unverified (quiver-dry fallback to fist). */
+	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — reviewed against upstream (quiver-dry fallback to fist). */
 	checkWeaponQuickSlot(which) {
-		console.warn("unverified, mechanically translated: Actor.CheckWeaponQuickSlot");
 		if (!this.PCStats) return;
 		const Inv = this.inventory.constructor;
 		let empty = false;
@@ -3437,9 +3423,8 @@ export class Actor extends Movable {
 		this.currentStance.shadow = [];
 	}
 
-	/** CommandActor (Actor.cpp:3808–3840) — mechanical port, unverified (GUI command + command sound). */
+	/** CommandActor (Actor.cpp:3808–3840) — reviewed against upstream (GUI command + command sound). */
 	commandActor(action, clearPath) {
-		console.warn("unverified, mechanically translated: Actor.CommandActor");
 		this.clearActions(); // stop what you were doing
 		if (clearPath) this.clearPath(true);
 		this.addAction(action); // now do this new thing
@@ -3480,9 +3465,8 @@ export class Actor extends Movable {
 		return im?.getSprite2D?.() ?? null;
 	}
 
-	/** CopySelf (Actor.cpp:10664–10720) — mechanical port, unverified (mislead/project image clone). */
+	/** CopySelf (Actor.cpp:10664–10720) — reviewed against upstream (mislead/project image clone). */
 	copySelf(mislead, effects) {
-		console.warn("unverified, mechanically translated: Actor.CopySelf");
 		const newActor = this.services.createActor?.() ?? Object.create(Object.getPrototypeOf(this));
 		newActor.setName(this.getShortName(), 0);
 		newActor.setName(this.getName?.() ?? "", 1);
@@ -3782,9 +3766,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** Draw (Actor.cpp:8670–8760) — mechanical port, unverified (visibility + VVC + circle + sprite). */
+	/** Draw (Actor.cpp:8670–8760) — reviewed against upstream (visibility + VVC + circle + sprite). */
 	draw(vp, baseTint, tint, flags) {
-		console.warn("unverified, mechanically translated: Actor.Draw");
 		// if an actor isn't visible, should we still draw video cells? assume not, for now
 		if (!(this.InternalFlags & IF.VISIBLE) || (this.deadArea && this.deadArea !== this.AreaName))
 			return;
@@ -3857,9 +3840,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** FindOverlay (Actor.cpp:9272–9278) — mechanical port, unverified (seven eyes overlay). */
+	/** FindOverlay (Actor.cpp:9272–9278) — reviewed against upstream (seven eyes overlay). */
 	findOverlay(index) {
-		console.warn("unverified, mechanically translated: Actor.FindOverlay");
 		if (index >= OVERLAY_COUNT) return null;
 		// faster than hasvvccell: knows where to look; returns the vvc for manipulation
 		const resource = this.services.overrideVVC?.(this, index) ?? "";
@@ -3910,9 +3892,8 @@ export class Actor extends Movable {
 		return ar;
 	}
 
-	/** GetActiveClass (Actor.cpp:11655–11682) — mechanical port, unverified (effective class, inactive dual). */
+	/** GetActiveClass (Actor.cpp:11655–11682) — reviewed against upstream (effective class, inactive dual). */
 	getActiveClass() {
-		console.warn("unverified, mechanically translated: Actor.GetActiveClass");
 		if (!this.isDualInactive()) {
 			// on load, Modified is not populated yet
 			if (this.Modified[IE.IE_CLASS] === 0) return this.BaseStats[IE.IE_CLASS];
@@ -3981,9 +3962,8 @@ export class Actor extends Movable {
 		return `ARM_0${armorCode}${randomASCII}`;
 	}
 
-	/** GetBackstabDamage (Actor.cpp:9770–9818) — mechanical port, unverified (ToBEx ALWAYSBACKSTAB). */
+	/** GetBackstabDamage (Actor.cpp:9770–9818) — reviewed against upstream (ToBEx ALWAYSBACKSTAB). */
 	getBackstabDamage(target, wi, multiplier, damage) {
-		console.warn("unverified, mechanically translated: Actor.GetBackstabDamage");
 		const always = this.Modified[IE.IE_ALWAYSBACKSTAB];
 		const invisible = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
 		let backstabDamage = damage;
@@ -4024,9 +4004,8 @@ export class Actor extends Movable {
 		return backstabDamage;
 	}
 
-	/** GetBookMask (Actor.cpp:11293–11303) — mechanical port, unverified. */
+	/** GetBookMask (Actor.cpp:11293–11303) — reviewed against upstream. */
 	getBookMask() {
-		console.warn("unverified, mechanically translated: Actor.GetBookMask");
 		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
 		const booksiwd2 = this.services.booksiwd2 ?? [];
 		let bookmask = 0;
@@ -4044,9 +4023,8 @@ export class Actor extends Movable {
 		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
 
-	/** GetClassLevel (Actor.cpp:10743–10780) — mechanical port, unverified (isClass is an internal index). */
+	/** GetClassLevel (Actor.cpp:10743–10780) — reviewed against upstream (isClass is an internal index). */
 	getClassLevel(isClass) {
-		console.warn("unverified, mechanically translated: Actor.GetClassLevel");
 		if (isClass >= 13 /* ISCLASSES */) return 0;
 		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
 		// return iwd2 value if appropriate
@@ -4083,9 +4061,8 @@ export class Actor extends Movable {
 		return this.BaseStats[levelStat];
 	}
 
-	/** GetClassMask (Actor.cpp:11281–11291) — mechanical port, unverified. */
+	/** GetClassMask (Actor.cpp:11281–11291) — reviewed against upstream. */
 	getClassMask() {
-		console.warn("unverified, mechanically translated: Actor.GetClassMask");
 		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
 		const classesiwd2 = this.services.classesiwd2 ?? [];
 		let classmask = 0;
@@ -4097,9 +4074,8 @@ export class Actor extends Movable {
 		return classmask;
 	}
 
-	/** GetCombatDetails (Actor.cpp:6985–7058) — mechanical port, unverified (returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
+	/** GetCombatDetails (Actor.cpp:6985–7058) — reviewed against upstream (returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
 	getCombatDetails(toHit, leftOrRight, damageBonus, speed, criticalBonus, style, target) {
-		console.warn("unverified, mechanically translated: Actor.GetCombatDetails");
 		// out-params returned as an object
 		this.setBaseAPRandAB(true);
 		const dualwielding = this.isDualWielding();
@@ -4157,9 +4133,8 @@ export class Actor extends Movable {
 		return { ok: true, toHit: th, damageBonus: dmg, speed: spd, criticalBonus: crit, style: st };
 	}
 
-	/** GetCriticalType (Actor.cpp:2409–2417) — mechanical port, unverified (crits.2da by specifics). */
+	/** GetCriticalType (Actor.cpp:2409–2417) — reviewed against upstream (crits.2da by specifics). */
 	getCriticalType() {
-		console.warn("unverified, mechanically translated: Actor.GetCriticalType");
 		const tm = this.services.gameData?.loadTable?.("crits", true);
 		if (!tm) return 0;
 		// the ID of this PC (first 2 rows are empty)
@@ -4168,9 +4143,8 @@ export class Actor extends Movable {
 		return tm.queryFieldUnsigned(row, 1);
 	}
 
-	/** GetDamageReduction (Actor.cpp:7694–7722) — mechanical port, unverified (enchantment breach). */
+	/** GetDamageReduction (Actor.cpp:7694–7722) — reviewed against upstream (enchantment breach). */
 	getDamageReduction(resistStat, weaponEnchantment) {
-		console.warn("unverified, mechanically translated: Actor.GetDamageReduction");
 		// this is from non-reduction effects, so it ignores enchantment
 		const resisted = this.getSafeStat(resistStat);
 		const ref =
@@ -4270,9 +4244,8 @@ export class Actor extends Movable {
 		if (this.checkSpellDisruption(damage)) this.InterruptCasting = true;
 	}
 
-	/** GetHpAdjustment (Actor.cpp:6137–6173) — mechanical port, unverified (CON HP bonus per level). */
+	/** GetHpAdjustment (Actor.cpp:6137–6173) — reviewed against upstream (CON HP bonus per level). */
 	getHpAdjustment(multiplier, modified) {
-		console.warn("unverified, mechanically translated: Actor.GetHpAdjustment");
 		// only player classes get this bonus; skip dead actors on load so we don't screw their hp
 		if (
 			!this.hasPlayerClass() ||
@@ -4343,9 +4316,8 @@ export class Actor extends Movable {
 		item.Charges = headerindex >= (slot.Usages?.length ?? 0) ? 0 : slot.Usages[headerindex];
 	}
 
-	/** GetKitIndex (Actor.cpp:656–677) — mechanical port, unverified. */
+	/** GetKitIndex (Actor.cpp:656–677) — reviewed against upstream. */
 	getKitIndex(kit, baseclass) {
-		console.warn("unverified, mechanically translated: Actor.GetKitIndex");
 		let kitindex = 0;
 		if (this.creVersion === CREVersion.V2_2) {
 			return this.services.getIWD2KitIndex?.(kit, baseclass) ?? 0;
@@ -4361,9 +4333,8 @@ export class Actor extends Movable {
 		return kitindex;
 	}
 
-	/** GetLevelInClass (Actor.cpp:10723–10741) — mechanical port, unverified. */
+	/** GetLevelInClass (Actor.cpp:10723–10741) — reviewed against upstream. */
 	getLevelInClass(classid) {
-		console.warn("unverified, mechanically translated: Actor.GetLevelInClass");
 		if (this.creVersion === CREVersion.V2_2) {
 			// iwd2
 			const classesiwd2 = this.services.classesiwd2 ?? [];
@@ -4389,18 +4360,16 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetNextStance (Actor.cpp:6396–6402) — mechanical port, unverified (debug stance cycle). */
+	/** GetNextStance (Actor.cpp:6396–6402) — reviewed against upstream (debug stance cycle). */
 	getNextStance() {
-		console.warn("unverified, mechanically translated: Actor.GetNextStance");
 		this._debugStance ??= 1; // IE_ANI_AWAKE
 		this._debugStance--;
 		if (this._debugStance < 0) this._debugStance = 18; // MAX_ANIMS - 1
 		this.setStance(this._debugStance);
 	}
 
-	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — mechanical port, unverified. */
+	/** GetNonProficiencyPenalty (Actor.cpp:6860–6886) — reviewed against upstream. */
 	getNonProficiencyPenalty(stars) {
-		console.warn("unverified, mechanically translated: Actor.GetNonProficiencyPenalty");
 		let prof = 0;
 		// iwd2 mode, but everyone is proficient with fists
 		if (!this.inventory.fistsEquipped()) {
@@ -4424,9 +4393,8 @@ export class Actor extends Movable {
 		return prof;
 	}
 
-	/** GetPartyComment (Actor.cpp:3710–3732) — mechanical port, unverified (V1/V2 banter interact). */
+	/** GetPartyComment (Actor.cpp:3710–3732) — reviewed against upstream (V1/V2 banter interact). */
 	getPartyComment(target) {
-		console.warn("unverified, mechanically translated: Actor.GetPartyComment");
 		// V1 interact
 		if (this.services.hasFeature?.(GFFlags.RANDOM_BANTER_DIALOGS)) {
 			this.handleInteractV1(target);
@@ -4466,9 +4434,8 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetProficiencyBonus (Actor.cpp:6890–6983) — mechanical port, unverified (returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
+	/** GetProficiencyBonus (Actor.cpp:6890–6983) — reviewed against upstream (returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
 	getProficiencyBonus(style, leftOrRight, damageBonus, speedBonus, criticalBonus) {
-		console.warn("unverified, mechanically translated: Actor.GetProficiencyBonus");
 		// out-params style/damageBonus/speedBonus/criticalBonus returned alongside prof
 		let st = style;
 		let dmg = damageBonus;
@@ -4624,9 +4591,8 @@ export class Actor extends Movable {
 		return bonus;
 	}
 
-	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — mechanical port, unverified (returns {damage, multiplier}). */
+	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — reviewed against upstream (returns {damage, multiplier}). */
 	getSneakAttackDamage(target, wi, multiplier, weaponImmunity) {
-		console.warn("unverified, mechanically translated: Actor.GetSneakAttackDamage");
 		// out-param multiplier returned alongside damage
 		let mult = multiplier;
 		const always = this.Modified[IE.IE_ALWAYSBACKSTAB];
@@ -4676,9 +4642,8 @@ export class Actor extends Movable {
 		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
-	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — mechanical port, unverified (animation sound 2da). */
+	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — reviewed against upstream (animation sound 2da). */
 	getSoundFrom2DA(sound, index) {
-		console.warn("unverified, mechanically translated: Actor.GetSoundFrom2DA");
 		const anims = this.getAnims?.();
 		if (!anims) return false;
 		// check if there is an override (ToBExAL), otherwise use the base animation prefix
@@ -4736,9 +4701,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetSoundFromFile (Actor.cpp:8883–8895) — mechanical port, unverified (INI vs 2DA soundset). */
+	/** GetSoundFromFile (Actor.cpp:8883–8895) — reviewed against upstream (INI vs 2DA soundset). */
 	getSoundFromFile(sound, index) {
-		console.warn("unverified, mechanically translated: Actor.GetSoundFromFile");
 		// only dying ignores the incapacity to vocalize
 		if (index !== (this.services.verbalDie ?? 0)) {
 			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
@@ -4749,9 +4713,8 @@ export class Actor extends Movable {
 		return this.getSoundFrom2DA(sound, index);
 	}
 
-	/** GetSoundFromINI (Actor.cpp:8966–9035) — mechanical port, unverified (monster sound ini). */
+	/** GetSoundFromINI (Actor.cpp:8966–9035) — reviewed against upstream (monster sound ini). */
 	getSoundFromINI(sound, index) {
-		console.warn("unverified, mechanically translated: Actor.GetSoundFromINI");
 		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
 		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
 		const section = String(animid);
@@ -4799,9 +4762,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — mechanical port, unverified (returns {apr, isEligible}). */
+	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — reviewed against upstream (returns {apr, isEligible}). */
 	getStyleExtraAPR(isEligible) {
-		console.warn("unverified, mechanically translated: Actor.GetStyleExtraAPR");
 		// out-param isEligible returned alongside apr
 		let eligible = false;
 		if (this.third || this.weaponInfo[0].wflags & 2 /* WEAPON_RANGED */)
@@ -4826,17 +4788,15 @@ export class Actor extends Movable {
 		return { apr, isEligible: eligible };
 	}
 
-	/** GetVVCCells (Actor.cpp:9252–9256) — mechanical port, unverified (vfxDict multimap range). */
+	/** GetVVCCells (Actor.cpp:9252–9256) — reviewed against upstream (vfxDict multimap range). */
 	getVVCCells(resource) {
-		console.warn("unverified, mechanically translated: Actor.GetVVCCells");
 		// vfxDict is a multimap resource → ScriptedAnimation; return the matching range
 		const dict = this.vfxDict ?? new Map();
 		return dict.get(resource) ?? [];
 	}
 
-	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — mechanical port, unverified (soundset resolution). */
+	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — reviewed against upstream (soundset resolution). */
 	getVerbalConstantSound(sound, index, resolved) {
-		console.warn("unverified, mechanically translated: Actor.GetVerbalConstantSound");
 		let idx = index;
 		if (this.PCStats?.SoundSet) {
 			// resolving soundset (bg1/bg2 style)
@@ -4903,9 +4863,8 @@ export class Actor extends Movable {
 		return Math.min(this.weaponInfo[leftOrRight ? 1 : 0].range, this.getVisualRange());
 	}
 
-	/** GetWildMod (Actor.cpp:5249–5274) — mechanical port, unverified (wild magic caster-level mod). */
+	/** GetWildMod (Actor.cpp:5249–5274) — reviewed against upstream (wild magic caster-level mod). */
 	getWildMod(level) {
-		console.warn("unverified, mechanically translated: Actor.GetWildMod");
 		if (this.getStat(IE.IE_KIT) !== (this.services.kitWildmage ?? 0x401e) /* KIT_WILDMAGE */)
 			return 0;
 		// avoid rerolling the mod, since we get called multiple times per cast
@@ -4925,9 +4884,8 @@ export class Actor extends Movable {
 		return this.WMLevelMod;
 	}
 
-	/** HandleActorStance (Actor.cpp:8853–8880) — mechanical port, unverified (stance auto-switch). */
+	/** HandleActorStance (Actor.cpp:8853–8880) — reviewed against upstream (stance auto-switch). */
 	handleActorStance() {
-		console.warn("unverified, mechanically translated: Actor.HandleActorStance");
 		const ca = this.getAnims?.();
 		const stanceID = this.getStance?.();
 		if (ca?.autoSwitchOnEnd) {
@@ -4958,9 +4916,8 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** HandleInteractV1 (Actor.cpp:3703–3708) — mechanical port, unverified (PST random banter). */
+	/** HandleInteractV1 (Actor.cpp:3703–3708) — reviewed against upstream (PST random banter). */
 	handleInteractV1(target) {
-		console.warn("unverified, mechanically translated: Actor.HandleInteractV1");
 		this.objects.LastTalker = target.getGlobalID();
 		const interAction = `Interact("${target.getScriptName()}")`;
 		const runtime = this.services.scriptRuntime;
@@ -4988,15 +4945,13 @@ export class Actor extends Movable {
 		return Boolean(this.BaseStats[pos] & bit);
 	}
 
-	/** HasVVCCell (Actor.cpp:9241–9244) — mechanical port, unverified. */
+	/** HasVVCCell (Actor.cpp:9241–9244) — reviewed against upstream. */
 	hasVVCCell(resource) {
-		console.warn("unverified, mechanically translated: Actor.HasVVCCell");
 		return this.getVVCCells(resource).length > 0;
 	}
 
-	/** HibernateIfAble (Actor.cpp:8360–8386) — mechanical port, unverified (offscreen AI inhibit). */
+	/** HibernateIfAble (Actor.cpp:8360–8386) — reviewed against upstream (offscreen AI inhibit). */
 	hibernateIfAble() {
-		console.warn("unverified, mechanically translated: Actor.HibernateIfAble");
 		// finding an excuse why we don't hibernate the actor
 		if (this.Modified[IE.IE_ENABLEOFFSCREENAI]) return false;
 		if (this.objects.LastTarget) return false; // currently attacking someone
@@ -5047,9 +5002,8 @@ export class Actor extends Movable {
 		return qslot;
 	}
 
-	/** IdleActions (Actor.cpp:3842–3879) — mechanical port, unverified (idle fidget / existence sounds). */
+	/** IdleActions (Actor.cpp:3842–3879) — reviewed against upstream (idle fidget / existence sounds). */
 	idleActions(nonidle) {
-		console.warn("unverified, mechanically translated: Actor.IdleActions");
 		// do we have an area
 		const map = this.getCurrentArea();
 		if (!map) return;
@@ -5111,9 +5065,8 @@ export class Actor extends Movable {
 		this.setActionButtonRow(myrow);
 	}
 
-	/** InitRound (Actor.cpp:6814–6850) — mechanical port, unverified (APR reset for the round). */
+	/** InitRound (Actor.cpp:6814–6850) — reviewed against upstream (APR reset for the round). */
 	initRound(gameTime) {
-		console.warn("unverified, mechanically translated: Actor.InitRound");
 		this.secondround = !this.secondround;
 		// reset variables used in PerformAttack
 		this.attackcount = 0;
@@ -5165,9 +5118,8 @@ export class Actor extends Movable {
 		this.services.addBonusSpells?.(this);
 	}
 
-	/** Interact (Actor.cpp:3514–3551) — mechanical port, unverified (insult/compliment banter). */
+	/** Interact (Actor.cpp:3514–3551) — reviewed against upstream (insult/compliment banter). */
 	interact(type) {
-		console.warn("unverified, mechanically translated: Actor.Interact");
 		let start;
 		let queue = false;
 		switch (type & 0xff) {
@@ -5236,9 +5188,8 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsDualInactive (Actor.cpp:10782–10792) — mechanical port, unverified. */
+	/** IsDualInactive (Actor.cpp:10782–10792) — reviewed against upstream. */
 	isDualInactive() {
-		console.warn("unverified, mechanically translated: Actor.IsDualInactive");
 		if (!this.isDualClassed()) return false;
 		// we assume the old class is in IE_LEVEL2, unless swapped
 		const oldlevel = this.isDualSwap() ? this.BaseStats[IE.IE_LEVEL] : this.BaseStats[IE.IE_LEVEL2];
@@ -5246,9 +5197,8 @@ export class Actor extends Movable {
 		return oldlevel >= this.getXPLevel(false);
 	}
 
-	/** IsDualSwap (Actor.cpp:10794–10801) — mechanical port, unverified. */
+	/** IsDualSwap (Actor.cpp:10794–10801) — reviewed against upstream. */
 	isDualSwap() {
-		console.warn("unverified, mechanically translated: Actor.IsDualSwap");
 		// the dualswap[class-1] holds the info
 		if (!this.isDualClassed()) return false;
 		const tmpclass = this.BaseStats[IE.IE_CLASS] - 1;
@@ -5329,9 +5279,8 @@ export class Actor extends Movable {
 		return levels;
 	}
 
-	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — mechanical port, unverified (modal state skill gate). */
+	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — reviewed against upstream (modal state skill gate). */
 	modalSpellSkillCheck() {
-		console.warn("unverified, mechanically translated: Actor.ModalSpellSkillCheck");
 		switch (this.Modal.State) {
 			case Modal.BattleSong:
 				if (this.services.getBardLevel?.(this)) {
@@ -5354,9 +5303,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — mechanical port, unverified (returns {damage, critical}). */
+	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — reviewed against upstream (returns {damage, critical}). */
 	modifyWeaponDamage(wi, target, damage, critical) {
-		console.warn("unverified, mechanically translated: Actor.ModifyWeaponDamage");
 		// out-params damage/critical returned as an object
 		let dmg = damage;
 		let crit = critical;
@@ -5592,9 +5540,8 @@ export class Actor extends Movable {
 		});
 	}
 
-	/** PlayArmorSound (Actor.cpp:11800–11818) — mechanical port, unverified. */
+	/** PlayArmorSound (Actor.cpp:11800–11818) — reviewed against upstream. */
 	playArmorSound() {
-		console.warn("unverified, mechanically translated: Actor.PlayArmorSound");
 		// don't try immediately upon loading
 		if (!this.Ticks) return;
 		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_SILENCED) return;
@@ -5689,9 +5636,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayExistenceSounds (Actor.cpp:3881–3928) — mechanical port, unverified (ambient existence comments). */
+	/** PlayExistenceSounds (Actor.cpp:3881–3928) — reviewed against upstream (ambient existence comments). */
 	playExistenceSounds() {
-		console.warn("unverified, mechanically translated: Actor.PlayExistenceSounds");
 		// only non-joinable chars can have existence sounds
 		if (this.persistent()) return;
 		const game = this.services.game;
@@ -5728,9 +5674,8 @@ export class Actor extends Movable {
 		this.Timers.nextComment = nextDelay();
 	}
 
-	/** PlayHitSound (Actor.cpp:4790–4903) — mechanical port, unverified (hit sound by damage/armor type). */
+	/** PlayHitSound (Actor.cpp:4790–4903) — reviewed against upstream (hit sound by damage/armor type). */
 	playHitSound(resdata, damagetype, suffix) {
-		console.warn("unverified, mechanically translated: Actor.PlayHitSound");
 		let type;
 		let levels = true;
 		// SOUND column in ee dmgtypes.2da
@@ -5826,9 +5771,8 @@ export class Actor extends Movable {
 		this.services.playSound?.(Sound, this.Pos);
 	}
 
-	/** PlaySelectionSound (Actor.cpp:3745–3792) — mechanical port, unverified (rare-select + soundset fallback). */
+	/** PlaySelectionSound (Actor.cpp:3745–3792) — reviewed against upstream (rare-select + soundset fallback). */
 	playSelectionSound(force) {
-		console.warn("unverified, mechanically translated: Actor.PlaySelectionSound");
 		this.playedCommandSound = false;
 		// pst uses a slider in lieu of buttons, so the frequency value is off by 1
 		let frequency = (this.svc().selectionSndFreq ?? 0) + (this.svc().pstflags ? 1 : 0);
@@ -5872,9 +5816,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlaySwingSound (Actor.cpp:4931–4975) — mechanical port, unverified (attack VB by stance). */
+	/** PlaySwingSound (Actor.cpp:4931–4975) — reviewed against upstream (attack VB by stance). */
 	playSwingSound(wi) {
-		console.warn("unverified, mechanically translated: Actor.PlaySwingSound");
 		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
 		const sound = { ref: "" };
 		this.getSoundFrom2DA(sound, this.services.verbalAttack0);
@@ -5910,9 +5853,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayWalkSound (Actor.cpp:4682–4716) — mechanical port, unverified (terrain sound + suffix). */
+	/** PlayWalkSound (Actor.cpp:4682–4716) — reviewed against upstream (terrain sound + suffix). */
 	playWalkSound() {
-		console.warn("unverified, mechanically translated: Actor.PlayWalkSound");
 		const thisTime = this.services.getMilliseconds?.() ?? 0;
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
 		let chosenWalkSnd = this.getAnims?.()?.getWalkSoundCount?.() ?? 0;
@@ -5939,9 +5881,8 @@ export class Actor extends Movable {
 		this.Timers.nextWalkSound = thisTime + length;
 	}
 
-	/** PlayWarCry (Actor.cpp:3794–3804) — mechanical port, unverified. */
+	/** PlayWarCry (Actor.cpp:3794–3804) — reviewed against upstream. */
 	playWarCry(range) {
-		console.warn("unverified, mechanically translated: Actor.PlayWarCry");
 		if (!this.svc().warCries) return;
 		const found = this.verbalConstant(this.services.verbalBattleCry, range, 4 /* DS_CIRCLE */);
 		// for monsters also try their 2da/ini file sounds
@@ -6021,9 +5962,8 @@ export class Actor extends Movable {
 		return handle.getLengthMs?.() ?? 0;
 	}
 
-	/** RefreshHP (Actor.cpp:2921–2998) — mechanical port, unverified (CON HP bonus per level, dual-class). */
+	/** RefreshHP (Actor.cpp:2921–2998) — reviewed against upstream (CON HP bonus per level, dual-class). */
 	refreshHP() {
-		console.warn("unverified, mechanically translated: Actor.RefreshHP");
 		// calculate the hp bonus for each level (single/dual/multi class rules per upstream)
 		let bonus;
 		let bonlevel = this.getXPLevel(true);
@@ -6267,18 +6207,16 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** RemoveVVCells (Actor.cpp:9258–9268) — mechanical port, unverified. */
+	/** RemoveVVCells (Actor.cpp:9258–9268) — reviewed against upstream. */
 	removeVVCells(vvcIdx) {
-		console.warn("unverified, mechanically translated: Actor.RemoveVVCells");
 		const resource = this.services.overrideVVC?.(this, vvcIdx) ?? "";
 		for (const vvc of this.getVVCCells(resource)) {
 			vvc.setPhase?.(2 /* P_RELEASE */);
 		}
 	}
 
-	/** RequiresUMD (Actor.cpp:9405–9439) — mechanical port, unverified (IWD2 use-magic-device check). */
+	/** RequiresUMD (Actor.cpp:9405–9439) — reviewed against upstream (IWD2 use-magic-device check). */
 	requiresUMD(item) {
-		console.warn("unverified, mechanically translated: Actor.RequiresUMD");
 		if (!this.third) return false;
 		if (item.ItemType !== this.services.itWand && item.ItemType !== this.services.itScroll)
 			return false;
@@ -6396,9 +6334,8 @@ export class Actor extends Movable {
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
 	}
 
-	/** SetAnimationID (Actor.cpp:347–433) — mechanical port, unverified (avatar swap + palette + speed). */
+	/** SetAnimationID (Actor.cpp:347–433) — reviewed against upstream (avatar swap + palette + speed). */
 	setAnimationID(animID) {
-		console.warn("unverified, mechanically translated: Actor.SetAnimationID");
 		// if the palette is locked, then it will be transferred to the new animation
 		let recover = null;
 		let paletteResRef = "";
@@ -6466,9 +6403,8 @@ export class Actor extends Movable {
 		this.setSpeed(false);
 	}
 
-	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — mechanical port, unverified (IWD2 BAB/APR from classes). */
+	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — reviewed against upstream (IWD2 BAB/APR from classes). */
 	setBaseAPRandAB(checkRapidShot) {
-		console.warn("unverified, mechanically translated: Actor.SetBaseAPRandAB");
 		let pBAB = 0;
 		let pBABDecrement = this.BaseAttackBonusDecrement ?? 0;
 		let monkLevel = 0;
@@ -6509,9 +6445,8 @@ export class Actor extends Movable {
 		return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 	}
 
-	/** SetCircleSize (Actor.cpp:470–528) — mechanical port, unverified (ground circle color by EA/state). */
+	/** SetCircleSize (Actor.cpp:470–528) — reviewed against upstream (ground circle color by EA/state). */
 	setCircleSize() {
-		console.warn("unverified, mechanically translated: Actor.SetCircleSize");
 		const anims = this.getAnims?.();
 		if (!anims) return;
 		const gc = this.services.gameControl;
@@ -6759,9 +6694,8 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
 
-	/** SetModal (Actor.cpp:6557–6614) — mechanical port, unverified (modal state toggle + lingering song). */
+	/** SetModal (Actor.cpp:6557–6614) — reviewed against upstream (modal state toggle + lingering song). */
 	setModal(newstate, force) {
-		console.warn("unverified, mechanically translated: Actor.SetModal");
 		switch (newstate) {
 			case Modal.None:
 			case Modal.BattleSong:
@@ -6814,9 +6748,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetModalSpell (Actor.cpp:6616–6632) — mechanical port, unverified (bardsong fallback). */
+	/** SetModalSpell (Actor.cpp:6616–6632) — reviewed against upstream (bardsong fallback). */
 	setModalSpell(state, spell) {
-		console.warn("unverified, mechanically translated: Actor.SetModalSpell");
 		if (spell) {
 			this.Modal.Spell = spell;
 		} else {
@@ -6877,9 +6810,8 @@ export class Actor extends Movable {
 		this.InternalFlags |= flags & IF.RUNFLAGS;
 	}
 
-	/** SetSoundFolder (Actor.cpp:9190–9216) — mechanical port, unverified (IWD soundset folder scan). */
+	/** SetSoundFolder (Actor.cpp:9190–9216) — reviewed against upstream (IWD soundset folder scan). */
 	setSoundFolder(soundset) {
-		console.warn("unverified, mechanically translated: Actor.SetSoundFolder");
 		if (!this.services.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
 			this.PCStats.SoundSet = soundset;
 			return;
@@ -6897,9 +6829,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetUsedHelmet (Actor.cpp:10084–10095) — mechanical port, unverified. */
+	/** SetUsedHelmet (Actor.cpp:10084–10095) — reviewed against upstream. */
 	setUsedHelmet(animationType) {
-		console.warn("unverified, mechanically translated: Actor.SetUsedHelmet");
 		this.HelmetRef = animationType;
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -6908,9 +6839,8 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedShield (Actor.cpp:10070–10082) — mechanical port, unverified. */
+	/** SetUsedShield (Actor.cpp:10070–10082) — reviewed against upstream. */
 	setUsedShield(animationType, wt) {
-		console.warn("unverified, mechanically translated: Actor.SetUsedShield");
 		this.ShieldRef = animationType;
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -6920,9 +6850,8 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedWeapon (Actor.cpp:10039–10068) — mechanical port, unverified. */
+	/** SetUsedWeapon (Actor.cpp:10039–10068) — reviewed against upstream. */
 	setUsedWeapon(animationType, meleeAnimation, wt) {
-		console.warn("unverified, mechanically translated: Actor.SetUsedWeapon");
 		this.WeaponRef = animationType;
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -7039,9 +6968,8 @@ export class Actor extends Movable {
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
 
-	/** StopAttack (Actor.cpp:6651–6659) — mechanical port, unverified. */
+	/** StopAttack (Actor.cpp:6651–6659) — reviewed against upstream. */
 	stopAttack() {
-		console.warn("unverified, mechanically translated: Actor.StopAttack");
 		this.setStance(IE_ANI.READY);
 		this.Timers.lastAttack = 0;
 		this.secondround = false;
@@ -7075,9 +7003,8 @@ export class Actor extends Movable {
 		return !fail;
 	}
 
-	/** TryToHide (Actor.cpp:11099–11169) — mechanical port, unverified (hide in shadows skill check). */
+	/** TryToHide (Actor.cpp:11099–11169) — reviewed against upstream (hide in shadows skill check). */
 	tryToHide() {
-		console.warn("unverified, mechanically translated: Actor.TryToHide");
 		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 3) /* ACT_STEALTH */) {
 			this.services.hideFailed?.(this);
 			return false;
@@ -7410,9 +7337,8 @@ export class Actor extends Movable {
 		this.updateModalState(game.gameTime);
 	}
 
-	/** UpdateAnimationID (Actor.cpp:11514–11543) — mechanical port, unverified (avatar prefix modifiers). */
+	/** UpdateAnimationID (Actor.cpp:11514–11543) — reviewed against upstream (avatar prefix modifiers). */
 	updateAnimationID(derived) {
-		console.warn("unverified, mechanically translated: Actor.UpdateAnimationID");
 		// the base animation id
 		let newAnimID = this.avBase ?? 0;
 		const curAnimID = derived ? this.getSafeStat(IE.IE_ANIMATION_ID) : (this.avBase ?? 0);
@@ -7435,9 +7361,8 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — mechanical port, unverified (BBox + mirror/blur/VVC). */
+	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — reviewed against upstream (BBox + mirror/blur/VVC). */
 	updateDrawingRegion() {
-		console.warn("unverified, mechanically translated: Actor.UpdateDrawingRegion");
 		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
 		const box = { x: this.Pos.x, y: this.Pos.y, w: 0, h: 0 };
 		// Region::ExpandToRegion — grow box to cover r (plain-object regions here)
@@ -7499,9 +7424,8 @@ export class Actor extends Movable {
 		this.drawingRegion = box;
 	}
 
-	/** UpdateDrawingState (Actor.cpp:8568–8604) — mechanical port, unverified (VVC queue advance). */
+	/** UpdateDrawingState (Actor.cpp:8568–8604) — reviewed against upstream (VVC queue advance). */
 	updateDrawingState() {
-		console.warn("unverified, mechanically translated: Actor.UpdateDrawingState");
 		const queue = this.vfxQueue ?? [];
 		for (let i = 0; i < queue.length; ) {
 			const vvc = queue[i];
@@ -7537,9 +7461,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UpdateFatigue (Actor.cpp:3174–3229) — mechanical port, unverified (fatigue accrual + luck + complaint). */
+	/** UpdateFatigue (Actor.cpp:3174–3229) — reviewed against upstream (fatigue accrual + luck + complaint). */
 	updateFatigue() {
-		console.warn("unverified, mechanically translated: Actor.UpdateFatigue");
 		const game = this.services.game;
 		const gc = this.services.gameControl;
 		if (
@@ -7705,9 +7628,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UseItem (Actor.cpp:9819–9922) — mechanical port, unverified (use quick item on a target). */
+	/** UseItem (Actor.cpp:9819–9922) — reviewed against upstream (use quick item on a target). */
 	useItem(slot, header, target, flags, damage) {
-		console.warn("unverified, mechanically translated: Actor.UseItem");
 		const tar = target?.type === 0 /* ST_ACTOR */ ? target : null;
 		if (!tar) return this.useItemPoint(slot, header, target.Pos, flags);
 		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
@@ -7807,9 +7729,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** UseItemPoint (Actor.cpp:9488–9537) — mechanical port, unverified (use quick item at a point). */
+	/** UseItemPoint (Actor.cpp:9488–9537) — reviewed against upstream (use quick item at a point). */
 	useItemPoint(slot, header, target, flags) {
-		console.warn("unverified, mechanically translated: Actor.UseItemPoint");
 		const item = this.inventory.getSlotItem(slot);
 		if (!item) return false;
 		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
@@ -7856,9 +7777,8 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** VerbalConstant (Actor.cpp:3577–3611) — mechanical port, unverified (soundset wav vs strref). */
+	/** VerbalConstant (Actor.cpp:3577–3611) — reviewed against upstream (soundset wav vs strref). */
 	verbalConstant(start, count, flags) {
-		console.warn("unverified, mechanically translated: Actor.VerbalConstant");
 		const vcMap = this.services.vcMap ?? [];
 		const vb = vcMap[start] ?? start;
 		if (vb !== (this.services.verbalDie ?? 0)) {
