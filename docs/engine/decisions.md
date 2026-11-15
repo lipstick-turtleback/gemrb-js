@@ -2370,3 +2370,11 @@ Transcribed +2 unchecked handlers: FollowObjectFormation (gameControl.getFormati
 FollowOffset + walkTo target), Formation (getFormationOffset + target.Pos → walkTo the absolute
 offset point). Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 70→71
 (~330/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 768: transcription push — hide-creature/dialogue-range batch (+2)
+
+Transcribed +2 unchecked handlers: HideCreature (IE_AVATARREMOVAL + blocksSearchMap guard;
+unhide shuffles overlapping neighbours via getAllActorsInRadius GA_NO_DEAD|NO_LOS|NO_UNSCHEDULED|
+NO_SELF, hide clearSearchMapFor), SetDialogueRange (IE_DIALOGRANGE=250, iwd2). Occurrence-count
+dup check + prefix audit clean. Actions.cpp portPercent 71→72 (~332/511). Full suite (3195) +
+real-data + lint + web green.

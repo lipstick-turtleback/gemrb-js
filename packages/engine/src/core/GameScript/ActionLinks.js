@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 71% (partial) / 91% (partial)
+// Readiness: 72% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3810,6 +3810,35 @@ export const actionLinksBatch = [
 			) {
 				scr.walkTo(followOffset, 0, 1);
 			}
+		},
+		0,
+	],
+	// HideCreature (Actions.cpp:3155–3178) — hides visuals only, scripts keep running; unverified, mechanically translated:
+	[
+		"hidecreature",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			actor.setBase(IE.IE_AVATARREMOVAL, action.int0Parameter);
+			const map = actor.getCurrentArea();
+			if (!map || !actor.blocksSearchMap()) return;
+			if (action.int0Parameter === 0) {
+				// move feet lice away — we may have "spawned" on others
+				const flags = GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED | GA.NO_SELF;
+				const neighbours = map.getAllActorsInRadius(actor.Pos, flags, actor.circleSize, actor);
+				for (const neighbour of neighbours) neighbour.setPosition(neighbour.Pos, true);
+			} else {
+				map.clearSearchMapFor(actor);
+			}
+		},
+		0,
+	],
+	// SetDialogueRange (Actions.cpp:5705–5712) — iwd2; unverified, mechanically translated:
+	[
+		"setdialoguerange",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (actor) actor.setBase(IE.IE_DIALOGRANGE, action.int0Parameter);
 		},
 		0,
 	],
