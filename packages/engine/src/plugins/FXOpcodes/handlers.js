@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 82% (partial)
+// Readiness: 85% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -41,6 +41,7 @@ import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
+import { IF } from "../../core/Scriptable/Scriptable.js";
 import { IE_SPL } from "../../core/Spell.js";
 import {
 	HS_DEPLETE,
@@ -3569,6 +3570,108 @@ function fxMonsterSummoning(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_restore_spell_level (op 0x105 "RestoreSpells", FXOpcodes.cpp:7247).
+function fxRestoreSpells(_o, target, fx) {
+	target.restoreSpellLevel?.(fx.Parameter1, fx.Parameter2);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_iwdee_monster_summoning (op 0x14b, FXOpcodes.cpp:8431) — the smtables 2da
+// lookup; always source-ally.
+function fxIwdeeMonsterSummoning(owner, target, fx, ctx) {
+	let table = fx.Resource;
+	if (!table) {
+		const smTables = ctx.gameData?.loadTable?.("smtables");
+		if (!smTables || fx.Parameter2 >= smTables.getRowCount()) return FX_RESULT.NOT_APPLIED;
+		table = smTables.queryField(fx.Parameter2, 0);
+	}
+	const refs = ctx.gameData?.getResRefFrom2DA?.(table) ?? {};
+	const newfx = target?.fxqueue?.createUnsummonEffect?.(fx) ?? null;
+	ctx.summonCreature?.(
+		refs.monster ?? "",
+		refs.areahit ?? "",
+		owner,
+		target,
+		fx.Pos,
+		0 /* EAM_SOURCEALLY */,
+		fx.Parameter1,
+		newfx,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_create_spell_sequencer (op 0x101, FXOpcodes.cpp:7176) — dupe guard then the
+// sequencer-creation GUI event for party members.
+function fxCreateSpellSequencer(_o, target, fx, ctx) {
+	if (target.fxqueue.hasEffectWithSource("Sequencer:Store", fx.SourceRef)) {
+		ctx.displaySequencerDupe?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (target.InParty) {
+		ctx.setDictionary?.({ P0: target.InParty, P1: fx.Parameter1, P2: fx.Parameter2 | (2 << 16) });
+		ctx.setEventFlag?.(32 /* EF_SEQUENCER */);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_resist_spell_and_message (op 0x144 "Protection:Spell3", FXOpcodes.cpp:8216)
+// — IWD targeting, converts to Protection:Spell2, displays the resisted message.
+function fxResistSpellAndMessage(owner, target, fx, ctx) {
+	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
+		return FX_RESULT.NOT_APPLIED;
+	}
+	fx.Opcode = ctx.resolveEffect("Protection:Spell2");
+	if (fx.Resource !== fx.SourceRef) return FX_RESULT.APPLIED;
+	ctx.displayResisted?.(target, fx.Resource);
+	return FX_RESULT.ABORT;
+}
+
+// fx_replace_creature (op 0x97, FXOpcodes.cpp:4937) — remove the old creature
+// (silently/chunky/normal death) then summon the replacement (no unsummon).
+function fxReplaceCreature(owner, target, fx, ctx) {
+	if (!ctx.gameData?.exists?.(fx.Resource, 0x3f1 /* IE_CRE_CLASS_ID */))
+		return FX_RESULT.NOT_APPLIED;
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	switch (fx.Parameter2) {
+		case 0: {
+			// remove silently; set death vars if triggered on death
+			const halfDead =
+				target.getInternalFlag() & IF.REALLYDIED &&
+				!(target.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD);
+			if (halfDead && target.getScriptName()) ctx.setDeathVars?.(target, game);
+			target.destroySelf?.();
+			break;
+		}
+		case 1: // chunky death
+			target.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+			target.newBase(IE.IE_HITPOINTS, -100, MOD_TYPE.ABSOLUTE);
+			target.die(owner);
+			if (target.InParty) {
+				const slot = game?.leaveParty(target);
+				game?.delNPC?.(slot);
+				target.setPersistent(-1);
+			}
+			target.setBase(IE.IE_MC_FLAGS, target.getBase(IE.IE_MC_FLAGS) & ~IE.MC_KEEP_CORPSE);
+			break;
+		case 2: // normal death
+			target.die(owner);
+			break;
+	}
+	// don't unsummon replacement creatures
+	ctx.summonCreature?.(
+		fx.Resource,
+		fx.Resource2,
+		owner,
+		null,
+		fx.Pos,
+		EAM_DEFAULT,
+		-1,
+		null,
+		false,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4199,6 +4302,16 @@ export function buildFxOpcodes(ctx = {}) {
 		),
 		makeEffectDesc("RemoveProjectile", wrap(fxRemoveProjectile), 0),
 		makeEffectDesc("MonsterSummoning", wrap(fxMonsterSummoning), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("RestoreSpells", wrap(fxRestoreSpells), 0),
+		makeEffectDesc("IWDEEMonsterSummoning", wrap(fxIwdeeMonsterSummoning), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("Sequencer:Create", wrap(fxCreateSpellSequencer), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("Protection:Spell3", wrap(fxResistSpellAndMessage), 0),
+		makeEffectDesc("ReplaceCreature", wrap(fxReplaceCreature), 0),
+		makeEffectDesc("RetreatFrom2", wrap(fxTurnUndead), 0),
+		makeEffectDesc("CantUseItem", wrap(fxGenericEffect), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("CantUseItemType", wrap(fxGenericEffect), 0),
+		makeEffectDesc("CastSpellOnCriticalHit", wrap(fxGenericEffect), 0),
+		makeEffectDesc("CastSpellOnCriticalMiss", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

@@ -4942,3 +4942,93 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 	assert.equal(summons[0][5], 2, "EAM_ENEMY for Parameter2 5");
 	assert.equal(summons[0][6], 3, "level");
 });
+
+// ── restore/iwdee-summoning/sequencer-create/resist3/replace (round 635) ────
+
+test("RestoreSpells/IWDEEMonsterSummoning/Sequencer:Create/Protection:Spell3/ReplaceCreature (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// RestoreSpells
+	const restored = [];
+	const a = wiredActor(reg);
+	a.restoreSpellLevel = (lvl, type) => restored.push([lvl, type]);
+	D("RestoreSpells").fn(a, a, fx({ Parameter1: 3, Parameter2: 1 }));
+	assert.deepEqual(restored, [[3, 1]]);
+	// IWDEEMonsterSummoning: smtables lookup + source-ally
+	const summons = [];
+	const b = wiredActor(reg);
+	b.setMap({});
+	const t = wiredActor(reg);
+	t.fxqueue = { createUnsummonEffect: () => null };
+	const ictx = {
+		...ctx,
+		gameData: {
+			loadTable: () => ({ getRowCount: () => 5, queryField: () => "SM01" }),
+			getResRefFrom2DA: () => ({ monster: "M1", areahit: "AH1" }),
+		},
+		summonCreature: (...args) => summons.push(args),
+	};
+	buildFxOpcodes(ictx)
+		.find((d) => d.name === "IWDEEMonsterSummoning")
+		.fn(b, t, fx({ Parameter2: 2, Parameter1: 4 }));
+	assert.equal(summons[0][0], "M1");
+	assert.equal(summons[0][5], 0, "EAM_SOURCEALLY");
+	// Sequencer:Create: dupe guard
+	const c = wiredActor(reg);
+	c.fxqueue = { hasEffectWithSource: () => ({}) };
+	assert.equal(D("Sequencer:Create").fn(c, c, fx({})), FX_RESULT.NOT_APPLIED);
+	// Sequencer:Create: party → GUI event
+	let flag = 0;
+	const d = wiredActor(reg);
+	d.InParty = true;
+	d.fxqueue = { hasEffectWithSource: () => null };
+	const sctx = {
+		...ctx,
+		setEventFlag: (f) => {
+			flag = f;
+		},
+		setDictionary: () => {},
+	};
+	buildFxOpcodes(sctx)
+		.find((x) => x.name === "Sequencer:Create")
+		.fn(d, d, fx({ Parameter1: 1, Parameter2: 2 }));
+	assert.equal(flag, 32, "EF_SEQUENCER");
+	// Protection:Spell3: targeting fail
+	const e = wiredActor(reg);
+	e.fxqueue = { checkIWDTargeting: () => false };
+	assert.equal(D("Protection:Spell3").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
+	// Protection:Spell3: match → convert + ABORT
+	e.fxqueue = { checkIWDTargeting: () => true };
+	const efx = fx({ Resource: "A", SourceRef: "A" });
+	assert.equal(D("Protection:Spell3").fn(e, e, efx), FX_RESULT.ABORT);
+	assert.equal(efx.Opcode, reg.resolveEffect("Protection:Spell2"));
+	// ReplaceCreature: exists fail
+	const rctx = { ...ctx, gameData: { exists: () => false } };
+	const f = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(rctx)
+			.find((x) => x.name === "ReplaceCreature")
+			.fn(f, f, fx({ Resource: "CRE1" })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// ReplaceCreature: mode 2 normal death + summon
+	let died = 0;
+	const g = wiredActor(reg);
+	g.die = () => died++;
+	const gsummons = [];
+	const gctx = {
+		...ctx,
+		gameData: { exists: () => true },
+		summonCreature: (...args) => gsummons.push(args),
+	};
+	buildFxOpcodes(gctx)
+		.find((x) => x.name === "ReplaceCreature")
+		.fn(g, g, fx({ Resource: "CRE1", Parameter2: 2 }));
+	assert.equal(died, 1);
+	assert.equal(gsummons[0][0], "CRE1");
+	assert.equal(gsummons[0][5], 5, "EAM_DEFAULT");
+	// RetreatFrom2 alias: no-turnable veto
+	const nt = wiredActor(reg, {}, { [IE.IE_NOTURNABLE]: 1 });
+	assert.equal(D("RetreatFrom2").fn(nt, nt, fx({ Parameter1: 5 })), FX_RESULT.NOT_APPLIED);
+});

@@ -2976,3 +2976,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   MONSUM/ANISUM 2da table by Parameter2 with the 5-9 hostile / else friendly
   allegiance and the unsummon companion) — 1 more test group. FXOpcodes.cpp
   311/377 (82%).
+
+## 2026-11-15 — round 635: restore/iwdee-summoning/sequencer-create/replace (Batch 259)
+
+- Ported 10 opcodes: RestoreSpells (0x105, RestoreSpellLevel seam),
+  IWDEEMonsterSummoning (0x14b, the smtables 2da lookup + source-ally summon),
+  Sequencer:Create (0x101, dupe guard + the EF_SEQUENCER=32 creation GUI event),
+  Protection:Spell3 (0x144, IWD targeting + convert to Protection:Spell2 + the
+  resisted-message seam + ABORT), ReplaceCreature (0x97, the exists guard + the
+  silent/chunky/normal death modes with death vars + the no-unsummon replacement
+  summon), RetreatFrom2 (alias of TurnUndead), and the generics CantUseItem/
+  CantUseItemType/CastSpellOnCriticalHit/CastSpellOnCriticalMiss — 1 more test
+  group. FXOpcodes.cpp 321/377 (85%).
