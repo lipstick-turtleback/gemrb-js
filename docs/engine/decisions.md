@@ -2586,3 +2586,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   45% → 46% (127/377). RemoveCurse/MassRaiseDead deferred (need the unported
   Inventory.UnEquipItem / Actor.Resurrect infrastructure). A transient
   GRB_TEST_DATA failure did not reproduce across two consecutive clean runs.
+
+## 2026-11-15 — round 598: UnEquipItem + RemoveCurse (Batch 222)
+
+- Ported Inventory.unEquipItem (Inventory.cpp:1071–1088 — the undroppable veto
+  unless NO_DROP_CAN_MOVE, the cursed-equipped-slot veto unless removecurse,
+  ClearCurrentStanceAnims via a seam, and clearing the EQUIPPED flag) and
+  fx_remove_curse (op 0x1a, FXOpcodes.cpp:2029 — the PST Parameter2==1
+  JumbleCurse branch, and the inventory loop that unequips cursed equipped
+  items, moves them to the backpack, and drops them on failure; removes the
+  ApplyEffectCurse effects). DropItem rides a seam (unported). 2 more test
+  groups. FXOpcodes.cpp 46% → 47% (128/377).

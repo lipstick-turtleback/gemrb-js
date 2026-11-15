@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 46% (partial)
+// Readiness: 47% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -27,6 +27,7 @@ import { BNC, EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQu
 import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
+import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
@@ -1401,6 +1402,36 @@ function fxToHitBonus(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_remove_curse (op 0x1a, FXOpcodes.cpp:2029) — unequip + drop cursed items
+// (or just the PST jumble-curse effect when Parameter2 == 1).
+function fxRemoveCurse(_o, target, fx, ctx) {
+	if (fx.Parameter2 === 1) {
+		// pst specific, other games don't use parameters
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("JumbleCurse"));
+		return FX_RESULT.NOT_APPLIED;
+	}
+	const inv = target.inventory ?? target.services.inventory;
+	const { querySlotEffects } = inv.svc();
+	let i = inv.getSlotCount();
+	while (i--) {
+		// does this slot need unequipping
+		if (!querySlotEffects(i)) continue;
+		const slotItem = inv.getSlotItem(i);
+		if (fx.Resource && slotItem?.ItemResRef !== fx.Resource) continue;
+		if (!(inv.getItemFlag(i) & IE_INV_ITEM.CURSED)) continue;
+		if (inv.unEquipItem(i, true)) {
+			const tmp = inv.removeItem(i);
+			if (inv.addSlotItem(tmp, -3) !== ASI.SUCCESS) {
+				// couldn't place in inventory → put back and drop in the area
+				inv.setSlotItem(tmp, i);
+				target.dropItem?.(i, 0);
+			}
+		}
+	}
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("ApplyEffectCurse"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1835,6 +1866,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("MinimumHPModifier", wrap(fxMinimumHP), 0),
 		makeEffectDesc("SetTrapsModifier", wrap(fxSetTraps), 0),
 		makeEffectDesc("ToHitBonusModifier", wrap(fxToHitBonus), EFFECT_FLAGS.SPECIAL_UNDO),
+		makeEffectDesc("RemoveCurse", wrap(fxRemoveCurse), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

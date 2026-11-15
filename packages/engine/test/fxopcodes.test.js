@@ -11,6 +11,7 @@ import test from "node:test";
 import {
 	Actor,
 	buildFxOpcodes,
+	CREItem,
 	DAMAGE,
 	Effect,
 	EffectQueue,
@@ -18,8 +19,10 @@ import {
 	FX_RESULT,
 	GFFlags,
 	IE,
+	IE_INV_ITEM,
 	IF,
 	IMM,
+	Inventory,
 	MOD_TYPE,
 	matchIds,
 	OpcodeParams,
@@ -2679,4 +2682,54 @@ test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD (FXOpcodes.
 		assert.equal(res, FX_RESULT.APPLIED, name);
 		assert.equal(a.getStat(stat), 13, `${name} +3`);
 	}
+});
+
+// ── UnEquipItem + RemoveCurse (round 598) ───────────────────────────────────
+
+test("Inventory.unEquipItem undroppable/cursed vetoes + removecurse (Inventory.cpp:1071)", () => {
+	const mkInv = (flags, services = {}) => {
+		const inv = new Inventory({ querySlotEffects: () => 1, ...services });
+		inv.setSlotCount(10);
+		inv.Slots[0] = Object.assign(new CREItem(), { ItemResRef: "SW1H01", Flags: flags });
+		inv.setOwner({ clearCurrentStanceAnims: () => {} });
+		return inv;
+	};
+	// undroppable → false
+	assert.equal(mkInv(IE_INV_ITEM.UNDROPPABLE).unEquipItem(0), false);
+	// cursed + equipped slot, no removecurse → false
+	assert.equal(mkInv(IE_INV_ITEM.CURSED | IE_INV_ITEM.EQUIPPED).unEquipItem(0), false);
+	// removecurse bypasses the curse veto, clears EQUIPPED
+	const inv = mkInv(IE_INV_ITEM.CURSED | IE_INV_ITEM.EQUIPPED);
+	assert.equal(inv.unEquipItem(0, true), true);
+	assert.equal(inv.Slots[0].Flags & IE_INV_ITEM.EQUIPPED, 0, "EQUIPPED cleared");
+	// empty slot → false
+	const empty = new Inventory();
+	empty.setSlotCount(10);
+	assert.equal(empty.unEquipItem(0), false);
+});
+
+test("RemoveCurse PST branch + cursed-item unequip (FXOpcodes.cpp:2029)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "RemoveCurse");
+	// PST branch: Parameter2==1 removes JumbleCurse
+	const t = cureTarget(reg);
+	desc.fn(t.a, t.a, fx({ Parameter2: 1 }));
+	assert.ok(t.removed.includes(reg.resolveEffect("JumbleCurse")));
+	// inventory branch: unequips a cursed equipped item, removes ApplyEffectCurse
+	const a = wiredActor(reg);
+	const inv = new Inventory({ querySlotEffects: () => 1 });
+	inv.setSlotCount(10);
+	const cursedItem = Object.assign(new CREItem(), {
+		ItemResRef: "SW1H01",
+		Flags: IE_INV_ITEM.CURSED | IE_INV_ITEM.EQUIPPED,
+	});
+	inv.Slots[0] = cursedItem;
+	inv.setOwner(a);
+	a.inventory = inv;
+	const removed = [];
+	a.fxqueue = { removeAllEffects: (op) => removed.push(op) };
+	desc.fn(a, a, fx({ Parameter2: 0, Resource: "" }));
+	assert.equal(cursedItem.Flags & IE_INV_ITEM.EQUIPPED, 0, "cursed item unequipped");
+	assert.ok(removed.includes(reg.resolveEffect("ApplyEffectCurse")));
 });

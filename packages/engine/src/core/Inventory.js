@@ -749,6 +749,18 @@ export class Inventory {
 		return SLOT_LEFT;
 	}
 
+	/** UnEquipItem (Inventory.cpp:1071–1088) — mark a slot unequipped (remove-curse aware). */
+	unEquipItem(slot, removecurse = false) {
+		const item = this.getSlotItem(slot);
+		if (!item) return false;
+		const { hasFeature, querySlotEffects } = this.svc();
+		if (item.Flags & IE_INV_ITEM.UNDROPPABLE && !hasFeature(GFFlags.NO_DROP_CAN_MOVE)) return false;
+		if (!removecurse && item.Flags & IE_INV_ITEM.CURSED && querySlotEffects(slot)) return false;
+		this.Owner?.clearCurrentStanceAnims?.();
+		item.Flags &= ~IE_INV_ITEM.EQUIPPED; // no idea if this is needed, won't hurt
+		return true;
+	}
+
 	/** GetEquippedSlot (Inventory.cpp:1295–1309). */
 	getEquippedSlot() {
 		if (this.Equipped === IW_NO_EQUIPPED) return SLOT_FIST;
