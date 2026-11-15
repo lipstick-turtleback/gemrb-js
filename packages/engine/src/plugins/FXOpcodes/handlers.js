@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 89% (partial)
+// Readiness: 90% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -40,7 +40,7 @@ import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { clampToOrientation } from "../../core/Orientation.js";
-import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IF } from "../../core/Scriptable/Scriptable.js";
 import { IE_SPL } from "../../core/Spell.js";
@@ -3885,6 +3885,29 @@ function fxDispelEffects(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_proficiency (op 0xe9, FXOpcodes.cpp:6707) — only raises the stat if the
+// previous value was smaller.
+function fxProficiency(_o, target, fx) {
+	if (fx.Parameter2 >= MAX_STATS) return FX_RESULT.NOT_APPLIED;
+	if (target.getStat(fx.Parameter2) < fx.Parameter1) STAT_SET(target, fx.Parameter2, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_change_backstab (op 0x154, FXOpcodes.cpp:8605).
+function fxChangeBackstab(_o, target, fx) {
+	target.BackstabResRef = fx.Resource;
+	return FX_RESULT.APPLIED;
+}
+
+// fx_critical_hit_modifier (op 0x12d, FXOpcodes.cpp:7840) — the EE weapon/
+// category/attack-type eligibility filters then the critical-hit bonus.
+function fxCriticalHit(_o, target, fx) {
+	const wi = target.weaponInfo?.[target.usedLeftHand ?? 0];
+	if (!Actor.isCriticalEffectEligible(wi, fx)) return FX_RESULT.NOT_APPLIED;
+	STAT_MOD(target, IE.IE_CRITICALHITBONUS, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4539,6 +4562,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("RemoveCreature", wrap(fxRemoveCreature), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("FamiliarBond", wrap(fxFamiliarBond), 0),
 		makeEffectDesc("DispelEffects", wrap(fxDispelEffects), 0),
+		makeEffectDesc("Proficiency", wrap(fxProficiency), 0),
+		makeEffectDesc("ChangeBackstab", wrap(fxChangeBackstab), 0),
+		makeEffectDesc("CriticalHitModifier", wrap(fxCriticalHit), 0),
+		makeEffectDesc("HLA", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

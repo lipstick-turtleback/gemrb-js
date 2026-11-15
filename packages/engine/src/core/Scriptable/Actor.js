@@ -129,8 +129,11 @@ export const WEAPON = Object.freeze({
 	BREAKABLE: 0x40000,
 });
 
-/** ITEM_AT_MELEE (Item.h:74) — the extended-header attack type. */
+/** ITEM_AT_* (Item.h:74–77) — the extended-header attack types. */
 export const ITEM_AT_MELEE = 1;
+export const ITEM_AT_PROJECTILE = 2;
+export const ITEM_AT_MAGIC = 3;
+export const ITEM_AT_BOW = 4;
 
 // wild surge target-change types (Actor.h:225–227)
 export const WSTC = Object.freeze({
@@ -242,6 +245,20 @@ const WEAPON_USESTRENGTH_HIT = 128;
 const WEAPON_FINESSE = 256;
 
 export class Actor extends Movable {
+	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
+	static isCriticalEffectEligible(wi, fx) {
+		// only on the currently hitting weapon?
+		if (fx.Parameter2 === 1 && fx.SourceRef !== wi?.item?.Name) return false;
+		// only on the hitting weapon's category?
+		if (fx.Parameter3 && fx.Parameter3 !== wi?.item?.ItemType) return false;
+		// does the attack type match?
+		const at = wi?.extHeader?.AttackType;
+		if (fx.IsVariable === 1 && at !== ITEM_AT_MELEE) return false;
+		if (fx.IsVariable === 2 && at !== ITEM_AT_BOW && at !== ITEM_AT_PROJECTILE) return false;
+		if (fx.IsVariable === 3 && at !== ITEM_AT_MAGIC) return false;
+		return true;
+	}
+
 	constructor(services = {}) {
 		super(ScriptableType.ST_ACTOR, services);
 		// default the forced-action AI to the faithful OverrideActions port

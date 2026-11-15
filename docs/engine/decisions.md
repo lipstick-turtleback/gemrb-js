@@ -3017,3 +3017,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ConstitutionModifier effect), DispelEffects (0x3a, the TobEx/EE magic-weapon
   dispel upper-word modes + the level-based RemoveLevelEffects/DispelEffects) —
   1 more test group. FXOpcodes.cpp 335/377 (89%).
+
+## 2026-11-15 — round 639: proficiency/change-backstab/critical-hit (Batch 263)
+
+- Ported Actor.isCriticalEffectEligible (Actor.cpp:7320 — the weapon/category/
+  attack-type filters) + the ITEM_AT_PROJECTILE/MAGIC/BOW constants, and 4
+  opcodes: Proficiency (0xe9, only raises the stat if the previous value was
+  smaller, MAX_STATS guard), ChangeBackstab (0x154, sets BackstabResRef),
+  CriticalHitModifier (0x12d, the eligibility filters then the critical-hit
+  bonus), and HLA (generic) — 1 more test group. FXOpcodes.cpp 339/377 (90%).

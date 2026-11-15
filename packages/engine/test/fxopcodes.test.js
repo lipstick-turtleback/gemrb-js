@@ -5244,3 +5244,45 @@ test("DrainItems/DrainSpells/RemoveCreature/FamiliarBond/DispelEffects (FXOpcode
 	D("DispelEffects").fn(g2, g2, fx({ Parameter2: 1, CasterLevel: 7 }));
 	assert.deepEqual(dispelCalls, [7]);
 });
+
+// ── proficiency/change-backstab/critical-hit/HLA (round 639) ────────────────
+
+test("Proficiency/ChangeBackstab/CriticalHitModifier/HLA (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Proficiency: raises only if smaller
+	const a = wiredActor(reg, {}, { [IE.IE_STR]: 10 });
+	D("Proficiency").fn(a, a, fx({ Parameter1: 15, Parameter2: IE.IE_STR }));
+	assert.equal(a.getStat(IE.IE_STR), 15);
+	// Proficiency: doesn't lower
+	D("Proficiency").fn(a, a, fx({ Parameter1: 8, Parameter2: IE.IE_STR }));
+	assert.equal(a.getStat(IE.IE_STR), 15);
+	// Proficiency: out-of-range stat veto
+	assert.equal(
+		D("Proficiency").fn(a, a, fx({ Parameter1: 5, Parameter2: 300 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// ChangeBackstab
+	const b = wiredActor(reg);
+	D("ChangeBackstab").fn(b, b, fx({ Resource: "BACKSTAB" }));
+	assert.equal(b.BackstabResRef, "BACKSTAB");
+	// CriticalHitModifier: no weapon filter → applies
+	const c = wiredActor(reg, {}, { [IE.IE_CRITICALHITBONUS]: 0 });
+	c.weaponInfo = [{}];
+	c.usedLeftHand = 0;
+	D("CriticalHitModifier").fn(
+		c,
+		c,
+		fx({ Parameter1: 2, Parameter2: 0, Parameter3: 0, IsVariable: 0, TimingMode: 0 }),
+	);
+	assert.equal(c.getStat(IE.IE_CRITICALHITBONUS), 2);
+	// CriticalHitModifier: melee-only filter vs bow weapon → NOT_APPLIED
+	const d = wiredActor(reg);
+	d.weaponInfo = [{ extHeader: { AttackType: 4 /* BOW */ } }];
+	d.usedLeftHand = 0;
+	assert.equal(D("CriticalHitModifier").fn(d, d, fx({ IsVariable: 1 })), FX_RESULT.NOT_APPLIED);
+	// HLA: generic
+	const e = wiredActor(reg);
+	assert.equal(D("HLA").fn(e, e, fx({})), FX_RESULT.APPLIED);
+});
