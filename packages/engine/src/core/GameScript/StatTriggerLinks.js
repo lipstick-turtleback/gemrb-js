@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 67% (partial) / 44% (partial)
+// Readiness: 70% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1795,4 +1795,95 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
+	// SetLastMarkedObject (Triggers.cpp:2269–2284).
+	[
+		"setlastmarkedobject",
+		(sender, trigger, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return 0;
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (tar?.Type !== ScriptableType.ST_ACTOR) return 0;
+			scr.objects.LastMarked = tar.getGlobalID();
+			return 1;
+		},
+		0,
+	],
+	// SetSpellTarget (Triggers.cpp:2286–2303) — iwd2; Nothing invalidates.
+	[
+		"setspelltarget",
+		(sender, trigger, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return 0;
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!tar) {
+				scr.objects.LastSpellTarget = 0;
+				scr.objects.LastTargetPos.invalidate();
+				return 1;
+			}
+			scr.objects.LastTargetPos.invalidate();
+			scr.objects.LastSpellTarget = tar.getGlobalID();
+			return 1;
+		},
+		0,
+	],
+	// ForceMarkedSpell / IsMarkedSpell (Triggers.cpp:2351–2370).
+	[
+		"forcemarkedspell",
+		(sender, trigger) => {
+			const scr = asActor(sender);
+			if (!scr) return 0;
+			scr.objects.LastMarkedSpell = trigger.int0Parameter;
+			return 1;
+		},
+		0,
+	],
+	[
+		"ismarkedspell",
+		(sender, trigger) => {
+			const scr = asActor(sender);
+			return scr && scr.objects.LastMarkedSpell === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// LastMarkedObject (Triggers.cpp:3425–3440) — MatchActor on objects.LastMarked.
+	[
+		"lastmarkedobject",
+		(sender, trigger, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return 0;
+			return runtime.matching.matchActor(sender, actor.objects.LastMarked, trigger.objectParameter)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// Proficiency EQ/GT/LT (Triggers.cpp:3074–3110) — GetProficiency & 7.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`proficiency${suffix}`,
+			(s, t, r) => {
+				const actor = resolveActor(s, t, r);
+				if (!actor) return 0;
+				return cmp(actor.getProficiency(t.int0Parameter & 0xff) & 7, t.int1Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// ExtraProficiency EQ/GT/LT (Triggers.cpp:3112–3145) — signed IE_FREESLOTS (PST).
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`extraproficiency${suffix}`,
+			(s, t, r) => {
+				const actor = resolveActor(s, t, r);
+				return actor && cmp(actor.getStat(IE.IE_FREESLOTS) | 0, t.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// ActuallyInCombat (Triggers.cpp:4081–4086) — any PC in combat.
+	["actuallyincombat", (s, t, r) => (r.matching.game?.anyPCInCombat() ? 1 : 0), 0],
 ];

@@ -2231,3 +2231,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (RemainingTimestop), TimeStopObject (game.timestopper) and
   NumTrappingSpellLevel EQ/GT/LT (SpellTrap Parameter1) — 3 more test groups.
   Triggers.cpp 63% → 67%.
+
+## 2026-11-15 — round 569: marked-spell/object + proficiency + combat triggers (Batch 193)
+
+- Ported 12 triggers: SetLastMarkedObject, SetSpellTarget (iwd2; Nothing
+  invalidates the target), ForceMarkedSpell/IsMarkedSpell (objects.
+  LastMarkedSpell), LastMarkedObject (MatchActor on objects.LastMarked),
+  Proficiency EQ/GT/LT (GetProficiency & 7), ExtraProficiency EQ/GT/LT
+  (signed IE_FREESLOTS, PST) and ActuallyInCombat (anyPCInCombat) — 2 more
+  test groups. Added Actor.getProficiency (Actor.cpp:2896–2918, the BG1+BG2
+  dual-style lookup). Triggers.cpp 67% → 70%. IsSpellTargetValid and
+  SetMarkedSpell_Trigger deferred (need InvalidSpellTarget / the SetMarkedSpell
+  action).

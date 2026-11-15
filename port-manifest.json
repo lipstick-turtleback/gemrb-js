@@ -2108,10 +2108,10 @@
 				"packages/engine/test/perception.test.js",
 				"packages/engine/test/area-xp-triggers.test.js"
 			],
-			"round": 568,
+			"round": 569,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js, ~254 of 378 handlers wired incl. the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568)) + variable/dialog triggers. Remaining ~33%: the long tail of object-specific triggers and GT/LT variants (NumTimesInteracted/ObjectActionListEmpty/PersonalSpaceDistance/InLine/AtLocation/NearLocation/CreatureHidden/BecameVisible/etc.).",
-			"portPercent": 67
+			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js, ~266 of 378 handlers wired incl. the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency)) + variable/dialog triggers. Remaining ~30%: the long tail of object-specific triggers and GT/LT variants (NumTimesInteracted/ObjectActionListEmpty/PersonalSpaceDistance/InLine/AtLocation/NearLocation/CreatureHidden/BecameVisible/etc.).",
+			"portPercent": 70
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -3613,7 +3613,7 @@
 				"packages/engine/test/batch81-create-projectile.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 562,
+			"round": 569,
 			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
 			"portPercent": 68
@@ -3644,7 +3644,7 @@
 				"packages/engine/test/batch81-create-projectile.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 562,
+			"round": 569,
 			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod",
 			"portPercent": 68
 		},
@@ -6681,7 +6681,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 568,
+		"round": 569,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

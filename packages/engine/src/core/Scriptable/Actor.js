@@ -665,6 +665,28 @@ export class Actor extends Movable {
 		return stars;
 	}
 
+	/** GetProficiency (Actor.cpp:2896–2918) — BG1+BG2 styles, whichever is better. */
+	getProficiency(proftype) {
+		switch (proftype) {
+			case 254: // -2, hand to hand old style
+				return 1;
+			case 255: // -1, no proficiency
+				return 0;
+			default: {
+				let prof = 0;
+				// bg1 style proficiencies
+				if (proftype <= IE.IE_EXTRAPROFICIENCY20 - IE.IE_PROFICIENCYBASTARDSWORD) {
+					prof = this.getStat(IE.IE_PROFICIENCYBASTARDSWORD + proftype);
+				}
+				// bg2 style proficiencies (iwd2 feat-based ones share the range)
+				if (proftype >= IE.IE_PROFICIENCYBASTARDSWORD && proftype <= IE.IE_EXTRAPROFICIENCY20) {
+					prof = Math.max(prof, this.getStat(proftype));
+				}
+				return prof | 0;
+			}
+		}
+	}
+
 	/** GetArmorWeightClass (Actor.cpp:2571–2585) — IWD2 armor weight class. */
 	getArmorWeightClass(armorType) {
 		if (!this.third) return 0;

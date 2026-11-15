@@ -1325,3 +1325,63 @@ test("TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (Triggers.cpp:4502–
 		"no trap → 0",
 	);
 });
+
+// ── marked-spell/object + proficiency + combat batch (round 569) ────────────
+
+test("SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject (Triggers.cpp:2269–2370,3425)", () => {
+	const sender = mkSender();
+	const target = mkActor({});
+	const r = rt({ target });
+	// SetLastMarkedObject
+	assert.equal(handlers.setlastmarkedobject(sender, trig({}), r), 1);
+	assert.equal(sender.objects.LastMarked, target.getGlobalID());
+	// non-actor target → 0
+	assert.equal(handlers.setlastmarkedobject(sender, trig({}), rt({ target: new Door() })), 0);
+	// SetSpellTarget
+	assert.equal(handlers.setspelltarget(sender, trig({}), r), 1);
+	assert.equal(sender.objects.LastSpellTarget, target.getGlobalID());
+	// Nothing invalidates
+	assert.equal(handlers.setspelltarget(sender, trig({}), rt({ target: null })), 1);
+	assert.equal(sender.objects.LastSpellTarget, 0);
+	assert.ok(sender.objects.LastTargetPos.isInvalid());
+	// ForceMarkedSpell / IsMarkedSpell
+	assert.equal(handlers.forcemarkedspell(sender, trig({ int0Parameter: 2112 })), 1);
+	assert.equal(handlers.ismarkedspell(sender, trig({ int0Parameter: 2112 })), 1);
+	assert.equal(handlers.ismarkedspell(sender, trig({ int0Parameter: 999 })), 0);
+	// LastMarkedObject via matchActor
+	sender.objects.LastMarked = target.getGlobalID();
+	const rm = { matching: { matchActor: (s, gid, obj) => gid === target.getGlobalID() } };
+	assert.equal(handlers.lastmarkedobject(sender, trig({}), rm), 1);
+});
+
+test("Proficiency/ExtraProficiency/ActuallyInCombat (Triggers.cpp:3074–3145,4081)", () => {
+	const sender = mkSender();
+	// Proficiency: BG2-style stat at the proficiency index
+	const prof = mkActor({ [IE.IE_PROFICIENCYBASTARDSWORD + 5]: 3 });
+	const r = rt({ target: prof });
+	assert.equal(handlers.proficiency(sender, trig({ int0Parameter: 5, int1Parameter: 3 }), r), 1);
+	assert.equal(handlers.proficiencygt(sender, trig({ int0Parameter: 5, int1Parameter: 2 }), r), 1);
+	assert.equal(handlers.proficiencylt(sender, trig({ int0Parameter: 5, int1Parameter: 4 }), r), 1);
+	// special proftype 254 → 1, 255 → 0
+	assert.equal(handlers.proficiency(sender, trig({ int0Parameter: 254, int1Parameter: 1 }), r), 1);
+	assert.equal(handlers.proficiency(sender, trig({ int0Parameter: 255, int1Parameter: 0 }), r), 1);
+	// ExtraProficiency: IE_FREESLOTS
+	const free = mkActor({ [IE.IE_FREESLOTS]: 2 });
+	const rf = rt({ target: free });
+	assert.equal(handlers.extraproficiency(sender, trig({ int0Parameter: 2 }), rf), 1);
+	assert.equal(handlers.extraproficiencygt(sender, trig({ int0Parameter: 1 }), rf), 1);
+	assert.equal(handlers.extraproficiencylt(sender, trig({ int0Parameter: 3 }), rf), 1);
+	// ActuallyInCombat
+	assert.equal(
+		handlers.actuallyincombat(sender, trig({}), {
+			matching: { game: { anyPCInCombat: () => true } },
+		}),
+		1,
+	);
+	assert.equal(
+		handlers.actuallyincombat(sender, trig({}), {
+			matching: { game: { anyPCInCombat: () => false } },
+		}),
+		0,
+	);
+});
