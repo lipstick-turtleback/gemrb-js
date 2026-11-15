@@ -1853,3 +1853,17 @@ methods. Corrected all 8 call sites in GetCombatDetails, SetBaseAPRandAB, and th
 opcode-40 HandleFxBonus arm to `this.ToHit.SetX(...)`. GetCombatDetails/
 GetNonProficiencyPenalty/GetRacialEnemyBonus otherwise matched upstream; AC is consistently
 `this.AC` (no analogous bug). Full suite (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 717: verification — case-sensitivity sweep + encumbrance feedback
+
+Continued the verification phase. Ran a case-sensitivity/method-existence sweep over the
+animation + effect ports: all CharAnimations methods (pulseRGBModifiers, getAnimation,
+getShadowAnimation, getTotalPartCount, getZOrder, getPartPalette, getShadowPalette,
+getWalkSound/Count, getAnimType, getCircleSize), EffectQueue methods (hasEffectWithParam,
+bonusAgainstCreature, sumDamageReduction, createEffect, addWeaponEffects, weaponImmunity,
+etc.), and Animation-frame methods (lastFrame, nextFrame, getSyncedNextFrame, currentFrame,
+getFrameCount, getCurrentFrameIndex, setFrame) exist with the right casing — no ToHit-style
+no-op bugs there. Reviewed GetDefense/GetTotalArmorFailure/GetArmorSkillPenalty (match).
+**Fixed 1 omission:** GetEncumbranceFactor dropped the upstream HalfSpeed/CantMove feedback
+messages; restored them (FT_STATES-gated displayConstantStringName). Full suite (3195) +
+real-data + lint + web build stay green.

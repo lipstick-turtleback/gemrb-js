@@ -1270,13 +1270,21 @@ export class Actor extends Movable {
 	}
 
 	/** GetEncumbranceFactor (Actor.cpp:2623–2641) — speed divisor by load. */
-	getEncumbranceFactor(_feedback = false) {
+	getEncumbranceFactor(feedback = false) {
 		const inventory = this.inventory ?? this.services.inventory;
 		const encumbrance = inventory?.getWeight?.() ?? 0;
 		const maxWeight = this.getMaxEncumbrance();
 		if (encumbrance <= maxWeight || (this.BaseStats[IE.IE_EA] > IE.EA_GOODCUTOFF && !this.third))
 			return 1;
-		if (encumbrance <= maxWeight * 2) return 2; // half speed
+		if (encumbrance <= maxWeight * 2) {
+			if (feedback && this.services.hasFeedback?.(this.services.ftStates)) {
+				this.services.displayConstantStringName?.(HCStrings.HalfSpeed, this);
+			}
+			return 2; // half speed
+		}
+		if (feedback && this.services.hasFeedback?.(this.services.ftStates)) {
+			this.services.displayConstantStringName?.(HCStrings.CantMove, this);
+		}
 		return 123456789; // large enough to round to 0 as a divisor
 	}
 
