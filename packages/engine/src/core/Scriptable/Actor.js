@@ -3101,9 +3101,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckCleave (Actor.cpp:4223–4238) — mechanical port, unverified (IWD2 cleave feat). */
+	/** CheckCleave (Actor.cpp:4223–4238) — reviewed against upstream (IWD2 cleave feat). */
 	checkCleave() {
-		console.warn("unverified, mechanically translated: Actor.CheckCleave");
 		let cleave = this.getFeat(Feat.Cleave);
 		// feat level 1 only enables one cleave per round
 		if (cleave === 1 && this.fxqueue.hasEffect?.(this.services.fxCleaveRef)) cleave = 0;
@@ -4917,9 +4916,8 @@ export class Actor extends Movable {
 		this.addAction(runtime?.generateAction(interAction), runtime);
 	}
 
-	/** HasBodyHeat (Actor.cpp:8554–8560) — mechanical port, unverified. */
+	/** HasBodyHeat (Actor.cpp:8554–8560) — reviewed against upstream. */
 	hasBodyHeat() {
-		console.warn("unverified, mechanically translated: Actor.HasBodyHeat");
 		const fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 1);
 		if (fx) return Boolean(fx.Parameter1);
 		if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_DEAD | IE.STATE_FROZEN | IE.STATE_PETRIFIED))
@@ -4928,9 +4926,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** HasFeat (Actor.cpp:10442–10450) — mechanical port, unverified. */
+	/** HasFeat (Actor.cpp:10442–10450) — reviewed against upstream. */
 	hasFeat(feat) {
-		console.warn("unverified, mechanically translated: Actor.HasFeat");
 		if (feat >= Feat.count) return false;
 		const idx = feat;
 		const pos = IE.IE_FEATS1 + (idx >> 5);
@@ -5168,9 +5165,8 @@ export class Actor extends Movable {
 		return srange < range;
 	}
 
-	/** IsBehind (Actor.cpp:10970–10980) — mechanical port, unverified (backstab positioning). */
+	/** IsBehind (Actor.cpp:10970–10980) — reviewed against upstream (backstab positioning). */
 	isBehind(target) {
-		console.warn("unverified, mechanically translated: Actor.IsBehind");
 		const tarOrient = target.getOrientation();
 		// computed, since we don't care where we face
 		const myOrient = getOrient(this.Pos, target.Pos);
@@ -5200,9 +5196,8 @@ export class Actor extends Movable {
 		return dualSwap[tmpclass] === (this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY);
 	}
 
-	/** IsDualWielding (Actor.cpp:6363–6387) — mechanical port, unverified (shield slot is a weapon). */
+	/** IsDualWielding (Actor.cpp:6363–6387) — reviewed against upstream (shield slot is a weapon). */
 	isDualWielding() {
-		console.warn("unverified, mechanically translated: Actor.IsDualWielding");
 		const Inv = this.inventory.constructor;
 		// if the shield slot is a weapon, we're dual wielding
 		const used = this.inventory.getUsedWeapon(true);
@@ -5216,9 +5211,8 @@ export class Actor extends Movable {
 		return weapon > 0 ? 1 : 0;
 	}
 
-	/** IsInvisibleTo (Actor.cpp:11482–11512) — mechanical port, unverified. */
+	/** IsInvisibleTo (Actor.cpp:11482–11512) — reviewed against upstream. */
 	isInvisibleTo(checker, flags = 0) {
-		console.warn("unverified, mechanically translated: Actor.IsInvisibleTo");
 		if (this.third) {
 			if (this.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_SEENPARTY) return false;
 			// also false if the current action is a dialog one
@@ -5240,9 +5234,8 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsKitInactive (Actor.cpp:11684–11695) — mechanical port, unverified (active class kitted). */
+	/** IsKitInactive (Actor.cpp:11684–11695) — reviewed against upstream (active class kitted). */
 	isKitInactive() {
-		console.warn("unverified, mechanically translated: Actor.IsKitInactive");
 		if (this.third) return false;
 		if (!this.isDualInactive()) return false;
 		const baseclass = this.getActiveClass();
@@ -5254,9 +5247,8 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** IsReverseToHit (Actor.cpp:9973–9976) — mechanical port, unverified. */
+	/** IsReverseToHit (Actor.cpp:9973–9976) — reviewed against upstream. */
 	isReverseToHit() {
-		console.warn("unverified, mechanically translated: Actor.IsReverseToHit");
 		return this.ReverseToHit ?? 0;
 	}
 

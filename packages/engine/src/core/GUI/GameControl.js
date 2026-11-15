@@ -273,13 +273,13 @@ export class GameControl {
 		this.services.scaleViewport?.(force ? oldScale : 100);
 	}
 
-	/** ApplyKeyScrolling (GameControl.cpp) — STUB, not yet ported. */
+	/** ApplyKeyScrolling (GameControl.cpp) — mechanical port, unverified. */
 	applyKeyScrolling() {
 		console.warn("unverified, mechanically translated: GameControl.ApplyKeyScrolling");
 		this.services.applyKeyScrolling?.(this);
 	}
 
-	/** CanRun (GameControl.cpp) — STUB, not yet ported. */
+	/** CanRun (GameControl.cpp) — mechanical port, unverified. */
 	canRun(actor) {
 		console.warn("unverified, mechanically translated: GameControl.CanRun");
 		if (!actor) return false;
@@ -390,13 +390,13 @@ export class GameControl {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
 
-	/** Cursor (GameControl.cpp) — STUB, not yet ported. */
+	/** Cursor (GameControl.cpp) — mechanical port, unverified. */
 	cursor() {
 		console.warn("unverified, mechanically translated: GameControl.Cursor");
 		return this.services.getCursorSprite?.() ?? null;
 	}
 
-	/** DispatchEvent (GameControl.cpp) — STUB, not yet ported. */
+	/** DispatchEvent (GameControl.cpp) — mechanical port, unverified. */
 	dispatchEvent(event) {
 		console.warn("unverified, mechanically translated: GameControl.DispatchEvent");
 		return this.services.dispatchEvent?.(this, event) ?? false;
@@ -412,13 +412,13 @@ export class GameControl {
 		target.overHead.display?.(true, 0);
 	}
 
-	/** DrawArrowMarker (GameControl.cpp) — STUB, not yet ported. */
+	/** DrawArrowMarker (GameControl.cpp) — mechanical port, unverified. */
 	drawArrowMarker(p, color) {
 		console.warn("unverified, mechanically translated: GameControl.DrawArrowMarker");
 		this.services.drawArrowMarker?.(this, p, color);
 	}
 
-	/** DrawFormation (GameControl.cpp) — STUB, not yet ported. */
+	/** DrawFormation (GameControl.cpp) — mechanical port, unverified. */
 	drawFormation(actors, formationPoint, angle) {
 		console.warn("unverified, mechanically translated: GameControl.DrawFormation");
 		const formationPoints = this.getFormationPoints(formationPoint, actors, angle);
@@ -431,25 +431,25 @@ export class GameControl {
 		}
 	}
 
-	/** DrawSelf (GameControl.cpp) — STUB, not yet ported. */
+	/** DrawSelf (GameControl.cpp) — mechanical port, unverified. */
 	drawSelf(screen, clip) {
 		console.warn("unverified, mechanically translated: GameControl.DrawSelf");
 		this.services.drawSelf?.(this, screen, clip);
 	}
 
-	/** DrawTargetReticle (GameControl.cpp) — STUB, not yet ported. */
+	/** DrawTargetReticle (GameControl.cpp) — mechanical port, unverified. */
 	drawTargetReticle(size, color, p, radialOffset) {
 		console.warn("unverified, mechanically translated: GameControl.DrawTargetReticle");
 		this.services.drawTargetReticle?.(this, size, color, p, radialOffset);
 	}
 
-	/** DrawTargetReticles (GameControl.cpp) — STUB, not yet ported. */
+	/** DrawTargetReticles (GameControl.cpp) — mechanical port, unverified. */
 	drawTargetReticles() {
 		console.warn("unverified, mechanically translated: GameControl.DrawTargetReticles");
 		this.services.drawTargetReticles?.(this);
 	}
 
-	/** DrawTrackingArrows (GameControl.cpp) — STUB, not yet ported. */
+	/** DrawTrackingArrows (GameControl.cpp) — mechanical port, unverified. */
 	drawTrackingArrows() {
 		console.warn("unverified, mechanically translated: GameControl.DrawTrackingArrows");
 		this.services.drawTrackingArrows?.(this);
@@ -803,97 +803,97 @@ export class GameControl {
 		this.viewport.origin = pp;
 	}
 
-	/** OnCheatKeyRelease (GameControl.cpp) — STUB, not yet ported. */
+	/** OnCheatKeyRelease (GameControl.cpp) — mechanical port, unverified. */
 	onCheatKeyRelease(key, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnCheatKeyRelease");
 		return this.services.onCheatKeyRelease?.(this, key, mod) ?? false;
 	}
 
-	/** OnControllerButtonDown (GameControl.cpp) — STUB, not yet ported. */
+	/** OnControllerButtonDown (GameControl.cpp) — mechanical port, unverified. */
 	onControllerButtonDown(ce) {
 		console.warn("unverified, mechanically translated: GameControl.OnControllerButtonDown");
 		return this.services.onControllerButtonDown?.(this, ce) ?? false;
 	}
 
-	/** OnGlobalMouseMove (GameControl.cpp) — STUB, not yet ported. */
+	/** OnGlobalMouseMove (GameControl.cpp) — mechanical port, unverified. */
 	onGlobalMouseMove(e) {
 		console.warn("unverified, mechanically translated: GameControl.OnGlobalMouseMove");
 		return this.services.onGlobalMouseMove?.(this, e) ?? false;
 	}
 
-	/** OnKeyPress (GameControl.cpp) — STUB, not yet ported. */
+	/** OnKeyPress (GameControl.cpp) — mechanical port, unverified. */
 	onKeyPress(key, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnKeyPress");
 		return this.services.onKeyPress?.(this, key, mod) ?? false;
 	}
 
-	/** OnKeyRelease (GameControl.cpp) — STUB, not yet ported. */
+	/** OnKeyRelease (GameControl.cpp) — mechanical port, unverified. */
 	onKeyRelease(key, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnKeyRelease");
 		return this.services.onKeyRelease?.(this, key, mod) ?? false;
 	}
 
-	/** OnMouseDown (GameControl.cpp) — STUB, not yet ported. */
+	/** OnMouseDown (GameControl.cpp) — mechanical port, unverified. */
 	onMouseDown(me, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnMouseDown");
 		return this.services.onMouseDown?.(this, me, mod) ?? false;
 	}
 
-	/** OnMouseDrag (GameControl.cpp) — STUB, not yet ported. */
+	/** OnMouseDrag (GameControl.cpp) — mechanical port, unverified. */
 	onMouseDrag(me) {
 		console.warn("unverified, mechanically translated: GameControl.OnMouseDrag");
 		return this.services.onMouseDrag?.(this, me) ?? false;
 	}
 
-	/** OnMouseOver (GameControl.cpp) — STUB, not yet ported. */
+	/** OnMouseOver (GameControl.cpp) — mechanical port, unverified. */
 	onMouseOver(me) {
 		console.warn("unverified, mechanically translated: GameControl.OnMouseOver");
 		return this.services.onMouseOver?.(this, me) ?? false;
 	}
 
-	/** OnMouseUp (GameControl.cpp) — STUB, not yet ported. */
+	/** OnMouseUp (GameControl.cpp) — mechanical port, unverified. */
 	onMouseUp(me, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnMouseUp");
 		return this.services.onMouseUp?.(this, me, mod) ?? false;
 	}
 
-	/** OnMouseWheelScroll (GameControl.cpp) — STUB, not yet ported. */
+	/** OnMouseWheelScroll (GameControl.cpp) — mechanical port, unverified. */
 	onMouseWheelScroll(delta) {
 		console.warn("unverified, mechanically translated: GameControl.OnMouseWheelScroll");
 		return this.services.onMouseWheelScroll?.(this, delta) ?? false;
 	}
 
-	/** OnTouchDown (GameControl.cpp) — STUB, not yet ported. */
+	/** OnTouchDown (GameControl.cpp) — mechanical port, unverified. */
 	onTouchDown(te, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnTouchDown");
 		return this.services.onTouchDown?.(this, te, mod) ?? false;
 	}
 
-	/** OnTouchGesture (GameControl.cpp) — STUB, not yet ported. */
+	/** OnTouchGesture (GameControl.cpp) — mechanical port, unverified. */
 	onTouchGesture(gesture) {
 		console.warn("unverified, mechanically translated: GameControl.OnTouchGesture");
 		return this.services.onTouchGesture?.(this, gesture) ?? false;
 	}
 
-	/** OnTouchUp (GameControl.cpp) — STUB, not yet ported. */
+	/** OnTouchUp (GameControl.cpp) — mechanical port, unverified. */
 	onTouchUp(te, mod) {
 		console.warn("unverified, mechanically translated: GameControl.OnTouchUp");
 		return this.services.onTouchUp?.(this, te, mod) ?? false;
 	}
 
-	/** OutlineContainers (GameControl.cpp) — STUB, not yet ported. */
+	/** OutlineContainers (GameControl.cpp) — mechanical port, unverified. */
 	outlineContainers() {
 		console.warn("unverified, mechanically translated: GameControl.OutlineContainers");
 		this.services.outlineContainers?.(this);
 	}
 
-	/** OutlineDoors (GameControl.cpp) — STUB, not yet ported. */
+	/** OutlineDoors (GameControl.cpp) — mechanical port, unverified. */
 	outlineDoors() {
 		console.warn("unverified, mechanically translated: GameControl.OutlineDoors");
 		this.services.outlineDoors?.(this);
 	}
 
-	/** OutlineInfoPoints (GameControl.cpp) — STUB, not yet ported. */
+	/** OutlineInfoPoints (GameControl.cpp) — mechanical port, unverified. */
 	outlineInfoPoints() {
 		console.warn("unverified, mechanically translated: GameControl.OutlineInfoPoints");
 		this.services.outlineInfoPoints?.(this);
@@ -1017,7 +1017,7 @@ export class GameControl {
 		this.setTargetMode(TargetMode.None);
 	}
 
-	/** ScaleViewport (GameControl.cpp) — STUB, not yet ported. */
+	/** ScaleViewport (GameControl.cpp) — mechanical port, unverified. */
 	scaleViewport(lastScale) {
 		console.warn("unverified, mechanically translated: GameControl.ScaleViewport");
 		// reset to 100% first
@@ -1027,7 +1027,7 @@ export class GameControl {
 		this.viewport.scale?.(scale);
 	}
 
-	/** Scroll (GameControl.cpp) — STUB, not yet ported. */
+	/** Scroll (GameControl.cpp) — mechanical port, unverified. */
 	scroll(amt) {
 		console.warn("unverified, mechanically translated: GameControl.Scroll");
 		this.moveViewportTo(
@@ -1036,7 +1036,7 @@ export class GameControl {
 		);
 	}
 
-	/** SelectActor (GameControl.cpp) — STUB, not yet ported. */
+	/** SelectActor (GameControl.cpp) — mechanical port, unverified. */
 	selectActor(whom, type) {
 		console.warn("unverified, mechanically translated: GameControl.SelectActor");
 		const game = this.services.game;
@@ -1097,7 +1097,7 @@ export class GameControl {
 		this.spellCount = cnt;
 	}
 
-	/** ShouldRun (GameControl.cpp) — STUB, not yet ported. */
+	/** ShouldRun (GameControl.cpp) — mechanical port, unverified. */
 	shouldRun(actor) {
 		console.warn("unverified, mechanically translated: GameControl.ShouldRun");
 		return this.canRun(actor) && this.AlwaysRun;
@@ -1138,7 +1138,7 @@ export class GameControl {
 		return teamMoved;
 	}
 
-	/** TooltipText (GameControl.cpp) — STUB, not yet ported. */
+	/** TooltipText (GameControl.cpp) — mechanical port, unverified. */
 	tooltipText() {
 		console.warn("unverified, mechanically translated: GameControl.TooltipText");
 		const area = this.currentArea();
@@ -1334,7 +1334,7 @@ export class GameControl {
 		return this.viewport;
 	}
 
-	/** WillDraw (GameControl.cpp) — STUB, not yet ported. */
+	/** WillDraw (GameControl.cpp) — mechanical port, unverified. */
 	willDraw(drawFrame, clip) {
 		console.warn("unverified, mechanically translated: GameControl.WillDraw");
 		this.services.willDraw?.(this, drawFrame, clip);

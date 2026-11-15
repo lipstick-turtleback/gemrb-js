@@ -253,6 +253,10 @@ L.push(
 	`Because ${unassessedCount} partial files (${unassessedLoc.toLocaleString("en-US")} LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **${pct(realisticDoneLoc, mustPortLoc)}% (conservative) – ${pct(optimisticDoneLoc, mustPortLoc)}% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.`,
 );
 L.push(``);
+L.push(
+	`> ⚠️ **This is "has a body", not "works".** The LOC figure counts mechanically-translated but *unverified* code as done. See **Verification status** below for the proven-vs-unchecked breakdown — working parity is much lower, and the engine is not ready until the unchecked ports are verified and test-pinned.`,
+);
+L.push(``);
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
 L.push(`Two layers coexist during the strangler-pattern port (roadmap §2):`);

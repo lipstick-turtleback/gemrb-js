@@ -2070,7 +2070,7 @@ export class AreaMap extends Scriptable {
 	// SetPriority is ported as the private #setPriority above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** SetTileMapProps (Map.cpp) — STUB, not yet ported. */
+	/** SetTileMapProps (Map.cpp) — mechanical port, unverified. */
 	setTileMapProps(props) {
 		console.warn("unverified, mechanically translated: Map.SetTileMapProps");
 		this.tileProps = props;

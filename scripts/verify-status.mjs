@@ -45,10 +45,20 @@ const lines = [
 	"",
 	`| Tier | Count | Share |`,
 	`| --- | --- | --- |`,
-	`| unchecked | ${unchecked} | ${pct(unchecked)}% |`,
-	`| reviewed | ${reviewed} | ${pct(reviewed)}% |`,
-	`| verified | ${verified} | ${pct(verified)}% |`,
+	`| unchecked (transcribed, never checked) | ${unchecked} | ${pct(unchecked)}% |`,
+	`| reviewed (code-review proven faithful) | ${reviewed} | ${pct(reviewed)}% |`,
+	`| verified (headless unit test pins it) | ${verified} | ${pct(verified)}% |`,
 	`| **total** | **${total}** | 100% |`,
+	"",
+	`**Realistic working parity — two separate gaps:**`,
+	`1. **Structural:** engine-wide faithful-port coverage is ~83.6% LOC; the "Remaining`,
+	`   (realistic)" line above is the ~16.4% LOC still un-transcribed (unported slices of the`,
+	`   partial files). Filling every \`not implemented:\` stub ≠ 100% structural coverage.`,
+	`2. **Verification:** the ${total} bulk-translated methods all have bodies, but "has a body" ≠`,
+	`   "works". Only **${reviewed + verified} (${pct(reviewed + verified)}%) are proven** (${reviewed} code-review,`,
+	`   ${verified} test-pinned); **${unchecked} (${pct(unchecked)}%) are unverified** and may carry bugs.`,
+	`The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked`,
+	`ports, wire their injected services, and pin the behavior with headless tests.`,
 	"",
 	"| File | unchecked | reviewed | verified |",
 	"| --- | --- | --- | --- |",
@@ -64,5 +74,5 @@ let md = readFileSync(report, "utf8");
 md = md.split("\n## Verification status (mechanical ports)")[0].replace(/\s+$/, "");
 writeFileSync(report, md + "\n" + lines.join("\n"));
 console.log(
-	`verify-status: ${total} mechanical ports — unchecked ${unchecked}, reviewed ${reviewed}, verified ${verified}`,
+	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
 );

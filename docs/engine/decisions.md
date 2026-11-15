@@ -1955,3 +1955,20 @@ AddExperience (WIS/difficulty/favored bonus + TNO class XP + cap), ChargeItem
 7 unchecked→reviewed (removed 7 runtime warns, updated 7 JSDoc). Actor now 91 unchecked /
 87 reviewed; engine-wide 433 ports — 346 unchecked, 87 reviewed, 0 verified. Full suite
 (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 726: honest report stats + stale-stub cleanup (+8 reviewed)
+
+Owner pressed on what the numbers mean; corrected two misleading framings and made the
+report honest. (1) **No missing methods ≠ 100% structural coverage.** Confirmed 0
+`not implemented:` stubs remain, but the 33 `STUB, not yet ported` JSDoc labels
+(32 GameControl.js + 1 Map.js) were *stale* — those bodies are mechanical ports; relabeled
+them `mechanical port, unverified`. Engine-wide structural coverage is **83.6% LOC, with
+21,113 LOC (16.4%) still un-transcribed** in the 57 partial files ("Remaining realistic").
+(2) **Verification ≠ the LOC figure.** Of the 433 bulk-translated methods only ~22% are
+proven, ~78% unverified, 0 test-pinned — NOT "85% verified / 15% unverified". Reworked
+`verify-status.mjs` + `port-status.mjs` to state the **two separate gaps** (structural
+16.4% LOC to transcribe; verification ~78% of ports unchecked) and flag that the engine is
+**not ready**. Also reviewed + promoted 8 predicates (IsBehind, IsDualWielding,
+IsInvisibleTo, IsKitInactive, IsReverseToHit, HasBodyHeat, HasFeat, CheckCleave) — all match
+upstream. Engine-wide now 433 ports — 338 unchecked, 95 reviewed, 0 verified. Full suite
+(3195) + real-data + lint + web build stay green.
