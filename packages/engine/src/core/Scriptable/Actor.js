@@ -461,6 +461,27 @@ function adjustEnchantment(wielder, target, wi) {
 	return enchantment;
 }
 
+/** WeaponInfo (Actor.h:258–274) — one hand's cached weapon data. */
+function createWeaponInfo() {
+	return {
+		slot: 0,
+		enchantment: 0,
+		range: 0,
+		itemtype: 0,
+		itemflags: 0,
+		prof: 0,
+		backstabbing: false,
+		wflags: 0,
+		critmulti: 0,
+		critrange: 0,
+		profdmgbon: 0,
+		launcherDmgBonus: 0,
+		launcherTHAC0Bonus: 0,
+		item: null,
+		extHeader: null,
+	};
+}
+
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
@@ -497,6 +518,8 @@ export class Actor extends Movable {
 		super(ScriptableType.ST_ACTOR, services);
 		// default the forced-action AI to the faithful OverrideActions port
 		this.services.overrideActions ??= (actor) => actor.overrideActions();
+		// Actor.h:516 — WeaponInfo weaponInfo[2]{} is a value member, always present.
+		this.weaponInfo = [createWeaponInfo(), createWeaponInfo()];
 		// The creature inventory is created by the CRE importer (ReadInventory,
 		// CREImporter.cpp:1090); until then `this.inventory ?? this.services.inventory`
 		// is the engine's injectable seam (Actor.cpp:267–270 value member in GemRB).

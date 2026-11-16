@@ -455,3 +455,17 @@ faithful end-state is the real GUI. Recorded in AGENTS.md (rendering-split note)
 (new "Current status", "UI strategy", "Next moves" sections). Next moves ordered: combat/interaction
 loop → full char-gen/GAM party → real GUI milestone → render fidelity (depth sort/fog/walls) →
 remaining importers + audio. Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).
+
+## 2026-11-16 — combat prerequisites: Table wrapper, slot config, weaponInfo, getItem
+
+Wired the prerequisites so an equipped weapon resolves (attacks themselves are the next step):
+(1) boot `GameData.loadTable` now returns the **engine Table wrapper** (`new Table(coreTable2da)`),
+not the raw Table2da — engine subsystems need getRowCount/queryFieldUnsigned/findTableValue; this
+unblocked **Game's SlotTable** (Interface.cpp:2730–2800) which now configures all 39 inventory
+slots (SLOT_MELEE=35 etc.) from slottype.2da. (2) Actor ctor initializes **weaponInfo[2]**
+(Actor.h:516 value member, WeaponInfo struct Actor.h:258–274). (3) actorServices supplies
+**getItem** so Inventory.CacheWeaponInfo resolves the equipped item's resource. Verified headless:
+fighter with SW1H01 in slot 35 → getWeapon returns the melee ext header (AttackType 1). Attacks do
+not land yet: performAttack needs attacksperround from initRound (APR/proficiency computation) —
+the next combat step. Updated the boot loadTable test to the wrapper API (getRowCount).
+Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).

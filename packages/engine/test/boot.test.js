@@ -64,7 +64,7 @@ test("GameData services read synchronously from the cache", async () => {
 	await cache.prefetchTable("classes");
 	const svc = createGameDataServices(cache);
 	assert.ok(svc.loadTable("classes"), "loadTable peeks the cache");
-	assert.equal(svc.loadTable("classes").rowCount, 2);
+	assert.equal(svc.loadTable("classes").getRowCount(), 2, "engine Table wrapper");
 	assert.equal(svc.loadItem("unfetched"), null, "unprefetched resource is null, not a throw");
 	assert.equal(svc.hasFeature(0), false);
 });

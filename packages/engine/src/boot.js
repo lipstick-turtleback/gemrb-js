@@ -36,6 +36,7 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { Actor } from "./core/Scriptable/Actor.js";
+import { Table } from "./core/Table.js";
 import { IE } from "./includes/ie_stats.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
@@ -161,8 +162,18 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
  * importers are the next wiring step).
  */
 export function createGameDataServices(cache, opts = {}) {
+	const wrapped = new Map();
 	return {
-		loadTable: (ref) => cache.peekTable(ref),
+		// Engine subsystems expect the engine Table wrapper (getRowCount/queryFieldUnsigned/
+		// findTableValue…), not the raw core Table2da — e.g. Game's SlotTable slot config.
+		loadTable: (ref) => {
+			const key = upper(ref);
+			if (wrapped.has(key)) return wrapped.get(key);
+			const t = cache.peekTable(key);
+			const w = t ? new Table(t, key) : null;
+			wrapped.set(key, w);
+			return w;
+		},
 		loadItem: (ref) => importItem(cache.peekItem(ref)),
 		loadSpell: (ref) => cache.peekSpell(ref),
 		loadStore: (ref) => cache.peekStore(ref),
@@ -277,6 +288,8 @@ export async function bootEngine({
 		hasFeature: hf,
 		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
 		gameData: null,
+		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
+		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
 		// SetCircleSize (Actor.cpp) selection-circle colors + EA ladder (RGBAColor.h:95–106).
 		colorMagenta: ColorMagenta,
 		colorYellow: ColorYellow,
