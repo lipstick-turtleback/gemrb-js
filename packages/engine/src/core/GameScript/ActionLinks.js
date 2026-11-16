@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 85% (partial) / 91% (partial)
+// Readiness: 87% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -883,6 +883,57 @@ function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 			sender.releaseCurrentAction();
 		}
 	}
+}
+
+/** FindEscapePosition (Actions.cpp:6214–6231) — unverified, mechanically translated: */
+function findEscapePosition(pos, escapee, runtime) {
+	const map = escapee.getCurrentArea();
+	if (!map) return false;
+	const found = map.getTileMap()?.adjustNearestTravel(pos);
+	const vp = runtime.gameControl?.getViewport?.();
+	if (!found && vp?.pointInside(pos)) {
+		// no travel region found; direct to viewport edge (simplified from originals)
+		const alt = vp.intercept(pos);
+		pos.x = alt.x;
+		pos.y = alt.y;
+	}
+	return true;
+}
+
+/** NearEdge (GSUtils.cpp:1002–1005) — unverified, mechanically translated: */
+function nearEdge(escapee) {
+	return !!(escapee.getCurrentArea()?.getBlockedTile(escapee.SMPos) & PATH_MAP_FLAGS.TRAVEL);
+}
+
+/** EscapeAreaCore (GSUtils.cpp:1007–1042) — unverified, mechanically translated: */
+function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
+	if (sender.CurrentActionTicks < 100) {
+		const invalid = p.isInvalid ? p.isInvalid() : p.x < 0 || p.y < 0;
+		if (!invalid && personalDistance(p, sender) > (runtime.maxOperatingDistance ?? 40)) {
+			moveNearerToPoint(
+				sender,
+				p,
+				runtime.maxOperatingDistance ?? 40,
+				1 /* MNT.NoRelease */,
+				runtime,
+			);
+			const mover = asActor(sender);
+			if (mover?.inMove() && !nearEdge(sender)) {
+				// ensure the action doesn't get interrupted (Nalia Coronet #253)
+				sender.CurrentActionInterruptible = false;
+				return;
+			}
+		}
+	}
+	let tmp;
+	if (flags === 1 /* EscapeArea.Destroy */ || flags === 2 /* EscapeArea.DestroyNoSee */) {
+		tmp = "DestroySelf()";
+	} else {
+		tmp = `MoveBetweenAreas("${area}",[${enter.x}.${enter.y}],0)`;
+	}
+	if (wait) sender.setWait(wait);
+	sender.releaseCurrentAction();
+	sender.addActionInFront(runtime.generateAction(tmp));
 }
 
 export const actionLinksBatch = [
@@ -4460,6 +4511,216 @@ export const actionLinksBatch = [
 			}
 			runtime.gameControl?.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.NAND);
 			runtime.timer?.setMoveViewPort(action.pointParameter, action.int0Parameter << 1, true);
+		},
+		AF_BLOCKING,
+	],
+	// EscapeArea / EscapeAreaMove (Actions.cpp:6235–6254) — unverified, mechanically translated:
+	[
+		"escapearea",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: sender.Pos.x, y: sender.Pos.y };
+			if (!findEscapePosition(p, sender, runtime)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (action.resref0Parameter) {
+				const q = { x: action.int0Parameter, y: action.int1Parameter };
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					q,
+					0 /* None */,
+					action.int2Parameter,
+					runtime,
+				);
+			} else {
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					p,
+					1 /* Destroy */,
+					action.int0Parameter,
+					runtime,
+				);
+			}
+		},
+		AF_BLOCKING,
+	],
+	// EscapeAreaMove → EscapeArea synonym (upstream table) — unverified, mechanically translated:
+	[
+		"escapeareamove",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: sender.Pos.x, y: sender.Pos.y };
+			if (!findEscapePosition(p, sender, runtime)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (action.resref0Parameter) {
+				const q = { x: action.int0Parameter, y: action.int1Parameter };
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					q,
+					0 /* None */,
+					action.int2Parameter,
+					runtime,
+				);
+			} else {
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					p,
+					1 /* Destroy */,
+					action.int0Parameter,
+					runtime,
+				);
+			}
+		},
+		AF_BLOCKING,
+	],
+	// EscapeAreaNoSee (Actions.cpp:6260–6281) — unverified, mechanically translated:
+	[
+		"escapeareanosee",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: sender.Pos.x, y: sender.Pos.y };
+			if (!findEscapePosition(p, sender, runtime)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (action.resref0Parameter) {
+				const q = { x: action.int0Parameter, y: action.int1Parameter };
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					q,
+					0 /* None */,
+					action.int2Parameter,
+					runtime,
+				);
+			} else {
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					p,
+					2 /* DestroyNoSee */,
+					action.int0Parameter,
+					runtime,
+				);
+			}
+		},
+		AF_BLOCKING,
+	],
+	// EscapeAreaDestroy (Actions.cpp:6284–6299) — unverified, mechanically translated:
+	[
+		"escapeareadestroy",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: sender.Pos.x, y: sender.Pos.y };
+			if (!findEscapePosition(p, sender, runtime)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			escapeAreaCore(
+				sender,
+				p,
+				action.resref0Parameter,
+				p,
+				1 /* Destroy */,
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	// EscapeAreaObject (Actions.cpp:6302–6326) — unverified, mechanically translated:
+	[
+		"escapeareaobject",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!sender.getCurrentArea()) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: tar.Pos.x, y: tar.Pos.y };
+			if (action.resref0Parameter) {
+				const q = { x: action.int0Parameter, y: action.int1Parameter };
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					q,
+					0 /* None */,
+					action.int2Parameter,
+					runtime,
+				);
+			} else {
+				escapeAreaCore(sender, p, "", p, 1 /* Destroy */, action.int0Parameter, runtime);
+			}
+		},
+		AF_BLOCKING,
+	],
+	// EscapeAreaObjectNoSee (Actions.cpp:6331–6356) — unverified, mechanically translated:
+	[
+		"escapeareaobjectnosee",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!sender.getCurrentArea()) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: tar.Pos.x, y: tar.Pos.y };
+			sender.setWait(action.int0Parameter);
+			if (action.resref0Parameter) {
+				const q = { x: action.int0Parameter, y: action.int1Parameter };
+				escapeAreaCore(
+					sender,
+					p,
+					action.resref0Parameter,
+					q,
+					0 /* None */,
+					action.int2Parameter,
+					runtime,
+				);
+			} else {
+				escapeAreaCore(sender, p, "", p, 2 /* DestroyNoSee */, action.int0Parameter, runtime);
+			}
 		},
 		AF_BLOCKING,
 	],

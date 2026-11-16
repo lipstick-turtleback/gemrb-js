@@ -2480,3 +2480,14 @@ int0<<1 speed; UntilDone polls timer.viewportIsMoving on subsequent ticks). Acti
 vs upstream table (moveviewpoint not moveviewport). Occurrence-count dup check + prefix audit
 clean (moveviewpoint before moveviewpointuntildone). Actions.cpp portPercent 84→85 (~374/511).
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 781: transcription push — escape-area family (+6 & helpers)
+
+Transcribed the helpers FindEscapePosition (adjustNearestTravel + viewport.intercept fallback),
+NearEdge (getBlockedTile & PATH_MAP_FLAGS.TRAVEL), EscapeAreaCore (approach via moveNearerToPoint
+MNT.NoRelease + CurrentActionInterruptible guard, then DestroySelf or MoveBetweenAreas
+generateAction + addActionInFront, optional wait) and wired +6 unchecked handlers: EscapeArea /
+EscapeAreaMove (synonym) / EscapeAreaNoSee / EscapeAreaDestroy / EscapeAreaObject /
+EscapeAreaObjectNoSee (EscapeArea.None=0/Destroy=1/DestroyNoSee=2). Occurrence-count dup check +
+prefix audit clean (escapearea shortest first). Actions.cpp portPercent 85→87 (~380/511). Full
+suite (3195) + real-data + lint + web green.
