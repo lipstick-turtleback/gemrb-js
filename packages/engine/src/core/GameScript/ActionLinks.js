@@ -1211,6 +1211,55 @@ function ambientActivateCore(sender, action, flag, runtime) {
 	}
 }
 
+/** SetupWishCore (GSUtils.cpp:2070–2127) — unverified, mechanically translated: */
+function setupWishCore(sender, column, picks, runtime) {
+	// in the original, picks was at first the number of wish choices, then hard coded to 5
+	let n = picks;
+	if (n === 1) n = 5;
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const tm = gameData?.loadTable("wish");
+	if (!tm) return;
+	const selects = new Array(n).fill(-1);
+	const count = tm.getRowCount();
+	// SetupWishObject passes WIS instead of a column; cut the 1-25 range into four pieces
+	const cols = tm.getColumnCount();
+	let col = column;
+	if (col > cols) {
+		col = Math.trunc((col - 1) / 6);
+		if (col === 4) col = runtime.rand(0, 3);
+	}
+	for (let i = 0; i < 99; i++) {
+		const varname = `wishpower${String(i).padStart(2, "0")}`;
+		if (runtime.variables.checkVariable(sender, varname, "GLOBAL")) {
+			runtime.variables.setVariable(sender, varname, 0, "GLOBAL");
+		}
+	}
+	if (count < n) {
+		for (let i = 0; i < count; i++) selects[i] = i;
+	} else {
+		for (let i = 0; i < n; i++) {
+			selects[i] = runtime.rand(0, count - 1);
+			let j = 0;
+			while (j < i) {
+				if (selects[i] === selects[j]) {
+					selects[i]++;
+					j = 0; // retry from the start
+					continue;
+				}
+				j++;
+			}
+		}
+	}
+	for (let i = 0; i < n; i++) {
+		if (selects[i] < 0) continue;
+		const cell = tm.queryField(selects[i], col - 1);
+		if (cell === "*") continue;
+		const spnum = parseInt(cell, 10);
+		const varname = `wishpower${String(spnum).padStart(2, "0")}`;
+		runtime.variables.setVariable(sender, varname, 1, "GLOBAL");
+	}
+}
+
 export const actionLinksBatch = [
 	["rest", (sender) => restActor(sender, true), AF_ALIVE],
 	["restnospells", (sender) => restActor(sender, false), 0],
@@ -7997,6 +8046,51 @@ export const actionLinksBatch = [
 				vvc.setDefaultDuration?.(20); // maybe this needs setting up some time
 				actor.addVVCell?.(vvc);
 			}
+		},
+		0,
+	],
+	// SetupWish (Actions.cpp:7645–7648) — unverified, mechanically translated:
+	[
+		"setupwish",
+		(sender, action, runtime) => {
+			setupWishCore(sender, action.int0Parameter, action.int1Parameter, runtime);
+		},
+		0,
+	],
+	// SetupWishObject (Actions.cpp:7652–7660) — column from target wisdom; unverified, mechanically translated:
+	[
+		"setupwishobject",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			setupWishCore(sender, target.getStat(IE.IE_WIS), action.int0Parameter, runtime);
+		},
+		0,
+	],
+	// PermanentStatChange (Actions.cpp:337–369) — pst; DM_LOWER=1/DM_RAISE=2/DM_SET=3; unverified, mechanically translated:
+	[
+		"permanentstatchange",
+		(sender, action, runtime) => {
+			let scr = sender;
+			if (action.objects[1]) scr = runtime.matching.getScriptableFromObject(sender, action);
+			const actor = asActor(scr);
+			if (!actor) return;
+			const stat = action.int0Parameter;
+			// int1 is from delta.ids; int2 supposed to support bones.ids but nothing uses it
+			let value;
+			switch (action.int1Parameter) {
+				case 1: // DM_LOWER
+					value = actor.getBase(stat) - action.int2Parameter;
+					break;
+				case 2: // DM_RAISE
+					value = actor.getBase(stat) + action.int2Parameter;
+					break;
+				case 3: // DM_SET
+				default:
+					value = action.int2Parameter;
+					break;
+			}
+			actor.setBase(stat, value);
 		},
 		0,
 	],

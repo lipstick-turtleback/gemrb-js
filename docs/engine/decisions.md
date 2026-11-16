@@ -3101,3 +3101,14 @@ roll(1,5,'0') resref, getScriptedAnimation, ZOffset = circleSize*20, playOnce + 
 
 - addVVCell. Registration audit clean. Coverage 621/628 = 99%. Full suite (3195) + real-data + lint +
   web green.
+
+## 2026-11-16 — round 842: transcription push — SetupWish/SetupWishObject/PermanentStatChange (+3)
+
+Transcribed the SetupWishCore helper (GSUtils.cpp:2070–2127) — picks==1 → 5, loadTable("wish"),
+WIS-as-column fallback ((column-1)/6, ==4 → rand(0,3)), reset wishpower00–98 globals, select picks
+distinct rows (rand + collision bump), queryField(row, column-1) skip "*", setVariable wishpowerNN=1.
+Then +3 unchecked handlers: SetupWish (Actions.cpp:7645–7648) — setupWishCore(int0, int1);
+SetupWishObject (7652–7660) — column from target.getStat(IE_WIS); PermanentStatChange (337–369, pst)
+— objects[1] retarget, switch int1 DM_LOWER=1 (base-int2) / DM_RAISE=2 (base+int2) / DM_SET=3 (int2),
+setBase(stat, value); the PST PermanentStatChangeFeedback display is deferred (personalized strrefs).
+Registration audit clean. Coverage 624/628 = 99%. Full suite (3195) + real-data + lint + web green.
