@@ -2745,3 +2745,12 @@ setWait 6, else generateActionDirect "NIDSpecial3()" (attack) added in front; an
 switchPlayList seam, disableMusicPlaylist on success. Added getNearestEnemyOf/getNearestOf/
 ORIGIN_SEES_ENEMY to the GSUtils import. Occurrence-count dup check + prefix audit clean.
 Coverage 480/628 = 76%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 809: transcription push — SetCreatureAreaFlag/RemoveSpell (+2)
+
+Transcribed +2 unchecked handlers: SetCreatureAreaFlag (Actions.cpp:3742–3754) —
+setMCFlag(int0, int1 ? OR : NAND); and RemoveSpell (Actions.cpp:5455–5481) — resolveSpellName,
+type taken from int0 when a resref is present else int1, type==2 → spellbook.removeSpell (book +
+memorization), else unmemorizeSpell(spellRes, !type, 2) (type1 memorization-only, type0 deplete).
+Occurrence-count dup check + prefix audit clean. Coverage 482/628 = 77%. Full suite (3195) +
+real-data + lint + web green.

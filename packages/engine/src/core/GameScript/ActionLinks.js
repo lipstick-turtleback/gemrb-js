@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 76% (partial) / 91% (partial)
+// Readiness: 77% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -6282,6 +6282,38 @@ export const actionLinksBatch = [
 			const force = action.int1Parameter === 1;
 			const ret = runtime.switchPlayList?.(poi, force);
 			if (ret) runtime.disableMusicPlaylist?.(action.int0Parameter);
+		},
+		0,
+	],
+	// SetCreatureAreaFlag (Actions.cpp:3742–3754) — unverified, mechanically translated:
+	[
+		"setcreatureareaflag",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setMCFlag(action.int0Parameter, action.int1Parameter ? BitOp.OR : BitOp.NAND);
+		},
+		0,
+	],
+	// RemoveSpell (Actions.cpp:5455–5481) — unverified, mechanically translated:
+	[
+		"removespell",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const r = resolveSpellName(action, gameData);
+			if (!r.ok) return;
+			const spellRes = r.spellRes;
+			// resref present → type in int0; else spell number in int0, type in int1
+			const type = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
+			if (type === 2) {
+				// remove spell from both book and memorization
+				actor.spellbook.removeSpell(spellRes);
+				return;
+			}
+			// type==1 remove only from memorization; type==0 deplete only
+			actor.spellbook.unmemorizeSpell(spellRes, !type, 2);
 		},
 		0,
 	],
