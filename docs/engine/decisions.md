@@ -3063,3 +3063,10 @@ may carry area prefixes ("BD0120*Imoen_import_eq"), split on '*', getMap(prefix)
 con = variable0/variable1 when no prefix; getContainer both, transfer every slot via
 removeItem(i,0)/addItem. Registration audit clean. Coverage 615/628 = 98%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 838: transcription push — ChunkCreature (+1)
+
+Transcribed +1 unchecked handler: ChunkCreature (Actions.cpp:7732–7742) — resolveEffect Death +
+createEffect(death, 0, 8, FX_DURATION.INSTANT_PERMANENT) + addEffect; the param2=8 distinguishes it
+from Kill (param2=0) as the chunky-death variant ("should be more graphical" upstream). Registration
+audit clean. Coverage 616/628 = 98%. Full suite (3195) + real-data + lint + web green.

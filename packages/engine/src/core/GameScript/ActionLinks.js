@@ -7853,4 +7853,16 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// ChunkCreature (Actions.cpp:7732–7742) — should be more graphical; unverified, mechanically translated:
+	[
+		"chunkcreature",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			const death = target.fxqueue.svc().resolveEffect({ name: "Death", opcode: -1 });
+			const fx = target.fxqueue.createEffect(death, 0, 8, FX_DURATION.INSTANT_PERMANENT);
+			target.fxqueue.addEffect(fx, false);
+		},
+		0,
+	],
 ];
