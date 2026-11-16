@@ -29,7 +29,7 @@ import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
 import { Actor, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { ModalFeat } from "../../core/Scriptable/PCStatStruct.js";
-import { IF } from "../../core/Scriptable/Scriptable.js";
+import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "../../core/Scriptable/Scriptable.js";
 import { IE_IWD2_SPELL_INNATE } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
@@ -1994,6 +1994,24 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_effects_on_struck (IWDOpcodes.cpp) — when struck, cast the resource spell back at
+ * the last hitter if a hitby trigger matches and it is in spell range. Unverified,
+ * mechanically translated. */
+function fx_effects_on_struck(owner, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	const actor = map.getActorByGlobalID(target.objects.LastHitter);
+	if (!actor) return FX_RESULT.APPLIED;
+	const entry = target.getMatchingTrigger(TRIGGER.hitby, TEF_PROCESSED_EFFECTS);
+	if (entry) {
+		const dist = ctx.getSpellDistance(fx.Resource, target, actor.Pos);
+		if (!dist) return FX_RESULT.APPLIED;
+		if (personalDistance(target, actor) > dist) return FX_RESULT.APPLIED;
+		ctx.applySpell(fx.Resource, actor, owner, fx.Power);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -2019,6 +2037,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		applySpell: () => {},
 		playSound: () => {},
 		loadTable: () => null,
+		getSpellDistance: () => 0,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -2126,5 +2145,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("DayBlindness", wrap(fx_day_blindness), 0, 0x435),
 		makeEffectDesc("SoulEater", wrap(fx_soul_eater), EFFECT_FLAGS.NO_LEVEL_CHECK, 0x115),
 		makeEffectDesc("CloakOfFear", wrap(fx_cloak_of_fear), 0, 0x109),
+		makeEffectDesc("EffectsOnStruck", wrap(fx_effects_on_struck), 0, 0x429),
 	];
 }

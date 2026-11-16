@@ -1295,3 +1295,14 @@ actor within personal distance 20 — upstream applies that effect to the target
 not the victim, kept verbatim as a quirk), registered CloakOfFear (0x109). Sanity-checked
 the resource/gaze branches, timing/charge, dead/zero-count/eye-mind/no-area gates.
 Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 903: IWD2 EffectsOnStruck
+
+Ported fx_effects_on_struck (a simpler CastSpellOnCondition: resolve the last hitter via
+map.getActorByGlobalID(objects.LastHitter); when a hitby trigger matches
+(getMatchingTrigger(TRIGGER.hitby, TEF_PROCESSED_EFFECTS)) and the spell's casting
+distance is non-zero and the hitter is within it, cast the resource spell back at the
+hitter), registered EffectsOnStruck (0x429). Imported TRIGGER/TEF_PROCESSED_EFFECTS and
+added a ctx.getSpellDistance seam. Sanity-checked the in-range cast and the
+out-of-range/zero-distance/no-trigger/no-actor/no-map no-cast branches. Unverified.
+Totals: unit 3171/3240/0.
