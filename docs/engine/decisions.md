@@ -2471,3 +2471,12 @@ MoveToObjectFollow (setLeader 5 + moveNearerTo) / RunToObject (IF.RUNNING), SetS
 (IE_SAVEDXPOS/YPOS/FACE). Flags verified vs upstream table. Occurrence-count dup check + prefix
 audit clean (movetoobject shortest first). Actions.cpp portPercent 82→84 (~371/511). Full suite
 (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 780: transcription push — viewport family (+3)
+
+Transcribed +3 unchecked handlers: MoveViewPoint / MoveViewObject / MoveViewPointUntilDone
+(setScreenFlags ScreenFlags.CenterOnActor NAND to disable centering, timer.setMoveViewPort with
+int0<<1 speed; UntilDone polls timer.viewportIsMoving on subsequent ticks). Action names verified
+vs upstream table (moveviewpoint not moveviewport). Occurrence-count dup check + prefix audit
+clean (moveviewpoint before moveviewpointuntildone). Actions.cpp portPercent 84→85 (~374/511).
+Full suite (3195) + real-data + lint + web green.

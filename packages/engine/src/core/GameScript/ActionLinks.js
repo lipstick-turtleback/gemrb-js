@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 84% (partial) / 91% (partial)
+// Readiness: 85% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,6 +20,7 @@ import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
+import { ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import {
 	ASI,
@@ -4423,5 +4424,43 @@ export const actionLinksBatch = [
 			actor.setBase(IE.IE_SAVEDFACE, action.int2Parameter);
 		},
 		0,
+	],
+	// MoveViewPoint (Actions.cpp:1152–1158) — unverified, mechanically translated:
+	[
+		"moveviewpoint",
+		(sender, action, runtime) => {
+			// disable centering if anything enabled it before us (LeaveAreaLUA movie02a.bcs)
+			runtime.gameControl?.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.NAND);
+			runtime.timer?.setMoveViewPort(action.pointParameter, action.int0Parameter << 1, true);
+		},
+		0,
+	],
+	// MoveViewObject (Actions.cpp:1160–1168) — unverified, mechanically translated:
+	[
+		"moveviewobject",
+		(sender, action, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, action);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			runtime.timer?.setMoveViewPort(scr.Pos, action.int0Parameter << 1, true);
+		},
+		0,
+	],
+	// MoveViewPointUntilDone (Actions.cpp:1170–1186) — unverified, mechanically translated:
+	[
+		"moveviewpointuntildone",
+		(sender, action, runtime) => {
+			if (sender.CurrentActionTicks) {
+				// skip after first run
+				if (runtime.timer?.viewportIsMoving()) return;
+				sender.releaseCurrentAction();
+				return;
+			}
+			runtime.gameControl?.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.NAND);
+			runtime.timer?.setMoveViewPort(action.pointParameter, action.int0Parameter << 1, true);
+		},
+		AF_BLOCKING,
 	],
 ];
