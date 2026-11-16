@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 80% (partial) / 91% (partial)
+// Readiness: 81% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -6915,6 +6915,20 @@ export const actionLinksBatch = [
 					runtime,
 				);
 			}
+		},
+		0,
+	],
+	// IncrementKillStat (Actions.cpp:7386–7402) — beasts.ini killvar; unverified, mechanically translated:
+	[
+		"incrementkillstat",
+		(sender, action, runtime) => {
+			const ini = runtime.beastsINI?.();
+			if (!ini) return;
+			const key = String(action.int0Parameter);
+			const cstr = ini.getKeyAsString?.(key, "killvar");
+			if (!cstr) return;
+			const value = runtime.variables.checkVariable(sender, cstr, "GLOBAL") + 1;
+			runtime.variables.setVariable(sender, cstr, value, "GLOBAL");
 		},
 		0,
 	],

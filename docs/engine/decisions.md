@@ -2876,3 +2876,12 @@ loadTable(resref0), getRowCount loop, moveItemCore(tar→sender, UNSTEALABLE); T
 the sender via the createitem handler. MoveToOffset was already registered. Occurrence-count dup
 check + prefix audit clean (takeitemlist before takeitemlistparty before takeitemlistpartynum).
 Coverage 505/628 = 80%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 822: transcription push — IncrementKillStat (+1)
+
+Transcribed +1 unchecked handler: IncrementKillStat (Actions.cpp:7386–7402) — beastsINI
+getKeyAsString(int0, "killvar"), then checkVariable(GLOBAL)+1 → setVariable(GLOBAL). beastsINI /
+getKeyAsString kept as runtime seams because DataFileMgr is still a seam stub. The rest-encounter
+family (SetRestEncounterProbabilityDay/Night, SetRestEncounterChance, SetEncounterProbability) was
+already registered. Occurrence-count dup check + prefix audit clean. Coverage 506/628 = 81%.
+Full suite (3195) + real-data + lint + web green.
