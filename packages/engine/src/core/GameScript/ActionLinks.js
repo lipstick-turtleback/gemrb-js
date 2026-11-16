@@ -5725,4 +5725,28 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// KillFloatMessage (Actions.cpp:1673–1681) — unverified, mechanically translated:
+	[
+		"killfloatmessage",
+		(sender, action, runtime) => {
+			let target = runtime.matching.getScriptableFromObject(sender, action);
+			if (!target) target = sender;
+			target.overHead.Display(false, 0);
+		},
+		0,
+	],
+	// SetMarkedSpell (Actions.cpp:5687–5703) — unverified, mechanically translated:
+	[
+		"setmarkedspell",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (action.int0Parameter) {
+				if (actor.objects.LastMarkedSpell) return;
+				if (!actor.spellbook.haveSpellById(action.int0Parameter, 0)) return;
+			}
+			actor.objects.LastMarkedSpell = action.int0Parameter;
+		},
+		0,
+	],
 ];

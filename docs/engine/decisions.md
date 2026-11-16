@@ -2650,3 +2650,11 @@ OR/NAND DEBUG_SHOW_FOG_ALL = DEBUG_SHOW_FOG_UNEXPLORED 0x0800 | DEBUG_SHOW_FOG_I
 0x1800, Map.h:243–245), EnableSpriteDither / DisableSpriteDither (runtime.ditherSprites seam).
 Occurrence-count dup check + prefix audit clean. Coverage 453/628 = 72%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 800: transcription push — kill-float-message/set-marked-spell (+2)
+
+Transcribed +2 unchecked handlers: KillFloatMessage (target.overHead.Display(false, 0), falls
+back to Sender), SetMarkedSpell (int0 guard — skip if already marked or spellbook.haveSpellById
+fails, then objects.LastMarkedSpell = int0). ForceMarkedSpell already registered. Occurrence-count
+dup check + prefix audit clean. Coverage 455/628 = 72%. Full suite (3195) + real-data + lint +
+web green.
