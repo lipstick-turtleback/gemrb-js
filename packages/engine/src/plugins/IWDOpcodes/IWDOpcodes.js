@@ -1860,6 +1860,45 @@ function fx_call_lightning(_owner, target, fx, ctx) {
 	return ret;
 }
 
+const AT_OUTDOOR = 1; // Map.h:69 (MapEnv)
+const AT_DAYNIGHT = 2; // Map.h:70
+const AT_EXTENDED_NIGHT = 0x40; // Map.h:75
+
+/** fx_day_blindness (IWDOpcodes.cpp) — IWD2 Day Blindness: daylight penalties for
+ * dark elves / duergar. Unverified, mechanically translated. */
+function fx_day_blindness(owner, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	// extended night IS needed, even though IWD2's extended night isn't the same as
+	// in BG2 (no separate tileset)
+	if ((map.AreaType & (AT_OUTDOOR | AT_DAYNIGHT | AT_EXTENDED_NIGHT)) === AT_EXTENDED_NIGHT)
+		return FX_RESULT.NOT_APPLIED;
+	// drop the effect when day came
+	if (!ctx.getGame()?.isDay?.()) return FX_RESULT.NOT_APPLIED;
+	// don't let it work twice
+	if (target.setSpellState(OpcodeParams.SS_DAYBLINDNESS)) return FX_RESULT.NOT_APPLIED;
+	// medium hack (better than original); the original used explicit race/subrace values
+	let penalty;
+	// the original engine let the effect stay on non-affected races, doing the same so
+	// the spell state sticks
+	if (ctx.checkIWDTargeting(owner, target, 0, 82, fx))
+		penalty = 1; // dark elf
+	else if (ctx.checkIWDTargeting(owner, target, 0, 84, fx))
+		penalty = 2; // duergar
+	else return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.DAYBLINDNESS);
+	// saving throw penalty (bigger is better in iwd2)
+	handleSaveBoni(target, -penalty, fx.TimingMode, ctx);
+	target.ToHit.HandleFxBonus(-penalty, false);
+	// decrease all skills by the penalty
+	for (let i = 0; i < 32; i++) {
+		const stat = target.getSkillStat(i);
+		if (stat < 0) break;
+		STAT_SUB(target, stat, penalty);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1988,5 +2027,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("HarpyWail", wrap(fx_harpy_wail), 0, 0x126),
 		makeEffectDesc("SummonPomab", wrap(fx_summon_pomab), 0, 0x106),
 		makeEffectDesc("CallLightning", wrap(fx_call_lightning), 0, 0x449),
+		makeEffectDesc("DayBlindness", wrap(fx_day_blindness), 0, 0x435),
 	];
 }

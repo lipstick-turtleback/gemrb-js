@@ -1259,3 +1259,15 @@ Gate note: one GRB_TEST_DATA run again showed the transient assertion failure fi
 in r887; it did not reproduce across four re-runs. Still unrelated to these ports
 (buildIwdOpcodes is not wired into the sim; batch58 is deterministic) — pre-existing
 real-data flakiness, name not yet captured. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 900: IWD2 Day Blindness
+
+Ported fx_day_blindness (no effect without an area, in an extended-night area
+(AreaType & (AT_OUTDOOR|AT_DAYNIGHT|AT_EXTENDED_NIGHT)) == AT_EXTENDED_NIGHT, or at
+night; gate on SS_DAYBLINDNESS; the race hack via CheckIWDTargeting — dark elf (82)
+penalty 1, duergar (84) penalty 2, other races keep the spell state but take nothing;
+then the dayblindness icon, −penalty to all saves and to hit, and −penalty to every
+skill stat via getSkillStat), registered DayBlindness (0x435). Added the
+AT_OUTDOOR(1)/AT_DAYNIGHT(2)/AT_EXTENDED_NIGHT(0x40) MapEnv constants (Map.h:69–75).
+Sanity-checked the elf/duergar penalties, other-race no-op, and the
+extended-night/night/already-set/no-map gates. Unverified. Totals: unit 3171/3240/0.
