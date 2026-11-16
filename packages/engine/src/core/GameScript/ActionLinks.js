@@ -6450,4 +6450,54 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// SetNamelessDeath (Actions.cpp:7711–7720) — PST nameless respawn; unverified, mechanically translated:
+	[
+		"setnamelessdeath",
+		(sender, action) => {
+			const area = `AR${String(action.int0Parameter).padStart(4, "0")}`;
+			const sp = sender.getCurrentArea()?.INISpawn;
+			if (!sp) return;
+			sp.setNamelessDeath(area, action.pointParameter, action.int1Parameter);
+		},
+		0,
+	],
+	// SetNamelessDeathParty (Actions.cpp:7722–7729) — unverified, mechanically translated:
+	[
+		"setnamelessdeathparty",
+		(sender, action) => {
+			const sp = sender.getCurrentArea()?.INISpawn;
+			if (!sp) return;
+			sp.setNamelessDeathParty(action.pointParameter);
+		},
+		0,
+	],
+	// ChangeStoreMarkup (Actions.cpp:6408–6435) — iwd2; store seams; unverified, mechanically translated:
+	[
+		"changestoremarkup",
+		(sender, action, runtime) => {
+			let has_current = false;
+			let current;
+			let owner;
+			let store = runtime.getCurrentStore?.();
+			if (!store) {
+				store = runtime.setCurrentStore?.(action.resref0Parameter, 0);
+			} else if (store.Name !== action.resref0Parameter) {
+				// not the current store, we need some dirty hack
+				has_current = true;
+				current = store.Name;
+				owner = store.getOwnerID();
+				store = runtime.setCurrentStore?.(action.resref0Parameter, 0);
+			}
+			if (!store) return;
+			store.SellMarkup = action.int0Parameter;
+			store.BuyMarkup = action.int1Parameter;
+			store.DepreciationRate = action.int2Parameter; // additional markup (depreciation)
+			runtime.closeCurrentStore?.(); // will also save it
+			if (has_current) {
+				// setting back old store (this will save our current store)
+				runtime.setCurrentStore?.(current, owner);
+			}
+		},
+		0,
+	],
 ];

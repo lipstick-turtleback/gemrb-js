@@ -2795,3 +2795,13 @@ objectIDSTableNames on the Matching constructor (it was previously only in the r
 layout, spread into Matching but not stored). Added MAX_OBJECT_FIELDS to the ScriptFlags import.
 Occurrence-count dup check + prefix audit clean. Coverage 488/628 = 78%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 814: transcription push — SetNamelessDeath/Party/ChangeStoreMarkup (+3)
+
+Transcribed +3 unchecked handlers: SetNamelessDeath (Actions.cpp:7711–7720) — AR%04d area resref +
+map.INISpawn.setNamelessDeath(area, point, int1); SetNamelessDeathParty (7722–7729) —
+INISpawn.setNamelessDeathParty(point); ChangeStoreMarkup (6408–6435, iwd2) — getCurrentStore /
+setCurrentStore seams, the not-current-store dirty hack (remember Name + getOwnerID, swap, then
+restore), SellMarkup/BuyMarkup/DepreciationRate = int0/int1/int2, closeCurrentStore (saves).
+Occurrence-count dup check + prefix audit clean (setnamelessdeath before setnamelessdeathparty).
+Coverage 491/628 = 78%. Full suite (3195) + real-data + lint + web green.
