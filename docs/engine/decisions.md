@@ -2754,3 +2754,13 @@ type taken from int0 when a resref is present else int1, type==2 → spellbook.r
 memorization), else unmemorizeSpell(spellRes, !type, 2) (type1 memorization-only, type0 deplete).
 Occurrence-count dup check + prefix audit clean. Coverage 482/628 = 77%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 810: transcription push — ResetPlayerAI/SetLeavePartyDialogFile/SetCursorState (+3)
+
+Transcribed +3 unchecked handlers: ResetPlayerAI (Actions.cpp:921–933) — loadTable("partyai"),
+queryField(scriptName, "AI_SCRIPT"), setScript(defaultAI, AI_SCRIPT_LEVEL, false);
+SetLeavePartyDialogFile (Actions.cpp:3676–3695) — loadTable("pdialog"), getRowIndex != TABLE_NPOS,
+queryField POST_DIALOG_FILE (25POST_DIALOG_FILE when game.expansion==GAME_TOB), setDialog;
+SetCursorState (Actions.cpp:827–839) — setControlStatus(CS_HIDEGUI=16, active?OR:NAND) +
+setCursorFeedback seam (MOUSE_NONE when active, config MouseFeedback otherwise). Occurrence-count
+dup check + prefix audit clean. Coverage 485/628 = 77%. Full suite (3195) + real-data + lint + web green.

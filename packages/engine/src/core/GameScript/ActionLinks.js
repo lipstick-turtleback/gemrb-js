@@ -6317,4 +6317,54 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// ResetPlayerAI (Actions.cpp:921–933) — unverified, mechanically translated:
+	[
+		"resetplayerai",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const partyAI = gameData?.loadTable("partyai", true);
+			if (!partyAI) return;
+			const defaultAI = partyAI.queryField(actor.getScriptName(), "AI_SCRIPT");
+			actor.setScript(defaultAI, AI_SCRIPT_LEVEL, false);
+		},
+		0,
+	],
+	// SetLeavePartyDialogFile (Actions.cpp:3676–3695) — unverified, mechanically translated:
+	[
+		"setleavepartydialogfile",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const pdtable = gameData?.loadTable("pdialog");
+			if (!pdtable) return;
+			const scriptname = act.getScriptName();
+			if (pdtable.getRowIndex(scriptname) !== TABLE_NPOS) {
+				let resRef;
+				if (runtime.matching.game?.expansion === 5 /* GAME_TOB */) {
+					resRef = pdtable.queryField(scriptname, "25POST_DIALOG_FILE");
+				} else {
+					resRef = pdtable.queryField(scriptname, "POST_DIALOG_FILE");
+				}
+				act.setDialog(resRef);
+			}
+		},
+		0,
+	],
+	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16; unverified, mechanically translated:
+	[
+		"setcursorstate",
+		(sender, action, runtime) => {
+			const active = action.int0Parameter;
+			runtime.matching.game?.setControlStatus(16 /* CS_HIDEGUI */, active ? BitOp.OR : BitOp.NAND);
+			if (active) {
+				runtime.setCursorFeedback?.(0 /* MOUSE_NONE */);
+			} else {
+				runtime.setCursorFeedback?.(runtime.mouseFeedback ?? 0);
+			}
+		},
+		0,
+	],
 ];
