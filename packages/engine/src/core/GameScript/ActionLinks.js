@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 77% (partial) / 91% (partial)
+// Readiness: 78% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,7 +21,7 @@ import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
-import { JP_JOIN, JP_OVERRIDE } from "../Game.js";
+import { ENP, JP_JOIN, JP_OVERRIDE } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
@@ -65,7 +65,7 @@ import {
 } from "../Scriptable/Scriptable.js";
 import { SPL_FLAGS } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
-import { WMP_ENTRY } from "../WorldMap.js";
+import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import {
 	canSee,
 	createItemCore,
@@ -6361,5 +6361,60 @@ export const actionLinksBatch = [
 			runtime.setEventFlag?.(8192 /* EF_TEXTSCREEN */);
 		},
 		0,
+	],
+	// NIDSpecial2 (Actions.cpp:2241–2308) — worldmap travel hack; unverified, mechanically translated:
+	[
+		"nidspecial2",
+		(sender, action, runtime) => {
+			let actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const game = runtime.matching.game;
+			if (!game.everyoneStopped()) {
+				sender.setWait(game.time?.defaultTicksPerSec ?? 1); // wait for a while
+				return;
+			}
+			const map = actor.getCurrentArea();
+			if (!game.everyoneNearPoint(map, actor.Pos, ENP.CanMove | ENP.Familiars)) {
+				// we abort the command, everyone should be here
+				if (map.lastGoCloser < game.gameTime) {
+					runtime.displayMsgCentered?.(HCStrings.WholeParty, GUIColors.WHITE);
+					map.lastGoCloser = game.gameTime + (game.time?.round_size ?? 0);
+				}
+				sender.releaseCurrentAction();
+				return;
+			}
+			// travel direction passed to guiscript; notoriously flaky — try other party members too
+			let direction = sender.getCurrentArea()?.whichEdge(actor.Pos) ?? WMPDirection.NONE;
+			if (direction === WMPDirection.NONE) {
+				const directions = [-1, -1, -1, -1];
+				for (let i = 0; i < game.getPartySize(false); i++) {
+					actor = game.getPC(i, false);
+					if (actor === sender) continue;
+					const partydir = actor.getCurrentArea()?.whichEdge(actor.Pos) ?? WMPDirection.NONE;
+					if (partydir !== WMPDirection.NONE) directions[partydir]++;
+				}
+				let best = 0;
+				for (let i = 1; i < 4; ++i) {
+					if (directions[i] > directions[best]) best = i;
+				}
+				if (directions[best] !== -1) direction = best;
+			}
+			// pst enables worldmap travel only after visiting the lower ward
+			const keyAreaVisited =
+				runtime.hasFeature(GFFlags.TEAM_MOVEMENT) &&
+				runtime.variables.checkVariable(sender, "AR0500_Visited", "GLOBAL") === 1;
+			if (direction === WMPDirection.NONE && !keyAreaVisited) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			// pst ignores the direction and dumps you to the FROMMAP entrance
+			if (direction === WMPDirection.NONE && keyAreaVisited) direction = WMPDirection.WEST;
+			runtime.openTravelWindow?.(direction);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
 	],
 ];

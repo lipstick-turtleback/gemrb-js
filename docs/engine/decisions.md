@@ -2774,3 +2774,13 @@ TextScreen arm (now calls the textscreen handler via lookupActionHandler). The i
 also surfaced a pre-existing setsavedlocation duplicate (two equivalent registrations); removed
 the second. Occurrence-count dup check + prefix audit now fully clean. Coverage 486/628 = 77%.
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 812: transcription push — NIDSpecial2 worldmap travel (+1)
+
+Transcribed +1 unchecked handler: NIDSpecial2 (Actions.cpp:2241–2308), the worldmap-travel hack —
+everyoneStopped → setWait(defaultTicksPerSec); everyoneNearPoint(ENP.CanMove|ENP.Familiars) else
+WholeParty centered feedback + lastGoCloser cooldown (gameTime + round_size); whichEdge travel
+direction with the party-vote fallback when NONE (tally each PC's edge, pick the max); pst
+TEAM_MOVEMENT gate on AR0500_Visited, WEST fallback when key area visited; openTravelWindow seam.
+Added ENP/WMPDirection imports. Occurrence-count dup check + prefix audit clean. Coverage
+487/628 = 78%. Full suite (3195) + real-data + lint + web green.
