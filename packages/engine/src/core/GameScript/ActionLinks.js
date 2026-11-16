@@ -44,6 +44,7 @@ import {
 	prevOrientation,
 	randomOrientation,
 } from "../Orientation.js";
+import { ProHeights } from "../Projectile.js";
 import { Region, SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { LR, MOD_TYPE, Modal } from "../Scriptable/Actor.js";
@@ -8091,6 +8092,126 @@ export const actionLinksBatch = [
 					break;
 			}
 			actor.setBase(stat, value);
+		},
+		0,
+	],
+	// SetPCStatsTokens/setfavouritestokens (Actions.cpp:7768–7793) — unverified, mechanically translated:
+	[
+		"setfavouritestokens",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor || !actor.PCStats) return;
+			const setfav = (favs, favtok, cnttok) => {
+				let fav = favs[0];
+				for (const f of favs) if (f.second > fav.second) fav = f;
+				const token = fav.second !== 0 ? (runtime.getString?.(fav.first) ?? "/") : "/";
+				runtime.tokenDictionary[favtok] = token;
+				runtime.setTokenAsString?.(cnttok, fav.second);
+			};
+			setfav(actor.PCStats.FavouriteSpells, "FAVOURITESPELL", "FAVOURITESPELLNUM");
+			setfav(actor.PCStats.FavouriteWeapons, "FAVOURITEWEAPON", "FAVOURITEWEAPONNUM");
+			// kill stats
+			runtime.setTokenAsString?.("KILLCOUNT", actor.PCStats.KillsTotalCount);
+			runtime.setTokenAsString?.("KILLCOUNTCHAPTER", actor.PCStats.KillsChapterCount);
+			runtime.tokenDictionary.BESTKILL = runtime.getString?.(actor.PCStats.BestKilledName) ?? "";
+		},
+		0,
+	],
+	// SpellCastEffect (Actions.cpp:7419–7474) — iwd casting glow + voice; unverified, mechanically translated:
+	[
+		"spellcasteffect",
+		(sender, action, runtime) => {
+			const src = runtime.matching.getScriptableFromObject(sender, action);
+			const actor = asActor(src);
+			if (!actor) return;
+			const sparkle = action.int0Parameter;
+			const opcode = actor.fxqueue.svc().resolveEffect({ name: "IWDCastingGlow", opcode: -1 });
+			const fx = actor.fxqueue.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
+			if (!fx) return;
+			// voice (SFXChannel by party/EA); string1 is the starting sound on the Casting channel
+			runtime.playSound?.(sender, action.string0Parameter, sender.Pos);
+			const caster = asActor(sender);
+			let adjustedDuration = 0;
+			if (caster) {
+				adjustedDuration = action.int1Parameter - caster.getStat(IE.IE_MENTALSPEED);
+				if (adjustedDuration < 0) adjustedDuration = 0;
+			}
+			adjustedDuration *= 10; // it's really not core->Time.defaultTicksPerSec
+			fx.Parameter4 = 1; // tell the effect to not use the main casting glow
+			fx.ProbabilityRangeMax = 100;
+			fx.ProbabilityRangeMin = 0;
+			fx.Parameter2 = sparkle; // animation type
+			fx.TimingMode = FX_DURATION.INSTANT_LIMITED_TICKS;
+			fx.Duration = adjustedDuration;
+			fx.Target = 2; // FX_TARGET_PRESET
+			fx.Resource = action.string1Parameter;
+			runtime.applyEffect?.(fx, actor, src);
+			// keep the action alive until the effect is over
+			sender.setWait(adjustedDuration);
+		},
+		0,
+	],
+	// SpellHitEffectSprite (Actions.cpp:7481–7531) — vvc over target; unverified, mechanically translated:
+	[
+		"spellhiteffectsprite",
+		(sender, action, runtime) => {
+			const src = runtime.matching.getScriptableFromObject(sender, action);
+			if (!src) return;
+			const tar = runtime.matching.getScriptableFromObject2(sender, action);
+			const target = asActor(tar);
+			if (!target) return;
+			const opcode = target.fxqueue.svc().resolveEffect({ name: "IWDVisualSpellHit", opcode: -1 });
+			const fx = target.fxqueue.createEffect(
+				opcode,
+				0,
+				0,
+				FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES,
+			);
+			if (!fx) return;
+			// these projectiles hardcoded a -100 y offset
+			const exceptions = [69, 74, 76, 98, 104, 105, 106, 107, 108];
+			fx.Pos = { x: tar.Pos.x, y: tar.Pos.y + ProHeights.Normal }; // negate future ZPos
+			if (exceptions.includes(action.int0Parameter)) fx.Pos.y -= 100;
+			fx.Parameter2 = action.int0Parameter + 0x1001; // vvc type
+			fx.Parameter4 = 1; // mark for special treatment
+			fx.ProbabilityRangeMax = 100;
+			fx.ProbabilityRangeMin = 0;
+			fx.TimingMode = FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES;
+			fx.Target = 2; // FX_TARGET_PRESET
+			runtime.applyEffect?.(fx, target, src);
+			sender.setWait(3);
+		},
+		0,
+	],
+	// SpellHitEffectPoint (Actions.cpp:7533–7567) — vvc at point; unverified, mechanically translated:
+	[
+		"spellhiteffectpoint",
+		(sender, action, runtime) => {
+			const src = runtime.matching.getScriptableFromObject(sender, action);
+			if (!src) return;
+			const opcode = src.fxqueue.svc().resolveEffect({ name: "IWDVisualSpellHit", opcode: -1 });
+			const fx = src.fxqueue.createEffect(
+				opcode,
+				0,
+				0,
+				FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES,
+			);
+			if (!fx) return;
+			fx.Parameter2 = action.int0Parameter; // vvc type
+			fx.Parameter1 = action.int1Parameter; // height
+			fx.Parameter4 = 1; // mark for special treatment
+			fx.ProbabilityRangeMax = 100;
+			fx.ProbabilityRangeMin = 0;
+			fx.TimingMode = FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES;
+			// iwd2 with [-1.-1] again
+			fx.Pos =
+				action.pointParameter.x === -1
+					? { x: src.Pos.x, y: src.Pos.y }
+					: { x: action.pointParameter.x, y: action.pointParameter.y };
+			fx.Pos.y += ProHeights.Normal; // negate future ZPos
+			fx.Target = 2; // FX_TARGET_PRESET
+			runtime.applyEffect?.(fx, null, src);
+			sender.setWait(1);
 		},
 		0,
 	],

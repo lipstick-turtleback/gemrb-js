@@ -3112,3 +3112,19 @@ SetupWishObject (7652–7660) — column from target.getStat(IE_WIS); PermanentS
 — objects[1] retarget, switch int1 DM_LOWER=1 (base-int2) / DM_RAISE=2 (base+int2) / DM_SET=3 (int2),
 setBase(stat, value); the PST PermanentStatChangeFeedback display is deferred (personalized strrefs).
 Registration audit clean. Coverage 624/628 = 99%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 843: transcription push — final 4 actions; 100% ACTION-NAME COVERAGE
+
+Transcribed +4 unchecked handlers, completing the Actions.cpp action table: SetPCStatsTokens/
+setfavouritestokens (Actions.cpp:7768–7793) — max-count favourite spell/weapon → FAVOURITESPELL/
+FAVOURITEWEAPON tokens + NUM, KILLCOUNT/KILLCOUNTCHAPTER/BESTKILL; SpellCastEffect (7419–7474) —
+IWDCastingGlow resolveEffect + createEffect, voice playSound, mental-speed-adjusted duration *10,
+Parameter4=1/Parameter2=sparkle/INSTANT_LIMITED_TICKS/FX_TARGET_PRESET/Resource=string1, applyEffect
+seam + setWait; SpellHitEffectSprite (7481–7531) — IWDVisualSpellHit over target, ProHeights.Normal
+y-offset, -100y for the 9 summoning/ward projectiles, Parameter2=int0+0x1001, setWait(3);
+SpellHitEffectPoint (7533–7567) — IWDVisualSpellHit at point ([-1.-1] → src.Pos), setWait(1). Added
+ProHeights import. **All 628 upstream action names are now registered — 100% action-name coverage.**
+This completes the mechanical transcription of the Actions.cpp action table per the owner directive;
+the remaining work is the one-by-one verification pass (promote unchecked → reviewed → verified) and
+the other partial oracle files. Registration audit clean. Full suite (3195) + real-data + lint + web
+green.
