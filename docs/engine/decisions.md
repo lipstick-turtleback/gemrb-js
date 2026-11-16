@@ -960,3 +960,31 @@ engine-core gaps are increasingly trivial (Inventory.InvalidSlot is just an erro
 log) or lifecycle/sim-delegated; the substantive work left is the larger subsystems
 (config init, combat attack-resolution swap, SetupColors palette infra, IWD2/PST
 opcode tail). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 875: IWD2 modal feats + opcode-census corrections
+
+Ported the IWD2 modal-feat opcodes, marked unverified per the directive:
+UndepleteSourceInnate (spellbook.chargeSpell refund) + fx_power_attack / fx_expertise
+/ fx_rapid_shot (IWDOpcodes.cpp:453/454/457), registered PowerAttack/Expertise/
+RapidShot (0x453/0x454/0x457). They gate on hasFeat + PCStats.ExtraSettings[ModalFeat],
+set the SS_POWERATTACK/SS_EXPERTISE/SS_RAPIDSHOT spell state, disable the mutually
+exclusive feat on first apply, and apply the AC dodge bonus (Expertise) / −2 to-hit
+(RapidShot). Added a displayConstantStringNameString ctx seam. Sanity-checked
+apply/stop/no-feat/mutual-exclusion/AC-bonus/to-hit-malus/already-set paths.
+
+Census corrections (dig-once) — the raw name-diffs over-state the remaining work:
+
+- ParseText.IsMySymbol is already inlined as the regex `[^\][().,]` in #idsValue;
+  CombatInfo.SetBonus as the private #set; DialogHandler.GetLocalActorByGlobalID/
+  SetVar as #getLocalActor/setSpeaker/setTarget; Game.DreamTint/NightTint/DuskTint as
+  DREAM_TINT/etc. via getGlobalTint. All false positives.
+- The opcode-name diff over-counts: many "missing" names are variants of ported
+  handlers (C++ "Color:FadeRGB" = JS "FadeRGB"), and the handler-name diff is
+  unreliable (C++ snake_case vs JS camelCase). JS registers 59 IWD opcodes incl. most
+  eye-spells/skill-modifiers; the genuine IWD2 tail is summons/control/shells/combat
+  feats needing IWD2 infra.
+
+Net: the clean, self-contained, BG2-relevant engine-core surface is essentially
+complete; what remains is the IWD2 infra-dependent tail and the larger subsystems
+(config init, combat attack-resolution swap, SetupColors palette infra). Totals:
+unit 3171/3240/0.

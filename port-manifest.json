@@ -951,8 +951,8 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
 			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
-			"round": 484,
-			"notes": "stages 1-20: 56 prior handlers + cutscene/protection_from_evil/armor_of_faith + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/modal combat feats/etc.) later slices CENSUS r863: ~56 missing opcodes are IWD2-specific (feats/summons/eye spells); low priority for BG2 parity.",
+			"round": 875,
+			"notes": "stages 1-20: 56 prior handlers + cutscene/protection_from_evil/armor_of_faith + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/modal combat feats/etc.) later slices CENSUS r863: ~56 missing opcodes are IWD2-specific (feats/summons/eye spells); low priority for BG2 parity. r875 mechanical-copy (unverified): ported UndepleteSourceInnate + the IWD2 modal feats fx_power_attack/fx_expertise/fx_rapid_shot (IWDOpcodes.cpp:453/454/457), registered PowerAttack/Expertise/RapidShot (0x453/0x454/0x457); added a displayConstantStringNameString ctx seam. Sanity-checked apply/stop/no-feat/mutual-exclusion/AC-bonus/tohit-malus/already-set paths.",
 			"portPercent": 99
 		},
 		"plugins/PSTOpcodes/PSTOpcodes.cpp": {
@@ -1210,7 +1210,7 @@
 			"id": "opcodes-iwd2",
 			"priority": "P2",
 			"title": "IWD2-specific effect opcodes (~50)",
-			"detail": "Remaining missing opcodes are IWD2-only: feats (PowerAttack/Expertise/Cleave/RapidShot/ArterialStrike/HamString), summons (SummonCreature2/SummonAlly/SummonEnemy/SummonPomab), control (ControlUndead/Control2), eye spells, shroud/entropy/aegis/tortoise shells, TensersTransformation, Restoration, etc. Low priority for BG2 parity; needed for full GemRB/IWD2 coverage.",
+			"detail": "IWD2-specific effect opcodes. Modal feats PowerAttack/Expertise/RapidShot done r875. NOTE (r875 census correction): the raw opcode-name diffs OVER-COUNT missing opcodes — many are name variants of ported handlers (e.g. C++ Color:FadeRGB = JS FadeRGB) or already ported under camelCase; the handler-name diff is unreliable (C++ snake_case vs JS camelCase). Remaining genuine IWD2 tail: summons (SummonCreature2/SummonPomab/SummonAlly/SummonEnemy), control (ControlUndead/Control2), eye-spell shells (ShroudOfFlame/EntropyShield/StormShell/Aegis/TortoiseShell), and combat feats (Cleave/ArterialStrike/HamString/BarbarianRage/TensersTransformation) — most need IWD2 spell-state/summon infra. Low BG2 priority.",
 			"cites": ["IWDOpcodes.cpp", "FXOpcodes.cpp"],
 			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},

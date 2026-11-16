@@ -18,6 +18,7 @@
 // land in subsequent slices.
 
 import { personalDistance } from "../../core/Core.js";
+import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
@@ -26,10 +27,14 @@ import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { ModalFeat } from "../../core/Scriptable/PCStatStruct.js";
+import { IE_IWD2_SPELL_INNATE } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
+import { Feat } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
+import { HCStrings } from "../../includes/strrefs.js";
 
 // STAT_ADD/GET/SET/SUB, BASE_ADD/SUB (EffectQueue.h:88–117) — same as FXOpcodes.
 const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
@@ -822,6 +827,114 @@ function fx_armor_of_faith(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** UndepleteSourceInnate (IWDOpcodes.cpp) — refund the source innate's charge. */
+function undepleteSourceInnate(target, fx) {
+	target.spellbook.chargeSpell(fx.SourceRef, IE_IWD2_SPELL_INNATE);
+}
+
+/** fx_power_attack (IWDOpcodes.cpp:453) — IWD2 modal PowerAttack feat.
+ * Unverified, mechanically translated. */
+function fx_power_attack(_owner, target, fx, ctx) {
+	if (!target.hasFeat(Feat.PowerAttack)) return FX_RESULT.NOT_APPLIED;
+	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
+	const x = target.PCStats.ExtraSettings[ModalFeat.POWERATTACK];
+	if (x) {
+		if (target.setSpellState(OpcodeParams.SS_POWERATTACK + x)) {
+			undepleteSourceInnate(target, fx);
+			return FX_RESULT.NOT_APPLIED; // don't reapply
+		}
+		if (fx.FirstApply) {
+			// disable mutually exclusive feats
+			target.PCStats.ExtraSettings[ModalFeat.EXPERTISE] = 0;
+			ctx.displayConstantStringNameString(
+				HCStrings.UsingFeat,
+				GUIColors.WHITE,
+				HCStrings.PowerAttack,
+				target,
+			);
+			undepleteSourceInnate(target, fx);
+		}
+		return FX_RESULT.APPLIED;
+	}
+	ctx.displayConstantStringNameString(
+		HCStrings.StoppedFeat,
+		GUIColors.WHITE,
+		HCStrings.PowerAttack,
+		target,
+	);
+	undepleteSourceInnate(target, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_expertise (IWDOpcodes.cpp:454) — IWD2 modal Expertise feat (base attack
+ * bonus → dodge AC). Unverified, mechanically translated. */
+function fx_expertise(_owner, target, fx, ctx) {
+	if (!target.hasFeat(Feat.Expertise)) return FX_RESULT.NOT_APPLIED;
+	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
+	const x = target.PCStats.ExtraSettings[ModalFeat.EXPERTISE];
+	if (x) {
+		if (target.setSpellState(OpcodeParams.SS_EXPERTISE + x)) {
+			undepleteSourceInnate(target, fx);
+			return FX_RESULT.NOT_APPLIED; // don't reapply
+		}
+		if (fx.FirstApply) {
+			// disable mutually exclusive feats
+			target.PCStats.ExtraSettings[ModalFeat.POWERATTACK] = 0;
+			ctx.displayConstantStringNameString(
+				HCStrings.UsingFeat,
+				GUIColors.WHITE,
+				HCStrings.Expertise,
+				target,
+			);
+			undepleteSourceInnate(target, fx);
+		}
+		target.AC.SetGenericBonus(x);
+		return FX_RESULT.APPLIED;
+	}
+	ctx.displayConstantStringNameString(
+		HCStrings.StoppedFeat,
+		GUIColors.WHITE,
+		HCStrings.Expertise,
+		target,
+	);
+	undepleteSourceInnate(target, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_rapid_shot (IWDOpcodes.cpp:457) — IWD2 modal RapidShot feat (-2 to hit).
+ * Unverified, mechanically translated. */
+function fx_rapid_shot(_owner, target, fx, ctx) {
+	// rapid shot doesn't work for npcs?
+	if (!target.hasFeat(Feat.RapidShot)) return FX_RESULT.NOT_APPLIED;
+	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
+	if (target.PCStats.ExtraSettings[ModalFeat.RAPIDSHOT]) {
+		if (target.setSpellState(OpcodeParams.SS_RAPIDSHOT)) {
+			undepleteSourceInnate(target, fx);
+			return FX_RESULT.NOT_APPLIED; // don't apply it twice
+		}
+		target.ToHit.HandleFxBonus(-2, false);
+		if (fx.FirstApply) {
+			ctx.displayConstantStringNameString(
+				HCStrings.UsingFeat,
+				GUIColors.WHITE,
+				HCStrings.RapidShot,
+				target,
+			);
+			undepleteSourceInnate(target, fx);
+		}
+		return FX_RESULT.APPLIED;
+	}
+	// stop rapidshot
+	ctx.displayConstantStringNameString(
+		HCStrings.StoppedFeat,
+		GUIColors.WHITE,
+		HCStrings.RapidShot,
+		target,
+	);
+	undepleteSourceInnate(target, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -840,6 +953,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		checkIWDTargeting: () => false,
 		createEffectCopy: () => ({}),
 		useAsLibrary: () => false,
+		displayConstantStringNameString: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -903,5 +1017,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("CutScene", wrap(fx_cutscene), 0, 0x121),
 		makeEffectDesc("ProtectionFromEvil", wrap(fx_protection_from_evil), 0, 0x401),
 		makeEffectDesc("ArmorOfFaith", wrap(fx_armor_of_faith), 0, 0x403),
+		makeEffectDesc("PowerAttack", wrap(fx_power_attack), 0, 0x453),
+		makeEffectDesc("Expertise", wrap(fx_expertise), 0, 0x454),
+		makeEffectDesc("RapidShot", wrap(fx_rapid_shot), 0, 0x457),
 	];
 }
