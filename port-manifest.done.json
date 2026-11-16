@@ -2273,8 +2273,8 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/DataStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
-			"round": 312,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)",
+			"round": 874,
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered.",
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {

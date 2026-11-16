@@ -943,3 +943,20 @@ byte-identically to the pre-split manifest (files, entries, meta, pending, refer
 splitTargets) and the regenerated report is unchanged except a deterministic
 entry-tally order and the updated ledger references. AGENTS.md rule 7 + doc map note
 the split. No behavior change; this is ledger tooling only.
+
+## 2026-11-16 — round 874: DataStream WriteFilling + NeedEndianSwap
+
+Resumed porting from the lean active list. Ported the last two name-absent
+DataStream.cpp methods, marked unverified per the directive:
+
+- WriteFilling (DataStream.cpp:62–74): write len zero bytes in 256-byte chunks
+  (save-file padding); the by-value len decrement kept via a local.
+- NeedEndianSwap (DataStream.cpp:13–16): isBigEndian() !== IsDataBigEndian, reusing
+  the already-ported swab.isBigEndian host probe.
+
+Sanity-checked with a minimal writable stream (300/0/256-byte zero fills; LE/BE
+endian comparison). DataStream.cpp is now fully covered. The remaining clean
+engine-core gaps are increasingly trivial (Inventory.InvalidSlot is just an error
+log) or lifecycle/sim-delegated; the substantive work left is the larger subsystems
+(config init, combat attack-resolution swap, SetupColors palette infra, IWD2/PST
+opcode tail). Totals: unit 3171/3240/0.

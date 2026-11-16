@@ -22,6 +22,7 @@
 
 import { GEM_ENCRYPTION_KEY } from "@grb/core";
 import { Point, Region, Size } from "../Region.js";
+import { isBigEndian } from "../System/swab.js";
 
 export const GEM_CURRENT_POS = 0;
 export const GEM_STREAM_START = 1;
@@ -119,6 +120,20 @@ export class DataStream {
 		const bytes = new Uint8Array(str.length);
 		for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 0xff;
 		return this.write(bytes);
+	}
+
+	/** WriteFilling (DataStream.cpp:62–74) — write len zero bytes in 256-byte
+	 * chunks (save-file padding). Unverified, mechanically translated. */
+	writeFilling(len) {
+		const zerobuf = new Uint8Array(256);
+		let ret = 0;
+		let remaining = len; // C++ decrements its by-value len param; a local keeps that law
+		while (remaining >= zerobuf.length) {
+			ret += this.write(zerobuf);
+			remaining -= zerobuf.length;
+		}
+		ret += this.write(zerobuf.subarray(0, remaining));
+		return ret;
 	}
 
 	// --- strings (DataStream.h:140–147) ---
@@ -264,5 +279,11 @@ export class DataStream {
 
 	setBigEndianness(isBE) {
 		this.IsDataBigEndian = isBE;
+	}
+
+	/** NeedEndianSwap (DataStream.cpp:13–16) — host byte order differs from the
+	 * data's declared order. Unverified, mechanically translated. */
+	needEndianSwap() {
+		return isBigEndian() !== this.IsDataBigEndian;
 	}
 }
