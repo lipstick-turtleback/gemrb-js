@@ -3200,3 +3200,13 @@ Added +3 unchecked trigger handlers to StatTriggerLinks.js: IsRotation (Triggers
 resolveActor getOrientation == int0; ModalState (3910–3928) — objectParameter retarget else sender,
 actor.Modal.State == int0; MovementRate (4341–4354) — getBase(IE_MOVEMENTRATE=251), immobile() → 0,
 == int0. Triggers.cpp portPercent 75 → 76. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 850: transcription push — Triggers facing/night/weather/stealth batch (+5)
+
+Added +5 unchecked trigger handlers to StatTriggerLinks.js: IsFacingObject (Triggers.cpp:3378–3393)
+— getOrientation == getOrient(actor.Pos, target.Pos); IsExtendedNight (2943–2953) — no map → 1, else
+AreaType & AREA_TYPE.EXTENDED_NIGHT(0x40); IsWeather (3945–3953, GemRB ext) — weatherBits & int0 ==
+int1; IsCreatureHiddenInShadows (3931–3942) — Modal.State == Modal.Stealth(3); IsPathCriticalObject
+(3780–3791) — getStat(IE_MC_FLAGS) & MC_PLOT_CRITICAL(0x2000). Added AREA_TYPE (@grb/core), getOrient
+(Orientation.js), Modal (Actor.js) imports. Triggers.cpp portPercent 76 → 77. Full suite (3195) +
+real-data + lint + web green.

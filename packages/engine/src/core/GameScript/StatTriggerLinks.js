@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 76% (partial) / 53% (partial)
+// Readiness: 77% (partial) / 53% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 // the bread-and-butter predicates authored BG2 scripts test every tick. Each
 // handler is (sender, trigger, runtime) => 0|1, matching ScriptLinks.js.
 
+import { AREA_TYPE } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import {
 	ScriptableType,
@@ -23,7 +24,9 @@ import {
 import { GFFlags } from "../globals.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../Inventory.js";
 import { DiffMode } from "../ie_types.js";
+import { getOrient } from "../Orientation.js";
 import { Point } from "../Region.js";
+import { Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
 import { IF, INFO_DOOR, TRAP, TRIGGER } from "../Scriptable/Scriptable.js";
@@ -2119,6 +2122,57 @@ export const statTriggerLinks = [
 			let rate = actor.getBase(IE.IE_MOVEMENTRATE);
 			if (actor.immobile()) rate = 0;
 			return rate === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// IsFacingObject (Triggers.cpp:3378–3393) — unverified, mechanically translated:
+	[
+		"isfacingobject",
+		(sender, trigger, runtime) => {
+			const actor = sender.Type === ST_ACTOR ? sender : null;
+			if (!actor) return 0;
+			const target = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!target) return 0;
+			return actor.getOrientation() === getOrient(actor.Pos, target.Pos) ? 1 : 0;
+		},
+		0,
+	],
+	// IsExtendedNight (Triggers.cpp:2943–2953) — unverified, mechanically translated:
+	[
+		"isextendednight",
+		(sender) => {
+			const map = sender.getCurrentArea();
+			if (!map) return 1;
+			return map.AreaType & AREA_TYPE.EXTENDED_NIGHT ? 1 : 0;
+		},
+		0,
+	],
+	// IsWeather (Triggers.cpp:3945–3953) — GemRB extension; unverified, mechanically translated:
+	[
+		"isweather",
+		(sender, trigger, runtime) => {
+			const weather = runtime.matching.game.weatherBits & trigger.int0Parameter;
+			return weather === trigger.int1Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) — unverified, mechanically translated:
+	[
+		"iscreaturehiddeninshadows",
+		(sender) => {
+			const actor = sender.Type === ST_ACTOR ? sender : null;
+			if (!actor) return 0;
+			return actor.Modal.State === Modal.Stealth ? 1 : 0;
+		},
+		0,
+	],
+	// IsPathCriticalObject (Triggers.cpp:3780–3791) — MC_PLOT_CRITICAL=0x2000; unverified, mechanically translated:
+	[
+		"ispathcriticalobject",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			return actor.getStat(IE.IE_MC_FLAGS) & 0x2000 ? 1 : 0;
 		},
 		0,
 	],
