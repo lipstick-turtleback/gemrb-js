@@ -46,6 +46,7 @@ const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat
 const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
 const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
 const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
+const STAT_BIT_OR = (target, stat, mod) => target.setStat(stat, target.getStat(stat) | mod, 0);
 const LS_MEMO = 8; // Spellbook.h:36 — memorize instantly (add innate)
 
 /** HandleBonus (FXOpcodes.cpp:876–890) — the save-throw/bonus-stat helper. */
@@ -1122,6 +1123,62 @@ function fx_curse(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_tenser_transformation (IWDOpcodes.cpp) — IWD2 Tenser's Transformation:
+ * temporary HP, +4 AC, caster-level/2 to hit, +5 fortitude, +str/con. Unverified,
+ * mechanically translated. */
+function fx_tenser_transformation(_owner, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_TENSER)) return FX_RESULT.APPLIED;
+	if (fx.FirstApply) {
+		fx.Parameter3 = ctx.roll(fx.CasterLevel, 6, 0);
+		fx.Parameter4 = ctx.roll(2, 4, 0);
+		fx.Parameter5 = ctx.roll(2, 4, 0);
+		BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter3); // FIXME: permanent
+	}
+	target.AC.HandleFxBonus(4, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	// FIXME: should actually increase the base so extra attacks can be gained
+	target.ToHit.HandleFxBonus(
+		Math.trunc(fx.CasterLevel / 2),
+		fx.TimingMode === FX_DURATION.INSTANT_PERMANENT,
+	);
+	handleBonus(target, IE.IE_SAVEFORTITUDE, 5, fx.TimingMode, ctx);
+	STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter3);
+	STAT_ADD(target, IE.IE_STR, fx.Parameter4);
+	STAT_ADD(target, IE.IE_CON, fx.Parameter5);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.TENSER);
+		target.setGradient(0x3e);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_globe_invulnerability (IWDOpcodes.cpp) — IWD2 minor/major globe of
+ * invulnerability (spell-state + minor-globe stat + overlay/icon). Unverified,
+ * mechanically translated. */
+function fx_globe_invulnerability(_owner, target, fx, ctx) {
+	let state;
+	let icon;
+	let value;
+	let overlay;
+	if (fx.Parameter2) {
+		state = OpcodeParams.SS_MAJORGLOBE;
+		icon = PI.MAJORGLOBE;
+		value = 30; // if globe is needed, use 31
+		overlay = OV.OV_GLOBE;
+	} else {
+		state = OpcodeParams.SS_MINORGLOBE;
+		icon = PI.MINORGLOBE;
+		value = 14; // if globe is needed use 15
+		overlay = OV.OV_MINORGLOBE;
+	}
+	if (target.setSpellState(state)) return FX_RESULT.APPLIED;
+	STAT_BIT_OR(target, IE.IE_MINORGLOBE, value);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(icon);
+		target.setOverlay(overlay);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1216,5 +1273,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Disguise", wrap(fx_disguise), 0, 0x437),
 		makeEffectDesc("Prayer2", wrap(fx_prayer), 0, 0xf4),
 		makeEffectDesc("Curse2", wrap(fx_curse), 0, 0xf5),
+		makeEffectDesc("TensersTransformation", wrap(fx_tenser_transformation), 0, 0x444),
+		makeEffectDesc("GlobeInvulnerability", wrap(fx_globe_invulnerability), 0, 0x450),
 	];
 }

@@ -1034,3 +1034,13 @@ state (extstateSet), then ±1 to hit (ToHit.HandleFxBonus, signed int) and ±1 t
 saves (handleSaveBoni). Prayer2 picks the sign from Parameter2; Curse2 is always the
 bad −1 variant. Sanity-checked good/bad/already-set for both. Totals: unit
 3171/3240/0.
+
+## 2026-11-16 — round 880: IWD2 Tenser's Transformation / Globe of Invulnerability
+
+Ported fx_tenser_transformation (temporary HP via caster-level d6, +4 AC,
+caster-level/2 to hit, +5 fortitude, +max-HP/str/con; enhanced-effects icon/gradient)
+and fx_globe_invulnerability (minor/major globe spell-state + IE_MINORGLOBE bit-or
+14/30 + overlay/icon), registered TensersTransformation/GlobeInvulnerability
+(0x444/0x450). Added the STAT_BIT_OR macro (setStat(stat, getStat(stat)|mod, 0)).
+Sanity-checked the tenser rolls/bonuses and the globe minor/major/already-set branches.
+Unverified. Totals: unit 3171/3240/0.
