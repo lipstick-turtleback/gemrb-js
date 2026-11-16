@@ -2805,3 +2805,14 @@ setCurrentStore seams, the not-current-store dirty hack (remember Name + getOwne
 restore), SellMarkup/BuyMarkup/DepreciationRate = int0/int1/int2, closeCurrentStore (saves).
 Occurrence-count dup check + prefix audit clean (setnamelessdeath before setnamelessdeathparty).
 Coverage 491/628 = 78%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 815: transcription push — PlaySequence/PlaySound family (+4 & helper)
+
+Transcribed the PlaySequenceCore helper (GSUtils.cpp:294–330: when objects[1] resolves to no
+scriptable, treat it as an AreaAnimation — set sequence/frame, clear animation, initAnimation;
+else actor.setStance with the iwd2 AWAKE↔EMERGE reversal quirk, plays once without resetting
+stance) and +4 unchecked handlers: PlaySequence (int0 value), PlaySequenceGlobal (value from
+checkVariable(string0)), PlaySoundPoint (playSound seam with pointParameter, spatial),
+PlaySoundNotRanged (playSound seam, screen action). Occurrence-count dup check + prefix audit
+clean (playsequence before playsequenceglobal). Coverage 495/628 = 79%. Full suite (3195) +
+real-data + lint + web green.

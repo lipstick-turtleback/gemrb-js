@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 78% (partial) / 91% (partial)
+// Readiness: 79% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1156,6 +1156,35 @@ function toggleDoor(sender, action, runtime) {
 	}
 	sender.setWait(1);
 	sender.releaseCurrentAction();
+}
+
+/** PlaySequenceCore (GSUtils.cpp:294–330) — unverified, mechanically translated: */
+function playSequenceCore(sender, action, value, runtime) {
+	let tar;
+	if (action.objects[1]) {
+		tar = runtime.matching.getScriptableFromObject(sender, action);
+		if (!tar) {
+			// could be an animation
+			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1].objectNameVar);
+			if (anim) {
+				anim.sequence = value;
+				anim.frame = 0;
+				anim.animation.length = 0;
+				anim.initAnimation();
+			}
+			return;
+		}
+	} else {
+		tar = sender;
+	}
+	const actor = asActor(tar);
+	if (!actor) return;
+	// WTF: AWAKE and EMERGE are reversed in iwd2
+	let v = value;
+	if (v === IE_ANI.AWAKE) v = IE_ANI.EMERGE;
+	else if (v === IE_ANI.EMERGE) v = IE_ANI.AWAKE;
+	// plays out the sequence once and stops; does not reset the stance back
+	actor.setStance(v);
 }
 
 export const actionLinksBatch = [
@@ -6497,6 +6526,39 @@ export const actionLinksBatch = [
 				// setting back old store (this will save our current store)
 				runtime.setCurrentStore?.(current, owner);
 			}
+		},
+		0,
+	],
+	// PlaySequence (Actions.cpp:2166–2170) — unverified, mechanically translated:
+	[
+		"playsequence",
+		(sender, action, runtime) => {
+			playSequenceCore(sender, action, action.int0Parameter, runtime);
+		},
+		0,
+	],
+	// PlaySequenceGlobal (Actions.cpp:2173–2177) — value from a variable; unverified, mechanically translated:
+	[
+		"playsequenceglobal",
+		(sender, action, runtime) => {
+			const value = runtime.variables.checkVariable(sender, action.string0Parameter);
+			playSequenceCore(sender, action, value, runtime);
+		},
+		0,
+	],
+	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio; unverified, mechanically translated:
+	[
+		"playsoundpoint",
+		(sender, action, runtime) => {
+			runtime.playSound?.(sender, action.string0Parameter, action.pointParameter);
+		},
+		0,
+	],
+	// PlaySoundNotRanged (Actions.cpp:1951–1955) — screen action audio; unverified, mechanically translated:
+	[
+		"playsoundnotranged",
+		(sender, action, runtime) => {
+			runtime.playSound?.(sender, action.string0Parameter);
 		},
 		0,
 	],
