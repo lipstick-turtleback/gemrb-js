@@ -296,3 +296,16 @@ both hosts) and a `/boot` route + watch to dev-web.js. Verified: the dev server 
 searchmap + 9 actors. Pinned the render path in boot.test.js (real-disc). Movies skipped;
 sound no-op. Next: actor BAM sprites, input→game-control, the tick/present loop, then
 archive apps/web. Totals: unit 3178/3249/0 (3249 with GRB_TEST_DATA).
+
+## 2026-11-16 — boot host: actor BAM sprites render in the area
+
+Copied the browser-free sprite-resolution module to apps/game/sprites.js (avatar-table
+ladder resolveActorBody, cycleForStance/bodyLayout stance-cycle selection, bodyPaletteFor
+paperdoll palette, drawActorFrame) and added renderActors to the host: for each engine
+Actor it resolves the body BAM from BaseStats[IE_ANIMATION_ID], parseBam (BAMCV1 inflate),
+selects the READY stance cycle, decodes the frame to RGBA (decodeFrame + palette) and
+draws it at the ARE position via drawActorFrame, with a red-dot fallback. Verified vs the
+demo disc: **all 9 AR0601 actors decode sprites** (MEPAIR01→MIMPG1 37×51, etc.). Pinned the
+decode path in boot.test.js (real-disc). The area now shows real creatures, not markers.
+Next: input→game-control (select/move), the tick/present loop, then archive apps/web.
+Totals: unit 3178/3249/0 (3249 with GRB_TEST_DATA).

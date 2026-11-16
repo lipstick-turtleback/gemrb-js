@@ -3,7 +3,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/core";
+import { composeAreaView, parseBam, TYPE_BY_EXT } from "@grb/core";
+import {
+	bodyLayout,
+	bodyPaletteFor,
+	cycleForStance,
+	resolveActorBody,
+	STANCE,
+} from "../../../apps/game/sprites.js";
 import {
 	BOOT_TABLES,
 	bootEngine,
@@ -234,4 +241,21 @@ test("bootEngine loads a real area with actors (AR0601)", {
 		area.canvas.width * area.canvas.height * 4,
 		"floor is a full RGBA buffer",
 	);
+	// Actor BAM sprite decode path (the host draws these via the video proxy).
+	const actor = map.actors[0];
+	const body = await resolveActorBody(eng.scheduler, {
+		animId: actor.BaseStats[IE.IE_ANIMATION_ID],
+		colors: actor.colors,
+	});
+	assert.ok(body, "actor body BAM resolved");
+	const bamBytes = await eng.scheduler.getBytes(body.resRef, TYPE_BY_EXT.bam);
+	const bam = await parseBam(
+		{ name: body.resRef, bytes: bamBytes },
+		{ compression: nodeCompression },
+	);
+	const fb = cycleForStance(bam, STANCE.READY, 0, bodyLayout(bam.cycles.length));
+	assert.ok(fb, "a stance cycle with art");
+	const pal = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
+	const d = bam.decodeFrame(fb.cycle.firstFrame, pal);
+	assert.equal(d.rgba.length, d.w * d.h * 4, "sprite frame decodes to RGBA");
 });
