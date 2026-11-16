@@ -2724,3 +2724,14 @@ on failure DOOR_LOCKEDINFOTEXT custom LockedStrRef vs DoorLocked feedback + fail
   missing DOOR_LOCKEDINFOTEXT=0x8000 export to Door.js (Door.h:33) — the import initially broke
   166 tests until the export was added. Real-data flake cleared on re-run. Occurrence-count dup
   check + prefix audit clean. Coverage 476/628 = 76%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 807: transcription push — UseContainer/ForceUseContainer (+2)
+
+Transcribed +2 unchecked handlers: UseContainer (Actions.cpp:5799–5862) — inCutSceneMode guard,
+getCurrentContainer seam, int2>20 give-up, the int1/int2 retry-count approach bookkeeping (reset
+on first try, increment when stuck at the same distance), IE_CONTAINER_PILE needed=0 for <10
+retries, tryUnlock + ContLocked feedback, setModal None, opened vs harmlessopened trigger by
+Trapped, triggerTrap, setCurrentContainer seam, else moveNearerTo with MNT.NoRelease=1; and
+ForceUseContainer (generateAction "UseContainer()" added in front of an actor target). Added
+IE_CONTAINER_PILE to the Container import. Occurrence-count dup check + prefix audit clean.
+Coverage 478/628 = 76%. Full suite (3195) + real-data + lint + web green.

@@ -44,7 +44,7 @@ import {
 import { Region, SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { LR, MOD_TYPE, Modal } from "../Scriptable/Actor.js";
-import { CONT_DISABLED } from "../Scriptable/Container.js";
+import { CONT_DISABLED, IE_CONTAINER_PILE } from "../Scriptable/Container.js";
 import {
 	DOOR_FOUND,
 	DOOR_KEY,
@@ -6169,4 +6169,77 @@ export const actionLinksBatch = [
 	// NIDSpecial9 → ToggleDoor (GameScript.cpp table); unverified, mechanically translated:
 	["nidspecial9", (s, a, r) => toggleDoor(s, a, r), AF_BLOCKING],
 	// nidspecial10/11/12 (NoAction) live in DialogLinks after nidspecial1 to avoid prefix-shadow
+	// UseContainer (Actions.cpp:5799–5862) — unverified, mechanically translated:
+	[
+		"usecontainer",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (runtime.inCutSceneMode?.()) {
+				// cannot use container in dialog or cutscene
+				sender.releaseCurrentAction();
+				return;
+			}
+			const container = runtime.getCurrentContainer?.();
+			if (!container) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (action.int2Parameter > 20) {
+				sender.releaseCurrentAction(); // could not get close enough
+				return;
+			}
+			const distance = personalDistance(sender, container);
+			let needed = runtime.maxOperatingDistance ?? 40;
+			// give up the strictness after 10 retries from the same spot
+			if (!action.int2Parameter) {
+				action.int1Parameter = distance;
+				action.int2Parameter = 1;
+			} else if (action.int1Parameter === distance) {
+				action.int2Parameter++;
+			} else {
+				action.int1Parameter = distance;
+			}
+			if (container.containerType === IE_CONTAINER_PILE && action.int2Parameter < 10) {
+				needed = 0; // less than a search square (width)
+			}
+			if (distance <= needed) {
+				if (!container.tryUnlock(actor)) {
+					runtime.displayMsgAtLocation?.(HCStrings.ContLocked, container, actor);
+					sender.releaseCurrentAction();
+					return;
+				}
+				actor.setModal(Modal.None);
+				if (container.Trapped) {
+					container.addTrigger(new TriggerEntry(TRIGGER.opened, actor.getGlobalID()));
+				} else {
+					container.addTrigger(new TriggerEntry(TRIGGER.harmlessopened, actor.getGlobalID()));
+				}
+				container.triggerTrap?.(0, actor.getGlobalID());
+				runtime.setCurrentContainer?.(actor, container, true);
+				sender.releaseCurrentAction();
+				return;
+			}
+			moveNearerTo(sender, container, needed, 1 /* MNT.NoRelease */, runtime);
+		},
+		AF_BLOCKING,
+	],
+	// ForceUseContainer (Actions.cpp:5865–5876) — unverified, mechanically translated:
+	[
+		"forceusecontainer",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar || tar.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const newaction = runtime.generateAction("UseContainer()");
+			tar.addActionInFront(newaction);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
 ];
