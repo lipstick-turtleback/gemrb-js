@@ -1271,3 +1271,16 @@ skill stat via getSkillStat), registered DayBlindness (0x435). Added the
 AT_OUTDOOR(1)/AT_DAYNIGHT(2)/AT_EXTENDED_NIGHT(0x40) MapEnv constants (Map.h:69–75).
 Sanity-checked the elf/duergar penalties, other-race no-op, and the
 extended-night/night/already-set/no-map gates. Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 901: IWD2 Soul Eater
+
+Ported fx_soul_eater (if the target bears the eye-of-spirit extended state, dispel it —
+removeAllEffects("EyeOfTheSpirit"), removeSpell(SevenEyes[4]), clear the base bit — and
+ABORT; otherwise deal Parameter1 soul damage, rolling 3d8 when it is 0; when the target
+really died (IF.REALLYDIED) summon the "souleatr" 2DA creature at the effect position
+and grant the caster — when the owner is an Actor — +1 strength/dexterity/constitution
+for one turn), registered SoulEater (0x115, EFFECT_FLAGS.NO_LEVEL_CHECK). Imported
+Actor/IF/EFFECT_FLAGS and added a ctx.turnSec seam (default 60). Dug EYE_SPIRIT = 4 and
+fx_eye_spirit_ref = "EyeOfTheSpirit". Sanity-checked the eye dispel/abort, the kill
+summon + three bonuses, the no-kill dice branch, and the non-Actor-owner no-bonus case.
+Unverified. Totals: unit 3171/3240/0.

@@ -24,11 +24,12 @@ import { FX_RESULT } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
 import { isStar } from "../../core/ie_types.js";
-import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
+import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
-import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { Actor, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { ModalFeat } from "../../core/Scriptable/PCStatStruct.js";
+import { IF } from "../../core/Scriptable/Scriptable.js";
 import { IE_IWD2_SPELL_INNATE } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
@@ -1899,6 +1900,58 @@ function fx_day_blindness(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_soul_eater (IWDOpcodes.cpp) — IWD2 Soul Eater: soul damage; on a kill summon a
+ * souleatr and grant the caster +1 str/dex/con for a turn. Unverified, mechanically
+ * translated. */
+function fx_soul_eater(owner, target, fx, ctx) {
+	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SPIRIT) {
+		target.fxqueue.removeAllEffects("EyeOfTheSpirit");
+		target.spellbook.removeSpell(SevenEyes[4]); // EYE_SPIRIT
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
+		return FX_RESULT.ABORT;
+	}
+	// Soul Eater has no effect on undead, constructs, and elemental creatures, but
+	// this is handled in the spells via fx_resist_spell_and_message
+	let damage = fx.Parameter1;
+	// the how spell has it set to 0, so use the damage from the description
+	if (!damage) damage = ctx.roll(3, 8, 0);
+	target.damage(
+		damage,
+		DAMAGE.DAMAGE_SOULEATER,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	// the original checked IE_GENERAL for GEN_DEAD, but we set both at the same time
+	if (target.getInternalFlag() & IF.REALLYDIED) {
+		const [monster, , areahit] = ctx.getResRefFrom2DA("souleatr");
+		// the monster should appear near the effect position
+		const newfx = ctx.createUnsummonEffect(fx);
+		ctx.summonCreature(
+			monster,
+			areahit,
+			owner,
+			target,
+			fx.Pos,
+			EAM_SOURCEALLY,
+			fx.Parameter1,
+			newfx,
+		);
+		// for each kill the caster receives a +1 bonus to Str, Dex and Con for 1 turn
+		const actor = owner instanceof Actor ? owner : null;
+		if (actor) {
+			for (const ref of ["StrengthModifier", "DexterityModifier", "ConstitutionModifier"]) {
+				const bonus = ctx.createEffectCopy(fx, ref, 1, MOD_TYPE.ADDITIVE);
+				bonus.TimingMode = FX_DURATION.INSTANT_LIMITED;
+				bonus.Duration = ctx.turnSec();
+				ctx.applyEffect(bonus, actor, owner);
+			}
+		}
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1911,6 +1964,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		createUnsummonEffect: () => ({}),
 		summonCreature: () => {},
 		roundSec: () => 6,
+		turnSec: () => 60,
 		defaultTicksPerSec: () => 15,
 		createEffect: () => ({}),
 		applyEffect: () => {},
@@ -2028,5 +2082,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SummonPomab", wrap(fx_summon_pomab), 0, 0x106),
 		makeEffectDesc("CallLightning", wrap(fx_call_lightning), 0, 0x449),
 		makeEffectDesc("DayBlindness", wrap(fx_day_blindness), 0, 0x435),
+		makeEffectDesc("SoulEater", wrap(fx_soul_eater), EFFECT_FLAGS.NO_LEVEL_CHECK, 0x115),
 	];
 }
