@@ -1794,6 +1794,35 @@ function fx_harpy_wail(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_summon_pomab (IWDOpcodes.cpp) — summon the pomab (protection from magic) table
+ * creatures at the listed positions. Unverified, mechanically translated. */
+function fx_summon_pomab(owner, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
+	const tableResRef = fx.Resource || "pomab"; // gemrb extension: Resource overrides
+	const tab = ctx.loadTable(tableResRef);
+	if (!tab) return FX_RESULT.NOT_APPLIED;
+	const cnt = tab.getRowCount() - 1;
+	if (cnt < 2) return FX_RESULT.NOT_APPLIED;
+	const real = ctx.roll(1, cnt, -1); // RAND(0, cnt - 1)
+	const resrefs = [tab.queryField(0, 0), tab.queryField(0, 1)];
+	for (let i = 0; i < cnt; i++) {
+		const p = { x: tab.queryFieldSigned(i + 1, 0), y: tab.queryFieldSigned(i + 1, 1) };
+		ctx.summonCreature(
+			resrefs[real !== i ? 1 : 0],
+			fx.Resource2,
+			owner,
+			target,
+			p,
+			EAM_DEFAULT,
+			0,
+			null,
+			false,
+		);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1816,6 +1845,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		getListFrom2DA: () => [],
 		applySpell: () => {},
 		playSound: () => {},
+		loadTable: () => null,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -1918,5 +1948,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("RodOfSmithing", wrap(fx_rod_of_smithing), 0, 0x123),
 		makeEffectDesc("MaceOfDisruption", wrap(fx_mace_of_disruption), 0, 0x11c),
 		makeEffectDesc("HarpyWail", wrap(fx_harpy_wail), 0, 0x126),
+		makeEffectDesc("SummonPomab", wrap(fx_summon_pomab), 0, 0x106),
 	];
 }

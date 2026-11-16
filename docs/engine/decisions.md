@@ -1233,3 +1233,14 @@ then cast the spell on every other actor within personal distance 300, the gaze
 pattern), registered HarpyWail (0x126). Sanity-checked the resource/sound defaults,
 custom resources, near-only targeting, and the dead no-sound/no-cast branch. Unverified.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 898: IWD2 Summon Pomab
+
+Ported fx_summon_pomab (load the "pomab" 2DA — or Resource as a gemrb extension; row
+count minus one must be ≥ 2; pick a random row via RAND(0, cnt−1), rendered as
+roll(1, cnt, −1); read the two creature resrefs from row 0 and summon, at each listed
+(x, y) position, resrefs[real != i] with EAM_DEFAULT), registered SummonPomab (0x106).
+Added a ctx.loadTable seam; the engine Table already supports the numeric-index
+queryField/queryFieldSigned/getRowCount API. Sanity-checked the real-index creature
+swap, positions, eamod, and the no-target/no-area/no-table/short-table branches.
+Unverified. Totals: unit 3171/3240/0.
