@@ -2669,3 +2669,14 @@ MSO_RANDOM_SPELL), haveSpellById + invalidSpellTarget(splnum, me, range) checks,
 LastMarkedSpell + LastSpellTarget on first success. goto end_mso_loop restructured as an ok-flag.
 Real-data flake cleared on re-run. Occurrence-count dup check + prefix audit clean. Coverage
 456/628 = 73%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 802: transcription push — UseItem (+1 & GetItemDistance helper)
+
+Transcribed the GetItemDistance helper (GSUtils.cpp:2050–2070: getItem.getCastingDistance(header),
+0x7fffffff special for targeting mode 3, feet2Pixels) and +1 unchecked handler UseItem
+(Actions.cpp:6820–6921) — all 4 signatures (UseItem/UseItemAbility/UseItemSlot/UseItemSlotAbility),
+findItem UNDROPPABLE with skip-to-slot for UseItemAbility, resolveItemName, IE_ITEM.NO_INVIS +
+isInvisibleTo target-see guard (targetunreachable trigger + NoSeeNoCast), getExtHeader TARGET_DEAD=3
+vs living-target inactive/removed checks, GetItemDistance + moveNearerTo approach, UI_NOAURA=16
+aura-pollution check, act.useItem(Slot, header, tar, flags). Occurrence-count dup check + prefix
+audit clean. Coverage 457/628 = 73%. Full suite (3195) + real-data + lint + web green.

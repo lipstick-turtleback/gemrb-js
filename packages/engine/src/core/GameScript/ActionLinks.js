@@ -33,6 +33,7 @@ import {
 	SLOT_AUTOEQUIP,
 	SLOT_ONLYINVENTORY,
 } from "../Inventory.js";
+import { IE_ITEM } from "../Item.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -70,6 +71,7 @@ import {
 	moveBetweenAreasCore,
 	paramCopyNoOverride,
 	removeStoreItem,
+	resolveItemName,
 	resolveSpellName,
 	resolveSpellNameFromNumber,
 } from "./GSUtils.js";
@@ -1063,6 +1065,17 @@ function changeAnimationCore(src, replacement, effect, runtime) {
 	map?.addActor(tar, true);
 	tar.setPosition(pos, true, new Size(8 * effect, 8 * effect));
 	if (effect) createVisualEffectCore(tar, tar.Pos, "spsmpuff", 1, runtime);
+}
+
+/** GetItemDistance (GSUtils.cpp:2050–2070) — unverified, mechanically translated: */
+function getItemDistance(itemres, header, angle, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const itm = gameData?.getItem(itemres);
+	if (!itm) return 0;
+	const dist = itm.getCastingDistance(header);
+	// special return values (0x7fffffff = item needs no distance, targeting mode 3)
+	if (dist > 0xff000000) return 0x7fffffff;
+	return feet2Pixels(dist, angle);
 }
 
 export const actionLinksBatch = [
@@ -5795,5 +5808,98 @@ export const actionLinksBatch = [
 			}
 		},
 		0,
+	],
+	// UseItem (Actions.cpp:6820–6921) — 4 signatures; unverified, mechanically translated:
+	[
+		"useitem",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action);
+			const target = asActor(tar);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			let Slot;
+			let header;
+			let flags = 0; // aura pollution is on for everyone
+			if (action.resref0Parameter) {
+				Slot = act.inventory.findItem(action.resref0Parameter, IE_INV_ITEM.UNDROPPABLE);
+				// UseItemAbility passes both resref and slot; be stricter to deplete the right item
+				if (action.int0Parameter) {
+					let skip = 0;
+					while (Slot !== -1 && Slot !== action.int0Parameter) {
+						Slot = act.inventory.findItem(action.resref0Parameter, IE_INV_ITEM.UNDROPPABLE, ++skip);
+					}
+				}
+				header = action.int0Parameter; // this IS in the original game code (ability)
+				flags |= action.int1Parameter;
+			} else {
+				Slot = action.int0Parameter;
+				header = action.int1Parameter; // not in the original game code
+				flags |= action.int2Parameter;
+			}
+			if (Slot === -1) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const r = resolveItemName(act, Slot, gameData);
+			if (!r.ok) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const itemres = r.itemres;
+			// make sure we can still see the target
+			const itm = gameData?.getItem(itemres, true);
+			if (
+				sender !== tar &&
+				!(itm?.Flags & IE_ITEM.NO_INVIS) &&
+				target &&
+				target.isInvisibleTo(sender)
+			) {
+				sender.releaseCurrentAction();
+				sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+				runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+				return;
+			}
+			const hh = itm?.getExtHeader(header);
+			if (!hh) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const inactive =
+				(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE);
+			const removed = target && target.getStat(IE.IE_AVATARREMOVAL);
+			if (hh.Target === 3 /* TARGET_DEAD */) {
+				if (
+					!target ||
+					target.validTarget(GA.NO_DEAD) ||
+					(target.InParty === 0 && (inactive || removed)) ||
+					(target.InParty && removed)
+				) {
+					sender.releaseCurrentAction();
+					return;
+				}
+			} else if ((target && target.getStat(IE.IE_AVATARREMOVAL)) || inactive) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const angle = angleFromPoints(sender.Pos, tar.Pos);
+			const dist = getItemDistance(itemres, header, angle, runtime);
+			if (personalDistance(sender, tar) > dist) {
+				moveNearerTo(sender, tar, dist, 0, runtime);
+				return;
+			}
+			// only one use per round; skip for our internal attack projectile
+			if (!((flags & 16) /* UI_NOAURA */) && act.auraPolluted()) return;
+			sender.releaseCurrentAction();
+			act.useItem(Slot, header, tar, flags);
+		},
+		AF_BLOCKING,
 	],
 ];
