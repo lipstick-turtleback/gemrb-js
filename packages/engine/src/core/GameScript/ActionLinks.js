@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 85% (partial) / 91% (partial)
+// Readiness: 87% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -91,6 +91,7 @@ import {
 	AF_INSTANT,
 	AF_IWD2_OVERRIDE,
 	AF_MERGESTRINGS,
+	AF_SCRIPTLEVEL,
 	DSF,
 	MAX_OBJECT_FIELDS,
 } from "./ScriptFlags.js";
@@ -7110,4 +7111,49 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// PlayBardSong (Actions.cpp:6003–6013) — songs array Actions.cpp:6002; unverified, mechanically translated:
+	[
+		"playbardsong",
+		(sender, action) => {
+			const actor = asActor(sender);
+			const songIdx = action.int0Parameter;
+			if (!actor || songIdx < 0 || songIdx > 5) return;
+			const songs = ["SPIN151", "SPIN144", "SPIN145", "SPIN146", "SPIN147", "SPIN148"];
+			actor.setModalSpell(Modal.BattleSong, songs[songIdx]);
+			actor.setModal(Modal.BattleSong);
+		},
+		AF_ALIVE,
+	],
+	// Debug (Actions.cpp:3821–3825) — unverified, mechanically translated:
+	[
+		"debug",
+		(sender, action, runtime) => {
+			runtime.setDebugMode?.(action.int0Parameter);
+			runtime.log?.("warning", `DEBUG: ${action.string0Parameter}`);
+		},
+		0,
+	],
+	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	[
+		"changecurrentscript",
+		(s, a, r) => lookupActionHandler("changeaiscript")?.(s, a, r),
+		AF_SCRIPTLEVEL,
+	],
+	["changedialog", (s, a, r) => lookupActionHandler("changedialogue")?.(s, a, r), 0],
+	["debugoutput", (s, a, r) => lookupActionHandler("debug")?.(s, a, r), 0],
+	["log", (s, a, r) => lookupActionHandler("debug")?.(s, a, r), 0],
+	["fullhealex", (s, a, r) => lookupActionHandler("fullheal")?.(s, a, r), 0],
+	["giveexperience", (s, a, r) => lookupActionHandler("addxpobject")?.(s, a, r), 0],
+	["givegoldforce", (s, a, r) => lookupActionHandler("createpartygold")?.(s, a, r), 0],
+	["giveitemcreate", (s, a, r) => lookupActionHandler("createitem")?.(s, a, r), 0],
+	["incrementinternal", (s, a, r) => lookupActionHandler("incinternal")?.(s, a, r), 0],
+	["layhands", () => {}, 0], // broken in released engines; a spell is cleaner
+	[
+		"playdeadinterruptable",
+		(s, a, r) => lookupActionHandler("playdeadinterruptible")?.(s, a, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	["playsong", (s, a, r) => lookupActionHandler("startsong")?.(s, a, r), 0],
+	["setcutscenelite", (s, a, r) => lookupActionHandler("setcursorstate")?.(s, a, r), 0],
+	["reserved", () => {}, 0],
 ];

@@ -2927,3 +2927,16 @@ SLOT_ITEM → subtract Inventory.getQuickSlot, bounds MAX_QUICKITEMSLOT=5, PCSta
 Constants dug: MAX_QUICKWEAPONSLOT=8 / MAX_QUICKITEMSLOT=5 (PCStatStruct.h:19–20). Added the
 Inventory class to the Inventory import (static slot helpers). Registration audit + prefix audit
 clean. Coverage 531/628 = 85%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 827: transcription push — PlayBardSong/Debug + 14 synonyms (+16)
+
+Transcribed +2 unchecked handlers: PlayBardSong (Actions.cpp:6003–6013) — songs array
+SPIN151/144/145/146/147/148 (Actions.cpp:6002), setModalSpell(Modal.BattleSong) + setModal; Debug
+(3821–3825) — setDebugMode seam + log warning. Then +14 actionnames-table synonyms via
+lookupActionHandler: changecurrentscript → changeaiscript (AF_SCRIPTLEVEL), changedialog →
+changedialogue, debugoutput/log → debug, fullhealex → fullheal, giveexperience → addxpobject,
+givegoldforce → createpartygold, giveitemcreate → createitem, incrementinternal → incinternal,
+layhands → no-op (broken in released engines), playdeadinterruptable → playdeadinterruptible,
+playsong → startsong, setcutscenelite → setcursorstate, reserved → no-op. Added AF_SCRIPTLEVEL
+import. Registration audit + prefix audit clean. Coverage 547/628 = 87%. Full suite (3195) +
+real-data + lint + web green.
