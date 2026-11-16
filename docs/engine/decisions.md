@@ -2491,3 +2491,13 @@ EscapeAreaMove (synonym) / EscapeAreaNoSee / EscapeAreaDestroy / EscapeAreaObjec
 EscapeAreaObjectNoSee (EscapeArea.None=0/Destroy=1/DestroyNoSee=2). Occurrence-count dup check +
 prefix audit clean (escapearea shortest first). Actions.cpp portPercent 85→87 (~380/511). Full
 suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 782: transcription push — item-transfer family (+6 & MoveItemCore)
+
+Transcribed the MoveItemCore helper (GSUtils.cpp:646–730: MIC Invalid=-2/Full=-1/NoItem=0/GotItem=1,
+sender actor/container inventory, findItem+removeItem by resref, setflag, familiar target→findPC(1),
+addSlotItem SLOT_ONLYINVENTORY with drop-at-feet fallback + LostItem/GotItem/InventoryFull feedback;
+GetItemContainer bag arm deferred) and wired +6 unchecked handlers: TakePartyItem / TakePartyItemNum /
+TakePartyItemRange / TakePartyItemAll (IE_INV_ITEM.UNDROPPABLE→UNSTEALABLE), GiveItem, GetItem.
+Occurrence-count dup check + prefix audit clean (takepartyitem shortest first). Actions.cpp
+portPercent 87→89 (~386/511). Full suite (3195) + real-data + lint + web green.

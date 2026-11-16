@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 87% (partial) / 91% (partial)
+// Readiness: 89% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -934,6 +934,54 @@ function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	if (wait) sender.setWait(wait);
 	sender.releaseCurrentAction();
 	sender.addActionInFront(runtime.generateAction(tmp));
+}
+
+/** MoveItemCore (GSUtils.cpp:646–730) — MIC Invalid=-2/Full=-1/NoItem=0/GotItem=1; bag/feedback arms deferred; unverified, mechanically translated: */
+function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
+	if (!target) return -2; // MIC.Invalid
+	const map = sender.getCurrentArea();
+	let myinv;
+	let lostitem = false;
+	let gotitem = false;
+	if (sender.Type === ST_ACTOR) {
+		const tmp = asActor(sender);
+		myinv = tmp?.inventory;
+		if (tmp?.InParty) lostitem = true;
+	} else if (sender.Type === ST_CONTAINER) {
+		myinv = sender.inventory;
+	} else {
+		return -2; // MIC.Invalid
+	}
+	if (!myinv) return -2;
+	const slot = myinv.findItem(resref, flags);
+	const item = slot >= 0 ? myinv.removeItem(slot, count) : null;
+	// GetItemContainer (bag) arm deferred
+	if (!item) return 0; // MIC.NoItem
+	item.Flags |= setflag;
+	let targetActor = asActor(target);
+	if (target.Type === ST_ACTOR) {
+		if (targetActor?.getBase(IE.IE_EA) === IE.EA_FAMILIAR) {
+			targetActor = runtime.matching.game?.findPC(1);
+		}
+		myinv = targetActor?.inventory;
+		if (targetActor?.InParty) gotitem = true;
+	} else if (target.Type === ST_CONTAINER) {
+		myinv = target.inventory;
+	} else {
+		myinv = null;
+	}
+	if (lostitem && !gotitem) runtime.displayMsgCentered?.(HCStrings.LostItem);
+	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
+	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
+		map?.addItemToLocation(target.Pos, item); // drop at feet
+		if (gotitem && targetActor?.InParty) {
+			targetActor.verbalConstant?.(runtime.verbalInventoryFull, 1, 0);
+			runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+		}
+		return -1; // MIC.Full
+	}
+	if (gotitem && !lostitem) runtime.displayMsgCentered?.(HCStrings.GotItem);
+	return 1; // MIC.GotItem
 }
 
 export const actionLinksBatch = [
@@ -4723,5 +4771,123 @@ export const actionLinksBatch = [
 			}
 		},
 		AF_BLOCKING,
+	],
+	// TakePartyItem (Actions.cpp:4151–4161) — unverified, mechanically translated:
+	[
+		"takepartyitem",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i--) {
+				const pc = game.getPC(i, false);
+				const res = moveItemCore(
+					pc,
+					sender,
+					action.string0Parameter,
+					IE_INV_ITEM.UNDROPPABLE,
+					IE_INV_ITEM.UNSTEALABLE,
+					0,
+					runtime,
+				);
+				if (res !== 0 /* MIC.NoItem */) return;
+			}
+		},
+		0,
+	],
+	// TakePartyItemNum (Actions.cpp:4163–4176) — unverified, mechanically translated:
+	[
+		"takepartyitemnum",
+		(sender, action, runtime) => {
+			let count = action.int0Parameter;
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i-- && count) {
+				const pc = game.getPC(i, false);
+				const res = moveItemCore(
+					pc,
+					sender,
+					action.string0Parameter,
+					IE_INV_ITEM.UNDROPPABLE,
+					IE_INV_ITEM.UNSTEALABLE,
+					1,
+					runtime,
+				);
+				if (res === 1 /* MIC.GotItem */) {
+					i++;
+					count--;
+				}
+			}
+		},
+		0,
+	],
+	// TakePartyItemRange (Actions.cpp:4178–4188) — unverified, mechanically translated:
+	[
+		"takepartyitemrange",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i--) {
+				const ac = game.getPC(i, false);
+				if (personalDistance(sender, ac) < (runtime.maxOperatingDistance ?? 40)) {
+					while (
+						moveItemCore(
+							ac,
+							sender,
+							action.string0Parameter,
+							IE_INV_ITEM.UNDROPPABLE,
+							IE_INV_ITEM.UNSTEALABLE,
+							0,
+							runtime,
+						) === 1
+					) {}
+				}
+			}
+		},
+		0,
+	],
+	// TakePartyItemAll (Actions.cpp:4190–4198) — unverified, mechanically translated:
+	[
+		"takepartyitemall",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i--) {
+				while (
+					moveItemCore(
+						game.getPC(i, false),
+						sender,
+						action.string0Parameter,
+						IE_INV_ITEM.UNDROPPABLE,
+						IE_INV_ITEM.UNSTEALABLE,
+						0,
+						runtime,
+					) === 1
+				) {}
+			}
+		},
+		0,
+	],
+	// GiveItem (Actions.cpp:4200–4205) — unverified, mechanically translated:
+	[
+		"giveitem",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			moveItemCore(sender, tar, action.string0Parameter, 0, 0, 0, runtime);
+		},
+		0,
+	],
+	// GetItem (Actions.cpp:4141–4148) — unverified, mechanically translated:
+	[
+		"getitem",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			moveItemCore(tar, sender, action.string0Parameter, 0, 0, 0, runtime);
+		},
+		0,
 	],
 ];
