@@ -1656,6 +1656,29 @@ function fx_shroud_of_flame(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_shroud_of_flame2 (IWDOpcodes.cpp) — IWD2 Shroud of Flame (spell-state variant):
+ * color mod, then periodic effsof1/effsof2 spell casts. Unverified, mechanically
+ * translated. */
+function fx_shroud_of_flame2(_owner, target, fx, ctx) {
+	// if the target is dead, this effect ceases to exist
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_FLAMESHROUD)) return FX_RESULT.APPLIED;
+	target.extstateSet(IE.EXTSTATE_SHROUD); // just for compatibility
+	target.setColorMod(0xff, RGBModifier.ADD, 10, new Color(0xa0, 0, 0, 0));
+	// timing
+	const time = ctx.getGameTime();
+	if (!fx.FirstApply && (fx.Parameter4 === time || time % ctx.roundSec())) return FX_RESULT.APPLIED;
+	fx.Parameter4 = time;
+	// apply resource on owner (actually, this should be a list of triggers)
+	const firedmg = fx.Resource || "effsof1"; // resref_sof1 (IWDOpcodes.cpp:1463)
+	// GetCasterObject() (EffectQueue.h:83)
+	const caster = ctx.getGame()?.getActorByGlobalID?.(fx.CasterID);
+	ctx.applySpell(firedmg, target, caster, fx.Power);
+	ctx.applySpell(fx.Resource2 || "effsof2", target, caster, fx.Power); // resref_sof2
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1775,5 +1798,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("BarbarianRage", wrap(fx_barbarian_rage), 0, 0x440),
 		makeEffectDesc("VitriolicSphere", wrap(fx_vitriolic_sphere), 0, 0x119),
 		makeEffectDesc("ShroudOfFlame", wrap(fx_shroud_of_flame), 0, 0x116),
+		makeEffectDesc("ShroudOfFlame2", wrap(fx_shroud_of_flame2), 0, 0x116),
 	];
 }

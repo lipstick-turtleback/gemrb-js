@@ -1191,3 +1191,15 @@ nearby splash via ApplyDamageNearby and reset it to 0), registered ShroudOfFlame
 
 - nearby splash + Parameter1 reset, and the dead/off-tick/same-tick no-damage branches.
   Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 894: IWD2 Shroud of Flame (spell-state variant)
+
+Ported fx_shroud_of_flame2 (cease on dead/petrified/frozen; gate on SS_FLAMESHROUD; set
+the shroud extended state + a red color mod; on each round boundary cast the fire-damage
+spell — Resource or the default effsof1 — and Resource2 or the default effsof2 on the
+target), registered ShroudOfFlame2 (0x116). Both ShroudOfFlame and ShroudOfFlame2 carry
+the 0x116 annotation in the source; the registry stores descriptors by name and
+effects.ids determines the opcode→handler binding, so both coexist. Dug resref_sof1 =
+"effsof1" / resref_sof2 = "effsof2" (IWDOpcodes.cpp:1463–1464). Sanity-checked the
+first-apply casts, custom resources, dead/already-set/off-tick branches. Unverified.
+Totals: unit 3171/3240/0.
