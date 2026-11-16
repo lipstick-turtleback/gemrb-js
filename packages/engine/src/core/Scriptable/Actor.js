@@ -30,7 +30,7 @@ import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { ITEM_AT } from "../Item.js";
-import { ieStrRef, isStar } from "../ie_types.js";
+import { ieStrRef, isStar, RESREF_SIZE } from "../ie_types.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
@@ -38,6 +38,8 @@ import { RAND } from "../RNG.js";
 import { IE_SPL } from "../Spell.js";
 import {
 	HS_DEPLETE,
+	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_SONG,
 	IE_SPELL_TYPE_PRIEST,
 	LS_ADDXP,
 	LS_LEARN,
@@ -291,6 +293,87 @@ const WEAPON_LEFTHAND = 16;
 const WEAPON_USESTRENGTH = 32;
 const WEAPON_USESTRENGTH_HIT = 128;
 const WEAPON_FINESSE = 256;
+
+/**
+ * ApplyClabEntry (Actor.cpp:531–584) — apply/remove one clab cell: AP_ applies a
+ * spell (or removes its effects), GA_ grants/removes a spell, FA_/FS_ are IWD2
+ * innate/song name strrefs, RA_ removes an ability by id. Unverified, mechanically
+ * translated.
+ */
+function applyClabEntry(actor, res, remove) {
+	const getClabSpellType = (spellRef) => {
+		if (!actor.services.hasFeature?.(GFFlags.HAS_SPELLLIST)) return -1;
+		const gameData = actor.services.gameData;
+		const spl = gameData?.getSpell?.(spellRef, true);
+		if (!spl) return -1;
+		// in iwd2 kits grant a bunch of regular spells as innates, so force their
+		// type; shapes have their own spell type but the spells are marked innate
+		let spellbookMask = 1 << IE_IWD2_SPELL_INNATE;
+		if (spl.SpellType === IE_SPL.SONG) {
+			spellbookMask = 1 << IE_IWD2_SPELL_SONG;
+		}
+		gameData?.freeSpell?.(spl, spellRef, false);
+		return spellbookMask;
+	};
+
+	const clabRef = res.slice(3, 3 + RESREF_SIZE);
+	if (res.startsWith("AP_")) {
+		if (remove) {
+			actor.fxqueue.removeAllEffectsBySource(clabRef);
+		} else {
+			actor.services.applySpell?.(clabRef, actor, actor, 0);
+		}
+	} else if (res.startsWith("GA_")) {
+		if (remove) {
+			actor.spellbook.removeSpell(clabRef);
+		} else {
+			actor.learnSpell(clabRef, LS_MEMO, getClabSpellType(clabRef));
+		}
+	} else if (res.startsWith("FA_")) {
+		// iwd2 only: innate name strref — learn just to get the feedback string
+		if (remove) {
+			actor.fxqueue.removeAllEffectsBySource(clabRef);
+		} else {
+			actor.learnSpell(clabRef, LS_MEMO | LS_LEARN, 1 << IE_IWD2_SPELL_INNATE);
+			actor.spellbook.removeSpell(clabRef);
+			actor.services.applySpell?.(clabRef, actor, actor, 0);
+		}
+	} else if (res.startsWith("FS_")) {
+		// iwd2 only: song name strref (used by unused kits)
+		if (remove) {
+			actor.fxqueue.removeAllEffectsBySource(clabRef);
+		} else {
+			actor.learnSpell(clabRef, LS_LEARN, 1 << IE_IWD2_SPELL_SONG);
+			actor.spellbook.removeSpell(clabRef);
+			actor.services.applySpell?.(clabRef, actor, actor, 0);
+		}
+	} else if (res.startsWith("RA_")) {
+		// iwd2 only: remove ability
+		const ability = Number.parseInt(res.slice(3), 10) || 0; // atoi
+		actor.spellbook.removeSpellById(ability);
+	}
+}
+
+/**
+ * ApplyClab_internal (Actor.cpp:586–604) — iterate the clab table's level columns
+ * up to maxLevel (minus diff when removing, so unattained levels' non-sticky
+ * permanent effects aren't stripped) and apply/remove each non-star cell.
+ * Unverified, mechanically translated.
+ */
+function applyClabInternal(actor, clab, level, remove, diff) {
+	const table = actor.services.gameData?.loadTable?.(clab);
+	if (!table) return;
+	const row = table.getRowCount();
+	let maxLevel = level;
+	if (remove) maxLevel -= diff;
+	for (let i = 0; i < maxLevel; i++) {
+		for (let j = 0; j < row; j++) {
+			const res = table.queryField(j, i); // not really a variable, just a big buffer
+			if (isStar(res)) continue;
+			applyClabEntry(actor, res, remove);
+		}
+	}
+}
 
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
@@ -2886,9 +2969,10 @@ export class Actor extends Movable {
 	/** ApplyClab (Actor.cpp:814–826) — reviewed against upstream (clab apply/remove). */
 	applyClab(clab, max, remove, diff) {
 		if (clab && !isStar(clab) && max) {
-			// singleclass
-			if (remove !== 2) this.services.applyClabInternal?.(this, clab, max, true, diff);
-			if (remove !== 1) this.services.applyClabInternal?.(this, clab, max, false, 0);
+			// singleclass — ApplyClab (Actor.cpp:814–823) calls the static
+			// ApplyClab_internal directly (the former unwired applyClabInternal seam)
+			if (remove !== 2) applyClabInternal(this, clab, max, true, diff);
+			if (remove !== 1) applyClabInternal(this, clab, max, false, 0);
 		}
 	}
 

@@ -777,3 +777,31 @@ Census correction: DialogHandler.GetLocalActorByGlobalID is already ported as th
 private #getLocalActor (DialogHandler.js:343) — another name-census false positive.
 Next round: port ApplyClab_internal/ApplyClabEntry and wire applyClab to it (the
 remove branch can now use removeAllEffectsBySource). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 868: kit/class clab application wired (ApplyClab)
+
+Ported the highest-value P1 item — kit application was a no-op because the
+applyClabInternal seam was unwired. Marked unverified per the mechanical-copy-only
+directive:
+
+- ApplyClabEntry (Actor.cpp:531–584) + ApplyClab_internal (586–604) as module
+  functions in Actor.js. ApplyClab_internal loads the clab 2DA and iterates level
+  columns up to maxLevel (minus diff when removing, so unattained levels'
+  non-sticky permanent effects aren't stripped), applying/removing each non-star
+  cell. ApplyClabEntry dispatches on the cell prefix: AP_ applies a spell / removes
+  its effects (removeAllEffectsBySource, r867), GA_ grants/removes a spell, FA_/FS_
+  are IWD2 innate/song name strrefs (learn-for-feedback then remove + apply), RA_
+  removes an ability by id (removeSpellById). getClabSpellType forces the IWD2
+  innate/song book mask under HAS_SPELLLIST (IE_SPL.SONG=5 → song mask).
+- applyClab (Actor.cpp:814–823) now calls applyClabInternal directly, replacing the
+  unwired service seam — matching the C++ which calls the static function directly.
+  remove semantics kept: 2 = apply-only, 1 = remove-only, 0 = remove+reapply.
+
+Sanity-checked headlessly: apply (AP_→applySpell, GA_→learnSpell with LS_MEMO and
+mask −1 when HAS_SPELLLIST off), remove (AP_→removeAllEffectsBySource,
+GA_→removeSpell), level iteration, diff truncation on remove, and star/max-0 no-ops.
+Kit/class ability application now actually takes effect.
+
+Pending-queue corrections: the clab item is done; DialogHandler.GetLocalActorByGlobalID
+was already ported as #getLocalActor (r867 finding) and is dropped from the list.
+Totals: unit 3171/3240/0.
