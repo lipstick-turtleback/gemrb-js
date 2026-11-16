@@ -805,3 +805,31 @@ Kit/class ability application now actually takes effect.
 Pending-queue corrections: the clab item is done; DialogHandler.GetLocalActorByGlobalID
 was already ported as #getLocalActor (r867 finding) and is dropped from the list.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 869: IsBlobSaveItem + census re-prioritization
+
+Ported IsBlobSaveItem (Interface.cpp:3888–3893) into GameData.js — true when the
+path's first ".blb" occurrence is its final 4 characters (area-blob save), joining
+the r866 save-file classification helpers. Sanity-checked (ends-with .blb, trailing
+extra chars, double .blb, no-extension, case-sensitivity). Unverified per the
+directive.
+
+The larger value this round is census correction — the r863 P1 list had several
+false leads, now resolved:
+
+- Cure:ImprovedInvisible is COMMENTED OUT (FXOpcodes.cpp:496) — dead, nothing to port.
+- The "BG2-relevant opcodes" P1 item was misclassified: Color:FadeRGB / Overlay2 /
+  Prayer2 / Curse2 are IWD opcodes (IWDOpcodes e8/f2/f4/f5), Overlay / TintScreen are
+  PST (PSTOpcodes c9/c3). Prayer2/Curse2 just alias the already-ported fx_prayer/
+  fx_curse at IWD opcode slots. Reclassified to P2 (IWD/PST coverage, not BG2 parity).
+- DialogHandler.SetVar is already inlined in setSpeaker/setTarget. pcf_level and the
+  pcf_level_* family are IWD2-specific (classesiwd2), low BG2 priority.
+- Actor.ApplyCriticalEffect / WeaponSlotMatchesHand are combat helpers whose callers
+  live in the resolveAttack host seam — the sim combat.js fires onCombatEvent rather
+  than calling them, so porting them needs sim wiring (deferred, not a pure engine port).
+- Interface.GetToken needs a token dictionary with no JS mechanism (GUI feature);
+  CanUseItemType/GetShieldFailure need the slotmatrix + itemtypedata failure column.
+
+Net: the genuinely-missing, clean, BG2-relevant engine-core surface is now quite
+small; what remains is mostly sim-wired combat helpers, IWD2/PST coverage, config
+init, and host seams. Totals: unit 3171/3240/0.

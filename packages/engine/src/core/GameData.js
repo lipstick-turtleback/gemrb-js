@@ -327,6 +327,16 @@ export class GameData {
 	}
 
 	/**
+	 * IsBlobSaveItem (Interface.cpp:3888–3893) — true when the path's first ".blb"
+	 * occurrence is its final 4 characters (an area-blob save). Unverified,
+	 * mechanically translated.
+	 */
+	isBlobSaveItem(path) {
+		const idx = path.indexOf(".blb");
+		return idx !== -1 && idx === path.length - 4;
+	}
+
+	/**
 	 * ReadItemTable (Interface.cpp:3158–3183) — load one random-treasure 2DA into
 	 * RtRows. Row names (or Prefix+NN) key a list of the row's cell resrefs; the
 	 * WeightOdds flag is set when the list length is odd and the first column
