@@ -1122,3 +1122,14 @@ buildIwdOpcodes is not yet wired into the sim (strangler pattern — the sim use
 effect handling), and the only test importing it (batch58-iwdopcodes) does deterministic
 name-based lookups with mocked RNG, so adding an opcode cannot perturb it. Noted as
 pre-existing real-data flakiness to watch. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 888: IWD2 VisualEffect / PersistentUseEffectList
+
+Ported fx_visual_effect_iwd2 (set the overlay by type, bit-oring the matching
+entangle/shieldglobe/grease/web/minor-globe stat; the seveneyes/lath/glath/shield modes
+set the second overlay layer; the bounce modes return NOT_APPLIED; type ≥ 32 is
+NOT_APPLIED) and fx_persistent_use_effect_list (cast the resource spell on the target
+every Parameter1 ticks via a Parameter3 countdown), registered VisualEffectIWD2/
+PersistentUseEffectList (0x413/0x434). Sanity-checked the stat bit-or + overlay, the
+bounce/out-of-range no-ops, the double-overlay modes, and the interval fire/countdown.
+Unverified. Totals: unit 3171/3240/0.

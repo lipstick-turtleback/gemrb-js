@@ -1446,6 +1446,68 @@ function fx_overlay_iwd(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_visual_effect_iwd2 (IWDOpcodes.cpp) — IWD2 visual effect: set the overlay by
+ * type, bit-oring the matching entangle/globe/grease/web stat. Unverified,
+ * mechanically translated. */
+function fx_visual_effect_iwd2(_owner, target, fx) {
+	const type = fx.Parameter2;
+	if (type < 32) {
+		switch (type) {
+			case OV.OV_ENTANGLE:
+				STAT_BIT_OR(target, IE.IE_ENTANGLE, 1);
+				break;
+			case OV.OV_SHIELDGLOBE:
+				STAT_BIT_OR(target, IE.IE_SHIELDGLOBE, 1);
+				break;
+			case OV.OV_GREASE:
+				STAT_BIT_OR(target, IE.IE_GREASE, 1);
+				break;
+			case OV.OV_WEB:
+				STAT_BIT_OR(target, IE.IE_WEB, 1);
+				break;
+			case OV.OV_MINORGLOBE:
+			case OV.OV_GLOBE:
+				STAT_BIT_OR(target, IE.IE_MINORGLOBE, 1);
+				break;
+			case OV.OV_SEVENEYES:
+				target.setOverlay(OV.OV_SEVENEYES2);
+				break;
+			case OV.OV_LATH1:
+				target.setOverlay(OV.OV_LATH2);
+				break;
+			case OV.OV_GLATH1:
+				target.setOverlay(OV.OV_GLATH2);
+				break;
+			case OV.OV_BOUNCE: // TODO: blur
+			case OV.OV_BOUNCE2: // TODO: invisibility
+				// why tf is this an overlay in iwd2?
+				return FX_RESULT.NOT_APPLIED;
+			case OV.OV_FIRESHIELD1:
+				target.setOverlay(OV.OV_FIRESHIELD2);
+				break;
+			case OV.OV_ICESHIELD1:
+				target.setOverlay(OV.OV_ICESHIELD2);
+				break;
+		}
+		// the sanctuary stat is handled in SetOverlay
+		target.setOverlay(type);
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_persistent_use_effect_list (IWDOpcodes.cpp) — cast the resource spell on the
+ * target every Parameter1 ticks. Unverified, mechanically translated. */
+function fx_persistent_use_effect_list(owner, target, fx, ctx) {
+	if (fx.Parameter3) {
+		fx.Parameter3--;
+	} else {
+		ctx.applySpell(fx.Resource, target, owner, fx.Power);
+		fx.Parameter3 = fx.Parameter1;
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1558,5 +1620,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SummonAlly", wrap(fx_summon_ally), 0, 0x42d),
 		makeEffectDesc("SummonEnemy", wrap(fx_summon_enemy), 0, 0x42e),
 		makeEffectDesc("Overlay2", wrap(fx_overlay_iwd), 0, 0xf2),
+		makeEffectDesc("VisualEffectIWD2", wrap(fx_visual_effect_iwd2), 0, 0x413),
+		makeEffectDesc("PersistentUseEffectList", wrap(fx_persistent_use_effect_list), 0, 0x434),
 	];
 }
