@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 79% (partial) / 91% (partial)
+// Readiness: 80% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -6656,5 +6656,33 @@ export const actionLinksBatch = [
 			actor.setWait(action.int1Parameter);
 		},
 		0,
+	],
+	// StaticPalette (Actions.cpp:2104–2112) — unverified, mechanically translated:
+	[
+		"staticpalette",
+		(sender, action) => {
+			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
+			if (!anim) return;
+			anim.setPalette(action.resref0Parameter);
+		},
+		0,
+	],
+	// WaitAnimation (Actions.cpp:2134–2151) — iwd2; unverified, mechanically translated:
+	[
+		"waitanimation",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) return;
+			// HACK: avoid too long waits due to buggy AI evaluation
+			const roundSize = runtime.matching.game?.time?.round_size ?? 0;
+			if (actor.getStance() !== action.int0Parameter || action.int1Parameter > roundSize) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			action.int1Parameter++;
+		},
+		AF_BLOCKING,
 	],
 ];

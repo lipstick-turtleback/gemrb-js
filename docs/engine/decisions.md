@@ -2835,3 +2835,12 @@ spell-effect family (SpellCastEffect/SpellHitEffectPoint/SpellHitEffectSprite) w
 deferred — it needs a GetEffect/ResolveEffect/ApplyEffect seam chain not yet exposed. Real-data
 flake cleared on re-run. Occurrence-count dup check + prefix audit clean. Coverage 498/628 = 79%.
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 818: transcription push — StaticPalette/WaitAnimation (+2); 80% crossed
+
+Transcribed +2 unchecked handlers: StaticPalette (Actions.cpp:2104–2112) —
+getAnimation(objects[1].objectNameVar).setPalette(resref0); WaitAnimation (2134–2151, iwd2) —
+resolve target or sender, release when getStance != int0 or int1 > round_size (the buggy-AI
+long-wait hack), else int1++. Continue / CreateVisualEffectObject were already registered.
+Occurrence-count dup check + prefix audit clean. Coverage 500/628 = 80%. Full suite (3195) +
+real-data + lint + web green.
