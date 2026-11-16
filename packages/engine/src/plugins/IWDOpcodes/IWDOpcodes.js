@@ -1566,6 +1566,52 @@ function fx_barbarian_rage(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** ApplyDamageNearby (IWDOpcodes.cpp:319–341) — apply a damage effect to every other
+ * actor within personal distance 20. Unverified, mechanically translated. */
+function applyDamageNearby(owner, target, fx, damagetype, ctx) {
+	// applyeffectcopy on everyone near us
+	const area = target.getCurrentArea();
+	if (!area) return;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		// not sure if this is needed
+		if (target === victim) continue;
+		if (personalDistance(target, victim) < 20) {
+			const newfx = ctx.createEffectCopy(fx, "Damage", fx.Parameter1, damagetype << 16);
+			newfx.Target = FX_TARGET.PRESET;
+			newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+			newfx.Power = fx.Power;
+			newfx.DiceThrown = fx.DiceThrown;
+			newfx.DiceSides = fx.DiceSides;
+			newfx.Resource = fx.Resource;
+			newfx.SourceRef = fx.SourceRef;
+			ctx.applyEffect(newfx, victim, owner);
+		}
+	}
+}
+
+/** fx_vitriolic_sphere (IWDOpcodes.cpp) — IWD2 Vitriolic Sphere: periodic acid damage
+ * to the target and nearby actors, decrementing the dice charges. Unverified,
+ * mechanically translated. */
+function fx_vitriolic_sphere(owner, target, fx, ctx) {
+	// timing
+	if (ctx.getGameTime() % 6) return FX_RESULT.APPLIED;
+	target.damage(
+		fx.Parameter1,
+		DAMAGE.DAMAGE_ACID,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	fx.DiceThrown -= 2;
+	if ((fx.DiceThrown | 0) < 1) return FX_RESULT.NOT_APPLIED;
+	// also damage people nearby?
+	applyDamageNearby(owner, target, fx, DAMAGE.DAMAGE_ACID, ctx);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1683,5 +1729,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SummonCreature2", wrap(fx_summon_creature2), 0, 0x103),
 		makeEffectDesc("Restoration", wrap(fx_restoration), 0, 0x447),
 		makeEffectDesc("BarbarianRage", wrap(fx_barbarian_rage), 0, 0x440),
+		makeEffectDesc("VitriolicSphere", wrap(fx_vitriolic_sphere), 0, 0x119),
 	];
 }

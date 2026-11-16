@@ -1168,3 +1168,14 @@ ApplyDamageNearby (IWDOpcodes.cpp:319) iterates the area's actors and applies a 
 effect (fx_damage_opcode_ref, Parameter1, damagetype<<16, FX_TARGET_PRESET, copying
 Power/dice/Resource/SourceRef) to every other actor within personal distance 20.
 FatigueRef = "FATIGUE" (IWDOpcodes.cpp:2903). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 892: IWD2 Vitriolic Sphere + ApplyDamageNearby helper
+
+Ported the ApplyDamageNearby helper (IWDOpcodes.cpp:319 — apply a Damage effect,
+Parameter1 / damagetype<<16 / FX_TARGET_PRESET / INSTANT_PERMANENT, copying
+Power/dice/Resource/SourceRef, to every other actor within personal distance 20) and
+fx_vitriolic_sphere (on each 6-tick boundary deal acid damage to the target, decrement
+DiceThrown by 2, end when it drops below 1, otherwise splash nearby via the helper),
+registered VitriolicSphere (0x119). Sanity-checked the tick damage/charge decrement/
+nearby-only targeting, the off-tick no-op, and the last-charge expiry. Unverified.
+Totals: unit 3171/3240/0.
