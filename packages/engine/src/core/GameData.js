@@ -20,6 +20,7 @@
 // waves); this slice is the data + rules core.
 
 import { IE } from "../includes/ie_stats.js";
+import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
@@ -113,6 +114,7 @@ export class GameData {
 		this.SpellCache = new RCCache();
 		this.EffectCache = new Map();
 		this.tables = new Map();
+		this.lists = new Map(); // GetListFrom2DA cache (Interface.h:295 `lists`)
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
@@ -203,6 +205,44 @@ export class GameData {
 	}
 
 	/**
+	 * GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4128–4150) — column 0
+	 * of a 2DA as an unsigned-dword list, cached by table name (the Interface
+	 * `lists` StringMap, Interface.h:295). A missing table yields an empty list,
+	 * which is cached like any other. Unverified, mechanically translated.
+	 */
+	getListFrom2DA(resref) {
+		if (this.lists.has(resref)) return this.lists.get(resref);
+		const ret = [];
+		const tab = this.loadTable(resref);
+		if (tab) {
+			const count = tab.getRowCount();
+			for (let i = 0; i < count; i++) {
+				ret.push(tab.queryFieldUnsigned(i, 0));
+			}
+		}
+		this.lists.set(resref, ret);
+		return ret;
+	}
+
+	/**
+	 * GetAnimationFPS (Interface.cpp:4240–4252) — animfps.2da row-name lookup with
+	 * a case-insensitive ResRef compare; missing table or row → ANI_DEFAULT_FRAMERATE.
+	 * The upstream function-local static row count is just the cached table's
+	 * getRowCount. Unverified, mechanically translated.
+	 */
+	getAnimationFPS(anim) {
+		const animFPS = this.loadTable("animfps", true);
+		if (!animFPS) return ANI_DEFAULT_FRAMERATE;
+		const rows = animFPS.getRowCount();
+		const ref = String(anim).toLowerCase();
+		for (let i = 0; i < rows; i++) {
+			if (ref !== animFPS.getRowName(i).toLowerCase()) continue;
+			return animFPS.queryFieldUnsigned(i, 0);
+		}
+		return ANI_DEFAULT_FRAMERATE;
+	}
+
+	/**
 	 * ReadAbilityTable (Interface.cpp:140–163) — a 2DA into a column-major
 	 * ieWordSigned array, with the row-name offset hack for tables whose first
 	 * row is not labelled 0.
@@ -286,6 +326,42 @@ export class GameData {
 		if (column < 0 || column > 2) return -9999;
 		const max = this.svc().getMaximumAbility();
 		return this.getAbilityTables().dexmod[column * (max + 1) + value];
+	}
+
+	/**
+	 * ResolveStatBonus (Interface.cpp:4177–4212) — an arbitrary stat bonus from a
+	 * master table whose row names are subtable names and whose columns give the
+	 * stat (0), check column (1) and read column (2). Each subtable maps a stat
+	 * value to a bonus; checkcol -1 selects by row name, else FindTableValue.
+	 * flags&1 keeps the caller-supplied value, otherwise the actor's safe stat is
+	 * re-read per row. npos is -1 here. Unverified, mechanically translated.
+	 */
+	resolveStatBonus(actor, tableName, flags = 0, value = 0) {
+		const mtm = this.loadTable(tableName, true);
+		if (!mtm) return 0;
+		const count = mtm.getRowCount();
+		if (count < 1) return 0;
+		let ret = 0;
+		// C++ mutates its by-value `value` param per row; a local keeps that law
+		// without a parameter assignment.
+		let val = value;
+		for (let i = 0; i < count; i++) {
+			const subTableName = mtm.getRowName(i);
+			const checkcol = mtm.queryFieldSigned(i, 1);
+			const readcol = mtm.queryFieldUnsigned(i, 2);
+			const stat = translateStat(mtm.queryField(i, 0));
+			if (!(flags & 1)) {
+				val = actor.getSafeStat(stat);
+			}
+			const tm = this.loadTable(subTableName);
+			if (!tm) continue;
+			const row =
+				checkcol === -1 ? tm.getRowIndex(String(val)) : tm.findTableValue(checkcol, val, 0);
+			if (row !== -1) {
+				ret += tm.queryFieldSigned(row, readcol);
+			}
+		}
+		return ret;
 	}
 
 	/** GetConstitutionBonus (Interface.cpp:3996–4011) — normal/warrior/min/regen. */

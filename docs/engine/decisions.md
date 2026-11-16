@@ -3372,3 +3372,42 @@ deferral is obsolete: Actor.getActiveClass/getClassMask are already ported.
 All new code is marked unverified per the owner directive above. The only test
 edit is the objectLinks count pin (138→139) that the new `marked` alias
 legitimately invalidates. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 860: Interface table helpers (GameData.js)
+
+Census finding (dig-once): with the four GameScript dispatch tables complete
+(r859), a function-level census of the remaining `partial` core files shows the
+engine behavior is already almost fully transcribed. Spellbook.cpp, GameData.cpp
+and CharAnimations.cpp differ from their JS counterparts only by debug `dump`
+methods; the small Scriptable files (InfoPoint/Highlightable/Container/Door/
+Movable), TileMap, TileProps, TraversabilityCache, Video and FogRenderer are
+"complete on the engine side" — their residual percent is host rendering/video
+seams (rule 5) or deferred perf optimizations, not missing mechanical code. The
+genuine remaining behavioral gaps are concentrated in Interface.cpp.
+
+Ported three previously-unported Interface.cpp helpers into GameData.js (the
+documented distributed home for Interface table helpers), all marked unverified
+per the mechanical-copy-only directive:
+
+- GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4128–4150): column 0 of
+  a 2DA as an unsigned-dword list, cached by table name. The Interface `lists`
+  StringMap (Interface.h:295) becomes GameData.lists (a Map); a missing table
+  yields and caches an empty list. Consumed upstream by FX projectile/random
+  lists (FXOpcodes.cpp:4546/7508/8413, IWDOpcodes.cpp:2525).
+- ResolveStatBonus (Interface.cpp:4177–4212): master table of subtable names +
+  stat/check/read columns; each subtable maps a stat value to a bonus, summed.
+  checkcol -1 selects by row name else FindTableValue; flags&1 keeps the caller
+  value, otherwise Actor.GetSafeStat is re-read per row (the C++ by-value param
+  mutation is kept via a local). Uses the already-ported translateStat and table
+  accessors; npos is -1. Gives the Actor luck-mod (Actor.cpp:3209) and FX dstable
+  (FXOpcodes) `resolveStatBonus` service seams an implementation to wire.
+- GetAnimationFPS (Interface.cpp:4240–4252): animfps.2da row-name lookup with a
+  case-insensitive ResRef compare; missing table/row → ANI_DEFAULT_FRAMERATE
+  (imported from Animation.js; no import cycle). The upstream function-local
+  static row count is just the cached table's getRowCount.
+
+Still unported in Interface.cpp (recorded for later rounds): CanUseItemType
+feedback path, GetRumour (needs the DialogMgr importer), ReadItem/SanitizeItem/
+ResolveRandomItem, pause/autopause. No new tests (deferred); the only lint change
+was avoiding a parameter assignment in ResolveStatBonus. Totals: unit
+3171/3240/0 (3240 with GRB_TEST_DATA).
