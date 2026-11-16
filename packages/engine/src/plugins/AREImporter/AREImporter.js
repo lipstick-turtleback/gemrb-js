@@ -6,3 +6,53 @@
 // Priority: wave 1; target packages/core/src/formats/are.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+//
+// The byte-level decode lives in @grb/core parseAre/parseAreEntities; this module mounts
+// the parsed record onto a faithful engine Map, mirroring AREImporter.cpp GetMap and
+// Game::LoadArea's actor placement. Unverified, mechanically translated. Actor CREs are
+// resolved through GameData (the CREImporter); position/orientation come from the ARE
+// actor stub, not the CRE.
+
+import { AreaMap } from "../../core/Map.js";
+
+/**
+ * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
+ * `{ name, header, entities }`. Actors are resolved via gameData.getCreature and placed
+ * at their ARE stub position/orientation. tileMap/searchMap may be null until the WED
+ * boot step (fog/searchmap degrade gracefully).
+ */
+export function importArea(record, deps = {}) {
+	if (!record) return null;
+	const { name, header, entities } = record;
+	const { gameData, game, tileMap = null, searchMap = null, hasFeature } = deps;
+	const map = new AreaMap(name, tileMap, {
+		area: header,
+		areaEntities: entities,
+		searchMap,
+		gameData,
+		game,
+		hasFeature,
+		AreaType: header.areaType ?? 0,
+	});
+
+	// ARE-placed actors (AREImporter.cpp GetActor; Game::LoadArea). Embedded-CRE and
+	// schedule/difficulty filtering are later boot steps; load every stub's CRE now.
+	for (const ent of entities.actors ?? []) {
+		if (!ent.creResRef) continue;
+		const actor = gameData?.getCreature?.(ent.creResRef);
+		if (!actor) continue;
+		actor.creResRef = ent.creResRef;
+		actor.setPos(ent.pos);
+		actor.setOrientation(ent.orientation, false);
+		actor.HomeLocation = { x: ent.pos.x, y: ent.pos.y };
+		if (ent.dialog) actor.DialogResRef = ent.dialog;
+		map.addActor(actor, false);
+	}
+
+	// Entrances (AddEntranceToMap).
+	for (const e of entities.entrances ?? []) {
+		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+	}
+	return map;
+}

@@ -265,3 +265,18 @@ from the ARE entity (Game::LoadArea), not the CRE. Verified vs the demo disc: IM
 engine Actor (STR 12, DEX 10, HP 6/6, EA 128, animId 0x6310). Pinned by boot.test.js
 (mock + real). Next: Game/Map boot (load starting area + place these actors), then render.
 Totals: unit 3177/3247/0 (3247 with GRB_TEST_DATA).
+
+## 2026-11-16 — boot wiring: Game/Map boot (load a real area + place actors)
+
+AREImporter.js was an 8-line stub; added `importArea(record)` mounting a parsed ARE onto
+a faithful engine `AreaMap` (area header via services.area/areaEntities; ARE-placed actors
+resolved through GameData.getCreature and placed at their stub pos/orientation with
+HomeLocation/dialog; entrances via AddEntranceToMap). Wired as the Game `services.loadMap`
+seam; boot.js `cache.prefetchArea` pre-fetches the ARE + every actor CRE so importArea stays
+sync (the async-file/sync-engine bridge again). Byte decode stays in core
+parseAre/parseAreEntities. Doors/containers/info-point machinery, area animations, and the
+WED tilemap/searchmap are the next boot steps (tileMap=null degrades fog/searchmap
+gracefully). Verified vs the demo disc: **AR0601 → AreaMap with 9 actors placed** (matches
+the real-disc ARE entity count), 1 entrance. Pinned by boot.test.js (mock + real). The
+engine now boots a real area headlessly; next is the browser host + rendering. Totals:
+unit 3178/3249/0 (3249 with GRB_TEST_DATA).

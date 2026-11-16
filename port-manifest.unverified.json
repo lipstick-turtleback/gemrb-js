@@ -157,8 +157,8 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/are.js",
-			"round": 372,
-			"notes": "Read, preserve and write the raw explored mask, with runtime clipping to WED dimensions.",
+			"round": 910,
+			"notes": "Read, preserve and write the raw explored mask, with runtime clipping to WED dimensions. r910 boot wiring: AREImporter.js was an 8-line stub; added importArea(record)->engine AreaMap (area header + ARE-placed actors via GameData.getCreature at stub pos/orientation + entrances), wired as Game services.loadMap; boot.js cache.prefetchArea pre-fetches ARE + actor CREs. Byte decode stays in core parseAre/parseAreEntities. Doors/containers/info-points/animations/WED tilemap+searchmap pending. Verified vs demo AR0601 (9 actors placed).",
 			"tests": ["packages/core/test/are-writer.test.js"],
 			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
 			"portPercent": 100

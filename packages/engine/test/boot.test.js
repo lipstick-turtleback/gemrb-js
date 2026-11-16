@@ -10,8 +10,10 @@ import {
 	createResourceCache,
 } from "../src/boot.js";
 import { Item } from "../src/core/Item.js";
+import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 
@@ -146,6 +148,33 @@ test("importCreature maps parsed CRE onto an engine Actor (base stats)", () => {
 	assert.equal(importCreature(null), null);
 });
 
+test("importArea mounts a parsed ARE onto an AreaMap with placed actors", () => {
+	const actor = importCreature({
+		strength: 10,
+		hp: 5,
+		maxHp: 5,
+		ea: 128,
+		animId: 0x6000,
+		scripts: [],
+	});
+	const gameData = { getCreature: (ref) => (ref === "CRE1" ? actor : null) };
+	const record = {
+		name: "ARTEST",
+		header: { areaType: 0, name: "ARTEST" },
+		entities: {
+			actors: [{ creResRef: "CRE1", pos: { x: 100, y: 200 }, orientation: 0, dialog: "" }],
+			entrances: [{ name: "Exit", pos: { x: 10, y: 20 }, face: 0 }],
+		},
+	};
+	const map = importArea(record, { gameData });
+	assert.ok(map instanceof AreaMap);
+	assert.equal(map.actors.length, 1);
+	assert.equal(map.actors[0].Pos.x, 100);
+	assert.equal(map.actors[0].Pos.y, 200);
+	assert.equal(map.entrances.length, 1);
+	assert.equal(importArea(null), null);
+});
+
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
@@ -174,4 +203,26 @@ test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	const imoen = eng.gameData.getCreature("IMOEN");
 	assert.ok(imoen instanceof Actor, "getCreature returns an engine Actor");
 	assert.ok(imoen.BaseStats[IE.IE_STR] > 0, "CRE ability stats imported");
+});
+
+test("bootEngine loads a real area with actors (AR0601)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await eng.cache.prefetchArea("AR0601");
+	const map = eng.game.getMap("AR0601");
+	assert.ok(map instanceof AreaMap, "getMap returns an AreaMap");
+	assert.equal(map.actors.length, 9, "AR0601 has 9 ARE-placed actors");
+	assert.ok(
+		map.actors.every((a) => a instanceof Actor),
+		"all are engine Actors",
+	);
 });

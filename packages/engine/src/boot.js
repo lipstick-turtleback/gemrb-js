@@ -14,6 +14,8 @@ import {
 	extToType,
 	mainLogger,
 	parse2da,
+	parseAre,
+	parseAreEntities,
 	parseCre,
 	parseEff,
 	parseItm,
@@ -22,6 +24,7 @@ import {
 } from "@grb/core";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 
@@ -35,6 +38,7 @@ const upper = (ref) => String(ref ?? "").toUpperCase();
 export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 	const tables = new Map();
 	const parsed = new Map(); // `${type}:${REF}` -> parsed object | null
+	const areas = new Map(); // REF -> { name, header, entities } | null
 	const type2da = extToType("2da");
 
 	async function prefetchTable(ref) {
@@ -67,10 +71,36 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 
 	const objParser = (fn) => (bytes, name) => fn({ bytes, name });
 
+	async function prefetchArea(ref) {
+		const key = upper(ref);
+		if (areas.has(key)) return areas.get(key);
+		let record = null;
+		try {
+			const bytes = await scheduler.getBytes(key, extToType("are"));
+			if (bytes) {
+				const header = parseAre({ name: key, bytes });
+				const entities = parseAreEntities(bytes, header);
+				// Pre-fetch every ARE-placed actor's CRE so importArea stays sync.
+				await Promise.all(
+					(entities.actors ?? []).map((e) =>
+						e.creResRef ? prefetchParsed(e.creResRef, "cre", objParser(parseCre)) : null,
+					),
+				);
+				record = { name: key, header, entities };
+			}
+		} catch (err) {
+			logger.warning("Boot", "area {} could not be loaded: {}", key, err?.message ?? err);
+		}
+		areas.set(key, record);
+		return record;
+	}
+
 	return {
 		scheduler,
 		prefetchTable,
 		peekTable: (ref) => tables.get(upper(ref)) ?? null,
+		prefetchArea,
+		peekArea: (ref) => areas.get(upper(ref)) ?? null,
 		prefetchItem: (ref) => prefetchParsed(ref, "itm", objParser(parseItm)),
 		peekItem: (ref) => parsed.get(`itm:${upper(ref)}`) ?? null,
 		prefetchSpell: (ref) => prefetchParsed(ref, "spl", objParser(parseSpl)),
@@ -170,7 +200,13 @@ export async function bootEngine({
 	await cache.prefetchTables(BOOT_TABLES);
 
 	const gameData = new GameData(createGameDataServices(cache, { hasFeature }));
-	const game = new Game({ gameData, hasFeature: hasFeature ?? (() => false) });
+	const hf = hasFeature ?? (() => false);
+	// GetMap -> services.loadMap builds the engine Map from the pre-fetched ARE record.
+	const game = new Game({
+		gameData,
+		hasFeature: hf,
+		loadMap: (name) => importArea(cache.peekArea(name), { gameData, game, hasFeature: hf }),
+	});
 
 	return {
 		scheduler,
