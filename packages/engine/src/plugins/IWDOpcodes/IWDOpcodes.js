@@ -1092,6 +1092,36 @@ function fx_disguise(_owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_prayer (IWDOpcodes.cpp:614–634) — IWD2 Prayer2: ±1 to hit and all saves,
+ * good/bad prayer extended state. Unverified, mechanically translated. */
+function fx_prayer(_owner, target, fx, ctx) {
+	let value;
+	if (fx.Parameter2) {
+		if (target.setSpellState(OpcodeParams.SS_BADPRAYER)) return FX_RESULT.NOT_APPLIED;
+		target.extstateSet(IE.EXTSTATE_PRAYER_BAD);
+		value = -1;
+	} else {
+		if (target.setSpellState(OpcodeParams.SS_GOODPRAYER)) return FX_RESULT.NOT_APPLIED;
+		target.extstateSet(IE.EXTSTATE_PRAYER);
+		value = 1;
+	}
+	target.ToHit.HandleFxBonus(value, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	// bonus to all saves
+	handleSaveBoni(target, value, fx.TimingMode, ctx);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_curse (IWDOpcodes.cpp:636–646) — IWD2 Curse2: −1 to hit and all saves,
+ * bad-prayer extended state. Unverified, mechanically translated. */
+function fx_curse(_owner, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_BADPRAYER)) return FX_RESULT.NOT_APPLIED;
+	target.extstateSet(IE.EXTSTATE_PRAYER_BAD);
+	target.ToHit.HandleFxBonus(-1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	// bonus to all saves
+	handleSaveBoni(target, -1, fx.TimingMode, ctx);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1184,5 +1214,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("MissileDamageReduction", wrap(fx_missile_damage_reduction), 0, 0x443),
 		makeEffectDesc("Blink", wrap(fx_blink), 0, 0x433),
 		makeEffectDesc("Disguise", wrap(fx_disguise), 0, 0x437),
+		makeEffectDesc("Prayer2", wrap(fx_prayer), 0, 0xf4),
+		makeEffectDesc("Curse2", wrap(fx_curse), 0, 0xf5),
 	];
 }

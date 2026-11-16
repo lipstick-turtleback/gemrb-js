@@ -1024,3 +1024,13 @@ Census correction: fx_slippery_mind / SlipperyMind was ALREADY ported — a dupl
 declaration was caught at load and removed. The IWD2 opcode name-diff tail keeps
 over-counting already-ported handlers; each candidate must be checked against the
 existing registrations before porting. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 879: IWD2 Prayer2/Curse2
+
+Ported fx_prayer / fx_curse (IWDOpcodes.cpp:614–646), registered Prayer2/Curse2
+(0xf4/0xf5), marked unverified. Same pattern as the already-ported fx_recitation:
+gate on setSpellState(SS_GOODPRAYER/SS_BADPRAYER), set the good/bad-prayer extended
+state (extstateSet), then ±1 to hit (ToHit.HandleFxBonus, signed int) and ±1 to all
+saves (handleSaveBoni). Prayer2 picks the sign from Parameter2; Curse2 is always the
+bad −1 variant. Sanity-checked good/bad/already-set for both. Totals: unit
+3171/3240/0.
