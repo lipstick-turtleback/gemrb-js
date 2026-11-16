@@ -2866,3 +2866,13 @@ FT_MISC=32 (Interface.h:249), XP_PICKPOCKET=3 (Scriptable.h:101), Verbal PickedP
 InventoryFull=110. hasFeedback/displayRollStringName/goldResRef kept as runtime seams.
 Occurrence-count dup check + prefix audit clean. Coverage 502/628 = 80%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 821: transcription push — TakeItemList family (+3)
+
+Transcribed +3 unchecked handlers (gemrb extensions): TakeItemList (Actions.cpp:4792–4807) —
+loadTable(resref0), getRowCount loop, moveItemCore(tar→sender, UNSTEALABLE); TakeItemListParty
+(4809–4824) — same but across every getPC; TakeItemListPartyNum (4826–4853) — counts MIC.GotItem
+(retry same PC via j++), stops at count, and when count==1 grants the table's queryDefault item to
+the sender via the createitem handler. MoveToOffset was already registered. Occurrence-count dup
+check + prefix audit clean (takeitemlist before takeitemlistparty before takeitemlistpartynum).
+Coverage 505/628 = 80%. Full suite (3195) + real-data + lint + web green.

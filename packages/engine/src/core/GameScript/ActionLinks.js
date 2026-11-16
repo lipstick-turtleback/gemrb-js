@@ -6842,4 +6842,80 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
+	// TakeItemList (Actions.cpp:4792–4807) — gemrb extension; unverified, mechanically translated:
+	[
+		"takeitemlist",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar || tar.Type !== ST_ACTOR) return;
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const tab = gameData?.loadTable(action.resref0Parameter);
+			if (!tab) return;
+			const rows = tab.getRowCount();
+			for (let i = 0; i < rows; ++i) {
+				moveItemCore(tar, sender, tab.queryField(i, 0), 0, IE_INV_ITEM.UNSTEALABLE, 0, runtime);
+			}
+		},
+		0,
+	],
+	// TakeItemListParty (Actions.cpp:4809–4824) — unverified, mechanically translated:
+	[
+		"takeitemlistparty",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const tab = gameData?.loadTable(action.resref0Parameter);
+			if (!tab) return;
+			const game = runtime.matching.game;
+			const rows = tab.getRowCount();
+			for (let i = 0; i < rows; ++i) {
+				let j = game.getPartySize(false);
+				while (j--) {
+					const tar = game.getPC(j, false);
+					moveItemCore(tar, sender, tab.queryField(i, 0), 0, IE_INV_ITEM.UNSTEALABLE, 0, runtime);
+				}
+			}
+		},
+		0,
+	],
+	// TakeItemListPartyNum (Actions.cpp:4826–4853) — unverified, mechanically translated:
+	[
+		"takeitemlistpartynum",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const tab = gameData?.loadTable(action.resref0Parameter);
+			if (!tab) return;
+			const game = runtime.matching.game;
+			const rows = tab.getRowCount();
+			let count = action.int0Parameter;
+			for (let i = 0; i < rows; ++i) {
+				let j = game.getPartySize(false);
+				while (j--) {
+					const tar = game.getPC(j, false);
+					const res = moveItemCore(
+						tar,
+						sender,
+						tab.queryField(i, 0),
+						0,
+						IE_INV_ITEM.UNSTEALABLE,
+						0,
+						runtime,
+					);
+					if (res === 1 /* MIC.GotItem */) {
+						j++;
+						count--;
+					}
+					if (!count) break;
+				}
+			}
+			if (count === 1) {
+				// grant the default table item to the Sender in regular games
+				lookupActionHandler("createitem")?.(
+					sender,
+					{ ...action, resref0Parameter: tab.queryDefault() },
+					runtime,
+				);
+			}
+		},
+		0,
+	],
 ];
