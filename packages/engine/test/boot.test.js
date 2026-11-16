@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { composeAreaView } from "@grb/core";
 import {
 	BOOT_TABLES,
 	bootEngine,
@@ -224,5 +225,13 @@ test("bootEngine loads a real area with actors (AR0601)", {
 	assert.ok(
 		map.actors.every((a) => a instanceof Actor),
 		"all are engine Actors",
+	);
+	// Render path: the area floor composes to an RGBA canvas the video proxy can blit.
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0601", logger: quiet });
+	assert.ok(area.canvas.width > 0 && area.canvas.height > 0, "floor canvas has dimensions");
+	assert.equal(
+		area.canvas.data.length,
+		area.canvas.width * area.canvas.height * 4,
+		"floor is a full RGBA buffer",
 	);
 });

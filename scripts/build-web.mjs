@@ -42,6 +42,21 @@ export function webOptions({ dev = false } = {}) {
 	};
 }
 
+// The boot host (docs/engine/boot-plan.md): a minimal engine-driven host, no Preact/scss.
+const GAME = join(ROOT, "apps", "game");
+/** @param {{ dev?: boolean }} [opts] */
+export function gameOptions({ dev = false } = {}) {
+	return {
+		entryPoints: [join(GAME, "main.js")],
+		bundle: true,
+		format: "esm",
+		sourcemap: true,
+		outdir: join(GAME, "dist"),
+		target: "es2022",
+		define: { __GRB_DEV__: dev ? "true" : "false" },
+	};
+}
+
 // CLI mode only when executed directly (dev-web.js imports this module).
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
 	const watch = process.argv.includes("--watch");
@@ -49,8 +64,11 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
 	if (watch) {
 		const ctx = await esbuild.context(webOptions({ dev }));
 		await ctx.watch();
-		console.log("grb web build: watching");
+		const gctx = await esbuild.context(gameOptions({ dev }));
+		await gctx.watch();
+		console.log("grb web build: watching (web + game)");
 	} else {
 		await esbuild.build(webOptions({ dev }));
+		await esbuild.build(gameOptions({ dev }));
 	}
 }

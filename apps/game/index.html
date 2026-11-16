@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- GemRB.js boot host (docs/engine/boot-plan.md): mount a real game folder, boot the
+     ported engine, load the starting area, and draw it. Movies skipped; sound is a no-op
+     proxy for now. SPDX-License-Identifier: GPL-2.0-or-later -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>GemRB.js — boot</title>
+		<style>
+			:root { color-scheme: dark; }
+			body { margin: 0; background: #101014; color: #d8d8e0; font: 14px/1.4 system-ui, sans-serif; }
+			header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #181820; border-bottom: 1px solid #2a2a34; }
+			header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+			button { background: #2c2c3a; color: #e8e8f0; border: 1px solid #3a3a4a; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+			button:hover { background: #34344a; }
+			#status { margin-left: auto; color: #9a9ab0; font-size: 13px; white-space: pre; }
+			#stage { position: relative; overflow: auto; height: calc(100vh - 49px); }
+			#view { display: block; image-rendering: pixelated; }
+			#empty { position: absolute; inset: 0; display: grid; place-items: center; color: #6a6a80; text-align: center; padding: 24px; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>GemRB.js</h1>
+			<button id="pick" type="button">Open game folder…</button>
+			<span id="status">idle</span>
+		</header>
+		<div id="stage">
+			<canvas id="view" width="640" height="480"></canvas>
+			<div id="empty">
+				<div>
+					Pick your Baldur's Gate II game folder (or load <code>?game=&lt;url&gt;</code>).<br />
+					The engine boots, loads the starting area, and draws it here.
+				</div>
+			</div>
+		</div>
+		<script type="module" src="./dist/main.js"></script>
+	</body>
+</html>

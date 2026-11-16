@@ -280,3 +280,19 @@ gracefully). Verified vs the demo disc: **AR0601 → AreaMap with 9 actors place
 the real-disc ARE entity count), 1 entrance. Pinned by boot.test.js (mock + real). The
 engine now boots a real area headlessly; next is the browser host + rendering. Totals:
 unit 3178/3249/0 (3249 with GRB_TEST_DATA).
+
+## 2026-11-16 — boot host: new browser host (apps/game) boots + draws a real area
+
+Stood up the new engine-driven browser host `apps/game` (the old apps/web is kept until
+this host reaches parity, then archived per the owner pivot). index.html + main.js: mount
+a game folder (File System Access `showDirectoryPicker` → WebFilesystem, or `?game=<url>`
+→ HttpFilesystem), `bootEngine` with the platform proxies (video/input/time + a **no-op
+audio proxy** keeping the seam for later), load the starting area (`?area=`, default
+AR0601) via cache.prefetchArea + game.getMap, then draw the area floor (core
+composeAreaView ARE→WED→TIS RGBA canvas) through the **video proxy blit**, with actor
+position markers until BAM sprites are wired. Added gameOptions() to build-web.mjs (builds
+both hosts) and a `/boot` route + watch to dev-web.js. Verified: the dev server serves
+/boot (200) + the bundle; headless boot+render gives AR0601 floor **2560×1920** RGBA +
+searchmap + 9 actors. Pinned the render path in boot.test.js (real-disc). Movies skipped;
+sound no-op. Next: actor BAM sprites, input→game-control, the tick/present loop, then
+archive apps/web. Totals: unit 3178/3249/0 (3249 with GRB_TEST_DATA).

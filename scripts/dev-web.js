@@ -14,10 +14,11 @@ import http from "node:http";
 import { extname, join, resolve } from "node:path";
 
 import esbuild from "esbuild";
-import { webOptions } from "./build-web.mjs";
+import { gameOptions, webOptions } from "./build-web.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WEB = join(ROOT, "apps", "web");
+const GAME_HOST = join(ROOT, "apps", "game");
 const port = Number(process.argv[2] ?? 8080);
 const GAME = process.env.GRB_DEV_GAME ? resolve(process.env.GRB_DEV_GAME) : null;
 
@@ -42,6 +43,8 @@ const ctx = await esbuild.context({
 	],
 });
 await ctx.watch(); // keeps dist/main.js up to date
+const gameCtx = await esbuild.context(gameOptions({ dev: true }));
+await gameCtx.watch(); // keeps apps/game/dist/main.js up to date (boot host)
 
 const MIME = {
 	".html": "text/html; charset=utf-8",
@@ -172,6 +175,19 @@ const server = http.createServer((req, res) => {
 			await sendFile(res, abs, req.method);
 			return;
 		}
+		if (url.pathname === "/boot" || url.pathname.startsWith("/boot/")) {
+			const rel =
+				url.pathname === "/boot" || url.pathname === "/boot/"
+					? "index.html"
+					: url.pathname.slice("/boot/".length);
+			const abs = await resolveCase(GAME_HOST, rel, { cache: false });
+			if (!abs) {
+				res.writeHead(404).end();
+				return;
+			}
+			await sendFile(res, abs, req.method);
+			return;
+		}
 		const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
 		const abs = await resolveCase(WEB, rel, { cache: false });
 		if (!abs) {
@@ -189,10 +205,12 @@ const server = http.createServer((req, res) => {
 await new Promise((done) => server.listen(port, "127.0.0.1", done));
 
 console.log(`GemRB.js web host: http://127.0.0.1:${port}/ (watch)`);
+console.log(`GemRB.js boot host: http://127.0.0.1:${port}/boot (engine boot + render)`);
 if (GAME) console.log(`game mount: /game/** ← ${GAME}`);
 
 process.on("SIGINT", () => {
 	server.close();
 	ctx.dispose();
+	gameCtx.dispose();
 	process.exit(0);
 });
