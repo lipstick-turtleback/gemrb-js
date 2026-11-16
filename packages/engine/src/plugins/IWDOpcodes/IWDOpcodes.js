@@ -1040,6 +1040,58 @@ function fx_heroic_inspiration(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_blink (IWDOpcodes.cpp:433) — pulsating translucence (like invisibility),
+ * mage spell failure + etherealness, blink/emptybody icon. Unverified, mechanically
+ * translated. */
+function fx_blink(_owner, target, fx) {
+	if (target.setSpellState(OpcodeParams.SS_BLINK)) return FX_RESULT.APPLIED;
+	// pulsating translucence (like with invisibility)
+	let trans = fx.Parameter4;
+	if (fx.Parameter3) {
+		if (trans >= 240) fx.Parameter3 = 0;
+		else trans += 16;
+	} else {
+		if (trans <= 32) fx.Parameter3 = 1;
+		else trans -= 16;
+	}
+	fx.Parameter4 = trans;
+	STAT_SET(target, IE.IE_TRANSLUCENT, trans);
+	STAT_ADD(target, IE.IE_SPELLFAILUREMAGE, 20);
+	STAT_ADD(target, IE.IE_ETHEREALNESS, 50); // how likely are people to miss us?
+	if (fx.Parameter2) {
+		target.addPortraitIcon(PI.EMPTYBODY);
+		return FX_RESULT.APPLIED;
+	}
+	// how likely are we to miss others? Combined in the same stat
+	STAT_ADD(target, IE.IE_ETHEREALNESS, 20 << 8);
+	target.addPortraitIcon(PI.BLINK);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_disguise (IWDOpcodes.cpp:437) — set/restore the avatar animation id.
+ * Unverified, mechanically translated. */
+function fx_disguise(_owner, target, fx) {
+	if (fx.Parameter1) {
+		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+			BASE_SET(target, IE.IE_ANIMATION_ID, fx.Parameter1);
+		} else {
+			STAT_SET(target, IE.IE_ANIMATION_ID, fx.Parameter1);
+		}
+		return FX_RESULT.PERMANENT;
+	}
+	const anim = target.getBase(IE.IE_ANIMATION_ID); // BASE_GET
+	if (anim >= 0x6000 && anim <= 0x6fff) {
+		STAT_SET(target, IE.IE_ANIMATION_ID, anim & 0x600f);
+		return FX_RESULT.APPLIED;
+	}
+	if (anim >= 0x5000 && anim <= 0x5fff) {
+		STAT_SET(target, IE.IE_ANIMATION_ID, anim & 0x500f);
+		return FX_RESULT.APPLIED;
+	}
+	// set avatar anim?
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1130,5 +1182,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("DamageReduction", wrap(fx_damage_reduction), 0, 0x436),
 		makeEffectDesc("HeroicInspiration", wrap(fx_heroic_inspiration), 0, 0x438),
 		makeEffectDesc("MissileDamageReduction", wrap(fx_missile_damage_reduction), 0, 0x443),
+		makeEffectDesc("Blink", wrap(fx_blink), 0, 0x433),
+		makeEffectDesc("Disguise", wrap(fx_disguise), 0, 0x437),
 	];
 }

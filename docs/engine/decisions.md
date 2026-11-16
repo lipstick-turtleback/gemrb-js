@@ -1010,3 +1010,17 @@ heroic portrait icon). Registered DamageReduction/HeroicInspiration/
 MissileDamageReduction (0x436/0x438/0x443). Sanity-checked the reduction default/
 keep-existing and the below-half vs at/above-half HP branches. Totals: unit
 3171/3240/0.
+
+## 2026-11-16 — round 878: IWD2 Blink/Disguise
+
+Ported fx_blink (IWDOpcodes.cpp:433 — pulsating translucence like invisibility, +20
+mage spell failure, +50 etherealness, +20<<8 etherealness when not the empty-body
+variant, blink/emptybody icon) and fx_disguise (437 — set the animation id, or restore
+the 0x5xxx/0x6xxx avatar base), registered Blink/Disguise (0x433/0x437). Sanity-checked
+the translucence pulse, stat deltas, icons, and the disguise set/restore branches.
+Unverified.
+
+Census correction: fx_slippery_mind / SlipperyMind was ALREADY ported — a duplicate
+declaration was caught at load and removed. The IWD2 opcode name-diff tail keeps
+over-counting already-ported handlers; each candidate must be checked against the
+existing registrations before porting. Totals: unit 3171/3240/0.
