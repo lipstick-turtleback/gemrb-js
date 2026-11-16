@@ -3138,3 +3138,17 @@ every action handler, the ledger status was promoted partial → ported; port-le
 portPercent=100 and port-files synchronizes the generated source headers (Readiness 100% ported).
 This is a transcription milestone, NOT verification — the bodies remain unchecked pending the
 one-by-one verification pass. port:report green; full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 844: transcription push — GSUtils exported helpers (+6)
+
+With the Actions.cpp action table complete, continued finishing partial-file transcription per the
+owner directive (simplest unblocked leaves first). Added +6 exported helpers to GSUtils.js (all
+unchecked): HandleBitMod (GSUtils.cpp:139–142, setBits wrapper), StoreCountItems (205–215, getStore +
+countItems), GetEntryPoint (2005–2015, entries.2da "x.y" parse), NumItemsCore (2551–2569,
+getScriptableFromObject + inventory.countItems(resref, stacks=true)), GetTalkPositionFromScriptable
+(1044–1073) / GetPositionFromScriptable (1075–1108) — Type switch: AREA/GLOBAL → Pos, ACTOR →
+getMostLikelyPosition, TRIGGER/PROXIMITY/TRAVEL → getUsePoint ? UsePoint : TrapLaunch, DOOR/CONTAINER
+→ TrapLaunch. The upstream intentional fallthrough was made an explicit return to satisfy biome
+noFallthroughSwitchClause (behavior identical). Added setBits to the globals import + the ST_*
+ScriptableType destructure. GSUtils.cpp portPercent 44 → 47. Full suite (3195) + real-data + lint +
+web green.

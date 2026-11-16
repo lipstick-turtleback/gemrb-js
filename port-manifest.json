@@ -1999,9 +1999,9 @@
 				"packages/engine/test/batch82-cast-end.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 645,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear. CreateItemCore (GSUtils.cpp:1485, r645).",
-			"portPercent": 44
+			"round": 844,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear. CreateItemCore (GSUtils.cpp:1485, r645). r844 +6 exported helpers in GSUtils.js: HandleBitMod (setBits wrapper), StoreCountItems, GetEntryPoint (entries.2da x.y), NumItemsCore (inventory.countItems stacks), GetTalkPositionFromScriptable/GetPositionFromScriptable (Type switch, getMostLikelyPosition/getUsePoint/TrapLaunch; fallthrough made explicit for biome). Many listed helpers already live as ActionLinks.js local helpers; these are now also exported from GSUtils.js.",
+			"portPercent": 47
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-16",
-		"round": 843,
+		"round": 844,
 		"updated": "2026-11-16",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 44% (partial) / 46% (partial)
+// Readiness: 47% (partial) / 46% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,7 +13,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
-import { BitOp, GFFlags } from "../globals.js";
+import { BitOp, GFFlags, setBits } from "../globals.js";
 import { SLOT } from "../Inventory.js";
 import { DiffMode, RESREF_SIZE } from "../ie_types.js";
 import { clampToOrientation } from "../Orientation.js";
@@ -23,7 +23,8 @@ import { Scriptable } from "../Scriptable/Scriptable.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { Targets } from "./Targets.js";
 
-const { ST_ACTOR } = ScriptableType;
+const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
+	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
 /** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
@@ -446,4 +447,66 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 	item.Expired = expiry;
 	svc.sanitizeItem?.(item);
 	return true;
+}
+
+/** HandleBitMod (GSUtils.cpp:139–142) — unverified, mechanically translated: */
+export function handleBitMod(value1, value2, opcode) {
+	return setBits(value1, value2, opcode);
+}
+
+/** StoreCountItems (GSUtils.cpp:205–215) — unverified, mechanically translated: */
+export function storeCountItems(storeName, itemName, gameData, log = () => {}) {
+	const store = gameData.getStore(storeName);
+	if (!store) {
+		log("error", "Store cannot be opened!");
+		return 0;
+	}
+	return store.countItems(itemName);
+}
+
+/** GetEntryPoint (GSUtils.cpp:2005–2015) — entries.2da "x.y" lookup; unverified, mechanically translated: */
+export function getEntryPoint(areaname, entryname, gameData) {
+	const tab = gameData.loadTable("entries");
+	if (!tab) return { x: 0, y: 0 };
+	const cell = tab.queryField(areaname, entryname);
+	const [x, y] = String(cell).split(".");
+	return { x: parseInt(x, 10) || 0, y: parseInt(y, 10) || 0 };
+}
+
+/** NumItemsCore (GSUtils.cpp:2551–2569) — unverified, mechanically translated: */
+export function numItemsCore(sender, parameters, matching) {
+	const target = matching.getScriptableFromObject(sender, parameters);
+	if (!target) return 0;
+	let inventory = null;
+	if (target.Type === ST_ACTOR) inventory = target.inventory;
+	else if (target.Type === ST_CONTAINER) inventory = target.inventory;
+	if (!inventory) return 0;
+	return inventory.countItems(parameters.resref0Parameter, true);
+}
+
+/** GetTalkPositionFromScriptable (GSUtils.cpp:1044–1073) — unverified, mechanically translated: */
+export function getTalkPositionFromScriptable(scr) {
+	switch (scr.Type) {
+		case ST_AREA:
+		case ST_GLOBAL:
+			return scr.Pos; // fake
+		case ST_ACTOR:
+			return scr.getMostLikelyPosition();
+		case ST_TRIGGER:
+		case ST_PROXIMITY:
+		case ST_TRAVEL:
+			if (scr.getUsePoint()) return scr.UsePoint;
+			return scr.TrapLaunch; // upstream intentional fallthrough to door/container
+		case ST_DOOR:
+		case ST_CONTAINER:
+			return scr.TrapLaunch;
+		default: // ST_ANY
+			return scr.Pos;
+	}
+}
+
+/** GetPositionFromScriptable (GSUtils.cpp:1075–1108) — unverified, mechanically translated: */
+export function getPositionFromScriptable(scr, dest = false) {
+	if (!dest) return scr.Pos;
+	return getTalkPositionFromScriptable(scr);
 }
