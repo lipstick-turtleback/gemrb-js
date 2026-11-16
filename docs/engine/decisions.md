@@ -2577,3 +2577,11 @@ NAND), SmallWaitRandom (CurrentActionState random countdown), StartRainNow (star
 WB_RAIN|WB_RARELIGHTNING), StartRandomTimer (core.Roll + startTimer). Occurrence-count dup check +
 prefix audit clean. Actions.cpp portPercent 97→98 (~414/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 792: transcription push — music/gold/worldmap batch (+4)
+
+Transcribed +4 unchecked handlers: StartMusic (mflags.ids force/restart switch → playAreaSong),
+GiveObjectGoldGlobal (checkVariable gold → target IE_GOLD add), HideAreaOnMap / RevealAreaOnMap
+(worldmap.getArea(resref0).setAreaStatus WMP_ENTRY.VISIBLE|ADJACENT NAND/OR, reveal feedback
+WorldmapChange). Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 98→99
+(~418/511). Full suite (3195) + real-data + lint + web green.

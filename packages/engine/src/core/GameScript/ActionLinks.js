@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 98% (partial) / 91% (partial)
+// Readiness: 99% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -61,6 +61,7 @@ import {
 } from "../Scriptable/Scriptable.js";
 import { SPL_FLAGS } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
+import { WMP_ENTRY } from "../WorldMap.js";
 import {
 	canSee,
 	createItemCore,
@@ -5344,6 +5345,68 @@ export const actionLinksBatch = [
 				runtime.roll?.(1, action.int2Parameter - action.int1Parameter, action.int2Parameter - 1) ??
 				0;
 			sender.startTimer(action.int0Parameter, value);
+		},
+		0,
+	],
+	// StartMusic (Actions.cpp:1884–1912) — area song, mflags.ids; unverified, mechanically translated:
+	[
+		"startmusic",
+		(sender, action) => {
+			if (action.int0Parameter >= 10) return; // don't break on bad values
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			let force;
+			let restart;
+			switch (action.int1Parameter) {
+				case 1: // force switch
+					force = true;
+					restart = true;
+					break;
+				case 3: // QUICK_FADE
+					force = false;
+					restart = true;
+					break;
+				default: // 2 play / 4 SLOW_FADE
+					force = false;
+					restart = false;
+					break;
+			}
+			map.playAreaSong(action.int0Parameter, restart, force);
+		},
+		0,
+	],
+	// GiveObjectGoldGlobal (Actions.cpp:2933–2942) — unverified, mechanically translated:
+	[
+		"giveobjectgoldglobal",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const gold =
+				runtime.variables.checkVariable(sender, action.string0Parameter, action.resref1Parameter) ??
+				0;
+			actor.setBase(IE.IE_GOLD, actor.getBase(IE.IE_GOLD) + gold);
+		},
+		0,
+	],
+	// HideAreaOnMap (Actions.cpp:5103–5111) — unverified, mechanically translated:
+	[
+		"hideareaonmap",
+		(sender, action, runtime) => {
+			// WMP_ENTRY.ADJACENT so revealed bg2 areas stay unreachable from city gates
+			runtime.worldmap
+				?.getArea(action.resref0Parameter)
+				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.NAND);
+		},
+		0,
+	],
+	// RevealAreaOnMap (Actions.cpp:5092–5101) — unverified, mechanically translated:
+	[
+		"revealareaonmap",
+		(sender, action, runtime) => {
+			runtime.worldmap
+				?.getArea(action.resref0Parameter)
+				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.OR);
+			runtime.displayConstantString?.(HCStrings.WorldmapChange);
 		},
 		0,
 	],
