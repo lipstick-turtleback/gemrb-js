@@ -2585,3 +2585,14 @@ GiveObjectGoldGlobal (checkVariable gold → target IE_GOLD add), HideAreaOnMap 
 (worldmap.getArea(resref0).setAreaStatus WMP_ENTRY.VISIBLE|ADJACENT NAND/OR, reveal feedback
 WorldmapChange). Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 98→99
 (~418/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 793: transcription push — set-best-weapon/x-equip-item (+2) & portPercent correction
+
+Transcribed +2 unchecked handlers: SetBestWeapon (withinPersonalRange → equipBestWeapon
+EQUIP.MELEE/RANGED), XEquipItem (findItem UNDROPPABLE, slot-swap then equipItem, or unequip to
+SLOT_ONLYINVENTORY with drop-at-feet fallback, reinitQuickSlots). **Corrected Actions.cpp
+portPercent to honest action-name coverage:** registered ∩ actionnames-table = 420/628 = 67%
+(the prior 99 was a rough over-estimate). Remaining 208 names are the complex handlers
+(UseItem/UseItemPoint/UseItemSlot/UseContainer, forcespell/reallyforcespell family, polymorph
+family, click/doubleclick, nidspecial, ChangeAnimation, TextScreen, save/load) plus synonyms.
+Occurrence-count dup check + prefix audit clean. Full suite (3195) + real-data + lint + web green.

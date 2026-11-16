@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 99% (partial) / 91% (partial)
+// Readiness: 67% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5407,6 +5407,52 @@ export const actionLinksBatch = [
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.OR);
 			runtime.displayConstantString?.(HCStrings.WorldmapChange);
+		},
+		0,
+	],
+	// SetBestWeapon (Actions.cpp:6746–6762) — unverified, mechanically translated:
+	[
+		"setbestweapon",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			if (withinPersonalRange(actor, target, action.int0Parameter)) {
+				actor.inventory.equipBestWeapon(EQUIP.MELEE);
+			} else {
+				actor.inventory.equipBestWeapon(EQUIP.RANGED);
+			}
+		},
+		0,
+	],
+	// XEquipItem (Actions.cpp:4391–4434) — equip to a specific slot; unverified, mechanically translated:
+	[
+		"xequipitem",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const slot = actor.inventory.findItem(action.resref0Parameter, IE_INV_ITEM.UNDROPPABLE);
+			if (slot < 0) return;
+			const slot2 = action.int0Parameter;
+			const equip = action.int1Parameter;
+			if (equip) {
+				if (slot !== slot2) {
+					// swap them first, so we equip to the desired slot
+					const si = actor.inventory.removeItem(slot);
+					const si2 = actor.inventory.removeItem(slot2);
+					actor.inventory.addSlotItem(si, slot2);
+					if (si2) actor.inventory.addSlotItem(si2, slot);
+				}
+				actor.inventory.equipItem(slot2);
+			} else {
+				const si = actor.inventory.removeItem(slot);
+				if (si && actor.inventory.addSlotItem(si, SLOT_ONLYINVENTORY) === ASI.FAILED) {
+					const map = sender.getCurrentArea();
+					if (map) map.addItemToLocation(sender.Pos, si); // drop at feet, don't destroy
+				}
+			}
+			actor.reinitQuickSlots();
 		},
 		0,
 	],
