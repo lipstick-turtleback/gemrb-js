@@ -898,3 +898,21 @@ private #set method; Actor.OfType is a helper of the sim-delegated SendDiedTrigg
 surface continues to shrink — most remaining name-absent functions are either
 already ported under other names, sim-delegated, IWD2/PST-specific, or host seams.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 873: SetupPaperdollColours (paperdoll palette build)
+
+Continued the palette subsystem: ported SetupPaperdollColours
+(CharAnimations.cpp:2930–2984), marked unverified per the directive. It builds the
+paperdoll palette from the actor's Colors array — seven 12-color gradients
+(metal/minor/major/skin/leather/armor/hair) selected by a type-dependent byte shift
+(Clamp(8·type,0,31)) via the injected getPalette16 gradient lookup, then the 8-color
+minor/major/metal/leather/skin blocks copied into their palette slots, and the shadow
+color (index 1). The upstream 0x04-base-offset FIXME is kept. Sanity-checked: gradient
+placement, copied blocks, shadow, and the type byte-shift.
+
+This fills the Projectile.js setupPaperdollColours service seam and is a SetupColors
+dependency. SetupColors itself remains blocked on the palettes16/32 gradient-loading
+infrastructure (Interface LoadPalette<16/32>, a host/resource seam), GetPalette32, and
+the PST anim-type constants — so the palette piece is being assembled bottom-up
+(applyMod → SetupGlobalRGBModification/SetupRGBModification → SetupPaperdollColours →
+SetupColors). Totals: unit 3171/3240/0.

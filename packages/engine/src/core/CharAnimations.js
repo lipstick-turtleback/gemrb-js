@@ -150,6 +150,43 @@ export function setupRGBModification(src, mods, type) {
 	return pal;
 }
 
+/**
+ * SetupPaperdollColours (CharAnimations.cpp:2930–2984) — build the paperdoll palette
+ * from the actor's Colors array: seven 12-color gradients (metal/minor/major/skin/
+ * leather/armor/hair) selected by a type-dependent byte shift, then the 8-color
+ * minor/major/metal/leather/skin blocks copied into their palette slots, and the
+ * shadow color. getPalette16 is the injected gradient lookup (core->GetPalette16).
+ * Unverified, mechanically translated.
+ */
+export function setupPaperdollColours(colors, type, getPalette16) {
+	const s = Math.min(Math.max(8 * type, 0), 31); // Clamp(8*type, 0, 8*sizeof(ieDword)-1)
+	const numCols = 12;
+	const pal = new Palette();
+	const buffer = Array.from({ length: 256 }, () => new Color());
+	// PALETTES: METAL MINOR MAJOR SKIN LEATHER ARMOR HAIR (END=7)
+	for (let idx = 0; idx < 7; idx++) {
+		const pal16 = getPalette16((colors[idx] >>> s) & 0xff);
+		// upstream FIXME kept: the 0x04 base offset only skips the transparency color
+		for (let i = 0; i < numCols; i++) buffer[0x04 + idx * 12 + i] = pal16[i];
+	}
+	const copy8 = (dest, src) => {
+		for (let i = 0; i < 8; i++) buffer[dest + i] = buffer[src + i];
+	};
+	copy8(0x58, 0x11); // minor
+	copy8(0x60, 0x1d); // major
+	copy8(0x68, 0x11); // minor
+	copy8(0x70, 0x05); // metal
+	copy8(0x78, 0x35); // leather
+	copy8(0x80, 0x35); // leather
+	copy8(0x88, 0x11); // minor
+	for (let i = 0x90; i < 0xa8; i += 8) copy8(i, 0x35); // leather
+	copy8(0xb0, 0x29); // skin
+	for (let i = 0xb8; i < 0xff; i += 8) copy8(i, 0x35); // leather
+	buffer[1] = new Color(0, 0, 0, 255); // shadows, half-trans'ed when required
+	pal.copyColors(buffer);
+	return pal;
+}
+
 // ── CharAnimations.h constants + data shapes (round 424, stage 2) ──────────
 
 // Avatar table column indices (CharAnimations.h:20–27).

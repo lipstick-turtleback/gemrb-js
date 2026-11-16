@@ -1452,13 +1452,13 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"notes": "avatar accessor slice + all 19 Add*Suffix resref builders (FF/FF2/NF/VHR/VHR2/VHR3/Six/LR/LR2/LR3/MHR/MMR/MMR2/HL/TwoFile/TwoFiles5/TwoPiece/PST) + GetAnimResRef dispatcher + GetEquipmentResRef/GetLREquipmentRef/GetMHREquipmentRef/GetVHREquipmentRef + GetPartPalette/GetShadowPalette/GetShadowAnimation/GetZOrder/GetAvatarsCount/GetAvatarStruct + SetHelmetRef/SetWeaponRef/SetOffhandRef + LockPalette/MaybeUpdateMainPalette/PulseRGBModifiers mechanically translated (unverified, r681); animation loading/drawing host raster. CENSUS r863: SetupRGBModification missing; GetPaperdollImage is GUI/host. Residue otherwise host raster. r872 mechanical-copy (unverified): ported SetupRGBModification (CharAnimations.cpp:2855) next to the ported setupGlobalRGBModification — applies the per-part ColorMods (8 RGBModifiers per PaletteType) across the palette gradient ranges via applyMod, copying the 0–3 and 0xA8–0xAF blocks unchanged. Sanity-checked tint ranges/copied blocks/type offset. Its caller SetupColors is still a host-palette stub (later stage), so this is a piece of the palette-modification subsystem.",
+			"notes": "avatar accessor slice + all 19 Add*Suffix resref builders (FF/FF2/NF/VHR/VHR2/VHR3/Six/LR/LR2/LR3/MHR/MMR/MMR2/HL/TwoFile/TwoFiles5/TwoPiece/PST) + GetAnimResRef dispatcher + GetEquipmentResRef/GetLREquipmentRef/GetMHREquipmentRef/GetVHREquipmentRef + GetPartPalette/GetShadowPalette/GetShadowAnimation/GetZOrder/GetAvatarsCount/GetAvatarStruct + SetHelmetRef/SetWeaponRef/SetOffhandRef + LockPalette/MaybeUpdateMainPalette/PulseRGBModifiers mechanically translated (unverified, r681); animation loading/drawing host raster. CENSUS r863: SetupRGBModification missing; GetPaperdollImage is GUI/host. Residue otherwise host raster. r872 mechanical-copy (unverified): ported SetupRGBModification (CharAnimations.cpp:2855) next to the ported setupGlobalRGBModification — applies the per-part ColorMods (8 RGBModifiers per PaletteType) across the palette gradient ranges via applyMod, copying the 0–3 and 0xA8–0xAF blocks unchanged. Sanity-checked tint ranges/copied blocks/type offset. Its caller SetupColors is still a host-palette stub (later stage), so this is a piece of the palette-modification subsystem. r873 mechanical-copy (unverified): ported SetupPaperdollColours (CharAnimations.cpp:2930) — builds the paperdoll palette from the Colors array (seven 12-color gradients via injected getPalette16 + type byte-shift, then the 8-color minor/major/metal/leather/skin block copies + shadow). Fills the Projectile.js setupPaperdollColours seam and is a SetupColors dependency. Sanity-checked gradients/copied blocks/shadow/type-shift. SetupColors itself still blocked on the palettes16/32 gradient-loading infra + GetPalette32 + PST anim-type constants.",
 			"target": "packages/engine/src/core/CharAnimations.js",
 			"tests": [
 				"packages/engine/test/batch16-scriptedanimation3.test.js",
 				"packages/engine/test/batch48-charanimations.test.js"
 			],
-			"round": 872,
+			"round": 873,
 			"portPercent": 55
 		},
 		"core/CharAnimations.h": {
