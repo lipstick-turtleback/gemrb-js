@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 80% (partial) / 91% (partial)
+// Readiness: 81% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4236,6 +4236,55 @@ export const actionLinksBatch = [
 					actor.setBase(action.int0Parameter, scr.getBase(action.int0Parameter));
 					break;
 			}
+		},
+		0,
+	],
+	// SetDoorLocked (Actions.cpp:2387–2401) — pst "FALSE" data bug; unverified, mechanically translated:
+	[
+		"setdoorlocked",
+		(sender, action, runtime) => {
+			const door = runtime.matching.getScriptableFromObject(sender, action);
+			if (door?.Type !== ST_DOOR) return;
+			let locked = action.int0Parameter;
+			if (locked === -1) locked = 0; // two pst dialog states use quoted "FALSE"
+			door.setDoorLocked(locked !== 0, false);
+		},
+		0,
+	],
+	// SetCriticalPathObject (Actions.cpp:3716–3729) — unverified, mechanically translated:
+	[
+		"setcriticalpathobject",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			actor.setMCFlag(IE.MC_PLOT_CRITICAL, action.int0Parameter ? BitOp.OR : BitOp.NAND);
+		},
+		0,
+	],
+	// SetTrackString (Actions.cpp:7684–7689) — unverified, mechanically translated:
+	[
+		"settrackstring",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map) map.setTrackString(action.int0Parameter, action.int1Parameter, action.int2Parameter);
+		},
+		0,
+	],
+	// StateOverrideFlag (Actions.cpp:7691–7694) — unverified, mechanically translated:
+	[
+		"stateoverrideflag",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (game) game.stateOverrideFlag = action.int0Parameter;
+		},
+		0,
+	],
+	// StateOverrideTime (Actions.cpp:7696–7699) — unverified, mechanically translated:
+	[
+		"stateoverridetime",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (game) game.stateOverrideTime = action.int0Parameter;
 		},
 		0,
 	],

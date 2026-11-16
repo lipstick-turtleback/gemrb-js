@@ -2445,3 +2445,11 @@ Transcribed +6 unchecked handlers: GlobalShLGlobal / GlobalShR / GlobalShRGlobal
 > MatchHP (int0 1→IE_HITPOINTS, 0→IE_MAXHITPOINTS, else stat copy from sender). Occurrence-count dup
 > check + prefix audit clean (globalshr before globalshrglobal). Actions.cpp portPercent 79→80
 > (~357/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 777: transcription push — door-lock/critical/track/state-override batch (+5)
+
+Transcribed +5 unchecked handlers: SetDoorLocked (pst quoted-"FALSE" -1→0 data bug),
+SetCriticalPathObject (MC_PLOT_CRITICAL OR/NAND), SetTrackString (map.setTrackString),
+StateOverrideFlag / StateOverrideTime (game.stateOverrideFlag/Time). SetTextColor deferred
+(GUIColors.FLOAT_TXT_* not yet mapped). Occurrence-count dup check + prefix audit clean.
+Actions.cpp portPercent 80→81 (~362/511). Full suite (3195) + real-data + lint + web green.
