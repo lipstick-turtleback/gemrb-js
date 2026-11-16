@@ -4,7 +4,7 @@
 // step — for now actors are marked at their ARE positions over the area floor.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, parseBam, TYPE_BY_EXT } from "@grb/core";
+import { avatarStance, composeAreaView, parseBam, stanceAnimRef, TYPE_BY_EXT } from "@grb/core";
 import { bootEngine, IE } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
@@ -60,16 +60,37 @@ async function actorFrame(eng, actor) {
 	const animId = actor.BaseStats?.[IE.IE_ANIMATION_ID] ?? 0;
 	const body = await resolveActorBody(eng.scheduler, { animId, colors: actor.colors });
 	if (body) {
-		const bytes = await eng.scheduler.getBytes(body.resRef, TYPE_BY_EXT.bam).catch(() => null);
+		// Law path first: the avatars row's animation type picks the stance file + cycle
+		// (CharAnimations GetAnimResRef); human PCs need it (99-cycle BAMs defeat the
+		// structural block scan). Fall back to cycleForStance for table-less creatures.
+		let bamRef = body.resRef;
+		let lawCycle = null;
+		if (body.row) {
+			const st = avatarStance(body.row, STANCE.READY);
+			const ref = stanceAnimRef(body.row, st, actor.Orientation ?? 0);
+			if (ref) {
+				bamRef = ref.resRef;
+				lawCycle = ref.cycle;
+			}
+		}
+		const bytes = await eng.scheduler.getBytes(bamRef, TYPE_BY_EXT.bam).catch(() => null);
 		if (bytes) {
 			try {
-				const bam = await parseBam({ name: body.resRef, bytes }, { compression: webCompression });
-				const fb = cycleForStance(
-					bam,
-					STANCE.READY,
-					actor.Orientation ?? 0,
-					bodyLayout(bam.cycles.length),
-				);
+				const bam = await parseBam({ name: bamRef, bytes }, { compression: webCompression });
+				let fb = null;
+				if (lawCycle != null) {
+					const c = bam.cycles[lawCycle];
+					const logical = bam.logicalFrameCount ?? bam.frames.length;
+					if (c && c.framesCount > 0 && c.firstFrame + c.framesCount <= logical) fb = { cycle: c };
+				}
+				if (!fb) {
+					fb = cycleForStance(
+						bam,
+						STANCE.READY,
+						actor.Orientation ?? 0,
+						bodyLayout(bam.cycles.length),
+					);
+				}
 				if (fb) {
 					const palette = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
 					const d = bam.decodeFrame(fb.cycle.firstFrame, palette);
@@ -185,6 +206,39 @@ async function boot(filesystem, label) {
 	};
 	centerOn(startPos);
 
+	// Demo party (until the full char-gen/GAM flow lands): spawn PC classes at the start
+	// position via the engine's createPartyMember so the player controls real characters.
+	const party = [
+		eng.createPartyMember({
+			classId: 2,
+			level: 7,
+			animId: 0x6000,
+			hp: 62,
+			name: "FIGHTER",
+			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+		}),
+		eng.createPartyMember({
+			classId: 1,
+			level: 7,
+			animId: 0x6001,
+			hp: 30,
+			name: "MAGE",
+			abilities: { int: 17, dex: 15, con: 12 },
+		}),
+		eng.createPartyMember({
+			classId: 3,
+			level: 7,
+			animId: 0x6003,
+			hp: 48,
+			name: "CLERIC",
+			abilities: { wis: 17, str: 14, con: 14 },
+		}),
+	];
+	party.forEach((pc, i) => {
+		pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
+		map.addActor(pc, true);
+	});
+
 	const sprites = await prefetchActorFrames(eng, map);
 
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
@@ -242,6 +296,7 @@ async function boot(filesystem, label) {
 	};
 	let boxDrag = null; // world-coord rect while left-dragging a selection box
 	let suppressClick = false;
+	setSelection(party); // start with the player party selected
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	const drawWorld = () => {

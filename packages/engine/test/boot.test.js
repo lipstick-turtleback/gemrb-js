@@ -279,3 +279,41 @@ test("bootEngine loads a real area with actors (AR0601)", {
 		"actor reached its walk destination",
 	);
 });
+
+test("createPartyMember spawns a controllable PC with a derived walk speed (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
+	eng.cache.setSearchmap("AR0602", area.searchmap);
+	await eng.cache.prefetchArea("AR0602");
+	const map = eng.game.getMap("AR0602", true);
+	map.initActors();
+	const pc = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		animId: 0x6000,
+		hp: 60,
+		name: "FIGHTER",
+	});
+	assert.equal(pc.BaseStats[IE.IE_EA], IE.EA_PC, "created as a PC");
+	assert.ok(pc.walkScale > 0, "InitStatsOnLoad derived a walk speed");
+	pc.setPos({ x: 3666, y: 2878 }, true);
+	map.addActor(pc, true);
+	pc.InParty = true;
+	const start = { x: pc.Pos.x, y: pc.Pos.y };
+	pc.walkTo({ x: start.x + 150, y: start.y });
+	for (let i = 0; i < 90; i++) {
+		eng.game.updateScripts();
+		eng.game.advanceTime(1);
+	}
+	assert.ok(pc.Pos.x !== start.x || pc.Pos.y !== start.y, "PC walks after walkTo + ticks");
+});

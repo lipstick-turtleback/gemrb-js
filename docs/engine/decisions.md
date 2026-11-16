@@ -382,3 +382,24 @@ wolf each reach their spread destination). Note: the demo has no GAM/CHR party (
 characters/, no saves) and its CREs are monsters/NPCs, so a real PC party still needs the
 char-gen/GAM path — group control of area creatures is the interim playable model.
 Totals: unit 3152/3223/0 (3223 with GRB_TEST_DATA).
+
+## 2026-11-16 — real demo party: createPartyMember + avatar-law sprites
+
+The player now controls actual characters, not just area creatures. Added
+**bootEngine.createPartyMember({classId,level,sex,race,animId,hp,abilities,name})**: builds an
+Actor on the same wired services as CRE import (circle colors/EA/createCharAnimations),
+sets base stats + EA_PC + a 39-slot creature inventory, and runs InitStatsOnLoad so
+SetAnimationID derives the movement rate (walkScale=166). The host spawns a **fighter/mage/
+cleric** at the startare position, adds them with **addActor(pc,true)** (init=true sets the
+actor's map — without it DoStep's getCurrentArea guard blocks movement), and selects them as
+the initial party. Verified in headless Chromium: 3 PCs selected, click-floor moves all 3.
+Pinned createPartyMember in boot.test.js (real-disc).
+
+**Avatar-law sprite path:** human PC BAMs (CHMB1G1 etc.) have 99 cycles that defeat the
+structural stance-block heuristic, so actorFrame now tries the **law path first** —
+avatarStance(row, stance) + stanceAnimRef(row, st, orient) (CharAnimations GetAnimResRef)
+gives the stance file + cycle (human READY = cycle 9) — and falls back to cycleForStance for
+table-less creatures. This also lifted area-creature rendering from 15 to **31/31 sprites**.
+Still a demo party (hand-set stats/abilities, no full char-gen rules, no inventory/spells);
+the real char-gen/GAM load remains the follow-up. Totals: unit 3152/3224/0 (3224 with
+GRB_TEST_DATA).

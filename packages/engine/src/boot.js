@@ -26,6 +26,7 @@ import {
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { Inventory, ieInventoryType } from "./core/Inventory.js";
 import {
 	ColorCyan,
 	ColorGreen,
@@ -34,6 +35,7 @@ import {
 	ColorWhite,
 	ColorYellow,
 } from "./core/RGBAColor.js";
+import { Actor } from "./core/Scriptable/Actor.js";
 import { IE } from "./includes/ie_stats.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
@@ -316,12 +318,54 @@ export async function bootEngine({
 			}),
 	});
 
+	/**
+	 * Create a player-character actor (demo party until the full char-gen/GAM path lands).
+	 * Sets base stats + a creature inventory and runs InitStatsOnLoad so SetAnimationID
+	 * derives the movement rate/stance, using the same wired services as CRE import.
+	 */
+	function createPartyMember({
+		classId = 2,
+		level = 7,
+		sex = 1,
+		race = 1,
+		animId = 0x6000,
+		hp = 60,
+		abilities = {},
+		name = "",
+	} = {}) {
+		const actor = new Actor(actorServices);
+		const b = actor.BaseStats;
+		b[IE.IE_STR] = abilities.str ?? 16;
+		b[IE.IE_STREXTRA] = abilities.strextra ?? 0;
+		b[IE.IE_DEX] = abilities.dex ?? 14;
+		b[IE.IE_CON] = abilities.con ?? 15;
+		b[IE.IE_INT] = abilities.int ?? 10;
+		b[IE.IE_WIS] = abilities.wis ?? 10;
+		b[IE.IE_CHR] = abilities.chr ?? 10;
+		b[IE.IE_EA] = IE.EA_PC;
+		b[IE.IE_RACE] = race;
+		b[IE.IE_CLASS] = classId;
+		b[IE.IE_SEX] = sex;
+		b[IE.IE_LEVEL] = level;
+		b[IE.IE_ANIMATION_ID] = animId;
+		b[IE.IE_HITPOINTS] = hp;
+		b[IE.IE_MAXHITPOINTS] = hp;
+		actor.scriptName = name;
+		actor.inventory = new Inventory(actorServices);
+		actor.inventory.setInventoryType(ieInventoryType.CREATURE);
+		actor.inventory.setOwner(actor);
+		actor.inventory.setSlotCount(38 + 1);
+		actor.initStatsOnLoad();
+		return actor;
+	}
+
 	return {
 		scheduler,
 		key,
 		cache,
 		gameData,
 		game,
+		createPartyMember,
 		platform: { video, audio, input, time, ui },
 		config,
 	};
