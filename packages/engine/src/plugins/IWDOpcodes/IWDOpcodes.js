@@ -2082,6 +2082,63 @@ function fx_cleave(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_control_undead (IWDOpcodes.cpp) — IWD2 Control Undead: charm/dominate an undead
+ * creature (blood rage / prot-from-evil immune). Unverified, mechanically translated. */
+function fx_control_undead(owner, target, fx, ctx) {
+	// blood rage berserking gives immunity to charm (in iwd2)
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	// protection from evil gives immunity to charm (in iwd2)
+	if (target.hasSpellState(OpcodeParams.SS_PROTFROMEVIL)) return FX_RESULT.NOT_APPLIED;
+	if (fx.Parameter1 && target.getStat(IE.IE_GENERAL) !== fx.Parameter1)
+		return FX_RESULT.NOT_APPLIED;
+	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MIND) {
+		target.fxqueue.removeAllEffects("EyeOfTheMind");
+		target.spellbook.removeSpell(SevenEyes[0]); // EYE_MIND
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		return FX_RESULT.ABORT;
+	}
+	let enemyally = true;
+	const caster = target.getCurrentArea()?.getActorByGlobalID(fx.CasterID);
+	const caster2 = caster instanceof Actor ? caster : null;
+	if (caster2) enemyally = caster2.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF; // or evilcutoff?
+	// do this only on first use
+	if (fx.FirstApply) {
+		const actor = owner instanceof Actor ? owner : null;
+		if (actor) {
+			fx.CasterID = actor.getGlobalID();
+			enemyally = actor.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF; // or evilcutoff?
+		}
+		switch (fx.Parameter2) {
+			case 0: // charmed (target neutral after charm)
+				ctx.displayConstantStringName(HCStrings.Charmed, GUIColors.WHITE, target);
+				break;
+			case 1: // charmed (target hostile after charm)
+				ctx.displayConstantStringName(HCStrings.Charmed, GUIColors.WHITE, target);
+				target.setBase(IE.IE_EA, IE.EA_ENEMY);
+				break;
+			case 2: // controlled by cleric
+				ctx.displayConstantStringName(HCStrings.Controlled, GUIColors.WHITE, target);
+				target.setSpellState(OpcodeParams.SS_DOMINATION);
+				break;
+			case 3: // controlled by cleric (hostile after charm)
+				ctx.displayConstantStringName(HCStrings.Controlled, GUIColors.WHITE, target);
+				target.setBase(IE.IE_EA, IE.EA_ENEMY);
+				target.setSpellState(OpcodeParams.SS_DOMINATION);
+				break;
+			case 4: // turn undead
+				ctx.displayConstantStringName(HCStrings.Controlled, GUIColors.WHITE, target);
+				target.setBase(IE.IE_EA, IE.EA_ENEMY);
+				target.setStat(IE.IE_MORALE, 0, 0);
+				target.setSpellState(OpcodeParams.SS_DOMINATION);
+				break;
+		}
+	}
+	target.stateSet(IE.STATE_CHARMED);
+	target.setStat(IE.IE_EA, enemyally ? IE.EA_ENEMY : IE.EA_CHARMED, 1); // STAT_SET_PCF
+	// don't stick if permanent
+	return FX_RESULT.PERMANENT;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -2222,5 +2279,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("EffectsOnStruck", wrap(fx_effects_on_struck), 0, 0x429),
 		makeEffectDesc("AnimalRage", wrap(fx_animal_rage), 0, 0x117),
 		makeEffectDesc("Cleave", wrap(fx_cleave), 0, 0x442),
+		makeEffectDesc("ControlUndead", wrap(fx_control_undead), 0, 0x107),
+		makeEffectDesc("ControlUndead2", wrap(fx_control_undead), 0, 0x425),
 	];
 }

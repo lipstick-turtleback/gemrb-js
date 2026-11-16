@@ -1332,3 +1332,15 @@ cleave retarget/attack/feedback and the dormant/no-map/no-see/out-of-range branc
 (the range check needs real Point positions — angleFromPoints dispatches on `instanceof
 Point`). Dug Control2 = fx_control (0x412) and ControlUndead2 = fx_control_undead (0x425)
 aliases. Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 906: IWD2 Control Undead
+
+Ported fx_control_undead (blood-rage and protection-from-evil spell states grant charm
+immunity; the Parameter1 general-type gate; eye-of-mind dispel/abort; resolve the
+caster's EA alignment to decide enemy/ally; on first apply the five Parameter2 modes —
+charmed neutral/hostile, cleric-controlled, hostile-controlled, turn-undead — with the
+Charmed/Controlled feedback, EA base changes, SS_DOMINATION and morale reset; then set
+STATE_CHARMED and the EA via STAT_SET_PCF = setStat(stat, value, 1)), registered
+ControlUndead (0x107) and the ControlUndead2 alias (0x425). Sanity-checked all five
+modes, the enemy/ally EA outcome, and the immunity/general/eye-mind gates. Unverified.
+Totals: unit 3171/3240/0.
