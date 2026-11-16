@@ -2562,3 +2562,10 @@ Kill (Death effect createEffect INSTANT_PERMANENT + addEffect), IncrementChapter
 (game.incrementChapter; TextScreen presentation arm deferred). Occurrence-count dup check +
 prefix audit clean. Actions.cpp portPercent 95→96 (~408/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 790: transcription push — move-to-offset/set-item-flags (+2)
+
+Transcribed +2 unchecked handlers: MoveToOffset (sender.Pos + pointParameter, walkTo +
+clearPath fallback), SetItemFlags (actor/container inventory, findItem resref0, changeItemFlag
+int0 with int1?OR:NAND). Occurrence-count dup check + prefix audit clean. Actions.cpp
+portPercent 96→97 (~410/511). Full suite (3195) + real-data + lint + web green.

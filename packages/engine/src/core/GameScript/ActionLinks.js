@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 96% (partial) / 91% (partial)
+// Readiness: 97% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5255,6 +5255,49 @@ export const actionLinksBatch = [
 		"incrementchapter",
 		(sender, action, runtime) => {
 			runtime.matching.game?.incrementChapter();
+		},
+		0,
+	],
+	// MoveToOffset (Actions.cpp:1580–1595) — unverified, mechanically translated:
+	[
+		"movetooffset",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = {
+				x: sender.Pos.x + action.pointParameter.x,
+				y: sender.Pos.y + action.pointParameter.y,
+			};
+			if (!actor.inMove() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, 0);
+			}
+			if (!actor.inMove()) {
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// SetItemFlags (Actions.cpp:4301–4332) — unverified, mechanically translated:
+	[
+		"setitemflags",
+		(sender, action, runtime) => {
+			const tar = action.objects[1]
+				? runtime.matching.getScriptableFromObject(sender, action)
+				: sender;
+			if (!tar) return;
+			let myinv;
+			if (tar.Type === ST_ACTOR) myinv = asActor(tar)?.inventory;
+			else if (tar.Type === ST_CONTAINER) myinv = tar.inventory;
+			else return;
+			if (!myinv) return;
+			const slot = myinv.findItem(action.resref0Parameter, 0);
+			if (slot === -1) return;
+			const op = action.int1Parameter ? BitOp.OR : BitOp.NAND;
+			myinv.changeItemFlag(slot, action.int0Parameter, op);
 		},
 		0,
 	],
