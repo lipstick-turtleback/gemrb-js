@@ -38,7 +38,7 @@ import {
 	prevOrientation,
 	randomOrientation,
 } from "../Orientation.js";
-import { SearchmapPoint } from "../Region.js";
+import { SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { LR, MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
@@ -1045,6 +1045,23 @@ function joinPartyCore(sender, action, runtime) {
 	let flags = JP_JOIN;
 	if (action.actionID > 19) flags |= JP_OVERRIDE; // ugly way to distinguish JoinPartyOverride
 	game.joinParty(act, flags);
+}
+
+/** ChangeAnimationCore (GSUtils.cpp:982–1000) — unverified, mechanically translated: */
+function changeAnimationCore(src, replacement, effect, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const tar = gameData?.getCreature(replacement);
+	if (!tar) return;
+	const map = src.getCurrentArea();
+	const pos = src.Pos;
+	// copy the HP, to avoid things like magically-healing trolls
+	tar.BaseStats[IE.IE_HITPOINTS] = src.BaseStats[IE.IE_HITPOINTS];
+	tar.setOrientation(src.getOrientation(), false);
+	src.destroySelf();
+	// can't SetPosition while the old actor is taking the spot
+	map?.addActor(tar, true);
+	tar.setPosition(pos, true, new Size(8 * effect, 8 * effect));
+	if (effect) createVisualEffectCore(tar, tar.Pos, "spsmpuff", 1, runtime);
 }
 
 export const actionLinksBatch = [
@@ -5568,6 +5585,24 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) return;
 			act.setBase(IE.IE_ANIMATION_ID, actor.getBase(IE.IE_ANIMATION_ID));
+		},
+		0,
+	],
+	// ChangeAnimation (Actions.cpp:6123–6130) — unverified, mechanically translated:
+	[
+		"changeanimation",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (actor) changeAnimationCore(actor, action.resref0Parameter, true, runtime);
+		},
+		0,
+	],
+	// ChangeAnimationNoEffect (Actions.cpp:6132–6139) — unverified, mechanically translated:
+	[
+		"changeanimationnoeffect",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (actor) changeAnimationCore(actor, action.resref0Parameter, false, runtime);
 		},
 		0,
 	],

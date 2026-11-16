@@ -2615,3 +2615,12 @@ int0), PolymorphCopy (polymorphCopyCore target→sender), PolymorphCopyBase (cop
 target's IE_ANIMATION_ID base). Occurrence-count dup check + prefix audit clean (polymorph
 before polymorphcopy before polymorphcopybase). Coverage 439/628 = 70%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 796: transcription push — change-animation family (+2 & helper)
+
+Transcribed the ChangeAnimationCore helper (GSUtils.cpp:982–1000: getCreature replacement, copy
+IE_HITPOINTS base to avoid healing trolls, setOrientation, src.destroySelf, map.addActor,
+setPosition with Size(8*effect) radius, spsmpuff CreateVisualEffectCore when effect) and wired
++2 unchecked handlers: ChangeAnimation (effect=true) / ChangeAnimationNoEffect (effect=false).
+Occurrence-count dup check + prefix audit clean. Coverage 441/628 = 70%. Full suite (3195) +
+real-data + lint + web green.
