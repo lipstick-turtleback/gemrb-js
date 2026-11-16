@@ -833,3 +833,25 @@ false leads, now resolved:
 Net: the genuinely-missing, clean, BG2-relevant engine-core surface is now quite
 small; what remains is mostly sim-wired combat helpers, IWD2/PST coverage, config
 init, and host seams. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 870: ApplyCriticalEffect (crit-spell mechanic, engine port)
+
+Ported ApplyCriticalEffect (Actor.cpp:7336–7352) as a static Actor method beside
+the already-ported isCriticalEffectEligible. On a critical hit/miss it looks up the
+wielder's CastSpellOnCriticalHit / CastSpellOnCriticalMiss effect (fxqueue.hasEffect
+by EffectRef), checks weapon eligibility, and casts fx.Resource at the target via
+the applySpell seam at getXPLevel(false). Sanity-checked (crit-hit cast, crit-miss
+with no effect, category-mismatch ineligible, no-effect no-op). Unverified per the
+directive.
+
+Scope note: this is the engine-side port of a real BG2 mechanic. Its callers
+(Actor.cpp:7618/7660) live in the attack-roll resolution, which the JS performAttack
+currently delegates to the sim combat seam (resolveAttack). The sim uses a
+simplified weapon model (its own comment flags AdjustEnchantment/ApplyCriticalEffect
+as unported), so wiring the crit-spell cast into the sim is a separate follow-up —
+not done here to avoid changing the behavioral-reference combat with a partial
+WeaponInfo. The engine function is ready for the faithful combat swap.
+
+Also scoping this round: UpdateActorConfig/InitActorTables are large config loaders
+already largely covered by the service-injection pattern; PermanentStatChangeFeedback
+is PST-specific (personalized TNO/companion strrefs). Totals: unit 3171/3240/0.

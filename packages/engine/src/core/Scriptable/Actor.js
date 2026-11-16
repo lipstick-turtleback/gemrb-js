@@ -390,6 +390,23 @@ export class Actor extends Movable {
 		return true;
 	}
 
+	/**
+	 * ApplyCriticalEffect (Actor.cpp:7336–7352) — on a critical hit/miss, cast the
+	 * wielder's CastSpellOnCriticalHit / CastSpellOnCriticalMiss spell at the target
+	 * if the weapon qualifies (IsCriticalEffectEligible). Called from the attack-roll
+	 * resolution (Actor.cpp:7618/7660); the sim currently delegates that to its own
+	 * combat seam. Unverified, mechanically translated.
+	 */
+	static applyCriticalEffect(actor, target, wi, hit) {
+		const ref = hit
+			? { name: "CastSpellOnCriticalHit", opcode: -1 }
+			: { name: "CastSpellOnCriticalMiss", opcode: -1 };
+		const fx = actor.fxqueue.hasEffect(ref);
+		if (!fx) return;
+		if (!Actor.isCriticalEffectEligible(wi, fx)) return;
+		actor.services.applySpell?.(fx.Resource, target, actor, actor.getXPLevel(false));
+	}
+
 	constructor(services = {}) {
 		super(ScriptableType.ST_ACTOR, services);
 		// default the forced-action AI to the faithful OverrideActions port
