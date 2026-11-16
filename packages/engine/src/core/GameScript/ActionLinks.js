@@ -14,6 +14,7 @@
 // and compute the flags; the host renders.
 
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
+import { DS } from "../../includes/defsounds.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
@@ -48,6 +49,7 @@ import {
 	DOOR_FOUND,
 	DOOR_KEY,
 	DOOR_LOCKED,
+	DOOR_LOCKEDINFOTEXT,
 	DOOR_OPEN,
 	DOOR_SECRET,
 	DOOR_TRANSPARENT,
@@ -1111,6 +1113,45 @@ function clickCore(sender, me, speed, runtime) {
 /** Look up a registered action handler by name (for NIDSpecial synonyms). */
 function lookupActionHandler(name) {
 	return actionLinksBatch.find(([n]) => n === name)?.[1];
+}
+
+/** ToggleDoor (Actions.cpp:2612–2655) — unverified, mechanically translated: */
+function toggleDoor(sender, action, runtime) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	actor.setModal(Modal.None);
+	const door = actor.getCurrentArea()?.getDoorByGlobalID(action.int0Parameter);
+	if (!door) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const { point: p, distance } = door.getClosestApproach(actor);
+	const maxDist = runtime.maxOperatingDistance ?? 40;
+	if (distance <= maxDist) {
+		actor.setOrientation(actor.Pos, p, false);
+		if (!door.tryUnlock(actor)) {
+			if (door.Flags & DOOR_LOCKEDINFOTEXT && door.LockedStrRef !== -1) {
+				runtime.displayStringCore?.(door, door.LockedStrRef, DSF.CONSOLE | DSF.HEAD);
+			} else {
+				runtime.displayMsgAtLocation?.(HCStrings.DoorLocked, door, actor);
+			}
+			door.addTrigger(new TriggerEntry(TRIGGER.failedtoopen, actor.getGlobalID()));
+			// playsound unsuccessful opening of door
+			runtime.playDefaultSound?.(door.isOpen() ? DS.DS_CLOSE_FAIL : DS.DS_OPEN_FAIL);
+			sender.releaseCurrentAction();
+			return; // don't open door
+		}
+		// trap scripts are triggered by SetDoorOpen
+		door.setDoorOpen(!door.isOpen(), true, actor.getGlobalID());
+	} else {
+		moveNearerTo(sender, p, maxDist, 0, runtime);
+		return;
+	}
+	sender.setWait(1);
+	sender.releaseCurrentAction();
 }
 
 export const actionLinksBatch = [
@@ -6125,5 +6166,7 @@ export const actionLinksBatch = [
 		(s, a, r) => spellPointCore(s, a, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, r),
 		AF_BLOCKING | AF_ALIVE,
 	],
+	// NIDSpecial9 → ToggleDoor (GameScript.cpp table); unverified, mechanically translated:
+	["nidspecial9", (s, a, r) => toggleDoor(s, a, r), AF_BLOCKING],
 	// nidspecial10/11/12 (NoAction) live in DialogLinks after nidspecial1 to avoid prefix-shadow
 ];

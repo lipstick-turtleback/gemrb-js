@@ -2712,3 +2712,15 @@ precedes DialogLinks in the combined order, so findLink("nidspecial1") matched n
 DialogLinks immediately after nidspecial1. Lesson reinforced: the prefix-order audit must span
 ALL link arrays, not just within ActionLinks. Coverage 475/628 = 76%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 806: transcription push — ToggleDoor/nidspecial9 (+1 & helper)
+
+Transcribed the toggleDoor helper (Actions.cpp:2612–2655: setModal None, getDoorByGlobalID,
+getClosestApproach {point,distance}, within maxOperatingDistance → setOrientation + tryUnlock;
+on failure DOOR_LOCKEDINFOTEXT custom LockedStrRef vs DoorLocked feedback + failedtoopen trigger
+
+- DS_CLOSE_FAIL/DS_OPEN_FAIL sound; on success setDoorOpen(!isOpen) which fires trap scripts;
+  else moveNearerTo approach) and +1 unchecked handler nidspecial9 (ToggleDoor alias). Added the
+  missing DOOR_LOCKEDINFOTEXT=0x8000 export to Door.js (Door.h:33) — the import initially broke
+  166 tests until the export was added. Real-data flake cleared on re-run. Occurrence-count dup
+  check + prefix audit clean. Coverage 476/628 = 76%. Full suite (3195) + real-data + lint + web green.

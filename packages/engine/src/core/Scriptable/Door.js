@@ -33,6 +33,7 @@ export const DOOR_FOUND = 256;
 export const DOOR_TRANSPARENT = 512;
 export const DOOR_KEY = 1024;
 export const DOOR_HIDDEN = 8192;
+export const DOOR_LOCKEDINFOTEXT = 0x8000; // Door.h:33 — iwd2, custom locked text
 
 export class Door extends Highlightable {
 	constructor(services = {}) {
