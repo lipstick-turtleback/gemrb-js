@@ -3007,3 +3007,16 @@ startcutsceneex → startcutscene, spellwait → spell (AF_BLOCKING|AF_ALIVE|AF_
 staticsequence → playsequence. Registration audit clean. Coverage 586/628 = 93%. Full suite (3195)
 
 - real-data + lint + web green.
+
+## 2026-11-16 — round 833: transcription push — encounter/return/portal batch (+10); 95% crossed
+
+Transcribed +6 unchecked handlers + 1 synonym + 3 no-ops: ForceRandomEncounter (Actions.cpp:
+7795–7809) — worldmap.getLink(currentArea scriptName, resref0), variable1 → DestEntryPoint +
+game.randomEncounterEntry, setEncounterArea + game.randomEncounterArea; forcerandomencounterentry →
+forcerandomencounter; ReturnToStartLocation/returntostartloc (1447–1471) — HomeLocation walkTo(p, 0,
+int0) + clearPath; FloatMessageFixedRnd (1712–1722) — srcManager.getSrc + randomRef +
+floatMessageAtPoint; ActivatePortalCursor (6642–6663) / EnablePortalTravel (6665–6686) — getInfoPoint
+by objects[1].objectNameVar else sender, ST_PROXIMITY/ST_TRAVEL guard, Trapped |= / &= ~
+PORTAL_CURSOR=1 / PORTAL_TRAVEL=2 (dug Scriptable.h:44–45); CutSceneID (857–861) — debug log;
+deathmatchpositionarea/global/local — nullptr stubs → no-op. Registration audit clean. Coverage
+596/628 = 95%. Full suite (3195) + real-data + lint + web green.

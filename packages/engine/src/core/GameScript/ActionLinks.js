@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 93% (partial) / 91% (partial)
+// Readiness: 95% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7579,4 +7579,106 @@ export const actionLinksBatch = [
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
 	["staticsequence", (s, a, r) => lookupActionHandler("playsequence")?.(s, a, r), 0],
+	// ForceRandomEncounter (Actions.cpp:7795–7809) — unverified, mechanically translated:
+	[
+		"forcerandomencounter",
+		(sender, action, runtime) => {
+			const worldMap = runtime.worldmap;
+			const link = worldMap?.getLink(
+				sender.getCurrentArea()?.getScriptName(),
+				action.resref0Parameter,
+			);
+			if (!link) return;
+			if (action.variable1) {
+				link.DestEntryPoint = action.variable1;
+				runtime.matching.game.randomEncounterEntry = action.variable1;
+			}
+			worldMap.setEncounterArea(action.resref0Parameter, link);
+			runtime.matching.game.randomEncounterArea = action.resref0Parameter;
+		},
+		0,
+	],
+	[
+		"forcerandomencounterentry",
+		(s, a, r) => lookupActionHandler("forcerandomencounter")?.(s, a, r),
+		0,
+	],
+	// ReturnToStartLocation (Actions.cpp:1447–1471) — iwd2; unverified, mechanically translated:
+	[
+		"returntostartloc",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = actor.HomeLocation;
+			if (!p || (p.x === 0 && p.y === 0)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!actor.inMove?.() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, 0, action.int0Parameter);
+			}
+			if (!actor.inMove?.()) {
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// FloatMessageFixedRnd (Actions.cpp:1712–1722) — unused in the original; unverified, mechanically translated:
+	[
+		"floatmessagefixedrnd",
+		(sender, action, runtime) => {
+			const strList = runtime.srcManager?.getSrc(action.resref0Parameter);
+			if (!strList || strList.isEmpty?.()) return;
+			runtime.floatMessageAtPoint?.(sender, action.pointParameter, strList.randomRef?.());
+		},
+		0,
+	],
+	// ActivatePortalCursor (Actions.cpp:6642–6663) — PORTAL_CURSOR=1 (Scriptable.h:44); unverified, mechanically translated:
+	[
+		"activateportalcursor",
+		(sender, action) => {
+			const ip = action.objects[1]
+				? sender.getCurrentArea()?.getTileMap()?.getInfoPoint(action.objects[1].objectNameVar)
+				: sender;
+			if (!ip) return;
+			if (ip.Type !== ScriptableType.ST_PROXIMITY && ip.Type !== ScriptableType.ST_TRAVEL) return;
+			if (action.int0Parameter)
+				ip.Trapped |= 1; // PORTAL_CURSOR
+			else ip.Trapped &= ~1;
+		},
+		0,
+	],
+	// EnablePortalTravel (Actions.cpp:6665–6686) — PORTAL_TRAVEL=2 (Scriptable.h:45); unverified, mechanically translated:
+	[
+		"enableportaltravel",
+		(sender, action) => {
+			const ip = action.objects[1]
+				? sender.getCurrentArea()?.getTileMap()?.getInfoPoint(action.objects[1].objectNameVar)
+				: sender;
+			if (!ip) return;
+			if (ip.Type !== ScriptableType.ST_PROXIMITY && ip.Type !== ScriptableType.ST_TRAVEL) return;
+			if (action.int0Parameter)
+				ip.Trapped |= 2; // PORTAL_TRAVEL
+			else ip.Trapped &= ~2;
+		},
+		0,
+	],
+	// CutSceneID (Actions.cpp:857–861) — shouldn't get called; unverified, mechanically translated:
+	[
+		"cutsceneid",
+		(sender, action, runtime) => {
+			runtime.log?.("debug", `CutSceneID was called by ${sender.getScriptName()}!`);
+		},
+		0,
+	],
+	// deathmatchposition* are nullptr stubs in the actionnames table; unverified, mechanically translated:
+	["deathmatchpositionarea", () => {}, 0],
+	["deathmatchpositionglobal", () => {}, 0],
+	["deathmatchpositionlocal", () => {}, 0],
 ];
