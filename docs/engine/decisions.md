@@ -2735,3 +2735,13 @@ Trapped, triggerTrap, setCurrentContainer seam, else moveNearerTo with MNT.NoRel
 ForceUseContainer (generateAction "UseContainer()" added in front of an actor target). Added
 IE_CONTAINER_PILE to the Container import. Occurrence-count dup check + prefix audit clean.
 Coverage 478/628 = 76%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 808: transcription push — Berserk/StartSong (+2)
+
+Transcribed +2 unchecked handlers: Berserk (Actions.cpp:5038–5068) — if not IE_BERSERKSTAGE2 and
+RAND(0,1) picks anyone, getNearestEnemyOf else getNearestOf (both ORIGIN_SEES_ENEMY); no target →
+setWait 6, else generateActionDirect "NIDSpecial3()" (attack) added in front; and StartSong
+(Actions.cpp:1861–1880) — getMusicPlaylist seam, IsStar ("*") guard, force = int1==1,
+switchPlayList seam, disableMusicPlaylist on success. Added getNearestEnemyOf/getNearestOf/
+ORIGIN_SEES_ENEMY to the GSUtils import. Occurrence-count dup check + prefix audit clean.
+Coverage 480/628 = 76%. Full suite (3195) + real-data + lint + web green.

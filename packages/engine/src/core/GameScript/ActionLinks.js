@@ -70,7 +70,10 @@ import {
 	canSee,
 	createItemCore,
 	createMovementEffect,
+	getNearestEnemyOf,
+	getNearestOf,
 	moveBetweenAreasCore,
+	ORIGIN_SEES_ENEMY,
 	paramCopyNoOverride,
 	removeStoreItem,
 	resolveItemName,
@@ -6241,5 +6244,45 @@ export const actionLinksBatch = [
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
+	],
+	// Berserk (Actions.cpp:5038–5068) — unverified, mechanically translated:
+	[
+		"berserk",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			let target;
+			if (!act.getStat(IE.IE_BERSERKSTAGE2) && runtime.rand?.(0, 1)) {
+				// anyone
+				target = getNearestEnemyOf(map, act, ORIGIN_SEES_ENEMY, runtime.hasFeature);
+			} else {
+				target = getNearestOf(map, act, ORIGIN_SEES_ENEMY, runtime.hasFeature);
+			}
+			if (!target) {
+				sender.setWait(6);
+			} else {
+				// generate attack action
+				const newaction = runtime.generateActionDirect("NIDSpecial3()", target);
+				if (newaction) sender.addActionInFront(newaction);
+			}
+			sender.releaseCurrentAction();
+		},
+		AF_ALIVE,
+	],
+	// StartSong (Actions.cpp:1861–1880) — music playlist seams; unverified, mechanically translated:
+	[
+		"startsong",
+		(sender, action, runtime) => {
+			// the force play logic should be handled by SwitchPlayList
+			const poi = runtime.getMusicPlaylist?.(action.int0Parameter);
+			if (poi == null || poi === "*") return; // IsStar
+			// if fade parameter is force, force the music, otherwise schedule for next
+			const force = action.int1Parameter === 1;
+			const ret = runtime.switchPlayList?.(poi, force);
+			if (ret) runtime.disableMusicPlaylist?.(action.int0Parameter);
+		},
+		0,
 	],
 ];
