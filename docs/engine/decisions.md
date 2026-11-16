@@ -690,3 +690,34 @@ the split. The archive threshold is recorded in the log header and the archive
 README / AGENTS doc map point at the new snapshot. Future archives follow the
 same rule: move older entries verbatim into `archive/decisions-rounds-X-Y.md`,
 keep the recent ~500–700 lines living, and never alter a past entry's text.
+
+## 2026-11-16 — round 865: Projectile GetStartOffset + casting-glow geometry
+
+Started the census P1 list with the simplest self-contained leaf: the projectile
+casting-glow start offset. Ported into Projectile.js, marked unverified per the
+mechanical-copy-only directive:
+
+- GetStartOffset (Projectile.cpp:2193–2252): replaces the former host-seam stub
+  that returned (0,0). Returns (0,0) for no actor / no anims / PST_STATE_FLAGS;
+  else the hardcoded huge-monster offset if non-zero, else the selection-circle
+  ellipse offset per orientation (S/SSW half-height, W/E double-width, the four
+  diagonals via GetEllipseOffset, N double-height).
+- GetCastingOffset (Projectile.cpp:2109–2160): GA_BIGBAD-only hardcoded offsets
+  for the nine west-half orientations, mirrored (negate x) for the east half via
+  FlipOrientation.
+- GetEllipseOffset (Projectile.cpp:2171–2178): 2·sqrt(a·b/(a+b)) with C++ int
+  division/truncation kept (a=w², b=h²).
+- GetEllipseSize (Projectile.cpp:2180–2191): w=2·max(1,(circleSize−1)·8),
+  h=trunc(w·0.6), then both ×1.1. The ×1.4 touch multiplier is a host input seam
+  (EventMgr::TouchInputEnabled), false headless — consistent with the IsTouchGUI
+  permanent-false port.
+
+Sanity-checked headlessly: S/W/N/E ellipse offsets, BIGBAD S and mirrored BIGBAD
+E, and the null/PST guards all match hand-computed values.
+
+Census correction (dig-once): EffectQueue.IsInstant / fx_instant
+(EffectQueue.cpp:242–249) are inside a /* */ comment block in the oracle — dead
+code, nothing to port. The r863 name-census matched commented lines; the pending
+queue and EffectQueue note are corrected. Also noted while scoping: Inventory.
+InvalidSlot is just an error-log helper and Action::MakeAction is `new Action`,
+so those P1 items are trivial. Totals: unit 3171/3240/0.

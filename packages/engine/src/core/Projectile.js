@@ -25,8 +25,10 @@ import { GA, IE } from "../includes/ie_stats.js";
 import { distance, ScriptableType } from "./Core.js";
 import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
+import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import {
+	flipOrientation,
 	getMathyOrientation,
 	getNextFace,
 	getOrient,
@@ -43,6 +45,85 @@ import { BlitFlags } from "./Sprite2D.js";
 
 // GA_BIGBAD (Actor.h:157).
 const GA_BIGBAD = 131072;
+
+/**
+ * GetCastingOffset (Projectile.cpp:2109–2160) — hardcoded casting-glow offset for
+ * huge (GA_BIGBAD) monsters, mirrored across the N–S axis for the east half.
+ * Unverified, mechanically translated.
+ */
+function getCastingOffset(actor) {
+	const offset = new Point(0, 0);
+	if (!actor) return offset;
+	if (!actor.validTarget(GA_BIGBAD)) return offset;
+	let direction = actor.getOrientation();
+	const origDirection = direction;
+	if (direction > Orient.N) direction = flipOrientation(direction);
+	switch (direction) {
+		case Orient.S:
+			offset.x = 0xc;
+			offset.y = 0xa3;
+			break;
+		case Orient.SSW:
+			offset.x = -0x60;
+			offset.y = 0x97;
+			break;
+		case Orient.SW:
+			offset.x = -0xb4;
+			offset.y = 0x73;
+			break;
+		case Orient.WSW:
+			offset.x = -0xe1;
+			offset.y = 0x3b;
+			break;
+		case Orient.W:
+			offset.x = -0xe9;
+			offset.y = 0;
+			break;
+		case Orient.WNW:
+			offset.x = -0xd4;
+			offset.y = -0x3a;
+			break;
+		case Orient.NW:
+			offset.x = -0x9f;
+			offset.y = -0x65;
+			break;
+		case Orient.NNW:
+			offset.x = -0x5d;
+			offset.y = -0x80;
+			break;
+		case Orient.N:
+			offset.x = -0xd;
+			offset.y = -0x90;
+			break;
+		default:
+			break; // upstream error("Mishandled orientation mirroring")
+	}
+	if (origDirection > Orient.N) offset.x = -offset.x;
+	return offset;
+}
+
+/** GetEllipseOffset (Projectile.cpp:2171–2178) — 2·sqrt(a·b/(a+b)) with int math. */
+function getEllipseOffset(ellipse) {
+	const a = ellipse.w * ellipse.w;
+	const b = ellipse.h * ellipse.h;
+	const c = Math.max(1, a + b);
+	return 2 * Math.trunc(Math.sqrt(Math.trunc((a * b) / c)));
+}
+
+/**
+ * GetEllipseSize (Projectile.cpp:2180–2191) — selection-circle ellipse from the
+ * avatar circle size (lifted from the EEs). The touch-input multiplier is a host
+ * input seam (EventMgr::TouchInputEnabled); headless it is false → 1.1.
+ * Unverified, mechanically translated.
+ */
+function getEllipseSize(circleSize) {
+	let w = 2 * Math.max(1, (circleSize - 1) * 8);
+	let h = Math.trunc(w * 0.6); // NOTE: not quite 12/16!
+	const multiplier = 1.1;
+	w = Math.trunc(w * multiplier);
+	h = Math.trunc(h * multiplier);
+	return { w, h };
+}
 
 /** ProHeights (Projectile.h:14–20). */
 export const ProHeights = Object.freeze({
@@ -670,9 +751,73 @@ export class Projectile {
 		return this.state;
 	}
 
-	/** GetStartOffset (Projectile.cpp:2193) — casting-glow offset, host seam. */
-	getStartOffset(_actor) {
-		return new Point(0, 0);
+	/**
+	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
+	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
+	 * Unverified, mechanically translated.
+	 */
+	getStartOffset(actor) {
+		const start = new Point(0, 0);
+		const anims = actor?.getAnims?.();
+		// unlikely, but does happen; PST has no casting-glow offset
+		if (!actor || !anims || this.services?.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return start;
+
+		// check for the hardcoded offset of huge monsters
+		const ptOffset = getCastingOffset(actor);
+		start.x += ptOffset.x;
+		start.y += ptOffset.y;
+		if (ptOffset.x !== 0 || ptOffset.y !== 0) return start;
+
+		// regular selection circle offset
+		const ellipse = getEllipseSize(anims.getCircleSize());
+		let offset;
+		switch (actor.getOrientation()) {
+			case Orient.S:
+			case Orient.SSW:
+				start.y += Math.trunc(ellipse.h / 2);
+				break;
+			case Orient.SW:
+			case Orient.WSW:
+				offset = getEllipseOffset(ellipse);
+				start.x -= offset;
+				start.y += offset;
+				break;
+			case Orient.W:
+			case Orient.WNW:
+				start.x -= ellipse.w * 2;
+				start.y += 1;
+				break;
+			case Orient.NW:
+			case Orient.NNW:
+				offset = getEllipseOffset(ellipse);
+				start.x -= offset;
+				start.y -= offset;
+				break;
+			case Orient.N:
+			case Orient.NNE:
+				start.y -= ellipse.h * 2;
+				break;
+			case Orient.NE:
+			case Orient.ENE:
+				offset = getEllipseOffset(ellipse);
+				start.x += offset;
+				start.y -= offset;
+				break;
+			case Orient.E:
+			case Orient.ESE:
+				start.x += ellipse.w * 2;
+				start.y += 1;
+				break;
+			case Orient.SE:
+			case Orient.SSE:
+				offset = getEllipseOffset(ellipse);
+				start.x += offset;
+				start.y += offset;
+				break;
+			default:
+				break; // upstream error("Bad orientation!") — currently impossible
+		}
+		return start;
 	}
 
 	/** MoveTo (Projectile.cpp:893–906). */
