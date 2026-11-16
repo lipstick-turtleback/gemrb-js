@@ -1152,3 +1152,19 @@ strength/intelligence/wisdom/constitution/dexterity/charisma modifiers via
 removeAllDetrimentalEffects at each base score), registered Restoration (0x447).
 Sanity-checked the disease param set/opcode and the six detrimental refs with their
 base-score thresholds. Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 891: IWD2 Barbarian Rage
+
+Ported fx_barbarian_rage (tireless rage — no fatigue — at barbarian level ≥ 20;
+otherwise apply the FATIGUE malus spell to the target just as the effect is about to
+expire, GameTime+1 == Duration, with the caster resolved via GetCasterObject),
+registered BarbarianRage (0x440). The barbarian level is read through the existing
+Actor service seam (services.getBarbarianLevel). Sanity-checked the expiry cast, the
+tireless branch, and the not-expiry no-cast. Unverified.
+
+Dig-once (for the remaining shroud/vitriolic/soul-eater opcodes): GetCasterObject() is
+a macro (EffectQueue.h:83) = core->GetGame()->GetActorByGlobalID(fx->CasterID);
+ApplyDamageNearby (IWDOpcodes.cpp:319) iterates the area's actors and applies a damage
+effect (fx_damage_opcode_ref, Parameter1, damagetype<<16, FX_TARGET_PRESET, copying
+Power/dice/Resource/SourceRef) to every other actor within personal distance 20.
+FatigueRef = "FATIGUE" (IWDOpcodes.cpp:2903). Totals: unit 3171/3240/0.

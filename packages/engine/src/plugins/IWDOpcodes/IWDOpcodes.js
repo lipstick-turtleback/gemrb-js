@@ -1550,6 +1550,22 @@ function fx_restoration(_owner, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_barbarian_rage (IWDOpcodes.cpp) — IWD2 Barbarian Rage: tireless at level 20,
+ * otherwise apply the FATIGUE malus spell just before expiry. Unverified, mechanically
+ * translated. */
+function fx_barbarian_rage(_owner, target, fx, ctx) {
+	// tireless rage (no fatigue)
+	if ((target.services.getBarbarianLevel?.(target) ?? 0) >= 20) return FX_RESULT.NOT_APPLIED;
+	// apply a spell with the maluses just as we're about to expire
+	// (currently -2 str, -2 dex, fatigue icon)
+	if (ctx.getGameTime() + 1 === fx.Duration) {
+		// GetCasterObject() (EffectQueue.h:83)
+		const caster = ctx.getGame()?.getActorByGlobalID?.(fx.CasterID);
+		ctx.applySpell("FATIGUE", target, caster, 0); // FatigueRef (IWDOpcodes.cpp:2903)
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1666,5 +1682,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("PersistentUseEffectList", wrap(fx_persistent_use_effect_list), 0, 0x434),
 		makeEffectDesc("SummonCreature2", wrap(fx_summon_creature2), 0, 0x103),
 		makeEffectDesc("Restoration", wrap(fx_restoration), 0, 0x447),
+		makeEffectDesc("BarbarianRage", wrap(fx_barbarian_rage), 0, 0x440),
 	];
 }
