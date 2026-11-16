@@ -239,6 +239,50 @@ async function boot(filesystem, label) {
 		map.addActor(pc, true);
 	});
 
+	// Interactive area objects (doors/containers/info-points): hover highlight + click.
+	// Doors start closed and toggle on click (open/close polygon swap); the tile-art
+	// open/close repaint (specs/doors.md §14) is a later render step.
+	const doorOpen = new Map();
+	const interactives = [];
+	(area.entities.doors ?? []).forEach((d, i) => {
+		doorOpen.set(i, false);
+		interactives.push({ kind: "door", idx: i, d, name: d.shortName || d.longName || `Door${i}` });
+	});
+	for (const c of area.entities.containers ?? []) {
+		interactives.push({ kind: "container", e: c, name: c.name || "Container" });
+	}
+	for (const p of area.entities.infoPoints ?? []) {
+		interactives.push({ kind: "info", e: p, name: p.name || "Info point" });
+	}
+	const shapeOf = (o) => {
+		if (o.kind === "door") {
+			const open = doorOpen.get(o.idx);
+			return {
+				poly: open ? o.d.openPolygon : o.d.closedPolygon,
+				bbox: open ? o.d.openedBBox : o.d.closedBBox,
+			};
+		}
+		return { poly: o.e.polygon, bbox: o.e.bbox };
+	};
+	const pointInPoly = (x, y, poly) => {
+		let inside = false;
+		for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+			const xi = poly[i].x;
+			const yi = poly[i].y;
+			const xj = poly[j].x;
+			const yj = poly[j].y;
+			if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+		}
+		return inside;
+	};
+	const objectAt = (x, y) =>
+		interactives.find((o) => {
+			const { poly, bbox } = shapeOf(o);
+			if (poly && poly.length >= 3) return pointInPoly(x, y, poly);
+			return bbox && x >= bbox.x && x <= bbox.x + bbox.w && y >= bbox.y && y <= bbox.y + bbox.h;
+		}) ?? null;
+	let hoveredObj = null;
+
 	const sprites = await prefetchActorFrames(eng, map);
 
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
@@ -310,6 +354,23 @@ async function boot(filesystem, label) {
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(floorCanvas, view.x, view.y, sw, sh, 0, 0, canvas.width, canvas.height);
 		ctx.setTransform(view.zoom, 0, 0, view.zoom, -view.x * view.zoom, -view.y * view.zoom);
+		// Door outlines (subtle) + hovered-object highlight (GemRB reveals these on hover).
+		for (const o of interactives) {
+			const hovered = o === hoveredObj;
+			if (o.kind !== "door" && !hovered) continue;
+			const { poly, bbox } = shapeOf(o);
+			ctx.strokeStyle = hovered ? "rgba(255,208,64,0.95)" : "rgba(96,160,255,0.30)";
+			ctx.lineWidth = (hovered ? 2 : 1) / view.zoom;
+			ctx.beginPath();
+			if (poly && poly.length >= 3) {
+				ctx.moveTo(poly[0].x, poly[0].y);
+				for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+				ctx.closePath();
+			} else if (bbox) {
+				ctx.rect(bbox.x, bbox.y, bbox.w, bbox.h);
+			}
+			ctx.stroke();
+		}
 		for (const actor of map.actors) {
 			if (!actor.Pos) continue;
 			if (
@@ -357,6 +418,7 @@ async function boot(filesystem, label) {
 	);
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
+	window.__grbObjects = { interactives, doorOpen, shapeOf }; // debug handle
 
 	const toWorld = (ev) => {
 		const rect = canvas.getBoundingClientRect();
@@ -371,12 +433,36 @@ async function boot(filesystem, label) {
 			return;
 		}
 		const { x, y } = toWorld(ev);
+		// Interactive objects take priority over select/move (clicking a door opens it).
+		const obj = objectAt(x, y);
+		if (obj) {
+			if (obj.kind === "door") {
+				doorOpen.set(obj.idx, !doorOpen.get(obj.idx));
+				setStatus(`${obj.name}: ${doorOpen.get(obj.idx) ? "opened" : "closed"}`);
+			} else if (obj.kind === "container") {
+				setStatus(`${obj.name} — container (${obj.e.itemCount ?? 0} items)`);
+			} else {
+				setStatus(`${obj.name}${obj.e.destination ? ` → ${obj.e.destination}` : ""} — info point`);
+			}
+			return;
+		}
 		const nearest = actorAt(x, y);
 		if (nearest) {
 			if (ev.shiftKey) toggleSelection(nearest);
 			else setSelection([nearest]);
 		} else if (selected.size) {
 			moveSelected({ x, y });
+		}
+	});
+
+	// Hover: highlight the interactive under the cursor and show a pointer.
+	canvas.addEventListener("mousemove", (ev) => {
+		if (panning || leftDown) return;
+		const { x, y } = toWorld(ev);
+		const obj = objectAt(x, y);
+		if (obj !== hoveredObj) {
+			hoveredObj = obj;
+			canvas.style.cursor = obj ? "pointer" : "default";
 		}
 	});
 

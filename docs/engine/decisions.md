@@ -403,3 +403,18 @@ table-less creatures. This also lifted area-creature rendering from 15 to **31/3
 Still a demo party (hand-set stats/abilities, no full char-gen rules, no inventory/spells);
 the real char-gen/GAM load remains the follow-up. Totals: unit 3152/3224/0 (3224 with
 GRB_TEST_DATA).
+
+## 2026-11-16 — interactive area: doors/containers/info-points (hover + click)
+
+Added the interactive-objects layer (rendering-order.md step 5, Map.cpp:1021 outlines): the
+host builds interactives from area.entities — **21 doors, 42 containers, 38 info-points** in
+AR0602 — and draws door outlines subtly + a gold highlight on the hovered object (ray-casting
+point-in-polygon, bbox fallback for pile/vertex-less records). Hover sets a pointer cursor;
+click takes priority over select/move: a **door toggles open/closed** (openPolygon/closedPolygon
+
+- bbox swap), a container reports its item count, an info-point reports its destination.
+  Verified in headless Chromium: DOOR01 click flips closed→open, all 101 objects registered,
+  party movement unaffected. This is a host-side demo interaction — the faithful
+  Door::SetDoorOpen state machine (specs/doors.md: triggers, searchmap repaint, unlock/pick) and
+  the door tile-art open/close repaint (specs/doors.md §14 secondary-over-floor blit) are the
+  next wiring steps. Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).
