@@ -251,3 +251,17 @@ full decode is wired. Verified vs the demo disc: SW1H01 → engine Item (strref 
 20, price 25, weight 10, 1 ability, icon ISW1H01). Pinned by boot.test.js (mock + real).
 Next boot-critical importer: CRE→Actor (spawn the party), then Spell/Store. Totals: unit
 3176/3246/0 (3246 with GRB_TEST_DATA).
+
+## 2026-11-16 — boot wiring: CRE→Actor importer (spawn-ready actors)
+
+CREImporter.js was an 8-line stub; added `importCreature(parsed)` building a faithful
+engine `Actor` — core BaseStats (abilities STR/STREXTRA/INT/WIS/DEX/CON/CHR, EA/general/
+race/class/specific/sex/alignment/kit, HP/maxHP/level/morale/animation-id) per
+CREImporter.cpp GetActor, base mirrored into Modified so getStat reads work pre-refresh;
+carries portraits/dialog/scriptName/CRE scripts/xp/gold for the later wiring. Wired into
+boot.js `loadCreature`. Byte decode stays in core parseCre; TLK name resolution,
+inventory/spell memorization, and the CRE effect block are pending; actor position comes
+from the ARE entity (Game::LoadArea), not the CRE. Verified vs the demo disc: IMOEN →
+engine Actor (STR 12, DEX 10, HP 6/6, EA 128, animId 0x6310). Pinned by boot.test.js
+(mock + real). Next: Game/Map boot (load starting area + place these actors), then render.
+Totals: unit 3177/3247/0 (3247 with GRB_TEST_DATA).

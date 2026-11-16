@@ -10,6 +10,9 @@ import {
 	createResourceCache,
 } from "../src/boot.js";
 import { Item } from "../src/core/Item.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { IE } from "../src/includes/ie_stats.js";
+import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
@@ -101,6 +104,48 @@ test("importItem maps parsed ITM onto an engine Item (stack 1->0 hack)", () => {
 	assert.equal(importItem(null), null);
 });
 
+test("importCreature maps parsed CRE onto an engine Actor (base stats)", () => {
+	const parsed = {
+		strength: 12,
+		strengthExtra: 0,
+		intelligence: 10,
+		wisdom: 9,
+		dexterity: 10,
+		constitution: 11,
+		charisma: 13,
+		ea: 128,
+		general: 1,
+		race: 1,
+		class: 4,
+		specific: 0,
+		sex: 2,
+		alignment: 0x31,
+		kit: 0,
+		hp: 6,
+		maxHp: 6,
+		level: 1,
+		morale: 10,
+		animId: 0x6310,
+		longStrRef: 1,
+		shortStrRef: 2,
+		smallPortrait: "IMOENS",
+		largePortrait: "IMOENL",
+		dialogResRef: "IMOEN",
+		scriptName: "IMOEN",
+		scripts: ["", "", "", "", ""],
+		xp: 0,
+		gold: 0,
+	};
+	const a = importCreature(parsed);
+	assert.ok(a instanceof Actor);
+	assert.equal(a.BaseStats[IE.IE_STR], 12);
+	assert.equal(a.BaseStats[IE.IE_EA], 128);
+	assert.equal(a.BaseStats[IE.IE_HITPOINTS], 6);
+	assert.equal(a.Modified[IE.IE_STR], 12, "base mirrored to modified");
+	assert.equal(a.BaseStats[IE.IE_ANIMATION_ID], 0x6310);
+	assert.equal(importCreature(null), null);
+});
+
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
@@ -124,4 +169,9 @@ test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	const sword = eng.gameData.getItem("SW1H01");
 	assert.ok(sword instanceof Item, "getItem returns an engine Item");
 	assert.ok(sword.extHeaders.length > 0, "item ability headers imported");
+	// CRE importer: a real CRE becomes an engine Actor with base stats.
+	await eng.cache.prefetchCreature("IMOEN");
+	const imoen = eng.gameData.getCreature("IMOEN");
+	assert.ok(imoen instanceof Actor, "getCreature returns an engine Actor");
+	assert.ok(imoen.BaseStats[IE.IE_STR] > 0, "CRE ability stats imported");
 });

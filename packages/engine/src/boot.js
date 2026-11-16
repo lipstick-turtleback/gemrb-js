@@ -22,6 +22,7 @@ import {
 } from "@grb/core";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { importCreature } from "./plugins/CREImporter/CREImporter.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
@@ -89,9 +90,9 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 
 /**
  * The injected GameData services, reading synchronously from the cache. loadItem builds
- * an engine Item via importItem; spell / store / effect loaders currently return the
- * parsed resource objects (engine-class importers are the next wiring step). loadCreature
- * returns the parsed CRE until the CRE→Actor importer is wired.
+ * an engine Item (importItem) and loadCreature an engine Actor (importCreature); spell /
+ * store / effect loaders currently return the parsed resource objects (engine-class
+ * importers are the next wiring step).
  */
 export function createGameDataServices(cache, opts = {}) {
 	return {
@@ -100,7 +101,7 @@ export function createGameDataServices(cache, opts = {}) {
 		loadSpell: (ref) => cache.peekSpell(ref),
 		loadStore: (ref) => cache.peekStore(ref),
 		loadEffect: (ref) => cache.peekEffect(ref),
-		loadCreature: (ref) => cache.peekCreature(ref),
+		loadCreature: (ref) => importCreature(cache.peekCreature(ref)),
 		hasFeature: opts.hasFeature ?? (() => false),
 		getDictionaryValue: opts.getDictionaryValue ?? ((_name, def) => def),
 		getReputation: opts.getReputation ?? (() => 0),
