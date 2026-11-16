@@ -1054,3 +1054,14 @@ elemental 15 / magic 3 resistance, +2 saves, stoneskins floor of 8 that keeps a 
 existing value). Registered StormShell/Aegis/TortoiseShell (0x422/0x426/0x432).
 Sanity-checked the resist deltas, the tortoise immobile/opt-out/gate branches, and the
 aegis stoneskins floor/keep-higher. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 882: IWD2 Resilient Sphere / Protection From Elements / Energy Drain
+
+Ported three more IWD2 opcodes, marked unverified: fx_resilient_sphere (held + helpless;
+the upstream combined `SS_HELD | SS_RESILIENT` spell-state value is kept verbatim as a
+quirk), fx_protection_from_elements (+15 fire/cold/acid/electricity and the 2nd-ed
+magic-fire/magic-cold resistances), and fx_energy_drain (−5 current HP per level on
+first apply, +level drain, −param1 to all saves, −5 max HP per level). Registered
+ResilientSphere/ProtectionFromElements/EnergyDrain (0x414/0x423/0x431). Sanity-checked
+the helpless state, resist deltas, and the energy-drain first-apply/not-first-apply/
+zero-param branches. Totals: unit 3171/3240/0.

@@ -1237,6 +1237,54 @@ function fx_aegis(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_resilient_sphere (IWDOpcodes.cpp) — IWD2 Resilient Sphere: held + helpless
+ * (the combined SS_HELD|SS_RESILIENT spell-state value is kept verbatim). Unverified,
+ * mechanically translated. */
+function fx_resilient_sphere(_owner, target, _fx, ctx) {
+	target.setSpellState(OpcodeParams.SS_HELD | OpcodeParams.SS_RESILIENT);
+	target.stateSet(IE.STATE_HELPLESS);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.RESILIENT);
+		target.setOverlay(OV.OV_RESILIENT);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_protection_from_elements (IWDOpcodes.cpp) — IWD2 Protection From Elements:
+ * +15 fire/cold/acid/electricity (+2ed magic fire/cold) resistance. Unverified,
+ * mechanically translated. */
+function fx_protection_from_elements(_owner, target, _fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_ELEMPROT)) return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.ELEMPROT);
+	STAT_ADD(target, IE.IE_RESISTFIRE, 15);
+	STAT_ADD(target, IE.IE_RESISTCOLD, 15);
+	STAT_ADD(target, IE.IE_RESISTACID, 15);
+	STAT_ADD(target, IE.IE_RESISTELECTRICITY, 15);
+	// compatible with 2nd ed
+	STAT_ADD(target, IE.IE_RESISTMAGICFIRE, 15);
+	STAT_ADD(target, IE.IE_RESISTMAGICCOLD, 15);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.setColorMod(0xff, RGBModifier.ADD, 0x4f, new Color(0, 0, 0xc0, 0));
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_energy_drain (IWDOpcodes.cpp) — IWD2 Energy Drain: −5 HP/level, level drain,
+ * −param1 to all saves, −5 max HP/level. Unverified, mechanically translated. */
+function fx_energy_drain(_owner, target, fx, ctx) {
+	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
+	if (fx.FirstApply) {
+		// hitpoints don't have base/modified, only current
+		BASE_SUB(target, IE.IE_HITPOINTS, fx.Parameter1 * 5);
+	}
+	// if there is another energy drain effect (level drain), add them up
+	STAT_ADD(target, IE.IE_LEVELDRAIN, fx.Parameter1);
+	// bonus to all saves
+	handleSaveBoni(target, -fx.Parameter1, fx.TimingMode, ctx);
+	STAT_SUB(target, IE.IE_MAXHITPOINTS, fx.Parameter1 * 5);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1336,5 +1384,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("StormShell", wrap(fx_storm_shell), 0, 0x422),
 		makeEffectDesc("Aegis", wrap(fx_aegis), 0, 0x426),
 		makeEffectDesc("TortoiseShell", wrap(fx_tortoise_shell), 0, 0x432),
+		makeEffectDesc("ResilientSphere", wrap(fx_resilient_sphere), 0, 0x414),
+		makeEffectDesc("ProtectionFromElements", wrap(fx_protection_from_elements), 0, 0x423),
+		makeEffectDesc("EnergyDrain", wrap(fx_energy_drain), 0, 0x431),
 	];
 }
