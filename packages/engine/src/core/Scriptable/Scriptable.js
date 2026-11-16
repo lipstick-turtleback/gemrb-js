@@ -1700,7 +1700,9 @@ export class Scriptable {
 	/** SetPos (Scriptable.h:330–334). */
 	setPos(pos) {
 		this.Pos = new Point(pos.x, pos.y);
-		this.SMPos = new SearchmapPoint(pos);
+		// SearchmapPoint(const Point&) needs a real Point — a plain {x,y} record
+		// would land in the (x,y) numeric overload and corrupt the tile coords.
+		this.SMPos = new SearchmapPoint(this.Pos);
 	}
 
 	/**

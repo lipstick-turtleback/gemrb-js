@@ -1176,6 +1176,7 @@ export class Game extends Scriptable {
 		if (this.combatCounter) return;
 		if (this.services.inCutSceneMode?.()) return;
 		if (this.gameTime % 600 !== 0) return;
+		if (!this.pcs.length) return; // port safety: upstream Roll(1,0) asserts
 		if (RAND(1, 100) > 16) return; // yep, the original used 16%
 		const offset = RAND(1, this.pcs.length);
 		const pc = this.pcs[offset - 1];

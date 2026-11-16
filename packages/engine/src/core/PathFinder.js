@@ -440,6 +440,16 @@ export function* gridRayCast(from, to) {
 	const sy = tiles ? 2 * from.y + 1 : from.y;
 	const dx = tiles ? 2 * to.x + 1 : to.x;
 	const dy = tiles ? 2 * to.y + 1 : to.y;
+	// port safety: the C++ walk on garbage coords is UB; here a non-finite
+	// input would spin the while-loop forever (NaN !== NaN), so yield nothing.
+	if (
+		!Number.isFinite(sx) ||
+		!Number.isFinite(sy) ||
+		!Number.isFinite(dx) ||
+		!Number.isFinite(dy)
+	) {
+		return;
+	}
 	let x = Math.trunc(sx / w);
 	let y = Math.trunc(sy / h);
 	const targetX = Math.trunc(dx / w);

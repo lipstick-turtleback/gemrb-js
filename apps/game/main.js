@@ -12,7 +12,7 @@ import {
 	stanceAnimRef,
 	TYPE_BY_EXT,
 } from "@grb/core";
-import { bootEngine, IE } from "@grb/engine";
+import { bootEngine, HCStrings, IE, IF } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -26,6 +26,7 @@ import {
 	drawActorFrame,
 	resolveActorBody,
 	STANCE,
+	STANCE_ONCE,
 } from "./sprites.js";
 
 const canvas = document.getElementById("view");
@@ -51,6 +52,8 @@ const audio = {
 
 /** Decoded standing frames cached per actor (the loop redraws them at live positions). */
 let spriteCache = new WeakMap();
+/** Actors with an in-flight stance re-decode (don't stack duplicate decodes). */
+const spritePending = new WeakSet();
 /** Every decoded ImageBitmap, so a reboot/area-change can close() them (free GPU memory). */
 const liveBitmaps = new Set();
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
@@ -62,7 +65,12 @@ function cleanupSprites() {
 
 /** Resolve + decode an actor's standing BAM frame once; null keeps the marker fallback. */
 async function actorFrame(eng, actor) {
-	if (spriteCache.has(actor)) return spriteCache.get(actor);
+	// Stance-aware cache: re-decode when the engine stance changes (attack swings,
+	// death, corpse). Orientation is baked at decode time (interim — the full
+	// animation pass is the render-fidelity milestone).
+	const stance = actor.getStance?.() ?? STANCE.READY;
+	const cached = spriteCache.get(actor);
+	if (cached && cached.stance === stance) return cached.frame;
 	let frame = null;
 	const animId = actor.BaseStats?.[IE.IE_ANIMATION_ID] ?? 0;
 	const body = await resolveActorBody(eng.scheduler, { animId, colors: actor.colors });
@@ -73,7 +81,7 @@ async function actorFrame(eng, actor) {
 		let bamRef = body.resRef;
 		let lawCycle = null;
 		if (body.row) {
-			const st = avatarStance(body.row, STANCE.READY);
+			const st = avatarStance(body.row, stance);
 			const ref = stanceAnimRef(body.row, st, actor.Orientation ?? 0);
 			if (ref) {
 				bamRef = ref.resRef;
@@ -91,16 +99,16 @@ async function actorFrame(eng, actor) {
 					if (c && c.framesCount > 0 && c.firstFrame + c.framesCount <= logical) fb = { cycle: c };
 				}
 				if (!fb) {
-					fb = cycleForStance(
-						bam,
-						STANCE.READY,
-						actor.Orientation ?? 0,
-						bodyLayout(bam.cycles.length),
-					);
+					fb = cycleForStance(bam, stance, actor.Orientation ?? 0, bodyLayout(bam.cycles.length));
 				}
 				if (fb) {
 					const palette = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
-					const d = bam.decodeFrame(fb.cycle.firstFrame, palette);
+					// once-plays (death/corpse/attack) show their last frame as the interim
+					// static pose; looping stances show the first.
+					const idx = STANCE_ONCE.has(stance)
+						? fb.cycle.firstFrame + fb.cycle.framesCount - 1
+						: fb.cycle.firstFrame;
+					const d = bam.decodeFrame(idx, palette);
 					// ImageData needs a Uint8ClampedArray; decodeFrame returns a Uint8Array.
 					const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
 					const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
@@ -112,7 +120,7 @@ async function actorFrame(eng, actor) {
 			}
 		}
 	}
-	spriteCache.set(actor, frame);
+	spriteCache.set(actor, { stance, frame });
 	return frame;
 }
 
@@ -136,7 +144,34 @@ async function boot(filesystem, label) {
 		audio,
 		input,
 		time,
+		getMilliseconds: () => performance.now(),
 	});
+	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
+	// entries the hit chain emits so the sync getString seam resolves them.
+	await Promise.all(
+		[
+			HCStrings.AttackRoll,
+			HCStrings.AttackRollLeft,
+			HCStrings.Hit,
+			HCStrings.Miss,
+			HCStrings.CriticalHit,
+			HCStrings.CriticalMiss,
+			HCStrings.ConcealedMiss,
+			HCStrings.Death,
+			HCStrings.ActionAttack,
+		].map((s) => eng.prefetchString(s).catch(() => "")),
+	);
+	const logEl = document.getElementById("combatlog");
+	const logLines = [];
+	const logLine = (text) => {
+		logLines.push(text);
+		if (logLines.length > 8) logLines.shift();
+		logEl.style.display = "block";
+		logEl.replaceChildren(
+			...logLines.map((l) => Object.assign(document.createElement("div"), { textContent: l })),
+		);
+	};
+	eng.onDisplayString = (text) => logLine(text);
 	const params = new URLSearchParams(location.search);
 	// Starting area comes from startare.2da (Game.cpp:425 LoadTable("startare")), not a
 	// hardcoded ref; ?area= overrides it for debugging. BG2 demo START_AREA is AR0602.
@@ -244,7 +279,15 @@ async function boot(filesystem, label) {
 	party.forEach((pc, i) => {
 		pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
 		map.addActor(pc, true);
+		eng.game.joinParty(pc); // the game.pcs roster + InParty slot (Game.cpp:1699)
 	});
+	// Starting weapon for the fighter so the attack chain has a melee header
+	// (equipping effects/quickslots are a later step; SetEquippedSlot interim).
+	await eng.cache.prefetchItem("SW1H01");
+	party[0].inventory.setSlotItemRes("SW1H01", 35); // SLOT_MELEE
+	party[0].inventory.Equipped = 0;
+	party[0].inventory.cacheAllWeaponInfo();
+	party[0].refreshEffectsNow();
 
 	// Interactive area objects (doors/containers/info-points): hover highlight + click.
 	// Doors start closed and toggle on click (open/close polygon swap); the tile-art
@@ -492,7 +535,7 @@ async function boot(filesystem, label) {
 				actor.Pos.y > view.y + sh + 64
 			)
 				continue;
-			const frame = spriteCache.get(actor);
+			const frame = spriteCache.get(actor)?.frame;
 			if (frame) {
 				drawActorFrame(ctx, frame, actor.Pos, false);
 			} else {
@@ -510,6 +553,18 @@ async function boot(filesystem, label) {
 			ctx.ellipse(a.Pos.x, a.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
 			ctx.stroke();
 		}
+		// Minimal HP feedback: a bar over selected or recently-hit actors (the real
+		// GUI draws portrait HP; this is the interim mechanics harness).
+		for (const a of map.actors) {
+			if (!a.Pos || (!selected.has(a) && !a.LastDamage)) continue;
+			const hp = a.getStat(IE.IE_HITPOINTS);
+			const max = a.getStat(IE.IE_MAXHITPOINTS) || 1;
+			const w = 30;
+			ctx.fillStyle = "#20202a";
+			ctx.fillRect(a.Pos.x - w / 2, a.Pos.y - 46, w, 4);
+			ctx.fillStyle = a.InParty ? "#40ff40" : "#ff5050";
+			ctx.fillRect(a.Pos.x - w / 2, a.Pos.y - 46, w * Math.max(0, Math.min(1, hp / max)), 4);
+		}
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		if (boxDrag) {
 			ctx.strokeStyle = "#40ff40";
@@ -526,7 +581,7 @@ async function boot(filesystem, label) {
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click/shift-click/box-drag to select, click floor to move · wheel zoom / right-drag pan`,
+		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click/shift-click/box-drag select, click floor move, click hostile attack · wheel zoom / right-drag pan`,
 	);
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
@@ -561,7 +616,21 @@ async function boot(filesystem, label) {
 		}
 		const nearest = actorAt(x, y);
 		if (nearest) {
-			if (ev.shiftKey) toggleSelection(nearest);
+			const hostile =
+				nearest.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF &&
+				!(nearest.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+			const pcs = [...selected].filter((a) => a.InParty && eng.game.pcs.includes(a));
+			if (hostile && pcs.length && !ev.shiftKey) {
+				// Interim attack input (BG2 uses the attack button + target mode,
+				// GameControl::TryToAttack): clicking a hostile commands the selected
+				// PCs to attack it — NIDSpecial3 is the gemact Attack override
+				// (GameControl.cpp:1803–1807), resolved through the action queue.
+				for (const pc of pcs) {
+					const action = eng.textCompiler?.generateActionDirect("NIDSpecial3()", nearest);
+					if (action) pc.commandActor(action);
+				}
+				logLine(`Attack: ${nearest.scriptName || nearest.creResRef}`);
+			} else if (ev.shiftKey) toggleSelection(nearest);
 			else setSelection([nearest]);
 		} else if (selected.size) {
 			moveSelected({ x, y });
@@ -675,7 +744,39 @@ async function boot(filesystem, label) {
 			// Game.updateScripts bumps Ticks (Scriptable.update), drains pathfinder results,
 			// runs map scripts + actor movement (DoStep), then syncs the pathfinder.
 			eng.game.updateScripts();
-			eng.game.advanceTime(1);
+			// Interim creature AI (until BCS scripts are wired): a hostile creature that
+			// was attacked fights back against its LastAttacker when idle.
+			for (const a of map.actors) {
+				if (a.InParty || a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
+				if (a.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) continue;
+				if (a.CurrentAction || a.actionQueue.length) continue;
+				const attacker = a.objects.LastAttacker
+					? map.getActorByGlobalID(a.objects.LastAttacker)
+					: null;
+				if (attacker && !(attacker.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
+					const action = eng.textCompiler?.generateActionDirect("NIDSpecial3()", attacker);
+					if (action) a.commandActor(action);
+				}
+			}
+		}
+		// GlobalTimer (GlobalTimer.cpp:119–184): fog → effects → projectiles →
+		// advanceTime, self-gated to the 15 Hz tick on the platform clock.
+		eng.timer.update();
+		// The render pass drives the animation state machine (Map.cpp:1051
+		// UpdateDrawingState): the dying stance sequences DIE → TWITCH so
+		// CheckOnDeath finalizes STATE_DEAD. Interim: driven for the dead only.
+		for (const a of map.actors) {
+			if (a.InternalFlags & IF.REALLYDIED) a.updateDrawingState();
+		}
+		// Re-decode sprites whose engine stance changed (death/corpse/attack poses);
+		// async — the draw keeps the last decoded frame until the new one lands.
+		for (const a of map.actors) {
+			const c = spriteCache.get(a);
+			const st = a.getStance?.() ?? STANCE.READY;
+			if ((!c || c.stance !== st) && !spritePending.has(a)) {
+				spritePending.add(a);
+				actorFrame(eng, a).finally(() => spritePending.delete(a));
+			}
 		}
 		drawWorld();
 	}

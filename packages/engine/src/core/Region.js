@@ -150,8 +150,9 @@ export class Point extends BasePoint {
  */
 export class SearchmapPoint extends BasePoint {
 	constructor(x = 0, y = 0) {
-		if (x instanceof Point) {
-			// explicit SearchmapPoint(const Point&) (Region.h:96–100)
+		if (x !== null && typeof x === "object") {
+			// SearchmapPoint(const Point&) (Region.h:96–100) — any point-like
+			// record (Point or plain {x,y}); the numeric overload is (x,y).
 			super(
 				Math.trunc(x.x / SEARCHMAP_TILE_WIDTH) | 0,
 				Math.trunc(x.y / SEARCHMAP_TILE_HEIGHT) | 0,

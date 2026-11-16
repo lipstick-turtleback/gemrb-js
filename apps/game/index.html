@@ -24,6 +24,8 @@
 			#loot .row button { padding: 2px 8px; font-size: 12px; }
 			#loot .close { float: right; padding: 0 6px; }
 			#loot-takeall { margin-top: 8px; width: 100%; }
+			#combatlog { position: absolute; left: 12px; bottom: 12px; width: 360px; max-height: 160px; overflow: hidden; background: rgba(24, 24, 32, 0.85); border: 1px solid #2a2a34; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #b8b8c8; z-index: 9; pointer-events: none; display: none; }
+			#combatlog div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 		</style>
 	</head>
 	<body>
@@ -47,6 +49,7 @@
 			<div id="loot-items"></div>
 			<button id="loot-takeall" type="button">Take all</button>
 		</div>
+		<div id="combatlog"></div>
 		<script type="module" src="./dist/main.js"></script>
 	</body>
 </html>

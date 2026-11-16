@@ -170,6 +170,14 @@ export const WEAPON = Object.freeze({
 	BREAKABLE: 0x40000,
 });
 
+/** UI_* UseItem flags (Actor.h:169–174). */
+export const UI_SILENT = 1; // no sound when used up
+export const UI_MISS = 2; // ranged miss (projectile has no effects)
+export const UI_CRITICAL = 4; // a critical hit happened
+export const UI_FAKE = 8; // deplete the item but don't actually apply its effects
+export const UI_NOAURA = 16; // ignore spellcasting aura checks
+export const UI_NOCHARGE = 32; // don't deplete the item
+
 /** ITEM_AT_* (Item.h:74–77) — the extended-header attack types. */
 export const ITEM_AT_MELEE = 1;
 export const ITEM_AT_PROJECTILE = 2;
@@ -520,6 +528,9 @@ export class Actor extends Movable {
 		this.services.overrideActions ??= (actor) => actor.overrideActions();
 		// Actor.h:516 — WeaponInfo weaponInfo[2]{} is a value member, always present.
 		this.weaponInfo = [createWeaponInfo(), createWeaponInfo()];
+		// Actor.cpp:1673 — ReverseToHit = HasFeature(REVERSE_TOHIT); true for every
+		// game except IWD2 (static upstream, instance here). BG2 boot injects the flag.
+		this.ReverseToHit = services.hasFeature?.(GFFlags.REVERSE_TOHIT) ? 1 : 0;
 		// The creature inventory is created by the CRE importer (ReadInventory,
 		// CREImporter.cpp:1090); until then `this.inventory ?? this.services.inventory`
 		// is the engine's injectable seam (Actor.cpp:267–270 value member in GemRB).
@@ -572,8 +583,14 @@ export class Actor extends Movable {
 		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
 		this.previousStates = null; // last PCStats->States key (portrait diff)
 		this.UnselectableTimer = 0; // Actor.h — the no-select countdown (ValidTarget GA_SELECT)
-		// the actor's own effect queue (EffectQueue slice wires the real type)
-		this.fxqueue = services.fxqueue ?? null;
+		// the actor's own effect queue (EffectQueue slice wires the real type);
+		// createFxqueue is the boot factory seam (one queue per actor). Owner
+		// binding is Actor.cpp:269 (fxqueue.SetOwner(this)).
+		this.fxqueue = services.fxqueue ?? services.createFxqueue?.() ?? null;
+		this.fxqueue?.setOwner?.(this);
+		// post_change_functions (Actor.cpp:1525–1526) is a static table upstream —
+		// the ported PCFs are always wired, not opt-in.
+		this.registerDefaultPCFs();
 		this.projectileImmunity = [];
 		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
 		this.spellStatesSize = services.spellStatesSize ?? 8; // 256 bits
@@ -630,8 +647,11 @@ export class Actor extends Movable {
 		return Math.trunc(Math.fround(Math.fround(total) / count) + 0.5) >>> 0;
 	}
 
-	/** GetConHealAmount (Actor.cpp:3158–3171, Interface.cpp:3996–4011). */
-	getConHealAmount(game) {
+	/** GetConHealAmount (Actor.cpp:3158–3171, Interface.cpp:3996–4011). Upstream
+	 * reads core->GetGame(); the port takes it as a parameter defaulting to the
+	 * injected game (no game → 0, like the upstream null guard). */
+	getConHealAmount(game = this.services.game) {
+		if (!game) return 0;
 		if (game.svc().hasFeature(GFFlags.RULES_3ED)) return 0;
 		const data = this.services.gameData ?? game.services.gameData;
 		const table = data?.loadTable("hpconbon", true);
@@ -2917,8 +2937,114 @@ export class Actor extends Movable {
 	}
 
 	/** Die — injected hook (the full Die method is a later slice). */
+	/** Die (Actor.cpp:5613–5752) — the death event: flags/stance/triggers/XP/rep.
+	 * The STATE_DEAD bit itself lands later in CheckOnDeath (Actor.cpp:5839),
+	 * once the dying animation/action clears. services.die stays as the sim override. */
 	die(killer, giveXP = true) {
-		if (this.services.die) this.services.die(this, killer, giveXP);
+		if (this.services.die) return this.services.die(this, killer, giveXP);
+		if (this.InternalFlags & IF.REALLYDIED) return; // can die only once
+		const game = this.services.game;
+		const s = this.svc();
+		// can't simply set Selected to false, game has its own little list
+		game?.selectActor?.(this, false, 0 /* SELECT_NORMAL */);
+		this.services.displayConstantStringName?.(HCStrings.Death, this);
+		const found = this.verbalConstant(
+			this.services.verbalDie ?? 19 /* Verbal::Die */,
+			this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+		);
+		if (found) {
+			const sound = { ref: "" };
+			this.getSoundFromFile(sound, this.services.verbalDie ?? 19);
+			this.services.playSound?.(sound.ref, this.Pos);
+		}
+		// remove poison, hold, casterhold, stun and its icon
+		const cure = (name, p1, p2) => {
+			const fx = this.fxqueue?.createEffect?.(
+				{ name, opcode: -1 },
+				p1,
+				p2,
+				FX_DURATION.INSTANT_PERMANENT,
+			);
+			if (fx) this.services.applyEffect?.(fx, this, this);
+		};
+		cure("Cure:Poison", 0, 0);
+		cure("Cure:Hold", 0, 0);
+		cure("Cure:CasterHold", 0, 100);
+		cure("Cure:Stun", 0, 0);
+		cure("Icon:Remove", 0, 37);
+		// clearing the search map here means it's not blocked during death animations
+		this.area?.clearSearchMapFor?.(this);
+		// JUSTDIED will be removed after the first script check
+		this.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
+		this.InternalFlags &= ~IF.IDLE; // remove IDLE so the actor gets a chance to die properly
+		const gore = this.services.getDictionary?.("Gore", 0) ?? 0;
+		if (this.lastDamageType & DAMAGE.DAMAGE_CHUNKING && gore) {
+			// ChunkActor is BG2-dead (STATE_EXPLODING has no consumers, r863 census)
+			this.services.chunkActor?.(this);
+		} else if (this.getStance() !== IE_ANI.DIE) {
+			this.setStance(IE_ANI.DIE);
+		}
+		this.BaseStats[IE.IE_GENERAL] = IE.GEN_DEAD;
+		this.addTrigger(new TriggerEntry(TRIGGER.die));
+		this.sendDiedTrigger();
+		if (s.pstflags && this === game?.getPC?.(0, false)) {
+			this.addTrigger(new TriggerEntry(TRIGGER.namelessbitthedust));
+		}
+		let k = killer;
+		if (!k) {
+			k = this.area?.getActorByGlobalID?.(this.objects.LastHitter) ?? null;
+		}
+		if (k) k.objects.LastKilled = this.getGlobalID();
+		const act = k?.Type === ScriptableType.ST_ACTOR ? k : null;
+		let killerPC = false;
+		if (act) {
+			// the original only sends the trigger if the killer is ok
+			if (!(act.getStat(IE.IE_STATE_ID) & (IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))) {
+				act.addTrigger(new TriggerEntry(TRIGGER.killed, this.getGlobalID()));
+				if (act.shouldModifyMorale()) act.newBase(IE.IE_MORALE, 3, MOD_TYPE.ADDITIVE);
+			}
+			killerPC = act.InParty > 0;
+		}
+		if (this.InParty) {
+			if (this.area) {
+				this.sendTriggerToAll(
+					new TriggerEntry(TRIGGER.partymemberdied, this.getGlobalID()),
+					GA.NO_SELF | GA.NO_ENEMY,
+				);
+			}
+			game?.partyMemberDied?.(this);
+			this.services.autopause?.(this.services.autopauseDead, this);
+		}
+		const gaveXP = this.processKillXP(act, giveXP);
+		if (gaveXP && act && act.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE && !s.inCutSceneMode?.()) {
+			// adjust reputation if the corpse was an innocent, Flaming Fist or evil
+			let repmod = 0;
+			if (this.Modified[IE.IE_CLASS] === 155 /* CLASS_INNOCENT (Actor.cpp:57) */) {
+				repmod = this.services.gameData?.getReputationMod?.(0) ?? 0;
+			} else if (this.Modified[IE.IE_CLASS] === 156 /* CLASS_FLAMINGFIST (Actor.cpp:58) */) {
+				repmod = this.services.gameData?.getReputationMod?.(3) ?? 0;
+			}
+			// ID_Alignment(this, AL_EVIL) — the low-nibble mask check (StatTriggerLinks.cpp)
+			if ((this.Modified[IE.IE_ALIGNMENT] & 15) === ((IE.AL_EVIL ?? 3) & 15)) {
+				repmod += this.services.gameData?.getReputationMod?.(7) ?? 0;
+			}
+			if (repmod) game?.setReputation?.((game.reputation ?? 0) + repmod);
+		}
+		this.releaseCurrentAction();
+		this.clearPath?.(true);
+		this.setModal(0 /* Modal::None */);
+		if (this.InParty && killerPC) {
+			game?.locals?.set?.("PM_KILLED", 1); // UpdateOrCreateVariable
+		}
+		// EXTRACOUNT is updated at the moment of death (ToB challenge scripts)
+		const sex = this.Modified[IE.IE_SEX];
+		if (sex === 8 /* SEX_EXTRA */ || (sex >= 10 /* SEX_EXTRA2 */ && sex <= 18) /* SEX_MAXEXTRA */) {
+			const varname = sex === 8 ? "EXTRACOUNT" : `EXTRACOUNT${2 + (sex - 10)}`;
+			const value = this.area?.getLocal?.(varname, 0) ?? 0;
+			if (value > 0 && this.area?.locals) this.area.locals[varname] = value - 1;
+		}
+		// ensure that the scripts of the actor will run as soon as possible
+		this.immediateEvent();
 	}
 
 	/** registerDefaultPCFs — wire the core PCFs (this slice). */
@@ -5752,7 +5878,7 @@ export class Actor extends Movable {
 			}
 		}
 		// iwd2 rerolls to check for criticals (second roll just needs to hit; on miss degrades to normal)
-		const roll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
+		let roll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
 		let criticalroll = roll + this.getStat(IE.IE_CRITICALHITBONUS) + criticalBonus;
 		if (this.third) {
 			const ThreatRangeMin = wi.critrange - this.getStat(IE.IE_CRITICALHITBONUS);
@@ -5761,17 +5887,148 @@ export class Actor extends Movable {
 				criticalroll = 1;
 			else criticalroll = attackRollDiceSides;
 		}
-		// damage type / defense / hit resolution (host combat seam)
+		// damage type is? modify defense with damage type (Actor.cpp:7548–7666).
+		// This replaces the former unwired resolveAttack host seam with the faithful
+		// hit chain: dice → defense → roll → crit/miss → ModifyWeaponDamage → UseItem
+		// (the attack projectile carries the Damage effect; payload applies it).
 		const damagetype = hittingheader.DamageType;
-		this.services.resolveAttack?.(this, target, wi, hittingheader, {
-			toHit,
-			damageBonus,
-			criticalBonus,
-			roll,
-			criticalroll,
-			damagetype,
-			usedLeftHand: this.usedLeftHand,
-		});
+		let damage = 0;
+		if (hittingheader.DiceThrown < 256) {
+			// another bizarre 2E feature that's unused, but working
+			if (
+				!this.third &&
+				hittingheader.AltDiceSides &&
+				target.getStat(IE.IE_MC_FLAGS) & IE.MC_LARGE_CREATURE
+			) {
+				// make sure not to discard other damage bonuses from above
+				const dmgBon = damageBonus - hittingheader.DamageBonus + hittingheader.AltDamageBonus;
+				damage += this.luckyRoll(
+					hittingheader.AltDiceThrown,
+					hittingheader.AltDiceSides,
+					dmgBon,
+					LR.DAMAGELUCK,
+				);
+			} else {
+				damage += this.luckyRoll(
+					hittingheader.DiceThrown,
+					hittingheader.DiceSides,
+					damageBonus,
+					LR.DAMAGELUCK,
+				);
+			}
+			if (damage <= 0) damage = 1; // bad luck, effects and/or profs on lowlevel chars
+		}
+		const critical = criticalroll >= attackRollDiceSides;
+		let success = critical;
+		const defense = target.getDefense(damagetype, wi.wflags, this);
+		const rollMod = this.ReverseToHit ? defense : toHit;
+		if (!critical) {
+			// autohit immobile enemies (true for atleast stun, sleep, timestop)
+			if (target.immobile() || target.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP) {
+				success = true;
+			} else if (roll === 1) {
+				success = false;
+			} else {
+				success = roll + rollMod > (this.ReverseToHit ? toHit : defense);
+			}
+		}
+		if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SWORD) {
+			target.fxqueue?.removeAllEffects?.(
+				this.services.fxEyeSwordRef ?? { name: "EyeOfTheSword", opcode: -1 },
+			);
+			target.spellbook?.removeSpell?.("spin127"); // SevenEyes[EYE_SWORD] (GameData.h:32, opcode_params.h:69)
+			target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SWORD, false);
+			success = false;
+			roll = 2; // avoid chance critical misses
+		}
+		const gc = this.services.gameControl;
+		const inDialog = gc?.inDialog?.() ?? false;
+		if (this.services.hasFeedback?.(this.services.ftToHit) && !inDialog) {
+			// log the roll
+			let leftRight;
+			if (
+				this.usedLeftHand &&
+				(this.services.hasStringReference?.(HCStrings.AttackRollLeft) ?? false)
+			) {
+				leftRight = this.services.getString?.(HCStrings.AttackRollLeft) ?? "";
+			} else {
+				leftRight = this.services.getString?.(HCStrings.AttackRoll) ?? "";
+			}
+			const hitMiss = this.services.getString?.(success ? HCStrings.Hit : HCStrings.Miss) ?? "";
+			const sign = rollMod >= 0 ? "+" : "-";
+			const rollLog = `${leftRight} ${roll} ${sign} ${Math.abs(rollMod)} = ${roll + rollMod} : ${hitMiss}`;
+			this.services.displayStringName?.(rollLog, this);
+		}
+		let critMissThreshold = 1;
+		const cmfx = this.fxqueue?.hasEffect?.(
+			this.services.fxCriticalMissRef ?? { name: "CriticalMissModifier", opcode: -1 },
+		);
+		if (cmfx && Actor.isCriticalEffectEligible(wi, cmfx)) {
+			critMissThreshold += cmfx.Parameter1;
+		}
+		if (roll <= critMissThreshold) {
+			// critical failure
+			if (!inDialog) {
+				this.services.displayMsgAtLocation?.(
+					HCStrings.CriticalMiss,
+					this.services.ftCombat,
+					this,
+					this,
+				);
+				this.verbalConstant(this.services.verbalCritMiss ?? 66 /* Verbal::CritMiss */);
+			}
+			Actor.applyCriticalEffect(this, target, wi, false);
+			if (wi.wflags & WEAPON.RANGED) {
+				// no need for this with melee weapons!
+				this.useItem(wi.slot, -2, target, UI_MISS | UI_NOAURA);
+			} else if (this.services.hasFeature?.(GFFlags.BREAKABLE_WEAPONS) && this.InParty) {
+				// break sword: a random roll on-hit in 0,5% (1d20*1d10==1) cases
+				if (wi.wflags & WEAPON.BREAKABLE && this.services.roll?.(1, 10, 0) === 1) {
+					this.inventory.breakItemSlot(wi.slot);
+					this.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
+				}
+			}
+			this.resetState();
+			return;
+		}
+		if (!success) {
+			// hit failed
+			if (wi.wflags & WEAPON.RANGED) {
+				// launch the projectile anyway
+				this.useItem(wi.slot, -2, target, UI_MISS | UI_NOAURA);
+			}
+			this.resetState();
+			return;
+		}
+		const md = this.modifyWeaponDamage(wi, target, damage, critical);
+		damage = md.damage;
+		if (this.third && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
+			damage = 0; // attacking invulnerable target, nullifying damage
+		}
+		if (critical) {
+			// critical success
+			if (!inDialog) {
+				this.services.displayMsgAtLocation?.(
+					HCStrings.CriticalHit,
+					this.services.ftCombat,
+					this,
+					this,
+				);
+				this.verbalConstant(
+					this.services.verbalCritHit ?? 65 /* Verbal::CritHit */,
+					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+				);
+			}
+			Actor.applyCriticalEffect(this, target, wi, true);
+		}
+		this.useItem(
+			wi.slot,
+			wi.wflags & WEAPON.RANGED ? -2 : -1,
+			target,
+			(critical ? UI_CRITICAL : 0) | UI_NOAURA,
+			damage,
+		);
+		this.resetState();
 	}
 
 	/** PlayArmorSound (Actor.cpp:11800–11818) — reviewed against upstream. */
@@ -7864,72 +8121,65 @@ export class Actor extends Movable {
 
 	/** UseItem (Actor.cpp:9819–9922) — reviewed against upstream (use quick item on a target). */
 	useItem(slot, header, target, flags, damage) {
-		const tar = target?.type === 0 /* ST_ACTOR */ ? target : null;
+		const tar = target?.Type === 0 /* ST_ACTOR */ ? target : null;
 		if (!tar) return this.useItemPoint(slot, header, target.Pos, flags);
 		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
 		if (this.immobile()) return false;
 		// only one potion per round; skip for our internal attack projectile
-		if (!(flags & this.services.uiNoAura) && this.auraPolluted?.()) return false;
+		if (!(flags & UI_NOAURA) && this.auraPolluted?.()) return false;
 		const item = this.inventory.getSlotItem(slot);
 		if (!item) return false;
 		const itemRef = item.ItemResRef;
 		const itm = this.services.gameData?.getItem(itemRef);
 		if (!itm) return false; // quick item slot contains invalid item resref
 		if (!this.tryUsingMagicDevice(itm, header)) {
-			this.chargeItem(
-				slot,
-				header,
-				item,
-				itm,
-				flags & this.services.uiSilent,
-				!(flags & this.services.uiNoCharge),
-			);
+			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
 			return false;
 		}
 		// item is depleted for today
 		if (itm.useCharge?.(item.Usages, header, false) === 1 /* CHG_DAY */) return false;
-		const pro = itm.getProjectile?.(this, header, target.Pos, slot, flags & this.services.uiMiss);
+		const pro = itm.getProjectile?.(
+			this,
+			header,
+			target.Pos,
+			slot,
+			flags & UI_MISS,
+			this.services.itemServices ?? {},
+		);
 		// ChargeItem can break the item, now invalidating everything, so look things up in advance
 		let weaponTypeIdx = 0;
 		const ranged = header === -2;
 		let projectileAnim = 0;
-		if (header < 0 && !(flags & this.services.uiMiss)) {
+		if (header < 0 && !(flags & UI_MISS)) {
 			// using a weapon
 			const which = itm.getWeaponHeader?.(ranged);
 			if (!which) return false;
 			weaponTypeIdx = which.DamageType;
 			projectileAnim = which.ProjectileAnimation;
 		}
-		this.chargeItem(
-			slot,
-			header,
-			item,
-			itm,
-			flags & this.services.uiSilent,
-			!(flags & this.services.uiNoCharge),
-		);
-		if (!(flags & this.services.uiNoAura)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
+		if (!(flags & UI_NOAURA)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
 		this.resetCommentTime();
 		if (!pro) return false;
 		pro.setCaster?.(
 			this.getGlobalID(),
 			this.services.gameData?.getMiscRule?.("ITEM_CASTERLEVEL") ?? 0,
 		);
-		pro.SFlags &= ~1; // PSF_FLYING
-		if (flags & this.services.uiFake) {
+		pro.SFlags &= ~2; // PSF_FLYING (Projectile.h:56)
+		if (flags & UI_FAKE) {
 			return true;
-		} else if (header < 0 && !(flags & this.services.uiMiss)) {
+		} else if (header < 0 && !(flags & UI_MISS)) {
 			// using a weapon
 			const AttackEffect = this.fxqueue.createEffect?.(
-				this.services.fxDamageRef,
+				this.services.fxDamageRef ?? { name: "Damage", opcode: -1 },
 				damage,
 				this.convertDamageType(weaponTypeIdx) << 16,
 				FX_DURATION.INSTANT_LIMITED,
 			);
 			if (AttackEffect) {
 				AttackEffect.Projectile = projectileAnim;
-				AttackEffect.Target = this.services.fxTargetPreset;
+				AttackEffect.Target = 2; // FX_TARGET_PRESET
 				AttackEffect.Parameter3 = 1;
 				AttackEffect.SourceType = 1;
 				AttackEffect.SourceRef = itemRef;
@@ -7937,24 +8187,30 @@ export class Actor extends Movable {
 				AttackEffect.VariableName = this.getScriptName();
 				AttackEffect.IsVariable = this.svc().pstflags
 					? this.getCriticalType()
-					: flags & this.services.uiCritical;
+					: flags & UI_CRITICAL;
 				pro.getEffects?.().addEffect?.(AttackEffect, true);
 			}
 			if (ranged) {
-				this.fxqueue.addWeaponEffects?.(pro.getEffects?.(), this.services.fxRangedRef);
+				this.fxqueue.addWeaponEffects?.(
+					pro.getEffects?.(),
+					this.services.fxRangedRef ?? { name: "SetRangedEffect", opcode: -1 },
+				);
 			} else {
 				// EEs add a single bit to fx_melee for only applying with monk fists
 				const param2 =
 					this.inventory.fistsEquipped() && (this.services.getMonkLevel?.(this) ?? 0) ? 4 : 0;
-				this.fxqueue.addWeaponEffects?.(pro.getEffects?.(), this.services.fxMeleeRef, param2);
+				this.fxqueue.addWeaponEffects?.(
+					pro.getEffects?.(),
+					this.services.fxMeleeRef ?? { name: "SetMeleeEffect", opcode: -1 },
+					param2,
+				);
 				// ignore timestop
-				pro.travelData.flags |= 1; // TravelData::PTF_TIMELESS
+				pro.travelData.flags |= 0x4000; // TravelData::PTF_TIMELESS (Projectile.h:182)
 			}
 			this.attackProjectile = pro;
 			// check if critical hit needs a screenshake
-			const pm = this.InParty || (target.type === 0 /* ST_ACTOR */ && target.InParty);
-			if (flags & this.services.uiCritical && this.svc().critHitShake && pm)
-				this.attackProjectile.Shake = 10;
+			const pm = this.InParty || (target.Type === 0 /* ST_ACTOR */ && target.InParty);
+			if (flags & UI_CRITICAL && this.svc().critHitShake && pm) this.attackProjectile.Shake = 10;
 		} else {
 			// launch it now as we are not attacking
 			this.setOrientation?.(this.Pos, target.Pos, false);
@@ -7970,34 +8226,27 @@ export class Actor extends Movable {
 		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
 		if (this.immobile()) return false;
 		// only one potion/wand per round
-		if (!(flags & this.services.uiNoAura) && this.auraPolluted?.()) return false;
+		if (!(flags & UI_NOAURA) && this.auraPolluted?.()) return false;
 		const itemRef = item.ItemResRef;
 		const itm = this.services.gameData?.getItem(itemRef, true);
 		if (!itm) return false; // quick item slot contains invalid item resref
 		if (!this.tryUsingMagicDevice(itm, header)) {
-			this.chargeItem(
-				slot,
-				header,
-				item,
-				itm,
-				flags & this.services.uiSilent,
-				!(flags & this.services.uiNoCharge),
-			);
+			this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
 			return false;
 		}
 		// item is depleted for today
 		if (itm.useCharge?.(item.Usages, header, false) === 1 /* CHG_DAY */) return false;
-		const pro = itm.getProjectile?.(this, header, target, slot, flags & this.services.uiMiss);
-		this.chargeItem(
-			slot,
+		const pro = itm.getProjectile?.(
+			this,
 			header,
-			item,
-			itm,
-			flags & this.services.uiSilent,
-			!(flags & this.services.uiNoCharge),
+			target,
+			slot,
+			flags & UI_MISS,
+			this.services.itemServices ?? {},
 		);
-		if (!(flags & this.services.uiNoAura)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		this.chargeItem(slot, header, item, itm, flags & UI_SILENT, !(flags & UI_NOCHARGE));
+		if (!(flags & UI_NOAURA)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
 		this.resetCommentTime();
 		if (pro) {
 			pro.setCaster?.(

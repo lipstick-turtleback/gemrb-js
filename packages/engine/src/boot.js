@@ -19,14 +19,24 @@ import {
 	parseAreEntities,
 	parseCre,
 	parseEff,
+	parseIds,
 	parseItm,
 	parseSpl,
 	parseSto,
+	parseTlk,
 } from "@grb/core";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
+import { bg2TimeStruct, TimeStruct, withinPersonalRange } from "./core/Core.js";
+import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
+import { GlobalTimer } from "./core/GlobalTimer.js";
+import { GFFlags } from "./core/globals.js";
 import { Inventory, ieInventoryType } from "./core/Inventory.js";
+import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
+import { Projectile, ProjectileExtension } from "./core/Projectile.js";
+import { ProjectileServer } from "./core/ProjectileServer.js";
 import {
 	ColorCyan,
 	ColorGreen,
@@ -35,12 +45,17 @@ import {
 	ColorWhite,
 	ColorYellow,
 } from "./core/RGBAColor.js";
+import { RAND } from "./core/RNG.js";
 import { Actor } from "./core/Scriptable/Actor.js";
+import { TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { Table } from "./core/Table.js";
 import { IE } from "./includes/ie_stats.js";
+import { SClassID } from "./includes/SClassID.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
+import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
+import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 
@@ -54,7 +69,11 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 	const parsed = new Map(); // `${type}:${REF}` -> parsed object | null
 	const areas = new Map(); // REF -> { name, header, entities } | null
 	const searchmaps = new Map(); // REF -> parsed searchmap | null (host-supplied)
+	const ids = new Map(); // REF -> parsed IdsTable | null
+	const pros = new Map(); // REF -> { bytes, name } | null (raw PRO for the sync importer)
 	const type2da = extToType("2da");
+	const typeIds = extToType("ids");
+	const typePro = extToType("pro");
 
 	async function prefetchTable(ref) {
 		const key = upper(ref);
@@ -110,6 +129,34 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		return record;
 	}
 
+	async function prefetchIds(ref) {
+		const key = upper(ref);
+		if (ids.has(key)) return ids.get(key);
+		let entry = null;
+		try {
+			const text = await scheduler.getText(key, typeIds);
+			if (text) entry = parseIds(text, key);
+		} catch (err) {
+			logger.warning("Boot", "IDS {} could not be loaded: {}", key, err?.message ?? err);
+		}
+		ids.set(key, entry);
+		return entry;
+	}
+
+	async function prefetchPro(ref) {
+		const key = upper(ref);
+		if (pros.has(key)) return pros.get(key);
+		let entry = null;
+		try {
+			const bytes = await scheduler.getBytes(key, typePro);
+			if (bytes) entry = { bytes, name: key };
+		} catch (err) {
+			logger.warning("Boot", "PRO {} could not be loaded: {}", key, err?.message ?? err);
+		}
+		pros.set(key, entry);
+		return entry;
+	}
+
 	// avatars/stances/bloodclr ladder (CharAnimations.cpp:58 LoadTable("avatars")):
 	// game overrides via the scheduler, else GemRB's vendored unhardcoded tables.
 	let avatarRows = null;
@@ -148,9 +195,19 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		peekEffect: (ref) => parsed.get(`eff:${upper(ref)}`) ?? null,
 		prefetchCreature: (ref) => prefetchParsed(ref, "cre", objParser(parseCre)),
 		peekCreature: (ref) => parsed.get(`cre:${upper(ref)}`) ?? null,
+		prefetchIds,
+		peekIds: (ref) => ids.get(upper(ref)) ?? null,
+		prefetchPro,
+		peekPro: (ref) => pros.get(upper(ref)) ?? null,
 		/** Pre-fetch many tables at once (boot critical path). */
 		async prefetchTables(refs) {
 			return Promise.all(refs.map((r) => prefetchTable(r)));
+		},
+		async prefetchIdsMany(refs) {
+			return Promise.all(refs.map((r) => prefetchIds(r)));
+		},
+		async prefetchPros(refs) {
+			return Promise.all(refs.map((r) => prefetchPro(r)));
 		},
 	};
 }
@@ -219,6 +276,46 @@ export const BOOT_TABLES = [
 	"moverate",
 ];
 
+/** Combat/scripting tables the boot path reads on top of BOOT_TABLES (best-effort). */
+export const COMBAT_TABLES = [
+	"gametime", // TimeStruct (Interface.cpp:895–914)
+	"miscrule", // GetMiscRule (ATTACK_ROLL_DICE_SIDES, ITEM_CASTERLEVEL…)
+	"wspatck", // GetWeaponStyleAPRBonus (GameData.cpp:579–617)
+	"clswpbon", // GetStyleExtraAPR GETS_PROF_APR (Actor.cpp:3011)
+	"areapro", // ProjectileServer explosion resources
+	"script", // object IDS layout (InitializeObjectIDS)
+	"intoxmod", // RefreshPCStats intoxication
+	"intoxcon",
+	"hpwarrior", // GetHpAdjustment warrior CON table (statConHpWarrior)
+	"sneakatt", // ModifyWeaponDamage sneak dice
+	"crippstr",
+	"racethac", // GetRacialTHAC0Bonus
+	"reputati",
+];
+
+/** IDS symbol tables for the script runtime + projectile server (BG2 names). */
+export const SCRIPT_IDS = [
+	"action",
+	"trigger",
+	"object",
+	"gemact",
+	"gemtrig",
+	"instant", // BG2 has no scrinst/dlginst — the instant.ids fallback path
+	"chase",
+	"svtriobj",
+	"projectl",
+	"gemprjtl",
+	"effects",
+	"ea",
+	"general",
+	"race",
+	"class",
+	"specific",
+	"gender",
+	"alignmen",
+	"kit",
+];
+
 /**
  * CharAnimations factory (CharAnimations.cpp ctor): scan the avatar table back-to-front
  * for the last row with AnimID <= animID, then SetArmourLevel fixes ResRefBase. Core
@@ -272,6 +369,7 @@ export async function bootEngine({
 	ui,
 	hasFeature,
 	logger = mainLogger,
+	getMilliseconds = () => Date.now(),
 }) {
 	const { scheduler, key } = await createGameSources(filesystem, config, {
 		compression,
@@ -279,17 +377,229 @@ export async function bootEngine({
 	});
 	const cache = createResourceCache(scheduler, { logger });
 	await cache.prefetchTables(BOOT_TABLES);
+	await cache.prefetchTables(COMBAT_TABLES);
+	await cache.prefetchIdsMany(SCRIPT_IDS);
 	await cache.prefetchAvatarTables();
 
-	const hf = hasFeature ?? (() => false);
+	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
+	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
+	// fuller gemrb.ini feature set; the combat-critical flag defaults on.
+	const hf = hasFeature ?? ((flag) => flag === GFFlags.REVERSE_TOHIT);
+
+	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
+	const timeStruct = new TimeStruct();
+	const gametime = cache.peekTable("gametime");
+	if (gametime) {
+		const gt = new Table(gametime, "gametime");
+		timeStruct.readGameTimeTable((row, col) => gt.queryFieldUnsigned(row, col));
+	} else {
+		Object.assign(timeStruct, bg2TimeStruct());
+	}
+
+	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
+	const tlkStrings = new Map();
+	let tlk = null;
+	async function prefetchString(strref) {
+		if (tlkStrings.has(strref)) return tlkStrings.get(strref);
+		if (!tlk) {
+			try {
+				tlk = await parseTlk(await filesystem.open("dialog.tlk"));
+			} catch {
+				tlk = false; // no TLK — strings stay empty (feedback degrades gracefully)
+			}
+		}
+		let text = "";
+		if (tlk) text = (await tlk.getString(strref).catch(() => "")) ?? "";
+		tlkStrings.set(strref, text);
+		return text;
+	}
+	const getString = (strref) => tlkStrings.get(strref) ?? "";
+
+	// --- feedback seams (DisplayMessage) — the host subscribes via eng.onDisplayString ---
+	const feedback = { onString: null };
+	const emitString = (text, actor) => {
+		if (text) feedback.onString?.(text, actor);
+	};
+
+	// --- effect opcode registry (Globals::Init + EffectQueue.cpp:34–136) ---
+	// Registration happens after the Game exists: buildFxOpcodes spreads ctx into
+	// each handler closure, so ctx.game must already be the live Game.
+	const registry = new OpcodeRegistry();
+	const gameRef = { game: null }; // filled below; service closures read it lazily
+	const fxctx = {
+		hasFeature: hf,
+		roll: RAND,
+		resolveEffect: (ref) => registry.resolveEffect(ref),
+		game: null, // assigned once the Game is constructed
+		gameData: null,
+		time: timeStruct,
+		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
+		// FXOpcodes.cpp:1395–1400 — the gemrb hitter extension (Parameter3)
+		addHitterTrigger: (target, caster) => {
+			if (caster?.Type === 0 /* ST_ACTOR */) {
+				target.addTrigger?.(new TriggerEntry(0x20 /* TRIGGER.hitby */, caster.getGlobalID()));
+				target.objects.LastHitter = caster.getGlobalID();
+			}
+		},
+	};
+
+	// EffectQueue dispatch services shared by every actor/projectile queue.
+	const fxServices = {
+		resolveEffect: (ref) => registry.resolveEffect(ref),
+		getOpcodeDesc: (op) => registry.getOpcodeDesc(op),
+		opcodeFlags: (op) => registry.getOpcodeFlags(op),
+		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		defaultTicksPerSec: timeStruct.defaultTicksPerSec,
+		roll: RAND,
+		hasFeature: hf,
+		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
+		getActors: (party) => {
+			const map = gameRef.game?.getCurrentArea();
+			if (!map) return [];
+			return party ? map.actors : map.actors.filter((a) => !a.InParty);
+		},
+		getParty: () => gameRef.game?.pcs ?? [],
+		attackedBy: (target, attacker) => target.attackedBy?.(attacker),
+		displayString: (strref, target) => emitString(getString(strref), target),
+		getSpell: (ref) => gameData.getSpell(ref, true),
+		gameData: null, // filled below
+	};
+
+	// Interface.cpp:3691–3719 ApplyEffectQueue — immunity check, bounce redirect,
+	// then AddAllEffects at the effect's own coordinates (-1,-1 sentinel).
+	const applyEffectQueueCore = (queue, actor, caster, p = { x: -1, y: -1 }) => {
+		let res = queue.checkImmunity(actor);
+		if (res) {
+			let target = actor;
+			if (res === -1 && caster) {
+				if (caster.Type !== 0 /* ST_ACTOR */) return 0; // bounced at a nonliving caster
+				target = caster;
+			}
+			queue.setOwner(caster);
+			if (queue.addAllEffects(target, p) === FX_RESULT.NOT_APPLIED) res = 0;
+		}
+		return res;
+	};
+
+	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
+	const projectileServices = {
+		...fxServices,
+		time: timeStruct,
+		getMilliseconds,
+		getGame: () => gameRef.game,
+		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		applySpell: (ref, target, owner, level) => {
+			// Interface.cpp:3648–3660 ApplySpell. The engine Spell importer is a later
+			// wiring step (loadSpell currently returns the parsed SPL); guard until then.
+			const spell = gameData.getSpell(ref, true);
+			if (!spell?.getEffectBlock) return;
+			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
+			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, fxServices);
+			block.setOwner(owner);
+			block.addAllEffects(target, target.Pos);
+		},
+		applyEffectQueue: (queue, target, owner) =>
+			applyEffectQueueCore(queue, target, owner, target.Pos),
+		setScreenShake: (vec, count) => timer.setScreenShake(vec, count),
+		displayStringName: (strref, actor) => emitString(getString(strref), actor),
+		// raster/audio limbs are no-op seams for now (movies/sounds skipped, owner)
+		createAnimations: () => [],
+		getPalette: () => null,
+		getPalette32: () => null,
+		createLight: () => null,
+		playSound: () => null,
+	};
+
+	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
+	const idsAdapter = (t) =>
+		t && {
+			getSize: () => t.pairCount,
+			getValueIndex: (i) => t.valueAt(i),
+			getStringIndex: (i) => t.symbolAt(i),
+		};
+	const copyProjectile = (src) => {
+		// Projectile copy ctor is = default (Projectile.h:220): the stored prototype
+		// is fresh (NEW state, empty effects), so copy the .pro fields + travel data
+		// and give the copy its own empty queue/state.
+		const pro = new Projectile({ services: projectileServices });
+		for (const key of [
+			"Speed",
+			"SFlags",
+			"FiringSound",
+			"ArrivalSound",
+			"SparkColor",
+			"ExtFlags",
+			"StrRef",
+			"ColorSpeed",
+			"Shake",
+			"IDSType",
+			"IDSValue",
+			"IDSType2",
+			"IDSValue2",
+			"failureSpell",
+			"successSpell",
+			"BAMRes1",
+			"BAMRes2",
+			"Seq1",
+			"Seq2",
+			"LightX",
+			"LightY",
+			"LightZ",
+			"PaletteRes",
+			"SmokeSpeed",
+			"Aim",
+			"SmokeAnimID",
+		]) {
+			pro[key] = src[key];
+		}
+		pro.RGB = src.RGB;
+		pro.Gradients = [...src.Gradients];
+		pro.SmokeGrad = [...src.SmokeGrad];
+		pro.travelData.flags = src.travelData.flags;
+		pro.travelData.VVC = src.travelData.VVC;
+		pro.travelData.trailBAM = [...src.travelData.trailBAM];
+		pro.travelData.trailSpeed = [...src.travelData.trailSpeed];
+		if (src.Extension) {
+			pro.Extension = Object.assign(new ProjectileExtension(), src.Extension);
+			pro.Extension.tileCoord = { x: src.Extension.tileCoord.x, y: src.Extension.tileCoord.y };
+		}
+		return pro;
+	};
+	const projectileServer = new ProjectileServer({
+		loadSymbol: (name) => idsAdapter(cache.peekIds(name)),
+		// the ctor reads areapro immediately — peek the cache (gameData is built below)
+		loadTable: (ref) => {
+			const t = cache.peekTable(ref);
+			return t ? new Table(t, ref) : null;
+		},
+		isAvailable: (classId) => classId === SClassID.IE_PRO_CLASS_ID,
+		getResourceStream: (ref) => cache.peekPro(ref),
+		makeProjectileMgr: () => new PROImporter(),
+		makeProjectile: () => new Projectile({ services: projectileServices }),
+		copyProjectile,
+	});
+	// Pre-fetch every PRO the projectile lists name (best-effort; missing ones
+	// fall back to CreateDefaultProjectile exactly like upstream).
+	const proRefs = new Set();
+	for (const name of ["projectl", "gemprjtl"]) {
+		const t = cache.peekIds(name);
+		for (const { symbol } of t?.entries ?? []) {
+			if (symbol && symbol !== "*") proRefs.add(symbol.toUpperCase());
+		}
+	}
+	await cache.prefetchPros([...proRefs]);
+
 	// Actor services for the CRE importer: SetAnimationID needs createCharAnimations
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
 	const actorServices = {
 		hasFeature: hf,
 		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
 		gameData: null,
+		game: null, // filled below
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
+		// one EffectQueue per actor, wired to the shared opcode registry
+		createFxqueue: () => new EffectQueue(fxServices),
 		// SetCircleSize (Actor.cpp) selection-circle colors + EA ladder (RGBAColor.h:95–106).
 		colorMagenta: ColorMagenta,
 		colorYellow: ColorYellow,
@@ -312,23 +622,154 @@ export async function bootEngine({
 			CHARMEDPC: IE.EA_CHARMEDPC,
 			ENEMY: IE.EA_ENEMY,
 		},
+		// --- combat round / clock (core->Time) ---
+		roundSize: timeStruct.round_size,
+		attackRoundSize: timeStruct.attack_round_size,
+		defaultTicksPerSec: timeStruct.defaultTicksPerSec,
+		turnSec: timeStruct.turn_sec,
+		getMilliseconds,
+		// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
+		hasPlayerClass: (actor) => actor.hasPlayerClass(),
+		refreshPCStats: (actor) => actor.refreshPCStats(),
+		gameActorByGlobalID: (id) => gameRef.game?.getActorByGlobalID(id) ?? null,
+		// --- PerformAttack / hit chain ---
+		withinPersonalRange: (a, b, dist) => withinPersonalRange(a, b, dist),
+		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
+		itemServices: {
+			getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
+			casterLevel: 10, // miscrule ITEM_CASTERLEVEL (read below once gameData exists)
+			makeQueue: () => new EffectQueue(fxServices),
+			applyEffectQueue: (queue, target, self) => {
+				queue.setOwner(self);
+				queue.addAllEffects(target, target.Pos);
+			},
+		},
+		// --- feedback (DisplayMessage seams; FT_* feedback types) ---
+		ftCombat: 2, // FT_COMBAT (DisplayMessage.h)
+		ftToHit: 4, // FT_TOHIT
+		ftStates: 8, // FT_STATES
+		hasFeedback: () => true, // the harness wants all combat feedback
+		getString,
+		hasStringReference: (strref) => getString(strref) !== "",
+		displayStringName: (text, actor) => emitString(text, actor),
+		displayConstantStringName: (strref, actor) => emitString(getString(strref), actor),
+		displayMsgAtLocation: (strref, _ft, actor) => emitString(getString(strref), actor),
+		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
+		verbalCritHit: 65,
+		verbalCritMiss: 66,
+		playSound: () => null,
+		autopause: () => {},
+		// EffectRef seams the combat path resolves by name (Actor.cpp static refs);
+		// the registry binds them to opcodes from effects.ids at boot.
+		fxDamageRef: { name: "Damage", opcode: -1 },
+		fxMeleeRef: { name: "SetMeleeEffect", opcode: -1 },
+		fxRangedRef: { name: "SetRangedEffect", opcode: -1 },
+		fxPuppetmarkerRef: { name: "PuppetMarker", opcode: -1 },
+		fxAttacksPerRoundModifierRef: { name: "AttacksPerRoundModifier", opcode: -1 },
+		fxCriticalMissRef: { name: "CriticalMissModifier", opcode: -1 },
+		fxEyeSwordRef: { name: "EyeOfTheSword", opcode: -1 },
+		fxCureSleepRef: { name: "Cure:Sleep", opcode: -1 },
+		fxSmiteEvilRef: { name: "SmiteEvil", opcode: -1 },
+		fxCleaveRef: { name: "Cleave", opcode: -1 },
+		fxAnimationOverrideDataRef: { name: "AnimationOverrideData", opcode: -1 },
+		// Interface.cpp:3679–3689 ApplyEffect — a one-effect queue through the
+		// immunity/bounce gauntlet (Die's cure effects ride this).
+		applyEffect: (fx, actor, caster) => {
+			if (!fx) return 0;
+			const q = new EffectQueue(fxServices);
+			q.addEffect(fx);
+			return applyEffectQueueCore(q, actor, caster);
+		},
 	};
-	const gameData = new GameData(createGameDataServices(cache, { hasFeature, actorServices }));
+	const gameData = new GameData(createGameDataServices(cache, { hasFeature: hf, actorServices }));
 	actorServices.gameData = gameData;
+	fxServices.gameData = gameData;
+	actorServices.itemServices.casterLevel = gameData.getMiscRule("ITEM_CASTERLEVEL") || 10;
 	// StepTime (Interface.cpp:1558, gemrb.ini "resources/StepTime", BG2 default 566) — the
 	// per-step time denominator DoStep uses to scale movement (Movable.cpp:499).
 	gameData.setStepTime(566);
+
+	// --- GameControl stub: the viewport/dialog state the engine consults. The host
+	// owns the camera; dialog is not wired yet, so scripts never freeze. ---
+	const gameControl = {
+		inDialog: () => false,
+		getDialogueFlags: () => 0,
+		inCutscene: () => false,
+		viewport: () => ({ origin: { x: 0, y: 0 }, w: 640, h: 480 }),
+		moveViewportTo: () => true,
+		moveViewportUnlockedTo: () => true,
+	};
+	actorServices.gameControl = gameControl;
+
 	// GetMap -> services.loadMap builds the engine Map from the pre-fetched ARE record.
 	const game = new Game({
 		gameData,
 		hasFeature: hf,
+		time: timeStruct,
+		gameControl,
 		loadMap: (name) =>
 			importArea(cache.peekArea(name), {
 				gameData,
 				game,
 				hasFeature: hf,
 				searchMap: cache.peekSearchmap(name),
+				mapServices: {
+					gameControl,
+					// Map.cpp:424–646 UpdateScripts calls UpdateActorState per actor —
+					// this is where the attack projectile launches at swing frame 8.
+					updateActorState: (actor) => actor.updateActorState?.(),
+					// Map.cpp:2452 GenerateQueues finalizes deaths (STATE_DEAD lands
+					// in CheckOnDeath once the dying action/animation clears).
+					checkOnDeath: (actor) => actor.checkOnDeath(),
+				},
 			}),
+	});
+	gameRef.game = game;
+	actorServices.game = game;
+	// bind the opcode handlers now that the Game/GameData exist (ctx is spread)
+	fxctx.game = game;
+	fxctx.gameData = gameData;
+	registry.registerOpcodes(buildFxOpcodes(fxctx));
+	const effectsIds = cache.peekIds("effects");
+	if (effectsIds) registry.init(effectsIds.valueToSymbol, { hasFeature: hf });
+
+	// --- script runtime (InitializeIEScript, GameScript.cpp:1736–1801) ---
+	// Actions/triggers/objects dispatch from the game's IDS tables; the host commands
+	// actors via runtime.generateActionDirect("Attack", target) → addAction.
+	let script = null;
+	try {
+		script = initializeIEScript({
+			loadSymbol: (name) => cache.peekIds(name),
+			loadTable: (ref) => gameData.loadTable(ref, true),
+			game,
+			hasFeature: hf,
+			log: (level, msg) => logger[level]?.("Script", msg),
+			runtimeOptions: {
+				getMilliseconds,
+				timeStruct,
+				displayString: (text, actor) => emitString(text, actor),
+			},
+		});
+	} catch (err) {
+		logger.warning("Boot", "script runtime unavailable: {}", err?.message ?? err);
+	}
+	if (script) {
+		actorServices.scriptRuntime = script.runtime;
+		game.services.scriptRuntime = script.runtime;
+	}
+
+	// --- the real-time tick (GlobalTimer.cpp:119–184): fog → effects → projectiles
+	// → advanceTime, the faithful order the host loop drives. ---
+	const timer = new GlobalTimer({
+		getMilliseconds,
+		gameControl,
+		game,
+		time: {
+			ticksPerSec: timeStruct.defaultTicksPerSec,
+			fade_default: timeStruct.fade_default,
+			fade_reset: timeStruct.fade_reset,
+		},
+		windowManager: { fadeColor: { a: 0 } },
 	});
 
 	/**
@@ -363,12 +804,17 @@ export async function bootEngine({
 		b[IE.IE_ANIMATION_ID] = animId;
 		b[IE.IE_HITPOINTS] = hp;
 		b[IE.IE_MAXHITPOINTS] = hp;
+		// the voodoo ranges every CRE import gets (CREImporter.cpp:827–828);
+		// char-gen will derive the real PC values later.
+		b[IE.IE_VISUALRANGE] = 28; // Scriptable.VOODOO_VISUAL_RANGE
+		b[IE.IE_DIALOGRANGE] = 15; // VOODOO_DIALOG_RANGE (voodooconst.h:48)
 		actor.scriptName = name;
 		actor.inventory = new Inventory(actorServices);
 		actor.inventory.setInventoryType(ieInventoryType.CREATURE);
 		actor.inventory.setOwner(actor);
 		actor.inventory.setSlotCount(38 + 1);
 		actor.initStatsOnLoad();
+		actor.refreshEffectsNow();
 		return actor;
 	}
 
@@ -379,6 +825,21 @@ export async function bootEngine({
 		gameData,
 		game,
 		createPartyMember,
+		registry,
+		projectileServer,
+		scriptRuntime: script?.runtime ?? null,
+		textCompiler: script?.textCompiler ?? null,
+		timer,
+		time: timeStruct,
+		prefetchString,
+		getString,
+		/** Host feedback subscription: (text, actor) => … (combat log / overhead). */
+		set onDisplayString(fn) {
+			feedback.onString = fn;
+		},
+		get onDisplayString() {
+			return feedback.onString;
+		},
 		platform: { video, audio, input, time, ui },
 		config,
 	};

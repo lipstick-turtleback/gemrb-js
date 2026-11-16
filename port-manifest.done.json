@@ -3618,6 +3618,26 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
+		"plugins/PROImporter/PROImporter.cpp": {
+			"loc": 151,
+			"functions": 3,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js (+ core formats/pro.js decode)",
+			"notes": " r920: the engine ProjectileMgr contract now exists (packages/engine/src/plugins/PROImporter/PROImporter.js) delegating to the core parsePro decode; boot wires it into ProjectileServer.makeProjectileMgr. Pinned by boot-combat.test.js (synthetic offsets + real ARROW/ARROWEX).",
+			"portPercent": 100
+		},
+		"plugins/PROImporter/PROImporter.h": {
+			"loc": 35,
+			"functions": 0,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js (+ core formats/pro.js decode)",
+			"notes": " r920: the engine ProjectileMgr contract now exists (packages/engine/src/plugins/PROImporter/PROImporter.js) delegating to the core parsePro decode; boot wires it into ProjectileServer.makeProjectileMgr. Pinned by boot-combat.test.js (synthetic offsets + real ARROW/ARROWEX).",
+			"portPercent": 100
+		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
 			"loc": 68,
 			"functions": 4,
@@ -3907,5 +3927,14 @@
 			"portPercent": 0
 		}
 	},
-	"entries": []
+	"entries": [
+		{
+			"source": "core/ProjectileServer.cpp + core/GlobalTimer.cpp:119–184 + core/GameScript/GameScript.cpp:1736–1801 + Interface.cpp:3679–3719",
+			"target": "packages/engine/src/boot.js (combat wiring)",
+			"status": "verified",
+			"tests": ["packages/engine/test/boot-combat.test.js", "packages/engine/test/boot.test.js"],
+			"notes": "r920 boot-combat wiring: OpcodeRegistry + buildFxOpcodes bound from effects.ids; per-actor EffectQueue factory (createFxqueue) with dispatch services; ProjectileServer over cached projectl/gemprjtl IDS + PRO records (copyProjectile structural copy); InitializeIEScript runtime from the game IDS tables (action/trigger/object/gemact/gemtrig/instant/chase/svtriobj + script.2da object layout) — host commands attacks via textCompiler.generateActionDirect(\"NIDSpecial3()\", target) + commandActor (GameControl.cpp:1803–1807); gametime.2da TimeStruct (round 90 / attack round 100 ticks); ApplyEffect/ApplyEffectQueue (immunity+bounce redirect); TLK string cache bridging async dialog.tlk to the sync getString seam; GlobalTimer tick (fog→effects→projectiles→advanceTime); map seams updateActorState (attack projectile launch at swing frame) + checkOnDeath (STATE_DEAD finalization); BG2 REVERSE_TOHIT feature default; feedback seams (displayStringName/displayConstantStringName/displayMsgAtLocation → eng.onDisplayString). Verified headlessly (3230/3230) and in headless Chromium (scripts/probe-boot-combat.mjs: click-attack → damage → death → movement).",
+			"round": 920
+		}
+	]
 }

@@ -16,7 +16,9 @@
 
 import { Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
+import { Scriptable } from "../../core/Scriptable/Scriptable.js";
 import { IE } from "../../includes/ie_stats.js";
+import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 
 /** GetActor (CREImporter.cpp) — core base stats + identity from a parsed CRE. */
 export function importCreature(parsed, services = {}) {
@@ -49,6 +51,10 @@ export function importCreature(parsed, services = {}) {
 	base[IE.IE_LEVEL] = parsed.level;
 	base[IE.IE_MORALE] = parsed.morale;
 	base[IE.IE_ANIMATION_ID] = parsed.animId;
+
+	// CREImporter.cpp:827–828 — the voodoo ranges are not stored in the CRE.
+	base[IE.IE_VISUALRANGE] = Scriptable.VOODOO_VISUAL_RANGE;
+	base[IE.IE_DIALOGRANGE] = VOODOO_DIALOG_RANGE;
 
 	// Identity carried for the later TLK / script / dialog wiring.
 	actor.creLongStrRef = parsed.longStrRef;

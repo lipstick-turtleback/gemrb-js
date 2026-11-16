@@ -60,24 +60,36 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 919) — playable dungeon sandbox
+## Current status (round 920) — playable dungeon sandbox with combat
 
-The game **boots and plays** from a real folder in the browser (`apps/game`, served by
-`scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working end-to-end,
-each verified in headless Chromium + pinned headlessly where it is engine behavior:
+The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
+by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
+end-to-end, each verified in headless Chromium (`scripts/probe-boot-combat.mjs`) + pinned
+headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 
-- **Read files** — `bootEngine` indexes `chitin.key` (31k resources), prefetch+peek cache,
-  `GameData` sync services; ITM/CRE/ARE importers build engine objects.
+- **Read files** — `bootEngine` indexes `chitin.key` (31k resources), prefetch+peek cache
+  (tables/IDS/PRO/CRE/ITM/ARE), `GameData` sync services; ITM/CRE/ARE importers build engine
+  objects; TLK string cache for feedback.
 - **Game/Map boot** — starting area from `startare.2da` (**AR0602**, not hardcoded), actors
-  placed, searchmap wired for pathfinding.
+  placed, searchmap wired for pathfinding; gametime.2da clock; GlobalTimer tick order.
 - **Render** — GemRB-style **viewport** (camera origin + zoom, culled to the visible region,
   per-frame clear + sprite-bitmap cleanup); area floor + **31/31 BAM sprites** via the
-  avatar-law stance→cycle path; doors/containers/info-point outlines.
-- **Party** — `createPartyMember` spawns a fighter/mage/cleric at the start position;
-  multi-select (click / shift-click / box-drag) + group movement (ring spread).
+  avatar-law stance→cycle path (stance-aware: death/corpse poses re-decode); doors/
+  containers/info-point outlines; HP bars over selected/hit actors.
+- **Party** — `createPartyMember` spawns a fighter/mage/cleric at the start position,
+  `game.joinParty` rosters them; fighter starts with SW1H01; multi-select (click /
+  shift-click / box-drag) + group movement (ring spread).
+- **Combat** — click a hostile → the selected PCs attack via the faithful command path
+  (`NIDSpecial3` = the gemact Attack override, GameControl.cpp:1803): action queue →
+  AttackCore (walk into range) → PerformAttack (APR/initiative/THAC0 vs AC under
+  ReverseToHit) → attack projectile → fx_damage → death (Die → CheckOnDeath → STATE_DEAD).
+  Combat log panel (roll logs via the TLK-backed feedback seams); attacked hostiles
+  retaliate (interim AI until BCS scripts are wired).
 - **Doors** — really open/close: tile-art repaint (`isOpen !== art.closed`) + searchmap
   collision (`DOOR_IMPASSABLE`), so closed doors block and open doors let you walk through.
 - **Containers** — minimal loot panel: view items, take into a party member's inventory.
+- **Test harnesses** — isolated Preact pages under `apps/game/harness/` (sprites, icons,
+  sound, combat, inventory, dialog, charbuilder) for mechanics/asset checks.
 
 ## UI strategy (owner decision, round 919)
 
@@ -91,13 +103,16 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **Combat / interaction loop** — attack targets, the hit chain (already ported) wired to
-   input; creature AI/scripts running; damage/death feedback.
+1. **Creature AI / scripts** — the ScriptRuntime is wired (InitializeIEScript from the game
+   IDS); remaining seam is `readScriptStream` (BCS prefetch) + the CRE/area script slots, so
+   authored creature scripts run instead of the interim retaliate-AI. Dialog via the ported
+   DialogHandler is the same seam family.
 2. **Full party** — char-gen or GAM load: rules-derived PCs, starting inventory/spells, TLK
-   names (replace the hand-set demo party).
+   names (replace the hand-set demo party); equipping effects + quickslots (SetEquippedSlot).
 3. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
-4. **Render fidelity** — depth-sorted entity pass, area animations, fog of war, wall occlusion
-   (the `rendering-order.md` stack).
+4. **Render fidelity** — engine animation playback (AnimationFactory over the BAM cache →
+   UpdateDrawingState for all actors), depth-sorted entity pass, area animations, fog of war,
+   wall occlusion (the `rendering-order.md` stack).
 5. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
    effects; then the **audio proxy** (movies stay skipped).
 

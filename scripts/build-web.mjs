@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Web build for the boot host (apps/game) — recreated from zero after archiving the old
-// apps/web UI (_archive_/web-ui). esbuild bundles the engine-driven host; plain ESM, no
-// JSX/scss. `npm run build:web` / `npm run watch:web` run this file; scripts/server.mjs
-// imports gameOptions() so the dev server and CLI build never drift.
+// apps/web UI (_archive_/web-ui). esbuild bundles the engine-driven host (plain ESM) plus
+// the minimal Preact test harnesses (.jsx). `npm run build:web` / `npm run watch:web` run
+// this file; scripts/server.mjs imports gameOptions() so the dev server and CLI build never drift.
 //   node scripts/build-web.mjs [--watch] [--dev]
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -15,12 +15,25 @@ const GAME = join(ROOT, "apps", "game");
 /** @param {{ dev?: boolean }} [opts] */
 export function gameOptions({ dev = false } = {}) {
 	return {
-		entryPoints: [join(GAME, "main.js")],
+		entryPoints: [
+			join(GAME, "main.js"),
+			// Minimal Preact test harnesses (owner: isolated mechanics/asset testing before the
+			// real game UI — no background scripts/ticks). Each has a sibling .html page.
+			join(GAME, "harness", "sprites.jsx"),
+			join(GAME, "harness", "icons.jsx"),
+			join(GAME, "harness", "sound.jsx"),
+			join(GAME, "harness", "combat.jsx"),
+			join(GAME, "harness", "inventory.jsx"),
+			join(GAME, "harness", "dialog.jsx"),
+			join(GAME, "harness", "charbuilder.jsx"),
+		],
 		bundle: true,
 		format: "esm",
 		sourcemap: true,
 		outdir: join(GAME, "dist"),
 		target: "es2022",
+		jsx: "automatic",
+		jsxImportSource: "preact",
 		define: { __GRB_DEV__: dev ? "true" : "false" },
 	};
 }

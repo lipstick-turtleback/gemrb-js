@@ -120,6 +120,7 @@ export class OpcodeRegistry {
 	 */
 	resolveEffect(ref) {
 		if (typeof ref === "number") return ref;
+		if (ref == null) return -2; // unwired EffectRef seam — unresolvable, not a crash
 		const r = typeof ref.opcode === "number" ? ref : { name: ref, opcode: -1 };
 		this.resolveEffectRef(r);
 		return r.opcode;

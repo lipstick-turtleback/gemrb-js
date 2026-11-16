@@ -469,3 +469,86 @@ fighter with SW1H01 in slot 35 → getWeapon returns the melee ext header (Attac
 not land yet: performAttack needs attacksperround from initRound (APR/proficiency computation) —
 the next combat step. Updated the boot loadTable test to the wrapper API (getRowCount).
 Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 920: combat lands — the game fights back (boot combat loop)
+
+**The hit chain is live end-to-end.** A click on a hostile commands the selected PCs to
+attack; swings roll THAC0 vs AC, damage flies as an attack projectile, creatures die and
+finalize to STATE_DEAD, and enemies retaliate. Verified headlessly (boot-combat.test.js,
+6 pins) and in headless Chromium (scripts/probe-boot-combat.mjs: boot → click-attack →
+HP 28→24 → death → click-to-move still works).
+
+Engine ports (all cited, all pinned):
+
+- **PerformAttack tail** (Actor.cpp:7548–7666) replaced the unwired `resolveAttack` seam:
+  damage dice (+ the unused 2E alt-dice-vs-large limb), `GetDefense` vs the roll under
+  **ReverseToHit** (BG2=1, Actor.cpp:122/1673 — now a ctor init from the feature flag),
+  the eye-sword guard (SevenEyes[1]=spin127, GameData.h:32 + opcode_params.h:69), the
+  FT_TOHIT roll log, crit-miss threshold + ApplyCriticalEffect, ModifyWeaponDamage, and
+  UseItem — which carries the Damage effect on the internal attack projectile.
+- **Projectile travel + payload** (Projectile.cpp:215–338 Setup, 681–792 DoStep, 411–493
+  Payload, 518–526 ApplyDefault): the pixel-path stepping (2× empirical slowdown kept),
+  arrival → ProcessEffects split (PRESET/ORIGINAL ride the projectile queue) →
+  AddAllEffects → fx_damage → Actor.damage. Raster/audio limbs stay host seams (rule 5).
+- **check_type** (EffectQueue.cpp:774–949) — the immunity/bounce gauntlet was an unwired
+  seam returning undefined→0, which silently "resisted" every projectile; now ported in
+  full (level/source/projectile/school/sectype immunities, decrementing variants,
+  spelltrap absorb, bounce redirect). CreateEffect gained the EffectRef& overload
+  (:356–363, resolve-first) — useItem passes refs, not numbers.
+- **Die** (Actor.cpp:5613–5752): REALLYDIED|JUSTDIED, DIE stance, GEN_DEAD, die/killed
+  triggers, cure effects via ApplyEffect, ProcessKillXP, reputation mods, EXTRACOUNT.
+  STATE_DEAD itself lands later in **CheckOnDeath** (:5839) once the dying stance
+  sequences DIE→TWITCH — driven by UpdateDrawingState (Map.cpp:1051, the render pass);
+  the host drives it for dead actors (interim: full animation playback is the
+  render-fidelity milestone).
+- **PROImporter**: the engine ProjectileMgr contract over the existing core parsePro
+  decode (the r91 census had marked it ported, but only the core parser existed — the
+  engine plugin + ProjectileServer wiring were missing). ProjectileServer now indexes
+  projectl/gemprjtl and lazy-loads every named PRO from the cache.
+
+Boot wiring (boot.js): OpcodeRegistry + buildFxOpcodes bound from effects.ids; per-actor
+EffectQueue factory; **InitializeIEScript** from the game's IDS tables — the first real
+caller of the ported script-table builder; attacks are commanded exactly like upstream
+GameControl::TryToAttack (GameControl.cpp:1803–1807):
+`textCompiler.generateActionDirect("NIDSpecial3()", target)` + `commandActor` → the
+action queue → AttackCore (walk-into-range + PerformAttack). gametime.2da TimeStruct
+(round 90 ticks, attack round 100); GlobalTimer drives the faithful tick order
+(fog → effects → projectiles → advanceTime); TLK string cache bridges async dialog.tlk
+to the sync getString seam; ApplyEffect/ApplyEffectQueue (Interface.cpp:3679–3719) with
+the immunity/bounce redirect; map seams updateActorState (projectile launch at swing
+frame 8) + checkOnDeath.
+
+Bug fixes found by the end-to-end pin (each would have been silent in isolation):
+
+- **SearchmapPoint ctor** only duck-typed `Point` instances — `setPos({x,y})` corrupted
+  SMPos (object-as-coordinate) → NaN raycast → **infinite loop** in isVisibleLOS. Fixed
+  the ctor to accept any point-like record + a non-finite guard in gridRayCast (port
+  safety: the C++ walk on garbage is UB, here it must not hang the browser).
+- **CREImporter voodoo ranges** (CREImporter.cpp:827–828) were unported — visual range 0
+  clamped GetWeaponRange to 0, so attacks never fired. Now IE_VISUALRANGE=28/DIALOGRANGE=15.
+- **useItem constants**: PSF_FLYING cleared bit 1 (SPARKS) instead of 2; PTF_TIMELESS set
+  bit 1 (COLOUR) instead of 0x4000; `target.type` vs `Type` case; Item.getEffectBlock
+  called `self.GetGlobalID`/`pro.SetEffects` (uppercase, non-existent). All fixed.
+- **registerDefaultPCFs** now runs in the Actor ctor (upstream post_change_functions is a
+  static table, Actor.cpp:1525) — pcf_hitpoint death routing was opt-in before.
+- **getConHealAmount()** no-arg call from RefreshPCStats crashed (game param required) —
+  defaults to the injected game with the upstream null guard.
+- **checkAreaComment** guards an empty party (upstream Roll(1,0) asserts).
+
+Host (apps/game): click-hostile attacks (interim for BG2's attack-button target mode),
+game.joinParty for the demo PCs (the real roster, not a manual InParty flag), fighter
+starts with SW1H01 equipped, combat log panel fed by eng.onDisplayString, HP bars over
+selected/hit actors, stance-aware sprite cache (death/corpse poses re-decode), interim
+creature AI (attacked hostiles retaliate via the same NIDSpecial3 command until BCS AI
+is wired). The mid-flight Preact harness set is complete (sprites/icons/sound/combat/
+inventory/dialog/charbuilder, .jsx entries + sibling HTML pages) and the web build is
+green again. puppeteer-core added (dev) for the repeatable browser probe.
+
+**Demo-data note:** the demo disc ships a custom dialog.tlk — the HCStrings strrefs
+(175–178 etc.) resolve to demo dialog text, not the retail combat words; the engine
+faithfully displays what the TLK gives (retail data shows the correct strings).
+
+Next: BCS creature AI (the script runtime is now wired — readScriptStream + the area
+script slots are the remaining seam), full char-gen/GAM party, then the real GUI
+milestone and render fidelity (animation playback, depth sort, fog).
+Totals: unit 3154/3230/0 (3230/3230 with GRB_TEST_DATA).

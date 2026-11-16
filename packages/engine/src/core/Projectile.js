@@ -269,6 +269,7 @@ export class Projectile {
 	constructor(options = {}) {
 		this.server = options.server ?? null; // Projectile.cpp:38 (injected)
 		this.area = options.area ?? null;
+		this.services = options.services ?? {}; // clock/spell/audio/raster seams
 
 		// public .pro fields (Projectile.h:227–262)
 		this.Speed = 20;
@@ -578,6 +579,7 @@ export class Projectile {
 		this.path =
 			this.area?.getLinePath?.(this.Pos, fakeDestination, stepping, this.Orientation, flags) ??
 			null;
+		if (this.path) this.path.currentStep = 0; // Path::Clear resets the step cursor
 	}
 
 	/** SetTarget (Projectile.cpp:835–891) — Point or global-ID overload. The
@@ -611,11 +613,77 @@ export class Projectile {
 	/** UpdateSound (Projectile.cpp:535–553) — host audio seam. */
 	updateSound() {}
 
-	/** ApplyDefault (Projectile.cpp:518–526) — default spell on miss, later stage. */
-	applyDefault() {}
+	/** ApplyDefault (Projectile.cpp:518–526) — the projectile's namesake spell on the caster. */
+	applyDefault() {
+		const actor = this.area?.getActorByGlobalID?.(this.Caster);
+		if (actor) {
+			// name is the projectile's name; for simplicity, apply a spell of the same name
+			this.services.applySpell?.(this.projectileName, actor, actor, this.Level);
+		}
+	}
 
-	/** Payload (Projectile.cpp:411–493) — effect application, later stage. */
-	payload() {}
+	/** Payload (Projectile.cpp:411–493) — effect application on arrival. */
+	payload() {
+		const s = this.services;
+		if (this.Shake) {
+			s.setScreenShake?.({ x: this.Shake, y: this.Shake }, this.Shake);
+			this.Shake = 0;
+		}
+		// allow area affecting projectile with a spell (upstream `effects` is a
+		// Holder — the bool is queue existence, not emptiness; JS always has one)
+		if (!(this.effects || this.successSpell !== "" || (!this.Target && this.failureSpell !== ""))) {
+			return;
+		}
+		// PEF_CONTINUE never has a Target (LightningBolt): all effects are applied
+		// as the projectile travels, none on arrival.
+		if (this.ExtFlags & PEF.CONTINUE) {
+			this.effects = new EffectQueue(this.effects.services);
+			return;
+		}
+		let target;
+		if (this.Target) {
+			target = this.getTarget();
+		} else if (this.FakeTarget) {
+			// single point area target (dimension door): the fake target, else the caster
+			target =
+				this.area?.getActorByGlobalID?.(this.FakeTarget) ??
+				s.getGame?.()?.getActorByGlobalID?.(this.FakeTarget);
+		} else {
+			target = this.area?.getActorByGlobalID?.(this.Caster);
+		}
+		if (!target) {
+			this.effects = new EffectQueue(this.effects.services);
+			return;
+		}
+		let owner = this.area?.getScriptableByGlobalID?.(this.Caster);
+		if (!owner) owner = target; // upstream warning: caster not found, using target
+		// apply this spell on the target when the projectile fails
+		if (this.failedIDS(target) && !target.touchAttack?.(this)) {
+			if (this.failureSpell !== "") {
+				if (this.Target) {
+					s.applySpell?.(this.failureSpell, target, owner, this.Level);
+				} else {
+					// no Target, using the fake target as owner
+					s.applySpellPoint?.(this.failureSpell, this.area, this.Destination, target, this.Level);
+				}
+			}
+		} else {
+			// apply this spell on the target when the projectile succeeds
+			if (this.successSpell !== "") {
+				s.applySpell?.(this.successSpell, target, owner, this.Level);
+			}
+			if (this.ExtFlags & PEF.RGB) {
+				target.setColorMod?.(0xff, 1 /* RGBModifier::ADD */, this.ColorSpeed, this.RGB);
+			}
+			if (this.effects) {
+				this.effects.setOwner(owner);
+				const projQueue = new EffectQueue(this.effects.services);
+				this.processEffects(projQueue, owner, target, true);
+				projQueue.addAllEffects(target, this.Destination);
+			}
+		}
+		this.effects = new EffectQueue(this.effects.services);
+	}
 
 	/** EndTravel (Projectile.cpp:633–648). */
 	endTravel() {
@@ -834,11 +902,199 @@ export class Projectile {
 		this.Destination = des;
 	}
 
-	/** Setup (Projectile.cpp:215) — animation/path setup, later stage. */
-	setup() {}
+	/**
+	 * Setup (Projectile.cpp:215–338) — one-time travel setup. The animation /
+	 * palette / light / sound limbs are host raster/audio seams (rule 5): they
+	 * return empty/null here, the state logic (offsets, wall/cone, delays,
+	 * explosion count, no-travel) is 1:1.
+	 */
+	setup() {
+		const s = this.services;
+		this.tint = s.colorGray ?? new Color(128, 128, 128, 255);
+		this.timeStartStep = s.getMilliseconds?.() ?? 0;
+		const act = this.area?.getActorByGlobalID?.(this.Caster);
+		if (act && this.ExtFlags & PEF.TEXT) {
+			s.displayStringName?.(this.StrRef, act);
+		}
+		this.setupZPos();
+		// falling = vertical, incoming = right side, both = left side
+		if (this.ExtFlags & (PEF.FALLING | PEF.INCOMING)) {
+			this.Pos.x = this.Destination.x;
+			if (this.ExtFlags & PEF.INCOMING) {
+				this.Pos.x += this.ExtFlags & PEF.FALLING ? -200 : 200;
+			}
+			this.Pos.y = this.Destination.y - 200;
+			this.nextTarget(this.Destination);
+		}
+		if (this.ExtFlags & PEF.WALL) {
+			this.Orientation = act ? act.getOrientation() : getOrient(this.Pos, this.Destination);
+			this.NewOrientation = this.Orientation;
+			this.Pos = this.Destination;
+			this.duration =
+				(s.getGame?.()?.gameTime ?? 0) + this.Extension.Delay * this.Extension.ExplosionCount;
+			this.initExplodingPhase1(); // draw immediately (host seam)
+			this.setupWall?.(); // the wall area of effect is not circular
+		}
+		// cone area of effect always disables the travel flag, but also makes
+		// the caster immune to the effect
+		if (this.Extension) {
+			if (this.Extension.AFlags & PAF.CONE) {
+				this.Destination = this.Pos;
+				this.ExtFlags |= PEF.NO_TRAVEL;
+			}
+			// this flag says the first explosion is delayed (works for delaying
+			// triggers too); get the explosion count here so an absent caster
+			// won't cut short on the explosion count
+			this.extensionDelay = this.Extension.AFlags & PAF.DELAY ? this.Extension.Delay : 0;
+			this.extensionExplosionCount = this.calculateExplosionCount();
+		}
+		// set any static tint (host palette seam)
+		if (this.ExtFlags & PEF.TINT) {
+			s.staticTint?.(this.Gradients[0]);
+		}
+		this.travelData.anim = s.createAnimations?.(this.BAMRes1, this.Seq1) ?? [];
+		if (this.travelData.flags & PTF.SHADOW) {
+			this.shadowAnim = s.createAnimations?.(this.BAMRes2, this.Seq2) ?? [];
+		}
+		if (this.travelData.flags & PTF.SMOKE) {
+			this.getSmokeAnim?.();
+		}
+		// there is no travel phase, create the projectile right at the target
+		if (this.ExtFlags & PEF.NO_TRAVEL) {
+			this.Pos = this.Destination;
+			// the travel projectile should linger after explosion
+			if (this.ExtFlags & PEF.POP) {
+				// pop in/hold/pop out of the travel projectile (dimension door)
+				if (this.travelData.anim[0] && this.shadowAnim[0]) {
+					this.extensionDelay =
+						(this.travelData.anim[0].getFrameCount?.() ?? 0) * 2 +
+						(this.shadowAnim[0].getFrameCount?.() ?? 0);
+					this.travelData.anim[0].flags |= 1; // Animation::Flags::Once
+					this.shadowAnim[0].flags |= 1;
+				}
+			} else if (this.travelData.anim[0]) {
+				this.extensionDelay = this.travelData.anim[0].getFrameCount?.() ?? 0;
+				this.travelData.anim[0].flags |= 1;
+			}
+		}
+		if (this.travelData.flags & PTF.COLOUR) {
+			s.setupPalette?.(this.travelData.anim, this.Gradients);
+		} else {
+			this.palette = s.getPalette?.(this.PaletteRes) ?? null;
+		}
+		if (this.travelData.flags & PTF.LIGHT) {
+			this.light = s.createLight?.({ w: this.LightX, h: this.LightY }, this.LightZ) ?? null;
+		}
+		// audio seam: the missile-channel firing sound (looping per PSF_LOOPING)
+		this.travelData.sound = s.playSound?.(this.FiringSound, this.Pos) ?? null;
+		// create more projectiles
+		if (this.ExtFlags & PEF.ITERATION) {
+			this.createIteration();
+		}
+	}
 
-	/** DoStep (Projectile.cpp:681) — travel stepping, later stage. */
+	/**
+	 * DoStep (Projectile.cpp:681–792) — per-tick travel along the pixel path.
+	 * Trail/smoke VVCs are host raster seams (addTrail returns 0); the path
+	 * stepping + interpolation law is 1:1 (2× slowdown factor kept verbatim).
+	 */
 	doStep() {
+		const s = this.services;
+		if (this.pathcounter) {
+			this.pathcounter--;
+		} else {
+			this.path = null; // path.Clear()
+		}
+		// intro trailing, drawn only once at the beginning
+		if (this.pathcounter === 0x7ffe) {
+			for (let i = 0; i < this.travelData.trailSpeed.length; i++) {
+				if (!this.travelData.trailSpeed[i] && this.travelData.trailBAM[i] !== "") {
+					this.extensionDelay = this.addTrail(
+						this.travelData.trailBAM[i],
+						this.ExtFlags & PEF.TINT ? this.Gradients : null,
+					);
+				}
+			}
+		}
+		if (!this.path) return this.getNextTravelState();
+		if (this.Pos.equals(this.Destination)) {
+			this.path = null;
+			return this.getNextTravelState();
+		}
+		// don't bug out on 0 smoke frequency like the original IE
+		if (
+			this.travelData.flags & PTF.SMOKE &&
+			this.SmokeSpeed &&
+			!(this.pathcounter % this.SmokeSpeed)
+		) {
+			this.addTrail(this.smokebam, this.SmokeGrad);
+		}
+		for (let i = 0; i < this.travelData.trailSpeed.length; i++) {
+			if (this.travelData.trailSpeed[i] && !(this.pathcounter % this.travelData.trailSpeed[i])) {
+				this.addTrail(
+					this.travelData.trailBAM[i],
+					this.ExtFlags & PEF.TINT ? this.Gradients : null,
+				);
+			}
+		}
+		if (this.ExtFlags & PEF.LINE) {
+			let newState;
+			if (this.Extension) {
+				newState = this.endTravel(); // transform into an explosive line
+			} else {
+				if (!(this.ExtFlags & PEF.FREEZE) && this.travelData.anim[0]) {
+					this.setDelay(100); // switch to 'fading' phase
+				}
+				newState = this.getNextTravelState();
+			}
+			return newState; // don't change position
+		}
+		// path shouldn't be calculated if Speed == 0, so this shouldn't be reached
+		// calculate delay between moves: one path node per px of distance, no
+		// diagonal/perspective accounting, slowed down manually anyway
+		const ticks2Ms = s.time?.ticks2Ms?.(1) ?? 66;
+		const timePerPx = Math.trunc(ticks2Ms / this.Speed);
+		const slowDownFactor = 2; // empirical, upstream TODO kept
+		const timePerStep = slowDownFactor * Math.max(1, timePerPx);
+		const time = s.getMilliseconds?.() ?? 0;
+		const last = this.path.length - 1;
+		let stepIdx = this.path.currentStep ?? 0;
+		const startIdx = stepIdx;
+		let count = Math.trunc((time - this.timeStartStep) / timePerStep);
+		while (stepIdx !== last && count > 0) {
+			stepIdx++;
+			count--;
+			this.timeStartStep += timePerStep;
+		}
+		if (this.ExtFlags & PEF.CONTINUE) {
+			// check for every step along the way (lightning bolt)
+			this.lineTarget(startIdx, stepIdx + 1);
+		}
+		const step = this.path[stepIdx];
+		this.setOrientation(step.orient, false);
+		this.Pos = step.point;
+		this.path.currentStep = stepIdx;
+		this.travelData.sound?.setPosition?.(this.Pos);
+		if (stepIdx === last) {
+			this.path = null;
+			this.NewOrientation = this.Orientation;
+			return this.getNextTravelState();
+		}
+		if (this.SFlags & PSF.SPARKS) {
+			this.drawSpark = 1;
+		}
+		const delta = time - this.timeStartStep;
+		const next = this.path[stepIdx + 1];
+		if (next.point.x > step.point.x) {
+			this.Pos.x += Math.trunc(((next.point.x - this.Pos.x) * delta) / timePerStep);
+		} else {
+			this.Pos.x -= Math.trunc(((this.Pos.x - next.point.x) * delta) / timePerStep);
+		}
+		if (next.point.y > step.point.y) {
+			this.Pos.y += Math.trunc(((next.point.y - this.Pos.y) * delta) / timePerStep);
+		} else {
+			this.Pos.y -= Math.trunc(((this.Pos.y - next.point.y) * delta) / timePerStep);
+		}
 		return this.state;
 	}
 

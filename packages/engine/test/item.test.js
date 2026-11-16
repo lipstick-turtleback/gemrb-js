@@ -144,7 +144,7 @@ test("GetEffectBlock stamps + splits SELF vs projectile (Item.cpp:42–101)", ()
 	otherFx.Opcode = 12;
 	otherFx.Target = FX_TARGET.PRESET;
 	it.equipping_features = [selfFx, otherFx];
-	const self = { Type: 0, GetGlobalID: () => 42 };
+	const self = { Type: 0, getGlobalID: () => 42 };
 	const applied = [];
 	const q = it.getEffectBlock(self, new Point(3, 4), -1, 7, 99, {
 		casterLevel: 10,

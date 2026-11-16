@@ -304,7 +304,7 @@ export class Item {
 		for (const fx of source) {
 			fx.InventorySlot = invslot;
 			fx.CasterLevel = casterLevel;
-			fx.CasterID = self ? self.GetGlobalID() : 0;
+			fx.CasterID = self ? self.getGlobalID() : 0;
 			fx.SourceFlags = usage >= 0 ? this.extHeaders[usage].RechargeFlags : 0;
 			if (fx.Target !== FX_TARGET.PRESET && overrideTarget(fx)) {
 				fx.Target = FX_TARGET.PRESET;
@@ -346,7 +346,7 @@ export class Item {
 		if (!pro) return null;
 		const usage = header >= 0 ? header : this.getWeaponHeaderNumber(header === -2);
 		if (!miss) {
-			pro.SetEffects(this.getEffectBlock(self, target, usage, invslot, idx, services));
+			pro.setEffects(this.getEffectBlock(self, target, usage, invslot, idx, services));
 		}
 		pro.Range = eh.Range;
 		pro.form = eh.AttackType;

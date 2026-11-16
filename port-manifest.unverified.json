@@ -269,7 +269,7 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/cre.js",
-			"notes": " r909 boot wiring: CREImporter.js was an 8-line stub; added importCreature(parsed)->engine Actor (core BaseStats abilities/EA/identity/vitals/animId per CREImporter.cpp GetActor, base mirrored to Modified), wired into boot.js loadCreature. Byte decode stays in core parseCre. TLK names/inventory/spell memorization/CRE effect block pending; position comes from the ARE entity. Verified vs demo IMOEN.",
+			"notes": " r909 boot wiring: CREImporter.js was an 8-line stub; added importCreature(parsed)->engine Actor (core BaseStats abilities/EA/identity/vitals/animId per CREImporter.cpp GetActor, base mirrored to Modified), wired into boot.js loadCreature. Byte decode stays in core parseCre. TLK names/inventory/spell memorization/CRE effect block pending; position comes from the ARE entity. Verified vs demo IMOEN. r920: voodoo ranges ported (CREImporter.cpp:827–828 — IE_VISUALRANGE=VOODOO_VISUAL_RANGE 28, IE_DIALOGRANGE=15); without them GetWeaponRange clamped to 0 and attacks never fired.",
 			"round": 909,
 			"portPercent": 100
 		},
@@ -450,24 +450,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/png.js",
-			"portPercent": 100
-		},
-		"plugins/PROImporter/PROImporter.cpp": {
-			"loc": 151,
-			"functions": 3,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/pro.js",
-			"portPercent": 100
-		},
-		"plugins/PROImporter/PROImporter.h": {
-			"loc": 35,
-			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/pro.js",
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.cpp": {

@@ -347,12 +347,17 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** CreateEffect (EffectQueue.cpp:307–322). */
+	/** CreateEffect (EffectQueue.cpp:307–322 + the EffectRef& overload :356–363:
+	 * resolve the ref first, unresolvable → null). */
 	createEffect(opcode, param1, param2, timing) {
-		if (opcode === 0xffffffff) return null;
+		let op = opcode;
+		if (op !== null && typeof op === "object") {
+			op = this.svc().resolveEffect(op);
+		}
+		if (op === 0xffffffff || op < 0) return null;
 		const fx = new Effect();
 		fx.Target = 1; // FX_TARGET_SELF
-		fx.Opcode = opcode;
+		fx.Opcode = op;
 		fx.ProbabilityRangeMax = 100;
 		fx.Parameter1 = param1;
 		fx.Parameter2 = param2;
@@ -1622,9 +1627,8 @@ export class EffectQueue {
 		}
 	}
 
-	/** CheckImmunity (EffectQueue.cpp:2277–2303) — mechanical port, unverified. */
+	/** CheckImmunity (EffectQueue.cpp:2277–2303). */
 	checkImmunity(target) {
-		console.warn("unverified, mechanically translated: EffectQueue.CheckImmunity");
 		// don't resist if target is non living
 		if (!target) return 1;
 		if (this.effects.length === 0) return 0;
@@ -1632,11 +1636,164 @@ export class EffectQueue {
 		const fx = this.effects[0];
 		if (target.immuneToProjectile?.(fx.Projectile)) return 0;
 		// check level resistances / specific spell immunity / school/sectype immunity
-		const ret = this.checkType?.(target, fx) ?? 0;
+		const ret = this.checkType(target, fx);
 		if (ret < 0 && target.Modified[IE.IE_SANCTUARY] & (1 << 24) /* OV_BOUNCE */) {
 			target.Modified[IE.IE_SANCTUARY] |= 1 << 25; // OV_BOUNCE2
 		}
 		return ret;
+	}
+
+	/**
+	 * CheckType (check_type, EffectQueue.cpp:774–949) — the immunity/bounce gauntlet:
+	 * level/source/projectile/school/sectype immunities (plain + decrementing),
+	 * spelltrap absorption, then the bounce checks. 1 = applies, 0 = resisted,
+	 * -1 = bounced (getTarget redirects to the caster).
+	 */
+	checkType(actor, fx) {
+		const s = this.svc();
+		const q = actor.fxqueue;
+		if (!q) return 1;
+		const caster = s.getCasterObject?.(fx) ?? null;
+		// Cannot resist own spells! Even bounced hostile ones (but not source immunity).
+		const self = caster === actor;
+		// MagicAttack spells pierce most generic magical defences (SecondaryType 4).
+		const pierce = fx.SecondaryType === 4;
+		const dec = (efx) => {
+			// DecreaseEffect (EffectQueue.cpp:764–771)
+			if (efx?.Parameter1) {
+				efx.Parameter1--;
+				return true;
+			}
+			return false;
+		};
+		const decParam1 = (ref, amount) => {
+			const op = s.resolveEffect(ref);
+			return op >= 0 && q.decreaseParam1OfEffect(op, amount);
+		};
+		// spell level immunity
+		if (
+			fx.Power &&
+			q.hasEffectWithParamPair({ name: "Protection:SpellLevel", opcode: -1 }, fx.Power, 0) &&
+			!self
+		) {
+			return 0;
+		}
+		// source immunity (spell name); unspecified source is never resisted
+		if (fx.SourceRef !== "") {
+			if (q.hasEffectWithResource({ name: "Protection:Spell", opcode: -1 }, fx.SourceRef)) return 0;
+			if (q.hasEffectWithResource({ name: "Protection:Spell2", opcode: -1 }, fx.SourceRef))
+				return 0;
+		}
+		if (q.hasEffectWithParam({ name: "Protection:Projectile", opcode: -1 }, fx.Projectile))
+			return 0;
+		// primary type immunity (school)
+		if (fx.PrimaryType && !self && !pierce) {
+			if (q.hasEffectWithParam({ name: "Protection:School", opcode: -1 }, fx.PrimaryType)) return 0;
+		}
+		// secondary type immunity (usage)
+		if (fx.SecondaryType && !self) {
+			if (q.hasEffectWithParam({ name: "Protection:SecondaryType", opcode: -1 }, fx.SecondaryType))
+				return 0;
+		}
+		// decrementing level immunity
+		if (
+			fx.Power &&
+			fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ &&
+			!self &&
+			!pierce &&
+			q.hasEffectWithParam({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)
+		) {
+			if (decParam1({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) return 0;
+		}
+		// decrementing spell immunity
+		if (fx.SourceRef !== "") {
+			const efx = q.hasEffectWithResource(
+				{ name: "Protection:SpellDec", opcode: -1 },
+				fx.SourceRef,
+			);
+			if (efx && dec(efx)) return 0;
+		}
+		// decrementing primary type immunity (school)
+		if (fx.PrimaryType && !self && !pierce) {
+			const efx = q.hasEffectWithParam(
+				{ name: "Protection:SchoolDec", opcode: -1 },
+				fx.PrimaryType,
+			);
+			if (efx && dec(efx)) return 0;
+		}
+		// decrementing secondary type immunity (usage)
+		if (fx.SecondaryType && !self) {
+			const efx = q.hasEffectWithParam(
+				{ name: "Protection:SecondaryTypeDec", opcode: -1 },
+				fx.SecondaryType,
+			);
+			if (efx && dec(efx)) return 0;
+		}
+		// spelltrap (absorb)
+		if (fx.Power && fx.Resistance !== 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ && !self && !pierce) {
+			const efx = q.hasEffectWithParamPair({ name: "SpellTrap", opcode: -1 }, 0, fx.Power);
+			if (efx) {
+				efx.Parameter3 += fx.Power; // store the absorbed spell level
+				if (decParam1({ name: "SpellTrap", opcode: -1 }, fx.Power)) return 0;
+			}
+		}
+		// bounce checks; skip all if bypass is set, or casting on oneself
+		if (fx.Resistance === 4 /* FX_NO_RESIST_BYPASS_BOUNCE */ || self) return 1;
+		const bounce = actor.getStat(IE.IE_BOUNCE);
+		if (fx.Power) {
+			if (
+				bounce & BNC.LEVEL &&
+				q.hasEffectWithParamPair({ name: "Bounce:SpellLevel", opcode: -1 }, 0, fx.Power)
+			) {
+				return -1;
+			}
+		}
+		if (
+			bounce & BNC.PROJECTILE &&
+			q.hasEffectWithParam({ name: "Bounce:Projectile", opcode: -1 }, fx.Projectile)
+		) {
+			return -1;
+		}
+		if (
+			fx.SourceRef !== "" &&
+			bounce & BNC.RESOURCE &&
+			q.hasEffectWithResource({ name: "Bounce:Spell", opcode: -1 }, fx.SourceRef)
+		) {
+			return -1;
+		}
+		if (fx.PrimaryType && bounce & BNC.SCHOOL && !pierce) {
+			if (q.hasEffectWithParam({ name: "Bounce:School", opcode: -1 }, fx.PrimaryType)) return -1;
+		}
+		if (fx.SecondaryType && bounce & BNC.SECTYPE) {
+			if (q.hasEffectWithParam({ name: "Bounce:SecondaryType", opcode: -1 }, fx.SecondaryType))
+				return -1;
+		}
+		// decrementing bounce checks
+		if (
+			fx.Power &&
+			bounce & BNC.LEVEL_DEC &&
+			!pierce &&
+			q.hasEffectWithParamPair({ name: "Bounce:SpellLevelDec", opcode: -1 }, 0, fx.Power)
+		) {
+			if (decParam1({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) return -1;
+		}
+		if (fx.SourceRef !== "" && bounce & BNC.RESOURCE_DEC) {
+			// upstream passes fx.Resource here (not SourceRef) — kept verbatim
+			const efx = q.hasEffectWithResource({ name: "Bounce:SpellDec", opcode: -1 }, fx.Resource);
+			if (efx && dec(efx)) return -1;
+		}
+		if (fx.PrimaryType && bounce & BNC.SCHOOL_DEC && !pierce) {
+			const efx = q.hasEffectWithParam({ name: "Bounce:SchoolDec", opcode: -1 }, fx.PrimaryType);
+			if (efx && dec(efx)) return -1;
+		}
+		if (fx.SecondaryType && bounce & BNC.SECTYPE_DEC) {
+			const efx = q.hasEffectWithParam(
+				{ name: "Bounce:SecondaryTypeDec", opcode: -1 },
+				fx.SecondaryType,
+			);
+			if (efx && dec(efx)) return -1;
+		}
+		return 1;
 	}
 
 	/** RemoveMemo (EffectQueue.cpp:1331–1344) — mechanical port, unverified. */

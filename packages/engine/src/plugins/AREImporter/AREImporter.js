@@ -34,6 +34,8 @@ export function importArea(record, deps = {}) {
 		game,
 		hasFeature,
 		AreaType: header.areaType ?? 0,
+		// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime)
+		...(deps.mapServices ?? {}),
 	});
 
 	// ARE-placed actors (AREImporter.cpp GetActor; Game::LoadArea). Embedded-CRE and
