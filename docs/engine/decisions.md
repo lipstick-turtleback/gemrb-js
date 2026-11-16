@@ -3031,3 +3031,13 @@ moveToObjectCore + tar.addTrigger(TriggerEntry(TRIGGER.walkedtotrigger, globalID
 addmapnotecolor → addmapnote; buystuff / stopjoinrequests (NoAction) / resetjoinrequests (nullptr) →
 no-op. Registration audit clean. Coverage 604/628 = 96%. Full suite (3195) + real-data + lint + web
 green.
+
+## 2026-11-16 — round 835: transcription push — export/effect/sync batch (+7)
+
+Transcribed +3 unchecked handlers + 4 synonyms: ExportParty (Actions.cpp:6182–6192) — per getPC
+writeCharacter(string0 + (i+1)), displayConstantString(HCStrings.Exported=141, GUIColors.XPCHANGE);
+FakeEffectExpiryCheck (6766–6775) — fxqueue.removeExpiredEffects(int0 * svc().defaultTicksPerSec);
+MultiPlayerSync (7744–7747) — sender.setWait(2). Synonyms: calllightning → kill (instant death),
+dropinventoryexexclude → dropinventoryex, sinisterpoof → createvisualeffect, tomsstringdisplayer →
+displaymessage. Registration audit clean. Coverage 611/628 = 97%. Full suite (3195) + real-data +
+lint + web green.

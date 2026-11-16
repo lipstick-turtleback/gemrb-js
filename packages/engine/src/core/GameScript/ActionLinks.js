@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 96% (partial) / 91% (partial)
+// Readiness: 97% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7733,4 +7733,42 @@ export const actionLinksBatch = [
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
 	["resetjoinrequests", () => {}, 0],
+	// ExportParty (Actions.cpp:6182–6192) — unverified, mechanically translated:
+	[
+		"exportparty",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			let i = game.getPartySize(false);
+			while (i--) {
+				const actor = game.getPC(i, false);
+				const fname = `${action.string0Parameter}${i + 1}`;
+				runtime.writeCharacter?.(fname, actor);
+			}
+			runtime.displayConstantString?.(HCStrings.Exported, GUIColors.XPCHANGE);
+		},
+		0,
+	],
+	// FakeEffectExpiryCheck (Actions.cpp:6766–6775) — unverified, mechanically translated:
+	[
+		"fakeeffectexpirycheck",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			target.fxqueue.removeExpiredEffects(action.int0Parameter * target.svc().defaultTicksPerSec);
+		},
+		0,
+	],
+	// MultiPlayerSync (Actions.cpp:7744–7747) — unverified, mechanically translated:
+	[
+		"multiplayersync",
+		(sender) => {
+			sender.setWait(2);
+		},
+		0,
+	],
+	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	["calllightning", (s, a, r) => lookupActionHandler("kill")?.(s, a, r), 0],
+	["dropinventoryexexclude", (s, a, r) => lookupActionHandler("dropinventoryex")?.(s, a, r), 0],
+	["sinisterpoof", (s, a, r) => lookupActionHandler("createvisualeffect")?.(s, a, r), 0],
+	["tomsstringdisplayer", (s, a, r) => lookupActionHandler("displaymessage")?.(s, a, r), 0],
 ];
