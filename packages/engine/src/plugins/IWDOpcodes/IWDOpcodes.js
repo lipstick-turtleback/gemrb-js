@@ -1179,6 +1179,64 @@ function fx_globe_invulnerability(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_storm_shell (IWDOpcodes.cpp) — IWD2 Storm Shell: +15 fire/cold/electricity
+ * resistance. Unverified, mechanically translated. */
+function fx_storm_shell(_owner, target, _fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_STORMSHELL)) return FX_RESULT.APPLIED;
+	STAT_ADD(target, IE.IE_RESISTFIRE, 15);
+	STAT_ADD(target, IE.IE_RESISTCOLD, 15);
+	STAT_ADD(target, IE.IE_RESISTELECTRICITY, 15);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.setOverlay(OV.OV_STORMSHELL);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_tortoise_shell (IWDOpcodes.cpp) — IWD2 Tortoise Shell: immobility (held +
+ * helpless) unless Parameter2 opts out. Unverified, mechanically translated. */
+function fx_tortoise_shell(_owner, target, fx, ctx) {
+	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_TORTOISE)) return FX_RESULT.NOT_APPLIED;
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.TORTOISE);
+		target.setOverlay(OV.OV_TORTOISE);
+	}
+	// gemrb extension: potentially avoid the immobility
+	if (!fx.Parameter2) {
+		target.setSpellState(OpcodeParams.SS_HELD);
+		target.stateSet(IE.STATE_HELPLESS);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_aegis (IWDOpcodes.cpp) — IWD2 Aegis: physical/elemental/magic resistance,
+ * +2 saves, stoneskins floor. Unverified, mechanically translated. */
+function fx_aegis(_owner, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.APPLIED;
+	// physical damage reduction
+	STAT_ADD(target, IE.IE_RESISTSLASHING, 10);
+	STAT_ADD(target, IE.IE_RESISTCRUSHING, 10);
+	STAT_ADD(target, IE.IE_RESISTPIERCING, 10);
+	// elemental damage reduction
+	STAT_ADD(target, IE.IE_RESISTFIRE, 15);
+	STAT_ADD(target, IE.IE_RESISTCOLD, 15);
+	STAT_ADD(target, IE.IE_RESISTELECTRICITY, 15);
+	STAT_ADD(target, IE.IE_RESISTACID, 15);
+	// magic resistance
+	STAT_ADD(target, IE.IE_RESISTMAGIC, 3);
+	// saving throws
+	handleSaveBoni(target, 2, fx.TimingMode, ctx);
+	if (fx.FirstApply) fx.Parameter1 = 8;
+	const tmp = STAT_GET(target, IE.IE_STONESKINS);
+	if (fx.Parameter1 > tmp) STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.AEGIS);
+		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(0x80, 0x60, 0x60, 0));
+		target.setGradient(14);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1275,5 +1333,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Curse2", wrap(fx_curse), 0, 0xf5),
 		makeEffectDesc("TensersTransformation", wrap(fx_tenser_transformation), 0, 0x444),
 		makeEffectDesc("GlobeInvulnerability", wrap(fx_globe_invulnerability), 0, 0x450),
+		makeEffectDesc("StormShell", wrap(fx_storm_shell), 0, 0x422),
+		makeEffectDesc("Aegis", wrap(fx_aegis), 0, 0x426),
+		makeEffectDesc("TortoiseShell", wrap(fx_tortoise_shell), 0, 0x432),
 	];
 }

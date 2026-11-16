@@ -1044,3 +1044,13 @@ and fx_globe_invulnerability (minor/major globe spell-state + IE_MINORGLOBE bit-
 (0x444/0x450). Added the STAT_BIT_OR macro (setStat(stat, getStat(stat)|mod, 0)).
 Sanity-checked the tenser rolls/bonuses and the globe minor/major/already-set branches.
 Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 881: IWD2 Storm Shell / Tortoise Shell / Aegis
+
+Ported three IWD2 defensive-shell opcodes, marked unverified: fx_storm_shell (+15
+fire/cold/electricity resistance), fx_tortoise_shell (held + helpless immobility, with
+the Parameter2 gemrb opt-out and the Parameter1 gate), and fx_aegis (physical 10 /
+elemental 15 / magic 3 resistance, +2 saves, stoneskins floor of 8 that keeps a higher
+existing value). Registered StormShell/Aegis/TortoiseShell (0x422/0x426/0x432).
+Sanity-checked the resist deltas, the tortoise immobile/opt-out/gate branches, and the
+aegis stoneskins floor/keep-higher. Totals: unit 3171/3240/0.
