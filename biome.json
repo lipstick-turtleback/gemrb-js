@@ -7,6 +7,7 @@
 			"!**/bun.lock",
 			"!**/_blobs_",
 			"!**/_plan_",
+			"!**/_archive_",
 			"!**/dist",
 			"!**/.tmp",
 			"!test-results",

@@ -21,23 +21,18 @@
 		"port:report": "node scripts/port-ledger.mjs && node scripts/port-status.mjs && node scripts/port-files.mjs && node scripts/verify-status.mjs && prettier --write \"docs/**/*.md\"",
 		"port:files": "node scripts/port-files.mjs",
 		"verify:status": "node scripts/verify-status.mjs",
-		"dev": "node scripts/dev-web.js",
-		"watch:web": "node scripts/build-web.mjs --watch",
-		"test:e2e": "playwright test",
-		"test:e2e:smoke": "playwright test --grep @smoke"
+		"dev": "node scripts/server.mjs",
+		"watch:web": "node scripts/build-web.mjs --watch"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
-		"@playwright/test": "^1.65.0",
 		"esbuild": "^0.28.2",
-		"prettier": "^3.10.1",
-		"sass": "^1.108.2"
+		"prettier": "^3.10.1"
 	},
 	"engines": {
 		"node": ">=26"
 	},
 	"dependencies": {
-		"fflate": "^0.8.3",
-		"preact": "^11.2.0"
+		"fflate": "^0.8.3"
 	}
 }

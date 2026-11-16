@@ -228,6 +228,40 @@ squared distance, snaps the out-param point) and `UpdateDoors`
 seam (rule 5) — the host blits the overlay lists; the engine only owns them.
 TileMap is now complete on the engine side.
 
+## Viewport, culling and camera (boot host, round 913)
+
+The world is drawn through a **viewport**, never as a whole-map blit. Dug from
+`_blobs_/gemrb-master` (cite paths relative to its `gemrb/` dir):
+
+- The viewport is a `Region(origin, size)` owned by the GameControl, initialized to the
+  control's frame: `viewport(Point{0,0}, frame.size)` (`GUI/GameControl.cpp:101`).
+  `GameControl::DrawSelf` (`GUI/GameControl.cpp:577`) draws the world with a single
+  `area->DrawMap(viewport, fogRenderer, flags)` (`GUI/GameControl.cpp:591–592`).
+- **Terrain culling**: `Map::DrawMap` passes the viewport straight to
+  `TMap->DrawOverlays(viewport, rain, flags)` (`core/Map.cpp:975` →
+  `TileMap::DrawOverlays` `core/TileMap.cpp`), so only tiles intersecting the viewport
+  are drawn. Wall stencils are likewise rebuilt only for `WallsIntersectingRegion(viewport)`
+  (`core/Map.cpp:983–985`).
+- **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
+  (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
+  clipped by the video driver. The host culls actors to the visible rect (with a sprite
+  margin) before drawing.
+- **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
+  protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,
+frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.cpp:422–435`).
+  `MoveViewportTo` clamps the origin to the map bounds (`GUI/GameControl.cpp`). On area
+  load the camera is centered on the start position from `startare.2da`
+  (`START_AREA`/`START_XPOS`/`START_YPOS`, `core/Game.cpp:425 LoadTable("startare")`).
+- **Zoom**: the original engine renders at a fixed resolution (no zoom); zoom is a
+  GemRB/EE-era convenience. The boot host adds a `view.zoom` scale (wheel, cursor-anchored)
+  on top of the same origin/size viewport model — a documented host convenience.
+
+Host mapping (`apps/game/main.js`): the composed floor (core `composeAreaView`) is an
+offscreen source canvas; the visible canvas is the viewport sized to the window. Each
+frame blits only the source rect `(view.x, view.y, canvas.w/zoom, canvas.h/zoom)` to the
+canvas, then draws culled actors under the `zoom / -view.origin` transform. Initial
+character location = `startare` START_XPOS/YPOS; camera centered on it; zoom = 1.
+
 ## Global tint application (round 674, Batch 297)
 
 `Game::ApplyGlobalTint` (`Game.cpp:2227–2239`, pinned by

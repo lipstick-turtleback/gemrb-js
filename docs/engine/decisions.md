@@ -332,3 +332,38 @@ reaching its destination; pinned in boot.test.js. Inventory stays an injectable 
 (`this.inventory ?? services.inventory`) — creating it in the Actor ctor broke 3 encumbrance
 tests, so it is created in importCreature instead. Next: proper party/GAM load, selection +
 GameControl input, then archive apps/web. Totals: unit 3178/3249/0 (3249 with GRB_TEST_DATA).
+
+## 2026-11-16 — archive old web UI; from-zero server; startare; GemRB viewport rendering
+
+Owner directive: archive the previous web UI + related tests/code and recreate the web
+server from zero. Moved `apps/web` (Preact UI + harnesses + its tests), `e2e`, the old
+`scripts/dev-web.js`/`build-web.mjs`/`esbuild-scss.mjs` and `playwright.config.js` into
+`_archive_/` (gitignored + biome-excluded reference; still in git history). Removed the
+now-unused deps (preact, sass, @playwright/test). Wrote **scripts/server.mjs** from zero:
+serves `apps/game` at `/`, read-only `/game/**` mount (GRB_DEV_GAME) with case-insensitive
+traversal-guarded resolution + the `/game/-/ls` listing endpoint HttpFilesystem.list needs,
+esbuild watch + SSE live-reload; **scripts/build-web.mjs** rebuilt for `apps/game` only.
+`npm run dev` → server.mjs. Verified in a real headless Chromium: boot + floor + sprites +
+click-to-move all work over HTTP.
+
+**Starting area from data, not hardcoded:** the demo `startare.2da` (a BIF resource,
+Game.cpp:425 LoadTable("startare")) gives START_AREA=**AR0602**, START_XPOS=3666,
+START_YPOS=2878 (Irenicus's dungeon, 4928×3584, 28 creatures) — the host reads it instead
+of the old AR0601 hardcode. Fixed a browser-only sprite bug: ImageData needs a
+Uint8ClampedArray (decodeFrame returns Uint8Array). Added click-to-select + click-to-move
+(any creature; the selected one becomes the controllable party member).
+
+**Viewport rendering (owner: render only what's in view, at location + zoom; check the
+original):** dug the GemRB model into specs/rendering-order.md — viewport=Region(origin,
+frame.size) (GameControl.cpp:101), DrawSelf→Map::DrawMap(viewport) (:577,:591), terrain
+culled via TileMap::DrawOverlays(viewport) (Map.cpp:975), actors at Pos−viewport.origin
+(Actor.cpp:8761), camera centers on the protagonist (GameControl.cpp:422–435). Host: the
+composed floor is an offscreen source; the visible canvas is the window-sized viewport;
+each frame clears then blits only the source rect (view.x,view.y,w/zoom,h/zoom) and draws
+actors culled to the view under the zoom/−origin transform. Initial character location =
+startare START_XPOS/YPOS, camera centered on it, zoom=1; wheel zoom (cursor-anchored),
+right-drag/arrow pan, clamped to map bounds. Frame cleanup: full-viewport clear each frame
+(no stale pixels) + ImageBitmap registry closed on area reload. Verified: viewport canvas
+1280×851 (not the 4928×3584 map), camera (3026,2452.5) centered on (3666,2878), zoom 1→1.1
+on wheel, golem walks. Test totals drop 3249→3223 (archived apps/web tests leave the suite).
+Totals: unit 3152/3223/0 (3223 with GRB_TEST_DATA).

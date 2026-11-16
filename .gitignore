@@ -1,6 +1,10 @@
 /_blobs_/gemrb-master
 /_blobs_/gemrb-master.zip
 
+# Archived reference code (old web UI + e2e + old server), kept local for examples;
+# the active history still holds it. Not built, linted, or tested.
+/_archive_
+
 node_modules/
 dist/
 .DS_Store

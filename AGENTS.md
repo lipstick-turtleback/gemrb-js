@@ -61,9 +61,11 @@ exists".)
 5. **Sim is model, host is view.** `packages/sim` never touches DOM/canvas and
    never decides presentation; hosts render engine state (`onDisplayString`
    seam, `Scriptable.overHead`, …) but never mutate it as a side effect.
-6. **Existing e2e DOM ids are API.** `#pick #areas #ents #walk #messages
-#view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel #ctx-menu`
-   must keep working when UI frameworks are introduced; migrate incrementally.
+6. **Host DOM ids are the host's own API.** The old web-UI/e2e id contract
+   (`#pick #areas #ents #walk …`) was archived with `apps/web` + `e2e` into
+   `_archive_/` (owner directive, round 913). The active host is `apps/game`
+   (`#pick #status #stage #view #empty`); evolve its ids freely and re-pin e2e
+   against it only once the core port reaches parity.
 7. **Docs ride the code; status lives in ONE place.** When a subsystem lands or
    a design choice is made: update the split ledger (`port-manifest.json` active
    work + `port-manifest.unverified.json` + `port-manifest.done.json`, merged/split
@@ -146,15 +148,18 @@ The one rule that decides where any new visual belongs:
   (Chromium-first, ESM). `.nvmrc` pins the line.
 - Language: plain JS ES2022 + JSDoc; Biome for lint+format (tabs, double
   quotes — see `biome.json`).
-- Web UI: **Preact** + esbuild JSX (`jsx: automatic`, `jsxImportSource:
-preact`); UI components live in `apps/web/ui/`. No component framework in
+- Web host: **`apps/game`** — a plain-canvas, engine-driven boot host (no
+  component framework). The old Preact UI (`apps/web` + `apps/web/ui`) is
+  archived in `_archive_/web-ui` as reference. No component framework in
   packages — hosts only.
-- Bundling: esbuild for `apps/web` (`npm run build:web`, `npm run dev` serves
-  - watches; `GRB_DEV_GAME=<root>` mounts game data at `/game` for e2e).
-- E2E: Playwright (`e2e/`, `playwright.config.js`).
-- Workspaces: `packages/*` (`@grb/core`, `@grb/sim`, `@grb/platform-node`,
-  `@grb/platform-web`, `@grb/cli`). `apps/web` is intentionally not a
-  workspace — it is an esbuild bundle.
+- Bundling: esbuild for `apps/game` (`npm run build:web` → `scripts/build-web.mjs`);
+  `npm run dev` runs `scripts/server.mjs` (serves the host at `/`, watches +
+  live-reloads; `GRB_DEV_GAME=<root>` mounts game data read-only at `/game`).
+- E2E: archived with the old web UI (`_archive_/e2e`, `_archive_/playwright.config.js`);
+  re-pin against `apps/game` once the core port reaches parity.
+- Workspaces: `packages/*` (`@grb/core`, `@grb/sim`, `@grb/engine`,
+  `@grb/platform-node`, `@grb/platform-web`, `@grb/cli`). `apps/game` is
+  intentionally not a workspace — it is an esbuild bundle.
 
 ## Doc map
 
@@ -190,11 +195,10 @@ packages/sim             simulation: world, actors, scripts (BCS), actions/trigg
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream)
 apps/cli                 inspect CLI
-apps/web                 browser host: canvas viewer + Preact overlay windows + walk-sim harness
-apps/web/ui              Preact components (window chrome, message window, world popups)
-e2e                      Playwright specs against the viewer
-scripts                  demo extraction + web dev server + one-off probes (delete probes before commit)
+apps/game                browser boot host: engine-driven canvas viewport + click-to-select/move
+scripts                  demo extraction + build-web.mjs + server.mjs (dev server) + probes
 tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
+_archive_                archived reference (old apps/web UI, e2e, old server) — local only, not built/linted
 ```
 
 ## Current focus
@@ -208,8 +212,10 @@ now **ordered by what boot needs** (the old
 priority). Skipped for now: movies, sounds (no-op proxy seam, implementable later),
 and rare/high-level spells. The engine stays platform-free behind the strict
 [platform interface](docs/engine/platform-interface.md); `packages/engine/src/boot.js`
-assembles the proxies + resource cache + GameData/Game by injection. The old web UI is
-being archived as reference while a new host is built around the engine.
+assembles the proxies + resource cache + GameData/Game by injection. The old web UI
+(`apps/web`) + e2e are archived in `_archive_/` (owner directive, round 913); the active
+host is `apps/game`, served by `scripts/server.mjs`, rendering a GemRB-style viewport
+(camera origin + zoom, culled to the visible region) with click-to-select/move.
 
 **Selection rule — boot-critical first (owner pivot; supersedes r377/r404
 simple-files-first):** each round picks the missing piece that most unblocks

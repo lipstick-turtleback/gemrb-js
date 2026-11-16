@@ -1,4 +1,6 @@
-// apps/web/sprites.js — host-side actor sprite resolution (view layer only).
+// apps/game/sprites.js — host-side actor sprite resolution (view layer only).
+// Copied from the archived apps/web host (_archive_/web-ui/sprites.js) when the boot
+// host was stood up; browser-free so the resolution logic stays unit-testable.
 //
 // Resolves a sim actor to standing body BAM frames without mutating sim
 // state (AGENTS.md rule 5: the DOM/canvas layer projects engine state).

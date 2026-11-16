@@ -1,0 +1,191 @@
+#!/usr/bin/env node
+// GemRB.js web server — recreated from zero (the old scripts/dev-web.js is archived in
+// _archive_/scripts/). Serves the engine-driven boot host (apps/game) at the root, mounts
+// a real game folder read-only at /game/** when GRB_DEV_GAME is set, and watches the
+// esbuild bundle with a live-reload SSE stream. Loopback-only dev tool, not a LAN server.
+//
+//   GRB_DEV_GAME=/path/to/bg2 node scripts/server.mjs [port=8080]
+//   then open http://127.0.0.1:8080/?game=/game   (auto-load)  or  /  (folder picker)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { createReadStream } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
+import http from "node:http";
+import { extname, join, resolve, sep } from "node:path";
+import esbuild from "esbuild";
+import { gameOptions } from "./build-web.mjs";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const HOST = join(ROOT, "apps", "game");
+const GAME = process.env.GRB_DEV_GAME ? resolve(process.env.GRB_DEV_GAME) : null;
+const port = Number(process.argv[2] ?? 8080);
+
+/** @type {Set<import("node:http").ServerResponse>} */
+const sseClients = new Set();
+
+// Watch the host bundle; notify connected pages to reload after each successful rebuild.
+const base = gameOptions({ dev: true });
+const ctx = await esbuild.context({
+	...base,
+	plugins: [
+		{
+			name: "live-reload",
+			setup(build) {
+				build.onEnd((result) => {
+					if (result.errors.length) return;
+					for (const res of sseClients) res.write("event: change\ndata: change\n\n");
+				});
+			},
+		},
+	],
+});
+await ctx.watch();
+
+const MIME = {
+	".html": "text/html; charset=utf-8",
+	".js": "text/javascript; charset=utf-8",
+	".mjs": "text/javascript; charset=utf-8",
+	".map": "application/json; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".gif": "image/gif",
+	".svg": "image/svg+xml",
+	".json": "application/json; charset=utf-8",
+	".2da": "text/plain; charset=utf-8",
+	".ids": "text/plain; charset=utf-8",
+	".tlk": "application/octet-stream",
+	".key": "application/octet-stream",
+	".bif": "application/octet-stream",
+	".wav": "audio/wav",
+	".ogg": "audio/ogg",
+	".mp3": "audio/mpeg",
+};
+
+/**
+ * Case-insensitive, traversal-guarded path resolution under `root`. Game installs mix
+ * file case while engine resrefs are upper-case, so each segment is matched by lowercase.
+ * Returns an absolute path or null (missing / escapes root).
+ */
+async function resolveCase(root, rel) {
+	let cur = root;
+	for (const part of rel.split("/")) {
+		if (!part || part === ".") continue;
+		if (part === "..") return null;
+		let entries;
+		try {
+			entries = await readdir(cur);
+		} catch {
+			return null;
+		}
+		const match = entries.find((e) => e.toLowerCase() === part.toLowerCase());
+		if (!match) return null;
+		cur = join(cur, match);
+	}
+	if (cur !== root && !cur.startsWith(root + sep)) return null;
+	return cur;
+}
+
+async function sendFile(res, abs, method) {
+	let st;
+	try {
+		st = await stat(abs);
+	} catch {
+		res.writeHead(404).end();
+		return;
+	}
+	if (st.isDirectory()) {
+		res.writeHead(404).end();
+		return;
+	}
+	const type = MIME[extname(abs).toLowerCase()] ?? "application/octet-stream";
+	res.writeHead(200, {
+		"Content-Type": type,
+		"Content-Length": st.size,
+		"Cache-Control": "no-cache",
+	});
+	if (method === "HEAD") {
+		res.end();
+		return;
+	}
+	createReadStream(abs).pipe(res);
+}
+
+const server = http.createServer((req, res) => {
+	const run = async () => {
+		const url = new URL(req.url, `http://127.0.0.1:${port}`);
+
+		// Live-reload SSE stream (the host page listens on /esbuild).
+		if (url.pathname === "/esbuild") {
+			res.writeHead(200, {
+				"Content-Type": "text/event-stream",
+				"Cache-Control": "no-cache",
+				Connection: "keep-alive",
+			});
+			res.write("retry: 1000\n\n");
+			sseClients.add(res);
+			req.on("close", () => sseClients.delete(res));
+			return;
+		}
+
+		// Read-only game-data mount (only when GRB_DEV_GAME is set).
+		if (url.pathname.startsWith("/game/")) {
+			if (!GAME) {
+				res.writeHead(404).end("game mount disabled (set GRB_DEV_GAME)");
+				return;
+			}
+			// Directory listing for HttpFilesystem.list() (game mount only).
+			if (url.pathname === "/game/-/ls") {
+				const dir = url.searchParams.get("dir") ?? "";
+				const abs = await resolveCase(GAME, dir);
+				let entries = [];
+				if (abs) {
+					try {
+						entries = await readdir(abs);
+					} catch {
+						entries = [];
+					}
+				}
+				const body = JSON.stringify(entries);
+				res.writeHead(200, {
+					"Content-Type": "application/json; charset=utf-8",
+					"Content-Length": Buffer.byteLength(body),
+				});
+				res.end(body);
+				return;
+			}
+			const abs = await resolveCase(GAME, url.pathname.slice("/game/".length));
+			if (!abs) {
+				res.writeHead(404).end();
+				return;
+			}
+			await sendFile(res, abs, req.method);
+			return;
+		}
+
+		// Everything else is the boot host (apps/game); "/" -> index.html.
+		const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+		const abs = await resolveCase(HOST, rel);
+		if (!abs) {
+			res.writeHead(404).end();
+			return;
+		}
+		await sendFile(res, abs, req.method);
+	};
+	run().catch((err) => {
+		res.writeHead(500).end(String(err?.message ?? err));
+	});
+});
+
+await new Promise((done) => server.listen(port, "127.0.0.1", done));
+console.log(`GemRB.js boot host: http://127.0.0.1:${port}/  (apps/game, watch)`);
+console.log(`  auto-load demo:  http://127.0.0.1:${port}/?game=/game`);
+if (GAME) console.log(`  game mount:      /game/** <- ${GAME}`);
+else console.log("  game mount:      disabled (set GRB_DEV_GAME to enable ?game=/game)");
+
+process.on("SIGINT", () => {
+	server.close();
+	ctx.dispose();
+	process.exit(0);
+});
