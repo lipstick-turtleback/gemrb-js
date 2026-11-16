@@ -1904,7 +1904,7 @@
 			"functions": 515,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial",
+			"status": "ported",
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",

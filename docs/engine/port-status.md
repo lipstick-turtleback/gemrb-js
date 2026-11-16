@@ -15,8 +15,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 307 (128,862 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 250 files · 42,687 LOC · **33.1%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 57 files · 86,175 LOC · 66.9%                         |
+| Faithful counterparts done (ported + verified)                | 251 files · 50,642 LOC · **39.3%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 56 files · 78,220 LOC · 60.7%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 88 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
@@ -55,7 +55,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 87   | 8       | 0           | 7             | 66.0%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
-| 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
+| 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 7    | 6       | 0           | 0             | 42.9%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 26   | 10      | 0           | 0             | 36.5%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 2       | 0           | 122           | 0.0%     |
@@ -128,3 +128,47 @@ Assess the unassessed files first to tighten the realistic estimate.
 | How does the audit work?         | [parity-recheck-plan.md](./parity-recheck-plan.md)   |
 | Player-facing rules & coverage?  | [mechanics/index.md](./mechanics/index.md)           |
 | Format parser details?           | [format-coverage.md](./format-coverage.md)           |
+
+## Verification status (mechanical ports)
+
+Marker tiers: **unchecked** (`unverified, mechanically translated:` runtime warn) →
+**reviewed** (`reviewed against upstream`, code-review proven faithful) →
+**verified** (`verified, unit-tested`, pinned by a headless unit test).
+
+| Tier                                   | Count   | Share |
+| -------------------------------------- | ------- | ----- |
+| unchecked (transcribed, never checked) | 779     | 89.1% |
+| reviewed (code-review proven faithful) | 95      | 10.9% |
+| verified (headless unit test pins it)  | 0       | 0.0%  |
+| **total**                              | **874** | 100%  |
+
+**Realistic working parity — two separate gaps:**
+
+1. **Structural:** engine-wide faithful-port coverage is ~83.6% LOC; the "Remaining
+   (realistic)" line above is the ~16.4% LOC still un-transcribed (unported slices of the
+   partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
+2. **Verification:** the 874 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **95 (10.9%) are proven** (95 code-review,
+   0 test-pinned); **779 (89.1%) are unverified** and may carry bugs.
+   The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
+   ports, wire their injected services, and pin the behavior with headless tests.
+
+| File                             | unchecked | reviewed | verified |
+| -------------------------------- | --------- | -------- | -------- |
+| core/GameScript/ActionLinks.js   | 439       | 0        | 0        |
+| core/Scriptable/Actor.js         | 83        | 95       | 0        |
+| core/GUI/GameControl.js          | 67        | 0        | 0        |
+| core/Map.js                      | 59        | 0        | 0        |
+| core/CharAnimations.js           | 36        | 0        | 0        |
+| core/Projectile.js               | 23        | 0        | 0        |
+| core/Inventory.js                | 16        | 0        | 0        |
+| core/Game.js                     | 14        | 0        | 0        |
+| core/Video/Video.js              | 12        | 0        | 0        |
+| core/FogRenderer.js              | 8         | 0        | 0        |
+| core/GameData.js                 | 8         | 0        | 0        |
+| core/EffectQueue.js              | 5         | 0        | 0        |
+| core/Scriptable/Door.js          | 4         | 0        | 0        |
+| core/GameScript/VariableLinks.js | 2         | 0        | 0        |
+| core/GameScript/GameScript.js    | 1         | 0        | 0        |
+| core/Scriptable/Container.js     | 1         | 0        | 0        |
+| core/Scriptable/Highlightable.js | 1         | 0        | 0        |

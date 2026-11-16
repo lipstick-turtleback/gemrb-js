@@ -3128,3 +3128,13 @@ This completes the mechanical transcription of the Actions.cpp action table per 
 the remaining work is the one-by-one verification pass (promote unchecked → reviewed → verified) and
 the other partial oracle files. Registration audit clean. Full suite (3195) + real-data + lint + web
 green.
+
+### round 843 follow-up — Actions.cpp ledger status partial → ported
+
+With all 628 action names registered, the Actions.cpp file entry's portPercent reached 100, which
+the port-files validator only permits for status ported/verified (partial caps at 99). Since the
+faithful counterpart (ActionLinks.js + the Dialog/Journal/Travel/Variable link arrays) now carries
+every action handler, the ledger status was promoted partial → ported; port-ledger then sets
+portPercent=100 and port-files synchronizes the generated source headers (Readiness 100% ported).
+This is a transcription milestone, NOT verification — the bodies remain unchecked pending the
+one-by-one verification pass. port:report green; full suite (3195) + real-data + lint + web green.
