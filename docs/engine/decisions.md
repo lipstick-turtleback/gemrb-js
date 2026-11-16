@@ -2427,3 +2427,12 @@ retry, addItemToLocation drop-at-feet fallback, reinitQuickSlots), DropItem ([-1
 personalDistance>10 → moveNearerToPoint, dropItemAtLocation by resref or slot). Occurrence-count
 dup check + prefix audit clean. Actions.cpp portPercent 77→78 (~349/511). Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 775: transcription push — drop-inventory-ex/damage batch (+2)
+
+Transcribed +2 unchecked handlers: DropInventoryEX (slot-count loop, keep resref0 items,
+dropItemAtLocation at target.Pos), Damage (bones.ids diceNum/diceSize/diceAdd decode,
+luckyRoll LR.DAMAGELUCK when damager≠damagee else core.Roll, delta.ids DM_LOWER=1/DM_RAISE=2/
+DM_SET=3/percent=4 modes + missing-param fallback, damagee.damage). Occurrence-count dup check +
+prefix audit clean. Actions.cpp portPercent 78→79 (~351/511). Full suite (3195) + real-data +
+lint + web green.

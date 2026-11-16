@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 78% (partial) / 91% (partial)
+// Readiness: 79% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -36,7 +36,7 @@ import {
 	randomOrientation,
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
-import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
+import { LR, MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import {
 	DOOR_FOUND,
@@ -4103,6 +4103,65 @@ export const actionLinksBatch = [
 				scr.inventory.dropItemAtLocation(action.int0Parameter, 0, map, point);
 			}
 			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// DropInventoryEX (Actions.cpp:4555–4574) — keeps resref0 items; unverified, mechanically translated:
+	[
+		"dropinventoryex",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			const inv = tar.inventory ?? tar.services?.inventory;
+			if (!inv) return;
+			let x = inv.getSlotCount();
+			const area = tar.getCurrentArea();
+			while (x--) {
+				if (action.resref0Parameter) {
+					const itemRef = inv.getSlotItem(x)?.ItemResRef;
+					if (itemRef === action.resref0Parameter) continue;
+				}
+				inv.dropItemAtLocation(x, 0, area, tar.Pos);
+			}
+		},
+		0,
+	],
+	// Damage (Actions.cpp:4976–5019) — bones.ids dice + delta.ids mode; unverified, mechanically translated:
+	[
+		"damage",
+		(sender, action, runtime) => {
+			const damager = sender;
+			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!damagee) return;
+			const diceNum = (action.int1Parameter >> 12) & 15;
+			const diceSize = (action.int1Parameter >> 4) & 255;
+			const diceAdd = action.int1Parameter & 15;
+			let damage = 0;
+			const damager2 = asActor(sender);
+			if (damager2 && damager2 !== damagee) {
+				damage = damager2.luckyRoll(diceNum, diceSize, diceAdd, LR.DAMAGELUCK, damagee);
+			} else {
+				damage = runtime.roll?.(diceNum, diceSize, diceAdd) ?? 0;
+			}
+			let type = MOD_TYPE.ADDITIVE;
+			switch (action.int0Parameter) {
+				case 1: // DM_LOWER
+					break;
+				case 2: // DM_RAISE
+					damage = -damage;
+					break;
+				case 3: // DM_SET
+					type = MOD_TYPE.ABSOLUTE;
+					break;
+				case 4: // GemRB extension
+					type = MOD_TYPE.PERCENT;
+					break;
+				default:
+					// forge.d calls missing a parameter, eg Damage(Protagonist, 15)
+					damage = action.int0Parameter;
+					break;
+			}
+			damagee.damage(damage, 0, damager, type); // damagetype always 0
 		},
 		0,
 	],
