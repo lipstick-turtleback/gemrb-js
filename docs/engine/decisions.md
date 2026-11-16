@@ -999,3 +999,14 @@ ARTSTR/HAMSTR when empty and set target.BackstabResRef to it when that is a star
 (the backstab-delivery spell). Sanity-checked apply/stop/no-feat/resource-default/
 backstab-set/keep-existing/mutual-exclusion. All five IWD2 modal feats are now ported
 (PowerAttack/Expertise/ArterialStrike/HamString/RapidShot). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 877: IWD2 damage reduction + HeroicInspiration
+
+Ported three more IWD2 opcodes, marked unverified: fx_damage_reduction /
+fx_missile_damage_reduction (IWDOpcodes.cpp:436/443 — generic effects consumed by
+Actor::GetDamageReduction; default Parameter1 to 5×Parameter2, the 5/+N formula) and
+fx_heroic_inspiration (438 — while below half HP, +1 to hit/damage/all saves and the
+heroic portrait icon). Registered DamageReduction/HeroicInspiration/
+MissileDamageReduction (0x436/0x438/0x443). Sanity-checked the reduction default/
+keep-existing and the below-half vs at/above-half HP branches. Totals: unit
+3171/3240/0.

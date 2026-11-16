@@ -1010,6 +1010,36 @@ function fx_hamstring(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_damage_reduction (IWDOpcodes.cpp:436) — generic effect consumed by
+ * Actor::GetDamageReduction; default the reduction amount (5/+N formula).
+ * Unverified, mechanically translated. */
+function fx_damage_reduction(_owner, _target, fx) {
+	// most uses have damage corresponding to this formula (eg. 5/+1, 15/+3)
+	if (!fx.Parameter1) fx.Parameter1 = 5 * fx.Parameter2;
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_missile_damage_reduction (IWDOpcodes.cpp:443) — as fx_damage_reduction,
+ * for missiles. Unverified, mechanically translated. */
+function fx_missile_damage_reduction(_owner, _target, fx) {
+	if (!fx.Parameter1) fx.Parameter1 = 5 * fx.Parameter2;
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_heroic_inspiration (IWDOpcodes.cpp:438) — while below half HP, +1 to hit /
+ * damage / all saves and the heroic icon. Unverified, mechanically translated. */
+function fx_heroic_inspiration(_owner, target, fx, ctx) {
+	if (target.getSafeStat(IE.IE_HITPOINTS) * 2 >= target.getSafeStat(IE.IE_MAXHITPOINTS))
+		return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.HEROIC);
+	// +1 bab and damage
+	STAT_ADD(target, IE.IE_DAMAGEBONUS, 1);
+	STAT_ADD(target, IE.IE_HITBONUS, 1);
+	// +1 to all saves
+	handleSaveBoni(target, 1, fx.TimingMode, ctx);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1097,5 +1127,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ArterialStrike", wrap(fx_arterial_strike), 0, 0x455),
 		makeEffectDesc("HamString", wrap(fx_hamstring), 0, 0x456),
 		makeEffectDesc("RapidShot", wrap(fx_rapid_shot), 0, 0x457),
+		makeEffectDesc("DamageReduction", wrap(fx_damage_reduction), 0, 0x436),
+		makeEffectDesc("HeroicInspiration", wrap(fx_heroic_inspiration), 0, 0x438),
+		makeEffectDesc("MissileDamageReduction", wrap(fx_missile_damage_reduction), 0, 0x443),
 	];
 }
