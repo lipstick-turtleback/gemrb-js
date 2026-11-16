@@ -2012,6 +2012,39 @@ function fx_effects_on_struck(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_animal_rage (IWDOpcodes.cpp) — IWD2 Animal Rage: spell-state mode, or the
+ * berserk check + attack the first enemy in sight. Unverified, mechanically
+ * translated. */
+function fx_animal_rage(_owner, target, fx, ctx) {
+	// param2==1 sets only the spell state
+	if (fx.Parameter2) {
+		target.setSpellState(OpcodeParams.SS_ANIMALRAGE);
+		target.extstateSet(IE.EXTSTATE_ANIMAL_RAGE);
+		return FX_RESULT.APPLIED;
+	}
+	// the state check is done after the parameter differentiation (original quirk)
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	// param2==0 doesn't set the spell state
+	// don't do anything if already berserking
+	if (target.getStat(IE.IE_BERSERKSTAGE1)) return FX_RESULT.APPLIED;
+	// it has 5% of going berserk
+	STAT_SET(target, IE.IE_CHECKFORBERSERK, 1);
+	// and attacks the first enemy in sight; timing
+	if (ctx.getGameTime() % 6) return FX_RESULT.APPLIED;
+	// if enemy is in sight, attack them
+	if (!target.objects.LastTarget) {
+		// depends on whom it considers enemy
+		const eaValue = target.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF ? IE.EA_ENEMY : IE.EA_ALLY;
+		const enemy = { objectParameter: { objectFields: [eaValue] } };
+		// see the nearest enemy
+		if (ctx.seeCore(target, enemy, 4)) {
+			target.faceTarget(target.getCurrentArea()?.getActorByGlobalID(target.objects.LastSeen));
+		}
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -2038,6 +2071,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		playSound: () => {},
 		loadTable: () => null,
 		getSpellDistance: () => 0,
+		seeCore: () => 0,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -2146,5 +2180,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SoulEater", wrap(fx_soul_eater), EFFECT_FLAGS.NO_LEVEL_CHECK, 0x115),
 		makeEffectDesc("CloakOfFear", wrap(fx_cloak_of_fear), 0, 0x109),
 		makeEffectDesc("EffectsOnStruck", wrap(fx_effects_on_struck), 0, 0x429),
+		makeEffectDesc("AnimalRage", wrap(fx_animal_rage), 0, 0x117),
 	];
 }

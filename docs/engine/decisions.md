@@ -1306,3 +1306,15 @@ hitter), registered EffectsOnStruck (0x429). Imported TRIGGER/TEF_PROCESSED_EFFE
 added a ctx.getSpellDistance seam. Sanity-checked the in-range cast and the
 out-of-range/zero-distance/no-trigger/no-actor/no-map no-cast branches. Unverified.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 904: IWD2 Animal Rage
+
+Ported fx_animal_rage (Parameter2 set → only the SS_ANIMALRAGE spell state + animal-rage
+extended state; otherwise the dead/petrified/frozen gate, skip if already berserking
+(IE_BERSERKSTAGE1), set IE_CHECKFORBERSERK = 1, and on the 6-tick boundary with no
+current target build an EA_ENEMY/EA_ALLY object trigger by the target's EA alignment and
+SeeCore the nearest enemy, then FaceTarget the LastSeen actor), registered AnimalRage
+(0x117). Added a ctx.seeCore seam (the GSUtils.seeCore perception core needs the
+GameScript runtime). Sanity-checked the spell-state mode, the rage see/face + berserk
+flag, and the dead/berserking/off-tick/last-target/no-see branches. Unverified. Totals:
+unit 3171/3240/0.
