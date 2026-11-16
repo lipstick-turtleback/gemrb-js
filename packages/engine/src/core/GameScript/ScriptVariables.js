@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp
 // Purpose: Resolve BCS variable scope and storage.
-// Readiness: 47% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

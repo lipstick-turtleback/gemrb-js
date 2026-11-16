@@ -3152,3 +3152,12 @@ getMostLikelyPosition, TRIGGER/PROXIMITY/TRAVEL → getUsePoint ? UsePoint : Tra
 noFallthroughSwitchClause (behavior identical). Added setBits to the globals import + the ST_*
 ScriptableType destructure. GSUtils.cpp portPercent 44 → 47. Full suite (3195) + real-data + lint +
 web green.
+
+## 2026-11-16 — round 845: transcription push — GSUtils bounce/immunity/copy helpers (+4)
+
+Added +4 exported helpers to GSUtils.js (all unchecked): NumBouncingSpellLevelCore (GSUtils.cpp:
+2573–2592) / NumImmuneToSpellLevelCore (2596–2615) — hasEffectWithPower("Bounce:SpellLevel" /
+"Protection:Spelllevel", int0) → 0xFFFFFFFF sentinel, else the …Dec effect's Parameter1 (0 if none);
+ObjectCopy (1710–1719) — deep copy objectFields/objectFilters/objectRect/objectName; ParamCopy
+(1721–1735) — full action copy including the override object[0] (vs ParamCopyNoOverride which nulls
+it). GSUtils.cpp portPercent 47 → 50. Full suite (3195) + real-data + lint + web green.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 47% (partial) / 46% (partial)
+// Readiness: 50% (partial) / 46% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -509,4 +509,61 @@ export function getTalkPositionFromScriptable(scr) {
 export function getPositionFromScriptable(scr, dest = false) {
 	if (!dest) return scr.Pos;
 	return getTalkPositionFromScriptable(scr);
+}
+
+/** NumBouncingSpellLevelCore (GSUtils.cpp:2573–2592) — unverified, mechanically translated: */
+export function numBouncingSpellLevelCore(sender, parameters, matching) {
+	const actor = asActor(matching.getScriptableFromObject(sender, parameters));
+	if (!actor) return 0;
+	if (actor.fxqueue.hasEffectWithPower("Bounce:SpellLevel", parameters.int0Parameter)) {
+		return 0xffffffff;
+	}
+	const fx = actor.fxqueue.hasEffectWithPower("Bounce:SpellLevelDec", parameters.int0Parameter);
+	return fx ? fx.Parameter1 : 0;
+}
+
+/** NumImmuneToSpellLevelCore (GSUtils.cpp:2596–2615) — unverified, mechanically translated: */
+export function numImmuneToSpellLevelCore(sender, parameters, matching) {
+	const actor = asActor(matching.getScriptableFromObject(sender, parameters));
+	if (!actor) return 0;
+	if (actor.fxqueue.hasEffectWithPower("Protection:Spelllevel", parameters.int0Parameter)) {
+		return 0xffffffff;
+	}
+	const fx = actor.fxqueue.hasEffectWithPower("Protection:SpellLevelDec", parameters.int0Parameter);
+	return fx ? fx.Parameter1 : 0;
+}
+
+/** ObjectCopy (GSUtils.cpp:1710–1719) — unverified, mechanically translated: */
+export function objectCopy(object) {
+	if (!object) return null;
+	return {
+		...object,
+		objectFields: [...object.objectFields],
+		objectFilters: [...object.objectFilters],
+		objectRect: new Region(object.objectRect),
+		objectName: object.objectName,
+	};
+}
+
+/** ParamCopy (GSUtils.cpp:1721–1735) — copies all three objects incl. the override; unverified, mechanically translated: */
+export function paramCopy(action) {
+	const {
+		actionID,
+		int0Parameter,
+		int1Parameter,
+		int2Parameter,
+		pointParameter,
+		string0Parameter,
+		string1Parameter,
+	} = action;
+	return {
+		actionID,
+		int0Parameter,
+		int1Parameter,
+		int2Parameter,
+		pointParameter: new Point(pointParameter.x, pointParameter.y),
+		string0Parameter,
+		string1Parameter,
+		objects: action.objects.map((object) => objectCopy(object)),
+	};
 }
