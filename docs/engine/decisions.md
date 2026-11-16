@@ -2436,3 +2436,12 @@ luckyRoll LR.DAMAGELUCK when damager≠damagee else core.Roll, delta.ids DM_LOWE
 DM_SET=3/percent=4 modes + missing-param fallback, damagee.damage). Occurrence-count dup check +
 prefix audit clean. Actions.cpp portPercent 78→79 (~351/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 776: transcription push — shift/leader/panic/matchhp batch (+6)
+
+Transcribed +6 unchecked handlers: GlobalShLGlobal / GlobalShR / GlobalShRGlobal (shift with
+
+> 31→0 guard), Leader (MoveToPoint generateAction + addAction), Panic (panic PanicMode.RandomWalk=3),
+> MatchHP (int0 1→IE_HITPOINTS, 0→IE_MAXHITPOINTS, else stat copy from sender). Occurrence-count dup
+> check + prefix audit clean (globalshr before globalshrglobal). Actions.cpp portPercent 79→80
+> (~357/511). Full suite (3195) + real-data + lint + web green.

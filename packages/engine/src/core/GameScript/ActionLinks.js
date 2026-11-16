@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 79% (partial) / 91% (partial)
+// Readiness: 80% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4162,6 +4162,80 @@ export const actionLinksBatch = [
 					break;
 			}
 			damagee.damage(damage, 0, damager, type); // damagetype always 0
+		},
+		0,
+	],
+	// GlobalShLGlobal (Actions.cpp:3595–3605) — unverified, mechanically translated:
+	[
+		"globalshlglobal",
+		(sender, action, runtime) => {
+			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			v1 = v2 > 31 ? 0 : v1 << v2;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1);
+		},
+		0,
+	],
+	// GlobalShR (Actions.cpp:3564–3575) — unverified, mechanically translated:
+	[
+		"globalshr",
+		(sender, action, runtime) => {
+			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = action.int0Parameter;
+			v1 = v2 > 31 ? 0 : v1 >> v2;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1);
+		},
+		0,
+	],
+	// GlobalShRGlobal (Actions.cpp:3606–3616) — unverified, mechanically translated:
+	[
+		"globalshrglobal",
+		(sender, action, runtime) => {
+			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			v1 = v2 > 31 ? 0 : v1 >> v2;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1);
+		},
+		0,
+	],
+	// Leader (Actions.cpp:7118–7127) — unverified, mechanically translated:
+	[
+		"leader",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) return;
+			const tmp = `MoveToPoint([${action.pointParameter.x}.${action.pointParameter.y}])`;
+			sender.addAction(runtime.generateAction(tmp), runtime);
+		},
+		0,
+	],
+	// Panic (Actions.cpp:5070–5078) — unverified, mechanically translated:
+	[
+		"panic",
+		(sender) => {
+			const act = asActor(sender);
+			if (act) act.panic(null, 3 /* PanicMode.RandomWalk */);
+		},
+		0,
+	],
+	// MatchHP (Actions.cpp:6994–7016) — unverified, mechanically translated:
+	[
+		"matchhp",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) return;
+			const scr = asActor(sender);
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			switch (action.int0Parameter) {
+				case 1: // hpflags are not the same as stats
+					actor.setBase(IE.IE_HITPOINTS, scr.getBase(IE.IE_HITPOINTS));
+					break;
+				case 0:
+					actor.setBase(IE.IE_MAXHITPOINTS, scr.getBase(IE.IE_MAXHITPOINTS));
+					break;
+				default: // gemrb extension
+					actor.setBase(action.int0Parameter, scr.getBase(action.int0Parameter));
+					break;
+			}
 		},
 		0,
 	],
