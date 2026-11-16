@@ -2917,3 +2917,13 @@ RestorePartyLocation (1538–1558) — per getPC, reuse the last valid saved loc
 joined after the save (getSavedLocationCount <= i), moveBetweenAreasCore(game, act, area, pos, -1,
 true), then clearSavedLocations. Registration audit + prefix audit clean. Coverage 530/628 = 84%.
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 826: transcription push — SelectWeaponAbility (+1)
+
+Transcribed +1 unchecked handler: SelectWeaponAbility (Actions.cpp:6786–6818) — querySlotType
+WEAPON → Inventory.getWeaponQuickSlot, bounds MAX_QUICKWEAPONSLOT=8, the no-op guard when the
+quick slot + header already match getEquipped/getEquippedHeader, setEquippedQuickSlot + EF_ACTION;
+SLOT_ITEM → subtract Inventory.getQuickSlot, bounds MAX_QUICKITEMSLOT=5, PCStats.QuickItemHeaders.
+Constants dug: MAX_QUICKWEAPONSLOT=8 / MAX_QUICKITEMSLOT=5 (PCStatStruct.h:19–20). Added the
+Inventory class to the Inventory import (static slot helpers). Registration audit + prefix audit
+clean. Coverage 531/628 = 85%. Full suite (3195) + real-data + lint + web green.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 84% (partial) / 91% (partial)
+// Readiness: 85% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -31,6 +31,7 @@ import {
 	CREItem,
 	EQUIP,
 	IE_INV_ITEM,
+	Inventory,
 	SLOT,
 	SLOT_AUTOEQUIP,
 	SLOT_ONLYINVENTORY,
@@ -7073,6 +7074,39 @@ export const actionLinksBatch = [
 			}
 			// presumably this is correct
 			game.clearSavedLocations();
+		},
+		0,
+	],
+	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5; unverified, mechanically translated:
+	[
+		"selectweaponability",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			let slot = action.int0Parameter;
+			const slotType = scr.inventory.svc().querySlotType(slot);
+			// weapon
+			if (slotType & SLOT.WEAPON) {
+				slot = Inventory.getWeaponQuickSlot(slot);
+				if (slot < 0 || slot >= 8 /* MAX_QUICKWEAPONSLOT */) return;
+				// nothing to do? Then don't disrupt by reequipping
+				if (
+					slot === scr.inventory.getEquipped() &&
+					action.int1Parameter === scr.inventory.getEquippedHeader()
+				)
+					return;
+				scr.setEquippedQuickSlot(slot, action.int1Parameter);
+				runtime.setEventFlag?.(8 /* EF_ACTION */);
+				return;
+			}
+			// quick item
+			if (slotType & SLOT.ITEM) {
+				slot -= Inventory.getQuickSlot();
+				if (slot < 0 || slot >= 5 /* MAX_QUICKITEMSLOT */) return;
+				if (scr.PCStats) {
+					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter;
+				}
+			}
 		},
 		0,
 	],
