@@ -2642,3 +2642,11 @@ IESDP says the former does nothing, the latter is unimplemented upstream), Pause
 (setScalePercent/getScalePercent + runtime.dictionary Zoom Lock/Zoom Save seam). Real-data flake
 cleared on re-run. Occurrence-count dup check + prefix audit clean. Coverage 449/628 = 71%.
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 799: transcription push — fog/sprite dither batch (+4)
+
+Transcribed +4 unchecked handlers: EnableFogDither / DisableFogDither (gameControl.debugFlags
+OR/NAND DEBUG_SHOW_FOG_ALL = DEBUG_SHOW_FOG_UNEXPLORED 0x0800 | DEBUG_SHOW_FOG_INVISIBLE 0x1000 =
+0x1800, Map.h:243–245), EnableSpriteDither / DisableSpriteDither (runtime.ditherSprites seam).
+Occurrence-count dup check + prefix audit clean. Coverage 453/628 = 72%. Full suite (3195) +
+real-data + lint + web green.

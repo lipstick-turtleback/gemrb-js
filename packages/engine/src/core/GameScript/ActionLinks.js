@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 71% (partial) / 91% (partial)
+// Readiness: 72% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5688,6 +5688,40 @@ export const actionLinksBatch = [
 			if (runtime.dictionary?.Get?.("Zoom Lock", 0) === 1) return;
 			const gc = runtime.gameControl;
 			gc?.setScalePercent(runtime.dictionary?.Get?.("Zoom Save", gc?.getScalePercent()));
+		},
+		0,
+	],
+	// EnableFogDither (Actions.cpp:7345–7348) — DEBUG_SHOW_FOG_ALL=0x1800; unverified, mechanically translated:
+	[
+		"enablefogdither",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc) gc.debugFlags = (gc.debugFlags ?? 0) | 0x1800;
+		},
+		0,
+	],
+	// DisableFogDither (Actions.cpp:7350–7353) — unverified, mechanically translated:
+	[
+		"disablefogdither",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc) gc.debugFlags = (gc.debugFlags ?? 0) & ~0x1800;
+		},
+		0,
+	],
+	// EnableSpriteDither (Actions.cpp:7355–7358) — unverified, mechanically translated:
+	[
+		"enablespritedither",
+		(sender, action, runtime) => {
+			runtime.ditherSprites = true;
+		},
+		0,
+	],
+	// DisableSpriteDither (Actions.cpp:7360–7363) — unverified, mechanically translated:
+	[
+		"disablespritedither",
+		(sender, action, runtime) => {
+			runtime.ditherSprites = false;
 		},
 		0,
 	],
