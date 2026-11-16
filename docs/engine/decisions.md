@@ -2784,3 +2784,14 @@ direction with the party-vote fallback when NONE (tally each PC's edge, pick the
 TEAM_MOVEMENT gate on AR0500_Visited, WEST fallback when key area visited; openTravelWindow seam.
 Added ENP/WMPDirection imports. Occurrence-count dup check + prefix audit clean. Coverage
 487/628 = 78%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 813: transcription push — ChangeAIType (+1) & objectIDSTableNames exposure
+
+Transcribed +1 unchecked handler: ChangeAIType (Actions.cpp:1010–1053) — iterates the target
+object's objectFields[0..MAX_OBJECT_FIELDS), and for each non-zero value sets the matching base
+stat keyed by objectIDSTableNames[i] (ea→IE_EA, general→IE_GENERAL, race→IE_RACE, class→IE_CLASS,
+gender→IE_SEX, specific→IE_SPECIFIC, align→IE_ALIGNMENT). To make the names reachable, exposed
+objectIDSTableNames on the Matching constructor (it was previously only in the readObjectLayouts
+layout, spread into Matching but not stored). Added MAX_OBJECT_FIELDS to the ScriptFlags import.
+Occurrence-count dup check + prefix audit clean. Coverage 488/628 = 78%. Full suite (3195) +
+real-data + lint + web green.

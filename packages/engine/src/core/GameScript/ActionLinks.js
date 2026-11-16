@@ -89,6 +89,7 @@ import {
 	AF_INSTANT,
 	AF_IWD2_OVERRIDE,
 	DSF,
+	MAX_OBJECT_FIELDS,
 } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
@@ -6416,5 +6417,37 @@ export const actionLinksBatch = [
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
+	],
+	// ChangeAIType (Actions.cpp:1010–1053) — objectFields → base stats by object.ids names; unverified, mechanically translated:
+	[
+		"changeaitype",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			const ob = action.objects[1];
+			if (!ob) return;
+			const names = runtime.matching.objectIDSTableNames;
+			for (let i = 0; i < MAX_OBJECT_FIELDS; i++) {
+				const val = ob.objectFields[i];
+				if (!val) continue;
+				const name = names[i];
+				if (name === "ea") {
+					scr.setBase(IE.IE_EA, val);
+				} else if (name === "general") {
+					scr.setBase(IE.IE_GENERAL, val);
+				} else if (name === "race") {
+					scr.setBase(IE.IE_RACE, val);
+				} else if (name === "class") {
+					scr.setBase(IE.IE_CLASS, val);
+				} else if (name === "gender") {
+					scr.setBase(IE.IE_SEX, val);
+				} else if (name === "specific") {
+					scr.setBase(IE.IE_SPECIFIC, val);
+				} else if (name === "align") {
+					scr.setBase(IE.IE_ALIGNMENT, val);
+				}
+			}
+		},
+		0,
 	],
 ];

@@ -129,6 +129,7 @@ export class Matching {
 		objectIDSCount = 7,
 		maxObjectNesting = 5,
 		hasAdditionalRect = false,
+		objectIDSTableNames = [],
 		idTargets = [],
 		objects = [],
 		warn = () => {},
@@ -141,6 +142,7 @@ export class Matching {
 		this.objectIDSCount = objectIDSCount;
 		this.maxObjectNesting = maxObjectNesting;
 		this.hasAdditionalRect = hasAdditionalRect;
+		this.objectIDSTableNames = objectIDSTableNames;
 		this.idTargets = idTargets;
 		this.objects = objects;
 		this.warn = warn;
