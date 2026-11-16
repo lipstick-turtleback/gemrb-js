@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 92% (partial) / 91% (partial)
+// Readiness: 93% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5056,6 +5056,51 @@ export const actionLinksBatch = [
 			if (!game) return;
 			let i = game.getPartySize(false);
 			while (i--) transformItemCore(game.getPC(i, false), action, false);
+		},
+		0,
+	],
+	// GeneratePartyMember (Actions.cpp:7325–7342) — pst spawning; unverified, mechanically translated:
+	[
+		"generatepartymember",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const pcs = gameData?.loadTable("bios");
+			if (!pcs) return;
+			const string = pcs.getRowName(action.int0Parameter);
+			const game = runtime.matching.game;
+			const actor = game?.findNPC(string);
+			if (!actor) return;
+			if (!actor.getCurrentArea()) game.getCurrentArea()?.addActor(actor, true);
+			actor.setOrientation(clampToOrientation(action.int1Parameter), false);
+			actor.moveTo(action.pointParameter);
+			actor.die(null);
+			actor.setBaseBit(IE.IE_STATE_ID, IE.STATE_DEAD, true);
+		},
+		0,
+	],
+	// SetNoOneOnTrigger (Actions.cpp:6553–6577) — unverified, mechanically translated:
+	[
+		"setnooneontrigger",
+		(sender, action, runtime) => {
+			let ip;
+			if (action.objects[1]) {
+				ip = sender.getCurrentArea()?.getTileMap()?.getInfoPoint(action.objects[1].objectName);
+			} else {
+				ip = sender;
+			}
+			if (!ip || (ip.Type !== ST_TRIGGER && ip.Type !== ST_TRAVEL && ip.Type !== ST_PROXIMITY)) {
+				return;
+			}
+			ip.clearTriggers();
+			// reset IF_INTRAP for actors inside so subsequent triggers aren't skipped
+			const nearActors = sender
+				.getCurrentArea()
+				?.getAllActorsInRadius(
+					ip.Pos,
+					GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED,
+					runtime.maxOperatingDistance ?? 40,
+				);
+			for (const candidate of nearActors ?? []) candidate.setInTrap(false);
 		},
 		0,
 	],

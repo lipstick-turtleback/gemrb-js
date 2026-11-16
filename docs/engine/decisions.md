@@ -2527,3 +2527,12 @@ TransformItem / TransformPartyItem (onlyone=true), TransformItemAll / TransformP
 (onlyone=false, party loop). Occurrence-count dup check + prefix audit clean (transformitem /
 transformpartyitem shortest first). Actions.cpp portPercent 91→92 (~397/511). Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 786: transcription push — generate-party-member/no-one-on-trigger (+2)
+
+Transcribed +2 unchecked handlers: GeneratePartyMember (bios table getRowName → findNPC, addActor
+if no area, setOrientation + moveTo + die + setBaseBit STATE_DEAD), SetNoOneOnTrigger (trigger/
+travel/proximity InfoPoint clearTriggers + getAllActorsInRadius setInTrap(false) to reset IF_INTRAP).
+ChangeAIType deferred (needs objectIDSTableNames runtime exposure). Occurrence-count dup check +
+prefix audit clean. Actions.cpp portPercent 92→93 (~399/511). Full suite (3195) + real-data +
+lint + web green.
