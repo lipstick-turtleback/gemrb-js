@@ -2453,3 +2453,10 @@ SetCriticalPathObject (MC_PLOT_CRITICAL OR/NAND), SetTrackString (map.setTrackSt
 StateOverrideFlag / StateOverrideTime (game.stateOverrideFlag/Time). SetTextColor deferred
 (GUIColors.FLOAT_TXT_* not yet mapped). Occurrence-count dup check + prefix audit clean.
 Actions.cpp portPercent 80→81 (~362/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 778: transcription push — rest/encounter-probability batch (+3)
+
+Transcribed +3 unchecked handlers: SetRestEncounterProbabilityDay / SetRestEncounterProbabilityNight
+(restHeader.dayChance/nightChance), SetEncounterProbability (worldmap.getLink(resref0,resref1)
+.EncounterChance, host worldmap seam). Occurrence-count dup check + prefix audit clean.
+Actions.cpp portPercent 81→82 (~365/511). Full suite (3195) + real-data + lint + web green.

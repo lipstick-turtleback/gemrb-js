@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 81% (partial) / 91% (partial)
+// Readiness: 82% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4285,6 +4285,35 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (game) game.stateOverrideTime = action.int0Parameter;
+		},
+		0,
+	],
+	// SetRestEncounterProbabilityDay (Actions.cpp:4856–4860) — unverified, mechanically translated:
+	[
+		"setrestencounterprobabilityday",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map?.restHeader) map.restHeader.dayChance = action.int0Parameter;
+		},
+		0,
+	],
+	// SetRestEncounterProbabilityNight (Actions.cpp:4862–4866) — unverified, mechanically translated:
+	[
+		"setrestencounterprobabilitynight",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map?.restHeader) map.restHeader.nightChance = action.int0Parameter;
+		},
+		0,
+	],
+	// SetEncounterProbability (Actions.cpp:6437–6449) — worldmap link chance; unverified, mechanically translated:
+	[
+		"setencounterprobability",
+		(sender, action, runtime) => {
+			const wmap = runtime.worldmap; // GetWorldMap(resref0) — host seam uses current worldmap
+			if (!wmap) return;
+			const link = wmap.getLink(action.resref0Parameter, action.resref1Parameter);
+			if (link) link.EncounterChance = action.int0Parameter;
 		},
 		0,
 	],
