@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 92% (partial) / 91% (partial)
+// Readiness: 93% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7511,4 +7511,72 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// StartStore (Actions.cpp:5428–5437) — unverified, mechanically translated:
+	[
+		"startstore",
+		(sender, action, runtime) => {
+			if (runtime.getCurrentStore?.()) return;
+			runtime.setCurrentStore?.(action.resref0Parameter, sender.getGlobalID());
+			runtime.setEventFlag?.(256 /* EF_OPENSTORE */);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// StartCutScene (Actions.cpp:851–855) — evaluate a fresh script; unverified, mechanically translated:
+	[
+		"startcutscene",
+		(sender, action, runtime) => {
+			runtime.startCutScene?.(action.resref0Parameter, sender, action.int0Parameter);
+		},
+		0,
+	],
+	["startcutsceneex", (s, a, r) => lookupActionHandler("startcutscene")?.(s, a, r), 0],
+	// DestroyGroundPiles (Actions.cpp:7841–7855) — unverified, mechanically translated:
+	[
+		"destroygroundpiles",
+		(sender) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			const tm = map.getTileMap();
+			const piles = tm.getContainers();
+			for (let i = piles.length; i--; ) {
+				const pile = piles[i];
+				if (pile.containerType !== IE_CONTAINER_PILE) continue;
+				pile.inventory.destroyItem("", 0, ~0); // destroy any and all
+				pile.removeItem(0, 0); // force ground icon refresh
+				tm.cleanupContainer(pile);
+			}
+		},
+		0,
+	],
+	// CopyGroundPilesTo (Actions.cpp:5936–5962) — unverified, mechanically translated:
+	[
+		"copygroundpilesto",
+		(sender, action, runtime) => {
+			const map = sender.getCurrentArea();
+			const othermap = runtime.matching.game.getMap(action.resref0Parameter, false);
+			if (!map || !othermap) return;
+			for (const pile of map.getTileMap().getContainers()) {
+				if (pile.containerType !== IE_CONTAINER_PILE) continue;
+				const pos =
+					action.pointParameter?.x || action.pointParameter?.y ? action.pointParameter : pile.Pos;
+				const otherPile = othermap.getPile(pos);
+				if (!otherPile) continue;
+				// transfer the pile to the other container
+				let i = pile.inventory.getSlotCount();
+				while (i--) {
+					const item = pile.removeItem(i, 0);
+					if (item) otherPile.addItem(item);
+				}
+			}
+		},
+		0,
+	],
+	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	[
+		"spellwait",
+		(s, a, r) => lookupActionHandler("spell")?.(s, a, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	["staticsequence", (s, a, r) => lookupActionHandler("playsequence")?.(s, a, r), 0],
 ];

@@ -2994,3 +2994,16 @@ IE_INV_ITEM_DESTRUCTIBLE=0x20 / IE_INV_ITEM_ADAMANTINE=0x4000000, Inventory.h:80
 destroyallfragileequipment → destroyalldestructableequipment; DestroyPartyItem (3958–3975) —
 party-wide destroyItem with count 0/1 and early break; UnloadArea (4014–4020) — findMap + delMap.
 Registration audit clean. Coverage 579/628 = 92%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 832: transcription push — store/cutscene/groundpile batch (+7)
+
+Transcribed +4 unchecked handlers + 3 synonyms: StartStore (Actions.cpp:5428–5437) — guard
+getCurrentStore, setCurrentStore(resref0, globalID), EF_OPENSTORE=256 (dug Interface.h:162),
+releaseCurrentAction; StartCutScene (851–855) — startCutScene seam (fresh GameScript +
+evaluateAllBlocks); DestroyGroundPiles (7841–7855) — iterate tilemap containers, IE_CONTAINER_PILE
+only, destroyItem ~0 + removeItem(0,0) refresh + cleanupContainer; CopyGroundPilesTo (5936–5962) —
+getMap target, getPile at point-or-pile.Pos, transfer via removeItem/addItem per slot. Synonyms:
+startcutsceneex → startcutscene, spellwait → spell (AF_BLOCKING|AF_ALIVE|AF_IWD2_OVERRIDE),
+staticsequence → playsequence. Registration audit clean. Coverage 586/628 = 93%. Full suite (3195)
+
+- real-data + lint + web green.
