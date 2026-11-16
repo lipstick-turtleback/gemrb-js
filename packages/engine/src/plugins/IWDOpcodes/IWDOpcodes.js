@@ -1612,6 +1612,50 @@ function fx_vitriolic_sphere(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_shroud_of_flame (IWDOpcodes.cpp) — IWD2/HOW Shroud of Flame: color mod, then
+ * periodic fire damage to the target and nearby actors. Unverified, mechanically
+ * translated. */
+function fx_shroud_of_flame(_owner, target, fx, ctx) {
+	// if the target is dead, this effect ceases to exist
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	// how has special duration applied with a fixed delay (3s): 1 round/2 levels
+	const time = ctx.getGameTime();
+	if (fx.FirstApply) {
+		fx.Duration = time + fx.Parameter1 * ctx.roundSec();
+		fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+	}
+	target.extstateSet(IE.EXTSTATE_SHROUD);
+	// directly modifying the color of the target
+	if (fx.Parameter2 === 1) {
+		target.setColorMod(0xff, RGBModifier.ADD, -1, new Color(0, 0, 0x96, 0));
+	} else {
+		target.setColorMod(0xff, RGBModifier.ADD, -1, new Color(0x96, 0, 0, 0));
+	}
+	// timing
+	if (fx.Parameter4 === time || time % ctx.roundSec()) return FX_RESULT.APPLIED;
+	fx.Parameter4 = time;
+	// inflicts damage calculated by dice values+parameter1; creates damage opcode on
+	// everyone around. fx->Parameter2 - 0 fire, 1 - ice
+	const damagetype = DAMAGE.DAMAGE_FIRE;
+	// shroud of flames does not have the dice fields set
+	if (fx.Parameter1 === 0) fx.Parameter1 = ctx.roll(2, 6, 0);
+	// GetCasterObject() (EffectQueue.h:83)
+	const caster = ctx.getGame()?.getActorByGlobalID?.(fx.CasterID);
+	target.damage(
+		fx.Parameter1,
+		damagetype,
+		caster,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	fx.Parameter1 = ctx.roll(1, 4, 0);
+	applyDamageNearby(caster, target, fx, damagetype, ctx);
+	fx.Parameter1 = 0;
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1730,5 +1774,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Restoration", wrap(fx_restoration), 0, 0x447),
 		makeEffectDesc("BarbarianRage", wrap(fx_barbarian_rage), 0, 0x440),
 		makeEffectDesc("VitriolicSphere", wrap(fx_vitriolic_sphere), 0, 0x119),
+		makeEffectDesc("ShroudOfFlame", wrap(fx_shroud_of_flame), 0, 0x116),
 	];
 }

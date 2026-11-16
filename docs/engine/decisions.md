@@ -1179,3 +1179,15 @@ DiceThrown by 2, end when it drops below 1, otherwise splash nearby via the help
 registered VitriolicSphere (0x119). Sanity-checked the tick damage/charge decrement/
 nearby-only targeting, the off-tick no-op, and the last-charge expiry. Unverified.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 893: IWD2/HOW Shroud of Flame
+
+Ported fx_shroud_of_flame (cease on dead/petrified/frozen; on first apply set Duration
+= time + Parameter1 rounds and INSTANT_LIMITED timing; set the shroud extended state
+and a red/blue color mod by Parameter2; on each round boundary deal fire damage to the
+target — rolling 2d6 if Parameter1 is unset — then re-roll Parameter1 as 1d4 for the
+nearby splash via ApplyDamageNearby and reset it to 0), registered ShroudOfFlame
+(0x116). Sanity-checked the first-apply duration/timing/extstate/color, the tick damage
+
+- nearby splash + Parameter1 reset, and the dead/off-tick/same-tick no-damage branches.
+  Unverified. Totals: unit 3171/3240/0.
