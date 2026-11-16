@@ -1223,3 +1223,13 @@ Death effect, both Parameter2 8 / FX_TARGET_PRESET / the effect's Power), regist
 MaceOfDisruption (0x11c). Dug fx_iwd_visual_spell_hit_ref = "IWDVisualSpellHit"
 (opcode 0xe9). Sanity-checked the undead level chances, tanari, other-race miss, and
 the default high-level chance. Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 897: IWD2 Harpy Wail
+
+Ported fx_harpy_wail (default the spell to SPIN166 and the sound to EFF_P111; cease on
+dead/petrified/frozen; play the wail sound at the target's position — the
+AudioPreset::Spatial / SFXChannel::Monster playback is behind a new ctx.playSound seam —
+then cast the spell on every other actor within personal distance 300, the gaze
+pattern), registered HarpyWail (0x126). Sanity-checked the resource/sound defaults,
+custom resources, near-only targeting, and the dead no-sound/no-cast branch. Unverified.
+Totals: unit 3171/3240/0.

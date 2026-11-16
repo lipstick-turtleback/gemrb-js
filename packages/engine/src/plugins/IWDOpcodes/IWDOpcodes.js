@@ -1771,6 +1771,29 @@ function fx_mace_of_disruption(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_harpy_wail (IWDOpcodes.cpp) — harpy wail: play the wail sound, then cast the
+ * spell on nearby actors. Unverified, mechanically translated. */
+function fx_harpy_wail(owner, target, fx, ctx) {
+	if (!fx.Resource) fx.Resource = "SPIN166";
+	if (!fx.Resource2) fx.Resource2 = "EFF_P111";
+	// if the target is dead, this effect ceases to exist
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	// GetAudioPlayback().Play(Resource2, AudioPreset::Spatial, SFXChannel::Monster, Pos)
+	ctx.playSound(fx.Resource2, target.Pos);
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (target === victim) continue;
+		if (personalDistance(target, victim) < 300) {
+			ctx.applySpell(fx.Resource, victim, owner, fx.Power);
+		}
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1792,6 +1815,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		displayConstantStringNameString: () => {},
 		getListFrom2DA: () => [],
 		applySpell: () => {},
+		playSound: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -1893,5 +1917,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ShroudOfFlame2", wrap(fx_shroud_of_flame2), 0, 0x116),
 		makeEffectDesc("RodOfSmithing", wrap(fx_rod_of_smithing), 0, 0x123),
 		makeEffectDesc("MaceOfDisruption", wrap(fx_mace_of_disruption), 0, 0x11c),
+		makeEffectDesc("HarpyWail", wrap(fx_harpy_wail), 0, 0x126),
 	];
 }
