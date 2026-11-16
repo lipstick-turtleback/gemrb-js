@@ -6685,4 +6685,28 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
+	// MoveToCenterOfScreen (Actions.cpp:1560–1578) — unverified, mechanically translated:
+	[
+		"movetocenterofscreen",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const vp = runtime.gameControl?.getViewport();
+			const p = vp?.center();
+			if (!p) return;
+			if (!actor.inMove?.() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, IF.NOINT);
+			}
+			if (!actor.inMove?.()) {
+				// we should probably instead keep retrying until we reach dest
+				actor.interrupt();
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		AF_BLOCKING,
+	],
 ];

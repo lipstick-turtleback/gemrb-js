@@ -2844,3 +2844,11 @@ resolve target or sender, release when getStance != int0 or int1 > round_size (t
 long-wait hack), else int1++. Continue / CreateVisualEffectObject were already registered.
 Occurrence-count dup check + prefix audit clean. Coverage 500/628 = 80%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 819: transcription push — MoveToCenterOfScreen (+1)
+
+Transcribed +1 unchecked handler: MoveToCenterOfScreen (Actions.cpp:1560–1578) —
+gameControl.getViewport().center(), walkTo(p, IF.NOINT) when not inMove or Destination differs,
+then interrupt + clearPath + release when still not moving (the retry-until-dest TODO kept as a
+comment). SetMyTarget / Leader / Follow were already registered. Occurrence-count dup check +
+prefix audit clean. Coverage 501/628 = 80%. Full suite (3195) + real-data + lint + web green.
