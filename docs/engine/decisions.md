@@ -3041,3 +3041,17 @@ MultiPlayerSync (7744–7747) — sender.setWait(2). Synonyms: calllightning →
 dropinventoryexexclude → dropinventoryex, sinisterpoof → createvisualeffect, tomsstringdisplayer →
 displaymessage. Registration audit clean. Coverage 611/628 = 97%. Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 836: transcription push — zoom/trigger batch (+3) & getActorObject null-tileMap fix
+
+Transcribed +2 unchecked handlers + 1 synonym: SetZoomViewport (Actions.cpp:7904–7925) — guard
+dictionary "Zoom Lock" == 1, gcWidth from windowManager.getGameWindow().Frame.w, best-scale search
+over 20+i*5 (i<27) minimizing gcWidth*scale/100 - point.x, setScalePercent(bestScale, true);
+TriggerActivation (535–559) — objects[1] → getScriptableFromObject, ST_TRIGGER/ST_TRAVEL/ST_PROXIMITY
+guard, int0 → clear TRAP_DEACTIVATED(256) + trapResets → Trapped=1 + addTrigger(TRIGGER.reset=0x55),
+else set TRAP_DEACTIVATED; polymorphex → polymorph. **Fixed a real crash:** registering
+TriggerActivation made the AR0602 startup real-data test execute it, and getScriptableFromObject →
+#evaluateObject → getActorObject(map.getTileMap()) threw because the tilemap was null. Added a
+null-tileMap guard to getActorObject (Matching.js) — a map without a loaded tilemap has no
+doors/containers/triggers. Real-data green again. Registration audit clean. Coverage 614/628 = 98%.
+Full suite (3195) + real-data + lint + web green.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 97% (partial) / 91% (partial)
+// Readiness: 98% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7771,4 +7771,49 @@ export const actionLinksBatch = [
 	["dropinventoryexexclude", (s, a, r) => lookupActionHandler("dropinventoryex")?.(s, a, r), 0],
 	["sinisterpoof", (s, a, r) => lookupActionHandler("createvisualeffect")?.(s, a, r), 0],
 	["tomsstringdisplayer", (s, a, r) => lookupActionHandler("displaymessage")?.(s, a, r), 0],
+	["polymorphex", (s, a, r) => lookupActionHandler("polymorph")?.(s, a, r), 0],
+	// SetZoomViewport (Actions.cpp:7904–7925) — unverified, mechanically translated:
+	[
+		"setzoomviewport",
+		(sender, action, runtime) => {
+			if (runtime.dictionary?.Get?.("Zoom Lock", 0) === 1) return;
+			const gc = runtime.gameControl;
+			const gcWidth = runtime.windowManager?.getGameWindow?.()?.Frame?.w ?? 640;
+			const newWidth = action.pointParameter.x;
+			let bestScale = -1;
+			let minDiff = (gcWidth * 150) / 100 - newWidth;
+			for (let i = 0; i < 27; i++) {
+				const scale = 20 + i * 5; // mimicking GameControl::GetScalePercent()
+				if ((gcWidth * scale) / 100 - newWidth < minDiff) {
+					minDiff = (gcWidth * scale) / 100 - newWidth;
+					bestScale = scale;
+				}
+			}
+			if (bestScale !== -1) gc?.setScalePercent(bestScale, true);
+		},
+		0,
+	],
+	// TriggerActivation (Actions.cpp:535–559) — unverified, mechanically translated:
+	[
+		"triggeractivation",
+		(sender, action, runtime) => {
+			let ip = sender;
+			if (action.objects[1]) {
+				ip = runtime.matching.getScriptableFromObject(sender, action);
+			}
+			if (!ip || (ip.Type !== ST_TRIGGER && ip.Type !== ST_TRAVEL && ip.Type !== ST_PROXIMITY)) {
+				return;
+			}
+			if (action.int0Parameter !== 0) {
+				ip.Flags &= ~256; // TRAP_DEACTIVATED
+				if (ip.trapResets?.()) {
+					ip.Trapped = 1;
+					sender.addTrigger(new TriggerEntry(TRIGGER.reset, ip.getGlobalID()));
+				}
+			} else {
+				ip.Flags |= 256; // TRAP_DEACTIVATED
+			}
+		},
+		0,
+	],
 ];

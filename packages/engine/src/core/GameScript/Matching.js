@@ -51,6 +51,7 @@ function objectOperand(operand, anyone, slot = 1) {
 
 /** GetActorObject (Matching.cpp:281–302). Container precedence is required by AR1512. */
 export function getActorObject(tileMap, name) {
+	if (!tileMap) return null; // a map without a loaded tilemap has no doors/containers/triggers
 	return tileMap.getDoor(name) ?? tileMap.getContainer(name) ?? tileMap.getInfoPoint(name) ?? null;
 }
 
