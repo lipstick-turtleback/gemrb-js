@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 89% (partial) / 91% (partial)
+// Readiness: 90% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4887,6 +4887,38 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) return;
 			moveItemCore(tar, sender, action.string0Parameter, 0, 0, 0, runtime);
+		},
+		0,
+	],
+	// GivePartyAllEquipment (Actions.cpp:4577–4592) — unverified, mechanically translated:
+	[
+		"givepartyallequipment",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			const game = runtime.matching.game;
+			if (!game) return;
+			for (let i = 0; i < game.getPartySize(false); i++) {
+				const tar = game.getPC(i, false);
+				if (tar === scr) continue; // don't give self, it would be an infinite loop
+				while (moveItemCore(sender, tar, "", 0, 0, 0, runtime) !== 0 /* MIC.NoItem */) {}
+			}
+		},
+		0,
+	],
+	// TakeItemReplace (Actions.cpp:4334–4355) — unverified, mechanically translated:
+	[
+		"takeitemreplace",
+		(sender, action, runtime) => {
+			const scr = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!scr) return;
+			const slot = scr.inventory.findItem(action.string1Parameter, IE_INV_ITEM.UNDROPPABLE);
+			const item = slot >= 0 ? scr.inventory.removeItem(slot) : new CREItem();
+			if (!createItemCore(item, action.resref0Parameter, -1, 0, 0)) return;
+			if (scr.inventory.addSlotItem(item, slot) !== ASI.SUCCESS) {
+				const map = scr.getCurrentArea();
+				map?.addItemToLocation(sender.Pos, item);
+			}
 		},
 		0,
 	],

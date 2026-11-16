@@ -2501,3 +2501,11 @@ GetItemContainer bag arm deferred) and wired +6 unchecked handlers: TakePartyIte
 TakePartyItemRange / TakePartyItemAll (IE_INV_ITEM.UNDROPPABLE→UNSTEALABLE), GiveItem, GetItem.
 Occurrence-count dup check + prefix audit clean (takepartyitem shortest first). Actions.cpp
 portPercent 87→89 (~386/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 783: transcription push — give-party-equipment/take-item-replace (+2)
+
+Transcribed +2 unchecked handlers: GivePartyAllEquipment (party loop, skip self, drain via
+moveItemCore until MIC.NoItem), TakeItemReplace (findItem+removeItem string1 UNDROPPABLE,
+createItemCore resref0 -1 charges, addSlotItem same slot with drop-at-feet fallback).
+Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 89→90 (~388/511).
+Full suite (3195) + real-data + lint + web green.
