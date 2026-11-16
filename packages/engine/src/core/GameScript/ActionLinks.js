@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 91% (partial)
+// Readiness: 92% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -984,6 +984,24 @@ function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
 	}
 	if (gotitem && !lostitem) runtime.displayMsgCentered?.(HCStrings.GotItem);
 	return 1; // MIC.GotItem
+}
+
+/** TransformItemCore (GSUtils.cpp:351–367) — unverified, mechanically translated: */
+function transformItemCore(actor, action, onlyone) {
+	let i = actor.inventory.getSlotCount();
+	while (i--) {
+		const item = actor.inventory.getSlotItem(i);
+		if (!item) continue;
+		if (item.ItemResRef !== action.resref0Parameter) continue;
+		actor.inventory.setSlotItemRes(
+			action.resref1Parameter,
+			i,
+			action.int0Parameter,
+			action.int1Parameter,
+			action.int2Parameter,
+		);
+		if (onlyone) break;
+	}
 }
 
 export const actionLinksBatch = [
@@ -4996,6 +5014,48 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const value = runtime.variables.checkVariable(sender, "MAZEDIFFICULTY", "GLOBAL") ?? 0;
 			if (value < 2) runtime.variables.setVariable(sender, "MAZEDIFFICULTY", value + 1, "GLOBAL");
+		},
+		0,
+	],
+	// TransformItem (Actions.cpp:7286–7293) — unverified, mechanically translated:
+	[
+		"transformitem",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_ACTOR) return;
+			transformItemCore(asActor(tar), action, true);
+		},
+		0,
+	],
+	// TransformPartyItem (Actions.cpp:7295–7303) — unverified, mechanically translated:
+	[
+		"transformpartyitem",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i--) transformItemCore(game.getPC(i, false), action, true);
+		},
+		0,
+	],
+	// TransformItemAll (Actions.cpp:7305–7312) — unverified, mechanically translated:
+	[
+		"transformitemall",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_ACTOR) return;
+			transformItemCore(asActor(tar), action, false);
+		},
+		0,
+	],
+	// TransformPartyItemAll (Actions.cpp:7314–7322) — unverified, mechanically translated:
+	[
+		"transformpartyitemall",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(false);
+			while (i--) transformItemCore(game.getPC(i, false), action, false);
 		},
 		0,
 	],

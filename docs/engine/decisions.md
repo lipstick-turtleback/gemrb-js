@@ -2518,3 +2518,12 @@ ACTOR/INFO/OTHER), MoveInventory registered as transferinventory (src≠tar drai
 SetMazeEasier / SetMazeHarder (MAZEDIFFICULTY global clamp 0..2). Occurrence-count dup check +
 prefix audit clean. Actions.cpp portPercent 90→91 (~393/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 785: transcription push — transform-item family (+4 & helper)
+
+Transcribed the TransformItemCore helper (GSUtils.cpp:351–367: slot-count loop, match resref0,
+setSlotItemRes resref1 with int0/1/2 charges, onlyone break) and wired +4 unchecked handlers:
+TransformItem / TransformPartyItem (onlyone=true), TransformItemAll / TransformPartyItemAll
+(onlyone=false, party loop). Occurrence-count dup check + prefix audit clean (transformitem /
+transformpartyitem shortest first). Actions.cpp portPercent 91→92 (~397/511). Full suite (3195) +
+real-data + lint + web green.
