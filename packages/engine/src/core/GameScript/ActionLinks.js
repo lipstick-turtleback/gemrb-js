@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 90% (partial) / 91% (partial)
+// Readiness: 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,6 +16,7 @@
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { DS } from "../../includes/defsounds.js";
 import { GA, IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
@@ -7336,4 +7337,114 @@ export const actionLinksBatch = [
 		0,
 	],
 	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
+	// MoveToExpansion (Actions.cpp:654–660) — unverified, mechanically translated:
+	[
+		"movetoexpansion",
+		(sender, action, runtime) => {
+			runtime.matching.game?.setExpansion(action.int0Parameter);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
+	// MoveToCampaign (Actions.cpp:7877–7881) — not implemented upstream; unverified, mechanically translated:
+	[
+		"movetocampaign",
+		(sender, action, runtime) => {
+			runtime.log?.("error", "MoveToCampaign is not implemented yet!");
+			runtime.updateWorldMap?.(action.resref0Parameter);
+		},
+		AF_BLOCKING,
+	],
+	// ReturnToSavedLocationDelete (Actions.cpp:1418–1445) — unverified, mechanically translated:
+	[
+		"returntosavedlocationdelete",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			actor.setBase(IE.IE_SAVEDXPOS, 0);
+			actor.setBase(IE.IE_SAVEDYPOS, 0);
+			if (p.x === 0 && p.y === 0) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!actor.inMove?.() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, 0);
+			}
+			if (!actor.inMove?.()) {
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// EndCredits (Actions.cpp:4877–4886) — unverified, mechanically translated:
+	[
+		"endcredits",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			if (gameData?.exists?.("25ecred", SClassID.IE_2DA_CLASS_ID, true)) {
+				// ToB
+				runtime.executeString?.(sender, 'TextScreen("25ecred")');
+			} else {
+				runtime.playMovie?.("credits");
+				lookupActionHandler("quitgame")?.(sender, action, runtime);
+			}
+		},
+		0,
+	],
+	// ExpansionEndCredits (Actions.cpp:4889–4905) — unverified, mechanically translated:
+	[
+		"expansionendcredits",
+		(sender, action, runtime) => {
+			runtime.playMovie?.("ecredit");
+			// end the game for HoW-only runs, else teleport back to Kuldahar for full iwd runs
+			const howOnly = runtime.variables.checkVariable(sender, "JOIN_POSSE", "GLOBAL") === 0;
+			if (howOnly) {
+				lookupActionHandler("quitgame")?.(sender, action, runtime);
+			} else {
+				const game = runtime.matching.game;
+				game.movePCs("ar2109", { x: 275, y: 235 }, -1);
+				game.moveFamiliars("ar2109", { x: 275, y: 235 }, -1);
+			}
+		},
+		0,
+	],
+	// ExitPocketPlane (Actions.cpp:663–696) — unverified, mechanically translated:
+	[
+		"exitpocketplane",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			let pos = { x: 0, y: 0 };
+			let area = "";
+			const cnt = game.getPartySize(false);
+			for (let i = 0; i < cnt; i++) {
+				const act = game.getPC(i, false);
+				if (act) {
+					let gle;
+					if (game.getPlaneLocationCount() <= i) {
+						// no location: actor joined after the save; reuse the last valid location
+						gle = game.getPlaneLocationEntry(game.getPlaneLocationCount() - 1);
+					} else {
+						gle = game.getPlaneLocationEntry(i);
+					}
+					if (!gle) continue;
+					// save player1 location for familiar movement
+					if (!i) {
+						pos = { x: gle.x, y: gle.y };
+						area = gle.area;
+					}
+					moveBetweenAreasCore(game, act, gle.area, { x: gle.x, y: gle.y }, -1, true);
+				}
+			}
+			// move familiars; don't clear locations!
+			game.moveFamiliars(area, pos, -1);
+		},
+		0,
+	],
 ];

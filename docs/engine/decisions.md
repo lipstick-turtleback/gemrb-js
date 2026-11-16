@@ -2971,3 +2971,15 @@ drop-at-feet + InventoryFull verbal; SaveGame (6194–6212) — saveGameIterator
 folder-name branch; finalsave → savegame. Real-data flake cleared on re-run. Registration audit +
 prefix audit clean (the 9 pre-existing prefix notes are mitigated by exact-match findLink).
 Coverage 568/628 = 90%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 830: transcription push — end-credits/return/movement batch (+6)
+
+Transcribed +6 unchecked handlers: MoveToExpansion (Actions.cpp:654–660) — game.setExpansion +
+releaseCurrentAction; MoveToCampaign (7877–7881) — upstream not-implemented log + updateWorldMap;
+ReturnToSavedLocationDelete (1418–1445) — read IE_SAVEDXPOS/YPOS then zero them, walkTo + clearPath;
+EndCredits (4877–4886) — exists("25ecred", IE_2DA_CLASS_ID) → executeString TextScreen else
+playMovie("credits") + quitgame; ExpansionEndCredits (4889–4905) — playMovie("ecredit"), JOIN_POSSE
+== 0 → quitgame else movePCs/moveFamiliars to ar2109(275,235); ExitPocketPlane (663–696) —
+plane-location restore per PC (last-valid fallback), save player1 pos for moveFamiliars, don't clear
+locations. Added SClassID import (IE_2DA_CLASS_ID). Registration audit clean. Coverage 574/628 =
+91%. Full suite (3195) + real-data + lint + web green.
