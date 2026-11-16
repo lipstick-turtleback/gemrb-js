@@ -2958,3 +2958,16 @@ setnamelessclass@983, floatmessage@685 before floatmessagefixed@686), so findLin
 exact match before falling back to prefix — reproducing upstream ordering regardless of
 registration order. Verified setname/floatmessage/setdialog/changedialog resolve to their own
 entries. Coverage 561/628 = 89%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 829: transcription push — save/movement/gold batch (+7); 90% crossed
+
+Transcribed +6 unchecked handlers + 1 synonym: TakeObjectGoldGlobal (Actions.cpp:2922–2930) —
+actor gold → setVariable(variable0, gold, resref1); SaveLocation/saveplace (979–985) —
+setPointVariable with LOCALSsavedlocation default; ReturnToSavedLocation/returntosavedplace
+(1360–1384) — IE_SAVEDXPOS/YPOS walkTo + clearPath; MoveGlobalsTo (698–731) — party immediate
+moveBetweenAreasCore, NPCs removeActor + AreaName update + conditional move; CreateItemNumGlobal/
+createitemglobal (4261–4296) — checkVariable count + createItemCore + addSlotItem/addItem with
+drop-at-feet + InventoryFull verbal; SaveGame (6194–6212) — saveGameIterator seam, STRREF_SAVEGAME
+folder-name branch; finalsave → savegame. Real-data flake cleared on re-run. Registration audit +
+prefix audit clean (the 9 pre-existing prefix notes are mitigated by exact-match findLink).
+Coverage 568/628 = 90%. Full suite (3195) + real-data + lint + web green.

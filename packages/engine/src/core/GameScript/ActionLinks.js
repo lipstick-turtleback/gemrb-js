@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 89% (partial) / 91% (partial)
+// Readiness: 90% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7215,4 +7215,125 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("setleavepartydialogfile")?.(s, a, r),
 		0,
 	],
+	// TakeObjectGoldGlobal (Actions.cpp:2922–2930) — unverified, mechanically translated:
+	[
+		"takeobjectgoldglobal",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const gold = actor.getBase(IE.IE_GOLD);
+			actor.setBase(IE.IE_GOLD, 0);
+			runtime.variables.setVariable(sender, action.variable0, gold, action.resref1Parameter);
+		},
+		0,
+	],
+	// SaveLocation (Actions.cpp:979–985) — unverified, mechanically translated:
+	[
+		"saveplace",
+		(sender, action, runtime) => {
+			if (!action.variable0) action.variable0 = "LOCALSsavedlocation";
+			runtime.variables.setPointVariable(sender, action.string0Parameter, action.pointParameter);
+		},
+		0,
+	],
+	// ReturnToSavedLocation (Actions.cpp:1360–1384) — unverified, mechanically translated:
+	[
+		"returntosavedplace",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			if (p.x === 0 && p.y === 0) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!actor.inMove?.() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, 0);
+			}
+			if (!actor.inMove?.()) {
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// MoveGlobalsTo (Actions.cpp:698–731) — unverified, mechanically translated:
+	[
+		"moveglobalsto",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			let i = game.getPartySize(false);
+			while (i--) {
+				const tar = game.getPC(i, false);
+				if (tar.AreaName !== action.resref0Parameter) continue;
+				// party members are always moved immediately
+				moveBetweenAreasCore(game, tar, action.resref1Parameter, action.pointParameter, -1, true);
+			}
+			i = game.getNPCCount();
+			while (i--) {
+				const tar = game.getNPC(i);
+				if (tar.AreaName !== action.resref0Parameter) continue;
+				// if the actor is currently in a loaded area, remove it from there
+				const map = tar.getCurrentArea();
+				if (map) map.removeActor(tar);
+				tar.AreaName = action.resref1Parameter;
+				// if the destination area is currently loaded, move the actor there now
+				if (game.findMap(tar.AreaName)) {
+					moveBetweenAreasCore(game, tar, action.resref1Parameter, action.pointParameter, -1, true);
+				}
+			}
+		},
+		0,
+	],
+	// CreateItemNumGlobal (Actions.cpp:4261–4296) — unverified, mechanically translated:
+	[
+		"createitemglobal",
+		(sender, action, runtime) => {
+			let myinv;
+			if (sender.Type === ST_ACTOR || sender.Type === ST_CONTAINER) {
+				myinv = sender.inventory;
+			} else {
+				return;
+			}
+			const value = runtime.variables.checkVariable(sender, action.string0Parameter);
+			const item = new CREItem();
+			if (!createItemCore(item, action.resref1Parameter, value, 0, 0)) return;
+			if (sender.Type === ST_CONTAINER) {
+				myinv.addItem(item);
+				return;
+			}
+			if (ASI.SUCCESS !== myinv.addSlotItem(item, SLOT_ONLYINVENTORY)) {
+				const map = sender.getCurrentArea();
+				map?.addItemToLocation(sender.Pos, item); // drop it at my feet
+				if (sender.InParty) sender.verbalConstant(110 /* Verbal.InventoryFull */, 1);
+			}
+		},
+		0,
+	],
+	// SaveGame (Actions.cpp:6194–6212) — save-game iterator seam; unverified, mechanically translated:
+	[
+		"savegame",
+		(sender, action, runtime) => {
+			const preview = runtime.getScreenshotPreview?.();
+			if (runtime.hasFeature(GFFlags.STRREF_SAVEGAME)) {
+				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+				let basename = "Auto-Save";
+				const tab = gameData?.loadTable("savegame");
+				if (tab) basename = runtime.getString?.(tab.queryDefault()) ?? basename;
+				const str = runtime.getString?.(action.int0Parameter) ?? "";
+				const folderName = `${basename} - ${str}`;
+				const saveGame = runtime.saveGameIterator?.getSaveGame(folderName);
+				runtime.saveGameIterator?.createSaveGame(saveGame, folderName, preview);
+			} else {
+				runtime.saveGameIterator?.createSaveGame(action.int0Parameter, false, preview);
+			}
+		},
+		0,
+	],
+	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
 ];
