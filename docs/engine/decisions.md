@@ -1318,3 +1318,17 @@ SeeCore the nearest enemy, then FaceTarget the LastSeen actor), registered Anima
 GameScript runtime). Sanity-checked the spell-state mode, the rage see/face + berserk
 flag, and the dead/berserking/off-tick/last-target/no-see branches. Unverified. Totals:
 unit 3171/3240/0.
+
+## 2026-11-16 — round 905: IWD2 Cleave
+
+Ported fx_cleave (dormant after first apply; SeeCore the closest living enemy via the
+EA_ENEMY/EA_ALLY object trigger; when it is within the weapon's personal range, reset
+attackcount to Parameter1 and the attack timers, FaceTarget it, copy LastSeen into
+LastTarget/LastTargetPersistent, PerformAttack, and emit the ROLL20 feedback with the
+max to-hit bonus under a temporary EnableRollFeedback dictionary toggle), registered
+Cleave (0x442). Imported withinPersonalRange/ieStrRef and added
+getDictionaryValue/setDictionaryValue/displayRollStringName seams. Sanity-checked the
+cleave retarget/attack/feedback and the dormant/no-map/no-see/out-of-range branches
+(the range check needs real Point positions — angleFromPoints dispatches on `instanceof
+Point`). Dug Control2 = fx_control (0x412) and ControlUndead2 = fx_control_undead (0x425)
+aliases. Unverified. Totals: unit 3171/3240/0.

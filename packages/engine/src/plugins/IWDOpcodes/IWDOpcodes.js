@@ -17,13 +17,13 @@
 // arrive via the ctx captured by buildIwdOpcodes. The remaining IWD handlers
 // land in subsequent slices.
 
-import { personalDistance } from "../../core/Core.js";
+import { personalDistance, withinPersonalRange } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
-import { isStar } from "../../core/ie_types.js";
+import { ieStrRef, isStar } from "../../core/ie_types.js";
 import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -2045,6 +2045,43 @@ function fx_animal_rage(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_cleave (IWDOpcodes.cpp) — IWD2 Cleave feat: on kill, redirect the attack count to
+ * a nearby enemy and swing again. Unverified, mechanically translated. */
+function fx_cleave(_owner, target, fx, ctx) {
+	// just remain dormant after first apply for the remaining duration (possibly
+	// disabling more cleaves)
+	if (!fx.FirstApply) return FX_RESULT.APPLIED;
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	// reset attackcount to a previous number and hack the current opponent to another
+	// enemy nearby; SeeCore returns the closest living enemy
+	const eaValue = target.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF ? IE.EA_ENEMY : IE.EA_ALLY;
+	const enemies = { objectParameter: { objectFields: [eaValue] } };
+	if (ctx.seeCore(target, enemies, 4)) {
+		const enemy = map.getActorByGlobalID(target.objects.LastSeen);
+		const weaponRange = target.getWeaponRange(target.usedLeftHand);
+		if (enemy && withinPersonalRange(enemy, target, weaponRange)) {
+			target.attackcount = fx.Parameter1;
+			target.Timers.lastAttack = 0;
+			target.Timers.nextAttack = ctx.getGameTime();
+			target.faceTarget(enemy);
+			target.objects.LastTarget = target.objects.LastSeen;
+			target.objects.LastTargetPersistent = target.objects.LastSeen;
+			target.performAttack(ctx.getGameTime());
+			// Cleave feat adds another level attack; uses the max tohit bonus (tested),
+			// but the game always displayed "level 1"
+			const oldFeedBack = ctx.getDictionaryValue("EnableRollFeedback", 0);
+			ctx.setDictionaryValue("EnableRollFeedback", 1);
+			ctx.displayRollStringName(ieStrRef.ROLL20, GUIColors.WHITE, target, target.ToHit.GetTotal());
+			ctx.setDictionaryValue("EnableRollFeedback", oldFeedBack);
+			// linger around for more
+			return FX_RESULT.APPLIED;
+		}
+	}
+	// no opponent found, nothing to do
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -2072,6 +2109,9 @@ export function buildIwdOpcodes(ctx = {}) {
 		loadTable: () => null,
 		getSpellDistance: () => 0,
 		seeCore: () => 0,
+		getDictionaryValue: (_key, def) => def,
+		setDictionaryValue: () => {},
+		displayRollStringName: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -2181,5 +2221,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("CloakOfFear", wrap(fx_cloak_of_fear), 0, 0x109),
 		makeEffectDesc("EffectsOnStruck", wrap(fx_effects_on_struck), 0, 0x429),
 		makeEffectDesc("AnimalRage", wrap(fx_animal_rage), 0, 0x117),
+		makeEffectDesc("Cleave", wrap(fx_cleave), 0, 0x442),
 	];
 }
