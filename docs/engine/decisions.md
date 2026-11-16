@@ -2899,3 +2899,12 @@ setanimstate (AF_ALIVE) / setsequence → playsequence, setdialog/setdialogrange
 setdialogue/setdialoguerange, setnowaitx → no-op stub. Added AnimationFlags import. Occurrence-count
 registration audit + prefix audit clean (lookup references are not registrations). Coverage
 520/628 = 83%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 824: transcription push — UseItemSlot/movement/vequip synonyms (+7)
+
+Transcribed +7 actionnames-table synonyms via lookupActionHandler: useitemability / useitemslot /
+useitemslotability → useitem (AF_BLOCKING), useitempointslot → useitempoint (AF_BLOCKING),
+movetoobjectoffset → movetoobject (AF_BLOCKING|AF_ALIVE), movetosavedlocationn → movetosavedlocation
+(AF_MERGESTRINGS|AF_BLOCKING), vequip → setarmourlevel. Added AF_MERGESTRINGS to the ScriptFlags
+import. Registration audit + prefix audit clean. Coverage 527/628 = 84%. Full suite (3195) +
+real-data + lint + web green.

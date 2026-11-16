@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 83% (partial) / 91% (partial)
+// Readiness: 84% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -89,6 +89,7 @@ import {
 	AF_DIRECT,
 	AF_INSTANT,
 	AF_IWD2_OVERRIDE,
+	AF_MERGESTRINGS,
 	DSF,
 	MAX_OBJECT_FIELDS,
 } from "./ScriptFlags.js";
@@ -7011,4 +7012,20 @@ export const actionLinksBatch = [
 	["setdialog", (s, a, r) => lookupActionHandler("setdialogue")?.(s, a, r), 0],
 	["setdialogrange", (s, a, r) => lookupActionHandler("setdialoguerange")?.(s, a, r), 0],
 	["setnowaitx", () => {}, 0], // a stub in ees too
+	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	["useitemability", (s, a, r) => lookupActionHandler("useitem")?.(s, a, r), AF_BLOCKING],
+	["useitemslot", (s, a, r) => lookupActionHandler("useitem")?.(s, a, r), AF_BLOCKING],
+	["useitemslotability", (s, a, r) => lookupActionHandler("useitem")?.(s, a, r), AF_BLOCKING],
+	["useitempointslot", (s, a, r) => lookupActionHandler("useitempoint")?.(s, a, r), AF_BLOCKING],
+	[
+		"movetoobjectoffset",
+		(s, a, r) => lookupActionHandler("movetoobject")?.(s, a, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"movetosavedlocationn",
+		(s, a, r) => lookupActionHandler("movetosavedlocation")?.(s, a, r),
+		AF_MERGESTRINGS | AF_BLOCKING,
+	],
+	["vequip", (s, a, r) => lookupActionHandler("setarmourlevel")?.(s, a, r), 0],
 ];
