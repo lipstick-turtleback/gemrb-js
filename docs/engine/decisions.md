@@ -2852,3 +2852,17 @@ gameControl.getViewport().center(), walkTo(p, IF.NOINT) when not inMove or Desti
 then interrupt + clearPath + release when still not moving (the retry-until-dest TODO kept as a
 comment). SetMyTarget / Leader / Follow were already registered. Occurrence-count dup check +
 prefix audit clean. Coverage 501/628 = 80%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 820: transcription push — PickPockets (+1, full thieving chain)
+
+Transcribed +1 unchecked handler: PickPockets (Actions.cpp:4647–4789) — approach to within 10,
+ppbehave table (TURN_HOSTILE/REPORT_FAILURE/BREAK_INVISIBILITY), hostile-EA guard, slot selection
+(randomNumValue&3 or no gold → findStealableItem) + sltsteal checkDC, the 3ED check (d20 + target
+level + Wis mod vs 10 + skill, trained-skill auto-fail) vs the original luckyRoll-vs-checkDC,
+noticed → cureInvisibility + attackedBy or pickpocketfailed trigger, success → steal the item or
+gold (createItemCore with goldResRef, drop-at-feet on full), PickpocketDone feedback +
+Verbal.PickedPocket, shareXP(XP_PICKPOCKET), InventoryFull verbal when full. Constants dug:
+FT_MISC=32 (Interface.h:249), XP_PICKPOCKET=3 (Scriptable.h:101), Verbal PickedPocket=69 /
+InventoryFull=110. hasFeedback/displayRollStringName/goldResRef kept as runtime seams.
+Occurrence-count dup check + prefix audit clean. Coverage 502/628 = 80%. Full suite (3195) +
+real-data + lint + web green.

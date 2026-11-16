@@ -6709,4 +6709,137 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
+	// PickPockets (Actions.cpp:4647–4789) — FT_MISC=32, XP_PICKPOCKET=3, Verbal PickedPocket=69/InventoryFull=110; unverified, mechanically translated:
+	[
+		"pickpockets",
+		(sender, action, runtime) => {
+			const snd = asActor(sender);
+			if (!snd) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action);
+			const scr = asActor(tar);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const map = sender.getCurrentArea();
+			if (!map) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			// for PP one must go REALLY close
+			if (personalDistance(sender, tar) > 10) {
+				moveNearerTo(sender, tar, 10, 0, runtime);
+				return;
+			}
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			let turnHostile = runtime.hasFeature(GFFlags.STEAL_IS_ATTACK);
+			let reportFailure = runtime.hasFeedback?.(32 /* FT_MISC */) ?? false;
+			let breakInvisibility = true;
+			const ppBehave = gameData?.loadTable("ppbehave");
+			if (ppBehave) {
+				turnHostile = ppBehave.queryFieldSigned("TURN_HOSTILE", "VALUE") === 1;
+				reportFailure = reportFailure && ppBehave.queryFieldSigned("REPORT_FAILURE", "VALUE") === 1;
+				breakInvisibility = ppBehave.queryFieldSigned("BREAK_INVISIBILITY", "VALUE") === 1;
+			}
+			if (scr.getStat(IE.IE_EA) > IE.EA_EVILCUTOFF) {
+				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketEvil, sender, sender);
+				sender.releaseCurrentAction();
+				return;
+			}
+			// determine slot to steal from and potentially adjust difficulty
+			let slot = -1;
+			if (runtime.randomNumValue & 3 || scr.getStat(IE.IE_GOLD) <= 0) {
+				slot = scr.inventory.findStealableItem();
+			}
+			let checkDC = 50;
+			const slotStealDC = gameData?.loadTable("sltsteal", true);
+			if (slotStealDC && slot !== -1) {
+				const realSlot = scr.inventory.svc().querySlot(slot);
+				checkDC = slotStealDC.queryFieldSigned(realSlot, 0);
+			}
+			let skill = snd.getStat(IE.IE_PICKPOCKET);
+			const tgt = scr.getStat(IE.IE_PICKPOCKET);
+			let check;
+			if (runtime.hasFeature(GFFlags.RULES_3ED)) {
+				skill = snd.getSkill(IE.IE_PICKPOCKET);
+				const roll = runtime.roll?.(1, 20, 0) ?? 0;
+				const level = scr.getXPLevel(true);
+				const wismod = scr.getAbilityBonus(IE.IE_WIS);
+				runtime.displayRollStringName?.(sender, 10 + skill, roll + level, wismod);
+				check = 10 + skill > roll + level + wismod;
+				if (skill === 0) check = true; // a trained skill, make sure we fail
+			} else {
+				// the original engine has no random here
+				if (tgt !== 255) {
+					skill -= tgt;
+					skill += snd.luckyRoll(1, 100, 0);
+				} else {
+					skill = 0;
+				}
+				check = skill < checkDC;
+			}
+			if (check) {
+				// noticed attempt
+				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketFail, sender, sender);
+				if (breakInvisibility) {
+					snd.setModal(Modal.None);
+					snd.cureInvisibility();
+				}
+				if (turnHostile && !runtime.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+					scr.attackedBy(snd);
+				} else {
+					tar.addTrigger(new TriggerEntry(TRIGGER.pickpocketfailed, snd.getGlobalID()));
+				}
+				sender.releaseCurrentAction();
+				return;
+			}
+			let ret = 0; // MIC.NoItem
+			if (slot !== -1) {
+				const item = scr.inventory.removeItem(slot);
+				const rc = snd.inventory.addSlotItem(item, SLOT_ONLYINVENTORY);
+				if (rc !== ASI.SUCCESS) {
+					map.addItemToLocation(snd.Pos, item);
+					ret = -1; // MIC.Full
+				}
+			}
+			if (ret === 0) {
+				// go for money too
+				let money = 0;
+				if (scr.getStat(IE.IE_GOLD) > 0) {
+					money = (runtime.randomNumValue % scr.getStat(IE.IE_GOLD)) + 1;
+				}
+				if (!money) {
+					// no stuff to steal
+					if (reportFailure)
+						runtime.displayMsgAtLocation?.(HCStrings.PickpocketNone, sender, sender);
+					sender.releaseCurrentAction();
+					return;
+				}
+				const item = new CREItem();
+				createItemCore(item, runtime.goldResRef ?? "MISC07", money, 0, 0);
+				scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) - money);
+				if (ASI.SUCCESS !== snd.inventory.addSlotItem(item, SLOT_ONLYINVENTORY)) {
+					map.addItemToLocation(snd.Pos, item); // drop it at my feet
+					ret = -1; // MIC.Full
+				}
+			}
+			if (runtime.hasFeedback?.(32 /* FT_MISC */)) {
+				runtime.displayMsgAtLocation?.(HCStrings.PickpocketDone, sender, sender);
+			}
+			runtime.displayStringCoreVC?.(snd, 69 /* Verbal.PickedPocket */, DSF.CONSOLE);
+			const xp = gameData?.getXPBonus(3 /* XP_PICKPOCKET */, scr.getXPLevel(1)) ?? 0;
+			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
+			if (ret === -1 && snd.InParty) {
+				if (!runtime.hasFeature(GFFlags.PST_STATE_FLAGS))
+					snd.verbalConstant(110 /* Verbal.InventoryFull */, 1);
+				if (reportFailure)
+					runtime.displayMsgAtLocation?.(HCStrings.PickpocketInventoryFull, sender, sender);
+			}
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
 ];
