@@ -2553,3 +2553,12 @@ JOIN_DIALOG_FILE vs 25JOIN_DIALOG_FILE for GAME_TOB, JP_JOIN | JP_OVERRIDE when 
 wired +2 unchecked handlers: JoinParty / JoinPartyOverride (synonym). Occurrence-count dup check +
 prefix audit clean (joinparty before joinpartyoverride). Actions.cpp portPercent 94→95
 (~404/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 789: transcription push — lock-scroll/gold/kill/chapter batch (+4)
+
+Transcribed +4 unchecked handlers: LockScroll (setScreenFlags CenterOnActor + AlwaysCenter OR),
+GivePartyGoldGlobal (checkVariable gold clamped to actor IE_GOLD, setBase deduct, game.addGold),
+Kill (Death effect createEffect INSTANT_PERMANENT + addEffect), IncrementChapter
+(game.incrementChapter; TextScreen presentation arm deferred). Occurrence-count dup check +
+prefix audit clean. Actions.cpp portPercent 95→96 (~408/511). Full suite (3195) + real-data +
+lint + web green.

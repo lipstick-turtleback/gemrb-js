@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 95% (partial) / 91% (partial)
+// Readiness: 96% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5209,4 +5209,53 @@ export const actionLinksBatch = [
 	["joinparty", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
 	// JoinPartyOverride → JoinParty synonym (actionID>19 sets JP_OVERRIDE) — unverified, mechanically translated:
 	["joinpartyoverride", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
+	// LockScroll (Actions.cpp:2026–2033) — unverified, mechanically translated:
+	[
+		"lockscroll",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc) {
+				gc.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.OR);
+				gc.setScreenFlags(ScreenFlags.AlwaysCenter, BitOp.OR);
+			}
+		},
+		0,
+	],
+	// GivePartyGoldGlobal (Actions.cpp:2864–2877) — unverified, mechanically translated:
+	[
+		"givepartygoldglobal",
+		(sender, action, runtime) => {
+			let gold =
+				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
+				0;
+			const act = asActor(sender);
+			if (act) {
+				const mygold = act.getStat(IE.IE_GOLD);
+				if (mygold < gold) gold = mygold;
+				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold); // will get saved, not adjusted
+			}
+			runtime.matching.game?.addGold(gold);
+		},
+		0,
+	],
+	// Kill (Actions.cpp:4023–4033) — unverified, mechanically translated:
+	[
+		"kill",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			const death = target.fxqueue.svc().resolveEffect({ name: "Death", opcode: -1 });
+			const fx = target.fxqueue.createEffect(death, 0, 0, FX_DURATION.INSTANT_PERMANENT);
+			target.fxqueue.addEffect(fx, false);
+		},
+		0,
+	],
+	// IncrementChapter (Actions.cpp:3710–3714) — TextScreen arm deferred; unverified, mechanically translated:
+	[
+		"incrementchapter",
+		(sender, action, runtime) => {
+			runtime.matching.game?.incrementChapter();
+		},
+		0,
+	],
 ];
