@@ -112,6 +112,44 @@ export function setupGlobalRGBModification(src, mod) {
 	return pal;
 }
 
+/**
+ * SetupRGBModification (CharAnimations.cpp:2855–2908) — apply the per-part
+ * ColorMods (8 RGBModifiers per PaletteType) across the palette's gradient ranges,
+ * copying the transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged.
+ * Unverified, mechanically translated.
+ */
+export function setupRGBModification(src, mods, type) {
+	const pal = new Palette();
+	const buffer = Array.from({ length: 256 }, () => new Color());
+	const srcData = src.colorData();
+	const base = 8 * type;
+	const tm = (n) => mods[base + n];
+	const range = (start, count, mod) => {
+		for (let i = 0; i < count; i++) applyMod(srcData[start + i], buffer[start + i], mod);
+	};
+	for (let i = 0; i < 4; i++) buffer[i] = srcData[i];
+	range(0x04, 12, tm(0));
+	range(0x10, 12, tm(1));
+	range(0x1c, 12, tm(2));
+	range(0x28, 12, tm(3));
+	range(0x34, 12, tm(4));
+	range(0x40, 12, tm(5));
+	range(0x4c, 12, tm(6));
+	range(0x58, 8, tm(1));
+	range(0x60, 8, tm(2));
+	range(0x68, 8, tm(1));
+	range(0x70, 8, tm(0));
+	range(0x78, 8, tm(4));
+	range(0x80, 8, tm(4));
+	range(0x88, 8, tm(1));
+	range(0x90, 24, tm(4));
+	for (let i = 0; i < 8; i++) buffer[0xa8 + i] = srcData[0xa8 + i];
+	range(0xb0, 8, tm(3));
+	range(0xb8, 72, tm(4));
+	pal.copyColors(buffer);
+	return pal;
+}
+
 // ── CharAnimations.h constants + data shapes (round 424, stage 2) ──────────
 
 // Avatar table column indices (CharAnimations.h:20–27).

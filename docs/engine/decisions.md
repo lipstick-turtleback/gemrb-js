@@ -879,3 +879,22 @@ and the full suite. Sanity-checked via modifyWeaponDamage with a weaponImmunity
 sentinel: base enchantment, +2 magical bonus, creature-type override, off-hand-only
 filter both hands, and non-magical filter on a magical weapon. Totals: unit
 3171/3240/0.
+
+## 2026-11-16 — round 872: SetupRGBModification (palette color-mod computation)
+
+Ported SetupRGBModification (CharAnimations.cpp:2855–2908) beside the already-ported
+setupGlobalRGBModification, marked unverified per the directive. It applies the
+per-part ColorMods (8 RGBModifiers per PaletteType, offset 8×type) across the
+palette's gradient ranges via the ported applyMod — seven 12-color ranges, seven
+8-color ranges, a 24-color range, then 8- and 72-color tail ranges — copying the
+transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged. Sanity-checked: tint range
+halving, NONE ranges passthrough, copied blocks intact, and the type offset.
+
+Scope: its caller SetupColors is still a host-palette stub ("later stage"), so this
+is a piece of the palette-modification subsystem, ready for when SetupColors is
+ported. Census corrections this round: CombatInfo.SetBonus is already ported as the
+private #set method; Actor.OfType is a helper of the sim-delegated SendDiedTrigger
+(low standalone value). The clean, self-contained, genuinely-missing engine-core
+surface continues to shrink — most remaining name-absent functions are either
+already ported under other names, sim-delegated, IWD2/PST-specific, or host seams.
+Totals: unit 3171/3240/0.
