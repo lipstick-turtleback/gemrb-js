@@ -1244,3 +1244,18 @@ Added a ctx.loadTable seam; the engine Table already supports the numeric-index
 queryField/queryFieldSigned/getRowCount API. Sanity-checked the real-index creature
 swap, positions, eamod, and the no-target/no-area/no-table/short-table branches.
 Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 899: IWD2/HOW Call Lightning
+
+Ported fx_call_lightning (cease on dead targets; ret = NOT_APPLIED when Parameter1 ≤ 1;
+set DELAY_PERMANENT timing and Duration = time + 10 rounds, decrement Parameter1; strike
+a random seen enemy via Map.getRandomEnemySeen — the resource spell in IWD2 style, or
+electricity dice damage in HOW style; show LightningDissipate when no victim is seen),
+registered CallLightning (0x449). Added a ctx.displayConstantStringName seam.
+Sanity-checked the resource/dice branches, timing/charge decrement, no-victim dissipate,
+last-charge ret, dead, and no-map. Unverified.
+
+Gate note: one GRB_TEST_DATA run again showed the transient assertion failure first seen
+in r887; it did not reproduce across four re-runs. Still unrelated to these ports
+(buildIwdOpcodes is not wired into the sim; batch58 is deterministic) — pre-existing
+real-data flakiness, name not yet captured. Totals: unit 3171/3240/0.

@@ -1823,6 +1823,43 @@ function fx_summon_pomab(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_call_lightning (IWDOpcodes.cpp) — IWD2/HOW Call Lightning: periodically strike a
+ * random seen enemy with the resource spell or electricity dice. Unverified,
+ * mechanically translated. */
+function fx_call_lightning(_owner, target, fx, ctx) {
+	// this effect ceases to affect dead targets (probably on frozen and stoned too)
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	let ret = FX_RESULT.APPLIED;
+	const map = target.getCurrentArea();
+	if (!map) return ret;
+	if (fx.Parameter1 <= 1) ret = FX_RESULT.NOT_APPLIED;
+	// timing
+	fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
+	fx.Duration = ctx.getGameTime() + 10 * ctx.roundSec();
+	fx.Parameter1--;
+	// calculate victim (an opponent of target)
+	const victim = map.getRandomEnemySeen(target);
+	if (!victim) {
+		ctx.displayConstantStringName(HCStrings.LightningDissipate, GUIColors.WHITE, target);
+		return ret;
+	}
+	// iwd2 style
+	if (fx.Resource) {
+		ctx.applySpell(fx.Resource, victim, target, fx.Power);
+		return ret;
+	}
+	// how style
+	victim.damage(
+		ctx.roll(fx.DiceThrown, fx.DiceSides, 0), // DICE_ROLL(0)
+		DAMAGE.DAMAGE_ELECTRICITY,
+		target,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	return ret;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1842,6 +1879,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		createEffectCopy: () => ({}),
 		useAsLibrary: () => false,
 		displayConstantStringNameString: () => {},
+		displayConstantStringName: () => {},
 		getListFrom2DA: () => [],
 		applySpell: () => {},
 		playSound: () => {},
@@ -1949,5 +1987,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("MaceOfDisruption", wrap(fx_mace_of_disruption), 0, 0x11c),
 		makeEffectDesc("HarpyWail", wrap(fx_harpy_wail), 0, 0x126),
 		makeEffectDesc("SummonPomab", wrap(fx_summon_pomab), 0, 0x106),
+		makeEffectDesc("CallLightning", wrap(fx_call_lightning), 0, 0x449),
 	];
 }
