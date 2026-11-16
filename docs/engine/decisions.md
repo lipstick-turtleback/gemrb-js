@@ -2411,3 +2411,10 @@ ReturnToSavedLocation (IE_SAVEDXPOS/YPOS base stats, zero-guard, walkTo + clearP
 FaceSavedLocation (checkPointVariable + setOrientationFromPoints + setWait). Occurrence-count dup
 check + prefix audit clean. Actions.cpp portPercent 75→76 (~344/511). Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 773: transcription push — run-to-saved/fill-slot batch (+2)
+
+Transcribed +2 unchecked handlers: RunToSavedLocation (IE_SAVED* with HomeLocation fallback,
+walkTo IF_RUNNING + clearPath fallback), FillSlot (removeItem + tryEquipAll + reequip original
+via addSlotItem, SLOT_ONLYINVENTORY when occupied). Occurrence-count dup check + prefix audit
+clean. Actions.cpp portPercent 76→77 (~346/511). Full suite (3195) + real-data + lint + web green.

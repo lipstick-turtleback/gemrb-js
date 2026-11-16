@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 76% (partial) / 91% (partial)
+// Readiness: 77% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3990,6 +3990,50 @@ export const actionLinksBatch = [
 			actor.setOrientationFromPoints(actor.Pos, p, false);
 			actor.setWait(1);
 			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// RunToSavedLocation (Actions.cpp:1387–1415) — PST; unverified, mechanically translated:
+	[
+		"runtosavedlocation",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			let p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			if (p.x === 0 && p.y === 0) p = actor.HomeLocation; // stat not set by default as in iwds
+			if (p.x === 0 && p.y === 0) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!actor.inMove() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, IF.RUNNING);
+			}
+			if (!actor.inMove()) {
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		0,
+	],
+	// FillSlot (Actions.cpp:4437–4462) — unverified, mechanically translated:
+	[
+		"fillslot",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			let slot = action.int0Parameter;
+			const tmp = actor.inventory.removeItem(slot); // free up target slot
+			actor.inventory.tryEquipAll(slot);
+			if (tmp) {
+				if (!actor.inventory.isSlotEmpty(slot)) slot = SLOT_ONLYINVENTORY;
+				// reequip original item; on failure it is dropped (GC)
+				actor.inventory.addSlotItem(tmp, slot);
+			}
 		},
 		0,
 	],
