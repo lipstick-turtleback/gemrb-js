@@ -2940,3 +2940,21 @@ layhands → no-op (broken in released engines), playdeadinterruptable → playd
 playsong → startsong, setcutscenelite → setcursorstate, reserved → no-op. Added AF_SCRIPTLEVEL
 import. Registration audit + prefix audit clean. Coverage 547/628 = 87%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 828: transcription push — QuitGame/DemoEnd/FloatMessage + 10 synonyms (+14) & findLink exact-match fix
+
+Transcribed +4 unchecked handlers: QuitGame (Actions.cpp:4912–4920) — clearallactions +
+dictionary QuitGame1/2/3 + setNextScript("QuitGame"); DemoEnd (4923–4931) — same with 0/0/-1;
+FloatMessageFixed (1706–1709) — floatMessageAtPoint seam; FloatMessageRnd (1724–1738) —
+srcManager.getSrc + randomRef + displayStringCore CONSOLE|HEAD. Then +10 actionnames-table
+synonyms: displaystringheaddead/floatmessage → displaystringhead, displaystringnonamedlg →
+displaystringnoname, displaystringpoint/displaystringpointlog → floatmessagefixed,
+endgame/gameover/gotostartscreen/losegame → quitgame, setleavepartydialoguefile →
+setleavepartydialogfile. **Fixed a real prefix-shadow bug:** the corrected audit (matching both
+multi-line handlers and single-line synonyms) showed findLink's pure startsWith resolved setname →
+setnamelessclass and floatmessage → floatmessagefixed. Upstream FindLink (GameScript.cpp:1284–1298)
+uses strnicmp over a table that lists shorter/exact names first (setname@982 before
+setnamelessclass@983, floatmessage@685 before floatmessagefixed@686), so findLink now prefers an
+exact match before falling back to prefix — reproducing upstream ordering regardless of
+registration order. Verified setname/floatmessage/setdialog/changedialog resolve to their own
+entries. Coverage 561/628 = 89%. Full suite (3195) + real-data + lint + web green.

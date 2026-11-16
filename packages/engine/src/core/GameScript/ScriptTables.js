@@ -40,10 +40,14 @@ import { statTriggerLinks } from "./StatTriggerLinks.js";
 import { travelActionLinks } from "./TravelLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "./VariableLinks.js";
 
-/** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren. */
+/** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren.
+ * The upstream table lists shorter/exact names before longer ones (e.g. setname before
+ * setnamelessclass, floatmessage before floatmessagefixed), so an exact match is preferred
+ * first to reproduce that ordering regardless of link-array registration order. */
 function findLink(symbol, links) {
 	const name = symbol.toLowerCase().split("(")[0];
-	return name ? links.find(([link]) => link.startsWith(name)) : undefined;
+	if (!name) return undefined;
+	return links.find(([link]) => link === name) ?? links.find(([link]) => link.startsWith(name));
 }
 
 function createOpcodeTable(kind, limit, symbols, links, log) {

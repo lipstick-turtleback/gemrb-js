@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 87% (partial) / 91% (partial)
+// Readiness: 89% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7156,4 +7156,63 @@ export const actionLinksBatch = [
 	["playsong", (s, a, r) => lookupActionHandler("startsong")?.(s, a, r), 0],
 	["setcutscenelite", (s, a, r) => lookupActionHandler("setcursorstate")?.(s, a, r), 0],
 	["reserved", () => {}, 0],
+	// QuitGame (Actions.cpp:4912–4920) — unverified, mechanically translated:
+	[
+		"quitgame",
+		(sender, action, runtime) => {
+			lookupActionHandler("clearallactions")?.(sender, action, runtime);
+			runtime.dictionary?.Set?.("QuitGame1", action.int0Parameter);
+			runtime.dictionary?.Set?.("QuitGame2", action.int1Parameter);
+			runtime.dictionary?.Set?.("QuitGame3", action.int2Parameter);
+			runtime.setNextScript?.("QuitGame");
+		},
+		0,
+	],
+	// DemoEnd (Actions.cpp:4923–4931) — BG2 demo end; unverified, mechanically translated:
+	[
+		"demoend",
+		(sender, action, runtime) => {
+			lookupActionHandler("clearallactions")?.(sender, action, runtime);
+			runtime.dictionary?.Set?.("QuitGame1", 0);
+			runtime.dictionary?.Set?.("QuitGame2", 0);
+			runtime.dictionary?.Set?.("QuitGame3", -1);
+			runtime.setNextScript?.("QuitGame");
+		},
+		0,
+	],
+	// FloatMessageFixed (Actions.cpp:1706–1709) — unverified, mechanically translated:
+	[
+		"floatmessagefixed",
+		(sender, action, runtime) => {
+			runtime.floatMessageAtPoint?.(sender, action.pointParameter, action.int0Parameter);
+		},
+		0,
+	],
+	// FloatMessageRnd (Actions.cpp:1724–1738) — unverified, mechanically translated:
+	[
+		"floatmessagernd",
+		(sender, action, runtime) => {
+			let target = runtime.matching.getScriptableFromObject(sender, action);
+			if (!target) target = sender;
+			const strList = runtime.srcManager?.getSrc(action.resref0Parameter);
+			if (!strList || strList.isEmpty?.()) return;
+			runtime.displayStringCore?.(target, strList.randomRef?.(), DSF.CONSOLE | DSF.HEAD);
+		},
+		0,
+	],
+	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	["displaystringheaddead", (s, a, r) => lookupActionHandler("displaystringhead")?.(s, a, r), 0],
+	["floatmessage", (s, a, r) => lookupActionHandler("displaystringhead")?.(s, a, r), 0],
+	["displaystringnonamedlg", (s, a, r) => lookupActionHandler("displaystringnoname")?.(s, a, r), 0],
+	["displaystringpoint", (s, a, r) => lookupActionHandler("floatmessagefixed")?.(s, a, r), 0],
+	["displaystringpointlog", (s, a, r) => lookupActionHandler("floatmessagefixed")?.(s, a, r), 0],
+	["endgame", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
+	["gameover", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
+	["gotostartscreen", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
+	["losegame", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
+	[
+		"setleavepartydialoguefile",
+		(s, a, r) => lookupActionHandler("setleavepartydialogfile")?.(s, a, r),
+		0,
+	],
 ];
