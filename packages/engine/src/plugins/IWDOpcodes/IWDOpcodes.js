@@ -1679,6 +1679,39 @@ function fx_shroud_of_flame2(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_rod_of_smithing (IWDOpcodes.cpp) — IWD2 Rod of Smithing: 5% chance of instant
+ * death (golems) or 8d3 damage (outsiders), else 1d8+3 to golems. Unverified,
+ * mechanically translated. */
+function fx_rod_of_smithing(owner, target, fx, ctx) {
+	let damage = 0;
+	const fivePercent = ctx.roll(1, 100, 0) < 5;
+	if (ctx.checkIWDTargeting(owner, target, 0, 27, fx)) {
+		// golem
+		if (fivePercent) {
+			// instant death
+			damage = -1;
+		} else {
+			damage = ctx.roll(1, 8, 3);
+		}
+	} else if (ctx.checkIWDTargeting(owner, target, 0, 92, fx)) {
+		// outsider
+		if (fivePercent) damage = ctx.roll(8, 3, 0);
+	}
+	if (damage) {
+		let newfx;
+		if (damage < 0) {
+			// create death effect (chunked death)
+			newfx = ctx.createEffectCopy(fx, "Death", 0, 8);
+		} else {
+			// create damage effect (blunt)
+			newfx = ctx.createEffectCopy(fx, "Damage", damage, 0);
+		}
+		newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+		ctx.applyEffect(newfx, target, owner);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1799,5 +1832,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("VitriolicSphere", wrap(fx_vitriolic_sphere), 0, 0x119),
 		makeEffectDesc("ShroudOfFlame", wrap(fx_shroud_of_flame), 0, 0x116),
 		makeEffectDesc("ShroudOfFlame2", wrap(fx_shroud_of_flame2), 0, 0x116),
+		makeEffectDesc("RodOfSmithing", wrap(fx_rod_of_smithing), 0, 0x123),
 	];
 }

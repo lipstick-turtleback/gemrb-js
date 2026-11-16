@@ -1203,3 +1203,13 @@ effects.ids determines the opcode→handler binding, so both coexist. Dug resref
 "effsof1" / resref_sof2 = "effsof2" (IWDOpcodes.cpp:1463–1464). Sanity-checked the
 first-apply casts, custom resources, dead/already-set/off-tick branches. Unverified.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 895: IWD2 Rod of Smithing
+
+Ported fx_rod_of_smithing (roll 1d100 < 5 as the five-percent gate; vs golems
+(CheckIWDTargeting type 27) that means instant death — a Death effect Parameter2 8 —
+else 1d8+3 blunt damage; vs outsiders (type 92) the five-percent branch deals 8d3;
+otherwise nothing), registered RodOfSmithing (0x123). Dug fx_death_ref = "Death"
+(opcode 0xd). Sanity-checked the golem death/damage, outsider damage, and the
+no-five-percent / neither-target no-effect branches. Unverified. Totals: unit
+3171/3240/0.
