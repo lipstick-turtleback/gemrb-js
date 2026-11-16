@@ -6643,4 +6643,18 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// PlaySequenceTimed (Actions.cpp:2115–2131) — pst; unverified, mechanically translated:
+	[
+		"playsequencetimed",
+		(sender, action, runtime) => {
+			const tar = action.objects[1]
+				? runtime.matching.getScriptableFromObject(sender, action)
+				: sender;
+			const actor = asActor(tar);
+			if (!actor) return;
+			actor.setStance(action.int0Parameter);
+			actor.setWait(action.int1Parameter);
+		},
+		0,
+	],
 ];

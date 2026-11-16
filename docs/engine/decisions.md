@@ -2826,3 +2826,12 @@ maxOperatingDistance → tryPickLock when locked else moveNearerToPoint, setWait
 (res != -1) to partyGold when in extended party else IE_GOLD base; familiar receiver → findPC(1);
 addSlotItem(SLOT_ONLYINVENTORY), put back via addItem on non-success. Occurrence-count dup check +
 prefix audit clean. Coverage 497/628 = 79%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 817: transcription push — PlaySequenceTimed (+1)
+
+Transcribed +1 unchecked handler: PlaySequenceTimed (Actions.cpp:2115–2131, pst) — resolve
+objects[1] target or fall back to sender, setStance(int0) then setWait(int1 delay). The
+spell-effect family (SpellCastEffect/SpellHitEffectPoint/SpellHitEffectSprite) was surveyed but
+deferred — it needs a GetEffect/ResolveEffect/ApplyEffect seam chain not yet exposed. Real-data
+flake cleared on re-run. Occurrence-count dup check + prefix audit clean. Coverage 498/628 = 79%.
+Full suite (3195) + real-data + lint + web green.
