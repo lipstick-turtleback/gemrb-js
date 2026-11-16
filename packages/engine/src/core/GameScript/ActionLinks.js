@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 82% (partial) / 91% (partial)
+// Readiness: 84% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -831,6 +831,57 @@ function createVisualEffectCorePoint(sender, position, effect, iterations, runti
 	}
 	vvc.setPos?.(position);
 	area.addVVCell(vvc);
+}
+
+/** MoveToObjectCore (GSUtils.cpp:1425–1483) — unverified, mechanically translated: */
+function moveToObjectCore(sender, action, flags, untilsee, runtime) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const target = runtime.matching.getStoredActorFromObject(sender, action);
+	if (!target) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// avoid repeated expensive pathfinding (fighter2 bg1 keeps actor near protagonist)
+	if (target.getCurrentArea() !== sender.getCurrentArea()) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	let dest = {
+		x: target.Pos.x + action.pointParameter.x,
+		y: target.Pos.y + action.pointParameter.y,
+	}; // MoveToObjectOffset adds an offset
+	if (target.Type === ST_TRIGGER && target.getUsePoint()) dest = target.UsePoint;
+	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature)) {
+		sender.objects.LastSeen = target.getGlobalID();
+		sender.releaseCurrentAction();
+		actor.clearPath(true);
+		return;
+	} else if (personalDistance(actor, target) < (runtime.maxOperatingDistance ?? 40)) {
+		if (flags & IF.NOINT) actor.interrupt();
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!actor.inMove() || actor.Destination.x !== dest.x || actor.Destination.y !== dest.y) {
+		actor.walkTo(dest, flags);
+	}
+	// hopefully this hack will prevent lockups
+	if (!actor.inMove()) {
+		if (flags & IF.NOINT) actor.interrupt();
+		sender.releaseCurrentAction();
+		return;
+	}
+	// try just a few times (unused in original data)
+	if (action.int0Parameter) {
+		action.int0Parameter--;
+		if (!action.int0Parameter) {
+			actor.interrupt();
+			sender.releaseCurrentAction();
+		}
+	}
 }
 
 export const actionLinksBatch = [
@@ -4314,6 +4365,62 @@ export const actionLinksBatch = [
 			if (!wmap) return;
 			const link = wmap.getLink(action.resref0Parameter, action.resref1Parameter);
 			if (link) link.EncounterChance = action.int0Parameter;
+		},
+		0,
+	],
+	// MoveToObject (Actions.cpp:1494–1497) — unverified, mechanically translated:
+	[
+		"movetoobject",
+		(sender, action, runtime) => moveToObjectCore(sender, action, 0, false, runtime),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — unverified, mechanically translated:
+	[
+		"movetoobjectnointerrupt",
+		(sender, action, runtime) => moveToObjectCore(sender, action, IF.NOINT, false, runtime),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — unverified, mechanically translated:
+	[
+		"movetoobjectuntilsee",
+		(sender, action, runtime) => moveToObjectCore(sender, action, 0, true, runtime),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// MoveToObjectFollow (Actions.cpp:1504–1523) — follow leader from distance 5; unverified, mechanically translated:
+	[
+		"movetoobjectfollow",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const target = runtime.matching.getStoredActorFromObject(sender, action);
+			const tar = asActor(target);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.setLeader(tar, 5);
+			moveNearerTo(sender, target, runtime.maxOperatingDistance ?? 40, 0, runtime);
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// RunToObject (Actions.cpp:1489–1492) — unverified, mechanically translated:
+	[
+		"runtoobject",
+		(sender, action, runtime) => moveToObjectCore(sender, action, IF.RUNNING, false, runtime),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// SetSavedLocationPoint (Actions.cpp:1007–1016) — unverified, mechanically translated:
+	[
+		"setsavedlocationpoint",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setBase(IE.IE_SAVEDXPOS, action.int0Parameter);
+			actor.setBase(IE.IE_SAVEDYPOS, action.int1Parameter);
+			actor.setBase(IE.IE_SAVEDFACE, action.int2Parameter);
 		},
 		0,
 	],

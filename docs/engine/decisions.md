@@ -2460,3 +2460,14 @@ Transcribed +3 unchecked handlers: SetRestEncounterProbabilityDay / SetRestEncou
 (restHeader.dayChance/nightChance), SetEncounterProbability (worldmap.getLink(resref0,resref1)
 .EncounterChance, host worldmap seam). Occurrence-count dup check + prefix audit clean.
 Actions.cpp portPercent 81→82 (~365/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 779: transcription push — MoveToObjectCore + movement family (+6)
+
+Transcribed the MoveToObjectCore helper (GSUtils.cpp:1425–1483: same-area guard, target.Pos +
+point offset, ST_TRIGGER UsePoint, untilsee CanSee→LastSeen+clearPath, personalDistance <
+maxOperatingDistance release, walkTo, lockup-prevention + int0 retry countdown) and wired +6
+unchecked handlers: MoveToObject / MoveToObjectNoInterrupt (IF.NOINT) / MoveToObjectUntilSee /
+MoveToObjectFollow (setLeader 5 + moveNearerTo) / RunToObject (IF.RUNNING), SetSavedLocationPoint
+(IE_SAVEDXPOS/YPOS/FACE). Flags verified vs upstream table. Occurrence-count dup check + prefix
+audit clean (movetoobject shortest first). Actions.cpp portPercent 82→84 (~371/511). Full suite
+(3195) + real-data + lint + web green.
