@@ -1284,3 +1284,14 @@ Actor/IF/EFFECT_FLAGS and added a ctx.turnSec seam (default 60). Dug EYE_SPIRIT 
 fx_eye_spirit_ref = "EyeOfTheSpirit". Sanity-checked the eye dispel/abort, the kill
 summon + three bonuses, the no-kill dice branch, and the non-Actor-owner no-bonus case.
 Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 902: IWD2/HOW Cloak of Fear
+
+Ported fx_cloak_of_fear (cease on dead/petrified/frozen or a zero charge count; dispel
+the eye-of-mind extended state and ABORT if present; set DELAY_PERMANENT timing with
+Duration = time + 3 defaultTicksPerSec and decrement the charge; IWD2 style casts the
+resource spell on the target, HOW style applies an UmberHulkGaze effect for every other
+actor within personal distance 20 — upstream applies that effect to the target itself,
+not the victim, kept verbatim as a quirk), registered CloakOfFear (0x109). Sanity-checked
+the resource/gaze branches, timing/charge, dead/zero-count/eye-mind/no-area gates.
+Unverified. Totals: unit 3171/3240/0.

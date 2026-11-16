@@ -1952,6 +1952,48 @@ function fx_soul_eater(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_cloak_of_fear (IWDOpcodes.cpp) — IWD2/HOW Cloak of Fear: periodic fear gaze on
+ * nearby actors (or the resource spell). Unverified, mechanically translated. */
+function fx_cloak_of_fear(owner, target, fx, ctx) {
+	// if the target is dead, this effect ceases to exist
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
+	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MIND) {
+		target.fxqueue.removeAllEffects("EyeOfTheMind");
+		target.spellbook.removeSpell(SevenEyes[0]); // EYE_MIND
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		return FX_RESULT.ABORT;
+	}
+	// timing (set up next fire)
+	fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
+	// not rounds, that's the total duration!
+	fx.Duration = ctx.getGameTime() + 3 * ctx.defaultTicksPerSec();
+	fx.Parameter1--;
+	// iwd2 style
+	if (fx.Resource) {
+		ctx.applySpell(fx.Resource, target, owner, fx.Power);
+		return FX_RESULT.APPLIED;
+	}
+	// collect targets and apply effect on targets
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (target === victim) continue;
+		if (personalDistance(target, victim) < 20) {
+			// how style (probably better would be to provide effcof.spl)
+			const newfx = ctx.createEffectCopy(fx, "UmberHulkGaze", 0, 8);
+			newfx.Power = fx.Power;
+			newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+			// upstream applies to the target, not the victim (kept verbatim)
+			ctx.applyEffect(newfx, target, owner);
+		}
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -2083,5 +2125,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("CallLightning", wrap(fx_call_lightning), 0, 0x449),
 		makeEffectDesc("DayBlindness", wrap(fx_day_blindness), 0, 0x435),
 		makeEffectDesc("SoulEater", wrap(fx_soul_eater), EFFECT_FLAGS.NO_LEVEL_CHECK, 0x115),
+		makeEffectDesc("CloakOfFear", wrap(fx_cloak_of_fear), 0, 0x109),
 	];
 }
