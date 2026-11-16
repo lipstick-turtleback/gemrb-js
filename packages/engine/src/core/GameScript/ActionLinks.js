@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 73% (partial) / 91% (partial)
+// Readiness: 74% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -40,7 +40,7 @@ import {
 	prevOrientation,
 	randomOrientation,
 } from "../Orientation.js";
-import { SearchmapPoint, Size } from "../Region.js";
+import { Region, SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { LR, MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
@@ -1076,6 +1076,35 @@ function getItemDistance(itemres, header, angle, runtime) {
 	// special return values (0x7fffffff = item needs no distance, targeting mode 3)
 	if (dist > 0xff000000) return 0x7fffffff;
 	return feet2Pixels(dist, angle);
+}
+
+/** ClickCore (GSUtils.cpp:263–292) — unverified, mechanically translated: */
+function clickCore(sender, me, speed, runtime) {
+	const mp = me.Pos;
+	const map = sender.getCurrentArea();
+	if (!map) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const size = map.getTileMap()?.getMapSize();
+	const r = new Region(0, 0, size?.w ?? 0, size?.h ?? 0);
+	if (!r.pointInside(mp)) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const timer = runtime.timer;
+	timer?.setMoveViewPort(mp, speed, true);
+	timer?.doStep(0);
+	if (timer?.viewportIsMoving()) {
+		sender.addActionInFront(sender.getCurrentAction());
+		sender.setWait(1);
+		sender.releaseCurrentAction();
+		return;
+	}
+	const gc = runtime.gameControl;
+	gc?.onMouseDown(me, 0);
+	gc?.onMouseUp(me, 0);
+	sender.releaseCurrentAction();
 }
 
 export const actionLinksBatch = [
@@ -5943,6 +5972,123 @@ export const actionLinksBatch = [
 			if (!((flags & 16) /* UI_NOAURA */) && act.auraPolluted()) return;
 			sender.releaseCurrentAction();
 			act.useItemPoint(Slot, header, action.pointParameter, flags);
+		},
+		AF_BLOCKING,
+	],
+	// Click family (Actions.cpp:7570–7638) — GEM_MB_ACTION=1; RButton names map to LButton handlers per upstream table; unverified, mechanically translated:
+	[
+		"clicklbuttonobject",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			clickCore(
+				sender,
+				{ Pos: tar.Pos, Button: 1, Down: true, repeats: 1 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"clicklbuttonpoint",
+		(sender, action, runtime) => {
+			clickCore(
+				sender,
+				{ Pos: action.pointParameter, Button: 1, Down: true, repeats: 1 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"clickrbuttonobject",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			clickCore(
+				sender,
+				{ Pos: tar.Pos, Button: 1, Down: true, repeats: 1 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"clickrbuttonpoint",
+		(sender, action, runtime) => {
+			clickCore(
+				sender,
+				{ Pos: action.pointParameter, Button: 1, Down: true, repeats: 1 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"doubleclicklbuttonobject",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			clickCore(
+				sender,
+				{ Pos: tar.Pos, Button: 1, Down: true, repeats: 2 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"doubleclicklbuttonpoint",
+		(sender, action, runtime) => {
+			clickCore(
+				sender,
+				{ Pos: action.pointParameter, Button: 1, Down: true, repeats: 2 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"doubleclickrbuttonobject",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			clickCore(
+				sender,
+				{ Pos: tar.Pos, Button: 1, Down: true, repeats: 2 },
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		AF_BLOCKING,
+	],
+	[
+		"doubleclickrbuttonpoint",
+		(sender, action, runtime) => {
+			clickCore(
+				sender,
+				{ Pos: action.pointParameter, Button: 1, Down: true, repeats: 2 },
+				action.int0Parameter,
+				runtime,
+			);
 		},
 		AF_BLOCKING,
 	],

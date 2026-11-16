@@ -2688,3 +2688,14 @@ split, findItem + resolveItemName, GetItemDistance + moveNearerToPoint approach 
 UI_NOAURA aura-pollution check, act.useItemPoint(Slot, header, pointParameter, flags).
 Occurrence-count dup check + prefix audit clean (useitem before useitempoint). Coverage
 458/628 = 73%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 804: transcription push — click family (+8 & ClickCore helper)
+
+Transcribed the ClickCore helper (GSUtils.cpp:263–292: map-bounds Region pointInside check,
+timer.setMoveViewPort + doStep + viewportIsMoving wait-loop re-queuing the current action,
+gameControl.onMouseDown/onMouseUp) and +8 unchecked handlers: ClickLButtonObject /
+ClickLButtonPoint / ClickRButtonObject / ClickRButtonPoint + DoubleClick variants
+(Actions.cpp:7570–7638). Mouse events built as {Pos, Button: GEM_MB_ACTION=1, Down, repeats}
+(repeats=2 for double-clicks). NOTE: the upstream actionnames table maps the RButton names to
+the LButton handlers, kept faithfully. Occurrence-count dup check + prefix audit clean.
+Coverage 466/628 = 74%. Full suite (3195) + real-data + lint + web green.
