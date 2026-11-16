@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 74% (partial) / 53% (partial)
+// Readiness: 75% (partial) / 53% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -40,7 +40,7 @@ import {
 import { getActorObject } from "./Matching.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
-const { ST_ACTOR } = ScriptableType;
+const { ST_ACTOR, ST_AREA } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
 /** Resolve the trigger's object to an Actor (GetScriptableFromObject + As<Actor>). */
@@ -2040,4 +2040,51 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
+	// Summoned (Triggers.cpp:4888–4894) — unverified, mechanically translated:
+	[
+		"summoned",
+		(sender, trigger, runtime) => {
+			const summon = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!summon) return 0;
+			return sender.matchTrigger(TRIGGER.summoned, summon.getGlobalID()) ? 1 : 0;
+		},
+		0,
+	],
+	// Reset (Triggers.cpp:4898–4905) — unverified, mechanically translated:
+	[
+		"reset",
+		(sender, trigger, runtime) => {
+			const trap = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!trap) return 0;
+			return sender.matchTrigger(TRIGGER.reset, trap.getGlobalID()) ? 1 : 0;
+		},
+		0,
+	],
+	// InMyGroup (Triggers.cpp:4088–4104) — same IE_SPECIFIC; unverified, mechanically translated:
+	[
+		"inmygroup",
+		(sender, trigger, runtime) => {
+			const scr = sender.Type === ST_ACTOR ? sender : null;
+			if (!scr) return 0;
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			return actor.getStat(IE.IE_SPECIFIC) === scr.getStat(IE.IE_SPECIFIC) ? 1 : 0;
+		},
+		0,
+	],
+	// Vacant (Triggers.cpp:3606–3622) — no extended-party member left on the area; unverified, mechanically translated:
+	[
+		"vacant",
+		(sender) => {
+			if (sender.Type !== ST_AREA) return 0;
+			let i = sender.getActorCount(true);
+			while (i--) {
+				const actor = sender.getActor(i, true);
+				const usedExit = actor.getInternalFlag() & IF.USEEXIT;
+				if (!usedExit && actor.isInExtendedParty()) return 0;
+			}
+			return 1;
+		},
+		0,
+	],
 ];

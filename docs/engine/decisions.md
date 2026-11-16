@@ -3183,3 +3183,13 @@ via the ["","gt","lt"] suffix map, matching the existing GT/LT idiom). Note: the
 coverage audit understates triggers because GT/LT variants are generated programmatically. Real-data
 flake cleared on re-run. Triggers.cpp portPercent 73 → 74. Full suite (3195) + real-data + lint + web
 green.
+
+## 2026-11-16 — round 848: transcription push — Triggers object-event/group batch (+4)
+
+Added +4 unchecked trigger handlers to StatTriggerLinks.js: Summoned (Triggers.cpp:4888–4894) —
+getScriptableFromObject then matchTrigger(TRIGGER.summoned=0x97, globalID); Reset (4898–4905) —
+matchTrigger(TRIGGER.reset=0x55, trap globalID); InMyGroup (4088–4104) — sender actor + resolveActor,
+IE_SPECIFIC equality; Vacant (3606–3622) — ST_AREA only, iterate getActorCount(true)/getActor(i,true),
+return 0 if any non-USEEXIT extended-party member remains, else 1. Fixed a latent bug: ST_AREA was
+not in the ScriptableType destructure (Vacant would have compared against undefined); added it.
+Triggers.cpp portPercent 74 → 75. Full suite (3195) + real-data + lint + web green.
