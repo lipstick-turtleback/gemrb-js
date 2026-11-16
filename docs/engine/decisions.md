@@ -2607,3 +2607,11 @@ SC.RANGE_CHECK | SC.INSTANT combinations; ReallyForceSpellDead omits AF_ALIVE so
 may cast. Flags matched to the upstream actionnames table. Ordered shortest-prefix-first
 (forcespell / reallyforcespell families). Coverage 436/628 = 69%. Occurrence-count dup check +
 prefix audit clean. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 795: transcription push — polymorph family (+3)
+
+Transcribed +3 unchecked handlers (Actions.cpp:6143–6180): Polymorph (setBase IE_ANIMATION_ID
+int0), PolymorphCopy (polymorphCopyCore target→sender), PolymorphCopyBase (copies only the
+target's IE_ANIMATION_ID base). Occurrence-count dup check + prefix audit clean (polymorph
+before polymorphcopy before polymorphcopybase). Coverage 439/628 = 70%. Full suite (3195) +
+real-data + lint + web green.

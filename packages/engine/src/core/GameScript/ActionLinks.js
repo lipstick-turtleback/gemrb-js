@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 69% (partial) / 91% (partial)
+// Readiness: 70% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5537,5 +5537,38 @@ export const actionLinksBatch = [
 		"reallyforcespellres",
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	// Polymorph (Actions.cpp:6143–6150) — unverified, mechanically translated:
+	[
+		"polymorph",
+		(sender, action) => {
+			const act = asActor(sender);
+			if (act) act.setBase(IE.IE_ANIMATION_ID, action.int0Parameter);
+		},
+		0,
+	],
+	// PolymorphCopy (Actions.cpp:6152–6165) — unverified, mechanically translated:
+	[
+		"polymorphcopy",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			polymorphCopyCore(target, actor);
+		},
+		0,
+	],
+	// PolymorphCopyBase (Actions.cpp:6167–6180) — copies only animation ID; unverified, mechanically translated:
+	[
+		"polymorphcopybase",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			act.setBase(IE.IE_ANIMATION_ID, actor.getBase(IE.IE_ANIMATION_ID));
+		},
+		0,
 	],
 ];
