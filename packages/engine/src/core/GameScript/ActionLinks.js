@@ -7816,4 +7816,41 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// MoveContainerContents (Actions.cpp:5964–5998) — unverified, mechanically translated:
+	[
+		"movecontainercontents",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			let map1 = sender.getCurrentArea();
+			let map2 = map1;
+			let con1;
+			let con2;
+			// container names may carry area prefixes, eg "BD0120*Imoen_import_eq"
+			let parts = (action.string0Parameter ?? "").split("*");
+			if (parts.length > 1) {
+				map1 = game.getMap(parts[0], false);
+				if (!map1) return;
+				con1 = parts[1];
+			} else {
+				con1 = action.variable0;
+			}
+			parts = (action.string1Parameter ?? "").split("*");
+			if (parts.length > 1) {
+				map2 = game.getMap(parts[0], false);
+				if (!map2) return;
+				con2 = parts[1];
+			} else {
+				con2 = action.variable1;
+			}
+			const cont1 = map1?.getTileMap()?.getContainer(con1);
+			const cont2 = map2?.getTileMap()?.getContainer(con2);
+			if (!cont1 || !cont2) return;
+			let i = cont1.inventory.getSlotCount();
+			while (i--) {
+				const item = cont1.removeItem(i, 0);
+				if (item) cont2.addItem(item);
+			}
+		},
+		0,
+	],
 ];

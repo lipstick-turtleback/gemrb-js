@@ -3055,3 +3055,11 @@ TriggerActivation made the AR0602 startup real-data test execute it, and getScri
 null-tileMap guard to getActorObject (Matching.js) — a map without a loaded tilemap has no
 doors/containers/triggers. Real-data green again. Registration audit clean. Coverage 614/628 = 98%.
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 837: transcription push — MoveContainerContents (+1)
+
+Transcribed +1 unchecked handler: MoveContainerContents (Actions.cpp:5964–5998) — container names
+may carry area prefixes ("BD0120*Imoen_import_eq"), split on '*', getMap(prefix) else current area,
+con = variable0/variable1 when no prefix; getContainer both, transfer every slot via
+removeItem(i,0)/addItem. Registration audit clean. Coverage 615/628 = 98%. Full suite (3195) +
+real-data + lint + web green.
