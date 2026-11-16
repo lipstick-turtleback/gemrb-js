@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 73% (partial) / 53% (partial)
+// Readiness: 74% (partial) / 53% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1981,4 +1981,63 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
+	// AnimState (Triggers.cpp:3250–3259) — unverified, mechanically translated:
+	[
+		"animstate",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			return actor.getStance() === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// AreaFlag (Triggers.cpp:2956–2963) — unverified, mechanically translated:
+	[
+		"areaflag",
+		(sender, trigger) => {
+			const map = sender.getCurrentArea();
+			if (!map) return 1;
+			return (map.AreaFlags & trigger.int0Parameter) > 0 ? 1 : 0;
+		},
+		0,
+	],
+	// Frame (Triggers.cpp:3891–3907) — area animation frame in [int0,int1]; unverified, mechanically translated:
+	[
+		"frame",
+		(sender, trigger) => {
+			// to avoid a crash
+			if (!trigger.objectParameter) return 0;
+			const anim = sender.getCurrentArea()?.getAnimation?.(trigger.objectParameter.objectNameVar);
+			if (!anim) return 0;
+			const frame = anim.frame;
+			return frame >= trigger.int0Parameter && frame <= trigger.int1Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// OnScreen (Triggers.cpp:3717–3725) — unverified, mechanically translated:
+	[
+		"onscreen",
+		(sender, trigger, runtime) => {
+			const vp = runtime.gameControl?.getViewport?.();
+			if (vp && vp.pointInside(sender.Pos)) return 1;
+			return 0;
+		},
+		0,
+	],
+	// CalendarDay/GT/LT (Triggers.cpp:4237–4265) — unverified, mechanically translated:
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "gt" ? (a, b) => a > b : suffix === "lt" ? (a, b) => a < b : (a, b) => a === b;
+		return [
+			`calendarday${suffix}`,
+			(sender, trigger, runtime) => {
+				const game = runtime.matching.game;
+				const daySize = game?.time?.day_size ?? 24 * 3600;
+				const day =
+					runtime.calendar?.getCalendarDay(Math.trunc(gameTime(sender, runtime) / daySize)) ?? 0;
+				return cmp(day, trigger.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
 ];

@@ -3171,3 +3171,15 @@ non-infinite supply → decrement AmountInStock or removeItem + saveStore; GetIt
 bag-slot search: getSlotItem + getItem + checkItemType(SLOT.BAG) + freeItem, then storeGetItemCore on
 the bag (store name == item resref). GSUtils.cpp portPercent 50 → 53. Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 847: transcription push — Triggers simple batch (+7)
+
+Moved to Triggers.cpp (73% done). Added +7 unchecked trigger handlers to StatTriggerLinks.js:
+AnimState (Triggers.cpp:3250–3259) — resolveActor getStance == int0; AreaFlag (2956–2963) — no map →
+1, else map.AreaFlags & int0; Frame (3891–3907) — objectParameter guard, getAnimation(objectNameVar)
+.frame in [int0,int1]; OnScreen (3717–3725) — gameControl.getViewport().pointInside(sender.Pos);
+CalendarDay/GT/LT (4237–4265) — calendar.getCalendarDay(gameTime/day_size) compare int0 (generated
+via the ["","gt","lt"] suffix map, matching the existing GT/LT idiom). Note: the literal-string
+coverage audit understates triggers because GT/LT variants are generated programmatically. Real-data
+flake cleared on re-run. Triggers.cpp portPercent 73 → 74. Full suite (3195) + real-data + lint + web
+green.
