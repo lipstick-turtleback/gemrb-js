@@ -855,3 +855,27 @@ WeaponInfo. The engine function is ready for the faithful combat swap.
 Also scoping this round: UpdateActorConfig/InitActorTables are large config loaders
 already largely covered by the service-injection pattern; PermanentStatChangeFeedback
 is PST-specific (personalized TNO/companion strrefs). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 871: AdjustEnchantment + WeaponSlotMatchesHand wired
+
+Ported the enchantment-adjustment combat pair and activated it in the engine damage
+path, marked unverified per the mechanical-copy-only directive:
+
+- WeaponSlotMatchesHand (Actor.cpp:9537–9550): effect weapon-slot filter vs the
+  hitting hand (0 = current weapon by SourceRef, 1 = main, 2 = off, 3 = all).
+- AdjustEnchantment (Actor.cpp:9552–9615): EnchantmentVsCreatureType overrides the
+  weapon's enchantment for matching creatures (match_ids + item-type + hand filter);
+  EnchantmentBonus then adds for matching weapon flags — the 12-case magical/silver/
+  two-handed/cursed/cold-iron (+negations) switch, same list as fx_immune_to_weapon.
+- modifyWeaponDamage (Actor.cpp:9617) now calls adjustEnchantment directly, replacing
+  the unwired adjustEnchantment service seam (same pattern as the r868 clab wiring).
+  The engine damage path now applies enchantment-vs-creature adjustments.
+
+Import-cycle note (dig-once): this added Actor.js → EffectQueue.js (matchIds), while
+EffectQueue.js already imports DamageFlags from Actor.js. The cycle is safe:
+DamageFlags is referenced only inside EffectQueue methods (runtime), and matchIds is
+a hoisted function declaration — no module-init TDZ access. Verified by loading Actor
+and the full suite. Sanity-checked via modifyWeaponDamage with a weaponImmunity
+sentinel: base enchantment, +2 magical bonus, creature-type override, off-hand-only
+filter both hands, and non-magical filter on a magical weapon. Totals: unit
+3171/3240/0.

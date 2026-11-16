@@ -26,10 +26,11 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST } from "../Effect.js";
+import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { ITEM_AT } from "../Item.js";
+import { IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE } from "../ie_types.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
@@ -373,6 +374,91 @@ function applyClabInternal(actor, clab, level, remove, diff) {
 			applyClabEntry(actor, res, remove);
 		}
 	}
+}
+
+/**
+ * WeaponSlotMatchesHand (Actor.cpp:9537–9550) — does an effect's weapon-slot filter
+ * match the hitting hand: 0 = current weapon (by SourceRef), 1 = main hand,
+ * 2 = off-hand, 3 = all weapons. Unverified, mechanically translated.
+ */
+function weaponSlotMatchesHand(slot, wi, fx, leftOrRight) {
+	if (slot === 0 && fx.SourceRef === wi.item?.Name) return true; // current weapon
+	if (slot === 1 && !leftOrRight) return true; // main hand weapon (or its ammo)
+	if (slot === 2 && leftOrRight) return true; // off-hand weapon
+	if (slot === 3) return true; // both weapons == all weapons
+	return false;
+}
+
+/**
+ * AdjustEnchantment (Actor.cpp:9552–9615) — the weapon's effective enchantment
+ * against a target: EnchantmentVsCreatureType overrides it for matching creatures,
+ * then EnchantmentBonus adds to it for matching weapon flags (magical/silver/
+ * two-handed/cursed/cold-iron and their negations). Unverified, mechanically
+ * translated.
+ */
+function adjustEnchantment(wielder, target, wi) {
+	let enchantment = wi.enchantment;
+	let fx = wielder.fxqueue.hasEffect({ name: "EnchantmentVsCreatureType", opcode: -1 });
+	if (
+		fx &&
+		matchIds(target, fx.Parameter2, fx.Parameter1) &&
+		(!fx.Parameter4 || fx.Parameter4 === wi.item?.ItemType) &&
+		weaponSlotMatchesHand(fx.Parameter3, wi, fx, wielder.usedLeftHand)
+	) {
+		enchantment = fx.IsVariable;
+	}
+	fx = wielder.fxqueue.hasEffect({ name: "EnchantmentBonus", opcode: -1 });
+	if (
+		fx &&
+		(!fx.Parameter4 || fx.Parameter4 === wi.item?.ItemType) &&
+		weaponSlotMatchesHand(fx.IsVariable, wi, fx, wielder.usedLeftHand)
+	) {
+		// the same list as fx_immune_to_weapon, but just goes up to 11
+		const flags = wi.item?.Flags ?? 0;
+		let match;
+		switch (fx.Parameter2) {
+			case 0: // enchantment level
+				match = wi.enchantment <= fx.Parameter1;
+				break;
+			case 1: // all magical weapons
+				match = flags & IE_ITEM.MAGICAL;
+				break;
+			case 2: // all non-magical weapons
+				match = !(flags & IE_ITEM.MAGICAL);
+				break;
+			case 3: // all silver weapons
+				match = flags & IE_ITEM.SILVER;
+				break;
+			case 4: // all non-silver weapons
+				match = !(flags & IE_ITEM.SILVER);
+				break;
+			case 5: // all non-magical non-silver weapons
+				match = !(flags & (IE_ITEM.MAGICAL | IE_ITEM.SILVER));
+				break;
+			case 6: // all twohanded
+				match = flags & IE_ITEM.TWO_HANDED;
+				break;
+			case 7: // all not twohanded
+				match = !(flags & IE_ITEM.TWO_HANDED);
+				break;
+			case 8: // all cursed
+				match = flags & IE_ITEM.CURSED;
+				break;
+			case 9: // all non-cursed
+				match = !(flags & IE_ITEM.CURSED);
+				break;
+			case 10: // all cold-iron
+				match = flags & IE_ITEM.COLD_IRON;
+				break;
+			case 11: // all non cold-iron
+				match = !(flags & IE_ITEM.COLD_IRON);
+				break;
+			default:
+				match = false;
+		}
+		if (match) enchantment += fx.Parameter1;
+	}
+	return enchantment;
 }
 
 export class Actor extends Movable {
@@ -5430,8 +5516,9 @@ export class Actor extends Movable {
 		let dmg = damage;
 		let crit = critical;
 		// calculate weapon based damage bonuses (strength bonus, dexterity bonus, backstab)
-		const adjustedEnchantment =
-			this.services.adjustEnchantment?.(this, target, wi) ?? wi.enchantment;
+		// ModifyWeaponDamage (Actor.cpp:9617) calls AdjustEnchantment directly (the
+		// former unwired adjustEnchantment seam)
+		const adjustedEnchantment = adjustEnchantment(this, target, wi);
 		const weaponImmunity = target.fxqueue.weaponImmunity?.(adjustedEnchantment, wi.itemflags);
 		const multiplier = this.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER];
 		let extraDamage = 0; // damage unaffected by the critical multiplier
