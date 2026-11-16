@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 90% (partial) / 91% (partial)
+// Readiness: 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,6 +18,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
+import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
 import { ScreenFlags } from "../GUI/GameControl.js";
@@ -37,6 +38,7 @@ import {
 	randomOrientation,
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 import { LR, MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import {
@@ -4919,6 +4921,81 @@ export const actionLinksBatch = [
 				const map = scr.getCurrentArea();
 				map?.addItemToLocation(sender.Pos, item);
 			}
+		},
+		0,
+	],
+	// Plunder (Actions.cpp:4595–4627) — loot a dead actor; unverified, mechanically translated:
+	[
+		"plunder",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action);
+			if (!tar || tar === sender) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const scr = asActor(tar);
+			if (scr && !(scr.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
+				sender.releaseCurrentAction(); // can plunder only dead actors
+				return;
+			}
+			if (personalDistance(sender, tar) > (runtime.maxOperatingDistance ?? 40)) {
+				moveNearerToPoint(
+					sender,
+					tar.Pos,
+					runtime.maxOperatingDistance ?? 40,
+					0 /* MNT.None */,
+					runtime,
+				);
+				return;
+			}
+			while (moveItemCore(tar, sender, "", 0, 0, 0, runtime) !== 0 /* MIC.NoItem */) {}
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// SetTextColor (Actions.cpp:3757–3763) — float text colors; unverified, mechanically translated:
+	[
+		"settextcolor",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const c = Color.fromABGR(action.int0Parameter);
+			gameData?.modifyColor(GUIColors.FLOAT_TXT_ACTOR, c);
+			gameData?.modifyColor(GUIColors.FLOAT_TXT_INFO, c);
+			gameData?.modifyColor(GUIColors.FLOAT_TXT_OTHER, c);
+		},
+		0,
+	],
+	// MoveInventory → transferinventory (Actions.cpp:4629–4645) — unverified, mechanically translated:
+	[
+		"transferinventory",
+		(sender, action, runtime) => {
+			const src = runtime.matching.getScriptableFromObject(sender, action);
+			if (src?.Type !== ST_ACTOR) return;
+			const tar = runtime.matching.getScriptableFromObject2(sender, action);
+			if (!tar || src === tar) return; // don't move to self (infinite loop)
+			while (moveItemCore(src, tar, "", 0, 0, 0, runtime) !== 0 /* MIC.NoItem */) {}
+		},
+		0,
+	],
+	// SetMazeEasier (Actions.cpp:5878–5884) — pst; unverified, mechanically translated:
+	[
+		"setmazeeasier",
+		(sender, action, runtime) => {
+			const value = runtime.variables.checkVariable(sender, "MAZEDIFFICULTY", "GLOBAL") ?? 0;
+			if (value > 0) runtime.variables.setVariable(sender, "MAZEDIFFICULTY", value - 1, "GLOBAL");
+		},
+		0,
+	],
+	// SetMazeHarder (Actions.cpp:5886–5892) — pst; unverified, mechanically translated:
+	[
+		"setmazeharder",
+		(sender, action, runtime) => {
+			const value = runtime.variables.checkVariable(sender, "MAZEDIFFICULTY", "GLOBAL") ?? 0;
+			if (value < 2) runtime.variables.setVariable(sender, "MAZEDIFFICULTY", value + 1, "GLOBAL");
 		},
 		0,
 	],

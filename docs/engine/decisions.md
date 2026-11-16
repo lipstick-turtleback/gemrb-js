@@ -2509,3 +2509,12 @@ moveItemCore until MIC.NoItem), TakeItemReplace (findItem+removeItem string1 UND
 createItemCore resref0 -1 charges, addSlotItem same slot with drop-at-feet fallback).
 Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 89→90 (~388/511).
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 784: transcription push — plunder/text-color/inventory/maze batch (+5)
+
+Transcribed +5 unchecked handlers: Plunder (dead-actor guard, approach via moveNearerToPoint,
+drain moveItemCore), SetTextColor (Color.fromABGR → gameData.modifyColor GUIColors.FLOAT_TXT_
+ACTOR/INFO/OTHER), MoveInventory registered as transferinventory (src≠tar drain moveItemCore),
+SetMazeEasier / SetMazeHarder (MAZEDIFFICULTY global clamp 0..2). Occurrence-count dup check +
+prefix audit clean. Actions.cpp portPercent 90→91 (~393/511). Full suite (3195) + real-data +
+lint + web green.
