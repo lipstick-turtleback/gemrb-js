@@ -132,6 +132,36 @@ export class CREItem {
 	}
 }
 
+/**
+ * SanitizeCharges (Interface.cpp:3260–3292) — set charge counters for
+ * non-rechargeable items whose charge is zero, and for items not using charges;
+ * skipped entirely in library mode. Unverified, mechanically translated.
+ */
+function sanitizeCharges(item, itm, useAsLibrary) {
+	if (useAsLibrary) return;
+	for (let i = 0; i < item.Usages.length; i++) {
+		const h = itm.getExtHeader(i);
+		// skip empty/regular-melee extended headers (bg1 scrl2k / hamm03)
+		if (!h?.features.length || h.AttackType !== ITEM_AT.MAGIC) {
+			item.Usages[i] = 0;
+			continue;
+		}
+		if (item.Usages[i] !== 0 && h.Charges === 0) {
+			item.Usages[i] = 1;
+			continue;
+		}
+		// ignore rechargeable items depleted for today (bg1 clck08)
+		const usedUp = itm.useCharge(item.Usages, i, false);
+		if (usedUp === CHG.NONE || usedUp === CHG.DAY) {
+			continue;
+		}
+		if (item.Usages[i] === 0 && !(h.RechargeFlags & IE_ITEM_RECHARGE.RECHARGE)) {
+			// HACK: the original (bg2) allows for 0-charged gems
+			item.Usages[i] = Math.max(1, h.Charges);
+		}
+	}
+}
+
 // ===========================================================================
 // Inventory class — core storage/query/weight/add/remove/merge slice
 // (round 316, wave 1). The equip/weapon-animation methods (EquipItem,
@@ -145,7 +175,7 @@ import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
-import { IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
+import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -292,7 +322,9 @@ export class Inventory {
 	svc() {
 		return {
 			getItem: () => null,
+			freeItem: () => {},
 			hasFeature: () => false,
+			useAsLibrary: false,
 			querySlotType: () => SLOT.ANY,
 			querySlotEffects: () => 0,
 			storeCountItems: () => 0,
@@ -307,6 +339,60 @@ export class Inventory {
 			querySlot: (slot) => slot, // inventory index → real equip slot
 			...this.services,
 		};
+	}
+
+	/**
+	 * SanitizeItem (Interface.cpp:3298–3356) — make a CREItem's attributes valid:
+	 * reset the stacked/equipped bits, convert the IWD undroppable→magical bit,
+	 * copy the item's flags into the slot flags (<<8), sanitize charges or mark
+	 * stacks, flag destructibility, and auto-identify low-lore items. Not all
+	 * flags are updated here (e.g. unmovable container items are set later).
+	 * Lives on Inventory (which owns CREItem/IE_INV_ITEM) rather than GameData to
+	 * avoid a GameData→Inventory→GSUtils→Scriptable import cycle.
+	 * Unverified, mechanically translated.
+	 */
+	sanitizeItem(item) {
+		const { getItem, freeItem, hasFeature, useAsLibrary } = this.svc();
+		item.Flags &= ~(IE_INV_ITEM.STACKED | IE_INV_ITEM.EQUIPPED);
+		// converting IWD items' magic flag
+		if (item.Flags & IE_INV_ITEM.UNDROPPABLE && hasFeature(GFFlags.MAGICBIT)) {
+			item.Flags |= IE_INV_ITEM.MAGICAL;
+			item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
+		}
+		if (hasFeature(GFFlags.NO_UNDROPPABLE)) {
+			item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
+		}
+		const itm = getItem(item.ItemResRef, true);
+		if (!itm) return;
+		if (itm.Flags & IE_ITEM.NO_DISPEL) item.Flags |= IE_INV_ITEM.NO_DISPEL;
+		if (itm.Flags & IE_ITEM.NOT_OFFHAND) item.Flags |= IE_INV_ITEM.NOT_OFFHAND;
+		if (itm.Flags & IE_ITEM.ADAMANTINE) item.Flags |= IE_INV_ITEM.ADAMANTINE;
+		item.MaxStackAmount = itm.MaxStackAmount;
+		if (itm.MaxStackAmount) {
+			item.Flags |= IE_INV_ITEM.STACKED;
+			if (item.Usages[0] === 0) item.Usages[0] = 1;
+		} else {
+			sanitizeCharges(item, itm, useAsLibrary);
+		}
+		// simply adding the item flags to the slot
+		if (hasFeature(GFFlags.MAGICBIT)) {
+			item.Flags |= (itm.Flags & ~IE_ITEM.MAGICAL) << 8; // handled above
+		} else {
+			item.Flags |= itm.Flags << 8;
+		}
+		// some slot flags might be affected by the item flags
+		if (!(item.Flags & IE_INV_ITEM.CRITICAL)) {
+			item.Flags |= IE_INV_ITEM.DESTRUCTIBLE;
+		}
+		// pst has no stolen flag, but "steel" in its place
+		if (item.Flags & IE_INV_ITEM.STOLEN2 && !hasFeature(GFFlags.PST_STATE_FLAGS)) {
+			item.Flags |= IE_INV_ITEM.STOLEN;
+		}
+		// auto identify basic items
+		if (!itm.LoreToID) {
+			item.Flags |= IE_INV_ITEM.IDENTIFIED;
+		}
+		freeItem(itm, item.ItemResRef, false);
 	}
 
 	setInventoryType(arg) {

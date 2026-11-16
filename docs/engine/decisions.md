@@ -3411,3 +3411,37 @@ feedback path, GetRumour (needs the DialogMgr importer), ReadItem/SanitizeItem/
 ResolveRandomItem, pause/autopause. No new tests (deferred); the only lint change
 was avoiding a parameter assignment in ResolveStatBonus. Totals: unit
 3171/3240/0 (3240 with GRB_TEST_DATA).
+
+## 2026-11-16 — round 861: SanitizeItem/SanitizeCharges (Inventory.js)
+
+Ported the item-sanitization half of the Interface.cpp random-treasure chain,
+marked unverified per the mechanical-copy-only directive:
+
+- SanitizeItem (Interface.cpp:3298–3356): reset the stacked/equipped bits,
+  convert the IWD undroppable→magical bit (MAGICBIT), strip undroppable
+  (NO_UNDROPPABLE), copy NO_DISPEL/NOT_OFFHAND/ADAMANTINE from the Item, set
+  MaxStackAmount and mark stacks (Usages[0] floor 1) else SanitizeCharges, OR the
+  item flags into the slot flags (<<8, minus MAGICAL under MAGICBIT), flag
+  DESTRUCTIBLE unless CRITICAL, map STOLEN2→STOLEN outside PST_STATE_FLAGS, and
+  auto-identify when LoreToID is 0.
+- SanitizeCharges (Interface.cpp:3260–3292): per-usage charge normalization for
+  magic extended headers — clear non-magic/empty headers, floor non-zero charges
+  on 0-charge headers to 1, skip CHG.NONE/CHG_DAY depletion, and restore
+  max(1, Charges) on depleted non-rechargeable items. Skipped in library mode.
+
+These fill the `sanitizeItem` seam that createItemCore (GSUtils.js) already
+calls. Sanity-checked headlessly: stacking, charge restoration, MAGICBIT
+conversion, flag propagation, and the missing-item early return.
+
+Import-cycle lesson (dig-once): the first attempt placed SanitizeItem in
+GameData.js (the usual Interface-helper home) and imported IE_INV_ITEM from
+Inventory.js. That pulled Inventory→GSUtils→Scriptable into GameData's module
+init and tripped a TDZ cycle — `Cannot access 'Scriptable' before initialization`
+at Selectable.js:19 (Selectable extends Scriptable at class-definition time) —
+breaking walk-step/worldmap tests. GameData.js must stay a leaf w.r.t. the
+Scriptable chain. The port therefore lives in Inventory.js, which already owns
+CREItem and IE_INV_ITEM and imports Item.js; only CHG plus freeItem/useAsLibrary
+svc defaults were added there. The random-resolution half (ReadItemTable /
+ReadRandomItems / ResolveRandomItem / UpgradeRandomItem — the `resolveRandomItem`
+seam) is deferred to a later round; it needs RtRows/GoldResRef state, Roll, and
+the randitem.2da loader. Totals: unit 3171/3240/0 (3240 with GRB_TEST_DATA).
