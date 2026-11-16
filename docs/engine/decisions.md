@@ -721,3 +721,32 @@ code, nothing to port. The r863 name-census matched commented lines; the pending
 queue and EffectQueue note are corrected. Also noted while scoping: Inventory.
 InvalidSlot is just an error-log helper and Action::MakeAction is `new Action`,
 so those P1 items are trivial. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 866: save-file extension classification + ResolveStringRef
+
+Continued the census P1 list with clean, self-contained leaves, all marked
+unverified per the mechanical-copy-only directive:
+
+- SavedExtension (Interface.cpp:3052–3067) + ProtectedExtension (3069–3081) into
+  GameData.js: save priority by extension (2 = .are/.sto/.wmp/.blb, 1 =
+  .tot/.toh, 0 otherwise) and the .exe/.dll/.so never-save guard. Case-insensitive
+  suffix match from the first '.'. Sanity-checked (priority bands, case fold,
+  multi-dot suffixes, no-extension).
+- ResolveStringRef (DisplayMessage.cpp:37–40) into DisplayMessage.js: the
+  GetString-with-RESOLVE_TAGS wrapper.
+
+Census corrections (dig-once), continuing the r865 theme that the name-census
+over-reports gaps:
+
+- Game.DreamTint/NightTint/DuskTint are static const Color objects
+  (Game.cpp:2193–2195), already ported as DREAM_TINT/NIGHT_TINT/DUSK_TINT and
+  consumed by the ported getGlobalTint (Game.js:946). The census matched the
+  CamelCase const names against the underscore JS names — not a gap.
+- Interface.GetDeathVarFormat is a config-member getter whose logic is already
+  inlined in Actor.js (IWD2_DEATHVARFORMAT ? "_DEAD{}" : "SPRITE_IS_DEAD{}").
+
+Scoped but deferred: Actor.ApplyClab_internal/ApplyClabEntry (the applyClabInternal
+seam is unwired, so kit application is currently a no-op — high value, but the
+port needs the by-resource RemoveAllEffects timing default, the IE_SPL_SONG
+spell-type quirk, and an int RemoveSpell overload for the IWD2 RA_ branch; deferred
+to avoid a risky half-port). Totals: unit 3171/3240/0.

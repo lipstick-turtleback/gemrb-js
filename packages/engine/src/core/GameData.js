@@ -300,6 +300,33 @@ export class GameData {
 	}
 
 	/**
+	 * SavedExtension (Interface.cpp:3052–3067) — the save priority of a file by its
+	 * extension: 2 = save (.are/.sto/.wmp/.blb), 1 = save last (.tot/.toh),
+	 * 0 = don't save. Case-insensitive match of the suffix from the first '.'
+	 * (saved_extensions / saved_extensions_last, Interface.cpp:3044–3045).
+	 * Unverified, mechanically translated.
+	 */
+	savedExtension(filename) {
+		const pos = filename.indexOf(".");
+		if (pos === -1) return 0;
+		const ext = filename.slice(pos).toLowerCase();
+		if ([".are", ".sto", ".wmp", ".blb"].includes(ext)) return 2;
+		if ([".tot", ".toh"].includes(ext)) return 1;
+		return 0;
+	}
+
+	/**
+	 * ProtectedExtension (Interface.cpp:3069–3081) — true for executables/libraries
+	 * (.exe/.dll/.so) that must not be saved (protected_extensions,
+	 * Interface.cpp:3066). Unverified, mechanically translated.
+	 */
+	protectedExtension(filename) {
+		const pos = filename.indexOf(".");
+		if (pos === -1) return false;
+		return [".exe", ".dll", ".so"].includes(filename.slice(pos).toLowerCase());
+	}
+
+	/**
 	 * ReadItemTable (Interface.cpp:3158–3183) — load one random-treasure 2DA into
 	 * RtRows. Row names (or Prefix+NN) key a list of the row's cell resrefs; the
 	 * WeightOdds flag is set when the list length is odd and the first column

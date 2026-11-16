@@ -165,6 +165,12 @@ export class DisplayMessage {
 		return this.SRefs.get(idx, speaker);
 	}
 
+	/** ResolveStringRef (DisplayMessage.cpp:37–40) — GetString with RESOLVE_TAGS.
+	 * Unverified, mechanically translated. */
+	resolveStringRef(stridx) {
+		return this.services.getString?.(stridx, STRING_FLAGS.RESOLVE_TAGS) ?? "";
+	}
+
 	/** HasStringReference (DisplayMessage.cpp:124–127). */
 	hasStringReference(idx) {
 		return this.SRefs.get(idx, null) !== STRREF_INVALID;
