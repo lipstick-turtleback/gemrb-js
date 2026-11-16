@@ -23,6 +23,7 @@ import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
+import { isStar } from "../../core/ie_types.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
@@ -935,6 +936,80 @@ function fx_rapid_shot(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_arterial_strike (IWDOpcodes.cpp:455) — IWD2 modal ArterialStrike feat
+ * (sets the backstab spell). Unverified, mechanically translated. */
+function fx_arterial_strike(_owner, target, fx, ctx) {
+	// arterial strike doesn't work for npcs?
+	if (!target.hasFeat(Feat.ArterialStrike)) return FX_RESULT.NOT_APPLIED;
+	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
+	if (target.PCStats.ExtraSettings[ModalFeat.ARTERIAL]) {
+		if (target.setSpellState(OpcodeParams.SS_ARTERIAL)) {
+			undepleteSourceInnate(target, fx);
+			return FX_RESULT.NOT_APPLIED; // don't apply it twice
+		}
+		if (fx.FirstApply) {
+			if (!fx.Resource) fx.Resource = "ARTSTR";
+			// disable mutually exclusive feats
+			target.PCStats.ExtraSettings[ModalFeat.HAMSTRING] = 0;
+			ctx.displayConstantStringNameString(
+				HCStrings.UsingFeat,
+				GUIColors.WHITE,
+				HCStrings.Arterial,
+				target,
+			);
+			undepleteSourceInnate(target, fx);
+		}
+		if (isStar(target.BackstabResRef)) target.BackstabResRef = fx.Resource;
+		return FX_RESULT.APPLIED;
+	}
+	// stop arterial
+	ctx.displayConstantStringNameString(
+		HCStrings.StoppedFeat,
+		GUIColors.WHITE,
+		HCStrings.Arterial,
+		target,
+	);
+	undepleteSourceInnate(target, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_hamstring (IWDOpcodes.cpp:456) — IWD2 modal HamString feat (sets the
+ * backstab spell). Unverified, mechanically translated. */
+function fx_hamstring(_owner, target, fx, ctx) {
+	// hamstring doesn't work for npcs?
+	if (!target.hasFeat(Feat.Hamstring)) return FX_RESULT.NOT_APPLIED;
+	if (!target.PCStats) return FX_RESULT.NOT_APPLIED;
+	if (target.PCStats.ExtraSettings[ModalFeat.HAMSTRING]) {
+		if (target.setSpellState(OpcodeParams.SS_HAMSTRING)) {
+			undepleteSourceInnate(target, fx);
+			return FX_RESULT.NOT_APPLIED; // don't apply it twice
+		}
+		if (fx.FirstApply) {
+			if (!fx.Resource) fx.Resource = "HAMSTR";
+			// disable mutually exclusive feats
+			target.PCStats.ExtraSettings[ModalFeat.ARTERIAL] = 0;
+			ctx.displayConstantStringNameString(
+				HCStrings.UsingFeat,
+				GUIColors.WHITE,
+				HCStrings.Hamstring,
+				target,
+			);
+			undepleteSourceInnate(target, fx);
+		}
+		if (isStar(target.BackstabResRef)) target.BackstabResRef = fx.Resource;
+		return FX_RESULT.APPLIED;
+	}
+	// stop hamstring
+	ctx.displayConstantStringNameString(
+		HCStrings.StoppedFeat,
+		GUIColors.WHITE,
+		HCStrings.Hamstring,
+		target,
+	);
+	undepleteSourceInnate(target, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1019,6 +1094,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ArmorOfFaith", wrap(fx_armor_of_faith), 0, 0x403),
 		makeEffectDesc("PowerAttack", wrap(fx_power_attack), 0, 0x453),
 		makeEffectDesc("Expertise", wrap(fx_expertise), 0, 0x454),
+		makeEffectDesc("ArterialStrike", wrap(fx_arterial_strike), 0, 0x455),
+		makeEffectDesc("HamString", wrap(fx_hamstring), 0, 0x456),
 		makeEffectDesc("RapidShot", wrap(fx_rapid_shot), 0, 0x457),
 	];
 }

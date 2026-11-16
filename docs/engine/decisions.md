@@ -988,3 +988,14 @@ Net: the clean, self-contained, BG2-relevant engine-core surface is essentially
 complete; what remains is the IWD2 infra-dependent tail and the larger subsystems
 (config init, combat attack-resolution swap, SetupColors palette infra). Totals:
 unit 3171/3240/0.
+
+## 2026-11-16 — round 876: IWD2 ArterialStrike/HamString modal feats
+
+Ported fx_arterial_strike / fx_hamstring (IWDOpcodes.cpp:455/456), registered
+ArterialStrike/HamString (0x455/0x456), marked unverified. Like the r875 modal feats
+they gate on hasFeat + ExtraSettings[ModalFeat], set SS_ARTERIAL/SS_HAMSTRING, and
+disable the mutually exclusive feat; additionally they default fx.Resource to
+ARTSTR/HAMSTR when empty and set target.BackstabResRef to it when that is a star
+(the backstab-delivery spell). Sanity-checked apply/stop/no-feat/resource-default/
+backstab-set/keep-existing/mutual-exclusion. All five IWD2 modal feats are now ported
+(PowerAttack/Expertise/ArterialStrike/HamString/RapidShot). Totals: unit 3171/3240/0.
