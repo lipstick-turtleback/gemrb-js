@@ -365,6 +365,8 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/itm.js",
+			"notes": " r908 boot wiring: ITMImporter.js was an 8-line stub; added importItem(parsed)->engine Item (header + ITMExtHeader ability mapping, MaxStackAmount 1->0 hack ITMImporter.cpp:171), wired into boot.js loadItem. Byte decode stays in core parseItm. Ability/equipping Effect[] + unread header fields (usability/min-abilities/lore) pending. Verified vs demo SW1H01.",
+			"round": 908,
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.h": {

@@ -9,6 +9,8 @@ import {
 	createGameDataServices,
 	createResourceCache,
 } from "../src/boot.js";
+import { Item } from "../src/core/Item.js";
+import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 
@@ -59,6 +61,46 @@ test("BOOT_TABLES is a non-empty critical-path list", () => {
 	assert.ok(BOOT_TABLES.includes("mastarea"));
 });
 
+test("importItem maps parsed ITM onto an engine Item (stack 1->0 hack)", () => {
+	const parsed = {
+		longNameStrRef: 100,
+		identifiedNameStrRef: 101,
+		flags: 0x40,
+		itemType: 20,
+		price: 25,
+		stackAmount: 1,
+		inventoryIcon: "ISW1H01",
+		groundIcon: "GSW1H01",
+		weight: 10,
+		descUnidentified: 200,
+		descIdentified: 201,
+		enchantment: 2,
+		extHeadersOffset: 0x72,
+		featuresOffset: 0x100,
+		equippingOffset: 0,
+		equippingCount: 0,
+		extHeaders: [
+			{
+				attackType: 1,
+				useIcon: "ISW1H01",
+				target: 1,
+				range: 1,
+				speed: 5,
+				diceSides: 8,
+				diceThrown: 1,
+				damageType: 3,
+			},
+		],
+	};
+	const it = importItem(parsed);
+	assert.ok(it instanceof Item);
+	assert.equal(it.ItemName, 100);
+	assert.equal(it.MaxStackAmount, 0, "stackAmount 1 maps to 0 (ITMImporter.cpp:171)");
+	assert.equal(it.extHeaders.length, 1);
+	assert.equal(it.extHeaders[0].DiceSides, 8);
+	assert.equal(importItem(null), null);
+});
+
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
@@ -77,4 +119,9 @@ test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	assert.ok(eng.gameData.loadTable("classes").getRowCount() > 0, "classes loaded");
 	assert.ok(eng.game, "Game constructed");
 	assert.ok(eng.platform, "platform proxies carried");
+	// Item importer: a real ITM becomes an engine Item with ability headers.
+	await eng.cache.prefetchItem("SW1H01");
+	const sword = eng.gameData.getItem("SW1H01");
+	assert.ok(sword instanceof Item, "getItem returns an engine Item");
+	assert.ok(sword.extHeaders.length > 0, "item ability headers imported");
 });

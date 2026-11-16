@@ -22,6 +22,7 @@ import {
 } from "@grb/core";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 
@@ -55,7 +56,7 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		let entry = null;
 		try {
 			const bytes = await scheduler.getBytes(upper(ref), extToType(ext));
-			if (bytes) entry = parser(bytes);
+			if (bytes) entry = parser(bytes, upper(ref));
 		} catch (err) {
 			logger.warning("Boot", "{} {} could not be loaded: {}", ext, ref, err?.message ?? err);
 		}
@@ -63,19 +64,21 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		return entry;
 	}
 
+	const objParser = (fn) => (bytes, name) => fn({ bytes, name });
+
 	return {
 		scheduler,
 		prefetchTable,
 		peekTable: (ref) => tables.get(upper(ref)) ?? null,
-		prefetchItem: (ref) => prefetchParsed(ref, "itm", parseItm),
+		prefetchItem: (ref) => prefetchParsed(ref, "itm", objParser(parseItm)),
 		peekItem: (ref) => parsed.get(`itm:${upper(ref)}`) ?? null,
-		prefetchSpell: (ref) => prefetchParsed(ref, "spl", parseSpl),
+		prefetchSpell: (ref) => prefetchParsed(ref, "spl", objParser(parseSpl)),
 		peekSpell: (ref) => parsed.get(`spl:${upper(ref)}`) ?? null,
-		prefetchStore: (ref) => prefetchParsed(ref, "sto", parseSto),
+		prefetchStore: (ref) => prefetchParsed(ref, "sto", objParser(parseSto)),
 		peekStore: (ref) => parsed.get(`sto:${upper(ref)}`) ?? null,
-		prefetchEffect: (ref) => prefetchParsed(ref, "eff", parseEff),
+		prefetchEffect: (ref) => prefetchParsed(ref, "eff", (bytes, name) => parseEff(bytes, name)),
 		peekEffect: (ref) => parsed.get(`eff:${upper(ref)}`) ?? null,
-		prefetchCreature: (ref) => prefetchParsed(ref, "cre", parseCre),
+		prefetchCreature: (ref) => prefetchParsed(ref, "cre", objParser(parseCre)),
 		peekCreature: (ref) => parsed.get(`cre:${upper(ref)}`) ?? null,
 		/** Pre-fetch many tables at once (boot critical path). */
 		async prefetchTables(refs) {
@@ -85,15 +88,15 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 }
 
 /**
- * The injected GameData services, reading synchronously from the cache. The item /
- * spell / store / effect loaders currently return the parsed resource objects; building
- * full engine-class instances (Item/Spell/Store with methods) from them is the next
- * wiring step. loadCreature returns null until the CRE→Actor importer is wired.
+ * The injected GameData services, reading synchronously from the cache. loadItem builds
+ * an engine Item via importItem; spell / store / effect loaders currently return the
+ * parsed resource objects (engine-class importers are the next wiring step). loadCreature
+ * returns the parsed CRE until the CRE→Actor importer is wired.
  */
 export function createGameDataServices(cache, opts = {}) {
 	return {
 		loadTable: (ref) => cache.peekTable(ref),
-		loadItem: (ref) => cache.peekItem(ref),
+		loadItem: (ref) => importItem(cache.peekItem(ref)),
 		loadSpell: (ref) => cache.peekSpell(ref),
 		loadStore: (ref) => cache.peekStore(ref),
 		loadEffect: (ref) => cache.peekEffect(ref),

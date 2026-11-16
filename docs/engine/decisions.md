@@ -237,3 +237,17 @@ classes 22, itemtype/slottype 39; Game + GameData construct. Pinned by boot.test
 - 1 real-disc). Item/spell/store loaders currently return parsed objects; building full
   engine-class instances + the CRE→Actor importer, then Game/Map boot and rendering, are the
   next wiring steps. Totals: unit 3175/3245/0 (3245 with GRB_TEST_DATA).
+
+## 2026-11-16 — boot wiring: Item importer (parsed ITM → engine Item)
+
+Fixed the boot resource-cache parser invocation (core parsers take `{bytes,name}`;
+parseEff takes `(bytes,name)`). ITMImporter.js was an 8-line stub despite the ledger's
+"ported" mark — added `importItem(parsed)` building a faithful engine `Item` +
+`ITMExtHeader` ability headers (ITMImporter.cpp GetItem/GetExtHeader field order, incl.
+the MaxStackAmount 1→0 non-stack hack :171), wired into boot.js `loadItem`. The byte
+decode stays in core parseItm; ability/equipping `Effect[]` and the header fields parseItm
+does not read (usability bitmask, min abilities, lore, desc icon) keep defaults until the
+full decode is wired. Verified vs the demo disc: SW1H01 → engine Item (strref 6646, type
+20, price 25, weight 10, 1 ability, icon ISW1H01). Pinned by boot.test.js (mock + real).
+Next boot-critical importer: CRE→Actor (spawn the party), then Spell/Store. Totals: unit
+3176/3246/0 (3246 with GRB_TEST_DATA).
