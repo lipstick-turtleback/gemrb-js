@@ -2699,3 +2699,16 @@ ClickLButtonPoint / ClickRButtonObject / ClickRButtonPoint + DoubleClick variant
 (repeats=2 for double-clicks). NOTE: the upstream actionnames table maps the RButton names to
 the LButton handlers, kept faithfully. Occurrence-count dup check + prefix audit clean.
 Coverage 466/628 = 74%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 805: transcription push — NIDSpecial synonyms (+9) & cross-array prefix-shadow fix
+
+Transcribed +9 unchecked handlers: the NIDSpecial3–8,10–12 internal-hack synonyms from the
+actionnames table — nidspecial3=attackAction, nidspecial4=ProtectObject, nidspecial5=UseItem
+(via a new lookupActionHandler helper), nidspecial6/7=spellCore (DEPLETE vs not),
+nidspecial8=spellPointCore, nidspecial10/11/12=NoAction. **Caught & fixed a cross-array
+prefix-shadow:** nidspecial1 (DialogLinks) is a prefix of nidspecial10/11/12, and ActionLinks
+precedes DialogLinks in the combined order, so findLink("nidspecial1") matched nidspecial10
+(startsWith) and broke the player-self-dialogue unit test. Moved nidspecial10/11/12 into
+DialogLinks immediately after nidspecial1. Lesson reinforced: the prefix-order audit must span
+ALL link arrays, not just within ActionLinks. Coverage 475/628 = 76%. Full suite (3195) +
+real-data + lint + web green.

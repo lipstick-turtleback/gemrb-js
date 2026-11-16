@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 74% (partial) / 91% (partial)
+// Readiness: 76% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -80,6 +80,7 @@ import {
 	ACF_PRECOMPILED,
 	AF_ALIVE,
 	AF_BLOCKING,
+	AF_DIRECT,
 	AF_INSTANT,
 	AF_IWD2_OVERRIDE,
 	DSF,
@@ -1105,6 +1106,11 @@ function clickCore(sender, me, speed, runtime) {
 	gc?.onMouseDown(me, 0);
 	gc?.onMouseUp(me, 0);
 	sender.releaseCurrentAction();
+}
+
+/** Look up a registered action handler by name (for NIDSpecial synonyms). */
+function lookupActionHandler(name) {
+	return actionLinksBatch.find(([n]) => n === name)?.[1];
 }
 
 export const actionLinksBatch = [
@@ -6092,4 +6098,32 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
+	// NIDSpecial3–12 (GameScript.cpp table) — internal hacks aliasing existing handlers; unverified, mechanically translated:
+	["nidspecial3", (s, a, r) => attackAction(s, a, r), AF_BLOCKING | AF_DIRECT | AF_ALIVE],
+	[
+		"nidspecial4",
+		(s, a, r) => lookupActionHandler("protectobject")?.(s, a, r),
+		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
+	],
+	[
+		"nidspecial5",
+		(s, a, r) => lookupActionHandler("useitem")?.(s, a, r),
+		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
+	],
+	[
+		"nidspecial6",
+		(s, a, r) => spellCore(s, a, SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, r),
+		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
+	],
+	[
+		"nidspecial7",
+		(s, a, r) => spellCore(s, a, SC.NO_DEAD | SC.RANGE_CHECK | SC.AURA_CHECK, r),
+		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
+	],
+	[
+		"nidspecial8",
+		(s, a, r) => spellPointCore(s, a, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// nidspecial10/11/12 (NoAction) live in DialogLinks after nidspecial1 to avoid prefix-shadow
 ];

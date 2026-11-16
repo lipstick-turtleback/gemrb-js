@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: BCS dialog initiation and dialog-state queries.
-// Readiness: 74% (partial) / 73% (partial)
+// Readiness: 76% (partial) / 73% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -286,6 +286,11 @@ export const dialogActionLinks = [
 		begin(BD.INTERRUPT | BD.TARGET | BD.TALKCOUNT | BD.CHECKDIST),
 		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
 	], // Actions.cpp:2236
+	// NIDSpecial10/11/12 → NoAction (GameScript.cpp table); after nidspecial1 so the
+	// shorter name is not prefix-shadowed by findLink's startsWith match. Unverified, mechanically translated:
+	["nidspecial10", () => {}, 0],
+	["nidspecial11", () => {}, 0],
+	["nidspecial12", () => {}, 0],
 	["playerdialog", player, blocking],
 	["playerdialogue", player, blocking],
 	[
