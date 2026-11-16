@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 67% (partial) / 91% (partial)
+// Readiness: 69% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5455,5 +5455,87 @@ export const actionLinksBatch = [
 			actor.reinitQuickSlots();
 		},
 		0,
+	],
+	// ForceSpell family (Actions.cpp:2719–2764) — Res variants are synonyms; unverified, mechanically translated:
+	[
+		"forcespell",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	[
+		"forcespellpoint",
+		(s, a, r) => spellPointCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	[
+		"forcespellpointrange",
+		(s, a, r) => spellPointCore(s, a, SC.NOINTERRUPT | SC.RANGE_CHECK, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"forcespellpointrangeres",
+		(s, a, r) => spellPointCore(s, a, SC.NOINTERRUPT | SC.RANGE_CHECK, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"forcespellpointres",
+		(s, a, r) => spellPointCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	[
+		"forcespellrange",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.RANGE_CHECK, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"forcespellrangeres",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.RANGE_CHECK, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"forcespellres",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	[
+		"forcespellresnofeedback",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	[
+		"reallyforcespell",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	// ReallyForceSpellDead: no AF_ALIVE so dead Sender may cast
+	[
+		"reallyforcespelldead",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING,
+	],
+	[
+		"reallyforcespelldeadres",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING,
+	],
+	[
+		"reallyforcespelllevel",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"reallyforcespellpoint",
+		(s, a, r) => spellPointCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"reallyforcespellpointres",
+		(s, a, r) => spellPointCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"reallyforcespellres",
+		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
 ];

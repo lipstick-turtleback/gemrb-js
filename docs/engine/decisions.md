@@ -2596,3 +2596,14 @@ portPercent to honest action-name coverage:** registered ∩ actionnames-table =
 (UseItem/UseItemPoint/UseItemSlot/UseContainer, forcespell/reallyforcespell family, polymorph
 family, click/doubleclick, nidspecial, ChangeAnimation, TextScreen, save/load) plus synonyms.
 Occurrence-count dup check + prefix audit clean. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 794: transcription push — ForceSpell/ReallyForceSpell family (+16)
+
+Transcribed +16 unchecked handlers (Actions.cpp:2719–2764): ForceSpell / ForceSpellRange /
+ForceSpellPoint / ForceSpellPointRange and their Res synonyms, ForceSpellResNoFeedback,
+ReallyForceSpell / ReallyForceSpellPoint / ReallyForceSpellDead (+Res, +Level synonyms) — all
+delegating to the existing spellCore/spellPointCore with SC.NOINTERRUPT | SC.SETLEVEL |
+SC.RANGE_CHECK | SC.INSTANT combinations; ReallyForceSpellDead omits AF_ALIVE so a dead Sender
+may cast. Flags matched to the upstream actionnames table. Ordered shortest-prefix-first
+(forcespell / reallyforcespell families). Coverage 436/628 = 69%. Occurrence-count dup check +
+prefix audit clean. Full suite (3195) + real-data + lint + web green.
