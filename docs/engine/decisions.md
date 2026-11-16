@@ -2569,3 +2569,11 @@ Transcribed +2 unchecked handlers: MoveToOffset (sender.Pos + pointParameter, wa
 clearPath fallback), SetItemFlags (actor/container inventory, findItem resref0, changeItemFlag
 int0 with int1?OR:NAND). Occurrence-count dup check + prefix audit clean. Actions.cpp
 portPercent 96→97 (~410/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 791: transcription push — unlock-scroll/wait/rain/timer batch (+4)
+
+Transcribed +4 unchecked handlers: UnlockScroll (setScreenFlags CenterOnActor + AlwaysCenter
+NAND), SmallWaitRandom (CurrentActionState random countdown), StartRainNow (startRainOrSnow
+WB_RAIN|WB_RARELIGHTNING), StartRandomTimer (core.Roll + startTimer). Occurrence-count dup check +
+prefix audit clean. Actions.cpp portPercent 97→98 (~414/511). Full suite (3195) + real-data +
+lint + web green.

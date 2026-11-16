@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 97% (partial) / 91% (partial)
+// Readiness: 98% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5298,6 +5298,52 @@ export const actionLinksBatch = [
 			if (slot === -1) return;
 			const op = action.int1Parameter ? BitOp.OR : BitOp.NAND;
 			myinv.changeItemFlag(slot, action.int0Parameter, op);
+		},
+		0,
+	],
+	// UnlockScroll (Actions.cpp:2035–2042) — unverified, mechanically translated:
+	[
+		"unlockscroll",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc) {
+				gc.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.NAND);
+				gc.setScreenFlags(ScreenFlags.AlwaysCenter, BitOp.NAND);
+			}
+		},
+		0,
+	],
+	// SmallWaitRandom (Actions.cpp:1124–1141) — unverified, mechanically translated:
+	[
+		"smallwaitrandom",
+		(sender, action, runtime) => {
+			if (!sender.CurrentActionState) {
+				let random = action.int1Parameter - action.int0Parameter;
+				if (random < 1) random = 1;
+				sender.CurrentActionState = runtime.rand(0, random - 1) + action.int0Parameter;
+			} else {
+				sender.CurrentActionState--;
+			}
+			if (!sender.CurrentActionState) sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// StartRainNow (Actions.cpp:5910–5913) — unverified, mechanically translated:
+	[
+		"startrainnow",
+		(sender, action, runtime) => {
+			runtime.matching.game?.startRainOrSnow(false, 1 | 0x40 /* WB_RAIN | WB_RARELIGHTNING */);
+		},
+		0,
+	],
+	// StartRandomTimer (Actions.cpp:132–136) — unverified, mechanically translated:
+	[
+		"startrandomtimer",
+		(sender, action, runtime) => {
+			const value =
+				runtime.roll?.(1, action.int2Parameter - action.int1Parameter, action.int2Parameter - 1) ??
+				0;
+			sender.startTimer(action.int0Parameter, value);
 		},
 		0,
 	],
