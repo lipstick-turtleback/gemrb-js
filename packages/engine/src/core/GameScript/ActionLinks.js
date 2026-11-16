@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 75% (partial) / 91% (partial)
+// Readiness: 76% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3930,6 +3930,66 @@ export const actionLinksBatch = [
 			const charm = actor.fxqueue.svc().resolveEffect({ name: "State:Charmed", opcode: -1 });
 			actor.fxqueue.removeAllEffects(charm);
 			actor.setBase(IE.IE_EA, IE.EA_ENEMY);
+		},
+		0,
+	],
+	// MoveToSavedLocation (Actions.cpp:1341–1355) — unverified, mechanically translated:
+	[
+		"movetosavedlocation",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = runtime.variables.checkPointVariable(sender, action.string0Parameter);
+			actor.setPosition(p, true);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// ReturnToSavedLocation (Actions.cpp:1360–1384) — iwd2 stats variant; unverified, mechanically translated:
+	[
+		"returntosavedlocation",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			if (p.x === 0 && p.y === 0) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!actor.inMove() || actor.Destination.x !== p.x || actor.Destination.y !== p.y) {
+				actor.walkTo(p, 0);
+			}
+			if (!actor.inMove()) {
+				actor.clearPath();
+				sender.releaseCurrentAction();
+			}
+		},
+		0,
+	],
+	// FaceSavedLocation (Actions.cpp:1838–1853) — unverified, mechanically translated:
+	[
+		"facesavedlocation",
+		(sender, action, runtime) => {
+			const target = runtime.matching.getScriptableFromObject(sender, action);
+			const actor = asActor(target);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const p = runtime.variables.checkPointVariable(target, action.string0Parameter);
+			actor.setOrientationFromPoints(actor.Pos, p, false);
+			actor.setWait(1);
+			sender.releaseCurrentAction();
 		},
 		0,
 	],

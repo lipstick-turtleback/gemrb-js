@@ -2403,3 +2403,11 @@ Transcribed +2 unchecked handlers: SaveObjectLocation (setPointVariable of targe
 (removeAllEffects State:Charmed + setBase IE_EA=EA_ENEMY). AddGlobals / Ally / GlobalSubGlobal
 already registered (skipped). Occurrence-count dup check + prefix audit clean. Actions.cpp
 portPercent 74→75 (~341/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 772: transcription push — saved-location family (+3)
+
+Transcribed +3 unchecked handlers: MoveToSavedLocation (checkPointVariable + setPosition jump),
+ReturnToSavedLocation (IE_SAVEDXPOS/YPOS base stats, zero-guard, walkTo + clearPath fallback),
+FaceSavedLocation (checkPointVariable + setOrientationFromPoints + setWait). Occurrence-count dup
+check + prefix audit clean. Actions.cpp portPercent 75→76 (~344/511). Full suite (3195) +
+real-data + lint + web green.
