@@ -5902,4 +5902,48 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
+	// UseItemPoint (Actions.cpp:6923–6970) — unverified, mechanically translated:
+	[
+		"useitempoint",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			let Slot;
+			let header;
+			let flags;
+			if (action.resref0Parameter) {
+				Slot = act.inventory.findItem(action.resref0Parameter, 0);
+				header = action.int0Parameter; // this IS in the original game code (ability)
+				flags = action.int1Parameter;
+			} else {
+				Slot = action.int0Parameter;
+				header = action.int1Parameter; // not in the original game code
+				flags = action.int2Parameter;
+			}
+			if (Slot === -1) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const r = resolveItemName(act, Slot, gameData);
+			if (!r.ok) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const angle = angleFromPoints(sender.Pos, action.pointParameter);
+			const dist = getItemDistance(r.itemres, header, angle, runtime);
+			if (personalDistance(action.pointParameter, sender) > dist) {
+				moveNearerToPoint(sender, action.pointParameter, dist, 0 /* MNT.None */, runtime);
+				return;
+			}
+			// only one use per round; skip for our internal attack projectile
+			if (!((flags & 16) /* UI_NOAURA */) && act.auraPolluted()) return;
+			sender.releaseCurrentAction();
+			act.useItemPoint(Slot, header, action.pointParameter, flags);
+		},
+		AF_BLOCKING,
+	],
 ];

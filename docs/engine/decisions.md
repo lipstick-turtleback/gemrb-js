@@ -2680,3 +2680,11 @@ isInvisibleTo target-see guard (targetunreachable trigger + NoSeeNoCast), getExt
 vs living-target inactive/removed checks, GetItemDistance + moveNearerTo approach, UI_NOAURA=16
 aura-pollution check, act.useItem(Slot, header, tar, flags). Occurrence-count dup check + prefix
 audit clean. Coverage 457/628 = 73%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 803: transcription push — UseItemPoint (+1)
+
+Transcribed +1 unchecked handler: UseItemPoint (Actions.cpp:6923–6970) — resref-or-slot signature
+split, findItem + resolveItemName, GetItemDistance + moveNearerToPoint approach to the point,
+UI_NOAURA aura-pollution check, act.useItemPoint(Slot, header, pointParameter, flags).
+Occurrence-count dup check + prefix audit clean (useitem before useitempoint). Coverage
+458/628 = 73%. Full suite (3195) + real-data + lint + web green.
