@@ -1285,6 +1285,19 @@ function fx_energy_drain(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_executioner_eyes (IWDOpcodes.cpp) — IWD2 Executioner's Eyes: +4 critical-hit
+ * bonus and +4 to hit. Unverified, mechanically translated. */
+function fx_executioner_eyes(_owner, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_EXECUTIONER)) return FX_RESULT.APPLIED;
+	STAT_ADD(target, IE.IE_CRITICALHITBONUS, 4);
+	target.ToHit.HandleFxBonus(4, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.EXECUTIONER);
+		target.setGradient(8);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1387,5 +1400,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ResilientSphere", wrap(fx_resilient_sphere), 0, 0x414),
 		makeEffectDesc("ProtectionFromElements", wrap(fx_protection_from_elements), 0, 0x423),
 		makeEffectDesc("EnergyDrain", wrap(fx_energy_drain), 0, 0x431),
+		makeEffectDesc("ExecutionerEyes", wrap(fx_executioner_eyes), 0, 0x427),
 	];
 }

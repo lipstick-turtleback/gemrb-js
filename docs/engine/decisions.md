@@ -1065,3 +1065,12 @@ first apply, +level drain, −param1 to all saves, −5 max HP per level). Regis
 ResilientSphere/ProtectionFromElements/EnergyDrain (0x414/0x423/0x431). Sanity-checked
 the helpless state, resist deltas, and the energy-drain first-apply/not-first-apply/
 zero-param branches. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 883: IWD2 Executioner's Eyes
+
+Ported fx_executioner_eyes (+4 critical-hit bonus and +4 to hit, enhanced icon/gradient),
+registered ExecutionerEyes (0x427), marked unverified. Sanity-checked the bonuses and
+the already-set branch. Census correction: fx_suppress_hp / SuppressHP was ALREADY
+ported — a duplicate declaration was caught at load and removed (reinforces the r878
+lesson: check existing registrations before porting each IWD2 candidate). Totals:
+unit 3171/3240/0.
