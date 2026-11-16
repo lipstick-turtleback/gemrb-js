@@ -309,3 +309,26 @@ demo disc: **all 9 AR0601 actors decode sprites** (MEPAIR01→MIMPG1 37×51, etc
 decode path in boot.test.js (real-disc). The area now shows real creatures, not markers.
 Next: input→game-control (select/move), the tick/present loop, then archive apps/web.
 Totals: unit 3178/3249/0 (3249 with GRB_TEST_DATA).
+
+## 2026-11-16 — playable: click-to-move works (CRE→speed→pathfind→DoStep)
+
+Wired the full movement chain so a creature actually walks to a clicked point. Dug the
+GemRB laws (all cited): the CRE importer now calls **InitStatsOnLoad** (CREImporter.cpp:929
+→ Actor.cpp:6177), whose **SetAnimationID** derives the movement rate (Actor.cpp:403–428:
+fallback 9 → `moverate.2da` per-animID override → WALK-cycle frame count) and then
+**SetSpeed** (walkScale = 1500/rate for BG2). To make that run: boot provides a
+**createCharAnimations** factory (CharAnimations.cpp ctor back-to-front avatar-row scan,
+core avatar rows → engine AvatarStruct), the **selection-circle colors + EA ladder**
+(RGBAColor.h:95–106, MAX_CIRCLE_SIZE=3 Interface.h:194) for SetCircleSize, and the
+**creature inventory** created on the CRE path (Actor.cpp:267–270 value member;
+ReadInventory CREImporter.cpp:1090 sizes 38+1 slots for V1_0) so SetupFist works. Vendored
+**moverate.2da** for classic bg2 (Actor.cpp:410–418). Set **stepTime=566** (Interface.cpp:1558
+gemrb.ini resources/StepTime, the DoStep per-step denominator Movable.cpp:499). The tick
+loop must call **Game.updateScripts** (Scriptable.update bumps the Ticks counter DoStep
+reads, Movable.cpp:329) — not Map.updateScripts alone. Host: searchmap composed before
+getMap (Map.tileProps), initActors, click→pc.walkTo, 15Hz game.updateScripts+advanceTime
+loop redraws cached sprites. Verified headless: AR0601 actor walks (975,814)→(1128,810)
+reaching its destination; pinned in boot.test.js. Inventory stays an injectable seam
+(`this.inventory ?? services.inventory`) — creating it in the Actor ctor broke 3 encumbrance
+tests, so it is created in importCreature instead. Next: proper party/GAM load, selection +
+GameControl input, then archive apps/web. Totals: unit 3178/3249/0 (3249 with GRB_TEST_DATA).

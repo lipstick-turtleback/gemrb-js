@@ -225,15 +225,7 @@ test("bootEngine loads a real area with actors (AR0601)", {
 		config: { gamePath: GAME },
 		logger: quiet,
 	});
-	await eng.cache.prefetchArea("AR0601");
-	const map = eng.game.getMap("AR0601");
-	assert.ok(map instanceof AreaMap, "getMap returns an AreaMap");
-	assert.equal(map.actors.length, 9, "AR0601 has 9 ARE-placed actors");
-	assert.ok(
-		map.actors.every((a) => a instanceof Actor),
-		"all are engine Actors",
-	);
-	// Render path: the area floor composes to an RGBA canvas the video proxy can blit.
+	// Area floor + searchmap first (the host composes before getMap so the Map gets tileProps).
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0601", logger: quiet });
 	assert.ok(area.canvas.width > 0 && area.canvas.height > 0, "floor canvas has dimensions");
 	assert.equal(
@@ -241,6 +233,17 @@ test("bootEngine loads a real area with actors (AR0601)", {
 		area.canvas.width * area.canvas.height * 4,
 		"floor is a full RGBA buffer",
 	);
+	eng.cache.setSearchmap("AR0601", area.searchmap);
+	await eng.cache.prefetchArea("AR0601");
+	const map = eng.game.getMap("AR0601");
+	map.initActors();
+	assert.ok(map instanceof AreaMap, "getMap returns an AreaMap");
+	assert.equal(map.actors.length, 9, "AR0601 has 9 ARE-placed actors");
+	assert.ok(
+		map.actors.every((a) => a instanceof Actor),
+		"all are engine Actors",
+	);
+	assert.ok(map.tileProps, "searchmap wired into the Map for pathfinding");
 	// Actor BAM sprite decode path (the host draws these via the video proxy).
 	const actor = map.actors[0];
 	const body = await resolveActorBody(eng.scheduler, {
@@ -258,4 +261,21 @@ test("bootEngine loads a real area with actors (AR0601)", {
 	const pal = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
 	const d = bam.decodeFrame(fb.cycle.firstFrame, pal);
 	assert.equal(d.rgba.length, d.w * d.h * 4, "sprite frame decodes to RGBA");
+
+	// Movement: the CRE importer derives walkScale (InitStatsOnLoad -> SetAnimationID),
+	// and Game.updateScripts (Ticks++ -> Map.DoStep) walks the actor to its destination.
+	assert.ok(actor.walkScale > 0, "CRE import derived a nonzero walk speed");
+	actor.InParty = true;
+	const start = { x: actor.Pos.x, y: actor.Pos.y };
+	actor.walkTo({ x: start.x + 150, y: start.y });
+	for (let i = 0; i < 120; i++) {
+		eng.game.updateScripts();
+		eng.game.advanceTime(1);
+	}
+	assert.ok(actor.Pos.x !== start.x || actor.Pos.y !== start.y, "actor moved after walkTo + ticks");
+	assert.ok(
+		Math.abs(actor.Pos.x - actor.Destination.x) <= 2 &&
+			Math.abs(actor.Pos.y - actor.Destination.y) <= 2,
+		"actor reached its walk destination",
+	);
 });

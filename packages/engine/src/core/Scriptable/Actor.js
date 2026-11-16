@@ -497,6 +497,9 @@ export class Actor extends Movable {
 		super(ScriptableType.ST_ACTOR, services);
 		// default the forced-action AI to the faithful OverrideActions port
 		this.services.overrideActions ??= (actor) => actor.overrideActions();
+		// The creature inventory is created by the CRE importer (ReadInventory,
+		// CREImporter.cpp:1090); until then `this.inventory ?? this.services.inventory`
+		// is the engine's injectable seam (Actor.cpp:267–270 value member in GemRB).
 		this.BaseStats = new Array(MAX_STATS).fill(0);
 		this.Modified = new Array(MAX_STATS).fill(0);
 		this.PrevStats = null;

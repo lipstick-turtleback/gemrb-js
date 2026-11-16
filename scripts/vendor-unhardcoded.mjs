@@ -27,11 +27,12 @@ const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 // Optional third element = allowlist of files to vendor from that dir.
 // The classic-BG2 dir is mounted by GemRB when GameType is "bg2"
 // (Interface.cpp:328-401 uses config.GameType); its itemtype.2da is the
-// item→slot matrix for classic BG2 (Interface.cpp:2676-2700) and ships in
-// no game data, so we vendor just that file for now.
+// item→slot matrix for classic BG2 (Interface.cpp:2676-2700) and moverate.2da
+// the per-animation movement rates (Actor.cpp:410-418) — both ship in no game
+// data, so we vendor them (plus wildmag/modal) for the boot path.
 const DIRS = [
 	["bg2ee", "UNHARDCODED_BG2EE"],
-	["bg2", "UNHARDCODED_BG2", ["itemtype.2da", "wildmag.2da", "modal.2da"]],
+	["bg2", "UNHARDCODED_BG2", ["itemtype.2da", "wildmag.2da", "modal.2da", "moverate.2da"]],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 

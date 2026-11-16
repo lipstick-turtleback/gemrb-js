@@ -14,6 +14,7 @@
 // and the CRE effect block are wired in later boot steps; position comes from the ARE
 // entity (Game::LoadArea), not the CRE.
 
+import { Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { IE } from "../../includes/ie_stats.js";
 
@@ -60,7 +61,18 @@ export function importCreature(parsed, services = {}) {
 	actor.XP = parsed.xp;
 	actor.Gold = parsed.gold;
 
-	// Mirror base -> modified so getStat reads work before the first refresh.
-	for (let i = 0; i < base.length; i++) actor.Modified[i] = base[i];
+	// The creature inventory (Actor.cpp:267–270 value member) is created here on the CRE
+	// import path, then ReadInventory (CREImporter.cpp:1090) sizes the slot array before
+	// InitStatsOnLoad: BG2/BG1 CRE V1_0 uses inventorySize 38 (CREImporter.cpp:898), +1 for
+	// the fist slot. parseCre only accepts V1_0, so the count is fixed; item reads land later.
+	actor.inventory = new Inventory(services);
+	actor.inventory.setInventoryType(ieInventoryType.CREATURE);
+	actor.inventory.setOwner(actor);
+	actor.inventory.setSlotCount(38 + 1);
+
+	// InitStatsOnLoad (CREImporter.cpp:929 -> Actor.cpp:6177): SetAnimationID derives the
+	// movement rate + walkScale, sets the spawn stance, builds derived stats and mirrors
+	// base -> modified. Needs createCharAnimations + gameData services (boot wiring).
+	actor.initStatsOnLoad();
 	return actor;
 }

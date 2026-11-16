@@ -10,6 +10,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
+	avatarTablesFromUnhardcoded,
 	createGameSources,
 	extToType,
 	mainLogger,
@@ -22,8 +23,18 @@ import {
 	parseSpl,
 	parseSto,
 } from "@grb/core";
+import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import {
+	ColorCyan,
+	ColorGreen,
+	ColorMagenta,
+	ColorRed,
+	ColorWhite,
+	ColorYellow,
+} from "./core/RGBAColor.js";
+import { IE } from "./includes/ie_stats.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
@@ -39,6 +50,7 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 	const tables = new Map();
 	const parsed = new Map(); // `${type}:${REF}` -> parsed object | null
 	const areas = new Map(); // REF -> { name, header, entities } | null
+	const searchmaps = new Map(); // REF -> parsed searchmap | null (host-supplied)
 	const type2da = extToType("2da");
 
 	async function prefetchTable(ref) {
@@ -95,12 +107,34 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		return record;
 	}
 
+	// avatars/stances/bloodclr ladder (CharAnimations.cpp:58 LoadTable("avatars")):
+	// game overrides via the scheduler, else GemRB's vendored unhardcoded tables.
+	let avatarRows = null;
+	async function prefetchAvatarTables() {
+		if (avatarRows) return avatarRows;
+		const texts = {};
+		for (const [prop, ref] of [
+			["avatarsText", "AVATARS"],
+			["stancesText", "STANCES"],
+			["bloodclrText", "BLOODCLR"],
+		]) {
+			const text = await scheduler.getText(ref, type2da).catch(() => null);
+			if (text) texts[prop] = text;
+		}
+		avatarRows = avatarTablesFromUnhardcoded(texts);
+		return avatarRows;
+	}
+
 	return {
 		scheduler,
 		prefetchTable,
 		peekTable: (ref) => tables.get(upper(ref)) ?? null,
+		prefetchAvatarTables,
+		peekAvatarRows: () => avatarRows ?? [],
 		prefetchArea,
 		peekArea: (ref) => areas.get(upper(ref)) ?? null,
+		setSearchmap: (ref, sm) => searchmaps.set(upper(ref), sm ?? null),
+		peekSearchmap: (ref) => searchmaps.get(upper(ref)) ?? null,
 		prefetchItem: (ref) => prefetchParsed(ref, "itm", objParser(parseItm)),
 		peekItem: (ref) => parsed.get(`itm:${upper(ref)}`) ?? null,
 		prefetchSpell: (ref) => prefetchParsed(ref, "spl", objParser(parseSpl)),
@@ -131,7 +165,7 @@ export function createGameDataServices(cache, opts = {}) {
 		loadSpell: (ref) => cache.peekSpell(ref),
 		loadStore: (ref) => cache.peekStore(ref),
 		loadEffect: (ref) => cache.peekEffect(ref),
-		loadCreature: (ref) => importCreature(cache.peekCreature(ref)),
+		loadCreature: (ref) => importCreature(cache.peekCreature(ref), opts.actorServices ?? {}),
 		hasFeature: opts.hasFeature ?? (() => false),
 		getDictionaryValue: opts.getDictionaryValue ?? ((_name, def) => def),
 		getReputation: opts.getReputation ?? (() => 0),
@@ -169,7 +203,41 @@ export const BOOT_TABLES = [
 	"spells",
 	"mxsplbon",
 	"bonus",
+	"moverate",
 ];
+
+/**
+ * CharAnimations factory (CharAnimations.cpp ctor): scan the avatar table back-to-front
+ * for the last row with AnimID <= animID, then SetArmourLevel fixes ResRefBase. Core
+ * avatar rows map onto the engine AvatarStruct slice the accessor methods read.
+ */
+export function createCharAnimationsFactory(avatarRows) {
+	const table = avatarRows.map((row) => {
+		const s = new AvatarStruct();
+		s.AnimID = row.animId;
+		s.Prefixes = [...row.prefixes];
+		s.AnimationType = row.animType;
+		s.CircleSize = row.circleSize;
+		s.PaletteType = row.paletteType;
+		s.Size = row.size;
+		s.BloodColor = row.bloodColor;
+		s.StanceOverride = Array.from(row.stanceOverride);
+		return s;
+	});
+	return (animID, armorType = 0) => {
+		const anims = new CharAnimations({});
+		anims.AvatarTable = table;
+		let n = table.length;
+		while (n--) {
+			if (table[n].AnimID <= (animID & 0xffff)) {
+				anims.AvatarsRowNum = n;
+				anims.setArmourLevel(armorType);
+				return anims;
+			}
+		}
+		return anims; // no row: ResRefBase stays "" and SetAnimationID bails (GemRB parity)
+	};
+}
 
 /**
  * Assemble a bootable engine from injected platform services. Returns the resource
@@ -198,14 +266,54 @@ export async function bootEngine({
 	});
 	const cache = createResourceCache(scheduler, { logger });
 	await cache.prefetchTables(BOOT_TABLES);
+	await cache.prefetchAvatarTables();
 
-	const gameData = new GameData(createGameDataServices(cache, { hasFeature }));
 	const hf = hasFeature ?? (() => false);
+	// Actor services for the CRE importer: SetAnimationID needs createCharAnimations
+	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
+	const actorServices = {
+		hasFeature: hf,
+		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
+		gameData: null,
+		// SetCircleSize (Actor.cpp) selection-circle colors + EA ladder (RGBAColor.h:95–106).
+		colorMagenta: ColorMagenta,
+		colorYellow: ColorYellow,
+		colorWhite: ColorWhite,
+		colorGreen: ColorGreen,
+		colorRed: ColorRed,
+		colorCyan: ColorCyan,
+		maxCircleSize: 3, // MAX_CIRCLE_SIZE (Interface.h:194)
+		groundCircles: [], // circle BAMs are the host raster seam (null slots for now)
+		ea: {
+			PC: IE.EA_PC,
+			FAMILIAR: IE.EA_FAMILIAR,
+			ALLY: IE.EA_ALLY,
+			CONTROLLED: IE.EA_CONTROLLED,
+			CHARMED: IE.EA_CHARMED,
+			GOODBUTRED: IE.EA_GOODBUTRED,
+			GOODCUTOFF: IE.EA_GOODCUTOFF,
+			EVILCUTOFF: IE.EA_EVILCUTOFF,
+			EVILBUTGREEN: IE.EA_EVILBUTGREEN,
+			CHARMEDPC: IE.EA_CHARMEDPC,
+			ENEMY: IE.EA_ENEMY,
+		},
+	};
+	const gameData = new GameData(createGameDataServices(cache, { hasFeature, actorServices }));
+	actorServices.gameData = gameData;
+	// StepTime (Interface.cpp:1558, gemrb.ini "resources/StepTime", BG2 default 566) — the
+	// per-step time denominator DoStep uses to scale movement (Movable.cpp:499).
+	gameData.setStepTime(566);
 	// GetMap -> services.loadMap builds the engine Map from the pre-fetched ARE record.
 	const game = new Game({
 		gameData,
 		hasFeature: hf,
-		loadMap: (name) => importArea(cache.peekArea(name), { gameData, game, hasFeature: hf }),
+		loadMap: (name) =>
+			importArea(cache.peekArea(name), {
+				gameData,
+				game,
+				hasFeature: hf,
+				searchMap: cache.peekSearchmap(name),
+			}),
 	});
 
 	return {
