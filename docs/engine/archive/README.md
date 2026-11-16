@@ -11,3 +11,8 @@ decision log is [decisions.md](../decisions.md).
 - [Original demo-route and subsystem audit](../specs/feature-audit.md)
 - [Decision log through round 373](decisions-through-round-373.md)
 - [Decision log rounds 374–573](decisions-rounds-374-573.md)
+- [Decision log rounds 574–823](decisions-rounds-574-823.md)
+
+The living [decision log](../decisions.md) is append-only but is archived here
+once it grows past ~500–700 lines: older entries are relocated verbatim into
+`decisions-rounds-X-Y.md`, never edited (owner directive, round 864).

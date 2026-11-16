@@ -68,7 +68,9 @@ exists".)
    a design choice is made: update the ledger (`port-manifest.json` — file
    status, `pending` queue), append a dated entry to
    [`docs/engine/decisions.md`](docs/engine/decisions.md) (never rewrite history
-   there), and regenerate the report (`npm run port:report` →
+   there; it is append-only, but archive older entries verbatim into
+   [`docs/engine/archive/`](docs/engine/archive/README.md) once the log grows past
+   ~500–700 lines), and regenerate the report (`npm run port:report` →
    [`docs/engine/port-status.md`](docs/engine/port-status.md), the single
    source of truth for progress — never hand-edit it). Other docs link to the
    report; they do not carry their own status tables.
@@ -172,8 +174,8 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 | [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md) | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist          |
 | [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)         | player-facing BG2 rules in gameplay order, with port-coverage links                  |
 | [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port), indexed in overview.md         |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only history)                                  |
-| [`docs/engine/archive/`](docs/engine/archive/README.md)                    | historical plans/audits + decision log through round 373                             |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only; archived past ~500–700 lines)            |
+| [`docs/engine/archive/`](docs/engine/archive/README.md)                    | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)      |
 | [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                                |
 | `_blobs_/iesdp-master`                                                     | IESDP mirror (read-only, local only)                                                 |
 | [`port-manifest.json`](port-manifest.json)                                 | **single source of truth**: completeness ledger + behavioral entries + pending queue |
