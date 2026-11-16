@@ -6562,4 +6562,85 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// PickLock (Actions.cpp:2520–2569) — unverified, mechanically translated:
+	[
+		"picklock",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			let distance;
+			let p;
+			if (tar.Type === ST_DOOR) {
+				if (tar.isOpen()) {
+					// door is already open
+					sender.releaseCurrentAction();
+					return;
+				}
+				const r = tar.getClosestApproach(actor);
+				p = r.point;
+				distance = r.distance;
+			} else if (tar.Type === ST_CONTAINER) {
+				p = tar.Pos;
+				distance = personalDistance(p, actor);
+			} else {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const locked = tar.isLocked();
+			actor.setOrientation(actor.Pos, p, false);
+			const maxDist = runtime.maxOperatingDistance ?? 40;
+			if (distance <= maxDist) {
+				if (locked) tar.tryPickLock(actor);
+			} else {
+				moveNearerToPoint(sender, p, maxDist, 0 /* MNT.None */, runtime);
+				return;
+			}
+			sender.setWait(1);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
+	// PickUpItem (Actions.cpp:6361–6406) — from GUIScript with trivial changes; unverified, mechanically translated:
+	[
+		"pickupitem",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			const map = scr.getCurrentArea();
+			const c = map?.getPile(scr.Pos);
+			if (!c) return; // this shouldn't happen, but prepare for the worst
+			const Slot = c.inventory.findItem(action.resref0Parameter, 0);
+			if (Slot < 0) return;
+			const res = runtime.canMoveItem?.(c.inventory.getSlotItem(Slot));
+			if (!res) return; // cannot move
+			const item = c.removeItem(Slot, 0);
+			if (!item) return;
+			if (res !== -1) {
+				// it is gold and we got the party pool
+				if (scr.isInExtendedParty()) {
+					runtime.matching.game.partyGold += res;
+				} else {
+					scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) + res);
+				}
+				return;
+			}
+			let receiver = scr;
+			if (scr.getBase(IE.IE_EA) === IE.EA_FAMILIAR) {
+				receiver = runtime.matching.game.findPC(1);
+			}
+			const r = receiver.inventory.addSlotItem(item, SLOT_ONLYINVENTORY);
+			if (r !== ASI.SUCCESS) {
+				c.addItem(item); // putting it back
+			}
+		},
+		0,
+	],
 ];

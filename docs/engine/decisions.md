@@ -2816,3 +2816,13 @@ checkVariable(string0)), PlaySoundPoint (playSound seam with pointParameter, spa
 PlaySoundNotRanged (playSound seam, screen action). Occurrence-count dup check + prefix audit
 clean (playsequence before playsequenceglobal). Coverage 495/628 = 79%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 816: transcription push — PickLock/PickUpItem (+2)
+
+Transcribed +2 unchecked handlers: PickLock (Actions.cpp:2520–2569) — door (skip if open,
+getClosestApproach) vs container (Pos + personalDistance), setOrientation, within
+maxOperatingDistance → tryPickLock when locked else moveNearerToPoint, setWait 1; and PickUpItem
+(6361–6406, from GUIScript) — getPile at actor Pos, findItem, canMoveItem seam, removeItem; gold
+(res != -1) to partyGold when in extended party else IE_GOLD base; familiar receiver → findPC(1);
+addSlotItem(SLOT_ONLYINVENTORY), put back via addItem on non-success. Occurrence-count dup check +
+prefix audit clean. Coverage 497/628 = 79%. Full suite (3195) + real-data + lint + web green.
