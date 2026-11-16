@@ -13,8 +13,9 @@
 // Usage: node scripts/port-ledger.mjs [--dry]
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { loadManifest, saveManifest } from "./manifest-io.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
@@ -302,7 +303,7 @@ for (const root of roots) {
 // ---------------------------------------------------------------------------
 
 const manifest = existsSync(MANIFEST)
-	? JSON.parse(readFileSync(MANIFEST, "utf8"))
+	? loadManifest()
 	: { reference: { project: "gemrb" }, entries: [] };
 
 const prev = manifest.files ?? {};
@@ -379,6 +380,6 @@ console.log("kinds:", JSON.stringify(kinds));
 if (DRY) {
 	console.log("--dry: manifest not written");
 } else {
-	writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, "\t")}\n`);
-	console.log(`wrote ${relative(ROOT, MANIFEST)}`);
+	saveManifest(manifest);
+	console.log(`wrote ${relative(ROOT, MANIFEST)} (+ unverified/done splits)`);
 }

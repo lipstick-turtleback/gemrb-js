@@ -3,11 +3,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadManifest } from "./manifest-io.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const engine = "packages/engine/src";
 const report = join(root, "docs/engine/port-files.md");
-const manifest = JSON.parse(readFileSync(join(root, "port-manifest.json"), "utf8"));
+const manifest = loadManifest();
 const upstream = `https://github.com/gemrb/gemrb/blob/${manifest.reference.commit}/gemrb`;
 const seed = process.argv.includes("--seed");
 const check = process.argv.includes("--check");

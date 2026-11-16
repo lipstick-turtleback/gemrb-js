@@ -15,10 +15,11 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadManifest } from "./manifest-io.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const ORACLE = join(ROOT, "_blobs_/gemrb-master/gemrb");
-const manifest = JSON.parse(readFileSync(join(ROOT, "port-manifest.json"), "utf8"));
+const manifest = loadManifest();
 
 const args = process.argv.slice(2);
 const asJson = args.includes("--json");

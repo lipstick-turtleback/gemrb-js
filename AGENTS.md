@@ -65,8 +65,9 @@ exists".)
 #view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel #ctx-menu`
    must keep working when UI frameworks are introduced; migrate incrementally.
 7. **Docs ride the code; status lives in ONE place.** When a subsystem lands or
-   a design choice is made: update the ledger (`port-manifest.json` — file
-   status, `pending` queue), append a dated entry to
+   a design choice is made: update the split ledger (`port-manifest.json` active
+   work + `port-manifest.unverified.json` + `port-manifest.done.json`, merged/split
+   by `scripts/manifest-io.mjs` — file status, `pending` queue), append a dated entry to
    [`docs/engine/decisions.md`](docs/engine/decisions.md) (never rewrite history
    there; it is append-only, but archive older entries verbatim into
    [`docs/engine/archive/`](docs/engine/archive/README.md) once the log grows past
@@ -159,26 +160,26 @@ preact`); UI components live in `apps/web/ui/`. No component framework in
 
 Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find player-facing rules, port coverage, and links to the subsystem specs.
 
-| Path                                                                       | Purpose                                                                              |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)                                 |
-| [`README.md`](README.md)                                                   | what is actually built; status table; usage                                          |
-| [`docs/engine/overview.md`](docs/engine/overview.md)                       | how the Infinity Engine works (behavioral model)                                     |
-| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)     | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                |
-| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)           | faithful full GemRB-core port: C++→JS conventions + subsystem map                    |
-| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)     | **the plan to port ALL of GemRB**: completeness contract, waves, per-file loop       |
-| [`docs/engine/port-status.md`](docs/engine/port-status.md)                 | **single source of truth for progress** (generated; `npm run port:report`)           |
-| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)   | strict portability layer (video/audio/input/time/fs) — swap per device               |
-| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)     | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)       |
-| [`docs/engine/README.md`](docs/engine/README.md)                           | engine doc guide — themed index to status, specs, mechanics, platform, history       |
-| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md) | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist          |
-| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)         | player-facing BG2 rules in gameplay order, with port-coverage links                  |
-| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port), indexed in overview.md         |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only; archived past ~500–700 lines)            |
-| [`docs/engine/archive/`](docs/engine/archive/README.md)                    | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)      |
-| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                                |
-| `_blobs_/iesdp-master`                                                     | IESDP mirror (read-only, local only)                                                 |
-| [`port-manifest.json`](port-manifest.json)                                 | **single source of truth**: completeness ledger + behavioral entries + pending queue |
+| Path                                                                           | Purpose                                                                                                                            |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [`_plan_/plan.md`](_plan_/plan.md)                                             | original high-level architecture + milestones (spec)                                                                               |
+| [`README.md`](README.md)                                                       | what is actually built; status table; usage                                                                                        |
+| [`docs/engine/overview.md`](docs/engine/overview.md)                           | how the Infinity Engine works (behavioral model)                                                                                   |
+| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)         | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                                                              |
+| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)               | faithful full GemRB-core port: C++→JS conventions + subsystem map                                                                  |
+| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)         | **the plan to port ALL of GemRB**: completeness contract, waves, per-file loop                                                     |
+| [`docs/engine/port-status.md`](docs/engine/port-status.md)                     | **single source of truth for progress** (generated; `npm run port:report`)                                                         |
+| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)       | strict portability layer (video/audio/input/time/fs) — swap per device                                                             |
+| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)         | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                     |
+| [`docs/engine/README.md`](docs/engine/README.md)                               | engine doc guide — themed index to status, specs, mechanics, platform, history                                                     |
+| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)     | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                        |
+| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)             | player-facing BG2 rules in gameplay order, with port-coverage links                                                                |
+| [`docs/engine/specs/`](docs/engine/specs/)                                     | per-subsystem behavior specs (the law for each port), indexed in overview.md                                                       |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                         | dated log of design decisions (append-only; archived past ~500–700 lines)                                                          |
+| [`docs/engine/archive/`](docs/engine/archive/README.md)                        | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)                                                    |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                               | BG2 demo data provenance + extraction                                                                                              |
+| `_blobs_/iesdp-master`                                                         | IESDP mirror (read-only, local only)                                                                                               |
+| [`port-manifest.json`](port-manifest.json) + `.unverified.json` / `.done.json` | **single source of truth**, split by attention (active / ported-unverified / done+host-seams); merged by `scripts/manifest-io.mjs` |
 
 ## Repo layout
 

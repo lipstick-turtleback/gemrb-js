@@ -916,3 +916,30 @@ infrastructure (Interface LoadPalette<16/32>, a host/resource seam), GetPalette3
 the PST anim-type constants — so the palette piece is being assembled bottom-up
 (applyMod → SetupGlobalRGBModification/SetupRGBModification → SetupPaperdollColours →
 SetupColors). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — owner directive: split the port ledger by attention level
+
+The single port-manifest.json had grown to ~395KB / 6849 lines, mixing finished
+files with active work. Owner request: split it so finished files don't clutter the
+active list. Chosen design (3 files, host-seams separated; entries ride their status
+bucket):
+
+- port-manifest.json — ACTIVE mechanical work: partial / not-started port+parser
+  files (54) + the index (meta, reference, pending queue, splitTargets) + in-progress
+  entries (11).
+- port-manifest.unverified.json — mechanically ported port/parser files (66) awaiting
+  verification + ported entries (120).
+- port-manifest.done.json — verified files (187) + host seam/replaced files (185, no
+  mechanical attention) — 372 files, no entries.
+
+A new scripts/manifest-io.mjs provides loadManifest() (merges the three into the
+single object shape the scripts expect, files sorted by path) and saveManifest()
+(splits back by bucket: seam/replaced→done, verified→done, ported→unverified, else
+active; entries by their own status). All five ledger scripts (port-ledger,
+port-status, port-files, port-methods, port-stubs) now use it; port-ledger writes the
+split, the readers merge. The split is transparent to npm run port:report —
+port-status.md remains the one generated report. Verified the merge round-trips
+byte-identically to the pre-split manifest (files, entries, meta, pending, reference,
+splitTargets) and the regenerated report is unchanged except a deterministic
+entry-tally order and the updated ledger references. AGENTS.md rule 7 + doc map note
+the split. No behavior change; this is ledger tooling only.
