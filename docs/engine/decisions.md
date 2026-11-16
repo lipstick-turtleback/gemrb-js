@@ -3193,3 +3193,10 @@ IE_SPECIFIC equality; Vacant (3606–3622) — ST_AREA only, iterate getActorCou
 return 0 if any non-USEEXIT extended-party member remains, else 1. Fixed a latent bug: ST_AREA was
 not in the ScriptableType destructure (Vacant would have compared against undefined); added it.
 Triggers.cpp portPercent 74 → 75. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 849: transcription push — Triggers orientation/modal/movement batch (+3)
+
+Added +3 unchecked trigger handlers to StatTriggerLinks.js: IsRotation (Triggers.cpp:3348–3359) —
+resolveActor getOrientation == int0; ModalState (3910–3928) — objectParameter retarget else sender,
+actor.Modal.State == int0; MovementRate (4341–4354) — getBase(IE_MOVEMENTRATE=251), immobile() → 0,
+== int0. Triggers.cpp portPercent 75 → 76. Full suite (3195) + real-data + lint + web green.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 75% (partial) / 53% (partial)
+// Readiness: 76% (partial) / 53% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2084,6 +2084,41 @@ export const statTriggerLinks = [
 				if (!usedExit && actor.isInExtendedParty()) return 0;
 			}
 			return 1;
+		},
+		0,
+	],
+	// IsRotation (Triggers.cpp:3348–3359) — unverified, mechanically translated:
+	[
+		"isrotation",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			return actor.getOrientation() === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// ModalState (Triggers.cpp:3910–3928) — unverified, mechanically translated:
+	[
+		"modalstate",
+		(sender, trigger, runtime) => {
+			const scr = trigger.objectParameter
+				? runtime.matching.getScriptableFromObject(sender, trigger)
+				: sender;
+			const actor = scr?.Type === ST_ACTOR ? scr : null;
+			if (!actor) return 0;
+			return actor.Modal.State === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// MovementRate (Triggers.cpp:4341–4354) — unverified, mechanically translated:
+	[
+		"movementrate",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			let rate = actor.getBase(IE.IE_MOVEMENTRATE);
+			if (actor.immobile()) rate = 0;
+			return rate === trigger.int0Parameter ? 1 : 0;
 		},
 		0,
 	],
