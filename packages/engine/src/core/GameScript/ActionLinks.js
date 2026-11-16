@@ -29,6 +29,7 @@ import {
 	CREItem,
 	EQUIP,
 	IE_INV_ITEM,
+	SLOT,
 	SLOT_AUTOEQUIP,
 	SLOT_ONLYINVENTORY,
 } from "../Inventory.js";
@@ -5603,6 +5604,35 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const actor = asActor(sender);
 			if (actor) changeAnimationCore(actor, action.resref0Parameter, false, runtime);
+		},
+		0,
+	],
+	// TakeCreatureItems (Actions.cpp:4357–4387) — takeitm.ids slot types; unverified, mechanically translated:
+	[
+		"takecreatureitems",
+		(sender, action, runtime) => {
+			const victim = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			const taker = asActor(sender);
+			if (!victim || !taker) return;
+			// slot types are special, see takeitm.ids; 2 EQUIPPED handled separately
+			const takeItm = [SLOT.ALL, SLOT.INVENTORY, 0, SLOT.WEAPON, SLOT.ITEM];
+			if (action.int0Parameter === 2) {
+				const eqs = victim.inventory.getEquippedSlot();
+				const slot = victim.inventory.getSlotItem(eqs);
+				if (!slot) return;
+				moveItemCore(victim, taker, slot.ItemResRef, 0, 0, 0, runtime);
+				return;
+			}
+			const svc = victim.inventory.svc();
+			const maxCount = victim.inventory.getSlotCount();
+			for (let i = 0; i < maxCount; i++) {
+				const id = svc.querySlot(i);
+				const sType = svc.querySlotType(id);
+				if (!(sType & takeItm[action.int0Parameter])) continue;
+				const slot = victim.inventory.getSlotItem(id);
+				if (!slot) continue;
+				moveItemCore(victim, taker, slot.ItemResRef, 0, 0, 0, runtime);
+			}
 		},
 		0,
 	],

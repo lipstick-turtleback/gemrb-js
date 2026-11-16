@@ -2624,3 +2624,11 @@ setPosition with Size(8*effect) radius, spsmpuff CreateVisualEffectCore when eff
 +2 unchecked handlers: ChangeAnimation (effect=true) / ChangeAnimationNoEffect (effect=false).
 Occurrence-count dup check + prefix audit clean. Coverage 441/628 = 70%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 797: transcription push — take-creature-items (+1)
+
+Transcribed +1 unchecked handler: TakeCreatureItems (Actions.cpp:4357–4387) — takeitm.ids slot
+types {SLOT.ALL, SLOT.INVENTORY, 0, SLOT.WEAPON, SLOT.ITEM}; int0==2 takes the equipped slot
+(getEquippedSlot) specially, else loops getSlotCount via inventory.svc().querySlot/querySlotType
+and moveItemCore each matching item to the taker. Occurrence-count dup check + prefix audit
+clean. Coverage 442/628 = 70%. Full suite (3195) + real-data + lint + web green.
