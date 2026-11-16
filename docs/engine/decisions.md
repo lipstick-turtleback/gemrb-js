@@ -1213,3 +1213,13 @@ otherwise nothing), registered RodOfSmithing (0x123). Dug fx_death_ref = "Death"
 (opcode 0xd). Sanity-checked the golem death/damage, outsider damage, and the
 no-five-percent / neither-target no-effect branches. Unverified. Totals: unit
 3171/3240/0.
+
+## 2026-11-16 — round 896: IWD2 Mace of Disruption
+
+Ported fx_mace_of_disruption (the race/level chance table: tanari (race 164) 5%;
+ghoul/skeleton/undead (108/115/167) by level — 100% at 1–4, 95/80/65/50/35% stepping
+down to 20% above level 10; on a successful 1d100 roll apply an IWDVisualSpellHit and a
+Death effect, both Parameter2 8 / FX_TARGET_PRESET / the effect's Power), registered
+MaceOfDisruption (0x11c). Dug fx_iwd_visual_spell_hit_ref = "IWDVisualSpellHit"
+(opcode 0xe9). Sanity-checked the undead level chances, tanari, other-race miss, and
+the default high-level chance. Unverified. Totals: unit 3171/3240/0.

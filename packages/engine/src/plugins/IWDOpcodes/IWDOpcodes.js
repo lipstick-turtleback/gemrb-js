@@ -1712,6 +1712,65 @@ function fx_rod_of_smithing(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_mace_of_disruption (IWDOpcodes.cpp) — IWD2 Mace of Disruption: race/level-based
+ * chance to destroy undead / outer-planar creatures. Unverified, mechanically
+ * translated. */
+function fx_mace_of_disruption(owner, target, fx, ctx) {
+	const race = target.getStat(IE.IE_RACE);
+	// golem / outer planar gets hit
+	let chance = 0;
+	switch (race) {
+		case 164: // tanari
+			chance = 5;
+			break;
+		case 108:
+		case 115:
+		case 167: // ghoul, skeleton, undead
+			switch (target.getStat(IE.IE_LEVEL)) {
+				case 1:
+				case 2:
+				case 3:
+				case 4:
+					chance = 100;
+					break;
+				case 5:
+					chance = 95;
+					break;
+				case 6:
+					chance = 80;
+					break;
+				case 7:
+					chance = 65;
+					break;
+				case 8:
+				case 9:
+					chance = 50;
+					break;
+				case 10:
+					chance = 35;
+					break;
+				default:
+					chance = 20;
+					break;
+			}
+			break;
+		default:
+			break;
+	}
+	if (chance < ctx.roll(1, 100, 0)) return FX_RESULT.NOT_APPLIED;
+	let newfx = ctx.createEffectCopy(fx, "IWDVisualSpellHit", 0, 8);
+	newfx.Target = FX_TARGET.PRESET;
+	newfx.Power = fx.Power;
+	newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+	ctx.applyEffect(newfx, target, owner);
+	newfx = ctx.createEffectCopy(fx, "Death", 0, 8);
+	newfx.Target = FX_TARGET.PRESET;
+	newfx.Power = fx.Power;
+	newfx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+	ctx.applyEffect(newfx, target, owner);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1833,5 +1892,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ShroudOfFlame", wrap(fx_shroud_of_flame), 0, 0x116),
 		makeEffectDesc("ShroudOfFlame2", wrap(fx_shroud_of_flame2), 0, 0x116),
 		makeEffectDesc("RodOfSmithing", wrap(fx_rod_of_smithing), 0, 0x123),
+		makeEffectDesc("MaceOfDisruption", wrap(fx_mace_of_disruption), 0, 0x11c),
 	];
 }
