@@ -1298,6 +1298,38 @@ function fx_executioner_eyes(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_alicorn_lance (IWDOpcodes.cpp) — IWD2 Alicorn Lance: −2 AC, color glow.
+ * Unverified, mechanically translated. */
+function fx_alicorn_lance(_owner, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_ALICORNLANCE)) return FX_RESULT.APPLIED;
+	// no portrait icon
+	target.AC.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	// color glow
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.setColorMod(0xff, RGBModifier.ADD, 1, new Color(0xb9, 0xb9, 0xb9, 0));
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_entropy_shield (IWDOpcodes.cpp) — IWD2 Entropy Shield: projectile immunity
+ * list from a 2DA. Unverified, mechanically translated. */
+function fx_entropy_shield(_owner, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_ENTROPY)) return FX_RESULT.APPLIED;
+	if (!fx.Resource) fx.Resource = "ENTROPY";
+	// immunity to certain projectiles
+	const entropyProjectileList = ctx.getListFrom2DA(fx.Resource);
+	for (const pro of entropyProjectileList) {
+		target.addProjectileImmunity(pro);
+	}
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.ENTROPY);
+		// entropy shield overlay
+		target.setOverlay(OV.OV_ENTROPY);
+		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(0x40, 0xc0, 0x40, 0));
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1317,6 +1349,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		createEffectCopy: () => ({}),
 		useAsLibrary: () => false,
 		displayConstantStringNameString: () => {},
+		getListFrom2DA: () => [],
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -1401,5 +1434,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ProtectionFromElements", wrap(fx_protection_from_elements), 0, 0x423),
 		makeEffectDesc("EnergyDrain", wrap(fx_energy_drain), 0, 0x431),
 		makeEffectDesc("ExecutionerEyes", wrap(fx_executioner_eyes), 0, 0x427),
+		makeEffectDesc("AlicornLance", wrap(fx_alicorn_lance), 0, 0x448),
+		makeEffectDesc("EntropyShield", wrap(fx_entropy_shield), 0, 0x421),
 	];
 }

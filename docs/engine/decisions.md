@@ -1074,3 +1074,12 @@ the already-set branch. Census correction: fx_suppress_hp / SuppressHP was ALREA
 ported — a duplicate declaration was caught at load and removed (reinforces the r878
 lesson: check existing registrations before porting each IWD2 candidate). Totals:
 unit 3171/3240/0.
+
+## 2026-11-16 — round 884: IWD2 Alicorn Lance / Entropy Shield
+
+Ported fx_alicorn_lance (−2 AC + color glow, no portrait icon) and fx_entropy_shield
+(projectile-immunity list read from a 2DA via the r860 GetListFrom2DA, defaulting the
+resource to ENTROPY), registered AlicornLance/EntropyShield (0x448/0x421). Added a
+ctx.getListFrom2DA seam (default empty). Sanity-checked the AC bonus, the immunity list
+propagation, and the already-set branches for both. Unverified. Totals: unit
+3171/3240/0.
