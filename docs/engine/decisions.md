@@ -750,3 +750,30 @@ seam is unwired, so kit application is currently a no-op — high value, but the
 port needs the by-resource RemoveAllEffects timing default, the IE_SPL_SONG
 spell-type quirk, and an int RemoveSpell overload for the IWD2 RA_ branch; deferred
 to avoid a risky half-port). Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 867: RemoveAllEffects(resource) — unblocks kit application
+
+Ported the blocker for the highest-value P1 item (Actor kit application, currently
+a no-op because the applyClabInternal seam is unwired). Marked unverified per the
+mechanical-copy-only directive:
+
+- RemoveAllEffects(const ResRef&) (EffectQueue.cpp:1421–1470) into EffectQueue.js
+  as removeAllEffectsBySource. This is the SINGLE-arg overload, distinct from the
+  already-ported (resource, timing) version at 1473 (removeAllEffectsByResource).
+  It expires all live effects whose SourceRef matches, then — for an actor owner —
+  loads the source spell and undoes its INSTANT_PERMANENT effects that carry
+  EFFECT_SPECIAL_UNDO by applying a copy with Parameter1 = 0xffffffff − Parameter1
+  (intentional over/underflow) via the member ApplyEffect(owner, fx, 1, 0). This is
+  what reverts permanent clab stat mods on kit removal (the Oozemaster charisma
+  degradation). Added getSpell/freeSpell svc seams (default null/no-op).
+
+Resolved the r866 scoping questions: the C++ ApplyEffect here is the EffectQueue
+MEMBER (EffectQueue.cpp:1127), not core->ApplyEffect; IE_SPL_SONG = 5 (Spell.h:46);
+the int RemoveSpell overload maps to the existing Spellbook.removeSpellById.
+Sanity-checked headlessly (expire-by-source, reversed-param undo with first=1/res=0,
+SPECIAL_UNDO filter, non-actor-owner and no-spell guards).
+
+Census correction: DialogHandler.GetLocalActorByGlobalID is already ported as the
+private #getLocalActor (DialogHandler.js:343) — another name-census false positive.
+Next round: port ApplyClab_internal/ApplyClabEntry and wire applyClab to it (the
+remove branch can now use removeAllEffectsBySource). Totals: unit 3171/3240/0.

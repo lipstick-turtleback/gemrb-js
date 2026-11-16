@@ -303,6 +303,8 @@ export class EffectQueue {
 			hasEffectWithParamPair: () => null,
 			pstflags: false,
 			applyEffect: () => FX_RESULT.APPLIED,
+			getSpell: () => null, // gameData.getSpell (RemoveAllEffects by source)
+			freeSpell: () => {},
 			roll: (dice, _sides, adj) => (adj | 0) + dice, // resistance pipeline dice
 			hasFeature: () => false,
 			checkMagicResistance: (target, fx, caster) => this.checkMagicResistance(target, fx, caster),
@@ -784,6 +786,39 @@ export class EffectQueue {
 			if (!isLive(fx.TimingMode)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
+	}
+
+	/**
+	 * RemoveAllEffects(resource) (EffectQueue.cpp:1421–1470) — expire all live
+	 * effects from a source, then undo the source spell's INSTANT_PERMANENT
+	 * SPECIAL_UNDO effects by applying the reverse (Parameter1 = ~Parameter1), so
+	 * permanent stat mods from a removed clab are reverted (e.g. the Oozemaster
+	 * druid kit's charisma degradation). Unverified, mechanically translated.
+	 */
+	removeAllEffectsBySource(removed) {
+		for (const fx of this.effects) {
+			if (!isLive(fx.TimingMode)) continue;
+			if (removed !== fx.SourceRef) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+		const ownerActor = this.Owner?.getStat ? this.Owner : null;
+		if (!ownerActor) return;
+		// we didn't catch effects that don't persist — they still need to be undone
+		const spell = this.svc().getSpell?.(removed, true);
+		if (!spell) return; // can be hit until all the iwd2 clabs are implemented
+		// upstream Log(WARNING) if ext_headers.length > 1 (removing only the first)
+		const sph = spell.getExtHeader(0);
+		if (!sph) return; // some iwd2 clabs are only markers
+		for (const origfx of sph.features) {
+			if (origfx.TimingMode !== FX_DURATION.INSTANT_PERMANENT) continue;
+			if (!(this.svc().opcodeFlags(origfx.Opcode) & EFFECT_FLAGS.SPECIAL_UNDO)) continue;
+			// unapply by applying the reverse; don't alter the spell itself
+			const fx = this.createEffectCopy(origfx, origfx.Opcode, origfx.Parameter1, origfx.Parameter2);
+			if (!fx) continue;
+			fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
+			this.applyEffect(ownerActor, fx, 1, 0);
+		}
+		this.svc().freeSpell?.(spell, removed, false);
 	}
 
 	/**
