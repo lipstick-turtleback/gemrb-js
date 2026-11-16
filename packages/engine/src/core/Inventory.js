@@ -399,7 +399,7 @@ export class Inventory {
 		if (slot >= this.Slots.length) return false;
 		const item = this.Slots[slot];
 		if (!item) return false;
-		return resref === "" || item.ItemResRef === resref;
+		return resref === "" || item.ItemResRef.toLowerCase() === resref?.toLowerCase();
 	}
 
 	/** IsSlotEmpty (Inventory.cpp:248–251). */
@@ -418,14 +418,15 @@ export class Inventory {
 	/** CountItems (Inventory.cpp:263–296). */
 	countItems(resRef, stacks, checkBags = false) {
 		const { getItem, querySlotType, storeCountItems } = this.svc();
+		const ref = resRef?.toLowerCase();
 		let count = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			const item = this.Slots[slot];
 			if (!item) continue;
-			if (resRef === "" || item.ItemResRef === resRef) {
+			if (ref === "" || item.ItemResRef.toLowerCase() === ref) {
 				if (stacks && item.Flags & IE_INV_ITEM.STACKED) {
 					count += item.Usages[0];
-				} else if (resRef === "" && slot === SLOT_FIST) {
+				} else if (ref === "" && slot === SLOT_FIST) {
 					continue;
 				} else {
 					count++;
@@ -445,13 +446,14 @@ export class Inventory {
 	/** HasItem (Inventory.cpp:298–327). */
 	hasItem(resref, creFlags, flags = 0, negate = 0) {
 		const { getItem } = this.svc();
+		const ref = resref?.toLowerCase();
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			const item = this.Slots[slot];
 			if (!item) continue;
 			let match = (creFlags & item.Flags) !== creFlags;
 			match = negate & 1 ? !match : match;
 			if (match) continue;
-			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (ref !== "" && item.ItemResRef.toLowerCase() !== ref) continue;
 			if (flags) {
 				const item2 = getItem(item.ItemResRef);
 				if (!item2) continue;
@@ -467,6 +469,7 @@ export class Inventory {
 	/** FindItem (Inventory.cpp:768–792) — flags==0 skips undroppable. */
 	findItem(resref, flags, skip = 0) {
 		const { hasFeature } = this.svc();
+		const ref = resref?.toLowerCase();
 		let mask = flags ^ IE_INV_ITEM.UNDROPPABLE;
 		if (hasFeature(GFFlags.NO_DROP_CAN_MOVE)) mask &= ~IE_INV_ITEM.UNDROPPABLE;
 		let remaining = skip;
@@ -474,7 +477,7 @@ export class Inventory {
 			const item = this.Slots[i];
 			if (!item) continue;
 			if (mask & item.Flags) continue;
-			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (ref !== "" && item.ItemResRef.toLowerCase() !== ref) continue;
 			if (remaining) remaining--;
 			else return i;
 		}

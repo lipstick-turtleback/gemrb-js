@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: BCS dialog initiation and dialog-state queries.
-// Readiness: 100% (ported) / 77% (partial)
+// Readiness: 100% (ported) / 94% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,9 +13,11 @@ import { personalDistance, personalDistanceScriptables, ScriptableType } from ".
 import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../DialogFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { RESREF_SIZE } from "../ie_types.js";
-import { GD_FEEDBACK } from "../Scriptable/Actor.js";
+import { GD_CHECK, GD_FEEDBACK } from "../Scriptable/Actor.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { IF } from "../Scriptable/Scriptable.js";
+import { stringFromTLK } from "../Strings/StringConversion.js";
+import { canSee } from "./GSUtils.js";
 import { AF_ALIVE, AF_BLOCKING, AF_DIALOG, AF_DIRECT } from "./ScriptFlags.js";
 
 const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_PROXIMITY, ST_TRIGGER, ST_TRAVEL } = ScriptableType;
@@ -324,8 +326,95 @@ function talkCount(compare) {
 	};
 }
 
+const talkedTo = talkCount((count, value) => count === value);
+
+/** NearbyDialog (Triggers.cpp:259–266) finds the first matching dialog in the area. */
+function nearbyDialog(sender, trigger, runtime) {
+	const ref = (trigger.resref0Parameter ?? trigger.string0Parameter ?? "").slice(0, RESREF_SIZE);
+	const target = sender.getCurrentArea()?.getScriptableByDialog(ref);
+	return target
+		? canSee(
+				sender,
+				target,
+				true,
+				GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED,
+				runtime.hasFeature,
+			)
+		: 0;
+}
+
+/** IsValidForPartyDialog (Triggers.cpp:269–298) shares its four IDS spellings. */
+function validForPartyDialog(sender, trigger, runtime) {
+	const { matching, dialogHandler, hasFeature } = runtime;
+	const target = asActor(matching.getScriptableFromObject(sender, trigger) ?? sender);
+	if (!target || (matching.game?.inParty(target) ?? -1) === -1) return 0;
+	if (dialogHandler?.inDialog(target) || !target.getDialog(GD_CHECK)) return 0;
+	return canSee(sender, target, false, GA.NO_DEAD | GA.NO_UNSCHEDULED, hasFeature);
+}
+
+/** NullDialog (Triggers.cpp:3191–3205) tests participation in the active dialog. */
+function nullDialog(sender, trigger, { matching, dialogHandler }) {
+	const target = asActor(matching.getScriptableFromObject(sender, trigger));
+	return target && !dialogHandler?.inDialog(target) ? 1 : 0;
+}
+
 export const dialogTriggerLinks = [
-	["numtimestalkedto", talkCount((count, value) => count === value), 0],
+	["numtimestalkedto", talkedTo, 0],
+	// NumberOfTimesTalkedTo (GameScript.cpp:310) — verified, unit-tested.
+	["numberoftimestalkedto", talkedTo, 0],
 	["numtimestalkedtogt", talkCount((count, value) => count > value), 0],
 	["numtimestalkedtolt", talkCount((count, value) => count < value), 0],
+	// NearbyDialog (GameScript.cpp:301) — verified, unit-tested.
+	["nearbydialog", nearbyDialog, 0],
+	// NearbyDialogue (GameScript.cpp:302) — verified, unit-tested.
+	["nearbydialogue", nearbyDialog, 0],
+	// IfValidForPartyDialog (GameScript.cpp:222) — verified, unit-tested.
+	["ifvalidforpartydialog", validForPartyDialog, 0],
+	// IfValidForPartyDialogue (GameScript.cpp:223) — verified, unit-tested.
+	["ifvalidforpartydialogue", validForPartyDialog, 0],
+	// IsValidForPartyDialog (GameScript.cpp:265) — verified, unit-tested.
+	["isvalidforpartydialog", validForPartyDialog, 0],
+	// IsValidForPartyDialogue (GameScript.cpp:266) — verified, unit-tested.
+	["isvalidforpartydialogue", validForPartyDialog, 0],
+	// NullDialog (GameScript.cpp:308) — verified, unit-tested.
+	["nulldialog", nullDialog, 0],
+	// NullDialogue (GameScript.cpp:309) — verified, unit-tested.
+	["nulldialogue", nullDialog, 0],
+	// InteractingWith (Triggers.cpp:3312–3329) — verified, unit-tested.
+	[
+		"interactingwith",
+		(sender, trigger, { matching, dialogHandler }) => {
+			if (!asActor(sender)) return 0;
+			const target = matching.getScriptableFromObject(sender, trigger);
+			return target && dialogHandler?.inDialog(sender) && dialogHandler.inDialog(target) ? 1 : 0;
+		},
+		0,
+	],
+	// LastPersonTalkedTo (Triggers.cpp:3331–3346) — verified, unit-tested.
+	[
+		"lastpersontalkedto",
+		(sender, trigger, { matching }) => {
+			if (!asActor(sender) || !asActor(matching.getScriptableFromObject(sender, trigger))) return 0;
+			return Number(
+				matching.matchActor(sender, sender.objects.LastTalker, trigger.objectParameter),
+			);
+		},
+		0,
+	],
+	// CharName (Triggers.cpp:3225–3234) — verified, unit-tested.
+	[
+		"charname",
+		(sender, trigger, { matching, tlkEncoding }) => {
+			const actor = asActor(matching.getScriptableFromObject(sender, trigger));
+			if (!actor) return 0;
+			const raw = trigger.string0Parameter ?? "";
+			// BCS and DLG script strings retain the original bytes as code units.
+			const name = stringFromTLK(
+				Uint8Array.from(raw, (byte) => byte.charCodeAt(0)),
+				tlkEncoding,
+			);
+			return Number(actor.getShortName() === name);
+		},
+		0,
+	],
 ];

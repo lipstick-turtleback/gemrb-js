@@ -286,7 +286,7 @@ export class AreaMap extends Scriptable {
 
 	/** AnyPCSeesEnemy (Map.cpp:404–415) — a visible scheduled enemy exists. */
 	anyPCSeesEnemy() {
-		const game = this.services.game;
+		const game = this.game ?? this.services.game;
 		const gametime = game?.gameTime ?? 0;
 		for (const actor of this.actors) {
 			if (actor.Modified[IE.IE_EA] >= IE.EA_EVILCUTOFF) {

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.h
 // Purpose: Public JavaScript API over the portable GemRB subsystems.
-// Readiness: 35% (partial)
+// Readiness: 36% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

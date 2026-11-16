@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseIds } from "@grb/core";
 import { DF_IN_DIALOG, DF_UNBREAKABLE } from "../src/core/DialogFlags.js";
+import { TF_PRECOMPILED } from "../src/core/GameScript/ScriptFlags.js";
 import {
 	Actor,
+	AreaMap,
 	Dialog,
 	DialogHandler,
 	GFFlags,
@@ -19,23 +21,33 @@ import {
 	Table,
 } from "../src/index.js";
 
-function scene(features = []) {
+function scene(features = [], map = null) {
 	const pc = new Actor({ InParty: 1 });
 	const npc = new Actor();
 	pc.setScriptName("pc");
 	npc.setScriptName("npc");
 	npc.setDialog("intro");
 	const actors = [pc, npc];
-	const area = {
+	const area = map ?? {
 		getActor: (name) => actors.find((actor) => actor.getScriptName() === name),
 		getActorByGlobalID: (id) => actors.find((actor) => actor.globalID === id),
 		getScriptableByGlobalID: (id) => actors.find((actor) => actor.globalID === id),
 	};
-	for (const actor of actors) actor.setMap(area);
+	for (const actor of actors) {
+		if (map) {
+			actor.activate();
+			map.addActor(actor, true);
+		} else {
+			actor.setMap(area);
+		}
+	}
 	const game = {
 		getCurrentArea: () => area,
 		getPC: () => pc,
 		getPartySize: () => 1,
+		inParty: (actor) => (actor === pc ? 0 : -1),
+		findPC: () => null,
+		findNPC: () => null,
 		setControlStatus: () => {},
 	};
 	let flags = 0;
@@ -60,7 +72,21 @@ function scene(features = []) {
 16 DialogueInterrupt(I:Enabled*)
 17 SetNumTimesTalkedTo(I:Count*)
 18 NIDSpecial1()`),
-		trigger: parseIds("IDS\n0x400a NumTimesTalkedTo(I:Count*,O:Target*)"),
+		trigger: parseIds(`IDS
+0x400a NumTimesTalkedTo(I:Count*,O:Target*)
+0x400b NumberOfTimesTalkedTo(I:Count*,O:Target*)
+0x400c NearbyDialog(S:Dialog*)
+0x400d NearbyDialogue(S:Dialog*)
+0x400e IfValidForPartyDialog(O:Target*)
+0x400f IfValidForPartyDialogue(O:Target*)
+0x4010 IsValidForPartyDialog(O:Target*)
+0x4011 IsValidForPartyDialogue(O:Target*)
+0x4012 NullDialog(O:Target*)
+0x4013 NullDialogue(O:Target*)
+0x4014 InteractingWith(O:Target*)
+0x4015 LastPersonTalkedTo(O:Target*)
+0x4016 CharName(S:Name*,O:Target*)
+0x4017 InView(O:Target*,I:Range*)`),
 		object: parseIds("IDS"),
 		instant: parseIds("IDS"),
 	};
@@ -123,8 +149,119 @@ test("registered Dialogue swaps the protagonist, faces the participants and incr
 	assert.equal(events.find((event) => event.type === "verbal").kind, "initialMeet");
 	assert.ok(handler.dialogChoose());
 	assert.equal(runtime.evaluateString(npc, 'NumTimesTalkedTo(1,"npc")'), 1);
+	assert.equal(runtime.evaluateString(pc, 'NumberOfTimesTalkedTo(1,"npc")'), 1);
 	run(npc, "SetNumTimesTalkedTo(-1)");
 	assert.equal(runtime.evaluateString(npc, 'NumTimesTalkedTo(-1,"npc")'), 1);
+});
+
+test("dialog participation and LastTalker triggers follow the active conversation", () => {
+	const { pc, npc, area, runtime, handler } = scene([], new AreaMap("dialog-test"));
+	const other = new Actor();
+	other.setScriptName("other");
+	area.addActor(other, true);
+	const evaluate = (text) => runtime.evaluateString(npc, text);
+	for (const name of ["NullDialog", "NullDialogue"]) {
+		assert.equal(evaluate(`${name}("pc")`), 1);
+		assert.equal(evaluate(`${name}("missing")`), 0);
+	}
+	assert.equal(evaluate('InteractingWith("pc")'), 0);
+	assert.equal(evaluate('LastPersonTalkedTo("pc")'), 0);
+	assert.ok(handler.initDialog(pc, npc, "intro"));
+	for (const name of ["NullDialog", "NullDialogue"]) {
+		assert.equal(evaluate(`${name}("pc")`), 0);
+		assert.equal(evaluate(`${name}("other")`), 1);
+	}
+	assert.equal(evaluate('InteractingWith("pc")'), 1);
+	assert.equal(evaluate('InteractingWith("other")'), 0);
+	assert.equal(evaluate('LastPersonTalkedTo("pc")'), 1);
+	assert.equal(evaluate('LastPersonTalkedTo("other")'), 0);
+	handler.endDialog();
+	assert.equal(evaluate('InteractingWith("pc")'), 0);
+	assert.equal(evaluate('NullDialog("pc")'), 1);
+	assert.equal(evaluate('LastPersonTalkedTo("pc")'), 1);
+});
+
+test("party-dialog aliases require a visible party member with a usable dialog", () => {
+	let clearLOS = true;
+	const map = new AreaMap("eligible-test", null, { isVisibleLOS: () => clearLOS });
+	const { pc, npc, runtime, handler } = scene([], map);
+	pc.InParty = 1;
+	pc.setDialog("pcintro");
+	pc.setPos(new Point(3000, 0));
+	const names = [
+		"IfValidForPartyDialog",
+		"IfValidForPartyDialogue",
+		"IsValidForPartyDialog",
+		"IsValidForPartyDialogue",
+	];
+	const evaluate = (name, object = "pc", sender = npc) =>
+		runtime.evaluateString(sender, `${name}("${object}")`);
+	for (const name of names) {
+		assert.equal(evaluate(name), 1, "eligibility checks LOS without a range limit");
+		assert.equal(evaluate(name, "npc"), 0, "the target must be in the party roster");
+		assert.equal(evaluate(name, "missing", pc), 1, "unresolved objects fall back to the sender");
+	}
+	clearLOS = false;
+	assert.equal(evaluate(names[0]), 0);
+	clearLOS = true;
+	pc.InternalFlags |= IF.NOINT;
+	pc.CurrentAction = {};
+	assert.equal(evaluate(names[0]), 0);
+	pc.CurrentAction = null;
+	assert.equal(evaluate(names[0]), 1);
+	pc.Dialog = "";
+	assert.equal(evaluate(names[0]), 0);
+	pc.setDialog("pcintro");
+	pc.Modified[IE.IE_EA] = IE.EA_EVILCUTOFF;
+	assert.equal(evaluate(names[0]), 0, "GD_CHECK rejects hostile actors");
+	pc.Modified[IE.IE_EA] = IE.EA_PC;
+	assert.ok(handler.initDialog(pc, npc, "intro"));
+	assert.equal(evaluate(names[0]), 0, "an active participant is ineligible");
+});
+
+test("NearbyDialog aliases and InView require their respective range and LOS checks", () => {
+	let clearLOS = true;
+	const map = new AreaMap("nearby-test", null, { isVisibleLOS: () => clearLOS });
+	const { pc, npc, runtime } = scene([], map);
+	pc.setBase(IE.IE_VISUALRANGE, 28);
+	pc.setPos(new Point(0, 0));
+	npc.setPos(new Point(10, 0));
+	const evaluate = (text) => runtime.evaluateString(pc, text);
+	for (const name of ["NearbyDialog", "NearbyDialogue"]) {
+		assert.equal(evaluate(`${name}("INTRO")`), 1);
+		assert.equal(evaluate(`${name}("missing")`), 0);
+	}
+	assert.equal(evaluate('InView("npc",12)'), 1);
+	assert.equal(evaluate('InView("npc",2)'), 0);
+	clearLOS = false;
+	assert.equal(evaluate('InView("npc",12)'), 0);
+	assert.equal(evaluate('NearbyDialog("intro")'), 0);
+	clearLOS = true;
+	npc.setPos(new Point(4000, 0));
+	assert.equal(evaluate('NearbyDialogue("intro")'), 0);
+	npc.setPos(new Point(10, 0));
+	npc.appearance = 0;
+	assert.equal(evaluate('NearbyDialog("intro")'), 0);
+	npc.appearance = 0xffffff;
+	npc.Modified[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	assert.equal(evaluate('NearbyDialog("intro")'), 0);
+});
+
+test("CharName compares the short display name and decodes original BCS bytes", () => {
+	const { pc, npc, runtime } = scene([], new AreaMap("name-test"));
+	npc.ShortName = "œil";
+	assert.equal(
+		runtime.evaluateString(pc, 'CharName("\x9cil","npc")'),
+		1,
+		"DLG script text retains bytes",
+	);
+	assert.equal(runtime.evaluateString(pc, 'CharName("npc","npc")'), 0);
+	const record = runtime.generateTrigger('CharName("x","npc")');
+	record.string0Parameter = "\x9cil";
+	record.flags |= TF_PRECOMPILED;
+	assert.equal(runtime.evaluateTrigger(record, pc), 1);
+	npc.ShortName = "Œil";
+	assert.equal(runtime.evaluateTrigger(record, pc), 0, "the display-name comparison is exact");
 });
 
 test("distance checks approach using the final-distance range and retry the blocking action", () => {

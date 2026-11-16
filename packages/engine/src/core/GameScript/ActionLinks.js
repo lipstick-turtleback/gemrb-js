@@ -83,6 +83,7 @@ import {
 	resolveItemName,
 	resolveSpellName,
 	resolveSpellNameFromNumber,
+	setMarkedSpell,
 } from "./GSUtils.js";
 import {
 	AC,
@@ -5912,20 +5913,8 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMarkedSpell (Actions.cpp:5687–5703) — unverified, mechanically translated:
-	[
-		"setmarkedspell",
-		(sender, action) => {
-			const actor = asActor(sender);
-			if (!actor) return;
-			if (action.int0Parameter) {
-				if (actor.objects.LastMarkedSpell) return;
-				if (!actor.spellbook.haveSpellById(action.int0Parameter, 0)) return;
-			}
-			actor.objects.LastMarkedSpell = action.int0Parameter;
-		},
-		0,
-	],
+	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested.
+	["setmarkedspell", (sender, action) => setMarkedSpell(sender, action.int0Parameter), 0],
 	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; unverified, mechanically translated:
 	[
 		"markspellandobject",

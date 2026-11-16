@@ -148,6 +148,8 @@ export class Door extends Highlightable {
 			this.services.playFoundSecret?.();
 			if (this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 				this.addTrigger(new TriggerEntry(TRIGGER.secreddoordetected, this.getGlobalID()));
+			} else {
+				this.addTrigger(new TriggerEntry(TRIGGER.detected, actorID)); // Door.cpp:293
 			}
 			this.services.displayMsg?.("SecretDoorFound", actorID);
 		}

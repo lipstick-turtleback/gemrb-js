@@ -16,11 +16,29 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { parse2da } from "../src/formats/table-2da.js";
+import { parse2da, queryRow } from "../src/formats/table-2da.js";
 
 import { oracleBytes, oracleText, oracleVariants } from "./helpers/gemrb-oracle.js";
 
 const variants = await oracleVariants("sample", "2da");
+
+test("indexed 2DA queries keep duplicate rows in file order", () => {
+	const table = parse2da(`2DA V1.0
+*
+    KIND VALUE
+7   REAL 10
+2   ELSE 20
+7   ALIAS 30`);
+	assert.equal(table.rowCount, 3);
+	assert.deepEqual(table.rowNames, ["7", "2", "7"]);
+	assert.equal(table.rowIndex("7"), 0);
+	assert.equal(table.queryField(0, 1), "10");
+	assert.equal(table.queryField(2, 1), "30");
+	assert.equal(table.findTableValue("VALUE", 30), 2);
+	assert.equal(table.findRowByColumn("KIND", "real"), 0);
+	assert.equal(queryRow(table, "KIND", "alias", "VALUE"), "30");
+	assert.deepEqual(table.getRow("7"), ["ALIAS", "30"], "existing named-map lookup");
+});
 
 for (const { label, text } of variants) {
 	test(`GemRB oracle 2DA (${label}): Test_2DAImporter.cpp`, async () => {

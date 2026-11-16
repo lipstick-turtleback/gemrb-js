@@ -655,12 +655,13 @@ export class Scriptable {
 		}
 		return false;
 	}
-	/** MatchTriggerWithObject (Scriptable.cpp) — param matches param2, object via MatchActor. */
+	/** MatchTriggerWithObject (Scriptable.cpp:672–682) — unsigned param2, object via MatchActor. */
 	matchTriggerWithObject(id, obj, param = 0) {
 		const matching = this.services.scriptRuntime?.matching;
+		const filter = param >>> 0;
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
-			if (param && trigger.param2 !== param) continue;
+			if (filter && trigger.param2 >>> 0 !== filter) continue;
 			if (!matching?.matchActor(this, trigger.param1, obj)) continue;
 			return true;
 		}

@@ -1399,3 +1399,233 @@ numbered request from `int0` (`Actions.cpp:6194–6212`,
 `GameScript.cpp:929`). The opening reaches slot 0 after Imoen joins.
 The browser captures the live campaign and stores slot 0 for resume.
 See [scripted BG2 autosave](savegame.md#8-scripted-bg2-autosave).
+
+## 22. Saved facing, class, party and game-state triggers
+
+- `IsFacingSavedRotation` resolves an actor and compares its current
+  orientation to the modified `IE_SAVEDFACE` stat. A missing or non-actor
+  operand fails (Triggers.cpp:3362–3375).
+- `OriginalClass` resolves an actor and uses `WasClass`. The operand is an
+  unsigned index into the 23-entry BG class-slot table. The class's former-class
+  flag must equal the base `IE_MC_FLAGS & MC_WAS_ANY` value. Zero flags and
+  indices outside the table fail. An inactive dual class still counts. The
+  final class-slot entry is implicitly zero (fighter)
+  (Triggers.cpp:4585–4595, Actor.cpp:127–144/11638–11652, Actor.h:181–193).
+- `IsInGuardianMantle` resolves an actor and tests the high bit of modified
+  `IE_IMMUNITY` (`IMM_GUARDIAN = 0x80000000`). Other immunity bits do not
+  satisfy the predicate (Triggers.cpp:4143–4154, EffectQueue.h:77).
+- `StoryModeOn` reads `Story Mode` from the engine dictionary with default zero
+  and succeeds for any nonzero value. `HasDLC` always succeeds
+  (Triggers.cpp:3562–3570/4317–4322).
+- `AreaRestDisabled` succeeds with no current map or when `AreaFlags & 2`
+  is nonzero. Bit 2 is `AF_TUTORIAL`, which has the PST rest restriction
+  meaning (Triggers.cpp:2965–2975, Map.h:55–63).
+- `FallenPaladin` and `FallenRanger` test their respective bits in the sender
+  actor's modified `IE_MC_FLAGS`. Other sender types fail
+  (Triggers.cpp:3525–3543).
+- `IsPlayerNumber` resolves an actor and retrieves the PC at the provided
+  one-based roster index, including dead PCs. It succeeds when both exist
+  and have the same `InParty` value (Triggers.cpp:3726–3740).
+
+## 23. Spell, trap and interaction events
+
+- `TargetUnreachable` matches any event of its type in the sender's queue
+  (Triggers.cpp:2977–2980). `TrapTriggered` and `TurnedBy` match an event
+  and its actor operand (Triggers.cpp:3307–3310/4267–4270).
+  Trap activation records the triggering actor (Highlightable.cpp:76–77).
+  Turning records the cleric on an undead target or on a paladin subject
+  to evil turning, before the roll thresholds for the resulting effects
+  (Actor.cpp:5412–5431).
+- `TriggerClick` uses `Clicked` and `FailedToOpen` uses `OpenFailed`.
+  Each alias reads the same queued event and actor as its canonical handler
+  (GameScript.cpp:147/464, Triggers.cpp:1704–1707/1730–1733).
+- `SpellCast`, `SpellCastPriest`, `SpellCastInnate` and `SpellCastOnMe`
+  each match their own event type, the caster object, and the spell number
+  in `param2`. The script integer is compared as an unsigned dword,
+  with zero as a wildcard (Triggers.cpp:4216–4234, Scriptable.cpp:672–682).
+- `SecretDoorDetected` resolves a door, checks that the sender's event
+  contains that door's global ID, and compares the door's current open
+  state to the script integer (Triggers.cpp:4840–4850). EE discovery queues
+  the door ID with `trigger_secreddoordetected` on the door. Classic
+  discovery queues the discoverer's actor ID with `trigger_detected`
+  (Door.cpp:283–295).
+
+## 24. Area, actor, and movement predicates
+
+- `AreaCheck` and its PST alias `CreatureInArea` compare the sender's
+  current area ref to the first string's eight-character ResRef view.
+  `AreaCheckObject` instead resolves the target and compares its map ref to
+  the full first string. `CurrentAreaIs` also resolves the target and formats
+  the integer as `AR{:04d}` in a ResRef, including the sign in the width.
+  Detached targets fail in the headless port (Triggers.cpp:2816–2858,
+  GameScript.cpp:122, Map.h:434, CString.h:158–167).
+- `InWatchersKeep` and
+  `AmIInWatchersKeepPleaseIgnoreTheLackOfApostophe` both use `AreaStartsWith`.
+  It compares the target's full area ref to the supplied ResRef or to
+  `ar30` when the operand is empty. The underlying equality requires the
+  lengths to match. An area named `ar3001` only satisfies the check when
+  supplied as the explicit operand (Triggers.cpp:2862–2879,
+  GameScript.cpp:62/241, CString.h:184–190).
+- `AreaCheckAllegiance` scans the sender's entire area roster, comparing
+  modified `IE_EA` to the exact integer, including when the integer names
+  an EA cutoff. `PCCanSeePoint` samples visibility for the supplied point in
+  the game's current area (Triggers.cpp:4868–4879/3742–3749, Map.h:446).
+- `CalledByName`, `IsScriptName`, and `Name` resolve an actor and compare
+  its scripting name to the first string's 32-character variable view.
+  ResRef and variable comparisons fold case
+  (Triggers.cpp:3210–3222, GameScript.cpp:90/261/299, ie_types.h:103–104).
+- `IsCreatureAreaFlag` tests whether any requested bit is set in the
+  resolved actor's modified `IE_MC_FLAGS`. `CheckDoorFlags` applies the
+  same mask test to the resolved door's `Flags`
+  (Triggers.cpp:3766–3778/3875–3887).
+- `ModalState` and `ModalStateObject` share a handler. Without an object
+  operand it reads the sender. With an operand it reads the resolved actor.
+  It compares the modal state to the integer cast to the 16-bit modal enum
+  (Triggers.cpp:3910–3928, Actor.h:50, GameScript.cpp:292).
+- `MovementRate`, `MovementRateGT`, and `MovementRateLT` compare the
+  resolved actor's signed base `IE_MOVEMENTRATE`, substituting zero if
+  the actor is immobile (Triggers.cpp:4339–4384).
+
+## 25. Inventory aliases and actor state predicates
+
+- `HasItemType` aliases `HasItem`. With an empty first ResRef the
+  handler requires an actor, takes ITM flags from `int0`, and passes
+  negate bit 1 for the CRE flag test. A nonzero `int1` selects
+  `IE_INV_ITEM_DESTRUCTIBLE` for that inverted test
+  (GameScript.cpp:196, Triggers.cpp:1045–1082).
+- `CheckItemSlot` and `HasItemInSlot` both call `HasItemSlot`. An
+  empty ResRef checks for any occupied item in the slot. A nonempty one
+  compares the ResRef case-insensitively. The single-p BG2 spellings
+  `HasItemEquiped` and `HasItemEquipedReal` use their respective
+  canonical equipment checks. The real variant requires the equipped
+  bit in the four weapon slots. Outside them the backpack and magic
+  slot exclusions apply (GameScript.cpp:97/190–194,
+  Triggers.cpp:1104–1119/1151–1215, Inventory.cpp:233–246/768–792).
+- `HasItemCategory` first tests the equipped item-type bitset. It then
+  scans backward through the inventory and compares the raw masked
+  `IE_INV_ITEM_EQUIPPED` value against `int1` before loading the ITM
+  and checking `ItemType` (Triggers.cpp:4699–4727,
+  Inventory.cpp:173–200/253–261).
+- `CanEquipRanged` calls the sender actor's inventory search with an
+  initial damage of -1. The inventory checks both configured ranged
+  and melee weapon ranges, rejects cursed entries, and uses the ranged
+  header's damage potential (Triggers.cpp:4819–4829,
+  Inventory.cpp:1754–1782). `CurrentAmmo` additionally needs the
+  Interface slot table. Its body tests the equipped slot's exact missile
+  effect, reverse-maps the slot with `FindSlot`, then tests the ResRef
+  at the returned index. `FindSlot` returns zero when no row matches
+  (Triggers.cpp:4676–4696, Interface.cpp:2803–2811/2845–2851).
+- `Internal`, `InternalGT`, and `InternalLT` compare signed modified
+  stats `IE_INTERNAL_0 + index`; the unsigned index is bounded at 15.
+  `IsAnimationID` compares the low words of the modified animation
+  stat and the provided integer (Triggers.cpp:3145–3188/3236–3248).
+- `ButtonDisabled` returns the selected bit mask. Button 10 maps to
+  bard song and button 14 always returns zero. The JS handler returns
+  zero for indices outside the bit width, keeping JS shift wrapping
+  out of the result (Triggers.cpp:4855–4866, PCStatStruct.h:50).
+- `OwnsFloaterMessage` reads the resolved scriptable's overhead display
+  flag and accepts non-actors (Triggers.cpp:3057–3064).
+
+## 26. Class levels, timers, and enemy predicates
+
+- `ClassLevel/GT/LT` read class from `int0` and level from `int1`.
+  `LevelInClass/GT/LT` reverse those operands. Both resolve an actor,
+  query `GetLevelInClass`, and compare unsigned levels. BG class IDs
+  outside the slot table use entry 0 (fighter). IWD2 searches its
+  class-ID map and returns zero for an unknown ID. The engine port
+  supplies the static BG slot and IWD2 level-stat tables. It uses the
+  existing actor services for the per-game BG `levelStats` and IWD2
+  class-ID map (Triggers.cpp:2698–2787, Actor.cpp:127–146/10723–10780).
+- `UnselectableVariable/GT/LT` resolve any scriptable and compare its
+  unsigned `UnselectableTimer` against unsigned `int0`. Missing targets
+  fail. `CombatCounter/GT/LT` compare the unsigned game combat counter
+  to the same unsigned operand (Triggers.cpp:2789–2814/3292–3305,
+  Scriptable.h:294).
+- `AnyPCSeesEnemy` scans all loaded maps backwards and calls the map's
+  visibility predicate. The map requires hostile EA, a visible position,
+  and an active schedule at the game's current time
+  (Triggers.cpp:4107–4118, Map.cpp:404–415).
+- `CanTurn` requires an actor sender and an actor target. Eligible
+  targets are undead, or paladins when the sender matches evil alignment.
+  The signed difference between the sender's turn-undead level and the
+  target's modified XP level must reach the script threshold
+  (Triggers.cpp:4805–4817, Actor.h:1018).
+- For the later ARE importer slice, `CheckAreaDiffLevel` compares the
+  game's current `AreaDifficulty` by equality with the bit at
+  `int0 - 1` and fails if there is no current map (Triggers.cpp:3572–3577).
+
+The slot table needed by `CurrentAmmo` keeps both indices. Each valid
+`slottype.2da` row stores its parsed slot number at the file-row index
+for `FindSlot`. The first definition writes effects at the parsed slot
+index. Repeated slot numbers write the other metadata at the file-row
+index and leave the effects entry intact (Interface.cpp:2737–2760).
+
+## 27. Creature counts, spellbook queries and help events
+
+- The singular `NumCreature/GT/LT` names dispatch the plural
+  handlers and compare the number of matching objects. The
+  `NumCreaturesAt/GT/LTMyLevel` family compares against the sender
+  actor's modified XP level. A zero mode counts matches. Any
+  nonzero mode sums the modified XP levels of matched actors
+  (GameScript.cpp:314–319, Triggers.cpp:2406–2479,
+  Matching.cpp:494–516).
+- `NumCreatureVsParty/GT/LT` subtract the living party size from the
+  object count, then compare the signed difference to the script
+  integer. The `PartyLevelVs/GT/LT` names share those handlers
+  (GameScript.cpp:320–322/384–386, Triggers.cpp:2481–2500).
+- `HaveKnownSpell` and `HaveKnownSpellRES` dispatch `KnowSpell` and
+  inspect known spells. `HaveSpellRES` dispatches `HaveSpell` and
+  checks usable memorization. The `int0 == 0 && LastMarkedSpell == 0`
+  guard runs before the ResRef branch. Numeric spells go through the
+  spellbook's ID overload, which selects the book type and compares
+  the numeric suffix. ResRef operands compare case-insensitively.
+  `HaveAnySpells` calls the empty ResRef overload, whose body still
+  requires an exact ResRef match (GameScript.cpp:201–205,
+  Triggers.cpp:1260–1340, Spellbook.cpp:144–185/217–301).
+- `AssaltedBy` is the PST name for `AttackedBy` and shares its queued
+  event filter and last-marked update. `Help` matches a queued help
+  event and marks the resolved requester when the sender is an actor.
+  `HelpEX` resolves an actor, reads its stored `LastHelp` ID in the
+  sender's current area, and compares the stat selected by
+  `helptype.ids`. Class uses effective class. A match marks the
+  resolved actor. The help-shout producer sets both the event and
+  the stored ID (GameScript.cpp:72/209–210,
+  Triggers.cpp:3395–3403/3440–3507, Map.cpp:1623–1645).
+- For the encounter slice, `IsForcedRandomEncounterActive` tests
+  existence of the supplied area in the world map
+  (Triggers.cpp:4831–4838).
+
+## 28. Dialog participation, eligibility, and display names
+
+- `NearbyDialog` and `NearbyDialogue` look up the first scriptable
+  with the supplied dialog ResRef in the sender's area. The map
+  checks actors in roster order with `GD_NORMAL`, and then
+  infopoints and doors if the feature is enabled. The predicate
+  applies range and LOS with dead, hidden, and unscheduled actor
+  filters (Triggers.cpp:259–266, Map.cpp:2098–2126).
+- The four `IsValidForPartyDialog` spellings fall back to the
+  sender on a failed object lookup. The result requires a party
+  actor, no active dialog participation, a nonempty `GD_CHECK`
+  dialog, and LOS with the dead and unscheduled filters. The
+  `GD_CHECK` call clears the dialog for hostiles or a protected
+  actor with a current action. This sight check has no range
+  limit (Triggers.cpp:269–298, Actor.cpp:6487–6504,
+  GameScript.cpp:222–223/265–266).
+- `NullDialog` and `NullDialogue` are true for a resolved actor
+  outside the active dialog. `InteractingWith` requires an actor
+  sender and both entities in that dialog. A headless runtime
+  without a dialog handler has no active participants.
+  `LastPersonTalkedTo` requires two actors and matches the sender's
+  stored `LastTalker` against the original object selector
+  (Triggers.cpp:3191–3205/3312–3346, GameScript.cpp:308–309).
+- `NumberOfTimesTalkedTo` aliases the exact-count check, including
+  the fallback to the sender and unsigned comparison
+  (GameScript.cpp:310, Triggers.cpp:1347–1361).
+- `CharName` compares the short display name exactly after
+  converting the operand from TLK encoding. The engine decodes
+  compiled BCS and DLG text operands from bytes with the runtime's
+  encoding (Windows-1252 by default). The parsers retain their existing
+  operand case folding. `InView` aliases `LOS`, which first
+  checks perception and then calls `Range`
+  (Triggers.cpp:3225–3234/2393–2404, StringConversion.cpp:70–80,
+  ParseText.cpp:464–466, ParseBCS.cpp:125–126, GameScript.cpp:240).

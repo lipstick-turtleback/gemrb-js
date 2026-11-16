@@ -48,19 +48,21 @@ export class Table2da {
 	 * @param {string} defaultValue the table's default/empty marker
 	 * @param {string[]} columns data column names (row-name column excluded)
 	 * @param {Map<string, string[]>} rows row name → values
+	 * @param {[string, string[]][]} [orderedRows] file rows, including duplicate names
 	 */
-	constructor(name, version, defaultValue, columns, rows) {
+	constructor(name, version, defaultValue, columns, rows, orderedRows = [...rows]) {
 		this.name = name;
 		this.version = version;
 		this.defaultValue = defaultValue;
 		this.columns = columns;
 		this.rows = rows;
-		/** @type {string[]} insertion order, for iteration by index */
-		this.rowNames = [...rows.keys()];
+		// 2DAImporter.cpp:54–84 appends every row, including repeated names.
+		this.rowNames = orderedRows.map(([name]) => name);
+		this.rowValues = orderedRows.map(([, values]) => values);
 	}
 
 	get rowCount() {
-		return this.rows.size;
+		return this.rowNames.length;
 	}
 
 	/**
@@ -73,8 +75,7 @@ export class Table2da {
 
 	/** @param {number} index @returns {string[]|undefined} */
 	getRowByIndex(index) {
-		const name = this.rowNames[index];
-		return name === undefined ? undefined : this.rows.get(name);
+		return this.rowValues[index];
 	}
 
 	/**
@@ -112,7 +113,7 @@ export class Table2da {
 		const idx = this.columns.indexOf(column.toUpperCase());
 		if (idx === -1) return -1;
 		const needle = String(value).toUpperCase();
-		return this.rowNames.findIndex((name) => this.rows.get(name)?.[idx]?.toUpperCase() === needle);
+		return this.rowValues.findIndex((row) => row[idx]?.toUpperCase() === needle);
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -234,6 +235,8 @@ export function parse2da(text, name = "<memory>") {
 	let columns = null;
 	/** @type {Map<string, string[]>} */
 	const rows = new Map();
+	/** @type {[string, string[]][]} */
+	const orderedRows = [];
 	for (; i < lines.length; i++) {
 		const tokens = tokenize(lines[i]);
 		if (!tokens) continue;
@@ -244,11 +247,11 @@ export function parse2da(text, name = "<memory>") {
 			continue;
 		}
 		const [rowName, ...values] = tokens;
-		// Duplicate row names: last wins (mirrors GemRB's append + first-match lookup divergence;
-		// in practice shipped tables have unique names).
-		rows.set(rowName.toUpperCase(), values);
+		const key = rowName.toUpperCase();
+		orderedRows.push([key, values]);
+		rows.set(key, values); // Keep last-wins behavior for callers using the named map.
 	}
-	return new Table2da(name, version, defaultValue, columns ?? [], rows);
+	return new Table2da(name, version, defaultValue, columns ?? [], rows, orderedRows);
 }
 
 /**
@@ -257,11 +260,6 @@ export function parse2da(text, name = "<memory>") {
  * @param {Table2da} table
  */
 export function queryRow(table, matchColumn, matchValue, column) {
-	const idx = table.columns.indexOf(matchColumn.toUpperCase());
-	if (idx === -1) return "";
-	const needle = String(matchValue).toUpperCase();
-	const name = table.rowNames.find((n) => table.rows.get(n)?.[idx]?.toUpperCase() === needle);
-	return name === undefined
-		? ""
-		: (table.rows.get(name)?.[table.columns.indexOf(column.toUpperCase())] ?? "");
+	const row = table.findRowByColumn(matchColumn, matchValue);
+	return table.getRowByIndex(row)?.[table.columnIndex(column)] ?? "";
 }

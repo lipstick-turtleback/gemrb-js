@@ -314,11 +314,13 @@ export class Spellbook {
 
 	/** KnowSpell(resref, type, level) (Spellbook.cpp:253–279). */
 	knowSpell(resref, type = -1, level = -1) {
+		if (typeof resref !== "string") return false;
+		const ref = resref.toLowerCase();
 		const subKnow = (i) => {
 			for (const sm of this.spells[i] ?? []) {
 				for (const ks of sm.knownSpells) {
 					if (level !== -1 && ks.Level !== level) continue;
-					if (ks.SpellResRef !== resref) continue;
+					if (ks.SpellResRef.toLowerCase() !== ref) continue;
 					return true;
 				}
 			}
@@ -332,11 +334,13 @@ export class Spellbook {
 
 	/** HaveSpell(resref, flags) (Spellbook.cpp:281–301). */
 	haveSpell(resref, flags = 0) {
+		if (typeof resref !== "string") return false;
+		const ref = resref.toLowerCase();
 		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
 			for (const sm of this.spells[i]) {
 				for (const ms of sm.memorizedSpells) {
 					if (!ms.Flags) continue;
-					if (ms.SpellResRef !== resref) continue;
+					if (ms.SpellResRef.toLowerCase() !== ref) continue;
 					if (!(flags & HS_DEPLETE)) return true;
 					if (this.depleteSpell(ms) && this.sorcerer & (1 << i)) {
 						this.depleteLevel(sm, ms.SpellResRef);

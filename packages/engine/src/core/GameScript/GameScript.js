@@ -64,10 +64,13 @@ export class ScriptRuntime {
 		reallowScripts,
 		dialogHandler = null,
 		dialogTokens = new Map(),
+		// core->GetDictionary() (Triggers.cpp:3564), with the caller's defaults.
+		dictionary,
 		// core->GetTokenDictionary() — the global dialog/text token substitution map.
 		tokenDictionary = new Map(),
 		// core->GetString(strref) — TLK resolution is a host seam.
 		getString = () => "",
+		tlkEncoding = { encoding: "windows-1252" }, // StringConversion.cpp:70–80
 		dialogMovement = {
 			walkTo: (actor, point, flags, range) => {
 				if (actor.getCurrentArea()?.tileProps) actor.walkTo(point, flags, range);
@@ -114,8 +117,10 @@ export class ScriptRuntime {
 			new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
 		this.dialogHandler = dialogHandler;
 		this.dialogTokens = dialogTokens;
+		this.dictionary = dictionary;
 		this.tokenDictionary = tokenDictionary;
 		this.getString = getString;
+		this.tlkEncoding = tlkEncoding;
 		this.dialogMovement = dialogMovement;
 		this.displayString = displayString;
 		this.playSound = playSound;

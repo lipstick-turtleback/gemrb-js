@@ -3210,3 +3210,100 @@ int1; IsCreatureHiddenInShadows (3931–3942) — Modal.State == Modal.Stealth(3
 (3780–3791) — getStat(IE_MC_FLAGS) & MC_PLOT_CRITICAL(0x2000). Added AREA_TYPE (@grb/core), getOrient
 (Orientation.js), Modal (Actor.js) imports. Triggers.cpp portPercent 76 → 77. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 851: verify five draft triggers and port four more
+
+Verified the existing IsFacingSavedRotation, OriginalClass, HasDLC, StoryModeOn
+and IsInGuardianMantle drafts through IDS dispatch. Added the upstream class
+tables as Actor.wasClass defaults, wired the dictionary through ScriptRuntime
+(a runtime without a game dictionary uses zero), and used the shared IMM.GUARDIAN
+mask. Added AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber and
+pinned the flag, actor and roster edge cases through the same dispatcher.
+The source-cited behavior is in specs/bcs-interpreter.md §22. The Triggers.cpp
+file remains partial.
+
+## 2026-11-16 — round 852: spell and interaction event trigger dispatch
+
+Ported eight event predicates and the TriggerClick and FailedToOpen aliases.
+Spell event matching uses the existing queue and object matcher with
+unsigned param2 comparisons. Both Actor.turn branches now queue the canonical
+TurnedBy event. Restored the classic Detected event in Door.tryDetectSecret
+alongside the EE SecretDoorDetected path. Pinned all ten bindings in
+event-triggers.test.js through IDS dispatch, including real trap, turning and
+door event producers. Corrected the preceding round's AreaRestDisabled test
+to pass the area flags in the AreaMap services argument. Source citations and
+matching rules are in specs/bcs-interpreter.md §23.
+
+## 2026-11-16 — round 853: area, identity, flags and movement predicates
+
+Ported 15 trigger bindings, including the two Watcher's Keep names, numeric
+CurrentAreaIs, exact AreaCheckAllegiance, fog-backed PCCanSeePoint, script-name
+and flag tests, ModalStateObject and MovementRateGT/LT. Verified the existing
+ModalState and MovementRate handlers through the same tests. The named operands
+use real map and party resolution, and the visibility test reads an actual
+fog bitmap. ResRef and variable operands are read from the script record's raw
+string when a typed view is absent. Detached targets return false for predicates
+whose upstream body assumes a current map. Recorded the source behavior in
+specs/bcs-interpreter.md §24 and updated the Triggers.cpp ledger estimate.
+
+## 2026-11-16 — round 854: inventory aliases and actor state triggers
+
+Ported eight predicates and five aliases through IDS dispatch. Shared the
+inventory alias handlers with their canonical registrations and read the ResRef
+from the raw script operand when the record has no typed view. Folded case in
+Inventory.hasItem, findItem and hasItemInSlot so text triggers can match original
+item refs. Verified the equipped-type bitset, exact equipped mask, ranged and
+cursed slot checks, signed internal stats, low-word animation IDs, overhead
+display state, and returned disabled-button bit. Out-of-range button indices
+return zero. CurrentAmmo's slot-table dependency and the runtime laws are
+recorded in specs/bcs-interpreter.md §25.
+
+## 2026-11-16 — round 855: class, timer, visibility and turning predicates
+
+Ported thirteen trigger bindings. ClassLevel and LevelInClass keep their
+opposite operand orders and unsigned comparisons. Reused the BG class-slot
+and former-class defaults, and added the fixed IWD2 class-to-level-stat table
+to Actor. The per-game class tables still come from actor services. Also ported
+the UnselectableVariable family, CombatCounterGT/LT, AnyPCSeesEnemy over loaded
+maps, and CanTurn. The tests use actual Actor class lookups, a non-actor timer
+target, and a separate loaded map with a real visible-fog bit. Map visibility
+reads the live clock from the Game that owns the loaded map. Documented the
+source laws and slot table indexing for CurrentAmmo in specs/bcs-interpreter.md §26.
+
+## 2026-11-16 — round 856: slot table initialization and CurrentAmmo
+
+Ported the slottype.2da half of Interface.InitSlotTypes and FindSlot/QuerySlot
+accessors in Interface.js. Game initializes the table and the existing global
+Inventory indices when the GameData loader supplies the resource. Headless
+games without slottype can keep manually configured indices. CurrentAmmo
+uses the real equipped slot, exact missile effect, reverse row lookup and
+HasItemInSlot through standard IDS dispatch. The 2DA parser now preserves
+repeated rows for indexed queries alongside its existing last-wins named map.
+Verified synthetic aliases, the default and out-of-range queries, inventory
+setup and ammo dispatch. Also exercised the local GemRB BG2 and PST tables
+through Game construction. Source details are in specs/inventory.md.
+
+## 2026-11-16 — round 857: creature counts, spellbook aliases and help events
+
+Added eighteen bindings. The creature comparisons use the existing matcher
+with Actor.getXPLevel as its default and keep the PartyLevelVs aliases on
+the count-minus-living-party path. Spell aliases share their original
+guards, and numeric records now use the spellbook's ID overload instead of
+looking up a synthesized ResRef. The ResRef overloads fold case. Added
+AssaltedBy, Help and HelpEX, and exercised the help paths with the real
+map shout producer. Headless tests cover script dispatch, differing
+count and level modes, signed party differences, and a noncanonical spell
+resource that the numeric spell ID finds. Source rules are in
+specs/bcs-interpreter.md §27.
+
+## 2026-11-16 — round 858: dialogue and sight trigger aliases
+
+Ported thirteen bindings for dialogue eligibility, participation, last talker,
+talk counts, nearby dialogue, short display names and InView. Reused the
+dialog handler, party roster, map dialog lookup and shared LOS checks.
+CharName decodes byte-preserving BCS and DLG operands using the runtime
+TLK encoding (default Windows-1252).
+Missing dialog handlers represent an inactive conversation in headless runs.
+Tests exercise normal IDS dispatch, real dialog participant transitions,
+LOS and GD_CHECK gates, and non-ASCII display names. Source rules are in
+specs/bcs-interpreter.md §28.

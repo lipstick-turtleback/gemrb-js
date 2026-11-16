@@ -266,3 +266,29 @@ equipment flags, derives stack size and metadata flags from the ITM,
 and identifies items with zero lore requirement
 (`Interface.cpp:3298–3354`). The combat weapon and thieving slot models
 have their own existing paths. See [BCS §15](bcs-interpreter.md#15-inventory-presence-triggers-round-78).
+
+## Structural engine slot initialization and CurrentAmmo
+
+The structural engine initializes the inventory indices at Game construction
+when its GameData loader supplies `slottype.2da`. `SlotTable` reads that table
+in file order, initializes the fist, magic, weapon, ranged, quick, inventory,
+shield, head and armor indices, and serves the indexed slot queries
+(Interface.h:80–88, Interface.cpp:2730–2868). Inventory's slot indices are
+process-wide, as in GemRB. A resource-free Game can use the existing manual
+inventory configuration. `CurrentAmmo` returns false without a slot table.
+
+The table keeps both file-row and slot-number indices. `FindSlot` returns the
+first file-row index carrying the supplied slot number, or zero on a miss.
+The first definition writes metadata and effects at the numeric slot. An
+alias writes metadata at its file-row position and leaves the effects entry
+as it was. The 2DA parser keeps repeated rows for indexed queries, including
+the first-match engine name lookup. Its public named map still yields the
+last definition (2DAImporter.cpp:54–84/122–138, Interface.cpp:2740–2760/2803–2811).
+
+`CurrentAmmo` resolves the scripted actor, gets its equipped inventory slot,
+requires the exact missile slot effect, reverse-maps with `FindSlot`, and
+tests the supplied ResRef at that row index. An empty ResRef tests occupancy.
+The local GemRB BG2 and PST slot tables both map missile slot 11 to file row
+14. PST has 55 rows including aliases (Triggers.cpp:4676–4696,
+Inventory.cpp:233–246, unhardcoded/bg2/slottype.2da,
+unhardcoded/pst/slottype.2da).

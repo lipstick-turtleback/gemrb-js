@@ -27,6 +27,16 @@ const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DO
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
+/** SetMarkedSpell (Actions.cpp:5687–5703), also used by Triggers.cpp:2343–2349. */
+export function setMarkedSpell(sender, spellID) {
+	const actor = asActor(sender);
+	if (!actor) return;
+	if (spellID && (actor.objects.LastMarkedSpell || !actor.spellbook?.haveSpellById(spellID, 0))) {
+		return;
+	}
+	actor.objects.LastMarkedSpell = spellID;
+}
+
 /** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
 export function createMovementEffect(game, actor, area, position, face) {
 	if (actor.AreaName.slice(0, RESREF_SIZE).toLowerCase() === area.toLowerCase()) return false;

@@ -1807,8 +1807,9 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 674,
+			"round": 856,
 			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -1835,7 +1836,7 @@
 				"packages/engine/test/batch297-game-globaltint.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint/ApplyGlobalTint + plane locations + GetFamiliar/SetFamiliar/ResolveItemExpiry + LoadCRTable (GetXPFromCR already ported) + Infravision + SelectActor + SendHotKey/IncrementChapter; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648). GetFamiliar/SetFamiliar (Familiars[9]), ResolveItemExpiry (Game.cpp:1179,1184,292, r664). LoadCRTable moncrate grid (Game.cpp:1534, r669). Infravision party/racial/selection (Game.cpp:2156, r670). SelectActor + SELECT flags (Game.cpp:575, r672). SendHotKey/IncrementChapter (Game.cpp:1333,1378, r673). ApplyGlobalTint ({tint,flags}) (Game.cpp:2227, r674).",
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint/ApplyGlobalTint + plane locations + GetFamiliar/SetFamiliar/ResolveItemExpiry + LoadCRTable (GetXPFromCR already ported) + Infravision + SelectActor + SendHotKey/IncrementChapter; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648). GetFamiliar/SetFamiliar (Familiars[9]), ResolveItemExpiry (Game.cpp:1179,1184,292, r664). LoadCRTable moncrate grid (Game.cpp:1534, r669). Infravision party/racial/selection (Game.cpp:2156, r670). SelectActor + SELECT flags (Game.cpp:575, r672). SendHotKey/IncrementChapter (Game.cpp:1333,1378, r673). ApplyGlobalTint ({tint,flags}) (Game.cpp:2227, r674). r856 wires the Interface slot-table initialization into the Game constructor.",
 			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
 			"portPercent": 81
 		},
@@ -2029,9 +2030,12 @@
 			"wave": 4,
 			"status": "verified",
 			"target": "packages/engine/src/core/GameScript/Matching.js",
-			"tests": ["packages/engine/test/matching.test.js"],
-			"round": 338,
-			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected.",
+			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 857,
+			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected. r857 defaults GetObjectLevelCount to Actor.getXPLevel (Matching.cpp:494–516).",
 			"portPercent": 100
 		},
 		"core/GameScript/Matching.h": {
@@ -2126,10 +2130,10 @@
 				"packages/engine/test/perception.test.js",
 				"packages/engine/test/area-xp-triggers.test.js"
 			],
-			"round": 850,
+			"round": 858,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js, ~275 of 378 handlers wired incl. the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency) and the weapon family OutOfAmmo/HaveUsableWeaponEquipped/HasWeaponEquipped (+typo/EE aliases)/IsWeaponRanged/InWeaponRange/ChargeCount/Sequence (r570)) + variable/dialog triggers. Remaining ~27%: the long tail of object-specific triggers and GT/LT variants (NumTimesInteracted/ObjectActionListEmpty/PersonalSpaceDistance/InLine/AtLocation/NearLocation/CreatureHidden/BecameVisible/etc.). r847 +7 AnimState/AreaFlag/Frame/OnScreen/CalendarDay(+GT/LT) triggers in StatTriggerLinks.js (getStance, map.AreaFlags, getAnimation.frame range, viewport.pointInside, calendar.getCalendarDay(gameTime/day_size)). r848 +4 Summoned/Reset (matchTrigger summoned/reset globalID), InMyGroup (IE_SPECIFIC equality), Vacant (ST_AREA getActorCount/getActor, IF.USEEXIT + isInExtendedParty); added ST_AREA to the ScriptableType destructure. r849 +3 IsRotation (getOrientation==int0), ModalState (objectParameter retarget, Modal.State==int0), MovementRate (getBase IE_MOVEMENTRATE, immobile->0, ==int0). r850 +5 IsFacingObject (getOrient), IsExtendedNight (AREA_TYPE.EXTENDED_NIGHT), IsWeather (weatherBits&int0==int1), IsCreatureHiddenInShadows (Modal.Stealth), IsPathCriticalObject (IE_MC_FLAGS&0x2000); added AREA_TYPE/getOrient/Modal imports.",
-			"portPercent": 77
+			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js including the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency) and the weapon family OutOfAmmo/HaveUsableWeaponEquipped/HasWeaponEquipped (+typo/EE aliases)/IsWeaponRanged/InWeaponRange/ChargeCount/Sequence (r570)) + variable/dialog triggers. r847 +7 AnimState/AreaFlag/Frame/OnScreen/CalendarDay(+GT/LT) triggers in StatTriggerLinks.js (getStance, map.AreaFlags, getAnimation.frame range, viewport.pointInside, calendar.getCalendarDay(gameTime/day_size)). r848 +4 Summoned/Reset (matchTrigger summoned/reset globalID), InMyGroup (IE_SPECIFIC equality), Vacant (ST_AREA getActorCount/getActor, IF.USEEXIT + isInExtendedParty); added ST_AREA to the ScriptableType destructure. r849 +3 IsRotation (getOrientation==int0), ModalState (objectParameter retarget, Modal.State==int0), MovementRate (getBase IE_MOVEMENTRATE, immobile->0, ==int0). r850 +5 IsFacingObject (getOrient), IsExtendedNight (AREA_TYPE.EXTENDED_NIGHT), IsWeather (weatherBits&int0==int1), IsCreatureHiddenInShadows (Modal.Stealth), IsPathCriticalObject (IE_MC_FLAGS&0x2000); added AREA_TYPE/getOrient/Modal imports. r851 +9 verified triggers: IsFacingSavedRotation, OriginalClass, HasDLC, StoryModeOn, IsInGuardianMantle, AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber (stat-trigger-links.test.js, through IDS dispatch). r852 +8 event predicates and 2 aliases: TargetUnreachable, TrapTriggered, TurnedBy, SpellCast/Priest/Innate/OnMe, SecretDoorDetected, TriggerClick and FailedToOpen (event-triggers.test.js). r853 +15 verified area/name/flag/modal/movement bindings and verified ModalState and MovementRate through IDS dispatch (area-xp-triggers.test.js, stat-trigger-links.test.js). r854 +8 predicates and 5 inventory aliases verified in stat-trigger-links.test.js. r855 +13 verified class-level, unselectable/combat-counter, enemy-visibility and CanTurn predicates (stat-trigger-links.test.js). r856 verified CurrentAmmo against the initialized slot table and inventory (stat-trigger-links.test.js). r857 +18 creature-count, spellbook and help bindings, verified in stat-trigger-links.test.js and event-triggers.test.js. r858 +13 dialogue and LOS bindings through DialogLinks.js and StatTriggerLinks.js (dialog-links.test.js).",
+			"portPercent": 94
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -2693,11 +2697,14 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"notes": "Central hub implementations distributed across engine modules: HasFeature (GFFlags), ApplySpell/ApplyEffect/ApplySpellPoint (Scriptable cast pipeline), ReadDamageTypeTable (GameData dmginfo), GetDeathVarFormat (NumDead trigger), GetTokenDictionary (tokenDictionary), GetString/GetMBString (TLK seams), GetGame/GetWorldMap/GetCurrentArea accessors. The bulk is host seams by design (rule 5): GameLoop/HandleEvents/GSUpdate, GUI/WindowManager, audio/video drivers, fonts/palettes/cursors/tooltips, save/load UI + CompressSave. Unported behavioral table helpers: Get*Bonus/ResolveStatBonus (need the AbilityTables .dat loader, Interface.cpp:75), slot queries (FindSlot/QuerySlot*), CanUseItemType/CheckItemType, GetRumour, GetListFrom2DA, ReadItem/SanitizeItem/ResolveRandomItem, pause/autopause. Interface.h assessed 35% (r526).",
-			"round": 574,
+			"notes": "Central hub implementations distributed across engine modules: HasFeature (GFFlags), ApplySpell/ApplyEffect/ApplySpellPoint (Scriptable cast pipeline), ReadDamageTypeTable (GameData dmginfo), GetDeathVarFormat (NumDead trigger), GetTokenDictionary (tokenDictionary), GetString/GetMBString (TLK seams), GetGame/GetWorldMap/GetCurrentArea accessors. The bulk is host seams by design (rule 5): GameLoop/HandleEvents/GSUpdate, GUI/WindowManager, audio/video drivers, fonts/palettes/cursors/tooltips, save/load UI + CompressSave. Unported behavioral table helpers: Get*Bonus/ResolveStatBonus (need the AbilityTables .dat loader, Interface.cpp:75), CanUseItemType/CheckItemType, GetRumour, GetListFrom2DA, ReadItem/SanitizeItem/ResolveRandomItem, pause/autopause.  r856 ports the slottype half of InitSlotTypes, FindSlot and QuerySlot accessors (Interface.js; stat-trigger-links.test.js).",
+			"round": 856,
 			"target": "packages/engine/src/core/GameData.js",
-			"tests": ["packages/engine/test/gamedata.test.js"],
-			"portPercent": 33
+			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/gamedata.test.js"
+			],
+			"portPercent": 35
 		},
 		"core/Interface.h": {
 			"loc": 755,
@@ -2705,10 +2712,13 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 543,
-			"tests": ["packages/engine/test/batch76-cast-message.test.js"],
-			"notes": "Central hub: behavioral declarations distributed across engine modules (HasFeature/GetString/Roll/GetGame/GetWorldMap/SummonCreature/ApplySpell/ApplyEffect/ReadDamageTypeTable/TranslateStat/GetResRefFrom2DA/LoadSymbol/cutscene/RegisterOpcodes/SetTimer etc.), EF_/EAM_/EAR_/MAX_CIRCLE_SIZE/TimeStruct/DamageInfoStruct/FT vocabularies ported (FT in DisplayMessage.js, r543). Remainder is host seams (GUI/audio/video drivers, WindowManager, main loop, fonts/palettes/cursors, save/load UI) plus unported table helpers (Get*Bonus/ResolveStatBonus, slot queries, CanUseItemType, GetRumour, GetListFrom2DA, ReadItem/SanitizeItem/ResolveRandomItem, pause/autopause, QF_/AUTOPAUSE/STAT_CON_/STAT_INT_/SLOT_EFFECT_ vocabularies).",
-			"portPercent": 35
+			"round": 856,
+			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/batch76-cast-message.test.js"
+			],
+			"notes": "Central hub: behavioral declarations distributed across engine modules (HasFeature/GetString/Roll/GetGame/GetWorldMap/SummonCreature/ApplySpell/ApplyEffect/ReadDamageTypeTable/TranslateStat/GetResRefFrom2DA/LoadSymbol/cutscene/RegisterOpcodes/SetTimer etc.), EF_/EAM_/EAR_/MAX_CIRCLE_SIZE/TimeStruct/DamageInfoStruct/FT vocabularies ported (FT in DisplayMessage.js, r543). Remainder is host seams (GUI/audio/video drivers, WindowManager, main loop, fonts/palettes/cursors, save/load UI) plus unported table helpers (Get*Bonus/ResolveStatBonus, CanUseItemType, GetRumour, GetListFrom2DA, ReadItem/SanitizeItem/ResolveRandomItem, pause/autopause, QF_/AUTOPAUSE/STAT_CON_/STAT_INT_/SLOT_EFFECT_ vocabularies). r856 supplies the SlotType record and FindSlot/QuerySlot accessors in Interface.js.",
+			"portPercent": 36
 		},
 		"core/InterfaceConfig.cpp": {
 			"loc": 418,
@@ -2742,14 +2752,15 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Inventory.js",
 			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/inventory.test.js",
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/batch275-inventory-ranged.test.js",
 				"packages/engine/test/batch290-inventory-usedweapon.test.js",
 				"packages/engine/test/batch291-inventory-equipmentinfo.test.js"
 			],
-			"round": 678,
-			"notes": "core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, copyFrom) + FistsEquipped/MagicSlotEquipped/GetItemPointer(private #helper)/GetShieldItemType/GetArmorItemType/GetEquipExclusion/ProvidesCriticalAversion/FindStealableItem + launcher/ammunition lookups FindRangedProjectile/FindRangedWeapon/FindSlotRangedWeapon/FindTypedRangedWeapon + GetUsedWeapon/GetEquippedExtHeader + GetEquipmentInfo ported. Equip/weapon slice mechanically translated (unverified, r678): EquipItem/SetEquippedSlot/WhyCantEquip/CanUseShieldSlot, AddSlotEffects/RemoveSlotEffects, CanEquipRanged/EquipBestWeapon, CacheAllWeaponInfo/CacheWeaponInfo/UpdateWeaponAnimation/UpdateShieldAnimation, DropItemAtLocation, BreakItemSlot, EnforceUsability, dump. UnEquipItem (Inventory.cpp:1071, remove-curse aware, r598). AddSlotItemRes/SetSlotItemRes (Inventory.cpp:1638,1659, r645). FindRanged* (Inventory.cpp:1095-1164, r652) on #getItemPointer. GetUsedWeapon({item,slot})/GetEquippedExtHeader + SLOT_EFFECT enum (Inventory.cpp:1561,1387, r667). GetEquipmentInfo (IDReq/pagination/charges) (Inventory.cpp:1828, r668).",
+			"round": 854,
+			"notes": "core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, copyFrom) + FistsEquipped/MagicSlotEquipped/GetItemPointer(private #helper)/GetShieldItemType/GetArmorItemType/GetEquipExclusion/ProvidesCriticalAversion/FindStealableItem + launcher/ammunition lookups FindRangedProjectile/FindRangedWeapon/FindSlotRangedWeapon/FindTypedRangedWeapon + GetUsedWeapon/GetEquippedExtHeader + GetEquipmentInfo ported. Equip/weapon slice mechanically translated (unverified, r678): EquipItem/SetEquippedSlot/WhyCantEquip/CanUseShieldSlot, AddSlotEffects/RemoveSlotEffects, CanEquipRanged/EquipBestWeapon, CacheAllWeaponInfo/CacheWeaponInfo/UpdateWeaponAnimation/UpdateShieldAnimation, DropItemAtLocation, BreakItemSlot, EnforceUsability, dump. UnEquipItem (Inventory.cpp:1071, remove-curse aware, r598). AddSlotItemRes/SetSlotItemRes (Inventory.cpp:1638,1659, r645). FindRanged* (Inventory.cpp:1095-1164, r652) on #getItemPointer. GetUsedWeapon({item,slot})/GetEquippedExtHeader + SLOT_EFFECT enum (Inventory.cpp:1561,1387, r667). GetEquipmentInfo (IDReq/pagination/charges) (Inventory.cpp:1828, r668). r854 verifies case-folded item queries and the CanEquipRanged trigger path in stat-trigger-links.test.js.",
 			"portPercent": 68
 		},
 		"core/Inventory.h": {
@@ -2951,9 +2962,10 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel + GetContainerByGlobalID/GetDoorByGlobalID + GetCursor/AddMapNote/RemoveMapNote + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648). GetContainerByGlobalID/GetDoorByGlobalID (Map.cpp:1836,1825, r675). GetCursor/AddMapNote/RemoveMapNote (Map.cpp:1090,277,284, r676). All 59 remaining stubs mechanically translated (unverified, r682): GetNext* iterators, GetReverbProperties/SetTileMapProps/traversability-cache, ResolveTerrainSound/FogTileUncovered, HasWeather/GetWeather/SpawnsAlive/HasVVCCell/GetAnimation/AddVVCell/AddAnimation/AddContainer/AddSpawn, UpdateProjectiles/Shout/ActorSpottedByPlayer/HandleAutopauseForVisible/InitActors/JumpActors/SelectActors/PurgeArea/PlayAreaSong, SetTrackString/DisplayTrackString/FadeSparkle/Sparkle/SetAmbients/SetupAmbients/SetBackground/ConsolidateContainers/MoveVisibleGroundPiles(+MergePiles)/LoadIniSpawn/AdjustPositionNavmap/RandomWalk/BehindWall/WallsIntersectingRegion, and the Draw*/SetDrawingStencilFor* host-raster seams.",
-			"round": 682,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel + GetContainerByGlobalID/GetDoorByGlobalID + GetCursor/AddMapNote/RemoveMapNote + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648). GetContainerByGlobalID/GetDoorByGlobalID (Map.cpp:1836,1825, r675). GetCursor/AddMapNote/RemoveMapNote (Map.cpp:1090,277,284, r676). All 59 remaining stubs mechanically translated (unverified, r682): GetNext* iterators, GetReverbProperties/SetTileMapProps/traversability-cache, ResolveTerrainSound/FogTileUncovered, HasWeather/GetWeather/SpawnsAlive/HasVVCCell/GetAnimation/AddVVCell/AddAnimation/AddContainer/AddSpawn, UpdateProjectiles/Shout/ActorSpottedByPlayer/HandleAutopauseForVisible/InitActors/JumpActors/SelectActors/PurgeArea/PlayAreaSong, SetTrackString/DisplayTrackString/FadeSparkle/Sparkle/SetAmbients/SetupAmbients/SetBackground/ConsolidateContainers/MoveVisibleGroundPiles(+MergePiles)/LoadIniSpawn/AdjustPositionNavmap/RandomWalk/BehindWall/WallsIntersectingRegion, and the Draw*/SetDrawingStencilFor* host-raster seams. r855 reads the owning Game clock for AnyPCSeesEnemy (Map.cpp:404–415).",
+			"round": 855,
 			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
@@ -3617,6 +3629,7 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
+				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/actor-stats.test.js",
 				"packages/engine/test/actor-pcf.test.js",
 				"packages/engine/test/actor-saves.test.js",
@@ -3647,8 +3660,8 @@
 				"packages/engine/test/batch216-override.test.js",
 				"packages/engine/test/batch273-actor-simple-methods.test.js"
 			],
-			"round": 708,
-			"notes": "ALL methods now have bodies (bulk mechanical translation complete, unverified). stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors. r708 finished the last 6 (DisplayCombatFeedback, Draw, DrawActorSprite, PerformAttack, RefreshPCStats, UpdateActorState). Bulk batches r684-r707 covered class/kit/feats/skills/combat-state/visibility, VVC/quickslot/action-button/XP/animation/dual-wield, setters, combat getters, state/sound, draw/sound, modal/fist/interact/usability, anim/speed/cleave/misc, round/hibernate/disruption, interact/verbal/quickslot/vvc, drawing-region/modal/fatigue/stance, puppet/quickweapon/hit/charge/itemslot/favored, soundset resolution, death/XP/UMD/spell-restore, APR/circle/soundfolder/touch/hide, UMD/useitem/hide-iwd2/turn/anim-id, spell-target/anim-update/modal-check/style-apr/weapon-damage, sneak/backstab/damage-anim/hit-sound, attacked/speed-ini/proficiency/combat-details, interact-v1/usability/sorcerer/copy-self/on-death, effects/feats/extra-settings/clab-mc, clab/kit/stats/derived-stats, derived-stats-hof/refresh-hp/use-item, advance-animations/init-buttons/modal-state. Next phase: verify which mechanical ports actually work (AdvanceAnimations, InitButtons, UpdateModalState). r706 derived-stats-hof/refresh-hp/use-item (CreateDerivedStats, RefreshHP, UseItem). r705 clab/kit/stats/derived-stats (ApplyClab, ApplyKit, CreateStats, InitStatsOnLoad, CreateDerivedStatsBG, CreateDerivedStatsIWD2). r704 effects/feats/extra-settings/clab-mc (AddEffects, ApplyFeats, ApplyExtraSettings, ApplyClab2MC). r703 interact-v1/usability/sorcerer/copy-self/on-death (HandleInteractV1, CheckUsability, ChangeSorcererType, CopySelf, CheckOnDeath). r702 attacked/speed-ini/proficiency/combat-details (AttackedBy, CalculateSpeedFromINI, GetProficiencyBonus, GetCombatDetails). r701 sneak/backstab/damage-anim/hit-sound (GetSneakAttackDamage, GetBackstabDamage, PlayDamageAnimation, PlayHitSound). r700 spell-target/anim-update/modal-check/style-apr/weapon-damage (InvalidSpellTarget, UpdateAnimationID, ModalSpellSkillCheck, GetStyleExtraAPR, ModifyWeaponDamage). r699 UMD/useitem/hide-iwd2/turn/anim-id (TryUsingMagicDevice, UseItemPoint, TryToHideIWD2, Turn, SetAnimationID). r698 APR/circle/soundfolder/touch/hide (SetBaseAPRandAB, SetCircleSize, SetSoundFolder, TouchAttack, TryToHide). r697 death/XP/UMD/spell-restore (ReactToDeath, ProcessKillXP, RequiresUMD, RestoreSpellLevel). r696 soundset resolution (GetSoundFrom2DA, GetSoundFromINI, GetVerbalConstantSound, PlayExistenceSounds). r695 puppet/quickweapon/hit/charge/itemslot/favored (CheckPuppet, CheckWeaponQuickSlot, GetHit, ChargeItem, GetItemSlotInfo, GetFavoredPenalties). r694 drawing-region/modal/fatigue/stance (UpdateDrawingRegion, ApplyModal, UpdateFatigue, HandleActorStance). r693 interact/verbal/quickslot/vvc (Interact, VerbalConstant, CommandActor, ReinitQuickSlots, UpdateDrawingState). r692 round/hibernate/disruption (DisplayHeadHPRatio, InitRound, HibernateIfAble, IdleActions, CheckSpellDisruption). r691 anim/speed/cleave/misc (AddAnimation, CalculateSpeed, CalculateSpeedFromRate, CheckCleave, DisplayStringOrVerbalConstant, DestroySelf, CopyPortrait, DropItem). r690 modal/fist/interact/usability (SetupQuickSlot, SetupFist, GetPartyComment, Unusable, SetModal, SetModalSpell). r689 draw/sound (SetDefaultActions, getSizeCategory, dumpMaxValues, ShouldDrawCircle, ShouldDrawReticle, PlayArmorSound, PlaySelectionSound, PlayWalkSound, PlaySwingSound). r688 state/sound (StopAttack, ResetMC, ResetState, ListLevels, IncrementDeathVariable, SeeAnyOne, GetSoundFromFile, PlayWarCry). r687 combat getters (GetCriticalType, PlayCritDamageAnimation, GetWeaponRange, WeaponDamageBonus, GetDamageReduction, GetWildMod, GetHpAdjustment, BAB2APR, GetNonProficiencyPenalty, GetActorNameByID, GetNextStance). r686 setters (SetFistStat, SetMCFlag, SetLockedPalette, UnlockPalette, SetAnimatedTalking, SetLeader, SetRunFlags, SetGradient, SetColor, SetColorMod, SetName, SetPortrait, SetUsedWeapon, SetUsedShield, SetUsedHelmet). r685 batch (ClearCurrentStanceAnims, HasVVCCell, GetVVCCells, FindOverlay, AddVVCell, RemoveVVCells, GetQuickSlot, SetEquippedQuickSlot, SetActionButtonRow, GetActionButtonRow, Gemrb2IWD2Qslot, IWD2GemrbQslot, AddExperience, GetNextAnimation, GetPrevAnimation, GetWeapon, IsDualWielding). r684 batch: class/kit (GetClassID/GetClassMask/GetBookMask/GetLevelInClass/GetClassLevel/IsDualInactive/IsDualSwap/WasClass/GetActiveClass/IsKitInactive/GetKitIndex), feats/skills (SetFeat/SetFeatValue/GetFeat/HasFeat/GetSkill/GetSkillBonus), combat-state/visibility (ShouldStopAttack/IsReverseToHit/HasBodyHeat/IsBehind/Disabled/Untargetable/IsInvisibleTo/GetArmorCode/GetArmorSound) + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590). pcf_morale/pcf_morale_break (Actor.cpp:827-868, panic/recovery + state-override/cutscene/ACF_OVERRIDE suppression) + Panic seam (r591). OverrideActions/CheckCharmOverride/CheckConfusionOverride/ForceOverrideAction (Actor.cpp:3929-4035) wired as the default overrideActions seam (r592). SetOverlay (Actor.cpp:10340, IE_SANCTUARY overlay bit, r593). Resurrect (Actor.cpp:5455, revive at 1HP + death-var reset + EMERGE) + deadArea field (r599). die(killer, giveXP) signature aligned to Actor.cpp:5613 (r600). sendDiedTrigger seam (Actor.cpp:5539, r603). LearnSpell (Actor.cpp:6405, chance-to-learn roll + specialist adjustment + innate auto-memo + XP, r618). IsCriticalEffectEligible (Actor.cpp:7320) + ITEM_AT_* constants (r639). Modal enum + Modal.State field (Actor.h:50,293, r644).",
+			"round": 855,
+			"notes": "ALL methods now have bodies (bulk mechanical translation complete, unverified). stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors. r708 finished the last 6 (DisplayCombatFeedback, Draw, DrawActorSprite, PerformAttack, RefreshPCStats, UpdateActorState). Bulk batches r684-r707 covered class/kit/feats/skills/combat-state/visibility, VVC/quickslot/action-button/XP/animation/dual-wield, setters, combat getters, state/sound, draw/sound, modal/fist/interact/usability, anim/speed/cleave/misc, round/hibernate/disruption, interact/verbal/quickslot/vvc, drawing-region/modal/fatigue/stance, puppet/quickweapon/hit/charge/itemslot/favored, soundset resolution, death/XP/UMD/spell-restore, APR/circle/soundfolder/touch/hide, UMD/useitem/hide-iwd2/turn/anim-id, spell-target/anim-update/modal-check/style-apr/weapon-damage, sneak/backstab/damage-anim/hit-sound, attacked/speed-ini/proficiency/combat-details, interact-v1/usability/sorcerer/copy-self/on-death, effects/feats/extra-settings/clab-mc, clab/kit/stats/derived-stats, derived-stats-hof/refresh-hp/use-item, advance-animations/init-buttons/modal-state. Next phase: verify which mechanical ports actually work (AdvanceAnimations, InitButtons, UpdateModalState). r706 derived-stats-hof/refresh-hp/use-item (CreateDerivedStats, RefreshHP, UseItem). r705 clab/kit/stats/derived-stats (ApplyClab, ApplyKit, CreateStats, InitStatsOnLoad, CreateDerivedStatsBG, CreateDerivedStatsIWD2). r704 effects/feats/extra-settings/clab-mc (AddEffects, ApplyFeats, ApplyExtraSettings, ApplyClab2MC). r703 interact-v1/usability/sorcerer/copy-self/on-death (HandleInteractV1, CheckUsability, ChangeSorcererType, CopySelf, CheckOnDeath). r702 attacked/speed-ini/proficiency/combat-details (AttackedBy, CalculateSpeedFromINI, GetProficiencyBonus, GetCombatDetails). r701 sneak/backstab/damage-anim/hit-sound (GetSneakAttackDamage, GetBackstabDamage, PlayDamageAnimation, PlayHitSound). r700 spell-target/anim-update/modal-check/style-apr/weapon-damage (InvalidSpellTarget, UpdateAnimationID, ModalSpellSkillCheck, GetStyleExtraAPR, ModifyWeaponDamage). r699 UMD/useitem/hide-iwd2/turn/anim-id (TryUsingMagicDevice, UseItemPoint, TryToHideIWD2, Turn, SetAnimationID). r698 APR/circle/soundfolder/touch/hide (SetBaseAPRandAB, SetCircleSize, SetSoundFolder, TouchAttack, TryToHide). r697 death/XP/UMD/spell-restore (ReactToDeath, ProcessKillXP, RequiresUMD, RestoreSpellLevel). r696 soundset resolution (GetSoundFrom2DA, GetSoundFromINI, GetVerbalConstantSound, PlayExistenceSounds). r695 puppet/quickweapon/hit/charge/itemslot/favored (CheckPuppet, CheckWeaponQuickSlot, GetHit, ChargeItem, GetItemSlotInfo, GetFavoredPenalties). r694 drawing-region/modal/fatigue/stance (UpdateDrawingRegion, ApplyModal, UpdateFatigue, HandleActorStance). r693 interact/verbal/quickslot/vvc (Interact, VerbalConstant, CommandActor, ReinitQuickSlots, UpdateDrawingState). r692 round/hibernate/disruption (DisplayHeadHPRatio, InitRound, HibernateIfAble, IdleActions, CheckSpellDisruption). r691 anim/speed/cleave/misc (AddAnimation, CalculateSpeed, CalculateSpeedFromRate, CheckCleave, DisplayStringOrVerbalConstant, DestroySelf, CopyPortrait, DropItem). r690 modal/fist/interact/usability (SetupQuickSlot, SetupFist, GetPartyComment, Unusable, SetModal, SetModalSpell). r689 draw/sound (SetDefaultActions, getSizeCategory, dumpMaxValues, ShouldDrawCircle, ShouldDrawReticle, PlayArmorSound, PlaySelectionSound, PlayWalkSound, PlaySwingSound). r688 state/sound (StopAttack, ResetMC, ResetState, ListLevels, IncrementDeathVariable, SeeAnyOne, GetSoundFromFile, PlayWarCry). r687 combat getters (GetCriticalType, PlayCritDamageAnimation, GetWeaponRange, WeaponDamageBonus, GetDamageReduction, GetWildMod, GetHpAdjustment, BAB2APR, GetNonProficiencyPenalty, GetActorNameByID, GetNextStance). r686 setters (SetFistStat, SetMCFlag, SetLockedPalette, UnlockPalette, SetAnimatedTalking, SetLeader, SetRunFlags, SetGradient, SetColor, SetColorMod, SetName, SetPortrait, SetUsedWeapon, SetUsedShield, SetUsedHelmet). r685 batch (ClearCurrentStanceAnims, HasVVCCell, GetVVCCells, FindOverlay, AddVVCell, RemoveVVCells, GetQuickSlot, SetEquippedQuickSlot, SetActionButtonRow, GetActionButtonRow, Gemrb2IWD2Qslot, IWD2GemrbQslot, AddExperience, GetNextAnimation, GetPrevAnimation, GetWeapon, IsDualWielding). r684 batch: class/kit (GetClassID/GetClassMask/GetBookMask/GetLevelInClass/GetClassLevel/IsDualInactive/IsDualSwap/WasClass/GetActiveClass/IsKitInactive/GetKitIndex), feats/skills (SetFeat/SetFeatValue/GetFeat/HasFeat/GetSkill/GetSkillBonus), combat-state/visibility (ShouldStopAttack/IsReverseToHit/HasBodyHeat/IsBehind/Disabled/Untargetable/IsInvisibleTo/GetArmorCode/GetArmorSound) + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590). pcf_morale/pcf_morale_break (Actor.cpp:827-868, panic/recovery + state-override/cutscene/ACF_OVERRIDE suppression) + Panic seam (r591). OverrideActions/CheckCharmOverride/CheckConfusionOverride/ForceOverrideAction (Actor.cpp:3929-4035) wired as the default overrideActions seam (r592). SetOverlay (Actor.cpp:10340, IE_SANCTUARY overlay bit, r593). Resurrect (Actor.cpp:5455, revive at 1HP + death-var reset + EMERGE) + deadArea field (r599). die(killer, giveXP) signature aligned to Actor.cpp:5613 (r600). sendDiedTrigger seam (Actor.cpp:5539, r603). LearnSpell (Actor.cpp:6405, chance-to-learn roll + specialist adjustment + innate auto-memo + XP, r618). IsCriticalEffectEligible (Actor.cpp:7320) + ITEM_AT_* constants (r639). Modal enum + Modal.State field (Actor.h:50,293, r644). r852 pins Turn's canonical TurnedBy event production on both eligible targets (Actor.cpp:5416/5430). r855 supplies static BG class and IWD2 level-stat lookup defaults for script predicates (Actor.cpp:127–146/10723–10780).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
 			"portPercent": 99
 		},
@@ -3735,9 +3748,10 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 665,
-			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665).",
+			"round": 852,
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295).",
 			"tests": [
+				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/batch67-door.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/batch272-rest-doors-map.test.js",
@@ -3921,8 +3935,8 @@
 				"packages/engine/test/batch82-cast-end.test.js",
 				"packages/engine/test/batch83-wild-surge.test.js"
 			],
-			"round": 550,
-			"notes": "Essentially complete: state/triggers/timers/action queue/script scheduling + the full spell-cast pipeline (CanCast/SpellCast/CastSpell/CastSpellPoint/CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge incl. case-3 recursive reroll/DisplaySpellCastMessage/SpellcraftCheck/SendTriggerToAll/ResetCastingState). Remaining: AddAction(string) overload (delegates to GameScript generateAction) + destructor semantics.",
+			"round": 852,
+			"notes": "Essentially complete: state/triggers/timers/action queue/script scheduling + the full spell-cast pipeline (CanCast/SpellCast/CastSpell/CastSpellPoint/CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge incl. case-3 recursive reroll/DisplaySpellCastMessage/SpellcraftCheck/SendTriggerToAll/ResetCastingState). Remaining: AddAction(string) overload (delegates to GameScript generateAction) + destructor semantics. r852 pins unsigned param2 matching and the zero wildcard (Scriptable.cpp:672–682).",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
 			"portPercent": 97
 		},
@@ -4119,15 +4133,16 @@
 			"wave": 1,
 			"status": "partial",
 			"purpose": "Known and memorized spells, level slots, charging, and casting stock.",
-			"round": 658,
+			"round": 857,
 			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/batch59-spellbook.test.js",
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/batch279-spellbook-charging.test.js",
 				"packages/engine/test/batch280-spellbook-booktype.test.js",
 				"packages/engine/test/batch281-spellbook-deplete.test.js"
 			],
-			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo + charging family ChargeSpell/ChargeAllSpells/CreateSorcererMemory/FindUnchargedSpell + SetBookType/RemoveMemorization/ReleaseMemory + DepleteSpell(record) ClearSpellInfo fix + DepleteSpell(type) DrainSpells path; remaining deferred DepleteSpell(type,page,slot) (unused, swapped-index upstream bug) + ORDERED_KNOWN_SPELLS name ordering + dump debug later stages. ChargeSpell both overloads, ChargeAllSpells, CreateSorcererMemory, FindUnchargedSpell (Spellbook.cpp:931,853,840,815, r656). SetBookType, RemoveMemorization, ReleaseMemory, DepleteSpell(record) fix (Spellbook.cpp:446,362,57,950, r657). DepleteSpell(type) merged with record form (Spellbook.cpp:873, r658).",
+			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo + charging family ChargeSpell/ChargeAllSpells/CreateSorcererMemory/FindUnchargedSpell + SetBookType/RemoveMemorization/ReleaseMemory + DepleteSpell(record) ClearSpellInfo fix + DepleteSpell(type) DrainSpells path; remaining deferred DepleteSpell(type,page,slot) (unused, swapped-index upstream bug) + ORDERED_KNOWN_SPELLS name ordering + dump debug later stages. ChargeSpell both overloads, ChargeAllSpells, CreateSorcererMemory, FindUnchargedSpell (Spellbook.cpp:931,853,840,815, r656). SetBookType, RemoveMemorization, ReleaseMemory, DepleteSpell(record) fix (Spellbook.cpp:446,362,57,950, r657). DepleteSpell(type) merged with record form (Spellbook.cpp:873, r658). r857 verifies case-folded ResRef and native numeric spellbook dispatch from scripts.",
 			"portPercent": 92
 		},
 		"core/Spellbook.h": {
@@ -5364,6 +5379,9 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/table-2da.js",
+			"round": 856,
+			"notes": "r856 preserves repeated file rows for indexed queries while keeping the named map contract.",
+			"tests": ["packages/core/test/gemrb-oracle-2da.test.js"],
 			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.h": {
@@ -6727,7 +6745,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-16",
-		"round": 850,
+		"round": 858,
 		"updated": "2026-11-16",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

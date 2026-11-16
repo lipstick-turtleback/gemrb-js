@@ -120,8 +120,8 @@ export function xthNearestMyGroupOfType(origin, targets, count, flags) {
  * GameScript matching with per-game configuration (GameScript.cpp:1670–1692).
  * The defaults match GSUtils.cpp:52–55 and BG2's script.2da. The IDS table is
  * indexed by field and the object filter table by filter ID. Supply
- * getActiveClass(actor) and getXPLevel(actor, modified) for creature
- * protection and level counts until the actor class system is ported.
+ * getActiveClass(actor) and getXPLevel(actor, modified) to override the
+ * actor queries used for creature protection and level counts.
  */
 export class Matching {
 	constructor({
@@ -136,7 +136,7 @@ export class Matching {
 		warn = () => {},
 		getObjectFilterName = () => "",
 		getActiveClass,
-		getXPLevel,
+		getXPLevel = (actor, modified) => actor.getXPLevel(modified),
 	} = {}) {
 		this.game = game;
 		this.hasFeature = hasFeature;

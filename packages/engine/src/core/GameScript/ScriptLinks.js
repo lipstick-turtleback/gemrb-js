@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: 100% (ported) / 82% (partial) / 77% (partial)
+// Readiness: 100% (ported) / 82% (partial) / 94% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,6 +25,7 @@ function wait(sender, ticks) {
 }
 
 const noAction = () => {}; // Actions.cpp:98–101
+const falseTrigger = () => 0; // Triggers.cpp:1516
 
 export const actionLinks = [
 	["actionoverride", noAction, AF_INVALID], // GameScript.cpp:488
@@ -57,7 +58,9 @@ export const actionLinks = [
 ];
 
 export const triggerLinks = [
-	["false", () => 0, 0], // Triggers.cpp:1516
+	["false", falseTrigger, 0],
+	// Said uses False (GameScript.cpp:418) — verified, unit-tested.
+	["said", falseTrigger, 0],
 	["oncreation", (sender) => Number(sender.matchTrigger(TRIGGER.oncreation)), 0], // Triggers.cpp:854
 	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1689
 	["true", () => 1, 0], // Triggers.cpp:1341

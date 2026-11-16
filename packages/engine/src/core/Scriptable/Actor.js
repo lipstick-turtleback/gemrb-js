@@ -62,6 +62,41 @@ export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
 export const LR = Object.freeze({ CRITICAL: 1, DAMAGELUCK: 2, NEGATIVE: 4 });
 const defaultScheduleTime = bg2TimeStruct();
 
+// mcwasflags and levelslotsbg (Actor.cpp:127–144). The last BG slot is
+// zero-initialized in the upstream 23-element array.
+const mcWasFlags = [
+	IE.MC_WAS_FIGHTER,
+	IE.MC_WAS_MAGE,
+	IE.MC_WAS_THIEF,
+	0,
+	0,
+	IE.MC_WAS_CLERIC,
+	IE.MC_WAS_DRUID,
+	0,
+	0,
+	IE.MC_WAS_RANGER,
+	0,
+	0,
+	0,
+];
+const bgClassSlots = [0, 1, 0, 5, 2, 4, 8, 0, 0, 0, 0, 6, 9, 0, 0, 0, 0, 0, 10, 7, 11, 12, 0];
+// levelslotsiwd2 (Actor.cpp:135–137), indexed by internal class.
+const iwd2LevelStats = [
+	IE.IE_LEVELFIGHTER,
+	IE.IE_LEVELMAGE,
+	IE.IE_LEVELTHIEF,
+	IE.IE_LEVELBARBARIAN,
+	IE.IE_LEVELBARD,
+	IE.IE_LEVELCLERIC,
+	IE.IE_LEVELDRUID,
+	IE.IE_LEVELMONK,
+	IE.IE_LEVELPALADIN,
+	IE.IE_LEVELRANGER,
+	IE.IE_LEVELSORCERER,
+	IE.IE_LEVELSHAMAN,
+	IE.IE_LEVELCLASS13,
+];
+
 /** MOD_TYPE — stat modifier types (Actor.h:61–71). */
 export const MOD_TYPE = Object.freeze({
 	ADDITIVE: 0,
@@ -4023,7 +4058,7 @@ export class Actor extends Movable {
 	/** GetClassLevel (Actor.cpp:10743–10780) — reviewed against upstream (isClass is an internal index). */
 	getClassLevel(isClass) {
 		if (isClass >= 13 /* ISCLASSES */) return 0;
-		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
+		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? iwd2LevelStats;
 		// return iwd2 value if appropriate
 		if (this.creVersion === CREVersion.V2_2) return this.BaseStats[levelslotsiwd2[isClass]];
 		// only works with PC's
@@ -4047,7 +4082,7 @@ export class Actor extends Movable {
 		if (!levelStat) return 0;
 		// do dual-swap: if the old class is inactive and is the one searched, return 0
 		if (this.isDualClassed()) {
-			const mcwasflags = this.services.mcwasflags ?? [];
+			const mcwasflags = this.services.mcwasflags ?? mcWasFlags;
 			if (
 				this.isDualInactive() &&
 				(this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY) === mcwasflags[isClass]
@@ -4330,16 +4365,16 @@ export class Actor extends Movable {
 
 	/** GetLevelInClass (Actor.cpp:10723–10741) — reviewed against upstream. */
 	getLevelInClass(classid) {
+		let cid = classid >>> 0;
 		if (this.creVersion === CREVersion.V2_2) {
 			// iwd2
 			const classesiwd2 = this.services.classesiwd2 ?? [];
 			for (let i = 0; i < 13 /* ISCLASSES */; i++) {
-				if (classid === classesiwd2[i]) return this.getClassLevel(i);
+				if (cid === classesiwd2[i]) return this.getClassLevel(i);
 			}
 			return 0;
 		}
-		const levelslotsbg = this.services.levelslotsbg ?? [];
-		let cid = classid;
+		const levelslotsbg = this.services.levelslotsbg ?? bgClassSlots;
 		if (cid >= levelslotsbg.length) cid = 0;
 		// other, levelslotsbg starts at 0 classid
 		return this.getClassLevel(levelslotsbg[cid]);
@@ -7156,7 +7191,7 @@ export class Actor extends Movable {
 		if (this.Modified[IE.IE_GENERAL] !== IE.GEN_UNDEAD) {
 			level = this.services.getPaladinLevel?.(this) ?? 0;
 			if (!(evilcleric && level)) return;
-			this.addTrigger(new TriggerEntry(this.services.triggerTurnedby, cleric.getGlobalID()));
+			this.addTrigger(new TriggerEntry(TRIGGER.turnedby, cleric.getGlobalID())); // Actor.cpp:5416
 			if (tl >= level + turnDeathLevelMod) {
 				if (this.services.gameData?.exists?.("panic", this.services.ieSplClassId)) {
 					this.services.applySpell?.("panic", this, cleric, level);
@@ -7167,7 +7202,7 @@ export class Actor extends Movable {
 			return;
 		}
 		// determine alignment (if equals, then no turning)
-		this.addTrigger(new TriggerEntry(this.services.triggerTurnedby, cleric.getGlobalID()));
+		this.addTrigger(new TriggerEntry(TRIGGER.turnedby, cleric.getGlobalID())); // Actor.cpp:5430
 		// determine panic or destruction/control
 		if (tl >= level + turnDeathLevelMod) {
 			if (evilcleric) {
@@ -7805,16 +7840,15 @@ export class Actor extends Movable {
 		return found;
 	}
 
-	/** WasClass (Actor.cpp:11640–11652) — mechanical port, unverified. */
+	/** WasClass (Actor.cpp:11640–11652) — verified, unit-tested. */
 	wasClass(oldClassID) {
-		console.warn("unverified, mechanically translated: Actor.WasClass");
-		const levelslotsbg = this.services.levelslotsbg ?? [];
-		if (oldClassID >= levelslotsbg.length) return false;
-		const mcWas = this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY;
-		if (!mcWas) return false; // not dualclassed
-		const OldIsClassID = levelslotsbg[oldClassID];
-		const mcwasflags = this.services.mcwasflags ?? [];
-		return mcwasflags[OldIsClassID] === mcWas;
+		const levelslotsbg = this.services.levelslotsbg ?? bgClassSlots;
+		const classID = oldClassID >>> 0;
+		if (classID >= levelslotsbg.length) return false;
+		const mcWas = this.getBase(IE.IE_MC_FLAGS) & IE.MC_WAS_ANY;
+		if (!mcWas) return false;
+		const mcwasflags = this.services.mcwasflags ?? mcWasFlags;
+		return mcwasflags[levelslotsbg[classID]] === mcWas;
 	}
 
 	/** WeaponDamageBonus (Actor.cpp:7675–7690) — mechanical port, unverified (strength to damage). */

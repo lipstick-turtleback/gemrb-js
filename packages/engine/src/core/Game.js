@@ -16,6 +16,7 @@ import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
+import { SlotTable } from "./Interface.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
 import { clampToOrientation } from "./Orientation.js";
@@ -87,6 +88,10 @@ export class Game extends Scriptable {
 
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
+		// Interface.cpp:2730–2800. Resource-free games may configure inventory manually.
+		const slots = services.gameData?.loadTable?.("slottype", true);
+		this.slotTable =
+			typeof slots?.getRowCount === "function" ? new SlotTable(slots, this.svc().hasFeature) : null;
 		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
 		this.gameTime = 0;
 		this.weatherBits = 0; // Game.h:259

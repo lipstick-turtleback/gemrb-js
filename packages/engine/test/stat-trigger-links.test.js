@@ -15,24 +15,44 @@ import {
 	overrideStatsIDS,
 	statTriggerLinks,
 } from "../src/core/GameScript/StatTriggerLinks.js";
+import { Modal } from "../src/core/Scriptable/Actor.js";
 import {
+	ACT,
 	Actor,
+	AreaMap,
 	bg2TimeStruct,
 	CONT_DISABLED,
 	Container,
 	CREItem,
+	CREKnownSpell,
+	CREMemorizedSpell,
+	CRESpellMemorization,
+	CREVersion,
 	DOOR_LOCKED,
 	Door,
+	Game,
+	GameData,
 	GFFlags,
 	IE,
 	IE_INV_ITEM,
+	IE_ITEM,
+	IE_SPELL_TYPE_WIZARD,
 	IF,
+	IMM,
 	INFO_DOOR,
 	Inventory,
+	ITEM_AT,
+	ITEM_LOC,
+	ITMExtHeader,
+	Item,
 	initializeIEScript,
+	Orient,
 	Point,
 	SLOT,
+	SLOT_EFFECT,
+	Spellbook,
 	Table,
+	TileMap,
 	TRIGGER,
 } from "../src/index.js";
 
@@ -354,7 +374,7 @@ test("numcreatures/lt/gt compare the object count", () => {
 
 // --- integration through the runtime dispatch ---
 
-test("integration: a registered stat trigger evaluates through ScriptRuntime", () => {
+function initTriggers(trigger, { runtimeOptions, game = new Game() } = {}) {
 	const layout = `2DA V1.0
 0
  DATA 1 2
@@ -365,18 +385,362 @@ EXTRA_PARAMETERS_COUNT 1
 TRIGGER_POINT 1
 DIALOG_IDS_COUNT 2 gender race
 DIALOG_IDS_ORDER 0 2 1`;
-	// Give StateCheck id 0x37 and True id 0x23 in the symbol table.
 	const source = {
-		trigger: "IDS\n0x37 StateCheck(O:Object*,I:State*)\n0x23 True()",
+		trigger: `IDS\n${trigger}`,
 		action: "IDS\n9 NoAction()",
 		object: "IDS\n1 Myself",
 		instant: "IDS\n9 NoAction",
 	};
 	const tables = Object.fromEntries(Object.entries(source).map(([n, t]) => [n, parseIds(t, n)]));
-	const { runtime } = initializeIEScript({
+	return initializeIEScript({
 		loadSymbol: (n) => tables[n],
 		loadTable: () => new Table(layout),
+		runtimeOptions,
+		game,
+	}).runtime;
+}
+
+test("creature-count variants compare counts, summed modified levels and living party size", () => {
+	const game = new Game();
+	const runtime = initTriggers(
+		`0x4001 NumCreature(O:Object*,I:Count*)
+0x4002 NumCreatureGT(O:Object*,I:Count*)
+0x4003 NumCreatureLT(O:Object*,I:Count*)
+0x4004 NumCreaturesAtMyLevel(O:Object*,I:Mode*)
+0x4005 NumCreaturesGTMyLevel(O:Object*,I:Mode*)
+0x4006 NumCreaturesLTMyLevel(O:Object*,I:Mode*)
+0x4007 NumCreatureVsParty(O:Object*,I:Count*)
+0x4008 NumCreatureVsPartyGT(O:Object*,I:Count*)
+0x4009 NumCreatureVsPartyLT(O:Object*,I:Count*)
+0x400A PartyLevelVs(O:Object*,I:Count*)
+0x400B PartyLevelVsGT(O:Object*,I:Count*)
+0x400C PartyLevelVsLT(O:Object*,I:Count*)`,
+		{ game },
+	);
+	const sender = mkActor({ [IE.IE_LEVEL]: 2 });
+	const target = mkActor({ [IE.IE_LEVEL]: 8 });
+	target.Modified[IE.IE_LEVEL] = 2;
+	target.setScriptName("enemy");
+	const area = new AreaMap("count-test");
+	area.addActor(sender, true);
+	area.addActor(target, true);
+	game.pcs.push(sender, mkActor(), mkActor({ [IE.IE_STATE_ID]: IE.STATE_DEAD }));
+	const evaluate = (name, value, object = "enemy") =>
+		runtime.evaluateString(sender, `${name}("${object}",${value})`);
+
+	assert.equal(evaluate("NumCreature", 1), 1);
+	assert.equal(evaluate("NumCreatureGT", 0), 1);
+	assert.equal(evaluate("NumCreatureLT", 2), 1);
+	assert.equal(evaluate("NumCreature", 1, "missing"), 0);
+	assert.equal(evaluate("NumCreaturesAtMyLevel", 0), 0);
+	assert.equal(evaluate("NumCreaturesAtMyLevel", 1), 1);
+	assert.equal(evaluate("NumCreaturesLTMyLevel", 0), 1);
+	assert.equal(evaluate("NumCreaturesLTMyLevel", 1), 0);
+	target.Modified[IE.IE_LEVEL] = 3;
+	assert.equal(evaluate("NumCreaturesGTMyLevel", -1), 1);
+	assert.equal(evaluate("NumCreaturesGTMyLevel", 0), 0);
+
+	for (const name of ["NumCreatureVsParty", "PartyLevelVs"]) {
+		assert.equal(evaluate(name, -1), 1, "one matching creature minus two living PCs");
+		assert.equal(evaluate(`${name}GT`, -2), 1);
+		assert.equal(evaluate(`${name}GT`, -1), 0);
+		assert.equal(evaluate(`${name}LT`, 0), 1);
+		assert.equal(evaluate(`${name}LT`, -1), 0);
+	}
+});
+
+test("CalledByName, IsScriptName and Name compare the resolved actor's scripting name", () => {
+	const runtime = initTriggers(`0x4001 CalledByName(O:Object*,S:Name*)
+0x4002 IsScriptName(O:Object*,S:Name*)
+0x4003 Name(O:Object*,S:Name*)`);
+	const area = new AreaMap("name-test");
+	const sender = mkActor();
+	const target = mkActor();
+	const scriptName = "AnActorWithThirtyTwoCharsInNameX";
+	assert.equal(scriptName.length, 32);
+	target.setScriptName(scriptName);
+	area.addActor(sender, true);
+	area.addActor(target, true);
+	const evaluate = (text) => runtime.evaluateString(sender, text);
+	for (const name of ["CalledByName", "IsScriptName", "Name"]) {
+		assert.equal(evaluate(`${name}("${scriptName}","${scriptName.toUpperCase()}ignored")`), 1);
+		assert.equal(evaluate(`${name}("${scriptName}","someone-else")`), 0);
+		assert.equal(evaluate(`${name}("unknown","${scriptName}")`), 0);
+	}
+});
+
+test("IsCreatureAreaFlag and CheckDoorFlags match any requested bit on the matching entity type", () => {
+	const runtime = initTriggers(`0x4001 IsCreatureAreaFlag(O:Object*,I:Flags*)
+0x4002 CheckDoorFlags(O:Object*,I:Flags*)`);
+	const tileMap = new TileMap();
+	const area = new AreaMap("flags-test", tileMap);
+	const actor = mkActor({ [IE.IE_MC_FLAGS]: IE.MC_WAS_MAGE });
+	actor.setScriptName("scout");
+	actor.Modified[IE.IE_MC_FLAGS] = IE.MC_PLOT_CRITICAL;
+	area.addActor(actor, true);
+	const door = new Door();
+	door.setScriptName("gate");
+	door.setMap(area);
+	door.Flags = DOOR_LOCKED;
+	tileMap.addDoor(door);
+	const evaluate = (text) => runtime.evaluateString(actor, text);
+	assert.equal(evaluate(`IsCreatureAreaFlag("scout",${IE.MC_PLOT_CRITICAL | 1})`), 1);
+	assert.equal(evaluate(`IsCreatureAreaFlag("scout",${IE.MC_WAS_MAGE})`), 0);
+	assert.equal(evaluate(`IsCreatureAreaFlag("gate",${DOOR_LOCKED})`), 0);
+	assert.equal(evaluate(`CheckDoorFlags("gate",${DOOR_LOCKED | 1})`), 1);
+	assert.equal(evaluate('CheckDoorFlags("gate",0)'), 0);
+	assert.equal(evaluate('CheckDoorFlags("gate",1)'), 0);
+	assert.equal(evaluate(`CheckDoorFlags("scout",${IE.MC_PLOT_CRITICAL})`), 0);
+});
+
+test("ModalState uses the sender without an operand and ModalStateObject can select another actor", () => {
+	const runtime = initTriggers(`0x4001 ModalState(I:State*)
+0x4002 ModalStateObject(O:Object*,I:State*)`);
+	const area = new AreaMap("modal-test");
+	const sender = mkActor();
+	const target = mkActor();
+	target.setScriptName("scout");
+	sender.Modal.State = Modal.DetectTraps;
+	target.Modal.State = Modal.Stealth;
+	area.addActor(sender, true);
+	area.addActor(target, true);
+	const evaluate = (text) => runtime.evaluateString(sender, text);
+	assert.equal(evaluate(`ModalState(${Modal.DetectTraps})`), 1);
+	assert.equal(evaluate(`ModalState(${Modal.Stealth})`), 0);
+	assert.equal(evaluate(`ModalStateObject("scout",${0x10000 + Modal.Stealth})`), 1);
+	assert.equal(evaluate(`ModalStateObject("scout",${Modal.DetectTraps})`), 0);
+	assert.equal(evaluate(`ModalStateObject("unknown",${Modal.Stealth})`), 0);
+});
+
+test("MovementRate, GT and LT compare the base rate, using zero when the actor is immobile", () => {
+	const runtime = initTriggers(`0x4001 MovementRate(O:Object*,I:Rate*)
+0x4002 MovementRateGT(O:Object*,I:Rate*)
+0x4003 MovementRateLT(O:Object*,I:Rate*)`);
+	const area = new AreaMap("rate-test");
+	const sender = mkActor();
+	const target = mkActor({ [IE.IE_MOVEMENTRATE]: 8 });
+	target.setScriptName("scout");
+	target.Modified[IE.IE_MOVEMENTRATE] = 16;
+	area.addActor(sender, true);
+	area.addActor(target, true);
+	const evaluate = (text) => runtime.evaluateString(sender, text);
+	assert.equal(evaluate('MovementRate("scout",8)'), 1);
+	assert.equal(evaluate('MovementRateGT("scout",7)'), 1);
+	assert.equal(evaluate('MovementRateGT("scout",8)'), 0);
+	assert.equal(evaluate('MovementRateLT("scout",9)'), 1);
+	assert.equal(evaluate('MovementRateLT("scout",8)'), 0);
+	for (const suffix of ["", "GT", "LT"]) {
+		assert.equal(evaluate(`MovementRate${suffix}("unknown",8)`), 0);
+	}
+	target.Modified[IE.IE_HELD] = 1;
+	assert.equal(evaluate('MovementRate("scout",0)'), 1);
+	assert.equal(evaluate('MovementRateGT("scout",-1)'), 1);
+	assert.equal(evaluate('MovementRateLT("scout",1)'), 1);
+});
+
+test("Internal, GT and LT compare signed modified stats at indices 0 through 15", () => {
+	const runtime = initTriggers(`0x4001 Internal(O:Object*,I:Index*,I:Value*)
+0x4002 InternalGT(O:Object*,I:Index*,I:Value*)
+0x4003 InternalLT(O:Object*,I:Index*,I:Value*)`);
+	const sender = mkActor();
+	const target = mkActor({ [IE.IE_INTERNAL_0 + 15]: 5 });
+	target.Modified[IE.IE_INTERNAL_0 + 15] = 0xfffffffe;
+	target.setScriptName("scout");
+	const area = new AreaMap("internal-test");
+	area.addActor(sender, true);
+	area.addActor(target, true);
+	const evaluate = (text) => runtime.evaluateString(sender, text);
+	assert.equal(evaluate('Internal("scout",0,0)'), 1);
+	assert.equal(evaluate('Internal("scout",15,-2)'), 1);
+	assert.equal(evaluate('Internal("scout",15,5)'), 0);
+	assert.equal(evaluate('InternalGT("scout",15,-3)'), 1);
+	assert.equal(evaluate('InternalLT("scout",15,-1)'), 1);
+	for (const name of ["Internal", "InternalGT", "InternalLT"]) {
+		assert.equal(evaluate(`${name}("scout",16,-2)`), 0);
+		assert.equal(evaluate(`${name}("scout",-1,-2)`), 0);
+	}
+	assert.equal(evaluate('Internal("missing",0,0)'), 0);
+});
+
+test("ClassLevel and LevelInClass variants keep their distinct operand orders and unsigned level", () => {
+	const runtime = initTriggers(`0x4001 ClassLevel(O:Object*,I:Class*,I:Level*)
+0x4002 ClassLevelGT(O:Object*,I:Class*,I:Level*)
+0x4003 ClassLevelLT(O:Object*,I:Class*,I:Level*)
+0x4004 LevelInClass(O:Object*,I:Level*,I:Class*)
+0x4005 LevelInClassGT(O:Object*,I:Level*,I:Class*)
+0x4006 LevelInClassLT(O:Object*,I:Level*,I:Class*)`);
+	const area = new AreaMap("class-test");
+	const bg = mkActor(
+		{ [IE.IE_CLASS]: 2, [IE.IE_LEVEL]: 7 },
+		{
+			gameData: { getClassLevelInfo: () => ({ playerClass: true }) },
+			levelStats: [null, [IE.IE_LEVEL]],
+		},
+	);
+	bg.setScriptName("fighter");
+	area.addActor(bg, true);
+	const iwd = mkActor(
+		{ [IE.IE_LEVELCLERIC]: 9 },
+		{
+			classesiwd2: [0, 0, 0, 0, 0, 3],
+		},
+	);
+	iwd.creVersion = CREVersion.V2_2;
+	iwd.setScriptName("cleric");
+	area.addActor(iwd, true);
+	const evaluate = (text) => runtime.evaluateString(bg, text);
+	assert.equal(evaluate('ClassLevel("fighter",2,7)'), 1);
+	assert.equal(evaluate('ClassLevelGT("fighter",2,6)'), 1);
+	assert.equal(evaluate('ClassLevelGT("fighter",2,7)'), 0);
+	assert.equal(evaluate('ClassLevelLT("fighter",2,8)'), 1);
+	assert.equal(evaluate('ClassLevelGT("fighter",2,-1)'), 0);
+	assert.equal(
+		evaluate('ClassLevel("fighter",-1,7)'),
+		1,
+		"invalid BG class ID falls back to fighter",
+	);
+	assert.equal(evaluate('ClassLevel("missing",2,0)'), 0);
+	assert.equal(evaluate('LevelInClass("cleric",9,3)'), 1);
+	assert.equal(evaluate('LevelInClass("cleric",3,9)'), 0);
+	assert.equal(evaluate('LevelInClassGT("cleric",8,3)'), 1);
+	assert.equal(evaluate('LevelInClassGT("cleric",9,3)'), 0);
+	assert.equal(evaluate('LevelInClassLT("cleric",-1,3)'), 1);
+	assert.equal(evaluate('LevelInClass("cleric",0,99)'), 1, "unknown IWD2 class ID has zero levels");
+});
+
+test("UnselectableVariable variants compare the resolved scriptable's unsigned timer", () => {
+	const runtime = initTriggers(`0x4001 UnselectableVariable(O:Object*,I:Time*)
+0x4002 UnselectableVariableGT(O:Object*,I:Time*)
+0x4003 UnselectableVariableLT(O:Object*,I:Time*)`);
+	const tileMap = new TileMap();
+	const area = new AreaMap("timer-test", tileMap);
+	const actor = mkActor();
+	area.addActor(actor, true);
+	const door = new Door();
+	door.setMap(area);
+	door.setScriptName("gate");
+	tileMap.addDoor(door);
+	const evaluate = (text) => runtime.evaluateString(actor, text);
+	door.UnselectableTimer = 6;
+	assert.equal(evaluate('UnselectableVariable("gate",6)'), 1);
+	assert.equal(evaluate('UnselectableVariableGT("gate",5)'), 1);
+	assert.equal(evaluate('UnselectableVariableLT("gate",7)'), 1);
+	assert.equal(evaluate('UnselectableVariableGT("gate",6)'), 0);
+	assert.equal(evaluate('UnselectableVariableLT("gate",6)'), 0);
+	assert.equal(evaluate('UnselectableVariableLT("gate",-1)'), 1);
+	assert.equal(evaluate('UnselectableVariable("missing",0)'), 0);
+	door.UnselectableTimer = 0xffffffff;
+	assert.equal(evaluate('UnselectableVariable("gate",-1)'), 1);
+});
+
+test("CombatCounter variants compare unsigned ticks and use strict inequalities", () => {
+	const game = new Game();
+	game.combatCounter = 15;
+	const runtime = initTriggers(
+		`0x4001 CombatCounter(I:Ticks*)
+0x4002 CombatCounterGT(I:Ticks*)
+0x4003 CombatCounterLT(I:Ticks*)`,
+		{ game },
+	);
+	const evaluate = (text) => runtime.evaluateString(null, text);
+	assert.equal(evaluate("CombatCounter(15)"), 1);
+	assert.equal(evaluate("CombatCounterGT(14)"), 1);
+	assert.equal(evaluate("CombatCounterLT(16)"), 1);
+	assert.equal(evaluate("CombatCounterGT(15)"), 0);
+	assert.equal(evaluate("CombatCounterLT(15)"), 0);
+	assert.equal(evaluate("CombatCounterLT(-1)"), 1);
+});
+
+test("AnyPCSeesEnemy searches all loaded maps and requires a visible scheduled hostile", () => {
+	const game = new Game();
+	game.gameTime = 7 * game.time.hour_size;
+	const runtime = initTriggers("0x4001 AnyPCSeesEnemy()", { game });
+	const current = new AreaMap("AR0100");
+	game.setMap(current);
+	game.addMap(current);
+	const remote = new AreaMap("AR0200", new TileMap({ XCellCount: 2, YCellCount: 2 }));
+	game.addMap(remote);
+	const enemy = mkActor({ [IE.IE_EA]: IE.EA_EVILCUTOFF });
+	enemy.appearance = 1 << 6;
+	enemy.setPos(new Point(0, 0));
+	remote.addActor(enemy, true);
+	const evaluate = () => runtime.evaluateString(null, "AnyPCSeesEnemy()");
+	assert.equal(evaluate(), 0);
+	remote.visibleBitmap.set(0, true);
+	assert.equal(evaluate(), 1, "the hostile is in a different loaded area");
+	game.gameTime += game.time.hour_size;
+	assert.equal(evaluate(), 0, "a visible unscheduled actor is skipped");
+});
+
+test("CanTurn uses signed level difference for undead and lets evil clerics target paladins", () => {
+	const runtime = initTriggers("0x4001 CanTurn(O:Object*,I:Difference*)");
+	const area = new AreaMap("canturn-test");
+	const cleric = mkActor({ [IE.IE_TURNUNDEADLEVEL]: 6, [IE.IE_ALIGNMENT]: IE.AL_LAWFUL_GOOD });
+	const target = mkActor({ [IE.IE_GENERAL]: IE.GEN_UNDEAD, [IE.IE_LEVEL]: 8 });
+	target.setScriptName("target");
+	area.addActor(cleric, true);
+	area.addActor(target, true);
+	const paladin = mkActor({ [IE.IE_LEVELPALADIN]: 3, [IE.IE_CLASSLEVELSUM]: 3 });
+	paladin.creVersion = CREVersion.V2_2;
+	paladin.setScriptName("paladin");
+	area.addActor(paladin, true);
+	const evaluate = (text) => runtime.evaluateString(cleric, text);
+	assert.equal(evaluate('CanTurn("target",-2)'), 1);
+	assert.equal(evaluate('CanTurn("target",-1)'), 0);
+	assert.equal(evaluate('CanTurn("paladin",3)'), 0);
+	cleric.Modified[IE.IE_ALIGNMENT] = IE.AL_LAWFUL_EVIL;
+	assert.equal(evaluate('CanTurn("paladin",3)'), 1);
+	assert.equal(evaluate('CanTurn("paladin",4)'), 0);
+	assert.equal(evaluate('CanTurn("missing",-10)'), 0);
+});
+
+test("IsAnimationID compares the low word on both operands", () => {
+	const runtime = initTriggers("0x4001 IsAnimationID(O:Object*,I:Animation*)");
+	const actor = mkActor({ [IE.IE_ANIMATION_ID]: 1 });
+	actor.Modified[IE.IE_ANIMATION_ID] = 0x16200;
+	actor.setScriptName("scout");
+	new AreaMap("anim-test").addActor(actor, true);
+	assert.equal(runtime.evaluateString(actor, 'IsAnimationID("scout",0x26200)'), 1);
+	assert.equal(runtime.evaluateString(actor, 'IsAnimationID("scout",0x16201)'), 0);
+	assert.equal(runtime.evaluateString(actor, 'IsAnimationID("missing",0x6200)'), 0);
+});
+
+test("ButtonDisabled returns the actual disabled bit, with bard song and screen exceptions", () => {
+	const runtime = initTriggers("0x4001 ButtonDisabled(I:Button*)");
+	const actor = mkActor({
+		[IE.IE_DISABLEDBUTTON]: (1 << ACT.BARDSONG) | (1 << 14) | (1 << 3),
 	});
+	const evaluate = (button, sender = actor) =>
+		runtime.evaluateString(sender, `ButtonDisabled(${button})`);
+	assert.equal(evaluate(10), 1 << ACT.BARDSONG);
+	assert.equal(evaluate(3), 1 << 3);
+	assert.equal(evaluate(14), 0);
+	assert.equal(evaluate(4), 0);
+	assert.equal(evaluate(35), 0);
+	assert.equal(evaluate(10, new Door()), 0);
+});
+
+test("OwnsFloaterMessage tracks the resolved non-actor's display state", () => {
+	const runtime = initTriggers("0x4001 OwnsFloaterMessage(O:Object*)");
+	const actor = mkActor();
+	const tileMap = new TileMap();
+	const area = new AreaMap("floater-test", tileMap);
+	const door = new Door();
+	door.setScriptName("gate");
+	door.setMap(area);
+	tileMap.addDoor(door);
+	area.addActor(actor, true);
+	const evaluate = () => runtime.evaluateString(actor, 'OwnsFloaterMessage("gate")');
+	assert.equal(evaluate(), 0);
+	door.overHead.SetText("Held fast");
+	assert.equal(evaluate(), 1);
+	door.overHead.SetText("");
+	assert.equal(evaluate(), 0);
+	assert.equal(runtime.evaluateString(actor, 'OwnsFloaterMessage("missing")'), 0);
+});
+
+test("integration: a registered stat trigger evaluates through ScriptRuntime", () => {
+	const runtime = initTriggers("0x37 StateCheck(O:Object*,I:State*)\n0x23 True()");
 	// A sender with a resolved target whose STATE_ID has the DEAD bit.
 	const target = mkActor({ [IE.IE_STATE_ID]: IE.STATE_DEAD });
 	const sender = mkSender();
@@ -389,6 +753,121 @@ DIALOG_IDS_ORDER 0 2 1`;
 	};
 	assert.equal(runtime.evaluateTrigger(trigger, sender), 1, "StateCheck dispatches to the handler");
 	assert.equal(runtime.evaluateTrigger({ ...trigger, int0Parameter: IE.STATE_CHARMED }, sender), 0);
+});
+
+test("IsFacingSavedRotation compares the current facing with the resolved actor's saved stat", () => {
+	const runtime = initTriggers("0x4001 IsFacingSavedRotation(O:Object*)");
+	const actor = mkActor({ [IE.IE_SAVEDFACE]: Orient.E });
+	const map = new AreaMap();
+	map.addActor(actor, true);
+	const evaluate = (sender) =>
+		runtime.evaluateTrigger({ triggerID: 1, objectParameter: null }, sender);
+	actor.setOrientation(Orient.E, false);
+	assert.equal(evaluate(actor), 1);
+	actor.setOrientation(Orient.W, false);
+	assert.equal(evaluate(actor), 0);
+	const door = new Door();
+	door.setMap(map);
+	assert.equal(evaluate(door), 0, "resolved non-actor");
+});
+
+test("OriginalClass looks up the BG class slot and matches the base former-class flags", () => {
+	const runtime = initTriggers("0x4001 OriginalClass(O:Object*,I:Class*)");
+	const actor = mkActor({ [IE.IE_MC_FLAGS]: IE.MC_WAS_FIGHTER | IE.MC_PLOT_CRITICAL });
+	const map = new AreaMap();
+	map.addActor(actor, true);
+	actor.Modified[IE.IE_MC_FLAGS] = IE.MC_WAS_MAGE;
+	const evaluate = (classID) =>
+		runtime.evaluateTrigger({ triggerID: 1, int0Parameter: classID, objectParameter: null }, actor);
+	assert.equal(evaluate(2), 1, "fighter");
+	assert.equal(evaluate(1), 0, "mage");
+	assert.equal(evaluate(22), 1, "last BG class slot is zero-initialized to fighter");
+	assert.equal(evaluate(23), 0, "out of range");
+	assert.equal(evaluate(-1), 0, "unsigned class ID");
+	actor.BaseStats[IE.IE_MC_FLAGS] = IE.MC_PLOT_CRITICAL;
+	assert.equal(evaluate(2), 0, "no former-class bits");
+	assert.equal(
+		runtime.evaluateTrigger({ triggerID: 1, int0Parameter: 2, objectParameter: null }, new Door()),
+		0,
+	);
+});
+
+test("HasDLC always evaluates true", () => {
+	const runtime = initTriggers("0x4001 HasDLC(S:DLC*)");
+	assert.equal(runtime.evaluateTrigger({ triggerID: 1, string0Parameter: "unknown" }, null), 1);
+});
+
+test("StoryModeOn reads the injected dictionary with a zero default", () => {
+	const settings = new Map();
+	const runtime = initTriggers("0x4001 StoryModeOn()", {
+		runtimeOptions: { dictionary: { Get: (key, fallback) => settings.get(key) ?? fallback } },
+	});
+	const evaluate = () => runtime.evaluateTrigger({ triggerID: 1 }, null);
+	assert.equal(evaluate(), 0);
+	settings.set("Story Mode", 2);
+	assert.equal(evaluate(), 1);
+	settings.set("Story Mode", 0);
+	assert.equal(evaluate(), 0);
+	assert.equal(initTriggers("0x4001 StoryModeOn()").evaluateTrigger({ triggerID: 1 }, null), 0);
+});
+
+test("IsInGuardianMantle only tests the guardian immunity bit", () => {
+	const runtime = initTriggers("0x4001 IsInGuardianMantle(O:Object*)");
+	const actor = mkActor({ [IE.IE_IMMUNITY]: IMM.GUARDIAN | IMM.OPCODE });
+	const map = new AreaMap();
+	map.addActor(actor, true);
+	const evaluate = (sender) =>
+		runtime.evaluateTrigger({ triggerID: 1, objectParameter: null }, sender);
+	assert.equal(evaluate(actor), 1);
+	actor.Modified[IE.IE_IMMUNITY] = IMM.OPCODE;
+	assert.equal(evaluate(actor), 0);
+	assert.equal(evaluate(new Door()), 0);
+});
+
+test("AreaRestDisabled is true without a map or with area flag bit 2", () => {
+	const runtime = initTriggers("0x4001 AreaRestDisabled()");
+	const actor = mkActor();
+	const evaluate = () => runtime.evaluateTrigger({ triggerID: 1 }, actor);
+	assert.equal(evaluate(), 1);
+	const map = new AreaMap("rest-test", null, { AreaFlags: 1 | 32 });
+	map.addActor(actor, true);
+	assert.equal(evaluate(), 0, "neither bit 1 nor the EE bit 32 satisfies the trigger");
+	map.AreaFlags |= 2;
+	assert.equal(evaluate(), 1);
+});
+
+test("FallenPaladin and FallenRanger read separate modified flags on the sender", () => {
+	const runtime = initTriggers("0x4001 FallenPaladin()\n0x4002 FallenRanger()");
+	const actor = mkActor({ [IE.IE_MC_FLAGS]: IE.MC_FALLEN_RANGER });
+	actor.Modified[IE.IE_MC_FLAGS] = IE.MC_FALLEN_PALADIN;
+	const evaluate = (id, sender = actor) => runtime.evaluateTrigger({ triggerID: id }, sender);
+	assert.equal(evaluate(1), 1);
+	assert.equal(evaluate(2), 0);
+	actor.Modified[IE.IE_MC_FLAGS] = IE.MC_FALLEN_RANGER;
+	assert.equal(evaluate(1), 0);
+	assert.equal(evaluate(2), 1);
+	const door = new Door();
+	assert.equal(evaluate(1, door), 0);
+	assert.equal(evaluate(2, door), 0);
+});
+
+test("IsPlayerNumber compares the target's party position with a one-based roster slot", () => {
+	const deadPC = mkActor({ [IE.IE_STATE_ID]: IE.STATE_DEAD });
+	deadPC.InParty = 2;
+	const actor = mkActor();
+	actor.InParty = 2;
+	const map = new AreaMap();
+	map.addActor(actor, true);
+	const game = new Game();
+	game.pcs.push(deadPC);
+	const runtime = initTriggers("0x4001 IsPlayerNumber(O:Object*,I:Number*)", { game });
+	const evaluate = (slot) =>
+		runtime.evaluateTrigger({ triggerID: 1, int0Parameter: slot, objectParameter: null }, actor);
+	assert.equal(evaluate(1), 1, "the roster includes dead PCs and compares InParty");
+	assert.equal(evaluate(0), 0);
+	assert.equal(evaluate(2), 0);
+	actor.InParty = 1;
+	assert.equal(evaluate(1), 0);
 });
 
 // ── IDS targeting functions (round 555) ─────────────────────────────────────
@@ -690,6 +1169,207 @@ test("HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real (Triggers.cpp:1106–1215
 	);
 });
 
+test("inventory aliases dispatch with compiled text operands and preserve their distinct checks", () => {
+	const runtime = initTriggers(`0x4001 HasItemInSlot(O:Object*,S:Item*,I:Slot*)
+0x4002 CheckItemSlot(O:Object*,I:Slot*)
+0x4003 HasItemEquiped(S:Item*,O:Object*)
+0x4004 HasItemEquipedReal(S:Item*,O:Object*)
+0x4005 HasItemType(O:Object*,I:Flags*,I:Destructible*)
+0x4006 HasItem(S:Item*,O:Object*)`);
+	Inventory.init();
+	Inventory.setWeaponSlot(3);
+	const sword = new Item();
+	sword.Flags = IE_ITEM.MAGICAL;
+	const actor = invActor([[3, item("SW1H01")]], { getItem: () => sword });
+	const area = new AreaMap("item-alias-test");
+	actor.setScriptName("scout");
+	area.addActor(actor, true);
+	const evaluate = (text) => runtime.evaluateString(actor, text);
+	assert.equal(evaluate('HasItem("sw1h01","scout")'), 1);
+	assert.equal(evaluate('HasItemInSlot("scout","sw1h01",3)'), 1);
+	assert.equal(evaluate('HasItemInSlot("scout","other",3)'), 0);
+	assert.equal(evaluate('CheckItemSlot("scout",3)'), 1);
+	assert.equal(evaluate('CheckItemSlot("scout",4)'), 0);
+	assert.equal(evaluate('CheckItemSlot("scout",-1)'), 0);
+	assert.equal(evaluate('HasItemEquiped("sw1h01","scout")'), 1);
+	assert.equal(evaluate('HasItemEquipedReal("sw1h01","scout")'), 0);
+	actor.inventory.getSlotItem(3).Flags |= IE_INV_ITEM.EQUIPPED;
+	assert.equal(evaluate('HasItemEquipedReal("sw1h01","scout")'), 1);
+	const type = (flags, excludeDestructible) =>
+		evaluate(`HasItemType("scout",${flags},${excludeDestructible})`);
+	assert.equal(type(IE_ITEM.MAGICAL, 0), 0, "zero invert-mask excludes all direct matches");
+	assert.equal(type(IE_ITEM.MAGICAL, 1), 1);
+	assert.equal(type(IE_ITEM.TWOHANDED, 1), 0);
+	actor.inventory.getSlotItem(3).Flags |= IE_INV_ITEM.DESTRUCTIBLE;
+	assert.equal(type(IE_ITEM.MAGICAL, 1), 0);
+});
+
+test("HasItemCategory gates on equipped-type bits and compares the raw EQUIPPED mask", () => {
+	const category = 20;
+	const matching = new Item();
+	matching.ItemType = category;
+	const unrelated = new Item();
+	unrelated.ItemType = category + 1;
+	const resources = new Map([
+		["ARROW01", matching],
+		["UNRELATED", unrelated],
+	]);
+	const access = [];
+	const gameData = {
+		getItem(name) {
+			access.push(`get ${name}`);
+			return resources.get(name);
+		},
+		freeItem(_item, name) {
+			access.push(`free ${name}`);
+		},
+	};
+	const runtime = initTriggers("0x4001 HasItemCategory(O:Object*,I:Category*,I:Equipped*)");
+	const actor = invActor(
+		[
+			[1, item("ARROW01", IE_INV_ITEM.EQUIPPED)],
+			[2, item("ARROW01")],
+			[3, item("UNRELATED")],
+		],
+		{ gameData, getItem: (name) => resources.get(name) },
+	);
+	actor.setScriptName("scout");
+	new AreaMap("category-test").addActor(actor, true);
+	const evaluate = (type, equipped) =>
+		runtime.evaluateString(actor, `HasItemCategory("scout",${type},${equipped})`);
+	assert.equal(evaluate(category, IE_INV_ITEM.EQUIPPED), 0);
+	assert.deepEqual(access, []);
+	actor.inventory.addSlotEffects(1); // inventory's equipped-type bitset
+	assert.equal(evaluate(category, 1), 0);
+	assert.equal(evaluate(category, IE_INV_ITEM.EQUIPPED), 1);
+	assert.equal(evaluate(category + 1, 0), 0);
+	assert.equal(evaluate(category, 0), 1);
+	assert.deepEqual(access, [
+		"get ARROW01",
+		"free ARROW01",
+		"get UNRELATED",
+		"free UNRELATED",
+		"get ARROW01",
+		"free ARROW01",
+	]);
+});
+
+test("CanEquipRanged delegates the ranged slot and curse checks to the sender's inventory", () => {
+	const runtime = initTriggers("0x4001 CanEquipRanged()");
+	Inventory.init();
+	Inventory.setWeaponSlot(2);
+	Inventory.setWeaponSlot(4);
+	const weapon = new Item();
+	const header = new ITMExtHeader();
+	header.Location = ITEM_LOC.WEAPON;
+	header.AttackType = ITEM_AT.PROJECTILE;
+	header.DiceThrown = 1;
+	header.DiceSides = 4;
+	weapon.extHeaders = [header];
+	const actor = invActor([[5, item("DAGG01")]], { getItem: () => weapon });
+	const evaluate = (sender = actor) => runtime.evaluateString(sender, "CanEquipRanged()");
+	assert.equal(evaluate(), 0, "a backpack item is outside the weapon range");
+	actor.inventory.Slots[3] = actor.inventory.Slots[5];
+	assert.equal(evaluate(), 1);
+	actor.inventory.Slots[3].Flags |= IE_INV_ITEM.CURSED;
+	assert.equal(evaluate(), 0);
+	assert.equal(evaluate(new Door()), 0);
+});
+
+test("the slot table keeps PST alias rows and initializes the game inventory layout", () => {
+	const game = new Game({
+		gameData: new GameData({
+			loadTable: (name) =>
+				name === "slottype"
+					? `2DA V1.0
+*
+   TYPE ID RESREF TIP EFFECT FLAGS
+4   256 10 WEP 100 4 1
+3   512 11 QUIVER 101 5 1
+0   0   -1 FIST 0 2 0
+1   4   12 SHIELD 102 6 0
+2   1   13 HEAD 103 7 0
+3   512 15 ALTQUIVER 105 100 3
+99  4   99 INVALID 999 6 1
+7   0   -1 MAGIC 0 3 0
+8   2048 17 QUICK 107 0 0
+9   -1  18 PACK 108 0 0
+10  2   19 ARMOR 109 1 0`
+					: null,
+		}),
+	});
+	const slots = game.slotTable;
+	assert.equal(slots.findSlot(3), 1);
+	assert.equal(slots.findSlot(0), 2);
+	assert.equal(slots.findSlot(99), 0);
+	assert.equal(slots.querySlot(1), 3);
+	assert.equal(slots.querySlot(5), 3);
+	assert.equal(slots.querySlot(6), 0);
+	assert.equal(slots.querySlotType(3), SLOT.QUIVER);
+	assert.equal(slots.querySlotID(3), 11);
+	assert.equal(slots.querySlotTip(3), 101);
+	assert.equal(slots.querySlotFlags(3), 1);
+	assert.equal(slots.querySlotResRef(3), "QUIVER");
+	assert.equal(slots.querySlotEffects(3), SLOT_EFFECT.MISSILE);
+	assert.equal(slots.querySlotID(5), 15);
+	assert.equal(slots.querySlotTip(5), 105);
+	assert.equal(slots.querySlotFlags(5), 3);
+	assert.equal(slots.querySlotResRef(5), "ALTQUIVE");
+	assert.equal(slots.querySlotEffects(5), SLOT_EFFECT.ALIAS);
+	assert.equal(slots.querySlotID(0), 0xffffffff);
+	assert.equal(slots.querySlotEffects(99), 0);
+	assert.equal(slots.querySlotResRef(-1), "");
+	assert.equal(Inventory.getWeaponSlot(), 4);
+	assert.equal(Inventory.getRangedSlot(), 3);
+	assert.equal(Inventory.getFistSlot(), 0);
+	assert.equal(Inventory.getHeadSlot(), 2);
+	assert.equal(Inventory.getShieldSlotStatic(), 1);
+	assert.equal(Inventory.getMagicSlot(), 7);
+	assert.equal(Inventory.getQuickSlot(), 8);
+	assert.equal(Inventory.getInventorySlot(), 9);
+	assert.equal(Inventory.getArmorSlot(), 10);
+});
+
+test("CurrentAmmo checks the game slot table for the requested actor and reverse-maps the missile slot", () => {
+	const game = new Game({
+		gameData: new GameData({
+			loadTable: (name) =>
+				name === "slottype"
+					? `2DA V1.0
+*
+   TYPE ID RESREF TIP EFFECT FLAGS
+4   256 10 WEP 100 4 1
+3   512 11 QUIVER 101 5 1
+0   0   -1 FIST 0 2 0
+1   0   -1 NONE 0 0 0
+2   0   -1 NONE 0 0 0`
+					: null,
+		}),
+	});
+	const runtime = initTriggers("0x4001 CurrentAmmo(O:Object*,S:Ammo*)", { game });
+	const actor = invActor([
+		[1, item("AROW01")],
+		[3, item("AROW02")],
+		[4, item("BOW01")],
+	]);
+	actor.setScriptName("archer");
+	const area = new AreaMap("ammo-test");
+	const sender = mkActor();
+	area.addActor(sender, true);
+	area.addActor(actor, true);
+	const evaluate = (ref) => runtime.evaluateString(sender, `CurrentAmmo("archer","${ref}")`);
+	actor.inventory.Equipped = -1;
+	assert.equal(actor.inventory.getEquippedSlot(), 3);
+	assert.equal(evaluate("arow01"), 1, "file row 1 aliases slot 3");
+	assert.equal(evaluate("arow02"), 0, "raw slot 3 is not the queried inventory cell");
+	assert.equal(evaluate(""), 1);
+	actor.inventory.Slots[1] = null;
+	assert.equal(evaluate(""), 0);
+	actor.inventory.Equipped = 0;
+	assert.equal(evaluate("bow01"), 0, "the equipped slot must have exact missile effects");
+	assert.equal(runtime.evaluateString(sender, 'CurrentAmmo("missing","arow01")'), 0);
+});
+
 test("Acquired/PartyHasItem/PartyHasItemIdentified/InventoryFull (Triggers.cpp:1217–1276)", () => {
 	const actor = invActor([[0, item("SW1H01", IE_INV_ITEM.ACQUIRED)]]);
 	assert.equal(handlers.acquired(actor, trig({ resref0Parameter: "SW1H01" })), 1);
@@ -766,7 +1446,9 @@ test("BreakingPoint/NumDead/SummoningLimit (Triggers.cpp:34,624,859)", () => {
 test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell (Triggers.cpp:1260–1340)", () => {
 	const book = {
 		haveSpell: (ref) => ref === "SPWI112" || ref === "SPIN101",
+		haveSpellById: (id) => id === 2112 || id === 3101,
 		knowSpell: (ref) => ref === "SPWI112",
+		knowSpellById: (id) => id === 2112,
 	};
 	const actor = mkActor({}, { spellbook: book });
 	// upstream quirk: int0==0 && LastMarkedSpell==0 → false even with a resref
@@ -801,6 +1483,45 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 	assert.equal(handlers.havespellparty(actor, trig({ resref0Parameter: "SPWI112" }), rp), 1);
 	assert.equal(handlers.havespellparty(actor, trig({ int0Parameter: 2112 }), rp), 1);
 	assert.equal(handlers.havespellparty(actor, trig({ resref0Parameter: "SPWI999" }), rp), 0);
+});
+
+test("spell aliases use the spellbook's numeric lookup and keep known and memorized checks distinct", () => {
+	const game = new Game();
+	const runtime = initTriggers(
+		`0x4001 HaveSpell(I:Spell*)
+0x4002 HaveSpellRES(S:Spell*)
+0x4003 HaveKnownSpell(I:Spell*)
+0x4004 HaveKnownSpellRES(S:Spell*)
+0x4005 HaveSpellParty(I:Spell*)
+0x4006 HasInnateAbility(O:Object*,I:Spell*)`,
+		{ game },
+	);
+	const actor = mkActor();
+	actor.setScriptName("mage");
+	actor.spellbook = new Spellbook();
+	const page = new CRESpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
+	page.knownSpells.push(new CREKnownSpell("OTHR112", 0, IE_SPELL_TYPE_WIZARD));
+	page.memorizedSpells.push(new CREMemorizedSpell("OTHR112", 1));
+	assert.equal(actor.spellbook.addSpellMemorization(page), true);
+	new AreaMap("spell-test").addActor(actor, true);
+	game.pcs.push(actor);
+	const evaluate = (text) => runtime.evaluateString(actor, text);
+	assert.equal(evaluate("HaveSpell(2112)"), 1);
+	assert.equal(evaluate("HaveSpell(1112)"), 0, "same suffix in the wrong book");
+	assert.equal(evaluate('HaveSpellRES("othr112")'), 0, "marked-spell guard also gates ResRefs");
+	actor.objects.LastMarkedSpell = 2112;
+	assert.equal(evaluate('HaveSpellRES("othr112")'), 1);
+	assert.equal(evaluate("HaveSpell(0)"), 1);
+	assert.equal(evaluate("HaveKnownSpell(2112)"), 1);
+	assert.equal(evaluate('HaveKnownSpellRES("othr112")'), 1);
+	assert.equal(evaluate("HaveSpellParty(2112)"), 1);
+	assert.equal(evaluate('HasInnateAbility("mage",2112)'), 1);
+
+	page.memorizedSpells[0].Flags = 0;
+	assert.equal(evaluate('HaveSpellRES("othr112")'), 0);
+	assert.equal(evaluate("HaveSpellParty(2112)"), 0);
+	assert.equal(evaluate("HaveKnownSpell(2112)"), 1);
+	assert.equal(evaluate('HaveKnownSpellRES("othr112")'), 1);
 });
 
 test("DamageTaken/HPLost families (Triggers.cpp:1975–2061)", () => {
