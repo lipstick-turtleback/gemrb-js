@@ -2983,3 +2983,14 @@ playMovie("credits") + quitgame; ExpansionEndCredits (4889–4905) — playMovie
 plane-location restore per PC (last-valid fallback), save player1 pos for moveFamiliars, don't clear
 locations. Added SClassID import (IE_2DA_CLASS_ID). Registration audit clean. Coverage 574/628 =
 91%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 831: transcription push — destroy/unload batch (+5)
+
+Transcribed +4 unchecked handlers + 1 synonym: DestroyAllEquipment (Actions.cpp:3913–3919) —
+inventory.destroyItem("", 0, ~0); DestroyAllDestructableEquipment (3930–3942) — int0 |
+IE_INV_ITEM.DESTRUCTIBLE, and when IE_ITEM_ADAMANTINE is set swap it for IE_INV_ITEM.ADAMANTINE
+(dug: IE_ITEM_ADAMANTINE shares the bit with IE_ITEM_INV_USABLE=0x8000, Item.h:46;
+IE_INV_ITEM_DESTRUCTIBLE=0x20 / IE_INV_ITEM_ADAMANTINE=0x4000000, Inventory.h:80/104);
+destroyallfragileequipment → destroyalldestructableequipment; DestroyPartyItem (3958–3975) —
+party-wide destroyItem with count 0/1 and early break; UnloadArea (4014–4020) — findMap + delMap.
+Registration audit clean. Coverage 579/628 = 92%. Full suite (3195) + real-data + lint + web green.

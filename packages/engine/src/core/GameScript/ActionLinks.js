@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 91% (partial)
+// Readiness: 92% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7444,6 +7444,70 @@ export const actionLinksBatch = [
 			}
 			// move familiars; don't clear locations!
 			game.moveFamiliars(area, pos, -1);
+		},
+		0,
+	],
+	// DestroyAllEquipment (Actions.cpp:3913–3919) — unverified, mechanically translated:
+	[
+		"destroyallequipment",
+		(sender) => {
+			const inv =
+				sender.Type === ST_ACTOR
+					? asActor(sender)?.inventory
+					: sender.Type === ST_CONTAINER
+						? sender.inventory
+						: null;
+			inv?.destroyItem("", 0, ~0); // destroy any and all
+		},
+		0,
+	],
+	// DestroyAllDestructableEquipment (Actions.cpp:3930–3942) — unverified, mechanically translated:
+	[
+		"destroyalldestructableequipment",
+		(sender, action) => {
+			const inv =
+				sender.Type === ST_ACTOR
+					? asActor(sender)?.inventory
+					: sender.Type === ST_CONTAINER
+						? sender.inventory
+						: null;
+			// bits are from itemflag.ids, identical to Item flags, not CREItem
+			let flags = action.int0Parameter | IE_INV_ITEM.DESTRUCTIBLE;
+			if (flags & IE_ITEM.INV_USABLE /* IE_ITEM_ADAMANTINE */) {
+				flags = (flags | IE_INV_ITEM.ADAMANTINE) & ~IE_ITEM.INV_USABLE;
+			}
+			inv?.destroyItem("", flags, ~0);
+		},
+		0,
+	],
+	[
+		"destroyallfragileequipment",
+		(s, a, r) => lookupActionHandler("destroyalldestructableequipment")?.(s, a, r),
+		0,
+	],
+	// DestroyPartyItem (Actions.cpp:3958–3975) — unverified, mechanically translated:
+	[
+		"destroypartyitem",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			let i = game.getPartySize(false);
+			const count = action.int0Parameter ? 0 : 1;
+			while (i--) {
+				const inv = game.getPC(i, false)?.inventory;
+				if (!inv) continue;
+				const res = inv.destroyItem(action.resref0Parameter, 0, count);
+				if (count === 1 && res) break;
+			}
+		},
+		0,
+	],
+	// UnloadArea (Actions.cpp:4014–4020) — unverified, mechanically translated:
+	[
+		"unloadarea",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			const map = game.findMap(action.resref0Parameter);
+			if (map >= 0) game.delMap(map, action.int0Parameter);
 		},
 		0,
 	],
