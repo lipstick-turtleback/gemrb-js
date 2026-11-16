@@ -2764,3 +2764,13 @@ queryField POST_DIALOG_FILE (25POST_DIALOG_FILE when game.expansion==GAME_TOB), 
 SetCursorState (Actions.cpp:827–839) — setControlStatus(CS_HIDEGUI=16, active?OR:NAND) +
 setCursorFeedback seam (MOUSE_NONE when active, config MouseFeedback otherwise). Occurrence-count
 dup check + prefix audit clean. Coverage 485/628 = 77%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 811: transcription push — TextScreen (+1) & IncrementChapter completion & dup cleanup
+
+Transcribed +1 unchecked handler: TextScreen (Actions.cpp:3698–3709) — setPause(PauseState.On=1,
+PF_QUIET=1), game.textScreen = resref0 when non-empty (so a following IncrementChapter("") doesn't
+cancel it), setEventFlag(EF_TEXTSCREEN=8192). Completed the previously-deferred IncrementChapter
+TextScreen arm (now calls the textscreen handler via lookupActionHandler). The intra-file audit
+also surfaced a pre-existing setsavedlocation duplicate (two equivalent registrations); removed
+the second. Occurrence-count dup check + prefix audit now fully clean. Coverage 486/628 = 77%.
+Full suite (3195) + real-data + lint + web green.

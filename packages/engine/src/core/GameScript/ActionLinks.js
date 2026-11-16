@@ -3546,26 +3546,6 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetSavedLocation (Actions.cpp:988–1005) — unverified, mechanically translated:
-	[
-		"setsavedlocation",
-		(sender, action) => {
-			const actor = asActor(sender);
-			if (!actor) return;
-			if (action.pointParameter.x === 0 && action.pointParameter.y === 0) {
-				// iwd2: save current position
-				actor.setBase(IE.IE_SAVEDXPOS, actor.Pos.x);
-				actor.setBase(IE.IE_SAVEDYPOS, actor.Pos.y);
-				actor.setBase(IE.IE_SAVEDFACE, actor.getOrientation());
-				return;
-			}
-			// pst: save the given point
-			actor.setBase(IE.IE_SAVEDXPOS, action.pointParameter.x);
-			actor.setBase(IE.IE_SAVEDYPOS, action.pointParameter.y);
-			actor.setBase(IE.IE_SAVEDFACE, action.int0Parameter);
-		},
-		0,
-	],
 	// TeleportParty (Actions.cpp:646–651) — unverified, mechanically translated:
 	[
 		"teleportparty",
@@ -5361,11 +5341,12 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementChapter (Actions.cpp:3710–3714) — TextScreen arm deferred; unverified, mechanically translated:
+	// IncrementChapter (Actions.cpp:3710–3714) — unverified, mechanically translated:
 	[
 		"incrementchapter",
 		(sender, action, runtime) => {
 			runtime.matching.game?.incrementChapter();
+			lookupActionHandler("textscreen")?.(sender, action, runtime);
 		},
 		0,
 	],
@@ -6364,6 +6345,20 @@ export const actionLinksBatch = [
 			} else {
 				runtime.setCursorFeedback?.(runtime.mouseFeedback ?? 0);
 			}
+		},
+		0,
+	],
+	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192; unverified, mechanically translated:
+	[
+		"textscreen",
+		(sender, action, runtime) => {
+			runtime.setPause?.(1 /* PauseState.On */, 1 /* PF_QUIET */);
+			// bg2 sometimes calls IncrementChapter("") right after a TextScreen, so don't cancel out
+			if (action.resref0Parameter) {
+				const game = runtime.matching.game;
+				if (game) game.textScreen = action.resref0Parameter;
+			}
+			runtime.setEventFlag?.(8192 /* EF_TEXTSCREEN */);
 		},
 		0,
 	],
