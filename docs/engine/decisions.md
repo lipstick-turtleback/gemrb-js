@@ -2388,3 +2388,11 @@ combines BEFORE variableActionLinks, so it would have shadowed setglobal (same c
 SetGlobalRandom bug). Moved setglobaltint into VariableLinks after setglobalrandom; setglobal
 scope tests stay green. Actions.cpp portPercent 72→73 (~335/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-15 — round 770: transcription push — verbal-constant/head-display batch (+4)
+
+Transcribed +4 unchecked handlers: VerbalConstant / VerbalConstantHead (displayStringCoreVC with
+DSF.CONSOLE / DSF.HEAD|CONSOLE), DisplayStringHeadNoLog (getString + overHead.SetText),
+DisplayStringHeadOwner (party loop, inventory.hasItem → displayStringCore). Occurrence-count dup
+check + prefix audit clean (verbalconstant before verbalconstanthead). Actions.cpp portPercent
+73→74 (~339/511). Full suite (3195) + real-data + lint + web green.

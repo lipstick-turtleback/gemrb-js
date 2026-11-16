@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 73% (partial) / 91% (partial)
+// Readiness: 74% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3861,6 +3861,53 @@ export const actionLinksBatch = [
 			if (!actor) return;
 			if (action.int1Parameter >= 100) return; // invalid index
 			actor.StrRefs[action.int1Parameter] = action.int0Parameter;
+		},
+		0,
+	],
+	// VerbalConstant (Actions.cpp:969–976) — unverified, mechanically translated:
+	[
+		"verbalconstant",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_ACTOR) return;
+			runtime.displayStringCoreVC?.(tar, action.int0Parameter, DSF.CONSOLE);
+		},
+		0,
+	],
+	// VerbalConstantHead (Actions.cpp:960–967) — unverified, mechanically translated:
+	[
+		"verbalconstanthead",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_ACTOR) return;
+			runtime.displayStringCoreVC?.(tar, action.int0Parameter, DSF.HEAD | DSF.CONSOLE);
+		},
+		0,
+	],
+	// DisplayStringHeadNoLog (Actions.cpp:1740–1747) — unverified, mechanically translated:
+	[
+		"displaystringheadnolog",
+		(sender, action, runtime) => {
+			const target = runtime.matching.getScriptableFromObject(sender, action);
+			if (!target) return;
+			const msg = runtime.getString?.(action.int0Parameter) ?? "";
+			target.overHead.SetText?.(msg);
+		},
+		0,
+	],
+	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item; unverified, mechanically translated:
+	[
+		"displaystringheadowner",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let i = game.getPartySize(true);
+			while (i--) {
+				const actor = game.getPC(i, true);
+				if (actor?.inventory.hasItem(action.resref0Parameter, 0)) {
+					runtime.displayStringCore?.(actor, action.int0Parameter, DSF.CONSOLE | DSF.HEAD);
+				}
+			}
 		},
 		0,
 	],
