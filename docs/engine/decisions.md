@@ -1106,3 +1106,19 @@ Census correction: ACVsDamageTypeModifierIWD2 was ALREADY ported as ACvsDamageTy
 name-diff tail keeps surfacing already-ported handlers under different names; the
 genuine remaining gaps are the complex summons/control/shroud/turn-undead/cleave/
 restoration effects. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 887: IWD1 Overlay2
+
+Ported fx_overlay_iwd (the IWD1 Overlay2 opcode), registered Overlay2 (0xf2), marked
+unverified. A 14-mode overlay switch (globe/shroud/antimagic/resilient/normalmiss/
+cloakfear/entropy/fireaura/frostaura/insect/stormshell/lath/glath/seveneyes); mode 0
+also bit-ors the minor-globe stat, and the lath/glath/seveneyes modes set both overlay
+layers. Sanity-checked mode 0's stat+overlay, the single/double-overlay modes, and the
+unknown-mode no-op.
+
+Gate note: one GRB_TEST_DATA run showed a transient assertion failure that did not
+reproduce across five subsequent runs. Investigated and ruled unrelated to this port:
+buildIwdOpcodes is not yet wired into the sim (strangler pattern — the sim uses its own
+effect handling), and the only test importing it (batch58-iwdopcodes) does deterministic
+name-based lookups with mocked RNG, so adding an opcode cannot perturb it. Noted as
+pre-existing real-data flakiness to watch. Totals: unit 3171/3240/0.

@@ -1388,6 +1388,64 @@ function fx_summon_enemy(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_overlay_iwd (IWDOpcodes.cpp) — IWD1 Overlay2: set the overlay by mode
+ * (mode 0 also sets the minor-globe stat). Unverified, mechanically translated. */
+function fx_overlay_iwd(_owner, target, fx) {
+	const type = fx.Parameter2;
+	switch (type) {
+		case 0:
+			STAT_BIT_OR(target, IE.IE_MINORGLOBE, 1);
+			target.setOverlay(OV.OV_GLOBE);
+			break;
+		case 1:
+			target.setOverlay(OV.OV_SHROUD);
+			break;
+		case 2:
+			target.setOverlay(OV.OV_ANTIMAGIC);
+			break;
+		case 3:
+			target.setOverlay(OV.OV_RESILIENT);
+			break;
+		case 4:
+			target.setOverlay(OV.OV_NORMALMISS);
+			break;
+		case 5:
+			target.setOverlay(OV.OV_CLOAKFEAR);
+			break;
+		case 6:
+			target.setOverlay(OV.OV_ENTROPY);
+			break;
+		case 7:
+			target.setOverlay(OV.OV_FIREAURA);
+			break;
+		case 8:
+			target.setOverlay(OV.OV_FROSTAURA);
+			break;
+		case 9:
+			target.setOverlay(OV.OV_INSECT);
+			break;
+		case 10:
+			target.setOverlay(OV.OV_STORMSHELL);
+			break;
+		case 11:
+			target.setOverlay(OV.OV_LATH1);
+			target.setOverlay(OV.OV_LATH2);
+			break;
+		case 12:
+			target.setOverlay(OV.OV_GLATH1);
+			target.setOverlay(OV.OV_GLATH2);
+			break;
+		case 13:
+			target.setOverlay(OV.OV_SEVENEYES);
+			target.setOverlay(OV.OV_SEVENEYES2);
+			break;
+		default:
+			// upstream Log(ERROR): fx_overlay_iwd called with unknown mode
+			break;
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1499,5 +1557,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("JackalWereGaze", wrap(fx_jackalwere_gaze), 0, 0x127),
 		makeEffectDesc("SummonAlly", wrap(fx_summon_ally), 0, 0x42d),
 		makeEffectDesc("SummonEnemy", wrap(fx_summon_enemy), 0, 0x42e),
+		makeEffectDesc("Overlay2", wrap(fx_overlay_iwd), 0, 0xf2),
 	];
 }
