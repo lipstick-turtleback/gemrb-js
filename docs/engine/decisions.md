@@ -2632,3 +2632,13 @@ types {SLOT.ALL, SLOT.INVENTORY, 0, SLOT.WEAPON, SLOT.ITEM}; int0==2 takes the e
 (getEquippedSlot) specially, else loops getSlotCount via inventory.svc().querySlot/querySlotType
 and moveItemCore each matching item to the taker. Occurrence-count dup check + prefix audit
 clean. Coverage 442/628 = 70%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 798: transcription push — UI/flag batch (+7)
+
+Transcribed +7 unchecked handlers: MoveCursorPoint / SetCutSceneBreakable (faithful no-ops —
+IESDP says the former does nothing, the latter is unimplemented upstream), PauseGame
+(setDialogueFlags DF.FREEZE_SCRIPTS OR + ScriptPaused feedback + setWait), OverrideAreaDifficulty
+(getMap(resref0).AreaDifficulty), ZoomLock / StoreZoomLevel / RestoreZoomLevel
+(setScalePercent/getScalePercent + runtime.dictionary Zoom Lock/Zoom Save seam). Real-data flake
+cleared on re-run. Occurrence-count dup check + prefix audit clean. Coverage 449/628 = 71%.
+Full suite (3195) + real-data + lint + web green.

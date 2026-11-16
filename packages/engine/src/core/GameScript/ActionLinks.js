@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 70% (partial) / 91% (partial)
+// Readiness: 71% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,7 +22,7 @@ import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { JP_JOIN, JP_OVERRIDE } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
-import { ScreenFlags } from "../GUI/GameControl.js";
+import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import {
 	ASI,
@@ -5633,6 +5633,61 @@ export const actionLinksBatch = [
 				if (!slot) continue;
 				moveItemCore(victim, taker, slot.ItemResRef, 0, 0, 0, runtime);
 			}
+		},
+		0,
+	],
+	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; unverified, mechanically translated:
+	["movecursorpoint", () => {}, 0],
+	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; unverified, mechanically translated:
+	["setcutscenebreakable", () => {}, 0],
+	// PauseGame (Actions.cpp:6540–6551) — unverified, mechanically translated:
+	[
+		"pausegame",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (gc) {
+				gc.setDialogueFlags(DF.FREEZE_SCRIPTS, BitOp.OR);
+				runtime.displayConstantString?.(HCStrings.ScriptPaused);
+			}
+			sender.setWait(1); // force a wait so actions don't continue
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
+	// OverrideAreaDifficulty (Actions.cpp:7864–7869) — unverified, mechanically translated:
+	[
+		"overrideareadifficulty",
+		(sender, action, runtime) => {
+			const map = runtime.matching.game?.getMap(action.resref0Parameter, false);
+			if (!map) return;
+			map.AreaDifficulty = action.int0Parameter;
+		},
+		0,
+	],
+	// ZoomLock (Actions.cpp:7894–7900) — unverified, mechanically translated:
+	[
+		"zoomlock",
+		(sender, action, runtime) => {
+			runtime.gameControl?.setScalePercent(100, true);
+			runtime.dictionary?.Set?.("Zoom Lock", action.int0Parameter);
+		},
+		0,
+	],
+	// StoreZoomLevel (Actions.cpp:7929–7934) — unverified, mechanically translated:
+	[
+		"storezoomlevel",
+		(sender, action, runtime) => {
+			runtime.dictionary?.Set?.("Zoom Save", runtime.gameControl?.getScalePercent());
+		},
+		0,
+	],
+	// RestoreZoomLevel (Actions.cpp:7938–7945) — unverified, mechanically translated:
+	[
+		"restorezoomlevel",
+		(sender, action, runtime) => {
+			if (runtime.dictionary?.Get?.("Zoom Lock", 0) === 1) return;
+			const gc = runtime.gameControl;
+			gc?.setScalePercent(runtime.dictionary?.Get?.("Zoom Save", gc?.getScalePercent()));
 		},
 		0,
 	],
