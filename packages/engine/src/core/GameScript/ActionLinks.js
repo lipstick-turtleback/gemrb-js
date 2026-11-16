@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 74% (partial) / 91% (partial)
+// Readiness: 75% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3908,6 +3908,28 @@ export const actionLinksBatch = [
 					runtime.displayStringCore?.(actor, action.int0Parameter, DSF.CONSOLE | DSF.HEAD);
 				}
 			}
+		},
+		0,
+	],
+	// SaveObjectLocation (Actions.cpp:1029–1040) — unverified, mechanically translated:
+	[
+		"saveobjectlocation",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			runtime.variables.setPointVariable(sender, action.string0Parameter, tar.Pos);
+		},
+		0,
+	],
+	// Enemy (Actions.cpp:874–883) — unverified, mechanically translated:
+	[
+		"enemy",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const charm = actor.fxqueue.svc().resolveEffect({ name: "State:Charmed", opcode: -1 });
+			actor.fxqueue.removeAllEffects(charm);
+			actor.setBase(IE.IE_EA, IE.EA_ENEMY);
 		},
 		0,
 	],

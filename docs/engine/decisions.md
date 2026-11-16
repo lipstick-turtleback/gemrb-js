@@ -2396,3 +2396,10 @@ DSF.CONSOLE / DSF.HEAD|CONSOLE), DisplayStringHeadNoLog (getString + overHead.Se
 DisplayStringHeadOwner (party loop, inventory.hasItem → displayStringCore). Occurrence-count dup
 check + prefix audit clean (verbalconstant before verbalconstanthead). Actions.cpp portPercent
 73→74 (~339/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 771: transcription push — save-location/enemy batch (+2)
+
+Transcribed +2 unchecked handlers: SaveObjectLocation (setPointVariable of target.Pos), Enemy
+(removeAllEffects State:Charmed + setBase IE_EA=EA_ENEMY). AddGlobals / Ally / GlobalSubGlobal
+already registered (skipped). Occurrence-count dup check + prefix audit clean. Actions.cpp
+portPercent 74→75 (~341/511). Full suite (3195) + real-data + lint + web green.
