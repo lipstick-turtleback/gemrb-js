@@ -2544,3 +2544,12 @@ tryUnlock/setDoorOpen, blocking), MakeGlobalOverride (inStore guard, findNPC sam
 delNPC + setPersistent(-1), addNPC), UnMakeGlobal (inStore slot → delNPC + setPersistent(-1)).
 Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 93→94 (~402/511).
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 788: transcription push — join-party family (+2 & helper)
+
+Transcribed the joinPartyCore helper (Actions.cpp:3097–3141: same-area guard, SetBeenInPartyFlags
+MC_BEENINPARTY + EA_PC, HAS_DPLAYER script reset DEFAULT/RACE/GENERAL/DPLAYER2, pdialog table
+JOIN_DIALOG_FILE vs 25JOIN_DIALOG_FILE for GAME_TOB, JP_JOIN | JP_OVERRIDE when actionID>19) and
+wired +2 unchecked handlers: JoinParty / JoinPartyOverride (synonym). Occurrence-count dup check +
+prefix audit clean (joinparty before joinpartyoverride). Actions.cpp portPercent 94→95
+(~404/511). Full suite (3195) + real-data + lint + web green.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 94% (partial) / 91% (partial)
+// Readiness: 95% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,6 +20,7 @@ import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
+import { JP_JOIN, JP_OVERRIDE } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
@@ -50,8 +51,16 @@ import {
 	DOOR_TRANSPARENT,
 } from "../Scriptable/Door.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
-import { IF, MAX_SCRIPTS, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
+import {
+	AI_SCRIPT_LEVEL,
+	IF,
+	MAX_SCRIPTS,
+	Scriptable,
+	TRIGGER,
+	TriggerEntry,
+} from "../Scriptable/Scriptable.js";
 import { SPL_FLAGS } from "../Spell.js";
+import { TABLE_NPOS } from "../Table.js";
 import {
 	canSee,
 	createItemCore,
@@ -1002,6 +1011,39 @@ function transformItemCore(actor, action, onlyone) {
 		);
 		if (onlyone) break;
 	}
+}
+
+/** JoinParty (Actions.cpp:3097–3141) — unverified, mechanically translated: */
+function joinPartyCore(sender, action, runtime) {
+	const act = asActor(sender);
+	if (!act) return;
+	const game = runtime.matching.game;
+	if (!game) return;
+	// same area, else Dynaheir joins when Minsc does but she's elsewhere
+	if (act.getCurrentArea() !== game.getCurrentArea()) return;
+	act.setMCFlag(IE.MC_BEENINPARTY, BitOp.OR); // SetBeenInPartyFlags
+	act.setBase(IE.IE_EA, IE.EA_PC);
+	if (runtime.hasFeature(GFFlags.HAS_DPLAYER)) {
+		act.setScript("DEFAULT", AI_SCRIPT_LEVEL, true);
+		act.setScript("", 5 /* SCR_RACE */, true);
+		act.setScript("", 6 /* SCR_GENERAL */, true);
+		act.setScript("DPLAYER2", 7 /* SCR_DEFAULT */, false);
+	}
+	const gameData = runtime.gameData ?? game.services?.gameData;
+	const pdtable = gameData?.loadTable("pdialog");
+	if (pdtable) {
+		const scriptname = act.getScriptName();
+		if (pdtable.getRowIndex(scriptname) !== TABLE_NPOS) {
+			const resRef =
+				game.expansion === 5 /* GAME_TOB */
+					? pdtable.queryField(scriptname, "25JOIN_DIALOG_FILE")
+					: pdtable.queryField(scriptname, "JOIN_DIALOG_FILE");
+			act.setDialog(resRef);
+		}
+	}
+	let flags = JP_JOIN;
+	if (action.actionID > 19) flags |= JP_OVERRIDE; // ugly way to distinguish JoinPartyOverride
+	game.joinParty(act, flags);
 }
 
 export const actionLinksBatch = [
@@ -5163,4 +5205,8 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// JoinParty (Actions.cpp:3097–3141) — unverified, mechanically translated:
+	["joinparty", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
+	// JoinPartyOverride → JoinParty synonym (actionID>19 sets JP_OVERRIDE) — unverified, mechanically translated:
+	["joinpartyoverride", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
 ];
