@@ -1,6 +1,11 @@
 # Full-port roadmap — how every line of GemRB gets ported
 
-Date: 2026-11-13 (round 308) · Status: **active strategy** ·
+> **Superseded as the active priority (owner pivot, 2026-11-16).** The active plan is
+> now [boot-plan.md](./boot-plan.md) — make the game bootable. The mechanical copy this
+> roadmap describes continues, but is ordered by what boot needs. Kept as the reference
+> for the completeness contract / waves / per-file loop.
+
+Date: 2026-11-13 (round 308) · Status: **reference (superseded by boot-plan)** ·
 Progress: [port-status.md](./port-status.md) (generated — the single source of truth) ·
 Conventions: [full-port-plan.md](./full-port-plan.md) · History: [decisions.md](./decisions.md)
 

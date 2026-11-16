@@ -10,6 +10,12 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export {
+	BOOT_TABLES,
+	bootEngine,
+	createGameDataServices,
+	createResourceCache,
+} from "./boot.js";
 export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
 export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";

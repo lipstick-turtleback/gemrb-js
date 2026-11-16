@@ -1,11 +1,15 @@
 // Verification-status tracker for the mechanical-port population.
 // Three greppable marker tiers (owner decision, round 724):
-//   unchecked  — console.warn("unverified, mechanically translated: X")  (bulk import, not yet reviewed)
+//   unchecked  — "unverified, mechanically translated" (bulk import, not yet reviewed).
+//                Two spellings are counted: the runtime warn
+//                console.warn("unverified, mechanically translated: X") and the JSDoc
+//                comment "Unverified, mechanically translated." (owner r3 "add comments").
 //   reviewed   — JSDoc "reviewed against upstream"                       (code-review proven faithful to GemRB)
 //   verified   — JSDoc "verified, unit-tested"                           (pinned by a headless unit test, AGENTS.md r8)
 // Appends a "Verification status" section to docs/engine/port-status.md (the single source of truth).
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadManifest } from "./manifest-io.mjs";
 
 const root = "packages/engine/src";
 const files = [];
@@ -23,7 +27,7 @@ let unchecked = 0,
 const perFile = [];
 for (const f of files) {
 	const txt = readFileSync(f, "utf8");
-	const u = (txt.match(/unverified, mechanically translated:/g) || []).length;
+	const u = (txt.match(/unverified, mechanically translated/gi) || []).length;
 	const r = (txt.match(/reviewed against upstream/g) || []).length;
 	const v = (txt.match(/verified, unit-tested/g) || []).length;
 	if (u + r + v > 0) perFile.push({ f, u, r, v });
@@ -33,13 +37,32 @@ for (const f of files) {
 }
 perFile.sort((a, b) => b.u + b.r + b.v - (a.u + a.r + a.v));
 
+// Structural LOC-weighted coverage, computed from the ledger (same law as
+// port-status.mjs "Realistic coverage"): full ported/verified files + assessed
+// partial slices. Replaces the former hardcoded figure so it never goes stale.
+const manifest = loadManifest();
+const DONE = new Set(["ported", "verified"]);
+const mustPort = Object.values(manifest.files).filter(
+	(r) => r.kind === "port" || r.kind === "parser",
+);
+const mustPortLoc = mustPort.reduce((s, r) => s + r.loc, 0);
+const doneLoc = mustPort.filter((r) => DONE.has(r.status)).reduce((s, r) => s + r.loc, 0);
+let assessedDoneLoc = 0;
+for (const r of mustPort.filter((r) => r.status === "partial")) {
+	if (r.portPercent != null) assessedDoneLoc += (r.loc * r.portPercent) / 100;
+}
+const realisticDoneLoc = doneLoc + assessedDoneLoc;
+const locPct = (n) => (mustPortLoc ? ((100 * n) / mustPortLoc).toFixed(1) : "0.0");
+const structuralPct = locPct(realisticDoneLoc);
+const remainingPct = locPct(mustPortLoc - realisticDoneLoc);
+
 const total = unchecked + reviewed + verified;
 const pct = (n) => (total ? ((100 * n) / total).toFixed(1) : "0.0");
 const lines = [
 	"",
 	"## Verification status (mechanical ports)",
 	"",
-	"Marker tiers: **unchecked** (`unverified, mechanically translated:` runtime warn) →",
+	"Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime warn or JSDoc comment) →",
 	"**reviewed** (`reviewed against upstream`, code-review proven faithful) →",
 	"**verified** (`verified, unit-tested`, pinned by a headless unit test).",
 	"",
@@ -51,8 +74,8 @@ const lines = [
 	`| **total** | **${total}** | 100% |`,
 	"",
 	`**Realistic working parity — two separate gaps:**`,
-	`1. **Structural:** engine-wide faithful-port coverage is ~83.6% LOC; the "Remaining`,
-	`   (realistic)" line above is the ~16.4% LOC still un-transcribed (unported slices of the`,
+	`1. **Structural:** engine-wide faithful-port coverage is ~${structuralPct}% LOC; the "Remaining`,
+	`   (realistic)" line above is the ~${remainingPct}% LOC still un-transcribed (unported slices of the`,
 	`   partial files). Filling every \`not implemented:\` stub ≠ 100% structural coverage.`,
 	`2. **Verification:** the ${total} bulk-translated methods all have bodies, but "has a body" ≠`,
 	`   "works". Only **${reviewed + verified} (${pct(reviewed + verified)}%) are proven** (${reviewed} code-review,`,

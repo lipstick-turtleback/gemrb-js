@@ -167,7 +167,8 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 | [`docs/engine/overview.md`](docs/engine/overview.md)                           | how the Infinity Engine works (behavioral model)                                                                                   |
 | [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)         | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                                                              |
 | [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)               | faithful full GemRB-core port: C++→JS conventions + subsystem map                                                                  |
-| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)         | **the plan to port ALL of GemRB**: completeness contract, waves, per-file loop                                                     |
+| [`docs/engine/boot-plan.md`](docs/engine/boot-plan.md)                         | **ACTIVE plan — make the game bootable**: wire engine to platform proxies, read files/render/input/loop; movies/sounds skipped     |
+| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)         | (superseded as priority) the plan to port ALL of GemRB: completeness contract, waves, per-file loop                                |
 | [`docs/engine/port-status.md`](docs/engine/port-status.md)                     | **single source of truth for progress** (generated; `npm run port:report`)                                                         |
 | [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)       | strict portability layer (video/audio/input/time/fs) — swap per device                                                             |
 | [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)         | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                     |
@@ -198,22 +199,25 @@ tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
 
 ## Current focus
 
-The strategy is a **faithful full port of ALL of GemRB** (see
-[`full-port-roadmap.md`](docs/engine/full-port-roadmap.md)): a mechanical
-completeness ledger accounts for every oracle source file; structural 1:1
-translation proceeds in dependency waves with every quirk kept and cited, behind
-the strict [platform interface](docs/engine/platform-interface.md). The working
-sim stays the behavioral reference until the faithful core swaps in (strangler
-pattern — the demo must play after every round). The web build is the primary
-surface; the engine stays headless-safe.
+**Active priority — make the game bootable** (owner pivot, see
+[`boot-plan.md`](docs/engine/boot-plan.md)): wire the ported engine to the platform
+proxies so it reads all files from a real game folder, renders map/UI, takes mouse
+input, and starts gameplay. The faithful mechanical copy of GemRB continues, but is
+now **ordered by what boot needs** (the old
+[`full-port-roadmap.md`](docs/engine/full-port-roadmap.md) is superseded as the
+priority). Skipped for now: movies, sounds (no-op proxy seam, implementable later),
+and rare/high-level spells. The engine stays platform-free behind the strict
+[platform interface](docs/engine/platform-interface.md); `packages/engine/src/boot.js`
+assembles the proxies + resource cache + GameData/Game by injection. The old web UI is
+being archived as reference while a new host is built around the engine.
 
-**Selection rule — simple files first (owner, r377/r404):** each round picks the
-simplest unblocked leaf from the ledger (fewest unported dependencies, then
-smallest LOC; finish partial stubs before new large files) so the difficult
-modules land on ready infrastructure. This runs as a **closed self-improving
-loop** — pick → port → test → record in the ledger → regenerate the report →
-pick again from the refreshed ledger — until the whole engine is an independent,
-dependency-free JS core (roadmap §0 contract, §9).
+**Selection rule — boot-critical first (owner pivot; supersedes r377/r404
+simple-files-first):** each round picks the missing piece that most unblocks
+**booting the game** (read files → Game/Map load → render → input → loop), wiring it
+to the platform proxies and pinning it headlessly. Within a boot phase, prefer the
+simplest unblocked leaf so difficult modules land on ready infrastructure. This runs
+as a closed loop — pick → port/wire → test → record in the ledger → regenerate the
+report → pick again — until the game boots and plays from a real folder.
 
 Where we are right now lives in the generated report, not in this file:
 
