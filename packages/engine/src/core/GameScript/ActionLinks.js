@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 93% (partial) / 91% (partial)
+// Readiness: 94% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5101,6 +5101,65 @@ export const actionLinksBatch = [
 					runtime.maxOperatingDistance ?? 40,
 				);
 			for (const candidate of nearActors ?? []) candidate.setInTrap(false);
+		},
+		0,
+	],
+	// UseDoor (Actions.cpp:6578–6590) — resetTargetMode + OpenDoor; unverified, mechanically translated:
+	[
+		"usedoor",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (!gc) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			gc.resetTargetMode();
+			const door = runtime.matching.getScriptableFromObject(sender, action);
+			if (door?.Type === ST_DOOR) {
+				const actor = asActor(sender);
+				if (actor) {
+					actor.setModal(Modal.None);
+					if (!door.tryUnlock(actor)) {
+						sender.releaseCurrentAction();
+						return;
+					}
+				}
+				door.setDoorOpen(true, false, sender.getGlobalID(), false);
+			}
+			sender.releaseCurrentAction(); // this is blocking, OpenDoor is not
+		},
+		AF_BLOCKING,
+	],
+	// MakeGlobalOverride (Actions.cpp:2827–2846) — replace same-scriptname global; unverified, mechanically translated:
+	[
+		"makeglobaloverride",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const game = runtime.matching.game;
+			if (!game || game.inStore(act) !== -1) return; // already global
+			const target = game.findNPC(act.getScriptName());
+			if (target) {
+				const slot = game.inStore(target);
+				game.delNPC(slot);
+				target.setPersistent(-1);
+			}
+			game.addNPC(act);
+		},
+		0,
+	],
+	// UnMakeGlobal (Actions.cpp:2849–2861) — gemrb extension; unverified, mechanically translated:
+	[
+		"unmakeglobal",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const game = runtime.matching.game;
+			const slot = game?.inStore(act);
+			if (slot >= 0) {
+				game.delNPC(slot);
+				act.setPersistent(-1);
+			}
 		},
 		0,
 	],

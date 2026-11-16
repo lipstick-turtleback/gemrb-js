@@ -2536,3 +2536,11 @@ travel/proximity InfoPoint clearTriggers + getAllActorsInRadius setInTrap(false)
 ChangeAIType deferred (needs objectIDSTableNames runtime exposure). Occurrence-count dup check +
 prefix audit clean. Actions.cpp portPercent 92→93 (~399/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-16 — round 787: transcription push — use-door/make-global-override batch (+3)
+
+Transcribed +3 unchecked handlers: UseDoor (gameControl.resetTargetMode + inline OpenDoor
+tryUnlock/setDoorOpen, blocking), MakeGlobalOverride (inStore guard, findNPC same-scriptname →
+delNPC + setPersistent(-1), addNPC), UnMakeGlobal (inStore slot → delNPC + setPersistent(-1)).
+Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 93→94 (~402/511).
+Full suite (3195) + real-data + lint + web green.
