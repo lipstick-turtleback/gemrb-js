@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 72% (partial) / 91% (partial)
+// Readiness: 73% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -5746,6 +5746,53 @@ export const actionLinksBatch = [
 				if (!actor.spellbook.haveSpellById(action.int0Parameter, 0)) return;
 			}
 			actor.objects.LastMarkedSpell = action.int0Parameter;
+		},
+		0,
+	],
+	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; unverified, mechanically translated:
+	[
+		"markspellandobject",
+		(sender, action, runtime) => {
+			const me = asActor(sender);
+			if (!me || me.objects.LastMarkedSpell) return;
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return; // target died on us
+			const actor = asActor(tar);
+			const flags = action.int0Parameter;
+			const MSO_IGNORE_SEE = 1,
+				MSO_IGNORE_INVALID = 2,
+				MSO_RANDOM_SPELL = 4;
+			const MSO_IGNORE_HAVE = 8,
+				MSO_IGNORE_RANGE = 16,
+				MSO_IGNORE_NULL = 32;
+			if (!(flags & MSO_IGNORE_NULL) && !actor) return;
+			if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget()) return;
+			if (!(flags & MSO_IGNORE_SEE) && actor && !canSee(sender, actor, true, 0, runtime.hasFeature))
+				return;
+			let len = action.string0Parameter.length;
+			if (!len || len & 3) return; // only allow multiples of 4
+			len = Math.floor(len / 4);
+			const max = len;
+			let pos = 0;
+			if (flags & MSO_RANDOM_SPELL) pos = runtime.roll?.(1, len, -1) ?? 0;
+			while (len--) {
+				const splnum = parseInt(action.string0Parameter.substr(pos * 4, 4), 10) || 0;
+				let ok = true;
+				if (!(flags & MSO_IGNORE_HAVE) && !me.spellbook.haveSpellById(splnum, 0)) ok = false;
+				if (ok) {
+					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : personalDistance(me, actor);
+					if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, me, range))
+						ok = false;
+				}
+				if (ok) {
+					// mark spell and target
+					me.objects.LastMarkedSpell = splnum;
+					me.objects.LastSpellTarget = tar.getGlobalID();
+					break;
+				}
+				pos++;
+				if (pos === max) pos = 0;
+			}
 		},
 		0,
 	],

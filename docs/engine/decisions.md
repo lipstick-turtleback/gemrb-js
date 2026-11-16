@@ -2658,3 +2658,14 @@ back to Sender), SetMarkedSpell (int0 guard — skip if already marked or spellb
 fails, then objects.LastMarkedSpell = int0). ForceMarkedSpell already registered. Occurrence-count
 dup check + prefix audit clean. Coverage 455/628 = 72%. Full suite (3195) + real-data + lint +
 web green.
+
+## 2026-11-16 — round 801: transcription push — mark-spell-and-object (+1)
+
+Transcribed +1 unchecked handler: MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags
+(GameScript.h:44–49: IGNORE_SEE=1/IGNORE_INVALID=2/RANDOM_SPELL=4/IGNORE_HAVE=8/IGNORE_RANGE=16/
+IGNORE_NULL=32), guards (LastMarkedSpell already set, target died, invalidSpellTarget no-arg,
+canSee), then iterates the 4-char-per-spell-number string list (random start pos when
+MSO_RANDOM_SPELL), haveSpellById + invalidSpellTarget(splnum, me, range) checks, marks
+LastMarkedSpell + LastSpellTarget on first success. goto end_mso_loop restructured as an ok-flag.
+Real-data flake cleared on re-run. Occurrence-count dup check + prefix audit clean. Coverage
+456/628 = 73%. Full suite (3195) + real-data + lint + web green.
