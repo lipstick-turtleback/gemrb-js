@@ -25,7 +25,7 @@ Execution order matters; every limb below is verbatim upstream order:
    mapping nor `JumpActors` is ported; the limb is skipped.
 2. **Trigger leg, before any state change** (`:241–246` open / `:260–266`
    close): `if (addTrigger) AddTrigger(trapped ? trigger_opened(0x52) :
-   trigger_harmlessopened(0x9d), openerID)` — and symmetric
+trigger_harmlessopened(0x9d), openerID)` — and symmetric
    `trigger_closed(0x53)` / `trigger_harmlessclosed(0x9e)` for close. The
    harmless ids are `Scriptable.h:173–174`; trapped pair `:154–155`.
    `param1` = the opener's **global ID**.
@@ -61,7 +61,7 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   polygon pool is empty keep the last position (our ctor seeds from
   `closedBBox` — the WED polygon stand-in from round 69).
 - **Paint flags** (`:76–79`): `pmdflags = TRANSPARENT ? DOOR_IMPASSABLE(32)
-  : DOOR_OPAQUE(16)|DOOR_IMPASSABLE(32) = 48` (`TileProps.h:34–35`).
+: DOOR_OPAQUE(16)|DOOR_IMPASSABLE(32) = 48` (`TileProps.h:34–35`).
 - **Repaint** (`:80–90`): the **opposite state's** impede-blocks are cleared
   to `IMPASSABLE(0)` and the **current state's** are painted `pmdflags`, via
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
@@ -185,7 +185,7 @@ from a mouse click yet.
   `Actions.cpp:2612–2655`): the engine's door-**use** action, queued only by
   `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`) when the player
   left-clicks a door in normal target mode (`door->AddTrigger
-  (trigger_clicked 0x70, actor)` then `GenerateAction("NIDSpecial9()")` with
+(trigger_clicked 0x70, actor)` then `GenerateAction("NIDSpecial9()")` with
   `int0Parameter = door->GetGlobalID()`; Attack modal → `BashDoor`, Pick
   modal → `TryToPick`, illusion → return, `Cast`+spell → spell — see
   bcs-interpreter §13). Laws kept verbatim, differences from OpenDoor:
@@ -332,7 +332,7 @@ verb never fires on the silent limb below in practice.
   false) releases — the GSUtils law (§8).
 - The roll/triggers/messages law is `Highlightable::TryDisarm` — already
   ported as `thieving.js tryDisarm` (`specs/thieving.md`: strict `skill+roll >
-  TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
+TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
     reset-target-mode; failure → DisarmFail + `TRIGGER_DISARM_FAILED` 0x5f and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:318`), spending a
@@ -369,9 +369,9 @@ Door half of the law; the full trap-detection law (virtual table,
 for it.
 
 - `Door::CanDetectTrap` (`Door.cpp:137–142`): `(Flags & DOOR_DETECTABLE)
-  && Trapped` — the trap-detection difficulty word is irrelevant to the
+&& Trapped` — the trap-detection difficulty word is irrelevant to the
   door override. Ported as `Door.canDetectTrap()`; `thieving.js
-  canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
+canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
   first, else the container body).
 - `Door::TryDetectSecret(skill, actorID)` (`Door.cpp:283–297`):
   secret-only, visible-bail, strict `skill > (signed) DiscoveryDiff`
@@ -402,7 +402,7 @@ cells of the WED tilemap** whose tile gains a second animation run:
   (`TISImporter.cpp:54–79`) loads a **parallel single-tile index per cell**
   as the second run, so `secondary` is one tile index, not a list.
 - The tile object is `Tile { anim[2] }` and `GetAnimation() = anim[tileIndex]
-  ?: anim[0]` (`Tile.h:18–50`). `Door::ToggleTiles` (`Door.cpp:103–124`)
+?: anim[0]` (`Tile.h:18–50`). `Door::ToggleTiles` (`Door.cpp:103–124`)
   writes `tileIndex = State ? !closedIndex : closedIndex` on the door's
   cells ⇒ the open variant shows iff `open XOR closedIndex`, where
   `closedIndex` is the WED door record's `DoorClosed != 0` (`Door.h:47`).

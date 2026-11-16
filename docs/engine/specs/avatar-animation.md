@@ -288,7 +288,7 @@ chosen (`SetupColors(type)`, `CharAnimations.cpp:496–553`):
   unreachable there (deviation).
 - **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
   palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
-  (type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars
+(type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars
   rendered as rainbow garbage: their embedded palette is dummy gradient bytes
   meant to be overwritten.
 

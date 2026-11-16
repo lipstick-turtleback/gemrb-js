@@ -64,7 +64,7 @@ missing → our port skips banters (documented deviation).
   `"RandomBanterDialogs"`, `core/Interface.cpp:1478`) →
   `HandleInteractV1(target)` and return true (whole scripted banter
   dialogs, the V1-style path). BG2SoA/ToB have it **off** (`gemrb.ini:144
-  RandomBanterDialogs = 0`; BGEE's is 1 — "randomly activated (BG1) rather
+RandomBanterDialogs = 0`; BGEE's is 1 — "randomly activated (BG1) rather
   than explicitly scripted (BG2)", `docs/engine/gemrb_ini.txt` :540).
 - Else `CheckInteract(scriptName, target->GetScriptName())` consults
   **`INTERACT.2DA`** (see below):
@@ -141,7 +141,7 @@ state-guard exemption (see below).
    `DisplayStringCoreVC(..., flags | DS_CONST | DS_RESOLVED)`.
 5. **Everyone else**: `GetVerbalConstant(start, count)` = the random pick
    among the **leading run of valid** `StrRefs[slot]` in `[start,
-   start+count)` (stops at the first `INVALID`, then `RAND` among the rest,
+start+count)` (stops at the first `INVALID`, then `RAND` among the rest,
    `Actor.cpp:3562–3573`); `DisplayStringCore(str, flags)`.
 
 BG2 reads `Actor::StrRefs` in the CRE importer (`CREImporter.cpp:1338–1340`).
@@ -173,16 +173,16 @@ BD_INTERACT | BD_NOEMPTY)`; `BD_INTERACT = 4` "banter dialogs"
    pass `IF_VISIBLE`, target must be `ST_ACTOR` and not `STATE_DEAD`.
 2. Swap rule: `protagonist = GetPC(0, false)`; swap speaker↔target when
    `target == protagonist`, or when `speaker != protagonist &&
-   target->InParty`.
+target->InParty`.
 3. `gc->InDialog()` → abort ("Dialog cannot be initiated because there is
    already one") — banter lacks `BD_INTERRUPT`.
 4. `core->SetCutSceneMode(false)` — starting a dialog ends cutscenes.
 5. `BD_INTERACT` block (`:1253–1271`): **`game->BanterBlockFlag ||
 game->BanterBlockTime` → silent abort** ("Banterblock disabled
    interaction.") — note the bare-truthiness check here vs the `>
-   GameTime` comparison in `CheckPartyBanter`. Then
+GameTime` comparison in `CheckPartyBanter`. Then
    `Dialog = LoadTable("interdia")->QueryField(speaker->GetScriptName(),
-   Expansion() == GAME_TOB ? "25FILE" : "FILE")` — **`INTERDIA.2DA`** rows
+Expansion() == GAME_TOB ? "25FILE" : "FILE")` — **`INTERDIA.2DA`** rows
    are speaker script names, columns `FILE` (SoA) and `25FILE` (ToB).
 6. Target busy check (`IF_NOINT` or a pending action) → red "TARGET busy"
    (banter is not interruptible); turn-to-face each other

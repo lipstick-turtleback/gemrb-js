@@ -32,8 +32,7 @@ the class or kit minimum. Add the racial modifier to both bounds and the
 die total, apply the optional class modifier to the upper bound and die
 total, and cap the allowed range to the engine's outer bounds. For each
 of the six scores, roll `3d6 + modifier` until the value is legal. Reroll
-the whole set while it totals under 75 and the allowed maxima can reach
-75. If the class enables exceptional Strength, roll a separate d100.
+the whole set while it totals under 75 and the allowed maxima can reach 75. If the class enables exceptional Strength, roll a separate d100.
 The display uses it at Strength 18, with 100 displayed as `00`. The
 player can redistribute points within the score limits. Tables are
 `ABRACERQ`, `ABCLASRQ`, `ABRACEAD`, and optional `ABCLSMOD`.

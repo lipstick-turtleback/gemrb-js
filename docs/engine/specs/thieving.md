@@ -44,7 +44,7 @@ web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
   first `fix` slots when row name 0 ≠ "0" — all real tables are named "0"
   so `fix=0`.
 - `roll = LuckyRoll(1, 10, bonus, 0)`; fail iff `roll < lockDifficulty ||
-  lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
+lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
   18/00 max roll = 20+25+10 = 55 → difficulty 56+ is bash-proof for humans.
 - Success: `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`,
   `ContBashDone` (`XPCHANGE`); `SetContainerLocked(false)` via caller.
@@ -189,7 +189,7 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
   (`FT_MISC`) and aborts. Containers and doors share the live-inventory
   lookup, including case-insensitive resrefs and the party-member rule.
 - Unlocked: `Trapped ? TRIGGER_OPENED (0x52) : TRIGGER_HARMLESS_OPENED
-  (0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
+(0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
   `SetCurrentContainer` (trade window).
 
 ## Pickpocket — `Actions.cpp:4647–4790` (Pickpockets action)
@@ -200,7 +200,7 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
   (gated `reportFailure`).
 - `RandomNumValue = Roll(1, 0, 0)` (one 32-bit roll) per attempt;
   `if ((RandomNumValue & 3) || victim.gold <= 0) slot =
-  FindStealableItem(victim)`. `FindStealableItem`
+FindStealableItem(victim)`. `FindStealableItem`
   (`Inventory.cpp:2094–2118`, `#define ITM_STEALING 0x442`): start
   `Roll(1, slotcnt, -1)`, direction `start&1 ? 1 : -1`, skip empty /
   non-container slots / equipped+shield slots / items whose
@@ -229,14 +229,14 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
 ## XP + tables
 
 - `XP_*` enum (`Scriptable.h:98–101`): `SX_PICKLOCK=0 SX_DISARM=1
-  SX_LEARNSPELL=2 SX_PICKPOCKET=3`.
+SX_LEARNSPELL=2 SX_PICKPOCKET=3`.
 - `GetXPBonus` (`GameData.cpp:1019–1037`): level clamped to table width;
   row absent (demo PICKPOCKET) → 0.
 - `ShareXP` (`Game.cpp:1228–1248`): divide → `xp/party`, `<1 → 0`.
 - Demo XPBONUS.2DA: 3 rows; PICK_LOCK L1=250 (L6–10=400, L11–15=950,
   L16–30=1550); DISARM_TRAP L1=**1000**; LEARN_SPELL unused here.
 - `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–75,
-  113–121`, enum in `includes/strrefs.h`: DoorLocked 2, ContLocked 4,
+113–121`, enum in `includes/strrefs.h`: DoorLocked 2, ContLocked 4,
   NotPickable 67/68, LockpickDone 71, LockpickFailed 72, PickpocketDone 79,
   None 80, Fail 81, Evil 82, DisarmDone 86, DisarmFail 87, BashDone 88,
   Fail 89, ContBashDone 90, Fail 91, InventoryFull 110,

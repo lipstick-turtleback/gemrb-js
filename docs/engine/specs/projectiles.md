@@ -174,9 +174,9 @@ The path carries one node per pixel. Per call:
   `EndTravel()` when an Extension exists; scorchers apply via `LineTarget`
   during travel with `PEF_CONTINUE`).
 - Timing: `timePerPx = Ticks2Ms(1) / Speed`; `timePerStep = 2 ×
-  max(1, timePerPx)` (the factor 2 "slows projectiles to the BG2 perceived
+max(1, timePerPx)` (the factor 2 "slows projectiles to the BG2 perceived
   rate" — effective motion is **Speed/2 px per tick** once `Speed ≥
-  ticksPerSec`, and a clamped `Ticks2Ms(1)/2` px/tick below that). Steps
+ticksPerSec`, and a clamped `Ticks2Ms(1)/2` px/tick below that). Steps
   taken this call: `(GetMilliseconds() - timeStartStep) / timePerStep`.
 - `PEF_CONTINUE` → `LineTarget(step)` for every node advanced (hit during
   travel, not at impact).
@@ -211,10 +211,10 @@ as `HIT`, then expires.
 - Owner for ApplySpell purposes: the caster's `Scriptable`, falling back to
   the target.
 - `FailedIDS(target) && !target->TouchAttack(this)` → `ApplySpell(failureSpell,
-  ...)` (as point if there was no `Target` actor) and return.
+...)` (as point if there was no `Target` actor) and return.
 - Else: `successSpell` non-empty → `ApplySpell(successSpell, target, owner)`;
   `PEF_RGB` → color modulation (display); then `ProcessEffects(projQueue,
-  Owner, target, true)` and `AddAllEffects(target, Destination)` — the queue
+Owner, target, true)` and `AddAllEffects(target, Destination)` — the queue
   lands in the target's effect queue on the next actor refresh (the
   EffectQueue law, `docs/engine/specs/effects.md`). Effects cleared.
 

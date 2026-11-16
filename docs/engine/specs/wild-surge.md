@@ -178,7 +178,7 @@ times". Dug verbatim so the port need not re-read upstream:
 3. Resolve the reroll target once: `LastSpellTarget` → `area->GetActorByGlobalID`,
    else `core->GetGame()->GetActorByGlobalID` (actors only).
 4. **targetpos quirk (kept):** `Point targetpos(-1,-1); if (LastTargetPos.IsInvalid())
-   targetpos = LastTargetPos; else if (target) targetpos = target->Pos;`
+targetpos = LastTargetPos; else if (target) targetpos = target->Pos;`
    (`IsInvalid()` = `x==-1 && y==-1`, Region.h:44). With no target, `targetpos`
    is therefore **always (-1,-1)** — a valid `LastTargetPos` is never used. The
    point branch always casts at the invalid point (likely an inverted-condition

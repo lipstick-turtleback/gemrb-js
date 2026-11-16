@@ -119,6 +119,7 @@ PST: 5 quick item pairs; GemRB/IWD2: full quickbar (weapons 4+4, spells
      MAX_QSLOTS=9 + bookType bytes, items 3+3, bard songs merged, QSlots)
 name ieVariable(32), talkCount d, character statistics and voice set
 ```
+
 The CRE blob stores stats, inventory, effects, scripts and animation.
 The GAM record adds party order, selection, area and position, quick
 slots and other party metadata. `JoinParty(actor, JP_SELECT)` restores
@@ -131,7 +132,7 @@ Other blocks (offset+count, all verified):
   resreftype), `value d`, 40 reserved. `locals[name]=value`. Empty
   count → load defaults from `var.var` (`LoadInitialValues("GLOBAL")`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
-  section b, group b`.
+section b, group b`.
 - **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
   section (`GAMImporter.cpp:637–646`). The optional bestiary is a separate
   feature in GemRB's writer.

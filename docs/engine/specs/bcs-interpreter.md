@@ -338,7 +338,7 @@ the ones a reader must not "fix" from intuition:
   contact at 24px with circleSize 1) gates `Attack`'s walk-or-swing limb
   (`Actions.cpp:5295` → `AttackCore` GSUtils.cpp:1512–1602: walk while
   `!WithinPersonalRange(attacker, target, weaponRange)`, `weaponRange =
-  GetWeaponRange(equipped)`, **+10 for doors/containers**, `:1568–1571`,
+GetWeaponRange(equipped)`, **+10 for doors/containers**, `:1568–1571`,
   limb `:1584`); the sim reads no ITM range and walks to full personal
   contact (weaponRange ≡ 0 ft — documented deviation). `GetVisualRange`
   caps **spell** casting distance instead (`Spell::GetCastingDistance`
@@ -436,7 +436,7 @@ activation laws out of GemRB produced the map-level spec
   / `2` only (`Triggers.cpp:2381–2391`). `SeeCore` (`GSUtils.cpp:604–641`):
   null ⇒ 0; dead filtered unless `int0` nonzero (Detect); **different area
   ⇒ 0**; then `CanSee`→`WithinRange` with feet = `GetStat(IE_VISUALRANGE
-  = 147)`, seeded **28** by CRE import (`CREImporter.cpp:827` ←
+= 147)`, seeded **28** by CRE import (`CREImporter.cpp:827` ←
   `VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; `GetVisualRange`
   `Scriptable.cpp:1644–1652`). `WithinRange`
   (`Core.cpp:201–204` + `Feet2Pixels :175–181`) is an **ellipse**:
@@ -455,7 +455,7 @@ activation laws out of GemRB produced the map-level spec
   Manhattan px and always-≤ — both replaced with the law (this alone kills the
   phantom dialog's 90-ft trigger).
 - **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
-  GameTime)` (`misc/Globals.h:158`): `hour_sec = 300`, `hour_size = 4500`,
+GameTime)` (`misc/Globals.h:158`): `hour_sec = 300`, `hour_size = 4500`,
   day = 7200 s; sim equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
   — 2250 = the dawn hour offset GemRB folds into `GameTime`
   (`Interface.cpp:908–911`). **Upstream quirks verbatim**: hour 0 = the
@@ -474,7 +474,7 @@ activation laws out of GemRB produced the map-level spec
   n = positives, 0 ⇒ `GetLevel(false)`) vs `int0`.
 - **`Alignment` (0xa2)** (`Objects.cpp:1204–1220`): two **independent nibble
   bands** — `(param & 0x0f) vs (value & 0x0f)` then `(param & 0xf0) vs
-  (value & 0xf0)`; a **zero** nibble in the operand is the wildcard, any
+(value & 0xf0)`; a **zero** nibble in the operand is the wildcard, any
   other nibble is an exact compare (so `0x2f` matches only `0x2f`; the
   IESDP "group" reading is wrong).
 - **`InParty` (0x67)** (`Triggers.cpp:313–324`): membership test against
@@ -516,7 +516,7 @@ activation laws out of GemRB produced the map-level spec
   `value & 0x3fff` — the 0x4000 flag bit is never part of the opcode).
   Handlers must look ids up by the **split name** (before `(`), matching
   `bindTriggerIds`; a full-symbol-key lookup silently yields `undefined &
-  0x3fff = 0` = no handler (bit us in the pin tests).
+0x3fff = 0` = no handler (bit us in the pin tests).
 
 Tests: `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
 signed/unsigned split, the Alignment nibble math, the ellipse boundary),
@@ -572,8 +572,7 @@ seeds 28 (`CREImporter.cpp:827` ← `Scriptable::VOODOO_VISUAL_RANGE`,
 `Inventory::GetWeaponInfo` (`Inventory.cpp:1420–1465`) reading the ITM
 **extended-header Range column** (u16 @0x0e): melee ⇒ the striking header's
 `Range + 1` (`:1515`), ranged ⇒ the launcher header's `Range + 1` (`:1483`
-— "projectile has no effect on it"). The `+1` means the fists ITM (Range
-0) reaches **1 ft**, and the bare-hand case is not a special limb because
+— "projectile has no effect on it"). The `+1` means the fists ITM (Range 0) reaches **1 ft**, and the bare-hand case is not a special limb because
 `GetUsedWeapon` (`Inventory.cpp:1561–1600`) falls back to SLOT_FIST, which
 `Actor::SetupFist` (`Actor.cpp:10098–10116`) always fills with a
 `fists.2da` row (`GetFist(clamp(XP level | monk level, 1, MAX_LEVEL))`) —
@@ -652,7 +651,7 @@ the target-type fork picks both the goal point and the distance metric:
   (`Door.cpp:352–361`) — the **nearer** of the two record `toOpen` waypoints
   by **plain hypot** (`Distance`, `Core.cpp` — no radius term anywhere).
 - `ST_CONTAINER`: `pos = target->Pos`, `distance = PersonalDistance(*pos,
-  Sender)` — the **Point** overload (`Core.cpp:78–96`) subtracts only the
+Sender)` — the **Point** overload (`Core.cpp:78–96`) subtracts only the
   **sender's** `CircleSize2Radius × 4`; the target's radius does not count.
 - anything else → release (`:6628`).
 
@@ -1084,10 +1083,10 @@ remain pending.
 - `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the
   shared primitive under the Take* actions and every future steal/store
   path. Ported as `inventory.js` `moveItemCore(world, source, target,
-  resref, {flags, setflag, count})` with the upstream argument order —
+resref, {flags, setflag, count})` with the upstream argument order —
   the **first** scriptable is the inventory drained, the second the one
   filled. `MIC` is the return enum (`Invalid −2 / Full −1 / NoItem 0 /
-  GotItem 1`, `GSUtils.h:55–60`). Source and target must be `ST_ACTOR`
+GotItem 1`, `GSUtils.h:55–60`). Source and target must be `ST_ACTOR`
   (items in `inv.items`, actor counted `lostItem`/`gotItem` when
   `InParty`) or `ST_CONTAINER` (items in `items`); anything else returns
   `Invalid` (`:648–679`). `setflag` is ORed into the moved entry's
@@ -1113,7 +1112,7 @@ remain pending.
   the source was a party member and no party member gained, `GotItem`
   when a party member gained and the source was not one
   (`:685–690`/`:726–729`). Both are `DisplayMsgCentered(…, DS_CONSOLE |
-  DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
+DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
   (`DisplayMessage.cpp:391–400`) — ported through `displayStringCore`
   with `world.thieving.strings` as the HC→strref resolver; the demo has
   no `STRINGS.2DA`, so raw HC ordinals (`strrefs.h:42/43` — `GotItem`
@@ -1143,7 +1142,7 @@ remain pending.
   `setflag` on every taken entry, so a taken item cannot be stolen
   again; `UNDROPPABLE` items are skipped by the removal law without
   spending `count`. The tail `if (count == 1) CreateItem(Sender,
-  QueryDefault())` grants the table's line-2 default only when
+QueryDefault())` grants the table's line-2 default only when
   `count` reached 1 — reachable **only** from `int0 = 2` with exactly
   one success, since each success decrements past 1 (`QueryDefault` ≡
   the parser's `defaultValue`, `2DAImporter.cpp`). The port grants a

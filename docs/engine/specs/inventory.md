@@ -114,7 +114,7 @@ passes (the slot matrix landed with the first equip port, decisions.md
 seems to not work at all"):
 
 - **Row NAME = slot index.** `InitSlotTypes` does `i = strtounsigned(rowname);
-  slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
+slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
   its file position, addresses `slotTypes[]`. BG2 demo truth (dump-pinned in
   `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
   3 boots (128), 4 cloak (1024), 5 gauntlets (8), 6 helmet (1), 7/8 rings
@@ -288,7 +288,6 @@ last definition (2DAImporter.cpp:54–84/122–138, Interface.cpp:2740–2760/28
 `CurrentAmmo` resolves the scripted actor, gets its equipped inventory slot,
 requires the exact missile slot effect, reverse-maps with `FindSlot`, and
 tests the supplied ResRef at that row index. An empty ResRef tests occupancy.
-The local GemRB BG2 and PST slot tables both map missile slot 11 to file row
-14. PST has 55 rows including aliases (Triggers.cpp:4676–4696,
+The local GemRB BG2 and PST slot tables both map missile slot 11 to file row 14. PST has 55 rows including aliases (Triggers.cpp:4676–4696,
 Inventory.cpp:233–246, unhardcoded/bg2/slottype.2da,
 unhardcoded/pst/slottype.2da).

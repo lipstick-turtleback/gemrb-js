@@ -358,7 +358,7 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 393: VEFObject (Batch 17)
 
 - Ported `VEFObject` (the composite video effect), `verified` with 11 pins
-  ([batch17-vefobject.test.js](<../../packages/engine/test/batch17-vefobject.test.js>)):
+  ([batch17-vefobject.test.js](../../packages/engine/test/batch17-vefobject.test.js)):
   the single-VVC wrap, AddEntry timing math, the 2DA table loader and the
   binary VEF V1.0 loader (ReadEntry), the lazy CreateObjectFromEntry
   fallthrough chain (2DA → VEF → BAM/VVC), UpdateDrawingState cycle gating,
@@ -584,11 +584,13 @@ Current work lives in [port status](../port-status.md).
 ## 2026-11-14 — round 410: InterfaceConfig complete (Batch 34)
 
 - Completed `InterfaceConfig` (`verified`): LoadFromStream (key=value CFG parse,
+
   # comments, split on first =), LoadFromCFG (injected reader, throws
 
   CoreInitializationException when missing), LoadFromArgs (-c/-q/-f/--color/path
   CLI parsing + default-CFG merge) and SanityCheck (version match) — 5 more
   pins. LoadDefaultCFG (platform path search) is injected.
+
 - Fixed CONFIG_INT to cast to the field's type (bool fields become bool, matching
   INT(atoi(...))). Kept the quirk: AbsoluteGemRBPath is set by LoadFromArgs but
   not mapped by LoadFromDictionary, so it falls through into vars.
@@ -1312,7 +1314,7 @@ Current work lives in [port status](../port-status.md).
 
 - Found `Spellbook.js` was a bare 8-line stub (wave-1 gap). Ported the core:
   the CREKnownSpell/CREMemorizedSpell/CRESpellMemorization data structures, the
-  HS_DEPLETE/LS_*/LSR_* constants and spell-type enums, the spells[type][level]
+  HS_DEPLETE/LS__/LSR__ constants and spell-type enums, the spells[type][level]
   page bookkeeping (AddSpellMemorization gap-fill, GetSpellMemorization
   get-or-create), and KnowSpell/HaveSpell/CountSpells/MemorizeSpell/
   UnmemorizeSpell/DepleteSpell/DepleteLevel/RemoveSpell with the sorcerer
@@ -2011,8 +2013,7 @@ Current work lives in [port status](../port-status.md).
 
 ## 2026-11-15 — round 554: Player/PartySlot fills + NearestPC + Nothing (Batch 178)
 
-- Wired the 30 PlayerN/PlayerNFill/PartySlotN selectors (Objects.cpp:460–
-  631) via the PlayerX helper: PlayerN indexes the portrait array
+- Wired the 30 PlayerN/PlayerNFill/PartySlotN selectors (Objects.cpp:460– 631) via the PlayerX helper: PlayerN indexes the portrait array
   (GetPC(slot,false)), Fill/PartySlot look up by 1-based party ID (FindPC) —
   the engine's findRosterActor already dispatches numeric selectors to
   InParty. Plus Nothing (clears) and NearestPC (nearest living PC in the

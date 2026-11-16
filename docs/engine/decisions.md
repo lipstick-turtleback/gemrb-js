@@ -1340,7 +1340,7 @@ UpdateShieldAnimation, UpdateWeaponAnimation, WhyCantEquip, BreakItemSlot, dump.
 The `goto final` in EquipItem became a plain `break`; `CanEquipRanged`'s
 `int&`/`ieDword&` out-params became a returned `{ maxDamage, bestSlot, ok }`.
 Weapon/anim/recharge flag constants inlined as numeric literals with cites
-(WEAPON_*, IE_ANI_WEAPON_*, IE_ITEM_*). Full suite (3195) + lint + web build stay
+(WEAPON__, IE_ANI_WEAPON__, IE_ITEM_*). Full suite (3195) + lint + web build stay
 green. Inventory.cpp portPercent 62→68. Running totals: 47 mechanical ports,
 386 untouched stubs.
 
@@ -1434,7 +1434,7 @@ HandleActiveRegion/PerformActionOn/PerformSelectedAction/MakeSelection/SelectAct
 SelectionRect; ChangeMap/CurrentArea/DisplayString/FlagsChanged/ShouldTriggerWorldMap
 (PST whitelist)/TooltipText; and the On* input handlers + Draw*/Outline*/WillDraw host
 GUI seams delegate to injected services. Added imports (GA/IE, IE_CURSOR, HCStrings,
-GFFlags, TRIGGER/TriggerEntry). ACT_*/EA_*/ST_*/TargetMode/EF_RESETTARGET inlined as
+GFFlags, TRIGGER/TriggerEntry). ACT__/EA__/ST_*/TargetMode/EF_RESETTARGET inlined as
 numeric literals with cites. Full suite (3195) + lint + web build stay green.
 GameControl.cpp portPercent 60→82. Running totals: 255 mechanical ports, 178 untouched
 stubs (all in Actor.js).
@@ -1500,7 +1500,7 @@ twohander/offhand fractions), GetDamageReduction (enchantment breach via
 fxqueue.SumDamageReduction), GetWildMod (wild-mage caster-level roll), GetHpAdjustment
 (CON HP bonus per level, TNO warrior special case), BAB2APR (IWD2 BAB→APR with rapid
 shot), GetNonProficiencyPenalty, GetActorNameByID, GetNextStance. KIT_WILDMAGE/
-WEAPON_*/IE_ANI_*/ITEM_AT constants inlined or imported with cites. Full suite (3195) +
+WEAPON__/IE_ANI__/ITEM_AT constants inlined or imported with cites. Full suite (3195) +
 lint + web build stay green. Actor.cpp portPercent 82→84. Running totals: 324 mechanical
 ports, 109 untouched stubs (all in Actor.js).
 
@@ -1594,7 +1594,7 @@ Continued the Actor bulk translation (owner strategy). **6 methods** translated
 translated:`): CheckPuppet (projected image / simulacrum), CheckWeaponQuickSlot
 (quiver-dry fallback to fist), GetHit (damage stance + wake + disruption), ChargeItem
 (item charge use + break), GetItemSlotInfo (quick item header copy), GetFavoredPenalties
-(IWD2 favored-class XP penalty). STATE_*/IE_*/FX_DURATION/ACT_WEAPON1 constants used with
+(IWD2 favored-class XP penalty). STATE__/IE__/FX_DURATION/ACT_WEAPON1 constants used with
 cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent 91→92.
 Running totals: 375 mechanical ports, 58 untouched stubs (all in Actor.js).
 
@@ -1616,7 +1616,7 @@ Continued the Actor bulk translation (owner strategy). **4 methods** translated
 translated:`): ReactToDeath (death.2da reaction with react/react-specific/playsound
 branches), ProcessKillXP (kill XP grant + party share with CR), RequiresUMD (IWD2
 use-magic-device class usability check), RestoreSpellLevel (recharge a spell level with
-mage/cleric/any typemask). SX_*/EA_*/DS_QUEUE constants inlined with cites. Full suite
+mage/cleric/any typemask). SX__/EA__/DS_QUEUE constants inlined with cites. Full suite
 (3195) + lint + web build stay green. Actor.cpp portPercent 93→94. Running totals: 383
 mechanical ports, 50 untouched stubs (all in Actor.js).
 
@@ -1627,7 +1627,7 @@ Continued the Actor bulk translation (owner strategy). **5 methods** translated
 translated:`): SetBaseAPRandAB (IWD2 BAB/APR from classes with monk special case),
 SetCircleSize (ground circle color by EA/state + talk oscillation), SetSoundFolder (IWD
 soundset folder scan), TouchAttack (touch attack roll vs defense), TryToHide (hide in
-shadows skill check with lightness/shadowdancer/crelight). ISMONK/ISTHIEF/EA_*/STATE_*/
+shadows skill check with lightness/shadowdancer/crelight). ISMONK/ISTHIEF/EA__/STATE__/
 ACT_STEALTH constants inlined with cites. Full suite (3195) + lint + web build stay green.
 Actor.cpp portPercent 94→95. Running totals: 388 mechanical ports, 45 untouched stubs
 (all in Actor.js).
@@ -1663,7 +1663,7 @@ Continued the Actor bulk translation (owner strategy). **4 methods** translated
 translated:`): GetSneakAttackDamage (returns {damage, multiplier}; uncanny dodge +
 hamstring/arterial + crippling strike), GetBackstabDamage (ToBEx ALWAYSBACKSTAB +
 multiplier strref), PlayDamageAnimation (blood/spark overlays by damage type),
-PlayHitSound (hit sound by damage/armor type, IWD2 vs BG naming). DAMAGE_*/SS_*/Feat/
+PlayHitSound (hit sound by damage/armor type, IWD2 vs BG naming). DAMAGE__/SS__/Feat/
 HCStrings constants used with cites. Full suite (3195) + lint + web build stay green.
 Actor.cpp portPercent 97→98. Running totals: 402 mechanical ports, 31 untouched stubs
 (all in Actor.js).
@@ -1687,7 +1687,7 @@ Continued the Actor bulk translation (owner strategy). **5 methods** translated
 translated:`): HandleInteractV1 (PST random banter), CheckUsability (itemuse table +
 kit/class masks with IWD2 UMD), ChangeSorcererType (sorcerer-style book type), CopySelf
 (mislead/project image clone), CheckOnDeath (loot drop + death vars + corpse handling).
-CREVersion/IF/DAMAGE/MC_*/APP_* constants used with cites. Full suite (3195) + lint + web
+CREVersion/IF/DAMAGE/MC__/APP__ constants used with cites. Full suite (3195) + lint + web
 build stay green. Actor.cpp portPercent stays 99. Running totals: 411 mechanical ports,
 22 untouched stubs (all in Actor.js).
 
@@ -1731,8 +1731,7 @@ Continued the Actor bulk translation (owner strategy). **3 methods** translated
 translated:`): AdvanceAnimations (stance anim parts in z-order with synced frame
 advance), InitButtons (class action-button defaults), UpdateModalState (modal spell per
 round with lingering/autosearch/feedback). IE_ANI/Modal/STATE_*/GFFlags constants used
-with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent stays
-99. Running totals: 427 mechanical ports, 6 untouched stubs (all in Actor.js).
+with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent stays 99. Running totals: 427 mechanical ports, 6 untouched stubs (all in Actor.js).
 
 ## 2026-11-15 — round 708: Actor bulk mechanical translation COMPLETE (batch 25)
 
@@ -1938,10 +1937,10 @@ choice) and made it the tracked source of truth:
   Added `scripts/verify-status.mjs` (wired into `npm run port:report`, also `npm run
 verify:status`) which counts the three tiers across `packages/engine/src` and appends a
   "Verification status" table to `docs/engine/port-status.md`. **Promoted the 80 Actor
-mechanical ports code-review-proven in rounds 709–723** from unchecked→reviewed (removed
+  mechanical ports code-review-proven in rounds 709–723** from unchecked→reviewed (removed
   80 runtime warns, updated 80 JSDoc markers). Also reviewed SetModal/ModalSpellSkillCheck/
   CheckUsability/SetModalSpell (match). Engine-wide totals now: **433 mechanical ports —
-353 unchecked, 80 reviewed, 0 verified.** Going forward every verification round must
+  353 unchecked, 80 reviewed, 0 verified.** Going forward every verification round must
   promote markers and/or fix code (no doc-only commits). Full suite (3195) + real-data +
   lint + web build stay green.
 
@@ -3307,3 +3306,20 @@ Missing dialog handlers represent an inactive conversation in headless runs.
 Tests exercise normal IDS dispatch, real dialog participant transitions,
 LOS and GD_CHECK gates, and non-ASCII display names. Source rules are in
 specs/bcs-interpreter.md §28.
+
+## 2026-11-16 — chore (between rounds 858 and 859): Prettier owns Markdown
+
+The generated report tables kept showing full-column re-pad diffs on every
+`npm run port:report` + `npm run check:fix` cycle: Biome 2.6.5 gained a
+Markdown formatter, and it fought both the report generators and the editors.
+Owner decision: Prettier is now the sole formatter for `**/*.md`
+(`.prettierrc.json` — printWidth 100 to match Biome, proseWrap preserve, LF);
+`.prettierignore` keeps `_blobs_/**` untouched (never edit third-party
+blobs). Biome's `files.includes` excludes `**/*.md` so the two formatters
+cannot disagree. Integration: `check`/`check:fix` run
+`prettier --check/--write "**/*.md"` after Biome, and `port:report` ends with
+`prettier --write "docs/**/*.md"` so freshly generated docs are normalized
+before they ever reach the diff. Verified idempotent: check:fix no longer
+touches report tables. All Markdown was normalized once (26 files, tables
+re-padded); that reflow rides this commit. No behavior change; Totals: unit
+3171/3240/0 (3240 with GRB_TEST_DATA).

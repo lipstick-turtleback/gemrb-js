@@ -62,7 +62,7 @@ exists".)
    never decides presentation; hosts render engine state (`onDisplayString`
    seam, `Scriptable.overHead`, …) but never mutate it as a side effect.
 6. **Existing e2e DOM ids are API.** `#pick #areas #ents #walk #messages
-   #view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel #ctx-menu`
+#view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel #ctx-menu`
    must keep working when UI frameworks are introduced; migrate incrementally.
 7. **Docs ride the code; status lives in ONE place.** When a subsystem lands or
    a design choice is made: update the ledger (`port-manifest.json` — file
@@ -100,6 +100,7 @@ exists".)
    The commit message body ends with a `Totals:` line carrying the test
    counts (`Totals: unit X/Y/Z`; append `e2e A/B` only when e2e was actually
    run).
+
 9. **npm package installs are pre-approved** by the project owner — install
    what is needed; prefer zero-dep and small, well-known libraries.
 10. **Dig once — GemRB findings must be documented.** Anything dug out of the
@@ -143,7 +144,7 @@ The one rule that decides where any new visual belongs:
 - Language: plain JS ES2022 + JSDoc; Biome for lint+format (tabs, double
   quotes — see `biome.json`).
 - Web UI: **Preact** + esbuild JSX (`jsx: automatic`, `jsxImportSource:
-  preact`); UI components live in `apps/web/ui/`. No component framework in
+preact`); UI components live in `apps/web/ui/`. No component framework in
   packages — hosts only.
 - Bundling: esbuild for `apps/web` (`npm run build:web`, `npm run dev` serves
   - watches; `GRB_DEV_GAME=<root>` mounts game data at `/game` for e2e).

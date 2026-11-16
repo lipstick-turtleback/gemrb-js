@@ -135,29 +135,29 @@ Marker tiers: **unchecked** (`unverified, mechanically translated:` runtime warn
 **reviewed** (`reviewed against upstream`, code-review proven faithful) →
 **verified** (`verified, unit-tested`, pinned by a headless unit test).
 
-| Tier                                   | Count   | Share |
-| -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 806     | 80.9% |
-| reviewed (code-review proven faithful) | 95      | 9.5%  |
-| verified (headless unit test pins it)  | 95      | 9.5%  |
-| **total**                              | **996** | 100%  |
+| Tier                                   | Count    | Share |
+| -------------------------------------- | -------- | ----- |
+| unchecked (transcribed, never checked) | 805      | 79.7% |
+| reviewed (code-review proven faithful) | 95       | 9.4%  |
+| verified (headless unit test pins it)  | 110      | 10.9% |
+| **total**                              | **1010** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~83.6% LOC; the "Remaining
    (realistic)" line above is the ~16.4% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 996 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **190 (19.1%) are proven** (95 code-review,
-   95 test-pinned); **806 (80.9%) are unverified** and may carry bugs.
+2. **Verification:** the 1010 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **205 (20.3%) are proven** (95 code-review,
+   110 test-pinned); **805 (79.7%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
-| core/GameScript/ActionLinks.js      | 439       | 0        | 0        |
+| core/GameScript/ActionLinks.js      | 438       | 0        | 1        |
 | core/Scriptable/Actor.js            | 82        | 95       | 1        |
-| core/GameScript/StatTriggerLinks.js | 15        | 0        | 82       |
+| core/GameScript/StatTriggerLinks.js | 15        | 0        | 95       |
 | core/GUI/GameControl.js             | 67        | 0        | 0        |
 | core/Map.js                         | 59        | 0        | 0        |
 | core/CharAnimations.js              | 36        | 0        | 0        |
@@ -173,5 +173,6 @@ Marker tiers: **unchecked** (`unverified, mechanically translated:` runtime warn
 | core/Scriptable/Door.js             | 4         | 0        | 0        |
 | core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
 | core/GameScript/GameScript.js       | 1         | 0        | 0        |
+| core/GameScript/ScriptLinks.js      | 0         | 0        | 1        |
 | core/Scriptable/Container.js        | 1         | 0        | 0        |
 | core/Scriptable/Highlightable.js    | 1         | 0        | 0        |

@@ -65,10 +65,10 @@ For an effect with a save type (bitmask ≠ 0):
 1. `bonus = fx->SavingThrowBonus` (signed; our decode is i32). Upstream
    also adds unported specialist/school terms here — we treat them as 0.
 2. Loop bits 0–4: `if (savingThrowType & (1 << i))` → `GetSavingThrow(i,
-   bonus)`; **break on the first success** — one pass is enough.
+bonus)`; **break on the first success** — one pass is enough.
 3. If saved:
    - `saveForHalf = fx->IsSaveForHalfDamage || (damageFx && fx->IsVariable &
-     DamageFlags::SaveForHalf)` (`:1040`; `Actor.h:375` `SaveForHalf = 0x100`);
+DamageFlags::SaveForHalf)` (`:1040`; `Actor.h:375` `SaveForHalf = 0x100`);
    - save-for-half → `Parameter1 /= 2` — C **unsigned** division of the
      ieDword, i.e. `(x >>> 0) >>> 1` in JS (`:1050`);
    - not save-for-half → the effect is **dropped entirely** (`:1052–1056`

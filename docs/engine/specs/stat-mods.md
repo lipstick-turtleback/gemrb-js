@@ -13,7 +13,7 @@ upstream differs from public GemRB in places — e.g. **this checkout has no
   `Modified[256]` + `PrevStats` pointer (`Actor.h:453`).
 - `GetStat(i)` returns `Modified[i]`; out of range → log error, 0
   (`Actor.cpp:441–448`). `GetSafeStat(i)` returns `PrevStats ? PrevStats[i] :
-  Modified[i]` — "always a final stat value, not a partially calculated one"
+Modified[i]` — "always a final stat value, not a partially calculated one"
   (`Actor.cpp:451–460`).
 - `ClampStat` (`Actor.cpp:2505–2522`): out-of-range index passes through;
   `IE_SANCTUARY` (63) is never clamped ("it's a bit field"); clamp only when
@@ -188,8 +188,8 @@ Branches (upstream → port, `spells.js fxToHitModifier`):
 - `default:` + `case MOD_ADDITIVE` (`:2557–2560`):
   `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–295`) — transient
   `SetFxBonus(mod, 0)` stacks into the fx line; permanent `SetBase(base +
-  mod)` rewrites the base. Port: transient `newStat(STAT.TOHIT, +p1,
-  ADDITIVE)`; permanent `target.thac0 = base − p1` (delta negated).
+mod)` rewrites the base. Port: transient `newStat(STAT.TOHIT, +p1,
+ADDITIVE)`; permanent `target.thac0 = base − p1` (delta negated).
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
   effects probably should not stack, but they do for now" (`:2565`) falls
@@ -245,19 +245,18 @@ act->BaseStats[IE_NUMBEROFATTACKS] = (ieByte) tmpWord;`
 
 - toggle the per-Actor `secondround` flag (`:6817`);
 - `attackcount = GetNumberOfAttacks(); if (secondround) attackcount++;
-  attackcount >>= 1;` (`:6826–6833`) — odd values alternate (S+1)/2 /
+attackcount >>= 1;` (`:6826–6833`) — odd values alternate (S+1)/2 /
   S/2→1 (byte 7 → 3 → 2/1/2/1…), even values swing steadily (byte 3 → 6 →
   3,3,3…), bytes 1–5 are fixed points of the fold (always their own value);
 - `if (attackcount < 1 && BaseStats[IE_NUMBEROFATTACKS] != 0) attackcount =
-  1;` (`:6835–6838`) — the minimum-of-1 floor skips true zero-APR
+1;` (`:6835–6838`) — the minimum-of-1 floor skips true zero-APR
   creatures, per the upstream comment about the Candlekeep rats. On this
   disc: exactly 4 such CREs (RAT2, MONK, MONKD2, MONKDE), and 352/3155
   (11%) carry bytes >5 where the fold changes behavior; byte 6 never
   occurs.
 
 `GetNumberOfAttacks` itself is `IE_NUMBEROFATTACKS + monk-fists bonus`
-(`Actor.cpp:6689–6714`) — the monk bonus is unported; haste (ported, round
-51) does **not** touch `GetNumberOfAttacks`: the `Actor::RefreshEffects`
+(`Actor.cpp:6689–6714`) — the monk bonus is unported; haste (ported, round 51) does **not** touch `GetNumberOfAttacks`: the `Actor::RefreshEffects`
 tail block (`Actor.cpp:2837–2855` — inside the two-arg overload at :2740,
 **not** `Actor::Haste()`; the attribution here was a misnote, now fixed)
 lands the bonus in the slot itself, per "Haste" step 7. Port: area-boot applies the
@@ -319,12 +318,12 @@ modifiers and before damage (`combat.js`, pairing with per-damage-type AC).
 2. `!row.resistStat` → return damage unchanged (`:7825–7826`);
 3. `resistance = GetSafeStat(row.resistStat)`;
 4. **buggy-data guard**: `if (abs(resistance) > maximum_values[resistStat])
-   resistance = 0` (`:7857–7861`) — defends against out-of-range values in
+resistance = 0` (`:7857–7861`) — defends against out-of-range values in
    old saves; live `SetStat` clamps make it normally unreachable, so tests
    seed it through the raw `prevStats` array;
 5. `resisted = damage * resistance / 100` (integer truncation `:7862`),
    `damage -= resisted`; when the result `<= 0`, `resisted = DR_IMMUNE
-   (999999)` (`:7867`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
+(999999)` (`:7867`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8166`), so heals arriving via `damageActor` are
    uncapped there too (deviation noted in `spells.js`).
@@ -731,7 +730,7 @@ table (not the slot), so folded defense 7 − (−3) = 10 exactly reproduces
    consumption landed in the round-51 recompute pass and reverse-to-hit in
    round 45 — both retired from this round-16 list.)
 3. `maximum_values` ability override applies the hardcoded BG2 `MaximumAbility
-   = 25` (Interface.cpp:1581 default) instead of reading game.ini.
+= 25` (Interface.cpp:1581 default) instead of reading game.ini.
 4. Signed comparisons on stat values are done with `x|0` (JS mirror of
    `(signed)GetStat()`), storage stays unsigned 32-bit.
 5. op 54 absolute/percent branches compute on the THAC0-form base
@@ -827,7 +826,7 @@ GetDefense round (round 56):
     `target.deflectionBonus` recorded by the timed op-0 p2=16 branch —
     the armor/shield/natural buckets stay 0 (no setters outside
     `CombatInfo.cpp`), so `GetTotal() − deflection` ≡ our `acTotal −
-    target.deflectionBonus`.
+target.deflectionBonus`.
 24. The backstab gate reads `getStat(56) >>> 0` — GemRB's unsigned `ieDword`
     compare (`Actor.cpp:7290`); JS stats are `>>> 0`-wrapped already, so a
     seeded −2 (4294967294) passes `> 1` exactly like upstream.
@@ -846,8 +845,8 @@ NEXT tick (the PCF fires one tick late):
   `checkHP = 1`, `checkHPTime = GameTime`.
 - RefreshEffects tail: `if (first && checkHP == 2) checkHPTime = GameTime;`
   `else if (checkHP && checkHPTime != GameTime) { checkHP = 0; newHP =
-  BaseStats[IE_HITPOINTS]; if (RealTime < 1000) newHP += Timers.lastConBonus;
-  if (!(BaseStats[IE_STATE_ID] & STATE_DEAD)) pcf_hitpoint(this, 0, newHP); }`.
+BaseStats[IE_HITPOINTS]; if (RealTime < 1000) newHP += Timers.lastConBonus;
+if (!(BaseStats[IE_STATE_ID] & STATE_DEAD)) pcf_hitpoint(this, 0, newHP); }`.
 - Dependencies: the PCF dispatch for IE_MAXHITPOINTS / IE_HITPOINTS
   (`pcf_maxhitpoint` / `pcf_hitpoint`, the PCF table :1527+), `Timers.checkHP` /
   `checkHPTime` / `lastConBonus`, `RealTime`. The sim exposes PCF as an optional

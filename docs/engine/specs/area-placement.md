@@ -32,7 +32,7 @@ caller being door/travel-region transitions (`Map.cpp:388`), which pass
    | (passed to `LeaveArea` as -1, `Map.cpp:296`).                  |
 4. **Nothing matched** → GemRB comment `Map.cpp:314`: "crashes in original
    engine" + WARNING `"WARNING!!! EntryPoint '{}' does not exist and
-   direction {} is invalid"`; GemRB places at `(XCells*64, YCells*64)` —
+direction {} is invalid"`; GemRB places at `(XCells*64, YCells*64)` —
    _past_ the bottom-right corner. We mirror the WARNING and the corner.
 
 ## Entrance x-offset (`Map.cpp:322–330`)

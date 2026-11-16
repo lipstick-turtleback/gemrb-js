@@ -133,9 +133,9 @@ Cure:Sleep records modify AC.
 * `p2 == 16` ("natural AC", returns `FX_INSERT` `:1016`) — **the armor
   path** (LEAT01: `op0 p1=8 p2=16` timing 2).
   - permanent → **cap** branch (`:1003–1008`): `if (natural > p1)
-    SetNatural(p1)` — natural AC is _clamped down to_ p1, never added.
+SetNatural(p1)` — natural AC is _clamped down to_ p1, never added.
   - timed/equipped (`:1009–1015`): `if (total > p1)
-    SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
+SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
     **above** p1; the delta is stored in the deflection term of the total.
     Port deviation: we have no deflection sub-field and carry natural AC
     as the AC stat's base (`natural == base`), so the deflection value
@@ -189,7 +189,7 @@ Cure:Sleep records modify AC.
   crushing); weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
   `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
   (`:7272–7299`) are unported. Bare fists are piercing (`FIST.damageType
-  = 1`), matching claws.
+= 1`), matching claws.
 * `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield
   or a two-handed weapon is equipped) — **not ported**; no disc equipping
   record uses it.
@@ -213,7 +213,7 @@ haste with P1 ∈ {0, 1} still speeds the metabolism.
   `parameter1` seconds.
 - **ROUNDS/TURNS** (`:3501–3504` fallthrough, ported closed-form): the
   interval is `p1 × round_sec 6 s` / `p1 × round_sec × rounds_per_turn 10
-  = 60 s` (Interface.cpp:903–906), damage `p3 || 1`. The EE branch that
+= 60 s` (Interface.cpp:903–906), damage `p3 || 1`. The EE branch that
   rewrites the ROUNDS line (damage → p1, interval pinned to one round,
   `:3520–3526`) is **dead data on BG2**: its gate is
   `HasFeature(ENHANCED_EFFECTS)` and bg2ee ships `EnhancedEffects = 0`
@@ -406,7 +406,7 @@ set `:1940`) is not resisted, only the damage.
 
 - **PERCENT** (`:1953–1964`): `HandlePercentageDamage` (`:958–968`) converts
   on first apply: `total = maxHP × p1 / 100`, `pts = trunc(total /
-  trunc((Duration − GameTime) / tps))` clamped up from 0 to 1; then every
+trunc((Duration − GameTime) / tps))` clamped up from 0 to 1; then every
   **second** (`parameter4` does not stretch it — `timeStep` only) the pool
   `Parameter5` is decremented by `pts` **before** the damage, and a pool
   already ≤ 0 at a boundary aborts the effect (`:1961 FX_ABORT` → our

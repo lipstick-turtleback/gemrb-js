@@ -127,14 +127,14 @@ decoded"):
   pinned by an explicit test name.
 - **Backstab gate is unsigned.** `GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56)
   > 1` (`:7290`) reads a raw `ieDword`: a drained −2 wraps to 4294967294 and
-  **still** strips the victim's DEX AC. Reproduced with an explicit
-  `>>> 0` and a golden test, because a "fixed" signed compare would silently
-  diverge from every BG2 record that ever drains 56. Stat 56's only writer
-  is op 263 (`FXOpcodes.cpp:7261–7272`), ported alongside; its timing
-  rewrite (`:7266–7269`) is a documented skip — the sim's recompute law
-  already lands effect stacks after all bonuses.
+**still** strips the victim's DEX AC. Reproduced with an explicit
+`>>> 0` and a golden test, because a "fixed" signed compare would silently
+diverge from every BG2 record that ever drains 56. Stat 56's only writer
+is op 263 (`FXOpcodes.cpp:7261–7272`), ported alongside; its timing
+rewrite (`:7266–7269`) is a documented skip — the sim's recompute law
+  > already lands effect stacks after all bonuses.
 - **WEAPON_BYPASS keeps deflection.** `AC.GetTotal() −
-  AC.GetDeflectionBonus()` (`:7265–7278`): an armor-piercing swing ignores
+AC.GetDeflectionBonus()` (`:7265–7278`): an armor-piercing swing ignores
   armor but not deflection (and a _negative_ deflection helps the bypasser).
   `deflectionBonus` is recorded by the timed op-0 p2=16 branch with the
   `SetDeflectionBonus(p1 − natural)` replace law (`CombatInfo.cpp:38–44/62–66`).
@@ -461,7 +461,7 @@ written up in `specs/stat-mods.md` ("ReverseToHit and the THAC0/APR import"):
 
 1. **Strict `>`:** BG2 sets `ReverseToHit` (`Actor.cpp:122`, `:1673`) and
    `PerformAttack` then checks `(roll + rollMod) > (ReverseToHit ? tohit :
-   defense)` (`:7565–7574`). We had the classic `d20 ≥ thac0 − AC` form,
+defense)` (`:7565–7574`). We had the classic `d20 ≥ thac0 − AC` form,
    which hits one boundary roll too many. `attackRoll` now misses when
    `d20 + defense <= thac0`. The two fixed-d20 unit tests that pinned the
    old equality case (`THAC0 hit line`, op-54 fx bonus) shifted their
@@ -496,7 +496,7 @@ resistances). Two traps surfaced while porting `CheckSaves`
 (`EffectQueue.cpp:994–1076`):
 
 1. **SavingThrowType is a bitmask mapped through `{SPELL, BREATH, DEATH,
-   WANDS, POLY}`** (`Actor.cpp:3276`), not the sequential stat order —
+WANDS, POLY}`** (`Actor.cpp:3276`), not the sequential stat order —
    `1` means "save vs spells", and bit order is the law. A value of 2
    queries breath, not "wands+…". We encode the same table as
    `SAVE_STATS_BY_BIT` and unit-test bit 0/bit 2 to kill any naive port.
@@ -610,7 +610,7 @@ carries only the fx/generic bonus stack. `spells.js fxToHitModifier` mirrors
   var ON via its initvar table, and the demo disc carries no `initvar.2da`
   at all — leaving the fallback would mute a feature the retail game
   enables. Rule 5 (host is view, may configure) decides it: `g.subtitles =
-  true` in `apps/web/main.js`, Node parity untouched.
+true` in `apps/web/main.js`, Node parity untouched.
 - **Citation hygiene win:** every `:7553` written earlier this project for
   the hit-check comparison actually sits at `Actor.cpp:7574` (7553 is the
   damage-roll neighborhood) — corrected in code, tests and specs; the
@@ -706,7 +706,7 @@ translation (`ConvertDamageType`, `:4729–4779`) before touching code.
   fighters care about leather's −2 too, upstream-accurately.
 - **op 27 is not what the plan said.** The effects round's note "op 27 =
   THAC0 bonus" was wrong: `unhardcoded/bg2/effects.ids:28` = `0x1b
-  AcidResistanceModifier` (`fx_acid_resistance_modifier`,
+AcidResistanceModifier` (`fx_acid_resistance_modifier`,
   `FXOpcodes.cpp:2066–2075`) — unportable while nothing consumes
   resistances (melee-only damage). The real THAC0 handler is **op 54**
   `fx_to_hit_modifier` (`0x36`, `:2550–2577`); ported when `attackRoll`
@@ -749,7 +749,7 @@ actually swing?" turned up a latent misport, so the round went oracle-first.
   hit. While there, a landed hit now floors at 1 damage like upstream
   (:7559; our old floor was 0).
 - **Wiring:** `findWeaponExtHeader` (first header with `Location=1
-  ITEM_LOC_WEAPON && AttackType=1 ITEM_AT_MELEE`, `Item.cpp:119–138`)
+ITEM_LOC_WEAPON && AttackType=1 ITEM_AT_MELEE`, `Item.cpp:119–138`)
   selects the swung header; CREs get theirs at area boot (slot 9, was
   already reading through the — now correct — parser), and the web host
   re-derives `sim.pc.weapon` from the equipped weapon-slot mask on each
@@ -901,7 +901,7 @@ rounds 2–3).
   pure data-in/mutation-out; `autoEquip` skips `SLOT_EFFECT_MAGIC` slots.
   Equipment stat bonuses (the item FX queue on equip) stay deferred.
 - **`game.onCombatEvent` seam.** `attackRoll` now emits `{kind:
-  "miss"|"hit"|"kill", attacker, target, damage?, natural?, critical?}` —
+"miss"|"hit"|"kill", attacker, target, damage?, natural?, critical?}` —
   model facts only, same host-projection pattern as `onDisplayString`
   (AGENTS rule 5). Phrasing, names (TLK cache) and colors are host-side;
   Node parity keeps the seam optional (`?.`).
@@ -974,7 +974,7 @@ windows; plus a semi-transparent "glass" restyle of every dialog/control.
   `inventory.js` function, then the host re-pushes — same host-pushes-
   snapshots law as the message window, so Node parity is untouched.
 - **Glass restyle is UI-only.** `header/#hint/#dlg/#ctx-menu/#ui .grb-win/
-  .grb-bubble` now use `--glass`/`--glass-fill` tokens with
+.grb-bubble` now use `--glass`/`--glass-fill` tokens with
   `backdrop-filter: saturate(1.2) blur(12px)` and hairline borders. Canvas
   rendering and all fixed DOM ids are unchanged — transparency is CSS
   presentation, never engine state.
@@ -1019,7 +1019,7 @@ Decisions (deviations from GemRB as shipped):
   victim hostile via `AttackedBy` with **no trigger** (`:4730`; the 0x5d trigger is
   EE-only). All three are laws in the code, all three are tested.
 - **Skills are a host seam.** `actor.thieving = {lockpicking, traps, pickpocket,
-  luck}` replaces reading the legacy ×10 CRE skill bytes; `interaction.js` gating
+luck}` replaces reading the legacy ×10 CRE skill bytes; `interaction.js` gating
   prefers the seam, falling back to `cre.skills` for hosts that attach one.
   Stats/level/gold read `actor.X ?? actor.cre?.X ?? 0` (cre fields land at area
   boot, host-set model fields win).
@@ -1301,7 +1301,7 @@ palettes are dummy gradient bytes by design — decoding with them is the
 rainbow. Decisions:
 
 - **Rebuild in pure core, fetch in the host.** `packages/core/src/formats/
-  paperdoll.js` (`palettesFromImageRows` + `setupPaperdollPalette`) has no
+paperdoll.js` (`palettesFromImageRows` + `setupPaperdollPalette`) has no
   I/O; `apps/web/sprites.js` resolves `mpalette.bmp` through the scheduler
   (`palettes16()`, cached per scheduler) and hands the result to
   `Bam.decodeFrame` as a palette override (`bodyPaletteFor`). Keeps rule 4
@@ -1347,7 +1347,7 @@ GemRB vendors it as `unhardcoded/`. Decisions:
   files are skipped (not needed, would balloon the diff). Update script:
   `scripts/vendor-unhardcoded.mjs` (kept, rerunnable).
 - **`StaticSource` mounts last** (`Interface.cpp:393–401`: `unhardcoded/
-  <gameType>` then `unhardcoded/shared` sit at the very bottom of the
+<gameType>` then `unhardcoded/shared` sit at the very bottom of the
   source-priority stack), so any game/override-shipped `AVATARS.2DA` wins
   over the vendored copy — verified by a test that installs an override
   table.
@@ -2101,11 +2101,11 @@ family", "`TryBashLock`") landed as a minimal vertical slice: ARE door decode �
   linkedInfo 24 B @156, nameStrRef, dialog8. An **outdoor area forces
   `flags |= DOOR_TRANSPARENT`** (`:846`, areaType bit 8). Demo census: AR0700
   (outdoor, 75) ships 8 doors, all TRANSPARENT, all with `toOpen[0] ===
-  toOpen[1]`, `Door0708`/`DOOR0710` flags 578 (512|64 LINKED|2 LOCKED) lock 60;
+toOpen[1]`, `Door0708`/`DOOR0710` flags 578 (512|64 LINKED|2 LOCKED) lock 60;
   the ar0100 fixture ships 1 ("Swirldoor").
 - **TYPE-table correction (a live bug this session exposed):** `Scriptable.h:
-  106–114` pins `ST_ACTOR 0, ST_PROXIMITY 1, ST_TRIGGER 2, ST_TRAVEL 3,
-  ST_DOOR 4, ST_CONTAINER 5, ST_AREA 6, ST_GLOBAL 7, ST_ANY 8` — our sim's
+106–114` pins `ST_ACTOR 0, ST_PROXIMITY 1, ST_TRIGGER 2, ST_TRAVEL 3,
+ST_DOOR 4, ST_CONTAINER 5, ST_AREA 6, ST_GLOBAL 7, ST_ANY 8` — our sim's
   numeric `TYPE` literals were off; `TYPE` is now a frozen object with the
   upstream values (`TYPE.DOOR` 4, `TYPE.CONTAINER` 5), and three test files'
   numeric `type: 1` literals silently became `TYPE.ACTOR`/`TYPE.PROXIMITY`
@@ -2123,11 +2123,11 @@ family", "`TryBashLock`") landed as a minimal vertical slice: ARE door decode �
   the ARE `closedBBox` center for closed-starting doors (documented stand-in).
 - **Door::TryBashLock** (`Door.cpp:317–324`) = `Highlightable::TryBashLock`
   (`Highlightable.cpp:134–167`, BG2 branch): `bonus =
-  GetStrengthBonus(2, IE_STR, IE_STREXTRA)`, `roll = LuckyRoll(1,10,bonus,0)`,
+GetStrengthBonus(2, IE_STR, IE_STREXTRA)`, `roll = LuckyRoll(1,10,bonus,0)`,
   fail iff `roll < LockDifficulty || LockDifficulty == 100` (`:152` — the
   bash-proof door); fail → `DisplayMsgAtLocation(failStr, FT_ANY, XPCHANGE)`
   (door passes `DoorBashFail`); success → unqualified `AddTrigger(
-  trigger_unlocked, actor->GetGlobalID())` which lands on **the target door/
+trigger_unlocked, actor->GetGlobalID())` which lands on **the target door/
   container**, not the basher (`:160` — verified by test), `ImmediateEvent()`,
   `ResetTargetMode()`, and `Door` adds `DisplayMsgAtLocation(DoorBashDone)`,
   `SetDoorLocked(false, true)` and `Flags |= DOOR_BROKEN` (16) — **a bash
@@ -2135,13 +2135,13 @@ family", "`TryBashLock`") landed as a minimal vertical slice: ARE door decode �
   (roll ≥ 0, only `== 100` bails) leaving it bash-broken; kept verbatim.
   `FaceTarget` (`:156`) skipped (visual).
 - **BashDoor action** (`Actions.cpp:6594–6641`, registered `{ "bashdoor", …,
-  AF_BLOCKING | AF_ALIVE }`, `GameScript.cpp:533`): sender must be an Actor,
+AF_BLOCKING | AF_ALIVE }`, `GameScript.cpp:533`): sender must be an Actor,
   operand must resolve; `ST_DOOR` → `pos = door->GetClosestApproach(Sender,
-  distance)` (`Door.cpp:352–361` = min **plain hypot** to the nearer `toOpen`
+distance)` (`Door.cpp:352–361` = min **plain hypot** to the nearer `toOpen`
   waypoint, **no radius term**), `ST_CONTAINER` → `pos = target->Pos`,
   `distance = PersonalDistance(*pos, Sender)` (`Core.cpp:78–96` Point
   overload: subtracts only the **sender's** radius × 4); `distance >
-  MAX_OPERATING_DISTANCE` (40 px, `GameScript.cpp:53`) → `MoveNearerTo` and
+MAX_OPERATING_DISTANCE` (40 px, `GameScript.cpp:53`) → `MoveNearerTo` and
   return, else bash + release. `MoveNearerTo`'s **Point overload**
   (`GSUtils.cpp:1650–1680`) is a **raw** `WalkTo(p, distance)` with **no
   radius correction** — unlike the Scriptable overload (`:1606–1645`) that
@@ -2196,7 +2196,7 @@ Laws ported verbatim (full text now in `specs/doors.md`):
   `trigger_opened 0x52`/`trigger_closed 0x53`, `Scriptable.h:154–155`;
   harmless pair `0x9d`/`0x9e`, `:173–174`; `param1` = opener global ID),
   then the **auto-unlock-on-open** limb `if (!REVERSE_DOOR && !RULES_3ED &&
-  Ticks > 0) SetDoorLocked(false)` (`:255–257`) — inside the open branch but
+Ticks > 0) SetDoorLocked(false)` (`:255–257`) — inside the open branch but
   **outside** the `addTrigger` guard, so `OpenDoor`'s `addTrigger=false`
   still unlocks; then `ToggleTiles` → `UpdateDoor` →
   `SetEventFlag(EF_TARGETMODE)` (`:271`, surfaced as
@@ -2232,7 +2232,7 @@ Laws ported verbatim (full text now in `specs/doors.md`):
   `:84–90`) for the `keyResRef` (case-insensitive `HasItemCore`); on success
   `DOOR_KEY` (1024) **consumes the key** (`Door.cpp:279`). `Door::TryPickLock`
   (`Door.cpp:310–315`) is `tryPickLock` with `notPickableStr =
-  HCStrings::DoorNotPickable` — ported as `thieving.js tryPickDoorLock`.
+HCStrings::DoorNotPickable` — ported as `thieving.js tryPickDoorLock`.
 - **BCS `OpenDoor`/`CloseDoor`** (`Actions.cpp:2572–2592`/`:2594–2611`) —
   null door and `!TryUnlock` both return **without releasing** the action
   (quirk kept); `OpenDoor` is the only `addTrigger = false` caller and passes
@@ -2552,7 +2552,7 @@ Ported law (specs: `thieving.md` new section + virtual table; `doors.md`
 
 - `Highlightable::CanDetectTrap` is **virtual** (base `Highlightable.h:21`
   `return true`). Overrides: Container `Trapped && (RULES_3ED || diff !=
-  0)` (`Container.cpp:174–177`, BG2 = `Trapped && diff != 0`); Door
+0)` (`Container.cpp:174–177`, BG2 = `Trapped && diff != 0`); Door
   `(Flags & DOOR_DETECTABLE) && Trapped` — difficulty **ignored**
   (`Door.cpp:137–142`); InfoPoint `detectable && active` with
   `CanDisarmTrap = … && ST_PROXIMITY` (`InfoPoint.cpp:92–96`, unported).
@@ -3293,7 +3293,7 @@ parses. It reads **bytes**, so it distinguishes the audit's two cases:
 - **missing archive** — a resource in the chain returns no bytes → filtered
   out of the picker; the census log line reports the count every boot
   (`picker: 8 loadable of 358 KEY-named areas (350 … missing archives, 0 …
-  runtime gap)` on the demo).
+runtime gap)` on the demo).
 - **runtime gap** — bytes present, layout unsupported → also filtered from
   the census _outcome_, but the load-time `composeAreaView` throw remains
   the law for anything that bypasses the picker; GemRB has no picker at all
@@ -3483,7 +3483,7 @@ identity on the demo).
 The four bodies, with upstream's compare signs as the law:
 
 1. **`GivePartyGold`** (`Actions.cpp:2884–2897`, demo 118) — `gold =
-   (ieDword)int0` unsigned (`-1` → clamp to the sender's whole purse),
+(ieDword)int0` unsigned (`-1` → clamp to the sender's whole purse),
    then — **no InParty gate at all, unlike Take** — when the Sender is an
    actor: clamp against their own gold (`GetStat(IE_GOLD)`) and subtract
    it from their own gold ("will get saved, not adjusted" — a _Base_
@@ -3505,8 +3505,8 @@ The four bodies, with upstream's compare signs as the law:
    `CreatePartyGold` itself has no chitin row, and the disc test asserts
    that absence.
 4. **`DestroyGold`** (demo 260) is `DestroyPartyGold` (`Actions.cpp:2899–
-   2906`): `int gold = PartyGold; if (gold > int0) gold = int0;
-   AddGold(−gold);` — the compare is against the **signed** int0 (the
+2906`): `int gold = PartyGold; if (gold > int0) gold = int0;
+AddGold(−gold);` — the compare is against the **signed** int0 (the
    asymmetry against `TakePartyGold`'s unsigned cast is the point), so
    `DestroyGold(-1)` sets `gold = −1` and `AddGold(+1)` **mints one gold**,
    even from an empty pool (`0 > −1`). Quirk kept verbatim; both signs'
@@ -4980,7 +4980,7 @@ all fixed same session, each pinned by a new `tick-spine.test.js` (11 tests):
   get `fxqueue.Cleanup()` ("clean up effects on dead actors too") — previously
   only the run queue was cleaned.
 - **Current-area-only** (GlobalTimer.cpp:151/169–171): `map =
-  game->GetCurrentArea()` — fog/effects/projectiles tick the CURRENT map only;
+game->GetCurrentArea()` — fog/effects/projectiles tick the CURRENT map only;
   other loaded maps hibernate. Was all-maps.
 - **Eviction MapIndex guard** (Game::DelMap): the current map can never be
   evicted; evict oldest non-current. `CanFree()` protections + INISpawn noted
@@ -5145,7 +5145,7 @@ interrupted on BG2 — no concentration roll. Ported the full flag lifecycle:
 
 - **Set on damage**: Actor::Damage calls GetHit inside `if (damage > 0)`
   (Actor.cpp:4489–4496); GetHit ends `if (CheckSpellDisruption(damage))
-  InterruptCasting = true` (:4135–4137). CheckSpellDisruption's BG2 branch is
+InterruptCasting = true` (:4135–4137). CheckSpellDisruption's BG2 branch is
   `if (!third) return true` (:4181) — the SIMPLE_DISRUPTION / EE concentr.2da /
   IWD2 concentration-skill limbs are dead on BG2. Port: damageActor sets
   `target.interruptCasting = true` when `dmg > 0 && target.currentSpell`
@@ -5768,13 +5768,13 @@ DIG (rule 10) — how GemRB numbers opcodes: the FXOpcodes.cpp effectnames[] tab
 ALPHABETICAL (sorted by RegisterOpcodes for bsearch) and every EffectDesc.opcode is -1 in
 source; the index is NOT the opcode number. Globals::Init (EffectQueue.cpp:65-106) loads
 the "effects" symbol table (LoadSymbol("effects") = effects.ids, HEX opcode → name) and
-for each i sets Opcodes[i]=*FindEffect(name); poi->opcode=i. So the authoritative
+for each i sets Opcodes[i]=_FindEffect(name); poi->opcode=i. So the authoritative
 opcode→name map is gemrb/unhardcoded/bg2/effects.ids (0xc=Damage, 0x78=Protection:Weapons,
 0x92=Spell:Cast). The BG2 NO_ACTOR set resolved by cross-referencing the EffectDesc
 EFFECT_NO_ACTOR flags with bg2/effects.ids: {67,117,120,125,127,146,152,168,174,177,180,
 253,254,265,269,273,298,304,320}. Crash/AlterAnimation/Unknown are not BG2 opcodes
 (op0 in BG2 is ACVsDamageTypeModifier, not Crash). opcode_params.h holds only parameter
-constants (RPD_*), not opcode numbers. Verify: unit 1129 (1070 disc-gated-off),
+constants (RPD__), not opcode numbers. Verify: unit 1129 (1070 disc-gated-off),
 GRB_TEST_DATA=1 1129/1129, biome baseline, build:web ok.
 
 ## 2026-11-13 — round 268: State:Charmed (op 5) — sixth crowd-control setter landed
@@ -6957,7 +6957,7 @@ for Actor/Door/Container/InfoPoint/Area; the executor + spellcasting methods
 ride on GameScript (wave 4) and are abstract here.
 
 - **Vocabularies**: SCR_* script slots (MAX_SCRIPTS 8, AI_SCRIPT_LEVEL 4),
-  PORTAL_*, TRAP_*/TRAVEL_PARTY/INFO_DOOR trigger flags, IF_* internal flags
+  PORTAL__, TRAP__/TRAVEL_PARTY/INFO_DOOR trigger flags, IF_* internal flags
   (RUNFLAGS, STOPATTACK composites), CT_* travel returns, XP_* bonus types,
   the full trigger_* ID table, TEF_PROCESSED_EFFECTS.
 - **TriggerEntry/StoredObjects** records (LastSpellOnMe 0xffffffff default).
@@ -7057,7 +7057,7 @@ verified (217 engine pins). The opcode-dispatch ApplyEffect/AddEffect gates
 (resistance/level/bounce/immunity + handler dispatch) are the next slice.
 
 - **Vocabularies**: FX_RESULT (ABORT 0/APPLIED 1/PERMANENT 2/NOT_APPLIED 3/
-  INSERT 4), RL_* remove-level flags, BNC_*/IMM_* bounce/immunity bits,
+  INSERT 4), RL_* remove-level flags, BNC__/IMM__ bounce/immunity bits,
   EFFECT_FLAGS (REINIT_ON_LOAD 8, NO_ACTOR 4, TAMING 64, …), MAX_EFFECTS 512.
 - **Timing classification** (EffectQueue.cpp:267–305): the fx_prepared/
   fx_removable/fx_live/fx_triggered tables + delayType/isRemovable/isLive/
@@ -7221,7 +7221,7 @@ resistance family, all proven end-to-end through the registry/dispatch pipeline.
 The handler batch grows from 23 to 33 (266 engine pins): the state setters/cures,
 plus the Actor primitives they ride.
 
-- _*Actor STATE_* accessors_* (the EffectQueue.h:96–114 macros): stateGet/
+- _\*Actor STATE_* accessors_* (the EffectQueue.h:96–114 macros): stateGet/
   stateSet/stateCure on Modified[IE_STATE_ID], extstateGet/extstateSet on
   IE_EXTSTATE_ID, baseStateSet/baseStateCure via SetBaseBit. **Spell states**:
   the spellStates bit array + SetSpellState (returns true if already set) /
@@ -7495,7 +7495,7 @@ targeting action and every `GetAllActorsInRadius` consumer depends on.
 - **DUG — the two XOR mask idioms** (they are bit-xors building a mask, _not_
   logical exclusion, and the result is surprising):
   `STATE_CANTLISTEN = (STATE_CANTSEE | STATE_STUNNED | STATE_MINDLESS) ^
-  (STATE_CHARMED | STATE_FEEBLE)` (ie_stats.h:140), and ValidTarget then tests
+(STATE_CHARMED | STATE_FEEBLE)` (ie_stats.h:140), and ValidTarget then tests
   `STATE_CANTLISTEN ^ STATE_SLEEP`. Because CANTSEE already includes the dead
   states, the mask DOES contain STATE_DEAD (so dead actors can't be talked to),
   while the extra `^ STATE_SLEEP` **cancels the SLEEP bit back out** — a merely
@@ -8048,7 +8048,7 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 
 - Ported the `Map::UpdateScripts` pass and its queue generation, sorting,
   visibility autopause and step gates (`Map.cpp:424–646,678–689,1704–1715,
-  2395–2472`). Equal-Y actors retain reverse insertion order under stable
+2395–2472`). Equal-Y actors retain reverse insertion order under stable
   JS sorting. Fog, the unported actor-state/death and movement primitives,
   region entry and travel, spawn processing and presentation use services.
 - Ported `CanFree` and connected it to `Game.delMap`. Extended party, exit
@@ -8227,7 +8227,7 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   is the fallback until the avatar model is ported. JS uses actor
   traversal order to dispatch deduplicated spawn candidates.
 - Read and serialize the ARE explored bytes (`AREImporter.cpp:1621–1624,
-  1858–1859,2489–2490`). Corrected the ARE spec's previous search-grid
+1858–1859,2489–2490`). Corrected the ARE spec's previous search-grid
   claim: the mask uses the 32-pixel fog grid in `FogRenderer.h:44–54`.
   Headless tests cover both fog modes, timer and script updates, fixture
   round trips, and the original BG2 AR0601 WED and ARE. Raster fog in the

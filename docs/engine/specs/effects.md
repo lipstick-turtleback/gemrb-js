@@ -163,7 +163,7 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
   resolves `fx_weapon_immunity_ref = "Protection:Weapons"` (`:178`) and returns
   false if unresolved. For each live match, `Parameter1` is read as a **signed**
   enchantment threshold: `0` blocks only non-enchanted weapons (`magic==0 &&
-  enchantment` skips), a positive value blocks while `enchantment <= magic`,
+enchantment` skips), a positive value blocks while `enchantment <= magic`,
   and a negative value (e.g. `0xffffffff`) ignores enchantment entirely. The
   weapon-type gate is `(weapontype & Parameter3) == Parameter4`. The JS port
   merges the overloads by arity.

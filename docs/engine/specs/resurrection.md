@@ -45,7 +45,7 @@ in a _separate_ effect (the comment at :5470). The port sets `hp = 1`.
   clear `currentTarget`/`inCombat`, reposition via `teleportActor` when destPoint is
   non-zero.
 - `spells.js fxCureDeadState` (op 32): if `IF_REALLYDIED`, `resurrectActor(target,
-  fx.position)`; `FX_NOT_APPLIED`.
+fx.position)`; `FX_NOT_APPLIED`.
 
 ## Deviations
 

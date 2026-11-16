@@ -268,9 +268,9 @@ The headless test harness drives dialogs exactly like a player:
 
 - base reaction 10 (:71).
 - rmodrep modifier (:73–83): `rep = (EA_PC ? game.Reputation : target.IE_REPUTATION)
-  / 10 − 1`, clamped to `[0, columns−1]`; `reaction += rmodrep[0][rep]`.
+/ 10 − 1`, clamped to `[0, columns−1]`; `reaction += rmodrep[0][rep]`.
 - rmodchr modifier (:85–89): `chr = clamp(IE_CHR − 1, 0, 24)`; `reaction +=
-  rmodchr[0][chr]`.
+rmodchr[0][chr]`.
 - the 3ed racial-enemy penalty (:93, `RULES_3ED && GetRangerLevel`) is dead on BG2.
 
 `getHappiness(sender, reputation, game)` ports `GetHappiness` (GSUtils.cpp:100–119):

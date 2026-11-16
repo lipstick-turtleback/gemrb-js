@@ -25,11 +25,9 @@ I recommend:
 
 GemRB's existing engine initialization, resource system, game scripting, and actor logic are tightly interconnected. In particular, `Interface.cpp` initializes resource sources, plugins, video, game settings, and GUI scripting, while `Actor.cpp` contains substantial rules-related behavior. These dependencies make a literal C++ class-by-class translation risky.&#x20;
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+[image](https://www.google.com/s2/favicons?domain=https://github.com&sz=32)
 
 GitHub+1
-
-
 
 Target architecture
 
@@ -152,21 +150,17 @@ Additional resource formats, including visual effects, animation definitions, au
 
 The scripting system deserves its own workstream. GemRB's `GSUtils.cpp` alone contains thousands of lines handling script execution helpers, object selection, visibility, creature creation, visual effects, and other interactions.&#x20;
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+[image](https://www.google.com/s2/favicons?domain=https://github.com&sz=32)
 
 GitHub
-
-
 
 ### 3.4 Python GUI scripting: a hidden major dependency
 
 GemRB also uses Python GUI scripts. Its build documentation lists Python as a required dependency, and `Interface.cpp` explicitly initializes the GUI script engine.&#x20;
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+[image](https://www.google.com/s2/favicons?domain=https://github.com&sz=32)
 
 GitHub+1
-
-
 
 A pure-JS port cannot simply remove Python and expect the original GUI to function.
 
@@ -497,11 +491,9 @@ I would treat this as a differential port, with the existing C++ GemRB acting as
 
 GemRB already includes a small test suite and supports Google Test in its build configuration. Its development history also includes numerous fixes to scripting, effects, rendering, and compatibility.&#x20;
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+[image](https://www.google.com/s2/favicons?domain=https://github.com&sz=32)
 
 GitHub+1
-
-
 
 ### Five testing layers
 
@@ -688,11 +680,9 @@ AI agents can accelerate mechanical format-porting and test generation, but comp
 
 GemRB's repository identifies GPL-2.0 licensing, while individual source files include SPDX notices such as `GPL-2.0-or-later`. The port should retain the applicable notices and be distributed under compatible terms.&#x20;
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+[image](https://www.google.com/s2/favicons?domain=https://github.com&sz=32)
 
 GitHub+1
-
-
 
 ## 11. AI-agent development workflow
 
@@ -827,6 +817,6 @@ It also gives you a useful JavaScript application even if the complete BG2 engin
 
 For implementation references, use the [GemRB source repository](https://github.com/gemrb/gemrb?utm_source=chatgpt.com) and the Infinity Engine file-format documentation linked from its README. Pin an exact commit before generating source mappings or automated translation tasks, because the repository continues to evolve.&#x20;
 
-[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+[image](https://www.google.com/s2/favicons?domain=https://github.com&sz=32)
 
 GitHub

@@ -32,7 +32,7 @@ matches it. Bottom → top:
    stack.
 4. **Wall stencils** are rebuilt (`Map.cpp:983–985`), then **background area
    animations** — every `AreaAnimation` whose `GetHeight() ==
-   ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
+ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
    Background flag `AreaAnimation.cpp:126`) — are drawn before anything
    else (`Map.cpp:987`, `1013–1019`). Other area animations do _not_ get a
    pass here; they join the depth sort below.
