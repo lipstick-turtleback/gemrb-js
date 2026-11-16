@@ -142,6 +142,15 @@ The one rule that decides where any new visual belongs:
   `Scriptable.overHead` mirrors `OverHeadText`), so Node/headless parity is
   preserved: the DOM is a projection, never a source of truth.
 
+**UI implementation strategy (owner, round 919):** the host currently uses a _minimal
+HTML/CSS/Preact temp UI_ purely as a **test harness for game mechanics/logic** — keep it as
+small and easy as possible. The faithful end-state is to **port the real game UI** (its
+logic, look — CHU/BAM windows, controls, BAM fonts — and GUI scripts); the assets
+(`GUIINV`/`GUIMG`/…) and much of the GUI logic (`WindowManager`, `CHUImporter`, controls,
+fonts) are already present/ported, so that is a dedicated future milestone. DOM chrome is
+therefore the _interim_, not the final look. See [`boot-plan.md`](docs/engine/boot-plan.md)
+§ "UI strategy" and § "Next moves".
+
 ## Tech stack
 
 - Runtime: Node.js **≥ 26 (current LTS)** (`node --test`), browser

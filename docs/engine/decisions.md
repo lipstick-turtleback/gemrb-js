@@ -433,3 +433,25 @@ in headless Chromium: a still-closed door's impeded cell reads flags=33 (PASSABL
 renders. So the party can now walk through opened doors and is blocked by closed ones. The
 full Door::SetDoorOpen trigger/unlock/pick limbs remain a later engine-wiring step.
 Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).
+
+## 2026-11-16 — container loot + UI strategy: minimal temp harness now, real game UI later
+
+**Container loot** (minimal DOM panel): clicking a container opens a panel listing its items
+(the ARE item-table slice at itemIndex/itemCount, resref + charges); Take/Take-all imports the
+ITM (cache.prefetchItem → gameData.getItem) and adds it to the first selected party member's
+inventory, removing it from the container. Fixed a real bug: Inventory.addItem → calculateWeight
+→ Weight_add reads `slot.Usages[0]`, but importItem returns a bare Item with no Usages/ItemResRef,
+so it threw _after_ pushing (inventory grew, container never decremented). The host now sets the
+instance fields (ItemResRef + Usages) before addItem. Verified: Chest 1 take → fighter inv 39→40,
+container 6→5.
+
+**UI strategy (owner decision):** keep a **super-minimal HTML/CSS/Preact temp UI** for now —
+purely a test harness to exercise game mechanics/logic, as small and easy as possible. **Later,
+port the real game UI** (its logic, look — CHU/BAM windows/controls/BAM fonts — and GUI scripts).
+Confirmed the demo ships the CHU resources (GUIINV/GUIMG/GUIREC/GUILOAD load from the BIF) and the
+GUI logic is largely ported (WindowManager/CHUImporter/controls/fonts), so the real UI is a future
+milestone, not a blocker. This relaxes the old "chrome → DOM" law: DOM is the interim harness, the
+faithful end-state is the real GUI. Recorded in AGENTS.md (rendering-split note) and boot-plan.md
+(new "Current status", "UI strategy", "Next moves" sections). Next moves ordered: combat/interaction
+loop → full char-gen/GAM party → real GUI milestone → render fidelity (depth sort/fog/walls) →
+remaining importers + audio. Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).

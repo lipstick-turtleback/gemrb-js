@@ -256,7 +256,10 @@ async function boot(filesystem, label) {
 		interactives.push({ kind: "door", idx: i, d, name: d.shortName || d.longName || `Door${i}` });
 	});
 	for (const c of area.entities.containers ?? []) {
-		interactives.push({ kind: "container", e: c, name: c.name || "Container" });
+		const items = (area.entities.items ?? [])
+			.slice(c.itemIndex, c.itemIndex + c.itemCount)
+			.map((it) => ({ ...it }));
+		interactives.push({ kind: "container", e: c, name: c.name || "Container", items });
 	}
 	for (const p of area.entities.infoPoints ?? []) {
 		interactives.push({ kind: "info", e: p, name: p.name || "Info point" });
@@ -335,6 +338,56 @@ async function boot(filesystem, label) {
 		}
 	};
 	for (const o of interactives) if (o.kind === "door") repaintDoor(o);
+
+	// Container loot panel (DOM chrome above the canvas): click a container to view/take items.
+	const lootEl = document.getElementById("loot");
+	const lootTitle = document.getElementById("loot-title");
+	const lootItems = document.getElementById("loot-items");
+	let lootOpen = null;
+	const renderLoot = (o) => {
+		lootTitle.textContent = `${o.name} (${o.items.length})`;
+		lootItems.innerHTML = "";
+		o.items.forEach((it, idx) => {
+			const row = document.createElement("div");
+			row.className = "row";
+			const label = document.createElement("span");
+			label.textContent = it.usages?.[0] ? `${it.resref} ×${it.usages[0]}` : it.resref;
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.textContent = "Take";
+			btn.addEventListener("click", () => takeItem(o, idx));
+			row.append(label, btn);
+			lootItems.append(row);
+		});
+	};
+	const openLoot = (o) => {
+		lootOpen = o;
+		renderLoot(o);
+		lootEl.style.display = "block";
+	};
+	const takeItem = async (o, idx) => {
+		const it = o.items[idx];
+		if (!it) return;
+		await eng.cache.prefetchItem(it.resref);
+		const item = eng.gameData.getItem(it.resref, true);
+		const target = [...selected][0] ?? party[0];
+		if (item && target?.inventory) {
+			// inventory treats items as instances: resref + charges drive weight/stacking.
+			item.ItemResRef = it.resref;
+			item.Usages = it.usages ?? [0, 0, 0];
+			target.inventory.addItem(item);
+		}
+		o.items.splice(idx, 1);
+		if (lootOpen === o) renderLoot(o);
+		setStatus(`${target?.scriptName ?? "party"} took ${it.resref}`);
+	};
+	document.getElementById("loot-close").addEventListener("click", () => {
+		lootEl.style.display = "none";
+		lootOpen = null;
+	});
+	document.getElementById("loot-takeall").addEventListener("click", async () => {
+		if (lootOpen) while (lootOpen.items.length) await takeItem(lootOpen, 0);
+	});
 
 	const sprites = await prefetchActorFrames(eng, map);
 
@@ -500,7 +553,7 @@ async function boot(filesystem, label) {
 				repaintDoor(obj);
 				setStatus(`${obj.name}: ${doorOpen.get(obj.idx) ? "opened" : "closed"}`);
 			} else if (obj.kind === "container") {
-				setStatus(`${obj.name} — container (${obj.e.itemCount ?? 0} items)`);
+				openLoot(obj);
 			} else {
 				setStatus(`${obj.name}${obj.e.destination ? ` → ${obj.e.destination}` : ""} — info point`);
 			}

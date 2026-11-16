@@ -60,6 +60,47 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
+## Current status (round 919) — playable dungeon sandbox
+
+The game **boots and plays** from a real folder in the browser (`apps/game`, served by
+`scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working end-to-end,
+each verified in headless Chromium + pinned headlessly where it is engine behavior:
+
+- **Read files** — `bootEngine` indexes `chitin.key` (31k resources), prefetch+peek cache,
+  `GameData` sync services; ITM/CRE/ARE importers build engine objects.
+- **Game/Map boot** — starting area from `startare.2da` (**AR0602**, not hardcoded), actors
+  placed, searchmap wired for pathfinding.
+- **Render** — GemRB-style **viewport** (camera origin + zoom, culled to the visible region,
+  per-frame clear + sprite-bitmap cleanup); area floor + **31/31 BAM sprites** via the
+  avatar-law stance→cycle path; doors/containers/info-point outlines.
+- **Party** — `createPartyMember` spawns a fighter/mage/cleric at the start position;
+  multi-select (click / shift-click / box-drag) + group movement (ring spread).
+- **Doors** — really open/close: tile-art repaint (`isOpen !== art.closed`) + searchmap
+  collision (`DOOR_IMPASSABLE`), so closed doors block and open doors let you walk through.
+- **Containers** — minimal loot panel: view items, take into a party member's inventory.
+
+## UI strategy (owner decision, round 919)
+
+**For now: a super-minimal HTML/CSS/Preact temp UI** — just enough to test game
+mechanics/logic (loot panel, status line, selection). It is a _test harness_, not the final
+look; keep it as small and easy as possible. **Later: port the real game UI** — its logic,
+look (CHU/BAM windows, controls, BAM fonts) and GUI scripts. The assets (`GUIINV`/`GUIMG`/…)
+and much of the GUI logic (`WindowManager`, `CHUImporter`, controls, fonts) are already
+present/ported, so that is a dedicated future milestone, not a blocker now. This relaxes the
+old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state is the real GUI.
+
+## Next moves (ordered)
+
+1. **Combat / interaction loop** — attack targets, the hit chain (already ported) wired to
+   input; creature AI/scripts running; damage/death feedback.
+2. **Full party** — char-gen or GAM load: rules-derived PCs, starting inventory/spells, TLK
+   names (replace the hand-set demo party).
+3. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
+4. **Render fidelity** — depth-sorted entity pass, area animations, fog of war, wall occlusion
+   (the `rendering-order.md` stack).
+5. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
+   effects; then the **audio proxy** (movies stay skipped).
+
 ## Archive
 
 The previous web UI (`apps/web`), its e2e suite, and the old plan docs are archived under
