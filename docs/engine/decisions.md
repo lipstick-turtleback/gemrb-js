@@ -3161,3 +3161,13 @@ Added +4 exported helpers to GSUtils.js (all unchecked): NumBouncingSpellLevelCo
 ObjectCopy (1710–1719) — deep copy objectFields/objectFilters/objectRect/objectName; ParamCopy
 (1721–1735) — full action copy including the override object[0] (vs ParamCopyNoOverride which nulls
 it). GSUtils.cpp portPercent 47 → 50. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 846: transcription push — GSUtils VVC/store/bag helpers (+3)
+
+Added +3 exported helpers to GSUtils.js (all unchecked): GetVVCEffect (GSUtils.cpp:933–950) —
+getScriptedAnimation, iterations>1 → setDefaultDuration(getSequenceDuration(ticks*iterations)) else
+playOnce; StoreGetItemCore (182–213) — findItem/getItem, copySTOItem, MaxStackAmount → Usages[0]=count,
+non-infinite supply → decrement AmountInStock or removeItem + saveStore; GetItemContainer (411–433) —
+bag-slot search: getSlotItem + getItem + checkItemType(SLOT.BAG) + freeItem, then storeGetItemCore on
+the bag (store name == item resref). GSUtils.cpp portPercent 50 → 53. Full suite (3195) + real-data +
+lint + web green.

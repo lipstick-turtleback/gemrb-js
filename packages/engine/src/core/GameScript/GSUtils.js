@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 50% (partial) / 46% (partial)
+// Readiness: 53% (partial) / 46% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -566,4 +566,59 @@ export function paramCopy(action) {
 		string1Parameter,
 		objects: action.objects.map((object) => objectCopy(object)),
 	};
+}
+
+/** GetVVCEffect (GSUtils.cpp:933–950) — unverified, mechanically translated: */
+export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = () => {}) {
+	if (!effect) return null;
+	const vvc = gameData.getScriptedAnimation(effect, false);
+	if (!vvc) {
+		log("error", "Failed to create effect.");
+		return null;
+	}
+	if (iterations > 1) {
+		vvc.setDefaultDuration(vvc.getSequenceDuration(ticksPerSec * iterations));
+	} else {
+		vvc.playOnce();
+	}
+	return vvc;
+}
+
+/** StoreGetItemCore (GSUtils.cpp:182–213) — pull an item out of a (bag) store; unverified, mechanically translated: */
+export function storeGetItemCore(item, storename, itemname, count, gameData, log = () => {}) {
+	const store = gameData.getStore(storename);
+	if (!store) {
+		log("error", "Store cannot be opened!");
+		return false;
+	}
+	// RemoveItem doesn't use trigger, and hopefully this always runs on bags (no triggers)
+	const idx = store.findItem(itemname, false);
+	if (idx === -1) return false;
+	const si = store.getItem(idx, false);
+	item.copySTOItem(si);
+	if (item.MaxStackAmount) item.Usages[0] = count;
+	if (si.InfiniteSupply !== -1) {
+		if (si.AmountInStock > count) si.AmountInStock -= count;
+		else store.removeItem(si);
+		// store changed, save it
+		gameData.saveStore(store);
+	}
+	return true;
+}
+
+/** GetItemContainer (GSUtils.cpp:411–433) — search bags for an item; unverified, mechanically translated: */
+export function getItemContainer(itemslot2, inventory, itemname, count, gameData, checkItemType) {
+	let i = inventory.getSlotCount();
+	while (i--) {
+		const itemslot = inventory.getSlotItem(i);
+		if (!itemslot) continue;
+		const item = gameData.getItem(itemslot.ItemResRef);
+		if (!item) continue;
+		const ret = checkItemType(item, SLOT.BAG);
+		gameData.freeItem(item, itemslot.ItemResRef);
+		if (!ret) continue;
+		// the store is the same as the item's name
+		if (storeGetItemCore(itemslot2, itemslot.ItemResRef, itemname, count, gameData)) return true;
+	}
+	return false;
 }
