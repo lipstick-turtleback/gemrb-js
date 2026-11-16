@@ -566,7 +566,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
 test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
-	assert.equal(objectLinks.length, 138, "137 selectors + myself");
+	assert.equal(objectLinks.length, 139, "138 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
 	// FindLink simulation: every name resolves to its own handler

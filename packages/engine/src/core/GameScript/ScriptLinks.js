@@ -370,6 +370,9 @@ selectorLinks.push(
 		},
 	],
 );
+// "marked" is a PST alias of LastMarkedObject (GameScript.cpp:1169).
+// Unverified, mechanically translated.
+selectorLinks.push(["marked", selectorLinks.find(([n]) => n === "lastmarkedobject")[1]]);
 export const objectLinks = [
 	...selectorLinks,
 	[
@@ -389,14 +392,23 @@ export const objectLinks = [
 
 // Objects.cpp:1339–1386. The inactive AVClass selector always succeeds.
 // IDS targeting functions (Objects.cpp:1204–1386, idsnames table
-// GameScript.cpp:1266–1281). classmsk awaits the IWD2 class-system port
-// (GetClassMask needs the classesiwd2 init).
+// GameScript.cpp:1266–1281).
 export const idsLinks = [
 	["align", idAlignment],
 	["alignmen", idAlignment],
 	["alignmnt", idAlignment],
 	["avclass", () => true], // defunct in IWD2, always succeeds
 	["class", idClass],
+	// ID_ClassMask (Objects.cpp:1326–1337) — active-class bit first, then the
+	// IWD2 multi-class mask. Unverified, mechanically translated.
+	[
+		"classmsk",
+		(actor, parameter) => {
+			const value = actor.getActiveClass();
+			if (parameter & (1 << (value - 1))) return true;
+			return (parameter & actor.getClassMask()) !== 0;
+		},
+	],
 	["ea", idAllegiance],
 	...[
 		["faction", IE.IE_FACTION],

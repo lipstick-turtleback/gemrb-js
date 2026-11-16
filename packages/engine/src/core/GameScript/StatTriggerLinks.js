@@ -14,7 +14,10 @@
 
 import { AREA_TYPE } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
+import { HCStrings } from "../../includes/strrefs.js";
 import {
+	distance,
 	ScriptableType,
 	schedule,
 	squaredDistance,
@@ -26,11 +29,13 @@ import { GFFlags } from "../globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { DiffMode, IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
+import { GemPolygon } from "../Polygon.js";
 import { Point } from "../Region.js";
 import { Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { ACT, MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
 import { IF, INFO_DOOR, TRAP, TRIGGER } from "../Scriptable/Scriptable.js";
+import { GAMVersion } from "../versions.js";
 import {
 	diffCore,
 	getHappiness,
@@ -2703,4 +2708,345 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
+	// InCutSceneMode (Triggers.cpp:3066–3069) — unverified, mechanically translated.
+	["incutscenemode", (sender, trigger, runtime) => (runtime.inCutSceneMode?.() ? 1 : 0), 0],
+	// CheckAreaDiffLevel (Triggers.cpp:3572–3577) — unverified, mechanically translated.
+	[
+		"checkareadifflevel",
+		(sender, trigger, runtime) => {
+			const map = runtime.matching.game?.getCurrentArea?.();
+			if (!map) return 0;
+			return map.AreaDifficulty === 1 << (trigger.int0Parameter - 1) ? 1 : 0;
+		},
+		0,
+	],
+	// NightmareModeOn (Triggers.cpp:3544–3561); also registered as
+	// isheartoffurymodeon (GameScript.cpp:252). IWD reads the engine dictionary,
+	// IWD2 the party HOFMode; a host without game.version keeps diff 0, matching
+	// upstream on non-IWD games. — unverified, mechanically translated.
+	...["nightmaremodeon", "isheartoffurymodeon"].map((name) => [
+		name,
+		(sender, trigger, runtime) => {
+			const game = runtime.matching.game;
+			let diff = 0;
+			if (game?.version === GAMVersion.IWD) {
+				diff = runtime.dictionary?.Get?.("Nightmare Mode", 0);
+			} else if (game?.version === GAMVersion.IWD2) {
+				diff = game?.hofMode;
+			}
+			return diff ? 1 : 0;
+		},
+		0,
+	]),
+	// Delay (Triggers.cpp:3955–3963) — ScriptTicks modulo; unverified, mechanically translated.
+	[
+		"delay",
+		(sender, trigger) => {
+			const delay = trigger.int0Parameter >>> 0;
+			if (delay <= 1) return 1;
+			return sender.ScriptTicks % delay <= sender.IdleTicks ? 1 : 0;
+		},
+		0,
+	],
+	// Bones (Triggers.cpp:3981–3984): Roll of (dice,size)+bonus packed in a dword;
+	// dice law in Interface::Roll (Interface.cpp:2250–2265).
+	// RandomStatCheck (Triggers.cpp:3987–4015) — PST delta.ids mode, not diffmode.ids;
+	// unknown int1 logs and fails like upstream. — unverified, mechanically translated.
+	[
+		"randomstatcheck",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const stat = actor.getStat(trigger.int0Parameter) >>> 0;
+			const packed = trigger.int2Parameter;
+			const value = rollBones(runtime, (packed & 0xf000) >> 12, (packed & 0xff0) >> 8, packed & 15);
+			switch (trigger.int1Parameter) {
+				case 3: // DM_SET (GameScript.h:52–54)
+					if (stat === value) return 1;
+					break;
+				case 1: // DM_LOWER
+					if (stat < value) return 1;
+					break;
+				case 2: // DM_RAISE
+					if (stat > value) return 1;
+					break;
+				default:
+					runtime.log?.(
+						"error",
+						`RandomStatCheck: unknown int parameter 1 passed: ${trigger.int1Parameter}, ignoring!`,
+					);
+					break;
+			}
+			return 0;
+		},
+		0,
+	],
+	// Unusable (Triggers.cpp:4120–4139) — sender Actor + item core; the HCStrings
+	// "usable" sentinel (count) means false; the item core is freed either way.
+	// — unverified, mechanically translated.
+	[
+		"unusable",
+		(sender, trigger, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return 0;
+			const gameData = itemGameData(actor, runtime);
+			const ref = triggerResRef(trigger);
+			const item = gameData.getItem?.(ref);
+			if (!item) return 0;
+			const ret = actor.unusable(item) === HCStrings.count ? 0 : 1;
+			gameData.freeItem?.(item, ref, true);
+			return ret;
+		},
+		0,
+	],
+	// SystemVariable_Trigger (Triggers.cpp:4191–4216; SYSV_* :4183–4186) — gemrb
+	// extension: snapshots a screen/game value into a script variable.
+	// — unverified, mechanically translated.
+	[
+		"systemvariable",
+		(sender, trigger, runtime) => {
+			const game = runtime.matching.game;
+			let value;
+			switch (trigger.int0Parameter) {
+				case 0: {
+					// SYSV_SCREENFLAGS
+					const control =
+						game?.getCurrentArea?.()?.services?.gameControl ?? game?.services?.gameControl;
+					value = control?.getScreenFlags?.() ?? 0;
+					break;
+				}
+				case 1: // SYSV_CONTROLSTATUS
+					value = game?.controlStatus ?? 0;
+					break;
+				case 2: // SYSV_REPUTATION
+					value = game?.reputation ?? 0;
+					break;
+				case 3: // SYSV_PARTYGOLD
+					value = game?.partyGold ?? 0;
+					break;
+				default:
+					return 0;
+			}
+			runtime.variables.setVariable(sender, trigger.string0Parameter, value);
+			return 1;
+		},
+		0,
+	],
+	// UsedExit (Triggers.cpp:4276–4310) — PST protagonist teleport; the area match
+	// is a case-insensitive ResRef compare (Actor.h:494), the exit name is a case-
+	// sensitive ieVariable (Actor.h:493). — unverified, mechanically translated.
+	[
+		"usedexit",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (actor.InternalFlags & IF.USEEXIT) return 0;
+			if (!actor.LastArea) return 0;
+			const tm = itemGameData(actor, runtime).loadTable?.(triggerResRef(trigger));
+			if (!tm) return 0;
+			const count = tm.getRowCount();
+			const last = actor.LastArea.toLowerCase();
+			for (let i = 0; i < count; i++) {
+				const area = tm.queryField(i, 0);
+				if (String(area).toLowerCase() !== last) continue;
+				if (actor.UsedExit !== tm.queryField(i, 1)) continue;
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// IsTouchGUI (Triggers.cpp:4312–4315) — upstream EventMgr::TouchInputEnabled;
+	// the headless engine has no EventMgr, so this is a permanent false.
+	["istouchgui", () => 0, 0],
+	// Assign (Triggers.cpp:4620–4624) and Eval (Triggers.cpp:4648–4652): upstream
+	// TODO stubs that always return 0; kept as stubs verbatim.
+	["assign", () => 0, 0],
+	["eval", () => 0, 0],
+	// E/GT/LT (Triggers.cpp:4657–4670) — EE numeric compares fed by Eval.
+	["e", (sender, trigger) => Number(trigger.int0Parameter === trigger.int1Parameter), 0],
+	["gt", (sender, trigger) => Number(trigger.int0Parameter > trigger.int1Parameter), 0],
+	["lt", (sender, trigger) => Number(trigger.int0Parameter < trigger.int1Parameter), 0],
+	// CutSceneBroken (Triggers.cpp:4730–4734) — upstream EE TODO: logs on every
+	// evaluation and fails; kept verbatim.
+	[
+		"cutscenebroken",
+		(sender, trigger, runtime) => {
+			runtime.log?.("error", "CutSceneBroken has not been implemented yet!");
+			return 0;
+		},
+		0,
+	],
+	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage
+	// (Triggers.cpp:4754–4763) — upstream EE TODOs: they still require both
+	// sender and target to be Actors, then log and fail. — unverified,
+	// mechanically translated.
+	...["WeaponEffectiveVs", "WeaponCanDamage"].map((label) => [
+		label.toLowerCase(),
+		(sender, trigger, runtime) => {
+			const target = resolveActor(sender, trigger, runtime);
+			const actor = asActor(sender);
+			if (!target || !actor) return 0;
+			runtime.log?.("error", `${label} has not been implemented yet!`);
+			return 0;
+		},
+		0,
+	]),
+	// INI (Triggers.cpp:4765–4778) — BG:EE lua-config probe. Upstream caches the
+	// stream in a function-local static, so it is resolved once per process;
+	// hosts without "baldur"/"engine" .lua streams get 0. — unverified,
+	// mechanically translated.
+	[
+		"ini",
+		(sender, trigger, runtime) => {
+			const search = `SetPrivateProfileString('Script','${trigger.string0Parameter}','${trigger.int0Parameter}')`;
+			if (iniStream === undefined) {
+				const gameData = runtime.matching.game?.services?.gameData;
+				iniStream =
+					gameData?.getResourceStream?.("baldur", SClassID.IE_LUA_CLASS_ID) ??
+					gameData?.getResourceStream?.("engine", SClassID.IE_LUA_CLASS_ID) ??
+					null;
+			}
+			if (!iniStream) return 0;
+			iniStream.rewind();
+			for (;;) {
+				const line = iniStream.readLine();
+				if (line === null) break; // DataStream::Error
+				if (line.length < 40) continue;
+				if (line.includes(search)) return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// IsForcedRandomEncounterActive (Triggers.cpp:4834–4838) — upstream cheat:
+	// true iff the forced random area is present on the world map.
+	// — unverified, mechanically translated.
+	[
+		"isforcedrandomencounteractive",
+		(sender, trigger, runtime) => {
+			const worldMap = runtime.matching.game?.services?.getWorldMap?.();
+			return worldMap?.getArea(triggerResRef(trigger)) ? 1 : 0;
+		},
+		0,
+	],
+	// StuffGlobalRandom (Triggers.cpp:3753–3765) — PST: stamps the precomputed
+	// RandomNumValue into a script variable (modulo int0+1); always true.
+	// — unverified, mechanically translated.
+	[
+		"stuffglobalrandom",
+		(sender, trigger, runtime) => {
+			const max = (trigger.int0Parameter + 1) >>> 0;
+			const value = max ? runtime.randomNumValue % max : runtime.randomNumValue;
+			runtime.variables.setVariable(
+				sender,
+				trigger.string0Parameter,
+				value,
+				trigger.resref1Parameter,
+			);
+			return 1;
+		},
+		0,
+	],
+	// CalendarDay (Triggers.cpp:3231–3244) — the typo'd spellings the shipped
+	// scripts actually use: `{ "calanderday", ... } //illiterate developers O_o`
+	// (GameScript.cpp:84–88); same handlers as the calendarday/gt/lt trio.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "gt" ? (a, b) => a > b : suffix === "lt" ? (a, b) => a < b : (a, b) => a === b;
+		return [
+			`calanderday${suffix}`,
+			(sender, trigger, runtime) => {
+				const game = runtime.matching.game;
+				const daySize = game?.time?.day_size ?? 24 * 3600;
+				const day =
+					runtime.calendar?.getCalendarDay(Math.trunc(gameTime(sender, runtime) / daySize)) ?? 0;
+				return cmp(day, trigger.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// reserved/reserved1–3 (GameScript.cpp:413–416, 898) — upstream link entries
+	// with nullptr handlers; registered as always-false no-ops so IDS dispatch
+	// cannot dereference null. — unverified, mechanically translated.
+	...["reserved", "reserved1", "reserved2", "reserved3"].map((name) => [name, () => 0, 0]),
+	// OnIsland (Triggers.cpp:423–434) — PST island-polygon containment; the
+	// ISLANDxx.2da vertex cache is GetPolygon2DA (GSUtils.cpp:2157–2188).
+	// — unverified, mechanically translated.
+	[
+		"onisland",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr) return 0;
+			const p = getPolygon2DA(trigger.int0Parameter, itemGameData(scr, runtime));
+			if (!p) return 0;
+			return p.pointIn(scr.Pos) ? 1 : 0;
+		},
+		0,
+	],
+	// IsSpellTargetValid (Triggers.cpp:2305–2338) — MSO flags (GameScript.h:44–49);
+	// the same limbs as the MarkSpellAndObject action (ActionLinks.js), minus the
+	// MSO_IGNORE_SEE / random-spell selection which this trigger does not use.
+	// — unverified, mechanically translated.
+	[
+		"isspelltargetvalid",
+		(sender, trigger, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) return 0;
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!tar) return 0;
+			const actor = asActor(tar);
+			const flags = trigger.int1Parameter;
+			const MSO_IGNORE_INVALID = 2,
+				MSO_IGNORE_HAVE = 8,
+				MSO_IGNORE_RANGE = 16,
+				MSO_IGNORE_NULL = 32;
+			if (!(flags & MSO_IGNORE_NULL) && !actor) return 0;
+			if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget()) return 0;
+			const splnum = trigger.int0Parameter;
+			if (!(flags & MSO_IGNORE_HAVE) && !scr.spellbook.haveSpellById(splnum, 0)) return 0;
+			const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(scr, actor);
+			if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, scr, range))
+				return 0;
+			return 1;
+		},
+		0,
+	],
+	// PCInStore (Triggers.cpp:3706–3712) — true while a store screen is open.
+	// — unverified, mechanically translated.
+	["pcinstore", (sender, trigger, runtime) => (runtime.getCurrentStore?.() ? 1 : 0), 0],
 ];
+
+/** Interface::Roll (Interface.cpp:2250–2265) — dice/size guards then RAND(1,size). */
+function rollBones(runtime, dice, size, add) {
+	if (dice < 1 || size < 1) return add;
+	if (dice > 100) return add + Math.trunc((dice * size) / 2);
+	let total = add;
+	for (let i = 0; i < dice; i++) total += runtime.rand(1, size);
+	return total;
+}
+
+// Upstream function-local static (Triggers.cpp:4769): resolved once per process.
+let iniStream;
+
+// GetPolygon2DA (GSUtils.cpp:2157–2188) — ISLANDxx.2da vertex lists, cached per
+// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154); the upstream function-local
+// static `polygons` array is a module-level cache here. — unverified, mechanically
+// translated.
+const MAX_ISLAND_POLYGONS = 10;
+const islandPolygons = new Array(MAX_ISLAND_POLYGONS).fill(null);
+function getPolygon2DA(index, gameData) {
+	if (index >= MAX_ISLAND_POLYGONS) return null;
+	if (islandPolygons[index]) return islandPolygons[index];
+	const resRef = `ISLAND${String(index).padStart(2, "0")}`;
+	const tm = gameData.loadTable?.(resRef);
+	if (!tm) return null;
+	const cnt = tm.getRowCount();
+	if (!cnt) return null;
+	const p = [];
+	for (let i = 0; i < cnt; i++) {
+		p.push(new Point(tm.queryFieldSigned(i, 0), tm.queryFieldSigned(i, 1)));
+	}
+	islandPolygons[index] = new GemPolygon(p, null);
+	return islandPolygons[index];
+}

@@ -3323,3 +3323,52 @@ before they ever reach the diff. Verified idempotent: check:fix no longer
 touches report tables. All Markdown was normalized once (26 files, tables
 re-padded); that reflow rides this commit. No behavior change; Totals: unit
 3171/3240/0 (3240 with GRB_TEST_DATA).
+
+## 2026-11-16 — owner directive: mechanical-copy-only mode
+
+Owner instruction (this session): for now, just mechanically copy all missing
+JS code from the C++ sources; verification and unit tests are deferred to a
+later pass. Every newly transcribed handler/helper carries an explicit
+`unverified, mechanically translated` comment instead of a `verified,
+unit-tested` claim. The per-commit gate still runs the existing unit suite
+(which must stay green), Biome and the web build — but no new behavioral tests
+are authored for the copied code yet, and a pre-existing count pin that a new
+link entry legitimately invalidates is updated, not treated as a regression.
+This supersedes the round-275 "every ported piece gets a unit test" principle
+temporarily; that principle resumes when the verification pass begins. The
+inaccurate `verified, unit-tested` comments left on the still-uncommitted
+r858-era trigger batch were corrected to `unverified` before committing.
+
+## 2026-11-16 — round 859: GameScript dispatch tables fully transcribed
+
+Completed the mechanical coverage of all four GameScript link tables
+(GameScript.cpp triggernames/actionnames/objectnames/idsnames). A name-level
+diff of each oracle table against the combined JS link arrays drove the work.
+
+Triggers (StatTriggerLinks.js): landed the pending misc batch — InCutSceneMode,
+CheckAreaDiffLevel, NightmareModeOn/IsHeartOfFuryModeOn, Delay, RandomStatCheck
+(with Bones → Interface::Roll dice law), Unusable, SystemVariable, UsedExit,
+IsTouchGUI, the Assign/Eval and CutSceneBroken/WeaponEffectiveVs/WeaponCanDamage
+upstream TODO stubs (kept verbatim), E/GT/LT, INI (function-local static lua
+stream → module-level cache), IsForcedRandomEncounterActive, StuffGlobalRandom,
+the calanderday typo trio and the reserved nullptr no-ops — then the final three
+missing names: OnIsland (GetPolygon2DA, GSUtils.cpp:2157, ISLANDxx.2da vertex
+cache, MAX_ISLAND_POLYGONS=10), IsSpellTargetValid (Triggers.cpp:2305, MSO flags
+GameScript.h:44–49, same limbs as MarkSpellAndObject minus SEE/random-spell) and
+PCInStore. nexttriggerobject remains inline (NULL handler), as upstream.
+
+Actions (ActionLinks.js): the seven missing names — GlobalAndGlobal,
+GlobalOrGlobal, GlobalBAndGlobal, GlobalBAnd (registered `globalband`), BitGlobal
+and GlobalBitGlobal (HandleBitMod → setBits with the int1 BitOp; action
+CheckVariable returns 0 for absent vars, so the JS null is coerced to 0; logical
+AND/OR stored as 0/1), all AF_MERGESTRINGS per the oracle table — plus
+ForceMarkedSpell (unconditional LastMarkedSpell stamp, no HaveSpell guard).
+
+Objects/IDS (ScriptLinks.js): the `marked` PST alias of LastMarkedObject
+(GameScript.cpp:1169) and classmsk/ID_ClassMask (Objects.cpp:1326 — active-class
+bit, then GetClassMask). The old "classmsk awaits the IWD2 class-system port"
+deferral is obsolete: Actor.getActiveClass/getClassMask are already ported.
+
+All new code is marked unverified per the owner directive above. The only test
+edit is the objectLinks count pin (138→139) that the new `marked` alias
+legitimately invalidates. Totals: unit 3171/3240/0.

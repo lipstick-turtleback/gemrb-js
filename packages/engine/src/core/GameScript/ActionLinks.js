@@ -3159,6 +3159,75 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// GlobalAndGlobal (Actions.cpp:3458–3465) — logical AND stored as 0/1;
+	// unverified, mechanically translated.
+	[
+		"globalandglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 && v2 ? 1 : 0);
+		},
+		AF_MERGESTRINGS,
+	],
+	// GlobalOrGlobal (Actions.cpp:3467–3474) — logical OR stored as 0/1;
+	// unverified, mechanically translated.
+	[
+		"globalorglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 || v2 ? 1 : 0);
+		},
+		AF_MERGESTRINGS,
+	],
+	// GlobalBAndGlobal (Actions.cpp:3485–3492) — bitwise AND of two variables;
+	// unverified, mechanically translated.
+	[
+		"globalbandglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 & v2);
+		},
+		AF_MERGESTRINGS,
+	],
+	// GlobalBAnd (Actions.cpp:3511–3517) — registered as "globalband"
+	// (GameScript.cpp:730); bitwise AND with int0. Unverified, mechanically translated.
+	[
+		"globalband",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v & action.int0Parameter);
+		},
+		AF_MERGESTRINGS,
+	],
+	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
+	// int1 BitOp; unknown op leaves the value unchanged. Unverified, mechanically translated.
+	[
+		"bitglobal",
+		(sender, action, runtime) => {
+			let v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const mod = setBits(v, action.int0Parameter, action.int1Parameter);
+			if (mod !== null) v = mod;
+			runtime.variables.setVariable(sender, action.string0Parameter, v);
+		},
+		AF_MERGESTRINGS,
+	],
+	// GlobalBitGlobal (Actions.cpp:3772–3778) — HandleBitMod/SetBits on str0's
+	// value with str1's value as the operand and int1 as the BitOp.
+	// Unverified, mechanically translated.
+	[
+		"globalbitglobal",
+		(sender, action, runtime) => {
+			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			const mod = setBits(v1, v2, action.int1Parameter);
+			if (mod !== null) v1 = mod;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1);
+		},
+		AF_MERGESTRINGS,
+	],
 	// FullHeal (Actions.cpp:4060–4072) — 0 means full healing; unverified, mechanically translated:
 	[
 		"fullheal",
@@ -5910,6 +5979,18 @@ export const actionLinksBatch = [
 			let target = runtime.matching.getScriptableFromObject(sender, action);
 			if (!target) target = sender;
 			target.overHead.Display(false, 0);
+		},
+		0,
+	],
+	// ForceMarkedSpell (Actions.cpp:5678–5685) — unconditional LastMarkedSpell
+	// stamp (no HaveSpell / already-set guard, unlike SetMarkedSpell).
+	// Unverified, mechanically translated.
+	[
+		"forcemarkedspell",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.objects.LastMarkedSpell = action.int0Parameter;
 		},
 		0,
 	],
