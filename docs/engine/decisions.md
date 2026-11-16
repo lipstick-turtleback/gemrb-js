@@ -3481,3 +3481,61 @@ roll guards. With r861 SanitizeItem, both createItemCore random-item seams now
 have implementations to wire. Remaining Interface.cpp gaps: ReadItem(DataStream)
 save-load wrapper, CanUseItemType feedback, GetRumour, pause/autopause. Totals:
 unit 3171/3240/0 (3240 with GRB_TEST_DATA).
+
+## 2026-11-16 — round 863: function-level census re-assessment (owner request)
+
+Owner request: replace the misleading status reports with an honest pending/done
+view to prioritize the remaining work. Scope chosen: replace the generated status
+reports only (keep this append-only log, the specs, and the mechanics docs);
+measure with a function-level census, not the old auto-percentages.
+
+Method. For each of the 97 `port`-kind oracle .cpp files, extract its function
+definitions and match against the JS engine/core/sim by (a) definition/call names
+plus dispatch-table string keys, then (b) an all-token fallback (names present in
+comments/strings, i.e. registered-differently). Separately diff effect-opcode
+NAMEs — C++ `EffectDesc("Name", fx_…)` vs JS `makeEffectDesc("Name", …)` — since
+opcodes dispatch by number/name, not by fx_ function name. Results are stored in
+`port-manifest.json → meta.census`; the prioritized work is in `→ pending` and the
+regenerated [port-status.md](./port-status.md).
+
+Findings. 3647 functions: 3160 name-covered, 137 mentioned-only, 350 truly-absent.
+The truly-absent list is dominated by FALSE POSITIVES and host seams, not missing
+core behavior:
+
+- The trigger/action/object/IDS dispatch tables are complete (verified r859). Their
+  name-absent residue is generated string keys (ordinal/GT-LT families) and
+  `ID_*` / `*_Trigger` handlers registered under unprefixed keys. Objects.cpp and
+  Triggers.cpp are therefore re-assessed partial→ported (100%).
+- Opcode-name diff: 455/515 ported, 60 missing — mostly IWD2-specific (feats,
+  summons, eye spells); the BG2-relevant residue is Overlay/Overlay2/TintScreen/
+  Color:FadeRGB/Cure:ImprovedInvisible/Prayer2/Curse2/ACVsDamageTypeModifierIWD2/
+  PreventAISlowDown.
+- Interface.cpp: of 69 name-absent, ~54 are host seams (video/audio/GUI/game-loop/
+  save-UI/plugins/fonts/tooltips). Genuine core helpers missing: GetDeathVarFormat,
+  CanUseItemType, GetShieldFailure, SavedExtension/ProtectedExtension, GetRumour,
+  GetToken, GetSymbolIndex/DelSymbol, HasCurrentArea, IsBlobSaveItem,
+  AddGameOverrides, SetFeedbackLevel, StupidityDetector.
+- Scattered genuine core gaps: Actor (ApplyClabEntry/ApplyClab_internal seam,
+  ApplyCriticalEffect, WeaponSlotMatchesHand, InitActorTables, UpdateActorConfig,
+  pcf_level; ChunkActor is BG2-dead), Projectile (GetCastingOffset/GetEllipseOffset/
+  GetEllipseSize), Game (DreamTint/NightTint/DuskTint), EffectQueue.IsInstant,
+  Inventory.InvalidSlot, GameScript.MakeAction/CleanupIEScript,
+  DialogHandler.GetLocalActorByGlobalID/SetVar, DisplayMessage.ResolveStringRef,
+  Actions.PermanentStatChangeFeedback (displaymsg helper).
+- Thirteen partial files (FogRenderer, GameData, GSUtils, PathFinder, Container,
+  Door, Highlightable, InfoPoint, Movable, Scriptable, Spellbook, TileMap, Video)
+  have ZERO truly-absent core functions — complete engine-side; their residual
+  percent is host rendering/video seam (rule 5), not missing behavior.
+  PathFinderScheduler worker threads and TraversabilityCache incremental diff are
+  deferred perf, not behavior gaps.
+
+Re-assessment applied to the ledger: Objects/Triggers → ported 100%; census notes
+added to every file above; `meta.census` records the method/totals; the `pending`
+queue is rebuilt and prioritized — P1 core-scattered-gaps and opcodes-bg2-residue,
+P2 opcodes-iwd2 and encounter-areas, P3 perf-deferred plus the existing area-script/
+VVC/parsers/e2e items. Headline after re-assessment: 253 files ported/verified
+(44.2% by file count), realistic LOC-weighted done 89.7%. The honest takeaway: the
+engine core is nearly fully transcribed; what remains is a short, concrete list of
+BG2-relevant helpers/opcodes, a large IWD2-only opcode tail, and host seams that are
+deliberately not mechanical ports. No behavior changed this round; no new tests
+(the existing suite still gates the commit). Totals: unit 3171/3240/0.
