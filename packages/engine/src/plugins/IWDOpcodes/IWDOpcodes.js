@@ -351,6 +351,8 @@ const iwd_monster_2da = [
 const IWD_SSM = 3;
 const summon_shadow_monster_2da = ["SMONSTE", "DSMONST", "SHADES"];
 const EAM_SOURCEALLY = 0; // Interface.h:197
+const EAM_ENEMY = 2; // Interface.h:199
+const EAM_ALLY = 3; // Interface.h:200
 
 /** fx_animate_dead (IWDOpcodes.cpp:587–613). */
 function fx_animate_dead(owner, target, fx, ctx) {
@@ -1370,6 +1372,22 @@ function fx_jackalwere_gaze(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_summon_ally (IWDOpcodes.cpp) — summon the resource creature as an ally.
+ * Unverified, mechanically translated. */
+function fx_summon_ally(owner, target, fx, ctx) {
+	const newfx = ctx.createUnsummonEffect(fx);
+	ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, fx.Pos, EAM_ALLY, 0, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_summon_enemy (IWDOpcodes.cpp) — summon the resource creature as an enemy.
+ * Unverified, mechanically translated. */
+function fx_summon_enemy(owner, target, fx, ctx) {
+	const newfx = ctx.createUnsummonEffect(fx);
+	ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, fx.Pos, EAM_ENEMY, 0, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1479,5 +1497,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("EntropyShield", wrap(fx_entropy_shield), 0, 0x421),
 		makeEffectDesc("BeholderDispelMagic", wrap(fx_beholder_dispel_magic), 0, 0x125),
 		makeEffectDesc("JackalWereGaze", wrap(fx_jackalwere_gaze), 0, 0x127),
+		makeEffectDesc("SummonAlly", wrap(fx_summon_ally), 0, 0x42d),
+		makeEffectDesc("SummonEnemy", wrap(fx_summon_enemy), 0, 0x42e),
 	];
 }

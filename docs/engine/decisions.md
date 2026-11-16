@@ -1093,3 +1093,16 @@ umberhulk-gaze area-iteration pattern: cease on dead/petrified/frozen, then cast
 spell on every other actor within personal distance 300. Added a ctx.applySpell seam.
 Sanity-checked resource defaulting/keep-explicit, the near-only targeting, and the
 dead-target no-cast branch. Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 886: IWD2 Summon Ally / Summon Enemy
+
+Ported fx_summon_ally / fx_summon_enemy (summon the resource creature as an ally /
+enemy via createUnsummonEffect + summonCreature), registered SummonAlly/SummonEnemy
+(0x42d/0x42e); added the EAM_ALLY(3)/EAM_ENEMY(2) constants. Sanity-checked the summon
+mode, resource/areahit pass-through, count 0, and the unsummon-effect wiring. Unverified.
+
+Census correction: ACVsDamageTypeModifierIWD2 was ALREADY ported as ACvsDamageType
+(opcode 0) — a name-variant duplicate was caught at load and removed. The IWD2
+name-diff tail keeps surfacing already-ported handlers under different names; the
+genuine remaining gaps are the complex summons/control/shroud/turn-undead/cleave/
+restoration effects. Totals: unit 3171/3240/0.
