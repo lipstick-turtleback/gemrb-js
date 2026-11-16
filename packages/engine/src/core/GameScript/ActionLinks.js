@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 77% (partial) / 91% (partial)
+// Readiness: 78% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,7 +21,14 @@ import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } fr
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { ASI, CREItem, EQUIP, SLOT_ONLYINVENTORY } from "../Inventory.js";
+import {
+	ASI,
+	CREItem,
+	EQUIP,
+	IE_INV_ITEM,
+	SLOT_AUTOEQUIP,
+	SLOT_ONLYINVENTORY,
+} from "../Inventory.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -4034,6 +4041,68 @@ export const actionLinksBatch = [
 				// reequip original item; on failure it is dropped (GC)
 				actor.inventory.addSlotItem(tmp, slot);
 			}
+		},
+		0,
+	],
+	// DropInventory (Actions.cpp:4543–4551) — unverified, mechanically translated:
+	[
+		"dropinventory",
+		(sender) => {
+			const scr = asActor(sender);
+			if (scr) scr.dropItem("", 0);
+		},
+		0,
+	],
+	// EquipItem (Actions.cpp:4466–4510) — iwd2 EquipUnEquip flag; unverified, mechanically translated:
+	[
+		"equipitem",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const slot = actor.inventory.findItem(action.resref0Parameter, IE_INV_ITEM.UNDROPPABLE);
+			if (slot < 0) return;
+			const zeroEquips = !runtime.hasFeature(GFFlags.RULES_3ED);
+			const slot2 =
+				action.int0Parameter === (zeroEquips ? 1 : 0) ? SLOT_ONLYINVENTORY : SLOT_AUTOEQUIP;
+			const si = actor.inventory.removeItem(slot);
+			if (!si) {
+				actor.reinitQuickSlots();
+				return;
+			}
+			// try the same slot first if it would be eligible
+			if (slot2 === SLOT_AUTOEQUIP && actor.inventory.addSlotItem(si, slot) !== ASI.FAILED) {
+				actor.reinitQuickSlots();
+				return;
+			}
+			if (actor.inventory.addSlotItem(si, slot2) === ASI.FAILED) {
+				const map = sender.getCurrentArea();
+				if (map) map.addItemToLocation(sender.Pos, si); // drop at feet, don't destroy
+			}
+			actor.reinitQuickSlots();
+		},
+		0,
+	],
+	// DropItem (Actions.cpp:4512–4541) — unverified, mechanically translated:
+	[
+		"dropitem",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const point = action.pointParameter.x === -1 ? sender.Pos : action.pointParameter;
+			if (personalDistance(point, sender) > 10) {
+				moveNearerToPoint(sender, point, 10, 0 /* MNT.None */, runtime);
+				return;
+			}
+			const map = sender.getCurrentArea();
+			if (action.resref0Parameter) {
+				scr.inventory.dropItemAtLocation(action.resref0Parameter, 0, map, point);
+			} else {
+				scr.inventory.dropItemAtLocation(action.int0Parameter, 0, map, point);
+			}
+			sender.releaseCurrentAction();
 		},
 		0,
 	],

@@ -2418,3 +2418,12 @@ Transcribed +2 unchecked handlers: RunToSavedLocation (IE_SAVED* with HomeLocati
 walkTo IF_RUNNING + clearPath fallback), FillSlot (removeItem + tryEquipAll + reequip original
 via addSlotItem, SLOT_ONLYINVENTORY when occupied). Occurrence-count dup check + prefix audit
 clean. Actions.cpp portPercent 76→77 (~346/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 774: transcription push — item drop/equip family (+3)
+
+Transcribed +3 unchecked handlers: DropInventory (actor.dropItem), EquipItem (findItem
+IE_INV_ITEM.UNDROPPABLE, iwd2 zeroEquips flag → SLOT_ONLYINVENTORY/SLOT_AUTOEQUIP, same-slot
+retry, addItemToLocation drop-at-feet fallback, reinitQuickSlots), DropItem ([-1.-1]→sender.Pos,
+personalDistance>10 → moveNearerToPoint, dropItemAtLocation by resref or slot). Occurrence-count
+dup check + prefix audit clean. Actions.cpp portPercent 77→78 (~349/511). Full suite (3195) +
+real-data + lint + web green.
