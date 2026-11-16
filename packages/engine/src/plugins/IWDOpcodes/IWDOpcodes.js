@@ -1534,6 +1534,22 @@ function fx_summon_creature2(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_restoration (IWDOpcodes.cpp) — IWD2 Restoration: strip the diseased states and
+ * detrimental ability-score modifiers. Unverified, mechanically translated. */
+function fx_restoration(_owner, target, _fx, ctx) {
+	const disease = ctx.resolveEffect("State:Diseased");
+	for (const p of [4, 5, 6, 7, 8, 9, 13, 14, 15]) {
+		target.fxqueue.removeAllEffectsWithParam(disease, p);
+	}
+	target.fxqueue.removeAllDetrimentalEffects("StrengthModifier", target.getBase(IE.IE_STR));
+	target.fxqueue.removeAllDetrimentalEffects("IntelligenceModifier", target.getBase(IE.IE_INT));
+	target.fxqueue.removeAllDetrimentalEffects("WisdomModifier", target.getBase(IE.IE_WIS));
+	target.fxqueue.removeAllDetrimentalEffects("ConstitutionModifier", target.getBase(IE.IE_CON));
+	target.fxqueue.removeAllDetrimentalEffects("DexterityModifier", target.getBase(IE.IE_DEX));
+	target.fxqueue.removeAllDetrimentalEffects("CharismaModifier", target.getBase(IE.IE_CHR));
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1649,5 +1665,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("VisualEffectIWD2", wrap(fx_visual_effect_iwd2), 0, 0x413),
 		makeEffectDesc("PersistentUseEffectList", wrap(fx_persistent_use_effect_list), 0, 0x434),
 		makeEffectDesc("SummonCreature2", wrap(fx_summon_creature2), 0, 0x103),
+		makeEffectDesc("Restoration", wrap(fx_restoration), 0, 0x447),
 	];
 }

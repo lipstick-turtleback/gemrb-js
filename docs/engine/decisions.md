@@ -1143,3 +1143,12 @@ target's position), registered SummonCreature2 (0x103). Added the EAM_SOURCEENEM
 EAM_DEFAULT(5) constants, the eamods table, and the FX_TARGET import. Sanity-checked
 the count loop, the eamod modes, at-source/preset/target positioning, and the
 no-target/no-area branches. Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 890: IWD2 Restoration
+
+Ported fx_restoration (strip the diseased states — removeAllEffectsWithParam on the
+State:Diseased opcode for Parameter2 in {4,5,6,7,8,9,13,14,15} — and the detrimental
+strength/intelligence/wisdom/constitution/dexterity/charisma modifiers via
+removeAllDetrimentalEffects at each base score), registered Restoration (0x447).
+Sanity-checked the disease param set/opcode and the six detrimental refs with their
+base-score thresholds. Unverified. Totals: unit 3171/3240/0.
