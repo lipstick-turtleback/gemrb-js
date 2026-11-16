@@ -1330,6 +1330,46 @@ function fx_entropy_shield(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_beholder_dispel_magic (IWDOpcodes.cpp) — beholder dispel gaze: cast the
+ * dispel spell on nearby actors. Unverified, mechanically translated. */
+function fx_beholder_dispel_magic(owner, target, fx, ctx) {
+	if (!fx.Resource) fx.Resource = "SPIN164";
+	// if the target is dead, this effect ceases to exist
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (target === victim) continue;
+		if (personalDistance(target, victim) < 300) {
+			ctx.applySpell(fx.Resource, victim, owner, fx.Power);
+		}
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_jackalwere_gaze (IWDOpcodes.cpp) — jackalwere gaze: cast the spell on nearby
+ * actors. Unverified, mechanically translated. */
+function fx_jackalwere_gaze(owner, target, fx, ctx) {
+	if (!fx.Resource) fx.Resource = "SPIN179";
+	// if the target is dead, this effect ceases to exist
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (target === victim) continue;
+		if (personalDistance(target, victim) < 300) {
+			ctx.applySpell(fx.Resource, victim, owner, fx.Power);
+		}
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1350,6 +1390,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		useAsLibrary: () => false,
 		displayConstantStringNameString: () => {},
 		getListFrom2DA: () => [],
+		applySpell: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -1436,5 +1477,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ExecutionerEyes", wrap(fx_executioner_eyes), 0, 0x427),
 		makeEffectDesc("AlicornLance", wrap(fx_alicorn_lance), 0, 0x448),
 		makeEffectDesc("EntropyShield", wrap(fx_entropy_shield), 0, 0x421),
+		makeEffectDesc("BeholderDispelMagic", wrap(fx_beholder_dispel_magic), 0, 0x125),
+		makeEffectDesc("JackalWereGaze", wrap(fx_jackalwere_gaze), 0, 0x127),
 	];
 }

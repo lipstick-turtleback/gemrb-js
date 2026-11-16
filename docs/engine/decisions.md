@@ -1083,3 +1083,13 @@ resource to ENTROPY), registered AlicornLance/EntropyShield (0x448/0x421). Added
 ctx.getListFrom2DA seam (default empty). Sanity-checked the AC bonus, the immunity list
 propagation, and the already-set branches for both. Unverified. Totals: unit
 3171/3240/0.
+
+## 2026-11-16 — round 885: IWD2 Beholder Dispel / Jackalwere Gaze
+
+Ported the gaze attacks fx_beholder_dispel_magic (default SPIN164, returns
+NOT_APPLIED) and fx_jackalwere_gaze (default SPIN179, returns APPLIED), registered
+BeholderDispelMagic/JackalWereGaze (0x125/0x127). Both reuse the already-ported
+umberhulk-gaze area-iteration pattern: cease on dead/petrified/frozen, then cast the
+spell on every other actor within personal distance 300. Added a ctx.applySpell seam.
+Sanity-checked resource defaulting/keep-explicit, the near-only targeting, and the
+dead-target no-cast branch. Unverified. Totals: unit 3171/3240/0.
