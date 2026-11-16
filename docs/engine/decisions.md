@@ -3080,3 +3080,13 @@ setDisarmingTrap(globalID)); setOrientationFromPoints(Pos, p, false); within max
 tryDisarm when flagged, else moveNearerTo(p, maxDist, MNT.None) and return; setWait(1) +
 releaseCurrentAction. Reuses the PickLock approach pattern. Registration audit clean. Coverage
 617/628 = 98%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 840: transcription push — GenerateMaze/CreateVisualEffectObjectSticky (+2); 99%
+
+Transcribed +2 unchecked handlers: GenerateMaze/generatemodronmaze (Actions.cpp:5894–5897) —
+setEventFlag(EF_CREATEMAZE=1024, dug Interface.h:164); CreateVisualEffectObjectSticky/
+stickysinisterpoof (1972–1983) — ST_ACTOR → sticky VVC via getScriptedAnimation + duration/playOnce
+
+- addVVCell (no setPos, follows the actor, matching the Actor overload GSUtils.cpp:952), else
+  createVisualEffectCorePoint at tar.Pos. Real-data flake cleared on re-run. Registration audit clean.
+  Coverage 619/628 = 99%. Full suite (3195) + real-data + lint + web green.

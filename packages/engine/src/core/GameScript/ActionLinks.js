@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 98% (partial) / 91% (partial)
+// Readiness: 99% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7921,5 +7921,43 @@ export const actionLinksBatch = [
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
+	],
+	// GenerateMaze (Actions.cpp:5894–5897) — unverified, mechanically translated:
+	[
+		"generatemodronmaze",
+		(sender, action, runtime) => {
+			runtime.setEventFlag?.(1024 /* EF_CREATEMAZE */);
+		},
+		0,
+	],
+	// CreateVisualEffectObjectSticky (Actions.cpp:1972–1983) — unverified, mechanically translated:
+	[
+		"stickysinisterpoof",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			if (tar.Type === ST_ACTOR) {
+				// sticky: attach the VVC to the actor (no fixed position)
+				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+				const vvc = gameData?.getScriptedAnimation(action.resref0Parameter, false);
+				if (!vvc) return;
+				if (action.int0Parameter > 1) {
+					const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
+					vvc.setDefaultDuration?.(vvc.getSequenceDuration?.(ticks * action.int0Parameter));
+				} else {
+					vvc.playOnce?.();
+				}
+				tar.addVVCell?.(vvc);
+			} else {
+				createVisualEffectCorePoint(
+					tar,
+					tar.Pos,
+					action.resref0Parameter,
+					action.int0Parameter,
+					runtime,
+				);
+			}
+		},
+		0,
 	],
 ];
