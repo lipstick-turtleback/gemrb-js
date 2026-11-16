@@ -2908,3 +2908,12 @@ movetoobjectoffset → movetoobject (AF_BLOCKING|AF_ALIVE), movetosavedlocationn
 (AF_MERGESTRINGS|AF_BLOCKING), vequip → setarmourlevel. Added AF_MERGESTRINGS to the ScriptFlags
 import. Registration audit + prefix audit clean. Coverage 527/628 = 84%. Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-16 — round 825: transcription push — SetWorldmap/StorePartyLocation/RestorePartyLocation (+3)
+
+Transcribed +3 unchecked handlers: SetWorldmap (Actions.cpp:7857–7860) — updateWorldMap seam;
+StorePartyLocation (1525–1536) — per getPC, getSavedLocationEntry(i).x/y/area = act.Pos/AreaName;
+RestorePartyLocation (1538–1558) — per getPC, reuse the last valid saved location when the actor
+joined after the save (getSavedLocationCount <= i), moveBetweenAreasCore(game, act, area, pos, -1,
+true), then clearSavedLocations. Registration audit + prefix audit clean. Coverage 530/628 = 84%.
+Full suite (3195) + real-data + lint + web green.

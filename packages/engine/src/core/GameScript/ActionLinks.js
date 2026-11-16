@@ -7028,4 +7028,52 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS | AF_BLOCKING,
 	],
 	["vequip", (s, a, r) => lookupActionHandler("setarmourlevel")?.(s, a, r), 0],
+	// SetWorldmap (Actions.cpp:7857–7860) — unverified, mechanically translated:
+	[
+		"setworldmap",
+		(sender, action, runtime) => {
+			runtime.updateWorldMap?.(action.resref0Parameter);
+		},
+		0,
+	],
+	// StorePartyLocation (Actions.cpp:1525–1536) — unverified, mechanically translated:
+	[
+		"storepartylocations",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			for (let i = 0; i < game.getPartySize(false); i++) {
+				const act = game.getPC(i, false);
+				const gle = game.getSavedLocationEntry(i);
+				if (act && gle) {
+					gle.x = act.Pos.x;
+					gle.y = act.Pos.y;
+					gle.area = act.AreaName;
+				}
+			}
+		},
+		0,
+	],
+	// RestorePartyLocation (Actions.cpp:1538–1558) — unverified, mechanically translated:
+	[
+		"restorepartylocations",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			for (let i = 0; i < game.getPartySize(false); i++) {
+				const act = game.getPC(i, false);
+				if (act) {
+					let gle;
+					if (game.getSavedLocationCount() <= i) {
+						// no location: actor joined after the save; reuse the last valid location
+						gle = game.getSavedLocationEntry(game.getSavedLocationCount() - 1);
+					} else {
+						gle = game.getSavedLocationEntry(i);
+					}
+					if (gle) moveBetweenAreasCore(game, act, gle.area, { x: gle.x, y: gle.y }, -1, true);
+				}
+			}
+			// presumably this is correct
+			game.clearSavedLocations();
+		},
+		0,
+	],
 ];
