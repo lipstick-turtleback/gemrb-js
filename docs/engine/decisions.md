@@ -418,3 +418,18 @@ click takes priority over select/move: a **door toggles open/closed** (openPolyg
   Door::SetDoorOpen state machine (specs/doors.md: triggers, searchmap repaint, unlock/pick) and
   the door tile-art open/close repaint (specs/doors.md §14 secondary-over-floor blit) are the
   next wiring steps. Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).
+
+## 2026-11-16 — doors really open/close: tile-art repaint + searchmap collision
+
+Doors now both LOOK and BEHAVE open/closed. **Tile-art** (specs/doors.md §14): each ARE door
+is matched to its WED doorArt by short name; the secondary (alternate-state) tile cells are
+pre-rendered to a per-door offscreen canvas and blitted over the baked floor in drawWorld iff
+`isOpen !== art.closed` — the documented GemRB law (floor bakes one state, secondary shows the
+other). **Collision** (Door.cpp:57–63 ImpedeBlocks): on load and on every toggle, repaintDoor
+clears the door bits (`& ~(DOOR_OPAQUE|DOOR_IMPASSABLE)`) on both open/closed impeded cell sets,
+then stamps DOOR_IMPASSABLE on the active state's cells via tileProps.paintSearchMap. Verified
+in headless Chromium: a still-closed door's impeded cell reads flags=33 (PASSABLE|DOOR_IMPASSABLE
+→ blocks pathfinding), clicking it open clears to flags=1 (passable), and the door art canvas
+renders. So the party can now walk through opened doors and is blocked by closed ones. The
+full Door::SetDoorOpen trigger/unlock/pick limbs remain a later engine-wiring step.
+Totals: unit 3152/3224/0 (3224 with GRB_TEST_DATA).

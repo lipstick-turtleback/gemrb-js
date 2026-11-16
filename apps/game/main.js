@@ -4,7 +4,14 @@
 // step — for now actors are marked at their ARE positions over the area floor.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { avatarStance, composeAreaView, parseBam, stanceAnimRef, TYPE_BY_EXT } from "@grb/core";
+import {
+	avatarStance,
+	composeAreaView,
+	PATH_MAP_FLAGS,
+	parseBam,
+	stanceAnimRef,
+	TYPE_BY_EXT,
+} from "@grb/core";
 import { bootEngine, IE } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
@@ -283,6 +290,52 @@ async function boot(filesystem, label) {
 		}) ?? null;
 	let hoveredObj = null;
 
+	// Door tile-art (specs/doors.md §14): the floor bakes one state; blit the door's
+	// secondary cells over it iff `isOpen !== art.closed`. Pre-render each door's cells.
+	const doorArtByName = new Map((area.doorArt ?? []).map((d) => [d.name, d]));
+	for (const o of interactives) {
+		if (o.kind !== "door") continue;
+		const art = doorArtByName.get((o.d.shortName ?? "").toUpperCase());
+		o.art = art;
+		const cells = (art?.cells ?? []).filter((c) => c.secondary);
+		if (!cells.length) continue;
+		const minX = Math.min(...cells.map((c) => c.x));
+		const minY = Math.min(...cells.map((c) => c.y));
+		const maxX = Math.max(...cells.map((c) => c.x));
+		const maxY = Math.max(...cells.map((c) => c.y));
+		const cv = document.createElement("canvas");
+		cv.width = (maxX - minX + 1) * 64;
+		cv.height = (maxY - minY + 1) * 64;
+		const cctx = cv.getContext("2d");
+		for (const c of cells) {
+			const rgba = new Uint8ClampedArray(
+				c.secondary.buffer,
+				c.secondary.byteOffset,
+				c.secondary.length,
+			);
+			cctx.putImageData(new ImageData(rgba, 64, 64), (c.x - minX) * 64, (c.y - minY) * 64);
+		}
+		o.artCanvas = cv;
+		o.artX = minX * 64;
+		o.artY = minY * 64;
+	}
+
+	// Door searchmap collision (Door.cpp ImpedeBlocks): closed doors stamp DOOR_IMPASSABLE
+	// on their impeded cells; opening clears them so the party can pathfind through.
+	const NOTDOOR = ~(PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE);
+	const repaintDoor = (o) => {
+		const tp = map.tileProps;
+		if (!tp) return;
+		for (const pts of [o.d.closedImpeded, o.d.openImpeded]) {
+			for (const p of pts ?? []) tp.paintSearchMap(p, tp.querySearchMap(p) & NOTDOOR);
+		}
+		const active = doorOpen.get(o.idx) ? o.d.openImpeded : o.d.closedImpeded;
+		for (const p of active ?? []) {
+			tp.paintSearchMap(p, (tp.querySearchMap(p) & NOTDOOR) | PATH_MAP_FLAGS.DOOR_IMPASSABLE);
+		}
+	};
+	for (const o of interactives) if (o.kind === "door") repaintDoor(o);
+
 	const sprites = await prefetchActorFrames(eng, map);
 
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
@@ -354,6 +407,12 @@ async function boot(filesystem, label) {
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(floorCanvas, view.x, view.y, sw, sh, 0, 0, canvas.width, canvas.height);
 		ctx.setTransform(view.zoom, 0, 0, view.zoom, -view.x * view.zoom, -view.y * view.zoom);
+		// Door tile-art: blit the alternate-state cells over the baked floor (isOpen !== closed).
+		for (const o of interactives) {
+			if (o.kind === "door" && o.artCanvas && doorOpen.get(o.idx) !== o.art.closed) {
+				ctx.drawImage(o.artCanvas, o.artX, o.artY);
+			}
+		}
 		// Door outlines (subtle) + hovered-object highlight (GemRB reveals these on hover).
 		for (const o of interactives) {
 			const hovered = o === hoveredObj;
@@ -438,6 +497,7 @@ async function boot(filesystem, label) {
 		if (obj) {
 			if (obj.kind === "door") {
 				doorOpen.set(obj.idx, !doorOpen.get(obj.idx));
+				repaintDoor(obj);
 				setStatus(`${obj.name}: ${doorOpen.get(obj.idx) ? "opened" : "closed"}`);
 			} else if (obj.kind === "container") {
 				setStatus(`${obj.name} — container (${obj.e.itemCount ?? 0} items)`);
