@@ -187,21 +187,61 @@ async function boot(filesystem, label) {
 
 	const sprites = await prefetchActorFrames(eng, map);
 
-	// Click-to-select + click-to-move (demo control until a real party/GAM loads): click a
-	// creature to select it — it becomes the controllable "party member" so the movement
-	// loop (Map.updateScripts requires one) runs — then click the floor to walk it there.
-	let selected = null;
-	const select = (actor) => {
-		if (selected) {
-			selected.InParty = false;
-			selected.Selected = false;
+	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
+	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
+	// "party members" (Map.updateScripts requires one) and click-floor walks the whole group.
+	const selected = new Set();
+	const setSelection = (actors) => {
+		for (const a of selected) {
+			a.InParty = false;
+			a.Selected = false;
 		}
-		selected = actor;
-		if (selected) {
-			selected.InParty = true;
-			selected.Selected = true;
+		selected.clear();
+		for (const a of actors) {
+			a.InParty = true;
+			a.Selected = true;
+			selected.add(a);
 		}
 	};
+	const toggleSelection = (actor) => {
+		if (selected.has(actor)) {
+			selected.delete(actor);
+			actor.InParty = false;
+			actor.Selected = false;
+		} else {
+			selected.add(actor);
+			actor.InParty = true;
+			actor.Selected = true;
+		}
+	};
+	const actorAt = (x, y) => {
+		let nearest = null;
+		let best = 32 * 32;
+		for (const a of map.actors) {
+			const dx = a.Pos.x - x;
+			const dy = a.Pos.y - y;
+			const d2 = dx * dx + dy * dy;
+			if (d2 < best) {
+				best = d2;
+				nearest = a;
+			}
+		}
+		return nearest;
+	};
+	// Walk the group to the target, spread on a ring so they don't all stack on one cell.
+	const moveSelected = (target) => {
+		const arr = [...selected];
+		arr.forEach((a, i) => {
+			const angle = (i / Math.max(1, arr.length)) * Math.PI * 2;
+			const r = arr.length > 1 ? 34 : 0;
+			a.walkTo({
+				x: Math.round(target.x + Math.cos(angle) * r),
+				y: Math.round(target.y + Math.sin(angle) * r),
+			});
+		});
+	};
+	let boxDrag = null; // world-coord rect while left-dragging a selection box
+	let suppressClick = false;
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	const drawWorld = () => {
@@ -234,20 +274,31 @@ async function boot(filesystem, label) {
 				ctx.fill();
 			}
 		}
-		if (selected?.Pos) {
-			ctx.strokeStyle = "#40ff40";
-			ctx.lineWidth = 2 / view.zoom;
+		ctx.strokeStyle = "#40ff40";
+		ctx.lineWidth = 2 / view.zoom;
+		for (const a of selected) {
+			if (!a.Pos) continue;
 			ctx.beginPath();
-			ctx.ellipse(selected.Pos.x, selected.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
+			ctx.ellipse(a.Pos.x, a.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
 			ctx.stroke();
 		}
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		if (boxDrag) {
+			ctx.strokeStyle = "#40ff40";
+			ctx.lineWidth = 1;
+			ctx.strokeRect(
+				(boxDrag.x0 - view.x) * view.zoom,
+				(boxDrag.y0 - view.y) * view.zoom,
+				(boxDrag.x1 - boxDrag.x0) * view.zoom,
+				(boxDrag.y1 - boxDrag.y0) * view.zoom,
+			);
+		}
 	};
 	drawWorld();
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · start (${startPos.x},${startPos.y}) · click a creature, then the floor · wheel zoom / right-drag pan`,
+		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click/shift-click/box-drag to select, click floor to move · wheel zoom / right-drag pan`,
 	);
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
@@ -260,20 +311,18 @@ async function boot(filesystem, label) {
 	};
 
 	canvas.addEventListener("click", (ev) => {
-		const { x, y } = toWorld(ev);
-		let nearest = null;
-		let best = 32 * 32;
-		for (const a of map.actors) {
-			const dx = a.Pos.x - x;
-			const dy = a.Pos.y - y;
-			const d2 = dx * dx + dy * dy;
-			if (d2 < best) {
-				best = d2;
-				nearest = a;
-			}
+		if (suppressClick) {
+			suppressClick = false;
+			return;
 		}
-		if (nearest) select(nearest);
-		else if (selected) selected.walkTo({ x: Math.round(x), y: Math.round(y) });
+		const { x, y } = toWorld(ev);
+		const nearest = actorAt(x, y);
+		if (nearest) {
+			if (ev.shiftKey) toggleSelection(nearest);
+			else setSelection([nearest]);
+		} else if (selected.size) {
+			moveSelected({ x, y });
+		}
 	});
 
 	// Wheel zoom centered on the cursor (keep the world point under the pointer fixed).
@@ -293,20 +342,54 @@ async function boot(filesystem, label) {
 		{ passive: false },
 	);
 
-	// Right-drag pan + arrow-key scroll (GemRB edge/keyboard scrolling), clamped to the map.
+	// Right-drag pan, left-drag box-select, arrow-key scroll; clamped to the map bounds.
 	let panning = null;
+	let leftDown = null;
 	canvas.addEventListener("mousedown", (ev) => {
 		if (ev.button === 2) panning = { x: ev.clientX, y: ev.clientY };
+		else if (ev.button === 0) leftDown = { x: ev.clientX, y: ev.clientY };
 	});
 	window.addEventListener("mousemove", (ev) => {
-		if (!panning) return;
-		view.x -= (ev.clientX - panning.x) / view.zoom;
-		view.y -= (ev.clientY - panning.y) / view.zoom;
-		panning = { x: ev.clientX, y: ev.clientY };
-		clampView();
+		if (panning) {
+			view.x -= (ev.clientX - panning.x) / view.zoom;
+			view.y -= (ev.clientY - panning.y) / view.zoom;
+			panning = { x: ev.clientX, y: ev.clientY };
+			clampView();
+			return;
+		}
+		if (leftDown) {
+			const dx = ev.clientX - leftDown.x;
+			const dy = ev.clientY - leftDown.y;
+			if (boxDrag || dx * dx + dy * dy > 36) {
+				const a = toWorld({ clientX: leftDown.x, clientY: leftDown.y });
+				const b = toWorld(ev);
+				boxDrag = {
+					x0: Math.min(a.x, b.x),
+					y0: Math.min(a.y, b.y),
+					x1: Math.max(a.x, b.x),
+					y1: Math.max(a.y, b.y),
+				};
+			}
+		}
 	});
-	window.addEventListener("mouseup", () => {
-		panning = null;
+	window.addEventListener("mouseup", (ev) => {
+		if (ev.button === 2) panning = null;
+		if (ev.button === 0) {
+			if (boxDrag) {
+				const inBox = map.actors.filter(
+					(a) =>
+						a.Pos &&
+						a.Pos.x >= boxDrag.x0 &&
+						a.Pos.x <= boxDrag.x1 &&
+						a.Pos.y >= boxDrag.y0 &&
+						a.Pos.y <= boxDrag.y1,
+				);
+				setSelection(inBox);
+				boxDrag = null;
+				suppressClick = true;
+			}
+			leftDown = null;
+		}
 	});
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 	window.addEventListener("keydown", (ev) => {

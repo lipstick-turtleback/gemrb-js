@@ -367,3 +367,18 @@ right-drag/arrow pan, clamped to map bounds. Frame cleanup: full-viewport clear 
 1280×851 (not the 4928×3584 map), camera (3026,2452.5) centered on (3666,2878), zoom 1→1.1
 on wheel, golem walks. Test totals drop 3249→3223 (archived apps/web tests leave the suite).
 Totals: unit 3152/3223/0 (3223 with GRB_TEST_DATA).
+
+## 2026-11-16 — party control: multi-select + group movement
+
+Extended the host from single-creature control to group control (the RTS party feel, a step
+toward a real party): `selected` is now a Set — click selects, **shift-click** toggles/adds,
+**left-drag box-select** picks every creature in the rect (drawn live in screen space), and
+click-floor walks the whole group, spread on a ring so they don't stack on one cell. All
+selected creatures are flagged InParty/Selected (the demo stand-in for party membership until
+GAM/char-gen loads); selection circles draw for each. Left-drag is distinguished from a click
+by a 6px threshold + a suppressClick flag so a box-drag doesn't also issue a move. Verified in
+headless Chromium: shift-click selects 2 (InParty count 2), click-floor moves both (golem +
+wolf each reach their spread destination). Note: the demo has no GAM/CHR party (empty
+characters/, no saves) and its CREs are monsters/NPCs, so a real PC party still needs the
+char-gen/GAM path — group control of area creatures is the interim playable model.
+Totals: unit 3152/3223/0 (3223 with GRB_TEST_DATA).
