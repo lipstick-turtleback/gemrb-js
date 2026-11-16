@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 81% (partial) / 91% (partial)
+// Readiness: 83% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,6 +17,7 @@ import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { DS } from "../../includes/defsounds.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
@@ -1185,6 +1186,25 @@ function playSequenceCore(sender, action, value, runtime) {
 	else if (v === IE_ANI.EMERGE) v = IE_ANI.AWAKE;
 	// plays out the sequence once and stops; does not reset the stance back
 	actor.setStance(v);
+}
+
+/** AmbientActivateCore (GSUtils.cpp:2130–2152) — unverified, mechanically translated: */
+function ambientActivateCore(sender, action, flag, runtime) {
+	const map = sender.getCurrentArea();
+	let anim = map?.getAnimation(action.variable0);
+	if (!anim) anim = map?.getAnimation(action.objects[1]?.objectNameVar);
+	if (!anim) {
+		// iwd2 expects this behaviour in ar6001 by (de)activating sound_portal
+		const ambientmgr = runtime.ambientManager;
+		if (flag) ambientmgr?.activate(action.objects[1]?.objectName);
+		else ambientmgr?.deactivate(action.objects[1]?.objectName);
+		return;
+	}
+	const op = flag ? BitOp.OR : BitOp.NAND;
+	anim.flags = setBits(anim.flags, AreaAnimationFlags.Active, op);
+	for (let i = 0; i < anim.animation.length; ++i) {
+		anim.animation[i].flags = setBits(anim.animation[i].flags, AnimationFlags.Active, op);
+	}
 }
 
 export const actionLinksBatch = [
@@ -6932,4 +6952,63 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// AmbientActivate (Actions.cpp:2068–2071) — unverified, mechanically translated:
+	[
+		"ambientactivate",
+		(sender, action, runtime) => {
+			ambientActivateCore(sender, action, action.int0Parameter, runtime);
+		},
+		0,
+	],
+	// SetApparentName (Actions.cpp:3993–4001) — unverified, mechanically translated:
+	[
+		"setapparentname",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			target.setName(action.int0Parameter, 1);
+		},
+		0,
+	],
+	// SetRegularName (Actions.cpp:4003–4011) — unverified, mechanically translated:
+	[
+		"setregularname",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			target.setName(action.int0Parameter, 2);
+		},
+		0,
+	],
+	// SetToken2DA (Actions.cpp:7665–7681) — GemRB specific; unverified, mechanically translated:
+	[
+		"settoken2da",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const tm = gameData?.loadTable(action.resref0Parameter);
+			if (!tm) return;
+			const count = tm.getRowCount();
+			for (let i = 0; i < count; i++) {
+				// roll a random number between 0 and column #
+				const j = runtime.rand?.(0, tm.getColumnCount(i) - 1) ?? 0;
+				const tokenname = tm.getRowName(i);
+				runtime.tokenDictionary[tokenname] =
+					runtime.getString?.(tm.queryField(i, j)) ?? tm.queryField(i, j);
+			}
+		},
+		0,
+	],
+	// Synonyms from the actionnames table (GameScript.cpp); unverified, mechanically translated:
+	["setname", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
+	["setapparentnamestrref", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
+	["setregularnamestrref", (s, a, r) => lookupActionHandler("setregularname")?.(s, a, r), 0],
+	["setcorpseenabled", (s, a, r) => lookupActionHandler("ambientactivate")?.(s, a, r), 0],
+	["fadefromblack", (s, a, r) => lookupActionHandler("fadefromcolor")?.(s, a, r), 0],
+	["fadetoblack", (s, a, r) => lookupActionHandler("fadetocolor")?.(s, a, r), 0],
+	["resetfogofwar", (s, a, r) => lookupActionHandler("undoexplore")?.(s, a, r), 0],
+	["setanimstate", (s, a, r) => lookupActionHandler("playsequence")?.(s, a, r), AF_ALIVE],
+	["setsequence", (s, a, r) => lookupActionHandler("playsequence")?.(s, a, r), 0],
+	["setdialog", (s, a, r) => lookupActionHandler("setdialogue")?.(s, a, r), 0],
+	["setdialogrange", (s, a, r) => lookupActionHandler("setdialoguerange")?.(s, a, r), 0],
+	["setnowaitx", () => {}, 0], // a stub in ees too
 ];

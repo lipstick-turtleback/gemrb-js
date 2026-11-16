@@ -2885,3 +2885,17 @@ getKeyAsString kept as runtime seams because DataFileMgr is still a seam stub. T
 family (SetRestEncounterProbabilityDay/Night, SetRestEncounterChance, SetEncounterProbability) was
 already registered. Occurrence-count dup check + prefix audit clean. Coverage 506/628 = 81%.
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 823: transcription push — AmbientActivate/name/token setters + 12 synonyms (+16)
+
+Transcribed the AmbientActivateCore helper (GSUtils.cpp:2130–2152: getAnimation by variable0 then
+objects[1].objectNameVar, else ambient-manager activate/deactivate; setBits Active on the anim +
+each sub-animation) and +4 unchecked handlers: AmbientActivate, SetApparentName (setName type 1),
+SetRegularName (type 2), SetToken2DA (loadTable, random column per row, tokenDictionary =
+StringFromTLK). Then +12 actionnames-table synonyms wired via lookupActionHandler: setname /
+setapparentnamestrref → setapparentname, setregularnamestrref → setregularname, setcorpseenabled →
+ambientactivate, fadefromblack/fadetoblack → fadefromcolor/fadetocolor, resetfogofwar → undoexplore,
+setanimstate (AF_ALIVE) / setsequence → playsequence, setdialog/setdialogrange →
+setdialogue/setdialoguerange, setnowaitx → no-op stub. Added AnimationFlags import. Occurrence-count
+registration audit + prefix audit clean (lookup references are not registrations). Coverage
+520/628 = 83%. Full suite (3195) + real-data + lint + web green.
