@@ -175,6 +175,22 @@ export function RAND(min = 0, max = 0x7ffffffe) {
 	return getInstance().rand(min, max);
 }
 
+/**
+ * Roll (Interface.cpp:2250–2265) — dice/size guards, the >100-dice shortcut,
+ * then sum of RAND(1,size). Unverified, mechanically translated.
+ */
+export function roll(dice, size, add) {
+	if (dice < 1) return add;
+	if (size < 1) return add;
+	if (dice > 100) return add + Math.trunc((dice * size) / 2);
+	// C++ accumulates into its by-value `add` param; a local keeps that law.
+	let total = add;
+	for (let i = 0; i < dice; i++) {
+		total += RAND(1, size);
+	}
+	return total;
+}
+
 /** RandomPoint (RNG.h:88–94) — x draw first, then y (order matters). */
 export function RandomPoint(xmin = 0, xmax = 0x7ffffffe, ymin = 0, ymax = 0x7ffffffe) {
 	const x = RAND(xmin, xmax);

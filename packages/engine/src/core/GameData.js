@@ -23,9 +23,10 @@ import { IE } from "../includes/ie_stats.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
-import { GFFlags } from "./globals.js";
-import { isStar } from "./ie_types.js";
+import { GFFlags, strtounsigned } from "./globals.js";
+import { ieStrRef, isStar } from "./ie_types.js";
 import { Color, ColorRed } from "./RGBAColor.js";
+import { RAND, roll } from "./RNG.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { Table } from "./Table.js";
 
@@ -106,6 +107,56 @@ function translateStat(raw) {
 	return typeof v === "number" ? v : 0;
 }
 
+/**
+ * UpgradeRandomItem (Interface.cpp:3359–3400) — special IWD logic for random loot
+ * "UP" entries: advance the work resref's last character along the tier
+ * progression "lmrvvvvv" by an amount read from the picked entry's last char.
+ * Unverified, mechanically translated.
+ */
+function upgradeRandomItem(pickedItem, workResRef) {
+	const progression = "lmrvvvvv";
+	const input = workResRef.toLowerCase();
+	const nameLength = input.length;
+	const lastCharInInput = input[nameLength - 1];
+	const currentTierIndex = progression.indexOf(lastCharInInput);
+	if (currentTierIndex === -1) return input; // invalid tier
+	const lastCharInSelected = pickedItem[pickedItem.length - 1];
+	let upgradeAmount;
+	switch (lastCharInSelected) {
+		case "1":
+		case "2":
+		case "3":
+			upgradeAmount = lastCharInSelected.charCodeAt(0) - "3".charCodeAt(0) + 3;
+			break;
+		case "P":
+		case "p":
+			if (pickedItem.length === 2) {
+				// was just "up"
+				upgradeAmount = 1;
+				break;
+			}
+			return input; // intentional fallthrough → invalid input
+		default:
+			return input;
+	}
+	const targetUpgradeTier = progression[currentTierIndex + upgradeAmount];
+	if (targetUpgradeTier !== undefined && lastCharInInput !== targetUpgradeTier) {
+		return input.slice(0, nameLength - 1) + targetUpgradeTier;
+	}
+	return input;
+}
+
+/**
+ * Explode<ResRef, ResRef>(s, '*', 1) (Strings/String.h:121) for the random-item
+ * single-delimiter case: split at the first '*', whitespace-trimmed parts.
+ */
+function explodeStar(s) {
+	const trimmed = s.trim();
+	const idx = trimmed.indexOf("*");
+	if (idx === -1) return [trimmed];
+	return [trimmed.slice(0, idx).trim(), trimmed.slice(idx + 1).trim()];
+}
+
 /** GameData (GameData.h:130–271). */
 export class GameData {
 	constructor(services = {}) {
@@ -115,6 +166,10 @@ export class GameData {
 		this.EffectCache = new Map();
 		this.tables = new Map();
 		this.lists = new Map(); // GetListFrom2DA cache (Interface.h:295 `lists`)
+		// random-treasure state (Interface.h:692–693): case-insensitive ResRefMap
+		// keys are lowercased here; GoldResRef is MISC07-style gold.
+		this.RtRows = new Map();
+		this.GoldResRef = "";
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
@@ -160,6 +215,8 @@ export class GameData {
 			getReputation: () => 0,
 			hasFeature: () => false,
 			getMaximumAbility: () => 25,
+			useAsLibrary: false,
+			getDictionaryValue: (_name, def) => def, // Interface `vars` (ReadRandomItems)
 			...this.services,
 		};
 	}
@@ -240,6 +297,139 @@ export class GameData {
 			return animFPS.queryFieldUnsigned(i, 0);
 		}
 		return ANI_DEFAULT_FRAMERATE;
+	}
+
+	/**
+	 * ReadItemTable (Interface.cpp:3158–3183) — load one random-treasure 2DA into
+	 * RtRows. Row names (or Prefix+NN) key a list of the row's cell resrefs; the
+	 * WeightOdds flag is set when the list length is odd and the first column
+	 * title parses to 2 (ItemList, Interface.h:126–140). Keys are lowercased for
+	 * the case-insensitive ResRefMap. Unverified, mechanically translated.
+	 */
+	readItemTable(tableName, prefix) {
+		const tab = this.loadTable(tableName);
+		if (!tab) return false;
+		const rows = tab.getRowCount();
+		for (let j = 0; j < rows; j++) {
+			const itemName = prefix
+				? `${prefix}${String((j + 1) % 100).padStart(2, "0")}`
+				: tab.getRowName(j);
+			const l = tab.getColumnCount(j);
+			if (l < 1) continue;
+			const cl = Number.parseInt(tab.getColumnName(0), 10) || 0; // atoi
+			const refs = [];
+			for (let k = 0; k < l; k++) refs.push(tab.queryField(j, k));
+			const key = itemName.toLowerCase();
+			// emplace: keep the first entry for a repeated key
+			if (!this.RtRows.has(key)) {
+				this.RtRows.set(key, { ResRefs: refs, WeightOdds: (refs.length & 1) === 1 && cl === 2 });
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * ReadRandomItems (Interface.cpp:3185–3219) — load randitem.2da (rt norm / rt
+	 * fury column selected by the Nightmare Mode dictionary value), set the gold
+	 * resref, then load the referenced treasure table(s). Unverified, mechanically
+	 * translated.
+	 */
+	readRandomItems() {
+		let difflev = this.svc().getDictionaryValue("Nightmare Mode", 0);
+		this.RtRows.clear();
+		const tab = this.loadTable("randitem");
+		if (!tab) return false;
+		const cols = tab.getColumnCount();
+		if (difflev >= cols) difflev = cols - 1;
+		// the gold item
+		this.GoldResRef = tab.queryField(0, 0);
+		if (isStar(this.GoldResRef)) return false;
+		let randTreasureRef = tab.queryField(1, difflev);
+		let i = Number.parseInt(randTreasureRef, 10) || 0; // atoi
+		if (i < 1) {
+			this.readItemTable(randTreasureRef, ""); // reading the table itself
+			return true;
+		}
+		if (i > 5) i = 5;
+		while (i--) {
+			randTreasureRef = tab.queryField(2 + i, difflev);
+			this.readItemTable(randTreasureRef, tab.getRowName(2 + i));
+		}
+		return true;
+	}
+
+	/**
+	 * ResolveRandomItem (Interface.cpp:3407–3474) — generate a random item from the
+	 * randitem tables: pick from a row (weighted 2dN when WeightOdds), follow "UP"
+	 * upgrades, explode "*N" stacks, treat pure numbers as gold, and resolve table
+	 * references up to 10 hops. Returns false for no_drop / bad entries / loops.
+	 * Unverified, mechanically translated.
+	 */
+	resolveRandomItem(itm) {
+		if (this.RtRows.size === 0 || this.svc().useAsLibrary) return true;
+		const pickFromRow = (itemRef) => {
+			const itemList = this.RtRows.get(itemRef.toLowerCase());
+			let idx;
+			if (itemList.WeightOdds) {
+				// instead of 1d19 we calculate with 2d10 (also 19 possible values)
+				idx = roll(2, Math.trunc((itemList.ResRefs.length + 1) / 2), -2);
+			} else {
+				idx = roll(1, itemList.ResRefs.length, -1);
+			}
+			return itemList.ResRefs[idx];
+		};
+		for (let loop = 0; loop < 10; loop++) {
+			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
+				const item = this.getItem(itm.ItemResRef, true);
+				if (!item) {
+					// upstream Log(ERROR): nonexistent random item (bad table entry)
+					return false;
+				}
+				// try detecting malformed / placeholder items, present in iwd2
+				this.freeItem(item, itm.ItemResRef, false);
+				return (
+					item.ItemName !== ieStrRef.INVALID ||
+					item.ItemNameIdentified !== ieStrRef.INVALID ||
+					!!item.ItemType ||
+					!!item.getExtHeader(0)
+				);
+			}
+			let pickedItem = pickFromRow(itm.ItemResRef);
+			const nameLength = itm.ItemResRef.length;
+			if (pickedItem === "UP" && nameLength > 2 && itm.ItemResRef[nameLength - 2] === "_") {
+				const newItem = upgradeRandomItem(pickedItem, itm.ItemResRef);
+				if (newItem === pickedItem) return false;
+				pickedItem = pickFromRow(newItem);
+			}
+			const parts = explodeStar(pickedItem);
+			let diceSides;
+			let isGold = false;
+			let stacked = false;
+			if (parts.length > 1) {
+				// create a stack
+				stacked = true;
+				diceSides = strtounsigned(parts[1], 16, 10).val;
+			} else {
+				// gold or regular item (can have leading digits)
+				const { val, end } = strtounsigned(parts[0], 16, 10);
+				diceSides = val;
+				if (end === parts[0].length) isGold = true;
+			}
+			if (isGold) {
+				itm.ItemResRef = this.GoldResRef;
+				itm.Usages[0] = diceSides;
+			} else if (parts[0] === "no_drop") {
+				return false;
+			} else {
+				itm.ItemResRef = parts[0];
+				if (stacked) {
+					// at minimum iwd2 needs us to not overwrite the charges set in the creitem
+					itm.Usages[0] = RAND(1, diceSides);
+				}
+			}
+		}
+		// upstream Log(ERROR): loop detected while generating random item
+		return false;
 	}
 
 	/**

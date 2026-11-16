@@ -3445,3 +3445,39 @@ svc defaults were added there. The random-resolution half (ReadItemTable /
 ReadRandomItems / ResolveRandomItem / UpgradeRandomItem — the `resolveRandomItem`
 seam) is deferred to a later round; it needs RtRows/GoldResRef state, Roll, and
 the randitem.2da loader. Totals: unit 3171/3240/0 (3240 with GRB_TEST_DATA).
+
+## 2026-11-16 — round 862: random-treasure resolution chain (GameData.js)
+
+Completed the random-resolution half deferred from r861, all marked unverified
+per the mechanical-copy-only directive:
+
+- ReadItemTable (Interface.cpp:3158–3183): load one treasure 2DA into RtRows;
+  row names (or Prefix+NN) key the row's cell resrefs; WeightOdds = odd length &&
+  first column title atoi==2 (ItemList, Interface.h:126). emplace keeps the first
+  entry per key.
+- ReadRandomItems (Interface.cpp:3185–3219): randitem.2da, Nightmare-Mode column
+  (clamped), gold resref from [0][0] (IsStar veto), then the referenced table or
+  up to 5 prefixed subtables. The `vars.Get("Nightmare Mode")` read rides a new
+  getDictionaryValue svc seam (default returns the default).
+- ResolveRandomItem (Interface.cpp:3407–3474): the resolveRandomItem seam
+  createItemCore (GSUtils.js) consumes. Weighted 2d((N+1)/2)-2 picks when
+  WeightOdds else 1dN-1; "UP" + "_X" suffix triggers UpgradeRandomItem; Explode
+  on '*' (limit 1) for *N stacks (RAND(1,N) charges); a fully-numeric cell is gold
+  (GoldResRef + amount); no_drop / nonexistent item / 10-hop loop → false. The
+  malformed-item probe returns ItemName/ItemNameIdentified != INVALID || ItemType
+  || GetExtHeader(0).
+- UpgradeRandomItem (Interface.cpp:3359–3400): IWD "lmrvvvvv" tier progression.
+- Interface::Roll (Interface.cpp:2250–2265) ported as RNG.roll (dice/size guards,
+  > 100-dice shortcut, sum of RAND(1,size)); the by-value `add` accumulation uses a
+  > local to satisfy noParameterAssign.
+
+Home choice: unlike SanitizeItem (which needed IE_INV_ITEM from Inventory and hit
+the Scriptable TDZ cycle), this chain only needs Item fields via getItem plus
+RNG/globals/ie_types — all leaves — so it lives in GameData.js. RtRows keys are
+lowercased to mirror the case-insensitive ResRefMap (CstrHashCI, Resource.h:28).
+Sanity-checked headlessly with synthetic randitem/treasure 2DAs: pick, gold,
+stack, WeightOdds, no_drop, nonexistent-item, empty-RtRows passthrough, and the
+roll guards. With r861 SanitizeItem, both createItemCore random-item seams now
+have implementations to wire. Remaining Interface.cpp gaps: ReadItem(DataStream)
+save-load wrapper, CanUseItemType feedback, GetRumour, pause/autopause. Totals:
+unit 3171/3240/0 (3240 with GRB_TEST_DATA).
