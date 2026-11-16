@@ -19,7 +19,7 @@
 
 import { personalDistance } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
-import { FX_DURATION } from "../../core/Effect.js";
+import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
@@ -351,8 +351,11 @@ const iwd_monster_2da = [
 const IWD_SSM = 3;
 const summon_shadow_monster_2da = ["SMONSTE", "DSMONST", "SHADES"];
 const EAM_SOURCEALLY = 0; // Interface.h:197
+const EAM_SOURCEENEMY = 1; // Interface.h:198
 const EAM_ENEMY = 2; // Interface.h:199
 const EAM_ALLY = 3; // Interface.h:200
+const EAM_DEFAULT = 5; // Interface.h:202
+const eamods = [EAM_DEFAULT, EAM_SOURCEALLY, EAM_SOURCEENEMY]; // IWDOpcodes.cpp:1035
 
 /** fx_animate_dead (IWDOpcodes.cpp:587–613). */
 function fx_animate_dead(owner, target, fx, ctx) {
@@ -1508,6 +1511,29 @@ function fx_persistent_use_effect_list(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_summon_creature2 (IWDOpcodes.cpp) — summon Parameter1 copies of the resource
+ * creature, alignment mode from Parameter2 (3 = at source). Unverified, mechanically
+ * translated. */
+function fx_summon_creature2(owner, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
+	// summon creature (resource), play vvc (resource2)
+	let eamod = EAM_DEFAULT;
+	if (fx.Parameter2 < 3) eamod = eamods[fx.Parameter2];
+	let pos = target.Pos;
+	while (fx.Parameter1--) {
+		if (fx.Parameter2 === 3) {
+			// summon at source
+			pos = owner.Pos;
+		} else if (fx.Target === FX_TARGET.PRESET) {
+			pos = fx.Pos;
+		}
+		const newfx = ctx.createUnsummonEffect(fx);
+		ctx.summonCreature(fx.Resource, fx.Resource2, owner, target, pos, eamod, 0, newfx);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -1622,5 +1648,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Overlay2", wrap(fx_overlay_iwd), 0, 0xf2),
 		makeEffectDesc("VisualEffectIWD2", wrap(fx_visual_effect_iwd2), 0, 0x413),
 		makeEffectDesc("PersistentUseEffectList", wrap(fx_persistent_use_effect_list), 0, 0x434),
+		makeEffectDesc("SummonCreature2", wrap(fx_summon_creature2), 0, 0x103),
 	];
 }

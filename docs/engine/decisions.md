@@ -1133,3 +1133,13 @@ every Parameter1 ticks via a Parameter3 countdown), registered VisualEffectIWD2/
 PersistentUseEffectList (0x413/0x434). Sanity-checked the stat bit-or + overlay, the
 bounce/out-of-range no-ops, the double-overlay modes, and the interval fire/countdown.
 Unverified. Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 889: IWD2 SummonCreature2
+
+Ported fx_summon_creature2 (summon Parameter1 copies of the resource creature; the
+alignment mode comes from eamods[Parameter2] for Parameter2 < 3, else EAM_DEFAULT;
+mode 3 summons at the owner's position, FX_TARGET_PRESET at fx.Pos, otherwise at the
+target's position), registered SummonCreature2 (0x103). Added the EAM_SOURCEENEMY(1)/
+EAM_DEFAULT(5) constants, the eamods table, and the FX_TARGET import. Sanity-checked
+the count loop, the eamod modes, at-source/preset/target positioning, and the
+no-target/no-area branches. Unverified. Totals: unit 3171/3240/0.
