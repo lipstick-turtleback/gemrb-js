@@ -7960,4 +7960,44 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// SetGlobalRandom (Actions.cpp:113–125) — setglobalrandomplus rolls; unverified, mechanically translated:
+	[
+		"setglobalrandomplus",
+		(sender, action, runtime) => {
+			const max = action.int1Parameter - action.int0Parameter + 1;
+			let value = 0;
+			if (action.int2Parameter) {
+				value =
+					runtime.roll?.(action.int0Parameter, action.int1Parameter, action.int2Parameter) ?? 0;
+			} else if (max > 0) {
+				value = ((runtime.randomNumValue ?? runtime.rand(0, max - 1)) % max) + action.int0Parameter;
+			}
+			runtime.variables.setVariable(
+				sender,
+				action.string0Parameter,
+				value,
+				action.resref1Parameter,
+			);
+		},
+		AF_MERGESTRINGS,
+	],
+	// FloatRebus (Actions.cpp:7365–7384) — PST hardcoded DABUS rebus; unverified, mechanically translated:
+	[
+		"floatrebus",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			// the PST crew apparently loved hardcoding stuff
+			const rebusResRef = "DABUS" + String.fromCharCode(runtime.roll?.(1, 5, 48) ?? 49);
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const vvc = gameData?.getScriptedAnimation(rebusResRef, false);
+			if (vvc) {
+				vvc.ZOffset = actor.circleSize * 20; // setting the height
+				vvc.playOnce?.();
+				vvc.setDefaultDuration?.(20); // maybe this needs setting up some time
+				actor.addVVCell?.(vvc);
+			}
+		},
+		0,
+	],
 ];

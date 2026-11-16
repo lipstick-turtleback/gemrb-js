@@ -3090,3 +3090,14 @@ stickysinisterpoof (1972–1983) — ST_ACTOR → sticky VVC via getScriptedAnim
 - addVVCell (no setPos, follows the actor, matching the Actor overload GSUtils.cpp:952), else
   createVisualEffectCorePoint at tar.Pos. Real-data flake cleared on re-run. Registration audit clean.
   Coverage 619/628 = 99%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 841: transcription push — SetGlobalRandom/FloatRebus (+2)
+
+Transcribed +2 unchecked handlers: SetGlobalRandom/setglobalrandomplus (Actions.cpp:113–125,
+AF_MERGESTRINGS) — int2 → roll(int0,int1,int2), else randomNumValue % max + int0, setVariable
+(string0, value, resref1); the exact-match findLink keeps setglobalrandom (VariableLinks) and
+setglobalrandomplus distinct despite the prefix. FloatRebus (7365–7384) — PST hardcoded "DABUS" +
+roll(1,5,'0') resref, getScriptedAnimation, ZOffset = circleSize*20, playOnce + setDefaultDuration(20)
+
+- addVVCell. Registration audit clean. Coverage 621/628 = 99%. Full suite (3195) + real-data + lint +
+  web green.
