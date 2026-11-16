@@ -3070,3 +3070,13 @@ Transcribed +1 unchecked handler: ChunkCreature (Actions.cpp:7732–7742) — re
 createEffect(death, 0, 8, FX_DURATION.INSTANT_PERMANENT) + addEffect; the param2=8 distinguishes it
 from Kill (param2=0) as the chunky-death variant ("should be more graphical" upstream). Registration
 audit clean. Coverage 616/628 = 98%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 839: transcription push — RemoveTraps (+1)
+
+Transcribed +1 unchecked handler: RemoveTraps (Actions.cpp:2439–2517, AF_BLOCKING) — actor-only;
+ST_DOOR (open → release; getClosestApproach point/distance; Trapped && TrapDetected), ST_CONTAINER
+(Pos + personalDistance; Trapped && TrapDetected), ST_PROXIMITY (Pos; + canDetectTrap;
+setDisarmingTrap(globalID)); setOrientationFromPoints(Pos, p, false); within maxOperatingDistance →
+tryDisarm when flagged, else moveNearerTo(p, maxDist, MNT.None) and return; setWait(1) +
+releaseCurrentAction. Reuses the PickLock approach pattern. Registration audit clean. Coverage
+617/628 = 98%. Full suite (3195) + real-data + lint + web green.

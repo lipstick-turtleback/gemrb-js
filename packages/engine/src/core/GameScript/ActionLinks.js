@@ -7865,4 +7865,61 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// RemoveTraps (Actions.cpp:2439–2517) — unverified, mechanically translated:
+	[
+		"removetraps",
+		(sender, action, runtime) => {
+			// only actors may try to disarm a trap
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			let distance;
+			let p;
+			let flags;
+			const type = tar.Type;
+			if (type === ST_DOOR) {
+				if (tar.isOpen()) {
+					// door is already open
+					sender.releaseCurrentAction();
+					return;
+				}
+				const r = tar.getClosestApproach(actor);
+				p = r.point;
+				distance = r.distance;
+				flags = tar.Trapped && tar.TrapDetected;
+			} else if (type === ST_CONTAINER) {
+				p = tar.Pos;
+				distance = personalDistance(p, actor);
+				flags = tar.Trapped && tar.TrapDetected;
+			} else if (type === ST_PROXIMITY) {
+				// this point is incorrect! will cause actor to enter trap
+				p = tar.Pos;
+				distance = personalDistance(tar, actor);
+				flags = tar.Trapped && tar.TrapDetected && tar.canDetectTrap();
+				actor.setDisarmingTrap(tar.getGlobalID());
+			} else {
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.setOrientationFromPoints(actor.Pos, p, false);
+			const maxDist = runtime.maxOperatingDistance ?? 40;
+			if (distance <= maxDist) {
+				if (flags) tar.tryDisarm(actor);
+				// else: no trap here
+			} else {
+				moveNearerTo(sender, p, maxDist, 0 /* MNT.None */, runtime);
+				return;
+			}
+			sender.setWait(1);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
 ];
