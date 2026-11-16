@@ -2139,6 +2139,44 @@ function fx_control_undead(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** fx_control (IWDOpcodes.cpp) — IWD2 Control (charm): prot-from-evil deflects,
+ * slippery-mind save, then charm with the caster's EA alignment. Unverified,
+ * mechanically translated. */
+function fx_control(_owner, target, fx, ctx) {
+	// prot from evil deflects it
+	if (target.fxqueue.hasEffect("ProtectionFromEvil")) return FX_RESULT.NOT_APPLIED;
+	// check for slippery mind feat success
+	if (fx.FirstApply && target.hasFeat(Feat.SlipperyMind)) {
+		fx.Parameter3 = 1;
+		fx.Parameter4 = ctx.getGameTime() + ctx.roundSec();
+	}
+	if (fx.Parameter3 && fx.Parameter4 < ctx.getGameTime()) {
+		fx.Parameter3 = 0;
+		if (target.getSavingThrow(4, 0, fx)) return FX_RESULT.NOT_APPLIED;
+	}
+	let enemyally = true;
+	// GetCasterObject() (EffectQueue.h:83)
+	const caster = ctx.getGame()?.getActorByGlobalID?.(fx.CasterID);
+	const actor = caster instanceof Actor ? caster : null;
+	if (actor) enemyally = actor.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF;
+	if (fx.FirstApply) {
+		switch (fx.Parameter2) {
+			case 0:
+				ctx.displayConstantStringName(HCStrings.Charmed, GUIColors.WHITE, target);
+				break;
+			case 1:
+				ctx.displayConstantStringName(HCStrings.DireCharmed, GUIColors.WHITE, target);
+				break;
+			default:
+				ctx.displayConstantStringName(HCStrings.Controlled, GUIColors.WHITE, target);
+				break;
+		}
+	}
+	target.stateSet(IE.STATE_CHARMED);
+	target.setStat(IE.IE_EA, enemyally ? IE.EA_ENEMY : IE.EA_CHARMED, 0); // STAT_SET
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -2281,5 +2319,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Cleave", wrap(fx_cleave), 0, 0x442),
 		makeEffectDesc("ControlUndead", wrap(fx_control_undead), 0, 0x107),
 		makeEffectDesc("ControlUndead2", wrap(fx_control_undead), 0, 0x425),
+		makeEffectDesc("Control2", wrap(fx_control), 0, 0x412),
 	];
 }

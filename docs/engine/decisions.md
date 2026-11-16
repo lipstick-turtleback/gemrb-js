@@ -1344,3 +1344,13 @@ STATE_CHARMED and the EA via STAT_SET_PCF = setStat(stat, value, 1)), registered
 ControlUndead (0x107) and the ControlUndead2 alias (0x425). Sanity-checked all five
 modes, the enemy/ally EA outcome, and the immunity/general/eye-mind gates. Unverified.
 Totals: unit 3171/3240/0.
+
+## 2026-11-16 — round 907: IWD2 Control (charm)
+
+Ported fx_control (protection-from-evil deflects via fxqueue.hasEffect; the slippery-mind
+feat arms a one-round delayed saving throw on first apply, resolved on a later tick;
+resolve the caster's EA alignment for enemy/ally; first-apply feedback Charmed /
+DireCharmed / Controlled by Parameter2; set STATE_CHARMED and the EA via STAT_SET),
+registered Control2 (0x412). Sanity-checked the three feedback modes, the prot-from-evil
+deflection, and the slippery-mind timer/save-success/save-fail paths. Unverified. Totals:
+unit 3171/3240/0.
