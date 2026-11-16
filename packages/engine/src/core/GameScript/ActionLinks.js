@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 95% (partial) / 91% (partial)
+// Readiness: 96% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -7681,4 +7681,56 @@ export const actionLinksBatch = [
 	["deathmatchpositionarea", () => {}, 0],
 	["deathmatchpositionglobal", () => {}, 0],
 	["deathmatchpositionlocal", () => {}, 0],
+	// SoundActivate (Actions.cpp:2056–2064) — unverified, mechanically translated:
+	[
+		"soundactivate",
+		(sender, action, runtime) => {
+			const ambientmgr = runtime.ambientManager;
+			if (action.int0Parameter) ambientmgr?.activate(action.objects[1]?.objectName);
+			else ambientmgr?.deactivate(action.objects[1]?.objectName);
+		},
+		0,
+	],
+	// AttachTransitionToDoor (Actions.cpp:6111–6120) — unverified, mechanically translated:
+	[
+		"attachtransitiontodoor",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_DOOR) return;
+			tar.LinkedInfo = action.variable0;
+		},
+		0,
+	],
+	// FixEngineRoom (Actions.cpp:5899–5908) — unverified, mechanically translated:
+	[
+		"fixengineroom",
+		(sender, action, runtime) => {
+			const value = runtime.variables.checkVariable(sender, "EnginInMaze", "GLOBAL");
+			if (value) {
+				runtime.variables.setVariable(sender, "EnginInMaze", 0, "GLOBAL");
+				// works only because the engine room exit depends only on EnginInMaze
+				runtime.guiScriptEngine?.runFunction("Maze", "CustomizeArea");
+			}
+		},
+		0,
+	],
+	// TriggerWalkTo (Actions.cpp:1473–1482) — unverified, mechanically translated:
+	[
+		"triggerwalkto",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action, 0);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			moveToObjectCore(sender, action, 0, false, runtime);
+			tar.addTrigger(new TriggerEntry(TRIGGER.walkedtotrigger, sender.getGlobalID()));
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	// More actionnames-table synonyms / stubs (GameScript.cpp); unverified, mechanically translated:
+	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
+	["buystuff", () => {}, 0],
+	["stopjoinrequests", () => {}, 0],
+	["resetjoinrequests", () => {}, 0],
 ];

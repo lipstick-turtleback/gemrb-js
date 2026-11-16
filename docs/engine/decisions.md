@@ -3020,3 +3020,14 @@ by objects[1].objectNameVar else sender, ST_PROXIMITY/ST_TRAVEL guard, Trapped |
 PORTAL_CURSOR=1 / PORTAL_TRAVEL=2 (dug Scriptable.h:44–45); CutSceneID (857–861) — debug log;
 deathmatchpositionarea/global/local — nullptr stubs → no-op. Registration audit clean. Coverage
 596/628 = 95%. Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-16 — round 834: transcription push — sound/door/trigger batch (+8)
+
+Transcribed +4 unchecked handlers + 1 synonym + 3 no-ops: SoundActivate (Actions.cpp:2056–2064) —
+ambientManager.activate/deactivate(objects[1].objectName); AttachTransitionToDoor (6111–6120) —
+ST_DOOR guard, door.LinkedInfo = variable0; FixEngineRoom (5899–5908) — checkVariable EnginInMaze,
+setVariable 0, guiScriptEngine.runFunction("Maze", "CustomizeArea"); TriggerWalkTo (1473–1482) —
+moveToObjectCore + tar.addTrigger(TriggerEntry(TRIGGER.walkedtotrigger, globalID)). Synonym:
+addmapnotecolor → addmapnote; buystuff / stopjoinrequests (NoAction) / resetjoinrequests (nullptr) →
+no-op. Registration audit clean. Coverage 604/628 = 96%. Full suite (3195) + real-data + lint + web
+green.
