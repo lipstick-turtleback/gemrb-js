@@ -4420,7 +4420,6 @@ export class Actor extends Movable {
 
 	/** GetActionButtonRow (Actor.cpp:9088–9097) — mechanical port, unverified. */
 	getActionButtonRow(ar) {
-		console.warn("unverified, mechanically translated: Actor.GetActionButtonRow");
 		// at this point we need the stats for the action button row (only controlled creatures/pcs)
 		this.createStats();
 		this.initButtons(this.getActiveClass(), false);
@@ -7259,7 +7258,6 @@ export class Actor extends Movable {
 
 	/** SetDefaultActions (Actor.cpp:308–314) — mechanical port, unverified (CFGCache default buttons). */
 	setDefaultActions(qslot, slot1, slot2, slot3) {
-		console.warn("unverified, mechanically translated: Actor.SetDefaultActions");
 		this.svc().qSlotTranslation = qslot;
 		this.DefaultButtons ??= [0, 0, 0];
 		this.DefaultButtons[0] = slot1;
@@ -7365,7 +7363,6 @@ export class Actor extends Movable {
 
 	/** SetMCFlag (Actor.cpp:4093–4098) — mechanical port, unverified. */
 	setMCFlag(arg, op) {
-		console.warn("unverified, mechanically translated: Actor.SetMCFlag");
 		const flags = setBits(this.BaseStats[IE.IE_MC_FLAGS], arg, op);
 		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
@@ -7893,7 +7890,6 @@ export class Actor extends Movable {
 
 	/** Untargetable (Actor.cpp:11242–11253) — mechanical port, unverified. */
 	untargetable(spellRef, source) {
-		console.warn("unverified, mechanically translated: Actor.Untargetable");
 		if (spellRef) {
 			const spl = this.services.gameData?.getSpell?.(spellRef, true);
 			if (spl && spl.Flags & 0x1000000 /* SF_TARGETS_INVISIBLE */) return false;
