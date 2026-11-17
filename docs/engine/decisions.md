@@ -2043,3 +2043,19 @@ script actions previously failed silently:
   (was a bare `if (!target) return;`).
 These join the existing missing-BCS/VVC/TLK/2DA/IDS warnings. All straightforward
 per-occurrence (no dedup, per owner). Gate 2203/2203.
+
+## 2026-11-17 — opening cutscene/recruitment diagnosis (faithful behavior confirmed)
+
+Drove the opening interactively in the browser:
+- The `newgame` cutscene's block0 runner is CSJon (spawns via AR0602 area script
+  CREATECREATURE csjon when a PC is present). Blocks 1–3 target PLAYER2/3/4 (object
+  filters 22/23/24); in single-player those party slots are empty, so PlayerX returns
+  null and EvaluateAllBlocks logs "Failed to find CutSceneID target" — **faithful**
+  (GemRB Objects.cpp PlayerX + GameScript.cpp:1970 behave identically). Not a bug.
+- Imoen's dialog starts correctly (Imoen10: "Wake up! Come on, we have to get out of
+  here!" with 3 options). JoinParty lives deeper in IMOEN.dlg's transition tree; she
+  joins when the player navigates to the join option. The recruitment mechanism is
+  wired (dialog starts, options render, transitions compile JoinParty).
+So the opening is functional; recruitment is interactive dialog navigation, not an
+automatic script event. The earlier headless "Imoen not joining" was a probe artifact
+(no PC → area script idle; no dialog navigation).
