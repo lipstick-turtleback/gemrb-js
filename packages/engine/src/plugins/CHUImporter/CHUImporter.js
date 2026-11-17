@@ -20,7 +20,7 @@
 // false), and ResRefs are upper-cased for lossless inspection (GemRB ReadResRef
 // preserves case). The error classes are shared core primitives, absorbed later.
 
-import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 

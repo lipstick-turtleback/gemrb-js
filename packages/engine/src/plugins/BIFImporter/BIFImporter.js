@@ -10,7 +10,8 @@
 // --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError, BinaryReader } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 /**
  * BIF archive reader — port of GemRB `plugins/BIFImporter/BIFImporter.cpp`.

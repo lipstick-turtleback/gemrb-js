@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/fnt.js ---
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -11,7 +11,7 @@
 // into the engine plugin (GemRB single-file importer location). Table2da/parse2da/
 // queryRow unchanged; BinaryFormatError imported from core transitionally.
 
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 /**
  * 2DA table parser — behavior port of GemRB `plugins/2DAImporter/2DAImporter.cpp`.

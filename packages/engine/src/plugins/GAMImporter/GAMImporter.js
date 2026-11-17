@@ -7,13 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import {
-	BinaryFormatError,
-	BinaryReader,
-	ByteWriter,
-	UnsupportedFormatError,
-	writeFixed,
-} from "@grb/core";
+import { BinaryReader, ByteWriter, writeFixed } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 
 /**

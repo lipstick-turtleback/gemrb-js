@@ -10,8 +10,8 @@
 // Structural half of GemRB plugins/DLGImporter/DLGImporter.cpp.
 // @grb/core supplies the existing binary decoder.
 
-import { BinaryFormatError } from "@grb/core";
 import { Dialog } from "../../core/Dialog.js";
+import { BinaryFormatError } from "./../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 
 /** GetActionLength (DLGImporter.cpp:222–257). */

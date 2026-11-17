@@ -17,7 +17,7 @@
 // prototype stash for the text compiler. BinaryFormatError is a shared core
 // primitive (absorbed in P2.3).
 
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 export class IdsTable {
 	/**

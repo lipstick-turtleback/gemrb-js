@@ -11,7 +11,8 @@
 // into the engine KEYImporter plugin. BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, BinaryReader, UnsupportedFormatError } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 
 /**
  * KEY archive index — port of GemRB `plugins/KEYImporter/KEYImporter.cpp`.

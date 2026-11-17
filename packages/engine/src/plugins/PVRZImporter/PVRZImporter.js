@@ -10,7 +10,8 @@
 // --- Phase 2 (core-mirror-gemrb): folded into this engine plugin from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError, BinaryReader } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 /**
  * PVRZ textures — port of GemRB `plugins/PVRZImporter/PVRZImporter.cpp`.

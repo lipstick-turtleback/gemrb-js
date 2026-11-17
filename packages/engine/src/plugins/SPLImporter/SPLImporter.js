@@ -12,8 +12,8 @@
 // GetSpell (:90–168) / GetExtHeader (:171–220). The embedded feature blocks map
 // through core/FeatureBlock (the shared EFF V1 field map).
 
-import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
 import { FX_TARGET } from "../../core/Effect.js";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { importFeatures } from "../../core/FeatureBlock.js";
 import { SpecialSpell } from "../../core/GameData.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";

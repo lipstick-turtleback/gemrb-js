@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "../src/core/errors.js";
 import {
 	PRO_AREA_EXTENSION,
 	PRO_BASE_SIZE,

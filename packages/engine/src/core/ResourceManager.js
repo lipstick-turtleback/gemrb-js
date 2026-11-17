@@ -12,7 +12,7 @@
 import {
 	BinaryFormatError as WFXBinaryFormatError,
 	UnsupportedFormatError as WFXUnsupportedFormatError,
-} from "@grb/core";
+} from "./errors.js";
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /**

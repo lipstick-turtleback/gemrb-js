@@ -10,7 +10,7 @@
 // --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "./errors.js";
 
 // SPDX-License-Identifier: GPL-2.0-or-later
 

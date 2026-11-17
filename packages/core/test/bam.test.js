@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
+import { UnsupportedFormatError } from "../../engine/src/core/errors.js";
 import { parseBam } from "../../engine/src/plugins/BAMImporter/BAMImporter.js";
-import { UnsupportedFormatError } from "../src/binary/errors.js";
 
 const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
 

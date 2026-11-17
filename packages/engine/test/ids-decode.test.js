@@ -5,7 +5,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "../src/core/errors.js";
 
 import { IdsTable, parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 

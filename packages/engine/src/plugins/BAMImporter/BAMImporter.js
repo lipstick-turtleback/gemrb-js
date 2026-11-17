@@ -12,7 +12,8 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, BinaryReader, UnsupportedFormatError } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
 

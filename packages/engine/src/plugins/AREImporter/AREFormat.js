@@ -12,13 +12,8 @@
 // Scriptable); AREA_TYPE lives here so Scriptable->AREA_TYPE does not cycle through
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
-import {
-	BinaryFormatError,
-	BinaryReader,
-	ByteWriter,
-	writeFixed as fixed,
-	UnsupportedFormatError,
-} from "@grb/core";
+import { BinaryReader, ByteWriter, writeFixed as fixed } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 
 // --- Phase 2 (core-mirror-gemrb): ARE byte decode + writer folded into this engine plugin ---
 // Moved from @grb/core formats/are.js + are-writer.js (GemRB single-file importer

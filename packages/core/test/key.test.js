@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BinaryFormatError, UnsupportedFormatError } from "../../engine/src/core/errors.js";
 import { parseChitinKey, splitLocator } from "../../engine/src/plugins/KEYImporter/KEYImporter.js";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/binary/errors.js";
 import { buildKey, memoryRandomAccess } from "./helpers/fixtures.js";
 
 test("parses BIF table and resource table, skipping the sentinel", async () => {

@@ -10,7 +10,7 @@
 // --- Phase 2 (core-mirror-gemrb): folded into this engine plugin from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 // Minimal PNG encoder (RGBA8, non-interlaced). Core stays dependency-free:
 // compression is injected so the Node host can use zlib while a browser could

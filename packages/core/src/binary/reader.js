@@ -9,7 +9,7 @@
  * All Infinity Engine data is little-endian.
  */
 
-import { BinaryFormatError } from "./errors.js";
+import { BinaryFormatError } from "./../../../engine/src/core/errors.js";
 
 /** Text decoding for original (non-EE) game data: Windows-1252. */
 const WINDOWS_1252 = "windows-1252";

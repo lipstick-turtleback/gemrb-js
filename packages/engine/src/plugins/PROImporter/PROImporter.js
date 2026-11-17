@@ -18,7 +18,7 @@
 // carried over: bad signature/truncation throw (GemRB logs + returns false);
 // ResRefs upper-cased for inspection. Error classes are shared core primitives.
 
-import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { ProjectileExtension } from "../../core/Projectile.js";
 import { ProjectileMgr } from "../../core/ProjectileMgr.js";
 import { Color } from "../../core/RGBAColor.js";

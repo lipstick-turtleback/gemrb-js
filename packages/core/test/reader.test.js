@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError } from "../src/binary/errors.js";
+import { BinaryFormatError } from "../../engine/src/core/errors.js";
 import { BinaryReader } from "../src/binary/reader.js";
 
 function reader(...bytes) {

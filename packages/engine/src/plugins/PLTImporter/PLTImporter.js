@@ -12,7 +12,8 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, BinaryReader } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
 
 // IE palette files ("PALE V1 ") — e.g. colors.pal, fx.pal.

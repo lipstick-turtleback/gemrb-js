@@ -14,7 +14,8 @@
 // and the CRE effect block are wired in later boot steps; position comes from the ARE
 // entity (Game::LoadArea), not the CRE.
 
-import { BinaryFormatError, ByteWriter, UnsupportedFormatError, writeFixed } from "@grb/core";
+import { ByteWriter, writeFixed } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";

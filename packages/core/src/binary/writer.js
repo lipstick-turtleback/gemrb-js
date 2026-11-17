@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { BinaryFormatError } from "./errors.js";
+import { BinaryFormatError } from "./../../../engine/src/core/errors.js";
 
 /** Fixed-width ASCII writer helper (ResRefs, char arrays). */
 export function writeFixed(w, s, n) {

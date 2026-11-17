@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { UnsupportedFormatError } from "../../engine/src/core/errors.js";
 import { decodeBmp } from "../../engine/src/plugins/BMPImporter/BMPImporter.js";
-import { UnsupportedFormatError } from "../src/binary/errors.js";
 
 function load(name) {
 	return readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));

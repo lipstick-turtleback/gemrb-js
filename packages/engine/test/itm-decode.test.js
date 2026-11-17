@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
 import {
 	findWeaponExtHeader,
 	ITEM_AT_MELEE,

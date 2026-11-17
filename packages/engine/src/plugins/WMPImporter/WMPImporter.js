@@ -17,7 +17,7 @@
 // case-preserved (BinaryReader.readResRef semantics); the 32-byte script/entry
 // names are NUL-truncated. Parser deviation carried: bad version throws.
 
-import { UnsupportedFormatError } from "@grb/core";
+import { UnsupportedFormatError } from "./../../core/errors.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 

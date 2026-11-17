@@ -12,7 +12,8 @@
 // Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; transport
 // conversion to core/Streams DataStream follows. Record shape unchanged.
 
-import { BinaryFormatError, BinaryReader } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError } from "./../../core/errors.js";
 
 /**
  * TLK dialog strings — port of GemRB `plugins/TLKImporter/TLKImporter.cpp`.

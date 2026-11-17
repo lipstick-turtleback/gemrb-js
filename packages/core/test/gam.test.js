@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "../../engine/src/core/errors.js";
 import { Cre, parseCre, serializeCre } from "../../engine/src/plugins/CREImporter/CREImporter.js";
 import {
 	parseGam,

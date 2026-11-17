@@ -12,7 +12,8 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, BinaryReader, UnsupportedFormatError } from "@grb/core";
+import { BinaryReader } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
 
 // MOS bitmap decoder — "MOS V1  " and zlib'd "MOSCV1  " (map/screens).

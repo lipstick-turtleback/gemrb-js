@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BinaryFormatError } from "../../engine/src/core/errors.js";
 import { parsePal } from "../../engine/src/plugins/PLTImporter/PLTImporter.js";
-import { BinaryFormatError } from "../src/binary/errors.js";
 
 /** Build a synthetic PALE V1: signature + 232 reserved + 768 BGR + overlays. */
 function buildPal(overlayCount = 5) {

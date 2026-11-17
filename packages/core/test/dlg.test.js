@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BinaryFormatError } from "../../engine/src/core/errors.js";
 import {
 	DLG_TR_ACTION,
 	DLG_TR_FINAL,
@@ -15,7 +16,6 @@ import {
 	DLG_TR_TRIGGER,
 	parseDlg,
 } from "../../engine/src/plugins/DLGImporter/DLGImporter.js";
-import { BinaryFormatError } from "../src/binary/errors.js";
 
 const INVALID = 0xffffffff;
 
