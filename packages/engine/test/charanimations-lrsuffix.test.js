@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CharAnimations, Stance } from "../src/core/CharAnimations.js";
+import { AnimCode, CharAnimations, Stance } from "../src/core/CharAnimations.js";
 
 const lr = (stance, orient) =>
 	CharAnimations.prototype.addLRSuffix.call({}, "CHMB1", stance, 0, orient, {});
@@ -66,4 +66,30 @@ test("AddVHRSuffix: awake g17 cycle+63", () => {
 	const r = vhr(Stance.AWAKE, 0);
 	assert.equal(r.dest, "MHMB1g17");
 	assert.equal(r.cycle, 63);
+});
+
+const resref = (type, stance, orient, animId = 0) =>
+	CharAnimations.prototype.getAnimResRef.call(
+		{ getAnimType: () => type, getAnimationID: () => animId, services: { rand: () => 3 } },
+		stance,
+		orient,
+		"BASE",
+		0,
+		0,
+		{},
+	);
+
+test("GetAnimResRef: ONE_FILE cycle = one_file[stance]*16 + orient", () => {
+	// one_file[ATTACK=0] = 2
+	assert.equal(resref(AnimCode.ONE_FILE, Stance.ATTACK, 5).cycle, 2 * 16 + 5);
+});
+
+test("GetAnimResRef: BIRD cycle = 9 + SixteenToNine", () => {
+	assert.equal(resref(AnimCode.BIRD, Stance.ATTACK, 10).cycle, 9 + 6);
+});
+
+test("GetAnimResRef: FRAGMENT anim-id decode / SixteenToFive fallback", () => {
+	assert.equal(resref(AnimCode.FRAGMENT, Stance.ATTACK, 0, 0x0210).cycle, 1);
+	assert.equal(resref(AnimCode.FRAGMENT, Stance.ATTACK, 0, 0x0100).cycle, 3, "rand stub");
+	assert.equal(resref(AnimCode.FRAGMENT, Stance.ATTACK, 4, 0).cycle, 2, "SixteenToFive[4]");
 });

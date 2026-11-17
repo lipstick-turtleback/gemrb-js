@@ -1849,7 +1849,6 @@ export class CharAnimations {
 
 	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetAnimResRef");
 		let d = newResRef;
 		let c = cycle;
 		let ed = equipData ?? {};
