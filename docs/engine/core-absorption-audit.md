@@ -131,3 +131,19 @@ CHU/BAM GUI is a later milestone.
 4. Move `composeAreaView`/`RgbaCanvas` to engine/host; absorb audio/animation/font/var.
 5. Delete `@grb/core` once empty; update AGENTS.md rule 4 + port-plan; re-map the
    legacy sim ledger entries to engine; relocate transitional core tests.
+
+## Progress update (2026-11-17, continued)
+
+- Dedup landed: `IE_ANI`/`MAX_ANIMS` → `CharAnimations.js`; `SEARCHMAP_TILE_*` →
+  `Region.js`; `typeExt` → `ResourceSource.js` (test asserts GemRB's `""`-on-unknown).
+- `base64` codec absorbed into `core/Resources/base64.js` (core file deleted).
+- AGENTS.md restated target: faithful GemRB mirror, no duplications/scattered files,
+  only canvas/sound/mouse+keyboard/fs platform-dependent (web UI). Rule 4 marks
+  `packages/core` transitional (do not add logic there).
+- Remaining engine→core primitive imports: `BinaryFormatError`/`UnsupportedFormatError`
+  (best absorbed after the rendering formats move, to avoid widespread transitional
+  inversions), `BinaryReader`/`ByteWriter` (retire via DataStream conversion),
+  `encr`/`bif`/`decodeBmp`.
+- Next big block: Palette reconciliation (faithful Color-array `core/Palette.js` vs
+  decode-side rgba `core/formats/palette.js`) then the rendering group
+  (bmp/pal/bam/mos/tis/wed/pvrz/png/rle/paperdoll) into their plugins.
