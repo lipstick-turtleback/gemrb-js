@@ -249,12 +249,12 @@ async function actorFrame(eng, actor) {
 
 // VVC visual effects (ScriptedAnimation) attached to an actor via addVVCell: advance
 // the phase machine and blit the current frame's Sprite2D pixels (cached ImageBitmap).
-function renderVvcEffects(ctx, actor) {
-	if (!actor.vfxQueue?.length) return;
-	for (let i = actor.vfxQueue.length - 1; i >= 0; i--) {
-		const vvc = actor.vfxQueue[i];
-		if (vvc.updateDrawingState?.(actor.Orientation ?? 0)) {
-			actor.vfxQueue.splice(i, 1); // expired
+function renderVvcQueue(ctx, queue, orient) {
+	if (!queue?.length) return;
+	for (let i = queue.length - 1; i >= 0; i--) {
+		const vvc = queue[i];
+		if (vvc.updateDrawingState?.(orient ?? 0)) {
+			queue.splice(i, 1); // expired
 			continue;
 		}
 		const anim = vvc.anims?.[vvc.Phase * MAX_ORIENT + vvc.Orientation];
@@ -276,13 +276,16 @@ function renderVvcEffects(ctx, actor) {
 					})
 					.catch(() => {});
 			} else if (bmp) {
-				const px = actor.Pos.x + (vvc.XOffset || 0) - sprite.Frame.x;
-				const py = actor.Pos.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
+				const px = vvc.Pos.x + (vvc.XOffset || 0) - sprite.Frame.x;
+				const py = vvc.Pos.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
 				ctx.drawImage(bmp, px, py);
 			}
 		}
 		anim?.nextFrame?.();
 	}
+}
+function renderVvcEffects(ctx, actor) {
+	renderVvcQueue(ctx, actor.vfxQueue, actor.Orientation);
 }
 
 /** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
@@ -1198,6 +1201,8 @@ async function boot(filesystem, label) {
 				if (frame) drawActorFrame(ctx, frame, e.anim.Pos, false);
 			}
 		}
+		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).
+		renderVvcQueue(ctx, map.vvcCells, 0);
 		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
 		// draws after it. Skipped when the masks are absent (e.g. library mode).
 		if (map.exploredBitmap && map.visibleBitmap && !params.get("nofog")) {

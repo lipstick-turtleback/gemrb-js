@@ -559,3 +559,14 @@ flex:1/min-height:0/overflow-y:auto (scrollable speech), #dialog-options flex-sh
 (pinned choices). Host shows display:flex; scrollDialogToBottom() targets #dialog-lines
 on every added line and rendered choice. Verified with a 25-line/5-choice synthetic
 dialog: choices fully visible within the panel, speech scrollable and scrolled to bottom.
+
+## 2026-11-17 — fx_play_visual_effect (opcode 215) VVC limb wired + area VVC render
+
+The cutscene spells (SPIN726/720/794) carry opcode 215 (PlayVisualEffect) + 174
+(PlaySound). The handlers existed (fxPlayVisualEffect/fxPlaySound) and effects.ids binds
+215→PLAYVISUALEFFECT, but ctx.playVVC was never wired in fxctx, so VVC effects never
+played. Wired fxctx.playVVC (FXOpcodes.cpp:6123): GetScriptedAnimation(fx.Resource),
+setPos (effect point for Parameter2==2 else target), playOnce, sticky→target.addVVCell
+else area.addVVCell. Host: generalized renderVvcEffects to renderVvcQueue (uses each
+VVC's own Pos) and render map.vvcCells (Map.AddVVCell) each frame. Pinned with
+fx-play-vvc.test.js (real SPIN726 215 feature → area VVC cell). Gate 2218/2218.
