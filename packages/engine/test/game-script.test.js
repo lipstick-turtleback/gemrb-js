@@ -546,6 +546,36 @@ test("cutscene runs first response on the resolved runner, or evaluates normal c
 	);
 });
 
+test("missing cutscene runners include selector filters in diagnostics", () => {
+	const logs = [];
+	const runtime = new ScriptRuntime({
+		matching: { getScriptableFromObject: () => null },
+		log: (level, message) => logs.push([level, message]),
+	});
+	const sender = actor();
+	const action = makeAction(1, 0, [
+		null,
+		{
+			objectFields: new Array(10).fill(0),
+			objectFilters: [22, 0, 0, 0, 0],
+			objectName: "",
+		},
+		null,
+	]);
+	const script = new GameScript(
+		"newgame",
+		sender,
+		{
+			responseBlocks: [{ responseSet: { responses: [response(action)] } }],
+		},
+		runtime,
+	);
+	script.evaluateAllBlocks();
+	assert.equal(logs[0][0], "error");
+	assert.match(logs[0][1], /filters \[22\.0\.0\.0\.0\]/);
+	assert.equal(sender.actionQueue.length, 0);
+});
+
 test("text wrappers enqueue generated actions at the front and preserve trigger return values", () => {
 	const sender = area();
 	const runtime = new ScriptRuntime({

@@ -1,0 +1,109 @@
+# BG2 new-game setup audit
+
+2026-11-17. This compares the active browser host with the local GemRB BG2
+entry path. It is a source audit, not proof that the whole campaign is playable.
+The active implementation plan is [authored-start-plan.md](../authored-start-plan.md).
+Movies are intentionally skipped and sound output is deferred by owner request;
+the original scripts, timing and state transitions still execute.
+
+## Reference sequence
+
+1. BG2's `NewSingle` chooses `PlayMode` 0 for SoA or 2 for ToB, sets slot 1,
+   schedules `LoadGame(None)` and opens character generation
+   (`GUIScripts/bg2/Start2.py:124–131`). Tutorial uses mode 1 (:157–161).
+2. With no save, `Interface::LoadGame` obtains the default GAM and world map;
+   a saved game instead supplies GAM, SAV and WMP. It loads replacement objects
+   and switches them only after the required GAM and WMP succeed
+   (`core/Interface.cpp:2507–2511,2533–2589,2604–2609`).
+3. Character generation creates slot 1 from `charbase`, presents the choices,
+   then derives combat statistics, class abilities, starting gold, name,
+   portraits and biography (`GUIScripts/bg2/CharGen.py:10–22`,
+   `GUIScripts/bg2/CharGenEnd.py:26–71,90–110`). Imported characters use a
+   separate path. The final handoff hides the GUI for the BG2 intro, enters
+   the game and schedules equipment after the class script runs
+   (`CharGenEnd.py:112–140`).
+4. On entering, GemRB consolidates the roster, creates GameControl, calls
+   BG2 `Game.EnterGame` and changes to the selected protagonist's map
+   (`core/Interface.cpp:853–875`; `GUIScripts/bg2/Game.py:20–24`).
+   New-player placement uses `START`'s mode-specific row, `STARTPOS`'s
+   slot-specific X/Y/rotation and `STARTARE`'s area (`core/Game.cpp:393–430`).
+5. Every Game installs the configured global BCS in script slot 0
+   (`core/Game.cpp:69–72`), with `BALDUR` as the default
+   (`core/Interface.h:370`). Changing the master script replaces that slot
+   (`core/Interface.cpp:2653–2657`). It runs from `Game::UpdateScripts` before
+   the maps; area scripts do not substitute for this campaign-wide script.
+   The constructor also reads master-area names from `mastarea.2da`
+   (`core/Game.cpp:76–84`), which affect map lifetime and script activation.
+
+## Active browser comparison
+
+- **Campaign template:** `loadCampaignTemplate` imports the default
+  `BALDUR.GAM`, globals, journal and resolved NPCs before entering the area.
+  It rejects a saved party. Required NPC CREs and the WMP are now resolved and
+  validated before GAM state is applied. Missing or invalid resources reject
+  the load without populating the NPC roster, globals, clock or world map; the
+  same fresh engine can retry. This follows GemRB's staged replacement-world
+  rule (`Interface.cpp:2507–2511,2573–2589,2607–2609`). GemRB's NPC reader
+  passes each actor to `AddNPC`, which requires a valid actor
+  (`GAMImporter.cpp:191–195,475–484`, `Game.cpp:955–970`); silently skipping a
+  missing character was a port deviation. Item expiry is resolved after the
+  clock and roster are restored (`GAMImporter.cpp:198–200`).
+- **Protagonist:** the normal host uses a labelled provisional fighter built
+  from `CHARBASE`; it does not offer GemRB's character-generation or import
+  flow. It supplies fixed class, level, abilities and a convenience equipment
+  set, including items with no demonstrated SoA chargen source. The host
+  calls `Game.initActorPos` for this actor, so the final placement uses the
+  NORMAL start-table rows; its earlier `STARTARE` X/Y camera calculation is
+  overwritten by centering on the actor. Tutorial and expansion modes are
+  not selectable and cannot be considered verified.
+- **Entry and opening:** the host now creates, joins and positions the protagonist
+  before entering the initial map, consolidates the roster and lets map entry
+  attach the actor. A real-demo headless test pins this order and reaches
+  the opening Imoen dialogue and exits the cell; it does not prove all initial
+  actor, party, GUI, cutscene and later-area states match GemRB.
+  The stronger rescue test now also verifies Imoen joins through the final
+  transition, leaves the NPC store and switches to `IMOENJ`. End previously
+  bypassed that transition. Both End and Continue now use `DialogOption`, as
+  in `GUIScripts/GUIWORLD.py:69–103`; the joined/post-party dialog files are
+  prefetched from `PDIALOG.2DA`.
+- **Global BCS:** the audit found the game's global script slot was empty.
+  Boot now prepares `BALDUR` (or `config.globalScript`) and its explicit static
+  cutscene/creature/VFX dependencies using the same cache preparation as areas,
+  then installs slot 0 after constructing the script runtime. This timing is
+  an injection-order deviation from GemRB's constructor. A real-demo test
+  triggers the authored `PlayEndMovie` response and observes its global variable
+  change through the ordinary game loop. Dynamic dependency discovery and
+  changing master scripts at runtime still need verification.
+- **Master areas:** boot supplied GameData but omitted the constructor's
+  `loadTable` service. Boot now supplies it; a real-demo assertion verifies
+  that all `mastarea.2da` row names are registered as master areas.
+- **Save and state:** the normal browser boot has no saved-game selection or
+  restoration path and cannot yet establish save/reload continuity. The
+  template importer also notes that GAM quick-slot restoration is pending.
+  The remaining initial-value path needs a format correction before wiring:
+  `Interface::LoadInitialValues` reads PST's root `var.var` in **44-byte**
+  records (40 text bytes followed by a dword), skips the first record, and
+  filters the requested scope (`Interface.cpp:1855–1884`). The current
+  `VarFile.js` parser incorrectly uses 40-byte records and overlaps the value
+  with the variable name. This path is not connected to campaign startup;
+  BG2 startup must not be presented as dependent on PST-only data.
+- **Loop:** the host drives area scripts and GlobalTimer separately and has a
+  temporary fallback AI. Deferred area preparation now stops subsequent host
+  ticks and logical clock progression, although the current map update can
+  finish after requesting a load. Full pause, cutscene, dialog and live-browser
+  behavior must be checked independently against the engine flags and original
+  game scenario.
+
+The separate debug-party and area-preview controls intentionally bypass the
+campaign setup; they are a test harness, not evidence for the new-game path.
+
+## Browser observation
+
+Manual browser observation after these changes rendered AR0602 with one
+protagonist, 32 actors/sprites and the persistent campaign characters. This
+checks initial projection, not full opening acceptance. NEWGAME emits three
+missing-runner errors for its optional Player2–4 blocks in a one-PC campaign.
+The compiled filters are 22, 23 and 24; the populated CSJon response still runs.
+GemRB also logs and skips an unresolved cutscene recipient
+(`core/GameScript/GameScript.cpp:1960–1974`); the port now includes the selector
+filters in its error instead of showing only zero IDS fields.

@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView, IE_ANI, IF } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
@@ -32,6 +32,7 @@ async function bootArena() {
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
+	const authoredActors = [...map.actors];
 	map.actors.length = 0; // isolated arena
 	const pc = eng.createPartyMember({
 		classId: 2,
@@ -43,7 +44,7 @@ async function bootArena() {
 	pc.setPos({ x: 3666, y: 2878 }, true);
 	map.addActor(pc, true);
 	eng.game.joinParty(pc);
-	return { eng, map, pc, tick: (ms = 66) => (clock += ms) };
+	return { eng, map, pc, authoredActors, tick: (ms = 66) => (clock += ms) };
 }
 
 test("AR0602 opening shelf is a script-resolvable engine container", {
@@ -142,6 +143,8 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	const events = [];
 	const feedback = [];
 	eng.onDialogEvent = (event) => events.push(event);
+	const scriptEvents = [];
+	eng.onDebugEvent = (event) => scriptEvents.push(event);
 	eng.onDisplayString = (text, actor) => feedback.push({ text, actor });
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
@@ -149,8 +152,14 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	await eng.cache.prefetchArea("AR0602");
 	assert.ok(eng.cache.peekBcs("NEWGAME"), "cutscene BCS was prefetched from the area script");
 	assert.ok(eng.cache.peekCreature("CSJON"), "scripted creature was prefetched");
+	// Interface.cpp:864–874 enters the first map after the party exists.
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	eng.game.joinParty(pc);
+	eng.game.initActorPos(pc);
+	eng.game.consolidateParty();
 	const map = eng.game.getMap("AR0602", true);
-	map.initActors();
+	assert.equal(pc.getCurrentArea(), map, "map entry attaches the already-positioned protagonist");
+	assert.equal(map.actors.filter((actor) => actor === pc).length, 1);
 	const cell = map.tileMap.getDoor("Cell03");
 	const door11 = map.tileMap.getDoor("DOOR11");
 	assert.ok(cell && door11, "authored doors resolve, regardless of name casing");
@@ -158,10 +167,6 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	assert.equal(Boolean(cell.isOpen()), false);
 	const cellBlock = cell.closed_ib[0];
 	assert.ok(map.tileProps.querySearchMap(cellBlock) & PATH_MAP_FLAGS.DOOR_IMPASSABLE);
-	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
-	eng.game.joinParty(pc);
-	eng.game.initActorPos(pc);
-	map.addActor(pc, true);
 	for (let i = 0; i < 300; i++) {
 		clock += 66;
 		eng.game.updateScripts();
@@ -232,6 +237,29 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	}
 	assert.ok(chosen > 0, "an authored reply was chosen");
 	assert.equal(eng.gameControl.inDialog(), false, "the rescue dialogue closes");
+	const imoen = map.actors.find((actor) => actor.creResRef === "IMOEN10");
+	for (let i = 0; i < 60 && !eng.game.pcs.includes(imoen); i++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	assert.ok(
+		eng.game.pcs.includes(imoen),
+		"the authored dialogue recruits the original Imoen actor",
+	);
+	assert.ok(
+		scriptEvents.some(
+			(event) =>
+				event.type === "script-action" &&
+				event.sender === imoen &&
+				event.name.startsWith("JOINPARTY("),
+		),
+		"the final transition executes JoinParty",
+	);
+	assert.ok(eng.cache.peekDlg("IMOENJ"), "the joined dialogue is prepared for later conversation");
+	assert.equal(eng.game.npcs.includes(imoen), false, "the recruit leaves the persistent NPC store");
+	assert.equal(imoen.getDialog().toUpperCase(), "IMOENJ", "PDIALOG supplies her joined dialogue");
 	const corridor = { x: 3672, y: 2850 };
 	pc.walkTo(corridor);
 	for (let i = 0; i < 900 && Math.hypot(pc.Pos.x - corridor.x, pc.Pos.y - corridor.y) > 16; i++) {
@@ -283,7 +311,6 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 	await eng.loadCampaignTemplate();
 	await prepare("AR0602");
 	const map = eng.game.getMap("AR0602", true);
-	map.initActors();
 	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
 	eng.game.joinParty(pc);
 	eng.game.initActorPos(pc);
@@ -324,6 +351,10 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 	assert.equal(unavailable().length, 1, "cache miss reported once per destination, not per tick");
 	assert.equal(eng.game.currentArea.toUpperCase(), "AR0601", "ChangeMap entered the destination");
 	const dest = eng.game.getCurrentArea();
+	assert.ok(
+		dest.actors.every((actor) => actor.getCurrentArea() === dest),
+		"travel initializes the destination's authored actors",
+	);
 	assert.equal(pc.getCurrentArea(), dest, "the protagonist transferred to the new map");
 	assert.equal(pc.AreaName.toUpperCase(), "AR0601");
 	assert.equal(map.getActorByGlobalID(pc.getGlobalID()), null, "source map no longer holds the PC");
@@ -360,6 +391,41 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 });
 
 // --- synthetic: the APR fold + combat stat import (no game data needed) ---
+
+test("CRE initial state selects corpses and sleeping poses before any world tick", () => {
+	const base = { scripts: [], items: [], itemSlots: [], hp: 5, maxHp: 5 };
+	for (const [state, stance] of [
+		[IE.STATE_DEAD, IE_ANI.TWITCH],
+		[IE.STATE_SLEEP, IE_ANI.SLEEP],
+	]) {
+		const actor = importCreature({ ...base, state });
+		assert.ok(actor.getBase(IE.IE_STATE_ID) & state);
+		assert.equal(actor.getStance(), stance);
+		if (state === IE.STATE_DEAD) assert.ok(actor.InternalFlags & IF.REALLYDIED);
+	}
+	const corpse = importCreature({ ...base, hp: 0, xpValue: 0xffffffff });
+	assert.ok(corpse.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD);
+	assert.equal(corpse.getStance(), IE_ANI.TWITCH);
+	assert.equal(importCreature({ ...base, hp: 0, xpValue: 0 }).getBase(IE.IE_STATE_ID), 0);
+});
+
+test("AR0602's authored dead thieves load as corpses despite their positive HP", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, authoredActors } = await bootArena();
+	const record = eng.cache.peekArea("AR0602");
+	const corpses = record.entities.actors.filter((actor) => actor.creResRef === "DSTHIEF");
+	assert.equal(corpses.length, 6);
+	const parsed = eng.cache.peekCreature("DSTHIEF");
+	assert.ok(parsed.hp > 0 && parsed.state & IE.STATE_DEAD);
+	const actors = authoredActors.filter((actor) => actor.creResRef === "DSTHIEF");
+	assert.equal(actors.length, corpses.length);
+	for (const actor of actors) {
+		assert.ok(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+		assert.equal(actor.getStance(), IE_ANI.TWITCH);
+		assert.ok(actor.InternalFlags & IF.REALLYDIED);
+	}
+});
 
 test("CRE import folds the APR byte ×2/>10→−11 (CREImporter.cpp:1302–1305)", () => {
 	const base = {

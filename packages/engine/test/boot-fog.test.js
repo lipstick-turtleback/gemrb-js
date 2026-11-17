@@ -37,7 +37,6 @@ test("updateFog explores around the party, far tiles stay unexplored (real disc)
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
-	map.initActors();
 	const pc = eng.createPartyMember({
 		classId: 2,
 		level: 7,

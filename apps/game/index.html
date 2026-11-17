@@ -1,79 +1,55 @@
 <!doctype html>
-<!-- GemRB.js boot host (docs/engine/boot-plan.md): mount a real game folder, boot the
-     ported engine, load the starting area, and draw it. Movies skipped; sound is a no-op
-     proxy for now. SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Minimal gameplay test host. World pixels come from the engine; these controls
+     project engine state. Movies skipped; sound deferred. GPL-2.0-or-later. -->
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>GemRB.js — boot</title>
-		<style>
-			:root { color-scheme: dark; }
-			body { margin: 0; background: #101014; color: #d8d8e0; font: 14px/1.4 system-ui, sans-serif; }
-			header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #181820; border-bottom: 1px solid #2a2a34; }
-			header h1 { font-size: 15px; margin: 0; font-weight: 600; }
-			button { background: #2c2c3a; color: #e8e8f0; border: 1px solid #3a3a4a; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-			.areapick { font-size: 12px; color: #a8a8b8; display: flex; align-items: center; gap: 6px; }
-			#areas { background: #2c2c3a; color: #e8e8f0; border: 1px solid #3a3a4a; border-radius: 6px; padding: 5px 8px; font-size: 12px; max-width: 160px; }
-			#areas:disabled { opacity: 0.5; }
-			button:hover { background: #34344a; }
-			#status { margin-left: auto; color: #9a9ab0; font-size: 13px; white-space: pre; }
-			#stage { position: relative; overflow: hidden; height: calc(100vh - 49px); }
-			#view { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-			#empty { position: absolute; inset: 0; display: grid; place-items: center; color: #6a6a80; text-align: center; padding: 24px; }
-			#loot { position: absolute; top: 16px; right: 16px; width: 280px; max-height: 75%; overflow: auto; background: rgba(24, 24, 32, 0.95); border: 1px solid #3a3a4a; border-radius: 8px; padding: 12px; display: none; z-index: 10; }
-			#loot h2 { margin: 0 0 8px; font-size: 14px; }
-			#loot .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #2a2a34; font-size: 13px; }
-			#loot .row button { padding: 2px 8px; font-size: 12px; }
-			#loot .close { float: right; padding: 0 6px; }
-			#loot-takeall { margin-top: 8px; width: 100%; }
-			#combatlog { position: absolute; left: 12px; bottom: 12px; width: 360px; max-height: 160px; overflow: hidden; background: rgba(24, 24, 32, 0.85); border: 1px solid #2a2a34; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #b8b8c8; z-index: 9; pointer-events: none; display: none; }
-			#combatlog div { white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; margin-bottom: 2px; }
-			#dialog { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(680px, 92%); max-height: 46%; overflow: auto; background: rgba(20, 20, 28, 0.96); border: 1px solid #4a4a5a; border-radius: 10px; padding: 12px 14px; font-size: 13px; z-index: 11; display: none; }
-			#dialog button { display: block; width: 100%; text-align: left; margin: 4px 0; background: #23233a; }
-			#dialog .line { margin: 4px 0; color: #d8d8e0; }
-			#dialog .line b { color: #8ab4ff; }
-			#dialog .line.reply b { color: #ffd080; }
-			#spellbar { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 9; }
-			#spellbar button { background: rgba(35, 35, 58, 0.92); border: 1px solid #4a4a6a; font-size: 12px; padding: 4px 10px; }
-			#itembar { position: absolute; right: 160px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 9; }
-			#itembar button { background: rgba(40, 50, 38, 0.92); border: 1px solid #5a6a4a; font-size: 12px; padding: 4px 10px; }
-			#itembar button.pending { border-color: #ffd080; color: #ffd080; }
-			#spellbar button.pending { border-color: #ffd080; color: #ffd080; }
-		</style>
+		<title>GemRB.js</title>
+		<link rel="stylesheet" href="./style.css" />
 	</head>
 	<body>
 		<header>
-			<h1>GemRB.js</h1>
-			<button id="pick" type="button">Open game folder…</button>
-			<button id="debug-party" type="button" disabled>Create debug party</button>
-			<button id="campaign" type="button" hidden>Start new campaign</button>
-			<label class="areapick">Debug zone <select id="areas" title="Start a debug party in an area" disabled><option>—</option></select></label>
-			<label class="areapick" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight" checked> Highlight objects</label>
-			<span id="status">idle</span>
+			<div class="toolbar">
+				<h1>GemRB<span>.js</span></h1>
+				<button id="pick" type="button">Open game folder…</button>
+				<details id="debug-tools">
+					<summary>Debug tools</summary>
+					<div class="debug-controls">
+						<button id="debug-party" type="button" disabled>Create debug party</button>
+						<button id="campaign" type="button" hidden>Start new campaign</button>
+						<label class="areapick">Area <select id="areas" title="Start a debug party in an area" disabled><option>—</option></select></label>
+						<label class="areapick" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight" checked> Highlight objects</label>
+					</div>
+				</details>
+			</div>
+			<div id="status" role="status">Choose a game folder to start.</div>
 		</header>
-		<div id="stage">
-			<canvas id="view" width="640" height="480"></canvas>
+		<main id="stage" aria-label="Game viewport">
+			<canvas id="view" width="640" height="480" tabindex="0" aria-label="Game world. Click to select or move, shift-click to select a group, right-drag to pan."></canvas>
 			<div id="empty">
 				<div>
-					Pick your Baldur's Gate II game folder (or load <code>?game=&lt;url&gt;</code>).<br />
-					The engine boots, loads the starting area, and draws it here.
+					<h2>Start your game</h2>
+					<p>Open your original Baldur’s Gate II game folder.</p>
+					<p class="muted">The campaign starts with a provisional fighter.<br>Use Debug tools for a test party or another area.</p>
 				</div>
 			</div>
-		</div>
-		<div id="loot">
-			<button id="loot-close" type="button" class="close">×</button>
-			<h2 id="loot-title">Container</h2>
-			<div id="loot-items"></div>
-			<button id="loot-takeall" type="button">Take all</button>
-		</div>
-		<div id="combatlog"></div>
-		<div id="dialog">
-			<div id="dialog-lines"></div>
-			<div id="dialog-options"></div>
-		</div>
-		<div id="spellbar"></div>
-		<div id="itembar"></div>
+			<section id="loot" aria-label="Container inventory">
+				<button id="loot-close" type="button" class="close" aria-label="Close inventory">×</button>
+				<h2 id="loot-title">Container</h2>
+				<div id="loot-items"></div>
+				<button id="loot-takeall" type="button">Take all</button>
+			</section>
+			<div id="combatlog" role="log" aria-label="Game log"></div>
+			<section id="dialog" aria-label="Dialogue">
+				<div id="dialog-lines" role="log"></div>
+				<fieldset id="dialog-options" aria-label="Dialogue choices"></fieldset>
+			</section>
+			<div class="actionbars">
+				<fieldset id="itembar" aria-label="Usable items"></fieldset>
+				<fieldset id="spellbar" aria-label="Memorized spells"></fieldset>
+			</div>
+		</main>
 		<script type="module" src="./dist/main.js"></script>
 	</body>
 </html>

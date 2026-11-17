@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView, parseBam, TYPE_BY_EXT } from "@grb/engine";
+import { composeAreaView, parseBam, ScriptRuntime, TYPE_BY_EXT } from "@grb/engine";
 import {
 	bodyLayout,
 	bodyPaletteFor,
@@ -24,8 +24,9 @@ import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
-import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
+import { Cre, importCreature, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import { importCampaignTemplate } from "../src/plugins/GAMImporter/GAMImporter.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
@@ -100,6 +101,45 @@ test("resource cache: missing table caches null (silent)", async () => {
 	const cache = createResourceCache(fakeScheduler({}), { logger: quiet });
 	assert.equal(await cache.prefetchTable("nope"), null);
 	assert.equal(cache.peekTable("nope"), null);
+});
+
+test("script dependency preparation follows cutscenes and terminates cyclic references", async () => {
+	const selector = '0 0 0 0 0 0 0 0 0 0 0 0 ""OB';
+	const scene = (ref) =>
+		new TextEncoder().encode(
+			[
+				"SC",
+				"CR",
+				"CO",
+				"CO",
+				"RS",
+				"RE",
+				"100AC",
+				"120OB",
+				selector,
+				"OB",
+				selector,
+				"OB",
+				selector,
+				`0 0 0 0 0"${ref}" "" AC`,
+				"RE",
+				"RS",
+				"CR",
+				"SC",
+			].join("\r\n"),
+		);
+	const cache = createResourceCache(
+		fakeScheduler({
+			ACTION: "IDS\n120 StartCutScene(S:Cutscene*)",
+			BALDUR: scene("CHILD"),
+			CHILD: scene("BALDUR"),
+		}),
+		{ logger: quiet },
+	);
+	await cache.prefetchIds("ACTION");
+	await cache.prefetchScriptDependencies("BALDUR");
+	assert.ok(cache.peekBcs("BALDUR"));
+	assert.ok(cache.peekBcs("CHILD"), "referenced cutscene is ready for synchronous dispatch");
 });
 
 test("GameData services read synchronously from the cache", async () => {
@@ -265,9 +305,108 @@ test("area containers expose their original item instances to scripts and the ho
 	assert.equal(shelf.inventory.getSlotCount(), 0);
 });
 
+test("embedded area actors retain their CRE state and receive authored actor overrides", () => {
+	const runtime = new ScriptRuntime();
+	const entry = {
+		name: "AuthoredName",
+		flags: 8,
+		embedded: true,
+		creResRef: "EXTERNAL",
+		embeddedCreature: {
+			scripts: ["OLD"],
+			items: [],
+			itemSlots: [],
+			hp: 5,
+			maxHp: 5,
+			state: IE.STATE_DEAD,
+		},
+		pos: { x: 10, y: 20 },
+		destination: { x: 30, y: 40 },
+		orientation: 18,
+		maxDistance: 75,
+		spawned: 1,
+		schedule: 0,
+		talkCount: 4,
+		removalTime: 1234,
+		scripts: { override: "NONE" },
+	};
+	const map = importArea(
+		{ name: "AREA", header: {}, entities: { actors: [entry] } },
+		{
+			tileMap: new TileMap(),
+			actorServices: { scriptRuntime: runtime },
+			gameData: {
+				getCreature: () => {
+					throw new Error("embedded actors must not load external CREs");
+				},
+			},
+		},
+	);
+	const [actor] = map.actors;
+	assert.equal(actor.getScriptName(), "AuthoredName");
+	assert.ok(actor.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD);
+	assert.deepEqual({ x: actor.Destination.x, y: actor.Destination.y }, entry.destination);
+	assert.deepEqual({ x: actor.HomeLocation.x, y: actor.HomeLocation.y }, entry.destination);
+	assert.equal(actor.appearance, 0);
+	assert.equal(actor.maxWalkDistance, 75);
+	assert.equal(actor.Spawned, 1);
+	assert.equal(actor.TalkCount, 4);
+	assert.equal(actor.Timers.removalTime, 1234);
+	assert.equal(actor.getOrientation(), 2);
+	assert.equal(actor.Scripts[0], null, "an explicit NONE area script clears the CRE slot");
+});
+
+test("area prefetch decodes embedded CRE bytes without requiring an external resource", async () => {
+	const creature = new Cre();
+	creature.hp = 5;
+	creature.maxHp = 5;
+	creature.state = IE.STATE_DEAD;
+	const entities = Object.fromEntries(
+		[
+			"actors",
+			"vertices",
+			"infoPoints",
+			"spawns",
+			"entrances",
+			"containers",
+			"doors",
+			"items",
+			"animations",
+			"ambients",
+			"notes",
+			"variables",
+		].map((key) => [key, []]),
+	);
+	entities.actors.push({
+		name: "Corpse",
+		pos: { x: 10, y: 20 },
+		destination: { x: 10, y: 20 },
+		dialog: "",
+		scripts: { override: "", general: "", class: "", race: "", default: "", specifics: "" },
+		flags: 8,
+		creResRef: "MISSING",
+		embedded: true,
+		embeddedCre: serializeCre(creature),
+	});
+	const bytes = serializeAre({ entities });
+	const cache = createResourceCache(fakeScheduler({ AREA: bytes }), { logger: quiet });
+	await cache.prefetchArea("AREA");
+	const record = cache.peekArea("AREA");
+	assert.equal(record.entities.actors[0].embeddedCreature.state, IE.STATE_DEAD);
+	const map = importArea(record, { tileMap: new TileMap() });
+	assert.equal(map.actors.length, 1);
+	assert.ok(map.actors[0].getBase(IE.IE_STATE_ID) & IE.STATE_DEAD);
+});
+
 test("campaign template initializes game state and persistent NPCs once", () => {
 	const game = new Game();
 	const actor = new Actor();
+	let expiryResolvedAt = null;
+	actor.inventory = {
+		resolveItemExpiry: (hour) => {
+			expiryResolvedAt = { hour, time: game.gameTime, rostered: game.npcs.includes(actor) };
+		},
+	};
 	const gam = {
 		party: [],
 		npcs: [
@@ -308,11 +447,17 @@ test("campaign template initializes game state and persistent NPCs once", () => 
 	assert.deepEqual({ x: actor.Pos.x, y: actor.Pos.y }, { x: 12, y: 34 });
 	assert.equal(actor.Orientation, 2);
 	assert.equal(actor.TalkCount, 3);
+	assert.deepEqual(expiryResolvedAt, { hour: 0, time: 150, rostered: true });
 	assert.throws(() => importCampaignTemplate(game, gam, [actor]), /fresh game/);
 	assert.throws(
 		() => importCampaignTemplate(new Game(), { ...gam, party: [{}] }, []),
 		/saved party/,
 	);
+	const incomplete = new Game();
+	assert.throws(() => importCampaignTemplate(incomplete, gam, []), /creature ALLY is missing/);
+	assert.equal(incomplete.gameTime, 0);
+	assert.equal(incomplete.locals.size, 0);
+	assert.equal(incomplete.npcs.length, 0);
 });
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -343,6 +488,36 @@ test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	const imoen = eng.gameData.getCreature("IMOEN");
 	assert.ok(imoen instanceof Actor, "getCreature returns an engine Actor");
 	assert.ok(imoen.BaseStats[IE.IE_STR] > 0, "CRE ability stats imported");
+});
+
+test("boot installs BALDUR as the global script and the game loop executes its authored response", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	assert.equal(eng.game.Scripts[0]?.name.toUpperCase(), "BALDUR");
+	assert.ok(eng.game.Scripts[0].script?.responseBlocks.length > 0);
+	const masterAreas = eng.gameData.loadTable("mastarea", true);
+	assert.ok(masterAreas?.getRowCount() > 0);
+	for (let row = 0; row < masterAreas.getRowCount(); row++) {
+		assert.equal(eng.game.masterArea(masterAreas.getRowName(row)), true);
+	}
+	// The real BALDUR.BCS first response consumes PlayEndMovie=1 by setting 2.
+	// Movie emission remains a host seam, but this world-state change must run
+	// from Game::UpdateScripts even before an area script is involved.
+	eng.game.locals.set("playendmovie", 1);
+	const events = [];
+	eng.onDebugEvent = (event) => events.push(event);
+	for (let i = 0; i < 16; i++) eng.game.updateScripts();
+	assert.equal(eng.game.locals.get("playendmovie"), 2);
+	assert.ok(events.some((event) => event.type === "script-action" && event.sender === eng.game));
 });
 
 test("new campaign loads the demo GAM roster before entering AR0602", {
@@ -376,6 +551,43 @@ test("new campaign loads the demo GAM roster before entering AR0602", {
 	assert.equal(map.actors.filter((actor) => actor === imoen).length, 1);
 });
 
+test("campaign loading rejects missing or invalid required resources before changing world state", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		logger: quiet,
+	});
+	const getBytes = eng.scheduler.getBytes.bind(eng.scheduler);
+	const assertFresh = () => {
+		assert.equal(eng.game.npcs.length, 0);
+		assert.equal(eng.game.locals.size, 0);
+		assert.equal(eng.game.gameTime, 0);
+		assert.equal(eng.game.services.getWorldMap("AR0602"), null);
+	};
+	eng.scheduler.getBytes = (ref, type) => (type === TYPE_BY_EXT.wmp ? null : getBytes(ref, type));
+	await assert.rejects(eng.loadCampaignTemplate(), /world map worldmap.wmp not found/);
+	assertFresh();
+	eng.scheduler.getBytes = (ref, type) =>
+		type === TYPE_BY_EXT.wmp ? new Uint8Array(16) : getBytes(ref, type);
+	await assert.rejects(eng.loadCampaignTemplate());
+	assertFresh();
+	eng.scheduler.getBytes = getBytes;
+	const prefetchCreature = eng.cache.prefetchCreature;
+	eng.cache.prefetchCreature = async (ref) =>
+		ref.toUpperCase() === "IMOEN10" ? null : prefetchCreature(ref);
+	await assert.rejects(eng.loadCampaignTemplate(), /creature IMOEN10 could not be loaded/);
+	assertFresh();
+	eng.cache.prefetchCreature = prefetchCreature;
+	await eng.loadCampaignTemplate();
+	assert.ok(eng.game.npcs.some((actor) => actor.creResRef === "IMOEN10"));
+	assert.ok(eng.game.services.getWorldMap("AR0602"));
+});
+
 test("bootEngine loads a real area with actors (AR0601)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
@@ -399,7 +611,6 @@ test("bootEngine loads a real area with actors (AR0601)", {
 	eng.cache.setSearchmap("AR0601", area.searchmap);
 	await eng.cache.prefetchArea("AR0601");
 	const map = eng.game.getMap("AR0601");
-	map.initActors();
 	assert.ok(map instanceof AreaMap, "getMap returns an AreaMap");
 	assert.equal(map.actors.length, 9, "AR0601 has 9 ARE-placed actors");
 	assert.ok(
@@ -443,6 +654,37 @@ test("bootEngine loads a real area with actors (AR0601)", {
 	);
 });
 
+test("AR0603 loads its authored CRE records and initializes their area links", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		logger: quiet,
+	});
+	await eng.cache.prefetchArea("AR0603");
+	const entries = eng.cache.peekArea("AR0603").entities.actors;
+	assert.ok(entries.length > 0);
+	const map = eng.game.getMap("AR0603");
+	for (const entry of entries) {
+		const creature = entry.embedded
+			? entry.embeddedCreature
+			: eng.cache.peekCreature(entry.creResRef);
+		assert.ok(creature, "the creature bytes and dependencies are prepared");
+		const actor = map.actors.find(
+			(actor) => actor.Pos.x === entry.pos.x && actor.Pos.y === entry.pos.y,
+		);
+		assert.ok(actor, entry.name);
+		assert.equal(actor.getCurrentArea(), map);
+		assert.equal(actor.getBase(IE.IE_ANIMATION_ID), creature.animId);
+		assert.equal(actor.getBase(IE.IE_MC_FLAGS), creature.flags);
+		assert.equal(actor.getScriptName(), entry.flags & 8 ? entry.name : creature.scriptName);
+	}
+});
+
 test("createPartyMember spawns a controllable PC with a derived walk speed (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
@@ -459,7 +701,6 @@ test("createPartyMember spawns a controllable PC with a derived walk speed (real
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
-	map.initActors();
 	const pc = eng.createPartyMember({
 		classId: 2,
 		level: 7,

@@ -11,11 +11,24 @@ import { ScriptableType } from "../Core.js";
 import { RESREF_SIZE } from "../ie_types.js";
 import { Point } from "../Region.js";
 import { createMovementEffect, moveBetweenAreasCore } from "./GSUtils.js";
-import { AF_BLOCKING } from "./ScriptFlags.js";
+import { ACTION_DEFERRED, AF_BLOCKING } from "./ScriptFlags.js";
 
 const asActor = (sender) => (sender?.Type === ScriptableType.ST_ACTOR ? sender : null);
 const resref = (value = "") => value.slice(0, RESREF_SIZE).toLowerCase();
 const getGame = (sender, runtime) => runtime.variables?.game ?? sender.services.game;
+
+// GSUtils.cpp:1382–1389 loads synchronously. Browser hosts can request an
+// uncached destination asynchronously; retain the action (and its followers)
+// until ready. A failed preparation falls through to the ordinary failure path.
+function deferTravel(game, actor, action) {
+	const area = resref(action.string0Parameter);
+	// Nonpersistent actors normally travel through MoveToArea's persistent
+	// effect, which must not eagerly load their destination (GSUtils.cpp:1363).
+	if (!actor.persistent() || !game.services.prepareScriptTravel) return false;
+	if (!area || area === resref(actor.getCurrentArea()?.getScriptRef() ?? "")) return false;
+	if (game.getMap(area, false)) return false;
+	return game.services.prepareScriptTravel?.(area, actor) === "pending";
+}
 
 function moveActor(game, actor, area, point, face) {
 	if (!actor.persistent() && createMovementEffect(game, actor, area, point, face)) return false;
@@ -37,7 +50,10 @@ function leaveArea(actor, action, game) {
 const leaveSender = (sender, action, runtime) => {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
-	if (actor && game) leaveArea(actor, action, game);
+	if (actor && game) {
+		if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
+		leaveArea(actor, action, game);
+	}
 };
 
 /** GetEntryPoint (GSUtils.cpp:2005–2016), including sscanf's partial conversion. */
@@ -58,6 +74,7 @@ function moveBetweenAreas(sender, action, runtime) {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
 	if (!actor || !game) return;
+	if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
 	const visual = resref(action.string1Parameter);
 	if (visual) game.services.createTravelVisual?.(actor, actor.Pos, visual);
 	moveActor(
@@ -77,7 +94,10 @@ export const travelActionLinks = [
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			const game = getGame(sender, runtime);
-			if (actor && game) leaveArea(actor, action, game);
+			if (actor && game) {
+				if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
+				leaveArea(actor, action, game);
+			}
 		},
 		0,
 	],
@@ -88,6 +108,7 @@ export const travelActionLinks = [
 			const actor = asActor(sender);
 			const game = getGame(sender, runtime);
 			if (actor && game) {
+				if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
 				setLoadingArt(actor, action, runtime);
 				const point = getEntryPoint(
 					game,

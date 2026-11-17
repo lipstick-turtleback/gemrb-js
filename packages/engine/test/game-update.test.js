@@ -4,6 +4,22 @@ import test from "node:test";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
 import { Actor, AreaMap, Game, GFFlags, IE, IF, ProtagonistMode } from "../src/index.js";
 
+test("party diagnostics report roster changes once and stay quiet during idle ticks", () => {
+	const events = [];
+	const game = new Game({ onDebugEvent: (event) => events.push(event) });
+	const actor = new Actor();
+	game.addNPC(actor);
+	game.joinParty(actor);
+	game.joinParty(actor);
+	game.leaveParty(actor);
+	game.leaveParty(actor);
+	for (let i = 0; i < 5; i++) game.updateScripts();
+	assert.deepEqual(events, [
+		{ type: "party-joined", actor, slot: 1 },
+		{ type: "party-left", actor },
+	]);
+});
+
 test("world script pass updates the game, drains paths, and visits maps added during the pass", () => {
 	const trace = [];
 	const game = new Game({

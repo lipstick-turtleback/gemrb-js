@@ -14,7 +14,14 @@
 
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { CRE_EFFECT_V2_SIZE, decodeCreEffect } from "../CREImporter/CREImporter.js";
+import { BinaryFormatError } from "../../core/errors.js";
+import { ByteWriter, writeFixed } from "../../core/Streams/ByteWriter.js";
+import { Effect, SF } from "../../core/Effect.js";
+import { GFFlags } from "../../core/globals.js";
+import { Point } from "../../core/Region.js";
+
+export const CRE_EFFECT_V1_SIZE = 48;
+export const CRE_EFFECT_V2_SIZE = 264;
 
 // The shared 48-byte effect ("feature") record — the format GemRB decodes
 // once per plugin via the EffectMgr (IE_EFF_CLASS_ID) and every importer
@@ -31,6 +38,48 @@ import { CRE_EFFECT_V2_SIZE, decodeCreEffect } from "../CREImporter/CREImporter.
 export const EFFECT_V1_SIZE = 48;
 /** Standalone EFF V2 file: 8-byte header + 264-byte V2 body (EFFImporter.cpp:29–73). */
 export const EFF_V2_FILE_SIZE = 8 + CRE_EFFECT_V2_SIZE;
+
+/** GetEffectV1/GetEffectV20 + FixSaveFlags (EFFImporter.cpp:43–194). */
+export function importEffect(record, { hasFeature = () => false, useAsLibrary = false } = {}) {
+	const fx = new Effect();
+	for (const key of ["Opcode", "Target", "Power", "Parameter1", "Parameter2", "TimingMode", "Resistance", "Duration", "Resource", "DiceThrown", "DiceSides", "SavingThrowType", "SavingThrowBonus", "IsVariable"]) {
+		const value = record[key[0].toLowerCase() + key.slice(1)];
+		if (value !== undefined) fx[key] = value;
+	}
+	fx.ProbabilityRangeMax = record.probabilityRangeMax ?? record.probabilityMax ?? 0;
+	fx.ProbabilityRangeMin = record.probabilityRangeMin ?? record.probabilityMin ?? 0;
+	fx.IsSaveForHalfDamage = record.isSaveForHalfDamage ?? record.saveForHalf ?? 0;
+	if (!hasFeature(GFFlags.HAS_EE_EFFECTS) && (fx.SavingThrowType & (SF.IGNORE_DIFFICULTY | SF.LIMIT_EFFECT_STACKING)))
+		fx.SavingThrowType = ((fx.SavingThrowType & ~SF.IGNORE_DIFFICULTY) | SF.LIMIT_EFFECT_STACKING) >>> 0;
+	if (record.version === 2) {
+		for (const key of ["PrimaryType", "JeremyIsAnIdiot", "MinAffectedLevel", "MaxAffectedLevel", "Parameter3", "Parameter4", "Parameter5", "Parameter6", "Resource2", "Resource3", "SourceType", "SourceRef", "SourceFlags", "Projectile", "CasterLevel", "SecondaryType"]) {
+			const value = record[key[0].toLowerCase() + key.slice(1)];
+			if (value !== undefined) fx[key] = value;
+		}
+		fx.unknown2 = record.unknown2 ?? 0;
+		fx.Source = new Point(record.sourceX | 0, record.sourceY | 0);
+		fx.Pos = new Point(record.posX | 0, record.posY | 0);
+		fx.InventorySlot = record.inventorySlot | 0;
+		if (fx.IsVariable || fx.Opcode === 187) fx.VariableName = record.variableName ?? "";
+		// EFFImporter.cpp:174–181 preserves the serialized FirstApply in
+		// Parameter5 only for library tests; normal loading resets FirstApply.
+		if (!fx.Parameter5 && useAsLibrary) fx.Parameter5 = record.firstApply ?? 0;
+		const legacy = { 458: 0x24, 459: 0x25, 511: 0xc0, 396: 0x76, 398: 0x79 };
+		fx.Opcode = legacy[fx.Opcode] ?? fx.Opcode;
+	} else {
+		if (fx.DiceSides > 0 || fx.DiceThrown > 0) {
+			fx.MinAffectedLevel = fx.DiceSides;
+			fx.MaxAffectedLevel = fx.DiceThrown;
+		}
+		fx.Pos.invalidate();
+		fx.Source.invalidate();
+	}
+	return fx;
+}
+
+/** ITM/SPL feature records use GetEffectV1 as well (EFFImporter.cpp:77–114). */
+export const importFeature = (record) => importEffect(record);
+export const importFeatures = (records) => (records ?? []).map(importFeature);
 
 /** @returns {string} 8-char ResRef read from the stream, NUL-trimmed, upper-cased
  * (no rtrim — matches the original feature-block reader exactly). */
@@ -134,4 +183,140 @@ export function parseEff(input, name = "<memory>") {
 	}
 	const body = decodeCreEffect(bytes.subarray(8, 8 + CRE_EFFECT_V2_SIZE));
 	return { name, signature, fileVersion: version, ...body };
+}
+
+// Embedded CRE effects use the same EFF reader/writer as standalone effects.
+/**
+ * Decode one effect entry from its raw bytes without owning them.
+ * V1 (BG1-style, 48 B) per EFFImporter::GetEffectV1 (EFFImporter.cpp:77);
+ * V2 (264 B, totSCEFF=1) per GetEffectV20 (EFFImporter.cpp:117) — the
+ * conditional variable name and the trailing 60 B of padding are returned
+ * raw; the opcode ≥ 396 fix and save-flag fixes stay in the fx layer.
+ *
+ * @param {Uint8Array} bytes exact effect entry (48 or 264 bytes)
+ * @returns {object} typed view; fields mirror GemRB's Effect struct
+ */
+export function decodeCreEffect(bytes) {
+	const ms = new MemoryStream("cre-effect", bytes);
+	if (bytes.length === CRE_EFFECT_V1_SIZE) {
+		return {
+			version: 1,
+			opcode: ms.readWord(),
+			target: ms.readByte(),
+			power: ms.readByte(),
+			parameter1: ms.readDword(),
+			parameter2: ms.readDword(),
+			timingMode: ms.readByte(),
+			resistance: ms.readByte(),
+			duration: ms.readDword(),
+			probabilityMax: ms.readByte(),
+			probabilityMin: ms.readByte(),
+			resource: decodeFixed(ms.read(8)),
+			diceThrown: ms.readDword(),
+			diceSides: ms.readDword(),
+			savingThrowType: ms.readDword(),
+			savingThrowBonus: ms.readDword(),
+			isVariable: ms.readWord(),
+			saveForHalf: ms.readWord(),
+		};
+	}
+	if (bytes.length !== CRE_EFFECT_V2_SIZE) {
+		throw new BinaryFormatError(`unexpected CRE effect entry size ${bytes.length}`);
+	}
+	ms.read(8); // signature/padding echo the standalone "EFF V2.0" file header
+	const out = {
+		version: 2,
+		opcode: ms.readDword(),
+		target: ms.readDword(),
+		power: ms.readDword(),
+		parameter1: ms.readDword(),
+		parameter2: ms.readDword(),
+		timingMode: ms.readWord(),
+		unknown2: ms.readWord(), // high half of the timing-mode dword
+		duration: ms.readDword(),
+		probabilityMax: ms.readWord(),
+		probabilityMin: ms.readWord(),
+		resource: decodeFixed(ms.read(8)),
+		diceThrown: ms.readDword(),
+		diceSides: ms.readDword(),
+		savingThrowType: ms.readDword(),
+		savingThrowBonus: ms.readDword(),
+		isVariable: ms.readWord(),
+		saveForHalf: ms.readWord(),
+		primaryType: ms.readDword(),
+		jeremyIsAnIdiot: ms.readDword(), // GemRB's name for the unused field at 0x1c
+		minAffectedLevel: ms.readDword(),
+		maxAffectedLevel: ms.readDword(),
+		resistance: ms.readDword(),
+		parameter3: ms.readDword(),
+		parameter4: ms.readDword(),
+		parameter5: ms.readDword(),
+		parameter6: ms.readDword(), // IESDP: gametime ticks at first application
+		resource2: decodeFixed(ms.read(8)),
+		resource3: decodeFixed(ms.read(8)),
+		sourceX: ms.readDword(),
+		sourceY: ms.readDword(),
+		posX: ms.readDword(),
+		posY: ms.readDword(),
+		sourceType: ms.readDword(),
+		sourceRef: decodeFixed(ms.read(8)),
+		sourceFlags: ms.readDword(),
+		projectile: ms.readDword(),
+		inventorySlot: ms.readDword(),
+	};
+	// FAKE_VARIABLE_OPCODE 187 forces the variable name even when the flag is off.
+	const hasVariable = out.isVariable !== 0 || out.opcode === 187;
+	const varStart = ms.Pos;
+	out.variableRaw = ms.read(32); // view — caller owns `bytes`
+	ms.seek(varStart, GEM_STREAM_START);
+	out.variableName = hasVariable ? decodeFixed(ms.read(32)) : "";
+	ms.seek(varStart + 32, GEM_STREAM_START);
+	out.casterLevel = ms.readDword();
+	out.firstApply = ms.readDword(); // GemRB re-reads this as parameter5 in library mode
+	out.secondaryType = ms.readDword();
+	out.trailingRaw = ms.read(60); // padding, uninterpreted
+	return out;
+}
+
+/** Write an embedded EFF V2 record (EFFImporter.cpp, PutEffectV2). */
+export function encodeCreEffectV2(effect) {
+	const w = new ByteWriter();
+	const u32s = (...names) => {
+		for (const name of names) w.u32(effect[name] ?? 0);
+	};
+	w.pad(8); // CRE records reserve the standalone EFF signature fields.
+	u32s("opcode", "target", "power", "parameter1", "parameter2");
+	w.u16(effect.timingMode ?? 0).u16(effect.unknown2 ?? 0);
+	u32s("duration");
+	w.u16(effect.probabilityMax ?? 100).u16(effect.probabilityMin ?? 0);
+	w.resRef(effect.resource ?? "");
+	u32s("diceThrown", "diceSides", "savingThrowType", "savingThrowBonus");
+	w.u16(effect.isVariable ?? 0).u16(effect.saveForHalf ?? 0);
+	u32s(
+		"primaryType",
+		"jeremyIsAnIdiot",
+		"minAffectedLevel",
+		"maxAffectedLevel",
+		"resistance",
+		"parameter3",
+		"parameter4",
+		"parameter5",
+		"parameter6",
+	);
+	w.resRef(effect.resource2 ?? "").resRef(effect.resource3 ?? "");
+	u32s("sourceX", "sourceY", "posX", "posY", "sourceType");
+	w.resRef(effect.sourceRef ?? "");
+	u32s("sourceFlags", "projectile", "inventorySlot");
+	if (effect.variableRaw) w.bytes(effect.variableRaw);
+	else writeFixed(w, effect.variableName ?? "", 32);
+	u32s("casterLevel", "firstApply", "secondaryType");
+	if (effect.trailingRaw) w.bytes(effect.trailingRaw);
+	else w.pad(60);
+	if (w.size !== CRE_EFFECT_V2_SIZE) throw new BinaryFormatError("Invalid embedded EFF V2 size");
+	return { version: /** @type {const} */ (2), bytes: w.build() };
+}
+
+
+function decodeFixed(raw) {
+	return new TextDecoder("windows-1252").decode(raw).split("\0", 1)[0];
 }

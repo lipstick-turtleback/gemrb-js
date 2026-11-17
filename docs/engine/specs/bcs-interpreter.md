@@ -1078,6 +1078,16 @@ The browser names the recruit in the Game Log. Kit refresh, portrait
 replacement, quickslots, expansion dialogue and `JoinPartyOverride`
 remain pending.
 
+The active engine opening test now verifies recruitment explicitly after
+pressing the final End button. The earlier check only verified that the dialog
+closed and the PC could walk; the boot bridge's direct-close callback had
+discarded the final transition, including `JoinParty()`. End and Continue now
+both select `DialogOption`, following `GUIScripts/GUIWORLD.py:69–103`.
+`PDIALOG.2DA` and the creature's joined/post-party dialogue variants are prepared
+before actor import so the synchronous action can set `IMOENJ` and later load
+it. Party roster diagnostics observe actual joins and departures once per
+change and emit nothing during idle ticks.
+
 ## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, landed)
 
 - `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the

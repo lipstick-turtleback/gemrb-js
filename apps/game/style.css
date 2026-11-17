@@ -1,0 +1,319 @@
+/* Minimal host chrome; original game art stays on canvas. GPL-2.0-or-later. */
+:root {
+	color-scheme: dark;
+	font:
+		14px / 1.5 system-ui,
+		sans-serif;
+	color: #e3e6eb;
+	background: #101216;
+	--panel: rgba(21, 25, 31, 0.97);
+	--border: #343c48;
+	--muted: #9da7b6;
+	--accent: #d4b678;
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	height: 100dvh;
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	overflow: hidden;
+}
+header {
+	padding: 8px 12px;
+	background: #191d24;
+	border-bottom: 1px solid var(--border);
+	z-index: 20;
+}
+.toolbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+}
+h1 {
+	margin: 0 4px 0 0;
+	font-size: 16px;
+	letter-spacing: -0.3px;
+}
+h1 span {
+	color: var(--muted);
+	font-weight: 400;
+}
+button,
+select,
+summary {
+	font: inherit;
+	font-size: 13px;
+}
+button,
+select {
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	color: inherit;
+	background: #252b35;
+	padding: 7px 11px;
+}
+button {
+	cursor: pointer;
+}
+button:hover:not(:disabled),
+summary:hover {
+	background: #303947;
+}
+button:active:not(:disabled) {
+	background: #3b4657;
+}
+button:disabled,
+select:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+[hidden] {
+	display: none;
+}
+#pick {
+	color: #f1dcaf;
+	border-color: #716143;
+}
+#status {
+	color: var(--muted);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+	margin-top: 5px;
+}
+#debug-tools {
+	position: relative;
+}
+summary {
+	cursor: pointer;
+	color: var(--muted);
+	padding: 6px 8px;
+	border-radius: 5px;
+}
+.debug-controls {
+	position: absolute;
+	top: calc(100% + 9px);
+	left: 0;
+	min-width: 250px;
+	display: grid;
+	gap: 12px;
+	padding: 14px;
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	box-shadow: 0 8px 24px #0008;
+}
+.areapick {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--muted);
+}
+#areas {
+	flex: 1;
+	min-width: 0;
+}
+input[type="checkbox"] {
+	accent-color: var(--accent);
+}
+#stage {
+	position: relative;
+	min-height: 0;
+	overflow: hidden;
+	background: #050607;
+}
+#view {
+	display: block;
+	width: 100%;
+	height: 100%;
+	image-rendering: pixelated;
+	outline: none;
+}
+#empty {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	text-align: center;
+	padding: 24px;
+	pointer-events: none;
+}
+#empty h2 {
+	font-size: 22px;
+	color: #e3e6eb;
+	margin: 0 0 12px;
+	font-weight: 500;
+}
+#empty p {
+	margin: 8px 0;
+}
+.muted {
+	color: var(--muted);
+	font-size: 13px;
+}
+#loot,
+#dialog,
+#combatlog {
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	box-shadow: 0 5px 24px #0006;
+}
+#loot {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+	width: min(300px, calc(100% - 24px));
+	max-height: calc(100% - 24px);
+	overflow: auto;
+	padding: 14px;
+	display: none;
+	z-index: 12;
+}
+#loot h2 {
+	font-size: 14px;
+	margin: 0 0 12px;
+	padding-right: 25px;
+}
+#loot .row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 0;
+	border-bottom: 1px solid var(--border);
+	font-size: 13px;
+}
+#loot :where(.row) button {
+	flex-shrink: 0;
+	padding: 4px 9px;
+}
+#loot .close {
+	float: right;
+	padding: 0 7px;
+	font-size: 20px;
+	line-height: 1.2;
+}
+#loot-takeall {
+	width: 100%;
+	margin-top: 12px;
+}
+#combatlog {
+	position: absolute;
+	left: 12px;
+	bottom: 12px;
+	width: min(360px, calc(100% - 24px));
+	max-height: 140px;
+	overflow: auto;
+	padding: 9px 12px;
+	font-size: 12px;
+	color: #c4cbd6;
+	z-index: 9;
+	display: none;
+}
+#combatlog div {
+	overflow-wrap: anywhere;
+	margin: 2px 0;
+}
+#dialog {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	bottom: 12px;
+	width: min(720px, calc(100% - 24px));
+	max-height: min(65%, 500px);
+	overflow: auto;
+	padding: 16px;
+	font-size: 14px;
+	z-index: 14;
+	display: none;
+}
+#dialog .line {
+	margin: 0 0 10px;
+}
+#dialog .line b {
+	color: #a4c2eb;
+}
+#dialog .line.reply {
+	color: #c1c9d5;
+}
+#dialog-options {
+	display: grid;
+	gap: 6px;
+	margin-top: 12px;
+}
+#dialog button {
+	width: 100%;
+	text-align: left;
+	padding: 10px 12px;
+	line-height: 1.5;
+}
+.actionbars {
+	position: absolute;
+	right: 12px;
+	bottom: 12px;
+	max-width: min(340px, calc(100% - 24px));
+	display: flex;
+	align-items: end;
+	gap: 8px;
+	z-index: 9;
+}
+#spellbar,
+#itembar {
+	display: grid;
+	gap: 5px;
+	max-height: 200px;
+	overflow: auto;
+	min-width: 0;
+}
+#spellbar button,
+#itembar button {
+	background: var(--panel);
+	font-size: 12px;
+	padding: 7px 10px;
+	overflow-wrap: anywhere;
+}
+#spellbar button {
+	border-color: #4c5879;
+}
+#itembar button {
+	border-color: #4c6654;
+}
+#spellbar button.pending,
+#itembar button.pending {
+	border-color: var(--accent);
+	color: #f1dcaf;
+}
+@media (max-width: 720px) {
+	#combatlog {
+		bottom: auto;
+		top: 10px;
+		max-height: 95px;
+		width: min(300px, calc(100% - 24px));
+	}
+	#dialog {
+		max-height: 75%;
+		padding: 12px;
+	}
+	.debug-controls {
+		left: auto;
+		right: 0;
+	}
+}
+fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-inline-size: 0;
+}

@@ -30,6 +30,14 @@ Fresh game / area travel, upstream order:
    blocks see a fully-built area); actor scripts first see it after the
    stagger (§3).
 
+The active `Game.getMap` now delegates a cache miss to the existing
+`Game.loadMap`, whose sequence registers the map, places persistents and calls
+`Map.initActors` before returning (`Game.cpp:847–889`). Previously a separate
+short path skipped that initialization, and only initial browser boot manually
+compensated. New destination actors could therefore lack area backlinks.
+The host no longer calls initialization a second time. Headless tests pin the
+once-per-load call and destination actor links after actual demo travel.
+
 **Sim**: `packages/sim/src/area-boot.js` hosts the ARE parse (entrances →
 `map.entrances` :127–131, exits :139–145, spawns :183–185, area-script slots
 :114–120). `packages/sim/src/entrance.js` separates the campaign tables
@@ -352,6 +360,19 @@ regions. The law, now ported end to end:
    projected view (floor, interactives, door art, piles, sprites, camera) when
    `game.currentArea` changes. A failed load keeps the source intact
    (`GSUtils.cpp:1389`), so the party never falls out of the world.
+
+   One-shot scripted `LeaveAreaLUA` and `MoveBetweenAreas` reach
+   `MoveBetweenAreasCore` directly, without the clicked-exit retry. When the
+   browser's preparation service reports a persistent actor's cache miss, the script dispatcher
+   retains the current action and later actions until loading finishes. It
+   retries once prepared; failure instead executes GemRB's failed-load path,
+   releases the action and emits `script-travel-failed`. Successful cross-area
+   transfers emit `actor-area-changed`. The host suspends subsequent simulation
+   ticks and clock time during map or view preparation; work already inside the
+   current map update may still finish before the suspension takes effect.
+   Nonpersistent actors keep GemRB's `MoveToArea` effect path, which does not
+   eagerly load the destination. If that effect is unavailable and the direct
+   fallback encounters an uncached map, it still fails rather than deferring.
 
 Pinned headlessly on the demo disc (`boot-scripts.test.js` "first-region
 travel"): AR0602 → AR0601 lands at the authored `Exit0602` entrance, the cache

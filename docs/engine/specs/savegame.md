@@ -267,4 +267,9 @@ loaded. `Game::GetMap` then places persistent actors on their authored map
 (`Game.cpp:828–844`). A headless demo-disc test checks the three AR0602 NPCs
 and repeat placement. The fresh-template loader rejects a GAM containing a
 party: saved-party PCStats, quick slots, initial `var.var` defaults, item
-expiry and full save restoration are not yet implemented in this path.
+expiry and full save restoration were outside its initial slice. Item expiry
+is now resolved after clock and roster restoration (`GAMImporter.cpp:198–200`).
+The loader also validates required CREs and the world map before applying GAM
+state; a missing resource leaves the fresh world available for retry.
+PST `var.var` still needs correction: `Interface.cpp:1855–1884` reads 44-byte
+records and skips the first, whereas the current disconnected parser uses 40.

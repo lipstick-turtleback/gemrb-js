@@ -135,7 +135,7 @@
 				"packages/engine/test/batch297-game-globaltint.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint/ApplyGlobalTint + plane locations + GetFamiliar/SetFamiliar/ResolveItemExpiry + LoadCRTable (GetXPFromCR already ported) + Infravision + SelectActor + SendHotKey/IncrementChapter; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648). GetFamiliar/SetFamiliar (Familiars[9]), ResolveItemExpiry (Game.cpp:1179,1184,292, r664). LoadCRTable moncrate grid (Game.cpp:1534, r669). Infravision party/racial/selection (Game.cpp:2156, r670). SelectActor + SELECT flags (Game.cpp:575, r672). SendHotKey/IncrementChapter (Game.cpp:1333,1378, r673). ApplyGlobalTint ({tint,flags}) (Game.cpp:2227, r674). r856 wires the Interface slot-table initialization into the Game constructor. CENSUS r863 genuine gaps: DreamTint, NightTint, DuskTint (day/night tint). CENSUS CORRECTION r866: DreamTint/NightTint/DuskTint are static const Color objects (Game.cpp:2193–2195), already ported as DREAM_TINT/NIGHT_TINT/DUSK_TINT and consumed by the ported getGlobalTint (Game.js:946). Not a gap — the r863 name-census matched the CamelCase const names against underscore JS names.",
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint/ApplyGlobalTint + plane locations + GetFamiliar/SetFamiliar/ResolveItemExpiry + LoadCRTable (GetXPFromCR already ported) + Infravision + SelectActor + SendHotKey/IncrementChapter; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648). GetFamiliar/SetFamiliar (Familiars[9]), ResolveItemExpiry (Game.cpp:1179,1184,292, r664). LoadCRTable moncrate grid (Game.cpp:1534, r669). Infravision party/racial/selection (Game.cpp:2156, r670). SelectActor + SELECT flags (Game.cpp:575, r672). SendHotKey/IncrementChapter (Game.cpp:1333,1378, r673). ApplyGlobalTint ({tint,flags}) (Game.cpp:2227, r674). r856 wires the Interface slot-table initialization into the Game constructor. CENSUS r863 genuine gaps: DreamTint, NightTint, DuskTint (day/night tint). CENSUS CORRECTION r866: DreamTint/NightTint/DuskTint are static const Color objects (Game.cpp:2193–2195), already ported as DREAM_TINT/NIGHT_TINT/DUSK_TINT and consumed by the ported getGlobalTint (Game.js:946). Not a gap — the r863 name-census matched the CamelCase const names against underscore JS names. 2026-11-17: party join/leave diagnostics report actual roster changes once; duplicate calls and idle ticks stay silent (game-update.test.js). 2026-11-17: GetMap delegates to canonical LoadMap (Game.cpp:847–889), initializing newly loaded actors once. Fresh games need no SAV extraction. Headless tests cover cache hits and real demo travel backlinks.",
 			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
 			"portPercent": 81
 		},
@@ -1192,7 +1192,7 @@
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
-			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach IMOEN10 dialogue headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired and verified. Remaining: character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md.",
+			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md.",
 			"cites": ["GAMImporter.cpp", "Game.cpp", "GameScript.cpp", "AREImporter.cpp"],
 			"source": "docs/engine/authored-start-plan.md"
 		},
@@ -1273,6 +1273,22 @@
 			"title": "Re-pin e2e after core parity",
 			"detail": "Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.",
 			"source": "AGENTS.md rule 8"
+		},
+		{
+			"id": "pst-var-initial-values",
+			"priority": "P2",
+			"title": "Correct PST VAR records before wiring initial variables",
+			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
+			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
+			"source": "docs/engine/specs/bg2-new-game-audit.md"
+		},
+		{
+			"id": "live-cre-effects-spellbooks",
+			"priority": "P0",
+			"title": "Restore authored CRE effects and spellbooks in live actors",
+			"detail": "Level-load audit: byte decoder preserves effect, known-spell and memorized-spell sections, but importCreature does not restore them into the live actor. Port the original CREImporter effect/spellbook loading path and dependency preparation; test authored creature effects and enemy casting. Initial raw death/sleep state and actor metadata are now restored.",
+			"cites": ["CREImporter.cpp", "Actor.cpp", "Spellbook.cpp"],
+			"source": "docs/engine/specs/cre-format.md"
 		}
 	]
 }

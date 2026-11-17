@@ -15,7 +15,7 @@
 // description icon) keep their Item defaults until the full header decode is wired.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { importFeatures } from "../../core/FeatureBlock.js";
+import { importFeatures } from "../EFFImporter/EFFImporter.js";
 import { ITMExtHeader, Item } from "../../core/Item.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";

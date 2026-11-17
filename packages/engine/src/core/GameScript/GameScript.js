@@ -24,6 +24,7 @@ import { ParseBCS } from "./ParseBCS.js";
 import {
 	ACF_OVERRIDE,
 	ACF_REALLOW_SCRIPTS,
+	ACTION_DEFERRED,
 	AF_ALIVE,
 	AF_BLOCKING,
 	AF_CONTINUE,
@@ -360,7 +361,7 @@ export class ScriptRuntime {
 				return;
 			}
 		}
-		execute(sender, action, this);
+		if (execute(sender, action, this) === ACTION_DEFERRED) return;
 		if (!(flags & (AF_IMMEDIATE | AF_BLOCKING))) sender.releaseCurrentAction();
 	}
 
@@ -453,7 +454,7 @@ export class GameScript {
 				const objDesc = obj?.objectName
 					? `"${obj.objectName}"`
 					: obj?.objectFields
-						? `[${obj.objectFields.join(".")}]`
+						? `filters [${obj.objectFilters?.join(".") ?? ""}], fields [${obj.objectFields.join(".")}]`
 						: "none";
 				this.runtime.log(
 					"error",

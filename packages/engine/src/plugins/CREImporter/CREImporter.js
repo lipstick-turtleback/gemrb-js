@@ -24,6 +24,39 @@ import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { IE } from "../../includes/ie_stats.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
+import { CRE_EFFECT_V1_SIZE, CRE_EFFECT_V2_SIZE, decodeCreEffect, importEffect } from "../EFFImporter/EFFImporter.js";
+import { EffectQueue } from "../../core/EffectQueue.js";
+import { CREKnownSpell, CREMemorizedSpell } from "../../core/Spellbook.js";
+
+/** ReadSpellbook (CREImporter.cpp:711–758,1147–1206). Restore saved stock, not LearnSpell. */
+function readSpellbook(actor, parsed, log = () => {}) {
+	const known = (parsed.knownSpells ?? []).map((spell) => new CREKnownSpell(spell.resRef, spell.level, spell.type));
+	const memorized = (parsed.memorizedSpells ?? []).map((spell) => new CREMemorizedSpell(spell.resRef, spell.flags));
+	for (const page of parsed.spellPages ?? []) {
+		const sm = actor.spellbook.getSpellMemorization(page.type, page.level);
+		if (!sm || sm.SlotCount || sm.SlotCountWithBonus)
+			throw new BinaryFormatError(`Invalid or duplicate CRE spell page ${page.type}:${page.level}`);
+		sm.SlotCount = page.slotCount;
+		sm.SlotCountWithBonus = page.slotCount; // :755–756 deliberately ignores Number2
+		for (let j = known.length - 1; j >= 0; j--) {
+			const spell = known[j];
+			if (spell && spell.Type === sm.Type && spell.Level === sm.Level) {
+				sm.knownSpells.push(spell);
+				known[j] = null;
+			}
+		}
+		for (let idx = 0; idx < page.memorizedCount; idx++) {
+			const k = page.memorizedIndex + idx;
+			if (k >= memorized.length) throw new BinaryFormatError(`CRE memorized spell index ${k} is out of bounds`);
+			if (memorized[k]) {
+				sm.memorizedSpells.push(memorized[k]);
+				memorized[k] = null;
+			} else log("warning", `Duplicate memorized spell(${k}) in creature!`);
+		}
+	}
+	for (const spell of known) if (spell) log("warning", `Dangling known spell in creature: ${spell.SpellResRef}!`);
+	for (const spell of memorized) if (spell) log("warning", `Dangling spell in creature: ${spell.SpellResRef}!`);
+}
 
 /** GetActor (CREImporter.cpp) — core base stats + identity from a parsed CRE. */
 
@@ -84,6 +117,15 @@ export function importCreature(parsed, services = {}) {
 	base[IE.IE_KIT] = parsed.kit;
 
 	// Vitals / level / appearance
+	// CREImporter.cpp:829–844: initial state is authoritative even with
+	// positive HP (eg. AR0602's DSTHIEF corpses). Preserve the signed XP-value
+	// death sentinel as well; InitStatsOnLoad then selects TWITCH and deactivates.
+	base[IE.IE_MC_FLAGS] = parsed.flags ?? 0;
+	base[IE.IE_XPVALUE] = parsed.xpValue ?? 0;
+	base[IE.IE_XP] = parsed.xp ?? 0;
+	base[IE.IE_GOLD] = parsed.gold ?? 0;
+	base[IE.IE_STATE_ID] = parsed.state ?? 0;
+	if (parsed.hp <= 0 && (base[IE.IE_XPVALUE] | 0) < 0) base[IE.IE_STATE_ID] |= IE.STATE_DEAD;
 	base[IE.IE_HITPOINTS] = parsed.hp;
 	base[IE.IE_MAXHITPOINTS] = parsed.maxHp;
 	base[IE.IE_LEVEL] = parsed.level;
@@ -201,6 +243,16 @@ export function importCreature(parsed, services = {}) {
 		});
 	}
 
+	// CREImporter.cpp:915–923: saved effects precede inventory and spellbooks.
+	// Append directly to the owned queue, preserving saved timing and order;
+	// these are not newly cast effects and must not pass through AddAllEffects.
+	if (parsed.effects?.length) {
+		actor.fxqueue ??= new EffectQueue();
+		actor.fxqueue.setOwner(actor);
+		for (const entry of parsed.effects)
+			actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
+	}
+
 	// The creature inventory (Actor.cpp:267–270 value member) is created here on the CRE
 	// import path, then ReadInventory (CREImporter.cpp:1088–1145) sizes the slot array:
 	// BG2/BG1 CRE V1_0 uses inventorySize 38 (CREImporter.cpp:898), +1 for the fist slot.
@@ -236,6 +288,8 @@ export function importCreature(parsed, services = {}) {
 		actor.inventory.setEquipped(0, eqheader);
 		if (services.game) actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 	}
+
+	readSpellbook(actor, parsed, services.log);
 
 	// InitStatsOnLoad (CREImporter.cpp:929 -> Actor.cpp:6177): SetAnimationID derives the
 	// movement rate + walkScale, sets the spawn stance, builds derived stats and mirrors
@@ -289,144 +343,13 @@ export const CRE_ITEM_SLOTS = 38;
 export const CRE_SLOT_REGION_SIZE = 80;
 export const CRE_EMPTY_SLOT = 0xffff;
 
-export const CRE_EFFECT_V1_SIZE = 48;
-export const CRE_EFFECT_V2_SIZE = 264;
+export { CRE_EFFECT_V1_SIZE, CRE_EFFECT_V2_SIZE, decodeCreEffect, encodeCreEffectV2 } from "../EFFImporter/EFFImporter.js";
 
 /** @typedef {"known"|"memorization"|"memorized"|"itemSlots"|"items"|"effects"} CreSectionKind */
 
 /** KIT dwords are stored with the two words swapped (IESDP + CREImporter.cpp:1375). */
 export function swapKitWords(kit) {
 	return (((kit & 0xffff) << 16) | ((kit & 0xffff0000) >>> 16)) >>> 0;
-}
-
-/**
- * Decode one effect entry from its raw bytes without owning them.
- * V1 (BG1-style, 48 B) per EFFImporter::GetEffectV1 (EFFImporter.cpp:77);
- * V2 (264 B, totSCEFF=1) per GetEffectV20 (EFFImporter.cpp:117) — the
- * conditional variable name and the trailing 60 B of padding are returned
- * raw; the opcode ≥ 396 fix and save-flag fixes stay in the fx layer.
- *
- * @param {Uint8Array} bytes exact effect entry (48 or 264 bytes)
- * @returns {object} typed view; fields mirror GemRB's Effect struct
- */
-export function decodeCreEffect(bytes) {
-	const ms = new MemoryStream("cre-effect", bytes);
-	if (bytes.length === CRE_EFFECT_V1_SIZE) {
-		return {
-			version: 1,
-			opcode: ms.readWord(),
-			target: ms.readByte(),
-			power: ms.readByte(),
-			parameter1: ms.readDword(),
-			parameter2: ms.readDword(),
-			timingMode: ms.readByte(),
-			resistance: ms.readByte(),
-			duration: ms.readDword(),
-			probabilityMax: ms.readByte(),
-			probabilityMin: ms.readByte(),
-			resource: decodeFixed(ms.read(8)),
-			diceThrown: ms.readDword(),
-			diceSides: ms.readDword(),
-			savingThrowType: ms.readDword(),
-			savingThrowBonus: ms.readDword(),
-			isVariable: ms.readWord(),
-			saveForHalf: ms.readWord(),
-		};
-	}
-	if (bytes.length !== CRE_EFFECT_V2_SIZE) {
-		throw new BinaryFormatError(`unexpected CRE effect entry size ${bytes.length}`);
-	}
-	ms.read(8); // signature/padding echo the standalone "EFF V2.0" file header
-	const out = {
-		version: 2,
-		opcode: ms.readDword(),
-		target: ms.readDword(),
-		power: ms.readDword(),
-		parameter1: ms.readDword(),
-		parameter2: ms.readDword(),
-		timingMode: ms.readWord(),
-		unknown2: ms.readWord(), // high half of the timing-mode dword
-		duration: ms.readDword(),
-		probabilityMax: ms.readWord(),
-		probabilityMin: ms.readWord(),
-		resource: decodeFixed(ms.read(8)),
-		diceThrown: ms.readDword(),
-		diceSides: ms.readDword(),
-		savingThrowType: ms.readDword(),
-		savingThrowBonus: ms.readDword(),
-		isVariable: ms.readWord(),
-		saveForHalf: ms.readWord(),
-		primaryType: ms.readDword(),
-		jeremyIsAnIdiot: ms.readDword(), // GemRB's name for the unused field at 0x1c
-		minAffectedLevel: ms.readDword(),
-		maxAffectedLevel: ms.readDword(),
-		resistance: ms.readDword(),
-		parameter3: ms.readDword(),
-		parameter4: ms.readDword(),
-		parameter5: ms.readDword(),
-		parameter6: ms.readDword(), // IESDP: gametime ticks at first application
-		resource2: decodeFixed(ms.read(8)),
-		resource3: decodeFixed(ms.read(8)),
-		sourceX: ms.readDword(),
-		sourceY: ms.readDword(),
-		posX: ms.readDword(),
-		posY: ms.readDword(),
-		sourceType: ms.readDword(),
-		sourceRef: decodeFixed(ms.read(8)),
-		sourceFlags: ms.readDword(),
-		projectile: ms.readDword(),
-		inventorySlot: ms.readDword(),
-	};
-	// FAKE_VARIABLE_OPCODE 187 forces the variable name even when the flag is off.
-	const hasVariable = out.isVariable !== 0 || out.opcode === 187;
-	const varStart = ms.Pos;
-	out.variableRaw = ms.read(32); // view — caller owns `bytes`
-	ms.seek(varStart, GEM_STREAM_START);
-	out.variableName = hasVariable ? decodeFixed(ms.read(32)) : "";
-	ms.seek(varStart + 32, GEM_STREAM_START);
-	out.casterLevel = ms.readDword();
-	out.firstApply = ms.readDword(); // GemRB re-reads this as parameter5 in library mode
-	out.secondaryType = ms.readDword();
-	out.trailingRaw = ms.read(60); // padding, uninterpreted
-	return out;
-}
-
-/** Write an embedded EFF V2 record (EFFImporter.cpp, PutEffectV2). */
-export function encodeCreEffectV2(effect) {
-	const w = new ByteWriter();
-	const u32s = (...names) => {
-		for (const name of names) w.u32(effect[name] ?? 0);
-	};
-	w.pad(8); // CRE records reserve the standalone EFF signature fields.
-	u32s("opcode", "target", "power", "parameter1", "parameter2");
-	w.u16(effect.timingMode ?? 0).u16(effect.unknown2 ?? 0);
-	u32s("duration");
-	w.u16(effect.probabilityMax ?? 100).u16(effect.probabilityMin ?? 0);
-	w.resRef(effect.resource ?? "");
-	u32s("diceThrown", "diceSides", "savingThrowType", "savingThrowBonus");
-	w.u16(effect.isVariable ?? 0).u16(effect.saveForHalf ?? 0);
-	u32s(
-		"primaryType",
-		"jeremyIsAnIdiot",
-		"minAffectedLevel",
-		"maxAffectedLevel",
-		"resistance",
-		"parameter3",
-		"parameter4",
-		"parameter5",
-		"parameter6",
-	);
-	w.resRef(effect.resource2 ?? "").resRef(effect.resource3 ?? "");
-	u32s("sourceX", "sourceY", "posX", "posY", "sourceType");
-	w.resRef(effect.sourceRef ?? "");
-	u32s("sourceFlags", "projectile", "inventorySlot");
-	if (effect.variableRaw) w.bytes(effect.variableRaw);
-	else writeFixed(w, effect.variableName ?? "", 32);
-	u32s("casterLevel", "firstApply", "secondaryType");
-	if (effect.trailingRaw) w.bytes(effect.trailingRaw);
-	else w.pad(60);
-	if (w.size !== CRE_EFFECT_V2_SIZE) throw new BinaryFormatError("Invalid embedded EFF V2 size");
-	return { version: /** @type {const} */ (2), bytes: w.build() };
 }
 
 /**

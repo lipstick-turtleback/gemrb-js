@@ -307,10 +307,8 @@ export class Game extends Scriptable {
 		const name = indexOrName;
 		let index = this.findMap(name);
 		if (index < 0) {
-			const map = this.services.loadMap?.(name, change, this);
-			if (!map) return null;
-			index = this.addMap(map);
-			this.placePersistents(map, name);
+			index = this.loadMap(name, change);
+			if (index < 0) return null;
 		}
 		const map = this.maps[index];
 		if (!change) return map;
@@ -934,6 +932,7 @@ export class Game extends Scriptable {
 			actor.Selected = 0; // don't confuse SelectActor!
 			this.services.selectActor?.(actor, true);
 		}
+		this.services.onDebugEvent?.({ type: "party-joined", actor, slot: actor.InParty });
 		return size;
 	}
 
@@ -955,6 +954,7 @@ export class Game extends Scriptable {
 		// removing from party, but the actor remains in the game.
 		actor.setPersistent(0);
 		this.npcs.push(actor);
+		this.services.onDebugEvent?.({ type: "party-left", actor });
 		return 0;
 	}
 
@@ -1484,9 +1484,8 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** LoadMap (Game.cpp:847–902) — mechanical port, unverified. */
+	/** LoadMap (Game.cpp:847–902). Resource reads and load-screen presentation are injected. */
 	loadMap(resRef, loadscreen) {
-		console.warn("unverified, mechanically translated: Game.LoadMap");
 		const index = this.findMap(resRef);
 		if (index >= 0) return index;
 		const sE = this.services.guiScriptEngine;
@@ -1494,7 +1493,10 @@ export class Game extends Scriptable {
 			sE.runFunction?.("LoadScreen", "StartLoadScreen");
 			sE.runFunction?.("LoadScreen", "SetLoadScreen");
 		}
-		if (this.services.saveGameAREExtractor?.extractARE?.(resRef) !== 0 /* GEM_OK */) {
+		// A new game has no SAV extractor; the host's absence means there is
+		// nothing to extract, matching the empty extractor's GEM_OK result.
+		const extracted = this.services.saveGameAREExtractor?.extractARE?.(resRef) ?? 0;
+		if (extracted !== 0 /* GEM_OK */) {
 			this.services.loadProgress?.(100);
 			return -1; // GEM_ERROR
 		}
@@ -1506,7 +1508,7 @@ export class Game extends Scriptable {
 		const ret = this.addMap(newMap);
 		// spawn creatures on a map already in the game
 		for (const pc of this.pcs) {
-			if (pc.AreaName === resRef) newMap.addActor(pc, false);
+			if (resref(pc.AreaName) === resref(resRef)) newMap.addActor(pc, false);
 		}
 		this.placePersistents?.(newMap, resRef);
 		newMap.initActors?.();

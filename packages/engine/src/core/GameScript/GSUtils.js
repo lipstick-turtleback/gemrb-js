@@ -72,9 +72,21 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	const destination = area.slice(0, RESREF_SIZE).toLowerCase();
 	if (destination && destination !== source?.getScriptRef().toLowerCase()) {
 		const map = game.getMap(area, false);
-		if (!map) return false;
+		if (!map) {
+			// Browser destinations can be absent from the synchronous cache. Unlike
+			// a clicked exit, this one-shot script action currently cannot retry;
+			// expose the failure instead of silently losing the transfer.
+			source?.services.onDebugEvent?.({ type: "script-travel-failed", actor, area });
+			return false;
+		}
 		source?.removeActor(actor);
 		map.addActor(actor, true);
+		source?.services.onDebugEvent?.({
+			type: "actor-area-changed",
+			actor,
+			source,
+			destination: map,
+		});
 		if (actor.InParty) {
 			const worldMap = game.services.getWorldMap?.(area);
 			const entry = worldMap?.getArea(destination);

@@ -44,7 +44,6 @@ async function bootArena() {
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
-	map.initActors();
 	return { eng, map };
 }
 

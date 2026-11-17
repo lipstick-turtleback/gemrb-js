@@ -148,7 +148,8 @@ test("party-member talk uses the PLAYER1 protagonist dialog (real disc)", {
 		events.some((e) => e.type === "line"),
 		"PLAYER1 state line emitted",
 	);
-	eng.closeDialogChoice();
+	// This is an open conversation with choices, not a terminal End button.
+	eng.dialogHandler.endDialog(true);
 	pump();
 	assert.ok(!eng.gameControl.inDialog(), "closed cleanly");
 });

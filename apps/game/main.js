@@ -343,6 +343,7 @@ async function boot(filesystem, label) {
 	// per-tick ChangeMap enters it and the host swaps its view (swapToArea below).
 	const preparedViews = new Map(); // REF -> composeAreaView result
 	const pendingLoads = new Map(); // REF -> in-flight prepare promise (dedup)
+	const failedLoads = new Map(); // REF -> error; do not retry a failed script every tick
 	async function prepareArea(ref) {
 		const key = ref.toUpperCase();
 		if (preparedViews.has(key)) return preparedViews.get(key);
@@ -350,7 +351,7 @@ async function boot(filesystem, label) {
 		const task = (async () => {
 			const view = await composeAreaView({ scheduler: eng.scheduler, name: key });
 			eng.cache.setSearchmap(key, view.searchmap);
-			await eng.cache.prefetchArea(key);
+			if (!(await eng.cache.prefetchArea(key))) throw new Error(`missing area ${key}`);
 			preparedViews.set(key, view);
 			return view;
 		})();
@@ -362,8 +363,20 @@ async function boot(filesystem, label) {
 		}
 	}
 	const requestDestination = (ref) => {
-		prepareArea(ref).catch((err) => setStatus(`area ${ref} failed: ${err?.message ?? err}`));
+		const key = ref.toUpperCase();
+		if (failedLoads.has(key)) return "failed";
+		if (preparedViews.has(key)) return "ready";
+		if (!pendingLoads.has(key)) {
+			console.info(`[world] loading area ${key}`);
+			prepareArea(key).catch((err) => {
+				failedLoads.set(key, err);
+				console.warn(`[world] area ${key} failed to load`, err);
+				setStatus(`area ${key} failed: ${err?.message ?? err}`);
+			});
+		}
+		return "pending";
 	};
+	eng.game.services.prepareScriptTravel = requestDestination;
 	const logLines = [];
 	// Speaker color ladder (GemRB getSpeakerColor / RGBAColor.h EA ladder): party
 	// green, hostile red, neutral amber, system grey.
@@ -455,6 +468,25 @@ async function boot(filesystem, label) {
 				j({ actor: debugActor(event.actor)?.name }),
 			);
 			requestDestination?.(event.area);
+		} else if (event.type === "script-travel-failed") {
+			console.warn(
+				"[world] scripted area transfer failed",
+				j({ actor: debugActor(event.actor), destination: event.area }),
+			);
+		} else if (event.type === "actor-area-changed") {
+			console.info(
+				"[world] actor changed area",
+				j({
+					actor: debugActor(event.actor),
+					from: event.source.getScriptName(),
+					to: event.destination.getScriptName(),
+				}),
+			);
+		} else if (event.type === "party-joined" || event.type === "party-left") {
+			console.info(
+				`[world] ${event.type}`,
+				j({ actor: debugActor(event.actor), slot: event.slot }),
+			);
 		}
 	};
 	// Overhead speech (OverHeadText presentation, OverHeadText.cpp:158–196): the
@@ -649,6 +681,43 @@ async function boot(filesystem, label) {
 		setStatus("loading campaign and persistent characters…");
 		await eng.loadCampaignTemplate();
 	}
+	// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
+	// Full character-generation choices remain pending; the extra party is debug-only.
+	const party = [
+		eng.createPartyMember({
+			classId: 2,
+			level: 7,
+			animId: 0x6000,
+			name: "FIGHTER",
+			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+		}),
+		...(debugMode
+			? [
+					eng.createPartyMember({
+						classId: 1,
+						level: 7,
+						animId: 0x6001,
+						name: "MAGE",
+						abilities: { int: 17, dex: 15, con: 12 },
+					}),
+					eng.createPartyMember({
+						classId: 3,
+						level: 7,
+						animId: 0x6003,
+						name: "CLERIC",
+						abilities: { wis: 17, str: 14, con: 14 },
+					}),
+				]
+			: []),
+	];
+	for (const pc of party) {
+		eng.game.joinParty(pc);
+		if (!debugMode)
+			eng.game.initActorPos(pc); // Game.cpp:393–431
+		else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+	}
+	eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
+	if (!debugMode) areaName = party[0].AreaName.toUpperCase();
 	setStatus(`loading ${areaName}…`);
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
@@ -658,7 +727,6 @@ async function boot(filesystem, label) {
 	// change=true enters the area: sets Game.currentArea/mapIndex (GemRB LoadMap).
 	let map = eng.game.getMap(areaName, true);
 	if (!map) throw new Error(`area ${areaName} not found`);
-	map.initActors();
 
 	// Zone loader: every ARE in the game key, selectable. Choosing one reloads with
 	// ?area=<ref> (the host's existing area override) — a clean re-boot of that zone.
@@ -789,45 +857,12 @@ async function boot(filesystem, label) {
 	};
 	centerOn(startPos);
 
-	// Demo party: rule-derived PCs (charbase template + the ported chargen laws —
-	// THAC0/saves/HP/lore/gold/APR from the real tables, class kit equipped).
-	// The full char-gen GUI flow / GAM load is a later milestone.
-	const party = [
-		eng.createPartyMember({
-			classId: 2,
-			level: 7,
-			animId: 0x6000,
-			name: "FIGHTER",
-			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-		}),
-		...(debugMode
-			? [
-					eng.createPartyMember({
-						classId: 1,
-						level: 7,
-						animId: 0x6001,
-						name: "MAGE",
-						abilities: { int: 17, dex: 15, con: 12 },
-					}),
-					eng.createPartyMember({
-						classId: 3,
-						level: 7,
-						animId: 0x6003,
-						name: "CLERIC",
-						abilities: { wis: 17, str: 14, con: 14 },
-					}),
-				]
-			: []),
-	];
-	party.forEach((pc, i) => {
-		eng.game.joinParty(pc); // the game.pcs roster + InParty slot (Game.cpp:1699)
-		// initActorPos reads the START/STARTPOS tables (the AR0602 game-start spot);
-		// it is only correct for the start area. Other zones use the entrance startPos.
-		if (isStartArea && !debugMode)
-			eng.game.initActorPos(pc); // Game.cpp:393–431
-		else pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
-		map.addActor(pc, true);
-	});
+	if (debugMode) {
+		party.forEach((pc, i) => {
+			pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
+			map.addActor(pc, true);
+		});
+	}
 	centerOn(party[0].Pos);
 
 	// Interactive area objects project the engine's door and container state.
@@ -1473,6 +1508,10 @@ async function boot(filesystem, label) {
 	});
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 	window.addEventListener("keydown", (ev) => {
+		// Keep normal keyboard navigation in the host controls. World hotkeys
+		// apply on the canvas/body; Shift-Tab can always leave the canvas.
+		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
+		if (ev.key === "Tab" && ev.shiftKey) return;
 		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684): TAB reveals overhead
 		// names for visible actors + HP ratios for the party.
 		if (ev.key === "Tab") {
@@ -1489,10 +1528,13 @@ async function boot(filesystem, label) {
 		ev.preventDefault();
 		clampView();
 	});
-	window.addEventListener("resize", () => {
+	// The toolbar status can wrap without a window resize. Track the actual
+	// viewport so the canvas buffer and click-to-world transform stay aligned.
+	const viewportObserver = new ResizeObserver(() => {
 		sizeCanvas();
 		clampView();
 	});
+	viewportObserver.observe(stage);
 
 	// Area swap: the engine's per-tick ChangeMap (GameControl.cpp:2726) already
 	// entered the destination map (Game.currentArea changed); the host projects it
@@ -1542,6 +1584,16 @@ async function boot(filesystem, label) {
 	const TICK_MS = 1000 / 15;
 	function frame(t) {
 		requestAnimationFrame(frame);
+		// GemRB loads maps synchronously. Hold simulation time while this host
+		// prepares a destination or its view; never catch up the elapsed wall time.
+		if (pendingLoads.size || swapping) {
+			suspendClock();
+			last = t;
+			acc = 0;
+			drawWorld();
+			return;
+		}
+		resumeClock();
 		if (!last) last = t;
 		acc += t - last;
 		last = t;
@@ -1556,6 +1608,11 @@ async function boot(filesystem, label) {
 			// Game.updateScripts bumps Ticks (Scriptable.update), drains pathfinder results,
 			// runs map scripts + actor movement (DoStep), then syncs the pathfinder.
 			eng.game.updateScripts();
+			if (pendingLoads.size) {
+				suspendClock();
+				acc = 0;
+				break;
+			}
 			// Fallback AI for script-less creatures only: authored BCS scripts now run
 			// (boot-scripts wiring); a hostile creature without any script that was
 			// attacked fights back against its LastAttacker when idle.
@@ -1572,6 +1629,10 @@ async function boot(filesystem, label) {
 					if (action) a.commandActor(action);
 				}
 			}
+		}
+		if (pendingLoads.size) {
+			drawWorld();
+			return;
 		}
 		// GlobalTimer (GlobalTimer.cpp:119–184): fog → effects → projectiles →
 		// advanceTime, self-gated to the 15 Hz tick on the platform clock.

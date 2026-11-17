@@ -16,6 +16,12 @@ opening dungeon using the same world state for rendering, scripts, combat,
 inventory, and area transitions. The browser must not silently substitute a
 pre-made party or an area preview for that flow.
 
+The [new-game setup audit](specs/bg2-new-game-audit.md) compares the active
+browser path with GemRB's BG2 entry sequence and identifies the remaining
+startup and save-loading gaps. Persistent actors' scripted travel now defers
+while the browser prepares an uncached destination; see the
+[area travel analysis](specs/area-boot-sequence.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam).
+
 The current `apps/game` default loads the campaign template with one labelled
 provisional level-7 fighter; an explicit debug mode creates three characters
 and permits area previews. A demo-data headless test reaches the authored

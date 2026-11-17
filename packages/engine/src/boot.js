@@ -68,7 +68,7 @@ import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
-import { parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
+import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { parseBam } from "./plugins/BAMImporter/BAMImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
@@ -281,13 +281,29 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 
 	async function prefetchCreatureDependencies(parsed) {
 		if (parsed) {
+			// Actions.cpp:3097–3139 selects a joined dialog from PDIALOG. Keep
+			// the post/join variants ready for synchronous dialog loading after
+			// recruitment (browser prefetch deviation, no actor state changes).
+			const pdialog = tables.get("PDIALOG");
+			const partyDialogs = [
+				"POST_DIALOG_FILE",
+				"JOIN_DIALOG_FILE",
+				"25POST_DIALOG_FILE",
+				"25JOIN_DIALOG_FILE",
+			]
+				.map((column) => pdialog?.getField(parsed.scriptName ?? "", column))
+				.filter((ref) => ref && ref !== "*");
 			// the CRE's five script slots (CREImporter.cpp:1008–1012), its items
 			// (ReadInventory) and its dialog tree must be cached before
 			// importCreature / dialog start run synchronously.
 			await Promise.all([
 				prefetchScriptList(parsed.scripts),
 				prefetchDlg(parsed.dialogResRef),
+				...partyDialogs.map(prefetchDlg),
 				...(parsed.items ?? []).map((it) => prefetchParsed(it.resRef, "itm", objParser(parseItm))),
+				// ReadSpellbook restores the CRE's saved pages. Their SPL resources
+				// must be ready when an authored script casts synchronously.
+				...[...new Set([...(parsed.knownSpells ?? []), ...(parsed.memorizedSpells ?? [])].map((spell) => upper(spell.resRef)))].map((ref) => prefetchParsed(ref, "spl", objParser(parseSpl))),
 			]);
 		}
 		return parsed;
@@ -297,6 +313,53 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 		const parsed = await prefetchParsed(ref, "cre", objParser(parseCre));
 		await prefetchCreatureDependencies(parsed);
 		return parsed;
+	}
+
+	async function prefetchScriptDependencies(ref) {
+		// CacheScript and CreateCreatureCore are synchronous. Follow explicit
+		// BCS resource operands before the area starts (GameScript.cpp:1816–1849,
+		// Actions.cpp:757–760,851–855). Dynamic references remain a host seam.
+		const visited = new Set();
+		// Faithful ParseBCS reader for the dependency scan (GemRB has one BCS parser).
+		const bcsScanParser = new ParseBCS({ log: () => {} });
+		const prepareScript = async (scriptRef) => {
+			const scriptKey = upper(scriptRef);
+			if (!scriptKey || scriptKey === "NONE" || visited.has(scriptKey)) return;
+			visited.add(scriptKey);
+			const scriptBytes = await prefetchBcs(scriptKey);
+			if (!scriptBytes) return;
+			let responseBlocks;
+			try {
+				responseBlocks =
+					bcsScanParser.readScript(new MemoryStream(scriptKey, scriptBytes))?.responseBlocks ?? [];
+			} catch (err) {
+				logger.warning("Boot", "BCS {} dependency scan failed: {}", scriptKey, err?.message ?? err);
+				return;
+			}
+			const dependencies = [];
+			for (const block of responseBlocks)
+				for (const response of block.responseSet?.responses ?? [])
+					for (const action of response.actions) {
+						const symbol = ids
+							.get("ACTION")
+							?.symbolOf(action.actionID)
+							?.split("(")[0]
+							?.toLowerCase();
+						if (!action.string0Parameter) continue;
+						if (symbol === "startcutscene" || symbol === "startcutsceneex")
+							dependencies.push(prepareScript(action.string0Parameter));
+						else if (
+							symbol?.startsWith("createcreature") &&
+							!symbol.includes("copy") &&
+							!symbol.includes("location")
+						)
+							dependencies.push(prefetchCreature(action.string0Parameter));
+						else if (symbol?.startsWith("createvisualeffect"))
+							dependencies.push(prefetchVvcEffect(action.string0Parameter));
+					}
+			await Promise.all(dependencies);
+		};
+		await prepareScript(ref);
 	}
 
 	async function prefetchArea(ref) {
@@ -322,63 +385,23 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 						prefetchParsed(e.resref, "itm", objParser(parseItm)),
 					),
 					...(entities.actors ?? []).flatMap((e) => [
-						e.creResRef ? prefetchCreature(e.creResRef) : null,
+						e.embedded
+							? (async () => {
+									e.embeddedCreature = await prefetchCreatureDependencies(
+										parseCre({ name: `${key}:${e.name}`, bytes: actorCreBytes(bytes, e) }),
+									);
+								})()
+							: e.creResRef
+								? prefetchCreature(e.creResRef)
+								: null,
 						prefetchScriptList(Object.values(e.scripts ?? {})),
 						prefetchDlg(e.dialog),
 					]),
 				]);
-				// CacheScript and CreateCreatureCore are synchronous. Follow explicit
-				// BCS resource operands before the area starts (GameScript.cpp:1816–1849,
-				// Actions.cpp:757–760,851–855). Dynamic references remain a host seam.
-				const visited = new Set();
-				// Faithful ParseBCS reader for the dependency scan (GemRB has one BCS parser).
-				const bcsScanParser = new ParseBCS({ log: () => {} });
-				const prepareScript = async (scriptRef) => {
-					const scriptKey = upper(scriptRef);
-					if (!scriptKey || scriptKey === "NONE" || visited.has(scriptKey)) return;
-					visited.add(scriptKey);
-					const scriptBytes = await prefetchBcs(scriptKey);
-					if (!scriptBytes) return;
-					let responseBlocks;
-					try {
-						responseBlocks =
-							bcsScanParser.readScript(new MemoryStream(scriptKey, scriptBytes))?.responseBlocks ??
-							[];
-					} catch (err) {
-						logger.warning(
-							"Boot",
-							"BCS {} dependency scan failed: {}",
-							scriptKey,
-							err?.message ?? err,
-						);
-						return;
-					}
-					const dependencies = [];
-					for (const block of responseBlocks)
-						for (const response of block.responseSet?.responses ?? [])
-							for (const action of response.actions) {
-								const symbol = ids
-									.get("ACTION")
-									?.symbolOf(action.actionID)
-									?.split("(")[0]
-									?.toLowerCase();
-								if (!action.string0Parameter) continue;
-								if (symbol === "startcutscene" || symbol === "startcutsceneex")
-									dependencies.push(prepareScript(action.string0Parameter));
-								else if (
-									symbol?.startsWith("createcreature") &&
-									!symbol.includes("copy") &&
-									!symbol.includes("location")
-								)
-									dependencies.push(prefetchCreature(action.string0Parameter));
-								else if (symbol?.startsWith("createvisualeffect"))
-									dependencies.push(prefetchVvcEffect(action.string0Parameter));
-							}
-					await Promise.all(dependencies);
-				};
+
 				await Promise.all([
-					prepareScript(header.scriptName),
-					...(entities.infoPoints ?? []).map((e) => prepareScript(e.script)),
+					prefetchScriptDependencies(header.scriptName),
+					...(entities.infoPoints ?? []).map((e) => prefetchScriptDependencies(e.script)),
 				]);
 				record = { name: key, header, entities };
 				logger.message(
@@ -471,6 +494,7 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 		prefetchPro,
 		peekPro: (ref) => pros.get(upper(ref)) ?? null,
 		prefetchBcs,
+		prefetchScriptDependencies,
 		peekBcs: (ref) => bcs.get(upper(ref)) ?? null,
 		prefetchVvc,
 		peekVvc: (ref) => vvcs.get(upper(ref)) ?? null,
@@ -538,6 +562,7 @@ export function createGameDataServices(cache, opts = {}) {
 /** Tables the boot path reads before anything else (best-effort; missing ones cache null). */
 export const BOOT_TABLES = [
 	"strings",
+	"pdialog",
 	"randcolr",
 	"mastarea",
 	"startare",
@@ -966,6 +991,7 @@ export async function bootEngine({
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
 	const actorServices = {
 		onDebugEvent: emitDebugEvent,
+		log: (level, message) => logger[level]?.("Actor", message),
 		hasFeature: hf,
 		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
 		gameData: null,
@@ -1289,9 +1315,12 @@ export async function bootEngine({
 	actorServices.gameControl = gameControl;
 	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
-	// GetMap -> services.loadMap builds the engine Map from the pre-fetched ARE record.
+	// GetMap -> Game.LoadMap -> the ARE importer over prefetched resources.
 	const game = new Game({
 		gameData,
+		onDebugEvent: emitDebugEvent,
+		// Game.cpp:76–84 classifies master areas during Game construction.
+		loadTable: (ref) => gameData.loadTable(ref, true),
 		hasFeature: hf,
 		time: timeStruct,
 		gameControl,
@@ -1306,9 +1335,10 @@ export async function bootEngine({
 			const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
 			return worldMapArray.getWorldMap(idx);
 		},
-		loadMap: (name) =>
+		loadMapResource: (name) =>
 			importArea(cache.peekArea(name), {
 				gameData,
+				actorServices,
 				game,
 				hasFeature: hf,
 				searchMap: cache.peekSearchmap(name),
@@ -1393,6 +1423,12 @@ export async function bootEngine({
 	if (script) {
 		actorServices.scriptRuntime = script.runtime;
 		game.services.scriptRuntime = script.runtime;
+		// Game.cpp:69–72 installs Interface::GlobalScript (default BALDUR,
+		// Interface.h:370). Runtime construction needs the Game first, so this
+		// injected boot defers the constructor's SetScript until the runtime exists.
+		const globalScript = config.globalScript ?? "BALDUR";
+		await cache.prefetchScriptDependencies(globalScript);
+		game.setScript(globalScript, 0);
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.
 		script.runtime.startCutScene = (ref, sender, testConditions) => {
@@ -1628,6 +1664,8 @@ export async function bootEngine({
 
 	/** Load the unmodified campaign template before entering its first area. */
 	async function loadCampaignTemplate(ref = "BALDUR") {
+		if (game.maps.length || game.pcs.length || game.npcs.length)
+			throw new Error("Campaign template requires a fresh game");
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
 		const gam = parseGam({ name: `${ref}.gam`, bytes });
@@ -1640,20 +1678,33 @@ export async function bootEngine({
 								parseCre({ name: record.creResRef || "GAM creature", bytes: record.embeddedCre }),
 							)
 						: await cache.prefetchCreature(record.creResRef);
-					if (parsed) return importCreature(parsed, actorServices);
-					logger.warning("Boot", "Campaign creature {} not found", record.creResRef);
+					const actor = parsed && importCreature(parsed, actorServices);
+					if (!actor) throw new Error("CRE resource missing or invalid");
+					return actor;
 				} catch (err) {
-					logger.warning(
-						"Boot",
-						"Campaign creature {} could not be loaded: {}",
-						record.creResRef,
-						err?.message ?? err,
+					throw new Error(
+						`Campaign creature ${record.creResRef} could not be loaded: ${err?.message ?? err}`,
+						{ cause: err },
 					);
 				}
-				return null;
 			}),
 		);
+		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
+		// before publishing the replacement world. The fresh-game bridge already
+		// owns its empty Game, so defer applying GAM state until both are ready.
+		const worldMapRef = config.worldMap ?? "worldmap";
+		const wmpBytes = await scheduler.getBytes(worldMapRef, extToType("wmp"));
+		if (!wmpBytes) throw new Error(`Campaign world map ${worldMapRef}.wmp not found`);
+		const newWorldMap = buildWorldMapArray(
+			parseWmp({ name: `${worldMapRef}.wmp`, bytes: wmpBytes }),
+			{
+				getString,
+				hasFeature: hf,
+				loadTable: (ref) => gameData.loadTable(ref, true),
+			},
+		);
 		importCampaignTemplate(game, gam, actors);
+		worldMapArray = newWorldMap;
 		logger.message(
 			"Boot",
 			"campaign {}.gam loaded: {} NPCs imported, {} party slots, {} globals",
@@ -1662,24 +1713,13 @@ export async function bootEngine({
 			gam.party?.length ?? 0,
 			gam.globals?.length ?? 0,
 		);
-		// Interface::LoadGame loads the WMP worldmap alongside the GAM (WorldMapName[0]).
-		const wmpBytes = await scheduler.getBytes(config.worldMap ?? "worldmap", extToType("wmp"));
-		if (wmpBytes) {
-			worldMapArray = buildWorldMapArray(parseWmp({ name: "worldmap.wmp", bytes: wmpBytes }), {
-				getString,
-				hasFeature: hf,
-				loadTable: (ref) => gameData.loadTable(ref, true),
-			});
-			const wm0 = worldMapArray.getWorldMap(0);
-			logger.message(
-				"Boot",
-				"worldmap loaded: {} areas, {} links",
-				wm0?.getEntryCount?.() ?? 0,
-				wm0?.getLinkCount?.() ?? 0,
-			);
-		} else {
-			logger.warning("Boot", "worldmap.wmp not found; world-map travel disabled");
-		}
+		const wm0 = worldMapArray.getWorldMap(0);
+		logger.message(
+			"Boot",
+			"worldmap loaded: {} areas, {} links",
+			wm0?.getEntryCount?.() ?? 0,
+			wm0?.getLinkCount?.() ?? 0,
+		);
 		// Interface::LoadGame:2583 — UpdateActorConfig so Game-dependent config reruns.
 		updateActorConfig({
 			game,
@@ -1724,7 +1764,11 @@ export async function bootEngine({
 		chooseDialogOption: (index) => dialogDictionary.set("DialogChoose", index),
 		continueDialog: () =>
 			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? -2),
-		closeDialogChoice: () => dialogDictionary.set("DialogChoose", -2),
+		// GUIWORLD.py:69–103: both End and Continue select DialogOption.
+		// A final transition can carry actions (eg. Imoen's JoinParty), so
+		// closing the window directly would discard authored state changes.
+		closeDialogChoice: () =>
+			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? -2),
 		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235). */
 		setViewportRegion: (r) => {
 			gcViewport = r;

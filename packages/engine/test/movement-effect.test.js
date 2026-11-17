@@ -28,7 +28,7 @@ function setup({ resident = false } = {}) {
 	const destination = new AreaMap("AR2000", new TileMap());
 	const loads = [];
 	const game = new Game({
-		loadMap: (name) => {
+		loadMapResource: (name) => {
 			loads.push(name);
 			return name.toLowerCase() === "ar2000" ? destination : null;
 		},
@@ -153,7 +153,7 @@ test("eviction detaches persistent NPCs and a fresh area reattaches the same act
 	assert.equal(source.actors.length, 0);
 	assert.equal(game.getGlobalActorByGlobalID(npc.getGlobalID()), npc);
 	const replacement = new AreaMap("AR1000", new TileMap());
-	game.services.loadMap = () => replacement;
+	game.services.loadMapResource = () => replacement;
 	assert.equal(game.getMap("AR1000", true), replacement);
 	assert.equal(npc.getCurrentArea(), replacement);
 	assert.deepEqual(replacement.actors, [npc]);

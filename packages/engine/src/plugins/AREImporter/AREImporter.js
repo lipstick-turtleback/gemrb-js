@@ -17,9 +17,11 @@
 import { AreaAnimation } from "../../core/AreaAnimation.js";
 import { CREItem } from "../../core/Inventory.js";
 import { AreaMap } from "../../core/Map.js";
+import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { Point, Region } from "../../core/Region.js";
 import { Door } from "../../core/Scriptable/Door.js";
+import { importCreature } from "../CREImporter/CREImporter.js";
 
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
@@ -43,26 +45,36 @@ export function importArea(record, deps = {}) {
 		...(deps.mapServices ?? {}),
 	});
 
-	// ARE-placed actors (AREImporter.cpp GetActor; Game::LoadArea). Embedded-CRE and
-	// schedule/difficulty filtering are later boot steps; load every stub's CRE now.
+	// AREImporter.cpp:1100–1180: embedded CRE state wins over an external
+	// resource; the area's placement, schedule and nonempty script slots follow.
 	// The area entry's non-empty script slots override the CRE's (AREImporter.cpp:1172–1176).
 	const scriptSlots = { override: 0, specifics: 2, class: 4, race: 5, general: 6, default: 7 };
 	for (const ent of entities.actors ?? []) {
-		if (!ent.creResRef) continue;
-		const actor = gameData?.getCreature?.(ent.creResRef);
+		const actor = ent.embedded
+			? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
+			: gameData?.getCreature?.(ent.creResRef);
 		if (!actor) continue;
 		actor.creResRef = ent.creResRef;
+		map.addActor(actor, false);
 		actor.setPos(ent.pos);
-		actor.setOrientation(ent.orientation, false);
-		actor.HomeLocation = { x: ent.pos.x, y: ent.pos.y };
+		const destination = ent.destination ?? ent.pos;
+		actor.Destination = new Point(destination.x, destination.y);
+		actor.HomeLocation = new Point(destination.x, destination.y);
+		actor.maxWalkDistance = ent.maxDistance ?? 0;
+		actor.Spawned = ent.spawned ?? 0;
+		actor.appearance = ent.schedule ?? actor.appearance;
+		if (ent.flags & 8 /* AF_NAME_OVERRIDE, AREImporter.cpp:1133 */) actor.setScriptName(ent.name);
+		actor.setOrientation(clampToOrientation(ent.orientation), false);
+		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
+		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
 		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
 		if (actor.services.scriptRuntime) {
 			for (const [kind, slot] of Object.entries(scriptSlots)) {
 				const ref = ent.scripts?.[kind];
-				if (ref && ref.toUpperCase() !== "NONE") actor.setScript(ref, slot);
+				if (ref) actor.setScript(ref, slot);
 			}
 		}
-		map.addActor(actor, false);
+		actor.refreshEffects();
 	}
 
 	// The area's own script runs from the last slot (AREImporter.cpp:1507–1512).

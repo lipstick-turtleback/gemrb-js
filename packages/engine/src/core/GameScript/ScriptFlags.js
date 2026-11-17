@@ -38,6 +38,10 @@ export const AF_SCR_INSTANT = 8192;
 export const AF_INSTANT = AF_DLG_INSTANT | AF_SCR_INSTANT;
 export const AF_IWD2_OVERRIDE = 16384;
 
+// Host-loading deviation: keep a one-shot action at the head of its queue
+// until an asynchronously prepared resource is available.
+export const ACTION_DEFERRED = Symbol("action deferred for resource loading");
+
 export const TF_CONDITION = 1; // GameScript.h:253 (trigger metadata)
 export const TF_SAVED = 2; // GameScript.h:254 (trigger metadata)
 export const AF_CHASE = 1024; // GameScript.h:306

@@ -61,8 +61,8 @@ test("loaded maps prefer the latest matching resref and master insertion preserv
 	const entries = [];
 	const game = new Game({
 		loadTable: () => new Table("2DA V1.0\n0\nVALUE\nMASTER 1"),
-		loadMap: (name, change) => {
-			entries.push(["load", name, change]);
+		loadMapResource: (name, day) => {
+			entries.push(["load", name, day]);
 			return name === "missing" ? null : new AreaMap(name, tiles(), { masterArea: true });
 		},
 		enterArea: (area, day) => entries.push(["enter", area.getScriptRef(), day]),
@@ -84,13 +84,32 @@ test("loaded maps prefer the latest matching resref and master insertion preserv
 	assert.equal(game.getMap(-1), null);
 	assert.deepEqual(entries, [
 		["enter", "AR0001", true],
-		["load", "master", false],
+		["load", "master", true],
 		["enter", "master", true],
 		["load", "missing", true],
 	]);
 	assert.equal(game.isDay(20), true);
 	assert.equal(game.isDay(21), false);
 	assert.equal(game.isDay(30), true);
+});
+
+test("GetMap uses LoadMap to initialize area actors once before first use", () => {
+	const map = new AreaMap("ARTEST", tiles());
+	const resident = actor("resident");
+	map.addActor(resident, false);
+	let initialized = 0;
+	const initActors = map.initActors.bind(map);
+	map.initActors = () => {
+		initialized++;
+		initActors();
+	};
+	const game = new Game({ loadMapResource: () => map });
+	assert.equal(resident.getCurrentArea(), null);
+	assert.equal(game.getMap("ARTEST", true), map);
+	assert.equal(resident.getCurrentArea(), map);
+	assert.equal(initialized, 1);
+	assert.equal(game.getMap("ARTEST", true), map);
+	assert.equal(initialized, 1, "a cached area does not reinitialize its actors");
 });
 
 test("area actor and scriptable registries preserve each lookup's order and save filter", () => {

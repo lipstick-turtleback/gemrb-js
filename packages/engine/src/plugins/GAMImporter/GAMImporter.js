@@ -36,6 +36,12 @@ export function importCampaignTemplate(game, gam, actors) {
 	if (game.maps.length || game.pcs.length || game.npcs.length)
 		throw new Error("Campaign template requires a fresh game");
 	if (gam.party.length) throw new Error("Campaign template contains a saved party");
+	// GAMImporter.cpp:191–195 passes every GetActor result to AddNPC, which
+	// requires an actor (Game.cpp:955–970). Reject an incomplete roster before
+	// applying header/global state instead of silently omitting campaign NPCs.
+	for (const [index, record] of gam.npcs.entries()) {
+		if (!actors[index]) throw new Error(`Campaign creature ${record.creResRef} is missing`);
+	}
 	game.gameTime = (gam.gameTimeSeconds * game.time.defaultTicksPerSec) >>> 0;
 	game.whichFormation = gam.whichFormation;
 	game.formations = [...gam.formations];
@@ -54,7 +60,6 @@ export function importCampaignTemplate(game, gam, actors) {
 	for (const entry of gam.journal) game.journal.appendLoadedEntry(entry);
 	for (const [index, record] of gam.npcs.entries()) {
 		const actor = actors[index];
-		if (!actor) continue; // missing CRE is reported by the resource loader
 		actor.creResRef = record.creResRef;
 		actor.setPos(record.pos, true);
 		actor.Destination.x = record.pos.x;
@@ -66,6 +71,9 @@ export function importCampaignTemplate(game, gam, actors) {
 		actor.createStats(); // GAMImporter.cpp:500 PCStats; quick-slot restore remains pending.
 		game.addNPC(actor);
 	}
+	// GAMImporter.cpp:198–200: convert relative inventory expiry only after
+	// the new game's clock and persistent actor roster have been restored.
+	game.resolveItemExpiry();
 }
 
 // --- Phase 2 (core-mirror-gemrb): GAM byte decode folded into this engine plugin ---

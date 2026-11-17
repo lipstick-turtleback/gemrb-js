@@ -10,11 +10,11 @@
 // The byte-level decode lives in @grb/core parseSpl; this module maps the parsed
 // record onto the engine Spell/SPLExtHeader classes, mirroring SPLImporter.cpp
 // GetSpell (:90–168) / GetExtHeader (:171–220). The embedded feature blocks map
-// through core/FeatureBlock (the shared EFF V1 field map).
+// through EFFImporter (the shared effect field map).
 
 import { FX_TARGET } from "../../core/Effect.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { importFeatures } from "../../core/FeatureBlock.js";
+import { importFeatures } from "../EFFImporter/EFFImporter.js";
 import { SpecialSpell } from "../../core/GameData.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";

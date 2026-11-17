@@ -177,6 +177,13 @@ GUI: show options; player pick → DialogChoose(x); END/CONTINUE windows
      auto-pick dict["DialogOption"]
 ```
 
+Both buttons use `GUIWORLD.CloseContinueWindow`, which writes `DialogChoose`
+from `DialogOption` (`GUIScripts/GUIWORLD.py:69–103`). End is a final transition,
+not a direct `EndDialog` request: its actions still execute. The active boot
+bridge now follows this for `closeDialogChoice` as well as `continueDialog`.
+The real demo rescue test pins Imoen's final `JoinParty()` action, recruitment
+of the same actor and the switch to her joined dialogue.
+
 ## 5. Executing a transition (`DialogChooseTransition`, :259)
 
 ```

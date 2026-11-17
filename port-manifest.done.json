@@ -3280,11 +3280,13 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 910,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior.",
 			"tests": [
 				"packages/core/test/area.test.js",
 				"packages/core/test/are-writer.test.js",
-				"packages/core/test/area-real-disc.test.js"
+				"packages/core/test/area-real-disc.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/boot-scripts.test.js"
 			],
 			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
 			"portPercent": 100
@@ -3462,11 +3464,13 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows.",
+			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work.",
 			"round": 909,
 			"tests": [
 				"packages/engine/test/cre-decode.test.js",
-				"packages/engine/test/cre-real-disc.test.js"
+				"packages/engine/test/cre-real-disc.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/boot-scripts.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3530,8 +3534,12 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged.",
-			"tests": ["packages/core/test/gam.test.js", "packages/engine/test/journal.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200).",
+			"tests": [
+				"packages/core/test/gam.test.js",
+				"packages/engine/test/journal.test.js",
+				"packages/engine/test/boot.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
@@ -4273,19 +4281,27 @@
 			"round": 920
 		},
 		{
-			"source": "core/GameScript/GameScript.cpp:1816–1849 (CacheScript) + core/Scriptable/Scriptable.cpp:120–138 (SetScript) + core/Interface.cpp:2813–2850 (QuerySlot*) + :1530 (FistStat)",
+			"source": "core/GameScript/GameScript.cpp:1816–1849 (CacheScript) + core/Scriptable/Scriptable.cpp:120–138 (SetScript) + core/Interface.cpp:2813–2850 (QuerySlot*) + :1530 (FistStat) + core/Game.cpp:69–84 and core/Interface.h:370 (global script and master areas)",
 			"target": "packages/engine/src/boot.js (BCS/AI wiring)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-scripts.test.js", "scripts/probe-boot-combat.mjs"],
-			"notes": "r921 authored-AI wiring: BCS prefetch cache (prefetchBcs/peekBcs) + readScriptStream MemoryStream seam; prefetchCreature fetches the CRE scripts + items, prefetchArea the area/actor scripts; querySlot/querySlotEffects from Game.SlotTable, fistStat=IE_CLASS, FIST item + fistweap.2da at boot (SetupFist lands in the real fist slot); GameControl viewport stub returns a real Region (tickScripting pointInside) with eng.setViewportRegion host sync. Host fallback AI now only commands script-less creatures. Verified: mephit BCS AI damages the party uncommanded (seed 123, ~tick 33) headlessly + browser probe AI phase; AR0602 intro script executes (PlayDead etc.).",
+			"tests": [
+				"packages/engine/test/boot-scripts.test.js",
+				"scripts/probe-boot-combat.mjs",
+				"packages/engine/test/boot.test.js"
+			],
+			"notes": "r921 authored-AI wiring: BCS prefetch cache (prefetchBcs/peekBcs) + readScriptStream MemoryStream seam; prefetchCreature fetches the CRE scripts + items, prefetchArea the area/actor scripts; querySlot/querySlotEffects from Game.SlotTable, fistStat=IE_CLASS, FIST item + fistweap.2da at boot (SetupFist lands in the real fist slot); GameControl viewport stub returns a real Region (tickScripting pointInside) with eng.setViewportRegion host sync. Host fallback AI now only commands script-less creatures. Verified: mephit BCS AI damages the party uncommanded (seed 123, ~tick 33) headlessly + browser probe AI phase; AR0602 intro script executes (PlayDead etc.). 2026-11-17 boot audit: installs BALDUR/config.globalScript in Game slot 0 after runtime construction, preparing explicit static dependencies with the shared cache walker. Real-demo global response runs through Game.updateScripts; synthetic cyclic dependency graph terminates. Host now joins/positions the provisional protagonist and consolidates the roster before first map entry; the opening test pins attachment without duplication. Boot also supplies Game's loadTable service so the constructor registers mastarea.2da row names; real-demo assertions cover all entries.",
 			"round": 921
 		},
 		{
-			"source": "core/DialogHandler.cpp + core/Interface.cpp:1915–1955 (HandleGUIBehaviour) + core/GUI/GameControl.cpp:1978–1990 (TryToTalk) + plugins/DLGImporter/DLGImporter.cpp",
+			"source": "core/DialogHandler.cpp + core/Interface.cpp:1915–1955 (HandleGUIBehaviour) + core/GUI/GameControl.cpp:1978–1990 (TryToTalk) + plugins/DLGImporter/DLGImporter.cpp + GUIScripts/GUIWORLD.py:69–103 (End/Continue transition selection)",
 			"target": "packages/engine/src/boot.js (dialog wiring) + apps/game (DOM dialog panel)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-dialog.test.js", "scripts/probe-boot-combat.mjs"],
-			"notes": "r922 dialog wiring: DLG prefetch cache (CRE dialogResRef + ARE overrides + PLAYER1); DialogHandler assembled with the script runtime; GameControl stub grew real dialogue-flag storage (BitOp switch) + inDialog/hasDialogParticipant/cutscene; the DialogChoose variable pump ported (continue/end windows → emit events, the GUI-script callbacks are presentation); eng.tryToTalk (NIDSpecial1 command with the upstream guards); host DOM panel renders lines/options via async TLK prefetch and writes DialogChoose responses. Demo PCs get PLAYER1 dialog. Field fix: CRE/ARE dialog now setDialog (Dialog, not DialogResRef).",
+			"tests": [
+				"packages/engine/test/boot-dialog.test.js",
+				"scripts/probe-boot-combat.mjs",
+				"packages/engine/test/boot-scripts.test.js"
+			],
+			"notes": "r922 dialog wiring: DLG prefetch cache (CRE dialogResRef + ARE overrides + PLAYER1); DialogHandler assembled with the script runtime; GameControl stub grew real dialogue-flag storage (BitOp switch) + inDialog/hasDialogParticipant/cutscene; the DialogChoose variable pump ported (continue/end windows → emit events, the GUI-script callbacks are presentation); eng.tryToTalk (NIDSpecial1 command with the upstream guards); host DOM panel renders lines/options via async TLK prefetch and writes DialogChoose responses. Demo PCs get PLAYER1 dialog. Field fix: CRE/ARE dialog now setDialog (Dialog, not DialogResRef). 2026-11-17: End now chooses DialogOption instead of aborting the conversation, preserving final-transition actions. Real-demo opening test verifies original Imoen recruitment, NPC-store removal and IMOENJ; PDIALOG and joined/post-party DLG variants are prefetched. Minimal host chrome refreshed without changing engine command paths.",
 			"round": 922
 		},
 		{

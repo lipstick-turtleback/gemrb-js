@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
+import { ACTION_DEFERRED } from "../src/core/GameScript/ScriptFlags.js";
 import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
 import { CT, TRAVEL_PARTY } from "../src/core/Scriptable/Scriptable.js";
 import {
@@ -18,6 +19,7 @@ import {
 	MovementState,
 	Orient,
 	Point,
+	ScriptRuntime,
 	SearchmapPoint,
 	Table,
 	TileMap,
@@ -46,6 +48,118 @@ test("unavailable exit is reported once while repeated entry attempts continue",
 	assert.equal(events[0].type, "travel-unavailable");
 	assert.equal(events[0].area, "AR2000");
 	assert.equal(actor.getCurrentArea(), map);
+});
+
+test("scripted transfers report a failed load and a real area change, but not same-area placement", () => {
+	const events = [];
+	const source = new AreaMap("AR1000", new TileMap(), {
+		onDebugEvent: (event) => events.push(event),
+	});
+	const destination = new AreaMap("AR2000", new TileMap());
+	const game = new Game();
+	game.addMap(source);
+	const actor = actorAt(source, 1);
+	assert.equal(moveBetweenAreasCore(game, actor, "AR2000", new Point(32, 24), -1, false), false);
+	assert.deepEqual(events, [{ type: "script-travel-failed", actor, area: "AR2000" }]);
+	game.addMap(destination);
+	assert.equal(moveBetweenAreasCore(game, actor, "AR2000", new Point(32, 24), -1, false), true);
+	assert.deepEqual(events[1], { type: "actor-area-changed", actor, source, destination });
+	assert.equal(moveBetweenAreasCore(game, actor, "AR2000", new Point(40, 24), -1, false), true);
+	assert.equal(events.length, 2);
+});
+
+test("scripted travel waits for an uncached destination and retains subsequent actions", () => {
+	const events = [];
+	let state = "pending";
+	const game = new Game({ prepareScriptTravel: () => state });
+	const source = new AreaMap("AR1000", new TileMap(), {
+		onDebugEvent: (event) => events.push(event),
+	});
+	const destination = new AreaMap("AR2000", new TileMap());
+	game.addMap(source);
+	const actor = actorAt(source, 1);
+	game.pcs.push(actor);
+	const calls = [];
+	const runtime = new ScriptRuntime({
+		variables: { game },
+		actions: { 1: handlers.leavearealua, 2: () => calls.push("after") },
+		actionFlags: { 1: 0, 2: 0 },
+		onDebugEvent: (event) => events.push(event),
+	});
+	const action = {
+		actionID: 1,
+		flags: 0,
+		objects: [null, null, null],
+		string0Parameter: "AR2000",
+		string1Parameter: "",
+		pointParameter: new Point(32, 24),
+		int0Parameter: -1,
+	};
+	actor.actionQueue.push(action, { actionID: 2, flags: 0, objects: [null, null, null] });
+	for (let i = 0; i < 5; i++) actor.processActions(runtime);
+	assert.equal(actor.CurrentAction, action);
+	assert.equal(actor.getCurrentArea(), source);
+	assert.deepEqual(calls, []);
+	assert.equal(events.filter((event) => event.type === "script-action").length, 1);
+	game.addMap(destination);
+	state = "ready";
+	actor.processActions(runtime);
+	assert.equal(actor.getCurrentArea(), destination);
+	assert.deepEqual(calls, ["after"]);
+	assert.equal(actor.CurrentAction, null);
+});
+
+test("failed destination preparation releases the scripted action and reports the failure", () => {
+	const events = [];
+	const game = new Game({ prepareScriptTravel: () => "failed" });
+	const source = new AreaMap("AR1000", new TileMap(), {
+		onDebugEvent: (event) => events.push(event),
+	});
+	game.addMap(source);
+	const actor = actorAt(source, 1);
+	const runtime = new ScriptRuntime({
+		variables: { game },
+		actions: { 1: handlers.leavearealua },
+		actionFlags: { 1: 0 },
+	});
+	actor.actionQueue.push({
+		actionID: 1,
+		flags: 0,
+		objects: [null, null, null],
+		string0Parameter: "AR2000",
+		string1Parameter: "",
+		pointParameter: new Point(32, 24),
+		int0Parameter: -1,
+	});
+	actor.processActions(runtime);
+	assert.equal(actor.CurrentAction, null);
+	assert.equal(actor.getCurrentArea(), source);
+	assert.equal(events.filter((event) => event.type === "script-travel-failed").length, 1);
+});
+
+test("entry and overridden travel defer before changing parameters or moving the target", () => {
+	const game = new Game({
+		prepareScriptTravel: () => "pending",
+		loadTable: () => new Table("2DA V1.0\n*\nGATE\nAR2000 45.54"),
+	});
+	const source = new AreaMap("AR1000", new TileMap());
+	game.addMap(source);
+	const sender = actorAt(source, 1);
+	const target = actorAt(source, 1);
+	const runtime = { variables: { game }, matching: { getScriptableFromObject: () => target } };
+	const action = {
+		string0Parameter: "AR2000",
+		string1Parameter: "GATE",
+		pointParameter: new Point(1, 2),
+		int0Parameter: -1,
+	};
+	sender.CurrentAction = action;
+	assert.equal(handlers.leavearealuaentry(sender, action, runtime), ACTION_DEFERRED);
+	assert.equal(sender.CurrentAction, action);
+	assert.equal(action.string1Parameter, "GATE");
+	assert.deepEqual(action.pointParameter, new Point(1, 2));
+	assert.equal(handlers.forceleavearealua(sender, action, runtime), ACTION_DEFERRED);
+	assert.equal(target.getCurrentArea(), source);
 });
 
 test("entrances preserve the facing offset and fall back in compass-flag order", () => {
@@ -250,7 +364,7 @@ test("a mounted travel region moves the party through the real LeaveArea script 
 	const source = new AreaMap("AR1000", tiles, services);
 	const dest = new AreaMap("AR2000", new TileMap());
 	dest.addEntrance("Gate", new Point(400, 200), Orient.N);
-	services.loadMap = () => dest;
+	services.loadMapResource = () => dest;
 	game.addMap(source);
 	game.getMap("AR1000", true);
 	const pc = actorAt(source, 1);

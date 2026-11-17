@@ -81,12 +81,25 @@ Embedded CRE rule: `embedded = creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)`
 The original `AR0601` and `AR0500` templates keep bit 0 set on every
 actor observed. In that form, `creResRef` loads from BIF/override.
 Saved AREs can embed the live CRE records.
+
+The active boot cache now slices embedded CREs at their absolute ARE offsets,
+prepares their dependencies and passes the decoded creature to the same
+`importCreature` implementation. The area mount uses that record rather than
+substituting an external CRE. A synthetic serialized ARE with an embedded
+corpse and deliberately missing external resource pins the full cache path.
 `AF_NAME_OVERRIDE` (8): use
 stub name as script name. Post-load overrides applied to the CRE actor:
 pos, destination/home, `maxWalkDistance`, `Spawned`, `appearance=schedule`,
 script slots 0–7 (`SetScript`), dialog, orientation, `TalkCount`,
 `Timers.removalTime`; finally `RefreshEffects()` (`Map::InitActors`
 then adds via `map->AddActor(act, false)`).
+
+The active importer now applies destination/home, walk radius, spawned state,
+schedule, name override, facing, talk count and removal time before refreshing
+effects (`AREImporter.cpp:1123–1180`). A nonempty `NONE` script ref must reach
+`SetScript` to clear a CRE script slot; skipping it incorrectly kept the old
+script active. IWD2-specific flag/difficulty handling remains outside this BG2
+slice.
 
 ARE flag bits (BG2): bit0 `AF_CRE_NOT_LOADED`, bit3 `AF_NAME_OVERRIDE`;
 IWD2 adds `AF_SEEN_PARTY/AF_INVULNERABLE/AF_ENABLED`.

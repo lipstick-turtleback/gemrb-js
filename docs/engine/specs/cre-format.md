@@ -198,6 +198,23 @@ stride 264 holds for all 3154 demo CREs.
 Engine-side only: the opcode ≥ 396 legacy fix (`:186-192`), save-flag
 fixes, `ResolveRandomItem`/`SanitizeCharges` on items, gold loot roll.
 
+## Live actor state at area load
+
+`CREImporter.cpp:829–844` copies MC flags, XP value, XP, gold and the stored
+state bitmask into BaseStats. Positive HP does not mean an actor is alive:
+the demo's `DSTHIEF` has HP 5 and `STATE_DEAD` (0x800), used by six AR0602
+hallway corpses. The live importer now preserves that state instead of dropping
+it. The existing `InitStatsOnLoad` selects TWITCH, deactivates the actor and
+sets REALLYDIED for dead actors; sleeping actors select SLEEP
+(`Actor.cpp:6177–6211`). HP <= 0 with signed XP value < 0 additionally sets
+the dead bit (`CREImporter.cpp:841–844`). These transformations belong to the
+actor importer, preserving the decoder's byte-for-byte round-trip contract.
+
+Synthetic tests pin dead/sleep poses and the signed sentinel; a real-disc test
+checks all six DSTHIEF area actors before any world tick. Known live-import
+gaps remain: CRE stored effect blocks and known/memorized spell sections are
+decoded but not yet restored into the live actor by `importCreature`.
+
 ## 5. Round-trip contract
 
 `serializeCre(parseCre(x)) === x` byte-for-byte. Guarantees: every

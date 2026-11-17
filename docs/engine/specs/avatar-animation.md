@@ -243,12 +243,17 @@ area + position, per actor) instead of failing silently.
 Floor lookup walks the (ascending) table backwards for
 `AvatarTable[i].AnimID <= AnimID`. No row at or below the animID → GemRB
 logs `ERROR "Invalid or nonexistent avatar entry: {:#x}"` and the actor has
-no animation (`:641`). Measured example: AR0603 embedded CRE "Frennedan"
+no animation (`:641`). Measured example: AR0603 CRE "Frennedan"
 ships `AnimationID = 0` (real demo data — the ARE record's own animation
 field is ignored: AREImporter.cpp:1067 `str->Seek(4, GEM_CURRENT_POS);
 //actor animation, unused`); upstream draws nothing, we draw a dot + WARNING.
 Classic and EE `avatars.2da` rows are identical for all BG2 animIDs probed,
 so one vendored table serves both (our floor matches at `findAvatarRow`).
+
+The demo's AR0603 actor records observed during the level-load audit use
+external CREs; the earlier description of this example as embedded was
+incorrect. A real-disc area-import test now checks each loaded actor against
+its actual CRE source and verifies its initialized area backlink.
 
 ## Host integration
 
