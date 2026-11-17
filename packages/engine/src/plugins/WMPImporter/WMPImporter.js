@@ -18,12 +18,14 @@
 // names are NUL-truncated. Parser deviation carried: bad version throws.
 
 import { UnsupportedFormatError } from "./../../core/errors.js";
+import { BitOp } from "../../core/globals.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { WMPAreaEntry, WMPAreaLink, WMPDirection, WorldMapArray } from "../../core/WorldMap.js";
 
 export const WMP_V1 = "WMAPV1.0";
 const MAP_ENTRY_SIZE = 184;
-const DIRECTIONS = 8;
+const DIRECTIONS = 4; // WMPDirection: NORTH/WEST/SOUTH/EAST (WorldMap.h:27-34)
 
 /** NUL-trimmed, case-preserved ResRef (BinaryReader.readResRef semantics). */
 function readResRef(ms) {
@@ -114,4 +116,59 @@ export function parseWmp({ bytes, name = "wmp" }) {
 		maps.push(map);
 	}
 	return { version, maps };
+}
+
+/**
+ * Build a WorldMapArray from a parsed WMP (WMPImporter::GetWorldMapArray /
+ * GetWorldMap / GetAreaEntry / GetAreaLink, WMPImporter.cpp:64–182). The map
+ * bitmap (MOS) and location icons (BAM) are host raster and loaded separately
+ * by the world-map UI; this builds the travel structure (entries + links).
+ * @param {{version: string, maps: object[]}} parsed parseWmp output
+ * @param {object} [services] WorldMap services (getString/hasFeature/loadTable/…)
+ * @returns {import("../../core/WorldMap.js").WorldMapArray}
+ */
+export function buildWorldMapArray(parsed, services = {}) {
+	const array = new WorldMapArray(parsed.maps.length, services);
+	for (let i = 0; i < parsed.maps.length; i++) {
+		const src = parsed.maps[i];
+		const m = array.getWorldMap(i);
+		m.MapResRef = src.mapResRef;
+		m.Width = src.width;
+		m.Height = src.height;
+		m.MapNumber = src.mapNumber;
+		m.AreaName = src.areaNameStrRef;
+		m.unknown1 = src.unknown1;
+		m.unknown2 = src.unknown2;
+		m.MapIconResRef = src.iconResRef;
+		m.Flags = src.flags;
+		for (const a of src.areas) {
+			const ae = new WMPAreaEntry();
+			ae.AreaName = a.areaName;
+			ae.AreaResRef = a.areaResRef;
+			ae.ScriptName = a.scriptName;
+			ae.IconSeq = a.iconSeq;
+			ae.setAreaStatus(a.status, BitOp.SET); // GetAreaEntry: status set after IconSeq
+			ae.pos.x = a.x;
+			ae.pos.y = a.y;
+			ae.LocCaptionName = a.captionStrRef;
+			ae.LocTooltipName = a.tooltipStrRef;
+			ae.LoadScreenResRef = a.loadScreenResRef;
+			for (let d = 0; d < WMPDirection.count; d++) {
+				ae.AreaLinksIndex[d] = a.links[d]?.index ?? 0;
+				ae.AreaLinksCount[d] = a.links[d]?.count ?? 0;
+			}
+			m.addAreaEntry(ae);
+		}
+		for (const l of src.links) {
+			const al = new WMPAreaLink();
+			al.AreaIndex = l.areaIndex;
+			al.DestEntryPoint = l.destEntryPoint;
+			al.DistanceScale = l.distanceScale;
+			al.DirectionFlags = l.directionFlags;
+			al.EncounterAreaResRef = [...l.encounterAreas];
+			al.EncounterChance = l.encounterChance;
+			m.addAreaLink(al);
+		}
+	}
+	return array;
 }

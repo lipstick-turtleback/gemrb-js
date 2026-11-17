@@ -480,3 +480,31 @@ test("createPartyMember spawns a controllable PC with a derived walk speed (real
 	}
 	assert.ok(pc.Pos.x !== start.x || pc.Pos.y !== start.y, "PC walks after walkTo + ticks");
 });
+
+test("loadCampaignTemplate loads the WMP worldmap (Interface::LoadGame)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	// GetWorldMap(area) (Interface.cpp:1292–1302) returns the current WorldMap.
+	const wm = eng.game.services.getWorldMap("AR0602");
+	assert.ok(wm, "worldmap loaded with the campaign");
+	assert.ok(wm.getEntryCount() > 0, "worldmap has area entries");
+	assert.ok(wm.getLinkCount() > 0, "worldmap has area links");
+	// A present area resolves with 4-direction link indices (WMPDirection count=4).
+	const ref = wm.area_entries[0].AreaResRef;
+	const entry = wm.getArea(ref);
+	assert.equal(entry.AreaResRef, ref, "getArea resolves a present area");
+	assert.equal(entry.AreaLinksIndex.length, 4, "4 direction link indices (WorldMap.h:27–34)");
+	assert.equal(entry.AreaLinksCount.length, 4, "4 direction link counts");
+	// The starting dungeon is not on the worldmap; findNearestEntry picks the closest.
+	assert.ok(wm.findNearestEntry("AR0602"), "findNearestEntry resolves the dungeon's nearest area");
+});

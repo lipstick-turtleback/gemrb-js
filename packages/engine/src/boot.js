@@ -79,6 +79,7 @@ import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlk } from "./plugins/TLKImporter/TLKImporter.js";
+import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 const resref = (name) =>
@@ -665,6 +666,7 @@ export async function bootEngine({
 	// each handler closure, so ctx.game must already be the live Game.
 	const registry = new OpcodeRegistry();
 	const gameRef = { game: null }; // filled below; service closures read it lazily
+	let worldMapArray = null; // WMP array loaded with the campaign (Interface::LoadGame)
 	const fxctx = {
 		hasFeature: hf,
 		roll, // core->Roll(dice,sides,add) — NOT uniform RAND
@@ -1125,6 +1127,13 @@ export async function bootEngine({
 		// the traveling party member; ChangeMap consumes it (GameControl.cpp:2758).
 		centerOnActor: () => gameControl.requestCenterOnActor(),
 		getFirstSelectedPC: (forced) => game.getFirstSelectedPC(forced),
+		// Interface::GetWorldMap (Interface.cpp:1292–1302) — FindAndSetCurrentMap then
+		// GetWorldMap(index); the WMP array is loaded with the campaign (LoadGame).
+		getWorldMap: (area) => {
+			if (!worldMapArray) return null;
+			const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
+			return worldMapArray.getWorldMap(idx);
+		},
 		loadMap: (name) =>
 			importArea(cache.peekArea(name), {
 				gameData,
@@ -1468,6 +1477,17 @@ export async function bootEngine({
 			}),
 		);
 		importCampaignTemplate(game, gam, actors);
+		// Interface::LoadGame loads the WMP worldmap alongside the GAM (WorldMapName[0]).
+		const wmpBytes = await scheduler.getBytes(config.worldMap ?? "worldmap", extToType("wmp"));
+		if (wmpBytes) {
+			worldMapArray = buildWorldMapArray(parseWmp({ name: "worldmap.wmp", bytes: wmpBytes }), {
+				getString,
+				hasFeature: hf,
+				loadTable: (ref) => gameData.loadTable(ref, true),
+			});
+		} else {
+			logger.warning("Boot", "worldmap.wmp not found; world-map travel disabled");
+		}
 		return gam;
 	}
 

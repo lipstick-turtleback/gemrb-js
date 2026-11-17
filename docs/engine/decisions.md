@@ -1806,3 +1806,25 @@ platform-free engine" (do not reintroduce a separate core package). The engine i
 independent and portable, mirroring GemRB's core/ + plugins/ tree; only canvas
 drawing/sound/mouse+keyboard/fs remain platform-dependent (web UI target). Gate
 2195/2195 (GRB_TEST_DATA), check + build:web clean, browser travel probe PASS.
+
+## 2026-11-17 — boot worldmap loading (Interface::LoadGame WMP) + WMP direction fix
+
+Studied GemRB's boot/start-game process (Interface::Main loop, LoadGame:2507 —
+GAM import → UpdateActorConfig → WMP worldmap → SAV unpack → swap → OpenAux). The
+engine's loadCampaignTemplate loaded the GAM but **not the WMP worldmap**, so
+game.services.getWorldMap was undefined and world-map travel marking failed.
+
+- **Fixed a real decode bug**: parseWmp used DIRECTIONS=8, but GemRB WMPDirection
+  has count=4 (NORTH/WEST/SOUTH/EAST, WorldMap.h:27–34); 8 misaligned multi-area
+  entries. Now 4 (test AREA_SIZE 272→240).
+- **buildWorldMapArray** (WMPImporter) mirrors GetWorldMapArray/GetWorldMap/
+  GetAreaEntry/GetAreaLink (WMPImporter.cpp:64–182), constructing WorldMapArray/
+  WorldMap/WMPAreaEntry/WMPAreaLink from parseWmp. MOS/BAM map raster deferred to
+  the world-map UI.
+- **boot.loadCampaignTemplate** now loads worldmap.wmp (config.worldMap ?? "worldmap")
+  and wires game.services.getWorldMap = FindAndSetCurrentMap(area) → GetWorldMap(idx)
+  (Interface.cpp:1292–1302). Demo: 26 entries / 141 links; findNearestEntry(AR0602)
+  → AR0500. Pinned by a boot.test demo-disc test. Gate 2196/2196.
+
+Remaining boot gaps vs GemRB LoadGame/EnterGame: Calendar setup, UpdateActorConfig,
+OpenAux save-dialog strings, full character generation (provisional fighter still).

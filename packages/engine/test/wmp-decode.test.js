@@ -11,7 +11,7 @@ function writeAscii(dv, o, text, len) {
 	for (let i = 0; i < len; i++) dv.setUint8(o + i, i < text.length ? text.charCodeAt(i) : 0);
 }
 
-const AREA_SIZE = 272;
+const AREA_SIZE = 240; // 80 B fields + 4 direction pairs (32) + 128 skip
 const LINK_SIZE = 216;
 
 function buildWmp({ areas = [], links = [] } = {}) {
@@ -74,7 +74,7 @@ function buildWmp({ areas = [], links = [] } = {}) {
 		p += 4;
 		writeAscii(dv, p, a.loadScreen ?? "", 8);
 		p += 8;
-		for (let d = 0; d < 8; d++) {
+		for (let d = 0; d < 4; d++) {
 			dv.setUint32(p, a.links?.[d]?.index ?? 0, true);
 			p += 4;
 			dv.setUint32(p, a.links?.[d]?.count ?? 0, true);
