@@ -116,6 +116,43 @@ test("Magic Missile: cast → projectile → damage, spell depletes (real disc)"
 	assert.equal(usable(mage.spellbook, 1, 0), 1, "one memorization depleted");
 });
 
+test("Cure Light Wounds: touch-range heal without a bogus approach (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pump } = await bootSpellArena();
+	const cleric = eng.createPartyMember({
+		classId: 3,
+		level: 7,
+		animId: 0x6003,
+		name: "CLERIC",
+		abilities: { wis: 17, con: 14 },
+	});
+	cleric.setPos({ x: 3666, y: 2878 }, true);
+	map.addActor(cleric, true);
+	eng.game.joinParty(cleric);
+	const fighter = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		animId: 0x6000,
+		name: "FIGHTER",
+		abilities: { str: 18, con: 16 },
+	});
+	fighter.setPos({ x: 3700, y: 2878 }, true);
+	map.addActor(fighter, true);
+	eng.game.joinParty(fighter);
+	fighter.damage(10, 0, null, 0, 0, 0, 0);
+	const hpBefore = fighter.getStat(IE.IE_HITPOINTS);
+	assert.ok(hpBefore < fighter.getStat(IE.IE_MAXHITPOINTS), "fighter wounded");
+	// 34px apart: both-circles PersonalDistance (Core.cpp:84–98) is already within
+	// the 1ft touch range — the cast must not demand an approach (the one-circle
+	// overload sent the caster into a blocked-goal pathfind and abandoned the action).
+	eng.castSpellCommand(cleric, "SPPR103", fighter);
+	pump(200);
+	assert.ok(fighter.getStat(IE.IE_HITPOINTS) > hpBefore, "Cure Light Wounds healed");
+	assert.equal(cleric.Pos.x, 3666, "caster stayed put (touch range already met)");
+	assert.equal(usable(cleric.spellbook, 0, 0), 1, "one priest memorization depleted");
+});
+
 test("Bless: area projectile buffs the party, bonus does not accumulate (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {

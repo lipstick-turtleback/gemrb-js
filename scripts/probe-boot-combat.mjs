@@ -307,13 +307,25 @@ const spellSetup = await page.evaluate(async () => {
 	foe.Scripts.fill(null);
 	const hp0 = foe.getStat(0);
 	const thac0Before = fighter.ToHit.total;
+	// wound the fighter, then put the cleric in touch range for Cure Light Wounds
+	fighter.damage(10, 0, null, 0, 0, 0, 0);
+	const fighterHp0 = fighter.getStat(0);
+	cleric.setPos({ x: fighter.Pos.x - 34, y: fighter.Pos.y }, true);
 	eng.castSpellCommand(mage, "SPWI112", foe);
-	eng.castSpellCommand(cleric, "SPPR101", fighter);
-	return { ok: true, hp0, thac0Before, foeId: foe.getGlobalID(), fighterId: fighter.getGlobalID() };
+	eng.castSpellCommand(cleric, "SPPR103", fighter);
+	return {
+		ok: true,
+		hp0,
+		thac0Before,
+		fighterHp0,
+		foeId: foe.getGlobalID(),
+		fighterId: fighter.getGlobalID(),
+	};
 });
 if (!spellSetup.ok) fail(`spell setup: ${spellSetup.why}`);
 let spellState = null;
-for (let i = 0; i < 40; i++) {
+let blessIssued = false;
+for (let i = 0; i < 50; i++) {
 	await sleep(400);
 	spellState = await page.evaluate((ids) => {
 		const eng = window.__grbBoot;
@@ -324,13 +336,31 @@ for (let i = 0; i < 40; i++) {
 		const cleric = eng.game.pcs.find((p) => p.spellbook?.knowSpell("SPPR101"));
 		return {
 			foeHP: foe?.getStat(0),
+			fighterHP: fighter?.getStat(0),
 			thac0: fighter?.ToHit.total,
 			mageUsable: mage?.spellbook.spells[1][0].memorizedSpells.filter((m) => m.Flags).length,
 			clericUsable: cleric?.spellbook.spells[0][0].memorizedSpells.filter((m) => m.Flags).length,
+			clericIdle: !cleric?.CurrentAction,
 			blessed: Boolean(fighter?.Modified[206] & 0x800000),
 		};
 	}, spellSetup);
-	if (spellState.foeHP < spellSetup.hp0 && spellState.thac0 === spellSetup.thac0Before - 1) break;
+	// once Cure has fully resolved (slot spent AND no action in flight — a new
+	// commandActor would clobber the cast mid-cast-time), follow up with Bless
+	if (!blessIssued && spellState.clericUsable === 1 && spellState.clericIdle) {
+		await page.evaluate((ids) => {
+			const eng = window.__grbBoot;
+			const cleric = eng.game.pcs.find((p) => p.spellbook?.knowSpell("SPPR101"));
+			const fighter = eng.game.getCurrentArea().getActorByGlobalID(ids.fighterId);
+			eng.castSpellCommand(cleric, "SPPR101", fighter);
+		}, spellSetup);
+		blessIssued = true;
+	}
+	if (
+		spellState.foeHP < spellSetup.hp0 &&
+		spellState.thac0 === spellSetup.thac0Before - 1 &&
+		spellState.fighterHP > spellSetup.fighterHp0
+	)
+		break;
 }
 console.log(
 	"spells:",
@@ -341,8 +371,10 @@ console.log(
 
 if (!(spellState.foeHP < spellSetup.hp0)) fail("Magic Missile did not damage the mephit");
 if (spellState.thac0 !== spellSetup.thac0Before - 1) fail("Bless did not give +1 to hit");
+if (!(spellState.fighterHP > spellSetup.fighterHp0))
+	fail("Cure Light Wounds did not heal the fighter");
 if (spellState.mageUsable !== 1) fail("Magic Missile did not deplete a memorization");
-if (spellState.clericUsable !== 1) fail("Bless did not deplete a priest memorization");
+if (spellState.clericUsable !== 0) fail("Cure + Bless did not deplete both priest memorizations");
 
 // Authored creature AI: a fresh scripted mephit must target/attack the party with
 // NO click — any party member counts (NearestEnemyOf picks freely).

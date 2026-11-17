@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 924) — playable dungeon sandbox: combat, AI, dialog, party, spellcasting
+## Current status (round 925) — playable dungeon sandbox: combat, AI, dialog, party, spellcasting (incl. touch)
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -91,7 +91,8 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
 - **Spellcasting** — the Spell action chain casts through projectiles: Magic Missile
   (hostile, damage + memorization depletion) and Bless (party area buff) verified;
   spellbook + rule-derived slots (MXSPLWIZ/MXSPLPRS); host spell bar + click-to-cast.
-  Touch-range approach is a deferred pathfinder edge (see decisions r924).
+  Touch spells (Cure Light Wounds) work too — the r924 "pathfinder edge" was a
+  PersonalDistance overload bug (one circle vs both), fixed in r925.
 - **Rule-derived party** — createPartyMember builds PCs from the charbase.cre template +
   the ported chargen laws (InitActorTables class system, LUCommon saves/THAC0/lore/HP,
   CharGenEnd gold/APR/XP, class abilities, starting kit); TLK creature names resolve.
@@ -118,9 +119,8 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **Equipping + touch-range pathfinding** — equipping effects now import; wire
-   SetEquippedSlot/quickslots and the FindPath blocked-goal/minDistance edge so touch
-   spells (Cure Light Wounds) can approach. More spells via the CLAB GA_ learn path.
+1. **Equipping + quickslots** — equipping effects now import; wire SetEquippedSlot /
+   quickslots (the action-bar weapon slots) and more spells via the CLAB GA_ learn path.
 2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
 3. **Render fidelity** — engine animation playback (AnimationFactory over the BAM cache →
    UpdateDrawingState for all actors), depth-sorted entity pass, area animations, fog of war,

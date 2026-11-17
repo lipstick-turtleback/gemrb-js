@@ -774,3 +774,48 @@ Guards: initButtons/setActionButtonRow tolerate the demo's missing guibt.2da
 touch-range approach (Cure Light Wounds, range 1ft) — FindPath returns empty when
 the goal tile is blocked by the target even with minDistance; hostile projectile
 and area spells are unaffected. Totals: unit 3156/3246/0 (3246/3246 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 925: touch spells — the "pathfinder edge" was a PersonalDistance overload bug
+
+**Cure Light Wounds works.** Round 924 deferred touch-range casting as a
+"pre-existing pathfinder edge" (FindPath returns empty for a target-blocked goal
+even with minDistance). Digging into it this round showed the pathfinder is
+faithful — the _spell_ was wrong: it demanded an approach it should never have
+asked for.
+
+**The bug**: `SpellCore` (and five sibling action cores) called the JS
+`personalDistance(a, b)` — the **Point,Scriptable** overload (Core.cpp:45–56,
+subtracts ONE circle) — with two scriptables. Upstream `PersonalDistance(tar,
+Sender)` with `Scriptable*` args resolves to the **Scriptable,Scriptable**
+overload (Core.cpp:84–98, subtracts BOTH circles). At 34px apart with circle
+radius 4×DistanceFactor 4 = 16px each: upstream 34−16−16 = 2 ≤ the 1ft touch
+range (16px) → cast from where you stand; the port computed 34−16 = 18 > 16 →
+MoveNearerTo → a bogus approach → the action abandoned. Fixed six call sites in
+ActionLinks.js to `personalDistanceScriptables`: SpellCore (:688), Interact
+(:893), party item-give (:5161), plunder (:5270), marked-spell target validity
+(:6030), UseItemCore (:6128). Point-argument sites (SpellPointCore etc.) keep
+the one-circle overload, as upstream.
+
+**The pathfinder dig (why the approach failed, and why it is faithful):**
+
+- Searchmap tiles are anisotropic **16×12** (SearchmapPoint divides y by 12).
+- `GetBlockedInRadiusTile(point, size)` inspects a circle of radius `size−2`
+  (PathFinder.cpp:712–720) — size 2 (ordinary actors) = the tile itself; the
+  GetBlockedTile fixup clears PASSABLE for stamped ACTOR bits (PathFinder.h:170).
+- When the goal tile is blocked, `AdjustPositionDirected` (PathFinder.cpp:938)
+  searches a sparse cone of 3 offsets toward the source (W/NW/SW for a westward
+  approach — "OrientedOffset is wrong for radius > 1" upstream NOTE), radii
+  size−1..2·size−1, picks the closest passable candidate ≤ minDistance, else the
+  closest overall. With the mover's own mark cleared (ClearSearchMapFor,
+  PathFinder.cpp:652) and walls on the other sides, the closest candidate can be
+  the **mover's own tile** → adjusted goal == start tile → FindPath returns empty
+  (PathFinder.cpp:322–327). Upstream has the identical geometry; it simply never
+  requests that approach at touch range because PersonalDistance already passes.
+- The immediate-mode scheduler (boot default; no workers) runs
+  Map.calculateImmediatePath synchronously: clear the mover's mark, search,
+  re-block — matching PathFinderScheduler.cpp:766–786.
+
+Pinned: boot-spells.test.js adds the Cure pin (heal + depletion + caster stays
+put); the browser probe spells phase now wounds the fighter, casts Cure from
+touch range, then Bless (sequenced — a second commandActor would clobber the
+first cast's action). Totals: unit 3156/3247/0 (3247/3247 with GRB_TEST_DATA).

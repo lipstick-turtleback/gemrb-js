@@ -20,7 +20,13 @@ import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
-import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
+import {
+	feet2Pixels,
+	personalDistance,
+	personalDistanceScriptables,
+	ScriptableType,
+	withinPersonalRange,
+} from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
 import { ENP, JP_JOIN, JP_OVERRIDE } from "../Game.js";
@@ -685,7 +691,7 @@ function spellCore(sender, action, flags, runtime) {
 		}
 		// move near to target
 		if (flags & SC.RANGE_CHECK && dist !== 0x7fffffff) {
-			if (personalDistance(tar, sender) > dist) {
+			if (personalDistanceScriptables(tar, sender) > dist) {
 				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
 				return;
 			}
@@ -890,7 +896,7 @@ function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 		sender.releaseCurrentAction();
 		actor.clearPath(true);
 		return;
-	} else if (personalDistance(actor, target) < (runtime.maxOperatingDistance ?? 40)) {
+	} else if (personalDistanceScriptables(actor, target) < (runtime.maxOperatingDistance ?? 40)) {
 		if (flags & IF.NOINT) actor.interrupt();
 		sender.releaseCurrentAction();
 		return;
@@ -5158,7 +5164,7 @@ export const actionLinksBatch = [
 			let i = game.getPartySize(false);
 			while (i--) {
 				const ac = game.getPC(i, false);
-				if (personalDistance(sender, ac) < (runtime.maxOperatingDistance ?? 40)) {
+				if (personalDistanceScriptables(sender, ac) < (runtime.maxOperatingDistance ?? 40)) {
 					while (
 						moveItemCore(
 							ac,
@@ -5267,7 +5273,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction(); // can plunder only dead actors
 				return;
 			}
-			if (personalDistance(sender, tar) > (runtime.maxOperatingDistance ?? 40)) {
+			if (personalDistanceScriptables(sender, tar) > (runtime.maxOperatingDistance ?? 40)) {
 				moveNearerToPoint(
 					sender,
 					tar.Pos,
@@ -6027,7 +6033,8 @@ export const actionLinksBatch = [
 				let ok = true;
 				if (!(flags & MSO_IGNORE_HAVE) && !me.spellbook.haveSpellById(splnum, 0)) ok = false;
 				if (ok) {
-					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : personalDistance(me, actor);
+					const range =
+						flags & MSO_IGNORE_RANGE || !actor ? 0 : personalDistanceScriptables(me, actor);
 					if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, me, range))
 						ok = false;
 				}
@@ -6125,7 +6132,7 @@ export const actionLinksBatch = [
 			}
 			const angle = angleFromPoints(sender.Pos, tar.Pos);
 			const dist = getItemDistance(itemres, header, angle, runtime);
-			if (personalDistance(sender, tar) > dist) {
+			if (personalDistanceScriptables(sender, tar) > dist) {
 				moveNearerTo(sender, tar, dist, 0, runtime);
 				return;
 			}
