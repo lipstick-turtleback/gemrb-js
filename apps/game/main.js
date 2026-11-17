@@ -657,10 +657,17 @@ async function boot(filesystem, label) {
 	// zone, the party appears at that area's entrance (GemRB area transition), not
 	// the global start coords — which would land off-map / in a wall elsewhere.
 	const isStartArea = areaName === startArea;
-	const entrancePos = !isStartArea ? map.entrances?.[0]?.pos : null;
+	// Non-start zones: enter at the area entrance (Map::resolveEntrance, Map.cpp:284–
+	// 330). With no named entrance it falls back to a map edge by direction rather
+	// than the center, so the party never spawns mid-map (e.g. AR0603 has 0 entrances).
+	const entrancePos = !isStartArea
+		? map.entrances?.[0]
+			? map.resolveEntrance(map.entrances[0].name, 0).pos
+			: { x: area.canvas.width / 2, y: area.canvas.height - 64 } // south edge (Map.cpp:317)
+		: null;
 	const startPos = isStartArea
 		? { x: startX || area.canvas.width / 2, y: startY || area.canvas.height / 2 }
-		: (entrancePos ?? { x: area.canvas.width / 2, y: area.canvas.height / 2 });
+		: entrancePos;
 	const view = { x: 0, y: 0, zoom: 1 };
 	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the
 	// explored/visible masks (Map.updateFog each tick); the host fills the fog
@@ -724,8 +731,11 @@ async function boot(filesystem, label) {
 	];
 	party.forEach((pc, i) => {
 		eng.game.joinParty(pc); // the game.pcs roster + InParty slot (Game.cpp:1699)
-		if (debugMode) pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
-		else eng.game.initActorPos(pc); // Game.cpp:393–431, temporary Player1 until character generation.
+		// initActorPos reads the START/STARTPOS tables (the AR0602 game-start spot);
+		// it is only correct for the start area. Other zones use the entrance startPos.
+		if (isStartArea && !debugMode)
+			eng.game.initActorPos(pc); // Game.cpp:393–431
+		else pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
 		map.addActor(pc, true);
 	});
 	centerOn(party[0].Pos);

@@ -1936,3 +1936,15 @@ CODE_MIRROR/VHR2/BIRD, CharAnimations.cpp:1064–1067) into the cached sprite re
 the actor draw pass passes it to drawActorFrame (which flips around the BAM hotspot,
 Animation.cpp:163–165). Browser-verified: PC forced east (12) vs west (4) renders
 mirrored. Pinned by sprites-mirror.test.js (mirror law + SixteenToNine fold).
+
+## 2026-11-17 — fix non-start-area party placement (AR0603 spawned mid-map)
+
+The host boot used `initActorPos` (which reads the AR0602 START/STARTPOS tables) for
+EVERY area, and fell back to map center when `entrances[0]` was missing. AR0603 has
+0 entrances (verified in the ARE header), so the party landed mid-map. Fix: only the
+start area uses initActorPos; other zones place the party at the entrance via
+Map::resolveEntrance (Map.cpp:284–330) when a named entrance exists, else the south
+map edge (canvas height−64, the Map.cpp:317 direction fallback) — never the center.
+Browser-verified: AR0603 debug party now spawns at the south edge (1844,3136).
+(Note: the engine's own travel via Map::useExit→moveToNewArea→resolveEntrance already
+places correctly; this fixes the host's zone-picker/initial-load path.)
