@@ -1897,6 +1897,7 @@ a Point → TypeError). Both now call the faithful `moveNearerToPoint`.
 any missed resource). The host-owned `mainLogger` (createLogger, LOG_LEVEL levels)
 is injected through the engine `logger` seam; the host sets the level via
 `?grbLog=<level>` (default MESSAGE). Added:
+
 - Boot milestones (logger.message): game sources opened (resource count), boot
   tables loaded, campaign GAM loaded (NPC/party/global counts), worldmap loaded
   (areas/links), area parsed (actors/doors/containers/regions/spawn counts).
@@ -1905,5 +1906,20 @@ is injected through the engine `logger` seam; the host sets the level via
   warnMissing already covers BAM/sprite/animation gaps.
 - Host event logs now inline JSON (script-action/combat/world/dialog) instead of
   collapsed `{…}`/`Array(n)`; `[render] sprites ready N/M` milestone.
-Browser-verified: boot flow + missing-table warnings (BACKSTAB/DIFFLVLS/VCDETAIL —
-demo lacks them; DIFFLVLS absence explains difficulty mods = 0) render clearly.
+  Browser-verified: boot flow + missing-table warnings (BACKSTAB/DIFFLVLS/VCDETAIL —
+  demo lacks them; DIFFLVLS absence explains difficulty mods = 0) render clearly.
+
+## 2026-11-17 — fix colorless party sprites (CRE colors → IE_COLORS stat range)
+
+Party NPCs rendered as gray/brown paperdolls. Root cause: GemRB stores the 7 body
+color bytes in the **IE_COLORS stat range** (CREImporter.cpp:1042–1046 reads them
+into BaseStats[IE_COLORS+i]; Actor.cpp:7068 setColors slices that range), but the
+engine's importCreature never copied parsed.colors into those stats, and the host
+read a non-existent `actor.colors` field. Fix: importCreature now sets
+base[IE_COLORS+i] = parsed.colors[i] (preserving IE_COLORCOUNT which shares the hair
+slot, per upstream); the host reads BaseStats.slice(IE_COLORS, IE_COLORS+7) for the
+paperdoll palette. Verified: IMOEN colors [25,61,45,13,23,22,0]; browser screenshot
+shows Imoen/Minsc/Jaheira/fighter in their proper colors. (SetupColor/randcolr.2da
+random-color remap remains a refinement for creatures storing random-color indices.)
+Also moved the host `j` JSON-log helper to module scope (prefetchActorFrames used it
+outside boot() → "j is not defined" boot failure).

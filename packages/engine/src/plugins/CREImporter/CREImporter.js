@@ -56,6 +56,14 @@ export function importCreature(parsed, services = {}) {
 	base[IE.IE_MORALE] = parsed.morale;
 	base[IE.IE_ANIMATION_ID] = parsed.animId;
 
+	// Body colors → the IE_COLORS stat range (CREImporter.cpp:1042–1046): the 7
+	// gradient bytes (metal/minor/major/skin/leather/armor/hair) feed the paperdoll
+	// palette (CharAnimations SetupPaperdollColours). IE_COLORCOUNT shares the hair
+	// slot (IE_COLORS+6) and is preserved across the copy, as upstream.
+	const colorCount = base[IE.IE_COLORCOUNT];
+	for (let i = 0; i < 7; i++) base[IE.IE_COLORS + i] = parsed.colors?.[i] ?? 0;
+	base[IE.IE_COLORCOUNT] = colorCount;
+
 	// Combat stats (GetActorBG, CREImporter.cpp:1286–1335). The effective-AC word
 	// is skipped upstream ("last computed value"); the natural AC feeds AC.SetNatural.
 	base[IE.IE_REPUTATION] = parsed.reputation ?? 0;

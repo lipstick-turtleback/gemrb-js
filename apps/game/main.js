@@ -141,6 +141,16 @@ const warnMissing = (msg) => {
 	console.warn(`[grb] missing resource: ${msg}`);
 };
 
+// Compact inline JSON for event logs (console otherwise collapses objects to
+// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
+const j = (x) => {
+	try {
+		return JSON.stringify(x);
+	} catch {
+		return String(x);
+	}
+};
+
 async function actorFrame(eng, actor) {
 	const stance = actor.getStance?.() ?? STANCE.READY;
 	const orientation = actor.Orientation ?? 0;
@@ -149,7 +159,10 @@ async function actorFrame(eng, actor) {
 	let entry = null;
 	const animId = actor.BaseStats?.[IE.IE_ANIMATION_ID] ?? 0;
 	const who = actor.creResRef || actor.scriptName || `animId 0x${animId.toString(16)}`;
-	const body = await resolveActorBody(eng.scheduler, { animId, colors: actor.colors });
+	// Body colors live in the IE_COLORS stat range (Actor.cpp:7068 setColors slice),
+	// not a separate field — the paperdoll palette reads these 7 gradient bytes.
+	const colors = actor.BaseStats?.slice(IE.IE_COLORS, IE.IE_COLORS + 7);
+	const body = await resolveActorBody(eng.scheduler, { animId, colors });
 	if (!body) {
 		warnMissing(`actor body BAM (${who}, animId 0x${animId.toString(16)}) — no avatar row`);
 	}
@@ -187,7 +200,7 @@ async function actorFrame(eng, actor) {
 					warnMissing(`BAM ${bamRef} (${who}) — no cycle for stance ${stance}`);
 				}
 				if (fb) {
-					const palette = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
+					const palette = await bodyPaletteFor(eng.scheduler, body.row, colors);
 					const frames = [];
 					for (let i = 0; i < fb.cycle.framesCount; i++) {
 						const d = bam.decodeFrame(fb.cycle.firstFrame + i, palette);
@@ -300,13 +313,6 @@ async function boot(filesystem, label) {
 	};
 	// Compact inline JSON for event logs (console otherwise collapses objects to
 	// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
-	const j = (x) => {
-		try {
-			return JSON.stringify(x);
-		} catch {
-			return String(x);
-		}
-	};
 	const debugActor = (actor) =>
 		actor
 			? {
