@@ -1699,3 +1699,19 @@ resource modules (`game-sources`/`key-source`/`scheduler`/`world-area`) import i
 transitionally (resolved when the resource pipeline moves). Engine barrel exports
 the facade. Gate green (2203/2203 demo). boot.js core imports now:
 `createGameSources`, `extToType`, `parseAre`, `parseAreEntities`.
+
+### Resource pipeline + KEY importer absorbed (boot.js down to 2 core imports)
+
+The behavioral resource pipeline moved from `@grb/core resources/` (deleted) into
+`engine/core/Resources/`: `createGameSources` (= GemRB
+`Interface::InitAddResourceSources`), `ResourceScheduler`, `DirectorySource`/
+`KeySource`/`StaticSource`/`MemoryFilesystem`, `resource-types`
+(`extToType`/`TYPE_BY_EXT`/`EXT_BY_TYPE`), and the platform `contracts` typedefs.
+`chitin.key` decode (`parseChitinKey`/`ChitinKey`/`normalizeResRef`/`splitLocator`)
+moved into `engine/plugins/KEYImporter` (from `core/formats/key.js`, deleted).
+`bif`/`encr`/`base64`/`errors` stay core transitionally (the engine Resources
+modules import them). `boot.js`, host, `apps/cli`, ~36 tests, and the 9 platform
+adapters (JSDoc contract types) re-pointed to the engine. The engine barrel keeps
+its structural `ResourceSource.typeExt` (distinct from the pipeline's; no core
+consumer of the latter). Gate green (2203/2203 demo). **boot.js core imports now
+only `parseAre`/`parseAreEntities`** (coupled to `composeAreaView`).

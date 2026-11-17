@@ -2,7 +2,7 @@
 // via WebAudio in isolation (the engine audio proxy is a no-op seam for now). ?game=/game.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { extToType } from "@grb/core";
+import { extToType } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { mountGame } from "./common.js";

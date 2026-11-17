@@ -11,7 +11,7 @@
 
 /**
  * @param {{ AudioContext?: typeof AudioContext }} [deps] injectable for tests
- * @returns {import("@grb/core").AudioService}
+ * @returns {import("@grb/engine").AudioService}
  */
 export function createAudioService(deps = {}) {
 	const Ctx = deps.AudioContext ?? globalThis.AudioContext ?? globalThis.webkitAudioContext;

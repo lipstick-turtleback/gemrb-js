@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createGameSources } from "../../engine/src/core/Resources/game-sources.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "../src/formats/are.js";
 import { parseTis } from "../src/formats/tis.js";
 import {
@@ -12,7 +13,6 @@ import {
 	readWallGroups,
 	TILE_SIZE,
 } from "../src/formats/wed.js";
-import { createGameSources } from "../src/resources/game-sources.js";
 import { composeAreaView } from "../src/world/area.js";
 
 const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);

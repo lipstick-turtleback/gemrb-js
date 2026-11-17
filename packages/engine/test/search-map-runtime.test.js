@@ -172,7 +172,8 @@ test("cross-area arrivals use the direct search map and keep exact pixels when t
 test("the direct map adjusts a blocked arrival on the original AR0601 search map", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { createGameSources, parseSearchmap, TYPE_BY_EXT } = await import("@grb/core");
+	const { parseSearchmap } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;

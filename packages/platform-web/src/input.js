@@ -10,7 +10,7 @@
 /**
  * @param {EventTarget} target element receiving pointer events (the canvas)
  * @param {EventTarget} [keyTarget] element receiving key events (default window)
- * @returns {import("@grb/core").InputService & { destroy(): void }}
+ * @returns {import("@grb/engine").InputService & { destroy(): void }}
  */
 export function createInputService(target, keyTarget = globalThis.window) {
 	const queue = [];

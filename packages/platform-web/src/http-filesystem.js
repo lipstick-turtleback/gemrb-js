@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /**
- * @implements {import("@grb/core").GameFilesystem}
+ * @implements {import("@grb/engine").GameFilesystem}
  */
 export class HttpFilesystem {
 	/** @param {string} baseUrl e.g. "/game" (same-origin) or an absolute URL */
@@ -45,7 +45,7 @@ export class HttpFilesystem {
 
 	/**
 	 * @param {string} relPosix
-	 * @returns {Promise<import("@grb/core").RandomAccessFile>}
+	 * @returns {Promise<import("@grb/engine").RandomAccessFile>}
 	 */
 	async open(relPosix) {
 		const data = await this.#bytes(relPosix);

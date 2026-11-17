@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { TYPE_BY_EXT } from "../src/resources/resource-types.js";
+import { TYPE_BY_EXT } from "../../engine/src/core/Resources/resource-types.js";
 import { keyAreaNames, loadableAreas } from "../src/world/areas.js";
 
 const fixture = (name) =>

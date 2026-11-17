@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { BinaryFormatError, createGameSources, decodeAcm, TYPE_BY_EXT } from "@grb/core";
+import { BinaryFormatError, decodeAcm } from "@grb/core";
+import { createGameSources, TYPE_BY_EXT } from "@grb/engine";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 
 test("ACM decodes linear bands and carries inverse-transform history across blocks", () => {

@@ -38,7 +38,6 @@ export {
 	isEncrypted,
 } from "./formats/encr.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
-export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
 export { Mos, parseMos } from "./formats/mos.js";
 export { GamePalette, parsePal } from "./formats/pal.js";
 export { applyPalette, Palette } from "./formats/palette.js";
@@ -74,12 +73,5 @@ export {
 } from "./formats/wed.js";
 export { parseWfx, WFX_FLAGS, WFX_SIZE } from "./formats/wfx.js";
 export { RgbaCanvas } from "./render/canvas.js";
-export { DirectorySource } from "./resources/directory-source.js";
-export { createGameSources } from "./resources/game-sources.js";
-export { KeySource } from "./resources/key-source.js";
-export { MemoryFilesystem } from "./resources/memory-fs.js";
-export { EXT_BY_TYPE, extToType, TYPE_BY_EXT, typeExt } from "./resources/resource-types.js";
-export { ResourceScheduler } from "./resources/scheduler.js";
-export { StaticSource } from "./resources/unhardcoded-source.js";
 export { composeAreaView } from "./world/area.js";
 export { keyAreaNames, loadableAreas } from "./world/areas.js";

@@ -13,17 +13,14 @@
 
 import {
 	composeAreaView,
-	createGameSources,
 	decodeBmp,
-	EXT_BY_TYPE,
 	encodePng,
-	extToType,
 	parseBam,
 	parseMos,
 	parsePal,
 	parseTis,
 } from "@grb/core";
-import { parse2da, parseTlk } from "@grb/engine";
+import { createGameSources, EXT_BY_TYPE, extToType, parse2da, parseTlk } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 

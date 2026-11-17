@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import { DirectorySource } from "../../engine/src/core/Resources/directory-source.js";
+import { createGameSources } from "../../engine/src/core/Resources/game-sources.js";
+import { MemoryFilesystem } from "../../engine/src/core/Resources/memory-fs.js";
+import { extToType, typeExt } from "../../engine/src/core/Resources/resource-types.js";
 import { parse2da } from "../../engine/src/plugins/2DAImporter/2DAImporter.js";
 // IDS decode moved to the engine plugin (core-mirror-gemrb); this resource test
 // still exercises it, so reach across to the engine source (transitional).
 import { parseIds } from "../../engine/src/plugins/IDSImporter/IDSImporter.js";
-import { DirectorySource } from "../src/resources/directory-source.js";
-import { createGameSources } from "../src/resources/game-sources.js";
-import { MemoryFilesystem } from "../src/resources/memory-fs.js";
-import { extToType, typeExt } from "../src/resources/resource-types.js";
 
 const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);
 const demoPath = (p) => path.join(DEMO.pathname, p);
@@ -50,7 +50,7 @@ test("loose override files resolve through the scheduler", async () => {
 });
 
 test("override directory wins over lower-priority sources", async () => {
-	const { ResourceScheduler } = await import("../src/resources/scheduler.js");
+	const { ResourceScheduler } = await import("../../engine/src/core/Resources/scheduler.js");
 	const fs = new MemoryFilesystem()
 		.addFile("override/script.bcs", "OVERRIDE")
 		.addFile("data/script.bcs", "DATA");

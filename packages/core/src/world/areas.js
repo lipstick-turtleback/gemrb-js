@@ -23,10 +23,10 @@
 // GemRB has no area picker (it loads whatever ARE the game asks for and the
 // importer throws), so this census is a documented host convenience.
 
+import { TYPE_BY_EXT } from "../../../engine/src/core/Resources/resource-types.js";
 import { parseAre } from "../formats/are.js";
 import { parseTis } from "../formats/tis.js";
 import { parseWed } from "../formats/wed.js";
-import { TYPE_BY_EXT } from "../resources/resource-types.js";
 
 /**
  * Every ARE resRef the KEY lists — membership only, no byte check. The

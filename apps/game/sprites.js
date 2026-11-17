@@ -19,8 +19,8 @@
 // This module stays browser-free so its resolution logic is unit-testable;
 // frame rasterisation into canvases happens in main.js.
 
-import { decodeBmp, palettesFromImageRows, setupPaperdollPalette, TYPE_BY_EXT } from "@grb/core";
-import { AV_TYPE, avatarTablesFromUnhardcoded, findAvatarRow } from "@grb/engine";
+import { decodeBmp, palettesFromImageRows, setupPaperdollPalette } from "@grb/core";
+import { AV_TYPE, avatarTablesFromUnhardcoded, findAvatarRow, TYPE_BY_EXT } from "@grb/engine";
 
 /** @typedef {import("@grb/engine").AvatarRow} AvatarRow */
 

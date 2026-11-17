@@ -11,7 +11,7 @@
 /**
  * @param {{ now?: () => number, setTimeout?: Function, clearTimeout?: Function }} [deps]
  *   injectable for tests; defaults to the browser globals
- * @returns {import("@grb/core").TimeService}
+ * @returns {import("@grb/engine").TimeService}
  */
 export function createTimeService(deps = {}) {
 	const now = deps.now ?? (() => performance.now());

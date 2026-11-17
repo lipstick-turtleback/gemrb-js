@@ -22,7 +22,7 @@ function cssColor(rgba) {
 
 /**
  * @param {HTMLCanvasElement} canvas the on-screen (or offscreen) target
- * @returns {import("@grb/core").VideoService}
+ * @returns {import("@grb/engine").VideoService}
  */
 export function createVideoService(canvas) {
 	const ctx = canvas.getContext("2d");

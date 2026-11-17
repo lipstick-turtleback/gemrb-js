@@ -10,7 +10,7 @@
  */
 
 /**
- * @implements {import("@grb/core").RandomAccessFile}
+ * @implements {import("@grb/engine").RandomAccessFile}
  */
 class WebRandomAccessFile {
 	/** @param {FileSystemFileHandle} handle */
@@ -53,7 +53,7 @@ class WebRandomAccessFile {
 }
 
 /**
- * @implements {import("@grb/core").GameFilesystem}
+ * @implements {import("@grb/engine").GameFilesystem}
  */
 export class WebFilesystem {
 	/** @param {FileSystemDirectoryHandle} root handle from showDirectoryPicker() */

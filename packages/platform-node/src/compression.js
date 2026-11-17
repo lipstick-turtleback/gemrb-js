@@ -12,7 +12,7 @@ import { deflate, inflate } from "node:zlib";
 const inflateAsync = promisify(inflate);
 const deflateAsync = promisify(deflate);
 
-/** @implements {import("@grb/core").CompressionService} */
+/** @implements {import("@grb/engine").CompressionService} */
 export const nodeCompression = {
 	async inflate(bytes) {
 		const out = await inflateAsync(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));

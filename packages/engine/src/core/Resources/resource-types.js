@@ -9,7 +9,7 @@
  * keep identical.
  */
 
-import { BinaryFormatError } from "../binary/errors.js";
+import { BinaryFormatError } from "@grb/core";
 
 /** Canonical single class ID per extension, in GemRB table order. */
 export const TYPE_BY_EXT = Object.freeze({

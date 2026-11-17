@@ -13,10 +13,10 @@ import {
 	logFormat,
 	parseLogLevel,
 } from "../../engine/src/core/Logging/MainLogger.js";
-import { DirectorySource } from "../src/resources/directory-source.js";
-import { MemoryFilesystem } from "../src/resources/memory-fs.js";
-import { extToType } from "../src/resources/resource-types.js";
-import { ResourceScheduler } from "../src/resources/scheduler.js";
+import { DirectorySource } from "../../engine/src/core/Resources/directory-source.js";
+import { MemoryFilesystem } from "../../engine/src/core/Resources/memory-fs.js";
+import { extToType } from "../../engine/src/core/Resources/resource-types.js";
+import { ResourceScheduler } from "../../engine/src/core/Resources/scheduler.js";
 
 /** Logger that collects entries into an array instead of the console. */
 function captureLogger(level) {

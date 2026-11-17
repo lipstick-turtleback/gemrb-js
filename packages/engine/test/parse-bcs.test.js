@@ -267,7 +267,7 @@ test("compiled action and trigger selectors feed the existing Matching overloads
 test("direct stream reader decodes every compiled script on the BG2 demo disc", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { parseBcs } = await import("../src/core/GameScript/BCS.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");

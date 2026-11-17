@@ -10,7 +10,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-/** @implements {import("@grb/core").RandomAccessFile} */
+/** @implements {import("@grb/engine").RandomAccessFile} */
 class NodeRandomAccessFile {
 	constructor(handle, size, name) {
 		this.handle = handle;
@@ -42,7 +42,7 @@ class NodeRandomAccessFile {
 	}
 }
 
-/** @implements {import("@grb/core").GameFilesystem} */
+/** @implements {import("@grb/engine").GameFilesystem} */
 export class NodeFilesystem {
 	/** @param {string} root absolute or relative installation directory */
 	constructor(root) {

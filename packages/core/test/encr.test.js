@@ -6,18 +6,16 @@
 
 import { strict as assert } from "node:assert";
 import test from "node:test";
-
+import { DirectorySource } from "../../engine/src/core/Resources/directory-source.js";
+import { MemoryFilesystem } from "../../engine/src/core/Resources/memory-fs.js";
+import { extToType } from "../../engine/src/core/Resources/resource-types.js";
+import { ResourceScheduler } from "../../engine/src/core/Resources/scheduler.js";
 import {
 	decryptEncrypted,
 	decryptIfEncrypted,
 	GEM_ENCRYPTION_KEY,
 	isEncrypted,
 } from "../src/formats/encr.js";
-
-import { DirectorySource } from "../src/resources/directory-source.js";
-import { MemoryFilesystem } from "../src/resources/memory-fs.js";
-import { extToType } from "../src/resources/resource-types.js";
-import { ResourceScheduler } from "../src/resources/scheduler.js";
 
 import { oracleBytes } from "./helpers/gemrb-oracle.js";
 

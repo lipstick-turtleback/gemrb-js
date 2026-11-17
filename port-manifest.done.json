@@ -1805,7 +1805,7 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 320,
-			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags",
+			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags Phase 2: the behavioral resource pipeline (createGameSources=InitAddResourceSources, ResourceScheduler, DirectorySource/KeySource/StaticSource/MemoryFilesystem, resource-types extToType/TYPE_BY_EXT, platform contracts) moved from @grb/core resources/ into engine/core/Resources/. boot.js + host + cli + ~36 tests + platform adapters re-pointed to engine.",
 			"portPercent": 100
 		},
 		"core/ResourceManager.h": {
@@ -3569,6 +3569,17 @@
 				"packages/engine/test/itm-decode.test.js",
 				"packages/engine/test/itm-real-disc.test.js"
 			],
+			"portPercent": 100
+		},
+		"plugins/KEYImporter/KEYImporter.cpp": {
+			"loc": 262,
+			"functions": 7,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"tests": ["packages/core/test/key.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): chitin.key decode (parseChitinKey/ChitinKey/normalizeResRef/splitLocator/splitResourceId) moved INTO the engine KEYImporter plugin from @grb/core formats/key.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows.",
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {

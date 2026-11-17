@@ -18,8 +18,8 @@ for (const [name, counts] of [
 ]) {
 	test(`ARE ${name} (real disc): entities decode coherently`, { skip }, async () => {
 		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { createGameSources } = await import("../src/resources/game-sources.js");
-		const { TYPE_BY_EXT } = await import("../src/resources/resource-types.js");
+		const { createGameSources } = await import("../../engine/src/core/Resources/game-sources.js");
+		const { TYPE_BY_EXT } = await import("../../engine/src/core/Resources/resource-types.js");
 		const { parseAre, parseAreEntities } = await import("../src/formats/are.js");
 
 		const { scheduler } = await createGameSources(new NodeFilesystem(GAME.pathname), {

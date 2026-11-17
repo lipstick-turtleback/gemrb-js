@@ -23,7 +23,7 @@ const CLAWS = [
 test("mephit CREs equip claws whose ITM dice match the CRE weapon slot", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { parseCre } = await import("../src/plugins/CREImporter/CREImporter.js");
 	const { findWeaponExtHeader, parseItm } = await import(
 		"../src/plugins/ITMImporter/ITMImporter.js"
@@ -64,7 +64,7 @@ test("mephit CREs equip claws whose ITM dice match the CRE weapon slot", { skip 
 test("stock weapon headers carry the combat dice and bonuses", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { findWeaponExtHeader, parseItm } = await import(
 		"../src/plugins/ITMImporter/ITMImporter.js"
 	);
@@ -110,7 +110,7 @@ test("stock weapon headers carry the combat dice and bonuses", { skip }, async (
 test("mephit CREs carry the combat stats the sim mounts", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { parseCre } = await import("../src/plugins/CREImporter/CREImporter.js");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -129,7 +129,7 @@ test("mephit CREs carry the combat stats the sim mounts", { skip }, async () => 
 test("real items carry inventory+ground icons that resolve as BAMs", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { parseItm } = await import("../src/plugins/ITMImporter/ITMImporter.js");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -165,7 +165,7 @@ test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–2
 }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { parseItm } = await import("../src/plugins/ITMImporter/ITMImporter.js");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),

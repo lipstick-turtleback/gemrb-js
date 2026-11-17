@@ -9,7 +9,7 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { createGameSources, extToType, parseAre, parseAreEntities } from "@grb/core";
+import { parseAre, parseAreEntities } from "@grb/core";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
@@ -41,6 +41,8 @@ import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
 import { Region } from "./core/Region.js";
+import { createGameSources } from "./core/Resources/game-sources.js";
+import { extToType } from "./core/Resources/resource-types.js";
 import {
 	ColorCyan,
 	ColorGreen,

@@ -177,8 +177,8 @@ test("backaway reverses a nearly straight intermediate leg and keeps the final f
 test("routes from the original AR0601 entrance to its authored travel region", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { createGameSources, parseAre, parseAreEntities, parseSearchmap, TYPE_BY_EXT } =
-		await import("@grb/core");
+	const { parseAre, parseAreEntities, parseSearchmap } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;

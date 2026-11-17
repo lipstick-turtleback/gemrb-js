@@ -11,8 +11,8 @@
  * stay with the caller, which escalates misses it actually cares about.
  */
 
-import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogger.js";
-import { decryptIfEncrypted } from "../formats/encr.js";
+import { decryptIfEncrypted } from "@grb/core";
+import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 
 const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 
@@ -25,7 +25,7 @@ const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 
 export class ResourceScheduler {
 	/**
-	 * @param {{ maxCachedBytes?: number, maxCachedEntries?: number, logger?: ReturnType<typeof import("../../../engine/src/core/Logging/MainLogger.js").createLogger> }} [limits]
+	 * @param {{ maxCachedBytes?: number, maxCachedEntries?: number, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [limits]
 	 */
 	constructor(limits = {}) {
 		/** @type {ResourceSourceLike[]} first match wins */

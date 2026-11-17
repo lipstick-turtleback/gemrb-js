@@ -7,7 +7,7 @@
  */
 
 /**
- * @implements {import("@grb/core").CompressionService}
+ * @implements {import("@grb/engine").CompressionService}
  */
 export const webCompression = {
 	async inflate(bytes) {

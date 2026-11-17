@@ -8,12 +8,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogger.js";
+import { TYPE_BY_EXT } from "../../../engine/src/core/Resources/resource-types.js";
 import { parseAre, parseAreEntities } from "../formats/are.js";
 import { parseSearchmap } from "../formats/searchmap.js";
 import { parseTis } from "../formats/tis.js";
 import { parseWed, readDoor, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
 import { RgbaCanvas } from "../render/canvas.js";
-import { TYPE_BY_EXT } from "../resources/resource-types.js";
 
 /** GemRB: HALFTRANS — overlay water draws at half opacity on BG2. */
 const OVERLAY_ALPHA = 0.5;

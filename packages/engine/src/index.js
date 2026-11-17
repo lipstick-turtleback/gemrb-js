@@ -405,6 +405,19 @@ export {
 	WorldMapMgr,
 } from "./core/ResourceMgr.js";
 export { ResourceSource, typeExt } from "./core/ResourceSource.js";
+export * from "./core/Resources/contracts.js";
+export { DirectorySource, indexableFile } from "./core/Resources/directory-source.js";
+export { createGameSources } from "./core/Resources/game-sources.js";
+export { KeySource } from "./core/Resources/key-source.js";
+export { MemoryFilesystem } from "./core/Resources/memory-fs.js";
+export {
+	BCS_SYNONYM_MASK,
+	EXT_BY_TYPE,
+	extToType,
+	TYPE_BY_EXT,
+} from "./core/Resources/resource-types.js";
+export { ResourceScheduler } from "./core/Resources/scheduler.js";
+export { StaticSource } from "./core/Resources/unhardcoded-source.js";
 export {
 	Color,
 	ColorBlack,
@@ -732,6 +745,15 @@ export {
 } from "./plugins/GAMImporter/GAMImporter.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
+export {
+	ChitinKey,
+	KEY_BIF_INDEX_SHIFT,
+	KEY_ENTRY_INDEX_MASK,
+	normalizeResRef,
+	parseChitinKey,
+	splitLocator,
+	splitResourceId,
+} from "./plugins/KEYImporter/KEYImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 export {
 	parseTlk,

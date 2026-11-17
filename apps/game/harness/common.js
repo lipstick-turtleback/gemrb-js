@@ -3,7 +3,7 @@
 // and exposes a resource scheduler. View-side only — decides nothing about the engine.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { createGameSources } from "@grb/core";
+import { createGameSources } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 
