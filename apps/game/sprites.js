@@ -20,7 +20,9 @@
 // frame rasterisation into canvases happens in main.js.
 
 import {
+	AreaAnimationFlags,
 	AV_TYPE,
+	areaAnimStartFrame,
 	avatarTablesFromUnhardcoded,
 	decodeBmp,
 	findAvatarRow,
@@ -323,6 +325,31 @@ export function projectileFrame(cache, orientation, now) {
 	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS);
 	const f = cyc[step % cyc.length];
 	return mirrorX ? { ...f, mirrored: true } : f;
+}
+
+/**
+ * Area-animation frame (AreaAnimation::InitAnimation / Draw): honors Active
+ * (invisible otherwise), the sequence cycle, the stored/RandStart start frame,
+ * Mirror (mirrorX) and BlendBlack (additive). Returns null when inactive/empty.
+ * @param {{cycles?: Array<Array>, born?: number} | null} cache
+ * @param {{sequence?:number,frame?:number,startFrameRange?:number,flags?:number}} anim
+ * @param {number} now
+ */
+export function areaAnimFrame(cache, anim, now) {
+	const cycles = cache?.cycles;
+	if (!cycles?.length) return null;
+	const flags = anim.flags ?? 0;
+	if (!(flags & AreaAnimationFlags.Active)) return null;
+	const cyc = cycles[(anim.sequence ?? 0) % cycles.length];
+	if (!cyc?.length) return null;
+	const start = areaAnimStartFrame(anim);
+	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS) + start;
+	const f = cyc[step % cyc.length];
+	return {
+		...f,
+		mirrored: (flags & AreaAnimationFlags.Mirror) !== 0,
+		blend: (flags & AreaAnimationFlags.BlendBlack) !== 0,
+	};
 }
 
 /**

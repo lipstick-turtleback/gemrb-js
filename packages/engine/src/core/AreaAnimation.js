@@ -208,3 +208,20 @@ export class AreaAnimation {
 		}
 	}
 }
+
+/**
+ * The start frame for an area animation (InitAnimation, AreaAnimation.cpp): the
+ * stored `frame`, plus a random offset in [0, startFrameRange) when RandStart is
+ * set. Memoised on the anim so the random pick is stable across frames.
+ * @param {{frame?:number,startFrameRange?:number,flags?:number,_startFrame?:number}} anim
+ * @param {() => number} [rand] uniform [0,1)
+ */
+export function areaAnimStartFrame(anim, rand = Math.random) {
+	if (anim._startFrame != null) return anim._startFrame;
+	let f = anim.frame ?? 0;
+	if ((anim.flags ?? 0) & AreaAnimationFlags.RandStart && anim.startFrameRange > 0) {
+		f += Math.floor(rand() * anim.startFrameRange);
+	}
+	anim._startFrame = f;
+	return f;
+}

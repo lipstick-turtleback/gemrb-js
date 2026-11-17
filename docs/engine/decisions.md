@@ -634,3 +634,13 @@ south), 5→SixteenToFive2[orient] (right-half mirrorX; mirrorY quadrants a host
 else single seq cycle 0. Added SixteenToFive2 (Projectile.cpp:32) to Orientation.js +
 barrel. Host passes frame.mirrored to drawActorFrame for projectiles + children.
 Pinned in anim.test.js (16/9/default). Boot-plan render-fidelity item 3. Gate 2227/2227.
+
+## 2026-11-17 — area-animation InitAnimation flags (Active/Mirror/BlendBlack/RandStart)
+
+Host area-anim draw ignored the ARE animation flags. Added areaAnimStartFrame
+(AreaAnimation.cpp InitAnimation: stored frame + RandStart random offset, memoised) to
+the existing core/AreaAnimation.js, and host areaAnimFrame honoring Active (invisible
+otherwise), sequence cycle, Mirror (mirrorX), BlendBlack (additive). Restored the
+AreaAnimation class (a prior draft had clobbered it; AREImporter imports it). Demo
+AR0602: 30/31 animations Active. Pinned in anim.test.js. Render-fidelity item 3.
+Gate 2231/2231.

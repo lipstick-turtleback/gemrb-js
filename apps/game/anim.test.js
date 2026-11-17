@@ -4,10 +4,12 @@
 // CharAnimations.cpp:1030–1056). The frame timing is the interim ANIM_FRAME_MS.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AreaAnimationFlags, areaAnimStartFrame } from "@grb/engine";
 import {
 	ANI_DEFAULT_FRAMERATE,
 	ANIM_FRAME_MS,
 	animFrame,
+	areaAnimFrame,
 	createAnimation,
 	listAreaRefs,
 	painterOrder,
@@ -175,4 +177,49 @@ test("animFrame: faithful once-play holds the last frame", () => {
 	assert.equal(animFrame(c, 1000).image, 0);
 	assert.equal(animFrame(c, 1000 + 5 * delta).image, 2, "holds last");
 	assert.equal(animFrame(c, 1000 + 50 * delta).image, 2, "still holds");
+});
+
+const areaCache = {
+	cycles: [Array.from({ length: 4 }, (_, i) => ({ image: i, x: 0, y: 0 }))],
+	born: 1000,
+};
+
+test("areaAnimFrame: inactive animation is invisible", () => {
+	assert.equal(areaAnimFrame(areaCache, { flags: 0, sequence: 0 }, 1000), null);
+	assert.ok(areaAnimFrame(areaCache, { flags: AreaAnimationFlags.Active, sequence: 0 }, 1000));
+});
+
+test("areaAnimFrame: Mirror and BlendBlack flags surface on the frame", () => {
+	const f = areaAnimFrame(
+		areaCache,
+		{
+			flags: AreaAnimationFlags.Active | AreaAnimationFlags.Mirror | AreaAnimationFlags.BlendBlack,
+			sequence: 0,
+		},
+		1000,
+	);
+	assert.equal(f.mirrored, true);
+	assert.equal(f.blend, true);
+});
+
+test("areaAnimFrame: stored start frame offsets the cycle", () => {
+	const f = areaAnimFrame(
+		areaCache,
+		{ flags: AreaAnimationFlags.Active, sequence: 0, frame: 2 },
+		1000,
+	);
+	assert.equal(f.image, 2, "starts at stored frame");
+});
+
+test("areaAnimStartFrame: RandStart picks within range and memoises", () => {
+	const anim = { flags: AreaAnimationFlags.RandStart, frame: 1, startFrameRange: 4 };
+	const a = areaAnimStartFrame(anim, () => 0.5);
+	assert.equal(a, 3, "1 + floor(0.5*4)");
+	assert.equal(
+		areaAnimStartFrame(anim, () => 0.9),
+		3,
+		"memoised, not re-rolled",
+	);
+	const fixed = { flags: 0, frame: 5, startFrameRange: 4 };
+	assert.equal(areaAnimStartFrame(fixed), 5, "no RandStart uses stored frame");
 });

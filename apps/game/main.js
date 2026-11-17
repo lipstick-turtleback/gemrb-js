@@ -47,6 +47,7 @@ import { createVideoService } from "@grb/platform-web/video";
 import {
 	ANI_DEFAULT_FRAMERATE,
 	animFrame,
+	areaAnimFrame,
 	bodyLayout,
 	bodyPaletteFor,
 	createAnimation,
@@ -1231,10 +1232,19 @@ async function boot(filesystem, label) {
 					if (cf) drawActorFrame(ctx, cf, c.Pos, cf.mirrored ?? false);
 				}
 			} else if (e.anim) {
-				// area animation: the BAM cycle picked by sequence, looping. Skipped
-				// silently until decoded (no marker — these are ambient scenery).
-				const frame = projectileFrame(projBamCache.get(e.anim.BAM), e.anim.sequence, now);
-				if (frame) drawActorFrame(ctx, frame, e.anim.Pos, false);
+				// area animation: sequence cycle + InitAnimation flags (Active/Mirror/
+				// BlendBlack/RandStart start frame). Skipped silently until decoded.
+				const frame = areaAnimFrame(projBamCache.get(e.anim.BAM), e.anim, now);
+				if (frame) {
+					if (frame.blend) {
+						ctx.save();
+						ctx.globalCompositeOperation = "lighter";
+						drawActorFrame(ctx, frame, e.anim.Pos, frame.mirrored);
+						ctx.restore();
+					} else {
+						drawActorFrame(ctx, frame, e.anim.Pos, frame.mirrored);
+					}
+				}
 			}
 		}
 		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).

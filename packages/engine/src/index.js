@@ -19,7 +19,12 @@ export {
 export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
 export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";
-export { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "./core/AreaAnimation.js";
+export {
+	ANI_PRI_BACKGROUND,
+	AreaAnimation,
+	AreaAnimationFlags,
+	areaAnimStartFrame,
+} from "./core/AreaAnimation.js";
 export {
 	AV_TYPE,
 	avatarStance,
