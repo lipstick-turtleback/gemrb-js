@@ -2716,6 +2716,17 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 	) {
 		return FX_RESULT.APPLIED; // suppressed by opcode 0x128
 	}
+	// Sticky (Parameter2): reactivate an existing cell instead of stacking a new one
+	// each re-apply (FXOpcodes.cpp:6141–6149) — otherwise the effect accumulates a
+	// trail of VVCs as the target moves.
+	if (fx.Parameter2) {
+		const existing = target.getVVCCells?.(fx.Resource) ?? [];
+		if (existing.length) {
+			for (const vvc of existing) vvc.active = true;
+			return FX_RESULT.APPLIED;
+		}
+		if (!fx.FirstApply) return FX_RESULT.NOT_APPLIED;
+	}
 	ctx.playVVC?.(target, fx);
 	return FX_RESULT.APPLIED;
 }

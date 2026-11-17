@@ -593,3 +593,14 @@ globalCompositeOperation="lighter" for BLENDED and globalAlpha=0.5 for TRANSPARE
 wrapped in save/restore so the per-frame clear stays source-over (no accumulation).
 Browser-verified: the lightning/ring spell now draws as an additive glow, black padding
 transparent. (IE_VVC.BLENDED=0x8, TRANSPARENT=0x2; ScriptedAnimation.cpp:562–566.)
+
+## 2026-11-17 — sticky spell VVCs: dedup + follow + timeout (no accumulation trail)
+
+Targeted (sticky, Parameter2==1) spell VVCs accumulated a trail as the target moved:
+fx_play_visual_effect re-applied each tick added a NEW VVC every time. GemRB
+(FXOpcodes.cpp:6141–6149) reactivates an existing cell instead (GetVVCCells range) and
+only adds on FirstApply. Added that dedup to fxPlayVisualEffect; playVVC now bounds a
+sticky cell's life to the effect duration (setDefaultDuration, loops not playOnce) and
+the host draws actor-attached cells at the actor's current Pos (follow) and prunes the
+vfxDict multimap on expiry so re-apply never reactivates a dead cell. Pinned: 5 sticky
+re-applies → vfxQueue=1/vfxDict=1. (fx-play-vvc.test.js sticky case.)

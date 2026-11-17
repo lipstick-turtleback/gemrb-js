@@ -249,12 +249,20 @@ async function actorFrame(eng, actor) {
 
 // VVC visual effects (ScriptedAnimation) attached to an actor via addVVCell: advance
 // the phase machine and blit the current frame's Sprite2D pixels (cached ImageBitmap).
-function renderVvcQueue(ctx, queue, orient) {
+function renderVvcQueue(ctx, queue, orient, basePos, owner) {
 	if (!queue?.length) return;
 	for (let i = queue.length - 1; i >= 0; i--) {
 		const vvc = queue[i];
 		if (vvc.updateDrawingState?.(orient ?? 0)) {
 			queue.splice(i, 1); // expired
+			// keep the actor's resource multimap in sync so sticky re-apply doesn't
+			// reactivate a dead cell (Actor.cpp:8121–8125).
+			const arr = owner?.vfxDict?.get(vvc.ResName);
+			if (arr) {
+				const k = arr.indexOf(vvc);
+				if (k >= 0) arr.splice(k, 1);
+				if (!arr.length) owner.vfxDict.delete(vvc.ResName);
+			}
 			continue;
 		}
 		const anim = vvc.anims?.[vvc.Phase * MAX_ORIENT + vvc.Orientation];
@@ -276,8 +284,10 @@ function renderVvcQueue(ctx, queue, orient) {
 					})
 					.catch(() => {});
 			} else if (bmp) {
-				const px = vvc.Pos.x + (vvc.XOffset || 0) - sprite.Frame.x;
-				const py = vvc.Pos.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
+				// Sticky (actor-attached) cells follow the target; area cells keep their Pos.
+				const bp = basePos ?? vvc.Pos;
+				const px = bp.x + (vvc.XOffset || 0) - sprite.Frame.x;
+				const py = bp.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
 				// ScriptedAnimation::Draw blend limbs (ScriptedAnimation.cpp:562–566):
 				// BLENDED → ONE_MINUS_DST (screen/additive, black padding invisible),
 				// TRANSPARENT → HALFTRANS (50% alpha). Save/restore so the next frame's
@@ -293,7 +303,7 @@ function renderVvcQueue(ctx, queue, orient) {
 	}
 }
 function renderVvcEffects(ctx, actor) {
-	renderVvcQueue(ctx, actor.vfxQueue, actor.Orientation);
+	renderVvcQueue(ctx, actor.vfxQueue, actor.Orientation, actor.Pos, actor);
 }
 
 /** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
