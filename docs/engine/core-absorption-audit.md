@@ -201,3 +201,19 @@ tree. Gate 2195/2195 (GRB_TEST_DATA), check + build:web clean, browser travel pr
 PASS (AR0602 renders + travels). Remaining refinements: retire BinaryReader onto
 DataStream; reconcile BCS/logging/paperdoll dual ports; re-map legacy sim ledger
 entries; archive superseded plan docs.
+
+## Progress update (2026-11-17, BinaryReader retirement 13/15)
+
+Retiring the invented BinaryReader onto the faithful MemoryStream/DataStream:
+- **Converted (13):** BMP, PLT, WAV, MOS, TIS, PVRZ, KEY, WED, BAM, TLK, AREFormat,
+  SAV, BIF. Mechanical renames (readU32→readDword, readU16→readWord, readI16→
+  readWordSigned, readBytes→read, readFixed→readRTrimString, seek(v)→seek(v,
+  GEM_STREAM_START), skip→seek(Pos+n), .pos→.Pos, .remaining→(size-Pos), .label→
+  .filename); faithful __checkSig (absolute-offset signature, cursor unchanged) +
+  __readText (windows-1252, no NUL) adapters; reader.slice(off,size).data→
+  data.subarray. Fixed nested-paren seeks (undefined seek type → InvalidPos), chained
+  readText, entity .pos vs reader .Pos, chainable seek refactors.
+- **Remaining (2): GAM, ACM.** They rely on BinaryReader throw-on-out-of-range; the
+  faithful DataStream returns error sentinels (StreamError/null). Conversion needs
+  explicit error checks to preserve the BinaryFormatError test expectations + chained
+  seek/skip refactors (GAM) and the bit-reader .remaining wrapper (ACM).
