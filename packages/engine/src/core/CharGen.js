@@ -22,6 +22,7 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { RAND } from "./RNG.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 /** ISCLASS indices (Actor.h:181–195) — keep synchronized with ie_stats. */
 export const ISCLASS = Object.freeze({
@@ -314,6 +315,47 @@ export function resolveClassAbilities(actor, gameData, tables) {
 }
 
 /**
+ * SetupSpellSlots (LevelUp.py:565–591) — the memorization slots a caster gets at
+ * their level: wizard from clskills MAGESPELL (MXSPLWIZ, row=level, col=spell
+ * level), priest from CLERICSPELL (MXSPLPRS). Only raises counts, never lowers.
+ */
+export function setupSpellSlots(actor, gameData, tables) {
+	const book = actor.spellbook;
+	if (!book) return;
+	const className = classNameOf(actor, tables);
+	const clskills = gameData.loadTable("clskills", true);
+	if (!clskills) return;
+	const level = actor.getBase(IE.IE_LEVEL);
+	const mageTable = clskills.queryField(className, "MAGESPELL");
+	if (mageTable && mageTable !== "*") {
+		const tm = gameData.loadTable(mageTable, true);
+		if (tm) {
+			for (let i = 0; i < 9; i++) {
+				const num = tm.queryFieldSigned(level - 1, i);
+				if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, i, true)) {
+					book.setMemorizableSpellsCount(num, IE_SPELL_TYPE_WIZARD, i);
+				}
+			}
+		}
+		return;
+	}
+	const priestTable = clskills.queryField(className, "CLERICSPELL");
+	const druidTable = clskills.queryField(className, "DRUIDSPELL");
+	const tableRef = priestTable !== "*" ? priestTable : druidTable;
+	if (tableRef && tableRef !== "*") {
+		const tm = gameData.loadTable(tableRef, true);
+		if (!tm) return;
+		for (let i = 0; i < 7; i++) {
+			const num = tm.queryFieldSigned(String(level), String(i + 1));
+			if (!num) continue;
+			if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, i, true)) {
+				book.setMemorizableSpellsCount(num, IE_SPELL_TYPE_PRIEST, i);
+			}
+		}
+	}
+}
+
+/**
  * CharGenEnd.py OnLoad numeric core (:34–77): the stat setup a fresh PC gets
  * after class/level/abilities are chosen. The caller supplies the charbase
  * template stats (THAC0 20 / saves 20) and runs InitStatsOnLoad afterwards
@@ -328,6 +370,7 @@ export function finishChargen(actor, gameData, tables, opts = {}) {
 	setupLore(actor, gameData, tables); // :43
 	setupHP(actor, gameData, tables, opts); // :44
 	resolveClassAbilities(actor, gameData, tables); // :47
+	setupSpellSlots(actor, gameData, tables); // LevelUp.py:565–591 (caster slots)
 	actor.setBase(IE.IE_GOLD, startingGold(actor, gameData, tables)); // :56–66
 	// starting XP (GUICG2.py:154, SoA branch; STARTXP2 is the ToB expansion)
 	const startxp =

@@ -558,7 +558,7 @@ export class Projectile {
 	/** NextTarget (Projectile.cpp:805–833) — (re)plan the travel path. */
 	nextTarget(p) {
 		this.path = null; // path.Clear()
-		this.Destination = p;
+		this.Destination = new Point(p.x, p.y); // upstream Point assignment is a value copy
 		if (!this.Speed) {
 			this.Pos = this.Destination;
 			return;
@@ -1129,6 +1129,8 @@ export class Projectile {
 			if (this.Target) this.setTarget(this.Target, false);
 			this.lineTarget();
 		}
+		// all area effects are created by secondary projectiles (Projectile.cpp:1757)
+		this.secondaryTarget();
 		if (this.Extension.FragProjIdx) this.spawnFragments();
 		// the explosion center is based on the hardcoded explosion type (areapro.2da).
 		let nextState = this.state;
@@ -1601,7 +1603,7 @@ export class Projectile {
 	/** ProcessEffects (Projectile.cpp:495–516) — mechanical port, unverified. */
 	processEffects(projQueue, owner, target, apply) {
 		console.warn("unverified, mechanically translated: Projectile.ProcessEffects");
-		const selfQueue = new EffectQueue();
+		const selfQueue = new EffectQueue(this.services); // core singleton equivalent
 		projQueue.setOwner(owner);
 		selfQueue.setOwner(owner);
 		for (const fx of this.effects.effects ?? []) {
@@ -1669,8 +1671,10 @@ export class Projectile {
 			if (!pro) continue;
 			// copy speed so visuals match the payload for slow projectiles (cone of cold)
 			pro.Speed = this.Speed;
-			// run special targeting modes on one child only
-			const projQueue = new EffectQueue();
+			// run special targeting modes on one child only. Upstream's default
+			// EffectQueue ctor binds the core singleton; the port must carry the
+			// projectile's services or the child's payload cannot resolve opcodes.
+			const projQueue = new EffectQueue(this.services);
 			this.processEffects(projQueue, owner, null, first);
 			pro.setEffectsCopy(projQueue, this.Pos);
 			first = false;

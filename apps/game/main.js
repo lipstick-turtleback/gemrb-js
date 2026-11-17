@@ -243,6 +243,45 @@ async function boot(filesystem, label) {
 		}
 	};
 
+	// --- Spell bar (interim GUI for the ported cast chain) ---
+	// Shows the selected caster's usable memorized spells; clicking one arms
+	// target mode, clicking an actor commands the Spell action (castSpellCommand).
+	const spellbarEl = document.getElementById("spellbar");
+	let pendingSpell = null; // { caster, ref }
+	let spellbarSig = "";
+	const refreshSpellbar = () => {
+		const caster = [...selected].find((a) => a.spellbook) ?? eng.game.pcs.find((a) => a.spellbook);
+		const entries = [];
+		if (caster) {
+			for (let type = 0; type < caster.spellbook.getTypes(); type++) {
+				for (let lvl = 0; lvl < caster.spellbook.getSpellLevelCount(type); lvl++) {
+					for (const ms of caster.spellbook.spells[type][lvl].memorizedSpells) {
+						if (ms.Flags) entries.push(ms.SpellResRef);
+					}
+				}
+			}
+		}
+		const sig = `${caster?.getGlobalID() ?? 0}:${entries.join(",")}`;
+		if (sig === spellbarSig) return;
+		spellbarSig = sig;
+		spellbarEl.replaceChildren();
+		if (!caster) return;
+		for (const ref of entries) {
+			const spl = eng.gameData.getSpell(ref, true);
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.textContent = ref;
+			if (spl) eng.prefetchString(spl.SpellName).then((name) => (btn.textContent = name || ref));
+			btn.addEventListener("click", () => {
+				pendingSpell = { caster, ref };
+				for (const b of spellbarEl.children) b.classList.remove("pending");
+				btn.classList.add("pending");
+				setStatus(`Casting ${ref}: click a target`);
+			});
+			spellbarEl.append(btn);
+		}
+	};
+
 	const params = new URLSearchParams(location.search);
 	// Starting area comes from startare.2da (Game.cpp:425 LoadTable("startare")), not a
 	// hardcoded ref; ?area= overrides it for debugging. BG2 demo START_AREA is AR0602.
@@ -520,6 +559,7 @@ async function boot(filesystem, label) {
 			a.Selected = true;
 			selected.add(a);
 		}
+		refreshSpellbar();
 	};
 	const toggleSelection = (actor) => {
 		if (selected.has(actor)) {
@@ -531,6 +571,7 @@ async function boot(filesystem, label) {
 			actor.InParty = true;
 			actor.Selected = true;
 		}
+		refreshSpellbar();
 	};
 	const actorAt = (x, y) => {
 		let nearest = null;
@@ -686,6 +727,14 @@ async function boot(filesystem, label) {
 			return;
 		}
 		const nearest = actorAt(x, y);
+		if (nearest && pendingSpell) {
+			// spell target mode: command the Spell action (the GUI's cast role)
+			eng.castSpellCommand(pendingSpell.caster, pendingSpell.ref, nearest);
+			pendingSpell = null;
+			spellbarSig = ""; // force refresh (depletion changes the list)
+			refreshSpellbar();
+			return;
+		}
 		if (nearest) {
 			const hostile =
 				nearest.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF &&
@@ -843,6 +892,7 @@ async function boot(filesystem, label) {
 		eng.timer.update();
 		// HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955).
 		eng.updateDialogBehaviour();
+		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
 		// The render pass drives the animation state machine (Map.cpp:1051
 		// UpdateDrawingState): the dying stance sequences DIE → TWITCH so
 		// CheckOnDeath finalizes STATE_DEAD. Interim: driven for the dead only.

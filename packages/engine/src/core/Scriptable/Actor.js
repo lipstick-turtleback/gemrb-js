@@ -5429,7 +5429,9 @@ export class Actor extends Movable {
 				}
 			}
 		} else {
-			myrow = (this.services.guibTDefaults ?? [])[cls];
+			// guibt.2da is absent on the demo — keep DefaultButtons when no row
+			const row = (this.services.guibTDefaults ?? [])[cls];
+			if (row) myrow = row;
 		}
 		this.setActionButtonRow(myrow);
 	}
@@ -6817,6 +6819,7 @@ export class Actor extends Movable {
 	/** SetActionButtonRow (Actor.cpp:9081–9086) — mechanical port, unverified. */
 	setActionButtonRow(ar) {
 		console.warn("unverified, mechanically translated: Actor.SetActionButtonRow");
+		if (!ar || !this.PCStats?.QSlots) return; // no guibt row (demo) — keep defaults
 		const GUIBT_COUNT = this.services.guibTCount ?? 32;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			this.PCStats.QSlots[i] = ar[i];

@@ -283,6 +283,67 @@ const dlgEnded = await page.evaluate(() => ({
 console.log("dialog-end:", JSON.stringify(dlgEnded));
 if (dlgEnded.inDialog) fail("dialog did not end");
 
+// Spellcasting: the mage casts Magic Missile at a fresh mephit (damage +
+// memorization depletion), the cleric Blesses the fighter (+1 to hit).
+const spellSetup = await page.evaluate(async () => {
+	const eng = window.__grbBoot;
+	const map = eng.game.getCurrentArea();
+	const mage = eng.game.pcs.find((p) => p.spellbook?.haveSpell("SPWI112", 0));
+	const cleric = eng.game.pcs.find((p) => p.spellbook?.haveSpell("SPPR101", 0));
+	const fighter =
+		eng.game.pcs.find((p) => p.getBase(7) >= 0 && p !== mage && p !== cleric) ?? eng.game.pcs[0];
+	if (!mage || !cleric) return { ok: false, why: "no caster in party" };
+	// isolate the cast chain from crowd interference (the headless pins clear the
+	// area; here we freeze the crowd — casting in melee is faithfully interruptible)
+	for (const a of map.actors) {
+		if (eng.game.pcs.includes(a)) continue;
+		a.Scripts.fill(null);
+		a.clearActions?.();
+	}
+	await eng.cache.prefetchCreature("MEPFIR01");
+	const foe = eng.gameData.getCreature("MEPFIR01");
+	foe.setPos({ x: mage.Pos.x + 60, y: mage.Pos.y }, true);
+	map.addActor(foe, true);
+	foe.Scripts.fill(null);
+	const hp0 = foe.getStat(0);
+	const thac0Before = fighter.ToHit.total;
+	eng.castSpellCommand(mage, "SPWI112", foe);
+	eng.castSpellCommand(cleric, "SPPR101", fighter);
+	return { ok: true, hp0, thac0Before, foeId: foe.getGlobalID(), fighterId: fighter.getGlobalID() };
+});
+if (!spellSetup.ok) fail(`spell setup: ${spellSetup.why}`);
+let spellState = null;
+for (let i = 0; i < 40; i++) {
+	await sleep(400);
+	spellState = await page.evaluate((ids) => {
+		const eng = window.__grbBoot;
+		const map = eng.game.getCurrentArea();
+		const foe = map.getActorByGlobalID(ids.foeId);
+		const fighter = map.getActorByGlobalID(ids.fighterId);
+		const mage = eng.game.pcs.find((p) => p.spellbook?.knowSpell("SPWI112"));
+		const cleric = eng.game.pcs.find((p) => p.spellbook?.knowSpell("SPPR101"));
+		return {
+			foeHP: foe?.getStat(0),
+			thac0: fighter?.ToHit.total,
+			mageUsable: mage?.spellbook.spells[1][0].memorizedSpells.filter((m) => m.Flags).length,
+			clericUsable: cleric?.spellbook.spells[0][0].memorizedSpells.filter((m) => m.Flags).length,
+			blessed: Boolean(fighter?.Modified[206] & 0x800000),
+		};
+	}, spellSetup);
+	if (spellState.foeHP < spellSetup.hp0 && spellState.thac0 === spellSetup.thac0Before - 1) break;
+}
+console.log(
+	"spells:",
+	JSON.stringify(spellState),
+	"setup:",
+	JSON.stringify({ hp0: spellSetup.hp0, thac0Before: spellSetup.thac0Before }),
+);
+
+if (!(spellState.foeHP < spellSetup.hp0)) fail("Magic Missile did not damage the mephit");
+if (spellState.thac0 !== spellSetup.thac0Before - 1) fail("Bless did not give +1 to hit");
+if (spellState.mageUsable !== 1) fail("Magic Missile did not deplete a memorization");
+if (spellState.clericUsable !== 1) fail("Bless did not deplete a priest memorization");
+
 // Authored creature AI: a fresh scripted mephit must target/attack the party with
 // NO click — any party member counts (NearestEnemyOf picks freely).
 const ai = await page.evaluate(async () => {

@@ -709,3 +709,68 @@ Bug fixes found by the pins: RAND(min,max) is uniform, not dice — chargen gold
 rolls now use a rollDice helper (GemRB.Roll semantics); Table mixed string-row +
 numeric-column queries crash columnIndex — MIN_ROLL queried by name.
 Totals: unit 3156/3242/0 (3242/3242 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 924: spellcasting — Magic Missile and Bless land, six latent bugs fixed
+
+**The party casts spells.** The mage's Magic Missile damages a target through the
+full authored chain (Spell action → castSpell → spellCast → projectile travel →
+payload → fx_damage) and depletes a memorization; the cleric's Bless buffs the
+party through an area projectile (+1 to hit, stable). Pinned on the real demo
+disc (boot-spells.test.js, 4 pins) and in the browser probe (spells phase).
+
+Wiring:
+
+- **importSpell** (SPLImporter.cpp:90–220): parsed SPL → engine Spell/SPLExtHeader;
+  the projectile-animation decrement ("0 and 1 are the same", :210–212), the
+  splspec dead/area-target hack, casting-feature PRESET→SELF. **importFeature**
+  (core/FeatureBlock.js) maps the embedded EFF V1 records shared by SPL/ITM;
+  ITMImporter now fills ability features + equipping_features (both were deferred).
+- **Spellbook per PC** + **setupSpellSlots** (LevelUp.py:565–591): wizard slots from
+  clskills MAGESPELL (MXSPLWIZ), priest from CLERICSPELL (MXSPLPRS). Starting spells
+  (demo-verified SPWI112/SPWI114 mage, SPPR101/SPPR103 cleric — the CLAB GA_ cells /
+  priest auto-learn list are the upstream source; documented deviation like sim).
+- **eng.castSpellCommand(caster, ref, target)** — the GUI's spell-target-mode role:
+  Spell action with the numeric spell id (resolveSpellNumber) + a global-ID target
+  placeholder (Spell's "Myself" default object would filter the target out).
+- Services: getSpell (the svc default returns null — every cast aborted at canCast),
+  displaymsg facade, makeQueue/applyEffectQueue/resolveEffect on actorServices
+  (Spell.getEffectBlock gets the raw services, not itemServices),
+  getProjectileByIndex on projectileServices (SecondaryTarget spawns children),
+  createPCStats (RegisterFavourite), resetCleanup (below).
+- Host: spell bar (usable memorized spells of the selected caster, TLK names) +
+  click-to-cast target mode; probe spells phase.
+
+**Six latent bugs the spell chain exposed (all fixed, all pre-existing):**
+
+1. **EFFECT_DICED missing on Damage/MaximumHPModifier** (FXOpcodes.cpp:506–507/595):
+   CheckLevel pre-rolls Parameter1 for diced effects (EffectQueue.cpp:696); without
+   the flag, spell damage dice were never rolled (weapon damage worked only because
+   PerformAttack pre-rolls into p1). Registered flags now match upstream.
+2. **fx roll seams used uniform RAND, not dice Roll(dice,sides,add)** — with DICED
+   wired, RAND(0,0,p1) zeroed weapon damage. Both fxctx/fxServices now use RNG.roll.
+3. **resetCleanup unwired** (ResetStats, Actor.cpp:2669–2684): ToHit/AC boni,
+   spellStates, projectileImmunity, PCStats.States must reset before effects
+   re-apply each refresh — without it Bless's +1 accumulated every tick (THAC0
+   drifted to -100). Now wired; the Bless pin asserts stability across refreshes.
+4. **Point reference sharing**: LastTargetPos = target.Pos (and nextTarget's
+   Destination) shared the live Point — ResetCastingState's invalidate() corrupted
+   the target's actual position (fighter teleported to -1,-1; walk targets went
+   haywire). Upstream Point assignment is a value copy; all four sites now copy.
+5. **START_ACTIVE missing from the boot feature defaults** (bg2 gemrb.ini:155
+   StartActive=1): spawned actors lacked IF.ACTIVE, so the cast visibility gate
+   (Scriptable.cpp castSpell's target check) rejected every target. Also
+   getNextExplosionState was missing the SecondaryTarget() call
+   (Projectile.cpp:1757) — area projectiles never applied their effects.
+
+6. **EffectQueue service loss in area projectiles**: SecondaryTarget/ProcessEffects
+   built plain `new EffectQueue()` — upstream's default ctor binds the core
+   singleton (opcode handlers, rolls, saves); the port's empty services made the
+   child payload's applyEffect abort at getOpcodeDesc (area spells silently did
+   nothing in the browser; headless only passed via a casting-feature side path).
+   Both queues now carry the projectile's services.
+
+Guards: initButtons/setActionButtonRow tolerate the demo's missing guibt.2da
+(keep DefaultButtons). Known gap (deferred, pre-existing pathfinder edge):
+touch-range approach (Cure Light Wounds, range 1ft) — FindPath returns empty when
+the goal tile is blocked by the target even with minDistance; hostile projectile
+and area spells are unaffected. Totals: unit 3156/3246/0 (3246/3246 with GRB_TEST_DATA).

@@ -57,9 +57,12 @@ import {
 	ColorWhite,
 	ColorYellow,
 } from "./core/RGBAColor.js";
-import { RAND } from "./core/RNG.js";
+import { RAND, roll } from "./core/RNG.js";
 import { Actor } from "./core/Scriptable/Actor.js";
+import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
 import { TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { resolveSpellNumber } from "./core/Spell.js";
+import { Spellbook } from "./core/Spellbook.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { IE } from "./includes/ie_stats.js";
@@ -70,6 +73,7 @@ import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
+import { importSpell } from "./plugins/SPLImporter/SPLImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 
@@ -311,7 +315,7 @@ export function createGameDataServices(cache, opts = {}) {
 			return w;
 		},
 		loadItem: (ref) => importItem(cache.peekItem(ref)),
-		loadSpell: (ref) => cache.peekSpell(ref),
+		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		loadStore: (ref) => cache.peekStore(ref),
 		loadEffect: (ref) => cache.peekEffect(ref),
 		loadCreature: (ref) => importCreature(cache.peekCreature(ref), opts.actorServices ?? {}),
@@ -481,6 +485,12 @@ export async function bootEngine({
 	await cache.prefetchCreature("CHARBASE");
 	// the starting kit (demo-verified resrefs; createPartyMember equips them)
 	await Promise.all(["SW1H01", "LEAT01", "POTN54"].map((r) => cache.prefetchItem(r)));
+	// the demo party's starting spells (mage offense/defense, cleric party/heal)
+	await Promise.all(
+		["SPWI112", "SPWI114", "SPPR101", "SPPR103"].map((r) => cache.prefetchSpell(r)),
+	);
+	// the spell-slot tables the chargen slot setup reads
+	await cache.prefetchTables(["mxsplwiz", "mxsplprs", "splspec"]);
 	// per-class save/HP/CLAB tables referenced by classes/hpclass/clskills
 	{
 		const wrapped = (ref) => {
@@ -506,7 +516,11 @@ export async function bootEngine({
 	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
 	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
 	// fuller gemrb.ini feature set; the combat-critical flag defaults on.
-	const hf = hasFeature ?? ((flag) => flag === GFFlags.REVERSE_TOHIT);
+	// BG2 gemrb.ini defaults: ReverseToHit=1 (:146), StartActive=1 (:155) —
+	// actors spawn IF.ACTIVE|IF.VISIBLE (Scriptable.cpp:273/318).
+	const hf =
+		hasFeature ?? ((flag) => flag === GFFlags.REVERSE_TOHIT || flag === GFFlags.START_ACTIVE);
+	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
 	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
 	const timeStruct = new TimeStruct();
@@ -550,7 +564,7 @@ export async function bootEngine({
 	const gameRef = { game: null }; // filled below; service closures read it lazily
 	const fxctx = {
 		hasFeature: hf,
-		roll: RAND,
+		roll, // core->Roll(dice,sides,add) — NOT uniform RAND
 		resolveEffect: (ref) => registry.resolveEffect(ref),
 		game: null, // assigned once the Game is constructed
 		gameData: null,
@@ -572,7 +586,7 @@ export async function bootEngine({
 		opcodeFlags: (op) => registry.getOpcodeFlags(op),
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
 		defaultTicksPerSec: timeStruct.defaultTicksPerSec,
-		roll: RAND,
+		roll, // dice semantics (checkLevel DICED, RandomValue, MR rolls)
 		hasFeature: hf,
 		getCasterObject: (fx) => gameRef.game?.getActorByGlobalID(fx.CasterID) ?? null,
 		getActors: (party) => {
@@ -610,6 +624,8 @@ export async function bootEngine({
 		getMilliseconds,
 		getGame: () => gameRef.game,
 		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		// SecondaryTarget spawns child projectiles by index (Projectile.cpp:1246)
+		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
 		applySpell: (ref, target, owner, level) => {
 			// Interface.cpp:3648–3660 ApplySpell. The engine Spell importer is a later
 			// wiring step (loadSpell currently returns the parsed SPL); guard until then.
@@ -728,6 +744,33 @@ export async function bootEngine({
 		fistStat: IE.IE_CLASS,
 		// one EffectQueue per actor, wired to the shared opcode registry
 		createFxqueue: () => new EffectQueue(fxServices),
+		// spellCast's effect-block factory (Scriptable.cpp:1301–1344)
+		makeEffectQueue: () => new EffectQueue(fxServices),
+		// Spell.getEffectBlock's queue/application seams (Spell.cpp:295–340) —
+		// getProjectile passes the raw actor services, so these live here too.
+		makeQueue: () => new EffectQueue(fxServices),
+		applyEffectQueue: (queue, target, self) => {
+			queue.setOwner(self);
+			queue.addAllEffects(target, target?.Pos);
+		},
+		resolveEffect: (name) => fxServices.resolveEffect(name),
+		// PCStats (favourite spells/weapons, quickslots) — CreateStats ensures it
+		createPCStats: () => new PCStatsStruct(),
+		// ResetStats cleanup (Actor.cpp:2669–2684): boni reset before effects
+		// re-apply each refresh — without it ToHit/AC fx boni accumulate forever.
+		resetCleanup: (actor) => {
+			actor.spellbook?.clearBonus();
+			actor.projectileImmunity.length = 0;
+			actor.spellStates.fill(0);
+			actor.AC?.ResetAll();
+			actor.ToHit?.ResetAll();
+			if (actor.PCStats?.States) {
+				for (const st of actor.PCStats.States) {
+					st.enabled = false;
+					st.state = -1; // INVALID_STATE
+				}
+			}
+		},
 		// SetCircleSize (Actor.cpp) selection-circle colors + EA ladder (RGBAColor.h:95–106).
 		colorMagenta: ColorMagenta,
 		colorYellow: ColorYellow,
@@ -778,6 +821,14 @@ export async function bootEngine({
 		ftStates: 8, // FT_STATES
 		hasFeedback: () => true, // the harness wants all combat feedback
 		getString,
+		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
+		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
+		// DisplayMessage facade over the host string seam (cast feedback etc.)
+		displaymsg: {
+			displayConstantStringName: (strref, _color, actor) => emitString(getString(strref), actor),
+			displayStringName: (text, _color, actor) => emitString(text, actor),
+			displayRollStringName: (strref, _color, actor) => emitString(getString(strref), actor),
+		},
 		hasStringReference: (strref) => getString(strref) !== "",
 		displayStringName: (text, actor) => emitString(text, actor),
 		displayConstantStringName: (strref, actor) => emitString(getString(strref), actor),
@@ -1002,6 +1053,27 @@ export async function bootEngine({
 		}
 	}
 
+	/**
+	 * Cast-command helper (the GUI's spell-target-mode role): build the Spell
+	 * action with the numeric spell id (resolveSpellNumber, GSUtils.cpp:178) and
+	 * a global-ID target placeholder — the same object shape NIDSpecial3 carries
+	 * (Spell's "Myself" default object would filter the target out).
+	 */
+	function castSpellCommand(caster, spellRef, target) {
+		if (!script) return false;
+		const num = resolveSpellNumber(spellRef);
+		if (num === 0xffffffff) return false;
+		const action = script.textCompiler.generateAction(`Spell(Myself,${num})`);
+		if (!action) return false;
+		const placeholder = script.textCompiler.generateAction("NIDSpecial3()")?.objects[1];
+		if (placeholder) {
+			action.objects[1] = placeholder;
+			placeholder.objectFields[1] = target.getGlobalID();
+		}
+		caster.commandActor(action);
+		return true;
+	}
+
 	/** TryToTalk (GameControl.cpp:1978–1990): the talk-target-mode command. */
 	function tryToTalk(source, target) {
 		if (!dialogHandler || !script) return;
@@ -1065,8 +1137,18 @@ export async function bootEngine({
 		actor.scriptName = name;
 		// the protagonist dialog (GAM/char-gen supply the real one later)
 		actor.setDialog("PLAYER1");
+		// the spellbook (known + memorized spells); chargen sets the caster slots
+		actor.spellbook = new Spellbook(actorServices);
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
 		finishChargen(actor, gameData, classTables);
+		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
+		// auto-learn list are the upstream source; documented deviation, like sim)
+		const startSpells =
+			classId === 1 ? ["SPWI112", "SPWI114"] : classId === 3 ? ["SPPR101", "SPPR103"] : [];
+		for (const ref of startSpells) {
+			const spl = gameData.getSpell(ref, true);
+			if (spl) actor.spellbook.learnSpell(spl, 1 /* memorize usable */);
+		}
 		if (hp != null) {
 			b[IE.IE_HITPOINTS] = hp;
 			b[IE.IE_MAXHITPOINTS] = hp;
@@ -1106,6 +1188,7 @@ export async function bootEngine({
 		dialogHandler,
 		updateDialogBehaviour,
 		tryToTalk,
+		castSpellCommand,
 		/** Host dialog-panel subscription: ({type:"line"|"options"|"continue"|"end"|…}). */
 		set onDialogEvent(fn) {
 			dialogEvents.onEvent = fn;

@@ -5325,13 +5325,17 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Icon:Disable", wrap(fxDisablePortraitIcon), 0),
 		// --- HP / hold ---
 		makeEffectDesc("CurrentHPModifier", wrap(fxCurrentHpModifier), EFFECT_FLAGS.DICED),
-		makeEffectDesc("MaximumHPModifier", wrap(fxMaximumHpModifier), 0),
+		makeEffectDesc(
+			"MaximumHPModifier",
+			wrap(fxMaximumHpModifier),
+			EFFECT_FLAGS.DICED | EFFECT_FLAGS.SPECIAL_UNDO,
+		),
 		makeEffectDesc("State:HoldNoIcon", wrap(fxHoldCreatureNoIcon), 0),
 		makeEffectDesc("State:Hold", wrap(fxHoldCreature), 0),
 		makeEffectDesc("State:Hold2", wrap(fxHoldCreature), 0),
 		makeEffectDesc("Cure:Hold", wrap(fxCureHold), 0),
-		// --- damage ---
-		makeEffectDesc("Damage", wrap(fxDamage), 0),
+		// --- damage --- (EFFECT_DICED: CheckLevel pre-rolls Parameter1, FXOpcodes.cpp:507)
+		makeEffectDesc("Damage", wrap(fxDamage), EFFECT_FLAGS.DICED),
 		// --- save-throw modifiers (HandleBonus, ReverseToHit-negated on BG2) ---
 		makeEffectDesc("SaveVsDeathModifier", wrap(makeSaveModifier(IE.IE_SAVEVSDEATH)), UNDO),
 		makeEffectDesc("SaveVsWandsModifier", wrap(makeSaveModifier(IE.IE_SAVEVSWANDS)), UNDO),

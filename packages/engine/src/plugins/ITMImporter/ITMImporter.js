@@ -14,6 +14,7 @@
 // translated. Fields parseItm does not read (usability bitmask, minimum abilities, lore,
 // description icon) keep their Item defaults until the full header decode is wired.
 
+import { importFeatures } from "../../core/FeatureBlock.js";
 import { ITMExtHeader, Item } from "../../core/Item.js";
 
 /** GetExtHeader (ITMImporter.cpp:267–330) — one item ability header. */
@@ -40,7 +41,7 @@ function importExtHeader(h) {
 	eh.ChargeDepletion = h.chargeDepletion;
 	eh.RechargeFlags = h.rechargeFlags;
 	eh.ProjectileAnimation = h.projectileAnimation;
-	// eh.features (the ability's Effect[]) is wired with the feature-block decode.
+	eh.features = importFeatures(h.effects); // the ability's feature block
 	return eh;
 }
 
@@ -66,6 +67,6 @@ export function importItem(parsed) {
 	item.EquippingFeatureOffset = parsed.equippingOffset;
 	item.EquippingFeatureCount = parsed.equippingCount;
 	item.extHeaders = (parsed.extHeaders ?? []).map(importExtHeader); // :227–229
-	// item.equipping_features (Effect[]) is wired with the feature-block decode.
+	item.equipping_features = importFeatures(parsed.equippingEffects); // :231–233
 	return item;
 }

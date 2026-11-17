@@ -1176,10 +1176,10 @@ export class Scriptable {
 				}
 				if (tgt) {
 					this.objects.LastSpellTarget = newact.getGlobalID();
-					this.objects.LastTargetPos = newact.Pos;
+					this.objects.LastTargetPos = new Point(newact.Pos.x, newact.Pos.y); // value copy
 				} else {
 					// no better idea; I wonder if the original randomized point targets at all
-					this.objects.LastTargetPos = newact.Pos;
+					this.objects.LastTargetPos = new Point(newact.Pos.x, newact.Pos.y); // value copy
 				}
 				// make it also work for self-targeting spells: change the payload
 				const seh = spl.ext_headers[this.SpellHeader];
@@ -1611,7 +1611,9 @@ export class Scriptable {
 			actor?.setStance(IE_ANI_READY);
 			return -1;
 		}
-		this.objects.LastTargetPos = target;
+		// upstream Point assignment copies by value — sharing the reference would
+		// let ResetCastingState's invalidate() corrupt the caller's live Point.
+		this.objects.LastTargetPos = new Point(target.x, target.y);
 		if (this.checkWildSurge()) return -1;
 		const duration = this.spellCast(instant, null, level);
 		if (!instant && duration) {
@@ -1645,7 +1647,7 @@ export class Scriptable {
 			actor?.setStance(IE_ANI_READY);
 			return -1;
 		}
-		this.objects.LastTargetPos = target.Pos;
+		this.objects.LastTargetPos = new Point(target.Pos.x, target.Pos.y); // value copy
 		if (
 			target.Type === ScriptableType.ST_ACTOR ||
 			target.Type === ScriptableType.ST_CONTAINER ||
