@@ -403,7 +403,7 @@
 			"target": "packages/engine/src/core/Streams/BinaryReader.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/reader.test.js"
+				"packages/engine/test/reader.test.js"
 			]
 		},
 		{
@@ -411,7 +411,7 @@
 			"target": "packages/engine/src/core/Resources/resource-types.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/resources.test.js"
+				"packages/engine/test/resources.test.js"
 			]
 		},
 		{
@@ -419,7 +419,7 @@
 			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/key.test.js"
+				"packages/engine/test/key.test.js"
 			]
 		},
 		{
@@ -427,7 +427,7 @@
 			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/bif.test.js"
+				"packages/engine/test/bif.test.js"
 			]
 		},
 		{
@@ -435,8 +435,8 @@
 			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/gemrb-oracle-2da.test.js",
-				"packages/core/test/gemrb-oracle-2da.test.js"
+				"packages/engine/test/gemrb-oracle-2da.test.js",
+				"packages/engine/test/gemrb-oracle-2da.test.js"
 			]
 		},
 		{
@@ -444,9 +444,9 @@
 			"target": "packages/engine/src/core/Streams/Encryption.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/encr.test.js",
-				"packages/core/test/gemrb-oracle-2da.test.js",
-				"packages/core/test/gemrb-oracle-ids.test.js"
+				"packages/engine/test/encr.test.js",
+				"packages/engine/test/gemrb-oracle-2da.test.js",
+				"packages/engine/test/gemrb-oracle-ids.test.js"
 			]
 		},
 		{
@@ -454,8 +454,8 @@
 			"target": "packages/core/src/formats/pro.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/pro.test.js",
-				"packages/core/test/pro-real-disc.test.js",
+				"packages/engine/test/pro.test.js",
+				"packages/engine/test/pro-real-disc.test.js",
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
 			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx −−, ConeWidth clamp 359, tileCoord 0→64/64); record-size law corrected round 91 — the extension is readable through 0x24B and the canonical total is 0x300 (768) bytes, not the old 0x400 guard (all 94 flagged demo records were rejected); area-extension simulation still unported (specs/projectiles.md §7)"
@@ -474,7 +474,7 @@
 			"target": "packages/engine/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/engine/src/core/Resources/unhardcoded-source.js (StaticSource)",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/unhardcoded.test.js"
+				"packages/engine/test/unhardcoded.test.js"
 			],
 			"notes": "text tables latin1, binaries {b64} lazy-decoded; .pal skipped; game-shipped overrides win over vendored copy"
 		},
@@ -483,7 +483,7 @@
 			"target": "packages/engine/src/core/Resources/base64.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/unhardcoded.test.js"
+				"packages/engine/test/unhardcoded.test.js"
 			]
 		},
 		{
@@ -580,7 +580,7 @@
 			"status": "ported",
 			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0–100 — GemRB signed reads govern (specs/stat-mods.md 10). Saves slotted + CheckSaves ported in round 44 (entry below).",
 			"tests": [
-				"packages/core/test/cre.test.js",
+				"packages/engine/test/cre.test.js",
 				"packages/sim/test/damage-resistance.test.js",
 				"packages/sim/test/area-boot-real-disc.test.js"
 			]
@@ -732,7 +732,7 @@
 				"packages/sim/test/doors.test.js",
 				"packages/sim/test/pathfinder.test.js",
 				"packages/sim/test/script-registry.test.js",
-				"packages/core/test/are-writer.test.js"
+				"packages/engine/test/are-writer.test.js"
 			],
 			"discEvidence": "AR0700 census (GRB_TEST_DATA): all 8 doors boot closed with exactly one queued {id:0x9e,param1:0} each, Door0708/DOOR0710 (lock 60) still isLocked() at Ticks 0, every linked Tran070N InfoPoint carries INFO_DOOR 2048 and its name matches the door linkedInfo exactly; linkedInfo names survive decode; core round-trip fixture now carries linkedInfo 'Tran0702'",
 			"notes": "specs/doors.md (new; SetDoorOpen legs, UpdateDoor paint, ToggleTiles, InfoPoint link, TryUnlock/TryPickLock, load-time paint, BCS actions). Deviations: BlockedOpen/IE_DONOTJUMP_2/JumpActors limb skipped (Door.cpp:233–242, flag mapping + JumpActors unported); sounds returned as {kind:\"sound\"} events (audio host unported); wall stencils deferred (Door.cpp:27–40, presentation only); WED door tile swap landed round 85 (doorArt entry); EF_TARGETMODE surfaced as world.onResetTargetMode host seam; TryDetectSecret waits for DetectTraps; UI door click/pick pending (no HitTest yet) — tryPickDoorLock consumers are tests + future scripts. Bug found: thieving.js compared the custom fail-strref against signed -1 while are.js stores the unsigned 0xffffffff AREImporter rewrite — real-disc custom-message doors would have shown strref 4294967295; fixed + pinned."
@@ -797,7 +797,7 @@
 			"target": "packages/engine/src/core/Video/AreaView.js (composeAreaView doorArt: WED door cells with secondary RGBA from wed.overlays[0].tileset; readDoor/readTileCell/readTileIndices from formats/wed.js) + apps/web/main.js (prepareAreaView rasterizes doorArt cells to ImageBitmaps; drawDoors blits secondary over the baked floor iff isDoorOpen() !== closed — part of the area art pass, not a debug overlay; drawEntities door outlines: open green / openable-closed orange / locked red under new #hl-doors; chests recolored same law, CONT_LOCKED bit 0) + apps/web/index.html (#hl-doors)",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/area.test.js (AR0100 fixture: doorArt pairing — WED door DOOR0001 with zero cells, ARE door SWIRDOOR unpaired ≡ the upstream warning; disc: AR0602 21 doors ↔ 21 art entries, 87 ToggleTiles cells, 100 % anim[1] coverage)",
+				"packages/engine/test/area.test.js (AR0100 fixture: doorArt pairing — WED door DOOR0001 with zero cells, ARE door SWIRDOOR unpaired ≡ the upstream warning; disc: AR0602 21 doors ↔ 21 art entries, 87 ToggleTiles cells, 100 % anim[1] coverage)",
 				"packages/sim/test/doors.test.js (disc: AR2900 authored-open boot census — EYE01–EYE05 open at boot, ticks 0, one queued 0x9d each, invariant open === (flags&1))"
 			],
 			"discEvidence": "empirical art-layout pin: AR0602/DOOR01 tile (54,19) anim[0] = open doorway (baked floor), anim[1] = closed door — BG2's typical DoorClosed=1 doors bake the OPEN run into the floor and paint the closed-door art while shut, exactly as GemRB bakes its background from anim[0] and blits anim[tileIndex] over it; demo-wide census 31 of 831 doors authored DOOR_OPEN (AR2900: 5 of 6); AR0602 locked-door census (DOOR12/DOOR0601/CELL01–03 0x62, DOOR03 0x42, DOOR06 0x62) feeds the red-outline color law",
@@ -808,8 +808,8 @@
 			"target": "packages/engine/src/core/Video/AreaCensus.js (keyAreaNames KEY-membership census + loadableAreas byte-resolvable floor probe: ARE → wedResRef||name WED → overlay-0 tileset TIS, classifying missing archive vs runtime gap) + apps/web/main.js boot awaits loadableAreas for the #areas dropdown",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/areas-loadable.test.js (synthetic: AR0100 GPL-demo fixture chain resolves; ARE-present/WED-absent area filtered as missing archive; census log shape)",
-				"packages/core/test/areas-loadable-real-disc.test.js (BG2 demo census: exactly the 8 loadable, log counts [8, 358, 350, 0], AR0700 absent, composeAreaView builds a canvas for every advertised area)"
+				"packages/engine/test/areas-loadable.test.js (synthetic: AR0100 GPL-demo fixture chain resolves; ARE-present/WED-absent area filtered as missing archive; census log shape)",
+				"packages/engine/test/areas-loadable-real-disc.test.js (BG2 demo census: exactly the 8 loadable, log counts [8, 358, 350, 0], AR0700 absent, composeAreaView builds a canvas for every advertised area)"
 			],
 			"discEvidence": "BG2 demo: KEY names 358 ARE rows; the byte probe resolves 8 floors (AR0601–AR0607 + cave AR0714), 350 missing-archive, 0 runtime gaps — the census is logged at every boot. The old picker advertised 248 by KEY membership because KeySource.has is a pure TOC lookup",
 			"notes": "Deviation (rule 1): filtering a picker is web-host UX, not engine behavior; anything bypassing the picker still gets the load-time composeAreaView throw, which remains the law. An index-only scheduler.exists() (TOC-only) was prototyped and removed — it reproduces exactly the P10 false-positive class."
@@ -958,8 +958,8 @@
 			"target": "packages/sim/src/save.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/gam.test.js",
-				"packages/core/test/sav.test.js",
+				"packages/engine/test/gam.test.js",
+				"packages/engine/test/sav.test.js",
 				"e2e/viewer.spec.js (save/load)"
 			],
 			"spec": "docs/engine/specs/savegame.md",
@@ -971,7 +971,7 @@
 			"target": "packages/sim/src/actor-save.js",
 			"status": "ported",
 			"tests": [
-				"packages/core/test/cre.test.js",
+				"packages/engine/test/cre.test.js",
 				"e2e/viewer.spec.js"
 			],
 			"spec": "docs/engine/specs/savegame.md",

@@ -1011,7 +1011,7 @@
 			"status": "in-progress",
 			"notes": "override > loose data dir > chitin.key ordering per Interface.cpp:InitAddResourceSources",
 			"tests": [
-				"packages/core/test/encr.test.js"
+				"packages/engine/test/encr.test.js"
 			]
 		},
 		{
@@ -1041,7 +1041,7 @@
 			"target": "packages/engine/src/core/Avatars.js",
 			"status": "in-progress",
 			"tests": [
-				"packages/core/test/avatars.test.js",
+				"packages/engine/test/avatars.test.js",
 				"apps/web/sprites.test.js"
 			],
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
@@ -1051,7 +1051,7 @@
 			"target": "packages/engine/src/core/Paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "in-progress",
 			"tests": [
-				"packages/core/test/paperdoll.test.js",
+				"packages/engine/test/paperdoll.test.js",
 				"apps/web/sprites.test.js"
 			],
 			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
@@ -1094,8 +1094,8 @@
 			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
 			"status": "in-progress",
 			"tests": [
-				"packages/core/test/itm.test.js",
-				"packages/core/test/itm-real-disc.test.js",
+				"packages/engine/test/itm.test.js",
+				"packages/engine/test/itm-real-disc.test.js",
 				"packages/sim/test/inventory.test.js",
 				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
 			],

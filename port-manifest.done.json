@@ -4651,8 +4651,8 @@
 			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"status": "verified",
 			"tests": [
-				"packages/core/test/tlk.test.js",
-				"packages/core/test/tlk-real-disc.test.js"
+				"packages/engine/test/tlk.test.js",
+				"packages/engine/test/tlk-real-disc.test.js"
 			]
 		},
 		{
@@ -4660,7 +4660,7 @@
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
 			"status": "verified",
 			"tests": [
-				"packages/core/test/gam.test.js",
+				"packages/engine/test/gam.test.js",
 				"packages/engine/test/journal.test.js"
 			],
 			"spec": "docs/engine/specs/savegame.md",
@@ -4673,7 +4673,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/ids-decode.test.js",
-				"packages/core/test/gemrb-oracle-ids.test.js"
+				"packages/engine/test/gemrb-oracle-ids.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): IDS decode moved into the engine plugin (location fold; text format). core formats/ids.js deleted; parseIds re-pointed in boot.js + 23 engine tests + 2 core tests. GemRB Test_IDSImporter.cpp oracle suite green."
 		},

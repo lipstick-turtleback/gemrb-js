@@ -127,20 +127,7 @@ Assess the unassessed files first to tighten the realistic estimate.
 
 ### Hygiene warnings
 
-- missing target/test: `core/ResourceManager.cpp + plugins/DirectoryImporter + KEYIm…` → packages/core/test/encr.test.js
-- missing target/test: `core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/sta…` → packages/core/test/avatars.test.js
 - missing target/test: `core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/sta…` → apps/web/sprites.test.js
-- missing target/test: `core/Streams/FileStream.h (reader semantics)…` → packages/core/test/reader.test.js
-- missing target/test: `core/ResourceManager.cpp (TypeExt table)…` → packages/core/test/resources.test.js
-- missing target/test: `plugins/KEYImporter/KEYImporter.cpp…` → packages/core/test/key.test.js
-- missing target/test: `plugins/BIFImporter/BIFImporter.cpp…` → packages/core/test/bif.test.js
-- missing target/test: `plugins/TreeLoader2DA/TableMgr.cpp…` → packages/core/test/gemrb-oracle-2da.test.js
-- missing target/test: `plugins/TreeLoader2DA/TableMgr.cpp…` → packages/core/test/gemrb-oracle-2da.test.js
-- missing target/test: `core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, Ch…` → packages/core/test/encr.test.js
-- missing target/test: `core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, Ch…` → packages/core/test/gemrb-oracle-2da.test.js
-- missing target/test: `core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, Ch…` → packages/core/test/gemrb-oracle-ids.test.js
-- missing target/test: `unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.c…` → packages/core/test/unhardcoded.test.js
-- missing target/test: `(no upstream equivalent — host-free helper for the vendored …` → packages/core/test/unhardcoded.test.js
 - missing target/test: `core/Scriptable/Scriptable.cpp:120–136 ("NONE" script-slot l…` → apps/web/scripts-harness.js
 - missing target/test: `core/Scriptable/Scriptable.cpp:120–136 ("NONE" script-slot l…` → apps/web/scripts-harness.html
 - missing target/test: `core/Scriptable/Scriptable.cpp:120–136 ("NONE" script-slot l…` → e2e/scripts-harness.spec.js
@@ -148,12 +135,6 @@ Assess the unassessed files first to tighten the realistic estimate.
 - missing target/test: `plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse —…` → apps/web/dlg-harness.html
 - missing target/test: `plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse —…` → e2e/dlg-harness.spec.js
 - missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → apps/web/main.js
-- missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → packages/core/test/areas-loadable.test.js
-- missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → packages/core/test/areas-loadable-real-disc.test.js
-- missing target/test: `plugins/TLKImporter/TLKImporter.cpp…` → packages/core/test/tlk.test.js
-- missing target/test: `plugins/TLKImporter/TLKImporter.cpp…` → packages/core/test/tlk-real-disc.test.js
-- missing target/test: `plugins/GAMImporter / SAVImporter…` → packages/core/test/gam.test.js
-- missing target/test: `plugins/IDSImporter/IDSImporter.cpp…` → packages/core/test/gemrb-oracle-ids.test.js
 
 ## Where everything lives
 
