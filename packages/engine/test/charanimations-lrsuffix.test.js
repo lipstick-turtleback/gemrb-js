@@ -147,3 +147,23 @@ test("AddTwoPieceSuffix: part1 appends d; die g1 cycle 8+orient/2", () => {
 	assert.equal(r.dest, "MAKH1dg1");
 	assert.equal(r.cycle, 10);
 });
+
+test("AddLR3Suffix: attack g2 cycle orient/2", () => {
+	const r = CharAnimations.prototype.addLR3Suffix.call({}, "MOGR1", Stance.ATTACK, 0, 6);
+	assert.equal(r.dest, "MOGR1g2");
+	assert.equal(r.cycle, 3);
+});
+test("AddFF2Suffix: head-turn g101 over SixteenToNine", () => {
+	const r = CharAnimations.prototype.addFF2Suffix.call({}, "MDEM1", Stance.HEAD_TURN, 0, 10, 0);
+	assert.equal(r.dest, "MDEM1g111", "placeholder 0 -> part digit 1");
+	assert.equal(r.cycle, 6);
+});
+test("AddVHR3Suffix: attack g21 cycle+9", () => {
+	const r = CharAnimations.prototype.addVHR3Suffix.call({}, "MVHR3", Stance.ATTACK, 0, 0);
+	assert.equal(r.cycle, 9);
+});
+test("AddTwoFiles5Suffix: walk g1 over SixteenToNine", () => {
+	const r = CharAnimations.prototype.addTwoFiles5Suffix.call({}, "MMEL1", Stance.WALK, 0, 10);
+	assert.equal(r.dest, "MMEL1g1");
+	assert.equal(r.cycle, 6);
+});

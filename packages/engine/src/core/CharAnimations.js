@@ -646,7 +646,6 @@ export class CharAnimations {
 
 	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — mechanical port, unverified (demogorgon 4-part). Returns {dest, cycle}. */
 	addFF2Suffix(dest, stance, cycle, orient, part) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddFF2Suffix");
 		let c = SixteenToNine[orient];
 		let d = dest;
 		switch (stance) {
@@ -846,7 +845,6 @@ export class CharAnimations {
 
 	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — mechanical port, unverified (ogre MOGR). Returns {dest, cycle}. */
 	addLR3Suffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddLR3Suffix");
 		const h = Math.floor(orient / 2);
 		let c = cycle;
 		let d = dest;
@@ -979,7 +977,6 @@ export class CharAnimations {
 
 	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addLRSuffix2(dest, stance, cycle, orient, equipData) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddLRSuffix2");
 		const h = Math.floor(orient / 2);
 		let c = cycle;
 		let d = dest;
@@ -1147,7 +1144,6 @@ export class CharAnimations {
 
 	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — mechanical port, unverified. Returns {dest, cycle}. */
 	addMMR2Suffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddMMR2Suffix");
 		const h = Math.floor(orient / 2);
 		let c = cycle;
 		let d = dest;
@@ -1322,7 +1318,6 @@ export class CharAnimations {
 
 	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — mechanical port, unverified. Returns {dest, cycle}. */
 	addPSTSuffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddPSTSuffix");
 		const prefixes = ["sf2", "sf1"];
 		const flip = this.services.randomFlip?.() ?? 0;
 		let s = stance;
@@ -1493,7 +1488,6 @@ export class CharAnimations {
 
 	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — mechanical port, unverified. Returns {dest, cycle}. */
 	addTwoFiles5Suffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddTwoFiles5Suffix");
 		let c = SixteenToNine[orient];
 		let d = dest;
 		switch (stance) {
@@ -1678,7 +1672,6 @@ export class CharAnimations {
 
 	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — mechanical port, unverified. Returns {dest, cycle}. */
 	addVHR3Suffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddVHR3Suffix");
 		let c = SixteenToNine[orient];
 		let d = dest;
 		switch (stance) {
