@@ -275,7 +275,6 @@ export class Door extends Highlightable {
 
 	/** ClosedTriggerArea (Door.cpp:195–198) — mechanical port, unverified. */
 	closedTriggerArea() {
-		console.warn("unverified, mechanically translated: Door.ClosedTriggerArea");
 		return this.doorTrigger?.statePolygon?.(false) ?? null;
 	}
 
@@ -308,7 +307,6 @@ export class Door extends Highlightable {
 
 	/** OpenTriggerArea (Door.cpp:190–193) — mechanical port, unverified. */
 	openTriggerArea() {
-		console.warn("unverified, mechanically translated: Door.OpenTriggerArea");
 		return this.doorTrigger?.statePolygon?.(true) ?? null;
 	}
 

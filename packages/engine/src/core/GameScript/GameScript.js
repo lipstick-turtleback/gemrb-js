@@ -475,7 +475,6 @@ export class GameScript {
 
 	/** CacheScript (GameScript.cpp:1816–1849) — mechanical port, unverified (BCS cache seam). */
 	cacheScript(resRef, aIScript) {
-		console.warn("unverified, mechanically translated: GameScript.CacheScript");
 		const type = aIScript ? 0x40a /* IE_BS_CLASS_ID */ : 0x405 /* IE_BCS_CLASS_ID */;
 		const cachedScript = this.services.bcsCache?.getResource?.(resRef);
 		if (cachedScript) return cachedScript;

@@ -1864,7 +1864,6 @@ export class EffectQueue {
 
 	/** match_ids (EffectQueue.cpp:180–240) — mechanical port, unverified. */
 	match_ids(target, table, value) {
-		console.warn("unverified, mechanically translated: EffectQueue.match_ids");
 		if (value === 0) return true;
 		let stat;
 		switch (table) {
