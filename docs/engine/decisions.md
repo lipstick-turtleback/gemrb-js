@@ -2065,6 +2065,7 @@ Drove the opening interactively in the browser:
 ## 2026-11-17 — VVC visual-effect pipeline (load + host render)
 
 Implemented the VVC pipeline (GameData::GetScriptedAnimation, GameData.cpp:239–257):
+
 - Cache: prefetchVvc (VVC bytes) + prefetchBamFactory (parseBam → AnimationFactory with
   frames decoded to Sprite2D, since Animation.mirrorAnimation reads Frame.x/y). The
   dependency scan prefetches VVC + its referenced BAM (header Anim1ResRef at offset 8)
@@ -2074,5 +2075,15 @@ Implemented the VVC pipeline (GameData::GetScriptedAnimation, GameData.cpp:239�
 - Host renderVvcEffects: advances the VVC phase machine (updateDrawingState) and blits
   the current frame Sprite2D pixels (cached ImageBitmap) at the actor + XOffset/YOffset/
   ZOffset; expired VVCs dropped from vfxQueue.
-Browser-verified: spcloud1 cloud puff renders above the fighter. spcloud1/spentang load
-(16 anims); icrmpari1's BAM is absent from the demo (warns). Gate 2203/2203.
+  Browser-verified: spcloud1 cloud puff renders above the fighter. spcloud1/spentang load
+  (16 anims); icrmpari1's BAM is absent from the demo (warns). Gate 2203/2203.
+
+## 2026-11-17 — paperdoll dual port reconciled (one canonical SetupPaperdollColours)
+
+Paperdoll.js setupPaperdollPalette and CharAnimations.setupPaperdollColours were two
+independent ports of GemRB SetupPaperdollColours (CharAnimations.cpp:2930). Verified
+byte-identical output (0/1024 palette bytes differ for IMOEN colors), then made
+setupPaperdollPalette delegate to CharAnimations.setupPaperdollColours (the GemRB home),
+adapting the Palette[] gradient table to its getPalette16 (Color[]) lookup. Paperdoll.js
+now only owns the BMP row-palette loader (palettesFromImageRows, Interface.h LoadPalette).
+Paperdoll tests + full gate stay green; host colors unchanged.

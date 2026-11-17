@@ -8,10 +8,11 @@
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/paperdoll.js ---
-// Uses the canonical engine Palette (Color-array); fromRGBA/rgbaBytes bridge the
-// flat-buffer assembly. (CharAnimations.setupPaperdollColours is the runtime-side
-// equivalent; reconciling the two is a later dedup.)
+// setupPaperdollPalette delegates to the canonical CharAnimations.setupPaperdollColours
+// (GemRB home of the law); this module keeps the BMP row-palette loader (palettes16,
+// Interface.h LoadPalette) it consumes. Verified byte-identical to the former port.
 
+import { setupPaperdollColours } from "./CharAnimations.js";
 import { Palette } from "./Palette.js";
 
 // Paperdoll body-palette assembly for creatures whose avatars.2da PALETTE
@@ -79,41 +80,9 @@ function paletteAt(palettes16, index) {
  *   back to the embedded palette; C++ would crash — deviation).
  */
 export function setupPaperdollPalette({ colors, palettes16, type = 0 }) {
-	const first = paletteAt(palettes16, 0);
-	if (!first) return null;
-	// Clamp(8*type, 0, 8*sizeof(ieDword)-1) (CharAnimations.cpp:2932).
-	const shift = Math.min(Math.max(8 * type, 0), 31);
-	const buffer = new Uint8Array(1024); // Palette::Colors default = all Color() = (0,0,0,0)
-	const copy = (dst, src, count) => buffer.copyWithin(dst * 4, src * 4, src * 4 + count * 4);
-	// Seven slot groups, 12 entries each, first at 0x04 (the FIXME in
-	// CharAnimations.cpp:2951 stays ported verbatim — yes, it offsets by one).
-	const groups = [
-		["metal", 0],
-		["minor", 1],
-		["major", 2],
-		["skin", 3],
-		["leather", 4],
-		["armor", 5],
-		["hair", 6],
-	];
-	for (const [, idx] of groups) {
-		const pal16 = paletteAt(palettes16, (colors[idx] ?? 0) >> shift);
-		buffer.set(pal16.rgbaBytes().subarray(0, 12 * 4), (0x04 + idx * 12) * 4);
-	}
-	// Hard-coded gradient redistribution (CharAnimations.cpp:2957–2975),
-	// group base+1 rows of 8: minor=0x10, major=0x1c, skin=0x28, metal=0x04,
-	// leather=0x34.
-	copy(0x58, 0x11, 8); // minor
-	copy(0x60, 0x1d, 8); // major
-	copy(0x68, 0x11, 8); // minor
-	copy(0x70, 0x05, 8); // metal
-	copy(0x78, 0x35, 8); // leather
-	copy(0x80, 0x35, 8); // leather
-	copy(0x88, 0x11, 8); // minor
-	for (let i = 0x90; i < 0xa8; i += 8) copy(i, 0x35, 8); // leather
-	copy(0xb0, 0x29, 8); // skin
-	for (let i = 0xb8; i < 0xff; i += 8) copy(i, 0x35, 8); // leather
-	// Shadow color: opaque black, "used by some sprites' alpha-blending" (:2977–2982).
-	buffer[1 * 4 + 3] = 255;
-	return Palette.fromRGBA(buffer);
+	if (!paletteAt(palettes16, 0)) return null;
+	// Delegate to the canonical CharAnimations.setupPaperdollColours (the GemRB
+	// home of this law); adapt the Palette[] gradient table to its getPalette16
+	// (Color[]) lookup. Verified byte-identical to the former flat-buffer port.
+	return setupPaperdollColours(colors, type, (i) => paletteAt(palettes16, i)?.colors ?? []);
 }
