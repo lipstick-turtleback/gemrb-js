@@ -367,7 +367,7 @@ export function areaAnimFrame(cache, anim, now) {
  * @param {Array<{Pos?: {x:number,y:number}, getHeight?: () => number}>} [animations]
  * @returns {Array<{y:number, actor?:object, proj?:object, anim?:object}>}
  */
-export function painterOrder(actors, projectiles, inView, animations = []) {
+export function painterOrder(actors, projectiles, inView, animations = [], walls = []) {
 	const entities = [];
 	for (const actor of actors) {
 		if (actor.Pos && inView(actor.Pos)) entities.push({ y: actor.Pos.y, actor });
@@ -378,6 +378,13 @@ export function painterOrder(actors, projectiles, inView, animations = []) {
 	for (const anim of animations) {
 		if (anim.Pos && inView(anim.Pos))
 			entities.push({ y: anim.Pos.y + (anim.getHeight?.() ?? 0), anim });
+	}
+	// Wall polygons join the painter pass at their bottom row: actors behind (north)
+	// draw first and get covered; actors in front (south) draw after (Map.cpp wall
+	// stencils, approximated by depth-sorted wall redraw).
+	for (const wall of walls) {
+		const b = wall.BBox;
+		if (inView({ x: b.x + b.w / 2, y: b.y + b.h })) entities.push({ y: b.y + b.h, wall });
 	}
 	entities.sort((a, b) => a.y - b.y);
 	return entities;

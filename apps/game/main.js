@@ -8,6 +8,7 @@ import {
 	ASI,
 	avatarStance,
 	bootEngine,
+	buildWallPolygons,
 	CELL_SIZE,
 	composeAreaView,
 	FogMapData,
@@ -833,6 +834,25 @@ async function boot(filesystem, label) {
 	// DrawOverlays(viewport) culls to the viewport), and actors draw at Pos - viewport.
 	// origin (rendering-order.md), culled to the visible region. No full-map redraw.
 	const floorCanvas = document.createElement("canvas");
+	// Wall occlusion (Map.cpp wall stencils): wall polygons join the painter pass at
+	// their bottom row; redrawing the baked floor clipped to the polygon covers actors
+	// behind (north) while actors in front (south) draw over it.
+	let wallAreaObj = null;
+	let wallPolys = [];
+	const drawWall = (ctx, wall) => {
+		const b = wall.BBox;
+		ctx.save();
+		ctx.beginPath();
+		for (let i = 0; i < wall.vertices.length; i++) {
+			const p = wall.vertices[i];
+			if (i === 0) ctx.moveTo(p.x, p.y);
+			else ctx.lineTo(p.x, p.y);
+		}
+		ctx.closePath();
+		ctx.clip();
+		ctx.drawImage(floorCanvas, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h);
+		ctx.restore();
+	};
 	const updateFloor = () => {
 		floorCanvas.width = area.canvas.width;
 		floorCanvas.height = area.canvas.height;
@@ -1215,8 +1235,22 @@ async function boot(filesystem, label) {
 		// Depth-sorted entity painter pass (Map.cpp:1024–1143): actors and
 		// projectiles merged by feet-row Pos.y ascending (back-to-front) so nearer
 		// entities occlude farther ones. Actor depth key = Pos.y (the feet row).
-		const entities = painterOrder(map.actors, map.projectiles, inView, map.animations ?? []);
+		if (wallAreaObj !== area) {
+			wallAreaObj = area;
+			wallPolys = buildWallPolygons(area.wed);
+		}
+		const entities = painterOrder(
+			map.actors,
+			map.projectiles,
+			inView,
+			map.animations ?? [],
+			wallPolys,
+		);
 		for (const e of entities) {
+			if (e.wall) {
+				drawWall(ctx, e.wall);
+				continue;
+			}
 			if (e.actor) {
 				const sprite = spriteCache.get(e.actor);
 				const frame = animFrame(sprite, now);

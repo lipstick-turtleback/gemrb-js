@@ -720,3 +720,12 @@ flags), skipping null/degenerate/zero-area slots. Exposed via the barrel. Pinned
 WallPolygon.pointBehind (no-baseline/disabled/baseline-split) + real-disc AR0602 build.
 This is the data half of the deferred "WED geometry commit"; host occlusion draw follows.
 Gate 2282/2282.
+
+## 2026-11-18 — host wall occlusion (painter-sorted wall redraw)
+
+Wired the WED wall geometry into the host draw: buildWallPolygons(area.wed) cached per
+area; wall polygons join painterOrder at their bottom row (BBox.y+h); drawWall clips to
+the polygon and re-blits the baked floor region, covering actors behind (north) while
+actors in front (south) draw over it — the painter-sort approximation of GemRB's wall
+stencils (Map.cpp:983–985, rendering-order.md). Browser-verified AR0602 (no regression,
+walls occlude correctly). Completes the WED geometry commit's visible half. Gate 2282/2282.
