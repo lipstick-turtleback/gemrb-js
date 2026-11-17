@@ -528,10 +528,25 @@ async function boot(filesystem, label) {
 	// engine owns the text queue/timing model; the host projects it above the actor
 	// for ~6s with a slow upward scroll (rule 5 — pixels are the host's job).
 	const overheadTexts = new Map(); // actor → { text, start }
+	// Overhead combat presentation (owner): show only the damage number, plus
+	// criticals; the attack-roll formula stays in the log, not overhead.
+	const overheadFor = (text) => {
+		if (/critical/i.test(text)) return text;
+		if (/attack roll/i.test(text) || /=\s*\d+\s*:\s*(hit|miss)/i.test(text)) return null;
+		const m =
+			text.match(/\((\d+)\)\s*$/) ||
+			text.match(/did\s+(\d+)\s+damage/i) ||
+			text.match(/takes\s+(\d+)/i) ||
+			text.match(/^damage\s+(\d+)/i) ||
+			text.match(/(\d+)\s+damage/i);
+		if (m) return m[1];
+		return text;
+	};
 	eng.onDisplayString = (text, actor) => {
 		console.info(`[game text] ${debugActor(actor)?.name ?? ""}`, j(text));
 		logLine(text, actor);
-		if (actor?.Pos && text) overheadTexts.set(actor, { text, start: performance.now() });
+		const oh = overheadFor(text);
+		if (actor?.Pos && oh) overheadTexts.set(actor, { text: oh, start: performance.now() });
 	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---

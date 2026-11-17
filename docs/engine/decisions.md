@@ -668,3 +668,11 @@ clastext/racedata) and wired it into actorServices. Verified: mage cannot wear P
 fighter can; EnforceUsability moves unusable equipped armor to the backpack. Pinned with
 inventory-usability.test.js; cleared the EnforceUsability/Unusable stale warns.
 Gate 2237/2237.
+
+## 2026-11-17 — overhead combat presentation: damage number + criticals only (owner)
+
+Owner: overhead should show only the actual damage (no attack-roll formula), except
+criticals. The log keeps the full "Attack Roll X + Y = Z : Hit/Miss". Host onDisplayString
+now routes through overheadFor(): criticals pass through; attack-roll lines are log-only
+(null overhead); damage strings ("X did N damage to Y", "Damage (N)", "Takes N …") reduce
+to the number N. View-layer change (rule 5); engine feedback unchanged.
