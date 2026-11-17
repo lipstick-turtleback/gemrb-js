@@ -7,11 +7,11 @@
 // work), wall occlusion/stencils deferred with the WED geometry commit.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogger.js";
 import { parseAre, parseAreEntities } from "../formats/are.js";
 import { parseSearchmap } from "../formats/searchmap.js";
 import { parseTis } from "../formats/tis.js";
 import { parseWed, readDoor, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
-import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { RgbaCanvas } from "../render/canvas.js";
 import { TYPE_BY_EXT } from "../resources/resource-types.js";
 
@@ -38,7 +38,7 @@ const OVERLAY_ALPHA = 0.5;
  * @param {object} options
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {string} options.name area resref (e.g. "AR0100")
- * @param {ReturnType<typeof import("../logging.js").createLogger>} [options.logger]
+ * @param {ReturnType<typeof import("../../../engine/src/core/Logging/MainLogger.js").createLogger>} [options.logger]
  * @returns {Promise<AreaView>}
  */
 export async function composeAreaView({ scheduler, name, logger = mainLogger }) {

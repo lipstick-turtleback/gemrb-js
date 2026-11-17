@@ -13,13 +13,13 @@
  * set (`bg2ee`, our target data), a documented deviation.
  */
 
+import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogger.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "../../../engine/src/data/unhardcoded/index.js";
 import { parseChitinKey } from "../formats/key.js";
-import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { DirectorySource } from "./directory-source.js";
 import { KeySource } from "./key-source.js";
 import { ResourceScheduler } from "./scheduler.js";
@@ -34,7 +34,7 @@ import { StaticSource } from "./unhardcoded-source.js";
 /**
  * @param {import("./contracts.js").GameFilesystem} filesystem
  * @param {import("./contracts.js").GameConfig} config
- * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../logging.js").createLogger> }} [services]
+ * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../../../engine/src/core/Logging/MainLogger.js").createLogger> }} [services]
  * @returns {Promise<GameSources>}
  */
 export async function createGameSources(filesystem, config, services = {}) {

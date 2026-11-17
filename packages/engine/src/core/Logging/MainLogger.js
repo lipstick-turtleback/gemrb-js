@@ -1,4 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Logging/Logging.cpp core/Logging/Logger.h core/Logging/Logging.h
+// Purpose: Filterable main logger (createLogger/mainLogger) — behavioral logging port.
+// Readiness: 100% (ported)
+// Priority: wave 0
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// Phase 2 (core-mirror-gemrb): moved from @grb/core logging.js into engine Logging.
+// This is the convenience mainLogger facade (LogLevel threshold Logging.cpp:80,
+// fmt-style Log Logging.h:31); the structural Logger/LogWriter classes live in
+// core/Logging/Logger.js + Logging.js. Self-contained (no imports).
 
 /**
  * Filterable debug logger — behavioral port of GemRB's logging subsystem

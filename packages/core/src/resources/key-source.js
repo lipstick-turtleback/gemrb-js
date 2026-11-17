@@ -5,9 +5,9 @@
  * table is simply a miss, and loose override files serve those resources.
  */
 
+import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogger.js";
 import { openBifArchive } from "../formats/bif.js";
 import { splitLocator } from "../formats/key.js";
-import { LOG_LEVEL, mainLogger } from "../logging.js";
 
 /**
  * @typedef {(keyPath: string) => Promise<import("./contracts.js").RandomAccessFile|null>} BifPathResolver
@@ -18,7 +18,7 @@ import { LOG_LEVEL, mainLogger } from "../logging.js";
 export class KeySource {
 	/**
 	 * @param {import("../formats/key.js").ChitinKey} key
-	 * @param {{ bifResolver: BifPathResolver, compression?: import("./contracts.js").CompressionService, maxOpenArchives?: number, logger?: ReturnType<typeof import("../logging.js").createLogger> }} services
+	 * @param {{ bifResolver: BifPathResolver, compression?: import("./contracts.js").CompressionService, maxOpenArchives?: number, logger?: ReturnType<typeof import("../../../engine/src/core/Logging/MainLogger.js").createLogger> }} services
 	 */
 	constructor(key, services) {
 		this.key = key;

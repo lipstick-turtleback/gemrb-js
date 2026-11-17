@@ -1686,3 +1686,16 @@ dependency-scanning parser; the structural streaming reader stays
 re-pointed; engine barrel exports the records. Gate green (2203/2203 demo).
 boot.js core imports now: `createGameSources`, `extToType`, `mainLogger`,
 `parseAre`, `parseAreEntities`.
+
+### mainLogger absorbed into engine Logging (boot.js cleanup)
+
+The convenience logger facade (`createLogger`/`mainLogger`/`LOG_LEVEL`/
+`parseLogLevel`/`logFormat`) moved from `core/logging.js` (deleted, self-contained)
+into `engine/core/Logging/MainLogger.js` — the behavioral logging port
+(`LogLevel` threshold `Logging.cpp:80`, fmt-style `Log` `Logging.h:31`). The
+structural `Logger`/`LogWriter`/`LogMessage` classes stay in `Logger.js`/`Logging.js`;
+the two are complementary. `boot.js` imports `mainLogger` from engine; the core
+resource modules (`game-sources`/`key-source`/`scheduler`/`world-area`) import it
+transitionally (resolved when the resource pipeline moves). Engine barrel exports
+the facade. Gate green (2203/2203 demo). boot.js core imports now:
+`createGameSources`, `extToType`, `parseAre`, `parseAreEntities`.

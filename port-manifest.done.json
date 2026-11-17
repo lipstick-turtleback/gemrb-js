@@ -1312,7 +1312,7 @@
 			"target": "packages/engine/src/core/Logging/Logger.js",
 			"tests": ["packages/engine/test/batch8-logging.test.js"],
 			"round": 384,
-			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous",
+			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed.",
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
@@ -1348,7 +1348,7 @@
 			"target": "packages/engine/src/core/Logging/Logging.js",
 			"tests": ["packages/engine/test/batch8-logging.test.js"],
 			"round": 384,
-			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected",
+			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed.",
 			"portPercent": 100
 		},
 		"core/Logging/Logging.h": {

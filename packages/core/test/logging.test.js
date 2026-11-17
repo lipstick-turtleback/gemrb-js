@@ -1,4 +1,4 @@
-// Tests for the filterable debug logger (core/src/logging.js) — GemRB
+// Tests for the filterable debug logger (engine/src/core/Logging/MainLogger.js) — GemRB
 // parity: severity threshold (Logging.cpp:80), INTERNAL never suppressed
 // (Logger.h:29), fmt-style `{}` interpolation (Logging.h:31–36), cfg-style
 // level parsing (Logging.h:24) and the port-local once() dedupe.
@@ -7,7 +7,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createLogger, LOG_LEVEL, logFormat, parseLogLevel } from "../src/logging.js";
+import {
+	createLogger,
+	LOG_LEVEL,
+	logFormat,
+	parseLogLevel,
+} from "../../engine/src/core/Logging/MainLogger.js";
 import { DirectorySource } from "../src/resources/directory-source.js";
 import { MemoryFilesystem } from "../src/resources/memory-fs.js";
 import { extToType } from "../src/resources/resource-types.js";

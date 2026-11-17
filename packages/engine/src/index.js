@@ -302,6 +302,13 @@ export {
 	setMainLogLevel,
 	toggleLogging,
 } from "./core/Logging/Logging.js";
+export {
+	createLogger,
+	LOG_LEVEL,
+	logFormat,
+	mainLogger,
+	parseLogLevel,
+} from "./core/Logging/MainLogger.js";
 export { LRUCache } from "./core/LRUCache.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
