@@ -57,7 +57,7 @@ import { Actor, updateActorConfig } from "./core/Scriptable/Actor.js";
 import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
-import { resolveSpellNumber } from "./core/Spell.js";
+import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { Sprite2D } from "./core/Sprite2D.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
@@ -351,6 +351,23 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 							?.symbolOf(action.actionID)
 							?.split("(")[0]
 							?.toLowerCase();
+						// Spell/ForceSpell carry the spell in int0 (type*1000+id) or resref0,
+						// not string0 - prefetch so resolveSpellName existence check passes.
+						if (
+							symbol &&
+							(symbol.startsWith("forcespell") ||
+								symbol.startsWith("spell") ||
+								symbol === "reallyforcespell")
+						) {
+							const int0 = action.int0Parameter >>> 0;
+							const res =
+								action.resref0Parameter ||
+								(Math.trunc(int0 / 1000) <= 4 ? resolveSpellNameFromNumber(int0) : "");
+							if (res)
+								dependencies.push(
+									prefetchParsed(res, "spl", objParser(parseSpl)).catch(() => null),
+								);
+						}
 						if (!action.string0Parameter) continue;
 						if (symbol === "startcutscene" || symbol === "startcutsceneex")
 							dependencies.push(prepareScript(action.string0Parameter));

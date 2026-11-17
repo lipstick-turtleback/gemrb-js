@@ -570,3 +570,15 @@ setPos (effect point for Parameter2==2 else target), playOnce, sticky→target.a
 else area.addVVCell. Host: generalized renderVvcEffects to renderVvcQueue (uses each
 VVC's own Pos) and render map.vvcCells (Map.AddVVCell) each frame. Pinned with
 fx-play-vvc.test.js (real SPIN726 215 feature → area VVC cell). Gate 2218/2218.
+
+## 2026-11-17 — ForceSpell dependency prefetch: cutscene spells now cast + apply
+
+The cutscene FORCESPELL actions (SPIN726/720/721/794) aborted silently: resolveSpellName's
+existence check uses the cache getSpell, but the BCS dependency scan skipped spell actions
+(they carry the spell in int0/resref0, not string0, and the scan's `if (!string0) continue`
+dropped them). Added a scan branch prefetching Spell/ForceSpell spells via
+prefetchParsed(res,"spl",objParser(parseSpl)) (prefetchSpell is only a service method, not
+in cache scope — a ReferenceError there had rejected the whole area scan). Browser-verified:
+cutscene VVC cells peak 44 and the player takes spell damage (84→82); previously no effects
+applied. Note: these spells target PLAYER1 (the torture cutscene), not the assassin; the
+assassin's death is a separate later script event. Gate 2218/2218.
