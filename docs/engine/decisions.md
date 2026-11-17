@@ -937,3 +937,32 @@ building UseItem("<ref>",target) with a clean global-ID target object (the
 as castSpellCommand). Defaults to self-use. The fighter kit now carries SCRL03 so
 the host has a scroll to try. Totals: unit 3156/3254/0 (3254/3254 with
 GRB_TEST_DATA).
+
+## 2026-11-17 — round 929: actor animation — stance cycles play instead of static poses
+
+**Actors animate.** The host now decodes the full BAM cycle for an actor's current
+stance and advances through it over time: looping stances (WALK/READY/AWAKE) cycle,
+once-plays (ATTACK/CONJURE/DIE/…) play through and hold the last frame. Movement
+visibly walks, attacks swing, deaths play out. Previously the host showed a single
+static frame per stance (first frame for loops, last for once-plays).
+
+Implementation (host render pass, apps/game):
+
+- actorFrame decodes every frame of the resolved stance cycle (law path
+  stanceAnimRef cycle, else cycleForStance) into ImageBitmaps and caches
+  {stance, orientation, frames, once, born}; re-decodes when stance OR orientation
+  changes (the spritePending guard prevents stacking async decodes).
+- sprites.js animFrame(cache, now) picks the frame: looping →
+  floor((now−born)/ANIM_FRAME_MS) % n; once → min(step, n−1). The draw pass calls
+  it with performance.now().
+- **ANIM_FRAME_MS = 100 (~10fps) is an interim fixed rate.** The faithful
+  per-animation timing is CharAnimations/UpdateDrawingState (Actor.cpp drives
+  anim.nextFrame() per game tick with per-stance rates) — porting that pipeline to
+  drive the host is the full render-fidelity milestone. The cycle structure and
+  once/loop classification ARE faithful (STANCE_ONCE cites CharAnimations.cpp:
+  1030–1056); only the clock is interim.
+
+Pinned: apps/game/anim.test.js (5 pins — wrap, once-hold, single-frame, clamp,
+empty). Browser probe still PROBE OK (31 sprites, combat/death/move/dialog/spells/
+items/scrolls/AI all pass, no page errors). Totals: unit 3161/3259/0 (3259/3259
+with GRB_TEST_DATA).

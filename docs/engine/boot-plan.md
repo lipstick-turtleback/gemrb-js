@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 928) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping, items, scrolls
+## Current status (round 929) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping, items, scrolls, animation
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -88,6 +88,8 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
   their CRE weapons (items + combat stats imported: AC/THAC0/APR/saves/resists/profs),
   and attack uncommanded; the AR0602 area script executes the opening dungeon beats.
   Script-less creatures fall back to the interim retaliate-AI.
+- **Actor animation** — stance BAM cycles play over time (walk loops, attack/death
+  once-plays hold last frame); interim fixed frame rate, faithful cycle/once rules.
 - **Item use** — potions drink and scrolls cast (resistance + cast-spell via
   ForceSpellRES); UseItem → projectile → effects → ChargeItem breaks the spent item;
   host item bar with scroll target mode; the string/resref action-parameter union
@@ -130,8 +132,8 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
    stamped; host weapon-switch UI), more spells via the CLAB GA_ learn path,
    ground-targeted item use (UseItemPoint).
 2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
-3. **Render fidelity** — engine animation playback (AnimationFactory over the BAM cache →
-   UpdateDrawingState for all actors), depth-sorted entity pass, area animations, fog of war,
+3. **Render fidelity** — faithful CharAnimations/UpdateDrawingState frame timing (replace
+   the interim ANIM_FRAME_MS), depth-sorted entity pass, area animations, fog of war,
    wall occlusion (the `rendering-order.md` stack).
 4. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
    effects; then the **audio proxy** (movies stay skipped).

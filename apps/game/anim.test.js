@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Host animation-cycle pin: animFrame advances through a decoded BAM stance cycle
+// over time — looping stances wrap, once-plays hold the last frame (STANCE_ONCE,
+// CharAnimations.cpp:1030–1056). The frame timing is the interim ANIM_FRAME_MS.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ANIM_FRAME_MS, animFrame } from "./sprites.js";
+
+const cycle = (n, once = false) => ({
+	frames: Array.from({ length: n }, (_, i) => ({ image: i, x: 0, y: 0 })),
+	once,
+	born: 1000,
+});
+
+test("animFrame: empty/null cache returns null", () => {
+	assert.equal(animFrame(null, 0), null);
+	assert.equal(animFrame({}, 0), null);
+	assert.equal(animFrame({ frames: [] }, 0), null);
+});
+
+test("animFrame: single-frame cycle always returns that frame", () => {
+	const c = cycle(1);
+	assert.equal(animFrame(c, 1000).image, 0);
+	assert.equal(animFrame(c, 99999).image, 0);
+});
+
+test("animFrame: looping stance advances one frame per ANIM_FRAME_MS and wraps", () => {
+	const c = cycle(4); // born 1000
+	assert.equal(animFrame(c, 1000).image, 0);
+	assert.equal(animFrame(c, 1000 + ANIM_FRAME_MS).image, 1);
+	assert.equal(animFrame(c, 1000 + 2 * ANIM_FRAME_MS).image, 2);
+	assert.equal(animFrame(c, 1000 + 3 * ANIM_FRAME_MS).image, 3);
+	assert.equal(animFrame(c, 1000 + 4 * ANIM_FRAME_MS).image, 0, "wraps to first");
+	assert.equal(animFrame(c, 1000 + 9 * ANIM_FRAME_MS).image, 1);
+});
+
+test("animFrame: once-play advances then holds the last frame", () => {
+	const c = cycle(4, true);
+	assert.equal(animFrame(c, 1000).image, 0);
+	assert.equal(animFrame(c, 1000 + 2 * ANIM_FRAME_MS).image, 2);
+	assert.equal(animFrame(c, 1000 + 3 * ANIM_FRAME_MS).image, 3);
+	assert.equal(animFrame(c, 1000 + 50 * ANIM_FRAME_MS).image, 3, "holds last, no wrap");
+});
+
+test("animFrame: time before born clamps to the first frame", () => {
+	const c = cycle(4);
+	assert.equal(animFrame(c, 0).image, 0);
+});

@@ -20,6 +20,7 @@ import { createInputService } from "@grb/platform-web/input";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import {
+	animFrame,
 	bodyLayout,
 	bodyPaletteFor,
 	cycleForStance,
@@ -63,15 +64,20 @@ function cleanupSprites() {
 	spriteCache = new WeakMap();
 }
 
-/** Resolve + decode an actor's standing BAM frame once; null keeps the marker fallback. */
+/**
+ * Resolve + decode an actor's stance BAM cycle (all frames); null keeps the
+ * marker fallback. The draw pass advances through the cycle over time (animFrame):
+ * looping stances cycle, once-plays play through and hold the last frame.
+ * Re-decodes when the engine stance or orientation changes. Frame timing is the
+ * interim ANIM_FRAME_MS — the faithful CharAnimations/UpdateDrawingState timing
+ * is the full render-fidelity milestone.
+ */
 async function actorFrame(eng, actor) {
-	// Stance-aware cache: re-decode when the engine stance changes (attack swings,
-	// death, corpse). Orientation is baked at decode time (interim — the full
-	// animation pass is the render-fidelity milestone).
 	const stance = actor.getStance?.() ?? STANCE.READY;
+	const orientation = actor.Orientation ?? 0;
 	const cached = spriteCache.get(actor);
-	if (cached && cached.stance === stance) return cached.frame;
-	let frame = null;
+	if (cached && cached.stance === stance && cached.orientation === orientation) return cached;
+	let entry = null;
 	const animId = actor.BaseStats?.[IE.IE_ANIMATION_ID] ?? 0;
 	const body = await resolveActorBody(eng.scheduler, { animId, colors: actor.colors });
 	if (body) {
@@ -82,7 +88,7 @@ async function actorFrame(eng, actor) {
 		let lawCycle = null;
 		if (body.row) {
 			const st = avatarStance(body.row, stance);
-			const ref = stanceAnimRef(body.row, st, actor.Orientation ?? 0);
+			const ref = stanceAnimRef(body.row, st, orientation);
 			if (ref) {
 				bamRef = ref.resRef;
 				lawCycle = ref.cycle;
@@ -99,36 +105,37 @@ async function actorFrame(eng, actor) {
 					if (c && c.framesCount > 0 && c.firstFrame + c.framesCount <= logical) fb = { cycle: c };
 				}
 				if (!fb) {
-					fb = cycleForStance(bam, stance, actor.Orientation ?? 0, bodyLayout(bam.cycles.length));
+					fb = cycleForStance(bam, stance, orientation, bodyLayout(bam.cycles.length));
 				}
 				if (fb) {
 					const palette = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
-					// once-plays (death/corpse/attack) show their last frame as the interim
-					// static pose; looping stances show the first.
-					const idx = STANCE_ONCE.has(stance)
-						? fb.cycle.firstFrame + fb.cycle.framesCount - 1
-						: fb.cycle.firstFrame;
-					const d = bam.decodeFrame(idx, palette);
-					// ImageData needs a Uint8ClampedArray; decodeFrame returns a Uint8Array.
-					const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
-					const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
-					liveBitmaps.add(image);
-					frame = { image, x: d.x, y: d.y };
+					const frames = [];
+					for (let i = 0; i < fb.cycle.framesCount; i++) {
+						const d = bam.decodeFrame(fb.cycle.firstFrame + i, palette);
+						// ImageData needs a Uint8ClampedArray; decodeFrame returns a Uint8Array.
+						const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
+						const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
+						liveBitmaps.add(image);
+						frames.push({ image, x: d.x, y: d.y });
+					}
+					if (frames.length)
+						entry = { frames, once: STANCE_ONCE.has(stance), born: performance.now() };
 				}
 			} catch {
 				/* decode/palette failure — keep the marker */
 			}
 		}
 	}
-	spriteCache.set(actor, { stance, frame });
-	return frame;
+	const result = { stance, orientation, ...(entry ?? { frames: null }) };
+	spriteCache.set(actor, result);
+	return result;
 }
 
 /** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
 async function prefetchActorFrames(eng, map) {
 	let drawn = 0;
 	for (const actor of map.actors) {
-		if (await actorFrame(eng, actor)) drawn++;
+		if ((await actorFrame(eng, actor))?.frames?.length) drawn++;
 	}
 	return drawn;
 }
@@ -647,6 +654,7 @@ async function boot(filesystem, label) {
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	const drawWorld = () => {
+		const now = performance.now();
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -689,7 +697,7 @@ async function boot(filesystem, label) {
 				actor.Pos.y > view.y + sh + 64
 			)
 				continue;
-			const frame = spriteCache.get(actor)?.frame;
+			const frame = animFrame(spriteCache.get(actor), now);
 			if (frame) {
 				drawActorFrame(ctx, frame, actor.Pos, false);
 			} else {
@@ -950,12 +958,13 @@ async function boot(filesystem, label) {
 		for (const a of map.actors) {
 			if (a.InternalFlags & IF.REALLYDIED) a.updateDrawingState();
 		}
-		// Re-decode sprites whose engine stance changed (death/corpse/attack poses);
-		// async — the draw keeps the last decoded frame until the new one lands.
+		// Re-decode sprites whose engine stance or orientation changed (attack poses,
+		// death/corpse, turning); async — the draw keeps the last cycle until it lands.
 		for (const a of map.actors) {
 			const c = spriteCache.get(a);
 			const st = a.getStance?.() ?? STANCE.READY;
-			if ((!c || c.stance !== st) && !spritePending.has(a)) {
+			const ori = a.Orientation ?? 0;
+			if ((!c || c.stance !== st || c.orientation !== ori) && !spritePending.has(a)) {
 				spritePending.add(a);
 				actorFrame(eng, a).finally(() => spritePending.delete(a));
 			}

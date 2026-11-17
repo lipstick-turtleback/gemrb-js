@@ -246,6 +246,30 @@ export const STANCE_ONCE = Object.freeze(
 	]),
 );
 
+/**
+ * Interim animation frame duration (~10 fps). The faithful per-animation timing
+ * lives in CharAnimations/UpdateDrawingState (the full render-fidelity milestone);
+ * until that drives the host, cycles advance at this fixed rate — one BAM cycle
+ * frame per step, looping for looping stances and holding the last frame for
+ * once-plays (STANCE_ONCE, CharAnimations.cpp:1030–1056).
+ */
+export const ANIM_FRAME_MS = 100;
+
+/**
+ * Pick the current frame of a decoded stance cycle for time `now` (ms).
+ * `cache` = { frames: [{image,x,y}], once, born }. Returns null when empty.
+ * @param {{frames?: Array, once?: boolean, born?: number} | null | undefined} cache
+ * @param {number} now
+ */
+export function animFrame(cache, now) {
+	const frames = cache?.frames;
+	if (!frames?.length) return null;
+	const n = frames.length;
+	if (n === 1) return frames[0];
+	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS);
+	return frames[cache.once ? Math.min(step, n - 1) : step % n];
+}
+
 /** @param {number} stance */
 export function stanceBlockFor(stance) {
 	return ONE_FILE_STANCE_BLOCK[stance] ?? 0;
