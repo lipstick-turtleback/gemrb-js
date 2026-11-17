@@ -439,7 +439,7 @@
 				"packages/engine/test/dialog-handler.test.js"
 			],
 			"round": 346,
-			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap.",
+			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap. r922 (verified end-to-end): wired at boot (loadDialog→importDialog, emit→host DOM panel, dictionary, gameControl flags); driven by the Interface.cpp:1924–1955 pump port (eng.updateDialogBehaviour). Pinned by boot-dialog.test.js: Imoen tree opens (trigger-filtered options), reply/journal/state advance, textless-FINAL end window, PLAYER1 story gates. BG2 parity: ForceDialogPause=0 → no DF_FREEZE_SCRIPTS (time flows during dialog).",
 			"portPercent": 100
 		},
 		"core/DialogHandler.h": {
@@ -4309,6 +4309,17 @@
 			],
 			"notes": "r921 authored-AI wiring: BCS prefetch cache (prefetchBcs/peekBcs) + readScriptStream MemoryStream seam; prefetchCreature fetches the CRE scripts + items, prefetchArea the area/actor scripts; querySlot/querySlotEffects from Game.SlotTable, fistStat=IE_CLASS, FIST item + fistweap.2da at boot (SetupFist lands in the real fist slot); GameControl viewport stub returns a real Region (tickScripting pointInside) with eng.setViewportRegion host sync. Host fallback AI now only commands script-less creatures. Verified: mephit BCS AI damages the party uncommanded (seed 123, ~tick 33) headlessly + browser probe AI phase; AR0602 intro script executes (PlayDead etc.).",
 			"round": 921
+		},
+		{
+			"source": "core/DialogHandler.cpp + core/Interface.cpp:1915–1955 (HandleGUIBehaviour) + core/GUI/GameControl.cpp:1978–1990 (TryToTalk) + plugins/DLGImporter/DLGImporter.cpp",
+			"target": "packages/engine/src/boot.js (dialog wiring) + apps/game (DOM dialog panel)",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/boot-dialog.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
+			"notes": "r922 dialog wiring: DLG prefetch cache (CRE dialogResRef + ARE overrides + PLAYER1); DialogHandler assembled with the script runtime; GameControl stub grew real dialogue-flag storage (BitOp switch) + inDialog/hasDialogParticipant/cutscene; the DialogChoose variable pump ported (continue/end windows → emit events, the GUI-script callbacks are presentation); eng.tryToTalk (NIDSpecial1 command with the upstream guards); host DOM panel renders lines/options via async TLK prefetch and writes DialogChoose responses. Demo PCs get PLAYER1 dialog. Field fix: CRE/ARE dialog now setDialog (Dialog, not DialogResRef).",
+			"round": 922
 		}
 	]
 }

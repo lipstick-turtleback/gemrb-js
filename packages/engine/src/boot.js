@@ -27,12 +27,14 @@ import {
 } from "@grb/core";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import { bg2TimeStruct, TimeStruct, withinPersonalRange } from "./core/Core.js";
+import { DF_IN_DIALOG, DF_OPENCONTINUEWINDOW, DF_OPENENDWINDOW } from "./core/DialogFlags.js";
+import { DialogHandler } from "./core/DialogHandler.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
-import { GFFlags } from "./core/globals.js";
+import { BitOp, GFFlags } from "./core/globals.js";
 import { Inventory, ieInventoryType } from "./core/Inventory.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
@@ -55,6 +57,7 @@ import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
+import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
@@ -126,13 +129,34 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 	}
 	const prefetchScriptList = (scripts) => Promise.all((scripts ?? []).map((s) => prefetchBcs(s)));
 
+	// DLG dialog trees: raw records for the sync importDialog (DialogHandler's
+	// loadDialog seam). "None"/empty refs are skipped.
+	const dlgs = new Map(); // REF -> { bytes, name } | null
+	const typeDlg = extToType("dlg");
+	async function prefetchDlg(ref) {
+		const key = upper(ref);
+		if (!key || key === "NONE") return null;
+		if (dlgs.has(key)) return dlgs.get(key);
+		let entry = null;
+		try {
+			const bytes = await scheduler.getBytes(key, typeDlg);
+			if (bytes) entry = { bytes, name: key };
+		} catch (err) {
+			logger.warning("Boot", "DLG {} could not be loaded: {}", key, err?.message ?? err);
+		}
+		dlgs.set(key, entry);
+		return entry;
+	}
+
 	async function prefetchCreature(ref) {
 		const parsed = await prefetchParsed(ref, "cre", objParser(parseCre));
 		if (parsed) {
-			// the CRE's five script slots (CREImporter.cpp:1008–1012) and its items
-			// (ReadInventory) must be cached before importCreature runs synchronously.
+			// the CRE's five script slots (CREImporter.cpp:1008–1012), its items
+			// (ReadInventory) and its dialog tree must be cached before
+			// importCreature / dialog start run synchronously.
 			await Promise.all([
 				prefetchScriptList(parsed.scripts),
+				prefetchDlg(parsed.dialogResRef),
 				...(parsed.items ?? []).map((it) => prefetchParsed(it.resRef, "itm", objParser(parseItm))),
 			]);
 		}
@@ -155,6 +179,7 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 					...(entities.actors ?? []).flatMap((e) => [
 						e.creResRef ? prefetchCreature(e.creResRef) : null,
 						prefetchScriptList(Object.values(e.scripts ?? {})),
+						prefetchDlg(e.dialog),
 					]),
 				]);
 				record = { name: key, header, entities };
@@ -238,6 +263,8 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		peekPro: (ref) => pros.get(upper(ref)) ?? null,
 		prefetchBcs,
 		peekBcs: (ref) => bcs.get(upper(ref)) ?? null,
+		prefetchDlg,
+		peekDlg: (ref) => dlgs.get(upper(ref)) ?? null,
 		/** Pre-fetch many tables at once (boot critical path). */
 		async prefetchTables(refs) {
 			return Promise.all(refs.map((r) => prefetchTable(r)));
@@ -422,6 +449,8 @@ export async function bootEngine({
 	await cache.prefetchAvatarTables();
 	// SetupFist (Actor.cpp:10098) gives every actor the FIST innate weapon.
 	await cache.prefetchItem("FIST");
+	// the protagonist dialog tree (party-member talks; GAM/char-gen supply it later)
+	await cache.prefetchDlg("PLAYER1");
 
 	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
 	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
@@ -738,13 +767,39 @@ export async function bootEngine({
 	gameData.setStepTime(566);
 
 	// --- GameControl stub: the viewport/dialog state the engine consults. The host
-	// owns the camera; dialog is not wired yet, so scripts never freeze. The viewport
-	// defaults to "everything" (the interim host renders the whole visible area with
-	// no fog culling); the host may swap in its real camera region. ---
+	// owns the camera (moveViewportTo is a no-op seam — the dialog centering is a
+	// render-fidelity step). The viewport defaults to "everything" (the interim host
+	// renders the whole visible area with no fog culling); the host may swap in its
+	// real camera region. Dialogue flags are real storage (DialogHandler drives them). ---
+	let dialogueFlags = 0;
+	let cutsceneMode = false;
+	let dialogHandler = null; // assigned after the script runtime exists
 	const gameControl = {
-		inDialog: () => false,
-		getDialogueFlags: () => 0,
-		inCutscene: () => false,
+		inDialog: () => Boolean(dialogueFlags & DF_IN_DIALOG),
+		getDialogueFlags: () => dialogueFlags,
+		setDialogueFlags: (flags, op) => {
+			switch (op) {
+				case BitOp.AND:
+					dialogueFlags &= flags;
+					break;
+				case BitOp.OR:
+					dialogueFlags |= flags;
+					break;
+				case BitOp.XOR:
+					dialogueFlags ^= flags;
+					break;
+				case BitOp.NAND:
+					dialogueFlags &= ~flags;
+					break;
+				default:
+					dialogueFlags = flags;
+			}
+		},
+		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
+		inCutscene: () => cutsceneMode,
+		setCutSceneMode: (mode) => {
+			cutsceneMode = Boolean(mode);
+		},
 		viewport: () => gcViewport,
 		moveViewportTo: () => true,
 		moveViewportUnlockedTo: () => true,
@@ -816,6 +871,69 @@ export async function bootEngine({
 		game.services.scriptRuntime = script.runtime;
 	}
 
+	// --- dialog (DialogHandler + the Interface.cpp:1915–1955 GUI-behaviour pump) ---
+	// Presentation crosses the emit seam as events; the host projects them to its
+	// DOM dialog panel (the interim GUI — the real CHU dialog window is a later
+	// milestone). The GUI-script callbacks upstream (DialogStarted/NextDialogState/
+	// Open*MessageWindow) become {type:"continue"|"end"} events here.
+	const dialogEvents = { onEvent: null };
+	const dialogDictionary = new Map(); // core->GetDictionary() slice for dialog vars
+	if (script) {
+		dialogHandler = new DialogHandler({
+			game,
+			gameControl,
+			runtime: script.runtime,
+			loadDialog: (ref) => {
+				const rec = cache.peekDlg(ref);
+				return rec ? importDialog(rec, script.runtime) : null;
+			},
+			loadTable: (ref) => gameData.loadTable(ref, true),
+			dictionary: dialogDictionary,
+			emit: (ev) => dialogEvents.onEvent?.(ev),
+			setCircleSize: (actor) => actor?.setCircleSize?.(),
+			toggleViewsEnabled: () => {}, // host view seam (no-op interim)
+			setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
+			setEventFlag: () => {},
+			hasMessageArea: () => true,
+		});
+		script.runtime.dialogHandler = dialogHandler;
+	}
+
+	/** HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955), once per tick. */
+	function updateDialogBehaviour() {
+		if (!dialogHandler) return;
+		const flg = gameControl.getDialogueFlags();
+		if (!(flg & DF_IN_DIALOG)) return;
+		// -3 noaction, -2 close, -1 open, >=0 choose option
+		const v = dialogDictionary.get("DialogChoose") ?? -3;
+		if (v === -2) {
+			dialogHandler.endDialog();
+		} else if (v !== -3) {
+			dialogHandler.dialogChoose(v);
+			// the last node of a dialog can have a new-dialog action; don't interfere
+			const newvar = dialogDictionary.get("DialogChoose") ?? 0;
+			if (v === -1 || newvar !== -1) dialogDictionary.set("DialogChoose", -3);
+		}
+		if (flg & DF_OPENCONTINUEWINDOW) {
+			dialogEvents.onEvent?.({ type: "continue" });
+			gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW, BitOp.NAND);
+		} else if (flg & DF_OPENENDWINDOW) {
+			dialogEvents.onEvent?.({ type: "end" });
+			gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW, BitOp.NAND);
+		}
+	}
+
+	/** TryToTalk (GameControl.cpp:1978–1990): the talk-target-mode command. */
+	function tryToTalk(source, target) {
+		if (!dialogHandler || !script) return;
+		if (source.getStat(IE.IE_SEX) === IE.SEX_ILLUSION) return;
+		if (source.fxqueue?.hasEffectWithParam?.({ name: "PuppetMarker", opcode: -1 }, 3)) return;
+		source.setModal(0 /* Modal::None */);
+		dialogHandler.setTarget(target); // the upstream "hack, but not so deadly"
+		const action = script.textCompiler.generateActionDirect("NIDSpecial1()", target);
+		if (action) source.commandActor(action);
+	}
+
 	// --- the real-time tick (GlobalTimer.cpp:119–184): fog → effects → projectiles
 	// → advanceTime, the faithful order the host loop drives. ---
 	const timer = new GlobalTimer({
@@ -867,6 +985,8 @@ export async function bootEngine({
 		b[IE.IE_VISUALRANGE] = 28; // Scriptable.VOODOO_VISUAL_RANGE
 		b[IE.IE_DIALOGRANGE] = 15; // VOODOO_DIALOG_RANGE (voodooconst.h:48)
 		actor.scriptName = name;
+		// the protagonist dialog (GAM/char-gen supply the real one later)
+		actor.setDialog("PLAYER1");
 		actor.inventory = new Inventory(actorServices);
 		actor.inventory.setInventoryType(ieInventoryType.CREATURE);
 		actor.inventory.setOwner(actor);
@@ -889,6 +1009,21 @@ export async function bootEngine({
 		textCompiler: script?.textCompiler ?? null,
 		timer,
 		gameControl,
+		dialogHandler,
+		updateDialogBehaviour,
+		tryToTalk,
+		/** Host dialog-panel subscription: ({type:"line"|"options"|"continue"|"end"|…}). */
+		set onDialogEvent(fn) {
+			dialogEvents.onEvent = fn;
+		},
+		get onDialogEvent() {
+			return dialogEvents.onEvent;
+		},
+		/** Dialog panel responses (the GUIWORLD.py DialogChoose variable writes). */
+		chooseDialogOption: (index) => dialogDictionary.set("DialogChoose", index),
+		continueDialog: () =>
+			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? -2),
+		closeDialogChoice: () => dialogDictionary.set("DialogChoose", -2),
 		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235). */
 		setViewportRegion: (r) => {
 			gcViewport = r;

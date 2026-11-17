@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 921) — playable dungeon sandbox with combat + authored AI
+## Current status (round 922) — playable dungeon sandbox: combat, authored AI, dialog
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -88,6 +88,11 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
   their CRE weapons (items + combat stats imported: AC/THAC0/APR/saves/resists/profs),
   and attack uncommanded; the AR0602 area script executes the opening dungeon beats.
   Script-less creatures fall back to the interim retaliate-AI.
+- **Dialog** — click a friendly/neutral creature or party member → TryToTalk
+  (NIDSpecial1) → the ported DialogHandler runs the DLG tree; a DOM panel shows lines
+  and trigger-filtered options; choices execute transition actions + journal entries;
+  continue/end windows close the talk. BG2 parity: time flows during dialog
+  (ForceDialogPause=0). PARTY1 protagonist dialog is story-gated (globals).
 - **Doors** — really open/close: tile-art repaint (`isOpen !== art.closed`) + searchmap
   collision (`DOOR_IMPASSABLE`), so closed doors block and open doors let you walk through.
 - **Containers** — minimal loot panel: view items, take into a party member's inventory.
@@ -106,16 +111,14 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **Dialog / interaction** — the ported DialogHandler over the DLG resources (CRE/ARE
-   dialog resrefs are already imported); the AR0602 intro expects it. Same script-runtime
-   seam family (SetDialog/StartDialog actions).
-2. **Full party** — char-gen or GAM load: rules-derived PCs, starting inventory/spells, TLK
+1. **Full party** — char-gen or GAM load: rules-derived PCs, starting inventory/spells, TLK
    names (replace the hand-set demo party); equipping effects + quickslots (SetEquippedSlot).
-3. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
-4. **Render fidelity** — engine animation playback (AnimationFactory over the BAM cache →
+   The intro dialog flow (Imoen spawning via AR0602 script) rides on this + dialog.
+2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
+3. **Render fidelity** — engine animation playback (AnimationFactory over the BAM cache →
    UpdateDrawingState for all actors), depth-sorted entity pass, area animations, fog of war,
    wall occlusion (the `rendering-order.md` stack).
-5. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
+4. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
    effects; then the **audio proxy** (movies stay skipped).
 
 ## Archive

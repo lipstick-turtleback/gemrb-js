@@ -124,7 +124,8 @@ export function importCreature(parsed, services = {}) {
 	actor.creShortStrRef = parsed.shortStrRef;
 	actor.SmallPortrait = parsed.smallPortrait;
 	actor.LargePortrait = parsed.largePortrait;
-	actor.DialogResRef = parsed.dialogResRef;
+	// ReadDialog (CREImporter.cpp:802–810): "NONE" (case-insensitive) resets empty.
+	actor.setDialog((parsed.dialogResRef ?? "").toUpperCase() === "NONE" ? "" : parsed.dialogResRef);
 	actor.scriptName = parsed.scriptName;
 	actor.creScripts = parsed.scripts;
 	actor.XP = parsed.xp;

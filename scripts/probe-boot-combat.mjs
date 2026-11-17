@@ -90,7 +90,13 @@ const target = await page.evaluate(async () => {
 	await eng.cache.prefetchCreature("MEPFIR01");
 	const foe = eng.gameData.getCreature("MEPFIR01");
 	let spot = null;
-	for (const [dx, dy] of [[120, 90], [180, 40], [240, 120], [300, 60], [-160, 120]]) {
+	for (const [dx, dy] of [
+		[120, 90],
+		[180, 40],
+		[240, 120],
+		[300, 60],
+		[-160, 120],
+	]) {
 		const p = { x: pc.Pos.x + dx, y: pc.Pos.y + dy };
 		const crowded = map.actors.some(
 			(a) => a !== foe && Math.hypot(a.Pos.x - p.x, a.Pos.y - p.y) < 48,
@@ -203,6 +209,79 @@ const moved = await page.evaluate(() => {
 });
 console.log("move:", JSON.stringify({ from: [move.x0, move.y0], to: [moved.x, moved.y] }));
 if (moved.x === move.x0 && moved.y === move.y0) fail("click-to-move stopped working");
+
+// Dialog: spawn Imoen, click her (talk input), choose options through the DOM
+// panel until the conversation ends.
+const imoen = await page.evaluate(async () => {
+	const eng = window.__grbBoot;
+	const map = eng.game.getCurrentArea();
+	const pc = eng.game.pcs[0];
+	await eng.cache.prefetchCreature("IMOEN");
+	const im = eng.gameData.getCreature("IMOEN");
+	im.setPos({ x: pc.Pos.x + 40, y: pc.Pos.y + 10 }, true);
+	map.addActor(im, true);
+	im.Scripts.fill(null); // keep her still for the click
+	const cv = document.getElementById("view");
+	const rect = cv.getBoundingClientRect();
+	const v = window.__grbView;
+	// center the camera on Imoen so she is on-screen for the click
+	v.x = im.Pos.x - cv.width / (2 * v.zoom);
+	v.y = im.Pos.y - cv.height / (2 * v.zoom);
+	const sx = ((im.Pos.x - v.x) * v.zoom * rect.width) / cv.width + rect.left;
+	const sy = ((im.Pos.y - v.y) * v.zoom * rect.height) / cv.height + rect.top;
+	return { sx, sy, dialog: im.getDialog() };
+});
+if (imoen.dialog !== "Imoen") fail(`Imoen dialog ref wrong: ${imoen.dialog}`);
+await page.mouse.click(imoen.sx, imoen.sy);
+let dlgState = null;
+for (let i = 0; i < 30; i++) {
+	await sleep(300);
+	dlgState = await page.evaluate(() => {
+		const d = document.getElementById("dialog");
+		return {
+			visible: d.style.display === "block",
+			lines: d.querySelectorAll(".line").length,
+			options: d.querySelectorAll("#dialog-options button").length,
+			inDialog: window.__grbBoot.gameControl.inDialog(),
+		};
+	});
+	if (dlgState.visible && dlgState.lines >= 1 && dlgState.options >= 1) break;
+}
+console.log("dialog:", JSON.stringify(dlgState));
+if (!dlgState?.visible || dlgState.lines < 1 || dlgState.options < 1) {
+	fail("dialog panel did not open with line + options after clicking Imoen");
+}
+// choose the first option, expect a reply + next state
+await page.evaluate(() => document.querySelector("#dialog-options button")?.click());
+await sleep(1200);
+const dlgAfter = await page.evaluate(() => {
+	const d = document.getElementById("dialog");
+	return {
+		lines: d.querySelectorAll(".line").length,
+		replies: d.querySelectorAll(".line.reply").length,
+		options: d.querySelectorAll("#dialog-options button").length,
+		journal: window.__grbBoot.scriptRuntime.journal.entries.length,
+	};
+});
+console.log("dialog-choice:", JSON.stringify(dlgAfter));
+if (dlgAfter.replies < 1 || dlgAfter.lines < 2) fail("dialog choice produced no reply/next state");
+if (dlgAfter.journal < 1) fail("dialog journal transition added no entry");
+// close via the end window if present, else the -2 choice
+await page.evaluate(() => {
+	const eng = window.__grbBoot;
+	const btn = [...document.querySelectorAll("#dialog-options button")].find((b) =>
+		/end dialog/i.test(b.textContent),
+	);
+	if (btn) btn.click();
+	else eng.closeDialogChoice();
+});
+await sleep(1200);
+const dlgEnded = await page.evaluate(() => ({
+	visible: document.getElementById("dialog").style.display === "block",
+	inDialog: window.__grbBoot.gameControl.inDialog(),
+}));
+console.log("dialog-end:", JSON.stringify(dlgEnded));
+if (dlgEnded.inDialog) fail("dialog did not end");
 
 // Authored creature AI: a fresh scripted mephit must target/attack the party with
 // NO click — any party member counts (NearestEnemyOf picks freely).

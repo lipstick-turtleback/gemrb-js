@@ -172,6 +172,77 @@ async function boot(filesystem, label) {
 		);
 	};
 	eng.onDisplayString = (text) => logLine(text);
+
+	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
+	// Events carry strRefs; the TLK reads are async, so lines/options render as
+	// their strings land. Responses write the DialogChoose variable the engine
+	// pump consumes (the GUIWORLD.py role).
+	const dialogEl = document.getElementById("dialog");
+	const dialogLines = document.getElementById("dialog-lines");
+	const dialogOptions = document.getElementById("dialog-options");
+	const actorName = (a) => a?.scriptName || a?.creResRef || (a?.InParty ? "Party" : "Someone");
+	const addLine = async (ev) => {
+		const text = await eng.prefetchString(ev.strRef).catch(() => "");
+		const div = document.createElement("div");
+		div.className = ev.reply ? "line reply" : "line";
+		const b = document.createElement("b");
+		b.textContent = `${actorName(ev.entity)}: `;
+		div.append(b, document.createTextNode(text || `#${ev.strRef}`));
+		dialogLines.append(div);
+		dialogEl.scrollTop = dialogEl.scrollHeight;
+	};
+	const optionButton = (label, onClick) => {
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.textContent = label;
+		btn.addEventListener("click", () => {
+			dialogOptions.replaceChildren();
+			onClick();
+		});
+		dialogOptions.append(btn);
+	};
+	eng.onDialogEvent = (ev) => {
+		switch (ev.type) {
+			case "state":
+				dialogEl.style.display = "block";
+				break;
+			case "line":
+				dialogEl.style.display = "block";
+				addLine(ev);
+				break;
+			case "options":
+				dialogOptions.replaceChildren();
+				for (const opt of ev.options) {
+					eng.prefetchString(opt.strRef).then((text) => {
+						optionButton(text || `#${opt.strRef}`, () => eng.chooseDialogOption(opt.index));
+					});
+				}
+				break;
+			case "continue":
+				dialogOptions.replaceChildren();
+				optionButton("Continue…", () => eng.continueDialog());
+				break;
+			case "end":
+				dialogOptions.replaceChildren();
+				optionButton("End dialog", () => eng.closeDialogChoice());
+				break;
+			case "clear":
+				dialogLines.replaceChildren();
+				dialogOptions.replaceChildren();
+				break;
+			case "ended":
+				dialogEl.style.display = "none";
+				dialogLines.replaceChildren();
+				dialogOptions.replaceChildren();
+				break;
+			case "feedback":
+				eng.prefetchString(ev.constant).then((t) => t && logLine(t));
+				break;
+			default:
+				break; // verbal/separator — audio skipped, no DOM projection
+		}
+	};
+
 	const params = new URLSearchParams(location.search);
 	// Starting area comes from startare.2da (Game.cpp:425 LoadTable("startare")), not a
 	// hardcoded ref; ?area= overrides it for debugging. BG2 demo START_AREA is AR0602.
@@ -581,7 +652,7 @@ async function boot(filesystem, label) {
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click/shift-click/box-drag select, click floor move, click hostile attack · wheel zoom / right-drag pan`,
+		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/floor move/hostile attack/friendly talk · shift-click/box-drag multi-select · wheel zoom / right-drag pan`,
 	);
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
@@ -630,6 +701,12 @@ async function boot(filesystem, label) {
 					if (action) pc.commandActor(action);
 				}
 				logLine(`Attack: ${nearest.scriptName || nearest.creResRef}`);
+			} else if (!hostile && !ev.shiftKey && (nearest.getDialog() || nearest.InParty)) {
+				// Interim talk input (BG2 uses the talk button + target mode,
+				// GameControl::TryToTalk): clicking a friendly/neutral creature or a
+				// party member starts its dialog (NIDSpecial1 / PLAYER1).
+				const speaker = pcs[0] ?? eng.game.pcs[0];
+				if (speaker) eng.tryToTalk(speaker, nearest);
 			} else if (ev.shiftKey) toggleSelection(nearest);
 			else setSelection([nearest]);
 		} else if (selected.size) {
@@ -764,6 +841,8 @@ async function boot(filesystem, label) {
 		// GlobalTimer (GlobalTimer.cpp:119–184): fog → effects → projectiles →
 		// advanceTime, self-gated to the 15 Hz tick on the platform clock.
 		eng.timer.update();
+		// HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955).
+		eng.updateDialogBehaviour();
 		// The render pass drives the animation state machine (Map.cpp:1051
 		// UpdateDrawingState): the dying stance sequences DIE → TWITCH so
 		// CheckOnDeath finalizes STATE_DEAD. Interim: driven for the dead only.

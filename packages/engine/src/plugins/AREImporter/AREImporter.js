@@ -50,7 +50,7 @@ export function importArea(record, deps = {}) {
 		actor.setPos(ent.pos);
 		actor.setOrientation(ent.orientation, false);
 		actor.HomeLocation = { x: ent.pos.x, y: ent.pos.y };
-		if (ent.dialog) actor.DialogResRef = ent.dialog;
+		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
 		if (actor.services.scriptRuntime) {
 			for (const [kind, slot] of Object.entries(scriptSlots)) {
 				const ref = ent.scripts?.[kind];

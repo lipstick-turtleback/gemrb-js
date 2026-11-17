@@ -608,3 +608,52 @@ browser probe detaches the intro immediately after boot (and re-equips if a Dest
 pass already ran) so the mechanics phases stay deterministic; the creature-AI phase
 keeps creature scripts intact. Dialog support (next boot step) is what the intro
 expects for its full beat sequence.
+
+## 2026-11-17 — round 922: dialog — Imoen talks, the journal fills, PLAYER1 gates
+
+**Conversations work end-to-end.** Clicking a friendly/neutral creature (or a party
+member) commands NIDSpecial1 (GameControl::TryToTalk, GameControl.cpp:1978–1990);
+the ported DialogHandler runs the authored DLG tree; the DOM panel projects lines
+and options; choices execute transition actions and journal entries; the talk ends
+cleanly. Pinned on the real demo: Imoen's tree opens with trigger-filtered options
+(3 of 5 pass), option 0 emits the reply + a journal entry + state 1, and the
+textless-FINAL path opens the end window (boot-dialog.test.js, 3 pins).
+
+Wiring:
+
+- **DLG cache** (prefetchDlg/peekDlg) — fetched with the CRE (dialogResRef) and the
+  ARE actor overrides; PLAYER1 prefetched at boot. loadDialog → importDialog
+  (the ported DLGImporter compiles triggers/actions through the script runtime).
+- **DialogHandler assembly** (boot.js): game/gameControl/runtime/journal/loadTable/
+  dictionary/emit seams; runtime.dialogHandler back-linked after InitializeIEScript.
+- **GameControl stub grew real dialogue flags** (setDialogueFlags with the full
+  BitOp switch, inDialog, hasDialogParticipant, cutscene mode) — DialogHandler and
+  beginDialog drive them; moveViewportTo stays a host-camera no-op seam.
+- **The dialog pump** — HandleGUIBehaviour's dialog portion (Interface.cpp:1924–1955)
+  ported as eng.updateDialogBehaviour(), called once per tick by the host: the
+  DialogChoose variable (-3 noop / -2 close / -1 open / ≥0 option) drives
+  dialogChoose; DF_OPENCONTINUEWINDOW/DF_OPENENDWINDOW become {type:"continue"/"end"}
+  events (the GUI-script callbacks are presentation — the DOM panel is the interim
+  GUI, per the UI strategy). Host responses: chooseDialogOption/continueDialog/
+  closeDialogChoice write the variable (the GUIWORLD.py role).
+- **tryToTalk** (eng API): the SEX_ILLUSION/puppet guards + SetModal(None) +
+  setTarget hack + NIDSpecial1 command, verbatim from GameControl.cpp:1978–1990.
+- **Demo PCs get DialogResRef "PLAYER1"** (GAM/char-gen supply the real one later).
+
+Bug fix: **CRE/ARE importers set `actor.DialogResRef` — a field that doesn't exist
+on the engine Scriptable** (upstream field is `Dialog`, Scriptable.h:256; getDialog
+reads it). ReadDialog (CREImporter.cpp:802–810, "NONE"→empty) and the ARE override
+(AREImporter.cpp:1170) now go through setDialog. Every creature's dialog was silent
+before this.
+
+**Parity finding — BG2 dialog does NOT freeze scripts.** gemrb.ini bg2
+ForceDialogPause=0 → DLG Flags=1 (DLGImporter.cpp:46) → DialogHandler.cpp:123 skips
+DF_FREEZE_SCRIPTS: time flows during conversation (you can be attacked mid-talk —
+faithful BG2). IWD/BG1/PST set ForceDialogPause=1 and freeze. The pin asserts the
+BG2 behavior.
+
+PLAYER1 parity: the protagonist tree's top-level states are story-gated
+(Global("SelfTalk","GLOBAL",1) etc.) — a fresh PC has nothing to say (NothingToSay
+feedback, pinned); setting the global opens state 0. Demo AR0602 ships no
+dialog-bearing creatures (Imoen is spawned by the intro flow / pinned via spawn).
+Totals: unit 3156/3238/0 (3238/3238 with GRB_TEST_DATA).
