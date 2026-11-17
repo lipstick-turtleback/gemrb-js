@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DLG_TR_ACTION, DLG_TR_TRIGGER } from "@grb/core";
 import {
 	Dialog,
 	GFFlags,
@@ -12,7 +11,11 @@ import {
 	ScriptableType,
 	Table,
 } from "../src/index.js";
-import { splitDialogStatements } from "../src/plugins/DLGImporter/DLGImporter.js";
+import {
+	DLG_TR_ACTION,
+	DLG_TR_TRIGGER,
+	splitDialogStatements,
+} from "../src/plugins/DLGImporter/DLGImporter.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 test("dialog splitting follows the two-pass rules for adjacent and malformed statements", () => {
@@ -126,7 +129,7 @@ test("import distinguishes absent state conditions from empty transition conditi
 test("imports BG2 demo AJANTI transitions and executes a compiled dialogue action", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseDlg } = await import("@grb/core");
+	const { parseDlg } = await import("../src/plugins/DLGImporter/DLGImporter.js");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");

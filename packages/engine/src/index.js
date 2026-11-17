@@ -746,7 +746,20 @@ export {
 } from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
-export { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
+export {
+	DLG_TR_ACTION,
+	DLG_TR_ADDJOURNAL,
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_QUESTGROUP,
+	DLG_TR_SOLVED,
+	DLG_TR_TEXT,
+	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
+	importDialog,
+	parseDlg,
+} from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 export {
 	parseGam,

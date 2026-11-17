@@ -3,13 +3,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	DLG_TR_FINAL,
-	DLG_TR_IMMEDIATE,
-	DLG_TR_JOURNAL,
-	DLG_TR_TRIGGER,
-	DLG_TR_UNSOLVED,
-} from "@grb/core";
-import {
 	DF_FREEZE_SCRIPTS,
 	DF_IN_DIALOG,
 	DF_INTERACT,
@@ -35,6 +28,13 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
+import {
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
+} from "../src/plugins/DLGImporter/DLGImporter.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const action = (actionID) => ({ actionID, flags: 0, objects: [null, null, null] });

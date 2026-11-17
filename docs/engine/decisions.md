@@ -1738,3 +1738,13 @@ UNHARDCODED_BG2, UNHARDCODED_SHARED) is absorbed into its GemRB home in the engi
 Gate green (2203/2203 demo). Core still holds the remaining formats
 (BAM/MOS/TIS/WED/DLG/SAV/image/audio) + primitives (BinaryReader/ByteWriter/errors/
 encr/bif/base64) + composeAreaView, absorbed in subsequent rounds.
+
+### DLG absorbed into engine DLGImporter (continuing core→engine)
+
+`parseDlg` + the `DLG_TR_*` transition flags moved from `core/formats/dlg.js`
+(deleted) into `engine/plugins/DLGImporter/DLGImporter.js` (alongside `importDialog`),
+mirroring `DLGImporter.cpp`'s single-file location. `DialogHandler.js`, the dialog
+tests, and the dialog harness re-pointed; engine barrel exports the flags. No
+import cycle (`Dialog.js` imports only RNG, unlike the ARE/Map case). Gate green
+(2203/2203 demo). Core now holds the rendering/image/audio formats + primitives +
+`composeAreaView`.

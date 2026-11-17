@@ -11,19 +11,6 @@ export { Bam, parseBam } from "./formats/bam.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
 export {
-	DLG_TR_ACTION,
-	DLG_TR_ADDJOURNAL,
-	DLG_TR_FINAL,
-	DLG_TR_IMMEDIATE,
-	DLG_TR_JOURNAL,
-	DLG_TR_QUESTGROUP,
-	DLG_TR_SOLVED,
-	DLG_TR_TEXT,
-	DLG_TR_TRIGGER,
-	DLG_TR_UNSOLVED,
-	parseDlg,
-} from "./formats/dlg.js";
-export {
 	decryptEncrypted,
 	decryptIfEncrypted,
 	GEM_ENCRYPTION_KEY,

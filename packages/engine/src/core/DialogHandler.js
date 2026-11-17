@@ -17,7 +17,7 @@ import {
 	DLG_TR_SOLVED,
 	DLG_TR_TRIGGER,
 	DLG_TR_UNSOLVED,
-} from "@grb/core";
+} from "../plugins/DLGImporter/DLGImporter.js";
 import { ScriptableType } from "./Core.js";
 import {
 	DF_FREEZE_SCRIPTS,

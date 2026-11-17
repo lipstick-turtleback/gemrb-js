@@ -142,7 +142,7 @@ test("initialized text compilation shares packed variable actions and triggers w
 test("compiles and runs an authored SetGlobal from the BG2 demo dialogue", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseDlg } = await import("@grb/core");
+	const { parseDlg } = await import("../src/plugins/DLGImporter/DLGImporter.js");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
