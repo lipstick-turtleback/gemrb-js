@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createGameSources } from "../../engine/src/core/Resources/game-sources.js";
-import { actorCreBytes, parseAre, parseAreEntities } from "../src/formats/are.js";
+import {
+	actorCreBytes,
+	parseAre,
+	parseAreEntities,
+} from "../../engine/src/plugins/AREImporter/AREFormat.js";
 import { parseTis } from "../src/formats/tis.js";
 import {
 	parseWed,

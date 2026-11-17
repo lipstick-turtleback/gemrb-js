@@ -9,8 +9,8 @@
 
 // Game.cpp world, registry and current-area slices.
 
-import { AREA_TYPE } from "@grb/core";
 import { GA, IE } from "../includes/ie_stats.js";
+import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FX_DURATION } from "./Effect.js";

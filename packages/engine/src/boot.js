@@ -9,7 +9,6 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseAre, parseAreEntities } from "@grb/core";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
@@ -64,6 +63,7 @@ import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
+import { parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";

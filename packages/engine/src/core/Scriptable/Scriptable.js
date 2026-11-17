@@ -19,9 +19,9 @@
 // policy and game-control queries arrive through engine services.
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
-import { AREA_TYPE } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { ScriptableType } from "../Core.js";
 import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";

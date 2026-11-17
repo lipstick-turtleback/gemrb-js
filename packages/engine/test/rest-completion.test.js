@@ -2,7 +2,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AREA_TYPE } from "@grb/core";
 import {
 	Actor,
 	AreaMap,
@@ -15,6 +14,7 @@ import {
 	OpcodeRegistry,
 	Table,
 } from "../src/index.js";
+import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 function party(game, needs) {
 	return needs.map((needed, index) => {

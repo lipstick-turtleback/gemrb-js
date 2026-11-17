@@ -9,10 +9,11 @@
 
 // Map.cpp area script pass and actor/scriptable registries.
 
-import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
+import { PATH_MAP_FLAGS } from "@grb/core";
 import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
+import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,

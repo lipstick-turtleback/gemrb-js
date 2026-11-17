@@ -13,11 +13,12 @@
 // displayString / playSound host seams (rule 5) — the actions resolve the target
 // and compute the flags; the host renders.
 
-import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
+import { PATH_MAP_FLAGS } from "@grb/core";
 import { DS } from "../../includes/defsounds.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
 import {

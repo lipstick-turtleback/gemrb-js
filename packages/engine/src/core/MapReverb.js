@@ -17,7 +17,7 @@
 // a standalone class; the macro preset tables become numeric arrays. The audio
 // rendering of these properties is the host's (OpenAL/EFX seam).
 
-import { AREA_TYPE } from "@grb/core";
+import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 
 // EFX profile constants (MapReverb.h:8–13).
 export const EFX_MAX_REVERB_PROFILE_INDEX = 19;

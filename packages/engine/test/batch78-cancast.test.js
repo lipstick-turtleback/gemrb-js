@@ -6,8 +6,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AREA_TYPE } from "@grb/core";
-
 import {
 	Actor,
 	Feat,
@@ -24,6 +22,7 @@ import {
 	SPL_FLAGS,
 	SpecialSpell,
 } from "../src/index.js";
+import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 const is3ed = (f) => f === GFFlags.RULES_3ED;
 

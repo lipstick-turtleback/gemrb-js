@@ -1715,3 +1715,26 @@ adapters (JSDoc contract types) re-pointed to the engine. The engine barrel keep
 its structural `ResourceSource.typeExt` (distinct from the pipeline's; no core
 consumer of the latter). Gate green (2203/2203 demo). **boot.js core imports now
 only `parseAre`/`parseAreEntities`** (coupled to `composeAreaView`).
+
+### ARE decode absorbed — boot.js is now fully core-free 🎯
+
+The last two boot.js core imports (`parseAre`/`parseAreEntities`) moved into the
+engine. The ARE byte decode/writer (`parseAre`/`parseAreEntities`/`Are`/`AREA_TYPE`/
+`serializeAre`/`actorCreBytes`/`AF_CRE_NOT_LOADED`/`MAX_RESCOUNT`/`ARE_VARIABLE_SIZE`)
+from `core/formats/are.js` + `are-writer.js` (both deleted) landed in
+`engine/plugins/AREImporter/AREFormat.js`. **Split rationale:** merging the decode
+into `AREImporter.js` (which mounts via `importArea` onto `Map`/`Scriptable`)
+created a cycle — `Scriptable → AREA_TYPE → AREImporter → Map → Scriptable`
+("Cannot access 'Scriptable' before initialization"). `AREFormat.js` is pure data
+(only core primitives), so `Scriptable → AREA_TYPE → AREFormat` no longer cycles;
+`importArea` stays in `AREImporter.js`. `boot.js`, the 6 engine `AREA_TYPE`
+consumers, core `world/area`+`areas`, and the ARE tests re-pointed. The ARE
+round-trip + real-disc area pins stay green.
+
+**Milestone: `boot.js` now has ZERO `@grb/core` imports** — every one of the 12
+flagged imports (avatarTablesFromUnhardcoded, createGameSources, extToType,
+mainLogger, parse2da, parseAre, parseAreEntities, parseBcs, parseGam, parseTlk,
+UNHARDCODED_BG2, UNHARDCODED_SHARED) is absorbed into its GemRB home in the engine.
+Gate green (2203/2203 demo). Core still holds the remaining formats
+(BAM/MOS/TIS/WED/DLG/SAV/image/audio) + primitives (BinaryReader/ByteWriter/errors/
+encr/bif/base64) + composeAreaView, absorbed in subsequent rounds.

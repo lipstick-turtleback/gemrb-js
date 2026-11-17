@@ -8,9 +8,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import {
+	actorCreBytes,
+	parseAre,
+	parseAreEntities,
+	serializeAre,
+} from "../../engine/src/plugins/AREImporter/AREFormat.js";
 import { Cre, parseCre, serializeCre } from "../../engine/src/plugins/CREImporter/CREImporter.js";
-import { actorCreBytes, parseAre, parseAreEntities } from "../src/formats/are.js";
-import { serializeAre } from "../src/formats/are-writer.js";
 
 /** Helper: one full decode pass over serialized bytes. */
 function reparse(bytes) {

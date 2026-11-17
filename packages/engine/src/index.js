@@ -733,6 +733,17 @@ export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
 export { parse2da, queryRow, Table2da } from "./plugins/2DAImporter/2DAImporter.js";
+export {
+	AF_CRE_NOT_LOADED,
+	ARE_VARIABLE_SIZE,
+	AREA_TYPE,
+	Are,
+	actorCreBytes,
+	MAX_RESCOUNT,
+	parseAre,
+	parseAreEntities,
+	serializeAre,
+} from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export { importDialog } from "./plugins/DLGImporter/DLGImporter.js";

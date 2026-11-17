@@ -5,9 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { AREA_TYPE } from "@grb/core";
 import { EFX_PROFILE_REVERB_INVALID, EFX_REVERB, MapReverb, Table } from "../src/index.js";
+import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 // reverb.2da: row-name col, then data col0 = profile name, col2 = decay override.
 const reverbTable = new Table(

@@ -138,23 +138,6 @@
 			"target": "packages/core/src/formats/acm.js",
 			"portPercent": 100
 		},
-		"plugins/AREImporter/AREImporter.cpp": {
-			"loc": 2621,
-			"functions": 43,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/are.js",
-			"round": 910,
-			"notes": "Read, preserve and write the raw explored mask, with runtime clipping to WED dimensions. r910 boot wiring: AREImporter.js was an 8-line stub; added importArea(record)->engine AreaMap (area header + ARE-placed actors via GameData.getCreature at stub pos/orientation + entrances), wired as Game services.loadMap; boot.js cache.prefetchArea pre-fetches ARE + actor CREs. Byte decode stays in core parseAre/parseAreEntities. Doors/containers/info-points/animations/WED tilemap+searchmap pending. Verified vs demo AR0601 (9 actors placed). r921 (verified): placed-actor script overrides (1172–1176: override/specifics/class/race/general/default → slots 0/2/4/5/6/7) + the area script in slot MAX_SCRIPTS-1 (1507–1512). Pinned by boot-scripts.test.js (AR0602 area script executes authored actions). r922: actor dialog override now goes through setDialog (AREImporter.cpp:1170), same field fix. 2026-11-17: active engine boot mounts named ARE containers and item instances (AREImporter.cpp:703–800), prefetches container scripts/items; polygon and full service wiring remain. Headless synthetic + real AR0602 Shelf1 checks. 2026-11-17: imported authored doors and collision state to engine TileMap; boot-scripts.test.js verifies Imoen opens Door11 and Cell03, dialogue and exit. WED raster and wall stencils remain host/deferred. 2026-11-17: engine boot mounts info-point scriptables and their cached BCS before doors; AR0602 clicked/proximity scripts and door-linked travel region are pinned in boot-scripts.test.js. Destination travel/view handoff remains pending.",
-			"tests": [
-				"packages/core/test/are-writer.test.js",
-				"packages/engine/test/boot.test.js",
-				"packages/engine/test/boot-scripts.test.js"
-			],
-			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
-			"portPercent": 100
-		},
 		"plugins/AREImporter/AREImporter.h": {
 			"loc": 103,
 			"functions": 0,
@@ -809,7 +792,7 @@
 		},
 		{
 			"source": "plugins/AREImporter/AREImporter.cpp:802–993 (GetDoor, stride 0xC8; lockRemoval@140 ⇒ LockDifficulty :990; openStrRef 0 → 0xffffffff :986; outdoor forces DOOR_TRANSPARENT :846), core/Scriptable/Door.cpp: SetDoorLocked :144–160, GetClosestApproach :352–361, TryBashLock :317–324, Door.h:24–35 (flags), core/Scriptable/Highlightable.cpp:134–167 (BG2 TryBashLock), core/GameScript/Actions.cpp:6594–6641 (BashDoor) + GameScript.cpp:533 (ids) + :53 (MAX_OPERATING_DISTANCE 40), core/GameScript/GSUtils.cpp:1569–1571/1590–1597 (AttackCore lock-mount limb) + MoveNearerTo Point overload :1650–1680, core/Core.cpp:78–96 (Point PersonalDistance), core/TileMap.cpp:96–102 (GetDoor case-sensitive), includes/ie_types.h:198–209 (MakeVariable case-preserved), core/Scriptable/Scriptable.h:106–114 (ST_* values), core/Map/Map.cpp:424/575 (door ticking)",
-			"target": "packages/core/src/formats/are.js (door record decode) + packages/sim/src/doors.js (Door model) + packages/sim/src/thieving.js (tryBashDoor over shared highlightableBash) + packages/sim/src/script-actions.js (BashDoor action, AttackCore door/container limb) + packages/sim/src/area-boot.js (door boot + closedImpeded stamping) + packages/sim/src/game.js (resolveObject finds doors/containers by name/globalId)",
+			"target": "packages/engine/src/plugins/AREImporter/AREFormat.js (door record decode) + packages/sim/src/doors.js (Door model) + packages/sim/src/thieving.js (tryBashDoor over shared highlightableBash) + packages/sim/src/script-actions.js (BashDoor action, AttackCore door/container limb) + packages/sim/src/area-boot.js (door boot + closedImpeded stamping) + packages/sim/src/game.js (resolveObject finds doors/containers by name/globalId)",
 			"status": "ported",
 			"tests": ["packages/sim/test/doors.test.js"],
 			"discEvidence": "AR0700 (outdoor): 8 doors all decode (TRANSPARENT, toOpen[0]==toOpen[1], failStr 0xffffffff); Door0708/DOOR0710 flags 578 (TRANSPARENT|LINKED|LOCKED) lockDifficulty 60 boots resolvable+locked; GemRB-demo fixture ar0100.are door 'Swirldoor' pinned",
@@ -817,7 +800,7 @@
 		},
 		{
 			"source": "core/Scriptable/Door.cpp: SetDoorOpen :231–272 (Door.h:98 default addTrigger=true; trigger leg :241–246/:260–266, auto-unlock `!REVERSE_DOOR && !RULES_3ED && Ticks > 0` :255–257, ToggleTiles :231+→:103–124 (DOOR_OPEN flip :123, sound from toOpen[0] :109–116), UpdateDoor call, EF_TARGETMODE :271), UpdateDoor :65–101 (bbox center integer halves :70–75, pmdflags TRANSPARENT?32:48 :76–79, opposite-clear/current-paint :80–90, InfoPoint INFO_DOOR :91–98), ImpedeBlocks :57–63 (Query & NOTDOOR | value), TryUnlock :274–281 (DOOR_KEY :279), TryPickLock :310–315, Visible :299–302; Scriptable.h:59 (INFO_DOOR 2048), :154–155/:173–174 (0x52/0x53 trapped, 0x9d/0x9e harmless); Highlightable.cpp:81–131 (TryUnlock party scan :84–90, case-insensitive HasItemCore); core/TileMap.cpp:307–316 (GetInfoPoint exact-name); core/PathFinder.cpp:245/753/786/844/846 (DOOR_IMPASSABLE blocks A*, fixup DOOR_OPAQUE→SIDEWALL blocks LOS); plugins/AREImporter/AREImporter.cpp:415/424–428 (load-time SetDoorOpen(oldOpen,false,0), addTrigger default true), :874–877/:988 (LinkedInfo 24 B); core/GameScript/Actions.cpp:2572–2592 (OpenDoor: null :2576–2578 and TryUnlock-fail :2583–2589 return WITHOUT release, SetDoorOpen(true,false,gid,false) :2590–2591), :2594–2611 (CloseDoor: SetDoorOpen(false,false,0) addTrigger default true); GameScript.cpp:839/575 (action ids)",
-			"target": "packages/sim/src/doors.js (setDoorOpen leg order, toggleTiles, updateDoor paint + InfoPoint, tryUnlock, visible, inherits Scriptable::update ⇒ Ticks++) + packages/sim/src/searchmap.js (paintDoor replaces setDoorBlocked; base[] door-mask 0x30 rewrite, current[] = base|stamps) + packages/sim/src/thieving.js (tryPickDoorLock over shared tryPickLock core, notPickableStr HCStrings::DoorNotPickable; 0xffffffff custom-strref guard fix) + packages/sim/src/script-actions.js (OpenDoor/CloseDoor with the no-release quirks, world.onResetTargetMode seam) + packages/sim/src/area-boot.js (boot-time setDoorOpen(door.isDoorOpen(),{addTrigger:true}) ≡ AREImporter v1 :424–428 / v3 :1627–1631 — each door into its OWN authored state; round 85) + packages/core/src/formats/are.js + are-writer.js (door linkedInfo 24 B decode/encode) + packages/sim/src/constants.js (TRIGGER_OPENED/CLOSED/HARMLESS_OPENED/HARMLESS_CLOSED) + packages/sim/src/index.js (DOOR_HIDDEN, INFO_DOOR, tryPickDoorLock exports)",
+			"target": "packages/sim/src/doors.js (setDoorOpen leg order, toggleTiles, updateDoor paint + InfoPoint, tryUnlock, visible, inherits Scriptable::update ⇒ Ticks++) + packages/sim/src/searchmap.js (paintDoor replaces setDoorBlocked; base[] door-mask 0x30 rewrite, current[] = base|stamps) + packages/sim/src/thieving.js (tryPickDoorLock over shared tryPickLock core, notPickableStr HCStrings::DoorNotPickable; 0xffffffff custom-strref guard fix) + packages/sim/src/script-actions.js (OpenDoor/CloseDoor with the no-release quirks, world.onResetTargetMode seam) + packages/sim/src/area-boot.js (boot-time setDoorOpen(door.isDoorOpen(),{addTrigger:true}) ≡ AREImporter v1 :424–428 / v3 :1627–1631 — each door into its OWN authored state; round 85) + packages/engine/src/plugins/AREImporter/AREFormat.js + are-writer.js (door linkedInfo 24 B decode/encode) + packages/sim/src/constants.js (TRIGGER_OPENED/CLOSED/HARMLESS_OPENED/HARMLESS_CLOSED) + packages/sim/src/index.js (DOOR_HIDDEN, INFO_DOOR, tryPickDoorLock exports)",
 			"status": "ported",
 			"tests": [
 				"packages/sim/test/doors.test.js",

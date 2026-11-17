@@ -12,10 +12,10 @@
 // the bread-and-butter predicates authored BG2 scripts test every tick. Each
 // handler is (sender, trigger, runtime) => 0|1, matching ScriptLinks.js.
 
-import { AREA_TYPE } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import {
 	distance,
 	ScriptableType,

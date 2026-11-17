@@ -3261,6 +3261,23 @@
 			"tests": ["packages/core/test/gemrb-oracle-2da.test.js"],
 			"portPercent": 100
 		},
+		"plugins/AREImporter/AREImporter.cpp": {
+			"loc": 2621,
+			"functions": 43,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
+			"round": 910,
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports.",
+			"tests": [
+				"packages/core/test/area.test.js",
+				"packages/core/test/are-writer.test.js",
+				"packages/core/test/area-real-disc.test.js"
+			],
+			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
+			"portPercent": 100
+		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
 			"loc": 1469,
 			"functions": 28,

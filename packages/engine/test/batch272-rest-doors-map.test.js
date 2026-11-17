@@ -5,9 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { AREA_TYPE } from "@grb/core";
 import { AreaMap, DOOR_CANTCLOSE, DOOR_LOCKED, Door, Game, TileMap } from "../src/index.js";
+import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 test("Door.cantAutoClose (Door.h:110)", () => {
 	const d = new Door({});

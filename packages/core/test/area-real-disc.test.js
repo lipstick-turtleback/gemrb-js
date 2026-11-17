@@ -20,7 +20,9 @@ for (const [name, counts] of [
 		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 		const { createGameSources } = await import("../../engine/src/core/Resources/game-sources.js");
 		const { TYPE_BY_EXT } = await import("../../engine/src/core/Resources/resource-types.js");
-		const { parseAre, parseAreEntities } = await import("../src/formats/are.js");
+		const { parseAre, parseAreEntities } = await import(
+			"../../engine/src/plugins/AREImporter/AREFormat.js"
+		);
 
 		const { scheduler } = await createGameSources(new NodeFilesystem(GAME.pathname), {
 			gamePath: GAME.pathname,
