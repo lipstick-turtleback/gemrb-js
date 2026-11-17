@@ -923,6 +923,18 @@ export async function bootEngine({
 		return res;
 	};
 
+	// Sound seam: resolve the WAV/ACM resource and hand bytes to the platform audio
+	// service (fire-and-forget; the contract returns a handle synchronously).
+	const playSoundRes = (ref) => {
+		if (!audio?.playSound || !ref) return 0;
+		scheduler
+			.getBytes(upper(ref), extToType("wav"))
+			.then((b) => {
+				if (b) audio.playSound(b);
+			})
+			.catch(() => {});
+		return 0;
+	};
 	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
 	const projectileServices = {
 		...fxServices,
@@ -951,7 +963,7 @@ export async function bootEngine({
 		getPalette: () => null,
 		getPalette32: () => null,
 		createLight: () => null,
-		playSound: () => null,
+		playSound: (ref) => playSoundRes(ref),
 		playAreaSound: () => null,
 		// explosion spread/fragment children + center VVC (Projectile.cpp:1560,1491)
 		createDefaultProjectile: (idx) => projectileServer.createDefaultProjectile(idx),
@@ -1182,7 +1194,7 @@ export async function bootEngine({
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		verbalCritHit: 65,
 		verbalCritMiss: 66,
-		playSound: () => null,
+		playSound: (ref) => playSoundRes(ref),
 		autopause: () => {},
 		// EffectRef seams the combat path resolves by name (Actor.cpp static refs);
 		// the registry binds them to opcodes from effects.ids at boot.

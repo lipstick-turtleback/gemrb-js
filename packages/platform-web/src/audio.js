@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { decodeAcm } from "@grb/engine";
+
 /**
  * Browser AudioService — the sound seam of the strict platform interface
  * (docs/engine/platform-interface.md, contracts.js AudioService). Wraps Web Audio
@@ -27,10 +29,25 @@ export function createAudioService(deps = {}) {
 		if (master) master.gain.value = muted ? 0 : 1;
 	}
 
+	async function decodeBuffer(bytes) {
+		// BG2 sounds are ACM (raw or WAVC-wrapped); fall back to WAV for the rest.
+		try {
+			const { samples, channels, sampleRate } = decodeAcm({ bytes });
+			const buf = ctx.createBuffer(channels, samples.length / channels, sampleRate);
+			for (let c = 0; c < channels; c++) {
+				const d = buf.getChannelData(c);
+				for (let i = 0; i < d.length; i++) d[i] = samples[i * channels + c] / 32768;
+			}
+			return buf;
+		} catch {
+			// decodeAudioData detaches the buffer; copy so callers keep their bytes.
+			return ctx.decodeAudioData(bytes.slice().buffer);
+		}
+	}
+
 	async function playBuffer(bytes, { volume = 1, loop = false } = {}) {
 		if (!ctx) return 0;
-		// decodeAudioData detaches the buffer; copy so callers keep their bytes.
-		const buf = await ctx.decodeAudioData(bytes.slice().buffer);
+		const buf = await decodeBuffer(bytes);
 		const src = ctx.createBufferSource();
 		src.buffer = buf;
 		src.loop = loop;
