@@ -8,7 +8,7 @@ import {
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,
 	parseSearchmap,
-	SEARCHMAP_DIAGONAL,
+	SEARCHMAP_TILE_DIAGONAL,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "../../engine/src/core/Searchmap.js";
@@ -46,7 +46,7 @@ function synthBmp({ width, height, indices, palette = [] }) {
 test("searchmap constants (Region.h)", () => {
 	assert.equal(SEARCHMAP_TILE_WIDTH, 16);
 	assert.equal(SEARCHMAP_TILE_HEIGHT, 12);
-	assert.equal(SEARCHMAP_DIAGONAL, 20);
+	assert.equal(SEARCHMAP_TILE_DIAGONAL, 20);
 	assert.equal(PATH_MAP_FLAGS.PASSABLE, 1);
 	assert.equal(PATH_MAP_FLAGS.IMPASSABLE, 0); // absence of PASSABLE
 });

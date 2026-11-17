@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import { typeExt } from "../../engine/src/core/ResourceSource.js";
 import { DirectorySource } from "../../engine/src/core/Resources/directory-source.js";
 import { createGameSources } from "../../engine/src/core/Resources/game-sources.js";
 import { MemoryFilesystem } from "../../engine/src/core/Resources/memory-fs.js";
-import { extToType, typeExt } from "../../engine/src/core/Resources/resource-types.js";
+import { extToType } from "../../engine/src/core/Resources/resource-types.js";
 import { parse2da } from "../../engine/src/plugins/2DAImporter/2DAImporter.js";
 // IDS decode moved to the engine plugin (core-mirror-gemrb); this resource test
 // still exercises it, so reach across to the engine source (transitional).
@@ -96,5 +97,5 @@ test("extension <-> class ID round-trips match GemRB tables", () => {
 	assert.equal(extToType("BIF"), 0x20000);
 	assert.equal(typeExt(0x03f2), "are");
 	assert.equal(typeExt(0x00060000), "tlk");
-	assert.throws(() => typeExt(0x9999), /class ID/i);
+	assert.equal(typeExt(0x9999), ""); // ResourceManager.cpp:64–68 unknown class ID returns ""
 });

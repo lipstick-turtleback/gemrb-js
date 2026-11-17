@@ -21,9 +21,8 @@ import { decodeBmp } from "@grb/core";
 // (TileProps.h:25-40 PathMapFlags; AREImporter.cpp:59-77 PathFinderCosts).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-export const SEARCHMAP_TILE_WIDTH = 16; // Region.h:88
-export const SEARCHMAP_TILE_HEIGHT = 12; // Region.h:89
-export const SEARCHMAP_DIAGONAL = 20; // Region.h:90 sqrt(16²+12²)
+// Searchmap tile geometry lives in Region (Region.h:88–90); re-exported for callers.
+export { SEARCHMAP_TILE_DIAGONAL, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "./Region.js";
 
 /** PathMapFlags bits (TileProps.h:25-40). IMPASSABLE is the *absence* of PASSABLE. */
 export const PATH_MAP_FLAGS = Object.freeze({

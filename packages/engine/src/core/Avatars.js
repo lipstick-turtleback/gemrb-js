@@ -16,6 +16,10 @@
 
 import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
 import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
+// IE_ANI/MAX_ANIMS canonical home is CharAnimations (CharAnimations.h:29–50).
+import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
+
+export { IE_ANI, MAX_ANIMS };
 
 /**
  * Avatar table + animation-file selection — the port of GemRB's
@@ -52,32 +56,6 @@ import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
  *
  * @module avatars
  */
-
-/** Stance codes `IE_ANI_*` (CharAnimations.h:31-49). */
-export const IE_ANI = Object.freeze({
-	ATTACK: 0,
-	AWAKE: 1,
-	CAST: 2,
-	CONJURE: 3,
-	DAMAGE: 4,
-	DIE: 5,
-	HEAD_TURN: 6,
-	READY: 7,
-	SHOOT: 8,
-	TWITCH: 9,
-	WALK: 10,
-	ATTACK_SLASH: 11,
-	ATTACK_BACKSLASH: 12,
-	ATTACK_JAB: 13,
-	EMERGE: 14,
-	HIDE: 15,
-	SLEEP: 16,
-	GET_UP: 17,
-	PST_START: 18,
-});
-
-/** `MAX_ANIMS` (CharAnimations.h:29). */
-export const MAX_ANIMS = 19;
 
 /** Avatar animation types (`avatars.2da` TYPE column, `IE_ANI_*` at CharAnimations.h:53-76). */
 export const AV_TYPE = Object.freeze({

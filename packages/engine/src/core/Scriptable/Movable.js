@@ -20,6 +20,10 @@
 // PathSearchFailed survives until the next WalkTo for the same destination.
 
 import { GA, IE } from "../../includes/ie_stats.js";
+// IE_ANI/MAX_ANIMS canonical home is CharAnimations (CharAnimations.h:29–50);
+// imported for local use and re-exported for the Scriptable consumers that import
+// them from Movable.
+import { IE_ANI, MAX_ANIMS } from "../CharAnimations.js";
 import { distance, feet2Pixels, personalDistance } from "../Core.js";
 import { angleFromPoints, squaredDistance } from "../Geometry.js";
 import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
@@ -42,30 +46,7 @@ import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
 
-/** IE_ANI_* stance IDs (CharAnimations.h:29–50). */
-export const MAX_ANIMS = 19;
-export const IE_ANI = Object.freeze({
-	ATTACK: 0,
-	AWAKE: 1,
-	CAST: 2,
-	CONJURE: 3,
-	DAMAGE: 4,
-	DIE: 5,
-	HEAD_TURN: 6,
-	READY: 7,
-	SHOOT: 8,
-	TWITCH: 9,
-	WALK: 10,
-	ATTACK_SLASH: 11,
-	ATTACK_BACKSLASH: 12,
-	ATTACK_JAB: 13,
-	EMERGE: 14,
-	HIDE: 15,
-	RUN: 15,
-	SLEEP: 16,
-	GET_UP: 17,
-	PST_START: 18,
-});
+export { IE_ANI, MAX_ANIMS };
 
 export const MAX_PATH_TRIES = 8; // Actor.h:80
 const MAX_BUMP_BACK_TRIES = 16; // Actor.h:81

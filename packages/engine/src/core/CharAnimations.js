@@ -203,6 +203,30 @@ export const AV = Object.freeze({
 
 export const MAX_ANIMS = 19; // CharAnimations.h:29
 
+/** IE_ANI_* stance IDs (CharAnimations.h:31–50). RUN aliases HIDE (PST has no hide). */
+export const IE_ANI = Object.freeze({
+	ATTACK: 0,
+	AWAKE: 1,
+	CAST: 2,
+	CONJURE: 3,
+	DAMAGE: 4,
+	DIE: 5,
+	HEAD_TURN: 6,
+	READY: 7,
+	SHOOT: 8,
+	TWITCH: 9,
+	WALK: 10,
+	ATTACK_SLASH: 11,
+	ATTACK_BACKSLASH: 12,
+	ATTACK_JAB: 13,
+	EMERGE: 14,
+	HIDE: 15,
+	RUN: 15, // CharAnimations.h:47 "pst has no hide, i hope"
+	SLEEP: 16,
+	GET_UP: 17,
+	PST_START: 18,
+});
+
 // Animation file-layout codes (CharAnimations.h:52–75).
 export const AnimCode = Object.freeze({
 	CODE_MIRROR: 0,

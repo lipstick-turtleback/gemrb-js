@@ -9,8 +9,6 @@
  * keep identical.
  */
 
-import { BinaryFormatError } from "@grb/core";
-
 /** Canonical single class ID per extension, in GemRB table order. */
 export const TYPE_BY_EXT = Object.freeze({
 	"2da": 0x03f4,
@@ -66,18 +64,6 @@ export const EXT_BY_TYPE = Object.freeze(
 			.map(([ext, type]) => [type, ext]),
 	),
 );
-
-/**
- * @param {number} type SClassID
- * @returns {string} file extension without dot
- */
-export function typeExt(type) {
-	const ext = EXT_BY_TYPE[type];
-	if (ext === undefined) {
-		throw new BinaryFormatError(`No extension associated to class ID: 0x${type.toString(16)}`);
-	}
-	return ext;
-}
 
 /**
  * @param {string} ext extension without dot, any case
