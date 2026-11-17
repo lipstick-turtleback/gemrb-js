@@ -19,7 +19,6 @@
 // path; FindPathScheduled keeps walking the previous path meanwhile;
 // PathSearchFailed survives until the next WalkTo for the same destination.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, feet2Pixels, personalDistance } from "../Core.js";
 import { angleFromPoints, squaredDistance } from "../Geometry.js";
@@ -39,6 +38,7 @@ import {
 	SEARCHMAP_TILE_WIDTH as W,
 } from "../Region.js";
 import { RAND } from "../RNG.js";
+import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
 

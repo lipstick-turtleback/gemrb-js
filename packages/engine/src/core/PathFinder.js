@@ -9,7 +9,6 @@
 
 // PathFinder.h / PathFinder.cpp search-map queries, sight and position adjustment.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA } from "../includes/ie_stats.js";
 import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { distance, withinRange } from "./Core.js";
@@ -30,6 +29,7 @@ import {
 	Size,
 } from "./Region.js";
 import { RAND, RandomFlip } from "./RNG.js";
+import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
 import { ACTOR_TOKEN, computeActorFootprint, SOLID_ACTOR_TOKEN } from "./TraversabilityCache.js";
 

@@ -1,11 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/TileProps.h (PathMapFlags) + plugins/AREImporter/AREImporter.cpp (buildTileProps)
+// Purpose: Area search/terrain map decode + PathMapFlags grid for the pathfinder.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// Phase 2 (core-mirror-gemrb): searchmap decode + PATH_MAP_FLAGS moved from
+// @grb/core formats/searchmap.js into engine core (TileProps.h:25-40 PathMapFlags;
+// AREImporter.cpp:207-247 buildTileProps). decodeBmp imported from core
+// transitionally (BMP absorption follows).
+
+import { decodeBmp } from "@grb/core";
+
 // BG2 area search/terrain maps. The per-area `<wedref>SR.bmp` (day) /
 // `…LN/SR` variants hold one pixel per searchmap cell (16×12 px), palette
 // index = terrain id (AREImporter.cpp:207-247 buildTileProps). This module
 // turns those indices into the PathMapFlags grid the pathfinder consumes
 // (TileProps.h:25-40 PathMapFlags; AREImporter.cpp:59-77 PathFinderCosts).
 // SPDX-License-Identifier: GPL-2.0-or-later
-
-import { decodeBmp } from "./bmp.js";
 
 export const SEARCHMAP_TILE_WIDTH = 16; // Region.h:88
 export const SEARCHMAP_TILE_HEIGHT = 12; // Region.h:89

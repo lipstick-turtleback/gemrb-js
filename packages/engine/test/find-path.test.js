@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F } from "@grb/core";
 import { BucketPriorityQueue } from "../src/core/BucketPriorityQueue.js";
 import { findPath, isVisibleLOS, isWalkableTo, PF } from "../src/core/PathFinder.js";
+import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { computeActorFootprint } from "../src/core/TraversabilityCache.js";
 import {
 	Actor,
@@ -177,7 +177,7 @@ test("backaway reverses a nearly straight intermediate leg and keeps the final f
 test("routes from the original AR0601 entrance to its authored travel region", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseSearchmap } = await import("@grb/core");
+	const { parseSearchmap } = await import("../src/core/Searchmap.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");

@@ -24,14 +24,6 @@ export { palettesFromImageRows, setupPaperdollPalette } from "./formats/paperdol
 export { encodePng } from "./formats/png.js";
 export { decodePvrz, getBlockPixelMask, PVRZFormat, parsePvrz } from "./formats/pvrz.js";
 export { decodeRLEData, findRLEPos } from "./formats/rle.js";
-export {
-	DEFAULT_TERRAIN_FLAGS,
-	PATH_MAP_FLAGS,
-	parseSearchmap,
-	SEARCHMAP_DIAGONAL,
-	SEARCHMAP_TILE_HEIGHT,
-	SEARCHMAP_TILE_WIDTH,
-} from "./formats/searchmap.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";
 export { parseVef, VEF_COMPONENT_SIZE, VEF_HEADER_SIZE, VEF_RESOURCE } from "./formats/vef.js";

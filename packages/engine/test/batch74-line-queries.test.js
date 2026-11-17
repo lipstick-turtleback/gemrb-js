@@ -6,13 +6,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F } from "@grb/core";
 import {
 	getBlockedInLine,
 	getBlockedInLineTile,
 	isLineWalkable,
 	isWalkableTo,
 } from "../src/core/PathFinder.js";
+import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { SearchmapPoint, TileProps } from "../src/index.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);

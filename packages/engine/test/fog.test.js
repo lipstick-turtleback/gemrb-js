@@ -2,8 +2,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F } from "@grb/core";
 import { FogPoint, VISIBILITY_RAYS } from "../src/core/Explore.js";
+import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
 	AreaMap,
@@ -224,7 +224,8 @@ test("script exploration actions update the masks and the real timer refreshes t
 test("original BG2 AR0601 fog uses the authored WED size and ARE bitmap", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseSearchmap, parseWed } = await import("@grb/core");
+	const { parseWed } = await import("@grb/core");
+	const { parseSearchmap } = await import("../src/core/Searchmap.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");

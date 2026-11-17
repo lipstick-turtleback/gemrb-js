@@ -2,9 +2,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F } from "@grb/core";
 import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
 import { createPathFinderWorker } from "../src/core/PathFinderWorker.js";
+import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
 	AreaMap,

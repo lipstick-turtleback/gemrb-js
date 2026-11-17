@@ -4,8 +4,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { ByteWriter } from "../src/binary/writer.js";
 import {
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,
@@ -13,7 +11,8 @@ import {
 	SEARCHMAP_DIAGONAL,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
-} from "../src/formats/searchmap.js";
+} from "../../engine/src/core/Searchmap.js";
+import { ByteWriter } from "../src/binary/writer.js";
 
 /** Minimal 8bpp BI_RGB BMP (bottom-up), like the area SR/HT/LM files. */
 function synthBmp({ width, height, indices, palette = [] }) {

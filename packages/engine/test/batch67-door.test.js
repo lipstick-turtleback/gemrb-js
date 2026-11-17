@@ -3,7 +3,7 @@
 // CanDetectTrap (Door.cpp).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PATH_MAP_FLAGS } from "@grb/core";
+import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import {
 	AreaMap,
 	DOOR_BROKEN,

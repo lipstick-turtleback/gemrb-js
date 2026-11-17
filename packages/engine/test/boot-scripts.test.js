@@ -5,10 +5,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView, PATH_MAP_FLAGS } from "@grb/core";
+import { composeAreaView } from "@grb/core";
 import { bootEngine } from "../src/boot.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 

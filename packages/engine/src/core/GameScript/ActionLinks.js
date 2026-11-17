@@ -13,7 +13,6 @@
 // displayString / playSound host seams (rule 5) — the actions resolve the target
 // and compute the flags; the host renders.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { DS } from "../../includes/defsounds.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
@@ -74,6 +73,7 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "../Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { SPL_FLAGS } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";

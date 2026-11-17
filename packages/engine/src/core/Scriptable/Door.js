@@ -10,13 +10,13 @@
 // Door.cpp / Door.h — open/close/lock state, secret doors, and the lock picks.
 // Tile-overlay rendering and wall-polygon impeded blocks are host-side seams.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
 import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
+import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { Highlightable } from "./Highlightable.js";
 import { INFO_DOOR, TRIGGER, TriggerEntry } from "./Scriptable.js";
 

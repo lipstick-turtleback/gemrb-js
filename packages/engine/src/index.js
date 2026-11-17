@@ -559,6 +559,12 @@ export {
 	ScriptedAnimation,
 	setTranslucentShadows,
 } from "./core/ScriptedAnimation.js";
+export {
+	DEFAULT_TERRAIN_FLAGS,
+	PATH_MAP_FLAGS,
+	parseSearchmap,
+	SEARCHMAP_DIAGONAL,
+} from "./core/Searchmap.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
 	getSpellDistance,

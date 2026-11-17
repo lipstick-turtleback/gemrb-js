@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F } from "@grb/core";
 import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
 import {
 	adjustPosition,
@@ -12,6 +11,7 @@ import {
 	isVisibleLOS,
 	isWalkableTo,
 } from "../src/core/PathFinder.js";
+import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
 	AreaMap,
@@ -172,7 +172,7 @@ test("cross-area arrivals use the direct search map and keep exact pixels when t
 test("the direct map adjusts a blocked arrival on the original AR0601 search map", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseSearchmap } = await import("@grb/core");
+	const { parseSearchmap } = await import("../src/core/Searchmap.js");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");

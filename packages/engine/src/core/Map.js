@@ -9,7 +9,6 @@
 
 // Map.cpp area script pass and actor/scriptable registries.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
@@ -68,6 +67,7 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
 import { TileProps } from "./TileProps.js";
 import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";

@@ -7,10 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { squaredDistance } from "./Geometry.js";
 import { findPath, PF } from "./PathFinder.js";
 import { SEARCHMAP_TILE_WIDTH } from "./Region.js";
+import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { TileProps } from "./TileProps.js";
 
 const restoreRadiusSquared = (3 * 3 * SEARCHMAP_TILE_WIDTH) ** 2;

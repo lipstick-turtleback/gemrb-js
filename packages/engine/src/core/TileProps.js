@@ -9,10 +9,10 @@
 
 // Search-map storage and actor footprint painting (TileProps.h / TileProps.cpp).
 
-import { PATH_MAP_FLAGS } from "@grb/core";
 import { plotCircle } from "./Geometry.js";
 import { Point, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
+import { PATH_MAP_FLAGS } from "./Searchmap.js";
 
 export const MAX_CIRCLESIZE = 8; // TileProps.h:22
 // TileProps.h Property enum — the packed per-tile channels.
