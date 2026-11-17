@@ -405,6 +405,7 @@ export {
 	WorldMapMgr,
 } from "./core/ResourceMgr.js";
 export { ResourceSource, typeExt } from "./core/ResourceSource.js";
+export { decodeBase64, encodeBase64 } from "./core/Resources/base64.js";
 export * from "./core/Resources/contracts.js";
 export { DirectorySource, indexableFile } from "./core/Resources/directory-source.js";
 export { createGameSources } from "./core/Resources/game-sources.js";

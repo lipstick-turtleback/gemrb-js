@@ -2,7 +2,6 @@
  * GemRB.js engine core public surface.
  */
 
-export { decodeBase64, encodeBase64 } from "./binary/base64.js";
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
 export { ByteWriter, writeFixed } from "./binary/writer.js";

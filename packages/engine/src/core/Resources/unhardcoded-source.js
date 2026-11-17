@@ -15,7 +15,7 @@
  * @module resources/unhardcoded-source
  */
 
-import { decodeBase64 } from "@grb/core";
+import { decodeBase64 } from "./base64.js";
 import { extToType } from "./resource-types.js";
 
 /**

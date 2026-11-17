@@ -6,11 +6,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { avatarTablesFromUnhardcoded, findAvatarRow } from "../../engine/src/core/Avatars.js";
+import { decodeBase64, encodeBase64 } from "../../engine/src/core/Resources/base64.js";
 import { TYPE_BY_EXT } from "../../engine/src/core/Resources/resource-types.js";
 import { ResourceScheduler } from "../../engine/src/core/Resources/scheduler.js";
 import { StaticSource } from "../../engine/src/core/Resources/unhardcoded-source.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../../engine/src/data/unhardcoded/index.js";
-import { decodeBase64, encodeBase64 } from "../src/binary/base64.js";
 
 test("base64 round-trips binary data including padding", () => {
 	for (const len of [0, 1, 2, 3, 4, 5, 6, 17, 18, 19, 100]) {
