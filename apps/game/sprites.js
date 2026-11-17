@@ -270,6 +270,29 @@ export function animFrame(cache, now) {
 	return frames[cache.once ? Math.min(step, n - 1) : step % n];
 }
 
+/**
+ * The depth-sorted entity painter order (Map.cpp:1024–1143): actors and
+ * projectiles merged by feet-row Pos.y ascending (back-to-front), so nearer
+ * entities occlude farther ones. Actor depth key = Pos.y; projectiles draw at
+ * their Pos.y. `inView(pos)` culls to the viewport. Pure — the draw pass supplies
+ * the live lists and the cull predicate.
+ * @param {Array<{Pos?: {x:number,y:number}}>} actors
+ * @param {Array<{Pos?: {x:number,y:number}}>} projectiles
+ * @param {(pos: {x:number,y:number}) => boolean} inView
+ * @returns {Array<{y:number, actor?:object, proj?:object}>}
+ */
+export function painterOrder(actors, projectiles, inView) {
+	const entities = [];
+	for (const actor of actors) {
+		if (actor.Pos && inView(actor.Pos)) entities.push({ y: actor.Pos.y, actor });
+	}
+	for (const proj of projectiles) {
+		if (proj.Pos && inView(proj.Pos)) entities.push({ y: proj.Pos.y, proj });
+	}
+	entities.sort((a, b) => a.y - b.y);
+	return entities;
+}
+
 /** @param {number} stance */
 export function stanceBlockFor(stance) {
 	return ONE_FILE_STANCE_BLOCK[stance] ?? 0;

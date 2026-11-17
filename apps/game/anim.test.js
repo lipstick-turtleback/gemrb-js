@@ -4,7 +4,7 @@
 // CharAnimations.cpp:1030–1056). The frame timing is the interim ANIM_FRAME_MS.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANIM_FRAME_MS, animFrame } from "./sprites.js";
+import { ANIM_FRAME_MS, animFrame, painterOrder } from "./sprites.js";
 
 const cycle = (n, once = false) => ({
 	frames: Array.from({ length: n }, (_, i) => ({ image: i, x: 0, y: 0 })),
@@ -45,4 +45,41 @@ test("animFrame: once-play advances then holds the last frame", () => {
 test("animFrame: time before born clamps to the first frame", () => {
 	const c = cycle(4);
 	assert.equal(animFrame(c, 0).image, 0);
+});
+
+const always = () => true;
+
+test("painterOrder: actors sorted back-to-front by feet Pos.y (Map.cpp:1024–1143)", () => {
+	const a = { Pos: { x: 0, y: 300 } };
+	const b = { Pos: { x: 0, y: 100 } };
+	const c = { Pos: { x: 0, y: 200 } };
+	const order = painterOrder([a, b, c], [], always);
+	assert.deepEqual(
+		order.map((e) => e.y),
+		[100, 200, 300],
+	);
+	assert.equal(order[0].actor, b);
+	assert.equal(order[2].actor, a);
+});
+
+test("painterOrder: projectiles interleave with actors by Pos.y", () => {
+	const actor = { Pos: { x: 0, y: 200 } };
+	const proj = { Pos: { x: 0, y: 150 } };
+	const order = painterOrder([actor], [proj], always);
+	assert.deepEqual(
+		order.map((e) => e.y),
+		[150, 200],
+	);
+	assert.equal(order[0].proj, proj);
+	assert.equal(order[1].actor, actor);
+});
+
+test("painterOrder: culls out-of-view entities and skips Pos-less ones", () => {
+	const near = { Pos: { x: 0, y: 50 } };
+	const far = { Pos: { x: 0, y: 9000 } };
+	const noPos = {};
+	const inView = (p) => p.y < 1000;
+	const order = painterOrder([near, far, noPos], [], inView);
+	assert.equal(order.length, 1);
+	assert.equal(order[0].actor, near);
 });

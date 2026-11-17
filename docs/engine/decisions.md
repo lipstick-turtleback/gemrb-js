@@ -966,3 +966,25 @@ Pinned: apps/game/anim.test.js (5 pins — wrap, once-hold, single-frame, clamp,
 empty). Browser probe still PROBE OK (31 sprites, combat/death/move/dialog/spells/
 items/scrolls/AI all pass, no page errors). Totals: unit 3161/3259/0 (3259/3259
 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 930: depth-sorted painter pass — occlusion + visible projectiles
+
+**Entities draw back-to-front.** The host now merges actors and projectiles into
+one painter pass sorted by feet-row Pos.y ascending (Map.cpp:1024–1143, actor
+depth key = Pos.y), so nearer entities occlude farther ones. Previously actors
+drawed in map.actors insertion order — a farther actor spawned later painted over
+a nearer one. And **projectiles are now visible** (they were simulated but never
+drawn): an interim bright streak at the projectile Pos, interleaved by Pos.y in
+the same pass, until the projectile BAM animation pass lands.
+
+Implementation: sprites.js painterOrder(actors, projectiles, inView) — pure,
+returns the merged sorted list ({y, actor|proj}); the draw pass supplies the live
+lists + viewport cull and renders each entry (actor → animFrame cycle, projectile
+→ interim dot). The full interleaved pass also sorts ground piles / area
+animations / spell VVCs by their height keys (rendering-order.md §6) — those
+layers are still ahead.
+
+Pinned: apps/game/anim.test.js adds 3 painterOrder pins (back-to-front sort,
+projectile interleave, cull + Pos-less skip). Browser probe PROBE OK (spells now
+show their projectiles; all phases pass, no page errors). Totals: unit
+3164/3262/0 (3262/3262 with GRB_TEST_DATA).

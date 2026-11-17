@@ -25,6 +25,7 @@ import {
 	bodyPaletteFor,
 	cycleForStance,
 	drawActorFrame,
+	painterOrder,
 	resolveActorBody,
 	STANCE,
 	STANCE_ONCE,
@@ -688,22 +689,33 @@ async function boot(filesystem, label) {
 			}
 			ctx.stroke();
 		}
-		for (const actor of map.actors) {
-			if (!actor.Pos) continue;
-			if (
-				actor.Pos.x < view.x - 64 ||
-				actor.Pos.x > view.x + sw + 64 ||
-				actor.Pos.y < view.y - 64 ||
-				actor.Pos.y > view.y + sh + 64
-			)
-				continue;
-			const frame = animFrame(spriteCache.get(actor), now);
-			if (frame) {
-				drawActorFrame(ctx, frame, actor.Pos, false);
+		// Depth-sorted entity painter pass (Map.cpp:1024–1143): actors and
+		// projectiles merged by feet-row Pos.y ascending (back-to-front) so nearer
+		// entities occlude farther ones. Actor depth key = Pos.y (the feet row);
+		// projectiles draw at their Pos.y as an interim streak until the projectile
+		// BAM pass lands (they were previously invisible).
+		const inView = (p) =>
+			p.x >= view.x - 64 &&
+			p.x <= view.x + sw + 64 &&
+			p.y >= view.y - 64 &&
+			p.y <= view.y + sh + 64;
+		const entities = painterOrder(map.actors, map.projectiles, inView);
+		for (const e of entities) {
+			if (e.actor) {
+				const frame = animFrame(spriteCache.get(e.actor), now);
+				if (frame) {
+					drawActorFrame(ctx, frame, e.actor.Pos, false);
+				} else {
+					ctx.fillStyle = "#ff5050";
+					ctx.beginPath();
+					ctx.arc(e.actor.Pos.x, e.actor.Pos.y, 6, 0, Math.PI * 2);
+					ctx.fill();
+				}
 			} else {
-				ctx.fillStyle = "#ff5050";
+				const p = e.proj.Pos;
+				ctx.fillStyle = "#ffe080";
 				ctx.beginPath();
-				ctx.arc(actor.Pos.x, actor.Pos.y, 6, 0, Math.PI * 2);
+				ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
 				ctx.fill();
 			}
 		}
