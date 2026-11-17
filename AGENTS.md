@@ -14,6 +14,20 @@ with one shared engine core. GemRB (C++) is the **behavioral oracle** — we
 port behavior and structure, not code lines. The web build is the primary
 surface today; the end state is an engine portable to other hosts.
 
+**Active target — a faithful, portable GemRB mirror.** `packages/engine` mirrors
+the C++ GemRB sources **as closely as possible**: original file names, module
+structure, and method/function names (`engine/src/core/` ↔ GemRB `core/`,
+`engine/src/plugins/` ↔ GemRB `plugins/`). **No duplicated implementations and no
+scattered files** — one canonical home per GemRB module. The legacy `@grb/sim`
+behavioral port is archived (`_archive_/sim`, hints-only); its leftover decoders in
+`@grb/core` are being absorbed into the engine and the duplicates removed (see
+[`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md)).
+The **only** permitted platform-dependent code is the end-user interface layer —
+canvas drawing (video), sound emission (audio), mouse/keyboard events (input), and
+filesystem read/write — implemented by `@grb/platform-node` / `@grb/platform-web`
+against the engine's contracts, targeting the web UI for now. Everything else stays
+platform-free inside the engine.
+
 The intent is **preservation**: original game data files are platform-agnostic
 and will outlive every executable, while engine binaries rot. Reimplementing
 the engine once, portably, means these legendary games run on any platform
@@ -55,9 +69,16 @@ exists".)
    `packages/core/src/data/` (provenance noted in `docs/engine/decisions.md`).
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
-4. **`packages/core` has zero runtime dependencies** and must not import
-   `node:*` or browser APIs. Everything platform-specific is injected via the
-   `@grb/platform-node` / `@grb/platform-web` adapters.
+4. **One platform-free engine; core is being absorbed into it.** `packages/engine`
+   is the faithful GemRB mirror and must not import `node:*` or browser APIs.
+   `packages/core` is a **transitional leftover** of the archived sim port: its
+   remaining decoders/primitives are being moved into their GemRB homes in the
+   engine and the duplicates deleted (audit:
+   [`core-absorption-audit.md`](docs/engine/core-absorption-audit.md)). Do not add
+   new logic to `packages/core`; port it into the engine. The only platform-specific
+   code lives in `@grb/platform-node` / `@grb/platform-web` (canvas drawing, sound
+   emission, mouse/keyboard, filesystem read/write, time), injected into the engine
+   through its contracts.
 5. **Engine is model, host is view.** `packages/engine` never touches DOM/canvas
    and never decides presentation; hosts render engine state (`onDisplayString`
    seam, `Scriptable.overHead`, …) but never mutate it as a side effect. (The
@@ -189,6 +210,7 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 | [`docs/engine/port-status.md`](docs/engine/port-status.md)                     | **single source of truth for progress** (generated; `npm run port:report`)                                                         |
 | [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)       | strict portability layer (video/audio/input/time/fs) — swap per device                                                             |
 | [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)         | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)                                                     |
+| [`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md) | **core→engine consolidation status**: done / partial / missing / dual-ports-to-reconcile                                           |
 | [`docs/engine/README.md`](docs/engine/README.md)                               | engine doc guide — themed index to status, specs, mechanics, platform, history                                                     |
 | [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)     | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                        |
 | [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)             | player-facing BG2 rules in gameplay order, with port-coverage links                                                                |
@@ -202,7 +224,7 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 ## Repo layout
 
 ```
-packages/core            dependency-free formats/resource pipeline (KEY BIF TLK BAM MOS TIS PAL IDS 2DA WED …)
+packages/core            TRANSITIONAL leftover (sim-era decoders/primitives being absorbed into engine; do not add logic here)
 packages/engine          faithful GemRB core port (core/ + plugins/ mirror GemRB 1:1) — all live behavior
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream)
