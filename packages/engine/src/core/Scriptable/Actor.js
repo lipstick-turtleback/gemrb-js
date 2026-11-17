@@ -4826,7 +4826,6 @@ export class Actor extends Movable {
 
 	/** GetItemSlotInfo (Actor.cpp:5955–5991) — mechanical port, unverified (quick item header copy). */
 	getItemSlotInfo(item, which, header) {
-		console.warn("unverified, mechanically translated: Actor.GetItemSlotInfo");
 		let idx;
 		let headerindex;
 		if (header < 0) {
@@ -5792,7 +5791,6 @@ export class Actor extends Movable {
 
 	/** ListLevels (Actor.cpp:6506–6518) — mechanical port, unverified (IWD2 class levels). */
 	listLevels() {
-		console.warn("unverified, mechanically translated: Actor.ListLevels");
 		if (!this.third) return [];
 		const levels = [];
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -7483,7 +7481,6 @@ export class Actor extends Movable {
 
 	/** SetRunFlags (Actor.cpp:8287–8291) — mechanical port, unverified. */
 	setRunFlags(flags) {
-		console.warn("unverified, mechanically translated: Actor.SetRunFlags");
 		this.InternalFlags &= ~IF.RUNFLAGS;
 		this.InternalFlags |= flags & IF.RUNFLAGS;
 	}
@@ -7830,7 +7827,6 @@ export class Actor extends Movable {
 
 	/** Turn (Actor.cpp:5387–5453) — mechanical port, unverified (turn undead panic/destroy/control). */
 	turn(cleric, turnlevel) {
-		console.warn("unverified, mechanically translated: Actor.Turn");
 		if (!turnlevel) return;
 		// determine if we see the cleric (distance)
 		if (!this.services.canSee?.(cleric, this, true, GA.NO_DEAD)) return;
