@@ -93,3 +93,20 @@ test("GetAnimResRef: FRAGMENT anim-id decode / SixteenToFive fallback", () => {
 	assert.equal(resref(AnimCode.FRAGMENT, Stance.ATTACK, 0, 0x0100).cycle, 3, "rand stub");
 	assert.equal(resref(AnimCode.FRAGMENT, Stance.ATTACK, 4, 0).cycle, 2, "SixteenToFive[4]");
 });
+
+const six = (stance, orient) =>
+	CharAnimations.prototype.addSixSuffix.call({}, "MGOL1", stance, 0, orient);
+test("AddSixSuffix: walk g1 c=orient; attack g3; backslash g3 c=16+orient", () => {
+	assert.equal(six(Stance.WALK, 5).dest, "MGOL1g1");
+	assert.equal(six(Stance.WALK, 5).cycle, 5);
+	assert.equal(six(Stance.ATTACK, 3).cycle, 3);
+	assert.equal(six(Stance.ATTACK_BACKSLASH, 3).cycle, 19);
+});
+
+const ff = (stance, orient) =>
+	CharAnimations.prototype.addFFSuffix.call({}, "MFIE1", stance, 0, orient, 0);
+test("AddFFSuffix: SixteenToNine cycle; walk g1; backslash g3 +16", () => {
+	assert.equal(ff(Stance.WALK, 10).dest, "MFIE1g11", "g1 + part digit 1");
+	assert.equal(ff(Stance.WALK, 10).cycle, 6);
+	assert.equal(ff(Stance.ATTACK_BACKSLASH, 0).cycle, 16);
+});

@@ -701,7 +701,6 @@ export class CharAnimations {
 
 	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — mechanical port, unverified. Returns {dest, cycle}. */
 	addFFSuffix(dest, stance, cycle, orient, part) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddFFSuffix");
 		let c = SixteenToNine[orient];
 		let d = dest;
 		switch (stance) {
@@ -1274,7 +1273,6 @@ export class CharAnimations {
 
 	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — mechanical port, unverified (dragon 9-frame). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddNFSuffix");
 		const StancePrefix = [
 			"3",
 			"2",
@@ -1409,7 +1407,6 @@ export class CharAnimations {
 
 	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — mechanical port, unverified. Returns {dest, cycle}. */
 	addSixSuffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddSixSuffix");
 		let c = cycle;
 		let d = dest;
 		switch (stance) {
