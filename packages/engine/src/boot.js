@@ -51,7 +51,7 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
-import { Actor } from "./core/Scriptable/Actor.js";
+import { Actor, updateActorConfig } from "./core/Scriptable/Actor.js";
 import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { resolveSpellNumber } from "./core/Spell.js";
@@ -1488,6 +1488,16 @@ export async function bootEngine({
 		} else {
 			logger.warning("Boot", "worldmap.wmp not found; world-map travel disabled");
 		}
+		// Interface::LoadGame:2583 — UpdateActorConfig so Game-dependent config reruns.
+		updateActorConfig({
+			game,
+			gameData,
+			applySpell: actorServices.applySpell,
+			getDictionaryValue: (name, def) => (name === "Difficulty Level" ? game.difficulty : def),
+			setDictionaryValue: (name, val) => {
+				if (name === "Difficulty Level") game.difficulty = val;
+			},
+		});
 		return gam;
 	}
 

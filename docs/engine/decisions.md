@@ -1828,3 +1828,18 @@ game.services.getWorldMap was undefined and world-map travel marking failed.
 
 Remaining boot gaps vs GemRB LoadGame/EnterGame: Calendar setup, UpdateActorConfig,
 OpenAux save-dialog strings, full character generation (provisional fighter still).
+
+## 2026-11-17 — UpdateActorConfig ported (boot difficulty config)
+
+GemRB LoadGame calls UpdateActorConfig (Interface.cpp:2583 → Actor.cpp:1570–1633)
+to refresh the static CFGCache from the config dictionary. The engine had the
+seams (Actor.svc().difficultyLuckMod at RefreshEffects IE_LUCK, difficultySaveMod
+in saves, difficultyDamageMod in Damage) but they were hardcoded 0/unpopulated.
+
+Ported: `Difficulty` enum (Actor.h:101–109), static `CFGCache` (Actor.cpp:95–116),
+and `updateActorConfig` — the difficulty slider (+1), Nightmare/HOFMode → Insane,
+Story Mode → Easy + OHSMODE1/2 party spells, clamp Easy..Insane, and the difflvls.2da
+mod trio (0=damage, 2=luck, 3=save). Sound/feedback fields cached for the deferred
+audio layer. Actor.svc() now reads CFGCache; boot.loadCampaignTemplate calls
+updateActorConfig with game/gameData/applySpell + a Difficulty-Level dictionary
+bridge. Pinned by actor-config.test.js (5 tests). Gate 2201/2201.

@@ -65,6 +65,117 @@ export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
 
 // LuckyRoll flags (Actor.h:45–47).
 export const LR = Object.freeze({ CRITICAL: 1, DAMAGELUCK: 2, NEGATIVE: 4 });
+
+// Difficulty (Actor.h:101–109). The config slider starts at 0; real levels at 1.
+export const Difficulty = Object.freeze({
+	Default: 0,
+	Easy: 1,
+	Normal: 2,
+	Core: 3,
+	Hard: 4,
+	Insane: 5,
+	Nightmare: 6, // rather check against the ini var where needed
+});
+
+// ConfigCache (Actor.cpp:95–116) — the static CFGCache. The combat-relevant fields
+// (gameDifficulty + the difficulty-mod trio) drive Damage/saves/LuckyRoll; the
+// sound/feedback fields are cached for the (deferred) audio/presentation layer.
+export const CFGCache = {
+	selectionSndFreq: 0,
+	commandSndFreq: 0,
+	boredTimeout: 3000,
+	footstepSnds: 1,
+	warCries: 1,
+	critHitShake: 1,
+	preferSneakAttack: 0,
+	gameDifficulty: Difficulty.Core,
+	noExtraDifficultyDmg: 0,
+	storyMode: 0,
+	difficultyLuckMod: 0,
+	difficultyDamageMod: 0,
+	difficultySaveMod: 0,
+	translucentShadows: 0,
+};
+
+/**
+ * UpdateActorConfig (Actor.cpp:1570–1633) — refresh CFGCache from the config
+ * dictionary; called from LoadGame (Interface.cpp:2583) and whenever a relevant
+ * GUI variable changes. Sound/feedback fields are cached but only consumed by the
+ * deferred audio layer; the difficulty trio feeds the combat pipeline.
+ * @param {object} [services]
+ * @param {(name: string, def?: number) => number} [services.getDictionaryValue]
+ * @param {(name: string, value: number) => void} [services.setDictionaryValue]
+ * @param {object|null} [services.game] Game (hofMode/getPartySize/getPC)
+ * @param {object|null} [services.gameData] GameData (getDifficultyMod)
+ * @param {(ref: string, target: object, owner: object, level: number) => void} [services.applySpell]
+ * @param {(level: number) => void} [services.setFeedbackLevel]
+ */
+export function updateActorConfig(services = {}) {
+	const {
+		getDictionaryValue = (_n, d) => d,
+		setDictionaryValue = () => {},
+		game = null,
+		gameData = null,
+		applySpell = null,
+		setFeedbackLevel = null,
+	} = services;
+	const get = (name, def) => getDictionaryValue(name, def) ?? def;
+	const FT_ACTIONS = 4; // Interface.h:246
+	const FT_SELECTION = 16; // Interface.h:248
+
+	CFGCache.critHitShake = get("Critical Hit Screen Shake", 1);
+	const effectTextLevel = get("Effect Text Level", 0);
+	setFeedbackLevel?.(effectTextLevel);
+	CFGCache.selectionSndFreq = get("Selection Sounds Frequency", 0);
+	CFGCache.commandSndFreq = get("Command Sounds Frequency", 0);
+	// only pst has the whole gamut for these two options
+	if (!(effectTextLevel & FT_SELECTION)) CFGCache.selectionSndFreq = 0;
+	if (!(effectTextLevel & FT_ACTIONS)) CFGCache.commandSndFreq = 0;
+	CFGCache.boredTimeout = get("Bored Timeout", 3000);
+	CFGCache.footstepSnds = get("Footsteps", 1);
+	CFGCache.warCries = get("Attack Sounds", 1);
+	CFGCache.preferSneakAttack = get("3E Thief Sneak Attack", 0);
+
+	// Handle Game Difficulty and Nightmare Mode
+	const nightMare = get("Nightmare Mode", 0);
+	if (nightMare || (game && game.hofMode)) {
+		CFGCache.gameDifficulty = Difficulty.Insane;
+		if (game) game.hofMode = true;
+		setDictionaryValue("Difficulty Level", Difficulty.Hard); // also for GUIOPT
+	} else {
+		const diff = get("Difficulty Level", 0);
+		CFGCache.gameDifficulty = diff + 1; // slider starts at 0, real levels at 1
+	}
+	const newMode = get("Story Mode", 0);
+	if (newMode !== CFGCache.storyMode) {
+		if (newMode) {
+			CFGCache.gameDifficulty = Difficulty.Easy;
+			setDictionaryValue("Difficulty Level", Difficulty.Default);
+			// add all the immunities and bonuses to party
+			for (let i = 0; game && i < game.getPartySize(false); i++) {
+				const pc = game.getPC(i, false);
+				applySpell?.("OHSMODE1", pc, pc, 0);
+			}
+		} else {
+			// or remove them; they target OHSMODE1, so this is idempotent
+			for (let i = 0; game && i < game.getPartySize(false); i++) {
+				const pc = game.getPC(i, false);
+				applySpell?.("OHSMODE2", pc, pc, 0);
+			}
+		}
+		CFGCache.storyMode = newMode;
+	}
+	CFGCache.gameDifficulty = Math.min(
+		Math.max(CFGCache.gameDifficulty, Difficulty.Easy),
+		Difficulty.Insane,
+	);
+	// cache hot path mods (difflvls.2da: 0=damage, 2=luck, 3=save)
+	CFGCache.difficultyLuckMod = gameData?.getDifficultyMod(2, CFGCache.gameDifficulty) ?? 0;
+	CFGCache.difficultyDamageMod = gameData?.getDifficultyMod(0, CFGCache.gameDifficulty) ?? 0;
+	CFGCache.difficultySaveMod = gameData?.getDifficultyMod(3, CFGCache.gameDifficulty) ?? 0;
+	CFGCache.noExtraDifficultyDmg = get("Suppress Extra Difficulty Damage", 0);
+	CFGCache.translucentShadows = get("Translucent Shadows", 0);
+}
 const defaultScheduleTime = bg2TimeStruct();
 
 // mcwasflags and levelslotsbg (Actor.cpp:127–144). The last BG slot is
@@ -1937,8 +2048,10 @@ export class Actor extends Movable {
 			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
 			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>
 			resolveEffect: () => -1,
-			difficultyDamageMod: 0, // CFGCache.difficultyDamageMod
-			noExtraDifficultyDmg: false, // CFGCache.noExtraDifficultyDmg
+			difficultyDamageMod: CFGCache.difficultyDamageMod, // CFGCache (UpdateActorConfig)
+			difficultySaveMod: CFGCache.difficultySaveMod,
+			difficultyLuckMod: CFGCache.difficultyLuckMod,
+			noExtraDifficultyDmg: !!CFGCache.noExtraDifficultyDmg,
 			damageModActor: () => null, // core->GetGame()->GetActorByGlobalID(damageMod)
 			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
 			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
