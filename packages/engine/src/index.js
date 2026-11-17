@@ -779,6 +779,7 @@ export {
 	splitResourceId,
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
+export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
 export {
 	parseTlk,
 	TLK_FLAG_PRESENT,

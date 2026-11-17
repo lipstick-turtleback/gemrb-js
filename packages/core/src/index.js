@@ -24,7 +24,6 @@ export { palettesFromImageRows, setupPaperdollPalette } from "./formats/paperdol
 export { encodePng } from "./formats/png.js";
 export { decodePvrz, getBlockPixelMask, PVRZFormat, parsePvrz } from "./formats/pvrz.js";
 export { decodeRLEData, findRLEPos } from "./formats/rle.js";
-export { parseSav, serializeSav } from "./formats/sav.js";
 export {
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,

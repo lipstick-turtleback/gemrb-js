@@ -378,15 +378,6 @@
 			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept",
 			"portPercent": 100
 		},
-		"plugins/SAVImporter/SAVImporter.cpp": {
-			"loc": 129,
-			"functions": 4,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/sav.js",
-			"portPercent": 100
-		},
 		"plugins/SAVImporter/SAVImporter.h": {
 			"loc": 26,
 			"functions": 0,

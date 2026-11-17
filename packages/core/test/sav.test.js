@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
-import { BinaryFormatError, parseSav, serializeSav, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
 import { nodeCompression } from "@grb/platform-node/compression";
+import { parseSav, serializeSav } from "../../engine/src/plugins/SAVImporter/SAVImporter.js";
 
 const source = (bytes) => ({ name: "synthetic.sav", bytes });
 

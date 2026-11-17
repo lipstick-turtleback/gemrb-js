@@ -4144,6 +4144,19 @@
 			"notes": " r920: the engine ProjectileMgr contract now exists (packages/engine/src/plugins/PROImporter/PROImporter.js) delegating to the core parsePro decode; boot wires it into ProjectileServer.makeProjectileMgr. Pinned by boot-combat.test.js (synthetic offsets + real ARROW/ARROWEX).",
 			"portPercent": 100
 		},
+		"plugins/SAVImporter/SAVImporter.cpp": {
+			"loc": 129,
+			"functions": 4,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
+			"tests": [
+				"packages/core/test/sav.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from @grb/core formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally.",
+			"portPercent": 100
+		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
 			"loc": 68,
 			"functions": 4,

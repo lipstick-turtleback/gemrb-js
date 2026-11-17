@@ -1748,3 +1748,11 @@ tests, and the dialog harness re-pointed; engine barrel exports the flags. No
 import cycle (`Dialog.js` imports only RNG, unlike the ARE/Map case). Gate green
 (2203/2203 demo). Core now holds the rendering/image/audio formats + primitives +
 `composeAreaView`.
+
+### SAV absorbed into engine SAVImporter
+
+`parseSav`/`serializeSav` moved from `core/formats/sav.js` (deleted) into
+`engine/plugins/SAVImporter/SAVImporter.js`, mirroring `SAVImporter.cpp`. Like
+INI/WMP, SAV has zero active engine consumers (the `SaveGame` wiring comes later);
+only `sav.test` re-pointed. Core primitives imported transitionally. Gate green
+(2203/2203 demo).
