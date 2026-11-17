@@ -729,3 +729,12 @@ the polygon and re-blits the baked floor region, covering actors behind (north) 
 actors in front (south) draw over it — the painter-sort approximation of GemRB's wall
 stencils (Map.cpp:983–985, rendering-order.md). Browser-verified AR0602 (no regression,
 walls occlude correctly). Completes the WED geometry commit's visible half. Gate 2282/2282.
+
+## 2026-11-18 — Map wall-geometry queries (BehindWall/WallsIntersectingRegion/GetNextPile)
+
+Added AreaMap.setWallGeometry(wed): builds the polygon table (wallPolygonFromRecord,
+sparse by index) + resolves readWallGroups buckets to WallPolygon objects;
+wallsIntersectingRegion lazy-loads it and uses WF_DISABLED=0x80 (was &1). BehindWall
+delegates. Host calls map.setWallGeometry(area.wed) alongside the painter walls.
+GetNextPile iterates pile containers only. Cleared warns; pinned (real-disc AR0602 +
+synthetic pile). Gate 2291/2291.

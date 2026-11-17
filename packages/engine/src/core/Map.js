@@ -13,6 +13,11 @@ import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
+import {
+	readPolygon,
+	readWallGroups,
+	wallPolygonFromRecord,
+} from "./../plugins/WEDImporter/WEDImporter.js";
 import { AreaAnimationFlags } from "./AreaAnimation.js";
 import { Bitmap } from "./Bitmap.js";
 import {
@@ -1380,9 +1385,22 @@ export class AreaMap extends Scriptable {
 		return goal;
 	}
 
-	/** BehindWall (Map.cpp:2389–2393) — mechanical port, unverified. */
+	/** Load the WED wall geometry (polygon table + spatial groups) for occlusion
+	 * queries (BehindWall / WallsIntersectingRegion). Groups resolve to WallPolygon
+	 * objects by polygon index (ReadWallPolygons / GetWallGroups). */
+	setWallGeometry(wed) {
+		this.wed = wed;
+		const count = wed?.secondary?.wallPolygonsCount ?? 0;
+		const polys = new Array(count).fill(null);
+		for (let i = 0; i < count; i++) polys[i] = wallPolygonFromRecord(readPolygon(wed, i));
+		this.wallPolygons = polys;
+		this.wallGroups = readWallGroups(wed).map((bucket) =>
+			bucket.map((i) => polys[i]).filter(Boolean),
+		);
+	}
+
+	/** BehindWall (Map.cpp:2389–2393) — is the point occluded by a wall covering r. */
 	behindWall(pos, r) {
-		console.warn("unverified, mechanically translated: Map.BehindWall");
 		const polys = this.wallsIntersectingRegion(r, false, pos);
 		return Boolean(polys.first?.length);
 	}
@@ -1613,7 +1631,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetNextPile (Map.cpp:777–788) — mechanical port, unverified. Returns {pile, index} (size_t& out-param). */
 	getNextPile(index) {
-		console.warn("unverified, mechanically translated: Map.GetNextPile");
 		const containers = this.tileMap?.getContainers?.() ?? [];
 		let i = index;
 		let c = containers[i++];
@@ -2206,7 +2223,7 @@ export class AreaMap extends Scriptable {
 
 	/** WallsIntersectingRegion (Map.cpp:1238–1288) — mechanical port, unverified (wall groups). */
 	wallsIntersectingRegion(r, includeDisabled, loc) {
-		console.warn("unverified, mechanically translated: Map.WallsIntersectingRegion");
+		if (!this.wallGroups && this.wed) this.setWallGeometry(this.wed);
 		// WallGroups: collections of wall polygons intersecting a 640x480 region
 		const groupHeight = 480;
 		const groupWidth = 640;
@@ -2233,7 +2250,7 @@ export class AreaMap extends Scriptable {
 			for (let x = xmin; x < xmax; x++) {
 				const group = this.wallGroups?.[y * pitch + x] ?? [];
 				for (const wp of group) {
-					if (wp.wallFlag & 1 /* WF_DISABLED */ && !includeDisabled) continue;
+					if (wp.wallFlag & 0x80 /* WF_DISABLED */ && !includeDisabled) continue;
 					if (!rr.intersectsRegion?.(wp.BBox)) continue;
 					if (!loc || wp.pointBehind?.(loc)) infront.push(wp);
 					else behind.push(wp);

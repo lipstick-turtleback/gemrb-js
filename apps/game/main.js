@@ -1238,6 +1238,7 @@ async function boot(filesystem, label) {
 		if (wallAreaObj !== area) {
 			wallAreaObj = area;
 			wallPolys = buildWallPolygons(area.wed);
+			map.setWallGeometry?.(area.wed);
 		}
 		const entities = painterOrder(
 			map.actors,

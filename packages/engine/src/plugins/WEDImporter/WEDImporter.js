@@ -356,25 +356,31 @@ export function readWallGroups(wed) {
  * @param {Wed} wed
  * @returns {WallPolygon[]}
  */
+/** Build one WallPolygon from a readPolygon record (null for degenerate slots). */
+export function wallPolygonFromRecord(p) {
+	if (!p || p.points.length < 3) return null; // null slot / degenerate hover polygon
+	let wp;
+	try {
+		// bounds computed from the vertices (the WED rect is a hover-inclusive
+		// envelope, not the polygon bbox)
+		wp = new WallPolygon(p.points.map((pt) => new Point(pt.x, pt.y)));
+	} catch {
+		return null; // zero-area bounds are not occluders
+	}
+	wp.wallFlag = p.flags;
+	if (p.base0 && p.base1) {
+		wp.setBaseline(new Point(p.base0.x, p.base0.y), new Point(p.base1.x, p.base1.y));
+	}
+	return wp;
+}
+
+/** Dense list of the area's occluding WallPolygons (host painter pass). */
 export function buildWallPolygons(wed) {
 	const out = [];
 	const count = wed.secondary?.wallPolygonsCount ?? 0;
 	for (let i = 0; i < count; i++) {
-		const p = readPolygon(wed, i);
-		if (!p || p.points.length < 3) continue; // null slot / degenerate hover polygon
-		let wp;
-		try {
-			// bounds computed from the vertices (the WED rect is a hover-inclusive
-			// envelope, not the polygon bbox)
-			wp = new WallPolygon(p.points.map((pt) => new Point(pt.x, pt.y)));
-		} catch {
-			continue; // zero-area bounds are not occluders
-		}
-		wp.wallFlag = p.flags;
-		if (p.base0 && p.base1) {
-			wp.setBaseline(new Point(p.base0.x, p.base0.y), new Point(p.base1.x, p.base1.y));
-		}
-		out.push(wp);
+		const wp = wallPolygonFromRecord(readPolygon(wed, i));
+		if (wp) out.push(wp);
 	}
 	return out;
 }
