@@ -4,7 +4,13 @@
 // CharAnimations.cpp:1030–1056). The frame timing is the interim ANIM_FRAME_MS.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANIM_FRAME_MS, animFrame, painterOrder, projectileFrame } from "./sprites.js";
+import {
+	ANIM_FRAME_MS,
+	animFrame,
+	listAreaRefs,
+	painterOrder,
+	projectileFrame,
+} from "./sprites.js";
 
 const cycle = (n, once = false) => ({
 	frames: Array.from({ length: n }, (_, i) => ({ image: i, x: 0, y: 0 })),
@@ -96,6 +102,13 @@ test("painterOrder: culls out-of-view entities and skips Pos-less ones", () => {
 	const order = painterOrder([near, far, noPos], [], inView);
 	assert.equal(order.length, 1);
 	assert.equal(order[0].actor, near);
+});
+
+test("listAreaRefs: filters KEY keys to the ARE type, sorted", () => {
+	const keys = ["AR0602:1010", "SW1H01:1005", "AR0601:1010", "AR0700:1010", "SPWI112:1008"];
+	assert.deepEqual(listAreaRefs(keys, 1010), ["AR0601", "AR0602", "AR0700"]);
+	assert.deepEqual(listAreaRefs([], 1010), []);
+	assert.deepEqual(listAreaRefs(["AR0602:1010"], 9999), [], "wrong type excluded");
 });
 
 const projCache = (cycles) => ({ cycles, born: 1000 });

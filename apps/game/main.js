@@ -34,6 +34,7 @@ import {
 	bodyPaletteFor,
 	cycleForStance,
 	drawActorFrame,
+	listAreaRefs,
 	painterOrder,
 	projectileFrame,
 	resolveActorBody,
@@ -389,6 +390,25 @@ async function boot(filesystem, label) {
 	const map = eng.game.getMap(areaName, true);
 	if (!map) throw new Error(`area ${areaName} not found`);
 	map.initActors();
+
+	// Zone loader: every ARE in the game key, selectable. Choosing one reloads with
+	// ?area=<ref> (the host's existing area override) — a clean re-boot of that zone.
+	// The game source survives the reload: ?game= stays in the query; a picked folder
+	// is recovered from IndexedDB (see saveHandle/loadHandle below).
+	const areasEl = document.getElementById("areas");
+	const areaRefs = listAreaRefs(eng.key.resources.keys(), TYPE_BY_EXT.are);
+	areasEl.replaceChildren(
+		...areaRefs.map((ref) =>
+			Object.assign(document.createElement("option"), { value: ref, textContent: ref }),
+		),
+	);
+	areasEl.value = areaName;
+	areasEl.disabled = false;
+	areasEl.onchange = () => {
+		const url = new URL(location.href);
+		url.searchParams.set("area", areasEl.value);
+		location.assign(url.toString());
+	};
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
 	// them so the sync getName seam resolves (combat log, dialog panel, tooltips).
 	await Promise.all(
@@ -1150,13 +1170,46 @@ async function boot(filesystem, label) {
 	requestAnimationFrame(frame);
 }
 
+// Persist a picked game-folder handle across reloads (the zone dropdown reloads the
+// page with ?area=). File System Access handles are structured-cloneable into IDB;
+// read permission is re-requested on recovery (a user gesture may be needed).
+const IDB_NAME = "grb-js";
+const IDB_STORE = "handles";
+function openHandleDb() {
+	return new Promise((resolve, reject) => {
+		const req = indexedDB.open(IDB_NAME, 1);
+		req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+async function saveHandle(handle) {
+	const db = await openHandleDb();
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(IDB_STORE, "readwrite");
+		tx.objectStore(IDB_STORE).put(handle, "gameDir");
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+	});
+}
+async function loadHandle() {
+	const db = await openHandleDb();
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(IDB_STORE, "readonly");
+		const q = tx.objectStore(IDB_STORE).get("gameDir");
+		q.onsuccess = () => resolve(q.result ?? null);
+		q.onerror = () => reject(q.error);
+	});
+}
+
 document.getElementById("pick").addEventListener("click", async () => {
 	if (!("showDirectoryPicker" in window)) {
 		setStatus("File System Access unavailable — use ?game=<url>");
 		return;
 	}
 	try {
-		const dir = await window.showDirectoryPicker();
+		const dir = await window.showDirectoryPicker({ mode: "read" });
+		await saveHandle(dir).catch(() => {}); // best-effort persistence
 		await boot(new WebFilesystem(dir), dir.name);
 	} catch (err) {
 		if (err?.name !== "AbortError") setStatus(`boot failed: ${err.message}`);
@@ -1168,6 +1221,19 @@ if (gameUrl) {
 	boot(new HttpFilesystem(gameUrl), gameUrl).catch((err) =>
 		setStatus(`boot failed: ${err.message}`),
 	);
+} else if ("indexedDB" in window) {
+	// No ?game= — recover a previously picked folder so the zone dropdown's reload
+	// keeps working in picked-folder mode. Permission may need a fresh user gesture.
+	loadHandle()
+		.then(async (handle) => {
+			if (!handle) return;
+			let perm = await handle.queryPermission({ mode: "read" });
+			if (perm !== "granted")
+				perm = await handle.requestPermission({ mode: "read" }).catch(() => "denied");
+			if (perm === "granted") await boot(new WebFilesystem(handle), handle.name);
+			else setStatus("picked folder needs re-opening (permission) — use Open game folder…");
+		})
+		.catch(() => {});
 }
 
 // Dev live-reload: scripts/server.mjs pushes an SSE "change" after each esbuild rebuild.

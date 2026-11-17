@@ -271,6 +271,21 @@ export function animFrame(cache, now) {
 }
 
 /**
+ * List the game's area resrefs from KEY resource keys ("NAME:TYPE" strings),
+ * filtered to the ARE resource type and sorted. Drives the zone-loader dropdown.
+ * @param {Iterable<string|number>} resourceKeys
+ * @param {number} areType
+ * @returns {string[]}
+ */
+export function listAreaRefs(resourceKeys, areType) {
+	return [...resourceKeys]
+		.map(String)
+		.filter((k) => k.endsWith(`:${areType}`))
+		.map((k) => k.split(":")[0])
+		.sort();
+}
+
+/**
  * Pick a projectile BAM frame for time `now` (ms). `cache` = { cycles:
  * [[{image,x,y}]], born }. The cycle is chosen by orientation modulo the cycle
  * count (single-cycle BAMs → cycle 0; 16-cycle → the orientation cycle; other

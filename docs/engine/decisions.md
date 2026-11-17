@@ -1107,3 +1107,30 @@ PC inventory.addItem (real CREItem instances).
 Pinned: boot-loot.test.js (2 — sanitizeItem MOVABLE flag; death drops sword + 25 gold
 into a pile, actor gold zeroed). Browser probe adds a loot phase (kill a loaded
 mephit, click its pile, take-all → sword in party). Totals: unit 3169/3271/0 (3271/3271 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 935: zone loader — a dropdown to load any game area
+
+**Any game zone is loadable from a dropdown.** The host toolbar gains a `#areas`
+<select> listing every ARE in the game key (358 in the BG2 demo); choosing one
+reloads into that zone via the host's existing `?area=` override. Previously the
+host booted only START_AREA (AR0602) or a manual `?area=` debug param.
+
+Implementation (apps/game):
+
+- listAreaRefs(resourceKeys, areType) (sprites.js, pure, pinned) filters the KEY
+  resource keys ("NAME:TYPE") to the ARE type (TYPE_BY_EXT.are = 1010) and sorts.
+  boot() populates #areas after the map loads, selects the current area, and wires
+  onchange → location.assign with ?area=<ref> (preserving the rest of the query).
+- **Reload, not in-place re-boot**: boot() registers per-boot DOM listeners + a
+  requestAnimationFrame loop, so re-entering it would duplicate them. A page reload
+  is a clean re-boot of the chosen zone. The game source survives the reload:
+  ?game= stays in the query; a **picked folder** is persisted to IndexedDB
+  (FileSystemDirectoryHandle is structured-cloneable) and recovered on load with a
+  read-permission re-request (best-effort — may need a fresh user gesture).
+
+This is a host convenience for exploring the ported engine across areas, not a
+faithful GUI control (the real game uses the world map / area transitions); it
+rides the interim DOM harness. Pinned: anim.test.js listAreaRefs pin;
+scripts/probe-areas.mjs (dropdown enumerates 358 areas, reflects the loaded area,
+selecting AR0601 reloads into it with 12 actors, no page errors). Totals: unit
+3170/3272/0 (3272/3272 with GRB_TEST_DATA).

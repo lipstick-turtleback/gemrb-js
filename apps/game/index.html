@@ -13,6 +13,9 @@
 			header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #181820; border-bottom: 1px solid #2a2a34; }
 			header h1 { font-size: 15px; margin: 0; font-weight: 600; }
 			button { background: #2c2c3a; color: #e8e8f0; border: 1px solid #3a3a4a; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+			.areapick { font-size: 12px; color: #a8a8b8; display: flex; align-items: center; gap: 6px; }
+			#areas { background: #2c2c3a; color: #e8e8f0; border: 1px solid #3a3a4a; border-radius: 6px; padding: 5px 8px; font-size: 12px; max-width: 160px; }
+			#areas:disabled { opacity: 0.5; }
 			button:hover { background: #34344a; }
 			#status { margin-left: auto; color: #9a9ab0; font-size: 13px; white-space: pre; }
 			#stage { position: relative; overflow: hidden; height: calc(100vh - 49px); }
@@ -43,6 +46,7 @@
 		<header>
 			<h1>GemRB.js</h1>
 			<button id="pick" type="button">Open game folder…</button>
+			<label class="areapick">Zone <select id="areas" title="Load any game area" disabled><option>—</option></select></label>
 			<span id="status">idle</span>
 		</header>
 		<div id="stage">

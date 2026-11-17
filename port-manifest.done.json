@@ -4453,6 +4453,17 @@
 			],
 			"notes": "r934 kill→loot loop: DropItemAtLocation resref overload (drop all + gold), GetPile→map.AddContainer, boot TileMap registry, sanitizeItem svc wiring (MOVABLE flag fixes spurious UNDROPPABLE). Host registerPiles + gold-diamond markers + click-to-loot via engine Container inventory; emptied heaps pruned. 2 loot pins + GetPile pin updated + probe loot phase (kill, click pile, take-all).",
 			"round": 934
+		},
+		{
+			"source": "host convenience (not a GemRB GUI control) — KEY resource enumeration + ?area= override",
+			"target": "apps/game/index.html (#areas) + main.js (dropdown + IndexedDB handle persistence) + sprites.js (listAreaRefs)",
+			"status": "verified",
+			"tests": [
+				"apps/game/anim.test.js",
+				"scripts/probe-areas.mjs"
+			],
+			"notes": "r935 zone loader: #areas dropdown lists every ARE (listAreaRefs filters KEY keys by TYPE_BY_EXT.are=1010); onchange reloads with ?area= (clean re-boot, avoids duplicating per-boot listeners/RAF loop). Picked-folder handle persisted to IndexedDB + recovered with read-permission re-request. listAreaRefs pin + probe-areas.mjs (358 areas, AR0601 reload).",
+			"round": 935
 		}
 	]
 }
