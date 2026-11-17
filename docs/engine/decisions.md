@@ -683,3 +683,10 @@ GetQuickSlot (magic-slot override, no-PCStats fallback) and SetEquippedQuickSlot
 (equip quickslot weapon/header, fist-slot fallback) match GemRB Actor.cpp:9352–9401.
 Cleared the GetQuickSlot stale warn; pinned with quickslot.test.js (magic override +
 equip). Boot-plan item 1 (quickslots) engine side verified. Gate 2239/2239.
+
+## 2026-11-17 — shield/offhand + ranged equip laws verified
+
+CanUseShieldSlot (two-handed/not-offhand → TwohandedUsed, ranged → NoRangedOffhand,
+empty → count) and CanEquipRanged (cursed → fist/false, best ranged damage) match GemRB
+Inventory.cpp:2002–2015/1754–1788. Cleared stale warns; pinned with
+inventory-shield.test.js. Gate 2241/2241.

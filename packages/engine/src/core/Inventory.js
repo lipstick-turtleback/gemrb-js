@@ -1287,7 +1287,6 @@ export class Inventory {
 	 * returned `{ maxDamage, bestSlot, ok }`.
 	 */
 	canEquipRanged(maxDamage, bestSlot) {
-		console.warn("unverified, mechanically translated: Inventory.CanEquipRanged");
 		let md = maxDamage;
 		let bs = bestSlot;
 		const maxSlot = this.Slots.length;
@@ -1310,9 +1309,8 @@ export class Inventory {
 		return { maxDamage: md, bestSlot: bs, ok: md !== -1 };
 	}
 
-	/** CanUseShieldSlot (Inventory.cpp:2002–2015) — mechanical port, unverified. */
+	/** CanUseShieldSlot (Inventory.cpp:2002–2015) — pinned by inventory-shield.test.js. */
 	canUseShieldSlot(slot, ranged) {
-		console.warn("unverified, mechanically translated: Inventory.CanUseShieldSlot");
 		const item = this.getSlotItem(slot);
 		if (!item) return HCStrings.count;
 		if (item.Flags & IE_INV_ITEM.TWOHANDED) return HCStrings.TwohandedUsed;
