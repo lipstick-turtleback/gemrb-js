@@ -1181,6 +1181,14 @@
 	},
 	"pending": [
 		{
+			"id": "core-mirror-gemrb",
+			"priority": "P1",
+			"title": "Recreate @grb/core to mirror GemRB (full fidelity)",
+			"detail": "Phase 2 (owner-approved). Step 1 done: @grb/sim archived to _archive_/sim. Remaining: fold each format's byte-decode into @grb/engine/plugins/*Importer/ on the faithful core/Streams/DataStream.js (GemRB single-file importers); retire core's invented BinaryReader/RgbaCanvas/composeAreaView + duplicated logging/avatars; shrink @grb/core to shared GemRB-core primitives (or absorb); re-map the 114 legacy sim ledger entries to engine incrementally; update AGENTS.md rule 4 + full-port-plan conventions. Keep the gate green at each step.",
+			"cites": ["AREImporter.cpp", "DataStream.cpp", "CharAnimations.cpp"],
+			"source": "docs/engine/decisions.md"
+		},
+		{
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",

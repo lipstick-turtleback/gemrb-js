@@ -1396,3 +1396,30 @@ update AGENTS.md rule 4 + the port plan, which currently sanction the split.
 Sequenced **after** the first-region travel increment (owner choice). 139 files
 import `@grb/core` (59 engine, 54 sim, 9 host, 16 core, 1 cli); archiving sim
 first removes 54 of them.
+
+## 2026-11-17 — archived the legacy @grb/sim (Phase 2 step 1)
+
+Owner approved the full-fidelity restructure, starting by archiving the
+superseded sim. `packages/sim` moved to `_archive_/sim` (the established
+local-only hints convention — gitignored, not built/linted/tested, like the old
+web-ui/e2e). It is removed from the workspaces (`packages/*` glob), the
+`npm test` gate, and `package-lock.json` (`npm install` regenerated; no other
+package depended on `@grb/sim`). The engine/host import graph was already clean
+of sim, so the gate stays green: unit 2134/2203 (2203/2203 with
+`GRB_TEST_DATA`), down from 3338 only because the legacy sim tests left the gate
+— their behavioral pins are re-homed to `@grb/engine` incrementally as decode
+folds into the engine plugins (owner choice: re-map, not rewrite history).
+
+`scripts/port-status.mjs` no longer imports `@grb/sim` for the opcode census
+(the faithful engine is the single live layer); the report notes the archived
+sim entries as historical. The hygiene check skips archived `packages/sim/`
+targets (114 entries) so they read as legacy hints, not broken links. AGENTS.md
+rule 5 is now "Engine is model, host is view"; workspaces + repo layout updated.
+The 8 remaining hygiene warnings are pre-existing `apps/web/`+`e2e/` targets
+from the round-913 web-ui archive, unrelated to this change.
+
+Next (Phase 2): fold each format's decode into `@grb/engine/plugins/*Importer/`
+on the faithful `core/Streams/DataStream.js` (mirroring GemRB's single-file
+importers), retire core's invented `BinaryReader`/`RgbaCanvas`/`composeAreaView`
+and duplicated `logging`/`avatars`, shrink `@grb/core` to shared GemRB-core
+primitives, and update rule 4 + the port-plan conventions accordingly.

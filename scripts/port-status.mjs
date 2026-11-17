@@ -117,11 +117,11 @@ const WAVE_NAMES = {
 };
 
 // ---------------------------------------------------------------------------
-// Live opcode census — TWO layers:
-//   1. @grb/engine: the faithful 1:1 FXOpcodes port (the roadmap target). Counted
-//      by binding buildFxOpcodes() against the real bg2 effects.ids and tallying
-//      how many of the 324 opcodes resolve to a handler.
-//   2. @grb/sim: the legacy behavioral sim (the working reference being replaced).
+// Live opcode census — @grb/engine: the faithful 1:1 FXOpcodes port (the single
+// live behavioral layer). Counted by binding buildFxOpcodes() against the real
+// bg2 effects.ids and tallying how many of the 324 opcodes resolve to a handler.
+// @grb/sim is archived to _archive_/sim (hints-only, owner directive); its
+// behavioral ledger entries are re-mapped to engine incrementally.
 // ---------------------------------------------------------------------------
 
 // Parse bg2 effects.ids → { opcode: name } + the total count.
@@ -154,24 +154,24 @@ try {
 	engineLine = `engine opcode census unavailable: ${e.message}`;
 }
 
-let simLine = "sim opcode census unavailable";
-try {
-	const { ensureFxqueue, Scriptable } = await import("@grb/sim");
-	const handlers = ensureFxqueue(new Scriptable({ scriptName: "STATUS" })).handlers;
-	const registered = Object.keys(handlers).length;
-	simLine = idsTotal
-		? `**${registered} / ${idsTotal}** BG2 opcodes in the legacy behavioral sim (${pct(registered, idsTotal)}%) — the working reference being replaced by @grb/engine (strangler pattern, roadmap §2).`
-		: `**${registered}** opcodes in the legacy behavioral sim.`;
-} catch (e) {
-	simLine = `sim opcode census unavailable: ${e.message}`;
-}
+// @grb/sim is archived (hints-only); no live census. The faithful engine above
+// is the single behavioral layer now.
+const simLine =
+	"archived to `_archive_/sim` (hints-only) — superseded by the faithful `@grb/engine` port; its behavioral ledger entries are re-mapped to engine incrementally.";
 
 // ---------------------------------------------------------------------------
 // Hygiene: curated entries pointing at missing files
 // ---------------------------------------------------------------------------
 
 const broken = [];
+let archivedSimEntries = 0;
 for (const e of entries) {
+	// Legacy @grb/sim entries are archived hints (_archive_/sim), re-mapped to
+	// engine incrementally (owner directive) — not "broken", just historical.
+	if (/(?:packages\/sim\/|_archive_\/sim\/)/.test(`${e.target} ${(e.tests ?? []).join(" ")}`)) {
+		archivedSimEntries++;
+		continue;
+	}
 	for (const t of [e.target, ...(e.tests ?? [])]) {
 		if (!t) continue;
 		// targets/tests may join several paths with " + " and carry annotations;
@@ -262,14 +262,12 @@ L.push(
 L.push(``);
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
-L.push(`Two layers coexist during the strangler-pattern port (roadmap §2):`);
+L.push(`The faithful engine is the single live behavioral layer (roadmap §2):`);
 L.push(``);
 L.push(`- **Faithful engine** (\`@grb/engine\`, the 1:1 target): ${engineLine}`);
-L.push(`- **Legacy behavioral sim** (\`@grb/sim\`, the working reference): ${simLine}`);
+L.push(`- **Legacy behavioral sim** (\`@grb/sim\`, archived hints-only): ${simLine}`);
 L.push(``);
-L.push(
-	`Unregistered opcodes stay queued inert in both — upstream ABORT parity (EffectQueue.cpp:1228).`,
-);
+L.push(`Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).`);
 L.push(``);
 L.push(`## Waves (default queue; rounds may pull files forward when a behavior demands it)`);
 L.push(``);
@@ -326,6 +324,12 @@ L.push(
 		)}. These record the behavioral port milestones (rounds 1–${meta.round ?? "?"}); the mechanical ledger above records structural completeness. Full list: the \`entries\` arrays across the split ledger files (see \`scripts/manifest-io.mjs\`).`,
 );
 L.push(``);
+if (archivedSimEntries) {
+	L.push(
+		`> ${archivedSimEntries} legacy \`@grb/sim\` entries are archived hints (\`_archive_/sim\`), re-mapped to \`@grb/engine\` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.`,
+	);
+	L.push(``);
+}
 if (broken.length) {
 	L.push(`### Hygiene warnings`);
 	L.push(``);

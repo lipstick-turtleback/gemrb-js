@@ -58,9 +58,11 @@ exists".)
 4. **`packages/core` has zero runtime dependencies** and must not import
    `node:*` or browser APIs. Everything platform-specific is injected via the
    `@grb/platform-node` / `@grb/platform-web` adapters.
-5. **Sim is model, host is view.** `packages/sim` never touches DOM/canvas and
-   never decides presentation; hosts render engine state (`onDisplayString`
-   seam, `Scriptable.overHead`, …) but never mutate it as a side effect.
+5. **Engine is model, host is view.** `packages/engine` never touches DOM/canvas
+   and never decides presentation; hosts render engine state (`onDisplayString`
+   seam, `Scriptable.overHead`, …) but never mutate it as a side effect. (The
+   legacy `packages/sim` is archived to `_archive_/sim` as hints-only — owner
+   directive; all live behavior is the GemRB port in `packages/engine`.)
 6. **Host DOM ids are the host's own API.** The old web-UI/e2e id contract
    (`#pick #areas #ents #walk …`) was archived with `apps/web` + `e2e` into
    `_archive_/` (owner directive, round 913). The active host is `apps/game`
@@ -166,9 +168,10 @@ therefore the _interim_, not the final look. See [`boot-plan.md`](docs/engine/bo
   live-reloads; `GRB_DEV_GAME=<root>` mounts game data read-only at `/game`).
 - E2E: archived with the old web UI (`_archive_/e2e`, `_archive_/playwright.config.js`);
   re-pin against `apps/game` once the core port reaches parity.
-- Workspaces: `packages/*` (`@grb/core`, `@grb/sim`, `@grb/engine`,
-  `@grb/platform-node`, `@grb/platform-web`, `@grb/cli`). `apps/game` is
-  intentionally not a workspace — it is an esbuild bundle.
+- Workspaces: `packages/*` (`@grb/core`, `@grb/engine`, `@grb/platform-node`,
+  `@grb/platform-web`, `@grb/cli`). `apps/game` is intentionally not a workspace
+  — it is an esbuild bundle. The legacy `@grb/sim` is archived to `_archive_/sim`
+  (hints-only, out of the gate); all live behavior is the GemRB port in `@grb/engine`.
 
 ## Doc map
 
@@ -200,14 +203,14 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 
 ```
 packages/core            dependency-free formats/resource pipeline (KEY BIF TLK BAM MOS TIS PAL IDS 2DA WED …)
-packages/sim             simulation: world, actors, scripts (BCS), actions/triggers, movement, dialog, journal, spells
+packages/engine          faithful GemRB core port (core/ + plugins/ mirror GemRB 1:1) — all live behavior
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream)
 apps/cli                 inspect CLI
 apps/game                browser boot host: engine-driven canvas viewport + click-to-select/move
 scripts                  demo extraction + build-web.mjs + server.mjs (dev server) + probes
 tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
-_archive_                archived reference (old apps/web UI, e2e, old server) — local only, not built/linted
+_archive_                archived reference (old apps/web UI, e2e, old server, legacy sim) — local only, hints, not built/linted/tested
 ```
 
 ## Current focus

@@ -40,12 +40,12 @@ Because 0 partial files (0 LOC) have behavioral coverage but no assessed faithfu
 
 ### Effect-queue opcode census (live)
 
-Two layers coexist during the strangler-pattern port (roadmap §2):
+The faithful engine is the single live behavioral layer (roadmap §2):
 
 - **Faithful engine** (`@grb/engine`, the 1:1 target): **324 / 324** BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
-- **Legacy behavioral sim** (`@grb/sim`, the working reference): **98 / 324** BG2 opcodes in the legacy behavioral sim (30.2%) — the working reference being replaced by @grb/engine (strangler pattern, roadmap §2).
+- **Legacy behavioral sim** (`@grb/sim`, archived hints-only): archived to `_archive_/sim` (hints-only) — superseded by the faithful `@grb/engine` port; its behavioral ledger entries are re-mapped to engine incrementally.
 
-Unregistered opcodes stay queued inert in both — upstream ABORT parity (EffectQueue.cpp:1228).
+Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).
 
 ## Waves (default queue; rounds may pull files forward when a behavior demands it)
 
@@ -68,6 +68,7 @@ status changes happen here (port-manifest.json → pending).
 
 | Priority | Item                                                            | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Source                                        |
 | -------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| P1       | **Recreate @grb/core to mirror GemRB (full fidelity)**          | Phase 2 (owner-approved). Step 1 done: @grb/sim archived to _archive_/sim. Remaining: fold each format's byte-decode into @grb/engine/plugins/*Importer/ on the faithful core/Streams/DataStream.js (GemRB single-file importers); retire core's invented BinaryReader/RgbaCanvas/composeAreaView + duplicated logging/avatars; shrink @grb/core to shared GemRB-core primitives (or absorb); re-map the 114 legacy sim ledger entries to engine incrementally; update AGENTS.md rule 4 + full-port-plan conventions. Keep the gate green at each step. (AREImporter.cpp; DataStream.cpp; CharAnimations.cpp)                                                                                                                                                                                                                                                                                                                                                                                                                                                           | docs/engine/decisions.md                      |
 | P0       | **Complete the authored BG2 opening and playable campaign**     | Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach IMOEN10 dialogue headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired and verified. Remaining: character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md. (GAMImporter.cpp; Game.cpp; GameScript.cpp; AREImporter.cpp)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | docs/engine/authored-start-plan.md            |
 | P1       | **Scattered genuinely-missing core functions (BG2-relevant)**   | Function census r863, corrected r865–869. Done: Projectile geometry (r865), SavedExtension/ProtectedExtension/ResolveStringRef (r866), RemoveAllEffects(resource) (r867), clab application (r868), IsBlobSaveItem (r869). Already ported/inlined/dead: IsInstant, Game tints, GetDeathVarFormat, GetLocalActorByGlobalID, SetVar. Remaining genuinely-missing: Actor combat: ApplyCriticalEffect (r870) + AdjustEnchantment/WeaponSlotMatchesHand (r871, wired into modifyWeaponDamage) ported; sim combat-seam wiring of crit-spells still pending, InitActorTables/UpdateActorConfig (config); Interface CanUseItemType/GetShieldFailure (need slotmatrix+itemtypedata)/GetRumour (DialogMgr)/GetToken (no JS token mechanism); GameScript MakeAction (new Action factory)/CleanupIEScript (table-reset lifecycle); Actions PermanentStatChangeFeedback (displaymsg helper). pcf_level family is IWD2 (low BG2 priority). (Actor.cpp; Projectile.cpp; Game.cpp; EffectQueue.cpp; Inventory.cpp; Interface.cpp; GameScript.cpp; DialogHandler.cpp; DisplayMessage.cpp) | port-manifest.json meta.census (r863)         |
 | P2       | **IWD/PST-specific effect opcodes (r863 misclassified as BG2)** | Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible is commented out (dead). Prayer2/Curse2 alias the ported fx_prayer/fx_curse handlers at IWD opcode slots. Low priority for BG2 parity; needed for full IWD/PST coverage. (FXOpcodes.cpp; IWDOpcodes.cpp; PSTOpcodes.cpp (fx_overlay))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | port-manifest.json meta.census.opcodes (r863) |
@@ -122,53 +123,18 @@ Assess the unassessed files first to tighten the realistic estimate.
 
 151 source→target mappings: 120 ported, 20 verified, 11 in-progress. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
+> 116 legacy `@grb/sim` entries are archived hints (`_archive_/sim`), re-mapped to `@grb/engine` incrementally as each subsystem's decode + behavior lands in the engine plugins (owner directive). They are historical coverage notes, not live targets.
+
 ### Hygiene warnings
 
 - missing target/test: `core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/sta…` → apps/web/sprites.test.js
-- missing target/test: `core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (Se…` → apps/web/sprites.js
-- missing target/test: `core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (Se…` → apps/web/sprites.test.js
-- missing target/test: `core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkabil…` → e2e/viewer.spec.js
-- missing target/test: `core/Map.cpp:258–388/1742–1752/2588–2600 (entrance placement…` → apps/web/main.js
-- missing target/test: `core/Map.cpp:258–388/1742–1752/2588–2600 (entrance placement…` → e2e/viewer.spec.js
-- missing target/test: `plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inve…` → apps/web/icons.js
-- missing target/test: `plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inve…` → apps/web/ui/inventory.jsx
-- missing target/test: `plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inve…` → e2e/viewer.spec.js
-- missing target/test: `core/Interface.cpp:2676–2790 (slotmatrix from ITEMTYPE.2DA +…` → apps/web/ui/slots.js
-- missing target/test: `core/GameScript.cpp DisplayString (seam pattern) + GUIWindow…` → apps/web/ui/store.js
-- missing target/test: `core/GameScript.cpp DisplayString (seam pattern) + GUIWindow…` → apps/web/ui/overlays.jsx
-- missing target/test: `core/GameScript.cpp DisplayString (seam pattern) + GUIWindow…` → apps/web/ui/windows.jsx
-- missing target/test: `core/GameScript.cpp DisplayString (seam pattern) + GUIWindow…` → apps/web/creature-info.js
-- missing target/test: `core/GameScript.cpp DisplayString (seam pattern) + GUIWindow…` → e2e/viewer.spec.js
-- missing target/test: `plugins/GAMImporter / SAVImporter…` → e2e/viewer.spec.js
-- missing target/test: `plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-1…` → apps/web/creature-info.js
-- missing target/test: `plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-1…` → apps/web/ui/overlays.jsx
-- missing target/test: `plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-1…` → apps/web/ui/store.js
-- missing target/test: `plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-1…` → apps/web/creature-info.test.js
-- missing target/test: `plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-1…` → e2e/viewer.spec.js
 - missing target/test: `core/Scriptable/Scriptable.cpp:120–136 ("NONE" script-slot l…` → apps/web/scripts-harness.js
 - missing target/test: `core/Scriptable/Scriptable.cpp:120–136 ("NONE" script-slot l…` → apps/web/scripts-harness.html
 - missing target/test: `core/Scriptable/Scriptable.cpp:120–136 ("NONE" script-slot l…` → e2e/scripts-harness.spec.js
 - missing target/test: `plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse —…` → apps/web/dlg-harness.js
 - missing target/test: `plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse —…` → apps/web/dlg-harness.html
 - missing target/test: `plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse —…` → e2e/dlg-harness.spec.js
-- missing target/test: `core/Scriptable/Container.cpp:83–88/:133–145/:168–177 + core…` → apps/web/main.js
-- missing target/test: `no upstream C++ — the numeric laws live in the Python GUIScr…` → apps/web/main.js
-- missing target/test: `core/Scriptable/Actor.cpp:122 + 1673 (ReverseToHit true for …` → apps/web/main.js
-- missing target/test: `core/Map/Map.cpp: UpdateScripts :424-480 (has_pcs gate, area…` → apps/web/main.js
-- missing target/test: `core/Scriptable/Door.cpp: HitTest :171–188 (DOOR_HIDDEN fals…` → apps/web/main.js
-- missing target/test: `core/Scriptable/Door.cpp: HitTest :171–188 (DOOR_HIDDEN fals…` → e2e/viewer.spec.js
-- missing target/test: `core/GameScript/Actions.cpp: RemoveTraps :2439–2518 (non-Act…` → apps/web/main.js
-- missing target/test: `core/GameScript/Actions.cpp: RemoveTraps :2439–2518 (non-Act…` → e2e/viewer.spec.js
-- missing target/test: `core/Scriptable/Highlightable.cpp: DetectTrap callers — chea…` → apps/web/main.js
-- missing target/test: `core/Scriptable/Highlightable.cpp: DetectTrap callers — chea…` → e2e/viewer.spec.js
-- missing target/test: `core/Scriptable/Tile.h:18–50 (Tile { anim[2] }, GetAnimation…` → apps/web/main.js
-- missing target/test: `core/Scriptable/Tile.h:18–50 (Tile { anim[2] }, GetAnimation…` → apps/web/index.html
 - missing target/test: `no upstream equivalent — GemRB has no area picker (it loads …` → apps/web/main.js
-- missing target/test: `Actions.cpp:2908–2922 TakePartyGold (gold = min(PartyGold, i…` → apps/web/main.js
-- missing target/test: `core/Dialog.cpp (InitDialog:51, EndDialog:131, FindFirstStat…` → e2e/viewer.spec.js
-- missing target/test: `plugins/GAMImporter + plugins/SAVImporter + core/SaveGameIte…` → e2e/viewer.spec.js
-- missing target/test: `plugins/GAMImporter (GAM actor block) + plugins/CREImporter …` → e2e/viewer.spec.js
-- missing target/test: `plugins/ITMImporter/ITMImporter.cpp:182 (Enchantment); core/…` → apps/web/main.js
 
 ## Where everything lives
 
