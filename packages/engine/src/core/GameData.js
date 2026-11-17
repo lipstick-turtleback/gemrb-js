@@ -1196,7 +1196,6 @@ export class GameData {
 
 	/** GetMonkBonus (GameData.cpp:820–858) — mechanical port, unverified. */
 	getMonkBonus(bonusType, level, actor) {
-		console.warn("unverified, mechanically translated: GameData.GetMonkBonus");
 		if (level === 0) return 0; // not a monk
 		if (this._ignoreMonkBonus) return 0;
 		const monkBon = this.loadTable("monkbon", true);

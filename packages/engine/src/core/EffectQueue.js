@@ -1811,7 +1811,6 @@ export class EffectQueue {
 
 	/** RemoveBonusMemorizations (EffectQueue.cpp:1346–1392) — mechanical port, unverified. */
 	removeBonusMemorizations(fx) {
-		console.warn("unverified, mechanically translated: EffectQueue.RemoveBonusMemorizations");
 		const wizOpcode = this.svc().resolveEffect({ name: "WizardSpellSlotsModifier", opcode: -1 });
 		const priestOpcode = this.svc().resolveEffect({ name: "PriestSpellSlotsModifier", opcode: -1 });
 		const ownerActor = this.Owner;
