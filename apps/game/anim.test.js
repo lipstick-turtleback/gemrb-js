@@ -125,13 +125,27 @@ test("projectileFrame: single-cycle BAM loops its frames regardless of orientati
 	assert.equal(projectileFrame(c, 0, 1000).image, "f0");
 });
 
-test("projectileFrame: multi-cycle BAM picks the orientation cycle (modulo)", () => {
+test("projectileFrame: 16-cycle BAM picks the orientation cycle (CreateOrientedAnimations)", () => {
+	const c = projCache(Array.from({ length: 16 }, (_, i) => frames(2, `o${i}_`)));
+	assert.equal(projectileFrame(c, 0, 1000).image, "o0_0");
+	assert.equal(projectileFrame(c, 5, 1000).image, "o5_0");
+	assert.equal(projectileFrame(c, 15, 1000).image, "o15_0");
+	assert.equal(projectileFrame(c, 5, 1000 + ANIM_FRAME_MS).image, "o5_1");
+});
+
+test("projectileFrame: 9-cycle BAM folds via SixteenToNine and mirrors past south", () => {
+	const c = projCache(Array.from({ length: 9 }, (_, i) => frames(1, `n${i}_`)));
+	assert.equal(projectileFrame(c, 0, 1000).image, "n0_0");
+	assert.equal(projectileFrame(c, 8, 1000).image, "n8_0");
+	assert.equal(projectileFrame(c, 10, 1000).image, "n6_0", "SixteenToNine[10]=6");
+	assert.equal(projectileFrame(c, 10, 1000).mirrored, true, "mirrorX past south");
+	assert.equal(projectileFrame(c, 3, 1000).mirrored, undefined, "no mirror before south");
+});
+
+test("projectileFrame: non-5/9/16 cycle count uses the single seq cycle 0", () => {
 	const c = projCache([frames(2, "a"), frames(2, "b"), frames(2, "c")]);
 	assert.equal(projectileFrame(c, 0, 1000).image, "a0");
-	assert.equal(projectileFrame(c, 1, 1000).image, "b0");
-	assert.equal(projectileFrame(c, 2, 1000).image, "c0");
-	assert.equal(projectileFrame(c, 3, 1000).image, "a0", "modulo wraps");
-	assert.equal(projectileFrame(c, 1, 1000 + ANIM_FRAME_MS).image, "b1");
+	assert.equal(projectileFrame(c, 2, 1000).image, "a0", "default seq cycle 0");
 });
 
 test("projectileFrame: empty/null cache returns null", () => {

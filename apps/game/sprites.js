@@ -25,6 +25,8 @@ import {
 	decodeBmp,
 	findAvatarRow,
 	palettesFromImageRows,
+	SixteenToFive2,
+	SixteenToNine,
 	setupPaperdollPalette,
 	TYPE_BY_EXT,
 } from "@grb/engine";
@@ -301,10 +303,26 @@ export function listAreaRefs(resourceKeys, areType) {
 export function projectileFrame(cache, orientation, now) {
 	const cycles = cache?.cycles;
 	if (!cycles?.length) return null;
-	const cyc = cycles[(orientation ?? 0) % cycles.length];
+	// CreateOrientedAnimations (Projectile.cpp:99–140): Aim = cycle count; 16→orient,
+	// 9→SixteenToNine (mirrorX past south), 5→SixteenToFive2 (right-half mirrorX;
+	// mirrorY quadrants are a host-raster limb), else the single seq cycle 0.
+	const o = (orientation ?? 0) & 15;
+	const aim = cycles.length;
+	let c = 0;
+	let mirrorX = false;
+	if (aim === 16) c = o;
+	else if (aim === 9) {
+		c = SixteenToNine[o];
+		mirrorX = o > 8;
+	} else if (aim === 5) {
+		c = SixteenToFive2[o];
+		mirrorX = o > 8;
+	}
+	const cyc = cycles[c];
 	if (!cyc?.length) return null;
 	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS);
-	return cyc[step % cyc.length];
+	const f = cyc[step % cyc.length];
+	return mirrorX ? { ...f, mirrored: true } : f;
 }
 
 /**

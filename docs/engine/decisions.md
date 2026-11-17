@@ -625,3 +625,12 @@ default). The sprite cache now carries a createAnimation state (fps/once) and an
 advances it via advanceAnimation (Animation.cpp:105–117 catch-up + wrap/once-hold), falling
 back to ANIM_FRAME_MS only for caches without an anim. Pinned in anim.test.js (fps loop +
 once-hold). Boot-plan render-fidelity item 3. Gate 2225/2225.
+
+## 2026-11-17 — PRO per-orientation projectile cycle mapping (CreateOrientedAnimations)
+
+projectileFrame used orientation % cycleCount (interim). Now faithful
+Projectile.cpp:99–140: Aim=cycleCount; 16→orient, 9→SixteenToNine[orient] (+mirrorX past
+south), 5→SixteenToFive2[orient] (right-half mirrorX; mirrorY quadrants a host limb),
+else single seq cycle 0. Added SixteenToFive2 (Projectile.cpp:32) to Orientation.js +
+barrel. Host passes frame.mirrored to drawActorFrame for projectiles + children.
+Pinned in anim.test.js (16/9/default). Boot-plan render-fidelity item 3. Gate 2227/2227.

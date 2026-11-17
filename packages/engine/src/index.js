@@ -342,6 +342,7 @@ export {
 	reduceToHalf,
 	reflectOrientation,
 	SixteenToFive,
+	SixteenToFive2,
 	SixteenToNine,
 } from "./core/Orientation.js";
 export { applyPalette, PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";

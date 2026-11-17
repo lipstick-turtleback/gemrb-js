@@ -1217,7 +1217,7 @@ async function boot(filesystem, label) {
 				const proj = e.proj;
 				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
 				if (frame) {
-					drawActorFrame(ctx, frame, proj.Pos, false);
+					drawActorFrame(ctx, frame, proj.Pos, frame.mirrored ?? false);
 				} else {
 					// interim streak until the BAM lands (or for BAM-less projectiles)
 					ctx.fillStyle = "#ffe080";
@@ -1228,7 +1228,7 @@ async function boot(filesystem, label) {
 				// explosion spread/fragment children (Projectile::DrawChildren)
 				for (const c of proj.children ?? []) {
 					const cf = projectileFrame(projBamCache.get(c.BAMRes1), c.Orientation, now);
-					if (cf) drawActorFrame(ctx, cf, c.Pos, false);
+					if (cf) drawActorFrame(ctx, cf, c.Pos, cf.mirrored ?? false);
 				}
 			} else if (e.anim) {
 				// area animation: the BAM cycle picked by sequence, looping. Skipped

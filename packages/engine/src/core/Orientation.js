@@ -42,6 +42,8 @@ export const MAX_ORIENT = 0x10;
 
 export const SixteenToNine = [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1];
 export const SixteenToFive = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 3, 3, 2, 2, 1, 1];
+/** SixteenToFive2 (Projectile.cpp:32) — projectile 5-face orientation fold. */
+export const SixteenToFive2 = [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1];
 
 export function randomOrientation() {
 	return RAND(0, MAX_ORIENT - 1);
