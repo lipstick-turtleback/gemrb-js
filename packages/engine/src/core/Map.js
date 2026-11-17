@@ -1514,15 +1514,13 @@ export class AreaMap extends Scriptable {
 
 	/** FogTileUncovered (Map.cpp:720–726) — mechanical port, unverified. */
 	fogTileUncovered(p, mask) {
-		console.warn("unverified, mechanically translated: Map.FogTileUncovered");
 		if (!mask) return true;
 		// out of bounds is always foggy
-		return mask.getAt(FogPoint.fromPoint(p), false);
+		return mask.getAt(new FogPoint(p), false);
 	}
 
 	/** GetAnimation (Map.cpp:2538–2546) — mechanical port, unverified. */
 	getAnimation(name) {
-		console.warn("unverified, mechanically translated: Map.GetAnimation");
 		for (const anim of this.animations ?? []) {
 			if (anim.Name === name) return anim;
 		}
