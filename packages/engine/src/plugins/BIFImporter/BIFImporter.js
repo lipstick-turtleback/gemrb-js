@@ -11,7 +11,21 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 /**
  * BIF archive reader — port of GemRB `plugins/BIFImporter/BIFImporter.cpp`.
@@ -53,7 +67,7 @@ export class BifArchive {
 	 * @param {string} label
 	 */
 	constructor(reader, label) {
-		this.label = label;
+		this.filename = label;
 		/** @type {BifFileEntry[]} */
 		this.fileEntries = [];
 		/** @type {BifTileEntry[]} */
@@ -69,49 +83,49 @@ export class BifArchive {
 
 	/** @private */
 	#readTables(reader) {
-		if (!reader.checkSignature(0, BIF_SIGNATURE)) {
-			throw new BinaryFormatError("Not a BIFFV1 archive", { file: reader.label, offset: 0 });
+		if (!__checkSig(reader, 0, BIF_SIGNATURE)) {
+			throw new BinaryFormatError("Not a BIFFV1 archive", { file: reader.filename, offset: 0 });
 		}
-		reader.seek(8);
-		const fileEntryCount = reader.readU32();
-		const tileEntryCount = reader.readU32();
-		const dataOffset = reader.readU32();
+		reader.seek(8, GEM_STREAM_START);
+		const fileEntryCount = reader.readDword();
+		const tileEntryCount = reader.readDword();
+		const dataOffset = reader.readDword();
 
 		// Ported from ReadBIF(): an archive with neither table is an error.
 		if (fileEntryCount === 0 && tileEntryCount === 0) {
 			throw new BinaryFormatError("Archive contains no file or tile entries", {
-				file: reader.label,
+				file: reader.filename,
 			});
 		}
 		if (
 			fileEntryCount > reader.length / BIF_FILE_ENTRY_SIZE ||
 			tileEntryCount > reader.length / BIF_TILE_ENTRY_SIZE
 		) {
-			throw new BinaryFormatError("Entry counts exceed file size", { file: reader.label });
+			throw new BinaryFormatError("Entry counts exceed file size", { file: reader.filename });
 		}
 		// Ported from ReadBIF(): the entry tables are located at the header's
 		// foffset field (in real archives usually 20, right after the header);
 		// entries' own dataOffset fields are absolute positions in the file.
-		reader.seek(dataOffset);
+		reader.seek(dataOffset, GEM_STREAM_START);
 		for (let i = 0; i < fileEntryCount; i++) {
 			const entry = {
-				locator: reader.readU32(),
-				dataOffset: reader.readU32(),
-				fileSize: reader.readU32(),
-				type: reader.readU16(),
-				flags: reader.readU16(),
+				locator: reader.readDword(),
+				dataOffset: reader.readDword(),
+				fileSize: reader.readDword(),
+				type: reader.readWord(),
+				flags: reader.readWord(),
 			};
 			this.fileEntries.push(entry);
 			this.fileIndex.set(entry.locator & BIF_ENTRY_INDEX_MASK, entry);
 		}
 		for (let i = 0; i < tileEntryCount; i++) {
 			const entry = {
-				locator: reader.readU32(),
-				dataOffset: reader.readU32(),
-				tilesCount: reader.readU32(),
-				tileSize: reader.readU32(),
-				type: reader.readU16(),
-				flags: reader.readU16(),
+				locator: reader.readDword(),
+				dataOffset: reader.readDword(),
+				tilesCount: reader.readDword(),
+				tileSize: reader.readDword(),
+				type: reader.readWord(),
+				flags: reader.readWord(),
 			};
 			this.tileEntries.push(entry);
 			this.tileIndex.set(entry.locator & BIF_ENTRY_INDEX_MASK, entry);
@@ -129,12 +143,16 @@ export class BifArchive {
 		const TIS = 0x03eb;
 		if (type === TIS) {
 			const tile = this.#findTile(locator);
-			if (tile) return this.reader.slice(tile.dataOffset, tile.tilesCount * tile.tileSize).data;
+			if (tile)
+				return this.reader.data.subarray(
+					tile.dataOffset,
+					tile.dataOffset + tile.tilesCount * tile.tileSize,
+				);
 			return null;
 		}
 		const entry = this.fileIndex.get(locator & BIF_ENTRY_INDEX_MASK);
 		if (!entry) return null;
-		return this.reader.slice(entry.dataOffset, entry.fileSize).data;
+		return this.reader.data.subarray(entry.dataOffset, entry.dataOffset + entry.fileSize);
 	}
 
 	/** @private */
@@ -154,11 +172,11 @@ export class BifArchive {
  * @returns {Promise<Uint8Array>}
  */
 async function inflateSingleChunk(body, compression) {
-	const fnlen = body.readU32();
-	body.skip(fnlen);
-	const declen = body.readU32();
-	const complen = body.readU32();
-	const compressed = body.readBytes(complen);
+	const fnlen = body.readDword();
+	body.seek(body.Pos + fnlen, GEM_STREAM_START);
+	const declen = body.readDword();
+	const complen = body.readDword();
+	const compressed = body.read(complen);
 	const inflated = await compression.inflate(compressed);
 	if (inflated.length !== declen) {
 		throw new BinaryFormatError(
@@ -175,18 +193,18 @@ async function inflateSingleChunk(body, compression) {
  * @returns {Promise<Uint8Array>}
  */
 async function inflateMultiChunk(body, compression) {
-	const totalSize = body.readU32();
+	const totalSize = body.readDword();
 	const chunks = [];
 	let done = 0;
 	while (done < totalSize) {
-		const declen = body.readU32();
-		const complen = body.readU32();
-		const data = body.readBytes(complen);
+		const declen = body.readDword();
+		const complen = body.readDword();
+		const data = body.read(complen);
 		const chunk = await compression.inflate(data);
 		if (chunk.length !== declen) {
 			throw new BinaryFormatError(
 				`Inflated chunk size ${chunk.length} does not match declared ${declen}`,
-				{ file: body.label },
+				{ file: body.filename },
 			);
 		}
 		chunks.push(chunk);
@@ -194,7 +212,7 @@ async function inflateMultiChunk(body, compression) {
 	}
 	if (done !== totalSize) {
 		throw new BinaryFormatError(`Inflated ${done} bytes, BIFC header declared ${totalSize}`, {
-			file: body.label,
+			file: body.filename,
 		});
 	}
 	const out = new Uint8Array(totalSize);
@@ -217,13 +235,13 @@ async function inflateMultiChunk(body, compression) {
  */
 export async function openBifArchive(file, services = {}) {
 	const head = await file.read(0, 8);
-	const magic = new BinaryReader(head, file.name);
-	if (magic.checkSignature(0, BIF_SIGNATURE)) {
+	const magic = new MemoryStream(file.name, head);
+	if (__checkSig(magic, 0, BIF_SIGNATURE)) {
 		const all = await file.read(0, file.size);
-		return new BifArchive(new BinaryReader(all, file.name), file.name);
+		return new BifArchive(new MemoryStream(file.name, all), file.name);
 	}
-	const isBif = magic.checkSignature(0, BIF_COMPRESSED_SIGNATURE);
-	const isBifc = magic.checkSignature(0, BIFC_COMPRESSED_SIGNATURE);
+	const isBif = __checkSig(magic, 0, BIF_COMPRESSED_SIGNATURE);
+	const isBifc = __checkSig(magic, 0, BIFC_COMPRESSED_SIGNATURE);
 	if (!isBif && !isBifc) {
 		throw new BinaryFormatError("Unknown BIF signature", { file: file.name, offset: 0 });
 	}
@@ -232,9 +250,9 @@ export async function openBifArchive(file, services = {}) {
 			file: file.name,
 		});
 	}
-	const body = new BinaryReader(await file.read(8, file.size - 8), file.name);
+	const body = new MemoryStream(file.name, await file.read(8, file.size - 8));
 	const inflated = isBifc
 		? await inflateMultiChunk(body, services.compression)
 		: await inflateSingleChunk(body, services.compression);
-	return new BifArchive(new BinaryReader(inflated, file.name), file.name);
+	return new BifArchive(new MemoryStream(file.name, inflated), file.name);
 }

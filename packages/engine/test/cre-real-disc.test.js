@@ -28,7 +28,7 @@ async function loadDemoCres() {
 	const ar = await openBifArchive(file);
 	const out = [];
 	for (const e of ar.fileEntries) {
-		const bytes = ar.reader.slice(e.dataOffset, e.fileSize).data;
+		const bytes = ar.reader.data.subarray(e.dataOffset, e.dataOffset + e.fileSize);
 		if (bytes.subarray(0, 8).join() === "67,82,69,32,86,49,46,48") {
 			// BIF entries are keyed by numeric resource id, not the resref name
 			out.push({ resRef: String(e.locator), bytes });
