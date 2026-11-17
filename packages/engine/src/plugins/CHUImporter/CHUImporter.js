@@ -2,7 +2,209 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/CHUImporter/CHUImporter.cpp plugins/CHUImporter/CHUImporter.h
 // Purpose: CHUImporter implementation for resource or engine plugin behavior.
-// Readiness: 100% (ported)
-// Priority: wave 1; target packages/core/src/formats/chu.js
+// Readiness: 100% (verified) / 100% (ported)
+// Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Phase 2 (core-mirror-gemrb): the CHU byte decode now lives HERE, inside the
+// engine plugin, reading through the faithful core/Streams DataStream — GemRB's
+// CHUImporter.cpp shape (Import reads the signature + header + windows + controls
+// off one DataStream). Replaces the invented @grb/core formats/chu.js (owner
+// directive: mirror GemRB names/locations; absorb core into engine).
+//
+// Field offsets per IESDP chu_v1.txt + NearInfinity chu/{Window,Control}.java;
+// the read order mirrors CHUImporter::Import/GetWindow/GetControl. The record
+// shape is unchanged (preservation/inspection contract). Parser-layer deviations
+// carried over: a bad signature throws UnsupportedFormatError (GemRB logs + returns
+// false), and ResRefs are upper-cased for lossless inspection (GemRB ReadResRef
+// preserves case). The error classes are shared core primitives, absorbed later.
+
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+export const CHU_HEADER_SIZE = 20;
+export const CHU_WINDOW_SIZE = 0x1c;
+
+/** Control type codes (IESDP "known control types"). */
+export const CHU_CONTROL = Object.freeze({
+	BUTTON: 0,
+	SLIDER: 2,
+	TEXTEDIT: 3,
+	TEXTAREA: 5,
+	LABEL: 6,
+	SCROLLBAR: 7,
+});
+
+/** Read n bytes as NUL-terminated ASCII (no rtrim) — the parser's readAscii. */
+function readAscii(s, n) {
+	const b = s.read(n);
+	let out = "";
+	for (let i = 0; i < b.length; i++) {
+		if (b[i] === 0) break;
+		out += String.fromCharCode(b[i]);
+	}
+	return out;
+}
+
+/** ReadResRef, upper-cased for the inspection contract (see header deviation). */
+const readResRef = (s) => s.readResRef().toUpperCase();
+
+/** Common 14-byte control prefix (IESDP "Common fields"; CHUImporter GetControl). */
+function readControlCommon(s) {
+	return {
+		controlId: s.readDword(),
+		x: s.readWord(),
+		y: s.readWord(),
+		width: s.readWord(),
+		height: s.readWord(),
+		type: s.readByte(),
+		unknown13: s.readByte(),
+	};
+}
+
+/** Type-specific control body (IESDP per-type tables; CHUImporter Get*Control). */
+function readControlBody(s, type) {
+	switch (type) {
+		case CHU_CONTROL.BUTTON:
+			return {
+				image: readResRef(s), // 0x0e
+				cycle: s.readByte(), // 0x16
+				justification: s.readByte(), // 0x17
+				frameUnpressed: s.readByte(), // 0x18
+				anchorX1: s.readByte(), // 0x19
+				framePressed: s.readByte(), // 0x1a
+				anchorX2: s.readByte(), // 0x1b
+				frameSelected: s.readByte(), // 0x1c
+				anchorY1: s.readByte(), // 0x1d
+				frameDisabled: s.readByte(), // 0x1e
+				anchorY2: s.readByte(), // 0x1f
+			};
+		case CHU_CONTROL.SLIDER:
+			return {
+				background: readResRef(s), // 0x0e
+				knobImage: readResRef(s), // 0x16
+				cycle: s.readWord(), // 0x1e
+				frameUngrabbed: s.readWord(), // 0x20
+				frameGrabbed: s.readWord(), // 0x22
+				knobX: s.readWord(), // 0x24
+				knobY: s.readWord(), // 0x26
+				knobJumpWidth: s.readWord(), // 0x28
+				knobJumpCount: s.readWord(), // 0x2a
+			};
+		case CHU_CONTROL.TEXTEDIT:
+			return {
+				background1: readResRef(s), // 0x0e
+				background2: readResRef(s), // 0x16
+				background3: readResRef(s), // 0x1e
+				cursor: readResRef(s), // 0x26
+				carotCycle: s.readWord(), // 0x2e
+				carotFrame: s.readWord(), // 0x30
+				carotX: s.readWord(), // 0x32
+				carotY: s.readWord(), // 0x34
+				scrollbarId: s.readDword(), // 0x36
+				font: readResRef(s), // 0x3a
+				initialText: readAscii(s, 32), // 0x44
+				maxLength: s.readWord(), // 0x64
+				textCase: s.readDword(), // 0x66
+			};
+		case CHU_CONTROL.TEXTAREA:
+			return {
+				fontInitials: readResRef(s), // 0x0e
+				fontMain: readResRef(s), // 0x16
+				textColour: s.readDword(), // 0x1e
+				initialsColour: s.readDword(), // 0x22
+				backgroundColour: s.readDword(), // 0x26
+				scrollbarId: s.readDword(), // 0x2a
+			};
+		case CHU_CONTROL.LABEL:
+			return {
+				textStrRef: s.readDword(), // 0x0e
+				font: readResRef(s), // 0x12
+				textColour: s.readDword(), // 0x1a
+				backgroundColour: s.readDword(), // 0x1e
+				justification: s.readWord(), // 0x22
+			};
+		case CHU_CONTROL.SCROLLBAR:
+			return {
+				image: readResRef(s), // 0x0e
+				cycle: s.readWord(), // 0x16
+				frameUpUnpressed: s.readWord(), // 0x18
+				frameUpPressed: s.readWord(), // 0x1a
+				frameDownUnpressed: s.readWord(), // 0x1c
+				frameDownPressed: s.readWord(), // 0x1e
+				frameTrough: s.readWord(), // 0x20
+				frameSlider: s.readWord(), // 0x22
+				textareaId: s.readDword(), // 0x24
+			};
+		default:
+			return {};
+	}
+}
+
+/**
+ * CHUImporter::Import (CHUImporter.cpp:27–) — header + windows + control table.
+ * @param {Uint8Array|ArrayBuffer} input
+ * @param {string} [name]
+ * @returns {{name, signature, version, windows: object[], controls: object[]}}
+ */
+export function parseChu(input, name = "<memory>") {
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	if (bytes.length < CHU_HEADER_SIZE) {
+		throw new BinaryFormatError(`CHU ${name}: truncated header`, { name });
+	}
+	const s = new MemoryStream(name, bytes);
+	// CHUImporter.cpp:29–31 reads the 8-byte signature raw ("CHUIV1  ").
+	const sigBytes = s.read(8);
+	let sig = "";
+	for (let i = 0; i < 8; i++) sig += String.fromCharCode(sigBytes[i]);
+	const signature = sig.slice(0, 4);
+	const version = sig.slice(4, 8);
+	if (signature !== "CHUI" || version !== "V1  ") {
+		throw new UnsupportedFormatError(`CHU ${name}: bad signature "${sig}"`, {
+			name,
+			signature,
+			version,
+		});
+	}
+	const windowCount = s.readDword(); // 0x08
+	const controlsOffset = s.readDword(); // 0x0c
+	const windowsOffset = s.readDword(); // 0x10
+
+	const windows = [];
+	for (let i = 0; i < windowCount; i++) {
+		s.seek(windowsOffset + i * CHU_WINDOW_SIZE, GEM_STREAM_START);
+		windows.push({
+			windowId: s.readWord(),
+			unknown2: s.readWord(),
+			x: s.readWord(),
+			y: s.readWord(),
+			width: s.readWord(),
+			height: s.readWord(),
+			backgroundFlag: s.readWord(),
+			controlCount: s.readWord(),
+			backgroundMos: readResRef(s),
+			firstControlIndex: s.readWord(),
+			unknown26: s.readWord(),
+		});
+	}
+
+	// Control table: (offset, length) pairs; the count is the max firstControlIndex
+	// + controlCount across windows (NearInfinity derives it from the windows).
+	let controlCount = 0;
+	for (const w of windows) {
+		controlCount = Math.max(controlCount, w.firstControlIndex + w.controlCount);
+	}
+	const controls = [];
+	for (let i = 0; i < controlCount; i++) {
+		s.seek(controlsOffset + i * 8, GEM_STREAM_START);
+		const co = s.readDword(); // control record offset
+		s.readDword(); // record length (not consumed)
+		s.seek(co, GEM_STREAM_START);
+		const common = readControlCommon(s);
+		controls.push({ ...common, ...readControlBody(s, common.type) });
+	}
+
+	return { name, signature, version, windows, controls };
+}

@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BinaryFormatError, CHU_CONTROL, parseChu, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { CHU_CONTROL, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 
 function buildChu() {
 	const windowsOffset = 20;

@@ -1475,3 +1475,15 @@ green (2203/2203 demo); ledger STO record → verified, target = engine plugin.
 This is the per-format template for the remaining ~39 formats (next: pick leaves
 with no cross-format decode deps, e.g. IDS/FNT/CHU/VVC use raw DataView; ITM/CRE
 pull in `effect.js`, so fold `effect` first or together).
+
+### CHU folded (second template instance)
+
+`parseChu` + `CHU_CONTROL`/`CHU_HEADER_SIZE`/`CHU_WINDOW_SIZE` now live in
+`engine/plugins/CHUImporter/CHUImporter.js` on `MemoryStream` (signature read raw
+8 bytes like `CHUImporter.cpp:29–31`; windows/controls seek + sequential read).
+`core/formats/chu.js` deleted, core export removed, test moved to
+`engine/test/chu-decode.test.js`. CHU has **zero active consumers** (the real GUI
+is a later milestone), so the fold is clean. The pinned parser contract is
+preserved: `UnsupportedFormatError`/`BinaryFormatError` (still shared from
+`@grb/core`, absorbed in P2.3) and upper-cased ResRefs for inspection. Gate green
+(2203/2203 demo); ledger CHU record → verified, target = engine plugin.

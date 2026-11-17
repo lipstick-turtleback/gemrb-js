@@ -248,15 +248,6 @@
 			"target": "packages/core/src/formats/bmp.js",
 			"portPercent": 100
 		},
-		"plugins/CHUImporter/CHUImporter.cpp": {
-			"loc": 504,
-			"functions": 4,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/chu.js",
-			"portPercent": 100
-		},
 		"plugins/CHUImporter/CHUImporter.h": {
 			"loc": 35,
 			"functions": 0,

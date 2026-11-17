@@ -43,7 +43,6 @@ export {
 } from "./formats/bcs.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
-export { CHU_CONTROL, CHU_HEADER_SIZE, CHU_WINDOW_SIZE, parseChu } from "./formats/chu.js";
 export {
 	CRE_ITEM_SLOTS,
 	Cre,
