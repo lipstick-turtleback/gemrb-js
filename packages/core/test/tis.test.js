@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parseTis } from "../../engine/src/plugins/TISImporter/TISImporter.js";
 import { BinaryFormatError } from "../src/binary/errors.js";
-import { parseTis } from "../src/formats/tis.js";
 
 function load(name) {
 	return readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));

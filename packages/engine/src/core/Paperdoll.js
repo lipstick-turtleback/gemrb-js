@@ -1,10 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/PLTImporter/PLTImporter.cpp plugins/PLTImporter/PLTImporter.h
-// Purpose: PLTImporter implementation for resource or engine plugin behavior.
+// Upstream: core/CharAnimations.cpp:2930-2986 + core/Interface.h:643-662,400
+// Purpose: Paperdoll body-palette assembly + BMP row-palette loader (palettes16).
 // Readiness: 100% (ported)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/paperdoll.js ---
+// Uses the canonical engine Palette (Color-array); fromRGBA/rgbaBytes bridge the
+// flat-buffer assembly. (CharAnimations.setupPaperdollColours is the runtime-side
+// equivalent; reconciling the two is a later dedup.)
+
+import { Palette } from "./Palette.js";
 
 // Paperdoll body-palette assembly for creatures whose avatars.2da PALETTE
 // column is "0" (BG2 creatures — e.g. Shadow Thief CHMB1, duergar CDMB1),
@@ -13,8 +21,6 @@
 // and core/Interface.h:643–662 (LoadPalette<SIZE>) + Interface.h:400
 // (GetPalette16). Behavior law: docs/engine/specs/avatar-animation.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
-
-import { Palette } from "./palette.js";
 
 /**
  * One palette per BMP row — GemRB `LoadPalette<SIZE>` (Interface.h:643–662):
@@ -35,7 +41,7 @@ export function palettesFromImageRows(image, size = 16) {
 			const o = (y * image.width + x) * 4;
 			rgba.set(image.rgba.subarray(o, o + 4), x * 4);
 		}
-		out.push(new Palette(rgba));
+		out.push(Palette.fromRGBA(rgba));
 	}
 	return out;
 }
@@ -92,7 +98,7 @@ export function setupPaperdollPalette({ colors, palettes16, type = 0 }) {
 	];
 	for (const [, idx] of groups) {
 		const pal16 = paletteAt(palettes16, (colors[idx] ?? 0) >> shift);
-		buffer.set(pal16.rgba.subarray(0, 12 * 4), (0x04 + idx * 12) * 4);
+		buffer.set(pal16.rgbaBytes().subarray(0, 12 * 4), (0x04 + idx * 12) * 4);
 	}
 	// Hard-coded gradient redistribution (CharAnimations.cpp:2957–2975),
 	// group base+1 rows of 8: minor=0x10, major=0x1c, skin=0x28, metal=0x04,
@@ -109,5 +115,5 @@ export function setupPaperdollPalette({ colors, palettes16, type = 0 }) {
 	for (let i = 0xb8; i < 0xff; i += 8) copy(i, 0x35, 8); // leather
 	// Shadow color: opaque black, "used by some sprites' alpha-blending" (:2977–2982).
 	buffer[1 * 4 + 3] = 255;
-	return new Palette(buffer);
+	return Palette.fromRGBA(buffer);
 }

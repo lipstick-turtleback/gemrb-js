@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Palette } from "@grb/core";
-import { palettesFromImageRows, setupPaperdollPalette } from "../src/formats/paperdoll.js";
+import { Palette } from "../../engine/src/core/Palette.js";
+import { palettesFromImageRows, setupPaperdollPalette } from "../../engine/src/core/Paperdoll.js";
 
 /** Synthetic top-down RGBA image, 16 px wide; pixel (r,e) = gray value r*16+e. */
 function syntheticImage(height, width = 16) {

@@ -11,7 +11,7 @@ import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogg
 import { TYPE_BY_EXT } from "../../../engine/src/core/Resources/resource-types.js";
 import { parseSearchmap } from "../../../engine/src/core/Searchmap.js";
 import { parseAre, parseAreEntities } from "../../../engine/src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../formats/tis.js";
+import { parseTis } from "../../../engine/src/plugins/TISImporter/TISImporter.js";
 import { parseWed, readDoor, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
 import { RgbaCanvas } from "../render/canvas.js";
 

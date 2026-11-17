@@ -1756,3 +1756,21 @@ import cycle (`Dialog.js` imports only RNG, unlike the ARE/Map case). Gate green
 INI/WMP, SAV has zero active engine consumers (the `SaveGame` wiring comes later);
 only `sav.test` re-pointed. Core primitives imported transitionally. Gate green
 (2203/2203 demo).
+
+## 2026-11-17 — rendering group absorbed; Palette + RLE dual ports reconciled
+
+The rendering decoders moved into their GemRB Importer plugins on the **canonical
+engine Palette** (`core/Palette.js`, Color-array per `Palette.h`): BMP→`BMPImporter`,
+BAM→`BAMImporter`, MOS→`MOSImporter`, TIS→`TISImporter`, PAL→`PLTImporter`,
+paperdoll→`core/Paperdoll.js`. The sim-era `core/formats/palette.js` (rgba-buffer
+Palette) and `core/formats/rle.js` were **deleted** — their logic reconciled into
+the engine: `Palette` gained `fromBGRA`/`fromBGR`/`fromBGRX`/`fromRGBA` byte-loaders
+(GemRB reads palette bytes into Colors then CopyColors, BAMImporter.cpp:107–121),
+`applyPalette` (the Video-driver blit expansion), and `rgbaBytes`/`get` raster
+accessors; RLE uses the faithful `core/Video/RLE.js` (`decodeRLEData(p,{w,h},ck)`).
+The TIS AR1700 green-screen fixup now mutates `palette.colors` instead of a flat
+rgba buffer. Verified byte-identical palette output vs the old core implementation;
+the bam/bmp/mos/tis/pal/paperdoll real-disc tests stay green. `composeAreaView`
+(core world/area.js) + host re-pointed to the engine plugins. Gate 2198/2198 (the
+core rle.test duplicate removed; engine batch23-rle covers RLE). BinaryReader/errors
+still imported from core transitionally; DataStream transport conversion follows.

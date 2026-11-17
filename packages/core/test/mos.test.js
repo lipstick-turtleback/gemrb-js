@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
-import { parseMos } from "../src/formats/mos.js";
+import { parseMos } from "../../engine/src/plugins/MOSImporter/MOSImporter.js";
 
 const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
 

@@ -4,7 +4,7 @@
 // step — for now actors are marked at their ARE positions over the area floor.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, parseBam } from "@grb/core";
+import { composeAreaView } from "@grb/core";
 import {
 	ASI,
 	avatarStance,
@@ -17,6 +17,7 @@ import {
 	IF,
 	INFO_DOOR,
 	OPAQUE_FOG,
+	parseBam,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
 	stanceAnimRef,

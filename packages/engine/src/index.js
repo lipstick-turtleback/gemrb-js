@@ -348,8 +348,9 @@ export {
 	SixteenToFive,
 	SixteenToNine,
 } from "./core/Orientation.js";
-export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
+export { applyPalette, PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export { PalettedImageMgr } from "./core/PalettedImageMgr.js";
+export { palettesFromImageRows, setupPaperdollPalette } from "./core/Paperdoll.js";
 export {
 	MAX_SPARK_COLOR,
 	MAX_SPARK_PHASE,
@@ -747,6 +748,8 @@ export {
 	serializeAre,
 } from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
+export { Bam, parseBam } from "./plugins/BAMImporter/BAMImporter.js";
+export { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export {
 	DLG_TR_ACTION,
@@ -780,8 +783,11 @@ export {
 	splitLocator,
 	splitResourceId,
 } from "./plugins/KEYImporter/KEYImporter.js";
+export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
+export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
+export { parseTis, Tis } from "./plugins/TISImporter/TISImporter.js";
 export {
 	parseTlk,
 	TLK_FLAG_PRESENT,

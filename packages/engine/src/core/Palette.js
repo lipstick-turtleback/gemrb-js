@@ -86,6 +86,12 @@ export class Palette {
 		return this.colors[pos];
 	}
 
+	/** Raster convenience: entry as [r,g,b,a] (GetColorAt spread for pixel loops). */
+	get(pos) {
+		const c = this.colors[pos];
+		return [c.r, c.g, c.b, c.a];
+	}
+
 	/** SetColor (Palette.cpp:58–62). */
 	setColor(index, c) {
 		this.colors[index] = c;
@@ -136,4 +142,86 @@ export class Palette {
 	[Symbol.iterator]() {
 		return this.colors[Symbol.iterator]();
 	}
+
+	// --- byte loaders (GemRB reads palette bytes into Colors then CopyColors,
+	// e.g. BAMImporter.cpp:107–121). IE palettes store BGR(A) on disk. ---
+
+	/** BGRA table (BAM V1 / MOS block palettes). Alpha 0 stays opaque (BAMImporter.cpp:118). */
+	static fromBGRA(bytes) {
+		const p = new Palette();
+		for (let i = 0; i < PALETTE_SIZE; i++) {
+			const a = bytes[i * 4 + 3];
+			p.colors[i] = new Color(bytes[i * 4 + 2], bytes[i * 4 + 1], bytes[i * 4], a === 0 ? 255 : a);
+		}
+		p.updateVersion();
+		return p;
+	}
+
+	/** 3-byte BGR table (IE .pal files, BMP color tables). */
+	static fromBGR(bytes) {
+		const p = new Palette();
+		for (let i = 0; i < PALETTE_SIZE; i++) {
+			p.colors[i] = new Color(bytes[i * 3 + 2], bytes[i * 3 + 1], bytes[i * 3], 255);
+		}
+		p.updateVersion();
+		return p;
+	}
+
+	/** BGR0 table (TIS tile palettes; fourth byte unused). TISImporter::GetTilePaletted. */
+	static fromBGRX(bytes) {
+		const p = new Palette();
+		for (let i = 0; i < PALETTE_SIZE; i++) {
+			const a = bytes[i * 4 + 3];
+			p.colors[i] = new Color(bytes[i * 4 + 2], bytes[i * 4 + 1], bytes[i * 4], a === 0 ? 255 : a);
+		}
+		p.updateVersion();
+		return p;
+	}
+
+	/** Build from a flat 1024-byte RGBA table (paperdoll/MPALETTE row palettes). */
+	static fromRGBA(rgba) {
+		const p = new Palette();
+		for (let i = 0; i < PALETTE_SIZE; i++) {
+			p.colors[i] = new Color(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]);
+		}
+		p.updateVersion();
+		return p;
+	}
+
+	/** Flat RGBA table (1024 bytes) for the host raster seam (ColorData equivalent). */
+	rgbaBytes() {
+		const out = new Uint8Array(PALETTE_SIZE * 4);
+		for (let i = 0; i < PALETTE_SIZE; i++) {
+			const c = this.colors[i];
+			out[i * 4] = c.r;
+			out[i * 4 + 1] = c.g;
+			out[i * 4 + 2] = c.b;
+			out[i * 4 + 3] = c.a;
+		}
+		return out;
+	}
+}
+
+/**
+ * Expand palette indices into an RGBA pixel buffer — the Video-driver blit step
+ * (SDLVideo applies the palette at draw time; here it produces the RGBA surface
+ * the platform Video proxy uploads). `colorKey` index renders fully transparent.
+ * @param {Uint8Array} indices one palette index per pixel
+ * @param {Palette} palette
+ * @param {number} [colorKey] index rendered transparent; default 0
+ * @returns {Uint8Array} RGBA, 4 bytes per index
+ */
+export function applyPalette(indices, palette, colorKey = 0) {
+	const out = new Uint8Array(indices.length * 4);
+	const colors = palette.colors;
+	for (let i = 0; i < indices.length; i++) {
+		const idx = indices[i];
+		const c = colors[idx];
+		const o = i * 4;
+		out[o] = c.r;
+		out[o + 1] = c.g;
+		out[o + 2] = c.b;
+		out[o + 3] = idx === colorKey ? 0 : c.a;
+	}
+	return out;
 }

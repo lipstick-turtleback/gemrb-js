@@ -7,7 +7,7 @@ import {
 	parseAre,
 	parseAreEntities,
 } from "../../engine/src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../src/formats/tis.js";
+import { parseTis } from "../../engine/src/plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
 	readDoor,

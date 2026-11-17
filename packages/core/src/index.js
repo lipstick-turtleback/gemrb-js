@@ -6,9 +6,7 @@ export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
 export { ByteWriter, writeFixed } from "./binary/writer.js";
 export { decodeAcm } from "./formats/acm.js";
-export { Bam, parseBam } from "./formats/bam.js";
 export { openBifArchive } from "./formats/bif.js";
-export { decodeBmp } from "./formats/bmp.js";
 export {
 	decryptEncrypted,
 	decryptIfEncrypted,
@@ -16,14 +14,8 @@ export {
 	isEncrypted,
 } from "./formats/encr.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
-export { Mos, parseMos } from "./formats/mos.js";
-export { GamePalette, parsePal } from "./formats/pal.js";
-export { applyPalette, Palette } from "./formats/palette.js";
-export { palettesFromImageRows, setupPaperdollPalette } from "./formats/paperdoll.js";
 export { encodePng } from "./formats/png.js";
 export { decodePvrz, getBlockPixelMask, PVRZFormat, parsePvrz } from "./formats/pvrz.js";
-export { decodeRLEData, findRLEPos } from "./formats/rle.js";
-export { parseTis, Tis } from "./formats/tis.js";
 export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";
 export { parseVef, VEF_COMPONENT_SIZE, VEF_HEADER_SIZE, VEF_RESOURCE } from "./formats/vef.js";
 export { parseVvc, VVC_SIZE } from "./formats/vvc.js";

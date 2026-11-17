@@ -2,8 +2,7 @@
 // from real ITM/SPL resources. Isolated asset check before the real game UI. ?game=/game.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseBam } from "@grb/core";
-import { TYPE_BY_EXT } from "@grb/engine";
+import { parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { mountGame, webCompression } from "./common.js";

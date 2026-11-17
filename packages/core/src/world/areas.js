@@ -25,7 +25,7 @@
 
 import { TYPE_BY_EXT } from "../../../engine/src/core/Resources/resource-types.js";
 import { parseAre } from "../../../engine/src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../formats/tis.js";
+import { parseTis } from "../../../engine/src/plugins/TISImporter/TISImporter.js";
 import { parseWed } from "../formats/wed.js";
 
 /**

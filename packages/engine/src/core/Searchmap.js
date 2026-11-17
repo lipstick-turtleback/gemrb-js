@@ -12,7 +12,7 @@
 // AREImporter.cpp:207-247 buildTileProps). decodeBmp imported from core
 // transitionally (BMP absorption follows).
 
-import { decodeBmp } from "@grb/core";
+import { decodeBmp } from "../plugins/BMPImporter/BMPImporter.js";
 
 // BG2 area search/terrain maps. The per-area `<wedref>SR.bmp` (day) /
 // `…LN/SR` variants hold one pixel per searchmap cell (16×12 px), palette

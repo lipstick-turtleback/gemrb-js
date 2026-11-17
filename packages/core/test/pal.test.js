@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parsePal } from "../../engine/src/plugins/PLTImporter/PLTImporter.js";
 import { BinaryFormatError } from "../src/binary/errors.js";
-import { parsePal } from "../src/formats/pal.js";
 
 /** Build a synthetic PALE V1: signature + 232 reserved + 768 BGR + overlays. */
 function buildPal(overlayCount = 5) {
@@ -24,7 +24,7 @@ test("parses the PALE V1 palette and overlay maps", () => {
 	const gp = parsePal({ name: "colors.pal", bytes: buildPal() });
 	assert.equal(gp.name, "colors.pal");
 	// Entry 40: B=40, G=215, R=80 → RGBA (80, 215, 40, 255).
-	assert.deepEqual([...gp.palette.rgba.subarray(40 * 4, 40 * 4 + 4)], [80, 215, 40, 255]);
+	assert.deepEqual([...gp.palette.rgbaBytes().subarray(40 * 4, 40 * 4 + 4)], [80, 215, 40, 255]);
 	assert.deepEqual(gp.palette.get(0), [0, 255, 0, 255]);
 	assert.equal(gp.overlays.length, 5);
 	assert.equal(gp.overlays[3].length, 256);
