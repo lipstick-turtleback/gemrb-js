@@ -89,7 +89,7 @@ export const formatSimple = (text) => `[p]${text}[/p]`;
 
 /** StrRefs (DisplayMessage.h:52–62, DisplayMessage.cpp:24–118) — the HCStrings
  * verbal-constant table, with PST personalized-string flags. */
-class StrRefs {
+export class StrRefs {
 	constructor() {
 		this.loadedTable = "";
 		this.table = new Array(HCStrings.count).fill(STRREF_INVALID);

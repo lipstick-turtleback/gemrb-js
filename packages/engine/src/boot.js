@@ -27,6 +27,7 @@ import {
 	DF_OPENENDWINDOW,
 } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
+import { StrRefs } from "./core/DisplayMessage.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
@@ -62,6 +63,7 @@ import { TileMap } from "./core/TileMap.js";
 import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
+import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
@@ -458,6 +460,7 @@ export function createGameDataServices(cache, opts = {}) {
 
 /** Tables the boot path reads before anything else (best-effort; missing ones cache null). */
 export const BOOT_TABLES = [
+	"strings",
 	"mastarea",
 	"startare",
 	"start",
@@ -678,6 +681,12 @@ export async function bootEngine({
 
 	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
 	const { prefetchString, getString } = createTlkStringCache(filesystem, { logger });
+	// HCStrings → TLK strref mapping (DisplayMessage::StrRefs, strings.2da; DisplayMessage.cpp:112–118).
+	// HCStrings enum values are indices into this table, NOT direct TLK strrefs. strRefs is loaded
+	// once gameData exists; until then hcString falls back to the raw index.
+	const strRefs = new StrRefs();
+	const hcString = (idx, speaker = null) =>
+		getString(strRefs.loadedTable ? strRefs.get(idx, speaker) : idx);
 
 	// --- feedback seams (DisplayMessage) — the host subscribes via eng.onDisplayString ---
 	const feedback = { onString: null };
@@ -969,18 +978,20 @@ export async function bootEngine({
 		ftStates: 8, // FT_STATES
 		hasFeedback: () => true, // the harness wants all combat feedback
 		getString,
+		getHCString: hcString, // HCStrings index → resolved TLK text (strings.2da)
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
-		// DisplayMessage facade over the host string seam (cast feedback etc.)
+		// DisplayMessage facade over the host string seam (cast feedback etc.).
+		// These take HCStrings indices, resolved through StrRefs (not raw strrefs).
 		displaymsg: {
-			displayConstantStringName: (strref, _color, actor) => emitString(getString(strref), actor),
+			displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 			displayStringName: (text, _color, actor) => emitString(text, actor),
-			displayRollStringName: (strref, _color, actor) => emitString(getString(strref), actor),
+			displayRollStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 		},
-		hasStringReference: (strref) => getString(strref) !== "",
+		hasStringReference: (idx) => hcString(idx) !== "",
 		displayStringName: (text, actor) => emitString(text, actor),
-		displayConstantStringName: (strref, actor) => emitString(getString(strref), actor),
-		displayMsgAtLocation: (strref, _ft, actor) => emitString(getString(strref), actor),
+		displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor),
+		displayMsgAtLocation: (idx, _ft, actor) => emitString(hcString(idx, actor), actor),
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
 		verbalCritHit: 65,
 		verbalCritMiss: 66,
@@ -1013,6 +1024,15 @@ export async function bootEngine({
 	);
 	actorServices.gameData = gameData;
 	fxServices.gameData = gameData;
+	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
+	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
+	// Prefetch the resolved HCStrings strrefs so the sync getString seam resolves the
+	// combat labels (raw HCStrings indices are not TLK strrefs; strings.2da maps them).
+	await Promise.all(
+		Array.from({ length: HCStrings.count }, (_, i) => strRefs.get(i))
+			.filter((r) => Number.isInteger(r) && r >= 0 && r !== 0xffffffff)
+			.map((r) => prefetchString(r).catch(() => {})),
+	);
 	actorServices.itemServices.casterLevel = gameData.getMiscRule("ITEM_CASTERLEVEL") || 10;
 	// StepTime (Interface.cpp:1558, gemrb.ini "resources/StepTime", BG2 default 566) — the
 	// per-step time denominator DoStep uses to scale movement (Movable.cpp:499).

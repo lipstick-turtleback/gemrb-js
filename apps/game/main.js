@@ -152,6 +152,23 @@ const j = (x) => {
 	}
 };
 
+// Word-wrap overhead speech into lines of ~maxChars (OverHeadText draws multi-line).
+const wrapText = (text, maxChars) => {
+	const words = String(text).split(/\s+/).filter(Boolean);
+	const lines = [];
+	let line = "";
+	for (const w of words) {
+		if (line && line.length + w.length + 1 > maxChars) {
+			lines.push(line);
+			line = w;
+		} else {
+			line = line ? `${line} ${w}` : w;
+		}
+	}
+	if (line) lines.push(line);
+	return lines.length ? lines : [""];
+};
+
 async function actorFrame(eng, actor) {
 	const stance = actor.getStance?.() ?? STANCE.READY;
 	const orientation = actor.Orientation ?? 0;
@@ -308,12 +325,36 @@ async function boot(filesystem, label) {
 		prepareArea(ref).catch((err) => setStatus(`area ${ref} failed: ${err?.message ?? err}`));
 	};
 	const logLines = [];
-	const logLine = (text) => {
-		logLines.push(text);
+	// Speaker color ladder (GemRB getSpeakerColor / RGBAColor.h EA ladder): party
+	// green, hostile red, neutral amber, system grey.
+	const speakerColor = (a) => {
+		if (!a) return "#9aa0b4";
+		if (a.InParty) return "#70e070";
+		const ea = a.getStat?.(IE.IE_EA) ?? 0;
+		if (ea >= IE.EA_EVILCUTOFF) return "#ff9090";
+		return "#ffd080";
+	};
+	const logLine = (text, actor = null, kind = "game") => {
+		const name = actor?.getName?.() || actor?.creResRef || actor?.getScriptName?.() || null;
+		logLines.push({ text, name, color: speakerColor(actor), kind });
 		if (logLines.length > 8) logLines.shift();
 		logEl.style.display = "block";
 		logEl.replaceChildren(
-			...logLines.map((l) => Object.assign(document.createElement("div"), { textContent: l })),
+			...logLines.map((l) => {
+				const div = document.createElement("div");
+				if (l.name) {
+					const b = document.createElement("b");
+					b.textContent = `${l.name}: `;
+					b.style.color = l.color;
+					div.append(b);
+				}
+				const span = document.createElement("span");
+				span.textContent = l.text;
+				span.style.color =
+					l.kind === "combat" ? "#ffb0a0" : l.kind === "system" ? "#8a90a4" : "#d8d8e4";
+				div.append(span);
+				return div;
+			}),
 		);
 	};
 	// Compact inline JSON for event logs (console otherwise collapses objects to
@@ -375,9 +416,14 @@ async function boot(filesystem, label) {
 			requestDestination?.(event.area);
 		}
 	};
+	// Overhead speech (OverHeadText presentation, OverHeadText.cpp:158–196): the
+	// engine owns the text queue/timing model; the host projects it above the actor
+	// for ~6s with a slow upward scroll (rule 5 — pixels are the host's job).
+	const overheadTexts = new Map(); // actor → { text, start }
 	eng.onDisplayString = (text, actor) => {
 		console.info(`[game text] ${debugActor(actor)?.name ?? ""}`, j(text));
-		logLine(text);
+		logLine(text, actor);
+		if (actor?.Pos && text) overheadTexts.set(actor, { text, start: performance.now() });
 	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
@@ -394,10 +440,13 @@ async function boot(filesystem, label) {
 			`[dialog] ${ev.reply ? "reply" : "line"} ${debugActor(ev.entity)?.name ?? ""} #${ev.strRef}`,
 			j(text),
 		);
+		// Dialog speech also floats above the speaker's head (GemRB OverHeadText).
+		if (ev.entity?.Pos && text) overheadTexts.set(ev.entity, { text, start: performance.now() });
 		const div = document.createElement("div");
 		div.className = ev.reply ? "line reply" : "line";
 		const b = document.createElement("b");
 		b.textContent = `${actorName(ev.entity)}: `;
+		b.style.color = speakerColor(ev.entity);
 		div.append(b, document.createTextNode(text || `#${ev.strRef}`));
 		dialogLines.append(div);
 		dialogEl.scrollTop = dialogEl.scrollHeight;
@@ -1108,6 +1157,34 @@ async function boot(filesystem, label) {
 			ctx.fillStyle = a.InParty ? "#40ff40" : "#ff5050";
 			ctx.fillRect(a.Pos.x - w / 2, a.Pos.y - 46, w * Math.max(0, Math.min(1, hp / max)), 4);
 		}
+		// Overhead speech: project the engine's display strings above the speaker
+		// (OverHeadText.cpp:158–196 — ~6s lifetime, slow upward scroll, fade out).
+		const ohNow = performance.now();
+		ctx.textAlign = "center";
+		ctx.textBaseline = "bottom";
+		ctx.font = "13px sans-serif";
+		ctx.lineJoin = "round";
+		for (const [a, oh] of overheadTexts) {
+			const elapsed = ohNow - oh.start;
+			if (elapsed > 6000 || !a.Pos || a.getCurrentArea?.() !== map) {
+				overheadTexts.delete(a);
+				continue;
+			}
+			const scroll = Math.min(24, elapsed / 250);
+			const fade = elapsed > 5000 ? 1 - (elapsed - 5000) / 1000 : 1;
+			const lines = wrapText(oh.text, 34);
+			const baseY = a.Pos.y - 52 - scroll;
+			ctx.lineWidth = 3 / view.zoom;
+			for (let i = 0; i < lines.length; i++) {
+				const ly = baseY - (lines.length - 1 - i) * 15;
+				ctx.strokeStyle = `rgba(0,0,0,${0.85 * fade})`;
+				ctx.strokeText(lines[i], a.Pos.x, ly);
+				ctx.fillStyle = `rgba(255,255,255,${fade})`;
+				ctx.fillText(lines[i], a.Pos.x, ly);
+			}
+		}
+		ctx.textAlign = "start";
+		ctx.textBaseline = "alphabetic";
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		if (boxDrag) {
 			ctx.strokeStyle = "#40ff40";

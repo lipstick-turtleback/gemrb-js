@@ -4254,7 +4254,7 @@ export class Actor extends Movable {
 					this.overHead.setText(text, true, true);
 				} else if (!this.services.hasStringReference?.(HCStrings.Damage2) || !damager) {
 					// bg1 and iwd, or any traps or self-infliction
-					const msg = this.services.getString?.(HCStrings.Damage1) ?? "";
+					const msg = this.services.getHCString?.(HCStrings.Damage1) ?? "";
 					this.services.displayStringName?.(`${msg} (${damage})`, this);
 				} else {
 					// bg2: <DAMAGER> did <AMOUNT> damage to <DAMAGEE>
@@ -6117,11 +6117,11 @@ export class Actor extends Movable {
 				this.usedLeftHand &&
 				(this.services.hasStringReference?.(HCStrings.AttackRollLeft) ?? false)
 			) {
-				leftRight = this.services.getString?.(HCStrings.AttackRollLeft) ?? "";
+				leftRight = this.services.getHCString?.(HCStrings.AttackRollLeft) ?? "";
 			} else {
-				leftRight = this.services.getString?.(HCStrings.AttackRoll) ?? "";
+				leftRight = this.services.getHCString?.(HCStrings.AttackRoll) ?? "";
 			}
-			const hitMiss = this.services.getString?.(success ? HCStrings.Hit : HCStrings.Miss) ?? "";
+			const hitMiss = this.services.getHCString?.(success ? HCStrings.Hit : HCStrings.Miss) ?? "";
 			const sign = rollMod >= 0 ? "+" : "-";
 			const rollLog = `${leftRight} ${roll} ${sign} ${Math.abs(rollMod)} = ${roll + rollMod} : ${hitMiss}`;
 			this.services.displayStringName?.(rollLog, this);

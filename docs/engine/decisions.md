@@ -1948,3 +1948,24 @@ map edge (canvas height−64, the Map.cpp:317 direction fallback) — never the 
 Browser-verified: AR0603 debug party now spawns at the south edge (1844,3136).
 (Note: the engine's own travel via Map::useExit→moveToNewArea→resolveEntrance already
 places correctly; this fixes the host's zone-picker/initial-load path.)
+
+## 2026-11-17 — overhead speech, colored in-game log, HCStrings combat-label fix
+
+**Overhead NPC speech** (owner request): dialog lines and game text now float above
+the speaker's head (OverHeadText.cpp:158–196 presentation — ~6s lifetime, upward
+scroll, fade, word-wrap, black outline). The engine owns the text model; the host
+projects it (rule 5). Wired via onDisplayString + the dialog addLine seam. Browser-
+verified: Jaheira's line renders above her head.
+
+**In-game DOM log** (owner request): the combatlog panel now shows colored authors
+(party green / hostile red / neutral amber via the EA ladder, getSpeakerColor) +
+kind-colored text, and wraps long lines. Dialog panel authors colored too.
+
+**HCStrings combat-label fix**: combat feedback showed dialog quotes ("Lea'liyl
+14+7=21 : You have known us...") because the engine treated HCStrings enum values as
+direct TLK strrefs. GemRB resolves them through DisplayMessage::StrRefs (strings.2da,
+DisplayMessage.cpp:112–118): HCStrings[175]→14643 "Attack Roll", [177]→16460 "Hit",
+[178]→16461 "Miss". Fix: export StrRefs, load strings.2da in boot (added to
+BOOT_TABLES), prefetch the resolved strrefs, add a getHCString service, and route
+Actor.js combat/damage feedback + the displaymsg facade through it. Browser-verified:
+"Shadow: Attack Roll 3 + 10 = 13 : Miss". Gate 2203/2203.
