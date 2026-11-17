@@ -738,3 +738,11 @@ wallsIntersectingRegion lazy-loads it and uses WF_DISABLED=0x80 (was &1). Behind
 delegates. Host calls map.setWallGeometry(area.wed) alongside the painter walls.
 GetNextPile iterates pile containers only. Cleared warns; pinned (real-disc AR0602 +
 synthetic pile). Gate 2291/2291.
+
+## 2026-11-18 — holistic browser verification (integrated game)
+
+After the audio/occlusion/overhead/VVC work, a full browser boot of AR0602 (debug party)
+renders correctly with no page errors: party selection circles + HP bars, wall occlusion
+over the cage geometry, ground loot pile, and the item action bar. Combat/spell/dialog
+paths exercised in prior probes; the integrated loop (boot → render → input → tick) is
+stable. Gate 2310/2310.
