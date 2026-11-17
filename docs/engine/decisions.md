@@ -657,3 +657,55 @@ PLAYER1 parity: the protagonist tree's top-level states are story-gated
 feedback, pinned); setting the global opens state 0. Demo AR0602 ships no
 dialog-bearing creatures (Imoen is spawned by the intro flow / pinned via spawn).
 Totals: unit 3156/3238/0 (3238/3238 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 923: rule-derived party — the chargen numeric laws land
+
+**The demo party is no longer hand-set.** createPartyMember now builds PCs the way
+the engine's chargen does: the **charbase.cre template** (CharGen.py:20
+CreatePlayer("charbase") — THAC0 20 / saves 20) plus class/level/abilities, then
+the ported numeric laws derive the real stats from the disc tables. Verified:
+fighter L7 CON16 → THAC0 13, saves 10/12/11/12/13 (SAVEWAR), HP 84 (7×10 + warrior
+CON 2×7), lore 7, APR 2, gold 5d4×10; mage L7 → THAC0 18, HP 28, lore 21; cleric
+L7 → THAC0 16, HP 56 (boot-chargen.test.js, 4 pins).
+
+New engine module **core/CharGen.js** (the GUI-script numeric laws, cited):
+
+- **InitActorTables** (Actor.cpp:1977–2060, BG2 branch) — the r863 census's genuine
+  gap: classes.2da + clastext.2da + xpcap.2da → levelStats / className2ID /
+  multiclassIDs / maxLevelForHpRoll / classesiwd2 / xpCap. getClassLevel /
+  GetFighterLevel / GetHpAdjustment all ride on it. **First-row-wins ID→name**:
+  BARBARIAN shares FIGHTER's CLASSID 2 and must not shadow it (ClassText.FindValue
+  semantics) — caught by the pin.
+- **SetupSavingThrows / SetupThaco / SetupLore / SetupHP** (LUCommon.py:192–457):
+  class save tables + racial (racedata SAVE) + class SAVEBONUS; thac0.2da
+  [class][level+1] only-if-better; lore RATE × level; hpclass → per-class HP table
+  summed over levels (BG2 default maximum rolls; the difficulty>=3 MIN_ROLL branch
+  kept). Single-class focus; multi/dual limbs ported structurally, unexercised.
+- **CharGenEnd.py OnLoad core** (:34–77): APR 2, zero HP, the four setups, class
+  abilities, strtgold ROLLS/SIDES/MODIFIER×MULTIPLIER, EA_PC. Plus starting XP
+  (GUICG2.py:154 clskills STARTXP).
+- **ResolveClassAbilities** (GUICommon.py:137–157): clskills ABILITIES → applyClab
+  (the r868 port). Demo CLAB tables are empty (****) — faithful no-op on the demo,
+  live on retail data.
+- **GetConstitutionBonus** (Interface.cpp:3996–4011): hpconbon column lookup; wired
+  as the getConstitutionBonus service with statConHpNormal/Warrior, so
+  GetHpAdjustment/RefreshHP give warriors their CON bonus (the class-level services
+  getFighterLevel…getShamanLevel = getClassLevel(ISCLASS) are now wired too).
+
+Wiring: clastext vendored from GemRB unhardcoded/bg2 (the demo lacks it; the
+sanctioned engine-table exception, via scripts/vendor-unhardcoded.mjs allowlist) —
+loadTable falls back to it like GemRB's lowest-priority mount (Interface.cpp:328–401).
+Per-class save/HP/CLAB tables prefetched dynamically from classes/hpclass/clskills.
+CHARBASE + the starting kit (SW1H01/LEAT01/POTN54, demo-verified resrefs — the CLAB
+starting-items column is not on the demo; documented deviation, same kit as
+sim/chargen.js) prefetched at boot; the kit is equipped via EquipBestWeapon.
+
+**TLK creature names**: getLongName/getShortName now resolve the CRE long/short
+strrefs through the host's prefetched string cache (getString seam); getDefaultName
+added for the combat-feedback TARGETNAME token. The host prefetches every area
+actor's name strrefs and the log/dialog panels use getName().
+
+Bug fixes found by the pins: RAND(min,max) is uniform, not dice — chargen gold/HP
+rolls now use a rollDice helper (GemRB.Roll semantics); Table mixed string-row +
+numeric-column queries crash columnIndex — MIN_ROLL queried by name.
+Totals: unit 3156/3242/0 (3242/3242 with GRB_TEST_DATA).

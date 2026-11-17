@@ -1,0 +1,106 @@
+// Boot chargen pins (docs/engine/boot-plan.md "full party"): the ported numeric
+// laws (CharGenEnd.py / LUCommon.py / InitActorTables) derive real PC stats from
+// the demo disc tables — THAC0/saves/HP/lore/gold/APR per class, the charbase
+// template, and the class-system mapping.
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bootEngine } from "../src/boot.js";
+import { getConstitutionBonus, initActorTables } from "../src/core/CharGen.js";
+import { IE } from "../src/includes/ie_stats.js";
+
+const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const ENABLED = process.env.GRB_TEST_DATA === "1";
+const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+
+async function boot() {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	return bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+}
+
+test("InitActorTables maps class IDs first-row-wins (BARBARIAN shares FIGHTER's ID 2)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const eng = await boot();
+	const tables = initActorTables(eng.gameData);
+	assert.equal(tables.id2ClassName[2], "FIGHTER", "kit must not shadow the base class");
+	assert.equal(tables.id2ClassName[1], "MAGE");
+	assert.equal(tables.className2ID.FIGHTER, 2);
+	assert.equal(tables.className2ID.BARBARIAN, 2);
+	// single-class FIGHTER: IE_LEVEL rides the ISFIGHTER slot
+	assert.equal(tables.levelStats[1][0], IE.IE_LEVEL);
+	assert.ok(tables.maxLevelForHpRoll[1] > 0, "CONBONLVL imported");
+});
+
+test("GetConstitutionBonus reads hpconbon columns (Interface.cpp:3996)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const eng = await boot();
+	assert.equal(getConstitutionBonus(eng.gameData, 1, 16), 2, "CON 16 warrior +2/level");
+	assert.equal(getConstitutionBonus(eng.gameData, 0, 12), 0, "CON 12 normal +0");
+	assert.equal(getConstitutionBonus(eng.gameData, 9, 16), -9999, "bad column guard");
+});
+
+test("fighter L7 CON16: rule-derived THAC0/saves/HP/lore/APR/gold (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const eng = await boot();
+	const pc = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		abilities: { con: 16 },
+		name: "FIGHTER",
+	});
+	assert.equal(pc.ToHit.base, 13, "thac0.2da FIGHTER level 7");
+	assert.deepEqual(
+		[
+			IE.IE_SAVEVSDEATH,
+			IE.IE_SAVEVSWANDS,
+			IE.IE_SAVEVSPOLY,
+			IE.IE_SAVEVSBREATH,
+			IE.IE_SAVEVSSPELL,
+		].map((s) => pc.getBase(s)),
+		[10, 12, 11, 12, 13],
+		"SAVEWAR level 7",
+	);
+	assert.equal(pc.getStat(IE.IE_MAXHITPOINTS), 84, "7×10 HP + CON16 warrior 2×7");
+	assert.equal(pc.getStat(IE.IE_HITPOINTS), 84);
+	assert.equal(pc.getBase(IE.IE_LORE), 7, "lore RATE 1 × 7");
+	assert.equal(pc.getBase(IE.IE_NUMBEROFATTACKS), 2, "CharGenEnd.py:34 base APR");
+	assert.equal(pc.getBase(IE.IE_EA), IE.EA_PC);
+	const gold = pc.getBase(IE.IE_GOLD);
+	assert.ok(gold >= 50 && gold <= 200 && gold % 10 === 0, `strtgold 5d4×10, got ${gold}`);
+	assert.ok(pc.getWeapon(false), "starting kit equipped a melee weapon");
+	assert.equal(pc.getDialog(), "PLAYER1", "protagonist dialog");
+	assert.ok(pc.getBase(IE.IE_XP) > 0, "starting XP (GUICG2.py:154)");
+});
+
+test("mage L7 / cleric L7 derive their own progressions (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const eng = await boot();
+	const mage = eng.createPartyMember({
+		classId: 1,
+		level: 7,
+		abilities: { con: 12 },
+		name: "MAGE",
+	});
+	assert.equal(mage.ToHit.base, 18, "thac0.2da MAGE level 7");
+	assert.equal(mage.getStat(IE.IE_MAXHITPOINTS), 28, "7×4 HP, CON12 +0");
+	assert.equal(mage.getBase(IE.IE_LORE), 21, "lore RATE 3 × 7");
+	const cleric = eng.createPartyMember({
+		classId: 3,
+		level: 7,
+		abilities: { con: 14 },
+		name: "CLERIC",
+	});
+	assert.equal(cleric.ToHit.base, 16, "thac0.2da CLERIC level 7");
+	const conBonus = getConstitutionBonus(eng.gameData, 0, 14); // CON14 normal = 0 on the demo
+	assert.equal(cleric.getStat(IE.IE_MAXHITPOINTS), 56 + conBonus * 7, "7×8 HP + CON bonus × 7");
+});

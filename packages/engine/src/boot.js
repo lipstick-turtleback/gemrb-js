@@ -24,8 +24,17 @@ import {
 	parseSpl,
 	parseSto,
 	parseTlk,
+	UNHARDCODED_BG2,
 } from "@grb/core";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
+import {
+	finishChargen,
+	getConstitutionBonus,
+	ISCLASS,
+	initActorTables,
+	STAT_CON_HP_NORMAL,
+	STAT_CON_HP_WARRIOR,
+} from "./core/CharGen.js";
 import { bg2TimeStruct, TimeStruct, withinPersonalRange } from "./core/Core.js";
 import { DF_IN_DIALOG, DF_OPENCONTINUEWINDOW, DF_OPENENDWINDOW } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
@@ -292,7 +301,11 @@ export function createGameDataServices(cache, opts = {}) {
 		loadTable: (ref) => {
 			const key = upper(ref);
 			if (wrapped.has(key)) return wrapped.get(key);
-			const t = cache.peekTable(key);
+			let t = cache.peekTable(key);
+			// GemRB mounts unhardcoded/<game> as the lowest-priority source
+			// (Interface.cpp:328–401); the demo lacks clastext, so the vendored
+			// GemRB bg2 table fills in (class IDs for InitActorTables).
+			if (!t && key === "CLASTEXT") t = parse2da(UNHARDCODED_BG2["clastext.2da"], key);
 			const w = t ? new Table(t, key) : null;
 			wrapped.set(key, w);
 			return w;
@@ -358,6 +371,18 @@ export const COMBAT_TABLES = [
 	"racethac", // GetRacialTHAC0Bonus
 	"reputati",
 	"fistweap", // GetFist (GameData.cpp:1094) — the innate fist weapon ladder
+];
+
+/** Chargen tables (CharGenEnd.py / LUCommon.py laws; best-effort). The per-class
+ * save/HP/CLAB tables are fetched dynamically from classes/hpclass/clskills. */
+export const CHARGEN_TABLES = [
+	"lore", // SetupLore RATE
+	"hpclass", // SetupHP class → table
+	"hpconbon", // CON bonus + MIN_ROLL (Interface.cpp:3996)
+	"strtgold", // starting gold
+	"racedata", // racial save bonuses
+	"xpcap", // InitActorTables XP caps
+	"clastext", // class IDs (vendored fallback when the install lacks it)
 ];
 
 /** IDS symbol tables for the script runtime + projectile server (BG2 names). */
@@ -445,12 +470,38 @@ export async function bootEngine({
 	const cache = createResourceCache(scheduler, { logger });
 	await cache.prefetchTables(BOOT_TABLES);
 	await cache.prefetchTables(COMBAT_TABLES);
+	await cache.prefetchTables(CHARGEN_TABLES);
 	await cache.prefetchIdsMany(SCRIPT_IDS);
 	await cache.prefetchAvatarTables();
 	// SetupFist (Actor.cpp:10098) gives every actor the FIST innate weapon.
 	await cache.prefetchItem("FIST");
 	// the protagonist dialog tree (party-member talks; GAM/char-gen supply it later)
 	await cache.prefetchDlg("PLAYER1");
+	// the PC template (CharGen.py:20 CreatePlayer("charbase")) — THAC0 20 / saves 20
+	await cache.prefetchCreature("CHARBASE");
+	// the starting kit (demo-verified resrefs; createPartyMember equips them)
+	await Promise.all(["SW1H01", "LEAT01", "POTN54"].map((r) => cache.prefetchItem(r)));
+	// per-class save/HP/CLAB tables referenced by classes/hpclass/clskills
+	{
+		const wrapped = (ref) => {
+			const t = cache.peekTable(ref);
+			return t ? new Table(t, ref) : null;
+		};
+		const refs = new Set();
+		const classes = wrapped("classes");
+		const clskills = wrapped("clskills");
+		const hpclass = wrapped("hpclass");
+		for (let i = 0; i < (classes?.getRowCount() ?? 0); i++) {
+			const name = classes.getRowName(i);
+			const save = classes.queryField(name, "SAVE");
+			if (save && save !== "*") refs.add(save);
+			const ab = clskills?.queryField(name, "ABILITIES");
+			if (ab && ab !== "*") refs.add(ab);
+			const hp = hpclass?.queryField(name, "TABLE");
+			if (hp && hp !== "*") refs.add(hp);
+		}
+		await cache.prefetchTables([...refs]);
+	}
 
 	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
 	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
@@ -766,6 +817,34 @@ export async function bootEngine({
 	// per-step time denominator DoStep uses to scale movement (Movable.cpp:499).
 	gameData.setStepTime(566);
 
+	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
+	const classTables = initActorTables(gameData);
+	actorServices.classcount = classTables.classcount;
+	actorServices.levelStats = classTables.levelStats;
+	actorServices.multiclassIDs = classTables.multiclassIDs;
+	actorServices.maxLevelForHpRoll = classTables.maxLevelForHpRoll;
+	actorServices.classesiwd2 = classTables.classesiwd2;
+	actorServices.className2ID = classTables.className2ID;
+	// GetFighterLevel et al. (Actor.h:1010–1024) = GetClassLevel(ISCLASS).
+	const classLevel = (is) => (actor) => actor.getClassLevel(is);
+	actorServices.getFighterLevel = classLevel(ISCLASS.FIGHTER);
+	actorServices.getMageLevel = classLevel(ISCLASS.MAGE);
+	actorServices.getThiefLevel = classLevel(ISCLASS.THIEF);
+	actorServices.getBarbarianLevel = classLevel(ISCLASS.BARBARIAN);
+	actorServices.getBardLevel = classLevel(ISCLASS.BARD);
+	actorServices.getClericLevel = classLevel(ISCLASS.CLERIC);
+	actorServices.getDruidLevel = classLevel(ISCLASS.DRUID);
+	actorServices.getMonkLevel = classLevel(ISCLASS.MONK);
+	actorServices.getPaladinLevel = classLevel(ISCLASS.PALADIN);
+	actorServices.getRangerLevel = classLevel(ISCLASS.RANGER);
+	actorServices.getSorcererLevel = classLevel(ISCLASS.SORCERER);
+	actorServices.getShamanLevel = classLevel(ISCLASS.SHAMAN);
+	// GetHpAdjustment's CON bonus (Interface.cpp:3996, hpconbon columns).
+	actorServices.getConstitutionBonus = (column, value) =>
+		getConstitutionBonus(gameData, column, value);
+	actorServices.statConHpNormal = STAT_CON_HP_NORMAL;
+	actorServices.statConHpWarrior = STAT_CON_HP_WARRIOR;
+
 	// --- GameControl stub: the viewport/dialog state the engine consults. The host
 	// owns the camera (moveViewportTo is a no-op seam — the dialog centering is a
 	// render-fidelity step). The viewport defaults to "everything" (the interim host
@@ -949,9 +1028,12 @@ export async function bootEngine({
 	});
 
 	/**
-	 * Create a player-character actor (demo party until the full char-gen/GAM path lands).
-	 * Sets base stats + a creature inventory and runs InitStatsOnLoad so SetAnimationID
-	 * derives the movement rate/stance, using the same wired services as CRE import.
+	 * Create a player-character actor via the ported chargen numeric laws: the
+	 * charbase.cre template (CharGen.py:20 CreatePlayer) + class/level/abilities,
+	 * then CharGenEnd.py's stat setup (THAC0/saves/HP/lore/gold/APR from the real
+	 * tables) + class abilities + a starting kit. InitStatsOnLoad afterwards adds
+	 * the CON HP adjustment (GetHpAdjustment) and derives the movement rate.
+	 * `hp` is an optional override for harnesses; the host lets the rules derive it.
 	 */
 	function createPartyMember({
 		classId = 2,
@@ -959,11 +1041,13 @@ export async function bootEngine({
 		sex = 1,
 		race = 1,
 		animId = 0x6000,
-		hp = 60,
+		hp = null,
 		abilities = {},
 		name = "",
 	} = {}) {
-		const actor = new Actor(actorServices);
+		// the charbase template carries THAC0 20 / saves 20 / the voodoo ranges
+		const actor =
+			importCreature(cache.peekCreature("CHARBASE"), actorServices) ?? new Actor(actorServices);
 		const b = actor.BaseStats;
 		b[IE.IE_STR] = abilities.str ?? 16;
 		b[IE.IE_STREXTRA] = abilities.strextra ?? 0;
@@ -972,25 +1056,35 @@ export async function bootEngine({
 		b[IE.IE_INT] = abilities.int ?? 10;
 		b[IE.IE_WIS] = abilities.wis ?? 10;
 		b[IE.IE_CHR] = abilities.chr ?? 10;
-		b[IE.IE_EA] = IE.EA_PC;
 		b[IE.IE_RACE] = race;
 		b[IE.IE_CLASS] = classId;
 		b[IE.IE_SEX] = sex;
 		b[IE.IE_LEVEL] = level;
 		b[IE.IE_ANIMATION_ID] = animId;
-		b[IE.IE_HITPOINTS] = hp;
-		b[IE.IE_MAXHITPOINTS] = hp;
-		// the voodoo ranges every CRE import gets (CREImporter.cpp:827–828);
-		// char-gen will derive the real PC values later.
-		b[IE.IE_VISUALRANGE] = 28; // Scriptable.VOODOO_VISUAL_RANGE
-		b[IE.IE_DIALOGRANGE] = 15; // VOODOO_DIALOG_RANGE (voodooconst.h:48)
+		actor.Modified = [...b];
 		actor.scriptName = name;
 		// the protagonist dialog (GAM/char-gen supply the real one later)
 		actor.setDialog("PLAYER1");
-		actor.inventory = new Inventory(actorServices);
-		actor.inventory.setInventoryType(ieInventoryType.CREATURE);
-		actor.inventory.setOwner(actor);
-		actor.inventory.setSlotCount(38 + 1);
+		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
+		finishChargen(actor, gameData, classTables);
+		if (hp != null) {
+			b[IE.IE_HITPOINTS] = hp;
+			b[IE.IE_MAXHITPOINTS] = hp;
+		}
+		// starting kit — demo-verified resrefs (the CLAB starting-items column is
+		// not on the demo disc; documented deviation, same kit as sim/chargen.js)
+		const kit = classId === 1 ? ["SW1H01", "POTN54"] : ["SW1H01", "LEAT01", "POTN54"];
+		for (const ref of kit) {
+			const slot =
+				ref === "SW1H01"
+					? Inventory.getWeaponSlot()
+					: ref === "LEAT01"
+						? Inventory.getArmorSlot()
+						: Inventory.getInventorySlot();
+			actor.inventory.addSlotItemRes(ref, slot, 0, 0, 0);
+		}
+		actor.inventory.setEquipped(0, 0);
+		actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		actor.initStatsOnLoad();
 		actor.refreshEffectsNow();
 		return actor;

@@ -180,7 +180,7 @@ async function boot(filesystem, label) {
 	const dialogEl = document.getElementById("dialog");
 	const dialogLines = document.getElementById("dialog-lines");
 	const dialogOptions = document.getElementById("dialog-options");
-	const actorName = (a) => a?.scriptName || a?.creResRef || (a?.InParty ? "Party" : "Someone");
+	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
 		const div = document.createElement("div");
@@ -259,6 +259,15 @@ async function boot(filesystem, label) {
 	const map = eng.game.getMap(areaName, true);
 	if (!map) throw new Error(`area ${areaName} not found`);
 	map.initActors();
+	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
+	// them so the sync getName seam resolves (combat log, dialog panel, tooltips).
+	await Promise.all(
+		map.actors.flatMap((a) =>
+			[a.creLongStrRef, a.creShortStrRef]
+				.filter((s) => typeof s === "number" && s >= 0)
+				.map((s) => eng.prefetchString(s).catch(() => "")),
+		),
+	);
 
 	// --- Viewport rendering (GemRB GameControl::DrawSelf -> Map::DrawMap(viewport)) ---
 	// The composed floor is an offscreen source; the visible canvas IS the viewport. Each
@@ -319,14 +328,14 @@ async function boot(filesystem, label) {
 	};
 	centerOn(startPos);
 
-	// Demo party (until the full char-gen/GAM flow lands): spawn PC classes at the start
-	// position via the engine's createPartyMember so the player controls real characters.
+	// Demo party: rule-derived PCs (charbase template + the ported chargen laws —
+	// THAC0/saves/HP/lore/gold/APR from the real tables, class kit equipped).
+	// The full char-gen GUI flow / GAM load is a later milestone.
 	const party = [
 		eng.createPartyMember({
 			classId: 2,
 			level: 7,
 			animId: 0x6000,
-			hp: 62,
 			name: "FIGHTER",
 			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
 		}),
@@ -334,7 +343,6 @@ async function boot(filesystem, label) {
 			classId: 1,
 			level: 7,
 			animId: 0x6001,
-			hp: 30,
 			name: "MAGE",
 			abilities: { int: 17, dex: 15, con: 12 },
 		}),
@@ -342,7 +350,6 @@ async function boot(filesystem, label) {
 			classId: 3,
 			level: 7,
 			animId: 0x6003,
-			hp: 48,
 			name: "CLERIC",
 			abilities: { wis: 17, str: 14, con: 14 },
 		}),
@@ -352,13 +359,6 @@ async function boot(filesystem, label) {
 		map.addActor(pc, true);
 		eng.game.joinParty(pc); // the game.pcs roster + InParty slot (Game.cpp:1699)
 	});
-	// Starting weapon for the fighter so the attack chain has a melee header
-	// (equipping effects/quickslots are a later step; SetEquippedSlot interim).
-	await eng.cache.prefetchItem("SW1H01");
-	party[0].inventory.setSlotItemRes("SW1H01", 35); // SLOT_MELEE
-	party[0].inventory.Equipped = 0;
-	party[0].inventory.cacheAllWeaponInfo();
-	party[0].refreshEffectsNow();
 
 	// Interactive area objects (doors/containers/info-points): hover highlight + click.
 	// Doors start closed and toggle on click (open/close polygon swap); the tile-art
@@ -700,7 +700,7 @@ async function boot(filesystem, label) {
 					const action = eng.textCompiler?.generateActionDirect("NIDSpecial3()", nearest);
 					if (action) pc.commandActor(action);
 				}
-				logLine(`Attack: ${nearest.scriptName || nearest.creResRef}`);
+				logLine(`Attack: ${nearest.getName?.() || nearest.creResRef}`);
 			} else if (!hostile && !ev.shiftKey && (nearest.getDialog() || nearest.InParty)) {
 				// Interim talk input (BG2 uses the talk button + target mode,
 				// GameControl::TryToTalk): clicking a friendly/neutral creature or a

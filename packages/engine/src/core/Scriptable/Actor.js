@@ -3081,12 +3081,17 @@ export class Actor extends Movable {
 		else play("initialMeet");
 	}
 
-	/** GetShortName (Actor.h:677) — the tooltip/short name. */
+	/** GetShortName (Actor.h:677) — the tooltip/short name. The TLK strref from
+	 * the CRE resolves through the host's prefetched string cache (getString). */
 	getShortName() {
-		return this.ShortName ?? "";
+		return this.ShortName ?? this.services.getString?.(this.creShortStrRef) ?? "";
 	}
 	getLongName() {
-		return this.LongName ?? this.getScriptName();
+		return this.LongName ?? (this.services.getString?.(this.creLongStrRef) || this.getScriptName());
+	}
+	/** GetDefaultName — the name combat feedback tokens use (TARGETNAME). */
+	getDefaultName() {
+		return this.getShortName() || this.getScriptName();
 	}
 	hasMovementInProgress() {
 		return super.hasMovementInProgress();

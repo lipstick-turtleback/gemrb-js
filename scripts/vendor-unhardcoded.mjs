@@ -32,7 +32,11 @@ const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 // data, so we vendor them (plus wildmag/modal) for the boot path.
 const DIRS = [
 	["bg2ee", "UNHARDCODED_BG2EE"],
-	["bg2", "UNHARDCODED_BG2", ["itemtype.2da", "wildmag.2da", "modal.2da", "moverate.2da"]],
+	[
+		"bg2",
+		"UNHARDCODED_BG2",
+		["itemtype.2da", "wildmag.2da", "modal.2da", "moverate.2da", "clastext.2da"],
+	],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 
