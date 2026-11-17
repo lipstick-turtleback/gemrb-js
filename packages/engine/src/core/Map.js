@@ -2192,8 +2192,10 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** UpdateTraversabilityCache (Map.cpp:691–694) — mechanical port, unverified. */
+	// UpdateTraversabilityCache (Map.cpp:691–694) — delegates to the per-frame token
+	// cache (TraversabilityCache.update, pinned by batch68-traversability.test.js; the
+	// full-rebuild vs upstream incremental diff is a documented performance deviation).
 	updateTraversabilityCache() {
-		console.warn("unverified, mechanically translated: Map.UpdateTraversabilityCache");
 		return this.traversabilityCache?.update?.() ?? false;
 	}
 
