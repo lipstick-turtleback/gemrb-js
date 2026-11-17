@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BinaryFormatError, parseFnt } from "@grb/core";
+import { BinaryFormatError } from "@grb/core";
+import { parseFnt } from "@grb/engine";
 
 function buildFnt() {
 	const G = 2;

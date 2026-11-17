@@ -395,6 +395,7 @@ export {
 } from "./core/Region.js";
 export { Resource } from "./core/Resource.js";
 export { ResourceDesc } from "./core/ResourceDesc.js";
+export { parseWfx, WFX_FLAGS, WFX_SIZE } from "./core/ResourceManager.js";
 export {
 	ActorMgr,
 	AnimationMgr,
@@ -815,6 +816,7 @@ export {
 	TLK_FLAG_WILD_SURROUND,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
+export { FNT_HEADER_SIZE, parseFnt } from "./plugins/TTFImporter/FNT.js";
 export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 export {
 	parseWed,

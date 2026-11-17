@@ -1,4 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: plugins/TTFImporter/TTFFontManager.cpp (FNT BAM-font)
+// Purpose: FNT (BAM-font) decode in the engine TTFImporter plugin (GemRB shape).
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/fnt.js ---
+import { BinaryFormatError } from "@grb/core";
+
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 /**
  * FNT (EE bitmap font) parser — a texture-atlas font: per-glyph rectangles into a
@@ -10,8 +22,6 @@
  *   (S×G×16) → kerning (K×8) → glyph coordinates (S×G×14).
  * Parsed for preservation even though the web host renders text with CSS fonts.
  */
-
-import { BinaryFormatError } from "../binary/errors.js";
 
 export const FNT_HEADER_SIZE = 16;
 

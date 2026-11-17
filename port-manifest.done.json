@@ -1999,7 +1999,7 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 320,
-			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags Phase 2: the behavioral resource pipeline (createGameSources=InitAddResourceSources, ResourceScheduler, DirectorySource/KeySource/StaticSource/MemoryFilesystem, resource-types extToType/TYPE_BY_EXT, platform contracts) moved from @grb/core resources/ into engine/core/Resources/. boot.js + host + cli + ~36 tests + platform adapters re-pointed to engine.",
+			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags Phase 2: the behavioral resource pipeline (createGameSources=InitAddResourceSources, ResourceScheduler, DirectorySource/KeySource/StaticSource/MemoryFilesystem, resource-types extToType/TYPE_BY_EXT, platform contracts) moved from @grb/core resources/ into engine/core/Resources/. boot.js + host + cli + ~36 tests + platform adapters re-pointed to engine. Phase 2: WFX decode (parseWfx/WFX_SIZE/WFX_FLAGS) moved from @grb/core formats/wfx.js into engine/core/ResourceManager.js (ResourceManager.cpp WFX reading).",
 			"portPercent": 100
 		},
 		"core/ResourceManager.h": {
@@ -2286,7 +2286,7 @@
 				"packages/engine/test/batch16-scriptedanimation3.test.js"
 			],
 			"round": 392,
-			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16)",
+			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16) Phase 2: the sim-era core parseVvc decoder retired as redundant — the faithful ScriptedAnimation.loadVVC (batch14 tests) is canonical.",
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.h": {
@@ -3009,7 +3009,7 @@
 				"packages/engine/test/batch17-vefobject.test.js"
 			],
 			"round": 393,
-			"notes": "single-VVC wrap, AddEntry, Load2DA/LoadVEF/ReadEntry, lazy create fallthrough, UpdateDrawingState/Draw, GetSingleObject; gamedata/game/time injected",
+			"notes": "single-VVC wrap, AddEntry, Load2DA/LoadVEF/ReadEntry, lazy create fallthrough, UpdateDrawingState/Draw, GetSingleObject; gamedata/game/time injected Phase 2: the sim-era core parseVef decoder retired as redundant — the faithful VEFObject.loadVEF (batch17 test) is canonical.",
 			"portPercent": 100
 		},
 		"core/VEFObject.h": {
@@ -4555,7 +4555,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
-			"notes": "TTF font management is native in the browser; host font seam",
+			"notes": "TTF font management is native in the browser; host font seam Phase 2: FNT (BAM-font) decode moved from @grb/core formats/fnt.js into engine/plugins/TTFImporter/FNT.js.",
 			"round": 482,
 			"portPercent": 0
 		},
