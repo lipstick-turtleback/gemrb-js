@@ -1423,3 +1423,20 @@ on the faithful `core/Streams/DataStream.js` (mirroring GemRB's single-file
 importers), retire core's invented `BinaryReader`/`RgbaCanvas`/`composeAreaView`
 and duplicated `logging`/`avatars`, shrink `@grb/core` to shared GemRB-core
 primitives, and update rule 4 + the port-plan conventions accordingly.
+
+## 2026-11-17 — _archive_ is committed (durable hints), reversing local-only
+
+Owner decision: the archived reference code (old web-ui/e2e/server + the legacy
+sim) is now **committed**, not gitignored/local-only. Rationale: the sim is an
+active reference for the core restructure (re-mapping 114 legacy ledger entries
+to engine), so the hints must survive a fresh clone / new machine rather than
+live on one disk; this also fits the preservation mission. The earlier
+local-only convention ("the active history still holds it") traded durability
+for leanness; with the archive now guiding ongoing work, durability wins.
+
+Verified the archive is free code only (js/scss/jsx/html/mjs/json, ~3 MB, no IE
+game-data binaries — rule 2); `.DS_Store` stays globally ignored. It remains
+**out of the gate**: biome excludes `**/_archive_`, `.prettierignore` lists it,
+and the test glob (`packages/**` + `apps/**`) and web build (`apps/game` only)
+never touch it. `.gitignore` comment + AGENTS.md repo layout updated to
+"committed hints, excluded from build/lint/test". Gate green (2203/2203 demo).
