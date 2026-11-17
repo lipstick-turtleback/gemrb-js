@@ -9,6 +9,7 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
@@ -55,8 +56,10 @@ import { RAND, roll } from "./core/RNG.js";
 import { Actor, updateActorConfig } from "./core/Scriptable/Actor.js";
 import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
+import { Sprite2D } from "./core/Sprite2D.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
@@ -67,6 +70,7 @@ import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
+import { parseBam } from "./plugins/BAMImporter/BAMImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
@@ -129,7 +133,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
  * host awaits them); `peek*` are sync (the engine importers call them). A missing or
  * failed resource caches null so repeated peeks stay cheap and silent.
  */
-export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
+export function createResourceCache(scheduler, { logger = mainLogger, compression } = {}) {
 	const tables = new Map();
 	const parsed = new Map(); // `${type}:${REF}` -> parsed object | null
 	const areas = new Map(); // REF -> { name, header, entities } | null
@@ -206,6 +210,73 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		}
 		dlgs.set(key, entry);
 		return entry;
+	}
+
+	// VVC visual effects + their BAM animation factories (GameData::GetScriptedAnimation,
+	// GameData.cpp:239–257). VVC bytes parse via ScriptedAnimation.loadVVC; the BAM
+	// factory expands the referenced animation cycles.
+	const vvcs = new Map(); // REF -> Uint8Array | null
+	const typeVvc = extToType("vvc");
+	async function prefetchVvc(ref) {
+		const key = upper(ref);
+		if (!key || key === "NONE") return null;
+		if (vvcs.has(key)) return vvcs.get(key);
+		let bytes = null;
+		try {
+			bytes = await scheduler.getBytes(key, typeVvc);
+		} catch {
+			bytes = null;
+		}
+		vvcs.set(key, bytes ?? null);
+		return bytes ?? null;
+	}
+	const bamFactories = new Map(); // REF -> AnimationFactory | null
+	async function prefetchBamFactory(ref) {
+		const key = upper(ref);
+		if (!key || key === "NONE") return null;
+		if (bamFactories.has(key)) return bamFactories.get(key);
+		let factory = null;
+		try {
+			const bytes = await scheduler.getBytes(key, extToType("bam"));
+			if (bytes) {
+				const bam = await parseBam({ name: key, bytes }, { compression });
+				const cycles = bam.cycles.map((c) => new CycleEntry(c.framesCount, c.firstFrame));
+				// AnimationFactory frames are Sprite2D (Animation.cpp mirrorAnimation reads
+				// Frame.x/y). Decode each logical BAM frame to an rgba Sprite2D.
+				const frames = [];
+				for (let i = 0; i < bam.logicalFrameCount; i++) {
+					try {
+						const d = bam.decodeFrame(i, bam.palette);
+						frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, null, d.w * 4));
+					} catch {
+						frames.push(null);
+					}
+				}
+				const flt = Array.from({ length: bam.logicalFrameCount }, (_, i) => i);
+				factory = new AnimationFactory(key, frames, cycles, flt);
+				factory.bam = bam; // host renders pixels through this
+			}
+		} catch (err) {
+			logger.warning("Boot", "BAM {} could not be loaded: {}", ref, err?.message ?? err);
+		}
+		bamFactories.set(key, factory);
+		return factory;
+	}
+
+	// A CreateVisualEffect ref is a VVC (whose header names its BAM at offset 8) or,
+	// failing that, a BAM factory of the same name (GameData.cpp:243–251).
+	async function prefetchVvcEffect(ref) {
+		const key = upper(ref);
+		if (!key || key === "NONE") return;
+		const bytes = await prefetchVvc(key);
+		if (bytes && bytes.length >= 16) {
+			const animRef = String.fromCharCode(...bytes.slice(8, 16))
+				.replace(/\0.*$/, "")
+				.trim();
+			if (animRef && upper(animRef) !== "NONE") await prefetchBamFactory(animRef);
+		} else {
+			await prefetchBamFactory(key);
+		}
 	}
 
 	async function prefetchCreatureDependencies(parsed) {
@@ -300,6 +371,8 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 									!symbol.includes("location")
 								)
 									dependencies.push(prefetchCreature(action.string0Parameter));
+								else if (symbol?.startsWith("createvisualeffect"))
+									dependencies.push(prefetchVvcEffect(action.string0Parameter));
 							}
 					await Promise.all(dependencies);
 				};
@@ -399,6 +472,10 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		peekPro: (ref) => pros.get(upper(ref)) ?? null,
 		prefetchBcs,
 		peekBcs: (ref) => bcs.get(upper(ref)) ?? null,
+		prefetchVvc,
+		peekVvc: (ref) => vvcs.get(upper(ref)) ?? null,
+		prefetchBamFactory,
+		peekBamFactory: (ref) => bamFactories.get(upper(ref)) ?? null,
 		prefetchDlg,
 		peekDlg: (ref) => dlgs.get(upper(ref)) ?? null,
 		/** Pre-fetch many tables at once (boot critical path). */
@@ -448,6 +525,8 @@ export function createGameDataServices(cache, opts = {}) {
 		loadStore: (ref) => cache.peekStore(ref),
 		loadEffect: (ref) => cache.peekEffect(ref),
 		loadCreature: (ref) => importCreature(cache.peekCreature(ref), opts.actorServices ?? {}),
+		getScriptedAnimation: (effect, doublehint) =>
+			opts.actorServices?.getScriptedAnimation?.(effect, doublehint) ?? null,
 		hasFeature: opts.hasFeature ?? (() => false),
 		getDictionaryValue: opts.getDictionaryValue ?? ((_name, def) => def),
 		getReputation: opts.getReputation ?? (() => 0),
@@ -609,7 +688,7 @@ export async function bootEngine({
 		"game sources opened: {} resources keyed (chitin.key)",
 		key.resourceCount ?? 0,
 	);
-	const cache = createResourceCache(scheduler, { logger });
+	const cache = createResourceCache(scheduler, { logger, compression });
 	await cache.prefetchTables(BOOT_TABLES);
 	await cache.prefetchTables(COMBAT_TABLES);
 	await cache.prefetchTables(CHARGEN_TABLES);
@@ -979,12 +1058,33 @@ export async function bootEngine({
 		getString,
 		prefetchString,
 		getHCString: hcString, // HCStrings index → resolved TLK text (strings.2da)
-		// VVC visual effects (GameData.cpp:239): full BAM-factory loading + host render
-		// is a later milestone; surface missing effects once instead of a console.warn flood.
-		getScriptedAnimation: (effect) => {
-			if (effect)
-				logger.warning("VVC", "visual effect {} not loaded (VVC pipeline pending)", effect);
-			return null;
+		// VVC visual effects (GameData::GetScriptedAnimation, GameData.cpp:239–257):
+		// VVC resource → ScriptedAnimation.loadVVC, else a BAM animation factory.
+		getScriptedAnimation: (effect, doublehint) => {
+			const key = upper(effect);
+			if (!key || key === "NONE") return null;
+			const sca = new ScriptedAnimation({
+				getFactoryResource: (ref) => cache.peekBamFactory(ref),
+				game,
+				getMilliseconds,
+			});
+			const vvcBytes = cache.peekVvc(key);
+			let loaded = false;
+			if (vvcBytes) {
+				loaded = sca.loadVVC(new MemoryStream(key, vvcBytes));
+			} else {
+				const factory = cache.peekBamFactory(key);
+				if (factory) {
+					sca.loadAnimationFactory(factory, doublehint ? 2 : 0);
+					loaded = true;
+				}
+			}
+			if (!loaded) {
+				logger.warning("VVC", "visual effect {} not loaded (VVC/BAM missing)", effect);
+				return null;
+			}
+			sca.ResName = effect;
+			return sca;
 		},
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),

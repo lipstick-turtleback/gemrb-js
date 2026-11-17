@@ -2037,16 +2037,18 @@ debug mode) to name the cutscene, the unresolved target object, and the sender i
 
 Owner: warn at every potential problem place. Added runtime.log warnings where the
 script actions previously failed silently:
+
 - CreateCreature / ChangeAnimation: missing CRE named.
 - Spell / item distance + cast-spell lookups: missing SPL/ITM named.
 - 48 action handlers: getScriptableFromObject target null now warns the action ID
   (was a bare `if (!target) return;`).
-These join the existing missing-BCS/VVC/TLK/2DA/IDS warnings. All straightforward
-per-occurrence (no dedup, per owner). Gate 2203/2203.
+  These join the existing missing-BCS/VVC/TLK/2DA/IDS warnings. All straightforward
+  per-occurrence (no dedup, per owner). Gate 2203/2203.
 
 ## 2026-11-17 — opening cutscene/recruitment diagnosis (faithful behavior confirmed)
 
 Drove the opening interactively in the browser:
+
 - The `newgame` cutscene's block0 runner is CSJon (spawns via AR0602 area script
   CREATECREATURE csjon when a PC is present). Blocks 1–3 target PLAYER2/3/4 (object
   filters 22/23/24); in single-player those party slots are empty, so PlayerX returns
@@ -2056,6 +2058,21 @@ Drove the opening interactively in the browser:
   here!" with 3 options). JoinParty lives deeper in IMOEN.dlg's transition tree; she
   joins when the player navigates to the join option. The recruitment mechanism is
   wired (dialog starts, options render, transitions compile JoinParty).
-So the opening is functional; recruitment is interactive dialog navigation, not an
-automatic script event. The earlier headless "Imoen not joining" was a probe artifact
-(no PC → area script idle; no dialog navigation).
+  So the opening is functional; recruitment is interactive dialog navigation, not an
+  automatic script event. The earlier headless "Imoen not joining" was a probe artifact
+  (no PC → area script idle; no dialog navigation).
+
+## 2026-11-17 — VVC visual-effect pipeline (load + host render)
+
+Implemented the VVC pipeline (GameData::GetScriptedAnimation, GameData.cpp:239–257):
+- Cache: prefetchVvc (VVC bytes) + prefetchBamFactory (parseBam → AnimationFactory with
+  frames decoded to Sprite2D, since Animation.mirrorAnimation reads Frame.x/y). The
+  dependency scan prefetches VVC + its referenced BAM (header Anim1ResRef at offset 8)
+  for CreateVisualEffect actions.
+- getScriptedAnimation service (actorServices + gameData services): VVC bytes →
+  ScriptedAnimation.loadVVC, else BAM factory → loadAnimationFactory (GemRB fallback).
+- Host renderVvcEffects: advances the VVC phase machine (updateDrawingState) and blits
+  the current frame Sprite2D pixels (cached ImageBitmap) at the actor + XOffset/YOffset/
+  ZOffset; expired VVCs dropped from vfxQueue.
+Browser-verified: spcloud1 cloud puff renders above the fighter. spcloud1/spentang load
+(16 anims); icrmpari1's BAM is absent from the demo (warns). Gate 2203/2203.

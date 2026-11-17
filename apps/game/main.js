@@ -17,6 +17,7 @@ import {
 	IF,
 	INFO_DOOR,
 	LOG_LEVEL,
+	MAX_ORIENT,
 	mainLogger,
 	OPAQUE_FOG,
 	parseBam,
@@ -85,6 +86,7 @@ let spriteCache = new WeakMap();
 const spritePending = new WeakSet();
 /** Every decoded ImageBitmap, so a reboot/area-change can close() them (free GPU memory). */
 const liveBitmaps = new Set();
+const vvcBitmapCache = new WeakMap(); // Sprite2D -> ImageBitmap (VVC effect frames)
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
 function cleanupSprites() {
 	for (const bmp of liveBitmaps) bmp.close();
@@ -243,6 +245,44 @@ async function actorFrame(eng, actor) {
 	const result = { stance, orientation, mirrored, ...(entry ?? { frames: null }) };
 	spriteCache.set(actor, result);
 	return result;
+}
+
+// VVC visual effects (ScriptedAnimation) attached to an actor via addVVCell: advance
+// the phase machine and blit the current frame's Sprite2D pixels (cached ImageBitmap).
+function renderVvcEffects(ctx, actor) {
+	if (!actor.vfxQueue?.length) return;
+	for (let i = actor.vfxQueue.length - 1; i >= 0; i--) {
+		const vvc = actor.vfxQueue[i];
+		if (vvc.updateDrawingState?.(actor.Orientation ?? 0)) {
+			actor.vfxQueue.splice(i, 1); // expired
+			continue;
+		}
+		const anim = vvc.anims?.[vvc.Phase * MAX_ORIENT + vvc.Orientation];
+		const sprite = anim?.currentFrame?.();
+		if (sprite?.pixels) {
+			const bmp = vvcBitmapCache.get(sprite);
+			if (bmp === undefined) {
+				vvcBitmapCache.set(sprite, null); // pending decode
+				const { w, h } = sprite.Frame;
+				const rgba = new Uint8ClampedArray(
+					sprite.pixels.buffer,
+					sprite.pixels.byteOffset,
+					sprite.pixels.length,
+				);
+				createImageBitmap(new ImageData(rgba, w, h))
+					.then((b) => {
+						vvcBitmapCache.set(sprite, b);
+						liveBitmaps.add(b);
+					})
+					.catch(() => {});
+			} else if (bmp) {
+				const px = actor.Pos.x + (vvc.XOffset || 0) - sprite.Frame.x;
+				const py = actor.Pos.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
+				ctx.drawImage(bmp, px, py);
+			}
+		}
+		anim?.nextFrame?.();
+	}
 }
 
 /** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
@@ -1099,6 +1139,7 @@ async function boot(filesystem, label) {
 					ctx.arc(e.actor.Pos.x, e.actor.Pos.y, 6, 0, Math.PI * 2);
 					ctx.fill();
 				}
+				renderVvcEffects(ctx, e.actor);
 			} else if (e.proj) {
 				const proj = e.proj;
 				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
