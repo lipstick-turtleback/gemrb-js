@@ -1686,7 +1686,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetTrapCount (Map.cpp:897–907) — mechanical port, unverified. */
 	getTrapCount(iter) {
-		console.warn("unverified, mechanically translated: Map.GetTrapCount");
 		let cnt = 0;
 		let i = 0; // iter = projectiles.begin()
 		while (true) {
@@ -2034,7 +2033,6 @@ export class AreaMap extends Scriptable {
 
 	/** SelectActors (Map.cpp:2015–2022) — mechanical port, unverified. */
 	selectActors() {
-		console.warn("unverified, mechanically translated: Map.SelectActors");
 		for (const actor of this.actors) {
 			if (actor.Modified[IE.IE_EA] < IE.EA_CONTROLLABLE) {
 				this.services.game?.selectActor(actor, true, 0x02 /* SELECT_QUIET */);
@@ -2190,7 +2188,6 @@ export class AreaMap extends Scriptable {
 
 	/** SpawnsAlive (Map.cpp:2210–2220) — mechanical port, unverified. */
 	spawnsAlive() {
-		console.warn("unverified, mechanically translated: Map.SpawnsAlive");
 		for (const actor of this.actors) {
 			if (!actor.validTarget?.(GA.NO_DEAD | GA.NO_UNSCHEDULED)) continue;
 			if (actor.Spawned) return true;
