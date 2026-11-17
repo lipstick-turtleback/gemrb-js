@@ -1940,13 +1940,11 @@ export class CharAnimations {
 
 	/** GetAvatarStruct (CharAnimations.cpp:224–227) — mechanical port, unverified (avatars.2da row). */
 	getAvatarStruct(rowNum) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetAvatarStruct");
 		return this.services.getAvatarStruct?.(rowNum) ?? this.AvatarTable[rowNum] ?? null;
 	}
 
 	/** GetAvatarsCount (CharAnimations.cpp:219–222) — mechanical port, unverified. */
 	getAvatarsCount() {
-		console.warn("unverified, mechanically translated: CharAnimations.GetAvatarsCount");
 		return this.services.getAvatarsCount?.() ?? this.AvatarTable.length;
 	}
 
@@ -2032,7 +2030,6 @@ export class CharAnimations {
 
 	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — mechanical port, unverified (host BAM factory). */
 	getShadowAnimation(stance, orientation) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetShadowAnimation");
 		if (this.getTotalPartCount() <= 0 || this.getAnimType() !== AnimCode.TWENTYTWO) return null;
 		const newStanceID = this.maybeOverrideStance(stance);
 		switch (newStanceID) {

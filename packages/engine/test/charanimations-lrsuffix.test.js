@@ -227,3 +227,16 @@ test("GetEquipmentResRef: FOUR_FILES dispatches to LR", () => {
 	assert.equal(r.dest, "CHMB1ssg1");
 	assert.equal(r.cycle, 7);
 });
+
+test("GetAvatarsCount / GetAvatarStruct read the avatar table", () => {
+	const ctx = { AvatarTable: [{ AnimID: 1 }, { AnimID: 2 }], services: {} };
+	assert.equal(CharAnimations.prototype.getAvatarsCount.call(ctx), 2);
+	assert.deepEqual(CharAnimations.prototype.getAvatarStruct.call(ctx, 1), { AnimID: 2 });
+	assert.equal(CharAnimations.prototype.getAvatarStruct.call(ctx, 99), null);
+});
+test("GetShadowAnimation: only TWENTYTWO with parts has a shadow", () => {
+	const noParts = { getTotalPartCount: () => 0, getAnimType: () => AnimCode.TWENTYTWO };
+	assert.equal(CharAnimations.prototype.getShadowAnimation.call(noParts, Stance.WALK, 0), null);
+	const wrongType = { getTotalPartCount: () => 2, getAnimType: () => AnimCode.ONE_FILE };
+	assert.equal(CharAnimations.prototype.getShadowAnimation.call(wrongType, Stance.WALK, 0), null);
+});
