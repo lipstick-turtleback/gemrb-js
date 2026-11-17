@@ -161,13 +161,16 @@ test("GetPile existing + created container (Map.cpp:440–457)", () => {
 	const existing = { name: "heap_0.0" };
 	m.tileMap = { getContainer: (name) => (name === "heap_0.0" ? existing : null) };
 	assert.equal(m.getPile(new Point(0, 0)), existing);
-	// no existing → create via addContainer
-	const created = { setPos: () => {}, addItem: () => {} };
-	m.tileMap = { getContainer: () => null };
-	m.services = { addContainer: () => created };
+	// no existing → create via the map's own AddContainer (Map.cpp:3247), which
+	// builds a Container and registers it on the tilemap.
+	const registered = [];
+	m.tileMap = { getContainer: () => null, addContainer: (c) => registered.push(c) };
 	const pile = m.getPile(new Point(0, 0));
-	assert.equal(pile, created);
+	assert.ok(pile, "pile created");
+	assert.equal(pile.getScriptName(), "heap_0.0");
+	assert.equal(pile.containerType, 4 /* IE_CONTAINER_PILE */);
 	assert.ok(pile.BBox, "bbox set");
+	assert.equal(registered.length, 1, "registered on the tilemap");
 });
 
 test("AddItemToLocation drops into pile (Map.cpp:459–463)", () => {

@@ -64,7 +64,9 @@ test("resistance scroll: UseItem applies the resistance bonus (real disc)", {
 	fighter.setPos({ x: 3666, y: 2878 }, true);
 	map.addActor(fighter, true);
 	eng.game.joinParty(fighter);
-	fighter.inventory.addSlotItemRes("SCRL03", 19, -1, 0, 0);
+	// the fighter kit already carries one SCRL03 at slot 19 (a stack of 1); adding
+	// another would merge into a stack of 2 (sanitizeItem sets MaxStackAmount).
+	assert.equal(fighter.inventory.Slots[19].ItemResRef, "SCRL03");
 	const before = fighter.getStat(17 /* IE_RESISTACID */);
 	assert.ok(eng.useItemCommand(fighter, "SCRL03")); // self-use
 	pump(80);

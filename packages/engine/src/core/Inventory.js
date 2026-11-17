@@ -334,6 +334,10 @@ export class Inventory {
 			breakItemSlot: (slot) => this.killSlot(slot),
 			removeSlotEffects: (slot) => this.removeSlotEffects(slot),
 			cacheAllWeaponInfo: () => this.cacheAllWeaponInfo(),
+			// CreateItemCore (GSUtils.cpp) sanitizes via core->SanitizeItem; the port
+			// hosts it on Inventory. Without it, ITM flags (incl. MOVABLE) never reach
+			// the slot, and CalculateWeight marks every item UNDROPPABLE (no loot drop).
+			sanitizeItem: (item) => this.sanitizeItem(item),
 			roll: (dice, _sides, adj) => (adj | 0) + dice, // FindStealableItem start pick
 			querySlotFlags: () => 0, // slottypes flags; bit 1 = stealable slot
 			querySlot: (slot) => slot, // inventory index → real equip slot
@@ -1322,9 +1326,41 @@ export class Inventory {
 	}
 
 	/** DropItemAtLocation (Inventory.cpp:794–838) — mechanical port, unverified. */
-	dropItemAtLocation(slot, flags, map, loc) {
-		console.warn("unverified, mechanically translated: Inventory.DropItemAtLocation");
+	dropItemAtLocation(slotOrResRef, flags, map, loc) {
 		if (!map) return false;
+		const droppable = (item) =>
+			Boolean(item) && ((flags ^ IE_INV_ITEM.UNDROPPABLE) & item.Flags) === flags;
+		// ResRef overload (Inventory.cpp:842–889): an empty resref drops EVERY
+		// droppable item (the death loot drop, Actor.cpp:5937) plus the actor's gold;
+		// a non-empty resref drops only the first matching item.
+		if (typeof slotOrResRef === "string") {
+			const resRef = slotOrResRef.toUpperCase();
+			let dropped = false;
+			for (let i = 0; i < this.Slots.length; i++) {
+				if (i === SLOT_FIST || i === SLOT_MAGIC) continue; // never drop fist/magic
+				const item = this.Slots[i];
+				if (!droppable(item)) continue;
+				if (resRef && item.ItemResRef.toUpperCase() !== resRef) continue;
+				item.Flags &= ~IE_INV_ITEM.EQUIPPED; // mark unequipped so stores don't choke
+				map.addItemToLocation?.(loc, item);
+				dropped = true;
+				this.killSlot(i);
+				if (resRef) break; // single-item drop stops at the first match
+			}
+			if (!resRef && this.Owner) {
+				const gold = this.Owner.BaseStats?.[IE.IE_GOLD] ?? 0;
+				if (gold) {
+					const goldItem = { Usages: [0, 0, 0], Flags: 0 };
+					const goldRef = this.services.goldResRef ?? "MISC07"; // BG2 gold coin
+					if (createItemCore(goldItem, goldRef, gold, 0, 0, 0, this.services)) {
+						map.addItemToLocation?.(loc, goldItem);
+					}
+					this.Owner.BaseStats[IE.IE_GOLD] = 0;
+				}
+			}
+			return dropped;
+		}
+		// Numeric slot overload (Inventory.cpp:794–840).
 		const isSlotDroppable = (aSlot) => {
 			// these slots never drop the item
 			if (aSlot === SLOT_FIST || aSlot === SLOT_MAGIC) return false;
@@ -1334,7 +1370,7 @@ export class Inventory {
 			if (((flags ^ IE_INV_ITEM.UNDROPPABLE) & item.Flags) !== flags) return false;
 			return true;
 		};
-		let s = slot;
+		let s = slotOrResRef;
 		if (s === -1) {
 			// pick the first available item (slots.ids order)
 			for (let idx = 0; idx < this.Slots.length; idx++) {

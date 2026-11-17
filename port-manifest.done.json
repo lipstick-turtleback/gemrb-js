@@ -4441,6 +4441,18 @@
 			],
 			"notes": "r933 area animations: importArea loads AR0602 31 animations height-ordered into map.animations; host renders BAM cycles in the painter pass at Pos.y+getHeight (Background=-9999 behind actors). Cycle by sequence, loop at ANIM_FRAME_MS. Interim: Mirror/Palette/startFrameRange flags + InitAnimation pipeline ahead. 2 new pins.",
 			"round": 933
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:5808 (CheckOnDeath DropItem) + core/Inventory.cpp:842–889 (DropItemAtLocation resref) + core/Map.cpp:3247 (GetPile/AddContainer) + core/Inventory.cpp:137–171 (CalculateWeight)",
+			"target": "packages/engine/src/core/Inventory.js + Map.js + boot.js (TileMap) + apps/game (pile markers + loot panel)",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/boot-loot.test.js",
+				"packages/engine/test/batch61-map.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
+			"notes": "r934 kill→loot loop: DropItemAtLocation resref overload (drop all + gold), GetPile→map.AddContainer, boot TileMap registry, sanitizeItem svc wiring (MOVABLE flag fixes spurious UNDROPPABLE). Host registerPiles + gold-diamond markers + click-to-loot via engine Container inventory; emptied heaps pruned. 2 loot pins + GetPile pin updated + probe loot phase (kill, click pile, take-all).",
+			"round": 934
 		}
 	]
 }

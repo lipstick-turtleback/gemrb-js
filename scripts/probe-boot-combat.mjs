@@ -489,6 +489,95 @@ if (!ai.scripted) fail("AI mephit has no BCS scripts attached");
 if (!aiEngaged) fail("scripted mephit never engaged the party uncommanded");
 
 await page.screenshot({ path: "probe-combat.png" });
+// Loot (last, so it disturbs no earlier phase): kill a mephit, click its ground
+// pile, take all through the host loot panel — the kill → loot gameplay loop.
+// Verifies the pile's actual dropped item arrives in the party and the pile empties.
+const lootSetup = await page.evaluate(async () => {
+	const eng = window.__grbBoot;
+	const map = eng.game.getCurrentArea();
+	const pc = eng.game.pcs[0];
+	await eng.cache.prefetchCreature("MEPFIR01");
+	const foe = eng.gameData.getCreature("MEPFIR01");
+	foe.setPos({ x: pc.Pos.x + 150, y: pc.Pos.y + 60 }, true);
+	map.addActor(foe, true);
+	foe.Scripts.fill(null);
+	foe.BaseStats[234] = 255;
+	foe.Modified[234] = 255;
+	foe.InternalFlags |= 0x10000 | 0x40000;
+	foe.BaseStats[45] = 30; // IE_GOLD — drops as a MISC07 coin stack
+	return { id: foe.getGlobalID() };
+});
+for (let i = 0; i < 60; i++) {
+	await sleep(300);
+	const st = await page.evaluate((id) => {
+		const eng = window.__grbBoot;
+		const map = eng.game.getCurrentArea();
+		const foe = map.getActorByGlobalID(id);
+		if (foe && !(foe.getStat(206) & 0x800)) {
+			for (const pc of eng.game.pcs) {
+				if (pc.getStat(206) & 0x800) continue;
+				const a = eng.textCompiler.generateActionDirect("NIDSpecial3()", foe);
+				if (a) pc.commandActor(a);
+			}
+		}
+		const piles = map.tileMap
+			.getContainers()
+			.filter((c) => c.containerType === 4 && c.inventory.getSlotCount() > 0);
+		return { dead: Boolean(foe?.getStat(206) & 0x800), piles: piles.length };
+	}, lootSetup.id);
+	if (st.dead && st.piles > 0) break;
+}
+// idle the party (clear attack actions) and center the camera on the pile
+const pileClick = await page.evaluate(() => {
+	const eng = window.__grbBoot;
+	const map = eng.game.getCurrentArea();
+	for (const pc of eng.game.pcs) pc.clearActions();
+	const pile = map.tileMap
+		.getContainers()
+		.find((c) => c.containerType === 4 && c.inventory.getSlotCount() > 0);
+	if (!pile) return null;
+	const v = window.__grbView;
+	const cv = document.getElementById("view");
+	v.x = pile.Pos.x - cv.width / (2 * v.zoom);
+	v.y = pile.Pos.y - cv.height / (2 * v.zoom);
+	const rect = cv.getBoundingClientRect();
+	return {
+		sx: ((pile.Pos.x - v.x) * v.zoom * rect.width) / cv.width + rect.left,
+		sy: ((pile.Pos.y - v.y) * v.zoom * rect.height) / cv.height + rect.top,
+		items: pile.inventory.Slots.filter(Boolean).map((i) => i.ItemResRef),
+	};
+});
+if (!pileClick) fail("no loot pile formed after the kill");
+await sleep(200);
+await page.mouse.click(pileClick.sx, pileClick.sy);
+await sleep(400);
+const lootPanel = await page.evaluate(() => ({
+	visible: document.getElementById("loot").style.display === "block",
+	rows: document.querySelectorAll("#loot-items .row").length,
+}));
+console.log("loot:", JSON.stringify({ pile: pileClick.items, panel: lootPanel }));
+if (!lootPanel.visible || lootPanel.rows === 0)
+	fail("clicking the pile did not open the loot panel");
+const takenRef = pileClick.items[0];
+await page.evaluate(() => document.getElementById("loot-takeall").click());
+await sleep(600);
+const looted = await page.evaluate((ref) => {
+	const eng = window.__grbBoot;
+	const has = eng.game.pcs.some((pc) => pc.inventory.Slots.some((s) => s?.ItemResRef === ref));
+	const pile = eng.game
+		.getCurrentArea()
+		.tileMap.getContainers()
+		.find((c) => c.containerType === 4);
+	return { has, pileLeft: pile?.inventory.getSlotCount() ?? -1 };
+}, takenRef);
+console.log("looted:", JSON.stringify({ ...looted, ref: takenRef }));
+if (!looted.has) fail("take-all did not move the pile item into the party");
+if (looted.pileLeft !== 0) fail("take-all did not empty the pile");
+await page.evaluate(() => {
+	document.getElementById("loot-close").click();
+	for (const pc of window.__grbBoot.game.pcs) pc.clearActions();
+});
+
 console.log("page errors:", errors.length ? errors.slice(0, 5) : "none");
 if (errors.length) fail("page errors present");
 await browser.close();

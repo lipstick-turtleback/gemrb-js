@@ -324,7 +324,8 @@ export class AreaMap extends Scriptable {
 		const center = smPos.toNavmapCenter();
 		let container = this.tileMap?.getContainer?.(pileName);
 		if (!container) {
-			container = this.services.addContainer?.(pileName, 4 /* IE_CONTAINER_PILE */, null);
+			// upstream calls the map's own AddContainer (Map.cpp:3247), not a seam
+			container = this.addContainer(pileName, 4 /* IE_CONTAINER_PILE */, null);
 			if (!container) return null;
 			container.setPos?.(center);
 			// bounding box covers the search square.

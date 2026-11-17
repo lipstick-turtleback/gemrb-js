@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 933) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping, items, scrolls, animation, depth sort, projectile art, fog of war, area animations
+## Current status (round 934) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping, items, scrolls, loot, animation, depth sort, projectile art, fog of war, area animations
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -96,6 +96,8 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
   unexplored black, shrouded half-black, visible clear; the dungeon reveals on explore.
 - **Area animations** — AR0602 scenery (water bubbles, torch flames, portal) loads
   height-ordered and renders its BAM cycles in the painter pass.
+- **Loot loop** — dying creatures drop droppable gear + gold into ground piles
+  (sanitizeItem/GetPile/DropItemAtLocation wired); host pile markers + click-to-loot.
 - **Item use** — potions drink and scrolls cast (resistance + cast-spell via
   ForceSpellRES); UseItem → projectile → effects → ChargeItem breaks the spent item;
   host item bar with scroll target mode; the string/resref action-parameter union

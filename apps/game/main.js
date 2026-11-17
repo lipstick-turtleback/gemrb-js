@@ -621,6 +621,7 @@ async function boot(filesystem, label) {
 		lootEl.style.display = "block";
 	};
 	const takeItem = async (o, idx) => {
+		if (o.kind === "pile") return takePileItem(o, idx);
 		const it = o.items[idx];
 		if (!it) return;
 		await eng.cache.prefetchItem(it.resref);
@@ -643,6 +644,48 @@ async function boot(filesystem, label) {
 	document.getElementById("loot-takeall").addEventListener("click", async () => {
 		if (lootOpen) while (lootOpen.items.length) await takeItem(lootOpen, 0);
 	});
+
+	// Ground piles (Map.GetPile): dying creatures drop loot into heap containers
+	// created at runtime. Register each new pile as a clickable interactive and
+	// loot it through the engine Container inventory (real CREItem instances).
+	const pileSeen = new WeakSet();
+	const pileItems = (c) =>
+		c.inventory.Slots.map((it, slot) =>
+			it ? { resref: it.ItemResRef, usages: it.Usages, slot } : null,
+		).filter(Boolean);
+	const registerPiles = () => {
+		for (const c of map.tileMap?.getContainers?.() ?? []) {
+			if (c.containerType !== 4 /* IE_CONTAINER_PILE */ || pileSeen.has(c)) continue;
+			pileSeen.add(c);
+			const p = c.Pos ?? { x: 0, y: 0 };
+			interactives.push({
+				kind: "pile",
+				container: c,
+				name: "Ground pile",
+				e: { bbox: { x: p.x - 16, y: p.y - 16, w: 32, h: 32 } },
+			});
+		}
+		// prune emptied heaps so they stop intercepting clicks (click-to-move)
+		for (let i = interactives.length - 1; i >= 0; i--) {
+			const o = interactives[i];
+			if (o.kind === "pile" && o.container.inventory.getSlotCount() === 0)
+				interactives.splice(i, 1);
+		}
+	};
+	const openPile = (o) => {
+		o.items = pileItems(o.container);
+		openLoot(o);
+	};
+	const takePileItem = (o, idx) => {
+		const entry = o.items[idx];
+		if (!entry) return;
+		const item = o.container.inventory.removeItem(entry.slot, 0); // whole stack
+		const target = [...selected][0] ?? party[0];
+		if (item && target?.inventory) target.inventory.addItem(item);
+		o.items = pileItems(o.container);
+		if (lootOpen === o) renderLoot(o);
+		setStatus(`${target?.scriptName ?? "party"} took ${entry.resref}`);
+	};
 
 	const sprites = await prefetchActorFrames(eng, map);
 
@@ -741,16 +784,33 @@ async function boot(filesystem, label) {
 			}
 			ctx.stroke();
 		}
-		// Depth-sorted entity painter pass (Map.cpp:1024–1143): actors and
-		// projectiles merged by feet-row Pos.y ascending (back-to-front) so nearer
-		// entities occlude farther ones. Actor depth key = Pos.y (the feet row);
-		// projectiles draw at their Pos.y as an interim streak until the projectile
-		// BAM pass lands (they were previously invisible).
 		const inView = (p) =>
 			p.x >= view.x - 64 &&
 			p.x <= view.x + sw + 64 &&
 			p.y >= view.y - 64 &&
 			p.y <= view.y + sh + 64;
+		// Ground-pile markers (interim loot icon; the real ground icons are the
+		// Container.refreshGroundIcons BAM seam). Drawn under the entity pass.
+		for (const o of interactives) {
+			if (o.kind !== "pile") continue;
+			const p = o.container.Pos;
+			if (!p || !inView(p)) continue;
+			if (o.container.inventory.getSlotCount() === 0) continue; // emptied heap
+			ctx.fillStyle = o === hoveredObj ? "#ffd080" : "#c8a850";
+			ctx.beginPath();
+			ctx.moveTo(p.x, p.y - 7);
+			ctx.lineTo(p.x + 6, p.y);
+			ctx.lineTo(p.x, p.y + 7);
+			ctx.lineTo(p.x - 6, p.y);
+			ctx.closePath();
+			ctx.fill();
+			ctx.strokeStyle = "rgba(0,0,0,0.6)";
+			ctx.lineWidth = 1 / view.zoom;
+			ctx.stroke();
+		}
+		// Depth-sorted entity painter pass (Map.cpp:1024–1143): actors and
+		// projectiles merged by feet-row Pos.y ascending (back-to-front) so nearer
+		// entities occlude farther ones. Actor depth key = Pos.y (the feet row).
 		const entities = painterOrder(map.actors, map.projectiles, inView, map.animations ?? []);
 		for (const e of entities) {
 			if (e.actor) {
@@ -868,6 +928,8 @@ async function boot(filesystem, label) {
 				setStatus(`${obj.name}: ${doorOpen.get(obj.idx) ? "opened" : "closed"}`);
 			} else if (obj.kind === "container") {
 				openLoot(obj);
+			} else if (obj.kind === "pile") {
+				openPile(obj);
 			} else {
 				setStatus(`${obj.name}${obj.e.destination ? ` → ${obj.e.destination}` : ""} — info point`);
 			}
@@ -1049,6 +1111,7 @@ async function boot(filesystem, label) {
 		eng.updateDialogBehaviour();
 		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
 		refreshItembar(); // likewise for usable potions
+		registerPiles(); // pick up loot heaps dropped by dying creatures
 		// The render pass drives the animation state machine (Map.cpp:1051
 		// UpdateDrawingState): the dying stance sequences DIE → TWITCH so
 		// CheckOnDeath finalizes STATE_DEAD. Interim: driven for the dead only.

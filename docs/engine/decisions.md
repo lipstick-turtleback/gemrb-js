@@ -1068,3 +1068,42 @@ Wiring:
 Pinned: boot-fog.test.js adds an importArea pin (31 animations, BUBBLES2 Background
 height −9999, FLAME2S present, height-ordered); anim.test.js adds a painterOrder
 area-animation height pin. Browser probe PROBE OK (no page errors). Totals: unit 3169/3269/0 (3269/3269 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 934: the kill → loot loop — corpses drop gear, piles are lootable
+
+**Dead creatures drop loot and the party can pick it up.** A dying actor drops its
+droppable inventory + gold into a ground pile (heap container) at its feet; the
+host renders the pile as a clickable loot marker and loots it through the engine
+Container inventory. This completes the core combat reward loop.
+
+Four engine gaps fixed (the chain was ported but disconnected):
+
+- **Inventory.DropItemAtLocation resref overload** (Inventory.cpp:842–889) was
+  missing — the merged port only handled the numeric-slot path, so CheckOnDeath's
+  `DropItem("",0)` (Actor.cpp:5808) dropped nothing. Added the resref path: empty
+  resref drops every droppable item (marking them unequipped) plus the actor's gold
+  (CreateItemCore MISC07, zeroes IE_GOLD); a non-empty resref drops the first match.
+- **Map.GetPile** called an unwired `services.addContainer` seam; upstream calls the
+  map's own AddContainer (Map.cpp:3247). Fixed to `this.addContainer`.
+- **The engine Map had no TileMap** — boot's loadMap now passes `new TileMap({})`
+  (the container/door registry; fog/pathfinding use the searchmap, not this, so an
+  empty registry is safe — every tileMap use is optional-chained).
+- **sanitizeItem was never wired into Inventory.svc()** — CreateItemCore
+  (GSUtils.cpp) sanitizes via core->SanitizeItem; without it the ITM flags (<<8)
+  never reached the slot, so the MOVABLE bit (0x400) was absent and CalculateWeight
+  (Inventory.cpp:137–171, "BG2 portal key") marked EVERY item UNDROPPABLE — blocking
+  all loot drops. Added `sanitizeItem: (item) => this.sanitizeItem(item)` to the svc
+  defaults. Side effect: stackable items (scrolls MaxStack 5) now stack correctly;
+  the resistance-scroll pin updated (the fighter kit already carries one SCRL03 —
+  re-adding merged into a stack of 2), and the GetPile pin updated to the faithful
+  map.AddContainer behavior.
+
+Host (apps/game): registerPiles picks up new heap containers each tick as clickable
+interactives; a gold diamond marks non-empty piles (interim — the real ground icons
+are Container.refreshGroundIcons BAM); clicking opens the loot panel sourced from
+the engine Container.inventory.Slots; Take/Take-all uses Container.removeItem →
+PC inventory.addItem (real CREItem instances).
+
+Pinned: boot-loot.test.js (2 — sanitizeItem MOVABLE flag; death drops sword + 25 gold
+into a pile, actor gold zeroed). Browser probe adds a loot phase (kill a loaded
+mephit, click its pile, take-all → sword in party). Totals: unit 3169/3271/0 (3271/3271 with GRB_TEST_DATA).

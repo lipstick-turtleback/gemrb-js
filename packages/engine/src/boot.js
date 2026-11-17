@@ -66,6 +66,7 @@ import { resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
+import { TileMap } from "./core/TileMap.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
@@ -950,6 +951,9 @@ export async function bootEngine({
 				game,
 				hasFeature: hf,
 				searchMap: cache.peekSearchmap(name),
+				// container/door registry — ground piles (Map.GetPile) add their own
+				// heap containers here; fog/pathfinding use the searchmap, not this.
+				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
 					scriptRuntime: script?.runtime ?? null,
