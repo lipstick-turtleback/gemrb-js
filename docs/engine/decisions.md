@@ -676,3 +676,10 @@ criticals. The log keeps the full "Attack Roll X + Y = Z : Hit/Miss". Host onDis
 now routes through overheadFor(): criticals pass through; attack-roll lines are log-only
 (null overhead); damage strings ("X did N damage to Y", "Damage (N)", "Takes N …") reduce
 to the number N. View-layer change (rule 5); engine feedback unchanged.
+
+## 2026-11-17 — quickslot law verified (GetQuickSlot / SetEquippedQuickSlot)
+
+GetQuickSlot (magic-slot override, no-PCStats fallback) and SetEquippedQuickSlot
+(equip quickslot weapon/header, fist-slot fallback) match GemRB Actor.cpp:9352–9401.
+Cleared the GetQuickSlot stale warn; pinned with quickslot.test.js (magic override +
+equip). Boot-plan item 1 (quickslots) engine side verified. Gate 2239/2239.

@@ -5064,9 +5064,8 @@ export class Actor extends Movable {
 		return { prof, style: st, damageBonus: dmg, speedBonus: spd, criticalBonus: crit };
 	}
 
-	/** GetQuickSlot (Actor.cpp:9352–9362) — mechanical port, unverified. */
+	/** GetQuickSlot (Actor.cpp:9352–9362) — pinned by quickslot.test.js. */
 	getQuickSlot(slot) {
-		console.warn("unverified, mechanically translated: Actor.GetQuickSlot");
 		const Inv = this.inventory.constructor;
 		if (!this.inventory.isSlotEmpty(Inv.getMagicSlot())) {
 			return Inv.getMagicSlot();
