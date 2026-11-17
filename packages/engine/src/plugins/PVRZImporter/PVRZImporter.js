@@ -11,7 +11,21 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 /**
  * PVRZ textures — port of GemRB `plugins/PVRZImporter/PVRZImporter.cpp`.
@@ -32,16 +46,16 @@ export const PVRZFormat = Object.freeze({ DXT1: 0x7, DXT5: 0xb, UNSUPPORTED: 0xf
 export function parsePvrz(data, opts = {}) {
 	let bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
 	let decompressed = false;
-	let r = new BinaryReader(bytes, "pvrz");
+	let r = new MemoryStream("pvrz", bytes);
 	let bigEndian = false;
 	for (;;) {
-		const signature = r.readU32();
+		const signature = r.readDword();
 		if (signature === 0x50565203) {
 			bigEndian = true;
 		} else if (signature !== 0x03525650) {
 			if (!decompressed && opts.inflate) {
 				bytes = opts.inflate(bytes);
-				r = new BinaryReader(bytes, "pvrz");
+				r = new MemoryStream("pvrz", bytes);
 				decompressed = true;
 				continue;
 			}
@@ -49,8 +63,8 @@ export function parsePvrz(data, opts = {}) {
 		}
 		break;
 	}
-	const u32 = () => (bigEndian ? readU32BE(r) : r.readU32());
-	r.skip(4); // flags
+	const u32 = () => (bigEndian ? readU32BE(r) : r.readDword());
+	r.seek(r.Pos + 4, GEM_STREAM_START); // flags
 	// rawFormat is a u64; upper 4 bytes non-zero means a customization (ignored).
 	const fmtLo = u32();
 	const fmtHi = u32();
@@ -61,7 +75,7 @@ export function parsePvrz(data, opts = {}) {
 	}
 	if (format === PVRZFormat.UNSUPPORTED)
 		throw new BinaryFormatError("pvrz: unsupported texture format");
-	r.skip(4); // color space
+	r.seek(r.Pos + 4, GEM_STREAM_START); // color space
 	if (u32() !== 0) throw new BinaryFormatError("pvrz: unsupported channel access type");
 	const height = u32() | 0; // h is stored before w
 	const width = u32() | 0;
@@ -70,12 +84,12 @@ export function parsePvrz(data, opts = {}) {
 		if (u32() !== 1) throw new BinaryFormatError("pvrz: depth/faces/surfaces/mipmaps != 1");
 	}
 	const metaDataSize = u32();
-	if (metaDataSize > 0) r.skip(metaDataSize);
-	return { format, width, height, data: bytes.subarray(r.pos) };
+	if (metaDataSize > 0) r.seek(r.Pos + metaDataSize, GEM_STREAM_START);
+	return { format, width, height, data: bytes.subarray(r.Pos) };
 }
 
 function readU32BE(r) {
-	const b = r.readBytes(4);
+	const b = r.read(4);
 	return ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
 }
 

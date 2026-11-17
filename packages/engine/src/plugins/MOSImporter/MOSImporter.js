@@ -14,7 +14,21 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // MOS bitmap decoder — "MOS V1  " and zlib'd "MOSCV1  " (map/screens).
 // Ported from GemRB plugins/MOSImporter/MOSImporter.cpp.
@@ -59,7 +73,7 @@ export class Mos {
 			throw new UnsupportedFormatError("MOS V2 pixels (EE PVRZ pages) are not decoded yet");
 		}
 		const { width: w, height: h, cols, rows, palOffset, data } = this;
-		const reader = new BinaryReader(data, this.name);
+		const reader = new MemoryStream(this.name, data);
 		const rgba = new Uint8Array(w * h * 4);
 		const blockDataStart = palOffset + rows * cols * 1024 + rows * cols * 4;
 
@@ -69,14 +83,14 @@ export class Mos {
 				const bw = bx === cols - 1 ? (w % 64 === 0 ? 64 : w % 64) : 64;
 				const blockIdx = by * cols + bx;
 
-				reader.seek(palOffset + blockIdx * 1024);
-				const palette = Palette.fromBGRA(reader.readBytes(1024));
+				reader.seek(palOffset + blockIdx * 1024, GEM_STREAM_START);
+				const palette = Palette.fromBGRA(reader.read(1024));
 
-				reader.seek(palOffset + rows * cols * 1024 + blockIdx * 4);
-				const blockOffset = reader.readU32();
+				reader.seek(palOffset + rows * cols * 1024 + blockIdx * 4, GEM_STREAM_START);
+				const blockOffset = reader.readDword();
 
-				reader.seek(blockDataStart + blockOffset);
-				const pixels = reader.readBytes(bw * bh);
+				reader.seek(blockDataStart + blockOffset, GEM_STREAM_START);
+				const pixels = reader.read(bw * bh);
 
 				const pal = palette.rgbaBytes();
 				for (let y = 0; y < bh; y++) {
@@ -107,8 +121,8 @@ export class Mos {
 export async function parseMos(resource, options = {}) {
 	const { name, bytes } = resource;
 	let data = bytes;
-	const head = new BinaryReader(data, name);
-	if (head.checkSignature(0, MOS_C1)) {
+	const head = new MemoryStream(name, data);
+	if (__checkSig(head, 0, MOS_C1)) {
 		const { compression } = options;
 		if (!compression) {
 			throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a CompressionService");
@@ -117,15 +131,15 @@ export async function parseMos(resource, options = {}) {
 		data = await compression.inflate(bytes.subarray(8 + 4));
 	}
 
-	const reader = new BinaryReader(data, name);
-	if (reader.checkSignature(0, MOS_V1)) {
-		reader.seek(8);
-		const width = reader.readU16();
-		const height = reader.readU16();
-		const cols = reader.readU16();
-		const rows = reader.readU16();
-		reader.readU32(); // BlockSize (always 64 in shipped data)
-		const palOffset = reader.readU32();
+	const reader = new MemoryStream(name, data);
+	if (__checkSig(reader, 0, MOS_V1)) {
+		reader.seek(8, GEM_STREAM_START);
+		const width = reader.readWord();
+		const height = reader.readWord();
+		const cols = reader.readWord();
+		const rows = reader.readWord();
+		reader.readDword(); // BlockSize (always 64 in shipped data)
+		const palOffset = reader.readDword();
 		const need = palOffset + rows * cols * 1024 + rows * cols * 4;
 		if (palOffset === 0 || need > data.length) {
 			throw new BinaryFormatError(
@@ -135,15 +149,18 @@ export async function parseMos(resource, options = {}) {
 		}
 		return new Mos(name, "V1", width, height, cols, rows, palOffset, data);
 	}
-	if (reader.checkSignature(0, MOS_V2)) {
-		reader.seek(8);
-		const width = reader.readU32();
-		const height = reader.readU32();
-		reader.readU32(); // NumBlocks
-		reader.readU32(); // BlockOffset
+	if (__checkSig(reader, 0, MOS_V2)) {
+		reader.seek(8, GEM_STREAM_START);
+		const width = reader.readDword();
+		const height = reader.readDword();
+		reader.readDword(); // NumBlocks
+		reader.readDword(); // BlockOffset
 		return new Mos(name, "V2", width, height, 0, 0, 0, data);
 	}
-	throw new BinaryFormatError(`Not a MOS file (signature ${JSON.stringify(reader.readText(8))})`, {
-		file: name,
-	});
+	throw new BinaryFormatError(
+		`Not a MOS file (signature ${JSON.stringify(__readText(reader, 8))})`,
+		{
+			file: name,
+		},
+	);
 }

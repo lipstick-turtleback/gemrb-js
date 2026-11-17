@@ -13,7 +13,21 @@
 // conversion to core/Streams DataStream follows. Record shape unchanged.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 /**
  * TLK dialog strings — port of GemRB `plugins/TLKImporter/TLKImporter.cpp`.
@@ -61,12 +75,12 @@ export class Tlk {
 		if (strref < 0 || strref >= this.count) return null;
 		const at = TLK_HEADER_SIZE + strref * TLK_ENTRY_SIZE;
 		const raw = await this.file.read(at, TLK_ENTRY_SIZE);
-		const r = new BinaryReader(raw, this.file.name);
-		const flags = r.readU16();
+		const r = new MemoryStream(this.file.name, raw);
+		const flags = r.readWord();
 		const soundRef = r.readResRef();
-		r.skip(8); // volume + pitch variance, unused by BG2
-		const offset = r.readU32();
-		const length = r.readU32();
+		r.seek(r.Pos + 8, GEM_STREAM_START); // volume + pitch variance, unused by BG2
+		const offset = r.readDword();
+		const length = r.readDword();
 		return { flags, soundRef, offset, length };
 	}
 
@@ -78,7 +92,7 @@ export class Tlk {
 		const entry = await this.getEntry(strref);
 		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
 		const text = await this.file.read(this.stringsOffset + entry.offset, entry.length);
-		return new BinaryReader(text, this.file.name).readText(entry.length);
+		return __readText(new MemoryStream(this.file.name, text), entry.length);
 	}
 }
 
@@ -87,20 +101,20 @@ export class Tlk {
  * @returns {Promise<Tlk>}
  */
 export async function parseTlk(file) {
-	const head = new BinaryReader(
-		await file.read(0, Math.min(TLK_HEADER_SIZE, file.size)),
+	const head = new MemoryStream(
 		file.name,
+		await file.read(0, Math.min(TLK_HEADER_SIZE, file.size)),
 	);
-	if (!head.checkSignature(0, TLK_SIGNATURE)) {
+	if (!__checkSig(head, 0, TLK_SIGNATURE)) {
 		throw new BinaryFormatError("Not a valid TLK file (missing 'TLK V1  ')", {
 			file: file.name,
 			offset: 0,
 		});
 	}
-	head.seek(8);
-	const language = head.readU16();
-	const count = head.readU32();
-	const stringsOffset = head.readU32();
+	head.seek(8, GEM_STREAM_START);
+	const language = head.readWord();
+	const count = head.readDword();
+	const stringsOffset = head.readDword();
 	if (TLK_HEADER_SIZE + count * TLK_ENTRY_SIZE > file.size) {
 		throw new BinaryFormatError(`TLK entry table (${count} entries) exceeds file size`, {
 			file: file.name,

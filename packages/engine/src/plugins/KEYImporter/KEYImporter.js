@@ -12,7 +12,21 @@
 // transitionally; DataStream transport conversion follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 /**
  * KEY archive index — port of GemRB `plugins/KEYImporter/KEYImporter.cpp`.
@@ -129,9 +143,9 @@ export class ChitinKey {
  */
 export async function parseChitinKey(file) {
 	const headerBytes = await file.read(0, Math.min(KEY_HEADER_SIZE, file.size));
-	const header = new BinaryReader(headerBytes, file.name);
-	if (!header.checkSignature(0, KEY_SIGNATURE)) {
-		if (header.checkSignature(0, KEY_EE_SIGNATURE)) {
+	const header = new MemoryStream(file.name, headerBytes);
+	if (!__checkSig(header, 0, KEY_SIGNATURE)) {
+		if (__checkSig(header, 0, KEY_EE_SIGNATURE)) {
 			throw new UnsupportedFormatError("Enhanced Edition KEY V1.1 is not supported in v1.0", {
 				file: file.name,
 			});
@@ -141,11 +155,11 @@ export async function parseChitinKey(file) {
 			offset: 0,
 		});
 	}
-	header.seek(8);
-	const bifCount = header.readU32();
-	const resCount = header.readU32();
-	const bifOffset = header.readU32();
-	const resOffset = header.readU32();
+	header.seek(8, GEM_STREAM_START);
+	const bifCount = header.readDword();
+	const resCount = header.readDword();
+	const bifOffset = header.readDword();
+	const resOffset = header.readDword();
 
 	if (bifCount > file.size / KEY_BIF_ENTRY_SIZE) {
 		throw new BinaryFormatError(`BIF count ${bifCount} exceeds file size`, { file: file.name });
@@ -167,15 +181,15 @@ export async function parseChitinKey(file) {
 				offset: bifOffset,
 			});
 		}
-		const bifTable = new BinaryReader(await file.read(bifOffset, bifTableSize), file.name);
+		const bifTable = new MemoryStream(file.name, await file.read(bifOffset, bifTableSize));
 		const pending = [];
 		let stringsFrom = file.size;
 		let stringsTo = 0;
 		for (let i = 0; i < bifCount; i++) {
-			const fileSize = bifTable.readU32();
-			const nameOffset = bifTable.readU32();
-			const nameLength = bifTable.readU16();
-			const locator = bifTable.readU16();
+			const fileSize = bifTable.readDword();
+			const nameOffset = bifTable.readDword();
+			const nameLength = bifTable.readWord();
+			const locator = bifTable.readWord();
 			if (nameOffset + nameLength > file.size) {
 				throw new BinaryFormatError("BIF name extends past end of file", {
 					file: file.name,
@@ -186,13 +200,13 @@ export async function parseChitinKey(file) {
 			stringsTo = Math.max(stringsTo, nameOffset + nameLength);
 			pending.push({ fileSize, nameOffset, nameLength, locator });
 		}
-		const strings = new BinaryReader(
-			await file.read(stringsFrom, stringsTo - stringsFrom),
+		const strings = new MemoryStream(
 			file.name,
+			await file.read(stringsFrom, stringsTo - stringsFrom),
 		);
 		for (const entry of pending) {
-			strings.seek(entry.nameOffset - stringsFrom);
-			let name = strings.readFixed(entry.nameLength);
+			strings.seek(entry.nameOffset - stringsFrom, GEM_STREAM_START);
+			let name = strings.readRTrimString(entry.nameLength);
 			// Port of KEYImporter path normalization (backslashes, IWD leading slash, MAC ':').
 			if (name.startsWith("\\")) name = name.slice(1);
 			name = name.replaceAll("\\", "/").replaceAll(":", "/");
@@ -211,11 +225,11 @@ export async function parseChitinKey(file) {
 				offset: resOffset,
 			});
 		}
-		const resTable = new BinaryReader(await file.read(resOffset, resTableSize), file.name);
+		const resTable = new MemoryStream(file.name, await file.read(resOffset, resTableSize));
 		for (let i = 0; i < resCount; i++) {
 			const resRef = normalizeResRef(resTable.readResRef());
-			const type = resTable.readU16();
-			const locator = resTable.readU32();
+			const type = resTable.readWord();
+			const locator = resTable.readDword();
 			// A trailing empty sentinel exists in real KEY files; skip it.
 			if (resRef === "") continue;
 			resources.set(`${resRef}:${type}`, { resRef, type, locator });

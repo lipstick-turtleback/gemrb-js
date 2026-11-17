@@ -13,7 +13,21 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // TIS tileset decoder — "TIS V1  " (64×64 paletted tiles, per-tile palette).
 // Ported from GemRB plugins/TISImporter/TISImporter.cpp.
@@ -115,8 +129,8 @@ export class Tis {
  */
 export function parseTis(resource) {
 	const { name, bytes } = resource;
-	const reader = new BinaryReader(bytes, name);
-	if (!reader.checkSignature(0, TIS_V1)) {
+	const reader = new MemoryStream(name, bytes);
+	if (!__checkSig(reader, 0, TIS_V1)) {
 		// KEY'd archives store TISs as BIF *tile entries*, which slice out the
 		// tile array without the 24-byte header (BIFImporter::GetStream:
 		// tileSize * tilesCount from dataOffset). GemRB reads headerless data
@@ -125,17 +139,17 @@ export function parseTis(resource) {
 		// one tile can't be a tile array either way.
 		if (bytes.length < TILE_PALLETED_SECTION) {
 			throw new BinaryFormatError(
-				`Not a TIS file (signature ${JSON.stringify(reader.readText(8))})`,
+				`Not a TIS file (signature ${JSON.stringify(__readText(reader, 8))})`,
 				{ file: name },
 			);
 		}
 		return new Tis(name, Math.floor(bytes.length / TILE_PALLETED_SECTION), 0, bytes);
 	}
-	reader.seek(8);
-	const tileCount = reader.readU32();
-	const tilesSectionLen = reader.readU32();
-	const headerShift = reader.readU32();
-	reader.readU32(); // TileSize (EE PVR variant only)
+	reader.seek(8, GEM_STREAM_START);
+	const tileCount = reader.readDword();
+	const tilesSectionLen = reader.readDword();
+	const headerShift = reader.readDword();
+	reader.readDword(); // TileSize (EE PVR variant only)
 	if (tilesSectionLen === 0xc) {
 		throw new UnsupportedFormatError("TIS with PVRZ page references is not decoded yet");
 	}

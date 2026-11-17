@@ -14,8 +14,22 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // BAM sprite decoder — "BAM V1  ", "BAM V2  ", and zlib'd "BAMCV1  ".
 // Ported from GemRB plugins/BAMImporter/BAMImporter.cpp.
@@ -152,8 +166,8 @@ export class Bam {
 export async function parseBam(resource, options = {}) {
 	const { name, bytes } = resource;
 	let data = bytes;
-	const head = new BinaryReader(data, name);
-	if (head.checkSignature(0, BAM_C1)) {
+	const head = new MemoryStream(name, data);
+	if (__checkSig(head, 0, BAM_C1)) {
 		const { compression } = options;
 		if (!compression) {
 			throw new UnsupportedFormatError("Compressed BAM (BAMCV1) needs a CompressionService");
@@ -163,30 +177,33 @@ export async function parseBam(resource, options = {}) {
 		data = await compression.inflate(bytes.subarray(streamStart));
 	}
 
-	const reader = new BinaryReader(data, name);
-	if (reader.checkSignature(0, BAM_V1)) {
+	const reader = new MemoryStream(name, data);
+	if (__checkSig(reader, 0, BAM_V1)) {
 		return readBamV1(name, data, reader);
 	}
-	if (reader.checkSignature(0, BAM_V2)) {
+	if (__checkSig(reader, 0, BAM_V2)) {
 		return readBamV2(name, data, reader);
 	}
-	throw new BinaryFormatError(`Not a BAM file (signature ${JSON.stringify(reader.readText(8))})`, {
-		file: name,
-	});
+	throw new BinaryFormatError(
+		`Not a BAM file (signature ${JSON.stringify(__readText(reader, 8))})`,
+		{
+			file: name,
+		},
+	);
 }
 
 /** @param {BinaryReader} reader Positioned at offset 8 (after signature). */
 function readBamV1(name, data, reader) {
-	reader.seek(8);
-	const frameCount = reader.readU16();
-	const cycleCount = reader.readU8();
-	const compressedColorIndex = reader.readU8();
-	const framesOffset = reader.readU32();
-	const paletteOffset = reader.readU32();
+	reader.seek(8, GEM_STREAM_START);
+	const frameCount = reader.readWord();
+	const cycleCount = reader.readByte();
+	const compressedColorIndex = reader.readByte();
+	const framesOffset = reader.readDword();
+	const paletteOffset = reader.readDword();
 	// FLTOffset: the Animation Pointer Table (Frame Lookup Table). Cycle entries
 	// index the FLT, and the FLT maps to physical frames (CacheFLT,
 	// BAMImporter.cpp:233-247; frames[FLTable[i]], AnimationFactory.cpp:36).
-	const fltOffset = reader.readU32();
+	const fltOffset = reader.readDword();
 
 	const frames = readFrames(reader, frameCount, framesOffset, "V1");
 	const cycles = readCycles(reader, cycleCount);
@@ -204,16 +221,16 @@ function readBamV1(name, data, reader) {
 
 /** @param {BinaryReader} reader Positioned at offset 8 (after signature). */
 function readBamV2(name, data, reader) {
-	reader.seek(8);
-	const frameCount = reader.readU32();
-	const cycleCount = reader.readU32();
-	reader.readU32(); // dataBlockCount
-	const framesOffset = reader.readU32();
-	const cyclesOffset = reader.readU32();
-	reader.readU32(); // DataStart
+	reader.seek(8, GEM_STREAM_START);
+	const frameCount = reader.readDword();
+	const cycleCount = reader.readDword();
+	reader.readDword(); // dataBlockCount
+	const framesOffset = reader.readDword();
+	const cyclesOffset = reader.readDword();
+	reader.readDword(); // DataStart
 
 	const frames = readFrames(reader, frameCount, framesOffset, "V2");
-	reader.seek(cyclesOffset);
+	reader.seek(cyclesOffset, GEM_STREAM_START);
 	const cycles = readCycles(reader, cycleCount);
 	// V2 carries no palette (EEs use the global palette) and its frame pixels
 	// live in PVRZ pages; metadata only for now.
@@ -221,15 +238,15 @@ function readBamV2(name, data, reader) {
 }
 
 function readFrames(reader, frameCount, framesOffset, version) {
-	reader.seek(framesOffset);
+	reader.seek(framesOffset, GEM_STREAM_START);
 	const frames = [];
 	for (let i = 0; i < frameCount; i++) {
-		const w = reader.readU16();
-		const h = reader.readU16();
-		const x = reader.readU16();
-		const y = reader.readU16();
+		const w = reader.readWord();
+		const h = reader.readWord();
+		const x = reader.readWord();
+		const y = reader.readWord();
 		if (version === "V1") {
-			const offset = reader.readU32();
+			const offset = reader.readDword();
 			frames.push({
 				w,
 				h,
@@ -240,8 +257,8 @@ function readFrames(reader, frameCount, framesOffset, version) {
 				dataOffset: offset & 0x7fffffff,
 			});
 		} else {
-			const dataBlockIdx = reader.readU16();
-			const dataBlockCount = reader.readU16();
+			const dataBlockIdx = reader.readWord();
+			const dataBlockCount = reader.readWord();
 			frames.push({ w, h, x, y, rle: true, dataOffset: 0, dataBlockIdx, dataBlockCount });
 		}
 	}
@@ -272,9 +289,9 @@ function readFlt(reader, data, fltOffset, cycles) {
 	}
 	if (count === 0) return null;
 	if (fltOffset + count * 2 > data.length) return null;
-	reader.seek(fltOffset);
+	reader.seek(fltOffset, GEM_STREAM_START);
 	const flt = new Uint16Array(count);
-	for (let i = 0; i < count; i++) flt[i] = reader.readU16();
+	for (let i = 0; i < count; i++) flt[i] = reader.readWord();
 	return flt;
 }
 
@@ -282,8 +299,8 @@ function readFlt(reader, data, fltOffset, cycles) {
 function readCycles(reader, cycleCount) {
 	const cycles = [];
 	for (let i = 0; i < cycleCount; i++) {
-		const framesCount = reader.readU16();
-		const firstFrame = reader.readU16();
+		const framesCount = reader.readWord();
+		const firstFrame = reader.readWord();
 		cycles.push({ framesCount, firstFrame });
 	}
 	return cycles;

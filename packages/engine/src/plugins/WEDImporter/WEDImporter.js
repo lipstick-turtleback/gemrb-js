@@ -11,7 +11,21 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // WED V1.3 — area tilemap, wall geometry, and door data.
 // Behavioral port of GemRB WEDImporter: this commit covers the header,
@@ -85,37 +99,37 @@ export class WedOverlay {
  */
 export function parseWed(resource) {
 	const { name, bytes } = resource;
-	const reader = new BinaryReader(bytes, name);
-	if (!reader.checkSignature(0, WED_SIGNATURE)) {
+	const reader = new MemoryStream(name, bytes);
+	if (!__checkSig(reader, 0, WED_SIGNATURE)) {
 		throw new BinaryFormatError("Not a WED file (bad signature)", {
 			file: name,
 			offset: 0,
 		});
 	}
-	reader.seek(8);
-	const overlaysCount = reader.readU32();
-	const doorsCount = reader.readU32();
-	const overlaysOffset = reader.readU32();
-	const secHeaderOffset = reader.readU32();
-	const doorsOffset = reader.readU32();
-	const doorTilesOffset = reader.readU32();
+	reader.seek(8, GEM_STREAM_START);
+	const overlaysCount = reader.readDword();
+	const doorsCount = reader.readDword();
+	const overlaysOffset = reader.readDword();
+	const secHeaderOffset = reader.readDword();
+	const doorsOffset = reader.readDword();
+	const doorTilesOffset = reader.readDword();
 
 	const overlays = [];
-	reader.seek(overlaysOffset);
+	reader.seek(overlaysOffset, GEM_STREAM_START);
 	for (let i = 0; i < overlaysCount; i++) {
-		if (reader.remaining < OVERLAY_ENTRY_SIZE) {
+		if (reader.size - reader.Pos < OVERLAY_ENTRY_SIZE) {
 			throw new BinaryFormatError(`Truncated WED overlay section (${i})`, {
 				file: name,
-				offset: reader.pos,
+				offset: reader.Pos,
 			});
 		}
-		const w = reader.readU16();
-		const h = reader.readU16();
+		const w = reader.readWord();
+		const h = reader.readWord();
 		const tileset = reader.readResRef();
-		const uniqueTileCount = reader.readU16();
-		const movementType = reader.readU16();
-		const tilemapOffset = reader.readU32();
-		const tilOffset = reader.readU32();
+		const uniqueTileCount = reader.readWord();
+		const movementType = reader.readWord();
+		const tilemapOffset = reader.readDword();
+		const tilOffset = reader.readDword();
 		overlays.push(
 			new WedOverlay({
 				size: { w, h },
@@ -128,13 +142,13 @@ export function parseWed(resource) {
 		);
 	}
 
-	reader.seek(secHeaderOffset);
+	reader.seek(secHeaderOffset, GEM_STREAM_START);
 	const secondary = {
-		wallPolygonsCount: reader.readU32(),
-		polygonsOffset: reader.readU32(),
-		verticesOffset: reader.readU32(),
-		wallGroupsOffset: reader.readU32(),
-		pltOffset: reader.readU32(),
+		wallPolygonsCount: reader.readDword(),
+		polygonsOffset: reader.readDword(),
+		verticesOffset: reader.readDword(),
+		wallGroupsOffset: reader.readDword(),
+		pltOffset: reader.readDword(),
 	};
 
 	const wed = new Wed(name, overlays, secondary);
@@ -168,13 +182,16 @@ export function readTileCell(wed, overlayIndex, x, y) {
 			},
 		);
 	}
-	const reader = new BinaryReader(wed.bytes, wed.name);
-	reader.seek(overlay.tilemapOffset + (y * overlay.size.w + x) * TILEMAP_ENTRY_SIZE);
-	const start = reader.readU16();
-	const count = reader.readU16();
-	const secondary = reader.readU16();
-	const overlayMask = reader.readU8();
-	const animSpeed = reader.readU8();
+	const reader = new MemoryStream(wed.name, wed.bytes);
+	reader.seek(
+		overlay.tilemapOffset + (y * overlay.size.w + x) * TILEMAP_ENTRY_SIZE,
+		GEM_STREAM_START,
+	);
+	const start = reader.readWord();
+	const count = reader.readWord();
+	const secondary = reader.readWord();
+	const overlayMask = reader.readByte();
+	const animSpeed = reader.readByte();
 	return { start, count, secondary, overlayMask, animSpeed };
 }
 
@@ -189,10 +206,10 @@ export function readTileCell(wed, overlayIndex, x, y) {
  */
 export function readTileIndices(wed, overlayIndex, cell) {
 	const overlay = wed.overlays[overlayIndex];
-	const reader = new BinaryReader(wed.bytes, wed.name);
-	reader.seek(overlay.tilOffset + cell.start * 2);
+	const reader = new MemoryStream(wed.name, wed.bytes);
+	reader.seek(overlay.tilOffset + cell.start * 2, GEM_STREAM_START);
 	const out = new Uint16Array(cell.count);
-	for (let i = 0; i < cell.count; i++) out[i] = reader.readU16();
+	for (let i = 0; i < cell.count; i++) out[i] = reader.readWord();
 	return out;
 }
 
@@ -220,31 +237,31 @@ export function readPolygon(wed, index) {
 	if (index < 0 || polygonsOffset + (index + 1) * POLYGON_HEADER_SIZE > wed.bytes.length) {
 		throw new BinaryFormatError(`WED polygon ${index} out of range`, { file: wed.name });
 	}
-	const reader = new BinaryReader(wed.bytes, wed.name);
-	reader.seek(polygonsOffset + index * POLYGON_HEADER_SIZE);
-	const firstVertex = reader.readU32();
-	const countVertex = reader.readU32();
-	const flags = reader.readU8();
-	const height = reader.readU8();
-	const minX = reader.readI16();
-	const maxX = reader.readI16();
-	const minY = reader.readI16();
-	const maxY = reader.readI16();
+	const reader = new MemoryStream(wed.name, wed.bytes);
+	reader.seek(polygonsOffset + index * POLYGON_HEADER_SIZE, GEM_STREAM_START);
+	const firstVertex = reader.readDword();
+	const countVertex = reader.readDword();
+	const flags = reader.readByte();
+	const height = reader.readByte();
+	const minX = reader.readWordSigned();
+	const maxX = reader.readWordSigned();
+	const minY = reader.readWordSigned();
+	const maxY = reader.readWordSigned();
 
 	if (countVertex < 3) return null; // GemRB: null table slot
 
-	reader.seek(verticesOffset + firstVertex * 4);
+	reader.seek(verticesOffset + firstVertex * 4, GEM_STREAM_START);
 	let count = countVertex;
 	let base0 = null;
 	let base1 = null;
 	if (flags & WALL_FLAGS.HOVER) {
 		count -= 2;
-		base0 = { x: reader.readI16(), y: reader.readI16() };
-		base1 = { x: reader.readI16(), y: reader.readI16() };
+		base0 = { x: reader.readWordSigned(), y: reader.readWordSigned() };
+		base1 = { x: reader.readWordSigned(), y: reader.readWordSigned() };
 	}
 	const points = [];
 	for (let i = 0; i < count; i++) {
-		points.push({ x: reader.readI16(), y: reader.readI16() });
+		points.push({ x: reader.readWordSigned(), y: reader.readWordSigned() });
 	}
 	if (!base0 && flags & WALL_FLAGS.BASELINE) {
 		base0 = points[0];
@@ -274,20 +291,20 @@ export function readPolygon(wed, index) {
  * }}
  */
 export function readDoor(wed, index) {
-	const reader = new BinaryReader(wed.bytes, wed.name);
-	reader.seek(wed.doorsOffset + index * DOOR_ENTRY_SIZE);
+	const reader = new MemoryStream(wed.name, wed.bytes);
+	reader.seek(wed.doorsOffset + index * DOOR_ENTRY_SIZE, GEM_STREAM_START);
 	const name = reader.readResRef();
-	const closed = reader.readU16() !== 0;
-	const tileStart = reader.readU16();
-	const tileCount = reader.readU16();
-	const openPolyCount = reader.readU16();
-	const closedPolyCount = reader.readU16();
-	const openPolyOffset = reader.readU32();
-	const closedPolyOffset = reader.readU32();
+	const closed = reader.readWord() !== 0;
+	const tileStart = reader.readWord();
+	const tileCount = reader.readWord();
+	const openPolyCount = reader.readWord();
+	const closedPolyCount = reader.readWord();
+	const openPolyOffset = reader.readDword();
+	const closedPolyOffset = reader.readDword();
 
-	reader.seek(wed.doorTilesOffset + tileStart * 2);
+	reader.seek(wed.doorTilesOffset + tileStart * 2, GEM_STREAM_START);
 	const tiles = new Uint16Array(tileCount);
-	for (let i = 0; i < tileCount; i++) tiles[i] = reader.readU16();
+	for (let i = 0; i < tileCount; i++) tiles[i] = reader.readWord();
 	return { name, closed, openPolyCount, closedPolyCount, openPolyOffset, closedPolyOffset, tiles };
 }
 
@@ -302,10 +319,10 @@ export function readDoor(wed, index) {
 export function readWallGroups(wed) {
 	const { pltOffset, verticesOffset, wallGroupsOffset } = wed.secondary;
 	const pltSize = Math.abs(verticesOffset - pltOffset) / 2;
-	const reader = new BinaryReader(wed.bytes, wed.name);
-	reader.seek(pltOffset);
+	const reader = new MemoryStream(wed.name, wed.bytes);
+	reader.seek(pltOffset, GEM_STREAM_START);
 	const plt = new Uint16Array(pltSize);
-	for (let i = 0; i < pltSize; i++) plt[i] = reader.readU16();
+	for (let i = 0; i < pltSize; i++) plt[i] = reader.readWord();
 
 	// Bucket grid: ceil(w/10) columns × ceil(2h/15) rows (GemRB's
 	// corrected integer form of the original float arithmetic).
@@ -316,10 +333,10 @@ export function readWallGroups(wed) {
 	const groupSize = cols * rows;
 
 	const groups = [];
-	reader.seek(wallGroupsOffset);
+	reader.seek(wallGroupsOffset, GEM_STREAM_START);
 	for (let i = 0; i < groupSize; i++) {
-		const start = reader.readU16();
-		const count = reader.readU16();
+		const start = reader.readWord();
+		const count = reader.readWord();
 		const group = [];
 		for (let j = start; j < start + count; j++) {
 			const polyIndex = plt[j];
