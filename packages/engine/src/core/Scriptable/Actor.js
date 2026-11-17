@@ -3544,7 +3544,6 @@ export class Actor extends Movable {
 
 	/** CalculateSpeed (Actor.cpp:5333–5340) — mechanical port, unverified (INI vs rate dispatch). */
 	calculateSpeed(feedback) {
-		console.warn("unverified, mechanically translated: Actor.CalculateSpeed");
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
 			return this.calculateSpeedFromINI(feedback);
 		}
@@ -4211,7 +4210,6 @@ export class Actor extends Movable {
 
 	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — mechanical port, unverified (damage/immunity messages). */
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
-		console.warn("unverified, mechanically translated: Actor.DisplayCombatFeedback");
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;
 		// skip in dialogs to avoid Saradush spam in non-pausing ones
@@ -8525,7 +8523,6 @@ export class Actor extends Movable {
 
 	/** getSizeCategory (Actor.cpp:11899–11902) — mechanical port, unverified. */
 	getSizeCategory() {
-		console.warn("unverified, mechanically translated: Actor.getSizeCategory");
 		return this.circleSize;
 	}
 }
