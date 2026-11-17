@@ -1669,7 +1669,6 @@ export class Projectile {
 
 	/** SecondaryTarget (Projectile.cpp:1189–1300) — mechanical port, unverified (AOE targeting). */
 	secondaryTarget() {
-		console.warn("unverified, mechanically translated: Projectile.SecondaryTarget");
 		// fail becomes true if the projectile utterly failed to find a target
 		let fail =
 			Boolean(this.Extension.APFlags & 256 /* APF_SPELLFAIL */) && !(this.ExtFlags & PEF.DEFSPELL);
@@ -1801,7 +1800,6 @@ export class Projectile {
 
 	/** SpawnChild (Projectile.cpp:1560–1655) — mechanical port, unverified. */
 	spawnChild(idx, firstExplosion, offset) {
-		console.warn("unverified, mechanically translated: Projectile.SpawnChild");
 		const apFlags = this.Extension.APFlags;
 		let tmp = this.Extension.Spread;
 		if (apFlags & 64 /* APF_BOTH */ && this.services.randomFlip?.()) tmp = this.Extension.Secondary;
@@ -1877,7 +1875,6 @@ export class Projectile {
 
 	/** SpawnFragment (Projectile.cpp:1463–1475) — mechanical port, unverified. */
 	spawnFragment(dest) {
-		console.warn("unverified, mechanically translated: Projectile.SpawnFragment");
 		const pro = this.services.getProjectileByIndex?.(this.Extension.FragProjIdx);
 		if (pro) {
 			pro.setCaster?.(this.Caster, this.Level);
