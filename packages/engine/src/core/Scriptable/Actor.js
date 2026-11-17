@@ -6434,7 +6434,6 @@ export class Actor extends Movable {
 
 	/** ProcessKillXP (Actor.cpp:5573–5611) — mechanical port, unverified (kill XP grant + share). */
 	processKillXP(killerActor, grantXP) {
-		console.warn("unverified, mechanically translated: Actor.ProcessKillXP");
 		if (this.InParty || !grantXP || !killerActor) return false;
 		const race = this.getStat(IE.IE_RACE);
 		// exclude iwd2 kegs, war drums and the like
@@ -6691,7 +6690,6 @@ export class Actor extends Movable {
 
 	/** ReinitQuickSlots (Actor.cpp:5993–6099) — mechanical port, unverified (refill/reset quickslots). */
 	reinitQuickSlots() {
-		console.warn("unverified, mechanically translated: Actor.ReinitQuickSlots");
 		if (!this.PCStats) return;
 		const Inv = this.inventory.constructor;
 		const quickSlot = Inv.getQuickSlot();
@@ -6802,7 +6800,6 @@ export class Actor extends Movable {
 
 	/** ResetMC (Actor.cpp:10570–10581) — mechanical port, unverified (multiclass bits from class). */
 	resetMC() {
-		console.warn("unverified, mechanically translated: Actor.ResetMC");
 		if (this.creVersion === CREVersion.V2_2) {
 			this.multiclass = 0;
 		} else {
@@ -6818,7 +6815,6 @@ export class Actor extends Movable {
 
 	/** ResetState (Actor.cpp:10960–10966) — mechanical port, unverified. */
 	resetState() {
-		console.warn("unverified, mechanically translated: Actor.ResetState");
 		this.cureInvisibility();
 		this.cureSanctuary();
 		this.setModal(0 /* Modal::None */);
@@ -7151,7 +7147,6 @@ export class Actor extends Movable {
 
 	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — mechanical port, unverified (marks quickslot equipped). */
 	setEquippedQuickSlot(slot, header) {
-		console.warn("unverified, mechanically translated: Actor.SetEquippedQuickSlot");
 		const Inv = this.inventory.constructor;
 		if (!this.PCStats) {
 			this.inventory.setEquippedSlot(slot, Math.max(0, header));
@@ -7438,7 +7433,6 @@ export class Actor extends Movable {
 
 	/** SetupFist (Actor.cpp:10098–10113) — mechanical port, unverified (fist item by level). */
 	setupFist() {
-		console.warn("unverified, mechanically translated: Actor.SetupFist");
 		const slot = this.services.querySlot?.(0) ?? 0;
 		const row = this.getBase(this.svc().fistStat);
 		let col = this.getXPLevel(false);
@@ -7455,7 +7449,6 @@ export class Actor extends Movable {
 
 	/** SetupQuickSlot (Actor.cpp:6237–6243) — mechanical port, unverified. */
 	setupQuickSlot(which, slot, headerIndex) {
-		console.warn("unverified, mechanically translated: Actor.SetupQuickSlot");
 		if (!this.PCStats) return;
 		this.PCStats.initQuickSlot?.(which, slot, headerIndex);
 		// something changed about the quick items
@@ -7524,7 +7517,6 @@ export class Actor extends Movable {
 
 	/** ShouldStopAttack (Actor.cpp:8476–8479) — mechanical port, unverified. */
 	shouldStopAttack() {
-		console.warn("unverified, mechanically translated: Actor.ShouldStopAttack");
 		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
 
@@ -7682,7 +7674,6 @@ export class Actor extends Movable {
 
 	/** TryUsingMagicDevice (Actor.cpp:9441–9481) — mechanical port, unverified (UMD skill check). */
 	tryUsingMagicDevice(item, header) {
-		console.warn("unverified, mechanically translated: Actor.TryUsingMagicDevice");
 		if (!this.requiresUMD(item)) return true;
 		// single class thief/bard (or useless mixin); must have positive skill to get this far
 		const skill = this.getSkill(IE.IE_MAGICDEVICE); // includes the charisma mod
@@ -8377,7 +8368,6 @@ export class Actor extends Movable {
 
 	/** WeaponDamageBonus (Actor.cpp:7675–7690) — mechanical port, unverified (strength to damage). */
 	weaponDamageBonus(wi) {
-		console.warn("unverified, mechanically translated: Actor.WeaponDamageBonus");
 		if (wi.wflags & 32 /* WEAPON_USESTRENGTH */ || wi.wflags & 64 /* WEAPON_USESTRENGTH_DMG */) {
 			if (this.third) {
 				let bonus = this.getAbilityBonus(IE.IE_STR);

@@ -1740,7 +1740,6 @@ export class AreaMap extends Scriptable {
 
 	/** InitActors (Map.cpp:1718–1728) — mechanical port, unverified (call once after area load). */
 	initActors() {
-		console.warn("unverified, mechanically translated: Map.InitActors");
 		if (this.services.useAsLibrary) return;
 		// setting the map can run effects; ignore any actors that might get added
 		let i = this.actors.length;

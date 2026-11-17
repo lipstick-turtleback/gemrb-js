@@ -119,7 +119,7 @@ Assess the unassessed files first to tighten the realistic estimate.
 
 ## Curated behavioral ledger (entries)
 
-148 source→target mappings: 120 ported, 17 verified, 11 in-progress. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+149 source→target mappings: 120 ported, 18 verified, 11 in-progress. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 ### Hygiene warnings
 
@@ -189,37 +189,37 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count    | Share |
 | -------------------------------------- | -------- | ----- |
-| unchecked (transcribed, never checked) | 854      | 79.4% |
-| reviewed (code-review proven faithful) | 112      | 10.4% |
-| verified (headless unit test pins it)  | 110      | 10.2% |
-| **total**                              | **1076** | 100%  |
+| unchecked (transcribed, never checked) | 841      | 79.1% |
+| reviewed (code-review proven faithful) | 112      | 10.5% |
+| verified (headless unit test pins it)  | 110      | 10.3% |
+| **total**                              | **1063** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~89.7% LOC; the "Remaining
    (realistic)" line above is the ~10.3% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 1076 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **222 (20.6%) are proven** (112 code-review,
-   110 test-pinned); **854 (79.4%) are unverified** and may carry bugs.
+2. **Verification:** the 1063 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **222 (20.9%) are proven** (112 code-review,
+   110 test-pinned); **841 (79.1%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
 | core/GameScript/ActionLinks.js      | 445       | 0        | 1        |
-| core/Scriptable/Actor.js            | 72        | 102      | 1        |
+| core/Scriptable/Actor.js            | 62        | 102      | 1        |
 | core/GameScript/StatTriggerLinks.js | 29        | 0        | 95       |
 | core/GUI/GameControl.js             | 67        | 0        | 0        |
-| core/Map.js                         | 56        | 1        | 0        |
+| core/Map.js                         | 55        | 1        | 0        |
 | core/CharAnimations.js              | 34        | 1        | 0        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
 | core/Projectile.js                  | 26        | 0        | 0        |
 | core/GameData.js                    | 16        | 0        | 0        |
-| core/Inventory.js                   | 10        | 5        | 0        |
 | core/Game.js                        | 11        | 3        | 0        |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
 | core/GameScript/GSUtils.js          | 13        | 0        | 0        |
+| core/Inventory.js                   | 8         | 5        | 0        |
 | core/Video/Video.js                 | 12        | 0        | 0        |
 | core/FogRenderer.js                 | 8         | 0        | 0        |
 | core/EffectQueue.js                 | 5         | 0        | 0        |

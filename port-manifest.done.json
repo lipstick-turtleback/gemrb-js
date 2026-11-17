@@ -4479,6 +4479,17 @@
 			],
 			"notes": "r936 mechanical-port verification: capture-warnings.mjs baseline 35→23 runtime warnings. Fixed 2 bugs (UpdateActorState DF mask 8→9; RefreshPCStats unwired thieving seam → inline + skilldex/skillrac wiring). ~28 functions reviewed+de-warned, ~37 pins. Archive hint doc + area-reload entrance spawn fix. Remaining 23 warnings listed in decisions r936 (PerformAttack/EquipItem/stat cluster next).",
 			"round": 936
+		},
+		{
+			"source": "verification sweep vs gemrb-master (Actor equip/state cluster, Inventory, Map) — decisions r937",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + Inventory.js + Map.js (de-warn reviewed ports)",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/equip-cluster.test.js",
+				"packages/engine/test/state-cluster.test.js"
+			],
+			"notes": "r937 verification continued: runtime warnings 23→10. Equip cluster (SetEquippedQuickSlot/ReinitQuickSlots/SetupQuickSlot/EquipBestWeapon/UpdateShieldAnimation) + state cluster (ResetMC/ResetState/SetupFist) + ShouldStopAttack/ProcessKillXP/InitActors/TryUsingMagicDevice/WeaponDamageBonus reviewed+de-warned, ~14 pins. No divergences. Remaining 10: PerformAttack/EquipItem/derived-stat cluster/projectile functions.",
+			"round": 937
 		}
 	]
 }

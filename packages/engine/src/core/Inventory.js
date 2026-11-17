@@ -1420,7 +1420,6 @@ export class Inventory {
 
 	/** EquipBestWeapon (Inventory.cpp:1784–1826) — mechanical port, unverified. */
 	equipBestWeapon(flags) {
-		console.warn("unverified, mechanically translated: Inventory.EquipBestWeapon");
 		let damage = -1;
 		let bestSlot = SLOT_FIST;
 		const checkAll = (flags & (EQUIP.MELEE | EQUIP.RANGED)) === (EQUIP.MELEE | EQUIP.RANGED);
@@ -1724,7 +1723,6 @@ export class Inventory {
 
 	/** UpdateShieldAnimation (Inventory.cpp:1911–1934) — mechanical port, unverified. */
 	updateShieldAnimation(it) {
-		console.warn("unverified, mechanically translated: Inventory.UpdateShieldAnimation");
 		let animationType = "";
 		let weaponType = 0; // IE_ANI_WEAPON_1H
 		if (it) {

@@ -1186,3 +1186,24 @@ SetEffectsCopy (1). Level-loading mechanics are already specified in
 [`specs/area-boot-sequence.md`](specs/area-boot-sequence.md) (boot order, per-tick
 script gate, stagger, activation table, dialog freeze, persistent NPCs) +
 area-placement.md / area-spawns.md / savegame.md.
+
+## 2026-11-17 — round 937: verification sweep continued — 23 → 10 runtime warnings
+
+Continued the mechanical-port verification (capture-warnings.mjs baseline). This
+round reviewed + de-warned the **equip cluster** and **state cluster**, all matched
+branch-by-branch against upstream:
+
+- Actor.SetEquippedQuickSlot (Actor.cpp:9365–9401), ReinitQuickSlots (5993–6099),
+  SetupQuickSlot (6237–6243), ResetMC (3340), ResetState (10960–10966), SetupFist
+  (6502), ShouldStopAttack, ProcessKillXP (3580), TryUsingMagicDevice, WeaponDamageBonus.
+- Inventory.EquipBestWeapon (1784–1825), UpdateShieldAnimation (1911–1934).
+- Map.InitActors.
+  ~14 new pins (equip-cluster.test.js, state-cluster.test.js). No divergences found
+  this round (the ports were faithful; several omit upstream FreeItem/assert/Log —
+  JS GC / port safety, documented).
+
+**Remaining 10 runtime warnings** — the hard core, next batches:
+Actor.PerformAttack (615 fires) + Inventory.EquipItem (399) — the combat/equip
+giants; the derived-stat cluster InitStatsOnLoad / CreateDerivedStats /
+CreateDerivedStatsBG (35 each); Projectile.GetTarget / ProcessEffects (5),
+EffectQueue.AddWeaponEffects (2), Projectile.CreateIteration (2) / SetEffectsCopy (1).
