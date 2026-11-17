@@ -251,7 +251,6 @@ export class Door extends Highlightable {
 
 	/** BlockedOpen (Door.cpp:201–229) — mechanical port, unverified. */
 	blockedOpen(open, forceOpen) {
-		console.warn("unverified, mechanically translated: Door.BlockedOpen");
 		const points = open ? this.open_ib : this.closed_ib;
 		let blocked = false;
 		const area = this.getCurrentArea();
@@ -299,7 +298,6 @@ export class Door extends Highlightable {
 
 	/** ImpedeBlocks (Door.cpp:57–63) — mechanical port, unverified. */
 	impedeBlocks(points, value) {
-		console.warn("unverified, mechanically translated: Door.ImpedeBlocks");
 		const tileProps = this.getCurrentArea()?.tileProps;
 		if (!tileProps) return;
 		for (const point of points) {

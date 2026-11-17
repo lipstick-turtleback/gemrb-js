@@ -1767,7 +1767,6 @@ export class Inventory {
 
 	/** WhyCantEquip (Inventory.cpp:2017–2062) — mechanical port, unverified. */
 	whyCantEquip(slot, twohanded, ranged) {
-		console.warn("unverified, mechanically translated: Inventory.WhyCantEquip");
 		// check only for hand slots
 		if (IWD2) {
 			if (slot < SLOT_MELEE || slot > LAST_MELEE + 1) return HCStrings.count; // up to adjacent shield slot
