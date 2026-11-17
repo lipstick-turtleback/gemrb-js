@@ -4694,7 +4694,6 @@ export class Actor extends Movable {
 
 	/** GetFavoredPenalties (Actor.cpp:8212–8263) — mechanical port, unverified (IWD2 favored-class XP penalty). */
 	getFavoredPenalties() {
-		console.warn("unverified, mechanically translated: Actor.GetFavoredPenalties");
 		if (!this.third) return 0;
 		let classLevels = this.listLevels();
 		let classCount = classLevels.length;
@@ -6942,7 +6941,6 @@ export class Actor extends Movable {
 
 	/** RestoreSpellLevel (Actor.cpp:9290–9312) — mechanical port, unverified (recharge a spell level). */
 	restoreSpellLevel(maxlevel, type) {
-		console.warn("unverified, mechanically translated: Actor.RestoreSpellLevel");
 		let typemask;
 		switch (type) {
 			case 0: // allow only mage
@@ -7300,7 +7298,6 @@ export class Actor extends Movable {
 
 	/** SetFeat (Actor.cpp:10001–10011) — mechanical port, unverified. */
 	setFeat(idx, mode) {
-		console.warn("unverified, mechanically translated: Actor.SetFeat");
 		if (idx >= Feat.count) return;
 		const feat = idx;
 		const pos = IE.IE_FEATS1 + (feat >> 5);
