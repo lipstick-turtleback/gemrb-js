@@ -17,9 +17,11 @@
 // geometry (SetCaster, GetHeight, SetupZPos, PointInRadius, InCone, FailedIDS,
 // SetGradient, StaticTint, Cleanup, ...).
 //
-// Stage 2 (deferred): Setup/Update/MoveTo/NextTarget (path), Draw, Payload,
-// EndTravel, CreateAnimations, GetStartOffset, SetupWall. The ProjectileServer,
-// Map (area) and game services are injected.
+// Stage 2 landed: Setup/Update/DoStep/MoveTo/NextTarget (path travel), Payload,
+// EndTravel/GetNextTravelState, CheckTrigger/GetNextExplosionState. Draw and the
+// animation/light/trail limbs are host raster seams (rule 5). The ProjectileServer,
+// Map (area) and game services are injected. Delivery is driven by GlobalTimer.update
+// → Map.updateProjectiles (GlobalTimer.cpp:170–171), pinned by spell-cast-delivery.test.js.
 
 import { GA, IE } from "../includes/ie_stats.js";
 import { distance, ScriptableType } from "./Core.js";

@@ -2119,3 +2119,15 @@ static randcolors map. The remapped byte is replicated (t |= t<<8 | t<<16) into 
 IE_COLORS dword as upstream; IE_COLORCOUNT (hair slot) preserved across the copy.
 Added randcolr to BOOT_TABLES (the loadTable seam reads the prefetch cache). Verified:
 CSTHIEF1 raw [226,242,241,201,228,226,200] → gradients [27,64,65,13,21,30]. Gate 2195/2195.
+
+## 2026-11-17 — spell cast → projectile delivery verified + pinned
+
+Investigated the "assassin not dead" report: the cast pipeline (Scriptable.castSpell →
+castSpellEnd → createProjectile → Projectile.update/doStep/payload) is complete and
+functional. The earlier headless probe used a bare Game.update (which does not tick
+projectiles); the correct tick is GlobalTimer.update → Map.updateEffects/updateProjectiles
+(GlobalTimer.cpp:170–171), exactly as the host runs it. Verified: a forced magic missile
+(SPWI112) on CSTHIEF1 deals 4 damage (HP 5→1) and consumes the projectile. Pinned with
+spell-cast-delivery.test.js (real-disc). Updated the stale Projectile "Stage 2 deferred"
+header (Update/DoStep/Payload are landed; Draw/trails are host seams). The cutscene
+FORCESPELL path rides this same pipeline. Gate 2196/2196.
