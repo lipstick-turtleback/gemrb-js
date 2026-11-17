@@ -4476,7 +4476,6 @@ export class Actor extends Movable {
 
 	/** GetArmorSound (Actor.cpp:11765–11798) — mechanical port, unverified. */
 	getArmorSound() {
-		console.warn("unverified, mechanically translated: Actor.GetArmorSound");
 		// Character has mage animation or is a non-mage wearing mage robes
 		if ((this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200) return "";
 		const armorCode = this.getArmorCode();
@@ -4883,7 +4882,6 @@ export class Actor extends Movable {
 
 	/** GetNextAnimation (Actor.cpp:6343–6351) — mechanical port, unverified (debug avatar cycle). */
 	getNextAnimation() {
-		console.warn("unverified, mechanically translated: Actor.GetNextAnimation");
 		const count = this.services.getAvatarsCount?.() ?? 0;
 		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) - 1;
 		if (rowNum >= count) rowNum = count - 1;
@@ -4957,7 +4955,6 @@ export class Actor extends Movable {
 
 	/** GetPrevAnimation (Actor.cpp:6353–6361) — mechanical port, unverified (debug avatar cycle). */
 	getPrevAnimation() {
-		console.warn("unverified, mechanically translated: Actor.GetPrevAnimation");
 		const count = this.services.getAvatarsCount?.() ?? 0;
 		let rowNum = (this.getAnims?.()?.AvatarsRowNum ?? 0) + 1;
 		if (rowNum >= count) rowNum = 0;
@@ -7324,7 +7321,6 @@ export class Actor extends Movable {
 
 	/** SetFistStat (Actor.cpp:303–306) — mechanical port, unverified (CFGCache.fistStat). */
 	setFistStat(stat) {
-		console.warn("unverified, mechanically translated: Actor.SetFistStat");
 		this.svc().fistStat = stat;
 	}
 
