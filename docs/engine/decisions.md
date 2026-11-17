@@ -582,3 +582,14 @@ in cache scope — a ReferenceError there had rejected the whole area scan). Bro
 cutscene VVC cells peak 44 and the player takes spell damage (84→82); previously no effects
 applied. Note: these spells target PLAYER1 (the torture cutscene), not the assassin; the
 assassin's death is a separate later script event. Gate 2218/2218.
+
+## 2026-11-17 — VVC spell blend/alpha fix (host render)
+
+Spell VVCs (Transparency=BLENDED 0x8) rendered as opaque black boxes: the host drew the
+BAM frame source-over, so the black padding pixels obscured the scene (and read as
+"ghosting"). GemRB ScriptedAnimation::Draw blends BLENDED with ONE_MINUS_DST (black src
+invisible) and TRANSPARENT with HALFTRANS. Host renderVvcQueue now sets
+globalCompositeOperation="lighter" for BLENDED and globalAlpha=0.5 for TRANSPARENT,
+wrapped in save/restore so the per-frame clear stays source-over (no accumulation).
+Browser-verified: the lightning/ring spell now draws as an additive glow, black padding
+transparent. (IE_VVC.BLENDED=0x8, TRANSPARENT=0x2; ScriptedAnimation.cpp:562–566.)

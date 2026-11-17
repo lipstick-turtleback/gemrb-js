@@ -278,7 +278,15 @@ function renderVvcQueue(ctx, queue, orient) {
 			} else if (bmp) {
 				const px = vvc.Pos.x + (vvc.XOffset || 0) - sprite.Frame.x;
 				const py = vvc.Pos.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
+				// ScriptedAnimation::Draw blend limbs (ScriptedAnimation.cpp:562–566):
+				// BLENDED → ONE_MINUS_DST (screen/additive, black padding invisible),
+				// TRANSPARENT → HALFTRANS (50% alpha). Save/restore so the next frame's
+				// clear stays source-over (no accumulation).
+				ctx.save();
+				if (vvc.Transparency & 0x8) ctx.globalCompositeOperation = "lighter";
+				if (vvc.Transparency & 0x2) ctx.globalAlpha = 0.5;
 				ctx.drawImage(bmp, px, py);
+				ctx.restore();
 			}
 		}
 		anim?.nextFrame?.();
