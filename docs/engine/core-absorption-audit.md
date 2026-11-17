@@ -214,7 +214,8 @@ Retiring the invented BinaryReader onto the faithful MemoryStream/DataStream:
   __readText (windows-1252, no NUL) adapters; reader.slice(off,size).data→
   data.subarray. Fixed nested-paren seeks (undefined seek type → InvalidPos), chained
   readText, entity .pos vs reader .Pos, chainable seek refactors.
-- **Remaining (2): GAM, ACM.** They rely on BinaryReader throw-on-out-of-range; the
-  faithful DataStream returns error sentinels (StreamError/null). Conversion needs
-  explicit error checks to preserve the BinaryFormatError test expectations + chained
-  seek/skip refactors (GAM) and the bit-reader .remaining wrapper (ACM).
+- **DONE: GAM, ACM converted; BinaryReader.js deleted.** GAM uses explicit bounds
+  checks (throw BinaryFormatError on out-of-range); ACM BitReader .remaining→(size-Pos).
+  readRTrimString fixed to windows-1252. reader.test.js removed (streams.test.js covers
+  the faithful transport). The invented BinaryReader is fully retired — all 15 plugins
+  ride GemRB MemoryStream/DataStream. consoleSink routes WARNING→console.warn.

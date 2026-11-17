@@ -100,7 +100,12 @@ function safeStringify(v) {
  * debug chatter to stdout. GemRB's ConsoleWriter prints level color + owner;
  * we print `HH:MM:SS.mmm LEVEL   [Owner] message`. */
 function consoleSink(entry) {
-	const out = entry.level <= LOG_LEVEL.WARNING ? console.error : console.log;
+	const out =
+		entry.level <= LOG_LEVEL.ERROR
+			? console.error
+			: entry.level === LOG_LEVEL.WARNING
+				? console.warn
+				: console.log;
 	out.call(console, entry.text);
 }
 
