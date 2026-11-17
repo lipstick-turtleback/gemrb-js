@@ -1367,7 +1367,6 @@ export class AreaMap extends Scriptable {
 
 	/** AddVVCell (Map.cpp:2525–2536) — mechanical port, unverified (insert in height order). */
 	addVVCell(vvc) {
-		console.warn("unverified, mechanically translated: Map.AddVVCell");
 		this.vvcCells ??= [];
 		let i = 0;
 		while (i < this.vvcCells.length && this.vvcCells[i].Pos.y < vvc.Pos.y) i++;
@@ -1647,7 +1646,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetNextScriptedAnimation (Map.cpp:911–918) — mechanical port, unverified (doesn't advance: may erase). */
 	getNextScriptedAnimation(iter) {
-		console.warn("unverified, mechanically translated: Map.GetNextScriptedAnimation");
 		if (iter >= (this.vvcCells?.length ?? 0)) return null;
 		return this.vvcCells[iter];
 	}
@@ -1736,7 +1734,6 @@ export class AreaMap extends Scriptable {
 
 	/** HasVVCCell (Map.cpp:2503–2523) — mechanical port, unverified (remaining VVC duration at point). */
 	hasVVCCell(resource, p) {
-		console.warn("unverified, mechanically translated: Map.HasVVCCell");
 		let ret = 0;
 		for (const vvc of this.vvcCells ?? []) {
 			if (!p.isInvalid?.() && (vvc.Pos.x !== p.x || vvc.Pos.y !== p.y)) continue;
