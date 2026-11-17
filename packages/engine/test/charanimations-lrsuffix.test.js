@@ -125,3 +125,25 @@ test("AddHLSuffix: walk 8-orient cycle; head-turn offset by 8", () => {
 	assert.equal(hl(Stance.WALK, 4).cycle, 2);
 	assert.equal(hl(Stance.HEAD_TURN, 4).cycle, 10, "even offset 8 + h2");
 });
+
+test("AddLR2Suffix: ready/walk cycle orient/2", () => {
+	const r = CharAnimations.prototype.addLR2Suffix.call({}, "CLAB1", Stance.READY, 0, 6);
+	assert.equal(r.cycle, 3);
+});
+test("AddVHR2Suffix: attack g21 cycle+9 over SixteenToNine", () => {
+	const r = CharAnimations.prototype.addVHR2Suffix.call({}, "MVHR1", Stance.ATTACK, 0, 0);
+	assert.equal(r.dest, "MVHR1g21");
+	assert.equal(r.cycle, 9);
+});
+test("AddMMRSuffix: mirror uses SixteenToFive, else orient/2; attack a1", () => {
+	const mir = CharAnimations.prototype.addMMRSuffix.call({}, "CMMR1", Stance.ATTACK, 0, 4, true);
+	assert.equal(mir.cycle, 2, "SixteenToFive[4]");
+	const non = CharAnimations.prototype.addMMRSuffix.call({}, "CMMR1", Stance.ATTACK, 0, 6, false);
+	assert.equal(non.cycle, 3);
+	assert.equal(non.dest, "CMMR1a1");
+});
+test("AddTwoPieceSuffix: part1 appends d; die g1 cycle 8+orient/2", () => {
+	const r = CharAnimations.prototype.addTwoPieceSuffix.call({}, "MAKH1", Stance.DIE, 0, 4, 1);
+	assert.equal(r.dest, "MAKH1dg1");
+	assert.equal(r.cycle, 10);
+});
