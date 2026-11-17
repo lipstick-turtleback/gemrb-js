@@ -15,11 +15,10 @@
 // description icon) keep their Item defaults until the full header decode is wired.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { importFeatures } from "../EFFImporter/EFFImporter.js";
 import { ITMExtHeader, Item } from "../../core/Item.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { EFFECT_V1_SIZE, readEffectV1 } from "../EFFImporter/EFFImporter.js";
+import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
 /** GetExtHeader (ITMImporter.cpp:267–330) — one item ability header. */
 function importExtHeader(h) {

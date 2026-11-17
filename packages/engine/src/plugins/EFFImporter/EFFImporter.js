@@ -12,13 +12,13 @@
 // location). Transport conversion to core/Streams DataStream is the next step; the
 // decode logic + record shape are unchanged so the boot cache + engine mount are unaffected.
 
-import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { BinaryFormatError } from "../../core/errors.js";
-import { ByteWriter, writeFixed } from "../../core/Streams/ByteWriter.js";
 import { Effect, SF } from "../../core/Effect.js";
+import { BinaryFormatError } from "../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 import { Point } from "../../core/Region.js";
+import { ByteWriter, writeFixed } from "../../core/Streams/ByteWriter.js";
+import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 export const CRE_EFFECT_V1_SIZE = 48;
 export const CRE_EFFECT_V2_SIZE = 264;
@@ -42,17 +42,53 @@ export const EFF_V2_FILE_SIZE = 8 + CRE_EFFECT_V2_SIZE;
 /** GetEffectV1/GetEffectV20 + FixSaveFlags (EFFImporter.cpp:43–194). */
 export function importEffect(record, { hasFeature = () => false, useAsLibrary = false } = {}) {
 	const fx = new Effect();
-	for (const key of ["Opcode", "Target", "Power", "Parameter1", "Parameter2", "TimingMode", "Resistance", "Duration", "Resource", "DiceThrown", "DiceSides", "SavingThrowType", "SavingThrowBonus", "IsVariable"]) {
+	for (const key of [
+		"Opcode",
+		"Target",
+		"Power",
+		"Parameter1",
+		"Parameter2",
+		"TimingMode",
+		"Resistance",
+		"Duration",
+		"Resource",
+		"DiceThrown",
+		"DiceSides",
+		"SavingThrowType",
+		"SavingThrowBonus",
+		"IsVariable",
+	]) {
 		const value = record[key[0].toLowerCase() + key.slice(1)];
 		if (value !== undefined) fx[key] = value;
 	}
 	fx.ProbabilityRangeMax = record.probabilityRangeMax ?? record.probabilityMax ?? 0;
 	fx.ProbabilityRangeMin = record.probabilityRangeMin ?? record.probabilityMin ?? 0;
 	fx.IsSaveForHalfDamage = record.isSaveForHalfDamage ?? record.saveForHalf ?? 0;
-	if (!hasFeature(GFFlags.HAS_EE_EFFECTS) && (fx.SavingThrowType & (SF.IGNORE_DIFFICULTY | SF.LIMIT_EFFECT_STACKING)))
-		fx.SavingThrowType = ((fx.SavingThrowType & ~SF.IGNORE_DIFFICULTY) | SF.LIMIT_EFFECT_STACKING) >>> 0;
+	if (
+		!hasFeature(GFFlags.HAS_EE_EFFECTS) &&
+		fx.SavingThrowType & (SF.IGNORE_DIFFICULTY | SF.LIMIT_EFFECT_STACKING)
+	)
+		fx.SavingThrowType =
+			((fx.SavingThrowType & ~SF.IGNORE_DIFFICULTY) | SF.LIMIT_EFFECT_STACKING) >>> 0;
 	if (record.version === 2) {
-		for (const key of ["PrimaryType", "JeremyIsAnIdiot", "MinAffectedLevel", "MaxAffectedLevel", "Parameter3", "Parameter4", "Parameter5", "Parameter6", "Resource2", "Resource3", "SourceType", "SourceRef", "SourceFlags", "Projectile", "CasterLevel", "SecondaryType"]) {
+		for (const key of [
+			"PrimaryType",
+			"JeremyIsAnIdiot",
+			"MinAffectedLevel",
+			"MaxAffectedLevel",
+			"Parameter3",
+			"Parameter4",
+			"Parameter5",
+			"Parameter6",
+			"Resource2",
+			"Resource3",
+			"SourceType",
+			"SourceRef",
+			"SourceFlags",
+			"Projectile",
+			"CasterLevel",
+			"SecondaryType",
+		]) {
 			const value = record[key[0].toLowerCase() + key.slice(1)];
 			if (value !== undefined) fx[key] = value;
 		}
@@ -315,7 +351,6 @@ export function encodeCreEffectV2(effect) {
 	if (w.size !== CRE_EFFECT_V2_SIZE) throw new BinaryFormatError("Invalid embedded EFF V2 size");
 	return { version: /** @type {const} */ (2), bytes: w.build() };
 }
-
 
 function decodeFixed(raw) {
 	return new TextDecoder("windows-1252").decode(raw).split("\0", 1)[0];

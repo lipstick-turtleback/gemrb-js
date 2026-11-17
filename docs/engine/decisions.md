@@ -548,3 +548,14 @@ corpses without an external resource; real AR0603 verifies its actual external
 CRE sources and actor links. Corrected the older avatar spec's "embedded"
 label for Frennedan. IWD2 flags/difficulty and restoring live CRE stored effects
 and spellbooks remain audit follow-ups. Movies stay skipped; sounds deferred.
+
+## 2026-11-17 — dialog panel: pinned choices + scrollable auto-bottom speech (host UI)
+
+Owner request: the dialog window must be flexible — answer buttons (1, 2 or 5) always
+visible pinned at the dialog bottom, while the speech text is scrollable, fills all
+leftover space, and is always scrolled to the bottom. Restructured #dialog from a single
+overflow:auto box (which pushed choices out of view) into a flex column: #dialog-lines
+flex:1/min-height:0/overflow-y:auto (scrollable speech), #dialog-options flex-shrink:0
+(pinned choices). Host shows display:flex; scrollDialogToBottom() targets #dialog-lines
+on every added line and rendered choice. Verified with a 25-line/5-choice synthetic
+dialog: choices fully visible within the panel, speech scrollable and scrolled to bottom.

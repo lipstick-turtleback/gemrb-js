@@ -522,7 +522,10 @@ async function boot(filesystem, label) {
 		b.style.color = speakerColor(ev.entity);
 		div.append(b, document.createTextNode(text || `#${ev.strRef}`));
 		dialogLines.append(div);
-		dialogEl.scrollTop = dialogEl.scrollHeight;
+		scrollDialogToBottom();
+	};
+	const scrollDialogToBottom = () => {
+		dialogLines.scrollTop = dialogLines.scrollHeight;
 	};
 	const optionButton = (label, onClick) => {
 		const btn = document.createElement("button");
@@ -533,6 +536,7 @@ async function boot(filesystem, label) {
 			onClick();
 		});
 		dialogOptions.append(btn);
+		scrollDialogToBottom();
 	};
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
@@ -541,10 +545,10 @@ async function boot(filesystem, label) {
 					"[dialog] started",
 					j({ state: ev.state ?? null, partner: debugActor(ev.entity)?.name ?? null }),
 				);
-				dialogEl.style.display = "block";
+				dialogEl.style.display = "flex";
 				break;
 			case "line":
-				dialogEl.style.display = "block";
+				dialogEl.style.display = "flex";
 				addLine(ev);
 				break;
 			case "options":

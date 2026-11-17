@@ -14,24 +14,33 @@
 // and the CRE effect block are wired in later boot steps; position comes from the ARE
 // entity (Game::LoadArea), not the CRE.
 
+import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
+import { CREKnownSpell, CREMemorizedSpell } from "../../core/Spellbook.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { IE } from "../../includes/ie_stats.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
-import { CRE_EFFECT_V1_SIZE, CRE_EFFECT_V2_SIZE, decodeCreEffect, importEffect } from "../EFFImporter/EFFImporter.js";
-import { EffectQueue } from "../../core/EffectQueue.js";
-import { CREKnownSpell, CREMemorizedSpell } from "../../core/Spellbook.js";
+import {
+	CRE_EFFECT_V1_SIZE,
+	CRE_EFFECT_V2_SIZE,
+	decodeCreEffect,
+	importEffect,
+} from "../EFFImporter/EFFImporter.js";
 
 /** ReadSpellbook (CREImporter.cpp:711–758,1147–1206). Restore saved stock, not LearnSpell. */
 function readSpellbook(actor, parsed, log = () => {}) {
-	const known = (parsed.knownSpells ?? []).map((spell) => new CREKnownSpell(spell.resRef, spell.level, spell.type));
-	const memorized = (parsed.memorizedSpells ?? []).map((spell) => new CREMemorizedSpell(spell.resRef, spell.flags));
+	const known = (parsed.knownSpells ?? []).map(
+		(spell) => new CREKnownSpell(spell.resRef, spell.level, spell.type),
+	);
+	const memorized = (parsed.memorizedSpells ?? []).map(
+		(spell) => new CREMemorizedSpell(spell.resRef, spell.flags),
+	);
 	for (const page of parsed.spellPages ?? []) {
 		const sm = actor.spellbook.getSpellMemorization(page.type, page.level);
 		if (!sm || sm.SlotCount || sm.SlotCountWithBonus)
@@ -47,15 +56,18 @@ function readSpellbook(actor, parsed, log = () => {}) {
 		}
 		for (let idx = 0; idx < page.memorizedCount; idx++) {
 			const k = page.memorizedIndex + idx;
-			if (k >= memorized.length) throw new BinaryFormatError(`CRE memorized spell index ${k} is out of bounds`);
+			if (k >= memorized.length)
+				throw new BinaryFormatError(`CRE memorized spell index ${k} is out of bounds`);
 			if (memorized[k]) {
 				sm.memorizedSpells.push(memorized[k]);
 				memorized[k] = null;
 			} else log("warning", `Duplicate memorized spell(${k}) in creature!`);
 		}
 	}
-	for (const spell of known) if (spell) log("warning", `Dangling known spell in creature: ${spell.SpellResRef}!`);
-	for (const spell of memorized) if (spell) log("warning", `Dangling spell in creature: ${spell.SpellResRef}!`);
+	for (const spell of known)
+		if (spell) log("warning", `Dangling known spell in creature: ${spell.SpellResRef}!`);
+	for (const spell of memorized)
+		if (spell) log("warning", `Dangling spell in creature: ${spell.SpellResRef}!`);
 }
 
 /** GetActor (CREImporter.cpp) — core base stats + identity from a parsed CRE. */
@@ -343,7 +355,12 @@ export const CRE_ITEM_SLOTS = 38;
 export const CRE_SLOT_REGION_SIZE = 80;
 export const CRE_EMPTY_SLOT = 0xffff;
 
-export { CRE_EFFECT_V1_SIZE, CRE_EFFECT_V2_SIZE, decodeCreEffect, encodeCreEffectV2 } from "../EFFImporter/EFFImporter.js";
+export {
+	CRE_EFFECT_V1_SIZE,
+	CRE_EFFECT_V2_SIZE,
+	decodeCreEffect,
+	encodeCreEffectV2,
+} from "../EFFImporter/EFFImporter.js";
 
 /** @typedef {"known"|"memorization"|"memorized"|"itemSlots"|"items"|"effects"} CreSectionKind */
 

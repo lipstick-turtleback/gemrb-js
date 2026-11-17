@@ -233,11 +233,17 @@ input[type="checkbox"] {
 	bottom: 12px;
 	width: min(720px, calc(100% - 24px));
 	max-height: min(65%, 500px);
-	overflow: auto;
 	padding: 16px;
 	font-size: 14px;
 	z-index: 14;
 	display: none;
+	flex-direction: column;
+}
+/* Speech fills the leftover space and scrolls; choices stay pinned at the bottom. */
+#dialog-lines {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
 }
 #dialog .line {
 	margin: 0 0 10px;
@@ -249,6 +255,7 @@ input[type="checkbox"] {
 	color: #c1c9d5;
 }
 #dialog-options {
+	flex-shrink: 0;
 	display: grid;
 	gap: 6px;
 	margin-top: 12px;

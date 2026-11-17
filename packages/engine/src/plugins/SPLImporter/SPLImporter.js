@@ -14,12 +14,11 @@
 
 import { FX_TARGET } from "../../core/Effect.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { importFeatures } from "../EFFImporter/EFFImporter.js";
 import { SpecialSpell } from "../../core/GameData.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { EFFECT_V1_SIZE, readEffectV1 } from "../EFFImporter/EFFImporter.js";
+import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
 /** GetExtHeader (SPLImporter.cpp:171–220) — one spell ability header. */
 function importExtHeader(h, spellName, gameData) {

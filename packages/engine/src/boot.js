@@ -303,7 +303,13 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 				...(parsed.items ?? []).map((it) => prefetchParsed(it.resRef, "itm", objParser(parseItm))),
 				// ReadSpellbook restores the CRE's saved pages. Their SPL resources
 				// must be ready when an authored script casts synchronously.
-				...[...new Set([...(parsed.knownSpells ?? []), ...(parsed.memorizedSpells ?? [])].map((spell) => upper(spell.resRef)))].map((ref) => prefetchParsed(ref, "spl", objParser(parseSpl))),
+				...[
+					...new Set(
+						[...(parsed.knownSpells ?? []), ...(parsed.memorizedSpells ?? [])].map((spell) =>
+							upper(spell.resRef),
+						),
+					),
+				].map((ref) => prefetchParsed(ref, "spl", objParser(parseSpl))),
 			]);
 		}
 		return parsed;
