@@ -656,3 +656,15 @@ The engine runs this correctly, but the global's setter is absent from the demo 
 (not in newgame/AR0602/AR2800 scripts; CSJON.dlg missing). So the assassin not dying in
 the demo is a DATA gap (missing setter script), not an engine bug — the death flow and
 script trigger are verified working.
+
+## 2026-11-17 — item usability law completed (ITM bitmask + itemuse + ResolveTableValue)
+
+The usability chain was broken in three places: (1) ITMImporter skipped the 0x1e
+UsabilityBitmask + min-ability/kit bytes (GemRB ITMImporter.cpp:142–156) — now parsed and
+mapped in importItem; (2) itemuse.2da wasn't prefetched so GetItemUse returned [] — added
+to BOOT_TABLES; (3) Actor.CheckUsability's resolveTableValue service was unwired — added
+GameData.resolveTableValue (Actor.cpp:10117–10166, classes/racetext split lookup via
+clastext/racedata) and wired it into actorServices. Verified: mage cannot wear PLAT01,
+fighter can; EnforceUsability moves unusable equipped armor to the backpack. Pinned with
+inventory-usability.test.js; cleared the EnforceUsability/Unusable stale warns.
+Gate 2237/2237.

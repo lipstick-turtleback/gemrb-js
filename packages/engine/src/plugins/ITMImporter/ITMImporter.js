@@ -56,6 +56,15 @@ export function importItem(parsed) {
 	item.ItemNameIdentified = parsed.identifiedNameStrRef; // :138
 	item.Flags = parsed.flags; // :140
 	item.ItemType = parsed.itemType;
+	item.UsabilityBitmask = parsed.usabilityBitmask ?? 0; // :142
+	item.KitUsability = parsed.kitUsability ?? 0; // :156
+	item.MinLevel = parsed.minLevel ?? 0;
+	item.MinStrength = parsed.minStrength ?? 0;
+	item.MinStrengthBonus = parsed.minStrengthBonus ?? 0;
+	item.MinIntelligence = parsed.minIntelligence ?? 0;
+	item.MinDexterity = parsed.minDexterity ?? 0;
+	item.MinWisdom = parsed.minWisdom ?? 0;
+	item.MinConstitution = parsed.minConstitution ?? 0;
 	item.Price = parsed.price; // :167
 	// :168–172 — hack for non-stacked items so MaxStackAmount works as a boolean
 	item.MaxStackAmount = parsed.stackAmount === 1 ? 0 : parsed.stackAmount;
@@ -174,7 +183,25 @@ export function parseItm({ bytes, name = "itm" }) {
 	// 0x1e usability bitmask + 0x20–0x33 minimum-ability bytes are not
 	// consumed by the sim; the item category (ITEMCAT.IDS) sits at 0x1c.
 	itm.itemType = ms.readWord(); // 0x1c
-	ms.read(0x34 - 0x1e);
+	// ITMImporter.cpp:142–156 — usability bitmask + minimum abilities + kit bytes.
+	itm.usabilityBitmask = ms.readDword(); // 0x1e
+	itm.animationType = ms.read(2); // 0x22
+	itm.minLevel = ms.readByte(); // 0x24
+	ms.readByte(); // unknown1 0x25
+	itm.minStrength = ms.readByte(); // 0x26
+	ms.readByte(); // unknown2 0x27
+	itm.minStrengthBonus = ms.readByte(); // 0x28
+	const k1 = ms.readByte(); // 0x29
+	itm.minIntelligence = ms.readByte(); // 0x2a
+	const k2 = ms.readByte(); // 0x2b
+	itm.minDexterity = ms.readByte(); // 0x2c
+	const k3 = ms.readByte(); // 0x2d
+	itm.minWisdom = ms.readByte(); // 0x2e
+	const k4 = ms.readByte(); // 0x2f
+	itm.kitUsability = ((k1 << 24) | (k2 << 16) | (k3 << 8) | k4) >>> 0;
+	itm.minConstitution = ms.readByte(); // 0x30
+	itm.weaProf = ms.readByte(); // 0x31
+	ms.read(0x34 - 0x32); // 0x32–0x33
 	itm.price = ms.readDword(); // 0x34
 	itm.stackAmount = ms.readWord(); // 0x38 — GemRB maps 1 → 0 (see header)
 	itm.inventoryIcon = readResRef(ms); // 0x3a

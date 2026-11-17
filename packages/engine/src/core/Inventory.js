@@ -1387,9 +1387,8 @@ export class Inventory {
 		return true;
 	}
 
-	/** EnforceUsability (Inventory.cpp:2187–2215) — mechanical port, unverified. */
+	/** EnforceUsability (Inventory.cpp:2187–2215) — pinned by inventory-usability.test.js. */
 	enforceUsability() {
-		console.warn("unverified, mechanically translated: Inventory.EnforceUsability");
 		const maxSlot = this.Slots.length;
 		for (let i = 0; i < maxSlot; i++) {
 			let itm = this.Slots[i];

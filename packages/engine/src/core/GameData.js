@@ -1138,6 +1138,37 @@ export class GameData {
 	 * vcol, which} usability rows, cached; `which` is clamped to 0/1 (1 = kit).
 	 * Column 0 is a stat name via TranslateStat. Missing table → [] + latch.
 	 */
+	/** ResolveTableValue (Actor.cpp:10117–10166) — translate a stat through a 2da to
+	 * its usability bit. classes/racetext split the lookup across clastext/racedata. */
+	resolveTableValue(resref, stat, mcol, vcol) {
+		const tm = this.loadTable(resref, true);
+		if (!tm) return 0;
+		let row;
+		let rowName = "";
+		let rowKnown = false;
+		if (mcol === 0xff) {
+			row = stat;
+			rowKnown = true;
+		} else {
+			if (resref === "classes" || resref === "racetext") {
+				const t = this.loadTable(resref === "classes" ? "clastext" : "racedata", true);
+				if (!t) return 0;
+				row = t.findTableValue(mcol, stat);
+				rowName = t.getRowName(row) ?? "";
+			} else {
+				row = tm.findTableValue(mcol, stat);
+				rowKnown = true;
+			}
+			if (row == null || row < 0) return 0;
+		}
+		if (!rowKnown) {
+			if (!rowName) return 0;
+			row = tm.getRowIndex(rowName);
+			if (row == null || row < 0) return 0;
+		}
+		return tm.queryFieldUnsigned(row, vcol) || 0;
+	}
+
 	getItemUse() {
 		if (this._ignoreItemUse) return [];
 		if (this.itemUse.length === 0) {

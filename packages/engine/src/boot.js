@@ -587,6 +587,7 @@ export const BOOT_TABLES = [
 	"strings",
 	"pdialog",
 	"randcolr",
+	"itemuse",
 	"mastarea",
 	"startare",
 	"start",
@@ -1048,6 +1049,8 @@ export async function bootEngine({
 		game: null, // filled below
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
+		// Actor.CheckUsability translates class/race/kit stats to usability bits.
+		resolveTableValue: (t, s, m, v) => actorServices.gameData?.resolveTableValue(t, s, m, v) ?? 0,
 		// Interface.cpp:2813–2850 QuerySlot* — the slottype.2da row → slot/effects
 		// mapping (Game's SlotTable); SetupFist/ReadInventory/EquipItem consult it.
 		querySlot: (idx) => gameRef.game?.slotTable?.slots[idx]?.slot ?? 0,

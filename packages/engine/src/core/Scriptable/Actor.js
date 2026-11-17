@@ -7915,7 +7915,6 @@ export class Actor extends Movable {
 
 	/** Unusable (Actor.cpp:10265–10290) — mechanical port, unverified (usability + IWD2 itemabil). */
 	unusable(item) {
-		console.warn("unverified, mechanically translated: Actor.Unusable");
 		// skip regular usability check if permission is granted by effect or HLA
 		const fx = this.fxqueue.hasEffectWithSource?.(this.services.fxItemUsabilityRef, item.Name);
 		if (fx && fx.Parameter3 === 1) return HCStrings.CantUseItem;
