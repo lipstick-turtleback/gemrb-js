@@ -1,0 +1,69 @@
+// The conversation window presents the active line and available replies.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#ui .grb-dialog .grb-body {
+	gap: 10px;
+	padding: 12px;
+}
+.grb-dlg-current {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 10px;
+	background: var(--glass-fill);
+	border-left: 2px solid var(--accent);
+	border-radius: 4px;
+}
+.grb-dlg-portrait {
+	width: 48px;
+	max-height: 68px;
+	object-fit: contain;
+	border-radius: 4px;
+	flex: none;
+}
+.grb-dlg-name {
+	color: var(--accent);
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+#dlg-text {
+	font-size: 1rem;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+#dlg-opts {
+	display: grid;
+	gap: 5px;
+}
+.grb-dlg-reply {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	min-height: 32px;
+	text-align: left;
+}
+.grb-dlg-reply:hover,
+.grb-dlg-next:hover {
+	border-color: var(--accent);
+}
+.grb-dlg-footer {
+	display: flex;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 3px;
+}
+.grb-dlg-num,
+.grb-dlg-footer kbd {
+	color: var(--accent);
+	font-size: 0.8em;
+	font-variant-numeric: tabular-nums;
+}
+.grb-dlg-num {
+	flex: none;
+}
+#dlg-opts button:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}

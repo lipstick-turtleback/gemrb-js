@@ -1,0 +1,109 @@
+// Game Log P4 chrome (docs/web/ui-overhaul.md §10): compact preview strip,
+// in-window toolbar (search/preset/pin/group/clear/copy/export), scroll wrap
+// with the "N new" jump chip, and grouped-repeat counts.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#log-preview {
+	position: absolute;
+	left: 8px;
+	bottom: 8px;
+	z-index: 10;
+	pointer-events: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-width: min(420px, 60%);
+	padding: 6px 10px;
+	background: var(--glass-thin, rgba(16, 14, 11, 0.38));
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 8px;
+	cursor: pointer;
+	text-align: left;
+	font-size: 12px;
+	color: var(--text);
+}
+#log-preview:hover {
+	border-color: var(--accent);
+}
+#log-preview.grb-idle {
+	opacity: 0.6;
+}
+.grb-prev-line {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.grb-prev-line b {
+	color: var(--accent);
+}
+
+#ui #messages .grb-title {
+	gap: 5px;
+}
+#ui #messages .grb-head-extra {
+	gap: 1px;
+}
+.grb-log-tools {
+	display: flex;
+	gap: 3px;
+	flex-wrap: wrap;
+	align-items: center;
+	margin-bottom: 6px;
+}
+.grb-log-tools input[type="search"] {
+	flex: 1;
+	min-width: 76px;
+	background: var(--glass-fill);
+	border: var(--hair);
+	color: var(--text);
+	border-radius: 6px;
+	padding: 2px 6px;
+	font: inherit;
+	font-size: 12px;
+}
+.grb-log-tools select {
+	font-size: 12px;
+	padding: 2px 4px;
+}
+.grb-log-tools button {
+	font-size: 11px;
+	padding: 2px 4px;
+}
+.grb-log-tools button[aria-pressed="true"] {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.grb-logwrap {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.grb-logwrap .grb-logscroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+#log-new {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	z-index: 2;
+	background: var(--glass-strong);
+	border: 1px solid var(--accent);
+	color: var(--accent);
+	border-radius: 999px;
+	padding: 2px 10px;
+	font-size: 11px;
+	cursor: pointer;
+}
+.grb-group-count {
+	color: var(--dim);
+	font-size: 11px;
+	margin-left: 4px;
+}

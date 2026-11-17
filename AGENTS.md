@@ -210,7 +210,7 @@ apps/cli                 inspect CLI
 apps/game                browser boot host: engine-driven canvas viewport + click-to-select/move
 scripts                  demo extraction + build-web.mjs + server.mjs (dev server) + probes
 tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
-_archive_                archived reference (old apps/web UI, e2e, old server, legacy sim) — local only, hints, not built/linted/tested
+_archive_                archived reference (old apps/web UI, e2e, old server, legacy sim) — committed hints, excluded from build/lint/test
 ```
 
 ## Current focus

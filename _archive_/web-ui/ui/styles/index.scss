@@ -1,0 +1,18 @@
+// Web overlay stylesheet entry — imported by apps/web/main.js, bundled to
+// dist/main.css by esbuild (scripts/esbuild-scss.mjs). Order preserves the
+// original inline-<style> cascade (P0 law: presentation-identical).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+@use "tokens";
+@use "base";
+@use "windows";
+@use "surfaces";
+@use "shell";
+@use "debug";
+@use "docks";
+@use "log";
+@use "dialog";
+@use "items";
+@use "management";
+@use "settings";
+@use "scrollbars";

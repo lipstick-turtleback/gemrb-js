@@ -1,0 +1,881 @@
+// Per-surface chrome: dialog, context menu, actor tip, log, inventory/trade,
+// vitals/paperdoll, journal, inspector, popups, hero strip, empty state.
+// Verbatim P0 transcription of index.html's inline style (same cascade order).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/* Talk window (GemRB's DIALOG window, DialogHandler.py): a full
+   .grb-win on the #ui layer — draggable title bar + 8 resize
+   handles, wide and bottom-centred by default (user request
+   2026-11-08; replaces the old speaker-anchored click-through
+   panel). BG2's window has no countdown; a keyboard-less user
+   picks via the same buttons the 1–9 keys map to, and the title
+   bar + head name the speaker. #dlg is the fixed id (AGENTS.md
+   rule 6) — now the window root itself, rendered by
+   ui/overlays.jsx, geometry owned by ui/windows.jsx. */
+/* Context action menu (interaction spec): GemRB has no popup menu —
+   the TargetMode law (GameControl.cpp:2282–2294) is presented as a
+   web-native list; the decision law lives in sim/interaction.js. */
+#ctx-menu {
+	position: absolute;
+	z-index: 10;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 6px;
+	padding: 4px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 170px;
+}
+#ctx-menu[hidden] {
+	display: none;
+}
+#ctx-menu button {
+	text-align: left;
+	cursor: pointer;
+	border: none;
+	background: none;
+	color: inherit;
+	font: inherit;
+	padding: 3px 6px;
+	border-radius: 4px;
+}
+#ctx-menu button:hover:not(:disabled) {
+	background: var(--glass-fill-hi);
+	color: #fff;
+}
+#ctx-menu button:disabled {
+	color: var(--dim);
+	cursor: not-allowed;
+}
+#ctx-menu .ctx-head {
+	color: var(--accent);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	padding: 2px 6px;
+}
+/* Mini actor info on mouse hover (main.js updateActorTip): a
+   web-native convenience — upstream has item tooltips only
+   (Item.h GetToolTip), never world-space actors. Text → DOM per
+   the rendering split; anchored above the hovered head. */
+#actor-tip,
+#obj-tip {
+	position: absolute;
+	z-index: 9;
+	pointer-events: none;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 8px;
+	padding: 6px 10px;
+	font-size: 11px;
+	line-height: 1.3;
+	white-space: nowrap;
+	min-width: 120px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+#actor-tip {
+	border-left: 2px solid var(--accent);
+}
+#obj-tip {
+	transform: translate(-50%, -100%);
+	border-color: var(--accent);
+}
+#actor-tip[hidden],
+#obj-tip[hidden] {
+	display: none;
+}
+#actor-tip .tip-head {
+	color: var(--accent);
+	font-weight: 600;
+}
+#actor-tip .tip-sub {
+	color: var(--dim);
+}
+#actor-tip .tip-bad {
+	color: #ff8a70;
+}
+#actor-tip .tip-ok {
+	color: #9ecf9e;
+}
+#actor-tip .tip-hp {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+#actor-tip .tip-hp progress {
+	flex: 1;
+	height: 4px;
+	min-width: 60px;
+	border: none;
+	border-radius: 2px;
+	background: #3a2c25;
+	appearance: none;
+	-webkit-appearance: none;
+}
+#actor-tip .tip-hp progress::-webkit-progress-bar {
+	background: #3a2c25;
+	border-radius: 2px;
+}
+#actor-tip .tip-hp progress.hp-ok::-webkit-progress-value {
+	background: #7fbf7f;
+}
+#actor-tip .tip-hp progress.hp-mid::-webkit-progress-value {
+	background: #d9a441;
+}
+#actor-tip .tip-hp progress.hp-low::-webkit-progress-value {
+	background: #c05f55;
+}
+#actor-tip .tip-hp progress.hp-ok::-moz-progress-bar {
+	background: #7fbf7f;
+}
+#actor-tip .tip-hp progress.hp-mid::-moz-progress-bar {
+	background: #d9a441;
+}
+#actor-tip .tip-hp progress.hp-low::-moz-progress-bar {
+	background: #c05f55;
+}
+#actor-tip .tip-hp progress::-webkit-progress-value {
+	border-radius: 2px;
+}
+#actor-tip .tip-hp progress::-moz-progress-bar {
+	border-radius: 2px;
+}
+#actor-tip .tip-num {
+	color: var(--dim);
+	font-variant-numeric: tabular-nums;
+}
+.grb-log-filters {
+	position: absolute;
+	pointer-events: none;
+}
+/* Keep the original BAM shading. Warm midtones sit between neutral shadows
+   and light highlights. Disabled categories keep the darker grayscale. */
+.grb-log-icon {
+	display: inline-block;
+	width: 13px;
+	height: 13px;
+	flex: none;
+	object-fit: contain;
+	filter: url("#grb-log-warm");
+}
+.grb-chip-off .grb-log-icon {
+	filter: grayscale(1) brightness(0.58);
+}
+.grb-msg {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	margin: 1px 0;
+	font-size: 0.875rem;
+	line-height: 1.35;
+}
+.grb-msg .grb-log-icon {
+	align-self: flex-start;
+	margin-top: 2px;
+	opacity: 0.8;
+}
+.grb-msg-name {
+	color: var(--accent);
+}
+.grb-msg-story .grb-msg-name {
+	color: #d8cfc0;
+}
+.grb-msg-dialog .grb-msg-name {
+	color: #7fb3ff;
+}
+.grb-msg-combat {
+	color: #e8b0a4;
+}
+.grb-msg-world .grb-msg-name {
+	color: #9ecf9e;
+}
+.grb-msg-trade {
+	color: #c9a227;
+}
+.grb-msg-status .grb-msg-text {
+	color: var(--dim);
+}
+.grb-msg-engine {
+	color: #8fbf9f;
+}
+.grb-msg-engine b.grb-msg-name {
+	color: #5f9f7f;
+}
+.grb-logscroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+.grb-chip {
+	display: inline-grid;
+	place-items: center;
+	border-radius: 999px;
+	padding: 1px 3px;
+	font-size: 13px;
+	line-height: 1.2;
+	border: 1px solid transparent;
+	cursor: pointer;
+	background: none;
+	color: var(--accent);
+}
+.grb-chip-off {
+	color: var(--dim);
+}
+/* Window side badges (trade clarity: which pane is whose). */
+.grb-side {
+	border-radius: 999px;
+	padding: 0 8px;
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--dim);
+	border: var(--hair);
+}
+.grb-side-you {
+	color: #9ecf9e;
+}
+.grb-side-container {
+	color: #d8b45c;
+}
+.grb-side-npc {
+	color: #7fb3ff;
+}
+.grb-trade-hint {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: var(--dim);
+}
+.grb-center-btn {
+	padding: 1px 8px;
+	font-size: 12px;
+}
+/* Equipment strip + character sheet. */
+.grb-equipped {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 6px;
+}
+.grb-tile-worn {
+	border-color: rgba(201, 162, 39, 0.55);
+}
+.grb-tile-slot {
+	position: absolute;
+	left: 2px;
+	bottom: 0;
+	font-size: 9px;
+	color: var(--dim);
+	text-shadow:
+		0 1px 2px #000,
+		0 0 4px #000;
+}
+.grb-tile-equipable::after {
+	content: "⚔";
+	position: absolute;
+	right: 2px;
+	top: 0;
+	font-size: 10px;
+	color: var(--accent);
+	text-shadow: 0 1px 2px #000;
+}
+.grb-vitals-body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.grb-char-grid {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+}
+.grb-char-col {
+	flex: 1;
+	min-width: 0;
+}
+/* Compact Vitals body (user request 2026-11-10): label-em + value
+   chips in wrap-rows instead of three stacked one-per-row tables. */
+.grb-vit-class {
+	margin: 0 0 2px;
+	font-size: 12px;
+}
+.grb-vit {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	margin: 5px 0;
+	font-size: 12px;
+	line-height: 1.5;
+}
+.grb-vit .grb-vcell {
+	white-space: nowrap;
+}
+.grb-vit em {
+	font-style: normal;
+	font-size: 10px;
+	color: var(--dim);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	margin-right: 4px;
+}
+.grb-char-slots {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.grb-char-slot {
+	width: 40px;
+	height: 40px;
+	opacity: 0.75;
+}
+.grb-char-slot.grb-tile-worn {
+	opacity: 1;
+}
+/* Quick Item + Quick Weapon bands (SLOTTYPE rows 15–17/35–38). */
+.grb-char-sep {
+	margin: 6px 0 2px;
+	color: var(--accent);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+}
+.grb-char-quick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+}
+.grb-char-quick .grb-char-slot {
+	width: 32px;
+	height: 32px;
+}
+/* Journal window body (entries come from Game.journal via the store). */
+.grb-journal h3 {
+	margin: 6px 0 2px;
+	color: var(--accent);
+	font-size: 13px;
+}
+.grb-journal p {
+	margin: 2px 0;
+}
+/* Creature inspector: sections flow into as many columns as the
+   (resizable) window offers — grid auto-fit — so a wide window
+   scans in two/three columns and a narrow one stays one;
+   monospace values keep numbers aligned during live updates. */
+/* compact by user law 2026-11-10 ("make other panels more compact
+   too … enemy inspection"): 11px rows, tight gaps, small section
+   chips — the whole snapshot reads in one glance */
+.grb-insp {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: 4px 10px;
+	align-content: start;
+}
+.grb-insp-sub {
+	grid-column: 1 / -1;
+	margin: 0 0 1px;
+	color: var(--dim);
+	font-size: 11px;
+}
+.grb-insp-sec {
+	min-width: 0;
+}
+.grb-insp h4 {
+	margin: 0 0 2px;
+	color: var(--accent);
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	background: var(--glass-fill);
+	border-radius: 4px;
+	padding: 1px 5px;
+}
+.grb-insp table {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 11px;
+	line-height: 1.35;
+}
+.grb-insp td {
+	padding: 0 4px 0 0;
+	vertical-align: top;
+}
+.grb-insp-k {
+	color: var(--dim);
+	white-space: nowrap;
+	width: 1%;
+}
+.grb-insp-v {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	word-break: break-word;
+}
+/* ratio rows (HP, …): a mini bar before the number reads at a
+   glance while scanning live values */
+.grb-insp-bar {
+	display: inline-block;
+	width: 36px;
+	height: 5px;
+	margin-right: 5px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.14);
+}
+.grb-insp-bar i {
+	display: block;
+	height: 100%;
+	border-radius: 3px;
+}
+.dim {
+	color: var(--dim);
+}
+/* World-space text popups (overHead bubbles): screen px placed by
+   main.js through the camera transform; never own state. */
+#ui .grb-popups {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.grb-bubble {
+	position: absolute;
+	transform: translate(-50%, -100%);
+	width: max-content;
+	max-width: min(240px, calc(100% - 16px));
+	background: var(--glass-strong);
+	border: var(--hair);
+	border-radius: 6px;
+	padding: 3px 7px;
+	font-size: 13px;
+	line-height: 1.35;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+/* Inventory / trade (chest) windows: stack tiles show the real
+   engine item icons (ITM inventoryIcon BAM frame 0 → PNG via
+   apps/web/icons.js); counts and labels are pure CSS chrome. */
+.grb-stackgrid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	align-content: flex-start;
+}
+.grb-stackgrid-empty {
+	width: 100%;
+	text-align: center;
+	margin: 12px 0;
+}
+.grb-tile {
+	position: relative;
+	width: 46px;
+	height: 46px;
+	padding: 0;
+	border-radius: 4px;
+	display: grid;
+	place-items: center;
+	background: rgba(255, 255, 255, 0.04);
+	border: var(--hair);
+	user-select: none;
+}
+.grb-tile:hover {
+	border-color: var(--accent);
+	background: var(--glass-fill-hi);
+}
+.grb-tile img {
+	max-width: 42px;
+	max-height: 42px;
+	image-rendering: pixelated;
+}
+.grb-tile-ghost {
+	color: var(--dim);
+	font-size: 10px;
+}
+.grb-tile-count {
+	position: absolute;
+	right: 2px;
+	bottom: 0;
+	font-size: 11px;
+	color: var(--text);
+	text-shadow:
+		0 1px 2px #000,
+		0 0 4px #000;
+}
+/* gold readout in the backpack's title bar + the inert coin tile */
+.grb-gold-head {
+	color: var(--accent);
+	font-size: 12px;
+	font-weight: 400;
+}
+.grb-coin {
+	cursor: default;
+	border-style: dashed;
+}
+.grb-coin:hover {
+	border-color: inherit;
+	background: inherit;
+}
+.grb-coin-glyph {
+	font-size: 18px;
+}
+/* Always-on hero strip (ui/stats.jsx PlayerHud): minimal 3-line
+   projection of the char store, top-center by default and draggable
+   anywhere in the viewport (user request 2026-11-10; geometry in
+   localStorage `grb-hud`, the inline style then overrides transform). */
+#player-hud {
+	position: absolute;
+	top: 10px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 30;
+	max-width: 340px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	text-align: left;
+	font: inherit;
+	font-size: 12px;
+	line-height: 1.3;
+	color: var(--text);
+	padding: 6px 10px;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 10px;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+	cursor: pointer;
+	user-select: none;
+	touch-action: none;
+}
+#player-hud .ph-top {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	white-space: nowrap;
+}
+#player-hud .ph-name {
+	font-weight: 600;
+	color: var(--accent);
+}
+#player-hud .ph-dim {
+	color: var(--dim);
+	font-size: 11px;
+}
+#player-hud .ph-gold {
+	margin-left: auto;
+	color: var(--accent);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+#player-hud .ph-mid {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+#player-hud .ph-hp {
+	color: var(--dim);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+#player-hud .ph-bar {
+	display: block;
+	flex: 1;
+	height: 5px;
+	border: none;
+	border-radius: 3px;
+	background: #3a2c25;
+	appearance: none;
+	-webkit-appearance: none;
+}
+#player-hud .ph-bar::-webkit-progress-bar {
+	background: transparent;
+	border-radius: 3px;
+}
+#player-hud .ph-bar::-webkit-progress-value {
+	background: var(--ok, #9ecf9e);
+	border-radius: 3px;
+}
+#player-hud .ph-bar::-moz-progress-bar {
+	background: var(--ok, #9ecf9e);
+	border-radius: 3px;
+}
+#player-hud .ph-bar.ph-midhp::-webkit-progress-value {
+	background: var(--warn, #d9a441);
+}
+#player-hud .ph-bar.ph-midhp::-moz-progress-bar {
+	background: var(--warn, #d9a441);
+}
+#player-hud .ph-bar.ph-low::-webkit-progress-value {
+	background: var(--bad, #c05f55);
+}
+#player-hud .ph-bar.ph-low::-moz-progress-bar {
+	background: var(--bad, #c05f55);
+}
+#player-hud .ph-stats {
+	display: flex;
+	gap: 4px;
+}
+#player-hud .ph-chip {
+	background: var(--glass-fill);
+	border: var(--hair);
+	border-radius: 5px;
+	padding: 0 6px;
+	font-size: 10px;
+	color: var(--text);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+#player-hud .ph-gear {
+	display: flex;
+	gap: 3px;
+	flex-wrap: wrap;
+}
+#player-hud .ph-gear img {
+	width: 22px;
+	height: 22px;
+	image-rendering: pixelated;
+	border-radius: 4px;
+	background: var(--glass-fill);
+	border: var(--hair);
+}
+#empty {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	color: var(--dim);
+	text-align: center;
+}
+#empty .big {
+	font-size: 18px;
+	margin-bottom: 6px;
+	color: var(--text);
+}
+
+/* P9 record redesign: portrait header + sectioned stat groups. */
+.grb-vit-head {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin-bottom: 4px;
+}
+.grb-vit-portrait {
+	width: 44px;
+	height: 44px;
+	object-fit: cover;
+	image-rendering: pixelated;
+	border-radius: 6px;
+	border: var(--hair);
+	flex: none;
+}
+.grb-vit-id {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.grb-vit-name {
+	color: var(--accent);
+	font-size: 13px;
+}
+.grb-vit-class {
+	color: var(--text);
+	font-size: 11px;
+}
+.grb-vit-xp {
+	color: var(--dim);
+	font-size: 10px;
+}
+.grb-vit-sec {
+	margin: 6px 0 2px;
+	color: var(--dim);
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	border-bottom: var(--hair);
+	padding-bottom: 2px;
+}
+/* P9 backpack: weight readout + worn/quick gear row. */
+.grb-weight-head {
+	color: var(--dim);
+	font-size: 11px;
+	font-weight: 400;
+	margin-right: 6px;
+	font-variant-numeric: tabular-nums;
+}
+.grb-inv-gear {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	align-items: center;
+	margin-top: 6px;
+	border-top: var(--hair);
+	padding-top: 6px;
+}
+.grb-inv-gear-title {
+	color: var(--dim);
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-right: 4px;
+}
+.grb-inv-gear-slot {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	background: var(--glass-fill);
+	border: var(--hair);
+	border-radius: 5px;
+	cursor: pointer;
+}
+.grb-inv-gear-slot:hover {
+	border-color: var(--accent);
+}
+.grb-inv-gear-slot img {
+	max-width: 22px;
+	max-height: 22px;
+	image-rendering: pixelated;
+}
+.grb-inv-gear-slot span {
+	font-size: 8px;
+	color: var(--dim);
+}
+
+.grb-dmg {
+	position: absolute;
+	transform: translateX(-50%);
+	pointer-events: none;
+	color: #ff6b5e;
+	font-weight: 700;
+	font-size: 13px;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+	font-variant-numeric: tabular-nums;
+}
+
+.grb-heal {
+	color: #78ffaf;
+}
+
+#fallen {
+	position: absolute;
+	inset: 0;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(10, 6, 4, 0.55);
+	backdrop-filter: blur(3px);
+	-webkit-backdrop-filter: blur(3px);
+}
+#fallen[hidden] {
+	display: none;
+}
+.grb-fallen-card {
+	background: var(--glass-strong);
+	border: 1px solid rgba(255, 90, 78, 0.5);
+	border-radius: 10px;
+	padding: 20px 28px;
+	text-align: center;
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+.grb-fallen-card h3 {
+	margin: 0 0 6px;
+	color: #ff6b5e;
+	font-size: 20px;
+	letter-spacing: 0.04em;
+}
+.grb-fallen-actions {
+	display: flex;
+	gap: 10px;
+	justify-content: center;
+	margin-top: 14px;
+}
+
+/* Live HP: smooth bar transitions + a brief red pulse on damage. */
+#player-hud .ph-bar::-webkit-progress-value {
+	transition: width 0.25s ease;
+}
+#player-hud .ph-bar::-moz-progress-bar {
+	transition: width 0.25s ease;
+}
+#player-hud.ph-hit {
+	animation: ph-hit 0.65s ease;
+}
+@keyframes ph-hit {
+	0% {
+		box-shadow:
+			0 0 0 2px rgba(255, 90, 78, 0.8),
+			0 2px 8px rgba(0, 0, 0, 0.4);
+	}
+	100% {
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+	}
+}
+
+.grb-xp {
+	color: var(--accent, #c9a227);
+}
+
+#objective {
+	position: absolute;
+	top: 46px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 20;
+	pointer-events: auto; /* #ui is pointer-events:none */
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: min(560px, 70vw);
+	padding: 5px 12px;
+	background: var(--glass);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 999px;
+	cursor: pointer;
+	text-align: left;
+}
+#objective .obj-tag {
+	flex: none;
+	font-size: 9px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+#objective .obj-text {
+	font-size: 11px;
+	color: var(--ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#sel-rect {
+	position: absolute;
+	z-index: 8;
+	pointer-events: none;
+	border: 1px dashed rgba(120, 255, 175, 0.8);
+	background: rgba(120, 255, 175, 0.08);
+}
+#sel-rect[hidden] {
+	display: none;
+}
+
+.grb-miss {
+	color: var(--dim, #9a8f80);
+	font-style: italic;
+}
+.grb-crit {
+	color: #ffd27a;
+	font-weight: 700;
+}
+
+.grb-sp-spent {
+	color: var(--dim, #9a8f80);
+	opacity: 0.6;
+}

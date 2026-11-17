@@ -1,0 +1,181 @@
+// Party + action docks (P3, docs/web/ui-overhaul.md §8/§9): right-edge
+// portrait dock and bottom-center verb/quick dock, frosted glass, palette
+// glyphs, responsive reflow under 720px.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#party-dock {
+	pointer-events: auto; /* #ui root is none; chrome must catch clicks */
+	position: absolute;
+	right: 8px;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 6px;
+	background: var(--glass);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 10px;
+}
+.grb-party-slot {
+	position: relative;
+	width: 60px;
+	padding: 4px;
+	border: var(--hair);
+	border-radius: 8px;
+	background: var(--glass-fill);
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	align-items: center;
+}
+.grb-party-slot:hover {
+	border-color: var(--accent);
+	background: var(--glass-fill-hi);
+}
+.grb-party-slot[aria-pressed="true"] {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+.grb-party-slot img {
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+	image-rendering: pixelated;
+	border-radius: 4px;
+}
+.grb-party-initials {
+	width: 48px;
+	height: 48px;
+	display: grid;
+	place-items: center;
+	color: var(--dim);
+	font-weight: 600;
+	background: var(--glass-fill-hi);
+	border-radius: 4px;
+}
+.grb-party-hp {
+	display: block;
+	width: 100%;
+	height: 3px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.14);
+	overflow: hidden;
+}
+.grb-party-hp i {
+	display: block;
+	height: 100%;
+}
+.grb-party-name {
+	max-width: 52px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 10px;
+	color: var(--dim);
+}
+.grb-party-badges {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+	display: flex;
+	gap: 2px;
+}
+.grb-party-badges svg {
+	width: 12px;
+	height: 12px;
+	stroke: var(--bad, #c05f55);
+	fill: none;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	filter: drop-shadow(0 1px 2px #000);
+}
+#party-menu {
+	position: absolute;
+	right: calc(100% + 6px);
+	top: 6px;
+	z-index: 62;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 6px;
+	min-width: 150px;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 8px;
+	box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+#party-menu button {
+	text-align: left;
+	font-size: 12px;
+}
+
+#action-dock {
+	pointer-events: auto; /* #ui root is none; chrome must catch clicks */
+	position: absolute;
+	left: 50%;
+	bottom: 8px;
+	transform: translateX(-50%);
+	z-index: 10;
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	padding: 6px 8px;
+	max-width: calc(100% - 16px);
+	background: var(--glass);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 10px;
+}
+#action-dock .grb-dock-quick {
+	width: 36px;
+	height: 36px;
+}
+#action-dock .grb-dock-command {
+	min-height: 36px;
+	padding-inline: 9px;
+	white-space: nowrap;
+}
+#action-dock .grb-dock-quick img {
+	max-width: 32px;
+	max-height: 32px;
+}
+
+@media (max-width: 720px) {
+	#party-dock {
+		top: 8px;
+		right: 8px;
+		transform: none;
+		flex-direction: row;
+	}
+	.grb-party-slot {
+		width: 44px;
+	}
+	.grb-party-slot img,
+	.grb-party-initials {
+		width: 36px;
+		height: 36px;
+	}
+	.grb-party-name {
+		display: none;
+	}
+	#party-menu {
+		right: 0;
+		top: calc(100% + 6px);
+	}
+}
+
+.grb-dock-use {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.35);
+}
