@@ -1559,7 +1559,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetNextActor (Map.cpp:790–809) — mechanical port, unverified. Returns {actor, q, index} (int&/size_t& out-params). */
 	getNextActor(q, index) {
-		console.warn("unverified, mechanically translated: Map.GetNextActor");
 		const queue = [this.runQueue, this.displayQueue];
 		let qq = q;
 		let i = index;

@@ -4189,7 +4189,6 @@ export class Actor extends Movable {
 
 	/** DestroySelf (Actor.cpp:5778–5786) — mechanical port, unverified (cleanup flag + searchmap clear). */
 	destroySelf() {
-		console.warn("unverified, mechanically translated: Actor.DestroySelf");
 		this.InternalFlags |= IF.CLEANUP;
 		this.Timers.removalTime = 0;
 		// clear search map so that a new actor can immediately go there (via ChangeAnimationCore)
@@ -4464,7 +4463,6 @@ export class Actor extends Movable {
 
 	/** GetArmorCode (Actor.cpp:11751–11763) — mechanical port, unverified. */
 	getArmorCode() {
-		console.warn("unverified, mechanically translated: Actor.GetArmorCode");
 		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
 		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
 		const itm = this.inventory?.getSlotItem?.(this.inventory?.getArmorSlot?.());
@@ -4557,7 +4555,6 @@ export class Actor extends Movable {
 
 	/** GetClassID (Actor.cpp:11711–11714) — mechanical port, unverified. */
 	getClassID(isClass) {
-		console.warn("unverified, mechanically translated: Actor.GetClassID");
 		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
 
@@ -7441,7 +7438,6 @@ export class Actor extends Movable {
 
 	/** SetName (Actor.cpp:316–345) — mechanical port, unverified (string + strref overloads). */
 	setName(str, type) {
-		console.warn("unverified, mechanically translated: Actor.SetName");
 		// strref overload resolves the string first
 		let value = str;
 		if (typeof str === "number") {
