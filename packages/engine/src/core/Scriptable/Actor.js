@@ -6596,7 +6596,6 @@ export class Actor extends Movable {
 
 	/** ReactToDeath (Actor.cpp:3623–3659) — mechanical port, unverified (death.2da reaction). */
 	reactToDeath(deadname) {
-		console.warn("unverified, mechanically translated: Actor.ReactToDeath");
 		const tm = this.services.gameData?.loadTable?.("death");
 		if (!tm) {
 			// iwds don't have joinable npcs, so they don't ship a death.2da
@@ -7354,7 +7353,6 @@ export class Actor extends Movable {
 
 	/** SetLeader (Actor.cpp:8154–8159) — mechanical port, unverified. */
 	setLeader(actor, offset) {
-		console.warn("unverified, mechanically translated: Actor.SetLeader");
 		this.objects.LastFollowed = actor.getGlobalID();
 		this.FollowOffset ??= { x: 0, y: 0 };
 		this.FollowOffset.x = offset;
