@@ -16,7 +16,7 @@ import {
 	readTileIndices,
 	readWallGroups,
 	TILE_SIZE,
-} from "../src/formats/wed.js";
+} from "../../engine/src/plugins/WEDImporter/WEDImporter.js";
 import { composeAreaView } from "../src/world/area.js";
 
 const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);

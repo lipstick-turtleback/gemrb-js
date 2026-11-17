@@ -4,7 +4,12 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { decodePvrz, getBlockPixelMask, PVRZFormat, parsePvrz } from "../src/formats/pvrz.js";
+import {
+	decodePvrz,
+	getBlockPixelMask,
+	PVRZFormat,
+	parsePvrz,
+} from "../../engine/src/plugins/PVRZImporter/PVRZImporter.js";
 
 /** Build a PVRv3 header + one or more DXT blocks. */
 function mkPvrz({ format = 7, width = 4, height = 4, blocks }) {

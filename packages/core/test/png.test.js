@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
-import { encodePng } from "../src/formats/png.js";
+import { encodePng } from "../../engine/src/plugins/PNGImporter/PNGImporter.js";
 
 /** RGBA 2×2: red, green (semi), blue, transparent. */
 function sample2x2() {

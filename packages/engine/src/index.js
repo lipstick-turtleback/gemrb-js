@@ -785,7 +785,14 @@ export {
 } from "./plugins/KEYImporter/KEYImporter.js";
 export { Mos, parseMos } from "./plugins/MOSImporter/MOSImporter.js";
 export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
+export { encodePng } from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
+export {
+	decodePvrz,
+	getBlockPixelMask,
+	PVRZFormat,
+	parsePvrz,
+} from "./plugins/PVRZImporter/PVRZImporter.js";
 export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
 export { parseTis, Tis } from "./plugins/TISImporter/TISImporter.js";
 export {
@@ -795,3 +802,15 @@ export {
 	TLK_FLAG_WILD_SURROUND,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
+export {
+	parseWed,
+	readDoor,
+	readPolygon,
+	readTileCell,
+	readTileIndices,
+	readWallGroups,
+	TILE_SIZE,
+	WALL_FLAGS,
+	Wed,
+	WedOverlay,
+} from "./plugins/WEDImporter/WEDImporter.js";
