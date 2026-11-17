@@ -11,7 +11,8 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 /**
  * WAV header parsing — port of GemRB `WavPCMReader::Import`
@@ -31,37 +32,41 @@ const SIZEOF_WAVEFORMATEX = 18; // cWAVEFORMATEX (WAVReader.cpp:6–15)
  *   is16bit:boolean, samples:number, dataOffset:number, dataLength:number}}
  */
 export function parseWavHeader(data) {
-	const r = new BinaryReader(data, "wav");
+	const r = new MemoryStream("wav", data);
+	const readFourcc = () => {
+		const b = r.read(4);
+		return b === StreamError ? "" : String.fromCharCode(...b);
+	};
 	// RIFF signature (WAVReader.cpp:113–117).
-	if (r.readText(4) !== "RIFF") throw new BinaryFormatError("wav: not RIFF");
-	r.seek(0);
-	r.readText(4); // r_hdr.fourcc ("RIFF")
-	r.readU32(); // r_hdr.length
-	if (r.readText(4) !== "WAVE") throw new BinaryFormatError("wav: not WAVE");
+	if (readFourcc() !== "RIFF") throw new BinaryFormatError("wav: not RIFF");
+	r.seek(0, GEM_STREAM_START);
+	readFourcc(); // r_hdr.fourcc ("RIFF")
+	r.readDword(); // r_hdr.length
+	if (readFourcc() !== "WAVE") throw new BinaryFormatError("wav: not WAVE");
 	// fmt chunk (WAVReader.cpp:131–140).
-	if (r.readText(4) !== "fmt ") throw new BinaryFormatError("wav: missing fmt");
-	const fmtLen = r.readU32();
+	if (readFourcc() !== "fmt ") throw new BinaryFormatError("wav: missing fmt");
+	const fmtLen = r.readDword();
 	if (fmtLen > SIZEOF_WAVEFORMATEX) throw new BinaryFormatError("wav: fmt too large");
-	const fmtStart = r.pos;
-	const formatTag = r.readU16();
-	const channels = r.readU16();
-	const sampleRate = r.readU32();
-	r.readU32(); // nAvgBytesPerSec
-	r.readU16(); // nBlockAlign
-	const bitsPerSample = r.readU16();
+	const fmtStart = r.Pos;
+	const formatTag = r.readWord();
+	const channels = r.readWord();
+	const sampleRate = r.readDword();
+	r.readDword(); // nAvgBytesPerSec
+	r.readWord(); // nBlockAlign
+	const bitsPerSample = r.readWord();
 	if (formatTag !== 1) throw new BinaryFormatError("wav: not PCM");
 	const is16bit = bitsPerSample === 16;
-	r.seek(fmtStart + fmtLen); // skip any fmt extra bytes
+	r.seek(fmtStart + fmtLen, GEM_STREAM_START); // skip any fmt extra bytes
 	// data chunk, optionally preceded by a fact chunk (WAVReader.cpp:146–160).
-	let fourcc = r.readText(4);
-	let dataLength = r.readU32();
+	let fourcc = readFourcc();
+	let dataLength = r.readDword();
 	if (fourcc === "fact") {
-		r.skip(dataLength);
-		fourcc = r.readText(4);
-		dataLength = r.readU32();
+		r.seek(r.Pos + dataLength, GEM_STREAM_START);
+		fourcc = readFourcc();
+		dataLength = r.readDword();
 	}
 	if (fourcc !== "data") throw new BinaryFormatError("wav: missing data");
-	const dataOffset = r.pos;
+	const dataOffset = r.Pos;
 	let samples = dataLength;
 	if (is16bit) samples >>= 1;
 	return { channels, sampleRate, bitsPerSample, is16bit, samples, dataOffset, dataLength };
