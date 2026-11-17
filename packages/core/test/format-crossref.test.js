@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { MemoryStream } from "../../engine/src/core/Streams/MemoryStream.js";
 import { readEffectV1 } from "../../engine/src/plugins/EFFImporter/EFFImporter.js";
 import { parseItm } from "../../engine/src/plugins/ITMImporter/ITMImporter.js";
 import { parseSpl } from "../../engine/src/plugins/SPLImporter/SPLImporter.js";
@@ -53,8 +54,7 @@ function buildEffect() {
 
 test("effect V1: every field reads at its NearInfinity/IESDP/GemRB offset", () => {
 	const buf = buildEffect();
-	const d = new DataView(buf.buffer);
-	const fx = readEffectV1(d, 0);
+	const fx = readEffectV1(new MemoryStream("t", buf), 0);
 	for (const [, , , val, key] of EFFECT_FIELDS) {
 		assert.equal(fx[key], val, `effect field ${key}`);
 	}
@@ -63,7 +63,7 @@ test("effect V1: every field reads at its NearInfinity/IESDP/GemRB offset", () =
 
 test("effect V1: parameter1/savingThrowBonus are signed (GemRB ieSigned)", () => {
 	const buf = buildEffect();
-	const fx = readEffectV1(new DataView(buf.buffer), 0);
+	const fx = readEffectV1(new MemoryStream("t", buf), 0);
 	assert.ok(fx.parameter1 < 0, "parameter1 signed");
 	assert.ok(fx.savingThrowBonus < 0, "savingThrowBonus signed");
 });

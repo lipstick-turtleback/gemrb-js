@@ -1576,3 +1576,31 @@ The stream variable is `ms` (parseCre's section loop already uses `s`). **The
 3154-CRE byte-identical round-trip stays green**, proving the conversion faithful.
 EFF/ITM/SPL transport conversion follows (their `readEffectV1` is DataView
 random-access with upper-cased resrefs — a coordinated signature change).
+
+### EFF/ITM/SPL transport converted — cluster fully on DataStream
+
+The coordinated conversion landed, completing the cluster's faithfulness
+(location + transport):
+
+- **EFF:** `readEffectV1(ms, offset)` now seeks the `MemoryStream` to `offset` and
+  reads the 48 B sequentially (`readWord`/`readByte`/`readDword`/`readDwordSigned`);
+  the resource ResRef is NUL-trimmed + upper-cased (no rtrim, matching the original
+  feature-block reader). `parseEff`'s signature reads through `MemoryStream`. The
+  signature changed from `(dv, offset)` to `(ms, offset)`, so ITM/SPL and the
+  `format-crossref` test now pass a `MemoryStream`.
+- **ITM:** `parseItm`'s header reads on `MemoryStream`; the version uses a raw
+  8-char read (`"ITM V1  "` carries trailing spaces that `readRTrimString` would
+  strip); header ResRefs are NUL-trimmed **case-preserved** (BinaryReader semantics,
+  distinct from the upper-cased effect ResRefs). Effect blocks call
+  `readEffectV1(ms, offset)`.
+- **SPL:** `parseSpl`'s random-access `DataView` reads became `MemoryStream`
+  seek-per-field helpers (`u32`/`u16`/`u8`/`ref`/`ascii`) preserving every offset;
+  ResRefs NUL-trimmed + upper-cased. Effect blocks call `readEffectV1(ms, offset)`.
+
+The per-format ResRef normalization is deliberately preserved (CRE/ITM-header
+case-preserve for the round-trip; EFF/ITM-effects/SPL upper-case). Gate green
+(2203/2203 demo): the 3154-CRE byte-identical round-trip, the real-disc ITM/CRE
+layout pins, the SPL layout pins, and the `format-crossref` NearInfinity/IESDP
+offset pins all pass. The gameplay-critical decodes (CRE/EFF/ITM/SPL) now mirror
+GemRB's single-file importers in **both location and DataStream transport**; the
+invented `BinaryReader`/`DataView` decode paths are gone from the cluster.

@@ -17,6 +17,8 @@ import { FX_TARGET } from "../../core/Effect.js";
 import { importFeatures } from "../../core/FeatureBlock.js";
 import { SpecialSpell } from "../../core/GameData.js";
 import { SPLExtHeader, Spell } from "../../core/Spell.js";
+import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
 /** GetExtHeader (SPLImporter.cpp:171–220) — one spell ability header. */
@@ -115,22 +117,22 @@ export const SPL_EFFECT_V1_SIZE = EFFECT_V1_SIZE;
 const SPELL_SUFFICES = ["SPIT", "SPPR", "SPWI", "SPIN", "SPCL"];
 
 /** @returns {string} 8-char ResRef from ASCII, NUL-trimmed, upper-cased */
-function readResRef(dv, offset) {
+function readResRef(ms) {
+	const b = ms.read(8);
 	let out = "";
 	for (let i = 0; i < 8; i++) {
-		const c = dv.getUint8(offset + i);
-		if (c === 0) break;
-		out += String.fromCharCode(c);
+		if (b[i] === 0) break;
+		out += String.fromCharCode(b[i]);
 	}
 	return out.toUpperCase();
 }
 
-function readAscii(dv, offset, len) {
+function readAscii(ms, len) {
+	const b = ms.read(len);
 	let out = "";
 	for (let i = 0; i < len; i++) {
-		const c = dv.getUint8(offset + i);
-		if (c === 0) break;
-		out += String.fromCharCode(c);
+		if (b[i] === 0) break;
+		out += String.fromCharCode(b[i]);
 	}
 	return out;
 }
@@ -195,8 +197,28 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 	if (bytes.byteLength < SPL_HEADER_SIZE) {
 		throw new BinaryFormatError(`SPL ${name}: truncated header`, { name });
 	}
-	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const signature = readAscii(dv, 0, 8).trimEnd(); // "SPL V1  " / "SPL V3  " carry padding spaces
+	const ms = new MemoryStream(name, bytes);
+	const u32 = (o) => {
+		ms.seek(o, GEM_STREAM_START);
+		return ms.readDword();
+	};
+	const u16 = (o) => {
+		ms.seek(o, GEM_STREAM_START);
+		return ms.readWord();
+	};
+	const u8 = (o) => {
+		ms.seek(o, GEM_STREAM_START);
+		return ms.readByte();
+	};
+	const ref = (o) => {
+		ms.seek(o, GEM_STREAM_START);
+		return readResRef(ms);
+	};
+	const ascii = (o, len) => {
+		ms.seek(o, GEM_STREAM_START);
+		return readAscii(ms, len);
+	};
+	const signature = ascii(0, 8).trimEnd(); // "SPL V1  " / "SPL V3  " carry padding spaces
 	if (signature === "SPL V3" || signature === "SPL V2.0") {
 		throw new UnsupportedFormatError(`SPL ${name}: ${signature} spells are not supported yet`);
 	}
@@ -210,25 +232,25 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 	// Field order mirrors SPLImporter::GetSpell (SPLImporter.cpp:93–134).
 	const spell = {
 		name,
-		spellName: dv.getUint32(8, true),
-		spellNameIdentified: dv.getUint32(12, true),
-		completionSound: readResRef(dv, 16),
-		flags: dv.getUint32(24, true),
-		spellType: dv.getUint16(28, true),
-		exclusionSchool: dv.getUint16(30, true),
-		priestType: dv.getUint16(32, true),
-		castingGraphics: dv.getUint16(34, true),
+		spellName: u32(8),
+		spellNameIdentified: u32(12),
+		completionSound: ref(16),
+		flags: u32(24),
+		spellType: u16(28),
+		exclusionSchool: u16(30),
+		priestType: u16(32),
+		castingGraphics: u16(34),
 		// CastingSound comes from GetCGSound(castingGraphics) (table, absent)
-		unknown1: dv.getUint8(36),
-		primaryType: dv.getUint16(37, true),
-		secondaryType: dv.getUint8(39),
-		spellLevel: dv.getUint32(52, true),
-		spellbookIcon: readResRef(dv, 58),
-		extHeaderOffset: dv.getUint32(100, true),
-		extHeaderCount: dv.getUint16(104, true),
-		featureBlockOffset: dv.getUint32(106, true),
-		castingFeatureOffset: dv.getUint16(110, true),
-		castingFeatureCount: dv.getUint16(112, true),
+		unknown1: u8(36),
+		primaryType: u16(37),
+		secondaryType: u8(39),
+		spellLevel: u32(52),
+		spellbookIcon: ref(58),
+		extHeaderOffset: u32(100),
+		extHeaderCount: u16(104),
+		featureBlockOffset: u32(106),
+		castingFeatureOffset: u16(110),
+		castingFeatureCount: u16(112),
 		extHeaders: [],
 	};
 
@@ -243,34 +265,33 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 		need(base, SPL_EXT_HEADER_SIZE);
 		// Read order mirrors SPLImporter::GetExtHeader (SPLImporter.cpp:172–219).
 		const eh = {
-			form: dv.getUint8(base + 0),
-			hostile: dv.getUint8(base + 1),
-			location: dv.getUint8(base + 2),
-			unknown2: dv.getUint8(base + 3),
-			memorisedIcon: readResRef(dv, base + 4),
-			target: dv.getUint8(base + 12),
+			form: u8(base + 0),
+			hostile: u8(base + 1),
+			location: u8(base + 2),
+			unknown2: u8(base + 3),
+			memorisedIcon: ref(base + 4),
+			target: u8(base + 12),
 			// :201–204: "if (!eh->TargetNumber) eh->TargetNumber = 1;"
-			targetNumber: dv.getUint8(base + 13) || 1,
-			range: dv.getUint16(base + 14, true),
-			requiredLevel: dv.getUint16(base + 16, true),
-			castingTime: dv.getUint32(base + 18, true),
-			diceSides: dv.getUint16(base + 22, true),
-			diceThrown: dv.getUint16(base + 24, true),
-			damageBonus: dv.getUint16(base + 26, true),
-			damageType: dv.getUint16(base + 28, true),
-			featureCount: dv.getUint16(base + 30, true),
-			featureOffset: dv.getUint16(base + 32, true),
-			charges: dv.getUint16(base + 34, true),
-			chargeDepletion: dv.getUint16(base + 36, true),
+			targetNumber: u8(base + 13) || 1,
+			range: u16(base + 14),
+			requiredLevel: u16(base + 16),
+			castingTime: u32(base + 18),
+			diceSides: u16(base + 22),
+			diceThrown: u16(base + 24),
+			damageBonus: u16(base + 26),
+			damageType: u16(base + 28),
+			featureCount: u16(base + 30),
+			featureOffset: u16(base + 32),
+			charges: u16(base + 34),
+			chargeDepletion: u16(base + 36),
 			// :218–223: "for some odd reasons 0 and 1 are the same"
-			projectileAnimation:
-				dv.getUint16(base + 38, true) === 0 ? 0 : dv.getUint16(base + 38, true) - 1,
+			projectileAnimation: u16(base + 38) === 0 ? 0 : u16(base + 38) - 1,
 			effects: [],
 		};
 		const blockBase = spell.featureBlockOffset + SPL_EFFECT_V1_SIZE * eh.featureOffset;
 		need(blockBase, SPL_EFFECT_V1_SIZE * eh.featureCount);
 		for (let j = 0; j < eh.featureCount; j++) {
-			eh.effects.push(readEffectV1(dv, blockBase + j * SPL_EFFECT_V1_SIZE));
+			eh.effects.push(readEffectV1(ms, blockBase + j * SPL_EFFECT_V1_SIZE));
 		}
 		spell.extHeaders.push(eh);
 	}
@@ -282,7 +303,7 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 	const castBase = spell.featureBlockOffset + SPL_EFFECT_V1_SIZE * spell.castingFeatureOffset;
 	need(castBase, SPL_EFFECT_V1_SIZE * spell.castingFeatureCount);
 	for (let i = 0; i < spell.castingFeatureCount; i++) {
-		spell.castingFeatures.push(readEffectV1(dv, castBase + i * SPL_EFFECT_V1_SIZE));
+		spell.castingFeatures.push(readEffectV1(ms, castBase + i * SPL_EFFECT_V1_SIZE));
 	}
 
 	return spell;

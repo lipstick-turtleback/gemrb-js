@@ -3811,7 +3811,7 @@
 			"tests": [
 				"packages/engine/test/eff-decode.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
+			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: readEffectV1(ms, offset) seeks + reads 48 B sequentially via DataStream (readWord/readByte/readDword/readDwordSigned); resource ResRef NUL-trim + upper-case (no rtrim). parseEff signature via MemoryStream. Callers (ITM/SPL/format-crossref) updated to pass a MemoryStream.",
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
@@ -3892,7 +3892,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): ITM byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/itm.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
+			"notes": "Phase 2 (core-mirror-gemrb): ITM byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/itm.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseItm header on MemoryStream (readDword/readWord/readByte/readWordSigned; version raw 8-char read for 'ITM V1  ' trailing spaces; header ResRefs NUL-trim case-preserved). Effect blocks via readEffectV1(ms, offset). Real-disc ITM layout + equipping blocks green.",
 			"round": 908,
 			"tests": [
 				"packages/engine/test/itm-decode.test.js",
@@ -4273,7 +4273,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
+			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseSpl DataView -> MemoryStream seek-per-field helpers (u32/u16/u8/ref/ascii) preserving every offset; ResRefs NUL-trim + upper-case. Effect blocks via readEffectV1(ms, offset). SPL layout pins green.",
 			"tests": [
 				"packages/engine/test/spl-decode.test.js"
 			],

@@ -14,9 +14,11 @@
 // translated. Fields parseItm does not read (usability bitmask, minimum abilities, lore,
 // description icon) keep their Item defaults until the full header decode is wired.
 
-import { BinaryFormatError, BinaryReader, UnsupportedFormatError } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
 import { importFeatures } from "../../core/FeatureBlock.js";
 import { ITMExtHeader, Item } from "../../core/Item.js";
+import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
 /** GetExtHeader (ITMImporter.cpp:267–330) — one item ability header. */
@@ -127,6 +129,17 @@ export function importItem(parsed) {
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+/** ITM header ResRef: NUL-trimmed, case-preserved (BinaryReader.readResRef semantics). */
+function readResRef(ms) {
+	const b = ms.read(8);
+	let out = "";
+	for (let i = 0; i < 8; i++) {
+		if (b[i] === 0) break;
+		out += String.fromCharCode(b[i]);
+	}
+	return out;
+}
+
 export const ITM_V1 = "ITM V1  ";
 export const ITM_V2 = "ITM V2.0";
 
@@ -143,8 +156,8 @@ export const ITEM_AT_MELEE = 1;
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
-	const reader = new BinaryReader(bytes, name);
-	const version = reader.readText(8);
+	const ms = new MemoryStream(name, bytes);
+	const version = String.fromCharCode(...ms.read(8));
 	if (version !== ITM_V1 && version !== ITM_V2) {
 		throw new UnsupportedFormatError(`Unsupported ITM version ${JSON.stringify(version)}`, {
 			file: name,
@@ -153,35 +166,35 @@ export function parseItm({ bytes, name = "itm" }) {
 	/** @type {Itm} */
 	const itm = {
 		version,
-		longNameStrRef: reader.readU32(),
-		identifiedNameStrRef: reader.readU32(),
+		longNameStrRef: ms.readDword(),
+		identifiedNameStrRef: ms.readDword(),
 	};
 	// 0x10 ReplacementItem resref (ITMImporter.cpp:139) is not consumed.
-	reader.skip(0x18 - 0x10);
-	itm.flags = reader.readU32(); // 0x18
+	ms.read(0x18 - 0x10);
+	itm.flags = ms.readDword(); // 0x18
 	// 0x1e usability bitmask + 0x20–0x33 minimum-ability bytes are not
 	// consumed by the sim; the item category (ITEMCAT.IDS) sits at 0x1c.
-	itm.itemType = reader.readU16(); // 0x1c
-	reader.skip(0x34 - 0x1e);
-	itm.price = reader.readU32(); // 0x34
-	itm.stackAmount = reader.readU16(); // 0x38 — GemRB maps 1 → 0 (see header)
-	itm.inventoryIcon = reader.readResRef(); // 0x3a
-	reader.skip(0x44 - 0x42); // Lore to ID (word)
-	itm.groundIcon = reader.readResRef(); // 0x44 (Container.cpp:128 pile sprite)
-	itm.weight = reader.readU32(); // 0x4c
+	itm.itemType = ms.readWord(); // 0x1c
+	ms.read(0x34 - 0x1e);
+	itm.price = ms.readDword(); // 0x34
+	itm.stackAmount = ms.readWord(); // 0x38 — GemRB maps 1 → 0 (see header)
+	itm.inventoryIcon = readResRef(ms); // 0x3a
+	ms.read(0x44 - 0x42); // Lore to ID (word)
+	itm.groundIcon = readResRef(ms); // 0x44 (Container.cpp:128 pile sprite)
+	itm.weight = ms.readDword(); // 0x4c
 	// IESDP itm_v1: 0x50 unidentified / 0x54 identified description strrefs.
-	itm.descUnidentified = reader.readU32(); // 0x50
-	itm.descIdentified = reader.readU32(); // 0x54
-	reader.skip(0x60 - 0x58); // 0x58 description icon (resref, unused)
-	itm.enchantment = reader.readU32(); // 0x60 (ITMImporter.cpp:182) — weapon enchantment level
-	itm.extHeadersOffset = reader.readU32(); // 0x64
-	const extHeaderCount = reader.readU16(); // 0x68
+	itm.descUnidentified = ms.readDword(); // 0x50
+	itm.descIdentified = ms.readDword(); // 0x54
+	ms.read(0x60 - 0x58); // 0x58 description icon (resref, unused)
+	itm.enchantment = ms.readDword(); // 0x60 (ITMImporter.cpp:182) — weapon enchantment level
+	itm.extHeadersOffset = ms.readDword(); // 0x64
+	const extHeaderCount = ms.readWord(); // 0x68
 	// Feature (effect) block offset — an unaligned dword read mid-stream,
 	// exactly as GemRB's importer reads it sequentially
 	// (ITMImporter.cpp:185–188), then the equipping feature offset/count.
-	itm.featuresOffset = reader.readU32(); // 0x6a
-	itm.equippingOffset = reader.readU16(); // 0x6e
-	itm.equippingCount = reader.readU16(); // 0x70
+	itm.featuresOffset = ms.readDword(); // 0x6a
+	itm.equippingOffset = ms.readWord(); // 0x6e
+	itm.equippingCount = ms.readWord(); // 0x70
 
 	// Extended headers, 56 bytes each (ITMImporter.cpp:227 — the loop runs
 	// for every version, there is no "abilities" branch). Fields in GemRB's
@@ -189,49 +202,41 @@ export function parseItm({ bytes, name = "itm" }) {
 	// projectileAnimation (melee animation slots, :316+) is not sim-consumed.
 	itm.extHeaders = [];
 	for (let i = 0; i < extHeaderCount; i++) {
-		reader.seek(itm.extHeadersOffset + i * EXT_HEADER_SIZE);
+		ms.seek(itm.extHeadersOffset + i * EXT_HEADER_SIZE, GEM_STREAM_START);
 		itm.extHeaders.push({
-			attackType: reader.readU8(), // 0x00
-			idReq: reader.readU8(), // 0x01
-			location: reader.readU8(), // 0x02
-			altDiceSides: reader.readU8(), // 0x03
-			useIcon: reader.readResRef(), // 0x04
-			target: reader.readU8(), // 0x0c
-			targetNumber: reader.readU8() || 1, // 0x0d — "0 is one target" (:276)
-			range: reader.readU16(), // 0x0e
-			projectileType: reader.readU8(), // 0x10
-			altDiceThrown: reader.readU8(), // 0x11
-			speed: reader.readU8(), // 0x12
-			altDamageBonus: reader.readU8(), // 0x13
+			attackType: ms.readByte(), // 0x00
+			idReq: ms.readByte(), // 0x01
+			location: ms.readByte(), // 0x02
+			altDiceSides: ms.readByte(), // 0x03
+			useIcon: readResRef(ms), // 0x04
+			target: ms.readByte(), // 0x0c
+			targetNumber: ms.readByte() || 1, // 0x0d — "0 is one target" (:276)
+			range: ms.readWord(), // 0x0e
+			projectileType: ms.readByte(), // 0x10
+			altDiceThrown: ms.readByte(), // 0x11
+			speed: ms.readByte(), // 0x12
+			altDamageBonus: ms.readByte(), // 0x13
 			// Weapon combat stats (GetWeaponHeaderNumber/GetCombatDetails):
-			thac0Bonus: reader.readI16(), // 0x14 — signed, see header deviation
-			diceSides: reader.readU16(), // 0x16
-			diceThrown: reader.readU16(), // 0x18
-			damageBonus: reader.readI16(), // 0x1a — signed (Item.h:138)
-			damageType: reader.readU16(), // 0x1c
-			featureCount: reader.readU16(), // 0x1e
-			featureOffset: reader.readU16(), // 0x20
-			charges: reader.readU16(), // 0x22
-			chargeDepletion: reader.readU16(), // 0x24
-			rechargeFlags: reader.readU32(), // 0x26
-			projectileAnimation: reader.readU16(), // 0x2a
+			thac0Bonus: ms.readWordSigned(), // 0x14 — signed, see header deviation
+			diceSides: ms.readWord(), // 0x16
+			diceThrown: ms.readWord(), // 0x18
+			damageBonus: ms.readWordSigned(), // 0x1a — signed (Item.h:138)
+			damageType: ms.readWord(), // 0x1c
+			featureCount: ms.readWord(), // 0x1e
+			featureOffset: ms.readWord(), // 0x20
+			charges: ms.readWord(), // 0x22
+			chargeDepletion: ms.readWord(), // 0x24
+			rechargeFlags: ms.readDword(), // 0x26
+			projectileAnimation: ms.readWord(), // 0x2a
 		});
 	}
-
-	// Per-header usage effects (the "use" payload, e.g. a potion's heal): each
-	// extended header's featureOffset/featureCount index the shared feature
-	// block (ITMImporter.cpp GetExtHeader → GetEffectBlock with the header's
-	// usage). Parsed so item use can apply them like a spell payload.
-	{
-		const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-		for (const h of itm.extHeaders) {
-			h.effects = [];
-			if (!h.featureCount) continue;
-			const base = itm.featuresOffset + EFFECT_V1_SIZE * h.featureOffset;
-			if (base + EFFECT_V1_SIZE * h.featureCount > bytes.length) continue;
-			for (let j = 0; j < h.featureCount; j++) {
-				h.effects.push(readEffectV1(dv, base + j * EFFECT_V1_SIZE));
-			}
+	for (const h of itm.extHeaders) {
+		h.effects = [];
+		if (!h.featureCount) continue;
+		const base = itm.featuresOffset + EFFECT_V1_SIZE * h.featureOffset;
+		if (base + EFFECT_V1_SIZE * h.featureCount > bytes.length) continue;
+		for (let j = 0; j < h.featureCount; j++) {
+			h.effects.push(readEffectV1(ms, base + j * EFFECT_V1_SIZE));
 		}
 	}
 
@@ -252,7 +257,6 @@ export function parseItm({ bytes, name = "itm" }) {
 				{ file: name },
 			);
 		}
-		const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 		const base = itm.featuresOffset + EFFECT_V1_SIZE * itm.equippingOffset;
 		if (base + EFFECT_V1_SIZE * itm.equippingCount > bytes.length) {
 			throw new BinaryFormatError("equipping feature block runs past the end of the file", {
@@ -260,7 +264,7 @@ export function parseItm({ bytes, name = "itm" }) {
 			});
 		}
 		for (let j = 0; j < itm.equippingCount; j++) {
-			itm.equippingEffects.push(readEffectV1(dv, base + j * EFFECT_V1_SIZE));
+			itm.equippingEffects.push(readEffectV1(ms, base + j * EFFECT_V1_SIZE));
 		}
 	}
 	return itm;
