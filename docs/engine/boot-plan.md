@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 920) — playable dungeon sandbox with combat
+## Current status (round 921) — playable dungeon sandbox with combat + authored AI
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -83,8 +83,11 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
   (`NIDSpecial3` = the gemact Attack override, GameControl.cpp:1803): action queue →
   AttackCore (walk into range) → PerformAttack (APR/initiative/THAC0 vs AC under
   ReverseToHit) → attack projectile → fx_damage → death (Die → CheckOnDeath → STATE_DEAD).
-  Combat log panel (roll logs via the TLK-backed feedback seams); attacked hostiles
-  retaliate (interim AI until BCS scripts are wired).
+  Combat log panel (roll logs via the TLK-backed feedback seams).
+- **Authored AI** — CRE/ARE BCS scripts load and run: creatures see the party, equip
+  their CRE weapons (items + combat stats imported: AC/THAC0/APR/saves/resists/profs),
+  and attack uncommanded; the AR0602 area script executes the opening dungeon beats.
+  Script-less creatures fall back to the interim retaliate-AI.
 - **Doors** — really open/close: tile-art repaint (`isOpen !== art.closed`) + searchmap
   collision (`DOOR_IMPASSABLE`), so closed doors block and open doors let you walk through.
 - **Containers** — minimal loot panel: view items, take into a party member's inventory.
@@ -103,10 +106,9 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **Creature AI / scripts** — the ScriptRuntime is wired (InitializeIEScript from the game
-   IDS); remaining seam is `readScriptStream` (BCS prefetch) + the CRE/area script slots, so
-   authored creature scripts run instead of the interim retaliate-AI. Dialog via the ported
-   DialogHandler is the same seam family.
+1. **Dialog / interaction** — the ported DialogHandler over the DLG resources (CRE/ARE
+   dialog resrefs are already imported); the AR0602 intro expects it. Same script-runtime
+   seam family (SetDialog/StartDialog actions).
 2. **Full party** — char-gen or GAM load: rules-derived PCs, starting inventory/spells, TLK
    names (replace the hand-set demo party); equipping effects + quickslots (SetEquippedSlot).
 3. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).

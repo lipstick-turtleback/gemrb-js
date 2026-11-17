@@ -36,6 +36,23 @@ const fail = (msg) => {
 await page.goto(URL, { waitUntil: "domcontentloaded" });
 // boot: engine handle + party + sprites
 await page.waitForFunction("window.__grbBoot && window.__grbView", { timeout: 60000 });
+// Detach the AR0602 intro script IMMEDIATELY: it PlayDeads the party and strips
+// their equipment (authentic demo intro — the player starts captured). The probe
+// verifies mechanics, not the intro; the AI phase uses creature scripts only.
+await page.evaluate(async () => {
+	const eng = window.__grbBoot;
+	eng.game.getCurrentArea()?.Scripts.fill(null);
+	for (const pc of eng.game.pcs) pc.clearActions();
+	// re-equip the fighter in case the intro already ran a DestroyItem pass
+	const pc = eng.game.pcs[0];
+	await eng.cache.prefetchItem("SW1H01");
+	if (!pc.inventory.getSlotItem(35)) {
+		pc.inventory.setSlotItemRes("SW1H01", 35);
+		pc.inventory.Equipped = 0;
+		pc.inventory.cacheAllWeaponInfo();
+		pc.refreshEffectsNow();
+	}
+});
 await sleep(4000); // area compose + sprite prefetch
 
 const bootState = await page.evaluate(() => {
@@ -54,28 +71,63 @@ if (bootState.pcs !== 3) fail(`expected 3 PCs in game.pcs, got ${bootState.pcs}`
 if (!bootState.area) fail("no current area");
 if (bootState.fighterWeapon !== 1) fail("fighter has no melee weapon header");
 
-// Place a mephit beside the fighter (deterministic target) and click it.
+// Isolate the hit-chain phase: detach the AR0602 intro script (it PlayDeads the
+// party — authentic, but chaos for a deterministic click test) and clear any intro
+// actions still on the PCs. The authored AI is verified separately below.
+await page.evaluate(() => {
+	const eng = window.__grbBoot;
+	eng.game.getCurrentArea().Scripts.fill(null);
+	for (const pc of eng.game.pcs) pc.clearActions();
+});
+
+// Place a mephit at a spot clear of other creatures (the start room is crowded —
+// actorAt picks the nearest actor, so a stray hostile would steal the click),
+// then click it.
 const target = await page.evaluate(async () => {
 	const eng = window.__grbBoot;
 	const map = eng.game.getCurrentArea();
 	const pc = eng.game.pcs[0];
 	await eng.cache.prefetchCreature("MEPFIR01");
 	const foe = eng.gameData.getCreature("MEPFIR01");
-	foe.setPos({ x: pc.Pos.x + 24, y: pc.Pos.y }, true);
+	let spot = null;
+	for (const [dx, dy] of [[120, 90], [180, 40], [240, 120], [300, 60], [-160, 120]]) {
+		const p = { x: pc.Pos.x + dx, y: pc.Pos.y + dy };
+		const crowded = map.actors.some(
+			(a) => a !== foe && Math.hypot(a.Pos.x - p.x, a.Pos.y - p.y) < 48,
+		);
+		if (!crowded) {
+			spot = p;
+			break;
+		}
+	}
+	if (!spot) spot = { x: pc.Pos.x + 400, y: pc.Pos.y + 200 };
+	foe.setPos(spot, true);
 	map.addActor(foe, true);
+	foe.Scripts.fill(null); // isolate the hit chain (AI phase uses a scripted one)
 	foe.BaseStats[234] = 255; // IE_EA = EA_ENEMY
 	foe.Modified[234] = 255;
 	foe.InternalFlags |= 0x10000 | 0x40000; // IF.ACTIVE | IF.VISIBLE
-	// screen coords for the click (canvas CSS pixels)
-	const cv = document.getElementById("view");
-	const rect = cv.getBoundingClientRect();
+	// center the camera on the target so it is on-screen
 	const v = window.__grbView;
+	const cv = document.getElementById("view");
+	v.x = foe.Pos.x - cv.width / (2 * v.zoom);
+	v.y = foe.Pos.y - cv.height / (2 * v.zoom);
+	// screen coords for the click (canvas CSS pixels)
+	const rect = cv.getBoundingClientRect();
 	const sx = ((foe.Pos.x - v.x) * v.zoom * rect.width) / cv.width + rect.left;
 	const sy = ((foe.Pos.y - v.y) * v.zoom * rect.height) / cv.height + rect.top;
 	return { id: foe.getGlobalID(), hp: foe.getStat(0), sx, sy };
 });
 console.log("target:", JSON.stringify(target));
 await page.mouse.click(target.sx, target.sy);
+await sleep(1000);
+const commanded = await page.evaluate((id) => {
+	const eng = window.__grbBoot;
+	return eng.game.pcs.some(
+		(p) => p.objects.LastTargetPersistent === id || p.CurrentAction?.actionID === 72,
+	);
+}, target.id);
+if (!commanded) fail("click did not command an attack on the target");
 
 // wait for the attack to land (initiative can delay the first swing ~100 ticks)
 let combat = null;
@@ -114,8 +166,19 @@ for (let i = 0; i < 120; i++) {
 		};
 	}, target.id);
 	if (death.dead) break;
-	// re-click to keep the attack command fresh (the mephit fights back)
-	await page.mouse.click(target.sx, target.sy);
+	// keep the attack command fresh via the same command path the click uses
+	// (the mephit may walk around; a fixed screen click would miss it)
+	await page.evaluate((id) => {
+		const eng = window.__grbBoot;
+		const map = eng.game.getCurrentArea();
+		const foe = map.getActorByGlobalID(id);
+		if (!foe || foe.getStat(206) & 0x800) return;
+		for (const pc of eng.game.pcs) {
+			if (pc.getStat(206) & 0x800) continue;
+			const action = eng.textCompiler.generateActionDirect("NIDSpecial3()", foe);
+			if (action) pc.commandActor(action);
+		}
+	}, target.id);
 }
 console.log("death:", JSON.stringify(death));
 if (!death.dead) fail("mephit did not die (STATE_DEAD never set)");
@@ -140,6 +203,45 @@ const moved = await page.evaluate(() => {
 });
 console.log("move:", JSON.stringify({ from: [move.x0, move.y0], to: [moved.x, moved.y] }));
 if (moved.x === move.x0 && moved.y === move.y0) fail("click-to-move stopped working");
+
+// Authored creature AI: a fresh scripted mephit must target/attack the party with
+// NO click — any party member counts (NearestEnemyOf picks freely).
+const ai = await page.evaluate(async () => {
+	const eng = window.__grbBoot;
+	const map = eng.game.getCurrentArea();
+	const pc = eng.game.pcs[0];
+	await eng.cache.prefetchCreature("MEPFIR01");
+	const foe = eng.gameData.getCreature("MEPFIR01");
+	foe.setPos({ x: pc.Pos.x + 50, y: pc.Pos.y + 20 }, true);
+	map.addActor(foe, true);
+	return {
+		id: foe.getGlobalID(),
+		partyHP: eng.game.pcs.map((p) => p.getStat(0)),
+		partyIds: eng.game.pcs.map((p) => p.getGlobalID()),
+		scripted: foe.Scripts.some(Boolean),
+	};
+});
+let aiResult = null;
+for (let i = 0; i < 40; i++) {
+	await sleep(500);
+	aiResult = await page.evaluate((id) => {
+		const eng = window.__grbBoot;
+		const map = eng.game.getCurrentArea();
+		const foe = map.getActorByGlobalID(id);
+		return {
+			partyHP: eng.game.pcs.map((p) => p.getStat(0)),
+			foeTarget: foe?.objects.LastTarget ?? 0,
+			foeAction: foe?.CurrentAction?.actionID ?? null,
+		};
+	}, ai.id);
+	const damaged = aiResult.partyHP.some((hp, j) => hp < ai.partyHP[j]);
+	if (damaged || ai.partyIds.includes(aiResult.foeTarget)) break;
+}
+const aiEngaged =
+	aiResult.partyHP.some((hp, j) => hp < ai.partyHP[j]) || ai.partyIds.includes(aiResult.foeTarget);
+console.log("ai:", JSON.stringify({ ...aiResult, scripted: ai.scripted, engaged: aiEngaged }));
+if (!ai.scripted) fail("AI mephit has no BCS scripts attached");
+if (!aiEngaged) fail("scripted mephit never engaged the party uncommanded");
 
 await page.screenshot({ path: "probe-combat.png" });
 console.log("page errors:", errors.length ? errors.slice(0, 5) : "none");

@@ -37,6 +37,7 @@ import { Inventory, ieInventoryType } from "./core/Inventory.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
+import { Region } from "./core/Region.js";
 import {
 	ColorCyan,
 	ColorGreen,
@@ -48,6 +49,7 @@ import {
 import { RAND } from "./core/RNG.js";
 import { Actor } from "./core/Scriptable/Actor.js";
 import { TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
@@ -105,6 +107,38 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 
 	const objParser = (fn) => (bytes, name) => fn({ bytes, name });
 
+	// BCS compiled scripts: raw bytes for the sync readScriptStream seam
+	// (GameScript.cpp:1816–1849 CacheScript reads through the parser).
+	const bcs = new Map(); // REF -> Uint8Array | null
+	const typeBcs = extToType("bcs");
+	async function prefetchBcs(ref) {
+		const key = upper(ref);
+		if (!key || key === "NONE") return null;
+		if (bcs.has(key)) return bcs.get(key);
+		let entry = null;
+		try {
+			entry = await scheduler.getBytes(key, typeBcs);
+		} catch (err) {
+			logger.warning("Boot", "BCS {} could not be loaded: {}", key, err?.message ?? err);
+		}
+		bcs.set(key, entry ?? null);
+		return entry ?? null;
+	}
+	const prefetchScriptList = (scripts) => Promise.all((scripts ?? []).map((s) => prefetchBcs(s)));
+
+	async function prefetchCreature(ref) {
+		const parsed = await prefetchParsed(ref, "cre", objParser(parseCre));
+		if (parsed) {
+			// the CRE's five script slots (CREImporter.cpp:1008–1012) and its items
+			// (ReadInventory) must be cached before importCreature runs synchronously.
+			await Promise.all([
+				prefetchScriptList(parsed.scripts),
+				...(parsed.items ?? []).map((it) => prefetchParsed(it.resRef, "itm", objParser(parseItm))),
+			]);
+		}
+		return parsed;
+	}
+
 	async function prefetchArea(ref) {
 		const key = upper(ref);
 		if (areas.has(key)) return areas.get(key);
@@ -114,12 +148,15 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 			if (bytes) {
 				const header = parseAre({ name: key, bytes });
 				const entities = parseAreEntities(bytes, header);
-				// Pre-fetch every ARE-placed actor's CRE so importArea stays sync.
-				await Promise.all(
-					(entities.actors ?? []).map((e) =>
-						e.creResRef ? prefetchParsed(e.creResRef, "cre", objParser(parseCre)) : null,
-					),
-				);
+				// Pre-fetch every ARE-placed actor's CRE (+ its scripts) so importArea
+				// stays sync; the area's own script runs from slot 7 (AREImporter.cpp:1507).
+				await Promise.all([
+					prefetchBcs(header.scriptName),
+					...(entities.actors ?? []).flatMap((e) => [
+						e.creResRef ? prefetchCreature(e.creResRef) : null,
+						prefetchScriptList(Object.values(e.scripts ?? {})),
+					]),
+				]);
 				record = { name: key, header, entities };
 			}
 		} catch (err) {
@@ -193,12 +230,14 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		peekStore: (ref) => parsed.get(`sto:${upper(ref)}`) ?? null,
 		prefetchEffect: (ref) => prefetchParsed(ref, "eff", (bytes, name) => parseEff(bytes, name)),
 		peekEffect: (ref) => parsed.get(`eff:${upper(ref)}`) ?? null,
-		prefetchCreature: (ref) => prefetchParsed(ref, "cre", objParser(parseCre)),
+		prefetchCreature,
 		peekCreature: (ref) => parsed.get(`cre:${upper(ref)}`) ?? null,
 		prefetchIds,
 		peekIds: (ref) => ids.get(upper(ref)) ?? null,
 		prefetchPro,
 		peekPro: (ref) => pros.get(upper(ref)) ?? null,
+		prefetchBcs,
+		peekBcs: (ref) => bcs.get(upper(ref)) ?? null,
 		/** Pre-fetch many tables at once (boot critical path). */
 		async prefetchTables(refs) {
 			return Promise.all(refs.map((r) => prefetchTable(r)));
@@ -291,6 +330,7 @@ export const COMBAT_TABLES = [
 	"crippstr",
 	"racethac", // GetRacialTHAC0Bonus
 	"reputati",
+	"fistweap", // GetFist (GameData.cpp:1094) — the innate fist weapon ladder
 ];
 
 /** IDS symbol tables for the script runtime + projectile server (BG2 names). */
@@ -380,6 +420,8 @@ export async function bootEngine({
 	await cache.prefetchTables(COMBAT_TABLES);
 	await cache.prefetchIdsMany(SCRIPT_IDS);
 	await cache.prefetchAvatarTables();
+	// SetupFist (Actor.cpp:10098) gives every actor the FIST innate weapon.
+	await cache.prefetchItem("FIST");
 
 	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
 	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
@@ -598,6 +640,12 @@ export async function bootEngine({
 		game: null, // filled below
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
+		// Interface.cpp:2813–2850 QuerySlot* — the slottype.2da row → slot/effects
+		// mapping (Game's SlotTable); SetupFist/ReadInventory/EquipItem consult it.
+		querySlot: (idx) => gameRef.game?.slotTable?.slots[idx]?.slot ?? 0,
+		querySlotEffects: (idx) => gameRef.game?.slotTable?.slots[idx]?.effects ?? 0,
+		// Interface.cpp:1530 — gemrb.ini resources/FistStat, BG2 default IE_CLASS.
+		fistStat: IE.IE_CLASS,
 		// one EffectQueue per actor, wired to the shared opcode registry
 		createFxqueue: () => new EffectQueue(fxServices),
 		// SetCircleSize (Actor.cpp) selection-circle colors + EA ladder (RGBAColor.h:95–106).
@@ -690,15 +738,18 @@ export async function bootEngine({
 	gameData.setStepTime(566);
 
 	// --- GameControl stub: the viewport/dialog state the engine consults. The host
-	// owns the camera; dialog is not wired yet, so scripts never freeze. ---
+	// owns the camera; dialog is not wired yet, so scripts never freeze. The viewport
+	// defaults to "everything" (the interim host renders the whole visible area with
+	// no fog culling); the host may swap in its real camera region. ---
 	const gameControl = {
 		inDialog: () => false,
 		getDialogueFlags: () => 0,
 		inCutscene: () => false,
-		viewport: () => ({ origin: { x: 0, y: 0 }, w: 640, h: 480 }),
+		viewport: () => gcViewport,
 		moveViewportTo: () => true,
 		moveViewportUnlockedTo: () => true,
 	};
+	let gcViewport = new Region(0, 0, 0x7fff, 0x7fff);
 	actorServices.gameControl = gameControl;
 
 	// GetMap -> services.loadMap builds the engine Map from the pre-fetched ARE record.
@@ -715,6 +766,7 @@ export async function bootEngine({
 				searchMap: cache.peekSearchmap(name),
 				mapServices: {
 					gameControl,
+					scriptRuntime: script?.runtime ?? null,
 					// Map.cpp:424–646 UpdateScripts calls UpdateActorState per actor —
 					// this is where the attack projectile launches at swing frame 8.
 					updateActorState: (actor) => actor.updateActorState?.(),
@@ -748,6 +800,12 @@ export async function bootEngine({
 				getMilliseconds,
 				timeStruct,
 				displayString: (text, actor) => emitString(text, actor),
+				// CacheScript (GameScript.cpp:1816–1849): the BCS bytes were prefetched
+				// with the CRE/area; the parser reads them synchronously here.
+				readScriptStream: (name) => {
+					const bytes = cache.peekBcs(name);
+					return bytes ? new MemoryStream(name, bytes) : null;
+				},
 			},
 		});
 	} catch (err) {
@@ -830,6 +888,11 @@ export async function bootEngine({
 		scriptRuntime: script?.runtime ?? null,
 		textCompiler: script?.textCompiler ?? null,
 		timer,
+		gameControl,
+		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235). */
+		setViewportRegion: (r) => {
+			gcViewport = r;
+		},
 		time: timeStruct,
 		prefetchString,
 		getString,

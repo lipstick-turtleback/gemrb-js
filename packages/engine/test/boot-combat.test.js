@@ -133,6 +133,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
 	map.actors.length = 0; // isolated arena
+	map.Scripts.fill(null); // detach the AR0602 intro script (it PlayDeads the PC)
 
 	const pc = eng.createPartyMember({
 		classId: 2,
@@ -160,6 +161,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	map.addActor(foe, true);
 	foe.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
 	foe.Modified[IE.IE_EA] = IE.EA_ENEMY;
+	foe.Scripts.fill(null); // isolate the hit chain (creature AI: boot-scripts.test.js)
 	const hp0 = foe.getStat(IE.IE_HITPOINTS);
 	assert.ok(hp0 > 0, "mephit spawned with HP");
 
@@ -202,6 +204,7 @@ test("END-TO-END: damage kills — STATE_DEAD + REALLYDIED (real disc)", {
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
 	map.actors.length = 0;
+	map.Scripts.fill(null); // detach the AR0602 intro script (it PlayDeads the PC)
 	const pc = eng.createPartyMember({
 		classId: 2,
 		level: 7,
@@ -223,6 +226,7 @@ test("END-TO-END: damage kills — STATE_DEAD + REALLYDIED (real disc)", {
 	map.addActor(foe, true);
 	foe.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
 	foe.Modified[IE.IE_EA] = IE.EA_ENEMY;
+	foe.Scripts.fill(null); // isolate the hit chain (creature AI: boot-scripts.test.js)
 	// one hit point: the first landed swing must kill (pcf_hitpoint death routing).
 	foe.setBase(IE.IE_HITPOINTS, 1);
 	foe.InternalFlags |= IF.ACTIVE | IF.VISIBLE;

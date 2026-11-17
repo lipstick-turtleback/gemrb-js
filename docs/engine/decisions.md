@@ -552,3 +552,59 @@ Next: BCS creature AI (the script runtime is now wired — readScriptStream + th
 script slots are the remaining seam), full char-gen/GAM party, then the real GUI
 milestone and render fidelity (animation playback, depth sort, fog).
 Totals: unit 3154/3230/0 (3230/3230 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 921: authored AI — BCS scripts, CRE combat stats & items live
+
+**Creatures now run their authored scripts.** The mephit beside the party sees the PC
+(`See(NearestEnemyOf(Myself))`), equips its creature weapon, and attacks — no host
+command involved (pinned: boot-scripts.test.js, seed 123, first swing ~tick 33; browser
+probe AI phase). The AR0602 opening-dungeon area script executes its authored actions
+(211 in 300 ticks — including PlayDead on the PC, the authentic intro beat).
+
+Wiring (the script pipeline itself was already ported — GameScript/ScriptRuntime/
+ParseBCS/Matching/executeScript; this round connected it to real data):
+
+- **BCS cache + readScriptStream** (boot.js): prefetchBcs/peekBcs; prefetchCreature now
+  also fetches the CRE's five script resrefs and its items; prefetchArea fetches the
+  area script + every placed actor's scripts. runtimeOptions.readScriptStream wraps the
+  cached bytes in a MemoryStream for the sync CacheScript path (GameScript.cpp:1816).
+- **CRE script slots** (CREImporter.cpp:1008–1012): override/class/race/general/default
+  → SCR_* slots 0/4/5/6/7 via setScript (guarded on scriptRuntime).
+- **ARE scripts** (AREImporter.cpp:1172–1176, 1507–1512): placed-actor script overrides
+  (override/specifics/class/race/general/default → 0/2/4/5/6/7) and the area's own script
+  in slot MAX_SCRIPTS-1 ("for some reason the area's script is run from the last slot").
+- **CRE combat stats** (GetActorBG, CREImporter.cpp:1286–1335) — the missing block that
+  made creatures harmless: natural AC → AC.SetNatural, AC mods, THAC0 byte → ToHit.SetBase
+  (signed, raw), **APR byte ×2/>10→−11 fold** → IE_NUMBEROFATTACKS (InitRound halves it),
+  signed saves/resists, skills, 20 proficiency bytes, turn-undead, tracking.
+- **CRE items** (ReadInventory, CREImporter.cpp:1088–1145): 38 slot→item indices +
+  equipped slot/header words; items land via QuerySlot(i+1) (the fist slot isn't saved);
+  eqslot −1 → EquipBestWeapon(EQUIP_MELEE). The MEPFIR creature weapon now resolves a
+  melee header; other creatures equip lazily on the first AttackCore pass (GetWeapon
+  null → EquipBestWeapon, the upstream flow).
+- **Fist/slot services**: querySlot/querySlotEffects from Game's SlotTable
+  (Interface.cpp:2813–2850), fistStat = IE_CLASS (Interface.cpp:1530 BG2 default),
+  FIST item + fistweap.2da prefetched at boot — SetupFist now lands the innate weapon
+  in the real fist slot (10), not slot 0.
+- **GameControl viewport stub** returns a real Region (tickScripting calls pointInside;
+  the plain object crashed once scripts kept actors busy). Default "everything" region;
+  eng.setViewportRegion lets the host sync its camera.
+
+Host: the interim retaliate-AI now only orders **script-less** creatures — authored BCS
+owns scripted ones. Combat tests detach the area/creature scripts for isolation (the
+intro script PlayDeads the PC; the AI pins live in boot-scripts.test.js).
+
+Demo-data note: several AR0602 creatures (DSTHIEF/SKELDED) ship with no scripts — the
+area script drives them; the fallback AI covers the rest.
+Totals: unit 3156/3235/0 (3235/3235 with GRB_TEST_DATA).
+
+### Round 921 addendum — the demo intro is live content
+
+With area scripts running, AR0602's authored intro now executes in the host: it
+PlayDeads the party and **strips their equipment** (ActionOverride → DestroyItem on
+the PCs — the demo starts the player captured). The boot-time convenience sword is
+destroyed by design; the player loots it back (the container loot panel works). The
+browser probe detaches the intro immediately after boot (and re-equips if a DestroyItem
+pass already ran) so the mechanics phases stay deterministic; the creature-AI phase
+keeps creature scripts intact. Dialog support (next boot step) is what the intro
+expects for its full beat sequence.

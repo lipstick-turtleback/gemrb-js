@@ -40,6 +40,8 @@ export function importArea(record, deps = {}) {
 
 	// ARE-placed actors (AREImporter.cpp GetActor; Game::LoadArea). Embedded-CRE and
 	// schedule/difficulty filtering are later boot steps; load every stub's CRE now.
+	// The area entry's non-empty script slots override the CRE's (AREImporter.cpp:1172–1176).
+	const scriptSlots = { override: 0, specifics: 2, class: 4, race: 5, general: 6, default: 7 };
 	for (const ent of entities.actors ?? []) {
 		if (!ent.creResRef) continue;
 		const actor = gameData?.getCreature?.(ent.creResRef);
@@ -49,7 +51,22 @@ export function importArea(record, deps = {}) {
 		actor.setOrientation(ent.orientation, false);
 		actor.HomeLocation = { x: ent.pos.x, y: ent.pos.y };
 		if (ent.dialog) actor.DialogResRef = ent.dialog;
+		if (actor.services.scriptRuntime) {
+			for (const [kind, slot] of Object.entries(scriptSlots)) {
+				const ref = ent.scripts?.[kind];
+				if (ref && ref.toUpperCase() !== "NONE") actor.setScript(ref, slot);
+			}
+		}
 		map.addActor(actor, false);
+	}
+
+	// The area's own script runs from the last slot (AREImporter.cpp:1507–1512).
+	if (
+		map.services.scriptRuntime &&
+		header.scriptName &&
+		header.scriptName.toUpperCase() !== "NONE"
+	) {
+		map.setScript(header.scriptName, 7 /* MAX_SCRIPTS - 1 */);
 	}
 
 	// Entrances (AddEntranceToMap).

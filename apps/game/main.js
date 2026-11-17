@@ -744,11 +744,13 @@ async function boot(filesystem, label) {
 			// Game.updateScripts bumps Ticks (Scriptable.update), drains pathfinder results,
 			// runs map scripts + actor movement (DoStep), then syncs the pathfinder.
 			eng.game.updateScripts();
-			// Interim creature AI (until BCS scripts are wired): a hostile creature that
-			// was attacked fights back against its LastAttacker when idle.
+			// Fallback AI for script-less creatures only: authored BCS scripts now run
+			// (boot-scripts wiring); a hostile creature without any script that was
+			// attacked fights back against its LastAttacker when idle.
 			for (const a of map.actors) {
 				if (a.InParty || a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
 				if (a.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) continue;
+				if (a.Scripts.some(Boolean)) continue; // authored AI owns this creature
 				if (a.CurrentAction || a.actionQueue.length) continue;
 				const attacker = a.objects.LastAttacker
 					? map.getActorByGlobalID(a.objects.LastAttacker)
