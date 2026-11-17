@@ -3,26 +3,255 @@
 // Upstream: plugins/PROImporter/PROImporter.cpp plugins/PROImporter/PROImporter.h
 // Purpose: PROImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
-// Priority: wave 1; target packages/engine/src/plugins/PROImporter/PROImporter.js (+ core formats/pro.js decode)
+// Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Engine PRO importer — the ProjectileMgr contract over core's parsePro
-// (plugins/PROImporter/PROImporter.cpp; the byte decode lives in
-// @grb/core formats/pro.js, round 91). Open validates the record; GetProjectile
-// maps the parsed fields onto the engine Projectile (the C++ importer writes
-// the same fields straight from the stream).
-//
-// Deviations: the C++ DataStream becomes the core parser's bounds-checked
-// decode; Open takes the { bytes, name } resource record the boot cache
-// supplies (null/invalid → false, like the upstream NULL-stream guard). The
-// plugin registration macro (plugindef.h) is a host concern — boot wires the
-// class into ProjectileServer's makeProjectileMgr seam directly.
+// Phase 2 (core-mirror-gemrb): the PRO byte decode now lives HERE, inside the
+// engine plugin, reading through the faithful core/Streams DataStream — GemRB's
+// PROImporter.cpp shape (Open + GetProjectile + GetAreaExtension off one stream).
+// Replaces the invented @grb/core formats/pro.js (owner directive: mirror GemRB
+// names/locations; absorb core into engine). The decode uses seek-per-field at the
+// IESDP/GemRB offsets (equivalent to the upstream sequential read given the fixed
+// layout); all normalizations are preserved (ExplProjIdx off-by-one :114–116,
+// ConeWidth clamp :120–121, tileCoord 0→64 defaults). Parser-layer deviations
+// carried over: bad signature/truncation throw (GemRB logs + returns false);
+// ResRefs upper-cased for inspection. Error classes are shared core primitives.
 
-import { parsePro } from "@grb/core";
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
 import { ProjectileExtension } from "../../core/Projectile.js";
 import { ProjectileMgr } from "../../core/ProjectileMgr.js";
 import { Color } from "../../core/RGBAColor.js";
+import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+/** Signature + version header size (PROImporter::Open reads 8+2). */
+export const PRO_HEADER_SIZE = 10;
+/** Base record size; the area extension follows at 0x200 (Seek(172) hops). */
+export const PRO_BASE_SIZE = 0x200;
+/** Canonical total record size with an extension (0x200 base + 76 B block + 180 reserved). */
+export const PRO_EXTENSION_SIZE = 0x300;
+/** Last byte the importer reads (tileCoord 0x248–0x24B); the reserved tail is skipped. */
+export const PRO_EXTENSION_READ_SIZE = 0x24c;
+/** AreaExtension value that enables the extension block (:90). */
+export const PRO_AREA_EXTENSION = 3;
+
+/** Projectile draw/sound flags, `Projectile.h:55–62` (SFlags @0x0C). */
+export const PSF_FLAGS = {
+	SPARKS: 1,
+	FLYING: 2,
+	LOOPING: 4,
+	LOOPING2: 8,
+	IGNORE_CENTER: 16,
+	BACKGROUND: 32,
+	SOUND2: 0x8000_0000,
+};
+
+/** Extended projectile flags, `Projectile.h:65–95` (ExtFlags @0x2C). */
+export const PEF_FLAGS = {
+	BOUNCE: 1,
+	CONTINUE: 2,
+	FREEZE: 4,
+	NO_TRAVEL: 8,
+	TRAIL: 16,
+	CURVE: 32,
+	RANDOM: 64,
+	PILLAR: 128,
+	HALFTRANS: 256,
+	TINT: 512,
+	ITERATION: 1024,
+	DEFSPELL: 2048,
+	FALLING: 4096,
+	INCOMING: 8192,
+	LINE: 16384,
+	WALL: 32768,
+	BACKGROUND: 0x10000,
+	POP: 0x20000,
+	UNPOP: 0x40000,
+	FADE: 0x80000,
+	TEXT: 0x100000,
+	WANDERING: 0x200000,
+	CYCLE: 0x400000,
+	RGB: 0x800000,
+	TOUCH: 0x1000000,
+	NOTIDS: 0x2000000,
+	NOTIDS2: 0x4000000,
+	BOTH: 0x8000000,
+	DELAY: 0x10000000,
+};
+
+/** Travel-data flags, `Projectile.h` TravelData::enum (flags @0x100). */
+export const PTF_FLAGS = {
+	COLOUR: 1,
+	SMOKE: 2,
+	TINT: 8,
+	SHADOW: 32,
+	LIGHT: 64,
+	TRANS: 128,
+	BRIGHTEN: 256,
+	BLEND: 512,
+	TRANS_BLEND: 128 | 512,
+	TIMELESS: 0x4000,
+};
+
+/** Area (extension) flags, `Projectile.h:98–114` (AFlags @0x200). */
+export const PAF_FLAGS = {
+	VISIBLE: 1,
+	INANIMATE: 2,
+	TRIGGER: 4,
+	DELAYED: 8,
+	SECONDARY: 16,
+	FRAGMENT: 32,
+	ENEMY: 64,
+	PARTY: 128,
+	TARGET: 64 | 128,
+	LEV_MAGE: 256,
+	LEV_CLERIC: 512,
+	VVC: 1024,
+	CONE: 2048,
+	NO_WALL: 0x1000,
+	TRIGGER_D: 0x2000,
+	DELAY: 0x4000,
+	AFFECT_ONE: 0x8000,
+};
+
+/**
+ * Decode a `.PRO V1.0` record (PROImporter::Open + GetProjectile + GetAreaExtension).
+ * @param {ArrayBufferLike|Uint8Array} input bytes
+ * @param {string} [name] for error attribution
+ * @returns {object} ProProjectile record
+ */
+export function parsePro(input, name = "<memory>") {
+	if (!(input instanceof Uint8Array) && !(input instanceof ArrayBuffer)) {
+		throw new BinaryFormatError(`PRO ${name}: expected Uint8Array or ArrayBuffer`, { name });
+	}
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input, 0, input.byteLength);
+	if (bytes.length < PRO_BASE_SIZE) {
+		throw new BinaryFormatError(
+			`PRO ${name}: truncated header, ${bytes.length} bytes (base record is ${PRO_BASE_SIZE})`,
+			{ name, byteLength: bytes.length },
+		);
+	}
+	const s = new MemoryStream(name, bytes);
+	// Seek-per-field at the fixed IESDP/GemRB offsets (faithful DataStream transport).
+	const u16 = (o) => {
+		s.seek(o, GEM_STREAM_START);
+		return s.readWord();
+	};
+	const u32 = (o) => {
+		s.seek(o, GEM_STREAM_START);
+		return s.readDword();
+	};
+	const u8 = (o) => {
+		s.seek(o, GEM_STREAM_START);
+		return s.readByte();
+	};
+	const ref = (o) => {
+		s.seek(o, GEM_STREAM_START);
+		return s.readResRef().toUpperCase();
+	};
+	const raw = (o, n) => {
+		s.seek(o, GEM_STREAM_START);
+		return s.read(n);
+	};
+	// PROImporter::Open checks the 8-byte signature "PRO V1.0" byte by byte.
+	for (let i = 0; i < 8; i++) {
+		const c = u8(i);
+		if (String.fromCharCode(c) !== "PRO V1.0"[i]) {
+			throw new UnsupportedFormatError(
+				`PRO signature mismatch at byte ${i}: ${String.fromCharCode(c)}`,
+				{ file: name },
+			);
+		}
+	}
+	const areaExtension = u16(0x08);
+	if (areaExtension === PRO_AREA_EXTENSION && bytes.length < PRO_EXTENSION_READ_SIZE) {
+		throw new BinaryFormatError(
+			`PRO ${name}: area extension flagged but truncated (need ${PRO_EXTENSION_READ_SIZE} bytes to read the block, got ${bytes.length}; canonical record is ${PRO_EXTENSION_SIZE})`,
+			{ name, byteLength: bytes.length },
+		);
+	}
+	const rgb = u32(0x34);
+	const trailBam = [ref(0x136), ref(0x13e), ref(0x146)];
+	const trailSpeed = [u16(0x14e), u16(0x150), u16(0x152)];
+	return {
+		areaExtension,
+		speed: u16(0x0a),
+		sflags: u32(0x0c),
+		firingSound: ref(0x10),
+		arrivalSound: ref(0x18),
+		vvc: ref(0x20),
+		sparkColor: u32(0x28),
+		extFlags: u32(0x2c),
+		strRef: u32(0x30),
+		// Color::FromABGR (core/Projectile.cpp:53): B@0-7 G@8-15 R@16-23.
+		rgb: { r: (rgb >> 16) & 0xff, g: (rgb >> 8) & 0xff, b: rgb & 0xff },
+		colorSpeed: u16(0x38),
+		shake: u16(0x3a),
+		idsValue: u16(0x3c),
+		idsType: u16(0x3e),
+		idsValue2: u16(0x40),
+		idsType2: u16(0x42),
+		failureSpell: ref(0x44),
+		successSpell: ref(0x4c),
+		travelFlags: u32(0x100),
+		bamRes1: ref(0x104),
+		bamRes2: ref(0x10c),
+		seq1: u8(0x114),
+		seq2: u8(0x115),
+		lightZ: u16(0x116),
+		lightX: u16(0x118),
+		lightY: u16(0x11a),
+		paletteRes: ref(0x11c),
+		gradients: raw(0x124, 7),
+		smokeSpeed: u8(0x12b),
+		smokeGrad: raw(0x12c, 7),
+		aim: u8(0x133),
+		smokeAnimId: u16(0x134),
+		trailBam,
+		trailSpeed,
+		extension:
+			areaExtension === PRO_AREA_EXTENSION ? readExtension(s, 0x200, u16, u32, u8, ref) : null,
+	};
+}
+
+/**
+ * Area extension block (PROImporter::GetAreaExtension, :93–131). ExplProjIdx
+ * off-by-one consolidation and ConeWidth clamp applied here.
+ */
+function readExtension(s, base, u16, u32, u8, ref) {
+	const aflags = u32(base);
+	let explProjIdx = u16(base + 0x1a);
+	if (explProjIdx) explProjIdx -= 1; // :114–116 "off by one in the .pro files"
+	let coneWidth = u16(base + 0x24);
+	if (coneWidth > 359) coneWidth = 359; // :120–121
+	const tileX = u16(base + 0x48);
+	const tileY = u16(base + 0x4a);
+	return {
+		aflags, // AFlags @0x200
+		triggerRadius: u16(base + 0x4),
+		explosionRadius: u16(base + 0x6),
+		soundRes: ref(base + 0x8),
+		delay: u16(base + 0x10),
+		fragAnimId: u16(base + 0x12),
+		fragProjIdx: u16(base + 0x14), // NOT adjusted (:108)
+		explosionCount: u8(base + 0x16),
+		explType: u8(base + 0x17),
+		explColor: u16(base + 0x18),
+		explProjIdx,
+		vvcRes: ref(base + 0x1c),
+		coneWidth,
+		// GemRB extension fields; zero on original BG2 data (:125–131).
+		spread: ref(base + 0x28),
+		secondary: ref(base + 0x30),
+		areaSound: ref(base + 0x38),
+		apFlags: u32(base + 0x40),
+		diceCount: u16(base + 0x44),
+		diceSize: u16(base + 0x46),
+		// ProjectileExtension ctor defaults 0 → 64/64 (core/Projectile.h).
+		tileCoord: { x: tileX || 64, y: tileY || 64 },
+	};
+}
 
 /** PROImporter (PROImporter.h:15–30). */
 export class PROImporter extends ProjectileMgr {
@@ -32,7 +261,7 @@ export class PROImporter extends ProjectileMgr {
 		this.version = 0;
 	}
 
-	/** Open (PROImporter.cpp:17–35) — signature/size validation via the core parser. */
+	/** Open (PROImporter.cpp:17–35) — signature/size validation via the decode. */
 	open(stream) {
 		if (!stream?.bytes) return false;
 		try {
@@ -55,7 +284,7 @@ export class PROImporter extends ProjectileMgr {
 		s.SparkColor = r.sparkColor; // enabled by PSF_SPARK
 		s.ExtFlags = r.extFlags; // gemrb extension flags
 		s.StrRef = r.strRef; // gemrb extension strref
-		s.RGB = new Color(r.rgb.r, r.rgb.g, r.rgb.b); // Color::FromABGR, decoded in core
+		s.RGB = new Color(r.rgb.r, r.rgb.g, r.rgb.b); // Color::FromABGR
 		s.ColorSpeed = r.colorSpeed;
 		s.Shake = r.shake;
 		s.IDSValue = r.idsValue;
@@ -93,16 +322,16 @@ export class PROImporter extends ProjectileMgr {
 		e.ExplosionCount = x.explosionCount;
 		e.ExplType = x.explType;
 		e.ExplColor = x.explColor;
-		e.ExplProjIdx = x.explProjIdx; // off-by-one consolidated in core
+		e.ExplProjIdx = x.explProjIdx; // off-by-one consolidated in decode
 		e.VVCRes = x.vvcRes;
-		e.ConeWidth = x.coneWidth; // clamped to 359 in core
+		e.ConeWidth = x.coneWidth; // clamped to 359 in decode
 		e.Spread = x.spread;
 		e.Secondary = x.secondary;
 		e.AreaSound = x.areaSound;
 		e.APFlags = x.apFlags;
 		e.DiceCount = x.diceCount;
 		e.DiceSize = x.diceSize;
-		e.tileCoord.x = x.tileCoord.x; // 0 → 64 defaults applied in core
+		e.tileCoord.x = x.tileCoord.x; // 0 → 64 defaults applied in decode
 		e.tileCoord.y = x.tileCoord.y;
 		s.Extension = e;
 	}

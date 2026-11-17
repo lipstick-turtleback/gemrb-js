@@ -3635,8 +3635,12 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js (+ core formats/pro.js decode)",
-			"notes": " r920: the engine ProjectileMgr contract now exists (packages/engine/src/plugins/PROImporter/PROImporter.js) delegating to the core parsePro decode; boot wires it into ProjectileServer.makeProjectileMgr. Pinned by boot-combat.test.js (synthetic offsets + real ARROW/ARROWEX).",
+			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js",
+			"notes": "Phase 2 (core-mirror-gemrb): PRO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream, seek-per-field at IESDP/GemRB offsets), mirroring PROImporter.cpp Open/GetProjectile/GetAreaExtension. Replaces @grb/core formats/pro.js (deleted). All normalizations preserved (ExplProjIdx off-by-one, ConeWidth clamp 359, tileCoord 0->64). Parser deviations carried (throws on bad sig/truncation; ResRefs upper-cased). Pinned by pro-decode.test.js + pro-real-disc.test.js (94 flagged demo records).",
+			"tests": [
+				"packages/engine/test/pro-decode.test.js",
+				"packages/engine/test/pro-real-disc.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.h": {
@@ -4149,6 +4153,16 @@
 			"status": "verified",
 			"notes": "Second decode-fold of core-mirror-gemrb (after STO). CHU has zero active consumers (GUI milestone later), so the fold is clean. Decode reads through the faithful DataStream; signature read raw 8 bytes like GemRB (CHUIV1  ), windows/controls seek+sequential read. Behavior-preserving vs the pinned core test.",
 			"tests": ["packages/engine/test/chu-decode.test.js"]
+		},
+		{
+			"source": "plugins/PROImporter/PROImporter.cpp:17–143 (Open + GetProjectile + GetAreaExtension)",
+			"target": "packages/engine/src/plugins/PROImporter/PROImporter.js (parsePro + PROImporter on MemoryStream/DataStream)",
+			"status": "verified",
+			"notes": "Third decode-fold of core-mirror-gemrb (after STO, CHU). The plugin already existed importing core's parsePro; folding the decode in completes GemRB's single-file importer shape. Only active consumer was the plugin itself. Behavior-preserving vs the pinned core tests incl. the real-disc area-extension layout.",
+			"tests": [
+				"packages/engine/test/pro-decode.test.js",
+				"packages/engine/test/pro-real-disc.test.js"
+			]
 		}
 	]
 }

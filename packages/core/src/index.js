@@ -90,18 +90,6 @@ export { GamePalette, parsePal } from "./formats/pal.js";
 export { applyPalette, Palette } from "./formats/palette.js";
 export { palettesFromImageRows, setupPaperdollPalette } from "./formats/paperdoll.js";
 export { encodePng } from "./formats/png.js";
-export {
-	PAF_FLAGS,
-	PEF_FLAGS,
-	PRO_AREA_EXTENSION,
-	PRO_BASE_SIZE,
-	PRO_EXTENSION_READ_SIZE,
-	PRO_EXTENSION_SIZE,
-	PRO_HEADER_SIZE,
-	PSF_FLAGS,
-	PTF_FLAGS,
-	parsePro,
-} from "./formats/pro.js";
 export { decodePvrz, getBlockPixelMask, PVRZFormat, parsePvrz } from "./formats/pvrz.js";
 export { decodeRLEData, findRLEPos } from "./formats/rle.js";
 export { parseSav, serializeSav } from "./formats/sav.js";

@@ -1487,3 +1487,16 @@ is a later milestone), so the fold is clean. The pinned parser contract is
 preserved: `UnsupportedFormatError`/`BinaryFormatError` (still shared from
 `@grb/core`, absorbed in P2.3) and upper-cased ResRefs for inspection. Gate green
 (2203/2203 demo); ledger CHU record → verified, target = engine plugin.
+
+### PRO folded (third instance — completes an existing plugin)
+
+`parsePro` + the `PRO_*`/`PSF`/`PEF`/`PTF`/`PAF` flag tables now live in
+`engine/plugins/PROImporter/PROImporter.js` on `MemoryStream` (seek-per-field at
+the IESDP/GemRB offsets, mirroring `PROImporter.cpp` Open/GetProjectile/
+GetAreaExtension). The plugin already existed importing core's `parsePro`; folding
+the decode in completes GemRB's single-file importer shape. `core/formats/pro.js`
+deleted, core export removed; both tests moved (`pro-decode.test.js`,
+`pro-real-disc.test.js`). All normalizations preserved (ExplProjIdx off-by-one
+:114–116, ConeWidth clamp :120–121, tileCoord 0→64). The only active consumer was
+the plugin itself. Gate green (2203/2203 demo, incl. the 94 flagged real-disc
+area-extension records); ledger PRO target = engine plugin only.

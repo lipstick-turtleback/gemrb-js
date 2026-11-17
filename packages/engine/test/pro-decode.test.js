@@ -6,15 +6,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { BinaryFormatError } from "@grb/core";
 import {
-	BinaryFormatError,
 	PRO_AREA_EXTENSION,
 	PRO_BASE_SIZE,
 	PRO_EXTENSION_READ_SIZE,
 	PRO_EXTENSION_SIZE,
 	PRO_HEADER_SIZE,
 	parsePro,
-} from "@grb/core";
+} from "../src/plugins/PROImporter/PROImporter.js";
 
 /** Build a zero-filled .PRO record with the signature and a few fields set. */
 const proBytes = (ext = {}, { withExtension = false } = {}) => {

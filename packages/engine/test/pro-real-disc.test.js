@@ -18,14 +18,10 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("every flagged area-extension PRO decodes; real fields pin the layout", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const {
-		createGameSources,
-		parseChitinKey,
-		parsePro,
-		PRO_AREA_EXTENSION,
-		PRO_EXTENSION_SIZE,
-		TYPE_BY_EXT,
-	} = await import("@grb/core");
+	const { createGameSources, parseChitinKey, TYPE_BY_EXT } = await import("@grb/core");
+	const { parsePro, PRO_AREA_EXTENSION, PRO_EXTENSION_SIZE } = await import(
+		"../src/plugins/PROImporter/PROImporter.js"
+	);
 
 	const filesystem = new NodeFilesystem(GAME_PATH);
 	const keyFile = await filesystem.open("chitin.key");
