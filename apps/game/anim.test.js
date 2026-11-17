@@ -5,8 +5,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	ANI_DEFAULT_FRAMERATE,
 	ANIM_FRAME_MS,
 	animFrame,
+	createAnimation,
 	listAreaRefs,
 	painterOrder,
 	projectileFrame,
@@ -136,4 +138,27 @@ test("projectileFrame: empty/null cache returns null", () => {
 	assert.equal(projectileFrame(null, 0, 0), null);
 	assert.equal(projectileFrame({ cycles: [] }, 0, 0), null);
 	assert.equal(projectileFrame({ cycles: [[]] }, 0, 0), null);
+});
+
+test("animFrame: faithful anim state advances at the cycle fps (Animation.cpp)", () => {
+	const delta = Math.floor(1000 / ANI_DEFAULT_FRAMERATE); // 66ms at 15fps
+	const c = {
+		frames: Array.from({ length: 4 }, (_, i) => ({ image: i, x: 0, y: 0 })),
+		anim: createAnimation({ count: 4, fps: ANI_DEFAULT_FRAMERATE }),
+	};
+	assert.equal(animFrame(c, 1000).image, 0);
+	assert.equal(animFrame(c, 1000 + delta).image, 1);
+	assert.equal(animFrame(c, 1000 + 2 * delta).image, 2);
+	assert.equal(animFrame(c, 1000 + 4 * delta).image, 0, "loops at fps, not ANIM_FRAME_MS");
+});
+
+test("animFrame: faithful once-play holds the last frame", () => {
+	const delta = Math.floor(1000 / ANI_DEFAULT_FRAMERATE);
+	const c = {
+		frames: Array.from({ length: 3 }, (_, i) => ({ image: i, x: 0, y: 0 })),
+		anim: createAnimation({ count: 3, fps: ANI_DEFAULT_FRAMERATE, once: true }),
+	};
+	assert.equal(animFrame(c, 1000).image, 0);
+	assert.equal(animFrame(c, 1000 + 5 * delta).image, 2, "holds last");
+	assert.equal(animFrame(c, 1000 + 50 * delta).image, 2, "still holds");
 });

@@ -45,9 +45,11 @@ import { createInputService } from "@grb/platform-web/input";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import {
+	ANI_DEFAULT_FRAMERATE,
 	animFrame,
 	bodyLayout,
 	bodyPaletteFor,
+	createAnimation,
 	cycleForStance,
 	drawActorFrame,
 	listAreaRefs,
@@ -231,7 +233,18 @@ async function actorFrame(eng, actor) {
 						frames.push({ image, x: d.x, y: d.y });
 					}
 					if (frames.length)
-						entry = { frames, once: STANCE_ONCE.has(stance), born: performance.now() };
+						entry = {
+							frames,
+							once: STANCE_ONCE.has(stance),
+							born: performance.now(),
+							// Faithful Animation.cpp timing (15 fps default; animfps.2da
+							// absent in the demo) instead of the interim ANIM_FRAME_MS.
+							anim: createAnimation({
+								count: frames.length,
+								fps: ANI_DEFAULT_FRAMERATE,
+								once: STANCE_ONCE.has(stance),
+							}),
+						};
 				}
 			} catch (err) {
 				warnMissing(`BAM decode/palette ${bamRef} (${who}): ${err?.message ?? err}`);

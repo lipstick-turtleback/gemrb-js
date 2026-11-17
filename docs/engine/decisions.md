@@ -616,3 +616,12 @@ in this.children + update so UpdateChildren expires it), and InitExplodingPhase1
 Wired projectileServices.createDefaultProjectile/getScriptedAnimation/randomFlip/
 playAreaSound. Host draws projectile children (DrawChildren) + decodes their BAMs.
 Pinned with projectile-explosion.test.js (count/FILL-expiry/MORE/BOTH). Gate 2223/2223.
+
+## 2026-11-17 — faithful actor animation frame timing (replace interim ANIM_FRAME_MS)
+
+The host animFrame used a fixed 100ms/frame (10fps). GemRB Animation.cpp NextFrame times
+frames by the cycle fps (ANI_DEFAULT_FRAMERATE=15; animfps.2da absent in the demo → all
+default). The sprite cache now carries a createAnimation state (fps/once) and animFrame
+advances it via advanceAnimation (Animation.cpp:105–117 catch-up + wrap/once-hold), falling
+back to ANIM_FRAME_MS only for caches without an anim. Pinned in anim.test.js (fps loop +
+once-hold). Boot-plan render-fidelity item 3. Gate 2225/2225.

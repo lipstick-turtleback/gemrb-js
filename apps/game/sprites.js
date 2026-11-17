@@ -266,6 +266,9 @@ export function animFrame(cache, now) {
 	if (!frames?.length) return null;
 	const n = frames.length;
 	if (n === 1) return frames[0];
+	// Faithful per-animation timing (Animation.cpp NextFrame) when the cache carries
+	// an anim state; fall back to the interim fixed rate otherwise.
+	if (cache.anim) return frames[advanceAnimation(cache.anim, now)];
 	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS);
 	return frames[cache.once ? Math.min(step, n - 1) : step % n];
 }
