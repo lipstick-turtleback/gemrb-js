@@ -8,7 +8,6 @@
 		"grb": "./index.js"
 	},
 	"dependencies": {
-		"@grb/core": "*",
 		"@grb/engine": "*",
 		"@grb/platform-node": "*"
 	}

@@ -620,6 +620,8 @@ export {
 	StoreActionType,
 	StoreType,
 } from "./core/Store.js";
+export { BinaryReader } from "./core/Streams/BinaryReader.js";
+export { ByteWriter, writeFixed } from "./core/Streams/ByteWriter.js";
 export {
 	DataStream,
 	GEM_CURRENT_POS,

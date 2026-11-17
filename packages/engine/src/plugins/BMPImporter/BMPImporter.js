@@ -12,9 +12,9 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryReader } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 
 // BMP decoder for game bitmaps (BI_RGB, 4/8/24/32 bpp).
 // Ported from GemRB plugins/BMPImporter/BMPImporter.cpp.

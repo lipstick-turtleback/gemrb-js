@@ -7,9 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BinaryReader, ByteWriter, writeFixed } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { clampToOrientation } from "../../core/Orientation.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 
 /**
  * Apply a new-game GAM template to a fresh Game. GAMImporter.cpp:76–225,

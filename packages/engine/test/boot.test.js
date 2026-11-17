@@ -11,7 +11,6 @@ import {
 	resolveActorBody,
 	STANCE,
 } from "../../../apps/game/sprites.js";
-import { buildTlk, memoryRandomAccess } from "../../core/test/helpers/fixtures.js";
 import {
 	BOOT_TABLES,
 	bootEngine,
@@ -29,6 +28,7 @@ import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 import { importCampaignTemplate } from "../src/plugins/GAMImporter/GAMImporter.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
+import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 

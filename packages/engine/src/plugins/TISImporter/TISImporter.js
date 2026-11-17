@@ -11,9 +11,9 @@
 // Moved from @grb/core formats/tis.js. Canonical engine Palette (Color-array); the
 // AR1700 green-screen fixup mutates palette.colors instead of a flat rgba buffer.
 
-import { BinaryReader } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 
 // TIS tileset decoder — "TIS V1  " (64×64 paletted tiles, per-tile palette).
 // Ported from GemRB plugins/TISImporter/TISImporter.cpp.

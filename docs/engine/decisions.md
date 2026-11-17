@@ -1791,3 +1791,18 @@ still imported from core transitionally; DataStream transport conversion follows
 `binary/writer.js` (`ByteWriter`), `index.js`. Final step: retire `BinaryReader`/
 `ByteWriter` by converting the remaining plugin transport onto the faithful
 `DataStream`/`MemoryStream`, then delete `@grb/core`.
+
+## 2026-11-17 — @grb/core deleted; engine self-contained (consolidation milestone)
+
+The core→engine absorption completed: every decoder, primitive, and the software-
+raster helpers now live in their GemRB homes inside `packages/engine`. The
+`BinaryReader`/`ByteWriter` stream utilities moved to `engine/core/Streams/`
+(transitional — the faithful `DataStream`/`MemoryStream` is the GemRB home; converting
+plugins off `BinaryReader` is the remaining refinement). The 36 transitional core
+tests + helpers + fixtures relocated to `engine/test/`. The **`@grb/core` package was
+deleted**, its deps removed from engine/platform-node/platform-web/cli, workspaces
+updated, `npm install` clean. AGENTS.md rule 4 now states "one self-contained,
+platform-free engine" (do not reintroduce a separate core package). The engine is
+independent and portable, mirroring GemRB's core/ + plugins/ tree; only canvas
+drawing/sound/mouse+keyboard/fs remain platform-dependent (web UI target). Gate
+2195/2195 (GRB_TEST_DATA), check + build:web clean, browser travel probe PASS.

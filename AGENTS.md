@@ -19,8 +19,9 @@ the C++ GemRB sources **as closely as possible**: original file names, module
 structure, and method/function names (`engine/src/core/` ↔ GemRB `core/`,
 `engine/src/plugins/` ↔ GemRB `plugins/`). **No duplicated implementations and no
 scattered files** — one canonical home per GemRB module. The legacy `@grb/sim`
-behavioral port is archived (`_archive_/sim`, hints-only); its leftover decoders in
-`@grb/core` are being absorbed into the engine and the duplicates removed (see
+behavioral port is archived (`_archive_/sim`, hints-only); its leftover decoders
+were absorbed into the engine and the **`@grb/core` package deleted** — the engine
+is now self-contained (see
 [`docs/engine/core-absorption-audit.md`](docs/engine/core-absorption-audit.md)).
 The **only** permitted platform-dependent code is the end-user interface layer —
 canvas drawing (video), sound emission (audio), mouse/keyboard events (input), and
@@ -39,7 +40,7 @@ exists".)
   never edited, never shipped. Cite it as paths relative to its `gemrb/` dir
   (e.g. `core/Scriptable/Scriptable.cpp:187`). The authority on _runtime behavior_.
 - **Structure references** (read-only, never shipped) — authorities on _file
-  formats / data layouts_, used to cross-check the `packages/core` parsers:
+  formats / data layouts_, used to cross-check the engine plugin parsers:
   - `_blobs_/NearInfinity-devel` (NearInfinity, Java, LGPL-2.1): per-resource
     struct definitions under `src/org/infinity/resource/{are,cre,itm,spl,sto,…}`
     and per-opcode classes under `…/resource/effects/OpcodeNNN.java`; correctness
@@ -66,19 +67,18 @@ exists".)
    GPL demo. Two sanctioned exceptions, both free-software bytes (see README
    "Upstream GemRB"): the committed oracle backup `_blobs_/gemrb-master.zip`,
    and GemRB's own `unhardcoded/` engine tables vendored under
-   `packages/core/src/data/` (provenance noted in `docs/engine/decisions.md`).
+   `packages/engine/src/data/` (provenance noted in `docs/engine/decisions.md`).
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
-4. **One platform-free engine; core is being absorbed into it.** `packages/engine`
-   is the faithful GemRB mirror and must not import `node:*` or browser APIs.
-   `packages/core` is a **transitional leftover** of the archived sim port: its
-   remaining decoders/primitives are being moved into their GemRB homes in the
-   engine and the duplicates deleted (audit:
-   [`core-absorption-audit.md`](docs/engine/core-absorption-audit.md)). Do not add
-   new logic to `packages/core`; port it into the engine. The only platform-specific
-   code lives in `@grb/platform-node` / `@grb/platform-web` (canvas drawing, sound
-   emission, mouse/keyboard, filesystem read/write, time), injected into the engine
-   through its contracts.
+4. **One self-contained, platform-free engine.** `packages/engine` is the faithful
+   GemRB mirror and must not import `node:*` or browser APIs. The former
+   `@grb/core` package has been **deleted** — every decoder/primitive now lives in
+   its GemRB home inside the engine (audit:
+   [`core-absorption-audit.md`](docs/engine/core-absorption-audit.md)). Do not
+   reintroduce a separate core package or duplicate an engine module. The only
+   platform-specific code lives in `@grb/platform-node` / `@grb/platform-web`
+   (canvas drawing, sound emission, mouse/keyboard, filesystem read/write, time),
+   injected into the engine through its contracts.
 5. **Engine is model, host is view.** `packages/engine` never touches DOM/canvas
    and never decides presentation; hosts render engine state (`onDisplayString`
    seam, `Scriptable.overHead`, …) but never mutate it as a side effect. (The
@@ -189,8 +189,8 @@ therefore the _interim_, not the final look. See [`boot-plan.md`](docs/engine/bo
   live-reloads; `GRB_DEV_GAME=<root>` mounts game data read-only at `/game`).
 - E2E: archived with the old web UI (`_archive_/e2e`, `_archive_/playwright.config.js`);
   re-pin against `apps/game` once the core port reaches parity.
-- Workspaces: `packages/*` (`@grb/core`, `@grb/engine`, `@grb/platform-node`,
-  `@grb/platform-web`, `@grb/cli`). `apps/game` is intentionally not a workspace
+- Workspaces: `packages/*` (`@grb/engine`, `@grb/platform-node`,
+  `@grb/platform-web`) + `apps/cli`. `apps/game` is intentionally not a workspace
   — it is an esbuild bundle. The legacy `@grb/sim` is archived to `_archive_/sim`
   (hints-only, out of the gate); all live behavior is the GemRB port in `@grb/engine`.
 
@@ -224,7 +224,6 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 ## Repo layout
 
 ```
-packages/core            TRANSITIONAL leftover (sim-era decoders/primitives being absorbed into engine; do not add logic here)
 packages/engine          faithful GemRB core port (core/ + plugins/ mirror GemRB 1:1) — all live behavior
 packages/platform-node   Node adapters (filesystem, compression)
 packages/platform-web    browser adapters (File System Access, CompressionStream)

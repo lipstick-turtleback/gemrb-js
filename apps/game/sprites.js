@@ -517,7 +517,7 @@ const palettes16Cache = new WeakMap();
  * mpalette.bmp (12×120 24bpp → 120 gradients). Null result is cached too
  * (missing table → callers keep embedded palettes).
  * @param {{ getBytes(resRef: string, type: number): Promise<Uint8Array | null> }} scheduler
- * @returns {Promise<import("@grb/core").Palette[] | null>}
+ * @returns {Promise<import("@grb/engine").Palette[] | null>}
  */
 export async function palettes16(scheduler) {
 	if (!palettes16Cache.has(scheduler)) {
@@ -543,7 +543,7 @@ export async function palettes16(scheduler) {
  * @param {{ getBytes(resRef: string, type: number): Promise<Uint8Array | null> }} scheduler
  * @param {AvatarRow | null | undefined} row The actor's avatar row.
  * @param {ArrayLike<number> | null | undefined} colors Actor body colors (actor.colors).
- * @returns {Promise<import("@grb/core").Palette | null>}
+ * @returns {Promise<import("@grb/engine").Palette | null>}
  */
 export async function bodyPaletteFor(scheduler, row, colors) {
 	if (!row || row.paletteType === "1") return null;

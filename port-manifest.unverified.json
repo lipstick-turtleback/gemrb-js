@@ -400,7 +400,7 @@
 	"entries": [
 		{
 			"source": "core/Streams/FileStream.h (reader semantics)",
-			"target": "packages/core/src/binary/reader.js",
+			"target": "packages/engine/src/core/Streams/BinaryReader.js",
 			"status": "ported",
 			"tests": [
 				"packages/core/test/reader.test.js"
@@ -576,7 +576,7 @@
 		},
 		{
 			"source": "plugins/CREImporter/CREImporter.cpp:1306–1331 (GetActorBG: saves+resistances+luck read ieByteSigned) + Actor.cpp:2505–2520 (ClampStat signed bypass), 2563 (SetBase clamps), importer writes BaseStats raw",
-			"target": "packages/core/src/formats/cre.js (signed saves/resistances/luck decode + encode) + packages/core/src/binary/writer.js (i8) + packages/sim/src/stats.js (seedBase) + packages/sim/src/area-boot.js (RESIST 14–24 seeding, GetActorBG order)",
+			"target": "packages/core/src/formats/cre.js (signed saves/resistances/luck decode + encode) + packages/engine/src/core/Streams/ByteWriter.js (i8) + packages/sim/src/stats.js (seedBase) + packages/sim/src/area-boot.js (RESIST 14–24 seeding, GetActorBG order)",
 			"status": "ported",
 			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0–100 — GemRB signed reads govern (specs/stat-mods.md 10). Saves slotted + CheckSaves ported in round 44 (entry below).",
 			"tests": [

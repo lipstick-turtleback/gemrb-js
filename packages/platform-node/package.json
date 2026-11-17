@@ -10,7 +10,6 @@
 		"./pathfinder-worker": "./src/pathfinder-worker.js"
 	},
 	"peerDependencies": {
-		"@grb/core": "*",
 		"@grb/engine": "*"
 	}
 }

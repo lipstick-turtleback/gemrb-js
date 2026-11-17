@@ -12,9 +12,9 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryReader } from "@grb/core";
 import { BinaryFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 
 // IE palette files ("PALE V1 ") — e.g. colors.pal, fx.pal.
 // Layout follows the Baldur's Gate 2 container used by the original engine:

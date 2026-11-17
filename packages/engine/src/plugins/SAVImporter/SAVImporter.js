@@ -12,8 +12,9 @@
 // parseSav/serializeSav; core primitives (BinaryReader/ByteWriter/errors) imported
 // transitionally. Zero active engine consumers (SaveGame wiring later).
 
-import { BinaryReader, ByteWriter, writeFixed } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 
 // SPDX-License-Identifier: GPL-2.0-or-later
 

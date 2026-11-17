@@ -14,11 +14,11 @@
 // and the CRE effect block are wired in later boot steps; position comes from the ARE
 // entity (Game::LoadArea), not the CRE.
 
-import { ByteWriter, writeFixed } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
+import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { IE } from "../../includes/ie_stats.js";

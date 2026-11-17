@@ -10,8 +10,8 @@
 // --- Phase 2 (core-mirror-gemrb): folded into this engine plugin from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryReader } from "@grb/core";
 import { BinaryFormatError } from "./../../core/errors.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 
 // WED V1.3 — area tilemap, wall geometry, and door data.
 // Behavioral port of GemRB WEDImporter: this commit covers the header,

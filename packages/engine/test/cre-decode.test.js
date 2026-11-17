@@ -6,8 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ByteWriter } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { ByteWriter } from "../src/core/Streams/ByteWriter.js";
 import {
 	CRE_EMPTY_SLOT,
 	CRE_FIXED_SIZE,

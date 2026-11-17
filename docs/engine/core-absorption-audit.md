@@ -181,3 +181,23 @@ CHU/BAM GUI is a later milestone.
 off BinaryReader onto DataStream), move composeAreaView/RgbaCanvas to engine/host,
 then delete `@grb/core`. Dual ports still to reconcile: BCS (ParseBCS vs BCS.js),
 logging (Logging/Logger vs MainLogger), paperdoll (Paperdoll vs CharAnimations).
+
+## Milestone (2026-11-17): @grb/core DELETED — engine self-contained
+
+- **errors** (`BinaryFormatError`/`UnsupportedFormatError`) → `engine/core/errors.js`
+  (includes/errors.h home) (3203c90b).
+- **software-raster helpers** (`RgbaCanvas`/`composeAreaView`/`keyAreaNames`/
+  `loadableAreas`) → `engine/core/Video/` (864d0fb4).
+- **BinaryReader/ByteWriter/writeFixed** → `engine/core/Streams/BinaryReader.js` +
+  `ByteWriter.js` (transitional stream utilities; the faithful DataStream/MemoryStream
+  is the GemRB home — converting plugins off BinaryReader is the remaining refinement).
+- **36 transitional core tests + helpers + fixtures relocated** to `engine/test/`.
+- **`@grb/core` package deleted**; deps removed from engine/platform-node/platform-web/
+  cli; workspaces updated; `npm install` clean. Packages now: engine, platform-node,
+  platform-web (+ apps/cli, apps/game).
+
+**The engine is now independent and portable**, mirroring GemRB's core/ + plugins/
+tree. Gate 2195/2195 (GRB_TEST_DATA), check + build:web clean, browser travel probe
+PASS (AR0602 renders + travels). Remaining refinements: retire BinaryReader onto
+DataStream; reconcile BCS/logging/paperdoll dual ports; re-map legacy sim ledger
+entries; archive superseded plan docs.

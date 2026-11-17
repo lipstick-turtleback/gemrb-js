@@ -12,9 +12,9 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryReader } from "@grb/core";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
+import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 
 // MOS bitmap decoder — "MOS V1  " and zlib'd "MOSCV1  " (map/screens).
 // Ported from GemRB plugins/MOSImporter/MOSImporter.cpp.

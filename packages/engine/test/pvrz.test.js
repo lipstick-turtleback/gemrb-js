@@ -1,0 +1,105 @@
+// PVRZ texture parser/decoder tests — port of GemRB plugins/PVRZImporter/PVRZImporter.cpp.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { strict as assert } from "node:assert";
+import test from "node:test";
+
+import {
+	decodePvrz,
+	getBlockPixelMask,
+	PVRZFormat,
+	parsePvrz,
+} from "../src/plugins/PVRZImporter/PVRZImporter.js";
+
+/** Build a PVRv3 header + one or more DXT blocks. */
+function mkPvrz({ format = 7, width = 4, height = 4, blocks }) {
+	const header = new Uint8Array(52);
+	const dv = new DataView(header.buffer);
+	dv.setUint32(0, 0x03525650, true); // PVRv3 LE signature
+	dv.setUint32(4, 0, true); // flags
+	dv.setUint32(8, format, true); // rawFormat lo
+	dv.setUint32(12, 0, true); // rawFormat hi
+	dv.setUint32(16, 0, true); // color space
+	dv.setUint32(20, 0, true); // channelType
+	dv.setInt32(24, height, true); // h before w
+	dv.setInt32(28, width, true);
+	dv.setUint32(32, 1, true); // depth
+	dv.setUint32(36, 1, true); // faces
+	dv.setUint32(40, 1, true); // surfaces
+	dv.setUint32(44, 1, true); // mipmaps
+	dv.setUint32(48, 0, true); // metaDataSize
+	const out = new Uint8Array(header.length + blocks.length);
+	out.set(header, 0);
+	out.set(blocks, header.length);
+	return out;
+}
+
+/** A DXT1 block: color1=red(0xF800), color2=blue(0x001F), all indices 0. */
+function redDXT1Block() {
+	const b = new Uint8Array(8);
+	const dv = new DataView(b.buffer);
+	dv.setUint16(0, 0xf800, true); // red
+	dv.setUint16(2, 0x001f, true); // blue
+	dv.setUint32(4, 0, true); // all indices 0 → color1
+	return b;
+}
+
+test("parses a DXT1 PVRv3 header (PVRZImporter.cpp:6–79)", () => {
+	const p = parsePvrz(mkPvrz({ format: 7, width: 4, height: 4, blocks: redDXT1Block() }));
+	assert.equal(p.format, PVRZFormat.DXT1);
+	assert.equal(p.width, 4);
+	assert.equal(p.height, 4);
+	assert.equal(p.data.length, 8);
+});
+
+test("decodes a solid red DXT1 block to ARGB (PVRZImporter.cpp:206–285)", () => {
+	const p = parsePvrz(mkPvrz({ blocks: redDXT1Block() }));
+	const { width, height, pixels } = decodePvrz(p);
+	assert.equal(width, 4);
+	assert.equal(height, 4);
+	assert.equal(pixels.length, 16);
+	// RGB565 red 0xF800 → R=248,G=0,B=0, opaque.
+	assert.equal(pixels[0], 0xfff80000);
+	assert.equal(pixels[15], 0xfff80000);
+});
+
+test("rejects unsupported format and bad signature", () => {
+	assert.throws(
+		() => parsePvrz(mkPvrz({ format: 99, blocks: redDXT1Block() })),
+		/unsupported texture format/,
+	);
+	assert.throws(() => parsePvrz(new Uint8Array(64)), /unsupported file format/);
+});
+
+test("DXT5 alpha block decode (PVRZImporter.cpp:287–360)", () => {
+	// DXT5 block: alpha0=255, alpha1=255, 6 alpha-index bytes 0, then DXT1 color block.
+	const b = new Uint8Array(16);
+	b[0] = 255;
+	b[1] = 255;
+	// alpha indices all 0 → alpha[0]=255
+	const dv = new DataView(b.buffer);
+	dv.setUint16(8, 0xf800, true);
+	dv.setUint16(10, 0x001f, true);
+	dv.setUint32(12, 0, true);
+	const p = parsePvrz(mkPvrz({ format: 11, blocks: b }));
+	assert.equal(p.format, PVRZFormat.DXT5);
+	const { pixels } = decodePvrz(p);
+	assert.equal(pixels[0], 0xfff80000, "alpha 255 + red");
+});
+
+test("GetBlockPixelMask full block is all set (PVRZImporter.cpp:141–205)", () => {
+	const region = { x: 0, y: 0, w: 4, h: 4 };
+	const grid = { x: 0, y: 0, w: 1, h: 1 };
+	assert.equal(getBlockPixelMask(region, grid, 0, 0), 0xffff);
+});
+
+test("sub-region decode respects block margins", () => {
+	// 8x8 image of 4 red blocks; read the center 4x4 (offset 2,2).
+	const blocks = new Uint8Array(32);
+	for (let i = 0; i < 4; i++) blocks.set(redDXT1Block(), i * 8);
+	const p = parsePvrz(mkPvrz({ width: 8, height: 8, blocks }));
+	const { width, height, pixels } = decodePvrz(p, { x: 2, y: 2, w: 4, h: 4 });
+	assert.equal(width, 4);
+	assert.equal(height, 4);
+	assert.equal(pixels[0], 0xfff80000);
+});

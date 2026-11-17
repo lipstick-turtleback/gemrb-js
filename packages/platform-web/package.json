@@ -16,7 +16,6 @@
 		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
 	},
 	"peerDependencies": {
-		"@grb/core": "*",
 		"@grb/engine": "*"
 	}
 }
