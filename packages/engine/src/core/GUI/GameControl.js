@@ -468,7 +468,6 @@ export class GameControl {
 
 	/** GetFormationOffset (GameControl.cpp:131–135) — mechanical port, unverified. */
 	getFormationOffset(formation, pos) {
-		console.warn("unverified, mechanically translated: GameControl.GetFormationOffset");
 		const table = this.services.getFormation?.(formation) ?? [];
 		const p = Math.min(pos, (table.length || 10) - 1); // FORMATIONSIZE
 		return table[p] ?? new Point(0, 0);
