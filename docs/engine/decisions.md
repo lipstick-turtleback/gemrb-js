@@ -1673,3 +1673,16 @@ imports the engine data transitionally (resolved when `createGameSources` moves)
 Engine barrel exports the new symbols. Gate green (2203/2203 demo). boot.js core
 imports now: `createGameSources`, `extToType`, `mainLogger`, `parseAre`,
 `parseAreEntities`, `parseBcs`.
+
+### parseBcs absorbed into engine GameScript (boot.js cleanup)
+
+The compiled-BCS decoder (`parseBcs` + `ScriptObject`/`Action`/`Response`/`Trigger`/
+`Condition`/`ResponseBlock`/`NEXT_TRIGGER_OBJECT_ID`) moved from
+`core/formats/bcs.js` (deleted) into `engine/core/GameScript/BCS.js`. GemRB has no
+BCS plugin — BCS loading lives in `GameScript::CacheScript` + `ParseBCS.cpp`, so
+the engine GameScript module is the faithful home. This is the boot prefetch
+dependency-scanning parser; the structural streaming reader stays
+`core/GameScript/ParseBCS.js`. `boot.js` + the bcs/bcs-real-disc/parse-bcs tests
+re-pointed; engine barrel exports the records. Gate green (2203/2203 demo).
+boot.js core imports now: `createGameSources`, `extToType`, `mainLogger`,
+`parseAre`, `parseAreEntities`.

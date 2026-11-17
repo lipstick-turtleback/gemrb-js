@@ -1,3 +1,20 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript.cpp (CacheScript) + core/GameScript/ParseBCS.cpp
+// Purpose: Compiled BCS decode (parseBcs + script object/action/response records).
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// Phase 2 (core-mirror-gemrb): the compiled-BCS decoder moved from @grb/core
+// formats/bcs.js into the engine GameScript module (GemRB has no BCS plugin; BCS
+// loading lives in GameScript::CacheScript + ParseBCS.cpp). This is the boot
+// prefetch dependency-scanning parser; the structural streaming reader is
+// core/GameScript/ParseBCS.js. BinaryFormatError imported from core transitionally.
+
+import { BinaryFormatError } from "@grb/core";
+
 // Compiled IE script (.bcs, GemRB type 0x03ef) — the engine never parses
 // .bs text; everything the shipped game runs is this compiled form.
 // Behavioral port of GemRB GameScript::CacheScript + ParseBCS.cpp: the file
@@ -6,8 +23,6 @@
 // its own line and closes with the same tag. Shipped strings are uppercase;
 // GemRB lowercases them on decode (StringToLower), and so do we.
 // SPDX-License-Identifier: GPL-2.0-or-later
-
-import { BinaryFormatError } from "../binary/errors.js";
 
 const TAG_SC = "SC";
 const TAG_CR = "CR";

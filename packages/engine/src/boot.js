@@ -9,14 +9,7 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import {
-	createGameSources,
-	extToType,
-	mainLogger,
-	parseAre,
-	parseAreEntities,
-	parseBcs,
-} from "@grb/core";
+import { createGameSources, extToType, mainLogger, parseAre, parseAreEntities } from "@grb/core";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
@@ -38,6 +31,7 @@ import { DialogHandler } from "./core/DialogHandler.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { parseBcs } from "./core/GameScript/BCS.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { BitOp, GFFlags } from "./core/globals.js";

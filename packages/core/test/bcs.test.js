@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { NEXT_TRIGGER_OBJECT_ID, parseBcs } from "../../engine/src/core/GameScript/BCS.js";
 import { BinaryFormatError } from "../src/binary/errors.js";
-import { NEXT_TRIGGER_OBJECT_ID, parseBcs } from "../src/formats/bcs.js";
 
 function fixture(name) {
 	return {

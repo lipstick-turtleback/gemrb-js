@@ -606,7 +606,7 @@
 			"target": "packages/engine/src/core/GameScript/ParseBCS.js",
 			"tests": ["packages/engine/test/parse-bcs.test.js"],
 			"round": 339,
-			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus.",
+			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus. Phase 2: the compiled-BCS decoder (parseBcs + ScriptObject/Action/Response/Trigger/Condition/ResponseBlock records) moved from @grb/core formats/bcs.js into engine/core/GameScript/BCS.js (GemRB has no BCS plugin; BCS loading is GameScript::CacheScript + ParseBCS.cpp). boot.js prefetch dependency-scanning uses it; the structural streaming reader is ParseBCS.js. core bcs.js deleted; bcs tests re-pointed.",
 			"portPercent": 100
 		},
 		"core/GameScript/ParseText.cpp": {

@@ -139,6 +139,16 @@ export {
 	SX,
 } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
+export {
+	Action,
+	Condition,
+	NEXT_TRIGGER_OBJECT_ID,
+	parseBcs,
+	Response,
+	ResponseBlock,
+	ScriptObject,
+	Trigger,
+} from "./core/GameScript/BCS.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export {
 	canSee,

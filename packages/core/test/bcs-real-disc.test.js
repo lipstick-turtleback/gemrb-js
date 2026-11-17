@@ -20,7 +20,7 @@ test("every sampled compiled script parses to coherent blocks (real disc)", { sk
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources } = await import("../src/resources/game-sources.js");
 	const { TYPE_BY_EXT } = await import("../src/resources/resource-types.js");
-	const { parseBcs } = await import("../src/formats/bcs.js");
+	const { parseBcs } = await import("../../engine/src/core/GameScript/BCS.js");
 
 	const { scheduler, key } = await createGameSources(
 		new NodeFilesystem(GAME.pathname),
