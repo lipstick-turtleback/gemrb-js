@@ -14,7 +14,8 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 // BMP decoder for game bitmaps (BI_RGB, 4/8/24/32 bpp).
 // Ported from GemRB plugins/BMPImporter/BMPImporter.cpp.
@@ -32,26 +33,26 @@ import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
  */
 export function decodeBmp(resource) {
 	const { name, bytes } = resource;
-	const reader = new BinaryReader(bytes, name);
-	if (!reader.checkSignature(0, "BM")) {
+	const reader = new MemoryStream(name, bytes);
+	reader.seek(0, GEM_STREAM_START);
+	const sig = reader.read(2);
+	if (sig === StreamError || sig[0] !== 0x42 || sig[1] !== 0x4d) {
 		throw new BinaryFormatError(
-			`Not a BMP file (signature ${JSON.stringify(reader.readText(2))})`,
-			{
-				file: name,
-			},
+			`Not a BMP file (signature ${JSON.stringify(sig === StreamError ? "" : String.fromCharCode(...sig))})`,
+			{ file: name },
 		);
 	}
-	reader.seek(10);
-	const dataOffset = reader.readU32();
-	const headerSize = reader.readU32();
+	reader.seek(10, GEM_STREAM_START);
+	const dataOffset = reader.readDword();
+	const headerSize = reader.readDword();
 	if (headerSize < 24) {
 		throw new UnsupportedFormatError("OS/2 BITMAPCOREHEADER BMPs are not supported");
 	}
-	const width = reader.readI32();
-	const rawHeight = reader.readI32();
-	reader.readU16(); // planes
-	const bitCount = reader.readU16();
-	const compression = reader.readU32();
+	const width = reader.readDwordSigned();
+	const rawHeight = reader.readDwordSigned();
+	reader.readWord(); // planes
+	const bitCount = reader.readWord();
+	const compression = reader.readDword();
 	const isV3or5 = headerSize === 56 || headerSize === 124;
 	let alpha = false;
 	let rShift = 16;
@@ -61,11 +62,11 @@ export function decodeBmp(resource) {
 	if (isV3or5) {
 		alpha = true;
 		if (compression === 3) {
-			reader.seek(54); // BITMAPV* mask fields
-			rShift = normShift(reader.readU32());
-			gShift = normShift(reader.readU32());
-			bShift = normShift(reader.readU32());
-			aShift = normShift(reader.readU32());
+			reader.seek(54, GEM_STREAM_START); // BITMAPV* mask fields
+			rShift = normShift(reader.readDword());
+			gShift = normShift(reader.readDword());
+			bShift = normShift(reader.readDword());
+			aShift = normShift(reader.readDword());
 		}
 	} else if (compression !== 0) {
 		throw new UnsupportedFormatError(`Compressed BMP (BI_${compression}) is not supported`);
@@ -79,8 +80,8 @@ export function decodeBmp(resource) {
 	let colorCount = 0;
 	if (bitCount <= 8) {
 		colorCount = bitCount === 8 ? 256 : 16;
-		reader.seek(14 + headerSize);
-		palette = Palette.fromBGRA(reader.readBytes(colorCount * 4));
+		reader.seek(14 + headerSize, GEM_STREAM_START);
+		palette = Palette.fromBGRA(reader.read(colorCount * 4));
 	}
 
 	let rowBytes;
@@ -113,21 +114,21 @@ export function decodeBmp(resource) {
 	for (let y = 0; y < height; y++) {
 		// Positive BMP height means the raster is stored bottom-up.
 		const srcRow = dataOffset + (topDown ? y : height - 1 - y) * pitch;
-		reader.seek(srcRow);
+		reader.seek(srcRow, GEM_STREAM_START);
 		const destRow = y * width;
 		if (indices) {
 			if (bitCount === 8) {
-				const line = reader.readBytes(width);
+				const line = reader.read(width);
 				indices.set(line, destRow);
 			} else {
-				const line = reader.readBytes(rowBytes);
+				const line = reader.read(rowBytes);
 				for (let x = 0; x < width; x++) {
 					const byte = line[x >> 1];
 					indices[destRow + x] = x & 1 ? byte & 0x0f : byte >> 4;
 				}
 			}
 		} else {
-			const line = reader.readBytes(rowBytes);
+			const line = reader.read(rowBytes);
 			for (let x = 0; x < width; x++) {
 				const d = (destRow + x) * 4;
 				if (bitCount === 24) {

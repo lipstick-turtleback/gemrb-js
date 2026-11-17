@@ -14,7 +14,8 @@
 
 import { BinaryFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 // IE palette files ("PALE V1 ") — e.g. colors.pal, fx.pal.
 // Layout follows the Baldur's Gate 2 container used by the original engine:
@@ -53,13 +54,13 @@ export class GamePalette {
  */
 export function parsePal(resource) {
 	const { name, bytes } = resource;
-	const reader = new BinaryReader(bytes, name);
-	if (!reader.checkSignature(0, PAL_SIGNATURE)) {
+	const reader = new MemoryStream(name, bytes);
+	reader.seek(0, GEM_STREAM_START);
+	const sig = reader.read(8);
+	if (sig === StreamError || String.fromCharCode(...sig) !== PAL_SIGNATURE) {
 		throw new BinaryFormatError(
-			`Not a PAL file (signature ${JSON.stringify(reader.readText(8))})`,
-			{
-				file: name,
-			},
+			`Not a PAL file (signature ${JSON.stringify(sig === StreamError ? "" : String.fromCharCode(...sig))})`,
+			{ file: name },
 		);
 	}
 	const need = 8 + RESERVED_SIZE + PALETTE_SIZE;
@@ -69,13 +70,13 @@ export function parsePal(resource) {
 			{ file: name, offset: need },
 		);
 	}
-	reader.seek(8 + RESERVED_SIZE);
-	const palette = Palette.fromBGR(reader.readBytes(PALETTE_SIZE));
+	reader.seek(8 + RESERVED_SIZE, GEM_STREAM_START);
+	const palette = Palette.fromBGR(reader.read(PALETTE_SIZE));
 
 	const overlays = [];
 	const maxOverlays = Math.floor((bytes.length - need) / 256);
 	for (let i = 0; i < Math.min(OVERLAY_COUNT, maxOverlays); i++) {
-		overlays.push(reader.readBytes(256));
+		overlays.push(reader.read(256));
 	}
 	return new GamePalette(name, palette, overlays);
 }
