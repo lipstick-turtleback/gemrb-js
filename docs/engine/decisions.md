@@ -604,3 +604,15 @@ sticky cell's life to the effect duration (setDefaultDuration, loops not playOnc
 the host draws actor-attached cells at the actor's current Pos (follow) and prunes the
 vfxDict multimap on expiry so re-apply never reactivates a dead cell. Pinned: 5 sticky
 re-applies → vfxQueue=1/vfxDict=1. (fx-play-vvc.test.js sticky case.)
+
+## 2026-11-17 — explosion spread/fragment children + center VVC (Projectile.cpp)
+
+Implemented the explosion limbs that were stubs: SpawnChildren (1675–1712, child count
+(radius+15)/16 with APF_FILL/SPREAD/BOTH/MORE multipliers; FILL expires previous children
+so they don't accumulate and switches to SCATTER after the first application),
+SpawnFragments (1476–1489, fragment grid over the radius), SpawnChild tail (register child
+in this.children + update so UpdateChildren expires it), and InitExplodingPhase1
+(1491–1545, center explosion VVC via getScriptedAnimation + playOnce/setBlend + addVVCell).
+Wired projectileServices.createDefaultProjectile/getScriptedAnimation/randomFlip/
+playAreaSound. Host draws projectile children (DrawChildren) + decodes their BAMs.
+Pinned with projectile-explosion.test.js (count/FILL-expiry/MORE/BOTH). Gate 2223/2223.

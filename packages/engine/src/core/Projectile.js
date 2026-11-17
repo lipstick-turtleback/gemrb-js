@@ -1103,14 +1103,64 @@ export class Projectile {
 	/** LineTarget (Projectile.cpp:1034) — line AoE targeting, later stage. */
 	lineTarget() {}
 
-	/** SpawnFragments/SpawnFragment (Projectile.cpp) — fragment projectiles, later stage. */
-	spawnFragments() {}
+	/** SpawnFragments (Projectile.cpp:1476–1489) — fragment projectiles over the radius. */
+	spawnFragments() {
+		const radius = this.Extension.ExplosionRadius;
+		const tc = this.Extension.tileCoord ?? { x: 16, y: 16 };
+		for (let i = -radius; i < radius; i += tc.x) {
+			for (let j = -radius; j < radius; j += tc.y) {
+				if (i * i + j * j < radius * radius) {
+					this.spawnFragment({ x: this.Pos.x + i, y: this.Pos.y + j });
+				}
+			}
+		}
+	}
 
-	/** SpawnChildren (Projectile.cpp) — spread child projectiles, later stage. */
-	spawnChildren() {}
+	/** SpawnChildren (Projectile.cpp:1675–1712) — spread child projectiles; FILL expires
+	 * previous children so they don't accumulate (web / holy blight / horrid wilting). */
+	spawnChildren() {
+		const apFlags = this.Extension.APFlags;
+		const isCone = (this.Extension.AFlags & PAF.CONE) !== 0;
+		let childCount = 1;
+		if (!isCone || this.Extension.ConeWidth) {
+			childCount = Math.trunc((this.Extension.ExplosionRadius + 15) / 16);
+			if (apFlags & 2 /* FILL */) childCount *= 2;
+			if (apFlags & 16 /* SPREAD */) childCount *= 2;
+			if (apFlags & 64 /* BOTH */) childCount = Math.trunc(childCount / 2);
+			if (apFlags & 128 /* MORE */) childCount *= 2;
+		}
+		let firstExplosion = true;
+		if (apFlags & 2 /* FILL */) {
+			this.children = []; // expire children so they don't accumulate
+			if (this.childLocations.length === childCount) firstExplosion = false;
+			else this.childLocations = [];
+		}
+		for (let i = 0; i < childCount; i++) this.spawnChild(i, firstExplosion, { x: 0, y: 0 });
+		// switch fill to scatter after the first application
+		if (apFlags & 2 /* FILL */) this.Extension.APFlags |= 4 /* SCATTER */;
+	}
 
 	/** InitExplodingPhase1 (Projectile.cpp) — explosion VVC, host raster seam. */
-	initExplodingPhase1() {}
+	/** InitExplodingPhase1 (Projectile.cpp:1491–1545) — center explosion VVC + sound. */
+	initExplodingPhase1() {
+		const s = this.services;
+		s.playAreaSound?.(this.Extension.SoundRes, this.Pos);
+		if (!((this.Extension.AFlags & 1024) /* PAF_VVC */)) return;
+		const sca = s.getScriptedAnimation?.(this.Extension.VVCRes, false);
+		if (!sca) return;
+		if (this.Extension.APFlags & 8 /* APF_VVCPAL */ && !((this.Extension.APFlags & 1) /* TINT */)) {
+			sca.setPalette?.(this.Extension.ExplColor);
+		}
+		if (this.ExtFlags & PEF.TRAIL) sca.setOrientation?.(this.Orientation);
+		sca.setPos?.(this.Pos);
+		if (this.ExtFlags & PEF.WALL) {
+			sca.setDefaultDuration?.(this.duration - (s.getGameTime?.() ?? 0));
+		} else {
+			sca.playOnce?.();
+		}
+		sca.setBlend?.();
+		this.area?.addVVCell?.(sca);
+	}
 
 	/** GetNextExplosionState (Projectile.cpp:1363–1430) — explosion sequencing. */
 	getNextExplosionState(ctx = {}) {
@@ -1816,6 +1866,13 @@ export class Projectile {
 			pro.setGradient?.(this.Extension.ExplColor, !((apFlags & 32) /* APF_PALETTE */));
 		}
 		pro.travelData.flags |= PTF.TRANS;
+		if (!(this.ExtFlags & PEF.CYCLE) || this.ExtFlags & PEF.RANDOM) pro.ExtFlags |= PEF.RANDOM;
+		pro.update?.();
+		if (pro.travelData.anim?.[0] && apFlags & 8192 /* APF_PLAYONCE */) {
+			for (const anim of pro.travelData.anim) if (anim) anim.flags |= 1 /* AnimationFlags.Once */;
+		}
+		// register so UpdateChildren advances/expires it (no accumulation)
+		this.children.push(pro);
 	}
 
 	/** SpawnFragment (Projectile.cpp:1463–1475) — mechanical port, unverified. */

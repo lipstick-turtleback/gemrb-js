@@ -1212,6 +1212,11 @@ async function boot(filesystem, label) {
 					ctx.arc(proj.Pos.x, proj.Pos.y, 3, 0, Math.PI * 2);
 					ctx.fill();
 				}
+				// explosion spread/fragment children (Projectile::DrawChildren)
+				for (const c of proj.children ?? []) {
+					const cf = projectileFrame(projBamCache.get(c.BAMRes1), c.Orientation, now);
+					if (cf) drawActorFrame(ctx, cf, c.Pos, false);
+				}
 			} else if (e.anim) {
 				// area animation: the BAM cycle picked by sequence, looping. Skipped
 				// silently until decoded (no marker — these are ambient scenery).
@@ -1689,10 +1694,12 @@ async function boot(filesystem, label) {
 		// Decode projectile + area-animation BAMs on first sight; the draw keeps the
 		// interim streak (projectiles) or nothing (scenery) until the cycles land.
 		for (const p of map.projectiles) {
-			const ref = p.BAMRes1;
-			if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
-				projBamPending.add(ref);
-				projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
+			for (const q of [p, ...(p.children ?? [])]) {
+				const ref = q.BAMRes1;
+				if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
+					projBamPending.add(ref);
+					projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
+				}
 			}
 		}
 		for (const a of map.animations ?? []) {

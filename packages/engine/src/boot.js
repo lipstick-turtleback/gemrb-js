@@ -951,6 +951,11 @@ export async function bootEngine({
 		getPalette32: () => null,
 		createLight: () => null,
 		playSound: () => null,
+		playAreaSound: () => null,
+		// explosion spread/fragment children + center VVC (Projectile.cpp:1560,1491)
+		createDefaultProjectile: (idx) => projectileServer.createDefaultProjectile(idx),
+		getScriptedAnimation: (ref, dh) => gameData.getScriptedAnimation(ref, dh),
+		randomFlip: () => roll(1, 2, 0) === 1,
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
