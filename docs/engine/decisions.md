@@ -988,3 +988,29 @@ Pinned: apps/game/anim.test.js adds 3 painterOrder pins (back-to-front sort,
 projectile interleave, cull + Pos-less skip). Browser probe PROBE OK (spells now
 show their projectiles; all phases pass, no page errors). Totals: unit
 3164/3262/0 (3262/3262 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 931: projectile BAM art — spells render their real animation
+
+**Projectiles render their BAM animation.** Last round's interim streak is
+replaced by the projectile's actual art: the host decodes BAMRes1 (e.g. SPMAGMIS
+for Magic Missile, 6 frames) and animates it in the depth-sorted painter pass.
+Magic missiles now visibly fly as missiles, not dots.
+
+Implementation (apps/game):
+
+- projectileBam(eng, ref) decodes every cycle of the projectile BAM into
+  ImageBitmaps (embedded V1 palette, decodeFrame(idx, null)), cached per resref in
+  projBamCache; triggered on first sight in the tick loop (projBamPending guard),
+  freed by cleanupSprites. The draw keeps the interim streak until the cycles land
+  (and for BAM-less projectiles).
+- sprites.js projectileFrame(cache, orientation, now): cycle = orientation %
+  cycles.length (single-cycle BAMs → 0; 16-cycle → the orientation cycle), frame
+  loops at ANIM_FRAME_MS. **The orientation→cycle modulo is interim** — the
+  faithful mapping is the PRO per-orientation travelData.anim setup
+  (Projectile.cpp / PROImporter), part of the remaining render-fidelity work.
+  Multi-cycle BAMs exist (SPFLAMES 18 cycles, SPMETSWA 5, SPFIRESB 4).
+
+Pinned: apps/game/anim.test.js adds 3 projectileFrame pins (single-cycle loop,
+multi-cycle orientation modulo, empty). Browser probe PROBE OK (spell projectiles
+render; all phases pass, no page errors). Totals: unit 3167/3265/0 (3265/3265
+with GRB_TEST_DATA).

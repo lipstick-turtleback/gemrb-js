@@ -271,6 +271,25 @@ export function animFrame(cache, now) {
 }
 
 /**
+ * Pick a projectile BAM frame for time `now` (ms). `cache` = { cycles:
+ * [[{image,x,y}]], born }. The cycle is chosen by orientation modulo the cycle
+ * count (single-cycle BAMs → cycle 0; 16-cycle → the orientation cycle; other
+ * counts are an interim modulo mapping pending the PRO per-orientation setup).
+ * Frames loop at ANIM_FRAME_MS. Returns null when empty.
+ * @param {{cycles?: Array<Array>, born?: number} | null | undefined} cache
+ * @param {number} orientation
+ * @param {number} now
+ */
+export function projectileFrame(cache, orientation, now) {
+	const cycles = cache?.cycles;
+	if (!cycles?.length) return null;
+	const cyc = cycles[(orientation ?? 0) % cycles.length];
+	if (!cyc?.length) return null;
+	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS);
+	return cyc[step % cyc.length];
+}
+
+/**
  * The depth-sorted entity painter order (Map.cpp:1024–1143): actors and
  * projectiles merged by feet-row Pos.y ascending (back-to-front), so nearer
  * entities occlude farther ones. Actor depth key = Pos.y; projectiles draw at

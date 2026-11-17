@@ -4015,6 +4015,14 @@
 			"tests": ["apps/game/anim.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r930 depth sort: actors + projectiles merged by feet Pos.y ascending (back-to-front occlusion); projectiles previously invisible now draw as interim streaks interleaved by Pos.y. painterOrder pure helper pinned (3). Remaining height layers (ground piles/area anim/VVC) + projectile BAM art ahead.",
 			"round": 930
+		},
+		{
+			"source": "core/Projectile.cpp (BAMRes1, travelData.anim per orientation) + plugins/PROImporter (projectile BAM setup)",
+			"target": "apps/game/sprites.js (projectileFrame) + apps/game/main.js (projectileBam decode + draw)",
+			"status": "verified",
+			"tests": ["apps/game/anim.test.js", "scripts/probe-boot-combat.mjs"],
+			"notes": "r931 projectile BAM art: decode BAMRes1 cycles (embedded V1 palette), animate in the painter pass (replaces interim streak). projectileFrame orientation%cycles.length is interim pending PRO per-orientation travelData.anim mapping. 3 pins. SPMAGMIS 6-frame single cycle verified.",
+			"round": 931
 		}
 	]
 }

@@ -26,6 +26,7 @@ import {
 	cycleForStance,
 	drawActorFrame,
 	painterOrder,
+	projectileFrame,
 	resolveActorBody,
 	STANCE,
 	STANCE_ONCE,
@@ -63,6 +64,37 @@ function cleanupSprites() {
 	for (const bmp of liveBitmaps) bmp.close();
 	liveBitmaps.clear();
 	spriteCache = new WeakMap();
+	projBamCache.clear();
+}
+
+/** Projectile BAM cycles decoded once per resref (null = decode failed/missing). */
+const projBamCache = new Map();
+const projBamPending = new Set();
+/** Decode every cycle of a projectile BAM (BAMRes1) into ImageBitmaps. */
+async function projectileBam(eng, ref) {
+	const bytes = await eng.scheduler.getBytes(ref, TYPE_BY_EXT.bam).catch(() => null);
+	if (!bytes) {
+		projBamCache.set(ref, null);
+		return;
+	}
+	try {
+		const bam = await parseBam({ name: ref, bytes }, { compression: webCompression });
+		const cycles = [];
+		for (const c of bam.cycles) {
+			const frames = [];
+			for (let i = 0; i < c.framesCount; i++) {
+				const d = bam.decodeFrame(c.firstFrame + i, null); // embedded V1 palette
+				const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
+				const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
+				liveBitmaps.add(image);
+				frames.push({ image, x: d.x, y: d.y });
+			}
+			cycles.push(frames);
+		}
+		projBamCache.set(ref, { cycles, born: performance.now() });
+	} catch {
+		projBamCache.set(ref, null);
+	}
 }
 
 /**
@@ -712,11 +744,17 @@ async function boot(filesystem, label) {
 					ctx.fill();
 				}
 			} else {
-				const p = e.proj.Pos;
-				ctx.fillStyle = "#ffe080";
-				ctx.beginPath();
-				ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-				ctx.fill();
+				const proj = e.proj;
+				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
+				if (frame) {
+					drawActorFrame(ctx, frame, proj.Pos, false);
+				} else {
+					// interim streak until the BAM lands (or for BAM-less projectiles)
+					ctx.fillStyle = "#ffe080";
+					ctx.beginPath();
+					ctx.arc(proj.Pos.x, proj.Pos.y, 3, 0, Math.PI * 2);
+					ctx.fill();
+				}
 			}
 		}
 		ctx.strokeStyle = "#40ff40";
@@ -979,6 +1017,15 @@ async function boot(filesystem, label) {
 			if ((!c || c.stance !== st || c.orientation !== ori) && !spritePending.has(a)) {
 				spritePending.add(a);
 				actorFrame(eng, a).finally(() => spritePending.delete(a));
+			}
+		}
+		// Decode projectile BAMs on first sight; the draw keeps the interim streak
+		// until the cycles land (then renders the real projectile animation).
+		for (const p of map.projectiles) {
+			const ref = p.BAMRes1;
+			if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
+				projBamPending.add(ref);
+				projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
 			}
 		}
 		drawWorld();

@@ -4,7 +4,7 @@
 // CharAnimations.cpp:1030–1056). The frame timing is the interim ANIM_FRAME_MS.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANIM_FRAME_MS, animFrame, painterOrder } from "./sprites.js";
+import { ANIM_FRAME_MS, animFrame, painterOrder, projectileFrame } from "./sprites.js";
 
 const cycle = (n, once = false) => ({
 	frames: Array.from({ length: n }, (_, i) => ({ image: i, x: 0, y: 0 })),
@@ -82,4 +82,31 @@ test("painterOrder: culls out-of-view entities and skips Pos-less ones", () => {
 	const order = painterOrder([near, far, noPos], [], inView);
 	assert.equal(order.length, 1);
 	assert.equal(order[0].actor, near);
+});
+
+const projCache = (cycles) => ({ cycles, born: 1000 });
+const frames = (n, tag) =>
+	Array.from({ length: n }, (_, i) => ({ image: `${tag}${i}`, x: 0, y: 0 }));
+
+test("projectileFrame: single-cycle BAM loops its frames regardless of orientation", () => {
+	const c = projCache([frames(6, "f")]);
+	assert.equal(projectileFrame(c, 12, 1000).image, "f0");
+	assert.equal(projectileFrame(c, 12, 1000 + 3 * ANIM_FRAME_MS).image, "f3");
+	assert.equal(projectileFrame(c, 12, 1000 + 6 * ANIM_FRAME_MS).image, "f0", "loops");
+	assert.equal(projectileFrame(c, 0, 1000).image, "f0");
+});
+
+test("projectileFrame: multi-cycle BAM picks the orientation cycle (modulo)", () => {
+	const c = projCache([frames(2, "a"), frames(2, "b"), frames(2, "c")]);
+	assert.equal(projectileFrame(c, 0, 1000).image, "a0");
+	assert.equal(projectileFrame(c, 1, 1000).image, "b0");
+	assert.equal(projectileFrame(c, 2, 1000).image, "c0");
+	assert.equal(projectileFrame(c, 3, 1000).image, "a0", "modulo wraps");
+	assert.equal(projectileFrame(c, 1, 1000 + ANIM_FRAME_MS).image, "b1");
+});
+
+test("projectileFrame: empty/null cache returns null", () => {
+	assert.equal(projectileFrame(null, 0, 0), null);
+	assert.equal(projectileFrame({ cycles: [] }, 0, 0), null);
+	assert.equal(projectileFrame({ cycles: [[]] }, 0, 0), null);
 });
