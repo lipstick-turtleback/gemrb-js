@@ -3975,6 +3975,14 @@
 			"tests": ["packages/engine/test/boot-spells.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r925 touch spells: six action cores used the one-circle personalDistance overload with two scriptables; upstream resolves to the both-circles overload. Fixed → Cure Light Wounds casts from touch range without a bogus approach (heal + depletion pinned headlessly and in the browser probe, sequenced Cure→Bless). The r924 deferred pathfinder edge was this bug, not a pathfinder defect; the blocked-goal adjustment geometry is upstream-faithful (documented in decisions r925).",
 			"round": 925
+		},
+		{
+			"source": "core/Inventory.cpp:173–212,923–1064 (EquipItem/AddSlotEffects/RemoveSlotEffects) + core/Scriptable/Actor.cpp:5081–5135 (SetMap) + plugins/FXOpcodes/FXOpcodes.cpp:980–1035 (AC op0)",
+			"target": "packages/engine/src/core/Inventory.js + Scriptable/Actor.js + Map.js + plugins/FXOpcodes/handlers.js",
+			"status": "verified",
+			"tests": ["packages/engine/test/boot-equipping.test.js", "scripts/probe-boot-combat.mjs"],
+			"notes": "r926 equipping: svc seams delegated to real methods, Actor.setMap first-area init ported, Map.addActor aligned with upstream, op0 natural-AC branch completed (leather AC 8), addSlotEffects services + idempotency, RemoveSlotEffects ported, spellbook as Actor ctor member (fixes fxDisableSpellcasting on imported creatures), createPartyMember resets charbase eqslot. Two pins updated to the faithful SetMap searchmap sequence. Mock concessions: setMap inventory guard, cacheAllWeaponInfo Owner guard.",
+			"round": 926
 		}
 	]
 }

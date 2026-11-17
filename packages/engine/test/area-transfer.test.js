@@ -113,9 +113,21 @@ test("core transfer preserves actions and identity, adjusts the landing cell and
 	assert.deepEqual(pc.SMPos, new SearchmapPoint(3, 2));
 	assert.deepEqual(pc.Destination, pc.Pos);
 	assert.equal(entry.getAreaStatus(), WMP_ENTRY.VISIBLE | WMP_ENTRY.VISITED);
+	// Faithful sequence since Actor::SetMap was ported (r926): RemoveActor clears
+	// (Map.cpp:2595), SetMap(nullptr) clears the old area again (Actor.cpp:5084),
+	// SetMap(dest) stamps the new area (Actor.cpp:5135), then setPosition's
+	// jump-adjust clear/clear/block and the party centering.
 	assert.deepEqual(
 		events.map(([name]) => name),
-		["source clear", "dest clear", "dest clear", "dest block", "center"],
+		[
+			"source clear",
+			"source clear",
+			"dest block",
+			"dest clear",
+			"dest clear",
+			"dest block",
+			"center",
+		],
 	);
 	pc.setBase(IE.IE_DONOTJUMP, DNJ.FIT);
 	moveBetweenAreasCore(game, pc, "AR2000", new Point(33, 25), -1, true);

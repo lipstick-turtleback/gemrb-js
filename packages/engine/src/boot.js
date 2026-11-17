@@ -44,7 +44,7 @@ import { GameData } from "./core/GameData.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { BitOp, GFFlags } from "./core/globals.js";
-import { Inventory, ieInventoryType } from "./core/Inventory.js";
+import { Inventory, IW_NO_EQUIPPED, ieInventoryType } from "./core/Inventory.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
@@ -1137,8 +1137,8 @@ export async function bootEngine({
 		actor.scriptName = name;
 		// the protagonist dialog (GAM/char-gen supply the real one later)
 		actor.setDialog("PLAYER1");
-		// the spellbook (known + memorized spells); chargen sets the caster slots
-		actor.spellbook = new Spellbook(actorServices);
+		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
+		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
 		finishChargen(actor, gameData, classTables);
 		// starting spells — demo-verified resrefs (the CLAB GA_ cells / priest
@@ -1154,7 +1154,10 @@ export async function bootEngine({
 			b[IE.IE_MAXHITPOINTS] = hp;
 		}
 		// starting kit — demo-verified resrefs (the CLAB starting-items column is
-		// not on the demo disc; documented deviation, same kit as sim/chargen.js)
+		// not on the demo disc; documented deviation, same kit as sim/chargen.js).
+		// charbase's eqslot points at an empty weapon slot; reset to unequipped so
+		// AddSlotItem→EquipItem actually equips (and applies equipping effects).
+		actor.inventory.setEquipped(IW_NO_EQUIPPED, 0);
 		const kit = classId === 1 ? ["SW1H01", "POTN54"] : ["SW1H01", "LEAT01", "POTN54"];
 		for (const ref of kit) {
 			const slot =
@@ -1165,7 +1168,6 @@ export async function bootEngine({
 						: Inventory.getInventorySlot();
 			actor.inventory.addSlotItemRes(ref, slot, 0, 0, 0);
 		}
-		actor.inventory.setEquipped(0, 0);
 		actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		actor.initStatsOnLoad();
 		actor.refreshEffectsNow();

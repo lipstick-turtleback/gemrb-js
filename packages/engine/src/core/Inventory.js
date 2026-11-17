@@ -330,10 +330,10 @@ export class Inventory {
 			storeCountItems: () => 0,
 			displayMsg: () => {},
 			whyCantEquip: () => HCStrings.count, // count == "no objection"
-			equipItem: () => true,
+			equipItem: (slot) => this.equipItem(slot),
 			breakItemSlot: (slot) => this.killSlot(slot),
-			removeSlotEffects: () => {},
-			cacheAllWeaponInfo: () => {},
+			removeSlotEffects: (slot) => this.removeSlotEffects(slot),
+			cacheAllWeaponInfo: () => this.cacheAllWeaponInfo(),
 			roll: (dice, _sides, adj) => (adj | 0) + dice, // FindStealableItem start pick
 			querySlotFlags: () => 0, // slottypes flags; bit 1 = stealable slot
 			querySlot: (slot) => slot, // inventory index → real equip slot
@@ -1124,16 +1124,32 @@ export class Inventory {
 		const ptr = this.#getItemPointer(index);
 		if (!ptr) return; // invalid item equipped
 		const { item: itm } = ptr;
+		// idempotency guard: SetMap's first-area init re-equips slots that were
+		// already equipped at item-add time — drop the slot's old equipping
+		// effects first so they do not stack (RemoveSlotEffects' removal half).
+		this.Owner?.fxqueue?.removeEquippingEffects?.(index);
 		this.ItemExcl |= itm.ItemExcl;
 		const pos = Math.floor(itm.ItemType / 32);
 		const bit = itm.ItemType % 32;
 		if (pos < 8) this.ItemTypes[pos] |= 1 << bit;
 		const gradient = itm.getWieldedGradient?.() ?? 0xffff;
 		if (gradient !== 0xffff) this.Owner?.setBase(IE.IE_COLORS, gradient);
-		// equipping effects — always refresh (eqfx may be null but self-applied block exists)
-		this.Owner?.addEffects?.(itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0));
+		// equipping effects — always refresh (eqfx may be null but self-applied block
+		// exists). Upstream GetEffectBlock binds the core singleton; the port must
+		// pass the inventory's services or the queue cannot resolve opcodes.
+		this.Owner?.addEffects?.(
+			itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0, this.services),
+		);
 		// gui paperdoll animation changes
 		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
+	}
+
+	/** RemoveSlotEffects (Inventory.cpp:203–212) — drop a slot's equipping effects. */
+	removeSlotEffects(index) {
+		if (this.Owner?.fxqueue?.removeEquippingEffects(index)) {
+			this.Owner.refreshEffectsNow();
+			if (this.Owner.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
+		}
 	}
 
 	/** BreakItemSlot (Inventory.cpp:1706–1732) — mechanical port, unverified. */
@@ -1168,6 +1184,7 @@ export class Inventory {
 	/** CacheAllWeaponInfo (Inventory.cpp:1406–1417) — mechanical port, unverified. */
 	cacheAllWeaponInfo() {
 		console.warn("unverified, mechanically translated: Inventory.CacheAllWeaponInfo");
+		if (!this.Owner) return; // port concession: headless mock inventories have no owner
 		this.cacheWeaponInfo(false);
 		if (this.Owner?.isDualWielding?.()) {
 			this.cacheWeaponInfo(true);
@@ -1616,15 +1633,6 @@ export class Inventory {
 			ret = this.getSlotItem(slot);
 		}
 		return { item: ret ?? null, slot };
-	}
-
-	/** RemoveSlotEffects (Inventory.cpp:206–215) — mechanical port, unverified. */
-	removeSlotEffects(index) {
-		console.warn("unverified, mechanically translated: Inventory.RemoveSlotEffects");
-		if (this.Owner?.fxqueue?.removeEquippingEffects?.(index)) {
-			this.Owner.refreshEffects?.();
-			if (this.Owner.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
-		}
 	}
 
 	/** SetEquippedSlot (Inventory.cpp:1311–1375) — mechanical port, unverified. */

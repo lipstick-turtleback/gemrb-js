@@ -323,7 +323,9 @@ test("queue generation stops and detaches actors flagged for cleanup", () => {
 	actor.setMovementState(MovementState.Moving);
 	actor.InternalFlags |= IF.CLEANUP;
 	map.updateScripts(game);
-	assert.deepEqual(trace, ["leave", "clear"]);
+	// RemoveActor clears (Map.cpp:2595) and SetMap(nullptr) clears the old area
+	// again (Actor.cpp:5084) — faithful since the SetMap port (r926).
+	assert.deepEqual(trace, ["leave", "clear", "clear"]);
 	assert.equal(actor.getCurrentArea(), null);
 	assert.equal(actor.inMove(), false);
 	assert.equal(actor.AreaName, "");

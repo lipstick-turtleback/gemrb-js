@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 925) — playable dungeon sandbox: combat, AI, dialog, party, spellcasting (incl. touch)
+## Current status (round 926) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -88,6 +88,9 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
   their CRE weapons (items + combat stats imported: AC/THAC0/APR/saves/resists/profs),
   and attack uncommanded; the AR0602 area script executes the opening dungeon beats.
   Script-less creatures fall back to the interim retaliate-AI.
+- **Equipping** — armor protects (leather AC 8 via the op-0 natural-cap branch), weapon
+  equipping effects apply; AddSlotItem→EquipItem→AddSlotEffects wired, Actor::SetMap
+  first-area init ported; unequip removes slot effects.
 - **Spellcasting** — the Spell action chain casts through projectiles: Magic Missile
   (hostile, damage + memorization depletion) and Bless (party area buff) verified;
   spellbook + rule-derived slots (MXSPLWIZ/MXSPLPRS); host spell bar + click-to-cast.
@@ -119,8 +122,9 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **Equipping + quickslots** — equipping effects now import; wire SetEquippedSlot /
-   quickslots (the action-bar weapon slots) and more spells via the CLAB GA_ learn path.
+1. **Quickslots + more spells** — the action-bar weapon slots (SetEquippedQuickSlot is
+   stamped; host weapon-switch UI), more spells via the CLAB GA_ learn path, item-use
+   actions (potions/scrolls).
 2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
 3. **Render fidelity** — engine animation playback (AnimationFactory over the BAM cache →
    UpdateDrawingState for all actors), depth-sorted entity pass, area animations, fog of war,

@@ -51,6 +51,7 @@ import {
 	LSR_INVALID,
 	LSR_KNOWN,
 	LSR_OK,
+	Spellbook,
 } from "../Spellbook.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -588,6 +589,9 @@ export class Actor extends Movable {
 		// binding is Actor.cpp:269 (fxqueue.SetOwner(this)).
 		this.fxqueue = services.fxqueue ?? services.createFxqueue?.() ?? null;
 		this.fxqueue?.setOwner?.(this);
+		// Spellbook is a by-value member upstream (Actor.h:479) — every actor has
+		// one (creatures cast innates; equipping effects may query it).
+		this.spellbook = services.spellbook ?? new Spellbook(services);
 		// post_change_functions (Actor.cpp:1525–1526) is a static table upstream —
 		// the ported PCFs are always wired, not opt-in.
 		this.registerDefaultPCFs();
@@ -2061,6 +2065,47 @@ export class Actor extends Movable {
 		}
 		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
 		return ret >= saveDC;
+	}
+
+	/**
+	 * SetMap (Actor.cpp:5081–5135) — area attachment + the first-area equipping
+	 * init. CRE import delays equipping effects until the actor has an area
+	 * (CREImporter.cpp:1106 "the equipping effects are delayed until the actor
+	 * gets an area"); this is where armor/shield/etc. slots and the equipped
+	 * weapon apply their equipping feature blocks.
+	 */
+	setMap(map) {
+		const effinit = !this.getCurrentArea();
+		if (this.area && this.blocksSearchMap()) this.area.clearSearchMapFor?.(this);
+		super.setMap(map);
+		if (!map) {
+			this.InternalFlags &= ~IF.CLEANUP;
+			return;
+		}
+		this.InternalFlags &= ~IF.PST_WMAPPING;
+		// (the inventory guard is a port concession — headless mock actors have none)
+		if (effinit && this.inventory) {
+			if (this.InternalFlags & IF.GOTAREA) return;
+			this.InternalFlags |= IF.GOTAREA;
+			// ApplyFeats/ApplyExtraSettings are IWD2-only (this.third) — skipped on BG2.
+			const slotCount = this.inventory.getSlotCount();
+			for (let slot = 0; slot < slotCount; slot++) {
+				const slottype = this.services.querySlotEffects?.(slot) ?? 0;
+				switch (slottype) {
+					case 0: // SLOT_EFFECT_NONE
+					case 2: // FIST
+					case 4: // MELEE
+					case 5: // MISSILE
+						break;
+					default:
+						this.inventory.equipItem(slot);
+						break;
+				}
+			}
+			this.inventory.equipItem(this.inventory.getEquippedSlot());
+			this.setEquippedQuickSlot(this.inventory.getEquipped(), this.inventory.getEquippedHeader());
+		}
+		if (this.blocksSearchMap()) map.blockSearchMapFor?.(this);
 	}
 
 	/**

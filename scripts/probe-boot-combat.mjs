@@ -63,6 +63,7 @@ const bootState = await page.evaluate(() => {
 		pcs: eng.game.pcs.length,
 		actors: map?.actors.length ?? 0,
 		fighterWeapon: eng.game.pcs[0]?.weaponInfo?.[0]?.extHeader?.AttackType ?? null,
+		fighterAC: eng.game.pcs[0]?.AC?.GetTotal?.() ?? null,
 		status: document.getElementById("status").textContent,
 	};
 });
@@ -70,6 +71,8 @@ console.log("boot:", JSON.stringify(bootState));
 if (bootState.pcs !== 3) fail(`expected 3 PCs in game.pcs, got ${bootState.pcs}`);
 if (!bootState.area) fail("no current area");
 if (bootState.fighterWeapon !== 1) fail("fighter has no melee weapon header");
+if (bootState.fighterAC !== 8)
+	fail(`fighter leather armor should give AC 8, got ${bootState.fighterAC}`);
 
 // Isolate the hit-chain phase: detach the AR0602 intro script (it PlayDeads the
 // party — authentic, but chaos for a deterministic click test) and clear any intro

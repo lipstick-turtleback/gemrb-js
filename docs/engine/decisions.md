@@ -819,3 +819,55 @@ Pinned: boot-spells.test.js adds the Cure pin (heal + depletion + caster stays
 put); the browser probe spells phase now wounds the fighter, casts Cure from
 touch range, then Bless (sequenced — a second commandActor would clobber the
 first cast's action). Totals: unit 3156/3247/0 (3247/3247 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 926: equipping — armor protects, the SetMap init lands
+
+**Leather armor now gives AC 8.** The equipping chain was ported but unwired at
+three seams; this round connects them and ports the missing AC branch. Pinned on
+the real demo disc (boot-equipping.test.js, 3 pins) + the browser probe boot phase
+(fighter AC 8).
+
+The chain (upstream): AddSlotItem → EquipItem (Inventory.cpp:923–1064) →
+AddSlotEffects (:173–200) → Item::GetEffectBlock(usage=-1) → Actor::AddEffects;
+and on first area entry, Actor::SetMap (Actor.cpp:5081–5135) re-equips the
+non-weapon effect slots + the equipped weapon + SetEquippedQuickSlot. CRE import
+delays equipping effects until the actor has an area (CREImporter.cpp:1106).
+
+Fixes/wiring:
+
+- **Inventory svc seams were stubs**: `equipItem: () => true`,
+  `removeSlotEffects: () => {}`, `cacheAllWeaponInfo: () => {}` — AddSlotItem
+  called the stub, so EquipItem never ran for kit items. Defaults now delegate
+  to the real methods; **RemoveSlotEffects** ported (Inventory.cpp:203–212:
+  RemoveEquippingEffects + RefreshEffects).
+- **Actor.setMap ported** (Actor.cpp:5081–5135): effinit on first area (IF_GOTAREA
+  guard), clear old area's searchmap, equip armor/shield/etc. slots (skip
+  NONE/FIST/MELEE/MISSILE), EquipItem(GetEquippedSlot()), SetEquippedQuickSlot,
+  block the new area. **Map.addActor aligned with upstream** (Map.cpp:1741–1751:
+  SetMap + MarkVisited only — SetMap owns the stamping; the old addActor block
+  was a stand-in for the missing SetMap). Two existing pins updated to the
+  faithful searchmap call sequence (SetMap's own clear/block: Actor.cpp:5084/5135).
+- **addSlotEffects passes services to Item.getEffectBlock** — same service-loss
+  class as r924's projectile child queues (upstream binds the core singleton;
+  the port's empty services made applyEffect abort at getOpcodeDesc). Plus an
+  idempotency guard (removeEquippingEffects(index) first) since SetMap re-equips
+  slots already equipped at item-add time; tombstones sweep via the per-tick
+  EffectQueue::Cleanup (Map.updateScripts).
+- **op 0 AC handler completed** (fx_ac_vs_damage_type_modifier,
+  FXOpcodes.cpp:980–1035): the p2=0 generic branch (AC.HandleFxBonus) and the
+  **p2=16 natural-cap branch** were stubbed — leather's main effect (op0 p1=8
+  p2=16, WHILE_EQUIPPED) did nothing. Now: non-permanent sets
+  DeflectionBonus(p1 − GetNatural()) when GetTotal() > p1 (10 → 8); permanent
+  caps GetNatural(); the IsVariable shield/two-handed deflection guard ported.
+- **createPartyMember resets charbase's eqslot** (points at an empty weapon slot)
+  to IW_NO_EQUIPPED before the kit, so AddSlotItem→EquipItem actually equips and
+  applies effects; the manual setEquipped(0,0) is gone.
+- **Spellbook is now an Actor ctor member** (Actor.h:479 by-value upstream):
+  imported creatures had none, so an equipping fx_disable_spellcasting on an
+  area creature crashed at book.isIWDSpellBook once SetMap started applying
+  creature equipping effects. Also removed a duplicate RemoveSlotEffects port
+  (the older copy called refreshEffects() instead of the no-arg overload).
+
+Port concessions for headless mocks (documented in code): setMap guards on
+`this.inventory` (mock actors have none), cacheAllWeaponInfo guards on Owner,
+map searchmap calls use optional chaining. Totals: unit 3156/3250/0 (3250/3250 with GRB_TEST_DATA).

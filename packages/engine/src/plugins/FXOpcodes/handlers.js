@@ -232,11 +232,36 @@ const AC_TYPE_BITS = [
 	[8, IE.IE_ACSLASHINGMOD],
 ];
 function fxAcVsDamageTypePerType(_owner, target, fx, _ctx) {
-	// The generic (0) and natural-cap (16) branches need the ArmorClass object
-	// (Actor AC slice); this handler covers the per-type modifier bits only.
-	if (fx.Parameter2 === 0 || fx.Parameter2 === 16) return FX_RESULT.PERMANENT;
+	// fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:980–1035)
+	if (fx.IsVariable) {
+		// has a second weapon or shield — cannot deflect arrows
+		const shield = target.inventory?.getShieldSlot?.() ?? 0;
+		if (shield > 0 && !target.inventory.isSlotEmpty(shield)) return FX_RESULT.APPLIED;
+		// has a two-handed weapon equipped
+		const wslot = Inventory.getWeaponSlot();
+		if (wslot > 0) {
+			const item = target.inventory?.getSlotItem?.(wslot);
+			if (item && item.Flags & IE_INV_ITEM.TWOHANDED) return FX_RESULT.APPLIED;
+		}
+	}
+	const type = fx.Parameter2;
+	if (type === 0) {
+		// generic bonus
+		target.AC.HandleFxBonus(fx.Parameter1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+		return FX_RESULT.PERMANENT;
+	}
+	if (type === 16) {
+		// natural AC — armor sets the natural cap (leather 8, plate 3, ...)
+		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+			if (target.AC.GetNatural() > (fx.Parameter1 | 0)) target.AC.SetNatural(fx.Parameter1);
+		} else if (target.AC.GetTotal() > (fx.Parameter1 | 0)) {
+			// fine-grained: reuse the deflection bonus (iwd2 has its own version)
+			target.AC.SetDeflectionBonus((fx.Parameter1 | 0) - target.AC.GetNatural());
+		}
+		return FX_RESULT.INSERT;
+	}
 	for (const [bit, stat] of AC_TYPE_BITS) {
-		if (fx.Parameter2 & bit) {
+		if (type & bit) {
 			// HandleBonus ReverseToHit (BG2) → subtract p1
 			const mod = -fx.Parameter1;
 			if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT)

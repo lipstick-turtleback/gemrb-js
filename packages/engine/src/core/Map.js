@@ -773,12 +773,10 @@ export class AreaMap extends Scriptable {
 		actor.AreaName = this.getScriptName();
 		if (!this.actors.includes(actor)) this.actors.push(actor);
 		if (init) {
+			// SetMap owns the searchmap stamping (Actor.cpp:5135) and the
+			// first-area equipping init; setSpeed re-derives the movement rate.
 			actor.setMap(this);
-			// Actor::SetMap stamps after attachment (Actor.cpp:5135).
-			if (this.tileProps) {
-				actor.setSpeed(false);
-				if (actor.blocksSearchMap()) this.blockSearchMapFor(actor);
-			}
+			if (this.tileProps) actor.setSpeed(false);
 			this.services.markVisited?.(actor, this);
 		}
 	}
