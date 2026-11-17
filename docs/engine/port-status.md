@@ -119,7 +119,7 @@ Assess the unassessed files first to tighten the realistic estimate.
 
 ## Curated behavioral ledger (entries)
 
-138 source→target mappings: 120 ported, 11 in-progress, 7 verified. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+139 source→target mappings: 120 ported, 11 in-progress, 8 verified. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 ### Hygiene warnings
 
@@ -189,19 +189,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count    | Share |
 | -------------------------------------- | -------- | ----- |
-| unchecked (transcribed, never checked) | 885      | 81.2% |
+| unchecked (transcribed, never checked) | 884      | 81.2% |
 | reviewed (code-review proven faithful) | 95       | 8.7%  |
 | verified (headless unit test pins it)  | 110      | 10.1% |
-| **total**                              | **1090** | 100%  |
+| **total**                              | **1089** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~89.7% LOC; the "Remaining
    (realistic)" line above is the ~10.3% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 1090 bulk-translated methods all have bodies, but "has a body" ≠
+2. **Verification:** the 1089 bulk-translated methods all have bodies, but "has a body" ≠
    "works". Only **205 (18.8%) are proven** (95 code-review,
-   110 test-pinned); **885 (81.2%) are unverified** and may carry bugs.
+   110 test-pinned); **884 (81.2%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -215,7 +215,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/CharAnimations.js              | 38        | 0        | 0        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
 | core/Projectile.js                  | 26        | 0        | 0        |
-| core/Inventory.js                   | 18        | 0        | 0        |
+| core/Inventory.js                   | 17        | 0        | 0        |
 | core/GameData.js                    | 16        | 0        | 0        |
 | core/Game.js                        | 14        | 0        | 0        |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |

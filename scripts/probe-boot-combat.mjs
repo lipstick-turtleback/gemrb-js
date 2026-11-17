@@ -379,6 +379,37 @@ if (!(spellState.fighterHP > spellSetup.fighterHp0))
 if (spellState.mageUsable !== 1) fail("Magic Missile did not deplete a memorization");
 if (spellState.clericUsable !== 0) fail("Cure + Bless did not deplete both priest memorizations");
 
+// Item use: wound the fighter and drink a Potion of Healing via the item bar.
+const itemSetup = await page.evaluate(() => {
+	const eng = window.__grbBoot;
+	const fighter = eng.game.pcs[0];
+	fighter.damage(15, 0, null, 0, 0, 0, 0);
+	return {
+		hp0: fighter.getStat(0),
+		buttons: document.querySelectorAll("#itembar button").length,
+	};
+});
+if (itemSetup.buttons < 1) fail("item bar shows no potion for the fighter");
+await page.evaluate(() => document.querySelector("#itembar button")?.click());
+let itemState = null;
+for (let i = 0; i < 20; i++) {
+	await sleep(300);
+	itemState = await page.evaluate(() => {
+		const eng = window.__grbBoot;
+		const fighter = eng.game.pcs[0];
+		return {
+			hp: fighter.getStat(0),
+			potions: fighter.inventory.Slots.filter(
+				(s) => s?.ItemResRef === "POTN08" && s.Usages?.[0] > 0,
+			).length,
+		};
+	});
+	if (itemState.hp > itemSetup.hp0 && itemState.potions === 0) break;
+}
+console.log("item:", JSON.stringify(itemState), "hp0:", itemSetup.hp0);
+if (!(itemState.hp > itemSetup.hp0)) fail("potion did not heal the fighter");
+if (itemState.potions !== 0) fail("potion charge was not consumed");
+
 // Authored creature AI: a fresh scripted mephit must target/attack the party with
 // NO click — any party member counts (NearestEnemyOf picks freely).
 const ai = await page.evaluate(async () => {

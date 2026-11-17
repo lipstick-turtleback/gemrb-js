@@ -13,6 +13,7 @@
 import { strtosigned } from "../globals.js";
 import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { Point, Region } from "../Region.js";
+import { defineStringUnion } from "./ActionParams.js";
 import {
 	ACF_MISSING_OBJECT,
 	AF_DIRECT,
@@ -225,7 +226,7 @@ export class ParseText {
 		const metadata = action ? this.actionFlags[id] : this.triggerFlags[id];
 		const mergeFlag = action ? AF_MERGESTRINGS : TF_MERGESTRINGS;
 		let merge = Boolean(metadata & mergeFlag);
-		let record = {
+		let record = defineStringUnion({
 			int0Parameter: 0,
 			int1Parameter: 0,
 			int2Parameter: 0,
@@ -235,7 +236,7 @@ export class ParseText {
 			...(action
 				? { actionID: id, flags: 0, objects: [null, null, null] }
 				: { triggerID: id, flags: negate, objectParameter: null }),
-		};
+		});
 		let objectIndex = id === 1 ? 0 : 1;
 		if (action && metadata & AF_DIRECT) {
 			const target = newObject();

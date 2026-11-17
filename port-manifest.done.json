@@ -618,7 +618,7 @@
 			"target": "packages/engine/src/core/GameScript/ParseText.js",
 			"tests": ["packages/engine/test/parse-text.test.js"],
 			"round": 344,
-			"notes": "Structural GenerateAction/GenerateTrigger and direct action compiler, including merged strings, dialogue IDS layouts and ActionOverride. Synthetic and BG2 dialogue coverage.",
+			"notes": "Structural GenerateAction/GenerateTrigger and direct action compiler, including merged strings, dialogue IDS layouts and ActionOverride. Synthetic and BG2 dialogue coverage. r927 (verified): the string0/variable0/resref0 parameter union (GameScript.h:196) ported via ActionParams.js accessor aliases on ParseText/ParseBCS records — text-compiled UseItem/Spell actions now satisfy resref0-reading handlers.",
 			"portPercent": 100
 		},
 		"core/GameScript/Targets.cpp": {
@@ -3983,6 +3983,14 @@
 			"tests": ["packages/engine/test/boot-equipping.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r926 equipping: svc seams delegated to real methods, Actor.setMap first-area init ported, Map.addActor aligned with upstream, op0 natural-AC branch completed (leather AC 8), addSlotEffects services + idempotency, RemoveSlotEffects ported, spellbook as Actor ctor member (fixes fxDisableSpellcasting on imported creatures), createPartyMember resets charbase eqslot. Two pins updated to the faithful SetMap searchmap sequence. Mock concessions: setMap inventory guard, cacheAllWeaponInfo Owner guard.",
 			"round": 926
+		},
+		{
+			"source": "core/GameScript/GameScript.h:155–163,196–204 (parameter union) + core/Scriptable/Actor.cpp:9957–9970 (ChargeItem) + core/GameScript/Actions.cpp:6820 (UseItem)",
+			"target": "packages/engine/src/core/GameScript/ActionParams.js + ParseText.js + ParseBCS.js + Scriptable/Actor.js + boot.js (kit) + apps/game (item bar)",
+			"status": "verified",
+			"tests": ["packages/engine/test/boot-items.test.js", "scripts/probe-boot-combat.mjs"],
+			"notes": "r927 item use: string/resref union accessors, ChargeItem CHG constant fix (BREAK fall-through), CHG_DAY guards, kit potion POTN54→POTN08 (POTN54 has no headers on demo) with default charges (-1). Host item bar drinks via UseItem(ref,Myself). Potion heal + consumption pinned headlessly and in the browser probe.",
+			"round": 927
 		}
 	]
 }

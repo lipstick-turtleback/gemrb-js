@@ -30,7 +30,7 @@ import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { IE_ITEM, ITEM_AT } from "../Item.js";
+import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE } from "../ie_types.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
@@ -3510,14 +3510,16 @@ export class Actor extends Movable {
 			}
 		}
 		const chg = itemObj.useCharge?.(creItem.Usages, header, expend) ?? 0;
+		// ChargeItem (Actor.cpp:9957–9970): CHG_BREAK=1 sounds then removes the
+		// item (upstream falls through to CHG_NOSOUND=2); CHG_DAY=3 keeps it.
 		switch (chg) {
-			case 1: // CHG_DAY
+			case CHG.DAY:
 				break;
-			case 2: // CHG_BREAK (both)
+			case CHG.BREAK:
 				if (!silent) this.services.playDefaultSound?.(this.services.dsItemGone);
 				this.inventory.breakItemSlot?.(slot);
 				break;
-			case 3: // CHG_NOSOUND (remove item)
+			case CHG.NOSOUND: // remove item
 				this.inventory.breakItemSlot?.(slot);
 				break;
 			default: // don't do anything
@@ -8190,8 +8192,8 @@ export class Actor extends Movable {
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
 			return false;
 		}
-		// item is depleted for today
-		if (itm.useCharge?.(item.Usages, header, false) === 1 /* CHG_DAY */) return false;
+		// item is depleted for today (CHG_DAY=3, Item.h:98)
+		if (itm.useCharge?.(item.Usages, header, false) === CHG.DAY) return false;
 		const pro = itm.getProjectile?.(
 			this,
 			header,
@@ -8288,8 +8290,8 @@ export class Actor extends Movable {
 			this.AuraCooldown = this.services.attackRoundSize ?? 6;
 			return false;
 		}
-		// item is depleted for today
-		if (itm.useCharge?.(item.Usages, header, false) === 1 /* CHG_DAY */) return false;
+		// item is depleted for today (CHG_DAY=3, Item.h:98)
+		if (itm.useCharge?.(item.Usages, header, false) === CHG.DAY) return false;
 		const pro = itm.getProjectile?.(
 			this,
 			header,

@@ -76,6 +76,7 @@ import {
 import { SPL_FLAGS } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
+import { defineStringUnion } from "./ActionParams.js";
 import {
 	canSee,
 	createItemCore,
@@ -7060,11 +7061,10 @@ export const actionLinksBatch = [
 			}
 			if (count === 1) {
 				// grant the default table item to the Sender in regular games
-				lookupActionHandler("createitem")?.(
-					sender,
-					{ ...action, resref0Parameter: tab.queryDefault() },
-					runtime,
-				);
+				// (keep the string/resref union intact on the cloned record)
+				const granted = defineStringUnion({ ...action });
+				granted.resref0Parameter = tab.queryDefault();
+				lookupActionHandler("createitem")?.(sender, granted, runtime);
 			}
 		},
 		0,

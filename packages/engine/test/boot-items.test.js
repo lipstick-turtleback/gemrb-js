@@ -1,0 +1,81 @@
+// Boot item-use pins (docs/engine/boot-plan.md "item-use actions"): the ported
+// UseItem chain (action → Actor.useItem → projectile → effects → ChargeItem) on
+// the real demo disc, plus the string/resref parameter union (GameScript.h:196).
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { composeAreaView } from "@grb/core";
+import { bootEngine } from "../src/boot.js";
+import { CHG } from "../src/core/Item.js";
+
+const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const ENABLED = process.env.GRB_TEST_DATA === "1";
+const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+
+async function bootItemArena() {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	let clock = 0;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => clock,
+	});
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
+	eng.cache.setSearchmap("AR0602", area.searchmap);
+	await eng.cache.prefetchArea("AR0602");
+	const map = eng.game.getMap("AR0602", true);
+	map.actors.length = 0;
+	map.Scripts.fill(null);
+	const pump = (ticks) => {
+		for (let t = 0; t < ticks; t++) {
+			clock += 66;
+			eng.game.updateScripts();
+			eng.timer.update();
+		}
+	};
+	return { eng, map, pump };
+}
+
+test("action string/resref parameters are one union field (GameScript.h:196)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng } = await bootItemArena();
+	const action = eng.textCompiler.generateAction('UseItem("POTN08",Myself)');
+	assert.equal(action.string0Parameter, "potn08");
+	assert.equal(action.resref0Parameter, "potn08", "resref0 aliases string0 (upstream union)");
+	action.resref0Parameter = "POTN09";
+	assert.equal(action.string0Parameter, "POTN09", "writes through the alias");
+});
+
+test("Potion of Healing: UseItem heals and the charge breaks the item (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pump } = await bootItemArena();
+	const fighter = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		name: "FIGHTER",
+		abilities: { str: 18, con: 16 },
+	});
+	fighter.setPos({ x: 3666, y: 2878 }, true);
+	map.addActor(fighter, true);
+	eng.game.joinParty(fighter);
+	const invSlot = fighter.inventory.Slots.findIndex((s) => s?.ItemResRef === "POTN08");
+	assert.ok(invSlot >= 0, "kit carries a Potion of Healing");
+	assert.equal(fighter.inventory.Slots[invSlot].Usages[0], 1, "default charge (-1 → item default)");
+	// the charge law: 1-charge potion → CHG_BREAK on expend
+	const itm = eng.gameData.getItem("POTN08", true);
+	assert.equal(itm.getExtHeader(0).ChargeDepletion, CHG.BREAK);
+	assert.equal(itm.useCharge([1], 0, true), CHG.BREAK);
+	// wound and drink
+	fighter.damage(20, 0, null, 0, 0, 0, 0);
+	const hp0 = fighter.getStat(0);
+	assert.ok(hp0 < fighter.getStat(1), "fighter wounded");
+	fighter.commandActor(eng.textCompiler.generateActionDirect('UseItem("POTN08",Myself)', fighter));
+	pump(100);
+	assert.ok(fighter.getStat(0) > hp0, "potion healed");
+	assert.equal(fighter.inventory.Slots[invSlot], null, "CHG_BREAK consumed the potion");
+});

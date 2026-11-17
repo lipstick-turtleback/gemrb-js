@@ -282,6 +282,40 @@ async function boot(filesystem, label) {
 		}
 	};
 
+	// --- Item bar (interim GUI for the ported UseItem action) ---
+	// Usable potions of the selected PC; clicking drinks one (self-target).
+	const itembarEl = document.getElementById("itembar");
+	let itembarSig = "";
+	const refreshItembar = () => {
+		const pc = [...selected].find((a) => a.InParty && eng.game.pcs.includes(a)) ?? eng.game.pcs[0];
+		const potions = [];
+		if (pc?.inventory) {
+			for (const slot of pc.inventory.Slots) {
+				if (slot?.ItemResRef?.toUpperCase().startsWith("POTN") && slot.Usages?.[0] > 0) {
+					potions.push(slot.ItemResRef.toUpperCase());
+				}
+			}
+		}
+		const sig = `${pc?.getGlobalID() ?? 0}:${potions.join(",")}`;
+		if (sig === itembarSig) return;
+		itembarSig = sig;
+		itembarEl.replaceChildren();
+		for (const ref of [...new Set(potions)]) {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.textContent = `Drink ${ref}`;
+			const it = eng.gameData.getItem(ref, true);
+			if (it)
+				eng.prefetchString(it.ItemName).then((name) => (btn.textContent = name || `Drink ${ref}`));
+			btn.addEventListener("click", () => {
+				const action = eng.textCompiler.generateActionDirect(`UseItem("${ref}",Myself)`, pc);
+				if (action) pc.commandActor(action);
+				itembarSig = ""; // force refresh (the charge is spent)
+			});
+			itembarEl.append(btn);
+		}
+	};
+
 	const params = new URLSearchParams(location.search);
 	// Starting area comes from startare.2da (Game.cpp:425 LoadTable("startare")), not a
 	// hardcoded ref; ?area= overrides it for debugging. BG2 demo START_AREA is AR0602.
@@ -893,6 +927,7 @@ async function boot(filesystem, label) {
 		// HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955).
 		eng.updateDialogBehaviour();
 		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
+		refreshItembar(); // likewise for usable potions
 		// The render pass drives the animation state machine (Map.cpp:1051
 		// UpdateDrawingState): the dying stance sequences DIE → TWITCH so
 		// CheckOnDeath finalizes STATE_DEAD. Interim: driven for the dead only.

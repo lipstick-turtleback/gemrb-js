@@ -13,6 +13,7 @@
 import { strtounsigned } from "../globals.js";
 import { IE_VARIABLE_SIZE } from "../ie_types.js";
 import { Point, Region } from "../Region.js";
+import { defineStringUnion } from "./ActionParams.js";
 import {
 	ACF_MISSING_OBJECT,
 	ACF_PRECOMPILED,
@@ -241,7 +242,7 @@ export class ParseBCS {
 		stream.readLine(); // closing TR is consumed without validation
 		if (triggerID >= MAX_TRIGGERS) return null;
 		const missing = this.triggerFlags[triggerID] & TF_HAS_OBJECT && !objectParameter;
-		return {
+		return defineStringUnion({
 			triggerID,
 			int0Parameter,
 			flags: flags | TF_PRECOMPILED | (missing ? TF_MISSING_OBJECT : 0),
@@ -251,7 +252,7 @@ export class ParseBCS {
 			string0Parameter,
 			string1Parameter,
 			objectParameter,
-		};
+		});
 	}
 
 	/** ReadCondition (ParseBCS.cpp:142–175). */
@@ -323,17 +324,19 @@ export class ParseBCS {
 			if (actionID >= MAX_ACTIONS) this.log("error", "Invalid script action ID!");
 			const scriptLevel = actionID < MAX_ACTIONS && this.actionFlags[id] & AF_SCRIPTLEVEL;
 			const missing = this.actionFlags[id] & AF_HAS_OBJECT && !objects[0] && !objects[1];
-			actions.push({
-				actionID: id,
-				objects,
-				int0Parameter: scriptLevel ? -1 : int0Parameter,
-				pointParameter,
-				int1Parameter,
-				int2Parameter,
-				string0Parameter,
-				string1Parameter,
-				flags: ACF_PRECOMPILED | (missing ? ACF_MISSING_OBJECT : 0),
-			});
+			actions.push(
+				defineStringUnion({
+					actionID: id,
+					objects,
+					int0Parameter: scriptLevel ? -1 : int0Parameter,
+					pointParameter,
+					int1Parameter,
+					int2Parameter,
+					string0Parameter,
+					string1Parameter,
+					flags: ACF_PRECOMPILED | (missing ? ACF_MISSING_OBJECT : 0),
+				}),
+			);
 
 			const next = stream.readLine();
 			if (next === null || next.startsWith("RE")) break;

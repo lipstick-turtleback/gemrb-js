@@ -871,3 +871,36 @@ Fixes/wiring:
 Port concessions for headless mocks (documented in code): setMap guards on
 `this.inventory` (mock actors have none), cacheAllWeaponInfo guards on Owner,
 map searchmap calls use optional chaining. Totals: unit 3156/3250/0 (3250/3250 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 927: item use — potions drink, the string/resref union lands
+
+**The party can drink potions.** UseItem → Actor.useItem → item projectile →
+payload effects → ChargeItem, on the real demo disc: the fighter's Potion of
+Healing (POTN08) heals and the spent charge breaks the item. Pinned
+(boot-items.test.js, 2 pins) + a browser probe item phase (click the item bar).
+
+Three port bugs fixed along the way:
+
+- **The string/resref parameter union** (GameScript.h:155–163,196–204): upstream
+  Action/Trigger store string0Parameter / variable0Parameter / resref0Parameter
+  in a UNION — one field, three names. The port made them separate properties,
+  so text-compiled actions (which fill string0Parameter, ParseText.cpp:251) never
+  satisfied handlers reading resref0Parameter (UseItem, Spell, ...). New
+  core/GameScript/ActionParams.js installs accessor aliases on every action /
+  trigger record at creation (ParseText + ParseBCS); writes through any name
+  land in the same field, exactly as upstream.
+- **ChargeItem's switch had scrambled case numbers** (Actor.cpp:9957–9970):
+  CHG_BREAK=1 / CHG_NOSOUND=2 / CHG_DAY=3 (Item.h:95–98); the port treated 1 as
+  CHG_DAY and 2 as CHG_BREAK, so spent potions were never removed. Now uses the
+  CHG constants with the upstream BREAK→NOSOUND fall-through. The two
+  `useCharge(...) === 1 /* CHG_DAY */` guards in useItem/useItemPoint were wrong
+  the same way (CHG_DAY is 3) — fixed.
+- **The kit potion was unusable**: POTN54 has zero ability headers on the demo
+  disc; swapped to POTN08 (Potion of Healing, op17 heal). Kit charges now pass
+  -1 for potions so createItemCore uses the item's default charge (1) instead
+  of 0 (a 0-charge potion is inert, Item.cpp UseCharge).
+
+Host: an item bar (right of the spell bar) lists the selected PC's usable
+potions with TLK names; clicking commands UseItem("<ref>",Myself) — the interim
+GUI for the quick-item slots. Totals: unit 3156/3252/0 (3252/3252 with
+GRB_TEST_DATA).

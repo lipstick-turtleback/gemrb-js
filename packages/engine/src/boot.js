@@ -484,7 +484,7 @@ export async function bootEngine({
 	// the PC template (CharGen.py:20 CreatePlayer("charbase")) — THAC0 20 / saves 20
 	await cache.prefetchCreature("CHARBASE");
 	// the starting kit (demo-verified resrefs; createPartyMember equips them)
-	await Promise.all(["SW1H01", "LEAT01", "POTN54"].map((r) => cache.prefetchItem(r)));
+	await Promise.all(["SW1H01", "LEAT01", "POTN08"].map((r) => cache.prefetchItem(r)));
 	// the demo party's starting spells (mage offense/defense, cleric party/heal)
 	await Promise.all(
 		["SPWI112", "SPWI114", "SPPR101", "SPPR103"].map((r) => cache.prefetchSpell(r)),
@@ -1158,7 +1158,7 @@ export async function bootEngine({
 		// charbase's eqslot points at an empty weapon slot; reset to unequipped so
 		// AddSlotItem→EquipItem actually equips (and applies equipping effects).
 		actor.inventory.setEquipped(IW_NO_EQUIPPED, 0);
-		const kit = classId === 1 ? ["SW1H01", "POTN54"] : ["SW1H01", "LEAT01", "POTN54"];
+		const kit = classId === 1 ? ["SW1H01", "POTN08"] : ["SW1H01", "LEAT01", "POTN08"];
 		for (const ref of kit) {
 			const slot =
 				ref === "SW1H01"
@@ -1166,7 +1166,10 @@ export async function bootEngine({
 					: ref === "LEAT01"
 						? Inventory.getArmorSlot()
 						: Inventory.getInventorySlot();
-			actor.inventory.addSlotItemRes(ref, slot, 0, 0, 0);
+			// -1 charges → the item's default (potions need their 1 charge;
+			// weapons/armor carry 0). POTN54 (the old kit potion) has no ability
+			// headers on the demo disc — POTN08 is the usable Potion of Healing.
+			actor.inventory.addSlotItemRes(ref, slot, ref.startsWith("POTN") ? -1 : 0, 0, 0);
 		}
 		actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		actor.initStatsOnLoad();
