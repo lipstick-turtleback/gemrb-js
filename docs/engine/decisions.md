@@ -1843,3 +1843,31 @@ mod trio (0=damage, 2=luck, 3=save). Sound/feedback fields cached for the deferr
 audio layer. Actor.svc() now reads CFGCache; boot.loadCampaignTemplate calls
 updateActorConfig with game/gameData/applySpell + a Difficulty-Level dictionary
 bridge. Pinned by actor-config.test.js (5 tests). Gate 2201/2201.
+
+## 2026-11-17 — verified parity: demo "newgame" cutscene targets absent CSJon
+
+The runtime error `[Script] Failed to find CutSceneID target!` is **GemRB parity, not
+a bug**. AR0602's area script calls StartCutScene("newgame"); EvaluateAllBlocks
+(GameScript.cpp:1936–1992) resolves the first action's objects[1] as the cutscene
+runner — `CSJon` (Irenicus). The demo AR0602 ships 31 actors (CSThief1 ×6, Rielev,
+Ulene, Cania, Elyme, DuegarClanChief, Malaaq, Jaheira, Minsc, Imoen) but **no CSJon**
+(demo has only helljon.CRE/helljon2.cre). getScriptableFromObject (Matching.cpp:348–391,
+ported line-by-line) finds nothing and both GemRB (GameScript.cpp:1970) and the engine
+log the identical ERROR. On a full install CSJon is present and the cutscene plays.
+No code change warranted — suppressing it would deviate from GemRB.
+
+## 2026-11-17 — BCS dual port reconciled (ParseBCS is the single parser)
+
+GemRB has one BCS parser (core/GameScript/ParseBCS.cpp). The engine had two: the
+faithful `ParseBCS.js` (runtime, used by GameScript/ScriptTables) and the sim-era
+`BCS.js`/`parseBcs` (boot dependency scan + tests). Reconciled:
+
+- **boot dependency scan** now uses `ParseBCS.readScript` (actionID/string0Parameter
+  instead of parseBcs id/str0). Browser travel probe PASS — prefetch identical.
+- **BCS.js retired from the engine** → `test/helpers/ParseBcsReference.js`, a
+  test-only differential oracle preserving the parse-bcs.test real-disc cross-check
+  (ParseBCS vs the independent decoder on 300+ scripts). Not part of the engine surface.
+- `bcs.test.js` migrated to ParseBCS (faithful 7-field object layout: the "special 17"
+  is objectFilters[0], OR flag is trigger.flags&16); redundant `bcs-real-disc.test.js`
+  removed (parse-bcs.test:267 covers every demo script). Barrel BCS.js exports removed.
+  Gate 2199/2199.

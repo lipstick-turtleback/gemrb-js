@@ -7,13 +7,16 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Phase 2 (core-mirror-gemrb): the compiled-BCS decoder moved from @grb/core
+// TEST-ONLY differential reference (sim-era parseBcs). The engine's single BCS parser
+// is the faithful ParseBCS.js; this retired decoder is kept solely to cross-check
+// ParseBCS on the real demo corpus (parse-bcs.test). Not part of the engine surface.
+// Original note: the compiled-BCS decoder moved from @grb/core
 // formats/bcs.js into the engine GameScript module (GemRB has no BCS plugin; BCS
 // loading lives in GameScript::CacheScript + ParseBCS.cpp). This is the boot
 // prefetch dependency-scanning parser; the structural streaming reader is
 // core/GameScript/ParseBCS.js. BinaryFormatError imported from core transitionally.
 
-import { BinaryFormatError } from "./../errors.js";
+import { BinaryFormatError } from "../../src/core/errors.js";
 
 // Compiled IE script (.bcs, GemRB type 0x03ef) — the engine never parses
 // .bs text; everything the shipped game runs is this compiled form.

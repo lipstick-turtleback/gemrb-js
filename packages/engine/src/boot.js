@@ -30,7 +30,7 @@ import { DialogHandler } from "./core/DialogHandler.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
-import { parseBcs } from "./core/GameScript/BCS.js";
+import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { BitOp, GFFlags } from "./core/globals.js";
@@ -255,15 +255,19 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 				// BCS resource operands before the area starts (GameScript.cpp:1816–1849,
 				// Actions.cpp:757–760,851–855). Dynamic references remain a host seam.
 				const visited = new Set();
+				// Faithful ParseBCS reader for the dependency scan (GemRB has one BCS parser).
+				const bcsScanParser = new ParseBCS({ log: () => {} });
 				const prepareScript = async (scriptRef) => {
 					const scriptKey = upper(scriptRef);
 					if (!scriptKey || scriptKey === "NONE" || visited.has(scriptKey)) return;
 					visited.add(scriptKey);
 					const scriptBytes = await prefetchBcs(scriptKey);
 					if (!scriptBytes) return;
-					let blocks;
+					let responseBlocks;
 					try {
-						({ blocks } = parseBcs({ name: scriptKey, bytes: scriptBytes }));
+						responseBlocks =
+							bcsScanParser.readScript(new MemoryStream(scriptKey, scriptBytes))?.responseBlocks ??
+							[];
 					} catch (err) {
 						logger.warning(
 							"Boot",
@@ -274,19 +278,23 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 						return;
 					}
 					const dependencies = [];
-					for (const block of blocks)
-						for (const response of block.responses)
+					for (const block of responseBlocks)
+						for (const response of block.responseSet?.responses ?? [])
 							for (const action of response.actions) {
-								const symbol = ids.get("ACTION")?.symbolOf(action.id)?.split("(")[0]?.toLowerCase();
-								if (!action.str0) continue;
+								const symbol = ids
+									.get("ACTION")
+									?.symbolOf(action.actionID)
+									?.split("(")[0]
+									?.toLowerCase();
+								if (!action.string0Parameter) continue;
 								if (symbol === "startcutscene" || symbol === "startcutsceneex")
-									dependencies.push(prepareScript(action.str0));
+									dependencies.push(prepareScript(action.string0Parameter));
 								else if (
 									symbol?.startsWith("createcreature") &&
 									!symbol.includes("copy") &&
 									!symbol.includes("location")
 								)
-									dependencies.push(prefetchCreature(action.str0));
+									dependencies.push(prefetchCreature(action.string0Parameter));
 							}
 					await Promise.all(dependencies);
 				};
