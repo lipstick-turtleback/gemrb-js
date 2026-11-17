@@ -557,15 +557,6 @@
 			"target": "packages/core/src/formats/wed.js",
 			"portPercent": 100
 		},
-		"plugins/WMPImporter/WMPImporter.cpp": {
-			"loc": 399,
-			"functions": 11,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/wmp.js",
-			"portPercent": 100
-		},
 		"plugins/WMPImporter/WMPImporter.h": {
 			"loc": 53,
 			"functions": 0,

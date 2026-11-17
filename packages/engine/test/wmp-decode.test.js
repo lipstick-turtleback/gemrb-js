@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseWmp, WMP_V1 } from "@grb/core";
+import { parseWmp, WMP_V1 } from "../src/plugins/WMPImporter/WMPImporter.js";
 
 function writeAscii(dv, o, text, len) {
 	for (let i = 0; i < len; i++) dv.setUint8(o + i, i < text.length ? text.charCodeAt(i) : 0);

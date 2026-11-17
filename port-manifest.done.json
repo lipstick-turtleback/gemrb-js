@@ -4013,6 +4013,17 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
+		"plugins/WMPImporter/WMPImporter.cpp": {
+			"loc": 399,
+			"functions": 11,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/WMPImporter/WMPImporter.js",
+			"tests": ["packages/engine/test/wmp-decode.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces @grb/core formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js.",
+			"portPercent": 100
+		},
 		"plugins/ZLibManager/ZLibManager.cpp": {
 			"loc": 133,
 			"functions": 2,

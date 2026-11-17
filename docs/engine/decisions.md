@@ -1615,3 +1615,15 @@ migrated to `engine/test/ini-decode.test.js`. INI has **zero active engine
 consumers** (the `IniSpawn` wiring comes later), making this the cleanest fold yet
 — no re-pointing beyond the test. The empty-section quirk (`INIImporter.cpp:24–40`)
 and case-insensitive section lookup are preserved. Gate green (2203/2203 demo).
+
+### WMP folded + converted (seventh fold, location + DataStream)
+
+`parseWmp` + `WMP_V1` moved into `engine/plugins/WMPImporter/WMPImporter.js` on the
+faithful `MemoryStream`/`DataStream`, mirroring `WMPImporter.cpp`
+Open/GetWorldMap/GetAreaEntry/GetAreaLink. `core/formats/wmp.js` deleted + barrel
+export removed; `wmp.test` migrated. ResRefs NUL-trimmed case-preserved; the
+32-byte script/entry names NUL-truncated (`readText(n).replace(/\0.*$/,"")`
+semantics via a windows-1252 `readFixed` helper); the 128-byte garbage tails
+skipped. Like INI, WMP has **zero active engine consumers** — `WMP_ENTRY`/
+`WMPDirection` already live in engine `WorldMap.js`, and the `getWorldMap` boot
+seam wires `parseWmp` later. Gate green (2203/2203 demo).
