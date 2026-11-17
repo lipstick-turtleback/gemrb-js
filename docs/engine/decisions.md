@@ -1604,3 +1604,14 @@ layout pins, the SPL layout pins, and the `format-crossref` NearInfinity/IESDP
 offset pins all pass. The gameplay-critical decodes (CRE/EFF/ITM/SPL) now mirror
 GemRB's single-file importers in **both location and DataStream transport**; the
 invented `BinaryReader`/`DataView` decode paths are gone from the cluster.
+
+### INI folded (sixth location fold — cleanest leaf)
+
+`KeyValueGroup`/`IniFile`/`parseIni` moved verbatim into
+`engine/plugins/INIImporter/INIImporter.js`, mirroring `INIImporter.cpp`'s
+location. INI is a text format (GemRB `ReadLine` loop), so the parser keeps its
+text-in shape. `core/formats/ini.js` deleted + barrel export removed; `ini.test`
+migrated to `engine/test/ini-decode.test.js`. INI has **zero active engine
+consumers** (the `IniSpawn` wiring comes later), making this the cleanest fold yet
+— no re-pointing beyond the test. The empty-section quirk (`INIImporter.cpp:24–40`)
+and case-insensitive section lookup are preserved. Gate green (2203/2203 demo).

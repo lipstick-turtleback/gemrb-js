@@ -5,7 +5,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { parseIni } from "../src/formats/ini.js";
+import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 test("parses sections and key/value pairs (INIImporter.cpp:6–52)", () => {
 	const ini = parseIni(

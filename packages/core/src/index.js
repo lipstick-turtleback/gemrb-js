@@ -65,7 +65,6 @@ export {
 } from "./formats/encr.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
 export { parseGam, parseGamControlStatus, parseGamNpcRoster, serializeGam } from "./formats/gam.js";
-export { IniFile, KeyValueGroup, parseIni } from "./formats/ini.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
 export { Mos, parseMos } from "./formats/mos.js";
 export { GamePalette, parsePal } from "./formats/pal.js";
