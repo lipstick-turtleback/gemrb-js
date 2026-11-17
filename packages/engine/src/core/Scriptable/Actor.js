@@ -3932,7 +3932,6 @@ export class Actor extends Movable {
 
 	/** CreateDerivedStats (Actor.cpp:10586–10647) — mechanical port, unverified (level-derived stats + HoF). */
 	createDerivedStats() {
-		console.warn("unverified, mechanically translated: Actor.CreateDerivedStats");
 		this.resetMC();
 		if (this.third) this.createDerivedStatsIWD2();
 		else this.createDerivedStatsBG();
@@ -3982,7 +3981,6 @@ export class Actor extends Movable {
 
 	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — mechanical port, unverified (BG turn/backstab/monk/lay). */
 	createDerivedStatsBG() {
-		console.warn("unverified, mechanically translated: Actor.CreateDerivedStatsBG");
 		let turnundeadlevel = 0;
 		const classid = this.BaseStats[IE.IE_CLASS];
 		const defaultAC = this.services.gameData?.getMiscRule?.("DEFAULT_AC") ?? 10;
@@ -5502,7 +5500,6 @@ export class Actor extends Movable {
 
 	/** InitStatsOnLoad (Actor.cpp:6177–6211) — mechanical port, unverified (load-time stat/stance setup). */
 	initStatsOnLoad() {
-		console.warn("unverified, mechanically translated: Actor.InitStatsOnLoad");
 		const animID = this.BaseStats[IE.IE_ANIMATION_ID];
 		// this is required so the actor has animation already
 		this.setAnimationID(animID);
@@ -5819,7 +5816,6 @@ export class Actor extends Movable {
 
 	/** PerformAttack (Actor.cpp:7353–7550) — mechanical port, unverified (attack round/initiative/crit roll). */
 	performAttack(gameTime) {
-		console.warn("unverified, mechanically translated: Actor.PerformAttack");
 		const attackRollDiceSides =
 			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;
 		// don't let imprisoned or otherwise missing actors continue their attack

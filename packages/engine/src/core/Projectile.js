@@ -1283,7 +1283,6 @@ export class Projectile {
 
 	/** CreateIteration (Projectile.cpp:176–195) — mechanical port, unverified (magic missile / call lightning). */
 	createIteration() {
-		console.warn("unverified, mechanically translated: Projectile.CreateIteration");
 		const pro = this.services.getProjectileByIndex?.(this.type - 1);
 		if (!pro || !(pro.ExtFlags & PEF.ITERATION)) return;
 		pro.setEffectsCopy(this.effects, this.Pos);
@@ -1569,7 +1568,6 @@ export class Projectile {
 
 	/** GetTarget (Projectile.cpp:340–380) — mechanical port, unverified. */
 	getTarget() {
-		console.warn("unverified, mechanically translated: Projectile.GetTarget");
 		let target;
 		if (this.Target) {
 			target = this.area?.getActorByGlobalID?.(this.Target);
@@ -1602,7 +1600,6 @@ export class Projectile {
 
 	/** ProcessEffects (Projectile.cpp:495–516) — mechanical port, unverified. */
 	processEffects(projQueue, owner, target, apply) {
-		console.warn("unverified, mechanically translated: Projectile.ProcessEffects");
 		const selfQueue = new EffectQueue(this.services); // core singleton equivalent
 		projQueue.setOwner(owner);
 		selfQueue.setOwner(owner);
@@ -1700,7 +1697,6 @@ export class Projectile {
 
 	/** SetEffectsCopy (Projectile.cpp:1011–1015) — mechanical port, unverified. */
 	setEffectsCopy(eq, source) {
-		console.warn("unverified, mechanically translated: Projectile.SetEffectsCopy");
 		this.effects = eq;
 		this.effects.modifyAllEffectSources?.(source);
 	}

@@ -4490,6 +4490,20 @@
 			],
 			"notes": "r937 verification continued: runtime warnings 23→10. Equip cluster (SetEquippedQuickSlot/ReinitQuickSlots/SetupQuickSlot/EquipBestWeapon/UpdateShieldAnimation) + state cluster (ResetMC/ResetState/SetupFist) + ShouldStopAttack/ProcessKillXP/InitActors/TryUsingMagicDevice/WeaponDamageBonus reviewed+de-warned, ~14 pins. No divergences. Remaining 10: PerformAttack/EquipItem/derived-stat cluster/projectile functions.",
 			"round": 937
+		},
+		{
+			"source": "verification sweep vs gemrb-master (Projectile/EffectQueue/Actor derived-stats/PerformAttack/Inventory.EquipItem) — decisions r937",
+			"target": "packages/engine/src/core/Projectile.js + EffectQueue.js + Scriptable/Actor.js + Inventory.js (de-warn reviewed ports)",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/projectile-cluster.test.js",
+				"packages/engine/test/derived-stats.test.js",
+				"packages/engine/test/combat-equip-giants.test.js",
+				"scripts/capture-warnings.mjs",
+				"scripts/probe-boot-combat.mjs"
+			],
+			"notes": "r937 completion: runtime warnings 10→0. Projectile cluster (GetTarget/ProcessEffects/SetEffectsCopy/CreateIteration/AddWeaponEffects) + derived-stat cluster (InitStatsOnLoad/CreateDerivedStats/CreateDerivedStatsBG) + giants PerformAttack/EquipItem reviewed+de-warned, ~11 pins. capture-warnings.mjs reports 0 unique warnings on boot+gameplay path. 315 source markers remain for rare/unexercised paths.",
+			"round": 937
 		}
 	]
 }

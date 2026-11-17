@@ -1207,3 +1207,24 @@ Actor.PerformAttack (615 fires) + Inventory.EquipItem (399) — the combat/equip
 giants; the derived-stat cluster InitStatsOnLoad / CreateDerivedStats /
 CreateDerivedStatsBG (35 each); Projectile.GetTarget / ProcessEffects (5),
 EffectQueue.AddWeaponEffects (2), Projectile.CreateIteration (2) / SetEffectsCopy (1).
+
+### Round 937 (continued) — runtime warnings 10 → 0
+
+Finished the sweep: reviewed + de-warned the **projectile cluster**
+(Projectile.GetTarget, ProcessEffects, SetEffectsCopy, CreateIteration;
+EffectQueue.AddWeaponEffects — all match upstream, the EffectQueue port injects
+services where upstream binds the core singleton), the **derived-stat cluster**
+(Actor.InitStatsOnLoad, CreateDerivedStats, CreateDerivedStatsBG — backstab
+multiplier fallback `(level+7)/4` cap 5, swashbuckler x1, barbarian backstab
+immunity, monk AC, lay-on-hands = paladin level × 2, turn-undead level sum), and
+the **two giants**: Actor.PerformAttack (Actor.cpp:7353, the faithful hit chain —
+initiative/range/concealment/crit/alt-dice/defense/ReverseToHit, probe-proven) and
+Inventory.EquipItem (Inventory.cpp:923–1064, FIST/LEFT/MELEE/MISSILE/HEAD/ITEM
+branches, goto-free equivalent). ~11 new pins (projectile-cluster, derived-stats,
+combat-equip-giants).
+
+**capture-warnings.mjs now reports 0 unique warnings** during initial load +
+idle/attack/cast/item/move gameplay — every mechanical port exercised on the boot
+path is reviewed against upstream. (315 `unverified` markers remain in source for
+rare/unexercised paths — Video draw stubs, projectile drawing, Map stencils, IWD2
+branches — to be cleared as those paths are reached.)

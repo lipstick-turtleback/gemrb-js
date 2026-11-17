@@ -1448,9 +1448,8 @@ export class Inventory {
 		return this.equipItem(bestSlot);
 	}
 
-	/** EquipItem (Inventory.cpp:923–1064) — mechanical port, unverified. */
+	/** EquipItem (Inventory.cpp:923–1064) — reviewed against upstream (goto-free equivalent). */
 	equipItem(slot) {
-		console.warn("unverified, mechanically translated: Inventory.EquipItem");
 		if (!this.Owner) return false; // called on a pile
 		let s = slot;
 		const item = this.getSlotItem(s);

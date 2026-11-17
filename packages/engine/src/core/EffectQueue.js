@@ -1612,7 +1612,6 @@ export class EffectQueue {
 
 	/** AddWeaponEffects (EffectQueue.cpp:2020–2040) — mechanical port, unverified. */
 	addWeaponEffects(fxqueue, fxRef, param2) {
-		console.warn("unverified, mechanically translated: EffectQueue.AddWeaponEffects");
 		const opcode = this.svc().resolveEffect(fxRef);
 		if (opcode < 0) return;
 		const p = new Point(-1, -1);
