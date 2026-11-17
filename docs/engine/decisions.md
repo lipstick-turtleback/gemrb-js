@@ -2097,3 +2097,15 @@ MainLogger is the host adapter injected via the engine logger param (normalized
 threshold for sane console diagnostics); Logging.js/Logger.js is the engine-internal
 faithful GemRB logging (logMsg msg.level >= LL, Logging.cpp:80). They share LogLevel;
 MainLogger is the host seam, not a second engine logging law. Gate 2203/2203.
+
+## 2026-11-17 — BinaryReader fully retired (all 15 plugins on faithful DataStream)
+
+Completed the BinaryReader retirement: GAM (explicit bounds checks throwing
+BinaryFormatError on out-of-range to preserve test expectations; chained seek/skip
+refactors; entity .pos reverted in writer) and ACM (BitReader .remaining→(size-Pos),
+readU8→readByte). Fixed DataStream.readRTrimString to decode windows-1252 (IE
+StringFromCString law) instead of latin1. Deleted BinaryReader.js + the redundant
+reader.test.js (streams.test.js comprehensively covers the faithful MemoryStream/
+DataStream transport) + the barrel export. No engine code uses BinaryReader; the
+invented reader abstraction is gone — all resource decoding rides GemRB's DataStream.
+Browser travel probe PASS. Gate 2195/2195.

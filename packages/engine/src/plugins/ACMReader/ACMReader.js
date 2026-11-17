@@ -11,7 +11,21 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -31,8 +45,8 @@ class BitReader {
 		while (this.available < bits) {
 			// GemRB reads zero past the last byte (unpacker.cpp:62–87).
 			// Allow the final padding byte used by the BG2 demo streams.
-			if (!this.reader.remaining && this.tailPadding) this.tailPadding = false;
-			else this.buffer |= this.reader.readU8() << this.available;
+			if (!(this.reader.size - this.reader.Pos) && this.tailPadding) this.tailPadding = false;
+			else this.buffer |= this.reader.readByte() << this.available;
 			this.available += 8;
 		}
 		const value = this.buffer & ((1 << bits) - 1);
@@ -150,16 +164,16 @@ function synthesize(block, bands, rows, history) {
  * @param {{ name?: string, bytes: Uint8Array }} resource
  */
 export function decodeAcm({ name = "ACM", bytes }) {
-	const reader = new BinaryReader(bytes, name);
-	if (reader.readText(4) === "WAVC") reader.seek(WAVC_HEADER_SIZE);
-	else reader.seek(0);
-	if (reader.readU32() !== ACM_SIGNATURE) {
+	const reader = new MemoryStream(name, bytes);
+	if (__readText(reader, 4) === "WAVC") reader.seek(WAVC_HEADER_SIZE, GEM_STREAM_START);
+	else reader.seek(0, GEM_STREAM_START);
+	if (reader.readDword() !== ACM_SIGNATURE) {
 		throw new BinaryFormatError("Invalid ACM signature", { file: name });
 	}
-	const sampleCount = reader.readU32();
-	const channels = reader.readU16();
-	const sampleRate = reader.readU16();
-	const geometry = reader.readU16();
+	const sampleCount = reader.readDword();
+	const channels = reader.readWord();
+	const sampleRate = reader.readWord();
+	const geometry = reader.readWord();
 	const levels = geometry & 15;
 	const rows = geometry >>> 4;
 	const bands = 1 << levels;
@@ -171,7 +185,7 @@ export function decodeAcm({ name = "ACM", bytes }) {
 		!sampleRate ||
 		!channels ||
 		sampleCount % channels ||
-		blockCount * (20 + 5 * bands) > (reader.remaining + 1) * 8
+		blockCount * (20 + 5 * bands) > (reader.size - reader.Pos + 1) * 8
 	) {
 		throw new BinaryFormatError("Invalid ACM stream geometry", { file: name });
 	}
