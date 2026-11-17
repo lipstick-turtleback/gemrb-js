@@ -5686,7 +5686,6 @@ export class Actor extends Movable {
 
 	/** InvalidSpellTarget (Actor.cpp:11256–11278) — mechanical port, unverified (both overloads merged). */
 	invalidSpellTarget(spellnum, caster, range) {
-		console.warn("unverified, mechanically translated: Actor.InvalidSpellTarget");
 		// no-arg overload: dead/sanctuary
 		if (spellnum === undefined) {
 			if (this.getSafeStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return true;
@@ -6974,7 +6973,6 @@ export class Actor extends Movable {
 
 	/** SeeAnyOne (Actor.cpp:11067–11095) — mechanical port, unverified (enemy visibility). */
 	seeAnyOne(enemy, seenby) {
-		console.warn("unverified, mechanically translated: Actor.SeeAnyOne");
 		if (!this.area) return false;
 		let flag = (seenby ? 0 : GA.NO_HIDDEN) | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
 		if (enemy) {
@@ -7655,7 +7653,6 @@ export class Actor extends Movable {
 
 	/** TouchAttack (Actor.cpp:11853–11897) — mechanical port, unverified (touch attack roll vs defense). */
 	touchAttack(pro) {
-		console.warn("unverified, mechanically translated: Actor.TouchAttack");
 		if (!(pro.ExtFlags & this.services.pefTouch)) return false;
 		const caster = this.services.game?.getActorByGlobalID?.(pro.getCaster?.());
 		if (!caster) return false;
