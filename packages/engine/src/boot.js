@@ -538,6 +538,7 @@ export function createGameDataServices(cache, opts = {}) {
 /** Tables the boot path reads before anything else (best-effort; missing ones cache null). */
 export const BOOT_TABLES = [
 	"strings",
+	"randcolr",
 	"mastarea",
 	"startare",
 	"start",

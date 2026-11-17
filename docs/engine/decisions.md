@@ -2109,3 +2109,13 @@ reader.test.js (streams.test.js comprehensively covers the faithful MemoryStream
 DataStream transport) + the barrel export. No engine code uses BinaryReader; the
 invented reader abstraction is gone — all resource decoding rides GemRB's DataStream.
 Browser travel probe PASS. Gate 2195/2195.
+
+## 2026-11-17 — SetupColor / randcolr.2da random-color remap (CREImporter.cpp:761–799)
+
+Implemented the RANDCOLR.2DA color transformation: CRE color bytes that are random
+indices (randcolr.2da row 0, cols 1..N = 201..253) remap to a random gradient from that
+column; unknown indices fall back to the first column (browns). Cached like the upstream
+static randcolors map. The remapped byte is replicated (t |= t<<8 | t<<16) into the
+IE_COLORS dword as upstream; IE_COLORCOUNT (hair slot) preserved across the copy.
+Added randcolr to BOOT_TABLES (the loadTable seam reads the prefetch cache). Verified:
+CSTHIEF1 raw [226,242,241,201,228,226,200] → gradients [27,64,65,13,21,30]. Gate 2195/2195.

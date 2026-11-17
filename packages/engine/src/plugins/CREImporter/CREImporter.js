@@ -16,6 +16,7 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
+import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
@@ -25,6 +26,39 @@ import { IE } from "../../includes/ie_stats.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 
 /** GetActor (CREImporter.cpp) — core base stats + identity from a parsed CRE. */
+
+// SetupColor (CREImporter.cpp:761–799): random color indices (randcolr.2da row 0,
+// cols 1..N) remap to a random gradient from that column; unknown indices fall back
+// to the first column (browns). Cached like the upstream static randcolors map.
+let randColorsCache = null;
+function getRandColors(gameData) {
+	if (randColorsCache !== null) return randColorsCache;
+	const t = gameData?.loadTable?.("randcolr", true);
+	if (!t || t.getRowCount() <= 1 || t.getColumnCount() === 0) {
+		randColorsCache = false;
+		return false;
+	}
+	const cols = t.getColumnCount();
+	const rows = t.getRowCount();
+	const map = new Map();
+	for (let c = cols - 1; c !== 0; c--) {
+		const index = t.queryFieldSigned(0, c);
+		const grads = [];
+		for (let r = 1; r < rows; r++) grads.push(t.queryFieldUnsigned(r, c));
+		map.set(index, grads);
+	}
+	randColorsCache = map;
+	return map;
+}
+function setupColor(stat, gameData) {
+	const map = getRandColors(gameData);
+	if (!map || map.size === 0) return stat;
+	const firstIndex = Math.min(...map.keys());
+	if (stat < firstIndex) return stat;
+	const grads = map.get(stat) ?? map.get(firstIndex);
+	return grads[RAND(0, grads.length - 1)];
+}
+
 export function importCreature(parsed, services = {}) {
 	if (!parsed) return null;
 	const actor = new Actor(services);
@@ -61,7 +95,12 @@ export function importCreature(parsed, services = {}) {
 	// palette (CharAnimations SetupPaperdollColours). IE_COLORCOUNT shares the hair
 	// slot (IE_COLORS+6) and is preserved across the copy, as upstream.
 	const colorCount = base[IE.IE_COLORCOUNT];
-	for (let i = 0; i < 7; i++) base[IE.IE_COLORS + i] = parsed.colors?.[i] ?? 0;
+	for (let i = 0; i < 7; i++) {
+		let t = setupColor(parsed.colors?.[i] ?? 0, services.gameData);
+		t |= t << 8;
+		t |= t << 16;
+		base[IE.IE_COLORS + i] = t;
+	}
 	base[IE.IE_COLORCOUNT] = colorCount;
 
 	// Combat stats (GetActorBG, CREImporter.cpp:1286–1335). The effective-AC word
