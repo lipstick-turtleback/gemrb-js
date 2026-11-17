@@ -924,7 +924,7 @@ async function boot(filesystem, label) {
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/floor move/hostile attack/friendly talk · shift-click/box-drag multi-select · wheel zoom / right-drag pan`,
+		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk · wheel zoom / right-drag pan`,
 	);
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
