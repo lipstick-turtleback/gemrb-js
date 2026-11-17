@@ -24,12 +24,10 @@ their ledger disposition.
 
 ## Partial
 
-54 files.
+52 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ------ |
-| [core/CharAnimations.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.cpp)                     | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)           | —                                                                          | port | partial | 55%    |
-| [core/CharAnimations.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.h)                         | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)           | —                                                                          | port | partial | 70%    |
 | [core/EffectQueue.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.cpp)                           | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | 95%    |
 | [core/EffectQueue.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.h)                               | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | 87%    |
 | [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                           | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                 | —                                                                          | port | partial | 62%    |
@@ -85,7 +83,7 @@ their ledger disposition.
 
 ## Complete
 
-253 files.
+255 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                           | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -103,6 +101,8 @@ their ledger disposition.
 | [core/Cache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Cache.h)                                                     | [Cache.js](../../packages/engine/src/core/Cache.js)                                  | —                                                                          | port   | verified | 100%   |
 | [core/Calendar.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Calendar.cpp)                                           | [Calendar.js](../../packages/engine/src/core/Calendar.js)                            | —                                                                          | port   | verified | 100%   |
 | [core/Calendar.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Calendar.h)                                               | [Calendar.js](../../packages/engine/src/core/Calendar.js)                            | —                                                                          | port   | verified | 100%   |
+| [core/CharAnimations.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.cpp)                               | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)                | —                                                                          | port   | verified | 100%   |
+| [core/CharAnimations.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.h)                                   | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)                | —                                                                          | port   | verified | 100%   |
 | [core/Compressor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Compressor.h)                                           | [Compressor.js](../../packages/engine/src/core/Compressor.js)                        | —                                                                          | port   | verified | 100%   |
 | [core/Core.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Core.cpp)                                                   | [Core.js](../../packages/engine/src/core/Core.js)                                    | —                                                                          | port   | verified | 100%   |
 | [core/Debug.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Debug.cpp)                                                 | [Debug.js](../../packages/engine/src/core/Debug.js)                                  | —                                                                          | port   | verified | 100%   |
