@@ -690,3 +690,11 @@ CanUseShieldSlot (two-handed/not-offhand → TwohandedUsed, ranged → NoRangedO
 empty → count) and CanEquipRanged (cursed → fist/false, best ranged damage) match GemRB
 Inventory.cpp:2002–2015/1754–1788. Cleared stale warns; pinned with
 inventory-shield.test.js. Gate 2241/2241.
+
+## 2026-11-18 — equipment part z-order tables (GetZOrder)
+
+GetZOrder relied on unwired services.zOrderMirror16/zOrder8. Added the faithful
+ZORDER_MIRROR16/ZORDER_8/ZORDER_TWOPIECE tables (CharAnimations.cpp:18–47) as module
+constants and switched getZOrder to them (weapon/shield flip behind/in-front of the torso
+per orientation). Cleared the warn; pinned with charanimations-zorder.test.js.
+Gate 2244/2244.

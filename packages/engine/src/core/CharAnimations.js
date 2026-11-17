@@ -254,6 +254,38 @@ export const AnimCode = Object.freeze({
 	TWO_FILES_3C: 22, // iwd (MWDR)
 });
 
+// Equipment part z-order tables (CharAnimations.cpp:18–47). Each row lists the part
+// indices (0=main,1=weapon,2=shield,3=offhand) back-to-front for that orientation.
+const ZORDER_TWOPIECE = [1, 0];
+const ZORDER_MIRROR16 = [
+	[0, 3, 2, 1],
+	[0, 3, 2, 1],
+	[0, 3, 1, 2],
+	[0, 3, 1, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[1, 0, 3, 2],
+	[0, 3, 1, 2],
+	[0, 3, 1, 2],
+	[0, 3, 2, 1],
+];
+const ZORDER_8 = [
+	[0, 3, 2, 1],
+	[0, 3, 1, 2],
+	[1, 0, 3, 2],
+	[1, 2, 0, 3],
+	[1, 2, 0, 3],
+	[2, 0, 3, 1],
+	[2, 0, 3, 1],
+	[2, 0, 3, 1],
+];
+
 // PST animation codes (CharAnimations.h:77–81).
 export const PSTCode = Object.freeze({
 	ANIMATION_1: 56,
@@ -2108,19 +2140,19 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** GetZOrder (CharAnimations.cpp:1389–1404) — mechanical port, unverified. */
+	/** GetZOrder (CharAnimations.cpp:1389–1404) — equipment part draw order per
+	 * orientation (weapon flips behind/in-front of the torso). Pinned by
+	 * charanimations-zorder.test.js. */
 	getZOrder(orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetZOrder");
-		const zOrder_TwoPiece = [1, 0];
 		switch (this.getAnimType()) {
 			case AnimCode.CODE_MIRROR:
-				return this.services.zOrderMirror16?.(orient) ?? null;
+				return ZORDER_MIRROR16[orient];
 			case AnimCode.TWENTYTWO:
-				return this.services.zOrder8?.(Math.floor(orient / 2)) ?? null;
+				return ZORDER_8[Math.floor(orient / 2)];
 			case AnimCode.FOUR_FILES:
 				return null; // FIXME upstream
 			case AnimCode.TWO_PIECE:
-				return zOrder_TwoPiece;
+				return ZORDER_TWOPIECE;
 			default:
 				return null;
 		}
