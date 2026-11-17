@@ -9,8 +9,22 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { clampToOrientation } from "../../core/Orientation.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 /**
  * Apply a new-game GAM template to a fresh Game. GAMImporter.cpp:76–225,
@@ -83,25 +97,39 @@ function checkVersion(version, name) {
 }
 
 function bg2GamReader({ name, bytes }) {
-	const reader = new BinaryReader(bytes, name);
-	checkVersion(reader.readText(8), name);
+	const reader = new MemoryStream(name, bytes);
+	const verBytes = reader.read(8);
+	if (verBytes === StreamError) throw new BinaryFormatError("GAM header truncated", { file: name });
+	checkVersion(new TextDecoder("windows-1252").decode(verBytes), name);
 	return reader;
 }
 
-const point = (r) => ({ x: r.readI16(), y: r.readI16() });
+const point = (r) => ({ x: r.readWordSigned(), y: r.readWordSigned() });
 const writePoint = (w, p) => w.i16(p.x).i16(p.y);
 
 function readTable(reader, offset, count, stride, label, decode) {
 	if (count === 0) return [];
 	if (offset < HEADER_SIZE) {
 		throw new BinaryFormatError(`GAM ${label} starts inside the header`, {
-			file: reader.label,
+			file: reader.filename,
 			offset,
 		});
 	}
-	const table = reader.slice(offset, count * stride);
+	if (offset + count * stride > reader.size) {
+		throw new BinaryFormatError(`GAM ${label} exceeds file size`, {
+			file: reader.filename,
+			offset,
+		});
+	}
+	const table = new MemoryStream(
+		reader.filename,
+		reader.data.subarray(offset, offset + count * stride),
+	);
 	const records = [];
-	for (let i = 0; i < count; i++) records.push(decode(table.seek(i * stride)));
+	for (let i = 0; i < count; i++) {
+		table.seek(i * stride, GEM_STREAM_START);
+		records.push(decode(table));
+	}
 	return records;
 }
 
@@ -110,27 +138,37 @@ function readActors(reader, offset, count) {
 		// GAMImporter.cpp:336–348/454–496. ReadPoint uses signed words
 		// (DataStream.cpp:76–82). Modal has a word-sized underlying type
 		// (Actor.h:50). Keep the remaining PCStats data in its native layout.
-		const selected = table.readU16();
-		const partyOrder = table.readU16();
-		const creOffset = table.readU32();
-		const creSize = table.readU32();
+		const selected = table.readWord();
+		const partyOrder = table.readWord();
+		const creOffset = table.readDword();
+		const creSize = table.readDword();
 		const creResRef = table.readResRef();
-		const orientation = table.readU32();
+		const orientation = table.readDword();
 		const area = table.readResRef();
 		const pos = point(table);
 		const viewPos = point(table);
-		const modalState = table.readU16();
-		const quickData = table.readBytes(ACTOR_NAME_OFFSET - 0x2a);
-		const name = table.readFixed(32);
-		const talkCount = table.readU32();
-		const statistics = table.readBytes(ACTOR_SIZE - ACTOR_STATS_OFFSET);
+		const modalState = table.readWord();
+		const quickData = table.read(ACTOR_NAME_OFFSET - 0x2a);
+		const name = table.readRTrimString(32);
+		const talkCount = table.readDword();
+		const statistics = table.read(ACTOR_SIZE - ACTOR_STATS_OFFSET);
 		if (creOffset && (creOffset < HEADER_SIZE || !creSize)) {
 			throw new BinaryFormatError("Invalid GAM embedded CRE", {
-				file: reader.label,
+				file: reader.filename,
 				offset: creOffset,
 			});
 		}
-		const embeddedCre = creOffset ? reader.seek(creOffset).readBytes(creSize) : null;
+		let embeddedCre = null;
+		if (creOffset) {
+			if (creOffset + creSize > reader.size) {
+				throw new BinaryFormatError("GAM embedded CRE exceeds file size", {
+					file: reader.filename,
+					offset: creOffset,
+				});
+			}
+			reader.seek(creOffset, GEM_STREAM_START);
+			embeddedCre = reader.read(creSize);
+		}
 		return {
 			selected,
 			partyOrder,
@@ -151,13 +189,16 @@ function readActors(reader, offset, count) {
 
 /** Read BG2's persisted game control flags (GAMImporter.cpp:131). */
 export function parseGamControlStatus(source) {
-	return bg2GamReader(source).seek(0x60).readU32();
+	const r = bg2GamReader(source);
+	r.seek(0x60, GEM_STREAM_START);
+	return r.readDword();
 }
 
 /** Read the nonparty roster from a BG2 campaign template (GAMImporter.cpp:191–196). */
 export function parseGamNpcRoster(source) {
-	const reader = bg2GamReader(source).seek(0x30);
-	return readActors(reader, reader.readU32(), reader.readU32()).map(
+	const reader = bg2GamReader(source);
+	reader.seek(0x30, GEM_STREAM_START);
+	return readActors(reader, reader.readDword(), reader.readDword()).map(
 		({ creResRef, orientation, area, pos, talkCount, embeddedCre }) => ({
 			creResRef,
 			orientation,
@@ -177,49 +218,50 @@ export function parseGamNpcRoster(source) {
  */
 export function parseGam(source) {
 	const reader = bg2GamReader(source);
-	const gameTimeSeconds = reader.readU32();
-	const whichFormation = reader.readU16();
-	const formations = Array.from({ length: 5 }, () => reader.readU16());
-	const partyGold = reader.readU32();
-	const npcAreaViewed = reader.readU16();
-	const weatherBits = reader.readU16();
-	const pcOffset = reader.readU32();
-	const pcCount = reader.readU32();
-	reader.skip(8); // unused party inventory offset and count
-	const npcOffset = reader.readU32();
-	const npcCount = reader.readU32();
-	const globalOffset = reader.readU32();
-	const globalCount = reader.readU32();
+	const gameTimeSeconds = reader.readDword();
+	const whichFormation = reader.readWord();
+	const formations = Array.from({ length: 5 }, () => reader.readWord());
+	const partyGold = reader.readDword();
+	const npcAreaViewed = reader.readWord();
+	const weatherBits = reader.readWord();
+	const pcOffset = reader.readDword();
+	const pcCount = reader.readDword();
+	reader.seek(reader.Pos + 8, GEM_STREAM_START); // unused party inventory offset and count
+	const npcOffset = reader.readDword();
+	const npcCount = reader.readDword();
+	const globalOffset = reader.readDword();
+	const globalCount = reader.readDword();
 	const worldMapArea = reader.readResRef();
-	const currentLink = reader.readU32();
-	const journalCount = reader.readU32();
-	const journalOffset = reader.readU32();
-	const reputation = reader.readU32();
+	const currentLink = reader.readDword();
+	const journalCount = reader.readDword();
+	const journalOffset = reader.readDword();
+	const reputation = reader.readDword();
 	const lastMasterArea = reader.readResRef();
-	const controlStatus = reader.readU32();
-	const expansion = reader.readU32();
-	const familiarOffset = reader.readU32();
-	const savedOffset = reader.readU32();
-	const savedCount = reader.readU32();
-	const realTime = reader.readU32();
-	const planeOffset = reader.readU32();
-	const planeCount = reader.readU32();
-	const headerPadding = reader.readBytes(52);
+	const controlStatus = reader.readDword();
+	const expansion = reader.readDword();
+	const familiarOffset = reader.readDword();
+	const savedOffset = reader.readDword();
+	const savedCount = reader.readDword();
+	const realTime = reader.readDword();
+	const planeOffset = reader.readDword();
+	const planeCount = reader.readDword();
+	const headerPadding = reader.read(52);
 	const party = readActors(reader, pcOffset, pcCount);
 	const npcs = readActors(reader, npcOffset, npcCount);
 	const globals = new Map(
 		readTable(reader, globalOffset, globalCount, GLOBAL_SIZE, "global table", (r) => {
-			const name = r.readFixed(32);
-			return /** @type {[string, number]} */ ([name, r.skip(8).readU32()]);
+			const name = r.readRTrimString(32);
+			r.seek(r.Pos + 8, GEM_STREAM_START);
+			return /** @type {[string, number]} */ ([name, r.readDword()]);
 		}),
 	);
 	const journal = readTable(reader, journalOffset, journalCount, JOURNAL_SIZE, "journal", (r) => ({
-		strRef: r.readU32(),
-		gameTime: r.readU32(),
-		chapter: r.readU8(),
-		unknown09: r.readU8(),
-		section: r.readU8(),
-		group: r.readU8(),
+		strRef: r.readDword(),
+		gameTime: r.readDword(),
+		chapter: r.readByte(),
+		unknown09: r.readByte(),
+		section: r.readByte(),
+		group: r.readByte(),
 	}));
 	const [familiar] = readTable(
 		reader,
@@ -227,14 +269,15 @@ export function parseGam(source) {
 		familiarOffset ? 1 : 0,
 		FAMILIAR_SIZE,
 		"familiar table",
-		(r) => ({
-			resRefs: Array.from({ length: FAMILIAR_COUNT }, () => r.readResRef()),
-			padding: r.skip(4).readBytes(FAMILIAR_PADDING_SIZE),
-		}),
+		(r) => {
+			const resRefs = Array.from({ length: FAMILIAR_COUNT }, () => r.readResRef());
+			r.seek(r.Pos + 4, GEM_STREAM_START);
+			return { resRefs, padding: r.read(FAMILIAR_PADDING_SIZE) };
+		},
 	);
 	const readLocation = (r) => ({ area: r.readResRef(), pos: point(r) });
 	return {
-		version: reader.slice(0, 8).readText(8),
+		version: __readText(new MemoryStream(reader.filename, reader.data.subarray(0, 8)), 8),
 		gameTimeSeconds,
 		whichFormation,
 		formations,

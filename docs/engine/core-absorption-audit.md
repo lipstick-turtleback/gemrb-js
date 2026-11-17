@@ -205,6 +205,7 @@ entries; archive superseded plan docs.
 ## Progress update (2026-11-17, BinaryReader retirement 13/15)
 
 Retiring the invented BinaryReader onto the faithful MemoryStream/DataStream:
+
 - **Converted (13):** BMP, PLT, WAV, MOS, TIS, PVRZ, KEY, WED, BAM, TLK, AREFormat,
   SAV, BIF. Mechanical renames (readU32→readDword, readU16→readWord, readI16→
   readWordSigned, readBytes→read, readFixed→readRTrimString, seek(v)→seek(v,

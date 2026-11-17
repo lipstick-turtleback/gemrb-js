@@ -156,11 +156,10 @@ export class DataStream {
 	readRTrimString(len) {
 		const b = this.read(len);
 		if (b === StreamError) return null;
-		let s = "";
-		for (let i = 0; i < b.length; i++) {
-			if (b[i] === 0) break;
-			s += String.fromCharCode(b[i]);
-		}
+		// IE strings are windows-1252 (StringFromCString); NUL-terminate then rtrim.
+		const decoded = new TextDecoder("windows-1252").decode(b);
+		const nul = decoded.indexOf("\0");
+		const s = nul === -1 ? decoded : decoded.slice(0, nul);
 		let end = s.length;
 		while (end > 0 && RTRIM_CHARS.has(s[end - 1])) end--;
 		return s.slice(0, end);
