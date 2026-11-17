@@ -17,7 +17,7 @@ import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
-} from "../data/unhardcoded/index.js";
+} from "../../../engine/src/data/unhardcoded/index.js";
 import { parseChitinKey } from "../formats/key.js";
 import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { DirectorySource } from "./directory-source.js";

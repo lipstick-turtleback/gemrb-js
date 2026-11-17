@@ -14,8 +14,8 @@ import {
 	IE_ANI,
 	parseAvatarTables,
 	stanceAnimRef,
-} from "../src/avatars.js";
-import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
+} from "../../engine/src/core/Avatars.js";
+import { UNHARDCODED_BG2EE } from "../../engine/src/data/unhardcoded/index.js";
 
 const rows = avatarTablesFromUnhardcoded();
 

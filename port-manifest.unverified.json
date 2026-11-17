@@ -66,18 +66,6 @@
 			"notes": "Direct False/True/OR/OnCreation + the stat/state/IDS/time/count/game-state handler families (StatTriggerLinks.js including the Reaction/Happiness/IDS family (r560) the item family NumItems/NumItemsParty/TotalItemCnt/Contains/StoreHasItem/HasItem/ItemIsIdentified/HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real/Acquired/PartyHasItem/Identified/InventoryFull (r561) and the spell/death/surge/damage family BreakingPoint/NumDead/SummoningLimit/HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell/DamageTaken/HPLost (r562) and the BitCheck/Global* variable-combination family (r563, VariableLinks.js) and the HPPercent/CheckSkill/RandomNum/OpenState/IsLocked/Level/NumTimesInteracted families (r564) and the state/actor-status family IsTeamBitOn/InPartySlot/IsAClown/IsGabber/IsActive/InTrap/School/ObjectActionListEmpty/ActionListEmpty/CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (r565) and the location/visibility family PersonalSpaceDistance/AtLocation/NearLocation/Trigger/CreatureHidden/BecameVisible/IsOverMe/InLine/NearSavedLocation (r566) and the party family PartyCount/Alive (+numinparty aliases)/LevelParty/PartyGold/CheckPartyLevel/CheckPartyAverageLevel/EntirePartyOnMap/AnyPCOnMap/InActiveArea/PartyRested/BeenInParty (r567) and the spell-effect counter family HasBounce/HasImmunity/NumMirrorImages/BouncingSpellLevel/NumBouncingSpellLevel/ImmuneToSpellLevel/NumImmuneToSpellLevel/TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (r568) and the marked-spell/object + proficiency + combat family SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject/Proficiency/ExtraProficiency/ActuallyInCombat (r569, + Actor.getProficiency) and the weapon family OutOfAmmo/HaveUsableWeaponEquipped/HasWeaponEquipped (+typo/EE aliases)/IsWeaponRanged/InWeaponRange/ChargeCount/Sequence (r570)) + variable/dialog triggers. r847 +7 AnimState/AreaFlag/Frame/OnScreen/CalendarDay(+GT/LT) triggers in StatTriggerLinks.js (getStance, map.AreaFlags, getAnimation.frame range, viewport.pointInside, calendar.getCalendarDay(gameTime/day_size)). r848 +4 Summoned/Reset (matchTrigger summoned/reset globalID), InMyGroup (IE_SPECIFIC equality), Vacant (ST_AREA getActorCount/getActor, IF.USEEXIT + isInExtendedParty); added ST_AREA to the ScriptableType destructure. r849 +3 IsRotation (getOrientation==int0), ModalState (objectParameter retarget, Modal.State==int0), MovementRate (getBase IE_MOVEMENTRATE, immobile->0, ==int0). r850 +5 IsFacingObject (getOrient), IsExtendedNight (AREA_TYPE.EXTENDED_NIGHT), IsWeather (weatherBits&int0==int1), IsCreatureHiddenInShadows (Modal.Stealth), IsPathCriticalObject (IE_MC_FLAGS&0x2000); added AREA_TYPE/getOrient/Modal imports. r851 +9 verified triggers: IsFacingSavedRotation, OriginalClass, HasDLC, StoryModeOn, IsInGuardianMantle, AreaRestDisabled, FallenPaladin, FallenRanger and IsPlayerNumber (stat-trigger-links.test.js, through IDS dispatch). r852 +8 event predicates and 2 aliases: TargetUnreachable, TrapTriggered, TurnedBy, SpellCast/Priest/Innate/OnMe, SecretDoorDetected, TriggerClick and FailedToOpen (event-triggers.test.js). r853 +15 verified area/name/flag/modal/movement bindings and verified ModalState and MovementRate through IDS dispatch (area-xp-triggers.test.js, stat-trigger-links.test.js). r854 +8 predicates and 5 inventory aliases verified in stat-trigger-links.test.js. r855 +13 verified class-level, unselectable/combat-counter, enemy-visibility and CanTurn predicates (stat-trigger-links.test.js). r856 verified CurrentAmmo against the initialized slot table and inventory (stat-trigger-links.test.js). r857 +18 creature-count, spellbook and help bindings, verified in stat-trigger-links.test.js and event-triggers.test.js. r858 +13 dialogue and LOS bindings through DialogLinks.js and StatTriggerLinks.js (dialog-links.test.js). r859 finish-all-transcription: the trigger dispatch table is now fully covered (every triggernames entry; nexttriggerobject stays inline/NULL). Landed the pending misc batch (InCutSceneMode, CheckAreaDiffLevel, NightmareModeOn/IsHeartOfFuryModeOn, Delay, RandomStatCheck + Bones/Interface::Roll, Unusable, SystemVariable, UsedExit, IsTouchGUI, Assign/Eval TODO stubs, E/GT/LT, CutSceneBroken, WeaponEffectiveVs/WeaponCanDamage TODO stubs, INI, IsForcedRandomEncounterActive, StuffGlobalRandom, calanderday typo trio, reserved no-ops) plus OnIsland (GetPolygon2DA ISLANDxx.2da cache), IsSpellTargetValid (MSO flags) and PCInStore. Owner directive: mechanical-copy-only mode — new handlers are marked unverified, mechanically translated; verification/tests deferred. CENSUS r863: engine-complete. The name-absent residue is false positives — ordinal/GT-LT selectors are generated string keys and ID_*/*_Trigger handlers register under unprefixed keys; the full dispatch was verified complete in r859.",
 			"portPercent": 100
 		},
-		"plugins/2DAImporter/2DAImporter.cpp": {
-			"loc": 200,
-			"functions": 14,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/table-2da.js",
-			"round": 856,
-			"notes": "r856 preserves repeated file rows for indexed queries while keeping the named map contract.",
-			"tests": ["packages/core/test/gemrb-oracle-2da.test.js"],
-			"portPercent": 100
-		},
 		"plugins/2DAImporter/2DAImporter.h": {
 			"loc": 56,
 			"functions": 0,
@@ -570,7 +558,7 @@
 		},
 		{
 			"source": "plugins/TreeLoader2DA/TableMgr.cpp",
-			"target": "packages/core/src/formats/table-2da.js",
+			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"status": "ported",
 			"tests": [
 				"packages/core/test/gemrb-oracle-2da.test.js",
@@ -607,7 +595,7 @@
 		},
 		{
 			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
-			"target": "packages/core/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
+			"target": "packages/engine/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
 			"status": "ported",
 			"tests": ["packages/core/test/unhardcoded.test.js"],
 			"notes": "text tables latin1, binaries {b64} lazy-decoded; .pal skipped; game-shipped overrides win over vendored copy"
@@ -1288,7 +1276,7 @@
 		},
 		{
 			"source": "core/Scriptable/Scriptable.cpp:1425-1493 (CheckWildSurge), :1329 (CastSpell call); core/GameData.cpp:772-789 (GetSurgeSpell/wildmag.2da); core/Spell.cpp:373-384 (ContainsTamingOpcode); core/EffectQueue.cpp:2354 (IsTamingOpcode); core/Scriptable/Actor.cpp:5296 (GetCasterLevel)",
-			"target": "packages/sim/src/spells.js (checkWildSurge + containsTamingOpcode + ensureSurgeTable + TAMING_OPCODES, wired into continueCast) + packages/sim/src/stats.js (STAT.CHAOSSHIELD) + packages/core/src/data/unhardcoded/bg2.js (wildmag.2da vendored)",
+			"target": "packages/sim/src/spells.js (checkWildSurge + containsTamingOpcode + ensureSurgeTable + TAMING_OPCODES, wired into continueCast) + packages/sim/src/stats.js (STAT.CHAOSSHIELD) + packages/engine/src/data/unhardcoded/bg2.js (wildmag.2da vendored)",
 			"status": "ported",
 			"notes": "Round 276: wild-magic surge check core. Roll(1,100,0) gate (roll<=5 && SURGEMOD) || FORCESURGE; SF_HLA|SF_TRIGGER + EFFECT_TAMING skips; check = roll+SURGEMOD+(forcesurge!=7?casterLevel:0); CHAOSSHIELD avert; 0<check<100 → wildmag.2da row-(check-1) replaces the cast spell, missing → abort. HandleHardcodedSurge (:1495) + wildSurgeMods spell-shaping (:705-937) + chaos-shield Parameter1 decrement unported (follow-ups). GetCasterLevel stands in as caster.level. 17 pins.",
 			"tests": ["packages/sim/test/wild-surge.test.js"],
@@ -1320,7 +1308,7 @@
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:6616-6631 (SetModalSpell), :1634-1651 (ReadModalStates/modal.2da); core/Scriptable/Actor.h:292-299 (ModalState struct)",
-			"target": "packages/sim/src/modal.js (setModalSpell + ensureModalStates + makeModalState.lastApplyTime) + packages/core/src/data/unhardcoded/bg2.js (modal.2da vendored)",
+			"target": "packages/sim/src/modal.js (setModalSpell + ensureModalStates + makeModalState.lastApplyTime) + packages/engine/src/data/unhardcoded/bg2.js (modal.2da vendored)",
 			"status": "ported",
 			"notes": "Round 280: modal-spell resolution + the modal.2da table. Explicit spell wins; out-of-range state resets; BattleSong uses actor.bardSong; else the table SPELL. modal.2da parses to game.modalStates (5 rows; ShamanDance reads the '*' default). Per-tick UpdateModalState processing remains the follow-up. 6 new pins (14 total modal).",
 			"tests": ["packages/sim/test/modal.test.js"],

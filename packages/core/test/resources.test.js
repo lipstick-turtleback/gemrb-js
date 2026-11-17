@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import { parse2da } from "../../engine/src/plugins/2DAImporter/2DAImporter.js";
 // IDS decode moved to the engine plugin (core-mirror-gemrb); this resource test
 // still exercises it, so reach across to the engine source (transitional).
 import { parseIds } from "../../engine/src/plugins/IDSImporter/IDSImporter.js";
-import { parse2da } from "../src/formats/table-2da.js";
 import { DirectorySource } from "../src/resources/directory-source.js";
 import { createGameSources } from "../src/resources/game-sources.js";
 import { MemoryFilesystem } from "../src/resources/memory-fs.js";

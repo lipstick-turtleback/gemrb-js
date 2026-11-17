@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-// the vendored GemRB engine table (packages/core/src/data/unhardcoded/shared.js)
-import { UNHARDCODED_SHARED } from "../../core/src/data/unhardcoded/index.js";
+// the vendored GemRB engine table (packages/engine/src/data/unhardcoded/shared.js)
+import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
 import {
 	Actor,
 	buildFxOpcodes,

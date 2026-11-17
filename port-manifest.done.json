@@ -3249,6 +3249,18 @@
 			"purpose": "Windows type definitions — JS numbers + masking conventions",
 			"portPercent": 100
 		},
+		"plugins/2DAImporter/2DAImporter.cpp": {
+			"loc": 200,
+			"functions": 14,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
+			"round": 856,
+			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from @grb/core formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. GemRB oracle 2DA suite green.",
+			"tests": ["packages/core/test/gemrb-oracle-2da.test.js"],
+			"portPercent": 100
+		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
 			"loc": 1469,
 			"functions": 28,

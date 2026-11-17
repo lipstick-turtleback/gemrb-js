@@ -10,17 +10,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
-	avatarTablesFromUnhardcoded,
 	createGameSources,
 	extToType,
 	mainLogger,
-	parse2da,
 	parseAre,
 	parseAreEntities,
 	parseBcs,
-	UNHARDCODED_BG2,
-	UNHARDCODED_SHARED,
 } from "@grb/core";
+import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
 	finishChargen,
@@ -66,8 +63,10 @@ import { Spellbook } from "./core/Spellbook.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
+import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
+import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";

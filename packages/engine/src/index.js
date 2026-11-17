@@ -20,6 +20,15 @@ export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animati
 export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";
 export { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "./core/AreaAnimation.js";
+export {
+	AV_TYPE,
+	avatarStance,
+	avatarTablesFromUnhardcoded,
+	findAvatarRow,
+	parseAvatarTables,
+	SIXTEEN_TO_NINE,
+	stanceAnimRef,
+} from "./core/Avatars.js";
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
 export { Calendar } from "./core/Calendar.js";
@@ -678,6 +687,11 @@ export {
 	WorldMap,
 	WorldMapArray,
 } from "./core/WorldMap.js";
+export {
+	UNHARDCODED_BG2,
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_SHARED,
+} from "./data/unhardcoded/index.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
@@ -688,6 +702,7 @@ export { OV } from "./includes/overlays.js";
 export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
+export { parse2da, queryRow, Table2da } from "./plugins/2DAImporter/2DAImporter.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export { importDialog } from "./plugins/DLGImporter/DLGImporter.js";

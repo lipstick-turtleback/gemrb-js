@@ -1,3 +1,22 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/CharAnimations.cpp (LoadTable/GetAnimResRef avatar-table law)
+// Purpose: Avatar table law — avatars.2da floor lookup, stance + animation selection.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// Phase 2 (core-mirror-gemrb): the avatar-table law moved from @grb/core avatars.js
+// into the engine. This is the table-parsing/stance-selection portion of GemRB's
+// CharAnimations.cpp (LoadTable("avatars") :58, GetAnimResRef :615-641); the
+// animation-class portion lives in core/CharAnimations.js (AvatarStruct/palette).
+// parse2da now comes from the engine 2DAImporter; the vendored unhardcoded tables
+// from engine/data.
+
+import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
+import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
+
 /**
  * Avatar table + animation-file selection — the port of GemRB's
  * `CharAnimations::AvatarTableLoader` and the per-stance suffix laws
@@ -33,9 +52,6 @@
  *
  * @module avatars
  */
-
-import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
-import { parse2da } from "./formats/table-2da.js";
 
 /** Stance codes `IE_ANI_*` (CharAnimations.h:31-49). */
 export const IE_ANI = Object.freeze({

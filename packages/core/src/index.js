@@ -2,26 +2,10 @@
  * GemRB.js engine core public surface.
  */
 
-export {
-	AV_TYPE,
-	avatarStance,
-	avatarTablesFromUnhardcoded,
-	findAvatarRow,
-	IE_ANI,
-	MAX_ANIMS,
-	parseAvatarTables,
-	SIXTEEN_TO_NINE,
-	stanceAnimRef,
-} from "./avatars.js";
 export { decodeBase64, encodeBase64 } from "./binary/base64.js";
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
 export { ByteWriter, writeFixed } from "./binary/writer.js";
-export {
-	UNHARDCODED_BG2,
-	UNHARDCODED_BG2EE,
-	UNHARDCODED_SHARED,
-} from "./data/unhardcoded/index.js";
 export { decodeAcm } from "./formats/acm.js";
 export {
 	AF_CRE_NOT_LOADED,
@@ -81,7 +65,6 @@ export {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "./formats/searchmap.js";
-export { parse2da, queryRow, Table2da } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";
 export { parseVef, VEF_COMPONENT_SIZE, VEF_HEADER_SIZE, VEF_RESOURCE } from "./formats/vef.js";

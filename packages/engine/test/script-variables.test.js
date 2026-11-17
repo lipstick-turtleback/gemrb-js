@@ -220,7 +220,8 @@ test("random timer normalizes reversed endpoints and local timers wrap and consu
 test("the structural runtime applies the BG2 demo's authored AR0602 startup variable write", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { createGameSources, TYPE_BY_EXT, UNHARDCODED_SHARED } = await import("@grb/core");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { UNHARDCODED_SHARED } = await import("@grb/engine");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;

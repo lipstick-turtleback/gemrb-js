@@ -1648,3 +1648,28 @@ DataStream transport conversion follows. Gate green (2203/2203 demo). The
 remaining boot.js core imports (parse2da/parseAre/parseAreEntities/parseBcs/
 createGameSources/extToType/mainLogger/avatarTablesFromUnhardcoded/UNHARDCODED_*)
 are next.
+
+### Group A absorbed: 2DA + avatar law + unhardcoded data (boot.js cleanup)
+
+Continuing the boot.js core-dependency cleanup, moved the coupled
+`parse2da ↔ avatars ↔ UNHARDCODED` unit into the engine together (no layering
+inversion):
+
+- **2DA:** `Table2da`/`parse2da`/`queryRow` → `engine/plugins/2DAImporter`
+  (from `core/formats/table-2da.js`, deleted). GemRB oracle 2DA suite green.
+- **Avatar law:** `core/avatars.js` → `engine/core/Avatars.js` — the
+  avatar-table/stance/animation-selection portion of `CharAnimations.cpp`
+  (`LoadTable` :58, `GetAnimResRef` :615–641). The animation-class portion stays
+  in `engine/core/CharAnimations.js` (`AvatarStruct`/palette); the two are
+  complementary, not merged (both define `MAX_ANIMS`/`IE_ANI`, so the barrel
+  keeps exporting those from `Movable`/`CharAnimations`, not `Avatars`).
+- **Unhardcoded data:** the vendored GemRB tables (`bg2`/`bg2ee`/`shared`) →
+  `engine/data/unhardcoded/` (from `core/data/unhardcoded/`, deleted).
+
+`boot.js` now imports `parse2da`/`avatarTablesFromUnhardcoded`/`UNHARDCODED_*`
+from the engine; `Table.js`, host `sprites.js`/`main.js`, `apps/cli`, and the
+avatars/unhardcoded/oracle-2da/resources tests re-pointed. `core/game-sources.js`
+imports the engine data transitionally (resolved when `createGameSources` moves).
+Engine barrel exports the new symbols. Gate green (2203/2203 demo). boot.js core
+imports now: `createGameSources`, `extToType`, `mainLogger`, `parseAre`,
+`parseAreEntities`, `parseBcs`.

@@ -18,13 +18,12 @@ import {
 	EXT_BY_TYPE,
 	encodePng,
 	extToType,
-	parse2da,
 	parseBam,
 	parseMos,
 	parsePal,
 	parseTis,
 } from "@grb/core";
-import { parseTlk } from "@grb/engine";
+import { parse2da, parseTlk } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 

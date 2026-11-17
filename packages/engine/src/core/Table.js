@@ -14,7 +14,7 @@
 // overloads. Reuse, don't duplicate (roadmap §2).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parse2da, Table2da } from "@grb/core";
+import { parse2da, Table2da } from "../plugins/2DAImporter/2DAImporter.js";
 import { strtosigned, strtounsigned } from "./globals.js";
 
 /** TableMgr::npos (TableMgr.h:30). */

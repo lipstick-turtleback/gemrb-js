@@ -16,7 +16,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { parse2da, queryRow } from "../src/formats/table-2da.js";
+import { parse2da, queryRow } from "../../engine/src/plugins/2DAImporter/2DAImporter.js";
 
 import { oracleBytes, oracleText, oracleVariants } from "./helpers/gemrb-oracle.js";
 

@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { avatarTablesFromUnhardcoded, findAvatarRow } from "../src/avatars.js";
+import { avatarTablesFromUnhardcoded, findAvatarRow } from "../../engine/src/core/Avatars.js";
+import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../../engine/src/data/unhardcoded/index.js";
 import { decodeBase64, encodeBase64 } from "../src/binary/base64.js";
-import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
 import { TYPE_BY_EXT } from "../src/resources/resource-types.js";
 import { ResourceScheduler } from "../src/resources/scheduler.js";
 import { StaticSource } from "../src/resources/unhardcoded-source.js";
