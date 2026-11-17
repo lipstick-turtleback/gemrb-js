@@ -8,7 +8,12 @@
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): moved from @grb/core logging.js into engine Logging.
-// This is the convenience mainLogger facade (LogLevel threshold Logging.cpp:80,
+// Host-facing diagnostic logger seam (createLogger/mainLogger), injected into the
+// engine via the logger param. Reuses the faithful LogLevel enum (Logger.js). Its
+// threshold is normalized for sane console diagnostics (show level <= set level),
+// distinct from the engine-internal faithful Logging.js logMsg (msg.level >= LL,
+// Logging.cpp:80). The two share LogLevel; this is the host adapter, not a second
+// engine logging law. Original note: convenience mainLogger facade (LogLevel threshold,
 // fmt-style Log Logging.h:31); the structural Logger/LogWriter classes live in
 // core/Logging/Logger.js + Logging.js. Self-contained (no imports).
 
@@ -34,18 +39,12 @@
  * - sink injection + `GRB_LOG_LEVEL` env / `?grbLog=` URL param bootstrap.
  */
 
-/** GemRB LogLevel — Logger.h:27–36. Higher = chattier. */
-export const LOG_LEVEL = {
-	INTERNAL: -1,
-	FATAL: 0,
-	ERROR: 1,
-	WARNING: 2,
-	MESSAGE: 3,
-	COMBAT: 4,
-	DEBUG: 5,
-};
+import { LogLevel } from "./Logger.js";
 
-const LEVEL_NAMES = Object.keys(LOG_LEVEL);
+/** GemRB LogLevel — Logger.h:27–36 (reused from the faithful Logger port). */
+export const LOG_LEVEL = LogLevel;
+
+const LEVEL_NAMES = Object.keys(LOG_LEVEL).filter((k) => k !== "count");
 const NAME_BY_LEVEL = new Map(LEVEL_NAMES.map((n) => [LOG_LEVEL[n], n.toLowerCase()]));
 
 /**

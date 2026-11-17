@@ -2087,3 +2087,13 @@ setupPaperdollPalette delegate to CharAnimations.setupPaperdollColours (the GemR
 adapting the Palette[] gradient table to its getPalette16 (Color[]) lookup. Paperdoll.js
 now only owns the BMP row-palette loader (palettesFromImageRows, Interface.h LoadPalette).
 Paperdoll tests + full gate stay green; host colors unchanged.
+
+## 2026-11-17 — logging dedup: MainLogger reuses faithful LogLevel
+
+MainLogger.js (host-facing diagnostic seam, createLogger/mainLogger) defined its own
+LOG_LEVEL enum duplicating Logger.js LogLevel. Now imports + re-exports LogLevel from
+the faithful Logger port (LEVEL_NAMES filters the `count` key). Clarified roles:
+MainLogger is the host adapter injected via the engine logger param (normalized
+threshold for sane console diagnostics); Logging.js/Logger.js is the engine-internal
+faithful GemRB logging (logMsg msg.level >= LL, Logging.cpp:80). They share LogLevel;
+MainLogger is the host seam, not a second engine logging law. Gate 2203/2203.
