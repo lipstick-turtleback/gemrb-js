@@ -3832,6 +3832,17 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
+		"plugins/STOImporter/STOImporter.cpp": {
+			"loc": 376,
+			"functions": 13,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js",
+			"tests": ["packages/engine/test/sto-decode.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): STO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring GemRB STOImporter.cpp's single-file decode+import shape. Replaces the invented @grb/core formats/sto.js + BinaryReader (deleted). Record shape unchanged; boot prefetch + engine Store mount unaffected. Pinned by sto-decode.test.js (header/sale/drinks/cures/purchased + version gate).",
+			"portPercent": 100
+		},
 		"plugins/TTFImporter/Freetype.cpp": {
 			"loc": 45,
 			"functions": 0,
@@ -4113,6 +4124,13 @@
 				"packages/engine/test/first-selected-pc.test.js",
 				"packages/engine/test/boot-scripts.test.js"
 			]
+		},
+		{
+			"source": "plugins/STOImporter/STOImporter.cpp:38–155 (Open: header + sale/drink/cure/purchased decode)",
+			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js (parseSto on MemoryStream/DataStream)",
+			"status": "verified",
+			"notes": "First proven decode-fold of the core-mirror-gemrb restructure: decode lives in the engine plugin (GemRB location) on the faithful DataStream, not @grb/core's invented BinaryReader. readU32->readDword, readU16->readWord, readResRef->readResRef, seek->GEM_STREAM_START. Behavior-preserving (resrefs null-padded ASCII; version gate throws). Template for the remaining formats.",
+			"tests": ["packages/engine/test/sto-decode.test.js"]
 		}
 	]
 }

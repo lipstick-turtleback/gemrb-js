@@ -24,7 +24,6 @@ import {
 	parseIds,
 	parseItm,
 	parseSpl,
-	parseSto,
 	parseTlk,
 	UNHARDCODED_BG2,
 	UNHARDCODED_SHARED,
@@ -84,6 +83,8 @@ import { importCampaignTemplate } from "./plugins/GAMImporter/GAMImporter.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { importSpell } from "./plugins/SPLImporter/SPLImporter.js";
+// STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
+import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 const resref = (name) =>

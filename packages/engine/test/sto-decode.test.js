@@ -5,7 +5,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseSto, STO_V1, STORE_FLAGS, STORE_TYPE } from "@grb/core";
+import {
+	parseSto,
+	STO_V1,
+	STORE_FLAGS,
+	STORE_TYPE,
+} from "../src/plugins/STOImporter/STOImporter.js";
 
 function writeAscii(dv, offset, text, len) {
 	for (let i = 0; i < len; i++) dv.setUint8(offset + i, i < text.length ? text.charCodeAt(i) : 0);

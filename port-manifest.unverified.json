@@ -523,15 +523,6 @@
 			"target": "packages/core/src/formats/spl.js",
 			"portPercent": 100
 		},
-		"plugins/STOImporter/STOImporter.cpp": {
-			"loc": 376,
-			"functions": 13,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/sto.js",
-			"portPercent": 100
-		},
 		"plugins/STOImporter/STOImporter.h": {
 			"loc": 48,
 			"functions": 0,

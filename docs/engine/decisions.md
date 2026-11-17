@@ -1440,3 +1440,38 @@ game-data binaries — rule 2); `.DS_Store` stays globally ignored. It remains
 and the test glob (`packages/**` + `apps/**`) and web build (`apps/game` only)
 never touch it. `.gitignore` comment + AGENTS.md repo layout updated to
 "committed hints, excluded from build/lint/test". Gate green (2203/2203 demo).
+
+## 2026-11-17 — core-mirror-gemrb target architecture + first proven decode-fold (STO)
+
+Owner chose the **most faithful** end-state: **absorb `@grb/core` into
+`@grb/engine`**. GemRB has no separate parser package — its `core/` _is_ the
+engine and each `plugins/XImporter/` does decode + import in one file off a
+`DataStream`. The JS `@grb/core` (flattened `formats/`, invented bounds-checked
+`BinaryReader`, `RgbaCanvas`/`composeAreaView`, duplicated `logging`/`avatars`)
+has no GemRB counterpart and is retired as its pieces move:
+
+- **Decode → engine plugins.** Each format's byte decode moves into
+  `@grb/engine/plugins/XImporter/`, reading through the faithful
+  `core/Streams/DataStream.js` (`MemoryStream`), mirroring GemRB's single-file
+  importer. The boot prefetch cache keeps calling a `parseX` (now exported from
+  the engine plugin) so async dependency scanning is unchanged.
+- **`composeAreaView`** (floor composition) is rendering, not a format parser —
+  it moves to engine/host (GemRB: `Map`/`TileOverlay` + WED/TIS importers + Video).
+- **Engine-equivalent primitives** (resource scheduler, stream/platform-interface
+  types, logging, avatars) move into engine; the invented `BinaryReader` and
+  duplicated `logging`/`avatars` are retired in favor of the faithful engine
+  ports. `@grb/core` shrinks to nothing (absorbed); rule 4 + the platform
+  adapters + the port-plan conventions are updated accordingly (P2.4).
+
+**First proven template — STO.** `parseSto` + `STO_V1`/`STORE_TYPE`/`STORE_FLAGS`
+now live in `engine/plugins/STOImporter/STOImporter.js` on `MemoryStream`
+(`readU32→readDword`, `readU16→readWord`, `readResRef→readResRef`,
+`seek→GEM_STREAM_START`). `core/formats/sto.js` deleted; `core/index.js` export
+removed; `boot.js` imports `parseSto` from the engine plugin; the test moved to
+`engine/test/sto-decode.test.js`. Behavior-preserving: STO resrefs are null-padded
+ASCII (no rtrim divergence) and the only error pin is the explicit version gate.
+The engine `STOImporter.js` was an empty placeholder, so the fold is clean. Gate
+green (2203/2203 demo); ledger STO record → verified, target = engine plugin.
+This is the per-format template for the remaining ~39 formats (next: pick leaves
+with no cross-format decode deps, e.g. IDS/FNT/CHU/VVC use raw DataView; ITM/CRE
+pull in `effect.js`, so fold `effect` first or together).
