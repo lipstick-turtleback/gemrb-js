@@ -167,3 +167,63 @@ test("AddTwoFiles5Suffix: walk g1 over SixteenToNine", () => {
 	assert.equal(r.dest, "MMEL1g1");
 	assert.equal(r.cycle, 6);
 });
+
+test("GetLREquipmentRef: ResRefBase + equipRef + suffix, cycle from equip", () => {
+	const r = CharAnimations.prototype.getLREquipmentRef.call(
+		{ ResRefBase: "CHMB1" },
+		"",
+		0,
+		"ss",
+		false,
+		{ Cycle: 5, Suffix: "g2" },
+	);
+	assert.equal(r.dest, "CHMB1ssg2");
+	assert.equal(r.cycle, 5);
+});
+test("GetMHREquipmentRef: wp/wq + size, offhand o", () => {
+	const ctx = { getSize: () => "2" };
+	assert.equal(
+		CharAnimations.prototype.getMHREquipmentRef.call(ctx, "", 0, "ss", false, {
+			Cycle: 1,
+			Suffix: "g2",
+		}).dest,
+		"wp2ssg2",
+	);
+	assert.equal(
+		CharAnimations.prototype.getMHREquipmentRef.call(ctx, "", 0, "ss", true, {
+			Cycle: 1,
+			Suffix: "g2",
+		}).dest,
+		"wq2ssog2",
+	);
+});
+test("GetVHREquipmentRef: wq + size + equipRef, offhand o before suffix", () => {
+	const ctx = { getSize: () => "2" };
+	assert.equal(
+		CharAnimations.prototype.getVHREquipmentRef.call(ctx, "", 0, "ss", true, {
+			Cycle: 1,
+			Suffix: "g2",
+		}).dest,
+		"wq2ssog2",
+	);
+	assert.equal(
+		CharAnimations.prototype.getVHREquipmentRef.call(ctx, "", 0, "ss", false, {
+			Cycle: 1,
+			Suffix: "g2",
+		}).dest,
+		"wq2ssg2",
+	);
+});
+test("GetEquipmentResRef: FOUR_FILES dispatches to LR", () => {
+	const ctx = {
+		getAnimType: () => AnimCode.FOUR_FILES,
+		ResRefBase: "CHMB1",
+		getLREquipmentRef: CharAnimations.prototype.getLREquipmentRef,
+	};
+	const r = CharAnimations.prototype.getEquipmentResRef.call(ctx, "ss", false, "", 0, {
+		Cycle: 7,
+		Suffix: "g1",
+	});
+	assert.equal(r.dest, "CHMB1ssg1");
+	assert.equal(r.cycle, 7);
+});

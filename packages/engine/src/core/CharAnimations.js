@@ -1952,7 +1952,6 @@ export class CharAnimations {
 
 	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — mechanical port, unverified. Returns {dest, cycle}. */
 	getEquipmentResRef(equipRef, offhand, dest, cycle, equip) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetEquipmentResRef");
 		switch (this.getAnimType()) {
 			case AnimCode.FOUR_FILES:
 			case AnimCode.FOUR_FILES_2:
@@ -1968,7 +1967,6 @@ export class CharAnimations {
 
 	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — mechanical port, unverified. Returns {dest, cycle}. */
 	getLREquipmentRef(dest, cycle, equipRef, offhand, equip) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetLREquipmentRef");
 		const c = equip.Cycle;
 		const d = `${this.ResRefBase}${equipRef}${equip.Suffix}`;
 		return { dest: d, cycle: c };
@@ -1976,7 +1974,6 @@ export class CharAnimations {
 
 	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — mechanical port, unverified. Returns {dest, cycle}. */
 	getMHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetMHREquipmentRef");
 		const c = equip.Cycle;
 		// no offhand stuff for bg1; use the bg2 equivalent
 		const d = offhand
@@ -2112,7 +2109,6 @@ export class CharAnimations {
 
 	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — mechanical port, unverified. Returns {dest, cycle}. */
 	getVHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetVHREquipmentRef");
 		const c = equip.Cycle;
 		let d = `wq${this.getSize()}${equipRef}`;
 		if (offhand) d += "o";
