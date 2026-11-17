@@ -1,3 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Streams/DataStream.cpp:13-56
+// Purpose: IE stream encryption (0xFFFF marker + 64-byte XOR key) — DataStream.cpp encryption law.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
+// BinaryReader/errors imported from core transitionally; DataStream transport follows.
+
 /**
  * Transparent resource encryption — port of GemRB
  * `Streams/DataStream.cpp:11` (`GEM_ENCRYPTION_KEY`) and

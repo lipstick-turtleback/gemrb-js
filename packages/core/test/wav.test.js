@@ -4,7 +4,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { parseWavHeader } from "../src/formats/wav.js";
+import { parseWavHeader } from "../../engine/src/plugins/WAVReader/WAVReader.js";
 
 /** Build a minimal RIFF/WAVE buffer. */
 function mkWav({ channels = 1, sampleRate = 22050, bits = 16, dataLen = 100, fact = false } = {}) {

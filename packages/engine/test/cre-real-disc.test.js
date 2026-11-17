@@ -21,7 +21,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 /** Load every CRE V1.0 entry from the demo Creature.bif. */
 async function loadDemoCres() {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { openBifArchive } = await import("@grb/core");
+	const { openBifArchive } = await import("@grb/engine");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const fs = new NodeFilesystem(game);
 	const file = await fs.open("data/Creature.bif");

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
+import { openBifArchive } from "../../engine/src/plugins/BIFImporter/BIFImporter.js";
 import { BinaryFormatError } from "../src/binary/errors.js";
-import { openBifArchive } from "../src/formats/bif.js";
 import { buildBif, memoryRandomAccess } from "./helpers/fixtures.js";
 
 const zlibService = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };

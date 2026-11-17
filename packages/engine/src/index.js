@@ -621,6 +621,12 @@ export {
 	InvalidPos,
 	StreamError,
 } from "./core/Streams/DataStream.js";
+export {
+	decryptEncrypted,
+	decryptIfEncrypted,
+	GEM_ENCRYPTION_KEY,
+	isEncrypted,
+} from "./core/Streams/Encryption.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
 export { STRING_FLAGS, StringBlock, StringMgr } from "./core/StringMgr.js";
@@ -692,6 +698,7 @@ export {
 	TraversabilityCache,
 } from "./core/TraversabilityCache.js";
 export { TypeID } from "./core/TypeID.js";
+export { parseVar, VAR_RECORD_SIZE } from "./core/VarFile.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
 export {
 	oneMinusSrcA,
@@ -736,6 +743,7 @@ export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
 export { parse2da, queryRow, Table2da } from "./plugins/2DAImporter/2DAImporter.js";
+export { decodeAcm } from "./plugins/ACMReader/ACMReader.js";
 export {
 	AF_CRE_NOT_LOADED,
 	ARE_VARIABLE_SIZE,
@@ -749,6 +757,11 @@ export {
 } from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
 export { Bam, parseBam } from "./plugins/BAMImporter/BAMImporter.js";
+export {
+	BIF_ENTRY_INDEX_MASK,
+	BifArchive,
+	openBifArchive,
+} from "./plugins/BIFImporter/BIFImporter.js";
 export { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export {
@@ -802,6 +815,7 @@ export {
 	TLK_FLAG_WILD_SURROUND,
 	Tlk,
 } from "./plugins/TLKImporter/TLKImporter.js";
+export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
 export {
 	parseWed,
 	readDoor,

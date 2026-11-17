@@ -5,14 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-	parseVar,
-	parseVef,
-	parseWfx,
-	VEF_COMPONENT_SIZE,
-	VEF_RESOURCE,
-	WFX_SIZE,
-} from "@grb/core";
+import { parseVef, parseWfx, VEF_COMPONENT_SIZE, VEF_RESOURCE, WFX_SIZE } from "@grb/core";
+import { parseVar } from "@grb/engine";
 
 // ── VEF ──────────────────────────────────────────────────────────────────────
 function buildVef() {

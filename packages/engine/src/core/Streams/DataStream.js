@@ -20,9 +20,9 @@
 // with sign extension at the source width (ReadScalar<DST,SRC>). The encryption
 // key is reused from @grb/core (verified byte-for-byte vs IESDP, encr.js).
 
-import { GEM_ENCRYPTION_KEY } from "@grb/core";
 import { Point, Region, Size } from "../Region.js";
 import { isBigEndian } from "../System/swab.js";
+import { GEM_ENCRYPTION_KEY } from "./Encryption.js";
 
 export const GEM_CURRENT_POS = 0;
 export const GEM_STREAM_START = 1;

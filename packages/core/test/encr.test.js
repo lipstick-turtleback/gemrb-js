@@ -15,7 +15,7 @@ import {
 	decryptIfEncrypted,
 	GEM_ENCRYPTION_KEY,
 	isEncrypted,
-} from "../src/formats/encr.js";
+} from "../../engine/src/core/Streams/Encryption.js";
 
 import { oracleBytes } from "./helpers/gemrb-oracle.js";
 

@@ -118,7 +118,7 @@ test("GemRB oracle 2DA: single-column table (sample2.2da)", async () => {
 });
 
 test("2DA decryption parity: encrypted fixture body equals plain bytes", async () => {
-	const { decryptIfEncrypted } = await import("../src/formats/encr.js");
+	const { decryptIfEncrypted } = await import("../../engine/src/core/Streams/Encryption.js");
 	const plain = await oracleBytes("sample.2da");
 	const encrypted = await oracleBytes("sample_encrypted.2da");
 	assert.equal(encrypted.length, plain.length + 2, "0xFFFF magic occupies two bytes");

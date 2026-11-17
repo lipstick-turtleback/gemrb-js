@@ -1,4 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Interface.cpp (VAR.V1 variable store)
+// Purpose: VAR.V1 variable-file decode.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+// --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
+// BinaryReader/errors imported from core transitionally; DataStream transport follows.
+
+import { BinaryFormatError } from "@grb/core";
+
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 /**
  * VAR (script variable definitions) parser — a flat sequence of 40-byte records
@@ -6,8 +20,6 @@
  * KAPUTZ; the first record is a dead entry. Layout per IESDP
  * `file_formats/ie_formats/var.txt`. Parsed for preservation/save parity.
  */
-
-import { BinaryFormatError } from "../binary/errors.js";
 
 export const VAR_RECORD_SIZE = 40;
 

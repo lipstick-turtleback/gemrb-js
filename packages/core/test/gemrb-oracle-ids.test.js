@@ -79,7 +79,7 @@ for (const { label, text } of variants) {
 }
 
 test("IDS decryption parity: encrypted fixture body equals plain bytes", async () => {
-	const { decryptIfEncrypted } = await import("../src/formats/encr.js");
+	const { decryptIfEncrypted } = await import("../../engine/src/core/Streams/Encryption.js");
 	const plain = await oracleBytes("sample.ids");
 	const encrypted = await oracleBytes("sample_encrypted.ids");
 	assert.equal(encrypted.length, plain.length + 2, "0xFFFF magic occupies two bytes");

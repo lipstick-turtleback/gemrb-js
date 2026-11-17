@@ -11,8 +11,8 @@
  * stay with the caller, which escalates misses it actually cares about.
  */
 
-import { decryptIfEncrypted } from "@grb/core";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
+import { decryptIfEncrypted } from "../Streams/Encryption.js";
 
 const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 

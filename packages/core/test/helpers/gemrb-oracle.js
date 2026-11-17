@@ -9,7 +9,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { decryptIfEncrypted } from "../../src/formats/encr.js";
+import { decryptIfEncrypted } from "../../../engine/src/core/Streams/Encryption.js";
 
 const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 const DIR = path.join(import.meta.dirname, "..", "fixtures", "gemrb-oracle");

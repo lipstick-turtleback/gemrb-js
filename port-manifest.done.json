@@ -2532,7 +2532,7 @@
 				"packages/engine/test/streams.test.js"
 			],
 			"round": 874,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold.",
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold. Phase 2: IE encryption (GEM_ENCRYPTION_KEY/isEncrypted/decryptEncrypted/decryptIfEncrypted) moved from @grb/core formats/encr.js into engine/core/Streams/Encryption.js (DataStream.cpp:13-56 encryption law); DataStream + scheduler import it.",
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
@@ -3617,6 +3617,19 @@
 			],
 			"portPercent": 100
 		},
+		"plugins/ACMReader/ACMReader.cpp": {
+			"loc": 133,
+			"functions": 4,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
+			"portPercent": 100,
+			"tests": [
+				"packages/core/test/acm.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from @grb/core formats/acm.js (deleted). BinaryReader/errors imported from core transitionally."
+		},
 		"plugins/AREImporter/AREImporter.cpp": {
 			"loc": 2621,
 			"functions": 43,
@@ -3646,6 +3659,19 @@
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): BAM decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows.",
 			"portPercent": 100
+		},
+		"plugins/BIFImporter/BIFImporter.cpp": {
+			"loc": 195,
+			"functions": 5,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"portPercent": 100,
+			"tests": [
+				"packages/core/test/bif.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): BIF decode folded INTO the engine plugin from @grb/core formats/bif.js (deleted). BinaryReader/errors imported from core transitionally."
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
 			"loc": 1469,
@@ -4559,6 +4585,20 @@
 			"wave": 7,
 			"status": "not-started",
 			"portPercent": 0
+		},
+		"plugins/WAVReader/WAVReader.cpp": {
+			"loc": 185,
+			"functions": 4,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"round": 482,
+			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
+			"tests": [
+				"packages/core/test/wav.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from @grb/core formats/wav.js (deleted). BinaryReader/errors imported from core transitionally.",
+			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {
 			"loc": 414,

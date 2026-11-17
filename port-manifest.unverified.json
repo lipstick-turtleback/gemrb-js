@@ -75,15 +75,6 @@
 			"target": "packages/core/src/formats/table-2da.js",
 			"portPercent": 100
 		},
-		"plugins/ACMReader/ACMReader.cpp": {
-			"loc": 133,
-			"functions": 4,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/acm.js",
-			"portPercent": 100
-		},
 		"plugins/ACMReader/ACMReader.h": {
 			"loc": 62,
 			"functions": 0,
@@ -172,15 +163,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/bam.js",
-			"portPercent": 100
-		},
-		"plugins/BIFImporter/BIFImporter.cpp": {
-			"loc": 195,
-			"functions": 5,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/bif.js",
 			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.h": {
@@ -382,20 +364,6 @@
 			"target": "packages/core/src/formats/tlk.js",
 			"portPercent": 100
 		},
-		"plugins/WAVReader/WAVReader.cpp": {
-			"loc": 185,
-			"functions": 4,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"round": 482,
-			"target": "packages/core/src/formats/wav.js",
-			"tests": [
-				"packages/core/test/wav.test.js"
-			],
-			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam",
-			"portPercent": 100
-		},
 		"plugins/WAVReader/WAVReader.h": {
 			"loc": 48,
 			"functions": 0,
@@ -456,7 +424,7 @@
 		},
 		{
 			"source": "plugins/BIFImporter/BIFImporter.cpp",
-			"target": "packages/core/src/formats/bif.js",
+			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
 			"status": "ported",
 			"tests": [
 				"packages/core/test/bif.test.js"
@@ -473,7 +441,7 @@
 		},
 		{
 			"source": "core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, CheckEncrypted, ReadDecrypted) + IESDP encryption.txt",
-			"target": "packages/core/src/formats/encr.js",
+			"target": "packages/engine/src/core/Streams/Encryption.js",
 			"status": "ported",
 			"tests": [
 				"packages/core/test/encr.test.js",

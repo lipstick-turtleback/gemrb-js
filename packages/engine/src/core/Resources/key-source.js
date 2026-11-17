@@ -5,7 +5,7 @@
  * table is simply a miss, and loose override files serve those resources.
  */
 
-import { openBifArchive } from "@grb/core";
+import { openBifArchive } from "../../plugins/BIFImporter/BIFImporter.js";
 import { splitLocator } from "../../plugins/KEYImporter/KEYImporter.js";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
 
@@ -24,7 +24,7 @@ export class KeySource {
 		this.key = key;
 		this.bifResolver = services.bifResolver;
 		this.compression = services.compression;
-		/** @type {Map<number, Promise<import("../formats/bif.js").BifArchive|null>>} LRU by insertion order */
+		/** @type {Map<number, Promise<import("../../plugins/BIFImporter/BIFImporter.js").BifArchive|null>>} LRU by insertion order */
 		this.openArchives = new Map();
 		this.maxOpenArchives = services.maxOpenArchives ?? 8;
 		this.logger = services.logger ?? mainLogger;
