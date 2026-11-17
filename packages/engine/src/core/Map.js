@@ -2101,8 +2101,9 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** Shout (Map.cpp:1623–1645) — mechanical port, unverified. */
+	// Shout (Map.cpp:3290–3313) — propagate heard/help triggers to listeners in
+	// audible range (or all, if global), skipping the shouter. Pinned by map-shout.test.js.
 	shout(actor, shoutID, global) {
-		console.warn("unverified, mechanically translated: Map.Shout");
 		for (const listener of this.actors) {
 			// skip the shouter so gpshout's InMyGroup(LastHeardBy(Myself)) gets two distinct actors
 			if (listener === actor) continue;
