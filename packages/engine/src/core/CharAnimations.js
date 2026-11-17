@@ -909,7 +909,6 @@ export class CharAnimations {
 
 	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addLRSuffix(dest, stance, cycle, orient, equipData) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddLRSuffix");
 		const h = Math.floor(orient / 2);
 		let c = cycle;
 		let d = dest;

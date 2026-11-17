@@ -698,3 +698,10 @@ ZORDER_MIRROR16/ZORDER_8/ZORDER_TWOPIECE tables (CharAnimations.cpp:18–47) as 
 constants and switched getZOrder to them (weapon/shield flip behind/in-front of the torso
 per orientation). Cleared the warn; pinned with charanimations-zorder.test.js.
 Gate 2244/2244.
+
+## 2026-11-18 — CharAnimations AddLRSuffix stance law verified
+
+AddLRSuffix (LR avatar stance → g2/g1 suffix + cycle block, east "e" mirror for
+orient>9) matches GemRB CharAnimations.cpp:2369+. Cleared the stale warn; pinned with
+charanimations-lrsuffix.test.js (attack/cast/shoot/walk/ready + east mirror). Part of the
+CharAnimations (55%) long tail. Gate 2249/2249.
