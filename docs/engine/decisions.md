@@ -1627,3 +1627,24 @@ semantics via a windows-1252 `readFixed` helper); the 128-byte garbage tails
 skipped. Like INI, WMP has **zero active engine consumers** — `WMP_ENTRY`/
 `WMPDirection` already live in engine `WorldMap.js`, and the `getWorldMap` boot
 seam wires `parseWmp` later. Gate green (2203/2203 demo).
+
+### GAM + TLK absorbed into engine plugins (boot.js core-dependency cleanup)
+
+Owner flagged that `boot.js` still imports un-ported logic from `@grb/core`.
+Started absorbing those into their GemRB homes. First two:
+
+- **GAM:** `parseGam`/`serializeGam`/`parseGamControlStatus`/`parseGamNpcRoster`
+  moved into `engine/plugins/GAMImporter/GAMImporter.js` (alongside
+  `importCampaignTemplate`). `core/formats/gam.js` deleted + barrel export removed.
+- **TLK:** `Tlk`/`parseTlk`/`TLK_FLAG_*` moved into
+  `engine/plugins/TLKImporter/TLKImporter.js`. `core/formats/tlk.js` deleted +
+  barrel export removed.
+
+`boot.js` now imports both from the engine plugins; `apps/cli` from the
+`@grb/engine` barrel (added the dep); `journal`/`gam`/`tlk`/`tlk-real-disc` tests
+re-pointed. The engine plugins import core primitives (`BinaryReader`/`ByteWriter`/
+errors) transitionally — `boot.js` itself is now free of GAM/TLK core imports.
+DataStream transport conversion follows. Gate green (2203/2203 demo). The
+remaining boot.js core imports (parse2da/parseAre/parseAreEntities/parseBcs/
+createGameSources/extToType/mainLogger/avatarTablesFromUnhardcoded/UNHARDCODED_*)
+are next.

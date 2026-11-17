@@ -23,8 +23,8 @@ import {
 	parseMos,
 	parsePal,
 	parseTis,
-	parseTlk,
 } from "@grb/core";
+import { parseTlk } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 

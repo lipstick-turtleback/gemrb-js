@@ -692,6 +692,19 @@ export { importArea } from "./plugins/AREImporter/AREImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
+export {
+	parseGam,
+	parseGamControlStatus,
+	parseGamNpcRoster,
+	serializeGam,
+} from "./plugins/GAMImporter/GAMImporter.js";
 export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
+export {
+	parseTlk,
+	TLK_FLAG_PRESENT,
+	TLK_FLAG_SOUND,
+	TLK_FLAG_WILD_SURROUND,
+	Tlk,
+} from "./plugins/TLKImporter/TLKImporter.js";

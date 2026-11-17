@@ -64,7 +64,6 @@ export {
 	isEncrypted,
 } from "./formats/encr.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
-export { parseGam, parseGamControlStatus, parseGamNpcRoster, serializeGam } from "./formats/gam.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
 export { Mos, parseMos } from "./formats/mos.js";
 export { GamePalette, parsePal } from "./formats/pal.js";
@@ -84,7 +83,6 @@ export {
 } from "./formats/searchmap.js";
 export { parse2da, queryRow, Table2da } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
-export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";
 export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";
 export { parseVef, VEF_COMPONENT_SIZE, VEF_HEADER_SIZE, VEF_RESOURCE } from "./formats/vef.js";
 export { parseVvc, VVC_SIZE } from "./formats/vvc.js";

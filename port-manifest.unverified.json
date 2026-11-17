@@ -275,21 +275,6 @@
 			"target": "packages/core/src/formats/effect.js",
 			"portPercent": 100
 		},
-		"plugins/GAMImporter/GAMImporter.cpp": {
-			"loc": 1262,
-			"functions": 22,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/gam.js",
-			"notes": "2026-11-17: fresh campaign template boot imports header, globals, journal and persistent NPC CRE placement through packages/engine/src/plugins/GAMImporter/GAMImporter.js; saved party/PCStats, VAR defaults and full restoration remain pending. Demo boot reaches original IMOEN10 dialogue.",
-			"tests": [
-				"packages/core/test/gam.test.js",
-				"packages/engine/test/boot.test.js",
-				"packages/engine/test/boot-scripts.test.js"
-			],
-			"portPercent": 100
-		},
 		"plugins/GAMImporter/GAMImporter.h": {
 			"loc": 74,
 			"functions": 0,
@@ -479,15 +464,6 @@
 			"target": "packages/core/src/formats/tis.js",
 			"portPercent": 100
 		},
-		"plugins/TLKImporter/TLKImporter.cpp": {
-			"loc": 453,
-			"functions": 15,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/tlk.js",
-			"portPercent": 100
-		},
 		"plugins/TLKImporter/TLKImporter.h": {
 			"loc": 66,
 			"functions": 0,
@@ -593,12 +569,6 @@
 			"tests": ["packages/core/test/bif.test.js"]
 		},
 		{
-			"source": "plugins/TLKImporter/TLKImporter.cpp",
-			"target": "packages/core/src/formats/tlk.js",
-			"status": "ported",
-			"tests": ["packages/core/test/tlk.test.js"]
-		},
-		{
 			"source": "plugins/TreeLoader2DA/TableMgr.cpp",
 			"target": "packages/core/src/formats/table-2da.js",
 			"status": "ported",
@@ -616,19 +586,6 @@
 				"packages/core/test/gemrb-oracle-2da.test.js",
 				"packages/core/test/gemrb-oracle-ids.test.js"
 			]
-		},
-		{
-			"source": "plugins/GAMImporter / SAVImporter",
-			"target": "packages/core/src/formats/gam.js, sav.js + packages/sim/src/save.js, actor-save.js",
-			"status": "ported",
-			"tests": [
-				"packages/core/test/gam.test.js",
-				"packages/core/test/sav.test.js",
-				"e2e/viewer.spec.js (save/load)"
-			],
-			"spec": "docs/engine/specs/savegame.md",
-			"notes": "Round 233: stale not-started status corrected — native GAM/SAV round-trip landed (M6); orchestration in sim/save.js + actor-save.js (own entries below).",
-			"round": 233
 		},
 		{
 			"source": "plugins/PROImporter/PROImporter.cpp (base record :36–91 + GetAreaExtension :93–131)",

@@ -18,8 +18,6 @@ import {
 	parseAre,
 	parseAreEntities,
 	parseBcs,
-	parseGam,
-	parseTlk,
 	UNHARDCODED_BG2,
 	UNHARDCODED_SHARED,
 } from "@grb/core";
@@ -76,7 +74,7 @@ import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
-import { importCampaignTemplate } from "./plugins/GAMImporter/GAMImporter.js";
+import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
@@ -84,6 +82,7 @@ import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
+import { parseTlk } from "./plugins/TLKImporter/TLKImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 const resref = (name) =>

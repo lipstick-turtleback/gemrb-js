@@ -2,15 +2,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
+import { Cre, parseCre, serializeCre } from "../../engine/src/plugins/CREImporter/CREImporter.js";
 import {
-	BinaryFormatError,
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,
 	serializeGam,
-	UnsupportedFormatError,
-} from "@grb/core";
-import { Cre, parseCre, serializeCre } from "../../engine/src/plugins/CREImporter/CREImporter.js";
+} from "../../engine/src/plugins/GAMImporter/GAMImporter.js";
 
 test("BG2 GAM roster reads external and embedded creatures and checks bounds", () => {
 	const table = 0xb4;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseTlk } from "../../engine/src/plugins/TLKImporter/TLKImporter.js";
 import { BinaryFormatError } from "../src/binary/errors.js";
-import { parseTlk } from "../src/formats/tlk.js";
 import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
 test("reads strings and entry metadata", async () => {

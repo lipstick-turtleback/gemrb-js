@@ -3450,6 +3450,17 @@
 			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: readEffectV1(ms, offset) seeks + reads 48 B sequentially via DataStream (readWord/readByte/readDword/readDwordSigned); resource ResRef NUL-trim + upper-case (no rtrim). parseEff signature via MemoryStream. Callers (ITM/SPL/format-crossref) updated to pass a MemoryStream.",
 			"portPercent": 100
 		},
+		"plugins/GAMImporter/GAMImporter.cpp": {
+			"loc": 1262,
+			"functions": 22,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
+			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged.",
+			"tests": ["packages/core/test/gam.test.js", "packages/engine/test/journal.test.js"],
+			"portPercent": 100
+		},
 		"plugins/GUIScript/GUIScript.cpp": {
 			"loc": 13588,
 			"functions": 13,
@@ -3936,6 +3947,17 @@
 			"notes": "Phase 2 (core-mirror-gemrb): STO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring GemRB STOImporter.cpp's single-file decode+import shape. Replaces the invented @grb/core formats/sto.js + BinaryReader (deleted). Record shape unchanged; boot prefetch + engine Store mount unaffected. Pinned by sto-decode.test.js (header/sale/drinks/cures/purchased + version gate).",
 			"portPercent": 100
 		},
+		"plugins/TLKImporter/TLKImporter.cpp": {
+			"loc": 453,
+			"functions": 15,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
+			"tests": ["packages/core/test/tlk.test.js", "packages/core/test/tlk-real-disc.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged.",
+			"portPercent": 100
+		},
 		"plugins/TTFImporter/Freetype.cpp": {
 			"loc": 45,
 			"functions": 0,
@@ -4043,6 +4065,21 @@
 		}
 	},
 	"entries": [
+		{
+			"source": "plugins/TLKImporter/TLKImporter.cpp",
+			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
+			"status": "verified",
+			"tests": ["packages/core/test/tlk.test.js", "packages/core/test/tlk-real-disc.test.js"]
+		},
+		{
+			"source": "plugins/GAMImporter / SAVImporter",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
+			"status": "verified",
+			"tests": ["packages/core/test/gam.test.js", "packages/engine/test/journal.test.js"],
+			"spec": "docs/engine/specs/savegame.md",
+			"notes": "Round 233: stale not-started status corrected — native GAM/SAV round-trip landed (M6); orchestration in sim/save.js + actor-save.js (own entries below).",
+			"round": 233
+		},
 		{
 			"source": "plugins/IDSImporter/IDSImporter.cpp",
 			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js (IdsTable + parseIds)",

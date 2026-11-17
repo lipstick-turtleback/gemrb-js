@@ -2,7 +2,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseGam, serializeGam } from "@grb/core";
 import {
 	GFFlags,
 	HCStrings,
@@ -14,6 +13,7 @@ import {
 	ScriptableType,
 	Table,
 } from "../src/index.js";
+import { parseGam, serializeGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const { Main, Unsolved, Solved, User } = JournalSection;

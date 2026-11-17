@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseTlk } from "../src/formats/tlk.js";
+import { parseTlk } from "../../engine/src/plugins/TLKImporter/TLKImporter.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
