@@ -435,6 +435,20 @@ console.log("scroll:", JSON.stringify(scrollState), "before:", scrollSetup.befor
 if (scrollState.resist < scrollSetup.before + 50) fail("acid resistance scroll did not apply");
 if (scrollState.scrolls !== 0) fail("scroll charge was not consumed");
 
+// Fog of war: the party has explored around itself; a far tile stays unexplored.
+const fogState = await page.evaluate(() => {
+	const map = window.__grbBoot.game.getCurrentArea();
+	const pc = window.__grbBoot.game.pcs[0];
+	return {
+		exploredHere: map.isExplored(pc.Pos),
+		visibleHere: map.isVisible(pc.Pos),
+		exploredFar: map.isExplored({ x: 1000, y: 1000 }),
+	};
+});
+console.log("fog:", JSON.stringify(fogState));
+if (!fogState.exploredHere || !fogState.visibleHere) fail("party position not explored/visible");
+if (fogState.exploredFar) fail("far tile should be unexplored");
+
 // Authored creature AI: a fresh scripted mephit must target/attack the party with
 // NO click — any party member counts (NearestEnemyOf picks freely).
 const ai = await page.evaluate(async () => {

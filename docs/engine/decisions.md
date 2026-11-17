@@ -1014,3 +1014,29 @@ Pinned: apps/game/anim.test.js adds 3 projectileFrame pins (single-cycle loop,
 multi-cycle orientation modulo, empty). Browser probe PROBE OK (spell projectiles
 render; all phases pass, no page errors). Totals: unit 3167/3265/0 (3265/3265
 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 932: fog of war — the dungeon reveals as you explore
+
+**Fog of war renders.** The engine already computed the explored/visible masks
+(Map.updateFog each tick via GlobalTimer, Map.cpp:3086–3118 — ray-cast visibility
+per exploring actor, IE_EXPLORE + visualRange + LOS); this round connects the
+host raster. Unexplored cells draw opaque black, explored-but-not-visible cells
+draw half-black (shrouded), visible cells clear. The dungeon now reveals as the
+party explores — the classic IE feel.
+
+Implementation: the ported FogRenderer (FogRenderer.cpp:46–108, cell iteration +
+horizontal coalescing) drives a host subclass whose fillFog seam paints canvas
+rects (OPAQUE_FOG → #000, TRANSPARENT_FOG → rgba(0,0,0,0.55)), CELL_SIZE=32 world
+px. Drawn after the entity painter pass (covers floor + entities in fogged cells)
+and before the UI (selection rings / HP bars stay on top). FogMapData carries the
+engine's exploredBitmap/visibleBitmap + viewport + fogMapSize.
+
+Interim: hard cell edges — the BAM-smoothed fog borders are the drawVisibleCell/
+drawExploredCell/drawVPBorders raster seams (still stubs); the fog mask logic and
+coalescing ARE faithful. Verified the masks populate headlessly (PCs IE_EXPLORE=1,
+visualRange 28; ~67 fog bytes explored around the party, far tiles unexplored).
+
+Pinned: boot-fog.test.js (2 — updateFog exploration on the real disc; drawFog
+opaque/shrouded/clear cell fills on synthetic masks). Browser probe adds a fog
+assertion (party explored/visible, far tile unexplored) — PROBE OK, all phases
+pass, no page errors. Totals: unit 3168/3267/0 (3267/3267 with GRB_TEST_DATA).

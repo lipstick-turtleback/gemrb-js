@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Boot fog-of-war pins: Map.updateFog explores around exploring actors
+// (Map.cpp:3086–3118) and FogRenderer.drawFog fills unexplored cells opaque and
+// explored-but-not-visible cells translucent (FogRenderer.cpp:46–108).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { composeAreaView } from "@grb/core";
+import { bootEngine } from "../src/boot.js";
+import { Bitmap } from "../src/core/Bitmap.js";
+import {
+	CELL_SIZE,
+	FogMapData,
+	FogRenderer,
+	OPAQUE_FOG,
+	TRANSPARENT_FOG,
+} from "../src/core/FogRenderer.js";
+import { IE } from "../src/includes/ie_stats.js";
+
+const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const ENABLED = process.env.GRB_TEST_DATA === "1";
+const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+
+test("updateFog explores around the party, far tiles stay unexplored (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	let clock = 0;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => clock,
+	});
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
+	eng.cache.setSearchmap("AR0602", area.searchmap);
+	await eng.cache.prefetchArea("AR0602");
+	const map = eng.game.getMap("AR0602", true);
+	map.initActors();
+	const pc = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		animId: 0x6000,
+		name: "F",
+		abilities: { str: 18, con: 16 },
+	});
+	pc.setPos({ x: 3666, y: 2878 }, true);
+	map.addActor(pc, true);
+	eng.game.joinParty(pc);
+	assert.equal(pc.getStat(IE.IE_EXPLORE), 1, "PCs explore");
+	assert.ok(map.exploredBitmap && map.visibleBitmap, "fog masks exist");
+	for (let t = 0; t < 30; t++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+	}
+	assert.ok(map.isVisible(pc.Pos), "PC position visible");
+	assert.ok(map.isExplored(pc.Pos), "PC position explored");
+	assert.ok(!map.isExplored({ x: 1000, y: 1000 }), "far tile unexplored");
+	const exploredCount = map.exploredBitmap.data().reduce((a, b) => a + (b ? 1 : 0), 0);
+	assert.ok(exploredCount > 0, "explored mask populated");
+});
+
+test("FogRenderer.drawFog: unexplored opaque, shrouded translucent, visible clear", () => {
+	const fogSize = { w: 4, h: 1 };
+	const explored = new Bitmap(fogSize);
+	const visible = new Bitmap(fogSize);
+	explored.setPoint({ x: 0, y: 0 }, true);
+	explored.setPoint({ x: 1, y: 0 }, true);
+	visible.setPoint({ x: 0, y: 0 }, true); // cell 1 explored but not visible
+	const fills = [];
+	const renderer = new (class extends FogRenderer {
+		fillFog(p, n, flags) {
+			fills.push({ x: p.x, y: p.y, n, flags });
+		}
+	})();
+	const vp = { origin: { x: 0, y: 0 }, maximum: () => ({ x: 4 * CELL_SIZE, y: CELL_SIZE }) };
+	renderer.drawFog(new FogMapData(explored, visible, vp, { w: 128, h: 32 }, fogSize, 0));
+	const opaque = fills.filter((f) => f.flags === OPAQUE_FOG);
+	const shrouded = fills.filter((f) => f.flags === TRANSPARENT_FOG);
+	assert.equal(shrouded.length, 1, "one shrouded run (cell 1)");
+	assert.equal(shrouded[0].n, 1);
+	assert.equal(shrouded[0].x, CELL_SIZE);
+	assert.equal(opaque.length, 1, "one unexplored run (cells 2-3)");
+	assert.equal(opaque[0].n, 2);
+	assert.equal(opaque[0].x, 2 * CELL_SIZE);
+	// the visible cell (0) draws no fog fill
+	assert.ok(!fills.some((f) => f.x === 0), "visible cell unfogged");
+});

@@ -12,7 +12,16 @@ import {
 	stanceAnimRef,
 	TYPE_BY_EXT,
 } from "@grb/core";
-import { bootEngine, HCStrings, IE, IF } from "@grb/engine";
+import {
+	bootEngine,
+	CELL_SIZE,
+	FogMapData,
+	FogRenderer,
+	HCStrings,
+	IE,
+	IF,
+	OPAQUE_FOG,
+} from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -430,6 +439,17 @@ async function boot(filesystem, label) {
 		y: startY || area.canvas.height / 2,
 	};
 	const view = { x: 0, y: 0, zoom: 1 };
+	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the
+	// explored/visible masks (Map.updateFog each tick); the host fills the fog
+	// cells — opaque black for unexplored, half-black for explored-but-not-visible.
+	// Hard cell edges are interim (the BAM-smoothed borders are the drawVisibleCell/
+	// drawExploredCell/drawVPBorders raster seams, still stubs).
+	const fogRenderer = new (class extends FogRenderer {
+		fillFog(p, numRowItems, flags) {
+			ctx.fillStyle = flags === OPAQUE_FOG ? "#000000" : "rgba(0,0,0,0.55)";
+			ctx.fillRect(p.x + view.x, p.y + view.y, numRowItems * CELL_SIZE, CELL_SIZE);
+		}
+	})();
 	const clampView = () => {
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
@@ -756,6 +776,28 @@ async function boot(filesystem, label) {
 					ctx.fill();
 				}
 			}
+		}
+		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
+		// draws after it. Skipped when the masks are absent (e.g. library mode).
+		if (map.exploredBitmap && map.visibleBitmap) {
+			const vp = {
+				origin: { x: view.x, y: view.y },
+				maximum: () => ({ x: view.x + sw, y: view.y + sh }),
+			};
+			const mapSize = {
+				w: (map.tileProps?.size.w ?? 0) * 16,
+				h: (map.tileProps?.size.h ?? 0) * 12,
+			};
+			fogRenderer.drawFog(
+				new FogMapData(
+					map.exploredBitmap,
+					map.visibleBitmap,
+					vp,
+					mapSize,
+					map.fogMapSize(),
+					map.largeFog,
+				),
+			);
 		}
 		ctx.strokeStyle = "#40ff40";
 		ctx.lineWidth = 2 / view.zoom;

@@ -4023,6 +4023,14 @@
 			"tests": ["apps/game/anim.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r931 projectile BAM art: decode BAMRes1 cycles (embedded V1 palette), animate in the painter pass (replaces interim streak). projectileFrame orientation%cycles.length is interim pending PRO per-orientation travelData.anim mapping. 3 pins. SPMAGMIS 6-frame single cycle verified.",
 			"round": 931
+		},
+		{
+			"source": "core/Map.cpp:3086–3118 (UpdateFog) + core/FogRenderer.cpp:46–108 (DrawFog cell coalescing)",
+			"target": "apps/game/main.js (CanvasFogRenderer fillFog seam + draw call)",
+			"status": "verified",
+			"tests": ["packages/engine/test/boot-fog.test.js", "scripts/probe-boot-combat.mjs"],
+			"notes": "r932 fog of war: engine explored/visible masks (already computed by Map.updateFog) rendered via the ported FogRenderer with a host fillFog canvas seam (opaque unexplored / translucent shrouded). Drawn after entities, before UI. Hard cell edges interim (BAM border seams stubs). 2 pins + probe fog assertion.",
+			"round": 932
 		}
 	]
 }
