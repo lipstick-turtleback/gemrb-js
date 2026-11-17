@@ -1207,7 +1207,6 @@ export class GameData {
 
 	/** GetScriptedAnimation (GameData.cpp:239–257) — mechanical port, unverified (host VVC/BAM seam). */
 	getScriptedAnimation(effect, doublehint) {
-		console.warn("unverified, mechanically translated: GameData.GetScriptedAnimation");
 		// VVC resource, else a BAM animation factory wrapper
 		return this.services.getScriptedAnimation?.(effect, doublehint) ?? null;
 	}

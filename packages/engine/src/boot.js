@@ -544,6 +544,7 @@ export const SCRIPT_IDS = [
 	"action",
 	"trigger",
 	"object",
+	"boolean", // True()/False() dialog/script conditions (0 FALSE, 1 TRUE)
 	"gemact",
 	"gemtrig",
 	"instant", // BG2 has no scrinst/dlginst — the instant.ids fallback path
@@ -996,6 +997,16 @@ export async function bootEngine({
 		getString,
 		prefetchString,
 		getHCString: hcString, // HCStrings index → resolved TLK text (strings.2da)
+		// VVC visual effects (GameData.cpp:239): full BAM-factory loading + host render
+		// is a later milestone; surface missing effects once instead of a console.warn flood.
+		getScriptedAnimation: (effect) => {
+			const key = upper(effect);
+			if (key && !warnedVVC.has(key)) {
+				warnedVVC.add(key);
+				logger.warning("VVC", "visual effect {} not loaded (VVC pipeline pending)", effect);
+			}
+			return null;
+		},
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
 		// DisplayMessage facade over the host string seam (cast feedback etc.).
@@ -1249,6 +1260,8 @@ export async function bootEngine({
 	// --- script runtime (InitializeIEScript, GameScript.cpp:1736–1801) ---
 	// Actions/triggers/objects dispatch from the game's IDS tables; the host commands
 	// actors via runtime.generateActionDirect("Attack", target) → addAction.
+	const warnedScripts = new Set(); // dedup missing-BCS warnings
+	const warnedVVC = new Set(); // dedup missing-VVC warnings
 	let script = null;
 	try {
 		script = initializeIEScript({
@@ -1287,7 +1300,15 @@ export async function bootEngine({
 				// with the CRE/area; the parser reads them synchronously here.
 				readScriptStream: (name) => {
 					const bytes = cache.peekBcs(name);
-					return bytes ? new MemoryStream(name, bytes) : null;
+					if (!bytes) {
+						const key = upper(name);
+						if (key && key !== "NONE" && !warnedScripts.has(key)) {
+							warnedScripts.add(key);
+							logger.warning("Script", "missing BCS script {} (referenced by an actor/area)", name);
+						}
+						return null;
+					}
+					return new MemoryStream(name, bytes);
 				},
 			},
 		});

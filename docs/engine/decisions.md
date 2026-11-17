@@ -2001,3 +2001,23 @@ for missing strrefs (no warning). The port diagnostic now aggregates missing str
 into one debounced summary per burst ("N missing text strrefs in dialog.tlk (demo
 subset), e.g. ..."). Also removed the noisy per-boot Game.InitActorPos console.warn.
 Browser-verified: AR0601 loads with no crash + a single TLK summary. Gate 2203/2203.
+
+## 2026-11-17 — boolean IDS fix + missing-resource warnings (owner request)
+
+**boolean IDS**: Minsc's dialog (and script conditions) use True()/False() triggers
+resolved via boolean.ids (0 FALSE, 1 TRUE). It was absent from SCRIPT_IDS, so
+"Missing IDS file boolean for symbol false)!" errored and dialog transitions (e.g.
+opening his cell) failed. Added "boolean" to SCRIPT_IDS. Browser-verified: Minsc
+dialog no longer errors.
+
+**Missing-resource warnings** (owner: warn for anything missing needed for gameplay):
+- Missing BCS scripts referenced by actors/areas now warn once each (readScriptStream,
+  deduped) instead of silently loading a null script.
+- GetScriptedAnimation's per-call console.warn flood replaced with a deduped VVC
+  missing-effect warning via a boot service seam. (Full VVC BAM-factory loading +
+  host render is a later milestone.)
+
+Note: Imoen joining / assassin death at the end of the opening cutscene require the
+full interactive dialog/cutscene flow to progress (headless tick probe doesn't trigger
+JoinParty); the boolean fix unblocks True()/False() conditions but the cutscene
+progression needs deeper script-flow verification. Gate 2203/2203.
