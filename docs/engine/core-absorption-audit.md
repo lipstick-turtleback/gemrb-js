@@ -163,3 +163,21 @@ CHU/BAM GUI is a later milestone.
 - Dual ports still to reconcile: BCS (`ParseBCS.js` vs `BCS.js`), logging
   (`Logging.js`/`Logger.js` vs `MainLogger.js`), paperdoll (`Paperdoll.js` vs
   `CharAnimations.setupPaperdollColours`).
+
+## Progress update (2026-11-17, all formats absorbed)
+
+- **WED/PVRZ/PNG** → WEDImporter/PVRZImporter/PNGImporter (b6c69bc3).
+- **BIF/ACM/WAV/VAR + IE encryption** → BIFImporter/ACMReader/WAVReader/core/VarFile.js
+  - core/Streams/Encryption.js (DataStream.cpp:13–56 law) (5f8c61da).
+- **FNT/WFX** → TTFImporter/FNT.js + core/ResourceManager.js; **redundant sim-era
+  parseVef/parseVvc retired** (faithful VEFObject.loadVEF / ScriptedAnimation.loadVVC
+  are canonical, batch14/17 cover them) (a04da72d).
+
+**Every format decoder is now in the engine.** `@grb/core` is down to 7 files:
+`binary/errors` (BinaryFormatError/UnsupportedFormatError), `binary/reader`
+(BinaryReader — invented, to retire via DataStream), `binary/writer` (ByteWriter),
+`render/canvas` (RgbaCanvas), `world/area` (composeAreaView), `world/areas` (census),
+`index.js`. Remaining: absorb the primitives (errors/writer; convert plugin transport
+off BinaryReader onto DataStream), move composeAreaView/RgbaCanvas to engine/host,
+then delete `@grb/core`. Dual ports still to reconcile: BCS (ParseBCS vs BCS.js),
+logging (Logging/Logger vs MainLogger), paperdoll (Paperdoll vs CharAnimations).
