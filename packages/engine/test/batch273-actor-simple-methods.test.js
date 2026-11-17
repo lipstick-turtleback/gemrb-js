@@ -95,3 +95,44 @@ test("HasVisibleHP (Actor.cpp:11553)", () => {
 	a.setSpellState(OpcodeParams.SS_NOHPINFO);
 	assert.equal(a.hasVisibleHP(), false);
 });
+
+test("SetColor packs gradient bytes into IE_COLORS (Actor.cpp:8083–8118)", () => {
+	const a = mk(2);
+	a.Modified = new Array(256).fill(0);
+	// shift 0..3 writes one byte of the indexed color, preserving the others
+	a.setColor(0, 0x12); // index 0, byte 0
+	assert.equal(a.Modified[IE.IE_COLORS] & 0xff, 0x12);
+	a.setColor(16, 0x34); // index 0, byte 1 (shift 1)
+	assert.equal((a.Modified[IE.IE_COLORS] >>> 8) & 0xff, 0x34);
+	assert.equal(a.Modified[IE.IE_COLORS] & 0xff, 0x12, "byte 0 preserved");
+	a.setColor(2 * 16 + 3, 0x56); // index 3, byte 2
+	assert.equal((a.Modified[IE.IE_COLORS + 3] >>> 16) & 0xff, 0x56);
+	// shift 15 (idx 240) floods all 7 color stats with the gradient in every byte
+	a.setColor(240, 0xab);
+	for (let i = 0; i < 7; i++) {
+		assert.equal(a.Modified[IE.IE_COLORS + i] >>> 0, 0xabababab, `color ${i} flooded`);
+	}
+	// index > 6 is a no-op (would crash original IE)
+	a.Modified[IE.IE_COLORS] = 0;
+	a.setColor(7, 0xff);
+	assert.equal(a.Modified[IE.IE_COLORS], 0);
+	// shift > 3 (and not 15) is a no-op
+	a.setColor(4 * 16, 0xff); // shift 4
+	assert.equal(a.Modified[IE.IE_COLORS], 0);
+	// locked palette blocks the write for this AI cycle
+	a.anims = { lockPalette: true };
+	a.setColor(0, 0x99);
+	assert.equal(a.Modified[IE.IE_COLORS], 0);
+});
+
+test("ClearCurrentStanceAnims empties anim + shadow (Actor.cpp:10033–10037)", () => {
+	const a = mk(2);
+	a.currentStance = { anim: [{}], shadow: [{}] };
+	a.clearCurrentStanceAnims();
+	assert.deepEqual(a.currentStance.anim, []);
+	assert.deepEqual(a.currentStance.shadow, []);
+	// safe when currentStance is absent
+	delete a.currentStance;
+	a.clearCurrentStanceAnims();
+	assert.deepEqual(a.currentStance.anim, []);
+});

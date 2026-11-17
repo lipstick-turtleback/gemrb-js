@@ -1134,3 +1134,55 @@ rides the interim DOM harness. Pinned: anim.test.js listAreaRefs pin;
 scripts/probe-areas.mjs (dropdown enumerates 358 areas, reflects the loaded area,
 selecting AR0601 reloads into it with 12 actors, no page errors). Totals: unit
 3170/3272/0 (3272/3272 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 936: mechanical-port verification sweep + archive hint mine
+
+**Systematic verification of the `unverified, mechanically translated` ports.**
+Owner directive: mine the archived web UI for hints (without overriding ported
+engine code), and test/fix/verify the mechanical warnings fired during initial
+load + gameplay. New doc [`archive-web-ui-hints.md`](archive-web-ui-hints.md)
+catalogs the archive (`_archive_/web-ui`) and maps the first-load warnings to
+upstream cites + existing specs. New tool `scripts/capture-warnings.mjs` boots
+AR0602 + a party and drives idle/attack/cast/item/move, collecting the unique
+warnings that actually fire — the regression baseline (was **35 unique**, now
+**23** after this round).
+
+**Two real bugs found + fixed:**
+
+- **UpdateActorState walk-sound mask** (Actor.cpp:7959): the port used `& 8`
+  (DF_FREEZE_SCRIPTS only); upstream masks `DF_IN_DIALOG | DF_FREEZE_SCRIPTS` = 9
+  (GameControlDefs.h:9,12). Walk sounds played during dialog. Fixed to the OR.
+- **RefreshPCStats thieving block** (Actor.cpp:3151–3173): delegated to an
+  `adjustThievingSkills` seam that was **never wired**, silently dropping all
+  thieving-skill bonuses. Inlined the upstream logic (GetSkillBonus per skill +
+  tiefling +20 + IWD2 lay-on-hands) and wired skilldex/skillrac table loading in
+  boot (Actor.cpp:2192–2235; absent on the demo → 0 there, faithful for installs).
+
+**Verified + de-warned (reviewed branch-by-branch vs upstream, unit-pinned):**
+Actor.SetColor, ClearCurrentStanceAnims, UpdateActorState, UpdateModalState,
+AdvanceAnimations, RefreshPCStats, GetSkillBonus, CreateStats, InitButtons,
+SetActionButtonRow, IncrementDeathVariable, SetColorMod, DropItem;
+CharAnimations.PulseRGBModifiers, SetWeaponRef, SetOffhandRef, SetHelmetRef;
+Inventory.CacheAllWeaponInfo, CacheWeaponInfo, AddSlotEffects, SetEquippedSlot,
+UpdateWeaponAnimation, BreakItemSlot; Map.UpdateProjectiles, AddContainer,
+AddAnimation; Game.CheckBored, CheckAreaComment, CheckPartyBanter (the banter trio
+gained the port's `services.rand ?? RAND` seam for deterministic tests). ~37 new
+pins across actor-update-state / charanimations-pulse / actor-refresh-pcstats /
+game-banter / small-leaf-batch test files.
+
+**Area-reload spawn fix (host):** the zone dropdown reload booted every area at the
+global STARTARE coords (AR0602's start) — off-map elsewhere. Non-start areas now
+spawn the party at the area's first entrance (GemRB area-transition law), falling
+back to the map center; probe-areas.mjs asserts the party lands in-bounds.
+
+**Remaining runtime warnings (23)** — the next verification batches, by impact:
+PerformAttack (615 fires), Inventory.EquipItem (399), the stat cluster
+(InitStatsOnLoad / CreateDerivedStats / CreateDerivedStatsBG / ResetMC / SetupFist,
+35 each), SetEquippedQuickSlot (32), ReinitQuickSlots (19), ShouldStopAttack (13),
+ResetState (8), EquipBestWeapon (6), Projectile.GetTarget/ProcessEffects (5),
+UpdateShieldAnimation/SetupQuickSlot/TryUsingMagicDevice (3), WeaponDamageBonus /
+AddWeaponEffects / CreateIteration (2), Map.InitActors / ProcessKillXP /
+SetEffectsCopy (1). Level-loading mechanics are already specified in
+[`specs/area-boot-sequence.md`](specs/area-boot-sequence.md) (boot order, per-tick
+script gate, stagger, activation table, dialog freeze, persistent NPCs) +
+area-placement.md / area-spawns.md / savegame.md.

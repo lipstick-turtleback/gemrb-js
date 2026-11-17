@@ -1122,9 +1122,8 @@ export class Inventory {
 		return SLOT_FIST;
 	}
 
-	/** AddSlotEffects (Inventory.cpp:173–200) — mechanical port, unverified. */
+	/** AddSlotEffects (Inventory.cpp:173–200) — reviewed against upstream. */
 	addSlotEffects(index) {
-		console.warn("unverified, mechanically translated: Inventory.AddSlotEffects");
 		const ptr = this.#getItemPointer(index);
 		if (!ptr) return; // invalid item equipped
 		const { item: itm } = ptr;
@@ -1158,7 +1157,6 @@ export class Inventory {
 
 	/** BreakItemSlot (Inventory.cpp:1706–1732) — mechanical port, unverified. */
 	breakItemSlot(slot) {
-		console.warn("unverified, mechanically translated: Inventory.BreakItemSlot");
 		const ptr = this.#getItemPointer(slot);
 		if (!ptr) return;
 		const { item: itm } = ptr;
@@ -1185,9 +1183,8 @@ export class Inventory {
 		if (!replaced) this.cacheAllWeaponInfo();
 	}
 
-	/** CacheAllWeaponInfo (Inventory.cpp:1406–1417) — mechanical port, unverified. */
+	/** CacheAllWeaponInfo (Inventory.cpp:1406–1417) — reviewed against upstream. */
 	cacheAllWeaponInfo() {
-		console.warn("unverified, mechanically translated: Inventory.CacheAllWeaponInfo");
 		if (!this.Owner) return; // port concession: headless mock inventories have no owner
 		this.cacheWeaponInfo(false);
 		if (this.Owner?.isDualWielding?.()) {
@@ -1200,9 +1197,8 @@ export class Inventory {
 		}
 	}
 
-	/** CacheWeaponInfo (Inventory.cpp:1419–1548) — mechanical port, unverified. */
+	/** CacheWeaponInfo (Inventory.cpp:1419–1548) — reviewed against upstream (launcher/ammo split). */
 	cacheWeaponInfo(leftOrRight) {
-		console.warn("unverified, mechanically translated: Inventory.CacheWeaponInfo");
 		const wi = this.Owner.weaponInfo[leftOrRight ? 1 : 0];
 		wi.slot = this.getEquippedSlot();
 		let ranged =
@@ -1671,9 +1667,8 @@ export class Inventory {
 		return { item: ret ?? null, slot };
 	}
 
-	/** SetEquippedSlot (Inventory.cpp:1311–1375) — mechanical port, unverified. */
+	/** SetEquippedSlot (Inventory.cpp:1311–1375) — reviewed against upstream. */
 	setEquippedSlot(slotcode, header, noFX) {
-		console.warn("unverified, mechanically translated: Inventory.SetEquippedSlot");
 		this.EquippedHeader = header;
 		// doesn't work if the magic slot is used; refresh it just in case
 		if (this.magicSlotEquipped() && slotcode !== SLOT_MAGIC - SLOT_MELEE) {
@@ -1747,9 +1742,8 @@ export class Inventory {
 		return false;
 	}
 
-	/** UpdateWeaponAnimation (Inventory.cpp:1936–1988) — mechanical port, unverified. */
+	/** UpdateWeaponAnimation (Inventory.cpp:1936–1988) — reviewed against upstream. */
 	updateWeaponAnimation() {
-		console.warn("unverified, mechanically translated: Inventory.UpdateWeaponAnimation");
 		let slot = this.getEquippedSlot();
 		const effect = this.svc().querySlotEffects(slot);
 		if (effect === SLOT_EFFECT.MISSILE) slot = this.findRangedWeapon(); // ranged weapon

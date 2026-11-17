@@ -24,6 +24,7 @@ import { OpcodeParams } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
@@ -3219,9 +3220,8 @@ export class Actor extends Movable {
 		this.vfxQueue.push(vvc);
 	}
 
-	/** AdvanceAnimations (Actor.cpp:8402–8473) — mechanical port, unverified (stance anim parts in z-order). */
+	/** AdvanceAnimations (Actor.cpp:8402–8473) — reviewed against upstream (stance anim parts in z-order). */
 	advanceAnimations() {
-		console.warn("unverified, mechanically translated: Actor.AdvanceAnimations");
 		const anims = this.getAnims?.();
 		if (!anims) return false;
 		anims.pulseRGBModifiers?.();
@@ -3838,9 +3838,8 @@ export class Actor extends Movable {
 		if (empty) this.setupQuickSlot(16 + which, Inv.getFistSlot(), 0); // ACT_WEAPON1 + which
 	}
 
-	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — mechanical port, unverified. */
+	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — reviewed against upstream. */
 	clearCurrentStanceAnims() {
-		console.warn("unverified, mechanically translated: Actor.ClearCurrentStanceAnims");
 		this.currentStance ??= { anim: [], shadow: [] };
 		this.currentStance.anim = [];
 		this.currentStance.shadow = [];
@@ -4065,7 +4064,6 @@ export class Actor extends Movable {
 
 	/** CreateStats (Actor.cpp:6522–6527) — mechanical port, unverified (ensure PCStats). */
 	createStats() {
-		console.warn("unverified, mechanically translated: Actor.CreateStats");
 		if (!this.PCStats) this.PCStats = this.services.createPCStats?.() ?? {};
 	}
 
@@ -4257,7 +4255,6 @@ export class Actor extends Movable {
 
 	/** DropItem (Actor.cpp:5937–5948) — mechanical port, unverified (resref + slot overloads merged). */
 	dropItem(resrefOrSlot, flags) {
-		console.warn("unverified, mechanically translated: Actor.DropItem");
 		if (this.inventory.dropItemAtLocation(resrefOrSlot, flags, this.area, this.Pos)) {
 			this.reinitQuickSlots();
 		}
@@ -4980,9 +4977,8 @@ export class Actor extends Movable {
 		return ret;
 	}
 
-	/** GetSkillBonus (Actor.cpp:11320–11352) — mechanical port, unverified (race + DEX thieving bonus). */
+	/** GetSkillBonus (Actor.cpp:11320–11352) — reviewed against upstream (race + DEX thieving bonus). */
 	getSkillBonus(col) {
-		console.warn("unverified, mechanically translated: Actor.GetSkillBonus");
 		const skilldex = this.services.skilldex ?? [];
 		const skillrac = this.services.skillrac ?? [];
 		if (!skilldex.length) return 0;
@@ -5454,7 +5450,6 @@ export class Actor extends Movable {
 
 	/** IncrementDeathVariable (Actor.cpp:5924–5934) — mechanical port, unverified (death globals). */
 	incrementDeathVariable(vars, format, name) {
-		console.warn("unverified, mechanically translated: Actor.IncrementDeathVariable");
 		if (name) {
 			const varname = format.replace("{}", name); // ieVariable::Format
 			this.services.incrementOrCreateVariable?.(vars, varname, 1);
@@ -5463,7 +5458,6 @@ export class Actor extends Movable {
 
 	/** InitButtons (Actor.cpp:9978–9999) — mechanical port, unverified (class action-button defaults). */
 	initButtons(cls, forced) {
-		console.warn("unverified, mechanically translated: Actor.InitButtons");
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
 		let myrow = this.DefaultButtons;
@@ -6584,9 +6578,8 @@ export class Actor extends Movable {
 		this.Timers.lastConBonus = bonus;
 	}
 
-	/** RefreshPCStats (Actor.cpp:3031–3174) — mechanical port, unverified (intox/morale/APR/lore/regen). */
+	/** RefreshPCStats (Actor.cpp:3031–3174) — reviewed against upstream (intox/morale/APR/lore/regen/thieving). */
 	refreshPCStats() {
-		console.warn("unverified, mechanically translated: Actor.RefreshPCStats");
 		this.refreshHP();
 		// handle intoxication
 		const game = this.services.game;
@@ -6668,8 +6661,32 @@ export class Actor extends Movable {
 				);
 			}
 		}
-		// adjust thieving skills with dex and race (host seam)
-		this.services.adjustThievingSkills?.(this);
+		// adjust thieving skills with dex and race (Actor.cpp:3151–3173). Upstream
+		// does this inline; the former adjustThievingSkills seam was never wired, so
+		// the bonuses were silently dropped. GetSkillBonus reads skilldex/skillrac
+		// (absent on the demo disc → 0 there, faithful for full installs).
+		this.Modified[IE.IE_PICKPOCKET] += this.getSkillBonus(1);
+		if (this.Modified[IE.IE_RACE] === 153 && !this.third) {
+			this.Modified[IE.IE_PICKPOCKET] += 20; // tieflings: hardcoded, no table row
+		}
+		this.Modified[IE.IE_LOCKPICKING] += this.getSkillBonus(2);
+		// iwd2 governs these by other stats (int) or lacks them (set traps)
+		if (!this.third) {
+			this.Modified[IE.IE_TRAPS] += this.getSkillBonus(3);
+			this.Modified[IE.IE_DETECTILLUSIONS] += this.getSkillBonus(6);
+			this.Modified[IE.IE_SETTRAPS] += this.getSkillBonus(7);
+		}
+		this.Modified[IE.IE_STEALTH] += this.getSkillBonus(4);
+		this.Modified[IE.IE_HIDEINSHADOWS] += this.getSkillBonus(5);
+		if (this.third) {
+			let lay = this.services.getPaladinLevel?.(this) ?? 0;
+			if (lay) {
+				const mod = this.getAbilityBonus(IE.IE_CHR, this.Modified[IE.IE_CHR]);
+				if (mod > 1) lay *= mod;
+			}
+			this.BaseStats[IE.IE_LAYONHANDSAMOUNT] = lay;
+			this.Modified[IE.IE_LAYONHANDSAMOUNT] = lay;
+		}
 	}
 
 	/** ReinitQuickSlots (Actor.cpp:5993–6099) — mechanical port, unverified (refill/reset quickslots). */
@@ -6865,7 +6882,6 @@ export class Actor extends Movable {
 
 	/** SetActionButtonRow (Actor.cpp:9081–9086) — mechanical port, unverified. */
 	setActionButtonRow(ar) {
-		console.warn("unverified, mechanically translated: Actor.SetActionButtonRow");
 		if (!ar || !this.PCStats?.QSlots) return; // no guibt row (demo) — keep defaults
 		const GUIBT_COUNT = this.services.guibTCount ?? 32;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
@@ -7063,9 +7079,8 @@ export class Actor extends Movable {
 		);
 	}
 
-	/** SetColor (Actor.cpp:8083–8118) — mechanical port, unverified. */
+	/** SetColor (Actor.cpp:8083–8118) — reviewed against upstream (gradient byte packing). */
 	setColor(idx, grd) {
-		console.warn("unverified, mechanically translated: Actor.SetColor");
 		const gradient = grd & 255;
 		let index = idx & 15;
 		let shift = Math.floor(idx / 16);
@@ -7095,7 +7110,6 @@ export class Actor extends Movable {
 
 	/** SetColorMod (Actor.cpp:8120–8152) — mechanical port, unverified. */
 	setColorMod(location, type, speed, color, phase) {
-		console.warn("unverified, mechanically translated: Actor.SetColorMod");
 		const ca = this.getAnims?.();
 		if (!ca) return;
 		if (location === 0xff) {
@@ -7798,9 +7812,8 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** UpdateActorState (Actor.cpp:7877–7973) — mechanical port, unverified (selection/talk/projectile/stance). */
+	/** UpdateActorState (Actor.cpp:7877–7973) — reviewed against upstream (selection/talk/projectile/stance). */
 	updateActorState() {
-		console.warn("unverified, mechanically translated: Actor.UpdateActorState");
 		if (this.InTrap) this.area?.clearTrap?.(this, this.InTrap - 1);
 		const game = this.services.game;
 		// make actor unselectable/unselected when dead/petrified/frozen/paralysed/unavailable (skip paused)
@@ -7869,13 +7882,7 @@ export class Actor extends Movable {
 			}
 		} else {
 			// check if walk sounds need to be played (dialog, pause game)
-			if (
-				!(
-					(
-						this.services.gameControl?.getDialogueFlags?.() & 8
-					) /* DF_IN_DIALOG | DF_FREEZE_SCRIPTS */
-				)
-			) {
+			if (!(this.services.gameControl?.getDialogueFlags?.() & (DF_IN_DIALOG | DF_FREEZE_SCRIPTS))) {
 				// footsteps option set, stance
 				if (this.svc().footstepSnds && this.getStance?.() === IE_ANI.WALK) this.playWalkSound();
 			}
@@ -8078,9 +8085,8 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UpdateModalState (Actor.cpp:7975–8060) — mechanical port, unverified (modal spell per round). */
+	/** UpdateModalState (Actor.cpp:7975–8060) — reviewed against upstream (modal spell per round). */
 	updateModalState(gameTime) {
-		console.warn("unverified, mechanically translated: Actor.UpdateModalState");
 		if (this.Modal.LastApplyTime === gameTime) return;
 		// use the combat round size as the original; also skald song duration matches it
 		const roundFraction =

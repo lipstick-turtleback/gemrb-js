@@ -454,10 +454,14 @@ async function boot(filesystem, label) {
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
 	const startX = Number.parseInt(startTable?.getRow("START_XPOS")?.[0] ?? "0", 10);
 	const startY = Number.parseInt(startTable?.getRow("START_YPOS")?.[0] ?? "0", 10);
-	const startPos = {
-		x: startX || area.canvas.width / 2,
-		y: startY || area.canvas.height / 2,
-	};
+	// The STARTARE table is the *game-start* position (AR0602). Entering any other
+	// zone, the party appears at that area's entrance (GemRB area transition), not
+	// the global start coords — which would land off-map / in a wall elsewhere.
+	const isStartArea = areaName === startArea;
+	const entrancePos = !isStartArea ? map.entrances?.[0]?.pos : null;
+	const startPos = isStartArea
+		? { x: startX || area.canvas.width / 2, y: startY || area.canvas.height / 2 }
+		: (entrancePos ?? { x: area.canvas.width / 2, y: area.canvas.height / 2 });
 	const view = { x: 0, y: 0, zoom: 1 };
 	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the
 	// explored/visible masks (Map.updateFog each tick); the host fills the fog

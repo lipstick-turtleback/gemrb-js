@@ -898,6 +898,29 @@ export async function bootEngine({
 	actorServices.statConHpNormal = STAT_CON_HP_NORMAL;
 	actorServices.statConHpWarrior = STAT_CON_HP_WARRIOR;
 
+	// Thieving-skill bonus tables (Actor.cpp:2192–2235): rows become
+	// [lookupValue, col0, col1, ...] for GetSkillBonus. skilldex rows are named by
+	// DEX value; skillrac rows by race name (resolved via race.ids). Absent on the
+	// demo disc → empty arrays → GetSkillBonus returns 0 there (faithful).
+	const loadSkillTable = (ref, nameToValue) => {
+		const tm = gameData.loadTable(ref, true);
+		if (!tm) return [];
+		const cols = tm.getColumnCount();
+		const rows = [];
+		for (let i = 0; i < tm.getRowCount(); i++) {
+			const row = [nameToValue(tm.getRowName(i))];
+			for (let j = 0; j < cols; j++) row.push(tm.queryFieldSigned(i, j));
+			rows.push(row);
+		}
+		return rows;
+	};
+	actorServices.skilldex = loadSkillTable("skilldex", (n) => Number.parseInt(n, 10) || 0);
+	const raceIds = cache.peekIds("race");
+	actorServices.skillrac = loadSkillTable(
+		"skillrac",
+		(n) => raceIds?.symbolToValue?.get(String(n).toUpperCase()) ?? 0,
+	);
+
 	// --- GameControl stub: the viewport/dialog state the engine consults. The host
 	// owns the camera (moveViewportTo is a no-op seam — the dialog centering is a
 	// render-fidelity step). The viewport defaults to "everything" (the interim host

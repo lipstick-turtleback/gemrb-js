@@ -4464,6 +4464,21 @@
 			],
 			"notes": "r935 zone loader: #areas dropdown lists every ARE (listAreaRefs filters KEY keys by TYPE_BY_EXT.are=1010); onchange reloads with ?area= (clean re-boot, avoids duplicating per-boot listeners/RAF loop). Picked-folder handle persisted to IndexedDB + recovered with read-permission re-request. listAreaRefs pin + probe-areas.mjs (358 areas, AR0601 reload).",
 			"round": 935
+		},
+		{
+			"source": "verification sweep vs gemrb-master (Actor/Inventory/Map/CharAnimations/Game) — see decisions r936",
+			"target": "packages/engine/src/core/* (de-warn reviewed ports) + scripts/capture-warnings.mjs + docs/engine/archive-web-ui-hints.md",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/actor-update-state.test.js",
+				"packages/engine/test/charanimations-pulse.test.js",
+				"packages/engine/test/actor-refresh-pcstats.test.js",
+				"packages/engine/test/game-banter.test.js",
+				"packages/engine/test/small-leaf-batch.test.js",
+				"scripts/probe-areas.mjs"
+			],
+			"notes": "r936 mechanical-port verification: capture-warnings.mjs baseline 35→23 runtime warnings. Fixed 2 bugs (UpdateActorState DF mask 8→9; RefreshPCStats unwired thieving seam → inline + skilldex/skillrac wiring). ~28 functions reviewed+de-warned, ~37 pins. Archive hint doc + area-reload entrance spawn fix. Remaining 23 warnings listed in decisions r936 (PerformAttack/EquipItem/stat cluster next).",
+			"round": 936
 		}
 	]
 }

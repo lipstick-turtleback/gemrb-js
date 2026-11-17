@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Small-leaf verification pins (round 936): Actor.SetColorMod (Actor.cpp:8120–8152),
+// Actor.IncrementDeathVariable (Actor.cpp:5924–5934), Map.AddContainer
+// (Map.cpp:3262–3275), Map.AddAnimation (Map.cpp:1588–1600).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PaletteType } from "../src/core/CharAnimations.js";
+import { AreaMap } from "../src/core/Map.js";
+import { Actor } from "../src/index.js";
+
+test("SetColorMod: location 0xff sets the global modifier (Actor.cpp:8126–8138)", () => {
+	const a = new Actor({});
+	const ca = { GlobalColorMod: { locked: false, phase: 0 }, ColorMods: [] };
+	a.getAnims = () => ca;
+	a.setColorMod(0xff, 2, 5, { r: 1, g: 2, b: 3 }, 0);
+	assert.equal(ca.GlobalColorMod.type, 2);
+	assert.equal(ca.GlobalColorMod.speed, 5);
+	assert.equal(ca.GlobalColorMod.locked, true, "phase 0 -> locked");
+	assert.equal(ca.GlobalColorMod.phase, 0);
+	// locked global blocks a phased update
+	a.setColorMod(0xff, 3, 9, { r: 0, g: 0, b: 0 }, 4);
+	assert.equal(ca.GlobalColorMod.type, 2, "locked blocks phased change");
+});
+
+test("SetColorMod: packed location remaps 00xx0yyy -> 000xxyyy (Actor.cpp:8141–8143)", () => {
+	const a = new Actor({});
+	const ca = { GlobalColorMod: {}, ColorMods: Array.from({ length: 64 }, () => ({ phase: 0 })) };
+	a.getAnims = () => ca;
+	// location 0x10 (bit4) -> (0x10 & 7)=0 | ((0x10>>1)&0x18)=0x08 -> index 8
+	a.setColorMod(0x10, 1, 3, { r: 9, g: 9, b: 9 }, 2);
+	assert.equal(ca.ColorMods[8].type, 1);
+	assert.equal(ca.ColorMods[8].phase, 2);
+	// invalid location bits reject
+	a.setColorMod(0x40, 1, 3, { r: 0, g: 0, b: 0 }, 0); // 0x40 & 0xffffffc8 != 0
+	assert.equal(ca.ColorMods[0].type, undefined, "invalid location rejected");
+});
+
+test("IncrementDeathVariable: {} format substitution (Actor.cpp:5924–5934)", () => {
+	const calls = [];
+	const a = new Actor({ incrementOrCreateVariable: (vars, name, val) => calls.push([name, val]) });
+	const vars = {};
+	a.incrementDeathVariable(vars, "{}_DEAD", "Imoen");
+	assert.deepEqual(calls, [["Imoen_DEAD", 1]]);
+	a.incrementDeathVariable(vars, "KILL_{}", "");
+	assert.equal(calls.length, 1, "empty name is a no-op");
+});
+
+test("Map.AddContainer: builds + registers a container (Map.cpp:3262–3275)", () => {
+	const map = new AreaMap("test");
+	const added = [];
+	map.tileMap = { addContainer: (c) => added.push(c) };
+	const c = map.addContainer("heap_1.2", 4, null);
+	assert.equal(c.getScriptName(), "heap_1.2");
+	assert.equal(c.containerType, 4);
+	assert.equal(added.length, 1);
+	assert.equal(added[0], c);
+});
+
+test("Map.AddAnimation: inserts in height order (Map.cpp:1588–1600)", () => {
+	const map = new AreaMap("test");
+	const mk = (h) => ({ getHeight: () => h });
+	map.addAnimation(mk(5));
+	map.addAnimation(mk(1));
+	map.addAnimation(mk(9));
+	map.addAnimation(mk(3));
+	assert.deepEqual(
+		map.animations.map((a) => a.getHeight()),
+		[1, 3, 5, 9],
+	);
+});
+
+test("CreateStats / SetActionButtonRow / InitButtons (Actor.cpp:6522,9081,9978)", () => {
+	const a = new Actor({ createPCStats: () => ({ QSlots: new Array(32).fill(0) }), guibTCount: 32 });
+	a.createStats();
+	assert.ok(a.PCStats, "CreateStats allocates PCStats");
+	const row = new Array(32).fill(7);
+	a.setActionButtonRow(row);
+	assert.equal(a.PCStats.QSlots[0], 7);
+	assert.equal(a.PCStats.QSlots[31], 7);
+	// InitButtons: QSlots[0] == 0xff -> load the class default row
+	a.PCStats.QSlots[0] = 0xff;
+	a.DefaultButtons = new Array(32).fill(0);
+	a.services.classcount = 10;
+	a.services.guibTDefaults = { 2: new Array(32).fill(42) };
+	a.initButtons(2, false);
+	assert.equal(a.PCStats.QSlots[0], 42, "fighter default row loaded");
+	// already-initialized (QSlots[0] != 0xff) and not forced -> no-op
+	a.PCStats.QSlots[0] = 5;
+	a.initButtons(2, false);
+	assert.equal(a.PCStats.QSlots[0], 5, "no re-init unless forced");
+});

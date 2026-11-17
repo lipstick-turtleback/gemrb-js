@@ -1170,18 +1170,18 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckAreaComment (Game.cpp:2546–2576) — mechanical port, unverified. */
+	/** CheckAreaComment (Game.cpp:2546–2576) — reviewed against upstream (area-entry banter). */
 	checkAreaComment() {
-		console.warn("unverified, mechanically translated: Game.CheckAreaComment");
+		const rand = this.services.rand ?? RAND;
 		if (this.combatCounter) return;
 		if (this.services.inCutSceneMode?.()) return;
 		if (this.gameTime % 600 !== 0) return;
 		if (!this.pcs.length) return; // port safety: upstream Roll(1,0) asserts
-		if (RAND(1, 100) > 16) return; // yep, the original used 16%
-		const offset = RAND(1, this.pcs.length);
+		if (rand(1, 100) > 16) return; // yep, the original used 16%
+		const offset = rand(1, this.pcs.length);
 		const pc = this.pcs[offset - 1];
 		if (!pc) return;
-		if (pc === this._prevCommentPC && RAND(1, 10) !== 1) return;
+		if (pc === this._prevCommentPC && rand(1, 10) !== 1) return;
 		this._prevCommentPC = pc;
 		const tm =
 			this.services.gameData?.loadTable?.("comment", true) ??
@@ -1198,9 +1198,9 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckBored (Game.cpp:2465–2493) — mechanical port, unverified. */
+	/** CheckBored (Game.cpp:2465–2493) — reviewed against upstream (bored banter timer). */
 	checkBored() {
-		console.warn("unverified, mechanically translated: Game.CheckBored");
+		const rand = this.services.rand ?? RAND;
 		const boredTimeout = this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
 		if (!boredTimeout) return;
 		if (this.services.inCutSceneMode?.()) return;
@@ -1209,7 +1209,7 @@ export class Game extends Scriptable {
 		// randomly pick a pc, make sure he's "orderable"
 		let complained = false;
 		const size = this.pcs.length;
-		const offset = RAND(1, size);
+		const offset = rand(1, size);
 		for (let idx = offset; idx < offset + size; idx++) {
 			const pc = this.pcs[idx % size];
 			if (!pc.validTarget?.(GA.SELECT)) continue;
@@ -1262,9 +1262,9 @@ export class Game extends Scriptable {
 		return false;
 	}
 
-	/** CheckPartyBanter (Game.cpp:2496–2543) — mechanical port, unverified. */
+	/** CheckPartyBanter (Game.cpp:2496–2543) — reviewed against upstream (party banter). */
 	checkPartyBanter() {
-		console.warn("unverified, mechanically translated: Game.CheckPartyBanter");
+		const rand = this.services.rand ?? RAND;
 		const size = this.pcs.length;
 		if (size < 2) return false;
 		// did scripts disable us
@@ -1276,15 +1276,15 @@ export class Game extends Scriptable {
 			this.services.loadTable?.("banttimg", true);
 		if (!bantTiming) return false;
 		if (this.gameTime % bantTiming.queryFieldSigned("FREQUENCY", "VALUE") !== 0) return false;
-		if (RAND(1, 100) > bantTiming.queryFieldSigned("PROBABILITY", "VALUE")) return false;
+		if (rand(1, 100) > bantTiming.queryFieldSigned("PROBABILITY", "VALUE")) return false;
 		// randomly pick a pc
-		const offset = RAND(1, size);
+		const offset = rand(1, size);
 		const originator = this.pcs[offset - 1];
 		const oMap = originator.getCurrentArea();
 		if (oMap !== this.getCurrentArea()) return false;
 		if (
 			originator === this._prevBanterPC &&
-			RAND(1, 100) > bantTiming.queryFieldSigned("SPECIALPROBABILITY", "VALUE")
+			rand(1, 100) > bantTiming.queryFieldSigned("SPECIALPROBABILITY", "VALUE")
 		) {
 			return false;
 		}

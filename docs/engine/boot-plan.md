@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 935) — playable dungeon sandbox + zone loader: combat, AI, dialog, party, spells, equipping, items, scrolls, loot, animation, depth sort, projectile art, fog of war, area animations
+## Current status (round 936) — playable dungeon sandbox + zone loader + mechanical-port verification sweep: combat, AI, dialog, party, spells, equipping, items, scrolls, loot, animation, depth sort, projectile art, fog of war, area animations
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working

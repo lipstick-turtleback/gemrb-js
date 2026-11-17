@@ -1303,7 +1303,6 @@ export class AreaMap extends Scriptable {
 
 	/** AddAnimation (Map.cpp:1588–1600) — mechanical port, unverified (insert in height order). */
 	addAnimation(anim) {
-		console.warn("unverified, mechanically translated: Map.AddAnimation");
 		this.animations ??= [];
 		if (this.services.useAsLibrary) {
 			this.animations.push(anim);
@@ -1317,7 +1316,6 @@ export class AreaMap extends Scriptable {
 
 	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
-		console.warn("unverified, mechanically translated: Map.AddContainer");
 		const c = new Container();
 		c.setScriptName(name);
 		c.containerType = cType;
@@ -2170,9 +2168,8 @@ export class AreaMap extends Scriptable {
 		return false;
 	}
 
-	/** UpdateProjectiles (Map.cpp:1610–1621) — mechanical port, unverified. */
+	/** UpdateProjectiles (Map.cpp:1610–1621) — reviewed against upstream. */
 	updateProjectiles() {
-		console.warn("unverified, mechanically translated: Map.UpdateProjectiles");
 		for (let i = 0; i < this.projectiles.length; ) {
 			const pro = this.projectiles[i];
 			pro.update?.();

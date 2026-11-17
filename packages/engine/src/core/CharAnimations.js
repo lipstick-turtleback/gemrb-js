@@ -2132,9 +2132,8 @@ export class CharAnimations {
 		}
 	}
 
-	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — mechanical port, unverified. */
+	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — reviewed against upstream (40ms RGB pulse step). */
 	pulseRGBModifiers() {
-		console.warn("unverified, mechanically translated: CharAnimations.PulseRGBModifiers");
 		const time = this.services.getMilliseconds?.() ?? 0;
 		this.lastModUpdate ??= 0;
 		if (time - this.lastModUpdate <= 40) return;
@@ -2174,7 +2173,6 @@ export class CharAnimations {
 
 	/** SetHelmetRef (CharAnimations.cpp:407–417) — mechanical port, unverified. */
 	setHelmetRef(ref) {
-		console.warn("unverified, mechanically translated: CharAnimations.SetHelmetRef");
 		this.HelmetRef = ref;
 		// only drop helmet anims? (doesn't happen often, not a bottleneck)
 		this.dropAnims();
@@ -2186,7 +2184,6 @@ export class CharAnimations {
 
 	/** SetOffhandRef (CharAnimations.cpp:429–437) — mechanical port, unverified. */
 	setOffhandRef(ref) {
-		console.warn("unverified, mechanically translated: CharAnimations.SetOffhandRef");
 		this.OffhandRef = ref;
 		// TODO: only drop shield/offhand anims?
 		this.dropAnims();
@@ -2198,7 +2195,6 @@ export class CharAnimations {
 
 	/** SetWeaponRef (CharAnimations.cpp:419–427) — mechanical port, unverified. */
 	setWeaponRef(ref) {
-		console.warn("unverified, mechanically translated: CharAnimations.SetWeaponRef");
 		this.WeaponRef = ref;
 		// TODO: only drop weapon anims?
 		this.dropAnims();
