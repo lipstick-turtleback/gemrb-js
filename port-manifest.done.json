@@ -3991,6 +3991,14 @@
 			"tests": ["packages/engine/test/boot-items.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r927 item use: string/resref union accessors, ChargeItem CHG constant fix (BREAK fall-through), CHG_DAY guards, kit potion POTN54→POTN08 (POTN54 has no headers on demo) with default charges (-1). Host item bar drinks via UseItem(ref,Myself). Potion heal + consumption pinned headlessly and in the browser probe.",
 			"round": 927
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4741 (fxCastSpell) + core/GameScript/GameScript.cpp (ScriptRuntime) + core/Interface.cpp:328–401 (unhardcoded mounting)",
+			"target": "packages/engine/src/core/GameScript/GameScript.js + boot.js (gemact fallback, useItemCommand) + apps/game (item bar scrolls)",
+			"status": "verified",
+			"tests": ["packages/engine/test/boot-items.test.js", "scripts/probe-boot-combat.mjs"],
+			"notes": "r928 scrolls: resistance (SCRL03 +50 acid) and cast-spell (SCRL1B → SPWI217 Scorcher 3d6) verified. ScriptRuntime.generateActionDirect assigned; vendored shared gemact.ids merged under the game partial gemact (ForceSpellRES opcode 113). eng.useItemCommand helper (clean global-ID target). Host item bar lists scrolls with target mode; fighter kit carries SCRL03.",
+			"round": 928
 		}
 	]
 }

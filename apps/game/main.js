@@ -283,34 +283,42 @@ async function boot(filesystem, label) {
 	};
 
 	// --- Item bar (interim GUI for the ported UseItem action) ---
-	// Usable potions of the selected PC; clicking drinks one (self-target).
+	// Usable potions + scrolls of the selected PC. Potions drink on self; scrolls
+	// arm a target mode (click an actor to use the scroll on them).
 	const itembarEl = document.getElementById("itembar");
 	let itembarSig = "";
+	let pendingItem = null; // { pc, ref }
 	const refreshItembar = () => {
 		const pc = [...selected].find((a) => a.InParty && eng.game.pcs.includes(a)) ?? eng.game.pcs[0];
-		const potions = [];
+		const items = [];
 		if (pc?.inventory) {
 			for (const slot of pc.inventory.Slots) {
-				if (slot?.ItemResRef?.toUpperCase().startsWith("POTN") && slot.Usages?.[0] > 0) {
-					potions.push(slot.ItemResRef.toUpperCase());
-				}
+				const ref = slot?.ItemResRef?.toUpperCase();
+				if ((ref?.startsWith("POTN") || ref?.startsWith("SCRL")) && slot.Usages?.[0] > 0)
+					items.push(ref);
 			}
 		}
-		const sig = `${pc?.getGlobalID() ?? 0}:${potions.join(",")}`;
+		const sig = `${pc?.getGlobalID() ?? 0}:${items.join(",")}`;
 		if (sig === itembarSig) return;
 		itembarSig = sig;
 		itembarEl.replaceChildren();
-		for (const ref of [...new Set(potions)]) {
+		for (const ref of [...new Set(items)]) {
+			const isPotion = ref.startsWith("POTN");
 			const btn = document.createElement("button");
 			btn.type = "button";
-			btn.textContent = `Drink ${ref}`;
+			btn.textContent = (isPotion ? "Drink " : "Use ") + ref;
 			const it = eng.gameData.getItem(ref, true);
-			if (it)
-				eng.prefetchString(it.ItemName).then((name) => (btn.textContent = name || `Drink ${ref}`));
+			if (it) eng.prefetchString(it.ItemName).then((name) => (btn.textContent = name || ref));
 			btn.addEventListener("click", () => {
-				const action = eng.textCompiler.generateActionDirect(`UseItem("${ref}",Myself)`, pc);
-				if (action) pc.commandActor(action);
-				itembarSig = ""; // force refresh (the charge is spent)
+				if (isPotion) {
+					eng.useItemCommand(pc, ref); // self-use
+					itembarSig = ""; // force refresh (the charge is spent)
+				} else {
+					pendingItem = { pc, ref };
+					for (const b of itembarEl.children) b.classList.remove("pending");
+					btn.classList.add("pending");
+					setStatus(`Use ${ref}: click a target`);
+				}
 			});
 			itembarEl.append(btn);
 		}
@@ -761,6 +769,14 @@ async function boot(filesystem, label) {
 			return;
 		}
 		const nearest = actorAt(x, y);
+		if (nearest && pendingItem) {
+			// item target mode: command UseItem on the clicked actor (scrolls)
+			eng.useItemCommand(pendingItem.pc, pendingItem.ref, nearest);
+			pendingItem = null;
+			itembarSig = "";
+			refreshItembar();
+			return;
+		}
 		if (nearest && pendingSpell) {
 			// spell target mode: command the Spell action (the GUI's cast role)
 			eng.castSpellCommand(pendingSpell.caster, pendingSpell.ref, nearest);

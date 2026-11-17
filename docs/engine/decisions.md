@@ -904,3 +904,36 @@ Host: an item bar (right of the spell bar) lists the selected PC's usable
 potions with TLK names; clicking commands UseItem("<ref>",Myself) — the interim
 GUI for the quick-item slots. Totals: unit 3156/3252/0 (3252/3252 with
 GRB_TEST_DATA).
+
+## 2026-11-17 — round 928: scrolls — resistance and cast-spell, the gemact fallback
+
+**Scrolls work.** Both families verified on the real demo disc: a Scroll of Acid
+Resistance (SCRL03, op 27) raises acid resistance +50 on self-use; a Scroll of
+Agannazar's Scorcher (SCRL1B, op 146 Spell:Cast) casts SPWI217 at a clicked
+target through ForceSpellRES and rolls 3d6 damage. Both consume the scroll
+(CHG_BREAK). Pinned (boot-items.test.js, now 4 pins) + a browser probe scroll
+phase; the host item bar lists scrolls with a click-to-target mode.
+
+The chain: UseItem → item projectile → payload op 146 → fxCastSpell
+(FXOpcodes.cpp:4741, mode 0) → ForceSpellRES action → spellCore → the spell's
+own projectile. Two gaps fixed:
+
+- **ScriptRuntime dropped generateActionDirect**: initializeIEScript passes it
+  (ScriptTables.js:298) but the ctor only assigned generateAction/generateTrigger,
+  so fxCastSpell's `runtime.generateActionDirect(...)` was undefined. Added the
+  destructure + assignment (GameScript.js).
+- **The demo gemact.ids is partial — no ForceSpellRES** (opcode 113). GemRB mounts
+  unhardcoded/shared as a fallback resource source (Interface.cpp:328–401); the
+  vendored shared gemact.ids has ForceSpellRES/ForceSpellPointRES. boot's
+  loadSymbol now merges the shared gemact/gemtrig under the game's: it parses
+  `sharedText + gameEntriesText` (IdsTable.findString scans backward, last match
+  wins, so game entries appended last take priority). Verified safe: the only
+  text-generated spell cast is Spell(31), which the shared table does not
+  override; compiled BCS uses stored params, not prototypes.
+
+Also: **eng.useItemCommand(caster, ref, target?)** — the GUI quick-item role,
+building UseItem("<ref>",target) with a clean global-ID target object (the
+"Myself" default object's filters reject a clicked target; same placeholder trick
+as castSpellCommand). Defaults to self-use. The fighter kit now carries SCRL03 so
+the host has a scroll to try. Totals: unit 3156/3254/0 (3254/3254 with
+GRB_TEST_DATA).

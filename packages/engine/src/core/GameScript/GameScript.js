@@ -90,6 +90,7 @@ export class ScriptRuntime {
 		setCutSceneMode = () => {},
 		inCutSceneMode,
 		generateAction,
+		generateActionDirect = (text, target) => generateAction(text),
 		generateTrigger,
 		readScriptStream = () => null,
 		parser,
@@ -143,6 +144,7 @@ export class ScriptRuntime {
 				return control?.inCutscene?.() ?? false;
 			});
 		this.generateAction = generateAction;
+		this.generateActionDirect = generateActionDirect;
 		this.generateTrigger = generateTrigger;
 		this.randomNumValue = 0;
 		this.readScriptStream = readScriptStream;

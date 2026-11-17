@@ -50,6 +50,63 @@ test("action string/resref parameters are one union field (GameScript.h:196)", {
 	assert.equal(action.string0Parameter, "POTN09", "writes through the alias");
 });
 
+test("resistance scroll: UseItem applies the resistance bonus (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pump } = await bootItemArena();
+	await eng.cache.prefetchItem("SCRL03");
+	const fighter = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		name: "FIGHTER",
+		abilities: { str: 18, con: 16 },
+	});
+	fighter.setPos({ x: 3666, y: 2878 }, true);
+	map.addActor(fighter, true);
+	eng.game.joinParty(fighter);
+	fighter.inventory.addSlotItemRes("SCRL03", 19, -1, 0, 0);
+	const before = fighter.getStat(17 /* IE_RESISTACID */);
+	assert.ok(eng.useItemCommand(fighter, "SCRL03")); // self-use
+	pump(80);
+	assert.equal(
+		fighter.getStat(17 /* IE_RESISTACID */),
+		before + 50,
+		"Scroll of Acid Resistance +50",
+	);
+	assert.equal(fighter.inventory.Slots[19], null, "scroll consumed");
+});
+
+test("cast-spell scroll: ForceSpellRES casts the spell at the target (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pump } = await bootItemArena();
+	await eng.cache.prefetchItem("SCRL1B");
+	await eng.cache.prefetchSpell("SPWI217"); // Agannazar's Scorcher
+	const fighter = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		name: "FIGHTER",
+		abilities: { str: 18, con: 16 },
+	});
+	fighter.setPos({ x: 3666, y: 2878 }, true);
+	map.addActor(fighter, true);
+	eng.game.joinParty(fighter);
+	await eng.cache.prefetchCreature("MEPFIR01");
+	const foe = eng.gameData.getCreature("MEPFIR01");
+	foe.setPos({ x: 3720, y: 2878 }, true);
+	map.addActor(foe, true);
+	foe.Scripts.fill(null);
+	foe.InternalFlags |= 0x10000 | 0x40000;
+	fighter.inventory.addSlotItemRes("SCRL1B", 20, -1, 0, 0);
+	const hp0 = foe.getStat(0);
+	// the demo gemact.ids lacks ForceSpellRES — the vendored shared fallback supplies it
+	assert.ok(eng.useItemCommand(fighter, "SCRL1B", foe));
+	pump(250);
+	assert.ok(foe.getStat(0) < hp0, "Scorcher damaged the target");
+	assert.ok(foe.LastDamage >= 3, "3d6 scorcher dice rolled");
+	assert.equal(fighter.inventory.Slots[20], null, "scroll consumed");
+});
+
 test("Potion of Healing: UseItem heals and the charge breaks the item (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {

@@ -25,6 +25,7 @@ import {
 	parseSto,
 	parseTlk,
 	UNHARDCODED_BG2,
+	UNHARDCODED_SHARED,
 } from "@grb/core";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
@@ -484,7 +485,7 @@ export async function bootEngine({
 	// the PC template (CharGen.py:20 CreatePlayer("charbase")) — THAC0 20 / saves 20
 	await cache.prefetchCreature("CHARBASE");
 	// the starting kit (demo-verified resrefs; createPartyMember equips them)
-	await Promise.all(["SW1H01", "LEAT01", "POTN08"].map((r) => cache.prefetchItem(r)));
+	await Promise.all(["SW1H01", "LEAT01", "POTN08", "SCRL03"].map((r) => cache.prefetchItem(r)));
 	// the demo party's starting spells (mage offense/defense, cleric party/heal)
 	await Promise.all(
 		["SPWI112", "SPWI114", "SPPR101", "SPPR103"].map((r) => cache.prefetchSpell(r)),
@@ -976,7 +977,23 @@ export async function bootEngine({
 	let script = null;
 	try {
 		script = initializeIEScript({
-			loadSymbol: (name) => cache.peekIds(name),
+			loadSymbol: (name) => {
+				const ids = cache.peekIds(name);
+				// GemRB mounts unhardcoded/shared as a fallback resource source
+				// (Interface.cpp:328–401). The demo's gemact.ids is partial (no
+				// ForceSpellRES — needed by scroll/cast-spell effects); fill absent
+				// entries from the vendored shared table, game entries winning.
+				if (name === "gemact" || name === "gemtrig") {
+					const fallbackText = UNHARDCODED_SHARED[`${name}.ids`];
+					if (!fallbackText) return ids;
+					if (!ids?.entries?.length) return parseIds(fallbackText, name);
+					// IdsTable.findString scans backward (last match wins), so append
+					// the game's entries after the shared fallback — game wins.
+					const gameText = ids.entries.map((e) => `${e.value} ${e.symbol}`).join("\n");
+					return parseIds(`${fallbackText}\n${gameText}`, name);
+				}
+				return ids;
+			},
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			game,
 			hasFeature: hf,
@@ -1074,6 +1091,24 @@ export async function bootEngine({
 		return true;
 	}
 
+	/**
+	 * UseItem command (the GUI's quick-item role): UseItem("<ref>",target) with a
+	 * clean global-ID target object (the "Myself" default object carries filters
+	 * that would reject a clicked target). Defaults to self-use (potions, buffs).
+	 */
+	function useItemCommand(caster, itemRef, target = null) {
+		if (!script) return false;
+		const action = script.textCompiler.generateAction(`UseItem("${itemRef}",Myself)`);
+		if (!action) return false;
+		const placeholder = script.textCompiler.generateAction("NIDSpecial3()")?.objects[1];
+		if (placeholder) {
+			action.objects[1] = placeholder;
+			placeholder.objectFields[1] = (target ?? caster).getGlobalID();
+		}
+		caster.commandActor(action);
+		return true;
+	}
+
 	/** TryToTalk (GameControl.cpp:1978–1990): the talk-target-mode command. */
 	function tryToTalk(source, target) {
 		if (!dialogHandler || !script) return;
@@ -1166,11 +1201,14 @@ export async function bootEngine({
 					: ref === "LEAT01"
 						? Inventory.getArmorSlot()
 						: Inventory.getInventorySlot();
-			// -1 charges → the item's default (potions need their 1 charge;
+			// -1 charges → the item's default (potions/scrolls need their 1 charge;
 			// weapons/armor carry 0). POTN54 (the old kit potion) has no ability
 			// headers on the demo disc — POTN08 is the usable Potion of Healing.
 			actor.inventory.addSlotItemRes(ref, slot, ref.startsWith("POTN") ? -1 : 0, 0, 0);
 		}
+		// the fighter also carries a Scroll of Acid Resistance (self-use demo item)
+		if (classId === 2)
+			actor.inventory.addSlotItemRes("SCRL03", Inventory.getInventorySlot() + 1, -1, 0, 0);
 		actor.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		actor.initStatsOnLoad();
 		actor.refreshEffectsNow();
@@ -1194,6 +1232,7 @@ export async function bootEngine({
 		updateDialogBehaviour,
 		tryToTalk,
 		castSpellCommand,
+		useItemCommand,
 		/** Host dialog-panel subscription: ({type:"line"|"options"|"continue"|"end"|…}). */
 		set onDialogEvent(fn) {
 			dialogEvents.onEvent = fn;

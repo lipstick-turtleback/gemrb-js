@@ -410,6 +410,31 @@ console.log("item:", JSON.stringify(itemState), "hp0:", itemSetup.hp0);
 if (!(itemState.hp > itemSetup.hp0)) fail("potion did not heal the fighter");
 if (itemState.potions !== 0) fail("potion charge was not consumed");
 
+// Scroll: the fighter's Scroll of Acid Resistance (self-use) raises acid resist.
+// Re-issue each tick until it lands — the potion just used polluted the item-use
+// aura (faithful one-use-per-round), so early attempts may be refused.
+const scrollSetup = await page.evaluate(() => {
+	const fighter = window.__grbBoot.game.pcs[0];
+	return { before: fighter.getStat(17 /* IE_RESISTACID */) };
+});
+let scrollState = null;
+for (let i = 0; i < 30; i++) {
+	await sleep(300);
+	scrollState = await page.evaluate(() => {
+		const eng = window.__grbBoot;
+		const fighter = eng.game.pcs[0];
+		const scrolls = fighter.inventory.Slots.filter(
+			(s) => s?.ItemResRef === "SCRL03" && s.Usages?.[0] > 0,
+		).length;
+		if (scrolls > 0) eng.useItemCommand(fighter, "SCRL03");
+		return { resist: fighter.getStat(17), scrolls };
+	});
+	if (scrollState.resist >= scrollSetup.before + 50 && scrollState.scrolls === 0) break;
+}
+console.log("scroll:", JSON.stringify(scrollState), "before:", scrollSetup.before);
+if (scrollState.resist < scrollSetup.before + 50) fail("acid resistance scroll did not apply");
+if (scrollState.scrolls !== 0) fail("scroll charge was not consumed");
+
 // Authored creature AI: a fresh scripted mephit must target/attack the party with
 // NO click — any party member counts (NearestEnemyOf picks freely).
 const ai = await page.evaluate(async () => {
