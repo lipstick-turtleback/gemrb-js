@@ -1923,3 +1923,16 @@ shows Imoen/Minsc/Jaheira/fighter in their proper colors. (SetupColor/randcolr.2
 random-color remap remains a refinement for creatures storing random-color indices.)
 Also moved the host `j` JSON-log helper to module scope (prefetchActorFrames used it
 outside boot() → "j is not defined" boot failure).
+
+## 2026-11-17 — fix right-facing sprites (draw-time mirror flip was never applied)
+
+NPCs faced correctly left but always broken right. Root cause: the host draw call
+sites passed `mirrored=false` to drawActorFrame unconditionally — mirrorsBodyFacing
+existed but was never called. The cycle selection already folds the east half-circle
+to the west art (stanceAnimRef SixteenToNine / cycleForStance foldOrientation), so
+without the horizontal flip the east facing drew unflipped west art. Fix: actorFrame
+computes `mirrored = mirrorsBodyFacing(body.row, orientation)` (Orient > 8 for
+CODE_MIRROR/VHR2/BIRD, CharAnimations.cpp:1064–1067) into the cached sprite result;
+the actor draw pass passes it to drawActorFrame (which flips around the BAM hotspot,
+Animation.cpp:163–165). Browser-verified: PC forced east (12) vs west (4) renders
+mirrored. Pinned by sprites-mirror.test.js (mirror law + SixteenToNine fold).

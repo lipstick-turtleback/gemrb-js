@@ -50,6 +50,7 @@ import {
 	cycleForStance,
 	drawActorFrame,
 	listAreaRefs,
+	mirrorsBodyFacing,
 	painterOrder,
 	projectileFrame,
 	resolveActorBody,
@@ -218,7 +219,11 @@ async function actorFrame(eng, actor) {
 			}
 		}
 	}
-	const result = { stance, orientation, ...(entry ?? { frames: null }) };
+	// Mirror the east half-circle from the west art (CharAnimations.cpp:1064–1067
+	// Orient > 8 → MirrorAnimation(MIRRORX)); the cycle is already folded to the
+	// west art by stanceAnimRef/cycleForStance, so the flip completes the facing.
+	const mirrored = mirrorsBodyFacing(body?.row, orientation);
+	const result = { stance, orientation, mirrored, ...(entry ?? { frames: null }) };
 	spriteCache.set(actor, result);
 	return result;
 }
@@ -1022,9 +1027,10 @@ async function boot(filesystem, label) {
 		const entities = painterOrder(map.actors, map.projectiles, inView, map.animations ?? []);
 		for (const e of entities) {
 			if (e.actor) {
-				const frame = animFrame(spriteCache.get(e.actor), now);
+				const sprite = spriteCache.get(e.actor);
+				const frame = animFrame(sprite, now);
 				if (frame) {
-					drawActorFrame(ctx, frame, e.actor.Pos, false);
+					drawActorFrame(ctx, frame, e.actor.Pos, sprite?.mirrored ?? false);
 				} else {
 					ctx.fillStyle = "#ff5050";
 					ctx.beginPath();
