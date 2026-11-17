@@ -705,3 +705,10 @@ AddLRSuffix (LR avatar stance → g2/g1 suffix + cycle block, east "e" mirror fo
 orient>9) matches GemRB CharAnimations.cpp:2369+. Cleared the stale warn; pinned with
 charanimations-lrsuffix.test.js (attack/cast/shoot/walk/ready + east mirror). Part of the
 CharAnimations (55%) long tail. Gate 2249/2249.
+
+## 2026-11-18 — CharAnimations two-file + VHR suffix laws verified
+
+AddTwoFileSuffix (g1 + stance cycle blocks + east "e") and AddVHRSuffix (weapon-type
+attack prefixes a1-a9/sa-sx-ss, SixteenToNine cycle, awake g17+63) match GemRB
+CharAnimations.cpp. Cleared stale warns; pinned in charanimations-lrsuffix.test.js.
+CharAnimations long tail continues. Gate 2252/2252.

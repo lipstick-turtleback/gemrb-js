@@ -1467,7 +1467,6 @@ export class CharAnimations {
 
 	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — mechanical port, unverified. Returns {dest, cycle}. */
 	addTwoFileSuffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddTwoFileSuffix");
 		const h = Math.floor(orient / 2);
 		let c;
 		switch (stance) {
@@ -1750,7 +1749,6 @@ export class CharAnimations {
 
 	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addVHRSuffix(dest, stance, cycle, orient, equipData) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddVHRSuffix");
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
 		const JabPrefix = ["a5", "a6", "a9"];

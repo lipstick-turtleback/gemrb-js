@@ -39,3 +39,31 @@ test("AddLRSuffix: orient > 9 appends the east mirror 'e'", () => {
 	assert.equal(r.cycle, 22);
 	assert.equal(r.equipData.Suffix, "g1e");
 });
+
+const two = (stance, orient) =>
+	CharAnimations.prototype.addTwoFileSuffix.call({}, "CDMB1", stance, 0, orient);
+
+test("AddTwoFileSuffix: g1 + stance cycle blocks + east mirror", () => {
+	assert.equal(two(Stance.WALK, 4).dest, "CDMB1g1");
+	assert.equal(two(Stance.WALK, 4).cycle, 2);
+	assert.equal(two(Stance.HEAD_TURN, 0).cycle, 16);
+	assert.equal(two(Stance.DAMAGE, 2).cycle, 25);
+	assert.equal(two(Stance.ATTACK, 0).cycle, 8, "default block");
+	assert.equal(two(Stance.READY, 12).dest, "CDMB1g1e");
+});
+
+const vhr = (stance, orient, wt = 0) =>
+	CharAnimations.prototype.addVHRSuffix.call({ WeaponType: wt }, "MHMB1", stance, 0, orient, {});
+
+test("AddVHRSuffix: weapon-type attack prefixes + SixteenToNine cycle", () => {
+	assert.equal(vhr(Stance.ATTACK, 0, 0).dest, "MHMB1a1");
+	assert.equal(vhr(Stance.ATTACK_BACKSLASH, 0, 1).dest, "MHMB1a4");
+	assert.equal(vhr(Stance.ATTACK_JAB, 0, 2).dest, "MHMB1a9");
+	assert.equal(vhr(Stance.ATTACK, 10, 0).cycle, 6, "SixteenToNine[10]");
+});
+
+test("AddVHRSuffix: awake g17 cycle+63", () => {
+	const r = vhr(Stance.AWAKE, 0);
+	assert.equal(r.dest, "MHMB1g17");
+	assert.equal(r.cycle, 63);
+});
