@@ -17,7 +17,7 @@ const LOADABLE = ["AR0601", "AR0602", "AR0603", "AR0604", "AR0605", "AR0606", "A
 test("BG2 demo: picker census — KEY declares 358 areas, 8 floors resolve", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { keyAreaNames, loadableAreas, composeAreaView } = await import("../src/index.js");
+	const { keyAreaNames, loadableAreas, composeAreaView } = await import("@grb/engine");
 	const { createGameSources } = await import("@grb/engine");
 
 	const { scheduler, key } = await createGameSources(

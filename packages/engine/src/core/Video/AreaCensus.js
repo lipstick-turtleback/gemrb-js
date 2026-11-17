@@ -23,16 +23,16 @@
 // GemRB has no area picker (it loads whatever ARE the game asks for and the
 // importer throws), so this census is a documented host convenience.
 
-import { TYPE_BY_EXT } from "../../../engine/src/core/Resources/resource-types.js";
-import { parseAre } from "../../../engine/src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../../../engine/src/plugins/TISImporter/TISImporter.js";
-import { parseWed } from "../../../engine/src/plugins/WEDImporter/WEDImporter.js";
+import { parseAre } from "../../plugins/AREImporter/AREFormat.js";
+import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
+import { parseWed } from "../../plugins/WEDImporter/WEDImporter.js";
+import { TYPE_BY_EXT } from "../Resources/resource-types.js";
 
 /**
  * Every ARE resRef the KEY lists — membership only, no byte check. The
  * "what this install declares" census; `loadableAreas` narrows it to what
  * it can actually resolve.
- * @param {import("../formats/key.js").ChitinKey} key
+ * @param {import("../../plugins/KEYImporter/KEYImporter.js").ChitinKey} key
  * @returns {string[]} sorted upper-case resrefs, de-duplicated
  */
 export function keyAreaNames(key) {
@@ -92,7 +92,7 @@ async function floorProbe(scheduler, name) {
  * root.
  * @param {object} options
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
- * @param {import("../formats/key.js").ChitinKey} options.key
+ * @param {import("../../plugins/KEYImporter/KEYImporter.js").ChitinKey} options.key
  * @param {{ message: (cat: string, msg: string, ...args: unknown[]) => void }} [options.logger]
  * @returns {Promise<string[]>} sorted upper-case resrefs
  */

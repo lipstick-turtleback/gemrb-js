@@ -7,19 +7,19 @@
 // work), wall occlusion/stencils deferred with the WED geometry commit.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { LOG_LEVEL, mainLogger } from "../../../engine/src/core/Logging/MainLogger.js";
-import { TYPE_BY_EXT } from "../../../engine/src/core/Resources/resource-types.js";
-import { parseSearchmap } from "../../../engine/src/core/Searchmap.js";
-import { parseAre, parseAreEntities } from "../../../engine/src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../../../engine/src/plugins/TISImporter/TISImporter.js";
+import { parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
+import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
 	readDoor,
 	readTileCell,
 	readTileIndices,
 	TILE_SIZE,
-} from "../../../engine/src/plugins/WEDImporter/WEDImporter.js";
-import { RgbaCanvas } from "../render/canvas.js";
+} from "../../plugins/WEDImporter/WEDImporter.js";
+import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
+import { TYPE_BY_EXT } from "../Resources/resource-types.js";
+import { parseSearchmap } from "../Searchmap.js";
+import { RgbaCanvas } from "./RgbaCanvas.js";
 
 /** GemRB: HALFTRANS — overlay water draws at half opacity on BG2. */
 const OVERLAY_ALPHA = 0.5;
@@ -44,7 +44,7 @@ const OVERLAY_ALPHA = 0.5;
  * @param {object} options
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {string} options.name area resref (e.g. "AR0100")
- * @param {ReturnType<typeof import("../../../engine/src/core/Logging/MainLogger.js").createLogger>} [options.logger]
+ * @param {ReturnType<typeof import("../Logging/MainLogger.js").createLogger>} [options.logger]
  * @returns {Promise<AreaView>}
  */
 export async function composeAreaView({ scheduler, name, logger = mainLogger }) {

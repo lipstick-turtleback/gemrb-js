@@ -4,7 +4,7 @@
 // explored-but-not-visible cells translucent (FogRenderer.cpp:46–108).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/core";
+import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { Bitmap } from "../src/core/Bitmap.js";
 import {

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { TYPE_BY_EXT } from "../../engine/src/core/Resources/resource-types.js";
-import { keyAreaNames, loadableAreas } from "../src/world/areas.js";
+import { keyAreaNames, loadableAreas } from "../../engine/src/core/Video/AreaCensus.js";
 
 const fixture = (name) =>
 	readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));

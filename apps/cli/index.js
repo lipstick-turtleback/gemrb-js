@@ -11,8 +11,8 @@
  * `export` decodes a graphics resource to PNG for visual inspection.
  */
 
-import { composeAreaView } from "@grb/core";
 import {
+	composeAreaView,
 	createGameSources,
 	decodeBmp,
 	EXT_BY_TYPE,

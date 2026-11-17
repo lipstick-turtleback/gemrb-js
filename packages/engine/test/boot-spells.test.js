@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/core";
+import { composeAreaView } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";

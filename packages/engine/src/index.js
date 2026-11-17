@@ -707,6 +707,8 @@ export {
 export { TypeID } from "./core/TypeID.js";
 export { parseVar, VAR_RECORD_SIZE } from "./core/VarFile.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
+export { keyAreaNames, loadableAreas } from "./core/Video/AreaCensus.js";
+export { composeAreaView } from "./core/Video/AreaView.js";
 export {
 	oneMinusSrcA,
 	Pixel24Bit,
@@ -723,6 +725,7 @@ export {
 	srcRGBA,
 	tintDst,
 } from "./core/Video/Pixels.js";
+export { RgbaCanvas } from "./core/Video/RgbaCanvas.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
 export { applyFlagsForColor, BufferFormat, Video } from "./core/Video/Video.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";

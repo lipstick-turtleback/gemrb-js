@@ -3,8 +3,7 @@
 // the real game's background scripts/ticks. For debugging the hit chain in isolation.
 // ?game=/game. SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView } from "@grb/core";
-import { bootEngine } from "@grb/engine";
+import { bootEngine, composeAreaView } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { render } from "preact";

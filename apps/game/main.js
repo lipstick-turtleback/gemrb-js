@@ -4,12 +4,12 @@
 // step — for now actors are marked at their ARE positions over the area floor.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView } from "@grb/core";
 import {
 	ASI,
 	avatarStance,
 	bootEngine,
 	CELL_SIZE,
+	composeAreaView,
 	FogMapData,
 	FogRenderer,
 	HCStrings,

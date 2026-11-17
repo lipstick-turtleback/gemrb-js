@@ -1774,3 +1774,20 @@ the bam/bmp/mos/tis/pal/paperdoll real-disc tests stay green. `composeAreaView`
 (core world/area.js) + host re-pointed to the engine plugins. Gate 2198/2198 (the
 core rle.test duplicate removed; engine batch23-rle covers RLE). BinaryReader/errors
 still imported from core transitionally; DataStream transport conversion follows.
+
+## 2026-11-17 — primitives + software-raster helpers absorbed; core down to 3 files
+
+- **errors**: `BinaryFormatError`/`UnsupportedFormatError` moved into
+  `engine/core/errors.js` (the `includes/errors.h` home, alongside GEM codes;
+  documented port additions over GemRB's GEM_ERROR returns). 31 consumers + 19 tests
+  re-pointed (3203c90b).
+- **software-raster helpers**: `RgbaCanvas` → `engine/core/Video/RgbaCanvas.js`,
+  `composeAreaView` → `engine/core/Video/AreaView.js`, `keyAreaNames`/`loadableAreas`
+  → `engine/core/Video/AreaCensus.js`. These are portable area-floor composition /
+  census helpers used by the hosts (game/cli/harness); core `world/` + `render/`
+  deleted. Browser travel probe PASS (AR0602 renders 32 sprites + floor, travels).
+
+`@grb/core` is now **3 files**: `binary/reader.js` (the invented `BinaryReader`),
+`binary/writer.js` (`ByteWriter`), `index.js`. Final step: retire `BinaryReader`/
+`ByteWriter` by converting the remaining plugin transport onto the faithful
+`DataStream`/`MemoryStream`, then delete `@grb/core`.

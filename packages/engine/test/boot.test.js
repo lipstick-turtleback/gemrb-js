@@ -3,8 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/core";
-import { parseBam, TYPE_BY_EXT } from "@grb/engine";
+import { composeAreaView, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import {
 	bodyLayout,
 	bodyPaletteFor,
