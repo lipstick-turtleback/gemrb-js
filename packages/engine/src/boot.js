@@ -93,7 +93,23 @@ const resref = (name) =>
 export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
 	const pending = new Map();
-	const warnedMissing = new Set();
+	// Missing strrefs are aggregated into one summary per burst (the demo dialog.tlk
+	// is a subset; per-strref warnings would flood the log). GemRB's GetString just
+	// returns empty for missing strrefs — this is a port diagnostic, debounced.
+	const missingStrrefs = new Set();
+	let missingTimer = null;
+	const reportMissing = () => {
+		missingTimer = null;
+		if (!missingStrrefs.size) return;
+		const sample = [...missingStrrefs].slice(0, 6).join(", ");
+		logger.warning(
+			"TLK",
+			"{} missing text strrefs in dialog.tlk (demo subset), e.g. {}",
+			missingStrrefs.size,
+			sample,
+		);
+		missingStrrefs.clear();
+	};
 	async function prefetchString(strref) {
 		if (strings.has(strref)) return strings.get(strref);
 		if (pending.has(strref)) return pending.get(strref);
@@ -109,9 +125,9 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 			} finally {
 				await file?.close();
 			}
-			if (!text && strref > 0 && strref < 0xffffffff && !warnedMissing.has(strref)) {
-				warnedMissing.add(strref);
-				logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
+			if (!text && strref > 0 && strref < 0xffffffff) {
+				missingStrrefs.add(strref);
+				missingTimer ??= setTimeout(reportMissing, 250);
 			}
 			strings.set(strref, text);
 			return text;

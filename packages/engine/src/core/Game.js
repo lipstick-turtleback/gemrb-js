@@ -1429,7 +1429,6 @@ export class Game extends Scriptable {
 
 	/** InitActorPos (Game.cpp:393–431) — mechanical port, unverified. */
 	initActorPos(actor) {
-		console.warn("unverified, mechanically translated: Game.InitActorPos");
 		const ip = actor.InParty - 1;
 		const gd = this.services.gameData;
 		const start = gd?.loadTable?.("start");

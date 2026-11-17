@@ -330,7 +330,8 @@ async function boot(filesystem, label) {
 	const speakerColor = (a) => {
 		if (!a) return "#9aa0b4";
 		if (a.InParty) return "#70e070";
-		const ea = a.getStat?.(IE.IE_EA) ?? 0;
+		// getStat is abstract on non-Actor scriptables (InfoPoint/Trigger throw).
+		const ea = a.Type === ScriptableType.ST_ACTOR ? a.getStat(IE.IE_EA) : 0;
 		if (ea >= IE.EA_EVILCUTOFF) return "#ff9090";
 		return "#ffd080";
 	};

@@ -1982,7 +1982,22 @@ frame). CSJon now shows its TLK name ("Mage" in the demo) instead of the script 
 
 **Name/HP labels** (owner question — how GemRB does it): GemRB shows name+HP on HOVER
 (TooltipText, GameControl.cpp:1189) and TAB toggles overhead names for visible actors
-+ HP ratios for the party (DisplayHeadHPNames:651–684, NAME_EVERYONE_ON_TAB). Implemented
-both: hoveredActor tooltip (name + HP/maxHP, EA-colored) and TAB toggle (showNames)
-drawing overhead labels. Not always-on by default — matches GemRB. Browser-verified:
-TAB shows FIGHTER 64/64 (green) + Jaheira/Minsc/Imoen/Shadow Thief (amber). Gate 2203/2203.
+
+- HP ratios for the party (DisplayHeadHPNames:651–684, NAME_EVERYONE_ON_TAB). Implemented
+  both: hoveredActor tooltip (name + HP/maxHP, EA-colored) and TAB toggle (showNames)
+  drawing overhead labels. Not always-on by default — matches GemRB. Browser-verified:
+  TAB shows FIGHTER 64/64 (green) + Jaheira/Minsc/Imoen/Shadow Thief (amber). Gate 2203/2203.
+
+## 2026-11-17 — log cleanup: speakerColor crash fix + TLK warning aggregation
+
+**Crash fix**: speakerColor called getStat on any display-string entity, but getStat is
+abstract on non-Actor scriptables (InfoPoint/Trigger throw "Scriptable.getStat is
+abstract"). AR0601's InfoTrigger4 text crashed the log. Guard: only read IE_EA when
+Type === ST_ACTOR.
+
+**TLK warning aggregation**: the demo dialog.tlk is a subset, so per-strref "missing
+text" warnings flooded the boot log (23+ lines). GemRB's GetString just returns empty
+for missing strrefs (no warning). The port diagnostic now aggregates missing strrefs
+into one debounced summary per burst ("N missing text strrefs in dialog.tlk (demo
+subset), e.g. ..."). Also removed the noisy per-boot Game.InitActorPos console.warn.
+Browser-verified: AR0601 loads with no crash + a single TLK summary. Gate 2203/2203.
