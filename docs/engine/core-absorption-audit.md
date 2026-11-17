@@ -147,3 +147,19 @@ CHU/BAM GUI is a later milestone.
 - Next big block: Palette reconciliation (faithful Color-array `core/Palette.js` vs
   decode-side rgba `core/formats/palette.js`) then the rendering group
   (bmp/pal/bam/mos/tis/wed/pvrz/png/rle/paperdoll) into their plugins.
+
+## Progress update (2026-11-17, rendering group)
+
+- **Rendering group absorbed** (bee50df4): BMP/BAM/MOS/TIS/PAL/paperdoll → their
+  GemRB Importer plugins on the canonical engine `Palette` (Color-array). The
+  sim-era `core/formats/palette.js` (rgba-buffer) + `rle.js` **deleted** — Palette
+  gained byte-loaders + `applyPalette` + `rgbaBytes`/`get`; RLE uses `core/Video/RLE.js`.
+  Byte-identical palette output verified; browser travel probe PASS (AR0602 renders
+  32 sprites + TIS floor + fog, travels to AR0601 and back).
+- Remaining core: `wed`, `pvrz`, `png` (rendering); `acm`, `wav` (audio); `vvc`,
+  `vef`, `wfx` (animation); `fnt` (font); `var` (variables); `bif`, `encr`
+  (pipeline/crypto); `binary/errors`, `binary/reader`, `binary/writer` (primitives);
+  `world/area` (composeAreaView), `world/areas`, `render/canvas` (RgbaCanvas).
+- Dual ports still to reconcile: BCS (`ParseBCS.js` vs `BCS.js`), logging
+  (`Logging.js`/`Logger.js` vs `MainLogger.js`), paperdoll (`Paperdoll.js` vs
+  `CharAnimations.setupPaperdollColours`).
