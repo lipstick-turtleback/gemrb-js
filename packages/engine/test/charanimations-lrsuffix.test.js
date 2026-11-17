@@ -261,3 +261,35 @@ test("GetShadowPalette returns the stored shadow palette", () => {
 	assert.equal(CharAnimations.prototype.getShadowPalette.call({ shadowPalette: "SP" }), "SP");
 	assert.equal(CharAnimations.prototype.getShadowPalette.call({}), null);
 });
+
+test("LockPalette: locks when MAIN palette present; PST never locks", () => {
+	const mk = (type) => ({
+		lockPalette: false,
+		getAnimType: () => type,
+		stanceID: 0,
+		setColors() {},
+		getAnimation() {},
+		PartPalettes: [{}, null, null, null, null, null, null, null],
+	});
+	const c = mk(AnimCode.ONE_FILE);
+	CharAnimations.prototype.lockPalette.call(c, []);
+	assert.equal(c.lockPalette, true);
+	const pst = mk(90); // >= PST ANIMATION_1
+	CharAnimations.prototype.lockPalette.call(pst, []);
+	assert.equal(pst.lockPalette, false);
+});
+test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () => {
+	const PAL = { id: 7 };
+	const ctx = {
+		previousStanceID: 0,
+		stanceID: 1,
+		getAnimType: () => AnimCode.ONE_FILE,
+		PartPalettes: [null],
+		PaletteResRef: ["x"],
+		setupColors() {},
+	};
+	const anim = { getFrame: () => ({ getPalette: () => PAL }) };
+	CharAnimations.prototype.maybeUpdateMainPalette.call(ctx, anim);
+	assert.equal(ctx.PartPalettes[0], PAL);
+	assert.equal(ctx.PaletteResRef[0], "");
+});

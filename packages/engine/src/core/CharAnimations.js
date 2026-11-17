@@ -2131,7 +2131,6 @@ export class CharAnimations {
 
 	/** LockPalette (CharAnimations.cpp:439–452) — mechanical port, unverified. */
 	lockPalette(gradients) {
-		console.warn("unverified, mechanically translated: CharAnimations.LockPalette");
 		if (this.lockPalette) return;
 		// cannot lock colors for PST animations
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
@@ -2144,7 +2143,6 @@ export class CharAnimations {
 
 	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — mechanical port, unverified (Arundel/FFG/fire giants). */
 	maybeUpdateMainPalette(anim) {
-		console.warn("unverified, mechanically translated: CharAnimations.MaybeUpdateMainPalette");
 		if (this.previousStanceID !== this.stanceID && this.getAnimType() !== AnimCode.TWO_PIECE) {
 			// test if the palette in question is actually different to the one loaded
 			const palette = anim.getFrame?.(0)?.getPalette?.();
