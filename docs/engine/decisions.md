@@ -1559,3 +1559,20 @@ plugin locations is zero-risk structural progress; the **`DataStream` transport
 conversion is the next step**, guarded by the round-trip suite. Gate green
 (2203/2203 demo, incl. the 3154-CRE byte-identical round-trip + the real-disc
 ITM/CRE layout pins); ledger CRE/EFF/ITM/SPL → verified, targets = engine plugins.
+
+### CRE transport converted to DataStream (round-trip preserved)
+
+`parseCre` + `decodeCreEffect` now read through the faithful
+`core/Streams/MemoryStream`/`DataStream` instead of the invented `BinaryReader`:
+`readU32→readDword`, `readU16→readWord`, `readU8→readByte`, `readI16→readWordSigned`,
+`readI8→readByteSigned` (added last round), `readBytes(n)→read(n)`,
+`seek→GEM_STREAM_START`. ResRefs read via `decodeFixed(ms.read(8))` — NUL-trim,
+case-preserved, **no rtrim** — exactly matching the old `BinaryReader.readResRef`
+so the layout-preserving round-trip holds (GemRB's own `ReadResRef` rtrims, but the
+CRE decoder deliberately keeps raw bytes; documented deviation). The
+`decodeCreEffect` variable-name seek dance maps to `ms.Pos`/`seek`. `serializeCre`/
+`encodeCreEffectV2` keep `ByteWriter` (the writer primitive, absorbed in P2.3).
+The stream variable is `ms` (parseCre's section loop already uses `s`). **The
+3154-CRE byte-identical round-trip stays green**, proving the conversion faithful.
+EFF/ITM/SPL transport conversion follows (their `readEffectV1` is DataView
+random-access with upper-cased resrefs — a coordinated signature change).

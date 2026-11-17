@@ -14,16 +14,12 @@
 // and the CRE effect block are wired in later boot steps; position comes from the ARE
 // entity (Game::LoadArea), not the CRE.
 
-import {
-	BinaryFormatError,
-	BinaryReader,
-	ByteWriter,
-	UnsupportedFormatError,
-	writeFixed,
-} from "@grb/core";
+import { BinaryFormatError, ByteWriter, UnsupportedFormatError, writeFixed } from "@grb/core";
 import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
+import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { IE } from "../../includes/ie_stats.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 
@@ -260,84 +256,84 @@ export function swapKitWords(kit) {
  * @returns {object} typed view; fields mirror GemRB's Effect struct
  */
 export function decodeCreEffect(bytes) {
-	const r = new BinaryReader(bytes, "cre-effect");
+	const ms = new MemoryStream("cre-effect", bytes);
 	if (bytes.length === CRE_EFFECT_V1_SIZE) {
 		return {
 			version: 1,
-			opcode: r.readU16(),
-			target: r.readU8(),
-			power: r.readU8(),
-			parameter1: r.readU32(),
-			parameter2: r.readU32(),
-			timingMode: r.readU8(),
-			resistance: r.readU8(),
-			duration: r.readU32(),
-			probabilityMax: r.readU8(),
-			probabilityMin: r.readU8(),
-			resource: r.readResRef(),
-			diceThrown: r.readU32(),
-			diceSides: r.readU32(),
-			savingThrowType: r.readU32(),
-			savingThrowBonus: r.readU32(),
-			isVariable: r.readU16(),
-			saveForHalf: r.readU16(),
+			opcode: ms.readWord(),
+			target: ms.readByte(),
+			power: ms.readByte(),
+			parameter1: ms.readDword(),
+			parameter2: ms.readDword(),
+			timingMode: ms.readByte(),
+			resistance: ms.readByte(),
+			duration: ms.readDword(),
+			probabilityMax: ms.readByte(),
+			probabilityMin: ms.readByte(),
+			resource: decodeFixed(ms.read(8)),
+			diceThrown: ms.readDword(),
+			diceSides: ms.readDword(),
+			savingThrowType: ms.readDword(),
+			savingThrowBonus: ms.readDword(),
+			isVariable: ms.readWord(),
+			saveForHalf: ms.readWord(),
 		};
 	}
 	if (bytes.length !== CRE_EFFECT_V2_SIZE) {
 		throw new BinaryFormatError(`unexpected CRE effect entry size ${bytes.length}`);
 	}
-	r.skip(8); // signature/padding echo the standalone "EFF V2.0" file header
+	ms.read(8); // signature/padding echo the standalone "EFF V2.0" file header
 	const out = {
 		version: 2,
-		opcode: r.readU32(),
-		target: r.readU32(),
-		power: r.readU32(),
-		parameter1: r.readU32(),
-		parameter2: r.readU32(),
-		timingMode: r.readU16(),
-		unknown2: r.readU16(), // high half of the timing-mode dword
-		duration: r.readU32(),
-		probabilityMax: r.readU16(),
-		probabilityMin: r.readU16(),
-		resource: r.readResRef(),
-		diceThrown: r.readU32(),
-		diceSides: r.readU32(),
-		savingThrowType: r.readU32(),
-		savingThrowBonus: r.readU32(),
-		isVariable: r.readU16(),
-		saveForHalf: r.readU16(),
-		primaryType: r.readU32(),
-		jeremyIsAnIdiot: r.readU32(), // GemRB's name for the unused field at 0x1c
-		minAffectedLevel: r.readU32(),
-		maxAffectedLevel: r.readU32(),
-		resistance: r.readU32(),
-		parameter3: r.readU32(),
-		parameter4: r.readU32(),
-		parameter5: r.readU32(),
-		parameter6: r.readU32(), // IESDP: gametime ticks at first application
-		resource2: r.readResRef(),
-		resource3: r.readResRef(),
-		sourceX: r.readU32(),
-		sourceY: r.readU32(),
-		posX: r.readU32(),
-		posY: r.readU32(),
-		sourceType: r.readU32(),
-		sourceRef: r.readResRef(),
-		sourceFlags: r.readU32(),
-		projectile: r.readU32(),
-		inventorySlot: r.readU32(),
+		opcode: ms.readDword(),
+		target: ms.readDword(),
+		power: ms.readDword(),
+		parameter1: ms.readDword(),
+		parameter2: ms.readDword(),
+		timingMode: ms.readWord(),
+		unknown2: ms.readWord(), // high half of the timing-mode dword
+		duration: ms.readDword(),
+		probabilityMax: ms.readWord(),
+		probabilityMin: ms.readWord(),
+		resource: decodeFixed(ms.read(8)),
+		diceThrown: ms.readDword(),
+		diceSides: ms.readDword(),
+		savingThrowType: ms.readDword(),
+		savingThrowBonus: ms.readDword(),
+		isVariable: ms.readWord(),
+		saveForHalf: ms.readWord(),
+		primaryType: ms.readDword(),
+		jeremyIsAnIdiot: ms.readDword(), // GemRB's name for the unused field at 0x1c
+		minAffectedLevel: ms.readDword(),
+		maxAffectedLevel: ms.readDword(),
+		resistance: ms.readDword(),
+		parameter3: ms.readDword(),
+		parameter4: ms.readDword(),
+		parameter5: ms.readDword(),
+		parameter6: ms.readDword(), // IESDP: gametime ticks at first application
+		resource2: decodeFixed(ms.read(8)),
+		resource3: decodeFixed(ms.read(8)),
+		sourceX: ms.readDword(),
+		sourceY: ms.readDword(),
+		posX: ms.readDword(),
+		posY: ms.readDword(),
+		sourceType: ms.readDword(),
+		sourceRef: decodeFixed(ms.read(8)),
+		sourceFlags: ms.readDword(),
+		projectile: ms.readDword(),
+		inventorySlot: ms.readDword(),
 	};
 	// FAKE_VARIABLE_OPCODE 187 forces the variable name even when the flag is off.
 	const hasVariable = out.isVariable !== 0 || out.opcode === 187;
-	const varStart = r.pos;
-	out.variableRaw = r.readBytes(32); // view — caller owns `bytes`
-	r.seek(varStart);
-	out.variableName = hasVariable ? r.readFixed(32) : "";
-	r.seek(varStart + 32);
-	out.casterLevel = r.readU32();
-	out.firstApply = r.readU32(); // GemRB re-reads this as parameter5 in library mode
-	out.secondaryType = r.readU32();
-	out.trailingRaw = r.readBytes(60); // padding, uninterpreted
+	const varStart = ms.Pos;
+	out.variableRaw = ms.read(32); // view — caller owns `bytes`
+	ms.seek(varStart, GEM_STREAM_START);
+	out.variableName = hasVariable ? decodeFixed(ms.read(32)) : "";
+	ms.seek(varStart + 32, GEM_STREAM_START);
+	out.casterLevel = ms.readDword();
+	out.firstApply = ms.readDword(); // GemRB re-reads this as parameter5 in library mode
+	out.secondaryType = ms.readDword();
+	out.trailingRaw = ms.read(60); // padding, uninterpreted
 	return out;
 }
 
@@ -573,8 +569,8 @@ function sectionSize(kind, cre) {
  * @returns {Cre}
  */
 export function parseCre({ name, bytes }) {
-	const reader = new BinaryReader(bytes, name);
-	const version = reader.readText(8);
+	const ms = new MemoryStream(name, bytes);
+	const version = ms.readRTrimString(8);
 	if (version !== CRE_V1_0) {
 		throw new UnsupportedFormatError(`Unsupported CRE version ${JSON.stringify(version)}`, {
 			file: name,
@@ -582,25 +578,25 @@ export function parseCre({ name, bytes }) {
 	}
 	const cre = new Cre();
 	cre.version = version;
-	cre.longStrRef = reader.readU32();
-	cre.shortStrRef = reader.readU32();
-	cre.flags = reader.readU32();
-	cre.xpValue = reader.readU32();
-	cre.xp = reader.readU32();
-	cre.gold = reader.readU32();
-	cre.state = reader.readU32();
-	cre.hp = reader.readI16(); // signed as GemRB treats HP
-	cre.maxHp = reader.readU16();
-	cre.animId = reader.readU32();
-	for (let i = 0; i < 7; i++) cre.colors[i] = reader.readU8();
-	cre.totSceff = reader.readU8() ? 1 : 0;
-	cre.smallPortrait = reader.readResRef();
-	cre.largePortrait = reader.readResRef();
-	cre.reputation = reader.readI8();
-	cre.hideInShadows = reader.readU8();
-	cre.naturalAc = reader.readI16();
-	cre.effectiveAc = reader.readI16();
-	for (let i = 0; i < 4; i++) cre.acMods[i] = reader.readI16();
+	cre.longStrRef = ms.readDword();
+	cre.shortStrRef = ms.readDword();
+	cre.flags = ms.readDword();
+	cre.xpValue = ms.readDword();
+	cre.xp = ms.readDword();
+	cre.gold = ms.readDword();
+	cre.state = ms.readDword();
+	cre.hp = ms.readWordSigned(); // signed as GemRB treats HP
+	cre.maxHp = ms.readWord();
+	cre.animId = ms.readDword();
+	for (let i = 0; i < 7; i++) cre.colors[i] = ms.readByte();
+	cre.totSceff = ms.readByte() ? 1 : 0;
+	cre.smallPortrait = decodeFixed(ms.read(8));
+	cre.largePortrait = decodeFixed(ms.read(8));
+	cre.reputation = ms.readByteSigned();
+	cre.hideInShadows = ms.readByte();
+	cre.naturalAc = ms.readWordSigned();
+	cre.effectiveAc = ms.readWordSigned();
+	for (let i = 0; i < 4; i++) cre.acMods[i] = ms.readWordSigned();
 	// ToHit and APR are SIGNED upstream (`ieByteSigned tmpByte` reads,
 	// CREImporter.cpp:1299–1305 GetActorBG): the ToHit byte feeds
 	// `ToHit.SetBase(tmpByte)` verbatim (ToHitStats::SetBase stores raw,
@@ -608,55 +604,55 @@ export function parseCre({ name, bytes }) {
 	// a hit `d20 + AC > thac0` then always lands (except nat 1). APR keeps
 	// the raw byte here; the ×2/>10→−11 fold is the importer's job
 	// (:1302–1305), applied at area boot.
-	cre.thac0 = reader.readI8();
-	cre.numAttacks = reader.readI8();
+	cre.thac0 = ms.readByteSigned();
+	cre.numAttacks = ms.readByteSigned();
 	// The save + resist block is SIGNED upstream (ieByteSigned —
 	// CREImporter.cpp:1306–1310 saves, :1311–1321 resistances; negative
 	// saves/resists are real in shipped data, so a 0xCE byte reads as −50,
 	// not 206 — damageActor's resistance guard must see the sign). Skills
 	// are ieByte except luck, ieByteSigned (:1322–1331).
-	for (let i = 0; i < 5; i++) cre.saves[i] = reader.readI8();
-	for (let i = 0; i < 11; i++) cre.resistances[i] = reader.readI8();
-	for (let i = 0; i < 9; i++) cre.skills[i] = reader.readU8();
-	cre.skills[9] = reader.readI8(); // luck
-	for (let i = 0; i < 20; i++) cre.proficiencies[i] = reader.readU8(); // 0x6e–0x81
-	cre.turnUndead = reader.readU8();
-	cre.tracking = reader.readU8();
-	cre.reserved84 = new Uint8Array(reader.readBytes(32)); // 0x84
+	for (let i = 0; i < 5; i++) cre.saves[i] = ms.readByteSigned();
+	for (let i = 0; i < 11; i++) cre.resistances[i] = ms.readByteSigned();
+	for (let i = 0; i < 9; i++) cre.skills[i] = ms.readByte();
+	cre.skills[9] = ms.readByteSigned(); // luck
+	for (let i = 0; i < 20; i++) cre.proficiencies[i] = ms.readByte(); // 0x6e–0x81
+	cre.turnUndead = ms.readByte();
+	cre.tracking = ms.readByte();
+	cre.reserved84 = new Uint8Array(ms.read(32)); // 0x84
 	// 0xa4: the per-creature strref block (sounds, death variable, etc.)
-	for (let i = 0; i < CRE_STRREF_COUNT; i++) cre.strrefs[i] = reader.readU32();
+	for (let i = 0; i < CRE_STRREF_COUNT; i++) cre.strrefs[i] = ms.readDword();
 	// 0x234: levels, gender byte, ability scores, morale, kit
-	cre.level = reader.readU8();
-	cre.level2 = reader.readU8();
-	cre.level3 = reader.readU8();
-	cre.sexByte = reader.readU8();
-	cre.strength = reader.readU8();
-	cre.strengthExtra = reader.readU8();
-	cre.intelligence = reader.readU8();
-	cre.wisdom = reader.readU8();
-	cre.dexterity = reader.readU8();
-	cre.constitution = reader.readU8();
-	cre.charisma = reader.readU8();
-	cre.morale = reader.readU8();
-	cre.moraleBreak = reader.readU8();
-	cre.racialEnemy = reader.readU8();
+	cre.level = ms.readByte();
+	cre.level2 = ms.readByte();
+	cre.level3 = ms.readByte();
+	cre.sexByte = ms.readByte();
+	cre.strength = ms.readByte();
+	cre.strengthExtra = ms.readByte();
+	cre.intelligence = ms.readByte();
+	cre.wisdom = ms.readByte();
+	cre.dexterity = ms.readByte();
+	cre.constitution = ms.readByte();
+	cre.charisma = ms.readByte();
+	cre.morale = ms.readByte();
+	cre.moraleBreak = ms.readByte();
+	cre.racialEnemy = ms.readByte();
 	// GemRB reads morale recovery as a byte then skips the 0x243 byte
 	// ("MageSpecUpperWorld") before the kit dword (CREImporter.cpp:1372).
-	cre.moraleRecovery = reader.readU8();
-	cre.mageSpecByte = reader.readU8(); // 0x243, reserved
-	cre.kit = swapKitWords(reader.readU32());
-	for (let i = 0; i < 5; i++) cre.scripts[i] = reader.readResRef();
-	cre.ea = reader.readU8();
-	cre.general = reader.readU8();
-	cre.race = reader.readU8();
-	cre.class = reader.readU8();
-	cre.specific = reader.readU8();
-	cre.sex = reader.readU8();
-	cre.specialCases = new Uint8Array(reader.readBytes(5)); // 0x276
-	cre.alignment = reader.readU8();
-	cre.globalId = reader.readU16();
-	cre.localId = reader.readU16();
-	cre.scriptNameRaw = new Uint8Array(reader.readBytes(32)); // 0x280
+	cre.moraleRecovery = ms.readByte();
+	cre.mageSpecByte = ms.readByte(); // 0x243, reserved
+	cre.kit = swapKitWords(ms.readDword());
+	for (let i = 0; i < 5; i++) cre.scripts[i] = decodeFixed(ms.read(8));
+	cre.ea = ms.readByte();
+	cre.general = ms.readByte();
+	cre.race = ms.readByte();
+	cre.class = ms.readByte();
+	cre.specific = ms.readByte();
+	cre.sex = ms.readByte();
+	cre.specialCases = new Uint8Array(ms.read(5)); // 0x276
+	cre.alignment = ms.readByte();
+	cre.globalId = ms.readWord();
+	cre.localId = ms.readWord();
+	cre.scriptNameRaw = new Uint8Array(ms.read(32)); // 0x280
 	cre.scriptName = decodeFixed(cre.scriptNameRaw); // reader is now at 0x2a0
 	cre.dialogResRef = ""; // set below after section table (0x2cc)
 
@@ -664,18 +660,18 @@ export function parseCre({ name, bytes }) {
 	/** @type {Record<CreSectionKind, number>} */
 	const off = {};
 	const counts = {};
-	off.known = reader.readU32();
-	counts.known = reader.readU32();
-	off.memorization = reader.readU32();
-	counts.memorization = reader.readU32();
-	off.memorized = reader.readU32();
-	counts.memorized = reader.readU32();
-	off.itemSlots = reader.readU32();
-	off.items = reader.readU32();
-	counts.items = reader.readU32();
-	off.effects = reader.readU32();
-	counts.effects = reader.readU32();
-	cre.dialogResRef = reader.readResRef();
+	off.known = ms.readDword();
+	counts.known = ms.readDword();
+	off.memorization = ms.readDword();
+	counts.memorization = ms.readDword();
+	off.memorized = ms.readDword();
+	counts.memorized = ms.readDword();
+	off.itemSlots = ms.readDword();
+	off.items = ms.readDword();
+	counts.items = ms.readDword();
+	off.effects = ms.readDword();
+	counts.effects = ms.readDword();
+	cre.dialogResRef = decodeFixed(ms.read(8));
 
 	// Sections are strictly contiguous from CRE_FIXED_SIZE to EOF, laid out
 	// in offset order; empty sections may share the next section's offset.
@@ -714,49 +710,49 @@ export function parseCre({ name, bytes }) {
 	cre.layout = layout.map((s) => s.kind);
 
 	for (const s of layout) {
-		reader.seek(s.offset);
+		ms.seek(s.offset, GEM_STREAM_START);
 		switch (s.kind) {
 			case "known":
 				for (let i = 0; i < counts.known; i++) {
 					cre.knownSpells.push({
-						resRef: reader.readResRef(),
-						level: reader.readU16(),
-						type: reader.readU16(),
+						resRef: decodeFixed(ms.read(8)),
+						level: ms.readWord(),
+						type: ms.readWord(),
 					});
 				}
 				break;
 			case "memorization":
 				for (let i = 0; i < counts.memorization; i++) {
 					cre.spellPages.push({
-						level: reader.readU16(),
-						slotCount: reader.readU16(),
-						afterEffects: reader.readU16(),
-						type: reader.readU16(),
-						memorizedIndex: reader.readU32(),
-						memorizedCount: reader.readU32(),
+						level: ms.readWord(),
+						slotCount: ms.readWord(),
+						afterEffects: ms.readWord(),
+						type: ms.readWord(),
+						memorizedIndex: ms.readDword(),
+						memorizedCount: ms.readDword(),
 					});
 				}
 				break;
 			case "memorized":
 				for (let i = 0; i < counts.memorized; i++) {
 					cre.memorizedSpells.push({
-						resRef: reader.readResRef(),
-						flags: reader.readU32(),
+						resRef: decodeFixed(ms.read(8)),
+						flags: ms.readDword(),
 					});
 				}
 				break;
 			case "itemSlots":
-				for (let i = 0; i < CRE_ITEM_SLOTS + 2; i++) cre.itemSlots[i] = reader.readU16();
+				for (let i = 0; i < CRE_ITEM_SLOTS + 2; i++) cre.itemSlots[i] = ms.readWord();
 				break;
 			case "items":
 				for (let i = 0; i < counts.items; i++) {
 					cre.items.push({
-						resRef: reader.readResRef(),
-						expiredDays: reader.readU16(),
-						charge1: reader.readU16(),
-						charge2: reader.readU16(),
-						charge3: reader.readU16(),
-						flags: reader.readU32(),
+						resRef: decodeFixed(ms.read(8)),
+						expiredDays: ms.readWord(),
+						charge1: ms.readWord(),
+						charge2: ms.readWord(),
+						charge3: ms.readWord(),
+						flags: ms.readDword(),
 					});
 				}
 				break;
@@ -764,7 +760,7 @@ export function parseCre({ name, bytes }) {
 				for (let i = 0; i < counts.effects; i++) {
 					cre.effects.push({
 						version: cre.totSceff === 1 ? 2 : 1,
-						bytes: new Uint8Array(reader.readBytes(effStride)),
+						bytes: new Uint8Array(ms.read(effStride)),
 					});
 				}
 				break;
