@@ -1031,7 +1031,6 @@ export class GameData {
 
 	/** GetAnySprite (GameData.cpp:296–308) — mechanical port, unverified. */
 	getAnySprite(resRef, cycle, frame, silent) {
-		console.warn("unverified, mechanically translated: GameData.GetAnySprite");
 		const img = this.getBAMSprite(resRef, cycle, frame, silent);
 		if (img) return img;
 		if (frame > 0) return null;
@@ -1064,7 +1063,6 @@ export class GameData {
 
 	/** GetBAMSprite (GameData.cpp:284–294) — mechanical port, unverified. */
 	getBAMSprite(resRef, cycle, frame, silent) {
-		console.warn("unverified, mechanically translated: GameData.GetBAMSprite");
 		const af = this.getFactoryResource(resRef, 0x400 /* IE_BAM_CLASS_ID */, silent);
 		if (!af) return null;
 		if (cycle === -1) return af.getFrameWithoutCycle?.(frame) ?? null;
@@ -1078,7 +1076,6 @@ export class GameData {
 
 	/** GetFactoryResource (GameData.cpp:310–360) — mechanical port, unverified (host factory seam). */
 	getFactoryResource(resName, type, silent) {
-		console.warn("unverified, mechanically translated: GameData.GetFactoryResource");
 		if (!resName) return null;
 		// already cached / loaded via the injected resource factory
 		return this.services.getFactoryResource?.(resName, type, silent) ?? null;
@@ -1222,7 +1219,6 @@ export class GameData {
 
 	/** GetPalette (GameData.cpp:132–150) — mechanical port, unverified (host image seam). */
 	getPalette(resname) {
-		console.warn("unverified, mechanically translated: GameData.GetPalette");
 		this.PaletteCache ??= new Map();
 		if (this.PaletteCache.has(resname)) return this.PaletteCache.get(resname);
 		const im = this.services.getImageMgr?.(resname);
@@ -1264,14 +1260,12 @@ export class GameData {
 
 	/** GetVEFObject (GameData.cpp:259–282) — mechanical port, unverified (host VEF/2DA seam). */
 	getVEFObject(vefRef, doublehint) {
-		console.warn("unverified, mechanically translated: GameData.GetVEFObject");
 		// VEF resource, else a 2DA composition
 		return this.services.getVEFObject?.(vefRef, doublehint) ?? null;
 	}
 
 	/** LoadCreature (GameData.cpp:60–120) — mechanical port, unverified (CRE importer seam). */
 	loadCreature(creature, partySlot, character, versionOverride) {
-		console.warn("unverified, mechanically translated: GameData.LoadCreature");
 		// .chr (character) vs .cre resource, resolved by the injected CRE importer
 		return this.services.loadCreature?.(creature, partySlot, character, versionOverride) ?? -1;
 	}
