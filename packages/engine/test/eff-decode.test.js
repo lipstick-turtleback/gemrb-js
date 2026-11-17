@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { EFF_V2_FILE_SIZE, parseEff } from "@grb/core";
+import { EFF_V2_FILE_SIZE, parseEff } from "../src/plugins/EFFImporter/EFFImporter.js";
 
 function buildEff() {
 	const buf = new Uint8Array(EFF_V2_FILE_SIZE);

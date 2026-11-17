@@ -257,17 +257,6 @@
 			"target": "packages/core/src/formats/chu.js",
 			"portPercent": 100
 		},
-		"plugins/CREImporter/CREImporter.cpp": {
-			"loc": 2794,
-			"functions": 45,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/cre.js",
-			"notes": " r909 boot wiring: CREImporter.js was an 8-line stub; added importCreature(parsed)->engine Actor (core BaseStats abilities/EA/identity/vitals/animId per CREImporter.cpp GetActor, base mirrored to Modified), wired into boot.js loadCreature. Byte decode stays in core parseCre. TLK names/inventory/spell memorization/CRE effect block pending; position comes from the ARE entity. Verified vs demo IMOEN. r920: voodoo ranges ported (CREImporter.cpp:827–828 — IE_VISUALRANGE=VOODOO_VISUAL_RANGE 28, IE_DIALOGRANGE=15); without them GetWeaponRange clamped to 0 and attacks never fired. r921 (verified): ReadScript ×5 attached to SCR_* slots (1008–1012); GetActorBG combat stats block ported (1286–1335: natural AC → AC.SetNatural, AC mods, THAC0 signed raw → ToHit.SetBase, APR byte ×2/>10→−11 fold, signed saves/resists, skills, 20 proficiencies, turn-undead, tracking); ReadInventory ported (1088–1145: slot indices + equipped words, items via QuerySlot(i+1), eqslot −1 → EquipBestWeapon). Pinned by boot-scripts.test.js (APR fold synthetic + real-disc slots/items/weapon) and the autonomous-AI end-to-end pin. r922 (verified): ReadDialog ported (802–810) via setDialog — the former actor.DialogResRef write targeted a non-existent field (upstream field is Dialog, Scriptable.h:256), so every creature dialog was silent. NONE→empty, case-insensitive.",
-			"round": 909,
-			"portPercent": 100
-		},
 		"plugins/CREImporter/CREImporter.h": {
 			"loc": 104,
 			"functions": 0,
@@ -275,15 +264,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/cre.js",
-			"portPercent": 100
-		},
-		"plugins/EFFImporter/EFFImporter.cpp": {
-			"loc": 292,
-			"functions": 5,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/effect.js",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
@@ -350,17 +330,6 @@
 			"target": "packages/core/src/formats/ini.js",
 			"tests": ["packages/core/test/ini.test.js"],
 			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept",
-			"portPercent": 100
-		},
-		"plugins/ITMImporter/ITMImporter.cpp": {
-			"loc": 365,
-			"functions": 4,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/itm.js",
-			"notes": " r908 boot wiring: ITMImporter.js was an 8-line stub; added importItem(parsed)->engine Item (header + ITMExtHeader ability mapping, MaxStackAmount 1->0 hack ITMImporter.cpp:171), wired into boot.js loadItem. Byte decode stays in core parseItm. Ability/equipping Effect[] + unread header fields (usability/min-abilities/lore) pending. Verified vs demo SW1H01. r924: ability features + equipping_features now imported via the shared FeatureBlock mapper (were deferred stubs).",
-			"round": 908,
 			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.h": {
@@ -484,16 +453,6 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/core/src/formats/sav.js",
-			"portPercent": 100
-		},
-		"plugins/SPLImporter/SPLImporter.cpp": {
-			"loc": 238,
-			"functions": 4,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/spl.js",
-			"notes": " r924 (verified): importSpell maps parsed SPL → engine Spell (GetSpell :90–168 / GetExtHeader :171–220): projectile-animation decrement, splspec target hack, casting-feature PRESET→SELF, feature blocks via core/FeatureBlock. Pinned by boot-spells.test.js.",
 			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.h": {

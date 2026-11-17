@@ -18,11 +18,7 @@ import {
 	parseAre,
 	parseAreEntities,
 	parseBcs,
-	parseCre,
-	parseEff,
 	parseGam,
-	parseItm,
-	parseSpl,
 	parseTlk,
 	UNHARDCODED_BG2,
 	UNHARDCODED_SHARED,
@@ -75,15 +71,17 @@ import { TileMap } from "./core/TileMap.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
-import { importCreature } from "./plugins/CREImporter/CREImporter.js";
+// CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
+import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
+import { parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate } from "./plugins/GAMImporter/GAMImporter.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
-import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
+import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
-import { importSpell } from "./plugins/SPLImporter/SPLImporter.js";
+import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 

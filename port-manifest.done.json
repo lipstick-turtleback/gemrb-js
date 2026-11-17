@@ -3382,6 +3382,21 @@
 			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js.",
 			"portPercent": 100
 		},
+		"plugins/CREImporter/CREImporter.cpp": {
+			"loc": 2794,
+			"functions": 45,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
+			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
+			"round": 909,
+			"tests": [
+				"packages/engine/test/cre-decode.test.js",
+				"packages/engine/test/cre-real-disc.test.js"
+			],
+			"portPercent": 100
+		},
 		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
 			"loc": 137,
 			"functions": 11,
@@ -3422,6 +3437,17 @@
 			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
 			"round": 345,
 			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js.",
+			"portPercent": 100
+		},
+		"plugins/EFFImporter/EFFImporter.cpp": {
+			"loc": 292,
+			"functions": 5,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/EFFImporter/EFFImporter.js",
+			"tests": ["packages/engine/test/eff-decode.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
 			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
@@ -3493,6 +3519,21 @@
 				"packages/core/test/gemrb-oracle-ids.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces @grb/core formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite.",
+			"portPercent": 100
+		},
+		"plugins/ITMImporter/ITMImporter.cpp": {
+			"loc": 365,
+			"functions": 4,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"notes": "Phase 2 (core-mirror-gemrb): ITM byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/itm.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
+			"round": 908,
+			"tests": [
+				"packages/engine/test/itm-decode.test.js",
+				"packages/engine/test/itm-real-disc.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
@@ -3861,6 +3902,17 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
+		"plugins/SPLImporter/SPLImporter.cpp": {
+			"loc": 238,
+			"functions": 4,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
+			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added).",
+			"tests": ["packages/engine/test/spl-decode.test.js"],
+			"portPercent": 100
+		},
 		"plugins/STOImporter/STOImporter.cpp": {
 			"loc": 376,
 			"functions": 13,
@@ -4186,6 +4238,18 @@
 			"tests": [
 				"packages/engine/test/pro-decode.test.js",
 				"packages/engine/test/pro-real-disc.test.js"
+			]
+		},
+		{
+			"source": "plugins/{CREImporter,EFFImporter,ITMImporter,SPLImporter} (decode + import)",
+			"target": "packages/engine/src/plugins/{CREImporter,EFFImporter,ITMImporter,SPLImporter} (parseCre/parseEff/parseItm/parseSpl folded in)",
+			"status": "verified",
+			"notes": "Fifth fold of core-mirror-gemrb: the effect/cre/itm/spl closed dependency island moved into the engine plugins verbatim (location fold). Core formats deleted; boot.js + 6 cluster tests + gam/format-crossref/are-writer tests re-pointed. CRE byte-identical round-trip across 3154 demo CREs preserved. Transport (BinaryReader/DataView) retained transitionally; DataStream conversion next.",
+			"tests": [
+				"packages/engine/test/cre-real-disc.test.js",
+				"packages/engine/test/itm-real-disc.test.js",
+				"packages/engine/test/spl-decode.test.js",
+				"packages/engine/test/eff-decode.test.js"
 			]
 		}
 	]

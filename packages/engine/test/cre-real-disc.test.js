@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { decodeCreEffect, parseCre, serializeCre } from "../src/formats/cre.js";
+import { decodeCreEffect, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -21,7 +21,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 /** Load every CRE V1.0 entry from the demo Creature.bif. */
 async function loadDemoCres() {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { openBifArchive } = await import("../src/formats/bif.js");
+	const { openBifArchive } = await import("@grb/core");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const fs = new NodeFilesystem(game);
 	const file = await fs.open("data/Creature.bif");

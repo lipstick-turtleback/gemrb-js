@@ -7,16 +7,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { BinaryFormatError, UnsupportedFormatError } from "@grb/core";
 import {
-	BinaryFormatError,
 	findWeaponExtHeader,
 	ITEM_AT_MELEE,
 	ITEM_LOC_WEAPON,
 	ITM_V1,
 	ITM_V2,
 	parseItm,
-	UnsupportedFormatError,
-} from "@grb/core";
+} from "../src/plugins/ITMImporter/ITMImporter.js";
 
 // Extended header record size — ITMImporter.cpp:227 (`i * 56`), unconditional.
 const EXT = 56;

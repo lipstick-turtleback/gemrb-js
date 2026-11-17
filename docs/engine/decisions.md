@@ -1536,3 +1536,26 @@ layering. Deferred to a dedicated round because CRE guarantees a byte-identical
 `serializeCre(parseCre(x))` round-trip across all 3154 demo CREs — the transport
 conversion must preserve that invariant exactly (signed bytes, `readFixed`
 NUL-trim, `.Pos`, view-vs-copy). `readByteSigned` (above) is the first prerequisite.
+
+### Cluster folded — location first (fifth fold, verbatim)
+
+The effect/cre/itm/spl island moved into the engine plugins **verbatim** (a
+location fold): `parseCre`/`Cre`/`serializeCre`/`decodeCreEffect`/`encodeCreEffectV2`
+→ `CREImporter.js`; `readEffectV1`/`parseEff` → `EFFImporter.js`; `parseItm`/
+`findWeaponExtHeader` → `ITMImporter.js`; `parseSpl`/`spellNumberToResRef` →
+`SPLImporter.js`. The cross-deps became engine→engine (CREImporter ← EFFImporter ←
+ITM/SPLImporter), no layering inversion. `core/formats/{cre,effect,itm,spl}.js`
+deleted + barrel exports removed; `ByteWriter`/`writeFixed` added to the core
+barrel (the CRE writer needs them). `boot.js` re-pointed to the four plugins; the
+6 cluster tests migrated to `engine/test/` and `gam`/`format-crossref`/`are-writer`
+core tests re-pointed to the engine plugins (transitional reach, like IDS).
+
+**Why verbatim first:** the cluster has three reader styles (sequential
+`BinaryReader` for CRE/ITM, random-access `DataView` for SPL/EFF) and per-format
+resref normalization (CRE preserves case + NUL-trim for the round-trip; EFF/ITM/
+SPL upper-case). Converting all to `DataStream` in one step risks the CRE
+byte-identical round-trip. Moving the decode verbatim into the GemRB-mirrored
+plugin locations is zero-risk structural progress; the **`DataStream` transport
+conversion is the next step**, guarded by the round-trip suite. Gate green
+(2203/2203 demo, incl. the 3154-CRE byte-identical round-trip + the real-disc
+ITM/CRE layout pins); ledger CRE/EFF/ITM/SPL → verified, targets = engine plugins.

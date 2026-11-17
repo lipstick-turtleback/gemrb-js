@@ -4,15 +4,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	BinaryFormatError,
-	Cre,
-	parseCre,
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,
-	serializeCre,
 	serializeGam,
 	UnsupportedFormatError,
 } from "@grb/core";
+import { Cre, parseCre, serializeCre } from "../../engine/src/plugins/CREImporter/CREImporter.js";
 
 test("BG2 GAM roster reads external and embedded creatures and checks bounds", () => {
 	const table = 0xb4;

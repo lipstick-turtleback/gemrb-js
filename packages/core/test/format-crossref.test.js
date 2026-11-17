@@ -10,7 +10,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseItm, parseSpl, readEffectV1 } from "@grb/core";
+import { readEffectV1 } from "../../engine/src/plugins/EFFImporter/EFFImporter.js";
+import { parseItm } from "../../engine/src/plugins/ITMImporter/ITMImporter.js";
+import { parseSpl } from "../../engine/src/plugins/SPLImporter/SPLImporter.js";
 
 // ── Effect V1 (48 B) ─────────────────────────────────────────────────────────
 // Offset map (NearInfinity BaseOpcode.EffectEntry / IESDP "EFF V1" / GemRB

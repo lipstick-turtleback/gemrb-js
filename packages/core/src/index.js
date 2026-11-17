@@ -16,6 +16,7 @@ export {
 export { decodeBase64, encodeBase64 } from "./binary/base64.js";
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
+export { ByteWriter, writeFixed } from "./binary/writer.js";
 export {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -44,15 +45,6 @@ export {
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
 export {
-	CRE_ITEM_SLOTS,
-	Cre,
-	decodeCreEffect,
-	encodeCreEffectV2,
-	parseCre,
-	serializeCre,
-	swapKitWords,
-} from "./formats/cre.js";
-export {
 	DLG_TR_ACTION,
 	DLG_TR_ADDJOURNAL,
 	DLG_TR_FINAL,
@@ -65,7 +57,6 @@ export {
 	DLG_TR_UNSOLVED,
 	parseDlg,
 } from "./formats/dlg.js";
-export { EFF_V2_FILE_SIZE, EFFECT_V1_SIZE, parseEff, readEffectV1 } from "./formats/effect.js";
 export {
 	decryptEncrypted,
 	decryptIfEncrypted,
@@ -75,14 +66,6 @@ export {
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
 export { parseGam, parseGamControlStatus, parseGamNpcRoster, serializeGam } from "./formats/gam.js";
 export { IniFile, KeyValueGroup, parseIni } from "./formats/ini.js";
-export {
-	findWeaponExtHeader,
-	ITEM_AT_MELEE,
-	ITEM_LOC_WEAPON,
-	ITM_V1,
-	ITM_V2,
-	parseItm,
-} from "./formats/itm.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
 export { Mos, parseMos } from "./formats/mos.js";
 export { GamePalette, parsePal } from "./formats/pal.js";
@@ -100,14 +83,6 @@ export {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "./formats/searchmap.js";
-export {
-	parseSpl,
-	SPL_EFFECT_V1_SIZE,
-	SPL_EXT_HEADER_SIZE,
-	SPL_HEADER_SIZE,
-	spellNumberToResRef,
-	spellResRefToNumber,
-} from "./formats/spl.js";
 export { parse2da, queryRow, Table2da } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";

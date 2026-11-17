@@ -12,7 +12,7 @@ import {
 	SPL_HEADER_SIZE,
 	spellNumberToResRef,
 	spellResRefToNumber,
-} from "@grb/core";
+} from "../src/plugins/SPLImporter/SPLImporter.js";
 
 function writeAscii(dv, offset, text, len) {
 	for (let i = 0; i < len; i++) dv.setUint8(offset + i, i < text.length ? text.charCodeAt(i) : 0);

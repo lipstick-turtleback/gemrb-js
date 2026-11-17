@@ -6,9 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { BinaryFormatError, UnsupportedFormatError } from "../src/binary/errors.js";
-import { ByteWriter } from "../src/binary/writer.js";
+import { BinaryFormatError, ByteWriter, UnsupportedFormatError } from "@grb/core";
 import {
 	CRE_EMPTY_SLOT,
 	CRE_FIXED_SIZE,
@@ -17,7 +15,7 @@ import {
 	parseCre,
 	serializeCre,
 	swapKitWords,
-} from "../src/formats/cre.js";
+} from "../src/plugins/CREImporter/CREImporter.js";
 
 const UNSET = 0xffffffff;
 
