@@ -110,3 +110,18 @@ test("AddFFSuffix: SixteenToNine cycle; walk g1; backslash g3 +16", () => {
 	assert.equal(ff(Stance.WALK, 10).cycle, 6);
 	assert.equal(ff(Stance.ATTACK_BACKSLASH, 0).cycle, 16);
 });
+
+const mhr = (stance, orient, wt = 0) =>
+	CharAnimations.prototype.addMHRSuffix.call({ WeaponType: wt }, "MMOR1", stance, 0, orient, {});
+test("AddMHRSuffix: orient/2 cycle + weapon prefixes", () => {
+	assert.equal(mhr(Stance.ATTACK, 4, 0).cycle, 2);
+	assert.equal(mhr(Stance.ATTACK, 4, 0).dest, "MMOR1a1");
+	assert.equal(mhr(Stance.ATTACK_BACKSLASH, 6, 1).dest, "MMOR1a4");
+});
+
+const hl = (stance, orient) =>
+	CharAnimations.prototype.addHLSuffix.call({}, "MHLD1", stance, 0, orient);
+test("AddHLSuffix: walk 8-orient cycle; head-turn offset by 8", () => {
+	assert.equal(hl(Stance.WALK, 4).cycle, 2);
+	assert.equal(hl(Stance.HEAD_TURN, 4).cycle, 10, "even offset 8 + h2");
+});

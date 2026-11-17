@@ -756,7 +756,6 @@ export class CharAnimations {
 
 	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — mechanical port, unverified. Returns {dest, cycle}. */
 	addHLSuffix(dest, stance, cycle, orient) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddHLSuffix");
 		// even orientations in 'h', odd in 'l'; WALK (fewer orientations) is first in h,
 		// so all other stances in that file are offset by those cycles
 		let offset = ((orient % 2) ^ 1) * 8;
@@ -1051,7 +1050,6 @@ export class CharAnimations {
 
 	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addMHRSuffix(dest, stance, cycle, orient, equipData) {
-		console.warn("unverified, mechanically translated: CharAnimations.AddMHRSuffix");
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
 		const JabPrefix = ["a5", "a6", "a9"];
