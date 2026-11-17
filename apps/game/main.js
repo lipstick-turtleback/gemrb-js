@@ -850,6 +850,8 @@ async function boot(filesystem, label) {
 			return bbox && x >= bbox.x && x <= bbox.x + bbox.w && y >= bbox.y && y <= bbox.y + bbox.h;
 		}) ?? null;
 	let hoveredObj = null;
+	let hoveredActor = null; // GemRB TooltipText: name + HP on hover
+	let showNames = false; // GemRB DisplayHeadHPNames: TAB toggles overhead names/HP
 	const highlightEl = document.getElementById("highlight");
 
 	// Door tile-art (specs/doors.md §14): the floor bakes one state; blit the door's
@@ -1183,6 +1185,38 @@ async function boot(filesystem, label) {
 				ctx.fillText(lines[i], a.Pos.x, ly);
 			}
 		}
+		// Name/HP labels: hover tooltip (GemRB TooltipText, GameControl.cpp:1189) or
+		// TAB reveal (DisplayHeadHPNames:651 — names for visible actors, HP for party).
+		const drawLabel = (a, sub) => {
+			const name = a.getName?.() || a.getScriptName?.() || "";
+			if (!name) return;
+			const y = a.Pos.y - 50;
+			ctx.font = "12px sans-serif";
+			ctx.textAlign = "center";
+			ctx.lineWidth = 3 / view.zoom;
+			ctx.strokeStyle = "rgba(0,0,0,0.85)";
+			ctx.strokeText(name, a.Pos.x, y);
+			ctx.fillStyle = a.InParty
+				? "#70e070"
+				: a.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF
+					? "#ff9090"
+					: "#ffd080";
+			ctx.fillText(name, a.Pos.x, y);
+			if (sub) {
+				ctx.strokeText(sub, a.Pos.x, y + 13);
+				ctx.fillStyle = "#d8d8e4";
+				ctx.fillText(sub, a.Pos.x, y + 13);
+			}
+		};
+		const hpText = (a) => `${a.getStat(IE.IE_HITPOINTS)}/${a.getStat(IE.IE_MAXHITPOINTS) || 1}`;
+		if (showNames) {
+			for (const a of map.actors) {
+				if (!a.Pos || a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
+				drawLabel(a, a.InParty ? hpText(a) : null);
+			}
+		} else if (hoveredActor?.Pos) {
+			drawLabel(hoveredActor, hpText(hoveredActor));
+		}
 		ctx.textAlign = "start";
 		ctx.textBaseline = "alphabetic";
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1313,18 +1347,17 @@ async function boot(filesystem, label) {
 		const { x, y } = toWorld(ev);
 		const obj = objectAt(x, y);
 		hoveredObj = obj;
+		const a = obj ? null : actorAt(x, y);
+		hoveredActor = a && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) ? a : null;
 		let cursor = "default";
 		if (pendingSpell || pendingItem) {
 			cursor = "crosshair"; // targeting mode
 		} else if (obj) {
 			cursor = "pointer"; // door / container / info point / pile
-		} else {
-			const a = actorAt(x, y);
-			if (a && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
-				if (a.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF)
-					cursor = "crosshair"; // fight
-				else if (a.getDialog?.() || a.InParty) cursor = "pointer"; // talk / select
-			}
+		} else if (hoveredActor) {
+			if (hoveredActor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF)
+				cursor = "crosshair"; // fight
+			else if (hoveredActor.getDialog?.() || hoveredActor.InParty) cursor = "pointer"; // talk / select
 		}
 		canvas.style.cursor = cursor;
 	});
@@ -1398,6 +1431,13 @@ async function boot(filesystem, label) {
 	});
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 	window.addEventListener("keydown", (ev) => {
+		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684): TAB reveals overhead
+		// names for visible actors + HP ratios for the party.
+		if (ev.key === "Tab") {
+			showNames = !showNames;
+			ev.preventDefault();
+			return;
+		}
 		const step = 80 / view.zoom;
 		if (ev.key === "ArrowLeft") view.x -= step;
 		else if (ev.key === "ArrowRight") view.x += step;

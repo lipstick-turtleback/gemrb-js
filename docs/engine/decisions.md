@@ -1969,3 +1969,20 @@ DisplayMessage.cpp:112–118): HCStrings[175]→14643 "Attack Roll", [177]→164
 BOOT_TABLES), prefetch the resolved strrefs, add a getHCString service, and route
 Actor.js combat/damage feedback + the displaymsg facade through it. Browser-verified:
 "Shadow: Attack Roll 3 + 10 = 13 : Miss". Gate 2203/2203.
+
+## 2026-11-17 — creature display names + hover/TAB name-HP labels (GemRB-faithful)
+
+**Display names**: the log showed script names ("CSJon") because dynamically created
+creatures' TLK name strrefs were never prefetched (sync getString cache miss →
+getName fell back to script name). GemRB resolves names at import (CREImporter.cpp:815–
+825: SetName(GetString(LongStrRef),1); ShortStrRef==-1 → LongStrRef; SetName(...,2)).
+Fix: importCreature applies the ShortStrRef==-1→LongStrRef fallback and warms the TLK
+name cache via a new actorServices.prefetchString seam (fire-and-forget; resolves next
+frame). CSJon now shows its TLK name ("Mage" in the demo) instead of the script name.
+
+**Name/HP labels** (owner question — how GemRB does it): GemRB shows name+HP on HOVER
+(TooltipText, GameControl.cpp:1189) and TAB toggles overhead names for visible actors
++ HP ratios for the party (DisplayHeadHPNames:651–684, NAME_EVERYONE_ON_TAB). Implemented
+both: hoveredActor tooltip (name + HP/maxHP, EA-colored) and TAB toggle (showNames)
+drawing overhead labels. Not always-on by default — matches GemRB. Browser-verified:
+TAB shows FIGHTER 64/64 (green) + Jaheira/Minsc/Imoen/Shadow Thief (amber). Gate 2203/2203.

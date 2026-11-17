@@ -978,6 +978,7 @@ export async function bootEngine({
 		ftStates: 8, // FT_STATES
 		hasFeedback: () => true, // the harness wants all combat feedback
 		getString,
+		prefetchString,
 		getHCString: hcString, // HCStrings index → resolved TLK text (strings.2da)
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),

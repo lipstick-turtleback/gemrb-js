@@ -133,9 +133,15 @@ export function importCreature(parsed, services = {}) {
 
 	// Identity carried for the later TLK / script / dialog wiring.
 	actor.creLongStrRef = parsed.longStrRef;
-	actor.creShortStrRef = parsed.shortStrRef;
+	// CREImporter.cpp:821–823: ShortStrRef == -1 falls back to LongStrRef.
+	actor.creShortStrRef = parsed.shortStrRef === -1 ? parsed.longStrRef : parsed.shortStrRef;
 	actor.SmallPortrait = parsed.smallPortrait;
 	actor.LargePortrait = parsed.largePortrait;
+	// Warm the TLK name cache so the sync getName seam resolves the display name
+	// (e.g. "Irenicus") rather than falling back to the script name ("CSJon").
+	// Fire-and-forget: dynamically created creatures (CreateCreature) resolve next frame.
+	services.prefetchString?.(actor.creLongStrRef)?.catch?.(() => {});
+	services.prefetchString?.(actor.creShortStrRef)?.catch?.(() => {});
 	// ReadDialog (CREImporter.cpp:802–810): "NONE" (case-insensitive) resets empty.
 	actor.setDialog((parsed.dialogResRef ?? "").toUpperCase() === "NONE" ? "" : parsed.dialogResRef);
 	actor.scriptName = parsed.scriptName;
