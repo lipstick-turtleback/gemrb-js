@@ -21,7 +21,6 @@ import {
 	parseCre,
 	parseEff,
 	parseGam,
-	parseIds,
 	parseItm,
 	parseSpl,
 	parseTlk,
@@ -80,6 +79,8 @@ import { importCreature } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate } from "./plugins/GAMImporter/GAMImporter.js";
+// IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
+import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { importSpell } from "./plugins/SPLImporter/SPLImporter.js";

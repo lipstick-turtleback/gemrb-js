@@ -1500,3 +1500,39 @@ deleted, core export removed; both tests moved (`pro-decode.test.js`,
 :114–116, ConeWidth clamp :120–121, tileCoord 0→64). The only active consumer was
 the plugin itself. Gate green (2203/2203 demo, incl. the 94 flagged real-disc
 area-extension records); ledger PRO target = engine plugin only.
+
+### IDS folded (fourth instance — location fold of a text format)
+
+`IdsTable` + `parseIds` moved into `engine/plugins/IDSImporter/IDSImporter.js`,
+mirroring `IDSImporter.cpp`'s location. IDS is a **text** format (GemRB reads it
+line by line via `ReadLine`, :17–21); the boot cache supplies text through
+`getText`, so the parser keeps its text-in shape — this fold is location-only,
+not a `DataStream` transport conversion. `core/formats/ids.js` deleted, core
+export removed. The decode is a closed island, but `parseIds` is a ubiquitous
+test helper, so it was re-pointed in `boot.js` + 23 engine tests + 2 core tests
+(`resources.test.js`, `gemrb-oracle-ids.test.js` reach the engine source via a
+relative path — transitional; those IDS suites logically belong with the engine
+port and can be relocated later). Behavior preserved (first-wins forward scan,
+backward `FindString`/`FindValue`, prototype stash); the GemRB
+`Test_IDSImporter.cpp` oracle suite stays green. Gate green (2203/2203 demo).
+
+### DataStream gains readByteSigned (GemRB ReadScalar<ieByteSigned>)
+
+Added `readByteSigned()` to `core/Streams/DataStream.js` — sign extension at byte
+width (`(v << 24) >> 24`, null on error), the `ieByteSigned` reads CREImporter
+uses for HP/ToHit/APR/saves/resists (`CREImporter.cpp:1299–1321`). Pinned in
+`streams.test.js` (0x80→−128, 0xCE→−50, 0x7F→127, 0xFF→−1, EOF→null). This
+completes the signed-scalar ladder (byte/word/dword) and unblocks the CRE decode
+fold, whose layout-preserving round-trip (verified across all 3154 demo CREs)
+needs the signed byte read.
+
+### Cluster fold scoped (effect/cre/itm/spl)
+
+The effect/cre/itm/spl decodes form a **closed dependency island** in core
+(itm/spl → effect → cre; no other core format imports them), and the engine
+plugins consume only the _parsed records_ (boot.js calls the four decoders). So
+the cluster can fold into the engine plugins atomically without inverting
+layering. Deferred to a dedicated round because CRE guarantees a byte-identical
+`serializeCre(parseCre(x))` round-trip across all 3154 demo CREs — the transport
+conversion must preserve that invariant exactly (signed bytes, `readFixed`
+NUL-trim, `.Pos`, view-vs-copy). `readByteSigned` (above) is the first prerequisite.

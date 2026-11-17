@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DLG_TR_ACTION, DLG_TR_TRIGGER, parseIds } from "@grb/core";
+import { DLG_TR_ACTION, DLG_TR_TRIGGER } from "@grb/core";
 import {
 	Dialog,
 	GFFlags,
@@ -13,6 +13,7 @@ import {
 	Table,
 } from "../src/index.js";
 import { splitDialogStatements } from "../src/plugins/DLGImporter/DLGImporter.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 test("dialog splitting follows the two-pass rules for adjacent and malformed statements", () => {
 	assert.deepEqual(splitDialogStatements('First()Second("with spaces")'), [

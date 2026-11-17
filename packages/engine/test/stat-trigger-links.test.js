@@ -6,7 +6,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIds } from "@grb/core";
 import { idsLinks } from "../src/core/GameScript/ScriptLinks.js";
 import {
 	idAlignment,
@@ -55,6 +54,7 @@ import {
 	TileMap,
 	TRIGGER,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 

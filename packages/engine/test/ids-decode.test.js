@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { BinaryFormatError } from "@grb/core";
 
-import { IdsTable, parseIds } from "../src/formats/ids.js";
+import { IdsTable, parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 test("parses decimal symbol tables and tolerates headers", () => {
 	const text = [

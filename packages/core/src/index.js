@@ -74,7 +74,6 @@ export {
 } from "./formats/encr.js";
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
 export { parseGam, parseGamControlStatus, parseGamNpcRoster, serializeGam } from "./formats/gam.js";
-export { parseIds } from "./formats/ids.js";
 export { IniFile, KeyValueGroup, parseIni } from "./formats/ini.js";
 export {
 	findWeaponExtHeader,

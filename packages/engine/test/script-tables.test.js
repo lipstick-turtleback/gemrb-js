@@ -2,7 +2,6 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseIds } from "@grb/core";
 import {
 	AF_CHASE,
 	AF_DLG_INSTANT,
@@ -24,6 +23,7 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const layout = `2DA V1.0
 0

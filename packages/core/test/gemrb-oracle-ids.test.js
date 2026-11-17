@@ -25,7 +25,9 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 
-import { parseIds } from "../src/formats/ids.js";
+// IDS decode moved to the engine plugin (core-mirror-gemrb); this oracle suite
+// drives it from the core test dir (transitional — belongs with the engine port).
+import { parseIds } from "../../engine/src/plugins/IDSImporter/IDSImporter.js";
 
 import { oracleBytes, oracleVariants } from "./helpers/gemrb-oracle.js";
 

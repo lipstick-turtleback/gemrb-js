@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIds } from "@grb/core";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { Actor, initializeIEScript, Table } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn]));
 

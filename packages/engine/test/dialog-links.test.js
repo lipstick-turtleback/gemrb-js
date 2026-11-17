@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIds } from "@grb/core";
 import { DF_IN_DIALOG, DF_UNBREAKABLE } from "../src/core/DialogFlags.js";
 import { TF_PRECOMPILED } from "../src/core/GameScript/ScriptFlags.js";
 import {
@@ -20,6 +19,7 @@ import {
 	setBits,
 	Table,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 function scene(features = [], map = null) {
 	const pc = new Actor({ InParty: 1 });

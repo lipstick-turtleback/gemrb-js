@@ -6,7 +6,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIds } from "@grb/core";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import {
 	Actor,
@@ -19,6 +18,7 @@ import {
 	ScriptableType,
 	Table,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const { ST_AREA } = ScriptableType;
 const handlers = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn]));

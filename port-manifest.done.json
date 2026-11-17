@@ -2274,7 +2274,7 @@
 			"target": "packages/engine/src/core/Streams/DataStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 874,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered.",
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold.",
 			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
@@ -3481,6 +3481,20 @@
 			"status": "not-started",
 			"portPercent": 0
 		},
+		"plugins/IDSImporter/IDSImporter.cpp": {
+			"loc": 123,
+			"functions": 9,
+			"kind": "parser",
+			"wave": 1,
+			"status": "verified",
+			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js",
+			"tests": [
+				"packages/engine/test/ids-decode.test.js",
+				"packages/core/test/gemrb-oracle-ids.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces @grb/core formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite.",
+			"portPercent": 100
+		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
 			"loc": 287,
 			"functions": 10,
@@ -3954,6 +3968,16 @@
 		}
 	},
 	"entries": [
+		{
+			"source": "plugins/IDSImporter/IDSImporter.cpp",
+			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js (IdsTable + parseIds)",
+			"status": "verified",
+			"tests": [
+				"packages/engine/test/ids-decode.test.js",
+				"packages/core/test/gemrb-oracle-ids.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): IDS decode moved into the engine plugin (location fold; text format). core formats/ids.js deleted; parseIds re-pointed in boot.js + 23 engine tests + 2 core tests. GemRB Test_IDSImporter.cpp oracle suite green."
+		},
 		{
 			"source": "core/ProjectileServer.cpp + core/GlobalTimer.cpp:119–184 + core/GameScript/GameScript.cpp:1736–1801 + Interface.cpp:3679–3719",
 			"target": "packages/engine/src/boot.js (combat wiring)",

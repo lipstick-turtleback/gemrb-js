@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F, parseIds } from "@grb/core";
+import { PATH_MAP_FLAGS as F } from "@grb/core";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { calculateRandomWalkPoint, calculateRunAwayPoint, GL } from "../src/core/PathFinder.js";
 import {
@@ -17,6 +17,7 @@ import {
 	SearchmapPoint,
 	Table,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([name, handler]) => [name, handler]));
 const setup = (services = {}) => {

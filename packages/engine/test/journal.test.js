@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseGam, parseIds, serializeGam } from "@grb/core";
+import { parseGam, serializeGam } from "@grb/core";
 import {
 	GFFlags,
 	HCStrings,
@@ -14,6 +14,7 @@ import {
 	ScriptableType,
 	Table,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const { Main, Unsolved, Solved, User } = JournalSection;
 const gameState = () => ({ gameTime: 10, locals: new ieVarsMap() });

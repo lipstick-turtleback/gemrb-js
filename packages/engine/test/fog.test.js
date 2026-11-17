@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AREA_TYPE, PATH_MAP_FLAGS as F, parseIds } from "@grb/core";
+import { AREA_TYPE, PATH_MAP_FLAGS as F } from "@grb/core";
 import { FogPoint, VISIBILITY_RAYS } from "../src/core/Explore.js";
 import {
 	Actor,
@@ -17,6 +17,7 @@ import {
 	Table,
 	TileMap,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
 const pixel = (x, y) => tile(x, y).toNavmapOrigin();

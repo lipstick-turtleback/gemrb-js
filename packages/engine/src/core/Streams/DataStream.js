@@ -101,6 +101,16 @@ export class DataStream {
 		return b === StreamError || b.length < 1 ? null : b[0];
 	}
 
+	/**
+	 * ReadScalar<int8> — signed byte (sign extension at source width), the
+	 * ieByteSigned reads CREImporter uses for HP/ToHit/APR/saves/resists
+	 * (CREImporter.cpp:1299–1321). Null on error (see readWordSigned).
+	 */
+	readByteSigned() {
+		const v = this.readByte();
+		return v === null ? null : (v << 24) >> 24;
+	}
+
 	/** ReadStrRef — ReadEnum<ieStrRef> (uint32). */
 	readStrRef() {
 		return this.readDword();

@@ -2,7 +2,6 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseIds } from "@grb/core";
 import { TF_NEGATE } from "../src/core/GameScript/ScriptFlags.js";
 import { variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
 import {
@@ -18,6 +17,7 @@ import {
 	ScriptVariables,
 	Table,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const scriptTable = new Table("2DA V1.0\n0\nDATA\nOBJECT_IDS_COUNT 0\nMAX_OBJECT_NESTING 0");
 const gameState = () => ({

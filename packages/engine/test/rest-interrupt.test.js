@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AREA_TYPE, PATH_MAP_FLAGS as F, parseIds } from "@grb/core";
+import { AREA_TYPE, PATH_MAP_FLAGS as F } from "@grb/core";
 import {
 	Actor,
 	AreaMap,
@@ -16,6 +16,7 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const camp = new Point(328, 246);
 

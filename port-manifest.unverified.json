@@ -319,15 +319,6 @@
 			"target": "packages/core/src/formats/gam.js",
 			"portPercent": 100
 		},
-		"plugins/IDSImporter/IDSImporter.cpp": {
-			"loc": 123,
-			"functions": 9,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/ids.js",
-			"portPercent": 100
-		},
 		"plugins/IDSImporter/IDSImporter.h": {
 			"loc": 40,
 			"functions": 0,
@@ -687,12 +678,6 @@
 				"packages/core/test/gemrb-oracle-2da.test.js",
 				"packages/core/test/gemrb-oracle-ids.test.js"
 			]
-		},
-		{
-			"source": "plugins/IDSImporter/IDSImporter.cpp",
-			"target": "packages/core/src/formats/ids.js",
-			"status": "ported",
-			"tests": ["packages/core/test/ids.test.js", "packages/core/test/gemrb-oracle-ids.test.js"]
 		},
 		{
 			"source": "plugins/GAMImporter / SAVImporter",

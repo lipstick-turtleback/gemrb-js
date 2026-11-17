@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F, parseIds } from "@grb/core";
+import { PATH_MAP_FLAGS as F } from "@grb/core";
 import { SPF } from "../src/core/Spawn.js";
 import {
 	Actor,
@@ -14,6 +14,7 @@ import {
 	Point,
 	Table,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 function setup({ spawns = [], rolls = [], table, powers = {} } = {}) {
 	const loads = [];

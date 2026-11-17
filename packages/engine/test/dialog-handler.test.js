@@ -8,7 +8,6 @@ import {
 	DLG_TR_JOURNAL,
 	DLG_TR_TRIGGER,
 	DLG_TR_UNSOLVED,
-	parseIds,
 } from "@grb/core";
 import {
 	DF_FREEZE_SCRIPTS,
@@ -36,6 +35,7 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
+import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const action = (actionID) => ({ actionID, flags: 0, objects: [null, null, null] });
 const transition = (overrides = {}) => ({
