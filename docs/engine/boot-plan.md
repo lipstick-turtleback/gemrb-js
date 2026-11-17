@@ -60,7 +60,7 @@ reference; the new host is built fresh around the engine, not the sim walk-demo.
 Each phase lands with a headless check (reads real demo data when `GRB_TEST_DATA=1`),
 then the gate. Progress is recorded in the split ledger + decisions log as before.
 
-## Current status (round 932) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping, items, scrolls, animation, depth sort, projectile art, fog of war
+## Current status (round 933) — playable dungeon sandbox: combat, AI, dialog, party, spells, equipping, items, scrolls, animation, depth sort, projectile art, fog of war, area animations
 
 The game **boots, plays, and fights** from a real folder in the browser (`apps/game`, served
 by `scripts/server.mjs` at `/`, `?game=/game` auto-loads the mounted demo). Working
@@ -94,6 +94,8 @@ headlessly where it is engine behavior (`boot.test.js`, `boot-combat.test.js`):
   (back-to-front occlusion); projectiles render their real BAM art (SPMAGMIS etc.).
 - **Fog of war** — explored/visible masks (Map.updateFog) render via FogRenderer:
   unexplored black, shrouded half-black, visible clear; the dungeon reveals on explore.
+- **Area animations** — AR0602 scenery (water bubbles, torch flames, portal) loads
+  height-ordered and renders its BAM cycles in the painter pass.
 - **Item use** — potions drink and scrolls cast (resistance + cast-spell via
   ForceSpellRES); UseItem → projectile → effects → ChargeItem breaks the spent item;
   host item bar with scroll target mode; the string/resref action-parameter union
@@ -137,8 +139,8 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
    ground-targeted item use (UseItemPoint).
 2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
 3. **Render fidelity** — faithful CharAnimations/UpdateDrawingState frame timing (replace
-   the interim ANIM_FRAME_MS) + PRO per-orientation projectile cycle mapping,
-   ground-pile/area-animation/VVC height layers in the painter pass, BAM-smoothed fog
+   the interim ANIM_FRAME_MS) + PRO per-orientation projectile cycle mapping + area-animation
+   InitAnimation flags (Mirror/Palette/startFrame), ground-pile/VVC layers, BAM-smoothed fog
    borders, wall occlusion (the `rendering-order.md` stack).
 4. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
    effects; then the **audio proxy** (movies stay skipped).

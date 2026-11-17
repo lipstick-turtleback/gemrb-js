@@ -751,7 +751,7 @@ async function boot(filesystem, label) {
 			p.x <= view.x + sw + 64 &&
 			p.y >= view.y - 64 &&
 			p.y <= view.y + sh + 64;
-		const entities = painterOrder(map.actors, map.projectiles, inView);
+		const entities = painterOrder(map.actors, map.projectiles, inView, map.animations ?? []);
 		for (const e of entities) {
 			if (e.actor) {
 				const frame = animFrame(spriteCache.get(e.actor), now);
@@ -763,7 +763,7 @@ async function boot(filesystem, label) {
 					ctx.arc(e.actor.Pos.x, e.actor.Pos.y, 6, 0, Math.PI * 2);
 					ctx.fill();
 				}
-			} else {
+			} else if (e.proj) {
 				const proj = e.proj;
 				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
 				if (frame) {
@@ -775,6 +775,11 @@ async function boot(filesystem, label) {
 					ctx.arc(proj.Pos.x, proj.Pos.y, 3, 0, Math.PI * 2);
 					ctx.fill();
 				}
+			} else if (e.anim) {
+				// area animation: the BAM cycle picked by sequence, looping. Skipped
+				// silently until decoded (no marker — these are ambient scenery).
+				const frame = projectileFrame(projBamCache.get(e.anim.BAM), e.anim.sequence, now);
+				if (frame) drawActorFrame(ctx, frame, e.anim.Pos, false);
 			}
 		}
 		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
@@ -1061,10 +1066,17 @@ async function boot(filesystem, label) {
 				actorFrame(eng, a).finally(() => spritePending.delete(a));
 			}
 		}
-		// Decode projectile BAMs on first sight; the draw keeps the interim streak
-		// until the cycles land (then renders the real projectile animation).
+		// Decode projectile + area-animation BAMs on first sight; the draw keeps the
+		// interim streak (projectiles) or nothing (scenery) until the cycles land.
 		for (const p of map.projectiles) {
 			const ref = p.BAMRes1;
+			if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
+				projBamPending.add(ref);
+				projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
+			}
+		}
+		for (const a of map.animations ?? []) {
+			const ref = a.BAM;
 			if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
 				projBamPending.add(ref);
 				projectileBam(eng, ref).finally(() => projBamPending.delete(ref));

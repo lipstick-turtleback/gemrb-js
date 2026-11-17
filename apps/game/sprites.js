@@ -295,18 +295,26 @@ export function projectileFrame(cache, orientation, now) {
  * entities occlude farther ones. Actor depth key = Pos.y; projectiles draw at
  * their Pos.y. `inView(pos)` culls to the viewport. Pure — the draw pass supplies
  * the live lists and the cull predicate.
+ * Area animations join at `Pos.y + getHeight()` (Map.cpp:95–98) — a positive
+ * height (canopies/roofs) covers actors standing south of them; the Background
+ * flag yields ANI_PRI_BACKGROUND (−9999), drawing behind everything.
  * @param {Array<{Pos?: {x:number,y:number}}>} actors
  * @param {Array<{Pos?: {x:number,y:number}}>} projectiles
  * @param {(pos: {x:number,y:number}) => boolean} inView
- * @returns {Array<{y:number, actor?:object, proj?:object}>}
+ * @param {Array<{Pos?: {x:number,y:number}, getHeight?: () => number}>} [animations]
+ * @returns {Array<{y:number, actor?:object, proj?:object, anim?:object}>}
  */
-export function painterOrder(actors, projectiles, inView) {
+export function painterOrder(actors, projectiles, inView, animations = []) {
 	const entities = [];
 	for (const actor of actors) {
 		if (actor.Pos && inView(actor.Pos)) entities.push({ y: actor.Pos.y, actor });
 	}
 	for (const proj of projectiles) {
 		if (proj.Pos && inView(proj.Pos)) entities.push({ y: proj.Pos.y, proj });
+	}
+	for (const anim of animations) {
+		if (anim.Pos && inView(anim.Pos))
+			entities.push({ y: anim.Pos.y + (anim.getHeight?.() ?? 0), anim });
 	}
 	entities.sort((a, b) => a.y - b.y);
 	return entities;

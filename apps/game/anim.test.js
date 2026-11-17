@@ -74,6 +74,20 @@ test("painterOrder: projectiles interleave with actors by Pos.y", () => {
 	assert.equal(order[1].actor, actor);
 });
 
+test("painterOrder: area animations join at Pos.y + height; Background draws behind", () => {
+	const actor = { Pos: { x: 0, y: 200 } };
+	const canopy = { Pos: { x: 0, y: 100 }, getHeight: () => 150 }; // y=250, covers actor south of it
+	const background = { Pos: { x: 0, y: 300 }, getHeight: () => -9999 }; // ANI_PRI_BACKGROUND
+	const order = painterOrder([actor], [], always, [canopy, background]);
+	assert.deepEqual(
+		order.map((e) => e.y),
+		[-9699, 200, 250],
+	);
+	assert.equal(order[0].anim, background);
+	assert.equal(order[1].actor, actor);
+	assert.equal(order[2].anim, canopy);
+});
+
 test("painterOrder: culls out-of-view entities and skips Pos-less ones", () => {
 	const near = { Pos: { x: 0, y: 50 } };
 	const far = { Pos: { x: 0, y: 9000 } };

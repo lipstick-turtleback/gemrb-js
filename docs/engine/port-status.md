@@ -119,7 +119,7 @@ Assess the unassessed files first to tighten the realistic estimate.
 
 ## Curated behavioral ledger (entries)
 
-144 source→target mappings: 120 ported, 13 verified, 11 in-progress. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
+145 source→target mappings: 120 ported, 14 verified, 11 in-progress. These record the behavioral port milestones (rounds 1–920); the mechanical ledger above records structural completeness. Full list: the `entries` arrays across the split ledger files (see `scripts/manifest-io.mjs`).
 
 ### Hygiene warnings
 

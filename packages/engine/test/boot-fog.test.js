@@ -62,6 +62,41 @@ test("updateFog explores around the party, far tiles stay unexplored (real disc)
 	assert.ok(exploredCount > 0, "explored mask populated");
 });
 
+test("importArea loads area animations height-ordered (real disc)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
+	eng.cache.setSearchmap("AR0602", area.searchmap);
+	await eng.cache.prefetchArea("AR0602");
+	const map = eng.game.getMap("AR0602", true);
+	assert.ok(map.animations.length >= 30, "AR0602 area animations loaded");
+	const bubbles = map.animations.filter((a) => a.BAM === "BUBBLES2");
+	assert.ok(bubbles.length >= 10, "water bubble animations present");
+	assert.ok(
+		bubbles.every((a) => a.getHeight() === -9999),
+		"Background flag → ANI_PRI_BACKGROUND",
+	);
+	assert.ok(
+		map.animations.some((a) => a.BAM === "FLAME2S"),
+		"torch flame animations present",
+	);
+	// height-ordered insertion (Map.AddAnimation)
+	const heights = map.animations.map((a) => a.getHeight());
+	assert.deepEqual(
+		heights,
+		[...heights].sort((a, b) => a - b),
+		"animations height-ordered",
+	);
+});
+
 test("FogRenderer.drawFog: unexplored opaque, shrouded translucent, visible clear", () => {
 	const fogSize = { w: 4, h: 1 };
 	const explored = new Bitmap(fogSize);

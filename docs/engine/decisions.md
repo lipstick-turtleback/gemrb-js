@@ -1040,3 +1040,31 @@ Pinned: boot-fog.test.js (2 — updateFog exploration on the real disc; drawFog
 opaque/shrouded/clear cell fills on synthetic masks). Browser probe adds a fog
 assertion (party explored/visible, far tile unexplored) — PROBE OK, all phases
 pass, no page errors. Totals: unit 3168/3267/0 (3267/3267 with GRB_TEST_DATA).
+
+## 2026-11-17 — round 933: area animations — the dungeon scenery comes alive
+
+**Area animations render.** AR0602 ships 31 ambient animations — bubbling water
+(BUBBLES2 ×12), torch flames (FLAME2S ×6), a portal (PORTL1A/B), area-specific
+AM0602* pieces. importArea now loads them into map.animations (height-ordered via
+Map.AddAnimation, Map.cpp:1588–1600) and the host renders their BAM cycles in the
+depth-sorted painter pass. The dungeon now bubbles and flickers.
+
+Wiring:
+
+- **importArea** (AREImporter.cpp:1184 GetAreaAnimation) constructs AreaAnimation
+  records from the parsed ARE animation section (name/BAM/Pos/sequence/frame/flags/
+  height/…) and map.addAnimation them. The heavy InitAnimation/AnimationFactory
+  frame pipeline is the render-fidelity milestone; the host renders the BAM cycle
+  directly from the records meanwhile.
+- **Painter pass**: area animations join at `Pos.y + getHeight()` (Map.cpp:95–98) —
+  the Background flag (BUBBLES2 0x100) yields ANI_PRI_BACKGROUND (−9999), drawing
+  behind actors; a positive height (canopies) covers actors south of them.
+  painterOrder gained an optional animations list.
+- **Host raster**: area-animation BAMs decode through the same cycle cache as
+  projectiles (projectileBam); the cycle is picked by `sequence` (projectileFrame
+  modulo), frames loop at ANIM_FRAME_MS. Interim: startFrameRange/startchance
+  (random start frame) and the Mirror/Palette flags are not yet applied.
+
+Pinned: boot-fog.test.js adds an importArea pin (31 animations, BUBBLES2 Background
+height −9999, FLAME2S present, height-ordered); anim.test.js adds a painterOrder
+area-animation height pin. Browser probe PROBE OK (no page errors). Totals: unit 3169/3269/0 (3269/3269 with GRB_TEST_DATA).

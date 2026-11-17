@@ -14,7 +14,9 @@
 // resolved through GameData (the CREImporter); position/orientation come from the ARE
 // actor stub, not the CRE.
 
+import { AreaAnimation } from "../../core/AreaAnimation.js";
 import { AreaMap } from "../../core/Map.js";
+import { Point } from "../../core/Region.js";
 
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
@@ -72,6 +74,29 @@ export function importArea(record, deps = {}) {
 	// Entrances (AddEntranceToMap).
 	for (const e of entities.entrances ?? []) {
 		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+	}
+
+	// Area animations (AREImporter.cpp:1184 GetAreaAnimation → Map.AddAnimation,
+	// height-ordered). The BAM frame pipeline (InitAnimation/AnimationFactory) is
+	// the render-fidelity milestone; the host renders the BAM cycle directly from
+	// these records meanwhile.
+	for (const a of entities.animations ?? []) {
+		const anim = new AreaAnimation();
+		anim.Name = a.name;
+		anim.BAM = a.bamResRef;
+		anim.PaletteRef = a.paletteRef;
+		anim.Pos = new Point(a.pos.x, a.pos.y);
+		anim.appearance = a.appearance;
+		anim.sequence = a.sequence;
+		anim.frame = a.frame;
+		anim.flags = a.flags;
+		anim.originalFlags = a.flags;
+		anim.height = a.height;
+		anim.transparency = a.transparency;
+		anim.startFrameRange = a.startFrameRange;
+		anim.skipcycle = a.skipCycle;
+		anim.startchance = a.startChance;
+		map.addAnimation(anim);
 	}
 	return map;
 }
