@@ -712,3 +712,11 @@ AddTwoFileSuffix (g1 + stance cycle blocks + east "e") and AddVHRSuffix (weapon-
 attack prefixes a1-a9/sa-sx-ss, SixteenToNine cycle, awake g17+63) match GemRB
 CharAnimations.cpp. Cleared stale warns; pinned in charanimations-lrsuffix.test.js.
 CharAnimations long tail continues. Gate 2252/2252.
+
+## 2026-11-18 — WED wall geometry: buildWallPolygons (occlusion data step)
+
+Added WEDImporter.buildWallPolygons(wed) → WallPolygon[] (ReadWallPolygons → baseline +
+flags), skipping null/degenerate/zero-area slots. Exposed via the barrel. Pinned
+WallPolygon.pointBehind (no-baseline/disabled/baseline-split) + real-disc AR0602 build.
+This is the data half of the deferred "WED geometry commit"; host occlusion draw follows.
+Gate 2282/2282.

@@ -11,6 +11,8 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
+import { WallPolygon } from "../../core/Polygon.js";
+import { Point } from "../../core/Region.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -345,4 +347,34 @@ export function readWallGroups(wed) {
 		groups.push(group);
 	}
 	return groups;
+}
+
+/**
+ * Build the area's WallPolygon objects (ReadWallPolygons → WallPolygon), with
+ * baseline + flags, for actor occlusion (Map::SetDrawingStencilForScriptedAnimation /
+ * WallPolygon::PointBehind). Skips null table slots (<3 vertices).
+ * @param {Wed} wed
+ * @returns {WallPolygon[]}
+ */
+export function buildWallPolygons(wed) {
+	const out = [];
+	const count = wed.secondary?.wallPolygonsCount ?? 0;
+	for (let i = 0; i < count; i++) {
+		const p = readPolygon(wed, i);
+		if (!p || p.points.length < 3) continue; // null slot / degenerate hover polygon
+		let wp;
+		try {
+			// bounds computed from the vertices (the WED rect is a hover-inclusive
+			// envelope, not the polygon bbox)
+			wp = new WallPolygon(p.points.map((pt) => new Point(pt.x, pt.y)));
+		} catch {
+			continue; // zero-area bounds are not occluders
+		}
+		wp.wallFlag = p.flags;
+		if (p.base0 && p.base1) {
+			wp.setBaseline(new Point(p.base0.x, p.base0.y), new Point(p.base1.x, p.base1.y));
+		}
+		out.push(wp);
+	}
+	return out;
 }
