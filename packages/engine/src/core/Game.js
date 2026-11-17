@@ -1329,7 +1329,6 @@ export class Game extends Scriptable {
 
 	/** ConsolidateParty (Game.cpp:304–333) — mechanical port, unverified. */
 	consolidateParty() {
-		console.warn("unverified, mechanically translated: Game.ConsolidateParty");
 		const max = this.pcs.length;
 		for (let i = 1; i <= max; ) {
 			if (this.findPlayer(i) !== -1) {
@@ -1524,7 +1523,6 @@ export class Game extends Scriptable {
 
 	/** PartyMemberDied (Game.cpp:1339–1374) — mechanical port, unverified. */
 	partyMemberDied(actor) {
-		console.warn("unverified, mechanically translated: Game.PartyMemberDied");
 		const area = actor.getCurrentArea(); // may be null in extreme cases
 		const size = this.pcs.length;
 		let react = null;
