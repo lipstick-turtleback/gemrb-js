@@ -13,8 +13,22 @@
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // --- Phase 2 (core-mirror-gemrb): ARE byte decode + writer folded into this engine plugin ---
 // Moved from @grb/core formats/are.js + are-writer.js (GemRB single-file importer
@@ -120,8 +134,8 @@ export class Are {
  */
 export function parseAre(resource) {
 	const { name, bytes } = resource;
-	const reader = new BinaryReader(bytes, name);
-	const version = reader.readText(8);
+	const reader = new MemoryStream(name, bytes);
+	const version = __readText(reader, 8);
 	if (version !== ARE_V1_0 && version !== ARE_V9_1) {
 		throw new BinaryFormatError(`Unsupported ARE version ${JSON.stringify(version)}`, {
 			file: name,
@@ -132,56 +146,56 @@ export function parseAre(resource) {
 
 	const header = { version };
 	header.wedResRef = reader.readResRef();
-	header.lastSave = reader.readU32(); // read to advance; unused
-	header.areaFlags = reader.readU32();
+	header.lastSave = reader.readDword(); // read to advance; unused
+	header.areaFlags = reader.readDword();
 	// BG1 area-connection fields are set but unused by the engine
-	reader.seek(0x48);
-	header.areaType = reader.readU16(); // MapEnv is an ieWord
-	header.rainProbability = reader.readU16();
-	header.snowProbability = reader.readU16();
-	header.fogProbability = reader.readU16();
-	header.lightningProbability = reader.readU16();
-	reader.readU16(); // wind speed (EE repurposes for water alpha)
+	reader.seek(0x48, GEM_STREAM_START);
+	header.areaType = reader.readWord(); // MapEnv is an ieWord
+	header.rainProbability = reader.readWord();
+	header.snowProbability = reader.readWord();
+	header.fogProbability = reader.readWord();
+	header.lightningProbability = reader.readWord();
+	reader.readWord(); // wind speed (EE repurposes for water alpha)
 
 	if (bigheader) {
-		reader.readU32(); // original area difficulty — entity filtering, phase C
-		reader.seek(0x54 + 16); // AREVersion::V9_1 = 16
+		reader.readDword(); // original area difficulty — entity filtering, phase C
+		reader.seek(0x54 + 16, GEM_STREAM_START); // AREVersion::V9_1 = 16
 	}
 
-	header.actorStubOffset = reader.readU32();
-	header.actorCount = reader.readU16();
-	header.infoPointsCount = reader.readU16();
-	header.infoPointsOffset = reader.readU32();
-	header.spawnOffset = reader.readU32();
-	header.spawnCount = reader.readU32();
-	header.entrancesOffset = reader.readU32();
-	header.entrancesCount = reader.readU32();
-	header.containersOffset = reader.readU32();
-	header.containersCount = reader.readU16();
-	header.itemsCount = reader.readU16();
-	header.itemsOffset = reader.readU32();
-	header.verticesOffset = reader.readU32();
-	header.verticesCount = reader.readU16();
-	header.ambientCount = reader.readU16();
-	header.ambientOffset = reader.readU32();
-	header.variablesOffset = reader.readU32();
-	header.variablesCount = reader.readU32();
-	reader.readU32(); // unused TiledObjectFlagCount/Offset
+	header.actorStubOffset = reader.readDword();
+	header.actorCount = reader.readWord();
+	header.infoPointsCount = reader.readWord();
+	header.infoPointsOffset = reader.readDword();
+	header.spawnOffset = reader.readDword();
+	header.spawnCount = reader.readDword();
+	header.entrancesOffset = reader.readDword();
+	header.entrancesCount = reader.readDword();
+	header.containersOffset = reader.readDword();
+	header.containersCount = reader.readWord();
+	header.itemsCount = reader.readWord();
+	header.itemsOffset = reader.readDword();
+	header.verticesOffset = reader.readDword();
+	header.verticesCount = reader.readWord();
+	header.ambientCount = reader.readWord();
+	header.ambientOffset = reader.readDword();
+	header.variablesOffset = reader.readDword();
+	header.variablesCount = reader.readDword();
+	reader.readDword(); // unused TiledObjectFlagCount/Offset
 	header.scriptName = reader.readResRef();
-	header.exploredBitmapSize = reader.readU32();
-	header.exploredBitmapOffset = reader.readU32();
-	header.doorsCount = reader.readU32();
-	header.doorsOffset = reader.readU32();
-	header.animationCount = reader.readU32();
-	header.animationOffset = reader.readU32();
-	header.tileCount = reader.readU32();
-	header.tileOffset = reader.readU32();
-	header.songHeader = reader.readU32();
-	header.restHeader = reader.readU32();
-	header.noteOffset = reader.readU32();
-	header.noteCount = reader.readU32();
-	header.trapOffset = reader.readU32();
-	header.trapCount = reader.readU32();
+	header.exploredBitmapSize = reader.readDword();
+	header.exploredBitmapOffset = reader.readDword();
+	header.doorsCount = reader.readDword();
+	header.doorsOffset = reader.readDword();
+	header.animationCount = reader.readDword();
+	header.animationOffset = reader.readDword();
+	header.tileCount = reader.readDword();
+	header.tileOffset = reader.readDword();
+	header.songHeader = reader.readDword();
+	header.restHeader = reader.readDword();
+	header.noteOffset = reader.readDword();
+	header.noteCount = reader.readDword();
+	header.trapOffset = reader.readDword();
+	header.trapCount = reader.readDword();
 	header.dream1 = reader.readResRef();
 	header.dream2 = reader.readResRef();
 	return new Are(name, header);
@@ -210,19 +224,19 @@ export const AF_CRE_NOT_LOADED = 1;
  * @param {Are} are parsed header
  */
 export function parseAreEntities(bytes, are) {
-	const r = new BinaryReader(bytes, are.name);
+	const r = new MemoryStream(are.name, bytes);
 	/** Shared vertex pool: polygons reference VerticesOffset + i*4. */
 	const vertices = [];
-	r.seek(are.verticesOffset);
+	r.seek(are.verticesOffset, GEM_STREAM_START);
 	for (let i = 0; i < are.verticesCount; i++) {
-		vertices.push({ x: r.readI16(), y: r.readI16() });
+		vertices.push({ x: r.readWordSigned(), y: r.readWordSigned() });
 	}
 	const polygon = (first, count) => vertices.slice(first, first + count);
 
 	const section = (offset, count, stride, decode) => {
 		const out = [];
 		for (let i = 0; i < count; i++) {
-			r.seek(offset + i * stride);
+			r.seek(offset + i * stride, GEM_STREAM_START);
 			out.push(decode(r, i));
 		}
 		return out;
@@ -230,29 +244,29 @@ export function parseAreEntities(bytes, are) {
 
 	// Actors (GetActor, AREImporter.cpp:1041) — sequential, stride 272.
 	const actors = section(are.actorStubOffset, are.actorCount, 272, (rd) => {
-		const name = rd.readFixed(32);
-		const pos = { x: rd.readI16(), y: rd.readI16() };
-		const destination = { x: rd.readI16(), y: rd.readI16() };
-		const flags = rd.readU32();
-		const spawned = rd.readU16();
-		const maybeStar = String.fromCharCode(rd.readU8());
-		const difficultyMargin = rd.readU8();
-		const animationID = rd.readU32(); // GetActor: AREImporter.cpp:1041
-		const orientation = rd.readU32();
-		const removalTime = rd.readU32();
-		const maxDistance = rd.readU16(); // hunting range
-		rd.skip(2); // follow range, unused
-		const schedule = rd.readU32();
-		const talkCount = rd.readU32();
+		const name = rd.readRTrimString(32);
+		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const destination = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const flags = rd.readDword();
+		const spawned = rd.readWord();
+		const maybeStar = String.fromCharCode(rd.readByte());
+		const difficultyMargin = rd.readByte();
+		const animationID = rd.readDword(); // GetActor: AREImporter.cpp:1041
+		const orientation = rd.readDword();
+		const removalTime = rd.readDword();
+		const maxDistance = rd.readWord(); // hunting range
+		rd.seek(rd.Pos + 2, GEM_STREAM_START); // follow range, unused
+		const schedule = rd.readDword();
+		const talkCount = rd.readDword();
 		const dialog = rd.readResRef();
 		// scrlev.ids order: OVERRIDE, GENERAL, CLASS, RACE, DEFAULT, SPECIFICS
 		const scripts = [];
 		for (let s = 0; s < 6; s++) scripts.push(rd.readResRef());
 		const creResRef = rd.readResRef();
-		const creOffset = rd.readU32();
-		const creSize = rd.readU32();
-		const altName = rd.readFixed(32); // iwd2: SCR_AREA slot instead
-		rd.skip(96); // reserved (V1.0)
+		const creOffset = rd.readDword();
+		const creSize = rd.readDword();
+		const altName = rd.readRTrimString(32); // iwd2: SCR_AREA slot instead
+		rd.seek(rd.Pos + 96, GEM_STREAM_START); // reserved (V1.0)
 		const embedded = creOffset !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
 		return {
 			name,
@@ -287,28 +301,28 @@ export function parseAreEntities(bytes, are) {
 
 	// InfoPoints (GetInfoPoint, AREImporter.cpp:545) — stride 0xC4.
 	const infoPoints = section(are.infoPointsOffset, are.infoPointsCount, 0xc4, (rd) => {
-		const name = rd.readFixed(32);
-		const type = rd.readU16();
-		const bboxOrigin = { x: rd.readI16(), y: rd.readI16() };
+		const name = rd.readRTrimString(32);
+		const type = rd.readWord();
+		const bboxOrigin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		// ReadRegion(asPoints): size holds the max corner, not extent
-		const bboxMax = { x: rd.readI16(), y: rd.readI16() };
-		const vertexCount = rd.readU16();
-		const firstVertex = rd.readU32();
-		const triggerValue = rd.readU32(); // "named triggerValue in the IE source"
-		const cursor = rd.readU32();
+		const bboxMax = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const vertexCount = rd.readWord();
+		const firstVertex = rd.readDword();
+		const triggerValue = rd.readDword(); // "named triggerValue in the IE source"
+		const cursor = rd.readDword();
 		const destination = rd.readResRef();
-		const entrance = rd.readFixed(32);
-		const flags = rd.readU32();
-		const overheadText = rd.readU32();
-		const trapDetectionDifficulty = rd.readU16();
-		const trapRemovalDifficulty = rd.readU16();
-		const trapped = rd.readU16();
-		const trapDetected = rd.readU16();
-		const infoLaunchPoint = { x: rd.readI16(), y: rd.readI16() };
+		const entrance = rd.readRTrimString(32);
+		const flags = rd.readDword();
+		const overheadText = rd.readDword();
+		const trapDetectionDifficulty = rd.readWord();
+		const trapRemovalDifficulty = rd.readWord();
+		const trapped = rd.readWord();
+		const trapDetected = rd.readWord();
+		const infoLaunchPoint = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
-		const usePoint = { x: rd.readI16(), y: rd.readI16() }; // TransitionWalkTo
-		rd.skip(36); // bg2 reserved (stride-padded to 0xC4)
+		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
+		rd.seek(rd.Pos + 36, GEM_STREAM_START); // bg2 reserved (stride-padded to 0xC4)
 		// Port of the vertex/bbox handling at AREImporter.cpp:615-644.
 		const bbox = {
 			x: bboxOrigin.x,
@@ -358,29 +372,29 @@ export function parseAreEntities(bytes, are) {
 
 	// Containers (GetContainer, AREImporter.cpp:703) — stride 0xC0.
 	const containers = section(are.containersOffset, are.containersCount, 0xc0, (rd) => {
-		const name = rd.readFixed(32);
-		const pos = { x: rd.readI16(), y: rd.readI16() };
-		const type = rd.readU16();
-		const lockDifficulty = rd.readU16();
-		const flags = rd.readU32();
-		const trapDetectionDifficulty = rd.readU16();
-		const trapRemovalDifficulty = rd.readU16();
-		const trapped = rd.readU16();
-		const trapDetected = rd.readU16();
-		const launchPos = { x: rd.readI16(), y: rd.readI16() };
-		const bboxOrigin = { x: rd.readI16(), y: rd.readI16() };
-		const bboxMax = { x: rd.readI16(), y: rd.readI16() };
-		const itemIndex = rd.readU32();
-		const itemCount = rd.readU32();
+		const name = rd.readRTrimString(32);
+		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const type = rd.readWord();
+		const lockDifficulty = rd.readWord();
+		const flags = rd.readDword();
+		const trapDetectionDifficulty = rd.readWord();
+		const trapRemovalDifficulty = rd.readWord();
+		const trapped = rd.readWord();
+		const trapDetected = rd.readWord();
+		const launchPos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const bboxOrigin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const bboxMax = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const itemIndex = rd.readDword();
+		const itemCount = rd.readDword();
 		const script = rd.readResRef();
-		const firstIndex = rd.readU32();
-		const vertexCount = rd.readU16();
-		const triggerRange = rd.readU16(); // "weird flag", usually 0/1
-		rd.skip(32); // owner's scriptname (unused)
+		const firstIndex = rd.readDword();
+		const vertexCount = rd.readWord();
+		const triggerRange = rd.readWord(); // "weird flag", usually 0/1
+		rd.seek(rd.Pos + 32, GEM_STREAM_START); // owner's scriptname (unused)
 		const keyResRef = rd.readResRef();
-		rd.skip(4); // break difficulty (unused)
-		const openFailureText = rd.readU32();
-		rd.skip(56); // 14 reserved dwords
+		rd.seek(rd.Pos + 4, GEM_STREAM_START); // break difficulty (unused)
+		const openFailureText = rd.readDword();
+		rd.seek(rd.Pos + 56, GEM_STREAM_START); // 14 reserved dwords
 		// AREImporter.cpp:748-774: piles (no polygon) get an approximate bbox.
 		const bbox = {
 			x: bboxOrigin.x,
@@ -430,58 +444,58 @@ export function parseAreEntities(bytes, are) {
 	// 8 B tail seek; the non-automap variant's 32 B ieVariable sums to the
 	// same 0xC8 stride, AREImporter.cpp:879–890).
 	const doors = section(are.doorsOffset, are.doorsCount, 0xc8, (rd) => {
-		const longName = rd.readFixed(32); // ieVariable (scripting name)
+		const longName = rd.readRTrimString(32); // ieVariable (scripting name)
 		const shortName = rd.readResRef(); // "ID" (display name)
-		let flags = rd.readU32(); // doorFlags, Door.h DOOR_*
+		let flags = rd.readDword(); // doorFlags, Door.h DOOR_*
 		// AREImporter.cpp:827: outdoor areas force DOOR_TRANSPARENT (512)
 		// ("actually true only for fog-of-war, excluding other actors").
 		if (are.areaType & AREA_TYPE.OUTDOOR) flags |= DOOR_TRANSPARENT;
-		const openFirstVertex = rd.readU32();
-		const openVerticesCount = rd.readU16();
-		const closedVerticesCount = rd.readU16();
-		const closedFirstVertex = rd.readU32();
+		const openFirstVertex = rd.readDword();
+		const openVerticesCount = rd.readWord();
+		const closedVerticesCount = rd.readWord();
+		const closedFirstVertex = rd.readDword();
 		// ReadRegion(asPoints): the second corner is absolute (cf. info points).
-		const openedBBox = { x: rd.readI16(), y: rd.readI16() };
-		openedBBox.w = rd.readI16() - openedBBox.x;
-		openedBBox.h = rd.readI16() - openedBBox.y;
-		const closedBBox = { x: rd.readI16(), y: rd.readI16() };
-		closedBBox.w = rd.readI16() - closedBBox.x;
-		closedBBox.h = rd.readI16() - closedBBox.y;
-		const openFirstImpeded = rd.readU32();
-		const openImpededCount = rd.readU16();
-		const closedImpededCount = rd.readU16();
-		const closedFirstImpeded = rd.readU32();
-		const hp = rd.readU16();
-		const ac = rd.readU16();
+		const openedBBox = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		openedBBox.w = rd.readWordSigned() - openedBBox.x;
+		openedBBox.h = rd.readWordSigned() - openedBBox.y;
+		const closedBBox = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		closedBBox.w = rd.readWordSigned() - closedBBox.x;
+		closedBBox.h = rd.readWordSigned() - closedBBox.y;
+		const openFirstImpeded = rd.readDword();
+		const openImpededCount = rd.readWord();
+		const closedImpededCount = rd.readWord();
+		const closedFirstImpeded = rd.readDword();
+		const hp = rd.readWord();
+		const ac = rd.readWord();
 		const openSound = rd.readResRef(); // openResRef (empty ⇒ default sound, unported)
 		const closeSound = rd.readResRef();
-		const cursor = rd.readU32();
-		const trapDetectionDifficulty = rd.readU16();
-		const trapRemovalDifficulty = rd.readU16();
-		const trapped = rd.readU16();
-		const trapDetected = rd.readU16();
-		const trapLaunch = { x: rd.readI16(), y: rd.readI16() };
+		const cursor = rd.readDword();
+		const trapDetectionDifficulty = rd.readWord();
+		const trapRemovalDifficulty = rd.readWord();
+		const trapped = rd.readWord();
+		const trapDetected = rd.readWord();
+		const trapLaunch = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef(); // script0
-		const discoveryDifficulty = rd.readU32();
-		const lockDifficulty = rd.readU32(); // lockRemoval → LockDifficulty (:990)
+		const discoveryDifficulty = rd.readDword();
+		const lockDifficulty = rd.readDword(); // lockRemoval → LockDifficulty (:990)
 		const toOpen = [
-			{ x: rd.readI16(), y: rd.readI16() },
-			{ x: rd.readI16(), y: rd.readI16() },
+			{ x: rd.readWordSigned(), y: rd.readWordSigned() },
+			{ x: rd.readWordSigned(), y: rd.readWordSigned() },
 		];
-		let openFailureText = rd.readU32(); // openStrRef → LockedStrRef (:985)
+		let openFailureText = rd.readDword(); // openStrRef → LockedStrRef (:985)
 		// Leave the default sound untouched; the 0→-1 rewrite is the
 		// !UseAsLibrary branch (:986) — we never load areas as a library.
 		// ieStrRef(-1) is unsigned, so the rewrite is 0xffffffff (keeps the
 		// writer's u32 re-encode a stable fixed point; cf. ar0100's one door).
 		if (openFailureText === 0) openFailureText = 0xffffffff;
-		const linkedInfo = rd.readFixed(24); // linkedInfo (automap 24 B variant):
+		const linkedInfo = rd.readRTrimString(24); // linkedInfo (automap 24 B variant):
 		// an InfoPoint NAME (24 chars, NUL-terminated at [24], AREImporter.cpp:874–877)
 		// paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
 		// (Door.cpp:91–98, TileMap.cpp:307–315).
-		const nameStrRef = rd.readU32(); // trigger name
+		const nameStrRef = rd.readDword(); // trigger name
 		const dialog = rd.readResRef();
-		rd.skip(8); // AUTOMAP_INI tail seek, AREImporter.cpp:888
+		rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, AREImporter.cpp:888
 		// Open/closed polygons are world-coordinate vertices of the shared
 		// pool (Gem_Polygon, :900–920); the impeded blocks index the same
 		// pool but hold SearchmapPoint CELL coordinates stamped onto the
@@ -530,24 +544,24 @@ export function parseAreEntities(bytes, are) {
 
 	// Spawn points (GetSpawnPoint, AREImporter.cpp:996) — stride 0xC8.
 	const spawns = section(are.spawnOffset, are.spawnCount, 0xc8, (rd) => {
-		const name = rd.readFixed(32);
-		const pos = { x: rd.readI16(), y: rd.readI16() };
+		const name = rd.readRTrimString(32);
+		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const creatures = [];
 		for (let c = 0; c < MAX_RESCOUNT; c++) creatures.push(rd.readResRef());
-		const creatureCount = rd.readU16();
-		const difficulty = rd.readU16();
+		const creatureCount = rd.readWord();
+		const difficulty = rd.readWord();
 		// used in a division; GemRB clamps 0 → 1 for save compat
-		const frequency = rd.readU16() || 1;
-		const method = rd.readU16();
-		const spawnDuration = rd.readU32();
-		const randomWalkDistance = rd.readU16(); // hunting range
-		const otherWalkDistance = rd.readU16(); // follow range (inactive)
-		const maximum = rd.readU16();
-		const enabled = rd.readU16();
-		const appearance = rd.readU32(); // schedule bits
-		const dayChance = rd.readU16();
-		const nightChance = rd.readU16();
-		rd.skip(56);
+		const frequency = rd.readWord() || 1;
+		const method = rd.readWord();
+		const spawnDuration = rd.readDword();
+		const randomWalkDistance = rd.readWord(); // hunting range
+		const otherWalkDistance = rd.readWord(); // follow range (inactive)
+		const maximum = rd.readWord();
+		const enabled = rd.readWord();
+		const appearance = rd.readDword(); // schedule bits
+		const dayChance = rd.readWord();
+		const nightChance = rd.readWord();
+		rd.seek(rd.Pos + 56, GEM_STREAM_START);
 		creatures.length = creatureCount;
 		return {
 			name,
@@ -569,37 +583,37 @@ export function parseAreEntities(bytes, are) {
 
 	// Entrances (inline loop, AREImporter.cpp:1567) — stride 104.
 	const entrances = section(are.entrancesOffset, are.entrancesCount, 104, (rd) => {
-		const name = rd.readFixed(32);
-		const pos = { x: rd.readI16(), y: rd.readI16() };
-		const face = rd.readU16();
-		return { name, pos, face, ignoredGarbage: rd.readBytes(66) };
+		const name = rd.readRTrimString(32);
+		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const face = rd.readWord();
+		return { name, pos, face, ignoredGarbage: rd.read(66) };
 	});
 
 	// Ground/container items (Interface::ReadItem, Interface.cpp:3229) — 20 B.
 	const items = section(are.itemsOffset, are.itemsCount, 20, (rd) => {
 		const resref = rd.readResRef();
-		const expired = rd.readU16();
-		const usages = [rd.readU16(), rd.readU16(), rd.readU16()];
-		const flags = rd.readU32();
+		const expired = rd.readWord();
+		const usages = [rd.readWord(), rd.readWord(), rd.readWord()];
+		const flags = rd.readDword();
 		return { resref, expired, usages, flags };
 	});
 
 	// Area animations (GetAreaAnimation, AREImporter.cpp:1184) — 76 B.
 	const animations = section(are.animationOffset, are.animationCount, 76, (rd) => {
-		const name = rd.readFixed(32);
-		const pos = { x: rd.readI16(), y: rd.readI16() };
-		const appearance = rd.readU32();
+		const name = rd.readRTrimString(32);
+		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const appearance = rd.readDword();
 		const bamResRef = rd.readResRef();
-		const sequence = rd.readU16();
-		const frame = rd.readU16();
-		const flags = rd.readU32();
-		const height = rd.readI16();
-		const transparency = rd.readU16();
-		const startFrameRange = rd.readU16();
-		const startChance = rd.readU8();
-		const skipCycle = rd.readU8();
+		const sequence = rd.readWord();
+		const frame = rd.readWord();
+		const flags = rd.readDword();
+		const height = rd.readWordSigned();
+		const transparency = rd.readWord();
+		const startFrameRange = rd.readWord();
+		const startChance = rd.readByte();
+		const skipCycle = rd.readByte();
 		const paletteRef = rd.readResRef();
-		const unknown48 = rd.readU32();
+		const unknown48 = rd.readDword();
 		return {
 			name,
 			pos,
@@ -620,22 +634,22 @@ export function parseAreEntities(bytes, are) {
 
 	// Ambients (GetAmbient, AREImporter.cpp:1225) — 212 B.
 	const ambients = section(are.ambientOffset, are.ambientCount, 212, (rd) => {
-		const name = rd.readFixed(32);
-		const origin = { x: rd.readI16(), y: rd.readI16() };
-		const radius = rd.readU16();
-		rd.skip(2); // alignment padding
-		const pitchVariance = rd.readU32();
-		const gainVariance = rd.readU16();
-		const gain = rd.readU16();
+		const name = rd.readRTrimString(32);
+		const origin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const radius = rd.readWord();
+		rd.seek(rd.Pos + 2, GEM_STREAM_START); // alignment padding
+		const pitchVariance = rd.readDword();
+		const gainVariance = rd.readWord();
+		const gain = rd.readWord();
 		const sounds = [];
 		for (let s = 0; s < MAX_RESCOUNT; s++) sounds.push(rd.readResRef());
-		const soundCount = rd.readU16();
-		rd.skip(2);
-		const interval = rd.readU32() * 1000; // ms in the engine
-		const intervalVariance = rd.readU32() * 1000;
-		const appearance = rd.readU32(); // schedule bits
-		const flags = rd.readU32();
-		rd.skip(64); // reserved
+		const soundCount = rd.readWord();
+		rd.seek(rd.Pos + 2, GEM_STREAM_START);
+		const interval = rd.readDword() * 1000; // ms in the engine
+		const intervalVariance = rd.readDword() * 1000;
+		const appearance = rd.readDword(); // schedule bits
+		const flags = rd.readDword();
+		rd.seek(rd.Pos + 64, GEM_STREAM_START); // reserved
 		sounds.length = Math.min(soundCount, MAX_RESCOUNT);
 		return {
 			name,
@@ -654,34 +668,34 @@ export function parseAreEntities(bytes, are) {
 
 	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262) — 52 B.
 	const notes = section(are.noteOffset, are.noteCount, 52, (rd) => {
-		const point = { x: rd.readI16(), y: rd.readI16() };
-		const strref = rd.readU32();
-		const location = rd.readU16(); // 0=external (TOH/TOT), 1=internal (TLK)
-		const color = rd.readU16();
-		rd.skip(40); // bg2 note ID + reserved
+		const point = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const strref = rd.readDword();
+		const location = rd.readWord(); // 0=external (TOH/TOT), 1=internal (TLK)
+		const color = rd.readWord();
+		rd.seek(rd.Pos + 40, GEM_STREAM_START); // bg2 note ID + reserved
 		return { point, strref, location, color };
 	});
 
 	// AREImporter.cpp:1581–1593: area locals occupy 84 bytes, including
 	// the 40-byte tail. Defaults from var.var belong to the Game layer.
 	const variables = section(are.variablesOffset, are.variablesCount, ARE_VARIABLE_SIZE, (rd) => {
-		const name = rd.readFixed(32);
-		rd.skip(8); // type + resreftype
-		const value = rd.readU32();
-		rd.skip(40);
+		const name = rd.readRTrimString(32);
+		rd.seek(rd.Pos + 8, GEM_STREAM_START); // type + resreftype
+		const value = rd.readDword();
+		rd.seek(rd.Pos + 40, GEM_STREAM_START);
 		return { name, value };
 	});
 
 	// Song header block at SongHeader: 10 indices + day/night main ambients.
 	let songs = null;
 	if (are.songHeader !== 0) {
-		r.seek(are.songHeader);
+		r.seek(are.songHeader, GEM_STREAM_START);
 		const songList = [];
-		for (let s = 0; s < MAX_RESCOUNT; s++) songList.push(r.readU32());
+		for (let s = 0; s < MAX_RESCOUNT; s++) songList.push(r.readDword());
 		const mainAmbients = () => ({
 			ambient1: r.readResRef(),
 			ambient2: r.readResRef(),
-			volume: r.readU32(),
+			volume: r.readDword(),
 		});
 		songs = {
 			songList,
@@ -693,23 +707,23 @@ export function parseAreEntities(bytes, are) {
 	// Rest encounter header at RestHeader (GetRestHeader, AREImporter.cpp:522).
 	let restHeader = null;
 	if (are.restHeader !== 0) {
-		r.seek(are.restHeader);
+		r.seek(are.restHeader, GEM_STREAM_START);
 		const strrefs = [];
-		for (let s = 0; s < MAX_RESCOUNT; s++) strrefs.push(r.readU32());
+		for (let s = 0; s < MAX_RESCOUNT; s++) strrefs.push(r.readDword());
 		const creatureRefs = [];
 		for (let c = 0; c < MAX_RESCOUNT; c++) creatureRefs.push(r.readResRef());
 		restHeader = {
 			strrefs,
 			creatureRefs,
-			creatureNum: r.readU16(),
-			difficulty: r.readU16(),
-			duration: r.readU32(),
-			randomWalkDistance: r.readU16(),
-			followDistance: r.readU16(),
-			maximum: r.readU16(),
-			enabled: r.readU16(),
-			dayChance: r.readU16(),
-			nightChance: r.readU16(),
+			creatureNum: r.readWord(),
+			difficulty: r.readWord(),
+			duration: r.readDword(),
+			randomWalkDistance: r.readWord(),
+			followDistance: r.readWord(),
+			maximum: r.readWord(),
+			enabled: r.readWord(),
+			dayChance: r.readWord(),
+			nightChance: r.readWord(),
 		};
 	}
 

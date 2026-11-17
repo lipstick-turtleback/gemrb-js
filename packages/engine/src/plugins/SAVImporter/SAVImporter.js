@@ -13,8 +13,22 @@
 // transitionally. Zero active engine consumers (SaveGame wiring later).
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { BinaryReader } from "./../../core/Streams/BinaryReader.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
+import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+
+// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
+// an absolute offset without moving the cursor; readText decodes windows-1252 with no
+// NUL handling; slice is a zero-copy bounded window.
+const __checkSig = (ms, offset, sig) => {
+	if (offset < 0 || offset + sig.length > ms.size) return false;
+	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
+	return true;
+};
+const __readText = (ms, n) => {
+	const b = ms.read(n);
+	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
+};
 
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -32,32 +46,33 @@ function isEntryName(name) {
  * @param {{ name: string, bytes: Uint8Array }} source
  */
 export function parseSav({ name, bytes }) {
-	const reader = new BinaryReader(bytes, name);
-	const signature = reader.readText(8);
+	const reader = new MemoryStream(name, bytes);
+	const signature = __readText(reader, 8);
 	if (signature !== SIGNATURE) {
 		throw new UnsupportedFormatError(`Unsupported SAV signature ${JSON.stringify(signature)}`, {
 			file: name,
 		});
 	}
-	if (!reader.remaining) throw new BinaryFormatError("SAV archive has no entries", { file: name });
+	if (!(reader.size - reader.Pos))
+		throw new BinaryFormatError("SAV archive has no entries", { file: name });
 	const entries = new Map();
-	while (reader.remaining) {
-		const offset = reader.pos;
-		const nameLength = reader.readU32();
-		const filename = reader.readText(nameLength).slice(0, -1);
-		if (!nameLength || bytes[reader.pos - 1] !== 0 || !isEntryName(filename)) {
+	while (reader.size - reader.Pos) {
+		const offset = reader.Pos;
+		const nameLength = reader.readDword();
+		const filename = __readText(reader, nameLength).slice(0, -1);
+		if (!nameLength || bytes[reader.Pos - 1] !== 0 || !isEntryName(filename)) {
 			throw new BinaryFormatError("Invalid SAV entry filename", { file: name, offset });
 		}
 		const key = filename.toLowerCase();
 		if (entries.has(key)) {
 			throw new BinaryFormatError(`Duplicate SAV entry ${filename}`, { file: name, offset });
 		}
-		const size = reader.readU32();
-		const compressedSize = reader.readU32();
+		const size = reader.readDword();
+		const compressedSize = reader.readDword();
 		if (!compressedSize) {
 			throw new BinaryFormatError(`Missing zlib stream for ${filename}`, { file: name, offset });
 		}
-		const compressed = reader.readBytes(compressedSize);
+		const compressed = reader.read(compressedSize);
 		entries.set(key, { size, compressed });
 	}
 	return {
