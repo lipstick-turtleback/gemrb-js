@@ -1871,3 +1871,17 @@ faithful `ParseBCS.js` (runtime, used by GameScript/ScriptTables) and the sim-er
   is objectFilters[0], OR flag is trigger.flags&16); redundant `bcs-real-disc.test.js`
   removed (parse-bcs.test:267 covers every demo script). Barrel BCS.js exports removed.
   Gate 2199/2199.
+
+## 2026-11-17 — logging dual port analyzed (semantic nuance; reconciliation deferred)
+
+The engine has two logging implementations: the faithful `Logging.js`+`Logger.js`
+(Logging.cpp/Logger.cpp 1:1, used by Scriptable) and the self-contained sim-era
+`MainLogger.js` facade (createLogger/mainLogger, used by boot + Resources + host).
+**Key nuance:** they use OPPOSITE threshold directions. Faithful Logging.js keeps
+GemRB's `msg.level >= LL` main gate (Logging.cpp:77–83; higher LogLevel = chattier,
+FATAL=0..DEBUG=5), while MainLogger normalized to `level <= _level` (show warning
+and more-severe — sane console behavior). MainLogger also adds `once()` dedup +
+sink/env injection (documented port additions). Reconciling them is not a mechanical
+merge: it must preserve the host's expected severity semantics while consolidating
+onto the faithful Logger/LogWriter classes. Deferred for careful semantic handling;
+BCS dual port reconciled this round (24fa2fba).
