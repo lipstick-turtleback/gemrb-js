@@ -1885,3 +1885,25 @@ sink/env injection (documented port additions). Reconciling them is not a mechan
 merge: it must preserve the host's expected severity semantics while consolidating
 onto the faithful Logger/LogWriter classes. Deferred for careful semantic handling;
 BCS dual port reconciled this round (24fa2fba).
+
+## 2026-11-17 — MoveNearerTo Point-overload crash fix + engine flow logging
+
+**Crash fix:** `ToggleDoor` (Actions.cpp:2648) and `RemoveTrap` pass the closest-
+approach **Point** to MoveNearerTo, which has a Point overload (GSUtils.cpp:1650) —
+but the engine routed them to the Scriptable overload (`target.getCurrentArea()` on
+a Point → TypeError). Both now call the faithful `moveNearerToPoint`.
+
+**Engine flow logging** (owner request: clear logs of what happens + warnings for
+any missed resource). The host-owned `mainLogger` (createLogger, LOG_LEVEL levels)
+is injected through the engine `logger` seam; the host sets the level via
+`?grbLog=<level>` (default MESSAGE). Added:
+- Boot milestones (logger.message): game sources opened (resource count), boot
+  tables loaded, campaign GAM loaded (NPC/party/global counts), worldmap loaded
+  (areas/links), area parsed (actors/doors/containers/regions/spawn counts).
+- Missing-resource warnings (deduped): TLK missing text strref (skips INVALID),
+  2DA missing stats table (respects the silent flag, skips empty refs). Host
+  warnMissing already covers BAM/sprite/animation gaps.
+- Host event logs now inline JSON (script-action/combat/world/dialog) instead of
+  collapsed `{…}`/`Array(n)`; `[render] sprites ready N/M` milestone.
+Browser-verified: boot flow + missing-table warnings (BACKSTAB/DIFFLVLS/VCDETAIL —
+demo lacks them; DIFFLVLS absence explains difficulty mods = 0) render clearly.

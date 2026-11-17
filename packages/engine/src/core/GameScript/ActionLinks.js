@@ -1166,7 +1166,9 @@ function toggleDoor(sender, action, runtime) {
 		// trap scripts are triggered by SetDoorOpen
 		door.setDoorOpen(!door.isOpen(), true, actor.getGlobalID());
 	} else {
-		moveNearerTo(sender, p, maxDist, 0, runtime);
+		// ToggleDoor passes the closest-approach Point → the Point overload
+		// (Actions.cpp:2648 MoveNearerTo(Sender, *p, …); GSUtils.cpp:1650).
+		moveNearerToPoint(sender, p, maxDist, 0, runtime);
 		return;
 	}
 	sender.setWait(1);
@@ -8042,7 +8044,9 @@ export const actionLinksBatch = [
 				if (flags) tar.tryDisarm(actor);
 				// else: no trap here
 			} else {
-				moveNearerTo(sender, p, maxDist, 0 /* MNT.None */, runtime);
+				// RemoveTrap passes the approach Point → the Point overload
+				// (GSUtils.cpp:1650 MoveNearerTo(Sender, p, …)).
+				moveNearerToPoint(sender, p, maxDist, 0 /* MNT.None */, runtime);
 				return;
 			}
 			sender.setWait(1);

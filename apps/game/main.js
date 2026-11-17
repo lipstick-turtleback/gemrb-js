@@ -16,8 +16,11 @@ import {
 	IE,
 	IF,
 	INFO_DOOR,
+	LOG_LEVEL,
+	mainLogger,
 	OPAQUE_FOG,
 	parseBam,
+	parseLogLevel,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
 	stanceAnimRef,
@@ -26,6 +29,14 @@ import {
 	TriggerEntry,
 	TYPE_BY_EXT,
 } from "@grb/engine";
+
+// Host-owned engine flow logger: the engine logs boot milestones + missing
+// resources through the injected mainLogger seam. ?grbLog=<level> tunes verbosity
+// (error/warning/message/combat/debug); default MESSAGE shows the boot flow.
+mainLogger.setLevel(
+	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.MESSAGE),
+);
+
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -205,6 +216,10 @@ async function prefetchActorFrames(eng, map) {
 	for (const actor of map.actors) {
 		if ((await actorFrame(eng, actor))?.frames?.length) drawn++;
 	}
+	console.info(
+		`[render] sprites ready ${drawn}/${map.actors.length}`,
+		j({ area: map.getScriptName?.() ?? null, missing: map.actors.length - drawn }),
+	);
 	return drawn;
 }
 
@@ -283,6 +298,15 @@ async function boot(filesystem, label) {
 			...logLines.map((l) => Object.assign(document.createElement("div"), { textContent: l })),
 		);
 	};
+	// Compact inline JSON for event logs (console otherwise collapses objects to
+	// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
+	const j = (x) => {
+		try {
+			return JSON.stringify(x);
+		} catch {
+			return String(x);
+		}
+	};
 	const debugActor = (actor) =>
 		actor
 			? {
@@ -294,41 +318,54 @@ async function boot(filesystem, label) {
 	eng.onDebugEvent = (event) => {
 		if (event.type === "script-action") {
 			const a = event.action;
-			console.info("[script]", event.name, {
-				sender: debugActor(event.sender),
-				targets: a.objects?.map(
-					(o) => o && { name: o.objectName, fields: o.objectFields, filters: o.objectFilters },
-				),
-				integers: [a.int0Parameter, a.int1Parameter, a.int2Parameter],
-				strings: [a.string0Parameter, a.string1Parameter],
-				point: a.pointParameter ? { x: a.pointParameter.x, y: a.pointParameter.y } : null,
-			});
+			console.info(
+				`[script] ${event.name}`,
+				j({
+					by: debugActor(event.sender)?.name,
+					tgt: a.objects?.map(
+						(o) => o?.objectName || (o?.objectFilters?.[0] ? `filter:${o.objectFilters[0]}` : null),
+					),
+					int: [a.int0Parameter, a.int1Parameter, a.int2Parameter],
+					str: [a.string0Parameter, a.string1Parameter].filter((s) => s),
+					pt: a.pointParameter ? [a.pointParameter.x, a.pointParameter.y] : null,
+				}),
+			);
 		} else if (event.type === "attack-roll") {
-			console.info("[combat] attack", {
-				...event,
-				attacker: debugActor(event.attacker),
-				target: debugActor(event.target),
-			});
+			console.info(
+				`[combat] attack ${debugActor(event.attacker)?.name} → ${debugActor(event.target)?.name}`,
+				j({
+					roll: event.roll,
+					rollMod: event.rollMod,
+					thac0: event.thac0,
+					ac: event.ac,
+					hit: event.hit,
+				}),
+			);
 		} else if (event.type === "damage") {
-			console.info("[combat] damage", {
-				...event,
-				hitter: debugActor(event.hitter),
-				target: debugActor(event.target),
-			});
+			console.info(
+				`[combat] damage ${debugActor(event.hitter)?.name} → ${debugActor(event.target)?.name}`,
+				j({ amount: event.amount, type: event.damageType, resisted: event.resisted }),
+			);
 		} else if (event.type === "door" || event.type === "door-lock") {
-			console.info("[world]", event.type, { ...event, door: debugActor(event.door) });
+			console.info(
+				`[world] ${event.type}`,
+				j({ door: debugActor(event.door)?.name, open: event.open, locked: event.locked }),
+			);
 		} else if (event.type === "region-click" || event.type === "region-enter") {
-			console.info("[world]", event.type, {
-				region: debugActor(event.region),
-				actor: debugActor(event.actor),
-			});
+			console.info(
+				`[world] ${event.type}`,
+				j({ region: debugActor(event.region)?.name, actor: debugActor(event.actor)?.name }),
+			);
 		} else if (event.type === "travel-unavailable") {
-			console.info("[world] loading area", event.area, debugActor(event.actor));
+			console.info(
+				`[world] loading area ${event.area}`,
+				j({ actor: debugActor(event.actor)?.name }),
+			);
 			requestDestination?.(event.area);
 		}
 	};
 	eng.onDisplayString = (text, actor) => {
-		console.info("[game text]", debugActor(actor), text);
+		console.info(`[game text] ${debugActor(actor)?.name ?? ""}`, j(text));
 		logLine(text);
 	};
 
@@ -342,11 +379,10 @@ async function boot(filesystem, label) {
 	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
-		console.info("[dialog]", ev.reply ? "reply" : "line", {
-			speaker: debugActor(ev.entity),
-			strRef: ev.strRef,
-			text,
-		});
+		console.info(
+			`[dialog] ${ev.reply ? "reply" : "line"} ${debugActor(ev.entity)?.name ?? ""} #${ev.strRef}`,
+			j(text),
+		);
 		const div = document.createElement("div");
 		div.className = ev.reply ? "line reply" : "line";
 		const b = document.createElement("b");
@@ -368,7 +404,10 @@ async function boot(filesystem, label) {
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
-				console.info("[dialog] started", { state: ev.state });
+				console.info(
+					"[dialog] started",
+					j({ state: ev.state ?? null, partner: debugActor(ev.entity)?.name ?? null }),
+				);
 				dialogEl.style.display = "block";
 				break;
 			case "line":
@@ -378,13 +417,13 @@ async function boot(filesystem, label) {
 			case "options":
 				console.info(
 					"[dialog] options",
-					ev.options.map(({ index, strRef }) => ({ index, strRef })),
+					j(ev.options.map(({ index, strRef }) => ({ index, strRef }))),
 				);
 				dialogOptions.replaceChildren();
 				for (const opt of ev.options) {
 					eng.prefetchString(opt.strRef).then((text) => {
 						optionButton(text || `#${opt.strRef}`, () => {
-							console.info("[dialog] choice", { index: opt.index, strRef: opt.strRef, text });
+							console.info(`[dialog] choice #${opt.index}`, j({ strRef: opt.strRef, text }));
 							eng.chooseDialogOption(opt.index);
 						});
 					});

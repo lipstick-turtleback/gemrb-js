@@ -88,9 +88,10 @@ const resref = (name) =>
 		.toLowerCase();
 
 /** Async TLK access with sync cache reads; each uncached lookup closes its file. */
-export function createTlkStringCache(filesystem) {
+export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
 	const pending = new Map();
+	const warnedMissing = new Set();
 	async function prefetchString(strref) {
 		if (strings.has(strref)) return strings.get(strref);
 		if (pending.has(strref)) return pending.get(strref);
@@ -105,6 +106,10 @@ export function createTlkStringCache(filesystem) {
 				// Missing or invalid TLK degrades to an empty string.
 			} finally {
 				await file?.close();
+			}
+			if (!text && strref > 0 && strref < 0xffffffff && !warnedMissing.has(strref)) {
+				warnedMissing.add(strref);
+				logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
 			}
 			strings.set(strref, text);
 			return text;
@@ -303,6 +308,16 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 					...(entities.infoPoints ?? []).map((e) => prepareScript(e.script)),
 				]);
 				record = { name: key, header, entities };
+				logger.message(
+					"Boot",
+					"area {} parsed: {} actors, {} doors, {} containers, {} regions, {} spawn points; scripts prepared",
+					key,
+					entities.actors?.length ?? 0,
+					entities.doors?.length ?? 0,
+					entities.containers?.length ?? 0,
+					entities.infoPoints?.length ?? 0,
+					entities.spawnPoints?.length ?? 0,
+				);
 			}
 		} catch (err) {
 			logger.warning("Boot", "area {} could not be loaded: {}", key, err?.message ?? err);
@@ -407,10 +422,12 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
  */
 export function createGameDataServices(cache, opts = {}) {
 	const wrapped = new Map();
+	const warnedTables = new Set();
+	const logger = opts.logger ?? mainLogger;
 	return {
 		// Engine subsystems expect the engine Table wrapper (getRowCount/queryFieldUnsigned/
 		// findTableValue…), not the raw core Table2da — e.g. Game's SlotTable slot config.
-		loadTable: (ref) => {
+		loadTable: (ref, silent = false) => {
 			const key = upper(ref);
 			if (wrapped.has(key)) return wrapped.get(key);
 			let t = cache.peekTable(key);
@@ -419,6 +436,10 @@ export function createGameDataServices(cache, opts = {}) {
 			// GemRB bg2 table fills in (class IDs for InitActorTables).
 			if (!t && key === "CLASTEXT") t = parse2da(UNHARDCODED_BG2["clastext.2da"], key);
 			const w = t ? new Table(t, key) : null;
+			if (!w && !silent && key && !warnedTables.has(key)) {
+				warnedTables.add(key);
+				logger.warning("2DA", "missing stats table {}.2da", key);
+			}
 			wrapped.set(key, w);
 			return w;
 		},
@@ -581,12 +602,25 @@ export async function bootEngine({
 		compression,
 		logger,
 	});
+	logger.message(
+		"Boot",
+		"game sources opened: {} resources keyed (chitin.key)",
+		key.resourceCount ?? 0,
+	);
 	const cache = createResourceCache(scheduler, { logger });
 	await cache.prefetchTables(BOOT_TABLES);
 	await cache.prefetchTables(COMBAT_TABLES);
 	await cache.prefetchTables(CHARGEN_TABLES);
 	await cache.prefetchIdsMany(SCRIPT_IDS);
 	await cache.prefetchAvatarTables();
+	logger.message(
+		"Boot",
+		"boot tables loaded: {} boot / {} combat / {} chargen 2DA + {} IDS",
+		BOOT_TABLES.length,
+		COMBAT_TABLES.length,
+		CHARGEN_TABLES.length,
+		SCRIPT_IDS.length,
+	);
 	// SetupFist (Actor.cpp:10098) gives every actor the FIST innate weapon.
 	await cache.prefetchItem("FIST");
 	// the protagonist dialog tree (party-member talks; GAM/char-gen supply it later)
@@ -643,7 +677,7 @@ export async function bootEngine({
 	}
 
 	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
-	const { prefetchString, getString } = createTlkStringCache(filesystem);
+	const { prefetchString, getString } = createTlkStringCache(filesystem, { logger });
 
 	// --- feedback seams (DisplayMessage) — the host subscribes via eng.onDisplayString ---
 	const feedback = { onString: null };
@@ -974,7 +1008,9 @@ export async function bootEngine({
 			return applyEffectQueueCore(q, actor, caster);
 		},
 	};
-	const gameData = new GameData(createGameDataServices(cache, { hasFeature: hf, actorServices }));
+	const gameData = new GameData(
+		createGameDataServices(cache, { hasFeature: hf, actorServices, logger }),
+	);
 	actorServices.gameData = gameData;
 	fxServices.gameData = gameData;
 	actorServices.itemServices.casterLevel = gameData.getMiscRule("ITEM_CASTERLEVEL") || 10;
@@ -1485,6 +1521,14 @@ export async function bootEngine({
 			}),
 		);
 		importCampaignTemplate(game, gam, actors);
+		logger.message(
+			"Boot",
+			"campaign {}.gam loaded: {} NPCs imported, {} party slots, {} globals",
+			ref,
+			actors.filter(Boolean).length,
+			gam.party?.length ?? 0,
+			gam.globals?.length ?? 0,
+		);
 		// Interface::LoadGame loads the WMP worldmap alongside the GAM (WorldMapName[0]).
 		const wmpBytes = await scheduler.getBytes(config.worldMap ?? "worldmap", extToType("wmp"));
 		if (wmpBytes) {
@@ -1493,6 +1537,13 @@ export async function bootEngine({
 				hasFeature: hf,
 				loadTable: (ref) => gameData.loadTable(ref, true),
 			});
+			const wm0 = worldMapArray.getWorldMap(0);
+			logger.message(
+				"Boot",
+				"worldmap loaded: {} areas, {} links",
+				wm0?.getEntryCount?.() ?? 0,
+				wm0?.getLinkCount?.() ?? 0,
+			);
 		} else {
 			logger.warning("Boot", "worldmap.wmp not found; world-map travel disabled");
 		}
