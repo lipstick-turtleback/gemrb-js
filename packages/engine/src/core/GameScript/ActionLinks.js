@@ -520,10 +520,12 @@ function createCreatureCore(sender, action, flags, runtime) {
 	const tmp = runtime.matching.getScriptableFromObject(sender, action);
 	// if there is nothing to copy, don't spawn anything
 	if (flags & CC.COPY && (!tmp || tmp.Type !== ST_ACTOR)) return;
-	const ab = gameData?.getCreature(
-		flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter,
-	);
-	if (!ab) return;
+	const creRef = flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter;
+	const ab = gameData?.getCreature(creRef);
+	if (!ab) {
+		runtime.log?.("warning", `CreateCreature: creature ${creRef} not found`);
+		return;
+	}
 	// iwd2 allows an optional scriptname; bg2 doesn't, but this works for both
 	if (flags & CC.SCRIPTNAME && action.variable1Parameter)
 		ab.setScriptName(action.variable1Parameter);
@@ -585,7 +587,10 @@ const SC = Object.freeze({
 function getSpellDistance(spellRes, sender, target, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const spl = gameData?.getSpell(spellRes);
-	if (!spl) return 0;
+	if (!spl) {
+		runtime.log?.("warning", `Spell ${spellRes} not found`);
+		return 0;
+	}
 	const dist = spl.getCastingDistance(sender);
 	// special return values (0x7fffffff = spell needs no distance, targeting mode 3)
 	if (dist > 0xff000000) return 0x7fffffff;
@@ -617,7 +622,10 @@ function interruptSpellcasting(sender, runtime) {
 		}
 		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 		const spl = gameData?.getSpell(sender.SpellResRef, true);
-		if (!spl) return false;
+		if (!spl) {
+			runtime.log?.("warning", `Cast spell ${sender.SpellResRef} not found`);
+			return false;
+		}
 		const seh = spl.getExtHeader(0);
 		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
 		if (!invalidTarget) return false;
@@ -834,7 +842,10 @@ function spellPointCore(sender, action, flags, runtime) {
 /** MoveGlobalObjectCore (GSUtils.cpp:2681–2707) — unverified, mechanically translated: */
 function moveGlobalObjectCore(sender, action, flags, runtime) {
 	const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-	if (!actor) return;
+	if (!actor) {
+		runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+		return;
+	}
 	const to = runtime.matching.getScriptableFromObject2(sender, action);
 	if (!to) return;
 	const map = to.getCurrentArea();
@@ -1076,7 +1087,10 @@ function joinPartyCore(sender, action, runtime) {
 function changeAnimationCore(src, replacement, effect, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tar = gameData?.getCreature(replacement);
-	if (!tar) return;
+	if (!tar) {
+		runtime.log?.("warning", `ChangeAnimation: creature ${replacement} not found`);
+		return;
+	}
 	const map = src.getCurrentArea();
 	const pos = src.Pos;
 	// copy the HP, to avoid things like magically-healing trolls
@@ -1093,7 +1107,10 @@ function changeAnimationCore(src, replacement, effect, runtime) {
 function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
-	if (!itm) return 0;
+	if (!itm) {
+		runtime.log?.("warning", `Item ${itemres} not found`);
+		return 0;
+	}
 	const dist = itm.getCastingDistance(header);
 	// special return values (0x7fffffff = item needs no distance, targeting mode 3)
 	if (dist > 0xff000000) return 0x7fffffff;
@@ -1699,7 +1716,10 @@ export const actionLinksBatch = [
 		"settokenobject",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			runtime.tokenDictionary.set(action.string0Parameter, actor.getShortName());
 		},
 		0,
@@ -1800,7 +1820,10 @@ export const actionLinksBatch = [
 		"addfeat",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			let value = action.int1Parameter;
 			if (!value) value = 1; // default is increase by 1
 			const feat = action.int0Parameter;
@@ -1960,7 +1983,10 @@ export const actionLinksBatch = [
 		"applydamage",
 		(sender, action, runtime) => {
 			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!damagee) return;
+			if (!damagee) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const damager = asActor(sender) ?? damagee;
 			damagee.damage(action.int0Parameter, action.int1Parameter >> 16, damager);
 		},
@@ -2007,7 +2033,10 @@ export const actionLinksBatch = [
 		"addxpworth",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const xp = actor.getStat(IE.IE_XPVALUE);
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
@@ -2067,7 +2096,10 @@ export const actionLinksBatch = [
 		"moraleset",
 		(sender, action, runtime) => {
 			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!act) return;
+			if (!act) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const oldMorale = act.getBase(IE.IE_MORALE);
 			act.setBase(IE.IE_MORALE, action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
@@ -2086,7 +2118,10 @@ export const actionLinksBatch = [
 		"moraleinc",
 		(sender, action, runtime) => {
 			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!act) return;
+			if (!act) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			act.setBase(IE.IE_MORALE, act.getBase(IE.IE_MORALE) + action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
 				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
@@ -2103,7 +2138,10 @@ export const actionLinksBatch = [
 		"moraledec",
 		(sender, action, runtime) => {
 			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!act) return;
+			if (!act) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			act.setBase(IE.IE_MORALE, act.getBase(IE.IE_MORALE) - action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
 				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
@@ -2159,7 +2197,10 @@ export const actionLinksBatch = [
 			const { ok, spellRes } = resolveSpellName(action, gameData);
 			if (!ok) return;
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			if (tar.Type === ST_ACTOR) {
 				runtime.applySpell?.(spellRes, tar, sender, action.int1Parameter);
 			} else {
@@ -2207,7 +2248,10 @@ export const actionLinksBatch = [
 		"applydamagepercent",
 		(sender, action, runtime) => {
 			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!damagee) return;
+			if (!damagee) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const damager = asActor(sender) ?? damagee;
 			// percent calculated from current hp
 			damagee.damage(
@@ -2516,7 +2560,10 @@ export const actionLinksBatch = [
 		"addxpworthonce",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const xp = actor.getStat(IE.IE_XPVALUE);
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
@@ -2533,7 +2580,10 @@ export const actionLinksBatch = [
 		"addxpobject",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const xp = action.int0Parameter;
 			runtime.setTokenAsString?.("EXPERIENCEAMOUNT", xp);
 			if (runtime.hasStringReference?.(HCStrings.GotQuestXP)) {
@@ -2720,7 +2770,10 @@ export const actionLinksBatch = [
 		"moveglobal",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const game = runtime.matching.game;
 			if (
 				actor.persistent() ||
@@ -3290,7 +3343,10 @@ export const actionLinksBatch = [
 		"incrementextraproficiency",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			target.setBase(IE.IE_FREESLOTS, target.getBase(IE.IE_FREESLOTS) + action.int0Parameter);
 		},
 		0,
@@ -3302,7 +3358,10 @@ export const actionLinksBatch = [
 			const idx = action.int0Parameter;
 			if (idx > 31) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			target.newBase(IE.IE_PROFICIENCYBASTARDSWORD + idx, action.int1Parameter, MOD_TYPE.ADDITIVE);
 		},
 		0,
@@ -3548,7 +3607,10 @@ export const actionLinksBatch = [
 			const idx = action.int0Parameter;
 			if (idx > 15) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const stat = IE.IE_INTERNAL_0 + idx;
 			target.setBase(stat, target.getBase(stat) + action.int1Parameter);
 		},
@@ -3700,7 +3762,10 @@ export const actionLinksBatch = [
 			const actor = asActor(sender);
 			if (!actor) return;
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const map = tar.getCurrentArea();
 			if (!map) return;
 			if (action.resref0Parameter) {
@@ -3777,7 +3842,10 @@ export const actionLinksBatch = [
 		"activate",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return; // area-animation AmbientActivateCore deferred
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			} // area-animation AmbientActivateCore deferred
 			if (tar.Type === ST_ACTOR) {
 				tar.unhide();
 				return;
@@ -3797,7 +3865,10 @@ export const actionLinksBatch = [
 		"deactivate",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return; // area-animation AmbientActivateCore deferred
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			} // area-animation AmbientActivateCore deferred
 			if (tar.Type === ST_ACTOR) {
 				tar.hide();
 				return;
@@ -3832,7 +3903,10 @@ export const actionLinksBatch = [
 		"createvisualeffectobject",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			createVisualEffectCorePoint(
 				tar,
 				tar.Pos,
@@ -4313,7 +4387,10 @@ export const actionLinksBatch = [
 		"hidecreature",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			actor.setBase(IE.IE_AVATARREMOVAL, action.int0Parameter);
 			const map = actor.getCurrentArea();
 			if (!map || !actor.blocksSearchMap()) return;
@@ -4353,7 +4430,10 @@ export const actionLinksBatch = [
 		"setplayersound",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			if (action.int1Parameter >= 100) return; // invalid index
 			actor.StrRefs[action.int1Parameter] = action.int0Parameter;
 		},
@@ -4384,7 +4464,10 @@ export const actionLinksBatch = [
 		"displaystringheadnolog",
 		(sender, action, runtime) => {
 			const target = runtime.matching.getScriptableFromObject(sender, action);
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const msg = runtime.getString?.(action.int0Parameter) ?? "";
 			target.overHead.SetText?.(msg);
 		},
@@ -4411,7 +4494,10 @@ export const actionLinksBatch = [
 		"saveobjectlocation",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			runtime.variables.setPointVariable(sender, action.string0Parameter, tar.Pos);
 		},
 		0,
@@ -4599,7 +4685,10 @@ export const actionLinksBatch = [
 		"dropinventoryex",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const inv = tar.inventory ?? tar.services?.inventory;
 			if (!inv) return;
 			let x = inv.getSlotCount();
@@ -4620,7 +4709,10 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const damager = sender;
 			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!damagee) return;
+			if (!damagee) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const diceNum = (action.int1Parameter >> 12) & 15;
 			const diceSize = (action.int1Parameter >> 4) & 255;
 			const diceAdd = action.int1Parameter & 15;
@@ -4712,7 +4804,10 @@ export const actionLinksBatch = [
 			if (sender.Type !== ST_ACTOR) return;
 			const scr = asActor(sender);
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			switch (action.int0Parameter) {
 				case 1: // hpflags are not the same as stats
 					actor.setBase(IE.IE_HITPOINTS, scr.getBase(IE.IE_HITPOINTS));
@@ -4744,7 +4839,10 @@ export const actionLinksBatch = [
 		"setcriticalpathobject",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			actor.setMCFlag(IE.MC_PLOT_CRITICAL, action.int0Parameter ? BitOp.OR : BitOp.NAND);
 		},
 		0,
@@ -5222,7 +5320,10 @@ export const actionLinksBatch = [
 		"getitem",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			moveItemCore(tar, sender, action.string0Parameter, 0, 0, 0, runtime);
 		},
 		0,
@@ -5248,7 +5349,10 @@ export const actionLinksBatch = [
 		"takeitemreplace",
 		(sender, action, runtime) => {
 			const scr = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!scr) return;
+			if (!scr) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const slot = scr.inventory.findItem(action.string1Parameter, IE_INV_ITEM.UNDROPPABLE);
 			const item = slot >= 0 ? scr.inventory.removeItem(slot) : new CREItem();
 			if (!createItemCore(item, action.resref0Parameter, -1, 0, 0)) return;
@@ -5518,7 +5622,10 @@ export const actionLinksBatch = [
 		"kill",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const death = target.fxqueue.svc().resolveEffect({ name: "Death", opcode: -1 });
 			const fx = target.fxqueue.createEffect(death, 0, 0, FX_DURATION.INSTANT_PERMANENT);
 			target.fxqueue.addEffect(fx, false);
@@ -5655,7 +5762,10 @@ export const actionLinksBatch = [
 		"giveobjectgoldglobal",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const gold =
 				runtime.variables.checkVariable(sender, action.string0Parameter, action.resref1Parameter) ??
 				0;
@@ -5692,7 +5802,10 @@ export const actionLinksBatch = [
 			const actor = asActor(sender);
 			if (!actor) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			if (withinPersonalRange(actor, target, action.int0Parameter)) {
 				actor.inventory.equipBestWeapon(EQUIP.MELEE);
 			} else {
@@ -5706,7 +5819,10 @@ export const actionLinksBatch = [
 		"xequipitem",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const slot = actor.inventory.findItem(action.resref0Parameter, IE_INV_ITEM.UNDROPPABLE);
 			if (slot < 0) return;
 			const slot2 = action.int0Parameter;
@@ -5829,7 +5945,10 @@ export const actionLinksBatch = [
 			const actor = asActor(sender);
 			if (!actor) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			polymorphCopyCore(target, actor);
 		},
 		0,
@@ -5841,7 +5960,10 @@ export const actionLinksBatch = [
 			const act = asActor(sender);
 			if (!act) return;
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			act.setBase(IE.IE_ANIMATION_ID, actor.getBase(IE.IE_ANIMATION_ID));
 		},
 		0,
@@ -6013,7 +6135,10 @@ export const actionLinksBatch = [
 			const me = asActor(sender);
 			if (!me || me.objects.LastMarkedSpell) return;
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return; // target died on us
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			} // target died on us
 			const actor = asActor(tar);
 			const flags = action.int0Parameter;
 			const MSO_IGNORE_SEE = 1,
@@ -6488,7 +6613,10 @@ export const actionLinksBatch = [
 		"resetplayerai",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 			const partyAI = gameData?.loadTable("partyai", true);
 			if (!partyAI) return;
@@ -7099,7 +7227,10 @@ export const actionLinksBatch = [
 		"setapparentname",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			target.setName(action.int0Parameter, 1);
 		},
 		0,
@@ -7109,7 +7240,10 @@ export const actionLinksBatch = [
 		"setregularname",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			target.setName(action.int0Parameter, 2);
 		},
 		0,
@@ -7351,7 +7485,10 @@ export const actionLinksBatch = [
 		"takeobjectgoldglobal",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const gold = actor.getBase(IE.IE_GOLD);
 			actor.setBase(IE.IE_GOLD, 0);
 			runtime.variables.setVariable(sender, action.variable0, gold, action.resref1Parameter);
@@ -7883,7 +8020,10 @@ export const actionLinksBatch = [
 		"fakeeffectexpirycheck",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			target.fxqueue.removeExpiredEffects(action.int0Parameter * target.svc().defaultTicksPerSec);
 		},
 		0,
@@ -7988,7 +8128,10 @@ export const actionLinksBatch = [
 		"chunkcreature",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const death = target.fxqueue.svc().resolveEffect({ name: "Death", opcode: -1 });
 			const fx = target.fxqueue.createEffect(death, 0, 8, FX_DURATION.INSTANT_PERMANENT);
 			target.fxqueue.addEffect(fx, false);
@@ -8067,7 +8210,10 @@ export const actionLinksBatch = [
 		"stickysinisterpoof",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
-			if (!tar) return;
+			if (!tar) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			if (tar.Type === ST_ACTOR) {
 				// sticky: attach the VVC to the actor (no fixed position)
 				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
@@ -8118,7 +8264,10 @@ export const actionLinksBatch = [
 		"floatrebus",
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!actor) return;
+			if (!actor) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			// the PST crew apparently loved hardcoding stuff
 			const rebusResRef = "DABUS" + String.fromCharCode(runtime.roll?.(1, 5, 48) ?? 49);
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
@@ -8145,7 +8294,10 @@ export const actionLinksBatch = [
 		"setupwishobject",
 		(sender, action, runtime) => {
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			if (!target) return;
+			if (!target) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			setupWishCore(sender, target.getStat(IE.IE_WIS), action.int0Parameter, runtime);
 		},
 		0,
@@ -8238,7 +8390,10 @@ export const actionLinksBatch = [
 		"spellhiteffectsprite",
 		(sender, action, runtime) => {
 			const src = runtime.matching.getScriptableFromObject(sender, action);
-			if (!src) return;
+			if (!src) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const tar = runtime.matching.getScriptableFromObject2(sender, action);
 			const target = asActor(tar);
 			if (!target) return;
@@ -8270,7 +8425,10 @@ export const actionLinksBatch = [
 		"spellhiteffectpoint",
 		(sender, action, runtime) => {
 			const src = runtime.matching.getScriptableFromObject(sender, action);
-			if (!src) return;
+			if (!src) {
+				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				return;
+			}
 			const opcode = src.fxqueue.svc().resolveEffect({ name: "IWDVisualSpellHit", opcode: -1 });
 			const fx = src.fxqueue.createEffect(
 				opcode,

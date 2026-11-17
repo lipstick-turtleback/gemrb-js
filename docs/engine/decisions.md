@@ -2032,3 +2032,14 @@ CutSceneID error (GameScript.cpp:1970 logs the bare message + object dump in CUT
 debug mode) to name the cutscene, the unresolved target object, and the sender inline:
 'Failed to find CutSceneID target in cutscene "newgame": object "CSJon" not found
 (sender "AR0602")'. Gate 2203/2203.
+
+## 2026-11-17 — comprehensive warnings at silent-failure points (owner request)
+
+Owner: warn at every potential problem place. Added runtime.log warnings where the
+script actions previously failed silently:
+- CreateCreature / ChangeAnimation: missing CRE named.
+- Spell / item distance + cast-spell lookups: missing SPL/ITM named.
+- 48 action handlers: getScriptableFromObject target null now warns the action ID
+  (was a bare `if (!target) return;`).
+These join the existing missing-BCS/VVC/TLK/2DA/IDS warnings. All straightforward
+per-occurrence (no dedup, per owner). Gate 2203/2203.
