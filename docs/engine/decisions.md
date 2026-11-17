@@ -644,3 +644,15 @@ otherwise), sequence cycle, Mirror (mirrorX), BlendBlack (additive). Restored th
 AreaAnimation class (a prior draft had clobbered it; AREImporter imports it). Demo
 AR0602: 30/31 animations Active. Pinned in anim.test.js. Render-fidelity item 3.
 Gate 2231/2231.
+
+## 2026-11-17 — GetNextAreaAnimation NotInFog bit fix + assassin-death data gap
+
+GetNextAreaAnimation used `a.flags & 1` (Active) for the fog check; GemRB uses NotInFog
+(0x80). Fixed to AreaAnimationFlags.NotInFog; cleared the stale warn; pinned with
+map-area-animation.test.js (explored/NotInFog/schedule).
+
+Assassin death traced: m05pcspy.bcs block0 = `Global("ar2800m05spiesdie") → DESTROYSELF`.
+The engine runs this correctly, but the global's setter is absent from the demo subset
+(not in newgame/AR0602/AR2800 scripts; CSJON.dlg missing). So the assassin not dying in
+the demo is a DATA gap (missing setter script), not an engine bug — the death flow and
+script trigger are verified working.

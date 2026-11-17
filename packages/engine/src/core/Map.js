@@ -13,6 +13,7 @@ import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
+import { AreaAnimationFlags } from "./AreaAnimation.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,
@@ -1569,9 +1570,9 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetNextAreaAnimation (Map.cpp:811–843) — mechanical port, unverified. Returns {animation, iter}. */
+	/** GetNextAreaAnimation (Map.cpp:811–843) — schedule + fog-visibility vertex check.
+	 * Returns {animation, iter}. Pinned by map-area-animation.test.js. */
 	getNextAreaAnimation(iter, gametime) {
-		console.warn("unverified, mechanically translated: Map.GetNextAreaAnimation");
 		let i = iter;
 		const anims = this.animations ?? [];
 		while (true) {
@@ -1595,7 +1596,10 @@ export class AreaMap extends Scriptable {
 					verts.push({ x: bbox.x + bbox.w / 2, y: bbox.y + bbox.h });
 				}
 				for (const point of verts) {
-					const vis = a.flags & 1 /* NotInFog */ ? this.isVisible?.(point) : this.isExplored(point);
+					const vis =
+						a.flags & AreaAnimationFlags.NotInFog
+							? this.isVisible?.(point)
+							: this.isExplored(point);
 					if (vis) {
 						visible = true;
 						break;
