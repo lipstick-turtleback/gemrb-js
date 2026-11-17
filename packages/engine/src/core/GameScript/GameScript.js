@@ -446,7 +446,19 @@ export class GameScript {
 			if (!firstAction) continue;
 			const target = this.runtime.matching.getScriptableFromObject(sender, firstAction.objects[1]);
 			if (!target) {
-				this.runtime.log("error", "Failed to find CutSceneID target!", firstAction.objects[1]);
+				// GemRB logs the bare message + dumps the object in CUTSCENE debug mode
+				// (GameScript.cpp:1970–1973); surface the cutscene + target inline so the
+				// missing runner is identifiable without a debugger.
+				const obj = firstAction.objects[1];
+				const objDesc = obj?.objectName
+					? `"${obj.objectName}"`
+					: obj?.objectFields
+						? `[${obj.objectFields.join(".")}]`
+						: "none";
+				this.runtime.log(
+					"error",
+					`Failed to find CutSceneID target in cutscene "${this.name}": object ${objDesc} not found (sender "${sender.getScriptName?.()}")`,
+				);
 				continue;
 			}
 			this.runtime.setCutSceneRunner(target);

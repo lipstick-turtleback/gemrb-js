@@ -2011,6 +2011,7 @@ opening his cell) failed. Added "boolean" to SCRIPT_IDS. Browser-verified: Minsc
 dialog no longer errors.
 
 **Missing-resource warnings** (owner: warn for anything missing needed for gameplay):
+
 - Missing BCS scripts referenced by actors/areas now warn once each (readScriptStream,
   deduped) instead of silently loading a null script.
 - GetScriptedAnimation's per-call console.warn flood replaced with a deduped VVC
@@ -2021,3 +2022,13 @@ Note: Imoen joining / assassin death at the end of the opening cutscene require 
 full interactive dialog/cutscene flow to progress (headless tick probe doesn't trigger
 JoinParty); the boolean fix unblocks True()/False() conditions but the cutscene
 progression needs deeper script-flow verification. Gate 2203/2203.
+
+## 2026-11-17 — straightforward faithful logs (owner: no dedup)
+
+Owner: "no need for deduplication! just provide valid straightforward faithful logs."
+Removed the TLK missing-strref aggregation and the missing-BCS/VVC dedup sets — each
+missing resource now logs straightforwardly per occurrence (GemRB-style). Enriched the
+CutSceneID error (GameScript.cpp:1970 logs the bare message + object dump in CUTSCENE
+debug mode) to name the cutscene, the unresolved target object, and the sender inline:
+'Failed to find CutSceneID target in cutscene "newgame": object "CSJon" not found
+(sender "AR0602")'. Gate 2203/2203.

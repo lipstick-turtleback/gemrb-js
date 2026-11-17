@@ -93,23 +93,6 @@ const resref = (name) =>
 export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
 	const pending = new Map();
-	// Missing strrefs are aggregated into one summary per burst (the demo dialog.tlk
-	// is a subset; per-strref warnings would flood the log). GemRB's GetString just
-	// returns empty for missing strrefs — this is a port diagnostic, debounced.
-	const missingStrrefs = new Set();
-	let missingTimer = null;
-	const reportMissing = () => {
-		missingTimer = null;
-		if (!missingStrrefs.size) return;
-		const sample = [...missingStrrefs].slice(0, 6).join(", ");
-		logger.warning(
-			"TLK",
-			"{} missing text strrefs in dialog.tlk (demo subset), e.g. {}",
-			missingStrrefs.size,
-			sample,
-		);
-		missingStrrefs.clear();
-	};
 	async function prefetchString(strref) {
 		if (strings.has(strref)) return strings.get(strref);
 		if (pending.has(strref)) return pending.get(strref);
@@ -126,8 +109,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 				await file?.close();
 			}
 			if (!text && strref > 0 && strref < 0xffffffff) {
-				missingStrrefs.add(strref);
-				missingTimer ??= setTimeout(reportMissing, 250);
+				logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
 			}
 			strings.set(strref, text);
 			return text;
@@ -1000,11 +982,8 @@ export async function bootEngine({
 		// VVC visual effects (GameData.cpp:239): full BAM-factory loading + host render
 		// is a later milestone; surface missing effects once instead of a console.warn flood.
 		getScriptedAnimation: (effect) => {
-			const key = upper(effect);
-			if (key && !warnedVVC.has(key)) {
-				warnedVVC.add(key);
+			if (effect)
 				logger.warning("VVC", "visual effect {} not loaded (VVC pipeline pending)", effect);
-			}
 			return null;
 		},
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
@@ -1260,8 +1239,6 @@ export async function bootEngine({
 	// --- script runtime (InitializeIEScript, GameScript.cpp:1736–1801) ---
 	// Actions/triggers/objects dispatch from the game's IDS tables; the host commands
 	// actors via runtime.generateActionDirect("Attack", target) → addAction.
-	const warnedScripts = new Set(); // dedup missing-BCS warnings
-	const warnedVVC = new Set(); // dedup missing-VVC warnings
 	let script = null;
 	try {
 		script = initializeIEScript({
@@ -1301,11 +1278,8 @@ export async function bootEngine({
 				readScriptStream: (name) => {
 					const bytes = cache.peekBcs(name);
 					if (!bytes) {
-						const key = upper(name);
-						if (key && key !== "NONE" && !warnedScripts.has(key)) {
-							warnedScripts.add(key);
+						if (name && upper(name) !== "NONE")
 							logger.warning("Script", "missing BCS script {} (referenced by an actor/area)", name);
-						}
 						return null;
 					}
 					return new MemoryStream(name, bytes);
