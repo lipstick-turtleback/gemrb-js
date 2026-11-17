@@ -42,6 +42,17 @@ import { ScriptVariables } from "./ScriptVariables.js";
 const { ST_ACTOR } = ScriptableType;
 const falseTrigger = () => 0;
 const noAction = () => {}; // Actions.cpp:98–101
+const QUIET_ACTIONS = new Set([
+	"noaction",
+	"wait",
+	"waitsync",
+	"waitrandom",
+	"smallwait",
+	"continue",
+	"breakinstants",
+	"setinterrupt",
+	"cutsceneid",
+]);
 
 /** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
 export class ScriptRuntime {
@@ -86,6 +97,7 @@ export class ScriptRuntime {
 		// subtitle/console/sound policy lives in the host, not the engine.
 		displayString = () => {},
 		playSound = () => {},
+		onDebugEvent = () => {},
 		setCutSceneRunner = () => {},
 		setCutSceneMode = () => {},
 		inCutSceneMode,
@@ -125,6 +137,7 @@ export class ScriptRuntime {
 		this.dialogMovement = dialogMovement;
 		this.displayString = displayString;
 		this.playSound = playSound;
+		this.onDebugEvent = onDebugEvent;
 		this.maxOperatingDistance = hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40; // GameScript.cpp:53,1743–1745
 		this.inDialog =
 			inDialog ??
@@ -296,6 +309,13 @@ export class ScriptRuntime {
 	executeAction(sender, action) {
 		const id = action.actionID;
 		const flags = this.actionFlags[id];
+		// Debug seam: blocking actions dispatch on every tick. Report only their
+		// first dispatch, excluding waits/interpreter bookkeeping. This observes
+		// GameScript.cpp:2234–2316 without changing action execution.
+		const actionName = this.getActionName(id) || `action ${id}`;
+		const verb = actionName.split("(")[0].toLowerCase();
+		if ((sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb))
+			this.onDebugEvent({ type: "script-action", sender, action, name: actionName });
 		if (action.flags & ACF_REALLOW_SCRIPTS) this.reallowScripts();
 		const overrider = action.objects[0];
 		if (overrider) {
@@ -314,7 +334,10 @@ export class ScriptRuntime {
 			} else {
 				const filter = overrider.objectFilters[0];
 				if (!(filter >= 21 && filter < 27))
-					this.log("error", "ActionOverride failed for object and action", overrider, action);
+					this.log(
+						"error",
+						`ActionOverride failed: target ${JSON.stringify(overrider.objectName || overrider.objectFilters)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
+					);
 			}
 			return;
 		}

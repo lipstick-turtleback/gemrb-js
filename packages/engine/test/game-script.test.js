@@ -466,6 +466,33 @@ test("action dispatch rejects sleeping and stopped actors and caches unknown act
 	assert.equal(sender.getCurrentAction(), null);
 });
 
+test("diagnostics report a blocking action once and omit wait ticks", () => {
+	const events = [];
+	const sender = actor();
+	const runtime = new ScriptRuntime({
+		actions: { 1: () => {}, 2: () => {} },
+		actionFlags: { 1: AF_BLOCKING, 2: AF_BLOCKING },
+		getActionName: (id) => (id === 1 ? "MoveToPoint(P:Point*)" : "Wait(I:Time*)"),
+		onDebugEvent: (event) => events.push(event),
+	});
+	const move = makeAction(1);
+	sender.CurrentAction = move;
+	sender.CurrentActionTicks = 0;
+	runtime.executeAction(sender, move);
+	for (let tick = 1; tick < 5; tick++) {
+		sender.CurrentActionTicks = tick;
+		runtime.executeAction(sender, move);
+	}
+	const wait = makeAction(2);
+	sender.CurrentAction = wait;
+	sender.CurrentActionTicks = 0;
+	runtime.executeAction(sender, wait);
+	assert.equal(events.length, 1);
+	assert.equal(events[0].type, "script-action");
+	assert.equal(events[0].sender, sender);
+	assert.equal(events[0].action, move);
+});
+
 test("ClearActions uses IWD2 protection and preserves the PST self-clearing queue", () => {
 	const runtime = new ScriptRuntime({ actionFlags: { 8: AF_IWD2_OVERRIDE } });
 	const sender = actor({ scriptRuntime: runtime });

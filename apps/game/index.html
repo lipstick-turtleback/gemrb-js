@@ -46,7 +46,10 @@
 		<header>
 			<h1>GemRB.js</h1>
 			<button id="pick" type="button">Open game folder…</button>
-			<label class="areapick">Zone <select id="areas" title="Load any game area" disabled><option>—</option></select></label>
+			<button id="debug-party" type="button" disabled>Create debug party</button>
+			<button id="campaign" type="button" hidden>Start new campaign</button>
+			<label class="areapick">Debug zone <select id="areas" title="Start a debug party in an area" disabled><option>—</option></select></label>
+			<label class="areapick" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight" checked> Highlight objects</label>
 			<span id="status">idle</span>
 		</header>
 		<div id="stage">

@@ -5,9 +5,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/core";
+import { composeAreaView, PATH_MAP_FLAGS } from "@grb/core";
 import { bootEngine } from "../src/boot.js";
 import { seedInstance } from "../src/core/RNG.js";
+import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 
@@ -43,6 +44,319 @@ async function bootArena() {
 	eng.game.joinParty(pc);
 	return { eng, map, pc, tick: (ms = 66) => (clock += ms) };
 }
+
+test("AR0602 opening shelf is a script-resolvable engine container", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc } = await bootArena();
+	const shelf = map.tileMap.getContainer("Shelf1");
+	assert.ok(shelf, "the area importer mounts the authored shelf");
+	const action = eng.textCompiler.generateAction(
+		'ActionOverride("Shelf1",TakeItemListPartyNum("MISC",1))',
+	);
+	assert.ok(action?.objects[0]);
+	assert.equal(action.objects[0].objectName.toLowerCase(), "shelf1");
+	assert.equal(pc.getCurrentArea(), map);
+	// Compiled BCS preserves the ARE object's mixed-case name.
+	const compiledTarget = { ...action.objects[0], objectName: "Shelf1", objectNameVar: "Shelf1" };
+	assert.ok(eng.scriptRuntime.matching.getScriptableFromObject(pc, compiledTarget) === shelf);
+	assert.equal(eng.game.selectActor(pc, true), true);
+	assert.equal(pc.InParty, 1, "selection does not overwrite the party slot");
+	eng.game.selectActor(pc, false);
+	assert.equal(pc.InParty, 1, "deselection preserves membership");
+});
+
+test("AR0602 vision pool runs its authored clicked script", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc } = await bootArena();
+	map.Scripts.fill(null);
+	const pool = map.tileMap.getInfoPoint("VisionPool1");
+	assert.ok(pool, "the ARE region is mounted in the engine map");
+	assert.ok(pool.Scripts[0]?.script, "the region's BCS was prefetched and loaded");
+	pc.setPos(pool.Pos, true);
+	assert.equal(eng.clickInfoPoint(pool, pc), true);
+	assert.equal(map.locals.get("pool1"), 1, "the real POOL1 script changes its area variable");
+	assert.equal(eng.clickInfoPoint(pool, pc), true);
+	assert.equal(map.locals.get("pool1"), 2, "a second click executes the next authored branch");
+	await eng.flushScriptText();
+});
+
+test("AR0602 links the travel region to its authored door", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { map } = await bootArena();
+	const door = map.tileMap.getDoor("Door0601");
+	const exit = map.tileMap.getInfoPoint("Tran0601");
+	assert.ok(door && exit);
+	assert.equal(exit.Destination, "AR0601");
+	assert.ok(exit.Flags & INFO_DOOR, "the closed linked door hides the region");
+	door.setDoorOpen(true, false, 0, false);
+	assert.equal(exit.Flags & INFO_DOOR, 0, "opening the door reveals the region");
+	door.setDoorOpen(false, false, 0, false);
+	assert.ok(exit.Flags & INFO_DOOR, "closing it hides the region again");
+});
+
+test("AR0602 proximity region runs its authored entry script", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc, tick } = await bootArena();
+	map.Scripts.fill(null);
+	const region = map.tileMap.getInfoPoint("EllRoomtrap3");
+	assert.ok(region?.Scripts[0]?.script, "the entry region and BCS are loaded");
+	const bbox = region.BBox;
+	let inside = null;
+	for (let y = bbox.y; y < bbox.y + bbox.h && !inside; y++) {
+		for (let x = bbox.x; x < bbox.x + bbox.w; x++) {
+			if (region.outline?.pointIn({ x, y })) {
+				inside = { x, y };
+				break;
+			}
+		}
+	}
+	assert.ok(inside);
+	pc.setPos(inside, true);
+	for (let i = 0; i < 60 && map.locals.get("ellsime") !== 1; i++) {
+		tick();
+		eng.game.updateScripts();
+		eng.timer.update();
+	}
+	assert.equal(map.locals.get("ellsime"), 1, "ELROOM03 responds to the real entry event");
+	await eng.flushScriptText();
+});
+
+test("campaign opening loads and runs the authored NEWGAME cutscene", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	let clock = 0;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => clock,
+	});
+	const events = [];
+	const feedback = [];
+	eng.onDialogEvent = (event) => events.push(event);
+	eng.onDisplayString = (text, actor) => feedback.push({ text, actor });
+	await eng.loadCampaignTemplate();
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
+	eng.cache.setSearchmap("AR0602", area.searchmap);
+	await eng.cache.prefetchArea("AR0602");
+	assert.ok(eng.cache.peekBcs("NEWGAME"), "cutscene BCS was prefetched from the area script");
+	assert.ok(eng.cache.peekCreature("CSJON"), "scripted creature was prefetched");
+	const map = eng.game.getMap("AR0602", true);
+	map.initActors();
+	const cell = map.tileMap.getDoor("Cell03");
+	const door11 = map.tileMap.getDoor("DOOR11");
+	assert.ok(cell && door11, "authored doors resolve, regardless of name casing");
+	assert.equal(cell.isLocked(), true);
+	assert.equal(Boolean(cell.isOpen()), false);
+	const cellBlock = cell.closed_ib[0];
+	assert.ok(map.tileProps.querySearchMap(cellBlock) & PATH_MAP_FLAGS.DOOR_IMPASSABLE);
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	eng.game.joinParty(pc);
+	eng.game.initActorPos(pc);
+	map.addActor(pc, true);
+	for (let i = 0; i < 300; i++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	const jon = map.actors.find((actor) => actor.getScriptName() === "CSJon");
+	assert.ok(jon, "the area script created the cutscene runner");
+	assert.equal(eng.gameControl.inCutscene(), true);
+	assert.equal(eng.gameControl.cutSceneRunner, jon);
+	const remaining = jon.actionQueue.length;
+	assert.ok(remaining > 0, "NEWGAME queued the authored actions");
+	for (let i = 0; i < 150; i++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	assert.ok(jon.actionQueue.length < remaining, "the cutscene runner advances its queue");
+	for (let i = 0; i < 1800 && !eng.gameControl.inDialog(); i++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	assert.equal(eng.gameControl.inDialog(), true, "the scene reaches its first dialogue");
+	assert.equal(Boolean(door11.isOpen()), true, "Imoen's override opens Door11");
+	assert.equal(Boolean(cell.isOpen()), true, "Imoen opens the protagonist's cell");
+	assert.equal(cell.isLocked(), false, "the scripted unlock changes engine state");
+	assert.equal(
+		map.tileProps.querySearchMap(cellBlock) & PATH_MAP_FLAGS.DOOR_IMPASSABLE,
+		0,
+		"opening clears the closed-door collision",
+	);
+	assert.equal(eng.dialogHandler.dlg?.resRef?.toUpperCase(), "IMOEN10");
+	assert.equal(eng.gameControl.inCutscene(), false, "dialogue ends cutscene mode");
+	await eng.flushScriptText();
+	assert.ok(feedback.length > 0, "authored scene text reaches the host");
+	assert.ok(feedback.every(({ text }) => typeof text === "string" && text !== "[object Object]"));
+	assert.ok(
+		feedback.some(({ actor }) => actor?.getScriptName?.() === "CSJon"),
+		"scene text retains its speaker",
+	);
+	eng.updateDialogBehaviour();
+	assert.ok(
+		events.some((event) => event.type === "line"),
+		"the host receives the opening line",
+	);
+	assert.ok(
+		events.some((event) => event.type === "options" || event.type === "continue"),
+		"the host receives dialogue controls",
+	);
+	let cursor = 0;
+	let chosen = 0;
+	for (let i = 0; i < 120 && eng.gameControl.inDialog(); i++) {
+		for (; cursor < events.length; cursor++) {
+			const ev = events[cursor];
+			if (ev.type === "options" && ev.options.length) {
+				eng.chooseDialogOption(ev.options[0].index);
+				chosen++;
+			} else if (ev.type === "continue") eng.continueDialog();
+			else if (ev.type === "end") eng.closeDialogChoice();
+		}
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	assert.ok(chosen > 0, "an authored reply was chosen");
+	assert.equal(eng.gameControl.inDialog(), false, "the rescue dialogue closes");
+	const corridor = { x: 3672, y: 2850 };
+	pc.walkTo(corridor);
+	for (let i = 0; i < 900 && Math.hypot(pc.Pos.x - corridor.x, pc.Pos.y - corridor.y) > 16; i++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	assert.ok(
+		Math.hypot(pc.Pos.x - corridor.x, pc.Pos.y - corridor.y) <= 16,
+		"protagonist walks through the opened cell",
+	);
+	const toggle = eng.textCompiler.generateAction("NIDSpecial9()");
+	assert.ok(toggle, "the browser door-use action compiles");
+	toggle.int0Parameter = cell.getGlobalID();
+	pc.commandActor(toggle);
+	for (let i = 0; i < 500 && cell.isOpen(); i++) {
+		clock += 66;
+		eng.game.updateScripts();
+		eng.timer.update();
+		eng.updateDialogBehaviour();
+	}
+	assert.equal(Boolean(cell.isOpen()), false, "the party member can use the same engine door");
+});
+
+test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeMap)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	let clock = 0;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => clock,
+	});
+	const events = [];
+	const centers = [];
+	eng.onDebugEvent = (event) => events.push(event);
+	eng.gameControl.moveViewportTo = (pos, center) => centers.push({ x: pos.x, y: pos.y, center });
+	// The host's destination prefetch (apps/game prepareArea): floor + searchmap + ARE.
+	const prepare = async (ref) => {
+		const view = await composeAreaView({ scheduler: eng.scheduler, name: ref, logger: quiet });
+		eng.cache.setSearchmap(ref, view.searchmap);
+		await eng.cache.prefetchArea(ref);
+	};
+	await eng.loadCampaignTemplate();
+	await prepare("AR0602");
+	const map = eng.game.getMap("AR0602", true);
+	map.initActors();
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	eng.game.joinParty(pc);
+	eng.game.initActorPos(pc);
+	map.addActor(pc, true);
+	assert.equal(eng.game.selectActor(pc, true), true);
+
+	// The authored exit Tran0601 is hidden behind Door0601 until it opens.
+	const door = map.tileMap.getDoor("Door0601");
+	const exit = map.tileMap.getInfoPoint("Tran0601");
+	assert.ok(door && exit);
+	assert.equal(exit.Destination, "AR0601");
+	door.setDoorOpen(true, false, 0, false);
+	assert.equal(exit.Flags & INFO_DOOR, 0, "opening the door reveals the travel region");
+
+	// Click the exit (GameControl::PerformSelectedAction): UseExit + stand in the
+	// region. AR0601 is NOT prepared yet, so the engine reports travel-unavailable.
+	const inRegion = (ip) => ({ x: ip.BBox.x + ip.BBox.w / 2, y: ip.BBox.y + ip.BBox.h / 2 });
+	pc.setPos(inRegion(exit), true);
+	pc.useExit(exit.getGlobalID());
+
+	const unavailable = () =>
+		events.filter((e) => e.type === "travel-unavailable" && e.area.toUpperCase() === "AR0601");
+	let prepared = false;
+	const step = async () => {
+		clock += 66;
+		// Interface::GameLoop order: ChangeMap before UpdateScripts.
+		if (eng.game.selected.length)
+			eng.gameControl.changeMap(eng.game.getFirstSelectedPC(true), false);
+		eng.game.updateScripts();
+		eng.timer.update();
+		if (!prepared && unavailable().length) {
+			prepared = true;
+			await prepare("AR0601");
+		}
+	};
+	for (let i = 0; i < 600 && eng.game.currentArea.toUpperCase() !== "AR0601"; i++) await step();
+	assert.ok(prepared, "the exit surfaced travel-unavailable for the host to prefetch");
+	assert.equal(unavailable().length, 1, "cache miss reported once per destination, not per tick");
+	assert.equal(eng.game.currentArea.toUpperCase(), "AR0601", "ChangeMap entered the destination");
+	const dest = eng.game.getCurrentArea();
+	assert.equal(pc.getCurrentArea(), dest, "the protagonist transferred to the new map");
+	assert.equal(pc.AreaName.toUpperCase(), "AR0601");
+	assert.equal(map.getActorByGlobalID(pc.getGlobalID()), null, "source map no longer holds the PC");
+	const entrance = dest.getEntrance("Exit0602");
+	assert.ok(entrance, "the destination's authored entrance is mounted");
+	assert.ok(
+		Math.hypot(pc.Pos.x - entrance.pos.x, pc.Pos.y - entrance.pos.y) < 64,
+		"the party lands at the authored entrance, not fabricated coordinates",
+	);
+	assert.ok(centers.length > 0, "ChangeMap centered the viewport on the traveling PC");
+
+	// ChangeMap is a no-op once the area matches (no re-center, no re-load).
+	const centerCount = centers.length;
+	eng.gameControl.changeMap(eng.game.getFirstSelectedPC(true), false);
+	assert.equal(eng.game.currentArea.toUpperCase(), "AR0601");
+	assert.equal(centers.length, centerCount, "same-area ChangeMap does not re-center");
+
+	// Return trip AR0601 -> AR0602 (Tran0602, no linked door): continuity both ways.
+	const back = dest.tileMap.getInfoPoint("Tran0602");
+	assert.ok(back);
+	assert.equal(back.Destination, "AR0602");
+	pc.setPos(inRegion(back), true);
+	pc.useExit(back.getGlobalID());
+	for (let i = 0; i < 600 && eng.game.currentArea.toUpperCase() !== "AR0602"; i++) await step();
+	assert.equal(eng.game.currentArea.toUpperCase(), "AR0602", "the party travels back");
+	assert.equal(pc.getCurrentArea(), eng.game.getCurrentArea());
+	const home = eng.game.getCurrentArea().getEntrance("Exit0601");
+	assert.ok(home);
+	assert.ok(
+		Math.hypot(pc.Pos.x - home.pos.x, pc.Pos.y - home.pos.y) < 64,
+		"the return lands at AR0602's authored entrance",
+	);
+	await eng.flushScriptText();
+});
 
 // --- synthetic: the APR fold + combat stat import (no game data needed) ---
 

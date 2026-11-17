@@ -56,6 +56,31 @@ function initialize(symbolText = {}, options = {}) {
 	});
 }
 
+test("BG2 action synonyms share handlers without masking genuine collisions", () => {
+	const logs = [];
+	initialize(
+		{
+			action: `IDS
+34 UseItem(O:Target*,I:Slot*)
+34 UseItemSlot(O:Target*,I:Slot*)
+97 UseItemPoint(P:Target*,I:Slot*)
+97 UseItemPointSlot(P:Target*,I:Slot*)
+138 SetDialog(S:DialogFile*)
+138 SetDialogue(S:DialogFile*)
+175 SetLeavePartyDialogFile()
+175 SetLeavePartyDialogueFile()
+108 EscapeArea(S:Area*)
+108 EscapeAreaMove(S:Area*)
+250 CreateCreatureObjectCopy(S:ResRef*)
+250 CreateCreatureObjectCopyEffect(S:ResRef*)
+290 PlayDeadInterruptable(I:Time*)
+290 PlayDeadInterruptible(I:Time*)`,
+		},
+		{ log: (...args) => logs.push(args) },
+	);
+	assert.equal(logs.filter(([, message]) => message.includes("collides at action")).length, 0);
+});
+
 test("setup masks trigger IDs, keeps first actions and triggers, and resolves objects backwards", () => {
 	const logs = [];
 	const a = () => {};

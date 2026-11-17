@@ -5,6 +5,12 @@ the game **bootable** — read all files from a real game folder, render the map
 mouse input, and start gameplay. This supersedes the old full-port roadmap as the active
 priority (the mechanical copy continues, but **ordered by what boot needs**).
 
+> **Correction, 2026-11-17:** The active host currently starts a debug sandbox,
+> not the authored campaign. The authoritative implementation checklist for the
+> original opening and the separate debug-party mode is
+> [authored-start-plan.md](authored-start-plan.md). The historical round-936
+> summary below does not establish current campaign playability.
+
 ## What "bootable" means here
 
 A new host drives the **ported engine** (`@grb/engine`) against a real game install:

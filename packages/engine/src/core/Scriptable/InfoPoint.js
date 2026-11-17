@@ -107,7 +107,10 @@ export class InfoPoint extends Highlightable {
 		info.DialogName = record.dialogName ?? ieStrRef.INVALID;
 		if (record.dialog && /^[\x20-\x7e]+$/.test(record.dialog)) info.setDialog(record.dialog);
 		if (record.enterWav && /^[\x20-\x7e]+$/.test(record.enterWav)) info.setEnter(record.enterWav);
-		if (record.script) info.setScript(record.script, 0);
+		// AREImporter.cpp:615–699: missing/empty script means no script slot.
+		// A standalone importer may not have the runtime installed yet.
+		if (record.script && record.script.toUpperCase() !== "NONE" && services.scriptRuntime)
+			info.setScript(record.script, 0);
 		return info;
 	}
 

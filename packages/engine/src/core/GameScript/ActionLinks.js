@@ -1149,7 +1149,7 @@ function toggleDoor(sender, action, runtime) {
 	const { point: p, distance } = door.getClosestApproach(actor);
 	const maxDist = runtime.maxOperatingDistance ?? 40;
 	if (distance <= maxDist) {
-		actor.setOrientation(actor.Pos, p, false);
+		actor.setOrientationFromPoints(actor.Pos, p, false);
 		if (!door.tryUnlock(actor)) {
 			if (door.Flags & DOOR_LOCKEDINFOTEXT && door.LockedStrRef !== -1) {
 				runtime.displayStringCore?.(door, door.LockedStrRef, DSF.CONSOLE | DSF.HEAD);

@@ -17,6 +17,21 @@ test("TileMap AddContainer/AddDoor/GetMapSize (TileMap.cpp)", () => {
 	assert.equal(tm.getDoors().length, 1);
 });
 
+test("named doors, containers and regions use case-insensitive ieVariable comparison", () => {
+	const tm = new TileMap();
+	const door = { getScriptName: () => "Door11" };
+	const container = { getScriptName: () => "Shelf1" };
+	const info = { getScriptName: () => "Passage" };
+	tm.addDoor(door);
+	tm.addContainer(container);
+	tm.infoPoints.push(info);
+	assert.equal(tm.getDoor("DOOR11"), door);
+	assert.equal(tm.getContainer("sHELF1"), container);
+	assert.equal(tm.getInfoPoint("PASSAGE"), info);
+	assert.equal(tm.getDoor("DOOR1"), null);
+	assert.equal(tm.getDoor(new Point(0, 0)), null, "a position does not throw in named lookup");
+});
+
 test("TileMap GetDoorByPosition (TileMap.cpp)", () => {
 	const tm = new TileMap();
 	const d = { toOpen: [new Point(1, 2), new Point(3, 4)] };

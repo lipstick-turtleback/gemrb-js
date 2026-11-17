@@ -101,3 +101,14 @@ The shared body with the door variant (`tryBashDoor`,
 `specs/bcs-interpreter.md` §13) is `highlightableBash`. The UI path is
 unchanged: `interaction.js` still offers the bash menu entry, `apps/web`
 routes the returned display events through `game.onDisplayString`.
+
+### Engine boot container registry
+
+`AREImporter::GetContainer` (`AREImporter.cpp:703–800`) registers each
+container on the map, attaches its position, lock/trap state and key, copies
+its item records to the container's own inventory, and attaches its script.
+`Map::AddContainer` (`Map.cpp:3262–3275`) assigns its script name and map.
+The active engine boot imports these fields and item instances and prefetches
+container scripts and item resources. The temporary host's loot panel reads
+the same inventory. Polygon-based interaction, full script services, and the
+remaining door and info-point import are still to be wired and checked.

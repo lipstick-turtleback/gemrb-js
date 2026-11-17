@@ -28,6 +28,20 @@ import {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
+test("damage diagnostics report actual HP changes and omit zero damage", () => {
+	const events = [];
+	const target = new Actor({ onDebugEvent: (event) => events.push(event) });
+	target.BaseStats[IE.IE_HITPOINTS] = 20;
+	target.Modified = [...target.BaseStats];
+	target.damage(5, 0, null);
+	target.damage(0, 0, null);
+	assert.equal(events.length, 1);
+	assert.equal(events[0].type, "damage");
+	assert.equal(events[0].target, target);
+	assert.equal(events[0].previousHP, 20);
+	assert.equal(events[0].hp, 15);
+});
+
 // A GameData whose dmginfo loader returns the real GemRB-vendored table.
 function gameDataWithDmginfo() {
 	return new GameData({

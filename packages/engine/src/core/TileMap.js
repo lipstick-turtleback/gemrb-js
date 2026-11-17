@@ -16,6 +16,13 @@ import { InfoPoint } from "./Scriptable/InfoPoint.js";
 import { IF, INFO_DOOR, PORTAL_CURSOR, TRAP } from "./Scriptable/Scriptable.js";
 import { TileObject } from "./Scriptable/TileObject.js";
 
+// ie_types.h:103: ieVariable is FixedSizeString<32, strnicmp>, so stored
+// spelling is preserved while named entity lookup compares without case.
+const sameVariable = (a, b) =>
+	typeof a === "string" &&
+	typeof b === "string" &&
+	a.slice(0, 32).toLowerCase() === b.slice(0, 32).toLowerCase();
+
 export class TileMap {
 	constructor({ doors = [], containers = [], XCellCount = 0, YCellCount = 0 } = {}) {
 		this.XCellCount = XCellCount;
@@ -71,7 +78,9 @@ export class TileMap {
 	getInfoPoint(indexNameOrPoint, skipSilent = false) {
 		if (typeof indexNameOrPoint === "number") return this.infoPoints[indexNameOrPoint] ?? null;
 		if (typeof indexNameOrPoint === "string")
-			return this.infoPoints.find((info) => info.getScriptName() === indexNameOrPoint) ?? null;
+			return (
+				this.infoPoints.find((info) => sameVariable(info.getScriptName(), indexNameOrPoint)) ?? null
+			);
 		const point = indexNameOrPoint;
 		for (const info of this.infoPoints) {
 			if (info.Flags & (INFO_DOOR | TRAP.DEACTIVATED)) continue;
@@ -86,11 +95,13 @@ export class TileMap {
 
 	/** Named door/container lookup (TileMap.cpp:96–104,162–170). */
 	getDoor(name) {
-		return this.doors.find((door) => door.getScriptName() === name) ?? null;
+		return this.doors.find((door) => sameVariable(door.getScriptName(), name)) ?? null;
 	}
 
 	getContainer(name) {
-		return this.containers.find((container) => container.getScriptName() === name) ?? null;
+		return (
+			this.containers.find((container) => sameVariable(container.getScriptName(), name)) ?? null
+		);
 	}
 
 	/** AddContainer / AddDoor (TileMap.cpp) — registry push (host builds the Door). */

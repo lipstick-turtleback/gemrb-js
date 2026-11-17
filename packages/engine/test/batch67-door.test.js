@@ -3,7 +3,9 @@
 // CanDetectTrap (Door.cpp).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PATH_MAP_FLAGS } from "@grb/core";
 import {
+	AreaMap,
 	DOOR_BROKEN,
 	DOOR_DETECTABLE,
 	DOOR_FOUND,
@@ -12,6 +14,9 @@ import {
 	DOOR_OPEN,
 	DOOR_SECRET,
 	Door,
+	Point,
+	TileMap,
+	TRIGGER,
 } from "../src/index.js";
 
 function mkActor(over = {}) {
@@ -36,6 +41,43 @@ test("Door IsOpen/SetDoorOpen (Door.cpp)", () => {
 	assert.ok(d.Flags & DOOR_OPEN);
 	d.setDoorOpen(false, false, 0, false);
 	assert.equal(d.isOpen(), 0);
+});
+
+test("door state updates search cells and preserves locked state during area import", () => {
+	const map = new AreaMap("ARTEST", new TileMap(), {
+		searchMap: { width: 3, height: 1, flags: new Uint8Array([1, 1, 1]) },
+	});
+	const events = [];
+	const d = new Door({ onDebugEvent: (event) => events.push(event) });
+	d.setMap(map);
+	d.Flags = DOOR_LOCKED;
+	d.closed_ib = [new Point(0, 0)];
+	d.open_ib = [new Point(1, 0)];
+	d.setDoorOpen(false, false, 0);
+	assert.equal(events.length, 0, "reapplying the same state produces no debug event");
+	assert.equal(d.isLocked(), true);
+	assert.equal(
+		map.tileProps.querySearchMap(new Point(0, 0)),
+		1 | PATH_MAP_FLAGS.DOOR_IMPASSABLE | PATH_MAP_FLAGS.DOOR_OPAQUE,
+	);
+	assert.equal(map.tileProps.querySearchMap(new Point(1, 0)), 1);
+	assert.equal(d.triggers.at(-1).triggerID, TRIGGER.harmlessclosed);
+	d.Ticks = 1;
+	d.setDoorOpen(true, false, 7);
+	assert.equal(d.isLocked(), false);
+	assert.equal(map.tileProps.querySearchMap(new Point(0, 0)), 1);
+	assert.equal(
+		map.tileProps.querySearchMap(new Point(1, 0)),
+		1 | PATH_MAP_FLAGS.DOOR_IMPASSABLE | PATH_MAP_FLAGS.DOOR_OPAQUE,
+	);
+	assert.equal(d.triggers.at(-1).triggerID, TRIGGER.harmlessopened);
+	assert.deepEqual(
+		events.map((event) => event.type),
+		["door-lock", "door"],
+	);
+	d.setDoorOpen(true, false, 7);
+	d.setDoorLocked(false);
+	assert.equal(events.length, 2, "unchanged door state does not spam the console");
 });
 
 test("Door SetDoorLocked (Door.cpp)", () => {

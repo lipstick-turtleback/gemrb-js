@@ -1228,3 +1228,171 @@ idle/attack/cast/item/move gameplay — every mechanical port exercised on the b
 path is reviewed against upstream. (315 `unverified` markers remain in source for
 rare/unexercised paths — Video draw stubs, projectile drawing, Map stencils, IWD2
 branches — to be cleared as those paths are reached.)
+
+## 2026-11-17 — authored startup priority and AR0602 script diagnostics
+
+The active game host was starting an invented three-character sandbox; the
+user directed that original new-game state and the opening scene become the
+normal path, with a separately invoked debug-party/area mode. The detailed
+work and acceptance criteria are in [authored-start-plan.md](authored-start-plan.md).
+The archived web UI and `packages/sim` supply scenarios and hints, not proof
+that the active engine host runs the campaign.
+
+AR0602's `ActionOverride` error named no target because the script logger
+only received a generic message. Diagnostics now include target, action ID and
+sender. The actual missing target was `Shelf1`: `AREImporter.cpp:703–800`
+registers containers and their item instances, but the active engine had an
+empty TileMap. Importing those records lets the action resolve, and the
+interim loot panel reads the same engine inventory. Container geometry and
+full script services are still incomplete. `GameScript.cpp:588,663,849,
+949–952,974,1105–1108` aliases use the same function pointers; binding the
+same JS handler removes seven false collision warnings without suppressing
+real collisions. `FOLLOWPATH` remains unresolved: the upstream action table
+has no binding. Selection uses `Game::SelectActor` (`Game.cpp:575–640`) and
+no longer overwrites party slots. Synthetic tests and the demo-disc shelf and
+selection test pin these changes; the authored opening remains unfinished.
+
+## 2026-11-17 — campaign template and opening scene wiring
+
+The default browser path now loads `BALDUR.GAM` before AR0602, places its
+persistent roster through `Game::PlacePersistents` (`Game.cpp:828–844`), and
+uses a clearly labelled provisional fighter until character generation is
+wired. `START`/`STARTPOS`/`STARTARE` feed `Game::InitActorPos`
+(`Game.cpp:393–431`). The three-character test party and area previews now
+require the explicit debug controls and restart into a fresh in-memory world.
+They do not write saves.
+
+The fresh-template import carries core GAM header fields, globals, journal and
+NPC CRE placements (`GAMImporter.cpp:76–225,459–503`); saved-party PCStats,
+quick slots, `var.var` defaults and save loading remain outstanding. It
+explicitly rejects a GAM with a party. Area prefetch scans compiled area BCS
+for statically named cutscenes and creature resources because the engine's
+`CacheScript` and creature importers are synchronous (`GameScript.cpp:1816–1849`,
+`Actions.cpp:757–760,851–855`). The script runtime now calls the existing
+`EvaluateAllBlocks` port and the game-control cutscene flags. In a headless
+demo-disc run, AR0602 creates CSJon, runs `NEWGAME.bcs`, and reaches `IMOEN10`
+with a dialogue line and controls. It does not establish complete presentation,
+choice handling, or post-rescue gameplay; the host still has provisional doors,
+missing scene VFX and other gaps in [authored-start-plan.md](authored-start-plan.md).
+
+### Event-oriented developer diagnostics
+
+The browser now subscribes to an observational engine diagnostic seam. Script
+`ExecuteAction` (`GameScript.cpp:2234–2316`) reports the first dispatch of an
+action, its sender and operands; repeated dispatches of the same blocking action
+and wait/interpreter bookkeeping are omitted. This reports attempted actions,
+including ones that subsequently fail, rather than claiming every action changed
+state. `PerformAttack` emits its resolved roll and `Damage` emits actual HP
+changes (`Actor.cpp:7353–7550,4517`). Dialogue lines, choices and lifecycle and
+normal game feedback are logged by the host. Empty simulation ticks produce no
+diagnostic event. Tests pin suppression of wait/repeated blocking dispatch and
+actual combat roll/damage events.
+
+## 2026-11-17 — authored doors and the opening cell
+
+`apps/game` no longer owns an independent door-open map. The engine ARE import
+creates doors with authored lock/open flags, script names, searchmap impeded
+cells and geometry (`AREImporter.cpp:802–993,424–428`); `Door::UpdateDoor`
+repaints collision and linked info-point flags (`Door.cpp:57–99`), while the
+browser projects state and sends `NIDSpecial9` for player door clicks
+(`GameControl.cpp:2036–2064`, `Actions.cpp:2612–2655`). Door blocked-actor
+handling, wall stencils and linked-region import are still pending.
+
+**Reference correction:** the previous `doors.md`/`bcs-interpreter.md`
+claimed `TileMap` name lookups were case-sensitive. `TileMap.cpp:96–102,
+162–170,307–316` compares `ieVariable`, whose definition is
+`FixedSizeString<32, strnicmp>` (`ie_types.h:103`); its equality invokes that
+comparator (`Strings/CString.h:184–189`). GemRB therefore preserves case but
+compares without it. This matters in real data: `NEWGAME.bcs` names `DOOR11`,
+while AR0602 stores `Door11`. Correcting the port lets Imoen open the door and
+reach the player. A demo-disc test follows the cutscene through both door
+changes, chooses a rescue dialogue reply and walks the protagonist into the
+corridor. This does not establish complete opening presentation or dungeon play.
+
+### Scripted scene text
+
+`DisplayString*` actions call the runtime seam with `(target, strref, flags)`
+(`Actions.cpp:1656–1671,1750–1788`); the boot wiring had treated the target
+object as the text, producing `[object Object]` in the browser. The host seam
+now resolves TLK strings in dispatch order and retains the target as speaker.
+It currently forwards scene text to the temporary log regardless of the
+individual presentation flags; engine-owned overhead-text rendering and the
+full DisplayMessage flag policy remain pending. The demo opening test checks
+that scene feedback consists of strings associated with CSJon.
+
+The TLK string cache opens a random-access file for each uncached lookup and
+closes it after reading, including parse failures. Concurrent requests for the
+same strref share one in-flight read. This avoids abandoned Node file handles
+and keeps the engine independent of host filesystem APIs; the returned text is
+still cached for synchronous `getString` calls.
+
+## 2026-11-17 — active area regions and scripted interaction
+
+ARE info points now mount as engine `InfoPoint` scriptables before doors, so
+linked exits receive `INFO_DOOR` during initial door state application
+(`AREImporter.cpp:615–699`, `Door.cpp:91–98`). Region scripts and their
+statically named creature/cutscene dependencies are prefetched. The temporary
+host routes clicks on trigger regions through the engine's clicked-trigger,
+last-marked and script-processing path (`GameControl.cpp:2068–2135`); entry
+regions run through `Map::UpdateScripts` (`Map.cpp:586–642`). Console events
+report actual region entry and clicks. The demo tests click `Vision Pool 1`
+twice and verify `POOL1` advances its area variable, enter the `ELROOM03`
+trap region, and verify `Door0601` controls `Tran0601`.
+
+Area travel is still incomplete: the browser has no asynchronous destination
+load and viewport handoff. A destination unavailable to the synchronous
+engine loader is now reported once rather than every tick while the party
+stands on the exit. `Map::ClearTrap` intentionally clears a bbox-only region's
+latch on the next update when it has no polygon (`Map.cpp:3387–3397`); this
+matches upstream despite the bbox entry fallback (`AREImporter.cpp:615–635`).
+
+## 2026-11-17 — first-region area travel wired (AR0602 ↔ AR0601)
+
+The opening dungeon now plays through its authored exits. The travel law is
+ported end to end and documented in
+[area-boot-sequence.md](specs/area-boot-sequence.md) § "Area travel":
+
+- **Click gate.** ST_TRAVEL regions fire only after the player clicks the exit:
+  `GameControl::PerformSelectedAction` calls `Actor::UseExit(exitID)` on each
+  selected actor (`GameControl.cpp:2378–2392`), setting `IF_USEEXIT`/`lastExit`;
+  `Map::UpdateScripts` then passes `CannotPassEntrance` and runs `Map::UseExit`
+  (`Map.cpp:617–631`, `Actor.cpp:10823–10859`). Walking in alone does not travel.
+  The host click mirrors this (`useExit` + walk). `walkTo` preserves the flag;
+  only `MovementCommand` clears it (`Actor.cpp:11547`).
+- **Game-loop switch.** `Interface::GameLoop` runs
+  `gc->ChangeMap(GetFirstSelectedPC(true), false)` before `UpdateScripts`
+  (`Interface.cpp:1903–1906`). Ported `GameControl::ChangeMap`
+  (`GameControl.cpp:2726–2764`) onto the boot `gameControl` stub and
+  `GetFirstSelectedPC` (`Interface.cpp:3573–3594`) onto `Game` (no Interface
+  class in the port — documented placement). The host tick loop calls it in the
+  same order; `MoveBetweenAreasCore`'s center flag rides
+  `game.services.centerOnActor` → `gameControl.requestCenterOnActor`.
+- **Async seam (deviation).** GemRB loads destinations synchronously; the browser
+  cache may miss. `Map::MoveToNewArea` and `changeMap` emit `travel-unavailable`
+  once per destination; the host prefetches (floor + searchmap + ARE) on that
+  event and swaps its projected view when `game.currentArea` changes. A failed
+  load keeps the source intact (`GSUtils.cpp:1389`).
+
+Pinned: `first-selected-pc.test.js` (slot/fallback law) and the demo-disc
+"first-region travel" test (entrance landing, once-per-destination miss,
+`ChangeMap` enter/center, same-area no-op, return trip). Browser probe
+`scripts/probe-boot-travel.mjs` verifies the live view swap both ways
+(AR0601 renders its bridge floor, fog, sprites and authored area line).
+
+## 2026-11-17 — owner directive: @grb/core must mirror GemRB; old port is hints-only
+
+Audit of the import graph: `@grb/engine` mirrors GemRB `core/` + `plugins/` 1:1
+and imports nothing from `@grb/sim` or `_archive_/`; the old web-ui/e2e are
+archived. `@grb/core` is the exception — a sim-era consolidation (`formats/`
+flattening, an invented bounds-checked `BinaryReader` that duplicates the
+engine's faithful `core/Streams/DataStream.js`, `render/canvas.js` +
+`world/area.js` host helpers, duplicated `logging.js`/`avatars.js`). It does not
+mirror GemRB names/locations. **Owner decision:** recreate `@grb/core` to mirror
+GemRB as closely as possible — fold each format's decode into
+`@grb/engine/plugins/*Importer/` on the faithful `DataStream` (like GemRB's
+single-file importers), retire the invented/duplicated core modules, archive the
+superseded `@grb/sim` to `_archive_/` (hints-only, out of the active gate), and
+update AGENTS.md rule 4 + the port plan, which currently sanction the split.
+Sequenced **after** the first-region travel increment (owner choice). 139 files
+import `@grb/core` (59 engine, 54 sim, 9 host, 16 core, 1 cli); archiving sim
+first removes 54 of them.

@@ -36,6 +36,18 @@ const actorAt = (map, party = 0) => {
 	return actor;
 };
 
+test("unavailable exit is reported once while repeated entry attempts continue", () => {
+	const events = [];
+	const map = new AreaMap("AR1000", new TileMap(), { onDebugEvent: (event) => events.push(event) });
+	const game = new Game();
+	const actor = actorAt(map, 1);
+	for (let i = 0; i < 20; i++) map.moveToNewArea("AR2000", "Gate", 0, CT.WHOLE, actor, game);
+	assert.equal(events.length, 1);
+	assert.equal(events[0].type, "travel-unavailable");
+	assert.equal(events[0].area, "AR2000");
+	assert.equal(actor.getCurrentArea(), map);
+});
+
 test("entrances preserve the facing offset and fall back in compass-flag order", () => {
 	const messages = [];
 	const map = new AreaMap("ar2000", new TileMap({ XCellCount: 10, YCellCount: 8 }), {

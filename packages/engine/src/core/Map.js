@@ -639,6 +639,7 @@ export class AreaMap extends Scriptable {
 					const actor = runQueue[i];
 					if (info.Type === ScriptableType.ST_PROXIMITY) {
 						if (info.entered?.(actor)) {
+							this.services.onDebugEvent?.({ type: "region-enter", region: info, actor });
 							actor.setInTrap(index + 1);
 							enteredTrap = true;
 						}
@@ -699,9 +700,18 @@ export class AreaMap extends Scriptable {
 			if (destination && !destination.isNoSave()) game.services.autosaveTravel?.();
 		}
 		if (!destination) {
-			this.services.log?.("error", "Invalid map", newArea);
+			// A browser cache miss may persist for many ticks while the party stands
+			// on an exit. Surface it once per destination, not once per simulation tick.
+			this._unavailableDestinations ??= new Set();
+			const key = newArea.toUpperCase();
+			if (!this._unavailableDestinations.has(key)) {
+				this._unavailableDestinations.add(key);
+				this.services.log?.("error", "Invalid map", newArea);
+				this.services.onDebugEvent?.({ type: "travel-unavailable", area: newArea, actor });
+			}
 			return;
 		}
+		this._unavailableDestinations?.delete(newArea.toUpperCase());
 		const { pos, face } = destination.resolveEntrance(entrance, direction);
 		const command = `LeaveArea("${newArea}",[${pos.x}.${pos.y}],${face})`;
 		const runtime = this.services.scriptRuntime ?? game.services.scriptRuntime;

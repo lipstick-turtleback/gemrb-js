@@ -75,10 +75,11 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   `map->GetInfoPoint(linkedInfo)` and set `INFO_DOOR` (2048,
   `Scriptable.h:59`) on it while **closed**, clear it while **open**.
   `TileMap::GetInfoPoint` (`TileMap.cpp:307–316`) is an **exact script-name
-  match** (case-sensitive, `ieVariable` 32 B). Names come from the ARE both
+  match** (case-insensitive `ieVariable`, 32 B). `ieVariable` uses `strnicmp`
+  (`ie_types.h:103`, `CString.h:184–189`), while preserving stored spelling.
+  Names come from the ARE both
   ways through `MakeVariable` (`AREImporter.cpp:988` + the InfoPoint import)
-  = strip whitespace, keep case, cap 32 B ⇒ our compare applies
-  `.replace(/\s/g, "").slice(0, 32)` to both sides and is faithful.
+  = strip whitespace, preserve spelling, cap 32 B; comparisons ignore case.
   `INFO_DOOR` is the flag that makes the linked InfoPoint's cursor appear
   only when the door is open (round 69 record row §3.10; cursor projection
   pending with the click path).
@@ -458,3 +459,24 @@ Pinned by `batch285-door-accessors.test.js`:
 Still host seams / deferred: `OpenTriggerArea`/`ClosedTriggerArea` (need the
 `doorTrigger.statePolygon` trigger-area model), `ImpedeBlocks`/`BlockedOpen`
 (searchmap paint + actor jump flags), `SetNewOverlay` (tile-overlay rendering).
+
+## Active engine door import and browser interaction
+
+The active engine now mounts ARE doors with authored flags, names, bounds,
+impeded search cells, lock/trap data, scripts and dialogue
+(`AREImporter.cpp:802–993`). It reapplies each authored open state at load
+(`:424–428`) so `Door::UpdateDoor` paints the corresponding collision cells
+(`Door.cpp:57–99`). The browser projects the engine door state for its art and
+queues `NIDSpecial9` for a selected party member instead of changing a
+host-owned door flag (`GameControl.cpp:2036–2064`, `Actions.cpp:2612–2655`).
+Door tile art remains a host raster projection; blocked-door actor displacement,
+wall polygons and full region travel still require completion.
+
+The demo-disc opening test checks that Imoen's `DOOR11` script operand resolves
+ARE's `Door11`, opens it, unlocks and opens `Cell03`, clears its closed-door
+search bits, and reaches the rescue dialogue. A selected reply closes the
+conversation, the protagonist walks out of the cell, and the same engine door
+can be closed with the player door-use action. Named object lookups
+use case-insensitive `ieVariable` equality (`ie_types.h:103`,
+`Strings/CString.h:184–189`); earlier claims in this spec that it was
+case-sensitive were incorrect.

@@ -4,15 +4,9 @@
 // step — for now actors are marked at their ARE positions over the area floor.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { avatarStance, composeAreaView, parseBam, stanceAnimRef, TYPE_BY_EXT } from "@grb/core";
 import {
-	avatarStance,
-	composeAreaView,
-	PATH_MAP_FLAGS,
-	parseBam,
-	stanceAnimRef,
-	TYPE_BY_EXT,
-} from "@grb/core";
-import {
+	ASI,
 	bootEngine,
 	CELL_SIZE,
 	FogMapData,
@@ -20,7 +14,13 @@ import {
 	HCStrings,
 	IE,
 	IF,
+	INFO_DOOR,
 	OPAQUE_FOG,
+	ScriptableType,
+	SLOT_ONLYINVENTORY,
+	TRAP,
+	TRIGGER,
+	TriggerEntry,
 } from "@grb/engine";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
@@ -75,6 +75,7 @@ function cleanupSprites() {
 	liveBitmaps.clear();
 	spriteCache = new WeakMap();
 	projBamCache.clear();
+	warnedResources.clear(); // re-diagnose missing resources for the new area
 }
 
 /** Projectile BAM cycles decoded once per resref (null = decode failed/missing). */
@@ -115,6 +116,16 @@ async function projectileBam(eng, ref) {
  * interim ANIM_FRAME_MS — the faithful CharAnimations/UpdateDrawingState timing
  * is the full render-fidelity milestone.
  */
+// Dedup'd missing-resource diagnostics: silent marker fallbacks hid broken art
+// (e.g. AR0604 girl/boy bodies). Warn once per unique resource so the dev console
+// surfaces missing sprites/animations without per-frame spam.
+const warnedResources = new Set();
+const warnMissing = (msg) => {
+	if (warnedResources.has(msg)) return;
+	warnedResources.add(msg);
+	console.warn(`[grb] missing resource: ${msg}`);
+};
+
 async function actorFrame(eng, actor) {
 	const stance = actor.getStance?.() ?? STANCE.READY;
 	const orientation = actor.Orientation ?? 0;
@@ -122,7 +133,11 @@ async function actorFrame(eng, actor) {
 	if (cached && cached.stance === stance && cached.orientation === orientation) return cached;
 	let entry = null;
 	const animId = actor.BaseStats?.[IE.IE_ANIMATION_ID] ?? 0;
+	const who = actor.creResRef || actor.scriptName || `animId 0x${animId.toString(16)}`;
 	const body = await resolveActorBody(eng.scheduler, { animId, colors: actor.colors });
+	if (!body) {
+		warnMissing(`actor body BAM (${who}, animId 0x${animId.toString(16)}) — no avatar row`);
+	}
 	if (body) {
 		// Law path first: the avatars row's animation type picks the stance file + cycle
 		// (CharAnimations GetAnimResRef); human PCs need it (99-cycle BAMs defeat the
@@ -138,6 +153,9 @@ async function actorFrame(eng, actor) {
 			}
 		}
 		const bytes = await eng.scheduler.getBytes(bamRef, TYPE_BY_EXT.bam).catch(() => null);
+		if (!bytes) {
+			warnMissing(`BAM file ${bamRef} (${who}) — not in install`);
+		}
 		if (bytes) {
 			try {
 				const bam = await parseBam({ name: bamRef, bytes }, { compression: webCompression });
@@ -149,6 +167,9 @@ async function actorFrame(eng, actor) {
 				}
 				if (!fb) {
 					fb = cycleForStance(bam, stance, orientation, bodyLayout(bam.cycles.length));
+				}
+				if (!fb) {
+					warnMissing(`BAM ${bamRef} (${who}) — no cycle for stance ${stance}`);
 				}
 				if (fb) {
 					const palette = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
@@ -164,8 +185,8 @@ async function actorFrame(eng, actor) {
 					if (frames.length)
 						entry = { frames, once: STANCE_ONCE.has(stance), born: performance.now() };
 				}
-			} catch {
-				/* decode/palette failure — keep the marker */
+			} catch (err) {
+				warnMissing(`BAM decode/palette ${bamRef} (${who}): ${err?.message ?? err}`);
 			}
 		}
 	}
@@ -186,6 +207,16 @@ async function prefetchActorFrames(eng, map) {
 async function boot(filesystem, label) {
 	setStatus(`booting ${label}…`);
 	cleanupSprites(); // free the previous area's decoded frames before loading a new one
+	let suspendedAt = null;
+	let suspendedMs = 0;
+	const gameClock = () => (suspendedAt ?? performance.now()) - suspendedMs;
+	const suspendClock = () => {
+		suspendedAt ??= performance.now();
+	};
+	const resumeClock = () => {
+		if (suspendedAt !== null) suspendedMs += performance.now() - suspendedAt;
+		suspendedAt = null;
+	};
 	const eng = await bootEngine({
 		filesystem,
 		compression: webCompression,
@@ -194,7 +225,7 @@ async function boot(filesystem, label) {
 		audio,
 		input,
 		time,
-		getMilliseconds: () => performance.now(),
+		getMilliseconds: gameClock,
 	});
 	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
 	// entries the hit chain emits so the sync getString seam resolves them.
@@ -212,6 +243,33 @@ async function boot(filesystem, label) {
 		].map((s) => eng.prefetchString(s).catch(() => "")),
 	);
 	const logEl = document.getElementById("combatlog");
+	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
+	// enters areas synchronously from the cache; the host prefetches a destination
+	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
+	// per-tick ChangeMap enters it and the host swaps its view (swapToArea below).
+	const preparedViews = new Map(); // REF -> composeAreaView result
+	const pendingLoads = new Map(); // REF -> in-flight prepare promise (dedup)
+	async function prepareArea(ref) {
+		const key = ref.toUpperCase();
+		if (preparedViews.has(key)) return preparedViews.get(key);
+		if (pendingLoads.has(key)) return pendingLoads.get(key);
+		const task = (async () => {
+			const view = await composeAreaView({ scheduler: eng.scheduler, name: key });
+			eng.cache.setSearchmap(key, view.searchmap);
+			await eng.cache.prefetchArea(key);
+			preparedViews.set(key, view);
+			return view;
+		})();
+		pendingLoads.set(key, task);
+		try {
+			return await task;
+		} finally {
+			pendingLoads.delete(key);
+		}
+	}
+	const requestDestination = (ref) => {
+		prepareArea(ref).catch((err) => setStatus(`area ${ref} failed: ${err?.message ?? err}`));
+	};
 	const logLines = [];
 	const logLine = (text) => {
 		logLines.push(text);
@@ -221,7 +279,54 @@ async function boot(filesystem, label) {
 			...logLines.map((l) => Object.assign(document.createElement("div"), { textContent: l })),
 		);
 	};
-	eng.onDisplayString = (text) => logLine(text);
+	const debugActor = (actor) =>
+		actor
+			? {
+					name: actor.getScriptName?.() || actor.creResRef || actor.getName?.() || "unknown",
+					id: actor.getGlobalID?.(),
+					area: actor.getCurrentArea?.()?.getScriptName?.(),
+				}
+			: null;
+	eng.onDebugEvent = (event) => {
+		if (event.type === "script-action") {
+			const a = event.action;
+			console.info("[script]", event.name, {
+				sender: debugActor(event.sender),
+				targets: a.objects?.map(
+					(o) => o && { name: o.objectName, fields: o.objectFields, filters: o.objectFilters },
+				),
+				integers: [a.int0Parameter, a.int1Parameter, a.int2Parameter],
+				strings: [a.string0Parameter, a.string1Parameter],
+				point: a.pointParameter ? { x: a.pointParameter.x, y: a.pointParameter.y } : null,
+			});
+		} else if (event.type === "attack-roll") {
+			console.info("[combat] attack", {
+				...event,
+				attacker: debugActor(event.attacker),
+				target: debugActor(event.target),
+			});
+		} else if (event.type === "damage") {
+			console.info("[combat] damage", {
+				...event,
+				hitter: debugActor(event.hitter),
+				target: debugActor(event.target),
+			});
+		} else if (event.type === "door" || event.type === "door-lock") {
+			console.info("[world]", event.type, { ...event, door: debugActor(event.door) });
+		} else if (event.type === "region-click" || event.type === "region-enter") {
+			console.info("[world]", event.type, {
+				region: debugActor(event.region),
+				actor: debugActor(event.actor),
+			});
+		} else if (event.type === "travel-unavailable") {
+			console.info("[world] loading area", event.area, debugActor(event.actor));
+			requestDestination?.(event.area);
+		}
+	};
+	eng.onDisplayString = (text, actor) => {
+		console.info("[game text]", debugActor(actor), text);
+		logLine(text);
+	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
 	// Events carry strRefs; the TLK reads are async, so lines/options render as
@@ -233,6 +338,11 @@ async function boot(filesystem, label) {
 	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
+		console.info("[dialog]", ev.reply ? "reply" : "line", {
+			speaker: debugActor(ev.entity),
+			strRef: ev.strRef,
+			text,
+		});
 		const div = document.createElement("div");
 		div.className = ev.reply ? "line reply" : "line";
 		const b = document.createElement("b");
@@ -254,6 +364,7 @@ async function boot(filesystem, label) {
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
+				console.info("[dialog] started", { state: ev.state });
 				dialogEl.style.display = "block";
 				break;
 			case "line":
@@ -261,10 +372,17 @@ async function boot(filesystem, label) {
 				addLine(ev);
 				break;
 			case "options":
+				console.info(
+					"[dialog] options",
+					ev.options.map(({ index, strRef }) => ({ index, strRef })),
+				);
 				dialogOptions.replaceChildren();
 				for (const opt of ev.options) {
 					eng.prefetchString(opt.strRef).then((text) => {
-						optionButton(text || `#${opt.strRef}`, () => eng.chooseDialogOption(opt.index));
+						optionButton(text || `#${opt.strRef}`, () => {
+							console.info("[dialog] choice", { index: opt.index, strRef: opt.strRef, text });
+							eng.chooseDialogOption(opt.index);
+						});
 					});
 				}
 				break;
@@ -281,6 +399,7 @@ async function boot(filesystem, label) {
 				dialogOptions.replaceChildren();
 				break;
 			case "ended":
+				console.info("[dialog] ended");
 				dialogEl.style.display = "none";
 				dialogLines.replaceChildren();
 				dialogOptions.replaceChildren();
@@ -375,19 +494,25 @@ async function boot(filesystem, label) {
 	};
 
 	const params = new URLSearchParams(location.search);
-	// Starting area comes from startare.2da (Game.cpp:425 LoadTable("startare")), not a
-	// hardcoded ref; ?area= overrides it for debugging. BG2 demo START_AREA is AR0602.
+	const debugMode = params.get("debug") === "1";
+	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
+	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
-	const startArea = startTable?.getRow("START_AREA")?.[0] ?? "AR0602";
-	const areaName = (params.get("area") || startArea).toUpperCase();
+	const startArea = startTable?.getRow(startRow)?.[0];
+	if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
+	let areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
+	if (!debugMode) {
+		setStatus("loading campaign and persistent characters…");
+		await eng.loadCampaignTemplate();
+	}
 	setStatus(`loading ${areaName}…`);
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
-	const area = await composeAreaView({ scheduler: eng.scheduler, name: areaName });
+	let area = await composeAreaView({ scheduler: eng.scheduler, name: areaName });
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
 	// change=true enters the area: sets Game.currentArea/mapIndex (GemRB LoadMap).
-	const map = eng.game.getMap(areaName, true);
+	let map = eng.game.getMap(areaName, true);
 	if (!map) throw new Error(`area ${areaName} not found`);
 	map.initActors();
 
@@ -406,7 +531,24 @@ async function boot(filesystem, label) {
 	areasEl.disabled = false;
 	areasEl.onchange = () => {
 		const url = new URL(location.href);
+		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areasEl.value);
+		location.assign(url.toString());
+	};
+	const debugButton = document.getElementById("debug-party");
+	debugButton.disabled = false;
+	debugButton.onclick = () => {
+		const url = new URL(location.href);
+		url.searchParams.set("debug", "1");
+		url.searchParams.set("area", areaName);
+		location.assign(url.toString());
+	};
+	const campaignButton = document.getElementById("campaign");
+	campaignButton.hidden = !debugMode;
+	campaignButton.onclick = () => {
+		const url = new URL(location.href);
+		url.searchParams.delete("debug");
+		url.searchParams.delete("area");
 		location.assign(url.toString());
 	};
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
@@ -425,23 +567,26 @@ async function boot(filesystem, label) {
 	// DrawOverlays(viewport) culls to the viewport), and actors draw at Pos - viewport.
 	// origin (rendering-order.md), culled to the visible region. No full-map redraw.
 	const floorCanvas = document.createElement("canvas");
-	floorCanvas.width = area.canvas.width;
-	floorCanvas.height = area.canvas.height;
-	floorCanvas
-		.getContext("2d")
-		.putImageData(
-			new ImageData(
-				new Uint8ClampedArray(
-					area.canvas.data.buffer,
-					area.canvas.data.byteOffset,
-					area.canvas.data.length,
+	const updateFloor = () => {
+		floorCanvas.width = area.canvas.width;
+		floorCanvas.height = area.canvas.height;
+		floorCanvas
+			.getContext("2d")
+			.putImageData(
+				new ImageData(
+					new Uint8ClampedArray(
+						area.canvas.data.buffer,
+						area.canvas.data.byteOffset,
+						area.canvas.data.length,
+					),
+					area.canvas.width,
+					area.canvas.height,
 				),
-				area.canvas.width,
-				area.canvas.height,
-			),
-			0,
-			0,
-		);
+				0,
+				0,
+			);
+	};
+	updateFloor();
 	const ctx = canvas.getContext("2d");
 	const stage = document.getElementById("stage");
 	const sizeCanvas = () => {
@@ -504,48 +649,62 @@ async function boot(filesystem, label) {
 			name: "FIGHTER",
 			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
 		}),
-		eng.createPartyMember({
-			classId: 1,
-			level: 7,
-			animId: 0x6001,
-			name: "MAGE",
-			abilities: { int: 17, dex: 15, con: 12 },
-		}),
-		eng.createPartyMember({
-			classId: 3,
-			level: 7,
-			animId: 0x6003,
-			name: "CLERIC",
-			abilities: { wis: 17, str: 14, con: 14 },
-		}),
+		...(debugMode
+			? [
+					eng.createPartyMember({
+						classId: 1,
+						level: 7,
+						animId: 0x6001,
+						name: "MAGE",
+						abilities: { int: 17, dex: 15, con: 12 },
+					}),
+					eng.createPartyMember({
+						classId: 3,
+						level: 7,
+						animId: 0x6003,
+						name: "CLERIC",
+						abilities: { wis: 17, str: 14, con: 14 },
+					}),
+				]
+			: []),
 	];
 	party.forEach((pc, i) => {
-		pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
-		map.addActor(pc, true);
 		eng.game.joinParty(pc); // the game.pcs roster + InParty slot (Game.cpp:1699)
+		if (debugMode) pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
+		else eng.game.initActorPos(pc); // Game.cpp:393–431, temporary Player1 until character generation.
+		map.addActor(pc, true);
 	});
+	centerOn(party[0].Pos);
 
-	// Interactive area objects (doors/containers/info-points): hover highlight + click.
-	// Doors start closed and toggle on click (open/close polygon swap); the tile-art
-	// open/close repaint (specs/doors.md §14) is a later render step.
-	const doorOpen = new Map();
+	// Interactive area objects project the engine's door and container state.
 	const interactives = [];
-	(area.entities.doors ?? []).forEach((d, i) => {
-		doorOpen.set(i, false);
-		interactives.push({ kind: "door", idx: i, d, name: d.shortName || d.longName || `Door${i}` });
-	});
-	for (const c of area.entities.containers ?? []) {
-		const items = (area.entities.items ?? [])
-			.slice(c.itemIndex, c.itemIndex + c.itemCount)
-			.map((it) => ({ ...it }));
-		interactives.push({ kind: "container", e: c, name: c.name || "Container", items });
-	}
-	for (const p of area.entities.infoPoints ?? []) {
-		interactives.push({ kind: "info", e: p, name: p.name || "Info point" });
-	}
+	const rebuildInteractives = () => {
+		interactives.length = 0;
+		(area.entities.doors ?? []).forEach((d, i) => {
+			const door = map.tileMap.getDoors()[i];
+			if (door)
+				interactives.push({
+					kind: "door",
+					idx: i,
+					d,
+					door,
+					name: d.shortName || d.longName || `Door${i}`,
+				});
+		});
+		for (const [i, c] of (area.entities.containers ?? []).entries()) {
+			const container = map.tileMap.getContainers()[i];
+			if (container)
+				interactives.push({ kind: "container", e: c, container, name: c.name || "Container" });
+		}
+		for (const p of area.entities.infoPoints ?? []) {
+			const info = map.tileMap.getInfoPoint(p.name.replace(/\s/g, ""));
+			if (info) interactives.push({ kind: "info", e: p, info, name: p.name || "Info point" });
+		}
+	};
+	rebuildInteractives();
 	const shapeOf = (o) => {
 		if (o.kind === "door") {
-			const open = doorOpen.get(o.idx);
+			const open = o.door.isOpen();
 			return {
 				poly: open ? o.d.openPolygon : o.d.closedPolygon,
 				bbox: open ? o.d.openedBBox : o.d.closedBBox,
@@ -566,57 +725,52 @@ async function boot(filesystem, label) {
 	};
 	const objectAt = (x, y) =>
 		interactives.find((o) => {
+			if (o.kind === "door" && !o.door.visible()) return false;
+			if (
+				o.kind === "info" &&
+				(o.info.Type === ScriptableType.ST_PROXIMITY ||
+					o.info.Flags & (INFO_DOOR | TRAP.DEACTIVATED))
+			)
+				return false;
 			const { poly, bbox } = shapeOf(o);
 			if (poly && poly.length >= 3) return pointInPoly(x, y, poly);
 			return bbox && x >= bbox.x && x <= bbox.x + bbox.w && y >= bbox.y && y <= bbox.y + bbox.h;
 		}) ?? null;
 	let hoveredObj = null;
+	const highlightEl = document.getElementById("highlight");
 
 	// Door tile-art (specs/doors.md §14): the floor bakes one state; blit the door's
 	// secondary cells over it iff `isOpen !== art.closed`. Pre-render each door's cells.
-	const doorArtByName = new Map((area.doorArt ?? []).map((d) => [d.name, d]));
-	for (const o of interactives) {
-		if (o.kind !== "door") continue;
-		const art = doorArtByName.get((o.d.shortName ?? "").toUpperCase());
-		o.art = art;
-		const cells = (art?.cells ?? []).filter((c) => c.secondary);
-		if (!cells.length) continue;
-		const minX = Math.min(...cells.map((c) => c.x));
-		const minY = Math.min(...cells.map((c) => c.y));
-		const maxX = Math.max(...cells.map((c) => c.x));
-		const maxY = Math.max(...cells.map((c) => c.y));
-		const cv = document.createElement("canvas");
-		cv.width = (maxX - minX + 1) * 64;
-		cv.height = (maxY - minY + 1) * 64;
-		const cctx = cv.getContext("2d");
-		for (const c of cells) {
-			const rgba = new Uint8ClampedArray(
-				c.secondary.buffer,
-				c.secondary.byteOffset,
-				c.secondary.length,
-			);
-			cctx.putImageData(new ImageData(rgba, 64, 64), (c.x - minX) * 64, (c.y - minY) * 64);
-		}
-		o.artCanvas = cv;
-		o.artX = minX * 64;
-		o.artY = minY * 64;
-	}
-
-	// Door searchmap collision (Door.cpp ImpedeBlocks): closed doors stamp DOOR_IMPASSABLE
-	// on their impeded cells; opening clears them so the party can pathfind through.
-	const NOTDOOR = ~(PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE);
-	const repaintDoor = (o) => {
-		const tp = map.tileProps;
-		if (!tp) return;
-		for (const pts of [o.d.closedImpeded, o.d.openImpeded]) {
-			for (const p of pts ?? []) tp.paintSearchMap(p, tp.querySearchMap(p) & NOTDOOR);
-		}
-		const active = doorOpen.get(o.idx) ? o.d.openImpeded : o.d.closedImpeded;
-		for (const p of active ?? []) {
-			tp.paintSearchMap(p, (tp.querySearchMap(p) & NOTDOOR) | PATH_MAP_FLAGS.DOOR_IMPASSABLE);
+	const prepareDoorArt = () => {
+		const doorArtByName = new Map((area.doorArt ?? []).map((d) => [d.name, d]));
+		for (const o of interactives) {
+			if (o.kind !== "door") continue;
+			const art = doorArtByName.get((o.d.shortName ?? "").toUpperCase());
+			o.art = art;
+			const cells = (art?.cells ?? []).filter((c) => c.secondary);
+			if (!cells.length) continue;
+			const minX = Math.min(...cells.map((c) => c.x));
+			const minY = Math.min(...cells.map((c) => c.y));
+			const maxX = Math.max(...cells.map((c) => c.x));
+			const maxY = Math.max(...cells.map((c) => c.y));
+			const cv = document.createElement("canvas");
+			cv.width = (maxX - minX + 1) * 64;
+			cv.height = (maxY - minY + 1) * 64;
+			const cctx = cv.getContext("2d");
+			for (const c of cells) {
+				const rgba = new Uint8ClampedArray(
+					c.secondary.buffer,
+					c.secondary.byteOffset,
+					c.secondary.length,
+				);
+				cctx.putImageData(new ImageData(rgba, 64, 64), (c.x - minX) * 64, (c.y - minY) * 64);
+			}
+			o.artCanvas = cv;
+			o.artX = minX * 64;
+			o.artY = minY * 64;
 		}
 	};
-	for (const o of interactives) if (o.kind === "door") repaintDoor(o);
+	prepareDoorArt();
 
 	// Container loot panel (DOM chrome above the canvas): click a container to view/take items.
 	const lootEl = document.getElementById("loot");
@@ -640,39 +794,26 @@ async function boot(filesystem, label) {
 		});
 	};
 	const openLoot = (o) => {
+		o.items = pileItems(o.container);
 		lootOpen = o;
 		renderLoot(o);
 		lootEl.style.display = "block";
 	};
 	const takeItem = async (o, idx) => {
-		if (o.kind === "pile") return takePileItem(o, idx);
-		const it = o.items[idx];
-		if (!it) return;
-		await eng.cache.prefetchItem(it.resref);
-		const item = eng.gameData.getItem(it.resref, true);
-		const target = [...selected][0] ?? party[0];
-		if (item && target?.inventory) {
-			// inventory treats items as instances: resref + charges drive weight/stacking.
-			item.ItemResRef = it.resref;
-			item.Usages = it.usages ?? [0, 0, 0];
-			target.inventory.addItem(item);
-		}
-		o.items.splice(idx, 1);
-		if (lootOpen === o) renderLoot(o);
-		setStatus(`${target?.scriptName ?? "party"} took ${it.resref}`);
+		return takePileItem(o, idx);
 	};
 	document.getElementById("loot-close").addEventListener("click", () => {
 		lootEl.style.display = "none";
 		lootOpen = null;
 	});
 	document.getElementById("loot-takeall").addEventListener("click", async () => {
-		if (lootOpen) while (lootOpen.items.length) await takeItem(lootOpen, 0);
+		if (lootOpen) while (lootOpen.items.length && (await takeItem(lootOpen, 0))) {}
 	});
 
 	// Ground piles (Map.GetPile): dying creatures drop loot into heap containers
 	// created at runtime. Register each new pile as a clickable interactive and
 	// loot it through the engine Container inventory (real CREItem instances).
-	const pileSeen = new WeakSet();
+	let pileSeen = new WeakSet(interactives.filter((o) => o.container).map((o) => o.container));
 	const pileItems = (c) =>
 		c.inventory.Slots.map((it, slot) =>
 			it ? { resref: it.ItemResRef, usages: it.Usages, slot } : null,
@@ -702,44 +843,35 @@ async function boot(filesystem, label) {
 	};
 	const takePileItem = (o, idx) => {
 		const entry = o.items[idx];
-		if (!entry) return;
+		if (!entry) return false;
 		const item = o.container.inventory.removeItem(entry.slot, 0); // whole stack
-		const target = [...selected][0] ?? party[0];
-		if (item && target?.inventory) target.inventory.addItem(item);
+		const target = [...selected].find((a) => eng.game.pcs.includes(a)) ?? party[0];
+		const result = item && target?.inventory?.addSlotItem(item, SLOT_ONLYINVENTORY);
+		if (item && result !== ASI.SUCCESS) o.container.addItem(item);
 		o.items = pileItems(o.container);
 		if (lootOpen === o) renderLoot(o);
-		setStatus(`${target?.scriptName ?? "party"} took ${entry.resref}`);
+		setStatus(
+			result === ASI.SUCCESS
+				? `${target?.scriptName ?? "party"} took ${entry.resref}`
+				: "Inventory full",
+		);
+		return result === ASI.SUCCESS;
 	};
 
 	const sprites = await prefetchActorFrames(eng, map);
 
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
 	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
-	// "party members" (Map.updateScripts requires one) and click-floor walks the whole group.
-	const selected = new Set();
+	// Game.cpp:575–640 owns selection; InParty is the stable one-based party slot.
+	const selected = eng.game.selected;
 	const setSelection = (actors) => {
-		for (const a of selected) {
-			a.InParty = false;
-			a.Selected = false;
-		}
-		selected.clear();
-		for (const a of actors) {
-			a.InParty = true;
-			a.Selected = true;
-			selected.add(a);
-		}
+		eng.game.selectActor(null, false);
+		for (const a of actors) if (eng.game.pcs.includes(a)) eng.game.selectActor(a, true);
 		refreshSpellbar();
 	};
 	const toggleSelection = (actor) => {
-		if (selected.has(actor)) {
-			selected.delete(actor);
-			actor.InParty = false;
-			actor.Selected = false;
-		} else {
-			selected.add(actor);
-			actor.InParty = true;
-			actor.Selected = true;
-		}
+		if (!eng.game.pcs.includes(actor)) return;
+		eng.game.selectActor(actor, !selected.includes(actor));
 		refreshSpellbar();
 	};
 	const actorAt = (x, y) => {
@@ -787,14 +919,17 @@ async function boot(filesystem, label) {
 		ctx.setTransform(view.zoom, 0, 0, view.zoom, -view.x * view.zoom, -view.y * view.zoom);
 		// Door tile-art: blit the alternate-state cells over the baked floor (isOpen !== closed).
 		for (const o of interactives) {
-			if (o.kind === "door" && o.artCanvas && doorOpen.get(o.idx) !== o.art.closed) {
+			if (o.kind === "door" && o.artCanvas && Boolean(o.door.isOpen()) !== Boolean(o.art.closed)) {
 				ctx.drawImage(o.artCanvas, o.artX, o.artY);
 			}
 		}
-		// Door outlines (subtle) + hovered-object highlight (GemRB reveals these on hover).
+		// Interactive outlines: doors always (subtle); the "Highlight objects"
+		// checkbox (default on) reveals every container/info-point/pile too; the
+		// hovered object is emphasized (GemRB reveals these on hover).
+		const highlightAll = highlightEl?.checked;
 		for (const o of interactives) {
 			const hovered = o === hoveredObj;
-			if (o.kind !== "door" && !hovered) continue;
+			if (o.kind !== "door" && !hovered && !highlightAll) continue;
 			const { poly, bbox } = shapeOf(o);
 			ctx.strokeStyle = hovered ? "rgba(255,208,64,0.95)" : "rgba(96,160,255,0.30)";
 			ctx.lineWidth = (hovered ? 2 : 1) / view.zoom;
@@ -868,7 +1003,7 @@ async function boot(filesystem, label) {
 		}
 		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
 		// draws after it. Skipped when the masks are absent (e.g. library mode).
-		if (map.exploredBitmap && map.visibleBitmap) {
+		if (map.exploredBitmap && map.visibleBitmap && !params.get("nofog")) {
 			const vp = {
 				origin: { x: view.x, y: view.y },
 				maximum: () => ({ x: view.x + sw, y: view.y + sh }),
@@ -899,7 +1034,7 @@ async function boot(filesystem, label) {
 		// Minimal HP feedback: a bar over selected or recently-hit actors (the real
 		// GUI draws portrait HP; this is the interim mechanics harness).
 		for (const a of map.actors) {
-			if (!a.Pos || (!selected.has(a) && !a.LastDamage)) continue;
+			if (!a.Pos || (!selected.includes(a) && !a.LastDamage)) continue;
 			const hp = a.getStat(IE.IE_HITPOINTS);
 			const max = a.getStat(IE.IE_MAXHITPOINTS) || 1;
 			const w = 30;
@@ -924,11 +1059,11 @@ async function boot(filesystem, label) {
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk · wheel zoom / right-drag pan`,
+		`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
-	window.__grbObjects = { interactives, doorOpen, shapeOf }; // debug handle
+	window.__grbObjects = { interactives, shapeOf }; // debug handle
 
 	const toWorld = (ev) => {
 		const rect = canvas.getBoundingClientRect();
@@ -938,6 +1073,9 @@ async function boot(filesystem, label) {
 	};
 
 	canvas.addEventListener("click", (ev) => {
+		// GameControl.cpp:2695–2706 suppresses gameplay orders during cutscenes;
+		// dialog choices are handled by the separate dialog panel.
+		if (eng.gameControl.inCutscene() || eng.gameControl.inDialog()) return;
 		if (suppressClick) {
 			suppressClick = false;
 			return;
@@ -947,15 +1085,34 @@ async function boot(filesystem, label) {
 		const obj = objectAt(x, y);
 		if (obj) {
 			if (obj.kind === "door") {
-				doorOpen.set(obj.idx, !doorOpen.get(obj.idx));
-				repaintDoor(obj);
-				setStatus(`${obj.name}: ${doorOpen.get(obj.idx) ? "opened" : "closed"}`);
+				// GameControl.cpp:2036–2064: queue the engine's ToggleDoor action;
+				// it walks into range, checks keys/locks and updates the searchmap.
+				const pc = selected.find((a) => eng.game.pcs.includes(a));
+				const action = eng.textCompiler?.generateAction("NIDSpecial9()");
+				if (pc && action) {
+					obj.door.addTrigger(new TriggerEntry(TRIGGER.clicked, pc.getGlobalID()));
+					action.int0Parameter = obj.door.getGlobalID();
+					pc.commandActor(action);
+					setStatus(`Using ${obj.name}`);
+				}
 			} else if (obj.kind === "container") {
 				openLoot(obj);
 			} else if (obj.kind === "pile") {
 				openPile(obj);
 			} else {
-				setStatus(`${obj.name}${obj.e.destination ? ` → ${obj.e.destination}` : ""} — info point`);
+				const pc = selected.find((a) => eng.game.pcs.includes(a));
+				if (obj.info.Type === ScriptableType.ST_TRIGGER && pc) {
+					eng.clickInfoPoint(obj.info, pc);
+					setStatus(`Used ${obj.name}`);
+				} else if (obj.info.Type === ScriptableType.ST_TRAVEL) {
+					// GameControl::PerformSelectedAction (GameControl.cpp:2378–2392):
+					// clicking an exit flags UseExit on each selected actor, then walks
+					// them to it; Map::UseExit fires the travel once they enter the region.
+					const travelers = [...selected].filter((a) => eng.game.pcs.includes(a));
+					for (const pc of travelers) pc.useExit(obj.info.getGlobalID());
+					moveSelected({ x, y });
+					setStatus(`Travel to ${obj.info.Destination}`);
+				}
 			}
 			return;
 		}
@@ -991,7 +1148,10 @@ async function boot(filesystem, label) {
 					if (action) pc.commandActor(action);
 				}
 				logLine(`Attack: ${nearest.getName?.() || nearest.creResRef}`);
-			} else if (!hostile && !ev.shiftKey && (nearest.getDialog() || nearest.InParty)) {
+			} else if (eng.game.pcs.includes(nearest)) {
+				if (ev.shiftKey) toggleSelection(nearest);
+				else setSelection([nearest]);
+			} else if (!hostile && !ev.shiftKey && nearest.getDialog()) {
 				// Interim talk input (BG2 uses the talk button + target mode,
 				// GameControl::TryToTalk): clicking a friendly/neutral creature or a
 				// party member starts its dialog (NIDSpecial1 / PLAYER1).
@@ -999,20 +1159,32 @@ async function boot(filesystem, label) {
 				if (speaker) eng.tryToTalk(speaker, nearest);
 			} else if (ev.shiftKey) toggleSelection(nearest);
 			else setSelection([nearest]);
-		} else if (selected.size) {
+		} else if (selected.length) {
 			moveSelected({ x, y });
 		}
 	});
 
-	// Hover: highlight the interactive under the cursor and show a pointer.
+	// Hover: highlight the interactive under the cursor and pick a context cursor —
+	// pointer for objects/talk, crosshair for hostiles and spell/item targeting.
 	canvas.addEventListener("mousemove", (ev) => {
 		if (panning || leftDown) return;
 		const { x, y } = toWorld(ev);
 		const obj = objectAt(x, y);
-		if (obj !== hoveredObj) {
-			hoveredObj = obj;
-			canvas.style.cursor = obj ? "pointer" : "default";
+		hoveredObj = obj;
+		let cursor = "default";
+		if (pendingSpell || pendingItem) {
+			cursor = "crosshair"; // targeting mode
+		} else if (obj) {
+			cursor = "pointer"; // door / container / info point / pile
+		} else {
+			const a = actorAt(x, y);
+			if (a && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
+				if (a.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF)
+					cursor = "crosshair"; // fight
+				else if (a.getDialog?.() || a.InParty) cursor = "pointer"; // talk / select
+			}
 		}
+		canvas.style.cursor = cursor;
 	});
 
 	// Wheel zoom centered on the cursor (keep the world point under the pointer fixed).
@@ -1037,7 +1209,8 @@ async function boot(filesystem, label) {
 	let leftDown = null;
 	canvas.addEventListener("mousedown", (ev) => {
 		if (ev.button === 2) panning = { x: ev.clientX, y: ev.clientY };
-		else if (ev.button === 0) leftDown = { x: ev.clientX, y: ev.clientY };
+		else if (ev.button === 0 && !eng.gameControl.inCutscene() && !eng.gameControl.inDialog())
+			leftDown = { x: ev.clientX, y: ev.clientY };
 	});
 	window.addEventListener("mousemove", (ev) => {
 		if (panning) {
@@ -1097,6 +1270,48 @@ async function boot(filesystem, label) {
 		clampView();
 	});
 
+	// Area swap: the engine's per-tick ChangeMap (GameControl.cpp:2726) already
+	// entered the destination map (Game.currentArea changed); the host projects it
+	// — new floor, interactives, door art, piles, sprites and camera. The floor was
+	// prepared by requestDestination before the engine could switch, so the swap is
+	// synchronous in the common path (composeAreaView only runs here as a fallback).
+	let swapping = false;
+	async function swapToArea(ref) {
+		swapping = true;
+		try {
+			setStatus(`entering ${ref}…`);
+			const newMap = eng.game.getCurrentArea();
+			const view = preparedViews.get(ref.toUpperCase()) ?? (await prepareArea(ref));
+			cleanupSprites(); // free the previous area's decoded frames
+			area = view;
+			areaName = ref.toUpperCase();
+			map = newMap;
+			updateFloor();
+			rebuildInteractives();
+			prepareDoorArt();
+			pileSeen = new WeakSet(interactives.filter((o) => o.container).map((o) => o.container));
+			lootEl.style.display = "none";
+			lootOpen = null;
+			hoveredObj = null;
+			await Promise.all(
+				map.actors.flatMap((a) =>
+					[a.creLongStrRef, a.creShortStrRef]
+						.filter((s) => typeof s === "number" && s >= 0)
+						.map((s) => eng.prefetchString(s).catch(() => "")),
+				),
+			);
+			await prefetchActorFrames(eng, map);
+			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];
+			if (pc?.Pos) centerOn(pc.Pos);
+			areasEl.value = areaName;
+			setStatus(
+				`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
+			);
+		} finally {
+			swapping = false;
+		}
+	}
+
 	// Tick + render loop: game logic at 15 Hz (GemRB default), viewport redraw every frame.
 	let last = 0;
 	let acc = 0;
@@ -1108,6 +1323,12 @@ async function boot(filesystem, label) {
 		last = t;
 		while (acc >= TICK_MS) {
 			acc -= TICK_MS;
+			// Interface::GameLoop (Interface.cpp:1903–1906): ChangeMap runs before
+			// UpdateScripts while something is selected — it enters the area a
+			// traveling party member already moved to (Map::MoveToNewArea), and
+			// centers the viewport on them.
+			if (eng.game.selected.length)
+				eng.gameControl.changeMap(eng.game.getFirstSelectedPC(true), false);
 			// Game.updateScripts bumps Ticks (Scriptable.update), drains pathfinder results,
 			// runs map scripts + actor movement (DoStep), then syncs the pathfinder.
 			eng.game.updateScripts();
@@ -1169,6 +1390,9 @@ async function boot(filesystem, label) {
 				projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
 			}
 		}
+		// ChangeMap switched the engine's current area → project the new map.
+		if (!swapping && eng.game.currentArea && eng.game.currentArea.toUpperCase() !== areaName)
+			swapToArea(eng.game.currentArea);
 		drawWorld();
 	}
 	requestAnimationFrame(frame);

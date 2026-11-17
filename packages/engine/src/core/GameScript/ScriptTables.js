@@ -50,6 +50,27 @@ function findLink(symbol, links) {
 	return links.find(([link]) => link === name) ?? links.find(([link]) => link.startsWith(name));
 }
 
+// GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
+// share a C++ function pointer. Preserve that identity when binding IDS rows;
+// wrapper functions otherwise report false collisions for ordinary synonyms.
+const actionAliases = new Map([
+	["useitemslot", "useitem"],
+	["useitempointslot", "useitempoint"],
+	["setdialog", "setdialogue"],
+	["setleavepartydialoguefile", "setleavepartydialogfile"],
+	["escapeareamove", "escapearea"],
+	["createcreatureobjectcopyeffect", "createcreatureobjectcopy"],
+	["playdeadinterruptable", "playdeadinterruptible"],
+]);
+
+function canonicalActionLinks(links) {
+	return links.map(([name, handler, flags]) => {
+		const canonical = actionAliases.get(name);
+		const target = canonical && links.find(([candidate]) => candidate === canonical);
+		return [name, target?.[1] ?? handler, flags];
+	});
+}
+
 function createOpcodeTable(kind, limit, symbols, links, log) {
 	const handlers = [];
 	const flags = [];
@@ -229,7 +250,7 @@ export function initializeIEScript({
 		"action",
 		MAX_ACTIONS,
 		actionSymbols,
-		[
+		canonicalActionLinks([
 			...actionLinks,
 			...actionLinksBatch,
 			...variableActionLinks,
@@ -237,7 +258,7 @@ export function initializeIEScript({
 			...journalActionLinks,
 			...travelActionLinks,
 			...(links.actions ?? []),
-		],
+		]),
 		log,
 	);
 	applyOverrides(actions, gemact, log);

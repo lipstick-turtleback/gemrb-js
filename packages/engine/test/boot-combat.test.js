@@ -175,6 +175,8 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	pc.commandActor(action);
 	const strings = [];
 	eng.onDisplayString = (text) => strings.push(text);
+	const diagnostics = [];
+	eng.onDebugEvent = (event) => diagnostics.push(event);
 
 	let sawProjectile = false;
 	let sawDamage = false;
@@ -188,6 +190,16 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	assert.ok(sawProjectile, "an attack projectile flew (UseItem → UpdateActorState → Map)");
 	assert.ok(sawDamage, "the payload applied fx_damage (Actor.damage wrote LastDamage)");
 	assert.ok(foe.getStat(IE.IE_HITPOINTS) < hp0, "the mephit lost HP");
+	assert.ok(
+		diagnostics.some(
+			(event) => event.type === "attack-roll" && event.attacker === pc && event.target === foe,
+		),
+	);
+	assert.ok(
+		diagnostics.some(
+			(event) => event.type === "damage" && event.target === foe && event.hp < event.previousHP,
+		),
+	);
 	assert.ok(
 		strings.some((s) => s.includes("=")),
 		"the to-hit roll log was displayed (FT_TOHIT feedback)",

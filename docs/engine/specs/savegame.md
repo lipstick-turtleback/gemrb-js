@@ -256,3 +256,15 @@ effects the port carries the otherwise unsaved onset duration in
 Parameter6. Original actor effect caster IDs, active movement and
 action queues, projectiles, explored fog and store changes remain
 outside the saved model. GAM clock precision is whole seconds.
+
+### Active engine: fresh campaign template
+
+`GAMImporter.cpp:76–225` loads the header, NPC roster, globals and journal;
+`GetActor` (`:459–503`) resolves an embedded CRE or external CRE, restores
+position, area, facing and talk count, and marks the actor persistent. The
+active engine's `loadCampaignTemplate` performs this slice before an area is
+loaded. `Game::GetMap` then places persistent actors on their authored map
+(`Game.cpp:828–844`). A headless demo-disc test checks the three AR0602 NPCs
+and repeat placement. The fresh-template loader rejects a GAM containing a
+party: saved-party PCStats, quick slots, initial `var.var` defaults, item
+expiry and full save restoration are not yet implemented in this path.

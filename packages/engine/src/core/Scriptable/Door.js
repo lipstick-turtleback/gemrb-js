@@ -18,7 +18,7 @@ import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
 import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { Highlightable } from "./Highlightable.js";
-import { TRIGGER, TriggerEntry } from "./Scriptable.js";
+import { INFO_DOOR, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 // Door.h:18–31.
 export const DOOR_OPEN = 1;
@@ -85,13 +85,38 @@ export class Door extends Highlightable {
 
 	/** SetDoorOpen (Door.cpp) — the blocking-actor push is a host seam. */
 	setDoorOpen(open, playsound = false, openerID = 0, addTrigger = true) {
+		const wasOpen = Boolean(this.isOpen());
+		// Door.cpp:241–266: trapped and harmless doors send different triggers;
+		// the zero opener used during import is still a valid trigger argument.
+		if (addTrigger) {
+			const trigger = open
+				? this.Trapped
+					? TRIGGER.opened
+					: TRIGGER.harmlessopened
+				: this.Trapped
+					? TRIGGER.closed
+					: TRIGGER.harmlessclosed;
+			this.addTrigger(new TriggerEntry(trigger, openerID));
+		}
 		if (open) this.Flags |= DOOR_OPEN;
 		else this.Flags &= ~DOOR_OPEN;
+		if (
+			open &&
+			this.Ticks > 0 &&
+			!this.svc().hasFeature(GFFlags.REVERSE_DOOR) &&
+			!this.svc().hasFeature(GFFlags.RULES_3ED)
+		)
+			this.setDoorLocked(false, playsound);
 		this.toggleTiles(open ? 1 : 0, playsound);
-		if (addTrigger && openerID) {
-			this.addTrigger(new TriggerEntry(open ? TRIGGER.opened : TRIGGER.closed, openerID));
-		}
 		this.updateDoor();
+		if (wasOpen !== Boolean(this.isOpen()))
+			this.services.onDebugEvent?.({
+				type: "door",
+				door: this,
+				open: Boolean(this.isOpen()),
+				locked: this.isLocked(),
+				openerID,
+			});
 	}
 
 	/** SetDoorLocked (Door.cpp). */
@@ -107,6 +132,7 @@ export class Door extends Highlightable {
 			this.Flags &= ~DOOR_LOCKED;
 			if (playsound && this.UnLockSound) this.services.playSound?.(this.UnLockSound);
 		}
+		this.services.onDebugEvent?.({ type: "door-lock", door: this, locked: this.isLocked() });
 	}
 
 	/** CanDetectTrap / TrapResets (Door.cpp / Door.h). */
@@ -197,6 +223,29 @@ export class Door extends Highlightable {
 	}
 
 	updateDoor() {
+		// Door.cpp:65–99: clear the other state's impeded cells, then stamp the
+		// current state's cells, preserving terrain and actor bits.
+		const open = Boolean(this.isOpen());
+		const outline = this.doorTrigger?.statePolygon?.(open);
+		if (outline?.BBox) {
+			this.Pos = new Point(
+				outline.BBox.x + Math.trunc(outline.BBox.w / 2),
+				outline.BBox.y + Math.trunc(outline.BBox.h / 2),
+			);
+		}
+		const props = this.getCurrentArea()?.tileProps;
+		if (props) {
+			const mask = PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE;
+			const flags =
+				PATH_MAP_FLAGS.DOOR_IMPASSABLE |
+				(this.Flags & DOOR_TRANSPARENT ? 0 : PATH_MAP_FLAGS.DOOR_OPAQUE);
+			for (const p of open ? this.closed_ib : this.open_ib)
+				props.paintSearchMap(p, props.querySearchMap(p) & ~mask);
+			for (const p of open ? this.open_ib : this.closed_ib)
+				props.paintSearchMap(p, (props.querySearchMap(p) & ~mask) | flags);
+		}
+		const info = this.LinkedInfo && this.getCurrentArea()?.tileMap?.getInfoPoint(this.LinkedInfo);
+		if (info) info.Flags = open ? info.Flags & ~INFO_DOOR : info.Flags | INFO_DOOR;
 		this.services.updateDoor?.(this);
 	}
 

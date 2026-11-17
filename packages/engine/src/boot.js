@@ -17,8 +17,10 @@ import {
 	parse2da,
 	parseAre,
 	parseAreEntities,
+	parseBcs,
 	parseCre,
 	parseEff,
+	parseGam,
 	parseIds,
 	parseItm,
 	parseSpl,
@@ -36,8 +38,13 @@ import {
 	STAT_CON_HP_NORMAL,
 	STAT_CON_HP_WARRIOR,
 } from "./core/CharGen.js";
-import { bg2TimeStruct, TimeStruct, withinPersonalRange } from "./core/Core.js";
-import { DF_IN_DIALOG, DF_OPENCONTINUEWINDOW, DF_OPENENDWINDOW } from "./core/DialogFlags.js";
+import { bg2TimeStruct, ScriptableType, TimeStruct, withinPersonalRange } from "./core/Core.js";
+import {
+	DF_FREEZE_SCRIPTS,
+	DF_IN_DIALOG,
+	DF_OPENCONTINUEWINDOW,
+	DF_OPENENDWINDOW,
+} from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
@@ -61,7 +68,7 @@ import {
 import { RAND, roll } from "./core/RNG.js";
 import { Actor } from "./core/Scriptable/Actor.js";
 import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
-import { TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
@@ -73,11 +80,48 @@ import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { importCreature } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
+import { importCampaignTemplate } from "./plugins/GAMImporter/GAMImporter.js";
 import { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { importSpell } from "./plugins/SPLImporter/SPLImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
+const resref = (name) =>
+	String(name ?? "")
+		.slice(0, 8)
+		.toLowerCase();
+
+/** Async TLK access with sync cache reads; each uncached lookup closes its file. */
+export function createTlkStringCache(filesystem) {
+	const strings = new Map();
+	const pending = new Map();
+	async function prefetchString(strref) {
+		if (strings.has(strref)) return strings.get(strref);
+		if (pending.has(strref)) return pending.get(strref);
+		const task = (async () => {
+			let file;
+			let text = "";
+			try {
+				file = await filesystem.open("dialog.tlk");
+				const tlk = await parseTlk(file);
+				text = (await tlk.getString(strref)) ?? "";
+			} catch {
+				// Missing or invalid TLK degrades to an empty string.
+			} finally {
+				await file?.close();
+			}
+			strings.set(strref, text);
+			return text;
+		})();
+		pending.set(strref, task);
+		try {
+			return await task;
+		} finally {
+			pending.delete(strref);
+		}
+	}
+	return { prefetchString, getString: (strref) => strings.get(strref) ?? "" };
+}
 
 /**
  * Prefetch + peek resource cache over a ResourceScheduler. `prefetch*` are async (the
@@ -163,8 +207,7 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		return entry;
 	}
 
-	async function prefetchCreature(ref) {
-		const parsed = await prefetchParsed(ref, "cre", objParser(parseCre));
+	async function prefetchCreatureDependencies(parsed) {
 		if (parsed) {
 			// the CRE's five script slots (CREImporter.cpp:1008–1012), its items
 			// (ReadInventory) and its dialog tree must be cached before
@@ -175,6 +218,12 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 				...(parsed.items ?? []).map((it) => prefetchParsed(it.resRef, "itm", objParser(parseItm))),
 			]);
 		}
+		return parsed;
+	}
+
+	async function prefetchCreature(ref) {
+		const parsed = await prefetchParsed(ref, "cre", objParser(parseCre));
+		await prefetchCreatureDependencies(parsed);
 		return parsed;
 	}
 
@@ -191,11 +240,63 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 				// stays sync; the area's own script runs from slot 7 (AREImporter.cpp:1507).
 				await Promise.all([
 					prefetchBcs(header.scriptName),
+					...(entities.containers ?? []).map((e) => prefetchBcs(e.script)),
+					...(entities.infoPoints ?? []).flatMap((e) => [
+						prefetchBcs(e.script),
+						prefetchDlg(e.dialog),
+					]),
+					...(entities.doors ?? []).flatMap((e) => [prefetchBcs(e.script), prefetchDlg(e.dialog)]),
+					...(entities.items ?? []).map((e) =>
+						prefetchParsed(e.resref, "itm", objParser(parseItm)),
+					),
 					...(entities.actors ?? []).flatMap((e) => [
 						e.creResRef ? prefetchCreature(e.creResRef) : null,
 						prefetchScriptList(Object.values(e.scripts ?? {})),
 						prefetchDlg(e.dialog),
 					]),
+				]);
+				// CacheScript and CreateCreatureCore are synchronous. Follow explicit
+				// BCS resource operands before the area starts (GameScript.cpp:1816–1849,
+				// Actions.cpp:757–760,851–855). Dynamic references remain a host seam.
+				const visited = new Set();
+				const prepareScript = async (scriptRef) => {
+					const scriptKey = upper(scriptRef);
+					if (!scriptKey || scriptKey === "NONE" || visited.has(scriptKey)) return;
+					visited.add(scriptKey);
+					const scriptBytes = await prefetchBcs(scriptKey);
+					if (!scriptBytes) return;
+					let blocks;
+					try {
+						({ blocks } = parseBcs({ name: scriptKey, bytes: scriptBytes }));
+					} catch (err) {
+						logger.warning(
+							"Boot",
+							"BCS {} dependency scan failed: {}",
+							scriptKey,
+							err?.message ?? err,
+						);
+						return;
+					}
+					const dependencies = [];
+					for (const block of blocks)
+						for (const response of block.responses)
+							for (const action of response.actions) {
+								const symbol = ids.get("ACTION")?.symbolOf(action.id)?.split("(")[0]?.toLowerCase();
+								if (!action.str0) continue;
+								if (symbol === "startcutscene" || symbol === "startcutsceneex")
+									dependencies.push(prepareScript(action.str0));
+								else if (
+									symbol?.startsWith("createcreature") &&
+									!symbol.includes("copy") &&
+									!symbol.includes("location")
+								)
+									dependencies.push(prefetchCreature(action.str0));
+							}
+					await Promise.all(dependencies);
+				};
+				await Promise.all([
+					prepareScript(header.scriptName),
+					...(entities.infoPoints ?? []).map((e) => prepareScript(e.script)),
 				]);
 				record = { name: key, header, entities };
 			}
@@ -271,6 +372,7 @@ export function createResourceCache(scheduler, { logger = mainLogger } = {}) {
 		prefetchEffect: (ref) => prefetchParsed(ref, "eff", (bytes, name) => parseEff(bytes, name)),
 		peekEffect: (ref) => parsed.get(`eff:${upper(ref)}`) ?? null,
 		prefetchCreature,
+		prefetchCreatureDependencies,
 		peekCreature: (ref) => parsed.get(`cre:${upper(ref)}`) ?? null,
 		prefetchIds,
 		peekIds: (ref) => ids.get(upper(ref)) ?? null,
@@ -333,6 +435,8 @@ export function createGameDataServices(cache, opts = {}) {
 export const BOOT_TABLES = [
 	"mastarea",
 	"startare",
+	"start",
+	"startpos",
 	"classes",
 	"clastext",
 	"clskills",
@@ -535,28 +639,30 @@ export async function bootEngine({
 	}
 
 	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
-	const tlkStrings = new Map();
-	let tlk = null;
-	async function prefetchString(strref) {
-		if (tlkStrings.has(strref)) return tlkStrings.get(strref);
-		if (!tlk) {
-			try {
-				tlk = await parseTlk(await filesystem.open("dialog.tlk"));
-			} catch {
-				tlk = false; // no TLK — strings stay empty (feedback degrades gracefully)
-			}
-		}
-		let text = "";
-		if (tlk) text = (await tlk.getString(strref).catch(() => "")) ?? "";
-		tlkStrings.set(strref, text);
-		return text;
-	}
-	const getString = (strref) => tlkStrings.get(strref) ?? "";
+	const { prefetchString, getString } = createTlkStringCache(filesystem);
 
 	// --- feedback seams (DisplayMessage) — the host subscribes via eng.onDisplayString ---
 	const feedback = { onString: null };
+	const diagnostics = { onEvent: null };
+	const emitDebugEvent = (event) => diagnostics.onEvent?.(event);
 	const emitString = (text, actor) => {
 		if (text) feedback.onString?.(text, actor);
+	};
+	let scriptTextQueue = Promise.resolve();
+	// Actions.cpp:1656–1671/1750–1788 pass (target, strref, flags), not
+	// (text, actor). Resolve TLK asynchronously in dispatch order for the
+	// temporary host log. Overhead-text state and flag-specific presentation
+	// remain the DisplayMessage integration milestone.
+	const displayScriptString = (target, strref) => {
+		if (typeof target === "number" && strref === undefined) {
+			emitString(`Experience: ${target}`, null);
+			return;
+		}
+		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
+		scriptTextQueue = scriptTextQueue.then(async () => {
+			const text = await prefetchString(strref);
+			emitString(text || `#${strref}`, target);
+		});
 	};
 
 	// --- effect opcode registry (Globals::Init + EffectQueue.cpp:34–136) ---
@@ -732,6 +838,7 @@ export async function bootEngine({
 	// Actor services for the CRE importer: SetAnimationID needs createCharAnimations
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
 	const actorServices = {
+		onDebugEvent: emitDebugEvent,
 		hasFeature: hf,
 		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
 		gameData: null,
@@ -922,13 +1029,15 @@ export async function bootEngine({
 	);
 
 	// --- GameControl stub: the viewport/dialog state the engine consults. The host
-	// owns the camera (moveViewportTo is a no-op seam — the dialog centering is a
-	// render-fidelity step). The viewport defaults to "everything" (the interim host
+	// owns the camera: moveViewportTo is an assignable seam (default no-op) the host
+	// wires to its centerOn. The viewport defaults to "everything" (the interim host
 	// renders the whole visible area with no fog culling); the host may swap in its
 	// real camera region. Dialogue flags are real storage (DialogHandler drives them). ---
 	let dialogueFlags = 0;
 	let cutsceneMode = false;
 	let dialogHandler = null; // assigned after the script runtime exists
+	let centerOnActorFlag = false; // ScreenFlags::CenterOnActor (GameControl.h)
+	const unavailableAreas = new Set(); // changeMap cache-miss dedup (async deviation)
 	const gameControl = {
 		inDialog: () => Boolean(dialogueFlags & DF_IN_DIALOG),
 		getDialogueFlags: () => dialogueFlags,
@@ -958,9 +1067,58 @@ export async function bootEngine({
 		viewport: () => gcViewport,
 		moveViewportTo: () => true,
 		moveViewportUnlockedTo: () => true,
+		/** MoveBetweenAreasCore sets ScreenFlags::CenterOnActor (GSUtils.cpp:1413). */
+		requestCenterOnActor() {
+			centerOnActorFlag = true;
+		},
+		/**
+		 * ChangeMap (GameControl.cpp:2726–2764). Swap the displayed map to the
+		 * actor's area when it differs from Game.currentArea (or forced): end any
+		 * dialog, enter the destination through Game.getMap(change=true), then
+		 * center the viewport on the actor unless a cutscene owns it. Called once
+		 * per tick from the game loop (Interface.cpp:1903–1906) before UpdateScripts.
+		 * Async deviation: GemRB loads the destination synchronously inside GetMap;
+		 * here a cache miss returns null, so surface travel-unavailable once per
+		 * destination and retry next tick (the host prefetches on that event).
+		 */
+		changeMap(pc, forced = false) {
+			const g = gameRef.game;
+			if (!g) return;
+			if (forced || (pc && resref(pc.AreaName) !== resref(g.currentArea))) {
+				// SetDisabled(true)/ClearMouseState() — the host swaps its view
+				// synchronously once the area is prepared, so no disabled window.
+				dialogHandler?.endDialog();
+				// overMe = nullptr — the host clears its hover state on the swap.
+				let map;
+				if (pc) {
+					map = g.getMap(pc.AreaName, true);
+				} else {
+					const oldMaster = g.lastMasterArea;
+					map = g.getMap(g.currentArea, true);
+					g.lastMasterArea = oldMaster;
+				}
+				const area = pc ? pc.AreaName : g.currentArea;
+				if (!map) {
+					const key = upper(area);
+					if (!unavailableAreas.has(key)) {
+						unavailableAreas.add(key);
+						emitDebugEvent({ type: "travel-unavailable", area, actor: pc ?? null });
+					}
+					return;
+				}
+				unavailableAreas.delete(upper(area));
+				if (!cutsceneMode) centerOnActorFlag = true;
+				// SetDisabled(false)/window.Focus() — host seam.
+			}
+			if (pc && centerOnActorFlag) {
+				gameControl.moveViewportTo(pc.Pos, true);
+				centerOnActorFlag = false;
+			}
+		},
 	};
 	let gcViewport = new Region(0, 0, 0x7fff, 0x7fff);
 	actorServices.gameControl = gameControl;
+	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
 	// GetMap -> services.loadMap builds the engine Map from the pre-fetched ARE record.
 	const game = new Game({
@@ -968,6 +1126,10 @@ export async function bootEngine({
 		hasFeature: hf,
 		time: timeStruct,
 		gameControl,
+		// GSUtils.cpp:1413 — MoveBetweenAreasCore flags the viewport to center on
+		// the traveling party member; ChangeMap consumes it (GameControl.cpp:2758).
+		centerOnActor: () => gameControl.requestCenterOnActor(),
+		getFirstSelectedPC: (forced) => game.getFirstSelectedPC(forced),
 		loadMap: (name) =>
 			importArea(cache.peekArea(name), {
 				gameData,
@@ -979,6 +1141,7 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					onDebugEvent: emitDebugEvent,
 					scriptRuntime: script?.runtime ?? null,
 					// Map.cpp:424–646 UpdateScripts calls UpdateActorState per actor —
 					// this is where the attack projectile launches at swing frame 8.
@@ -1028,7 +1191,13 @@ export async function bootEngine({
 			runtimeOptions: {
 				getMilliseconds,
 				timeStruct,
-				displayString: (text, actor) => emitString(text, actor),
+				onDebugEvent: emitDebugEvent,
+				setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
+				inCutSceneMode: () => gameControl.inCutscene(),
+				setCutSceneRunner: (actor) => {
+					gameControl.cutSceneRunner = actor;
+				},
+				displayString: displayScriptString,
 				// CacheScript (GameScript.cpp:1816–1849): the BCS bytes were prefetched
 				// with the CRE/area; the parser reads them synchronously here.
 				readScriptStream: (name) => {
@@ -1043,6 +1212,14 @@ export async function bootEngine({
 	if (script) {
 		actorServices.scriptRuntime = script.runtime;
 		game.services.scriptRuntime = script.runtime;
+		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
+		// EvaluateAllBlocks; dispose releases CacheScript's reference.
+		script.runtime.startCutScene = (ref, sender, testConditions) => {
+			const scene = script.runtime.createScript(ref, sender, 0);
+			if (!scene.script) logger.error("Script", "Cutscene {} is not loaded", ref);
+			else scene.evaluateAllBlocks(Boolean(testConditions));
+			scene.dispose();
+		};
 	}
 
 	// --- dialog (DialogHandler + the Interface.cpp:1915–1955 GUI-behaviour pump) ---
@@ -1242,6 +1419,63 @@ export async function bootEngine({
 		return actor;
 	}
 
+	/** GameControl.cpp:2068–2135: execute a clicked ST_TRIGGER's script. */
+	function clickInfoPoint(info, actor) {
+		if (!script || !info || !actor || info.Type !== ScriptableType.ST_TRIGGER) return false;
+		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return false;
+		// GameControl.cpp:2094: show the region's authored text on click.
+		displayScriptString(info, info.StrRef);
+		if (
+			info.Scripts[0] &&
+			!(info.Flags & TRAP.DEACTIVATED) &&
+			!(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS)
+		) {
+			info.addTrigger(new TriggerEntry(TRIGGER.clicked, actor.getGlobalID()));
+			actor.objects.LastMarked = info.getGlobalID();
+			info.executeScript(1);
+			info.processActions(script.runtime);
+		}
+		if (info.getUsePoint()) {
+			const action = script.textCompiler.generateAction(
+				`TriggerWalkTo(${JSON.stringify(info.getScriptName())})`,
+			);
+			if (action) actor.commandActor(action);
+		}
+		emitDebugEvent({ type: "region-click", region: info, actor });
+		return true;
+	}
+
+	/** Load the unmodified campaign template before entering its first area. */
+	async function loadCampaignTemplate(ref = "BALDUR") {
+		const bytes = await scheduler.getBytes(ref, extToType("gam"));
+		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
+		const gam = parseGam({ name: `${ref}.gam`, bytes });
+		if (gam.party.length) throw new Error("A saved party requires save-game loading");
+		const actors = await Promise.all(
+			gam.npcs.map(async (record) => {
+				try {
+					const parsed = record.embeddedCre
+						? await cache.prefetchCreatureDependencies(
+								parseCre({ name: record.creResRef || "GAM creature", bytes: record.embeddedCre }),
+							)
+						: await cache.prefetchCreature(record.creResRef);
+					if (parsed) return importCreature(parsed, actorServices);
+					logger.warning("Boot", "Campaign creature {} not found", record.creResRef);
+				} catch (err) {
+					logger.warning(
+						"Boot",
+						"Campaign creature {} could not be loaded: {}",
+						record.creResRef,
+						err?.message ?? err,
+					);
+				}
+				return null;
+			}),
+		);
+		importCampaignTemplate(game, gam, actors);
+		return gam;
+	}
+
 	return {
 		scheduler,
 		key,
@@ -1249,6 +1483,8 @@ export async function bootEngine({
 		gameData,
 		game,
 		createPartyMember,
+		loadCampaignTemplate,
+		clickInfoPoint,
 		registry,
 		projectileServer,
 		scriptRuntime: script?.runtime ?? null,
@@ -1279,12 +1515,20 @@ export async function bootEngine({
 		time: timeStruct,
 		prefetchString,
 		getString,
+		flushScriptText: () => scriptTextQueue,
 		/** Host feedback subscription: (text, actor) => … (combat log / overhead). */
 		set onDisplayString(fn) {
 			feedback.onString = fn;
 		},
 		get onDisplayString() {
 			return feedback.onString;
+		},
+		/** Observational script and combat events; never called for idle ticks. */
+		set onDebugEvent(fn) {
+			diagnostics.onEvent = fn;
+		},
+		get onDebugEvent() {
+			return diagnostics.onEvent;
 		},
 		platform: { video, audio, input, time, ui },
 		config,

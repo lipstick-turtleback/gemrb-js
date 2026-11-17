@@ -285,3 +285,77 @@ The real-disc and Chromium tests run AR0602's original opening with
 CSJon and Imoen through the authored `NEWGAME.bcs` response, the rescue
 dialogue and the walk out of the cell.
 [Cutscene runner](bcs-interpreter.md#cutscene-runner)
+
+### Active engine region mounting
+
+The active ARE importer now adds decoded info points to the engine `TileMap`
+before applying door state (`AREImporter.cpp:615–699`, `Door.cpp:91–98`). The
+boot cache prefetches their BCS files and statically named creature/cutscene
+dependencies. `Map::UpdateScripts` checks proximity entries and ticks the
+region scripts (`Map.cpp:586–642`); the temporary host routes clicked trigger
+regions through the `GameControl::HandleActiveRegion` click/last-marked/script
+path (`GameControl.cpp:2068–2135`). The real AR0602 tests exercise `POOL1` on
+click, `ELROOM03` on entry, and the `Door0601`/`Tran0601` link. Travel regions
+are mounted and the browser now loads destinations and switches the view
+(§ "Area travel" below); failed destination lookup is reported once per
+destination.
+
+`Map::ClearTrap` clears the actor's trap latch when the indexed region or its
+polygon is absent, or when the actor leaves that polygon (`Map.cpp:3387–3397`).
+For a bbox-only region this means the latch clears on the next update; this is
+GemRB's behavior, even though the entry test accepts the bounding box.
+
+## Area travel — the click gate, the game-loop switch, and the async seam
+
+The first region (demo: AR0602 ↔ AR0601) travels through authored ST_TRAVEL
+regions. The law, now ported end to end:
+
+1. **Click gate — `UseExit`.** A travel region does **not** fire just because an
+   actor stands in it. `Map::UpdateScripts` only calls `Map::UseExit` when
+   `!actor->CannotPassEntrance(exitID)` (`Map.cpp:617–631`), which requires
+   `lastExit == exitID && IF_USEEXIT` (`Actor.cpp:10823–10838`). Those are set by
+   `Actor::UseExit(exitID)` (`Actor.cpp:10840–10859`), which the GUI calls when
+   the player **clicks** the exit: `GameControl::PerformSelectedAction` runs
+   `selected[i]->UseExit(exitID)` for each selected actor, then commands movement
+   to the click point (`GameControl.cpp:2378–2392`, `CommandSelectedMovement`
+   :2402+ uses `CreateMovement`, which preserves `IF_USEEXIT`). Only
+   `Actor::MovementCommand` clears it (`UseExit(0)`, `Actor.cpp:11547`). The host
+   mirrors this: clicking an ST_TRAVEL region calls `pc.useExit(id)` on each
+   selected PC and walks them to it (`apps/game/main.js`).
+2. **`Map::UseExit` → `MoveToNewArea`.** `InfoPoint::CheckTravel` picks the travel
+   mode (`InfoPoint.cpp`; `TRAVEL_PARTY` → `CT_WHOLE` when the party is near,
+   else `CT_GO_CLOSER`). `Map::MoveToNewArea` (`Map.cpp:258–354`) resolves the
+   destination map, computes the entrance landing (`resolveEntrance`, the
+   horizontal facing offset `Map.cpp:323–326`), and queues
+   `LeaveArea("<area>",[x.y],face)` on each eligible party member. The action
+   runs `MoveBetweenAreasCore` (`GSUtils.cpp:1382–1417`): remove from source,
+   `AddActor` to destination, mark the worldmap entry visited, set position /
+   stance / orientation, and flag `ScreenFlags::CenterOnActor`.
+3. **Game-loop switch — `ChangeMap`.** `Interface::GameLoop` calls
+   `gc->ChangeMap(GetFirstSelectedPC(true), false)` **before** `UpdateScripts`
+   whenever something is selected (`Interface.cpp:1903–1906`).
+   `GameControl::ChangeMap` (`GameControl.cpp:2726–2764`) sees
+   `pc->AreaName != game->CurrentArea`, ends any dialog, calls
+   `Game::GetMap(pc->AreaName, true)` (which enters the map and places
+   persistents), sets `CenterOnActor` unless a cutscene owns the viewport, then
+   `MoveViewportTo(pc->Pos)`. `GetFirstSelectedPC` (`Interface.cpp:3573–3594`)
+   returns the selected PC with the lowest `InParty` slot, falling back to
+   `FindPC(1)` when forced. The port places it on `Game` (no Interface class) and
+   ports `ChangeMap` onto the boot `gameControl` stub; the host tick loop runs it
+   before `game.updateScripts()` in the same order.
+4. **Async seam (documented deviation).** GemRB's `GetMap` loads the destination
+   synchronously. The browser cache may not hold it yet, so both
+   `Map::MoveToNewArea` and `gameControl.changeMap` emit a `travel-unavailable`
+   debug event **once per destination** and retry on the next tick. The host
+   prefetches on that event (`composeAreaView` floor + searchmap +
+   `cache.prefetchArea`), then the engine's retry succeeds and the host swaps its
+   projected view (floor, interactives, door art, piles, sprites, camera) when
+   `game.currentArea` changes. A failed load keeps the source intact
+   (`GSUtils.cpp:1389`), so the party never falls out of the world.
+
+Pinned headlessly on the demo disc (`boot-scripts.test.js` "first-region
+travel"): AR0602 → AR0601 lands at the authored `Exit0602` entrance, the cache
+miss is reported once, `ChangeMap` enters the destination and centers, same-area
+`ChangeMap` is a no-op, and the return trip lands at AR0602's `Exit0601`.
+`first-selected-pc.test.js` pins the slot/fallback law. The browser probe
+(`scripts/probe-boot-travel.mjs`) verifies the live view swap both ways.

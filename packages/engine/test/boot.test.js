@@ -11,18 +11,23 @@ import {
 	resolveActorBody,
 	STANCE,
 } from "../../../apps/game/sprites.js";
+import { buildTlk, memoryRandomAccess } from "../../core/test/helpers/fixtures.js";
 import {
 	BOOT_TABLES,
 	bootEngine,
 	createGameDataServices,
 	createResourceCache,
+	createTlkStringCache,
 } from "../src/boot.js";
+import { Game } from "../src/core/Game.js";
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
+import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
+import { importCampaignTemplate } from "../src/plugins/GAMImporter/GAMImporter.js";
 import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
@@ -39,6 +44,44 @@ function fakeScheduler(resources) {
 }
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
+
+test("TLK cache closes files, deduplicates concurrent reads, and retains resolved text", async () => {
+	const bytes = buildTlk({ strings: [{ text: "One" }, { text: "Two" }] });
+	let opened = 0;
+	let closed = 0;
+	const cache = createTlkStringCache({
+		async open() {
+			opened++;
+			return {
+				...memoryRandomAccess("dialog.tlk", bytes),
+				async close() {
+					closed++;
+				},
+			};
+		},
+	});
+	assert.deepEqual(
+		await Promise.all([cache.prefetchString(0), cache.prefetchString(0), cache.prefetchString(1)]),
+		["One", "One", "Two"],
+	);
+	assert.equal(opened, 2);
+	assert.equal(closed, 2);
+	assert.equal(cache.getString(0), "One");
+	assert.equal(await cache.prefetchString(0), "One");
+	assert.equal(opened, 2, "cached strings require no extra file handle");
+	const invalid = createTlkStringCache({
+		async open() {
+			return {
+				...memoryRandomAccess("dialog.tlk", new Uint8Array(18)),
+				async close() {
+					closed++;
+				},
+			};
+		},
+	});
+	assert.equal(await invalid.prefetchString(0), "");
+	assert.equal(closed, 3, "invalid TLK files are closed too");
+});
 
 test("resource cache: async prefetch then sync peek (table)", async () => {
 	const cache = createResourceCache(fakeScheduler({ MASTAREA: TWO_DA }), { logger: quiet });
@@ -183,6 +226,95 @@ test("importArea mounts a parsed ARE onto an AreaMap with placed actors", () => 
 	assert.equal(importArea(null), null);
 });
 
+test("area containers expose their original item instances to scripts and the host", () => {
+	const map = importArea(
+		{
+			name: "ARTEST",
+			header: {},
+			entities: {
+				containers: [
+					{
+						name: "Shelf 1",
+						pos: { x: 10, y: 20 },
+						type: 1,
+						bbox: { x: 1, y: 2, w: 3, h: 4 },
+						launchPos: { x: 5, y: 6 },
+						itemIndex: 1,
+						itemCount: 1,
+						flags: 1,
+						lockDifficulty: 12,
+					},
+				],
+				items: [
+					{ resref: "OTHER", expired: 0, usages: [0, 0, 0], flags: 0 },
+					{ resref: "TEST", expired: 2, usages: [3, 4, 5], flags: 1 },
+				],
+			},
+		},
+		{ tileMap: new TileMap() },
+	);
+	const shelf = map.tileMap.getContainer("Shelf1");
+	assert.equal(shelf.getCurrentArea(), map);
+	assert.equal(shelf.isLocked(), true);
+	assert.equal(shelf.LockDifficulty, 12);
+	assert.deepEqual(
+		shelf.inventory.Slots.map((item) => [item.ItemResRef, item.Expired, item.Usages]),
+		[["TEST", 2, [3, 4, 5]]],
+	);
+	assert.equal(shelf.inventory.removeItem(0, 0).ItemResRef, "TEST");
+	assert.equal(shelf.inventory.getSlotCount(), 0);
+});
+
+test("campaign template initializes game state and persistent NPCs once", () => {
+	const game = new Game();
+	const actor = new Actor();
+	const gam = {
+		party: [],
+		npcs: [
+			{
+				creResRef: "ALLY",
+				pos: { x: 12, y: 34 },
+				area: "ARTEST",
+				orientation: 18,
+				talkCount: 3,
+				modalState: 0,
+			},
+		],
+		gameTimeSeconds: 10,
+		whichFormation: 1,
+		formations: [1, 2, 3, 4, 5],
+		partyGold: 42,
+		npcAreaViewed: 0,
+		weatherBits: 4,
+		worldMapArea: "ARTEST",
+		currentLink: 2,
+		reputation: 100,
+		lastMasterArea: "ARTEST",
+		controlStatus: 0,
+		expansion: 3,
+		realTime: 12,
+		globals: new Map([["Chapter", 2]]),
+		journal: [{ strRef: 42, gameTime: 5, chapter: 1, section: 0, group: 0 }],
+	};
+	importCampaignTemplate(game, gam, [actor]);
+	assert.equal(game.gameTime, 150);
+	assert.equal(game.locals.get("CHAPTER"), 2);
+	assert.equal(game.partyGold, 42);
+	assert.equal(game.journal.entries[0].strRef, 42);
+	assert.equal(game.npcs[0], actor);
+	assert.equal(actor.persistent(), true);
+	assert.equal(actor.InParty, 0);
+	assert.equal(actor.AreaName, "ARTEST");
+	assert.deepEqual({ x: actor.Pos.x, y: actor.Pos.y }, { x: 12, y: 34 });
+	assert.equal(actor.Orientation, 2);
+	assert.equal(actor.TalkCount, 3);
+	assert.throws(() => importCampaignTemplate(game, gam, [actor]), /fresh game/);
+	assert.throws(
+		() => importCampaignTemplate(new Game(), { ...gam, party: [{}] }, []),
+		/saved party/,
+	);
+});
+
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
@@ -211,6 +343,37 @@ test("bootEngine reads a real game folder (chitin.key + tables + Game)", {
 	const imoen = eng.gameData.getCreature("IMOEN");
 	assert.ok(imoen instanceof Actor, "getCreature returns an engine Actor");
 	assert.ok(imoen.BaseStats[IE.IE_STR] > 0, "CRE ability stats imported");
+});
+
+test("new campaign loads the demo GAM roster before entering AR0602", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const gam = await eng.loadCampaignTemplate();
+	assert.equal(gam.party.length, 0);
+	for (const ref of ["IMOEN10", "MINSC7", "JAHEIR7"]) {
+		const record = gam.npcs.find((npc) => npc.creResRef === ref);
+		const npc = eng.game.npcs.find((actor) => actor.creResRef === ref);
+		assert.ok(record && npc, `${ref} is restored to the persistent roster`);
+		assert.equal(npc.AreaName, "AR0602");
+		assert.deepEqual({ x: npc.Pos.x, y: npc.Pos.y }, record.pos);
+		assert.equal(npc.TalkCount, record.talkCount);
+	}
+	assert.equal(eng.game.reputation, gam.reputation);
+	await eng.cache.prefetchArea("AR0602");
+	const map = eng.game.getMap("AR0602", true);
+	const imoen = eng.game.npcs.find((actor) => actor.creResRef === "IMOEN10");
+	assert.ok(map.actors.includes(imoen));
+	eng.game.placePersistents(map, "AR0602");
+	assert.equal(map.actors.filter((actor) => actor === imoen).length, 1);
 });
 
 test("bootEngine loads a real area with actors (AR0601)", {

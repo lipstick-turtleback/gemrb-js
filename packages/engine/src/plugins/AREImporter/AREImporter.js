@@ -15,8 +15,11 @@
 // actor stub, not the CRE.
 
 import { AreaAnimation } from "../../core/AreaAnimation.js";
+import { CREItem } from "../../core/Inventory.js";
 import { AreaMap } from "../../core/Map.js";
-import { Point } from "../../core/Region.js";
+import { GemPolygon } from "../../core/Polygon.js";
+import { Point, Region } from "../../core/Region.js";
+import { Door } from "../../core/Scriptable/Door.js";
 
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
@@ -74,6 +77,90 @@ export function importArea(record, deps = {}) {
 	// Entrances (AddEntranceToMap).
 	for (const e of entities.entrances ?? []) {
 		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+	}
+
+	// AREImporter.cpp:615–699: regions are live scriptables, not just host
+	// polygons. Mount before doors so Door::UpdateDoor can link its region.
+	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
+
+	// AREImporter.cpp:802–993: engine doors own the flags, names, outlines and
+	// impeded search cells. The WED tile art is projected separately by the host.
+	for (const e of entities.doors ?? []) {
+		const door = new Door({ ...map.services, hasFeature: hasFeature ?? (() => false) });
+		door.setScriptName(e.longName);
+		door.setName(e.shortName);
+		door.setMap(map);
+		door.Flags = e.flags;
+		door.BBox = new Region(e.openedBBox.x, e.openedBBox.y, e.openedBBox.w, e.openedBBox.h);
+		door.ClosedBBox = new Region(e.closedBBox.x, e.closedBBox.y, e.closedBBox.w, e.closedBBox.h);
+		const polygon = (points, bbox) => {
+			if (!points || points.length < 3 || bbox.w <= 0 || bbox.h <= 0) return null;
+			return new GemPolygon(
+				points.map((p) => new Point(p.x, p.y)),
+				bbox,
+			);
+		};
+		const openOutline = polygon(e.openPolygon, door.BBox);
+		const closedOutline = polygon(e.closedPolygon, door.ClosedBBox);
+		door.doorTrigger = {
+			statePolygon: (open = door.isOpen()) => (open ? openOutline : closedOutline),
+		};
+		door.open_ib = (e.openImpeded ?? []).map((p) => new Point(p.x, p.y));
+		door.closed_ib = (e.closedImpeded ?? []).map((p) => new Point(p.x, p.y));
+		door.toOpen = e.toOpen.map((p) => new Point(p.x, p.y));
+		door.LockDifficulty = e.lockDifficulty;
+		door.DiscoveryDiff = e.discoveryDifficulty;
+		door.TrapDetectionDiff = e.trapDetectionDifficulty;
+		door.TrapRemovalDiff = e.trapRemovalDifficulty;
+		door.Trapped = e.trapped;
+		door.TrapDetected = e.trapDetected;
+		door.TrapLaunch = new Point(e.trapLaunch.x, e.trapLaunch.y);
+		door.KeyResRef = e.keyResRef;
+		door.LinkedInfo = e.linkedInfo?.replace(/\s/g, "") ?? "";
+		door.LockedStrRef = e.openFailureText;
+		door.NameStrRef = e.nameStrRef;
+		door.OpenSound = e.openSound;
+		door.CloseSound = e.closeSound;
+		door.Cursor = e.cursor;
+		door.hp = e.hp;
+		door.ac = e.ac;
+		if (e.dialog) door.setDialog(e.dialog);
+		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime)
+			door.setScript(e.script, 0);
+		tileMap?.addDoor(door);
+		// AREImporter.cpp:424–428: reapply authored state at Ticks=0 so locked
+		// doors stay locked. This also paints the initial searchmap footprint.
+		door.setDoorOpen(Boolean(door.isOpen()), false, 0);
+	}
+
+	// AREImporter.cpp:703–800: containers are scriptables with their own
+	// inventory. The host projects this same inventory for its temporary loot UI.
+	for (const e of entities.containers ?? []) {
+		const c = map.addContainer(e.name, e.type, null);
+		c.OriginalName = e.name;
+		c.Pos = new Point(e.pos.x, e.pos.y);
+		c.BBox = new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h);
+		c.LockDifficulty = e.lockDifficulty;
+		c.Flags = e.flags;
+		c.TrapDetectionDiff = e.trapDetectionDifficulty;
+		c.TrapRemovalDiff = e.trapRemovalDifficulty;
+		c.Trapped = e.trapped;
+		c.TrapDetected = e.trapDetected;
+		c.TrapLaunch = new Point(e.launchPos.x, e.launchPos.y);
+		c.KeyResRef = e.keyResRef;
+		c.OpenFail = e.openFailureText;
+		for (const item of (entities.items ?? []).slice(e.itemIndex, e.itemIndex + e.itemCount)) {
+			const instance = new CREItem();
+			instance.ItemResRef = item.resref;
+			instance.Expired = item.expired;
+			instance.Usages = [...item.usages];
+			instance.Flags = item.flags;
+			c.addItem(instance);
+		}
+		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime) {
+			c.services.scriptRuntime = map.services.scriptRuntime;
+			c.setScript(e.script, 0);
+		}
 	}
 
 	// Area animations (AREImporter.cpp:1184 GetAreaAnimation → Map.AddAnimation,

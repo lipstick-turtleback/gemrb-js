@@ -697,8 +697,8 @@ swings and never bashes: it just ends the action.
 **`Door` model (`sim/doors.js`, record from `specs/are-entities.md`).**
 `scriptName` = ARE longName with whitespace stripped, 32 B truncated, **case
 preserved** (`MakeVariable`, `ie_types.h:198–209`; `TileMap::GetDoor/
-GetContainer` match case-sensitively `:96–102/:162–168` — our case-insensitive
-host `resolveObject` is a documented extension); `Pos` = center of the
+GetContainer` compare `ieVariable` case-insensitively `:96–102/:162–168`,
+`ie_types.h:103`, `CString.h:184–189`); `Pos` = center of the
 current-state polygon's outline bbox (`Door.cpp:70–74`; stand-in: ARE
 `closedBBox` center); `isLocked()` tests the `DOOR_LOCKED` (2) flag,
 `SetDoorLocked` flips it only when the state differs (`Door.cpp:144–160`).

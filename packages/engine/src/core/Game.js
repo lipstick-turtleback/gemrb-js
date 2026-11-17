@@ -789,6 +789,30 @@ export class Game extends Scriptable {
 		return pc;
 	}
 
+	/**
+	 * GetFirstSelectedPC (Interface.cpp:3573–3594). Upstream this lives on
+	 * Interface; the port has no Interface class, so it sits on Game (the
+	 * roster owner) and is exposed through the actor/game service seams.
+	 * Returns the selected PC with the lowest InParty slot; `forced` falls
+	 * back to FindPC(1) when nothing is selected.
+	 */
+	getFirstSelectedPC(forced = false) {
+		let ret = null;
+		let slot = 0;
+		const partySize = this.getPartySize(false);
+		if (!partySize) return null;
+		for (let i = 0; i < partySize; i++) {
+			const actor = this.getPC(i, false);
+			if (!actor.isSelected()) continue;
+			if (actor.InParty < slot || !ret) {
+				ret = actor;
+				slot = actor.InParty;
+			}
+		}
+		if (forced && !ret) return this.findPC(1);
+		return ret;
+	}
+
 	/** OnlyNPCsSelected (Game.cpp:1515–1526). */
 	onlyNPCsSelected() {
 		let hasPC = false;

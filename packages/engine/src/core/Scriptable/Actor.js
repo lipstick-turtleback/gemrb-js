@@ -2715,7 +2715,17 @@ export class Actor extends Movable {
 		// the clamp and the death routing. Negative damage heals through the
 		// same line (the drain/cap branches that produce it are not ported).
 		if (damage !== 0) {
+			const previousHP = this.getBase(IE.IE_HITPOINTS);
 			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
+			this.services.onDebugEvent?.({
+				type: "damage",
+				target: this,
+				hitter,
+				damage,
+				damagetype,
+				previousHP,
+				hp: this.getBase(IE.IE_HITPOINTS),
+			});
 		}
 		this.LastDamage = damage; // Actor.cpp:4499 — DamageTaken triggers read it
 		return damage;
@@ -6010,6 +6020,17 @@ export class Actor extends Movable {
 		if (cmfx && Actor.isCriticalEffectEligible(wi, cmfx)) {
 			critMissThreshold += cmfx.Parameter1;
 		}
+		this.services.onDebugEvent?.({
+			type: "attack-roll",
+			attacker: this,
+			target,
+			roll,
+			rollMod,
+			defense,
+			toHit,
+			hit: success && roll > critMissThreshold,
+			critical,
+		});
 		if (roll <= critMissThreshold) {
 			// critical failure
 			if (!inDialog) {
