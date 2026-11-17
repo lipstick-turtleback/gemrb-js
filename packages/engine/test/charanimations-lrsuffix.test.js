@@ -240,3 +240,24 @@ test("GetShadowAnimation: only TWENTYTWO with parts has a shadow", () => {
 	const wrongType = { getTotalPartCount: () => 2, getAnimType: () => AnimCode.ONE_FILE };
 	assert.equal(CharAnimations.prototype.getShadowAnimation.call(wrongType, Stance.WALK, 0), null);
 });
+
+test("GetPartPalette: part->MAIN/WEAPON/OFFHAND/HELMET; FF2/twoPiece-part1 null", () => {
+	const mk = (type) => ({
+		getActorPartCount: () => 1,
+		getAnimType: () => type,
+		stanceID: 0,
+		PartPalettes: ["main", null, null, null, null, "weapon", "offhand", "helmet"],
+		ModPartPalettes: [null, null, null, null, null, null, null, null],
+	});
+	const ctx = mk(AnimCode.ONE_FILE);
+	assert.equal(CharAnimations.prototype.getPartPalette.call(ctx, 0), "main");
+	assert.equal(CharAnimations.prototype.getPartPalette.call(ctx, 1), "weapon");
+	assert.equal(CharAnimations.prototype.getPartPalette.call(ctx, 2), "offhand");
+	assert.equal(CharAnimations.prototype.getPartPalette.call(ctx, 3), "helmet");
+	assert.equal(CharAnimations.prototype.getPartPalette.call(mk(AnimCode.FOUR_FRAMES_2), 0), null);
+	assert.equal(CharAnimations.prototype.getPartPalette.call(mk(AnimCode.TWO_PIECE), 1), null);
+});
+test("GetShadowPalette returns the stored shadow palette", () => {
+	assert.equal(CharAnimations.prototype.getShadowPalette.call({ shadowPalette: "SP" }), "SP");
+	assert.equal(CharAnimations.prototype.getShadowPalette.call({}), null);
+});

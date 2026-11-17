@@ -1982,7 +1982,6 @@ export class CharAnimations {
 
 	/** GetPartPalette (CharAnimations.cpp:585–608) — mechanical port, unverified. */
 	getPartPalette(part) {
-		console.warn("unverified, mechanically translated: CharAnimations.GetPartPalette");
 		const actorPartCount = this.getActorPartCount?.() ?? 0;
 		let type = PaletteType.MAIN;
 		const animType = this.getAnimType();
@@ -2100,7 +2099,6 @@ export class CharAnimations {
 
 	/** GetShadowPalette (CharAnimations.cpp:610–613) — mechanical port, unverified. */
 	getShadowPalette() {
-		console.warn("unverified, mechanically translated: CharAnimations.GetShadowPalette");
 		return this.shadowPalette ?? null;
 	}
 
