@@ -1003,3 +1003,10 @@ found by the real-data suite and fixed:** lazy BIF reads kept `FileHandle`s open
 `composeAreaView` now loads `<wed:.6>LM` into the searchmap record (`lighting` indices + `lightPalette`) and `TileProps` resolves it — before this
 `Map.getLighting` returned black everywhere (the `LM` file was never read). The host tints actors with a cached multiply of the lightmap colour
 (AR0604 is mostly `(90,74,90)`, which is why party sprites looked too bright). Wall polygons are decoded once, by the engine map.
+
+## 2026-11-18 — Night-mode area loading
+
+`composeAreaView` takes `night`: forced to day unless the area has `AT_EXTENDED_NIGHT` (AREImporter.cpp:1434); night swaps in `{wed:.7}N`, the `LN`
+lightmap and `…N` TIS for 6-char tilesets (WEDImporter.cpp:80–91), keeping the day SR/HT. Missing night files fall back to day instead of failing
+(GemRB's ChangeMap would error and keep the day map). The host passes `!game.isDay()` when entering an area; no live swap at dusk yet. The BG2 demo disc
+contains no night variants, so tests pin only the selection logic.

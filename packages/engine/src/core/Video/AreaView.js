@@ -7,7 +7,7 @@
 // work), wall occlusion/stencils deferred with the WED geometry commit.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
+import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
 import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";
 import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
 import {
@@ -50,7 +50,7 @@ const OVERLAY_ALPHA = 0.5;
  * @param {ReturnType<typeof import("../Logging/MainLogger.js").createLogger>} [options.logger]
  * @returns {Promise<AreaView>}
  */
-export async function composeAreaView({ scheduler, name, logger = mainLogger }) {
+export async function composeAreaView({ scheduler, name, logger = mainLogger, night = false }) {
 	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
@@ -61,7 +61,17 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 	const entities = parseAreEntities(areBytes, are);
 
 	const wedName = are.wedResRef || name;
-	const wedBytes = await scheduler.getBytes(wedName, TYPE_BY_EXT.wed);
+	// Night mode (AREImporter::GetMap/ChangeMap, AREImporter.cpp:1432–1436,370–381): an area
+	// without AT_EXTENDED_NIGHT is forced to day. Night swaps in the `{wed:.7}N` tilemap and the
+	// `LN` lightmap; searchmap/heightmap stay the day files. Missing night resources fall back to
+	// day (GemRB's ChangeMap would fail and leave the day map; the web host prefers to keep going).
+	const nightMode = Boolean(night) && Boolean(are.areaType & AREA_TYPE.EXTENDED_NIGHT);
+	let wedFile = wedName;
+	if (nightMode) {
+		const nightWed = `${wedName.slice(0, 7)}N`;
+		if (await scheduler.getBytes(nightWed, TYPE_BY_EXT.wed)) wedFile = nightWed;
+	}
+	const wedBytes = await scheduler.getBytes(wedFile, TYPE_BY_EXT.wed);
 	if (!wedBytes) {
 		logger.error(
 			"ARE",
@@ -72,7 +82,7 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		);
 		throw new Error(`Area tilemap ${wedName} (wed of ${name}) not found`);
 	}
-	const wed = parseWed({ name: wedName, bytes: wedBytes });
+	const wed = parseWed({ name: wedFile, bytes: wedBytes });
 	if (wed.overlays.length === 0) {
 		logger.error("ARE", "WED {} has no overlay layers — not composable", wedName);
 		throw new Error(`WED ${wedName} has no overlay layers`);
@@ -105,8 +115,12 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 	// palette resolves GetLighting (AREImporter.cpp:192–268). Cropped images keep the default
 	// index for the missing cells (the originals are occasionally a few pixels short).
 	if (searchmap) {
-		const lmName = `${wedName.slice(0, 6)}LM`;
-		const lmBytes = await scheduler.getBytes(lmName, TYPE_BY_EXT.bmp);
+		let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
+		let lmBytes = await scheduler.getBytes(lmName, TYPE_BY_EXT.bmp);
+		if (!lmBytes && nightMode) {
+			lmName = `${wedName.slice(0, 6)}LM`;
+			lmBytes = await scheduler.getBytes(lmName, TYPE_BY_EXT.bmp);
+		}
 		if (lmBytes) {
 			try {
 				const lm = decodeBmp({ name: lmName, bytes: lmBytes });
@@ -184,7 +198,18 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 
 	// Base-layer pass must succeed in GemRB (GetTileMap returns null and the
 	// map fails); mirror that by requiring overlay 0's tileset.
-	const baseTisName = wed.overlays[0].tileset || wedName;
+	// WEDImporter::AddOverlay (WEDImporter.cpp:80–91): extended-night WEDs of 6-char tilesets
+	// (BG1-style) reference the day TIS, so `…N` is used when it exists.
+	const tisFor = async (tileset) => {
+		if (
+			nightMode &&
+			tileset.length === 6 &&
+			(await scheduler.getBytes(`${tileset}N`, TYPE_BY_EXT.tis))
+		)
+			return `${tileset}N`;
+		return tileset;
+	};
+	const baseTisName = await tisFor(wed.overlays[0].tileset || wedName);
 	if (!(await loadTis(baseTisName))) {
 		logger.error(
 			"ARE",
@@ -229,7 +254,9 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		const cell = readTileCell(wed, z, 0, 0);
 		const indices = readTileIndices(wed, z, cell);
 		overlayTiles.push(
-			indices.length > 0 ? { tis: overlay.tileset, index: indices[0], all: indices } : null,
+			indices.length > 0
+				? { tis: await tisFor(overlay.tileset), index: indices[0], all: indices }
+				: null,
 		);
 	}
 
@@ -388,6 +415,7 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 	);
 
 	return {
+		night: nightMode,
 		are,
 		wed,
 		canvas,

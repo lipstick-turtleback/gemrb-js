@@ -387,7 +387,13 @@ async function boot(filesystem, label) {
 		if (preparedViews.has(key)) return preparedViews.get(key);
 		if (pendingLoads.has(key)) return pendingLoads.get(key);
 		const task = (async () => {
-			const view = await composeAreaView({ scheduler: eng.scheduler, name: key });
+			// Game::GetMap(..., change) → area->ChangeMap(IsDay()): extended-night areas load their night
+			// tileset at entry. The tileset is not swapped live when dusk falls while you stay in the area.
+			const view = await composeAreaView({
+				scheduler: eng.scheduler,
+				name: key,
+				night: !eng.game.isDay(),
+			});
 			eng.cache.setSearchmap(key, view.searchmap);
 			if (!(await eng.cache.prefetchArea(key))) throw new Error(`missing area ${key}`);
 			preparedViews.set(key, view);
@@ -763,7 +769,11 @@ async function boot(filesystem, label) {
 	setStatus(`loading ${areaName}…`);
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
-	let area = await composeAreaView({ scheduler: eng.scheduler, name: areaName });
+	let area = await composeAreaView({
+		scheduler: eng.scheduler,
+		name: areaName,
+		night: !eng.game.isDay(),
+	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
 	// change=true enters the area: sets Game.currentArea/mapIndex (GemRB LoadMap).

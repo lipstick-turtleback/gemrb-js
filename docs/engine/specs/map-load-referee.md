@@ -9,7 +9,7 @@ and the host's `drawWorld` (`apps/game/main.js`). Cites are GemRB paths relative
 
 | Step | GemRB (`AREImporter.cpp:1432–1636`) | grb-js | Verdict |
 |---|---|---|---|
-| day/night | `AT_EXTENDED_NIGHT` unset ⇒ force day (`:1434`); night uses `{wed:.7}N` lightmap/minimap (`:1448–1455`) | day only; `composeAreaView` takes no day/night flag | **Gap** |
+| day/night | `AT_EXTENDED_NIGHT` unset ⇒ force day (`:1434`); night uses `{wed:.7}N` tilemap, `{:.6}LN` lightmap, `…N` TIS for 6-char tilesets (`:370–381,1448–1455`; `WEDImporter.cpp:80–91`) | **done 2026-11-18 (load path)**: `composeAreaView({night})` with day fallback; host passes `!game.isDay()` at area entry; **no live swap at dusk**; demo disc ships no night files, so only the selection logic is unit-tested | Partial |
 | tilemap | `GetTileMap(nullptr)`; null ⇒ map fails (`:1440–1445`) | `composeAreaView` requires overlay 0 tileset (same law) | OK |
 | `Map` ctor | `new Map(tm, MakeTileProps(lightmap+searchmap+heightmap), minimap)` | `AreaMap(name, tileMap, {searchMap})`; **no heightmap/lightmap in `TileProps` load order**, minimap absent | Partial |
 | header fields | AreaFlags, Rain/Snow/Fog/Lightning, AreaType, DayNight, AreaDifficulty/origAreaDiff, WED ref, Dream[2], LastSave, script name, `MasterArea`, track string (`:1475–1503`) | AreaFlags, AreaType, dreams, masterArea copied; **weather chances, difficulty, LastSave, track string not loaded** | Partial |

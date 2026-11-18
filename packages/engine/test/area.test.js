@@ -250,3 +250,41 @@ test("ARE AR0100: entity sections decode with verified strides", () => {
 	assert.equal(anim.name, "Swirl");
 	assert.equal(anim.bamResRef, "SWIRL");
 });
+
+test("composeAreaView night mode: day-only areas stay day; extended-night swaps in the N tilemap/tileset with day fallback", async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const filesystem = new NodeFilesystem(DEMO.pathname);
+	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
+	const asked = [];
+	const spy = {
+		async getBytes(ref, type) {
+			asked.push(String(ref).toUpperCase());
+			return scheduler.getBytes(ref, type);
+		},
+	};
+	// AR0100 has no AT_EXTENDED_NIGHT in its header: night is forced to day (AREImporter.cpp:1434)
+	const day = await composeAreaView({ scheduler: spy, name: "AR0100", night: true });
+	assert.equal(day.night, false);
+	assert.ok(!asked.includes("AR0100N"), "no night tilemap is even requested");
+
+	// Mark the same area extended-night: the N tilemap is looked up, and since the demo ships
+	// none, the composer falls back to the day tilemap and still builds the floor.
+	const forced = {
+		async getBytes(ref, type) {
+			const bytes = await scheduler.getBytes(ref, type);
+			if (String(ref).toUpperCase() === "AR0100" && type === 0x3f2 && bytes) {
+				const copy = Uint8Array.from(bytes);
+				const dv = new DataView(copy.buffer);
+				dv.setUint16(0x48, dv.getUint16(0x48, true) | 0x40, true); // AreaType |= EXTENDED_NIGHT
+				return copy;
+			}
+			asked.push(String(ref).toUpperCase());
+			return bytes;
+		},
+	};
+	asked.length = 0;
+	const night = await composeAreaView({ scheduler: forced, name: "AR0100", night: true });
+	assert.ok(asked.includes("AR0100N"), "extended-night area asks for the N tilemap");
+	assert.equal(night.night, true);
+	assert.equal(night.canvas.width, night.wed.width * TILE_SIZE, "falls back to the day tilemap");
+});
