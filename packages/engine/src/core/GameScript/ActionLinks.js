@@ -586,8 +586,9 @@ const SC = Object.freeze({
 	NOINTERRUPT: 64,
 });
 
-/** GetSpellDistance (GSUtils.cpp:2019–2046) — unverified, mechanically translated: */
-function getSpellDistance(spellRes, sender, target, runtime) {
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — verified: casting distance, 0x7fffffff
+ * for no-distance spells, feet2Pixels at the target angle, door TrapLaunch. */
+export function getSpellDistance(spellRes, sender, target, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const spl = gameData?.getSpell(spellRes);
 	if (!spl) {
@@ -604,7 +605,8 @@ function getSpellDistance(spellRes, sender, target, runtime) {
 	return 0;
 }
 
-/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — unverified, mechanically translated: */
+/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified: hit disruption +
+ * dead/petrified/frozen target abort unless the spell targets the dead. */
 function interruptSpellcasting(sender, runtime) {
 	const caster = asActor(sender);
 	if (!caster) return false;
