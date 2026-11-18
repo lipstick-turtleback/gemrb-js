@@ -10,7 +10,6 @@ import {
 	avatarStance,
 	BlitFlags,
 	bootEngine,
-	buildWallPolygons,
 	CELL_SIZE,
 	composeAreaView,
 	FogDirection,
@@ -1373,6 +1372,31 @@ async function boot(filesystem, label) {
 		byColor.set(color, cv);
 		return { ...frame, image: cv, x: frame.x + 1, y: frame.y + 1 };
 	};
+	// Lightmap tint cache: ImageBitmap -> Map(quantised "r,g,b" -> tinted canvas). An area's lightmap
+	// palette has only a handful of used colours, so this stays small.
+	const litCache = new WeakMap();
+	const litFrame = (frame, c) => {
+		if (c.r >= 250 && c.g >= 250 && c.b >= 250) return frame; // white = unchanged
+		const key = `${c.r >> 2},${c.g >> 2},${c.b >> 2}`;
+		let byColor = litCache.get(frame.image);
+		if (!byColor) litCache.set(frame.image, (byColor = new Map()));
+		let cv = byColor.get(key);
+		if (!cv) {
+			const { width: w, height: h } = frame.image;
+			cv = document.createElement("canvas");
+			cv.width = w;
+			cv.height = h;
+			const g = cv.getContext("2d");
+			g.drawImage(frame.image, 0, 0);
+			g.globalCompositeOperation = "multiply";
+			g.fillStyle = `rgb(${c.r},${c.g},${c.b})`;
+			g.fillRect(0, 0, w, h);
+			g.globalCompositeOperation = "destination-in"; // restore the sprite's own alpha
+			g.drawImage(frame.image, 0, 0);
+			byColor.set(key, cv);
+		}
+		return { ...frame, image: cv };
+	};
 	const drawWorld = () => {
 		// GemRB advances visuals before drawing, including offscreen actors (Map.cpp:1050–1051).
 		for (const actor of map.actors) {
@@ -1447,8 +1471,10 @@ async function boot(filesystem, label) {
 		// entities occlude farther ones. Actor depth key = Pos.y (the feet row).
 		if (wallAreaObj !== area) {
 			wallAreaObj = area;
-			wallPolys = buildWallPolygons(area.wed);
-			map.setWallGeometry?.(area.wed);
+			// One decode per area (GemRB: WEDImporter::GetWallGroups at load): the engine map owns the
+			// polygons; the host only reads them for the painter pass.
+			map.setWallGeometry(area.wed);
+			wallPolys = map.wallPolygons.filter(Boolean);
 		}
 		const entities = painterOrder(
 			map.actors,
@@ -1553,15 +1579,19 @@ async function boot(filesystem, label) {
 				const frame = animFrame(sprite, now);
 				if (frame) {
 					const alive = !(e.actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+					// Lightmap tint (Map.cpp:1062–1065 GetLighting → Actor::Draw COLOR_MOD): an area's
+					// lightmap darkens/colors actors by where they stand.
+					const light = map.getLighting(e.actor.Pos);
+					const lit = light ? litFrame(frame, light) : frame;
 					const outline =
 						alive && (e.actor === hoveredActor || highlightCreaturesEl?.checked)
 							? outlineColor(e.actor)
 							: null;
-					const o = outline ? outlinedFrame(frame, outline) : null;
-					drawActorFrame(ctx, o ?? frame, e.actor.Pos, sprite?.mirrored ?? false);
+					const o = outline ? outlinedFrame(lit, outline) : null;
+					drawActorFrame(ctx, o ?? lit, e.actor.Pos, sprite?.mirrored ?? false);
 					if (selected.includes(e.actor) || e.actor === hoveredActor)
 						seeThrough.push({
-							frame,
+							frame: lit,
 							pos: e.actor.Pos,
 							mirrored: sprite?.mirrored ?? false,
 							covered: false,

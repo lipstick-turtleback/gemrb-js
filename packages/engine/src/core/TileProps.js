@@ -40,13 +40,13 @@ export function* circleSpans(point, radius) {
 
 export class TileProps {
 	/** Own the mutable flags while retaining the decoded terrain data for reuse. */
-	constructor({ width, height, flags, elevation, lighting, material }) {
+	constructor({ width, height, flags, elevation, lighting, material, lightPalette }) {
 		this.size = new Size(width, height);
 		this.searchMap = Uint8Array.from(flags);
 		this.elevation = elevation ? Uint8Array.from(elevation) : null;
 		this.lighting = lighting ? Uint8Array.from(lighting) : null;
 		this.material = material ? Uint8Array.from(material) : null;
-		this.palette = null; // host-set palette for lighting-index resolution
+		this.palette = lightPalette ?? null; // lightmap palette resolves lighting indices
 	}
 
 	/** GetSize (TileProps.cpp). */

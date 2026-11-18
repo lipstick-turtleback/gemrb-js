@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
+import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";
 import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
@@ -98,6 +99,30 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		}
 	} else {
 		logger.message("ARE", "{}: no searchmap {} — pathfinding disabled for this area", ref, srName);
+	}
+
+	// Lightmap `<wed:.6>LM` (day) — MakeTileProps packs it as the per-cell LIGHTING channel whose
+	// palette resolves GetLighting (AREImporter.cpp:192–268). Cropped images keep the default
+	// index for the missing cells (the originals are occasionally a few pixels short).
+	if (searchmap) {
+		const lmName = `${wedName.slice(0, 6)}LM`;
+		const lmBytes = await scheduler.getBytes(lmName, TYPE_BY_EXT.bmp);
+		if (lmBytes) {
+			try {
+				const lm = decodeBmp({ name: lmName, bytes: lmBytes });
+				if (lm.indices && lm.palette) {
+					const lighting = new Uint8Array(searchmap.width * searchmap.height);
+					const w = Math.min(lm.width, searchmap.width);
+					const h = Math.min(lm.height, searchmap.height);
+					for (let y = 0; y < h; y++)
+						lighting.set(lm.indices.subarray(y * lm.width, y * lm.width + w), y * searchmap.width);
+					searchmap.lighting = lighting;
+					searchmap.lightPalette = lm.palette;
+				}
+			} catch (err) {
+				logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
+			}
+		}
 	}
 
 	// Tilesets, parsed once and cached by resref (day variants).

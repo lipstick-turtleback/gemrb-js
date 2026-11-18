@@ -22,7 +22,7 @@ and the host's `drawWorld` (`apps/game/main.js`). Cites are GemRB paths relative
 | saved traps | `GetTrap` (ToB projectile state) | not loaded | Gap (ToB only) |
 | ARE "tiles" | `GetTile` → `TMap->AddTile(...)` (`:1406–1430`) | not loaded | Gap (rare) |
 | explored bitmap | `min(Bytes, size)` copy (`:1621–1624`) | same (`Map.js:125–128`) | OK |
-| wall groups | `SetWallGroups(tmm->GetWallGroups())` at load (`:1630`) | built lazily in the host (`buildWallPolygons`) **and** in the engine (`setWallGeometry`) — two parallel builds | Duplicated (see A3) |
+| wall groups | `SetWallGroups(tmm->GetWallGroups())` at load (`:1630`) | **done 2026-11-18**: one decode via `Map.setWallGeometry`; the host reads `map.wallPolygons` | Fixed |
 | door open state | final loop `SetDoorOpen(IsOpen(),false,0)` "so actors can be bumped if needed" (`:1632–1636`) | per door right after its construction (actors are already placed because they load first) | OK in effect, wrong place |
 
 ### A1. Object order
@@ -64,7 +64,7 @@ read `map.wallPolygons()` from the engine copy.
 | 5 | `DrawHighlightables` outlines | drawn before entity pass | OK |
 | 6 | entity loop: actors (explored **and** visible, or bird/dead), piles last, area anims (STENCIL_GREEN), VVCs, projectiles, particles | actors previously drawn regardless of visibility ⇒ **explored-but-unseen enemies showed through the 55 % fog**; **fixed now** (visibility gate, `Map.cpp:1048–1056`). Piles drawn before entities. Particles absent | Fixed / Gap |
 | 6a | selection circle drawn under the sprite inside `Actor::Draw` (`Actor.cpp:8726–8742`) | was drawn **after fog, on top of sprites**; **fixed now** (in the depth slot, under the sprite) | Fixed |
-| 6b | per-actor lightmap tint (`GetLighting`) | none | Gap |
+| 6b | per-actor lightmap tint (`GetLighting`) | **done 2026-11-18** (actors); engine now loads the `LM` lightmap into `TileProps` (`GetLighting` previously returned black everywhere) | Fixed |
 | 6c | selected/hovered actor shows through walls (STENCIL_ALPHA) | 50 % redraw approximation | Approx |
 | 7 | weather particles | absent | Gap |
 | 8 | debug overlays | HUD dots | OK |
