@@ -2333,6 +2333,19 @@ export async function bootEngine({
 						return rep.queryFieldSigned(0, col);
 					},
 					isJewelry: (it) => jewel.includes(it.ItemType),
+					roll,
+					pickpocket: (pc) => pc.getStat(IE.IE_PICKPOCKET),
+					// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
+					// trigger and (bg2) an attack on the thief
+					stealFailed: (pc) => {
+						const repmod = gameData.getReputationMod(2);
+						if (repmod) game.setReputation(game.reputation + repmod);
+						const ownerId = script?.runtime.getCurrentStore?.()?.owner;
+						const owner = ownerId && (game.getActorByGlobalID?.(ownerId) ?? null);
+						if (!owner) return;
+						if (hf(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(pc);
+						owner.addTrigger(new TriggerEntry(TRIGGER.stealfailed, pc.getGlobalID()));
+					},
 					hasFeature: hf,
 					applySpell: (r, target, owner, level) =>
 						actorServices.applySpell?.(r, target, owner, level),

@@ -727,6 +727,8 @@ const REASONS = {
 	identified: "Already identified.",
 	unavailable: "That room isn't available.",
 	"not-an-inn": "This isn't an inn.",
+	caught: "You were caught stealing!",
+	"no-steal": "You can't steal that.",
 	missing: "That item isn't there.",
 };
 
@@ -756,6 +758,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 	}, [eng, assets, storeRef]);
 	const done = (r, okText) => {
 		setMsg({ ok: r.ok, text: r.ok ? okText : (REASONS[r.reason] ?? "That didn't work.") });
+		if (r.closed) openStore(""); // a failed theft ends the visit
 		bump((n) => n + 1);
 	};
 	const L = eng.slotLayout();
@@ -772,6 +775,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 		["sell", "Sell"],
 		["identify", "Identify"],
 	];
+	if (sess && sess.store.Flags & 8 /* StoreActionFlags.Steal */) tabs.push(["steal", "Steal"]);
 	if (type === 2) tabs.push(["rooms", "Rooms"]);
 	if (sess?.store.drinks.length) tabs.push(["drinks", "Drinks"]);
 	if (sess?.store.cures.length) tabs.push(["cures", "Cures"]);
@@ -841,6 +845,18 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 								/>
 							);
 						})}
+					{cur === "steal" &&
+						sess.store.items.map((si, idx) => (
+							<StoreRow
+								key={`${idx}${si.ItemResRef}`}
+								assets={assets}
+								ref_={si.ItemResRef}
+								cost={0}
+								label="Steal"
+								sub={`${Math.max(0, Math.min(100, pc.getStat(IE.IE_PICKPOCKET) - 1 - sess.store.StealFailureChance))}%`}
+								onAct={() => done(sess.steal(pc, idx), `You lifted ${si.ItemResRef}.`)}
+							/>
+						))}
 					{cur === "identify" &&
 						sellables
 							.filter(([, slot]) => !(slot.Flags & 1))

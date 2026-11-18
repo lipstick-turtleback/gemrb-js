@@ -116,3 +116,31 @@ test("sell: only accepted categories at the buy markup; identify and rooms/drink
 	assert.equal(rich.sess.buyCure(0, { id: 1 }).ok, true);
 	assert.equal(rich.applied[0][0], "SPPR504");
 });
+
+test("steal: pickpocket skill must beat the roll; success marks the item stolen, failure closes the store", () => {
+	const mk = (skill, rollValue) => {
+		const t = make({ flags: 0x7 | 0x8, stealFail: 20 });
+		const calls = { failed: 0 };
+		t.sess.sv.pickpocket = () => skill;
+		t.sess.sv.roll = (_n, _s, add) => rollValue + add;
+		t.sess.sv.stealFailed = () => calls.failed++;
+		return { ...t, calls };
+	};
+	const ok = mk(90, 30); // difficulty 30 + 0 (stealFailureChance applied by the store below)
+	ok.sess.store.StealFailureChance = 20;
+	assert.equal(ok.sess.steal(ok.pc, 0).ok, true, "90 > 50");
+	assert.equal(ok.slots[0].Flags & IE_INV_ITEM.STOLEN, IE_INV_ITEM.STOLEN);
+	assert.equal(ok.game.partyGold, 1000, "no gold changes hands");
+	assert.equal(ok.sess.store.items[0].AmountInStock, 1);
+	const caught = mk(40, 30);
+	caught.sess.store.StealFailureChance = 20;
+	const r = caught.sess.steal(caught.pc, 0);
+	assert.deepEqual(r, { ok: false, reason: "caught", closed: true });
+	assert.equal(caught.calls.failed, 1);
+	assert.equal(caught.slots.length, 0);
+	// a store that does not allow theft, or an unstealable entry
+	const closed = make({ flags: 0x7 });
+	closed.sess.sv.pickpocket = () => 100;
+	closed.sess.sv.roll = () => 1;
+	assert.equal(closed.sess.steal(closed.pc, 0).reason, "no-steal");
+});

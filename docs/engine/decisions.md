@@ -894,3 +894,11 @@ class-kits.test.js and boot.test.js.
 key (e.g. MayNotRest, CantRestMonsters) or strref to text and emits it to the log; success rests 8 hours via
 `Game.restParty` and reports the hours. Menu button + `Z` hotkey. GemRB has no party-AI toggle in the oracle
 (the original BG2 AI button swaps the class script slot), so that item is dropped from the gap list.
+
+## 2026-11-18 — Store stealing
+
+`StoreSession.steal` ports GUISTORE.StealPressed + GemRB.StealFailed: success when IE_PICKPOCKET beats
+Roll(1,100)+StealFailureChance (chance shown in the UI as skill−failure−1 %), the copy lands in the thief's pack
+flagged STOLEN (not in PST), stock drops, no gold moves. Failure closes the store and runs `stealFailed`: the
+reputation modifier (`GetReputationMod(2)`), the owner's `StealFailed` trigger and, with STEAL_IS_ATTACK, an
+attack on the thief. Barter shows a Steal tab for stores with the Steal flag.
