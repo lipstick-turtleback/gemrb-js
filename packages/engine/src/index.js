@@ -213,6 +213,7 @@ export {
 	SK,
 	TargetMode,
 } from "./core/GUI/GameControl.js";
+export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";
 export {
 	BitOp,
 	CHARGE_COUNTERS,
