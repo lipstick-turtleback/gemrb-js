@@ -345,6 +345,7 @@ gives an audit sequence and evidence format for comparing those rules with GemRB
 | [specs/dialog.md](./specs/dialog.md)                                                     | DLG runtime model + DialogHandler flow                                       |
 | [specs/banter.md](./specs/banter.md)                                                     | banter + area-comment timer, verbal constants                                |
 | [specs/rendering-order.md](./specs/rendering-order.md)                                   | draw/z-order stack, ground circles                                           |
+| [specs/map-loading-and-drawing.md](./specs/map-loading-and-drawing.md) | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, host gaps |
 | [specs/actor-animations.md](./specs/actor-animations.md)                                 | stance/facing/orientation enum, walk cycles                                  |
 | [specs/avatar-animation.md](./specs/avatar-animation.md)                                 | avatars.2da lookup, BAM blocks, horizontal reflection                        |
 | [specs/savegame.md](./specs/savegame.md)                                                 | save dir layout, GAM/ARE/WMP, compression, port round-trip                   |

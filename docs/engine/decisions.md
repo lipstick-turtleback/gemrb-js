@@ -945,3 +945,13 @@ core of `DCMainDonePress` (old CLAB removed, MC_WAS bit, combined class row, lev
 to the new class's level 1, new CLAB). Pick screens (proficiencies/spells/skills) and kits are not ported. `eng.canDualClass` /
 `eng.dualClass`. **Bug fixed:** chargen looked up the race row in a non-existent `race.2da`, so racial save bonuses (gnome,
 dwarf, halfling) never applied; GemRB uses `racetext.2da` (now vendored from the pinned checkout) via `raceRowName`.
+
+## 2026-11-18 — Map load/draw dig; host perf fixes
+
+Dug GemRB's area lifetime (`MAX_MAPS_LOADED 1`, synchronous `LoadMap`, swapout to save cache), TIS/WED terrain
+(per-64×64 paletted tile sprites, animated at 15 fps, never pre-baked), stencil-buffer wall occlusion with dithering,
+lightmap tinting, `AreaAnimation` draw/update, and the GameData factory/palette caches. All recorded in
+[`specs/map-loading-and-drawing.md`](specs/map-loading-and-drawing.md) with a 12-row gap table for the web host.
+Host changes this round: FPS/TPS overlay + 60 fps frame cap; wall redraws culled to sprite footprints (a `clip()` per wall per
+frame dominated draw cost); parsed body BAMs and decoded cycle frames cached across stance/orientation/actors (previously one entry
+per actor, re-decoded on every turn); area-animation BlendBlack now `screen` (ONE_MINUS_DST) instead of `lighter`.

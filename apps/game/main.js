@@ -1396,7 +1396,7 @@ async function boot(filesystem, label) {
 				if (frame) {
 					if (frame.blend) {
 						ctx.save();
-						ctx.globalCompositeOperation = "lighter";
+						ctx.globalCompositeOperation = "screen"; // ONE_MINUS_DST (AreaAnimation.cpp Draw; SDL20Video.cpp:48–50)
 						drawActorFrame(ctx, frame, e.anim.Pos, frame.mirrored);
 						ctx.restore();
 					} else {
