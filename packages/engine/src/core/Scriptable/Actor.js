@@ -3406,7 +3406,6 @@ export class Actor extends Movable {
 
 	/** ApplyClab2MC (Actor.cpp:734–760) — mechanical port, unverified (multiclass clab application). */
 	applyClab2MC(clab, diff, remove, kitclass) {
-		console.warn("unverified, mechanically translated: Actor.ApplyClab2MC");
 		let msk = 1;
 		const dualClassed = this.isDualClassed();
 		const classcount = this.services.classcount ?? 0;
@@ -3445,7 +3444,6 @@ export class Actor extends Movable {
 
 	/** ApplyFeats (Actor.cpp:6213–6223) — mechanical port, unverified (LUCommon scripted feats). */
 	applyFeats() {
-		console.warn("unverified, mechanically translated: Actor.ApplyFeats");
 		const gui = this.services.getGUIScriptEngine?.();
 		if (!gui) return;
 		// apply scripted feats
@@ -7718,7 +7716,6 @@ export class Actor extends Movable {
 
 	/** TryToHideIWD2 (Actor.cpp:11171–11243) — mechanical port, unverified (hide + move silently checks). */
 	tryToHideIWD2() {
-		console.warn("unverified, mechanically translated: Actor.TryToHideIWD2");
 		let flags = GA.NO_DEAD | GA.NO_NEUTRAL | GA.NO_SELF | GA.NO_UNSCHEDULED;
 		const ea = this.getSafeStat(IE.IE_EA);
 		if (ea >= 200 /* EA_EVILCUTOFF */) flags |= GA.NO_ENEMY;
