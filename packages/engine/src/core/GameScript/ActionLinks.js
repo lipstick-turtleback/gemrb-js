@@ -415,8 +415,9 @@ function attackAction(sender, action, runtime) {
 	attackCore(sender, tar, 0, runtime);
 }
 
-/** AddXPCore (GSUtils.cpp:2519–2548) — unverified, mechanically translated: */
-function addXPCore(action, runtime, divide) {
+/** AddXPCore (GSUtils.cpp:2519–2548) — verified: exptable/xplist lookup, P_ prefix
+ * party split, divide flag, DS_GOTXP. Pinned by xp-core.test.js. */
+export function addXPCore(action, runtime, divide) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const game = runtime.matching.game;
 	const xptable = gameData?.loadTable(
