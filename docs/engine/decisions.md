@@ -1124,3 +1124,30 @@ saved charge (`cre-runtime.test.js`, GRB_TEST_DATA=1). Removed the stale pending
 (main.js fog hash + outline/lightmap caches, cache-filesystem.test.js `fakeFile`), and the draggable window grip
 now `role="toolbar"` (gameui.jsx; `separator` maps to childless `<hr>`, `button` would nest a button).
 Totals: unit 2514/2395/0 (GRB_TEST_DATA=1 2514/0).
+
+## 2026-11-18 — GameData parity pass: random treasure + save/2DA helpers verified
+
+Re-audited the 10 unchecked `GameData.js` cores (all `Interface.cpp` ports) branch-by-branch and pinned them
+headlessly (`gamedata-cores.test.js`, 11 tests). Unlike the GSUtils pass, **no behavior bugs** — the mechanical
+translation was faithful:
+
+- **Save helpers** — `SavedExtension`/`ProtectedExtension` compare the _whole remainder from the first dot_
+  (Interface.cpp:3052/3069), so `x.are.bak` → 0; `IsBlobSaveItem` requires `.blb` as the final 4 chars (:3888).
+- **2DA lookups** — `GetListFrom2DA` caches column-0 unsigned lists incl. the empty-list-on-missing case
+  (:4128); `GetAnimationFPS` row-name lookup with the `ANI_DEFAULT_FRAMERATE` fallback (:4240).
+- **`ResolveStatBonus`** (:4177) — master table row-name → subtable, `checkcol -1` selects by row name else
+  `FindTableValue`, `flags&1` keeps the supplied value vs re-reading `GetSafeStat` per row.
+- **Random treasure** — `ReadItemTable` (:3158, `WeightOdds` = odd count + column title 2, emplace keeps first),
+  `ReadRandomItems` (:3185, gold resref + single-table/count paths), `ResolveRandomItem` (:3407, gold/stack/
+  no_drop/regular + 10-hop loop) and `UpgradeRandomItem` (:3359, "lmrvvvvv" tier ladder). The JS
+  `targetUpgradeTier !== undefined` guard never fires for valid tiers (max index 3+3=6 < 8).
+
+Two **comment corrections** (rule 10, behavior unchanged): `translateStat`'s unknown-name path returns 0 here but
+upstream returns `~0` with a warning (Interface.cpp:4166) — the old comment wrongly claimed they match; and
+`explodeStar` trims both parts fully while `Explode` (String.h:121) trims trailing whitespace on the last part
+only — both inert on real data, now stated as deviations.
+
+Test-harness notes: the 2DA parser **uppercases row names**, so a subtable loaded by row name needs a
+case-insensitive loader (the real resource path is); a `*` cell resolves to the table **default**, so star-gold
+needs a `*` default. Random rolls pinned deterministically via single-element rows / `*1` stacks.
+Totals: unit 2525/2406/0.

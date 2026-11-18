@@ -96,8 +96,9 @@ let xpBonusIgnore = false;
  * cell is the index; a name resolves against the transcribed IE registry (bare
  * then IE_-prefixed key). The compiled `stats` symbol is not shipped as a table,
  * so this is the documented deviation shared by readDamageTypeTable /
- * readSpellProtTable / getItemUse; anything unresolved → 0, exactly what
- * TranslateStat's unknown-name path yields.
+ * readSpellProtTable / getItemUse. Upstream returns ~0 (0xFFFFFFFF) with a
+ * warning for an unknown name; this port returns 0 — valid stat cells always
+ * resolve, so the unknown-name path is inert on real data.
  */
 function translateStat(raw) {
 	const name = String(raw).trim();
@@ -111,7 +112,7 @@ function translateStat(raw) {
  * UpgradeRandomItem (Interface.cpp:3359–3400) — special IWD logic for random loot
  * "UP" entries: advance the work resref's last character along the tier
  * progression "lmrvvvvv" by an amount read from the picked entry's last char.
- * Unverified, mechanically translated.
+ * verified, unit-tested.
  */
 function upgradeRandomItem(pickedItem, workResRef) {
 	const progression = "lmrvvvvv";
@@ -148,7 +149,10 @@ function upgradeRandomItem(pickedItem, workResRef) {
 
 /**
  * Explode<ResRef, ResRef>(s, '*', 1) (Strings/String.h:121) for the random-item
- * single-delimiter case: split at the first '*', whitespace-trimmed parts.
+ * single-delimiter case: split at the first '*'. Upstream skips leading
+ * whitespace on both parts and trims trailing whitespace on the last part only;
+ * this port trims both parts fully — a robustness deviation that is inert on
+ * real randitem cells (which carry no surrounding whitespace).
  */
 function explodeStar(s) {
 	const trimmed = s.trim();
@@ -265,7 +269,7 @@ export class GameData {
 	 * GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4128–4150) — column 0
 	 * of a 2DA as an unsigned-dword list, cached by table name (the Interface
 	 * `lists` StringMap, Interface.h:295). A missing table yields an empty list,
-	 * which is cached like any other. Unverified, mechanically translated.
+	 * which is cached like any other. verified, unit-tested.
 	 */
 	getListFrom2DA(resref) {
 		if (this.lists.has(resref)) return this.lists.get(resref);
@@ -285,7 +289,7 @@ export class GameData {
 	 * GetAnimationFPS (Interface.cpp:4240–4252) — animfps.2da row-name lookup with
 	 * a case-insensitive ResRef compare; missing table or row → ANI_DEFAULT_FRAMERATE.
 	 * The upstream function-local static row count is just the cached table's
-	 * getRowCount. Unverified, mechanically translated.
+	 * getRowCount. verified, unit-tested.
 	 */
 	getAnimationFPS(anim) {
 		const animFPS = this.loadTable("animfps", true);
@@ -304,7 +308,7 @@ export class GameData {
 	 * extension: 2 = save (.are/.sto/.wmp/.blb), 1 = save last (.tot/.toh),
 	 * 0 = don't save. Case-insensitive match of the suffix from the first '.'
 	 * (saved_extensions / saved_extensions_last, Interface.cpp:3044–3045).
-	 * Unverified, mechanically translated.
+	 * verified, unit-tested.
 	 */
 	savedExtension(filename) {
 		const pos = filename.indexOf(".");
@@ -318,7 +322,7 @@ export class GameData {
 	/**
 	 * ProtectedExtension (Interface.cpp:3069–3081) — true for executables/libraries
 	 * (.exe/.dll/.so) that must not be saved (protected_extensions,
-	 * Interface.cpp:3066). Unverified, mechanically translated.
+	 * Interface.cpp:3066). verified, unit-tested.
 	 */
 	protectedExtension(filename) {
 		const pos = filename.indexOf(".");
@@ -328,8 +332,7 @@ export class GameData {
 
 	/**
 	 * IsBlobSaveItem (Interface.cpp:3888–3893) — true when the path's first ".blb"
-	 * occurrence is its final 4 characters (an area-blob save). Unverified,
-	 * mechanically translated.
+	 * occurrence is its final 4 characters (an area-blob save). verified, unit-tested.
 	 */
 	isBlobSaveItem(path) {
 		const idx = path.indexOf(".blb");
@@ -341,7 +344,7 @@ export class GameData {
 	 * RtRows. Row names (or Prefix+NN) key a list of the row's cell resrefs; the
 	 * WeightOdds flag is set when the list length is odd and the first column
 	 * title parses to 2 (ItemList, Interface.h:126–140). Keys are lowercased for
-	 * the case-insensitive ResRefMap. Unverified, mechanically translated.
+	 * the case-insensitive ResRefMap. verified, unit-tested.
 	 */
 	readItemTable(tableName, prefix) {
 		const tab = this.loadTable(tableName);
@@ -368,8 +371,7 @@ export class GameData {
 	/**
 	 * ReadRandomItems (Interface.cpp:3185–3219) — load randitem.2da (rt norm / rt
 	 * fury column selected by the Nightmare Mode dictionary value), set the gold
-	 * resref, then load the referenced treasure table(s). Unverified, mechanically
-	 * translated.
+	 * resref, then load the referenced treasure table(s). verified, unit-tested.
 	 */
 	readRandomItems() {
 		let difflev = this.svc().getDictionaryValue("Nightmare Mode", 0);
@@ -400,7 +402,7 @@ export class GameData {
 	 * randitem tables: pick from a row (weighted 2dN when WeightOdds), follow "UP"
 	 * upgrades, explode "*N" stacks, treat pure numbers as gold, and resolve table
 	 * references up to 10 hops. Returns false for no_drop / bad entries / loops.
-	 * Unverified, mechanically translated.
+	 * verified, unit-tested.
 	 */
 	resolveRandomItem(itm) {
 		if (this.RtRows.size === 0 || this.svc().useAsLibrary) return true;
@@ -561,7 +563,7 @@ export class GameData {
 	 * stat (0), check column (1) and read column (2). Each subtable maps a stat
 	 * value to a bonus; checkcol -1 selects by row name, else FindTableValue.
 	 * flags&1 keeps the caller-supplied value, otherwise the actor's safe stat is
-	 * re-read per row. npos is -1 here. Unverified, mechanically translated.
+	 * re-read per row. npos is -1 here. verified, unit-tested.
 	 */
 	resolveStatBonus(actor, tableName, flags = 0, value = 0) {
 		const mtm = this.loadTable(tableName, true);

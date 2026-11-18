@@ -159,19 +159,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 512     | 68.4% |
-| reviewed (code-review proven faithful) | 112     | 15.0% |
-| verified (headless unit test pins it)  | 125     | 16.7% |
-| **total**                              | **749** | 100%  |
+| unchecked (transcribed, never checked) | 504     | 67.1% |
+| reviewed (code-review proven faithful) | 112     | 14.9% |
+| verified (headless unit test pins it)  | 135     | 18.0% |
+| **total**                              | **751** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~90.8% LOC; the "Remaining
    (realistic)" line above is the ~9.2% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 749 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **237 (31.6%) are proven** (112 code-review,
-   125 test-pinned); **512 (68.4%) are unverified** and may carry bugs.
+2. **Verification:** the 751 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **247 (32.9%) are proven** (112 code-review,
+   135 test-pinned); **504 (67.1%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -183,7 +183,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
 | core/GameScript/GSUtils.js          | 0         | 0        | 13       |
-| core/GameData.js                    | 8         | 0        | 0        |
+| core/GameData.js                    | 0         | 0        | 10       |
 | core/Inventory.js                   | 2         | 6        | 0        |
 | core/CharAnimations.js              | 2         | 1        | 0        |
 | core/Game.js                        | 0         | 3        | 0        |
