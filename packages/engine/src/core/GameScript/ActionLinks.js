@@ -853,8 +853,10 @@ function spellPointCore(sender, action, flags, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** MoveGlobalObjectCore (GSUtils.cpp:2681–2707) — unverified, mechanically translated: */
-function moveGlobalObjectCore(sender, action, flags, runtime) {
+/** MoveGlobalObjectCore (GSUtils.cpp:2681–2707) — verified: target/to resolution,
+ * offscreen dest, persistent/movement-effect gate, MoveBetweenAreasCore + familiars
+ * for the protagonist. Pinned by move-global.test.js. */
+export function moveGlobalObjectCore(sender, action, flags, runtime) {
 	const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 	if (!actor) {
 		runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
