@@ -316,7 +316,9 @@ function moveNearerTo(sender, target, distance, flags, runtime) {
 	moveNearerToPoint(sender, p, dist, flags, runtime);
 }
 
-/** AttackCore (GSUtils.cpp:1512–1603) — unverified, mechanically translated: */
+/** AttackCore (GSUtils.cpp:1512–1603) — verified: immobile/puppet/self/invisible-dead
+ * guards, weapon equip fallback, range+LOS approach, door bash, faceTarget+performAttack.
+ * Pinned by attack-core.test.js. */
 function attackCore(sender, target, flags, runtime) {
 	const attacker = asActor(sender);
 	if (!attacker || !target) return;
@@ -388,7 +390,8 @@ function attackCore(sender, target, flags, runtime) {
 	attacker.performAttack(runtime.matching.game?.gameTime ?? 0);
 }
 
-/** Attack / Backstab (Actions.cpp:5295–5316) — unverified, mechanically translated: */
+/** Attack / Backstab (Actions.cpp:5295–5316) — verified: actor/target-type/STOPATTACK
+ * guards then AttackCore. */
 function attackAction(sender, action, runtime) {
 	if (sender.Type !== ST_ACTOR) {
 		sender.releaseCurrentAction();
