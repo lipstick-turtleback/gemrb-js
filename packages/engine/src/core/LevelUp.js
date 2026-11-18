@@ -33,17 +33,40 @@ export function getNextLevelFromExp(gameData, className, xp) {
 }
 
 /**
- * CanLevelUp (LUCommon.py:80–145) for single and multiclass actors: XP is divided evenly between the classes
- * and any class whose next-level threshold it reaches can advance. Dual-classed and level-drained characters
- * are reported as unsupported/drained.
- * @returns {{can: boolean, classes?: object[], reason?: string}} classes = [{name, level, newLevel}]
+ * Dual-class layout (GUICommon.IsDualClassedDetailed): the class row names both classes; the MC_WAS bit says
+ * which one was the first (now inactive). The new class keeps its own level stat (IE_LEVEL, or IE_LEVEL2 when
+ * it is second in the row name — "dual swap") and gains the full XP.
+ * @returns {{oldName: string, newName: string, oldIdx: number, newIdx: number}|null}
+ */
+export function dualClassInfo(actor, gameData, tables) {
+	if (!actor.isDualClassed?.()) return null;
+	const row = tables.id2ClassName[actor.getStat(IE.IE_CLASS)];
+	if (!row) return null;
+	const was = actor.getStat(IE.IE_MC_FLAGS) & IE.MC_WAS_ANY;
+	const classes = gameData.loadTable("classes", true);
+	const names = row.split("_");
+	const oldName = names.find((n) => classes?.queryFieldUnsigned(n, "MC_WAS_ID") === was);
+	if (!oldName || names.length !== 2) return null;
+	const oldIdx = names.indexOf(oldName);
+	const newIdx = 1 - oldIdx;
+	return { oldName, newName: names[newIdx], oldIdx, newIdx };
+}
+
+/**
+ * CanLevelUp (LUCommon.py:80–145) for single, multiclass and dual-classed actors: XP is divided evenly between
+ * the classes of a multiclass; a dual-classed character advances only its new class with the full XP. Level-drained
+ * characters are refused.
+ * @returns {{can: boolean, classes?: object[], reason?: string, dual?: object}} classes = [{name, level, newLevel, idx}]
  */
 export function canLevelUp(actor, gameData, tables) {
 	const row = tables.id2ClassName[actor.getStat(IE.IE_CLASS)];
 	if (!row) return { can: false, reason: "unknown-class" };
-	if (actor.isDualClassed?.()) return { can: false, reason: "unsupported-class" };
 	if (actor.getStat(IE.IE_LEVELDRAIN) > 0) return { can: false, reason: "level-drained" };
-	const classes = actorClasses(actor, tables);
+	const dual = dualClassInfo(actor, gameData, tables);
+	if (actor.isDualClassed?.() && !dual) return { can: false, reason: "unsupported-class" };
+	const classes = dual
+		? [{ name: dual.newName, level: actor.getBase(LEVEL_STATS[dual.newIdx]), idx: dual.newIdx }]
+		: actorClasses(actor, tables).map((c, i) => ({ ...c, idx: i }));
 	const share = Math.floor(actor.getStat(IE.IE_XP) / classes.length);
 	let any = false;
 	const out = classes.map((c) => {
@@ -53,27 +76,30 @@ export function canLevelUp(actor, gameData, tables) {
 			? Math.max(c.level + 1, getNextLevelFromExp(gameData, c.name, share))
 			: c.level;
 		any ||= can;
-		return { name: c.name, level: c.level, newLevel };
+		return { name: c.name, level: c.level, newLevel, idx: c.idx };
 	});
-	return any ? { can: true, classes: out } : { can: false, reason: "not-enough-xp" };
+	return any ? { can: true, classes: out, dual } : { can: false, reason: "not-enough-xp" };
 }
 
 /**
  * Apply every level the XP allows, class by class. HP is rolled only for the gained levels (split by the
  * number of classes); saves/THAC0 take the best across classes at their new levels; lore, CLAB and caster
- * slots follow. The caller prefetches CLAB spells first and refreshes effects after.
+ * slots follow. A dual-classed character gains no HP until its new class passes the old one (reactivation).
+ * The caller prefetches CLAB spells first and refreshes effects after.
  * @returns {{ok: boolean, classes?: object[], hp?: number, reason?: string}}
  */
 export function levelUpActor(actor, gameData, tables, opts = {}) {
 	const check = canLevelUp(actor, gameData, tables);
 	if (!check.can) return { ok: false, reason: check.reason };
-	check.classes.forEach((c, i) => actor.setBase(LEVEL_STATS[i], c.newLevel));
+	check.classes.forEach((c) => actor.setBase(LEVEL_STATS[c.idx], c.newLevel));
 	const classes = check.classes.map((c) => ({
 		name: c.name,
 		level: c.newLevel,
 		diff: c.newLevel - c.level,
 	}));
-	const hp = setupHP(actor, gameData, tables, { ...opts, classes }) ?? 0;
+	const oldLevel = check.dual ? actor.getBase(LEVEL_STATS[check.dual.oldIdx]) : 0;
+	const hpClasses = check.dual && classes[0].level <= oldLevel ? [] : classes;
+	const hp = setupHP(actor, gameData, tables, { ...opts, classes: hpClasses }) ?? 0;
 	setupSavingThrows(actor, gameData, tables, classes);
 	setupThaco(actor, gameData, tables, classes);
 	setupLore(actor, gameData, tables, classes);

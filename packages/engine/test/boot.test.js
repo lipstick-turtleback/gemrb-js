@@ -1192,3 +1192,39 @@ test("multiclass level-up splits XP and HP across the classes and levels each cl
 	assert.ok(pc.getBase(IE.IE_LEVEL) >= 4 && pc.getBase(IE.IE_LEVEL2) >= 4, "both classes advanced");
 	assert.ok(r.hp >= 2 && pc.getBase(IE.IE_MAXHITPOINTS) === hp0 + r.hp);
 });
+
+test("dual-classed level-up advances only the new class with the full XP and gives no HP until it passes the old class", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { getNextLevelExp } = await import("../src/core/CharGen.js");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({ classId: 1, level: 1, name: "DUAL" });
+	const fm = Object.entries(pc.services.id2ClassName).find(([, n]) => n === "FIGHTER_MAGE")?.[0];
+	assert.ok(fm);
+	// a fighter who dual-classed to mage: FIGHTER_MAGE row, MC_WAS_FIGHTER set, mage is IE_LEVEL2
+	pc.setBase(IE.IE_CLASS, Number(fm));
+	pc.setBase(IE.IE_MC_FLAGS, pc.getBase(IE.IE_MC_FLAGS) | IE.MC_WAS_FIGHTER);
+	pc.setBase(IE.IE_LEVEL, 5); // inactive fighter
+	pc.setBase(IE.IE_LEVEL2, 1); // active mage
+	pc.refreshEffects?.();
+	assert.equal(pc.isDualClassed(), true);
+	pc.setBase(IE.IE_XP, getNextLevelExp(eng.gameData, "MAGE", 1));
+	const hp0 = pc.getBase(IE.IE_MAXHITPOINTS);
+	const check = eng.canLevelUp(pc);
+	assert.equal(check.can, true);
+	assert.equal(check.classes.length, 1);
+	assert.equal(check.classes[0].name, "MAGE");
+	const r = await eng.levelUp(pc);
+	assert.equal(r.ok, true);
+	assert.equal(pc.getBase(IE.IE_LEVEL2), 2, "the new class advanced");
+	assert.equal(pc.getBase(IE.IE_LEVEL), 5, "the inactive class is untouched");
+	assert.equal(pc.getBase(IE.IE_MAXHITPOINTS), hp0, "no HP while the old class is higher");
+});

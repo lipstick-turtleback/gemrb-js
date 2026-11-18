@@ -462,7 +462,7 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 									lu.can
 										? `Advance to level ${lu.newLevel}`
 										: lu.reason === "unsupported-class"
-											? "Dual-class level-up is not supported yet"
+											? "This class combination is not supported yet"
 											: "Not enough experience"
 								}
 								onClick={async () => {

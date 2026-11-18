@@ -929,3 +929,11 @@ class that reaches its threshold and applies only those classes' CLABs. Dual-cla
 **Bug fixed on the way:** chargen read THAC0 with column name `level+1` and saves with column `level` — LUCommon uses level-1
 offsets, so a level 1 fighter got THAC0 19 (not 20) and even levels got the next pair's save. Pinned in boot.test.js; the
 boot-chargen expectation (13 → 14 for a level 7 fighter) was the bug's own pin.
+
+## 2026-11-18 — Level-up for dual-classed characters
+
+`dualClassInfo` (GUICommon.IsDualClassedDetailed): the class row names both classes, `classes.2da MC_WAS_ID` matches the
+MC_WAS bit to the old class, the other is the new one (its level stat is IE_LEVEL/IE_LEVEL2 by name order). `canLevelUp`
+checks only the new class against the full XP (CanLevelUp's dual branch); `levelUpActor` advances it, applies its saves /
+THAC0 / lore / CLAB / slots, and rolls HP only once its level exceeds the inactive class (SetupHP's "reactivated" rule).
+Not ported: the act of dual-classing (GUIREC dualclass window) and TNO per-class XP.
