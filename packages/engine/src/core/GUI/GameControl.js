@@ -391,13 +391,11 @@ export class GameControl {
 
 	/** Cursor (GameControl.cpp) — mechanical port, unverified. */
 	cursor() {
-		console.warn("unverified, mechanically translated: GameControl.Cursor");
 		return this.services.getCursorSprite?.() ?? null;
 	}
 
 	/** DispatchEvent (GameControl.cpp) — mechanical port, unverified. */
 	dispatchEvent(event) {
-		console.warn("unverified, mechanically translated: GameControl.DispatchEvent");
 		return this.services.dispatchEvent?.(this, event) ?? false;
 	}
 
@@ -1056,7 +1054,6 @@ export class GameControl {
 
 	/** SetupCasting (GameControl.cpp:2865–2874) — mechanical port, unverified (spell targeting setup). */
 	setupCasting(spellname, type, level, idx, targettype, cnt) {
-		console.warn("unverified, mechanically translated: GameControl.SetupCasting");
 		this.spellName = spellname;
 		this.spellOrItem = type;
 		this.spellSlot = level;
@@ -1068,7 +1065,6 @@ export class GameControl {
 
 	/** SetupItemUse (GameControl.cpp:2846–2856) — mechanical port, unverified. */
 	setupItemUse(slot, header, targettype, cnt) {
-		console.warn("unverified, mechanically translated: GameControl.SetupItemUse");
 		this.spellName = "";
 		this.spellOrItem = -1;
 		this.spellSlot = slot;
@@ -1255,7 +1251,6 @@ export class GameControl {
 
 	/** UpdateCursor (GameControl.cpp:1349–1420) — mechanical port, unverified (cursor over entities). */
 	updateCursor() {
-		console.warn("unverified, mechanically translated: GameControl.UpdateCursor");
 		const area = this.currentArea();
 		if (!area) {
 			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
@@ -1298,13 +1293,11 @@ export class GameControl {
 
 	/** UpdateTargetMode (GameControl.cpp:2667–2670) — mechanical port, unverified. */
 	updateTargetMode() {
-		console.warn("unverified, mechanically translated: GameControl.UpdateTargetMode");
 		this.setTargetMode(this.targetMode);
 	}
 
 	/** Viewport (GameControl.cpp:1797–1800) — mechanical port, unverified. */
 	viewport() {
-		console.warn("unverified, mechanically translated: GameControl.Viewport");
 		return this.viewport;
 	}
 
