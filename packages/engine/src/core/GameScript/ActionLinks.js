@@ -1111,8 +1111,10 @@ export function joinPartyCore(sender, action, runtime) {
 	game.joinParty(act, flags);
 }
 
-/** ChangeAnimationCore (GSUtils.cpp:982–1000) — unverified, mechanically translated: */
-function changeAnimationCore(src, replacement, effect, runtime) {
+/** ChangeAnimationCore (GSUtils.cpp:982–1000) — verified: HP copy, orientation,
+ * destroySelf + addActor replacement, position with effect size, spsmpuff VVC.
+ * Pinned by change-animation.test.js. */
+export function changeAnimationCore(src, replacement, effect, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tar = gameData?.getCreature(replacement);
 	if (!tar) {
@@ -6001,7 +6003,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeAnimation (Actions.cpp:6123–6130) — unverified, mechanically translated:
+	// ChangeAnimation (Actions.cpp:6123–6130) — verified (Actor guard, effect=true):
 	[
 		"changeanimation",
 		(sender, action, runtime) => {
@@ -6010,7 +6012,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeAnimationNoEffect (Actions.cpp:6132–6139) — unverified, mechanically translated:
+	// ChangeAnimationNoEffect (Actions.cpp:6132–6139) — verified (Actor guard, effect=false):
 	[
 		"changeanimationnoeffect",
 		(sender, action, runtime) => {
