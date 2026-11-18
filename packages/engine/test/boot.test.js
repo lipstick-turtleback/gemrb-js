@@ -749,3 +749,43 @@ test("loadCampaignTemplate loads the WMP worldmap (Interface::LoadGame)", {
 	// The starting dungeon is not on the worldmap; findNearestEntry picks the closest.
 	assert.ok(wm.findNearestEntry("AR0602"), "findNearestEntry resolves the dungeon's nearest area");
 });
+
+test("script runtime drives the ported GameControl (LockScroll, MoveViewPoint, Formation, zoom)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const rt = eng.scriptRuntime;
+	const gc = eng.gameControl;
+	assert.equal(rt.gameControl, gc, "actions reach runtime.gameControl");
+	const run = (text, sender = eng.game) => {
+		const action = rt.generateAction(text);
+		rt.executeAction(sender, action);
+		return action;
+	};
+	// CenterOnActor is set at construction (GameControl.h) and AlwaysCenter is not
+	assert.equal(gc.getScreenFlags() & 1, 1);
+	run("LockScroll()");
+	assert.equal(gc.getScreenFlags() & 0b11, 0b11);
+	run("UnlockScroll()");
+	assert.equal(gc.getScreenFlags() & 0b11, 0);
+	// MoveViewPoint disables pending centering (Actions.cpp:1152–1158)
+	gc.setScreenFlags(0, 2 /* BitOp.OR */);
+	run("MoveViewPoint([100.100],10)");
+	assert.equal(gc.getScreenFlags() & 1, 0);
+	// Formations::GetFormation clamps and every slot is a Point
+	const off = gc.getFormationOffset(0, 99);
+	assert.ok(Number.isFinite(off.x) && Number.isFinite(off.y));
+	// leaving cutscene mode through the stub keeps the flag in the ported GameControl
+	gc.setCutSceneMode(true);
+	assert.equal(gc.getScreenFlags() & 0b100, 0b100);
+	gc.setCutSceneMode(false);
+	assert.equal(gc.getScreenFlags() & 0b100, 0);
+});

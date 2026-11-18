@@ -710,4 +710,17 @@ matched; one gap found:
   NPCs whose script name matches a row (creature reads are synchronous in the port).
 - Not changed: host enters the first area via `getMap(change)` rather than `ChangeMap(pc, true)`
   and does not reset GlobalTimer on enter (Interface.cpp:830–836) — fresh timer at boot, so no-op.
-Pinned in `npc-replacement.test.js`. Gate 2459 pass / 0 fail (GRB_TEST_DATA=1).
+  Pinned in `npc-replacement.test.js`. Gate 2459 pass / 0 fail (GRB_TEST_DATA=1).
+
+## 2026-11-18 — runtime.gameControl was never wired (script actions silently dead)
+
+`ScriptRuntime.gameControl` was never assigned in boot, so every action/trigger written as
+`runtime.gameControl?.…` was a no-op: LockScroll/UnlockScroll, the CenterOnActor disable in
+MoveViewPoint(UntilDone) (Actions.cpp:1152–1186), PauseGame, Formation/FollowObjectFormation
+(released immediately), UseDoor, ZoomLock/StoreZoomLevel/RestoreZoomLevel, NIDSpecial3 and the
+OnScreen trigger. boot.js's host GameControl object now owns one ported `GameControl` for the
+state slice (ScreenFlags incl. CenterOnActor/Cutscene, zoom, target mode, selection, formation
+offsets) and delegates to it; `runtime.gameControl = gameControl`. ScreenFlags live in one place
+(the initial CenterOnActor bit matches GameControl.h); the formation table is
+`Formations::GetFormation` over `formatio.2da` (GameControl.cpp:50–73, clamped to the last row).
+Pinned in boot.test.js (real disc). Gate 2460/0.

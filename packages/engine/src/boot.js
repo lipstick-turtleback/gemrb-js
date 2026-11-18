@@ -42,7 +42,7 @@ import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
-import { GameControl } from "./core/GUI/GameControl.js";
+import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import { Inventory, IW_NO_EQUIPPED, ieInventoryType } from "./core/Inventory.js";
 import { mainLogger } from "./core/Logging/MainLogger.js";
@@ -611,6 +611,7 @@ export const BOOT_TABLES = [
 	"randcolr",
 	"itemuse",
 	"mastarea",
+	"formatio", // GameControl.cpp:50–73 formation offsets
 	"npclevel", // Game.cpp:99–115 NPC starting levels (CheckForReplacementActor)
 	"startare",
 	"start",
@@ -1358,7 +1359,39 @@ export async function bootEngine({
 	// renders the whole visible area with no fog culling); the host may swap in its
 	// real camera region. Dialogue flags are real storage (DialogHandler drives them). ---
 	let dialogueFlags = 0;
-	let cutsceneMode = false;
+	// GameControl.h state slice the engine consults (screenFlags, scale, target mode…)
+	// is owned by the ported GameControl; this host object adds the viewport, dialog
+	// and ChangeMap seams around it and delegates the rest (so script actions that
+	// call runtime.gameControl.* — LockScroll, Formation, ZoomLock… — are live).
+	const formationTable = () => gameData.loadTable("formatio", true);
+	const FORMATION_SIZE = 10; // GameControl.cpp:41
+	const formationsCache = [];
+	/** Formations::GetFormation (GameControl.cpp:50–73): clamp to the last row. */
+	const getFormation = (formation) => {
+		if (!formationsCache.length) {
+			const tab = formationTable();
+			const zero = () => Array.from({ length: FORMATION_SIZE }, () => new Point(0, 0));
+			if (!tab)
+				formationsCache.push(zero()); // fallback
+			else
+				for (let i = 0; i < tab.getRowCount(); i++) {
+					const row = zero();
+					for (let j = 0; j < FORMATION_SIZE; j++)
+						row[j] = new Point(tab.queryFieldSigned(i, j * 2), tab.queryFieldSigned(i, j * 2 + 1));
+					formationsCache.push(row);
+				}
+		}
+		return formationsCache[Math.min(formation, formationsCache.length - 1)];
+	};
+	const coreGameControl = new GameControl(new Region(), {
+		get game() {
+			return gameRef.game;
+		},
+		getFormation,
+		getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
+	});
+	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
+	const hasScreenFlag = (flag) => Boolean(coreGameControl.getScreenFlags() & (1 << flag));
 	let cutSceneRunner = null; // Interface::CutSceneRunner (Interface.h:348)
 	let containerAccess = null;
 	const containerEvents = { onOpen: null };
@@ -1379,7 +1412,6 @@ export async function bootEngine({
 			: null;
 	};
 	let dialogHandler = null; // assigned after the script runtime exists
-	let centerOnActorFlag = false; // ScreenFlags::CenterOnActor (GameControl.h)
 	const unavailableAreas = new Set(); // changeMap cache-miss dedup (async deviation)
 	const viewportEvents = { onMove: null }; // host camera follows the script viewport
 	const gameControl = {
@@ -1405,11 +1437,11 @@ export async function bootEngine({
 		},
 		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
 		// ScreenFlags::Cutscene only (GameControl.cpp:2699–2703; Scriptable.cpp:282)
-		inCutscene: () => cutsceneMode,
+		inCutscene: () => hasScreenFlag(ScreenFlags.Cutscene),
 		// Interface::InCutSceneMode(checkDialog = true) (Interface.cpp:2452–2463):
 		// flag OR in-dialog; what every `core->InCutSceneMode()` caller sees.
 		inCutSceneMode: (checkDialog = true) =>
-			cutsceneMode || (checkDialog && Boolean(dialogueFlags & DF_IN_DIALOG)),
+			hasScreenFlag(ScreenFlags.Cutscene) || (checkDialog && Boolean(dialogueFlags & DF_IN_DIALOG)),
 		// Interface::GetCutSceneRunner / SetCutSceneRunner (Interface.h:451–453)
 		getCutSceneRunner: () => cutSceneRunner,
 		setCutSceneRunner: (actor) => {
@@ -1418,8 +1450,8 @@ export async function bootEngine({
 		// Interface::SetCutSceneMode (Interface.cpp:2435–2449): the runner is only
 		// cleared on exit (the GUI-visibility/CloseTopWindow half is host-owned).
 		setCutSceneMode: (mode) => {
-			cutsceneMode = Boolean(mode);
-			if (!cutsceneMode) cutSceneRunner = null;
+			coreGameControl.setCutSceneMode(Boolean(mode)); // GameControl.cpp:2695–2707
+			if (!mode) cutSceneRunner = null;
 		},
 		viewport: () => gcViewport,
 		// GlobalTimer.doStep drives these to pan/shake the camera. Update the engine
@@ -1448,7 +1480,28 @@ export async function bootEngine({
 		},
 		/** MoveBetweenAreasCore sets ScreenFlags::CenterOnActor (GSUtils.cpp:1413). */
 		requestCenterOnActor() {
-			centerOnActorFlag = true;
+			coreGameControl.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.OR);
+		},
+		// --- delegates to the ported GameControl (script-action surface) ---
+		getScreenFlags: () => coreGameControl.getScreenFlags(),
+		setScreenFlags: (flag, op) => coreGameControl.setScreenFlags(flag, op),
+		getViewport: () => gcViewport,
+		getScalePercent: () => coreGameControl.getScalePercent(),
+		setScalePercent: (level, force) => coreGameControl.setScalePercent(level, force),
+		getFormationOffset: (formation, pos) => coreGameControl.getFormationOffset(formation, pos),
+		selectActor: (whom, type) => coreGameControl.selectActor(whom, type),
+		resetTargetMode: () => coreGameControl.resetTargetMode(),
+		shouldRun: (actor) => coreGameControl.shouldRun(actor),
+		onMouseDown: (me, mod) => coreGameControl.onMouseDown(me, mod),
+		onMouseUp: (me, mod) => coreGameControl.onMouseUp(me, mod),
+		get dialogHandler() {
+			return dialogHandler;
+		},
+		get debugFlags() {
+			return coreGameControl.debugFlags;
+		},
+		set debugFlags(v) {
+			coreGameControl.debugFlags = v;
 		},
 		/**
 		 * ChangeMap (GameControl.cpp:2726–2764). Swap the displayed map to the
@@ -1486,12 +1539,13 @@ export async function bootEngine({
 					return false;
 				}
 				unavailableAreas.delete(upper(area));
-				if (!gameControl.inCutSceneMode()) centerOnActorFlag = true;
+				if (!gameControl.inCutSceneMode())
+					coreGameControl.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.OR);
 				// SetDisabled(false)/window.Focus() — host seam.
 			}
-			if (pc && centerOnActorFlag) {
+			if (pc && hasScreenFlag(ScreenFlags.CenterOnActor)) {
 				gameControl.moveViewportTo(pc.Pos, true);
-				centerOnActorFlag = false;
+				coreGameControl.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.NAND);
 			}
 			return true;
 		},
@@ -1622,6 +1676,9 @@ export async function bootEngine({
 	}
 	if (script) {
 		actorServices.scriptRuntime = script.runtime;
+		// runtime.gameControl backs the Lock/UnlockScroll, MoveViewPoint centering,
+		// Formation, ZoomLock, PauseGame… actions (they no-op without it).
+		script.runtime.gameControl = gameControl;
 		game.services.scriptRuntime = script.runtime;
 		// Game.cpp:69–72 installs Interface::GlobalScript (default BALDUR,
 		// Interface.h:370). Runtime construction needs the Game first, so this
