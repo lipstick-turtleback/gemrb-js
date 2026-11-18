@@ -188,7 +188,12 @@ export class GlobalTimer {
 			}
 		}
 		if (thisTime) game.realTime++;
-		this.startTime = thisTime;
+		// GlobalTimer.cpp:183 resets startTime to "now", which quantises the tick rate to whole
+		// multiples of the frame time (a 29 ms frame needs 3 frames per 66 ms tick ⇒ 11.5 tps, so
+		// the game ran slow at 34 fps). Keep the remainder so the tick rate is independent of fps.
+		// Documented deviation (docs/engine/decisions.md 2026-11-18).
+		const interval = Math.trunc(1000 / time.ticksPerSec);
+		this.startTime = thisTime ? thisTime - ((thisTime - this.startTime) % interval) : thisTime;
 		return true;
 	}
 

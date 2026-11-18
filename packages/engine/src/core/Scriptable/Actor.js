@@ -7968,7 +7968,27 @@ export class Actor extends Movable {
 			// try auto-switching to a valid stance or a fall back instead of staying invisible
 			const ca = this.getAnims?.();
 			if (ca?.autoSwitchOnEnd) this.handleActorStance();
-			else this.setStance(IE_ANI.AWAKE);
+			else {
+				// The engine runs without animation data (the host decodes sprites), so GemRB's
+				// "animation ended → next stance" hand-off never fires. Forcing AWAKE every tick
+				// erased the casting stance one tick after it was set (cutscene spells never
+				// showed a cast animation). Emulate the animation clock instead: CAST loops until
+				// CastSpellEnd switches to CONJURE; CONJURE is a one-shot (~9 frames at 15 fps)
+				// that then falls back to READY. Deviation documented in decisions.md.
+				const st = this.getStance();
+				if (st === IE_ANI.CAST) {
+					this.fallbackStanceTicks = 0;
+				} else if (st === IE_ANI.CONJURE) {
+					this.fallbackStanceTicks = (this.fallbackStanceTicks ?? 0) + 1;
+					if (this.fallbackStanceTicks >= 9) {
+						this.fallbackStanceTicks = 0;
+						this.setStance(IE_ANI.READY);
+					}
+				} else {
+					this.fallbackStanceTicks = 0;
+					this.setStance(IE_ANI.AWAKE);
+				}
+			}
 			this.updateModalState(game.gameTime);
 			return;
 		}

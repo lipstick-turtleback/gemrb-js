@@ -93,6 +93,20 @@ window.addEventListener(
 	{ once: true },
 );
 
+function polyBounds(poly) {
+	let x0 = Infinity;
+	let y0 = Infinity;
+	let x1 = -Infinity;
+	let y1 = -Infinity;
+	for (const p of poly) {
+		x0 = Math.min(x0, p.x);
+		y0 = Math.min(y0, p.y);
+		x1 = Math.max(x1, p.x);
+		y1 = Math.max(y1, p.y);
+	}
+	return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 /** Decoded standing frames cached per actor (the loop redraws them at live positions). */
 let spriteCache = new WeakMap();
 /** Actors with an in-flight stance re-decode (don't stack duplicate decodes). */
@@ -1424,7 +1438,14 @@ async function boot(filesystem, label) {
 		else if (st & IE.STATE_BLUR) trans = 160;
 		return (255 - trans) / 255;
 	};
+	// Per-stage frame timings (EMA, ms), shown in the fps overlay: update / floor+clear / entities /
+	// fog+tint+fade / labels. `?perf=gpu` also forces a GPU sync so the draw number includes raster time.
+	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
+	const ema = (k, v) => {
+		pt[k] += (v - pt[k]) * 0.1;
+	};
 	const drawWorld = () => {
+		const _t0 = performance.now();
 		// GemRB advances visuals before drawing, including offscreen actors (Map.cpp:1050–1051).
 		for (const actor of map.actors) {
 			if (actor.InternalFlags & IF.REALLYDIED) actor.updateDrawingState();
@@ -1442,6 +1463,7 @@ async function boot(filesystem, label) {
 		ctx.imageSmoothingEnabled = false;
 		animateWater(now);
 		ctx.drawImage(floorCanvas, view.x, view.y, sw, sh, 0, 0, canvas.width, canvas.height);
+		const _t1 = performance.now();
 		ctx.setTransform(view.zoom, 0, 0, view.zoom, -view.x * view.zoom, -view.y * view.zoom);
 		// Door tile-art: blit the alternate-state cells over the baked floor (isOpen !== closed).
 		for (const o of interactives) {
@@ -1453,21 +1475,39 @@ async function boot(filesystem, label) {
 		// checkbox (default on) reveals every container/info-point/pile too; the
 		// hovered object is emphasized (GemRB reveals these on hover).
 		const highlightAll = highlightEl?.checked;
+		// One Path2D per style and a single stroke() each (was one beginPath+stroke per object —
+		// ~100 strokes a frame); objects outside the view are skipped.
+		const outlineNormal = new Path2D();
+		const outlineHover = new Path2D();
+		let anyNormal = false;
+		let anyHover = false;
 		for (const o of interactives) {
 			const hovered = o === hoveredObj;
 			if (o.kind !== "door" && !hovered && !highlightAll) continue;
 			const { poly, bbox } = shapeOf(o);
-			ctx.strokeStyle = hovered ? "rgba(255,208,64,0.95)" : "rgba(96,160,255,0.30)";
-			ctx.lineWidth = (hovered ? 2 : 1) / view.zoom;
-			ctx.beginPath();
+			const r = bbox ?? (poly && poly.length ? polyBounds(poly) : null);
+			if (r && (r.x > view.x + sw || r.x + r.w < view.x || r.y > view.y + sh || r.y + r.h < view.y))
+				continue;
+			const path = hovered ? outlineHover : outlineNormal;
+			if (hovered) anyHover = true;
+			else anyNormal = true;
 			if (poly && poly.length >= 3) {
-				ctx.moveTo(poly[0].x, poly[0].y);
-				for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
-				ctx.closePath();
+				path.moveTo(poly[0].x, poly[0].y);
+				for (let i = 1; i < poly.length; i++) path.lineTo(poly[i].x, poly[i].y);
+				path.closePath();
 			} else if (bbox) {
-				ctx.rect(bbox.x, bbox.y, bbox.w, bbox.h);
+				path.rect(bbox.x, bbox.y, bbox.w, bbox.h);
 			}
-			ctx.stroke();
+		}
+		if (anyNormal) {
+			ctx.strokeStyle = "rgba(96,160,255,0.30)";
+			ctx.lineWidth = 1 / view.zoom;
+			ctx.stroke(outlineNormal);
+		}
+		if (anyHover) {
+			ctx.strokeStyle = "rgba(255,208,64,0.95)";
+			ctx.lineWidth = 2 / view.zoom;
+			ctx.stroke(outlineHover);
 		}
 		const inView = (p) =>
 			p.x >= view.x - 64 &&
@@ -1525,15 +1565,21 @@ async function boot(filesystem, label) {
 			{ piles: true },
 			...sorted.filter((e) => !(e.actor && displaySet.has(e.actor))),
 		];
-		// A wall redraw (clip + floor blit) only matters where a sprite can sit under it,
-		// so cull walls whose bbox misses every sprite's padded footprint. Hundreds of
-		// clip() calls per frame were the dominant draw cost (profiled on the demo).
-		const spriteBoxes = entities
-			.filter((e) => !e.wall && !e.piles)
-			.map((e) => (e.actor ?? e.proj ?? e.anim).Pos);
-		const SPR_L = 110;
-		const SPR_U = 170;
-		const SPR_D = 50;
+		// A wall redraw (clip + floor blit) only matters where a sprite that is ALREADY painted
+		// overlaps it (walls sort after the actors they must cover; a wall painted before an actor is
+		// pure waste, the floor already shows it). Track the real painted rects and only redraw walls
+		// that hit one — profiled: ~148 clip()+drawImage per frame before, the dominant GPU cost.
+		const paintedRects = [];
+		const noteRect = (frame, pos, mirrored) => {
+			const w = frame.image.width;
+			const h = frame.image.height;
+			const half = mirrored ? Math.max(frame.x, w - frame.x) : 0;
+			paintedRects.push(
+				mirrored
+					? { x: pos.x - half, y: pos.y - frame.y, w: half * 2, h }
+					: { x: pos.x - frame.x, y: pos.y - frame.y, w, h },
+			);
+		};
 		// GemRB STENCIL_ALPHA (Map.cpp:1366–1371): a selected/hovered actor behind a wall shows
 		// through it at 50%. Approximation of the dither: redraw those sprites half-transparent
 		// after the wall pass that covered them.
@@ -1574,12 +1620,8 @@ async function boot(filesystem, label) {
 						st.covered = true;
 				}
 				if (
-					spriteBoxes.some(
-						(p) =>
-							p.x + SPR_L >= b.x &&
-							p.x - SPR_L <= b.x + b.w &&
-							p.y + SPR_D >= b.y &&
-							p.y - SPR_U <= b.y + b.h,
+					paintedRects.some(
+						(r) => r.x < b.x + b.w && r.x + r.w > b.x && r.y < b.y + b.h && r.y + r.h > b.y,
 					)
 				)
 					drawWall(
@@ -1641,6 +1683,7 @@ async function boot(filesystem, label) {
 					const o = outline ? outlinedFrame(lit, outline) : null;
 					if (alpha < 1) ctx.globalAlpha = alpha;
 					drawActorFrame(ctx, o ?? lit, e.actor.Pos, sprite?.mirrored ?? false);
+					noteRect(o ?? lit, e.actor.Pos, sprite?.mirrored ?? false);
 					ctx.globalAlpha = 1;
 					if (selected.includes(e.actor) || e.actor === hoveredActor)
 						seeThrough.push({
@@ -1661,6 +1704,7 @@ async function boot(filesystem, label) {
 				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
 				if (frame) {
 					drawActorFrame(ctx, frame, proj.Pos, frame.mirrored ?? false);
+					noteRect(frame, proj.Pos, frame.mirrored ?? false);
 				} else {
 					// interim streak until the BAM lands (or for BAM-less projectiles)
 					ctx.fillStyle = "#ffe080";
@@ -1701,6 +1745,7 @@ async function boot(filesystem, label) {
 		ctx.globalAlpha = 1;
 		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).
 		renderVvcQueue(ctx, map.vvcCells);
+		const _t3 = performance.now();
 		// Day/night global tint (Game.cpp:2197–2239 GetGlobalTint/ApplyGlobalTint):
 		// multiply the lit scene by the tint color before the fog overlay. Indoor
 		// areas return null (no tint); outdoor night/dusk areas darken.
@@ -1772,6 +1817,7 @@ async function boot(filesystem, label) {
 		}
 		// Label chrome uses screen pixels. The BAM cycle hotspot supplies the
 		// world-space head position, stable across frames within the same stance.
+		const _t4 = performance.now();
 		for (const [actor, line] of speech) {
 			if (now - line.start >= SPEECH_DURATION || actor.getCurrentArea?.() !== map)
 				speech.delete(actor);
@@ -1810,7 +1856,13 @@ async function boot(filesystem, label) {
 				});
 			}
 		}
+		const _t5a = performance.now();
 		labels.render(worldLabels);
+		const _t5 = performance.now();
+		ema("floor", _t1 - _t0);
+		ema("ent", _t3 - _t1);
+		ema("post", _t4 - _t3);
+		ema("lbl", _t5 - _t5a);
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		const guiCanvas = guiActiveKey ? guiWindows.get(guiActiveKey)?.canvas : null;
 		if (guiCanvas) {
@@ -2150,6 +2202,8 @@ async function boot(filesystem, label) {
 	// Skipped callbacks neither draw nor tick the engine (the timer is wall-clock).
 	const FRAME_MS = 1000 / 60;
 	const perf = { last: 0, frames: 0, ticks: 0, since: 0 };
+	const perfGpu = params.get("perf") === "gpu";
+	const perfDetail = Boolean(params.get("perf"));
 	const perfEl = document.createElement("div");
 	perfEl.id = "perf";
 	perfEl.setAttribute("aria-hidden", "true");
@@ -2164,7 +2218,11 @@ async function boot(filesystem, label) {
 		if (now - perf.since >= 1000) {
 			const secs = (now - perf.since) / 1000;
 			if (perf.since)
-				perfEl.textContent = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps`;
+				perfEl.textContent = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps${
+					perfDetail
+						? ` | upd ${pt.upd.toFixed(1)} floor ${pt.floor.toFixed(1)} ent ${pt.ent.toFixed(1)} post ${pt.post.toFixed(1)} lbl ${pt.lbl.toFixed(1)}${perfGpu ? ` gpu ${pt.gpu.toFixed(1)}` : ""} ms · ${canvas.width}x${canvas.height}`
+						: ""
+				}`;
 			perf.since = now;
 			perf.frames = 0;
 			perf.ticks = 0;
@@ -2176,6 +2234,7 @@ async function boot(filesystem, label) {
 			return;
 		}
 		resumeClock();
+		const _f0 = performance.now();
 		// Sync the real camera region into the engine so script MoveViewPoint centering
 		// and clamping use the actual viewport size (GlobalTimer.setMoveViewPort).
 		eng.setViewportRegion({
@@ -2251,7 +2310,13 @@ async function boot(filesystem, label) {
 		// ChangeMap switched the engine's current area → project the new map.
 		if (!swapping && eng.game.currentArea && eng.game.currentArea.toUpperCase() !== areaName)
 			swapToArea(eng.game.currentArea);
+		if (advanced) ema("upd", performance.now() - _f0); // ms per ENGINE TICK (ticks run at 15/s, not every frame)
 		drawWorld();
+		if (perfGpu) {
+			const g0 = performance.now();
+			ctx.getImageData(0, 0, 1, 1); // forces the GPU queue to drain
+			ema("gpu", performance.now() - g0);
+		}
 	}
 	requestAnimationFrame(frame);
 }

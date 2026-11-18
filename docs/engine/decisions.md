@@ -1032,3 +1032,19 @@ Re-read `Map.cpp:86–140,2402–2485`. Host now draws only queued actors (`disp
 and a miss is copied into OPFS in the background (chunked `.part` file promoted on completion; quota guard at 90 %, per-file cap 512 MB). Measured on the
 demo: first load stores 26 files / 253 MB; the second load is 280 cache hits, 0 misses. `exists()`/`list()` still ask the inner source (path resolution needs
 the real listing), so this is a read cache, not an offline mode; no staleness check — `window.__grbFileCache.clear()` empties it, `?nocache=1` bypasses it.
+
+## 2026-11-18 — Tick rate independent of fps; cast stance held; frame perf breakdown
+
+- **GlobalTimer** (GlobalTimer.cpp:183 resets `startTime` to "now"): that quantises the tick rate to whole frame multiples — a 29 ms frame needs 3 frames per 66 ms tick
+  ⇒ 11.5 tps instead of 15, so the game ran slow at ~34 fps. `update()` now keeps the remainder (`thisTime − elapsed % interval`). Deviation; pinned by
+  `time.test.js` (45 ticks in 3 s at 29 ms frames).
+- **Cast stance**: `Actor.updateActorState`'s no-animation fallback forced `AWAKE` every tick, erasing the CAST stance one tick after `HandleCastingStance` set it
+  (the engine has no animation data — the host decodes sprites), so scripted/forced spells never showed a cast pose. The fallback now holds CAST until
+  `CastSpellEnd`, plays CONJURE as a ~9-tick one-shot, then READY (`actor-update-state.test.js`). Found with a deterministic cutscene trace
+  (fake clock, per-tick stance/spell/position of `CSJon`).
+- **Host frame cost** (profiled with `?perf=gpu`): wall redraws only for walls overlapping an already-painted sprite rect (148 → ~32 `clip()` per frame) and
+  interactive outlines batched into two `Path2D` strokes (102 → 2); GPU-synced frame time went from ~25 ms to ~3 ms in the test pane. `?perf=1|gpu`
+  shows per-stage ms (`upd` is per *engine tick*).
+- **AR0602 assassin (Ishad-Dud) survives Disintegrate** — traced, not fixed: the spell's projectile (PRO 217 `SMLLNPC`) is an enemies-only explosion
+  (`AFlags 64`), and both CSJon and ISHADDUD are EA 128 (neutral) in the demo data, so `Projectile::CalculateTargetFlag`/`Actor::ValidTarget` (ported faithfully)
+  exclude him. If the original kills him, an allegiance change happens that this build does not perform.

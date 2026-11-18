@@ -95,3 +95,23 @@ test("UpdateProjectiles: advances all, removes expired (Map.cpp:1610–1621)", (
 	assert.ok(map.projectiles.includes(intact));
 	assert.ok(!map.projectiles.includes(expired));
 });
+
+test("UpdateActorState without animation data holds CAST and times CONJURE (cutscene spells showed no cast pose)", () => {
+	const a = mkActor();
+	a.currentStance = { anim: [], shadow: [] }; // engine runs headless: the host owns sprites
+	let stance = IE_ANI.CAST;
+	a.getStance = () => stance;
+	a.setStance = (s) => {
+		stance = s;
+	};
+	for (let i = 0; i < 40; i++) a.updateActorState();
+	assert.equal(stance, IE_ANI.CAST, "CAST loops until CastSpellEnd switches stance");
+	stance = IE_ANI.CONJURE;
+	for (let i = 0; i < 8; i++) a.updateActorState();
+	assert.equal(stance, IE_ANI.CONJURE, "CONJURE plays as a one-shot (~9 frames)");
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.READY, "then falls back to READY");
+	stance = IE_ANI.WALK;
+	a.updateActorState();
+	assert.equal(stance, IE_ANI.AWAKE, "other animation-less stances keep the old fallback");
+});

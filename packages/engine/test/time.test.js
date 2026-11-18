@@ -223,3 +223,25 @@ test("GlobalTimer Freeze (GlobalTimer.cpp:18–31)", () => {
 	assert.equal(gt.startTime, 1100);
 	assert.equal(DF_FREEZE_SCRIPTS, 8);
 });
+
+test("GlobalTimer keeps the tick rate at 15 tps for a 29 ms frame time (no frame-multiple quantisation)", () => {
+	const { gc, wm, game, calls } = hostMocks();
+	let now = 1000;
+	const gt = new GlobalTimer({
+		getMilliseconds: () => now,
+		gameControl: gc,
+		windowManager: wm,
+		game,
+		time: { ticksPerSec: 15, fade_default: 20, fade_reset: 150 },
+	});
+	gt.update(); // initialise startTime
+	calls.length = 0;
+	let ticks = 0;
+	for (let t = 0; t < 3000; t += 29) {
+		now += 29;
+		if (gt.update() && calls.includes("advance1")) ticks++;
+		calls.length = 0;
+	}
+	// 3000 ms at 15 tps = 45 ticks; the old reset-to-now behaviour yielded ≈ 34.
+	assert.ok(ticks >= 43 && ticks <= 46, `got ${ticks} ticks`);
+});
