@@ -1068,3 +1068,37 @@ test("stopParty clears queued actions of the selected PCs but not during cutscen
 	assert.equal(eng.stopParty(), 0, "commands are blocked in a cutscene");
 	eng.gameControl.setCutSceneMode(false);
 });
+
+test("restParty reports a reason when resting is refused and rests when allowed", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { composeAreaView } = await import("@grb/engine");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
+	eng.cache.setSearchmap("AR0602", area.searchmap);
+	await eng.cache.prefetchArea("AR0602");
+	const pc = eng.createPartyMember({ classId: 2, level: 3, name: "FIGHTER" });
+	eng.game.joinParty(pc);
+	eng.game.getMap("AR0602", true);
+	pc.setPos({ x: 100, y: 100 }, true);
+	// a mind-controlled (berserk-checked) party member may not rest
+	pc.setBase(IE.IE_CHECKFORBERSERK, 1);
+	pc.refreshEffects?.();
+	const refused = await eng.restParty();
+	assert.equal(refused.ok, false);
+	assert.ok(refused.text.length > 0, "a reason is returned");
+	pc.setBase(IE.IE_CHECKFORBERSERK, 0);
+	pc.refreshEffects?.();
+	const t0 = eng.game.gameTime;
+	const ok = await eng.restParty({ checks: 0 });
+	assert.equal(ok.ok, true);
+	assert.ok(eng.game.gameTime > t0, "8 hours passed");
+});

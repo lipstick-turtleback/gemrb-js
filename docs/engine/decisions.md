@@ -886,3 +886,11 @@ IE_LEVEL/2/3 in name order) with GetNextLevelExp per class; `eng.classProgress(p
 also shows Lore (GUIREC.GetLore: IE_LORE floored at 0). Dual-classed characters are not modelled. `eng.stopParty()`
 is the Stop button: `stop()` on each selected PC, refused while commands are blocked (cutscene/dialogue). Pinned in
 class-kits.test.js and boot.test.js.
+
+## 2026-11-18 — Rest command with refusal reasons
+
+`Game.canPartyRest` (Game.cpp:1743–1846) already returned a reason; nothing in the host called it. Added
+`eng.restParty({checks, hp})`: checks default to area/scattered/control/enemies; a refusal resolves the HCStrings
+key (e.g. MayNotRest, CantRestMonsters) or strref to text and emits it to the log; success rests 8 hours via
+`Game.restParty` and reports the hours. Menu button + `Z` hotkey. GemRB has no party-AI toggle in the oracle
+(the original BG2 AI button swaps the class script slot), so that item is dropped from the gap list.

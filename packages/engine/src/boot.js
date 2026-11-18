@@ -42,7 +42,7 @@ import {
 import { DialogHandler } from "./core/DialogHandler.js";
 import { StrRefs } from "./core/DisplayMessage.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { Game } from "./core/Game.js";
+import { Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
@@ -860,6 +860,13 @@ export async function bootEngine({
 	const strRefs = new StrRefs();
 	const hcString = (idx, speaker = null) =>
 		getString(strRefs.loadedTable ? strRefs.get(idx, speaker) : idx);
+
+	/** HCStrings index → text, fetching the TLK entry first (UI feedback for refusals). */
+	const getHCStringAsync = async (idx) => {
+		const ref = strRefs.loadedTable ? strRefs.get(idx, null) : idx;
+		await prefetchString(ref).catch(() => "");
+		return hcString(idx);
+	};
 
 	// --- feedback seams (DisplayMessage) — the host subscribes via eng.onDisplayString ---
 	const feedback = { onString: null };
@@ -2366,6 +2373,36 @@ export async function bootEngine({
 			for (const a of who) a.stop();
 			return who.length;
 		},
+		/**
+		 * The Rest button (GameControl RestParty). Runs Game.CanPartyRest with the given checks (default:
+		 * area type, scattered party, mind control, nearby enemies); a refusal returns the reason text
+		 * (e.g. "You may not rest here"). On success the party rests 8 hours (heal, recharge, memorize).
+		 * @returns {Promise<{ok: boolean, text: string}>}
+		 */
+		restParty: async ({
+			checks = RestChecks.Area | RestChecks.Scattered | RestChecks.InControl | RestChecks.Enemies,
+			hp = 0,
+		} = {}) => {
+			const err = {};
+			if (!game.canPartyRest(checks, err)) {
+				const reason = err.reason;
+				const idx = typeof reason === "string" ? HCStrings[reason] : undefined;
+				let text = "You can't rest right now.";
+				if (typeof reason === "number") {
+					text = (await prefetchString(reason).catch(() => "")) || text;
+				} else if (idx !== undefined) {
+					text = (await getHCStringAsync(idx).catch(() => "")) || text;
+				}
+				emitString(text, null);
+				return { ok: false, text };
+			}
+			const before = game.gameTime;
+			game.restParty(checks, 0, hp);
+			const hours = Math.round((game.gameTime - before) / timeStruct.hour_size);
+			const text = `Rested for ${hours} hour${hours === 1 ? "" : "s"}.`;
+			emitString(text, null);
+			return { ok: true, text };
+		},
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {
 			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
@@ -2378,12 +2415,7 @@ export async function bootEngine({
 			const name = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)]?.split("_")[0];
 			return name ? getNextLevelExp(gameData, name, pc.getStat(IE.IE_LEVEL)) : 0;
 		},
-		/** HCStrings index → text, fetching the TLK entry first (UI feedback for refused moves). */
-		getHCStringAsync: async (idx) => {
-			const ref = strRefs.loadedTable ? strRefs.get(idx, null) : idx;
-			await prefetchString(ref).catch(() => "");
-			return hcString(idx);
-		},
+		getHCStringAsync,
 		canUseItemType: (slottype, item, actor, feedback, equipped, say) =>
 			itemTypes.canUseItemType(slottype, item, actor, feedback, equipped, say),
 		clickInfoPoint,

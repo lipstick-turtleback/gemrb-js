@@ -1324,3 +1324,7 @@ fieldset {
 #gameui .rec-grid {
 	grid-template-columns: 210px 1fr;
 }
+#gameui .menu {
+	flex-wrap: wrap;
+	max-width: 188px;
+}

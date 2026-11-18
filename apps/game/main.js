@@ -1678,6 +1678,11 @@ async function boot(filesystem, label) {
 		const guiKey = ev.key.toLowerCase();
 		// Plain keys drive the Preact windows (BG2 hotkeys); Shift+I/R/S keeps the
 		// original-CHU window renderer (the faithful GUI port) for comparison.
+		if (ev.key.toLowerCase() === "z" && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
+			eng.restParty(); // refusal reasons and the result go to the game log
+			ev.preventDefault();
+			return;
+		}
 		if (ev.key === " " && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
 			eng.setPause(!eng.isPaused(), { forced: true }); // BG2: Space toggles pause
 			ev.preventDefault();

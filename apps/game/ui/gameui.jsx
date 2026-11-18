@@ -1129,6 +1129,7 @@ const MENU = [
 	["store", "Barter", "B", "⚖"],
 	["log", "Game log", "L", "📜"],
 	["pause", "Pause / resume", "Space", "⏯"],
+	["rest", "Rest", "Z", "🛏"],
 ];
 
 function Menu({ open, toggle, eng }) {
@@ -1147,9 +1148,11 @@ function Menu({ open, toggle, eng }) {
 					onClick={() =>
 						id === "log"
 							? window.dispatchEvent(new Event("grb-toggle-log"))
-							: id === "pause"
-								? eng.setPause(!eng.isPaused(), { forced: true })
-								: toggle(id)
+							: id === "rest"
+								? void eng.restParty()
+								: id === "pause"
+									? eng.setPause(!eng.isPaused(), { forced: true })
+									: toggle(id)
 					}
 				>
 					<span aria-hidden="true">{glyph}</span>
