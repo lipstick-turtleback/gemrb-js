@@ -1671,7 +1671,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetReverbProperties (Map.cpp:244–251) — mechanical port, unverified. */
 	getReverbProperties() {
-		console.warn("unverified, mechanically translated: Map.GetReverbProperties");
 		if (this.reverb) return this.reverb.properties;
 		return { type: 0 /* EFX_REVERB_GENERIC */, enabled: true };
 	}
@@ -1691,7 +1690,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetTraversabilityCacheData (Map.cpp:696–699) — mechanical port, unverified. */
 	getTraversabilityCacheData() {
-		console.warn("unverified, mechanically translated: Map.GetTraversabilityCacheData");
 		return this.traversabilityCache?.getData?.() ?? null;
 	}
 
@@ -1709,7 +1707,6 @@ export class AreaMap extends Scriptable {
 
 	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — mechanical port, unverified. */
 	handleAutopauseForVisible(actor, doPause) {
-		console.warn("unverified, mechanically translated: Map.HandleAutopauseForVisible");
 		// this MC_ENABLED use looks more like MC_BEENINPARTY it replaced; leftover?
 		if (
 			actor.Modified[IE.IE_EA] > 200 /* EA_EVILCUTOFF */ &&
@@ -1991,7 +1988,6 @@ export class AreaMap extends Scriptable {
 
 	/** ResolveTerrainSound (Map.cpp:648–676) — mechanical port, unverified (terrain.2da sound groups). */
 	resolveTerrainSound(resref, p) {
-		console.warn("unverified, mechanically translated: Map.ResolveTerrainSound");
 		// lazy-load the terrain.2da sound groups (static in upstream)
 		if (!this._terrainSounds) {
 			this._terrainSounds = new Map();

@@ -1,0 +1,23 @@
+// Synthetic pins for Map::GetReverbProperties (default generic) +
+// GetTraversabilityCacheData (null when absent), Map.cpp.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { AreaMap } from "../src/core/Map.js";
+
+test("GetReverbProperties: default generic; reverb overrides", () => {
+	assert.deepEqual(AreaMap.prototype.getReverbProperties.call({ reverb: null }), {
+		type: 0,
+		enabled: true,
+	});
+	assert.deepEqual(
+		AreaMap.prototype.getReverbProperties.call({ reverb: { properties: { type: 5 } } }),
+		{ type: 5 },
+	);
+});
+
+test("GetTraversabilityCacheData: absent -> null", () => {
+	assert.equal(AreaMap.prototype.getTraversabilityCacheData.call({}), null);
+});
