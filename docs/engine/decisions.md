@@ -1025,3 +1025,10 @@ contains no night variants, so tests pin only the selection logic.
 Re-read `Map.cpp:86–140,2402–2485`. Host now draws only queued actors (`displayQueue ∪ runQueue`; Priority::Ignore is not drawn), paints Display-queue
 (dead) actors first, then pile markers, then everything else by depth — correcting an earlier note that put piles on top. See
 [`specs/rendering-order.md`](specs/rendering-order.md) (pile + queue rules).
+
+## 2026-11-18 — Browser-storage read cache (OPFS)
+
+`@grb/platform-web/cache-filesystem` wraps any `GameFilesystem` (picked folder or `?game=` HTTP): `open()` tries the OPFS cache first, then the inner source,
+and a miss is copied into OPFS in the background (chunked `.part` file promoted on completion; quota guard at 90 %, per-file cap 512 MB). Measured on the
+demo: first load stores 26 files / 253 MB; the second load is 280 cache hits, 0 misses. `exists()`/`list()` still ask the inner source (path resolution needs
+the real listing), so this is a read cache, not an offline mode; no staleness check — `window.__grbFileCache.clear()` empties it, `?nocache=1` bypasses it.

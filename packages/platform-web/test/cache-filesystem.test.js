@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CachedFilesystem, cacheKey } from "../src/cache-filesystem.js";
+
+/** Minimal in-memory OPFS: directories, files, writable streams, move, removeEntry. */
+function fakeDir() {
+	const entries = new Map();
+	const dir = {
+		kind: "directory",
+		entries,
+		async getDirectoryHandle(name, { create } = {}) {
+			let e = entries.get(name);
+			if (!e) {
+				if (!create) throw new Error("NotFound");
+				e = fakeDir();
+				entries.set(name, e);
+			}
+			return e;
+		},
+		async getFileHandle(name, { create } = {}) {
+			let e = entries.get(name);
+			if (!e) {
+				if (!create) throw new Error("NotFound");
+				e = fakeFile(dir, name);
+				entries.set(name, e);
+			}
+			return e;
+		},
+		async removeEntry(name) {
+			if (!entries.delete(name)) throw new Error("NotFound");
+		},
+	};
+	return dir;
+}
+function fakeFile(parent, name) {
+	const f = {
+		kind: "file",
+		bytes: new Uint8Array(0),
+		async getFile() {
+			return new Blob([f.bytes]);
+		},
+		async createWritable() {
+			const chunks = [];
+			return {
+				async write(data) {
+					chunks.push(data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data);
+				},
+				async close() {
+					f.bytes = Buffer.concat(chunks);
+				},
+				async abort() {},
+			};
+		},
+		async move(dest, newName) {
+			parent.entries.delete(name);
+			dest.entries.set(newName, f);
+			name = newName;
+			parent = dest;
+		},
+	};
+	return f;
+}
+
+function innerFs(files) {
+	const opened = [];
+	return {
+		opened,
+		async open(rel) {
+			opened.push(rel);
+			const bytes = files[rel.toLowerCase()];
+			if (!bytes) throw new Error("ENOENT");
+			return {
+				name: rel,
+				size: bytes.length,
+				async read(o, l) {
+					return bytes.slice(o, o + l);
+				},
+				async close() {},
+			};
+		},
+		async exists(rel) {
+			return rel.toLowerCase() in files;
+		},
+		async list() {
+			return Object.keys(files);
+		},
+	};
+}
+
+test("miss reads the inner fs and fills the cache; the next open never touches the inner fs", async () => {
+	const root = fakeDir();
+	const inner = innerFs({ "data/a.bif": Uint8Array.from([1, 2, 3, 4, 5]) });
+	const fs = new CachedFilesystem(inner, { namespace: "http://x/game", root: async () => root });
+
+	const first = await fs.open("data/A.bif");
+	assert.deepEqual([...(await first.read(1, 3))], [2, 3, 4]);
+	await fs.settle();
+	assert.equal(fs.stats.misses, 1);
+	assert.equal(fs.stats.storedFiles, 1);
+
+	const second = await fs.open("DATA/a.bif");
+	assert.deepEqual([...(await second.read(0, 5))], [1, 2, 3, 4, 5]);
+	assert.equal(fs.stats.hits, 1);
+	assert.equal(inner.opened.length, 1, "inner opened only on the miss");
+});
+
+test("cache wins over the inner fs even when the inner fs would now fail (priority: cache first)", async () => {
+	const root = fakeDir();
+	const bytes = Uint8Array.from([9, 9, 9]);
+	const warm = new CachedFilesystem(innerFs({ "k.key": bytes }), {
+		namespace: "n",
+		root: async () => root,
+	});
+	await (await warm.open("k.key")).close();
+	await warm.settle();
+	const cold = new CachedFilesystem(innerFs({}), { namespace: "n", root: async () => root });
+	assert.deepEqual([...(await (await cold.open("k.key")).read(0, 3))], [9, 9, 9]);
+});
+
+test("oversize files and quota-limited stores are skipped", async () => {
+	const root = fakeDir();
+	const inner = innerFs({ "big.bif": new Uint8Array(100), "ok.2da": new Uint8Array(10) });
+	const fs = new CachedFilesystem(inner, {
+		namespace: "n",
+		root: async () => root,
+		maxFileBytes: 50,
+		estimate: async () => ({ usage: 0, quota: 1000 }),
+	});
+	await fs.open("big.bif");
+	await fs.open("ok.2da");
+	await fs.settle();
+	assert.equal(fs.stats.skipped, 1);
+	assert.equal(fs.stats.storedFiles, 1);
+
+	const tight = new CachedFilesystem(innerFs({ "x.bif": new Uint8Array(100) }), {
+		namespace: "t",
+		root: async () => root,
+		estimate: async () => ({ usage: 950, quota: 1000 }),
+	});
+	await tight.open("x.bif");
+	await tight.settle();
+	assert.equal(tight.stats.storedFiles, 0, "quota guard stops the copy");
+});
+
+test("storage unavailable behaves as a pass-through; clear() drops the namespace", async () => {
+	const broken = new CachedFilesystem(innerFs({ "a.bin": Uint8Array.from([1]) }), {
+		namespace: "n",
+		root: async () => {
+			throw new Error("no OPFS");
+		},
+	});
+	assert.deepEqual([...(await (await broken.open("a.bin")).read(0, 1))], [1]);
+	await broken.settle();
+
+	const root = fakeDir();
+	const fs = new CachedFilesystem(innerFs({ "a.bin": Uint8Array.from([1]) }), {
+		namespace: "n",
+		root: async () => root,
+	});
+	await fs.open("a.bin");
+	await fs.settle();
+	await fs.clear();
+	await fs.open("a.bin");
+	assert.equal(fs.stats.hits, 0);
+});
+
+test("cacheKey is flat, case-folded and OPFS-safe", () => {
+	assert.equal(cacheKey("Data/Areas.BIF"), cacheKey("data/areas.bif"));
+	assert.ok(!cacheKey("data/a b.bif").includes("/"));
+	assert.ok(!cacheKey("data/a b.bif").includes("%"));
+});

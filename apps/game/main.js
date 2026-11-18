@@ -42,6 +42,7 @@ mainLogger.setLevel(
 );
 
 import { createAudioService } from "@grb/platform-web/audio";
+import { CachedFilesystem } from "@grb/platform-web/cache-filesystem";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -2287,6 +2288,19 @@ async function loadHandle() {
 	});
 }
 
+// Browser-storage read cache (OPFS) in front of every source: cached browser file → the opened
+// folder / HTTP. `?nocache=1` bypasses it; `window.__grbFileCache.clear()` empties it.
+function withCache(fs, namespace) {
+	if (
+		new URLSearchParams(location.search).get("nocache") === "1" ||
+		!navigator.storage?.getDirectory
+	)
+		return fs;
+	const cached = new CachedFilesystem(fs, { namespace });
+	window.__grbFileCache = cached;
+	return cached;
+}
+
 document.getElementById("pick").addEventListener("click", async () => {
 	if (!("showDirectoryPicker" in window)) {
 		setStatus("File System Access unavailable — use ?game=<url>");
@@ -2295,7 +2309,7 @@ document.getElementById("pick").addEventListener("click", async () => {
 	try {
 		const dir = await window.showDirectoryPicker({ mode: "read" });
 		await saveHandle(dir).catch(() => {}); // best-effort persistence
-		await boot(new WebFilesystem(dir), dir.name);
+		await boot(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
 	} catch (err) {
 		if (err?.name !== "AbortError") setStatus(`boot failed: ${err.message}`);
 	}
@@ -2303,7 +2317,7 @@ document.getElementById("pick").addEventListener("click", async () => {
 
 const gameUrl = new URLSearchParams(location.search).get("game");
 if (gameUrl) {
-	boot(new HttpFilesystem(gameUrl), gameUrl).catch((err) =>
+	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl).catch((err) =>
 		setStatus(`boot failed: ${err.message}`),
 	);
 } else if ("indexedDB" in window) {
@@ -2315,7 +2329,8 @@ if (gameUrl) {
 			let perm = await handle.queryPermission({ mode: "read" });
 			if (perm !== "granted")
 				perm = await handle.requestPermission({ mode: "read" }).catch(() => "denied");
-			if (perm === "granted") await boot(new WebFilesystem(handle), handle.name);
+			if (perm === "granted")
+				await boot(withCache(new WebFilesystem(handle), `folder:${handle.name}`), handle.name);
 			else setStatus("picked folder needs re-opening (permission) — use Open game folder…");
 		})
 		.catch(() => {});
