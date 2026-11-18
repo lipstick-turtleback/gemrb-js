@@ -864,3 +864,11 @@ port had the computation but no report. `core/CombatDetails.js` assembles the sa
 range/proficiency, damage dice and bonuses, APR, crit range/multiplier, AC and to-hit component breakdowns, damage
 opcodes) and `damageRange` derives min–max (dice + folded bonus + strength). Exposed as `eng.combatDetails` /
 `eng.damageRange`; Inventory shows Damage and an AC tooltip, Record's Overview shows AC and to-hit breakdowns.
+
+## 2026-11-18 — Pause and formation commands for the host
+
+`Interface::SetPause` (Interface.cpp:4051–4074) was only a script-action seam. Added `eng.setPause/isPaused`
+(freezes via DF_FREEZE_SCRIPTS so `updateGameLoop` stops the timer; refuses soft pauses in cutscenes/dialogue
+unless forced; emits the Paused/Unpaused string) and `eng.setFormation/getFormationInfo` (Game.WhichFormation;
+a game with all-zero saved presets gets table order 0..4). UI: Space/menu pause with a PAUSED badge and a formation
+select in the action bar. Pinned in boot.test.js; verified in the browser pane.

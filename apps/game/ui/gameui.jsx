@@ -1064,6 +1064,21 @@ function ActionBar({ eng, assets, pc, api }) {
 					{spells.length === 0 && <span class="muted">No memorized spells</span>}
 				</div>
 			</div>
+			<div class="ab-group">
+				<h5>Formation</h5>
+				<select
+					class="ab-form"
+					value={eng.getFormationInfo().selected}
+					onChange={(e) => eng.setFormation(Number(e.currentTarget.value))}
+					aria-label="Party formation"
+				>
+					{eng.getFormationInfo().names.map((n, i) => (
+						<option key={i} value={i}>
+							{n}
+						</option>
+					))}
+				</select>
+			</div>
 			{armed && (
 				<button type="button" class="ab-cancel" onClick={() => api.onCancel?.()}>
 					Cancel ✕<small>pick a target</small>
@@ -1079,9 +1094,10 @@ const MENU = [
 	["spells", "Spells", "S", "📖"],
 	["store", "Barter", "B", "⚖"],
 	["log", "Game log", "L", "📜"],
+	["pause", "Pause / resume", "Space", "⏯"],
 ];
 
-function Menu({ open, toggle }) {
+function Menu({ open, toggle, eng }) {
 	const log = document.getElementById("combatlog");
 	const logOpen = log ? log.style.display !== "none" : false;
 	const unread = Number(log?.dataset.unread ?? 0);
@@ -1091,11 +1107,15 @@ function Menu({ open, toggle }) {
 				<button
 					type="button"
 					key={id}
-					class={(id === "log" ? logOpen : open[id]) ? "on" : ""}
+					class={(id === "log" ? logOpen : id === "pause" ? eng?.isPaused() : open[id]) ? "on" : ""}
 					title={`${label} (${key})`}
 					aria-label={label}
 					onClick={() =>
-						id === "log" ? window.dispatchEvent(new Event("grb-toggle-log")) : toggle(id)
+						id === "log"
+							? window.dispatchEvent(new Event("grb-toggle-log"))
+							: id === "pause"
+								? eng.setPause(!eng.isPaused(), { forced: true })
+								: toggle(id)
 					}
 				>
 					<span aria-hidden="true">{glyph}</span>
@@ -1167,7 +1187,7 @@ function GameUI({ eng, compression, api }) {
 	};
 	api.closeStore = () => setStoreRef("");
 	const z = (id) => 10 + order.indexOf(id);
-	if (!pc) return <Menu open={open} toggle={toggle} />;
+	if (!pc) return <Menu open={open} toggle={toggle} eng={eng} />;
 	const shared = { eng, assets, pc, pcs, setPc: setCurrent };
 	const win = (id, title, width, initial, body) =>
 		open[id] && (
@@ -1185,7 +1205,7 @@ function GameUI({ eng, compression, api }) {
 		);
 	return (
 		<>
-			<Menu open={open} toggle={toggle} />
+			<Menu open={open} toggle={toggle} eng={eng} />
 			<Roster
 				eng={eng}
 				assets={assets}
@@ -1196,6 +1216,7 @@ function GameUI({ eng, compression, api }) {
 					eng.game.selectActor?.(p, true, 1 /* SELECT_REPLACE */);
 				}}
 			/>
+			{eng.isPaused() && <div class="paused-badge">Paused</div>}
 			<ActionBar eng={eng} assets={assets} pc={pc} api={api} />
 			{win("inventory", "Inventory", 560, { x: 90, y: 20 }, <InventoryWin {...shared} />)}
 			{win("character", "Character record", 520, { x: 130, y: 40 }, <CharacterWin {...shared} />)}

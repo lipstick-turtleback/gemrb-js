@@ -2245,6 +2245,42 @@ export async function bootEngine({
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,
+		/**
+		 * Interface::SetPause (Interface.cpp:4051–4074): freeze/unfreeze scripts through
+		 * DF_FREEZE_SCRIPTS. Soft pauses are ignored in cutscenes/dialogue unless `forced`
+		 * (PF_FORCED). @returns {boolean} whether the state changed
+		 */
+		setPause: (on, { quiet = false, forced = false } = {}) => {
+			if (!forced && gameControl.inCutSceneMode()) return false;
+			const paused = Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+			if (paused === Boolean(on)) return false;
+			gameControl.setDialogueFlags(DF_FREEZE_SCRIPTS, on ? BitOp.OR : BitOp.NAND);
+			if (!quiet) {
+				const idx = on ? HCStrings.Paused : HCStrings.Unpaused;
+				prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
+					.catch(() => "")
+					.then(() => emitString(hcString(idx), null, { color: "red" }));
+			}
+			return true;
+		},
+		isPaused: () => Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS),
+		/** GameSetFormation(Which): choose one of the 5 preset formations (Game.WhichFormation). */
+		setFormation: (which) => {
+			if (!Number.isInteger(which) || which < 0 || which > 4) return false;
+			// a game without saved presets (all zero) gets the table order 0..4
+			if (game.formations.every((f) => f === 0)) game.formations = [0, 1, 2, 3, 4];
+			game.whichFormation = which;
+			return true;
+		},
+		/** Preset formation index and the 5 preset names (formatio.2da row names). */
+		getFormationInfo: () => {
+			const tab = gameData.loadTable("formatio", true);
+			if (game.formations.every((f) => f === 0)) game.formations = [0, 1, 2, 3, 4];
+			return {
+				selected: game.whichFormation,
+				names: game.formations.map((f) => tab?.getRowName(f) ?? `Formation ${f}`),
+			};
+		},
 		/** GemRB.GetCombatDetails for the PC's main/off hand (AC, to-hit and damage breakdowns). */
 		combatDetails: (pc, hand = 0) => getCombatDetailsReport(pc, hand),
 		damageRange,

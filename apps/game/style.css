@@ -1269,3 +1269,25 @@ fieldset {
 #gameui .msg.bad {
 	color: var(--ui-bad);
 }
+
+#gameui .paused-badge {
+	position: absolute;
+	top: 10px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 3px 14px;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: #fff;
+	background: color-mix(in srgb, var(--ui-bad) 80%, #000);
+	border-radius: 999px;
+	pointer-events: none;
+}
+#gameui .ab-form {
+	padding: 5px 8px;
+	color: inherit;
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+}

@@ -980,3 +980,33 @@ test("combat details report: AC/to-hit breakdown and weapon damage range", {
 	pc.refreshEffects?.();
 	assert.deepEqual(eng.combatDetails(pc, 0), {});
 });
+
+test("pause freezes scripts (soft pause refused in cutscenes) and formations select presets", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	assert.equal(eng.isPaused(), false);
+	assert.equal(eng.setPause(true, { quiet: true }), true);
+	assert.equal(eng.isPaused(), true);
+	assert.equal(eng.setPause(true, { quiet: true }), false, "already paused");
+	assert.equal(eng.setPause(false, { quiet: true }), true);
+	eng.gameControl.setCutSceneMode(true);
+	assert.equal(eng.setPause(true, { quiet: true }), false, "soft pause refused in a cutscene");
+	assert.equal(eng.setPause(true, { quiet: true, forced: true }), true, "PF_FORCED overrides");
+	eng.setPause(false, { quiet: true, forced: true });
+	eng.gameControl.setCutSceneMode(false);
+	const info = eng.getFormationInfo();
+	assert.equal(info.names.length, 5);
+	assert.equal(eng.setFormation(2), true);
+	assert.equal(eng.getFormationInfo().selected, 2);
+	assert.equal(eng.game.getFormation(), 2);
+	assert.equal(eng.setFormation(7), false);
+});
