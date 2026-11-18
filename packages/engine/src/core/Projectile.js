@@ -1255,7 +1255,6 @@ export class Projectile {
 
 	/** AddTrail (Projectile.cpp:650–680) — mechanical port, unverified (host VEF seam). */
 	addTrail(bAM, pal) {
-		console.warn("unverified, mechanically translated: Projectile.AddTrail");
 		const vef = this.services.getVEFObject?.(bAM, false);
 		if (!vef) return 0;
 		const sca = vef.getSingleObject?.();
@@ -1588,7 +1587,6 @@ export class Projectile {
 
 	/** GetPaletteCopy (Projectile.cpp:162–173) — mechanical port, unverified. */
 	getPaletteCopy(anims, pal) {
-		console.warn("unverified, mechanically translated: Projectile.GetPaletteCopy");
 		if (pal) return pal;
 		for (const anim of anims) {
 			const spr = anim?.getFrame?.(0);
@@ -1601,7 +1599,6 @@ export class Projectile {
 
 	/** GetSmokeAnim (Projectile.cpp:197–213) — mechanical port, unverified. */
 	getSmokeAnim() {
-		console.warn("unverified, mechanically translated: Projectile.GetSmokeAnim");
 		const avatarsRowNum = this.services.getAvatarsCount?.() ?? 0;
 		this.SmokeAnimID &= 0xfff0; // hack: ignore the subtypes
 		for (let i = 0; i < avatarsRowNum; i++) {
@@ -1751,7 +1748,6 @@ export class Projectile {
 
 	/** SetupPalette (Projectile.cpp:149–160) — mechanical port, unverified. */
 	setupPalette(anim, pal, gradients) {
-		console.warn("unverified, mechanically translated: Projectile.SetupPalette");
 		const Colors = [];
 		for (let i = 0; i < 7; i++) Colors[i] = gradients[i];
 		const p = this.getPaletteCopy(anim, pal);
