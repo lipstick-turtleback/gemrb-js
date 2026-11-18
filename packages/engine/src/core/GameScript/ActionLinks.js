@@ -446,8 +446,9 @@ export const CC = Object.freeze({
 	SCRIPTNAME: 128,
 });
 
-/** PolymorphCopyCore (GSUtils.cpp:732–744) — unverified, mechanically translated: */
-function polymorphCopyCore(src, tar) {
+/** PolymorphCopyCore (GSUtils.cpp:732–744) — verified: copies animation id, armor
+ * type, 7 colors, short/long name. Pinned by polymorph-copy.test.js. */
+export function polymorphCopyCore(src, tar) {
 	tar.setBase(IE.IE_ANIMATION_ID, src.getStat(IE.IE_ANIMATION_ID));
 	tar.setBase(IE.IE_ARMOR_TYPE, src.getStat(IE.IE_ARMOR_TYPE));
 	for (let i = 0; i < 7; i++) tar.setBase(IE.IE_COLORS + i, src.getStat(IE.IE_COLORS + i));
