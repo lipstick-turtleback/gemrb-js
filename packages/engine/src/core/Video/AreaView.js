@@ -30,6 +30,8 @@ const OVERLAY_ALPHA = 0.5;
  * @property {import("../formats/wed.js").Wed} wed
  * @property {RgbaCanvas} canvas floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
+ * @property {{cells: Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>, tiles: Map<number, Uint8Array>, water: Map<number, Uint8Array[]>}} anim
+ *   animated water cells (see composeAreaView) — host recomposites them at 15 fps
  * @property {?ReturnType<typeof parseSearchmap>} searchmap PathMapFlags grid (null when the area ships no SR.bmp)
  * @property {Array<{name: string, closed: boolean, cells: Array<{x: number, y: number, secondary?: Uint8Array}>}>} doorArt
  *   WED door entries: `name` upper-case short name (ARE doors match on it,
@@ -201,7 +203,9 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		}
 		const cell = readTileCell(wed, z, 0, 0);
 		const indices = readTileIndices(wed, z, cell);
-		overlayTiles.push(indices.length > 0 ? { tis: overlay.tileset, index: indices[0] } : null);
+		overlayTiles.push(
+			indices.length > 0 ? { tis: overlay.tileset, index: indices[0], all: indices } : null,
+		);
 	}
 
 	// Door art: ARE doors ↔ WED door table entries. TileMap::AddDoor resolves
@@ -253,6 +257,26 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		doorArt.push({ name: d.name.toUpperCase(), closed: d.closed, cells });
 	}
 
+	// Animated water (TileOverlay::DrawOverlay: the overlay tile is an Animation over ALL of
+	// its indices, NextFrame() at 15 fps, TileOverlay.cpp:78–95). The floor is baked at frame 0;
+	// this table lets the host re-composite just the water cells per frame.
+	/** @type {Map<number, Uint8Array[]>} overlay layer z → decoded water frames */
+	const waterFrames = new Map();
+	for (let z = 1; z < overlayTiles.length; z++) {
+		const water = overlayTiles[z];
+		if (!water || water.all.length < 2) continue;
+		const frames = [];
+		for (const idx of water.all) {
+			const rgba = await tileRgba(water.tis, idx);
+			if (rgba) frames.push(rgba);
+		}
+		if (frames.length > 1) waterFrames.set(z, frames);
+	}
+	/** @type {Map<number, Uint8Array>} base-tis tile index → RGBA for cells re-composited per frame */
+	const animTiles = new Map();
+	/** @type {Array<{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}>} */
+	const animCells = [];
+
 	const canvas = new RgbaCanvas(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
 	let blankBaseTiles = 0;
 	for (let y = 0; y < wed.height; y++) {
@@ -274,10 +298,28 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 
 			// Overlay layers (water and friends) gated by the tile's mask bits.
 			if (cell.overlayMask === 0) continue;
+			/** @type {{x:number,y:number,base:number|null,layers:Array<{z:number,mask:number|null}>}|null} */
+			let animCell = null;
 			let mask = 2;
 			for (let z = 1; z < activeOverlays.length; z++) {
 				if (activeOverlays[z] && cell.overlayMask & mask) {
 					const water = overlayTiles[z];
+					if (waterFrames.has(z)) {
+						if (!animCell) {
+							animCell = { x, y, base: indices.length > 0 ? indices[0] : null, layers: [] };
+							animCells.push(animCell);
+							if (animCell.base !== null && !animTiles.has(animCell.base)) {
+								const b = await tileRgba(baseTisName, animCell.base);
+								if (b) animTiles.set(animCell.base, b);
+							}
+						}
+						const maskIdx = cell.secondary !== 0xffff ? cell.secondary : null;
+						if (maskIdx !== null && !animTiles.has(maskIdx)) {
+							const m = await tileRgba(baseTisName, maskIdx);
+							if (m) animTiles.set(maskIdx, m);
+						}
+						animCell.layers.push({ z, mask: maskIdx });
+					}
 					if (water) {
 						const rgba = await tileRgba(water.tis, water.index);
 						if (rgba) {
@@ -320,5 +362,13 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		searchmap ? "loaded" : "absent",
 	);
 
-	return { are, wed, canvas, entities, searchmap, doorArt };
+	return {
+		are,
+		wed,
+		canvas,
+		entities,
+		searchmap,
+		doorArt,
+		anim: { cells: animCells, tiles: animTiles, water: waterFrames },
+	};
 }

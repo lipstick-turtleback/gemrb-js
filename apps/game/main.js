@@ -826,7 +826,7 @@ async function boot(filesystem, label) {
 	// behind (north) while actors in front (south) draw over it.
 	let wallAreaObj = null;
 	let wallPolys = [];
-	const drawWall = (ctx, wall) => {
+	const drawWall = (ctx, wall, repaint = null) => {
 		const b = wall.BBox;
 		ctx.save();
 		ctx.beginPath();
@@ -838,6 +838,7 @@ async function boot(filesystem, label) {
 		ctx.closePath();
 		ctx.clip();
 		ctx.drawImage(floorCanvas, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h);
+		repaint?.(b);
 		ctx.restore();
 	};
 	// The baked RGBA floor can be >100 MB; once uploaded to floorCanvas the CPU copy is
@@ -864,6 +865,60 @@ async function boot(filesystem, label) {
 			);
 		floorOwner = area;
 		area.canvas.data = new Uint8ClampedArray(0);
+		prepareWaterAnim(area);
+	};
+	// Animated water: GemRB's overlay tile is a 15 fps Animation over all its frames
+	// (TileOverlay.cpp:78–95). The floor is baked at frame 0, so each tick the visible water
+	// cells are recomposited into floorCanvas (base, half-alpha water frame, blend mask).
+	let waterAnim = null;
+	let waterTick = -1;
+	const rgbaBitmap = async (rgba) => {
+		const bmp = await createImageBitmap(
+			new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), 64, 64),
+		);
+		liveBitmaps.add(bmp);
+		return bmp;
+	};
+	const prepareWaterAnim = async (view) => {
+		waterAnim = null;
+		const a = view.anim;
+		if (!a?.cells.length) return;
+		const tiles = new Map();
+		for (const [idx, rgba] of a.tiles) tiles.set(idx, await rgbaBitmap(rgba));
+		const water = new Map();
+		for (const [z, frames] of a.water) water.set(z, await Promise.all(frames.map(rgbaBitmap)));
+		if (area === view) waterAnim = { cells: a.cells, tiles, water };
+	};
+	const animateWater = (now) => {
+		if (!waterAnim) return;
+		const tick = Math.floor(now / Math.floor(1000 / ANI_DEFAULT_FRAMERATE));
+		if (tick === waterTick) return;
+		waterTick = tick;
+		const fc = floorCanvas.getContext("2d");
+		const x0 = Math.floor(view.x / 64) - 1;
+		const y0 = Math.floor(view.y / 64) - 1;
+		const x1 = Math.ceil((view.x + canvas.width / view.zoom) / 64) + 1;
+		const y1 = Math.ceil((view.y + canvas.height / view.zoom) / 64) + 1;
+		for (const c of waterAnim.cells) {
+			if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) continue;
+			const dx = c.x * 64;
+			const dy = c.y * 64;
+			fc.clearRect(dx, dy, 64, 64);
+			if (c.base !== null) {
+				const b = waterAnim.tiles.get(c.base);
+				if (b) fc.drawImage(b, dx, dy);
+			}
+			for (const l of c.layers) {
+				const frames = waterAnim.water.get(l.z);
+				if (frames) {
+					fc.globalAlpha = 0.5; // HALFTRANS (LAYERED_WATER_TILES)
+					fc.drawImage(frames[tick % frames.length], dx, dy);
+					fc.globalAlpha = 1;
+				}
+				const m = l.mask !== null ? waterAnim.tiles.get(l.mask) : null;
+				if (m) fc.drawImage(m, dx, dy);
+			}
+		}
 	};
 	updateFloor();
 	const ctx = canvas.getContext("2d");
@@ -1289,6 +1344,7 @@ async function boot(filesystem, label) {
 		ctx.fillStyle = "#101014";
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 		ctx.imageSmoothingEnabled = false;
+		animateWater(now);
 		ctx.drawImage(floorCanvas, view.x, view.y, sw, sh, 0, 0, canvas.width, canvas.height);
 		ctx.setTransform(view.zoom, 0, 0, view.zoom, -view.x * view.zoom, -view.y * view.zoom);
 		// Door tile-art: blit the alternate-state cells over the baked floor (isOpen !== closed).
@@ -1369,6 +1425,22 @@ async function boot(filesystem, label) {
 		// through it at 50%. Approximation of the dither: redraw those sprites half-transparent
 		// after the wall pass that covered them.
 		const seeThrough = [];
+		// Area animations are STENCIL_GREEN in GemRB (Map.cpp:1394–1420): only WF_COVERANIMS (8)
+		// walls cover them. Our wall pass re-blits the floor over everything drawn earlier, so a
+		// wall WITHOUT that flag repaints the overlapping animations back on top inside its clip.
+		const drawnAnims = [];
+		const paintAnim = (frame, pos) => {
+			ctx.globalAlpha = frame.alpha ?? 1;
+			if (frame.blend) {
+				ctx.save();
+				ctx.globalCompositeOperation = "screen"; // ONE_MINUS_DST (AreaAnimation.cpp Draw; SDL20Video.cpp:48–50)
+				drawActorFrame(ctx, frame, pos, frame.mirrored);
+				ctx.restore();
+			} else {
+				drawActorFrame(ctx, frame, pos, frame.mirrored);
+			}
+			ctx.globalAlpha = 1;
+		};
 		for (const e of entities) {
 			if (e.wall) {
 				const b = e.wall.BBox;
@@ -1391,7 +1463,22 @@ async function boot(filesystem, label) {
 							p.y - SPR_U <= b.y + b.h,
 					)
 				)
-					drawWall(ctx, e.wall);
+					drawWall(
+						ctx,
+						e.wall,
+						e.wall.wallFlag & 8 || !drawnAnims.length
+							? null
+							: (wb) => {
+									for (const a of drawnAnims)
+										if (
+											a.x < wb.x + wb.w &&
+											a.x + a.w > wb.x &&
+											a.y < wb.y + wb.h &&
+											a.y + a.h > wb.y
+										)
+											paintAnim(a.frame, a.pos);
+								},
+					);
 				continue;
 			}
 			if (e.actor) {
@@ -1437,16 +1524,16 @@ async function boot(filesystem, label) {
 					? areaAnimFrame(projBamCache.get(e.anim.BAM), e.anim, now)
 					: null; // appearance-hour schedule (AreaAnimation.cpp:116–123)
 				if (frame) {
-					ctx.globalAlpha = frame.alpha ?? 1;
-					if (frame.blend) {
-						ctx.save();
-						ctx.globalCompositeOperation = "screen"; // ONE_MINUS_DST (AreaAnimation.cpp Draw; SDL20Video.cpp:48–50)
-						drawActorFrame(ctx, frame, e.anim.Pos, frame.mirrored);
-						ctx.restore();
-					} else {
-						drawActorFrame(ctx, frame, e.anim.Pos, frame.mirrored);
-					}
-					ctx.globalAlpha = 1;
+					const pos = e.anim.Pos;
+					paintAnim(frame, pos);
+					drawnAnims.push({
+						frame,
+						pos,
+						x: pos.x - frame.x,
+						y: pos.y - frame.y,
+						w: frame.image.width,
+						h: frame.image.height,
+					});
 				}
 			}
 		}
@@ -1858,6 +1945,7 @@ async function boot(filesystem, label) {
 			setStatus(`entering ${ref}…`);
 			const newMap = eng.game.getCurrentArea();
 			const view = preparedViews.get(ref.toUpperCase()) ?? (await prepareArea(ref));
+			waterAnim = null; // its bitmaps are closed by cleanupSprites
 			cleanupSprites(); // free the previous area's decoded frames
 			// GemRB keeps one resident map (MAX_MAPS_LOADED 1, Game.cpp:67): evict the old view.
 			if (areaName && areaName !== ref.toUpperCase()) preparedViews.delete(areaName);
