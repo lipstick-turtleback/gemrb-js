@@ -1375,7 +1375,6 @@ export class AreaMap extends Scriptable {
 
 	/** AdjustPositionNavmap (Map.cpp:2673–2678) — mechanical port, unverified. */
 	adjustPositionNavmap(goal, radius) {
-		console.warn("unverified, mechanically translated: Map.AdjustPositionNavmap");
 		const smptGoal = { x: Math.floor(goal.x / 16), y: Math.floor(goal.y / 12) }; // SearchmapPoint(goal)
 		this.adjustPosition(smptGoal, radius);
 		// goal = smptGoal.ToNavmapCenter()
@@ -1639,7 +1638,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetNextProjectile (Map.cpp:854–861) — mechanical port, unverified (doesn't advance: may erase). */
 	getNextProjectile(iter) {
-		console.warn("unverified, mechanically translated: Map.GetNextProjectile");
 		if (iter >= this.projectiles.length) return null;
 		return this.projectiles[iter];
 	}
@@ -1652,14 +1650,12 @@ export class AreaMap extends Scriptable {
 
 	/** GetNextSpark (Map.cpp:845–851) — mechanical port, unverified (index-based iterator). */
 	getNextSpark(iter) {
-		console.warn("unverified, mechanically translated: Map.GetNextSpark");
 		if (iter >= (this.particles?.length ?? 0)) return null;
 		return this.particles[iter];
 	}
 
 	/** GetNextTrap (Map.cpp:874–890) — mechanical port, unverified. Returns {trap, iter}. */
 	getNextTrap(iter, flags = 0) {
-		console.warn("unverified, mechanically translated: Map.GetNextTrap");
 		let i = iter;
 		let pro;
 		do {
