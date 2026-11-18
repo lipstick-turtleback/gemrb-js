@@ -67,3 +67,31 @@ test("DelMap unselects non-party actors of the unloaded area and detaches persis
 		"non-persistent actors stay with the saved area",
 	);
 });
+
+test("SendDiedTrigger: neighbours get Died() and allies lose morale (Actor.cpp:5539–5561)", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const { IE } = await import("../src/includes/ie_stats.js");
+	const { TRIGGER } = await import("../src/core/Scriptable/Scriptable.js");
+	const game = new Game({ loadMapResource: (name) => mk(name) });
+	const map = game.getMap("AR1000", true);
+	const mkActor = (ea, x) => {
+		const a = new Actor();
+		a.setBase(IE.IE_EA, ea);
+		a.setBase(IE.IE_MORALE, 10);
+		a.setBase(IE.IE_VISUALRANGE, 30);
+		a.setPos({ x, y: 100 }, true);
+		map.addActor(a, true);
+		a.refreshEffects?.();
+		return a;
+	};
+	const dying = mkActor(IE.EA_ENEMY, 100);
+	const friend = mkActor(IE.EA_ENEMY, 120);
+	const other = mkActor(IE.EA_PC, 130);
+	dying.sendDiedTrigger();
+	for (const a of [dying, friend, other])
+		assert.ok(
+			a.triggers.some((t) => t.triggerID === TRIGGER.died && t.param1 === dying.getGlobalID()),
+			"Died() reaches every neighbour, including the dying actor",
+		);
+	assert.equal(friend.getBase(IE.IE_MORALE), 9, "identical creature: -1 morale");
+});

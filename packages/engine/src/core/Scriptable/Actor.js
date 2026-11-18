@@ -2306,7 +2306,46 @@ export class Actor extends Movable {
 
 	/** SendDiedTrigger (Actor.cpp:5539) — notify neighbours + ally morale hit; rides a seam. */
 	sendDiedTrigger() {
-		this.services.sendDiedTrigger?.(this);
+		if (this.services.sendDiedTrigger) return this.services.sendDiedTrigger(this);
+		const area = this.getCurrentArea();
+		if (!area) return;
+		const neighbours = area.getAllActorsInRadius(
+			this.Pos,
+			GA.NO_LOS | GA.NO_DEAD | GA.NO_UNSCHEDULED,
+			this.getVisualRange(),
+		);
+		const ea = this.Modified[IE.IE_EA];
+		// [EA.FACTION.TEAM.GENERAL.RACE.CLASS.SPECIFIC.GENDER.ALIGN] must match (Actor.cpp:5521–5537)
+		const third = this.third;
+		const ofType = (a, b) => {
+			const same = [
+				IE.IE_EA,
+				IE.IE_RACE,
+				IE.IE_GENERAL,
+				IE.IE_SPECIFIC,
+				IE.IE_CLASS,
+				IE.IE_TEAM,
+				IE.IE_FACTION,
+				IE.IE_SEX,
+				IE.IE_ALIGNMENT,
+			].every((stat) => a.getStat(stat) === b.getStat(stat));
+			return same && (!third || a.getStat(IE.IE_SUBRACE) === b.getStat(IE.IE_SUBRACE));
+		};
+		for (const neighbour of neighbours) {
+			// NOTE: upstream also sends the trigger to ourselves (Actor.cpp:5546)
+			neighbour.addTrigger(new TriggerEntry(TRIGGER.died, this.getGlobalID()));
+			// allies take a hit on morale and nobody cares about neutrals
+			if (!neighbour.shouldModifyMorale()) continue;
+			const pea = neighbour.getStat(IE.IE_EA);
+			if (ea === IE.EA_PC && pea === IE.EA_PC) {
+				neighbour.setBase(IE.IE_MORALE, neighbour.getBase(IE.IE_MORALE) - 1);
+			} else if (ofType(this, neighbour)) {
+				neighbour.setBase(IE.IE_MORALE, neighbour.getBase(IE.IE_MORALE) - 1);
+			} else if (Math.abs(ea - pea) > 30) {
+				// are we an enemy of neighbour, regardless if we're good or evil?
+				neighbour.newBase(IE.IE_MORALE, 2, MOD_TYPE.ADDITIVE);
+			}
+		}
 	}
 
 	/**

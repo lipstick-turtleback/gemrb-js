@@ -758,3 +758,12 @@ the familiar warp (Game.cpp:788–792) to optional services nobody provides. It 
 `Map.purgeArea(false)`, unselects summons inline and warps familiars via `Actor.setPosition`
 (services still override). Persistent actors are detached from the parked map by area-name
 bookkeeping (PurgeArea has already cleared their map backlinks). Pinned in area-swapout.test.js.
+
+## 2026-11-18 — SendDiedTrigger was a no-op seam (Died() never fired)
+
+`Actor.sendDiedTrigger` only forwarded to an unset `services.sendDiedTrigger`, so nobody ever
+received `trigger_died`: the `Died(...)` script trigger could never be true, and the ally morale
+penalty on a nearby death (-1 for PC/PC or identical creatures, +2 for enemies >30 EA apart)
+never ran. Ported Actor.cpp:5539–5561 (+ OfType, 5521–5537) inline; a host service still overrides.
+Pinned in area-swapout.test.js. Remaining unset Actor seams worth a later pass: learnSpell,
+getClab, idClassMask, getModalState, leaveParty, applyNPCBump.
