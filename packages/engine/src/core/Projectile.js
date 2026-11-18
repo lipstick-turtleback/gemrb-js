@@ -1281,7 +1281,6 @@ export class Projectile {
 
 	/** BendPosition (Projectile.cpp:1872–1900) — mechanical port, unverified (arcing paths). */
 	bendPosition(pos) {
-		console.warn("unverified, mechanically translated: Projectile.BendPosition");
 		const totalDistance = distance(this.Origin, this.Destination);
 		const travelledDistance = distance(this.Origin, this.Pos);
 		// distance travelled along the line, 0.0 → 1.0
@@ -1319,7 +1318,6 @@ export class Projectile {
 
 	/** CreateCompositeAnimation (Projectile.cpp:75–95) — mechanical port, unverified. */
 	createCompositeAnimation(af, seq) {
-		console.warn("unverified, mechanically translated: Projectile.CreateCompositeAnimation");
 		const anims = new Array(MAX_ORIENT).fill(null);
 		for (let cycle = 0; cycle < this.Aim; cycle++) {
 			const c = cycle + seq;
@@ -1355,7 +1353,6 @@ export class Projectile {
 
 	/** CreateOrientedAnimations (Projectile.cpp:99–146) — mechanical port, unverified. */
 	createOrientedAnimations(af, seq) {
-		console.warn("unverified, mechanically translated: Projectile.CreateOrientedAnimations");
 		const anims = new Array(MAX_ORIENT).fill(null);
 		for (let cycle = 0; cycle < MAX_ORIENT; cycle++) {
 			let mirrorFlags = BlitFlags.NONE;
@@ -1767,7 +1764,6 @@ export class Projectile {
 
 	/** SetupWall (Projectile.cpp:1152–1187) — mechanical port, unverified (wall polygon). */
 	setupWall() {
-		console.warn("unverified, mechanically translated: Projectile.SetupWall");
 		const verts = [];
 		const h = this.Extension.ExplosionRadius / 2.0;
 		const w = this.Extension.TriggerRadius / 2.0;
