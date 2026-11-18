@@ -1560,7 +1560,6 @@ export class Game extends Scriptable {
 
 	/** RandomEncounter (Game.cpp:2442–2453) — mechanical port, unverified. */
 	randomEncounter(baseArea) {
-		console.warn("unverified, mechanically translated: Game.RandomEncounter");
 		const table = this.services.gameData?.loadTable?.("bntychnc");
 		if (!table) return false;
 		const rep = Math.floor(this.reputation / 10);

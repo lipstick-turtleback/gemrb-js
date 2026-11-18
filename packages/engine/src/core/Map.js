@@ -1355,8 +1355,9 @@ export class AreaMap extends Scriptable {
 
 	/** AddSpawn (Map.cpp:2548–2557) — mechanical port, unverified. */
 	addSpawn(name, p, creatures) {
-		console.warn("unverified, mechanically translated: Map.AddSpawn");
-		const sp = new Spawn();
+		// GemRB default-constructs then assigns; the JS Spawn ctor is record-based,
+		// so seed it with the same fields (Map.cpp:2447–2456).
+		const sp = new Spawn({ name, pos: p, creatures });
 		sp.Name = name;
 		sp.Pos = p;
 		sp.Creatures = creatures;
@@ -1785,7 +1786,6 @@ export class AreaMap extends Scriptable {
 
 	/** LoadIniSpawn (Map.cpp:2809+) — mechanical port, unverified (PST spawn.ini seam). */
 	loadIniSpawn() {
-		console.warn("unverified, mechanically translated: Map.LoadIniSpawn");
 		// area-specific spawn.ini files (a PST feature); host parses + spawns
 		this.services.loadIniSpawn?.(this);
 	}
