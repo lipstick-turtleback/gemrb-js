@@ -21,6 +21,19 @@
 // preserves case). The error classes are shared core primitives, absorbed later.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { Button, ButtonFlags } from "../../core/GUI/Button.js";
+import { Label, LabelFlags } from "../../core/GUI/Label.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+} from "../../core/GUI/TextSystem/Font.js";
+import { WindowManager } from "../../core/GUI/WindowManager.js";
+import { BitOp } from "../../core/globals.js";
+import { Region } from "../../core/Region.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -207,4 +220,61 @@ export function parseChu(input, name = "<memory>") {
 	}
 
 	return { name, signature, version, windows, controls };
+}
+
+/**
+ * CreateWindow + GetButton/GetLabel dispatch (CHUImporter.cpp:405–475) — instantiate a
+ * Window with Button/Label controls from a parsed CHU. services.getString resolves
+ * label strrefs, services.getFont resolves label fonts, services.windowManager owns
+ * the window. Other control types are skipped until their classes land.
+ * @param {object} chu parseChu result
+ * @param {number} windowIndex
+ * @param {object} [services]
+ * @returns {import("../../core/GUI/Window.js").Window|null}
+ */
+export function createWindowFromChu(chu, windowIndex, services = {}) {
+	const w = chu?.windows?.[windowIndex];
+	if (!w) return null;
+	const mgr = services.windowManager ?? new WindowManager();
+	const win = mgr.createWindow(w.windowId, new Region(w.x, w.y, w.width, w.height));
+	for (let i = 0; i < w.controlCount; i++) {
+		const c = chu.controls[w.firstControlIndex + i];
+		if (!c) continue;
+		const frame = new Region(c.x, c.y, c.width, c.height);
+		let ctrl = null;
+		if (c.type === CHU_CONTROL.BUTTON) {
+			ctrl = new Button(frame);
+			ctrl.setImages({
+				bam: c.image,
+				cycle: c.cycle,
+				unpressed: c.frameUnpressed,
+				pressed: c.framePressed,
+				selected: c.frameSelected,
+				disabled: c.frameDisabled,
+			});
+			const flags = (c.justification ?? 0) << 8;
+			ctrl.setFlags(flags, BitOp.OR);
+			if (flags & ButtonFlags.ANCHOR) {
+				ctrl.setAnchor(c.anchorX1 | (c.anchorX2 << 8), c.anchorY1 | (c.anchorY2 << 8));
+			}
+		} else if (c.type === CHU_CONTROL.LABEL) {
+			const font = services.getFont?.(c.font) ?? null;
+			const text = services.getString?.(c.textStrRef) ?? "";
+			ctrl = new Label(frame, font, text);
+			const j = c.justification ?? 0;
+			let align = IE_FONT_ALIGN_CENTER;
+			if (j & 0x10) align = IE_FONT_ALIGN_RIGHT;
+			else if (j & 0x08) align = IE_FONT_ALIGN_LEFT;
+			if (j & 0x20) align |= IE_FONT_ALIGN_TOP;
+			else if (j & 0x80) align |= IE_FONT_ALIGN_BOTTOM;
+			else align |= IE_FONT_ALIGN_MIDDLE;
+			ctrl.setAlignment(align);
+			if (j & 1) ctrl.setFlags(LabelFlags.UseColor, BitOp.OR);
+		}
+		if (ctrl) {
+			ctrl.controlId = c.controlId;
+			win.addSubviewInFrontOfView(ctrl);
+		}
+	}
+	return win;
 }

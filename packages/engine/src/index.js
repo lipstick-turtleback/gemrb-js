@@ -773,6 +773,7 @@ export {
 	openBifArchive,
 } from "./plugins/BIFImporter/BIFImporter.js";
 export { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
+export { createWindowFromChu } from "./plugins/CHUImporter/CHUImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export {
 	DLG_TR_ACTION,
