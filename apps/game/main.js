@@ -840,7 +840,11 @@ async function boot(filesystem, label) {
 		ctx.drawImage(floorCanvas, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h);
 		ctx.restore();
 	};
+	// The baked RGBA floor can be >100 MB; once uploaded to floorCanvas the CPU copy is
+	// dead weight (GemRB keeps ~5 KB paletted tiles, not a whole-area bitmap), so drop it.
+	let floorOwner = null;
 	const updateFloor = () => {
+		if (floorOwner === area) return;
 		floorCanvas.width = area.canvas.width;
 		floorCanvas.height = area.canvas.height;
 		floorCanvas
@@ -858,6 +862,8 @@ async function boot(filesystem, label) {
 				0,
 				0,
 			);
+		floorOwner = area;
+		area.canvas.data = new Uint8ClampedArray(0);
 	};
 	updateFloor();
 	const ctx = canvas.getContext("2d");
@@ -1392,8 +1398,11 @@ async function boot(filesystem, label) {
 			} else if (e.anim) {
 				// area animation: sequence cycle + InitAnimation flags (Active/Mirror/
 				// BlendBlack/RandStart start frame). Skipped silently until decoded.
-				const frame = areaAnimFrame(projBamCache.get(e.anim.BAM), e.anim, now);
+				const frame = e.anim.schedule?.(eng.game.GameTime)
+					? areaAnimFrame(projBamCache.get(e.anim.BAM), e.anim, now)
+					: null; // appearance-hour schedule (AreaAnimation.cpp:116–123)
 				if (frame) {
+					ctx.globalAlpha = frame.alpha ?? 1;
 					if (frame.blend) {
 						ctx.save();
 						ctx.globalCompositeOperation = "screen"; // ONE_MINUS_DST (AreaAnimation.cpp Draw; SDL20Video.cpp:48–50)
@@ -1402,6 +1411,7 @@ async function boot(filesystem, label) {
 					} else {
 						drawActorFrame(ctx, frame, e.anim.Pos, frame.mirrored);
 					}
+					ctx.globalAlpha = 1;
 				}
 			}
 		}
@@ -1789,6 +1799,8 @@ async function boot(filesystem, label) {
 			const newMap = eng.game.getCurrentArea();
 			const view = preparedViews.get(ref.toUpperCase()) ?? (await prepareArea(ref));
 			cleanupSprites(); // free the previous area's decoded frames
+			// GemRB keeps one resident map (MAX_MAPS_LOADED 1, Game.cpp:67): evict the old view.
+			if (areaName && areaName !== ref.toUpperCase()) preparedViews.delete(areaName);
 			area = view;
 			areaName = ref.toUpperCase();
 			map = newMap;

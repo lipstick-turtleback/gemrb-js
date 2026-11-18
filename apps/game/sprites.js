@@ -343,10 +343,15 @@ export function areaAnimFrame(cache, anim, now) {
 	const cyc = cycles[(anim.sequence ?? 0) % cycles.length];
 	if (!cyc?.length) return null;
 	const start = areaAnimStartFrame(anim);
-	const step = Math.floor(Math.max(0, now - (cache.born ?? now)) / ANIM_FRAME_MS) + start;
+	// Animation.cpp:88 — 15 fps, integer-ms frame delta (not the interim 10 fps).
+	const step =
+		Math.floor(Math.max(0, now - (cache.born ?? now)) / Math.floor(1000 / ANI_DEFAULT_FRAMERATE)) +
+		start;
 	const f = cyc[step % cyc.length];
 	return {
 		...f,
+		// AreaAnimation.cpp:151–155 — tint.a = 255 − transparency (ALPHA_MOD)
+		alpha: anim.transparency ? Math.max(0, 255 - anim.transparency) / 255 : 1,
 		mirrored: (flags & AreaAnimationFlags.Mirror) !== 0,
 		blend: (flags & AreaAnimationFlags.BlendBlack) !== 0,
 	};
