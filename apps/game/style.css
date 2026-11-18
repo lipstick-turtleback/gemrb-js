@@ -427,3 +427,411 @@ fieldset {
 	font-weight: 800;
 	font-variant-numeric: tabular-nums;
 }
+
+/* ---- Game UI (Preact, ui/gameui.jsx): BG2-style menu, roster and windows ---- */
+#gameui {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 5;
+	font-family: Georgia, "Times New Roman", serif;
+	color: #d9c58a;
+}
+#gameui > * {
+	pointer-events: auto;
+}
+#gameui button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+#gameui .menu {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 52px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 5px;
+	background: linear-gradient(90deg, #1b1610, #120f0b);
+	border-right: 2px solid #5b4a2c;
+}
+#gameui .menu button {
+	position: relative;
+	height: 44px;
+	border: 1px solid #6b5a3a;
+	border-radius: 3px;
+	background: radial-gradient(#2e2619, #17130d);
+	font-size: 22px;
+	line-height: 1;
+}
+#gameui .menu button:hover,
+#gameui .menu button.on {
+	border-color: #d9b45a;
+	background: radial-gradient(#4a3a1d, #1f1810);
+}
+#gameui .menu kbd {
+	position: absolute;
+	right: 2px;
+	bottom: 0;
+	font-size: 9px;
+	color: #9a8650;
+}
+#gameui .roster {
+	position: absolute;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 76px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 5px;
+	background: linear-gradient(270deg, #1b1610, #120f0b);
+	border-left: 2px solid #5b4a2c;
+	overflow: auto;
+}
+#gameui .pc {
+	position: relative;
+	height: 84px;
+	border: 2px solid #4b3d24;
+	border-radius: 3px;
+	background: radial-gradient(#352b1b, #14100a);
+}
+#gameui .pc.on {
+	border-color: #d9b45a;
+}
+#gameui .pc.selected {
+	box-shadow: 0 0 0 2px #4cae5a inset;
+}
+#gameui .pc .face {
+	font-size: 34px;
+	color: #e8d6a0;
+}
+#gameui .pc .n {
+	position: absolute;
+	left: 3px;
+	top: 1px;
+	font-size: 11px;
+	color: #bba768;
+}
+#gameui .pc .hp {
+	position: absolute;
+	right: 3px;
+	top: 4px;
+	bottom: 16px;
+	width: 6px;
+	background: #3a1410;
+	display: flex;
+	align-items: flex-end;
+}
+#gameui .pc .hp i {
+	display: block;
+	width: 100%;
+	background: #46b04c;
+}
+#gameui .pc .nm {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 1px;
+	font-size: 10px;
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#gameui .win {
+	position: absolute;
+	max-width: calc(100% - 140px);
+	max-height: calc(100% - 20px);
+	display: flex;
+	flex-direction: column;
+	background: linear-gradient(#211a11, #14100a);
+	border: 3px double #6b5a3a;
+	border-radius: 4px;
+	box-shadow: 0 8px 28px #000c;
+}
+#gameui .win > header {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	position: relative;
+	cursor: move;
+	padding: 6px 30px;
+	font-size: 20px;
+	letter-spacing: 0.05em;
+	color: #e8b84a;
+	background: linear-gradient(#2c2212, #17110a);
+	border-bottom: 2px solid #5b4a2c;
+	user-select: none;
+	touch-action: none;
+}
+#gameui .win .x {
+	position: absolute;
+	right: 6px;
+	top: 4px;
+	width: 24px;
+	height: 24px;
+	border: 1px solid #6b5a3a;
+	background: #1b150d;
+	border-radius: 3px;
+	line-height: 1;
+}
+#gameui .win .body {
+	padding: 10px 12px 12px;
+	overflow: auto;
+}
+#gameui h4 {
+	margin: 10px 0 4px;
+	font-size: 13px;
+	font-weight: normal;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #b79a52;
+	border-bottom: 1px solid #4b3d24;
+}
+#gameui .muted {
+	color: #8b7a4c;
+	font-size: 13px;
+}
+#gameui .inv-head {
+	display: flex;
+	justify-content: space-between;
+	padding: 5px 10px;
+	margin: 6px 0;
+	background: #0e0b07;
+	border: 1px solid #4b3d24;
+	font-size: 15px;
+}
+#gameui .partypick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+#gameui .partypick button {
+	padding: 2px 8px;
+	font-size: 12px;
+	background: #1b150d;
+	border: 1px solid #4b3d24;
+	border-radius: 2px;
+}
+#gameui .partypick button.on {
+	border-color: #d9b45a;
+	color: #fff1c0;
+}
+#gameui .row {
+	display: flex;
+	gap: 4px;
+	margin: 3px 0;
+	flex-wrap: wrap;
+	align-items: center;
+}
+#gameui .slot {
+	position: relative;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 1px solid #4b3d24;
+	background: #0c0906;
+	border-radius: 2px;
+	display: grid;
+	place-items: center;
+}
+#gameui .slot.big {
+	height: 64px;
+}
+#gameui .slot img {
+	max-width: 40px;
+	max-height: 40px;
+	image-rendering: pixelated;
+}
+#gameui .slot i {
+	font-size: 9px;
+	color: #5c4f31;
+	font-style: normal;
+	text-transform: uppercase;
+}
+#gameui .slot b {
+	position: absolute;
+	right: 2px;
+	bottom: 0;
+	font-size: 10px;
+	color: #f4e6b0;
+	text-shadow: 0 0 2px #000;
+}
+#gameui .slot.full {
+	border-color: #7d6a3c;
+}
+#gameui .slot:hover,
+#gameui .slot.sel {
+	border-color: #e8c85a;
+	background: #1b150a;
+}
+#gameui .inv-grid {
+	display: grid;
+	grid-template-columns: 150px 1fr 110px;
+	gap: 10px;
+}
+#gameui .doll {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+#gameui .figure {
+	width: 110px;
+	height: 130px;
+	display: grid;
+	place-items: center;
+	border: 1px solid #3b2f1b;
+	background: radial-gradient(#2c2415, #0e0b07);
+	color: #6b5a3a;
+	text-align: center;
+	font-size: 12px;
+}
+#gameui .stats {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+#gameui .stat {
+	text-align: center;
+	padding: 6px 2px;
+	border: 1px solid #4b3d24;
+	background: #0e0b07;
+	border-radius: 3px;
+}
+#gameui .stat b {
+	display: block;
+	font-size: 20px;
+	color: #f1dc9b;
+}
+#gameui .stat i {
+	font-size: 10px;
+	font-style: normal;
+	color: #8b7a4c;
+}
+#gameui .bar {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	margin-top: 8px;
+	padding: 6px 8px;
+	background: #0a0806;
+	border: 1px solid #4b3d24;
+	font-size: 13px;
+}
+#gameui .bar .hint {
+	flex: 1;
+	min-height: 1.2em;
+	color: #cdbb85;
+}
+#gameui .gold {
+	color: #ffd966;
+}
+#gameui .pack {
+	display: grid;
+	grid-template-columns: repeat(8, 44px);
+	gap: 4px;
+}
+#gameui .acts {
+	margin-top: 8px;
+	display: flex;
+	gap: 6px;
+}
+#gameui .acts button,
+#gameui .storepick button,
+#gameui .srow button {
+	padding: 3px 12px;
+	background: #2a2012;
+	border: 1px solid #6b5a3a;
+	border-radius: 3px;
+}
+#gameui button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+#gameui .cols {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 14px;
+}
+#gameui .kv {
+	display: flex;
+	justify-content: space-between;
+	padding: 1px 4px;
+	font-size: 14px;
+	border-bottom: 1px dotted #3b2f1b;
+}
+#gameui .kv b {
+	color: #f1dc9b;
+	font-weight: normal;
+}
+#gameui .lvl > i {
+	display: block;
+	margin: 6px 0 2px;
+	color: #8b7a4c;
+	font-size: 12px;
+}
+#gameui .spell {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 3px 6px;
+	margin: 2px 0;
+	text-align: left;
+	background: #14100a;
+	border: 1px solid #3b2f1b;
+	border-radius: 2px;
+}
+#gameui .spell.ready {
+	border-color: #7d6a3c;
+}
+#gameui .spell img,
+#gameui .spell .ph,
+#gameui .srow img,
+#gameui .srow .ph {
+	width: 32px;
+	height: 32px;
+	image-rendering: pixelated;
+	flex: none;
+}
+#gameui .spell span:not(.ph) {
+	flex: 1;
+}
+#gameui .storepick {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	margin: 8px 0;
+}
+#gameui .storepick input {
+	flex: 1;
+	padding: 3px 6px;
+	background: #0c0906;
+	border: 1px solid #4b3d24;
+	color: inherit;
+}
+#gameui .srow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 3px 0;
+	border-bottom: 1px dotted #3b2f1b;
+	font-size: 13px;
+}
+#gameui .srow .nm {
+	flex: 1;
+}
+#gameui .srow b {
+	color: #ffd966;
+	font-weight: normal;
+}
+#gameui .msg {
+	color: #9ed89e;
+	font-size: 13px;
+	margin: 2px 0;
+}

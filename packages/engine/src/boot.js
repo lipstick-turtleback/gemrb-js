@@ -1316,6 +1316,7 @@ export async function bootEngine({
 	// class/kit tables (Actor.cpp:1689–1761, 2113–2131) feeding GetKitIndex/ApplyKit/GetClab —
 	// without them kit lookups were always row 0 and level-up CLABs were never applied
 	actorServices.class2kits = classTables.class2kits;
+	actorServices.id2ClassName = classTables.id2ClassName; // class id -> clastext row (host UI)
 	actorServices.getIWD2KitIndex = (kit, baseclass, strict) =>
 		getIWD2KitIndex(classTables.class2kits, kit, baseclass, strict);
 	actorServices.getClab = (row) => getClabForKitRow(classTables.class2kits, row);
@@ -1693,6 +1694,23 @@ export async function bootEngine({
 		// runtime.gameControl backs the Lock/UnlockScroll, MoveViewPoint centering,
 		// Formation, ZoomLock, PauseGame… actions (they no-op without it).
 		script.runtime.gameControl = gameControl;
+		// Interface::SetCurrentStore/GetCurrentStore/CloseCurrentStore (Interface.cpp) and the
+		// EF_OPENSTORE event flag: the engine tracks which store a script opened; the host
+		// presents it (barter window) via eng.onStoreOpen. STO data is read by the host from
+		// the prefetched record, so the handle is just {Name, owner}.
+		let currentStore = null;
+		script.runtime.getCurrentStore = () => currentStore;
+		script.runtime.setCurrentStore = (ref, owner) => {
+			currentStore = { Name: ref, owner, getOwnerID: () => owner };
+			return currentStore;
+		};
+		script.runtime.closeCurrentStore = () => {
+			currentStore = null;
+			storeEvents.onClose?.();
+		};
+		script.runtime.setEventFlag = (flag) => {
+			if (flag === 256 /* EF_OPENSTORE */ && currentStore) storeEvents.onOpen?.(currentStore.Name);
+		};
 		// Interface seams the action/trigger tables read off the runtime (all were
 		// unset, so ApplySpell*, ReallyForce-style effects, worldmap flag actions
 		// and GetCalendarDay were silent no-ops).
@@ -1751,6 +1769,7 @@ export async function bootEngine({
 	// milestone). The GUI-script callbacks upstream (DialogStarted/NextDialogState/
 	// Open*MessageWindow) become {type:"continue"|"end"} events here.
 	const dialogEvents = { onEvent: null };
+	const storeEvents = { onOpen: null, onClose: null };
 	const dialogDictionary = new Map(); // core->GetDictionary() slice for dialog vars
 	if (script) {
 		dialogHandler = new DialogHandler({
@@ -2127,6 +2146,13 @@ export async function bootEngine({
 		useItemCommand,
 		canIssuePlayerCommand,
 		/** Host dialog-panel subscription: ({type:"line"|"options"|"continue"|"end"|…}). */
+		/** Host barter-window subscription (EF_OPENSTORE): (storeResRef) => void. */
+		set onStoreOpen(fn) {
+			storeEvents.onOpen = fn;
+		},
+		set onStoreClose(fn) {
+			storeEvents.onClose = fn;
+		},
 		set onDialogEvent(fn) {
 			dialogEvents.onEvent = fn;
 		},

@@ -790,3 +790,18 @@ BOOT_TABLES). `LearnSpell`'s specialist check now calls `this.getKitIndex` inste
 service. Not done: CLAB tables and the spells they grant are not prefetched, so a level-up that
 applies a CLAB needs the host to prefetch them first (sync cache); chargen's own ResolveClassAbilities
 path is unchanged. Pinned in class-kits.test.js.
+
+## 2026-11-18 — Preact game UI over the canvas (menu, roster, inventory/character/spells/barter)
+
+`apps/game/ui/gameui.jsx` mounts into `#gameui` (inside `#stage`): a BG2-style left menu (Inventory I,
+Character C/R, Spells W/P, Barter B; Shift+I/R/S keeps the original-CHU renderer), a party roster
+on the right (portrait tile, HP bar, click = select) and draggable, raise-on-focus windows. All read
+engine state at 4 Hz (rule 5: view only; no mutation except explicit player actions: Use/Drop an
+item, Buy/Sell, arm a spell via the host's pendingSpell). Inventory uses the BG2 slot layout (helm 0 …
+quiver 13–15, quick 17–19, backpack 20–35) with real ITM icons; the Barter window reads the prefetched
+STO record (Price × sell/buy markup — interim, the Store.cpp discount chain is not in the UI).
+Engine side: `runtime.setCurrentStore/getCurrentStore/closeCurrentStore/setEventFlag(EF_OPENSTORE)`
+now exist, surfacing `eng.onStoreOpen(ref)` so StartStore opens the barter window; `id2ClassName`
+is exposed on the actor services for class labels. Portraits/paperdoll art are placeholders
+(letter tile / label) until the BAM/BMP assets are wired. Verified in the browser pane against the demo
+(ribald3.sto lists stock with names, icons and prices).

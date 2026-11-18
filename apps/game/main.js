@@ -66,6 +66,7 @@ import {
 	STANCE,
 	STANCE_ONCE,
 } from "./sprites.js";
+import { mountGameUI } from "./ui/gameui.jsx";
 import { createWorldLabels, DAMAGE_DURATION, SPEECH_DURATION } from "./world-labels.js";
 
 const canvas = document.getElementById("view");
@@ -1157,6 +1158,20 @@ async function boot(filesystem, label) {
 
 	const sprites = await prefetchActorFrames(eng, map);
 
+	// Game UI (Preact, ui/gameui.jsx): left menu, party roster, inventory / character /
+	// spells / barter windows over the canvas. Pure projection of engine state.
+	const gameUI = mountGameUI(document.getElementById("gameui"), {
+		eng,
+		compression: webCompression,
+	});
+	gameUI.onCast = (caster, ref) => {
+		if (!eng.canIssuePlayerCommand()) return;
+		pendingSpell = { caster, ref };
+		setStatus(`Casting ${ref}: click a target`);
+	};
+	eng.onStoreOpen = (ref) => gameUI.openStore(ref); // StartStore / EF_OPENSTORE
+	eng.onStoreClose = () => gameUI.closeStore();
+
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
 	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
 	// Game.cpp:575–640 owns selection; InParty is the stable one-based party slot.
@@ -1680,7 +1695,23 @@ async function boot(filesystem, label) {
 			ev.preventDefault();
 			return;
 		}
+		if (ev.target instanceof HTMLInputElement) return; // typing in a UI field
 		const guiKey = ev.key.toLowerCase();
+		// Plain keys drive the Preact windows (BG2 hotkeys); Shift+I/R/S keeps the
+		// original-CHU window renderer (the faithful GUI port) for comparison.
+		const uiWindow = {
+			i: "inventory",
+			c: "character",
+			r: "character",
+			w: "spells",
+			p: "spells",
+			b: "store",
+		};
+		if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && uiWindow[guiKey]) {
+			gameUI.toggle(uiWindow[guiKey]);
+			ev.preventDefault();
+			return;
+		}
 		if (guiKey === "i" || guiKey === "r" || guiKey === "s") {
 			const pack =
 				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];

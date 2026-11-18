@@ -1,0 +1,717 @@
+// Simple BG2-style game UI (Preact): left menu, party roster, and draggable windows for
+// Inventory, Character record, Spells and Barter. It is a pure projection of engine state
+// (rule 5: engine is model, host is view) — interim DOM chrome until the CHU windows are
+// fully ported (AGENTS.md "UI implementation strategy").
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
+import { render } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+
+// BG2 inventory slot layout (slottype.2da / ITM slot numbering).
+const S = {
+	HELM: 0,
+	ARMOR: 1,
+	SHIELD: 2,
+	GLOVES: 3,
+	LRING: 4,
+	RRING: 5,
+	AMULET: 6,
+	BELT: 7,
+	BOOTS: 8,
+	WEAPON: 9, // 9..12
+	QUIVER: 13, // 13..15
+	CLOAK: 16,
+	QUICK: 17, // 17..19
+	INV: 20, // 20..35
+};
+
+const ABILITIES = [
+	["Strength", IE.IE_STR],
+	["Dexterity", IE.IE_DEX],
+	["Constitution", IE.IE_CON],
+	["Intelligence", IE.IE_INT],
+	["Wisdom", IE.IE_WIS],
+	["Charisma", IE.IE_CHR],
+];
+const SAVES = [
+	["Paralyze / Death / Poison", IE.IE_SAVEVSDEATH],
+	["Rod / Staff / Wand", IE.IE_SAVEVSWANDS],
+	["Petrify / Polymorph", IE.IE_SAVEVSPOLY],
+	["Breath Weapon", IE.IE_SAVEVSBREATH],
+	["Spell", IE.IE_SAVEVSSPELL],
+];
+const RESISTS = [
+	["Fire", IE.IE_RESISTFIRE],
+	["Cold", IE.IE_RESISTCOLD],
+	["Electricity", IE.IE_RESISTELECTRICITY],
+	["Acid", IE.IE_RESISTACID],
+	["Magic", IE.IE_RESISTMAGIC],
+	["Slashing", IE.IE_RESISTSLASHING],
+	["Piercing", IE.IE_RESISTPIERCING],
+	["Crushing", IE.IE_RESISTCRUSHING],
+	["Missile", IE.IE_RESISTMISSILE],
+];
+const BOOKS = ["Priest", "Wizard", "Innate"];
+
+/** Small cache: resource → decoded icon data URL / string name (both async, deduplicated). */
+function makeAssets(eng, compression) {
+	const icons = new Map();
+	const names = new Map();
+	return {
+		icon(ref) {
+			if (!ref) return Promise.resolve(null);
+			const key = ref.toUpperCase();
+			if (!icons.has(key)) {
+				icons.set(
+					key,
+					(async () => {
+						const bytes = await eng.scheduler.getBytes(key, TYPE_BY_EXT.bam).catch(() => null);
+						if (!bytes) return null;
+						try {
+							const bam = await parseBam({ name: key, bytes }, { compression });
+							const d = bam.decodeFrame(bam.cycles[0]?.firstFrame ?? 0, bam.palette);
+							const cv = document.createElement("canvas");
+							cv.width = d.w;
+							cv.height = d.h;
+							cv.getContext("2d").putImageData(
+								new ImageData(new Uint8ClampedArray(d.rgba), d.w, d.h),
+								0,
+								0,
+							);
+							return cv.toDataURL();
+						} catch {
+							return null;
+						}
+					})(),
+				);
+			}
+			return icons.get(key);
+		},
+		async item(ref) {
+			const up = ref.toUpperCase();
+			await eng.cache.prefetchItem(up).catch(() => {});
+			const it = eng.gameData.getItem(up, true);
+			return it ?? null;
+		},
+		name(strref) {
+			if (strref == null || strref < 0) return Promise.resolve("");
+			if (!names.has(strref))
+				names.set(
+					strref,
+					eng.prefetchString(strref).catch(() => ""),
+				);
+			return names.get(strref);
+		},
+	};
+}
+
+/** Resolve an item resref to {name, icon, item} once its data has been prefetched. */
+function useItem(assets, ref) {
+	const [info, setInfo] = useState(null);
+	useEffect(() => {
+		let alive = true;
+		setInfo(null);
+		if (!ref) return;
+		(async () => {
+			const item = await assets.item(ref);
+			if (!alive || !item) return;
+			const [name, icon] = await Promise.all([
+				assets.name(item.ItemNameIdentified > 0 ? item.ItemNameIdentified : item.ItemName),
+				assets.icon(item.ItemIcon || `I${ref}`),
+			]);
+			if (alive) setInfo({ name: name || ref, icon, item });
+		})();
+		return () => {
+			alive = false;
+		};
+	}, [assets, ref]);
+	return info;
+}
+
+function Slot({ assets, slot, label, big, onSelect, onHover, selected, className = "" }) {
+	const ref = slot?.ItemResRef || "";
+	const info = useItem(assets, ref);
+	const qty = slot?.Usages?.[0] > 1 ? slot.Usages[0] : 0;
+	return (
+		<button
+			type="button"
+			class={`slot ${big ? "big" : ""} ${selected ? "sel" : ""} ${ref ? "full" : ""} ${className}`}
+			title={info?.name ?? label ?? ""}
+			onClick={() => ref && onSelect?.(slot, info)}
+			onMouseEnter={() => onHover?.(ref ? (info?.name ?? ref) : (label ?? ""))}
+			onMouseLeave={() => onHover?.("")}
+		>
+			{info?.icon ? <img src={info.icon} alt={info.name} /> : ref ? <span>·</span> : null}
+			{!ref && label ? <i>{label}</i> : null}
+			{qty ? <b>{qty}</b> : null}
+		</button>
+	);
+}
+
+/** Draggable, focus-raising window frame with a gothic title bar. */
+function Win({ id, title, onClose, z, onFocus, children, width, initial }) {
+	const [pos, setPos] = useState(initial);
+	const drag = useRef(null);
+	return (
+		<section
+			class="win"
+			style={{ left: pos.x, top: pos.y, width, zIndex: z }}
+			onPointerDown={() => onFocus(id)}
+		>
+			<header
+				onPointerDown={(e) => {
+					drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
+					e.currentTarget.setPointerCapture(e.pointerId);
+				}}
+				onPointerMove={(e) => {
+					if (drag.current)
+						setPos({ x: e.clientX - drag.current.dx, y: Math.max(0, e.clientY - drag.current.dy) });
+				}}
+				onPointerUp={() => {
+					drag.current = null;
+				}}
+			>
+				<span>{title}</span>
+				<button type="button" class="x" aria-label={`Close ${title}`} onClick={() => onClose(id)}>
+					×
+				</button>
+			</header>
+			<div class="body">{children}</div>
+		</section>
+	);
+}
+
+function PartyPicker({ pcs, current, onPick }) {
+	return (
+		<div class="partypick">
+			{pcs.map((pc, i) => (
+				<button
+					type="button"
+					key={pc.getGlobalID()}
+					class={pc === current ? "on" : ""}
+					onClick={() => onPick(pc)}
+				>
+					{pc.getName?.(-1) || pc.getScriptName?.() || `PC ${i + 1}`}
+				</button>
+			))}
+		</div>
+	);
+}
+
+const className = (eng, pc) => {
+	const id = pc.getStat(IE.IE_CLASS);
+	const raw = pc.services?.id2ClassName?.[id] ?? `Class ${id}`;
+	return raw.replaceAll("_", " / ");
+};
+const charName = (pc) => pc.getName?.(-1) || pc.getScriptName?.() || "Unnamed";
+
+function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
+	const [hover, setHover] = useState("");
+	const [sel, setSel] = useState(null); // {index, slot, info}
+	const inv = pc.inventory;
+	const at = (i) => inv.getSlotItem(i);
+	const area = pc.getCurrentArea?.();
+	const pick = (i) => (slot, info) => setSel({ index: i, slot, info });
+	const mk = (i, label, big) => (
+		<Slot
+			assets={assets}
+			slot={at(i)}
+			label={label}
+			big={big}
+			selected={sel?.index === i}
+			onSelect={pick(i)}
+			onHover={setHover}
+		/>
+	);
+	const drop = () => {
+		if (!sel || !area) return;
+		const taken = inv.removeItem(sel.index);
+		if (taken) area.addItemToLocation(pc.Pos, taken);
+		setSel(null);
+	};
+	const use = () => {
+		const ref = sel?.slot?.ItemResRef;
+		if (ref && eng.canIssuePlayerCommand?.()) eng.useItemCommand(pc, ref.toUpperCase());
+	};
+	const ac = pc.getStat(IE.IE_ARMORCLASS);
+	const hp = pc.getStat(IE.IE_HITPOINTS);
+	const mhp = pc.getStat(IE.IE_MAXHITPOINTS);
+	return (
+		<div class="inv">
+			<div class="inv-head">
+				<span>{charName(pc)}</span>
+				<span>{className(eng, pc)}</span>
+			</div>
+			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
+			<div class="inv-grid">
+				<div class="col">
+					<h4>Quiver</h4>
+					<div class="row">{[0, 1, 2].map((i) => mk(S.QUIVER + i, "Ammo"))}</div>
+					<h4>Quick weapons</h4>
+					<div class="row">{[0, 1, 2, 3].map((i) => mk(S.WEAPON + i, "Wpn"))}</div>
+					<h4>Quick items</h4>
+					<div class="row">{[0, 1, 2].map((i) => mk(S.QUICK + i, "Item"))}</div>
+				</div>
+				<div class="doll">
+					<div class="row">
+						{mk(S.HELM, "Head")}
+						{mk(S.AMULET, "Neck")}
+						{mk(S.CLOAK, "Cloak")}
+					</div>
+					<div class="row">
+						{mk(S.ARMOR, "Armor", true)}
+						<div class="figure" aria-hidden="true">
+							<span>{charName(pc)}</span>
+						</div>
+						{mk(S.SHIELD, "Shield", true)}
+					</div>
+					<div class="row">
+						{mk(S.GLOVES, "Hands")}
+						{mk(S.LRING, "Ring")}
+						{mk(S.RRING, "Ring")}
+					</div>
+					<div class="row">
+						{mk(S.BELT, "Belt")}
+						{mk(S.BOOTS, "Boots")}
+					</div>
+				</div>
+				<div class="col stats">
+					<div class="stat">
+						<b>{ac}</b>
+						<i>Armor class</i>
+					</div>
+					<div class="stat">
+						<b>
+							{hp}/{mhp}
+						</b>
+						<i>Hit points</i>
+					</div>
+					<div class="stat">
+						<b>{pc.getStat(IE.IE_TOHIT)}</b>
+						<i>THAC0</i>
+					</div>
+					<div class="stat">
+						<b>{pc.getStat(IE.IE_NUMBEROFATTACKS) / 2}</b>
+						<i>Attacks / round</i>
+					</div>
+				</div>
+			</div>
+			<div class="bar">
+				<span class="gold">⛁ {eng.game.partyGold}</span>
+				<span class="hint">{hover || sel?.info?.name || "Paused"}</span>
+				<span class="weight">{inv.Weight ?? 0} lbs</span>
+			</div>
+			<h4>Backpack</h4>
+			<div class="pack">{Array.from({ length: 16 }, (_, i) => mk(S.INV + i))}</div>
+			<div class="acts">
+				<button type="button" disabled={!sel} onClick={use}>
+					Use
+				</button>
+				<button type="button" disabled={!sel || !area} onClick={drop}>
+					Drop
+				</button>
+			</div>
+		</div>
+	);
+}
+
+function CharacterWin({ eng, pc, pcs, setPc }) {
+	const gender = pc.getStat(IE.IE_SEX) === 2 ? "Female" : "Male";
+	const row = (label, value) => (
+		<div class="kv">
+			<span>{label}</span>
+			<b>{value}</b>
+		</div>
+	);
+	const str = pc.getStat(IE.IE_STR);
+	const extra = pc.getStat(IE.IE_STREXTRA);
+	return (
+		<div class="rec">
+			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
+			<div class="inv-head">
+				<span>{charName(pc)}</span>
+				<span>{className(eng, pc)}</span>
+			</div>
+			<div class="cols">
+				<div>
+					<h4>Abilities</h4>
+					{ABILITIES.map(([n, stat]) =>
+						row(n, stat === IE.IE_STR && str === 18 && extra ? `18/${extra}` : pc.getStat(stat)),
+					)}
+					<h4>Combat</h4>
+					{row("Armor class", pc.getStat(IE.IE_ARMORCLASS))}
+					{row("Hit points", `${pc.getStat(IE.IE_HITPOINTS)} / ${pc.getStat(IE.IE_MAXHITPOINTS)}`)}
+					{row("THAC0", pc.getStat(IE.IE_TOHIT))}
+					{row("Attacks / round", pc.getStat(IE.IE_NUMBEROFATTACKS) / 2)}
+				</div>
+				<div>
+					<h4>Character</h4>
+					{row("Gender", gender)}
+					{row("Level", pc.getStat(IE.IE_LEVEL))}
+					{row("Experience", pc.getStat(IE.IE_XP))}
+					{row("Reputation", eng.game.reputation)}
+					<h4>Saving throws</h4>
+					{SAVES.map(([n, stat]) => row(n, pc.getStat(stat)))}
+					<h4>Resistances</h4>
+					{RESISTS.map(([n, stat]) => row(n, `${pc.getStat(stat)}%`))}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+function SpellRow({ assets, eng, entry, onCast }) {
+	const [info, setInfo] = useState(null);
+	useEffect(() => {
+		let alive = true;
+		(async () => {
+			await eng.cache.prefetchSpell(entry.ref).catch(() => {});
+			const spl = eng.gameData.getSpell(entry.ref, true);
+			if (!spl || !alive) return;
+			const [name, icon] = await Promise.all([
+				assets.name(spl.SpellName),
+				assets.icon(spl.SpellbookIcon ?? ""),
+			]);
+			if (alive) setInfo({ name, icon });
+		})();
+		return () => {
+			alive = false;
+		};
+	}, [assets, eng, entry.ref]);
+	return (
+		<button
+			type="button"
+			class={`spell ${entry.mem ? "ready" : ""}`}
+			disabled={!entry.mem}
+			onClick={() => onCast(entry.ref)}
+			title={entry.mem ? "Cast" : "Not memorized"}
+		>
+			{info?.icon ? <img src={info.icon} alt="" /> : <span class="ph" />}
+			<span>{info?.name || entry.ref}</span>
+			<b>{entry.mem}</b>
+		</button>
+	);
+}
+
+function SpellsWin({ eng, assets, pc, pcs, setPc, onCast }) {
+	const book = pc.spellbook;
+	const types = [];
+	if (book) {
+		for (let type = 0; type < book.getTypes(); type++) {
+			const levels = [];
+			for (let lvl = 0; lvl < book.getSpellLevelCount(type); lvl++) {
+				const sm = book.spells[type][lvl];
+				const counts = new Map();
+				for (const ms of sm.memorizedSpells) {
+					if (ms.Flags) counts.set(ms.SpellResRef, (counts.get(ms.SpellResRef) ?? 0) + 1);
+				}
+				const entries = sm.knownSpells.map((ks) => ({
+					ref: ks.SpellResRef,
+					mem: counts.get(ks.SpellResRef) ?? 0,
+				}));
+				if (entries.length) levels.push({ lvl, entries });
+			}
+			if (levels.length) types.push({ type, levels });
+		}
+	}
+	return (
+		<div class="spells">
+			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
+			<div class="inv-head">
+				<span>{charName(pc)}</span>
+				<span>{className(eng, pc)}</span>
+			</div>
+			{types.length === 0 && <p class="muted">{charName(pc)} knows no spells.</p>}
+			{types.map(({ type, levels }) => (
+				<div key={type}>
+					<h4>{BOOKS[type] ?? `Book ${type}`}</h4>
+					{levels.map(({ lvl, entries }) => (
+						<div key={lvl} class="lvl">
+							<i>Level {lvl + 1}</i>
+							{entries.map((e) => (
+								<SpellRow
+									key={`${type}${lvl}${e.ref}`}
+									assets={assets}
+									eng={eng}
+									entry={e}
+									onCast={onCast}
+								/>
+							))}
+						</div>
+					))}
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** Barter window over a prefetched STO record. Pricing: Price × markup% (interim — the
+ * Store.cpp discount/charisma/reputation chain is not ported to the UI yet). */
+function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
+	const [store, setStore] = useState(null);
+	const [msg, setMsg] = useState("");
+	const [input, setInput] = useState(storeRef ?? "");
+	const [, bump] = useState(0);
+	useEffect(() => {
+		setInput(storeRef ?? "");
+		if (!storeRef) return setStore(null);
+		let alive = true;
+		eng.cache
+			.prefetchStore(storeRef)
+			.then(async () => {
+				const rec = eng.cache.peekStore(storeRef);
+				if (rec) {
+					await Promise.all(rec.saleItems.map((i) => assets.item(i.resref)));
+					await assets.name(rec.nameStrRef);
+				}
+				if (alive) setStore(rec ?? false);
+			})
+			.catch(() => alive && setStore(false));
+		return () => {
+			alive = false;
+		};
+	}, [eng, assets, storeRef]);
+	const price = (ref, pct) => {
+		const it = eng.gameData.getItem(ref.toUpperCase(), true);
+		return Math.max(1, Math.floor(((it?.Price ?? 0) * pct) / 100));
+	};
+	const buy = (si) => {
+		const cost = price(si.resref, store.sellMarkup || 100);
+		if (eng.game.partyGold < cost) return setMsg("Not enough gold.");
+		eng.game.addGold(-cost);
+		pc.inventory.addSlotItemRes(si.resref, -3 /* SLOT_ONLYINVENTORY */);
+		if (!si.infinite && si.stock > 0) si.stock--;
+		setMsg(`Bought ${si.resref} for ${cost}.`);
+		bump((n) => n + 1);
+	};
+	const sell = (i, slot) => {
+		const gain = price(slot.ItemResRef, store.buyMarkup || 50);
+		pc.inventory.removeItem(i);
+		eng.game.addGold(gain);
+		setMsg(`Sold ${slot.ItemResRef} for ${gain}.`);
+		bump((n) => n + 1);
+	};
+	const sellables = [];
+	for (let i = S.INV; i < S.INV + 16; i++) {
+		const slot = pc.inventory.getSlotItem(i);
+		if (slot?.ItemResRef) sellables.push([i, slot]);
+	}
+	return (
+		<div class="store">
+			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
+			<form
+				class="storepick"
+				onSubmit={(e) => {
+					e.preventDefault();
+					openStore(input.trim());
+				}}
+			>
+				<input
+					value={input}
+					onInput={(e) => setInput(e.currentTarget.value)}
+					placeholder="store resref (e.g. STO0101)"
+				/>
+				<button type="submit">Open</button>
+				<span class="gold">⛁ {eng.game.partyGold}</span>
+			</form>
+			{msg && <p class="msg">{msg}</p>}
+			{store === false && <p class="muted">Store not found.</p>}
+			{!storeRef && <p class="muted">Talk to a merchant, or enter a store resref.</p>}
+			{store && (
+				<div class="cols">
+					<div>
+						<h4>For sale</h4>
+						{store.saleItems.map((si, idx) => (
+							<StoreRow
+								key={`${idx}${si.resref}`}
+								assets={assets}
+								eng={eng}
+								ref_={si.resref}
+								cost={price(si.resref, store.sellMarkup || 100)}
+								label="Buy"
+								disabled={!si.infinite && si.stock < 1}
+								onAct={() => buy(si)}
+								sub={si.infinite ? "∞" : `x${si.stock}`}
+							/>
+						))}
+					</div>
+					<div>
+						<h4>Your backpack</h4>
+						{sellables.map(([i, slot]) => (
+							<StoreRow
+								key={i}
+								assets={assets}
+								eng={eng}
+								ref_={slot.ItemResRef}
+								cost={price(slot.ItemResRef, store.buyMarkup || 50)}
+								label="Sell"
+								onAct={() => sell(i, slot)}
+							/>
+						))}
+						{sellables.length === 0 && <p class="muted">Nothing to sell.</p>}
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function StoreRow({ assets, ref_, cost, label, onAct, disabled, sub }) {
+	const info = useItem(assets, ref_);
+	return (
+		<div class="srow">
+			{info?.icon ? <img src={info.icon} alt="" /> : <span class="ph" />}
+			<span class="nm">
+				{info?.name ?? ref_} {sub ? <i>{sub}</i> : null}
+			</span>
+			<b>{cost}</b>
+			<button type="button" disabled={disabled} onClick={onAct}>
+				{label}
+			</button>
+		</div>
+	);
+}
+
+const MENU = [
+	["inventory", "Inventory", "I", "🎒"],
+	["character", "Character record", "C", "🛡"],
+	["spells", "Spells", "S", "📖"],
+	["store", "Barter", "B", "⚖"],
+];
+
+function Menu({ open, toggle }) {
+	return (
+		<nav class="menu" aria-label="Game windows">
+			{MENU.map(([id, label, key, glyph]) => (
+				<button
+					type="button"
+					key={id}
+					class={open[id] ? "on" : ""}
+					title={`${label} (${key})`}
+					aria-label={label}
+					onClick={() => toggle(id)}
+				>
+					<span aria-hidden="true">{glyph}</span>
+					<kbd>{key}</kbd>
+				</button>
+			))}
+		</nav>
+	);
+}
+
+function Roster({ eng, pcs, current, onPick }) {
+	return (
+		<aside class="roster" aria-label="Party">
+			{pcs.map((pc, i) => {
+				const hp = pc.getStat(IE.IE_HITPOINTS);
+				const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
+				const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
+				return (
+					<button
+						type="button"
+						key={pc.getGlobalID()}
+						class={`pc ${pc === current ? "on" : ""} ${eng.game.selected.includes(pc) ? "selected" : ""}`}
+						onClick={() => onPick(pc)}
+						title={`${charName(pc)} ${hp}/${mhp}`}
+					>
+						<span class="face">{charName(pc).slice(0, 1)}</span>
+						<span class="n">{i + 1}</span>
+						<span class="hp">
+							<i style={{ height: `${pct}%` }} />
+						</span>
+						<span class="nm">{charName(pc)}</span>
+					</button>
+				);
+			})}
+		</aside>
+	);
+}
+
+function GameUI({ eng, compression, api }) {
+	const assets = useMemo(() => makeAssets(eng, compression), [eng, compression]);
+	const [, tick] = useState(0);
+	const [open, setOpen] = useState({});
+	const [order, setOrder] = useState([]);
+	const [current, setCurrent] = useState(null);
+	const [storeRef, setStoreRef] = useState("");
+	// 4 Hz projection refresh of engine state (HP, gold, selection…)
+	useEffect(() => {
+		const t = setInterval(() => tick((n) => n + 1), 250);
+		return () => clearInterval(t);
+	}, []);
+	const pcs = eng.game.pcs;
+	const pc = pcs.includes(current)
+		? current
+		: (eng.game.selected.find((a) => pcs.includes(a)) ?? pcs[0]);
+	const raise = (id) => setOrder((o) => [...o.filter((x) => x !== id), id]);
+	const toggle = (id) => {
+		setOpen((o) => ({ ...o, [id]: !o[id] }));
+		raise(id);
+	};
+	const close = (id) => setOpen((o) => ({ ...o, [id]: false }));
+	api.toggle = toggle;
+	api.openStore = (ref) => {
+		setStoreRef(ref);
+		setOpen((o) => ({ ...o, store: true }));
+		raise("store");
+	};
+	api.closeStore = () => setStoreRef("");
+	const z = (id) => 10 + order.indexOf(id);
+	if (!pc) return <Menu open={open} toggle={toggle} />;
+	const shared = { eng, assets, pc, pcs, setPc: setCurrent };
+	const win = (id, title, width, initial, body) =>
+		open[id] && (
+			<Win
+				id={id}
+				title={title}
+				width={width}
+				initial={initial}
+				z={z(id)}
+				onClose={close}
+				onFocus={raise}
+			>
+				{body}
+			</Win>
+		);
+	return (
+		<>
+			<Menu open={open} toggle={toggle} />
+			<Roster
+				eng={eng}
+				pcs={pcs}
+				current={pc}
+				onPick={(p) => {
+					setCurrent(p);
+					eng.game.selectActor?.(p, true, 1 /* SELECT_REPLACE */);
+				}}
+			/>
+			{win("inventory", "Inventory", 560, { x: 90, y: 20 }, <InventoryWin {...shared} />)}
+			{win("character", "Character record", 520, { x: 130, y: 40 }, <CharacterWin {...shared} />)}
+			{win(
+				"spells",
+				"Spells",
+				420,
+				{ x: 170, y: 30 },
+				<SpellsWin {...shared} onCast={(ref) => api.onCast?.(pc, ref)} />,
+			)}
+			{win(
+				"store",
+				"Barter",
+				620,
+				{ x: 110, y: 50 },
+				<StoreWin {...shared} storeRef={storeRef} openStore={api.openStore} />,
+			)}
+		</>
+	);
+}
+
+/**
+ * Mount the UI into `root`. Returns an api: toggle(id), openStore(ref), closeStore(),
+ * and a settable `onCast(pc, spellRef)` hook the host uses to arm spell targeting.
+ */
+export function mountGameUI(root, { eng, compression }) {
+	const api = { toggle() {}, openStore() {}, closeStore() {}, onCast: null };
+	render(<GameUI eng={eng} compression={compression} api={api} />, root);
+	return api;
+}
