@@ -45,38 +45,8 @@ export function importArea(record, deps = {}) {
 		...(deps.mapServices ?? {}),
 	});
 
-	// AREImporter.cpp:1100–1180: embedded CRE state wins over an external
-	// resource; the area's placement, schedule and nonempty script slots follow.
-	// The area entry's non-empty script slots override the CRE's (AREImporter.cpp:1172–1176).
-	const scriptSlots = { override: 0, specifics: 2, class: 4, race: 5, general: 6, default: 7 };
-	for (const ent of entities.actors ?? []) {
-		const actor = ent.embedded
-			? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
-			: gameData?.getCreature?.(ent.creResRef);
-		if (!actor) continue;
-		actor.creResRef = ent.creResRef;
-		map.addActor(actor, false);
-		actor.setPos(ent.pos);
-		const destination = ent.destination ?? ent.pos;
-		actor.Destination = new Point(destination.x, destination.y);
-		actor.HomeLocation = new Point(destination.x, destination.y);
-		actor.maxWalkDistance = ent.maxDistance ?? 0;
-		actor.Spawned = ent.spawned ?? 0;
-		actor.appearance = ent.schedule ?? actor.appearance;
-		if (ent.flags & 8 /* AF_NAME_OVERRIDE, AREImporter.cpp:1133 */) actor.setScriptName(ent.name);
-		actor.setOrientation(clampToOrientation(ent.orientation), false);
-		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
-		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
-		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
-		if (actor.services.scriptRuntime) {
-			for (const [kind, slot] of Object.entries(scriptSlots)) {
-				const ref = ent.scripts?.[kind];
-				if (ref) actor.setScript(ref, slot);
-			}
-		}
-		actor.refreshEffects();
-	}
-
+	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
+	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)
 	// The area's own script runs from the last slot (AREImporter.cpp:1507–1512).
 	if (
 		map.services.scriptRuntime &&
@@ -86,14 +56,39 @@ export function importArea(record, deps = {}) {
 		map.setScript(header.scriptName, 7 /* MAX_SCRIPTS - 1 */);
 	}
 
-	// Entrances (AddEntranceToMap).
-	for (const e of entities.entrances ?? []) {
-		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
-	}
-
 	// AREImporter.cpp:615–699: regions are live scriptables, not just host
 	// polygons. Mount before doors so Door::UpdateDoor can link its region.
 	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
+
+	// AREImporter.cpp:703–800: containers are scriptables with their own
+	// inventory. The host projects this same inventory for its temporary loot UI.
+	for (const e of entities.containers ?? []) {
+		const c = map.addContainer(e.name, e.type, null);
+		c.OriginalName = e.name;
+		c.Pos = new Point(e.pos.x, e.pos.y);
+		c.BBox = new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h);
+		c.LockDifficulty = e.lockDifficulty;
+		c.Flags = e.flags;
+		c.TrapDetectionDiff = e.trapDetectionDifficulty;
+		c.TrapRemovalDiff = e.trapRemovalDifficulty;
+		c.Trapped = e.trapped;
+		c.TrapDetected = e.trapDetected;
+		c.TrapLaunch = new Point(e.launchPos.x, e.launchPos.y);
+		c.KeyResRef = e.keyResRef;
+		c.OpenFail = e.openFailureText;
+		for (const item of (entities.items ?? []).slice(e.itemIndex, e.itemIndex + e.itemCount)) {
+			const instance = new CREItem();
+			instance.ItemResRef = item.resref;
+			instance.Expired = item.expired;
+			instance.Usages = [...item.usages];
+			instance.Flags = item.flags;
+			c.addItem(instance);
+		}
+		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime) {
+			c.services.scriptRuntime = map.services.scriptRuntime;
+			c.setScript(e.script, 0);
+		}
+	}
 
 	// AREImporter.cpp:802–993: engine doors own the flags, names, outlines and
 	// impeded search cells. The WED tile art is projected separately by the host.
@@ -140,39 +135,38 @@ export function importArea(record, deps = {}) {
 		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime)
 			door.setScript(e.script, 0);
 		tileMap?.addDoor(door);
-		// AREImporter.cpp:424–428: reapply authored state at Ticks=0 so locked
-		// doors stay locked. This also paints the initial searchmap footprint.
-		door.setDoorOpen(Boolean(door.isOpen()), false, 0);
 	}
 
-	// AREImporter.cpp:703–800: containers are scriptables with their own
-	// inventory. The host projects this same inventory for its temporary loot UI.
-	for (const e of entities.containers ?? []) {
-		const c = map.addContainer(e.name, e.type, null);
-		c.OriginalName = e.name;
-		c.Pos = new Point(e.pos.x, e.pos.y);
-		c.BBox = new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h);
-		c.LockDifficulty = e.lockDifficulty;
-		c.Flags = e.flags;
-		c.TrapDetectionDiff = e.trapDetectionDifficulty;
-		c.TrapRemovalDiff = e.trapRemovalDifficulty;
-		c.Trapped = e.trapped;
-		c.TrapDetected = e.trapDetected;
-		c.TrapLaunch = new Point(e.launchPos.x, e.launchPos.y);
-		c.KeyResRef = e.keyResRef;
-		c.OpenFail = e.openFailureText;
-		for (const item of (entities.items ?? []).slice(e.itemIndex, e.itemIndex + e.itemCount)) {
-			const instance = new CREItem();
-			instance.ItemResRef = item.resref;
-			instance.Expired = item.expired;
-			instance.Usages = [...item.usages];
-			instance.Flags = item.flags;
-			c.addItem(instance);
+	// AREImporter.cpp:1100–1180: embedded CRE state wins over an external
+	// resource; the area's placement, schedule and nonempty script slots follow.
+	// The area entry's non-empty script slots override the CRE's (AREImporter.cpp:1172–1176).
+	const scriptSlots = { override: 0, specifics: 2, class: 4, race: 5, general: 6, default: 7 };
+	for (const ent of entities.actors ?? []) {
+		const actor = ent.embedded
+			? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
+			: gameData?.getCreature?.(ent.creResRef);
+		if (!actor) continue;
+		actor.creResRef = ent.creResRef;
+		map.addActor(actor, false);
+		actor.setPos(ent.pos);
+		const destination = ent.destination ?? ent.pos;
+		actor.Destination = new Point(destination.x, destination.y);
+		actor.HomeLocation = new Point(destination.x, destination.y);
+		actor.maxWalkDistance = ent.maxDistance ?? 0;
+		actor.Spawned = ent.spawned ?? 0;
+		actor.appearance = ent.schedule ?? actor.appearance;
+		if (ent.flags & 8 /* AF_NAME_OVERRIDE, AREImporter.cpp:1133 */) actor.setScriptName(ent.name);
+		actor.setOrientation(clampToOrientation(ent.orientation), false);
+		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
+		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
+		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
+		if (actor.services.scriptRuntime) {
+			for (const [kind, slot] of Object.entries(scriptSlots)) {
+				const ref = ent.scripts?.[kind];
+				if (ref) actor.setScript(ref, slot);
+			}
 		}
-		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime) {
-			c.services.scriptRuntime = map.services.scriptRuntime;
-			c.setScript(e.script, 0);
-		}
+		actor.refreshEffects();
 	}
 
 	// Area animations (AREImporter.cpp:1184 GetAreaAnimation → Map.AddAnimation,
@@ -197,5 +191,33 @@ export function importArea(record, deps = {}) {
 		anim.startchance = a.startChance;
 		map.addAnimation(anim);
 	}
+
+	// Entrances then variables then notes (AREImporter.cpp:1546–1595).
+	// Entrances (AddEntranceToMap).
+	for (const e of entities.entrances ?? []) {
+		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+	}
+
+	// Area locals (AREImporter.cpp:1566–1580): name → dword value. (The VariablesCount==0
+	// LoadInitialValues(area) fallback reads defvar-style data: Game layer, not ported yet.)
+	for (const v of entities.variables ?? []) map.locals.set(v.name, v.value);
+
+	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262–1275): the built-in notes are
+	// editable in BG2 (readonly=false). PST's autonote.ini conversion is not ported.
+	for (const n of entities.notes ?? []) {
+		map.addMapNote(new Point(n.point.x, n.point.y), {
+			strref: n.strref,
+			color: n.color,
+			location: n.location,
+			readonly: false,
+			text: null,
+		});
+	}
+
+	// AREImporter.cpp:1632–1636: apply the authored door state only after every actor exists
+	// ("so actors can be bumped if needed"); locked doors stay locked and the searchmap
+	// footprint is painted here, not at door creation.
+	for (const door of tileMap?.getDoors?.() ?? [])
+		door.setDoorOpen(Boolean(door.isOpen()), false, 0);
 	return map;
 }

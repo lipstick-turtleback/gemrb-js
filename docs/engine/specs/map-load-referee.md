@@ -15,10 +15,10 @@ and the host's `drawWorld` (`apps/game/main.js`). Cites are GemRB paths relative
 | header fields | AreaFlags, Rain/Snow/Fog/Lightning, AreaType, DayNight, AreaDifficulty/origAreaDiff, WED ref, Dream[2], LastSave, script name, `MasterArea`, track string (`:1475–1503`) | AreaFlags, AreaType, dreams, masterArea copied; **weather chances, difficulty, LastSave, track string not loaded** | Partial |
 | area script | `Scripts[MAX_SCRIPTS-1]` (`:1505–1512`) | slot 7 after actors | OK (order differs) |
 | songs / rest header / reverb | `GetSongs`, `GetRestHeader` (`:1514–1527`) | `restHeader` kept; songs/ambients/reverb not (audio is a no-op seam) | Deferred |
-| **object order** | **infopoints → containers → doors → spawnpoints → actors → area animations → entrances → variables → ambients → automap notes → traps → tiles → explored bitmap → wall groups → door `SetDoorOpen`** (`:1529–1634`) | actors → area script → entrances → infopoints → doors (each `setDoorOpen` immediately) → containers → animations | **Order differs** (see A1) |
+| **object order** (**done 2026-11-18**) | **infopoints → containers → doors → spawnpoints → actors → area animations → entrances → variables → ambients → automap notes → traps → tiles → explored bitmap → wall groups → door `SetDoorOpen`** (`:1529–1634`) | actors → area script → entrances → infopoints → doors (each `setDoorOpen` immediately) → containers → animations | **Order differs** (see A1) |
 | spawn points | `GetSpawnPoint` per record | `Map.spawns` built in ctor from `areaEntities` | OK |
-| variables | `locals[Name]=Value`; empty ⇒ `LoadInitialValues(resRef)` (`:1566–1580`) | ARE variables parsed (`AREFormat`) but **`Map.locals` not populated; no `LoadInitialValues`** | **Gap** (see A2) |
-| automap notes | `GetAutomapNotes` (`:1587`) | `mapnotes = []`, never filled | **Gap** |
+| variables | `locals[Name]=Value`; empty ⇒ `LoadInitialValues(resRef)` (`:1566–1580`) | **done 2026-11-18**: ARE variables fill `Map.locals`; `LoadInitialValues` fallback still not ported | Partial |
+| automap notes | `GetAutomapNotes` (`:1587`) | **done 2026-11-18**: BG2 built-in notes → `Map.addMapNote` (editable); PST autonote.ini not ported | Partial |
 | saved traps | `GetTrap` (ToB projectile state) | not loaded | Gap (ToB only) |
 | ARE "tiles" | `GetTile` → `TMap->AddTile(...)` (`:1406–1430`) | not loaded | Gap (rare) |
 | explored bitmap | `min(Bytes, size)` copy (`:1621–1624`) | same (`Map.js:125–128`) | OK |

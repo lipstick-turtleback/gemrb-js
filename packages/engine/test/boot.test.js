@@ -266,6 +266,26 @@ test("importArea mounts a parsed ARE onto an AreaMap with placed actors", () => 
 	assert.equal(importArea(null), null);
 });
 
+test("importArea loads area locals and BG2 automap notes (AREImporter.cpp:1566–1595)", () => {
+	const map = importArea({
+		name: "ARTEST",
+		header: {},
+		entities: {
+			variables: [
+				{ name: "Visited", value: 3 },
+				{ name: "Door_Open", value: 1 },
+			],
+			notes: [{ point: { x: 40, y: 50 }, strref: 123, location: 1, color: 2 }],
+		},
+	});
+	assert.equal(map.getLocal("VISITED", -1), 3, "locals are case-folded like ieVarsMap");
+	assert.equal(map.getLocal("Door_Open", -1), 1);
+	assert.equal(map.mapnotes.length, 1);
+	const note = map.mapNoteAtPoint({ x: 40, y: 50 }, 2);
+	assert.equal(note.strref, 123);
+	assert.equal(note.readonly, false, "BG2 built-in notes are editable");
+});
+
 test("area containers expose their original item instances to scripts and the host", () => {
 	const map = importArea(
 		{

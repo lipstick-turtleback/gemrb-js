@@ -990,3 +990,10 @@ per-frame draw (C++ batches cheaply; JS per-cell canvas calls + `FogPoint` alloc
 host straight away: actors are drawn only when explored **and** visible (birds/dead/party exempt — `Map.cpp:1048–1056`), and the selection circle is
 drawn under the sprite in its depth slot (`Actor.cpp:8726–8742`) instead of over everything after the fog. BAM spell/item icons are 1-bit-alpha art
 authored for BG2's sand UI, so the UI seats them on a sand tile rather than recolouring them.
+
+## 2026-11-18 — importArea follows GemRB GetMap order; area locals + notes; Node reads without held handles
+
+`importArea` now mounts in GemRB's order (script → regions → containers → doors → actors → animations → entrances → variables → notes → door
+`SetDoorOpen` last, AREImporter.cpp:1505–1636), fills `Map.locals` from the ARE variable block and adds the BG2 built-in automap notes. **Regression
+found by the real-data suite and fixed:** lazy BIF reads kept `FileHandle`s open, which Node 26 reports as an error when they are garbage-collected;
+`NodeFilesystem` files now hold no handle between reads (open+pread+close per read). Lesson: run `GRB_TEST_DATA=1 npm test` after any resource-layer change.

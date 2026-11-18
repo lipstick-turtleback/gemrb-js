@@ -12,8 +12,13 @@ import path from "node:path";
 
 /** @implements {import("@grb/engine").RandomAccessFile} */
 class NodeRandomAccessFile {
-	constructor(handle, size, name) {
-		this.handle = handle;
+	/**
+	 * No FileHandle is held between reads: lazily-read archives (BIFs) stay "open" for the
+	 * whole session, and Node treats an unclosed FileHandle collected by GC as an error.
+	 * One short-lived handle per read keeps that impossible (open+pread+close is cheap).
+	 */
+	constructor(abs, size, name) {
+		this.abs = abs;
 		this.size = size;
 		this.name = name;
 		this.closed = false;
@@ -27,18 +32,20 @@ class NodeRandomAccessFile {
 			);
 		}
 		const buffer = Buffer.allocUnsafe(length);
-		const { bytesRead } = await this.handle.read(buffer, 0, length, offset);
-		if (bytesRead !== length) {
-			throw new RangeError(`short read on ${this.name}: wanted ${length}, got ${bytesRead}`);
+		const handle = await fs.open(this.abs, "r");
+		try {
+			const { bytesRead } = await handle.read(buffer, 0, length, offset);
+			if (bytesRead !== length) {
+				throw new RangeError(`short read on ${this.name}: wanted ${length}, got ${bytesRead}`);
+			}
+		} finally {
+			await handle.close();
 		}
 		return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
 	}
 
 	async close() {
-		if (!this.closed) {
-			this.closed = true;
-			await this.handle.close();
-		}
+		this.closed = true;
 	}
 }
 
@@ -93,9 +100,9 @@ export class NodeFilesystem {
 			err.code = "ENOENT";
 			throw err;
 		}
-		const handle = await fs.open(path.join(this.root, ...actual.split("/")), "r");
-		const { size } = await handle.stat();
-		return new NodeRandomAccessFile(handle, size, actual);
+		const abs = path.join(this.root, ...actual.split("/"));
+		const { size } = await fs.stat(abs);
+		return new NodeRandomAccessFile(abs, size, actual);
 	}
 
 	async exists(relPosix) {
