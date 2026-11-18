@@ -127,6 +127,8 @@ export function mountLab({ eng, getActor, setStatus, root = document }) {
 		}
 	}
 
+	mountScenarios({ eng, getActor, setStatus, root });
+
 	runEl.addEventListener("click", run);
 	actionEl.addEventListener("keydown", (ev) => {
 		if (ev.key === "Enter") run();
@@ -136,5 +138,148 @@ export function mountLab({ eng, getActor, setStatus, root = document }) {
 		const actor = getActor();
 		actor?.clearActions?.();
 		setStatus("Lab: cleared the actor's action queue");
+	});
+}
+
+/** Well-known BG2 store resrefs offered in the store box (any other resref can be typed). */
+export const LAB_STORES = [
+	"SHOP01",
+	"SHOP02",
+	"SHOP03",
+	"TEMPLE",
+	"INN2616",
+	"RIBALD",
+	"BAG01",
+	"SCROLLS",
+];
+
+/**
+ * World scenarios: locks, traps, picking, disarming, stores and dialog — the cases that need a
+ * placed object or NPC. They act on the doors/containers of the CURRENT area, so they work in any
+ * area (debug party → pick an area → Lab).
+ */
+function mountScenarios({ eng, getActor, setStatus, root }) {
+	const $ = (id) => root.querySelector(id);
+	const objEl = $("#lab-object");
+	if (!objEl) return;
+	const area = () => eng.game.getCurrentArea();
+
+	const refreshObjects = () => {
+		const map = area();
+		const keep = objEl.value;
+		objEl.replaceChildren();
+		if (!map?.tileMap) return;
+		const add = (kind, o) => {
+			const name = o.getScriptName?.() || o.getName?.() || "";
+			if (name) objEl.append(Object.assign(new Option(`${kind}: ${name}`, `${kind}:${name}`)));
+		};
+		for (const d of map.tileMap.getDoors?.() ?? []) add("door", d);
+		for (const c of map.tileMap.getContainers?.() ?? [])
+			if (c.containerType !== 5) add("container", c);
+		if ([...objEl.options].some((o) => o.value === keep)) objEl.value = keep;
+	};
+	objEl.addEventListener("focus", refreshObjects);
+	objEl.addEventListener("mousedown", refreshObjects);
+	refreshObjects();
+
+	/** @returns {{ kind: string, name: string, obj: any } | null} */
+	const current = () => {
+		refreshObjects();
+		const [kind, ...rest] = (objEl.value || "").split(":");
+		const name = rest.join(":");
+		const map = area();
+		if (!kind || !name || !map?.tileMap) return null;
+		const list = kind === "door" ? map.tileMap.getDoors() : map.tileMap.getContainers();
+		const obj = list.find((o) => (o.getScriptName?.() || o.getName?.()) === name);
+		return obj ? { kind, name, obj } : null;
+	};
+	const withObj = (fn) => () => {
+		const cur = current();
+		if (!cur) return setStatus("Lab: pick a door or container first (area must have one)");
+		fn(cur);
+	};
+	const queue = (text) => {
+		const actor = getActor();
+		const action = eng.textCompiler?.generateAction(text);
+		if (!actor || !action) return setStatus(`Lab: could not queue ${text}`);
+		actor.addAction(action, eng.scriptRuntime);
+		setStatus(`Lab: ${text} → ${actor.getName?.() || "actor"}`);
+	};
+
+	$("#lab-lock")?.addEventListener(
+		"click",
+		withObj(({ kind, obj, name }) => {
+			obj.LockDifficulty = 60;
+			if (kind === "door") obj.setDoorLocked(true, false);
+			else obj.setContainerLocked(true);
+			setStatus(`Lab: ${name} locked (difficulty 60)`);
+		}),
+	);
+	$("#lab-unlock")?.addEventListener(
+		"click",
+		withObj(({ kind, obj, name }) => {
+			if (kind === "door") obj.setDoorLocked(false, false);
+			else obj.setContainerLocked(false);
+			setStatus(`Lab: ${name} unlocked`);
+		}),
+	);
+	$("#lab-trap")?.addEventListener(
+		"click",
+		withObj(({ obj, name }) => {
+			obj.Trapped = 1;
+			obj.TrapDetected = 0;
+			obj.TrapDetectionDiff = 30;
+			obj.TrapRemovalDiff = 40;
+			obj.TrapLaunch = { x: obj.Pos?.x ?? 0, y: obj.Pos?.y ?? 0 };
+			setStatus(`Lab: ${name} trapped (detect 30 / remove 40)`);
+		}),
+	);
+	$("#lab-detect")?.addEventListener(
+		"click",
+		withObj(({ obj, name }) => {
+			obj.TrapDetected = 1;
+			setStatus(`Lab: trap on ${name} detected`);
+		}),
+	);
+	$("#lab-use")?.addEventListener(
+		"click",
+		withObj(({ kind, obj, name }) => {
+			if (kind === "container") {
+				eng.clickContainer?.(obj, getActor());
+				setStatus(`Lab: using container ${name}`);
+			} else queue(`OpenDoor("${name}")`);
+		}),
+	);
+	$("#lab-pick")?.addEventListener(
+		"click",
+		withObj(({ name }) => queue(`PickLock("${name}")`)),
+	);
+	$("#lab-disarm")?.addEventListener(
+		"click",
+		withObj(({ name }) => queue(`RemoveTraps("${name}")`)),
+	);
+
+	const stores = $("#lab-stores");
+	if (stores) for (const s of LAB_STORES) stores.append(new Option(s));
+	$("#lab-open-store")?.addEventListener("click", () => {
+		const ref = ($("#lab-store")?.value || "").trim().toUpperCase();
+		if (!ref) return setStatus("Lab: enter a store resref (e.g. SHOP01)");
+		// `eng.onStoreOpen` is a write-only host hook; the StartStore script action reaches it the
+		// same way a real store visit does (EF_OPENSTORE).
+		queue(`StartStore("${ref}",Myself)`);
+	});
+	$("#lab-talk")?.addEventListener("click", () => {
+		const pc = getActor();
+		const map = area();
+		if (!pc || !map) return setStatus("Lab: no actor/area");
+		let best = null;
+		for (const a of map.actors) {
+			if (a === pc || a.InParty || !a.getDialog?.()) continue;
+			const d = Math.hypot(a.Pos.x - pc.Pos.x, a.Pos.y - pc.Pos.y);
+			if (!best || d < best.d) best = { a, d };
+		}
+		if (!best) return setStatus("Lab: no NPC with a dialog in this area");
+		eng.tryToTalk?.(pc, best.a);
+		setStatus(`Lab: talking to ${best.a.getName?.() || best.a.getScriptName?.()}`);
 	});
 }

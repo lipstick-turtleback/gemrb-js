@@ -30,6 +30,22 @@
 							<button id="lab-run" type="button">Run</button>
 							<button id="lab-stop" type="button" title="Clear the actor's action queue">Stop</button>
 						</div>
+						<div class="debug-controls" id="lab-scenarios">
+							<select id="lab-object" aria-label="Door or container in this area"></select>
+							<button id="lab-lock" type="button" title="Lock it (difficulty 60)">Lock</button>
+							<button id="lab-unlock" type="button">Unlock</button>
+							<button id="lab-trap" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
+							<button id="lab-detect" type="button" title="Mark the trap as detected">Detect</button>
+							<button id="lab-use" type="button" title="Click it as the selected actor">Use</button>
+							<button id="lab-pick" type="button" title="PickLock on it">Pick lock</button>
+							<button id="lab-disarm" type="button" title="RemoveTraps on it">Disarm</button>
+						</div>
+						<div class="debug-controls">
+							<input id="lab-store" list="lab-stores" size="10" placeholder="store resref" aria-label="Store resref">
+							<datalist id="lab-stores"></datalist>
+							<button id="lab-open-store" type="button">Open store</button>
+							<button id="lab-talk" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest</button>
+						</div>
 					</details>
 				</details>
 			</div>

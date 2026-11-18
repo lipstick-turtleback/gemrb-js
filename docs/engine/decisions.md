@@ -1072,3 +1072,10 @@ serve stale services to instances whose `services` are patched right after creat
 **Ishad-Dud / Disintegrate (open):** scanning every BCS/DLG/ARE/CRE on the demo disc, only `NEWGAME.bcs` and the two CRE files mention `ISHADDUD`/`CSJON`, so no script changes either
 allegiance (both EA 128). `Projectile::CalculateTargetFlag`'s neutral-caster branch returns `GA_NO_NEUTRAL` for the enemies-only `SMLLNPC` explosion, which excludes a neutral target. Our port
 matches that code; if the retail intro kills him, retail data/semantics differ from this demo build. Left unchanged rather than guessing.
+
+## 2026-11-18 — Lab scenarios: objects, stores, dialog
+
+The Lab (Debug tools) gained world scenarios: pick any door/container of the current area and **Lock** (difficulty 60) / **Unlock** / **Trap** (detect 30, remove 40) / **Detect** /
+**Use** (`clickContainer` or `OpenDoor`) / **Pick lock** (`PickLock`) / **Disarm** (`RemoveTraps`); a store box (`StartStore("REF",Myself)` — `eng.onStoreOpen` is a write-only host hook,
+so the script action is the only path that reaches it, same as a real visit) and **Talk to nearest** (`tryToTalk`). Verified on AR0602 (56 selectable objects): lock/trap state changes,
+PickLock queued on Chest1, SHOP01 opens the Barter window, talking starts with the Jailkeep Golem. Presets/scenarios are manual harness tools (e2e stays archived, rule 8).
