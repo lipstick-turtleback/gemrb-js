@@ -44,14 +44,15 @@
 			<div id="combatlog" role="log" aria-label="Game log"></div>
 			<div id="worldinfo" aria-live="polite"></div>
 			<section id="dialog" aria-label="Dialogue">
-				<div id="dialog-lines" role="log"></div>
+				<header id="dialog-head">
+					<span id="dialog-face" aria-hidden="true"></span>
+					<b id="dialog-name"></b>
+					<small>Dialogue</small>
+				</header>
+				<div id="dialog-lines" role="log" aria-live="polite"></div>
 				<fieldset id="dialog-options" aria-label="Dialogue choices"></fieldset>
 			</section>
 			<div id="gameui"></div>
-			<div class="actionbars">
-				<fieldset id="itembar" aria-label="Usable items"></fieldset>
-				<fieldset id="spellbar" aria-label="Memorized spells"></fieldset>
-			</div>
 		</main>
 		<script type="module" src="./dist/main.js"></script>
 	</body>

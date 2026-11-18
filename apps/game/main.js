@@ -66,6 +66,7 @@ import {
 	STANCE,
 	STANCE_ONCE,
 } from "./sprites.js";
+import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
 import { createWorldLabels, DAMAGE_DURATION, SPEECH_DURATION } from "./world-labels.js";
 
@@ -342,7 +343,8 @@ async function boot(filesystem, label) {
 			HCStrings.ActionAttack,
 		].map((s) => eng.prefetchString(s).catch(() => "")),
 	);
-	const logEl = document.getElementById("combatlog");
+	const gameLog = createGameLog(document.getElementById("combatlog"));
+	window.addEventListener("grb-toggle-log", () => gameLog.toggle());
 	// Area travel (GemRB GameControl::ChangeMap + Map::MoveToNewArea). The engine
 	// enters areas synchronously from the cache; the host prefetches a destination
 	// (floor + searchmap + ARE) on the travel-unavailable seam, then the engine's
@@ -383,7 +385,6 @@ async function boot(filesystem, label) {
 		return "pending";
 	};
 	eng.game.services.prepareScriptTravel = requestDestination;
-	const logLines = [];
 	// Speaker color ladder (GemRB getSpeakerColor / RGBAColor.h EA ladder): party
 	// green, hostile red, neutral amber, system grey.
 	const speakerColor = (a) => {
@@ -396,28 +397,7 @@ async function boot(filesystem, label) {
 	};
 	const logLine = (text, actor = null, kind = "game") => {
 		const name = actor?.getName?.() || actor?.creResRef || actor?.getScriptName?.() || null;
-		logLines.push({ text, name, color: speakerColor(actor), kind });
-		// Keep the full conversation/game history scrollable in the log window.
-		if (logLines.length > 200) logLines.shift();
-		logEl.style.display = "block";
-		logEl.replaceChildren(
-			...logLines.map((l) => {
-				const div = document.createElement("div");
-				if (l.name) {
-					const b = document.createElement("b");
-					b.textContent = `${l.name}: `;
-					b.style.color = l.color;
-					div.append(b);
-				}
-				const span = document.createElement("span");
-				span.textContent = l.text;
-				span.style.color =
-					l.kind === "combat" ? "#ffb0a0" : l.kind === "system" ? "#8a90a4" : "#d8d8e4";
-				div.append(span);
-				return div;
-			}),
-		);
-		logEl.scrollTop = logEl.scrollHeight;
+		gameLog.add({ text, name, color: speakerColor(actor), kind });
 	};
 	// Compact inline JSON for event logs (console otherwise collapses objects to
 	// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
@@ -540,6 +520,9 @@ async function boot(filesystem, label) {
 	const dialogEl = document.getElementById("dialog");
 	const dialogLines = document.getElementById("dialog-lines");
 	const dialogOptions = document.getElementById("dialog-options");
+	const dialogName = document.getElementById("dialog-name");
+	const dialogFace = document.getElementById("dialog-face");
+	let dialogToken = 0; // drops option lists that resolve after the state moved on
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
 		console.info(
@@ -548,32 +531,81 @@ async function boot(filesystem, label) {
 		);
 		// Dialog speech also floats above the speaker's head (GemRB OverHeadText).
 		speak(ev.entity, text);
-		// The full conversation goes to the game-log window + debug console; the
-		// dialog control itself shows only the most recent message + the answers.
 		logLine(text || `#${ev.strRef}`, ev.entity, "dialog");
+		// The panel keeps the running transcript of this conversation; the newest NPC
+		// line is highlighted and older ones dim.
+		for (const old of dialogLines.querySelectorAll(".line.current"))
+			old.classList.remove("current");
 		const div = document.createElement("div");
-		div.className = ev.reply ? "line reply" : "line";
+		div.className = `line current${ev.reply ? " reply" : ""}`;
 		const b = document.createElement("b");
-		b.textContent = `${actorName(ev.entity)}: `;
+		b.textContent = actorName(ev.entity);
 		b.style.color = speakerColor(ev.entity);
-		div.append(b, document.createTextNode(text || `#${ev.strRef}`));
-		dialogLines.replaceChildren(div);
+		const span = document.createElement("span");
+		span.textContent = text || `#${ev.strRef}`;
+		div.append(b, span);
+		dialogLines.append(div);
+		if (!ev.reply) {
+			const name = actorName(ev.entity);
+			dialogName.textContent = name;
+			dialogName.style.color = speakerColor(ev.entity);
+			dialogFace.textContent = (name || "?").slice(0, 1);
+		}
 		scrollDialogToBottom();
 	};
 	const scrollDialogToBottom = () => {
 		dialogLines.scrollTop = dialogLines.scrollHeight;
 	};
-	const optionButton = (label, onClick) => {
-		const btn = document.createElement("button");
-		btn.type = "button";
-		btn.textContent = label;
-		btn.addEventListener("click", () => {
-			dialogOptions.replaceChildren();
-			onClick();
-		});
-		dialogOptions.append(btn);
+	// Option rows are numbered (keys 1–9) and keep the table's order.
+	const setOptions = (entries) => {
+		dialogOptions.replaceChildren(
+			...entries.map(({ label, onClick, kind }, i) => {
+				const btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = kind ?? "";
+				const n = document.createElement("kbd");
+				n.textContent = kind ? "↵" : String(i + 1);
+				btn.append(n, document.createTextNode(label));
+				btn.addEventListener("click", () => {
+					const chosen = label;
+					dialogOptions.replaceChildren();
+					if (!kind) {
+						const mine = document.createElement("div");
+						mine.className = "line choice";
+						mine.append(
+							Object.assign(document.createElement("b"), { textContent: "You" }),
+							Object.assign(document.createElement("span"), { textContent: chosen }),
+						);
+						for (const old of dialogLines.querySelectorAll(".line.current"))
+							old.classList.remove("current");
+						dialogLines.append(mine);
+						scrollDialogToBottom();
+					}
+					onClick();
+				});
+				return btn;
+			}),
+		);
 		scrollDialogToBottom();
 	};
+	window.addEventListener(
+		"keydown",
+		(ev) => {
+			if (dialogEl.style.display !== "flex" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+			const btns = [...dialogOptions.querySelectorAll("button")];
+			const pick =
+				/^[1-9]$/.test(ev.key) && !btns[0]?.classList.contains("nav")
+					? btns[Number(ev.key) - 1]
+					: (ev.key === "Enter" || ev.key === " ") && btns.length === 1
+						? btns[0]
+						: null;
+			if (!pick) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			pick.click();
+		},
+		true,
+	);
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
@@ -587,38 +619,52 @@ async function boot(filesystem, label) {
 				dialogEl.style.display = "flex";
 				addLine(ev);
 				break;
-			case "options":
+			case "options": {
 				console.info(
 					"[dialog] options",
 					j(ev.options.map(({ index, strRef }) => ({ index, strRef }))),
 				);
+				const token = ++dialogToken;
 				dialogOptions.replaceChildren();
-				for (const opt of ev.options) {
-					eng.prefetchString(opt.strRef).then((text) => {
-						optionButton(text || `#${opt.strRef}`, () => {
-							console.info(`[dialog] choice #${opt.index}`, j({ strRef: opt.strRef, text }));
-							eng.chooseDialogOption(opt.index);
-						});
-					});
-				}
+				Promise.all(ev.options.map((opt) => eng.prefetchString(opt.strRef).catch(() => ""))).then(
+					(texts) => {
+						if (token !== dialogToken) return;
+						setOptions(
+							ev.options.map((opt, i) => ({
+								label: texts[i] || `#${opt.strRef}`,
+								onClick: () => {
+									console.info(
+										`[dialog] choice #${opt.index}`,
+										j({ strRef: opt.strRef, text: texts[i] }),
+									);
+									eng.chooseDialogOption(opt.index);
+								},
+							})),
+						);
+					},
+				);
 				break;
+			}
 			case "continue":
-				dialogOptions.replaceChildren();
-				optionButton("Continue…", () => eng.continueDialog());
+				dialogToken++;
+				setOptions([{ label: "Continue…", kind: "nav", onClick: () => eng.continueDialog() }]);
 				break;
 			case "end":
-				dialogOptions.replaceChildren();
-				optionButton("End dialog", () => eng.closeDialogChoice());
+				dialogToken++;
+				setOptions([{ label: "End dialog", kind: "nav", onClick: () => eng.closeDialogChoice() }]);
 				break;
 			case "clear":
-				dialogLines.replaceChildren();
+				dialogToken++;
 				dialogOptions.replaceChildren();
 				break;
 			case "ended":
 				console.info("[dialog] ended");
+				dialogToken++;
 				dialogEl.style.display = "none";
 				dialogLines.replaceChildren();
 				dialogOptions.replaceChildren();
+				dialogName.textContent = "";
+				dialogFace.textContent = "";
 				break;
 			case "feedback":
 				eng.prefetchString(ev.constant).then((t) => t && logLine(t));
@@ -628,88 +674,12 @@ async function boot(filesystem, label) {
 		}
 	};
 
-	// --- Spell bar (interim GUI for the ported cast chain) ---
-	// Shows the selected caster's usable memorized spells; clicking one arms
-	// target mode, clicking an actor commands the Spell action (castSpellCommand).
-	const spellbarEl = document.getElementById("spellbar");
+	// Spell/item arming state. The old DOM spell/item bars were replaced by the Preact
+	// action bar (ui/gameui.jsx), which calls gameUI.onCast / gameUI.onUseItem below.
 	let pendingSpell = null; // { caster, ref }
-	let spellbarSig = "";
-	const refreshSpellbar = () => {
-		const caster = [...selected].find((a) => a.spellbook) ?? eng.game.pcs.find((a) => a.spellbook);
-		const entries = [];
-		if (caster) {
-			for (let type = 0; type < caster.spellbook.getTypes(); type++) {
-				for (let lvl = 0; lvl < caster.spellbook.getSpellLevelCount(type); lvl++) {
-					for (const ms of caster.spellbook.spells[type][lvl].memorizedSpells) {
-						if (ms.Flags) entries.push(ms.SpellResRef);
-					}
-				}
-			}
-		}
-		const sig = `${caster?.getGlobalID() ?? 0}:${entries.join(",")}`;
-		if (sig === spellbarSig) return;
-		spellbarSig = sig;
-		spellbarEl.replaceChildren();
-		if (!caster) return;
-		for (const ref of entries) {
-			const spl = eng.gameData.getSpell(ref, true);
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.textContent = ref;
-			if (spl) eng.prefetchString(spl.SpellName).then((name) => (btn.textContent = name || ref));
-			btn.addEventListener("click", () => {
-				if (!eng.canIssuePlayerCommand()) return;
-				pendingSpell = { caster, ref };
-				for (const b of spellbarEl.children) b.classList.remove("pending");
-				btn.classList.add("pending");
-				setStatus(`Casting ${ref}: click a target`);
-			});
-			spellbarEl.append(btn);
-		}
-	};
-
-	// --- Item bar (interim GUI for the ported UseItem action) ---
-	// Usable potions + scrolls of the selected PC. Potions drink on self; scrolls
-	// arm a target mode (click an actor to use the scroll on them).
-	const itembarEl = document.getElementById("itembar");
-	let itembarSig = "";
 	let pendingItem = null; // { pc, ref }
-	const refreshItembar = () => {
-		const pc = [...selected].find((a) => a.InParty && eng.game.pcs.includes(a)) ?? eng.game.pcs[0];
-		const items = [];
-		if (pc?.inventory) {
-			for (const slot of pc.inventory.Slots) {
-				const ref = slot?.ItemResRef?.toUpperCase();
-				if ((ref?.startsWith("POTN") || ref?.startsWith("SCRL")) && slot.Usages?.[0] > 0)
-					items.push(ref);
-			}
-		}
-		const sig = `${pc?.getGlobalID() ?? 0}:${items.join(",")}`;
-		if (sig === itembarSig) return;
-		itembarSig = sig;
-		itembarEl.replaceChildren();
-		for (const ref of [...new Set(items)]) {
-			const isPotion = ref.startsWith("POTN");
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.textContent = (isPotion ? "Drink " : "Use ") + ref;
-			const it = eng.gameData.getItem(ref, true);
-			if (it) eng.prefetchString(it.ItemName).then((name) => (btn.textContent = name || ref));
-			btn.addEventListener("click", () => {
-				if (!eng.canIssuePlayerCommand()) return;
-				if (isPotion) {
-					eng.useItemCommand(pc, ref); // self-use
-					itembarSig = ""; // force refresh (the charge is spent)
-				} else {
-					pendingItem = { pc, ref };
-					for (const b of itembarEl.children) b.classList.remove("pending");
-					btn.classList.add("pending");
-					setStatus(`Use ${ref}: click a target`);
-				}
-			});
-			itembarEl.append(btn);
-		}
-	};
+	const refreshSpellbar = () => {}; // kept for call sites; the Preact bar polls the engine
+	const refreshItembar = () => {};
 
 	const params = new URLSearchParams(location.search);
 	const debugMode = params.get("debug") === "1";
@@ -1168,6 +1138,15 @@ async function boot(filesystem, label) {
 		if (!eng.canIssuePlayerCommand()) return;
 		pendingSpell = { caster, ref };
 		setStatus(`Casting ${ref}: click a target`);
+	};
+	gameUI.onUseItem = (pc, ref, isPotion) => {
+		if (!eng.canIssuePlayerCommand()) return;
+		if (isPotion) {
+			eng.useItemCommand(pc, ref); // self-use
+		} else {
+			pendingItem = { pc, ref };
+			setStatus(`Use ${ref}: click a target`);
+		}
 	};
 	eng.onStoreOpen = (ref) => gameUI.openStore(ref); // StartStore / EF_OPENSTORE
 	eng.onStoreClose = () => gameUI.closeStore();
@@ -1700,6 +1679,7 @@ async function boot(filesystem, label) {
 		// Plain keys drive the Preact windows (BG2 hotkeys); Shift+I/R/S keeps the
 		// original-CHU window renderer (the faithful GUI port) for comparison.
 		const uiWindow = {
+			l: "log",
 			i: "inventory",
 			c: "character",
 			r: "character",
@@ -1708,7 +1688,8 @@ async function boot(filesystem, label) {
 			b: "store",
 		};
 		if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && uiWindow[guiKey]) {
-			gameUI.toggle(uiWindow[guiKey]);
+			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
+			else gameUI.toggle(uiWindow[guiKey]);
 			ev.preventDefault();
 			return;
 		}
@@ -1827,8 +1808,6 @@ async function boot(filesystem, label) {
 			itembarSig = "";
 			spellbarSig = "";
 		}
-		spellbarEl.disabled = commandsBlocked;
-		itembarEl.disabled = commandsBlocked;
 		registerPiles(); // pick up loot heaps dropped by dying creatures
 		if (lootOpen && !eng.canAccessContainer(lootOpen.actor, lootOpen.obj.container)) closeLoot();
 		// Re-decode sprites whose engine stance or orientation changed (attack poses,

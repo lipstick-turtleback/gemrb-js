@@ -813,3 +813,17 @@ charisma bonus (`GetCharismaBonus`) then `repmodst` reputation scaling (skipped 
 0x2000); party→store uses BuyMarkup minus depreciation per copy held (floor 20 %, gems/rings/
 amulets exempt); stacks/charged items scale by usages; 1gp minimum. `repmodst` joined BOOT_TABLES.
 Pinned in barter-price.test.js. Remaining Barter gaps: identify/steal/cures/drinks/rooms tabs.
+
+## 2026-11-18 — Host UI pass: action bar, game log window, dialogue panel; CLAB prefetch
+
+- The bottom-right Potion/Scroll/spell buttons were replaced by a bottom **action bar** for the selected
+  PC (ui/gameui.jsx): quick weapons (click = equip via `setEquippedQuickSlot`, equipped highlighted),
+  usable potions/scrolls (potion = drink, scroll = arm target) and memorized spells grouped by level with
+  count badges; an armed target pulses and shows Cancel. Hooks: `gameUI.onCast/onUseItem/onCancel/getArmed`.
+- **Game log** (ui/gamelog.js): closeable (×, L, menu button with unread badge), resizable (top-right grip),
+  draggable title bar, All/Combat/Speech filters, Clear, sticky-bottom + "New messages" pill; state persists.
+- **Dialogue panel**: docked bottom, speaker header, running transcript (current NPC line highlighted, your
+  chosen answer echoed), numbered answers in table order (keys 1–9, Enter/Space for Continue/End); option
+  text is resolved together so order no longer depends on TLK arrival.
+- CLAB tables for every class/kit are prefetched at boot; `eng.prefetchClassAbilities(clab, level)` fetches
+  the GA_/AP_ spells for a level-up. Verified in the browser pane.

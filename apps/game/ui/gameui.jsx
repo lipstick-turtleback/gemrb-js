@@ -602,27 +602,220 @@ function StoreRow({ assets, ref_, cost, label, onAct, disabled, sub }) {
 	);
 }
 
+/** Icon button for one actionable thing (item or spell) with a count badge and tooltip. */
+function ActionButton({
+	assets,
+	eng,
+	kind,
+	ref_,
+	count,
+	equipped,
+	armed,
+	disabled,
+	onClick,
+	label,
+}) {
+	const [info, setInfo] = useState(null);
+	useEffect(() => {
+		let alive = true;
+		(async () => {
+			if (kind === "spell") {
+				await eng.cache.prefetchSpell(ref_).catch(() => {});
+				const spl = eng.gameData.getSpell(ref_, true);
+				if (!spl || !alive) return;
+				const [name, icon] = await Promise.all([
+					assets.name(spl.SpellName),
+					assets.icon(spl.SpellbookIcon ?? ""),
+				]);
+				if (alive) setInfo({ name, icon });
+			} else {
+				const item = await assets.item(ref_);
+				if (!item || !alive) return;
+				const [name, icon] = await Promise.all([
+					assets.name(item.ItemNameIdentified > 0 ? item.ItemNameIdentified : item.ItemName),
+					assets.icon(item.ItemIcon || `I${ref_}`),
+				]);
+				if (alive) setInfo({ name, icon });
+			}
+		})();
+		return () => {
+			alive = false;
+		};
+	}, [assets, eng, kind, ref_]);
+	const title = `${info?.name || ref_}${label ? ` — ${label}` : ""}`;
+	return (
+		<button
+			type="button"
+			class={`ab ${kind} ${equipped ? "equipped" : ""} ${armed ? "armed" : ""}`}
+			title={title}
+			aria-label={title}
+			disabled={disabled}
+			onClick={onClick}
+		>
+			{info?.icon ? (
+				<img src={info.icon} alt="" />
+			) : (
+				<span>{(info?.name || ref_).slice(0, 2)}</span>
+			)}
+			{count > 1 ? <b>{count}</b> : null}
+		</button>
+	);
+}
+
+/** Bottom action bar for the selected character: quick weapons, usable items, memorized
+ * spells. Click arms/uses; armed targets are shown with a cancel affordance. */
+function ActionBar({ eng, assets, pc, api }) {
+	const blocked = !eng.canIssuePlayerCommand?.();
+	const armed = api.getArmed?.() ?? null;
+	const inv = pc.inventory;
+	const weapons = [0, 1, 2, 3].map((i) => ({ i, slot: inv.getSlotItem(S.WEAPON + i) }));
+	let equippedSlot = -1;
+	try {
+		equippedSlot = inv.getEquippedSlot();
+	} catch {
+		/* no equipped weapon */
+	}
+	// usable consumables across quick + backpack slots, deduped by resref
+	const items = new Map();
+	for (let i = S.QUICK; i < S.INV + 16; i++) {
+		const slot = inv.getSlotItem(i);
+		const ref = slot?.ItemResRef?.toUpperCase();
+		if (!ref || !(ref.startsWith("POTN") || ref.startsWith("SCRL")) || !(slot.Usages?.[0] > 0))
+			continue;
+		items.set(ref, (items.get(ref) ?? 0) + (slot.Usages[0] || 1));
+	}
+	// memorized spells grouped by level, deduped with a count
+	const spells = [];
+	const book = pc.spellbook;
+	if (book) {
+		for (let type = 0; type < book.getTypes(); type++) {
+			for (let lvl = 0; lvl < book.getSpellLevelCount(type); lvl++) {
+				const counts = new Map();
+				for (const ms of book.spells[type][lvl].memorizedSpells)
+					if (ms.Flags) counts.set(ms.SpellResRef, (counts.get(ms.SpellResRef) ?? 0) + 1);
+				for (const [ref, n] of counts) spells.push({ ref, n, lvl, type });
+			}
+		}
+	}
+	const hp = pc.getStat(IE.IE_HITPOINTS);
+	const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
+	return (
+		<div class="actionbar" role="toolbar" aria-label={`${charName(pc)} actions`}>
+			<div class="ab-who">
+				<b>{charName(pc)}</b>
+				<span class="ab-hp">
+					<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
+				</span>
+				<small>
+					{hp}/{mhp}
+				</small>
+			</div>
+			<div class="ab-group">
+				<h5>Weapons</h5>
+				<div class="ab-row">
+					{weapons.map(({ i, slot }) =>
+						slot?.ItemResRef ? (
+							<ActionButton
+								key={i}
+								assets={assets}
+								eng={eng}
+								kind="item"
+								ref_={slot.ItemResRef}
+								equipped={equippedSlot === S.WEAPON + i}
+								disabled={blocked}
+								label="Equip"
+								onClick={() => pc.setEquippedQuickSlot?.(i, -1)}
+							/>
+						) : (
+							<span key={i} class="ab empty" />
+						),
+					)}
+				</div>
+			</div>
+			<div class="ab-group grow">
+				<h5>Items</h5>
+				<div class="ab-row">
+					{[...items].map(([ref, n]) => (
+						<ActionButton
+							key={ref}
+							assets={assets}
+							eng={eng}
+							kind="item"
+							ref_={ref}
+							count={n}
+							armed={armed === ref}
+							disabled={blocked}
+							label={ref.startsWith("POTN") ? "Drink" : "Use on a target"}
+							onClick={() => api.onUseItem?.(pc, ref, ref.startsWith("POTN"))}
+						/>
+					))}
+					{items.size === 0 && <span class="muted">No usable items</span>}
+				</div>
+			</div>
+			<div class="ab-group grow">
+				<h5>Spells</h5>
+				<div class="ab-row">
+					{spells.map((sp, idx) => (
+						<>
+							{idx > 0 && (spells[idx - 1].lvl !== sp.lvl || spells[idx - 1].type !== sp.type) && (
+								<span class="sep" />
+							)}
+							<ActionButton
+								key={`${sp.type}${sp.lvl}${sp.ref}`}
+								assets={assets}
+								eng={eng}
+								kind="spell"
+								ref_={sp.ref}
+								count={sp.n}
+								armed={armed === sp.ref}
+								disabled={blocked}
+								label={`${BOOKS[sp.type] ?? "Spell"} level ${sp.lvl + 1}`}
+								onClick={() => api.onCast?.(pc, sp.ref)}
+							/>
+						</>
+					))}
+					{spells.length === 0 && <span class="muted">No memorized spells</span>}
+				</div>
+			</div>
+			{armed && (
+				<button type="button" class="ab-cancel" onClick={() => api.onCancel?.()}>
+					Cancel ✕<small>pick a target</small>
+				</button>
+			)}
+		</div>
+	);
+}
+
 const MENU = [
 	["inventory", "Inventory", "I", "🎒"],
 	["character", "Character record", "C", "🛡"],
 	["spells", "Spells", "S", "📖"],
 	["store", "Barter", "B", "⚖"],
+	["log", "Game log", "L", "📜"],
 ];
 
 function Menu({ open, toggle }) {
+	const log = document.getElementById("combatlog");
+	const logOpen = log ? log.style.display !== "none" : false;
+	const unread = Number(log?.dataset.unread ?? 0);
 	return (
 		<nav class="menu" aria-label="Game windows">
 			{MENU.map(([id, label, key, glyph]) => (
 				<button
 					type="button"
 					key={id}
-					class={open[id] ? "on" : ""}
+					class={(id === "log" ? logOpen : open[id]) ? "on" : ""}
 					title={`${label} (${key})`}
 					aria-label={label}
-					onClick={() => toggle(id)}
+					onClick={() =>
+						id === "log" ? window.dispatchEvent(new Event("grb-toggle-log")) : toggle(id)
+					}
 				>
 					<span aria-hidden="true">{glyph}</span>
 					<kbd>{key}</kbd>
+					{id === "log" && unread > 0 && !logOpen ? (
+						<em class="badge">{unread > 99 ? "99+" : unread}</em>
+					) : null}
 				</button>
 			))}
 		</nav>
@@ -715,6 +908,7 @@ function GameUI({ eng, compression, api }) {
 					eng.game.selectActor?.(p, true, 1 /* SELECT_REPLACE */);
 				}}
 			/>
+			<ActionBar eng={eng} assets={assets} pc={pc} api={api} />
 			{win("inventory", "Inventory", 560, { x: 90, y: 20 }, <InventoryWin {...shared} />)}
 			{win("character", "Character record", 520, { x: 130, y: 40 }, <CharacterWin {...shared} />)}
 			{win(
@@ -740,7 +934,15 @@ function GameUI({ eng, compression, api }) {
  * and a settable `onCast(pc, spellRef)` hook the host uses to arm spell targeting.
  */
 export function mountGameUI(root, { eng, compression }) {
-	const api = { toggle() {}, openStore() {}, closeStore() {}, onCast: null };
+	const api = {
+		toggle() {},
+		openStore() {},
+		closeStore() {},
+		onCast: null,
+		onUseItem: null,
+		onCancel: null,
+		getArmed: null,
+	};
 	render(<GameUI eng={eng} compression={compression} api={api} />, root);
 	return api;
 }

@@ -1321,6 +1321,26 @@ export async function bootEngine({
 	actorServices.getIWD2KitIndex = (kit, baseclass, strict) =>
 		getIWD2KitIndex(classTables.class2kits, kit, baseclass, strict);
 	actorServices.getClab = (row) => getClabForKitRow(classTables.class2kits, row);
+	// CLAB tables (class/kit ability progression) are tiny; load them all so ApplyClab can
+	// read them synchronously. The spells they grant (GA_/AP_ cells) are fetched on demand by
+	// prefetchClassAbilities (hosts call it before a level-up / kit change).
+	const clabNames = new Set();
+	for (const e of Object.values(classTables.class2kits))
+		for (const n of [e.clab, ...e.clabs]) if (n && n !== "*") clabNames.add(n);
+	await cache.prefetchTables([...clabNames]);
+	/** Prefetch the spells a CLAB grants up to `level` (GA_<spell>/AP_<spell> cells). */
+	const prefetchClassAbilities = async (clab, level = 99) => {
+		const tab = clab && gameData.loadTable(clab, true);
+		if (!tab) return [];
+		const refs = new Set();
+		for (let r = 0; r < tab.getRowCount(); r++)
+			for (let c = 0; c < Math.min(level, tab.getColumnCount()); c++) {
+				const m = /^(?:GA|AP)_(.+)$/i.exec(tab.queryField(r, c));
+				if (m) refs.add(m[1].toUpperCase());
+			}
+		await Promise.all([...refs].map((ref) => cache.prefetchSpell(ref).catch(() => null)));
+		return [...refs];
+	};
 	actorServices.levelStats = classTables.levelStats;
 	actorServices.multiclassIDs = classTables.multiclassIDs;
 	actorServices.maxLevelForHpRoll = classTables.maxLevelForHpRoll;
@@ -2124,6 +2144,7 @@ export async function bootEngine({
 		game,
 		createPartyMember,
 		loadCampaignTemplate,
+		prefetchClassAbilities,
 		clickInfoPoint,
 		clickContainer,
 		canAccessContainer,

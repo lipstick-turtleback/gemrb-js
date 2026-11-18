@@ -823,6 +823,13 @@ test("script runtime exposes the Interface seams (worldmap, calendar, roll, appl
 		"class2kits is built from clskills/kitlist",
 	);
 	assert.equal(typeof pc.services.getIWD2KitIndex, "function");
+	// CLAB tables are resident, and the spells a class grants can be prefetched on demand
+	const clabs = Object.values(pc.services.class2kits).map((e) => e.clab);
+	assert.ok(
+		clabs.some((c) => c && eng.gameData.loadTable(c, true)),
+		"CLAB tables present on the install are prefetched at boot",
+	);
+	assert.ok(Array.isArray(await eng.prefetchClassAbilities(clabs.find(Boolean), 40)));
 	const roll = rt.roll(2, 6, 1);
 	assert.ok(roll >= 3 && roll <= 13);
 });

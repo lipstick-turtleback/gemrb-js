@@ -209,143 +209,7 @@ input[type="checkbox"] {
 	width: 100%;
 	margin-top: 12px;
 }
-#combatlog {
-	position: absolute;
-	left: 12px;
-	bottom: 12px;
-	width: min(360px, calc(100% - 24px));
-	max-height: 140px;
-	overflow: auto;
-	padding: 9px 12px;
-	font-size: 12px;
-	color: #c4cbd6;
-	z-index: 9;
-	display: none;
-}
-#combatlog div {
-	overflow-wrap: anywhere;
-	margin: 2px 0;
-}
-#dialog {
-	position: absolute;
-	left: 50%;
-	transform: translateX(-50%);
-	bottom: 12px;
-	width: min(720px, calc(100% - 24px));
-	max-height: min(65%, 500px);
-	padding: 16px;
-	font-size: 14px;
-	z-index: 14;
-	display: none;
-	flex-direction: column;
-}
-/* World info / area narration: a wall of text drawn over the world (above the
-   triggers), distinct from NPC dialog and the game log. Fades after a while. */
-#worldinfo {
-	position: absolute;
-	top: 14px;
-	left: 50%;
-	transform: translateX(-50%);
-	width: min(620px, calc(100% - 24px));
-	max-height: 40%;
-	overflow-y: auto;
-	padding: 12px 16px;
-	font-size: 14px;
-	line-height: 1.55;
-	color: #e6e2d4;
-	background: rgba(10, 10, 14, 0.72);
-	border: 1px solid #3a3f52;
-	border-radius: 7px;
-	z-index: 12;
-	display: none;
-	white-space: pre-wrap;
-}
-
-/* The dialog control shows only the most recent message; the full conversation
-   lives in the game-log window. The message area hugs its content (shrinks/scrolls
-   if long) so the answers sit directly below it. */
-#dialog-lines {
-	flex: 0 1 auto;
-	min-height: 0;
-	overflow-y: auto;
-}
-#dialog .line {
-	margin: 0 0 10px;
-}
-#dialog .line b {
-	color: #a4c2eb;
-}
-#dialog .line.reply {
-	color: #c1c9d5;
-}
-/* Always reserve room for 4 answer buttons so the panel does not jump when the
-   answer count changes between phases; scroll when more than 4 are offered. */
-#dialog {
-	--dialog-answer-h: 42px;
-}
-#dialog-options {
-	flex-shrink: 0;
-	display: grid;
-	gap: 6px;
-	margin-top: 12px;
-	grid-auto-rows: minmax(var(--dialog-answer-h), auto);
-	height: calc(4 * var(--dialog-answer-h) + 3 * 6px);
-	overflow-y: auto;
-	align-content: start;
-}
-#dialog button {
-	width: 100%;
-	text-align: left;
-	padding: 10px 12px;
-	line-height: 1.5;
-}
-.actionbars {
-	position: absolute;
-	right: 12px;
-	bottom: 12px;
-	max-width: min(340px, calc(100% - 24px));
-	display: flex;
-	align-items: end;
-	gap: 8px;
-	z-index: 9;
-}
-#spellbar,
-#itembar {
-	display: grid;
-	gap: 5px;
-	max-height: 200px;
-	overflow: auto;
-	min-width: 0;
-}
-#spellbar button,
-#itembar button {
-	background: var(--panel);
-	font-size: 12px;
-	padding: 7px 10px;
-	overflow-wrap: anywhere;
-}
-#spellbar button {
-	border-color: #4c5879;
-}
-#itembar button {
-	border-color: #4c6654;
-}
-#spellbar button.pending,
-#itembar button.pending {
-	border-color: var(--accent);
-	color: #f1dcaf;
-}
 @media (max-width: 720px) {
-	#combatlog {
-		bottom: auto;
-		top: 10px;
-		max-height: 95px;
-		width: min(300px, calc(100% - 24px));
-	}
-	#dialog {
-		max-height: 75%;
-		padding: 12px;
-	}
 	.debug-controls {
 		left: auto;
 		right: 0;
@@ -834,4 +698,418 @@ fieldset {
 	color: #9ed89e;
 	font-size: 13px;
 	margin: 2px 0;
+}
+
+#gameui .actionbar {
+	position: absolute;
+	left: 60px;
+	right: 84px;
+	bottom: 6px;
+	display: flex;
+	align-items: stretch;
+	gap: 10px;
+	padding: 6px 10px;
+	background: linear-gradient(#1f1810, #120e09);
+	border: 2px solid #5b4a2c;
+	border-radius: 6px;
+	box-shadow: 0 -4px 18px #000a;
+	overflow-x: auto;
+}
+#gameui .ab-who {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 3px;
+	min-width: 96px;
+	font-size: 13px;
+}
+#gameui .ab-who b {
+	color: #f1dc9b;
+	font-weight: normal;
+}
+#gameui .ab-hp {
+	display: block;
+	height: 6px;
+	background: #3a1410;
+	border-radius: 3px;
+	overflow: hidden;
+}
+#gameui .ab-hp i {
+	display: block;
+	height: 100%;
+	background: #46b04c;
+}
+#gameui .ab-who small {
+	color: #8b7a4c;
+}
+#gameui .ab-group {
+	display: flex;
+	flex-direction: column;
+	padding-left: 10px;
+	border-left: 1px solid #4b3d24;
+}
+#gameui .ab-group.grow {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+#gameui .ab-group h5 {
+	margin: 0 0 3px;
+	font-size: 10px;
+	font-weight: normal;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #8b7a4c;
+}
+#gameui .ab-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-wrap: wrap;
+	min-height: 44px;
+}
+#gameui .ab {
+	position: relative;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	background: #0c0906;
+	border: 1px solid #5b4a2c;
+	border-radius: 3px;
+	flex: none;
+}
+#gameui .ab.empty {
+	border-style: dashed;
+	border-color: #2e2517;
+}
+#gameui .ab img {
+	max-width: 38px;
+	max-height: 38px;
+	image-rendering: pixelated;
+}
+#gameui .ab b {
+	position: absolute;
+	right: 2px;
+	bottom: 0;
+	font-size: 11px;
+	color: #f4e6b0;
+	text-shadow:
+		0 0 3px #000,
+		0 0 3px #000;
+}
+#gameui .ab:hover:not(:disabled) {
+	border-color: #e8c85a;
+	background: #1f180b;
+	transform: translateY(-1px);
+}
+#gameui .ab.equipped {
+	border-color: #4cae5a;
+	box-shadow: 0 0 0 1px #4cae5a inset;
+}
+#gameui .ab.armed {
+	border-color: #ffd966;
+	box-shadow: 0 0 8px #ffd966;
+	animation: abpulse 1s infinite alternate;
+}
+#gameui .ab.spell {
+	border-color: #4c5879;
+}
+@keyframes abpulse {
+	from {
+		box-shadow: 0 0 3px #ffd966;
+	}
+	to {
+		box-shadow: 0 0 10px #ffd966;
+	}
+}
+#gameui .sep {
+	width: 1px;
+	align-self: stretch;
+	margin: 4px 3px;
+	background: #4b3d24;
+}
+#gameui .ab-cancel {
+	align-self: center;
+	padding: 6px 12px;
+	background: #3a1b14;
+	border: 1px solid #b05a46;
+	border-radius: 4px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 13px;
+}
+#gameui .ab-cancel small {
+	font-size: 10px;
+	color: #d9a090;
+}
+
+/* ---- Game log window (ui/gamelog.js) ---- */
+#combatlog.gamelog {
+	position: absolute;
+	left: 62px;
+	bottom: 112px;
+	z-index: 9;
+	display: none;
+	flex-direction: column;
+	min-width: 240px;
+	min-height: 90px;
+	padding: 0;
+	overflow: hidden;
+	background: linear-gradient(#17120c ee, #0e0b07 ee);
+	background: rgba(16, 12, 8, 0.92);
+	border: 2px solid #5b4a2c;
+	border-radius: 6px;
+	box-shadow: 0 6px 22px #000b;
+	color: #d8d8e4;
+	font-family: Georgia, "Times New Roman", serif;
+	font-size: 13px;
+}
+.gl-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 6px 4px 10px;
+	cursor: move;
+	user-select: none;
+	touch-action: none;
+	background: linear-gradient(#2c2212, #17110a);
+	border-bottom: 1px solid #5b4a2c;
+	color: #e8b84a;
+	letter-spacing: 0.05em;
+}
+.gl-head > span {
+	flex: 1;
+}
+.gl-filters {
+	display: flex;
+	gap: 2px;
+}
+.gl-head button {
+	font: inherit;
+	font-size: 11px;
+	color: #cdbb85;
+	padding: 2px 7px;
+	background: #1b150d;
+	border: 1px solid #4b3d24;
+	border-radius: 3px;
+	cursor: pointer;
+}
+.gl-head button.on {
+	color: #fff1c0;
+	border-color: #d9b45a;
+	background: #2e2415;
+}
+.gl-head button:hover {
+	border-color: #8d7740;
+}
+.gl-head .x {
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	font-size: 16px;
+	line-height: 1;
+}
+.gl-body {
+	flex: 1;
+	overflow: auto;
+	padding: 6px 12px 8px;
+	scrollbar-width: thin;
+	scrollbar-color: #5b4a2c transparent;
+}
+.gl-line {
+	margin: 2px 0;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.gl-line b {
+	font-weight: 600;
+}
+.gl-line.combat span {
+	color: #ffb0a0;
+}
+.gl-line.system span {
+	color: #8a90a4;
+	font-style: italic;
+}
+.gl-more {
+	position: absolute;
+	left: 50%;
+	bottom: 8px;
+	transform: translateX(-50%);
+	padding: 3px 12px;
+	font: inherit;
+	font-size: 11px;
+	color: #1b150d;
+	background: #d9b45a;
+	border: 0;
+	border-radius: 10px;
+	cursor: pointer;
+	box-shadow: 0 2px 8px #000a;
+}
+.gl-grip {
+	position: absolute;
+	right: 0;
+	top: 0;
+	width: 16px;
+	height: 16px;
+	cursor: nesw-resize;
+	background: linear-gradient(
+		225deg,
+		#8d7740 0 2px,
+		transparent 2px 5px,
+		#8d7740 5px 7px,
+		transparent 7px 10px,
+		#8d7740 10px 12px,
+		transparent 12px
+	);
+	touch-action: none;
+	z-index: 2;
+}
+#gameui .menu .badge {
+	position: absolute;
+	right: 2px;
+	top: 2px;
+	min-width: 15px;
+	padding: 0 3px;
+	font:
+		600 10px / 15px system-ui,
+		sans-serif;
+	font-style: normal;
+	text-align: center;
+	color: #1b150d;
+	background: #ffd966;
+	border-radius: 8px;
+}
+
+/* ---- Dialogue panel: docked, transcript + numbered answers ---- */
+#dialog {
+	position: absolute;
+	left: 60px;
+	right: 84px;
+	bottom: 6px;
+	max-height: 62%;
+	z-index: 14;
+	display: none;
+	flex-direction: column;
+	background: linear-gradient(#1f1810, #120e09);
+	border: 3px double #6b5a3a;
+	border-radius: 6px;
+	box-shadow: 0 -6px 30px #000c;
+	color: #e6dcc0;
+	font-family: Georgia, "Times New Roman", serif;
+	font-size: 15px;
+	line-height: 1.5;
+	overflow: hidden;
+}
+#dialog-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 12px;
+	background: linear-gradient(#2c2212, #17110a);
+	border-bottom: 2px solid #5b4a2c;
+}
+#dialog-face {
+	width: 34px;
+	height: 34px;
+	display: grid;
+	place-items: center;
+	font-size: 20px;
+	color: #e8d6a0;
+	background: radial-gradient(#352b1b, #14100a);
+	border: 2px solid #6b5a3a;
+	border-radius: 4px;
+}
+#dialog-face:empty {
+	visibility: hidden;
+}
+#dialog-name {
+	font-size: 19px;
+	font-weight: normal;
+	letter-spacing: 0.04em;
+}
+#dialog-head small {
+	margin-left: auto;
+	color: #8b7a4c;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	font-size: 11px;
+}
+#dialog-lines {
+	flex: 1 1 auto;
+	min-height: 70px;
+	overflow-y: auto;
+	padding: 10px 16px 4px;
+	scrollbar-width: thin;
+	scrollbar-color: #5b4a2c transparent;
+}
+#dialog .line {
+	margin: 0 0 8px;
+	color: #a99a72;
+	white-space: pre-wrap;
+}
+#dialog .line b {
+	margin-right: 8px;
+	font-weight: 600;
+}
+#dialog .line.current {
+	color: #f4ecd2;
+	font-size: 16px;
+}
+#dialog .line.choice {
+	color: #8fb6d8;
+	font-style: italic;
+	text-align: right;
+}
+#dialog .line.choice b {
+	color: #8fb6d8 !important;
+}
+#dialog-options {
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 6px 12px 12px;
+	max-height: 40%;
+	overflow-y: auto;
+	border-top: 1px solid #4b3d24;
+	background: #0e0b07;
+}
+#dialog-options:empty {
+	display: none;
+}
+#dialog-options button {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	width: 100%;
+	text-align: left;
+	padding: 7px 12px;
+	font: inherit;
+	color: #d9c58a;
+	cursor: pointer;
+	background: #17120a;
+	border: 1px solid #3b2f1b;
+	border-radius: 3px;
+}
+#dialog-options button:hover,
+#dialog-options button:focus-visible {
+	color: #fff1c0;
+	border-color: #d9b45a;
+	background: #2a2012;
+	outline: none;
+}
+#dialog-options kbd {
+	flex: none;
+	min-width: 1.4em;
+	text-align: center;
+	font:
+		12px system-ui,
+		sans-serif;
+	color: #8b7a4c;
+}
+#dialog-options button.nav {
+	justify-content: center;
 }
