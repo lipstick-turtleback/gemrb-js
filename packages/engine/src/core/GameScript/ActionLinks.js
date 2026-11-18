@@ -433,7 +433,7 @@ export function addXPCore(action, runtime, divide) {
 }
 
 // CreateCreature flags (GameScript.h:265–274).
-const CC = Object.freeze({
+export const CC = Object.freeze({
 	OFFSET: 1,
 	OBJECT: 2,
 	OFFSCREEN: 3,
@@ -521,8 +521,10 @@ function createVisualEffectCore(target, position, effect, iterations, runtime) {
 	target.addVVCell?.(vvc);
 }
 
-/** CreateCreatureCore (GSUtils.cpp:849–931) — unverified, mechanically translated: */
-function createCreatureCore(sender, action, flags, runtime) {
+/** CreateCreatureCore (GSUtils.cpp:849–931) — verified: copy guard, STRING1 resref,
+ * offscreen/object/offset/at-feet placement, addActor+position+orientation, LastMarked,
+ * play-anim/death-variable, polymorph copy. Pinned by creature-core.test.js. */
+export function createCreatureCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tmp = runtime.matching.getScriptableFromObject(sender, action);
 	// if there is nothing to copy, don't spawn anything
