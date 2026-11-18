@@ -328,15 +328,14 @@ export function setupThaco(actor, gameData, tables) {
 }
 
 /** SetupLore (LUCommon.py:297–325) — lore.2da RATE × level. */
-export function setupLore(actor, gameData, tables) {
+export function setupLore(actor, gameData, tables, levelDiff = actor.getBase(IE.IE_LEVEL)) {
 	const lore = gameData.loadTable("lore", true);
 	if (!lore) return;
 	let className = classNameOf(actor, tables);
 	if (className === "SORCERER") className = "MAGE";
 	else if (className === "MONK") className = "CLERIC";
 	const rate = lore.queryFieldSigned(className, "RATE");
-	if (rate)
-		actor.setBase(IE.IE_LORE, actor.getBase(IE.IE_LORE) + actor.getBase(IE.IE_LEVEL) * rate);
+	if (rate) actor.setBase(IE.IE_LORE, actor.getBase(IE.IE_LORE) + levelDiff * rate);
 }
 
 /**
@@ -344,7 +343,12 @@ export function setupLore(actor, gameData, tables) {
  * levels. BG2 defaults to maximum HP rolls (the "Maximum HP" option); the
  * difficulty>=3 branch rolls with the hpconbon MIN_ROLL floor. Single-class.
  */
-export function setupHP(actor, gameData, tables, { difficulty = 0, maximumHP = true } = {}) {
+export function setupHP(
+	actor,
+	gameData,
+	tables,
+	{ difficulty = 0, maximumHP = true, fromLevel = 0 } = {},
+) {
 	const className = classNameOf(actor, tables);
 	const hpclass = gameData.loadTable("hpclass", true);
 	const hpName = hpclass?.queryField(className, "TABLE");
@@ -355,7 +359,7 @@ export function setupHP(actor, gameData, tables, { difficulty = 0, maximumHP = t
 	const maxLevel = hpTable.getRowCount() - 1;
 	const hiLevel = Math.min(actor.getBase(IE.IE_LEVEL), maxLevel + 1);
 	let currentHP = 0;
-	for (let level = 0; level < hiLevel; level++) {
+	for (let level = Math.max(0, fromLevel); level < hiLevel; level++) {
 		const sides = hpTable.queryFieldSigned(level, 0);
 		const rolls = hpTable.queryFieldSigned(level, 1);
 		const bonus = hpTable.queryFieldSigned(level, 2);
@@ -380,6 +384,7 @@ export function setupHP(actor, gameData, tables, { difficulty = 0, maximumHP = t
 	}
 	actor.setBase(IE.IE_MAXHITPOINTS, actor.getBase(IE.IE_MAXHITPOINTS) + currentHP);
 	actor.setBase(IE.IE_HITPOINTS, actor.getBase(IE.IE_HITPOINTS) + currentHP);
+	return currentHP;
 }
 
 /** Starting gold (CharGenEnd.py:56–66) — strtgold ROLLS/SIDES/MODIFIER × MULTIPLIER. */
@@ -401,12 +406,12 @@ export function startingGold(actor, gameData, tables) {
 }
 
 /** ResolveClassAbilities (GUICommon.py:137–157) — clskills ABILITIES → ApplyClab. */
-export function resolveClassAbilities(actor, gameData, tables) {
+export function resolveClassAbilities(actor, gameData, tables, diff = actor.getBase(IE.IE_LEVEL)) {
 	const className = classNameOf(actor, tables);
 	const abTable = gameData.loadTable("clskills", true)?.queryField(className, "ABILITIES");
 	if (!abTable || abTable === "*") return;
 	if (!gameData.loadTable(abTable, true)) return; // HasResource gate
-	actor.applyClab(abTable, actor.getBase(IE.IE_LEVEL), 0, actor.getBase(IE.IE_LEVEL));
+	actor.applyClab(abTable, actor.getBase(IE.IE_LEVEL), 0, diff);
 }
 
 /**

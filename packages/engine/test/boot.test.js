@@ -1102,3 +1102,38 @@ test("restParty reports a reason when resting is refused and rests when allowed"
 	assert.equal(ok.ok, true);
 	assert.ok(eng.game.gameTime > t0, "8 hours passed");
 });
+
+test("levelUp applies the levels the XP allows: HP for gained levels, refuses without XP", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { getNextLevelExp } = await import("../src/core/CharGen.js");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({ classId: 2, level: 3, name: "FIGHTER" });
+	const need = getNextLevelExp(eng.gameData, "FIGHTER", 3);
+	assert.ok(need > 0);
+	pc.setBase(IE.IE_XP, need - 1);
+	assert.equal(eng.canLevelUp(pc).can, false);
+	assert.equal((await eng.levelUp(pc)).ok, false);
+	pc.setBase(IE.IE_XP, need);
+	const hp0 = pc.getBase(IE.IE_MAXHITPOINTS);
+	const thac0 = pc.getBase(IE.IE_TOHIT);
+	assert.equal(eng.canLevelUp(pc).can, true);
+	const r = await eng.levelUp(pc);
+	assert.equal(r.ok, true);
+	assert.equal(pc.getBase(IE.IE_LEVEL), r.to);
+	assert.ok(r.to >= 4);
+	assert.ok(
+		r.hp >= 1 && pc.getBase(IE.IE_MAXHITPOINTS) === hp0 + r.hp,
+		"HP gained for the new levels only",
+	);
+	assert.ok(pc.getBase(IE.IE_TOHIT) <= thac0, "THAC0 never worsens");
+	assert.equal(eng.canLevelUp(pc).can, false, "XP is spent");
+});

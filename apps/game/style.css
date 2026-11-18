@@ -1328,3 +1328,15 @@ fieldset {
 	flex-wrap: wrap;
 	max-width: 188px;
 }
+#gameui .lvlup {
+	padding: 5px 10px;
+	font-weight: 600;
+	background: var(--ui-accent);
+	border: 0;
+	border-radius: 6px;
+	color: #fff;
+}
+#gameui .lvlup:disabled {
+	background: var(--ui-raised);
+	color: var(--ui-muted);
+}

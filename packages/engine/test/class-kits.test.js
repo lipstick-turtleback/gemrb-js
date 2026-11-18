@@ -52,3 +52,13 @@ test("getClassProgress splits XP across the classes of a multiclass row", async 
 		{ name: "DRUID", level: 2, xp: 500, next: 6000 },
 	]);
 });
+
+test("getNextLevelFromExp returns the level the XP qualifies for (LUCommon.py:250–260)", async () => {
+	const { getNextLevelFromExp } = await import("../src/core/LevelUp.js");
+	const gd = { loadTable: () => new Table("2DA V1.0\n0\n1 2 3 4\nFIGHTER 0 2000 4000 8000") };
+	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 1500), 1, "below the level-2 threshold");
+	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 2000), 2, "reached the level-2 threshold");
+	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 4000), 3);
+	assert.equal(getNextLevelFromExp(gd, "FIGHTER", 99999), 4, "capped at the table width");
+	assert.equal(getNextLevelFromExp(gd, "NOPE", 5), 0);
+});

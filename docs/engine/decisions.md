@@ -902,3 +902,13 @@ Roll(1,100)+StealFailureChance (chance shown in the UI as skill−failure−1 %)
 flagged STOLEN (not in PST), stock drops, no gold moves. Failure closes the store and runs `stealFailed`: the
 reputation modifier (`GetReputationMod(2)`), the owner's `StealFailed` trigger and, with STEAL_IS_ATTACK, an
 attack on the thief. Barter shows a Steal tab for stores with the Steal flag.
+
+## 2026-11-18 — Level-up (single class)
+
+LUCommon's level-up logic lived in Python GUI scripts. `core/LevelUp.js` ports `CanLevelUp`, `GetNextLevelFromExp` and the
+numeric core: the actor's level moves to the level its XP qualifies for, `setupHP` rolls only the gained levels (new
+`fromLevel` option; returns the HP gained), saves/THAC0 follow the new level, lore adds `levels × rate`, CLAB entries for
+the gained levels are applied (`resolveClassAbilities(…, diff)` — remove pass for the range then apply) after
+`prefetchClassAbilities`, and caster slots are raised. `eng.canLevelUp(pc)` / `eng.levelUp(pc)`; Record's "Level up"
+button. Unsupported (reported as such): multiclass, dual-class, level drain, TNO per-class XP. Pinned in boot.test.js and
+class-kits.test.js.

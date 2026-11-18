@@ -61,6 +61,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
+import { canLevelUp, levelUpSingleClass } from "./core/LevelUp.js";
 import { mainLogger } from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
@@ -2416,6 +2417,23 @@ export async function bootEngine({
 			emitString(text, null);
 			return { ok: true, text };
 		},
+		/**
+		 * Level up a single-class PC with all the levels its XP allows (LUCommon / LevelUp numeric core).
+		 * Prefetches the CLAB spells for the new level first. @returns {Promise<{ok:boolean, from?, to?, hp?, reason?}>}
+		 */
+		levelUp: async (pc) => {
+			const check = canLevelUp(pc, gameData, classTables);
+			if (!check.can) return { ok: false, reason: check.reason };
+			const clab = classTables.class2kits[pc.getStat(IE.IE_CLASS) - 1]?.clab;
+			if (clab) await prefetchClassAbilities(clab, check.newLevel);
+			const result = levelUpSingleClass(pc, gameData, classTables, {
+				difficulty: game.difficulty,
+				maximumHP: true,
+			});
+			pc.refreshEffects?.();
+			return result;
+		},
+		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {
 			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];

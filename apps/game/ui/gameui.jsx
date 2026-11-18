@@ -426,6 +426,7 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 
 function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 	const [tab, setTab] = useState("overview");
+	const [note, setNote] = useState("");
 	const gender = pc.getStat(IE.IE_SEX) === 2 ? "Female" : "Male";
 	const row = (label, value) => (
 		<div class="kv" key={label}>
@@ -450,6 +451,30 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 					<b>{charName(pc)}</b>
 					<span class="muted">{className(eng, pc)}</span>
 					<span class="muted">{gender}</span>
+					{(() => {
+						const lu = eng.canLevelUp(pc);
+						return (
+							<button
+								type="button"
+								class="lvlup"
+								disabled={!lu.can}
+								title={
+									lu.can
+										? `Advance to level ${lu.newLevel}`
+										: lu.reason === "unsupported-class"
+											? "Multiclass and dual-class level-up are not supported yet"
+											: "Not enough experience"
+								}
+								onClick={async () => {
+									const r = await eng.levelUp(pc);
+									setNote(r.ok ? `Level ${r.from} → ${r.to}  (+${r.hp} HP)` : "Can't level up.");
+								}}
+							>
+								Level up
+							</button>
+						);
+					})()}
+					{note && <span class="msg">{note}</span>}
 					{eng
 						.classProgress(pc)
 						.map((c) =>
