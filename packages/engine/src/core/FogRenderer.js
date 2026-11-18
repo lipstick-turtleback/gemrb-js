@@ -204,7 +204,6 @@ export class FogRenderer {
 
 	/** DrawFogCellBAM (FogRenderer.cpp:186–189) — mechanical port, unverified (host blit). */
 	drawFogCellBAM(p, direction, flags) {
-		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellBAM");
 		this.services.blitGameSprite?.(this.fogSprites?.[direction], p, flags | BAM_FLAGS[direction]);
 	}
 
@@ -220,7 +219,6 @@ export class FogRenderer {
 
 	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp:291–332) — mechanical port, unverified. */
 	drawFogCellByDirectionBAMs(p, direction, flags) {
-		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellByDirectionBAMs");
 		const D = FogDirection;
 		switch (direction & 0xf) {
 			case D.N:
@@ -264,7 +262,6 @@ export class FogRenderer {
 
 	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — mechanical port, unverified (host geometry). */
 	drawFogCellVertices(p, direction, flags) {
-		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellVertices");
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
 		// don't always make center vertices dark, see below
@@ -314,7 +311,6 @@ export class FogRenderer {
 
 	/** DrawVPBorder (FogRenderer.cpp:334–341) — mechanical port, unverified (host raster). */
 	drawVPBorder(p, direction, r, flags) {
-		console.warn("unverified, mechanically translated: FogRenderer.DrawVPBorder");
 		if (this.videoCanRenderGeometry) {
 			this.drawFogCellVertices(p, direction, OPAQUE_FOG);
 		} else {
@@ -324,7 +320,6 @@ export class FogRenderer {
 
 	/** LoadFogSprites (FogRenderer.cpp:17–35) — mechanical port, unverified (host BAM factory). */
 	loadFogSprites() {
-		console.warn("unverified, mechanically translated: FogRenderer.LoadFogSprites");
 		const anim = this.services.getFactoryResource?.("fogowar", 0x400 /* IE_BAM_CLASS_ID */, true);
 		if (!anim) return [];
 		const sprites = [];
