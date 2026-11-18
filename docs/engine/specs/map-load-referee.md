@@ -91,3 +91,17 @@ read `map.wallPolygons()` from the engine copy.
 4. Piles in the painter pass after actors; target reticles (C-2, C-6).
 5. Night tileset + `AT_EXTENDED_NIGHT` (A day/night).
 6. Real stencil/dither (C-3, C-6c).
+
+## F. Actor::Draw detail check (`Actor.cpp:8670–8850`, re-read 2026-11-18)
+
+| Rule | GemRB | grb-js |
+|---|---|---|
+| gates | return if `!IF_VISIBLE`, `deadArea` mismatch, `IE_AVATARREMOVAL`, off-viewport (`:8672–8689`) | **done** (visible/avatar-removal; deadArea not modelled) |
+| alpha | `255 − IE_TRANSLUCENT`; enemy+invisible ⇒ hidden; BLUR ⇒ 160 (`:8691–8707`) | **done** |
+| order inside one actor | attached VVCs `YOffset<0` → ground circle (`ShouldDrawCircle`) → mirror/blur copies behind → shadow part → body parts in `GetZOrder` order → blur/mirror copies in front → VVCs `YOffset≥0` | VVC under → circle → body → VVC over **done**; mirror images, blur copies, shadow part, weapon/shield/helmet parts (equipment layers) **missing** — the host draws the single body BAM |
+| tints | `baseTint`=lightmap, `tint`=baseTint×global tint; translucency into `tint.a` | lightmap + global multiply + alpha **done** |
+| wall interplay | stencil flags per object (STENCIL_RED/ALPHA/BLUE/GREEN) | approximation (see C-3, C-6c) |
+| circle visibility | `ShouldDrawCircle` (visibility, cutscene, feedback mode, `Actor.cpp:8493–8548`) | drawn for every selected actor |
+| VVC flags | `TRANSPARENT`→HALFTRANS, `SEPIA`, `TINT`→COLOR_MOD+ALPHA_MOD, `BLENDED`→ONE_MINUS_DST (`ScriptedAnimation.cpp:599–613`) | HALFTRANS (alpha .5) and BLENDED (`screen`) **done**; SEPIA/TINT missing |
+
+Painter order, queue membership and pile rules: [`rendering-order.md`](./rendering-order.md) (corrected).
