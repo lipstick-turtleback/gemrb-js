@@ -767,3 +767,17 @@ edge/corner sprite at the cell (world transform) with the per-direction BAM_FLAG
 - HALFTRANS alpha; fogSprites loaded async (N/W/NW frames, S/E/SW/NE/SE share via mirror).
   Falls back to hard-cell fill when fogowar is absent. Browser-verified AR0602: feathered
   fog boundary, no regression. Completes the FogRenderer border law end-to-end. Gate 2392/2392.
+
+## 2026-11-18 — round 100 milestone: faithful portable engine + playable web host
+
+At round 100 the engine core is a fully-verified GemRB mirror (zero unverified
+mechanical-port warnings; ~2393 unit tests): combat hit chain, effect queue (~50+
+opcodes), script engine, spells/projectiles, dialog, stores, travel, level-up, GAM/SAV
+save/load, animation selection (CharAnimations), fog of war (incl. BAM-smoothed borders),
+wall occlusion, day/night tint, and audio (ACM/WAV) all ported + pinned. The web host
+(apps/game) boots from a real folder and plays: render (floor/actors/VVC/fog/occlusion/
+tint), input (select/move/attack/talk/cast), overhead damage-only text, flexible dialog.
+Drawing/sound/input/filesystem are the only platform seams. Remaining: the deferred full
+game-UI milestone (CHU/BAM windows/GUI scripts) and host raster polish; the assassin
+death is a documented demo-data gap (engine side verified). Holistic browser probe at
+round 100: stable, no page errors.
