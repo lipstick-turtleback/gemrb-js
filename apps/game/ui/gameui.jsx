@@ -4,7 +4,7 @@
 // fully ported (AGENTS.md "UI implementation strategy").
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
+import { decodeBmp, IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { getRealPrice } from "./pricing.js";
@@ -77,6 +77,37 @@ function makeAssets(eng, compression) {
 							cv.height = d.h;
 							cv.getContext("2d").putImageData(
 								new ImageData(new Uint8ClampedArray(d.rgba), d.w, d.h),
+								0,
+								0,
+							);
+							return cv.toDataURL();
+						} catch {
+							return null;
+						}
+					})(),
+				);
+			}
+			return icons.get(key);
+		},
+		/** Character portrait BMP (CRE small/large portrait resref) → data URL, or null. */
+		portrait(ref) {
+			if (!ref || ref === "*") return Promise.resolve(null);
+			const key = `PORT:${ref.toUpperCase()}`;
+			if (!icons.has(key)) {
+				icons.set(
+					key,
+					(async () => {
+						const bytes = await eng.scheduler
+							.getBytes(ref.toUpperCase(), TYPE_BY_EXT.bmp)
+							.catch(() => null);
+						if (!bytes) return null;
+						try {
+							const d = decodeBmp({ name: ref, bytes });
+							const cv = document.createElement("canvas");
+							cv.width = d.width;
+							cv.height = d.height;
+							cv.getContext("2d").putImageData(
+								new ImageData(new Uint8ClampedArray(d.rgba), d.width, d.height),
 								0,
 								0,
 							);
@@ -180,6 +211,25 @@ function Win({ id, title, onClose, z, onFocus, children, width, initial }) {
 			</header>
 			<div class="body">{children}</div>
 		</section>
+	);
+}
+
+/** Portrait tile: the actor's CRE portrait BMP, or a letter placeholder until it loads. */
+function Portrait({ assets, pc, large }) {
+	const ref = large ? pc.LargePortrait : pc.SmallPortrait;
+	const [url, setUrl] = useState(null);
+	useEffect(() => {
+		let alive = true;
+		setUrl(null);
+		assets.portrait(ref).then((u) => alive && setUrl(u));
+		return () => {
+			alive = false;
+		};
+	}, [assets, ref]);
+	return url ? (
+		<img class="portrait" src={url} alt="" />
+	) : (
+		<span class="face">{charName(pc).slice(0, 1)}</span>
 	);
 }
 
@@ -702,6 +752,7 @@ function ActionBar({ eng, assets, pc, api }) {
 	return (
 		<div class="actionbar" role="toolbar" aria-label={`${charName(pc)} actions`}>
 			<div class="ab-who">
+				<Portrait assets={assets} pc={pc} />
 				<b>{charName(pc)}</b>
 				<span class="ab-hp">
 					<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
@@ -822,7 +873,7 @@ function Menu({ open, toggle }) {
 	);
 }
 
-function Roster({ eng, pcs, current, onPick }) {
+function Roster({ eng, assets, pcs, current, onPick }) {
 	return (
 		<aside class="roster" aria-label="Party">
 			{pcs.map((pc, i) => {
@@ -837,7 +888,7 @@ function Roster({ eng, pcs, current, onPick }) {
 						onClick={() => onPick(pc)}
 						title={`${charName(pc)} ${hp}/${mhp}`}
 					>
-						<span class="face">{charName(pc).slice(0, 1)}</span>
+						<Portrait assets={assets} pc={pc} />
 						<span class="n">{i + 1}</span>
 						<span class="hp">
 							<i style={{ height: `${pct}%` }} />
@@ -901,6 +952,7 @@ function GameUI({ eng, compression, api }) {
 			<Menu open={open} toggle={toggle} />
 			<Roster
 				eng={eng}
+				assets={assets}
 				pcs={pcs}
 				current={pc}
 				onPick={(p) => {

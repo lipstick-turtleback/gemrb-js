@@ -1113,3 +1113,75 @@ fieldset {
 #dialog-options button.nav {
 	justify-content: center;
 }
+
+#gameui .pc .portrait {
+	position: absolute;
+	inset: 2px 12px 16px 2px;
+	width: calc(100% - 14px);
+	height: calc(100% - 18px);
+	object-fit: cover;
+	border-radius: 2px;
+}
+#gameui .ab-who .portrait {
+	width: 48px;
+	height: 60px;
+	object-fit: cover;
+	border: 1px solid #5b4a2c;
+	border-radius: 2px;
+	align-self: center;
+}
+
+/* ---- HUD layout per docs/ui-examples: full-bleed world, party portraits top-right,
+   log + centred quick bar bottom-centre, menu icons in the bottom-left corner ---- */
+#gameui .menu {
+	left: 6px;
+	top: auto;
+	bottom: 6px;
+	width: auto;
+	flex-direction: row;
+	gap: 4px;
+	padding: 5px;
+	background: rgba(18, 14, 9, 0.88);
+	border: 2px solid #5b4a2c;
+	border-radius: 6px;
+}
+#gameui .menu button {
+	width: 40px;
+	height: 40px;
+	font-size: 19px;
+}
+#gameui .roster {
+	top: 8px;
+	right: 8px;
+	bottom: auto;
+	width: 64px;
+	padding: 0;
+	gap: 5px;
+	background: none;
+	border: 0;
+	overflow: visible;
+}
+#gameui .pc {
+	height: 74px;
+	background: #0c0906;
+}
+#gameui .actionbar {
+	left: 50%;
+	right: auto;
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: calc(100% - 340px);
+}
+#combatlog.gamelog {
+	left: 50%;
+	margin-left: -210px;
+}
+#gameui .win {
+	max-width: calc(100% - 90px);
+}
+#dialog {
+	left: 50%;
+	right: auto;
+	transform: translateX(-50%);
+	width: min(820px, calc(100% - 180px));
+}
