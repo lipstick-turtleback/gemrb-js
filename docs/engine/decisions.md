@@ -738,3 +738,15 @@ ForceRandomEncounter), `calendar` over `months.2da` (GetCalendarDay triggers),
 ApplyEffectQueue immunity/bounce path (Interface.cpp:3691–3719). Still host seams (unwired,
 need UI): setEventFlag, store open/close, playMovie, autopause/setPause, displayConstantString*,
 updateWorldMap, openTravelWindow, ambientManager.
+
+## 2026-11-18 — Area state survives DelMap (in-memory stand-in for SwapoutArea)
+
+`Game::DelMap` (Game.cpp:747–824) calls `Interface::SwapoutArea` (Interface.cpp:3739) which
+writes the area to the cache; `LoadMap` re-extracts it, so looted containers, opened doors and
+dead non-persistent creatures persist across area changes. The port has no ARE writer
+(AREImporter::PutArea is unported) and no cache, so leaving an area dropped all of that state
+(re-entry re-imported the pristine ARE). Interim, behavior-preserving fix: `delMap` parks the live
+Map in `Game.swappedOutMaps` (skipped for `AF_NOSAVE` areas, which are dropped per
+Interface.cpp:3747–3752) and `loadMap` re-adopts it (PCs + persistents re-attached, `InitActors`).
+Deviation: memory instead of disk; replaced by the real PutArea/cache once save-game writing is
+ported (`swapOutArea` service takes over when a host provides it). Pinned in area-swapout.test.js.

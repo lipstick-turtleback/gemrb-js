@@ -149,6 +149,7 @@ export class Game extends Scriptable {
 		this.randomEncounterArea = ""; // Game.h:273 — ResRef RandomEncounterArea
 		this.currentLink = 0; // Game.h:260 — CurrentLink
 		this.npcAreaViewed = 0; // Game.h:258 — NPCAreaViewed
+		this.swappedOutMaps = new Map(); // DelMap→LoadMap round trip (stands in for the ARE cache)
 		this.npclevels = []; // Game.h:222 — vector<vector<ResRef>> npclevels
 		this.zoomLevel = 100; // Game.h:264 — ee-style zoom (100 = default)
 		this.hofMode = false; // Game.h:285 — HOFMode (read by Actor/Map spawn logic)
@@ -416,6 +417,17 @@ export class Game extends Scriptable {
 			const areaName = actor.AreaName;
 			map.removeActor(actor);
 			actor.AreaName = areaName;
+		}
+		// Interface::SwapoutArea (Interface.cpp:3739–3770) writes the area (non-persistent
+		// actors, doors, containers, variables…) to the cache so LoadMap restores it;
+		// AF_NOSAVE areas (ambushes) are dropped instead. There is no ARE writer in the
+		// port yet (AREImporter::PutArea), so the live Map object is parked in memory
+		// and re-adopted by LoadMap — same observable persistence, host-side memory cost.
+		const swapKey = resref(name);
+		if (!((map.AreaFlags & 1) /* AF_NOSAVE */) && !this.services.swapOutArea) {
+			this.swappedOutMaps.set(swapKey, map);
+		} else {
+			this.swappedOutMaps.delete(swapKey);
 		}
 		this.maps.splice(index, 1);
 		if (this.mapIndex > index) this.mapIndex--;
@@ -1524,6 +1536,23 @@ export class Game extends Scriptable {
 		if (loadscreen && sE) {
 			sE.runFunction?.("LoadScreen", "StartLoadScreen");
 			sE.runFunction?.("LoadScreen", "SetLoadScreen");
+		}
+		const parked = this.swappedOutMaps.get(resref(resRef));
+		if (parked) {
+			this.swappedOutMaps.delete(resref(resRef));
+			const ret = this.addMap(parked);
+			for (const pc of this.pcs) {
+				if (resref(pc.AreaName) === resref(resRef)) parked.addActor(pc, false);
+			}
+			this.placePersistents(parked, resRef, true);
+			parked.initActors?.();
+			if (this.svc().hasFeature(GFFlags.SPAWN_INI)) {
+				parked.updateFog?.();
+				parked.loadIniSpawn?.();
+			}
+			this.services.audioDrv?.setReverbProperties?.(parked.getReverbProperties?.());
+			this.services.loadProgress?.(100);
+			return ret;
 		}
 		// A new game has no SAV extractor; the host's absence means there is
 		// nothing to extract, matching the empty extractor's GEM_OK result.

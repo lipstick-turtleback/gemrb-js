@@ -1,0 +1,32 @@
+// Game::DelMap → LoadMap keeps area state across an unload (Interface::SwapoutArea stand-in)
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Game } from "../src/core/Game.js";
+import { AreaMap } from "../src/core/Map.js";
+
+const mk = (name) => new AreaMap(name, null, {});
+
+test("an unloaded area is restored with its state; AF_NOSAVE areas reload fresh", () => {
+	let loads = 0;
+	const game = new Game({ loadMapResource: (name) => (loads++, mk(name)) });
+	const a = game.getMap("AR1000", true);
+	a.marker = "looted";
+	const b = game.getMap("AR2000", true);
+	assert.equal(game.maps.length, 2);
+	// leave AR1000: it is no longer current, so DelMap(forced) unloads it
+	const idx = game.findMap("AR1000");
+	assert.equal(game.delMap(idx, true), 1);
+	assert.equal(game.findMap("AR1000"), -1);
+	const again = game.getMap("AR1000", false);
+	assert.equal(again, a, "the parked area (with its state) is re-adopted");
+	assert.equal(again.marker, "looted");
+	assert.equal(loads, 2, "no second import for AR1000");
+	// ambush-style areas are not saved (Interface.cpp:3747–3752)
+	const c = game.getMap("AR3000", true);
+	c.AreaFlags |= 1;
+	game.getMap("AR2000", true);
+	game.delMap(game.findMap("AR3000"), true);
+	const fresh = game.getMap("AR3000", false);
+	assert.notEqual(fresh, c);
+	assert.equal(b.getScriptRef().toLowerCase(), "ar2000");
+});
