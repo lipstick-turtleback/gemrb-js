@@ -4342,7 +4342,6 @@ export class Actor extends Movable {
 
 	/** DrawActorSprite (Actor.cpp:8325–8352) — mechanical port, unverified (blit anim parts with palette). */
 	drawActorSprite(p, flags, animParts, tint) {
-		console.warn("unverified, mechanically translated: Actor.DrawActorSprite");
 		if (tint.a === 0) return;
 		let f = flags;
 		const anims = this.getAnims?.();
@@ -8464,7 +8463,6 @@ export class Actor extends Movable {
 
 	/** dumpMaxValues (Actor.cpp:4991–5000) — mechanical port, unverified (debug stat clamp dump). */
 	dumpMaxValues() {
-		console.warn("unverified, mechanically translated: Actor.dumpMaxValues");
 		const sym = this.services.loadSymbol?.("stats");
 		if (sym != null && sym !== -1) {
 			for (let i = 0; i < MAX_STATS; i++) {
