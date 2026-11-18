@@ -1389,7 +1389,6 @@ export class Projectile {
 
 	/** Draw (Projectile.cpp:2098–2106) — mechanical port, unverified (host blit). */
 	draw(spr, p, flags, overrideTint) {
-		console.warn("unverified, mechanically translated: Projectile.Draw");
 		const pal = spr?.format?.()?.Bpp === 1 ? this.palette : null;
 		let f = flags;
 		if (f & BlitFlags.COLOR_MOD) f |= BlitFlags.ALPHA_MOD;
@@ -1398,7 +1397,6 @@ export class Projectile {
 
 	/** DrawChildren (Projectile.cpp:1455–1461) — mechanical port, unverified. */
 	drawChildren(vp, flags) {
-		console.warn("unverified, mechanically translated: Projectile.DrawChildren");
 		for (const child of this.children) {
 			// regardless of the state, always use this draw method
 			child.drawTravel(vp, flags);
@@ -1407,7 +1405,6 @@ export class Projectile {
 
 	/** DrawExplosion (Projectile.cpp:1808–1821) — mechanical port, unverified (host sparkle). */
 	drawExplosion(vp, flags) {
-		console.warn("unverified, mechanically translated: Projectile.DrawExplosion");
 		this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
 		if (this.Extension?.AFlags & PAF.FRAGMENT) {
@@ -1425,7 +1422,6 @@ export class Projectile {
 
 	/** DrawLine (Projectile.cpp:1850–1870) — mechanical port, unverified (scorcher / wand of frost). */
 	drawLine(vp, face, flag) {
-		console.warn("unverified, mechanically translated: Projectile.DrawLine");
 		const game = this.services.getGame?.();
 		let f = flag;
 		let frame;
@@ -1444,7 +1440,6 @@ export class Projectile {
 
 	/** DrawPopping (Projectile.cpp:1902–1928) — mechanical port, unverified (pop in/hold/pop out). */
 	drawPopping(face, pos, flags, popTint) {
-		console.warn("unverified, mechanically translated: Projectile.DrawPopping");
 		const game = this.services.getGame?.();
 		let f = flags;
 		let frame;
@@ -1471,7 +1466,6 @@ export class Projectile {
 
 	/** DrawTravel (Projectile.cpp:1930–2020) — mechanical port, unverified (host blit). */
 	drawTravel(viewport, flags) {
-		console.warn("unverified, mechanically translated: Projectile.DrawTravel");
 		const game = this.services.getGame?.();
 		let f = flags;
 		if (this.ExtFlags & PEF.HALFTRANS) f |= BlitFlags.HALFTRANS;
