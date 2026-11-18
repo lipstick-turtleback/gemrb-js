@@ -818,6 +818,11 @@ test("script runtime exposes the Interface seams (worldmap, calendar, roll, appl
 		"function",
 		"Actor services apply spells (CLAB/feat/modal)",
 	);
+	assert.ok(
+		Object.keys(pc.services.class2kits).length > 0,
+		"class2kits is built from clskills/kitlist",
+	);
+	assert.equal(typeof pc.services.getIWD2KitIndex, "function");
 	const roll = rt.roll(2, 6, 1);
 	assert.ok(roll >= 3 && roll <= 13);
 });

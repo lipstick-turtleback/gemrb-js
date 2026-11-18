@@ -777,3 +777,16 @@ getClab, idClassMask, getModalState, leaveParty, applyNPCBump.
   through the actor's `applyEffect`.
 - `Game.TextDream` called `actor.services.learnSpell`; it now calls `Actor.learnSpell` with
   LS_MEMO|LS_LEARN (Game.cpp:1716–1741).
+
+## 2026-11-18 — class2kits / kit lookups were never built
+
+`Actor.services.class2kits` (the `std::map<int, ClassKits>` of Actor.cpp:157) was never populated,
+and `getIWD2KitIndex`/`getClab` were unset services, so `GetKitIndex` always returned row 0:
+kit names, specialist-mage spell checks, `ApplyKit` CLAB resolution and kit-inactive logic were
+dead. Ported the table build (clskills ABILITIES/rowname per class key, kitlist UNUSABLE(hex)/CLASS/
+ABILITIES/ROWNAME per kit; Actor.cpp:1689–1761, 2113–2131) into `CharGen.buildClass2Kits`, plus
+`getIWD2KitIndex` (623–652) and `getClabForKitRow` (714–731); boot wires them (+ `kitlist` in
+BOOT_TABLES). `LearnSpell`'s specialist check now calls `this.getKitIndex` instead of a unset
+service. Not done: CLAB tables and the spells they grant are not prefetched, so a level-up that
+applies a CLAB needs the host to prefetch them first (sync cache); chargen's own ResolveClassAbilities
+path is unchanged. Pinned in class-kits.test.js.

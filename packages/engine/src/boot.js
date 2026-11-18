@@ -15,7 +15,9 @@ import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
 	finishChargen,
+	getClabForKitRow,
 	getConstitutionBonus,
+	getIWD2KitIndex,
 	ISCLASS,
 	initActorTables,
 	STAT_CON_HP_NORMAL,
@@ -621,6 +623,7 @@ export const BOOT_TABLES = [
 	"classes",
 	"clastext",
 	"clskills",
+	"kitlist", // Actor.cpp:2113 kit usability/clab/name
 	"spawngrp",
 	"race",
 	"gender",
@@ -1310,6 +1313,12 @@ export async function bootEngine({
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
 	actorServices.classcount = classTables.classcount;
+	// class/kit tables (Actor.cpp:1689–1761, 2113–2131) feeding GetKitIndex/ApplyKit/GetClab —
+	// without them kit lookups were always row 0 and level-up CLABs were never applied
+	actorServices.class2kits = classTables.class2kits;
+	actorServices.getIWD2KitIndex = (kit, baseclass, strict) =>
+		getIWD2KitIndex(classTables.class2kits, kit, baseclass, strict);
+	actorServices.getClab = (row) => getClabForKitRow(classTables.class2kits, row);
 	actorServices.levelStats = classTables.levelStats;
 	actorServices.multiclassIDs = classTables.multiclassIDs;
 	actorServices.maxLevelForHpRoll = classTables.maxLevelForHpRoll;

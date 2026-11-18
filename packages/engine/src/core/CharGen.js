@@ -73,6 +73,72 @@ const rollDice = (rolls, sides, bonus = 0) => {
 };
 
 /**
+ * class2kits (Actor.cpp:150–157, 1689–1761, 2113–2131): a std::map<int, ClassKits> keyed by
+ * clskills row for the class clab/name, then by kitlist.CLASS for each kit's usability bits,
+ * kit clab and kit name. Kept as a plain object keyed by the integer (ascending iteration).
+ */
+export function buildClass2Kits(gameData) {
+	const class2kits = {};
+	const entry = (key) =>
+		(class2kits[key] ??= {
+			indices: [],
+			ids: [],
+			clabs: [],
+			kitNames: [],
+			clab: "",
+			className: "",
+		});
+	const clskills = gameData.loadTable("clskills", true);
+	for (let i = 0; i < (clskills?.getRowCount() ?? 0); i++) {
+		const rowname = clskills.getRowName(i);
+		const field = clskills.queryField(rowname, "ABILITIES");
+		// everyone but pst (none at all) and iwd2 (different table)
+		entry(i).clab = field;
+		entry(i).className = rowname;
+	}
+	// slurp up kitlist.2da; only iwd2 has both class and kit info in the same table
+	const kitlist = gameData.loadTable("kitlist", true);
+	for (let i = 0; i < (kitlist?.getRowCount() ?? 0); i++) {
+		const rowName = String(i);
+		// kit usability is in hex and is sometimes used as the kit ID
+		const kitUsability = Number.parseInt(kitlist.queryField(rowName, "UNUSABLE"), 16) >>> 0 || 0;
+		const classID = kitlist.queryFieldSigned(rowName, "CLASS");
+		const e = entry(classID);
+		e.indices.push(i);
+		e.ids.push(kitUsability);
+		e.clabs.push(kitlist.queryField(rowName, "ABILITIES"));
+		e.kitNames.push(kitlist.queryField(rowName, "ROWNAME"));
+	}
+	return class2kits;
+}
+
+/** GetIWD2KitIndex (Actor.cpp:623–652) — kit usability bits → kitlist row. */
+export function getIWD2KitIndex(class2kits, kit, baseclass = 0, strict = false) {
+	if (!kit) return -1; // TableMgr::npos
+	if (baseclass !== 0) {
+		const e = class2kits[baseclass];
+		const idx = (e?.ids ?? []).findIndex((aKit) => kit & aKit);
+		if (idx >= 0) return e.indices[idx];
+		if (strict) return -1;
+	}
+	// no class info passed or dc/mc, so infer the kit's parent single class
+	for (const e of Object.values(class2kits)) {
+		const idx = e.ids.findIndex((aKit) => kit & aKit);
+		if (idx >= 0) return e.indices[idx];
+	}
+	return -1;
+}
+
+/** GetClab (Actor.cpp:714–731) — the kitlist row's clab and its owning class key. */
+export function getClabForKitRow(class2kits, row) {
+	for (const [key, e] of Object.entries(class2kits)) {
+		const kidx = e.indices.indexOf(row);
+		if (kidx >= 0) return { clab: e.clabs[kidx], kitclass: Number(key) };
+	}
+	return { clab: "", kitclass: 0 };
+}
+
+/**
  * InitActorTables (Actor.cpp:1977–2060, BG2 branch) — build the class system
  * from classes.2da + clastext.2da + xpcap.2da. Returns the tables the Actor
  * class-level services consume (levelStats et al.). clastext may come from the
@@ -90,6 +156,7 @@ export function initActorTables(gameData) {
 	const xpCap = new Array(classcount).fill(0);
 	const className2ID = {};
 	const id2ClassName = {};
+	const class2kits = buildClass2Kits(gameData);
 	if (!classes || !clasText) {
 		return {
 			classcount,
@@ -100,6 +167,7 @@ export function initActorTables(gameData) {
 			xpCap,
 			className2ID,
 			id2ClassName,
+			class2kits,
 		};
 	}
 	for (let i = 0; i < classcount; i++) {
@@ -165,6 +233,7 @@ export function initActorTables(gameData) {
 		xpCap,
 		className2ID,
 		id2ClassName,
+		class2kits,
 	};
 }
 

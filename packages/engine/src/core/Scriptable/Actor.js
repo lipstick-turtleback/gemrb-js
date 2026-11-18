@@ -1697,7 +1697,7 @@ export class Actor extends Movable {
 	/** GetKitName (Actor.cpp:2666–2679) — kit name from the class/kit table. */
 	getKitName(kitID) {
 		const class2kits = this.services.class2kits ?? [];
-		for (const clsKitPair of class2kits) {
+		for (const clsKitPair of Object.values(class2kits)) {
 			let kitIdx = 0;
 			for (const kit of clsKitPair.ids ?? []) {
 				if (kitID & kit) return clsKitPair.kitNames?.[kitIdx] ?? "";
@@ -2279,7 +2279,7 @@ export class Actor extends Movable {
 		if (fl & LS_STATS && (game?.difficulty ?? 0) > 1 /* Difficulty::Normal */) {
 			let roll = this.luckyRoll(1, 100, 0);
 			// specialist mages: +15 for their school, -15 otherwise (not bg1)
-			const kitIndex = s.getKitIndex?.(this, kit) ?? 0;
+			const kitIndex = this.getKitIndex(kit);
 			if (!s.third && kitIndex && spell.PrimaryType) {
 				if (kit === 1 << (spell.PrimaryType + 5)) roll += 15;
 				else roll -= 15;
