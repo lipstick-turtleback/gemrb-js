@@ -509,8 +509,9 @@ function findOffScreenPoint(sender, flags, phase, runtime) {
 	return phase ? vpCenter : { x: 0, y: 0 };
 }
 
-/** CreateVisualEffectCore actor overload (GSUtils.cpp:952–958) — unverified, mechanically translated: */
-function createVisualEffectCore(target, position, effect, iterations, runtime) {
+/** CreateVisualEffectCore actor overload (GSUtils.cpp:952–958) — verified: GetVVCEffect
+ * (playOnce / setDefaultDuration for iterations) + target.addVVCell. Pinned by vvc-core.test.js. */
+export function createVisualEffectCore(target, position, effect, iterations, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const vvc = gameData?.getScriptedAnimation(effect, false);
 	if (!vvc) return;
@@ -880,7 +881,8 @@ export function moveGlobalObjectCore(sender, action, flags, runtime) {
 	}
 }
 
-/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979) — unverified, mechanically translated: */
+/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979) — verified VVC path
+ * (setPos + area.addVVCell); VEF-object branch deferred (noted deviation). */
 function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
 	const area = sender.getCurrentArea();
 	if (!area) return;
