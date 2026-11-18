@@ -40,3 +40,15 @@ test("GetNextLevelExp reads xplevel.2da by class and level (LUCommon.py:15–25)
 	assert.equal(getNextLevelExp(gd, "FIGHTER", 3), 0, "past the table");
 	assert.equal(getNextLevelExp(gd, "NOPE", 1), 0);
 });
+
+test("getClassProgress splits XP across the classes of a multiclass row", async () => {
+	const { getClassProgress } = await import("../src/core/CharGen.js");
+	const gd = {
+		loadTable: () => new Table("2DA V1.0\n0\n1 2 3\nFIGHTER 2000 4000 8000\nDRUID 1500 3000 6000"),
+	};
+	const p = getClassProgress(gd, "FIGHTER_DRUID", [1, 2, 0], 1000);
+	assert.deepEqual(p, [
+		{ name: "FIGHTER", level: 1, xp: 500, next: 4000 },
+		{ name: "DRUID", level: 2, xp: 500, next: 6000 },
+	]);
+});

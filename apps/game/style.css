@@ -1311,3 +1311,16 @@ fieldset {
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
 }
+#gameui .ab-stop {
+	padding: 3px 8px;
+	font-size: 12px;
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+}
+#gameui .ab-stop:hover {
+	border-color: var(--ui-bad);
+}
+#gameui .rec-grid {
+	grid-template-columns: 210px 1fr;
+}

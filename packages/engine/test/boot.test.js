@@ -1043,3 +1043,28 @@ test("moving part of a stack splits it; the rest stays and a refused split resto
 	assert.equal(eng.moveInventoryItem(pc, b, free[2], 5).ok, true);
 	assert.equal(inv.getSlotItem(free[2]).Usages[0], 5);
 });
+
+test("stopParty clears queued actions of the selected PCs but not during cutscenes", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({ classId: 2, level: 3, name: "FIGHTER" });
+	eng.game.joinParty(pc);
+	eng.game.selectActor(pc, true, 0);
+	pc.addAction(eng.scriptRuntime.generateAction("Wait(5)"), eng.scriptRuntime);
+	assert.ok(pc.actionQueue.length > 0);
+	assert.equal(eng.stopParty(), 1);
+	assert.equal(pc.actionQueue.length, 0);
+	eng.gameControl.setCutSceneMode(true);
+	pc.addAction(eng.scriptRuntime.generateAction("Wait(5)"), eng.scriptRuntime);
+	assert.equal(eng.stopParty(), 0, "commands are blocked in a cutscene");
+	eng.gameControl.setCutSceneMode(false);
+});

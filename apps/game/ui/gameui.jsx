@@ -450,13 +450,15 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 					<b>{charName(pc)}</b>
 					<span class="muted">{className(eng, pc)}</span>
 					<span class="muted">{gender}</span>
-					{row("Level", pc.getStat(IE.IE_LEVEL))}
-					{row(
-						"Experience",
-						eng.nextLevelXP(pc)
-							? `${pc.getStat(IE.IE_XP)} / ${eng.nextLevelXP(pc)}`
-							: pc.getStat(IE.IE_XP),
-					)}
+					{eng
+						.classProgress(pc)
+						.map((c) =>
+							row(
+								`${c.name[0]}${c.name.slice(1).toLowerCase()} — level ${c.level}`,
+								c.next ? `${c.xp} / ${c.next} XP` : `${c.xp} XP`,
+							),
+						)}
+					{row("Lore", Math.max(0, pc.getStat(IE.IE_LORE)))}
 					{row("Reputation", eng.game.reputation)}
 				</aside>
 				<section>
@@ -1014,6 +1016,14 @@ function ActionBar({ eng, assets, pc, api }) {
 			<div class="ab-who">
 				<Portrait assets={assets} pc={pc} />
 				<b>{charName(pc)}</b>
+				<button
+					type="button"
+					class="ab-stop"
+					title="Stop all selected characters"
+					onClick={() => eng.stopParty()}
+				>
+					■ Stop
+				</button>
 				<span class="ab-hp">
 					<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
 				</span>

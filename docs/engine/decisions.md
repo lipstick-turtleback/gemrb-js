@@ -878,3 +878,11 @@ select in the action bar. Pinned in boot.test.js; verified in the browser pane.
 `moveInventoryItem(pc, from, to, count)` now supports partial moves: `Inventory.removeItem(slot, count)`
 (Inventory.cpp:530–555) splits the stack, the remainder stays, the part merges/places at the destination, and a
 refusal merges it back (no swap for partial moves). Inventory UI shows a quantity stepper for stacked items.
+
+## 2026-11-18 — Class progress, lore and Stop
+
+`getClassProgress` ports LUCommon.GetNextLevels' even XP split across a multiclass row ("FIGHTER_DRUID": levels ride
+IE_LEVEL/2/3 in name order) with GetNextLevelExp per class; `eng.classProgress(pc)` feeds the Record sidebar, which
+also shows Lore (GUIREC.GetLore: IE_LORE floored at 0). Dual-classed characters are not modelled. `eng.stopParty()`
+is the Stop button: `stop()` on each selected PC, refused while commands are blocked (cutscene/dialogue). Pinned in
+class-kits.test.js and boot.test.js.

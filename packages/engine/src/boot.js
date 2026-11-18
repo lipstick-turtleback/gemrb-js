@@ -16,6 +16,7 @@ import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
 	finishChargen,
 	getClabForKitRow,
+	getClassProgress,
 	getConstitutionBonus,
 	getIWD2KitIndex,
 	getNextLevelExp,
@@ -2354,6 +2355,23 @@ export async function bootEngine({
 			sm.memorizedSpells.splice(idx, 1);
 			pc.spellbook.clearSpellInfo();
 			return true;
+		},
+		/**
+		 * The Stop button (GUIClasses "Stop" / ACT_STOP): clear actions and the path of every selected
+		 * PC (or `pcs`). Refused while commands are blocked. @returns {number} actors stopped
+		 */
+		stopParty: (pcs = null) => {
+			if (!canIssuePlayerCommand()) return 0;
+			const who = pcs ?? game.selected.filter((a) => game.pcs.includes(a));
+			for (const a of who) a.stop();
+			return who.length;
+		},
+		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
+		classProgress: (pc) => {
+			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
+			if (!row) return [];
+			const levels = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3].map((s) => pc.getStat(s));
+			return getClassProgress(gameData, row, levels, pc.getStat(IE.IE_XP));
 		},
 		/** XP needed for the next level of the PC's primary class (0 when capped/unknown). */
 		nextLevelXP: (pc) => {

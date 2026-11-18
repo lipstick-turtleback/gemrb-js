@@ -246,6 +246,23 @@ export function getNextLevelExp(gameData, className, level) {
 	return t.queryFieldSigned(row, level);
 }
 
+/**
+ * Per-class progress for a (multi)class character (LUCommon.GetNextLevels/GetNextLevelExp): the class
+ * names come from the class row name ("FIGHTER_DRUID"), levels ride IE_LEVEL/2/3 in that order, and XP
+ * is divided evenly between the classes. Dual-classed characters are not modelled (first class only).
+ * @returns {{name: string, level: number, xp: number, next: number}[]}
+ */
+export function getClassProgress(gameData, classRowName, levels, totalXp) {
+	const names = classRowName.split("_").filter(Boolean);
+	const share = Math.floor(totalXp / Math.max(1, names.length));
+	return names.map((name, i) => ({
+		name,
+		level: levels[i] ?? 0,
+		xp: share,
+		next: getNextLevelExp(gameData, name, levels[i] ?? 0),
+	}));
+}
+
 /** GetConstitutionBonus (Interface.cpp:3996–4011) — hpconbon[column][con]. */
 export function getConstitutionBonus(gameData, column, value) {
 	if (column < 0 || column > 4) return -9999;
