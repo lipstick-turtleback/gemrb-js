@@ -1541,7 +1541,6 @@ export class Projectile {
 
 	/** DrawingRegion (Projectile.cpp:1363–1407) — mechanical port, unverified. */
 	drawingRegion(viewPort) {
-		console.warn("unverified, mechanically translated: Projectile.DrawingRegion");
 		// adjust position for magic missile and the like
 		const pos = { x: this.Pos.x, y: this.Pos.y };
 		if (

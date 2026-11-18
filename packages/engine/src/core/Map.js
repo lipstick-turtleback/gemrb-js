@@ -1475,19 +1475,16 @@ export class AreaMap extends Scriptable {
 
 	/** DrawOverheadText (Map.cpp) — mechanical port, unverified (host text raster). */
 	drawOverheadText() {
-		console.warn("unverified, mechanically translated: Map.DrawOverheadText");
 		this.services.drawOverheadText?.(this);
 	}
 
 	/** DrawPortal (Map.cpp) — mechanical port, unverified (host raster). */
 	drawPortal(ip, enable) {
-		console.warn("unverified, mechanically translated: Map.DrawPortal");
 		this.services.drawPortal?.(this, ip, enable);
 	}
 
 	/** DrawStencil (Map.cpp) — mechanical port, unverified (host stencil raster). */
 	drawStencil(stencilBuffer, vp, walls) {
-		console.warn("unverified, mechanically translated: Map.DrawStencil");
 		this.services.drawStencil?.(this, stencilBuffer, vp, walls);
 	}
 
@@ -2031,7 +2028,6 @@ export class AreaMap extends Scriptable {
 
 	/** SetBackground (Map.cpp:3484–3490) — mechanical port, unverified (host image seam). */
 	setBackground(bgResRef, duration) {
-		console.warn("unverified, mechanically translated: Map.SetBackground");
 		const bmp = this.services.getImageMgr?.(bgResRef);
 		this.Background = bmp?.getSprite2D?.() ?? null;
 		this.BgDuration = duration;
