@@ -750,3 +750,11 @@ Map in `Game.swappedOutMaps` (skipped for `AF_NOSAVE` areas, which are dropped p
 Interface.cpp:3747–3752) and `loadMap` re-adopts it (PCs + persistents re-attached, `InitActors`).
 Deviation: memory instead of disk; replaced by the real PutArea/cache once save-game writing is
 ported (`swapOutArea` service takes over when a host provides it). Pinned in area-swapout.test.js.
+
+## 2026-11-18 — DelMap runs PurgeArea / unselect / familiar warp itself
+
+`Game.delMap` delegated PurgeArea, "unselect non-party actors of the area" (Game.cpp:803–811) and
+the familiar warp (Game.cpp:788–792) to optional services nobody provides. It now calls
+`Map.purgeArea(false)`, unselects summons inline and warps familiars via `Actor.setPosition`
+(services still override). Persistent actors are detached from the parked map by area-name
+bookkeeping (PurgeArea has already cleared their map backlinks). Pinned in area-swapout.test.js.

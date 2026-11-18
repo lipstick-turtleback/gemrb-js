@@ -403,17 +403,28 @@ export class Game extends Scriptable {
 				npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR &&
 				npc.getCurrentAction()?.actionID !== 108
 			)
-				this.services.positionFamiliar?.(npc, protagonist.Pos);
+				// Game.cpp:788–792 (the host may override the warp)
+				(this.services.positionFamiliar ?? ((n, p) => n.setPosition(p, true)))(
+					npc,
+					protagonist.Pos,
+				);
 		}
 		if (this.svc().hasFeature(GFFlags.PST_STATE_FLAGS)) map.processActions();
+		map.purgeArea(false); // Map.cpp:2025–2082 (the area service may extend it)
 		this.services.purgeArea?.(map);
+		// Game.cpp:803–811: unselect non-party actors (e.g. summons) before they get axed
+		for (let i = 0; i < this.selected.length; ) {
+			const sel = this.selected[i];
+			if (!sel.InParty && resref(sel.AreaName) === resref(name)) this.selected.splice(i, 1);
+			else i++;
+		}
 		this.services.unselectAreaActors?.(map);
 		this.services.swapOutArea?.(map);
 		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.
 		for (const actor of [...map.actors]) {
-			if (!actor.persistent() || actor.getCurrentArea() !== map) continue;
+			if (!actor.persistent()) continue; // PurgeArea already cleared the map backlinks
 			const areaName = actor.AreaName;
 			map.removeActor(actor);
 			actor.AreaName = areaName;

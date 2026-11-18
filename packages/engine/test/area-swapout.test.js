@@ -41,3 +41,29 @@ test("AddActor(init) marks the area visited for party members (Map.cpp:1731–17
 	map.addActor(pc, true);
 	assert.equal(game.locals.get("AR0500_visited"), 1);
 });
+
+test("DelMap unselects non-party actors of the unloaded area and detaches persistents", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const { IE } = await import("../src/includes/ie_stats.js");
+	const game = new Game({ loadMapResource: (name) => mk(name) });
+	const area = game.getMap("AR1000", true);
+	const summon = new Actor();
+	summon.setBase(IE.IE_EA, IE.EA_NEUTRAL); // EA <= FAMILIAR counts as extended party (CanFree)
+	area.addActor(summon, true);
+	game.selected.push(summon);
+	const npc = new Actor();
+	npc.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+	game.addNPC(npc);
+	area.addActor(npc, true);
+	game.getMap("AR2000", true);
+	assert.equal(game.delMap(game.findMap("AR1000"), true), 1);
+	assert.deepEqual(game.selected, []);
+	assert.equal(npc.getCurrentArea(), null);
+	assert.equal(npc.AreaName, "AR1000", "persistent keeps its area name for re-entry");
+	assert.equal(area.actors.includes(npc), false);
+	assert.equal(
+		area.actors.includes(summon),
+		true,
+		"non-persistent actors stay with the saved area",
+	);
+});
