@@ -1214,23 +1214,29 @@ async function boot(filesystem, label) {
 	setSelection(party); // start with the player party selected
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
-	// Game-UI window overlay (CHU -> canvas via the ported GUI pipeline). Toggled with
-	// 'I' (inventory); the engine owns the controls, this is the view projection.
-	let guiWindowCanvas = null;
-	let guiWindowVisible = false;
-	let guiWindowLoading = false;
-	const toggleGuiWindow = async () => {
-		if (guiWindowLoading) return;
-		if (!guiWindowCanvas) {
-			guiWindowLoading = true;
+	// Game-UI window overlays (CHU -> canvas via the ported GUI pipeline). Toggled with
+	// 'I' (inventory), 'R' (record), 'S' (store); the engine owns the controls, this is
+	// the view projection. Canvases are cached per window.
+	const guiWindows = new Map(); // key -> { canvas, chu, win }
+	let guiActiveKey = null;
+	let guiLoading = false;
+	const toggleGuiWindow = async (key, chu, win) => {
+		if (guiLoading) return;
+		if (guiActiveKey === key) {
+			guiActiveKey = null; // toggle off
+			return;
+		}
+		if (!guiWindows.has(key)) {
+			guiLoading = true;
 			try {
-				guiWindowCanvas = await renderGuiWindow(eng, "GUIINV", 2, webCompression);
+				const canvas = await renderGuiWindow(eng, chu, win, webCompression);
+				guiWindows.set(key, { canvas });
 			} catch (e) {
 				console.warn("[grb] GUI window render failed:", e?.message);
 			}
-			guiWindowLoading = false;
+			guiLoading = false;
 		}
-		guiWindowVisible = !guiWindowVisible;
+		guiActiveKey = guiWindows.get(key)?.canvas ? key : null;
 	};
 	const drawWorld = () => {
 		const now = performance.now();
@@ -1475,10 +1481,11 @@ async function boot(filesystem, label) {
 		ctx.textAlign = "start";
 		ctx.textBaseline = "alphabetic";
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		if (guiWindowVisible && guiWindowCanvas) {
-			const gx = Math.max(0, (canvas.width - guiWindowCanvas.width) / 2);
-			const gy = Math.max(0, (canvas.height - guiWindowCanvas.height) / 2);
-			ctx.drawImage(guiWindowCanvas, gx, gy);
+		const guiCanvas = guiActiveKey ? guiWindows.get(guiActiveKey)?.canvas : null;
+		if (guiCanvas) {
+			const gx = Math.max(0, (canvas.width - guiCanvas.width) / 2);
+			const gy = Math.max(0, (canvas.height - guiCanvas.height) / 2);
+			ctx.drawImage(guiCanvas, gx, gy);
 		}
 		if (boxDrag) {
 			ctx.strokeStyle = "#40ff40";
@@ -1702,8 +1709,11 @@ async function boot(filesystem, label) {
 			ev.preventDefault();
 			return;
 		}
-		if (ev.key === "i" || ev.key === "I") {
-			toggleGuiWindow();
+		const guiKey = ev.key.toLowerCase();
+		if (guiKey === "i" || guiKey === "r" || guiKey === "s") {
+			const pack =
+				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
+			toggleGuiWindow(guiKey, pack[0], pack[1]);
 			ev.preventDefault();
 			return;
 		}

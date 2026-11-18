@@ -792,3 +792,11 @@ MOS, REALMS/STONESML BAM-font labels, guictrl button-slot frames) renders from t
 original data. Dynamic "<NO TEXT>" labels are runtime GUI-script strrefs (expected for a
 static render). Also fixed the GUI barrel exports (biome had reordered specifiers,
 breaking earlier anchor-based export insertions). Gate 2415/2415.
+
+## 2026-11-18 — host game-UI: inventory/record/store windows ('I'/'R'/'S')
+
+Generalized the host GUI overlay to multiple cached CHU windows: 'I' GUIINV win2
+(inventory), 'R' GUIREC win2 (character record), 'S' GUISTORE win2 (buy/sell). All three
+render from the original MOS backgrounds + BAM-font labels + guictrl button frames via
+the ported pipeline; browser-verified. Dynamic values (stats/prices/item names) are
+GUI-script tokens pending the GUIScript layer. Gate 2415/2415.
