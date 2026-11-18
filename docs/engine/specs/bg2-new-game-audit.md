@@ -149,3 +149,30 @@ to isolate the shared container interaction.
   sets the speaker's wait from the sound duration. GemRB sets the wait to
   the audio length in ticks and only uses a full round as fallback
   (`GSUtils.cpp:468–557`, `Actions.cpp:1767–1788`).
+
+## 2026-11-18 — fixes verified (browser + headless)
+
+- **Remote looting (bug 1):** container clicks now queue `UseContainer`
+  (`GameControl.handleContainer`); the panel opens only via `onContainerOpen` after the
+  approach/lock/trap tail. `canAccessContainer` enforces `maxOperatingDistance` — a
+  chest 3,277px away returns false and the panel does not open. `Container.tryUnlock`
+  returns true when unlocked; `UseContainer` re-checks dialog/cutscene + distance.
+- **Item bar during cutscene (bug 2):** `canIssuePlayerCommand` (not cutscene/dialog)
+  gates `castSpellCommand`/`useItemCommand`/`tryToTalk`; the host disables the bars.
+- **Scripts during frozen dialogue (bug 3):** `updateGameLoop` calls `timer.freeze()`
+  when `DF_FREEZE_SCRIPTS` and runs `game.updateScripts` only after the timer authorizes
+  an update. Verified: gameTime holds at 1325 across 4s of open Imoen dialogue (flags 9).
+- **Camera/fade/shake (bug 4):** `runtime.timer` shares the global timer; the viewport
+  stub pans/shakes + notifies the host; the host syncs its real camera region
+  (`setViewportRegion`) — the old 0x7fff default produced a negative MoveViewPoint goal
+  that stuck the cutscene. Intro now progresses; fade overlay drawn.
+- **Voiced pauses (bug 5):** `resolveSpeech` plays the TLK sound and sets the speaker
+  wait from the ACM/WAV header length; `DisplayStringWait` honors it (round fallback).
+- **CSJon teleport (bug 6) + assassin (bug 7):** unblocked by the camera fix — the
+  cutscene now runs to completion; `icfirsdi`/`spfirepi` VVCs load (BAM factory prefetched)
+  and render via `map.vvcCells`; the assassin dies (death scream + corpse). The
+  `m05pcspy` `Global("ar2800m05spiesdie")` DestroySelf path remains a demo-data gap (no
+  setter in the demo), but the cutscene spell kill now executes.
+- **Dialog UI / narration:** dialog control shows only the latest message + a fixed
+  4-row answer area (scrolls >4); full conversation to the game log. Area narration
+  (DS_AREA) renders as a world wall-of-text overlay + speaker-less log row.

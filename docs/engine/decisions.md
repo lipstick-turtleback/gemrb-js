@@ -656,7 +656,7 @@ attack result, roll and modifier. See [Overhead speech](specs/rendering-order.md
 - Dialog control now shows only the most recent message + answers; the answer area
   reserves 4 button rows (fixed height, scrolls when >4) so the panel does not jump
   between phases. The full conversation goes to the game-log window (200-line buffer)
-  + debug console.
+  - debug console.
 - Cutscene camera/fade/shake (audit bug 4): the script runtime now shares the global
   timer (runtime.timer); the boot GameControl viewport stub actually pans/shakes and
   notifies the host; the host syncs its real camera region (setViewportRegion) so
@@ -671,4 +671,4 @@ attack result, roll and modifier. See [Overhead speech](specs/rendering-order.md
 - Area narration / info-trigger text (DS_AREA/DS_NONAME) renders as a wall-of-text
   world overlay (#worldinfo) + a speaker-less log row, never as an NPC dialog replica.
 - spell-cast-delivery test: deterministic clock (was Date.now-flaky).
-Gate 2417/2417.
+  Gate 2417/2417.
