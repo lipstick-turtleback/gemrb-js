@@ -285,9 +285,13 @@ async function actorFrame(eng, actor) {
 }
 
 // VVC phases and ownership are updated by the engine before projecting frames.
-function renderVvcQueue(ctx, queue) {
+function renderVvcQueue(ctx, queue, side = 0) {
 	for (const vvc of queue ?? []) {
 		if (vvc.justCreated) continue; // ScriptedAnimation.cpp:576
+		// Actor::Draw splits attached VVCs by YOffset: < 0 under the sprite (shadows, ground glows),
+		// ≥ 0 over it (Actor.cpp:8717–8722,8845–8849). side: -1 under, +1 over, 0 all (area cells).
+		if (side < 0 && (vvc.YOffset ?? 0) >= 0) continue;
+		if (side > 0 && (vvc.YOffset ?? 0) < 0) continue;
 		const anim = vvc.anims?.[vvc.Phase * MAX_ORIENT + vvc.Orientation];
 		const sprite = anim?.currentFrame?.();
 		if (sprite?.pixels) {
@@ -1611,6 +1615,7 @@ async function boot(filesystem, label) {
 					continue;
 				const alpha = actorAlpha(e.actor);
 				if (alpha <= 0) continue;
+				renderVvcQueue(ctx, e.actor.vfxQueue, -1); // under-sprite effects come first
 				// Selection circle sits UNDER the sprite (Actor::Draw, Actor.cpp:8726–8742),
 				// inside the actor's depth slot.
 				if (selected.includes(e.actor)) {
@@ -1649,7 +1654,7 @@ async function boot(filesystem, label) {
 					ctx.arc(e.actor.Pos.x, e.actor.Pos.y, 6, 0, Math.PI * 2);
 					ctx.fill();
 				}
-				renderVvcQueue(ctx, e.actor.vfxQueue);
+				renderVvcQueue(ctx, e.actor.vfxQueue, 1);
 			} else if (e.proj) {
 				const proj = e.proj;
 				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
