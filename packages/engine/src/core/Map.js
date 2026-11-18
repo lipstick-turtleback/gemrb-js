@@ -1448,13 +1448,11 @@ export class AreaMap extends Scriptable {
 
 	/** DrawDebugOverlay (Map.cpp) — mechanical port, unverified (host debug raster). */
 	drawDebugOverlay(vp, dFlags) {
-		console.warn("unverified, mechanically translated: Map.DrawDebugOverlay");
 		this.services.drawDebugOverlay?.(this, vp, dFlags);
 	}
 
 	/** DrawHighlightables (Map.cpp:728–745) — mechanical port, unverified (container outlines). */
 	drawHighlightables(viewport) {
-		console.warn("unverified, mechanically translated: Map.DrawHighlightables");
 		// NOTE: piles are drawn in the main queue
 		for (const c of this.tileMap?.getContainers?.() ?? []) {
 			if (c.containerType === 4 /* IE_CONTAINER_PILE */) continue;
@@ -1467,7 +1465,6 @@ export class AreaMap extends Scriptable {
 
 	/** DrawMap (Map.cpp:937+) — mechanical port, unverified (host raster: overlays/actors/animations/weather). */
 	drawMap(viewport, fogRenderer, dFlags) {
-		console.warn("unverified, mechanically translated: Map.DrawMap");
 		this.debugFlags = dFlags;
 		// the main area render loop is the host raster seam (rule 5)
 		this.services.drawMap?.(this, viewport, fogRenderer, dFlags);
@@ -1965,7 +1962,6 @@ export class AreaMap extends Scriptable {
 
 	/** RedrawScreenStencil (Map.cpp) — mechanical port, unverified (host stencil raster). */
 	redrawScreenStencil(vp, walls) {
-		console.warn("unverified, mechanically translated: Map.RedrawScreenStencil");
 		this.services.redrawScreenStencil?.(this, vp, walls);
 	}
 
