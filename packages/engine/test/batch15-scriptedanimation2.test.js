@@ -76,7 +76,7 @@ const buildVVC = (opts = {}) => {
 	return new MemoryStream("test.vvc", Uint8Array.from(bytes));
 };
 
-const game = () => ({ isTimestopActive: () => false, GameTime: 0 });
+const game = () => ({ isTimestopActive: () => false, gameTime: 0 });
 
 // ── loadVVC ─────────────────────────────────────────────────────────────────
 
@@ -141,6 +141,30 @@ test("UpdatePhase holds a looping animation (ScriptedAnimation.cpp:483–503)", 
 	now = 2000; // advance past the frame delta so the delay clears
 	assert.equal(sa.updatePhase(), false, "looping hold anim does not expire");
 	assert.equal(sa.justCreated, false);
+});
+
+test("a timed looping VVC leaves its hold phase on the game clock", () => {
+	let now = 1000;
+	const clock = game();
+	clock.gameTime = 900;
+	const sa = new ScriptedAnimation({
+		game: clock,
+		getMilliseconds: () => now,
+		getFactoryResource: () => makeFactory(1),
+	});
+	sa.loadVVC(buildVVC({ sequenceFlags: IE_VVC.BAM | IE_VVC.LOOP, duration: 3 }));
+	assert.equal(sa.updatePhase(), false);
+	now += 67;
+	assert.equal(sa.updatePhase(), false);
+	assert.equal(sa.Phase, P_HOLD);
+	assert.equal(sa.Duration, 903);
+
+	now += 1000;
+	assert.equal(sa.updatePhase(), false, "wall time advances frames only");
+	clock.gameTime = 903;
+	assert.equal(sa.updatePhase(), false);
+	clock.gameTime++;
+	assert.equal(sa.updatePhase(), true, "the hold expires after its final game tick");
 });
 
 // ── UpdateDrawingState ──────────────────────────────────────────────────────

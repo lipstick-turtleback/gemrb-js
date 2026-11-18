@@ -265,24 +265,10 @@ async function actorFrame(eng, actor) {
 	return result;
 }
 
-// VVC visual effects (ScriptedAnimation) attached to an actor via addVVCell: advance
-// the phase machine and blit the current frame's Sprite2D pixels (cached ImageBitmap).
-function renderVvcQueue(ctx, queue, orient, basePos, owner) {
-	if (!queue?.length) return;
-	for (let i = queue.length - 1; i >= 0; i--) {
-		const vvc = queue[i];
-		if (vvc.updateDrawingState?.(orient ?? 0)) {
-			queue.splice(i, 1); // expired
-			// keep the actor's resource multimap in sync so sticky re-apply doesn't
-			// reactivate a dead cell (Actor.cpp:8121–8125).
-			const arr = owner?.vfxDict?.get(vvc.ResName);
-			if (arr) {
-				const k = arr.indexOf(vvc);
-				if (k >= 0) arr.splice(k, 1);
-				if (!arr.length) owner.vfxDict.delete(vvc.ResName);
-			}
-			continue;
-		}
+// VVC phases and ownership are updated by the engine before projecting frames.
+function renderVvcQueue(ctx, queue) {
+	for (const vvc of queue ?? []) {
+		if (vvc.justCreated) continue; // ScriptedAnimation.cpp:576
 		const anim = vvc.anims?.[vvc.Phase * MAX_ORIENT + vvc.Orientation];
 		const sprite = anim?.currentFrame?.();
 		if (sprite?.pixels) {
@@ -302,26 +288,19 @@ function renderVvcQueue(ctx, queue, orient, basePos, owner) {
 					})
 					.catch(() => {});
 			} else if (bmp) {
-				// Sticky (actor-attached) cells follow the target; area cells keep their Pos.
-				const bp = basePos ?? vvc.Pos;
+				const bp = vvc.Pos;
 				const px = bp.x + (vvc.XOffset || 0) - sprite.Frame.x;
 				const py = bp.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
-				// ScriptedAnimation::Draw blend limbs (ScriptedAnimation.cpp:562–566):
-				// BLENDED → ONE_MINUS_DST (screen/additive, black padding invisible),
-				// TRANSPARENT → HALFTRANS (50% alpha). Save/restore so the next frame's
-				// clear stays source-over (no accumulation).
+				// GemRB's ONE_MINUS_DST computes dst + src * (1 - dst)
+				// (SDL20Video.cpp:48–50), the canvas screen blend for opaque world pixels.
 				ctx.save();
-				if (vvc.Transparency & 0x8) ctx.globalCompositeOperation = "lighter";
+				if (vvc.Transparency & 0x8) ctx.globalCompositeOperation = "screen";
 				if (vvc.Transparency & 0x2) ctx.globalAlpha = 0.5;
 				ctx.drawImage(bmp, px, py);
 				ctx.restore();
 			}
 		}
-		anim?.nextFrame?.();
 	}
-}
-function renderVvcEffects(ctx, actor) {
-	renderVvcQueue(ctx, actor.vfxQueue, actor.Orientation, actor.Pos, actor);
 }
 
 /** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
@@ -1239,6 +1218,12 @@ async function boot(filesystem, label) {
 		guiActiveKey = guiWindows.get(key)?.canvas ? key : null;
 	};
 	const drawWorld = () => {
+		// GemRB advances visuals before drawing, including offscreen actors (Map.cpp:1050–1051).
+		for (const actor of map.actors) {
+			if (actor.InternalFlags & IF.REALLYDIED) actor.updateDrawingState();
+			else actor.updateVvcCells();
+		}
+		map.updateVVCells();
 		const now = performance.now();
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
@@ -1331,7 +1316,7 @@ async function boot(filesystem, label) {
 					ctx.arc(e.actor.Pos.x, e.actor.Pos.y, 6, 0, Math.PI * 2);
 					ctx.fill();
 				}
-				renderVvcEffects(ctx, e.actor);
+				renderVvcQueue(ctx, e.actor.vfxQueue);
 			} else if (e.proj) {
 				const proj = e.proj;
 				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
@@ -1366,7 +1351,7 @@ async function boot(filesystem, label) {
 			}
 		}
 		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).
-		renderVvcQueue(ctx, map.vvcCells, 0);
+		renderVvcQueue(ctx, map.vvcCells);
 		// Day/night global tint (Game.cpp:2197–2239 GetGlobalTint/ApplyGlobalTint):
 		// multiply the lit scene by the tint color before the fog overlay. Indoor
 		// areas return null (no tint); outdoor night/dusk areas darken.
@@ -1840,12 +1825,6 @@ async function boot(filesystem, label) {
 		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
 		refreshItembar(); // likewise for usable potions
 		registerPiles(); // pick up loot heaps dropped by dying creatures
-		// The render pass drives the animation state machine (Map.cpp:1051
-		// UpdateDrawingState): the dying stance sequences DIE → TWITCH so
-		// CheckOnDeath finalizes STATE_DEAD. Interim: driven for the dead only.
-		for (const a of map.actors) {
-			if (a.InternalFlags & IF.REALLYDIED) a.updateDrawingState();
-		}
 		// Re-decode sprites whose engine stance or orientation changed (attack poses,
 		// death/corpse, turning); async — the draw keeps the last cycle until it lands.
 		for (const a of map.actors) {

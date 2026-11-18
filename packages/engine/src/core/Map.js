@@ -1373,6 +1373,19 @@ export class AreaMap extends Scriptable {
 		this.vvcCells.splice(i, 0, vvc);
 	}
 
+	/** DrawMap's scripted animation expiry (Map.cpp:1100–1106) — verified, unit-tested. */
+	updateVVCells() {
+		const cells = this.vvcCells;
+		if (!cells) return;
+		for (let i = 0; i < cells.length; ) {
+			const cell = cells[i];
+			// GemRB's VEF wrapper keeps the orientation of a standalone VVC
+			// when passed -1 (VEFObject.cpp:127–130).
+			if (cell.updateDrawingState?.(cell.Orientation ?? -1)) cells.splice(i, 1);
+			else i++;
+		}
+	}
+
 	/** AdjustPositionNavmap (Map.cpp:2673–2678) — mechanical port, unverified. */
 	adjustPositionNavmap(goal, radius) {
 		const smptGoal = { x: Math.floor(goal.x / 16), y: Math.floor(goal.y / 12) }; // SearchmapPoint(goal)
@@ -1720,11 +1733,13 @@ export class AreaMap extends Scriptable {
 		for (const vvc of this.vvcCells ?? []) {
 			if (!p.isInvalid?.() && (vvc.Pos.x !== p.x || vvc.Pos.y !== p.y)) continue;
 			if (resource !== vvc.ResName) continue;
-			const sca = vvc.getSingleObject?.();
+			// This port also stores bare ScriptedAnimations (Map.addVVCell).
+			const sca = vvc.getSingleObject?.() ?? (vvc.getSequenceDuration ? vvc : null);
 			if (sca) {
 				const tmp =
-					(sca.getSequenceDuration?.(this.services.defaultTicksPerSec ?? 15) ?? 0) -
-					(sca.getCurrentFrame?.() ?? 0);
+					((sca.getSequenceDuration(this.services.defaultTicksPerSec ?? 15) ?? 0) -
+						(sca.getCurrentFrame?.() ?? 0)) >>>
+					0;
 				if (tmp > ret) ret = tmp;
 			} else {
 				ret = 1;

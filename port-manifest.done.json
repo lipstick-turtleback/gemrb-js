@@ -2083,7 +2083,7 @@
 				"packages/engine/test/batch16-scriptedanimation3.test.js"
 			],
 			"round": 392,
-			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16) Phase 2: the sim-era core parseVvc decoder retired as redundant — the faithful ScriptedAnimation.loadVVC (batch14 tests) is canonical.",
+			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16) Phase 2: the sim-era core parseVvc decoder retired as redundant — the faithful ScriptedAnimation.loadVVC (batch14 tests) is canonical. Finite VVCs use the engine game clock for hold expiry and the injected clock for BAM frame advancement.",
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.h": {

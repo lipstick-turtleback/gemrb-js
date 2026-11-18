@@ -373,6 +373,25 @@ GemRB also skips its auto-deselection test during the hold
   assert decode-only for now; effect-application differential comes with
   a GemRB-log fixture in phase 3.
 
+### PlayVisualEffect (opcode 215)
+
+GemRB makes mode 0 a one-shot area cell at the target's position plus the
+cell offset. The effect returns `FX_NOT_APPLIED` so the effect queue immediately
+marks it for removal and later refreshes cannot spawn another copy
+(`FXOpcodes.cpp:6123–6189`, `EffectQueue.cpp:1258–1265`). Mode 2 uses the
+effect source when present and suppresses a duplicate at that source. Without
+a source it uses the effect point (`Map.cpp:2503–2523`).
+
+Mode 1 attaches a cell to the actor and marks it as effect owned. The actor
+clears its active flag before reapplying effects. Opcode 215 reactivates an
+existing cell, and the drawing-state update moves an inactive cell into its
+release phase (`Actor.cpp:2742–2745,8568–8596`). The VVC hold duration uses
+game ticks, and individual BAM frames advance on the animation clock.
+The area removes the cell when its phases end
+(`ScriptedAnimation.cpp:434–505`, `Map.cpp:1100–1106`). For blended VVCs the
+canvas uses screen blending, which matches GemRB's source contribution scaled
+by one minus the destination color (`SDL20Video.cpp:48–50`).
+
 ### Dimension Door visuals and PlaySound
 
 Opcode 141 reads the first column of SHTABLE by row index and creates a

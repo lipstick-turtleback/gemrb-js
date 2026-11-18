@@ -37,6 +37,7 @@ import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
+import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { IE_SPL } from "../Spell.js";
 import {
 	HS_DEPLETE,
@@ -2058,7 +2059,6 @@ export class Actor extends Movable {
 			// presentation (host view, rule 5): locked palette + overlay VVCs
 			setLockedPalette: null, // (name) → apply fullstone/fullwhite
 			onOverlayChange: null, // ({ actor, overlay, active }) host seam
-			vfxQueue: null, // owned spell-VVCs (effect_owned deactivation)
 			// game + class state the refresh consults (deep slices injected)
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
@@ -2493,10 +2493,8 @@ export class Actor extends Movable {
 		(this.spellbook ?? this.services.spellbook)?.clearBonus();
 
 		// 1. VVCs controlled by stats: effect_owned ones go inactive until re-added
-		if (s.vfxQueue) {
-			for (const vvc of s.vfxQueue) {
-				if (vvc.effect_owned) vvc.active = false;
-			}
+		for (const vvc of this.vfxQueue ?? []) {
+			if (vvc.effect_owned) vvc.active = false;
 		}
 
 		// 2. locked palette for petrified / frozen (presentation seam)
@@ -8045,8 +8043,8 @@ export class Actor extends Movable {
 		this.drawingRegion = box;
 	}
 
-	/** UpdateDrawingState (Actor.cpp:8568–8604) — reviewed against upstream (VVC queue advance). */
-	updateDrawingState() {
+	/** Actor::UpdateDrawingState's VVC pass (Actor.cpp:8568–8596) — verified, unit-tested. */
+	updateVvcCells() {
 		const queue = this.vfxQueue ?? [];
 		for (let i = 0; i < queue.length; ) {
 			const vvc = queue[i];
@@ -8059,7 +8057,7 @@ export class Actor extends Movable {
 				i++;
 				continue;
 			}
-			if ((vvc.SequenceFlags & 1) /* IE_VVC_STATIC */ === 0) {
+			if (!(vvc.SequenceFlags & IE_VVC.STATIC)) {
 				vvc.setPos?.(this.Pos);
 			}
 			const endReached = vvc.updateDrawingState?.(this.getOrientation());
@@ -8074,9 +8072,14 @@ export class Actor extends Movable {
 				queue.splice(i, 1);
 				continue;
 			}
-			if (!vvc.active) vvc.setPhase?.(2 /* P_RELEASE */);
+			if (!vvc.active) vvc.setPhase?.(P_RELEASE);
 			i++;
 		}
+	}
+
+	/** UpdateDrawingState (Actor.cpp:8568–8604). */
+	updateDrawingState() {
+		this.updateVvcCells();
 		if (!this.advanceAnimations?.()) return false;
 		this.updateDrawingRegion();
 		return true;

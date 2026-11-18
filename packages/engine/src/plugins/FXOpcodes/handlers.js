@@ -39,10 +39,17 @@ import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import { clampToOrientation, getOrient, reflectOrientation } from "../../core/Orientation.js";
+import {
+	clampToOrientation,
+	getOrient,
+	MAX_ORIENT,
+	reflectOrientation,
+} from "../../core/Orientation.js";
+import { Point } from "../../core/Region.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IF } from "../../core/Scriptable/Scriptable.js";
+import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
 import { IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
 import {
 	HS_DEPLETE,
@@ -2707,6 +2714,7 @@ function fxSparkle(_o, target, fx, ctx) {
 
 // fx_play_visual_effect (op 0xd6, FXOpcodes.cpp:6123) — VVC playback; dead
 // actors lose it, the sticky mode reactivates existing cells.
+// FXOpcodes.cpp:6123–6189 — sticky actor overlays and one-shot area cells.
 function fxPlayVisualEffect(_o, target, fx, ctx) {
 	if (!target || target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	const map = target.getCurrentArea();
@@ -2727,8 +2735,35 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 		}
 		if (!fx.FirstApply) return FX_RESULT.NOT_APPLIED;
 	}
-	ctx.playVVC?.(target, fx);
-	return FX_RESULT.APPLIED;
+	const sca = ctx.gameData?.getScriptedAnimation(fx.Resource, false);
+	if (!sca) return FX_RESULT.NOT_APPLIED;
+
+	if (fx.TimingMode !== FX_DURATION.INSTANT_PERMANENT) {
+		const gameTime = ctx.game.gameTime;
+		sca.setDefaultDuration((fx.Duration - gameTime) >>> 0);
+		const hold = sca.anims[P_HOLD * MAX_ORIENT];
+		if (!(sca.SequenceFlags & IE_VVC.LOOP) && hold) {
+			fx.Duration = (gameTime + hold.getFrameCount()) >>> 0;
+		}
+	}
+
+	if (fx.Parameter2 === 1) {
+		sca.setEffectOwned(true);
+		target.addVVCell(sca);
+		return FX_RESULT.APPLIED;
+	}
+
+	if (fx.Parameter2 === 2) {
+		const source = fx.Source;
+		const hasSource = source.x !== 0 || source.y !== 0;
+		if (hasSource && map.hasVVCCell(fx.Resource, source)) return FX_RESULT.NOT_APPLIED;
+		sca.setPos(hasSource ? source : fx.Pos);
+	} else {
+		sca.setPos(new Point(target.Pos.x + sca.XOffset, target.Pos.y + sca.YOffset));
+	}
+	sca.playOnce();
+	map.addVVCell(sca);
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_visual_spell_hit (op 0x8d, FXOpcodes.cpp:4610) — the shtable VVC by type.

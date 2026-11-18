@@ -160,19 +160,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 549     | 71.1% |
-| reviewed (code-review proven faithful) | 113     | 14.6% |
-| verified (headless unit test pins it)  | 110     | 14.2% |
-| **total**                              | **772** | 100%  |
+| unchecked (transcribed, never checked) | 549     | 71.0% |
+| reviewed (code-review proven faithful) | 112     | 14.5% |
+| verified (headless unit test pins it)  | 112     | 14.5% |
+| **total**                              | **773** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~90.8% LOC; the "Remaining
    (realistic)" line above is the ~9.2% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 772 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **223 (28.9%) are proven** (113 code-review,
-   110 test-pinned); **549 (71.1%) are unverified** and may carry bugs.
+2. **Verification:** the 773 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **224 (29.0%) are proven** (112 code-review,
+   112 test-pinned); **549 (71.0%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -180,7 +180,7 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | ----------------------------------- | --------- | -------- | -------- |
 | core/GameScript/ActionLinks.js      | 445       | 0        | 1        |
 | core/GameScript/StatTriggerLinks.js | 29        | 0        | 95       |
-| core/Scriptable/Actor.js            | 3         | 102      | 1        |
+| core/Scriptable/Actor.js            | 3         | 101      | 2        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
 | core/GameScript/GSUtils.js          | 13        | 0        | 0        |
@@ -191,10 +191,10 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GameScript/ScriptLinks.js      | 2         | 0        | 1        |
 | core/Projectile.js                  | 3         | 0        | 0        |
 | core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
+| core/Map.js                         | 0         | 1        | 1        |
 | core/Streams/DataStream.js          | 2         | 0        | 0        |
 | core/DisplayMessage.js              | 1         | 0        | 0        |
 | core/EffectQueue.js                 | 1         | 0        | 0        |
-| core/Map.js                         | 0         | 1        | 0        |
 | core/RNG.js                         | 1         | 0        | 0        |
 | plugins/AREImporter/AREImporter.js  | 1         | 0        | 0        |
 | plugins/CREImporter/CREImporter.js  | 1         | 0        | 0        |

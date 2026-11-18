@@ -1,20 +1,16 @@
-// Real-disc verification for fx_play_visual_effect (opcode 215, FXOpcodes.cpp:6123):
-// the VVC limb loads the scripted animation and attaches it to the area (non-sticky)
-// or the target (sticky). Skipped unless the BG2 demo data is present and enabled:
-//
-//   GRB_TEST_DATA=1 npm test
-//
-// Pins that applying a real SPIN726 215 feature creates a VVC cell (the cutscene
-// spell visuals ride this path).
+// Real-disc verification for the opening cutscene's opcode 215 (FXOpcodes.cpp:6123).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION, FX_TARGET } from "../src/core/Effect.js";
+import { FX_RESULT } from "../src/core/EffectQueue.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
-test("opcode 215 PlayVisualEffect attaches a VVC cell to the area", { skip }, async () => {
+async function bootScene() {
+	let now = 1000;
 	const { bootEngine } = await import("../src/boot.js");
 	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
@@ -33,7 +29,7 @@ test("opcode 215 PlayVisualEffect attaches a VVC cell to the area", { skip }, as
 		compression: nodeCompression,
 		config: { gamePath: game },
 		logger: quiet,
-		getMilliseconds: () => 0,
+		getMilliseconds: () => now,
 	});
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
@@ -51,64 +47,76 @@ test("opcode 215 PlayVisualEffect attaches a VVC cell to the area", { skip }, as
 	eng.game.joinParty(pc);
 	pc.setPos({ x: 1000, y: 1000 }, true);
 	map.addActor(pc, true);
-	await eng.cache.prefetchSpell("SPIN726");
-	const spl = eng.gameData.getSpell("SPIN726", true);
-	const f215 = spl.ext_headers[0].features.find((f) => (f.opcode ?? f.Opcode) === 215);
-	assert.ok(f215, "SPIN726 carries a 215 PlayVisualEffect feature");
+	return {
+		eng,
+		map,
+		pc,
+		tick() {
+			now += 67;
+			eng.game.gameTime++;
+			map.updateEffects();
+			pc.updateVvcCells();
+			map.updateVVCells();
+		},
+	};
+}
 
-	const before = map.vvcCells?.length ?? 0;
-	const res = pc.fxqueue.applyEffect(pc, f215, 1, 0);
-	assert.equal(res, 1, "215 applies");
-	assert.ok((map.vvcCells?.length ?? 0) > before, "a VVC cell is attached to the area");
+async function visualEffects(eng, spell) {
+	await eng.cache.prefetchSpell(spell);
+	const spl = eng.gameData.getSpell(spell, true);
+	assert.ok(spl, spell);
+	return spl.ext_headers[0].features.filter((fx) => fx.Opcode === 215);
+}
+
+test("opening cutscene area effects play once, stay in place and expire", { skip }, async () => {
+	const { eng, map, pc, tick } = await bootScene();
+	const start = pc.Pos;
+	for (const spell of ["SPIN726", "SPIN720", "SPIN721", "SPIN794"]) {
+		for (const feature of await visualEffects(eng, spell)) {
+			const fx = feature.clone();
+			fx.Target = FX_TARGET.PRESET;
+			assert.equal(pc.fxqueue.addEffectToTarget(fx, pc, pc, start), FX_RESULT.NOT_APPLIED);
+			assert.equal(fx.TimingMode, FX_DURATION.JUST_EXPIRED);
+		}
+	}
+	const cells = [...map.vvcCells];
+	assert.ok(cells.length > 0, "the spells created area visuals");
+	assert.equal(pc.vfxQueue?.length ?? 0, 0);
+	const positions = cells.map(({ Pos }) => [Pos.x, Pos.y]);
+	pc.setPos({ x: start.x + 100, y: start.y }, true);
+	for (let i = 0; i < 15 * 15; i++) {
+		tick();
+		assert.ok(
+			map.vvcCells.every((cell) => cells.includes(cell)),
+			"refresh spawns no copies",
+		);
+	}
+	assert.deepEqual(
+		cells.map(({ Pos }) => [Pos.x, Pos.y]),
+		positions,
+	);
+	assert.equal(map.vvcCells.length, 0, "all cutscene visuals finished");
 });
 
-test("sticky 215 re-apply reactivates one cell, never stacks (FXOpcodes.cpp:6141)", {
-	skip,
-}, async () => {
-	const { bootEngine } = await import("../src/boot.js");
-	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
-	const quiet = {
-		warning() {},
-		debug() {},
-		message() {},
-		error() {},
-		once() {},
-		getLevel: () => 0,
-	};
-	const eng = await bootEngine({
-		filesystem: new NodeFilesystem(game),
-		compression: nodeCompression,
-		config: { gamePath: game },
-		logger: quiet,
-		getMilliseconds: () => Date.now(),
-	});
-	await eng.loadCampaignTemplate();
-	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
-	eng.cache.setSearchmap("AR0602", area.searchmap);
-	await eng.cache.prefetchArea("AR0602");
-	const map = eng.game.getMap("AR0602", true);
-	map.initActors();
-	const pc = eng.createPartyMember({
-		classId: 2,
-		level: 7,
-		animId: 0x6000,
-		name: "F",
-		abilities: { str: 18, con: 16 },
-	});
-	eng.game.joinParty(pc);
-	pc.setPos({ x: 1000, y: 1000 }, true);
-	map.addActor(pc, true);
-	await eng.cache.prefetchSpell("SPIN726");
-	const spl = eng.gameData.getSpell("SPIN726", true);
-	const f = spl.ext_headers[0].features.find((x) => (x.opcode ?? x.Opcode) === 215);
-	f.Parameter2 = 1; // sticky
-	for (let i = 0; i < 5; i++) {
-		pc.fxqueue.applyEffect(pc, f, 1, 0);
-		pc.setPos({ x: 1000 + i * 20, y: 1000 }, true);
-	}
-	assert.equal(pc.vfxQueue?.length ?? 0, 1, "sticky re-apply does not stack VVCs");
-	assert.equal(pc.vfxDict?.size ?? 0, 1, "resource multimap holds one cell");
+test("sticky 215 is reactivated on refresh and released when removed", { skip }, async () => {
+	const { eng, map, pc, tick } = await bootScene();
+	const [feature] = await visualEffects(eng, "SPIN726");
+	const fx = feature.clone();
+	fx.Target = FX_TARGET.PRESET;
+	fx.Parameter2 = 1;
+	fx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+	assert.equal(pc.fxqueue.addEffectToTarget(fx, pc, pc, pc.Pos), FX_RESULT.APPLIED);
+	const [cell] = pc.vfxQueue;
+	assert.equal(cell.effect_owned, true);
+	pc.setPos({ x: pc.Pos.x + 20, y: pc.Pos.y }, true);
+	tick();
+	assert.deepEqual(pc.vfxQueue, [cell]);
+	assert.equal(cell.active, true);
+	assert.equal(cell.Pos.x, pc.Pos.x);
+
+	pc.fxqueue.removeEffect(fx);
+	for (let i = 0; i < 15 * 15 && pc.vfxQueue.length; i++) tick();
+	assert.equal(pc.vfxQueue.length, 0);
+	assert.equal(pc.vfxDict.size, 0);
+	assert.equal(map.vvcCells?.length ?? 0, 0);
 });

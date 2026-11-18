@@ -178,6 +178,7 @@ export class ScriptedAnimation {
 		}
 		const anim = af.getCycle(c);
 		if (anim) {
+			anim.getMilliseconds = this.getMilliseconds;
 			anim.mirrorAnimation(this.Transparency & (BlitFlags.MIRRORX | BlitFlags.MIRRORY));
 			anim.frameIdx = 0; // vvcs always start on 0
 			anim.gameAnimation = true; // vvcs are always paused
@@ -241,6 +242,7 @@ export class ScriptedAnimation {
 			}
 			this.anims[p] = af.getCycle(c);
 			if (this.anims[p]) {
+				this.anims[p].getMilliseconds = this.getMilliseconds;
 				this.anims[p].frameIdx = 0;
 				this.anims[p].mirrorAnimation(mirrorFlags);
 				this.anims[p].gameAnimation = true;
@@ -495,7 +497,7 @@ export class ScriptedAnimation {
 					videoDriver: this.videoDriver,
 				});
 			}
-			if (this.Duration !== 0xffffffff) this.Duration += game.GameTime;
+			if (this.Duration !== 0xffffffff) this.Duration = (this.Duration + game.gameTime) >>> 0;
 			this.justCreated = false;
 		}
 		// :470 — looping forever and bumped by an effect.
@@ -517,7 +519,7 @@ export class ScriptedAnimation {
 			}
 			if (game.isTimestopActive()) return false;
 			const frame = anim.nextFrame();
-			if (this.Phase === P_HOLD && game.GameTime > this.Duration) {
+			if (this.Phase === P_HOLD && game.gameTime > this.Duration) {
 				this.incrementPhase();
 				continue;
 			}

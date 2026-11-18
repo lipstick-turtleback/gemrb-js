@@ -861,28 +861,6 @@ export async function bootEngine({
 				target.objects.LastHitter = caster.getGlobalID();
 			}
 		},
-		// fx_play_visual_effect (FXOpcodes.cpp:6123) — the VVC limb: load the scripted
-		// animation and attach it (sticky → target, else the area at the effect point).
-		playVVC: (target, fx) => {
-			const sca = gameData.getScriptedAnimation(fx.Resource, false);
-			if (!sca) return;
-			const src = fx.Source;
-			const pos = fx.Parameter2 === 2 && src && (src.x || src.y) ? src : target.Pos;
-			sca.setPos?.(pos);
-			if (fx.Parameter2 === 1) {
-				// Sticky: bound its life to the effect duration (FXOpcodes.cpp:6152–6158)
-				// so it expires when the effect ends instead of lingering forever; it
-				// loops (not playOnce) and is reactivated on re-apply, and follows the
-				// target at draw time.
-				if (fx.TimingMode !== 9 /* INSTANT_PERMANENT */ && fx.Duration > 0) {
-					sca.setDefaultDuration?.(fx.Duration - (game?.gameTime ?? 0));
-				}
-				target.addVVCell?.(sca);
-			} else {
-				sca.playOnce?.();
-				target.getCurrentArea()?.addVVCell?.(sca);
-			}
-		},
 	};
 
 	// EffectQueue dispatch services shared by every actor/projectile queue.

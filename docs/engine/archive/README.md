@@ -14,6 +14,7 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log rounds 574–823](decisions-rounds-574-823.md)
 - [Decision log rounds 824–893](decisions-rounds-824-893.md)
 - [Decision log rounds 894–937 and early core absorption](decisions-rounds-894-937-and-core-absorption.md)
+- [Decision log from early boot](decisions-early-boot.md)
 
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into
