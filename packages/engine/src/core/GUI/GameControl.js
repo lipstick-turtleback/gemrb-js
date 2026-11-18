@@ -1010,7 +1010,6 @@ export class GameControl {
 
 	/** ResetTargetMode (GameControl.cpp:2661–2665) — mechanical port, unverified. */
 	resetTargetMode() {
-		console.warn("unverified, mechanically translated: GameControl.ResetTargetMode");
 		this.targetTypes = GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 		this.setTargetMode(TargetMode.None);
 	}
@@ -1182,7 +1181,6 @@ export class GameControl {
 
 	/** TryToCast (GameControl.cpp:1853–1906, point overload) — mechanical port, unverified. */
 	tryToCast(source, tgt) {
-		console.warn("unverified, mechanically translated: GameControl.TryToCast");
 		if (!(this.targetTypes & GA.POINT)) return; // not allowed to target point
 		if (!this.spellCount) {
 			this.resetTargetMode();
@@ -1228,14 +1226,12 @@ export class GameControl {
 
 	/** TryToDefend (GameControl.cpp:1810–1814) — mechanical port, unverified. */
 	tryToDefend(source, tgt) {
-		console.warn("unverified, mechanically translated: GameControl.TryToDefend");
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial4()", tgt));
 	}
 
 	/** TryToDisarm (GameControl.cpp:1844–1850) — mechanical port, unverified (only trap-type active regions). */
 	tryToDisarm(source, tgt) {
-		console.warn("unverified, mechanically translated: GameControl.TryToDisarm");
 		if (tgt.Type !== 1 /* ST_PROXIMITY */) return;
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("RemoveTraps([-1])", tgt));
@@ -1243,7 +1239,6 @@ export class GameControl {
 
 	/** TryToPick (GameControl.cpp:1819–1841) — mechanical port, unverified (-1 = dynamic target ID). */
 	tryToPick(source, tgt) {
-		console.warn("unverified, mechanically translated: GameControl.TryToPick");
 		source.setModal?.(0 /* Modal::None */);
 		let cmdString;
 		switch (tgt.Type) {
