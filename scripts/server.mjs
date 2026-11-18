@@ -87,7 +87,7 @@ async function resolveCase(root, rel) {
 	return cur;
 }
 
-async function sendFile(res, abs, method) {
+async function sendFile(res, abs, method, range = null) {
 	let st;
 	try {
 		st = await stat(abs);
@@ -100,7 +100,25 @@ async function sendFile(res, abs, method) {
 		return;
 	}
 	const type = MIME[extname(abs).toLowerCase()] ?? "application/octet-stream";
+	const m = /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
+	if (m && method !== "HEAD") {
+		const start = Number(m[1]);
+		const end = Math.min(m[2] === "" ? st.size - 1 : Number(m[2]), st.size - 1);
+		if (start > end) {
+			res.writeHead(416, { "Content-Range": `bytes */${st.size}` }).end();
+			return;
+		}
+		res.writeHead(206, {
+			"Content-Type": type,
+			"Content-Length": end - start + 1,
+			"Content-Range": `bytes ${start}-${end}/${st.size}`,
+			"Accept-Ranges": "bytes",
+		});
+		createReadStream(abs, { start, end }).pipe(res);
+		return;
+	}
 	res.writeHead(200, {
+		"Accept-Ranges": "bytes",
 		"Content-Type": type,
 		"Content-Length": st.size,
 		"Cache-Control": "no-cache",
@@ -160,7 +178,7 @@ const server = http.createServer((req, res) => {
 				res.writeHead(404).end();
 				return;
 			}
-			await sendFile(res, abs, req.method);
+			await sendFile(res, abs, req.method, req.headers.range);
 			return;
 		}
 

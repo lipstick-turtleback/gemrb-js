@@ -48,6 +48,38 @@ export class HttpFilesystem {
 	 * @returns {Promise<import("@grb/engine").RandomAccessFile>}
 	 */
 	async open(relPosix) {
+		// Large files (BIFs, 100+ MB): ranged reads instead of holding the whole archive.
+		// Needs a server that answers `Range` (scripts/server.mjs does); falls through otherwise.
+		if (!this.fileCache.has(this.#key(relPosix))) {
+			try {
+				const head = await fetch(this.#url(relPosix), { method: "HEAD" });
+				const size = Number(head.headers.get("content-length"));
+				if (head.ok && head.headers.get("accept-ranges") === "bytes" && size > 4 * 1024 * 1024) {
+					const url = this.#url(relPosix);
+					return {
+						name: relPosix,
+						size,
+						async read(offset, length) {
+							if (offset < 0 || length < 0 || offset + length > size) {
+								throw new RangeError(
+									`read ${length}@${offset} exceeds ${relPosix} (${size} bytes)`,
+								);
+							}
+							if (length === 0) return new Uint8Array(0);
+							const res = await fetch(url, {
+								headers: { Range: `bytes=${offset}-${offset + length - 1}` },
+							});
+							if (res.status !== 206 && res.status !== 200) throw new Error(`HTTP ${res.status}`);
+							const buf = new Uint8Array(await res.arrayBuffer());
+							return res.status === 206 ? buf : buf.slice(offset, offset + length);
+						},
+						async close() {},
+					};
+				}
+			} catch {
+				// fall back to whole-file mode
+			}
+		}
 		const data = await this.#bytes(relPosix);
 		return {
 			name: relPosix,

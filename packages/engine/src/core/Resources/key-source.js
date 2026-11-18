@@ -58,6 +58,7 @@ export class KeySource {
 		}
 		const promise = (async () => {
 			const file = await this.bifResolver(entry.name);
+			let keepOpen = false;
 			if (!file) {
 				this.logger.once(
 					`bif-missing:${bifIndex}`,
@@ -70,7 +71,8 @@ export class KeySource {
 				return null;
 			}
 			try {
-				const archive = await openBifArchive(file, { compression: this.compression });
+				const archive = await openBifArchive(file, { compression: this.compression, lazy: true });
+				keepOpen = Boolean(archive.file);
 				this.logger.message(
 					"KEY",
 					"opened archive {} (index {}): {} file + {} tile entries",
@@ -95,12 +97,16 @@ export class KeySource {
 				);
 				return null;
 			} finally {
-				await file.close();
+				// lazy archives keep the handle for ranged entry reads (closed on LRU eviction)
+				if (!keepOpen) await file.close();
 			}
 		})();
 		this.openArchives.set(bifIndex, promise);
 		if (this.openArchives.size > this.maxOpenArchives) {
-			this.openArchives.delete(this.openArchives.keys().next().value);
+			const oldest = this.openArchives.keys().next().value;
+			const evicted = this.openArchives.get(oldest);
+			this.openArchives.delete(oldest);
+			evicted?.then((a) => a?.close()).catch(() => {});
 		}
 		return promise;
 	}
@@ -130,6 +136,15 @@ export class KeySource {
 		const archive = await this.#archive(bifIndex);
 		if (!archive) return null;
 		const bytes = await archive.getEntry(entry.locator, type);
+		if (!bytes && archive.closed) {
+			// LRU-evicted (handle closed) while this request was in flight: reopen once.
+			if (
+				this.openArchives.get(bifIndex) === undefined ||
+				(await this.openArchives.get(bifIndex)) === archive
+			)
+				this.openArchives.delete(bifIndex);
+			return this.getBytes(resRef, type);
+		}
 		if (!bytes) {
 			this.logger.once(
 				`bif-missing-entry:${resRef}:${type}`,

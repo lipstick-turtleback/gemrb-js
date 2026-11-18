@@ -955,3 +955,12 @@ lightmap tinting, `AreaAnimation` draw/update, and the GameData factory/palette 
 Host changes this round: FPS/TPS overlay + 60 fps frame cap; wall redraws culled to sprite footprints (a `clip()` per wall per
 frame dominated draw cost); parsed body BAMs and decoded cycle frames cached across stance/orientation/actors (previously one entry
 per actor, re-decoded on every turn); area-animation BlendBlack now `screen` (ONE_MINUS_DST) instead of `lighter`.
+
+## 2026-11-18 — Lazy BIF reads
+
+`openBifArchive(file, {lazy:true})` (used by `KeySource`) now reads only the 20-byte header + entry tables of an uncompressed
+`BIFFV1` archive and serves entries by ranged `file.read` — GemRB seeks per entry (BIFImporter.cpp GetStream) rather than holding
+the archive; before, up to 8 whole BIFs (100+ MB each in full BG2) sat in the heap. Handles close on LRU eviction (`BifArchive.close`;
+an in-flight read on an evicted archive reopens it once). Compressed BIFs still inflate whole (unavoidable without a disk cache).
+`HttpFilesystem` (dev `?game=`) does ranged `fetch` for files >4 MB and `scripts/server.mjs` answers `Range`. Also: host evicts the
+previous area view on swap and drops the baked floor's CPU RGBA after upload.

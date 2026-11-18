@@ -79,6 +79,24 @@ export class BifArchive {
 		this.#readTables(reader);
 		/** Underlying byte source for lazy slices: uncompressed readers wrap the whole file. */
 		this.reader = reader;
+		/**
+		 * Lazy mode (`openBifArchive(..., {lazy:true})`): `reader` holds only the header +
+		 * entry tables and entry bytes are read from this open file on demand — GemRB seeks
+		 * into the BIF per entry (BIFImporter.cpp GetStream) instead of holding the whole
+		 * archive (BG2 CHAAnim/CREAnim BIFs are 100+ MB each).
+		 * @type {import("../../core/Resources/contracts.js").RandomAccessFile|null}
+		 */
+		this.file = null;
+		/** True once a lazy archive's handle was released (entries unreadable; reopen it). */
+		this.closed = false;
+	}
+
+	/** Release the lazily-held file handle (no-op for in-memory archives). */
+	async close() {
+		const f = this.file;
+		this.file = null;
+		this.closed = Boolean(f);
+		await f?.close();
 	}
 
 	/** @private */
@@ -137,22 +155,26 @@ export class BifArchive {
 	 * the locator; tiles are matched by a masked 18-bit prefix.
 	 * @param {number} locator full resource locator from the KEY
 	 * @param {number} [type] SClassID (only IE_TIS_CLASS_ID changes lookup)
-	 * @returns {Uint8Array|null} raw entry bytes, null when missing
+	 * @returns {Uint8Array|null|Promise<Uint8Array>} raw entry bytes, null when missing
+	 *   (a Promise in lazy mode — callers `await` it either way)
 	 */
 	getEntry(locator, type = 0) {
 		const TIS = 0x03eb;
 		if (type === TIS) {
 			const tile = this.#findTile(locator);
-			if (tile)
-				return this.reader.data.subarray(
-					tile.dataOffset,
-					tile.dataOffset + tile.tilesCount * tile.tileSize,
-				);
-			return null;
+			if (!tile) return null;
+			return this.#slice(tile.dataOffset, tile.tilesCount * tile.tileSize);
 		}
 		const entry = this.fileIndex.get(locator & BIF_ENTRY_INDEX_MASK);
 		if (!entry) return null;
-		return this.reader.data.subarray(entry.dataOffset, entry.dataOffset + entry.fileSize);
+		return this.#slice(entry.dataOffset, entry.fileSize);
+	}
+
+	/** Zero-copy window (in-memory) or a ranged read of the open file (lazy mode → Promise). */
+	#slice(offset, length) {
+		if (this.closed) return null;
+		if (this.file) return this.file.read(offset, length);
+		return this.reader.data.subarray(offset, offset + length);
 	}
 
 	/** @private */
@@ -237,6 +259,24 @@ export async function openBifArchive(file, services = {}) {
 	const head = await file.read(0, 8);
 	const magic = new MemoryStream(file.name, head);
 	if (__checkSig(magic, 0, BIF_SIGNATURE)) {
+		if (services.lazy) {
+			// header (20 B) → entry table location/size → read only [0, tablesEnd)
+			const hdr = new MemoryStream(file.name, await file.read(0, 20));
+			hdr.seek(8, GEM_STREAM_START);
+			const files = hdr.readDword();
+			const tiles = hdr.readDword();
+			const tablesAt = hdr.readDword();
+			const end = Math.min(
+				file.size,
+				tablesAt + files * BIF_FILE_ENTRY_SIZE + tiles * BIF_TILE_ENTRY_SIZE,
+			);
+			const archive = new BifArchive(
+				new MemoryStream(file.name, await file.read(0, end)),
+				file.name,
+			);
+			archive.file = file;
+			return archive;
+		}
 		const all = await file.read(0, file.size);
 		return new BifArchive(new MemoryStream(file.name, all), file.name);
 	}

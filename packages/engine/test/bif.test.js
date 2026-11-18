@@ -90,3 +90,24 @@ test("compressed archive without compression service fails cleanly", async () =>
 function u32(v) {
 	return [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
 }
+
+test("BIFImporter: lazy mode reads only header+tables and serves entries by ranged read", async () => {
+	const payload = Uint8Array.from([9, 8, 7, 6]);
+	const bytes = buildBif({ files: [{ locator: 0x0000_0005, type: 0x3f2, data: payload }] });
+	let maxEnd = 0;
+	const file = memoryRandomAccess("chitin.bif", bytes);
+	const read = file.read.bind(file);
+	file.read = async (off, len) => {
+		maxEnd = Math.max(maxEnd, off + len);
+		return read(off, len);
+	};
+	const archive = await openBifArchive(file, { lazy: true });
+	assert.ok(archive.file, "keeps the handle open");
+	assert.deepEqual([...(await archive.getEntry(0x0000_0005))], [...payload]);
+	await archive.close();
+	assert.equal(archive.getEntry(0x0000_0005), null, "closed archive serves nothing");
+	assert.equal(archive.closed, true);
+	assert.ok(maxEnd <= bytes.length);
+	// the whole file was never requested as one read
+	assert.ok(archive.reader.size < bytes.length, "only header + tables are resident");
+});
