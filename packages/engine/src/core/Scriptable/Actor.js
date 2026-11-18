@@ -3271,7 +3271,6 @@ export class Actor extends Movable {
 
 	/** AddAnimation (Actor.cpp:2320–2337) — mechanical port, unverified (scripted animation overlay). */
 	addAnimation(resource, gradient, height, flags) {
-		console.warn("unverified, mechanically translated: Actor.AddAnimation");
 		const sca = this.services.gameData?.getScriptedAnimation?.(resource, false);
 		if (!sca) return;
 		sca.ZOffset = height;
@@ -6989,7 +6988,6 @@ export class Actor extends Movable {
 
 	/** SetAnimatedTalking (Actor.cpp:11736–11740) — mechanical port, unverified. */
 	setAnimatedTalking(length) {
-		console.warn("unverified, mechanically translated: Actor.SetAnimatedTalking");
 		this.Timers.remainingTalkSoundTime = Math.max(this.Timers.remainingTalkSoundTime ?? 0, length);
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
 	}
@@ -7595,7 +7593,6 @@ export class Actor extends Movable {
 
 	/** ShouldDrawReticle (Actor.cpp:8546–8552) — mechanical port, unverified. */
 	shouldDrawReticle() {
-		console.warn("unverified, mechanically translated: Actor.ShouldDrawReticle");
 		if (this.shouldDrawCircle()) {
 			return (
 				!(this.InternalFlags & IF.NORETICLE) &&
