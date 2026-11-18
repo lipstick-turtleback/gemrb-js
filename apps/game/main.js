@@ -1365,9 +1365,23 @@ async function boot(filesystem, label) {
 		const SPR_L = 110;
 		const SPR_U = 170;
 		const SPR_D = 50;
+		// GemRB STENCIL_ALPHA (Map.cpp:1366–1371): a selected/hovered actor behind a wall shows
+		// through it at 50%. Approximation of the dither: redraw those sprites half-transparent
+		// after the wall pass that covered them.
+		const seeThrough = [];
 		for (const e of entities) {
 			if (e.wall) {
 				const b = e.wall.BBox;
+				for (const st of seeThrough) {
+					if (
+						!st.covered &&
+						st.pos.x + 40 >= b.x &&
+						st.pos.x - 40 <= b.x + b.w &&
+						st.pos.y >= b.y &&
+						st.pos.y - 100 <= b.y + b.h
+					)
+						st.covered = true;
+				}
 				if (
 					spriteBoxes.some(
 						(p) =>
@@ -1385,6 +1399,13 @@ async function boot(filesystem, label) {
 				const frame = animFrame(sprite, now);
 				if (frame) {
 					drawActorFrame(ctx, frame, e.actor.Pos, sprite?.mirrored ?? false);
+					if (selected.includes(e.actor) || e.actor === hoveredActor)
+						seeThrough.push({
+							frame,
+							pos: e.actor.Pos,
+							mirrored: sprite?.mirrored ?? false,
+							covered: false,
+						});
 				} else {
 					ctx.fillStyle = "#ff5050";
 					ctx.beginPath();
@@ -1429,6 +1450,12 @@ async function boot(filesystem, label) {
 				}
 			}
 		}
+		for (const st of seeThrough) {
+			if (!st.covered) continue;
+			ctx.globalAlpha = 0.5;
+			drawActorFrame(ctx, st.frame, st.pos, st.mirrored);
+		}
+		ctx.globalAlpha = 1;
 		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).
 		renderVvcQueue(ctx, map.vvcCells);
 		// Day/night global tint (Game.cpp:2197–2239 GetGlobalTint/ApplyGlobalTint):
