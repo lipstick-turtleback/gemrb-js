@@ -943,7 +943,27 @@ async function boot(filesystem, label) {
 	const entrancePos = !isStartArea
 		? map.entrances?.[0]
 			? map.resolveEntrance(map.entrances[0].name, 0).pos
-			: { x: area.canvas.width / 2, y: area.canvas.height - 64 } // south edge (Map.cpp:317)
+			: (() => {
+					// No named entrance (AR0603; debug preview only — a real arrival names one):
+					// stand among the area's own creatures (they are placed on walkable ground),
+					// at the creature closest to their median; then travel region, then edge.
+					const pts = map.actors.filter((x) => x.Pos && !x.InParty).map((x) => x.Pos);
+					if (pts.length) {
+						const med = (k) => [...pts].map((q) => q[k]).sort((m, n) => m - n)[pts.length >> 1];
+						const mx = med("x");
+						const my = med("y");
+						const best = pts.reduce((r, q) =>
+							(q.x - mx) ** 2 + (q.y - my) ** 2 < (r.x - mx) ** 2 + (r.y - my) ** 2 ? q : r,
+						);
+						return { x: best.x, y: best.y };
+					}
+					const t = map.tileMap
+						.getInfoPoints()
+						.find((ip) => ip.Type === ScriptableType.ST_TRAVEL && ip.Pos);
+					return t
+						? { x: t.Pos.x, y: t.Pos.y }
+						: { x: area.canvas.width / 2, y: area.canvas.height - 64 };
+				})()
 		: null;
 	const startPos = isStartArea
 		? { x: startX || area.canvas.width / 2, y: startY || area.canvas.height / 2 }
@@ -1036,7 +1056,11 @@ async function boot(filesystem, label) {
 
 	if (debugMode) {
 		party.forEach((pc, i) => {
-			pc.setPos({ x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 }, true);
+			// Formation spread, then snap to the nearest walkable cell (Map::AdjustPosition,
+			// Map.cpp) so no member spawns inside a wall/impassable tile.
+			const at = { x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 };
+			map.adjustPositionNavmap(at, { w: 0, h: 0 });
+			pc.setPos(at, true);
 			map.addActor(pc, true);
 		});
 	}
@@ -1569,6 +1593,12 @@ async function boot(filesystem, label) {
 			};
 			const fw = Math.ceil(sw);
 			const fh = Math.ceil(sh);
+			// A zero-sized stage (hidden/collapsed pane, mid-resize) has nothing to fog; a 0-px canvas
+			// would make drawImage throw InvalidStateError.
+			if (fw <= 0 || fh <= 0) {
+				labels.render([]);
+				return;
+			}
 			const key = `${Math.floor(view.x)},${Math.floor(view.y)},${fw},${fh},${hashBitmap(map.visibleBitmap, hashBitmap(map.exploredBitmap, 2166136261))}`;
 			if (key !== fogKey) {
 				fogKey = key;
