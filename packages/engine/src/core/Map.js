@@ -795,7 +795,8 @@ export class AreaMap extends Scriptable {
 			// first-area equipping init; setSpeed re-derives the movement rate.
 			actor.setMap(this);
 			if (this.tileProps) actor.setSpeed(false);
-			this.services.markVisited?.(actor, this);
+			this.markVisited(actor); // Map.cpp:1751 (AREA_VISITED_VAR globals)
+			this.services.markVisited?.(actor, this); // host observer seam
 		}
 	}
 

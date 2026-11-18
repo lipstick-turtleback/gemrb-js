@@ -30,3 +30,14 @@ test("an unloaded area is restored with its state; AF_NOSAVE areas reload fresh"
 	assert.notEqual(fresh, c);
 	assert.equal(b.getScriptRef().toLowerCase(), "ar2000");
 });
+
+test("AddActor(init) marks the area visited for party members (Map.cpp:1731–1753)", async () => {
+	const { GFFlags } = await import("../src/core/globals.js");
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const game = new Game({ hasFeature: (f) => f === GFFlags.AREA_VISITED_VAR });
+	const map = new AreaMap("AR0500", null, { game, hasFeature: game.services.hasFeature });
+	const pc = new Actor();
+	pc.InParty = 1;
+	map.addActor(pc, true);
+	assert.equal(game.locals.get("AR0500_visited"), 1);
+});
