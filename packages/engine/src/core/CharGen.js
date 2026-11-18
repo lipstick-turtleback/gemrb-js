@@ -276,10 +276,15 @@ export const STAT_CON_HP_NORMAL = 0; // Interface.h:204
 export const STAT_CON_HP_WARRIOR = 1; // Interface.h:205
 
 const classNameOf = (actor, tables) => tables.id2ClassName[actor.getBase(IE.IE_CLASS)] ?? "";
-const raceNameOf = (actor, gameData) => {
-	const race = gameData.loadTable("race", true);
-	return race?.getRowName(actor.getBase(IE.IE_RACE) - 1) ?? "";
-};
+/** GetRaceRowName (GUICommon.py:249–261): the racetext row whose ID column equals the race stat. */
+export function raceRowName(gameData, raceId) {
+	const t = gameData.loadTable("racetext", true);
+	if (!t) return "";
+	for (let i = 0; i < t.getRowCount(); i++)
+		if (t.queryFieldSigned(i, 0) === raceId) return t.getRowName(i);
+	return "";
+}
+const raceNameOf = (actor, gameData) => raceRowName(gameData, actor.getBase(IE.IE_RACE));
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 

@@ -1228,3 +1228,38 @@ test("dual-classed level-up advances only the new class with the full XP and giv
 	assert.equal(pc.getBase(IE.IE_LEVEL), 5, "the inactive class is untouched");
 	assert.equal(pc.getBase(IE.IE_MAXHITPOINTS), hp0, "no HP while the old class is higher");
 });
+
+test("dual-classing moves the old class to the inactive level and starts the new class at level 1", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({
+		classId: 2,
+		level: 5,
+		name: "DUAL",
+		abilities: { str: 16, dex: 16, con: 16, int: 17, wis: 16, cha: 16 },
+	});
+	pc.setBase(IE.IE_RACE, 1); // human
+	pc.setBase(IE.IE_ALIGNMENT, 0x11); // true neutral
+	const check = eng.canDualClass(pc);
+	assert.equal(check.can, true, `eligible (${check.reason})`);
+	assert.ok(check.choices.includes("MAGE"));
+	assert.equal((await eng.dualClass(pc, "FIGHTER")).ok, false, "cannot dual to the same class");
+	const r = await eng.dualClass(pc, "MAGE");
+	assert.equal(r.ok, true);
+	assert.equal(pc.isDualClassed(), true);
+	assert.equal(r.classRow, "FIGHTER_MAGE");
+	assert.equal(pc.getBase(IE.IE_LEVEL), 5, "the old fighter level is kept (inactive)");
+	assert.equal(pc.getBase(IE.IE_LEVEL2), 1, "the new mage starts at 1");
+	assert.equal(pc.getBase(IE.IE_XP), 0);
+	assert.equal(pc.ToHit.base, 20);
+	assert.equal(eng.canDualClass(pc).can, false, "already dual-classed");
+});

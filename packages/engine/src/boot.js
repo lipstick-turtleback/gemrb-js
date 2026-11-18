@@ -41,6 +41,7 @@ import {
 } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { StrRefs } from "./core/DisplayMessage.js";
+import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
@@ -629,6 +630,13 @@ export const BOOT_TABLES = [
 	"randcolr",
 	"itemuse",
 	"mastarea",
+	"racetext", // GUICommon.GetRaceRowName (vendored GemRB table)
+	"dualclas", // GUICommon.CanDualClass
+	"abdcscrq",
+	"abdcdsrq",
+	"alignmnt",
+	"aligns",
+	"racedata",
 	"xplevel", // LUCommon.GetNextLevelExp
 	"repmodst", // barter reputation modifier (GUISTORE.py:208)
 	"months", // Calendar.cpp:14–30
@@ -2435,6 +2443,16 @@ export async function bootEngine({
 			});
 			pc.refreshEffects?.();
 			return result;
+		},
+		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
+		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
+		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
+		dualClass: async (pc, newClassName) => {
+			const entry = Object.values(classTables.class2kits).find((e) => e.className === newClassName);
+			if (entry?.clab) await prefetchClassAbilities(entry.clab, 1);
+			const r = dualClass(pc, gameData, classTables, newClassName);
+			if (r.ok) pc.refreshEffects?.();
+			return r;
 		},
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */

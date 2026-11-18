@@ -22,7 +22,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = process.argv[2] ?? "_blobs_/gemrb-master/gemrb/unhardcoded";
-const OUT = "packages/core/src/data/unhardcoded";
+const OUT = "packages/engine/src/data/unhardcoded";
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
 // Optional third element = allowlist of files to vendor from that dir.
 // The classic-BG2 dir is mounted by GemRB when GameType is "bg2"
@@ -35,7 +35,7 @@ const DIRS = [
 	[
 		"bg2",
 		"UNHARDCODED_BG2",
-		["itemtype.2da", "wildmag.2da", "modal.2da", "moverate.2da", "clastext.2da"],
+		["itemtype.2da", "wildmag.2da", "modal.2da", "moverate.2da", "clastext.2da", "racetext.2da"],
 	],
 	["shared", "UNHARDCODED_SHARED"],
 ];

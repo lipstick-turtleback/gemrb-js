@@ -937,3 +937,11 @@ MC_WAS bit to the old class, the other is the new one (its level stat is IE_LEVE
 checks only the new class against the full XP (CanLevelUp's dual branch); `levelUpActor` advances it, applies its saves /
 THAC0 / lore / CLAB / slots, and rolls HP only once its level exceeds the inactive class (SetupHP's "reactivated" rule).
 Not ported: the act of dual-classing (GUIREC dualclass window) and TNO per-class XP.
+
+## 2026-11-18 — Dual-classing action; racetext fix
+
+`core/DualClass.js` ports `CanDualClass` (race CANDUAL, alignment via aligns/alignmnt, ability minimums, level) and the numeric
+core of `DCMainDonePress` (old CLAB removed, MC_WAS bit, combined class row, levels moved into the dual layout, XP 0, THAC0/saves
+to the new class's level 1, new CLAB). Pick screens (proficiencies/spells/skills) and kits are not ported. `eng.canDualClass` /
+`eng.dualClass`. **Bug fixed:** chargen looked up the race row in a non-existent `race.2da`, so racial save bonuses (gnome,
+dwarf, halfling) never applied; GemRB uses `racetext.2da` (now vendored from the pinned checkout) via `raceRowName`.
