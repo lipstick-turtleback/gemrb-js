@@ -1076,8 +1076,10 @@ export function transformItemCore(actor, action, onlyone) {
 	}
 }
 
-/** JoinParty (Actions.cpp:3097–3141) — unverified, mechanically translated: */
-function joinPartyCore(sender, action, runtime) {
+/** JoinParty (Actions.cpp:3097–3141) — verified: same-area guard, been-in-party flag,
+ * EA_PC, DPLAYER scripts, pdialog join file (ToB variant), JP_JOIN/JP_OVERRIDE.
+ * Pinned by join-party.test.js. */
+export function joinPartyCore(sender, action, runtime) {
 	const act = asActor(sender);
 	if (!act) return;
 	const game = runtime.matching.game;
