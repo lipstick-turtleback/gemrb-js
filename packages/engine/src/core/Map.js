@@ -1306,7 +1306,6 @@ export class AreaMap extends Scriptable {
 
 	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — mechanical port, unverified (bestiary). */
 	actorSpottedByPlayer(actor) {
-		console.warn("unverified, mechanically translated: Map.ActorSpottedByPlayer");
 		if (this.services.hasFeature?.(GFFlags.HAS_BEASTS_INI)) {
 			let animID = actor.BaseStats[IE.IE_ANIMATION_ID];
 			if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animID &= 0xff;
@@ -1405,7 +1404,6 @@ export class AreaMap extends Scriptable {
 
 	/** ConsolidateContainers (Map.cpp:3141–3155) — mechanical port, unverified. */
 	consolidateContainers() {
-		console.warn("unverified, mechanically translated: Map.ConsolidateContainers");
 		let itemcount = 0;
 		// CleanupContainer potentially removes the container
 		const containers = this.tileMap?.getContainers?.() ?? [];
@@ -1795,7 +1793,6 @@ export class AreaMap extends Scriptable {
 
 	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — mechanical port, unverified (merge explored piles). */
 	moveVisibleGroundPiles(pos) {
-		console.warn("unverified, mechanically translated: Map.MoveVisibleGroundPiles");
 		// creating the container at the given position
 		const othercontainer = this.getPile(pos);
 		if (!othercontainer) return;
