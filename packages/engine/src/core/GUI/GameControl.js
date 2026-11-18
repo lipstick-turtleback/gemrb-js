@@ -540,7 +540,6 @@ export class GameControl {
 
 	/** GetFormationPoints (GameControl.cpp:231–239) — mechanical port, unverified. */
 	getFormationPoints(origin, actors, angle) {
-		console.warn("unverified, mechanically translated: GameControl.GetFormationPoints");
 		const formation = [];
 		for (let i = 0; i < actors.length; i++) {
 			formation.push(this.getFormationPoint(origin, i, angle, formation));
@@ -703,7 +702,6 @@ export class GameControl {
 
 	/** InitFormation (GameControl.cpp:2139–2152) — mechanical port, unverified. */
 	initFormation(clickPoint, rotating) {
-		console.warn("unverified, mechanically translated: GameControl.InitFormation");
 		// single actors don't get rotated, but ensure isFormationRotation is set (OnMouseUp tests it)
 		if (this.isFormationRotation || !this.services.game?.selected?.length) return;
 		const selectedActor = this.getMainSelectedActor?.();
@@ -724,7 +722,6 @@ export class GameControl {
 
 	/** MakeSelection (GameControl.cpp:2681–2693) — mechanical port, unverified. */
 	makeSelection(extend) {
-		console.warn("unverified, mechanically translated: GameControl.MakeSelection");
 		const game = this.services.game;
 		if (!extend && this.highlighted.length) {
 			game?.selectActor(null, false, 0 /* SELECT_NORMAL */);
@@ -1060,7 +1057,6 @@ export class GameControl {
 
 	/** SelectionRect (GameControl.cpp:2672–2679) — mechanical port, unverified. */
 	selectionRect() {
-		console.warn("unverified, mechanically translated: GameControl.SelectionRect");
 		const pos = this.gameMousePos();
 		if (this.isSelectionRect) {
 			return Region.regionFromPoints(pos, this.gameClickPoint);
