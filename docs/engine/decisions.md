@@ -724,3 +724,17 @@ offsets) and delegates to it; `runtime.gameControl = gameControl`. ScreenFlags l
 (the initial CenterOnActor bit matches GameControl.h); the formation table is
 `Formations::GetFormation` over `formatio.2da` (GameControl.cpp:50–73, clamped to the last row).
 Pinned in boot.test.js (real disc). Gate 2460/0.
+
+## 2026-11-18 — Interface seams missing from the script runtime / actor services
+
+Found by diffing every `runtime.<name>` the action/trigger tables read against what boot
+assigns. Were unset (so the dependent actions were silent no-ops): `roll`, `applySpell`,
+`applyEffect`, `applySpellPoint`, `worldmap`, `calendar`. Also `actorServices.applySpell` was
+never installed, so Actor-side `services.applySpell?.()` calls (CLAB abilities, feat/modal
+spells, OHS modes) did nothing. Now wired: `worldmap` = `core->GetWorldMap()` (current area's
+map in the campaign WMP; Reveal/HideAreaOnMap, Add/RemoveWorldmapAreaFlag, SetEncounterProbability,
+ForceRandomEncounter), `calendar` over `months.2da` (GetCalendarDay triggers),
+`applySpellPoint` (Interface.cpp:3662–3674), and ApplySpell now goes through the full
+ApplyEffectQueue immunity/bounce path (Interface.cpp:3691–3719). Still host seams (unwired,
+need UI): setEventFlag, store open/close, playMovie, autopause/setPause, displayConstantString*,
+updateWorldMap, openTravelWindow, ambientManager.

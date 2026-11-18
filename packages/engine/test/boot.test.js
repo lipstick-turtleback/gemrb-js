@@ -789,3 +789,35 @@ test("script runtime drives the ported GameControl (LockScroll, MoveViewPoint, F
 	gc.setCutSceneMode(false);
 	assert.equal(gc.getScreenFlags() & 0b100, 0);
 });
+
+test("script runtime exposes the Interface seams (worldmap, calendar, roll, applySpell)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	const rt = eng.scriptRuntime;
+	assert.equal(typeof rt.roll, "function");
+	assert.equal(typeof rt.applySpell, "function");
+	assert.equal(typeof rt.applyEffect, "function", "actorServices.applyEffect reaches the runtime");
+	assert.equal(typeof rt.applySpellPoint, "function");
+	assert.ok(rt.calendar.daysInYear > 0, "months.2da loads into the calendar");
+	eng.game.currentArea = "AR0602";
+	const wm = rt.worldmap;
+	assert.ok(wm, "core->GetWorldMap() resolves once the campaign WMP is loaded");
+	const pc = eng.createPartyMember({ classId: 2, level: 1, name: "FIGHTER" });
+	assert.equal(
+		typeof pc.services.applySpell,
+		"function",
+		"Actor services apply spells (CLAB/feat/modal)",
+	);
+	const roll = rt.roll(2, 6, 1);
+	assert.ok(roll >= 3 && roll <= 13);
+});

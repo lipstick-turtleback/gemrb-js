@@ -11,6 +11,7 @@
 
 import { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
+import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
 	finishChargen,
@@ -611,6 +612,7 @@ export const BOOT_TABLES = [
 	"randcolr",
 	"itemuse",
 	"mastarea",
+	"months", // Calendar.cpp:14–30
 	"formatio", // GameControl.cpp:50–73 formation offsets
 	"npclevel", // Game.cpp:99–115 NPC starting levels (CheckForReplacementActor)
 	"startare",
@@ -1016,8 +1018,8 @@ export async function bootEngine({
 			if (!spell?.getEffectBlock) return;
 			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
 			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, fxServices);
-			block.setOwner(owner);
-			block.addAllEffects(target, target.Pos);
+			// ApplyEffectQueue(&block, actor, caster, actor->Pos): immunity/bounce gauntlet
+			applyEffectQueueCore(block, target, owner, target.Pos);
 		},
 		applyEffectQueue: (queue, target, owner) =>
 			applyEffectQueueCore(queue, target, owner, target.Pos),
@@ -1288,6 +1290,9 @@ export async function bootEngine({
 	);
 	actorServices.gameData = gameData;
 	fxServices.gameData = gameData;
+	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
+	// abilities, feat/modal spells, opcode 146 …); it was never installed here.
+	actorServices.applySpell = projectileServices.applySpell;
 	// Load the HCStrings → TLK strref map now that gameData exists (strings.2da).
 	strRefs.loadTable("strings", (name) => gameData.loadTable(name, true));
 	// Prefetch the resolved HCStrings strrefs so the sync getString seam resolves the
@@ -1679,6 +1684,41 @@ export async function bootEngine({
 		// runtime.gameControl backs the Lock/UnlockScroll, MoveViewPoint centering,
 		// Formation, ZoomLock, PauseGame… actions (they no-op without it).
 		script.runtime.gameControl = gameControl;
+		// Interface seams the action/trigger tables read off the runtime (all were
+		// unset, so ApplySpell*, ReallyForce-style effects, worldmap flag actions
+		// and GetCalendarDay were silent no-ops).
+		script.runtime.roll = roll; // core->Roll
+		script.runtime.applySpell = actorServices.applySpell; // Interface.cpp:3648–3660
+		script.runtime.applyEffect = actorServices.applyEffect; // Interface.cpp:3679
+		// Interface::ApplySpellPoint (Interface.cpp:3662–3674)
+		script.runtime.applySpellPoint = (ref, area, pos, caster, level) => {
+			const spell = gameData.getSpell(ref, true);
+			if (!spell || !area) return;
+			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
+			const pro = spell.getProjectile(caster, header, level, pos, caster.services);
+			if (!pro) return;
+			pro.setCaster(caster.getGlobalID(), level);
+			area.addProjectile(pro, caster.Pos, pos);
+		};
+		// core->GetWorldMap() (Interface.cpp:1292–1296): the map holding the current area
+		Object.defineProperty(script.runtime, "worldmap", {
+			configurable: true,
+			get: () => {
+				if (!worldMapArray || !game.currentArea) return null;
+				return worldMapArray.getWorldMap(worldMapArray.findAndSetCurrentMap(game.currentArea));
+			},
+		});
+		// Interface::calendar (Interface.cpp:2511, Calendar.cpp:14–30), over months.2da
+		const months = gameData.loadTable("months", true);
+		script.runtime.calendar = new Calendar({
+			loadTable: () =>
+				months
+					? Array.from({ length: months.getRowCount() }, (_, i) => ({
+							days: months.queryFieldSigned(i, 0),
+							name: months.queryFieldAsStrRef?.(i, 1) ?? 0,
+						}))
+					: null,
+		});
 		game.services.scriptRuntime = script.runtime;
 		// Game.cpp:69–72 installs Interface::GlobalScript (default BALDUR,
 		// Interface.h:370). Runtime construction needs the Game first, so this
