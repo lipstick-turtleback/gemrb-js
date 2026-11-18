@@ -746,3 +746,15 @@ renders correctly with no page errors: party selection circles + HP bars, wall o
 over the cage geometry, ground loot pile, and the item action bar. Combat/spell/dialog
 paths exercised in prior probes; the integrated loop (boot → render → input → tick) is
 stable. Gate 2310/2310.
+
+## 2026-11-18 — milestone: zero unverified mechanical-port warnings
+
+Across rounds 30–97 every `unverified, mechanically translated` warning in
+packages/engine/src was checked against the GemRB C++ oracle and cleared (behavior
+verified + unit-pinned, or confirmed a thin host-service delegation). CharAnimations,
+FogRenderer, Projectile, Video, Actor, Game, GameControl and Map are fully verified;
+the last eight (PurgeArea/SetTileMapProps/DrawOutline/Container.Draw/CreateAnimations/
+Inventory.dump/Game.DrawWeather/EffectQueue.dump) cleared this round. The portable core
+now carries no unverified mechanical-port warnings; ~2389 unit tests pin the laws.
+Remaining work is host-side GUI/raster polish and the deferred full game-UI milestone,
+not unverified engine behavior. Gate 2389/2389.

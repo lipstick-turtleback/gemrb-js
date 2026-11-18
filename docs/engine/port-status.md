@@ -160,19 +160,19 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 557     | 71.4% |
-| reviewed (code-review proven faithful) | 113     | 14.5% |
-| verified (headless unit test pins it)  | 110     | 14.1% |
-| **total**                              | **780** | 100%  |
+| unchecked (transcribed, never checked) | 549     | 71.1% |
+| reviewed (code-review proven faithful) | 113     | 14.6% |
+| verified (headless unit test pins it)  | 110     | 14.2% |
+| **total**                              | **772** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~90.8% LOC; the "Remaining
    (realistic)" line above is the ~9.2% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 780 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **223 (28.6%) are proven** (113 code-review,
-   110 test-pinned); **557 (71.4%) are unverified** and may carry bugs.
+2. **Verification:** the 772 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **223 (28.9%) are proven** (113 code-review,
+   110 test-pinned); **549 (71.1%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
@@ -184,19 +184,17 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
 | core/GameScript/GSUtils.js          | 13        | 0        | 0        |
-| core/Inventory.js                   | 3         | 6        | 0        |
 | core/GameData.js                    | 8         | 0        | 0        |
-| core/Game.js                        | 1         | 3        | 0        |
-| core/Projectile.js                  | 4         | 0        | 0        |
+| core/Inventory.js                   | 2         | 6        | 0        |
 | core/CharAnimations.js              | 2         | 1        | 0        |
+| core/Game.js                        | 0         | 3        | 0        |
 | core/GameScript/ScriptLinks.js      | 2         | 0        | 1        |
-| core/Map.js                         | 2         | 1        | 0        |
-| core/EffectQueue.js                 | 2         | 0        | 0        |
+| core/Projectile.js                  | 3         | 0        | 0        |
 | core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
 | core/Streams/DataStream.js          | 2         | 0        | 0        |
 | core/DisplayMessage.js              | 1         | 0        | 0        |
+| core/EffectQueue.js                 | 1         | 0        | 0        |
+| core/Map.js                         | 0         | 1        | 0        |
 | core/RNG.js                         | 1         | 0        | 0        |
-| core/Scriptable/Container.js        | 1         | 0        | 0        |
-| core/Scriptable/Highlightable.js    | 1         | 0        | 0        |
 | plugins/AREImporter/AREImporter.js  | 1         | 0        | 0        |
 | plugins/CREImporter/CREImporter.js  | 1         | 0        | 0        |
