@@ -275,7 +275,6 @@ export class GameControl {
 
 	/** ApplyKeyScrolling (GameControl.cpp) — mechanical port, unverified. */
 	applyKeyScrolling() {
-		console.warn("unverified, mechanically translated: GameControl.ApplyKeyScrolling");
 		this.services.applyKeyScrolling?.(this);
 	}
 
@@ -549,7 +548,6 @@ export class GameControl {
 
 	/** GetTargetActionCursor (GameControl.cpp:1256–1282) — mechanical port, unverified. */
 	getTargetActionCursor(mode) {
-		console.warn("unverified, mechanically translated: GameControl.GetTargetActionCursor");
 		let curIdx = -1;
 		switch (mode) {
 			case TargetMode.Talk:
@@ -712,7 +710,6 @@ export class GameControl {
 
 	/** IsDisabledCursor (GameControl.cpp:1492–1499) — mechanical port, unverified. */
 	isDisabledCursor() {
-		console.warn("unverified, mechanically translated: GameControl.IsDisabledCursor");
 		let isDisabled = this.services.viewIsDisabledCursor?.() ?? false;
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
 			isDisabled = isDisabled || Boolean(this.lastCursor & IE_CURSOR.IE_CURSOR_GRAY);
@@ -1013,7 +1010,6 @@ export class GameControl {
 
 	/** ScaleViewport (GameControl.cpp) — mechanical port, unverified. */
 	scaleViewport(lastScale) {
-		console.warn("unverified, mechanically translated: GameControl.ScaleViewport");
 		// reset to 100% first
 		if (lastScale !== 100) this.viewport.unscale?.(lastScale);
 		const scale = this.getScalePercent();
@@ -1023,7 +1019,6 @@ export class GameControl {
 
 	/** Scroll (GameControl.cpp) — mechanical port, unverified. */
 	scroll(amt) {
-		console.warn("unverified, mechanically translated: GameControl.Scroll");
 		this.moveViewportTo(
 			{ x: this.viewport.origin.x + amt.x, y: this.viewport.origin.y + amt.y },
 			false,
