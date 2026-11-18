@@ -70,7 +70,7 @@ read `map.wallPolygons()` from the engine copy.
 | 8 | debug overlays | HUD dots | OK |
 | 9 | fog (BLENDED) | cached offscreen layer | Deviation (perf), same output |
 | 10 | overhead text after fog | DOM labels | OK |
-| — | timestop `GREY`, dream `SEPIA` over terrain+sprites | none | Gap |
+| — | timestop `GREY`, dream `SEPIA` over terrain+sprites | **done 2026-11-18**: one canvas `grayscale/sepia` filter pass while active (caster/immune exemption not modelled) | Fixed (approx) |
 
 ## D. Party start / arrival (see decisions 2026-11-18)
 

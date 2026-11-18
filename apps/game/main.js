@@ -1659,6 +1659,17 @@ async function boot(filesystem, label) {
 			ctx.fillRect(view.x, view.y, sw, sh);
 			ctx.restore();
 		}
+		// Timestop greys the whole lit scene (BlitFlags::GREY, Map.cpp:959–966,1058); dream areas
+		// (AF_DREAM) sepia it. GemRB exempts the caster/immune actors from GREY — not modelled:
+		// the filter is one full-canvas pass, drawn only while the effect is active.
+		const dreamArea = (map.AreaFlags & 8) /* AF_DREAM, Map.h:60 */ !== 0;
+		if (eng.game.isTimestopActive() || dreamArea) {
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.filter = eng.game.isTimestopActive() ? "grayscale(1)" : "sepia(1)";
+			ctx.drawImage(canvas, 0, 0);
+			ctx.restore();
+		}
 		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
 		// draws after it. Skipped when the masks are absent (e.g. library mode).
 		if (map.exploredBitmap && map.visibleBitmap && !params.get("nofog")) {
