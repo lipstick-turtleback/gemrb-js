@@ -193,11 +193,55 @@ export class FogRenderer {
 	/** FillFog (FogRenderer.cpp:389–393) — host raster. */
 	fillFog(_p, _numRowItems, _flags) {}
 
-	/** DrawVisibleCell (FogRenderer.cpp:152–184) — host raster. */
-	drawVisibleCell(_p, _mask) {}
+	/** DrawVisibleCell (FogRenderer.cpp:152–184) — edge/corner fog direction from the
+	 * visible mask; BAM/geometry border + smoothing, else half-black fill. */
+	drawVisibleCell(p, visibleMask) {
+		const isVisible = (x, y) => this.isUncovered({ x, y }, visibleMask);
+		const sp = this.convertFogPointToScreen(p.x, p.y);
+		const D = FogDirection;
+		let dirs = isVisible(p.x, p.y - 1) ? D.O : D.N;
+		if (!isVisible(p.x - 1, p.y)) dirs |= D.W;
+		if (!isVisible(p.x, p.y + 1)) dirs |= D.S;
+		if (!isVisible(p.x + 1, p.y)) dirs |= D.E;
+		if (dirs !== D.O && !this.drawFogCellByDirection(sp, dirs, TRANSPARENT_FOG)) {
+			this.fillFog(sp, 1, TRANSPARENT_FOG);
+		}
+		if (this.videoCanRenderGeometry) {
+			let smoothDirs = D.O;
+			if (!isVisible(p.x - 1, p.y - 1)) smoothDirs |= D.NW;
+			if (!isVisible(p.x + 1, p.y - 1)) smoothDirs |= D.NE;
+			if (smoothDirs !== D.O) this.drawFogSmoothing(sp, smoothDirs, TRANSPARENT_FOG, dirs);
+			smoothDirs = D.O;
+			if (!isVisible(p.x - 1, p.y + 1)) smoothDirs |= D.SW;
+			if (!isVisible(p.x + 1, p.y + 1)) smoothDirs |= D.SE;
+			if (smoothDirs !== D.O) this.drawFogSmoothing(sp, smoothDirs, TRANSPARENT_FOG, dirs);
+		}
+	}
 
-	/** DrawExploredCell (FogRenderer.cpp:118–150) — host raster. */
-	drawExploredCell(_p, _mask) {}
+	/** DrawExploredCell (FogRenderer.cpp:118–150) — edge/corner shroud direction from
+	 * the explored mask; blended BAM/geometry border + smoothing, else opaque fill. */
+	drawExploredCell(p, exploredMask) {
+		const isExplored = (x, y) => this.isUncovered({ x, y }, exploredMask);
+		const sp = this.convertFogPointToScreen(p.x, p.y);
+		const D = FogDirection;
+		let dirs = isExplored(p.x, p.y - 1) ? D.O : D.N;
+		if (!isExplored(p.x - 1, p.y)) dirs |= D.W;
+		if (!isExplored(p.x, p.y + 1)) dirs |= D.S;
+		if (!isExplored(p.x + 1, p.y)) dirs |= D.E;
+		if (dirs !== D.O && !this.drawFogCellByDirection(sp, dirs, BlitFlags.BLENDED)) {
+			this.fillFog(sp, 1, OPAQUE_FOG);
+		}
+		if (this.videoCanRenderGeometry) {
+			dirs = D.O;
+			if (!isExplored(p.x - 1, p.y - 1)) dirs |= D.NW;
+			if (!isExplored(p.x + 1, p.y - 1)) dirs |= D.NE;
+			if (dirs !== D.O) this.drawFogSmoothing(sp, dirs, OPAQUE_FOG, D.O);
+			dirs = D.O;
+			if (!isExplored(p.x - 1, p.y + 1)) dirs |= D.SW;
+			if (!isExplored(p.x + 1, p.y + 1)) dirs |= D.SE;
+			if (dirs !== D.O) this.drawFogSmoothing(sp, dirs, OPAQUE_FOG, D.O);
+		}
+	}
 
 	/** DrawVPBorders (FogRenderer.cpp:343–387) — host raster. */
 	drawVPBorders() {}
