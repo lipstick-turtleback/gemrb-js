@@ -1464,13 +1464,43 @@ fieldset {
 }
 
 /* BAM spell/item icons are 1-bit-alpha art authored for BG2's sand/parchment UI: their edge
-   pixels carry the parchment tone, so on the dark theme they read as a ragged fringe. Seat every
-   icon on a sand tile (the original UI colour) instead of recolouring the art. */
+   pixels carry the parchment tone, so on the dark theme they read as a ragged fringe. Every
+   icon button therefore uses ONE sand background for the whole button (not a tile behind the
+   image), and the item/spell lists use the same colour so the art always sits on its native tone. */
+#gameui {
+	--ui-icon-bg: #b39b6b;
+	--ui-icon-bg-hover: #c4ac7a;
+	--ui-icon-ink: #231a0b;
+}
+#gameui .slot,
+#gameui .ab,
+#gameui .ab.spell,
+#gameui .mslot.ready,
+#gameui .mslot.pending,
+#gameui .spell {
+	background: var(--ui-icon-bg);
+	color: var(--ui-icon-ink);
+}
+#gameui .slot.full {
+	background: var(--ui-icon-bg);
+}
+#gameui .slot:hover,
+#gameui .ab:hover:not(:disabled),
+#gameui .spell.ready:hover {
+	background: var(--ui-icon-bg-hover);
+}
+/* empty slots stay recessed so filled ones read clearly */
+#gameui .ab.empty,
+#gameui .mslot.empty {
+	background: transparent;
+}
+#gameui .slot b,
+#gameui .ab b {
+	color: #fff;
+}
 #gameui .spell img,
 #gameui .mslot img,
 #gameui .ab img,
 #gameui .slot img {
-	background: #b39b6b;
-	border-radius: 3px;
 	image-rendering: pixelated;
 }

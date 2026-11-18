@@ -1010,3 +1010,12 @@ found by the real-data suite and fixed:** lazy BIF reads kept `FileHandle`s open
 lightmap and `…N` TIS for 6-char tilesets (WEDImporter.cpp:80–91), keeping the day SR/HT. Missing night files fall back to day instead of failing
 (GemRB's ChangeMap would error and keep the day map). The host passes `!game.isDay()` when entering an area; no live swap at dusk yet. The BG2 demo disc
 contains no night variants, so tests pin only the selection logic.
+
+## 2026-11-18 — Actor translucency/visibility gates; animations over static art; sand icon buttons
+
+- `Actor::Draw` gates are now honoured by the host (Actor.cpp:8670–8708): not `IF_VISIBLE` or `IE_AVATARREMOVAL` ⇒ not drawn (also no label/hover);
+  alpha = `255 − IE_TRANSLUCENT`; invisible enemies fully hidden; `STATE_BLUR` ⇒ 160. AR0602's opening-cutscene helper `m05pcspy` (invisible, translucent
+  184) was drawn opaque with a name label.
+- **Product deviation (owner):** area animations always draw over static art — the host's wall pass repaints overlapping animations for every wall, so
+  the `WF_COVERANIMS` exception of GemRB's stencil is not honoured.
+- Icon buttons (`.slot/.ab/.mslot/.spell`) use one sand background for the whole button; empty slots stay recessed.

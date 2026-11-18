@@ -1407,6 +1407,18 @@ async function boot(filesystem, label) {
 		}
 		return { ...frame, image: cv };
 	};
+	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
+	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
+	// the BLUR state forcing 160. Returns 0..1 (0 = skip). Cutscene helpers like AR0602's
+	// "m05pcspy" (invisible, translucent 184) are meant to be near-invisible.
+	const actorAlpha = (a) => {
+		if (!(a.InternalFlags & IF.VISIBLE) || a.getStat(IE.IE_AVATARREMOVAL)) return 0;
+		let trans = Math.min(a.getStat(IE.IE_TRANSLUCENT), 255);
+		const st = a.getStat(IE.IE_STATE_ID);
+		if (a.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF && st & IE.STATE_INVISIBLE) trans = 255;
+		else if (st & IE.STATE_BLUR) trans = 160;
+		return (255 - trans) / 255;
+	};
 	const drawWorld = () => {
 		// GemRB advances visuals before drawing, including offscreen actors (Map.cpp:1050–1051).
 		for (const actor of map.actors) {
@@ -1507,8 +1519,10 @@ async function boot(filesystem, label) {
 		// after the wall pass that covered them.
 		const seeThrough = [];
 		// Area animations are STENCIL_GREEN in GemRB (Map.cpp:1394–1420): only WF_COVERANIMS (8)
-		// walls cover them. Our wall pass re-blits the floor over everything drawn earlier, so a
-		// wall WITHOUT that flag repaints the overlapping animations back on top inside its clip.
+		// walls cover them. Our wall pass re-blits the floor over everything drawn earlier, so
+		// walls repaint the overlapping animations back on top inside their clip. Product call
+		// (owner, 2026-11-18): animated map parts always draw OVER the static art, so the
+		// WF_COVERANIMS exception is deliberately NOT honoured.
 		const drawnAnims = [];
 		const paintAnim = (frame, pos) => {
 			ctx.globalAlpha = frame.alpha ?? 1;
@@ -1547,7 +1561,7 @@ async function boot(filesystem, label) {
 					drawWall(
 						ctx,
 						e.wall,
-						e.wall.wallFlag & 8 || !drawnAnims.length
+						!drawnAnims.length
 							? null
 							: (wb) => {
 									for (const a of drawnAnims)
@@ -1576,6 +1590,8 @@ async function boot(filesystem, label) {
 					!(e.actor.InternalFlags & IF.REALLYDIED)
 				)
 					continue;
+				const alpha = actorAlpha(e.actor);
+				if (alpha <= 0) continue;
 				// Selection circle sits UNDER the sprite (Actor::Draw, Actor.cpp:8726–8742),
 				// inside the actor's depth slot.
 				if (selected.includes(e.actor)) {
@@ -1598,7 +1614,9 @@ async function boot(filesystem, label) {
 							? outlineColor(e.actor)
 							: null;
 					const o = outline ? outlinedFrame(lit, outline) : null;
+					if (alpha < 1) ctx.globalAlpha = alpha;
 					drawActorFrame(ctx, o ?? lit, e.actor.Pos, sprite?.mirrored ?? false);
+					ctx.globalAlpha = 1;
 					if (selected.includes(e.actor) || e.actor === hoveredActor)
 						seeThrough.push({
 							frame: lit,
@@ -1740,7 +1758,7 @@ async function boot(filesystem, label) {
 		const worldLabels = [];
 		if (!guiActiveKey) {
 			for (const { actor } of entities) {
-				if (!actor) continue;
+				if (!actor || actorAlpha(actor) <= 0) continue;
 				const { Pos } = actor;
 				if (!actor.InParty && map.visibleBitmap && !params.get("nofog") && !map.isVisible(Pos))
 					continue;
@@ -1908,7 +1926,8 @@ async function boot(filesystem, label) {
 		const obj = objectAt(x, y);
 		hoveredObj = obj;
 		const a = obj ? null : actorAt(x, y);
-		hoveredActor = a && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) ? a : null;
+		hoveredActor =
+			a && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) && actorAlpha(a) > 0 ? a : null;
 		let cursor = "default";
 		if (pendingSpell || pendingItem) {
 			cursor = "crosshair"; // targeting mode
