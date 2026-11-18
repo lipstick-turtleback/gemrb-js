@@ -25,6 +25,7 @@ import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { MAX_LEVEL } from "./Scriptable/Actor.js";
+import { IE_ANI } from "./Scriptable/Movable.js";
 import {
 	IF,
 	MAX_TRAVELING_DISTANCE,
@@ -161,6 +162,19 @@ export class Game extends Scriptable {
 		const table = services.loadTable?.("mastarea");
 		for (let i = (table?.getRowCount() ?? 0) - 1; i >= 0; i--)
 			this.setMasterArea(table.getRowName(i));
+
+		// Game.cpp:99–115 — loading npc starting levels. Rows keep the row name at
+		// index 0 followed by the table cells. (The ToB "npclvl25" swap keys off
+		// Expansion, which is still 0 while the Game is constructed, as upstream.)
+		const levels = services.loadTable?.("npclevel");
+		if (levels) {
+			const cols = levels.getColumnCount();
+			for (let i = 0; i < levels.getRowCount(); i++) {
+				const row = [levels.getRowName(i)];
+				for (let j = 0; j < cols; j++) row.push(levels.queryField(i, j));
+				this.npclevels.push(row);
+			}
+		}
 	}
 
 	/** FindPlayer / InStore / InParty (Game.cpp:161–169,239–258). */
@@ -343,12 +357,24 @@ export class Game extends Scriptable {
 	}
 
 	/** Roster placement (Game.cpp:828–844,882–889). NPC level replacement remains separate. */
-	placePersistents(map, name) {
+	placePersistents(map, name, loading = false) {
 		const key = resref(name);
-		for (const roster of [this.pcs, this.npcs]) {
-			for (const actor of roster) {
-				if (!actor.getCurrentArea() && resref(actor.AreaName) === key) map.addActor(actor, true);
+		for (const actor of this.pcs) {
+			if (!actor.getCurrentArea() && resref(actor.AreaName) === key) map.addActor(actor, true);
+		}
+		// Game.cpp:828–844: count the replaced actors so they are not rechecked; a
+		// replacement is appended, so only the original tail is walked. Replacement
+		// only happens when the area is freshly loaded (LoadMap), not on re-entry.
+		let last = this.npcs.length - 1;
+		for (let i = 0; i < this.npcs.length; i++) {
+			const actor = this.npcs[i];
+			if (actor.getCurrentArea() || resref(actor.AreaName) !== key) continue;
+			if (loading && i <= last && this.checkForReplacementActor(i)) {
+				i--;
+				last--;
+				continue;
 			}
+			map.addActor(actor, true);
 		}
 	}
 
@@ -1254,13 +1280,18 @@ export class Game extends Scriptable {
 	checkForReplacementActor(i) {
 		if (this.services.inCutSceneMode?.() || this.npclevels.length === 0) return false;
 		const act = this.npcs[i];
-		const level = Math.floor(this.getTotalPartyLevel(false) / this.getPartySize(false));
+		// upstream divides by the party size unguarded (UB with an empty party); a
+		// partyless world has no level to scale to, so keep the authored creature.
+		const size = this.getPartySize(false);
+		if (!size) return false;
+		const level = Math.floor(this.getTotalPartyLevel(false) / size);
 		if (act.Modified[IE.IE_MC_FLAGS] & IE.MC_BEENINPARTY) return false;
 		if (act.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return false;
 		if (level === 1 || act.getXPLevel(false) >= level) return false;
 		let newcre = "****"; // default table value
 		for (const nl of this.npclevels) {
-			if (act.getScriptName().startsWith(nl[0])) {
+			// ieVariable is FixedSizeString<32, strnicmp>: BeginsWith is case-insensitive
+			if (act.getScriptName().toLowerCase().startsWith(nl[0].toLowerCase())) {
 				// tables have entries up to level 24, starting at 2, row name at index 0
 				let safeLevel = this.npclevels[0].length;
 				if (level < safeLevel) safeLevel = level;
@@ -1269,10 +1300,16 @@ export class Game extends Scriptable {
 			}
 		}
 		if (newcre !== "****") {
-			const pos = this.services.gameData?.loadCreature?.(newcre, 0, false, act.creVersion);
-			if (pos == null || pos < 0) return false;
-			const newact = this.getNPC(pos);
-			if (!newact) return false;
+			// GameData::LoadCreature (GameData.cpp:60–105) for a .cre: fetch, face S in
+			// the awake/twitch stance, stamp the current area, AddNPC (partySlot 0).
+			const newact = this.services.gameData?.getCreature?.(newcre);
+			if (!newact) return false; // upstream raises an error here
+			newact.AreaName = this.currentArea;
+			newact.setStance(
+				newact.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD ? IE_ANI.TWITCH : IE_ANI.AWAKE,
+			);
+			newact.setOrientation(0 /* S */, false);
+			if (this.addNPC(newact) < 0) return false;
 			newact.setPos(act.Pos); // map not loaded yet, so no SetPosition
 			newact.TalkCount = act.TalkCount;
 			newact.InteractCount = act.InteractCount;
@@ -1505,7 +1542,7 @@ export class Game extends Scriptable {
 		for (const pc of this.pcs) {
 			if (resref(pc.AreaName) === resref(resRef)) newMap.addActor(pc, false);
 		}
-		this.placePersistents?.(newMap, resRef);
+		this.placePersistents(newMap, resRef, true);
 		newMap.initActors?.();
 		// blackisle feature: after other actors so UpdateFog filters spawns
 		if (this.svc().hasFeature(GFFlags.SPAWN_INI)) {

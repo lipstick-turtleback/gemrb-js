@@ -690,4 +690,24 @@ diverging from `Interface` (Interface.cpp:2429–2463):
 - `SetCutSceneMode(false)` clears the runner (Interface.cpp:2447); `DestroySelf`'s PST
   runner check read a never-set `runtime.cutSceneRunner` — now `getCutSceneRunner()`.
 - Not ported (host view seams): ToggleViewsVisible("HIDE_CUT"), CloseTopWindow GUI call.
-Pinned in boot-scripts.test.js (NEWGAME cutscene). Gate 2456/2353/0 (GRB_TEST_DATA=1).
+  Pinned in boot-scripts.test.js (NEWGAME cutscene). Gate 2456/2353/0 (GRB_TEST_DATA=1).
+
+## 2026-11-18 — Load/boot audit: NPC level replacement (npclevel.2da)
+
+Audit of Interface::LoadGame / HandleFlags(QF_ENTERGAME) / ChangeMap / Game::GetMap / LoadMap
+against `boot.js` + `Game.js`. LoadGame staging, GameLoop order, ChangeMap and GetMap/LoadMap
+matched; one gap found:
+
+- `Game.npclevels` was never populated (Game.cpp:99–115) and `PlacePersistents` never
+  called `CheckForReplacementActor` (Game.cpp:828–844), so low-level persistent NPCs were
+  never swapped for their party-level `npclevel.2da` version on first area load. Ported the
+  table load, the replace-and-skip loop (only on a fresh LoadMap, not re-entry), and fixed
+  `CheckForReplacementActor` to create the replacement via `GameData.getCreature` + `AddNPC`
+  (the old path called a `loadCreature` seam with an incompatible contract).
+- Script-name prefix match is case-insensitive (`ieVariable` = `FixedSizeString<32, strnicmp>`).
+- Deviation: with an empty party the upstream divides by zero; we keep the authored creature.
+- Boot: `npclevel` joins BOOT_TABLES; `loadCampaignTemplate` prefetches replacement CREs for
+  NPCs whose script name matches a row (creature reads are synchronous in the port).
+- Not changed: host enters the first area via `getMap(change)` rather than `ChangeMap(pc, true)`
+  and does not reset GlobalTimer on enter (Interface.cpp:830–836) — fresh timer at boot, so no-op.
+Pinned in `npc-replacement.test.js`. Gate 2459 pass / 0 fail (GRB_TEST_DATA=1).

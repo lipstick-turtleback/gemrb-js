@@ -590,7 +590,10 @@ export function createGameDataServices(cache, opts = {}) {
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		loadStore: (ref) => cache.peekStore(ref),
 		loadEffect: (ref) => cache.peekEffect(ref),
-		loadCreature: (ref) => importCreature(cache.peekCreature(ref), opts.actorServices ?? {}),
+		loadCreature: (ref) => {
+			const parsed = cache.peekCreature(ref);
+			return parsed ? importCreature(parsed, opts.actorServices ?? {}) : null;
+		},
 		getScriptedAnimation: (effect, doublehint) =>
 			opts.actorServices?.getScriptedAnimation?.(effect, doublehint) ?? null,
 		hasFeature: opts.hasFeature ?? (() => false),
@@ -608,6 +611,7 @@ export const BOOT_TABLES = [
 	"randcolr",
 	"itemuse",
 	"mastarea",
+	"npclevel", // Game.cpp:99–115 NPC starting levels (CheckForReplacementActor)
 	"startare",
 	"start",
 	"startpos",
@@ -1932,6 +1936,16 @@ export async function bootEngine({
 				}
 			}),
 		);
+		// CheckForReplacementActor (Game.cpp:906–951) swaps a low-level NPC for the
+		// npclevel.2da row entry when its area is first loaded. Creature reads are
+		// synchronous there, so prefetch each matching NPC's candidate resources.
+		const replacements = new Set();
+		for (const actor of actors) {
+			const name = actor?.getScriptName?.() ?? "";
+			const row = game.npclevels.find((nl) => name.toLowerCase().startsWith(nl[0].toLowerCase()));
+			for (const ref of row?.slice(1) ?? []) if (ref && ref !== "****") replacements.add(ref);
+		}
+		await Promise.allSettled([...replacements].map((ref) => cache.prefetchCreature(ref)));
 		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
 		// before publishing the replacement world. The fresh-game bridge already
 		// owns its empty Game, so defer applying GAM state until both are ready.
