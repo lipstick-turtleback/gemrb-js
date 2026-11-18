@@ -62,7 +62,7 @@ read `map.wallPolygons()` from the engine copy.
 | 3 | wall stencil rebuilt on viewport change | painter-style wall re-blit per overlapping wall per frame | Approximation |
 | 4 | background area animations first (`GetHeight()==ANI_PRI_BACKGROUND`) | same key trick (`y + getHeight()`), sorts first | OK |
 | 5 | `DrawHighlightables` outlines | drawn before entity pass | OK |
-| 6 | entity loop: actors (explored **and** visible, or bird/dead), piles last, area anims (STENCIL_GREEN), VVCs, projectiles, particles | actors previously drawn regardless of visibility ⇒ **explored-but-unseen enemies showed through the 55 % fog**; **fixed now** (visibility gate, `Map.cpp:1048–1056`). Piles drawn before entities. Particles absent | Fixed / Gap |
+| 6 | entity loop: actors (explored **and** visible, or bird/dead), piles last, area anims (STENCIL_GREEN), VVCs, projectiles, particles | actors previously drawn regardless of visibility ⇒ **explored-but-unseen enemies showed through the 55 % fog**; **fixed + verified in the browser 2026-11-18** (AR0602: an actor in view with `isVisible=false, explored=false` is skipped; visible ones draw) (visibility gate, `Map.cpp:1048–1056`). Piles drawn before entities. Particles absent | Fixed / Gap |
 | 6a | selection circle drawn under the sprite inside `Actor::Draw` (`Actor.cpp:8726–8742`) | was drawn **after fog, on top of sprites**; **fixed now** (in the depth slot, under the sprite) | Fixed |
 | 6b | per-actor lightmap tint (`GetLighting`) | **done 2026-11-18** (actors); engine now loads the `LM` lightmap into `TileProps` (`GetLighting` previously returned black everywhere) | Fixed |
 | 6c | selected/hovered actor shows through walls (STENCIL_ALPHA) | 50 % redraw approximation | Approx |
