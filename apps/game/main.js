@@ -50,6 +50,7 @@ import { createInputService } from "@grb/platform-web/input";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { renderGuiWindow } from "./gui-window.js";
+import { mountLab } from "./lab.js";
 import {
 	ANI_DEFAULT_FRAMERATE,
 	animFrame,
@@ -1893,6 +1894,11 @@ async function boot(filesystem, label) {
 	setStatus(
 		`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
+	mountLab({
+		eng,
+		getActor: () => selected[0] ?? party[0],
+		setStatus,
+	});
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
 	window.__grbObjects = { interactives, shapeOf }; // debug handle

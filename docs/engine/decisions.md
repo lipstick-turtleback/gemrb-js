@@ -1056,3 +1056,10 @@ service spreads on every call, and `OpcodeRegistry.findEffect` did a linear scan
 (per-instance cache, rebuilt when the injected `services` object / any value in it / the layer below changes; live fields such as `gameTime`, difficulty mods and
 `stateInvisible` are refreshed on the cached object unless the services supply them) and a name→desc map in `findEffect` (same first-match-wins answer).
 Result 0.84 ms/tick; both suites green (2380 unit / 2498 with real data).
+
+## 2026-11-18 — Lab panel (Debug tools)
+
+`apps/game/lab.js` + a "Lab" section in Debug tools: pick a preset (visual effects, spells, sounds, camera/fades, animations, text, creature spawns) or type any BCS
+action and run it on the selected actor (`textCompiler.generateAction` → `actor.addAction`). Resources named in quotes are prefetched first (VVC/BAM/SPL/CRE),
+because the engine's importers are synchronous and read from the resource cache. Verified in the browser: all 21 presets compile; fire pillar VVC, skeleton spawn
+and Fireball projectile all appear. It is a manual harness (rule 8: e2e stays archived); `lab.test.js` pins the preset shapes.

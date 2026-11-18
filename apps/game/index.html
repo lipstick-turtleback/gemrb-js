@@ -22,6 +22,15 @@
 						<label class="areapick" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight" checked> Highlight objects</label>
 						<label class="areapick" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
 					</div>
+					<details id="lab">
+						<summary>Lab — run a script action on the selected actor</summary>
+						<div class="debug-controls">
+							<select id="lab-preset" aria-label="Lab presets"></select>
+							<input id="lab-action" size="52" spellcheck="false" placeholder='BCS action, e.g. ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
+							<button id="lab-run" type="button">Run</button>
+							<button id="lab-stop" type="button" title="Clear the actor's action queue">Stop</button>
+						</div>
+					</details>
 				</details>
 			</div>
 			<div id="status" role="status">Choose a game folder to start.</div>
