@@ -1057,8 +1057,9 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 	return 1; // MIC.GotItem
 }
 
-/** TransformItemCore (GSUtils.cpp:351–367) — unverified, mechanically translated: */
-function transformItemCore(actor, action, onlyone) {
+/** TransformItemCore (GSUtils.cpp:351–367) — verified: scan slots, match resref0,
+ * setSlotItemRes(resref1, charges), onlyone break. Pinned by transform-item.test.js. */
+export function transformItemCore(actor, action, onlyone) {
 	let i = actor.inventory.getSlotCount();
 	while (i--) {
 		const item = actor.inventory.getSlotItem(i);
