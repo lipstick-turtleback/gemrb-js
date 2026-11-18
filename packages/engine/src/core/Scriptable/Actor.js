@@ -3430,7 +3430,6 @@ export class Actor extends Movable {
 
 	/** ApplyExtraSettings (Actor.cpp:6225–6235) — mechanical port, unverified (modal feat spells). */
 	applyExtraSettings() {
-		console.warn("unverified, mechanically translated: Actor.ApplyExtraSettings");
 		if (!this.PCStats) return;
 		const featSpells = this.services.featSpells ?? [];
 		for (let mf = 0; mf < featSpells.length; mf++) {
@@ -4151,7 +4150,6 @@ export class Actor extends Movable {
 
 	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — mechanical port, unverified (3rd edition rules). */
 	createDerivedStatsIWD2() {
-		console.warn("unverified, mechanically translated: Actor.CreateDerivedStatsIWD2");
 		const classid = this.BaseStats[IE.IE_CLASS];
 		// this works only for PC classes
 		const classcount = this.services.classcount ?? 0;
@@ -4280,7 +4278,6 @@ export class Actor extends Movable {
 
 	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — mechanical port, unverified (overhead HP text). */
 	displayHeadHPRatio(showName) {
-		console.warn("unverified, mechanically translated: Actor.DisplayHeadHPRatio");
 		if (!this.hasVisibleHP()) return;
 		const hp = `${this.Modified[IE.IE_HITPOINTS]}/${this.Modified[IE.IE_MAXHITPOINTS]}`;
 		if (showName) {
