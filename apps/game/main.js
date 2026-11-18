@@ -1470,24 +1470,28 @@ async function boot(filesystem, label) {
 			p.y >= view.y - 64 &&
 			p.y <= view.y + sh + 64;
 		// Ground-pile markers (interim loot icon; the real ground icons are the
-		// Container.refreshGroundIcons BAM seam). Drawn under the entity pass.
-		for (const o of interactives) {
-			if (o.kind !== "pile") continue;
-			const p = o.container.Pos;
-			if (!p || !inView(p)) continue;
-			if (o.container.inventory.getSlotCount() === 0) continue; // emptied heap
-			ctx.fillStyle = o === hoveredObj ? "#ffd080" : "#c8a850";
-			ctx.beginPath();
-			ctx.moveTo(p.x, p.y - 7);
-			ctx.lineTo(p.x + 6, p.y);
-			ctx.lineTo(p.x, p.y + 7);
-			ctx.lineTo(p.x - 6, p.y);
-			ctx.closePath();
-			ctx.fill();
-			ctx.strokeStyle = "rgba(0,0,0,0.6)";
-			ctx.lineWidth = 1 / view.zoom;
-			ctx.stroke();
-		}
+		// Container.refreshGroundIcons BAM seam). SelectObject (Map.cpp:86–140) returns PILE as soon as
+		// the next candidate actor is not dead, so ALL piles draw after the display-queue (dead)
+		// actors and before every living actor / animation / projectile.
+		const drawPiles = () => {
+			for (const o of interactives) {
+				if (o.kind !== "pile") continue;
+				const p = o.container.Pos;
+				if (!p || !inView(p)) continue;
+				if (o.container.inventory.getSlotCount() === 0) continue; // emptied heap
+				ctx.fillStyle = o === hoveredObj ? "#ffd080" : "#c8a850";
+				ctx.beginPath();
+				ctx.moveTo(p.x, p.y - 7);
+				ctx.lineTo(p.x + 6, p.y);
+				ctx.lineTo(p.x, p.y + 7);
+				ctx.lineTo(p.x - 6, p.y);
+				ctx.closePath();
+				ctx.fill();
+				ctx.strokeStyle = "rgba(0,0,0,0.6)";
+				ctx.lineWidth = 1 / view.zoom;
+				ctx.stroke();
+			}
+		};
 		// Depth-sorted entity painter pass (Map.cpp:1024–1143): actors and
 		// projectiles merged by feet-row Pos.y ascending (back-to-front) so nearer
 		// entities occlude farther ones. Actor depth key = Pos.y (the feet row).
@@ -1498,18 +1502,29 @@ async function boot(filesystem, label) {
 			map.setWallGeometry(area.wed);
 			wallPolys = map.wallPolygons.filter(Boolean);
 		}
-		const entities = painterOrder(
-			map.actors,
-			map.projectiles,
-			inView,
-			map.animations ?? [],
-			wallPolys,
-		);
+		// Only queued actors are drawn (Map::GenerateQueues/SetPriority, Map.cpp:2402–2455): the
+		// Display queue (dead/twitching) and the RunScripts queue (scheduled & active). Priority::Ignore
+		// — out-of-schedule or dormant actors — is never drawn. Fall back to every actor before the
+		// first tick has generated the queues.
+		const displaySet = new Set(map.displayQueue);
+		const queued =
+			map.displayQueue.length || map.runQueue.length
+				? [...map.displayQueue, ...map.runQueue]
+				: map.actors;
+		const sorted = painterOrder(queued, map.projectiles, inView, map.animations ?? [], wallPolys);
+		// GetNextActor walks the Display queue first and SelectObject gives its actors key 0
+		// (`if (q) actorh = 0`), so they paint before everything else; then the piles; then the
+		// remaining objects by depth.
+		const entities = [
+			...sorted.filter((e) => e.actor && displaySet.has(e.actor)),
+			{ piles: true },
+			...sorted.filter((e) => !(e.actor && displaySet.has(e.actor))),
+		];
 		// A wall redraw (clip + floor blit) only matters where a sprite can sit under it,
 		// so cull walls whose bbox misses every sprite's padded footprint. Hundreds of
 		// clip() calls per frame were the dominant draw cost (profiled on the demo).
 		const spriteBoxes = entities
-			.filter((e) => !e.wall)
+			.filter((e) => !e.wall && !e.piles)
 			.map((e) => (e.actor ?? e.proj ?? e.anim).Pos);
 		const SPR_L = 110;
 		const SPR_U = 170;
@@ -1537,6 +1552,10 @@ async function boot(filesystem, label) {
 			ctx.globalAlpha = 1;
 		};
 		for (const e of entities) {
+			if (e.piles) {
+				drawPiles();
+				continue;
+			}
 			if (e.wall) {
 				const b = e.wall.BBox;
 				for (const st of seeThrough) {

@@ -1019,3 +1019,9 @@ contains no night variants, so tests pin only the selection logic.
 - **Product deviation (owner):** area animations always draw over static art — the host's wall pass repaints overlapping animations for every wall, so
   the `WF_COVERANIMS` exception of GemRB's stencil is not honoured.
 - Icon buttons (`.slot/.ab/.mslot/.spell`) use one sand background for the whole button; empty slots stay recessed.
+
+## 2026-11-18 — Painter order re-verified against SelectObject/SetPriority
+
+Re-read `Map.cpp:86–140,2402–2485`. Host now draws only queued actors (`displayQueue ∪ runQueue`; Priority::Ignore is not drawn), paints Display-queue
+(dead) actors first, then pile markers, then everything else by depth — correcting an earlier note that put piles on top. See
+[`specs/rendering-order.md`](specs/rendering-order.md) (pile + queue rules).
