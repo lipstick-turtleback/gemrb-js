@@ -1437,7 +1437,8 @@ export class Scriptable {
 	checkWildSurge() {
 		// no need to check 3ed rules: surgemod/forcesurge must be nonzero
 		if (this.Type !== ScriptableType.ST_ACTOR) return 0;
-		if (this.services.gameControl?.inCutscene?.()) return 0;
+		const gc = this.services.gameControl;
+		if (gc?.inCutSceneMode?.() ?? gc?.inCutscene?.()) return 0; // core->InCutSceneMode() (Scriptable.cpp:1431)
 		const { roll, getSpell, getString, displaymsg } = this.svc();
 		const dice = roll(1, 100, 0);
 		if (!((dice <= 5 && this.Modified[IE.IE_SURGEMOD]) || this.Modified[IE.IE_FORCESURGE])) {

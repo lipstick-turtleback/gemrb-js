@@ -2648,7 +2648,7 @@ export const actionLinksBatch = [
 			if (!actor) return;
 			actor.destroySelf();
 			// needed in pst #532, but softly breaks bg2 #1179
-			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS) && runtime.cutSceneRunner === actor) {
+			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS) && runtime.getCutSceneRunner?.() === actor) {
 				runtime.setCutSceneMode?.(false);
 			}
 		},

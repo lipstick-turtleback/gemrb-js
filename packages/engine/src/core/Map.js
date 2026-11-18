@@ -589,7 +589,7 @@ export class AreaMap extends Scriptable {
 			actor.updatePosCounter(lastPos.equals(actor.Pos));
 			if (
 				actor.Timers.lastPosTicks > 10 &&
-				control?.inCutscene?.() &&
+				(control?.inCutSceneMode?.() ?? control?.inCutscene?.()) &&
 				!actor.validTarget(GA.CAN_BUMP, null, game)
 			)
 				this.services.applyNPCBump?.(actor, game.time.round_sec);
@@ -1096,7 +1096,7 @@ export class AreaMap extends Scriptable {
 			return;
 		}
 		const control = this.services.gameControl ?? this.game?.services.gameControl;
-		if (!control?.inCutscene?.()) this.visibleBitmap.fill(0);
+		if (!(control?.inCutSceneMode?.() ?? control?.inCutscene?.())) this.visibleBitmap.fill(0);
 		let explored = false;
 		const potentialSpawns = new Set();
 		for (const actor of this.actors) {

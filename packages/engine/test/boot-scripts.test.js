@@ -232,7 +232,32 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	const jon = map.actors.find((actor) => actor.getScriptName() === "CSJon");
 	assert.ok(jon, "the area script created the cutscene runner");
 	assert.equal(eng.gameControl.inCutscene(), true);
-	assert.equal(eng.gameControl.cutSceneRunner, jon);
+	assert.equal(eng.gameControl.getCutSceneRunner(), jon);
+	// Interface::InCutSceneMode / GetCutSceneRunner reach Game, Map and the script runtime
+	assert.equal(eng.game.services.inCutSceneMode(), true);
+	assert.equal(eng.game.services.getCutsceneRunner(), jon);
+	assert.equal(
+		map.services.getCutsceneRunner(),
+		jon,
+		"Map.CanFree keeps the runner (Map.cpp:2629)",
+	);
+	assert.equal(eng.game.services.scriptRuntime.getCutSceneRunner(), jon);
+	assert.equal(map.canFree(eng.game), false);
+	// InCutSceneMode(checkDialog) also reports dialogs (Interface.cpp:2452–2463)
+	const gc = eng.gameControl;
+	gc.setCutSceneMode(false);
+	assert.equal(
+		gc.getCutSceneRunner(),
+		null,
+		"leaving cutscene mode clears the runner (Interface.cpp:2447)",
+	);
+	gc.setDialogueFlags(0x1 /* DF_IN_DIALOG */, 2 /* BitOp.OR */);
+	assert.equal(gc.inCutscene(), false);
+	assert.equal(gc.inCutSceneMode(), true);
+	assert.equal(gc.inCutSceneMode(false), false);
+	gc.setDialogueFlags(0x1, 4 /* BitOp.NAND */);
+	gc.setCutSceneMode(true);
+	gc.setCutSceneRunner(jon);
 	const queued = [...pc.actionQueue];
 	assert.equal(eng.useItemCommand(pc, "POTN08"), false);
 	assert.equal(eng.castSpellCommand(pc, "SPWI112", jon), false);

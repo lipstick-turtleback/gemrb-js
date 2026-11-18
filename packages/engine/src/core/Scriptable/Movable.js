@@ -520,7 +520,7 @@ export class Movable extends Selectable {
 		const wall = (px, py) => area.getBlocked(new Point(px, py)) & PATH_MAP_FLAGS.SIDEWALL;
 		if (
 			blocks &&
-			!control?.inCutscene?.() &&
+			!(control?.inCutSceneMode?.() ?? control?.inCutscene?.()) &&
 			wall(x, y) &&
 			wall(x + 1, y) &&
 			wall(x, y + 1) &&

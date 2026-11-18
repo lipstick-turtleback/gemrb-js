@@ -672,3 +672,22 @@ attack result, roll and modifier. See [Overhead speech](specs/rendering-order.md
   world overlay (#worldinfo) + a speaker-less log row, never as an NPC dialog replica.
 - spell-cast-delivery test: deterministic clock (was Date.now-flaky).
   Gate 2417/2417.
+
+## 2026-11-18 — Cutscene-mode wiring audit (Interface::SetCutSceneMode / InCutSceneMode)
+
+Audit of boot → cutscene flow against GemRB found the boot.js GameControl stub
+diverging from `Interface` (Interface.cpp:2429–2463):
+
+- `InCutSceneMode(checkDialog = true)` is the screen flag **or** in-dialog; the stub
+  exposed only the flag. Added `gameControl.inCutSceneMode()`; callers that mirror
+  `core->InCutSceneMode()` (Map lastPos bump, Map fog clear, Movable wall-block,
+  wild surge, script trigger/runtime, ChangeMap centering) use it. Callers that mirror
+  `ScreenFlags::Cutscene` directly (Scriptable::ExecuteScript, Scriptable.cpp:282)
+  keep the flag-only `inCutscene()`.
+- Actor/Game/Map read `services.inCutSceneMode` / `getCutsceneRunner`, which boot never
+  provided, so those cutscene gates (no XP/level-up/rest/autosave in cutscenes,
+  Map.CanFree keeping the runner, ...) were silently dead. Now injected.
+- `SetCutSceneMode(false)` clears the runner (Interface.cpp:2447); `DestroySelf`'s PST
+  runner check read a never-set `runtime.cutSceneRunner` — now `getCutSceneRunner()`.
+- Not ported (host view seams): ToggleViewsVisible("HIDE_CUT"), CloseTopWindow GUI call.
+Pinned in boot-scripts.test.js (NEWGAME cutscene). Gate 2456/2353/0 (GRB_TEST_DATA=1).

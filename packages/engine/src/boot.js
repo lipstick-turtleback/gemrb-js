@@ -1355,6 +1355,7 @@ export async function bootEngine({
 	// real camera region. Dialogue flags are real storage (DialogHandler drives them). ---
 	let dialogueFlags = 0;
 	let cutsceneMode = false;
+	let cutSceneRunner = null; // Interface::CutSceneRunner (Interface.h:348)
 	let containerAccess = null;
 	const containerEvents = { onOpen: null };
 	const setCurrentContainer = (actor, container, open = false) => {
@@ -1399,9 +1400,22 @@ export async function bootEngine({
 			}
 		},
 		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
+		// ScreenFlags::Cutscene only (GameControl.cpp:2699–2703; Scriptable.cpp:282)
 		inCutscene: () => cutsceneMode,
+		// Interface::InCutSceneMode(checkDialog = true) (Interface.cpp:2452–2463):
+		// flag OR in-dialog; what every `core->InCutSceneMode()` caller sees.
+		inCutSceneMode: (checkDialog = true) =>
+			cutsceneMode || (checkDialog && Boolean(dialogueFlags & DF_IN_DIALOG)),
+		// Interface::GetCutSceneRunner / SetCutSceneRunner (Interface.h:451–453)
+		getCutSceneRunner: () => cutSceneRunner,
+		setCutSceneRunner: (actor) => {
+			cutSceneRunner = actor ?? null;
+		},
+		// Interface::SetCutSceneMode (Interface.cpp:2435–2449): the runner is only
+		// cleared on exit (the GUI-visibility/CloseTopWindow half is host-owned).
 		setCutSceneMode: (mode) => {
 			cutsceneMode = Boolean(mode);
+			if (!cutsceneMode) cutSceneRunner = null;
 		},
 		viewport: () => gcViewport,
 		// GlobalTimer.doStep drives these to pan/shake the camera. Update the engine
@@ -1468,7 +1482,7 @@ export async function bootEngine({
 					return false;
 				}
 				unavailableAreas.delete(upper(area));
-				if (!cutsceneMode) centerOnActorFlag = true;
+				if (!gameControl.inCutSceneMode()) centerOnActorFlag = true;
 				// SetDisabled(false)/window.Focus() — host seam.
 			}
 			if (pc && centerOnActorFlag) {
@@ -1480,6 +1494,10 @@ export async function bootEngine({
 	};
 	const gcViewport = new Region(0, 0, 0x7fff, 0x7fff);
 	actorServices.gameControl = gameControl;
+	// core->InCutSceneMode()/GetCutSceneRunner() as the injected service seam that
+	// Actor/Game/Map read (Interface.cpp:2452, Interface.h:453).
+	actorServices.inCutSceneMode = () => gameControl.inCutSceneMode();
+	actorServices.getCutsceneRunner = () => gameControl.getCutSceneRunner();
 	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
 	// GetMap -> Game.LoadMap -> the ARE importer over prefetched resources.
@@ -1491,6 +1509,8 @@ export async function bootEngine({
 		hasFeature: hf,
 		time: timeStruct,
 		gameControl,
+		inCutSceneMode: () => gameControl.inCutSceneMode(),
+		getCutsceneRunner: () => gameControl.getCutSceneRunner(),
 		// GSUtils.cpp:1413 — MoveBetweenAreasCore flags the viewport to center on
 		// the traveling party member; ChangeMap consumes it (GameControl.cpp:2758).
 		centerOnActor: () => gameControl.requestCenterOnActor(),
@@ -1514,6 +1534,8 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					inCutSceneMode: () => gameControl.inCutSceneMode(),
+					getCutsceneRunner: () => gameControl.getCutSceneRunner(),
 					onDebugEvent: emitDebugEvent,
 					scriptRuntime: script?.runtime ?? null,
 					// Map.cpp:424–646 UpdateScripts calls UpdateActorState per actor —
@@ -1566,10 +1588,9 @@ export async function bootEngine({
 				timeStruct,
 				onDebugEvent: emitDebugEvent,
 				setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
-				inCutSceneMode: () => gameControl.inCutscene(),
-				setCutSceneRunner: (actor) => {
-					gameControl.cutSceneRunner = actor;
-				},
+				inCutSceneMode: () => gameControl.inCutSceneMode(),
+				setCutSceneRunner: (actor) => gameControl.setCutSceneRunner(actor),
+				getCutSceneRunner: () => gameControl.getCutSceneRunner(),
 				displayString: displayScriptString,
 				resolveSpeech,
 				getCurrentContainer,

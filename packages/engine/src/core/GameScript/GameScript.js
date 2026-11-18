@@ -104,6 +104,7 @@ export class ScriptRuntime {
 		playSound = () => {},
 		onDebugEvent = () => {},
 		setCutSceneRunner = () => {},
+		getCutSceneRunner = () => null,
 		setCutSceneMode = () => {},
 		inCutSceneMode,
 		generateAction,
@@ -156,6 +157,7 @@ export class ScriptRuntime {
 			reallowScripts ??
 			(() => this.dialogHandler?.gameControl?.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.NAND));
 		this.setCutSceneRunner = setCutSceneRunner;
+		this.getCutSceneRunner = getCutSceneRunner;
 		this.setCutSceneMode = setCutSceneMode;
 		this.inCutSceneMode =
 			inCutSceneMode ??
@@ -163,7 +165,7 @@ export class ScriptRuntime {
 				const game = this.variables.game;
 				const control =
 					game?.getCurrentArea?.()?.services.gameControl ?? game?.services.gameControl;
-				return control?.inCutscene?.() ?? false;
+				return control?.inCutSceneMode?.() ?? control?.inCutscene?.() ?? false;
 			});
 		this.generateAction = generateAction;
 		this.generateActionDirect = generateActionDirect;
