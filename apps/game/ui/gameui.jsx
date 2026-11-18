@@ -9,24 +9,6 @@ import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { getRealPrice } from "./pricing.js";
 
-// BG2 inventory slot layout (slottype.2da / ITM slot numbering).
-const S = {
-	HELM: 0,
-	ARMOR: 1,
-	SHIELD: 2,
-	GLOVES: 3,
-	LRING: 4,
-	RRING: 5,
-	AMULET: 6,
-	BELT: 7,
-	BOOTS: 8,
-	WEAPON: 9, // 9..12
-	QUIVER: 13, // 13..15
-	CLOAK: 16,
-	QUICK: 17, // 17..19
-	INV: 20, // 20..35
-};
-
 const ABILITIES = [
 	["Strength", IE.IE_STR],
 	["Dexterity", IE.IE_DEX],
@@ -161,7 +143,18 @@ function useItem(assets, ref) {
 	return info;
 }
 
-function Slot({ assets, slot, label, big, onSelect, onHover, selected, className = "" }) {
+function Slot({
+	assets,
+	slot,
+	index,
+	label,
+	big,
+	onSelect,
+	onHover,
+	onMove,
+	selected,
+	className = "",
+}) {
 	const ref = slot?.ItemResRef || "";
 	const info = useItem(assets, ref);
 	const qty = slot?.Usages?.[0] > 1 ? slot.Usages[0] : 0;
@@ -170,7 +163,15 @@ function Slot({ assets, slot, label, big, onSelect, onHover, selected, className
 			type="button"
 			class={`slot ${big ? "big" : ""} ${selected ? "sel" : ""} ${ref ? "full" : ""} ${className}`}
 			title={info?.name ?? label ?? ""}
-			onClick={() => ref && onSelect?.(slot, info)}
+			draggable={Boolean(ref)}
+			onDragStart={(e) => e.dataTransfer?.setData("text/plain", String(index))}
+			onDragOver={(e) => onMove && e.preventDefault()}
+			onDrop={(e) => {
+				e.preventDefault();
+				const from = Number(e.dataTransfer?.getData("text/plain"));
+				if (Number.isInteger(from) && from !== index) onMove?.(from, index);
+			}}
+			onClick={() => (ref ? onSelect?.(slot, info) : onMove && onSelect?.(null, null))}
 			onMouseEnter={() => onHover?.(ref ? (info?.name ?? ref) : (label ?? ""))}
 			onMouseLeave={() => onHover?.("")}
 		>
@@ -257,24 +258,44 @@ const className = (eng, pc) => {
 };
 const charName = (pc) => pc.getName?.(-1) || pc.getScriptName?.() || "Unnamed";
 
-function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
+function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 	const [hover, setHover] = useState("");
 	const [sel, setSel] = useState(null); // {index, slot, info}
+	const [msg, setMsg] = useState("");
 	const inv = pc.inventory;
+	const L = eng.slotLayout();
 	const at = (i) => inv.getSlotItem(i);
 	const area = pc.getCurrentArea?.();
-	const pick = (i) => (slot, info) => setSel({ index: i, slot, info });
-	const mk = (i, label, big) => (
-		<Slot
-			assets={assets}
-			slot={at(i)}
-			label={label}
-			big={big}
-			selected={sel?.index === i}
-			onSelect={pick(i)}
-			onHover={setHover}
-		/>
-	);
+	const move = async (from, to) => {
+		const r = eng.moveInventoryItem(pc, from, to);
+		if (r.ok) {
+			setMsg("");
+			setSel(null);
+		} else {
+			const text = r.hc != null ? await eng.getHCStringAsync?.(r.hc) : "";
+			setMsg(text || "That item can't go there.");
+		}
+	};
+	// click an item, then click a slot to move it; clicking another item swaps/merges; or drag & drop
+	const onSlot = (i) => (slot, info) => {
+		if (sel && sel.index !== i) return void move(sel.index, i);
+		setSel(slot ? { index: i, slot, info } : null);
+	};
+	const mk = (i, label, big) =>
+		i == null || i < 0 ? null : (
+			<Slot
+				key={i}
+				assets={assets}
+				index={i}
+				slot={at(i)}
+				label={label}
+				big={big}
+				selected={sel?.index === i}
+				onSelect={onSlot(i)}
+				onHover={setHover}
+				onMove={move}
+			/>
+		);
 	const drop = () => {
 		if (!sel || !area) return;
 		const taken = inv.removeItem(sel.index);
@@ -285,7 +306,6 @@ function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
 		const ref = sel?.slot?.ItemResRef;
 		if (ref && eng.canIssuePlayerCommand?.()) eng.useItemCommand(pc, ref.toUpperCase());
 	};
-	const ac = pc.getStat(IE.IE_ARMORCLASS);
 	const hp = pc.getStat(IE.IE_HITPOINTS);
 	const mhp = pc.getStat(IE.IE_MAXHITPOINTS);
 	return (
@@ -298,38 +318,37 @@ function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
 			<div class="inv-grid">
 				<div class="col">
 					<h4>Quiver</h4>
-					<div class="row">{[0, 1, 2].map((i) => mk(S.QUIVER + i, "Ammo"))}</div>
+					<div class="row">{L.quiver.map((i) => mk(i, "Ammo"))}</div>
 					<h4>Quick weapons</h4>
-					<div class="row">{[0, 1, 2, 3].map((i) => mk(S.WEAPON + i, "Wpn"))}</div>
+					<div class="row">{L.weapons.map((i) => mk(i, "Wpn"))}</div>
 					<h4>Quick items</h4>
-					<div class="row">{[0, 1, 2].map((i) => mk(S.QUICK + i, "Item"))}</div>
+					<div class="row">{L.quick.map((i) => mk(i, "Item"))}</div>
 				</div>
 				<div class="doll">
 					<div class="row">
-						{mk(S.HELM, "Head")}
-						{mk(S.AMULET, "Neck")}
-						{mk(S.CLOAK, "Cloak")}
+						{mk(L.helm, "Head")}
+						{mk(L.amulet, "Neck")}
+						{mk(L.cloak, "Cloak")}
 					</div>
 					<div class="row">
-						{mk(S.ARMOR, "Armor", true)}
+						{mk(L.armor, "Armor", true)}
 						<div class="figure" aria-hidden="true">
 							<span>{charName(pc)}</span>
 						</div>
-						{mk(S.SHIELD, "Shield", true)}
+						{mk(L.shield, "Shield", true)}
 					</div>
 					<div class="row">
-						{mk(S.GLOVES, "Hands")}
-						{mk(S.LRING, "Ring")}
-						{mk(S.RRING, "Ring")}
+						{mk(L.gloves, "Hands")}
+						{L.rings.map((i) => mk(i, "Ring"))}
 					</div>
 					<div class="row">
-						{mk(S.BELT, "Belt")}
-						{mk(S.BOOTS, "Boots")}
+						{mk(L.belt, "Belt")}
+						{mk(L.boots, "Boots")}
 					</div>
 				</div>
 				<div class="col stats">
 					<div class="stat">
-						<b>{ac}</b>
+						<b>{pc.getStat(IE.IE_ARMORCLASS)}</b>
 						<i>Armor class</i>
 					</div>
 					<div class="stat">
@@ -350,11 +369,17 @@ function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
 			</div>
 			<div class="bar">
 				<span class="gold">⛁ {eng.game.partyGold}</span>
-				<span class="hint">{hover || sel?.info?.name || "Paused"}</span>
+				<span class={`hint ${msg ? "err" : ""}`}>
+					{msg ||
+						hover ||
+						(sel
+							? `${sel.info?.name ?? ""} — click a slot to move it`
+							: "Click an item, then a slot; or drag & drop")}
+				</span>
 				<span class="weight">{inv.Weight ?? 0} lbs</span>
 			</div>
 			<h4>Backpack</h4>
-			<div class="pack">{Array.from({ length: 16 }, (_, i) => mk(S.INV + i))}</div>
+			<div class="pack">{L.backpack.map((i) => mk(i))}</div>
 			<div class="acts">
 				<button type="button" disabled={!sel} onClick={use}>
 					Use
@@ -367,7 +392,6 @@ function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
 	);
 }
 
-/** Record window: portrait + identity on the left, tabbed details on the right. */
 function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 	const [tab, setTab] = useState("overview");
 	const gender = pc.getStat(IE.IE_SEX) === 2 ? "Female" : "Male";
@@ -393,7 +417,12 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 					<span class="muted">{className(eng, pc)}</span>
 					<span class="muted">{gender}</span>
 					{row("Level", pc.getStat(IE.IE_LEVEL))}
-					{row("Experience", pc.getStat(IE.IE_XP))}
+					{row(
+						"Experience",
+						eng.nextLevelXP(pc)
+							? `${pc.getStat(IE.IE_XP)} / ${eng.nextLevelXP(pc)}`
+							: pc.getStat(IE.IE_XP),
+					)}
 					{row("Reputation", eng.game.reputation)}
 				</aside>
 				<section>
@@ -612,7 +641,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 		bump((n) => n + 1);
 	};
 	const sellables = [];
-	for (let i = S.INV; i < S.INV + 16; i++) {
+	for (const i of eng.slotLayout().backpack) {
 		const slot = pc.inventory.getSlotItem(i);
 		if (slot?.ItemResRef) sellables.push([i, slot]);
 	}
@@ -758,7 +787,8 @@ function ActionBar({ eng, assets, pc, api }) {
 	const blocked = !eng.canIssuePlayerCommand?.();
 	const armed = api.getArmed?.() ?? null;
 	const inv = pc.inventory;
-	const weapons = [0, 1, 2, 3].map((i) => ({ i, slot: inv.getSlotItem(S.WEAPON + i) }));
+	const L = eng.slotLayout();
+	const weapons = L.weapons.map((idx, i) => ({ i, idx, slot: inv.getSlotItem(idx) }));
 	let equippedSlot = -1;
 	try {
 		equippedSlot = inv.getEquippedSlot();
@@ -767,7 +797,7 @@ function ActionBar({ eng, assets, pc, api }) {
 	}
 	// usable consumables across quick + backpack slots, deduped by resref
 	const items = new Map();
-	for (let i = S.QUICK; i < S.INV + 16; i++) {
+	for (const i of [...L.quick, ...L.backpack]) {
 		const slot = inv.getSlotItem(i);
 		const ref = slot?.ItemResRef?.toUpperCase();
 		if (!ref || !(ref.startsWith("POTN") || ref.startsWith("SCRL")) || !(slot.Usages?.[0] > 0))
@@ -804,7 +834,7 @@ function ActionBar({ eng, assets, pc, api }) {
 			<div class="ab-group">
 				<h5>Weapons</h5>
 				<div class="ab-row">
-					{weapons.map(({ i, slot }) =>
+					{weapons.map(({ i, idx, slot }) =>
 						slot?.ItemResRef ? (
 							<ActionButton
 								key={i}
@@ -812,7 +842,7 @@ function ActionBar({ eng, assets, pc, api }) {
 								eng={eng}
 								kind="item"
 								ref_={slot.ItemResRef}
-								equipped={equippedSlot === S.WEAPON + i}
+								equipped={equippedSlot === idx}
 								disabled={blocked}
 								label="Equip"
 								onClick={() => pc.setEquippedQuickSlot?.(i, -1)}

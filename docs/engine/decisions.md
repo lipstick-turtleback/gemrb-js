@@ -827,3 +827,14 @@ Pinned in barter-price.test.js. Remaining Barter gaps: identify/steal/cures/drin
   text is resolved together so order no longer depends on TLK arrival.
 - CLAB tables for every class/kit are prefetched at boot; `eng.prefetchClassAbilities(clab, level)` fetches
   the GA_/AP_ spells for a level-up. Verified in the browser pane.
+
+## 2026-11-18 — Inventory rules audit: slot layout, usability, WhyCantEquip, moves
+
+Auditing what the UI needs found the inventory layer permissive: `querySlotType/Flags` were never
+provided (AddSlotItem ignored slot types), the real `Inventory.whyCantEquip` was shadowed by a permissive
+service default, and `Interface::CanUseItemType` (Interface.cpp:2924–3009) + the `InitItemTypes` slot matrix
+(2676–2700) were unported. Ported `ItemTypeTable` (Interface.js), wired slot type/flags and the real
+WhyCantEquip, added `eng.slotLayout()` (derived from slottype.2da — the UI's hardcoded IESDP slot numbers
+were wrong for BG2: amulet 0 … helm 6 … quick 15–17 … backpack 18–33 … weapons 35–38),
+`eng.moveInventoryItem` (type/usability check, merge, swap, rollback, refusal reason) and
+`getNextLevelExp` (xplevel.2da). Remaining gaps are tabulated in docs/web/ui-design.md §9. Gate 2471/0.

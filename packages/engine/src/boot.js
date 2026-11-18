@@ -18,6 +18,7 @@ import {
 	getClabForKitRow,
 	getConstitutionBonus,
 	getIWD2KitIndex,
+	getNextLevelExp,
 	ISCLASS,
 	initActorTables,
 	STAT_CON_HP_NORMAL,
@@ -47,7 +48,16 @@ import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
-import { Inventory, IW_NO_EQUIPPED, ieInventoryType } from "./core/Inventory.js";
+import { ItemTypeTable } from "./core/Interface.js";
+import {
+	ASI,
+	IE_INV_ITEM,
+	Inventory,
+	IW_NO_EQUIPPED,
+	ieInventoryType,
+	SLOT,
+	SLOT_EFFECT,
+} from "./core/Inventory.js";
 import { mainLogger } from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
@@ -614,6 +624,7 @@ export const BOOT_TABLES = [
 	"randcolr",
 	"itemuse",
 	"mastarea",
+	"xplevel", // LUCommon.GetNextLevelExp
 	"repmodst", // barter reputation modifier (GUISTORE.py:208)
 	"months", // Calendar.cpp:14–30
 	"formatio", // GameControl.cpp:50–73 formation offsets
@@ -1138,6 +1149,9 @@ export async function bootEngine({
 		// mapping (Game's SlotTable); SetupFist/ReadInventory/EquipItem consult it.
 		querySlot: (idx) => gameRef.game?.slotTable?.slots[idx]?.slot ?? 0,
 		querySlotEffects: (idx) => gameRef.game?.slotTable?.slots[idx]?.effects ?? 0,
+		// Interface.cpp:2813 QuerySlotType / QuerySlotFlags — AddSlotItem filters by slot type
+		querySlotType: (idx) => gameRef.game?.slotTable?.slots[idx]?.type ?? 0,
+		querySlotFlags: (idx) => gameRef.game?.slotTable?.slots[idx]?.flags ?? 0,
 		// Interface.cpp:1530 — gemrb.ini resources/FistStat, BG2 default IE_CLASS.
 		fistStat: IE.IE_CLASS,
 		// one EffectQueue per actor, wired to the shared opcode registry
@@ -1813,6 +1827,87 @@ export async function bootEngine({
 		script.runtime.dialogHandler = dialogHandler;
 	}
 
+	// --- inventory moves (the GUIScript DropDraggedItem role, GUIScript.cpp) ---
+	const itemTypes = new ItemTypeTable(gameData.loadTable("itemtype", true));
+	actorServices.canUseItemType = (slottype, item, actor, feedback, equipped, say) =>
+		itemTypes.canUseItemType(slottype, item, actor, feedback, equipped, say);
+	/**
+	 * Inventory slot layout derived from slottype.2da (Interface::InitSlotTypes), so hosts never
+	 * hardcode CRE slot numbers: single slots by type, groups in table order.
+	 */
+	const slotLayout = () => {
+		const slots = gameRef.game?.slotTable?.slots ?? [];
+		const of = (type) => slots.flatMap((s, i) => (s.type === type ? [i] : []));
+		const first = (type) => of(type)[0] ?? -1;
+		const effect = (e) => slots.flatMap((s, i) => (s.effects === e ? [i] : []));
+		return {
+			helm: first(SLOT.HELM),
+			armor: first(SLOT.ARMOUR),
+			shield: Inventory.getShieldSlotStatic?.() ?? -1,
+			gloves: first(SLOT.GLOVE),
+			rings: of(SLOT.RING),
+			amulet: first(SLOT.AMULET),
+			belt: first(SLOT.BELT),
+			boots: first(SLOT.BOOT),
+			cloak: first(SLOT.CLOAK),
+			weapons: effect(SLOT_EFFECT.MELEE),
+			quiver: of(SLOT.QUIVER),
+			quick: of(SLOT.ITEM),
+			backpack: slots.flatMap((s, i) => (s.type === 0xffffffff ? [i] : [])),
+			magic: Inventory.getMagicSlot?.() ?? -1,
+			fist: Inventory.getFistSlot?.() ?? -1,
+		};
+	};
+
+	/**
+	 * Move an inventory item between slots with GemRB's rules: slot type + usability
+	 * (CanUseItemType), hand-slot exclusions (WhyCantEquip via AddSlotItem), stack merging,
+	 * and a swap when the destination is occupied. Nothing changes on failure.
+	 * @returns {{ok: boolean, hc?: number}} hc = HCStrings reason when refused
+	 */
+	function moveInventoryItem(pc, from, to) {
+		const inv = pc.inventory;
+		const src = inv.getSlotItem(from);
+		if (!src || from === to) return { ok: false };
+		const itm = gameData.getItem(src.ItemResRef.toUpperCase(), true);
+		if (!itm) return { ok: false };
+		let why;
+		const say = (hc) => {
+			why ??= hc;
+		};
+		const slotType = gameRef.game?.slotTable?.slots[to]?.type ?? 0;
+		if (!itemTypes.canUseItemType(slotType, itm, pc, true, false, say))
+			return { ok: false, hc: why };
+		// a swap must also be legal in the slot the displaced item lands in
+		const dst = inv.getSlotItem(to);
+		if (dst) {
+			const other = gameData.getItem(dst.ItemResRef.toUpperCase(), true);
+			const backType = gameRef.game?.slotTable?.slots[from]?.type ?? 0;
+			if (other && !itemTypes.canUseItemType(backType, other, pc, true, true, say))
+				return { ok: false, hc: why };
+		}
+		const taken = inv.removeItem(from);
+		const dstBefore = inv.getSlotItem(to);
+		const res = inv.addSlotItem(taken, to);
+		if (res === ASI.SUCCESS || res === ASI.SWAPPED) return { ok: true };
+		if (res === ASI.PARTIAL) {
+			inv.addSlotItem(taken, from); // the remainder of a merged stack goes back
+			return { ok: true };
+		}
+		if (!dstBefore) why ??= inv.whyCantEquip(to, taken.Flags & IE_INV_ITEM.TWOHANDED, false);
+		if (dstBefore) {
+			// occupied and not mergeable: swap
+			const displaced = inv.removeItem(to);
+			if (inv.addSlotItem(taken, to) === ASI.SUCCESS) {
+				if (inv.addSlotItem(displaced, from) === ASI.SUCCESS) return { ok: true };
+				inv.removeItem(to);
+			}
+			inv.addSlotItem(displaced, to);
+		}
+		inv.addSlotItem(taken, from); // restore
+		return { ok: false, hc: why === HCStrings.count ? undefined : why };
+	}
+
 	/** HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955), once per tick. */
 	function updateDialogBehaviour() {
 		if (!dialogHandler) return;
@@ -2145,6 +2240,21 @@ export async function bootEngine({
 		createPartyMember,
 		loadCampaignTemplate,
 		prefetchClassAbilities,
+		moveInventoryItem,
+		slotLayout,
+		/** XP needed for the next level of the PC's primary class (0 when capped/unknown). */
+		nextLevelXP: (pc) => {
+			const name = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)]?.split("_")[0];
+			return name ? getNextLevelExp(gameData, name, pc.getStat(IE.IE_LEVEL)) : 0;
+		},
+		/** HCStrings index → text, fetching the TLK entry first (UI feedback for refused moves). */
+		getHCStringAsync: async (idx) => {
+			const ref = strRefs.loadedTable ? strRefs.get(idx, null) : idx;
+			await prefetchString(ref).catch(() => "");
+			return hcString(idx);
+		},
+		canUseItemType: (slottype, item, actor, feedback, equipped, say) =>
+			itemTypes.canUseItemType(slottype, item, actor, feedback, equipped, say),
 		clickInfoPoint,
 		clickContainer,
 		canAccessContainer,

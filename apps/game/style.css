@@ -1199,3 +1199,9 @@ fieldset {
 	font-size: 16px;
 	margin-top: 4px;
 }
+#gameui .bar .hint.err {
+	color: var(--ui-bad);
+}
+#gameui .slot[draggable="true"] {
+	cursor: grab;
+}

@@ -833,3 +833,56 @@ test("script runtime exposes the Interface seams (worldmap, calendar, roll, appl
 	const roll = rt.roll(2, 6, 1);
 	assert.ok(roll >= 3 && roll <= 13);
 });
+
+test("slot layout comes from slottype.2da; inventory moves follow slot type, usability and hand rules", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await Promise.all(["SW1H01", "HELM08", "POTN08"].map((r) => eng.cache.prefetchItem(r)));
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	const L = eng.slotLayout();
+	assert.equal(L.backpack.length, 16);
+	assert.equal(L.weapons.length, 4);
+	assert.ok(L.helm >= 0 && L.armor >= 0 && L.quick.length === 3 && L.rings.length === 2);
+	const inv = pc.inventory;
+	const at = (i) => inv.getSlotItem(i)?.ItemResRef?.toUpperCase() ?? null;
+	const [b0, b1, b2, b3] = L.backpack.filter((i) => !at(i)); // the starting kit owns some slots
+	for (const [i, ref] of [
+		[b0, "HELM08"],
+		[b1, "SW1H01"],
+		[b2, "POTN08"],
+	])
+		inv.addSlotItemRes(ref, i);
+	const freeW = L.weapons.find((i) => !at(i));
+	const usedW = L.weapons.find((i) => at(i));
+	// helm → weapon slot is refused (wrong item type); nothing moves
+	const bad = eng.moveInventoryItem(pc, b0, freeW);
+	assert.equal(bad.ok, false);
+	assert.equal(at(b0), "HELM08");
+	assert.equal(at(freeW), null);
+	// helm → helm slot works
+	assert.equal(eng.moveInventoryItem(pc, b0, L.helm).ok, true);
+	assert.equal(at(L.helm), "HELM08");
+	assert.equal(at(b0), null);
+	// sword → a free weapon slot
+	assert.equal(eng.moveInventoryItem(pc, b1, freeW).ok, true);
+	assert.equal(at(freeW), "SW1H01");
+	// potion → occupied weapon slot is illegal: both stay put
+	const held = at(usedW);
+	inv.addSlotItemRes("POTN08", b3);
+	assert.equal(eng.moveInventoryItem(pc, b3, usedW).ok, false);
+	assert.equal(at(usedW), held);
+	assert.equal(at(b3), "POTN08");
+	// potion → a free quick item slot
+	const free = L.quick.find((i) => !at(i));
+	assert.equal(eng.moveInventoryItem(pc, b2, free).ok, true);
+	assert.equal(at(free), "POTN08");
+});

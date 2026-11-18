@@ -329,7 +329,8 @@ export class Inventory {
 			querySlotEffects: () => 0,
 			storeCountItems: () => 0,
 			displayMsg: () => {},
-			whyCantEquip: () => HCStrings.count, // count == "no objection"
+			// Inventory.cpp:2017 — the real rule (hand slots only; count == "no objection")
+			whyCantEquip: (slot, twohanded, ranged) => this.whyCantEquip(slot, twohanded, ranged),
 			equipItem: (slot) => this.equipItem(slot),
 			breakItemSlot: (slot) => this.killSlot(slot),
 			removeSlotEffects: (slot) => this.removeSlotEffects(slot),

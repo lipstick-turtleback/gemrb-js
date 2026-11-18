@@ -237,6 +237,15 @@ export function initActorTables(gameData) {
 	};
 }
 
+/** GetNextLevelExp (LUCommon.py:15–25) — xplevel.2da[class][level]; 0 when past the table. */
+export function getNextLevelExp(gameData, className, level) {
+	const t = gameData.loadTable("xplevel", true);
+	if (!t) return 0;
+	const row = t.getRowIndex(className);
+	if (row < 0 || level >= t.getColumnCount(row)) return 0;
+	return t.queryFieldSigned(row, level);
+}
+
 /** GetConstitutionBonus (Interface.cpp:3996–4011) — hpconbon[column][con]. */
 export function getConstitutionBonus(gameData, column, value) {
 	if (column < 0 || column > 4) return -9999;

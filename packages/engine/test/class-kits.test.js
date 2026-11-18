@@ -32,3 +32,11 @@ test("GetIWD2KitIndex resolves kit bits to the kitlist row; GetClab maps back", 
 	assert.deepEqual(getClabForKitRow(c, 1), { clab: "CLABFI02", kitclass: 1 });
 	assert.deepEqual(getClabForKitRow(c, 99), { clab: "", kitclass: 0 });
 });
+
+test("GetNextLevelExp reads xplevel.2da by class and level (LUCommon.py:15–25)", async () => {
+	const { getNextLevelExp } = await import("../src/core/CharGen.js");
+	const gd = { loadTable: () => new Table("2DA V1.0\n0\n1 2 3\nFIGHTER 2000 4000 8000") };
+	assert.equal(getNextLevelExp(gd, "FIGHTER", 1), 4000);
+	assert.equal(getNextLevelExp(gd, "FIGHTER", 3), 0, "past the table");
+	assert.equal(getNextLevelExp(gd, "NOPE", 1), 0);
+});

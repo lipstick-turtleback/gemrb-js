@@ -7,8 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { HCStrings } from "../includes/strrefs.js";
 import { strtounsigned } from "./globals.js";
 import { Inventory, SLOT, SLOT_EFFECT } from "./Inventory.js";
+import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE } from "./ie_types.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
@@ -96,5 +98,90 @@ export class SlotTable {
 	}
 	querySlotResRef(index) {
 		return this.slots[index >>> 0]?.resref ?? "";
+	}
+}
+
+/**
+ * InitItemTypes' slotmatrix (Interface.cpp:2676–2700) + CanUseItemType / CheckItemType
+ * (Interface.cpp:2924–3016): which slot types each ITM type may enter, and whether an actor
+ * may use an item there (two-handed rule, class/race/alignment usability, UMD marker,
+ * has-a-usable-ability check). `say(hcString)` receives the constant feedback strings.
+ */
+export class ItemTypeTable {
+	constructor(itemtype) {
+		const count = itemtype.getRowCount();
+		const cols = Math.min(itemtype.getColumnCount(), 32);
+		this.slotmatrix = [];
+		for (let i = 0; i < count; i++) {
+			let value = 0;
+			let k = 1;
+			for (let j = 0; j < cols; j++) {
+				if (itemtype.queryFieldSigned(i, j)) value |= k;
+				k = (k << 1) >>> 0;
+			}
+			// we let any items in the inventory
+			this.slotmatrix[i] = (value | SLOT.INVENTORY) >>> 0;
+		}
+	}
+
+	/** CheckItemType (Interface.cpp:3011–3014). */
+	checkItemType(item, slotType) {
+		return (this.slotmatrix[item.ItemType] ?? 0) & slotType;
+	}
+
+	/**
+	 * @returns {number} usable slot bits (0 = no). With `feedback`, reports why via `say`.
+	 */
+	canUseItemType(slottype, item, actor = null, feedback = false, equipped = false, say = () => {}) {
+		// inventory is a special case, we allow any items to enter it
+		if (slottype === -1) return SLOT.INVENTORY;
+		let st = slottype;
+		// if we look for ALL slot types, then SLOT_SHIELD shouldn't interfere with twohandedness
+		if (item.Flags & IE_ITEM.TWO_HANDED) {
+			if (st & ~SLOT.SHIELD) st &= ~SLOT.SHIELD; // drop the shield slot if there are more
+			if (st & SLOT.SHIELD) {
+				if (feedback) say(HCStrings.NotInOffhand); // cannot equip twohanded in offhand
+				return 0;
+			}
+		}
+		if (item.ItemType >= this.slotmatrix.length) {
+			if (feedback) say(HCStrings.WrongItemType); // invalid itemtype
+			return 0;
+		}
+		// if actor is supplied, check its usability fields
+		if (actor) {
+			const str = actor.disabled?.(item.Name, item.ItemType) ?? -1; // custom strings
+			if (str !== -1 && !equipped) {
+				if (feedback) say(str, true);
+				return 0;
+			}
+			const idx = actor.unusable?.(item) ?? HCStrings.count; // constant strings
+			if (idx !== HCStrings.count) {
+				if (feedback) say(idx);
+				return 0;
+			}
+		}
+		// if any bit is true, the answer counts as true
+		let ret = this.slotmatrix[item.ItemType] & st;
+		if (ret && actor?.requiresUMD?.(item)) ret |= SLOT.UMD; // use-magic-device marker
+		if (!ret) {
+			if (feedback) say(HCStrings.WrongItemType);
+			return 0;
+		}
+		// this warning comes only when feedback is enabled
+		if (!feedback) return ret;
+		if (!(ret & (SLOT.QUIVER | SLOT.WEAPON | SLOT.ITEM))) return ret;
+		let flg = 0;
+		if (ret & SLOT.QUIVER && item.getWeaponHeader(true)) flg = 1;
+		if (ret & SLOT.WEAPON) {
+			if (item.getWeaponHeader(false)) flg = 1; // melee
+			if (!flg && item.getWeaponHeader(true)) flg = 1; // ranged
+		}
+		if (ret & SLOT.ITEM && item.getEquipmentHeaderNumber(0) !== 0xffff) flg = 1;
+		if (!flg) {
+			say(HCStrings.ItemUnusable);
+			return 0;
+		}
+		return ret;
 	}
 }
