@@ -1697,7 +1697,6 @@ export class AreaMap extends Scriptable {
 
 	/** GetWeather (Map.cpp:3300–3313) — mechanical port, unverified. */
 	getWeather() {
-		console.warn("unverified, mechanically translated: Map.GetWeather");
 		const roll = () => this.services.roll?.(1, 100, 0) ?? 50;
 		if ((this.Rain ?? 0) >= roll()) {
 			if ((this.Lightning ?? 0) >= roll()) return 0x40 | 1; // WB_RARELIGHTNING | WB_RAIN
@@ -1748,7 +1747,6 @@ export class AreaMap extends Scriptable {
 
 	/** HasWeather (Map.cpp:3292–3298) — mechanical port, unverified. */
 	hasWeather() {
-		console.warn("unverified, mechanically translated: Map.HasWeather");
 		if (
 			(this.AreaType & (AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR)) !==
 			(AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR)
@@ -1863,7 +1861,6 @@ export class AreaMap extends Scriptable {
 
 	/** PlayAreaSong (Map.cpp:2222–2281) — mechanical port, unverified (music playlist continuation). */
 	playAreaSong(songType, restart, hard) {
-		console.warn("unverified, mechanically translated: Map.PlayAreaSong");
 		const musicMgr = this.services.musicMgr;
 		this._silentAreas ??= new Set();
 		const scriptName = this.getScriptName();
@@ -2029,7 +2026,6 @@ export class AreaMap extends Scriptable {
 
 	/** SetAmbients (Map.cpp:2747–2761) — mechanical port, unverified (ambient/reverb seam). */
 	setAmbients(ambs, id) {
-		console.warn("unverified, mechanically translated: Map.SetAmbients");
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
 		this.reverbID = id;
@@ -2098,7 +2094,6 @@ export class AreaMap extends Scriptable {
 
 	/** SetupAmbients (Map.cpp:2763–2768) — mechanical port, unverified (ambient seam). */
 	setupAmbients() {
-		console.warn("unverified, mechanically translated: Map.SetupAmbients");
 		const ambim = this.services.ambientMgr;
 		ambim?.reset?.();
 		ambim?.setAmbients?.(this.ambients);
