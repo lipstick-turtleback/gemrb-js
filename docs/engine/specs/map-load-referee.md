@@ -23,7 +23,7 @@ and the host's `drawWorld` (`apps/game/main.js`). Cites are GemRB paths relative
 | ARE "tiles" | `GetTile` → `TMap->AddTile(...)` (`:1406–1430`) | not loaded | Gap (rare) |
 | explored bitmap | `min(Bytes, size)` copy (`:1621–1624`) | same (`Map.js:125–128`) | OK |
 | wall groups | `SetWallGroups(tmm->GetWallGroups())` at load (`:1630`) | built lazily in the host (`buildWallPolygons`) **and** in the engine (`setWallGeometry`) — two parallel builds | Duplicated (see A3) |
-| door open state | final loop `SetDoorOpen(IsOpen(),false,0)` "so actors can be bumped if needed" (`:1632–1636`) | per door right after construction, before…actually after actors are placed (actors load first) | OK in effect, wrong place |
+| door open state | final loop `SetDoorOpen(IsOpen(),false,0)` "so actors can be bumped if needed" (`:1632–1636`) | per door right after its construction (actors are already placed because they load first) | OK in effect, wrong place |
 
 ### A1. Object order
 GemRB loads doors/containers/regions **before** actors, then does the door `SetDoorOpen`
