@@ -214,6 +214,7 @@ export {
 	TargetMode,
 } from "./core/GUI/GameControl.js";
 export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";
+export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
 export {
 	BitOp,
 	CHARGE_COUNTERS,

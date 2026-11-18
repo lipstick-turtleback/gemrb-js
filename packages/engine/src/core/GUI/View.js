@@ -1,8 +1,226 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/View.cpp core/GUI/View.h
-// Purpose: View implementation for game controls and interface behavior.
-// Readiness: seam
-// Priority: wave 7
+// Purpose: Base GUI view — frame, flags, autoresize, subview tree, hit-testing,
+//   coordinate conversion. Drawing/event dispatch are host seams.
+// Readiness: partial (view tree + geometry + flags; Draw/event dispatch host seams)
+// Priority: wave 7 (game-UI milestone)
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+import { BitOp, setBits } from "../globals.js";
+import { Point, Region, Size } from "../Region.js";
+
+/** AutoresizeFlags (View.h:42–54). */
+export const AutoresizeFlags = Object.freeze({
+	ResizeNone: 0,
+	ResizeTop: 1 << 0,
+	ResizeBottom: 1 << 1,
+	ResizeVertical: (1 << 0) | (1 << 1),
+	ResizeLeft: 1 << 3,
+	ResizeRight: 1 << 4,
+	ResizeHorizontal: (1 << 3) | (1 << 4),
+	ResizeAll: (1 << 0) | (1 << 1) | (1 << 3) | (1 << 4),
+	RESIZE_WIDTH: 1 << 27,
+	RESIZE_HEIGHT: 1 << 26,
+});
+
+/** ViewFlags (View.h:56–60). */
+export const ViewFlags = Object.freeze({
+	Invisible: 1 << 30,
+	Disabled: 1 << 29,
+	IgnoreEvents: 1 << 28,
+});
+
+/** View (View.cpp) — the base GUI element. */
+export class View {
+	constructor(frame = new Region()) {
+		this.frame = new Region(frame);
+		this.flags = 0;
+		this.autoResizeFlags = AutoresizeFlags.ResizeNone;
+		this.subViews = [];
+		this.superView = null;
+		this.window = null;
+		this.background = null;
+		this.backgroundColor = null;
+		this.dirty = true;
+	}
+
+	Frame() {
+		return this.frame;
+	}
+	Origin() {
+		return this.frame.origin;
+	}
+	Dimensions() {
+		return this.frame.size;
+	}
+
+	/** SetFlags (View.cpp) — SetBits + FlagsChanged + MarkDirty on change. */
+	setFlags(argFlags, opcode) {
+		const old = this.flags;
+		const ret = setBits(this.flags, argFlags, opcode);
+		this.flags = ret;
+		if (this.flags !== old) {
+			this.flagsChanged(old);
+			this.markDirty();
+		}
+		return this.flags !== old;
+	}
+
+	setAutoResizeFlags(argFlags, opcode) {
+		this.autoResizeFlags = setBits(this.autoResizeFlags, argFlags, opcode);
+	}
+
+	setVisible(vis) {
+		this.setFlags(ViewFlags.Invisible, vis ? BitOp.NAND : BitOp.OR);
+	}
+	isVisible() {
+		return !(this.flags & ViewFlags.Invisible);
+	}
+	setDisabled(disable) {
+		this.setFlags(ViewFlags.Disabled, disable ? BitOp.OR : BitOp.NAND);
+	}
+	isDisabled() {
+		return Boolean(this.flags & ViewFlags.Disabled);
+	}
+	isReceivingEvents() {
+		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible));
+	}
+
+	/** IsOpaque (View.cpp) — a background sprite makes us non-opaque unless solid. */
+	isOpaque() {
+		return !this.background;
+	}
+
+	/** HitTest (View.cpp) — flags + local frame + background transparency. */
+	hitTest(p) {
+		if (this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible)) return false;
+		const r = new Region(0, 0, this.frame.w, this.frame.h);
+		if (!r.pointInside(p)) return false;
+		if (!this.isOpaque() && this.background?.isPixelTransparent) {
+			return !this.background.isPixelTransparent(p);
+		}
+		return true;
+	}
+
+	/** SubviewAt (View.cpp) — topmost (reverse order) hit, optionally recursive. */
+	subviewAt(p, ignoreTransparency = false, recursive = false) {
+		for (let i = this.subViews.length - 1; i >= 0; i--) {
+			let v = this.subViews[i];
+			const subP = v.convertPointFromSuper(p);
+			if ((ignoreTransparency && v.frame.pointInside(p)) || v.hitTest(subP)) {
+				if (recursive) {
+					const subV = v.subviewAt(subP, ignoreTransparency, recursive);
+					v = subV ?? v;
+				}
+				return v;
+			}
+		}
+		return null;
+	}
+
+	/** AddSubviewInFrontOfView (View.cpp) — insert front after back (or at end). */
+	addSubviewInFrontOfView(front, back = null) {
+		if (!front) return;
+		if (front.superView && front.superView !== this) front.superView.removeSubview(front);
+		let idx = this.subViews.length;
+		if (back) {
+			const bi = this.subViews.indexOf(back);
+			if (bi >= 0) idx = bi + 1;
+		}
+		const existing = this.subViews.indexOf(front);
+		if (existing >= 0) this.subViews.splice(existing, 1);
+		this.subViews.splice(Math.min(idx, this.subViews.length), 0, front);
+		front.superView = this;
+		front.window = this.window;
+		this.markDirty();
+	}
+
+	addSubview(v) {
+		this.addSubviewInFrontOfView(v, null);
+	}
+
+	/** RemoveSubview (View.cpp). */
+	removeSubview(v) {
+		const i = this.subViews.indexOf(v);
+		if (i < 0) return null;
+		this.subViews.splice(i, 1);
+		v.superView = null;
+		this.markDirty();
+		return v;
+	}
+
+	removeFromSuperview() {
+		return this.superView ? this.superView.removeSubview(this) : null;
+	}
+
+	/** ContainsView (View.cpp) — recursive membership. */
+	containsView(view) {
+		for (const s of this.subViews) {
+			if (s === view || s.containsView(view)) return true;
+		}
+		return false;
+	}
+
+	/** ConvertPointToSuper/FromSuper/ToWindow (View.cpp). */
+	convertPointToSuper(p) {
+		return new Point(p.x + this.frame.x, p.y + this.frame.y);
+	}
+	convertPointFromSuper(p) {
+		return new Point(p.x - this.frame.x, p.y - this.frame.y);
+	}
+	convertPointToWindow(p) {
+		return this.superView ? this.superView.convertPointToWindow(this.convertPointToSuper(p)) : p;
+	}
+
+	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
+	setFrame(r) {
+		const oldSize = new Size(this.frame.w, this.frame.h);
+		this.frame = new Region(r);
+		this.resizeSubviews(oldSize);
+		this.markDirty();
+	}
+	setFrameOrigin(p) {
+		this.setFrame(new Region(p.x, p.y, this.frame.w, this.frame.h));
+	}
+	setFrameSize(s) {
+		this.setFrame(new Region(this.frame.x, this.frame.y, s.w, s.h));
+	}
+
+	/** ResizeSubviews (View.cpp) — autoresize horizontal + vertical. */
+	resizeSubviews(oldSize) {
+		const A = AutoresizeFlags;
+		for (const sub of this.subViews) {
+			const ar = sub.autoResizeFlags;
+			if (ar === A.ResizeNone) continue;
+			const f = new Region(sub.frame);
+			const dx = this.frame.w - oldSize.w;
+			if (ar & A.ResizeRight) {
+				if (ar & A.ResizeLeft) f.w += dx;
+				else f.x += dx;
+			} else if (ar & A.ResizeLeft) {
+				f.x += dx;
+			}
+			const dy = this.frame.h - oldSize.h;
+			if (ar & A.ResizeBottom) {
+				if (ar & A.ResizeTop) f.h += dy;
+				else f.y += dy;
+			} else if (ar & A.ResizeTop) {
+				f.y += dy;
+			}
+			sub.frame = f;
+		}
+	}
+
+	markDirty() {
+		this.dirty = true;
+	}
+	needsDraw() {
+		return this.dirty;
+	}
+
+	/** FlagsChanged / Draw — override / host raster seam. */
+	flagsChanged(_oldFlags) {}
+	draw() {}
+}
