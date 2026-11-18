@@ -7,6 +7,7 @@
 import { IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { getRealPrice } from "./pricing.js";
 
 // BG2 inventory slot layout (slottype.2da / ITM slot numbering).
 const S = {
@@ -472,12 +473,40 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 			alive = false;
 		};
 	}, [eng, assets, storeRef]);
-	const price = (ref, pct) => {
+	// GetRealPrice (GUISTORE.py:1747–1801): see ui/pricing.js
+	const priceOf = (mode, ref, usages0 = 1) => {
 		const it = eng.gameData.getItem(ref.toUpperCase(), true);
-		return Math.max(1, Math.floor(((it?.Price ?? 0) * pct) / 100));
+		const chr = Math.max(...pcs.map((p) => p.getStat(IE.IE_CHR)));
+		const rep = eng.gameData.loadTable("repmodst", true);
+		const col = Math.max(
+			0,
+			Math.min(Math.floor(eng.game.reputation / 10) - 1, (rep?.getColumnCount() ?? 1) - 1),
+		);
+		const jewel = ["GEM", "RING", "AMULET"].map((n) =>
+			eng.gameData.loadTable("itemtype", true)?.getRowIndex(n),
+		);
+		return Math.max(
+			1,
+			getRealPrice({
+				mode,
+				price: it?.Price ?? 0,
+				maxStack: it?.MaxStackAmount ?? 0,
+				maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
+				usages0,
+				markup: mode === "sell" ? store.sellMarkup : store.buyMarkup,
+				depreciation: store.depreciation,
+				storeFlags: store.flags,
+				chrBonus: mode === "sell" ? eng.gameData.getCharismaBonus(chr - 1, 0) : 0,
+				repMod: mode === "sell" && rep ? rep.queryFieldSigned(0, col) : null,
+				storeCount: store.saleItems
+					.filter((si) => si.resref.toUpperCase() === ref.toUpperCase())
+					.reduce((n, si) => n + (si.infinite ? 1 : si.stock), 0),
+				jewelry: jewel.includes(it?.ItemType),
+			}),
+		);
 	};
 	const buy = (si) => {
-		const cost = price(si.resref, store.sellMarkup || 100);
+		const cost = priceOf("sell", si.resref);
 		if (eng.game.partyGold < cost) return setMsg("Not enough gold.");
 		eng.game.addGold(-cost);
 		pc.inventory.addSlotItemRes(si.resref, -3 /* SLOT_ONLYINVENTORY */);
@@ -486,7 +515,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 		bump((n) => n + 1);
 	};
 	const sell = (i, slot) => {
-		const gain = price(slot.ItemResRef, store.buyMarkup || 50);
+		const gain = priceOf("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1);
 		pc.inventory.removeItem(i);
 		eng.game.addGold(gain);
 		setMsg(`Sold ${slot.ItemResRef} for ${gain}.`);
@@ -528,7 +557,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 								assets={assets}
 								eng={eng}
 								ref_={si.resref}
-								cost={price(si.resref, store.sellMarkup || 100)}
+								cost={priceOf("sell", si.resref)}
 								label="Buy"
 								disabled={!si.infinite && si.stock < 1}
 								onAct={() => buy(si)}
@@ -544,7 +573,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 								assets={assets}
 								eng={eng}
 								ref_={slot.ItemResRef}
-								cost={price(slot.ItemResRef, store.buyMarkup || 50)}
+								cost={priceOf("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1)}
 								label="Sell"
 								onAct={() => sell(i, slot)}
 							/>

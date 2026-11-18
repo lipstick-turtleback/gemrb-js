@@ -1,0 +1,33 @@
+// GetRealPrice (GUIScripts/GUISTORE.py:1747–1801) — the barter price chain, kept pure so it
+// is unit-testable. "sell" = the store sells to the party (SellMarkup, charisma, reputation);
+// "buy" = the store buys from the party (BuyMarkup, depreciation by stock already held).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+export const SHOP_NOREPADJ = 0x2000; // StoreActionFlags::NOREPADJ
+
+/**
+ * @param {{mode:"buy"|"sell", price:number, maxStack:number, maxCharge:number, usages0:number,
+ *   markup:number, depreciation:number, storeFlags:number, chrBonus:number, repMod:number|null,
+ *   storeCount:number, jewelry:boolean}} p
+ */
+export function getRealPrice(p) {
+	let price = p.price;
+	if (p.maxStack > 1) price *= p.usages0;
+	else if (p.maxCharge > 0) price = Math.floor((price * p.usages0) / p.maxCharge);
+	let mod = p.markup;
+	if (p.mode === "buy") {
+		let count = p.storeCount;
+		// jewelry doesn't suffer from depreciation, at least in BG2
+		if (count && p.jewelry) count = 0;
+		if (count) mod = Math.max(mod - count * p.depreciation, 20); // at least 20 %
+	} else {
+		mod += p.chrBonus; // charisma modifier (percent)
+		// reputation modifier (percent, absolute) unless the store ignores it
+		if (p.repMod != null && !(p.storeFlags & SHOP_NOREPADJ))
+			mod = Math.floor((mod * p.repMod) / 100);
+	}
+	let eff = Math.floor((price * mod) / 100);
+	// in bg2 even 1gp items can be sold for at least 1gp
+	if (eff === 0 && p.price > 0) eff = 1;
+	return eff;
+}

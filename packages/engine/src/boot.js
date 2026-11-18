@@ -614,6 +614,7 @@ export const BOOT_TABLES = [
 	"randcolr",
 	"itemuse",
 	"mastarea",
+	"repmodst", // barter reputation modifier (GUISTORE.py:208)
 	"months", // Calendar.cpp:14–30
 	"formatio", // GameControl.cpp:50–73 formation offsets
 	"npclevel", // Game.cpp:99–115 NPC starting levels (CheckForReplacementActor)

@@ -805,3 +805,11 @@ now exist, surfacing `eng.onStoreOpen(ref)` so StartStore opens the barter windo
 is exposed on the actor services for class labels. Portraits/paperdoll art are placeholders
 (letter tile / label) until the BAM/BMP assets are wired. Verified in the browser pane against the demo
 (ribald3.sto lists stock with names, icons and prices).
+
+## 2026-11-18 — Barter pricing follows GetRealPrice
+
+`apps/game/ui/pricing.js` ports GUISTORE.py:1747–1801: store→party uses SellMarkup + best-party
+charisma bonus (`GetCharismaBonus`) then `repmodst` reputation scaling (skipped with SHOP_NOREPADJ
+0x2000); party→store uses BuyMarkup minus depreciation per copy held (floor 20 %, gems/rings/
+amulets exempt); stacks/charged items scale by usages; 1gp minimum. `repmodst` joined BOOT_TABLES.
+Pinned in barter-price.test.js. Remaining Barter gaps: identify/steal/cures/drinks/rooms tabs.
