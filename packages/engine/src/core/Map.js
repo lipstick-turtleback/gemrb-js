@@ -1422,7 +1422,6 @@ export class AreaMap extends Scriptable {
 
 	/** DisplayTrackString (Map.cpp:3406–3431) — mechanical port, unverified (tracking skill check). */
 	displayTrackString(target) {
-		console.warn("unverified, mechanically translated: Map.DisplayTrackString");
 		// this stat isn't saved; chance: +5% per three levels and +5% per point of wisdom
 		let skill = target.getStat(IE.IE_TRACKING);
 		let success;
@@ -1500,7 +1499,6 @@ export class AreaMap extends Scriptable {
 
 	/** FadeSparkle (Map.cpp:3315–3328) — mechanical port, unverified. */
 	fadeSparkle(pos, forced) {
-		console.warn("unverified, mechanically translated: Map.FadeSparkle");
 		for (const particle of this.particles ?? []) {
 			if (particle.matchPos?.(pos)) {
 				particle.setPhase?.(forced ? 2 /* P_EMPTY */ : 1 /* P_FADE */);
@@ -2081,7 +2079,6 @@ export class AreaMap extends Scriptable {
 
 	/** SetTrackString (Map.cpp:3399–3404) — mechanical port, unverified. */
 	setTrackString(strref, flg, difficulty) {
-		console.warn("unverified, mechanically translated: Map.SetTrackString");
 		this.tracking ??= {};
 		this.tracking.text = strref;
 		this.tracking.enabled = flg;
@@ -2115,7 +2112,6 @@ export class AreaMap extends Scriptable {
 
 	/** Sparkle (Map.cpp:3330–3380) — mechanical port, unverified (particle spawn). */
 	sparkle(duration, color, type, pos, fragAnimID, zpos) {
-		console.warn("unverified, mechanically translated: Map.Sparkle");
 		const Zpos = zpos || 30;
 		let path = 2; // SP_PATH_FLIT
 		let grow = 2; // SP_SPAWN_SOME
