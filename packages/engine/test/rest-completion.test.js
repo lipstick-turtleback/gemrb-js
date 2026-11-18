@@ -128,10 +128,7 @@ test("text dream advances only after its chapter and chance gates and grants the
 		setEventFlag: (flag) => events.push(flag),
 	});
 	const [actor] = party(game, [0]);
-	actor.services.learnSpell = (owner, spell, flags) => {
-		assert.equal(owner, actor);
-		events.push([spell, flags]);
-	};
+	actor.learnSpell = (spell, flags) => events.push([spell, flags]); // Actor::LearnSpell
 	game.locals.set("CHAPTER", 2);
 	game.reputation = 100;
 	assert.equal(game.playRestDream(0), true);

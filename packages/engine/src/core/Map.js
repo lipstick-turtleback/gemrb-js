@@ -30,6 +30,7 @@ import {
 	withinRange,
 } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
+import { FX_DURATION } from "./Effect.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { GFFlags } from "./globals.js";
@@ -560,11 +561,28 @@ export class AreaMap extends Scriptable {
 		this.displayQueue.sort(descendingY);
 	}
 
+	/** The NPCBump effect applied when a cutscene actor is stuck (Map.cpp:553–559). */
+	#applyNPCBump(actor, game) {
+		if (this.services.applyNPCBump) return this.services.applyNPCBump(actor, game.time.round_sec);
+		const queue = actor.fxqueue;
+		const opcode = queue?.svc().resolveEffect("NPCBump");
+		if (opcode == null || opcode < 0) return;
+		const fx = queue.createEffect(opcode, 1, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
+		if (!fx) return;
+		fx.Duration = game.time.round_sec;
+		(actor.services.applyEffect ?? game.services.applyEffect ?? this.services.applyEffect)?.(
+			fx,
+			actor,
+			actor,
+		);
+	}
+
 	/** DeleteActor (Map.cpp:1773–1795). Roster demotion and spatial cleanup use services. */
 	#deleteActor(index, game) {
 		const actor = this.actors[index];
 		actor.stop();
-		this.services.leaveParty?.(actor, game);
+		// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1779)
+		(this.services.leaveParty ?? ((a, g) => g?.leaveParty(a)))(actor, game);
 		this.clearSearchMapFor(actor);
 		actor.setMap(null);
 		actor.AreaName = "";
@@ -592,7 +610,7 @@ export class AreaMap extends Scriptable {
 				(control?.inCutSceneMode?.() ?? control?.inCutscene?.()) &&
 				!actor.validTarget(GA.CAN_BUMP, null, game)
 			)
-				this.services.applyNPCBump?.(actor, game.time.round_sec);
+				this.#applyNPCBump(actor, game);
 		} else {
 			this.doStepForActor(actor, time, game);
 		}

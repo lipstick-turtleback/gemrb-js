@@ -728,8 +728,7 @@ export class Game extends Scriptable {
 		if (!table) return;
 		const row = table.getRowIndex(this.reputation >= 100 ? "GOOD_POWER" : "BAD_POWER");
 		const actor = this.getPC(0);
-		if (actor && row >= 0)
-			actor.services.learnSpell?.(actor, table.queryField(row, 0), learnedAndMemorized);
+		if (actor && row >= 0) actor.learnSpell(table.queryField(row, 0), learnedAndMemorized);
 		this.locals.set("DREAM", dream + 1);
 		this.services.setEventFlag?.(EF_TEXTSCREEN);
 	}

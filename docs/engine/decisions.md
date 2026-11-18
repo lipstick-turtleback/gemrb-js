@@ -767,3 +767,13 @@ penalty on a nearby death (-1 for PC/PC or identical creatures, +2 for enemies >
 never ran. Ported Actor.cpp:5539–5561 (+ OfType, 5521–5537) inline; a host service still overrides.
 Pinned in area-swapout.test.js. Remaining unset Actor seams worth a later pass: learnSpell,
 getClab, idClassMask, getModalState, leaveParty, applyNPCBump.
+
+## 2026-11-18 — More unset-seam fallbacks (DeleteActor, NPCBump, text dream)
+
+- `Map.DeleteActor` called an unset `services.leaveParty`; it now calls `Game.leaveParty`
+  (Map.cpp:1779) so a PC removed from an area is demoted to NPC.
+- The cutscene "stuck actor" bump (Map.cpp:552–559) needed an unset `applyNPCBump` service; the map
+  now builds the `NPCBump` effect (1 param, `round_sec` duration, INSTANT_LIMITED_TICKS) and applies it
+  through the actor's `applyEffect`.
+- `Game.TextDream` called `actor.services.learnSpell`; it now calls `Actor.learnSpell` with
+  LS_MEMO|LS_LEARN (Game.cpp:1716–1741).
