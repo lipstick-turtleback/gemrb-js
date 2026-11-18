@@ -288,7 +288,6 @@ export class GameControl {
 
 	/** ChangeMap (GameControl.cpp:2726–2764) — mechanical port, unverified (swap to selected PC's area). */
 	changeMap(pc, forced) {
-		console.warn("unverified, mechanically translated: GameControl.ChangeMap");
 		const game = this.services.game;
 		if (forced || (pc && pc.AreaName !== game?.currentArea)) {
 			// disable so drawing/events don't happen while there is no area
@@ -398,7 +397,6 @@ export class GameControl {
 
 	/** DisplayString (GameControl.cpp:2711–2724) — mechanical port, unverified (overhead text). */
 	displayString(target) {
-		console.warn("unverified, mechanically translated: GameControl.DisplayString");
 		if (!target || target.overHead?.empty?.() || target.overHead?.isDisplaying?.()) return;
 		// add as a "subtitle" to the main message window
 		const lookup = this.services.getDictionary?.("Duplicate Floating Text", 0) ?? 0;
@@ -408,13 +406,11 @@ export class GameControl {
 
 	/** DrawArrowMarker (GameControl.cpp) — mechanical port, unverified. */
 	drawArrowMarker(p, color) {
-		console.warn("unverified, mechanically translated: GameControl.DrawArrowMarker");
 		this.services.drawArrowMarker?.(this, p, color);
 	}
 
 	/** DrawFormation (GameControl.cpp) — mechanical port, unverified. */
 	drawFormation(actors, formationPoint, angle) {
-		console.warn("unverified, mechanically translated: GameControl.DrawFormation");
 		const formationPoints = this.getFormationPoints(formationPoint, actors, angle);
 		for (let i = 0; i < actors.length; i++) {
 			const fp = formationPoints[i];
@@ -427,13 +423,11 @@ export class GameControl {
 
 	/** DrawSelf (GameControl.cpp) — mechanical port, unverified. */
 	drawSelf(screen, clip) {
-		console.warn("unverified, mechanically translated: GameControl.DrawSelf");
 		this.services.drawSelf?.(this, screen, clip);
 	}
 
 	/** DrawTargetReticle (GameControl.cpp) — mechanical port, unverified. */
 	drawTargetReticle(size, color, p, radialOffset) {
-		console.warn("unverified, mechanically translated: GameControl.DrawTargetReticle");
 		this.services.drawTargetReticle?.(this, size, color, p, radialOffset);
 	}
 
