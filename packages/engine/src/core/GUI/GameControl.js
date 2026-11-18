@@ -381,7 +381,6 @@ export class GameControl {
 
 	/** CurrentArea (GameControl.cpp:2789–2795) — mechanical port, unverified. */
 	currentArea() {
-		console.warn("unverified, mechanically translated: GameControl.CurrentArea");
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
 
@@ -460,7 +459,6 @@ export class GameControl {
 
 	/** GetFormationPoint (GameControl.cpp:137–229) — mechanical port, unverified (rotate + collision avoidance). */
 	getFormationPoint(origin, pos, angle, exclude) {
-		console.warn("unverified, mechanically translated: GameControl.GetFormationPoint");
 		const rotatePoint = (p, a) =>
 			new Point(p.x * Math.cos(a) - p.y * Math.sin(a), p.x * Math.sin(a) + p.y * Math.cos(a));
 		const game = this.services.game;
@@ -560,7 +558,6 @@ export class GameControl {
 
 	/** HandleActiveRegion (GameControl.cpp:2068–2135) — mechanical port, unverified (infopoint/trap/travel). */
 	handleActiveRegion(trap, actor, p) {
-		console.warn("unverified, mechanically translated: GameControl.HandleActiveRegion");
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return false;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
 			// we'll get the active region from the coordinates (if needed)
@@ -768,7 +765,6 @@ export class GameControl {
 
 	/** MoveViewportUnlockedTo (GameControl.cpp:1716–1725) — mechanical port, unverified. */
 	moveViewportUnlockedTo(p, center) {
-		console.warn("unverified, mechanically translated: GameControl.MoveViewportUnlockedTo");
 		const half = new Point(this.viewport.w / 2, this.viewport.h / 2);
 		const pp = new Point(p.x, p.y);
 		if (center) {
