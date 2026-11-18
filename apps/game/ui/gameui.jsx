@@ -367,46 +367,86 @@ function InventoryWin({ eng, assets, pc, pcs, setPc, stage }) {
 	);
 }
 
-function CharacterWin({ eng, pc, pcs, setPc }) {
+/** Record window: portrait + identity on the left, tabbed details on the right. */
+function CharacterWin({ eng, assets, pc, pcs, setPc }) {
+	const [tab, setTab] = useState("overview");
 	const gender = pc.getStat(IE.IE_SEX) === 2 ? "Female" : "Male";
 	const row = (label, value) => (
-		<div class="kv">
+		<div class="kv" key={label}>
 			<span>{label}</span>
 			<b>{value}</b>
 		</div>
 	);
 	const str = pc.getStat(IE.IE_STR);
 	const extra = pc.getStat(IE.IE_STREXTRA);
+	const tabs = [
+		["overview", "Overview"],
+		["saves", "Saves & resistances"],
+	];
 	return (
 		<div class="rec">
 			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
-			<div class="inv-head">
-				<span>{charName(pc)}</span>
-				<span>{className(eng, pc)}</span>
-			</div>
-			<div class="cols">
-				<div>
-					<h4>Abilities</h4>
-					{ABILITIES.map(([n, stat]) =>
-						row(n, stat === IE.IE_STR && str === 18 && extra ? `18/${extra}` : pc.getStat(stat)),
-					)}
-					<h4>Combat</h4>
-					{row("Armor class", pc.getStat(IE.IE_ARMORCLASS))}
-					{row("Hit points", `${pc.getStat(IE.IE_HITPOINTS)} / ${pc.getStat(IE.IE_MAXHITPOINTS)}`)}
-					{row("THAC0", pc.getStat(IE.IE_TOHIT))}
-					{row("Attacks / round", pc.getStat(IE.IE_NUMBEROFATTACKS) / 2)}
-				</div>
-				<div>
-					<h4>Character</h4>
-					{row("Gender", gender)}
+			<div class="rec-grid">
+				<aside class="rec-id">
+					<Portrait assets={assets} pc={pc} large />
+					<b>{charName(pc)}</b>
+					<span class="muted">{className(eng, pc)}</span>
+					<span class="muted">{gender}</span>
 					{row("Level", pc.getStat(IE.IE_LEVEL))}
 					{row("Experience", pc.getStat(IE.IE_XP))}
 					{row("Reputation", eng.game.reputation)}
-					<h4>Saving throws</h4>
-					{SAVES.map(([n, stat]) => row(n, pc.getStat(stat)))}
-					<h4>Resistances</h4>
-					{RESISTS.map(([n, stat]) => row(n, `${pc.getStat(stat)}%`))}
-				</div>
+				</aside>
+				<section>
+					<div class="tabs" role="tablist">
+						{tabs.map(([id, label]) => (
+							<button
+								type="button"
+								role="tab"
+								key={id}
+								class={tab === id ? "on" : ""}
+								aria-selected={tab === id}
+								onClick={() => setTab(id)}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+					{tab === "overview" && (
+						<div class="cols">
+							<div>
+								<h4>Abilities</h4>
+								{ABILITIES.map(([n, stat]) =>
+									row(
+										n,
+										stat === IE.IE_STR && str === 18 && extra ? `18/${extra}` : pc.getStat(stat),
+									),
+								)}
+							</div>
+							<div>
+								<h4>Combat</h4>
+								{row("Armor class", pc.getStat(IE.IE_ARMORCLASS))}
+								{row(
+									"Hit points",
+									`${pc.getStat(IE.IE_HITPOINTS)} / ${pc.getStat(IE.IE_MAXHITPOINTS)}`,
+								)}
+								{row("THAC0", pc.getStat(IE.IE_TOHIT))}
+								{row("Attacks / round", pc.getStat(IE.IE_NUMBEROFATTACKS) / 2)}
+							</div>
+						</div>
+					)}
+					{tab === "saves" && (
+						<div class="cols">
+							<div>
+								<h4>Saving throws</h4>
+								{SAVES.map(([n, stat]) => row(n, pc.getStat(stat)))}
+							</div>
+							<div>
+								<h4>Resistances</h4>
+								{RESISTS.map(([n, stat]) => row(n, `${pc.getStat(stat)}%`))}
+							</div>
+						</div>
+					)}
+				</section>
 			</div>
 		</div>
 	);

@@ -292,14 +292,29 @@ fieldset {
 	font-variant-numeric: tabular-nums;
 }
 
-/* ---- Game UI (Preact, ui/gameui.jsx): BG2-style menu, roster and windows ---- */
+/* ---- Game UI (Preact, ui/*.jsx|js): modern dark theme driven by tokens ---- */
+:root {
+	--ui-bg: #14171c;
+	--ui-panel: #1b1f26;
+	--ui-raised: #232830;
+	--ui-border: #2f3642;
+	--ui-text: #e6e9ef;
+	--ui-muted: #8b93a1;
+	--ui-accent: #4c8dff;
+	--ui-good: #46b04c;
+	--ui-warn: #e0a43a;
+	--ui-bad: #e5646b;
+	--ui-radius: 8px;
+	--ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
 #gameui {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
 	z-index: 5;
-	font-family: Georgia, "Times New Roman", serif;
-	color: #d9c58a;
+	font-family: var(--ui-font);
+	color: var(--ui-text);
+	font-size: 14px;
 }
 #gameui > * {
 	pointer-events: auto;
@@ -309,182 +324,242 @@ fieldset {
 	color: inherit;
 	cursor: pointer;
 }
+#gameui button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+#gameui h4 {
+	margin: 14px 0 6px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--ui-muted);
+}
+#gameui .muted {
+	color: var(--ui-muted);
+	font-size: 13px;
+}
+#gameui .gold {
+	color: #f2cc60;
+	font-variant-numeric: tabular-nums;
+}
+/* menu: compact icon row, bottom-left */
 #gameui .menu {
 	position: absolute;
-	left: 0;
-	top: 0;
-	bottom: 0;
-	width: 52px;
+	left: 8px;
+	bottom: 8px;
 	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	padding: 8px 5px;
-	background: linear-gradient(90deg, #1b1610, #120f0b);
-	border-right: 2px solid #5b4a2c;
+	gap: 4px;
+	padding: 4px;
+	background: color-mix(in srgb, var(--ui-panel) 92%, transparent);
+	border: 1px solid var(--ui-border);
+	border-radius: var(--ui-radius);
+	box-shadow: 0 4px 16px #0008;
 }
 #gameui .menu button {
 	position: relative;
-	height: 44px;
-	border: 1px solid #6b5a3a;
-	border-radius: 3px;
-	background: radial-gradient(#2e2619, #17130d);
-	font-size: 22px;
+	width: 40px;
+	height: 40px;
+	font-size: 18px;
 	line-height: 1;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 6px;
 }
-#gameui .menu button:hover,
+#gameui .menu button:hover {
+	background: var(--ui-raised);
+}
 #gameui .menu button.on {
-	border-color: #d9b45a;
-	background: radial-gradient(#4a3a1d, #1f1810);
+	background: var(--ui-raised);
+	border-color: var(--ui-accent);
 }
 #gameui .menu kbd {
 	position: absolute;
-	right: 2px;
-	bottom: 0;
-	font-size: 9px;
-	color: #9a8650;
+	right: 3px;
+	bottom: 1px;
+	font: 600 9px / 1 var(--ui-font);
+	color: var(--ui-muted);
 }
+#gameui .menu .badge {
+	position: absolute;
+	right: 1px;
+	top: 1px;
+	min-width: 15px;
+	padding: 0 4px;
+	font: 600 10px / 15px var(--ui-font);
+	font-style: normal;
+	text-align: center;
+	color: #111;
+	background: var(--ui-warn);
+	border-radius: 8px;
+}
+/* roster: portraits stacked top-right */
 #gameui .roster {
 	position: absolute;
-	right: 0;
-	top: 0;
-	bottom: 0;
-	width: 76px;
+	right: 8px;
+	top: 8px;
+	width: 64px;
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-	padding: 8px 5px;
-	background: linear-gradient(270deg, #1b1610, #120f0b);
-	border-left: 2px solid #5b4a2c;
-	overflow: auto;
 }
 #gameui .pc {
 	position: relative;
-	height: 84px;
-	border: 2px solid #4b3d24;
-	border-radius: 3px;
-	background: radial-gradient(#352b1b, #14100a);
+	height: 76px;
+	padding: 0;
+	overflow: hidden;
+	background: var(--ui-panel);
+	border: 2px solid var(--ui-border);
+	border-radius: var(--ui-radius);
 }
 #gameui .pc.on {
-	border-color: #d9b45a;
+	border-color: var(--ui-accent);
 }
 #gameui .pc.selected {
-	box-shadow: 0 0 0 2px #4cae5a inset;
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-good) 70%, transparent);
 }
 #gameui .pc .face {
-	font-size: 34px;
-	color: #e8d6a0;
+	position: absolute;
+	inset: 0 10px 16px 0;
+	display: grid;
+	place-items: center;
+	font-size: 28px;
+	font-weight: 600;
+	color: var(--ui-muted);
+}
+#gameui .pc .portrait {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: calc(100% - 8px);
+	height: calc(100% - 15px);
+	object-fit: cover;
 }
 #gameui .pc .n {
 	position: absolute;
-	left: 3px;
-	top: 1px;
+	left: 4px;
+	top: 2px;
 	font-size: 11px;
-	color: #bba768;
+	font-weight: 600;
+	color: var(--ui-text);
+	text-shadow: 0 0 3px #000;
 }
 #gameui .pc .hp {
 	position: absolute;
-	right: 3px;
-	top: 4px;
-	bottom: 16px;
+	right: 0;
+	top: 0;
+	bottom: 15px;
 	width: 6px;
-	background: #3a1410;
+	background: #3a1f22;
 	display: flex;
 	align-items: flex-end;
 }
 #gameui .pc .hp i {
 	display: block;
 	width: 100%;
-	background: #46b04c;
+	background: var(--ui-good);
 }
 #gameui .pc .nm {
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: 1px;
+	bottom: 0;
+	padding: 1px 3px;
 	font-size: 10px;
 	text-align: center;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	background: #0009;
 }
+/* windows */
 #gameui .win {
 	position: absolute;
-	max-width: calc(100% - 140px);
+	max-width: calc(100% - 90px);
 	max-height: calc(100% - 20px);
 	display: flex;
 	flex-direction: column;
-	background: linear-gradient(#211a11, #14100a);
-	border: 3px double #6b5a3a;
-	border-radius: 4px;
-	box-shadow: 0 8px 28px #000c;
+	background: var(--ui-bg);
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	box-shadow: 0 12px 40px #000a;
 }
 #gameui .win > header {
-	display: flex;
-	justify-content: center;
-	align-items: center;
 	position: relative;
+	display: flex;
+	align-items: center;
+	padding: 9px 40px 9px 14px;
 	cursor: move;
-	padding: 6px 30px;
-	font-size: 20px;
-	letter-spacing: 0.05em;
-	color: #e8b84a;
-	background: linear-gradient(#2c2212, #17110a);
-	border-bottom: 2px solid #5b4a2c;
 	user-select: none;
 	touch-action: none;
+	font-weight: 600;
+	background: var(--ui-panel);
+	border-bottom: 1px solid var(--ui-border);
+	border-radius: 10px 10px 0 0;
 }
 #gameui .win .x {
 	position: absolute;
-	right: 6px;
-	top: 4px;
-	width: 24px;
-	height: 24px;
-	border: 1px solid #6b5a3a;
-	background: #1b150d;
-	border-radius: 3px;
+	right: 8px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	font-size: 18px;
 	line-height: 1;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+	color: var(--ui-muted);
+}
+#gameui .win .x:hover {
+	background: var(--ui-raised);
+	color: var(--ui-text);
 }
 #gameui .win .body {
-	padding: 10px 12px 12px;
+	padding: 12px 14px 14px;
 	overflow: auto;
-}
-#gameui h4 {
-	margin: 10px 0 4px;
-	font-size: 13px;
-	font-weight: normal;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: #b79a52;
-	border-bottom: 1px solid #4b3d24;
-}
-#gameui .muted {
-	color: #8b7a4c;
-	font-size: 13px;
-}
-#gameui .inv-head {
-	display: flex;
-	justify-content: space-between;
-	padding: 5px 10px;
-	margin: 6px 0;
-	background: #0e0b07;
-	border: 1px solid #4b3d24;
-	font-size: 15px;
 }
 #gameui .partypick {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px;
 }
-#gameui .partypick button {
-	padding: 2px 8px;
-	font-size: 12px;
-	background: #1b150d;
-	border: 1px solid #4b3d24;
-	border-radius: 2px;
+#gameui .partypick button,
+#gameui .tabs button {
+	padding: 4px 11px;
+	font-size: 13px;
+	background: var(--ui-panel);
+	border: 1px solid var(--ui-border);
+	border-radius: 999px;
 }
-#gameui .partypick button.on {
-	border-color: #d9b45a;
-	color: #fff1c0;
+#gameui .partypick button.on,
+#gameui .tabs button.on {
+	background: var(--ui-accent);
+	border-color: var(--ui-accent);
+	color: #fff;
+}
+#gameui .tabs {
+	display: flex;
+	gap: 4px;
+	margin: 10px 0 6px;
+}
+#gameui .inv-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	padding: 8px 4px 4px;
+	margin: 6px 0 0;
+	font-size: 16px;
+	font-weight: 600;
+}
+#gameui .inv-head span:last-child {
+	font-size: 13px;
+	font-weight: 400;
+	color: var(--ui-muted);
 }
 #gameui .row {
 	display: flex;
@@ -498,46 +573,44 @@ fieldset {
 	width: 44px;
 	height: 44px;
 	padding: 0;
-	border: 1px solid #4b3d24;
-	background: #0c0906;
-	border-radius: 2px;
 	display: grid;
 	place-items: center;
+	background: var(--ui-panel);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
 }
 #gameui .slot.big {
 	height: 64px;
 }
 #gameui .slot img {
-	max-width: 40px;
-	max-height: 40px;
+	max-width: 38px;
+	max-height: 38px;
 	image-rendering: pixelated;
 }
 #gameui .slot i {
 	font-size: 9px;
-	color: #5c4f31;
 	font-style: normal;
 	text-transform: uppercase;
+	color: #566073;
 }
 #gameui .slot b {
 	position: absolute;
-	right: 2px;
-	bottom: 0;
+	right: 3px;
+	bottom: 1px;
 	font-size: 10px;
-	color: #f4e6b0;
-	text-shadow: 0 0 2px #000;
+	text-shadow: 0 0 3px #000;
 }
 #gameui .slot.full {
-	border-color: #7d6a3c;
+	background: var(--ui-raised);
 }
 #gameui .slot:hover,
 #gameui .slot.sel {
-	border-color: #e8c85a;
-	background: #1b150a;
+	border-color: var(--ui-accent);
 }
 #gameui .inv-grid {
 	display: grid;
 	grid-template-columns: 150px 1fr 110px;
-	gap: 10px;
+	gap: 12px;
 }
 #gameui .doll {
 	display: flex;
@@ -549,11 +622,12 @@ fieldset {
 	height: 130px;
 	display: grid;
 	place-items: center;
-	border: 1px solid #3b2f1b;
-	background: radial-gradient(#2c2415, #0e0b07);
-	color: #6b5a3a;
 	text-align: center;
 	font-size: 12px;
+	color: var(--ui-muted);
+	background: var(--ui-panel);
+	border: 1px dashed var(--ui-border);
+	border-radius: var(--ui-radius);
 }
 #gameui .stats {
 	display: flex;
@@ -561,39 +635,37 @@ fieldset {
 	gap: 8px;
 }
 #gameui .stat {
+	padding: 8px 4px;
 	text-align: center;
-	padding: 6px 2px;
-	border: 1px solid #4b3d24;
-	background: #0e0b07;
-	border-radius: 3px;
+	background: var(--ui-panel);
+	border: 1px solid var(--ui-border);
+	border-radius: var(--ui-radius);
 }
 #gameui .stat b {
 	display: block;
 	font-size: 20px;
-	color: #f1dc9b;
+	font-variant-numeric: tabular-nums;
 }
 #gameui .stat i {
 	font-size: 10px;
 	font-style: normal;
-	color: #8b7a4c;
+	color: var(--ui-muted);
 }
 #gameui .bar {
 	display: flex;
 	gap: 12px;
 	align-items: center;
-	margin-top: 8px;
-	padding: 6px 8px;
-	background: #0a0806;
-	border: 1px solid #4b3d24;
+	margin-top: 10px;
+	padding: 7px 10px;
 	font-size: 13px;
+	background: var(--ui-panel);
+	border: 1px solid var(--ui-border);
+	border-radius: var(--ui-radius);
 }
 #gameui .bar .hint {
 	flex: 1;
 	min-height: 1.2em;
-	color: #cdbb85;
-}
-#gameui .gold {
-	color: #ffd966;
+	color: var(--ui-muted);
 }
 #gameui .pack {
 	display: grid;
@@ -601,58 +673,62 @@ fieldset {
 	gap: 4px;
 }
 #gameui .acts {
-	margin-top: 8px;
+	margin-top: 10px;
 	display: flex;
 	gap: 6px;
 }
 #gameui .acts button,
 #gameui .storepick button,
 #gameui .srow button {
-	padding: 3px 12px;
-	background: #2a2012;
-	border: 1px solid #6b5a3a;
-	border-radius: 3px;
+	padding: 5px 14px;
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
 }
-#gameui button:disabled {
-	opacity: 0.4;
-	cursor: default;
+#gameui .acts button:hover:not(:disabled),
+#gameui .srow button:hover:not(:disabled) {
+	border-color: var(--ui-accent);
 }
 #gameui .cols {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 14px;
+	gap: 18px;
 }
 #gameui .kv {
 	display: flex;
 	justify-content: space-between;
-	padding: 1px 4px;
+	gap: 10px;
+	padding: 4px 2px;
 	font-size: 14px;
-	border-bottom: 1px dotted #3b2f1b;
+	border-bottom: 1px solid var(--ui-border);
+}
+#gameui .kv span {
+	color: var(--ui-muted);
 }
 #gameui .kv b {
-	color: #f1dc9b;
-	font-weight: normal;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
 }
 #gameui .lvl > i {
 	display: block;
-	margin: 6px 0 2px;
-	color: #8b7a4c;
+	margin: 8px 0 3px;
 	font-size: 12px;
+	color: var(--ui-muted);
 }
 #gameui .spell {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	width: 100%;
-	padding: 3px 6px;
+	padding: 4px 8px;
 	margin: 2px 0;
 	text-align: left;
-	background: #14100a;
-	border: 1px solid #3b2f1b;
-	border-radius: 2px;
+	background: var(--ui-panel);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
 }
-#gameui .spell.ready {
-	border-color: #7d6a3c;
+#gameui .spell.ready:hover {
+	border-color: var(--ui-accent);
 }
 #gameui .spell img,
 #gameui .spell .ph,
@@ -670,100 +746,109 @@ fieldset {
 	display: flex;
 	gap: 6px;
 	align-items: center;
-	margin: 8px 0;
+	margin: 10px 0;
 }
 #gameui .storepick input {
 	flex: 1;
-	padding: 3px 6px;
-	background: #0c0906;
-	border: 1px solid #4b3d24;
+	padding: 6px 8px;
 	color: inherit;
+	background: var(--ui-panel);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
 }
 #gameui .srow {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 3px 0;
-	border-bottom: 1px dotted #3b2f1b;
+	padding: 4px 0;
 	font-size: 13px;
+	border-bottom: 1px solid var(--ui-border);
 }
 #gameui .srow .nm {
 	flex: 1;
 }
 #gameui .srow b {
-	color: #ffd966;
-	font-weight: normal;
+	color: #f2cc60;
+	font-weight: 600;
 }
 #gameui .msg {
-	color: #9ed89e;
-	font-size: 13px;
 	margin: 2px 0;
+	font-size: 13px;
+	color: var(--ui-good);
 }
-
+/* action bar: centred, bottom */
 #gameui .actionbar {
 	position: absolute;
-	left: 60px;
-	right: 84px;
-	bottom: 6px;
+	left: 50%;
+	bottom: 8px;
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: calc(100% - 480px);
 	display: flex;
 	align-items: stretch;
-	gap: 10px;
-	padding: 6px 10px;
-	background: linear-gradient(#1f1810, #120e09);
-	border: 2px solid #5b4a2c;
-	border-radius: 6px;
-	box-shadow: 0 -4px 18px #000a;
+	gap: 12px;
+	padding: 8px 12px;
 	overflow-x: auto;
+	background: color-mix(in srgb, var(--ui-panel) 94%, transparent);
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	box-shadow: 0 6px 24px #000a;
 }
 #gameui .ab-who {
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	gap: 3px;
-	min-width: 96px;
+	min-width: 90px;
 	font-size: 13px;
 }
 #gameui .ab-who b {
-	color: #f1dc9b;
-	font-weight: normal;
+	font-weight: 600;
+}
+#gameui .ab-who .portrait {
+	width: 44px;
+	height: 54px;
+	object-fit: cover;
+	border-radius: 6px;
+	align-self: center;
 }
 #gameui .ab-hp {
 	display: block;
-	height: 6px;
-	background: #3a1410;
+	height: 5px;
+	background: #3a1f22;
 	border-radius: 3px;
 	overflow: hidden;
 }
 #gameui .ab-hp i {
 	display: block;
 	height: 100%;
-	background: #46b04c;
+	background: var(--ui-good);
 }
 #gameui .ab-who small {
-	color: #8b7a4c;
+	color: var(--ui-muted);
 }
 #gameui .ab-group {
 	display: flex;
 	flex-direction: column;
-	padding-left: 10px;
-	border-left: 1px solid #4b3d24;
+	padding-left: 12px;
+	border-left: 1px solid var(--ui-border);
 }
 #gameui .ab-group.grow {
 	flex: 1 1 auto;
 	min-width: 0;
 }
 #gameui .ab-group h5 {
-	margin: 0 0 3px;
+	margin: 0 0 4px;
 	font-size: 10px;
-	font-weight: normal;
-	letter-spacing: 0.1em;
+	font-weight: 600;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: #8b7a4c;
+	color: var(--ui-muted);
 }
 #gameui .ab-row {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 5px;
 	flex-wrap: wrap;
 	min-height: 44px;
 }
@@ -774,82 +859,79 @@ fieldset {
 	padding: 0;
 	display: grid;
 	place-items: center;
-	background: #0c0906;
-	border: 1px solid #5b4a2c;
-	border-radius: 3px;
 	flex: none;
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
 }
 #gameui .ab.empty {
+	background: transparent;
 	border-style: dashed;
-	border-color: #2e2517;
 }
 #gameui .ab img {
-	max-width: 38px;
-	max-height: 38px;
+	max-width: 36px;
+	max-height: 36px;
 	image-rendering: pixelated;
 }
 #gameui .ab b {
 	position: absolute;
-	right: 2px;
-	bottom: 0;
+	right: 3px;
+	bottom: 1px;
 	font-size: 11px;
-	color: #f4e6b0;
 	text-shadow:
 		0 0 3px #000,
 		0 0 3px #000;
 }
 #gameui .ab:hover:not(:disabled) {
-	border-color: #e8c85a;
-	background: #1f180b;
+	border-color: var(--ui-accent);
 	transform: translateY(-1px);
 }
 #gameui .ab.equipped {
-	border-color: #4cae5a;
-	box-shadow: 0 0 0 1px #4cae5a inset;
+	border-color: var(--ui-good);
+	box-shadow: 0 0 0 1px var(--ui-good) inset;
 }
 #gameui .ab.armed {
-	border-color: #ffd966;
-	box-shadow: 0 0 8px #ffd966;
+	border-color: var(--ui-warn);
 	animation: abpulse 1s infinite alternate;
 }
 #gameui .ab.spell {
-	border-color: #4c5879;
+	background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-raised));
 }
 @keyframes abpulse {
 	from {
-		box-shadow: 0 0 3px #ffd966;
+		box-shadow: 0 0 2px var(--ui-warn);
 	}
 	to {
-		box-shadow: 0 0 10px #ffd966;
+		box-shadow: 0 0 10px var(--ui-warn);
 	}
 }
 #gameui .sep {
 	width: 1px;
 	align-self: stretch;
 	margin: 4px 3px;
-	background: #4b3d24;
+	background: var(--ui-border);
 }
 #gameui .ab-cancel {
 	align-self: center;
-	padding: 6px 12px;
-	background: #3a1b14;
-	border: 1px solid #b05a46;
-	border-radius: 4px;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
+	padding: 6px 12px;
 	font-size: 13px;
+	background: color-mix(in srgb, var(--ui-bad) 22%, var(--ui-panel));
+	border: 1px solid var(--ui-bad);
+	border-radius: 6px;
 }
 #gameui .ab-cancel small {
 	font-size: 10px;
-	color: #d9a090;
+	color: var(--ui-muted);
 }
-
-/* ---- Game log window (ui/gamelog.js) ---- */
+/* game log (ui/gamelog.js) */
 #combatlog.gamelog {
 	position: absolute;
-	left: 62px;
-	bottom: 112px;
+	left: 50%;
+	margin-left: -210px;
+	bottom: 100px;
 	z-index: 9;
 	display: none;
 	flex-direction: column;
@@ -857,70 +939,65 @@ fieldset {
 	min-height: 90px;
 	padding: 0;
 	overflow: hidden;
-	background: linear-gradient(#17120c ee, #0e0b07 ee);
-	background: rgba(16, 12, 8, 0.92);
-	border: 2px solid #5b4a2c;
-	border-radius: 6px;
-	box-shadow: 0 6px 22px #000b;
-	color: #d8d8e4;
-	font-family: Georgia, "Times New Roman", serif;
-	font-size: 13px;
+	background: color-mix(in srgb, var(--ui-bg) 93%, transparent);
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	box-shadow: 0 8px 28px #000a;
+	color: var(--ui-text);
+	font: 13px / 1.45 var(--ui-font);
 }
 .gl-head {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 4px 6px 4px 10px;
+	padding: 5px 6px 5px 12px;
 	cursor: move;
 	user-select: none;
 	touch-action: none;
-	background: linear-gradient(#2c2212, #17110a);
-	border-bottom: 1px solid #5b4a2c;
-	color: #e8b84a;
-	letter-spacing: 0.05em;
+	font-weight: 600;
+	background: var(--ui-panel);
+	border-bottom: 1px solid var(--ui-border);
 }
 .gl-head > span {
 	flex: 1;
 }
 .gl-filters {
 	display: flex;
-	gap: 2px;
+	gap: 3px;
 }
 .gl-head button {
 	font: inherit;
-	font-size: 11px;
-	color: #cdbb85;
-	padding: 2px 7px;
-	background: #1b150d;
-	border: 1px solid #4b3d24;
-	border-radius: 3px;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--ui-muted);
+	padding: 2px 9px;
+	background: transparent;
+	border: 1px solid var(--ui-border);
+	border-radius: 999px;
 	cursor: pointer;
 }
 .gl-head button.on {
-	color: #fff1c0;
-	border-color: #d9b45a;
-	background: #2e2415;
-}
-.gl-head button:hover {
-	border-color: #8d7740;
+	color: #fff;
+	background: var(--ui-accent);
+	border-color: var(--ui-accent);
 }
 .gl-head .x {
-	width: 22px;
-	height: 22px;
+	width: 24px;
+	height: 24px;
 	padding: 0;
 	font-size: 16px;
 	line-height: 1;
+	border: 0;
 }
 .gl-body {
 	flex: 1;
 	overflow: auto;
 	padding: 6px 12px 8px;
 	scrollbar-width: thin;
-	scrollbar-color: #5b4a2c transparent;
+	scrollbar-color: var(--ui-border) transparent;
 }
 .gl-line {
 	margin: 2px 0;
-	line-height: 1.45;
 	overflow-wrap: anywhere;
 }
 .gl-line b {
@@ -930,7 +1007,7 @@ fieldset {
 	color: #ffb0a0;
 }
 .gl-line.system span {
-	color: #8a90a4;
+	color: var(--ui-muted);
 	font-style: italic;
 }
 .gl-more {
@@ -941,8 +1018,8 @@ fieldset {
 	padding: 3px 12px;
 	font: inherit;
 	font-size: 11px;
-	color: #1b150d;
-	background: #d9b45a;
+	color: #111;
+	background: var(--ui-warn);
 	border: 0;
 	border-radius: 10px;
 	cursor: pointer;
@@ -955,99 +1032,81 @@ fieldset {
 	width: 16px;
 	height: 16px;
 	cursor: nesw-resize;
-	background: linear-gradient(
-		225deg,
-		#8d7740 0 2px,
-		transparent 2px 5px,
-		#8d7740 5px 7px,
-		transparent 7px 10px,
-		#8d7740 10px 12px,
-		transparent 12px
-	);
 	touch-action: none;
 	z-index: 2;
+	background: linear-gradient(
+		225deg,
+		var(--ui-muted) 0 2px,
+		transparent 2px 5px,
+		var(--ui-muted) 5px 7px,
+		transparent 7px 10px,
+		var(--ui-muted) 10px 12px,
+		transparent 12px
+	);
+	opacity: 0.6;
 }
-#gameui .menu .badge {
-	position: absolute;
-	right: 2px;
-	top: 2px;
-	min-width: 15px;
-	padding: 0 3px;
-	font:
-		600 10px / 15px system-ui,
-		sans-serif;
-	font-style: normal;
-	text-align: center;
-	color: #1b150d;
-	background: #ffd966;
-	border-radius: 8px;
-}
-
-/* ---- Dialogue panel: docked, transcript + numbered answers ---- */
+/* dialogue */
 #dialog {
 	position: absolute;
-	left: 60px;
-	right: 84px;
-	bottom: 6px;
+	left: 50%;
+	transform: translateX(-50%);
+	bottom: 8px;
+	width: min(820px, calc(100% - 180px));
 	max-height: 62%;
 	z-index: 14;
 	display: none;
 	flex-direction: column;
-	background: linear-gradient(#1f1810, #120e09);
-	border: 3px double #6b5a3a;
-	border-radius: 6px;
-	box-shadow: 0 -6px 30px #000c;
-	color: #e6dcc0;
-	font-family: Georgia, "Times New Roman", serif;
-	font-size: 15px;
-	line-height: 1.5;
 	overflow: hidden;
+	background: var(--ui-bg);
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	box-shadow: 0 -6px 30px #000b;
+	color: var(--ui-text);
+	font: 15px / 1.5 var(--ui-font);
 }
 #dialog-head {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 6px 12px;
-	background: linear-gradient(#2c2212, #17110a);
-	border-bottom: 2px solid #5b4a2c;
+	padding: 8px 14px;
+	background: var(--ui-panel);
+	border-bottom: 1px solid var(--ui-border);
 }
 #dialog-face {
-	width: 34px;
-	height: 34px;
+	width: 32px;
+	height: 32px;
 	display: grid;
 	place-items: center;
-	font-size: 20px;
-	color: #e8d6a0;
-	background: radial-gradient(#352b1b, #14100a);
-	border: 2px solid #6b5a3a;
-	border-radius: 4px;
+	font-weight: 600;
+	color: var(--ui-muted);
+	background: var(--ui-raised);
+	border-radius: 50%;
 }
 #dialog-face:empty {
 	visibility: hidden;
 }
 #dialog-name {
-	font-size: 19px;
-	font-weight: normal;
-	letter-spacing: 0.04em;
+	font-size: 16px;
+	font-weight: 600;
 }
 #dialog-head small {
 	margin-left: auto;
-	color: #8b7a4c;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
+	color: var(--ui-muted);
 	font-size: 11px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
 }
 #dialog-lines {
 	flex: 1 1 auto;
 	min-height: 70px;
 	overflow-y: auto;
-	padding: 10px 16px 4px;
+	padding: 12px 16px 4px;
 	scrollbar-width: thin;
-	scrollbar-color: #5b4a2c transparent;
+	scrollbar-color: var(--ui-border) transparent;
 }
 #dialog .line {
 	margin: 0 0 8px;
-	color: #a99a72;
+	color: var(--ui-muted);
 	white-space: pre-wrap;
 }
 #dialog .line b {
@@ -1055,27 +1114,26 @@ fieldset {
 	font-weight: 600;
 }
 #dialog .line.current {
-	color: #f4ecd2;
+	color: var(--ui-text);
 	font-size: 16px;
 }
 #dialog .line.choice {
-	color: #8fb6d8;
-	font-style: italic;
+	color: #8fb6ff;
 	text-align: right;
 }
 #dialog .line.choice b {
-	color: #8fb6d8 !important;
+	color: #8fb6ff !important;
 }
 #dialog-options {
 	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	padding: 6px 12px 12px;
+	gap: 5px;
+	padding: 8px 12px 12px;
 	max-height: 40%;
 	overflow-y: auto;
-	border-top: 1px solid #4b3d24;
-	background: #0e0b07;
+	border-top: 1px solid var(--ui-border);
+	background: var(--ui-panel);
 }
 #dialog-options:empty {
 	display: none;
@@ -1085,103 +1143,59 @@ fieldset {
 	gap: 10px;
 	align-items: baseline;
 	width: 100%;
+	padding: 8px 12px;
 	text-align: left;
-	padding: 7px 12px;
 	font: inherit;
-	color: #d9c58a;
+	color: var(--ui-text);
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
 	cursor: pointer;
-	background: #17120a;
-	border: 1px solid #3b2f1b;
-	border-radius: 3px;
 }
 #dialog-options button:hover,
 #dialog-options button:focus-visible {
-	color: #fff1c0;
-	border-color: #d9b45a;
-	background: #2a2012;
+	border-color: var(--ui-accent);
 	outline: none;
 }
 #dialog-options kbd {
 	flex: none;
 	min-width: 1.4em;
 	text-align: center;
-	font:
-		12px system-ui,
-		sans-serif;
-	color: #8b7a4c;
+	font: 600 12px var(--ui-font);
+	color: var(--ui-muted);
 }
 #dialog-options button.nav {
 	justify-content: center;
 }
-
-#gameui .pc .portrait {
-	position: absolute;
-	inset: 2px 12px 16px 2px;
-	width: calc(100% - 14px);
-	height: calc(100% - 18px);
-	object-fit: cover;
-	border-radius: 2px;
+#gameui .rec-grid {
+	display: grid;
+	grid-template-columns: 150px 1fr;
+	gap: 16px;
+	margin-top: 10px;
 }
-#gameui .ab-who .portrait {
-	width: 48px;
-	height: 60px;
-	object-fit: cover;
-	border: 1px solid #5b4a2c;
-	border-radius: 2px;
-	align-self: center;
-}
-
-/* ---- HUD layout per docs/ui-examples: full-bleed world, party portraits top-right,
-   log + centred quick bar bottom-centre, menu icons in the bottom-left corner ---- */
-#gameui .menu {
-	left: 6px;
-	top: auto;
-	bottom: 6px;
-	width: auto;
-	flex-direction: row;
+#gameui .rec-id {
+	display: flex;
+	flex-direction: column;
 	gap: 4px;
-	padding: 5px;
-	background: rgba(18, 14, 9, 0.88);
-	border: 2px solid #5b4a2c;
-	border-radius: 6px;
 }
-#gameui .menu button {
-	width: 40px;
-	height: 40px;
-	font-size: 19px;
+#gameui .rec-id .portrait {
+	width: 100%;
+	aspect-ratio: 3 / 4;
+	object-fit: cover;
+	border-radius: var(--ui-radius);
 }
-#gameui .roster {
-	top: 8px;
-	right: 8px;
-	bottom: auto;
-	width: 64px;
-	padding: 0;
-	gap: 5px;
-	background: none;
-	border: 0;
-	overflow: visible;
+#gameui .rec-id .face {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 3 / 4;
+	font-size: 42px;
+	font-weight: 600;
+	color: var(--ui-muted);
+	background: var(--ui-panel);
+	border: 1px dashed var(--ui-border);
+	border-radius: var(--ui-radius);
 }
-#gameui .pc {
-	height: 74px;
-	background: #0c0906;
-}
-#gameui .actionbar {
-	left: 50%;
-	right: auto;
-	transform: translateX(-50%);
-	width: max-content;
-	max-width: calc(100% - 340px);
-}
-#combatlog.gamelog {
-	left: 50%;
-	margin-left: -210px;
-}
-#gameui .win {
-	max-width: calc(100% - 90px);
-}
-#dialog {
-	left: 50%;
-	right: auto;
-	transform: translateX(-50%);
-	width: min(820px, calc(100% - 180px));
+#gameui .rec-id > b {
+	font-size: 16px;
+	margin-top: 4px;
 }
