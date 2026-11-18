@@ -439,19 +439,16 @@ export class GameControl {
 
 	/** DrawTargetReticles (GameControl.cpp) — mechanical port, unverified. */
 	drawTargetReticles() {
-		console.warn("unverified, mechanically translated: GameControl.DrawTargetReticles");
 		this.services.drawTargetReticles?.(this);
 	}
 
 	/** DrawTrackingArrows (GameControl.cpp) — mechanical port, unverified. */
 	drawTrackingArrows() {
-		console.warn("unverified, mechanically translated: GameControl.DrawTrackingArrows");
 		this.services.drawTrackingArrows?.(this);
 	}
 
 	/** FlagsChanged (GameControl.cpp:2766–2773) — mechanical port, unverified. */
 	flagsChanged(oldflags) {
-		console.warn("unverified, mechanically translated: GameControl.FlagsChanged");
 		if ((this.controlFlags ?? 0) & 1 /* IgnoreEvents */) {
 			this.clearMouseState();
 			this.vpVector = new Point(0, 0);
@@ -724,7 +721,6 @@ export class GameControl {
 
 	/** MoveViewportTo (GameControl.cpp:1727–1795) — mechanical port, unverified (viewport clamping). */
 	moveViewportTo(p, center, speed) {
-		console.warn("unverified, mechanically translated: GameControl.MoveViewportTo");
 		const area = this.currentArea();
 		let canMove = area != null;
 		let mwinh = 0;
@@ -1112,7 +1108,6 @@ export class GameControl {
 
 	/** TooltipText (GameControl.cpp) — mechanical port, unverified. */
 	tooltipText() {
-		console.warn("unverified, mechanically translated: GameControl.TooltipText");
 		const area = this.currentArea();
 		if (!area) return this.services.viewTooltipText?.() ?? "";
 		const gameMousePos = this.gameMousePos();
@@ -1298,7 +1293,6 @@ export class GameControl {
 
 	/** WillDraw (GameControl.cpp) — mechanical port, unverified. */
 	willDraw(drawFrame, clip) {
-		console.warn("unverified, mechanically translated: GameControl.WillDraw");
 		this.services.willDraw?.(this, drawFrame, clip);
 	}
 }
