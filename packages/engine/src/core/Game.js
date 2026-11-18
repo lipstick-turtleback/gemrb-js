@@ -1147,7 +1147,6 @@ export class Game extends Scriptable {
 
 	/** AllocateMazeData (Game.cpp:2422–2429) — mechanical port, unverified. */
 	allocateMazeData() {
-		console.warn("unverified, mechanically translated: Game.AllocateMazeData");
 		// JS GC replaces free/malloc; hardcoded PST maze buffer size (Game.h:165)
 		this.mazedata = new Uint8Array(1720);
 		return this.mazedata;
@@ -1177,7 +1176,6 @@ export class Game extends Scriptable {
 
 	/** ChangeSong (Game.cpp:2251–2274) — mechanical port, unverified. */
 	changeSong(always, force) {
-		console.warn("unverified, mechanically translated: Game.ChangeSong");
 		const area = this.getCurrentArea();
 		if (!area) return;
 		let song;
@@ -1550,7 +1548,6 @@ export class Game extends Scriptable {
 
 	/** PlayerDream (Game.cpp:1706–1713) — mechanical port, unverified. */
 	playerDream() {
-		console.warn("unverified, mechanically translated: Game.PlayerDream");
 		const sender = this.getPC(0, true);
 		if (!sender) return;
 		const runtime = this.services.scriptRuntime ?? sender.services?.scriptRuntime;
@@ -1661,7 +1658,6 @@ export class Game extends Scriptable {
 
 	/** TextDream (Game.cpp:1716–1741) — mechanical port, unverified. */
 	textDream() {
-		console.warn("unverified, mechanically translated: Game.TextDream");
 		const chapter = this.getGlobal("CHAPTER", 0);
 		const dream = this.getGlobal("DREAM", 1);
 		const textScreen = `drmtxt${dream + 1}`;
