@@ -261,12 +261,21 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 	const [hover, setHover] = useState("");
 	const [sel, setSel] = useState(null); // {index, slot, info}
 	const [msg, setMsg] = useState("");
+	const [qty, setQty] = useState(0); // 0 = move the whole stack
 	const inv = pc.inventory;
 	const L = eng.slotLayout();
 	const at = (i) => inv.getSlotItem(i);
+	const selStack =
+		sel && at(sel.index)?.Flags & 0x80 /* STACKED */ ? (at(sel.index)?.Usages[0] ?? 0) : 0;
+	const moveQty = selStack > 1 ? Math.min(Math.max(qty, 1), selStack) : 0;
 	const area = pc.getCurrentArea?.();
 	const move = async (from, to) => {
-		const r = eng.moveInventoryItem(pc, from, to);
+		const r = eng.moveInventoryItem(
+			pc,
+			from,
+			to,
+			from === sel?.index && moveQty < selStack ? moveQty : 0,
+		);
 		if (r.ok) {
 			setMsg("");
 			setSel(null);
@@ -389,6 +398,21 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 			<h4>Backpack</h4>
 			<div class="pack">{L.backpack.map((i) => mk(i))}</div>
 			<div class="acts">
+				{selStack > 1 && (
+					<label class="qty" title="How many to move when you click a destination slot">
+						Move
+						<button type="button" onClick={() => setQty(Math.max(1, (qty || selStack) - 1))}>
+							−
+						</button>
+						<b>{qty ? Math.min(qty, selStack) : selStack}</b>
+						<button type="button" onClick={() => setQty(Math.min(selStack, (qty || selStack) + 1))}>
+							+
+						</button>
+						<button type="button" onClick={() => setQty(0)}>
+							All
+						</button>
+					</label>
+				)}
 				<button type="button" disabled={!sel} onClick={use}>
 					Use
 				</button>

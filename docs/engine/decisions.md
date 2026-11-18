@@ -872,3 +872,9 @@ opcodes) and `damageRange` derives min–max (dice + folded bonus + strength). E
 unless forced; emits the Paused/Unpaused string) and `eng.setFormation/getFormationInfo` (Game.WhichFormation;
 a game with all-zero saved presets gets table order 0..4). UI: Space/menu pause with a PAUSED badge and a formation
 select in the action bar. Pinned in boot.test.js; verified in the browser pane.
+
+## 2026-11-18 — Stack splitting through inventory moves
+
+`moveInventoryItem(pc, from, to, count)` now supports partial moves: `Inventory.removeItem(slot, count)`
+(Inventory.cpp:530–555) splits the stack, the remainder stays, the part merges/places at the destination, and a
+refusal merges it back (no swap for partial moves). Inventory UI shows a quantity stepper for stacked items.

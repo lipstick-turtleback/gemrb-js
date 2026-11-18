@@ -1866,9 +1866,9 @@ export async function bootEngine({
 	 * Move an inventory item between slots with GemRB's rules: slot type + usability
 	 * (CanUseItemType), hand-slot exclusions (WhyCantEquip via AddSlotItem), stack merging,
 	 * and a swap when the destination is occupied. Nothing changes on failure.
-	 * @returns {{ok: boolean, hc?: number}} hc = HCStrings reason when refused
+	 * `count` moves only part of a stack. @returns {{ok: boolean, hc?: number}} hc = reason when refused
 	 */
-	function moveInventoryItem(pc, from, to) {
+	function moveInventoryItem(pc, from, to, count = 0) {
 		const inv = pc.inventory;
 		const src = inv.getSlotItem(from);
 		if (!src || from === to) return { ok: false };
@@ -1889,7 +1889,9 @@ export async function bootEngine({
 			if (other && !itemTypes.canUseItemType(backType, other, pc, true, true, say))
 				return { ok: false, hc: why };
 		}
-		const taken = inv.removeItem(from);
+		// a partial count splits the stack (Inventory::RemoveItem(slot, count)); the rest stays
+		const partial = count > 0 && src.Flags & IE_INV_ITEM.STACKED && count < src.Usages[0];
+		const taken = inv.removeItem(from, count);
 		const dstBefore = inv.getSlotItem(to);
 		const res = inv.addSlotItem(taken, to);
 		if (res === ASI.SUCCESS || res === ASI.SWAPPED) return { ok: true };
@@ -1898,7 +1900,7 @@ export async function bootEngine({
 			return { ok: true };
 		}
 		if (!dstBefore) why ??= inv.whyCantEquip(to, taken.Flags & IE_INV_ITEM.TWOHANDED, false);
-		if (dstBefore) {
+		if (dstBefore && !partial) {
 			// occupied and not mergeable: swap
 			const displaced = inv.removeItem(to);
 			if (inv.addSlotItem(taken, to) === ASI.SUCCESS) {

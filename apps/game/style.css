@@ -1291,3 +1291,23 @@ fieldset {
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
 }
+#gameui .qty {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-right: 10px;
+	font-size: 13px;
+	color: var(--ui-muted);
+}
+#gameui .qty b {
+	min-width: 2.2em;
+	text-align: center;
+	color: var(--ui-text);
+	font-variant-numeric: tabular-nums;
+}
+#gameui .qty button {
+	padding: 2px 9px;
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+}

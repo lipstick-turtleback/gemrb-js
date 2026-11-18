@@ -1010,3 +1010,36 @@ test("pause freezes scripts (soft pause refused in cutscenes) and formations sel
 	assert.equal(eng.game.getFormation(), 2);
 	assert.equal(eng.setFormation(7), false);
 });
+
+test("moving part of a stack splits it; the rest stays and a refused split restores the stack", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await eng.cache.prefetchItem("AROW01");
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	const inv = pc.inventory;
+	const L = eng.slotLayout();
+	const free = L.backpack.filter((i) => !inv.getSlotItem(i));
+	const [a, b] = free;
+	inv.addSlotItemRes("AROW01", a, 20, 0, 0);
+	const stack = () => inv.getSlotItem(a)?.Usages[0];
+	assert.equal(stack(), 20);
+	assert.equal(eng.moveInventoryItem(pc, a, b, 5).ok, true);
+	assert.equal(stack(), 15, "the remainder stays");
+	assert.equal(inv.getSlotItem(b).Usages[0], 5);
+	// splitting into a slot that cannot take arrows restores the stack
+	const helm = L.helm;
+	assert.equal(eng.moveInventoryItem(pc, a, helm, 3).ok, false);
+	assert.equal(stack(), 15);
+	// moving the whole count behaves like a normal move
+	assert.equal(eng.moveInventoryItem(pc, b, free[2], 5).ok, true);
+	assert.equal(inv.getSlotItem(free[2]).Usages[0], 5);
+});
