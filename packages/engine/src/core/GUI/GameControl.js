@@ -781,79 +781,66 @@ export class GameControl {
 
 	/** OnCheatKeyRelease (GameControl.cpp) — mechanical port, unverified. */
 	onCheatKeyRelease(key, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnCheatKeyRelease");
 		return this.services.onCheatKeyRelease?.(this, key, mod) ?? false;
 	}
 
 	/** OnControllerButtonDown (GameControl.cpp) — mechanical port, unverified. */
 	onControllerButtonDown(ce) {
-		console.warn("unverified, mechanically translated: GameControl.OnControllerButtonDown");
 		return this.services.onControllerButtonDown?.(this, ce) ?? false;
 	}
 
 	/** OnGlobalMouseMove (GameControl.cpp) — mechanical port, unverified. */
 	onGlobalMouseMove(e) {
-		console.warn("unverified, mechanically translated: GameControl.OnGlobalMouseMove");
 		return this.services.onGlobalMouseMove?.(this, e) ?? false;
 	}
 
 	/** OnKeyPress (GameControl.cpp) — mechanical port, unverified. */
 	onKeyPress(key, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnKeyPress");
 		return this.services.onKeyPress?.(this, key, mod) ?? false;
 	}
 
 	/** OnKeyRelease (GameControl.cpp) — mechanical port, unverified. */
 	onKeyRelease(key, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnKeyRelease");
 		return this.services.onKeyRelease?.(this, key, mod) ?? false;
 	}
 
 	/** OnMouseDown (GameControl.cpp) — mechanical port, unverified. */
 	onMouseDown(me, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnMouseDown");
 		return this.services.onMouseDown?.(this, me, mod) ?? false;
 	}
 
 	/** OnMouseDrag (GameControl.cpp) — mechanical port, unverified. */
 	onMouseDrag(me) {
-		console.warn("unverified, mechanically translated: GameControl.OnMouseDrag");
 		return this.services.onMouseDrag?.(this, me) ?? false;
 	}
 
 	/** OnMouseOver (GameControl.cpp) — mechanical port, unverified. */
 	onMouseOver(me) {
-		console.warn("unverified, mechanically translated: GameControl.OnMouseOver");
 		return this.services.onMouseOver?.(this, me) ?? false;
 	}
 
 	/** OnMouseUp (GameControl.cpp) — mechanical port, unverified. */
 	onMouseUp(me, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnMouseUp");
 		return this.services.onMouseUp?.(this, me, mod) ?? false;
 	}
 
 	/** OnMouseWheelScroll (GameControl.cpp) — mechanical port, unverified. */
 	onMouseWheelScroll(delta) {
-		console.warn("unverified, mechanically translated: GameControl.OnMouseWheelScroll");
 		return this.services.onMouseWheelScroll?.(this, delta) ?? false;
 	}
 
 	/** OnTouchDown (GameControl.cpp) — mechanical port, unverified. */
 	onTouchDown(te, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnTouchDown");
 		return this.services.onTouchDown?.(this, te, mod) ?? false;
 	}
 
 	/** OnTouchGesture (GameControl.cpp) — mechanical port, unverified. */
 	onTouchGesture(gesture) {
-		console.warn("unverified, mechanically translated: GameControl.OnTouchGesture");
 		return this.services.onTouchGesture?.(this, gesture) ?? false;
 	}
 
 	/** OnTouchUp (GameControl.cpp) — mechanical port, unverified. */
 	onTouchUp(te, mod) {
-		console.warn("unverified, mechanically translated: GameControl.OnTouchUp");
 		return this.services.onTouchUp?.(this, te, mod) ?? false;
 	}
 
