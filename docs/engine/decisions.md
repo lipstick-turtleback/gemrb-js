@@ -1079,3 +1079,9 @@ The Lab (Debug tools) gained world scenarios: pick any door/container of the cur
 **Use** (`clickContainer` or `OpenDoor`) / **Pick lock** (`PickLock`) / **Disarm** (`RemoveTraps`); a store box (`StartStore("REF",Myself)` — `eng.onStoreOpen` is a write-only host hook,
 so the script action is the only path that reaches it, same as a real visit) and **Talk to nearest** (`tryToTalk`). Verified on AR0602 (56 selectable objects): lock/trap state changes,
 PickLock queued on Chest1, SHOP01 opens the Barter window, talking starts with the Jailkeep Golem. Presets/scenarios are manual harness tools (e2e stays archived, rule 8).
+
+## 2026-11-18 — Real ground icons for loot piles
+
+Piles draw the first ≤3 items' `GroundIcon` BAMs (cycle 0 frame 0 at the pile position, `Container::RefreshGroundIcons/Draw`, Container.cpp:45–131). Palette entry 1 (the selection outline)
+is blanked unless the pile is hovered/highlighted, via two cached decoded variants per BAM; the old diamond marker stays as the fallback while icons decode or for items without a ground icon.
+Verified in the browser with a hand-built pile (leather armor + potion icons overlap at the pile, as in the original); items without a ground icon (FIST) draw nothing.

@@ -123,6 +123,7 @@ function cleanupSprites() {
 	bodyBamCache.clear();
 	bodyFramesCache.clear();
 	projBamCache.clear();
+	groundIconCache.clear();
 	warnedResources.clear(); // re-diagnose missing resources for the new area
 }
 
@@ -135,6 +136,41 @@ const bodyFramesCache = new Map();
 /** Projectile BAM cycles decoded once per resref (null = decode failed/missing). */
 const projBamCache = new Map();
 const projBamPending = new Set();
+/**
+ * Ground icons for loot piles (Container::RefreshGroundIcons/Draw, Container.cpp:45–131): each item's
+ * GroundIcon BAM, cycle 0 frame 0, at the pile position (BAM hotspot positions it). GemRB blanks palette
+ * entry 1 (the selection outline) unless the pile is highlighted, so two variants are kept.
+ * Value: undefined = not requested, null = failed/missing, {normal, lit} = ready.
+ */
+const groundIconCache = new Map();
+function groundIcon(eng, ref) {
+	const key = ref.toUpperCase();
+	if (!groundIconCache.has(key)) {
+		groundIconCache.set(key, undefined);
+		(async () => {
+			try {
+				const bytes = await eng.scheduler.getBytes(key, TYPE_BY_EXT.bam).catch(() => null);
+				if (!bytes) return groundIconCache.set(key, null);
+				const bam = await parseBam({ name: key, bytes }, { compression: webCompression });
+				const first = bam.cycles[0]?.firstFrame ?? 0;
+				const variant = async (hideOutline) => {
+					const pal = bam.palette?.copy?.() ?? null;
+					if (pal && hideOutline) pal.colors[1].a = 0;
+					const d = bam.decodeFrame(first, pal ?? bam.palette ?? null);
+					const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
+					const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
+					liveBitmaps.add(image);
+					return { image, x: d.x, y: d.y };
+				};
+				groundIconCache.set(key, { normal: await variant(true), lit: await variant(false) });
+			} catch {
+				groundIconCache.set(key, null);
+			}
+		})();
+	}
+	return groundIconCache.get(key) ?? null;
+}
+
 /** Decode every cycle of a projectile BAM (BAMRes1) into ImageBitmaps. */
 async function projectileBam(eng, ref) {
 	const bytes = await eng.scheduler.getBytes(ref, TYPE_BY_EXT.bam).catch(() => null);
@@ -1524,7 +1560,22 @@ async function boot(filesystem, label) {
 				if (o.kind !== "pile") continue;
 				const p = o.container.Pos;
 				if (!p || !inView(p)) continue;
-				if (o.container.inventory.getSlotCount() === 0) continue; // emptied heap
+				const inv = o.container.inventory;
+				const count = inv.getSlotCount();
+				if (count === 0) continue; // emptied heap
+				// up to MAX_GROUND_ICON_DRAWN (3) icons, highest slot first like RefreshGroundIcons
+				let drew = false;
+				for (let i = Math.min(count, 3); i--; ) {
+					const ref = inv.getSlotItem(i)?.ItemResRef;
+					const itm = ref ? eng.gameData.getItem(ref.toUpperCase(), true) : null;
+					const icon = itm?.GroundIcon ? groundIcon(eng, itm.GroundIcon) : null;
+					if (!icon) continue;
+					const f = o === hoveredObj ? icon.lit : icon.normal;
+					ctx.drawImage(f.image, p.x - f.x, p.y - f.y);
+					drew = true;
+				}
+				if (drew) continue;
+				// fallback marker while the icons decode (or for items without a ground icon)
 				ctx.fillStyle = o === hoveredObj ? "#ffd080" : "#c8a850";
 				ctx.beginPath();
 				ctx.moveTo(p.x, p.y - 7);

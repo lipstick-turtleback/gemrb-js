@@ -195,7 +195,7 @@ generic "rendering" task):
 | 9 | **Fog draw** | per-frame cell walk (same as GemRB; GemRB does it in C++ with a GPU quad batch) | per-cell `fillRect` + BAM border blits each frame, allocates `FogPoint` per cell | **Done 2026-11-18:** offscreen fog layer rebuilt only when the camera cell window or an FNV hash of the explored/visible bitmaps changes |
 | 10 | **Actor sprite cache** | paletted frames from the cached `AnimationFactory`; recolour via palette | decoded RGBA ImageBitmaps per (animId,colors,cycle) — fixed 2026-11-18 to be shared across orientation/actors, but still a bitmap per colour variant | acceptable; palette-swap shader is the GemRB-faithful path (WebGL) |
 | 11 | **Wall redraw cost** | stencil rebuilt only on viewport change | one `clip()` + floor blit per overlapping wall per frame (culled to sprite footprints 2026-11-18) | superseded by #1 |
-| 12 | **Pile draw order** | piles drawn after actors, except corpse in the way (`Map.cpp:125–131`) | piles drawn before the entity pass | small: add `pile` kind to `painterOrder` |
+| 12 | **Pile draw order + ground icons** (icons done 2026-11-18: up to 3 item `GroundIcon` BAMs, cycle 0 frame 0, outline = palette index 1 shown only when highlighted — Container.cpp:45–131; order fixed earlier) | piles drawn after actors, except corpse in the way (`Map.cpp:125–131`) | piles drawn before the entity pass | small: add `pile` kind to `painterOrder` |
 
 ### What the host does *right* already
 - Viewport-culled terrain blit, camera clamp, centered start (§ "Viewport" in rendering-order).
