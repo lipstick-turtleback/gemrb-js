@@ -481,13 +481,14 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 	);
 }
 
-function SpellRow({ assets, eng, entry, onCast }) {
+/** Spell icon + name for one spellbook entry, resolved asynchronously. */
+function useSpell(eng, assets, ref) {
 	const [info, setInfo] = useState(null);
 	useEffect(() => {
 		let alive = true;
 		(async () => {
-			await eng.cache.prefetchSpell(entry.ref).catch(() => {});
-			const spl = eng.gameData.getSpell(entry.ref, true);
+			await eng.cache.prefetchSpell(ref).catch(() => {});
+			const spl = eng.gameData.getSpell(ref, true);
 			if (!spl || !alive) return;
 			const [name, icon] = await Promise.all([
 				assets.name(spl.SpellName),
@@ -498,43 +499,67 @@ function SpellRow({ assets, eng, entry, onCast }) {
 		return () => {
 			alive = false;
 		};
-	}, [assets, eng, entry.ref]);
+	}, [assets, eng, ref]);
+	return info;
+}
+
+function KnownRow({ eng, assets, entry, canMemorize, onMemorize }) {
+	const info = useSpell(eng, assets, entry.ref);
 	return (
 		<button
 			type="button"
 			class={`spell ${entry.mem ? "ready" : ""}`}
-			disabled={!entry.mem}
-			onClick={() => onCast(entry.ref)}
-			title={entry.mem ? "Cast" : "Not memorized"}
+			disabled={!canMemorize}
+			onClick={onMemorize}
+			title={canMemorize ? "Memorize" : "No free slot at this level"}
 		>
 			{info?.icon ? <img src={info.icon} alt="" /> : <span class="ph" />}
 			<span>{info?.name || entry.ref}</span>
-			<b>{entry.mem}</b>
+			{entry.mem ? <b>×{entry.mem}</b> : null}
 		</button>
 	);
 }
 
-function SpellsWin({ eng, assets, pc, pcs, setPc, onCast }) {
+function SlotIcon({ eng, assets, ref_, ready, onClick }) {
+	const info = useSpell(eng, assets, ref_ ?? "");
+	return (
+		<button
+			type="button"
+			class={`mslot ${ref_ ? (ready ? "ready" : "pending") : "empty"}`}
+			disabled={!ref_}
+			onClick={onClick}
+			title={
+				ref_
+					? `${info?.name ?? ref_} — ${ready ? "ready" : "needs rest"} · click to forget`
+					: "Empty slot"
+			}
+		>
+			{ref_ && info?.icon ? <img src={info.icon} alt="" /> : null}
+		</button>
+	);
+}
+
+/** Spellbook: Known (book tabs + level pager) | Memorized (slots per level). */
+function SpellsWin({ eng, assets, pc, pcs, setPc }) {
 	const book = pc.spellbook;
 	const types = [];
-	if (book) {
-		for (let type = 0; type < book.getTypes(); type++) {
-			const levels = [];
-			for (let lvl = 0; lvl < book.getSpellLevelCount(type); lvl++) {
-				const sm = book.spells[type][lvl];
-				const counts = new Map();
-				for (const ms of sm.memorizedSpells) {
-					if (ms.Flags) counts.set(ms.SpellResRef, (counts.get(ms.SpellResRef) ?? 0) + 1);
-				}
-				const entries = sm.knownSpells.map((ks) => ({
-					ref: ks.SpellResRef,
-					mem: counts.get(ks.SpellResRef) ?? 0,
-				}));
-				if (entries.length) levels.push({ lvl, entries });
-			}
-			if (levels.length) types.push({ type, levels });
-		}
+	for (let type = 0; book && type < book.getTypes(); type++) {
+		const known = Array.from(
+			{ length: book.getSpellLevelCount(type) },
+			(_, l) => book.spells[type][l],
+		).some((sm) => sm.knownSpells.length || sm.SlotCount);
+		if (known) types.push(type);
 	}
+	const [type, setType] = useState(null);
+	const [lvl, setLvl] = useState(0);
+	const [, bump] = useState(0);
+	const t = types.includes(type) ? type : (types[0] ?? 0);
+	const levels = book ? book.getSpellLevelCount(t) : 0;
+	const L = Math.min(lvl, Math.max(0, levels - 1));
+	const sm = book?.spells[t]?.[L];
+	const countMem = (sml, ref) =>
+		sml.memorizedSpells.filter((m) => m.SpellResRef.toUpperCase() === ref.toUpperCase()).length;
+	const free = sm ? sm.SlotCountWithBonus - sm.memorizedSpells.length : 0;
 	return (
 		<div class="spells">
 			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
@@ -543,25 +568,93 @@ function SpellsWin({ eng, assets, pc, pcs, setPc, onCast }) {
 				<span>{className(eng, pc)}</span>
 			</div>
 			{types.length === 0 && <p class="muted">{charName(pc)} knows no spells.</p>}
-			{types.map(({ type, levels }) => (
-				<div key={type}>
-					<h4>{BOOKS[type] ?? `Book ${type}`}</h4>
-					{levels.map(({ lvl, entries }) => (
-						<div key={lvl} class="lvl">
-							<i>Level {lvl + 1}</i>
-							{entries.map((e) => (
-								<SpellRow
-									key={`${type}${lvl}${e.ref}`}
-									assets={assets}
+			{types.length > 0 && (
+				<>
+					<div class="tabs" role="tablist">
+						{types.map((ty) => (
+							<button
+								type="button"
+								role="tab"
+								key={ty}
+								class={ty === t ? "on" : ""}
+								onClick={() => setType(ty)}
+							>
+								{BOOKS[ty] ?? `Book ${ty}`}
+							</button>
+						))}
+					</div>
+					<div class="cols">
+						<div>
+							<h4>Known</h4>
+							<div class="pager">
+								<button
+									type="button"
+									disabled={L <= 0}
+									onClick={() => setLvl(L - 1)}
+									aria-label="Previous level"
+								>
+									‹
+								</button>
+								<b>Level {L + 1}</b>
+								<button
+									type="button"
+									disabled={L >= levels - 1}
+									onClick={() => setLvl(L + 1)}
+									aria-label="Next level"
+								>
+									›
+								</button>
+							</div>
+							{sm?.knownSpells.length === 0 && <p class="muted">No spells known at this level.</p>}
+							{sm?.knownSpells.map((ks) => (
+								<KnownRow
+									key={ks.SpellResRef}
 									eng={eng}
-									entry={e}
-									onCast={onCast}
+									assets={assets}
+									entry={{ ref: ks.SpellResRef, mem: countMem(sm, ks.SpellResRef) }}
+									canMemorize={free > 0}
+									onMemorize={() => {
+										eng.memorizeSpell(pc, t, L, ks.SpellResRef);
+										bump((n) => n + 1);
+									}}
 								/>
 							))}
 						</div>
-					))}
-				</div>
-			))}
+						<div>
+							<h4>Memorized</h4>
+							{Array.from({ length: levels }, (_, l) => {
+								const m = book.spells[t][l];
+								if (!m.SlotCountWithBonus && !m.memorizedSpells.length) return null;
+								const total = Math.max(m.SlotCountWithBonus, m.memorizedSpells.length);
+								return (
+									<div key={l} class="mrow">
+										<span class="lv">{l + 1}</span>
+										<div class="mslots">
+											{Array.from({ length: total }, (_, i) => {
+												const ms = m.memorizedSpells[i];
+												return (
+													<SlotIcon
+														key={i}
+														eng={eng}
+														assets={assets}
+														ref_={ms?.SpellResRef}
+														ready={Boolean(ms?.Flags)}
+														onClick={() => {
+															eng.unmemorizeSpell(pc, t, l, ms.SpellResRef);
+															bump((n) => n + 1);
+														}}
+													/>
+												);
+											})}
+										</div>
+									</div>
+								);
+							})}
+							<p class="muted">New picks become ready after the party rests.</p>
+						</div>
+					</div>
+				</>
+			)}
 		</div>
 	);
 }

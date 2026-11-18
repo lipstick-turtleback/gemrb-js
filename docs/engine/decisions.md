@@ -838,3 +838,11 @@ WhyCantEquip, added `eng.slotLayout()` (derived from slottype.2da — the UI's h
 were wrong for BG2: amulet 0 … helm 6 … quick 15–17 … backpack 18–33 … weapons 35–38),
 `eng.moveInventoryItem` (type/usability check, merge, swap, rollback, refusal reason) and
 `getNextLevelExp` (xplevel.2da). Remaining gaps are tabulated in docs/web/ui-design.md §9. Gate 2471/0.
+
+## 2026-11-18 — Spellbook memorize/unmemorize for the host
+
+`Spellbook.memorizeSpell`/`unmemorizeSpell` were missing the `ClearSpellInfo()` cache invalidation
+(Spellbook.cpp:761,804). Added, plus `eng.memorizeSpell(pc,type,level,ref,usable=false)` (known spell,
+free slot at that level; new picks are not ready until the party rests) and `eng.unmemorizeSpell`
+(depleted copies first). The Spells window now shows Known (book tabs, level pager, memorize on click)
+and Memorized (slots per level; ready = green, needs rest = amber, click forgets). Pinned in boot.test.js.

@@ -383,6 +383,7 @@ export class Spellbook {
 		}
 		const memSpl = new CREMemorizedSpell(spell.SpellResRef, usable ? 1 : 0);
 		sm.memorizedSpells.push(memSpl);
+		this.clearSpellInfo(); // Spellbook.cpp:761
 		return true;
 	}
 
@@ -397,6 +398,7 @@ export class Spellbook {
 					if (flags === 2 && ms.Flags === 0) continue; // only non-depleted
 					if (deplete) ms.Flags = 0;
 					else sm.memorizedSpells.splice(s, 1);
+					this.clearSpellInfo(); // Spellbook.cpp:804
 					return true;
 				}
 			}

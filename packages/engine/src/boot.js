@@ -2242,6 +2242,30 @@ export async function bootEngine({
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,
+		/**
+		 * Memorize a known spell into a free slot of its level (Spellbook::MemorizeSpell). The copy is
+		 * not ready until the party rests (`usable` false), matching the original's prepare-then-rest
+		 * flow. @returns {boolean} false when the level has no free slot or the spell is not known
+		 */
+		memorizeSpell: (pc, type, level, ref, usable = false) => {
+			const book = pc.spellbook;
+			const known = book?.spells[type]?.[level]?.knownSpells.find(
+				(k) => k.SpellResRef.toUpperCase() === ref.toUpperCase(),
+			);
+			return known ? book.memorizeSpell(known, usable) : false;
+		},
+		/** Remove one memorized copy of `ref` at (type, level); depleted copies go first. */
+		unmemorizeSpell: (pc, type, level, ref) => {
+			const sm = pc.spellbook?.spells[type]?.[level];
+			if (!sm) return false;
+			const same = (m) => m.SpellResRef.toUpperCase() === ref.toUpperCase();
+			let idx = sm.memorizedSpells.findLastIndex((m) => same(m) && !m.Flags);
+			if (idx < 0) idx = sm.memorizedSpells.findLastIndex(same);
+			if (idx < 0) return false;
+			sm.memorizedSpells.splice(idx, 1);
+			pc.spellbook.clearSpellInfo();
+			return true;
+		},
 		/** XP needed for the next level of the PC's primary class (0 when capped/unknown). */
 		nextLevelXP: (pc) => {
 			const name = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)]?.split("_")[0];

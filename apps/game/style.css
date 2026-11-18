@@ -1205,3 +1205,64 @@ fieldset {
 #gameui .slot[draggable="true"] {
 	cursor: grab;
 }
+#gameui .pager {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	margin: 4px 0 8px;
+}
+#gameui .pager button {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	font-size: 16px;
+	line-height: 1;
+	background: var(--ui-raised);
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+}
+#gameui .mrow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0;
+}
+#gameui .mrow .lv {
+	width: 18px;
+	text-align: center;
+	font-weight: 600;
+	color: var(--ui-muted);
+}
+#gameui .mslots {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+#gameui .mslot {
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	border-radius: 6px;
+	background: var(--ui-panel);
+	border: 1px dashed var(--ui-border);
+}
+#gameui .mslot img {
+	max-width: 28px;
+	max-height: 28px;
+	image-rendering: pixelated;
+}
+#gameui .mslot.ready {
+	border: 1px solid var(--ui-good);
+	background: var(--ui-raised);
+}
+#gameui .mslot.pending {
+	border: 1px solid var(--ui-warn);
+	background: var(--ui-raised);
+	opacity: 0.75;
+}
+#gameui .mslot:hover:not(:disabled) {
+	border-color: var(--ui-bad);
+}

@@ -886,3 +886,35 @@ test("slot layout comes from slottype.2da; inventory moves follow slot type, usa
 	assert.equal(eng.moveInventoryItem(pc, b2, free).ok, true);
 	assert.equal(at(free), "POTN08");
 });
+
+test("memorize / unmemorize respect the slot count of the spell level", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	await eng.cache.prefetchSpell("SPWI112");
+	const pc = eng.createPartyMember({ classId: 1, level: 5, name: "MAGE" });
+	const book = pc.spellbook;
+	assert.ok(book, "a mage has a spellbook");
+	// find any known level-1 wizard spell; give the level exactly one slot
+	const type = 1;
+	const known = book.spells[type][0].knownSpells[0];
+	assert.ok(known, "the new mage knows a level 1 spell");
+	book.setMemorizableSpellsCount(1, type, 0);
+	const before = book.spells[type][0].memorizedSpells.length;
+	book.spells[type][0].memorizedSpells.length = 0;
+	assert.equal(eng.memorizeSpell(pc, type, 0, known.SpellResRef), true);
+	assert.equal(eng.memorizeSpell(pc, type, 0, known.SpellResRef), false, "slot count reached");
+	assert.equal(book.spells[type][0].memorizedSpells.length, 1);
+	assert.equal(eng.unmemorizeSpell(pc, type, 0, known.SpellResRef), true);
+	assert.equal(book.spells[type][0].memorizedSpells.length, 0);
+	assert.equal(eng.memorizeSpell(pc, type, 0, "NOTKNOWN"), false);
+	assert.ok(before >= 0);
+});
