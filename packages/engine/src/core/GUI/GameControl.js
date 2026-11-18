@@ -900,7 +900,6 @@ export class GameControl {
 
 	/** PerformActionOn (GameControl.cpp:2552–2648) — mechanical port, unverified (clicked-actor action). */
 	performActionOn(actor) {
-		console.warn("unverified, mechanically translated: GameControl.PerformActionOn");
 		const game = this.services.game;
 		// determining the type of the clicked actor
 		let type = actor.getStat(IE.IE_EA);
@@ -1037,7 +1036,6 @@ export class GameControl {
 
 	/** SelectActor (GameControl.cpp) — mechanical port, unverified. */
 	selectActor(whom, type) {
-		console.warn("unverified, mechanically translated: GameControl.SelectActor");
 		const game = this.services.game;
 		if (whom === -1) {
 			game?.selectActor(null, true, 0 /* SELECT_NORMAL */);
@@ -1178,7 +1176,6 @@ export class GameControl {
 
 	/** TryToAttack (GameControl.cpp:1803–1807) — mechanical port, unverified. */
 	tryToAttack(source, tgt) {
-		console.warn("unverified, mechanically translated: GameControl.TryToAttack");
 		if (source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial3()", tgt));
 	}
@@ -1265,7 +1262,6 @@ export class GameControl {
 
 	/** TryToTalk (GameControl.cpp:1978–1991) — mechanical port, unverified. */
 	tryToTalk(source, tgt) {
-		console.warn("unverified, mechanically translated: GameControl.TryToTalk");
 		if (
 			source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
 			source.fxqueue?.hasEffectWithParam?.(this.services.puppetRef, 3)
