@@ -280,7 +280,6 @@ export class GameControl {
 
 	/** CanRun (GameControl.cpp) — mechanical port, unverified. */
 	canRun(actor) {
-		console.warn("unverified, mechanically translated: GameControl.CanRun");
 		if (!actor) return false;
 		const hasRun = this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
 		if (!hasRun) return false;
@@ -321,7 +320,6 @@ export class GameControl {
 
 	/** CommandSelectedMovement (GameControl.cpp:2402–2452) — mechanical port, unverified (sorted party movement). */
 	commandSelectedMovement(p, formation, append, tryToRun) {
-		console.warn("unverified, mechanically translated: GameControl.CommandSelectedMovement");
 		const game = this.services.game;
 		// construct a sorted party: first from the actual party
 		const party = [];
@@ -360,7 +358,6 @@ export class GameControl {
 
 	/** CreateMovement (GameControl.cpp:259–286) — mechanical port, unverified (only PST supports RunToPoint). */
 	createMovement(actor, p, append, tryToRun) {
-		console.warn("unverified, mechanically translated: GameControl.CreateMovement");
 		const run = tryToRun || this.AlwaysRun;
 		let action;
 		if (append) {
@@ -947,7 +944,6 @@ export class GameControl {
 
 	/** PerformSelectedAction (GameControl.cpp:2352–2400) — mechanical port, unverified. */
 	performSelectedAction(p) {
-		console.warn("unverified, mechanically translated: GameControl.PerformSelectedAction");
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
 		const targetActor = area?.getActor?.(p, this.targetTypes & ~GA.NO_HIDDEN);
@@ -1077,7 +1073,6 @@ export class GameControl {
 
 	/** ShouldRun (GameControl.cpp) — mechanical port, unverified. */
 	shouldRun(actor) {
-		console.warn("unverified, mechanically translated: GameControl.ShouldRun");
 		return this.canRun(actor) && this.AlwaysRun;
 	}
 
