@@ -23,6 +23,10 @@
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags } from "../../core/GUI/Button.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
+import { ScrollBar } from "../../core/GUI/ScrollBar.js";
+import { Slider } from "../../core/GUI/Slider.js";
+import { TextArea } from "../../core/GUI/TextArea.js";
+import { TextEdit } from "../../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
@@ -270,6 +274,31 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			else align |= IE_FONT_ALIGN_MIDDLE;
 			ctrl.setAlignment(align);
 			if (j & 1) ctrl.setFlags(LabelFlags.UseColor, BitOp.OR);
+		} else if (c.type === CHU_CONTROL.SLIDER) {
+			ctrl = new Slider(frame, { x: c.knobX ?? 0, y: c.knobY ?? 0 });
+		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
+			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
+			ctrl.font = services.getFont?.(c.font) ?? null;
+			if (c.initialText) ctrl.setText(c.initialText);
+		} else if (c.type === CHU_CONTROL.TEXTAREA) {
+			ctrl = new TextArea(
+				frame,
+				services.getFont?.(c.fontMain) ?? null,
+				services.getFont?.(c.fontInitials) ?? null,
+			);
+		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
+			ctrl = new ScrollBar(frame);
+			ctrl.setImages({
+				bam: c.image,
+				cycle: c.cycle,
+				upUnpressed: c.frameUpUnpressed,
+				upPressed: c.frameUpPressed,
+				downUnpressed: c.frameDownUnpressed,
+				downPressed: c.frameDownPressed,
+				trough: c.frameTrough,
+				slider: c.frameSlider,
+			});
+			ctrl.textareaId = c.textareaId;
 		}
 		if (ctrl) {
 			ctrl.controlId = c.controlId;
