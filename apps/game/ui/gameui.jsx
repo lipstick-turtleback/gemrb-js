@@ -1053,7 +1053,13 @@ function ActionBar({ eng, assets, pc, api }) {
 	const hp = pc.getStat(IE.IE_HITPOINTS);
 	const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
 	return (
-		<div class="actionbar" role="toolbar" aria-label={`${charName(pc)} actions`}>
+		<Panel
+			id="actionbar"
+			cls="actionbar"
+			label={`${charName(pc)} actions`}
+			role="toolbar"
+			defMode="h"
+		>
 			<div class="ab-who">
 				<Portrait assets={assets} pc={pc} />
 				<b>{charName(pc)}</b>
@@ -1159,7 +1165,103 @@ function ActionBar({ eng, assets, pc, api }) {
 					Cancel ✕<small>pick a target</small>
 				</button>
 			)}
-		</div>
+		</Panel>
+	);
+}
+
+/**
+ * Floating HUD panel: draggable by its grip, layout toggle (vertical / horizontal / grid), position and
+ * mode persisted per id. Double-click the grip to reset. Children render inside `.items`.
+ */
+const MODE_ICON = { v: "▯", h: "▭", grid: "▦" };
+const MODE_NAME = { v: "vertical", h: "horizontal", grid: "grid" };
+function Panel({
+	id,
+	cls,
+	tag = "div",
+	label,
+	defMode = "h",
+	modes = ["v", "h", "grid"],
+	children,
+	role,
+}) {
+	const key = `grb.ui.${id}`;
+	const load = () => {
+		try {
+			return JSON.parse(localStorage.getItem(key) ?? "null") ?? {};
+		} catch {
+			return {};
+		}
+	};
+	const [st, setSt] = useState(() => ({ mode: defMode, x: null, y: null, ...load() }));
+	const drag = useRef(null);
+	const root = useRef(null);
+	const persist = (next) => {
+		setSt(next);
+		try {
+			localStorage.setItem(key, JSON.stringify(next));
+		} catch {
+			/* storage unavailable */
+		}
+	};
+	const Tag = tag;
+	const pos =
+		st.x == null
+			? undefined
+			: { left: st.x, top: st.y, right: "auto", bottom: "auto", transform: "none" };
+	return (
+		<Tag
+			ref={root}
+			class={`panel ${cls}`}
+			data-mode={st.mode}
+			style={pos}
+			aria-label={label}
+			role={role}
+		>
+			<div
+				class="grip"
+				title="Drag to move · double-click to reset"
+				onPointerDown={(e) => {
+					const r = root.current.getBoundingClientRect();
+					const p = root.current.offsetParent.getBoundingClientRect();
+					drag.current = {
+						dx: e.clientX - r.left,
+						dy: e.clientY - r.top,
+						p,
+						w: r.width,
+						h: r.height,
+					};
+					e.currentTarget.setPointerCapture(e.pointerId);
+				}}
+				onPointerMove={(e) => {
+					const d = drag.current;
+					if (!d) return;
+					const x = Math.max(0, Math.min(e.clientX - d.p.left - d.dx, d.p.width - d.w));
+					const y = Math.max(0, Math.min(e.clientY - d.p.top - d.dy, d.p.height - d.h));
+					setSt((s) => ({ ...s, x, y }));
+				}}
+				onPointerUp={() => {
+					if (drag.current) persist({ ...st });
+					drag.current = null;
+				}}
+				onDblClick={() => persist({ mode: defMode, x: null, y: null })}
+			>
+				<span aria-hidden="true">⠿</span>
+				<button
+					type="button"
+					class="mode"
+					title={`Layout: ${MODE_NAME[st.mode]} (click to change)`}
+					aria-label={`Change ${label} layout`}
+					onPointerDown={(e) => e.stopPropagation()}
+					onClick={() =>
+						persist({ ...st, mode: modes[(modes.indexOf(st.mode) + 1) % modes.length] })
+					}
+				>
+					{MODE_ICON[st.mode]}
+				</button>
+			</div>
+			<div class="items">{children}</div>
+		</Tag>
 	);
 }
 
@@ -1178,7 +1280,7 @@ function Menu({ open, toggle, eng }) {
 	const logOpen = log ? log.style.display !== "none" : false;
 	const unread = Number(log?.dataset.unread ?? 0);
 	return (
-		<nav class="menu" aria-label="Game windows">
+		<Panel id="menu" tag="nav" cls="menu" label="Game windows" defMode="v">
 			{MENU.map(([id, label, key, glyph]) => (
 				<button
 					type="button"
@@ -1203,13 +1305,13 @@ function Menu({ open, toggle, eng }) {
 					) : null}
 				</button>
 			))}
-		</nav>
+		</Panel>
 	);
 }
 
 function Roster({ eng, assets, pcs, current, onPick }) {
 	return (
-		<aside class="roster" aria-label="Party">
+		<Panel id="roster" tag="aside" cls="roster" label="Party" defMode="v">
 			{pcs.map((pc, i) => {
 				const hp = pc.getStat(IE.IE_HITPOINTS);
 				const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
@@ -1231,7 +1333,7 @@ function Roster({ eng, assets, pcs, current, onPick }) {
 					</button>
 				);
 			})}
-		</aside>
+		</Panel>
 	);
 }
 

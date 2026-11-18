@@ -912,3 +912,9 @@ the gained levels are applied (`resolveClassAbilities(…, diff)` — remove pas
 `prefetchClassAbilities`, and caster slots are raised. `eng.canLevelUp(pc)` / `eng.levelUp(pc)`; Record's "Level up"
 button. Unsupported (reported as such): multiclass, dual-class, level drain, TNO per-class XP. Pinned in boot.test.js and
 class-kits.test.js.
+
+## 2026-11-18 — Draggable HUD panels with layout modes
+
+Menu, roster and action bar share a `Panel` component (ui/gameui.jsx): grip drag clamped to the stage, vertical /
+horizontal / grid toggle, per-panel persistence, double-click reset. The menu now defaults to a vertical strip on
+the left edge. Also removed a duplicate `StoreSession.steal` method left by a failed scripted edit.

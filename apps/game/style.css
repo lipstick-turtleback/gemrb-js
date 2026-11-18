@@ -1340,3 +1340,125 @@ fieldset {
 	background: var(--ui-raised);
 	color: var(--ui-muted);
 }
+
+/* ---- Draggable HUD panels with layout toggle (Panel in ui/gameui.jsx) ---- */
+#gameui .panel {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding: 0;
+	background: color-mix(in srgb, var(--ui-panel) 94%, transparent);
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	box-shadow: 0 6px 24px #000a;
+	max-width: none;
+	overflow: visible;
+}
+#gameui .panel .grip {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 1px 6px;
+	cursor: move;
+	user-select: none;
+	touch-action: none;
+	color: var(--ui-muted);
+	font-size: 12px;
+	line-height: 1;
+	border-bottom: 1px solid var(--ui-border);
+}
+#gameui .panel .grip .mode {
+	width: 20px;
+	height: 18px;
+	padding: 0;
+	font-size: 12px;
+	line-height: 1;
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	color: var(--ui-muted);
+}
+#gameui .panel .grip .mode:hover {
+	background: var(--ui-raised);
+	color: var(--ui-text);
+}
+#gameui .panel .items {
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+}
+#gameui .panel[data-mode="v"] .items {
+	flex-direction: column;
+}
+#gameui .panel[data-mode="h"] .items {
+	flex-direction: row;
+}
+#gameui .panel[data-mode="grid"] .items {
+	display: grid;
+	grid-template-columns: repeat(2, auto);
+}
+/* menu: vertical on the left edge by default */
+#gameui .menu {
+	left: 8px;
+	top: 80px;
+	bottom: auto;
+	right: auto;
+	flex-wrap: nowrap;
+	max-width: none;
+}
+#gameui .menu .items {
+	padding: 4px;
+}
+/* roster: top-right, vertical by default */
+#gameui .roster {
+	right: 8px;
+	top: 8px;
+	left: auto;
+	width: auto;
+	padding: 0;
+}
+#gameui .roster .items {
+	padding: 4px;
+}
+#gameui .roster[data-mode="h"] .pc,
+#gameui .roster[data-mode="grid"] .pc {
+	width: 64px;
+}
+/* action bar: bottom-centre; groups reflow with the layout mode */
+#gameui .actionbar {
+	left: 50%;
+	bottom: 8px;
+	top: auto;
+	right: auto;
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: calc(100% - 480px);
+	padding: 0;
+	overflow: hidden;
+}
+#gameui .actionbar .items {
+	gap: 12px;
+	align-items: stretch;
+	padding: 6px 10px 8px;
+	overflow: auto;
+}
+#gameui .actionbar[data-mode="v"],
+#gameui .actionbar[data-mode="grid"] {
+	max-width: min(420px, calc(100% - 200px));
+	max-height: calc(100% - 60px);
+}
+#gameui .actionbar[data-mode="v"] .items {
+	flex-direction: column;
+}
+#gameui .actionbar[data-mode="v"] .ab-group,
+#gameui .actionbar[data-mode="grid"] .ab-group {
+	padding-left: 0;
+	border-left: 0;
+	padding-top: 6px;
+	border-top: 1px solid var(--ui-border);
+}
+#gameui .actionbar[data-mode="grid"] .items {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}

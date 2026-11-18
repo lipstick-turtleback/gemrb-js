@@ -159,35 +159,6 @@ export class StoreSession {
 		return { ok: true };
 	}
 
-	/**
-	 * Steal entry `index` (GUISTORE.StealPressed): a percentage pickpocket check — success when
-	 * the thief's skill beats Roll(1,100) + the store's steal-failure chance. Success moves one copy
-	 * to the thief's pack marked STOLEN; failure ends the visit and triggers `stealFailed` (reputation
-	 * hit, the owner's StealFailed trigger, optionally an attack).
-	 */
-	steal(pc, index) {
-		const si = this.store.items[index];
-		if (!si) return { ok: false, reason: "missing" };
-		if (!(this.store.Flags & StoreActionFlags.Steal) || si.Flags & IE_INV_ITEM.UNSTEALABLE)
-			return { ok: false, reason: "no-steal" };
-		const skill = this.sv.pickpocket(pc);
-		const difficulty = this.sv.roll(1, 100, this.store.StealFailureChance);
-		if (skill <= difficulty) {
-			this.sv.stealFailed?.(pc);
-			return { ok: false, reason: "caught", closed: true };
-		}
-		const item = this.sv.makeItem(si, pc);
-		if (!item) return { ok: false, reason: "unknown-item" };
-		if (!this.sv.hasFeature?.(GFFlags.PST_STATE_FLAGS)) item.Flags |= IE_INV_ITEM.STOLEN;
-		if (pc.inventory.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS)
-			return { ok: false, reason: "space" };
-		if (si.InfiniteSupply !== -1) {
-			si.AmountInStock--;
-			if (si.AmountInStock <= 0) this.store.removeItem(si);
-		}
-		return { ok: true };
-	}
-
 	/** Party sells the pc's inventory slot to the store. */
 	sell(pc, slotIndex) {
 		const item = pc.inventory.getSlotItem(slotIndex);

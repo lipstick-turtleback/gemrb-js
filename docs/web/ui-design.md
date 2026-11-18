@@ -46,17 +46,22 @@ the log defaults to the top-left. Touch: every target ≥ 40 px.
 
 ## 3. Shared behaviour
 
-- **Active character** = first selected PC (fallback party leader). Roster click selects & makes active; every
+- **HUD panels** (menu, roster, action bar) are `Panel`s: drag by the grip (⠿), cycle the layout with the ▯ / ▭ / ▦
+  button (vertical / horizontal / 2-column grid), double-click the grip to reset. Position and mode persist per panel
+  in `localStorage` (`grb.ui.<id>`). Defaults: menu vertical on the left edge, roster vertical top-right, action bar
+  horizontal bottom-centre. Windows and the log were already draggable.
+
+* **Active character** = first selected PC (fallback party leader). Roster click selects & makes active; every
   character-bound window has a _party picker_ (pills) that changes only that window's subject, not the selection.
-- **Window frame**: title, close (×), drag by title, raise on click, Esc closes the top window, position clamped
+* **Window frame**: title, close (×), drag by title, raise on click, Esc closes the top window, position clamped
   to the viewport, persisted in `localStorage` per window id.
-- **Hotkeys** (ignored while typing in an input): `I` inventory, `C`/`R` record, `W`/`P` spells, `B` barter,
+* **Hotkeys** (ignored while typing in an input): `I` inventory, `C`/`R` record, `W`/`P` spells, `B` barter,
   `L` log, `J` journal, `M` map, `1–9` dialogue answers, `Esc` cancel armed target / close top window,
   `Space` pause (existing).
-- **Armed target state** (item/spell awaiting a target): world cursor changes, action bar shows the armed entry pulsing
+* **Armed target state** (item/spell awaiting a target): world cursor changes, action bar shows the armed entry pulsing
   with **Cancel**, `Esc`/right-click cancels, status line names the action.
-- **Tooltips**: name + one-line effect/cost + hotkey; items include weight and value, spells include level and school.
-- **Feedback**: every command that fails says why in the log (not enough gold, inventory full, target out of range,
+* **Tooltips**: name + one-line effect/cost + hotkey; items include weight and value, spells include level and school.
+* **Feedback**: every command that fails says why in the log (not enough gold, inventory full, target out of range,
   can't act in cutscene/dialogue). Controls disable while `canIssuePlayerCommand()` is false.
 
 ## 4. Windows
