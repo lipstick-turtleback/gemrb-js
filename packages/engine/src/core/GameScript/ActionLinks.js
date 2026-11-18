@@ -953,8 +953,9 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 	}
 }
 
-/** FindEscapePosition (Actions.cpp:6214–6231) — unverified, mechanically translated: */
-function findEscapePosition(pos, escapee, runtime) {
+/** FindEscapePosition (Actions.cpp:6214–6231) — verified: adjustNearestTravel,
+ * viewport-edge intercept fallback. Pinned by escape-position.test.js. */
+export function findEscapePosition(pos, escapee, runtime) {
 	const map = escapee.getCurrentArea();
 	if (!map) return false;
 	const found = map.getTileMap()?.adjustNearestTravel(pos);
@@ -968,8 +969,8 @@ function findEscapePosition(pos, escapee, runtime) {
 	return true;
 }
 
-/** NearEdge (GSUtils.cpp:1002–1005) — unverified, mechanically translated: */
-function nearEdge(escapee) {
+/** NearEdge (GSUtils.cpp:1002–1005) — verified: SMPos tile has TRAVEL flag. */
+export function nearEdge(escapee) {
 	return !!(escapee.getCurrentArea()?.getBlockedTile(escapee.SMPos) & PATH_MAP_FLAGS.TRAVEL);
 }
 
