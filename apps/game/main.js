@@ -1770,8 +1770,30 @@ async function boot(filesystem, label) {
 	}
 
 	// GemRB's timer gates scripts, effects and projectiles on the same tick.
-	function frame() {
+	// Perf counters + 60 fps cap: rAF follows the display (120/144 Hz screens would
+	// double the work), so skip callbacks arriving sooner than one 60 Hz frame.
+	// Skipped callbacks neither draw nor tick the engine (the timer is wall-clock).
+	const FRAME_MS = 1000 / 60;
+	const perf = { last: 0, frames: 0, ticks: 0, since: 0 };
+	const perfEl = document.createElement("div");
+	perfEl.id = "perf";
+	perfEl.setAttribute("aria-hidden", "true");
+	perfEl.style.cssText =
+		"position:absolute;top:4px;right:6px;z-index:50;padding:2px 6px;font:11px monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none";
+	stage.append(perfEl);
+	function frame(now = performance.now()) {
 		requestAnimationFrame(frame);
+		if (now - perf.last < FRAME_MS - 1) return; // 1ms slack for rAF jitter
+		perf.last = now;
+		perf.frames++;
+		if (now - perf.since >= 1000) {
+			const secs = (now - perf.since) / 1000;
+			if (perf.since)
+				perfEl.textContent = `${(perf.frames / secs).toFixed(0)} fps · ${(perf.ticks / secs).toFixed(0)} tps`;
+			perf.since = now;
+			perf.frames = 0;
+			perf.ticks = 0;
+		}
 		// GemRB loads maps synchronously. Freeze the host clock during async prefetch.
 		if (pendingLoads.size || swapping) {
 			suspendClock();
@@ -1787,7 +1809,9 @@ async function boot(filesystem, label) {
 			w: canvas.width / view.zoom,
 			h: canvas.height / view.zoom,
 		});
-		if (eng.updateGameLoop() && !pendingLoads.size && eng.game.getCurrentArea() === map) {
+		const advanced = eng.updateGameLoop();
+		if (advanced) perf.ticks++;
+		if (advanced && !pendingLoads.size && eng.game.getCurrentArea() === map) {
 			// Fallback AI for script-less creatures only: authored BCS scripts now run
 			// (boot-scripts wiring); a hostile creature without any script that was
 			// attacked fights back against its LastAttacker when idle.
