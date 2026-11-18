@@ -258,6 +258,8 @@ export class FogRenderer {
 			// accepts any adjacent-direction setup in one call
 			return true;
 		}
+		// no fog BAM / blit service loaded -> let the caller fill the cell instead
+		if (!this.fogSprites || !this.services?.blitGameSprite) return false;
 		return this.drawFogCellByDirectionBAMs(p, direction, flags);
 	}
 
