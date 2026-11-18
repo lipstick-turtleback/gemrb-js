@@ -6094,7 +6094,7 @@ export class Actor extends Movable {
 			const hitMiss = this.services.getHCString?.(success ? HCStrings.Hit : HCStrings.Miss) ?? "";
 			const sign = rollMod >= 0 ? "+" : "-";
 			const rollLog = `${leftRight} ${roll} ${sign} ${Math.abs(rollMod)} = ${roll + rollMod} : ${hitMiss}`;
-			this.services.displayStringName?.(rollLog, this);
+			this.services.displayStringName?.(rollLog, this, { kind: "attack-roll" });
 		}
 		let critMissThreshold = 1;
 		const cmfx = this.fxqueue?.hasEffect?.(

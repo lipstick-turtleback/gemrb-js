@@ -174,7 +174,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	assert.ok(action, "NIDSpecial3 compiles with the dynamic target");
 	pc.commandActor(action);
 	const strings = [];
-	eng.onDisplayString = (text) => strings.push(text);
+	eng.onDisplayString = (text, _actor, presentation) => strings.push({ text, presentation });
 	const diagnostics = [];
 	eng.onDebugEvent = (event) => diagnostics.push(event);
 
@@ -201,8 +201,10 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 		),
 	);
 	assert.ok(
-		strings.some((s) => s.includes("=")),
-		"the to-hit roll log was displayed (FT_TOHIT feedback)",
+		strings.some(
+			({ text, presentation }) => text.includes("=") && presentation?.kind === "attack-roll",
+		),
+		"the to-hit roll remains available and is classified as log feedback",
 	);
 });
 

@@ -107,3 +107,45 @@ The compiled filters are 22, 23 and 24; the populated CSJon response still runs.
 GemRB also logs and skips an unresolved cutscene recipient
 (`core/GameScript/GameScript.cpp:1960–1974`); the port now includes the selector
 filters in its error instead of showing only zero IDS fields.
+
+## 2026-11-18 — verified mechanics gaps
+
+The BG2 demo's unmodified SoA opening reached `IMOEN10` in a headless
+run. The protagonist took damage and the scripted doors opened. Chromium
+probes used the normal campaign for cutscene input and the AR0602 debug party
+to isolate the shared container interaction.
+
+- **Containers can be looted remotely.** Chromium took one item from an
+  authored chest 3,277 world pixels from the active PC. The PC stayed in
+  place. The click opens the panel immediately and its Take button transfers
+  the item directly. This skips the engine's approach, unlock, opened trigger
+  and trap checks. GemRB queues `UseContainer` from the click and performs
+  those checks before opening the panel (`GameControl.cpp:2032`,
+  `Actions.cpp:5799–5862`). See [container rules](thieving.md#opening--usecontainer-tail-gamescriptactionscpp58205862).
+- **The action bar accepts commands during the opening cutscene.** Clicking
+  a potion button with cutscene mode active changed the protagonist's empty
+  queue to a queued `UseItem`. The canvas click path already checks the
+  cutscene and dialogue flags. The item bar calls the command helper
+  directly. That helper issues `commandActor`, which clears existing
+  actions before queuing the new command (`Actor.cpp:3808–3840`).
+- **The browser advances scripts while dialogue freezes game time.** In the
+  headless trace using the host's call order, Imoen's first dialogue held
+  `gameTime` at 1324 while `Ticks` advanced by 90. The area's actor pass
+  checks the freeze flag after the area update, and the host calls
+  `Game.updateScripts` before running the timer. GemRB uses
+  `GlobalTimer::Freeze` during frozen dialogue and runs game scripts only
+  after the timer authorizes an update
+  (`Interface.cpp:1892–1911,2466–2474`, `GlobalTimer.cpp:157–165`).
+- **The authored camera move, fades and shake are dispatched without effect.**
+  The opening trace reached one `MoveViewPoint`, three fade pairs and one
+  `ScreenShake`. These handlers call the script runtime's timer, and boot
+  constructs a timer without connecting it to that runtime. GemRB sends
+  these actions to its global timer
+  (`Actions.cpp:562–572,1152–1158,2004–2012`). Connecting that timer also
+  requires the web host to apply its camera and fade state.
+- **Two voiced pauses use the fallback round.** Both opening
+  `DisplayStringWait` lines resolve to demo audio with durations of about
+  2.71 and 2.31 seconds. The boot feedback path only resolves text and never
+  sets the speaker's wait from the sound duration. GemRB sets the wait to
+  the audio length in ticks and only uses a full round as fallback
+  (`GSUtils.cpp:468–557`, `Actions.cpp:1767–1788`).

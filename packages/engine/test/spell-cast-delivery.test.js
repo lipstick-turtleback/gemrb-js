@@ -32,24 +32,27 @@ async function bootArena() {
 		once() {},
 		getLevel: () => 0,
 	};
+	// Deterministic clock: the tick loop advances it explicitly so projectile travel
+	// does not depend on wall-clock speed of the sync updateScripts loop.
+	let now = 1000;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(game),
 		compression: nodeCompression,
 		config: { gamePath: game },
 		logger: quiet,
-		getMilliseconds: () => Date.now(),
+		getMilliseconds: () => now,
 	});
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
 	const map = eng.game.getMap("AR0602", true);
-	return { eng, map };
+	return { eng, map, tick: (ms = 70) => (now += ms) };
 }
 
 test("forced magic missile delivers damage and consumes the projectile", { skip }, async () => {
 	const { IE } = await import("../src/includes/ie_stats.js");
-	const { eng, map } = await bootArena();
+	const { eng, map, tick } = await bootArena();
 	const mage = eng.createPartyMember({
 		classId: 1,
 		level: 7,
@@ -72,6 +75,7 @@ test("forced magic missile delivers damage and consumes the projectile", { skip 
 	assert.ok(map.projectiles.length >= 1, "cast spawns a projectile");
 
 	for (let i = 0; i < 100; i++) {
+		tick();
 		eng.timer.update();
 		eng.game.updateScripts();
 	}

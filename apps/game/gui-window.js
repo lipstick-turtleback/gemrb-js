@@ -19,7 +19,7 @@ async function bitmapFromRgba(rgba, w, h) {
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
-export async function renderGuiWindow(eng, chuName, winIndex, compression) {
+export async function renderGuiWindow(eng, chuName, winIndex, compression, services = {}) {
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
 	if (!chuBytes) return null;
 	const chu = parseChu(chuBytes, chuName);
@@ -41,6 +41,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression) {
 		getString: (r) => eng.getString(r),
 		getFont: (ref) => fonts.get(ref) ?? null,
 	});
+	if (chuName === "GUIREC" && services.pc) fillRecordWindow(win, services.pc, services.IE);
 
 	const canvas = document.createElement("canvas");
 	canvas.width = w.width;
@@ -96,4 +97,43 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression) {
 		}
 	}
 	return canvas;
+}
+
+/** GUIREC.py UpdateRecordsWindow control IDs (0x10000000 + offset). */
+const REC_IDS = {
+	name: 0x1000000e,
+	hp: 0x10000029,
+	maxhp: 0x1000002a,
+	str: 0x1000002f,
+	dex: 0x10000009,
+	con: 0x1000000a,
+	int: 0x1000000b,
+	wis: 0x1000000c,
+	chr: 0x1000000d,
+	class: 0x10000030,
+	race: 0x1000000f,
+	align: 0x10000010,
+	sex: 0x10000011,
+};
+
+/** Fill the record window's dynamic labels from the engine actor (GUIREC.py projection). */
+export function fillRecordWindow(win, pc, IE) {
+	const byId = new Map(win.subViews.map((c) => [c.controlId, c]));
+	const set = (id, txt) => {
+		const c = byId.get(id);
+		if (c?.setText) c.setText(String(txt));
+	};
+	const stat = (i) => pc.getStat(i);
+	set(REC_IDS.name, pc.getName?.() || pc.getScriptName?.() || "");
+	set(REC_IDS.hp, stat(IE.IE_HITPOINTS));
+	set(REC_IDS.maxhp, stat(IE.IE_MAXHITPOINTS));
+	const str = stat(IE.IE_STR);
+	const strx = stat(IE.IE_STREXTRA);
+	set(REC_IDS.str, strx > 0 && str === 18 ? `${str}/${String(strx % 100).padStart(2, "0")}` : str);
+	set(REC_IDS.dex, stat(IE.IE_DEX));
+	set(REC_IDS.con, stat(IE.IE_CON));
+	set(REC_IDS.int, stat(IE.IE_INT));
+	set(REC_IDS.wis, stat(IE.IE_WIS));
+	set(REC_IDS.chr, stat(IE.IE_CHR));
+	set(REC_IDS.sex, stat(IE.IE_SEX) === 1 ? "Male" : "Female");
 }

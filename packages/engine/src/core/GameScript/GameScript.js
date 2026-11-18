@@ -97,6 +97,10 @@ export class ScriptRuntime {
 		// the target + flags, then hand off to the host. DisplayStringCore's
 		// subtitle/console/sound policy lives in the host, not the engine.
 		displayString = () => {},
+		resolveSpeech,
+		getCurrentContainer,
+		setCurrentContainer,
+		displayMsgAtLocation,
 		playSound = () => {},
 		onDebugEvent = () => {},
 		setCutSceneRunner = () => {},
@@ -137,6 +141,10 @@ export class ScriptRuntime {
 		this.tlkEncoding = tlkEncoding;
 		this.dialogMovement = dialogMovement;
 		this.displayString = displayString;
+		this.resolveSpeech = resolveSpeech;
+		this.getCurrentContainer = getCurrentContainer;
+		this.setCurrentContainer = setCurrentContainer;
+		this.displayMsgAtLocation = displayMsgAtLocation;
 		this.playSound = playSound;
 		this.onDebugEvent = onDebugEvent;
 		this.maxOperatingDistance = hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40; // GameScript.cpp:53,1743–1745

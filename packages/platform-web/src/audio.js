@@ -111,5 +111,8 @@ export function createAudioService(deps = {}) {
 			muted = m;
 			applyVolume();
 		},
+		resume() {
+			if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+		},
 	};
 }

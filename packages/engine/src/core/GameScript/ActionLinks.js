@@ -1462,18 +1462,23 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const gt = (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
 			if (sender.CurrentActionState) {
-				if (gt >= action.int2Parameter >>> 0) sender.releaseCurrentAction();
+				// The speech wait lands asynchronously (resolveSpeech); once set, honor
+				// the audio length from the action start instead of the round fallback.
+				const wait = sender.getWait();
+				const deadline =
+					wait > 0 ? (action.int1Parameter >>> 0) + wait : action.int2Parameter >>> 0;
+				if (gt >= deadline) sender.releaseCurrentAction();
 				return;
 			}
 			const target = displayTarget(sender, action, runtime);
-			runtime.displayString(
-				target,
-				action.int0Parameter,
-				DSF.CONSOLE | DSF.WAIT | DSF.SPEECH | DSF.HEAD,
-			);
+			const flags = DSF.CONSOLE | DSF.WAIT | DSF.SPEECH | DSF.HEAD;
+			runtime.displayString(target, action.int0Parameter, flags);
+			// GSUtils.cpp:524–557 — play the voice and set the wait from its length.
+			runtime.resolveSpeech?.(target, action.int0Parameter, flags);
 			sender.CurrentActionState = 1;
-			// int2Parameter is hijacked to store the wait deadline; wait at least one
-			// round so strings without audio still have time to display.
+			// int1Parameter stores the start tick; int2Parameter the provisional deadline
+			// (one round so strings without audio still have time to display).
+			action.int1Parameter = gt;
 			const waitCounter = target.getWait();
 			action.int2Parameter = gt + (waitCounter > 0 ? waitCounter : runtime.timeStruct.round_size);
 		},
@@ -6472,12 +6477,12 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			if (runtime.inCutSceneMode?.()) {
+			if (runtime.inCutSceneMode?.() || runtime.inDialog?.()) {
 				// cannot use container in dialog or cutscene
 				sender.releaseCurrentAction();
 				return;
 			}
-			const container = runtime.getCurrentContainer?.();
+			const container = runtime.getCurrentContainer?.(actor);
 			if (!container) {
 				sender.releaseCurrentAction();
 				return;
@@ -6486,7 +6491,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction(); // could not get close enough
 				return;
 			}
-			const distance = personalDistance(sender, container);
+			const distance = personalDistanceScriptables(sender, container);
 			let needed = runtime.maxOperatingDistance ?? 40;
 			// give up the strictness after 10 retries from the same spot
 			if (!action.int2Parameter) {

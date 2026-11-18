@@ -8,6 +8,7 @@ import test from "node:test";
 import { composeAreaView, IE_ANI, IF } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
 import { seedInstance } from "../src/core/RNG.js";
+import { CONT_LOCKED } from "../src/core/Scriptable/Container.js";
 import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -66,6 +67,63 @@ test("AR0602 opening shelf is a script-resolvable engine container", {
 	assert.equal(pc.InParty, 1, "selection does not overwrite the party slot");
 	eng.game.selectActor(pc, false);
 	assert.equal(pc.InParty, 1, "deselection preserves membership");
+});
+
+test("opening containers require approach and run the engine lock and trap checks", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc, tick } = await bootArena();
+	map.Scripts.fill(null);
+	const shelf = map.tileMap.getContainer("Shelf1");
+	const opened = [];
+	const trapCalls = [];
+	const feedback = [];
+	eng.onContainerOpen = (...args) => opened.push(args);
+	eng.onDisplayString = (line) => feedback.push(line);
+	shelf.triggerTrap = (...args) => trapCalls.push(args);
+	const step = () => {
+		tick();
+		eng.game.updateScripts();
+		eng.timer.update();
+	};
+	pc.setPos({ x: shelf.Pos.x + 500, y: shelf.Pos.y }, true);
+	eng.clickContainer(shelf, pc);
+	for (let i = 0; i < 8; i++) step();
+	assert.equal(opened.length, 0);
+	assert.equal(eng.canAccessContainer(pc, shelf), false);
+
+	pc.setPos(shelf.Pos, true);
+	shelf.Flags |= CONT_LOCKED;
+	shelf.KeyResRef = "";
+	eng.clickContainer(shelf, pc);
+	for (let i = 0; i < 24; i++) step();
+	assert.equal(opened.length, 0);
+	assert.equal(trapCalls.length, 0);
+	assert.ok(feedback.length, "lock produces player feedback");
+
+	shelf.Flags &= ~CONT_LOCKED;
+	eng.clickContainer(shelf, pc);
+	for (let i = 0; i < 24 && !opened.length; i++) step();
+	assert.equal(
+		opened.length,
+		1,
+		JSON.stringify({
+			feedback,
+			trapCalls,
+			flags: shelf.Flags,
+			pc: pc.Pos,
+			shelf: shelf.Pos,
+			current: pc.CurrentAction?.actionID,
+			queue: pc.actionQueue.map((a) => a.actionID),
+			cutscene: eng.gameControl.inCutscene(),
+			dialog: eng.gameControl.inDialog(),
+		}),
+	);
+	assert.ok(opened[0][0] === pc && opened[0][1] === shelf);
+	assert.deepEqual(trapCalls, [[0, pc.getGlobalID()]]);
+	assert.equal(eng.canAccessContainer(pc, shelf), true);
+	pc.setPos({ x: shelf.Pos.x + 500, y: shelf.Pos.y }, true);
+	assert.equal(eng.canAccessContainer(pc, shelf), false);
 });
 
 test("AR0602 vision pool runs its authored clicked script", {
@@ -145,7 +203,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	eng.onDialogEvent = (event) => events.push(event);
 	const scriptEvents = [];
 	eng.onDebugEvent = (event) => scriptEvents.push(event);
-	eng.onDisplayString = (text, actor) => feedback.push({ text, actor });
+	eng.onDisplayString = (text, actor, presentation) => feedback.push({ text, actor, presentation });
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
@@ -169,28 +227,30 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	assert.ok(map.tileProps.querySearchMap(cellBlock) & PATH_MAP_FLAGS.DOOR_IMPASSABLE);
 	for (let i = 0; i < 300; i++) {
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	const jon = map.actors.find((actor) => actor.getScriptName() === "CSJon");
 	assert.ok(jon, "the area script created the cutscene runner");
 	assert.equal(eng.gameControl.inCutscene(), true);
 	assert.equal(eng.gameControl.cutSceneRunner, jon);
+	const queued = [...pc.actionQueue];
+	assert.equal(eng.useItemCommand(pc, "POTN08"), false);
+	assert.equal(eng.castSpellCommand(pc, "SPWI112", jon), false);
+	assert.ok(
+		queued.length === pc.actionQueue.length &&
+			queued.every((action, i) => action === pc.actionQueue[i]),
+		"player orders leave cutscene actions intact",
+	);
 	const remaining = jon.actionQueue.length;
 	assert.ok(remaining > 0, "NEWGAME queued the authored actions");
 	for (let i = 0; i < 150; i++) {
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	assert.ok(jon.actionQueue.length < remaining, "the cutscene runner advances its queue");
 	for (let i = 0; i < 1800 && !eng.gameControl.inDialog(); i++) {
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	assert.equal(eng.gameControl.inDialog(), true, "the scene reaches its first dialogue");
 	assert.equal(Boolean(door11.isOpen()), true, "Imoen's override opens Door11");
@@ -203,12 +263,20 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	);
 	assert.equal(eng.dialogHandler.dlg?.resRef?.toUpperCase(), "IMOEN10");
 	assert.equal(eng.gameControl.inCutscene(), false, "dialogue ends cutscene mode");
+	const frozen = { time: eng.game.gameTime, ticks: eng.game.Ticks };
+	for (let i = 0; i < 90; i++) {
+		clock += 66;
+		assert.equal(eng.updateGameLoop(), false);
+	}
+	assert.deepEqual({ time: eng.game.gameTime, ticks: eng.game.Ticks }, frozen);
 	await eng.flushScriptText();
 	assert.ok(feedback.length > 0, "authored scene text reaches the host");
 	assert.ok(feedback.every(({ text }) => typeof text === "string" && text !== "[object Object]"));
 	assert.ok(
-		feedback.some(({ actor }) => actor?.getScriptName?.() === "CSJon"),
-		"scene text retains its speaker",
+		feedback.some(
+			({ actor, presentation }) => actor?.getScriptName?.() === "CSJon" && presentation?.overhead,
+		),
+		"authored overhead speech retains its speaker and display flag",
 	);
 	eng.updateDialogBehaviour();
 	assert.ok(
@@ -231,18 +299,14 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 			else if (ev.type === "end") eng.closeDialogChoice();
 		}
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	assert.ok(chosen > 0, "an authored reply was chosen");
 	assert.equal(eng.gameControl.inDialog(), false, "the rescue dialogue closes");
 	const imoen = map.actors.find((actor) => actor.creResRef === "IMOEN10");
 	for (let i = 0; i < 60 && !eng.game.pcs.includes(imoen); i++) {
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	assert.ok(
 		eng.game.pcs.includes(imoen),
@@ -264,9 +328,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	pc.walkTo(corridor);
 	for (let i = 0; i < 900 && Math.hypot(pc.Pos.x - corridor.x, pc.Pos.y - corridor.y) > 16; i++) {
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	assert.ok(
 		Math.hypot(pc.Pos.x - corridor.x, pc.Pos.y - corridor.y) <= 16,
@@ -278,9 +340,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	pc.commandActor(toggle);
 	for (let i = 0; i < 500 && cell.isOpen(); i++) {
 		clock += 66;
-		eng.game.updateScripts();
-		eng.timer.update();
-		eng.updateDialogBehaviour();
+		eng.updateGameLoop();
 	}
 	assert.equal(Boolean(cell.isOpen()), false, "the party member can use the same engine door");
 });

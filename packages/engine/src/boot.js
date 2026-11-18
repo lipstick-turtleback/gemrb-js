@@ -20,7 +20,13 @@ import {
 	STAT_CON_HP_NORMAL,
 	STAT_CON_HP_WARRIOR,
 } from "./core/CharGen.js";
-import { bg2TimeStruct, ScriptableType, TimeStruct, withinPersonalRange } from "./core/Core.js";
+import {
+	bg2TimeStruct,
+	personalDistanceScriptables,
+	ScriptableType,
+	TimeStruct,
+	withinPersonalRange,
+} from "./core/Core.js";
 import {
 	DF_FREEZE_SCRIPTS,
 	DF_IN_DIALOG,
@@ -33,15 +39,17 @@ import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
+import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
+import { GameControl } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import { Inventory, IW_NO_EQUIPPED, ieInventoryType } from "./core/Inventory.js";
 import { mainLogger } from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
-import { Region } from "./core/Region.js";
+import { Point, Region } from "./core/Region.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
 import { extToType } from "./core/Resources/resource-types.js";
 import {
@@ -54,12 +62,14 @@ import {
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
 import { Actor, updateActorConfig } from "./core/Scriptable/Actor.js";
+import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { Sprite2D } from "./core/Sprite2D.js";
+import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
@@ -96,6 +106,7 @@ const resref = (name) =>
 /** Async TLK access with sync cache reads; each uncached lookup closes its file. */
 export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
+	const soundRefs = new Map();
 	const pending = new Map();
 	async function prefetchString(strref) {
 		if (strings.has(strref)) return strings.get(strref);
@@ -103,9 +114,12 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 		const task = (async () => {
 			let file;
 			let text = "";
+			let soundRef = "";
 			try {
 				file = await filesystem.open("dialog.tlk");
 				const tlk = await parseTlk(file);
+				const entry = await tlk.getEntry(strref);
+				if (entry) soundRef = entry.soundRef ?? "";
 				text = (await tlk.getString(strref)) ?? "";
 			} catch {
 				// Missing or invalid TLK degrades to an empty string.
@@ -116,6 +130,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 				logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
 			}
 			strings.set(strref, text);
+			soundRefs.set(strref, soundRef);
 			return text;
 		})();
 		pending.set(strref, task);
@@ -125,7 +140,11 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 			pending.delete(strref);
 		}
 	}
-	return { prefetchString, getString: (strref) => strings.get(strref) ?? "" };
+	return {
+		prefetchString,
+		getString: (strref) => strings.get(strref) ?? "",
+		getSoundRef: (strref) => soundRefs.get(strref) ?? "",
+	};
 }
 
 /**
@@ -808,7 +827,7 @@ export async function bootEngine({
 	}
 
 	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
-	const { prefetchString, getString } = createTlkStringCache(filesystem, { logger });
+	const { prefetchString, getString, getSoundRef } = createTlkStringCache(filesystem, { logger });
 	// HCStrings → TLK strref mapping (DisplayMessage::StrRefs, strings.2da; DisplayMessage.cpp:112–118).
 	// HCStrings enum values are indices into this table, NOT direct TLK strrefs. strRefs is loaded
 	// once gameData exists; until then hcString falls back to the raw index.
@@ -820,15 +839,14 @@ export async function bootEngine({
 	const feedback = { onString: null };
 	const diagnostics = { onEvent: null };
 	const emitDebugEvent = (event) => diagnostics.onEvent?.(event);
-	const emitString = (text, actor) => {
-		if (text) feedback.onString?.(text, actor);
+	const emitString = (text, actor, presentation) => {
+		if (text) feedback.onString?.(text, actor, presentation);
 	};
 	let scriptTextQueue = Promise.resolve();
 	// Actions.cpp:1656–1671/1750–1788 pass (target, strref, flags), not
-	// (text, actor). Resolve TLK asynchronously in dispatch order for the
-	// temporary host log. Overhead-text state and flag-specific presentation
-	// remain the DisplayMessage integration milestone.
-	const displayScriptString = (target, strref) => {
+	// (text, actor). Resolve TLK asynchronously in dispatch order and carry
+	// DS_HEAD to the host so scripted speech can be anchored to its speaker.
+	const displayScriptString = (target, strref, flags = 0) => {
 		if (typeof target === "number" && strref === undefined) {
 			emitString(`Experience: ${target}`, null);
 			return;
@@ -836,7 +854,11 @@ export async function bootEngine({
 		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
 		scriptTextQueue = scriptTextQueue.then(async () => {
 			const text = await prefetchString(strref);
-			emitString(text || `#${strref}`, target);
+			emitString(text || `#${strref}`, target, {
+				overhead: Boolean(flags & DSF.HEAD),
+				area: Boolean(flags & DSF.AREA),
+				noName: Boolean(flags & DSF.NONAME),
+			});
 		});
 	};
 
@@ -912,6 +934,66 @@ export async function bootEngine({
 			})
 			.catch(() => {});
 		return 0;
+	};
+
+	// Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
+	// sets the speaker's wait to the audio length so voiced lines pause for the voice,
+	// not a full round. Returns milliseconds (0 when undeterminable).
+	const soundDurationMs = (bytes) => {
+		try {
+			const r = new MemoryStream("sfx", bytes);
+			const sig4 = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+			if (sig4 === "WAVC") r.seek(28, GEM_STREAM_START);
+			else r.seek(0, GEM_STREAM_START);
+			const marker = r.readDword();
+			if (marker === 0x01032897) {
+				// ACM: sampleCount / channels / sampleRate
+				const sampleCount = r.readDword();
+				r.readWord(); // channels
+				const sampleRate = r.readWord();
+				return sampleRate ? Math.round((sampleCount / sampleRate) * 1000) : 0;
+			}
+			// WAV (RIFF): sampleRate at byte 24, data chunk size for the byte count.
+			if (sig4 === "RIFF") {
+				const rate = bytes[24] | (bytes[25] << 8) | (bytes[26] << 16) | (bytes[27] << 24);
+				const channels = bytes[22] | (bytes[23] << 8);
+				const bits = bytes[34] | (bytes[35] << 8);
+				let dataSize = 0;
+				for (let i = 12; i + 8 <= bytes.length; ) {
+					const id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+					const sz =
+						bytes[i + 4] | (bytes[i + 5] << 8) | (bytes[i + 6] << 16) | (bytes[i + 7] << 24);
+					if (id === "data") {
+						dataSize = sz;
+						break;
+					}
+					i += 8 + sz + (sz & 1);
+				}
+				const byteRate = rate * channels * (bits / 8);
+				return byteRate ? Math.round((dataSize / byteRate) * 1000) : 0;
+			}
+		} catch {
+			/* undeterminable */
+		}
+		return 0;
+	};
+
+	// DisplayStringCore speech limb (GSUtils.cpp:513–557): resolve the TLK sound, play
+	// it, and set the speaker's wait (DS_WAIT) + talking animation (DS_CIRCLE) from the
+	// audio length. Async — the wait lands a tick later; DisplayStringWait re-reads it.
+	const resolveSpeech = async (target, strref, flags) => {
+		await prefetchString(strref).catch(() => {});
+		const soundRef = getSoundRef(strref);
+		if (!soundRef || upper(soundRef) === "NONE") return;
+		const bytes = await scheduler.getBytes(upper(soundRef), extToType("wav")).catch(() => null);
+		if (!bytes) return;
+		const ms = soundDurationMs(bytes);
+		if (ms > 0 && target?.setWait) {
+			const ticks = Math.round((timeStruct.defaultTicksPerSec * ms) / 1000);
+			if (flags & DSF.WAIT) target.setWait(ticks);
+			if (flags & DSF.CIRCLE) target.setAnimatedTalking?.(ms);
+		}
+		if (!(flags & DSF.SILENT)) audio?.playSound?.(bytes);
 	};
 	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
 	const projectileServices = {
@@ -1166,7 +1248,7 @@ export async function bootEngine({
 			displayRollStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 		},
 		hasStringReference: (idx) => hcString(idx) !== "",
-		displayStringName: (text, actor) => emitString(text, actor),
+		displayStringName: (text, actor, presentation) => emitString(text, actor, presentation),
 		displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor),
 		displayMsgAtLocation: (idx, _ft, actor) => emitString(hcString(idx, actor), actor),
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
@@ -1273,9 +1355,28 @@ export async function bootEngine({
 	// real camera region. Dialogue flags are real storage (DialogHandler drives them). ---
 	let dialogueFlags = 0;
 	let cutsceneMode = false;
+	let containerAccess = null;
+	const containerEvents = { onOpen: null };
+	const setCurrentContainer = (actor, container, open = false) => {
+		containerAccess = { actor, container, open };
+		if (open) containerEvents.onOpen?.(actor, container);
+	};
+	const getCurrentContainer = (actor) => {
+		if (containerAccess?.actor !== actor) return null;
+		const { container } = containerAccess;
+		const area = gameRef.game?.getCurrentArea();
+		return area &&
+			actor.getCurrentArea() === area &&
+			!(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) &&
+			!(container.Flags & CONT_DISABLED) &&
+			area.tileMap?.getContainers().includes(container)
+			? container
+			: null;
+	};
 	let dialogHandler = null; // assigned after the script runtime exists
 	let centerOnActorFlag = false; // ScreenFlags::CenterOnActor (GameControl.h)
 	const unavailableAreas = new Set(); // changeMap cache-miss dedup (async deviation)
+	const viewportEvents = { onMove: null }; // host camera follows the script viewport
 	const gameControl = {
 		inDialog: () => Boolean(dialogueFlags & DF_IN_DIALOG),
 		getDialogueFlags: () => dialogueFlags,
@@ -1303,8 +1404,30 @@ export async function bootEngine({
 			cutsceneMode = Boolean(mode);
 		},
 		viewport: () => gcViewport,
-		moveViewportTo: () => true,
-		moveViewportUnlockedTo: () => true,
+		// GlobalTimer.doStep drives these to pan/shake the camera. Update the engine
+		// viewport and let the host camera follow (GameControl.cpp:1727–1795).
+		moveViewportTo: (p, center) => {
+			const pp = new Point(p.x, p.y);
+			if (center) {
+				pp.x -= Math.floor(gcViewport.w / 2);
+				pp.y -= Math.floor(gcViewport.h / 2);
+			}
+			gcViewport.origin.x = pp.x;
+			gcViewport.origin.y = pp.y;
+			viewportEvents.onMove?.(gcViewport.origin);
+			return true;
+		},
+		moveViewportUnlockedTo: (p, center) => {
+			const pp = new Point(p.x, p.y);
+			if (center) {
+				pp.x -= Math.floor(gcViewport.w / 2);
+				pp.y -= Math.floor(gcViewport.h / 2);
+			}
+			gcViewport.origin.x = pp.x;
+			gcViewport.origin.y = pp.y;
+			viewportEvents.onMove?.(gcViewport.origin);
+			return true;
+		},
 		/** MoveBetweenAreasCore sets ScreenFlags::CenterOnActor (GSUtils.cpp:1413). */
 		requestCenterOnActor() {
 			centerOnActorFlag = true;
@@ -1321,7 +1444,7 @@ export async function bootEngine({
 		 */
 		changeMap(pc, forced = false) {
 			const g = gameRef.game;
-			if (!g) return;
+			if (!g) return false;
 			if (forced || (pc && resref(pc.AreaName) !== resref(g.currentArea))) {
 				// SetDisabled(true)/ClearMouseState() — the host swaps its view
 				// synchronously once the area is prepared, so no disabled window.
@@ -1342,7 +1465,7 @@ export async function bootEngine({
 						unavailableAreas.add(key);
 						emitDebugEvent({ type: "travel-unavailable", area, actor: pc ?? null });
 					}
-					return;
+					return false;
 				}
 				unavailableAreas.delete(upper(area));
 				if (!cutsceneMode) centerOnActorFlag = true;
@@ -1352,9 +1475,10 @@ export async function bootEngine({
 				gameControl.moveViewportTo(pc.Pos, true);
 				centerOnActorFlag = false;
 			}
+			return true;
 		},
 	};
-	let gcViewport = new Region(0, 0, 0x7fff, 0x7fff);
+	const gcViewport = new Region(0, 0, 0x7fff, 0x7fff);
 	actorServices.gameControl = gameControl;
 	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
@@ -1447,6 +1571,14 @@ export async function bootEngine({
 					gameControl.cutSceneRunner = actor;
 				},
 				displayString: displayScriptString,
+				resolveSpeech,
+				getCurrentContainer,
+				setCurrentContainer,
+				displayMsgAtLocation: (idx, _container, actor) =>
+					emitString(
+						hcString(idx, actor) || (idx === HCStrings.ContLocked ? "Container locked" : ""),
+						actor,
+					),
 				// CacheScript (GameScript.cpp:1816–1849): the BCS bytes were prefetched
 				// with the CRE/area; the parser reads them synchronously here.
 				readScriptStream: (name) => {
@@ -1534,6 +1666,9 @@ export async function bootEngine({
 		}
 	}
 
+	// GameControl.cpp:2695–2706 — suppress player orders during a cutscene.
+	const canIssuePlayerCommand = () => !gameControl.inCutscene() && !gameControl.inDialog();
+
 	/**
 	 * Cast-command helper (the GUI's spell-target-mode role): build the Spell
 	 * action with the numeric spell id (resolveSpellNumber, GSUtils.cpp:178) and
@@ -1541,7 +1676,7 @@ export async function bootEngine({
 	 * (Spell's "Myself" default object would filter the target out).
 	 */
 	function castSpellCommand(caster, spellRef, target) {
-		if (!script) return false;
+		if (!canIssuePlayerCommand() || !script) return false;
 		const num = resolveSpellNumber(spellRef);
 		if (num === 0xffffffff) return false;
 		const action = script.textCompiler.generateAction(`Spell(Myself,${num})`);
@@ -1561,7 +1696,7 @@ export async function bootEngine({
 	 * that would reject a clicked target). Defaults to self-use (potions, buffs).
 	 */
 	function useItemCommand(caster, itemRef, target = null) {
-		if (!script) return false;
+		if (!script || !canIssuePlayerCommand()) return false;
 		const action = script.textCompiler.generateAction(`UseItem("${itemRef}",Myself)`);
 		if (!action) return false;
 		const placeholder = script.textCompiler.generateAction("NIDSpecial3()")?.objects[1];
@@ -1575,7 +1710,7 @@ export async function bootEngine({
 
 	/** TryToTalk (GameControl.cpp:1978–1990): the talk-target-mode command. */
 	function tryToTalk(source, target) {
-		if (!dialogHandler || !script) return;
+		if (!dialogHandler || !script || !canIssuePlayerCommand()) return;
 		if (source.getStat(IE.IE_SEX) === IE.SEX_ILLUSION) return;
 		if (source.fxqueue?.hasEffectWithParam?.({ name: "PuppetMarker", opcode: -1 }, 3)) return;
 		source.setModal(0 /* Modal::None */);
@@ -1597,6 +1732,22 @@ export async function bootEngine({
 		},
 		windowManager: { fadeColor: { a: 0 } },
 	});
+	// Actions.cpp:562–572,1152–1158,2004–2012 — MoveViewPoint/Fade/ScreenShake send
+	// their effects to the global timer. The script runtime must share the same timer
+	// the host drives, otherwise those authored camera/fade/shake actions are no-ops.
+	if (script) script.runtime.timer = timer;
+
+	/** Interface.cpp:1892–1911,2466–2474 — timer permission precedes game scripts. */
+	function updateGameLoop() {
+		let advance = false;
+		if (gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS) timer.freeze();
+		else advance = timer.update();
+		if (game.selected.length && !gameControl.changeMap(game.getFirstSelectedPC(true), false))
+			return false;
+		if (advance) game.updateScripts();
+		updateDialogBehaviour();
+		return advance;
+	}
 
 	/**
 	 * Create a player-character actor via the ported chargen numeric laws: the
@@ -1677,6 +1828,34 @@ export async function bootEngine({
 		actor.initStatsOnLoad();
 		actor.refreshEffectsNow();
 		return actor;
+	}
+
+	// GameControl.cpp:1993–2033, Actions.cpp:5799–5862. The panel opens
+	// only when UseContainer finishes its approach and lock/trap checks.
+	const containerControl = new GameControl(undefined, {
+		generateAction: (text) => script.textCompiler.generateAction(text),
+		setCurrentContainer,
+		displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
+	});
+	function clickContainer(container, actor) {
+		if (
+			!script ||
+			!actor ||
+			!game.pcs.includes(actor) ||
+			!canIssuePlayerCommand() ||
+			!game.getCurrentArea()?.tileMap?.getContainers().includes(container)
+		)
+			return;
+		containerControl.handleContainer(container, actor);
+	}
+
+	function canAccessContainer(actor, container) {
+		return Boolean(
+			containerAccess?.open &&
+				getCurrentContainer(actor) === container &&
+				canIssuePlayerCommand() &&
+				personalDistanceScriptables(actor, container) <= script.runtime.maxOperatingDistance,
+		);
 	}
 
 	/** GameControl.cpp:2068–2135: execute a clicked ST_TRIGGER's script. */
@@ -1785,6 +1964,14 @@ export async function bootEngine({
 		createPartyMember,
 		loadCampaignTemplate,
 		clickInfoPoint,
+		clickContainer,
+		canAccessContainer,
+		closeContainer: () => {
+			containerAccess = null;
+		},
+		set onContainerOpen(fn) {
+			containerEvents.onOpen = fn;
+		},
 		registry,
 		projectileServer,
 		scriptRuntime: script?.runtime ?? null,
@@ -1793,9 +1980,11 @@ export async function bootEngine({
 		gameControl,
 		dialogHandler,
 		updateDialogBehaviour,
+		updateGameLoop,
 		tryToTalk,
 		castSpellCommand,
 		useItemCommand,
+		canIssuePlayerCommand,
 		/** Host dialog-panel subscription: ({type:"line"|"options"|"continue"|"end"|…}). */
 		set onDialogEvent(fn) {
 			dialogEvents.onEvent = fn;
@@ -1812,9 +2001,16 @@ export async function bootEngine({
 		// closing the window directly would discard authored state changes.
 		closeDialogChoice: () =>
 			dialogDictionary.set("DialogChoose", dialogDictionary.get("DialogOption") ?? -2),
-		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235). */
+		/** Host camera sync for the script viewport gate (Scriptable.cpp:221–235).
+		 * Update in place so the GlobalTimer's captured viewport reference stays live. */
 		setViewportRegion: (r) => {
-			gcViewport = r;
+			gcViewport.origin.x = r.x;
+			gcViewport.origin.y = r.y;
+			gcViewport.size.w = r.w;
+			gcViewport.size.h = r.h;
+		},
+		set onViewportMove(fn) {
+			viewportEvents.onMove = fn;
 		},
 		time: timeStruct,
 		prefetchString,

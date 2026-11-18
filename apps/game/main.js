@@ -41,6 +41,7 @@ mainLogger.setLevel(
 	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.MESSAGE),
 );
 
+import { createAudioService } from "@grb/platform-web/audio";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -65,6 +66,7 @@ import {
 	STANCE,
 	STANCE_ONCE,
 } from "./sprites.js";
+import { createWorldLabels, DAMAGE_DURATION, SPEECH_DURATION } from "./world-labels.js";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
@@ -77,15 +79,16 @@ const setStatus = (msg) => {
 	statusEl.textContent = msg;
 };
 
-/** No-op audio proxy (owner: sounds later). Keeps the seam so playback can be wired in. */
-const audio = {
-	playSound: () => null,
-	playMusic: () => null,
-	stopMusic: () => {},
-	stopSound: () => {},
-	setMasterVolume: () => {},
-	setMuted: () => {},
-};
+/** Real Web Audio playback (ACM/WAV) through the platform AudioService seam. The
+ * AudioContext may start suspended until a user gesture; resume it on first input. */
+const audio = createAudioService();
+window.addEventListener(
+	"pointerdown",
+	() => {
+		audio.resume?.();
+	},
+	{ once: true },
+);
 
 /** Decoded standing frames cached per actor (the loop redraws them at live positions). */
 let spriteCache = new WeakMap();
@@ -161,23 +164,6 @@ const j = (x) => {
 	}
 };
 
-// Word-wrap overhead speech into lines of ~maxChars (OverHeadText draws multi-line).
-const wrapText = (text, maxChars) => {
-	const words = String(text).split(/\s+/).filter(Boolean);
-	const lines = [];
-	let line = "";
-	for (const w of words) {
-		if (line && line.length + w.length + 1 > maxChars) {
-			lines.push(line);
-			line = w;
-		} else {
-			line = line ? `${line} ${w}` : w;
-		}
-	}
-	if (line) lines.push(line);
-	return lines.length ? lines : [""];
-};
-
 async function actorFrame(eng, actor) {
 	const stance = actor.getStance?.() ?? STANCE.READY;
 	const orientation = actor.Orientation ?? 0;
@@ -240,6 +226,7 @@ async function actorFrame(eng, actor) {
 					if (frames.length)
 						entry = {
 							frames,
+							headOffset: frames.reduce((top, frame) => Math.max(top, frame.y), 0),
 							once: STANCE_ONCE.has(stance),
 							born: performance.now(),
 							// Faithful Animation.cpp timing (15 fps default; animfps.2da
@@ -409,7 +396,8 @@ async function boot(filesystem, label) {
 	const logLine = (text, actor = null, kind = "game") => {
 		const name = actor?.getName?.() || actor?.creResRef || actor?.getScriptName?.() || null;
 		logLines.push({ text, name, color: speakerColor(actor), kind });
-		if (logLines.length > 8) logLines.shift();
+		// Keep the full conversation/game history scrollable in the log window.
+		if (logLines.length > 200) logLines.shift();
 		logEl.style.display = "block";
 		logEl.replaceChildren(
 			...logLines.map((l) => {
@@ -428,6 +416,7 @@ async function boot(filesystem, label) {
 				return div;
 			}),
 		);
+		logEl.scrollTop = logEl.scrollHeight;
 	};
 	// Compact inline JSON for event logs (console otherwise collapses objects to
 	// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
@@ -439,6 +428,14 @@ async function boot(filesystem, label) {
 					area: actor.getCurrentArea?.()?.getScriptName?.(),
 				}
 			: null;
+	const labels = createWorldLabels(document.getElementById("world-labels"));
+	const speech = new Map();
+	const damage = new Map();
+	const speak = (actor, text) => {
+		if (actor?.Pos && text.trim()) speech.set(actor, { text, start: performance.now() });
+	};
+	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
+
 	eng.onDebugEvent = (event) => {
 		if (event.type === "script-action") {
 			const a = event.action;
@@ -455,20 +452,24 @@ async function boot(filesystem, label) {
 				}),
 			);
 		} else if (event.type === "attack-roll") {
+			const { attacker, target, roll, rollMod, hit, critical } = event;
+			const math = `${roll} ${rollMod < 0 ? "−" : "+"} ${Math.abs(rollMod)} = ${roll + rollMod}`;
+			const result = hit ? (critical ? "Critical hit" : "Hit") : "Miss";
+			logLine(`${result} against ${actorName(target)} · Roll ${math}`, attacker, "combat");
 			console.info(
-				`[combat] attack ${debugActor(event.attacker)?.name} → ${debugActor(event.target)?.name}`,
-				j({
-					roll: event.roll,
-					rollMod: event.rollMod,
-					thac0: event.thac0,
-					ac: event.ac,
-					hit: event.hit,
-				}),
+				`[combat] attack ${debugActor(attacker)?.name} → ${debugActor(target)?.name}`,
+				j({ roll, rollMod, toHit: event.toHit, defense: event.defense, hit, critical }),
 			);
 		} else if (event.type === "damage") {
+			const { target, hitter, damage: amount, damagetype, previousHP, hp } = event;
+			if (amount > 0) {
+				const from = hitter && hitter !== target ? ` from ${actorName(hitter)}` : "";
+				logLine(`Takes ${amount} damage${from}`, target, "combat");
+				damage.set(target, { text: String(amount), start: performance.now() });
+			}
 			console.info(
-				`[combat] damage ${debugActor(event.hitter)?.name} → ${debugActor(event.target)?.name}`,
-				j({ amount: event.amount, type: event.damageType, resisted: event.resisted }),
+				`[combat] damage ${debugActor(hitter)?.name} → ${debugActor(target)?.name}`,
+				j({ amount, type: damagetype, previousHP, hp }),
 			);
 		} else if (event.type === "door" || event.type === "door-lock") {
 			console.info(
@@ -507,29 +508,28 @@ async function boot(filesystem, label) {
 			);
 		}
 	};
-	// Overhead speech (OverHeadText presentation, OverHeadText.cpp:158–196): the
-	// engine owns the text queue/timing model; the host projects it above the actor
-	// for ~6s with a slow upward scroll (rule 5 — pixels are the host's job).
-	const overheadTexts = new Map(); // actor → { text, start }
-	// Overhead combat presentation (owner): show only the damage number, plus
-	// criticals; the attack-roll formula stays in the log, not overhead.
-	const overheadFor = (text) => {
-		if (/critical/i.test(text)) return text;
-		if (/attack roll/i.test(text) || /=\s*\d+\s*:\s*(hit|miss)/i.test(text)) return null;
-		const m =
-			text.match(/\((\d+)\)\s*$/) ||
-			text.match(/did\s+(\d+)\s+damage/i) ||
-			text.match(/takes\s+(\d+)/i) ||
-			text.match(/^damage\s+(\d+)/i) ||
-			text.match(/(\d+)\s+damage/i);
-		if (m) return m[1];
-		return text;
+	const worldInfoEl = document.getElementById("worldinfo");
+	let worldInfoTimer = 0;
+	const showWorldInfo = (text) => {
+		worldInfoEl.textContent = text;
+		worldInfoEl.style.display = "block";
+		clearTimeout(worldInfoTimer);
+		worldInfoTimer = setTimeout(() => {
+			worldInfoEl.style.display = "none";
+		}, 12000);
 	};
-	eng.onDisplayString = (text, actor) => {
+	eng.onDisplayString = (text, actor, presentation) => {
+		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
 		console.info(`[game text] ${debugActor(actor)?.name ?? ""}`, j(text));
+		// Area narration / info-trigger text is a wall of text over the world + a log
+		// row, never an NPC dialog replica nor overhead speech attributed to a speaker.
+		if (presentation?.area || presentation?.noName) {
+			logLine(text, null, "system");
+			showWorldInfo(text);
+			return;
+		}
 		logLine(text, actor);
-		const oh = overheadFor(text);
-		if (actor?.Pos && oh) overheadTexts.set(actor, { text: oh, start: performance.now() });
+		if (presentation?.overhead) speak(actor, text);
 	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
@@ -539,7 +539,6 @@ async function boot(filesystem, label) {
 	const dialogEl = document.getElementById("dialog");
 	const dialogLines = document.getElementById("dialog-lines");
 	const dialogOptions = document.getElementById("dialog-options");
-	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
 		console.info(
@@ -547,14 +546,17 @@ async function boot(filesystem, label) {
 			j(text),
 		);
 		// Dialog speech also floats above the speaker's head (GemRB OverHeadText).
-		if (ev.entity?.Pos && text) overheadTexts.set(ev.entity, { text, start: performance.now() });
+		speak(ev.entity, text);
+		// The full conversation goes to the game-log window + debug console; the
+		// dialog control itself shows only the most recent message + the answers.
+		logLine(text || `#${ev.strRef}`, ev.entity, "dialog");
 		const div = document.createElement("div");
 		div.className = ev.reply ? "line reply" : "line";
 		const b = document.createElement("b");
 		b.textContent = `${actorName(ev.entity)}: `;
 		b.style.color = speakerColor(ev.entity);
 		div.append(b, document.createTextNode(text || `#${ev.strRef}`));
-		dialogLines.append(div);
+		dialogLines.replaceChildren(div);
 		scrollDialogToBottom();
 	};
 	const scrollDialogToBottom = () => {
@@ -655,6 +657,7 @@ async function boot(filesystem, label) {
 			btn.textContent = ref;
 			if (spl) eng.prefetchString(spl.SpellName).then((name) => (btn.textContent = name || ref));
 			btn.addEventListener("click", () => {
+				if (!eng.canIssuePlayerCommand()) return;
 				pendingSpell = { caster, ref };
 				for (const b of spellbarEl.children) b.classList.remove("pending");
 				btn.classList.add("pending");
@@ -692,6 +695,7 @@ async function boot(filesystem, label) {
 			const it = eng.gameData.getItem(ref, true);
 			if (it) eng.prefetchString(it.ItemName).then((name) => (btn.textContent = name || ref));
 			btn.addEventListener("click", () => {
+				if (!eng.canIssuePlayerCommand()) return;
 				if (isPotion) {
 					eng.useItemCommand(pc, ref); // self-use
 					itembarSig = ""; // force refresh (the charge is spent)
@@ -1081,21 +1085,29 @@ async function boot(filesystem, label) {
 			lootItems.append(row);
 		});
 	};
-	const openLoot = (o) => {
-		o.items = pileItems(o.container);
-		lootOpen = o;
-		renderLoot(o);
-		lootEl.style.display = "block";
-	};
-	const takeItem = async (o, idx) => {
-		return takePileItem(o, idx);
-	};
-	document.getElementById("loot-close").addEventListener("click", () => {
+	const closeLoot = () => {
 		lootEl.style.display = "none";
 		lootOpen = null;
-	});
-	document.getElementById("loot-takeall").addEventListener("click", async () => {
-		if (lootOpen) while (lootOpen.items.length && (await takeItem(lootOpen, 0))) {}
+		eng.closeContainer();
+	};
+	// The script timer pans/shakes the engine viewport; the host camera follows so
+	// authored MoveViewPoint/ScreenShake cutscene camera work is visible.
+	eng.onViewportMove = (origin) => {
+		view.x = origin.x;
+		view.y = origin.y;
+		clampView();
+	};
+	eng.onContainerOpen = (actor, container) => {
+		const obj = interactives.find((entry) => entry.container === container);
+		if (!obj) return;
+		obj.items = pileItems(container);
+		lootOpen = { obj, actor };
+		renderLoot(obj);
+		lootEl.style.display = "block";
+	};
+	document.getElementById("loot-close").addEventListener("click", closeLoot);
+	document.getElementById("loot-takeall").addEventListener("click", () => {
+		while (lootOpen?.obj.items.length && takeItem(lootOpen.obj, 0)) {}
 	});
 
 	// Ground piles (Map.GetPile): dying creatures drop loot into heap containers
@@ -1125,19 +1137,16 @@ async function boot(filesystem, label) {
 				interactives.splice(i, 1);
 		}
 	};
-	const openPile = (o) => {
-		o.items = pileItems(o.container);
-		openLoot(o);
-	};
-	const takePileItem = (o, idx) => {
+	const takeItem = (o, idx) => {
+		const target = lootOpen?.actor;
+		if (lootOpen?.obj !== o || !eng.canAccessContainer(target, o.container)) return false;
 		const entry = o.items[idx];
 		if (!entry) return false;
 		const item = o.container.inventory.removeItem(entry.slot, 0); // whole stack
-		const target = [...selected].find((a) => eng.game.pcs.includes(a)) ?? party[0];
 		const result = item && target?.inventory?.addSlotItem(item, SLOT_ONLYINVENTORY);
 		if (item && result !== ASI.SUCCESS) o.container.addItem(item);
 		o.items = pileItems(o.container);
-		if (lootOpen === o) renderLoot(o);
+		if (lootOpen?.obj === o) renderLoot(o);
 		setStatus(
 			result === ASI.SUCCESS
 				? `${target?.scriptName ?? "party"} took ${entry.resref}`
@@ -1208,7 +1217,10 @@ async function boot(filesystem, label) {
 		if (!guiWindows.has(key)) {
 			guiLoading = true;
 			try {
-				const canvas = await renderGuiWindow(eng, chu, win, webCompression);
+				const canvas = await renderGuiWindow(eng, chu, win, webCompression, {
+					pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
+					IE,
+				});
 				guiWindows.set(key, { canvas });
 			} catch (e) {
 				console.warn("[grb] GUI window render failed:", e?.message);
@@ -1393,84 +1405,59 @@ async function boot(filesystem, label) {
 			ctx.ellipse(a.Pos.x, a.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
 			ctx.stroke();
 		}
-		// Minimal HP feedback: a bar over selected or recently-hit actors (the real
-		// GUI draws portrait HP; this is the interim mechanics harness).
-		for (const a of map.actors) {
-			if (!a.Pos || (!selected.includes(a) && !a.LastDamage)) continue;
-			const hp = a.getStat(IE.IE_HITPOINTS);
-			const max = a.getStat(IE.IE_MAXHITPOINTS) || 1;
-			const w = 30;
-			ctx.fillStyle = "#20202a";
-			ctx.fillRect(a.Pos.x - w / 2, a.Pos.y - 46, w, 4);
-			ctx.fillStyle = a.InParty ? "#40ff40" : "#ff5050";
-			ctx.fillRect(a.Pos.x - w / 2, a.Pos.y - 46, w * Math.max(0, Math.min(1, hp / max)), 4);
+		// Label chrome uses screen pixels. The BAM cycle hotspot supplies the
+		// world-space head position, stable across frames within the same stance.
+		for (const [actor, line] of speech) {
+			if (now - line.start >= SPEECH_DURATION || actor.getCurrentArea?.() !== map)
+				speech.delete(actor);
 		}
-		// Overhead speech: project the engine's display strings above the speaker
-		// (OverHeadText.cpp:158–196 — ~6s lifetime, slow upward scroll, fade out).
-		const ohNow = performance.now();
-		ctx.textAlign = "center";
-		ctx.textBaseline = "bottom";
-		ctx.font = "13px sans-serif";
-		ctx.lineJoin = "round";
-		for (const [a, oh] of overheadTexts) {
-			const elapsed = ohNow - oh.start;
-			if (elapsed > 6000 || !a.Pos || a.getCurrentArea?.() !== map) {
-				overheadTexts.delete(a);
-				continue;
-			}
-			const scroll = Math.min(24, elapsed / 250);
-			const fade = elapsed > 5000 ? 1 - (elapsed - 5000) / 1000 : 1;
-			const lines = wrapText(oh.text, 34);
-			const baseY = a.Pos.y - 52 - scroll;
-			ctx.lineWidth = 3 / view.zoom;
-			for (let i = 0; i < lines.length; i++) {
-				const ly = baseY - (lines.length - 1 - i) * 15;
-				ctx.strokeStyle = `rgba(0,0,0,${0.85 * fade})`;
-				ctx.strokeText(lines[i], a.Pos.x, ly);
-				ctx.fillStyle = `rgba(255,255,255,${fade})`;
-				ctx.fillText(lines[i], a.Pos.x, ly);
+		for (const [actor, hit] of damage) {
+			if (now - hit.start >= DAMAGE_DURATION || actor.getCurrentArea?.() !== map)
+				damage.delete(actor);
+		}
+		const worldLabels = [];
+		if (!guiActiveKey) {
+			for (const { actor } of entities) {
+				if (!actor) continue;
+				const { Pos } = actor;
+				if (!actor.InParty && map.visibleBitmap && !params.get("nofog") && !map.isVisible(Pos))
+					continue;
+				const alive = !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+				const named = alive && (showNames || actor === hoveredActor);
+				const showHP = named && (actor.InParty || actor === hoveredActor);
+				const hit = damage.get(actor);
+				const line = speech.get(actor);
+				const bar = alive && (showHP || selected.includes(actor) || Boolean(hit));
+				if (!named && !bar && !line && !hit) continue;
+				const hp = actor.getStat(IE.IE_HITPOINTS);
+				const max = actor.getStat(IE.IE_MAXHITPOINTS) || 1;
+				const head = spriteCache.get(actor)?.headOffset ?? 24;
+				worldLabels.push({
+					actor,
+					x: (Pos.x - view.x) * view.zoom,
+					y: (Pos.y - head - view.y) * view.zoom - 8,
+					name: named ? actor.getName?.() || actor.getScriptName?.() : "",
+					hp: showHP ? `${hp}/${max}` : "",
+					fill: bar ? Math.max(0, Math.min(1, hp / max)) : null,
+					color: speakerColor(actor),
+					line,
+					hit,
+				});
 			}
 		}
-		// Name/HP labels: hover tooltip (GemRB TooltipText, GameControl.cpp:1189) or
-		// TAB reveal (DisplayHeadHPNames:651 — names for visible actors, HP for party).
-		const drawLabel = (a, sub) => {
-			const name = a.getName?.() || a.getScriptName?.() || "";
-			if (!name) return;
-			const y = a.Pos.y - 50;
-			ctx.font = "12px sans-serif";
-			ctx.textAlign = "center";
-			ctx.lineWidth = 3 / view.zoom;
-			ctx.strokeStyle = "rgba(0,0,0,0.85)";
-			ctx.strokeText(name, a.Pos.x, y);
-			ctx.fillStyle = a.InParty
-				? "#70e070"
-				: a.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF
-					? "#ff9090"
-					: "#ffd080";
-			ctx.fillText(name, a.Pos.x, y);
-			if (sub) {
-				ctx.strokeText(sub, a.Pos.x, y + 13);
-				ctx.fillStyle = "#d8d8e4";
-				ctx.fillText(sub, a.Pos.x, y + 13);
-			}
-		};
-		const hpText = (a) => `${a.getStat(IE.IE_HITPOINTS)}/${a.getStat(IE.IE_MAXHITPOINTS) || 1}`;
-		if (showNames) {
-			for (const a of map.actors) {
-				if (!a.Pos || a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
-				drawLabel(a, a.InParty ? hpText(a) : null);
-			}
-		} else if (hoveredActor?.Pos) {
-			drawLabel(hoveredActor, hpText(hoveredActor));
-		}
-		ctx.textAlign = "start";
-		ctx.textBaseline = "alphabetic";
+		labels.render(worldLabels);
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		const guiCanvas = guiActiveKey ? guiWindows.get(guiActiveKey)?.canvas : null;
 		if (guiCanvas) {
 			const gx = Math.max(0, (canvas.width - guiCanvas.width) / 2);
 			const gy = Math.max(0, (canvas.height - guiCanvas.height) / 2);
 			ctx.drawImage(guiCanvas, gx, gy);
+		}
+		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
+		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
+		if (fadeA > 0) {
+			ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
 		if (boxDrag) {
 			ctx.strokeStyle = "#40ff40";
@@ -1503,7 +1490,7 @@ async function boot(filesystem, label) {
 	canvas.addEventListener("click", (ev) => {
 		// GameControl.cpp:2695–2706 suppresses gameplay orders during cutscenes;
 		// dialog choices are handled by the separate dialog panel.
-		if (eng.gameControl.inCutscene() || eng.gameControl.inDialog()) return;
+		if (!eng.canIssuePlayerCommand()) return;
 		if (suppressClick) {
 			suppressClick = false;
 			return;
@@ -1523,10 +1510,9 @@ async function boot(filesystem, label) {
 					pc.commandActor(action);
 					setStatus(`Using ${obj.name}`);
 				}
-			} else if (obj.kind === "container") {
-				openLoot(obj);
-			} else if (obj.kind === "pile") {
-				openPile(obj);
+			} else if (obj.container) {
+				if (lootOpen) closeLoot();
+				eng.clickContainer(obj.container, selected[0]);
 			} else {
 				const pc = selected.find((a) => eng.game.pcs.includes(a));
 				if (obj.info.Type === ScriptableType.ST_TRIGGER && pc) {
@@ -1636,7 +1622,7 @@ async function boot(filesystem, label) {
 	let leftDown = null;
 	canvas.addEventListener("mousedown", (ev) => {
 		if (ev.button === 2) panning = { x: ev.clientX, y: ev.clientY };
-		else if (ev.button === 0 && !eng.gameControl.inCutscene() && !eng.gameControl.inDialog())
+		else if (ev.button === 0 && eng.canIssuePlayerCommand())
 			leftDown = { x: ev.clientX, y: ev.clientY };
 	});
 	window.addEventListener("mousemove", (ev) => {
@@ -1739,9 +1725,9 @@ async function boot(filesystem, label) {
 			rebuildInteractives();
 			prepareDoorArt();
 			pileSeen = new WeakSet(interactives.filter((o) => o.container).map((o) => o.container));
-			lootEl.style.display = "none";
-			lootOpen = null;
+			closeLoot();
 			hoveredObj = null;
+			hoveredActor = null;
 			await Promise.all(
 				map.actors.flatMap((a) =>
 					[a.creLongStrRef, a.creShortStrRef]
@@ -1761,41 +1747,25 @@ async function boot(filesystem, label) {
 		}
 	}
 
-	// Tick + render loop: game logic at 15 Hz (GemRB default), viewport redraw every frame.
-	let last = 0;
-	let acc = 0;
-	const TICK_MS = 1000 / 15;
-	function frame(t) {
+	// GemRB's timer gates scripts, effects and projectiles on the same tick.
+	function frame() {
 		requestAnimationFrame(frame);
-		// GemRB loads maps synchronously. Hold simulation time while this host
-		// prepares a destination or its view; never catch up the elapsed wall time.
+		// GemRB loads maps synchronously. Freeze the host clock during async prefetch.
 		if (pendingLoads.size || swapping) {
 			suspendClock();
-			last = t;
-			acc = 0;
 			drawWorld();
 			return;
 		}
 		resumeClock();
-		if (!last) last = t;
-		acc += t - last;
-		last = t;
-		while (acc >= TICK_MS) {
-			acc -= TICK_MS;
-			// Interface::GameLoop (Interface.cpp:1903–1906): ChangeMap runs before
-			// UpdateScripts while something is selected — it enters the area a
-			// traveling party member already moved to (Map::MoveToNewArea), and
-			// centers the viewport on them.
-			if (eng.game.selected.length)
-				eng.gameControl.changeMap(eng.game.getFirstSelectedPC(true), false);
-			// Game.updateScripts bumps Ticks (Scriptable.update), drains pathfinder results,
-			// runs map scripts + actor movement (DoStep), then syncs the pathfinder.
-			eng.game.updateScripts();
-			if (pendingLoads.size) {
-				suspendClock();
-				acc = 0;
-				break;
-			}
+		// Sync the real camera region into the engine so script MoveViewPoint centering
+		// and clamping use the actual viewport size (GlobalTimer.setMoveViewPort).
+		eng.setViewportRegion({
+			x: view.x,
+			y: view.y,
+			w: canvas.width / view.zoom,
+			h: canvas.height / view.zoom,
+		});
+		if (eng.updateGameLoop() && !pendingLoads.size && eng.game.getCurrentArea() === map) {
 			// Fallback AI for script-less creatures only: authored BCS scripts now run
 			// (boot-scripts wiring); a hostile creature without any script that was
 			// attacked fights back against its LastAttacker when idle.
@@ -1817,14 +1787,19 @@ async function boot(filesystem, label) {
 			drawWorld();
 			return;
 		}
-		// GlobalTimer (GlobalTimer.cpp:119–184): fog → effects → projectiles →
-		// advanceTime, self-gated to the 15 Hz tick on the platform clock.
-		eng.timer.update();
-		// HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955).
-		eng.updateDialogBehaviour();
 		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
 		refreshItembar(); // likewise for usable potions
+		const commandsBlocked = !eng.canIssuePlayerCommand();
+		if (commandsBlocked && (pendingItem || pendingSpell)) {
+			pendingItem = null;
+			pendingSpell = null;
+			itembarSig = "";
+			spellbarSig = "";
+		}
+		spellbarEl.disabled = commandsBlocked;
+		itembarEl.disabled = commandsBlocked;
 		registerPiles(); // pick up loot heaps dropped by dying creatures
+		if (lootOpen && !eng.canAccessContainer(lootOpen.actor, lootOpen.obj.container)) closeLoot();
 		// Re-decode sprites whose engine stance or orientation changed (attack poses,
 		// death/corpse, turning); async — the draw keeps the last cycle until it lands.
 		for (const a of map.actors) {

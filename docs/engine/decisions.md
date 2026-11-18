@@ -642,3 +642,33 @@ methods before presenting the current frames. This prevents a refresh from
 replaying a one-shot visual and lets sticky cells finish when their effect ends.
 The demo regression exercises the original opening spells and advances game and
 animation clocks headlessly. See [PlayVisualEffect](specs/effects.md#playvisualeffect-opcode-215).
+
+## 2026-11-18 — actor health, speech and combat labels in the web host
+
+Use one DOM stack above the BAM cycle for the actor's name, HP ratio and health
+bar. Keep speech and damage in dedicated rows with independent lifetimes.
+Carry the script's overhead flag through boot feedback and drive damage labels
+from positive damage events on the target. The combat log uses the structured
+attack result, roll and modifier. See [Overhead speech](specs/rendering-order.md#overhead-speech).
+
+## 2026-11-18 — dialog UI redesign, cutscene camera/fade/shake, audio, area narration
+
+- Dialog control now shows only the most recent message + answers; the answer area
+  reserves 4 button rows (fixed height, scrolls when >4) so the panel does not jump
+  between phases. The full conversation goes to the game-log window (200-line buffer)
+  + debug console.
+- Cutscene camera/fade/shake (audit bug 4): the script runtime now shares the global
+  timer (runtime.timer); the boot GameControl viewport stub actually pans/shakes and
+  notifies the host; the host syncs its real camera region (setViewportRegion) so
+  MoveViewPoint centering uses the true viewport size (was 0x7fff -> negative goal ->
+  stuck cutscene), follows the engine viewport, and draws the fade overlay. The intro
+  now progresses past CSJon to Imoen's dialog.
+- Audio wired (owner): host uses the platform Web AudioService (ACM/WAV); boot
+  resolveSpeech resolves the TLK soundRef, plays it, and sets the speaker wait from the
+  audio length (audit bug 5, GSUtils.cpp:524–557); DisplayStringWait honors the audio
+  wait (round only as fallback). soundDurationMs reads the ACM/WAV header without a
+  full decode.
+- Area narration / info-trigger text (DS_AREA/DS_NONAME) renders as a wall-of-text
+  world overlay (#worldinfo) + a speaker-less log row, never as an NPC dialog replica.
+- spell-cast-delivery test: deterministic clock (was Date.now-flaky).
+Gate 2417/2417.

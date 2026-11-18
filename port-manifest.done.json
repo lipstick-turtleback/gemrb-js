@@ -460,10 +460,12 @@
 			"target": "packages/engine/src/core/DisplayMessage.js",
 			"tests": [
 				"packages/engine/test/batch35-displaymessage.test.js",
-				"packages/engine/test/batch77-spellcraft.test.js"
+				"packages/engine/test/batch77-spellcraft.test.js",
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/boot-combat.test.js"
 			],
 			"round": 866,
-			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected CENSUS r863 genuine gap: ResolveStringRef. r866 mechanical-copy (unverified): ported ResolveStringRef (DisplayMessage.cpp:37) — GetString with RESOLVE_TAGS.",
+			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected CENSUS r863 genuine gap: ResolveStringRef. r866 mechanical-copy (unverified): ported ResolveStringRef (DisplayMessage.cpp:37) — GetString with RESOLVE_TAGS. Boot preserves the scripted overhead flag and tags attack-roll text so the web host can present speech and combat feedback independently.",
 			"portPercent": 100
 		},
 		"core/DisplayMessage.h": {

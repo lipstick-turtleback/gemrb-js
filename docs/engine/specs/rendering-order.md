@@ -185,17 +185,18 @@ circles by visibility, cutscene state and feedback mode
 GemRB draws actor speech after the world, one pass over actors
 (`Map.cpp:1183–1200`). Its text rectangle starts above the actor at
 `circleSize × 50` world pixels (`OverHeadText.cpp:94–101/169–172`).
-The browser anchors the bottom of its DOM bubble above the BAM frame
-actually drawn, leaving a gap for the debug name. The hotspot and
-camera transform carry the anchor through pans and zooms.
+In `apps/game`, the top of the displayed BAM cycle anchors a DOM stack above
+each visible actor. The name, HP ratio and bar have separate rows. The camera
+projects the anchor, while label sizes and gaps stay fixed in screen pixels.
+Name labels follow hover or Tab (`GameControl.cpp:651–684`), and the bar also
+appears on selected and recently damaged actors as feedback in the test host.
 
-Speech stays visible for six seconds of game time. The host maps the
-last 2.56 seconds to a decreasing CSS opacity to preserve the intended
-fade-out (`OverHeadText.cpp:131–166`). Directly copying the upstream
-color-alpha expression into CSS caused the bubble to darken abruptly
-and brighten again before disappearing. The browser uses one unblurred
-backdrop per speaker, a host contrast choice. GemRB adds a background
-rectangle for its 3E and EE feature branches (`OverHeadText.cpp:179–194`).
+Authored speech uses the `DS_HEAD` flag or a dialog speaker event
+(`Actions.cpp:1656–1671,1767–1788`). It wraps in a single contrast panel and
+fades near the end of its six-second display (`OverHeadText.cpp:131–166`).
+The web host puts the latest positive damage amount over the target for 1.4
+seconds in its own row. Attack results and roll math remain in the game log
+(`Actor.cpp:7548–7666`).
 
 ## Player body
 

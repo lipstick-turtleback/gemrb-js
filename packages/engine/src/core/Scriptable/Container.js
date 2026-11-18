@@ -114,7 +114,7 @@ export class Container extends Highlightable {
 
 	/** TryUnlock (Container.cpp:168). */
 	tryUnlock(actor) {
-		return super.tryUnlock(actor, false);
+		return !this.isLocked() || super.tryUnlock(actor, false);
 	}
 
 	/** Draw (Container.cpp:45–62) — mechanical port, unverified (host blit). */
