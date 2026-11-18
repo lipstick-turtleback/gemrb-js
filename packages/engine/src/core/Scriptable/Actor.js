@@ -3581,7 +3581,6 @@ export class Actor extends Movable {
 
 	/** ChangeSorcererType (Actor.cpp:1063–1092) — mechanical port, unverified (sorcerer-style book type). */
 	changeSorcererType(classIdx) {
-		console.warn("unverified, mechanically translated: Actor.ChangeSorcererType");
 		let sorcerer = 0;
 		const classcount = this.services.classcount ?? 0;
 		if (classIdx < classcount) {
@@ -4387,7 +4386,6 @@ export class Actor extends Movable {
 
 	/** Gemrb2IWD2Qslot (Actor.cpp:9099–9128) — mechanical port, unverified (quickslot translation). */
 	gemrb2IWD2Qslot(actslot, slotindex) {
-		console.warn("unverified, mechanically translated: Actor.Gemrb2IWD2Qslot");
 		const gemrb2iwd = [
 			11, 12, 3, 71, 72, 73, 0, 0, 14, 80, 83, 82, 81, 10, 7, 8, 0, 0, 0, 0, 2, 15, 4, 9, 13, 5,
 			119, 0, 0, 0, 0, 0,
@@ -5488,7 +5486,6 @@ export class Actor extends Movable {
 
 	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — mechanical port, unverified (quickslot translation). */
 	iWD2GemrbQslot(slotIndex) {
-		console.warn("unverified, mechanically translated: Actor.IWD2GemrbQslot");
 		const iwd2gemrb = [
 			0, 0, 20, 2, 22, 25, 0, 14, 15, 23, 13, 0, 1, 24, 8, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 			0, 0, 0, 0,
