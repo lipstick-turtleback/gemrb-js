@@ -1342,6 +1342,17 @@ async function boot(filesystem, label) {
 		}
 		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).
 		renderVvcQueue(ctx, map.vvcCells, 0);
+		// Day/night global tint (Game.cpp:2197–2239 GetGlobalTint/ApplyGlobalTint):
+		// multiply the lit scene by the tint color before the fog overlay. Indoor
+		// areas return null (no tint); outdoor night/dusk areas darken.
+		const gtint = eng.game.getGlobalTint?.();
+		if (gtint) {
+			ctx.save();
+			ctx.globalCompositeOperation = "multiply";
+			ctx.fillStyle = `rgb(${gtint.r},${gtint.g},${gtint.b})`;
+			ctx.fillRect(view.x, view.y, sw, sh);
+			ctx.restore();
+		}
 		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
 		// draws after it. Skipped when the masks are absent (e.g. library mode).
 		if (map.exploredBitmap && map.visibleBitmap && !params.get("nofog")) {

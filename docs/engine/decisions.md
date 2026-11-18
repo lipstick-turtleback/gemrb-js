@@ -763,6 +763,7 @@ not unverified engine behavior. Gate 2389/2389.
 
 Wired the host fogRenderer to the fogowar BAM: services.blitGameSprite draws the
 edge/corner sprite at the cell (world transform) with the per-direction BAM_FLAGS mirror
-+ HALFTRANS alpha; fogSprites loaded async (N/W/NW frames, S/E/SW/NE/SE share via mirror).
-Falls back to hard-cell fill when fogowar is absent. Browser-verified AR0602: feathered
-fog boundary, no regression. Completes the FogRenderer border law end-to-end. Gate 2392/2392.
+
+- HALFTRANS alpha; fogSprites loaded async (N/W/NW frames, S/E/SW/NE/SE share via mirror).
+  Falls back to hard-cell fill when fogowar is absent. Browser-verified AR0602: feathered
+  fog boundary, no regression. Completes the FogRenderer border law end-to-end. Gate 2392/2392.
