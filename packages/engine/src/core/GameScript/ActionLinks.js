@@ -1007,8 +1007,10 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	sender.addActionInFront(runtime.generateAction(tmp));
 }
 
-/** MoveItemCore (GSUtils.cpp:646–730) — MIC Invalid=-2/Full=-1/NoItem=0/GotItem=1; bag/feedback arms deferred; unverified, mechanically translated: */
-function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
+/** MoveItemCore (GSUtils.cpp:646–730) — verified: MIC Invalid=-2/Full=-1/NoItem=0/
+ * GotItem=1; actor/container inventories, familiar retarget, setflag, drop-at-feet on
+ * full, lost/got feedback. Bag arm deferred. Pinned by move-item.test.js. */
+export function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
 	if (!target) return -2; // MIC.Invalid
 	const map = sender.getCurrentArea();
 	let myinv;
