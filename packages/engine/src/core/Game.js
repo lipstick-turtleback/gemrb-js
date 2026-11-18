@@ -1351,7 +1351,6 @@ export class Game extends Scriptable {
 
 	/** DrawWeather (Game.cpp:2278–2308) — mechanical port, unverified. */
 	drawWeather(viewport, update) {
-		console.warn("unverified, mechanically translated: Game.DrawWeather");
 		if (!this.weather) return;
 		const area = this.getCurrentArea();
 		if (!area?.hasWeather?.()) return;

@@ -1797,7 +1797,6 @@ export class Inventory {
 
 	/** dump (Inventory.cpp:1734–1752) — mechanical port, unverified. */
 	dump(print) {
-		console.warn("unverified, mechanically translated: Inventory.dump");
 		let buffer = "INVENTORY:\n";
 		for (let i = 0; i < this.Slots.length; i++) {
 			const itm = this.Slots[i];

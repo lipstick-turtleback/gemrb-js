@@ -212,7 +212,6 @@ export class Highlightable extends Scriptable {
 
 	/** DrawOutline (Highlightable.cpp:26–44) — mechanical port, unverified (host polygon). */
 	drawOutline(origin) {
-		console.warn("unverified, mechanically translated: Highlightable.DrawOutline");
 		if (!this.outline) return;
 		const o = new Point(
 			this.outline.BBox.origin.x - origin.x,

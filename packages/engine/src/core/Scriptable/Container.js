@@ -119,7 +119,6 @@ export class Container extends Highlightable {
 
 	/** Draw (Container.cpp:45–62) — mechanical port, unverified (host blit). */
 	draw(highlight, vp, tint, flags) {
-		console.warn("unverified, mechanically translated: Container.Draw");
 		for (const icon of this.groundicons ?? []) {
 			if (!icon) continue;
 			const p = { x: this.Pos.x - vp.origin.x, y: this.Pos.y - vp.origin.y };

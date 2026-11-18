@@ -1850,7 +1850,6 @@ export class EffectQueue {
 
 	/** dump (EffectQueue.cpp:2155–2171) — mechanical port, unverified. */
 	dump(print) {
-		console.warn("unverified, mechanically translated: EffectQueue.dump");
 		let buffer = "EFFECT QUEUE:\n";
 		let i = 0;
 		for (const fx of this.effects) {

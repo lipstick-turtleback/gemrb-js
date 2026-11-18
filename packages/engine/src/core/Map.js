@@ -1898,7 +1898,6 @@ export class AreaMap extends Scriptable {
 
 	/** PurgeArea (Map.cpp:2025–2082) — mechanical port, unverified (cleanup before area write). */
 	purgeArea(items) {
-		console.warn("unverified, mechanically translated: Map.PurgeArea");
 		this.InternalFlags |= IF.JUSTDIED; // area marked for swapping out
 		// 1. remove dead actors without 'keep corpse' flag
 		let i = this.actors.length;
@@ -2059,7 +2058,6 @@ export class AreaMap extends Scriptable {
 
 	/** SetTileMapProps (Map.cpp) — mechanical port, unverified. */
 	setTileMapProps(props) {
-		console.warn("unverified, mechanically translated: Map.SetTileMapProps");
 		this.tileProps = props;
 	}
 

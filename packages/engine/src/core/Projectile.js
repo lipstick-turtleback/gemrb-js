@@ -1299,7 +1299,6 @@ export class Projectile {
 
 	/** CreateAnimations (Projectile.cpp:45–70) — mechanical port, unverified (host BAM factory). */
 	createAnimations(bam, seq) {
-		console.warn("unverified, mechanically translated: Projectile.CreateAnimations");
 		const af = this.services.getFactoryResource?.(bam, 0x400 /* IE_BAM_CLASS_ID */);
 		if (!af) return new Array(MAX_ORIENT).fill(null);
 		const maxCycle = af.getCycleCount?.() ?? 0;
