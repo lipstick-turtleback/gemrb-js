@@ -48,6 +48,42 @@ async function bootArena() {
 	return { eng, map, pc, authoredActors, tick: (ms = 66) => (clock += ms) };
 }
 
+test("PickLock and RemoveTraps actions resolve end to end on an engine container (lab scenarios)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc, tick } = await bootArena();
+	map.Scripts.fill(null);
+	const shelf = map.tileMap.getContainer("Shelf1");
+	const step = () => {
+		tick();
+		eng.game.updateScripts();
+		eng.timer.update();
+	};
+	const queue = (text) => pc.addAction(eng.textCompiler.generateAction(text), eng.scriptRuntime);
+	pc.setPos(shelf.Pos, true);
+	eng.game.updateScripts();
+
+	// lockpicking: a maxed-out skill against an easy lock must open it
+	shelf.LockDifficulty = 5;
+	shelf.Flags |= CONT_LOCKED;
+	pc.setBase(IE.IE_LOCKPICKING, 250);
+	pc.refreshEffectsNow();
+	assert.equal(shelf.isLocked(), true);
+	queue('PickLock("Shelf1")');
+	for (let i = 0; i < 60 && shelf.isLocked(); i++) step();
+	assert.equal(shelf.isLocked(), false, "PickLock opened the lock");
+
+	// trap removal: detected trap, skill far above the removal difficulty
+	shelf.Trapped = 1;
+	shelf.TrapDetected = 1;
+	shelf.TrapRemovalDiff = 5;
+	pc.setBase(IE.IE_TRAPS, 250);
+	pc.refreshEffectsNow();
+	queue('RemoveTraps("Shelf1")');
+	for (let i = 0; i < 60 && shelf.Trapped; i++) step();
+	assert.equal(shelf.Trapped, 0, "RemoveTraps disarmed the trap");
+});
+
 test("AR0602 opening shelf is a script-resolvable engine container", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
