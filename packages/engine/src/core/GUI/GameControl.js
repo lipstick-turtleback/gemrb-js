@@ -635,7 +635,6 @@ export class GameControl {
 
 	/** HandleContainer (GameControl.cpp:1993–2033) — mechanical port, unverified. */
 	handleContainer(container, actor) {
-		console.warn("unverified, mechanically translated: GameControl.HandleContainer");
 		if (
 			actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
 			actor.fxqueue?.hasEffectWithParam?.(this.services.puppetRef, 3)
@@ -674,7 +673,6 @@ export class GameControl {
 
 	/** HandleDoor (GameControl.cpp:2036–2065) — mechanical port, unverified. */
 	handleDoor(door, actor) {
-		console.warn("unverified, mechanically translated: GameControl.HandleDoor");
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
 			// we'll get the door back from the coordinates
@@ -876,19 +874,16 @@ export class GameControl {
 
 	/** OutlineContainers (GameControl.cpp) — mechanical port, unverified. */
 	outlineContainers() {
-		console.warn("unverified, mechanically translated: GameControl.OutlineContainers");
 		this.services.outlineContainers?.(this);
 	}
 
 	/** OutlineDoors (GameControl.cpp) — mechanical port, unverified. */
 	outlineDoors() {
-		console.warn("unverified, mechanically translated: GameControl.OutlineDoors");
 		this.services.outlineDoors?.(this);
 	}
 
 	/** OutlineInfoPoints (GameControl.cpp) — mechanical port, unverified. */
 	outlineInfoPoints() {
-		console.warn("unverified, mechanically translated: GameControl.OutlineInfoPoints");
 		this.services.outlineInfoPoints?.(this);
 	}
 
@@ -1092,7 +1087,6 @@ export class GameControl {
 
 	/** ShouldTriggerWorldMap (GameControl.cpp:2208–2232) — mechanical port, unverified (PST whitelist). */
 	shouldTriggerWorldMap(pc) {
-		console.warn("unverified, mechanically translated: GameControl.ShouldTriggerWorldMap");
 		if (!this.services.hasFeature?.(GFFlags.TEAM_MOVEMENT)) return false;
 		const keyAreaVisited = this.services.checkVariable?.(pc, "AR0500_Visited", "GLOBAL") === 1;
 		if (!keyAreaVisited) return false;
@@ -1159,7 +1153,6 @@ export class GameControl {
 
 	/** TryDefaultTalk (GameControl.cpp:2155–2161) — mechanical port, unverified. */
 	tryDefaultTalk() {
-		console.warn("unverified, mechanically translated: GameControl.TryDefaultTalk");
 		const targetActor = this.getLastActor();
 		if (targetActor) targetActor.playSelectionSound?.(true);
 	}
