@@ -900,8 +900,10 @@ function createVisualEffectCorePoint(sender, position, effect, iterations, runti
 	area.addVVCell(vvc);
 }
 
-/** MoveToObjectCore (GSUtils.cpp:1425–1483) — unverified, mechanically translated: */
-function moveToObjectCore(sender, action, flags, untilsee, runtime) {
+/** MoveToObjectCore (GSUtils.cpp:1425–1483) — verified: area guard, offset/use-point
+ * dest, untilsee LastSeen, personal-distance release, walkTo, retry decrement.
+ * Pinned by move-to-object.test.js. */
+export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
 		sender.releaseCurrentAction();
