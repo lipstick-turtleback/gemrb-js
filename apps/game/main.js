@@ -1306,9 +1306,28 @@ async function boot(filesystem, label) {
 			map.animations ?? [],
 			wallPolys,
 		);
+		// A wall redraw (clip + floor blit) only matters where a sprite can sit under it,
+		// so cull walls whose bbox misses every sprite's padded footprint. Hundreds of
+		// clip() calls per frame were the dominant draw cost (profiled on the demo).
+		const spriteBoxes = entities
+			.filter((e) => !e.wall)
+			.map((e) => (e.actor ?? e.proj ?? e.anim).Pos);
+		const SPR_L = 110;
+		const SPR_U = 170;
+		const SPR_D = 50;
 		for (const e of entities) {
 			if (e.wall) {
-				drawWall(ctx, e.wall);
+				const b = e.wall.BBox;
+				if (
+					spriteBoxes.some(
+						(p) =>
+							p.x + SPR_L >= b.x &&
+							p.x - SPR_L <= b.x + b.w &&
+							p.y + SPR_D >= b.y &&
+							p.y - SPR_U <= b.y + b.h,
+					)
+				)
+					drawWall(ctx, e.wall);
 				continue;
 			}
 			if (e.actor) {
