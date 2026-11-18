@@ -1014,8 +1014,7 @@ contains no night variants, so tests pin only the selection logic.
 ## 2026-11-18 — Actor translucency/visibility gates; animations over static art; sand icon buttons
 
 - `Actor::Draw` gates are now honoured by the host (Actor.cpp:8670–8708): not `IF_VISIBLE` or `IE_AVATARREMOVAL` ⇒ not drawn (also no label/hover);
-  alpha = `255 − IE_TRANSLUCENT`; invisible enemies fully hidden; `STATE_BLUR` ⇒ 160. AR0602's opening-cutscene helper `m05pcspy` (invisible, translucent
-  184) was drawn opaque with a name label.
+  alpha = `255 − IE_TRANSLUCENT`; invisible enemies fully hidden; `STATE_BLUR` ⇒ 160. AR0602's opening-cutscene helper `m05pcspy` (invisible, translucent 184) was drawn opaque with a name label.
 - **Product deviation (owner):** area animations always draw over static art — the host's wall pass repaints overlapping animations for every wall, so
   the `WF_COVERANIMS` exception of GemRB's stencil is not honoured.
 - Icon buttons (`.slot/.ab/.mslot/.spell`) use one sand background for the whole button; empty slots stay recessed.
@@ -1044,7 +1043,7 @@ the real listing), so this is a read cache, not an offline mode; no staleness ch
   (fake clock, per-tick stance/spell/position of `CSJon`).
 - **Host frame cost** (profiled with `?perf=gpu`): wall redraws only for walls overlapping an already-painted sprite rect (148 → ~32 `clip()` per frame) and
   interactive outlines batched into two `Path2D` strokes (102 → 2); GPU-synced frame time went from ~25 ms to ~3 ms in the test pane. `?perf=1|gpu`
-  shows per-stage ms (`upd` is per *engine tick*).
+  shows per-stage ms (`upd` is per _engine tick_).
 - **AR0602 assassin (Ishad-Dud) survives Disintegrate** — traced, not fixed: the spell's projectile (PRO 217 `SMLLNPC`) is an enemies-only explosion
   (`AFlags 64`), and both CSJon and ISHADDUD are EA 128 (neutral) in the demo data, so `Projectile::CalculateTargetFlag`/`Actor::ValidTarget` (ported faithfully)
   exclude him. If the original kills him, an allegiance change happens that this build does not perform.
@@ -1085,3 +1084,43 @@ PickLock queued on Chest1, SHOP01 opens the Barter window, talking starts with t
 Piles draw the first ≤3 items' `GroundIcon` BAMs (cycle 0 frame 0 at the pile position, `Container::RefreshGroundIcons/Draw`, Container.cpp:45–131). Palette entry 1 (the selection outline)
 is blanked unless the pile is hovered/highlighted, via two cached decoded variants per BAM; the old diamond marker stays as the fallback while icons decode or for items without a ground icon.
 Verified in the browser with a hand-built pile (leather armor + potion icons overlap at the pile, as in the original); items without a ground icon (FIST) draw nothing.
+
+## 2026-11-18 — GSUtils parity pass: two behavior fixes, duplicate consolidation, CRE P0 closed
+
+Re-audited the 13 unchecked `GSUtils.cpp` cores branch-by-branch against the oracle and pinned each with a
+headless test (`gsutils-cores.test.js`, 13 tests). Two were **wrong**, not just unverified:
+
+- **`GetTalkPositionFromScriptable` used `TrapLaunch` for InfoPoints** — upstream talks from `ip->TalkPos`
+  (GSUtils.cpp:1063); only **`GetPositionFromScriptable(dest=true)`** falls through to `TrapLaunch`
+  (GSUtils.cpp:1097–1103). The two were conflated (the talk variant even carried a bogus "intentional
+  fallthrough" comment). Split them: talk → `TalkPos`, position(dest) → use-point else `TrapLaunch`.
+  The default limb leaves the caller's fresh `Point` (BeginDialog passes `Point{}`, GSUtils.cpp:1184), so the
+  return-style port yields (0,0). Pinned both limbs and the contrast.
+- **`ParamCopy`/`ParamCopyNoOverride` dropped the string/resref/variable union aliases.** In C++ the string
+  parameters are unions with the `ResRef`/`ieVariable` views (GameScript.h:152–160,196–204), so copying
+  `string0Parameter` carries the resref bytes; the JS copies returned plain literals, losing
+  `resref0Parameter` — an `ActionOverride("X", CreateItem(...))`/`Spell(...)` would execute with an empty
+  resref. Both now wrap the copy in `defineStringUnion` (the same helper ParseBCS uses) and reset `flags` to
+  the `MakeAction` default 0. `ObjectCopy` keeps the name-union view via spread but no longer force-adds an
+  `objectName: undefined` key to selectors that have none (pinned by the existing ActionOverride test).
+
+**Duplicate consolidation (rule 4):** `StatTriggerLinks` had local `numItemsCore`/`spellLevelCountCore` and
+`TravelLinks` a local `getEntryPoint`, all re-implementing GSUtils cores. The GSUtils versions are now canonical
+and the links delegate: `numItemsCore` gained the 8-char ResRef union view (`GameScript.h:152`) + the
+`services.inventory` harness seam; `getEntryPoint` models `sscanf("%d.%d")` partial conversion (a literal `.`
+does not skip preceding whitespace, the second `%d` skips following whitespace) and returns a `Point`;
+the spell-level cores keep the `0xFFFFFFFF`/`Parameter1` shape and the exact `"Protection:Spelllevel"` spelling.
+The `fxqueue` null guard is the JS harness seam (upstream value member). Trigger comparison operands verified:
+NumItems → `int0Parameter` (Triggers.cpp:953–968), NumBouncing/NumImmune → `int1Parameter` (Triggers.cpp:4443–4500).
+
+**CRE effects/spellbooks P0 closed.** The pending entry claimed `importCreature` did not restore authored CRE
+effects/spellbooks, but the path is ported (`ReadEffects` CREImporter.cpp:1209 → CREImporter.js:258;
+`ReadSpellbook` CREImporter.cpp:1147 → CREImporter.js:37) and proven on the demo disc: Imoen restores her
+authored op233 proficiency + saved spell stock, and an imported mephit casts a restored innate and spends one
+saved charge (`cre-runtime.test.js`, GRB_TEST_DATA=1). Removed the stale pending item.
+
+**Gate hygiene:** fixed 8 pre-existing biome errors (behavior-identical) so `npm run check` is green —
+`forEach` callbacks returning a value (DualClass.js:119, LevelUp.js:94), parameter reassign / assign-in-expression
+(main.js fog hash + outline/lightmap caches, cache-filesystem.test.js `fakeFile`), and the draggable window grip
+now `role="toolbar"` (gameui.jsx; `separator` maps to childless `<hr>`, `button` would nest a button).
+Totals: unit 2514/2395/0 (GRB_TEST_DATA=1 2514/0).

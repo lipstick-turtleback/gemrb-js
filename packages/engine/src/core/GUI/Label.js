@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/Label.cpp core/GUI/Label.h
-// Purpose: GUI label control — font, text, colors, alignment.
-// Readiness: partial (label core; text draw is a host seam)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: Label implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

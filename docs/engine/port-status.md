@@ -80,7 +80,6 @@ status changes happen here (port-manifest.json → pending).
 | P3       | **Remaining preservation parsers**                              | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | format-coverage.md gaps                       |
 | P3       | **Re-pin e2e after core parity**                                | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | AGENTS.md rule 8                              |
 | P2       | **Correct PST VAR records before wiring initial variables**     | Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file. (Interface.cpp:1855–1884; GAMImporter.cpp:202–205)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | docs/engine/specs/bg2-new-game-audit.md       |
-| P0       | **Restore authored CRE effects and spellbooks in live actors**  | Level-load audit: byte decoder preserves effect, known-spell and memorized-spell sections, but importCreature does not restore them into the live actor. Port the original CREImporter effect/spellbook loading path and dependency preparation; test authored creature effects and enemy casting. Initial raw death/sleep state and actor metadata are now restored. (CREImporter.cpp; Actor.cpp; Spellbook.cpp)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | docs/engine/specs/cre-format.md               |
 
 ## Prioritized remaining work (by remaining LOC)
 
@@ -160,30 +159,30 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 
 | Tier                                   | Count   | Share |
 | -------------------------------------- | ------- | ----- |
-| unchecked (transcribed, never checked) | 549     | 71.0% |
-| reviewed (code-review proven faithful) | 112     | 14.5% |
-| verified (headless unit test pins it)  | 112     | 14.5% |
-| **total**                              | **773** | 100%  |
+| unchecked (transcribed, never checked) | 512     | 68.4% |
+| reviewed (code-review proven faithful) | 112     | 15.0% |
+| verified (headless unit test pins it)  | 125     | 16.7% |
+| **total**                              | **749** | 100%  |
 
 **Realistic working parity — two separate gaps:**
 
 1. **Structural:** engine-wide faithful-port coverage is ~90.8% LOC; the "Remaining
    (realistic)" line above is the ~9.2% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
-2. **Verification:** the 773 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **224 (29.0%) are proven** (112 code-review,
-   112 test-pinned); **549 (71.0%) are unverified** and may carry bugs.
+2. **Verification:** the 749 bulk-translated methods all have bodies, but "has a body" ≠
+   "works". Only **237 (31.6%) are proven** (112 code-review,
+   125 test-pinned); **512 (68.4%) are unverified** and may carry bugs.
    The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
    ports, wire their injected services, and pin the behavior with headless tests.
 
 | File                                | unchecked | reviewed | verified |
 | ----------------------------------- | --------- | -------- | -------- |
-| core/GameScript/ActionLinks.js      | 445       | 0        | 1        |
+| core/GameScript/ActionLinks.js      | 421       | 0        | 1        |
 | core/GameScript/StatTriggerLinks.js | 29        | 0        | 95       |
 | core/Scriptable/Actor.js            | 3         | 101      | 2        |
 | plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
 | core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
-| core/GameScript/GSUtils.js          | 13        | 0        | 0        |
+| core/GameScript/GSUtils.js          | 0         | 0        | 13       |
 | core/GameData.js                    | 8         | 0        | 0        |
 | core/Inventory.js                   | 2         | 6        | 0        |
 | core/CharAnimations.js              | 2         | 1        | 0        |

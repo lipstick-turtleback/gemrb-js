@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextSystem/Font.cpp core/GUI/TextSystem/Font.h
-// Purpose: BAM/TTF font glyph storage + text metrics for the GUI text system.
-// Readiness: partial (glyph core + single-line metrics; atlas-page packing is an
-//   OpenGL optimization replaced by a per-char glyph map in the JS port)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: Font implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

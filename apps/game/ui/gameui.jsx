@@ -1224,6 +1224,8 @@ function Panel({
 		>
 			<div
 				class="grip"
+				role="toolbar"
+				aria-label={`${label} window controls`}
 				title="Drag to move · double-click to reset"
 				onPointerDown={(e) => {
 					const r = root.current.getBoundingClientRect();

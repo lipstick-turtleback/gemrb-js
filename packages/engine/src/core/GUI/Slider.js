@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/Slider.cpp core/GUI/Slider.h
-// Purpose: GUI slider control — value range + knob position.
-// Readiness: partial (slider core; knob draw/drag host seams)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: Slider implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

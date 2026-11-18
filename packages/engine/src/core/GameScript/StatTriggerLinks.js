@@ -42,6 +42,9 @@ import {
 	getHPPercent,
 	getReaction,
 	hasItemCore,
+	numBouncingSpellLevelCore,
+	numImmuneToSpellLevelCore,
+	numItemsCore,
 	seeCore,
 	setMarkedSpell,
 	storeHasItemCore,
@@ -411,12 +414,6 @@ function hasItemEquippedRealTrigger(sender, trigger, runtime) {
 	return 0;
 }
 
-/** NumItemsCore (GSUtils.cpp:2551–2569). */
-function numItemsCore(sender, trigger, runtime) {
-	const inv = inventoryOf(runtime.matching.getScriptableFromObject(sender, trigger));
-	return inv ? inv.countItems(triggerResRef(trigger), true) : 0;
-}
-
 /** Sum of a resref's stack counts across the living party (NumItemsParty). */
 function partyItemCount(trigger, runtime, checkBags) {
 	const game = runtime.matching.game;
@@ -431,9 +428,9 @@ function partyItemCount(trigger, runtime, checkBags) {
 	return cnt;
 }
 
-const numItemsEqual = (s, t, r) => Number(numItemsCore(s, t, r) === t.int0Parameter);
-const numItemsGT = (s, t, r) => Number(numItemsCore(s, t, r) > t.int0Parameter);
-const numItemsLT = (s, t, r) => Number(numItemsCore(s, t, r) < t.int0Parameter);
+const numItemsEqual = (s, t, r) => Number(numItemsCore(s, t, r.matching) === t.int0Parameter);
+const numItemsGT = (s, t, r) => Number(numItemsCore(s, t, r.matching) > t.int0Parameter);
+const numItemsLT = (s, t, r) => Number(numItemsCore(s, t, r.matching) < t.int0Parameter);
 const partyItemsEqual = (_s, t, r) => Number(partyItemCount(t, r, true) === t.int0Parameter);
 const partyItemsGT = (_s, t, r) => Number(partyItemCount(t, r, true) > t.int0Parameter);
 const partyItemsLT = (_s, t, r) => Number(partyItemCount(t, r, true) < t.int0Parameter);
@@ -508,18 +505,6 @@ function outOfAmmoCore(sender, trigger, runtime) {
 function hasWeaponEquippedCore(sender, trigger, runtime) {
 	const actor = resolveActor(sender, trigger, runtime);
 	return actor && invOf(actor).getEquippedSlot() !== Inventory.getFistSlot() ? 1 : 0;
-}
-
-/**
- * NumBouncingSpellLevelCore / NumImmuneToSpellLevelCore (GSUtils.cpp:2573–2620).
- * The non-decrementing opcode means "infinite" (0xFFFFFFFF); the decrementing
- * one carries the remaining count in Parameter1.
- */
-function spellLevelCountCore(actor, power, plainRef, decRef) {
-	if (!actor?.fxqueue) return 0;
-	if (actor.fxqueue.hasEffectWithPower(plainRef, power)) return 0xffffffff;
-	const fx = actor.fxqueue.hasEffectWithPower(decRef, power);
-	return fx ? fx.Parameter1 : 0;
 }
 
 /** The game clock the Time triggers read (core->GetGame()->GameTime). */
@@ -2069,19 +2054,14 @@ export const statTriggerLinks = [
 	],
 	// NumBouncingSpellLevel / NumImmuneToSpellLevel EQ/GT/LT (Triggers.cpp:4443–4500).
 	...["bouncing", "immune"].flatMap((kind) => {
-		const plainRef = kind === "bouncing" ? "Bounce:SpellLevel" : "Protection:Spelllevel";
-		const decRef = kind === "bouncing" ? "Bounce:SpellLevelDec" : "Protection:SpellLevelDec";
+		const core = kind === "bouncing" ? numBouncingSpellLevelCore : numImmuneToSpellLevelCore;
 		const prefix = kind === "bouncing" ? "numbouncingspelllevel" : "numimmunetospelllevel";
 		return ["", "gt", "lt"].map((suffix) => {
 			const cmp =
 				suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
 			return [
 				`${prefix}${suffix}`,
-				(s, t, r) => {
-					const actor = resolveActor(s, t, r);
-					const count = spellLevelCountCore(actor, t.int0Parameter, plainRef, decRef);
-					return cmp(count, t.int1Parameter >>> 0) ? 1 : 0;
-				},
+				(s, t, r) => Number(cmp(core(s, t, r.matching), t.int1Parameter >>> 0)),
 				0,
 			];
 		});

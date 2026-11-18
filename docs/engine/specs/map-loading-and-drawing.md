@@ -19,7 +19,7 @@ lists every gap in the web host (`apps/game/main.js`, `AreaView.js`).
 - **Load** = `Game::LoadMap` (`Game.cpp:855–900`): extract ARE from the save
   (`saveGameAREExtractor`), `GetImporter<MapMgr>(IE_ARE_CLASS_ID)`,
   `mM->GetMap(resRef, IsDay())` (`AREImporter.cpp:~1465`: `new Map(tm,
-  MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
+MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   re-add party members, `PlacePersistents`, `InitActors`. Fully **synchronous** with a
   load-screen; there is no streaming and no partial area.
 - **Tileset**: `WEDImporter::GetTileMap` (`WEDImporter.cpp:151–190`) → `AddOverlay` per
@@ -46,7 +46,7 @@ lists every gap in the web host (`apps/game/main.js`, `AreaView.js`).
   out of a page that is cached only for the last page used (`lastPVRZ`, `:100–128`).
   A colorkey (`ColorGreen`) marks transparent pixels; BG2 AR1700 has a bad-data
   workaround (`ckTest`). Missing tiles (PST AR0609/AR0612) get one shared `badTile`.
-- **Net memory**: ≈ 5 KB per distinct tile, *shared* by identical tile indices —
+- **Net memory**: ≈ 5 KB per distinct tile, _shared_ by identical tile indices —
   a 100×75-tile area ≈ 7500 cells but only the distinct tile set is stored. The
   engine never holds the 6400×4800 RGBA image that grb-js bakes (≈ 120 MB, ×2 with the
   host's `floorCanvas`).
@@ -81,7 +81,7 @@ GemRB never redraws terrain over actors. Strategy comment `Map.cpp:941–950`:
 
 1. `WallsIntersectingRegion(viewport)` (`Map.cpp:1238–1290`): wall polygons are
    pre-bucketed into **640×480 world-px groups** (`wallGroups`, `WEDImporter.cpp:361+`);
-   it returns two lists relative to a point — `first` = walls the point is *behind*
+   it returns two lists relative to a point — `first` = walls the point is _behind_
    (`WallPolygon::PointBehind`), `second` = in front. Disabled walls (`WF_DISABLED`,
    door-driven) are skipped unless `includeDisabled`.
 2. `RedrawScreenStencil` (`:2336–2358`): a **screen-sized stencil buffer** `wallStencil`
@@ -99,7 +99,7 @@ GemRB never redraws terrain over actors. Strategy comment `Map.cpp:941–950`:
    no wall behind → `NONE` (no stencil work, **birds `DNJ_BIRD` are never occluded**);
    else `STENCIL_DITHER` plus — `Always Dither` → `STENCIL_ALPHA`; dithering disabled →
    `STENCIL_BLUE` (hard cutoff); actor **selected or hovered (`Over`)** →
-   `STENCIL_ALPHA` (the sprite shows *through* the wall as a 50% dither — the "see your
+   `STENCIL_ALPHA` (the sprite shows _through_ the wall as a 50% dither — the "see your
    party behind buildings" effect); other actors → `STENCIL_RED` (occluded by the wall,
    dithered only where the wall pixel itself is `WF_DITHER`); containers likewise with
    `Highlight`.
@@ -120,7 +120,7 @@ Applied as a `COLOR_MOD` tint, then `Game::ApplyGlobalTint` (multiplies/replaces
 the day/night/dream tint, `Game.cpp:2227–2239`):
 
 - Actors: `baseTint = area->GetLighting(actor->Pos)` → `actor->Draw(vp, baseTint, tint,
-  flags|BLENDED)` (`Map.cpp:1062–1065`).
+flags|BLENDED)` (`Map.cpp:1062–1065`).
 - Piles `:1086`, scripted VVC `:1108` (`tint.a = 255`), projectiles (`Projectile.cpp`,
   already ported in `Projectile.js:1475`), area animations **only when `NoShadow`**
   (`:999–1002`; otherwise white tint).
@@ -138,7 +138,7 @@ the day/night/dream tint, `Game.cpp:2227–2239`):
   → `MirrorAnimation(MIRRORX)`, optional `Palette` flag → `gamedata->GetPalette(ref)`
   (cached in `PaletteCache`).
 - **Schedule + visibility**: `Schedule(gametime)` = `Active` flag && `GemRB::Schedule(appearance,
-  gametime)` (hour bitmask) (`:116–123`). `GetNextAreaAnimation` (`Map.cpp:811–`) skips
+gametime)` (hour bitmask) (`:116–123`). `GetNextAreaAnimation` (`Map.cpp:811–`) skips
   unscheduled animations and also requires the drawing region's vertices (and, for big
   ones, midpoints) to be explored/visible, "to avoid sudden appearances".
 - **Height / order**: `GetHeight()` = `ANI_PRI_BACKGROUND (-9999)` when `Background`
@@ -147,7 +147,7 @@ the day/night/dream tint, `Game.cpp:2227–2239`):
   `Pos.y + height` (`rendering-order.md`).
 - **Draw** (`:150–170`): `transparency ≠ 0` → `tint.a = 255 − transparency` +
   `ALPHA_MOD`; `BlendBlack` flag → **`ONE_MINUS_DST`** (`dst + src·(1−dst)`, the
-  canvas `screen` op, `SDL20Video.cpp:48–50`) — *not* additive/`lighter`; each cycle
+  canvas `screen` op, `SDL20Video.cpp:48–50`) — _not_ additive/`lighter`; each cycle
   blitted with `BlitGameSpriteWithPalette` at `Pos − viewport.origin`;
   `COLOR_MOD | BLENDED` always; `GREY` in timestop.
 - **Update** (`:172–185`): `NextFrame()` on the first cycle (or `GetSyncedNextFrame`
@@ -169,7 +169,7 @@ the day/night/dream tint, `Game.cpp:2227–2239`):
   `GetBAMSprite`/`GetAnySprite` ("not cached", `GameData.h:159`) re-fetch frames from
   the cached factory.
 - **BAM = parsed once, decoded lazily per frame** by the factory, with a `Sprite2D`
-  paletted (indexed, 1 B/px) — body animations swap *palettes*, not pixels, so
+  paletted (indexed, 1 B/px) — body animations swap _palettes_, not pixels, so
   recolouring is free and no per-actor bitmap exists.
 - Stores/items/spells/effects: refcount/lifetime caches; areas: §1; creature actors
   live inside the Map and die with it. No LRU for sprites; **peak memory = one area +
@@ -182,22 +182,23 @@ the day/night/dream tint, `Game.cpp:2227–2239`):
 Ordered by player-visible impact; each is a candidate port item (do not bury in a
 generic "rendering" task):
 
-| # | Gap | GemRB | grb-js now | Cost |
-|---|-----|-------|-----------|------|
-| 1 | **Wall stencil + dither** (partial 2026-11-18: selected/hovered actors covered by a wall are redrawn at 50% alpha — approximates STENCIL_ALPHA) | stencil buffer, STENCIL_RED/ALPHA/GREEN/BLUE, selected/hovered actors dither through walls (§4) | painter-order re-blit of the floor clipped to wall polygons (`drawWall`); no dither, no `WF_COVERANIMS`/`NoWall` split, no custom per-object stencil; birds occluded | design: per-frame mask canvas + `destination-out`/composite; moderate |
-| 2 | **Lightmap tint on sprites** (**done 2026-11-18** for actors: `LM` bmp now loaded into `TileProps` lighting; host multiplies a cached tinted bitmap; piles/NoShadow anims/projectiles still untinted) | `GetLighting(Pos)` COLOR_MOD on actors/piles/NoShadow anims (§5) | engine has `Map.getLighting`; host draws actors untinted | small: multiply-tint per sprite (needs a tinted-bitmap cache or `filter`) |
-| 3 | **Animated terrain tiles** | tile `Animation` NextFrame at 15 fps (§3) | floor baked at frame 0 (`AreaView.js` header); water/lava/crystal static | needs per-animated-tile redraw into the floor canvas (dirty-rect), cheap if only animated tiles |
-| 4 | **Day/night tileset** | `GetMap(…, IsDay())` night TIS/LM/SR; swap on dusk | **load path done 2026-11-18** (`composeAreaView({night})`, fallback to day); live swap on dusk still missing; untestable on the demo (no night files) | rebake on time change |
-| 5 | **Memory shape** | ≈5 KB/distinct tile paletted; one area resident | RGBA bake ≈120 MB for big areas, ×2 (`area.canvas` + `floorCanvas`), `preparedViews` is an unbounded `Map` (every visited area kept) | evict to MAX 1–2 views; free `area.canvas.data` after upload; or tile-sprite store |
-| 6 | **Area animation fidelity** | `transparency` alpha, palette (`PaletteRef`), `Sync` master, `AllCycles`, `NoShadow` lighting, hour `appearance` schedule, explored/visible gating, only-in-viewport ticking | frame + Mirror + BlendBlack only; BlendBlack was `lighter` (fixed to `screen` 2026-11-18); no alpha/palette/sync/schedule check in host | small each |
-| 7 | **Timestop GREY / dream SEPIA** | terrain + sprites tinted `GREY`/`SEPIA` (§3.4) | none | small: canvas filter on world pass |
-| 8 | **HALFTRANS water** | overlays ≥1 half-alpha on BG2 | baked at `OVERLAY_ALPHA 0.5` (correct, but static) | — |
-| 9 | **Fog draw** | per-frame cell walk (same as GemRB; GemRB does it in C++ with a GPU quad batch) | per-cell `fillRect` + BAM border blits each frame, allocates `FogPoint` per cell | **Done 2026-11-18:** offscreen fog layer rebuilt only when the camera cell window or an FNV hash of the explored/visible bitmaps changes |
-| 10 | **Actor sprite cache** | paletted frames from the cached `AnimationFactory`; recolour via palette | decoded RGBA ImageBitmaps per (animId,colors,cycle) — fixed 2026-11-18 to be shared across orientation/actors, but still a bitmap per colour variant | acceptable; palette-swap shader is the GemRB-faithful path (WebGL) |
-| 11 | **Wall redraw cost** | stencil rebuilt only on viewport change | one `clip()` + floor blit per overlapping wall per frame (culled to sprite footprints 2026-11-18) | superseded by #1 |
-| 12 | **Pile draw order + ground icons** (icons done 2026-11-18: up to 3 item `GroundIcon` BAMs, cycle 0 frame 0, outline = palette index 1 shown only when highlighted — Container.cpp:45–131; order fixed earlier) | piles drawn after actors, except corpse in the way (`Map.cpp:125–131`) | piles drawn before the entity pass | small: add `pile` kind to `painterOrder` |
+| #   | Gap                                                                                                                                                                                                            | GemRB                                                                                                                                                                        | grb-js now                                                                                                                                                           | Cost                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Wall stencil + dither** (partial 2026-11-18: selected/hovered actors covered by a wall are redrawn at 50% alpha — approximates STENCIL_ALPHA)                                                                | stencil buffer, STENCIL_RED/ALPHA/GREEN/BLUE, selected/hovered actors dither through walls (§4)                                                                              | painter-order re-blit of the floor clipped to wall polygons (`drawWall`); no dither, no `WF_COVERANIMS`/`NoWall` split, no custom per-object stencil; birds occluded | design: per-frame mask canvas + `destination-out`/composite; moderate                                                                    |
+| 2   | **Lightmap tint on sprites** (**done 2026-11-18** for actors: `LM` bmp now loaded into `TileProps` lighting; host multiplies a cached tinted bitmap; piles/NoShadow anims/projectiles still untinted)          | `GetLighting(Pos)` COLOR_MOD on actors/piles/NoShadow anims (§5)                                                                                                             | engine has `Map.getLighting`; host draws actors untinted                                                                                                             | small: multiply-tint per sprite (needs a tinted-bitmap cache or `filter`)                                                                |
+| 3   | **Animated terrain tiles**                                                                                                                                                                                     | tile `Animation` NextFrame at 15 fps (§3)                                                                                                                                    | floor baked at frame 0 (`AreaView.js` header); water/lava/crystal static                                                                                             | needs per-animated-tile redraw into the floor canvas (dirty-rect), cheap if only animated tiles                                          |
+| 4   | **Day/night tileset**                                                                                                                                                                                          | `GetMap(…, IsDay())` night TIS/LM/SR; swap on dusk                                                                                                                           | **load path done 2026-11-18** (`composeAreaView({night})`, fallback to day); live swap on dusk still missing; untestable on the demo (no night files)                | rebake on time change                                                                                                                    |
+| 5   | **Memory shape**                                                                                                                                                                                               | ≈5 KB/distinct tile paletted; one area resident                                                                                                                              | RGBA bake ≈120 MB for big areas, ×2 (`area.canvas` + `floorCanvas`), `preparedViews` is an unbounded `Map` (every visited area kept)                                 | evict to MAX 1–2 views; free `area.canvas.data` after upload; or tile-sprite store                                                       |
+| 6   | **Area animation fidelity**                                                                                                                                                                                    | `transparency` alpha, palette (`PaletteRef`), `Sync` master, `AllCycles`, `NoShadow` lighting, hour `appearance` schedule, explored/visible gating, only-in-viewport ticking | frame + Mirror + BlendBlack only; BlendBlack was `lighter` (fixed to `screen` 2026-11-18); no alpha/palette/sync/schedule check in host                              | small each                                                                                                                               |
+| 7   | **Timestop GREY / dream SEPIA**                                                                                                                                                                                | terrain + sprites tinted `GREY`/`SEPIA` (§3.4)                                                                                                                               | none                                                                                                                                                                 | small: canvas filter on world pass                                                                                                       |
+| 8   | **HALFTRANS water**                                                                                                                                                                                            | overlays ≥1 half-alpha on BG2                                                                                                                                                | baked at `OVERLAY_ALPHA 0.5` (correct, but static)                                                                                                                   | —                                                                                                                                        |
+| 9   | **Fog draw**                                                                                                                                                                                                   | per-frame cell walk (same as GemRB; GemRB does it in C++ with a GPU quad batch)                                                                                              | per-cell `fillRect` + BAM border blits each frame, allocates `FogPoint` per cell                                                                                     | **Done 2026-11-18:** offscreen fog layer rebuilt only when the camera cell window or an FNV hash of the explored/visible bitmaps changes |
+| 10  | **Actor sprite cache**                                                                                                                                                                                         | paletted frames from the cached `AnimationFactory`; recolour via palette                                                                                                     | decoded RGBA ImageBitmaps per (animId,colors,cycle) — fixed 2026-11-18 to be shared across orientation/actors, but still a bitmap per colour variant                 | acceptable; palette-swap shader is the GemRB-faithful path (WebGL)                                                                       |
+| 11  | **Wall redraw cost**                                                                                                                                                                                           | stencil rebuilt only on viewport change                                                                                                                                      | one `clip()` + floor blit per overlapping wall per frame (culled to sprite footprints 2026-11-18)                                                                    | superseded by #1                                                                                                                         |
+| 12  | **Pile draw order + ground icons** (icons done 2026-11-18: up to 3 item `GroundIcon` BAMs, cycle 0 frame 0, outline = palette index 1 shown only when highlighted — Container.cpp:45–131; order fixed earlier) | piles drawn after actors, except corpse in the way (`Map.cpp:125–131`)                                                                                                       | piles drawn before the entity pass                                                                                                                                   | small: add `pile` kind to `painterOrder`                                                                                                 |
 
-### What the host does *right* already
+### What the host does _right_ already
+
 - Viewport-culled terrain blit, camera clamp, centered start (§ "Viewport" in rendering-order).
 - Depth key `Pos.y`, area-animation key `Pos.y + height`, Display/RunScripts queue merge.
 - Wall polygons from WED with baseline/hover flags; `WallsIntersectingRegion`-style

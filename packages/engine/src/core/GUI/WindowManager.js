@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/WindowManager.cpp core/GUI/WindowManager.h
-// Purpose: GUI window stack — create/close/order/focus/modal management.
-// Readiness: partial (window stack + ordering + modal; CHU LoadWindow/GUI scripts follow)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: WindowManager implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

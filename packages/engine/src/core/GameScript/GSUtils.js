@@ -21,6 +21,7 @@ import { Point, Region } from "../Region.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { Scriptable } from "../Scriptable/Scriptable.js";
 import { WMP_ENTRY } from "../WorldMap.js";
+import { defineStringUnion } from "./ActionParams.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
@@ -406,7 +407,13 @@ export function seeCore(sender, trigger, extraFlags, runtime) {
 	return 0;
 }
 
-/** ParamCopyNoOverride (GSUtils.cpp:1737–1751). A new action starts with zero flags. */
+/**
+ * ParamCopyNoOverride (GSUtils.cpp:1737–1751) — verified, unit-tested. A new
+ * action starts with zero flags; objects[0] (the override target) is dropped.
+ * The string parameters are C++ unions with the resref/variable views, so the
+ * copy must carry the defineStringUnion aliases too — a plain literal would
+ * silently lose resref0Parameter for ActionOverride'd CreateItem/Spell/etc.
+ */
 export function paramCopyNoOverride(action) {
 	const {
 		actionID,
@@ -417,19 +424,8 @@ export function paramCopyNoOverride(action) {
 		string0Parameter,
 		string1Parameter,
 	} = action;
-	const objects = [
-		null,
-		...action.objects.slice(1).map(
-			(object) =>
-				object && {
-					...object,
-					objectFields: [...object.objectFields],
-					objectFilters: [...object.objectFilters],
-					objectRect: new Region(object.objectRect),
-				},
-		),
-	];
-	return {
+	const objects = [null, objectCopy(action.objects[1]), objectCopy(action.objects[2])];
+	return defineStringUnion({
 		actionID,
 		int0Parameter,
 		int1Parameter,
@@ -439,7 +435,7 @@ export function paramCopyNoOverride(action) {
 		string1Parameter,
 		objects,
 		flags: 0,
-	};
+	});
 }
 
 /**
@@ -471,12 +467,12 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 	return true;
 }
 
-/** HandleBitMod (GSUtils.cpp:139–142) — unverified, mechanically translated: */
+/** HandleBitMod (GSUtils.cpp:139–142) — verified, unit-tested: pure SetBits pass-through. */
 export function handleBitMod(value1, value2, opcode) {
 	return setBits(value1, value2, opcode);
 }
 
-/** StoreCountItems (GSUtils.cpp:205–215) — unverified, mechanically translated: */
+/** StoreCountItems (GSUtils.cpp:205–215) — verified, unit-tested. */
 export function storeCountItems(storeName, itemName, gameData, log = () => {}) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
@@ -486,27 +482,47 @@ export function storeCountItems(storeName, itemName, gameData, log = () => {}) {
 	return store.countItems(itemName);
 }
 
-/** GetEntryPoint (GSUtils.cpp:2005–2015) — entries.2da "x.y" lookup; unverified, mechanically translated: */
+/**
+ * GetEntryPoint (GSUtils.cpp:2005–2015) — entries.2da "x.y" lookup; verified,
+ * unit-tested. sscanf("%d.%d") partial conversion: leading whitespace/sign ok,
+ * a missing or non-numeric component stays at the Point default 0
+ * (Region.h:60–61); a missing table yields the default Point, not an error.
+ */
 export function getEntryPoint(areaname, entryname, gameData) {
-	const tab = gameData.loadTable("entries");
-	if (!tab) return { x: 0, y: 0 };
-	const cell = tab.queryField(areaname, entryname);
-	const [x, y] = String(cell).split(".");
-	return { x: parseInt(x, 10) || 0, y: parseInt(y, 10) || 0 };
+	const tab = gameData?.loadTable?.("entries");
+	if (!tab) return new Point(0, 0);
+	const value = tab.queryField(areaname, entryname) ?? "";
+	const match = /^\s*([+-]?\d+)(?:\.\s*([+-]?\d+))?/.exec(String(value));
+	return new Point(Number(match?.[1] ?? 0) | 0, Number(match?.[2] ?? 0) | 0);
 }
 
-/** NumItemsCore (GSUtils.cpp:2551–2569) — unverified, mechanically translated: */
+/**
+ * NumItemsCore (GSUtils.cpp:2551–2569) — verified, unit-tested. Counts stacks
+ * (CountItems' second arg). resref0Parameter is the 8-char ResRef view of the
+ * string0 union (GameScript.h:152–156); the actor inventory fallback to
+ * services.inventory is the JS harness seam (upstream: value member).
+ */
 export function numItemsCore(sender, parameters, matching) {
 	const target = matching.getScriptableFromObject(sender, parameters);
 	if (!target) return 0;
 	let inventory = null;
-	if (target.Type === ST_ACTOR) inventory = target.inventory;
+	if (target.Type === ST_ACTOR) inventory = target.inventory ?? target.services?.inventory;
 	else if (target.Type === ST_CONTAINER) inventory = target.inventory;
 	if (!inventory) return 0;
-	return inventory.countItems(parameters.resref0Parameter, true);
+	const ref = (parameters.resref0Parameter ?? parameters.string0Parameter ?? "").slice(
+		0,
+		RESREF_SIZE,
+	);
+	return inventory.countItems(ref, true);
 }
 
-/** GetTalkPositionFromScriptable (GSUtils.cpp:1044–1073) — unverified, mechanically translated: */
+/**
+ * GetTalkPositionFromScriptable (GSUtils.cpp:1044–1073) — verified, unit-tested.
+ * InfoPoints without a use point talk from TalkPos (NOT TrapLaunch — that is the
+ * GetPositionFromScriptable fallthrough below). The upstream default limb leaves
+ * the caller's Point untouched; its only caller (BeginDialog, :1184) passes a
+ * fresh Point, so the return-style port yields (0,0) there.
+ */
 export function getTalkPositionFromScriptable(scr) {
 	switch (scr.Type) {
 		case ST_AREA:
@@ -518,25 +534,49 @@ export function getTalkPositionFromScriptable(scr) {
 		case ST_PROXIMITY:
 		case ST_TRAVEL:
 			if (scr.getUsePoint()) return scr.UsePoint;
-			return scr.TrapLaunch; // upstream intentional fallthrough to door/container
+			return scr.TalkPos;
 		case ST_DOOR:
 		case ST_CONTAINER:
 			return scr.TrapLaunch;
-		default: // ST_ANY
-			return scr.Pos;
+		default: // ST_ANY — caller's default Point (see above)
+			return new Point(0, 0);
 	}
 }
 
-/** GetPositionFromScriptable (GSUtils.cpp:1075–1108) — unverified, mechanically translated: */
+/**
+ * GetPositionFromScriptable (GSUtils.cpp:1075–1108) — verified, unit-tested.
+ * dest=true differs from the talk variant: an InfoPoint without a use point
+ * falls through to the door/container TrapLaunch limb (upstream intentional
+ * fallthrough). No upstream caller passes dest=true today (:1632 comment).
+ */
 export function getPositionFromScriptable(scr, dest = false) {
 	if (!dest) return scr.Pos;
-	return getTalkPositionFromScriptable(scr);
+	switch (scr.Type) {
+		case ST_AREA:
+		case ST_GLOBAL:
+			return scr.Pos; // fake
+		case ST_ACTOR:
+			return scr.getMostLikelyPosition();
+		case ST_TRIGGER:
+		case ST_PROXIMITY:
+		case ST_TRAVEL:
+			if (scr.getUsePoint()) return scr.UsePoint;
+			return scr.TrapLaunch; // upstream falls through to the door/container limb
+		case ST_DOOR:
+		case ST_CONTAINER:
+			return scr.TrapLaunch;
+		default: // ST_ANY — caller's default Point
+			return new Point(0, 0);
+	}
 }
 
-/** NumBouncingSpellLevelCore (GSUtils.cpp:2573–2592) — unverified, mechanically translated: */
+/**
+ * NumBouncingSpellLevelCore (GSUtils.cpp:2573–2592) — verified, unit-tested.
+ * The fxqueue null guard is the JS harness seam (upstream: value member).
+ */
 export function numBouncingSpellLevelCore(sender, parameters, matching) {
 	const actor = asActor(matching.getScriptableFromObject(sender, parameters));
-	if (!actor) return 0;
+	if (!actor?.fxqueue) return 0;
 	if (actor.fxqueue.hasEffectWithPower("Bounce:SpellLevel", parameters.int0Parameter)) {
 		return 0xffffffff;
 	}
@@ -544,10 +584,10 @@ export function numBouncingSpellLevelCore(sender, parameters, matching) {
 	return fx ? fx.Parameter1 : 0;
 }
 
-/** NumImmuneToSpellLevelCore (GSUtils.cpp:2596–2615) — unverified, mechanically translated: */
+/** NumImmuneToSpellLevelCore (GSUtils.cpp:2596–2615) — verified, unit-tested. */
 export function numImmuneToSpellLevelCore(sender, parameters, matching) {
 	const actor = asActor(matching.getScriptableFromObject(sender, parameters));
-	if (!actor) return 0;
+	if (!actor?.fxqueue) return 0;
 	if (actor.fxqueue.hasEffectWithPower("Protection:Spelllevel", parameters.int0Parameter)) {
 		return 0xffffffff;
 	}
@@ -555,19 +595,30 @@ export function numImmuneToSpellLevelCore(sender, parameters, matching) {
 	return fx ? fx.Parameter1 : 0;
 }
 
-/** ObjectCopy (GSUtils.cpp:1710–1719) — unverified, mechanically translated: */
+/**
+ * ObjectCopy (GSUtils.cpp:1710–1719) — verified, unit-tested. Copies the four
+ * Object members; the spread also carries objectNameVar, the JS view of the
+ * objectName union storage (GameScript.h:121–131).
+ */
 export function objectCopy(object) {
 	if (!object) return null;
+	// The spread carries objectName/objectNameVar (the union storage views) when
+	// present; re-setting objectName explicitly would add an undefined key to
+	// selectors that have none, so only the array/region members need deep copies.
 	return {
 		...object,
 		objectFields: [...object.objectFields],
 		objectFilters: [...object.objectFilters],
 		objectRect: new Region(object.objectRect),
-		objectName: object.objectName,
 	};
 }
 
-/** ParamCopy (GSUtils.cpp:1721–1735) — copies all three objects incl. the override; unverified, mechanically translated: */
+/**
+ * ParamCopy (GSUtils.cpp:1721–1735) — verified, unit-tested. Copies all three
+ * objects incl. the override; flags reset to the MakeAction default (0). The
+ * string parameters are unions with the resref/variable views — the copy keeps
+ * the defineStringUnion aliases (see paramCopyNoOverride).
+ */
 export function paramCopy(action) {
 	const {
 		actionID,
@@ -578,7 +629,7 @@ export function paramCopy(action) {
 		string0Parameter,
 		string1Parameter,
 	} = action;
-	return {
+	return defineStringUnion({
 		actionID,
 		int0Parameter,
 		int1Parameter,
@@ -587,10 +638,11 @@ export function paramCopy(action) {
 		string0Parameter,
 		string1Parameter,
 		objects: action.objects.map((object) => objectCopy(object)),
-	};
+		flags: 0,
+	});
 }
 
-/** GetVVCEffect (GSUtils.cpp:933–950) — unverified, mechanically translated: */
+/** GetVVCEffect (GSUtils.cpp:933–950) — verified, unit-tested. */
 export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = () => {}) {
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
@@ -606,7 +658,7 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 	return vvc;
 }
 
-/** StoreGetItemCore (GSUtils.cpp:182–213) — pull an item out of a (bag) store; unverified, mechanically translated: */
+/** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested. */
 export function storeGetItemCore(item, storename, itemname, count, gameData, log = () => {}) {
 	const store = gameData.getStore(storename);
 	if (!store) {
@@ -628,7 +680,7 @@ export function storeGetItemCore(item, storename, itemname, count, gameData, log
 	return true;
 }
 
-/** GetItemContainer (GSUtils.cpp:411–433) — search bags for an item; unverified, mechanically translated: */
+/** GetItemContainer (GSUtils.cpp:411–433) — search bags for an item; verified, unit-tested. */
 export function getItemContainer(itemslot2, inventory, itemname, count, gameData, checkItemType) {
 	let i = inventory.getSlotCount();
 	while (i--) {

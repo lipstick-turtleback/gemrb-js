@@ -116,7 +116,10 @@ export function dualClass(actor, gameData, tables, newClassName) {
 		IE.IE_SAVEVSBREATH,
 		IE.IE_SAVEVSSPELL,
 	];
-	if (saves) stats.forEach((s, i) => actor.setBase(s, saves.queryFieldSigned(i, 0)));
+	if (saves)
+		stats.forEach((s, i) => {
+			actor.setBase(s, saves.queryFieldSigned(i, 0));
+		});
 	// new class abilities, then drop equipment the new class cannot use
 	const newClab = clskills?.queryField(newClassName, "ABILITIES");
 	if (newClab && newClab !== "*" && gameData.loadTable(newClab, true))

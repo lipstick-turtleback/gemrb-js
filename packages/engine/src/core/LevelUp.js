@@ -91,7 +91,9 @@ export function canLevelUp(actor, gameData, tables) {
 export function levelUpActor(actor, gameData, tables, opts = {}) {
 	const check = canLevelUp(actor, gameData, tables);
 	if (!check.can) return { ok: false, reason: check.reason };
-	check.classes.forEach((c) => actor.setBase(LEVEL_STATS[c.idx], c.newLevel));
+	check.classes.forEach((c) => {
+		actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
+	});
 	const classes = check.classes.map((c) => ({
 		name: c.name,
 		level: c.newLevel,

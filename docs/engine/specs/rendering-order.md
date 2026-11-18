@@ -57,12 +57,12 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
      projectiles are inserted into the list already sorted by height
      (`Map.cpp:2473–2480`).
    - **Ground piles — CORRECTED 2026-11-18** (re-read of `SelectObject`, `Map.cpp:86–140`): the
-     function first returns `ACTOR` whenever the *candidate* actor is `STATE_DEAD`, otherwise returns
+     function first returns `ACTOR` whenever the _candidate_ actor is `STATE_DEAD`, otherwise returns
      `PILE` whenever any pile remains, and only then compares heights. So piles paint **after the
      Display-queue/dead actors and before every living actor, area animation, scripted animation,
-     projectile and particle** — i.e. a corpse lies *under* the pile, and the pile lies under
+     projectile and particle** — i.e. a corpse lies _under_ the pile, and the pile lies under
      everything alive. (The in-code comment "piles should always be drawn last" refers to being picked
-     *last* by the selector, which makes them paint at the bottom of the live stack — not on top.)
+     _last_ by the selector, which makes them paint at the bottom of the live stack — not on top.)
    - **Which actors paint at all** (`SetPriority`, `Map.cpp:2402–2430`; `GenerateQueues` `:2432–2455`):
      `Display` = active-and-twitching-idle actors, or inactive actors in `TWITCH`/`DIE` stance (draw only);
      `RunScripts` = scheduled actors (active, or activated now because visible / `ForceScriptCheck`);

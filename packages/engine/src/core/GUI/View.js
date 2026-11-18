@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/View.cpp core/GUI/View.h
-// Purpose: Base GUI view — frame, flags, autoresize, subview tree, hit-testing,
-//   coordinate conversion. Drawing/event dispatch are host seams.
-// Readiness: partial (view tree + geometry + flags; Draw/event dispatch host seams)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: View implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

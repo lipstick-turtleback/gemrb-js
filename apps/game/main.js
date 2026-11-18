@@ -1033,8 +1033,9 @@ async function boot(filesystem, label) {
 	const fogOrigin = { x: 0, y: 0 }; // integer camera origin the cached layer was drawn for
 	const hashBitmap = (bm, h) => {
 		const d = bm.data();
-		for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619);
-		return h >>> 0;
+		let hash = h;
+		for (let i = 0; i < d.length; i++) hash = Math.imul(hash ^ d[i], 16777619);
+		return hash >>> 0;
 	};
 	const fogRenderer = new (class extends FogRenderer {
 		fillFog(p, numRowItems, flags) {
@@ -1415,7 +1416,10 @@ async function boot(filesystem, label) {
 	};
 	const outlinedFrame = (frame, color) => {
 		let byColor = outlineCache.get(frame.image);
-		if (!byColor) outlineCache.set(frame.image, (byColor = new Map()));
+		if (!byColor) {
+			byColor = new Map();
+			outlineCache.set(frame.image, byColor);
+		}
 		const hit = byColor.get(color);
 		if (hit) return { ...frame, image: hit, x: frame.x + 1, y: frame.y + 1 };
 		const { width: w, height: h } = frame.image;
@@ -1445,7 +1449,10 @@ async function boot(filesystem, label) {
 		if (c.r >= 250 && c.g >= 250 && c.b >= 250) return frame; // white = unchanged
 		const key = `${c.r >> 2},${c.g >> 2},${c.b >> 2}`;
 		let byColor = litCache.get(frame.image);
-		if (!byColor) litCache.set(frame.image, (byColor = new Map()));
+		if (!byColor) {
+			byColor = new Map();
+			litCache.set(frame.image, byColor);
+		}
 		let cv = byColor.get(key);
 		if (!cv) {
 			const { width: w, height: h } = frame.image;

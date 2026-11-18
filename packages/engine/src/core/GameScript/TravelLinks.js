@@ -9,8 +9,7 @@
 
 import { ScriptableType } from "../Core.js";
 import { RESREF_SIZE } from "../ie_types.js";
-import { Point } from "../Region.js";
-import { createMovementEffect, moveBetweenAreasCore } from "./GSUtils.js";
+import { createMovementEffect, getEntryPoint, moveBetweenAreasCore } from "./GSUtils.js";
 import { ACTION_DEFERRED, AF_BLOCKING } from "./ScriptFlags.js";
 
 const asActor = (sender) => (sender?.Type === ScriptableType.ST_ACTOR ? sender : null);
@@ -55,13 +54,6 @@ const leaveSender = (sender, action, runtime) => {
 		leaveArea(actor, action, game);
 	}
 };
-
-/** GetEntryPoint (GSUtils.cpp:2005–2016), including sscanf's partial conversion. */
-function getEntryPoint(game, area, entry) {
-	const value = game.services.loadTable?.("entries")?.queryField(area, entry) ?? "";
-	const match = /^\s*([+-]?\d+)(?:\.\s*([+-]?\d+))?/.exec(value);
-	return new Point(Number(match?.[1] ?? 0) | 0, Number(match?.[2] ?? 0) | 0);
-}
 
 function setLoadingArt(sender, action, runtime) {
 	const game = getGame(sender, runtime);
@@ -111,9 +103,9 @@ export const travelActionLinks = [
 				if (deferTravel(game, actor, action)) return ACTION_DEFERRED;
 				setLoadingArt(actor, action, runtime);
 				const point = getEntryPoint(
-					game,
 					resref(action.string0Parameter),
 					resref(action.string1Parameter),
+					game.services,
 				);
 				if (!point.isInvalid()) {
 					action.string1Parameter = "";

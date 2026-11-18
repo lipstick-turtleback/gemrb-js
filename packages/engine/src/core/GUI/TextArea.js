@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextArea.cpp core/GUI/TextArea.h
-// Purpose: GUI multi-line text area control — font(s), text, attached scrollbar.
-// Readiness: partial (text-area core; word-wrap/draw host seams)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: TextArea implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/GUI/ScrollBar.cpp core/GUI/ScrollBar.h
-// Purpose: GUI scrollbar control — up/down/trough/slider images + attached textarea.
-// Readiness: partial (scrollbar core; draw host seam)
-// Priority: wave 7 (game-UI milestone)
+// Purpose: ScrollBar implementation for game controls and interface behavior.
+// Readiness: seam
+// Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 

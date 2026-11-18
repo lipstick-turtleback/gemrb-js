@@ -33,6 +33,8 @@ function fakeDir() {
 	return dir;
 }
 function fakeFile(parent, name) {
+	let curParent = parent;
+	let curName = name;
 	const f = {
 		kind: "file",
 		bytes: new Uint8Array(0),
@@ -52,10 +54,10 @@ function fakeFile(parent, name) {
 			};
 		},
 		async move(dest, newName) {
-			parent.entries.delete(name);
+			curParent.entries.delete(curName);
 			dest.entries.set(newName, f);
-			name = newName;
-			parent = dest;
+			curName = newName;
+			curParent = dest;
 		},
 	};
 	return f;

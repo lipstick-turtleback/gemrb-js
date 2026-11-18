@@ -1255,14 +1255,6 @@
 			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
 			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
 			"source": "docs/engine/specs/bg2-new-game-audit.md"
-		},
-		{
-			"id": "live-cre-effects-spellbooks",
-			"priority": "P0",
-			"title": "Restore authored CRE effects and spellbooks in live actors",
-			"detail": "Level-load audit: byte decoder preserves effect, known-spell and memorized-spell sections, but importCreature does not restore them into the live actor. Port the original CREImporter effect/spellbook loading path and dependency preparation; test authored creature effects and enemy casting. Initial raw death/sleep state and actor metadata are now restored.",
-			"cites": ["CREImporter.cpp", "Actor.cpp", "Spellbook.cpp"],
-			"source": "docs/engine/specs/cre-format.md"
 		}
 	]
 }
