@@ -104,9 +104,17 @@ function cleanupSprites() {
 	for (const bmp of liveBitmaps) bmp.close();
 	liveBitmaps.clear();
 	spriteCache = new WeakMap();
+	bodyBamCache.clear();
+	bodyFramesCache.clear();
 	projBamCache.clear();
 	warnedResources.clear(); // re-diagnose missing resources for the new area
 }
+
+/** Parsed body BAMs by resref (shared by every actor/orientation using the file). */
+const bodyBamCache = new Map();
+/** Decoded cycle frames by animation+colors+file+cycle: turning, stance flips and
+ * actors sharing an avatar reuse bitmaps instead of re-parsing/re-decoding. */
+const bodyFramesCache = new Map();
 
 /** Projectile BAM cycles decoded once per resref (null = decode failed/missing). */
 const projBamCache = new Map();
@@ -195,13 +203,25 @@ async function actorFrame(eng, actor) {
 				lawCycle = ref.cycle;
 			}
 		}
-		const bytes = await eng.scheduler.getBytes(bamRef, TYPE_BY_EXT.bam).catch(() => null);
-		if (!bytes) {
-			warnMissing(`BAM file ${bamRef} (${who}) — not in install`);
+		let bamP = bodyBamCache.get(bamRef);
+		if (!bamP) {
+			bamP = eng.scheduler
+				.getBytes(bamRef, TYPE_BY_EXT.bam)
+				.catch(() => null)
+				.then((bytes) =>
+					bytes ? parseBam({ name: bamRef, bytes }, { compression: webCompression }) : null,
+				);
+			bodyBamCache.set(bamRef, bamP);
 		}
-		if (bytes) {
+		let bam = null;
+		try {
+			bam = await bamP;
+		} catch (err) {
+			warnMissing(`BAM decode/palette ${bamRef} (${who}): ${err?.message ?? err}`);
+		}
+		if (!bam) warnMissing(`BAM file ${bamRef} (${who}) — not in install`);
+		if (bam) {
 			try {
-				const bam = await parseBam({ name: bamRef, bytes }, { compression: webCompression });
 				let fb = null;
 				if (lawCycle != null) {
 					const c = bam.cycles[lawCycle];
@@ -215,20 +235,30 @@ async function actorFrame(eng, actor) {
 					warnMissing(`BAM ${bamRef} (${who}) — no cycle for stance ${stance}`);
 				}
 				if (fb) {
-					const palette = await bodyPaletteFor(eng.scheduler, body.row, colors);
-					const frames = [];
-					for (let i = 0; i < fb.cycle.framesCount; i++) {
-						const d = bam.decodeFrame(fb.cycle.firstFrame + i, palette);
-						// ImageData needs a Uint8ClampedArray; decodeFrame returns a Uint8Array.
-						const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
-						const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
-						liveBitmaps.add(image);
-						frames.push({ image, x: d.x, y: d.y });
+					const key = `${animId}|${colors?.join(",")}|${bamRef}|${fb.cycle.firstFrame}|${fb.cycle.framesCount}`;
+					let decoded = bodyFramesCache.get(key);
+					if (!decoded) {
+						const palette = await bodyPaletteFor(eng.scheduler, body.row, colors);
+						const frames = [];
+						for (let i = 0; i < fb.cycle.framesCount; i++) {
+							const d = bam.decodeFrame(fb.cycle.firstFrame + i, palette);
+							// ImageData needs a Uint8ClampedArray; decodeFrame returns a Uint8Array.
+							const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
+							const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
+							liveBitmaps.add(image);
+							frames.push({ image, x: d.x, y: d.y });
+						}
+						decoded = {
+							frames,
+							headOffset: frames.reduce((top, frame) => Math.max(top, frame.y), 0),
+						};
+						if (frames.length) bodyFramesCache.set(key, decoded);
 					}
+					const { frames, headOffset } = decoded;
 					if (frames.length)
 						entry = {
 							frames,
-							headOffset: frames.reduce((top, frame) => Math.max(top, frame.y), 0),
+							headOffset,
 							once: STANCE_ONCE.has(stance),
 							born: performance.now(),
 							// Faithful Animation.cpp timing (15 fps default; animfps.2da
