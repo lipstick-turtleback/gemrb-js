@@ -1255,6 +1255,14 @@
 			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
 			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
 			"source": "docs/engine/specs/bg2-new-game-audit.md"
+		},
+		{
+			"id": "ee-support-gaps",
+			"priority": "P2",
+			"title": "BG2:EE support gaps (script symbols + ARE serializer round-trip)",
+			"detail": "EE data loads and parses cleanly (CRE/ITM/SPL/STO census; TLK lang/en_US UTF-8 fixed). Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE areas (-96B: section ordering + EE map-note stride) while parseAre/parseAreEntities load fine. Port EE symbols from IESDP/EE behavior and make serializeAre preserve original section offsets/note stride.",
+			"cites": ["AREImporter.cpp", "GameScript.cpp", "Interface.cpp"],
+			"source": "docs/engine/decisions.md"
 		}
 	]
 }

@@ -61,14 +61,40 @@ const actionAliases = new Map([
 	["escapeareamove", "escapearea"],
 	["createcreatureobjectcopyeffect", "createcreatureobjectcopy"],
 	["playdeadinterruptable", "playdeadinterruptible"],
+	// EE synonym symbols share the classic C++ function (GemRB actionnames table,
+	// GameScript.cpp:503,514,613,700,702–709,876–881,944,962,1035,1108). Binding
+	// them to the same handler instance avoids false IDS collisions.
+	["addmapnotecolor", "addmapnote"],
+	["addxpworthonce", "addxpworth"],
+	["destroyallfragileequipment", "destroyalldestructableequipment"],
+	["forcerandomencounterentry", "forcerandomencounter"],
+	["forcespellres", "forcespell"],
+	["forcespellpointres", "forcespellpoint"],
+	["forcespellpointrangeres", "forcespellpointrange"],
+	["forcespellrangeres", "forcespellrange"],
+	["reallyforcespellres", "reallyforcespell"],
+	["reallyforcespelldeadres", "reallyforcespelldead"],
+	["reallyforcespellpointres", "reallyforcespellpoint"],
+	["setcutscenelite", "setcursorstate"],
+	["setglobalrandomplus", "setglobalrandom"],
+	["startcutsceneex", "startcutscene"],
+	["useitemslotability", "useitem"],
 ]);
 
 function canonicalActionLinks(links) {
-	return links.map(([name, handler, flags]) => {
+	const byName = new Map(links.map((l) => [l[0], l]));
+	const out = links.map(([name, handler, flags]) => {
 		const canonical = actionAliases.get(name);
-		const target = canonical && links.find(([candidate]) => candidate === canonical);
+		const target = canonical && byName.get(canonical);
 		return [name, target?.[1] ?? handler, flags];
 	});
+	// Register the EE synonym symbols themselves so FindLink exact-matches them to
+	// the shared classic handler (same reference → no collision at the shared id).
+	for (const [ee, canonical] of actionAliases) {
+		const target = byName.get(canonical);
+		if (target && !byName.has(ee)) out.push([ee, target[1], target[2]]);
+	}
+	return out;
 }
 
 function createOpcodeTable(kind, limit, symbols, links, log) {

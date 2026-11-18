@@ -46,7 +46,7 @@ function fakeScheduler(resources) {
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
 
-test("TLK cache closes files, deduplicates concurrent reads, and retains resolved text", async () => {
+test("TLK cache shares one open file, deduplicates reads, retains text, closes invalid TLKs", async () => {
 	const bytes = buildTlk({ strings: [{ text: "One" }, { text: "Two" }] });
 	let opened = 0;
 	let closed = 0;
@@ -65,11 +65,12 @@ test("TLK cache closes files, deduplicates concurrent reads, and retains resolve
 		await Promise.all([cache.prefetchString(0), cache.prefetchString(0), cache.prefetchString(1)]),
 		["One", "One", "Two"],
 	);
-	assert.equal(opened, 2);
-	assert.equal(closed, 2);
+	// The TLK is opened once and shared across all strref reads (kept open for reads).
+	assert.equal(opened, 1);
+	assert.equal(closed, 0);
 	assert.equal(cache.getString(0), "One");
 	assert.equal(await cache.prefetchString(0), "One");
-	assert.equal(opened, 2, "cached strings require no extra file handle");
+	assert.equal(opened, 1, "cached strings require no extra file handle");
 	const invalid = createTlkStringCache({
 		async open() {
 			return {
@@ -81,7 +82,8 @@ test("TLK cache closes files, deduplicates concurrent reads, and retains resolve
 		},
 	});
 	assert.equal(await invalid.prefetchString(0), "");
-	assert.equal(closed, 3, "invalid TLK files are closed too");
+	// Both candidate paths (root + lang/en_US) fail to parse and are closed.
+	assert.equal(closed, 2, "invalid TLK files are closed too");
 });
 
 test("resource cache: async prefetch then sync peek (table)", async () => {

@@ -1151,3 +1151,32 @@ Test-harness notes: the 2DA parser **uppercases row names**, so a subtable loade
 case-insensitive loader (the real resource path is); a `*` cell resolves to the table **default**, so star-gold
 needs a `*` default. Random rolls pinned deterministically via single-element rows / `*1` stacks.
 Totals: unit 2525/2406/0.
+
+## 2026-11-18 — Long-running script pins; BG2:EE data census; EE TLK + script-table loader fixes
+
+**Long-running mock tests** (`long-running-script.test.js`): drive the ported action loop for many ticks against
+the C++ temporal law — nonblocking actions chain within one tick, `Wait(N)` blocks `N*defaultTicksPerSec`
+(Scriptable::ProcessActions / Actions::Wait), `Wait(0)` releases immediately, and global timers expire at
+`GameTime + N*TPS` then stay inactive (StartTimer/TimerExpired). All faithful; no drift found.
+
+**BG2:EE census** (`ee-real-data.test.js`, `GRB_TEST_EE=1`, local-only data): re-verified parser quality on the
+Enhanced Edition corpus — 810 CREs round-trip byte-identically; 475 ITM / 349 SPL / 35 STO parse clean. The
+classic parsers handle EE resources without change.
+
+**EE TLK loader fix** (real bug): EE ships `dialog.tlk` under `lang/en_US/` as UTF-8, not at the root as
+windows-1252. `createTlkStringCache` now mirrors GemRB Interface.cpp:502–507 (root then language path) and
+LoadEncoding :1606–1612 (EE ⇒ UTF-8), opens/parses the TLK once (shared across strrefs), and closes invalid
+candidates. This removed ~all "TLK missing text strref" warnings when loading EE AR0604.
+
+**EE script-table fixes** (GemRB-grounded): registered EE synonym symbols bound to the _same_ classic handler
+instance (forcespellres→forcespell, useitemslotability→useitem, startcutsceneex→startcutscene, … per GemRB
+actionnames), made the `eigth*` object typo-aliases reuse the `eighth*` handler reference (GemRB shares one
+function pointer; distinct closures caused false collisions), and bound `nexttriggerobject` (GemRB NULL/inline).
+AR0604 EE load warnings dropped 26 → 8.
+
+**Remaining EE gaps (documented, not bugs):** `FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/
+PlaySoundThroughVoice` are EE-only symbols absent from GemRB's own tables (GemRB logs the same "couldn't assign");
+`restpartyex`/`movetosavedlocation` already have faithful handlers but collide on EE synonym ids. The ARE
+**serializer** also fails byte-round-trip on EE areas (−96 B: section ordering + EE map-note stride) — a
+preservation gap separate from loading (parseAre/parseAreEntities load EE fine). Tracked in the pending queue.
+Totals: unit 2530/2409/0 (GRB_TEST_DATA=1 2530/0; GRB_TEST_EE=1 census 2/2).

@@ -63,6 +63,9 @@ export class Tlk {
 		this.count = header.count;
 		this.stringsOffset = header.stringsOffset;
 		this.language = header.language;
+		// GemRB LoadEncoding (Interface.cpp:1606–1612): EEs ship UTF-8 TLKs; the
+		// classic games use the windows-1252 codepage. The caller selects it.
+		this.encoding = header.encoding ?? "windows-1252";
 	}
 
 	/**
@@ -92,7 +95,7 @@ export class Tlk {
 		const entry = await this.getEntry(strref);
 		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
 		const text = await this.file.read(this.stringsOffset + entry.offset, entry.length);
-		return __readText(new MemoryStream(this.file.name, text), entry.length);
+		return new TextDecoder(this.encoding).decode(text);
 	}
 }
 
@@ -100,7 +103,7 @@ export class Tlk {
  * @param {import("../../../../core/src/resources/contracts.js").RandomAccessFile} file
  * @returns {Promise<Tlk>}
  */
-export async function parseTlk(file) {
+export async function parseTlk(file, { encoding = "windows-1252" } = {}) {
 	const head = new MemoryStream(
 		file.name,
 		await file.read(0, Math.min(TLK_HEADER_SIZE, file.size)),
@@ -125,5 +128,5 @@ export async function parseTlk(file) {
 			file: file.name,
 		});
 	}
-	return new Tlk(file, { count, stringsOffset, language });
+	return new Tlk(file, { count, stringsOffset, language, encoding });
 }

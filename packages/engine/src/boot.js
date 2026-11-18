@@ -127,23 +127,44 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
 	const soundRefs = new Map();
 	const pending = new Map();
+	// GemRB Interface.cpp:502–507: try <root>/dialog.tlk, then the language dir
+	// (<root>/lang/en_US/dialog.tlk) which the Enhanced Editions use. LoadEncoding
+	// (Interface.cpp:1606–1612) decodes EE TLKs as UTF-8, classic as windows-1252.
+	// The TLK is opened/parsed once and shared across all strref reads.
+	let tlkTask = null;
+	function loadTlk() {
+		tlkTask ??= (async () => {
+			for (const [path, encoding] of [
+				["dialog.tlk", "windows-1252"],
+				["lang/en_US/dialog.tlk", "UTF-8"],
+			]) {
+				let file;
+				try {
+					file = await filesystem.open(path);
+				} catch {
+					continue; // classic root TLK absent → EE language layout
+				}
+				try {
+					return await parseTlk(file, { encoding });
+				} catch {
+					await file.close(); // invalid TLK: don't leak the handle
+				}
+			}
+			return null; // missing/invalid TLK degrades to empty strings
+		})();
+		return tlkTask;
+	}
 	async function prefetchString(strref) {
 		if (strings.has(strref)) return strings.get(strref);
 		if (pending.has(strref)) return pending.get(strref);
 		const task = (async () => {
-			let file;
 			let text = "";
 			let soundRef = "";
-			try {
-				file = await filesystem.open("dialog.tlk");
-				const tlk = await parseTlk(file);
+			const tlk = await loadTlk();
+			if (tlk) {
 				const entry = await tlk.getEntry(strref);
 				if (entry) soundRef = entry.soundRef ?? "";
 				text = (await tlk.getString(strref)) ?? "";
-			} catch {
-				// Missing or invalid TLK degrades to an empty string.
-			} finally {
-				await file?.close();
 			}
 			if (!text && strref > 0 && strref < 0xffffffff) {
 				logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);

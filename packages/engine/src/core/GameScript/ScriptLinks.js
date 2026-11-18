@@ -64,6 +64,10 @@ export const triggerLinks = [
 	["oncreation", (sender) => Number(sender.matchTrigger(TRIGGER.oncreation)), 0], // Triggers.cpp:854
 	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1689
 	["true", () => 1, 0], // Triggers.cpp:1341
+	// GemRB binds NextTriggerObject to NULL and handles it inline via
+	// NextTriggerObjectID (GameScript.cpp:305,1604); the entry exists so the IDS
+	// row resolves without a "couldn't assign" warning.
+	["nexttriggerobject", null, 0],
 ];
 
 // Objects.cpp selector families — thin wrappers over the ported Matching
@@ -104,13 +108,17 @@ for (let i = 0; i < 10; i++) {
 		], // :960–1008
 	);
 }
+// The typo aliases must reuse the *same* handler instance as the "eighth" row
+// (GemRB binds both names to one function pointer, GameScript.cpp:1132–1134);
+// distinct closures with identical behavior would report a false IDS collision.
+const eighthHandler = (n) => selectorLinks.find(([name]) => name === `eighth${n}`)[1];
 selectorLinks.push(
 	["farthest", (_s, t, f) => xthNearestOf(t, -1, f)], // Objects.cpp:795–803
 	["nearestenemysummoned", (s, t, f, m) => m.closestEnemySummoned(s, t, f)], // Objects.cpp:905–908
 	// iwd/bg2 typo aliases (GameScript.cpp:1132–1134)
-	["eigthnearestenemyof", (_s, t, f, m) => m.xthNearestEnemyOf(t, 7, f)],
-	["eigthnearestenemyoftype", (s, t, f, m) => m.xthNearestEnemyOfType(s, t, 7, f)],
-	["eigthnearestmygroupoftype", (s, t, f, m) => m.xthNearestEnemyOfType(s, t, 7, f)],
+	["eigthnearestenemyof", eighthHandler("nearestenemyof")],
+	["eigthnearestenemyoftype", eighthHandler("nearestenemyoftype")],
+	["eigthnearestmygroupoftype", eighthHandler("nearestmygroupoftype")],
 );
 
 // Stored-object selectors (Objects.cpp:156–458): resolve a StoredObjects
