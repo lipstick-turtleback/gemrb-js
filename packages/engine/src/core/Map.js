@@ -1493,7 +1493,6 @@ export class AreaMap extends Scriptable {
 
 	/** DrawWallPolygons (Map.cpp) — mechanical port, unverified (host wall raster). */
 	drawWallPolygons(viewport) {
-		console.warn("unverified, mechanically translated: Map.DrawWallPolygons");
 		this.services.drawWallPolygons?.(this, viewport);
 	}
 
@@ -2040,31 +2039,26 @@ export class AreaMap extends Scriptable {
 
 	/** SetDrawingStencilForAreaAnimation (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForAreaAnimation(anim, vp) {
-		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForAreaAnimation");
 		return this.services.setDrawingStencilForAreaAnimation?.(this, anim, vp) ?? 0;
 	}
 
 	/** SetDrawingStencilForObject (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForObject(object, objectRgn, walls, viewPortOrigin) {
-		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForObject");
 		this.services.setDrawingStencilForObject?.(this, object, objectRgn, walls, viewPortOrigin);
 	}
 
 	/** SetDrawingStencilForProjectile (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForProjectile(pro, viewPort) {
-		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForProjectile");
 		return this.services.setDrawingStencilForProjectile?.(this, pro, viewPort) ?? 0;
 	}
 
 	/** SetDrawingStencilForScriptable (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForScriptable(scriptable, vp) {
-		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForScriptable");
 		return this.services.setDrawingStencilForScriptable?.(this, scriptable, vp) ?? 0;
 	}
 
 	/** SetDrawingStencilForScriptedAnimation (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
-		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForScriptedAnimation");
 		return this.services.setDrawingStencilForScriptedAnimation?.(this, anim, viewPort, height) ?? 0;
 	}
 
