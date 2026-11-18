@@ -970,3 +970,16 @@ previous area view on swap and drops the baked floor's CPU RGBA after upload.
 The faithful `FogRenderer.drawFog` still runs unchanged but now targets an offscreen canvas (`fogCanvas`), rebuilt only when the integer
 camera origin / viewport size or a hash of both fog bitmaps changes; otherwise one `drawImage` per frame. Deviation from GemRB's
 per-frame draw (C++ batches cheaply; JS per-cell canvas calls + `FogPoint` allocation did not).
+
+## 2026-11-18 — Arrival placement, special body palettes, creature outlines
+
+- **Debug-area party placement** now follows GemRB's arrival: `Map.resolveEntrance` (named entrance ±32 px by facing, else a direction-flag edge;
+  the preview uses `ADIRF_CENTER`, which Map.h:109 marks "not in the original engine") then `Actor.setPosition(point, jump=true)` per member
+  (Actor.cpp:5139–5156), so `AdjustPosition` spirals each onto the nearest free passable cell. The old host called the raw `setPos(p, true)`,
+  which ignores `jump` and dropped members into walls (AR0603).
+- **Special avatar palettes** (CharAnimations.cpp:530–548): an `avatars.2da` PALETTE value other than `0`/`1` (e.g. `HU` for MSPI) names a BMP
+  palette `{prefix4}_{pal2}` (+`1` for nine-frame types) that replaces the part palette; the host previously always applied paperdoll gradients,
+  garbling spiders. `decodeBmp` now also returns the palette.
+- **Creature outlines** (host convenience): hover and an optional "Highlight creatures" toggle draw a cached 1 px silhouette ring — friendly green,
+  hostile red, neutral dark orange.
+- Wall pass no longer covers area animations unless the wall has `WF_COVERANIMS` (AR0604 fountain).

@@ -152,7 +152,7 @@ export function decodeBmp(resource) {
 	if (indices) {
 		// Color-key alpha in BMP palettes is stored as 0 and treated as opaque
 		// (BMPImporter.cpp); everything is opaque after that fix-up.
-		return { width, height, indices, rgba: applyPalette(indices, palette, -1) };
+		return { width, height, indices, palette, rgba: applyPalette(indices, palette, -1) };
 	}
 	return { width, height, rgba: out };
 }

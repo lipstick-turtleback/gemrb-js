@@ -607,6 +607,25 @@ export async function palettes16(scheduler) {
  */
 export async function bodyPaletteFor(scheduler, row, colors) {
 	if (!row || row.paletteType === "1") return null;
+	// Special palettes (CharAnimations.cpp:530–548, e.g. MSPI_HU for the huge spider): a
+	// named BMP replaces the part palette outright instead of the paperdoll gradients.
+	const pt = row.paletteType;
+	if (pt && pt !== "0" && row.prefixes?.[0]) {
+		const name = `${row.prefixes[0].slice(0, 4)}_${pt.slice(0, 2)}${
+			row.animType === AV_TYPE.NINE_FRAMES ? "1" : ""
+		}`.toUpperCase();
+		try {
+			const bytes = await scheduler.getBytes(name, TYPE_BY_EXT.bmp);
+			const bmp = bytes ? decodeBmp({ name, bytes }) : null;
+			if (bmp?.palette) {
+				const pal = bmp.palette.copy();
+				for (const c of pal.colors) c.a = 255; // BMP palette alpha is unused (BMPImporter.cpp)
+				return pal;
+			}
+		} catch {
+			// fall through to the paperdoll palette
+		}
+	}
 	const pal16 = await palettes16(scheduler);
 	if (!pal16) return null;
 	return setupPaperdollPalette({ colors: colors ?? [], palettes16: pal16, type: 0 });

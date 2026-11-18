@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
+	ADIRF,
 	ASI,
 	avatarStance,
 	BlitFlags,
@@ -940,31 +941,15 @@ async function boot(filesystem, label) {
 	// Non-start zones: enter at the area entrance (Map::resolveEntrance, Map.cpp:284–
 	// 330). With no named entrance it falls back to a map edge by direction rather
 	// than the center, so the party never spawns mid-map (e.g. AR0603 has 0 entrances).
-	const entrancePos = !isStartArea
-		? map.entrances?.[0]
-			? map.resolveEntrance(map.entrances[0].name, 0).pos
-			: (() => {
-					// No named entrance (AR0603; debug preview only — a real arrival names one):
-					// stand among the area's own creatures (they are placed on walkable ground),
-					// at the creature closest to their median; then travel region, then edge.
-					const pts = map.actors.filter((x) => x.Pos && !x.InParty).map((x) => x.Pos);
-					if (pts.length) {
-						const med = (k) => [...pts].map((q) => q[k]).sort((m, n) => m - n)[pts.length >> 1];
-						const mx = med("x");
-						const my = med("y");
-						const best = pts.reduce((r, q) =>
-							(q.x - mx) ** 2 + (q.y - my) ** 2 < (r.x - mx) ** 2 + (r.y - my) ** 2 ? q : r,
-						);
-						return { x: best.x, y: best.y };
-					}
-					const t = map.tileMap
-						.getInfoPoints()
-						.find((ip) => ip.Type === ScriptableType.ST_TRAVEL && ip.Pos);
-					return t
-						? { x: t.Pos.x, y: t.Pos.y }
-						: { x: area.canvas.width / 2, y: area.canvas.height - 64 };
-				})()
+	// Non-start zones follow GemRB's arrival (Map::MoveToNewArea, Map.cpp:258–354, ported as
+	// Map.resolveEntrance): the named entrance (offset ±32 px by facing), else a map edge from the
+	// travel direction flags. The debug preview has no exit context, so it uses ADIRF_CENTER
+	// ("not in the original engine", Map.h:109); every member then SetPosition(jump) onto the
+	// same point and AdjustPosition spirals each to the nearest free passable cell.
+	const arrival = !isStartArea
+		? map.resolveEntrance(map.entrances?.[0]?.name ?? "", ADIRF.CENTER)
 		: null;
+	const entrancePos = arrival?.pos ?? null;
 	const startPos = isStartArea
 		? { x: startX || area.canvas.width / 2, y: startY || area.canvas.height / 2 }
 		: entrancePos;
@@ -1056,12 +1041,12 @@ async function boot(filesystem, label) {
 
 	if (debugMode) {
 		party.forEach((pc, i) => {
-			// Formation spread, then snap to the nearest walkable cell (Map::AdjustPosition,
-			// Map.cpp) so no member spawns inside a wall/impassable tile.
-			const at = { x: startPos.x + (i - 1) * 44, y: startPos.y + (i % 2) * 30 };
-			map.adjustPositionNavmap(at, { w: 0, h: 0 });
-			pc.setPos(at, true);
 			map.addActor(pc, true);
+			// Actor::SetPosition(point, jump=true) (Actor.cpp:5139–5156): clear own searchmap
+			// block, AdjustPosition to the nearest free passable cell, then MoveTo. (`setPos` is
+			// the raw setter and ignores `jump` — it dropped members inside walls.)
+			pc.setPosition(startPos, true);
+			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
 		});
 	}
 	centerOn(party[0].Pos);
@@ -1352,6 +1337,42 @@ async function boot(filesystem, label) {
 		}
 		guiActiveKey = guiWindows.get(key)?.canvas ? key : null;
 	};
+	// Creature outlines (host convenience; GemRB only colors the ground circle): friendly green,
+	// hostile red, neutral dark orange. Each (bitmap, color) is rendered once into a 1px-padded
+	// silhouette ring + sprite canvas and cached, so highlighting every creature costs one
+	// drawImage per actor instead of a canvas filter per frame.
+	const highlightCreaturesEl = document.getElementById("highlight-creatures");
+	const outlineCache = new WeakMap(); // ImageBitmap -> Map(color -> frame-like)
+	const outlineColor = (a) => {
+		const ea = a.getStat(IE.IE_EA);
+		if (a.InParty || ea <= IE.EA_GOODCUTOFF) return "#4dff4d";
+		return ea >= IE.EA_EVILCUTOFF ? "#ff3030" : "#d9780a";
+	};
+	const outlinedFrame = (frame, color) => {
+		let byColor = outlineCache.get(frame.image);
+		if (!byColor) outlineCache.set(frame.image, (byColor = new Map()));
+		const hit = byColor.get(color);
+		if (hit) return { ...frame, image: hit, x: frame.x + 1, y: frame.y + 1 };
+		const { width: w, height: h } = frame.image;
+		const cv = document.createElement("canvas");
+		cv.width = w + 2;
+		cv.height = h + 2;
+		const c = cv.getContext("2d");
+		for (const [dx, dy] of [
+			[0, 1],
+			[2, 1],
+			[1, 0],
+			[1, 2],
+		])
+			c.drawImage(frame.image, dx, dy);
+		c.globalCompositeOperation = "source-in";
+		c.fillStyle = color;
+		c.fillRect(0, 0, w + 2, h + 2);
+		c.globalCompositeOperation = "source-over";
+		c.drawImage(frame.image, 1, 1);
+		byColor.set(color, cv);
+		return { ...frame, image: cv, x: frame.x + 1, y: frame.y + 1 };
+	};
 	const drawWorld = () => {
 		// GemRB advances visuals before drawing, including offscreen actors (Map.cpp:1050–1051).
 		for (const actor of map.actors) {
@@ -1509,7 +1530,13 @@ async function boot(filesystem, label) {
 				const sprite = spriteCache.get(e.actor);
 				const frame = animFrame(sprite, now);
 				if (frame) {
-					drawActorFrame(ctx, frame, e.actor.Pos, sprite?.mirrored ?? false);
+					const alive = !(e.actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+					const outline =
+						alive && (e.actor === hoveredActor || highlightCreaturesEl?.checked)
+							? outlineColor(e.actor)
+							: null;
+					const o = outline ? outlinedFrame(frame, outline) : null;
+					drawActorFrame(ctx, o ?? frame, e.actor.Pos, sprite?.mirrored ?? false);
 					if (selected.includes(e.actor) || e.actor === hoveredActor)
 						seeThrough.push({
 							frame,
