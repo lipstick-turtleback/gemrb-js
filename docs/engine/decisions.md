@@ -983,3 +983,10 @@ per-frame draw (C++ batches cheaply; JS per-cell canvas calls + `FogPoint` alloc
 - **Creature outlines** (host convenience): hover and an optional "Highlight creatures" toggle draw a cached 1 px silhouette ring — friendly green,
   hostile red, neutral dark orange.
 - Wall pass no longer covers area animations unless the wall has `WF_COVERANIMS` (AR0604 fountain).
+
+## 2026-11-18 — Referee report; draw-flow fixes; icon tiles
+
+[`specs/map-load-referee.md`](specs/map-load-referee.md) compares `GetMap`/`DrawMap` with our importer and host. Two discrepancies fixed in the
+host straight away: actors are drawn only when explored **and** visible (birds/dead/party exempt — `Map.cpp:1048–1056`), and the selection circle is
+drawn under the sprite in its depth slot (`Actor.cpp:8726–8742`) instead of over everything after the fog. BAM spell/item icons are 1-bit-alpha art
+authored for BG2's sand UI, so the UI seats them on a sand tile rather than recolouring them.

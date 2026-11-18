@@ -1462,3 +1462,15 @@ fieldset {
 #gameui .actionbar[data-mode="grid"] .items {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+/* BAM spell/item icons are 1-bit-alpha art authored for BG2's sand/parchment UI: their edge
+   pixels carry the parchment tone, so on the dark theme they read as a ragged fringe. Seat every
+   icon on a sand tile (the original UI colour) instead of recolouring the art. */
+#gameui .spell img,
+#gameui .mslot img,
+#gameui .ab img,
+#gameui .slot img {
+	background: #b39b6b;
+	border-radius: 3px;
+	image-rendering: pixelated;
+}

@@ -1527,6 +1527,28 @@ async function boot(filesystem, label) {
 				continue;
 			}
 			if (e.actor) {
+				// Map.cpp:1048–1056 — an actor is drawn only when explored AND visible, except birds
+				// (DNJ_BIRD bit test) and the dead (IF_REALLYDIED); fog alone must not be the hider
+				// (explored-but-unseen fog is half-transparent, so enemies would show through).
+				// Party members are exempt here (they carry their own vision circle).
+				if (
+					map.visibleBitmap &&
+					!params.get("nofog") &&
+					!e.actor.InParty &&
+					!map.isVisible(e.actor.Pos) &&
+					!(e.actor.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */ &&
+					!(e.actor.InternalFlags & IF.REALLYDIED)
+				)
+					continue;
+				// Selection circle sits UNDER the sprite (Actor::Draw, Actor.cpp:8726–8742),
+				// inside the actor's depth slot.
+				if (selected.includes(e.actor)) {
+					ctx.strokeStyle = "#40ff40";
+					ctx.lineWidth = 2 / view.zoom;
+					ctx.beginPath();
+					ctx.ellipse(e.actor.Pos.x, e.actor.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
+					ctx.stroke();
+				}
 				const sprite = spriteCache.get(e.actor);
 				const frame = animFrame(sprite, now);
 				if (frame) {
@@ -1653,14 +1675,6 @@ async function boot(filesystem, label) {
 				);
 			}
 			ctx.drawImage(fogCanvas, Math.floor(view.x), Math.floor(view.y));
-		}
-		ctx.strokeStyle = "#40ff40";
-		ctx.lineWidth = 2 / view.zoom;
-		for (const a of selected) {
-			if (!a.Pos) continue;
-			ctx.beginPath();
-			ctx.ellipse(a.Pos.x, a.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
-			ctx.stroke();
 		}
 		// Label chrome uses screen pixels. The BAM cycle hotspot supplies the
 		// world-space head position, stable across frames within the same stance.
