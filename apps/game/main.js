@@ -7,10 +7,12 @@
 import {
 	ASI,
 	avatarStance,
+	BlitFlags,
 	bootEngine,
 	buildWallPolygons,
 	CELL_SIZE,
 	composeAreaView,
+	FogDirection,
 	FogMapData,
 	FogRenderer,
 	HCStrings,
@@ -910,6 +912,47 @@ async function boot(filesystem, label) {
 		fillFog(p, numRowItems, flags) {
 			ctx.fillStyle = flags === OPAQUE_FOG ? "#000000" : "rgba(0,0,0,0.55)";
 			ctx.fillRect(p.x + view.x, p.y + view.y, numRowItems * CELL_SIZE, CELL_SIZE);
+		}
+	})();
+	// BAM-smoothed fog borders (FogRenderer.cpp DrawFogCellBAM): blit the fogowar
+	// edge/corner sprite at the cell with the per-direction mirror + half-trans.
+	fogRenderer.services.blitGameSprite = (spr, p, flags) => {
+		if (!spr?.image) return;
+		ctx.save();
+		ctx.globalAlpha = flags & BlitFlags.HALFTRANS ? 0.55 : 1;
+		ctx.translate(p.x + view.x + CELL_SIZE / 2, p.y + view.y + CELL_SIZE / 2);
+		ctx.scale(flags & BlitFlags.MIRRORX ? -1 : 1, flags & BlitFlags.MIRRORY ? -1 : 1);
+		ctx.drawImage(spr.image, -CELL_SIZE / 2 + (spr.x ?? 0), -CELL_SIZE / 2 + (spr.y ?? 0));
+		ctx.restore();
+	};
+	(async () => {
+		const bytes = await eng.scheduler.getBytes("fogowar", TYPE_BY_EXT.bam).catch(() => null);
+		if (!bytes) return; // keep hard-cell fallback
+		try {
+			const bam = await parseBam({ name: "fogowar", bytes }, { compression: webCompression });
+			const frame = async (i) => {
+				const d = bam.decodeFrame(i, null);
+				const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
+				const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
+				liveBitmaps.add(image);
+				return { image, x: d.x, y: d.y };
+			};
+			const N = await frame(0);
+			const W = await frame(1);
+			const NW = await frame(2);
+			const D = FogDirection;
+			const s = [];
+			s[D.N] = N;
+			s[D.W] = W;
+			s[D.NW] = NW;
+			s[D.S] = N; // mirrors applied via BAM_FLAGS at blit
+			s[D.E] = W;
+			s[D.SW] = NW;
+			s[D.NE] = NW;
+			s[D.SE] = NW;
+			fogRenderer.fogSprites = s;
+		} catch {
+			/* keep hard-cell fallback */
 		}
 	})();
 	const clampView = () => {

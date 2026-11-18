@@ -758,3 +758,11 @@ Inventory.dump/Game.DrawWeather/EffectQueue.dump) cleared this round. The portab
 now carries no unverified mechanical-port warnings; ~2389 unit tests pin the laws.
 Remaining work is host-side GUI/raster polish and the deferred full game-UI milestone,
 not unverified engine behavior. Gate 2389/2389.
+
+## 2026-11-18 — host BAM-smoothed fog borders
+
+Wired the host fogRenderer to the fogowar BAM: services.blitGameSprite draws the
+edge/corner sprite at the cell (world transform) with the per-direction BAM_FLAGS mirror
++ HALFTRANS alpha; fogSprites loaded async (N/W/NW frames, S/E/SW/NE/SE share via mirror).
+Falls back to hard-cell fill when fogowar is absent. Browser-verified AR0602: feathered
+fog boundary, no regression. Completes the FogRenderer border law end-to-end. Gate 2392/2392.
