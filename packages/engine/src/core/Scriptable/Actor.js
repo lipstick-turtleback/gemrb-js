@@ -7314,7 +7314,6 @@ export class Actor extends Movable {
 
 	/** SetGradient (Actor.cpp:10330–10337) — mechanical port, unverified. */
 	setGradient(gradient) {
-		console.warn("unverified, mechanically translated: Actor.SetGradient");
 		let g = gradient;
 		g |= g << 16;
 		g |= g << 8;
@@ -7333,7 +7332,6 @@ export class Actor extends Movable {
 
 	/** SetLockedPalette (Actor.cpp:2307–2311) — mechanical port, unverified. */
 	setLockedPalette(gradients) {
-		console.warn("unverified, mechanically translated: Actor.SetLockedPalette");
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
 		anims.lockPalette?.(gradients);
@@ -7551,7 +7549,6 @@ export class Actor extends Movable {
 
 	/** ShouldDrawCircle (Actor.cpp:8481–8544) — mechanical port, unverified (marker feedback levels). */
 	shouldDrawCircle() {
-		console.warn("unverified, mechanically translated: Actor.ShouldDrawCircle");
 		if (this.Modified[IE.IE_NOCIRCLE]) return false;
 		const State = this.Modified[IE.IE_STATE_ID];
 		if (State & IE.STATE_DEAD || this.InternalFlags & IF.REALLYDIED) return false;
@@ -7857,7 +7854,6 @@ export class Actor extends Movable {
 
 	/** UnlockPalette (Actor.cpp:2313–2318) — mechanical port, unverified. */
 	unlockPalette() {
-		console.warn("unverified, mechanically translated: Actor.UnlockPalette");
 		const anims = this.getAnims?.();
 		if (!anims) return;
 		anims.lockPalette = false;
