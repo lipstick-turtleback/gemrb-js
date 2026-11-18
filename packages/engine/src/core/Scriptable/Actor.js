@@ -4197,7 +4197,6 @@ export class Actor extends Movable {
 
 	/** Disabled (Actor.cpp:10245–10262) — mechanical port, unverified (item-use disable strref). */
 	disabled(name, type) {
-		console.warn("unverified, mechanically translated: Actor.Disabled");
 		let fx = this.fxqueue?.hasEffectWithResource?.(this.services.fxCantUseItemRef, name);
 		if (fx) return fx.Parameter1;
 		fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxCantUseItemTypeRef, type);
@@ -4296,7 +4295,6 @@ export class Actor extends Movable {
 
 	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — mechanical port, unverified. */
 	displayStringOrVerbalConstant(str, vcStat, vcCount) {
-		console.warn("unverified, mechanically translated: Actor.DisplayStringOrVerbalConstant");
 		const strref = this.services.getStringReference?.(str);
 		if (strref != null && strref !== -1) {
 			this.services.displayStringCore?.(this, strref, 1 | 4 /* DS_CONSOLE | DS_CIRCLE */);
@@ -4455,7 +4453,6 @@ export class Actor extends Movable {
 
 	/** GetActorNameByID (Actor.cpp:5071–5078) — mechanical port, unverified. */
 	getActorNameByID(iD) {
-		console.warn("unverified, mechanically translated: Actor.GetActorNameByID");
 		const actor = this.getCurrentArea()?.getActorByGlobalID?.(iD);
 		if (!actor) return "<NULL>";
 		return actor.getScriptName();
@@ -7304,7 +7301,6 @@ export class Actor extends Movable {
 
 	/** SetFeatValue (Actor.cpp:10013–10031) — mechanical port, unverified. */
 	setFeatValue(idx, value, init) {
-		console.warn("unverified, mechanically translated: Actor.SetFeatValue");
 		if (idx >= Feat.count) return;
 		const featMax = this.services.featMax ?? [];
 		const v = Math.max(0, Math.min(value, featMax[idx] ?? 0));
