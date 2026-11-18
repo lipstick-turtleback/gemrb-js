@@ -974,8 +974,10 @@ export function nearEdge(escapee) {
 	return !!(escapee.getCurrentArea()?.getBlockedTile(escapee.SMPos) & PATH_MAP_FLAGS.TRAVEL);
 }
 
-/** EscapeAreaCore (GSUtils.cpp:1007–1042) — unverified, mechanically translated: */
-function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
+/** EscapeAreaCore (GSUtils.cpp:1007–1042) — verified: approach-then-escape gate,
+ * Destroy/DestroyNoSee -> DestroySelf else MoveBetweenAreas, wait, action-in-front.
+ * Pinned by escape-area.test.js. */
+export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	if (sender.CurrentActionTicks < 100) {
 		const invalid = p.isInvalid ? p.isInvalid() : p.x < 0 || p.y < 0;
 		if (!invalid && personalDistance(p, sender) > (runtime.maxOperatingDistance ?? 40)) {
