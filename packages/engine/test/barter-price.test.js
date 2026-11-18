@@ -1,7 +1,7 @@
 // GetRealPrice (GUISTORE.py:1747–1801)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getRealPrice, SHOP_NOREPADJ } from "../../../apps/game/ui/pricing.js";
+import { getRealPrice, SHOP_NOREPADJ } from "../src/core/StorePricing.js";
 
 const base = {
 	price: 100,

@@ -1266,3 +1266,6 @@ fieldset {
 #gameui .mslot:hover:not(:disabled) {
 	border-color: var(--ui-bad);
 }
+#gameui .msg.bad {
+	color: var(--ui-bad);
+}

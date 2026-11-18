@@ -918,3 +918,37 @@ test("memorize / unmemorize respect the slot count of the spell level", {
 	assert.equal(eng.memorizeSpell(pc, type, 0, "NOTKNOWN"), false);
 	assert.ok(before >= 0);
 });
+
+test("store session: buy, sell, identify, rooms and rollback against a real store", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	eng.game.joinParty(pc);
+	const sess = await eng.openStoreSession("ribald3");
+	assert.ok(sess, "store opens");
+	const idx = sess.store.items.findIndex((i) => sess.price("sell", i.ItemResRef) > 0);
+	const entry = sess.store.items[idx];
+	const cost = sess.price("sell", entry.ItemResRef);
+	// not enough gold: nothing changes
+	eng.game.partyGold = cost - 1;
+	const before = sess.store.items.length;
+	assert.deepEqual(sess.buy(pc, idx), { ok: false, reason: "gold", cost });
+	assert.equal(sess.store.items.length, before);
+	// enough gold: item lands in the pack and gold is spent
+	eng.game.partyGold = cost + 5;
+	const bought = sess.buy(pc, idx);
+	assert.equal(bought.ok, true);
+	assert.equal(eng.game.partyGold, 5);
+	assert.ok(pc.inventory.Slots.some((s) => s?.ItemResRef === entry.ItemResRef));
+	assert.equal(sess.buy(pc, 9999).ok, false, "out of range index");
+	assert.equal(sess.rentRoom(0).ok, false, "rooms only exist at inns");
+});

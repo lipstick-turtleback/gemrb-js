@@ -7,7 +7,6 @@
 import { decodeBmp, IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { getRealPrice } from "./pricing.js";
 
 const ABILITIES = [
 	["Strength", IE.IE_STR],
@@ -659,85 +658,66 @@ function SpellsWin({ eng, assets, pc, pcs, setPc }) {
 	);
 }
 
-/** Barter window over a prefetched STO record. Pricing: Price × markup% (interim — the
- * Store.cpp discount/charisma/reputation chain is not ported to the UI yet). */
+const REASONS = {
+	gold: "Not enough gold.",
+	stock: "Not enough in stock.",
+	space: "No room in that backpack.",
+	unsellable: "The merchant won't buy that.",
+	"not-for-sale": "This merchant isn't selling.",
+	"no-identify": "This merchant doesn't identify items.",
+	identified: "Already identified.",
+	unavailable: "That room isn't available.",
+	"not-an-inn": "This isn't an inn.",
+	missing: "That item isn't there.",
+};
+
+/** Barter window over an engine StoreSession (eng.openStoreSession): Buy / Sell / Identify,
+ * plus Rooms (inns), Drinks (taverns) and Cures (temples). All rules live in the engine. */
 function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
-	const [store, setStore] = useState(null);
-	const [msg, setMsg] = useState("");
+	const [sess, setSess] = useState(null); // null = none/loading, false = not found
+	const [tab, setTab] = useState("buy");
+	const [msg, setMsg] = useState({ text: "", ok: true });
 	const [input, setInput] = useState(storeRef ?? "");
 	const [, bump] = useState(0);
 	useEffect(() => {
 		setInput(storeRef ?? "");
-		if (!storeRef) return setStore(null);
+		setSess(null);
+		if (!storeRef) return;
 		let alive = true;
-		eng.cache
-			.prefetchStore(storeRef)
-			.then(async () => {
-				const rec = eng.cache.peekStore(storeRef);
-				if (rec) {
-					await Promise.all(rec.saleItems.map((i) => assets.item(i.resref)));
-					await assets.name(rec.nameStrRef);
-				}
-				if (alive) setStore(rec ?? false);
+		eng
+			.openStoreSession(storeRef)
+			.then(async (s) => {
+				if (s) await assets.name(s.store.StoreName);
+				if (alive) setSess(s ?? false);
 			})
-			.catch(() => alive && setStore(false));
+			.catch(() => alive && setSess(false));
 		return () => {
 			alive = false;
 		};
 	}, [eng, assets, storeRef]);
-	// GetRealPrice (GUISTORE.py:1747–1801): see ui/pricing.js
-	const priceOf = (mode, ref, usages0 = 1) => {
-		const it = eng.gameData.getItem(ref.toUpperCase(), true);
-		const chr = Math.max(...pcs.map((p) => p.getStat(IE.IE_CHR)));
-		const rep = eng.gameData.loadTable("repmodst", true);
-		const col = Math.max(
-			0,
-			Math.min(Math.floor(eng.game.reputation / 10) - 1, (rep?.getColumnCount() ?? 1) - 1),
-		);
-		const jewel = ["GEM", "RING", "AMULET"].map((n) =>
-			eng.gameData.loadTable("itemtype", true)?.getRowIndex(n),
-		);
-		return Math.max(
-			1,
-			getRealPrice({
-				mode,
-				price: it?.Price ?? 0,
-				maxStack: it?.MaxStackAmount ?? 0,
-				maxCharge: it?.extHeaders?.[0]?.Charges ?? 0,
-				usages0,
-				markup: mode === "sell" ? store.sellMarkup : store.buyMarkup,
-				depreciation: store.depreciation,
-				storeFlags: store.flags,
-				chrBonus: mode === "sell" ? eng.gameData.getCharismaBonus(chr - 1, 0) : 0,
-				repMod: mode === "sell" && rep ? rep.queryFieldSigned(0, col) : null,
-				storeCount: store.saleItems
-					.filter((si) => si.resref.toUpperCase() === ref.toUpperCase())
-					.reduce((n, si) => n + (si.infinite ? 1 : si.stock), 0),
-				jewelry: jewel.includes(it?.ItemType),
-			}),
-		);
-	};
-	const buy = (si) => {
-		const cost = priceOf("sell", si.resref);
-		if (eng.game.partyGold < cost) return setMsg("Not enough gold.");
-		eng.game.addGold(-cost);
-		pc.inventory.addSlotItemRes(si.resref, -3 /* SLOT_ONLYINVENTORY */);
-		if (!si.infinite && si.stock > 0) si.stock--;
-		setMsg(`Bought ${si.resref} for ${cost}.`);
+	const done = (r, okText) => {
+		setMsg({ ok: r.ok, text: r.ok ? okText : (REASONS[r.reason] ?? "That didn't work.") });
 		bump((n) => n + 1);
 	};
-	const sell = (i, slot) => {
-		const gain = priceOf("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1);
-		pc.inventory.removeItem(i);
-		eng.game.addGold(gain);
-		setMsg(`Sold ${slot.ItemResRef} for ${gain}.`);
-		bump((n) => n + 1);
-	};
+	const L = eng.slotLayout();
 	const sellables = [];
-	for (const i of eng.slotLayout().backpack) {
-		const slot = pc.inventory.getSlotItem(i);
-		if (slot?.ItemResRef) sellables.push([i, slot]);
+	if (sess) {
+		for (const i of [...L.quick, ...L.backpack]) {
+			const slot = pc.inventory.getSlotItem(i);
+			if (slot?.ItemResRef) sellables.push([i, slot]);
+		}
 	}
+	const type = sess?.store.Type;
+	const tabs = [
+		["buy", "Buy"],
+		["sell", "Sell"],
+		["identify", "Identify"],
+	];
+	if (type === 2) tabs.push(["rooms", "Rooms"]);
+	if (sess?.store.drinks.length) tabs.push(["drinks", "Drinks"]);
+	if (sess?.store.cures.length) tabs.push(["cures", "Cures"]);
+	const cur = tabs.some(([id]) => id === tab) ? tab : "buy";
+	const ROOMS = ["Peasant", "Merchant", "Noble", "Royal"];
 	return (
 		<div class="store">
 			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
@@ -756,43 +736,103 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 				<button type="submit">Open</button>
 				<span class="gold">⛁ {eng.game.partyGold}</span>
 			</form>
-			{msg && <p class="msg">{msg}</p>}
-			{store === false && <p class="muted">Store not found.</p>}
+			{msg.text && <p class={msg.ok ? "msg" : "msg bad"}>{msg.text}</p>}
+			{sess === false && <p class="muted">Store not found.</p>}
 			{!storeRef && <p class="muted">Talk to a merchant, or enter a store resref.</p>}
-			{store && (
-				<div class="cols">
-					<div>
-						<h4>For sale</h4>
-						{store.saleItems.map((si, idx) => (
+			{sess && (
+				<>
+					<div class="tabs" role="tablist">
+						{tabs.map(([id, label]) => (
+							<button
+								type="button"
+								role="tab"
+								key={id}
+								class={cur === id ? "on" : ""}
+								onClick={() => setTab(id)}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+					{cur === "buy" &&
+						sess.store.items.map((si, idx) => (
 							<StoreRow
-								key={`${idx}${si.resref}`}
+								key={`${idx}${si.ItemResRef}`}
 								assets={assets}
-								eng={eng}
-								ref_={si.resref}
-								cost={priceOf("sell", si.resref)}
+								ref_={si.ItemResRef}
+								cost={sess.price("sell", si.ItemResRef)}
 								label="Buy"
-								disabled={!si.infinite && si.stock < 1}
-								onAct={() => buy(si)}
-								sub={si.infinite ? "∞" : `x${si.stock}`}
+								sub={si.InfiniteSupply === -1 ? "∞" : `x${si.AmountInStock}`}
+								onAct={() => done(sess.buy(pc, idx), `Bought ${si.ItemResRef}.`)}
 							/>
 						))}
-					</div>
-					<div>
-						<h4>Your backpack</h4>
-						{sellables.map(([i, slot]) => (
-							<StoreRow
-								key={i}
-								assets={assets}
-								eng={eng}
-								ref_={slot.ItemResRef}
-								cost={priceOf("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1)}
-								label="Sell"
-								onAct={() => sell(i, slot)}
-							/>
+					{cur === "sell" &&
+						sellables.map(([i, slot]) => {
+							const can = sess.actionsFor(pc, slot) & 2; /* StoreActionFlags.Sell */
+							return (
+								<StoreRow
+									key={i}
+									assets={assets}
+									ref_={slot.ItemResRef}
+									cost={sess.price("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1)}
+									label="Sell"
+									disabled={!can}
+									sub={can ? "" : "not wanted"}
+									onAct={() => done(sess.sell(pc, i), `Sold ${slot.ItemResRef}.`)}
+								/>
+							);
+						})}
+					{cur === "identify" &&
+						sellables
+							.filter(([, slot]) => !(slot.Flags & 1))
+							.map(([i, slot]) => (
+								<StoreRow
+									key={i}
+									assets={assets}
+									ref_={slot.ItemResRef}
+									cost={sess.store.IDPrice}
+									label="Identify"
+									onAct={() => done(sess.identify(pc, i), `Identified ${slot.ItemResRef}.`)}
+								/>
+							))}
+					{cur === "rooms" &&
+						ROOMS.map((n, tier) => (
+							<div class="srow" key={n}>
+								<span class="nm">{n} room</span>
+								<b>{sess.store.RoomPrices[tier]}</b>
+								<button
+									type="button"
+									disabled={!(sess.store.AvailableRooms & (1 << tier))}
+									onClick={() => done(sess.rentRoom(tier), `Rented a ${n.toLowerCase()} room.`)}
+								>
+									Rent
+								</button>
+							</div>
 						))}
-						{sellables.length === 0 && <p class="muted">Nothing to sell.</p>}
-					</div>
-				</div>
+					{cur === "drinks" &&
+						sess.store.drinks.map((d, i) => (
+							<div class="srow" key={i}>
+								<span class="nm">Drink #{i + 1}</span>
+								<b>{d.Price}</b>
+								<button type="button" onClick={() => done(sess.buyDrink(i), "Cheers!")}>
+									Buy
+								</button>
+							</div>
+						))}
+					{cur === "cures" &&
+						sess.store.cures.map((c, i) => (
+							<div class="srow" key={i}>
+								<span class="nm">{c.CureResRef}</span>
+								<b>{c.Price}</b>
+								<button
+									type="button"
+									onClick={() => done(sess.buyCure(i, pc), `Cured ${charName(pc)}.`)}
+								>
+									Cast on {charName(pc)}
+								</button>
+							</div>
+						))}
+				</>
 			)}
 		</div>
 	);

@@ -628,6 +628,8 @@ export {
 	StoreActionType,
 	StoreType,
 } from "./core/Store.js";
+export { getRealPrice, SHOP_NOREPADJ } from "./core/StorePricing.js";
+export { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 export { ByteWriter, writeFixed } from "./core/Streams/ByteWriter.js";
 export {
 	DataStream,

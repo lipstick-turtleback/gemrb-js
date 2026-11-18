@@ -846,3 +846,13 @@ were wrong for BG2: amulet 0 … helm 6 … quick 15–17 … backpack 18–33 �
 free slot at that level; new picks are not ready until the party rests) and `eng.unmemorizeSpell`
 (depleted copies first). The Spells window now shows Known (book tabs, level pager, memorize on click)
 and Memorized (slots per level; ready = green, needs rest = amber, click forgets). Pinned in boot.test.js.
+
+## 2026-11-18 — StoreSession: engine-backed store transactions
+
+GemRB does store transactions in the GUI layer (GUIScript ChangeStoreItem, GUISTORE.py), so the port had
+the `Store` data class and pricing but no transaction rules. Added `core/StoreSession.js` (+ `storeFromRecord`,
+`getRealPrice` moved to `core/StorePricing.js`): buy with stock/gold/space checks and rollback, sell gated by
+`Store.acceptableItemType` and priced with depreciation, identify at `IDPrice`, inn rooms by tier and
+availability, tavern drinks, temple cures (cast via applySpell). `eng.openStoreSession(ref)` prefetches the
+STO and its items and injects charisma/reputation pricing. Barter UI now only calls the session. Stealing
+(skill check + fence rules) remains unported. Tests: store-session.test.js, boot.test.js (real STO).

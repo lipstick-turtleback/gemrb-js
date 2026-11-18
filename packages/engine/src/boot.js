@@ -51,6 +51,7 @@ import { BitOp, GFFlags } from "./core/globals.js";
 import { ItemTypeTable } from "./core/Interface.js";
 import {
 	ASI,
+	CREItem,
 	IE_INV_ITEM,
 	Inventory,
 	IW_NO_EQUIPPED,
@@ -82,6 +83,7 @@ import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { Sprite2D } from "./core/Sprite2D.js";
+import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
@@ -2242,6 +2244,51 @@ export async function bootEngine({
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,
+		/**
+		 * Open a transaction session for a store resref (prefetches the STO and its items). Pricing
+		 * uses the party's best charisma and the reputation table (GUISTORE.GetRealPrice).
+		 */
+		openStoreSession: async (ref) => {
+			await cache.prefetchStore(ref);
+			const rec = cache.peekStore(ref);
+			if (!rec) return null;
+			await Promise.all(
+				rec.saleItems.map((i) => cache.prefetchItem(i.resref.toUpperCase()).catch(() => null)),
+			);
+			const store = storeFromRecord(rec, ref);
+			const jewel = ["GEM", "RING", "AMULET"].map((n) =>
+				gameData.loadTable("itemtype", true)?.getRowIndex(n),
+			);
+			return new StoreSession(store, {
+				game,
+				services: {
+					getItem: (r) => gameData.getItem(r.toUpperCase(), true),
+					makeItem: (si, pc) => {
+						const item = new CREItem(si);
+						pc.inventory.sanitizeItem?.(item);
+						return item;
+					},
+					chrBonus: () =>
+						gameData.getCharismaBonus(
+							Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR))) - 1,
+							0,
+						),
+					repMod: () => {
+						const rep = gameData.loadTable("repmodst", true);
+						if (!rep) return null;
+						const col = Math.max(
+							0,
+							Math.min(Math.floor(game.reputation / 10) - 1, rep.getColumnCount() - 1),
+						);
+						return rep.queryFieldSigned(0, col);
+					},
+					isJewelry: (it) => jewel.includes(it.ItemType),
+					hasFeature: hf,
+					applySpell: (r, target, owner, level) =>
+						actorServices.applySpell?.(r, target, owner, level),
+				},
+			});
+		},
 		/**
 		 * Memorize a known spell into a free slot of its level (Spellbook::MemorizeSpell). The copy is
 		 * not ready until the party rests (`usable` false), matching the original's prepare-then-rest
