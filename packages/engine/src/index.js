@@ -202,6 +202,9 @@ export {
 	squaredDistance as pointSquaredDistance,
 } from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
+export { Button, ButtonFlags } from "./core/GUI/Button.js";
+export { Control, ControlAction, ControlType } from "./core/GUI/Control.js";
+export { EventMgr, EventType } from "./core/GUI/EventMgr.js";
 export {
 	DF,
 	GameControl,
@@ -213,8 +216,15 @@ export {
 	SK,
 	TargetMode,
 } from "./core/GUI/GameControl.js";
+export { Label, LabelFlags } from "./core/GUI/Label.js";
+export { ScrollBar } from "./core/GUI/ScrollBar.js";
+export { Slider } from "./core/GUI/Slider.js";
+export { TextArea } from "./core/GUI/TextArea.js";
+export { TextEdit } from "./core/GUI/TextEdit.js";
 export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
+export { Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
+export { WindowManager } from "./core/GUI/WindowManager.js";
 export {
 	BitOp,
 	CHARGE_COUNTERS,
@@ -773,7 +783,8 @@ export {
 	openBifArchive,
 } from "./plugins/BIFImporter/BIFImporter.js";
 export { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
-export { createWindowFromChu } from "./plugins/CHUImporter/CHUImporter.js";
+export { CHU_CONTROL, createWindowFromChu, parseChu } from "./plugins/CHUImporter/CHUImporter.js";
+
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
 export {
 	DLG_TR_ACTION,

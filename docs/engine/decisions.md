@@ -781,3 +781,14 @@ Drawing/sound/input/filesystem are the only platform seams. Remaining: the defer
 game-UI milestone (CHU/BAM windows/GUI scripts) and host raster polish; the assassin
 death is a documented demo-data gap (engine side verified). Holistic browser probe at
 round 100: stable, no page errors.
+
+## 2026-11-18 — host game-UI: real CHU inventory window renders (milestone)
+
+Added apps/game/gui-window.js renderGuiWindow: decode a CHU window (background MOS +
+Button/Label controls) to a canvas via the ported CHUImporter/createWindowFromChu +
+loadBamFont + parseMos/parseBam, resolving label strrefs through the TLK cache. Wired an
+'I' toggle in the host. Browser-verified: the original BG2 INVENTORY window (INVENTOR
+MOS, REALMS/STONESML BAM-font labels, guictrl button-slot frames) renders from the
+original data. Dynamic "<NO TEXT>" labels are runtime GUI-script strrefs (expected for a
+static render). Also fixed the GUI barrel exports (biome had reordered specifiers,
+breaking earlier anchor-based export insertions). Gate 2415/2415.

@@ -47,6 +47,7 @@ import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { createInputService } from "@grb/platform-web/input";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
+import { renderGuiWindow } from "./gui-window.js";
 import {
 	ANI_DEFAULT_FRAMERATE,
 	animFrame,
@@ -1213,6 +1214,24 @@ async function boot(filesystem, label) {
 	setSelection(party); // start with the player party selected
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
+	// Game-UI window overlay (CHU -> canvas via the ported GUI pipeline). Toggled with
+	// 'I' (inventory); the engine owns the controls, this is the view projection.
+	let guiWindowCanvas = null;
+	let guiWindowVisible = false;
+	let guiWindowLoading = false;
+	const toggleGuiWindow = async () => {
+		if (guiWindowLoading) return;
+		if (!guiWindowCanvas) {
+			guiWindowLoading = true;
+			try {
+				guiWindowCanvas = await renderGuiWindow(eng, "GUIINV", 2, webCompression);
+			} catch (e) {
+				console.warn("[grb] GUI window render failed:", e?.message);
+			}
+			guiWindowLoading = false;
+		}
+		guiWindowVisible = !guiWindowVisible;
+	};
 	const drawWorld = () => {
 		const now = performance.now();
 		const sw = canvas.width / view.zoom;
@@ -1456,6 +1475,11 @@ async function boot(filesystem, label) {
 		ctx.textAlign = "start";
 		ctx.textBaseline = "alphabetic";
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		if (guiWindowVisible && guiWindowCanvas) {
+			const gx = Math.max(0, (canvas.width - guiWindowCanvas.width) / 2);
+			const gy = Math.max(0, (canvas.height - guiWindowCanvas.height) / 2);
+			ctx.drawImage(guiWindowCanvas, gx, gy);
+		}
 		if (boxDrag) {
 			ctx.strokeStyle = "#40ff40";
 			ctx.lineWidth = 1;
@@ -1675,6 +1699,11 @@ async function boot(filesystem, label) {
 		// names for visible actors + HP ratios for the party.
 		if (ev.key === "Tab") {
 			showNames = !showNames;
+			ev.preventDefault();
+			return;
+		}
+		if (ev.key === "i" || ev.key === "I") {
+			toggleGuiWindow();
 			ev.preventDefault();
 			return;
 		}
