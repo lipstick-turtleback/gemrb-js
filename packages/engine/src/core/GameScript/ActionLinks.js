@@ -266,7 +266,9 @@ function restActor(sender, restoreSpells) {
 	actor.setBase(IE.IE_FATIGUE, 0);
 }
 
-/** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — unverified, mechanically translated: */
+/** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
+ * NORETICLE|RUNNING, NoRelease guard, release when unable to move. Pinned by
+ * attack-approach.test.js. */
 function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
@@ -283,7 +285,8 @@ function moveNearerToPoint(sender, p, distance, flags, runtime) {
 	}
 }
 
-/** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — unverified, mechanically translated: */
+/** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — verified: cross-area
+ * travel exit + personal-distance (circleSize2Radius*3 both) unless FinalDistance. */
 function moveNearerTo(sender, target, distance, flags, runtime) {
 	const mover = asActor(sender);
 	if (!mover) {
