@@ -899,19 +899,33 @@ async function boot(filesystem, label) {
 	// cells — opaque black for unexplored, half-black for explored-but-not-visible.
 	// Hard cell edges are interim (the BAM-smoothed borders are the drawVisibleCell/
 	// drawExploredCell/drawVPBorders raster seams, still stubs).
+	// Fog is drawn into an offscreen layer that is rebuilt only when the camera cell window or
+	// the explored/visible bitmaps change (GemRB redraws every frame in C++; per-cell canvas
+	// calls + FogPoint allocation are too costly in JS).
+	const fogCanvas = document.createElement("canvas");
+	let fctx = fogCanvas.getContext("2d");
+	let fogKey = "";
+	const fogOrigin = { x: 0, y: 0 }; // integer camera origin the cached layer was drawn for
+	const hashBitmap = (bm, h) => {
+		const d = bm.data();
+		for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619);
+		return h >>> 0;
+	};
 	const fogRenderer = new (class extends FogRenderer {
 		fillFog(p, numRowItems, flags) {
+			const ctx = fctx;
 			ctx.fillStyle = flags === OPAQUE_FOG ? "#000000" : "rgba(0,0,0,0.55)";
-			ctx.fillRect(p.x + view.x, p.y + view.y, numRowItems * CELL_SIZE, CELL_SIZE);
+			ctx.fillRect(p.x + fogOrigin.x, p.y + fogOrigin.y, numRowItems * CELL_SIZE, CELL_SIZE);
 		}
 	})();
 	// BAM-smoothed fog borders (FogRenderer.cpp DrawFogCellBAM): blit the fogowar
 	// edge/corner sprite at the cell with the per-direction mirror + half-trans.
 	fogRenderer.services.blitGameSprite = (spr, p, flags) => {
 		if (!spr?.image) return;
+		const ctx = fctx;
 		ctx.save();
 		ctx.globalAlpha = flags & BlitFlags.HALFTRANS ? 0.55 : 1;
-		ctx.translate(p.x + view.x + CELL_SIZE / 2, p.y + view.y + CELL_SIZE / 2);
+		ctx.translate(p.x + fogOrigin.x + CELL_SIZE / 2, p.y + fogOrigin.y + CELL_SIZE / 2);
 		ctx.scale(flags & BlitFlags.MIRRORX ? -1 : 1, flags & BlitFlags.MIRRORY ? -1 : 1);
 		ctx.drawImage(spr.image, -CELL_SIZE / 2 + (spr.x ?? 0), -CELL_SIZE / 2 + (spr.y ?? 0));
 		ctx.restore();
@@ -1439,16 +1453,35 @@ async function boot(filesystem, label) {
 				w: (map.tileProps?.size.w ?? 0) * 16,
 				h: (map.tileProps?.size.h ?? 0) * 12,
 			};
-			fogRenderer.drawFog(
-				new FogMapData(
-					map.exploredBitmap,
-					map.visibleBitmap,
-					vp,
-					mapSize,
-					map.fogMapSize(),
-					map.largeFog,
-				),
-			);
+			const fw = Math.ceil(sw);
+			const fh = Math.ceil(sh);
+			const key = `${Math.floor(view.x)},${Math.floor(view.y)},${fw},${fh},${hashBitmap(map.visibleBitmap, hashBitmap(map.exploredBitmap, 2166136261))}`;
+			if (key !== fogKey) {
+				fogKey = key;
+				if (fogCanvas.width !== fw || fogCanvas.height !== fh) {
+					fogCanvas.width = fw;
+					fogCanvas.height = fh;
+					fctx = fogCanvas.getContext("2d");
+				}
+				fctx.setTransform(1, 0, 0, 1, 0, 0);
+				fctx.clearRect(0, 0, fw, fh);
+				fctx.imageSmoothingEnabled = false;
+				// the renderer emits world coords (p + view); shift so the layer origin = camera
+				fogOrigin.x = Math.floor(view.x);
+				fogOrigin.y = Math.floor(view.y);
+				fctx.setTransform(1, 0, 0, 1, -fogOrigin.x, -fogOrigin.y);
+				fogRenderer.drawFog(
+					new FogMapData(
+						map.exploredBitmap,
+						map.visibleBitmap,
+						{ ...vp, origin: { x: Math.floor(view.x), y: Math.floor(view.y) } },
+						mapSize,
+						map.fogMapSize(),
+						map.largeFog,
+					),
+				);
+			}
+			ctx.drawImage(fogCanvas, Math.floor(view.x), Math.floor(view.y));
 		}
 		ctx.strokeStyle = "#40ff40";
 		ctx.lineWidth = 2 / view.zoom;

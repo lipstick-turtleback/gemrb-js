@@ -964,3 +964,9 @@ the archive; before, up to 8 whole BIFs (100+ MB each in full BG2) sat in the he
 an in-flight read on an evicted archive reopens it once). Compressed BIFs still inflate whole (unavoidable without a disk cache).
 `HttpFilesystem` (dev `?game=`) does ranged `fetch` for files >4 MB and `scripts/server.mjs` answers `Range`. Also: host evicts the
 previous area view on swap and drops the baked floor's CPU RGBA after upload.
+
+## 2026-11-18 — Fog layer cache (host)
+
+The faithful `FogRenderer.drawFog` still runs unchanged but now targets an offscreen canvas (`fogCanvas`), rebuilt only when the integer
+camera origin / viewport size or a hash of both fog bitmaps changes; otherwise one `drawImage` per frame. Deviation from GemRB's
+per-frame draw (C++ batches cheaply; JS per-cell canvas calls + `FogPoint` allocation did not).
