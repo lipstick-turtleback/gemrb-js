@@ -856,3 +856,11 @@ the `Store` data class and pricing but no transaction rules. Added `core/StoreSe
 availability, tavern drinks, temple cures (cast via applySpell). `eng.openStoreSession(ref)` prefetches the
 STO and its items and injects charisma/reputation pricing. Barter UI now only calls the session. Stealing
 (skill check + fence rules) remains unported. Tests: store-session.test.js, boot.test.js (real STO).
+
+## 2026-11-18 — GetCombatDetails report for the host
+
+`GemRB.GetCombatDetails` (GUIScript.cpp:12089–12179) is GUI-side glue over `Actor::GetCombatDetails`, so the
+port had the computation but no report. `core/CombatDetails.js` assembles the same dict (slot/flags/enchantment/
+range/proficiency, damage dice and bonuses, APR, crit range/multiplier, AC and to-hit component breakdowns, damage
+opcodes) and `damageRange` derives min–max (dice + folded bonus + strength). Exposed as `eng.combatDetails` /
+`eng.damageRange`; Inventory shows Damage and an AC tooltip, Record's Overview shows AC and to-hit breakdowns.

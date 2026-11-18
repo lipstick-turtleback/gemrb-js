@@ -952,3 +952,31 @@ test("store session: buy, sell, identify, rooms and rollback against a real stor
 	assert.equal(sess.buy(pc, 9999).ok, false, "out of range index");
 	assert.equal(sess.rentRoom(0).ok, false, "rooms only exist at inns");
 });
+
+test("combat details report: AC/to-hit breakdown and weapon damage range", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+	pc.refreshEffects?.();
+	const r = eng.combatDetails(pc, 0);
+	assert.ok(
+		r.AC && r.ToHitStats && "HitHeaderNumDice" in r,
+		"report carries the GetCombatDetails fields",
+	);
+	assert.equal(r.AC.Total, pc.getStat(IE.IE_ARMORCLASS), "AC total matches the stat");
+	const d = eng.damageRange(r);
+	assert.ok(d && d.max >= d.min && d.min >= 0, "damage range is sane");
+	// a dead actor reports nothing
+	pc.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
+	pc.refreshEffects?.();
+	assert.deepEqual(eng.combatDetails(pc, 0), {});
+});

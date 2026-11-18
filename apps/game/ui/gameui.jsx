@@ -307,6 +307,11 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 	};
 	const hp = pc.getStat(IE.IE_HITPOINTS);
 	const mhp = pc.getStat(IE.IE_MAXHITPOINTS);
+	const cd = eng.combatDetails(pc, 0);
+	const dmg = eng.damageRange(cd);
+	const acTip = cd.AC
+		? `Natural ${cd.AC.Natural}, armor ${cd.AC.Armor}, shield ${cd.AC.Shield}, deflection ${cd.AC.Deflection}, dexterity ${cd.AC.Dexterity}, other ${cd.AC.Generic}`
+		: "";
 	return (
 		<div class="inv">
 			<div class="inv-head">
@@ -346,7 +351,7 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 					</div>
 				</div>
 				<div class="col stats">
-					<div class="stat">
+					<div class="stat" title={acTip}>
 						<b>{pc.getStat(IE.IE_ARMORCLASS)}</b>
 						<i>Armor class</i>
 					</div>
@@ -359,6 +364,10 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 					<div class="stat">
 						<b>{pc.getStat(IE.IE_TOHIT)}</b>
 						<i>THAC0</i>
+					</div>
+					<div class="stat" title="Main-hand weapon, including strength and proficiency">
+						<b>{dmg ? `${dmg.min}–${dmg.max}` : "—"}</b>
+						<i>Damage</i>
 					</div>
 					<div class="stat">
 						<b>{pc.getStat(IE.IE_NUMBEROFATTACKS) / 2}</b>
@@ -400,6 +409,8 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 			<b>{value}</b>
 		</div>
 	);
+	const cd = eng.combatDetails(pc, 0);
+	const dmg = eng.damageRange(cd);
 	const str = pc.getStat(IE.IE_STR);
 	const extra = pc.getStat(IE.IE_STREXTRA);
 	const tabs = [
@@ -459,7 +470,29 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 								)}
 								{row("THAC0", pc.getStat(IE.IE_TOHIT))}
 								{row("Attacks / round", pc.getStat(IE.IE_NUMBEROFATTACKS) / 2)}
+								{dmg && row("Damage", `${dmg.min}–${dmg.max}`)}
 							</div>
+							{cd.AC && (
+								<div>
+									<h4>Armor class breakdown</h4>
+									{row("Natural", cd.AC.Natural)}
+									{row("Armor", cd.AC.Armor)}
+									{row("Shield", cd.AC.Shield)}
+									{row("Deflection", cd.AC.Deflection)}
+									{row("Dexterity", cd.AC.Dexterity)}
+									{row("Other", cd.AC.Generic)}
+								</div>
+							)}
+							{cd.ToHitStats && (
+								<div>
+									<h4>To-hit breakdown</h4>
+									{row("Base THAC0", cd.ToHitStats.Base)}
+									{row("Weapon", cd.ToHitStats.Weapon)}
+									{row("Proficiency", cd.ToHitStats.Proficiency)}
+									{row("Ability", cd.ToHitStats.Ability)}
+									{row("Other", cd.ToHitStats.Generic)}
+								</div>
+							)}
 						</div>
 					)}
 					{tab === "saves" && (

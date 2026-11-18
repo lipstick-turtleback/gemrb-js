@@ -24,6 +24,7 @@ import {
 	STAT_CON_HP_NORMAL,
 	STAT_CON_HP_WARRIOR,
 } from "./core/CharGen.js";
+import { damageRange, getCombatDetailsReport } from "./core/CombatDetails.js";
 import {
 	bg2TimeStruct,
 	personalDistanceScriptables,
@@ -2244,6 +2245,9 @@ export async function bootEngine({
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,
+		/** GemRB.GetCombatDetails for the PC's main/off hand (AC, to-hit and damage breakdowns). */
+		combatDetails: (pc, hand = 0) => getCombatDetailsReport(pc, hand),
+		damageRange,
 		/**
 		 * Open a transaction session for a store resref (prefetches the STO and its items). Pricing
 		 * uses the party's best charisma and the reputation table (GUISTORE.GetRealPrice).

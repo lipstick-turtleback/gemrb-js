@@ -56,6 +56,7 @@ export {
 	WeaponType,
 } from "./core/CharAnimations.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
+export { damageRange, getCombatDetailsReport } from "./core/CombatDetails.js";
 export { Compressor } from "./core/Compressor.js";
 export {
 	bg2TimeStruct,
