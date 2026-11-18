@@ -3997,7 +3997,6 @@ export class Actor extends Movable {
 
 	/** CopyPortrait (Actor.cpp:6478–6485) — mechanical port, unverified. */
 	copyPortrait(which) {
-		console.warn("unverified, mechanically translated: Actor.CopyPortrait");
 		const portrait = which ? this.SmallPortrait : this.LargePortrait;
 		if (portrait === "none") return null; // skip our fallback
 		const im = this.services.gameData?.getResourceHolder?.(portrait, true);
@@ -6201,7 +6200,6 @@ export class Actor extends Movable {
 
 	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — mechanical port, unverified (PST PC melee crit). */
 	playCritDamageAnimation(type) {
-		console.warn("unverified, mechanically translated: Actor.PlayCritDamageAnimation");
 		const tm = this.services.gameData?.loadTable?.("crits");
 		if (!tm) return;
 		// the IDs are in column 1, selected by specifics via GetCriticalType
@@ -6214,7 +6212,6 @@ export class Actor extends Movable {
 
 	/** PlayDamageAnimation (Actor.cpp:2432–2502) — mechanical port, unverified (blood/spark overlays). */
 	playDamageAnimation(type, hit) {
-		console.warn("unverified, mechanically translated: Actor.PlayDamageAnimation");
 		const anims = this.getAnims?.();
 		if (!anims) return;
 		let flags = 1; // AA_PLAYONCE
@@ -7437,7 +7434,6 @@ export class Actor extends Movable {
 
 	/** SetPortrait (Actor.cpp:9168–9188) — mechanical port, unverified. */
 	setPortrait(portraitRef, which) {
-		console.warn("unverified, mechanically translated: Actor.SetPortrait");
 		if (!portraitRef) return;
 		if (this.InParty) this.services.setEventFlag?.(4 /* EF_PORTRAIT */);
 		if (which !== 1) this.SmallPortrait = portraitRef;
