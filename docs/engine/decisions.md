@@ -1063,3 +1063,12 @@ Result 0.84 ms/tick; both suites green (2380 unit / 2498 with real data).
 action and run it on the selected actor (`textCompiler.generateAction` → `actor.addAction`). Resources named in quotes are prefetched first (VVC/BAM/SPL/CRE),
 because the engine's importers are synchronous and read from the resource cache. Verified in the browser: all 21 presets compile; fire pillar VVC, skeleton spawn
 and Fireball projectile all appear. It is a manual harness (rule 8: e2e stays archived); `lab.test.js` pins the preset shapes.
+
+## 2026-11-18 — EffectQueue.svc memoised; assassin evidence
+
+`EffectQueue.svc()` now uses `memoSvc` too (tick 0.84 → 0.81 ms; remaining top entry is the cache's own validation, which is deliberately not weakened — a time/epoch-based skip would
+serve stale services to instances whose `services` are patched right after creation).
+
+**Ishad-Dud / Disintegrate (open):** scanning every BCS/DLG/ARE/CRE on the demo disc, only `NEWGAME.bcs` and the two CRE files mention `ISHADDUD`/`CSJON`, so no script changes either
+allegiance (both EA 128). `Projectile::CalculateTargetFlag`'s neutral-caster branch returns `GA_NO_NEUTRAL` for the enemies-only `SMLLNPC` explosion, which excludes a neutral target. Our port
+matches that code; if the retail intro kills him, retail data/semantics differ from this demo build. Left unchanged rather than guessing.

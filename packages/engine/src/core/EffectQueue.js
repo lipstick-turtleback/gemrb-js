@@ -29,6 +29,7 @@ import { GFFlags } from "./globals.js";
 import { DiffMode } from "./ie_types.js";
 import { Point } from "./Region.js";
 import { DamageFlags } from "./Scriptable/Actor.js";
+import { memoSvc } from "./ServiceCache.js";
 
 // STITypes (EffectQueue.h:155–183) — spell-prot IDS targeting rows.
 const STI = Object.freeze({
@@ -291,7 +292,7 @@ export class EffectQueue {
 	}
 
 	svc() {
-		return {
+		return memoSvc(this, "_svcQ", null, () => ({
 			resolveEffect: (ref) => (typeof ref === "number" ? ref : ref.opcode),
 			getGameTime: () => 0,
 			defaultTicksPerSec: 15,
@@ -313,7 +314,7 @@ export class EffectQueue {
 			getActors: () => [], // area actor enumeration (party=true → all incl. party; false → non-party)
 			getParty: () => [], // game->GetPC list (FX_TARGET_PARTY)
 			...this.services,
-		};
+		}));
 	}
 
 	setOwner(act) {
