@@ -1771,7 +1771,6 @@ export class AreaMap extends Scriptable {
 
 	/** JumpActors (Map.cpp:2001–2013) — mechanical port, unverified. */
 	jumpActors(jump) {
-		console.warn("unverified, mechanically translated: Map.JumpActors");
 		for (const actor of this.actors) {
 			if (actor.Modified[IE.IE_DONOTJUMP] & 4 /* DNJ_JUMP */) {
 				if (jump && !((actor.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */)) {
@@ -1964,7 +1963,6 @@ export class AreaMap extends Scriptable {
 
 	/** RandomWalk (Map.cpp:2696–2699) — mechanical port, unverified (PathFinder seam). */
 	randomWalk(s, size, radius, caller, outStep) {
-		console.warn("unverified, mechanically translated: Map.RandomWalk");
 		return (
 			this.services.calculateRandomWalkPoint?.(
 				this.tileProps,

@@ -1254,7 +1254,6 @@ export class Game extends Scriptable {
 
 	/** CheckForReplacementActor (Game.cpp:906–951) — mechanical port, unverified. */
 	checkForReplacementActor(i) {
-		console.warn("unverified, mechanically translated: Game.CheckForReplacementActor");
 		if (this.services.inCutSceneMode?.() || this.npclevels.length === 0) return false;
 		const act = this.npcs[i];
 		const level = Math.floor(this.getTotalPartyLevel(false) / this.getPartySize(false));
