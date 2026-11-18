@@ -1137,3 +1137,58 @@ test("levelUp applies the levels the XP allows: HP for gained levels, refuses wi
 	assert.ok(pc.getBase(IE.IE_TOHIT) <= thac0, "THAC0 never worsens");
 	assert.equal(eng.canLevelUp(pc).can, false, "XP is spent");
 });
+
+test("THAC0 and saves read the table column for the level (level 1 = first column, not the second)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const f = (level) => eng.createPartyMember({ classId: 2, level, name: "F" });
+	assert.equal(f(1).ToHit.base, 20, "a level 1 fighter has THAC0 20");
+	assert.equal(f(2).ToHit.base, 19);
+	assert.equal(f(7).ToHit.base, 14);
+	// SAVEWAR pairs levels: 1-2 → 14, 3-4 → 13 (the old off-by-one gave 13 at level 2)
+	assert.equal(f(2).getBase(IE.IE_SAVEVSDEATH), 14);
+	assert.equal(f(3).getBase(IE.IE_SAVEVSDEATH), 13);
+});
+
+test("multiclass level-up splits XP and HP across the classes and levels each class independently", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { getNextLevelExp } = await import("../src/core/CharGen.js");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	const pc = eng.createPartyMember({ classId: 1, level: 3, name: "MAGE" });
+	// turn the actor into a fighter/mage: class id of the F/M row, IE_LEVEL = fighter, IE_LEVEL2 = mage
+	const fm = Object.entries(pc.services.id2ClassName).find(
+		([, name]) => name === "FIGHTER_MAGE",
+	)?.[0];
+	assert.ok(fm, "the class table has a FIGHTER_MAGE row");
+	pc.setBase(IE.IE_CLASS, Number(fm));
+	pc.setBase(IE.IE_LEVEL, 3);
+	pc.setBase(IE.IE_LEVEL2, 3);
+	const needF = getNextLevelExp(eng.gameData, "FIGHTER", 3);
+	const needM = getNextLevelExp(eng.gameData, "MAGE", 3);
+	pc.setBase(IE.IE_XP, Math.max(needF, needM) * 2); // each class shares half
+	const hp0 = pc.getBase(IE.IE_MAXHITPOINTS);
+	const check = eng.canLevelUp(pc);
+	assert.equal(check.can, true);
+	const r = await eng.levelUp(pc);
+	assert.equal(r.ok, true);
+	assert.ok(pc.getBase(IE.IE_LEVEL) >= 4 && pc.getBase(IE.IE_LEVEL2) >= 4, "both classes advanced");
+	assert.ok(r.hp >= 2 && pc.getBase(IE.IE_MAXHITPOINTS) === hp0 + r.hp);
+});

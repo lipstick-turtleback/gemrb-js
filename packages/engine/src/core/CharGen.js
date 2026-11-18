@@ -281,14 +281,42 @@ const raceNameOf = (actor, gameData) => {
 	return race?.getRowName(actor.getBase(IE.IE_RACE) - 1) ?? "";
 };
 
-/** SetupSavingThrows (LUCommon.py:192–250) — class save tables + racial + class bonus. */
-export function setupSavingThrows(actor, gameData, tables) {
-	const className = classNameOf(actor, tables);
-	const classes = gameData.loadTable("classes", true);
-	const saveName = classes?.queryField(className, "SAVE");
-	const saveTable = saveName ? gameData.loadTable(saveName, true) : null;
-	if (!saveTable) return;
-	const level = Math.min(actor.getBase(IE.IE_LEVEL), saveTable.getColumnCount() - 1);
+const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
+
+/**
+ * The classes of the actor's class row with their current levels (LUCommon._SetupLevels): a multiclass row
+ * "FIGHTER_DRUID" yields [{FIGHTER, IE_LEVEL}, {DRUID, IE_LEVEL2}] in row-name order. `diff` is the number of
+ * levels to treat as newly gained (default: all of them, i.e. character creation).
+ * @returns {{name: string, level: number, diff: number}[]}
+ */
+export function actorClasses(actor, tables) {
+	const row = classNameOf(actor, tables);
+	return row
+		.split("_")
+		.filter(Boolean)
+		.map((name, i) => {
+			const level = actor.getBase(LEVEL_STATS[i]);
+			return { name, level, diff: level };
+		});
+}
+
+/**
+ * SetupSavingThrows (LUCommon.py:192–250) — per class save tables at (level-1), the best (lowest) value across
+ * the classes, then racial and summed class bonuses. The table column is level-1 (capped to the table).
+ */
+export function setupSavingThrows(actor, gameData, tables, classes = actorClasses(actor, tables)) {
+	const classTable = gameData.loadTable("classes", true);
+	const clskills = gameData.loadTable("clskills", true);
+	const saveTables = [];
+	let classBonus = 0;
+	for (const c of classes) {
+		const name = classTable?.queryField(c.name, "SAVE");
+		const t = name ? gameData.loadTable(name, true) : null;
+		if (!t) return;
+		saveTables.push(t);
+		classBonus += clskills?.queryFieldSigned(c.name, "SAVEBONUS") ?? 0; // paladin
+	}
+	if (!saveTables.length) return;
 	// racial bonuses (small PCs): racedata SAVE → a con-indexed table
 	let raceSaveTable = null;
 	let con = actor.getStat(IE.IE_CON) - 1;
@@ -299,8 +327,6 @@ export function setupSavingThrows(actor, gameData, tables) {
 		if (raceSaveTable && con >= raceSaveTable.getColumnCount())
 			con = raceSaveTable.getColumnCount() - 1;
 	}
-	const classBonus =
-		gameData.loadTable("clskills", true)?.queryFieldSigned(className, "SAVEBONUS") ?? 0;
 	const saveStats = [
 		IE.IE_SAVEVSDEATH,
 		IE.IE_SAVEVSWANDS,
@@ -309,78 +335,92 @@ export function setupSavingThrows(actor, gameData, tables) {
 		IE.IE_SAVEVSSPELL,
 	];
 	for (let row = 0; row < 5; row++) {
-		let current = saveTable.queryFieldSigned(row, level);
-		if (!current) continue; // upstream: TmpSave must be non-zero
+		let current = actor.getBase(saveStats[row]);
+		classes.forEach((c, i) => {
+			const t = saveTables[i];
+			const col = Math.min(Math.max(c.level - 1, 0), t.getColumnCount() - 1);
+			const tmp = t.queryFieldSigned(row, col);
+			if (tmp && (tmp < current || i === 0)) current = tmp;
+		});
 		if (raceSaveTable) current -= raceSaveTable.queryFieldSigned(row, con);
-		current -= classBonus; // paladin
+		current -= classBonus;
 		actor.setBase(saveStats[row], current);
 	}
 }
 
-/** SetupThaco (LUCommon.py:262–290) — thac0.2da[class][level+1], only if better. */
-export function setupThaco(actor, gameData, tables) {
+/** SetupThaco (LUCommon.py:262–290) — thac0.2da[class][level], the best across the classes, only if better. */
+export function setupThaco(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const thac0 = gameData.loadTable("thac0", true);
 	if (!thac0) return;
-	const className = classNameOf(actor, tables);
-	const level = Math.min(actor.getBase(IE.IE_LEVEL), thac0.getColumnCount() - 1);
-	const tmp = thac0.queryFieldSigned(className, String(level + 1));
-	if (tmp < actor.getBase(IE.IE_TOHIT)) actor.ToHit.SetBase(tmp);
+	let current = actor.getBase(IE.IE_TOHIT);
+	let better = false;
+	for (const c of classes) {
+		const level = Math.min(Math.max(c.level - 1, 0), thac0.getColumnCount() - 1);
+		const tmp = thac0.queryFieldSigned(c.name, String(level + 1));
+		if (tmp < current) {
+			current = tmp;
+			better = true;
+		}
+	}
+	if (better) actor.ToHit.SetBase(current);
 }
 
-/** SetupLore (LUCommon.py:297–325) — lore.2da RATE × level. */
-export function setupLore(actor, gameData, tables, levelDiff = actor.getBase(IE.IE_LEVEL)) {
+/** SetupLore (LUCommon.py:297–325) — lore.2da RATE × gained levels, summed over the classes. */
+export function setupLore(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const lore = gameData.loadTable("lore", true);
 	if (!lore) return;
-	let className = classNameOf(actor, tables);
-	if (className === "SORCERER") className = "MAGE";
-	else if (className === "MONK") className = "CLERIC";
-	const rate = lore.queryFieldSigned(className, "RATE");
-	if (rate) actor.setBase(IE.IE_LORE, actor.getBase(IE.IE_LORE) + levelDiff * rate);
+	let total = actor.getBase(IE.IE_LORE);
+	for (const c of classes) {
+		let name = c.name;
+		if (name === "SORCERER") name = "MAGE";
+		else if (name === "MONK") name = "CLERIC";
+		total += c.diff * (lore.queryFieldSigned(name, "RATE") ?? 0);
+	}
+	actor.setBase(IE.IE_LORE, total);
 }
 
 /**
- * SetupHP (LUCommon.py:331–457) — hpclass → per-class HP table, summed over the
- * levels. BG2 defaults to maximum HP rolls (the "Maximum HP" option); the
- * difficulty>=3 branch rolls with the hpconbon MIN_ROLL floor. Single-class.
+ * SetupHP (LUCommon.py:331–457) — hpclass → per-class HP table; each class contributes its gained levels
+ * (`level - diff` .. `level`) divided by the number of classes (rounded half up, at least 1). BG2 defaults to
+ * maximum HP rolls; the difficulty>=3 branch rolls with the hpconbon MIN_ROLL floor. Returns the HP gained.
  */
 export function setupHP(
 	actor,
 	gameData,
 	tables,
-	{ difficulty = 0, maximumHP = true, fromLevel = 0 } = {},
+	{ difficulty = 0, maximumHP = true, classes = actorClasses(actor, tables) } = {},
 ) {
-	const className = classNameOf(actor, tables);
 	const hpclass = gameData.loadTable("hpclass", true);
-	const hpName = hpclass?.queryField(className, "TABLE");
-	const hpTable = hpName ? gameData.loadTable(hpName, true) : null;
-	if (!hpTable) return;
 	const conBonTable = gameData.loadTable("hpconbon", true);
 	const minRoll = conBonTable?.queryFieldSigned(String(actor.getStat(IE.IE_CON)), "MIN_ROLL") ?? 1;
-	const maxLevel = hpTable.getRowCount() - 1;
-	const hiLevel = Math.min(actor.getBase(IE.IE_LEVEL), maxLevel + 1);
+	const divisor = classes.length;
 	let currentHP = 0;
-	for (let level = Math.max(0, fromLevel); level < hiLevel; level++) {
-		const sides = hpTable.queryFieldSigned(level, 0);
-		const rolls = hpTable.queryFieldSigned(level, 1);
-		const bonus = hpTable.queryFieldSigned(level, 2);
-		let added;
-		if (rolls) {
-			if (difficulty >= 3 && !maximumHP && minRoll < sides) {
-				if (minRoll > 1) {
+	for (const c of classes) {
+		const hpName = hpclass?.queryField(c.name, "TABLE");
+		const hpTable = hpName ? gameData.loadTable(hpName, true) : null;
+		if (!hpTable) continue;
+		const maxLevel = hpTable.getRowCount() - 1;
+		const hi = Math.min(c.level, maxLevel + 1);
+		const low = Math.max(0, Math.min(c.level - c.diff, maxLevel));
+		for (let level = low; level < hi; level++) {
+			const sides = hpTable.queryFieldSigned(level, 0);
+			const rolls = hpTable.queryFieldSigned(level, 1);
+			const bonus = hpTable.queryFieldSigned(level, 2);
+			let added;
+			if (rolls) {
+				if (difficulty >= 3 && !maximumHP && minRoll < sides) {
 					let roll = rollDice(rolls, sides, bonus);
-					if (roll - bonus < minRoll) roll = minRoll + bonus;
-					added = Math.trunc(roll + 0.5);
+					if (minRoll > 1 && roll - bonus < minRoll) roll = minRoll + bonus;
+					added = Math.trunc(roll / divisor + 0.5);
 				} else {
-					added = Math.trunc(rollDice(rolls, sides, bonus) + 0.5);
+					added = Math.trunc((rolls * sides + bonus) / divisor + 0.5);
 				}
 			} else {
-				added = Math.trunc(rolls * sides + bonus + 0.5);
+				added = Math.trunc(bonus / divisor + 0.5);
 			}
-		} else {
-			added = Math.trunc(bonus + 0.5);
+			if (added === 0) added = 1; // ensure at least 1 hp per level
+			currentHP += added;
 		}
-		if (added === 0) added = 1; // ensure at least 1 hp per level
-		currentHP += added;
 	}
 	actor.setBase(IE.IE_MAXHITPOINTS, actor.getBase(IE.IE_MAXHITPOINTS) + currentHP);
 	actor.setBase(IE.IE_HITPOINTS, actor.getBase(IE.IE_HITPOINTS) + currentHP);
@@ -405,52 +445,58 @@ export function startingGold(actor, gameData, tables) {
 	return rollDice(rolls, sides, bonus) * multiplier;
 }
 
-/** ResolveClassAbilities (GUICommon.py:137–157) — clskills ABILITIES → ApplyClab. */
-export function resolveClassAbilities(actor, gameData, tables, diff = actor.getBase(IE.IE_LEVEL)) {
-	const className = classNameOf(actor, tables);
-	const abTable = gameData.loadTable("clskills", true)?.queryField(className, "ABILITIES");
-	if (!abTable || abTable === "*") return;
-	if (!gameData.loadTable(abTable, true)) return; // HasResource gate
-	actor.applyClab(abTable, actor.getBase(IE.IE_LEVEL), 0, diff);
+/**
+ * ResolveClassAbilities (GUICommon.py:137–157) — each class's clskills ABILITIES CLAB → ApplyClab for its gained
+ * levels (the remove pass covers the range, then every entry up to the level is applied).
+ */
+export function resolveClassAbilities(
+	actor,
+	gameData,
+	tables,
+	classes = actorClasses(actor, tables),
+) {
+	const clskills = gameData.loadTable("clskills", true);
+	for (const c of classes) {
+		const abTable = clskills?.queryField(c.name, "ABILITIES");
+		if (!abTable || abTable === "*") continue;
+		if (!gameData.loadTable(abTable, true)) continue; // HasResource gate
+		actor.applyClab(abTable, c.level, 0, c.diff);
+	}
 }
 
 /**
- * SetupSpellSlots (LevelUp.py:565–591) — the memorization slots a caster gets at
- * their level: wizard from clskills MAGESPELL (MXSPLWIZ, row=level, col=spell
- * level), priest from CLERICSPELL (MXSPLPRS). Only raises counts, never lowers.
+ * SetupSpellSlots (LevelUp.py:565–591) — the memorization slots each caster class gets at its level: wizard
+ * from clskills MAGESPELL (MXSPLWIZ, row=level, col=spell level), priest from CLERICSPELL/DRUIDSPELL
+ * (MXSPLPRS…). Only raises counts, never lowers.
  */
-export function setupSpellSlots(actor, gameData, tables) {
+export function setupSpellSlots(actor, gameData, tables, classes = actorClasses(actor, tables)) {
 	const book = actor.spellbook;
-	if (!book) return;
-	const className = classNameOf(actor, tables);
 	const clskills = gameData.loadTable("clskills", true);
-	if (!clskills) return;
-	const level = actor.getBase(IE.IE_LEVEL);
-	const mageTable = clskills.queryField(className, "MAGESPELL");
-	if (mageTable && mageTable !== "*") {
-		const tm = gameData.loadTable(mageTable, true);
-		if (tm) {
+	if (!book || !clskills) return;
+	for (const c of classes) {
+		const level = c.level;
+		const mageTable = clskills.queryField(c.name, "MAGESPELL");
+		if (mageTable && mageTable !== "*") {
+			const tm = gameData.loadTable(mageTable, true);
+			if (!tm) continue;
 			for (let i = 0; i < 9; i++) {
 				const num = tm.queryFieldSigned(level - 1, i);
-				if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, i, true)) {
+				if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, i, true))
 					book.setMemorizableSpellsCount(num, IE_SPELL_TYPE_WIZARD, i);
-				}
 			}
+			continue;
 		}
-		return;
-	}
-	const priestTable = clskills.queryField(className, "CLERICSPELL");
-	const druidTable = clskills.queryField(className, "DRUIDSPELL");
-	const tableRef = priestTable !== "*" ? priestTable : druidTable;
-	if (tableRef && tableRef !== "*") {
+		const priestTable = clskills.queryField(c.name, "CLERICSPELL");
+		const druidTable = clskills.queryField(c.name, "DRUIDSPELL");
+		const tableRef = priestTable !== "*" ? priestTable : druidTable;
+		if (!tableRef || tableRef === "*") continue;
 		const tm = gameData.loadTable(tableRef, true);
-		if (!tm) return;
+		if (!tm) continue;
 		for (let i = 0; i < 7; i++) {
 			const num = tm.queryFieldSigned(String(level), String(i + 1));
 			if (!num) continue;
-			if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, i, true)) {
+			if (num > book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, i, true))
 				book.setMemorizableSpellsCount(num, IE_SPELL_TYPE_PRIEST, i);
-			}
 		}
 	}
 }

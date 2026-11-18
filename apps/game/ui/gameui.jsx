@@ -462,12 +462,16 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 									lu.can
 										? `Advance to level ${lu.newLevel}`
 										: lu.reason === "unsupported-class"
-											? "Multiclass and dual-class level-up are not supported yet"
+											? "Dual-class level-up is not supported yet"
 											: "Not enough experience"
 								}
 								onClick={async () => {
 									const r = await eng.levelUp(pc);
-									setNote(r.ok ? `Level ${r.from} → ${r.to}  (+${r.hp} HP)` : "Can't level up.");
+									setNote(
+										r.ok
+											? `${r.classes.map((c) => `${c.name[0]}${c.name.slice(1).toLowerCase()} ${c.level} → ${c.newLevel}`).join(", ")}  (+${r.hp} HP)`
+											: "Can't level up.",
+									);
 								}}
 							>
 								Level up

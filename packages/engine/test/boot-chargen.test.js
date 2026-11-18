@@ -57,7 +57,7 @@ test("fighter L7 CON16: rule-derived THAC0/saves/HP/lore/APR/gold (real disc)", 
 		abilities: { con: 16 },
 		name: "FIGHTER",
 	});
-	assert.equal(pc.ToHit.base, 13, "thac0.2da FIGHTER level 7");
+	assert.equal(pc.ToHit.base, 14, "thac0.2da FIGHTER level 7 (column = level; 20 at level 1)");
 	assert.deepEqual(
 		[
 			IE.IE_SAVEVSDEATH,

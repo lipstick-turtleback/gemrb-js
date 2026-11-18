@@ -61,7 +61,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { canLevelUp, levelUpSingleClass } from "./core/LevelUp.js";
+import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
 import { mainLogger } from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
@@ -2424,9 +2424,12 @@ export async function bootEngine({
 		levelUp: async (pc) => {
 			const check = canLevelUp(pc, gameData, classTables);
 			if (!check.can) return { ok: false, reason: check.reason };
-			const clab = classTables.class2kits[pc.getStat(IE.IE_CLASS) - 1]?.clab;
-			if (clab) await prefetchClassAbilities(clab, check.newLevel);
-			const result = levelUpSingleClass(pc, gameData, classTables, {
+			for (const c of check.classes) {
+				if (c.newLevel === c.level) continue;
+				const entry = Object.values(classTables.class2kits).find((e) => e.className === c.name);
+				if (entry?.clab) await prefetchClassAbilities(entry.clab, c.newLevel);
+			}
+			const result = levelUpActor(pc, gameData, classTables, {
 				difficulty: game.difficulty,
 				maximumHP: true,
 			});

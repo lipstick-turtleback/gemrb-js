@@ -918,3 +918,14 @@ class-kits.test.js.
 Menu, roster and action bar share a `Panel` component (ui/gameui.jsx): grip drag clamped to the stage, vertical /
 horizontal / grid toggle, per-panel persistence, double-click reset. The menu now defaults to a vertical strip on
 the left edge. Also removed a duplicate `StoreSession.steal` method left by a failed scripted edit.
+
+## 2026-11-18 — Multiclass level-up; THAC0/saves off-by-one fixed
+
+`actorClasses` reads a class row's classes ("FIGHTER_MAGE" → IE_LEVEL/IE_LEVEL2 in name order); `setupSavingThrows`,
+`setupThaco`, `setupLore`, `setupHP`, `resolveClassAbilities`, `setupSpellSlots` now take that list (LUCommon._SetupLevels):
+best save/THAC0 across classes, class bonuses summed, lore summed over gained levels, HP rolled per gained level and divided by
+the class count (rounded half up, min 1). `levelUpActor` (replaces the single-class function) splits XP evenly, advances every
+class that reaches its threshold and applies only those classes' CLABs. Dual-class and TNO remain unsupported.
+**Bug fixed on the way:** chargen read THAC0 with column name `level+1` and saves with column `level` — LUCommon uses level-1
+offsets, so a level 1 fighter got THAC0 19 (not 20) and even levels got the next pair's save. Pinned in boot.test.js; the
+boot-chargen expectation (13 → 14 for a level 7 fighter) was the bug's own pin.
