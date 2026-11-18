@@ -38,6 +38,7 @@ import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
+import { memoSvc } from "../ServiceCache.js";
 import { IE_SPL } from "../Spell.js";
 import {
 	HS_DEPLETE,
@@ -2040,8 +2041,9 @@ export class Actor extends Movable {
 	 * CFGCache/game state the upstream Damage consults.
 	 */
 	svc() {
-		return {
-			...super.svc(),
+		const base = super.svc();
+		const out = memoSvc(this, "_svcActor", base, () => ({
+			...base,
 			third: false,
 			iwd2fx: false,
 			pstflags: false,
@@ -2082,7 +2084,19 @@ export class Actor extends Movable {
 			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
 			combatCounter: this.services.game?.combatCounter ?? 0,
 			...this.services,
-		};
+		}));
+		// Values the old per-call rebuild re-read every time (live game state / module config) are
+		// refreshed on the cached object — unless the injected services supply them (they win).
+		const sv = this.services;
+		if (!("stateInvisible" in sv))
+			out.stateInvisible = this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE;
+		if (!("difficultyDamageMod" in sv)) out.difficultyDamageMod = CFGCache.difficultyDamageMod;
+		if (!("difficultySaveMod" in sv)) out.difficultySaveMod = CFGCache.difficultySaveMod;
+		if (!("difficultyLuckMod" in sv)) out.difficultyLuckMod = CFGCache.difficultyLuckMod;
+		if (!("noExtraDifficultyDmg" in sv)) out.noExtraDifficultyDmg = !!CFGCache.noExtraDifficultyDmg;
+		if (!("gameTime" in sv)) out.gameTime = sv.game?.gameTime ?? 0;
+		if (!("combatCounter" in sv)) out.combatCounter = sv.game?.combatCounter ?? 0;
+		return out;
 	}
 
 	/** GetMageLevel — class-level accessor (full class system is a later slice). */

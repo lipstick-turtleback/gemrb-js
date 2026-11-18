@@ -1442,7 +1442,7 @@ async function boot(filesystem, label) {
 	// fog+tint+fade / labels. `?perf=gpu` also forces a GPU sync so the draw number includes raster time.
 	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
 	const ema = (k, v) => {
-		pt[k] += (v - pt[k]) * 0.1;
+		pt[k] += (Math.min(v, 50) - pt[k]) * 0.1; // clamp startup/GC stalls so one outlier doesn't linger
 	};
 	const drawWorld = () => {
 		const _t0 = performance.now();

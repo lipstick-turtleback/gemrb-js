@@ -43,6 +43,7 @@ import {
 } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
+import { memoSvc } from "../ServiceCache.js";
 import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
 
@@ -725,12 +726,13 @@ export class Movable extends Selectable {
 	}
 
 	svc() {
-		return {
-			...super.svc(),
+		const base = super.svc();
+		return memoSvc(this, "_svcMovable", base, () => ({
+			...base,
 			getGameTicks: () => this.getCurrentArea()?.game?.Ticks ?? this.services.game?.Ticks ?? 0,
 			rand: (min, max) => RAND(min, max),
 			...this.services,
-		};
+		}));
 	}
 
 	// AdvancePastReachedStep / BumpBack / FindBumpSpot / IsOutOfTheWayOf /

@@ -39,6 +39,7 @@ import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
+import { memoSvc } from "../ServiceCache.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
 import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
@@ -326,7 +327,7 @@ export class Scriptable {
 	}
 
 	svc() {
-		return {
+		return memoSvc(this, "_svcScriptable", null, () => ({
 			hasFeature: () => false,
 			getGameTime: () =>
 				this.services.game?.gameTime ?? this.services.scriptRuntime?.variables.game?.gameTime ?? 0,
@@ -353,7 +354,7 @@ export class Scriptable {
 			// HandleHardcodedSurge's '+' arm casts an extra spell first
 			applySpell: () => {},
 			...this.services,
-		};
+		}));
 	}
 
 	/** GetLocal (Scriptable.cpp:73–81). */

@@ -21,8 +21,6 @@
 import { EFFECT_FLAGS, MAX_EFFECTS } from "./EffectQueue.js";
 import { ieStrRef } from "./ie_types.js";
 
-const ciEqual = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
-
 /** EffectDesc (EffectQueue.h:118–142). */
 export function makeEffectDesc(name, fn, flags = 0, opcode = -1) {
 	return { name, fn, flags, opcode, strref: ieStrRef.INVALID };
@@ -47,6 +45,7 @@ export class OpcodeRegistry {
 	 */
 	registerOpcodes(descs) {
 		for (const d of descs) this.effectnames.push(d);
+		this._byName = null; // lookup cache is rebuilt lazily
 		this.effectnames.sort((a, b) => {
 			const an = String(a.name).toUpperCase();
 			const bn = String(b.name).toUpperCase();
@@ -57,10 +56,16 @@ export class OpcodeRegistry {
 	/** FindEffect (EffectQueue.cpp:50–64) — case-insensitive lookup. */
 	findEffect(name) {
 		if (name === "" || name == null || this.effectnames.length === 0) return null;
-		for (const d of this.effectnames) {
-			if (ciEqual(d.name, name)) return d;
+		// Was a linear scan with two toUpperCase() calls per entry on every lookup (22 % of an
+		// engine tick in the profile). Same answer — first entry in sorted order wins — via a map.
+		if (!this._byName) {
+			this._byName = new Map();
+			for (const d of this.effectnames) {
+				const key = String(d.name).toUpperCase();
+				if (!this._byName.has(key)) this._byName.set(key, d);
+			}
 		}
-		return null;
+		return this._byName.get(String(name).toUpperCase()) ?? null;
 	}
 
 	/**

@@ -1048,3 +1048,11 @@ the real listing), so this is a read cache, not an offline mode; no staleness ch
 - **AR0602 assassin (Ishad-Dud) survives Disintegrate** — traced, not fixed: the spell's projectile (PRO 217 `SMLLNPC`) is an enemies-only explosion
   (`AFlags 64`), and both CSJon and ISHADDUD are EA 128 (neutral) in the demo data, so `Projectile::CalculateTargetFlag`/`Actor::ValidTarget` (ported faithfully)
   exclude him. If the original kills him, an allegiance change happens that this build does not perform.
+
+## 2026-11-18 — Engine tick 4× cheaper (profile-driven)
+
+A V8 CPU profile of 600 AR0602 ticks (Node, warm) showed 3.5 ms/tick, ~60 % of it overhead: `Scriptable/Movable/Actor.svc()` rebuilt ~25 closures and three
+service spreads on every call, and `OpcodeRegistry.findEffect` did a linear scan with two `toUpperCase()` per entry per lookup. Fixes: `core/ServiceCache.memoSvc`
+(per-instance cache, rebuilt when the injected `services` object / any value in it / the layer below changes; live fields such as `gameTime`, difficulty mods and
+`stateInvisible` are refreshed on the cached object unless the services supply them) and a name→desc map in `findEffect` (same first-match-wins answer).
+Result 0.84 ms/tick; both suites green (2380 unit / 2498 with real data).
