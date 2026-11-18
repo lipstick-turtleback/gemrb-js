@@ -210,7 +210,6 @@ export class FogRenderer {
 
 	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — mechanical port, unverified. */
 	drawFogCellByDirection(p, direction, flags) {
-		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellByDirection");
 		if (this.videoCanRenderGeometry) {
 			this.drawFogCellVertices(p, direction, flags);
 			// accepts any adjacent-direction setup in one call
@@ -294,7 +293,6 @@ export class FogRenderer {
 
 	/** DrawFogSmoothing (FogRenderer.cpp:234–278) — mechanical port, unverified (host geometry). */
 	drawFogSmoothing(p, direction, flags, adjacentDir) {
-		console.warn("unverified, mechanically translated: FogRenderer.DrawFogSmoothing");
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
 		let fillBits = 0;
@@ -343,7 +341,6 @@ export class FogRenderer {
 
 	/** SetFogVerticesByOrigin (FogRenderer.cpp:402–428) — mechanical port, unverified. */
 	setFogVerticesByOrigin(p) {
-		console.warn("unverified, mechanically translated: FogRenderer.SetFogVerticesByOrigin");
 		this.fogVertices ??= new Array(24);
 		const v = this.fogVertices;
 		// triangle fan of 4: center
