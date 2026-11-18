@@ -455,8 +455,9 @@ function polymorphCopyCore(src, tar) {
 	tar.setName(src.getName(), 1);
 }
 
-/** InspectEdges (GSUtils.cpp:746–788) — unverified, mechanically translated: */
-function inspectEdges(vp, currentStep, offset) {
+/** InspectEdges (GSUtils.cpp:746–788) — verified: the four viewport edges with
+ * offset bounds. Pinned by offscreen-point.test.js. */
+export function inspectEdges(vp, currentStep, offset) {
 	switch (currentStep) {
 		case 0:
 			return offset < vp.w ? { x: vp.x + offset, y: vp.y } : null;
@@ -471,7 +472,8 @@ function inspectEdges(vp, currentStep, offset) {
 	}
 }
 
-/** FindOffScreenPoint (GSUtils.cpp:790–847) — unverified, mechanically translated: */
+/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified: 640x480 centered viewport,
+ * random edge walk, passable + walkable-to-goal, phase fallback to center. */
 function findOffScreenPoint(sender, flags, phase, runtime) {
 	const vp0 = runtime.gameControl?.getViewport?.() ?? { x: 0, y: 0, w: 640, h: 480 };
 	// aim for 640x480 so large viewports interfere less with scripting
