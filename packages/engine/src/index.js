@@ -764,6 +764,7 @@ export {
 	serializeAre,
 } from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
+export { loadBamFont } from "./plugins/BAMImporter/BAMFontManager.js";
 export { Bam, parseBam } from "./plugins/BAMImporter/BAMImporter.js";
 export {
 	BIF_ENTRY_INDEX_MASK,
