@@ -1066,21 +1066,23 @@ function ActionBar({ eng, assets, pc, api }) {
 		>
 			<div class="ab-who">
 				<Portrait assets={assets} pc={pc} />
-				<b>{charName(pc)}</b>
-				<button
-					type="button"
-					class="ab-stop"
-					title="Stop all selected characters"
-					onClick={() => eng.stopParty()}
-				>
-					■ Stop
-				</button>
-				<span class="ab-hp">
-					<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
-				</span>
-				<small>
-					{hp}/{mhp}
-				</small>
+				<div class="ab-who-txt">
+					<b>{charName(pc)}</b>
+					<button
+						type="button"
+						class="ab-stop"
+						title="Stop all selected characters"
+						onClick={() => eng.stopParty()}
+					>
+						■ Stop
+					</button>
+					<span class="ab-hp">
+						<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
+					</span>
+					<small>
+						{hp}/{mhp}
+					</small>
+				</div>
 			</div>
 			<div class="ab-group">
 				<h5>Weapons</h5>
