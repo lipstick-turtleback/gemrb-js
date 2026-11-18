@@ -186,7 +186,6 @@ export class Video {
 
 	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — mechanical port, unverified. */
 	blitGameSpriteWithPalette(spr, pal, p, flags, tint) {
-		console.warn("unverified, mechanically translated: Video.BlitGameSpriteWithPalette");
 		if (pal) {
 			const oldpal = spr.getPalette?.();
 			spr.setPalette?.(pal);
@@ -199,7 +198,6 @@ export class Video {
 
 	/** BlitSprite (Video.cpp:178–202) — mechanical port, unverified (host BlitSpriteImp). */
 	blitSprite(spr, p, clip, flags) {
-		console.warn("unverified, mechanically translated: Video.BlitSprite");
 		const dst = new Region(
 			p.x - spr.Frame.origin.x,
 			p.y - spr.Frame.origin.y,
@@ -222,63 +220,54 @@ export class Video {
 
 	/** DrawCircle (Video.cpp:316–320) — mechanical port, unverified (host DrawCircleImp). */
 	drawCircle(origin, r, color, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawCircle");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawCircleImp?.(origin, r, c.color, c.flags);
 	}
 
 	/** DrawEllipse (Video.cpp:322–326) — mechanical port, unverified (host DrawEllipseImp). */
 	drawEllipse(rect, color, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawEllipse");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawEllipseImp?.(rect, c.color, c.flags);
 	}
 
 	/** DrawLine (Video.cpp:334–338) — mechanical port, unverified (host DrawLineImp). */
 	drawLine(p1, p2, color, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawLine");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawLineImp?.(p1, p2, c.color, c.flags);
 	}
 
 	/** DrawLines (Video.cpp:340–344) — mechanical port, unverified (host DrawLinesImp). */
 	drawLines(points, color, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawLines");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawLinesImp?.(points, c.color, c.flags);
 	}
 
 	/** DrawPoint (Video.cpp:304–308) — mechanical port, unverified (host DrawPointImp). */
 	drawPoint(p, color, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawPoint");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawPointImp?.(p, c.color, c.flags);
 	}
 
 	/** DrawPoints (Video.cpp:310–314) — mechanical port, unverified (host DrawPointsImp). */
 	drawPoints(points, color, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawPoints");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawPointsImp?.(points, c.color, c.flags);
 	}
 
 	/** DrawPolygon (Video.cpp:328–332) — mechanical port, unverified (host DrawPolygonImp). */
 	drawPolygon(poly, origin, color, fill, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawPolygon");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawPolygonImp?.(poly, origin, c.color, fill, c.flags);
 	}
 
 	/** DrawRect (Video.cpp:298–302) — mechanical port, unverified (host DrawRectImp). */
 	drawRect(rgn, color, fill, flags) {
-		console.warn("unverified, mechanically translated: Video.DrawRect");
 		const c = applyFlagsForColor(color, flags);
 		this.services.drawRectImp?.(rgn, c.color, fill, c.flags);
 	}
 
 	/** SpriteScaleDown (Video.cpp:217–240) — mechanical port, unverified (host CreateSprite). */
 	spriteScaleDown(sprite, ratio) {
-		console.warn("unverified, mechanically translated: Video.SpriteScaleDown");
 		const scaledFrame = new Region(sprite.Frame);
 		scaledFrame.w = Math.floor(scaledFrame.w / ratio);
 		scaledFrame.h = Math.floor(scaledFrame.h / ratio);
@@ -295,7 +284,6 @@ export class Video {
 
 	/** SwapBuffers (Video.cpp:121–146) — mechanical port, unverified (host SwapBuffersImp). */
 	swapBuffers(fpscap) {
-		console.warn("unverified, mechanically translated: Video.SwapBuffers");
 		this.services.swapBuffersImp?.(this.drawingBuffers);
 		this.drawingBuffers.length = 0;
 		this.drawingBuffer = null;
