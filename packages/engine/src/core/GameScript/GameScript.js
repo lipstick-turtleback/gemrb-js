@@ -14,9 +14,12 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { RCCache } from "../Cache.js";
 import { bg2TimeStruct, ScriptableType } from "../Core.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { Journal } from "../Journal.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log, logData } from "../Logging/Logging.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
@@ -54,6 +57,33 @@ const QUIET_ACTIONS = new Set([
 	"setinterrupt",
 	"cutsceneid",
 ]);
+
+/** ScriptDebugLog (GameScript.h:342–348) — a DEBUG "GameScript" line gated by a DebugMode bit. */
+export function scriptDebugLog(bit, message, ...args) {
+	if (!inDebugMode(bit)) return;
+	Log(LogLevel.DEBUG, "GameScript", message, ...args);
+}
+
+/** Object selector → short text for logs (Object::dump role, GameScript.cpp:2357). */
+export function describeObject(object) {
+	if (!object) return "<NULL>";
+	if (object.objectName) return `"${object.objectName}"`;
+	const filters = object.objectFilters?.filter(Boolean) ?? [];
+	const fields = object.objectFields?.filter(Boolean) ?? [];
+	return `[${[...filters.map((f) => `filter ${f}`), ...fields.map((f) => `ids ${f}`)].join(" ")}]`;
+}
+
+/** JSON-friendly action payload for logs (PrintAction role, GameScript.cpp:1559). */
+function actionLogData(name, sender, action) {
+	return {
+		action: name,
+		sender: sender?.getScriptName?.() || null,
+		objects: action.objects?.map((o) => (o ? describeObject(o) : null)) ?? [],
+		int: [action.int0Parameter, action.int1Parameter, action.int2Parameter],
+		str: [action.string0Parameter, action.string1Parameter].filter(Boolean),
+		point: action.pointParameter ? [action.pointParameter.x, action.pointParameter.y] : null,
+	};
+}
 
 /** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
 export class ScriptRuntime {
@@ -341,20 +371,75 @@ export class ScriptRuntime {
 			}
 			sender.releaseCurrentAction();
 			if (target) {
-				if (!this.#sleepException(target, flags)) this.#handleActionOverride(target, action, flags);
+				if (this.#sleepException(target, flags)) {
+					scriptDebugLog(
+						DebugMode.ACTIONS,
+						"Sender {} tried to run ActionOverride on a sleeping {} with incompatible action {}",
+						sender.getScriptName?.(),
+						target.getScriptName?.(),
+						id,
+					);
+				} else {
+					scriptDebugLog(
+						DebugMode.ACTIONS,
+						"Sender {} ran ActionOverride on {}",
+						sender.getScriptName?.(),
+						target.getScriptName?.(),
+					);
+					this.#handleActionOverride(target, action, flags);
+				}
 			} else {
 				const filter = overrider.objectFilters[0];
 				if (!(filter >= 21 && filter < 27))
 					this.log(
 						"error",
-						`ActionOverride failed: target ${JSON.stringify(overrider.objectName || overrider.objectFilters)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
+						`ActionOverride failed: target ${describeObject(overrider)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
 					);
 			}
 			return;
 		}
 		if (this.#sleepException(sender, flags)) {
+			scriptDebugLog(
+				DebugMode.ACTIONS,
+				"Sleeping sender {} tried to run non-compatible action {}",
+				sender.getScriptName?.(),
+				id,
+			);
 			sender.releaseCurrentAction();
 			return;
+		}
+		// GameScript.cpp:2276–2281 — the ACTIONS trace. Deviations: logged once per
+		// action start (blocking actions re-dispatch every tick; same filter as the
+		// debug event above) and at MESSAGE, not WARNING: upstream picks WARNING only
+		// to survive its single global LogLevel; the per-category filter makes that
+		// unnecessary and warnings stay reserved for problems (specs/logging.md).
+		const firstDispatch =
+			(sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb);
+		if (firstDispatch && inDebugMode(DebugMode.ACTIONS)) {
+			logData(
+				LogLevel.MESSAGE,
+				"GameScript",
+				actionLogData(actionName, sender, action),
+				"{} Sender: {}",
+				actionName,
+				sender.getScriptName?.() || sender.Type,
+			);
+		}
+		// Port addition (owner request: no silent target failures): an action whose
+		// target object selects nothing is reported once per start. Player2–6 are
+		// exempt for the same reason as ActionOverride above (GameScript.cpp:2262).
+		const targetObject = action.objects?.[1];
+		if (firstDispatch && targetObject && this.matching?.getScriptableFromObject) {
+			const filter = targetObject.objectFilters?.[0];
+			if (
+				!(filter >= 21 && filter < 27) &&
+				!this.matching.getScriptableFromObject(sender, targetObject)
+			) {
+				this.log(
+					"warning",
+					`${actionName}: target ${describeObject(targetObject)} not found (sender ${sender.getScriptName?.() || sender.Type})`,
+				);
+			}
 		}
 		const execute = this.actions[id];
 		if (!execute) {

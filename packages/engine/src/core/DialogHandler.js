@@ -97,6 +97,7 @@ export class DialogHandler {
 			this.runtime.log(
 				"error",
 				`Cannot start dialog (${dialogRef}): ${speaker.getName()} with ${target.getName()}`,
+				"DialogHandler",
 			);
 			return false;
 		}
@@ -121,7 +122,7 @@ export class DialogHandler {
 			if (continuing && this.initialState < 0) this.initialState = stateIndex | 0;
 		}
 		if (this.initialState < 0) {
-			this.runtime.log("debug", "Could not find a proper state");
+			this.runtime.log("debug", "Could not find a proper state", "DialogHandler");
 			return false;
 		}
 		this.toggleViewsEnabled(false, "NOT_DLG");
@@ -249,7 +250,7 @@ export class DialogHandler {
 		target.leftDialog();
 		const next = this.#redirectTarget(target, ref);
 		if (!next) {
-			this.runtime.log("warning", "Can't redirect dialog");
+			this.runtime.log("warning", "Can't redirect dialog", "DialogHandler");
 			this.endDialog();
 			return -1;
 		}
@@ -292,7 +293,7 @@ export class DialogHandler {
 		}
 		this.emit({ type: "options", options: options.reverse() });
 		if (!count) {
-			this.runtime.log("warning", "There were no valid dialog options!");
+			this.runtime.log("warning", "There were no valid dialog options!", "DialogHandler");
 			this.gameControl.setDialogueFlags(DF_OPENENDWINDOW, BitOp.OR);
 		}
 	}
@@ -302,7 +303,11 @@ export class DialogHandler {
 		const speaker = this.getSpeaker();
 		let target = this.getTarget();
 		if (!this.hasMessageArea() || !speaker || !target) {
-			this.runtime.log("error", "Dialog aborted: missing message area or participant");
+			this.runtime.log(
+				"error",
+				"Dialog aborted: missing message area or participant",
+				"DialogHandler",
+			);
 			this.endDialog();
 			return false;
 		}
@@ -323,7 +328,7 @@ export class DialogHandler {
 		}
 		this.ds = this.dlg?.getState(index);
 		if (!this.ds) {
-			this.runtime.log("warning", "Can't find next dialog");
+			this.runtime.log("warning", "Can't find next dialog", "DialogHandler");
 			this.endDialog();
 			return false;
 		}

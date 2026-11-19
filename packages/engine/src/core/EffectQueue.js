@@ -27,9 +27,14 @@ import { Effect, FX_DURATION, FX_RESIST, FX_TARGET } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { GFFlags } from "./globals.js";
 import { DiffMode } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 import { DamageFlags } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
+
+/** Opcodes already reported as unported (once each, see applyEffect). */
+const unportedOpcodes = new Set();
 
 // STITypes (EffectQueue.h:155–183) — spell-prot IDS targeting rows.
 const STI = Object.freeze({
@@ -1047,8 +1052,32 @@ export class EffectQueue {
 		let res = FX_RESULT.ABORT;
 		if (fx.Opcode >= MAX_EFFECTS) return res;
 		const ed = s.getOpcodeDesc(fx.Opcode);
-		if (!ed) return res; // unknown opcode → ABORT
-		if (!target && !(ed.flags & EFFECT_FLAGS.NO_ACTOR)) return FX_RESULT.NOT_APPLIED;
+		if (!ed) {
+			// unknown opcode → ABORT (EffectQueue.cpp:1231–1234, silent upstream because
+			// GemRB registers every opcode). Port addition: in this port a missing
+			// descriptor means an unported opcode, so it is reported once per opcode.
+			if (!unportedOpcodes.has(fx.Opcode)) {
+				unportedOpcodes.add(fx.Opcode);
+				Log(
+					LogLevel.WARNING,
+					"EffectQueue",
+					"Opcode {} has no handler in this port (from {}) — effect skipped",
+					fx.Opcode,
+					fx.SourceRef || "?",
+				);
+			}
+			return res;
+		}
+		if (!target && !(ed.flags & EFFECT_FLAGS.NO_ACTOR)) {
+			// EffectQueue.cpp:1237
+			Log(
+				LogLevel.MESSAGE,
+				"EffectQueue",
+				"Targetless opcode without EFFECT_NO_ACTOR: {}, skipping!",
+				fx.Opcode,
+			);
+			return FX_RESULT.NOT_APPLIED;
+		}
 
 		if (target && fx.FirstApply) {
 			// Protection:String (EffectQueue.cpp:1242). Retain the injected lookup for hosts.

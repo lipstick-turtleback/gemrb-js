@@ -76,7 +76,7 @@ export {
 	withinPersonalRange,
 	withinRange,
 } from "./core/Core.js";
-export { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
+export { DebugMode, getDebugModes, inDebugMode, setDebugMode } from "./core/Debug.js";
 export { Dialog } from "./core/Dialog.js";
 export { DialogHandler } from "./core/DialogHandler.js";
 export { DialogMgr } from "./core/DialogMgr.js";
@@ -310,6 +310,7 @@ export {
 	flushLogs,
 	getMainLogLevel,
 	log,
+	logData,
 	logMsg,
 	setConsoleSink,
 	setConsoleWindowLogLevel,
@@ -317,11 +318,20 @@ export {
 	toggleLogging,
 } from "./core/Logging/Logging.js";
 export {
+	CATEGORY_DEBUG_MODES,
+	categoryOf,
 	createLogger,
+	LOG_CATEGORIES,
 	LOG_LEVEL,
+	LOG_OFF,
+	LogCategory,
 	logFormat,
+	logLevelName,
+	logTo,
 	mainLogger,
+	OWNER_CATEGORY,
 	parseLogLevel,
+	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
 export { LRUCache } from "./core/LRUCache.js";
 export { ADIRF, AreaMap } from "./core/Map.js";

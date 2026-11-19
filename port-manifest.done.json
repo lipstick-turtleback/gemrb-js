@@ -411,9 +411,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Debug.js",
 			"tests": [
-				"packages/engine/test/globals.test.js"
+				"packages/engine/test/globals.test.js",
+				"packages/engine/test/logging.test.js"
 			],
 			"round": 309,
+			"notes": "2026-11-19 logging: getDebugModes() port accessor for host tooling; the log category filter syncs ACTIONS/TRIGGERS/CUTSCENE/VARIABLES/PATHFINDER/PROJECTILES/GUI bits (specs/logging.md).",
 			"portPercent": 100
 		},
 		"core/Debug.h": {
@@ -1462,10 +1464,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Logging/Logger.js",
 			"tests": [
-				"packages/engine/test/batch8-logging.test.js"
+				"packages/engine/test/batch8-logging.test.js",
+				"packages/engine/test/logging.test.js"
 			],
 			"round": 384,
-			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed.",
+			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: LogMessage gains an optional data payload (port addition, specs/logging.md).",
 			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
@@ -1504,10 +1507,12 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Logging/Logging.js",
 			"tests": [
-				"packages/engine/test/batch8-logging.test.js"
+				"packages/engine/test/batch8-logging.test.js",
+				"packages/engine/test/logging.test.js",
+				"packages/engine/test/log-sites.test.js"
 			],
 			"round": 384,
-			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed.",
+			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected Phase 2: the convenience mainLogger facade (createLogger/mainLogger/LOG_LEVEL/parseLogLevel/logFormat) moved from @grb/core logging.js into engine/core/Logging/MainLogger.js (LogLevel threshold Logging.cpp:80, fmt-style Log Logging.h:31). Structural Logger/LogWriter stay in Logger.js/Logging.js. boot.js + core resource modules (transitional) re-pointed. 2026-11-19 logging: Log() is routed into the host-facing createLogger (MainLogger.js routeGemRBLog → a LogWriter, Logging.cpp:77); logData() port addition carries a structured payload on LogMessage. One LogEvent shape + fixed categories derived from the owner (specs/logging.md).",
 			"portPercent": 100
 		},
 		"core/Logging/Logging.h": {

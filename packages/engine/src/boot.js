@@ -33,6 +33,7 @@ import {
 	TimeStruct,
 	withinPersonalRange,
 } from "./core/Core.js";
+import { DebugMode, inDebugMode } from "./core/Debug.js";
 import {
 	DF_FREEZE_SCRIPTS,
 	DF_IN_DIALOG,
@@ -63,7 +64,13 @@ import {
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
 import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
-import { mainLogger } from "./core/Logging/MainLogger.js";
+import {
+	LOG_LEVEL,
+	logTo,
+	mainLogger,
+	parseLogLevel,
+	routeGemRBLog,
+} from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
@@ -190,6 +197,182 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	};
 }
 
+/** JSON-friendly reference to a scriptable for log payloads (never the live object). */
+export function logRef(scr) {
+	if (!scr) return null;
+	return {
+		name: scr.getScriptName?.() || scr.creResRef || scr.getName?.() || "unknown",
+		id: scr.getGlobalID?.(),
+		area: scr.getCurrentArea?.()?.getScriptName?.() ?? null,
+	};
+}
+const refName = (scr) => logRef(scr)?.name ?? "-";
+
+/**
+ * Project the structured onDebugEvent seam into the log (specs/logging.md):
+ * each event type → (level, owner, message, data). attack-roll and damage are
+ * not here — Actor.js logs them at the upstream Log(COMBAT, "Attack"/"Actor")
+ * sites (Actor.cpp:7502–7664, 4604).
+ */
+export function logDebugEvent(logger, event) {
+	const L = LOG_LEVEL;
+	switch (event?.type) {
+		case "door":
+			return logTo(
+				logger,
+				L.MESSAGE,
+				"Door",
+				`${refName(event.door)} ${event.open ? "opened" : "closed"}`,
+				{
+					door: logRef(event.door),
+					open: event.open,
+				},
+			);
+		case "door-lock":
+			return logTo(
+				logger,
+				L.MESSAGE,
+				"Door",
+				`${refName(event.door)} ${event.locked ? "locked" : "unlocked"}`,
+				{
+					door: logRef(event.door),
+					locked: event.locked,
+				},
+			);
+		case "region-click":
+		case "region-enter":
+			return logTo(
+				logger,
+				L.MESSAGE,
+				"InfoPoint",
+				`${event.type} ${refName(event.region)} by ${refName(event.actor)}`,
+				{
+					region: logRef(event.region),
+					actor: logRef(event.actor),
+				},
+			);
+		case "travel-unavailable":
+			return logTo(logger, L.MESSAGE, "Map", `destination ${event.area} not loaded yet — loading`, {
+				category: "travel",
+				area: event.area,
+				actor: logRef(event.actor),
+			});
+		case "script-travel-failed":
+			return logTo(logger, L.WARNING, "GSUtils", `scripted area transfer to ${event.area} failed`, {
+				category: "travel",
+				area: event.area,
+				actor: logRef(event.actor),
+			});
+		case "actor-area-changed":
+			return logTo(
+				logger,
+				L.MESSAGE,
+				"Map",
+				`${refName(event.actor)} moved ${event.source?.getScriptName?.() ?? "?"} → ${event.destination?.getScriptName?.() ?? "?"}`,
+				{
+					actor: logRef(event.actor),
+					from: event.source?.getScriptName?.() ?? null,
+					to: event.destination?.getScriptName?.() ?? null,
+				},
+			);
+		case "party-joined":
+			return logTo(
+				logger,
+				L.MESSAGE,
+				"Party",
+				`${refName(event.actor)} joined (slot ${event.slot})`,
+				{
+					actor: logRef(event.actor),
+					slot: event.slot,
+				},
+			);
+		case "party-left":
+			return logTo(logger, L.MESSAGE, "Party", `${refName(event.actor)} left`, {
+				actor: logRef(event.actor),
+			});
+		default:
+			return false;
+	}
+}
+
+/** Project DialogHandler's GUI events into the log (owner DialogHandler, category dialog). */
+export function logDialogEvent(logger, ev, handler) {
+	const L = LOG_LEVEL;
+	const dlg = handler?.dlg?.resRef ?? null;
+	switch (ev?.type) {
+		case "state":
+			return logTo(
+				logger,
+				L.MESSAGE,
+				"DialogHandler",
+				`${dlg ?? "dialog"} state ${ev.index} with ${refName(ev.target)}`,
+				{
+					dialog: dlg,
+					state: ev.index,
+					target: logRef(ev.target),
+				},
+			);
+		case "line":
+			return logTo(
+				logger,
+				L.DEBUG,
+				"DialogHandler",
+				`${ev.reply ? "reply" : "line"} #${ev.strRef} by ${refName(ev.entity)}`,
+				{
+					dialog: dlg,
+					strRef: ev.strRef,
+					reply: ev.reply,
+					entity: logRef(ev.entity),
+				},
+			);
+		case "options":
+			return logTo(logger, L.DEBUG, "DialogHandler", `${ev.options?.length ?? 0} options`, {
+				dialog: dlg,
+				options: ev.options?.map(({ index, strRef }) => ({ index, strRef })),
+			});
+		case "ended":
+			return logTo(logger, L.MESSAGE, "DialogHandler", `${dlg ?? "dialog"} ended`, { dialog: dlg });
+		default:
+			return false;
+	}
+}
+
+/**
+ * Log every StoreSession transaction (the port's GUISTORE.py role): Store owner
+ * for trade, Steal owner for StealPressed. Failures (`ok:false`) are warnings
+ * with their reason, so nothing a store refuses passes silently.
+ */
+export function logStoreSession(logger, ref, session) {
+	for (const op of ["buy", "sell", "steal", "identify", "rentRoom", "buyDrink", "buyCure"]) {
+		const fn = session[op];
+		if (typeof fn !== "function") continue;
+		session[op] = (...args) => {
+			const res = fn.apply(session, args);
+			const owner = op === "steal" ? "Steal" : "Store";
+			const who = args[0] && typeof args[0] === "object" ? refName(args[0]) : null;
+			const level = res?.ok
+				? LOG_LEVEL.MESSAGE
+				: res?.reason === "caught"
+					? LOG_LEVEL.MESSAGE
+					: LOG_LEVEL.WARNING;
+			logTo(
+				logger,
+				level,
+				owner,
+				`${ref} ${op}(${args.filter((a) => typeof a !== "object").join(", ")})${who ? ` by ${who}` : ""}: ${res?.ok ? "ok" : `failed (${res?.reason})`}`,
+				{
+					store: ref,
+					op,
+					args: args.map((a) => (a && typeof a === "object" ? logRef(a) : a)),
+					result: res,
+				},
+			);
+			return res;
+		};
+	}
+	return session;
+}
+
 /**
  * Parsed-resource cache over the synchronous ResourceManager facade. GemRB reads every
  * resource on first use (GameData::GetResourceStream → ResourceManager::GetResourceStream,
@@ -219,10 +402,26 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 	function memo(map, key, what, load) {
 		if (map.has(key)) return map.get(key);
 		let entry = null;
+		let threw = false;
 		try {
 			entry = load() ?? null;
 		} catch (err) {
+			threw = true;
 			logger.warning("Boot", "{} {} could not be loaded: {}", what, key, err?.message ?? err);
+		}
+		// A resource the engine asked for and did not get is never silent
+		// (ResourceManager.cpp:161 "Couldn't find '{}.{}'." when not silent). Tables
+		// and IDS are often optional probes (GameData::LoadTable(silent)), so they
+		// report at MESSAGE; content (BAM/VVC/ITM/SPL/CRE/DLG/BCS/…) at WARNING.
+		// memo caches, so each key reports once.
+		if (entry === null && !threw) {
+			const optional = what === "table" || what === "IDS";
+			logTo(
+				logger,
+				optional ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+				"ResourceManager",
+				`Couldn't find ${what} '${String(key).replace(/^[a-z0-9]+:/, "")}'.`,
+			);
 		}
 		map.set(key, entry);
 		return entry;
@@ -240,8 +439,8 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 
 	function loadParsed(ref, ext, parser) {
 		const key = upper(ref);
+		if (isNone(key)) return null;
 		return memo(parsed, `${ext}:${key}`, ext, () => {
-			if (isNone(key)) return null;
 			const bytes = scheduler.getBytesSync(key, extToType(ext));
 			return bytes ? parser(bytes, key) : null;
 		});
@@ -294,7 +493,16 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 				try {
 					const d = bam.decodeFrame(i, bam.palette);
 					frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, null, d.w * 4));
-				} catch {
+				} catch (err) {
+					logger.once?.(
+						`bam-frame:${key}:${i}`,
+						LOG_LEVEL.WARNING,
+						"BAMImporter",
+						"{} frame {} not decodable: {}",
+						key,
+						i,
+						err?.message ?? err,
+					);
 					frames.push(null);
 				}
 			}
@@ -586,6 +794,9 @@ export async function bootEngine({
 	logger = mainLogger,
 	getMilliseconds = () => Date.now(),
 }) {
+	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
+	// reaches the same filtered console as the injected logger.
+	routeGemRBLog(logger);
 	const { scheduler, key, gameType } = await createGameSources(filesystem, config, {
 		compression,
 		logger,
@@ -636,7 +847,10 @@ export async function bootEngine({
 	// --- feedback seams (DisplayMessage) — the host subscribes via eng.onDisplayString ---
 	const feedback = { onString: null };
 	const diagnostics = { onEvent: null };
-	const emitDebugEvent = (event) => diagnostics.onEvent?.(event);
+	const emitDebugEvent = (event) => {
+		logDebugEvent(logger, event);
+		diagnostics.onEvent?.(event);
+	};
 	const emitString = (text, actor, presentation) => {
 		if (text) feedback.onString?.(text, actor, presentation);
 	};
@@ -798,8 +1012,14 @@ export async function bootEngine({
 				const byteRate = rate * channels * (bits / 8);
 				return byteRate ? Math.round((dataSize / byteRate) * 1000) : 0;
 			}
-		} catch {
-			/* undeterminable */
+		} catch (err) {
+			// undeterminable: the line plays without a voice-length wait
+			logTo(
+				logger,
+				LOG_LEVEL.WARNING,
+				"Sound",
+				`sound length undeterminable: ${err?.message ?? err}`,
+			);
 		}
 		return 0;
 	};
@@ -949,7 +1169,8 @@ export async function bootEngine({
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
 	const actorServices = {
 		onDebugEvent: emitDebugEvent,
-		log: (level, message) => logger[level]?.("Actor", message),
+		log: (level, message) =>
+			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
 		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
 		gameData: null,
@@ -1316,6 +1537,16 @@ export async function bootEngine({
 		// Interface::SetCutSceneMode (Interface.cpp:2435–2449): the runner is only
 		// cleared on exit (the GUI-visibility/CloseTopWindow half is host-owned).
 		setCutSceneMode: (mode) => {
+			if (inDebugMode(DebugMode.CUTSCENE))
+				logTo(
+					logger,
+					LOG_LEVEL.MESSAGE,
+					"Cutscene",
+					mode ? "cutscene mode on" : "cutscene mode off",
+					{
+						runner: cutSceneRunner?.getScriptName?.() ?? null,
+					},
+				);
 			coreGameControl.setCutSceneMode(Boolean(mode)); // GameControl.cpp:2695–2707
 			if (!mode) cutSceneRunner = null;
 		},
@@ -1506,7 +1737,10 @@ export async function bootEngine({
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			game,
 			hasFeature: hf,
-			log: (level, msg) => logger[level]?.("Script", msg),
+			// runtime.log(level, msg, owner?) — GameScript is the upstream owner
+			// (GameScript.cpp `Log(WARNING, "GameScript", …)`); DialogHandler passes its own.
+			log: (level, msg, owner = "GameScript") =>
+				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg),
 			runtimeOptions: {
 				getMilliseconds,
 				timeStruct,
@@ -1580,6 +1814,7 @@ export async function bootEngine({
 		let currentStore = null;
 		script.runtime.getCurrentStore = () => currentStore;
 		script.runtime.setCurrentStore = (ref, owner) => {
+			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `StartStore ${ref}`, { store: ref, owner });
 			currentStore = { Name: ref, owner, getOwnerID: () => owner };
 			return currentStore;
 		};
@@ -1666,7 +1901,10 @@ export async function bootEngine({
 			},
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			dictionary: dialogDictionary,
-			emit: (ev) => dialogEvents.onEvent?.(ev),
+			emit: (ev) => {
+				logDialogEvent(logger, ev, dialogHandler);
+				dialogEvents.onEvent?.(ev);
+			},
 			setCircleSize: (actor) => actor?.setCircleSize?.(),
 			toggleViewsEnabled: () => {}, // host view seam (no-op interim)
 			setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
@@ -1860,6 +2098,11 @@ export async function bootEngine({
 		const paused = Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
 		if (paused === Boolean(on)) return false;
 		gameControl.setDialogueFlags(DF_FREEZE_SCRIPTS, on ? BitOp.OR : BitOp.NAND);
+		logTo(logger, LOG_LEVEL.MESSAGE, "Pause", on ? "game paused" : "game unpaused", {
+			paused: Boolean(on),
+			quiet,
+			forced,
+		});
 		if (!quiet) {
 			const idx = on ? HCStrings.Paused : HCStrings.Unpaused;
 			prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
@@ -1878,6 +2121,17 @@ export async function bootEngine({
 			return false;
 		if (advance) game.updateScripts();
 		updateDialogBehaviour();
+		// Port addition (specs/logging.md): the per-tick trace for the loop category.
+		// Guarded so a muted loop category costs one comparison per tick.
+		if (logger.isEnabled?.(LOG_LEVEL.DEBUG, "loop"))
+			logger.event(
+				LOG_LEVEL.DEBUG,
+				"Loop",
+				{ gameTime: game.gameTime, advanced: advance },
+				"tick {}{}",
+				game.gameTime,
+				advance ? "" : " (frozen)",
+			);
 		return advance;
 	}
 
@@ -2147,51 +2401,60 @@ export async function bootEngine({
 				rec.saleItems.map((i) => cache.prefetchItem(i.resref.toUpperCase()).catch(() => null)),
 			);
 			const store = storeFromRecord(rec, ref);
+			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `store session ${ref}`, {
+				store: ref,
+				type: store.Type,
+				items: store.items.length,
+			});
 			const jewel = ["GEM", "RING", "AMULET"].map((n) =>
 				gameData.loadTable("itemtype", true)?.getRowIndex(n),
 			);
-			return new StoreSession(store, {
-				game,
-				services: {
-					getItem: (r) => gameData.getItem(r.toUpperCase(), true),
-					makeItem: (si, pc) => {
-						const item = new CREItem(si);
-						pc.inventory.sanitizeItem?.(item);
-						return item;
+			return logStoreSession(
+				logger,
+				ref,
+				new StoreSession(store, {
+					game,
+					services: {
+						getItem: (r) => gameData.getItem(r.toUpperCase(), true),
+						makeItem: (si, pc) => {
+							const item = new CREItem(si);
+							pc.inventory.sanitizeItem?.(item);
+							return item;
+						},
+						chrBonus: () =>
+							gameData.getCharismaBonus(
+								Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR))) - 1,
+								0,
+							),
+						repMod: () => {
+							const rep = gameData.loadTable("repmodst", true);
+							if (!rep) return null;
+							const col = Math.max(
+								0,
+								Math.min(Math.floor(game.reputation / 10) - 1, rep.getColumnCount() - 1),
+							);
+							return rep.queryFieldSigned(0, col);
+						},
+						isJewelry: (it) => jewel.includes(it.ItemType),
+						roll,
+						pickpocket: (pc) => pc.getStat(IE.IE_PICKPOCKET),
+						// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
+						// trigger and (bg2) an attack on the thief
+						stealFailed: (pc) => {
+							const repmod = gameData.getReputationMod(2);
+							if (repmod) game.setReputation(game.reputation + repmod);
+							const ownerId = script?.runtime.getCurrentStore?.()?.owner;
+							const owner = ownerId && (game.getActorByGlobalID?.(ownerId) ?? null);
+							if (!owner) return;
+							if (hf(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(pc);
+							owner.addTrigger(new TriggerEntry(TRIGGER.stealfailed, pc.getGlobalID()));
+						},
+						hasFeature: hf,
+						applySpell: (r, target, owner, level) =>
+							actorServices.applySpell?.(r, target, owner, level),
 					},
-					chrBonus: () =>
-						gameData.getCharismaBonus(
-							Math.max(...game.pcs.map((p) => p.getStat(IE.IE_CHR))) - 1,
-							0,
-						),
-					repMod: () => {
-						const rep = gameData.loadTable("repmodst", true);
-						if (!rep) return null;
-						const col = Math.max(
-							0,
-							Math.min(Math.floor(game.reputation / 10) - 1, rep.getColumnCount() - 1),
-						);
-						return rep.queryFieldSigned(0, col);
-					},
-					isJewelry: (it) => jewel.includes(it.ItemType),
-					roll,
-					pickpocket: (pc) => pc.getStat(IE.IE_PICKPOCKET),
-					// GemRB.StealFailed (GUIScript.cpp:11996–12031): reputation hit, the owner's StealFailed
-					// trigger and (bg2) an attack on the thief
-					stealFailed: (pc) => {
-						const repmod = gameData.getReputationMod(2);
-						if (repmod) game.setReputation(game.reputation + repmod);
-						const ownerId = script?.runtime.getCurrentStore?.()?.owner;
-						const owner = ownerId && (game.getActorByGlobalID?.(ownerId) ?? null);
-						if (!owner) return;
-						if (hf(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(pc);
-						owner.addTrigger(new TriggerEntry(TRIGGER.stealfailed, pc.getGlobalID()));
-					},
-					hasFeature: hf,
-					applySpell: (r, target, owner, level) =>
-						actorServices.applySpell?.(r, target, owner, level),
-				},
-			});
+				}),
+			);
 		},
 		/**
 		 * Memorize a known spell into a free slot of its level (Spellbook::MemorizeSpell). The copy is

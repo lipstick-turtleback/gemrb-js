@@ -7,11 +7,24 @@ import {
 	ControlType,
 	createWindowFromChu,
 	extToType,
+	LOG_LEVEL,
 	loadBamFont,
+	mainLogger,
 	parseBam,
 	parseChu,
 	parseMos,
 } from "@grb/engine";
+
+/** Never skip missing GUI art silently: one warning per resource (specs/logging.md). */
+const warnArt = (owner, what, err) =>
+	mainLogger.once(
+		`${owner}:${what}`,
+		LOG_LEVEL.WARNING,
+		owner,
+		"{}{}",
+		what,
+		err ? `: ${err?.message ?? err}` : "",
+	);
 
 async function bitmapFromRgba(rgba, w, h) {
 	const clamped = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length);
@@ -35,7 +48,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 		if (b) {
 			const bam = await parseBam({ name: ref, bytes: b }, { compression });
 			fonts.set(ref, loadBamFont(bam, ref));
-		}
+		} else warnArt("Font", `font BAM ${ref} missing (${chuName} window ${winIndex})`);
 	}
 	const win = createWindowFromChu(chu, winIndex, {
 		getString: (r) => eng.getString(r),
@@ -55,10 +68,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 				const mos = await parseMos({ name: w.backgroundMos, bytes: mb }, { compression });
 				const d = mos.decode();
 				ctx.drawImage(await bitmapFromRgba(d.rgba, d.width, d.height), 0, 0);
-			} catch {
-				/* V2/PVRZ backgrounds not decoded yet */
+			} catch (err) {
+				// V2/PVRZ backgrounds not decoded yet
+				warnArt("Window", `background MOS ${w.backgroundMos} not decodable`, err);
 			}
-		}
+		} else warnArt("Window", `background MOS ${w.backgroundMos} missing`);
 	}
 
 	const glyphCache = new Map();
@@ -90,10 +104,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 					const cyc = bam.cycles[ctrl.images.cycle] ?? bam.cycles[0];
 					const d = bam.decodeFrame(cyc.firstFrame + (ctrl.images.unpressed ?? 0), null);
 					ctx.drawImage(await bitmapFromRgba(d.rgba, d.w, d.h), fx + d.x, fy + d.y);
-				} catch {
-					/* missing button image */
+				} catch (err) {
+					warnArt("Control", `button BAM ${ctrl.images.bam} not decodable`, err);
 				}
-			}
+			} else warnArt("Control", `button BAM ${ctrl.images.bam} missing`);
 		}
 	}
 	return canvas;

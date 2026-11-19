@@ -147,6 +147,17 @@ worker factory can select zero-worker `"immediate"` (default) or
 `UiService` — windows/text/widgets (the DOM overlay today). A headless or SDL host
 can supply a no-op or native implementation. The sim never requires it.
 
+### logging (engine-owned events, host-owned filter)
+
+Logging is not a platform service. The engine produces every line as one
+**LogEvent** `{time, level, levelName, category, owner, message, data?, text}`
+through GemRB's `Log(LEVEL, "Owner", fmt)` (`core/Logging/Logging.js`, routed into
+`createLogger`). The host only decides where lines go: the injected `sink`, the
+console in the browser. It also sets which categories and levels pass:
+`window.__grbLog` and Debug tools › Log filter in `apps/game`, saved in
+localStorage. The fixed categories, owner mapping, DebugMode sync and every log
+site are in [`specs/logging.md`](./specs/logging.md).
+
 ## Rules
 
 1. **No platform imports in core/sim.** Enforced by review + the zero-dep rule.

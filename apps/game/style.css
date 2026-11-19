@@ -1515,3 +1515,17 @@ fieldset {
 #gameui .slot img {
 	image-rendering: pixelated;
 }
+
+/* Debug tools › Log filter (log-console.js): one compact select per category. */
+.debug-controls.log-filter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	max-width: min(560px, calc(100vw - 32px));
+}
+.log-filter .log-row {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+	font-size: 12px;
+}

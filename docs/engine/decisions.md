@@ -1553,6 +1553,7 @@ own Dimension Door). Ported the GFFlags half of `Interface::LoadGemRBINI`: the `
 (`scripts/vendor-unhardcoded.mjs` allowlist); as flags they differ only in HasEEEffects and NameEveryoneOnTab.
 
 Deviations (thin seams):
+
 - **GameType.** GemRB takes it from GemRB.cfg and only autodetects classic games ("auto" →
   `GUIScripts/<game>/Autodetect.py`; there is no bg2ee hint). Our hosts have no cfg, so
   `createGameSources` uses `config.gameType`, else `bg2ee` when `engine.lua` exists at the game root (the
@@ -1578,3 +1579,46 @@ engine untouched): `platform-web/block-cache.js`, one page-wide LRU of 1 MiB blo
 (File identity for picked/OPFS files, URL for HTTP), used by `BlobRandomAccessFile` and `HttpSyncFile`
 (replacing its per-open 256 KiB blocks). Measured EE boot to AR0602 over /game: 5804 engine reads → 84 fetches,
 76 MB resident. Parsed sprites/tables are still not persisted (owner: original files only).
+
+## 2026-11-19 — standardized, filterable logging (one LogEvent stream, fixed categories)
+
+Owner request: dev-console logging that is predictable and filterable live, covering every kind of
+game event, with no silent failures (missing sprite, sound, animation, effect, spell or target always
+warns). Before this change, lines came from five shapes: `MainLogger` `[Owner]` lines, the host's
+`[script]`/`[world]`/`[render]` `console.info` JSON, `onDebugEvent`, GemRB `Log()` (which went
+**nowhere**: `toggleLogging` was never called, so `Scriptable`'s "Spell not found, aborting cast!" was
+dropped), and ad hoc `runtime.log`/`services.log` adapters (game-sources downgraded MESSAGE to debug).
+
+Mirrored GemRB first (rule 11). Its filter is LogLevel per writer plus DebugMode bits for verbose
+traces (`Debug.h:14`, `InDebugMode(ACTIONS)` at `GameScript.cpp:2276`, `ScriptDebugLog`
+`GameScript.h:342`). Both are kept, and engine call sites keep `Log(LEVEL, "Owner", fmt)`.
+
+- **Bridge.** `routeGemRBLog(logger)` installs one `LogWriter` (`Logging.cpp:77`), so the global
+  `Log()` reaches `createLogger`. `bootEngine` routes to its injected logger.
+- **Shape.** `{time, level, levelName, category, owner, message, data?, text}`. `logData()` and
+  `LogMessage.data` carry a JSON-friendly payload (port addition).
+- **Categories (port addition; GemRB has none).** A fixed set of 15, derived from the GemRB owner
+  through `OWNER_CATEGORY`, so engine sites need no new argument. A filter change syncs each
+  category's DebugMode bits: shown at MESSAGE or chattier turns them on.
+- **Upstream lines ported at their sites.** PerformAttack's COMBAT lines and "Attack" buffer
+  (`Actor.cpp:7382–7664`), DisplayCombatFeedback (`:4604/4658/4671`), the ACTIONS trace and the
+  ActionOverride/sleep `ScriptDebugLog`s (`GameScript.cpp:2254–2281`), the invalid-variable warning
+  (`GSUtils.cpp:1792`), and the targetless opcode (`EffectQueue.cpp:1237`).
+- **Contest: ACTIONS trace level.** Upstream uses WARNING so the trace survives its single global
+  level. The port uses MESSAGE, once per action start, so warnings stay reserved for problems; the
+  per-category filter makes WARNING unnecessary.
+- **Port-added observation points** (marked at each site, behavior unchanged): missing action
+  target, opcode without a handler (once per opcode), death, cast start, SetVariable trace,
+  PickPockets outcomes, StoreSession transactions (refusals warn with the reason), dialog events,
+  pause, cutscene mode, door/region/party/area events (`logDebugEvent`), and the loop tick (DEBUG,
+  guarded). A resource the boot cache asked for and did not get is reported once: WARNING for
+  content, MESSAGE for tables and IDS, which are optional probes like `LoadTable(silent)`. Host
+  sprite, GUI, fog and projectile art that is missing or undecodable now warns once instead of
+  falling back silently.
+- **Host.** `apps/game/log-console.js` provides `window.__grbLog` (list, level, enable, disable,
+  set, only, all, reset, recent, debugMode), saved in localStorage, plus Debug tools › Log filter.
+  The host's own `console.*` lines were removed; it only filters and projects.
+
+Spec: [`specs/logging.md`](./specs/logging.md). Pinned by `logging.test.js`, `log-sites.test.js`,
+and `apps/game/log-console.test.js`.
+Totals: unit 2592/2459/0 (GRB_TEST_DATA=1: 2592/2580/0).

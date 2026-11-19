@@ -37,7 +37,7 @@ import {
 import { GFFlags, setBits, strtosigned } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { log } from "../Logging/Logging.js";
+import { log, logData } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
@@ -1618,6 +1618,22 @@ export class Scriptable {
 		// upstream Point assignment copies by value — sharing the reference would
 		// let ResetCastingState's invalidate() corrupt the caller's live Point.
 		this.objects.LastTargetPos = new Point(target.x, target.y);
+		// Port addition (specs/logging.md): the cast start, for the spell category.
+		logData(
+			LogLevel.MESSAGE,
+			"Spell",
+			{
+				caster: this.getScriptName(),
+				spell: this.SpellResRef,
+				point: [target.x, target.y],
+				instant,
+			},
+			"{} casts {} at [{}.{}]",
+			this.getScriptName(),
+			this.SpellResRef,
+			target.x,
+			target.y,
+		);
 		if (this.checkWildSurge()) return -1;
 		const duration = this.spellCast(instant, null, level);
 		if (!instant && duration) {
@@ -1652,6 +1668,21 @@ export class Scriptable {
 			return -1;
 		}
 		this.objects.LastTargetPos = new Point(target.Pos.x, target.Pos.y); // value copy
+		// Port addition (specs/logging.md): the cast start, for the spell category.
+		logData(
+			LogLevel.MESSAGE,
+			"Spell",
+			{
+				caster: this.getScriptName(),
+				spell: this.SpellResRef,
+				target: target.getScriptName?.() ?? null,
+				instant,
+			},
+			"{} casts {} at {}",
+			this.getScriptName(),
+			this.SpellResRef,
+			target.getScriptName?.() ?? target.Type,
+		);
 		if (
 			target.Type === ScriptableType.ST_ACTOR ||
 			target.Type === ScriptableType.ST_CONTAINER ||

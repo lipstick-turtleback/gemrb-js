@@ -1,0 +1,187 @@
+// Engine log sites (docs/engine/specs/logging.md): the GemRB-owner Log() lines
+// and port additions route into the LogEvent stream with the documented
+// category, level and payload — GameScript ACTIONS trace (GameScript.cpp:2276),
+// missing action targets, unported opcodes (EffectQueue.cpp:1231), the
+// boot-side event/store/dialog projections.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+
+import { logDebugEvent, logDialogEvent, logStoreSession } from "../src/boot.js";
+import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
+import { Effect, FX_DURATION } from "../src/core/Effect.js";
+import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
+import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
+import { AF_BLOCKING } from "../src/core/GameScript/ScriptFlags.js";
+import { ScriptVariables } from "../src/core/GameScript/ScriptVariables.js";
+import { BitOp } from "../src/core/globals.js";
+import { createLogger, routeGemRBLog } from "../src/core/Logging/MainLogger.js";
+import { Point } from "../src/core/Region.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+
+let lines;
+let logger;
+let savedModes;
+beforeEach(() => {
+	lines = [];
+	logger = createLogger({ level: "debug", now: () => 0, sink: (e) => lines.push(e) });
+	routeGemRBLog(logger);
+	savedModes = getDebugModes();
+});
+afterEach(() => {
+	setDebugMode(savedModes, BitOp.SET);
+	routeGemRBLog(createLogger({ level: "fatal", sink: () => {} }));
+});
+
+const named = (name) => ({ getScriptName: () => name, getGlobalID: () => 7 });
+const makeAction = (actionID, objects = [null, null, null]) => ({
+	actionID,
+	flags: 0,
+	objects,
+	pointParameter: new Point(4, 5),
+	int0Parameter: 12,
+});
+const sender = () => {
+	const a = new Actor({});
+	a.activate();
+	a.scriptName = "THIEF";
+	return a;
+};
+
+test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the DebugMode bit", () => {
+	const runtime = new ScriptRuntime({
+		actions: { 1: () => {} },
+		actionFlags: { 1: AF_BLOCKING },
+		getActionName: () => "MoveToPoint(P:Point*)",
+	});
+	const s = sender();
+	const move = makeAction(1);
+	setDebugMode(DebugMode.NONE, BitOp.SET);
+	runtime.executeAction(s, move);
+	assert.equal(lines.length, 0, "no trace without DebugMode.ACTIONS");
+
+	setDebugMode(DebugMode.ACTIONS, BitOp.SET);
+	s.CurrentAction = move;
+	s.CurrentActionTicks = 0;
+	runtime.executeAction(s, move);
+	s.CurrentActionTicks = 3;
+	runtime.executeAction(s, move); // blocking re-dispatch: not traced again
+	assert.equal(lines.length, 1);
+	const [e] = lines;
+	assert.equal(e.levelName, "message");
+	assert.equal(e.owner, "GameScript");
+	assert.equal(e.category, "script");
+	assert.equal(e.data.action, "MoveToPoint(P:Point*)");
+	assert.deepEqual(e.data.point, [4, 5]);
+	assert.equal(e.data.int[0], 12);
+});
+
+test("an action whose target object selects nothing is a warning (Player2–6 exempt)", () => {
+	const logs = [];
+	const runtime = new ScriptRuntime({
+		actions: { 1: () => {} },
+		getActionName: () => "Attack(O:Target*)",
+		matching: { getScriptableFromObject: () => null },
+		log: (level, msg) => logs.push([level, msg]),
+	});
+	const ghost = { objectName: "GHOST", objectFilters: [0], objectFields: [] };
+	runtime.executeAction(sender(), makeAction(1, [null, ghost, null]));
+	const player3 = { objectName: "", objectFilters: [23], objectFields: [] };
+	runtime.executeAction(sender(), makeAction(1, [null, player3, null]));
+	assert.deepEqual(logs, [
+		["warning", 'Attack(O:Target*): target "GHOST" not found (sender THIEF)'],
+	]);
+});
+
+test("an opcode with no handler warns once per opcode (EffectQueue.cpp:1231 port gap)", () => {
+	const q = new EffectQueue({ getOpcodeDesc: () => null });
+	const fx = () =>
+		Object.assign(new Effect(), {
+			Opcode: 377,
+			SourceRef: "SPWI999",
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		});
+	assert.equal(q.applyEffect({ Pos: new Point(0, 0) }, fx(), 0, 0), FX_RESULT.ABORT);
+	q.applyEffect({ Pos: new Point(0, 0) }, fx(), 0, 0);
+	const warns = lines.filter((e) => e.owner === "EffectQueue");
+	assert.equal(warns.length, 1);
+	assert.equal(warns[0].levelName, "warning");
+	assert.equal(warns[0].category, "spell");
+	assert.match(warns[0].message, /Opcode 377 has no handler.*SPWI999/);
+});
+
+test("SetVariable: VARIABLES-gated DEBUG trace in the state category", () => {
+	const vars = new ScriptVariables({ game: null });
+	const store = new Map();
+	const fake = {
+		getCurrentArea: () => null,
+		getScriptName: () => "PC1",
+		locals: { updateOrCreate: (k, v) => store.set(k, v), find: () => null },
+	};
+	setDebugMode(DebugMode.NONE, BitOp.SET);
+	vars.setVariable(fake, "SEEN", 1, "LOCALS");
+	assert.equal(lines.length, 0);
+	setDebugMode(DebugMode.VARIABLES, BitOp.SET);
+	vars.setVariable(fake, "SEEN", 2, "LOCALS");
+	assert.equal(store.get("SEEN"), 2);
+	assert.equal(lines.length, 1);
+	assert.equal(lines[0].category, "state");
+	assert.deepEqual(
+		{ name: lines[0].data.name, value: lines[0].data.value },
+		{ name: "SEEN", value: 2 },
+	);
+});
+
+test("debug events project to owner/category lines; attack-roll/damage are left to Actor.js", () => {
+	logDebugEvent(logger, { type: "party-joined", actor: named("IMOEN"), slot: 2 });
+	logDebugEvent(logger, { type: "script-travel-failed", actor: named("PC1"), area: "AR9999" });
+	logDebugEvent(logger, { type: "door", door: named("DOOR01"), open: true });
+	assert.equal(logDebugEvent(logger, { type: "attack-roll" }), false);
+	assert.deepEqual(
+		lines.map((e) => [e.levelName, e.category, e.owner]),
+		[
+			["message", "state", "Party"],
+			["warning", "travel", "GSUtils"],
+			["message", "state", "Door"],
+		],
+	);
+	assert.deepEqual(lines[0].data.actor, { name: "IMOEN", id: 7, area: null });
+});
+
+test("store transactions: ok → MESSAGE (store), refusals → WARNING with the reason, steals → steal", () => {
+	const session = {
+		buy: () => ({ ok: true, cost: 20 }),
+		sell: () => ({ ok: false, reason: "unsellable" }),
+		steal: () => ({ ok: false, reason: "caught", closed: true }),
+	};
+	logStoreSession(logger, "TEMP01", session);
+	assert.deepEqual(session.buy(named("PC1"), 3), { ok: true, cost: 20 });
+	session.sell(named("PC1"), 5);
+	session.steal(named("PC1"), 0);
+	assert.deepEqual(
+		lines.map((e) => [e.levelName, e.category, e.owner]),
+		[
+			["message", "store", "Store"],
+			["warning", "store", "Store"],
+			["message", "steal", "Steal"],
+		],
+	);
+	assert.match(lines[1].message, /sell\(5\) by PC1: failed \(unsellable\)/);
+	assert.deepEqual(lines[0].data.result, { ok: true, cost: 20 });
+});
+
+test("dialog events: state/ended at MESSAGE, lines/options at DEBUG, all in dialog", () => {
+	const handler = { dlg: { resRef: "IMOEN" } };
+	logDialogEvent(logger, { type: "state", index: 4, target: named("IMOEN") }, handler);
+	logDialogEvent(logger, { type: "line", strRef: 1234, entity: named("IMOEN") }, handler);
+	logDialogEvent(logger, { type: "ended" }, handler);
+	assert.deepEqual(
+		lines.map((e) => [e.levelName, e.category, e.data.dialog]),
+		[
+			["message", "dialog", "IMOEN"],
+			["debug", "dialog", "IMOEN"],
+			["message", "dialog", "IMOEN"],
+		],
+	);
+});

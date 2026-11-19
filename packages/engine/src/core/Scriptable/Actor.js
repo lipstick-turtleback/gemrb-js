@@ -33,6 +33,8 @@ import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log, logData } from "../Logging/Logging.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
@@ -3163,6 +3165,19 @@ export class Actor extends Movable {
 	die(killer, giveXP = true) {
 		if (this.services.die) return this.services.die(this, killer, giveXP);
 		if (this.InternalFlags & IF.REALLYDIED) return; // can die only once
+		// Port addition (specs/logging.md): the death, for the combat category.
+		logData(
+			LogLevel.COMBAT,
+			"Actor",
+			{
+				actor: this.getScriptName(),
+				killer: killer?.getScriptName?.() ?? null,
+				area: this.area?.getScriptName?.() ?? null,
+			},
+			"{} died (killer: {})",
+			this.getScriptName(),
+			killer?.getScriptName?.() ?? "none",
+		);
 		const game = this.services.game;
 		const s = this.svc();
 		// can't simply set Selected to false, game has its own little list
@@ -4269,6 +4284,21 @@ export class Actor extends Movable {
 		const tokens = this.services.getTokenDictionary?.() ?? {};
 		const DR_IMMUNE = this.services.drImmune ?? -1;
 		if (damage > 0 && resisted !== DR_IMMUNE) {
+			// Actor.cpp:4604
+			logData(
+				LogLevel.COMBAT,
+				"Actor",
+				{
+					target: this.getScriptName(),
+					hitter: hitter?.getScriptName?.() ?? null,
+					damage,
+					resisted,
+					damagetype,
+				},
+				"{} {} damage taken.",
+				damage,
+				type_name,
+			);
 			if (this.services.hasFeedback?.(this.services.ftStates)) {
 				if (detailed) {
 					// 3 choices depending on resistance and boni
@@ -4306,6 +4336,14 @@ export class Actor extends Movable {
 				}
 			}
 		} else if (resisted === DR_IMMUNE && damager) {
+			// Actor.cpp:4658
+			Log(
+				LogLevel.COMBAT,
+				"Actor",
+				"is immune to damage type {} from {}.",
+				type_name,
+				damager.getName?.() ?? "",
+			);
 			if (detailed) {
 				// <DAMAGEE> was immune to my <TYPE> damage
 				tokens.DAMAGEE = this.getName?.() ?? "";
@@ -4319,8 +4357,10 @@ export class Actor extends Movable {
 				tokens.DAMAGEE = this.getName?.() ?? "";
 				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
 			}
+		} else if (resisted === DR_IMMUNE) {
+			Log(LogLevel.COMBAT, "Actor", "is immune to damage type: {}.", type_name); // Actor.cpp:4671
 		}
-		// else: mirror image or stoneskin: no message; immune without damager: log only
+		// else: mirror image or stoneskin: no message
 		// play hit sounds, for pst resdata contains the armor level
 		const resdata = this.services.getResDataINI?.();
 		this.playHitSound(resdata, damagetype, false);
@@ -5982,16 +6022,28 @@ export class Actor extends Movable {
 			this.Timers.lastAttack = gameTime;
 			return;
 		}
-		if (this.attacksperround === 0) return; // APR was 0 (would divide by zero below)
+		if (this.attacksperround === 0) {
+			Log(LogLevel.COMBAT, "Actor", "APR was 0 in PerformAttack!"); // Actor.cpp:7382
+			return;
+		}
 		// don't continue if we can't make the attack yet
 		if (this.Timers.nextAttack > gameTime || gameTime === this.Timers.lastAttack) {
 			this.Timers.lastAttack = gameTime;
 			return;
 		}
-		if (this.shouldStopAttack?.()) return; // attack by dead actor
-		if (!this.objects.LastTarget) return; // attack without valid target ID
+		if (this.shouldStopAttack?.()) {
+			Log(LogLevel.COMBAT, "Actor", "Attack by dead actor!"); // Actor.cpp:7396
+			return;
+		}
+		if (!this.objects.LastTarget) {
+			Log(LogLevel.COMBAT, "Actor", "Attack without valid target ID!"); // Actor.cpp:7401
+			return;
+		}
 		const target = this.area?.getActorByGlobalID?.(this.objects.LastTarget);
-		if (!target) return; // attack without valid target
+		if (!target) {
+			Log(LogLevel.COMBAT, "Actor", "Attack without valid target!"); // Actor.cpp:7407
+			return;
+		}
 		// also start CombatCounter if a pc is attacked
 		if (!this.InParty && target.isInExtendedParty()) {
 			const game = this.services.game;
@@ -6000,6 +6052,14 @@ export class Actor extends Movable {
 		target.attackedBy(this);
 		const state = this.getStat(IE.IE_STATE_ID);
 		if (state & IE.STATE_BERSERK) this.BaseStats[IE.IE_CHECKFORBERSERK] = 3;
+		// Actor.cpp:7423
+		Log(
+			LogLevel.COMBAT,
+			"Actor",
+			"Performattack for {}, target is: {}",
+			this.getShortName?.() || this.getScriptName(),
+			target.getShortName?.() || target.getScriptName?.(),
+		);
 		// which hand is used (main hand first; 3ed only one offhand attack)
 		if (this.third) {
 			this.usedLeftHand = false;
@@ -6035,7 +6095,8 @@ export class Actor extends Movable {
 			!this.services.withinPersonalRange?.(this, target, this.getWeaponRange(this.usedLeftHand)) ||
 			this.getCurrentArea() !== target.getCurrentArea()
 		) {
-			return; // attack action didn't bring us close enough
+			Log(LogLevel.COMBAT, "Actor", "Attack action didn't bring us close enough!"); // Actor.cpp:7475
+			return;
 		}
 		this.setStance(this.AttackStance);
 		this.playSwingSound(wi);
@@ -6043,12 +6104,34 @@ export class Actor extends Movable {
 		this.attackcount--;
 		this.Timers.nextAttack += Math.floor((this.services.roundSize ?? 6) / this.attacksperround);
 		this.Timers.lastAttack = gameTime;
+		// debug messages (Actor.cpp:7488–7499): the "Attack" COMBAT line is built up
+		// and emitted once the outcome is known. `attackLog` also carries the
+		// structured payload (port addition, specs/logging.md).
+		let buffer = this.usedLeftHand ? "(Off) " : "(Main) ";
+		if (this.attacksperround) {
+			buffer += `Left: ${this.attackcount} | `;
+			buffer += `Next: ${this.Timers.nextAttack} `;
+		}
+		const attackData = {
+			attacker: this.getScriptName(),
+			target: target.getScriptName?.() ?? null,
+			hand: this.usedLeftHand ? "off" : "main",
+		};
+		const attackLog = (outcome, extra = {}) =>
+			logData(
+				LogLevel.COMBAT,
+				"Attack",
+				{ ...attackData, outcome, ...extra },
+				"{}",
+				buffer + outcome,
+			);
 		// illusions can't hit
 		if (
 			this.fxqueue.hasEffectWithParam?.(this.services.fxPuppetmarkerRef, 1) ||
 			this.fxqueue.hasEffectWithParam?.(this.services.fxPuppetmarkerRef, 2)
 		) {
 			this.resetState();
+			attackLog("[Missed (puppet)]"); // Actor.cpp:7502
 			return;
 		}
 		// iwd2 smite evil only lasts for one attack, but has an insane duration, so remove it manually
@@ -6064,6 +6147,7 @@ export class Actor extends Movable {
 				tokens.TARGETNAME = target.getDefaultName?.() ?? "";
 				if (this.services.hasFeedback?.(this.services.ftCombat))
 					this.services.displayConstantStringName?.(HCStrings.ConcealedMiss, this);
+				attackLog("[Concealment Miss]"); // Actor.cpp:7521
 				this.resetState();
 				return;
 			}
@@ -6168,8 +6252,10 @@ export class Actor extends Movable {
 			hit: success && roll > critMissThreshold,
 			critical,
 		});
+		const rollData = { roll, rollMod, toHit, defense, damage, damagetype };
 		if (roll <= critMissThreshold) {
 			// critical failure
+			attackLog("[Critical Miss]", rollData); // Actor.cpp:7613
 			if (!inDialog) {
 				this.services.displayMsgAtLocation?.(
 					HCStrings.CriticalMiss,
@@ -6200,15 +6286,18 @@ export class Actor extends Movable {
 				this.useItem(wi.slot, -2, target, UI_MISS | UI_NOAURA);
 			}
 			this.resetState();
+			attackLog("[Missed]", rollData); // Actor.cpp:7641
 			return;
 		}
 		const md = this.modifyWeaponDamage(wi, target, damage, critical);
 		damage = md.damage;
 		if (this.third && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
-			damage = 0; // attacking invulnerable target, nullifying damage
+			Log(LogLevel.COMBAT, "Actor", "Attacking invulnerable target, nulifying damage!"); // Actor.cpp:7648
+			damage = 0;
 		}
 		if (critical) {
 			// critical success
+			attackLog("[Critical Hit]", { ...rollData, damage }); // Actor.cpp:7655
 			if (!inDialog) {
 				this.services.displayMsgAtLocation?.(
 					HCStrings.CriticalHit,
@@ -6222,6 +6311,8 @@ export class Actor extends Movable {
 				);
 			}
 			Actor.applyCriticalEffect(this, target, wi, true);
+		} else {
+			attackLog("[Hit]", { ...rollData, damage }); // Actor.cpp:7664 — normal success
 		}
 		this.useItem(
 			wi.slot,

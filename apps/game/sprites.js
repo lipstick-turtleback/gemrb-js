@@ -28,12 +28,25 @@ import {
 	CharAnimations,
 	decodeBmp,
 	findAvatarRow,
+	LOG_LEVEL,
+	mainLogger,
 	palettesFromImageRows,
 	SixteenToFive2,
 	SixteenToNine,
 	setupPaperdollPalette,
 	TYPE_BY_EXT,
 } from "@grb/engine";
+
+/** Never skip missing GUI art silently: one warning per resource (specs/logging.md). */
+const warnArt = (owner, what, err) =>
+	mainLogger.once(
+		`${owner}:${what}`,
+		LOG_LEVEL.WARNING,
+		owner,
+		"{}{}",
+		what,
+		err ? `: ${err?.message ?? err}` : "",
+	);
 
 /** @typedef {import("@grb/engine").AvatarRow} AvatarRow */
 
@@ -59,6 +72,7 @@ export async function avatarRows(scheduler) {
 		]) {
 			const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT["2da"]).catch(() => null);
 			if (bytes) texts[prop] = new TextDecoder().decode(bytes);
+			else warnArt("2DA", `${resRef}.2da missing — using the GemRB unhardcoded table`);
 		}
 		rows = avatarTablesFromUnhardcoded(texts);
 		avatarRowsCache.set(scheduler, rows);
@@ -80,7 +94,8 @@ function engineBodyResRef(row, base) {
 		anims.AvatarsRowNum = 0;
 		const dest = anims.getAnimResRef(STANCE.READY, 0, base, 0, 0, {}).dest;
 		return dest ? dest.toUpperCase().slice(0, 8) : null;
-	} catch {
+	} catch (err) {
+		warnArt("CharAnimations", `no body resref for animation 0x${row.animId?.toString(16)}`, err);
 		return null;
 	}
 }
@@ -622,9 +637,13 @@ export async function palettes16(scheduler) {
 			(async () => {
 				try {
 					const bytes = await scheduler.getBytes("mpalette", TYPE_BY_EXT.bmp);
-					if (!bytes) return null;
+					if (!bytes) {
+						warnArt("CharAnimations", "MPALETTE.bmp missing — actors keep embedded palettes");
+						return null;
+					}
 					return palettesFromImageRows(decodeBmp({ name: "mpalette", bytes }));
-				} catch {
+				} catch (err) {
+					warnArt("CharAnimations", "MPALETTE.bmp not decodable", err);
 					return null;
 				}
 			})(),
@@ -658,8 +677,9 @@ export async function bodyPaletteFor(scheduler, row, colors) {
 				for (const c of pal.colors) c.a = 255; // BMP palette alpha is unused (BMPImporter.cpp)
 				return pal;
 			}
-		} catch {
+		} catch (err) {
 			// fall through to the paperdoll palette
+			warnArt("CharAnimations", `special palette ${name}.bmp not decodable`, err);
 		}
 	}
 	const pal16 = await palettes16(scheduler);

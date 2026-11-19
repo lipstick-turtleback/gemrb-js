@@ -45,6 +45,8 @@ import {
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
 import { ieStrRef } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { logData } from "../Logging/Logging.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -7092,7 +7094,20 @@ export const actionLinksBatch = [
 				reportFailure = reportFailure && ppBehave.queryFieldSigned("REPORT_FAILURE", "VALUE") === 1;
 				breakInvisibility = ppBehave.queryFieldSigned("BREAK_INVISIBILITY", "VALUE") === 1;
 			}
+			// Port addition (specs/logging.md): each PickPockets outcome is logged
+			// under the "PickPockets" owner (steal category); upstream is silent.
+			const ppLog = (level, outcome, extra = {}) =>
+				logData(
+					level,
+					"PickPockets",
+					{ thief: sender.getScriptName(), victim: scr.getScriptName(), outcome, ...extra },
+					"{} pickpockets {}: {}",
+					sender.getScriptName(),
+					scr.getScriptName(),
+					outcome,
+				);
 			if (scr.getStat(IE.IE_EA) > IE.EA_EVILCUTOFF) {
+				ppLog(LogLevel.MESSAGE, "hostile target");
 				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketEvil, sender, sender);
 				sender.releaseCurrentAction();
 				return;
@@ -7131,6 +7146,7 @@ export const actionLinksBatch = [
 			}
 			if (check) {
 				// noticed attempt
+				ppLog(LogLevel.MESSAGE, "noticed", { skill, checkDC });
 				if (reportFailure) runtime.displayMsgAtLocation?.(HCStrings.PickpocketFail, sender, sender);
 				if (breakInvisibility) {
 					snd.setModal(Modal.None);
@@ -7161,6 +7177,7 @@ export const actionLinksBatch = [
 				}
 				if (!money) {
 					// no stuff to steal
+					ppLog(LogLevel.MESSAGE, "nothing to steal");
 					if (reportFailure)
 						runtime.displayMsgAtLocation?.(HCStrings.PickpocketNone, sender, sender);
 					sender.releaseCurrentAction();
@@ -7177,6 +7194,7 @@ export const actionLinksBatch = [
 			if (runtime.hasFeedback?.(32 /* FT_MISC */)) {
 				runtime.displayMsgAtLocation?.(HCStrings.PickpocketDone, sender, sender);
 			}
+			ppLog(LogLevel.MESSAGE, ret === -1 ? "stolen (dropped: inventory full)" : "stolen", { slot });
 			runtime.displayStringCoreVC?.(snd, 69 /* Verbal.PickedPocket */, DSF.CONSOLE);
 			const xp = gameData?.getXPBonus(3 /* XP_PICKPOCKET */, scr.getXPLevel(1)) ?? 0;
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);

@@ -345,6 +345,7 @@ gives an audit sequence and evidence format for comparing those rules with GemRB
 | [specs/dialog.md](./specs/dialog.md)                                                     | DLG runtime model + DialogHandler flow                                                       |
 | [specs/banter.md](./specs/banter.md)                                                     | banter + area-comment timer, verbal constants                                                |
 | [specs/rendering-order.md](./specs/rendering-order.md)                                   | draw/z-order stack, ground circles                                                           |
+| [specs/logging.md](./specs/logging.md)                                                   | LogEvent shape, fixed categories, live dev-console filter, every log site                    |
 | [specs/map-loading-and-drawing.md](./specs/map-loading-and-drawing.md)                   | area load/memory, terrain tiles, wall stencils, lighting, area animations, caches, host gaps |
 | [specs/map-load-referee.md](./specs/map-load-referee.md)                                 | referee: area load order + DrawMap vs our port, with prioritised actions                     |
 | [specs/actor-animations.md](./specs/actor-animations.md)                                 | stance/facing/orientation enum, walk cycles                                                  |

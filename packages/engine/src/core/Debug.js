@@ -48,3 +48,8 @@ export function setDebugMode(modes, op = BitOp.SET) {
 	debugModes = next;
 	return true;
 }
+
+/** Port accessor (no upstream getter; Debug.cpp:12 is file-static) — the raw bit word for host tooling. */
+export function getDebugModes() {
+	return debugModes;
+}

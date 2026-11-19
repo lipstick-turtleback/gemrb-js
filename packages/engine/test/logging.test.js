@@ -7,11 +7,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DebugMode, getDebugModes, inDebugMode, setDebugMode } from "../src/core/Debug.js";
+import { BitOp } from "../src/core/globals.js";
+import { LogLevel } from "../src/core/Logging/Logger.js";
+import { log as Log, logData } from "../src/core/Logging/Logging.js";
 import {
+	categoryOf,
 	createLogger,
+	LOG_CATEGORIES,
 	LOG_LEVEL,
+	LogCategory,
 	logFormat,
+	logTo,
+	OWNER_CATEGORY,
 	parseLogLevel,
+	routeGemRBLog,
 } from "../src/core/Logging/MainLogger.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
@@ -128,12 +138,12 @@ describe("createLogger once() dedupe (port addition)", () => {
 });
 
 describe("log line rendering", () => {
-	it("renders `HH:MM:SS.mmm level   [Owner] message`", () => {
+	it("renders `HH:MM:SS.mmm level   [category:Owner] message`", () => {
 		const { logger, texts } = captureLogger(LOG_LEVEL.DEBUG);
 		logger.warning("Actor", "{} takes {} damage", "PC#21", 7);
 		assert.match(
 			texts()[0],
-			/^\d{2}:\d{2}:\d{2}\.\d{3} warning {3}\[Actor\] PC#21 takes 7 damage$/,
+			/^\d{2}:\d{2}:\d{2}\.\d{3} warning {3}\[state:Actor\] PC#21 takes 7 damage$/,
 		);
 	});
 });
@@ -150,5 +160,207 @@ describe("resource read logging (game-sources.js ResourceBytes)", () => {
 		const quiet = captureLogger(LOG_LEVEL.WARNING);
 		directoryBytes(fs, ["override"], quiet.logger).getBytesSync("NOPE", extToType("bcs"));
 		assert.equal(quiet.texts().length, 0);
+	});
+});
+
+describe("LogEvent shape (specs/logging.md)", () => {
+	it("carries time, level, levelName, category, owner, message, data and text", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
+		logger.event(
+			LOG_LEVEL.COMBAT,
+			"Attack",
+			{ attacker: "PC1", roll: 17 },
+			"{} rolled {}",
+			"PC1",
+			17,
+		);
+		assert.deepEqual(Object.keys(lines[0]).sort(), [
+			"category",
+			"data",
+			"level",
+			"levelName",
+			"message",
+			"owner",
+			"text",
+			"time",
+		]);
+		assert.equal(lines[0].time, 0);
+		assert.equal(lines[0].level, LOG_LEVEL.COMBAT);
+		assert.equal(lines[0].levelName, "combat");
+		assert.equal(lines[0].category, "combat");
+		assert.equal(lines[0].owner, "Attack");
+		assert.equal(lines[0].message, "PC1 rolled 17");
+		assert.deepEqual(lines[0].data, { attacker: "PC1", roll: 17 });
+		assert.match(lines[0].text, /combat {3}\[combat:Attack\] PC1 rolled 17$/);
+	});
+	it("plain log() lines have no data key", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
+		logger.message("Boot", "ready");
+		assert.equal("data" in lines[0], false);
+		assert.equal(lines[0].category, "boot");
+	});
+	it("an explicit data.category routes the line and is stripped from the payload", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
+		logger.event(LOG_LEVEL.MESSAGE, "Map", { category: "travel", area: "AR0602" }, "loading");
+		assert.equal(lines[0].category, "travel");
+		assert.deepEqual(lines[0].data, { area: "AR0602" });
+	});
+	it("logAt takes GemRB string levels", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
+		logger.logAt("WARNING", "ResourceManager", "Couldn't find 'X.BAM'.");
+		logger.logAt("debug", "GameScript", "trace");
+		assert.deepEqual(
+			lines.map((e) => [e.levelName, e.category]),
+			[
+				["warning", "resource"],
+				["debug", "script"],
+			],
+		);
+	});
+});
+
+describe("categories", () => {
+	it("are a fixed documented set", () => {
+		assert.deepEqual(LOG_CATEGORIES, [
+			"boot",
+			"resource",
+			"script",
+			"loop",
+			"state",
+			"store",
+			"steal",
+			"combat",
+			"dialog",
+			"spell",
+			"travel",
+			"render",
+			"audio",
+			"gui",
+			"other",
+		]);
+		for (const c of LOG_CATEGORIES) assert.equal(typeof LogCategory[c], "string");
+		for (const c of Object.values(OWNER_CATEGORY)) assert.ok(LOG_CATEGORIES.includes(c), c);
+	});
+	it("derive from GemRB owners case-insensitively", () => {
+		assert.equal(categoryOf("GameScript"), "script");
+		assert.equal(categoryOf("EffectQueue"), "spell");
+		assert.equal(categoryOf("2DAImporter"), "resource");
+		assert.equal(categoryOf("DialogHandler"), "dialog");
+		assert.equal(categoryOf("PickPockets"), "steal");
+		assert.equal(categoryOf("Store"), "store");
+		assert.equal(categoryOf("Variables"), "state");
+		assert.equal(categoryOf("WorldMap"), "travel");
+	});
+	it("Actor at COMBAT is combat, otherwise state; unknown owners are other", () => {
+		assert.equal(categoryOf("Actor", LOG_LEVEL.COMBAT), "combat");
+		assert.equal(categoryOf("Actor", LOG_LEVEL.WARNING), "state");
+		assert.equal(categoryOf("NoSuchOwner", LOG_LEVEL.WARNING), "other");
+		assert.equal(categoryOf("NoSuchOwner", LOG_LEVEL.COMBAT), "combat");
+	});
+});
+
+describe("live category filter", () => {
+	it("a category override beats the global level both ways", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.WARNING);
+		logger.enable("combat");
+		logger.combat("Attack", "shown");
+		logger.debug("Attack", "shown too");
+		logger.message("Spell", "hidden (spell inherits warning)");
+		logger.disable("resource");
+		logger.error("ResourceManager", "hidden (resource off)");
+		assert.deepEqual(
+			lines.map((e) => e.message),
+			["shown", "shown too"],
+		);
+	});
+	it("inherit drops the override; isEnabled answers by category or owner", () => {
+		const { logger } = captureLogger(LOG_LEVEL.WARNING);
+		logger.setCategoryLevel("dialog", "debug");
+		assert.equal(logger.isEnabled(LOG_LEVEL.DEBUG, "dialog"), true);
+		assert.equal(logger.isEnabled(LOG_LEVEL.DEBUG, "DialogHandler"), true);
+		logger.setCategoryLevel("dialog", "inherit");
+		assert.equal(logger.isEnabled(LOG_LEVEL.DEBUG, "dialog"), false);
+		assert.throws(() => logger.setCategoryLevel("nope", "debug"), /unknown log category/);
+	});
+	it("INTERNAL passes even a muted category", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.WARNING);
+		logger.disable("boot");
+		logger.log(LOG_LEVEL.INTERNAL, "Core", "always");
+		assert.equal(lines.length, 1);
+	});
+	it("getConfig/setConfig round-trip (the localStorage form)", () => {
+		const { logger } = captureLogger(LOG_LEVEL.WARNING);
+		logger.setLevel("message");
+		logger.disable("loop");
+		logger.setCategoryLevel("combat", "debug");
+		const cfg = logger.getConfig();
+		assert.equal(cfg.level, "message");
+		assert.deepEqual(cfg.categories, { loop: "off", combat: "debug" });
+		const other = captureLogger(LOG_LEVEL.ERROR).logger;
+		other.setConfig(JSON.parse(JSON.stringify(cfg)));
+		assert.deepEqual(other.getConfig().categories, cfg.categories);
+		assert.equal(other.getLevel(), LOG_LEVEL.MESSAGE);
+	});
+	it("a category at MESSAGE or chattier switches on its GemRB DebugMode bits", () => {
+		const saved = getDebugModes();
+		try {
+			const { logger } = captureLogger(LOG_LEVEL.WARNING);
+			logger.setCategoryLevel("script", "warning");
+			assert.equal(inDebugMode(DebugMode.ACTIONS), false);
+			logger.setCategoryLevel("script", "message");
+			assert.equal(inDebugMode(DebugMode.ACTIONS), true);
+			assert.equal(inDebugMode(DebugMode.CUTSCENE), true);
+			assert.equal(inDebugMode(DebugMode.VARIABLES), false); // state category still at warning
+			logger.enable("state");
+			assert.equal(inDebugMode(DebugMode.VARIABLES), true);
+			logger.disable("script");
+			assert.equal(inDebugMode(DebugMode.ACTIONS), false);
+		} finally {
+			setDebugMode(saved, BitOp.SET);
+		}
+	});
+	it("recent() keeps a bounded, filterable history; subscribe() sees every emitted line", () => {
+		const seen = [];
+		const logger = createLogger({ level: "debug", sink: () => {}, now: () => 0, history: 3 });
+		const off = logger.subscribe((e) => seen.push(e.owner));
+		for (const o of ["Attack", "Spell", "Attack", "Store"]) logger.message(o, "x");
+		off();
+		logger.message("Boot", "after unsubscribe");
+		assert.deepEqual(seen, ["Attack", "Spell", "Attack", "Store"]);
+		assert.deepEqual(
+			logger.recent().map((e) => e.owner),
+			["Attack", "Store", "Boot"],
+		);
+		assert.deepEqual(
+			logger.recent({ category: "store" }).map((e) => e.owner),
+			["Store"],
+		);
+	});
+});
+
+describe("GemRB Log() bridge (Logging.cpp:77 → LogWriter)", () => {
+	it("global log()/logData() reach the routed createLogger with owner, level and data", () => {
+		const { logger, lines } = captureLogger(LOG_LEVEL.DEBUG);
+		routeGemRBLog(logger);
+		try {
+			Log(LogLevel.ERROR, "Scriptable", "Spell {} not found, aborting cast!", "SPWI999");
+			logData(LogLevel.COMBAT, "Attack", { roll: 3 }, "{}", "(Main) [Missed]");
+		} finally {
+			routeGemRBLog(createLogger({ level: "fatal", sink: () => {} }));
+		}
+		assert.deepEqual(
+			lines.map((e) => [e.levelName, e.category, e.owner, e.message, e.data]),
+			[
+				["error", "spell", "Scriptable", "Spell SPWI999 not found, aborting cast!", undefined],
+				["combat", "combat", "Attack", "(Main) [Missed]", { roll: 3 }],
+			],
+		);
+	});
+	it("logTo degrades to duck-typed test loggers", () => {
+		const got = [];
+		const quiet = { warning: (o, f, m) => got.push([o, f, m]) };
+		logTo(quiet, LOG_LEVEL.WARNING, "Sound", "missing X.WAV", { ref: "X" });
+		assert.deepEqual(got, [["Sound", "{}", "missing X.WAV"]]);
+		assert.equal(logTo(null, LOG_LEVEL.WARNING, "Sound", "x"), false);
 	});
 });

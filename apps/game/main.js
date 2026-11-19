@@ -24,7 +24,6 @@ import {
 	mainLogger,
 	OPAQUE_FOG,
 	parseBam,
-	parseLogLevel,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
 	stanceAnimRef,
@@ -34,12 +33,22 @@ import {
 	TYPE_BY_EXT,
 } from "@grb/engine";
 
-// Host-owned engine flow logger: the engine logs boot milestones + missing
-// resources through the injected mainLogger seam. ?grbLog=<level> tunes verbosity
-// (error/warning/message/combat/debug); default MESSAGE shows the boot flow.
-mainLogger.setLevel(
-	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.MESSAGE),
-);
+// Engine log projection (docs/engine/specs/logging.md): every engine and host
+// line is a LogEvent in mainLogger; `window.__grbLog` filters categories/levels
+// live (saved in localStorage) and Debug tools › Log filter is the same as a form.
+// ?grbLog=<level> overrides the global level for one page load.
+const logControl = createLogControl(mainLogger, {
+	storage: (() => {
+		try {
+			return window.localStorage;
+		} catch {
+			return null;
+		}
+	})(),
+	urlLevel: new URLSearchParams(location.search).get("grbLog"),
+});
+window.__grbLog = logControl;
+mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
 
 import { createAudioService } from "@grb/platform-web/audio";
 import { blockCache } from "@grb/platform-web/block-cache";
@@ -56,6 +65,7 @@ import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { renderGuiWindow } from "./gui-window.js";
 import { mountLab } from "./lab.js";
+import { createLogControl, mountLogPanel } from "./log-console.js";
 import {
 	ANI_DEFAULT_FRAMERATE,
 	animFrame,
@@ -155,7 +165,10 @@ function groundIcon(eng, ref) {
 		(async () => {
 			try {
 				const bytes = await eng.scheduler.getBytes(key, TYPE_BY_EXT.bam).catch(() => null);
-				if (!bytes) return groundIconCache.set(key, null);
+				if (!bytes) {
+					warnMissing(`ground icon BAM ${key} — not in install`);
+					return groundIconCache.set(key, null);
+				}
 				const bam = await parseBam({ name: key, bytes }, { compression: webCompression });
 				const first = bam.cycles[0]?.firstFrame ?? 0;
 				const variant = async (hideOutline) => {
@@ -168,7 +181,8 @@ function groundIcon(eng, ref) {
 					return { image, x: d.x, y: d.y };
 				};
 				groundIconCache.set(key, { normal: await variant(true), lit: await variant(false) });
-			} catch {
+			} catch (err) {
+				warnMissing(`ground icon BAM ${key} not decodable: ${err?.message ?? err}`);
 				groundIconCache.set(key, null);
 			}
 		})();
@@ -180,6 +194,7 @@ function groundIcon(eng, ref) {
 async function projectileBam(eng, ref) {
 	const bytes = await eng.scheduler.getBytes(ref, TYPE_BY_EXT.bam).catch(() => null);
 	if (!bytes) {
+		warnMissing(`projectile BAM ${ref} — not in install`);
 		projBamCache.set(ref, null);
 		return;
 	}
@@ -198,7 +213,8 @@ async function projectileBam(eng, ref) {
 			cycles.push(frames);
 		}
 		projBamCache.set(ref, { cycles, born: performance.now() });
-	} catch {
+	} catch (err) {
+		warnMissing(`projectile BAM ${ref} not decodable: ${err?.message ?? err}`);
 		projBamCache.set(ref, null);
 	}
 }
@@ -214,21 +230,12 @@ async function projectileBam(eng, ref) {
 // Dedup'd missing-resource diagnostics: silent marker fallbacks hid broken art
 // (e.g. AR0604 girl/boy bodies). Warn once per unique resource so the dev console
 // surfaces missing sprites/animations without per-frame spam.
+// The set is cleared per area (cleanupSprites) so each area re-reports its gaps.
 const warnedResources = new Set();
 const warnMissing = (msg) => {
 	if (warnedResources.has(msg)) return;
 	warnedResources.add(msg);
-	console.warn(`[grb] missing resource: ${msg}`);
-};
-
-// Compact inline JSON for event logs (console otherwise collapses objects to
-// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
-const j = (x) => {
-	try {
-		return JSON.stringify(x);
-	} catch {
-		return String(x);
-	}
+	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
 
 async function actorFrame(eng, actor) {
@@ -366,7 +373,7 @@ function renderVvcQueue(ctx, queue, side = 0) {
 						vvcBitmapCache.set(sprite, b);
 						liveBitmaps.add(b);
 					})
-					.catch(() => {});
+					.catch((err) => warnMissing(`VVC frame bitmap failed: ${err?.message ?? err}`));
 			} else if (bmp) {
 				const bp = vvc.Pos;
 				const px = bp.x + (vvc.XOffset || 0) - sprite.Frame.x;
@@ -389,9 +396,13 @@ async function prefetchActorFrames(eng, map) {
 	for (const actor of map.actors) {
 		if ((await actorFrame(eng, actor))?.frames?.length) drawn++;
 	}
-	console.info(
-		`[render] sprites ready ${drawn}/${map.actors.length}`,
-		j({ area: map.getScriptName?.() ?? null, missing: map.actors.length - drawn }),
+	mainLogger.event(
+		LOG_LEVEL.MESSAGE,
+		"Render",
+		{ area: map.getScriptName?.() ?? null, drawn, missing: map.actors.length - drawn },
+		"sprites ready {}/{}",
+		drawn,
+		map.actors.length,
 	);
 	return drawn;
 }
@@ -474,10 +485,23 @@ async function boot(filesystem, label) {
 		if (failedLoads.has(key)) return "failed";
 		if (preparedViews.has(key)) return "ready";
 		if (!pendingLoads.has(key)) {
-			console.info(`[world] loading area ${key}`);
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"Map",
+				{ category: "travel", area: key },
+				"loading area {}",
+				key,
+			);
 			prepareArea(key).catch((err) => {
 				failedLoads.set(key, err);
-				console.warn(`[world] area ${key} failed to load`, err);
+				mainLogger.event(
+					LOG_LEVEL.ERROR,
+					"Map",
+					{ category: "travel", area: key, error: String(err?.stack ?? err) },
+					"area {} failed to load: {}",
+					key,
+					err?.message ?? err,
+				);
 				setStatus(`area ${key} failed: ${err?.message ?? err}`);
 			});
 		}
@@ -498,8 +522,7 @@ async function boot(filesystem, label) {
 		const name = actor?.getName?.() || actor?.creResRef || actor?.getScriptName?.() || null;
 		gameLog.add({ text, name, color: speakerColor(actor), kind });
 	};
-	// Compact inline JSON for event logs (console otherwise collapses objects to
-	// `{…}`/`Array(n)`, hiding the values). Falls back to String() on cycles.
+	// JSON-friendly actor reference for log payloads.
 	const debugActor = (actor) =>
 		actor
 			? {
@@ -516,76 +539,23 @@ async function boot(filesystem, label) {
 	};
 	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 
+	// The engine logs every debug event itself (boot.js logDebugEvent, Actor.js COMBAT
+	// lines); the host only projects them into the game log / floats here.
 	eng.onDebugEvent = (event) => {
-		if (event.type === "script-action") {
-			const a = event.action;
-			console.info(
-				`[script] ${event.name}`,
-				j({
-					by: debugActor(event.sender)?.name,
-					tgt: a.objects?.map(
-						(o) => o?.objectName || (o?.objectFilters?.[0] ? `filter:${o.objectFilters[0]}` : null),
-					),
-					int: [a.int0Parameter, a.int1Parameter, a.int2Parameter],
-					str: [a.string0Parameter, a.string1Parameter].filter((s) => s),
-					pt: a.pointParameter ? [a.pointParameter.x, a.pointParameter.y] : null,
-				}),
-			);
-		} else if (event.type === "attack-roll") {
+		if (event.type === "attack-roll") {
 			const { attacker, target, roll, rollMod, hit, critical } = event;
 			const math = `${roll} ${rollMod < 0 ? "−" : "+"} ${Math.abs(rollMod)} = ${roll + rollMod}`;
 			const result = hit ? (critical ? "Critical hit" : "Hit") : "Miss";
 			logLine(`${result} against ${actorName(target)} · Roll ${math}`, attacker, "combat");
-			console.info(
-				`[combat] attack ${debugActor(attacker)?.name} → ${debugActor(target)?.name}`,
-				j({ roll, rollMod, toHit: event.toHit, defense: event.defense, hit, critical }),
-			);
 		} else if (event.type === "damage") {
-			const { target, hitter, damage: amount, damagetype, previousHP, hp } = event;
+			const { target, hitter, damage: amount } = event;
 			if (amount > 0) {
 				const from = hitter && hitter !== target ? ` from ${actorName(hitter)}` : "";
 				logLine(`Takes ${amount} damage${from}`, target, "combat");
 				damage.set(target, { text: String(amount), start: performance.now() });
 			}
-			console.info(
-				`[combat] damage ${debugActor(hitter)?.name} → ${debugActor(target)?.name}`,
-				j({ amount, type: damagetype, previousHP, hp }),
-			);
-		} else if (event.type === "door" || event.type === "door-lock") {
-			console.info(
-				`[world] ${event.type}`,
-				j({ door: debugActor(event.door)?.name, open: event.open, locked: event.locked }),
-			);
-		} else if (event.type === "region-click" || event.type === "region-enter") {
-			console.info(
-				`[world] ${event.type}`,
-				j({ region: debugActor(event.region)?.name, actor: debugActor(event.actor)?.name }),
-			);
 		} else if (event.type === "travel-unavailable") {
-			console.info(
-				`[world] loading area ${event.area}`,
-				j({ actor: debugActor(event.actor)?.name }),
-			);
 			requestDestination?.(event.area);
-		} else if (event.type === "script-travel-failed") {
-			console.warn(
-				"[world] scripted area transfer failed",
-				j({ actor: debugActor(event.actor), destination: event.area }),
-			);
-		} else if (event.type === "actor-area-changed") {
-			console.info(
-				"[world] actor changed area",
-				j({
-					actor: debugActor(event.actor),
-					from: event.source.getScriptName(),
-					to: event.destination.getScriptName(),
-				}),
-			);
-		} else if (event.type === "party-joined" || event.type === "party-left") {
-			console.info(
-				`[world] ${event.type}`,
-				j({ actor: debugActor(event.actor), slot: event.slot }),
-			);
 		}
 	};
 	const worldInfoEl = document.getElementById("worldinfo");
@@ -600,7 +570,14 @@ async function boot(filesystem, label) {
 	};
 	eng.onDisplayString = (text, actor, presentation) => {
 		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
-		console.info(`[game text] ${debugActor(actor)?.name ?? ""}`, j(text));
+		mainLogger.event(
+			LOG_LEVEL.MESSAGE,
+			"DisplayMessage",
+			{ speaker: debugActor(actor), text, presentation: presentation ?? null },
+			"{}: {}",
+			debugActor(actor)?.name ?? "-",
+			text,
+		);
 		// Area narration / info-trigger text is a wall of text over the world + a log
 		// row, never an NPC dialog replica nor overhead speech attributed to a speaker.
 		if (presentation?.area || presentation?.noName) {
@@ -624,9 +601,14 @@ async function boot(filesystem, label) {
 	let dialogToken = 0; // drops option lists that resolve after the state moved on
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
-		console.info(
-			`[dialog] ${ev.reply ? "reply" : "line"} ${debugActor(ev.entity)?.name ?? ""} #${ev.strRef}`,
-			j(text),
+		mainLogger.event(
+			LOG_LEVEL.MESSAGE,
+			"DialogHandler",
+			{ speaker: debugActor(ev.entity), strRef: ev.strRef, reply: Boolean(ev.reply), text },
+			"{} {}: {}",
+			ev.reply ? "reply" : "line",
+			debugActor(ev.entity)?.name ?? "-",
+			text,
 		);
 		// Dialog speech also floats above the speaker's head (GemRB OverHeadText).
 		speak(ev.entity, text);
@@ -708,10 +690,6 @@ async function boot(filesystem, label) {
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
-				console.info(
-					"[dialog] started",
-					j({ state: ev.state ?? null, partner: debugActor(ev.entity)?.name ?? null }),
-				);
 				dialogEl.style.display = "flex";
 				break;
 			case "line":
@@ -719,10 +697,6 @@ async function boot(filesystem, label) {
 				addLine(ev);
 				break;
 			case "options": {
-				console.info(
-					"[dialog] options",
-					j(ev.options.map(({ index, strRef }) => ({ index, strRef }))),
-				);
 				const token = ++dialogToken;
 				dialogOptions.replaceChildren();
 				Promise.all(ev.options.map((opt) => eng.prefetchString(opt.strRef).catch(() => ""))).then(
@@ -732,9 +706,13 @@ async function boot(filesystem, label) {
 							ev.options.map((opt, i) => ({
 								label: texts[i] || `#${opt.strRef}`,
 								onClick: () => {
-									console.info(
-										`[dialog] choice #${opt.index}`,
-										j({ strRef: opt.strRef, text: texts[i] }),
+									mainLogger.event(
+										LOG_LEVEL.MESSAGE,
+										"DialogHandler",
+										{ index: opt.index, strRef: opt.strRef, text: texts[i] },
+										"choice #{}: {}",
+										opt.index,
+										texts[i],
 									);
 									eng.chooseDialogOption(opt.index);
 								},
@@ -757,7 +735,6 @@ async function boot(filesystem, label) {
 				dialogOptions.replaceChildren();
 				break;
 			case "ended":
-				console.info("[dialog] ended");
 				dialogToken++;
 				dialogEl.style.display = "none";
 				dialogLines.replaceChildren();
@@ -1067,7 +1044,10 @@ async function boot(filesystem, label) {
 	};
 	(async () => {
 		const bytes = await eng.scheduler.getBytes("fogowar", TYPE_BY_EXT.bam).catch(() => null);
-		if (!bytes) return; // keep hard-cell fallback
+		if (!bytes) {
+			warnMissing("fog BAM FOGOWAR — not in install, hard-cell fog fallback");
+			return;
+		}
 		try {
 			const bam = await parseBam({ name: "fogowar", bytes }, { compression: webCompression });
 			const frame = async (i) => {
@@ -1091,8 +1071,8 @@ async function boot(filesystem, label) {
 			s[D.NE] = NW;
 			s[D.SE] = NW;
 			fogRenderer.fogSprites = s;
-		} catch {
-			/* keep hard-cell fallback */
+		} catch (err) {
+			warnMissing(`fog BAM FOGOWAR not decodable (hard-cell fallback): ${err?.message ?? err}`);
 		}
 	})();
 	const clampView = () => {
@@ -1406,7 +1386,13 @@ async function boot(filesystem, label) {
 				});
 				guiWindows.set(key, { canvas });
 			} catch (e) {
-				console.warn("[grb] GUI window render failed:", e?.message);
+				mainLogger.event(
+					LOG_LEVEL.WARNING,
+					"Window",
+					{ chu, window: win },
+					"GUI window render failed: {}",
+					e?.message,
+				);
 			}
 			guiLoading = false;
 		}

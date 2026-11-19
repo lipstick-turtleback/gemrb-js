@@ -22,7 +22,7 @@ import { StaticDirectoryImporter } from "../../plugins/DirectoryImporter/Directo
 import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
 import { initializeSearchPath } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
-import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
+import { LOG_LEVEL, logTo, mainLogger, parseLogLevel } from "../Logging/MainLogger.js";
 import { ResourceManager } from "../ResourceManager.js";
 import { GEM_STREAM_START, StreamError } from "../Streams/DataStream.js";
 import { decryptIfEncrypted } from "../Streams/Encryption.js";
@@ -131,11 +131,9 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	settings.GameType = detectGameType(filesystem, config);
 	settings.CD = [config.cdPaths ?? []];
 
-	const log = (level, owner, msg) => {
-		if (level === "ERROR" || level === "FATAL") logger.error(owner, "{}", msg);
-		else if (level === "WARNING") logger.warning(owner, "{}", msg);
-		else logger.debug(owner, "{}", msg);
-	};
+	// ResourceManager/KEYImporter pass GemRB's (LEVEL, owner, msg) — keep the level.
+	const log = (level, owner, msg) =>
+		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg);
 	const rm = new ResourceManager({ log });
 	// the mount order below is the pre-existing deviation (bg2ee, bg2, shared) whatever the type
 	const keyed = initializeSearchPath(

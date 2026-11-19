@@ -1,0 +1,174 @@
+# Logging — one event shape, fixed categories, live filtering
+
+Every engine and host diagnostic line is one **LogEvent** in one stream. You can
+filter that stream live in the browser dev console. The design keeps GemRB's
+logging model and adds only what the browser console needs.
+
+## GemRB's model (the base)
+
+- `Log(LEVEL, "Owner", fmt, args…)` (`core/Logging/Logging.h:30–36`) formats with
+  `{}` and dispatches a `Logger::LogMessage {level, owner, message, format}`
+  (`core/Logging/Logger.h:49–57`) to every `LogWriter`. Each writer has its own
+  level (`Logger.h:59–73`; `Loggers/Stdio.cpp` is the console writer).
+- Levels (`Logger.h:31–40`): `INTERNAL(-1) FATAL(0) ERROR(1) WARNING(2) MESSAGE(3)
+COMBAT(4) DEBUG(5)`. Higher numbers are chattier, and `INTERNAL` cannot be
+  suppressed.
+- Verbose traces are gated by **DebugMode** bits (`core/Debug.h:14–28`:
+  `CUTSCENE VARIABLES ACTIONS TRIGGERS VIEWS WINDOWS FONTS TEXT PATHFINDER
+PROJECTILES`), for example `InDebugMode(DebugMode::ACTIONS)` around the action
+  trace (`GameScript/GameScript.cpp:2276–2281`) and `ScriptDebugLog(bit, …)`
+  (`GameScript.h:342–348`). GemRB filters only by level and by these bits. It has
+  no category axis.
+
+The port keeps all of this. Engine call sites use the upstream form unchanged:
+`log(LogLevel.COMBAT, "Attack", "{}", buffer)` from `core/Logging/Logging.js`.
+`logData(level, owner, data, fmt, …)` is the same call with a structured payload
+(a port addition).
+
+## The LogEvent shape
+
+`packages/engine/src/core/Logging/MainLogger.js` (`createLogger`) produces:
+
+| field       | meaning                                                                         |
+| ----------- | ------------------------------------------------------------------------------- |
+| `time`      | ms timestamp (injected clock)                                                   |
+| `level`     | GemRB LogLevel number                                                           |
+| `levelName` | `fatal` `error` `warning` `message` `combat` `debug` `internal`                 |
+| `category`  | one of the fixed categories below                                               |
+| `owner`     | the GemRB `Log()` owner (`GameScript`, `Actor`, `EffectQueue`, …)               |
+| `message`   | formatted message (`{}` applied)                                                |
+| `data`      | optional JSON-friendly payload: names, ids, numbers. Never live engine objects. |
+| `text`      | rendered console line: `HH:MM:SS.mmm level   [category:Owner] message`          |
+
+The default sink prints `text` with `console.error`, `console.warn` or
+`console.log` according to the level. It passes `data` as a second argument, so
+the browser console shows an expandable object. The logger also keeps a bounded
+`recent()` history and a `subscribe()` hook.
+
+## Categories (fixed)
+
+`boot` · `resource` · `script` · `loop` · `state` · `store` · `steal` · `combat` ·
+`dialog` · `spell` · `travel` · `render` · `audio` · `gui` · `other`. The
+descriptions live in `LogCategory`.
+
+The category is **derived from the owner** through `OWNER_CATEGORY` (case-insensitive),
+so engine sites keep GemRB's owners. The exceptions:
+
+- An explicit `data.category` wins. It is used only by boot-side projections, for
+  example `Map` "loading area" → `travel`.
+- The `Actor` owner logging at `COMBAT` maps to `combat` (`Actor.cpp:4604`). At
+  any other level it maps to `state`.
+- An unknown owner at `COMBAT` maps to `combat`. Any other unknown owner maps to
+  `other`, which signals that the owner is missing from the table.
+
+| category | owners (examples)                                                                      |
+| -------- | -------------------------------------------------------------------------------------- |
+| resource | ResourceManager, KEYImporter, 2DA, TLK, ARE, BAMImporter, CREImporter…, CharAnimations |
+| script   | GameScript, GSUtils, Actions, Triggers, Matching, Cutscene, ActionOverride             |
+| loop     | Loop                                                                                   |
+| state    | Game, Map, Party, Pause, Door, InfoPoint, Variables, Inventory                         |
+| store    | Store, STOImporter                                                                     |
+| steal    | PickPockets, Steal                                                                     |
+| combat   | Attack, InitRound, ModifyDamage, DamageReduction, Actor at COMBAT                      |
+| dialog   | DialogHandler                                                                          |
+| spell    | Spell, Spellbook, Scriptable (cast path), EffectQueue, FXOpcodes, Projectile, VVC      |
+| travel   | WorldMap, PathFinder, Movable                                                          |
+| render   | Render, Video, TileMap                                                                 |
+| gui      | Window, Control, Font, DisplayMessage, GameControl                                     |
+
+## Filtering
+
+There is a global threshold (`setLevel`, GemRB's `SetMainLogLevel`). Each
+category can override it: `setCategoryLevel(cat, level | "off" | "inherit")`,
+`enable(cat)` (shows everything, i.e. debug), `disable(cat)`. A line passes when
+`level <= threshold(category)`. `INTERNAL` always passes. `getConfig()` and
+`setConfig()` give a JSON form of the filter.
+
+**DebugMode sync.** When a category is shown at `MESSAGE` or chattier, its
+DebugMode bits switch on (`CATEGORY_DEBUG_MODES`): script → ACTIONS, TRIGGERS,
+CUTSCENE; state → VARIABLES; travel → PATHFINDER; spell → PROJECTILES; gui →
+VIEWS, WINDOWS, FONTS, TEXT. One toggle therefore drives both GemRB knobs, and a
+muted category also skips building its traces. Only explicit filter changes sync
+the bits. Creating a logger never touches them.
+
+**Routing.** `routeGemRBLog(logger)` installs one `LogWriter`, so GemRB's global
+`Log()` reaches the logger. `bootEngine` routes to its injected logger, and the
+module default routes to `mainLogger`. `logTo(logger, level, owner, msg, data)`
+degrades gracefully to duck-typed test loggers.
+
+## Host projection (`apps/game/log-console.js`)
+
+`window.__grbLog` is the filter in the dev console. It is saved in
+`localStorage["grb.log.v1"]`, and `?grbLog=<level>` overrides the global level
+for one page load:
+
+```js
+__grbLog.help();
+__grbLog.list(); // console.table of categories + levels
+__grbLog.level("debug");
+__grbLog.enable("combat"); // default: debug
+__grbLog.set("script", "warning");
+__grbLog.disable("loop");
+__grbLog.only("combat", "spell");
+__grbLog.all(); // every category inherits the global level
+__grbLog.reset(); // defaults: global message, loop warning
+__grbLog.recent({ category: "dialog", limit: 20 });
+__grbLog.debugMode("TRIGGERS", true); // raw GemRB bits
+```
+
+Debug tools › **Log filter** is the same filter as a form, with one select per
+category. The host never creates events for engine behavior. It only filters
+them, prints them, and adds host-only lines: missing sprite or GUI art, the
+render readiness line, and dialog text once the TLK string resolves.
+
+## What is logged where
+
+- **Resources.** `ResourceManager`/`KEYImporter` keep their `(LEVEL, owner, msg)`
+  levels. A resource the engine asked for and did not get is reported once by
+  the boot cache: `Couldn't find <kind> '<ref>'.`, as a WARNING for content
+  (BAM/VVC/ITM/SPL/CRE/DLG/BCS/PRO/area) and a MESSAGE for tables and IDS, which
+  are often optional probes (`GameData::LoadTable(silent)`). Undecodable BAM
+  frames, missing sounds, VVCs and host sprite or GUI art are WARNINGs, each
+  logged once. ResourceBytes probe misses are DEBUG.
+- **Script.** The ACTIONS trace sits at its upstream position, once per action
+  start, at MESSAGE (see the deviations below). `ScriptDebugLog` covers the
+  ActionOverride and sleep exceptions (`GameScript.cpp:2254–2273`). A failed
+  ActionOverride is an ERROR. An action whose target object selects nothing is a
+  WARNING (port addition; Player2–6 are exempt, as upstream). Cutscene mode
+  on/off is gated by CUTSCENE.
+- **State.** Party join/leave, area changes, doors, regions and pause are MESSAGE.
+  SetVariable is a DEBUG trace gated by VARIABLES. An invalid variable scope is a
+  WARNING (`GSUtils.cpp:1792`).
+- **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
+  PerformAttack (`Actor.cpp:7382–7664`) and DisplayCombatFeedback (`:4604`,
+  `:4658`, `:4671`) carry roll/damage data. Death is a COMBAT line (port addition).
+- **Spells and effects.** The cast start is MESSAGE (port addition). The upstream
+  `Scriptable` cast errors are kept. A targetless opcode is MESSAGE
+  (`EffectQueue.cpp:1237`). An opcode with no handler in this port is a WARNING,
+  once per opcode.
+- **Stores and stealing.** Every StoreSession transaction is logged: MESSAGE on
+  success, WARNING with the reason on refusal. PickPockets outcomes are logged
+  under `PickPockets` (port addition).
+- **Dialog.** State and end are MESSAGE, lines and options are DEBUG (engine side,
+  with strRefs). The host adds the resolved text as MESSAGE.
+- **Loop.** A DEBUG `tick N` per game-loop update, guarded by `isEnabled`. It is
+  muted by default (loop at warning).
+
+## Deviations from GemRB
+
+- **Category axis.** Categories are a port addition, derived from owners. GemRB
+  filters by level and DebugMode only.
+- **ACTIONS trace level and frequency.** Upstream logs at WARNING so the trace
+  survives its single global level, and it logs on every ExecuteAction. The port
+  logs at MESSAGE so that warnings stay reserved for problems, and only once per
+  action start, because blocking actions re-dispatch every tick.
+- **Structured `data`.** LogMessage gains an optional payload. Upstream has only
+  the formatted text.
+- **Extra observation points** are marked "Port addition" at each site: missing
+  action targets, unported opcodes, death, cast start, SetVariable trace,
+  pickpocket and store outcomes, dialog events and loop ticks. They only observe;
+  none of them changes behavior.
+
+Pinned by `packages/engine/test/logging.test.js` (shape, categories, filter,
+DebugMode sync, Log() bridge), `packages/engine/test/log-sites.test.js` (engine
+sites), and `apps/game/log-console.test.js` (`__grbLog` persistence).

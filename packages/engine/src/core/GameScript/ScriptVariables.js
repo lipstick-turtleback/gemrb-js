@@ -9,7 +9,10 @@
 
 // Scoped variable operations from GemRB core/GameScript/GSUtils.cpp.
 
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log, logData } from "../Logging/Logging.js";
 import { Point } from "../Region.js";
 
 export class ScriptVariables {
@@ -54,7 +57,30 @@ export class ScriptVariables {
 
 	setVariable(sender, name, value, context = "") {
 		const { vars, key } = this.#address(sender, name, context);
-		vars?.updateOrCreate(key, value >>> 0, this.noCreate);
+		if (!vars) {
+			// GSUtils.cpp:1792–1794
+			if (inDebugMode(DebugMode.VARIABLES))
+				Log(LogLevel.WARNING, "GameScript", "Invalid variable {} {} in SetVariable", context, name);
+			return;
+		}
+		// Port addition: the VARIABLES trace of every successful set (globals are
+		// game state; upstream only reports the invalid case above).
+		if (inDebugMode(DebugMode.VARIABLES))
+			logData(
+				LogLevel.DEBUG,
+				"Variables",
+				{
+					scope: context || null,
+					name: key,
+					value: value >>> 0,
+					sender: sender?.getScriptName?.() ?? null,
+				},
+				"SetVariable {}{} = {}",
+				context ? `${context}:` : "",
+				key,
+				value >>> 0,
+			);
+		vars.updateOrCreate(key, value >>> 0, this.noCreate);
 	}
 
 	/** Null represents an invalid scope. An unset variable in a valid scope reads as zero. */

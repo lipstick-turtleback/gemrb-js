@@ -33,13 +33,16 @@ export const LogLevel = Object.freeze({
 	count: 6,
 });
 
-/** Logger::LogMessage (Logger.h:49–57). */
+/** Logger::LogMessage (Logger.h:49–57). `data` is a port addition: an
+ * optional structured payload (JSON-friendly) riding beside the formatted
+ * message for the host's filterable console (specs/logging.md). */
 export class LogMessage {
-	constructor(level = LogLevel.DEBUG, owner = "", message = "", format = null) {
+	constructor(level = LogLevel.DEBUG, owner = "", message = "", format = null, data = undefined) {
 		this.level = level;
 		this.owner = owner;
 		this.message = message;
 		this.format = format;
+		if (data !== undefined) this.data = data;
 	}
 }
 

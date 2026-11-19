@@ -90,6 +90,15 @@ export function log(level, owner, message, ...args) {
 	logMsg(new LogMessage(level, owner, formatMessage(message, args), Logger.MSG_STYLE));
 }
 
+/**
+ * Log with a structured payload (port addition, specs/logging.md): the same
+ * Log() dispatch, plus `data` on the LogMessage for the host console. Call
+ * sites keep GemRB's level/owner/fmt; `data` carries names/ids, never live objects.
+ */
+export function logData(level, owner, data, message, ...args) {
+	logMsg(new LogMessage(level, owner, formatMessage(message, args), Logger.MSG_STYLE, data));
+}
+
 /** error (Logging.h:38–43) — FATAL then abort (upstream exit(1); JS throws). */
 export function error(owner, format, ...args) {
 	log(LogLevel.FATAL, owner, format, ...args);
