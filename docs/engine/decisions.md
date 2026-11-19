@@ -1349,6 +1349,7 @@ scripts toggling named area animations (fires, glows, PST/BG2 ambient props) did
 `node scripts/soak-spells.mjs [prefix|all] [ticks]` casts every spell in the key (ReallyForceSpell by number, else
 ApplySpellRES by resref) from a level-20 caster at an adjacent creature and ticks the engine, reporting exceptions/ERRORs.
 First run: 4 distinct crashes (462 spells had no number and went unexercised until the ApplySpellRES fallback). Fixed:
+
 - **ApplySpell / ApplySpellRES** (a top-5 action in real scripts: 1681 uses) crashed on every call: `projectileServices.applySpell`
   passed `fxServices` to `Spell.getEffectBlock`, which then used its bare-array default queue (no `checkImmunity`). It now gets a
   real `EffectQueue` factory + apply seam.
@@ -1359,8 +1360,8 @@ First run: 4 distinct crashes (462 spells had no number and went unexercised unt
 - **Prefetch gap**: spells cast by other effects (opcodes 0x92/0x94/0xe8 `fx_cast_spell*`) were never prefetched, so
   `DirectlyCastSpell`'s `getSpell` (cache-only here, lazy in GemRB) silently dropped the cast; `prefetchParsed` now follows them.
   `Scriptable.castSpell` additionally aborts cleanly (logged ERROR) instead of dereferencing a missing spell.
-Existing unit mocks had encoded the wrong shapes (list-returning `readResRefTable`, reference-identity `Pos`); updated to the real
-contracts. Result: 1648/1648 spells × 25 ticks, 0 exceptions. Totals: unit 2548/2420/0 (GRB_TEST_DATA=1 2539/0; GRB_TEST_EE=1 9/9).
+  Existing unit mocks had encoded the wrong shapes (list-returning `readResRefTable`, reference-identity `Pos`); updated to the real
+  contracts. Result: 1648/1648 spells × 25 ticks, 0 exceptions. Totals: unit 2548/2420/0 (GRB_TEST_DATA=1 2539/0; GRB_TEST_EE=1 9/9).
 
 ## 2026-11-19 — Item / dialog / creature soaks; CharAnimations.lockPalette shadowing
 
@@ -1372,3 +1373,8 @@ method (C++ `lockPalette` vs `LockPalette`); the instance field shadowed the met
 renamed `LockPalette` (C++ spelling). A scan for other field/method name collisions found only `GameControl.viewport`
 (dead `viewport()` method; callers use the host facade or `getViewport()`), left as is. 4735/4735 creatures now clean.
 Totals: unit 2549/2421/0.
+
+Store soak (`scripts/soak-stores.mjs`): all 172 EE stores opened as sessions; 1477 buys, 1473 sells (+ identify, steal, inn rooms,
+tavern drinks, temple cures) → 0 exceptions. (Harness note: `Inventory.getSlotItem` throws for out-of-range slots exactly like
+GemRB's `[[noreturn]] InvalidSlot`.) Review pass 4 (unchecked 441 → 436): Help, AddExperienceParty, SetCursorState (CS_HIDEGUI 16),
+TakePartyItemAll (MIC enum −2/−1/0/1 verified), DropInventory. Totals: unit 2549/2421/0.

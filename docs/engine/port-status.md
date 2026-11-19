@@ -158,42 +158,43 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 **reviewed** (`reviewed against upstream`, code-review proven faithful) →
 **verified** (`verified, unit-tested`, pinned by a headless unit test).
 
-| Tier | Count | Share |
-| --- | --- | --- |
-| unchecked (transcribed, never checked) | 441 | 58.7% |
-| reviewed (code-review proven faithful) | 175 | 23.3% |
-| verified (headless unit test pins it) | 135 | 18.0% |
-| **total** | **751** | 100% |
+| Tier                                   | Count   | Share |
+| -------------------------------------- | ------- | ----- |
+| unchecked (transcribed, never checked) | 436     | 58.1% |
+| reviewed (code-review proven faithful) | 180     | 24.0% |
+| verified (headless unit test pins it)  | 135     | 18.0% |
+| **total**                              | **751** | 100%  |
 
 **Realistic working parity — two separate gaps:**
+
 1. **Structural:** engine-wide faithful-port coverage is ~90.8% LOC; the "Remaining
    (realistic)" line above is the ~9.2% LOC still un-transcribed (unported slices of the
    partial files). Filling every `not implemented:` stub ≠ 100% structural coverage.
 2. **Verification:** the 751 bulk-translated methods all have bodies, but "has a body" ≠
-   "works". Only **310 (41.3%) are proven** (175 code-review,
-   135 test-pinned); **441 (58.7%) are unverified** and may carry bugs.
-The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
-ports, wire their injected services, and pin the behavior with headless tests.
+   "works". Only **315 (41.9%) are proven** (180 code-review,
+   135 test-pinned); **436 (58.1%) are unverified** and may carry bugs.
+   The engine is **not ready**: finish transcribing the remaining LOC, then verify the unchecked
+   ports, wire their injected services, and pin the behavior with headless tests.
 
-| File | unchecked | reviewed | verified |
-| --- | --- | --- | --- |
-| core/GameScript/ActionLinks.js | 358 | 63 | 1 |
-| core/GameScript/StatTriggerLinks.js | 29 | 0 | 95 |
-| core/Scriptable/Actor.js | 3 | 101 | 2 |
-| plugins/IWDOpcodes/IWDOpcodes.js | 32 | 0 | 0 |
-| core/GameScript/DialogLinks.js | 1 | 0 | 12 |
-| core/GameScript/GSUtils.js | 0 | 0 | 13 |
-| core/GameData.js | 0 | 0 | 10 |
-| core/Inventory.js | 2 | 6 | 0 |
-| core/CharAnimations.js | 2 | 1 | 0 |
-| core/Game.js | 0 | 3 | 0 |
-| core/GameScript/ScriptLinks.js | 2 | 0 | 1 |
-| core/Projectile.js | 3 | 0 | 0 |
-| core/GameScript/VariableLinks.js | 2 | 0 | 0 |
-| core/Map.js | 0 | 1 | 1 |
-| core/Streams/DataStream.js | 2 | 0 | 0 |
-| core/DisplayMessage.js | 1 | 0 | 0 |
-| core/EffectQueue.js | 1 | 0 | 0 |
-| core/RNG.js | 1 | 0 | 0 |
-| plugins/AREImporter/AREImporter.js | 1 | 0 | 0 |
-| plugins/CREImporter/CREImporter.js | 1 | 0 | 0 |
+| File                                | unchecked | reviewed | verified |
+| ----------------------------------- | --------- | -------- | -------- |
+| core/GameScript/ActionLinks.js      | 353       | 68       | 1        |
+| core/GameScript/StatTriggerLinks.js | 29        | 0        | 95       |
+| core/Scriptable/Actor.js            | 3         | 101      | 2        |
+| plugins/IWDOpcodes/IWDOpcodes.js    | 32        | 0        | 0        |
+| core/GameScript/DialogLinks.js      | 1         | 0        | 12       |
+| core/GameScript/GSUtils.js          | 0         | 0        | 13       |
+| core/GameData.js                    | 0         | 0        | 10       |
+| core/Inventory.js                   | 2         | 6        | 0        |
+| core/CharAnimations.js              | 2         | 1        | 0        |
+| core/Game.js                        | 0         | 3        | 0        |
+| core/GameScript/ScriptLinks.js      | 2         | 0        | 1        |
+| core/Projectile.js                  | 3         | 0        | 0        |
+| core/GameScript/VariableLinks.js    | 2         | 0        | 0        |
+| core/Map.js                         | 0         | 1        | 1        |
+| core/Streams/DataStream.js          | 2         | 0        | 0        |
+| core/DisplayMessage.js              | 1         | 0        | 0        |
+| core/EffectQueue.js                 | 1         | 0        | 0        |
+| core/RNG.js                         | 1         | 0        | 0        |
+| plugins/AREImporter/AREImporter.js  | 1         | 0        | 0        |
+| plugins/CREImporter/CREImporter.js  | 1         | 0        | 0        |

@@ -2102,7 +2102,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddExperienceParty (Actions.cpp:2988–2992) — unverified, mechanically translated:
+	// AddExperienceParty (Actions.cpp:2988–2992) — reviewed against upstream (body matches).
 	[
 		"addexperienceparty",
 		(sender, action, runtime) => {
@@ -3387,7 +3387,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Help (Actions.cpp:5164–5172) — shout 0; unverified, mechanically translated:
+	// Help (Actions.cpp:5164–5172) — shout 0 — reviewed against upstream (body matches).
 	[
 		"help",
 		(sender) => {
@@ -4683,7 +4683,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DropInventory (Actions.cpp:4543–4551) — unverified, mechanically translated:
+	// DropInventory (Actions.cpp:4543–4551) — reviewed against upstream (body matches).
 	[
 		"dropinventory",
 		(sender) => {
@@ -5348,7 +5348,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemAll (Actions.cpp:4190–4198) — unverified, mechanically translated:
+	// TakePartyItemAll (Actions.cpp:4190–4198) — reviewed against upstream (body matches).
 	[
 		"takepartyitemall",
 		(sender, action, runtime) => {
@@ -6712,7 +6712,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16; unverified, mechanically translated:
+	// SetCursorState (Actions.cpp:827–839) — CS_HIDEGUI=16 — reviewed against upstream (body matches).
 	[
 		"setcursorstate",
 		(sender, action, runtime) => {
