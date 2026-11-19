@@ -782,10 +782,11 @@ async function boot(filesystem, label) {
 	const startArea = startTable?.getRow(startRow)?.[0];
 	if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
 	let areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
-	if (!debugMode) {
-		setStatus("loading campaign and persistent characters…");
-		await eng.loadCampaignTemplate();
-	}
+	// Debug area jumps load BALDUR.GAM too: its non-party NPCs (Aerie, Jaheira…) are
+	// global script targets (Matching → game.findNPC, GameScript.cpp GetActorFromObject),
+	// so skipping it broke e.g. AR0607's MoveGlobal/Polymorph("Aerie") block.
+	setStatus("loading campaign and persistent characters…");
+	await eng.loadCampaignTemplate();
 	// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
 	// Full character-generation choices remain pending; the extra party is debug-only.
 	const party = [

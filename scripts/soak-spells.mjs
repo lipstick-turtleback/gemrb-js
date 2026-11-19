@@ -85,7 +85,16 @@ if (process.env.TRAP) {
 	Object.defineProperty(caster, "SpellResRef", {
 		get: () => v,
 		set: (x) => {
-			if (x === "" && v) console.log("SpellResRef cleared:", v, new Error().stack.split("\n").slice(2, 6).join(" | ").replace(/file:\/\/\/[^ ]*\/src\//g, ""));
+			if (x === "" && v)
+				console.log(
+					"SpellResRef cleared:",
+					v,
+					new Error().stack
+						.split("\n")
+						.slice(2, 6)
+						.join(" | ")
+						.replace(/file:\/\/\/[^ ]*\/src\//g, ""),
+				);
 			v = x;
 		},
 	});
@@ -100,11 +109,21 @@ tick(10);
 let done = 0;
 for (const ref of spells) {
 	cur = ref;
-	if (process.env.TRACE) console.log('->', ref);
+	if (process.env.TRACE) console.log("->", ref);
 	try {
 		await eng.cache.prefetchParsed?.(ref, "spl");
 		await eng.cache.prefetchSpell?.(ref);
-		if (process.env.TRACE) console.log('   spl cached:', !!eng.gameData.getSpell(ref, true), 'caster alive:', !caster.isDead?.(), 'HP', caster.getStat(IE.IE_HITPOINTS), 'areaactors', map.actors.length);
+		if (process.env.TRACE)
+			console.log(
+				"   spl cached:",
+				!!eng.gameData.getSpell(ref, true),
+				"caster alive:",
+				!caster.isDead?.(),
+				"HP",
+				caster.getStat(IE.IE_HITPOINTS),
+				"areaactors",
+				map.actors.length,
+			);
 		const num = resolveSpellNumber(ref);
 		// spells without a classic number (internal #-prefixed ones) go through ApplySpellRES by resref
 		const action =
@@ -150,7 +169,10 @@ for (const ref of spells) {
 					.replace(/file:\/\/\/.*\/src\//, ""),
 			)
 			.join(" <- ");
-		note("THROW", `${err.message} @ ${frame}${process.env.TRACE ? ` [SpellResRef=${caster.SpellResRef}]` : ""}`);
+		note(
+			"THROW",
+			`${err.message} @ ${frame}${process.env.TRACE ? ` [SpellResRef=${caster.SpellResRef}]` : ""}`,
+		);
 	}
 }
 for (const [k, e] of [...found].sort((a, b) => b[1].n - a[1].n))

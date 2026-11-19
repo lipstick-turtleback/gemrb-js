@@ -372,3 +372,64 @@ test("tables absent from the install fall back to the vendored unhardcoded set, 
 	assert.ok(eng.gameData.getVBData("SPECIAL_COUNT") > 0);
 	assert.equal(warnings.filter((w) => /VCDETAIL/i.test(w)).length, 0);
 });
+
+test("script runtime setPause (TextScreen/PauseGame) drives the engine pause with PF_QUIET/PF_FORCED bits", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const quiet = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	const rt = eng.game.services.scriptRuntime;
+	assert.equal(eng.isPaused(), false);
+	rt.setPause(1, 1); // PauseState::On, PF_QUIET
+	assert.equal(eng.isPaused(), true);
+	rt.setPause(0, 1); // PauseState::Off
+	assert.equal(eng.isPaused(), false);
+});
+
+test("AR0602 prefetches the 2DA named by TakeItemListPartyNum (IMPORT01–03) so the sync LoadTable hits", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: {
+			warning() {},
+			error() {},
+			fatal() {},
+			once() {},
+			debug() {},
+			message() {},
+			combat() {},
+			getLevel: () => 0,
+		},
+		getMilliseconds: () => 0,
+	});
+	await eng.cache.prefetchArea("AR0602");
+	for (const ref of ["IMPORT01", "IMPORT02", "IMPORT03"]) {
+		const t = eng.gameData.loadTable(ref, true);
+		assert.ok(t, `${ref}.2da cached`);
+		assert.ok(t.getRowCount() > 0, `${ref}.2da has item rows`);
+	}
+});

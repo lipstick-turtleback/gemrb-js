@@ -209,7 +209,20 @@ for (const name of names) {
 				`${name}: ${map.actors.length} actors, ${hurt} below max HP, dead ${map.actors.filter((a) => a.isDead?.()).length}`,
 			);
 		}
-		if (process.env.STATE) console.log(name, "end state: paused", eng.isPaused?.(), "currentArea", eng.game.currentArea, "pcs", eng.game.pcs.length, "cutscene", eng.game.gameControl?.inCutSceneMode?.(), "dlgflags", eng.game.gameControl?.getDialogueFlags?.());
+		if (process.env.STATE)
+			console.log(
+				name,
+				"end state: paused",
+				eng.isPaused?.(),
+				"currentArea",
+				eng.game.currentArea,
+				"pcs",
+				eng.game.pcs.length,
+				"cutscene",
+				eng.game.gameControl?.inCutSceneMode?.(),
+				"dlgflags",
+				eng.game.gameControl?.getDialogueFlags?.(),
+			);
 		for (const pc of eng.game.pcs.slice()) {
 			try {
 				eng.game.leaveParty?.(pc);

@@ -1402,3 +1402,19 @@ first in H, 'E' files for the mirrored half); (2) `resolveActorBody` uses the st
 `CharAnimations.getAnimResRef` (READY, orientation 0) for every other type. Checked against both installs: all 341 avatar rows now
 resolve to existing BAMs except genuinely absent ones (IWD types, a few EE-only). Pinned by `apps/game/body-resref.test.js` +
 `avatars.test.js`. Totals: unit 2554/2425/0.
+
+## 2026-11-19 — script-named tables, debug campaign load, and why prefetch-guessing is retired
+
+User logs: AR0602 `missing stats table IMPORT01–03.2da` (TakeItemListPartyNum), AR0607 `Aerie` not found
+(MoveGlobal/Polymorph/SetBeenInPartyFlags), `missing BCS script cutskip2` (SetAreaScript inside the `newgame` cutscene).
+Common cause: GemRB reads every resource lazily and synchronously on first use (`GameData::LoadTable/GetItem/…` →
+`ResourceManager::GetResourceStream`, core/ResourceManager.cpp:166 → `KEYImporter::GetStream`, KEYImporter.cpp:207–236 →
+`BIFImporter::GetStream`, BIFImporter.cpp:137–157); our engine reads from an async-prefetched cache, so anything the boot
+scan did not predict is "missing". Landed now: (1) the BCS scan also prefetches the 2DA operand of TakeItemList/
+TakeItemListParty/TakeItemListPartyNum/SetToken2DA (Actions.cpp:4798,4811,4828,7667); (2) the host's `?debug=1&area=` path
+now loads BALDUR.GAM too, whose non-party NPCs are global script targets (Matching → `game.findNPC`), so Aerie exists.
+Tried and **rejected**: a complete operand table + recursive script/dialog/creature scan. Unbounded, it never finished from
+BALDUR.BCS; bounded to 3 hops, it still ran for minutes, and any bound still misses. Owner decision: replace guessing with
+GemRB's synchronous on-demand read path (next work), and AGENTS.md rule 11 — mirror GemRB, no home-grown mechanisms.
+The `newgame` "Failed to find CutSceneID target" errors are faithful (GameScript.cpp:1970) with a 1-PC party.
+Totals: unit 2556/2425/0.

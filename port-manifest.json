@@ -56,9 +56,7 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/FogRenderer.js",
-			"tests": [
-				"packages/engine/test/batch53-fogrenderer.test.js"
-			],
+			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
 			"round": 679,
 			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
 			"portPercent": 62
@@ -72,9 +70,7 @@
 			"target": "packages/engine/src/core/FogRenderer.js",
 			"round": 447,
 			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs",
-			"tests": [
-				"packages/engine/test/batch53-fogrenderer.test.js"
-			],
+			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
 			"portPercent": 50
 		},
 		"core/Game.cpp": {
@@ -355,10 +351,7 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/Inventory.js",
-			"tests": [
-				"packages/engine/test/inventory.test.js",
-				"packages/engine/test/store.test.js"
-			],
+			"tests": ["packages/engine/test/inventory.test.js", "packages/engine/test/store.test.js"],
 			"round": 540,
 			"notes": "All vocabularies (ASI/SLOT/IE_INV_ITEM/EQUIP/ieInventoryType), CREItem (+CopySTOItem/ResolveExpiry), ItemExtHeader, all fields and ~57 of 90 declarations ported. Remaining: the equip/weapon-animation family declarations (see Inventory.cpp).",
 			"portPercent": 57
@@ -464,9 +457,7 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
-			"tests": [
-				"packages/engine/test/batch18-projectile.test.js"
-			],
+			"tests": ["packages/engine/test/batch18-projectile.test.js"],
 			"round": 865,
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState. AddTrail/BendPosition/CreateAnimations/CreateCompositeAnimation/CreateIteration/CreateOrientedAnimations/Draw/DrawChildren/DrawExplosion/DrawLine/DrawPopping/DrawTravel/DrawingRegion/GetPaletteCopy/GetSmokeAnim/GetTarget/ProcessEffects/SecondaryTarget/SetEffectsCopy/SetupPalette/SetupWall/SpawnChild/SpawnFragment mechanically translated (unverified, r680); Setup/DoStep/Payload later stages CENSUS r863 genuine gaps: GetCastingOffset, GetEllipseOffset, GetEllipseSize. r865 mechanical-copy (owner directive, unverified): ported GetStartOffset (Projectile.cpp:2193) and its static helpers GetCastingOffset (2109, GA_BIGBAD hardcoded offsets mirrored across N–S), GetEllipseOffset (2171, 2·sqrt(a·b/(a+b)) int math), GetEllipseSize (2180, circle-size ellipse; touch multiplier is a host input seam, headless 1.1). Replaces the former host-seam stub; sanity-checked across orientations + BIGBAD/PST/null. r920 boot-combat (verified): Setup (215–338, raster/audio limbs as seams), DoStep (681–792, pixel-path stepping + 2× slowdown + interpolation), Payload (411–493, effect application via ProcessEffects + AddAllEffects), ApplyDefault (518–526) ported — the travel/damage state machine is live; services ctor seam added; nextTarget attaches path.currentStep. Pinned end-to-end by boot-combat.test.js (attack projectile flies, fx_damage lands, death finalizes). r924: getNextExplosionState now calls SecondaryTarget (Projectile.cpp:1757) — area projectiles apply effects; nextTarget copies the Destination Point by value.",
 			"portPercent": 88
@@ -478,9 +469,7 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
-			"tests": [
-				"packages/engine/test/batch18-projectile.test.js"
-			],
+			"tests": ["packages/engine/test/batch18-projectile.test.js"],
 			"round": 485,
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState (LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 stubs); Setup/DoStep/Draw/Payload later stages",
 			"portPercent": 80
@@ -568,9 +557,7 @@
 			"target": "packages/engine/src/core/Scriptable/Container.js",
 			"round": 530,
 			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw mechanically translated (unverified, r679); RefreshGroundIcons rendering host-side CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
-			"tests": [
-				"packages/engine/test/batch65-container.test.js"
-			],
+			"tests": ["packages/engine/test/batch65-container.test.js"],
 			"portPercent": 82
 		},
 		"core/Scriptable/Container.h": {
@@ -610,9 +597,7 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
 			"round": 564,
-			"tests": [
-				"packages/engine/test/stat-trigger-links.test.js"
-			],
+			"tests": ["packages/engine/test/stat-trigger-links.test.js"],
 			"portPercent": 75
 		},
 		"core/Scriptable/Highlightable.cpp": {
@@ -669,9 +654,7 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
-			"tests": [
-				"packages/engine/test/info-point.test.js"
-			],
+			"tests": ["packages/engine/test/info-point.test.js"],
 			"round": 528,
 			"portPercent": 90
 		},
@@ -788,9 +771,7 @@
 			"wave": 1,
 			"status": "partial",
 			"round": 490,
-			"tests": [
-				"packages/engine/test/batch59-spellbook.test.js"
-			],
+			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
 			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo; ORDERED_KNOWN_SPELLS name ordering + dump debug later stages",
 			"portPercent": 85
 		},
@@ -801,9 +782,7 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/System/VFS.js",
-			"tests": [
-				"packages/engine/test/batch49-vfs.test.js"
-			],
+			"tests": ["packages/engine/test/batch49-vfs.test.js"],
 			"round": 665,
 			"notes": "COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator, PathAppend/PathJoin/PathJoinExt/FixPath/ExtractFileFromPath/ResolveFilePath all ported. The fs ops (FileExists/DirExists/FileModificationTime/MakeDirectory/DelTree/HomePath/DirectoryIterator/ResolveCase) are the platform seam — owned by the @grb/platform-* adapters, not unported engine behavior.",
 			"portPercent": 55
@@ -864,9 +843,7 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileProps.js",
-			"tests": [
-				"packages/engine/test/search-map-runtime.test.js"
-			],
+			"tests": ["packages/engine/test/search-map-runtime.test.js"],
 			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
 			"round": 529,
 			"portPercent": 70
@@ -894,9 +871,7 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/TraversabilityCache.js",
 			"notes": "Actor footprint and cell tokens. Incremental cache state remains pending.",
-			"tests": [
-				"packages/engine/test/find-path.test.js"
-			],
+			"tests": ["packages/engine/test/find-path.test.js"],
 			"round": 533,
 			"portPercent": 65
 		},
@@ -907,9 +882,7 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
-			"tests": [
-				"packages/engine/test/batch52-video.test.js"
-			],
+			"tests": ["packages/engine/test/batch52-video.test.js"],
 			"round": 679,
 			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; mechanically translated as host-driver delegations (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
 			"portPercent": 85
@@ -921,9 +894,7 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
-			"tests": [
-				"packages/engine/test/batch52-video.test.js"
-			],
+			"tests": ["packages/engine/test/batch52-video.test.js"],
 			"round": 454,
 			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables); drawing primitives/SwapBuffers/display driver are the host video seam",
 			"portPercent": 60
@@ -953,9 +924,7 @@
 			"wave": 3,
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
-			"tests": [
-				"packages/engine/test/batch58-iwdopcodes.test.js"
-			],
+			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
 			"round": 907,
 			"notes": "stages 1-20: 56 prior handlers + cutscene/protection_from_evil/armor_of_faith + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/modal combat feats/etc.) later slices CENSUS r863: ~56 missing opcodes are IWD2-specific (feats/summons/eye spells); low priority for BG2 parity. r875 mechanical-copy (unverified): ported UndepleteSourceInnate + the IWD2 modal feats fx_power_attack/fx_expertise/fx_rapid_shot (IWDOpcodes.cpp:453/454/457), registered PowerAttack/Expertise/RapidShot (0x453/0x454/0x457); added a displayConstantStringNameString ctx seam. Sanity-checked apply/stop/no-feat/mutual-exclusion/AC-bonus/tohit-malus/already-set paths. r876 mechanical-copy (unverified): ported fx_arterial_strike/fx_hamstring (IWDOpcodes.cpp:455/456), registered ArterialStrike/HamString (0x455/0x456) — default fx.Resource to ARTSTR/HAMSTR, set BackstabResRef when star, mutual exclusion. All five IWD2 modal feats now ported (PowerAttack/Expertise/ArterialStrike/HamString/RapidShot). r877 mechanical-copy (unverified): ported fx_damage_reduction/fx_missile_damage_reduction (default 5*Parameter2 reduction, consumed by GetDamageReduction) + fx_heroic_inspiration (below-half-HP +1 hit/damage/saves + heroic icon), registered DamageReduction/HeroicInspiration/MissileDamageReduction (0x436/0x438/0x443). r878 mechanical-copy (unverified): ported fx_blink (pulsating translucence + spell failure + etherealness) and fx_disguise (avatar animation set/restore), registered Blink/Disguise (0x433/0x437). CENSUS CORRECTION: fx_slippery_mind/SlipperyMind was ALREADY ported (a duplicate was caught and removed) — the IWD2 name-diff tail continues to over-count. r879 mechanical-copy (unverified): ported fx_prayer/fx_curse (IWD2 Prayer2/Curse2, ±1 to hit + all saves + good/bad-prayer extended state, same pattern as the ported fx_recitation), registered Prayer2/Curse2 (0xf4/0xf5). r880 mechanical-copy (unverified): ported fx_tenser_transformation (temp HP + AC/to-hit/fortitude/str/con bonuses) and fx_globe_invulnerability (minor/major globe spell-state + minor-globe stat + overlay/icon), registered TensersTransformation/GlobeInvulnerability (0x444/0x450); added the STAT_BIT_OR macro. r881 mechanical-copy (unverified): ported fx_storm_shell (+15 fire/cold/electricity resist), fx_tortoise_shell (held+helpless immobility with Parameter2 opt-out), fx_aegis (physical/elemental/magic resist + 2 saves + stoneskins floor), registered StormShell/Aegis/TortoiseShell (0x422/0x426/0x432). r882 mechanical-copy (unverified): ported fx_resilient_sphere (held+helpless, combined SS_HELD|SS_RESILIENT value kept verbatim), fx_protection_from_elements (+15 fire/cold/acid/elec + 2ed magic fire/cold resist), fx_energy_drain (-5 HP/level, level drain, -param1 saves, -5 max HP/level), registered ResilientSphere/ProtectionFromElements/EnergyDrain (0x414/0x423/0x431). r883 mechanical-copy (unverified): ported fx_executioner_eyes (+4 critical-hit bonus +4 to hit), registered ExecutionerEyes (0x427). CENSUS CORRECTION: fx_suppress_hp/SuppressHP was ALREADY ported (a duplicate was caught and removed) — always check existing registrations before porting. r884 mechanical-copy (unverified): ported fx_alicorn_lance (-2 AC + glow) and fx_entropy_shield (projectile-immunity list via the r860 GetListFrom2DA), registered AlicornLance/EntropyShield (0x448/0x421); added a ctx.getListFrom2DA seam. r885 mechanical-copy (unverified): ported the gaze attacks fx_beholder_dispel_magic (SPIN164) and fx_jackalwere_gaze (SPIN179) — cast on actors within 300 via the umberhulk-gaze area-iteration pattern, registered BeholderDispelMagic/JackalWereGaze (0x125/0x127); added a ctx.applySpell seam. r886 mechanical-copy (unverified): ported fx_summon_ally/fx_summon_enemy (summon resource creature as ally/enemy via createUnsummonEffect+summonCreature), registered SummonAlly/SummonEnemy (0x42d/0x42e); added EAM_ALLY/EAM_ENEMY constants. CENSUS CORRECTION: ACVsDamageTypeModifierIWD2 was ALREADY ported as ACvsDamageType (opcode 0) — a name-variant duplicate was caught and removed. r887 mechanical-copy (unverified): ported fx_overlay_iwd (IWD1 Overlay2 — 14-mode overlay switch, mode 0 also sets the minor-globe stat), registered Overlay2 (0xf2). r888 mechanical-copy (unverified): ported fx_visual_effect_iwd2 (overlay-by-type + entangle/globe/grease/web stat bit-or, bounce modes not-applied) and fx_persistent_use_effect_list (interval spell cast via Parameter3 countdown), registered VisualEffectIWD2/PersistentUseEffectList (0x413/0x434). r889 mechanical-copy (unverified): ported fx_summon_creature2 (summon Parameter1 copies, eamods alignment mode, mode 3 at source / FX_TARGET_PRESET at fx.Pos), registered SummonCreature2 (0x103); added EAM_SOURCEENEMY/EAM_DEFAULT/eamods + FX_TARGET import. r890 mechanical-copy (unverified): ported fx_restoration (strip diseased states 4-9/13-15 via removeAllEffectsWithParam + detrimental str/int/wis/con/dex/cha modifiers via removeAllDetrimentalEffects at the base score), registered Restoration (0x447). r891 mechanical-copy (unverified): ported fx_barbarian_rage (tireless at barbarian level 20, else FATIGUE malus spell just before expiry via GetCasterObject), registered BarbarianRage (0x440). Dug GetCasterObject macro (EffectQueue.h:83 = GetGame()->GetActorByGlobalID(fx->CasterID)) and ApplyDamageNearby (IWDOpcodes.cpp:319, area damage within 20) for the remaining shroud/vitriolic opcodes. r892 mechanical-copy (unverified): ported the ApplyDamageNearby helper (IWDOpcodes.cpp:319, damage effect on actors within 20) + fx_vitriolic_sphere (periodic acid damage + dice-charge decrement), registered VitriolicSphere (0x119). r893 mechanical-copy (unverified): ported fx_shroud_of_flame (first-apply duration, shroud extstate + color mod, periodic fire damage to target + nearby via ApplyDamageNearby), registered ShroudOfFlame (0x116). r894 mechanical-copy (unverified): ported fx_shroud_of_flame2 (spell-state variant, effsof1/effsof2 periodic spell casts), registered ShroudOfFlame2 (0x116, same opcode annotation as ShroudOfFlame — the registry is name-keyed and effects.ids determines the binding). Dug resref_sof1=effsof1/resref_sof2=effsof2 (IWDOpcodes.cpp:1463-1464). r895 mechanical-copy (unverified): ported fx_rod_of_smithing (5% instant-death/8d3 vs outsiders, 1d8+3 vs golems via CheckIWDTargeting, Death/Damage effect creation), registered RodOfSmithing (0x123). Dug fx_death_ref=Death (0xd). r896 mechanical-copy (unverified): ported fx_mace_of_disruption (race/level chance table vs undead/tanari, IWDVisualSpellHit + Death effects on success), registered MaceOfDisruption (0x11c). Dug fx_iwd_visual_spell_hit_ref=IWDVisualSpellHit (0xe9). r897 mechanical-copy (unverified): ported fx_harpy_wail (SPIN166/EFF_P111 defaults, wail sound + gaze-pattern spell cast within 300), registered HarpyWail (0x126); added a ctx.playSound seam. r898 mechanical-copy (unverified): ported fx_summon_pomab (pomab 2DA table, RAND pick, summon the two resrefs at the listed positions with the real-index swap), registered SummonPomab (0x106); added a ctx.loadTable seam (Table.queryField/queryFieldSigned numeric-index API). r899 mechanical-copy (unverified): ported fx_call_lightning (DELAY_PERMANENT timing, random seen enemy via Map.getRandomEnemySeen, resource spell or electricity dice, LightningDissipate message when no victim), registered CallLightning (0x449); added a ctx.displayConstantStringName seam. r900 mechanical-copy (unverified): ported fx_day_blindness (extended-night/day gates, dark-elf/duergar CheckIWDTargeting penalty, save/to-hit/skill penalties), registered DayBlindness (0x435); added AT_OUTDOOR/AT_DAYNIGHT/AT_EXTENDED_NIGHT (Map.h MapEnv). r901 mechanical-copy (unverified): ported fx_soul_eater (eye-of-spirit dispel, soul damage, on kill summon souleatr + caster str/dex/con +1 for a turn), registered SoulEater (0x115, NO_LEVEL_CHECK); imported Actor/IF/EFFECT_FLAGS, added ctx.turnSec seam. Dug EYE_SPIRIT=4, fx_eye_spirit_ref=EyeOfTheSpirit. r902 mechanical-copy (unverified): ported fx_cloak_of_fear (eye-of-mind dispel, DELAY_PERMANENT timing, resource spell or UmberHulkGaze on nearby actors — upstream applies to the target, kept verbatim), registered CloakOfFear (0x109). r903 mechanical-copy (unverified): ported fx_effects_on_struck (hitby trigger + last-hitter in spell range -> cast resource spell back), registered EffectsOnStruck (0x429); imported TRIGGER/TEF_PROCESSED_EFFECTS, added ctx.getSpellDistance seam. r904 mechanical-copy (unverified): ported fx_animal_rage (spell-state mode, berserk check + SeeCore nearest-enemy face), registered AnimalRage (0x117); added a ctx.seeCore seam (GSUtils.seeCore with the GameScript runtime). r905 mechanical-copy (unverified): ported fx_cleave (SeeCore nearest enemy in weapon range -> reset attackcount/timers, retarget, PerformAttack + roll feedback), registered Cleave (0x442); imported withinPersonalRange/ieStrRef, added getDictionaryValue/setDictionaryValue/displayRollStringName seams. Note: Control2=fx_control(0x412), ControlUndead2=fx_control_undead(0x425) aliases. r906 mechanical-copy (unverified): ported fx_control_undead (blood-rage/prot-from-evil immunity, general gate, eye-mind dispel, 5 charm/domination modes, EA set via STAT_SET_PCF), registered ControlUndead (0x107) + ControlUndead2 alias (0x425). r907 mechanical-copy (unverified): ported fx_control (prot-from-evil deflection, slippery-mind delayed save, charm/dire/controlled feedback, EA alignment), registered Control2 (0x412).",
 			"portPercent": 99
@@ -982,9 +951,7 @@
 			"target": "packages/engine/src/core/Resources/scheduler.js (directory-source.js, key-source.js)",
 			"status": "in-progress",
 			"notes": "override > loose data dir > chitin.key ordering per Interface.cpp:InitAddResourceSources",
-			"tests": [
-				"packages/engine/test/encr.test.js"
-			]
+			"tests": ["packages/engine/test/encr.test.js"]
 		},
 		{
 			"source": "core/EffectQueue.{h,cpp} + core/Effect.cpp:181 (timing tables, ApplyEffect, PrepareDuration, Cleanup)",
@@ -1012,20 +979,14 @@
 			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
 			"target": "packages/engine/src/core/Avatars.js",
 			"status": "in-progress",
-			"tests": [
-				"packages/engine/test/avatars.test.js",
-				"apps/web/sprites.test.js"
-			],
+			"tests": ["packages/engine/test/avatars.test.js", "apps/web/sprites.test.js"],
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
 			"target": "packages/engine/src/core/Paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "in-progress",
-			"tests": [
-				"packages/engine/test/paperdoll.test.js",
-				"apps/web/sprites.test.js"
-			],
+			"tests": ["packages/engine/test/paperdoll.test.js", "apps/web/sprites.test.js"],
 			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
 		},
 		{
@@ -1088,107 +1049,69 @@
 			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
 			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name·race·type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
 			"status": "in-progress",
-			"tests": [
-				"e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"
-			],
+			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
 			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
 		}
 	],
 	"splitTargets": {
 		"packages/engine/src/index.js": {
-			"sources": [
-				"core/Interface.h"
-			],
+			"sources": ["core/Interface.h"],
 			"purpose": "Public JavaScript API over the portable GemRB subsystems."
 		},
 		"packages/engine/src/core/OpcodeRegistry.js": {
-			"sources": [
-				"core/EffectQueue.cpp"
-			],
+			"sources": ["core/EffectQueue.cpp"],
 			"purpose": "Effect opcode registration and name resolution."
 		},
 		"packages/engine/src/core/Spawn.js": {
-			"sources": [
-				"core/Map.h",
-				"core/Map.cpp"
-			],
+			"sources": ["core/Map.h", "core/Map.cpp"],
 			"purpose": "Area spawn records and authored creature groups."
 		},
 		"packages/engine/src/core/DialogFlags.js": {
-			"sources": [
-				"core/GUI/GameControl.h"
-			],
+			"sources": ["core/GUI/GameControl.h"],
 			"purpose": "Dialog and world-script gating flags."
 		},
 		"packages/engine/src/core/GameScript/VariableLinks.js": {
-			"sources": [
-				"core/GameScript/Actions.cpp",
-				"core/GameScript/Triggers.cpp"
-			],
+			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/Triggers.cpp"],
 			"purpose": "BCS variable reads, writes, and comparisons."
 		},
 		"packages/engine/src/core/GameScript/TravelLinks.js": {
-			"sources": [
-				"core/GameScript/Actions.cpp"
-			],
+			"sources": ["core/GameScript/Actions.cpp"],
 			"purpose": "BCS area travel and exit actions."
 		},
 		"packages/engine/src/core/Rest.js": {
-			"sources": [
-				"core/Game.cpp"
-			],
+			"sources": ["core/Game.cpp"],
 			"purpose": "Selection and targeting of spells cast during party rest."
 		},
 		"packages/engine/src/core/GameScript/ScriptTables.js": {
-			"sources": [
-				"core/GameScript/GameScript.cpp"
-			],
+			"sources": ["core/GameScript/GameScript.cpp"],
 			"purpose": "Build BCS action, trigger, and object dispatch from IDS tables."
 		},
 		"packages/engine/src/core/GameScript/ScriptVariables.js": {
-			"sources": [
-				"core/GameScript/GSUtils.cpp"
-			],
+			"sources": ["core/GameScript/GSUtils.cpp"],
 			"purpose": "Resolve BCS variable scope and storage."
 		},
 		"packages/engine/src/core/PathFinderWorker.js": {
-			"sources": [
-				"core/PathFinderScheduler.cpp"
-			],
+			"sources": ["core/PathFinderScheduler.cpp"],
 			"purpose": "Portable snapshot-based route calculation for workers."
 		},
 		"packages/engine/src/core/GameScript/ActionLinks.js": {
-			"sources": [
-				"core/GameScript/Actions.cpp",
-				"core/GameScript/GameScript.cpp"
-			],
+			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/GameScript.cpp"],
 			"purpose": "Dispatch authored BCS actions to the direct engine."
 		},
 		"packages/engine/src/core/Journal.js": {
-			"sources": [
-				"core/Game.cpp",
-				"core/Game.h"
-			],
+			"sources": ["core/Game.cpp", "core/Game.h"],
 			"purpose": "Quest journal entries and section rules."
 		},
 		"packages/engine/src/core/GameScript/StatTriggerLinks.js": {
-			"sources": [
-				"core/GameScript/Triggers.cpp",
-				"core/GameScript/GSUtils.cpp"
-			],
+			"sources": ["core/GameScript/Triggers.cpp", "core/GameScript/GSUtils.cpp"],
 			"purpose": "BCS stat, state, time, and world perception queries."
 		},
 		"packages/engine/src/core/GameScript/DialogLinks.js": {
-			"sources": [
-				"core/GameScript/Actions.cpp",
-				"core/GameScript/Triggers.cpp"
-			],
+			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/Triggers.cpp"],
 			"purpose": "BCS dialog initiation and dialog-state queries."
 		},
 		"packages/engine/src/core/GameScript/JournalLinks.js": {
-			"sources": [
-				"core/GameScript/Actions.cpp"
-			],
+			"sources": ["core/GameScript/Actions.cpp"],
 			"purpose": "BCS quest journal updates."
 		},
 		"packages/engine/src/core/ResourceMgr.js": {
@@ -1236,11 +1159,7 @@
 			"priority": "P1",
 			"title": "Recreate @grb/core to mirror GemRB (full fidelity)",
 			"detail": "Phase 2 (owner-approved). Step 1 done: @grb/sim archived to _archive_/sim. Remaining: fold each format's byte-decode into @grb/engine/plugins/*Importer/ on the faithful core/Streams/DataStream.js (GemRB single-file importers); retire core's invented BinaryReader/RgbaCanvas/composeAreaView + duplicated logging/avatars; shrink @grb/core to shared GemRB-core primitives (or absorb); re-map the 114 legacy sim ledger entries to engine incrementally; update AGENTS.md rule 4 + full-port-plan conventions. Keep the gate green at each step.",
-			"cites": [
-				"AREImporter.cpp",
-				"DataStream.cpp",
-				"CharAnimations.cpp"
-			],
+			"cites": ["AREImporter.cpp", "DataStream.cpp", "CharAnimations.cpp"],
 			"source": "docs/engine/decisions.md"
 		},
 		{
@@ -1248,12 +1167,7 @@
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
 			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md.",
-			"cites": [
-				"GAMImporter.cpp",
-				"Game.cpp",
-				"GameScript.cpp",
-				"AREImporter.cpp"
-			],
+			"cites": ["GAMImporter.cpp", "Game.cpp", "GameScript.cpp", "AREImporter.cpp"],
 			"source": "docs/engine/authored-start-plan.md"
 		},
 		{
@@ -1279,11 +1193,7 @@
 			"priority": "P2",
 			"title": "IWD/PST-specific effect opcodes (r863 misclassified as BG2)",
 			"detail": "Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible is commented out (dead). Prayer2/Curse2 alias the ported fx_prayer/fx_curse handlers at IWD opcode slots. Low priority for BG2 parity; needed for full IWD/PST coverage.",
-			"cites": [
-				"FXOpcodes.cpp",
-				"IWDOpcodes.cpp",
-				"PSTOpcodes.cpp (fx_overlay)"
-			],
+			"cites": ["FXOpcodes.cpp", "IWDOpcodes.cpp", "PSTOpcodes.cpp (fx_overlay)"],
 			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
@@ -1291,10 +1201,7 @@
 			"priority": "P2",
 			"title": "IWD2-specific effect opcodes (~50)",
 			"detail": "IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r875, ArterialStrike/HamString r876, RapidShot r875). NOTE (r875 census correction): the raw opcode-name diffs OVER-COUNT missing opcodes — many are name variants of ported handlers (e.g. C++ Color:FadeRGB = JS FadeRGB) or already ported under camelCase; the handler-name diff is unreliable (C++ snake_case vs JS camelCase). Remaining genuine IWD2 tail: summons (SummonCreature2/SummonPomab/SummonAlly/SummonEnemy), control (ControlUndead/Control2), eye-spell shells (ShroudOfFlame/EntropyShield/StormShell/Aegis/TortoiseShell), and combat feats (Cleave/ArterialStrike/HamString/BarbarianRage/TensersTransformation) — most need IWD2 spell-state/summon infra. Low BG2 priority.",
-			"cites": [
-				"IWDOpcodes.cpp",
-				"FXOpcodes.cpp"
-			],
+			"cites": ["IWDOpcodes.cpp", "FXOpcodes.cpp"],
 			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
@@ -1309,10 +1216,7 @@
 			"priority": "P3",
 			"title": "Deferred perf optimizations (not behavior gaps)",
 			"detail": "PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling demands.",
-			"cites": [
-				"PathFinderScheduler.cpp",
-				"TraversabilityCache.cpp"
-			],
+			"cites": ["PathFinderScheduler.cpp", "TraversabilityCache.cpp"],
 			"source": "port-manifest.json census notes (r863)"
 		},
 		{
@@ -1320,11 +1224,7 @@
 			"priority": "P3",
 			"title": "Area script pass dependencies",
 			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate, queued or worker-backed requests. Fog owns the explored and visible masks and activates authored spawn points. Port actor state/death and INI spawns.",
-			"cites": [
-				"Map.cpp:424–646",
-				"Actor.cpp:5788",
-				"PathFinderScheduler.cpp:823"
-			],
+			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinderScheduler.cpp:823"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{
@@ -1353,10 +1253,7 @@
 			"priority": "P2",
 			"title": "Correct PST VAR records before wiring initial variables",
 			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
-			"cites": [
-				"Interface.cpp:1855–1884",
-				"GAMImporter.cpp:202–205"
-			],
+			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
 			"source": "docs/engine/specs/bg2-new-game-audit.md"
 		},
 		{
@@ -1364,11 +1261,7 @@
 			"priority": "P2",
 			"title": "BG2:EE support gaps (script symbols + ARE serializer round-trip)",
 			"detail": "EE data loads and parses cleanly (CRE/ITM/SPL/STO census; TLK lang/en_US UTF-8 fixed). Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE areas (-96B: section ordering + EE map-note stride) while parseAre/parseAreEntities load fine. Port EE symbols from IESDP/EE behavior and make serializeAre preserve original section offsets/note stride.",
-			"cites": [
-				"AREImporter.cpp",
-				"GameScript.cpp",
-				"Interface.cpp"
-			],
+			"cites": ["AREImporter.cpp", "GameScript.cpp", "Interface.cpp"],
 			"source": "docs/engine/decisions.md"
 		}
 	]

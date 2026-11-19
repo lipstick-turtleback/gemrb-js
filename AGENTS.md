@@ -140,6 +140,20 @@ exists".)
     later work cites the docs and must not re-read upstream C++ for questions
     the docs already answer (example: [`docs/engine/specs/rendering-order.md`](docs/engine/specs/rendering-order.md)).
 
+11. **Stay as close to the GemRB sources as possible — no home-grown solutions.**
+    (owner directive, 2026-11-19) The engine is too large and too interconnected to
+    safely invent our own mechanisms: an original scheme cannot foresee every deep,
+    related problem it will create later. When a problem appears, first find how GemRB
+    solves it (the same files, classes, call order and data flow) and port _that_. Do
+    not design workarounds, prediction layers or "smarter" substitutes for upstream
+    behavior. Cautionary example: an async "prefetch everything a script might touch"
+    scan (round of 2026-11-19) kept missing resources and, when made complete, never
+    finished, because GemRB simply loads every resource lazily and synchronously on
+    first use (`ResourceManager::GetResourceStream`, `core/ResourceManager.cpp:166`).
+    The fix is to mirror that read path, not to make the guess smarter. Where a host
+    constraint truly forces a deviation, keep it at the thinnest possible seam and
+    record it in `docs/engine/decisions.md`.
+
 ## Rendering layer split — pixels vs DOM
 
 The one rule that decides where any new visual belongs:

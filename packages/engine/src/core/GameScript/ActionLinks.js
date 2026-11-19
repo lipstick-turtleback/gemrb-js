@@ -3039,7 +3039,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartMovie (Actions.cpp:3670–3674) — unverified, mechanically translated:
+	// StartMovie (Actions.cpp:3670–3674) — reviewed against upstream (body matches).
 	[
 		"startmovie",
 		(sender, action, runtime) => {
@@ -3698,7 +3698,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnhideGUI (Actions.cpp:2014–2018) — unverified, mechanically translated:
+	// UnhideGUI (Actions.cpp:2014–2018) — reviewed against upstream (body matches).
 	[
 		"unhidegui",
 		(sender, action, runtime) => {
@@ -4240,7 +4240,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SwingOnce (Actions.cpp:3359–3367) — unverified, mechanically translated:
+	// SwingOnce (Actions.cpp:3359–3367) — reviewed against upstream (body matches).
 	[
 		"swingonce",
 		(sender, action, runtime) => {
@@ -5201,7 +5201,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObject (Actions.cpp:6302–6326) — unverified, mechanically translated:
+	// EscapeAreaObject (Actions.cpp:6302–6326) — reviewed against upstream (body matches).
 	[
 		"escapeareaobject",
 		(sender, action, runtime) => {
@@ -6726,7 +6726,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192; unverified, mechanically translated:
+	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — reviewed against upstream (body matches).
 	[
 		"textscreen",
 		(sender, action, runtime) => {
@@ -7648,7 +7648,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SaveGame (Actions.cpp:6194–6212) — save-game iterator seam; unverified, mechanically translated:
+	// SaveGame (Actions.cpp:6194–6212) — save-game iterator seam — reviewed against upstream (body matches).
 	[
 		"savegame",
 		(sender, action, runtime) => {

@@ -483,6 +483,11 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 							dependencies.push(prefetchCreature(action.string0Parameter));
 						else if (symbol?.startsWith("createvisualeffect"))
 							dependencies.push(prefetchVvcEffect(action.string0Parameter));
+						// gamedata->LoadTable(parameters->resref0Parameter) is synchronous in
+						// TakeItemList/TakeItemListParty/TakeItemListPartyNum (Actions.cpp:4798,4811,4828)
+						// and SetToken2DA (Actions.cpp:7667) — e.g. AR0602's IMPORT01–03 tables.
+						else if (SCRIPT_TABLE_ACTIONS.has(symbol))
+							dependencies.push(prefetchTable(action.string0Parameter).catch(() => null));
 					}
 			await Promise.all(dependencies);
 		};
@@ -721,6 +726,14 @@ export function createGameDataServices(cache, opts = {}) {
 }
 
 /** Tables the boot path reads before anything else (best-effort; missing ones cache null). */
+/** Script actions whose resref operand names a 2DA read synchronously (Actions.cpp:4798,4811,4828,7667). */
+export const SCRIPT_TABLE_ACTIONS = new Set([
+	"takeitemlist",
+	"takeitemlistparty",
+	"takeitemlistpartynum",
+	"settoken2da",
+]);
+
 export const BOOT_TABLES = [
 	"strings",
 	"pdialog",
@@ -1938,6 +1951,12 @@ export async function bootEngine({
 		// Interface seams the action/trigger tables read off the runtime (all were
 		// unset, so ApplySpell*, ReallyForce-style effects, worldmap flag actions
 		// and GetCalendarDay were silent no-ops).
+		// ActionLinks passes the C++ (PauseState, PF_* bits); PF_QUIET = 1, PF_FORCED = 2
+		script.runtime.setPause = (state, flags = 0) =>
+			setPauseImpl(state === 1 /* PauseState::On */, {
+				quiet: Boolean(flags & 1),
+				forced: Boolean(flags & 2),
+			});
 		script.runtime.roll = roll; // core->Roll
 		script.runtime.applySpell = actorServices.applySpell; // Interface.cpp:3648–3660
 		script.runtime.applyEffect = actorServices.applyEffect; // Interface.cpp:3679
@@ -2194,6 +2213,21 @@ export async function bootEngine({
 	// the host drives, otherwise those authored camera/fade/shake actions are no-ops.
 	if (script) script.runtime.timer = timer;
 
+	/** Interface::SetPause (Interface.cpp:2480–2504) — shared by the host API and the script runtime. */
+	function setPauseImpl(on, { quiet = false, forced = false } = {}) {
+		if (!forced && gameControl.inCutSceneMode()) return false;
+		const paused = Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+		if (paused === Boolean(on)) return false;
+		gameControl.setDialogueFlags(DF_FREEZE_SCRIPTS, on ? BitOp.OR : BitOp.NAND);
+		if (!quiet) {
+			const idx = on ? HCStrings.Paused : HCStrings.Unpaused;
+			prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
+				.catch(() => "")
+				.then(() => emitString(hcString(idx), null, { color: "red" }));
+		}
+		return true;
+	}
+
 	/** Interface.cpp:1892–1911,2466–2474 — timer permission precedes game scripts. */
 	function updateGameLoop() {
 		let advance = false;
@@ -2438,19 +2472,7 @@ export async function bootEngine({
 		 * DF_FREEZE_SCRIPTS. Soft pauses are ignored in cutscenes/dialogue unless `forced`
 		 * (PF_FORCED). @returns {boolean} whether the state changed
 		 */
-		setPause: (on, { quiet = false, forced = false } = {}) => {
-			if (!forced && gameControl.inCutSceneMode()) return false;
-			const paused = Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
-			if (paused === Boolean(on)) return false;
-			gameControl.setDialogueFlags(DF_FREEZE_SCRIPTS, on ? BitOp.OR : BitOp.NAND);
-			if (!quiet) {
-				const idx = on ? HCStrings.Paused : HCStrings.Unpaused;
-				prefetchString(strRefs.loadedTable ? strRefs.get(idx, null) : idx)
-					.catch(() => "")
-					.then(() => emitString(hcString(idx), null, { color: "red" }));
-			}
-			return true;
-		},
+		setPause: (on, opts) => setPauseImpl(on, opts),
 		isPaused: () => Boolean(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS),
 		/** GameSetFormation(Which): choose one of the 5 preset formations (Game.WhichFormation). */
 		setFormation: (which) => {
