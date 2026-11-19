@@ -15,10 +15,13 @@ import {
 	composeAreaView,
 	FogMapData,
 	FogRenderer,
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
 	HCStrings,
 	IE,
+	IE_CURSOR,
 	IF,
-	INFO_DOOR,
 	LOG_LEVEL,
 	MAX_ORIENT,
 	MapDebugFlags,
@@ -31,9 +34,6 @@ import {
 	Sprite2D,
 	setVideoDriver,
 	stanceAnimRef,
-	TRAP,
-	TRIGGER,
-	TriggerEntry,
 	TYPE_BY_EXT,
 } from "@grb/engine";
 
@@ -669,7 +669,23 @@ async function boot(filesystem, label) {
 	const startPos = isStartArea
 		? { x: startX || areaSize().w / 2, y: startY || areaSize().h / 2 }
 		: entrancePos;
-	const view = { x: 0, y: 0, zoom: 1 };
+	// The camera is the engine's GameControl viewport (draw-move milestone 5): the ported
+	// MoveViewportTo clamps it, key/edge/middle-drag scrolling and the wheel zoom
+	// (GetScalePercent) move it. `view` is a read-mostly projection for the drawing code.
+	const gc = eng.control;
+	const vp = gc.viewport;
+	gc.setFrameSize(canvas.width, canvas.height);
+	const view = {
+		get x() {
+			return vp.x;
+		},
+		get y() {
+			return vp.y;
+		},
+		get zoom() {
+			return 100 / gc.getScalePercent();
+		},
+	};
 	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the explored/visible
 	// masks (Map.updateFog each tick) and draws the fog. The layer is rebuilt only when the
 	// camera cell window or the masks change (GemRB redraws every frame; per-cell canvas calls
@@ -688,23 +704,10 @@ async function boot(filesystem, label) {
 	});
 	if (!fogRenderer.fogSprites?.length)
 		warnMissing("fog BAM FOGOWAR — not in install, hard-cell fog fallback");
-	const clampView = () => {
-		const sw = canvas.width / view.zoom;
-		const sh = canvas.height / view.zoom;
-		view.x =
-			areaSize().w <= sw
-				? (areaSize().w - sw) / 2
-				: Math.max(0, Math.min(view.x, areaSize().w - sw));
-		view.y =
-			areaSize().h <= sh
-				? (areaSize().h - sh) / 2
-				: Math.max(0, Math.min(view.y, areaSize().h - sh));
-	};
-	const centerOn = (p) => {
-		view.x = p.x - canvas.width / (2 * view.zoom);
-		view.y = p.y - canvas.height / (2 * view.zoom);
-		clampView();
-	};
+	// MoveViewportTo(p, center) (GameControl.cpp:1727–1795) clamps to the map.
+	const centerOn = (p) => gc.moveViewportTo(new Point(Math.trunc(p.x), Math.trunc(p.y)), true);
+	const clampView = () =>
+		centerOn({ x: vp.x + Math.trunc(vp.w / 2), y: vp.y + Math.trunc(vp.h / 2) });
 	centerOn(startPos);
 
 	if (debugMode) {
@@ -755,32 +758,6 @@ async function boot(filesystem, label) {
 		}
 		return { poly: o.e.polygon, bbox: o.e.bbox };
 	};
-	const pointInPoly = (x, y, poly) => {
-		let inside = false;
-		for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-			const xi = poly[i].x;
-			const yi = poly[i].y;
-			const xj = poly[j].x;
-			const yj = poly[j].y;
-			if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-		}
-		return inside;
-	};
-	const objectAt = (x, y) =>
-		interactives.find((o) => {
-			if (o.kind === "door" && !o.door.visible()) return false;
-			if (
-				o.kind === "info" &&
-				(o.info.Type === ScriptableType.ST_PROXIMITY ||
-					o.info.Flags & (INFO_DOOR | TRAP.DEACTIVATED))
-			)
-				return false;
-			const { poly, bbox } = shapeOf(o);
-			if (poly && poly.length >= 3) return pointInPoly(x, y, poly);
-			return bbox && x >= bbox.x && x <= bbox.x + bbox.w && y >= bbox.y && y <= bbox.y + bbox.h;
-		}) ?? null;
-	let hoveredObj = null;
-	let hoveredActor = null; // GemRB TooltipText: name + HP on hover
 	let showNames = true; // GemRB DisplayHeadHPNames: TAB toggles overhead names/HP (owner: on by default)
 	const highlightEl = document.getElementById("highlight");
 
@@ -806,12 +783,11 @@ async function boot(filesystem, label) {
 		gameUI.hideLoot();
 		eng.closeContainer();
 	};
-	// The script timer pans/shakes the engine viewport; the host camera follows so
-	// authored MoveViewPoint/ScreenShake cutscene camera work is visible.
-	eng.onViewportMove = (origin) => {
-		view.x = origin.x;
-		view.y = origin.y;
-		clampView();
+	// GameControl::OnMouseUp closes the open container (Interface::CloseCurrentContainer).
+	eng.onContainerClose = () => {
+		if (!lootOpen) return;
+		lootOpen = null;
+		gameUI.hideLoot();
 	};
 	eng.onContainerOpen = (actor, container) => {
 		const obj = interactives.find((entry) => entry.container === container);
@@ -900,39 +876,6 @@ async function boot(filesystem, label) {
 		for (const a of actors) if (eng.game.pcs.includes(a)) eng.game.selectActor(a, true);
 		refreshSpellbar();
 	};
-	const toggleSelection = (actor) => {
-		if (!eng.game.pcs.includes(actor)) return;
-		eng.game.selectActor(actor, !selected.includes(actor));
-		refreshSpellbar();
-	};
-	const actorAt = (x, y) => {
-		let nearest = null;
-		let best = 32 * 32;
-		for (const a of map.actors) {
-			const dx = a.Pos.x - x;
-			const dy = a.Pos.y - y;
-			const d2 = dx * dx + dy * dy;
-			if (d2 < best) {
-				best = d2;
-				nearest = a;
-			}
-		}
-		return nearest;
-	};
-	// Walk the group to the target, spread on a ring so they don't all stack on one cell.
-	const moveSelected = (target) => {
-		const arr = [...selected];
-		arr.forEach((a, i) => {
-			const angle = (i / Math.max(1, arr.length)) * Math.PI * 2;
-			const r = arr.length > 1 ? 34 : 0;
-			a.walkTo({
-				x: Math.round(target.x + Math.cos(angle) * r),
-				y: Math.round(target.y + Math.sin(angle) * r),
-			});
-		});
-	};
-	let boxDrag = null; // world-coord rect while left-dragging a selection box
-	let suppressClick = false;
 	setSelection(party); // start with the player party selected
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
@@ -993,8 +936,43 @@ async function boot(filesystem, label) {
 		pt[k] += (Math.min(v, 50) - pt[k]) * 0.1; // clamp startup/GC stalls so one outlier doesn't linger
 	};
 	let queuedActors = [];
+	// GemRB's cursor sprites (IE_CURSOR_*) projected as CSS cursors until the BAM cursors
+	// are drawn (the GRAY bit marks a disabled action).
+	const CSS_CURSOR = {
+		[IE_CURSOR.IE_CURSOR_BLOCKED]: "not-allowed",
+		[IE_CURSOR.IE_CURSOR_ATTACK]: "crosshair",
+		[IE_CURSOR.IE_CURSOR_CAST]: "crosshair",
+		[IE_CURSOR.IE_CURSOR_TALK]: "help",
+		[IE_CURSOR.IE_CURSOR_DEFEND]: "cell",
+		[IE_CURSOR.IE_CURSOR_TRAVEL]: "alias",
+		[IE_CURSOR.IE_CURSOR_DOOR]: "pointer",
+		[IE_CURSOR.IE_CURSOR_CHEST]: "pointer",
+		[IE_CURSOR.IE_CURSOR_TAKE]: "pointer",
+		[IE_CURSOR.IE_CURSOR_USE]: "pointer",
+		[IE_CURSOR.IE_CURSOR_INFO]: "pointer",
+		[IE_CURSOR.IE_CURSOR_STAIR]: "pointer",
+		[IE_CURSOR.IE_CURSOR_PASS]: "pointer",
+		[IE_CURSOR.IE_CURSOR_LOCK]: "pointer",
+		[IE_CURSOR.IE_CURSOR_LOCK2]: "pointer",
+		[IE_CURSOR.IE_CURSOR_PICK]: "grab",
+		[IE_CURSOR.IE_CURSOR_TRAP]: "grab",
+		[IE_CURSOR.IE_CURSOR_STEALTH]: "grab",
+	};
+	const cssCursor = (c) => {
+		if (pendingSpell || pendingItem) return "crosshair";
+		if (c < 0) return "default";
+		if (c & IE_CURSOR.IE_CURSOR_GRAY) return "not-allowed";
+		return CSS_CURSOR[c & IE_CURSOR.IE_CURSOR_MASK] ?? "default";
+	};
+	let shownCursor = "";
 	const drawWorld = () => {
 		const _t0 = performance.now();
+		// GameControl::WillDraw (GameControl.cpp:406–463): cursor, scrolling, rect highlight.
+		if (eng.game.getCurrentArea() === map) {
+			gc.willDraw();
+			const cursor = cssCursor(gc.lastCursor);
+			if (cursor !== shownCursor) canvas.style.cursor = shownCursor = cursor;
+		}
 		const now = _t0;
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
@@ -1017,18 +995,20 @@ async function boot(filesystem, label) {
 		gameVideo.setScreenClip(new Region(0, 0, vw, vh));
 		// GameControl::DrawSelf (GameControl.cpp:577–592): outline passes, then the map.
 		// "Highlight objects" is GemRB's Alt key: DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS.
-		const gc = eng.gameControl;
-		gc.overMe =
-			hoveredObj?.door ?? hoveredObj?.container ?? hoveredObj?.info ?? hoveredActor ?? null;
-		// Selectable::SetOver (GameControl.cpp:455–461): the hovered actor; "Highlight
-		// creatures" marks every living creature, as if hovered (host convenience).
+		// Selectable::SetOver is the engine's (OnMouseOver's last actor, WillDraw's selection
+		// rect); "Highlight creatures" marks every living creature as if hovered (host
+		// convenience).
+		const hoveredActor = gc.getLastActor();
 		const hlAll = highlightCreaturesEl?.checked;
 		for (const a of map.actors) {
-			a.Over = a === hoveredActor || Boolean(hlAll && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD));
+			a.Over =
+				a === hoveredActor ||
+				gc.highlighted.includes(a) ||
+				Boolean(hlAll && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD));
 		}
-		gc.outlineInfoPoints();
-		gc.outlineDoors();
-		gc.outlineContainers();
+		eng.gameControl.outlineInfoPoints();
+		eng.gameControl.outlineDoors();
+		eng.gameControl.outlineContainers();
 		let dflags = highlightEl?.checked
 			? MapDebugFlags.SHOW_CONTAINERS | MapDebugFlags.SHOW_DOORS
 			: 0;
@@ -1123,14 +1103,16 @@ async function boot(filesystem, label) {
 			ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
-		if (boxDrag) {
+		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
+		if (gc.isSelectionRect) {
+			const r = gc.selectionRect();
 			ctx.strokeStyle = "#40ff40";
 			ctx.lineWidth = 1;
 			ctx.strokeRect(
-				(boxDrag.x0 - view.x) * view.zoom,
-				(boxDrag.y0 - view.y) * view.zoom,
-				(boxDrag.x1 - boxDrag.x0) * view.zoom,
-				(boxDrag.y1 - boxDrag.y0) * view.zoom,
+				(r.x - view.x) * view.zoom,
+				(r.y - view.y) * view.zoom,
+				r.w * view.zoom,
+				r.h * view.zoom,
 			);
 		}
 	};
@@ -1148,203 +1130,137 @@ async function boot(filesystem, label) {
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
 	window.__grbObjects = { interactives, shapeOf }; // debug handle
+	window.__grbControl = gc; // debug handle
 
-	const toWorld = (ev) => {
+	// --- Input through the engine's GameControl (draw-move milestone 5, decisions.md
+	// 2026-11-20). The host only turns DOM events into GemRB's MouseEvent/KeyboardEvent
+	// (EventMgr.h) in canvas pixels; the ported OnMouseOver/Down/Drag/Up, OnKeyPress/Release
+	// and WillDraw pick, select, move, open, talk and attack. Kept host-side: the BG2 GUI
+	// hotkeys (keymap.ini → GUIScript windows), the Preact action bar's spell/item target
+	// clicks, and TAB as a names toggle (owner preference; GemRB shows them while held).
+	const toScreen = (ev) => {
 		const rect = canvas.getBoundingClientRect();
-		const sx = (ev.clientX - rect.left) * (canvas.width / rect.width);
-		const sy = (ev.clientY - rect.top) * (canvas.height / rect.height);
-		return { x: view.x + sx / view.zoom, y: view.y + sy / view.zoom };
+		return {
+			x: Math.trunc((ev.clientX - rect.left) * (canvas.width / rect.width)),
+			y: Math.trunc((ev.clientY - rect.top) * (canvas.height / rect.height)),
+		};
 	};
-
-	canvas.addEventListener("click", (ev) => {
-		// GameControl.cpp:2695–2706 suppresses gameplay orders during cutscenes;
-		// dialog choices are handled by the separate dialog panel.
-		if (!eng.canIssuePlayerCommand()) return;
-		if (suppressClick) {
-			suppressClick = false;
-			return;
-		}
-		const { x, y } = toWorld(ev);
-		// Interactive objects take priority over select/move (clicking a door opens it).
-		const obj = objectAt(x, y);
-		if (obj) {
-			if (obj.kind === "door") {
-				// GameControl.cpp:2036–2064: queue the engine's ToggleDoor action;
-				// it walks into range, checks keys/locks and updates the searchmap.
-				const pc = selected.find((a) => eng.game.pcs.includes(a));
-				const action = eng.textCompiler?.generateAction("NIDSpecial9()");
-				if (pc && action) {
-					obj.door.addTrigger(new TriggerEntry(TRIGGER.clicked, pc.getGlobalID()));
-					action.int0Parameter = obj.door.getGlobalID();
-					pc.commandActor(action);
-					setStatus(`Using ${obj.name}`);
-				}
-			} else if (obj.container) {
-				if (lootOpen) closeLoot();
-				eng.clickContainer(obj.container, selected[0]);
-			} else {
-				const pc = selected.find((a) => eng.game.pcs.includes(a));
-				if (obj.info.Type === ScriptableType.ST_TRIGGER && pc) {
-					eng.clickInfoPoint(obj.info, pc);
-					setStatus(`Used ${obj.name}`);
-				} else if (obj.info.Type === ScriptableType.ST_TRAVEL) {
-					// GameControl::PerformSelectedAction (GameControl.cpp:2378–2392):
-					// clicking an exit flags UseExit on each selected actor, then walks
-					// them to it; Map::UseExit fires the travel once they enter the region.
-					const travelers = [...selected].filter((a) => eng.game.pcs.includes(a));
-					for (const pc of travelers) pc.useExit(obj.info.getGlobalID());
-					moveSelected({ x, y });
-					setStatus(`Travel to ${obj.info.Destination}`);
-				}
-			}
-			return;
-		}
-		const nearest = actorAt(x, y);
-		if (nearest && pendingItem) {
-			// item target mode: command UseItem on the clicked actor (scrolls)
-			eng.useItemCommand(pendingItem.pc, pendingItem.ref, nearest);
+	const modOf = (ev) =>
+		(ev.shiftKey ? GEM_MOD.SHIFT : 0) |
+		(ev.ctrlKey ? GEM_MOD.CTRL : 0) |
+		(ev.altKey ? GEM_MOD.ALT : 0);
+	const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
+	const statesOf = (ev) =>
+		(ev.buttons & 1 ? GEM_MB.ACTION : 0) |
+		(ev.buttons & 4 ? GEM_MB.MIDDLE : 0) |
+		(ev.buttons & 2 ? GEM_MB.MENU : 0);
+	let pressed = 0; // buttons pressed on the canvas (drags and ups go to GameControl)
+	let lastMouse = null;
+	const mouseEvent = (ev, extra = {}) => {
+		const p = toScreen(ev);
+		const me = {
+			x: p.x,
+			y: p.y,
+			button: BUTTON[ev.button] ?? 0,
+			buttonStates: statesOf(ev),
+			repeats: ev.detail || 1,
+			// EventMgr::CreateMouseMotionEvent (EventMgr.cpp:397–399): previous − current
+			deltaX: lastMouse ? lastMouse.x - p.x : 0,
+			deltaY: lastMouse ? lastMouse.y - p.y : 0,
+			mod: modOf(ev),
+			...extra,
+		};
+		lastMouse = p;
+		return me;
+	};
+	// The action bar's spell/item target modes stay in the Preact GUI (the GUIScript
+	// SetupCasting caller is not ported yet): a left click there targets the actor the
+	// engine reports under the mouse (GameControl::GetLastActor).
+	const targetClick = () => {
+		const target = gc.getLastActor();
+		if (!target) return false;
+		if (pendingItem) {
+			eng.useItemCommand(pendingItem.pc, pendingItem.ref, target);
 			pendingItem = null;
 			itembarSig = "";
 			refreshItembar();
-			return;
+			return true;
 		}
-		if (nearest && pendingSpell) {
-			// spell target mode: command the Spell action (the GUI's cast role)
-			eng.castSpellCommand(pendingSpell.caster, pendingSpell.ref, nearest);
+		if (pendingSpell) {
+			eng.castSpellCommand(pendingSpell.caster, pendingSpell.ref, target);
 			pendingSpell = null;
 			spellbarSig = ""; // force refresh (depletion changes the list)
 			refreshSpellbar();
+			return true;
+		}
+		return false;
+	};
+	canvas.addEventListener("mousedown", (ev) => {
+		if (!eng.canIssuePlayerCommand()) return;
+		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
+		pressed |= BUTTON[ev.button] ?? 0;
+		gc.onMouseDown(mouseEvent(ev), modOf(ev));
+	});
+	window.addEventListener("mousemove", (ev) => {
+		const onCanvas = ev.target === canvas;
+		if (!pressed && !onCanvas) return;
+		const me = mouseEvent(ev);
+		gc.onGlobalMouseMove(me);
+		if (pressed) gc.onMouseDrag(me);
+		else gc.onMouseOver(me);
+	});
+	window.addEventListener("mouseup", (ev) => {
+		const button = BUTTON[ev.button] ?? 0;
+		if (!(pressed & button)) return;
+		pressed &= ~button;
+		const me = mouseEvent(ev);
+		if (!eng.canIssuePlayerCommand()) {
+			gc.clearMouseState();
 			return;
 		}
-		if (nearest) {
-			const hostile =
-				nearest.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF &&
-				!(nearest.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
-			const pcs = [...selected].filter((a) => a.InParty && eng.game.pcs.includes(a));
-			if (hostile && pcs.length && !ev.shiftKey) {
-				// Interim attack input (BG2 uses the attack button + target mode,
-				// GameControl::TryToAttack): clicking a hostile commands the selected
-				// PCs to attack it — NIDSpecial3 is the gemact Attack override
-				// (GameControl.cpp:1803–1807), resolved through the action queue.
-				for (const pc of pcs) {
-					const action = eng.textCompiler?.generateActionDirect("NIDSpecial3()", nearest);
-					if (action) pc.commandActor(action);
-				}
-				logLine(`Attack: ${nearest.getName?.() || nearest.creResRef}`);
-			} else if (eng.game.pcs.includes(nearest)) {
-				if (ev.shiftKey) toggleSelection(nearest);
-				else setSelection([nearest]);
-			} else if (!hostile && !ev.shiftKey && nearest.getDialog()) {
-				// Interim talk input (BG2 uses the talk button + target mode,
-				// GameControl::TryToTalk): clicking a friendly/neutral creature or a
-				// party member starts its dialog (NIDSpecial1 / PLAYER1).
-				const speaker = pcs[0] ?? eng.game.pcs[0];
-				if (speaker) eng.tryToTalk(speaker, nearest);
-			} else if (ev.shiftKey) toggleSelection(nearest);
-			else setSelection([nearest]);
-		} else if (selected.length) {
-			moveSelected({ x, y });
+		if (button === GEM_MB.ACTION && (pendingSpell || pendingItem)) {
+			if (targetClick()) {
+				gc.clearMouseState();
+				return;
+			}
 		}
+		gc.onMouseUp(me, modOf(ev));
+		refreshSpellbar();
 	});
-
-	// Hover: highlight the interactive under the cursor and pick a context cursor —
-	// pointer for objects/talk, crosshair for hostiles and spell/item targeting.
-	canvas.addEventListener("mousemove", (ev) => {
-		if (panning || leftDown) return;
-		const { x, y } = toWorld(ev);
-		const obj = objectAt(x, y);
-		hoveredObj = obj;
-		const a = obj ? null : actorAt(x, y);
-		hoveredActor =
-			a && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) && actorAlpha(a) > 0 ? a : null;
-		let cursor = "default";
-		if (pendingSpell || pendingItem) {
-			cursor = "crosshair"; // targeting mode
-		} else if (obj) {
-			cursor = "pointer"; // door / container / info point / pile
-		} else if (hoveredActor) {
-			if (hoveredActor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF)
-				cursor = "crosshair"; // fight
-			else if (hoveredActor.getDialog?.() || hoveredActor.InParty) cursor = "pointer"; // talk / select
-		}
-		canvas.style.cursor = cursor;
-	});
-
-	// Wheel zoom centered on the cursor (keep the world point under the pointer fixed).
 	canvas.addEventListener(
 		"wheel",
 		(ev) => {
 			ev.preventDefault();
-			const anchor = toWorld(ev);
-			view.zoom = Math.max(0.25, Math.min(4, view.zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)));
-			const rect = canvas.getBoundingClientRect();
-			const sx = (ev.clientX - rect.left) * (canvas.width / rect.width);
-			const sy = (ev.clientY - rect.top) * (canvas.height / rect.height);
-			view.x = anchor.x - sx / view.zoom;
-			view.y = anchor.y - sy / view.zoom;
-			clampView();
+			// SDL's wheel convention: positive y scrolls away from the user (zoom in)
+			gc.onMouseWheelScroll({ x: 0, y: ev.deltaY < 0 ? 1 : -1 });
 		},
 		{ passive: false },
 	);
-
-	// Right-drag pan, left-drag box-select, arrow-key scroll; clamped to the map bounds.
-	let panning = null;
-	let leftDown = null;
-	canvas.addEventListener("mousedown", (ev) => {
-		if (ev.button === 2) panning = { x: ev.clientX, y: ev.clientY };
-		else if (ev.button === 0 && eng.canIssuePlayerCommand())
-			leftDown = { x: ev.clientX, y: ev.clientY };
-	});
-	window.addEventListener("mousemove", (ev) => {
-		if (panning) {
-			view.x -= (ev.clientX - panning.x) / view.zoom;
-			view.y -= (ev.clientY - panning.y) / view.zoom;
-			panning = { x: ev.clientX, y: ev.clientY };
-			clampView();
-			return;
-		}
-		if (leftDown) {
-			const dx = ev.clientX - leftDown.x;
-			const dy = ev.clientY - leftDown.y;
-			if (boxDrag || dx * dx + dy * dy > 36) {
-				const a = toWorld({ clientX: leftDown.x, clientY: leftDown.y });
-				const b = toWorld(ev);
-				boxDrag = {
-					x0: Math.min(a.x, b.x),
-					y0: Math.min(a.y, b.y),
-					x1: Math.max(a.x, b.x),
-					y1: Math.max(a.y, b.y),
-				};
-			}
-		}
-	});
-	window.addEventListener("mouseup", (ev) => {
-		if (ev.button === 2) panning = null;
-		if (ev.button === 0) {
-			if (boxDrag) {
-				const inBox = map.actors.filter(
-					(a) =>
-						a.Pos &&
-						a.Pos.x >= boxDrag.x0 &&
-						a.Pos.x <= boxDrag.x1 &&
-						a.Pos.y >= boxDrag.y0 &&
-						a.Pos.y <= boxDrag.y1,
-				);
-				setSelection(inBox);
-				boxDrag = null;
-				suppressClick = true;
-			}
-			leftDown = null;
-		}
-	});
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+	// DOM key → GemRB keycode (EventMgr.h:31–44): arrows/tab/escape are special codes,
+	// printable keys their lower-case character.
+	const SPECIAL_KEYS = {
+		ArrowLeft: GEM_KEY.LEFT,
+		ArrowRight: GEM_KEY.RIGHT,
+		ArrowUp: GEM_KEY.UP,
+		ArrowDown: GEM_KEY.DOWN,
+		Tab: GEM_KEY.TAB,
+		Escape: GEM_KEY.ESCAPE,
+	};
+	const keyEvent = (ev) => {
+		const special = SPECIAL_KEYS[ev.key];
+		if (special) return { keycode: special, character: "" };
+		if (ev.key.length !== 1) return null;
+		const character = ev.key.toLowerCase();
+		return { keycode: character.charCodeAt(0), character };
+	};
 	window.addEventListener("keydown", (ev) => {
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
-		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684): TAB reveals overhead
-		// names for visible actors + HP ratios for the party.
+		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684) shows overhead names/HP while
+		// TAB is held; the host keeps them on by default and TAB toggles (owner preference).
 		if (ev.key === "Tab") {
 			showNames = !showNames;
 			ev.preventDefault();
@@ -1352,15 +1268,11 @@ async function boot(filesystem, label) {
 		}
 		if (ev.target instanceof HTMLInputElement) return; // typing in a UI field
 		const guiKey = ev.key.toLowerCase();
-		// Plain keys drive the Preact windows (BG2 hotkeys); Shift+I/R/S keeps the
-		// original-CHU window renderer (the faithful GUI port) for comparison.
-		if (ev.key.toLowerCase() === "z" && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
+		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows;
+		// Shift+I/R/S keeps the original-CHU window renderer (the faithful GUI port).
+		if (guiKey === "z" && plain) {
 			eng.restParty(); // refusal reasons and the result go to the game log
-			ev.preventDefault();
-			return;
-		}
-		if (ev.key === " " && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
-			eng.setPause(!eng.isPaused(), { forced: true }); // BG2: Space toggles pause
 			ev.preventDefault();
 			return;
 		}
@@ -1373,33 +1285,47 @@ async function boot(filesystem, label) {
 			p: "spells",
 			b: "store",
 		};
-		if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && uiWindow[guiKey]) {
+		if (plain && uiWindow[guiKey]) {
 			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
 			else gameUI.toggle(uiWindow[guiKey]);
 			ev.preventDefault();
 			return;
 		}
-		if (guiKey === "i" || guiKey === "r" || guiKey === "s") {
+		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
 			const pack =
 				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
 			toggleGuiWindow(guiKey, pack[0], pack[1]);
 			ev.preventDefault();
 			return;
 		}
-		const step = 80 / view.zoom;
-		if (ev.key === "ArrowLeft") view.x -= step;
-		else if (ev.key === "ArrowRight") view.x += step;
-		else if (ev.key === "ArrowUp") view.y -= step;
-		else if (ev.key === "ArrowDown") view.y += step;
-		else return;
-		ev.preventDefault();
-		clampView();
+		if (ev.key === "Escape") {
+			pendingSpell = null;
+			pendingItem = null;
+		}
+		const key = keyEvent(ev);
+		if (!key) return;
+		const mod = modOf(ev);
+		// Window::DispatchEvent → GameControl::DispatchEvent, then OnKeyPress (EventMgr.cpp)
+		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, mod);
+		if (handled) ev.preventDefault();
+	});
+	window.addEventListener("keyup", (ev) => {
+		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
+		const key = keyEvent(ev);
+		if (key && gc.onKeyRelease(key, modOf(ev))) ev.preventDefault();
+	});
+	// A window blur drops held keys (no keyup arrives): release the scroll keys.
+	window.addEventListener("blur", () => {
+		gc.scrollKeysDown = 0;
+		gc.scrollKeysActive = 0;
+		gc.applyKeyScrolling();
 	});
 	// The toolbar status can wrap without a window resize. Track the actual
 	// viewport so the canvas buffer and click-to-world transform stay aligned.
 	const viewportObserver = new ResizeObserver(() => {
 		sizeCanvas();
 		gameVideo.resize(canvas.width, canvas.height);
+		gc.setFrameSize(canvas.width, canvas.height);
 		clampView();
 	});
 	viewportObserver.observe(stage);
@@ -1425,8 +1351,7 @@ async function boot(filesystem, label) {
 			rebuildInteractives();
 			pileSeen = new WeakSet(interactives.filter((o) => o.container).map((o) => o.container));
 			closeLoot();
-			hoveredObj = null;
-			hoveredActor = null;
+			gc.overMe = null; // ChangeMap: overMe = nullptr (GameControl.cpp:2738)
 			await Promise.all(
 				map.actors.flatMap((a) =>
 					[a.creLongStrRef, a.creShortStrRef]
@@ -1486,12 +1411,6 @@ async function boot(filesystem, label) {
 		const _f0 = performance.now();
 		// Sync the real camera region into the engine so script MoveViewPoint centering
 		// and clamping use the actual viewport size (GlobalTimer.setMoveViewPort).
-		eng.setViewportRegion({
-			x: view.x,
-			y: view.y,
-			w: canvas.width / view.zoom,
-			h: canvas.height / view.zoom,
-		});
 		const advanced = eng.updateGameLoop();
 		if (advanced) perf.ticks++;
 		if (advanced && !pendingLoads.size && eng.game.getCurrentArea() === map) {

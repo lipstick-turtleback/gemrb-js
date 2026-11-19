@@ -208,6 +208,9 @@ export { EventMgr, EventType } from "./core/GUI/EventMgr.js";
 export {
 	DF,
 	GameControl,
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
 	SCROLL_DOWN,
 	SCROLL_LEFT,
 	SCROLL_RIGHT,

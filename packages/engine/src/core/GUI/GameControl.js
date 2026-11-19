@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/GameControl.cpp core/GUI/GameControl.h
 // Purpose: GameControl implementation for game controls and interface behavior.
-// Readiness: 82% (partial) / 60% (partial)
+// Readiness: 92% (partial) / 60% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,8 +13,10 @@
 // targeting, and the flag accessors (SetTargetMode/SetScreenFlags/
 // SetDialogueFlags/InDialog/SetDisplayText).
 //
-// Stage: the state + flag accessors are ported. The input handling, viewport
-// scrolling, formation drawing and targeting actions are the host GUI seam.
+// Stage: the state, the flag accessors, the targeting actions and (draw-move milestone 5,
+// 2026-11-20) the input handlers — OnMouseOver/Down/Drag/Up/WheelScroll, OnGlobalMouseMove,
+// OnKeyPress/Release, DispatchEvent, UpdateCursor and WillDraw — are ported. The host turns
+// its DOM events into these calls. Formation/reticle drawing stays a host seam.
 //
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View
 // base class (window/cursor) is host-side. SetTargetMode's cursor update is
@@ -24,11 +26,14 @@ import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
+import { angleFromPoints, rotatePoint } from "../Geometry.js";
 import { GFFlags, setBits } from "../globals.js";
+import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
+import { PATH_MAP_FLAGS } from "../Searchmap.js";
 
 // Dialogue flags (GameControlDefs.h:12–20).
 export const DF = Object.freeze({
@@ -63,6 +68,21 @@ export const TargetMode = Object.freeze({
 	Defend: 4,
 	Pick: 5,
 });
+
+// Mouse buttons, modifiers and the special key codes (EventMgr.h:31–58).
+export const GEM_MB = Object.freeze({ ACTION: 1, MIDDLE: 2, MENU: 4 });
+export const GEM_MOD = Object.freeze({ SHIFT: 1, CTRL: 2, ALT: 4 });
+export const GEM_KEY = Object.freeze({
+	LEFT: 0x81,
+	RIGHT: 0x82,
+	UP: 0x83,
+	DOWN: 0x84,
+	TAB: 0x88,
+	ESCAPE: 0x8c,
+});
+const EF_RESETTARGET = 2048; // Interface.h EF_RESETTARGET
+const EF_ACTION = 32; // Interface.h EF_ACTION
+const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
 
 // Scroll direction bits (GameControl.h:70–73).
 export const SCROLL_LEFT = 1 << 0;
@@ -108,6 +128,44 @@ export class GameControl {
 		this.spellIndex = 0;
 		this.spellCount = 0;
 		this.targetTypes = 0;
+		this.edgeScrollOffset = services.edgeScrollOffset ?? 0; // core->config.EdgeScrollOffset
+	}
+
+	/**
+	 * View::SetFrameSize seam: the control's frame follows the host canvas (in the
+	 * engine's logical pixels); the viewport takes the frame size, scaled by the zoom
+	 * (ScaleViewport, GameControl.cpp:2476–2489), keeping its centre.
+	 */
+	setFrameSize(w, h) {
+		this.frame.w = w;
+		this.frame.h = h;
+		const cx = this.viewport.x + Math.trunc(this.viewport.w / 2);
+		const cy = this.viewport.y + Math.trunc(this.viewport.h / 2);
+		const scale = this.getScalePercent();
+		this.viewport.w = Math.trunc((w * scale) / 100);
+		this.viewport.h = Math.trunc((h * scale) / 100);
+		this.viewport.x = cx - Math.trunc(this.viewport.w / 2);
+		this.viewport.y = cy - Math.trunc(this.viewport.h / 2);
+	}
+
+	/** GetMainSelectedActor (GameControl.cpp:83–88): the first selected PC, else the first selected. */
+	getMainSelectedActor() {
+		const game = this.services.game;
+		return game?.getFirstSelectedPC?.(false) ?? game?.selected?.[0] ?? null;
+	}
+
+	/** GetTalkInitiator (GameControl.cpp:2531–2550): only party members and familiars start talks. */
+	getTalkInitiator() {
+		const game = this.services.game;
+		if (this.services.hasFeature?.(GFFlags.PROTAGONIST_TALKS))
+			return game?.getPC?.(0, false) ?? null;
+		let source = game?.getFirstSelectedPC?.(false) ?? null;
+		if (!source) {
+			// check also for familiars
+			source =
+				(game?.selected ?? []).find((npc) => npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR) ?? null;
+		}
+		return source;
 	}
 
 	/** GetTargetMode (GameControl.h:158). */
@@ -172,15 +230,21 @@ export class GameControl {
 		this.setCursor?.(null);
 	}
 
-	/** ConvertPointFromScreen (View) — host viewport transform, injected. */
+	/**
+	 * ConvertPointFromScreen (GameControl.cpp:2916–2927): screen pixels to game pixels at
+	 * the zoom. View::ConvertPointFromScreen is the identity here — the host hands over
+	 * points relative to the control's frame.
+	 */
 	convertPointFromScreen(p) {
-		return this.services.convertPointFromScreen?.(p) ?? p;
+		const scale = this.getScalePercent();
+		if (scale === 100) return new Point(p.x, p.y);
+		return new Point(Math.trunc((p.x * scale) / 100), Math.trunc((p.y * scale) / 100));
 	}
 
 	/** GameMousePos (GameControl.cpp:1662–1665). */
 	gameMousePos() {
 		const conv = this.convertPointFromScreen(this.screenMousePos);
-		return { x: this.viewport.origin.x + conv.x, y: this.viewport.origin.y + conv.y };
+		return new Point(this.viewport.origin.x + conv.x, this.viewport.origin.y + conv.y);
 	}
 
 	/** Viewport (GameControl.cpp:1797–1800). */
@@ -273,12 +337,17 @@ export class GameControl {
 		const oldScale = this.getScalePercent();
 		const value = Math.min(Math.max(level, 25), 160);
 		this.zoomLevel = Math.floor((value - 20) / 5);
-		this.services.scaleViewport?.(force ? oldScale : 100);
+		this.scaleViewport(force ? oldScale : 100);
 	}
 
-	/** ApplyKeyScrolling (GameControl.cpp) — mechanical port, unverified. */
+	/** ApplyKeyScrolling (GameControl.cpp:2506–2523): the held arrow keys set the scroll vector. */
 	applyKeyScrolling() {
-		this.services.applyKeyScrolling?.(this);
+		this.vpVector = new Point(0, 0);
+		const keyScrollSpd = this.services.getDictionary?.("Keyboard Scroll Speed", 64) ?? 64;
+		if (this.scrollKeysActive & SK.LEFT) this.vpVector.x = -1 * keyScrollSpd;
+		else if (this.scrollKeysActive & SK.RIGHT) this.vpVector.x = keyScrollSpd;
+		if (this.scrollKeysActive & SK.UP) this.vpVector.y = -1 * keyScrollSpd;
+		else if (this.scrollKeysActive & SK.DOWN) this.vpVector.y = keyScrollSpd;
 	}
 
 	/** CanRun (GameControl.cpp) — mechanical port, unverified. */
@@ -336,7 +405,7 @@ export class GameControl {
 		}
 		if (!party.length) return;
 		const angle = this.isFormationRotation
-			? (this.services.angleFromPoints?.(this.gameMousePos(), p) ?? 0)
+			? angleFromPoints(this.gameMousePos(), p)
 			: this.formationBaseAngle;
 		const doWorldMap = this.shouldTriggerWorldMap(party[0]);
 		const formationPoints = this.getFormationPoints(p, party, angle);
@@ -392,9 +461,21 @@ export class GameControl {
 		return this.services.getCursorSprite?.() ?? null;
 	}
 
-	/** DispatchEvent (GameControl.cpp) — mechanical port, unverified. */
+	/**
+	 * DispatchEvent (GameControl.cpp:687–701): TAB shows the overhead names/HP while held
+	 * (DisplayHeadHPNames); ESCAPE resets the action bar and the target mode.
+	 */
 	dispatchEvent(event) {
-		return this.services.dispatchEvent?.(this, event) ?? false;
+		if (this.isDisabled() || this.services.ignoreEvents?.()) return false;
+		if (event.keycode === GEM_KEY.TAB) {
+			this.services.displayHeadHPNames?.(true, this.viewport);
+			return true;
+		}
+		if (event.keycode === GEM_KEY.ESCAPE) {
+			this.services.resetActionBar?.();
+			this.services.setEventFlag?.(EF_RESETTARGET);
+		}
+		return false;
 	}
 
 	/** DisplayString (GameControl.cpp:2711–2724) — mechanical port, unverified (overhead text). */
@@ -460,10 +541,8 @@ export class GameControl {
 		return table[p] ?? new Point(0, 0);
 	}
 
-	/** GetFormationPoint (GameControl.cpp:137–229) — mechanical port, unverified (rotate + collision avoidance). */
+	/** GetFormationPoint (GameControl.cpp:137–229): integer Points, as upstream (RotatePoint truncates). */
 	getFormationPoint(origin, pos, angle, exclude) {
-		const rotatePoint = (p, a) =>
-			new Point(p.x * Math.cos(a) - p.y * Math.sin(a), p.x * Math.sin(a) + p.y * Math.cos(a));
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
 		const radius = 18; // 36 diameter copied from make_formation.py
@@ -485,7 +564,7 @@ export class GameControl {
 			vec = rotatePoint(p, a);
 			stepVec.x = radius * direction;
 		}
-		vec.y *= 0.75; // isometric projection
+		vec.y = Math.trunc(vec.y * 0.75); // isometric projection (int Point *= 0.75f)
 		let dest = new Point(vec.x + origin.x, vec.y + origin.y);
 		let step = 0;
 		const maxStep = 4;
@@ -501,7 +580,7 @@ export class GameControl {
 				else stepVec.x += radius * direction;
 			}
 			const rotated = rotatePoint(stepVec, a + stepAngle);
-			rotated.y *= 0.75; // isometric projection
+			rotated.y = Math.trunc(rotated.y * 0.75); // isometric projection
 			return new Point(origin.x + start.x + rotated.x, origin.y + start.y + rotated.y);
 		};
 		while (step < maxStep) {
@@ -686,9 +765,9 @@ export class GameControl {
 	initFormation(clickPoint, rotating) {
 		// single actors don't get rotated, but ensure isFormationRotation is set (OnMouseUp tests it)
 		if (this.isFormationRotation || !this.services.game?.selected?.length) return;
-		const selectedActor = this.getMainSelectedActor?.();
+		const selectedActor = this.getMainSelectedActor();
 		this.isFormationRotation = rotating;
-		this.formationBaseAngle = this.services.angleFromPoints?.(clickPoint, selectedActor?.Pos) ?? 0;
+		this.formationBaseAngle = angleFromPoints(clickPoint, selectedActor.Pos);
 		this.services.setCursor?.(8 /* IE_CURSOR_USE */);
 	}
 
@@ -778,54 +857,370 @@ export class GameControl {
 		this.viewport.origin = pp;
 	}
 
-	/** OnCheatKeyRelease (GameControl.cpp) — mechanical port, unverified. */
+	/** OnCheatKeyRelease (GameControl.cpp:886–1151) — the ctrl debug keys, host-injected. */
 	onCheatKeyRelease(key, mod) {
 		return this.services.onCheatKeyRelease?.(this, key, mod) ?? false;
 	}
 
-	/** OnControllerButtonDown (GameControl.cpp) — mechanical port, unverified. */
+	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
 	onControllerButtonDown(ce) {
-		return this.services.onControllerButtonDown?.(this, ce) ?? false;
+		switch (ce.button) {
+			case "Y":
+				return this.services.runGUIFunction?.("GUIINV", "ToggleInventoryWindow") ?? false;
+			case "X":
+				return this.services.runGUIFunction?.("GUIMA", "ToggleMapWindow") ?? false;
+			case "BACK":
+				this.services.setEventFlag?.(EF_ACTION | EF_RESETTARGET);
+				return true;
+			default:
+				return false;
+		}
 	}
 
-	/** OnGlobalMouseMove (GameControl.cpp) — mechanical port, unverified. */
+	/**
+	 * OnGlobalMouseMove (GameControl.cpp:1667–1714): track the mouse and set the edge
+	 * scroll vector when it is within EdgeScrollOffset of the frame's border.
+	 */
 	onGlobalMouseMove(e) {
-		return this.services.onGlobalMouseMove?.(this, e) ?? false;
+		if (this.isDisabled() || this.services.ignoreEvents?.() || this.scrollKeysActive) return false;
+		if ((e.buttonStates ?? 0) & GEM_MB.MIDDLE) {
+			// if we are panning the map don't scroll from being at the edge
+			this.vpVector = new Point(0, 0);
+			return false;
+		}
+		const mask = new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h);
+		mask.expandAllSides(-1 * this.edgeScrollOffset);
+		this.screenMousePos = new Point(e.x, e.y);
+		const mp = new Point(e.x, e.y); // View::ConvertPointFromScreen, unscaled
+		let mousescrollspd = this.services.getMouseScrollSpeed?.() ?? 0;
+		mousescrollspd = Math.trunc((mousescrollspd * this.getScalePercent()) / 100);
+		if (mp.x < mask.x) this.vpVector.x = -mousescrollspd;
+		else if (mp.x > mask.x + mask.w) this.vpVector.x = mousescrollspd;
+		else this.vpVector.x = 0;
+		if (mp.y < mask.y) this.vpVector.y = -mousescrollspd;
+		else if (mp.y > mask.y + mask.h) this.vpVector.y = mousescrollspd;
+		else this.vpVector.y = 0;
+		if (this.vpVector.x || this.vpVector.y) {
+			// cancel any scripted moves: the user is attempting to move the viewport
+			this.services.setMoveViewPort?.(this.viewport.origin, 0, false);
+		}
+		return true;
 	}
 
-	/** OnKeyPress (GameControl.cpp) — mechanical port, unverified. */
+	/** OnKeyPress (GameControl.cpp:704–809). `key` = { keycode, character }. */
 	onKeyPress(key, mod) {
-		return this.services.onKeyPress?.(this, key, mod) ?? false;
+		const game = this.services.game;
+		const keycode = key.keycode;
+		const hotKey = () => {
+			game?.sendHotKey?.(String(key.character ?? "").toUpperCase());
+			return false; // View::OnKeyPress
+		};
+		if (mod) {
+			// skip keymap.ini hotkeys with modifiers: pass them straight on
+			if (!this.services.resolveKey?.(keycode, mod << 20)) return hotKey();
+			return true;
+		}
+		let i;
+		switch (keycode) {
+			case GEM_KEY.UP:
+			case GEM_KEY.DOWN:
+			case GEM_KEY.LEFT:
+			case GEM_KEY.RIGHT: {
+				if (this.inDialog()) {
+					// the message window scrolls instead (TextArea::ScrollDelta)
+					this.services.scrollMessageWindow?.(keycode === GEM_KEY.UP ? 1 : -1);
+					break;
+				}
+				if (this.services.ignoreEvents?.()) break;
+				const arrowKey = 1 << (keycode - GEM_KEY.LEFT);
+				// held keys repeat: don't reprocess (several may be held for diagonals)
+				if (this.scrollKeysDown & arrowKey) break;
+				this.scrollKeysDown |= arrowKey;
+				this.scrollKeysActive |= arrowKey;
+				// the new key overrides a held opposite one (LEFT|RIGHT, UP|DOWN share bit pairs)
+				const oppositeKey = arrowKey & (SCROLL_LEFT | SCROLL_UP) ? arrowKey << 1 : arrowKey >> 1;
+				this.scrollKeysActive &= ~oppositeKey;
+				this.applyKeyScrolling();
+				break;
+			}
+			case GEM_KEY.TAB:
+			case GEM_KEY.ESCAPE:
+				break; // handled in DispatchEvent
+			case 0x30: // '0'
+				game?.selectActor(null, false, 0 /* SELECT_NORMAL */);
+				i = Math.trunc((game?.getPartySize?.(false) ?? 0) / 2) + 1;
+				while (i--) this.selectActor(i, true);
+				break;
+			case 0x2d: // '-'
+				game?.selectActor(null, true, 0 /* SELECT_NORMAL */);
+				i = Math.trunc((game?.getPartySize?.(false) ?? 0) / 2) + 1;
+				while (i--) this.selectActor(i, false);
+				break;
+			case 0x20: // soft pause
+				this.services.togglePause?.();
+				break;
+			case 0x3d: // '='
+				this.selectActor(-1);
+				break;
+			case 0x37: // '7': 1 & 2
+			case 0x38: // '8': 3 & 4
+			case 0x39: {
+				// '9': 5 & 6 — 1..6 are the portrait hotkeys, not handled here
+				game?.selectActor(null, false, 0 /* SELECT_NORMAL */);
+				i = game?.getPartySize?.(false) ?? 0;
+				const pc = 2 * (keycode - 0x36) - 1;
+				if (pc >= i) {
+					this.selectActor(i, true);
+					break;
+				}
+				this.selectActor(pc, true);
+				this.selectActor(pc + 1, true);
+				break;
+			}
+			default:
+				if (!this.services.resolveKey?.(keycode, 0)) return hotKey();
+				break;
+		}
+		return true;
 	}
 
-	/** OnKeyRelease (GameControl.cpp) — mechanical port, unverified. */
+	/** OnKeyRelease (GameControl.cpp:1153–1189). */
 	onKeyRelease(key, mod) {
-		return this.services.onKeyRelease?.(this, key, mod) ?? false;
+		if (mod & GEM_MOD.CTRL) return this.onCheatKeyRelease(key, mod);
+		switch (key.keycode) {
+			case GEM_KEY.TAB: // remove the overhead names/HP
+				this.services.displayHeadHPNames?.(false, this.viewport);
+				break;
+			case GEM_KEY.UP:
+			case GEM_KEY.DOWN:
+			case GEM_KEY.LEFT:
+			case GEM_KEY.RIGHT: {
+				const releasedKey = 1 << (key.keycode - GEM_KEY.LEFT);
+				this.scrollKeysDown &= ~releasedKey;
+				this.scrollKeysActive &= ~releasedKey;
+				// if the opposite key is still held, switch to that direction
+				const oppositeKey =
+					releasedKey & (SCROLL_LEFT | SCROLL_UP) ? releasedKey << 1 : releasedKey >> 1;
+				if (this.scrollKeysDown & oppositeKey) this.scrollKeysActive |= oppositeKey;
+				this.applyKeyScrolling();
+				break;
+			}
+			default:
+				return false;
+		}
+		return true;
 	}
 
-	/** OnMouseDown (GameControl.cpp) — mechanical port, unverified. */
+	/**
+	 * OnMouseDown (GameControl.cpp:2164–2190). `me` = { x, y, button, buttonStates,
+	 * repeats, deltaX, deltaY } in the control's logical pixels (EventMgr.h MouseEvent).
+	 */
 	onMouseDown(me, mod) {
-		return this.services.onMouseDown?.(this, me, mod) ?? false;
+		if (mod & GEM_MOD.CTRL) return true; // debug paint mode
+		const p = this.convertPointFromScreen(new Point(me.x, me.y));
+		this.gameClickPoint = new Point(p.x + this.viewport.x, p.y + this.viewport.y);
+		switch (me.button) {
+			case GEM_MB.MENU: // right click
+				if (this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) && !mod) {
+					this.services.runGUIFunction?.("GUICommon", "OpenFloatMenuWindow", p);
+				} else {
+					this.tryDefaultTalk();
+				}
+				break;
+			case GEM_MB.ACTION:
+				// PST uses alt + left click for formation rotation (true in all games)
+				if (me.repeats !== 2 && mod & GEM_MOD.ALT) this.initFormation(this.gameClickPoint, true);
+				break;
+		}
+		return true;
 	}
 
-	/** OnMouseDrag (GameControl.cpp) — mechanical port, unverified. */
+	/** OnMouseDrag (GameControl.cpp:1523–1565). */
 	onMouseDrag(me) {
-		return this.services.onMouseDrag?.(this, me) ?? false;
+		if ((me.mod ?? 0) & GEM_MOD.CTRL) {
+			this.services.debugPaint?.(this, me, false);
+			return true;
+		}
+		// at closer zoom, mouse and move speed may not be colinear due to hitting almost 0
+		const furtherAwayFromZero = (a) => {
+			const b = Math.trunc((a * this.getScalePercent()) / 100);
+			return Math.abs(a) > Math.abs(b) ? a : b;
+		};
+		const states = me.buttonStates ?? 0;
+		if (states & GEM_MB.MIDDLE) {
+			this.scroll(
+				new Point(furtherAwayFromZero(me.deltaX ?? 0), furtherAwayFromZero(me.deltaY ?? 0)),
+			);
+			return true;
+		}
+		if (states & GEM_MB.MENU) {
+			this.initFormation(this.gameClickPoint, true);
+			return true;
+		}
+		if (this.targetMode !== TargetMode.None) return true; // nothing here applies
+		if (this.overMe) return true;
+		if (states & GEM_MB.ACTION && !this.isFormationRotation) {
+			this.isSelectionRect = true;
+			this.services.setCursor?.(IE_CURSOR.IE_CURSOR_PRESSED);
+		}
+		return true;
 	}
 
-	/** OnMouseOver (GameControl.cpp) — mechanical port, unverified. */
-	onMouseOver(me) {
-		return this.services.onMouseOver?.(this, me) ?? false;
+	/**
+	 * OnMouseOver (GameControl.cpp:1298–1347): the actor under the mouse becomes the last
+	 * actor (hover circle); party members can be targeted even when invisible.
+	 */
+	onMouseOver(_me) {
+		const area = this.currentArea();
+		if (!area) return false;
+		let lastActor = area.getActorByGlobalID(this.lastActorID);
+		if (lastActor) {
+			lastActor.setOver(false);
+			this.services.pulsateBorder?.(lastActor, false);
+		}
+		const gameMousePos = this.gameMousePos();
+		lastActor = area.getActorAt(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED);
+		if (lastActor && lastActor.Modified[IE.IE_EA] >= IE.EA_CONTROLLED) {
+			if (!lastActor.validTarget(this.targetTypes) || !area.isVisible(gameMousePos))
+				lastActor = null;
+		}
+		if (this.targetTypes & GA.NO_SELF && lastActor === this.services.game?.selected?.[0]) {
+			lastActor = null;
+		}
+		if (lastActor?.getStat(IE.IE_NOCIRCLE)) lastActor = null;
+		this.setLastActor(lastActor);
+		this.services.pulsateBorder?.(lastActor, true);
+		return true;
 	}
 
-	/** OnMouseUp (GameControl.cpp) — mechanical port, unverified. */
+	/** OnMouseUp (GameControl.cpp:2233–2350). */
 	onMouseUp(me, mod) {
-		return this.services.onMouseUp?.(this, me, mod) ?? false;
+		if (mod & GEM_MOD.CTRL) {
+			this.services.debugPaint?.(this, me, me.button === GEM_MB.MENU);
+			return true;
+		}
+		// "heh, i found no better place"
+		this.services.closeCurrentContainer?.();
+		const floatMenu = this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) ?? false;
+		const conv = this.convertPointFromScreen(new Point(me.x, me.y));
+		let p = new Point(conv.x + this.viewport.x, conv.y + this.viewport.y);
+		const isDoubleClick = me.repeats === 2;
+		let tryToRun = isDoubleClick;
+		if (floatMenu) tryToRun = tryToRun || Boolean(mod & GEM_MOD.SHIFT);
+
+		if (me.button === GEM_MB.MENU) {
+			// right click
+			const actionLevel = this.services.getDictionary?.("ActionLevel", 0) ?? 0;
+			if (this.targetMode !== TargetMode.None || actionLevel) {
+				if (!floatMenu) this.setTargetMode(TargetMode.None);
+				this.services.resetActionBar?.(); // update the action bar
+				this.clearMouseState();
+				return true;
+			}
+			p = new Point(this.gameClickPoint.x, this.gameClickPoint.y);
+		} else if (me.button === GEM_MB.MIDDLE) {
+			// do nothing, so middle button panning doesn't trigger a move,
+			// except reset the zoom if there was no panning
+			if (me.x === this.screenMousePos.x && me.y === this.screenMousePos.y) {
+				this.setScalePercent(100, true);
+			}
+			return true;
+		} else {
+			// any other button behaves as left click
+			if (isDoubleClick) this.moveViewportTo(p, true);
+			// handle actions
+			if (this.targetMode === TargetMode.None && this.lastActorID) {
+				switch (this.lastCursor & ~IE_CURSOR.IE_CURSOR_GRAY) {
+					case IE_CURSOR.IE_CURSOR_TALK:
+						this.setTargetMode(TargetMode.Talk);
+						break;
+					case IE_CURSOR.IE_CURSOR_ATTACK:
+						this.setTargetMode(TargetMode.Attack);
+						break;
+					case IE_CURSOR.IE_CURSOR_CAST:
+						this.setTargetMode(TargetMode.Cast);
+						break;
+					case IE_CURSOR.IE_CURSOR_DEFEND:
+						this.setTargetMode(TargetMode.Defend);
+						break;
+					case IE_CURSOR.IE_CURSOR_PICK:
+						this.setTargetMode(TargetMode.Pick);
+						break;
+					default:
+						break;
+				}
+			}
+			if (this.targetMode === TargetMode.None && (this.isSelectionRect || this.lastActorID)) {
+				this.makeSelection(Boolean(mod & GEM_MOD.SHIFT));
+				this.clearMouseState();
+				return true;
+			}
+			if (this.lastCursor === IE_CURSOR.IE_CURSOR_BLOCKED) {
+				// don't allow travel if the destination is actually blocked
+				return false;
+			}
+			let alreadyActed = false;
+			const over = this.overMe;
+			if (
+				over &&
+				(over.Type === 4 /* ST_DOOR */ ||
+					over.Type === 5 /* ST_CONTAINER */ ||
+					(over.Type === 3 /* ST_TRAVEL */ && this.targetMode === TargetMode.None))
+			) {
+				// move to the object before trying to interact with it
+				const mainActor = this.getMainSelectedActor();
+				if (mainActor && over.Type !== 3) {
+					// let one actor handle doors, loot and containers
+					this.createMovement(mainActor, p, false, tryToRun);
+				} else if (this.services.hasFeature?.(GFFlags.TEAM_MOVEMENT) && over.Type === 3) {
+					this.performSelectedAction(p);
+					alreadyActed = true;
+					this.commandSelectedMovement(p, over.Type !== 3, false, tryToRun);
+				} else {
+					this.commandSelectedMovement(p, over.Type !== 3, false, tryToRun);
+				}
+			}
+			if (this.targetMode !== TargetMode.None || (over && over.Type !== 0) /* ST_ACTOR */) {
+				if (!alreadyActed) this.performSelectedAction(p);
+				this.clearMouseState();
+				return true;
+			}
+			// left-click movement also orients the formation in the direction of movement
+			this.initFormation(p, false);
+		}
+		// handle movement/travel, but not if we just opened the float window
+		// or if it doesn't make sense due to the location
+		const saneCursor =
+			this.lastCursor !== IE_CURSOR.IE_CURSOR_BLOCKED &&
+			this.lastCursor !== IE_CURSOR.IE_CURSOR_NORMAL &&
+			this.lastCursor !== IE_CURSOR.IE_CURSOR_TALK;
+		if ((!floatMenu || me.button !== GEM_MB.MENU) && saneCursor) {
+			// pst has different mod keys
+			const modKey = floatMenu ? GEM_MOD.CTRL : GEM_MOD.SHIFT;
+			this.commandSelectedMovement(
+				p,
+				this.lastCursor !== IE_CURSOR.IE_CURSOR_TRAVEL,
+				Boolean(mod & modKey),
+				tryToRun,
+			);
+		}
+		this.clearMouseState();
+		return true;
 	}
 
-	/** OnMouseWheelScroll (GameControl.cpp) — mechanical port, unverified. */
+	/** OnMouseWheelScroll (GameControl.cpp:2454–2474): zoom in 27 steps, or pan under Zoom Lock. */
 	onMouseWheelScroll(delta) {
-		return this.services.onMouseWheelScroll?.(this, delta) ?? false;
+		if ((this.services.getDictionary?.("Zoom Lock", 0) ?? 0) === 1) {
+			// touchpad two finger scrolling: redirect to panning like a middle-click drag
+			this.scroll(new Point(delta.x, -delta.y));
+			return true;
+		}
+		const lastScale = this.getScalePercent();
+		// EEs have 27 zoom steps
+		if (delta.y > 0 && this.zoomLevel > 1) this.zoomLevel--;
+		else if (delta.y < 0 && this.zoomLevel < 27) this.zoomLevel++;
+		this.scaleViewport(lastScale);
+		return true;
 	}
 
 	/** OnTouchDown (GameControl.cpp) — mechanical port, unverified. */
@@ -956,7 +1351,7 @@ export class GameControl {
 			case 7: // ACT_TALK — first selected talks
 				if (!actor.validTarget?.(GA.TALK)) return;
 				if (game?.selected?.length) {
-					source = this.getTalkInitiator?.();
+					source = this.getTalkInitiator();
 					if (source) this.tryToTalk(source, actor);
 				}
 				break;
@@ -987,12 +1382,12 @@ export class GameControl {
 	performSelectedAction(p) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
-		const targetActor = area?.getActor?.(p, this.targetTypes & ~GA.NO_HIDDEN);
+		const targetActor = area?.getActorAt?.(p, this.targetTypes & ~GA.NO_HIDDEN);
 		if (targetActor && targetActor.getStat(IE.IE_NOCIRCLE) === 0) {
 			this.performActionOn(targetActor);
 			return;
 		}
-		const selectedActor = this.getMainSelectedActor?.();
+		const selectedActor = this.getMainSelectedActor();
 		if (!selectedActor) return;
 		// add a check if you don't want some random monster handle doors and such
 		if (
@@ -1038,19 +1433,19 @@ export class GameControl {
 		this.setTargetMode(TargetMode.None);
 	}
 
-	/** ScaleViewport (GameControl.cpp) — mechanical port, unverified. */
+	/** ScaleViewport (GameControl.cpp:2476–2489): Region::Unscale / Scale keep the centre. */
 	scaleViewport(lastScale) {
 		// reset to 100% first
-		if (lastScale !== 100) this.viewport.unscale?.(lastScale);
+		if (lastScale !== 100) this.viewport.unscale(lastScale);
 		const scale = this.getScalePercent();
 		if (scale === 100) return;
-		this.viewport.scale?.(scale);
+		this.viewport.scale(scale);
 	}
 
-	/** Scroll (GameControl.cpp) — mechanical port, unverified. */
+	/** Scroll (GameControl.cpp:2525–2528). */
 	scroll(amt) {
 		this.moveViewportTo(
-			{ x: this.viewport.origin.x + amt.x, y: this.viewport.origin.y + amt.y },
+			new Point(this.viewport.origin.x + amt.x, this.viewport.origin.y + amt.y),
 			false,
 		);
 	}
@@ -1157,7 +1552,7 @@ export class GameControl {
 		if (!area) return this.services.viewTooltipText?.() ?? "";
 		const gameMousePos = this.gameMousePos();
 		if (!area.isVisible?.(gameMousePos)) return this.services.viewTooltipText?.() ?? "";
-		const actor = area.getActor?.(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED);
+		const actor = area.getActorAt?.(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED);
 		if (
 			!actor ||
 			actor.getStat(IE.IE_MC_FLAGS) & IE.MC_NO_TOOLTIPS ||
@@ -1194,8 +1589,12 @@ export class GameControl {
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial3()", tgt));
 	}
 
-	/** TryToCast (GameControl.cpp:1853–1906, point overload) — mechanical port, unverified. */
+	/** TryToCast (GameControl.cpp:1853–1976): the point and the actor overloads. */
 	tryToCast(source, tgt) {
+		if (typeof tgt?.getStat === "function") {
+			this.#tryToCastActor(source, tgt);
+			return;
+		}
 		if (!(this.targetTypes & GA.POINT)) return; // not allowed to target point
 		if (!this.spellCount) {
 			this.resetTargetMode();
@@ -1232,6 +1631,59 @@ export class GameControl {
 			action.int0Parameter = this.spellSlot;
 			action.int1Parameter = this.spellIndex;
 			action.int2Parameter = 1 /* UI_SILENT */;
+			// for multi-shot items like BG wand of lightning
+			if (this.spellCount) action.int2Parameter |= 2 | 4; /* UI_NOAURA | UI_NOCHARGE */
+		}
+		source.addAction?.(action);
+		if (!this.spellCount) this.resetTargetMode();
+	}
+
+	/** TryToCast(Actor*, const Actor*) (GameControl.cpp:1909–1976). */
+	#tryToCastActor(source, tgt) {
+		// pst has no aura pollution
+		let aural = true;
+		if (this.spellCount >= 1000) {
+			this.spellCount -= 1000;
+			aural = false;
+		}
+		if (!this.spellCount) {
+			this.resetTargetMode();
+			return; // not casting or using an own item
+		}
+		source.stop?.();
+		// cannot target spells on invisible or sanctuaried creatures
+		if (source !== tgt && tgt.untargetable?.(this.spellName, source)) {
+			this.services.displayConstantStringName?.(HCStrings.NoSeeNoCast, GUIColors.RED, source);
+			this.resetTargetMode();
+			return;
+		}
+		this.spellCount--;
+		let tmp;
+		if (this.spellOrItem >= 0) tmp = this.spellIndex < 0 ? "NIDSpecial7()" : "NIDSpecial6()";
+		else tmp = "NIDSpecial5()"; // using item on target
+		const action = this.services.generateActionDirect?.(tmp, tgt);
+		if (!action) return;
+		if (this.spellOrItem >= 0) {
+			if (this.spellIndex < 0) {
+				action.resref0Parameter = this.spellName;
+			} else {
+				// spell casting at target
+				const si = source.spellbook?.getMemorizedSpell?.(
+					this.spellOrItem,
+					this.spellSlot,
+					this.spellIndex,
+				);
+				if (!si) {
+					this.resetTargetMode();
+					return;
+				}
+				action.resref0Parameter = si.SpellResRef;
+			}
+		} else {
+			action.int0Parameter = this.spellSlot;
+			action.int1Parameter = this.spellIndex;
+			action.int2Parameter = 1 /* UI_SILENT */;
+			if (!aural) action.int2Parameter |= 2 /* UI_NOAURA */;
 			// for multi-shot items like BG wand of lightning
 			if (this.spellCount) action.int2Parameter |= 2 | 4; /* UI_NOAURA | UI_NOCHARGE */
 		}
@@ -1284,7 +1736,7 @@ export class GameControl {
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial1()", tgt));
 	}
 
-	/** UpdateCursor (GameControl.cpp:1349–1420) — mechanical port, unverified (cursor over entities). */
+	/** UpdateCursor (GameControl.cpp:1349–1490): the cursor over the map, objects and actors. */
 	updateCursor() {
 		const area = this.currentArea();
 		if (!area) {
@@ -1292,38 +1744,103 @@ export class GameControl {
 			return;
 		}
 		const gameMousePos = this.gameMousePos();
-		let nextCursor = area.getCursor?.(gameMousePos);
+		let nextCursor = area.getCursor(gameMousePos);
 		// make the invisible area really invisible
 		if (nextCursor === IE_CURSOR.IE_CURSOR_INVALID) {
 			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
 			return;
 		} else if (nextCursor === IE_CURSOR.IE_CURSOR_BLOCKED) {
-			// don't leak that an enemy is invisible; treat its space as passable
-			const actor = area.getActor?.(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ALLY);
+			// don't leak that an enemy is invisible and treat its space as passable
+			const actor = area.getActorAt(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ALLY);
 			if (actor?.isInvisibleTo?.(null)) {
 				this.lastCursor = IE_CURSOR.IE_CURSOR_WALK;
 				return;
 			}
 		}
-		if (this.overMe?.Type === 4 /* ST_DOOR */) this.overMe.Highlight = false;
-		if (this.overMe?.Type === 5 /* ST_CONTAINER */) this.overMe.Highlight = false;
-		const overDoor = area.tileMap?.getDoor?.(gameMousePos);
-		this.overMe = overDoor ?? null;
+		const tm = area.tileMap;
+		let overDoor = this.overMe?.Type === 4 /* ST_DOOR */ ? this.overMe : null;
+		if (overDoor) overDoor.Highlight = false;
+		let overContainer = this.overMe?.Type === 5 /* ST_CONTAINER */ ? this.overMe : null;
+		if (overContainer) overContainer.Highlight = false;
+		overDoor = tm?.getDoor(gameMousePos) ?? null;
+		this.overMe = overDoor;
+		overContainer = null;
 		// ignore infopoints and containers beneath doors (pst mortuary door test)
 		if (overDoor) {
-			if (overDoor.visible?.()) {
-				nextCursor = overDoor.getCursor?.(this.targetMode, this.lastCursor);
-			} else {
-				this.overMe = null;
-			}
+			if (overDoor.visible()) nextCursor = overDoor.getCursor(this.targetMode, this.lastCursor);
+			else this.overMe = null;
 		} else {
-			const overInfoPoint = area.tileMap?.getInfoPoint?.(gameMousePos, false);
-			this.overMe = overInfoPoint ?? null;
-			if (overInfoPoint)
-				nextCursor = overInfoPoint.getCursor?.(this.targetMode, this.lastCursor) ?? nextCursor;
+			const overInfoPoint = tm?.getInfoPoint(gameMousePos, false) ?? null;
+			this.overMe = overInfoPoint;
+			if (overInfoPoint) nextCursor = overInfoPoint.getCursor(this.targetMode);
+			// recheck in case the position was different, resulting in a new isVisible check
+			if (nextCursor === IE_CURSOR.IE_CURSOR_INVALID) {
+				this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+				return;
+			}
+			// don't allow summons to try travelling (alone), since it causes tons of loading
+			if (nextCursor === IE_CURSOR.IE_CURSOR_TRAVEL && this.services.game?.onlyNPCsSelected?.()) {
+				this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+				return;
+			}
+			// containers override infopoints at the same location (bg2 ar0809 altar)
+			overContainer = tm?.getContainer(gameMousePos) ?? null;
+			if (overContainer) this.overMe = overContainer;
 		}
-		this.lastCursor = nextCursor;
-		this.services.setCursorFeedback?.(nextCursor);
+		if (overContainer) nextCursor = overContainer.getCursor(this.targetMode, this.lastCursor);
+		// recheck (bg2 long block door in ar0801 above the vampire beds)
+		if (nextCursor === IE_CURSOR.IE_CURSOR_INVALID) {
+			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+			return;
+		}
+		const lastActor = area.getActorByGlobalID(this.lastActorID);
+		if (lastActor) {
+			// don't change the cursor for birds
+			if (lastActor.getStat(IE.IE_DONOTJUMP) === DNJ_BIRD) return;
+			const type = lastActor.getStat(IE.IE_EA);
+			if (type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED) {
+				nextCursor = IE_CURSOR.IE_CURSOR_ATTACK;
+			} else if (type > IE.EA_CHARMED) {
+				if (lastActor.getStat(IE.IE_NOCIRCLE)) return;
+				nextCursor = IE_CURSOR.IE_CURSOR_TALK;
+				// don't let the pc talk to frozen/stoned creatures
+				if (lastActor.getStat(IE.IE_STATE_ID) & (IE.STATE_CANTMOVE ^ IE.STATE_SLEEP)) {
+					nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
+				}
+			} else {
+				nextCursor = IE_CURSOR.IE_CURSOR_NORMAL;
+			}
+		}
+		if (this.targetMode === TargetMode.Talk) {
+			nextCursor = IE_CURSOR.IE_CURSOR_TALK;
+			if (!lastActor) nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
+			else if (lastActor.getStat(IE.IE_STATE_ID) & (IE.STATE_CANTMOVE ^ IE.STATE_SLEEP)) {
+				nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
+			}
+		} else if (this.targetMode === TargetMode.Attack) {
+			nextCursor = IE_CURSOR.IE_CURSOR_ATTACK;
+			if (!lastActor && (!this.overMe || this.overMe.Type <= 2) /* ST_TRIGGER */) {
+				nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
+			}
+		} else if (this.targetMode === TargetMode.Cast) {
+			nextCursor = IE_CURSOR.IE_CURSOR_CAST;
+			// a point is always valid if accessible; knock ignores that
+			const blocked = Boolean(
+				area.getBlocked(gameMousePos) &
+					(PATH_MAP_FLAGS.PASSABLE | PATH_MAP_FLAGS.TRAVEL | PATH_MAP_FLAGS.ACTOR),
+			);
+			const ignoreSM = Boolean(this.services.getSpecialSpell?.(this.spellName) & 1); // AreaTarget
+			if (!ignoreSM && (!blocked || (!(this.targetTypes & GA.POINT) && !lastActor))) {
+				nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
+			}
+		} else if (this.targetMode === TargetMode.Defend) {
+			nextCursor = IE_CURSOR.IE_CURSOR_DEFEND;
+			if (!lastActor) nextCursor |= IE_CURSOR.IE_CURSOR_GRAY;
+		} else if (this.targetMode === TargetMode.Pick) {
+			if (lastActor) nextCursor = IE_CURSOR.IE_CURSOR_PICK;
+			else if (!this.overMe) nextCursor = IE_CURSOR.IE_CURSOR_STEALTH | IE_CURSOR.IE_CURSOR_GRAY;
+		}
+		if (nextCursor >= 0) this.lastCursor = nextCursor;
 	}
 
 	/** UpdateTargetMode (GameControl.cpp:2667–2670) — mechanical port, unverified. */
@@ -1336,8 +1853,63 @@ export class GameControl {
 		return this.viewport;
 	}
 
-	/** WillDraw (GameControl.cpp) — mechanical port, unverified. */
-	willDraw(drawFrame, clip) {
-		this.services.willDraw?.(this, drawFrame, clip);
+	/**
+	 * WillDraw (GameControl.cpp:406–463): update the cursor, follow the AlwaysCenter actor,
+	 * scroll by the key/edge vector, and highlight the actors inside the selection rect.
+	 * The scale screen-clip is the host's (it scales the world buffer).
+	 */
+	willDraw() {
+		this.updateCursor();
+		const updateScripts = !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS);
+		// keep the actor in the spotlight, but only when unpaused
+		if (this.screenFlags & (1 << ScreenFlags.AlwaysCenter) && updateScripts) {
+			const star = this.services.game?.selected?.[0];
+			if (star) {
+				this.vpVector = new Point(
+					star.Pos.x - this.viewport.x - Math.trunc(this.frame.w / 2),
+					star.Pos.y - this.viewport.y - Math.trunc(this.frame.h / 2),
+				);
+			}
+		}
+		// prevent key scrolling from continuing when another window opens
+		if (this.scrollKeysActive && !(this.services.isReceivingEvents?.() ?? true)) {
+			this.scrollKeysDown = 0;
+			this.scrollKeysActive = 0;
+			this.vpVector = new Point(0, 0);
+		}
+		const moving =
+			(this.vpVector.x || this.vpVector.y) &&
+			this.moveViewportTo(
+				new Point(this.viewport.x + this.vpVector.x, this.viewport.y + this.vpVector.y),
+				false,
+			);
+		if (moving) {
+			if (
+				!this.services.ignoreEvents?.() &&
+				!this.scrollKeysActive &&
+				this.services.getMouseScrollSpeed?.() &&
+				!(this.screenFlags & (1 << ScreenFlags.AlwaysCenter))
+			) {
+				// the scroll cursors are set on the game window so they are universal
+				this.services.setScrollCursor?.(
+					getOrient(new Point(0, 0), this.vpVector),
+					this.numScrollCursor,
+				);
+				this.numScrollCursor = (this.numScrollCursor + 1) % 15;
+			}
+		} else if (!this.isDisabled()) {
+			this.services.setScrollCursor?.(null);
+		}
+		const area = this.currentArea();
+		if (!area) return;
+		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.SELECT | GA.NO_ENEMY | GA.NO_NEUTRAL;
+		const ab = area.getActorsInRect(this.selectionRect(), flags);
+		for (const act of this.highlighted) act.setOver(false);
+		this.highlighted = [];
+		for (const actor of ab) {
+			if (actor.getStat(IE.IE_EA) > IE.EA_CONTROLLABLE) continue;
+			actor.setOver(true);
+			this.highlighted.push(actor);
+		}
 	}
 }

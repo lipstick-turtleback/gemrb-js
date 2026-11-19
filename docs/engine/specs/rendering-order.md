@@ -267,12 +267,16 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 - **Camera centering**: with `ScreenFlags::AlwaysCenter` the viewport tracks the
   protagonist/selected actor: `vpVector = star->Pos - viewport.origin - Point(frame.w/2,
 frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.cpp:422–435`).
-  `MoveViewportTo` clamps the origin to the map bounds (`GUI/GameControl.cpp`). On area
+  `MoveViewportTo` clamps the origin to the map: 64 px of overscroll left and right, 0 above,
+  50 px plus the message window below, centred when the map is smaller
+  (`GUI/GameControl.cpp:1727–1795`). On area
   load the camera is centered on the start position from `startare.2da`
   (`START_AREA`/`START_XPOS`/`START_YPOS`, `core/Game.cpp:425 LoadTable("startare")`).
-- **Zoom**: the original engine renders at a fixed resolution (no zoom); zoom is a
-  GemRB/EE-era convenience. The boot host adds a `view.zoom` scale (wheel, cursor-anchored)
-  on top of the same origin/size viewport model — a documented host convenience.
+- **Zoom**: GemRB's EE-style zoom (`GetScalePercent` = 20 + 5 × zoomLevel, 25–160%,
+  `GUI/GameControl.cpp:2902–2913`) scales the viewport about its centre (`ScaleViewport`,
+  `Region::Scale`, :2476–2489). Since milestone 5 the camera is the ported GameControl's
+  viewport: the host sizes it to its canvas (`setFrameSize`) and scales the drawn world
+  buffer by 100 / scale onto the canvas.
 
 Host mapping (`apps/game/main.js`): the composed floor (core `composeAreaView`) is an
 offscreen source canvas; the visible canvas is the viewport sized to the window. Each

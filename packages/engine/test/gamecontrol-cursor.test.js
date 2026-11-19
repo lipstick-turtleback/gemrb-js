@@ -24,6 +24,6 @@ test("Scroll: moves viewport by delta", () => {
 		},
 	};
 	GameControl.prototype.scroll.call(ctx, { x: 5, y: 6 });
-	assert.deepEqual(move.p, { x: 15, y: 26 });
+	assert.deepEqual([move.p.x, move.p.y], [15, 26]);
 	assert.equal(move.f, false);
 });

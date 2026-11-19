@@ -72,16 +72,17 @@ test("SetTracker / ClearMouseState (GameControl.cpp:94–254)", () => {
 	assert.equal(gc.isFormationRotation, false);
 });
 
-test("GameMousePos / Viewport (GameControl.cpp:1662–1800)", () => {
-	const gc = new GameControl(new Region(), {
-		convertPointFromScreen: (p) => ({ x: p.x + 5, y: p.y + 5 }),
-	});
+test("GameMousePos / Viewport / ConvertPointFromScreen (GameControl.cpp:1662–1800,2916–2927)", () => {
+	const gc = new GameControl(new Region());
 	gc.viewport = new Region(10, 20, 100, 100);
 	gc.screenMousePos = { x: 1, y: 2 };
 	const pos = gc.gameMousePos();
-	assert.equal(pos.x, 10 + 6);
-	assert.equal(pos.y, 20 + 7);
+	assert.equal(pos.x, 10 + 1, "100%: the screen point as is");
+	assert.equal(pos.y, 20 + 2);
 	assert.equal(gc.getViewport(), gc.viewport);
+	gc.zoomLevel = 36; // 200%: one screen pixel is two game pixels
+	gc.screenMousePos = { x: 5, y: 7 };
+	assert.deepEqual([gc.gameMousePos().x, gc.gameMousePos().y], [10 + 10, 20 + 14]);
 });
 
 test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2695–2891)", () => {
@@ -158,9 +159,13 @@ test("DisplayText / AlwaysRun / scale (GameControl.cpp:2876–2913)", () => {
 	gc.toggleAlwaysRun();
 	assert.equal(gc.AlwaysRun, true);
 	assert.equal(gc.getScalePercent(), 100, "zoomLevel 16 → 100%");
-	let scaled = null;
-	const gc2 = new GameControl(new Region(), { scaleViewport: (s) => (scaled = s) });
+	const gc2 = new GameControl(new Region());
+	gc2.viewport = new Region(0, 0, 100, 50);
 	gc2.setScalePercent(200, false); // clamps to 160
 	assert.equal(gc2.getScalePercent(), 160);
-	assert.equal(scaled, 100);
+	// ScaleViewport (GameControl.cpp:2476–2489) from 100%: Region::Scale keeps the centre
+	assert.deepEqual(
+		[gc2.viewport.x, gc2.viewport.y, gc2.viewport.w, gc2.viewport.h],
+		[-30, -15, 160, 80],
+	);
 });

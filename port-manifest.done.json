@@ -849,6 +849,10 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": " · r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current).",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/EventMgr.h": {
@@ -4867,6 +4871,15 @@
 			"notes": "Terrain draws from the engine TileMap; the host floor bake is gone. decisions.md 2026-11-20.",
 			"tests": [
 				"packages/engine/test/terrain-tilemap.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/GameControl input handlers (OnMouse*/OnKey*/DispatchEvent/UpdateCursor/WillDraw) + Interface HandleEvents slice (draw-move milestone 5)",
+			"target": "packages/engine/src/core/GUI/GameControl.js; boot.js (one GameControl, EventFlag/handleEvents); apps/game/main.js DOM→GameControl events",
+			"status": "verified",
+			"notes": "Input goes through the engine GameControl; the host only translates DOM events. decisions.md 2026-11-20.",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js"
 			]
 		}
 	]

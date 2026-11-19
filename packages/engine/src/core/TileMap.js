@@ -93,15 +93,35 @@ export class TileMap {
 		return null;
 	}
 
-	/** Named door/container lookup (TileMap.cpp:96–104,162–170). */
-	getDoor(name) {
-		return this.doors.find((door) => sameVariable(door.getScriptName(), name)) ?? null;
+	/** GetDoor index, point and name overloads (TileMap.cpp:67–104). */
+	getDoor(key) {
+		if (typeof key === "number") return this.doors[key] ?? null;
+		if (typeof key === "string")
+			return this.doors.find((door) => sameVariable(door.getScriptName(), key)) ?? null;
+		return this.doors.find((door) => door.hitTest?.(key)) ?? null;
 	}
 
-	getContainer(name) {
-		return (
-			this.containers.find((container) => sameVariable(container.getScriptName(), name)) ?? null
-		);
+	/**
+	 * GetContainer index, name and point overloads (TileMap.cpp:154–197). The point form
+	 * takes `type` (IE_CONTAINER_PILE for ground piles only); looking for any container
+	 * skips empty piles, which have no polygon (the bounding box is enough for them).
+	 */
+	getContainer(key, type = -1) {
+		if (typeof key === "number") return this.containers[key] ?? null;
+		if (typeof key === "string")
+			return (
+				this.containers.find((container) => sameVariable(container.getScriptName(), key)) ?? null
+			);
+		for (const container of this.containers) {
+			if (type !== -1 && type !== container.containerType) continue;
+			if (!container.BBox.pointInside(key)) continue;
+			if (container.containerType === IE_CONTAINER_PILE) {
+				if (type === -1 && !container.inventory.getSlotCount()) continue;
+				return container;
+			}
+			if (container.outline?.pointIn(key)) return container;
+		}
+		return null;
 	}
 
 	/** AddContainer / AddDoor (TileMap.cpp) — registry push (host builds the Door). */

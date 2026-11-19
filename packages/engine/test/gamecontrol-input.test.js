@@ -1,16 +1,370 @@
-// Synthetic pin for GameControl input handlers (host delegation, default false),
-// GameControl.cpp.
+// GameControl's input path (draw-move milestone 5): OnMouseOver/UpdateCursor
+// (GameControl.cpp:1298–1490), OnMouseDown/Drag/Up (:1523–1565, 2164–2350), WillDraw's
+// selection highlight and scrolling (:406–463), OnKeyPress/Release (:704–809, 1153–1189),
+// DispatchEvent (:687–701), OnMouseWheelScroll/ScaleViewport (:2454–2489) and
+// ConvertPointFromScreen (:2916–2927), on a synthetic area.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { GameControl } from "../src/core/GUI/GameControl.js";
+import {
+	GameControl,
+	GEM_KEY,
+	GEM_MB,
+	GEM_MOD,
+	SK,
+	TargetMode,
+} from "../src/core/GUI/GameControl.js";
+import { Point, Region } from "../src/core/Region.js";
+import { IE_CURSOR } from "../src/includes/ie_cursors.js";
+import { IE } from "../src/includes/ie_stats.js";
 
-test("OnMouseDown/OnKeyPress: delegate; absent -> false", () => {
-	assert.equal(GameControl.prototype.onMouseDown.call({ services: {} }, {}, 0), false);
-	assert.equal(GameControl.prototype.onKeyPress.call({ services: {} }, 1, 0), false);
-	const ctx = { services: { onMouseDown: () => true, onKeyPress: () => true } };
-	assert.equal(GameControl.prototype.onMouseDown.call(ctx, {}, 0), true);
-	assert.equal(GameControl.prototype.onKeyPress.call(ctx, 1, 0), true);
+let nextID = 1;
+/** A creature at `pos` with the EA `ea`; hit within 10 px of its position. */
+function creature(pos, ea, extra = {}) {
+	const id = nextID++;
+	const stats = { [IE.IE_EA]: ea, ...(extra.stats ?? {}) };
+	return {
+		id,
+		Pos: new Point(pos.x, pos.y),
+		Type: 0,
+		InParty: extra.InParty ?? 0,
+		Over: false,
+		Modified: stats,
+		commands: [],
+		getGlobalID: () => id,
+		getStat: (s) => stats[s] ?? 0,
+		getBase: (s) => stats[s] ?? 0,
+		validTarget: () => true,
+		setOver(v) {
+			this.Over = v;
+		},
+		isOver(p) {
+			return Math.abs(p.x - this.Pos.x) <= 10 && Math.abs(p.y - this.Pos.y) <= 10;
+		},
+		stop() {},
+		setModal() {},
+		commandActor(action) {
+			this.commands.push(action);
+		},
+		getCurrentArea: () => extra.area,
+	};
+}
+
+/** An area 1000×1000, all walkable, with the given actors and a door at x 400–420. */
+function setup({ actors = [], door = null } = {}) {
+	const game = {
+		selected: [],
+		pcs: [],
+		getPartySize: () => game.pcs.length,
+		findPC: (slot) => game.pcs.find((pc) => pc.InParty === slot) ?? null,
+		getFirstSelectedPC: () => game.selected.find((a) => a.InParty) ?? null,
+		onlyNPCsSelected: () => false,
+		selectActor(actor, select) {
+			if (!actor) {
+				// Game::SelectActor(nullptr, select): everyone or no one
+				game.selected.length = 0;
+				if (select) game.selected.push(...game.pcs);
+				return true;
+			}
+			if (select && !game.selected.includes(actor)) game.selected.push(actor);
+			if (!select) game.selected.splice(game.selected.indexOf(actor), 1);
+			return true;
+		},
+		getCurrentArea: () => area,
+	};
+	const area = {
+		actors,
+		getActorByGlobalID: (id) => actors.find((a) => a.getGlobalID() === id) ?? null,
+		getActorAt: (p) => actors.find((a) => a.isOver(p)) ?? null,
+		getActorsInRect: (rgn) => actors.filter((a) => rgn.pointInside(a.Pos)),
+		isVisible: () => true,
+		isExplored: () => true,
+		getCursor: () => IE_CURSOR.IE_CURSOR_WALK,
+		getBlocked: () => 1, // PASSABLE
+		getSize: () => ({ w: 1000, h: 1000 }),
+		tileMap: {
+			getDoor: (p) => (door && p.x >= 400 && p.x <= 420 ? door : null),
+			getInfoPoint: () => null,
+			getContainer: () => null,
+		},
+	};
+	const generated = [];
+	const events = [];
+	const gc = new GameControl(new Region(0, 0, 200, 100), {
+		game,
+		getCurrentArea: () => area,
+		generateAction: (text) => {
+			const action = { text };
+			generated.push(action);
+			return action;
+		},
+		generateActionDirect: (text, target) => {
+			const action = { text, target };
+			generated.push(action);
+			return action;
+		},
+		// formatio.2da row 0 shape: a wedge behind the leader
+		getFormation: () => [new Point(0, 0), new Point(-25, 30), new Point(25, 30), new Point(0, 60)],
+		setEventFlag: (f) => events.push(["flag", f]),
+		togglePause: () => events.push(["pause"]),
+	});
+	gc.DialogueFlags = 0;
+	gc.viewport = new Region(0, 0, 200, 100);
+	for (const a of actors) {
+		a.getCurrentArea = () => area;
+		a.isSelected = () => game.selected.includes(a);
+	}
+	return { gc, game, area, generated, events };
+}
+
+const move = (gc, x, y) => {
+	gc.onGlobalMouseMove({ x, y, buttonStates: 0 });
+	gc.onMouseOver({ x, y });
+	gc.willDraw();
+};
+const click = (gc, x, y, mod = 0, button = GEM_MB.ACTION) => {
+	gc.onMouseDown({ x, y, button, repeats: 1 }, mod);
+	return gc.onMouseUp({ x, y, button, repeats: 1 }, mod);
+};
+
+test("OnMouseOver/UpdateCursor: the actor under the mouse picks the attack, talk or normal cursor", () => {
+	const hostile = creature({ x: 50, y: 50 }, 255);
+	const neutral = creature({ x: 100, y: 50 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc } = setup({ actors: [hostile, neutral, pc] });
+	move(gc, 50, 50);
+	assert.equal(gc.getLastActor(), hostile);
+	assert.ok(hostile.Over, "SetLastActor sets the hover circle");
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_ATTACK);
+	move(gc, 100, 50);
+	assert.equal(hostile.Over, false, "the previous last actor is cleared");
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_TALK);
+	move(gc, 150, 50);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_NORMAL);
+	move(gc, 20, 90);
+	assert.equal(gc.getLastActor(), null);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_WALK, "the map's own cursor");
+});
+
+test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor", () => {
+	const door = {
+		Type: 4,
+		Cursor: IE_CURSOR.IE_CURSOR_DOOR,
+		Highlight: false,
+		visible: () => true,
+		getCursor() {
+			return this.Cursor;
+		},
+	};
+	const { gc } = setup({ door });
+	gc.viewport = new Region(350, 0, 200, 100);
+	move(gc, 60, 40); // game point 410,40
+	assert.equal(gc.overMe, door);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_DOOR);
+});
+
+test("OnMouseUp on a hostile: the attack cursor enters attack mode and every selected PC attacks (PerformActionOn)", () => {
+	const hostile = creature({ x: 50, y: 50 }, 255);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [hostile, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	move(gc, 50, 50);
+	click(gc, 50, 50);
+	assert.equal(generated.at(-1).text, "NIDSpecial3()");
+	assert.equal(generated.at(-1).target, hostile);
+	assert.equal(pc.commands.at(-1), generated.at(-1));
+	assert.equal(gc.getTargetMode(), TargetMode.None, "PerformActionOn resets the target mode");
+});
+
+test("OnMouseUp on a neutral talks through the talk initiator (NIDSpecial1)", () => {
+	const npc = creature({ x: 100, y: 50 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [npc, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	move(gc, 100, 50);
+	click(gc, 100, 50);
+	assert.equal(generated.at(-1).text, "NIDSpecial1()");
+	assert.equal(generated.at(-1).target, npc);
+});
+
+test("OnMouseUp on open ground walks the selection there (CommandSelectedMovement)", () => {
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	gc.viewport = new Region(100, 200, 200, 100);
+	move(gc, 20, 30);
+	click(gc, 20, 30);
+	assert.equal(generated.at(-1).text, "MoveToPoint([120.230])");
+	assert.deepEqual([pc.Destination.x, pc.Destination.y], [120, 230]);
+});
+
+test("a group move spreads the selection over integer formation points (GetFormationPoint, :137–229)", () => {
+	const pcs = [1, 2, 3].map((slot) => creature({ x: 40 * slot, y: 50 }, 2, { InParty: slot }));
+	const { gc, game, generated } = setup({ actors: pcs });
+	game.pcs.push(...pcs);
+	game.selected.push(...pcs);
+	gc.viewport = new Region(300, 300, 200, 100);
+	move(gc, 50, 50);
+	click(gc, 50, 50);
+	const moves = generated.filter((a) => a.text.startsWith("MoveToPoint"));
+	assert.equal(moves.length, 3);
+	for (const m of moves) assert.match(m.text, /^MoveToPoint\(\[-?\d+\.-?\d+\]\)$/);
+	const dests = pcs.map((a) => `${a.Destination.x},${a.Destination.y}`);
+	assert.equal(new Set(dests).size, 3, "every member gets its own spot");
+	assert.ok(dests.includes("350,350"), "the leader goes to the clicked point");
+});
+
+test("OnMouseUp on a blocked point does nothing", () => {
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, area, generated } = setup({ actors: [pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	area.getCursor = () => IE_CURSOR.IE_CURSOR_BLOCKED;
+	move(gc, 20, 30);
+	assert.equal(click(gc, 20, 30), false);
+	assert.equal(generated.length, 0);
+});
+
+test("a click on a party member selects it; shift adds to the selection (MakeSelection)", () => {
+	const a = creature({ x: 50, y: 50 }, 2, { InParty: 1 });
+	const b = creature({ x: 100, y: 50 }, 2, { InParty: 2 });
+	const { gc, game } = setup({ actors: [a, b] });
+	game.pcs.push(a, b);
+	game.selected.push(a);
+	move(gc, 100, 50);
+	click(gc, 100, 50);
+	assert.deepEqual(game.selected, [b]);
+	move(gc, 50, 50);
+	click(gc, 50, 50, GEM_MOD.SHIFT);
+	assert.deepEqual(game.selected, [b, a]);
+});
+
+test("a left drag draws the selection rect; WillDraw highlights and the release selects the actors inside", () => {
+	const a = creature({ x: 50, y: 50 }, 2, { InParty: 1 });
+	const b = creature({ x: 90, y: 60 }, 2, { InParty: 2 });
+	const far = creature({ x: 180, y: 90 }, 2, { InParty: 3 });
+	const enemy = creature({ x: 70, y: 55 }, 255);
+	const { gc, game } = setup({ actors: [a, b, far, enemy] });
+	game.pcs.push(a, b, far);
+	game.selected.push(far);
+	move(gc, 30, 30);
+	gc.onMouseDown({ x: 30, y: 30, button: GEM_MB.ACTION, repeats: 1 }, 0);
+	gc.onGlobalMouseMove({ x: 120, y: 80, buttonStates: GEM_MB.ACTION });
+	gc.onMouseDrag({ x: 120, y: 80, buttonStates: GEM_MB.ACTION });
+	assert.equal(gc.isSelectionRect, true);
+	gc.willDraw();
+	assert.deepEqual(gc.highlighted, [a, b], "enemies are not highlighted (GA_NO_ENEMY)");
+	assert.ok(a.Over && b.Over);
+	gc.onMouseUp({ x: 120, y: 80, button: GEM_MB.ACTION, repeats: 1 }, 0);
+	assert.deepEqual(game.selected, [a, b]);
+	assert.equal(gc.isSelectionRect, false, "ClearMouseState");
+});
+
+test("a middle drag pans the viewport; a middle click without moving resets the zoom", () => {
+	const { gc } = setup();
+	gc.viewport = new Region(300, 300, 200, 100);
+	gc.onGlobalMouseMove({ x: 50, y: 50, buttonStates: 0 });
+	gc.onMouseDrag({ x: 40, y: 45, buttonStates: GEM_MB.MIDDLE, deltaX: -10, deltaY: -5 });
+	assert.deepEqual([gc.viewport.x, gc.viewport.y], [290, 295]);
+	gc.zoomLevel = 20;
+	gc.onMouseUp({ x: 50, y: 50, button: GEM_MB.MIDDLE, repeats: 1 }, 0);
+	assert.equal(gc.getScalePercent(), 100);
+});
+
+test("MoveViewportTo clamps to the map: 64 px of overscroll sideways, none above (GameControl.cpp:1727–1795)", () => {
+	const { gc } = setup();
+	assert.equal(gc.moveViewportTo(new Point(-500, -500), false), false);
+	assert.deepEqual([gc.viewport.x, gc.viewport.y], [-64, 0]);
+	gc.moveViewportTo(new Point(5000, 5000), false);
+	assert.deepEqual([gc.viewport.x, gc.viewport.y], [1000 - 200 + 64, 1000 - 100 + 50]);
+	gc.moveViewportTo(new Point(500, 500), true);
+	assert.deepEqual([gc.viewport.x, gc.viewport.y], [400, 450], "centred");
+});
+
+test("the arrow keys scroll by the keyboard speed while held; the newest of two opposites wins", () => {
+	const { gc } = setup();
+	gc.viewport = new Region(300, 300, 200, 100);
+	const key = (keycode) => ({ keycode, character: "" });
+	gc.onKeyPress(key(GEM_KEY.RIGHT), 0);
+	assert.equal(gc.scrollKeysActive, SK.RIGHT);
+	assert.deepEqual([gc.vpVector.x, gc.vpVector.y], [64, 0]);
+	gc.willDraw();
+	assert.equal(gc.viewport.x, 364, "WillDraw moves the viewport by the vector");
+	gc.onKeyPress(key(GEM_KEY.LEFT), 0);
+	assert.equal(gc.scrollKeysActive, SK.LEFT, "the opposite key overrides");
+	gc.onKeyRelease(key(GEM_KEY.LEFT), 0);
+	assert.equal(gc.scrollKeysActive, SK.RIGHT, "the still-held key takes over again");
+	gc.onKeyRelease(key(GEM_KEY.RIGHT), 0);
+	assert.deepEqual([gc.vpVector.x, gc.vpVector.y], [0, 0]);
+});
+
+test("OnKeyPress: space toggles the pause, 0 selects the first half of the party, = selects everyone (GameControl.cpp:704–809)", () => {
+	const pcs = [1, 2, 3, 4].map((slot) => creature({ x: 40 * slot, y: 50 }, 2, { InParty: slot }));
+	const { gc, game, events } = setup({ actors: pcs });
+	game.pcs.push(...pcs);
+	gc.onKeyPress({ keycode: 0x20, character: " " }, 0);
+	assert.deepEqual(events.at(-1), ["pause"]);
+	gc.onKeyPress({ keycode: 0x30, character: "0" }, 0);
+	assert.deepEqual(
+		game.selected.map((a) => a.InParty).toSorted(),
+		[1, 2],
+		"party size / 2 + 1 slots counted down; slot 0 matches nobody",
+	);
+	gc.onKeyPress({ keycode: 0x3d, character: "=" }, 0);
+	assert.equal(game.selected.length, 4, "SelectActor(-1): Game::SelectActor(nullptr, true)");
+});
+
+test("DispatchEvent: ESCAPE raises EF_RESETTARGET; TAB shows the head names", () => {
+	const { gc, events } = setup();
+	let names = null;
+	gc.services.displayHeadHPNames = (show) => (names = show);
+	assert.equal(gc.dispatchEvent({ keycode: GEM_KEY.ESCAPE }), false);
+	assert.deepEqual(events.at(-1), ["flag", 2048]);
+	assert.equal(gc.dispatchEvent({ keycode: GEM_KEY.TAB }), true);
+	assert.equal(names, true);
+	gc.onKeyRelease({ keycode: GEM_KEY.TAB }, 0);
+	assert.equal(names, false);
+});
+
+test("the wheel zooms in 27 steps and scales the viewport about its centre (GameControl.cpp:2454–2489)", () => {
+	const { gc } = setup();
+	gc.viewport = new Region(100, 100, 200, 100);
+	gc.onMouseWheelScroll({ x: 0, y: -1 }); // zoom out: 105%
+	assert.equal(gc.getScalePercent(), 105);
+	assert.deepEqual(
+		[gc.viewport.x, gc.viewport.y, gc.viewport.w, gc.viewport.h],
+		[95, 98, 210, 105],
+	);
+	gc.onMouseWheelScroll({ x: 0, y: 1 });
+	gc.onMouseWheelScroll({ x: 0, y: 1 }); // zoom in: 95%
+	assert.equal(gc.getScalePercent(), 95);
+	// a screen point now maps to fewer game pixels (ConvertPointFromScreen)
+	assert.deepEqual([gc.convertPointFromScreen({ x: 100, y: 40 }).x], [95]);
+});
+
+test("setFrameSize sizes the viewport to the frame at the zoom, keeping its centre", () => {
+	const { gc } = setup();
+	gc.viewport = new Region(100, 100, 200, 100); // centre 200,150
+	gc.setFrameSize(400, 300);
+	assert.deepEqual([gc.viewport.x, gc.viewport.y, gc.viewport.w, gc.viewport.h], [0, 0, 400, 300]);
+});
+
+test("right click: TryDefaultTalk on press, and the release cancels a target mode (GameControl.cpp:2178–2265)", () => {
+	const npc = creature({ x: 100, y: 50 }, 128);
+	let sound = 0;
+	npc.playSelectionSound = () => sound++;
+	const { gc } = setup({ actors: [npc] });
+	let reset = 0;
+	gc.services.resetActionBar = () => reset++;
+	move(gc, 100, 50);
+	gc.setTargetMode(TargetMode.Attack);
+	click(gc, 100, 50, 0, GEM_MB.MENU);
+	assert.equal(sound, 1);
+	assert.equal(gc.getTargetMode(), TargetMode.None);
+	assert.equal(reset, 1);
 });

@@ -1978,3 +1978,66 @@ build the tile textures. Water is ported (`TileOverlay.drawOverlay`) but unteste
 browser: the demo areas checked have no water overlays. Pinned by `terrain-tilemap.test.js`
 (TIS sprites + key, Tile alternates, GetTileMap masks/null slots/rain, missing base tileset,
 night N tileset, DrawOverlays), the door ToggleTiles test and the `createSprite` test.
+
+## 2026-11-20 — Draw-move milestone 5: input through GameControl
+
+The last milestone of the draw-move plan (2026-11-19). The host's click, hover, box-select,
+pan, zoom and arrow-key code is gone; it now turns DOM events into GemRB's
+`MouseEvent`/`KeyboardEvent` in canvas pixels and calls the ported `GameControl`.
+
+- **GameControl input ported:**
+  - `OnMouseOver` (:1298–1347) and the full `UpdateCursor` (:1349–1490): doors before
+    regions, containers over regions, the actor's EA picks attack/talk/normal, and the
+    target-mode overrides with the GRAY bit.
+  - `OnMouseDown`/`OnMouseDrag`/`OnMouseUp` (:1523–1565, 2164–2350), `OnGlobalMouseMove`
+    (:1667–1714) and `OnMouseWheelScroll`/`ScaleViewport` (:2454–2489).
+  - `OnKeyPress`/`OnKeyRelease` (:704–809, 1153–1189) and `DispatchEvent` (:687–701).
+  - `WillDraw` (:406–463): cursor, AlwaysCenter, key/edge scrolling, the selection-rect
+    highlight.
+  - `ConvertPointFromScreen` (:2916–2927), `GetMainSelectedActor`, `GetTalkInitiator`, and
+    `TryToCast(Actor*, const Actor*)` (:1909–1976).
+  - `TileMap::GetDoor(Point)`/`GetContainer(Point, type)` (TileMap.cpp:75–81, 175–197).
+- **Bugs fixed in the earlier mechanical port:**
+  - `PerformSelectedAction`, `UpdateCursor` and `TooltipText` called `Map.getActor(point)`,
+    which is the name/index overload; they now use `getActorAt`.
+  - `GetFormationPoint` used float points, so a group move generated
+    `MoveToPoint([2061.23.1655.7])`. It now uses the truncating `RotatePoint` and integer
+    `*= 0.75`, as upstream.
+  - `SetScalePercent` called an injected seam instead of `ScaleViewport`.
+- **One GameControl in boot:**
+  - The wrapper's own dialogue flags and viewport are gone. `DialogueFlags` and the viewport
+    `Region` live on the ported control, and `MoveViewportTo` clamps as upstream (64 px
+    sideways, 50 px plus the message window below).
+  - The extra `containerControl` instance is gone.
+  - Boot gains `Interface::EventFlag` and the `HandleEvents` target-mode slice
+    (Interface.cpp:792–802), run at the start of the game loop. `EF_RESETTARGET` must be
+    deferred: `HandleDoor` raises it before it checks the attack target mode.
+- **Host seams kept:**
+  - The keymap.ini GUI hotkeys open the interim DOM windows.
+  - The Preact action bar's spell and item target clicks target `GetLastActor()`, because
+    the GUIScript `SetupCasting` caller is not ported.
+  - TAB toggles the overhead names (owner preference).
+  - CSS cursors stand in for the BAM cursor sprites.
+  - Edge scrolling is ported but off: a browser window edge is not a screen edge, and a
+    pointer leaving over the DOM dock would scroll forever.
+- **Behaviour changes for players:**
+  - Middle drag now pans; right drag no longer does.
+  - Right click plays the hovered actor's selection sound, cancels a target mode, or walks.
+  - The wheel zooms in GemRB's 5% steps (25–160%).
+  - A group walks in formation.
+  - Clicking the map closes an open container (`CloseCurrentContainer`).
+
+Verified in the browser on AR0601:
+
+- hover cursors (walk, attack, talk, door/container);
+- a click walks the party in formation;
+- click-select, Shift-add and box-select;
+- the arrow keys scroll and stop on release;
+- the wheel zooms to 95% and middle drag pans;
+- Space pauses and unpauses;
+- clicking a hostile makes all three PCs attack;
+- clicking a container walks the fighter there and opens it.
+
+On AR0606, map input was correctly ignored once Kalah's scripted dialog had started.
+Pinned by `gamecontrol-input.test.js` (17 tests) and the updated `batch54-gamecontrol` and
+`gamecontrol-cursor` pins.

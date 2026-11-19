@@ -1579,7 +1579,6 @@ export async function bootEngine({
 	// wires to its centerOn. The viewport defaults to "everything" (the interim host
 	// renders the whole visible area with no fog culling); the host may swap in its
 	// real camera region. Dialogue flags are real storage (DialogHandler drives them). ---
-	let dialogueFlags = 0;
 	// GameControl.h state slice the engine consults (screenFlags, scale, target mode…)
 	// is owned by the ported GameControl; this host object adds the viewport, dialog
 	// and ChangeMap seams around it and delegates the rest (so script actions that
@@ -1604,6 +1603,23 @@ export async function bootEngine({
 		}
 		return formationsCache[Math.min(formation, formationsCache.length - 1)];
 	};
+	// Interface::EventFlag (Interface.h:186) and the HandleEvents slice GameControl needs
+	// (Interface.cpp:716–805): EF_RESETTARGET is deferred to the next frame, so a click
+	// handler that raises it still sees its own target mode (HandleDoor's bash check).
+	const EF_ACTION = 32;
+	const EF_OPENSTORE = 256;
+	const EF_TARGETMODE = 1024;
+	const EF_RESETTARGET = 2048;
+	let eventFlag = 0;
+	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
+	const guiHooks = {
+		resetActionBar: null,
+		displayHeadHPNames: null,
+		setCursor: null,
+		resolveKey: null,
+		pulsateBorder: null,
+	};
+	let dialogHandler = null; // assigned after the script runtime exists
 	const coreGameControl = new GameControl(new Region(), {
 		get game() {
 			return gameRef.game;
@@ -1611,12 +1627,49 @@ export async function bootEngine({
 		getFormation,
 		getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
 		displaymsg,
+		hasFeature: hf,
+		get dialogHandler() {
+			return dialogHandler;
+		},
+		puppetRef: { name: "PuppetMarker", opcode: -1 },
+		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
+		generateActionDirect: (text, target) =>
+			script?.textCompiler.generateActionDirect(text, target) ?? null,
+		setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
+		closeCurrentContainer: () => {
+			containerAccess = null;
+			containerEvents.onClose?.();
+		},
+		displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
+		displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
+		getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
+		getDictionary: (name, def) => dictionary.get(name) ?? def,
+		getMouseScrollSpeed: () => dictionary.get("Mouse Scroll Speed") ?? 0,
+		setEventFlag: (flag) => {
+			eventFlag |= flag;
+		},
+		setMoveViewPort: (p, speed, center) => timer.setMoveViewPort(p, speed, center),
+		togglePause: () => {
+			// Interface::TogglePause (Interface.cpp:4042–4049)
+			const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
+			setPauseImpl(pause);
+		},
+		resetActionBar: () => guiHooks.resetActionBar?.(),
+		displayHeadHPNames: (show) => guiHooks.displayHeadHPNames?.(show),
+		setCursor: (c) => guiHooks.setCursor?.(c),
+		resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
+		pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
+		ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
 	});
+	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
+	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
+	const dictionary = new Map([["Keyboard Scroll Speed", 64]]);
+	coreGameControl.DialogueFlags = 0; // the boot game starts unpaused
 	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
 	const hasScreenFlag = (flag) => Boolean(coreGameControl.getScreenFlags() & (1 << flag));
 	let cutSceneRunner = null; // Interface::CutSceneRunner (Interface.h:348)
 	let containerAccess = null;
-	const containerEvents = { onOpen: null };
+	const containerEvents = { onOpen: null, onClose: null };
 	const setCurrentContainer = (actor, container, open = false) => {
 		containerAccess = { actor, container, open };
 		if (open) containerEvents.onOpen?.(actor, container);
@@ -1633,37 +1686,20 @@ export async function bootEngine({
 			? container
 			: null;
 	};
-	let dialogHandler = null; // assigned after the script runtime exists
 	const unavailableAreas = new Set(); // changeMap cache-miss dedup (async deviation)
 	const viewportEvents = { onMove: null }; // host camera follows the script viewport
 	const gameControl = {
-		inDialog: () => Boolean(dialogueFlags & DF_IN_DIALOG),
-		getDialogueFlags: () => dialogueFlags,
-		setDialogueFlags: (flags, op) => {
-			switch (op) {
-				case BitOp.AND:
-					dialogueFlags &= flags;
-					break;
-				case BitOp.OR:
-					dialogueFlags |= flags;
-					break;
-				case BitOp.XOR:
-					dialogueFlags ^= flags;
-					break;
-				case BitOp.NAND:
-					dialogueFlags &= ~flags;
-					break;
-				default:
-					dialogueFlags = flags;
-			}
-		},
+		// GameControl::DialogueFlags (GameControl.cpp:2783–2787) live on the ported control.
+		inDialog: () => coreGameControl.inDialog(),
+		getDialogueFlags: () => coreGameControl.getDialogueFlags(),
+		setDialogueFlags: (flags, op) => coreGameControl.setDialogueFlags(flags, op),
 		hasDialogParticipant: (entity) => dialogHandler?.inDialog(entity) ?? false,
 		// ScreenFlags::Cutscene only (GameControl.cpp:2699–2703; Scriptable.cpp:282)
 		inCutscene: () => hasScreenFlag(ScreenFlags.Cutscene),
 		// Interface::InCutSceneMode(checkDialog = true) (Interface.cpp:2452–2463):
 		// flag OR in-dialog; what every `core->InCutSceneMode()` caller sees.
 		inCutSceneMode: (checkDialog = true) =>
-			hasScreenFlag(ScreenFlags.Cutscene) || (checkDialog && Boolean(dialogueFlags & DF_IN_DIALOG)),
+			hasScreenFlag(ScreenFlags.Cutscene) || (checkDialog && coreGameControl.inDialog()),
 		// Interface::GetCutSceneRunner / SetCutSceneRunner (Interface.h:451–453)
 		getCutSceneRunner: () => cutSceneRunner,
 		setCutSceneRunner: (actor) => {
@@ -1688,25 +1724,15 @@ export async function bootEngine({
 		viewport: () => gcViewport,
 		// GlobalTimer.doStep drives these to pan/shake the camera. Update the engine
 		// viewport and let the host camera follow (GameControl.cpp:1727–1795).
-		moveViewportTo: (p, center) => {
-			const pp = new Point(p.x, p.y);
-			if (center) {
-				pp.x -= Math.floor(gcViewport.w / 2);
-				pp.y -= Math.floor(gcViewport.h / 2);
-			}
-			gcViewport.origin.x = pp.x;
-			gcViewport.origin.y = pp.y;
+		// The ported MoveViewportTo/MoveViewportUnlockedTo (GameControl.cpp:1716–1795) own
+		// the camera; GlobalTimer pans/shakes through them.
+		moveViewportTo: (p, center, speed) => {
+			const moved = coreGameControl.moveViewportTo(p, center, speed);
 			viewportEvents.onMove?.(gcViewport.origin);
-			return true;
+			return moved;
 		},
 		moveViewportUnlockedTo: (p, center) => {
-			const pp = new Point(p.x, p.y);
-			if (center) {
-				pp.x -= Math.floor(gcViewport.w / 2);
-				pp.y -= Math.floor(gcViewport.h / 2);
-			}
-			gcViewport.origin.x = pp.x;
-			gcViewport.origin.y = pp.y;
+			coreGameControl.moveViewportUnlockedTo(p, center);
 			viewportEvents.onMove?.(gcViewport.origin);
 			return true;
 		},
@@ -1793,7 +1819,11 @@ export async function bootEngine({
 			return true;
 		},
 	};
-	const gcViewport = new Region(0, 0, 0x7fff, 0x7fff);
+	// one viewport Region: the ported control's (GameControl.h viewport), shared with the
+	// GlobalTimer and the script viewport gate. The host sizes it to its canvas.
+	const gcViewport = coreGameControl.viewport;
+	gcViewport.w = 0x7fff;
+	gcViewport.h = 0x7fff;
 	actorServices.gameControl = gameControl;
 	// core->InCutSceneMode()/GetCutSceneRunner() as the injected service seam that
 	// Actor/Game/Map read (Interface.cpp:2452, Interface.h:453).
@@ -2021,7 +2051,8 @@ export async function bootEngine({
 			storeEvents.onClose?.();
 		};
 		script.runtime.setEventFlag = (flag) => {
-			if (flag === 256 /* EF_OPENSTORE */ && currentStore) storeEvents.onOpen?.(currentStore.Name);
+			if (flag === EF_OPENSTORE && currentStore) storeEvents.onOpen?.(currentStore.Name);
+			else eventFlag |= flag;
 		};
 		// Interface seams the action/trigger tables read off the runtime (all were
 		// unset, so ApplySpell*, ReallyForce-style effects, worldmap flag actions
@@ -2310,8 +2341,28 @@ export async function bootEngine({
 		return true;
 	}
 
+	/** Interface::HandleEvents (Interface.cpp:716–805) — the target-mode slice. EF_ACTION
+	 * (the action bar refresh) is the host GUI's. */
+	function handleEvents() {
+		if (eventFlag & EF_ACTION) {
+			eventFlag &= ~EF_ACTION;
+			guiHooks.resetActionBar?.();
+		}
+		if (eventFlag & EF_RESETTARGET) {
+			eventFlag &= ~EF_RESETTARGET;
+			eventFlag |= EF_TARGETMODE;
+			coreGameControl.resetTargetMode();
+			return;
+		}
+		if (eventFlag & EF_TARGETMODE) {
+			eventFlag &= ~EF_TARGETMODE;
+			coreGameControl.updateTargetMode();
+		}
+	}
+
 	/** Interface.cpp:1892–1911,2466–2474 — timer permission precedes game scripts. */
 	function updateGameLoop() {
+		handleEvents();
 		let advance = false;
 		if (gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS) timer.freeze();
 		else advance = timer.update();
@@ -2416,11 +2467,6 @@ export async function bootEngine({
 
 	// GameControl.cpp:1993–2033, Actions.cpp:5799–5862. The panel opens
 	// only when UseContainer finishes its approach and lock/trap checks.
-	const containerControl = new GameControl(undefined, {
-		generateAction: (text) => script.textCompiler.generateAction(text),
-		setCurrentContainer,
-		displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
-	});
 	function clickContainer(container, actor) {
 		if (
 			!script ||
@@ -2430,7 +2476,7 @@ export async function bootEngine({
 			!game.getCurrentArea()?.tileMap?.getContainers().includes(container)
 		)
 			return;
-		containerControl.handleContainer(container, actor);
+		coreGameControl.handleContainer(container, actor);
 	}
 
 	function canAccessContainer(actor, container) {
@@ -2772,6 +2818,13 @@ export async function bootEngine({
 		set onContainerOpen(fn) {
 			containerEvents.onOpen = fn;
 		},
+		set onContainerClose(fn) {
+			containerEvents.onClose = fn;
+		},
+		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
+		control: coreGameControl,
+		guiHooks,
+		dictionary,
 		registry,
 		projectileServer,
 		scriptRuntime: script?.runtime ?? null,

@@ -41,26 +41,33 @@ has **no distance check at all** for talking/attacking (`DoAction` just enqueues
 unconditionally — `GSUtils.cpp:1512–1560` builds the action, range never inspected) — the script
 side may refuse but the click always queues.
 
-## 4. Browser mouse controls
+## 4. Mouse and keyboard (GameControl, draw-move milestone 5)
 
-| Gesture                            | Behavior                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Left-click                         | Move the selected party members to the clicked point.                                                         |
-| Left-drag                          | Draw a selection rectangle and select living party members inside it. An empty rectangle preserves selection. |
-| Click a portrait in the party dock | Select that party member.                                                                                     |
-| Right button down                  | Open the action menu for attacks, conversation, doors, chests, switches and inspection.                       |
-| Hold the right button and drag     | Dismiss the menu when the drag crosses the threshold, then pan the map.                                       |
+The host turns DOM events into GemRB's `MouseEvent`/`KeyboardEvent` (`EventMgr.h:31–58`) in
+canvas pixels and calls the ported `GameControl` handlers; picking, selection, movement and
+the click actions are the engine's.
 
-The browser uses the requested mouse bindings over GemRB's cursor modes.
-Selection follows the rectangle and replacement law in
-`GameControl.cpp:450–462/2672–2693`. The browser tests actor feet in
-screen space and restricts selection to the party. GemRB also handles
-controllable summons. A ground order follows selected party order and
-stops the previous interruptible command
-(`GameControl.cpp:2402–2442`). The web host offsets additional members
-around the clicked point while the formation table and rotation are
-pending. The DOM draws the selection rectangle and the canvas draws
-selection rings. Pan, selection and inspection are host state.
+| Input                           | Behaviour (GameControl.cpp)                                                                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hover                           | `OnMouseOver` (:1298–1347) makes the actor under the mouse the last actor (hover circle); `UpdateCursor` (:1349–1490) picks the cursor and `overMe` door/region/container.        |
+| Left click on an actor          | The cursor decides (:2282–2294): attack → every selected member attacks (`NIDSpecial3`); talk → the talk initiator talks (`NIDSpecial1`); a party member → select it, Shift adds. |
+| Left click on door/container    | The main selected actor walks there, then `HandleDoor`/`HandleContainer` queue the toggle or `UseContainer` (:2036–2065, 1993–2033).                                              |
+| Left click on an exit           | Every selected member flags `UseExit` and walks there (:2378–2392).                                                                                                               |
+| Left click on ground            | `CommandSelectedMovement` (:2402–2452): the party walks to integer formation points (`GetFormationPoint`, :137–229). Shift appends a waypoint; double click runs and centres.     |
+| Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                        |
+| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point. Right drag rotates the formation.               |
+| Middle drag / click             | Pans (deltas are previous − current, `EventMgr.cpp:397–399`); a click without moving resets the zoom to 100%.                                                                     |
+| Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).           |
+| Arrow keys                      | Scroll by "Keyboard Scroll Speed" (64 px) per frame while held; the newest of two opposite keys wins (:704–809, 1153–1189).                                                       |
+| Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
+| Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                    |
+
+Host-side by design: the keymap.ini GUI hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) open
+the interim DOM windows; the Preact action bar's spell and item target modes take the left
+click and target `GameControl::GetLastActor()`; TAB toggles the overhead names (owner
+preference, GemRB shows them while held). Edge scrolling is ported but off: the browser window
+edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
+dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
 Scripted ARE type-1 regions mount as clickable switches
 (`TileMap.cpp:242–264`, `AREImporter.cpp:615–681`). Hit testing skips
@@ -78,9 +85,8 @@ overhead text remain pending.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path
-(`GameControl.cpp:259–284`, `Actor.cpp:3808–3814`). The browser's
-ground order uses `WalkTo` directly. Scripts that inspect the action
-queue can therefore react differently to a player-issued walk.
+(`GameControl.cpp:259–284`, `Actor.cpp:3808–3814`). The port does the
+same since milestone 5 (`GameControl.createMovement`).
 Imoen's `WTASIGHT` default slot starts `AttackReevaluate` on `See`,
 without an `ActionListEmpty` check. GemRB's party AI button can limit
 party members to the override slot (`Scriptable.cpp:335–337`,
@@ -94,8 +100,7 @@ with Party AI disabled.
 An attack command uses `Actor::CommandActor` with a direct target
 (`GameControl.cpp:1803–1807`, `Actor.cpp:3808–3814`). `NIDSpecial3`
 binds to `Attack` (`GameScript.cpp:828`), so the command lasts until
-its target becomes invalid or the player gives a new command. The
-browser uses the same handler with the picked actor's ID.
+its target becomes invalid or the player gives a new command.
 
 - `INTERACT_RANGE_PX = 48` + walk-then-act: click on an out-of-range target orders a walk with
   goal distance `INTERACT_RANGE_PX` (`Movable.walkTo(dest, goalPx)`), and the action executes
