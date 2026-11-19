@@ -686,7 +686,18 @@ export function createGameDataServices(cache, opts = {}) {
 			const w = t ? new Table(t, key) : null;
 			if (!w && !silent && key && !warnedTables.has(key)) {
 				warnedTables.add(key);
-				logger.warning("2DA", "missing stats table {}.2da", key);
+				// name the caller so a log line like "CHMB1.2da" can be traced without a debugger
+				const caller = (new Error().stack ?? "")
+					.split("\n")
+					.slice(2, 6)
+					.map((l) =>
+						l
+							.trim()
+							.replace(/^at /, "")
+							.replace(/\(?file:\/\/.*\/src\//, "("),
+					)
+					.join(" <- ");
+				logger.warning("2DA", "missing stats table {}.2da (requested by {})", key, caller);
 			}
 			wrapped.set(key, w);
 			return w;
