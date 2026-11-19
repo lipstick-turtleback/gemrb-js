@@ -2,7 +2,139 @@
 // GemRB port metadata (generated)
 // Upstream: core/Streams/FileStream.cpp core/Streams/FileStream.h
 // Purpose: FileStream implementation for binary resource stream I/O.
-// Readiness: seam
+// Readiness: 100% (ported)
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Port of GemRB core/Streams/FileStream.cpp over PosixFile (the platform read seam). Reads are
+// synchronous, like upstream: a resource is read when the engine asks for it.
+// Deviations: Create/Modify need a platform write seam (PosixFile.openNew/openRW return false),
+// so they fail cleanly; the Create(ClassID) overloads collapse into create(path).
+
+import { extractFileFromPath, fileExists } from "../System/VFS.js";
+import {
+	DataStream,
+	GEM_CURRENT_POS,
+	GEM_STREAM_END,
+	GEM_STREAM_START,
+	StreamError,
+} from "./DataStream.js";
+import { PosixFile } from "./PosixFile.js";
+
+export class FileStream extends DataStream {
+	constructor() {
+		super();
+		this.str = new PosixFile();
+		this.opened = false;
+		this.created = false;
+	}
+
+	/** Clone (FileStream.cpp:29–32). */
+	clone() {
+		return FileStream.openFile(this.originalfile);
+	}
+
+	/** Close (FileStream.cpp:34–39). */
+	close() {
+		this.str.close();
+		this.str = new PosixFile();
+		this.opened = false;
+		this.created = false;
+	}
+
+	/** FindLength (FileStream.cpp:41–45). */
+	findLength() {
+		this.size = this.str.length();
+		this.Pos = 0;
+	}
+
+	/** Open (FileStream.cpp:47–63). */
+	open(fname) {
+		this.close();
+		if (!fileExists(fname)) return false;
+		if (!this.str.openRO(fname)) return false;
+		this.opened = true;
+		this.created = false;
+		this.findLength();
+		this.originalfile = fname;
+		this.filename = extractFileFromPath(fname);
+		return true;
+	}
+
+	/** Modify (FileStream.cpp:65–78). */
+	modify(fname) {
+		this.close();
+		if (!this.str.openRW(fname)) return false;
+		this.opened = true;
+		this.created = true;
+		this.findLength();
+		this.originalfile = fname;
+		this.filename = extractFileFromPath(fname);
+		this.Pos = 0;
+		return true;
+	}
+
+	/** Create (FileStream.cpp:91–105) — the outside-the-cache overload. */
+	create(path) {
+		this.close();
+		this.originalfile = path;
+		this.filename = extractFileFromPath(path);
+		if (!this.str.openNew(this.originalfile)) return false;
+		this.opened = true;
+		this.created = true;
+		this.Pos = 0;
+		this.size = 0;
+		return true;
+	}
+
+	/** Read (FileStream.cpp:107–128) — no partial reads; returns the bytes or StreamError. */
+	read(length) {
+		if (!this.opened) return StreamError;
+		if (this.Pos + length > this.size) return StreamError;
+		const dest = this.str.read(length);
+		if (dest.length !== length) return StreamError;
+		if (this.Encrypted) this.readDecrypted(dest);
+		this.Pos += length;
+		return dest;
+	}
+
+	/** Write (FileStream.cpp:130–146). */
+	write(bytes) {
+		if (!this.created) return StreamError;
+		const c = this.str.write(bytes);
+		if (c !== bytes.length) return StreamError;
+		this.Pos += c;
+		if (this.Pos > this.size) this.size = this.Pos;
+		return c;
+	}
+
+	/** Seek (FileStream.cpp:148–176). */
+	seek(newpos, type) {
+		if (!this.opened && !this.created) return StreamError;
+		switch (type) {
+			case GEM_STREAM_END:
+				this.str.seekStart(this.size - newpos);
+				this.Pos = this.size - newpos;
+				break;
+			case GEM_CURRENT_POS:
+				this.str.seekCurrent(newpos);
+				this.Pos += newpos;
+				break;
+			case GEM_STREAM_START:
+				this.str.seekStart(newpos);
+				this.Pos = newpos;
+				break;
+			default:
+				return StreamError;
+		}
+		if (this.Pos > this.size) return StreamError;
+		return 0;
+	}
+
+	/** OpenFile (FileStream.cpp:178–186). */
+	static openFile(filename) {
+		const fs = new FileStream();
+		return fs.open(filename) ? fs : null;
+	}
+}

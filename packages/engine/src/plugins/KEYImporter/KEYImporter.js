@@ -12,8 +12,13 @@
 // transitionally; DataStream transport conversion follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { ResourceSource, typeExt } from "../../core/ResourceSource.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { FileStream } from "../../core/Streams/FileStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { ExtFilter } from "../../core/System/FileFilters.js";
+import { DirectoryIterator, fileExists, PathDelimiter, pathJoin } from "../../core/System/VFS.js";
+import { BIFImporter } from "../BIFImporter/BIFImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -237,4 +242,173 @@ export async function parseChitinKey(file) {
 	}
 
 	return new ChitinKey(bifs, resources);
+}
+
+// --- KEYImporter (KEYImporter.cpp/.h) — the synchronous ResourceSource plugin -----------------
+
+/** AddCBF (KEYImporter.cpp:13–25) — `.bif` → `.cbf`, else append `.cbf`. */
+function addCBF(file) {
+	const pos = file.toLowerCase().indexOf(".bif");
+	return pos !== -1 ? `${file.slice(0, pos)}.cbf${file.slice(pos + 4)}` : `${file}.cbf`;
+}
+
+/** PathExists (KEYImporter.cpp:27–38). */
+function pathExistsIn(entry, path) {
+	entry.path = pathJoin(path, entry.name);
+	if (fileExists(entry.path)) return true;
+	entry.path = pathJoin(path, addCBF(entry.name));
+	return fileExists(entry.path);
+}
+
+/** FindBIF (KEYImporter.cpp:50–75). */
+function findBIF(entry, config, log) {
+	entry.cd = 0;
+	entry.found = pathExistsIn(entry, config.GamePath);
+	if (entry.found) return;
+	// also check the data/Data path for gog
+	entry.found = pathExistsIn(entry, pathJoin(config.GamePath, config.GameDataPath));
+	if (entry.found) return;
+	for (let i = 0; i < config.CD.length; i++) {
+		for (const cdPath of [].concat(config.CD[i] ?? [])) {
+			if (pathExistsIn(entry, cdPath)) {
+				entry.found = true;
+				entry.cd = i;
+				return;
+			}
+		}
+	}
+	log?.("ERROR", `Cannot find ${entry.name}...`);
+}
+
+const keyMapKey = (ref, type) => `${String(ref).toUpperCase()}\u0000${type}`;
+
+export class KEYImporter extends ResourceSource {
+	/**
+	 * @param {{GamePath:string, GameDataPath:string, CD:Array<string|string[]>}} config core->config
+	 * @param {(level:string, msg:string)=>void} [log]
+	 */
+	constructor(config, log = null) {
+		super();
+		this.config = config;
+		this.log = log;
+		/** @type {{name:string, BIFLocator:number, path:string, cd:number, found:boolean}[]} */
+		this.biffiles = [];
+		/** @type {Map<string, number>} MapKey(ref,type) → ResLocator */
+		this.resources = new Map();
+	}
+
+	/** Open (KEYImporter.cpp:77–163). */
+	open(resfile, desc = "") {
+		this.description = desc;
+		const f = FileStream.openFile(resfile);
+		if (!f) {
+			this.log?.("ERROR", "Cannot open Chitin.key");
+			return false;
+		}
+		const sig = f.read(8);
+		if (sig === StreamError || String.fromCharCode(...sig) !== KEY_SIGNATURE) {
+			this.log?.("ERROR", "File has an Invalid Signature.");
+			return false;
+		}
+		const bifCount = f.readDword();
+		const resCount = f.readDword();
+		const bifOffset = f.readDword();
+		const resOffset = f.readDword();
+		for (let i = 0; i < bifCount; i++) {
+			f.seek(bifOffset + 12 * i, GEM_STREAM_START);
+			f.readDword(); // BifLen
+			const asciizOffset = f.readDword();
+			let asciizLen = f.readWord();
+			const be = { name: "", BIFLocator: f.readWord(), path: "", cd: 0, found: false };
+			f.seek(asciizOffset, GEM_STREAM_START);
+			const raw = f.read(asciizLen);
+			let name = raw === StreamError ? "" : String.fromCharCode(...raw);
+			// IWD ToTL: \\data\\zcHMar.bif
+			if (name[0] === "\\") {
+				name = name.slice(1);
+				asciizLen -= 1;
+			}
+			// some MAC versions use : as delimiter; names keep their trailing NUL like upstream
+			be.name = name.replace(/[\\:]/g, PathDelimiter).replace(/\0+$/, "");
+			findBIF(be, this.config, this.log);
+			this.biffiles.push(be);
+		}
+		f.seek(resOffset, GEM_STREAM_START);
+		const table = f.read(resCount * 14);
+		if (table === StreamError) return false;
+		const dv = new DataView(table.buffer, table.byteOffset, table.byteLength);
+		for (let i = 0, o = 0; i < resCount; i++, o += 14) {
+			let ref = "";
+			for (let c = 0; c < 8; c++) {
+				const b = table[o + c];
+				if (!b) break;
+				ref += String.fromCharCode(b);
+			}
+			const type = dv.getUint16(o + 8, true);
+			const resLocator = dv.getUint32(o + 10, true);
+			// seems to be always the last entry?
+			if (ref !== "") this.resources.set(keyMapKey(ref, type), resLocator);
+		}
+		return true;
+	}
+
+	/** MergeBifsFromPath (KEYImporter.cpp:167–190) — language-aware BIF overrides. */
+	mergeBifsFromPath(path) {
+		const dirIt = new DirectoryIterator(path);
+		dirIt.setFilterPredicate(new ExtFilter("bif"));
+		for (; dirIt.valid(); dirIt.next()) {
+			const name = dirIt.getName();
+			const checkName = `data/${name}`;
+			const idx = this.biffiles.findIndex(
+				(bif) => bif.name.slice(0, checkName.length) === checkName,
+			);
+			if (idx !== -1) {
+				this.biffiles[idx] = {
+					name,
+					BIFLocator: 0,
+					path: pathJoin(path, name),
+					cd: 0,
+					found: true,
+				};
+			}
+		}
+	}
+
+	/** HasResource (KEYImporter.cpp:192–200) — type is SClass_ID or ResourceDesc. */
+	hasResource(resname, type) {
+		const t = typeof type === "number" ? type : type.getKeyType();
+		return this.resources.has(keyMapKey(resname, t));
+	}
+
+	/** GetStream (KEYImporter.cpp:202–240). */
+	getStream(resname, type) {
+		if (type === 0) return null;
+		const resLocator = this.resources.get(keyMapKey(resname, type));
+		if (resLocator === undefined) return null;
+		const bifnum = (resLocator & 0xfff00000) >>> 20;
+		// supports BIFF-less, KEY'd games (demo)
+		if (bifnum >= this.biffiles.length) return null;
+		const bif = this.biffiles[bifnum];
+		if (!bif.found) {
+			this.log?.("ERROR", `Cannot find ${bif.name}... Resource unavailable.`);
+			return null;
+		}
+		const ai = new BIFImporter();
+		if (ai.openArchive(bif.path) === -1) {
+			this.log?.("ERROR", `Cannot open archive ${bif.path}`);
+			return null;
+		}
+		const ret = ai.getStream(resLocator, type);
+		if (ret) {
+			ret.filename = `${resname}.${typeExt(type)}`.toLowerCase();
+			return ret;
+		}
+		return null;
+	}
+
+	/** GetResource (KEYImporter.cpp:242–252) — word masking is the bcs==bs synonym hack. */
+	getResource(resname, type) {
+		const t = typeof type === "number" ? type & 0xffff : type.getKeyType();
+		return this.getStream(resname, t);
+	}
 }

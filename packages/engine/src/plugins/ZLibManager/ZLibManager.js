@@ -2,7 +2,55 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/ZLibManager/ZLibManager.cpp plugins/ZLibManager/ZLibManager.h
 // Purpose: ZLibManager implementation for resource or engine plugin behavior.
-// Readiness: replaced
+// Readiness: 100% (ported)
 // Priority: wave 1, wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Port of GemRB plugins/ZLibManager — the zlib Compressor plugin. Upstream links zlib and
+// inflates synchronously in INPUTSIZE/OUTPUTSIZE windows; here the zlib codec itself is the
+// platform's `inflateSync`/`deflateSync` (node:zlib / a JS inflater on the web), installed once at
+// boot. Deviation: input is read in one window of `sizeGuess` (or Remains()) bytes and inflated
+// in one call — same bytes in and out, no streaming buffers.
+
+import { Compressor } from "../../core/Compressor.js";
+import { StreamError } from "../../core/Streams/DataStream.js";
+
+const GEM_OK = 0;
+const GEM_ERROR = -1;
+
+/** @type {{inflateSync: (b: Uint8Array) => Uint8Array, deflateSync?: (b: Uint8Array) => Uint8Array}|null} */
+let codec = null;
+
+/** Install the platform zlib codec (boot). */
+export function setZLibCodec(c) {
+	codec = c;
+}
+
+export class ZLibManager extends Compressor {
+	/** Decompress (ZLibManager.cpp:19–80) — read compressed bytes from source, write to dest. */
+	decompress(dest, source, sizeGuess = 0) {
+		if (!codec?.inflateSync) return GEM_ERROR;
+		let avail = sizeGuess;
+		if (!avail || avail > source.remains()) avail = source.remains();
+		const input = source.read(avail);
+		if (input === StreamError) return GEM_ERROR;
+		let out;
+		try {
+			out = codec.inflateSync(input);
+		} catch {
+			return GEM_ERROR;
+		}
+		if (dest.write(out) !== out.length) return GEM_ERROR;
+		return GEM_OK;
+	}
+
+	/** Compress (ZLibManager.cpp:82–120). */
+	compress(dest, source) {
+		if (!codec?.deflateSync) return GEM_ERROR;
+		const input = source.read(source.remains());
+		if (input === StreamError) return GEM_ERROR;
+		const out = codec.deflateSync(input);
+		return dest.write(out) === out.length ? GEM_OK : GEM_ERROR;
+	}
+}

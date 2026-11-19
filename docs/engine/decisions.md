@@ -1418,3 +1418,24 @@ BALDUR.BCS; bounded to 3 hops, it still ran for minutes, and any bound still mis
 GemRB's synchronous on-demand read path (next work), and AGENTS.md rule 11 — mirror GemRB, no home-grown mechanisms.
 The `newgame` "Failed to find CutSceneID target" errors are faithful (GameScript.cpp:1970) with a 1-PC party.
 Totals: unit 2556/2425/0.
+
+## 2026-11-19 — sync resource read path ported (stage 1 of "GemRB-faithful synchronous loading")
+
+Plan: replace the async ResourceScheduler + boot prefetch/peek cache with GemRB's own synchronous on-demand path
+(AGENTS.md rule 11). Stage 1 (this entry) ports the read layer; GameData/boot/host switch over next, then the web host
+moves the engine into a Worker (the only browser context with blocking reads).
+Ported, mirroring upstream file by file: `core/System/VFS.js` FileExists/DirExists/DirectoryIterator (VFS.cpp:196–215,
+655–774) over one injected platform filesystem (`setPlatformFilesystem`; sync `openSync/readSync/existsSync/
+isDirectorySync/listSync`); `core/Streams/PosixFile.js` + `FileStream.js` (FileStream.cpp); `FileCache.js`
+CacheCompressedStream (FileCache.cpp:20–43); `plugins/ZLibManager` (sync `inflateSync` codec seam); `BIFImporter` class
+OpenArchive/ReadBIF/GetStream + DecompressBIF/BIFC (BIFImporter.cpp:23–188); `KEYImporter` class Open/FindBIF/
+MergeBifsFromPath/HasResource/GetStream (KEYImporter.cpp:13–252, one BIFImporter per GetStream like upstream);
+`DirectoryImporter`/`CachedDirectoryImporter` (DirectoryImporter.cpp); `ResourceManager` AddSource/AddPathToSource/
+Exists/GetResourceStream/GetResource (ResourceManager.cpp:72–229); `initializeSearchPath` in Interface.js
+(Interface.cpp:205–279, 328–401). Deviations: no platform write seam yet → CachePath is FileCache's in-memory map
+(decompressed BIFC lives for the realm); home/user-profile overrides skipped (no OS profile dir); GemRB's shipped
+`unhardcoded/` dirs are the vendored static maps (`StaticDirectoryImporter`). Measured: EE search path builds in ~40 ms;
+IMPORT01.2da / CUTSKIP2.bcs / AERIE.cre each read in ~1 ms on first request. Node platform gained the sync methods
+(`fs.*Sync`, `zlib.inflateSync`); persistent byte caching stays platform-side (owner: outside the engine copy).
+Pinned by `test/resource-manager-sync.test.js` (KEY→BIF lazy read, override > KEY > unhardcoded order, BIFC cache).
+Totals: unit 2560/2429/0.

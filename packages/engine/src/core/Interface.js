@@ -8,10 +8,20 @@
 // End GemRB port metadata
 
 import { HCStrings } from "../includes/strrefs.js";
+import {
+	CachedDirectoryImporter,
+	CachePathImporter,
+	DirectoryImporter,
+	StaticDirectoryImporter,
+} from "../plugins/DirectoryImporter/DirectoryImporter.js";
+import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { strtounsigned } from "./globals.js";
 import { Inventory, SLOT, SLOT_EFFECT } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE } from "./ie_types.js";
+import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { CachePath } from "./Streams/FileCache.js";
+import { dirExists, pathJoin } from "./System/VFS.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
 export class SlotTable {
@@ -184,4 +194,136 @@ export class ItemTypeTable {
 		}
 		return ret;
 	}
+}
+
+// --- Search path (Interface::Interface, Interface.cpp:328–401 + AddGameOverrides 205–279) -----
+// The order GameData resolves every resource in. Deviations: the "home" (user profile) game
+// overrides are skipped — a host has no OS user profile dir (UserProfilePath() == "" upstream
+// returns early the same way); GemRB's own override/ and unhardcoded/ dirs are the vendored
+// static maps (StaticDirectoryImporter); the Cache dir is FileCache's in-memory CachePath.
+
+/** AddGameOverrides(home=false) (Interface.cpp:205–279). */
+function addGameOverrides(rm, config) {
+	const basePath = config.GamePath;
+	const flags = 0;
+	rm.addSource(
+		pathJoin(basePath, config.GameLanguagePath, config.GameMoviesPath),
+		"Movies i18n",
+		() => new DirectoryImporter(),
+		RM_SILENT,
+		true,
+	);
+	rm.addSource(
+		pathJoin(basePath, config.GameMoviesPath),
+		"Movies",
+		() => new DirectoryImporter(),
+		flags | RM_SILENT,
+		true,
+	);
+	rm.addSource(
+		pathJoin(basePath, config.GamePortraitsPath),
+		"Portraits",
+		() => new CachedDirectoryImporter(),
+		flags | RM_SILENT,
+	);
+	rm.addSource(
+		pathJoin(basePath, config.GameLanguagePath, config.GameSoundsPath),
+		"Sounds i18n",
+		() => new DirectoryImporter(),
+		RM_SILENT,
+		true,
+	);
+	rm.addSource(
+		pathJoin(basePath, config.GameSoundsPath),
+		"Sounds",
+		() => new DirectoryImporter(),
+		flags | RM_SILENT,
+		true,
+	);
+	rm.addSource(
+		pathJoin(basePath, config.GameScriptsPath),
+		"Scripts",
+		() => new CachedDirectoryImporter(),
+		flags | RM_SILENT,
+	);
+	rm.addSource(
+		pathJoin(basePath, config.GameOverridePath),
+		"Override",
+		() => new CachedDirectoryImporter(),
+		flags | RM_SILENT,
+	);
+}
+
+/**
+ * Build GameData's search path like Interface::Interface (Interface.cpp:328–401).
+ * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("./InterfaceConfig.js").CoreSettings} config
+ * @param {{ gemrbOverride?: Record<string, any>, sharedOverride?: Record<string, any>, unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any>, log?: Function }} vendored
+ * @returns {boolean} false when chitin.key could not be loaded (upstream throws)
+ */
+export function initializeSearchPath(rm, config, vendored = {}) {
+	const log = vendored.log ?? null;
+	rm.addSource(CachePath, "Cache", () => new CachePathImporter(), RM_USE_EMPTY_SOURCE);
+	for (const modPath of config.ModPath ?? [])
+		rm.addSource(modPath, "Mod paths", () => new CachedDirectoryImporter());
+	if (vendored.gemrbOverride)
+		rm.addSource(
+			`override/${config.GameType}`,
+			"GemRB Override",
+			() => new StaticDirectoryImporter(vendored.gemrbOverride),
+		);
+	if (vendored.sharedOverride)
+		rm.addSource(
+			"override/shared",
+			"shared GemRB Override",
+			() => new StaticDirectoryImporter(vendored.sharedOverride),
+		);
+	addGameOverrides(rm, config);
+	rm.addSource(
+		pathJoin(config.GamePath, config.GameDataPath),
+		"Data",
+		() => new CachedDirectoryImporter(),
+		RM_SILENT,
+	);
+	// accommodating silly installers that create a data/Data/.* structure
+	const dataData = pathJoin(config.GamePath, config.GameDataPath, "Data");
+	if (
+		dirExists(dataData) &&
+		dataData.toLowerCase() !== pathJoin(config.GamePath, config.GameDataPath).toLowerCase()
+	) {
+		rm.addSource(dataData, "Data", () => new CachedDirectoryImporter());
+	}
+	for (let i = 0; i < (config.CD ?? []).length; i++) {
+		for (const cd of [].concat(config.CD[i] ?? [])) {
+			const path = pathJoin(cd, config.GameDataPath);
+			if (dirExists(path)) rm.addSource(path, `CD${i}/data`, () => new CachedDirectoryImporter());
+		}
+	}
+	const chitinPath = pathJoin(config.GamePath, "chitin.key");
+	if (
+		!rm.addSource(
+			chitinPath,
+			"chitin.key",
+			() => new KEYImporter(config, log ? (l, m) => log(l, "KEYImporter", m) : null),
+		)
+	) {
+		log?.("FATAL", "Core", 'Failed to load "chitin.key"');
+		return false;
+	}
+	// Inject language specific data BIFs
+	const languageDataPath = pathJoin(config.GamePath, config.GameLanguagePath, "data");
+	if (dirExists(languageDataPath)) rm.addPathToSource(languageDataPath, "chitin.key");
+	if (vendored.unhardcoded)
+		rm.addSource(
+			`unhardcoded/${config.GameType}`,
+			"GemRB Unhardcoded data",
+			() => new StaticDirectoryImporter(vendored.unhardcoded),
+		);
+	if (vendored.sharedUnhardcoded)
+		rm.addSource(
+			"unhardcoded/shared",
+			"shared GemRB Unhardcoded data",
+			() => new StaticDirectoryImporter(vendored.sharedUnhardcoded),
+		);
+	return true;
 }

@@ -11,8 +11,19 @@
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
 import { BinaryFormatError } from "./../../core/errors.js";
-import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { GEM_CURRENT_POS, GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import {
+	CacheFileStream,
+	CachePath,
+	cacheCompressedStream,
+	openCacheFile,
+} from "../../core/Streams/FileCache.js";
+import { FileStream } from "../../core/Streams/FileStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { sliceStream } from "../../core/Streams/SlicedStream.js";
+import { extractFileFromPath, pathJoin } from "../../core/System/VFS.js";
+import { SClassID } from "../../includes/SClassID.js";
+import { ZLibManager } from "../ZLibManager/ZLibManager.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -295,4 +306,135 @@ export async function openBifArchive(file, services = {}) {
 		? await inflateMultiChunk(body, services.compression)
 		: await inflateSingleChunk(body, services.compression);
 	return new BifArchive(new MemoryStream(file.name, inflated), file.name);
+}
+
+// --- BIFImporter (BIFImporter.cpp/.h) — the synchronous IndexedArchive plugin -----------------
+// Upstream shape: OpenArchive(path) opens the file through the cache (decompressing BIF V1.0 /
+// BIFC V1.0 once via CacheCompressedStream), ReadBIF reads both entry tables, GetStream slices one
+// entry by locator. KEYImporter creates one per GetStream exactly as upstream; the platform file
+// layer (and the in-memory CachePath) keep repeated opens cheap.
+
+const GEM_OK = 0;
+const GEM_ERROR = -1;
+
+function signatureOf(bytes) {
+	return bytes === StreamError ? "" : String.fromCharCode(...bytes);
+}
+
+export class BIFImporter {
+	constructor() {
+		/** @type {{resLocator:number,dataOffset:number,fileSize:number,type:number,u1:number}[]} */
+		this.fentries = [];
+		/** @type {{resLocator:number,dataOffset:number,tilesCount:number,tileSize:number,type:number,u1:number}[]} */
+		this.tentries = [];
+		this.fentcount = 0;
+		this.tentcount = 0;
+		this.stream = null;
+	}
+
+	/** DecompressBIFC (BIFImporter.cpp:23–61). */
+	static decompressBIFC(compressed, path) {
+		const comp = new ZLibManager();
+		const unCompBifSize = compressed.readDword();
+		const out = new CacheFileStream(path);
+		let finalsize = 0;
+		while (finalsize < unCompBifSize) {
+			compressed.readDword(); // declen
+			const complen = compressed.readDword();
+			if (comp.decompress(out, compressed, complen) !== GEM_OK) return null;
+			finalsize = out.getPos();
+		}
+		out.close();
+		return openCacheFile(path);
+	}
+
+	/** DecompressBIF (BIFImporter.cpp:63–74). */
+	static decompressBIF(compressed, _path) {
+		const fnlen = compressed.readDword();
+		compressed.seek(fnlen, GEM_CURRENT_POS);
+		compressed.readDword(); // declen
+		const complen = compressed.readDword();
+		return cacheCompressedStream(compressed, compressed.filename, complen);
+	}
+
+	/** OpenArchive (BIFImporter.cpp:76–135). */
+	openArchive(path) {
+		this.stream = null;
+		const cachePath = pathJoin(CachePath, extractFileFromPath(path));
+		this.stream = openCacheFile(cachePath);
+		if (!this.stream) {
+			const file = FileStream.openFile(path);
+			if (!file) return GEM_ERROR;
+			const sig = signatureOf(file.read(8));
+			if (sig === BIF_COMPRESSED_SIGNATURE) {
+				this.stream = BIFImporter.decompressBIF(file, cachePath);
+			} else if (sig === BIFC_COMPRESSED_SIGNATURE) {
+				this.stream = BIFImporter.decompressBIFC(file, cachePath);
+			} else if (sig === BIF_SIGNATURE) {
+				file.seek(0, GEM_STREAM_START);
+				this.stream = file;
+			} else {
+				return GEM_ERROR;
+			}
+		}
+		if (!this.stream) return GEM_ERROR;
+		if (signatureOf(this.stream.read(8)) !== BIF_SIGNATURE) return GEM_ERROR;
+		return this.readBIF();
+	}
+
+	/** GetStream (BIFImporter.cpp:137–157). */
+	getStream(resource, type) {
+		if (type === SClassID.IE_TIS_CLASS_ID) {
+			const srcResLoc = resource & 0xfc000;
+			for (const t of this.tentries) {
+				if ((t.resLocator & 0xfc000) === srcResLoc) {
+					return sliceStream(this.stream, t.dataOffset, t.tileSize * t.tilesCount);
+				}
+			}
+		} else {
+			const srcResLoc = resource & 0x3fff;
+			for (const f of this.fentries) {
+				if ((f.resLocator & 0x3fff) === srcResLoc) {
+					return sliceStream(this.stream, f.dataOffset, f.fileSize);
+				}
+			}
+		}
+		return null;
+	}
+
+	/** ReadBIF (BIFImporter.cpp:159–188). */
+	readBIF() {
+		const s = this.stream;
+		this.fentcount = s.readDword();
+		this.tentcount = s.readDword();
+		const foffset = s.readDword();
+		s.seek(foffset, GEM_STREAM_START);
+		if (this.fentcount === 0 && this.tentcount === 0) return GEM_ERROR;
+		const table = s.read(this.fentcount * 16 + this.tentcount * 20);
+		if (table === StreamError) return GEM_ERROR;
+		const dv = new DataView(table.buffer, table.byteOffset, table.byteLength);
+		let o = 0;
+		this.fentries = [];
+		for (let i = 0; i < this.fentcount; i++, o += 16) {
+			this.fentries.push({
+				resLocator: dv.getUint32(o, true),
+				dataOffset: dv.getUint32(o + 4, true),
+				fileSize: dv.getUint32(o + 8, true),
+				type: dv.getUint16(o + 12, true),
+				u1: dv.getUint16(o + 14, true),
+			});
+		}
+		this.tentries = [];
+		for (let i = 0; i < this.tentcount; i++, o += 20) {
+			this.tentries.push({
+				resLocator: dv.getUint32(o, true),
+				dataOffset: dv.getUint32(o + 4, true),
+				tilesCount: dv.getUint32(o + 8, true),
+				tileSize: dv.getUint32(o + 12, true),
+				type: dv.getUint16(o + 16, true),
+				u1: dv.getUint16(o + 18, true),
+			});
+		}
+		return GEM_OK;
+	}
 }
