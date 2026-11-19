@@ -6,10 +6,8 @@
 
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { DirectorySource } from "../src/core/Resources/directory-source.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
-import { ResourceScheduler } from "../src/core/Resources/scheduler.js";
 import {
 	decryptEncrypted,
 	decryptIfEncrypted,
@@ -18,6 +16,7 @@ import {
 } from "../src/core/Streams/Encryption.js";
 
 import { oracleBytes } from "./helpers/gemrb-oracle.js";
+import { directoryBytes } from "./helpers/override-bytes.js";
 
 test("key matches IESDP encryption.txt byte-for-byte", () => {
 	assert.equal(GEM_ENCRYPTION_KEY.length, 64);
@@ -70,15 +69,14 @@ test("upstream encrypted fixtures decrypt to their plaintext twins", async () =>
 	}
 });
 
-test("ResourceScheduler transparently decrypts at the byte boundary", async () => {
+test("resource reads transparently decrypt IDS/2DA at the byte boundary", async () => {
 	const encrypted = await oracleBytes("sample_encrypted.ids");
 	// Plain copy to prove non-encrypted resources still stream unchanged.
 	const plain = await oracleBytes("sample.ids");
 	const fs = new MemoryFilesystem()
 		.addFile("override/sample.ids", encrypted)
 		.addFile("override/plain.ids", plain);
-	const scheduler = new ResourceScheduler();
-	scheduler.addSource(new DirectorySource("Override", fs, "override"));
+	const scheduler = directoryBytes(fs);
 
 	const got = await scheduler.getBytes("SAMPLE", extToType("ids"));
 	assert.deepEqual(Buffer.from(got), Buffer.from(plain), "scheduler hands out decrypted bytes");
@@ -94,12 +92,11 @@ test("ResourceScheduler transparently decrypts at the byte boundary", async () =
 	assert.deepEqual(Buffer.from(untouched), Buffer.from(plain));
 });
 
-test("ResourceScheduler decrypts only IDS/2DA (DataStream::CheckEncrypted callers)", async () => {
+test("resource reads decrypt only IDS/2DA (DataStream::CheckEncrypted callers)", async () => {
 	// EE headerless PVRZ-ref TIS arrays may legitimately start with FF FF.
 	const bin = Uint8Array.from([0xff, 0xff, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 	const fs = new MemoryFilesystem().addFile("override/ar0001.tis", bin);
-	const scheduler = new ResourceScheduler();
-	scheduler.addSource(new DirectorySource("Override", fs, "override"));
+	const scheduler = directoryBytes(fs);
 	const got = await scheduler.getBytes("AR0001", extToType("tis"));
 	assert.deepEqual(Buffer.from(got), Buffer.from(bin));
 });

@@ -76,6 +76,25 @@ export class CachedFilesystem {
 	}
 
 	/** @param {string} relPosix */
+	// Synchronous engine reads (GemRB's read path): pass through to the wrapped filesystem. The
+	// OPFS copy can only be read synchronously inside a Worker (createSyncAccessHandle); until the
+	// engine runs there, sync reads go to the source and the async path keeps filling the cache.
+	openSync(relPosix) {
+		return this.inner.openSync(relPosix);
+	}
+
+	existsSync(relPosix) {
+		return this.inner.existsSync(relPosix);
+	}
+
+	isDirectorySync(relPosix) {
+		return this.inner.isDirectorySync(relPosix);
+	}
+
+	listSync(relDir) {
+		return this.inner.listSync(relDir);
+	}
+
 	async open(relPosix) {
 		const key = cacheKey(relPosix);
 		const hit = await this.#cachedFile(key);

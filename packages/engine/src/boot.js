@@ -92,6 +92,7 @@ import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
+import { loadAreaSearchmap } from "./core/Video/AreaView.js";
 import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
@@ -99,11 +100,11 @@ import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
-import { parseBam } from "./plugins/BAMImporter/BAMImporter.js";
+import { parseBam, parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
-import { decodeCreEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
+import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
@@ -113,7 +114,7 @@ import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
-import { parseTlk } from "./plugins/TLKImporter/TLKImporter.js";
+import { parseTlkSync } from "./plugins/TLKImporter/TLKImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
@@ -122,75 +123,74 @@ const resref = (name) =>
 		.slice(0, 8)
 		.toLowerCase();
 
-/** Async TLK access with sync cache reads; each uncached lookup closes its file. */
+/**
+ * dialog.tlk string access, read synchronously on first use and memoised (TLKImporter::GetString
+ * reads its FileStream on demand). `prefetchString` is the same read behind a promise for hosts
+ * that still await.
+ */
 export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
 	const soundRefs = new Map();
-	const pending = new Map();
 	// GemRB Interface.cpp:502–507: try <root>/dialog.tlk, then the language dir
 	// (<root>/lang/en_US/dialog.tlk) which the Enhanced Editions use. LoadEncoding
 	// (Interface.cpp:1606–1612) decodes EE TLKs as UTF-8, classic as windows-1252.
 	// The TLK is opened/parsed once and shared across all strref reads.
-	let tlkTask = null;
+	let tlk;
 	function loadTlk() {
-		tlkTask ??= (async () => {
-			for (const [path, encoding] of [
-				["dialog.tlk", "windows-1252"],
-				["lang/en_US/dialog.tlk", "UTF-8"],
-			]) {
-				let file;
-				try {
-					file = await filesystem.open(path);
-				} catch {
-					continue; // classic root TLK absent → EE language layout
-				}
-				try {
-					return await parseTlk(file, { encoding });
-				} catch {
-					await file.close(); // invalid TLK: don't leak the handle
-				}
+		if (tlk !== undefined) return tlk;
+		tlk = null; // missing/invalid TLK degrades to empty strings
+		for (const [path, encoding] of [
+			["dialog.tlk", "windows-1252"],
+			["lang/en_US/dialog.tlk", "UTF-8"],
+		]) {
+			let file;
+			try {
+				file = filesystem.openSync(path);
+			} catch {
+				continue; // classic root TLK absent → EE language layout
 			}
-			return null; // missing/invalid TLK degrades to empty strings
-		})();
-		return tlkTask;
-	}
-	async function prefetchString(strref) {
-		if (strings.has(strref)) return strings.get(strref);
-		if (pending.has(strref)) return pending.get(strref);
-		const task = (async () => {
-			let text = "";
-			let soundRef = "";
-			const tlk = await loadTlk();
-			if (tlk) {
-				const entry = await tlk.getEntry(strref);
-				if (entry) soundRef = entry.soundRef ?? "";
-				text = (await tlk.getString(strref)) ?? "";
+			try {
+				tlk = parseTlkSync(file, { encoding });
+				break;
+			} catch {
+				file.close?.(); // invalid TLK: don't leak the handle
 			}
-			if (!text && strref > 0 && strref < 0xffffffff) {
-				logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
-			}
-			strings.set(strref, text);
-			soundRefs.set(strref, soundRef);
-			return text;
-		})();
-		pending.set(strref, task);
-		try {
-			return await task;
-		} finally {
-			pending.delete(strref);
 		}
+		return tlk;
+	}
+	function getString(strref) {
+		if (strings.has(strref)) return strings.get(strref);
+		let text = "";
+		let soundRef = "";
+		const t = loadTlk();
+		if (t) {
+			const entry = t.getEntrySync(strref);
+			if (entry) soundRef = entry.soundRef ?? "";
+			text = t.getStringSync(strref) ?? "";
+		}
+		if (!text && strref > 0 && strref < 0xffffffff) {
+			logger.warning("TLK", "missing text strref {} (dialog.tlk)", strref);
+		}
+		strings.set(strref, text);
+		soundRefs.set(strref, soundRef);
+		return text;
 	}
 	return {
-		prefetchString,
-		getString: (strref) => strings.get(strref) ?? "",
-		getSoundRef: (strref) => soundRefs.get(strref) ?? "",
+		prefetchString: async (strref) => getString(strref),
+		getString,
+		getSoundRef: (strref) => {
+			if (!soundRefs.has(strref)) getString(strref);
+			return soundRefs.get(strref) ?? "";
+		},
 	};
 }
 
 /**
- * Prefetch + peek resource cache over a ResourceScheduler. `prefetch*` are async (the
- * host awaits them); `peek*` are sync (the engine importers call them). A missing or
- * failed resource caches null so repeated peeks stay cheap and silent.
+ * Parsed-resource cache over the synchronous ResourceManager facade. GemRB reads every
+ * resource on first use (GameData::GetResourceStream → ResourceManager::GetResourceStream,
+ * ResourceManager.cpp:166) and keeps parsed objects in GameData's caches (ItemCache/SpellCache…);
+ * `peek*` is exactly that: load on a miss, then memoise (null for a missing/bad resource).
+ * `prefetch*` are async wrappers of the same loads, kept for hosts that still `await`.
  */
 export function createResourceCache(scheduler, { logger = mainLogger, compression } = {}) {
 	const tables = new Map();
@@ -199,406 +199,184 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 	const searchmaps = new Map(); // REF -> parsed searchmap | null (host-supplied)
 	const ids = new Map(); // REF -> parsed IdsTable | null
 	const pros = new Map(); // REF -> { bytes, name } | null (raw PRO for the sync importer)
+	const bcs = new Map(); // REF -> Uint8Array | null
+	const dlgs = new Map(); // REF -> { bytes, name } | null
+	const vvcs = new Map(); // REF -> Uint8Array | null
+	const bamFactories = new Map(); // REF -> AnimationFactory | null
 	const type2da = extToType("2da");
 	const typeIds = extToType("ids");
 	const typePro = extToType("pro");
+	const typeBcs = extToType("bcs");
+	const typeDlg = extToType("dlg");
+	const typeVvc = extToType("vvc");
 
-	async function prefetchTable(ref) {
-		const key = upper(ref);
-		if (tables.has(key)) return tables.get(key);
+	/** Memoised sync load; a throwing loader logs once and caches null. */
+	function memo(map, key, what, load) {
+		if (map.has(key)) return map.get(key);
 		let entry = null;
 		try {
-			const text = await scheduler.getText(key, type2da);
-			if (text) entry = parse2da(text, key);
+			entry = load() ?? null;
 		} catch (err) {
-			logger.warning("Boot", "table {} could not be loaded: {}", key, err?.message ?? err);
+			logger.warning("Boot", "{} {} could not be loaded: {}", what, key, err?.message ?? err);
 		}
-		tables.set(key, entry);
+		map.set(key, entry);
 		return entry;
 	}
-
-	async function prefetchParsed(ref, ext, parser) {
-		const key = `${ext}:${upper(ref)}`;
-		if (parsed.has(key)) return parsed.get(key);
-		let entry = null;
-		try {
-			const bytes = await scheduler.getBytes(upper(ref), extToType(ext));
-			if (bytes) entry = parser(bytes, upper(ref));
-		} catch (err) {
-			logger.warning("Boot", "{} {} could not be loaded: {}", ext, ref, err?.message ?? err);
-		}
-		parsed.set(key, entry);
-		if (entry && (ext === "cre" || ext === "itm" || ext === "spl")) {
-			await prefetchEffectVisuals(ext, entry);
-		}
-		return entry;
-	}
-
-	// fx_play_visual_effect (opcode 215, FXOpcodes.cpp:6125) resolves its VVC/BAM synchronously via
-	// GameData::GetScriptedAnimation when an effect applies, so its resource must already be cached.
-	// Scan every effect record the parsed CRE (saved effects) / ITM / SPL carries.
-	const FX_PLAY_VISUAL_EFFECT = 215;
-	// fx_cast_spell 0x92, fx_cast_spell_point 0x94, fx_cast_spell_on_condition 0xe8 (FXOpcodes.cpp:195–284)
-	const FX_CAST_SPELL_OPCODES = new Set([146, 148, 232]);
-	async function prefetchEffectVisuals(kind, entry) {
-		const records = [];
-		if (kind === "cre") {
-			for (const e of entry.effects ?? []) {
-				try {
-					records.push(decodeCreEffect(e.bytes));
-				} catch {
-					/* malformed saved effect: importCreature reports it */
-				}
-			}
-		} else if (kind === "itm") {
-			records.push(...(entry.equippingEffects ?? []));
-			for (const h of entry.extHeaders ?? []) records.push(...(h.effects ?? []));
-		} else {
-			records.push(...(entry.castingFeatures ?? []));
-			for (const h of entry.extHeaders ?? []) records.push(...(h.effects ?? []));
-		}
-		const refs = new Set();
-		const spellRefs = new Set();
-		for (const fx of records) {
-			if (!fx) continue;
-			if (fx.opcode === FX_PLAY_VISUAL_EFFECT && fx.resource) refs.add(upper(fx.resource));
-			// effects that cast/apply another spell resolve it synchronously (Interface::ApplySpell /
-			// Scriptable::CastSpell → gamedata->GetSpell). GemRB loads lazily; we must have it cached.
-			if (FX_CAST_SPELL_OPCODES.has(fx.opcode)) {
-				for (const r of [fx.resource, fx.resource2, fx.resource3, fx.resource4]) {
-					if (r && r !== "None" && r !== "*") spellRefs.add(upper(r));
-				}
-			}
-		}
-		await Promise.all([
-			...[...refs].map(prefetchVvcEffect),
-			...[...spellRefs].map((r) => prefetchParsed(r, "spl", objParser(parseSpl)).catch(() => null)),
-		]);
-	}
-
+	const isNone = (key) => !key || key === "NONE";
 	const objParser = (fn) => (bytes, name) => fn({ bytes, name });
+
+	function loadTable(ref) {
+		const key = upper(ref);
+		return memo(tables, key, "table", () => {
+			const text = scheduler.getTextSync(key, type2da);
+			return text ? parse2da(text, key) : null;
+		});
+	}
+
+	function loadParsed(ref, ext, parser) {
+		const key = upper(ref);
+		return memo(parsed, `${ext}:${key}`, ext, () => {
+			if (isNone(key)) return null;
+			const bytes = scheduler.getBytesSync(key, extToType(ext));
+			return bytes ? parser(bytes, key) : null;
+		});
+	}
+	const loadItem = (ref) => loadParsed(ref, "itm", objParser(parseItm));
+	const loadSpell = (ref) => loadParsed(ref, "spl", objParser(parseSpl));
+	const loadStore = (ref) => loadParsed(ref, "sto", objParser(parseSto));
+	const loadEffect = (ref) => loadParsed(ref, "eff", (bytes, name) => parseEff(bytes, name));
+	const loadCreature = (ref) => loadParsed(ref, "cre", objParser(parseCre));
 
 	// BCS compiled scripts: raw bytes for the sync readScriptStream seam
 	// (GameScript.cpp:1816–1849 CacheScript reads through the parser).
-	const bcs = new Map(); // REF -> Uint8Array | null
-	const typeBcs = extToType("bcs");
-	async function prefetchBcs(ref) {
+	function loadBcs(ref) {
 		const key = upper(ref);
-		if (!key || key === "NONE") return null;
-		if (bcs.has(key)) return bcs.get(key);
-		let entry = null;
-		try {
-			entry = await scheduler.getBytes(key, typeBcs);
-		} catch (err) {
-			logger.warning("Boot", "BCS {} could not be loaded: {}", key, err?.message ?? err);
-		}
-		bcs.set(key, entry ?? null);
-		return entry ?? null;
+		if (isNone(key)) return null;
+		return memo(bcs, key, "BCS", () => scheduler.getBytesSync(key, typeBcs));
 	}
-	const prefetchScriptList = (scripts) => Promise.all((scripts ?? []).map((s) => prefetchBcs(s)));
 
-	// DLG dialog trees: raw records for the sync importDialog (DialogHandler's
-	// loadDialog seam). "None"/empty refs are skipped.
-	const dlgs = new Map(); // REF -> { bytes, name } | null
-	const typeDlg = extToType("dlg");
-	async function prefetchDlg(ref) {
+	// DLG dialog trees: raw records for the sync importDialog (DialogHandler's loadDialog seam).
+	function loadDlg(ref) {
 		const key = upper(ref);
-		if (!key || key === "NONE") return null;
-		if (dlgs.has(key)) return dlgs.get(key);
-		let entry = null;
-		try {
-			const bytes = await scheduler.getBytes(key, typeDlg);
-			if (bytes) entry = { bytes, name: key };
-		} catch (err) {
-			logger.warning("Boot", "DLG {} could not be loaded: {}", key, err?.message ?? err);
-		}
-		dlgs.set(key, entry);
-		return entry;
+		if (isNone(key)) return null;
+		return memo(dlgs, key, "DLG", () => {
+			const bytes = scheduler.getBytesSync(key, typeDlg);
+			return bytes ? { bytes, name: key } : null;
+		});
 	}
 
 	// VVC visual effects + their BAM animation factories (GameData::GetScriptedAnimation,
 	// GameData.cpp:239–257). VVC bytes parse via ScriptedAnimation.loadVVC; the BAM
 	// factory expands the referenced animation cycles.
-	const vvcs = new Map(); // REF -> Uint8Array | null
-	const typeVvc = extToType("vvc");
-	async function prefetchVvc(ref) {
+	function loadVvc(ref) {
 		const key = upper(ref);
-		if (!key || key === "NONE") return null;
-		if (vvcs.has(key)) return vvcs.get(key);
-		let bytes = null;
-		try {
-			bytes = await scheduler.getBytes(key, typeVvc);
-		} catch {
-			bytes = null;
-		}
-		vvcs.set(key, bytes ?? null);
-		return bytes ?? null;
+		if (isNone(key)) return null;
+		return memo(vvcs, key, "VVC", () => scheduler.getBytesSync(key, typeVvc));
 	}
-	const bamFactories = new Map(); // REF -> AnimationFactory | null
-	async function prefetchBamFactory(ref) {
+
+	function loadBamFactory(ref) {
 		const key = upper(ref);
-		if (!key || key === "NONE") return null;
-		if (bamFactories.has(key)) return bamFactories.get(key);
-		let factory = null;
-		try {
-			const bytes = await scheduler.getBytes(key, extToType("bam"));
-			if (bytes) {
-				const bam = await parseBam({ name: key, bytes }, { compression });
-				const cycles = bam.cycles.map((c) => new CycleEntry(c.framesCount, c.firstFrame));
-				// AnimationFactory frames are Sprite2D (Animation.cpp mirrorAnimation reads
-				// Frame.x/y). Decode each logical BAM frame to an rgba Sprite2D.
-				const frames = [];
-				for (let i = 0; i < bam.logicalFrameCount; i++) {
-					try {
-						const d = bam.decodeFrame(i, bam.palette);
-						frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, null, d.w * 4));
-					} catch {
-						frames.push(null);
-					}
+		if (isNone(key)) return null;
+		return memo(bamFactories, key, "BAM", () => {
+			const bytes = scheduler.getBytesSync(key, extToType("bam"));
+			if (!bytes) return null;
+			const bam = parseBamSync({ name: key, bytes }, { compression });
+			const cycles = bam.cycles.map((c) => new CycleEntry(c.framesCount, c.firstFrame));
+			// AnimationFactory frames are Sprite2D (Animation.cpp mirrorAnimation reads
+			// Frame.x/y). Decode each logical BAM frame to an rgba Sprite2D.
+			const frames = [];
+			for (let i = 0; i < bam.logicalFrameCount; i++) {
+				try {
+					const d = bam.decodeFrame(i, bam.palette);
+					frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, null, d.w * 4));
+				} catch {
+					frames.push(null);
 				}
-				const flt = Array.from({ length: bam.logicalFrameCount }, (_, i) => i);
-				factory = new AnimationFactory(key, frames, cycles, flt);
-				factory.bam = bam; // host renders pixels through this
 			}
-		} catch (err) {
-			logger.warning("Boot", "BAM {} could not be loaded: {}", ref, err?.message ?? err);
-		}
-		bamFactories.set(key, factory);
-		return factory;
+			const flt = Array.from({ length: bam.logicalFrameCount }, (_, i) => i);
+			const factory = new AnimationFactory(key, frames, cycles, flt);
+			factory.bam = bam; // host renders pixels through this
+			return factory;
+		});
 	}
 
 	// A CreateVisualEffect ref is a VVC (whose header names its BAM at offset 8) or,
 	// failing that, a BAM factory of the same name (GameData.cpp:243–251).
-	async function prefetchVvcEffect(ref) {
+	function loadVvcEffect(ref) {
 		const key = upper(ref);
-		if (!key || key === "NONE") return;
-		const bytes = await prefetchVvc(key);
+		if (isNone(key)) return;
+		const bytes = loadVvc(key);
 		if (bytes && bytes.length >= 16) {
 			const animRef = String.fromCharCode(...bytes.slice(8, 16))
 				.replace(/\0.*$/, "")
 				.trim();
-			if (animRef && upper(animRef) !== "NONE") await prefetchBamFactory(animRef);
+			if (animRef && upper(animRef) !== "NONE") loadBamFactory(animRef);
 		} else {
-			await prefetchBamFactory(key);
+			loadBamFactory(key);
 		}
 	}
 
-	async function prefetchCreatureDependencies(parsed) {
-		if (parsed) {
-			// Actions.cpp:3097–3139 selects a joined dialog from PDIALOG. Keep
-			// the post/join variants ready for synchronous dialog loading after
-			// recruitment (browser prefetch deviation, no actor state changes).
-			const pdialog = tables.get("PDIALOG");
-			const partyDialogs = [
-				"POST_DIALOG_FILE",
-				"JOIN_DIALOG_FILE",
-				"25POST_DIALOG_FILE",
-				"25JOIN_DIALOG_FILE",
-			]
-				.map((column) => pdialog?.getField(parsed.scriptName ?? "", column))
-				.filter((ref) => ref && ref !== "*");
-			// the CRE's five script slots (CREImporter.cpp:1008–1012), its items
-			// (ReadInventory) and its dialog tree must be cached before
-			// importCreature / dialog start run synchronously.
-			await Promise.all([
-				prefetchScriptList(parsed.scripts),
-				prefetchDlg(parsed.dialogResRef),
-				...partyDialogs.map(prefetchDlg),
-				...(parsed.items ?? []).map((it) => prefetchParsed(it.resRef, "itm", objParser(parseItm))),
-				// ReadSpellbook restores the CRE's saved pages. Their SPL resources
-				// must be ready when an authored script casts synchronously.
-				...[
-					...new Set(
-						[...(parsed.knownSpells ?? []), ...(parsed.memorizedSpells ?? [])].map((spell) =>
-							upper(spell.resRef),
-						),
-					),
-				].map((ref) => prefetchParsed(ref, "spl", objParser(parseSpl))),
-			]);
-		}
-		return parsed;
-	}
-
-	async function prefetchCreature(ref) {
-		const parsed = await prefetchParsed(ref, "cre", objParser(parseCre));
-		await prefetchCreatureDependencies(parsed);
-		return parsed;
-	}
-
-	async function prefetchScriptDependencies(ref) {
-		// CacheScript and CreateCreatureCore are synchronous. Follow explicit
-		// BCS resource operands before the area starts (GameScript.cpp:1816–1849,
-		// Actions.cpp:757–760,851–855). Dynamic references remain a host seam.
-		const visited = new Set();
-		// Faithful ParseBCS reader for the dependency scan (GemRB has one BCS parser).
-		const bcsScanParser = new ParseBCS({ log: () => {} });
-		const prepareScript = async (scriptRef) => {
-			const scriptKey = upper(scriptRef);
-			if (!scriptKey || scriptKey === "NONE" || visited.has(scriptKey)) return;
-			visited.add(scriptKey);
-			const scriptBytes = await prefetchBcs(scriptKey);
-			if (!scriptBytes) return;
-			let responseBlocks;
-			try {
-				responseBlocks =
-					bcsScanParser.readScript(new MemoryStream(scriptKey, scriptBytes))?.responseBlocks ?? [];
-			} catch (err) {
-				logger.warning("Boot", "BCS {} dependency scan failed: {}", scriptKey, err?.message ?? err);
-				return;
+	function loadArea(ref) {
+		const key = upper(ref);
+		return memo(areas, key, "area", () => {
+			const bytes = scheduler.getBytesSync(key, extToType("are"));
+			if (!bytes) return null;
+			const header = parseAre({ name: key, bytes });
+			const entities = parseAreEntities(bytes, header);
+			for (const e of entities.actors ?? []) {
+				if (!e.embedded) continue;
+				// AREImporter::GetActor:1107–1111: an unreadable embedded CRE (e.g. OH8100's
+				// "Lounge Guard 1": offset set, size 0) logs an error and skips that actor;
+				// it must not fail the whole area.
+				try {
+					e.embeddedCreature = parseCre({
+						name: `${key}:${e.name}`,
+						bytes: actorCreBytes(bytes, e),
+					});
+				} catch (err) {
+					e.embeddedCreature = null;
+					logger.error(
+						"AREImporter",
+						"Couldn't read actor: {}! ({})",
+						e.creResRef,
+						err?.message ?? err,
+					);
+				}
 			}
-			const dependencies = [];
-			for (const block of responseBlocks)
-				for (const response of block.responseSet?.responses ?? [])
-					for (const action of response.actions) {
-						const symbol = ids
-							.get("ACTION")
-							?.symbolOf(action.actionID)
-							?.split("(")[0]
-							?.toLowerCase();
-						// Spell/ForceSpell carry the spell in int0 (type*1000+id) or resref0,
-						// not string0 - prefetch so resolveSpellName existence check passes.
-						if (
-							symbol &&
-							(symbol.startsWith("forcespell") ||
-								symbol.startsWith("spell") ||
-								symbol === "reallyforcespell")
-						) {
-							const int0 = action.int0Parameter >>> 0;
-							const res =
-								action.resref0Parameter ||
-								(Math.trunc(int0 / 1000) <= 4 ? resolveSpellNameFromNumber(int0) : "");
-							if (res)
-								dependencies.push(
-									prefetchParsed(res, "spl", objParser(parseSpl)).catch(() => null),
-								);
-						}
-						if (!action.string0Parameter) continue;
-						if (symbol === "startcutscene" || symbol === "startcutsceneex")
-							dependencies.push(prepareScript(action.string0Parameter));
-						else if (
-							symbol?.startsWith("createcreature") &&
-							!symbol.includes("copy") &&
-							!symbol.includes("location")
-						)
-							dependencies.push(prefetchCreature(action.string0Parameter));
-						else if (symbol?.startsWith("createvisualeffect"))
-							dependencies.push(prefetchVvcEffect(action.string0Parameter));
-						// gamedata->LoadTable(parameters->resref0Parameter) is synchronous in
-						// TakeItemList/TakeItemListParty/TakeItemListPartyNum (Actions.cpp:4798,4811,4828)
-						// and SetToken2DA (Actions.cpp:7667) — e.g. AR0602's IMPORT01–03 tables.
-						else if (SCRIPT_TABLE_ACTIONS.has(symbol))
-							dependencies.push(prefetchTable(action.string0Parameter).catch(() => null));
-					}
-			await Promise.all(dependencies);
-		};
-		await prepareScript(ref);
+			logger.message(
+				"Boot",
+				"area {} parsed: {} actors, {} doors, {} containers, {} regions, {} spawn points",
+				key,
+				entities.actors?.length ?? 0,
+				entities.doors?.length ?? 0,
+				entities.containers?.length ?? 0,
+				entities.infoPoints?.length ?? 0,
+				entities.spawnPoints?.length ?? 0,
+			);
+			return { name: key, header, entities };
+		});
 	}
 
-	async function prefetchArea(ref) {
+	function loadIds(ref) {
 		const key = upper(ref);
-		if (areas.has(key)) return areas.get(key);
-		let record = null;
-		try {
-			const bytes = await scheduler.getBytes(key, extToType("are"));
-			if (bytes) {
-				const header = parseAre({ name: key, bytes });
-				const entities = parseAreEntities(bytes, header);
-				// Pre-fetch every ARE-placed actor's CRE (+ its scripts) so importArea
-				// stays sync; the area's own script runs from slot 7 (AREImporter.cpp:1507).
-				await Promise.all([
-					prefetchBcs(header.scriptName),
-					...(entities.containers ?? []).map((e) => prefetchBcs(e.script)),
-					...(entities.infoPoints ?? []).flatMap((e) => [
-						prefetchBcs(e.script),
-						prefetchDlg(e.dialog),
-					]),
-					...(entities.doors ?? []).flatMap((e) => [prefetchBcs(e.script), prefetchDlg(e.dialog)]),
-					...(entities.items ?? []).map((e) =>
-						prefetchParsed(e.resref, "itm", objParser(parseItm)),
-					),
-					...(entities.actors ?? []).flatMap((e) => [
-						e.embedded
-							? (async () => {
-									// AREImporter::GetActor:1107–1111: an unreadable embedded CRE (e.g. OH8100's
-									// "Lounge Guard 1": offset set, size 0) logs an error and skips that actor;
-									// it must not fail the whole area.
-									try {
-										e.embeddedCreature = await prefetchCreatureDependencies(
-											parseCre({ name: `${key}:${e.name}`, bytes: actorCreBytes(bytes, e) }),
-										);
-									} catch (err) {
-										e.embeddedCreature = null;
-										logger.error(
-											"AREImporter",
-											"Couldn't read actor: {}! ({})",
-											e.creResRef,
-											err?.message ?? err,
-										);
-									}
-								})()
-							: e.creResRef
-								? prefetchCreature(e.creResRef)
-								: null,
-						prefetchScriptList(Object.values(e.scripts ?? {})),
-						prefetchDlg(e.dialog),
-					]),
-				]);
-
-				await Promise.all([
-					prefetchScriptDependencies(header.scriptName),
-					...(entities.infoPoints ?? []).map((e) => prefetchScriptDependencies(e.script)),
-				]);
-				record = { name: key, header, entities };
-				logger.message(
-					"Boot",
-					"area {} parsed: {} actors, {} doors, {} containers, {} regions, {} spawn points; scripts prepared",
-					key,
-					entities.actors?.length ?? 0,
-					entities.doors?.length ?? 0,
-					entities.containers?.length ?? 0,
-					entities.infoPoints?.length ?? 0,
-					entities.spawnPoints?.length ?? 0,
-				);
-			}
-		} catch (err) {
-			logger.warning("Boot", "area {} could not be loaded: {}", key, err?.message ?? err);
-		}
-		areas.set(key, record);
-		return record;
+		return memo(ids, key, "IDS", () => {
+			const text = scheduler.getTextSync(key, typeIds);
+			return text ? parseIds(text, key) : null;
+		});
 	}
 
-	async function prefetchIds(ref) {
+	function loadPro(ref) {
 		const key = upper(ref);
-		if (ids.has(key)) return ids.get(key);
-		let entry = null;
-		try {
-			const text = await scheduler.getText(key, typeIds);
-			if (text) entry = parseIds(text, key);
-		} catch (err) {
-			logger.warning("Boot", "IDS {} could not be loaded: {}", key, err?.message ?? err);
-		}
-		ids.set(key, entry);
-		return entry;
-	}
-
-	async function prefetchPro(ref) {
-		const key = upper(ref);
-		if (pros.has(key)) return pros.get(key);
-		let entry = null;
-		try {
-			const bytes = await scheduler.getBytes(key, typePro);
-			if (bytes) entry = { bytes, name: key };
-		} catch (err) {
-			logger.warning("Boot", "PRO {} could not be loaded: {}", key, err?.message ?? err);
-		}
-		pros.set(key, entry);
-		return entry;
+		return memo(pros, key, "PRO", () => {
+			const bytes = scheduler.getBytesSync(key, typePro);
+			return bytes ? { bytes, name: key } : null;
+		});
 	}
 
 	// avatars/stances/bloodclr ladder (CharAnimations.cpp:58 LoadTable("avatars")):
-	// game overrides via the scheduler, else GemRB's vendored unhardcoded tables.
+	// game overrides first, else GemRB's vendored unhardcoded tables (search path order).
 	let avatarRows = null;
-	async function prefetchAvatarTables() {
+	function loadAvatarRows() {
 		if (avatarRows) return avatarRows;
 		const texts = {};
 		for (const [prop, ref] of [
@@ -606,7 +384,7 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 			["stancesText", "STANCES"],
 			["bloodclrText", "BLOODCLR"],
 		]) {
-			const text = await scheduler.getText(ref, type2da).catch(() => null);
+			const text = scheduler.getTextSync(ref, type2da);
 			if (text) texts[prop] = text;
 		}
 		avatarRows = avatarTablesFromUnhardcoded(texts);
@@ -615,48 +393,62 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 
 	return {
 		scheduler,
-		prefetchTable,
-		peekTable: (ref) => tables.get(upper(ref)) ?? null,
-		prefetchAvatarTables,
-		peekAvatarRows: () => avatarRows ?? [],
-		prefetchArea,
-		peekArea: (ref) => areas.get(upper(ref)) ?? null,
+		prefetchTable: async (ref) => loadTable(ref),
+		peekTable: loadTable,
+		prefetchAvatarTables: async () => loadAvatarRows(),
+		peekAvatarRows: loadAvatarRows,
+		prefetchArea: async (ref) => loadArea(ref),
+		peekArea: loadArea,
 		setSearchmap: (ref, sm) => searchmaps.set(upper(ref), sm ?? null),
-		peekSearchmap: (ref) => searchmaps.get(upper(ref)) ?? null,
-		prefetchItem: (ref) => prefetchParsed(ref, "itm", objParser(parseItm)),
-		peekItem: (ref) => parsed.get(`itm:${upper(ref)}`) ?? null,
-		prefetchSpell: (ref) => prefetchParsed(ref, "spl", objParser(parseSpl)),
-		peekSpell: (ref) => parsed.get(`spl:${upper(ref)}`) ?? null,
-		prefetchStore: (ref) => prefetchParsed(ref, "sto", objParser(parseSto)),
-		peekStore: (ref) => parsed.get(`sto:${upper(ref)}`) ?? null,
-		prefetchEffect: (ref) => prefetchParsed(ref, "eff", (bytes, name) => parseEff(bytes, name)),
-		peekEffect: (ref) => parsed.get(`eff:${upper(ref)}`) ?? null,
-		prefetchCreature,
-		prefetchCreatureDependencies,
-		peekCreature: (ref) => parsed.get(`cre:${upper(ref)}`) ?? null,
-		prefetchIds,
-		peekIds: (ref) => ids.get(upper(ref)) ?? null,
-		prefetchPro,
-		peekPro: (ref) => pros.get(upper(ref)) ?? null,
-		prefetchBcs,
-		prefetchScriptDependencies,
-		peekBcs: (ref) => bcs.get(upper(ref)) ?? null,
-		prefetchVvc,
-		peekVvc: (ref) => vvcs.get(upper(ref)) ?? null,
-		prefetchBamFactory,
-		peekBamFactory: (ref) => bamFactories.get(upper(ref)) ?? null,
-		prefetchDlg,
-		peekDlg: (ref) => dlgs.get(upper(ref)) ?? null,
-		/** Pre-fetch many tables at once (boot critical path). */
-		async prefetchTables(refs) {
-			return Promise.all(refs.map((r) => prefetchTable(r)));
+		// The host may install the searchmap it composed with the floor (night variant);
+		// otherwise it is read on first use like AREImporter::GetMap does (day map).
+		peekSearchmap: (ref) => {
+			const key = upper(ref);
+			if (searchmaps.has(key)) return searchmaps.get(key);
+			const record = loadArea(key);
+			const sm = record
+				? loadAreaSearchmap({
+						scheduler,
+						ref: key,
+						wedName: record.header.wedResRef || key,
+						logger,
+					})
+				: null;
+			searchmaps.set(key, sm);
+			return sm;
 		},
-		async prefetchIdsMany(refs) {
-			return Promise.all(refs.map((r) => prefetchIds(r)));
-		},
-		async prefetchPros(refs) {
-			return Promise.all(refs.map((r) => prefetchPro(r)));
-		},
+		prefetchItem: async (ref) => loadItem(ref),
+		peekItem: loadItem,
+		prefetchSpell: async (ref) => loadSpell(ref),
+		peekSpell: loadSpell,
+		prefetchStore: async (ref) => loadStore(ref),
+		peekStore: loadStore,
+		prefetchEffect: async (ref) => loadEffect(ref),
+		peekEffect: loadEffect,
+		prefetchCreature: async (ref) => loadCreature(ref),
+		// creature dependencies (scripts, dialog, items, spells) load on first use now
+		prefetchCreatureDependencies: async (parsedCre) => parsedCre,
+		peekCreature: loadCreature,
+		prefetchIds: async (ref) => loadIds(ref),
+		peekIds: loadIds,
+		prefetchPro: async (ref) => loadPro(ref),
+		peekPro: loadPro,
+		prefetchBcs: async (ref) => loadBcs(ref),
+		peekBcs: loadBcs,
+		prefetchVvc: async (ref) => loadVvc(ref),
+		peekVvc: loadVvc,
+		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
+		prefetchBamFactory: async (ref) => loadBamFactory(ref),
+		peekBamFactory: loadBamFactory,
+		prefetchDlg: async (ref) => loadDlg(ref),
+		peekDlg: loadDlg,
+		prefetchParsed: async (ref, ext) =>
+			({ itm: loadItem, spl: loadSpell, sto: loadStore, eff: loadEffect, cre: loadCreature })[
+				ext
+			]?.(ref) ?? null,
+		prefetchTables: async (refs) => refs.map(loadTable),
+		prefetchIdsMany: async (refs) => refs.map(loadIds),
+		prefetchPros: async (refs) => refs.map(loadPro),
 	};
 }
 
@@ -676,18 +468,9 @@ export function createGameDataServices(cache, opts = {}) {
 		loadTable: (ref, silent = false) => {
 			const key = upper(ref);
 			if (wrapped.has(key)) return wrapped.get(key);
-			let t = cache.peekTable(key);
-			// GemRB mounts unhardcoded/<game> as the lowest-priority source
-			// (Interface.cpp:328–401); the demo lacks clastext, so the vendored
-			// GemRB bg2 table fills in (class IDs for InitActorTables).
-			// Generalised: every missing table falls back to GemRB's vendored unhardcoded/<game> then
-			// unhardcoded/shared (lowest-priority sources, Interface.cpp:328–401) — e.g. clastext, vcdetail.
-			if (!t) {
-				const text =
-					UNHARDCODED_BG2[`${key.toLowerCase()}.2da`] ??
-					UNHARDCODED_SHARED[`${key.toLowerCase()}.2da`];
-				if (typeof text === "string") t = parse2da(text, key);
-			}
+			// unhardcoded/<game> and unhardcoded/shared are the last search-path sources
+			// (Interface.cpp:395–401), so a table missing from the install resolves there.
+			const t = cache.peekTable(key);
 			const w = t ? new Table(t, key) : null;
 			if (!w && !silent && key && !warnedTables.has(key)) {
 				warnedTables.add(key);
@@ -710,7 +493,11 @@ export function createGameDataServices(cache, opts = {}) {
 		loadItem: (ref) => importItem(cache.peekItem(ref)),
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		loadStore: (ref) => cache.peekStore(ref),
-		loadEffect: (ref) => cache.peekEffect(ref),
+		// GameData::GetEffect (GameData.cpp:211–235) gets an Effect from the EFF importer.
+		loadEffect: (ref) => {
+			const record = cache.peekEffect(ref);
+			return record ? importEffect(record, { hasFeature: opts.hasFeature }) : null;
+		},
 		loadCreature: (ref) => {
 			const parsed = cache.peekCreature(ref);
 			return parsed ? importCreature(parsed, opts.actorServices ?? {}) : null;
@@ -725,125 +512,6 @@ export function createGameDataServices(cache, opts = {}) {
 	};
 }
 
-/** Tables the boot path reads before anything else (best-effort; missing ones cache null). */
-/** Script actions whose resref operand names a 2DA read synchronously (Actions.cpp:4798,4811,4828,7667). */
-export const SCRIPT_TABLE_ACTIONS = new Set([
-	"takeitemlist",
-	"takeitemlistparty",
-	"takeitemlistpartynum",
-	"settoken2da",
-]);
-
-export const BOOT_TABLES = [
-	"strings",
-	"pdialog",
-	"randcolr",
-	"itemuse",
-	"mastarea",
-	"racetext", // GUICommon.GetRaceRowName (vendored GemRB table)
-	"dualclas", // GUICommon.CanDualClass
-	"abdcscrq",
-	"abdcdsrq",
-	"alignmnt",
-	"aligns",
-	"racedata",
-	"xplevel", // LUCommon.GetNextLevelExp
-	"repmodst", // barter reputation modifier (GUISTORE.py:208)
-	"months", // Calendar.cpp:14–30
-	"formatio", // GameControl.cpp:50–73 formation offsets
-	"npclevel", // Game.cpp:99–115 NPC starting levels (CheckForReplacementActor)
-	"startare",
-	"start",
-	"startpos",
-	"classes",
-	"clastext",
-	"clskills",
-	"kitlist", // Actor.cpp:2113 kit usability/clab/name
-	"spawngrp",
-	"race",
-	"gender",
-	"align",
-	"kit",
-	"hpcon",
-	"thac0",
-	"thac0m",
-	"savecrc",
-	"saves",
-	"skill",
-	"skills",
-	"item",
-	"itemtype",
-	"slottype",
-	"invtype",
-	"effects",
-	"opcode",
-	"spell",
-	"spells",
-	"mxsplbon",
-	"bonus",
-	"moverate",
-];
-
-/** Combat/scripting tables the boot path reads on top of BOOT_TABLES (best-effort). */
-export const COMBAT_TABLES = [
-	"gametime", // TimeStruct (Interface.cpp:895–914)
-	"miscrule", // GetMiscRule (ATTACK_ROLL_DICE_SIDES, ITEM_CASTERLEVEL…)
-	"wspatck", // GetWeaponStyleAPRBonus (GameData.cpp:579–617)
-	"clswpbon", // GetStyleExtraAPR GETS_PROF_APR (Actor.cpp:3011)
-	"areapro", // ProjectileServer explosion resources
-	"script", // object IDS layout (InitializeObjectIDS)
-	"intoxmod", // RefreshPCStats intoxication
-	"intoxcon",
-	"hpwarrior", // GetHpAdjustment warrior CON table (statConHpWarrior)
-	"sneakatt", // ModifyWeaponDamage sneak dice
-	"crippstr",
-	"racethac", // GetRacialTHAC0Bonus
-	"reputati",
-	"fistweap", // GetFist (GameData.cpp:1094) — the innate fist weapon ladder
-	"defsound", // GameData::defaultSounds (Interface.cpp:543): DS_* index → WAV resref
-];
-
-/** Chargen tables (CharGenEnd.py / LUCommon.py laws; best-effort). The per-class
- * save/HP/CLAB tables are fetched dynamically from classes/hpclass/clskills. */
-export const CHARGEN_TABLES = [
-	"lore", // SetupLore RATE
-	"hpclass", // SetupHP class → table
-	"hpconbon", // CON bonus + MIN_ROLL (Interface.cpp:3996)
-	"strtgold", // starting gold
-	"racedata", // racial save bonuses
-	"xpcap", // InitActorTables XP caps
-	"clastext", // class IDs (vendored fallback when the install lacks it)
-];
-
-/** IDS symbol tables for the script runtime + projectile server (BG2 names). */
-export const SCRIPT_IDS = [
-	"action",
-	"trigger",
-	"object",
-	"boolean", // True()/False() dialog/script conditions (0 FALSE, 1 TRUE)
-	"gemact",
-	"gemtrig",
-	"instant", // BG2 has no scrinst/dlginst — the instant.ids fallback path
-	"chase",
-	"svtriobj",
-	"projectl",
-	"gemprjtl",
-	"effects",
-	"ea",
-	"general",
-	"race",
-	"class",
-	"specific",
-	"gender",
-	"alignmen",
-	"kit",
-];
-
-/**
- * CharAnimations factory (CharAnimations.cpp ctor): scan the avatar table back-to-front
- * for the last row with AnimID <= animID, then SetArmourLevel fixes ResRefBase. Core
- * avatar rows map onto the engine AvatarStruct slice the accessor methods read.
- */
 export function createCharAnimationsFactory(avatarRows) {
 	const table = avatarRows.map((row) => {
 		const s = new AvatarStruct();
@@ -904,68 +572,8 @@ export async function bootEngine({
 		key.resourceCount ?? 0,
 	);
 	const cache = createResourceCache(scheduler, { logger, compression });
-	await cache.prefetchTables(BOOT_TABLES);
-	await cache.prefetchTables(COMBAT_TABLES);
-	await cache.prefetchTables(CHARGEN_TABLES);
-	await cache.prefetchIdsMany(SCRIPT_IDS);
-	// Script parameters name their symbol table after the `*` (e.g. `Wait(I:Time*GTimes)`,
-	// `Face(I:Dir*Dir)`); GemRB opens those IDS lazily (ParseText.cpp GetIdsValue), our compile
-	// path is synchronous, so load every table the action/trigger signatures reference.
-	{
-		const referenced = new Set();
-		for (const table of ["ACTION", "TRIGGER", "OBJECT"]) {
-			const text = await scheduler.getText(table, extToType("ids")).catch(() => null);
-			for (const m of text?.matchAll(/\*([A-Za-z][A-Za-z0-9_]*)/g) ?? [])
-				referenced.add(m[1].toUpperCase());
-		}
-		await cache.prefetchIdsMany(
-			[...referenced].filter((n) => !SCRIPT_IDS.includes(n.toLowerCase())),
-		);
-	}
-	await cache.prefetchAvatarTables();
-	logger.message(
-		"Boot",
-		"boot tables loaded: {} boot / {} combat / {} chargen 2DA + {} IDS",
-		BOOT_TABLES.length,
-		COMBAT_TABLES.length,
-		CHARGEN_TABLES.length,
-		SCRIPT_IDS.length,
-	);
-	// SetupFist (Actor.cpp:10098) gives every actor the FIST innate weapon.
-	await cache.prefetchItem("FIST");
-	// the protagonist dialog tree (party-member talks; GAM/char-gen supply it later)
-	await cache.prefetchDlg("PLAYER1");
-	// the PC template (CharGen.py:20 CreatePlayer("charbase")) — THAC0 20 / saves 20
-	await cache.prefetchCreature("CHARBASE");
-	// the starting kit (demo-verified resrefs; createPartyMember equips them)
-	await Promise.all(["SW1H01", "LEAT01", "POTN08", "SCRL03"].map((r) => cache.prefetchItem(r)));
-	// the demo party's starting spells (mage offense/defense, cleric party/heal)
-	await Promise.all(
-		["SPWI112", "SPWI114", "SPPR101", "SPPR103"].map((r) => cache.prefetchSpell(r)),
-	);
-	// the spell-slot tables the chargen slot setup reads
-	await cache.prefetchTables(["mxsplwiz", "mxsplprs", "splspec"]);
-	// per-class save/HP/CLAB tables referenced by classes/hpclass/clskills
-	{
-		const wrapped = (ref) => {
-			const t = cache.peekTable(ref);
-			return t ? new Table(t, ref) : null;
-		};
-		const refs = new Set();
-		const classes = wrapped("classes");
-		const clskills = wrapped("clskills");
-		const hpclass = wrapped("hpclass");
-		for (let i = 0; i < (classes?.getRowCount() ?? 0); i++) {
-			const name = classes.getRowName(i);
-			const save = classes.queryField(name, "SAVE");
-			if (save && save !== "*") refs.add(save);
-			const ab = clskills?.queryField(name, "ABILITIES");
-			if (ab && ab !== "*") refs.add(ab);
-			const hp = hpclass?.queryField(name, "TABLE");
-			if (hp && hp !== "*") refs.add(hp);
-		}
-		await cache.prefetchTables([...refs]);
-	}
+	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
+	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
 
 	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
 	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
@@ -1994,7 +1602,6 @@ export async function bootEngine({
 		// Interface.h:370). Runtime construction needs the Game first, so this
 		// injected boot defers the constructor's SetScript until the runtime exists.
 		const globalScript = config.globalScript ?? "BALDUR";
-		await cache.prefetchScriptDependencies(globalScript);
 		game.setScript(globalScript, 0);
 		// Actions.cpp:851–855: instantiate the named BCS for its sender and run
 		// EvaluateAllBlocks; dispose releases CacheScript's reference.

@@ -34,21 +34,32 @@ directly. GemRB itself has this shape (`Video`/`Audio`/`Interface` plugins behin
 
 ## The interface (PlatformServices)
 
-Typedefs live in `packages/core/src/resources/contracts.js`. A host passes a
+Typedefs live in `packages/engine/src/core/Resources/contracts.js`. A host passes a
 `PlatformServices` object into the engine at boot.
 
-### filesystem (existing)
+### filesystem (synchronous — GemRB's read path)
 
-`GameFilesystem`: `open(path) → RandomAccessFile`, `exists(path)`, `list(path)`.
-`RandomAccessFile`: `name`, `size`, `read(offset, length) → Uint8Array`, `close()`.
+The engine reads game files the way GemRB does: **synchronously, on first use**
+(`ResourceManager::GetResourceStream` → `KEYImporter`/`BIFImporter`/`CachedDirectoryImporter`
+→ `FileStream` → `PosixFile`). The platform supplies only the OS calls under `PosixFile` and
+`VFS` (installed once with `setPlatformFilesystem`):
+
+`GameFilesystem`: `openSync(path) → RandomAccessFile`, `existsSync(path)`,
+`isDirectorySync(path)`, `listSync(dir)`; optional async `open/exists/list` for host tooling.
+`RandomAccessFile`: `name`, `size`, `readSync(offset, length) → Uint8Array`, `close()`.
 Case-insensitive resolution like GemRB `ResolveFilePath`. Implementations:
-`platform-node/filesystem.js` (fs), `platform-web/filesystem.js` (File System
-Access), `platform-web/http-filesystem.js` (dev server).
+`platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
+XHR with 256 KiB range blocks; dev server `/game` mount, `/-/ls?long=1` listings),
+`platform-web/cache-filesystem.js` (OPFS byte cache, pass-through for sync reads).
+`platform-web/filesystem.js` (File System Access picker) has no synchronous API on the page:
+it boots only once the engine runs in a Worker (FileReaderSync) — the next host milestone.
+Persistent caching of raw bytes is platform work (outside the engine copy).
 
-### compression (existing)
+### compression (synchronous zlib)
 
-`CompressionService`: `inflate(bytes) → Uint8Array` (zlib, for BIF/BAMCV1/MOSCV1),
-optional `deflate`. Implementations: node `zlib`, web `DecompressionStream`.
+`CompressionService`: `inflateSync(bytes) → Uint8Array` (zlib, for BIF/BIFC, BAMCV1, PVRZ —
+the codec under `ZLibManager`), optional `deflateSync`; async `inflate/deflate` remain for host
+tooling. Implementations: node `zlib.*Sync`, web `fflate` (`unzlibSync`/`zlibSync`).
 
 ### video (drawing primitives)
 

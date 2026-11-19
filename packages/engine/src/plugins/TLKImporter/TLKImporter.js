@@ -69,15 +69,15 @@ export class Tlk {
 	}
 
 	/**
-	 * Decode the fixed entry at `strref`.
+	 * Decode the fixed entry at `strref` — a synchronous read, like TLKImporter's FileStream.
 	 * @param {number} strref
-	 * @returns {Promise<{ flags: number, soundRef: string, offset: number, length: number } | null>}
+	 * @returns {{ flags: number, soundRef: string, offset: number, length: number } | null}
 	 *   null when the strref is out of range
 	 */
-	async getEntry(strref) {
+	getEntrySync(strref) {
 		if (strref < 0 || strref >= this.count) return null;
 		const at = TLK_HEADER_SIZE + strref * TLK_ENTRY_SIZE;
-		const raw = await this.file.read(at, TLK_ENTRY_SIZE);
+		const raw = this.file.readSync(at, TLK_ENTRY_SIZE);
 		const r = new MemoryStream(this.file.name, raw);
 		const flags = r.readWord();
 		const soundRef = r.readResRef();
@@ -89,25 +89,31 @@ export class Tlk {
 
 	/**
 	 * @param {number} strref
-	 * @returns {Promise<string>} empty string for missing/unset entries
+	 * @returns {string} empty string for missing/unset entries
 	 */
-	async getString(strref) {
-		const entry = await this.getEntry(strref);
+	getStringSync(strref) {
+		const entry = this.getEntrySync(strref);
 		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
-		const text = await this.file.read(this.stringsOffset + entry.offset, entry.length);
+		const text = this.file.readSync(this.stringsOffset + entry.offset, entry.length);
 		return new TextDecoder(this.encoding).decode(text);
+	}
+
+	async getEntry(strref) {
+		return this.getEntrySync(strref);
+	}
+
+	async getString(strref) {
+		return this.getStringSync(strref);
 	}
 }
 
 /**
- * @param {import("../../../../core/src/resources/contracts.js").RandomAccessFile} file
- * @returns {Promise<Tlk>}
+ * Open a TLK synchronously (TLKImporter::Open reads the header from its FileStream).
+ * @param {import("../../core/Resources/contracts.js").RandomAccessFile} file
+ * @returns {Tlk}
  */
-export async function parseTlk(file, { encoding = "windows-1252" } = {}) {
-	const head = new MemoryStream(
-		file.name,
-		await file.read(0, Math.min(TLK_HEADER_SIZE, file.size)),
-	);
+export function parseTlkSync(file, { encoding = "windows-1252" } = {}) {
+	const head = new MemoryStream(file.name, file.readSync(0, Math.min(TLK_HEADER_SIZE, file.size)));
 	if (!__checkSig(head, 0, TLK_SIGNATURE)) {
 		throw new BinaryFormatError("Not a valid TLK file (missing 'TLK V1  ')", {
 			file: file.name,
@@ -129,4 +135,12 @@ export async function parseTlk(file, { encoding = "windows-1252" } = {}) {
 		});
 	}
 	return new Tlk(file, { count, stringsOffset, language, encoding });
+}
+
+/**
+ * @param {import("../../../../core/src/resources/contracts.js").RandomAccessFile} file
+ * @returns {Promise<Tlk>}
+ */
+export async function parseTlk(file, { encoding = "windows-1252" } = {}) {
+	return parseTlkSync(file, { encoding });
 }

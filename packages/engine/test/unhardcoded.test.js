@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Tests for the vendored unhardcoded/ data plumbing: base64 codec, StaticSource
-// (ResourceScheduler source), precedence, and the avatar-table convenience
+// Tests for the vendored unhardcoded/ data plumbing: base64 codec, StaticDirectoryImporter
+// (the vendored GemRB unhardcoded/ dirs as a ResourceSource), precedence, and the avatar-table convenience
 // loader. Parity cites: docs/engine/specs/avatar-animation.md; Interface.cpp:393-401.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { avatarTablesFromUnhardcoded, findAvatarRow } from "../src/core/Avatars.js";
+import { ResourceManager } from "../src/core/ResourceManager.js";
 import { decodeBase64, encodeBase64 } from "../src/core/Resources/base64.js";
 import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { ResourceScheduler } from "../src/core/Resources/scheduler.js";
-import { StaticSource } from "../src/core/Resources/unhardcoded-source.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
+import { StaticDirectoryImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
 
 test("base64 round-trips binary data including padding", () => {
 	for (const len of [0, 1, 2, 3, 4, 5, 6, 17, 18, 19, 100]) {
@@ -22,46 +22,47 @@ test("base64 round-trips binary data including padding", () => {
 	}
 });
 
-test("StaticSource decodes the vendored binary .pro files", async () => {
+const bytesOf = (stream) => (stream ? stream.read(stream.size) : null);
+const staticDir = (desc, files) => {
+	const src = new StaticDirectoryImporter(files);
+	src.open(`unhardcoded/${desc}`, desc);
+	return src;
+};
+
+test("StaticDirectoryImporter decodes the vendored binary .pro files", () => {
 	const pro = UNHARDCODED_SHARED["axeflm.pro"];
 	assert.ok(pro && typeof pro === "object", "axeflm.pro should be vendored as { b64 }");
-	const src = new StaticSource("shared", { "axeflm.pro": pro });
-	const bytes = await src.getBytes("axeflm", TYPE_BY_EXT.pro);
-	const sig = String.fromCharCode(...bytes.subarray(0, 8));
-	assert.equal(sig, "PRO V1.0");
+	const bytes = bytesOf(
+		staticDir("shared", { "axeflm.pro": pro }).getResource("axeflm", TYPE_BY_EXT.pro),
+	);
+	assert.equal(String.fromCharCode(...bytes.subarray(0, 8)), "PRO V1.0");
 });
 
-test("StaticSource indexes text files with the same keys as directory sources", async () => {
-	const src = new StaticSource("test", { "avatars.2da": "2DA V1.0\n*\n" });
+test("StaticDirectoryImporter matches names case-insensitively like CachedDirectoryImporter", () => {
+	const src = staticDir("test", { "avatars.2da": "2DA V1.0\n*\n" });
 	const T = TYPE_BY_EXT["2da"];
-	assert.ok(await src.has("avatars", T));
-	assert.ok(await src.has("AVATARS", T)); // keys are uppercase
-	const bytes = await src.getBytes("avatars", T);
+	assert.ok(src.hasResource("avatars", T));
+	assert.ok(src.hasResource("AVATARS", T));
+	const bytes = bytesOf(src.getResource("avatars", T));
 	assert.deepEqual(Array.from(bytes.subarray(0, 4)), [50, 68, 65, 32]); // "2DA "
 	assert.equal(bytes.length, "2DA V1.0\n*\n".length);
-	assert.equal(await src.has("nope", T), false);
-	assert.equal(await src.getBytes("nope", T), null);
+	assert.equal(src.hasResource("nope", T), false);
+	assert.equal(src.getResource("nope", T), null);
 });
 
-test("StaticSource decodes { b64 } entries lazily to bytes", async () => {
-	const src = new StaticSource("test", {
-		"thing.pro": { b64: encodeBase64(new Uint8Array([1, 2, 3])) },
-	});
-	const bytes = await src.getBytes("thing", TYPE_BY_EXT.pro);
-	assert.deepEqual(Array.from(bytes), [1, 2, 3]);
+test("StaticDirectoryImporter decodes { b64 } entries lazily to bytes", () => {
+	const src = staticDir("test", { "thing.pro": { b64: encodeBase64(new Uint8Array([1, 2, 3])) } });
+	assert.deepEqual(Array.from(bytesOf(src.getResource("thing", TYPE_BY_EXT.pro))), [1, 2, 3]);
 });
 
-test("ResourceScheduler consults sources in add order (first wins)", async () => {
-	const a = new StaticSource("a", { "x.2da": "A\n" });
-	const b = new StaticSource("b", { "x.2da": "B\n", "y.2da": "C\n" });
-	const s = new ResourceScheduler();
-	s.addSource(a);
-	s.addSource(b);
+test("ResourceManager consults its search path in add order (first wins)", () => {
+	const rm = new ResourceManager();
+	rm.addSource("a", "a", () => new StaticDirectoryImporter({ "x.2da": "A\n" }));
+	rm.addSource("b", "b", () => new StaticDirectoryImporter({ "x.2da": "B\n", "y.2da": "C\n" }));
 	const T = TYPE_BY_EXT["2da"];
-	const text = new TextDecoder().decode(await s.getBytes("x", T));
-	assert.equal(text, "A\n"); // first-added source wins (Interface.cpp search order)
-	const y = new TextDecoder().decode(await s.getBytes("y", T));
-	assert.equal(y, "C\n"); // falls through to the second source
+	const text = (ref) => new TextDecoder().decode(bytesOf(rm.getResourceStream(ref, T, true)));
+	assert.equal(text("x"), "A\n"); // first-added source wins (Interface.cpp search order)
+	assert.equal(text("y"), "C\n"); // falls through to the second source
 });
 
 test("avatarTablesFromUnhardcoded loads the vendored bg2ee table", () => {

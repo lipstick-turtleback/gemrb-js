@@ -122,6 +122,31 @@ export class WebFilesystem {
 		return out.join("/");
 	}
 
+	// The File System Access API is asynchronous on the page; GemRB's synchronous read path can
+	// only be served from a Worker (FileReaderSync over the picked files). Until the engine runs
+	// in a Worker, a picked folder cannot boot — use the dev server's /game mount.
+	#noSync() {
+		throw new Error(
+			"Picked folders need the engine in a Worker (synchronous reads); serve the game via the dev server's /game mount for now",
+		);
+	}
+
+	openSync() {
+		this.#noSync();
+	}
+
+	existsSync() {
+		this.#noSync();
+	}
+
+	isDirectorySync() {
+		this.#noSync();
+	}
+
+	listSync() {
+		this.#noSync();
+	}
+
 	async open(relPosix) {
 		const actual = await this.resolve(relPosix);
 		if (actual === null) {

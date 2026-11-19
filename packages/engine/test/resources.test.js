@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import { typeExt } from "../src/core/ResourceSource.js";
-import { DirectorySource } from "../src/core/Resources/directory-source.js";
 import { createGameSources } from "../src/core/Resources/game-sources.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
@@ -10,6 +9,7 @@ import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 // IDS decode moved to the engine plugin (core-mirror-gemrb); this resource test
 // still exercises it, so reach across to the engine source (transitional).
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+import { directoryBytes } from "./helpers/override-bytes.js";
 
 const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);
 const demoPath = (p) => path.join(DEMO.pathname, p);
@@ -31,7 +31,7 @@ test("demo chitin.key: BIFF-less with resources indexed", async () => {
 	assert.equal(key.bifs.length, 0, "demo has no BIF archives");
 	assert.ok(key.resourceCount > 100, `expected ~212 resources, got ${key.resourceCount}`);
 	// The KEY'd-but-BIFF-less case must not throw and must miss cleanly.
-	assert.equal(
+	assert.deepEqual(
 		await scheduler.getBytes("AR0100", extToType("are")),
 		await scheduler.getBytes("ar0100", extToType("are")),
 	);
@@ -51,13 +51,10 @@ test("loose override files resolve through the scheduler", async () => {
 });
 
 test("override directory wins over lower-priority sources", async () => {
-	const { ResourceScheduler } = await import("../src/core/Resources/scheduler.js");
 	const fs = new MemoryFilesystem()
 		.addFile("override/script.bcs", "OVERRIDE")
 		.addFile("data/script.bcs", "DATA");
-	const scheduler = new ResourceScheduler();
-	scheduler.addSource(new DirectorySource("Override", fs, "override"));
-	scheduler.addSource(new DirectorySource("Data", fs, "data"));
+	const scheduler = directoryBytes(fs, ["override", "data"]);
 	const bytes = await scheduler.getBytes("SCRIPT", extToType("bcs"));
 	assert.equal(new TextDecoder().decode(bytes), "OVERRIDE");
 });

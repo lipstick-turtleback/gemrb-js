@@ -48,9 +48,12 @@ export function memoryRandomAccess(name, bytes) {
 	return {
 		name,
 		size: bytes.length,
-		async read(offset, length) {
+		readSync(offset, length) {
 			if (offset < 0 || offset + length > bytes.length) throw new RangeError("out of bounds");
 			return bytes.subarray(offset, offset + length);
+		},
+		async read(offset, length) {
+			return this.readSync(offset, length);
 		},
 		async close() {},
 	};

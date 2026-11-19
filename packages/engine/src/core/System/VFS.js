@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/System/VFS.cpp core/System/VFS.h
 // Purpose: filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree,…
-// Readiness: seam / 55% (partial)
+// Readiness: 40% (partial) / 55% (partial)
 // Priority: wave 0, wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

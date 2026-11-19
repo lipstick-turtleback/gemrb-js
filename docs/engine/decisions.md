@@ -1439,3 +1439,27 @@ IMPORT01.2da / CUTSKIP2.bcs / AERIE.cre each read in ~1 ms on first request. Nod
 (`fs.*Sync`, `zlib.inflateSync`); persistent byte caching stays platform-side (owner: outside the engine copy).
 Pinned by `test/resource-manager-sync.test.js` (KEY→BIF lazy read, override > KEY > unhardcoded order, BIFC cache).
 Totals: unit 2560/2429/0.
+
+## 2026-11-19 — engine switched to GemRB's synchronous on-demand loading (stage 2)
+
+The engine now reads every resource the moment it is asked for, like GemRB (GameData::LoadTable/
+GetItem/… → ResourceManager::GetResourceStream). `createGameSources` builds the ported search path
+(stage 1) and returns `ResourceBytes`, a thin byte facade (`getBytesSync/getTextSync`; async forms
+only wrap them). `createResourceCache` is now a memoised lazy loader: every `peek*` reads on a miss,
+`prefetch*` is the same read behind a promise. **Deleted**: the async `ResourceScheduler`,
+`KeySource`, `DirectorySource`, `StaticSource`, the boot prefetch lists (BOOT_TABLES/COMBAT_TABLES/
+CHARGEN_TABLES/SCRIPT_IDS + referenced-IDS scan + starting-kit prefetch), the BCS dependency scan
+(`prefetchScriptDependencies`, SCRIPT_TABLE_ACTIONS), creature-dependency and effect-visual scans, and
+the loadTable unhardcoded fallback (the search path ends in unhardcoded sources, Interface.cpp:395–401).
+Also synchronous now: TLK strings (`Tlk.getStringSync`, TLKImporter reads its FileStream on demand),
+BAM decode (`parseBamSync`, BAMC via ZLibManager), the area searchmap/lightmap
+(`loadAreaSearchmap`, read on first `peekSearchmap` like AREImporter::GetMap), `GameData.getEffect`
+(services return an imported Effect, GameData.cpp:211–235 — previously masked because EFFs were never
+prefetched). Behaviour change, faithful: ChangeMap → GetMap loads an unprefetched destination at
+once (AR0602→AR0601 travels with no "travel-unavailable" host round-trip). Browser: `HttpFilesystem`
+gained synchronous XHR reads (256 KiB range blocks; dev server `/-/ls?long=1` listing with types and
+sizes) and `webCompression` gained `inflateSync` (fflate). Verified in the browser on EE: AR0602 boots,
+IMPORT01–03 and cutskip2 load on demand; remaining warnings (KBARCH01.bcs, CHMB1.2da) are files absent
+from the install. Deviation/next: the folder picker cannot boot until the engine runs in a Worker
+(FileReaderSync / OPFS sync access handles) — the next host milestone.
+Totals: unit 2555/2424/0.

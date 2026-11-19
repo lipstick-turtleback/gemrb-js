@@ -447,7 +447,7 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 	assert.equal(exit.Flags & INFO_DOOR, 0, "opening the door reveals the travel region");
 
 	// Click the exit (GameControl::PerformSelectedAction): UseExit + stand in the
-	// region. AR0601 is NOT prepared yet, so the engine reports travel-unavailable.
+	// region. AR0601 was never prefetched: ChangeMap → GetMap reads it on demand.
 	const inRegion = (ip) => ({ x: ip.BBox.x + ip.BBox.w / 2, y: ip.BBox.y + ip.BBox.h / 2 });
 	pc.setPos(inRegion(exit), true);
 	pc.useExit(exit.getGlobalID());
@@ -468,8 +468,8 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 		}
 	};
 	for (let i = 0; i < 600 && eng.game.currentArea.toUpperCase() !== "AR0601"; i++) await step();
-	assert.ok(prepared, "the exit surfaced travel-unavailable for the host to prefetch");
-	assert.equal(unavailable().length, 1, "cache miss reported once per destination, not per tick");
+	// GemRB's GetMap loads the destination synchronously on first use: no host round-trip.
+	assert.equal(unavailable().length, 0, "the destination loads on demand, never unavailable");
 	assert.equal(eng.game.currentArea.toUpperCase(), "AR0601", "ChangeMap entered the destination");
 	const dest = eng.game.getCurrentArea();
 	assert.ok(

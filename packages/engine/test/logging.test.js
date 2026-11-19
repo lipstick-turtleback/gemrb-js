@@ -13,10 +13,9 @@ import {
 	logFormat,
 	parseLogLevel,
 } from "../src/core/Logging/MainLogger.js";
-import { DirectorySource } from "../src/core/Resources/directory-source.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
-import { ResourceScheduler } from "../src/core/Resources/scheduler.js";
+import { directoryBytes } from "./helpers/override-bytes.js";
 
 /** Logger that collects entries into an array instead of the console. */
 function captureLogger(level) {
@@ -139,59 +138,17 @@ describe("log line rendering", () => {
 	});
 });
 
-describe("ResourceScheduler flight recorder (scheduler.js)", () => {
-	/** @param {ReturnType<typeof createLogger>} logger */
-	function schedWith(logger, fs = new MemoryFilesystem()) {
-		const scheduler = new ResourceScheduler({ logger });
-		scheduler.addSource(new DirectorySource("Override", fs, "override"));
-		return scheduler;
-	}
-
-	it("logs source hit, cache hit and miss at DEBUG", async () => {
-		const { logger, texts } = captureLogger(LOG_LEVEL.DEBUG);
+describe("resource read logging (game-sources.js ResourceBytes)", () => {
+	it("a miss logs at DEBUG; quiet levels suppress it", () => {
+		const debug = captureLogger(LOG_LEVEL.DEBUG);
 		const fs = new MemoryFilesystem().addFile("override/script.bcs", "OVERRIDE");
-		const scheduler = schedWith(logger, fs);
-		await scheduler.getBytes("SCRIPT", extToType("bcs"));
-		await scheduler.getBytes("SCRIPT", extToType("bcs"));
-		await scheduler.getBytes("NOPE", extToType("bcs"));
-		const t = texts();
-		assert.equal(t.length, 3);
-		assert.match(t[0], new RegExp(`hit SCRIPT:${extToType("bcs")} from Override \\(8 B\\)`));
-		assert.match(t[1], new RegExp(`cache hit SCRIPT:${extToType("bcs")} \\(8 B\\)`));
-		assert.match(t[2], new RegExp(`miss NOPE:${extToType("bcs")} \\(1 source checked\\)`));
-	});
-
-	it("logMiss:false drops the miss line only", async () => {
-		const { logger, texts } = captureLogger(LOG_LEVEL.DEBUG);
-		const scheduler = schedWith(logger);
-		await scheduler.getBytes("NOPE", extToType("bcs"), { logMiss: false });
-		assert.equal(texts().length, 0);
-		await scheduler.getBytes("NOPE", extToType("bcs"));
-		assert.equal(texts().length, 1);
-	});
-
-	it("quiet levels suppress per-lookup chatter entirely", async () => {
-		const { logger, texts } = captureLogger(LOG_LEVEL.WARNING);
-		const fs = new MemoryFilesystem().addFile("override/script.bcs", "OVERRIDE");
-		const scheduler = schedWith(logger, fs);
-		await scheduler.getBytes("SCRIPT", extToType("bcs"));
-		await scheduler.getBytes("SCRIPT", extToType("bcs"));
-		await scheduler.getBytes("NOPE", extToType("bcs"));
-		assert.equal(texts().length, 0);
-	});
-
-	it("a source that claims then returns nothing warns once", async () => {
-		const { logger, texts } = captureLogger(LOG_LEVEL.WARNING);
-		const scheduler = new ResourceScheduler({ logger });
-		scheduler.addSource({
-			description: "broken-archive",
-			has: () => true,
-			getBytes: async () => null,
-		});
-		await scheduler.getBytes("SOMETHING", extToType("bcs"));
-		await scheduler.getBytes("SOMETHING", extToType("bcs"));
-		const t = texts();
-		assert.equal(t.length, 1, "broken claims report once, not per lookup");
-		assert.match(t[0], /SOMETHING:\d+ claimed by broken-archive but returned no bytes/);
+		const bytes = directoryBytes(fs, ["override"], debug.logger);
+		assert.ok(bytes.getBytesSync("SCRIPT", extToType("bcs")));
+		bytes.getBytesSync("NOPE", extToType("bcs"));
+		assert.equal(debug.texts().length, 1);
+		assert.match(debug.texts()[0], new RegExp(`miss NOPE:${extToType("bcs")}`));
+		const quiet = captureLogger(LOG_LEVEL.WARNING);
+		directoryBytes(fs, ["override"], quiet.logger).getBytesSync("NOPE", extToType("bcs"));
+		assert.equal(quiet.texts().length, 0);
 	});
 });

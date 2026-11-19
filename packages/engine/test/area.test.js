@@ -257,9 +257,12 @@ test("composeAreaView night mode: day-only areas stay day; extended-night swaps 
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 	const asked = [];
 	const spy = {
-		async getBytes(ref, type) {
+		getBytesSync(ref, type) {
 			asked.push(String(ref).toUpperCase());
-			return scheduler.getBytes(ref, type);
+			return scheduler.getBytesSync(ref, type);
+		},
+		async getBytes(ref, type) {
+			return this.getBytesSync(ref, type);
 		},
 	};
 	// AR0100 has no AT_EXTENDED_NIGHT in its header: night is forced to day (AREImporter.cpp:1434)
@@ -271,7 +274,10 @@ test("composeAreaView night mode: day-only areas stay day; extended-night swaps 
 	// none, the composer falls back to the day tilemap and still builds the floor.
 	const forced = {
 		async getBytes(ref, type) {
-			const bytes = await scheduler.getBytes(ref, type);
+			return this.getBytesSync(ref, type);
+		},
+		getBytesSync(ref, type) {
+			const bytes = scheduler.getBytesSync(ref, type);
 			if (String(ref).toUpperCase() === "AR0100" && type === 0x3f2 && bytes) {
 				const copy = Uint8Array.from(bytes);
 				const dv = new DataView(copy.buffer);

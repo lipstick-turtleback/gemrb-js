@@ -161,6 +161,16 @@ const server = http.createServer((req, res) => {
 				if (abs) {
 					try {
 						entries = await readdir(abs);
+						// long=1: [{name, dir, size}] for the platform's synchronous filesystem
+						// (VFS DirectoryIterator/FileExists/DirExists need entry types and sizes)
+						if (url.searchParams.get("long") === "1") {
+							entries = await Promise.all(
+								entries.map(async (name) => {
+									const st = await stat(join(abs, name)).catch(() => null);
+									return { name, dir: Boolean(st?.isDirectory()), size: st?.size ?? 0 };
+								}),
+							);
+						}
 					} catch {
 						entries = [];
 					}

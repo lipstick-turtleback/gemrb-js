@@ -17,6 +17,7 @@ import { applyPalette, Palette } from "../../core/Palette.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
+import { ZLibManager } from "../ZLibManager/ZLibManager.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -156,27 +157,8 @@ export class Bam {
 	}
 }
 
-/**
- * Parse a BAM from its bytes, transparently inflating BAMCV1 containers.
- *
- * @param {{ name: string, bytes: Uint8Array }} resource
- * @param {{ compression?: { inflate(bytes: Uint8Array): Promise<Uint8Array> } }} [options]
- * @returns {Promise<Bam>}
- */
-export async function parseBam(resource, options = {}) {
-	const { name, bytes } = resource;
-	let data = bytes;
-	const head = new MemoryStream(name, data);
-	if (__checkSig(head, 0, BAM_C1)) {
-		const { compression } = options;
-		if (!compression) {
-			throw new UnsupportedFormatError("Compressed BAM (BAMCV1) needs a CompressionService");
-		}
-		// BAMCV1: signature, u32 compressed size, then a zlib stream to EOF.
-		const streamStart = 8 + 4;
-		data = await compression.inflate(bytes.subarray(streamStart));
-	}
-
+/** Decode an uncompressed BAM V1/V2 byte image. */
+function readBam(name, data) {
 	const reader = new MemoryStream(name, data);
 	if (__checkSig(reader, 0, BAM_V1)) {
 		return readBamV1(name, data, reader);
@@ -190,6 +172,58 @@ export async function parseBam(resource, options = {}) {
 			file: name,
 		},
 	);
+}
+
+/**
+ * Parse a BAM synchronously, the way GemRB's BAMImporter::Import does: a BAMCV1 container is
+ * inflated in place (BAMImporter.cpp: CacheCompressedStream → ZLibManager) through the
+ * platform zlib codec installed with setZLibCodec, or `options.compression.inflateSync`.
+ *
+ * @param {{ name: string, bytes: Uint8Array }} resource
+ * @param {{ compression?: { inflateSync?(bytes: Uint8Array): Uint8Array } }} [options]
+ * @returns {Bam}
+ */
+export function parseBamSync(resource, options = {}) {
+	const { name, bytes } = resource;
+	let data = bytes;
+	if (__checkSig(new MemoryStream(name, data), 0, BAM_C1)) {
+		// BAMCV1: signature, u32 uncompressed size, then a zlib stream to EOF.
+		const src = new MemoryStream(name, bytes.subarray(8 + 4));
+		const out = {
+			chunks: [],
+			write(b) {
+				this.chunks.push(b);
+				return b.length;
+			},
+		};
+		const inflateSync = options.compression?.inflateSync;
+		if (inflateSync) {
+			data = inflateSync(bytes.subarray(8 + 4));
+		} else if (new ZLibManager().decompress(out, src, 0) === 0) {
+			data = out.chunks[0];
+		} else {
+			throw new UnsupportedFormatError("Compressed BAM (BAMCV1) needs a zlib codec");
+		}
+	}
+	return readBam(name, data);
+}
+
+/**
+ * Parse a BAM from its bytes, transparently inflating BAMCV1 containers. Async facade kept for
+ * hosts holding only an async CompressionService; prefers the synchronous path.
+ *
+ * @param {{ name: string, bytes: Uint8Array }} resource
+ * @param {{ compression?: { inflate?(bytes: Uint8Array): Promise<Uint8Array>, inflateSync?(bytes: Uint8Array): Uint8Array } }} [options]
+ * @returns {Promise<Bam>}
+ */
+export async function parseBam(resource, options = {}) {
+	const { name, bytes } = resource;
+	if (__checkSig(new MemoryStream(name, bytes), 0, BAM_C1) && !options.compression?.inflateSync) {
+		const { compression } = options;
+		if (!compression?.inflate) return parseBamSync(resource, options);
+		return readBam(name, await compression.inflate(bytes.subarray(8 + 4)));
+	}
+	return parseBamSync(resource, options);
 }
 
 /** @param {BinaryReader} reader Positioned at offset 8 (after signature). */

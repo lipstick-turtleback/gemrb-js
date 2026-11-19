@@ -95,56 +95,7 @@ export async function composeAreaView({
 		throw new Error(`WED ${wedName} has no overlay layers`);
 	}
 
-	// Search/terrain map: `<wedref>SR.bmp` (AREImporter buildTileProps).
-	// Optional — areas without it cannot pathfind; the caller gets null.
-	let searchmap = null;
-	const srName = `${wedName}SR`;
-	const srBytes = await scheduler.getBytes(srName, TYPE_BY_EXT.bmp);
-	if (srBytes) {
-		try {
-			searchmap = parseSearchmap({ name: srName, bytes: srBytes });
-		} catch (err) {
-			// malformed / unexpected BMP variant — pathfinding simply absent
-			logger.warning(
-				"ARE",
-				"{}: searchmap {} ({}) failed to parse — actors will not pathfind here: {}",
-				ref,
-				srName,
-				srBytes.length,
-				err.message,
-			);
-		}
-	} else {
-		logger.message("ARE", "{}: no searchmap {} — pathfinding disabled for this area", ref, srName);
-	}
-
-	// Lightmap `<wed:.6>LM` (day) — MakeTileProps packs it as the per-cell LIGHTING channel whose
-	// palette resolves GetLighting (AREImporter.cpp:192–268). Cropped images keep the default
-	// index for the missing cells (the originals are occasionally a few pixels short).
-	if (searchmap) {
-		let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
-		let lmBytes = await scheduler.getBytes(lmName, TYPE_BY_EXT.bmp);
-		if (!lmBytes && nightMode) {
-			lmName = `${wedName.slice(0, 6)}LM`;
-			lmBytes = await scheduler.getBytes(lmName, TYPE_BY_EXT.bmp);
-		}
-		if (lmBytes) {
-			try {
-				const lm = decodeBmp({ name: lmName, bytes: lmBytes });
-				if (lm.indices && lm.palette) {
-					const lighting = new Uint8Array(searchmap.width * searchmap.height);
-					const w = Math.min(lm.width, searchmap.width);
-					const h = Math.min(lm.height, searchmap.height);
-					for (let y = 0; y < h; y++)
-						lighting.set(lm.indices.subarray(y * lm.width, y * lm.width + w), y * searchmap.width);
-					searchmap.lighting = lighting;
-					searchmap.lightPalette = lm.palette;
-				}
-			} catch (err) {
-				logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
-			}
-		}
-	}
+	const searchmap = loadAreaSearchmap({ scheduler, ref, wedName, nightMode, logger });
 
 	// Tilesets, parsed once and cached by resref (day variants).
 	/** @type {Map<string, import("../formats/tis.js").Tis | null>} */
@@ -469,4 +420,70 @@ export async function composeAreaView({
 		doorArt,
 		anim: { cells: animCells, tiles: animTiles, water: waterFrames },
 	};
+}
+
+/**
+ * The area's search/terrain map with its lightmap channel, read synchronously the way
+ * AREImporter::GetMap builds TileProps (AREImporter.cpp:192–268): `<wedref>SR.bmp` plus the
+ * `<wed:.6>LM` (day) / `LN` (night) lightmap. Null when the area has no searchmap (actors will
+ * not pathfind there). Engine data, shared by the host view and the engine's lazy area load.
+ * @param {{ scheduler: { getBytesSync(ref: string, type: number): Uint8Array|null }, ref: string, wedName: string, nightMode?: boolean, logger?: any }} o
+ */
+export function loadAreaSearchmap({
+	scheduler,
+	ref,
+	wedName,
+	nightMode = false,
+	logger = mainLogger,
+}) {
+	// Search/terrain map: `<wedref>SR.bmp` (AREImporter buildTileProps).
+	let searchmap = null;
+	const srName = `${wedName}SR`;
+	const srBytes = scheduler.getBytesSync(srName, TYPE_BY_EXT.bmp);
+	if (srBytes) {
+		try {
+			searchmap = parseSearchmap({ name: srName, bytes: srBytes });
+		} catch (err) {
+			// malformed / unexpected BMP variant — pathfinding simply absent
+			logger.warning(
+				"ARE",
+				"{}: searchmap {} ({}) failed to parse — actors will not pathfind here: {}",
+				ref,
+				srName,
+				srBytes.length,
+				err.message,
+			);
+		}
+	} else {
+		logger.message("ARE", "{}: no searchmap {} — pathfinding disabled for this area", ref, srName);
+	}
+
+	// Lightmap `<wed:.6>LM` (day) — MakeTileProps packs it as the per-cell LIGHTING channel whose
+	// palette resolves GetLighting (AREImporter.cpp:192–268). Cropped images keep the default
+	// index for the missing cells (the originals are occasionally a few pixels short).
+	if (searchmap) {
+		let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
+		let lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
+		if (!lmBytes && nightMode) {
+			lmName = `${wedName.slice(0, 6)}LM`;
+			lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
+		}
+		if (lmBytes) {
+			try {
+				const lm = decodeBmp({ name: lmName, bytes: lmBytes });
+				if (lm.indices && lm.palette) {
+					const lighting = new Uint8Array(searchmap.width * searchmap.height);
+					const w = Math.min(lm.width, searchmap.width);
+					const h = Math.min(lm.height, searchmap.height);
+					for (let y = 0; y < h; y++)
+						lighting.set(lm.indices.subarray(y * lm.width, y * lm.width + w), y * searchmap.width);
+					searchmap.lighting = lighting;
+					searchmap.lightPalette = lm.palette;
+				}
+			} catch (err) {
+				logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
+			}
+		}
+	}
+	return searchmap;
 }

@@ -10,23 +10,33 @@
  * @typedef {Object} RandomAccessFile
  * @property {string} name display name used in diagnostics
  * @property {number} size total byte length
- * @property {(offset: number, length: number) => Promise<Uint8Array>} read
- *   Positional read; must resolve to exactly `length` bytes or reject with a
- *   `RangeError` when the window exceeds the file.
- * @property {() => Promise<void>} close
+ * @property {(offset: number, length: number) => Uint8Array} readSync
+ *   Blocking positional read (GemRB PosixFile/fread) — exactly `length` bytes, or a
+ *   `RangeError` when the window exceeds the file. The engine reads only through this.
+ * @property {(offset: number, length: number) => Promise<Uint8Array>} [read]
+ *   Optional async form for host-side tooling.
+ * @property {() => (void|Promise<void>)} close
  */
 
 /**
  * @typedef {Object} GameFilesystem
- * @property {(path: string) => Promise<RandomAccessFile>} open
- *   Open by POSIX-style relative path. Resolution must be case-insensitive
- *   the way GemRB's `ResolveFilePath` is on case-insensitive installs.
- * @property {(path: string) => Promise<boolean>} exists
- * @property {(path: string) => Promise<string[]>} list directory names (not recursive)
+ * The one platform file seam (GemRB calls stat/opendir/fopen directly; the engine calls these,
+ * synchronously, through core/System/VFS.js). Paths are POSIX-style, relative to the game root,
+ * resolved case-insensitively like GemRB's `ResolveFilePath`.
+ * @property {(path: string) => RandomAccessFile} openSync
+ * @property {(path: string) => boolean} existsSync file or directory exists
+ * @property {(path: string) => boolean} isDirectorySync
+ * @property {(path: string) => string[]} listSync direct children (not recursive)
+ * @property {(path: string) => Promise<RandomAccessFile>} [open] async forms for host tooling
+ * @property {(path: string) => Promise<boolean>} [exists]
+ * @property {(path: string) => Promise<string[]>} [list]
  */
 
 /**
  * @typedef {Object} CompressionService
+ * @property {(deflateBytes: Uint8Array) => Uint8Array} inflateSync
+ *   Blocking zlib inflate — the codec under ZLibManager (BIF/BIFC, BAMC, PVRZ).
+ * @property {((bytes: Uint8Array) => Uint8Array)?} [deflateSync]
  * @property {(deflateBytes: Uint8Array) => Promise<Uint8Array>} inflate
  *   zlib (RFC 1950) inflate — the format GemRB's zlib compressor plugin uses
  *   for `BIF V1.0` / `BIFCV1.0` archives, BAMCV1/MOSCV1 containers, etc.

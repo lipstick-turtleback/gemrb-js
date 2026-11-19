@@ -11,7 +11,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export {
-	BOOT_TABLES,
 	bootEngine,
 	createGameDataServices,
 	createResourceCache,
@@ -249,6 +248,7 @@ export {
 	VariableSpec,
 	varHasContext,
 } from "./core/IniSpawn.js";
+export { initializeSearchPath } from "./core/Interface.js";
 export {
 	CoreInitializationException,
 	CoreSettings,
@@ -410,7 +410,15 @@ export {
 } from "./core/Region.js";
 export { Resource } from "./core/Resource.js";
 export { ResourceDesc } from "./core/ResourceDesc.js";
-export { parseWfx, WFX_FLAGS, WFX_SIZE } from "./core/ResourceManager.js";
+export {
+	parseWfx,
+	ResourceManager,
+	RM_REPLACE_SAME_SOURCE,
+	RM_SILENT,
+	RM_USE_EMPTY_SOURCE,
+	WFX_FLAGS,
+	WFX_SIZE,
+} from "./core/ResourceManager.js";
 export {
 	ActorMgr,
 	AnimationMgr,
@@ -424,9 +432,7 @@ export {
 export { ResourceSource, typeExt } from "./core/ResourceSource.js";
 export { decodeBase64, encodeBase64 } from "./core/Resources/base64.js";
 export * from "./core/Resources/contracts.js";
-export { DirectorySource, indexableFile } from "./core/Resources/directory-source.js";
-export { createGameSources } from "./core/Resources/game-sources.js";
-export { KeySource } from "./core/Resources/key-source.js";
+export { createGameSources, ResourceBytes } from "./core/Resources/game-sources.js";
 export { MemoryFilesystem } from "./core/Resources/memory-fs.js";
 export {
 	BCS_SYNONYM_MASK,
@@ -434,8 +440,6 @@ export {
 	extToType,
 	TYPE_BY_EXT,
 } from "./core/Resources/resource-types.js";
-export { ResourceScheduler } from "./core/Resources/scheduler.js";
-export { StaticSource } from "./core/Resources/unhardcoded-source.js";
 export {
 	Color,
 	ColorBlack,

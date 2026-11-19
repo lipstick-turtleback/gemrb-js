@@ -1,16 +1,15 @@
 /**
- * Wires the resource pipeline for a game installation, porting the source
- * order from GemRB `Interface.cpp::InitAddResourceSources`:
+ * Opens a game installation the way GemRB's Interface::Interface does: binds the host
+ * filesystem + zlib codec (the platform seam), builds GameData's ResourceManager search path
+ * (Interface.cpp:328–401 → `initializeSearchPath`) and hands back a thin byte-access facade over
+ * it. Every read is synchronous and on demand (ResourceManager::GetResourceStream,
+ * ResourceManager.cpp:166) — there is no prefetch.
  *
- *   override  >  loose data dir  >  chitin.key (BIF archives)  >  GemRB
- *   unhardcoded engine data
+ * The facade keeps the `getBytes/getText` names existing callers use; `*Sync` are the real
+ * reads and the async forms only wrap them for hosts that still `await`.
  *
- * (Movies/Sounds/Scripts/Cache/Mod sources are desktop-install specifics we
- * add as their milestones require.) The unhardcoded sources carry GemRB's own
- * distribution tables — the engine files that are not part of any game
- * install — and are last, so modded game files always win (Interface.cpp
- * :393-401). GameType selection is not ported yet: we always mount the BG2
- * set (`bg2ee`, our target data), a documented deviation.
+ * Deviation (kept from the previous pipeline): GameType selection is not ported, so the vendored
+ * unhardcoded sets are mounted as bg2ee, then bg2, then shared (lowest priority).
  */
 
 import {
@@ -18,113 +17,173 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
-import { parseChitinKey } from "../../plugins/KEYImporter/KEYImporter.js";
+import { StaticDirectoryImporter } from "../../plugins/DirectoryImporter/DirectoryImporter.js";
+import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
+import { initializeSearchPath } from "../Interface.js";
+import { CoreSettings } from "../InterfaceConfig.js";
 import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
-import { DirectorySource } from "./directory-source.js";
-import { KeySource } from "./key-source.js";
-import { ResourceScheduler } from "./scheduler.js";
-import { StaticSource } from "./unhardcoded-source.js";
+import { ResourceManager } from "../ResourceManager.js";
+import { GEM_STREAM_START, StreamError } from "../Streams/DataStream.js";
+import { decryptIfEncrypted } from "../Streams/Encryption.js";
+import { setPlatformFilesystem } from "../System/VFS.js";
 
-/**
- * @typedef {Object} GameSources
- * @property {ResourceScheduler} scheduler
- * @property {import("../formats/key.js").ChitinKey|null} key
- */
+const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
+const IE_2DA = 0x3f4;
+const IE_IDS = 0x3f0;
 
-/**
- * @param {import("./contracts.js").GameFilesystem} filesystem
- * @param {import("./contracts.js").GameConfig} config
- * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
- * @returns {Promise<GameSources>}
- */
-export async function createGameSources(filesystem, config, services = {}) {
-	const logger = services.logger ?? mainLogger;
-	const scheduler = new ResourceScheduler({ logger });
-	const dataPath = config.dataPath ?? "data";
+/** Strip an extension and upper-case (ResRef semantics). */
+function normalize(resRefOrId) {
+	const s = String(resRefOrId ?? "");
+	const dot = s.lastIndexOf(".");
+	return (dot > 0 ? s.slice(0, dot) : s).toUpperCase();
+}
 
-	// Highest priority first (see file header).
-	scheduler.addSource(
-		new DirectorySource("Override", filesystem, config.overridePath ?? "override"),
-	);
-	logger.debug("Sources", "mounted source Override ({})", config.overridePath ?? "override");
-	if (await filesystem.exists(dataPath)) {
-		scheduler.addSource(new DirectorySource("Data", filesystem, dataPath));
-		logger.debug("Sources", "mounted source Data ({})", dataPath);
+/** Byte-access facade over a ResourceManager (see module header). */
+export class ResourceBytes {
+	/** @param {ResourceManager} rm */
+	constructor(rm, logger = mainLogger) {
+		this.rm = rm;
+		this.logger = logger;
 	}
 
-	/** @type {import("../formats/key.js").ChitinKey|null} */
-	let key = null;
-	const keyPath = (await filesystem.exists("chitin.key")) ? "chitin.key" : null;
-	if (keyPath) {
-		const keyFile = await filesystem.open(keyPath);
-		try {
-			key = await parseChitinKey(keyFile);
-		} catch (err) {
-			logger.error("Sources", "chitin.key is unreadable: {}", err.message);
-			throw err;
-		} finally {
-			await keyFile.close();
+	/** @returns {Uint8Array|null} whole resource bytes, read now */
+	getBytesSync(resRef, type) {
+		const ref = normalize(resRef);
+		if (!ref) return null;
+		const stream = this.rm.getResourceStream(ref, type, true);
+		if (!stream) {
+			this.logger.debug("Resources", "miss {}:{}", ref, type);
+			return null;
 		}
+		stream.seek(0, GEM_STREAM_START);
+		const bytes = stream.read(stream.size);
+		if (bytes === StreamError) return null;
+		// DataStream::CheckEncrypted runs only in IDSImporter::Open (:15) / 2DAImporter::Open (:21).
+		return type === IE_2DA || type === IE_IDS ? decryptIfEncrypted(bytes) : bytes;
+	}
+
+	/** windows-1252 text ("" when missing). */
+	getTextSync(resRef, type) {
+		const bytes = this.getBytesSync(resRef, type);
+		return bytes ? WINDOWS_1252.decode(bytes) : "";
+	}
+
+	hasSync(resRef, type) {
+		return this.rm.exists(normalize(resRef), type, true);
+	}
+
+	async getBytes(resRef, type) {
+		return this.getBytesSync(resRef, type);
+	}
+
+	async getText(resRef, type) {
+		return this.getTextSync(resRef, type);
+	}
+
+	async has(resRef, type) {
+		return this.hasSync(resRef, type);
+	}
+
+	/** The search path, highest priority first (diagnostics). */
+	get sources() {
+		return this.rm.searchPath;
+	}
+}
+
+/**
+ * @param {import("./contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
+ * @param {import("./contracts.js").GameConfig} config
+ * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
+ * @returns {Promise<{ scheduler: ResourceBytes, key: { resourceCount: number, bifs: object[] } | null, resourceManager: ResourceManager }>}
+ */
+export async function createGameSources(filesystem, config = {}, services = {}) {
+	const logger = services.logger ?? mainLogger;
+	if (typeof filesystem?.openSync !== "function") {
+		throw new Error(
+			"The engine reads game files synchronously (GemRB ResourceManager); this filesystem has no openSync/readSync",
+		);
+	}
+	setPlatformFilesystem(filesystem);
+	if (services.compression?.inflateSync) setZLibCodec(services.compression);
+
+	const settings = new CoreSettings();
+	settings.GamePath = "";
+	settings.GameDataPath = config.dataPath ?? "data";
+	settings.GameOverridePath = config.overridePath ?? "override";
+	settings.GameType = "bg2ee";
+	settings.CD = [config.cdPaths ?? []];
+
+	const log = (level, owner, msg) => {
+		if (level === "ERROR" || level === "FATAL") logger.error(owner, "{}", msg);
+		else if (level === "WARNING") logger.warning(owner, "{}", msg);
+		else logger.debug(owner, "{}", msg);
+	};
+	const rm = new ResourceManager({ log });
+	const keyed = initializeSearchPath(rm, settings, { unhardcoded: UNHARDCODED_BG2EE, log });
+	rm.addSource(
+		"unhardcoded/bg2",
+		"bg2 GemRB Unhardcoded data",
+		() => new StaticDirectoryImporter(UNHARDCODED_BG2),
+	);
+	rm.addSource(
+		"unhardcoded/shared",
+		"shared GemRB Unhardcoded data",
+		() => new StaticDirectoryImporter(UNHARDCODED_SHARED),
+	);
+
+	const keySource = rm.searchPath.find((s) => s.getDescription() === "chitin.key") ?? null;
+	const key = keySource ? keyIndexView(keySource) : null;
+	if (!keyed) {
+		logger.warning(
+			"Sources",
+			"no chitin.key at the game root — running on loose data/override only (area and animation resources may be missing)",
+		);
+	} else {
 		logger.message(
 			"Sources",
 			"chitin.key parsed: {} resources indexed, {} archives",
 			key.resourceCount,
 			key.bifs.length,
 		);
-
-		const candidates = [
-			"", // archives stored relative to the game root
-			dataPath, // GOG-style data/data layout
-			...(config.cdPaths ?? []),
-		];
-		/** @type {import("./key-source.js").BifPathResolver} */
-		const bifResolver = async (keyPathName) => {
-			const posix = keyPathName.replaceAll("\\", "/");
-			const alternatives = [posix, replaceExtension(posix, "cbf")];
-			for (const base of candidates) {
-				for (const alt of alternatives) {
-					const rel = base === "" ? alt : `${base}/${alt}`;
-					if (await filesystem.exists(rel)) return filesystem.open(rel);
-				}
-			}
-			return null;
-		};
-		scheduler.addSource(
-			new KeySource(key, { bifResolver, compression: services.compression, logger }),
-		);
-	} else {
-		logger.warning(
-			"Sources",
-			"no chitin.key at the game root — running on loose data/override only (area and animation resources may be missing)",
-		);
 	}
-
-	// GemRB's own distribution data, lowest priority (Interface.cpp:395-401):
-	// first unhardcoded/<gameType>, then unhardcoded/shared. Classic BG2
-	// (GameType "bg2") also mounts its own dir, whose itemtype.2da supplies
-	// the item→slot matrix (Interface.cpp:2676-2700); vendored subset.
-	scheduler.addSource(new StaticSource("GemRB Unhardcoded data", UNHARDCODED_BG2EE));
-	scheduler.addSource(new StaticSource("bg2 GemRB Unhardcoded data", UNHARDCODED_BG2));
-	scheduler.addSource(new StaticSource("shared GemRB Unhardcoded data", UNHARDCODED_SHARED));
-	logger.debug(
-		"Sources",
-		"mounted source GemRB Unhardcoded data ({} files)",
-		Object.keys(UNHARDCODED_BG2EE).length,
-	);
 	if (logger.getLevel() >= LOG_LEVEL.DEBUG) {
 		logger.debug(
 			"Sources",
-			"resource pipeline ready: {} source(s){}",
-			scheduler.sources.length,
-			key ? "" : " (no KEY)",
+			"search path: {}",
+			rm.searchPath.map((s) => s.getDescription()).join(" > "),
 		);
 	}
-
-	return { scheduler, key };
+	return { scheduler: new ResourceBytes(rm, logger), key, resourceManager: rm };
 }
 
-/** @param {string} p @param {string} ext */
-function replaceExtension(p, ext) {
-	const dot = p.lastIndexOf(".");
-	return dot === -1 ? `${p}.${ext}` : `${p.slice(0, dot)}.${ext}`;
+/**
+ * Read-only index view of the opened chitin.key for tools and the host's area picker:
+ * `resources` (RESREF:TYPE → {resRef,type,locator}), `bifs` ({name, locator, resolvedPath}),
+ * `resourceCount`, `has`, `lookup`. Reads still go through the ResourceManager.
+ * @param {import("../../plugins/KEYImporter/KEYImporter.js").KEYImporter} keySource
+ */
+function keyIndexView(keySource) {
+	const resources = new Map();
+	for (const [mapKey, locator] of keySource.resources) {
+		const [resRef, type] = mapKey.split("\u0000");
+		const t = Number(type);
+		resources.set(`${resRef.toUpperCase()}:${t}`, {
+			resRef: resRef.toUpperCase(),
+			type: t,
+			locator,
+		});
+	}
+	return {
+		resources,
+		bifs: keySource.biffiles.map((b) => ({
+			name: b.name,
+			locator: b.BIFLocator,
+			resolvedPath: b.found ? b.path : null,
+		})),
+		get resourceCount() {
+			return resources.size;
+		},
+		has: (resRef, type) => resources.has(`${String(resRef).toUpperCase()}:${type}`),
+		lookup: (resRef, type) => resources.get(`${String(resRef).toUpperCase()}:${type}`),
+	};
 }

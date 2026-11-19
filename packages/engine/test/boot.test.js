@@ -12,7 +12,6 @@ import {
 	STANCE,
 } from "../../../apps/game/sprites.js";
 import {
-	BOOT_TABLES,
 	bootEngine,
 	createGameDataServices,
 	createResourceCache,
@@ -35,10 +34,10 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: ()
 
 function fakeScheduler(resources) {
 	return {
-		async getText(ref) {
-			return resources[String(ref).toUpperCase()] ?? null;
+		getTextSync(ref) {
+			return resources[String(ref).toUpperCase()] ?? "";
 		},
-		async getBytes(ref) {
+		getBytesSync(ref) {
 			return resources[String(ref).toUpperCase()] ?? null;
 		},
 	};
@@ -46,16 +45,16 @@ function fakeScheduler(resources) {
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
 
-test("TLK cache shares one open file, deduplicates reads, retains text, closes invalid TLKs", async () => {
+test("TLK cache reads on first use, shares one open file, retains text, closes invalid TLKs", async () => {
 	const bytes = buildTlk({ strings: [{ text: "One" }, { text: "Two" }] });
 	let opened = 0;
 	let closed = 0;
 	const cache = createTlkStringCache({
-		async open() {
+		openSync() {
 			opened++;
 			return {
 				...memoryRandomAccess("dialog.tlk", bytes),
-				async close() {
+				close() {
 					closed++;
 				},
 			};
@@ -69,13 +68,14 @@ test("TLK cache shares one open file, deduplicates reads, retains text, closes i
 	assert.equal(opened, 1);
 	assert.equal(closed, 0);
 	assert.equal(cache.getString(0), "One");
+	assert.equal(cache.getString(1), "Two");
 	assert.equal(await cache.prefetchString(0), "One");
 	assert.equal(opened, 1, "cached strings require no extra file handle");
 	const invalid = createTlkStringCache({
-		async open() {
+		openSync() {
 			return {
 				...memoryRandomAccess("dialog.tlk", new Uint8Array(18)),
-				async close() {
+				close() {
 					closed++;
 				},
 			};
@@ -86,12 +86,10 @@ test("TLK cache shares one open file, deduplicates reads, retains text, closes i
 	assert.equal(closed, 2, "invalid TLK files are closed too");
 });
 
-test("resource cache: async prefetch then sync peek (table)", async () => {
+test("resource cache: peek loads on first use (GemRB lazy LoadTable), prefetch is the same load", async () => {
 	const cache = createResourceCache(fakeScheduler({ MASTAREA: TWO_DA }), { logger: quiet });
-	assert.equal(cache.peekTable("mastarea"), null, "not loaded before prefetch");
-	await cache.prefetchTable("mastarea");
 	const t = cache.peekTable("mastarea");
-	assert.ok(t, "peek returns the parsed table after prefetch");
+	assert.ok(t, "peek reads the table synchronously on a miss");
 	assert.equal(t.rowCount, 2);
 	// case-insensitive + idempotent
 	assert.equal(cache.peekTable("MASTAREA"), t);
@@ -105,45 +103,6 @@ test("resource cache: missing table caches null (silent)", async () => {
 	assert.equal(cache.peekTable("nope"), null);
 });
 
-test("script dependency preparation follows cutscenes and terminates cyclic references", async () => {
-	const selector = '0 0 0 0 0 0 0 0 0 0 0 0 ""OB';
-	const scene = (ref) =>
-		new TextEncoder().encode(
-			[
-				"SC",
-				"CR",
-				"CO",
-				"CO",
-				"RS",
-				"RE",
-				"100AC",
-				"120OB",
-				selector,
-				"OB",
-				selector,
-				"OB",
-				selector,
-				`0 0 0 0 0"${ref}" "" AC`,
-				"RE",
-				"RS",
-				"CR",
-				"SC",
-			].join("\r\n"),
-		);
-	const cache = createResourceCache(
-		fakeScheduler({
-			ACTION: "IDS\n120 StartCutScene(S:Cutscene*)",
-			BALDUR: scene("CHILD"),
-			CHILD: scene("BALDUR"),
-		}),
-		{ logger: quiet },
-	);
-	await cache.prefetchIds("ACTION");
-	await cache.prefetchScriptDependencies("BALDUR");
-	assert.ok(cache.peekBcs("BALDUR"));
-	assert.ok(cache.peekBcs("CHILD"), "referenced cutscene is ready for synchronous dispatch");
-});
-
 test("GameData services read synchronously from the cache", async () => {
 	const cache = createResourceCache(fakeScheduler({ CLASSES: TWO_DA }), { logger: quiet });
 	await cache.prefetchTable("classes");
@@ -152,11 +111,6 @@ test("GameData services read synchronously from the cache", async () => {
 	assert.equal(svc.loadTable("classes").getRowCount(), 2, "engine Table wrapper");
 	assert.equal(svc.loadItem("unfetched"), null, "unprefetched resource is null, not a throw");
 	assert.equal(svc.hasFeature(0), false);
-});
-
-test("BOOT_TABLES is a non-empty critical-path list", () => {
-	assert.ok(Array.isArray(BOOT_TABLES) && BOOT_TABLES.length > 0);
-	assert.ok(BOOT_TABLES.includes("mastarea"));
 });
 
 test("importItem maps parsed ITM onto an engine Item (stack 1->0 hack)", () => {

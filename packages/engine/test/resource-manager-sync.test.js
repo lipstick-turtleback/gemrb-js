@@ -95,7 +95,10 @@ test("BIFC V1.0 archives decompress once into the CachePath (FileCache)", () => 
 	fs.addFile("data/Comp.bif", concat(parts));
 	fs.addFile(
 		"chitin.key",
-		buildKey({ bifs: [{ name: "data/Comp.bif" }], resources: [{ ref: "ZTAB", type: T2DA, locator: 0 }] }),
+		buildKey({
+			bifs: [{ name: "data/Comp.bif" }],
+			resources: [{ ref: "ZTAB", type: T2DA, locator: 0 }],
+		}),
 	);
 	setPlatformFilesystem(fs);
 	setZLibCodec({ inflateSync: (b) => new Uint8Array(inflateSync(b)) });
