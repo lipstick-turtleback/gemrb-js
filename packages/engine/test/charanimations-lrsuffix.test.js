@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AnimCode, CharAnimations, Stance } from "../src/core/CharAnimations.js";
+import { Actor } from "../src/index.js";
 
 const lr = (stance, orient) =>
 	CharAnimations.prototype.addLRSuffix.call({}, "CHMB1", stance, 0, orient, {});
@@ -272,10 +273,10 @@ test("LockPalette: locks when MAIN palette present; PST never locks", () => {
 		PartPalettes: [{}, null, null, null, null, null, null, null],
 	});
 	const c = mk(AnimCode.ONE_FILE);
-	CharAnimations.prototype.lockPalette.call(c, []);
+	CharAnimations.prototype.LockPalette.call(c, []);
 	assert.equal(c.lockPalette, true);
 	const pst = mk(90); // >= PST ANIMATION_1
-	CharAnimations.prototype.lockPalette.call(pst, []);
+	CharAnimations.prototype.LockPalette.call(pst, []);
 	assert.equal(pst.lockPalette, false);
 });
 test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () => {
@@ -292,4 +293,15 @@ test("MaybeUpdateMainPalette: stance change swaps differing MAIN palette", () =>
 	CharAnimations.prototype.maybeUpdateMainPalette.call(ctx, anim);
 	assert.equal(ctx.PartPalettes[0], PAL);
 	assert.equal(ctx.PaletteResRef[0], "");
+});
+
+test("LockPalette (method) is not shadowed by the lockPalette bool field; Actor.setLockedPalette is callable", () => {
+	const ca = new CharAnimations({});
+	assert.equal(typeof ca.LockPalette, "function");
+	assert.equal(ca.lockPalette, false);
+	const actor = {
+		getAnims: () => ({ LockPalette: (g) => g.length }),
+		setLockedPalette: Actor.prototype.setLockedPalette,
+	};
+	assert.doesNotThrow(() => actor.setLockedPalette([]));
 });

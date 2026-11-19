@@ -7380,7 +7380,7 @@ export class Actor extends Movable {
 	setLockedPalette(gradients) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
-		anims.lockPalette?.(gradients);
+		anims.LockPalette?.(gradients);
 	}
 
 	/** SetMCFlag (Actor.cpp:4093–4098) — mechanical port, unverified. */

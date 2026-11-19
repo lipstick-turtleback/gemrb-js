@@ -1361,3 +1361,14 @@ First run: 4 distinct crashes (462 spells had no number and went unexercised unt
   `Scriptable.castSpell` additionally aborts cleanly (logged ERROR) instead of dereferencing a missing spell.
 Existing unit mocks had encoded the wrong shapes (list-returning `readResRefTable`, reference-identity `Pos`); updated to the real
 contracts. Result: 1648/1648 spells × 25 ticks, 0 exceptions. Totals: unit 2548/2420/0 (GRB_TEST_DATA=1 2539/0; GRB_TEST_EE=1 9/9).
+
+## 2026-11-19 — Item / dialog / creature soaks; CharAnimations.lockPalette shadowing
+
+New soaks over the whole EE corpus: `soak-items.mjs` (2867 items: give → EquipItem → UseItem, 15 ticks), `soak-dialogs.mjs`
+(2884 dialogs × first/last-option walks), `soak-creatures.mjs` (4735 CREs spawned hostile beside a party, 40 ticks). Items and
+dialogs: 0 exceptions. Creatures found one real bug: `CharAnimations` had a `lockPalette` bool field **and** a `lockPalette()`
+method (C++ `lockPalette` vs `LockPalette`); the instance field shadowed the method, so `Actor.setLockedPalette` →
+`anims.lockPalette?.()` threw "not a function" for every animated actor receiving fx_stoneskin/palette-lock effects. Method
+renamed `LockPalette` (C++ spelling). A scan for other field/method name collisions found only `GameControl.viewport`
+(dead `viewport()` method; callers use the host facade or `getViewport()`), left as is. 4735/4735 creatures now clean.
+Totals: unit 2549/2421/0.

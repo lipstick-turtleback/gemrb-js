@@ -2129,8 +2129,10 @@ export class CharAnimations {
 		}
 	}
 
-	/** LockPalette (CharAnimations.cpp:439–452) — mechanical port, unverified. */
-	lockPalette(gradients) {
+	/** LockPalette (CharAnimations.cpp:439–452) — mechanical port, unverified. Named `LockPalette` (as in C++) because
+	 * the `lockPalette` bool field shares its lowercase spelling: the field shadowed the method, so
+	 * `anims.lockPalette?.(…)` threw "not a function" for every animated actor (fx_stoneskin etc.). */
+	LockPalette(gradients) {
 		if (this.lockPalette) return;
 		// cannot lock colors for PST animations
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
