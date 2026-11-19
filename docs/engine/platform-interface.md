@@ -58,6 +58,11 @@ namespace's `File` objects; every read after that is synchronous. Cache misses r
 synchronously and are copied into OPFS in the background (async `open`), so a second session
 reads from OPFS. (Synchronous XHR bypasses Service Workers in Chromium — verified — so a SW cannot
 serve these reads; the engine stays on the page.)
+One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
+`music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes); `ImportedFilesystem`
+then serves a later session from OPFS alone — no folder, no network (host: "Copy game into browser"
+→ "Play from browser copy"). The browser storage quota is the limit; files that do not fit are
+reported as skipped and left out of the manifest.
 Persistent caching of raw bytes is platform work (outside the engine copy).
 
 ### compression (synchronous zlib)

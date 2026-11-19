@@ -42,7 +42,7 @@ mainLogger.setLevel(
 );
 
 import { createAudioService } from "@grb/platform-web/audio";
-import { CachedFilesystem } from "@grb/platform-web/cache-filesystem";
+import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -414,6 +414,7 @@ async function boot(filesystem, label) {
 		time,
 		getMilliseconds: gameClock,
 	});
+	offerImport(label); // the browser-storage copy offer (CachedFilesystem sources only)
 	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
 	// entries the hit chain emits so the sync getString seam resolves them.
 	await Promise.all(
@@ -2433,6 +2434,54 @@ function withCache(fs, namespace) {
 	return cached;
 }
 
+// One-time import: copy the whole install into OPFS (CachedFilesystem.importAll), so later
+// sessions boot from the browser copy alone (ImportedFilesystem) — no folder, no network.
+const importButton = document.getElementById("import-game");
+const playImportedButton = document.getElementById("play-imported");
+const gb = (n) => `${(n / 1e9).toFixed(2)} GB`;
+/** Offer the import once a game booted through the cache (called from boot()). */
+function offerImport(label) {
+	const cache = window.__grbFileCache;
+	if (!cache?.importAll) return;
+	importButton.hidden = false;
+	importButton.onclick = async () => {
+		importButton.disabled = true;
+		try {
+			const r = await cache.importAll({
+				label,
+				onProgress: (p) =>
+					setStatus(
+						`copying game into browser… ${p.done}/${p.total} files, ${gb(p.bytes)} of ${gb(p.totalBytes)}`,
+					),
+			});
+			setStatus(
+				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “Play from browser copy”`,
+			);
+			importButton.hidden = true;
+		} catch (err) {
+			setStatus(`copy failed: ${err.message}`);
+		} finally {
+			importButton.disabled = false;
+		}
+	};
+}
+async function offerImported() {
+	if (!navigator.storage?.getDirectory) return;
+	const imports = (await ImportedFilesystem.list()).sort((a, b) =>
+		String(b.date).localeCompare(String(a.date)),
+	);
+	const latest = imports[0];
+	if (!latest) return;
+	playImportedButton.hidden = false;
+	playImportedButton.textContent = `Play from browser copy (${latest.label})`;
+	playImportedButton.title = `${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? ""}`;
+	playImportedButton.onclick = () =>
+		boot(
+			new ImportedFilesystem(latest.namespace, { encoded: true }),
+			`${latest.label} (browser copy)`,
+		).catch((err) => setStatus(`boot failed: ${err.message}`));
+}
+
 document.getElementById("pick").addEventListener("click", async () => {
 	if (!("showDirectoryPicker" in window)) {
 		setStatus("File System Access unavailable — use ?game=<url>");
@@ -2448,6 +2497,7 @@ document.getElementById("pick").addEventListener("click", async () => {
 });
 
 const gameUrl = new URLSearchParams(location.search).get("game");
+offerImported().catch(() => {});
 if (gameUrl) {
 	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl).catch((err) =>
 		setStatus(`boot failed: ${err.message}`),

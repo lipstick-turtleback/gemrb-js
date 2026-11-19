@@ -15,7 +15,12 @@
 import { BlobRandomAccessFile } from "./blob-sync.js";
 
 const CHUNK = 8 * 1024 * 1024;
-const DEFAULT_MAX_FILE = 512 * 1024 * 1024;
+// The storage quota (checked per file) is the real limit; EE's Patch24.bif alone is 576 MB.
+const DEFAULT_MAX_FILE = 2 * 1024 * 1024 * 1024;
+/** Manifest of an imported install (paths, types, sizes) inside its namespace directory. */
+export const IMPORT_MANIFEST = "__tree.json";
+/** Top-level folders an import skips by default: movies and music are not played yet. */
+export const DEFAULT_IMPORT_EXCLUDE = /^(movies|music)(\/|$)/i;
 
 /**
  * @typedef {Object} CacheOptions
@@ -91,7 +96,7 @@ export class CachedFilesystem {
 		const dir = await this.#dir();
 		if (!dir) return;
 		for await (const [name, handle] of dir.entries()) {
-			if (handle.kind !== "file" || name.endsWith(".part")) continue;
+			if (handle.kind !== "file" || name.endsWith(".part") || name === IMPORT_MANIFEST) continue;
 			try {
 				this.syncIndex.set(name, await handle.getFile());
 			} catch {
@@ -121,6 +126,65 @@ export class CachedFilesystem {
 			this.stats.skipped++;
 		}
 		return file;
+	}
+
+	/**
+	 * Copy the whole source install into OPFS once, so later sessions boot from the browser copy
+	 * alone (ImportedFilesystem). Walks the source through its synchronous listing (prepareSync
+	 * first), copies each not-yet-cached file through the source's async `open` (one at a time,
+	 * 8 MiB chunks), then writes the IMPORT_MANIFEST tree of what is now available offline.
+	 * @param {{ exclude?: RegExp, label?: string, onProgress?: (p: {done: number, total: number, bytes: number, totalBytes: number, path: string}) => void }} [opts]
+	 * @returns {Promise<{ files: number, bytes: number, skipped: string[] }>}
+	 */
+	async importAll({ exclude = DEFAULT_IMPORT_EXCLUDE, label = "", onProgress } = {}) {
+		if (!this.syncIndex) await this.prepareSync();
+		const dir = await this.#dir();
+		if (!dir) throw new Error("Browser storage (OPFS) is unavailable");
+		/** @type {{path: string, dir: boolean, size: number}[]} */
+		const entries = [];
+		const walk = (rel) => {
+			for (const name of this.inner.listSync(rel)) {
+				const path = rel ? `${rel}/${name}` : name;
+				if (exclude?.test(path)) continue;
+				if (this.inner.isDirectorySync(path)) {
+					entries.push({ path, dir: true, size: 0 });
+					walk(path);
+				} else {
+					entries.push({ path, dir: false, size: this.inner.openSync(path).size });
+				}
+			}
+		};
+		walk("");
+		const files = entries.filter((e) => !e.dir);
+		const totalBytes = files.reduce((n, f) => n + f.size, 0);
+		const skipped = [];
+		let done = 0;
+		let bytes = 0;
+		for (const f of files) {
+			const key = cacheKey(f.path);
+			if (!this.syncIndex.has(key) && f.size <= this.maxFileBytes) {
+				await this.inflight.get(key);
+				if (!this.syncIndex.has(key)) {
+					try {
+						await this.#store(key, await this.inner.open(f.path));
+						await this.#indexStored(key);
+					} catch {
+						// unreadable source file: reported as skipped below
+					}
+				}
+			}
+			if (!this.syncIndex.has(key)) skipped.push(f.path);
+			done++;
+			bytes += f.size;
+			onProgress?.({ done, total: files.length, bytes, totalBytes, path: f.path });
+		}
+		const available = entries.filter((e) => e.dir || !skipped.includes(e.path));
+		const manifest = { label, date: new Date().toISOString(), entries: available };
+		const handle = await dir.getFileHandle(IMPORT_MANIFEST, { create: true });
+		const w = await handle.createWritable();
+		await w.write(new TextEncoder().encode(JSON.stringify(manifest)));
+		await w.close();
+		return { files: files.length - skipped.length, bytes: totalBytes, skipped };
 	}
 
 	async #indexStored(key) {
@@ -253,4 +317,137 @@ function blobFile(blob, name) {
 		},
 		async close() {},
 	};
+}
+
+/**
+ * A GameFilesystem served entirely from a previous `CachedFilesystem.importAll()` — no picked
+ * folder, no network. The manifest supplies the case-insensitive tree (exists/isDirectory/list);
+ * file bytes come from the OPFS copies through synchronous blob slices.
+ * @implements {import("@grb/engine").GameFilesystem}
+ */
+export class ImportedFilesystem {
+	/**
+	 * @param {string} namespace the namespace the import was made under (e.g. "folder:BG2EE"), or
+	 *   with `encoded: true` the storage directory name `ImportedFilesystem.list()` reports
+	 * @param {{ root?: () => Promise<FileSystemDirectoryHandle>, encoded?: boolean }} [options]
+	 */
+	constructor(namespace, options = {}) {
+		this.namespace = options.encoded ? namespace : cacheKey(namespace);
+		this.rootProvider = options.root ?? (() => navigator.storage.getDirectory());
+		this.tree = null;
+		/** @type {Map<string, File>} */
+		this.files = new Map();
+	}
+
+	/** Every completed import in browser storage: [{ namespace, label, date, files, bytes }]. */
+	static async list(root = () => navigator.storage.getDirectory()) {
+		const out = [];
+		try {
+			const top = await (await root()).getDirectoryHandle("grb-cache", { create: true });
+			for await (const [ns, handle] of top.entries()) {
+				if (handle.kind !== "directory") continue;
+				const m = await readManifest(handle);
+				if (!m) continue;
+				const files = m.entries.filter((e) => !e.dir);
+				out.push({
+					namespace: ns,
+					label: m.label || ns,
+					date: m.date,
+					files: files.length,
+					bytes: files.reduce((n, f) => n + f.size, 0),
+				});
+			}
+		} catch {
+			// storage unavailable
+		}
+		return out;
+	}
+
+	async prepareSync() {
+		if (this.tree) return;
+		const top = await (await this.rootProvider()).getDirectoryHandle("grb-cache", { create: true });
+		const dir = await top.getDirectoryHandle(this.namespace);
+		const m = await readManifest(dir);
+		if (!m) throw new Error(`No imported game in browser storage (${this.namespace})`);
+		const root = { name: "", dir: true, children: new Map() };
+		for (const e of m.entries) {
+			let node = root;
+			const parts = e.path.split("/");
+			parts.forEach((part, i) => {
+				const last = i === parts.length - 1;
+				let child = node.children.get(part.toLowerCase());
+				if (!child) {
+					child = { name: part, dir: !last || e.dir, children: new Map(), size: e.size };
+					node.children.set(part.toLowerCase(), child);
+				}
+				node = child;
+			});
+		}
+		for await (const [name, handle] of dir.entries()) {
+			if (handle.kind === "file" && !name.endsWith(".part") && name !== IMPORT_MANIFEST)
+				this.files.set(name, await handle.getFile());
+		}
+		this.tree = root;
+	}
+
+	#stat(relPosix) {
+		if (!this.tree) throw new Error("ImportedFilesystem: call prepareSync() first");
+		let node = this.tree;
+		const out = [];
+		for (const part of relPosix.split("/").filter(Boolean)) {
+			node = node.dir ? node.children.get(part.toLowerCase()) : undefined;
+			if (!node) return null;
+			out.push(node.name);
+		}
+		return { node, path: out.join("/") };
+	}
+
+	openSync(relPosix) {
+		const st = this.#stat(relPosix);
+		const file = st && !st.node.dir ? this.files.get(cacheKey(st.path)) : null;
+		if (!file) {
+			const err = new Error(`No such file: ${relPosix}`);
+			err.code = "ENOENT";
+			throw err;
+		}
+		return new BlobRandomAccessFile(file, st.path);
+	}
+
+	existsSync(relPosix) {
+		return this.#stat(relPosix) !== null;
+	}
+
+	isDirectorySync(relPosix) {
+		return Boolean(this.#stat(relPosix)?.node.dir);
+	}
+
+	listSync(relDir) {
+		const st = this.#stat(relDir);
+		return st?.node.dir ? [...st.node.children.values()].map((c) => c.name) : [];
+	}
+
+	async open(relPosix) {
+		await this.prepareSync();
+		return this.openSync(relPosix);
+	}
+
+	async exists(relPosix) {
+		await this.prepareSync();
+		return this.existsSync(relPosix);
+	}
+
+	async list(relDir) {
+		await this.prepareSync();
+		return this.listSync(relDir);
+	}
+}
+
+async function readManifest(dir) {
+	try {
+		const file = await (await dir.getFileHandle(IMPORT_MANIFEST)).getFile();
+		const m = JSON.parse(new TextDecoder().decode(await file.arrayBuffer()));
+		return Array.isArray(m?.entries) ? m : null;
+	} catch {
+		return null;
+	}
 }

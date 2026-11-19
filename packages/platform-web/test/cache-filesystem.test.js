@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CachedFilesystem, cacheKey } from "../src/cache-filesystem.js";
+import { CachedFilesystem, cacheKey, ImportedFilesystem } from "../src/cache-filesystem.js";
 import { installBlobXhr, mockBlob } from "./helpers-blob-xhr.js";
 
 /** Minimal in-memory OPFS: directories, files, writable streams, move, removeEntry. */
@@ -208,6 +208,66 @@ test("sync reads: OPFS hits come from the prepareSync index; misses read the sou
 		await next.prepareSync();
 		assert.deepEqual([...next.openSync("data/a.bif").readSync(3, 1)], [13]);
 		assert.equal(syncOpens, 1);
+	} finally {
+		restore();
+	}
+});
+
+test("importAll copies the whole install once; ImportedFilesystem then boots from OPFS alone", async () => {
+	const restore = installBlobXhr();
+	try {
+		const tree = {
+			"Chitin.key": new Uint8Array([1, 2]),
+			"data/Areas.bif": new Uint8Array([3, 4, 5]),
+			"override/Helm.bam": new Uint8Array([6]),
+			"movies/intro.mve": new Uint8Array([7, 7, 7]),
+		};
+		const lower = Object.fromEntries(Object.entries(tree).map(([k, v]) => [k.toLowerCase(), v]));
+		const inner = innerFs(lower);
+		const children = (rel) => {
+			const pre = rel ? `${rel}/` : "";
+			const names = new Set();
+			for (const k of Object.keys(tree))
+				if (k.startsWith(pre)) names.add(k.slice(pre.length).split("/")[0]);
+			return [...names];
+		};
+		inner.listSync = children;
+		inner.isDirectorySync = (rel) => !(rel in tree) && children(rel).length > 0;
+		inner.openSync = (rel) => ({
+			name: rel,
+			size: tree[rel].length,
+			readSync: (o, l) => tree[rel].slice(o, o + l),
+		});
+		const root = fakeDir();
+		const fs = new CachedFilesystem(inner, { namespace: "folder:BG2", root: async () => root });
+		const progress = [];
+		const result = await fs.importAll({ label: "BG2", onProgress: (p) => progress.push(p.done) });
+		assert.equal(result.files, 3, "movies/ is excluded by default");
+		assert.deepEqual(result.skipped, []);
+		assert.deepEqual(progress, [1, 2, 3]);
+
+		const listed = await ImportedFilesystem.list(async () => root);
+		assert.equal(listed.length, 1);
+		assert.equal(listed[0].label, "BG2");
+		assert.equal(listed[0].files, 3);
+		const fromList = new ImportedFilesystem(listed[0].namespace, {
+			encoded: true,
+			root: async () => root,
+		});
+		await fromList.prepareSync();
+		assert.equal(fromList.existsSync("chitin.key"), true, "list() namespaces reopen as-is");
+
+		const offline = new ImportedFilesystem("folder:BG2", { root: async () => root });
+		await offline.prepareSync();
+		assert.equal(offline.existsSync("CHITIN.KEY"), true);
+		assert.equal(offline.isDirectorySync("DATA"), true);
+		assert.deepEqual(offline.listSync("data"), ["Areas.bif"]);
+		assert.equal(offline.existsSync("movies/intro.mve"), false);
+		assert.deepEqual([...offline.openSync("data/areas.bif").readSync(1, 2)], [4, 5]);
+		assert.throws(
+			() => offline.openSync("data/nope.bif"),
+			(e) => e.code === "ENOENT",
+		);
 	} finally {
 		restore();
 	}

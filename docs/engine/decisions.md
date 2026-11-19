@@ -1478,3 +1478,17 @@ source's async `open`. `createGameSources` awaits an optional `filesystem.prepar
 installing the filesystem. Verified on EE via the /game mount: session 1 cached 22 files (518 MB);
 session 2 booted AR0602 with 603 OPFS hits / 58 misses (all Patch24.bif, 576 MB > the 512 MB per-file
 cap). The picker dialog itself cannot be automated; its sync path is pinned by platform-web unit tests.
+
+## 2026-11-19 — one-time "copy game into browser" import (platform only)
+
+Owner request: read the game folder once, then play from browser storage. `CachedFilesystem.importAll()`
+walks the source through its synchronous listing, copies every not-yet-cached file into OPFS (one at a time,
+8 MiB chunks, through the source's async `open`) and writes an `__tree.json` manifest of what is available
+offline; `ImportedFilesystem` (OPFS-only GameFilesystem) boots from that manifest + the stored files.
+Default exclude `movies/` and `music/` (subsystems skipped for now); per-file cap raised to 2 GiB (EE's
+Patch24.bif is 576 MB) — the storage quota stays the real limit and files that do not fit are reported as
+skipped and omitted from the manifest. Host: "Copy game into browser" after a cached boot, "Play from browser
+copy" on the start screen. Sprites need no separate cache: the engine's normal KEY → BIF slice path reads the
+stored BIFs. Verified on EE in the in-app browser (2.6 GB quota): 575 files / 2.33 GB stored (1082 skipped,
+quota), then a fresh session with no source booted AR0602 with all 36 sprites and zero `/game/` requests.
+Pinned by `packages/platform-web/test/cache-filesystem.test.js` (import → offline boot).
