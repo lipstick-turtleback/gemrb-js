@@ -22,8 +22,10 @@
 import {
 	AreaAnimationFlags,
 	AV_TYPE,
+	AvatarStruct,
 	areaAnimStartFrame,
 	avatarTablesFromUnhardcoded,
+	CharAnimations,
 	decodeBmp,
 	findAvatarRow,
 	palettesFromImageRows,
@@ -64,6 +66,25 @@ export async function avatarRows(scheduler) {
 	return rows;
 }
 
+/** CharAnimations::GetAnimResRef for the READY stance, orientation 0 — the engine's naming law for any type. */
+function engineBodyResRef(row, base) {
+	try {
+		const st = new AvatarStruct();
+		st.AnimID = row.animId;
+		st.Prefixes = [...row.prefixes];
+		st.AnimationType = row.animType;
+		st.Size = row.size;
+		st.PaletteType = row.paletteType;
+		const anims = new CharAnimations({});
+		anims.AvatarTable = [st];
+		anims.AvatarsRowNum = 0;
+		const dest = anims.getAnimResRef(STANCE.READY, 0, base, 0, 0, {}).dest;
+		return dest ? dest.toUpperCase().slice(0, 8) : null;
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Resolve an actor's avatar row + primary body BAM resref. Returns null to
  * keep the fallback dot rendering. The row travels with the result so the
@@ -79,10 +100,25 @@ export async function resolveActorBody(scheduler, actor) {
 		const row = findAvatarRow(rows, actor.animId);
 		const base = row?.prefixes[0];
 		if (base) {
-			// Body (part 0) bare-torso file, prefix + "G1" per the suffix laws
-			// (e.g. AddLRSuffix appends "g1" for WALK, CharAnimations.cpp:2379).
-			// Birds use the full prefix (CharAnimations.cpp:1265–1268).
-			const resRef = row.animType === AV_TYPE.BIRD ? base.toUpperCase() : `${base}G1`.slice(0, 8);
+			// Body (part 0) bare-torso file. Types with a ported stance law (stanceAnimRef) keep the
+			// WALK-file name (prefix + "G1", AddLRSuffix etc.; civilians FOUR_FILES_3 use [NAME]HG1;
+			// birds use the full prefix, CharAnimations.cpp:1265–1268). Every other animation type is
+			// named by the engine's own CharAnimations::GetAnimResRef (READY stance, orientation 0) —
+			// ONE_FILE animations are the bare prefix (e.g. SNOMC), not PREFIX+"G1".
+			const STANCE_LAW_TYPES = new Set([
+				AV_TYPE.CODE_MIRROR,
+				AV_TYPE.LR,
+				AV_TYPE.VHR2,
+				AV_TYPE.LR3,
+				AV_TYPE.TWENTYTWO,
+				AV_TYPE.BIRD,
+				AV_TYPE.FOUR_FILES_3,
+			]);
+			let resRef;
+			if (row.animType === AV_TYPE.BIRD) resRef = base.toUpperCase();
+			else if (row.animType === AV_TYPE.FOUR_FILES_3) resRef = `${base}HG1`.slice(0, 8);
+			else if (STANCE_LAW_TYPES.has(row.animType)) resRef = `${base}G1`.slice(0, 8);
+			else resRef = engineBodyResRef(row, base) ?? `${base}G1`.slice(0, 8);
 			return { resRef, source: "avatars", row };
 		}
 	}

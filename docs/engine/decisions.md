@@ -1390,3 +1390,15 @@ The "missing BAM file NSIMG1 …" lines are NPC animation BAMs absent from that 
 `soak-area.mjs` gained `MOVE=1` (random connected targets, direct WalkTo, 3 legs) — findings: pathing/walking has no exceptions; the
 "stuck" signals were all environment: an earlier area's script leaves the game paused (harness now unpauses per area).
 Totals: unit 2550/2422/0.
+
+## 2026-11-19 — AR0700 host "missing BAM" warnings were a naming bug (GemRB CharAnimations law)
+
+User log: `missing resource: BAM file NSIMG1 / NBOYG1 / NNOWG1 (civilians), SNOMCG1 / SNOWCG1 (nobles)`. Verified against the key: the
+files exist as `NBOYHG1`/`NBOYLG1`(+`E`) and `SNOMC`. The host (`apps/game/sprites.js resolveActorBody`) named every body
+`PREFIX+"G1"`; GemRB names by animation type (CharAnimations::GetAnimResRef → AddSuffix family, CharAnimations.cpp:931,1085–1130,
+1280–1330): `IE_ANI_ONE_FILE` is the bare prefix (`NewResRef = ResRefBase`, no suffix); `IE_ANI_FOUR_FILES_3` (civilians) is
+`[NAME][H|L]G1[/E]` (AddHLSuffix). Fixes: (1) `Avatars.AV_TYPE.FOUR_FILES_3` + `stanceAnimRef` ported for it (H/L by orientation parity, WALK
+first in H, 'E' files for the mirrored half); (2) `resolveActorBody` uses the stance-law name for ported types and the engine's own
+`CharAnimations.getAnimResRef` (READY, orientation 0) for every other type. Checked against both installs: all 341 avatar rows now
+resolve to existing BAMs except genuinely absent ones (IWD types, a few EE-only). Pinned by `apps/game/body-resref.test.js` +
+`avatars.test.js`. Totals: unit 2554/2425/0.

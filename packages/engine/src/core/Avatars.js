@@ -67,6 +67,7 @@ export const AV_TYPE = Object.freeze({
 	LR3: 5, // IE_ANI_SIX_FILES_2, e.g. MOGR
 	TWENTYTWO: 6, // IE_ANI_TWENTYTWO "5+3", e.g. MDGU1/MSKL1 (AddMHRSuffix :2015)
 	BIRD: 7,
+	FOUR_FILES_3: 18, // IE_ANI_FOUR_FILES_3 civilians (NBOY/NSIM/NFAM…): [NAME][H|L]G1[/E] (AddHLSuffix :735)
 });
 
 /** `SixteenToNine` (core/Orientation.h:55). */
@@ -376,6 +377,50 @@ export function stanceAnimRef(row, stance, facing) {
 			if (!m) return null; // weapon/ranged-dependent suffixes: deferred
 			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
 			return { resRef, cycle: (orient >> 1) + m.c };
+		}
+		case AV_TYPE.FOUR_FILES_3: {
+			// AddHLSuffix (CharAnimations.cpp:~1960): even orientations live in the 'h' file, odd in 'l';
+			// WALK (8 orientations) is first in 'h' so every other stance is offset by those cycles.
+			let offset = ((orient % 2) ^ 1) * 8;
+			const h = orient >> 1;
+			let c = 0;
+			switch (stance) {
+				case 10 /* WALK */:
+					c = h;
+					offset = 1;
+					break;
+				case 6 /* HEAD_TURN */:
+					c = offset + h;
+					break;
+				case 1 /* AWAKE */:
+				case 7 /* READY */:
+				case 2 /* CAST */:
+				case 3 /* CONJURE */:
+				case 15 /* HIDE */:
+				case 8 /* SHOOT */:
+				case 0 /* ATTACK */:
+				case 11 /* ATTACK_SLASH */:
+				case 12 /* ATTACK_BACKSLASH */:
+				case 13 /* ATTACK_JAB */:
+					c = 8 + offset + h;
+					break;
+				case 4 /* DAMAGE */:
+					c = 16 + offset + h;
+					break;
+				case 5 /* DIE */:
+				case 17 /* GET_UP */:
+				case 14 /* EMERGE */:
+					c = 24 + offset + h;
+					break;
+				case 16 /* SLEEP */:
+				case 9 /* TWITCH */:
+					c = 32 + offset + h;
+					break;
+				default:
+					break;
+			}
+			const resRef = `${base}${offset ? "HG1" : "LG1"}${orient > 9 ? "E" : ""}`.toUpperCase();
+			return { resRef, cycle: c };
 		}
 		default:
 			return null;

@@ -180,7 +180,7 @@ test("unported types/stances return null so the host falls back", () => {
 		stanceOverride: Uint8Array.from({ length: 19 }, (_, j) => j),
 	});
 	// FOUR_FILES_3 (IE_ANI_FOUR_FILES_3 = 18, civilians) not ported
-	assert.equal(stanceAnimRef(mk(18), IE_ANI.WALK, 0), null);
+	assert.equal(stanceAnimRef(mk(12), IE_ANI.WALK, 0), null);
 	assert.equal(stanceAnimRef(mk(AV_TYPE.ONE_FILE), IE_ANI.WALK, 0), null);
 	// weapon-dependent stances in ported types → null (deferred equipment parse)
 	assert.equal(stanceAnimRef(mk(AV_TYPE.CODE_MIRROR), IE_ANI.ATTACK, 0), null);
@@ -243,4 +243,16 @@ test("vendored bg2ee text is byte-identical to upstream shape", () => {
 		assert.equal(typeof v, isText ? "string" : "object", name);
 		if (!isText) assert.ok(typeof v.b64 === "string" && v.b64.length > 0, name);
 	}
+});
+
+test("FOUR_FILES_3 civilians (NBOY/NSIM/NFAM) resolve to [NAME][H|L]G1[E], never a plain NAMEG1 (AddHLSuffix)", () => {
+	const row = { animId: 0xb300, prefixes: ["NBOY", "NBOY", "NBOY", "NBOY"], animType: 18 };
+	// even orientation → 'H' file, odd → 'L'; WALK is first in 'H' with 8 cycles
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.WALK, 0), { resRef: "NBOYHG1", cycle: 0 });
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.WALK, 4), { resRef: "NBOYHG1", cycle: 2 });
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.READY, 0), { resRef: "NBOYHG1", cycle: 16 });
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.READY, 1), { resRef: "NBOYLG1", cycle: 8 });
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.DIE, 3), { resRef: "NBOYLG1", cycle: 25 });
+	// the mirrored half-circle lives in the 'E' files
+	assert.equal(stanceAnimRef(row, IE_ANI.READY, 12).resRef, "NBOYHG1E");
 });
