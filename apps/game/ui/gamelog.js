@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 const KEY = "grb.gamelog";
-const MIN_W = 240;
+const MIN_W = 380; // fits the title + filter chips + close on one line
 const MIN_H = 90;
 const MAX_LINES = 300;
 

@@ -6,7 +6,7 @@
 
 import { decodeBmp, IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 const ABILITIES = [
 	["Strength", IE.IE_STR],
@@ -181,35 +181,91 @@ function Slot({
 	);
 }
 
-/** Draggable, focus-raising window frame with a gothic title bar. */
+/** Per-browser UI memory (window positions, dock widths): best-effort localStorage. */
+const store = {
+	get(key, fallback) {
+		try {
+			return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+		} catch {
+			return fallback;
+		}
+	},
+	set(key, value) {
+		try {
+			localStorage.setItem(key, JSON.stringify(value));
+		} catch {
+			/* storage unavailable */
+		}
+	},
+};
+
+/** Keep a window's top-left inside its container (title bar always reachable). */
+const clampPos = (el, pos) => {
+	const p = el?.offsetParent?.getBoundingClientRect();
+	if (!p) return pos;
+	const w = el.offsetWidth;
+	return {
+		x: Math.round(Math.max(0, Math.min(pos.x, p.width - Math.min(w, p.width)))),
+		y: Math.round(Math.max(0, Math.min(pos.y, p.height - 48))),
+	};
+};
+
+/**
+ * Window shell for every panel: title bar (drag to move, double-click to recentre), close
+ * button, scrolling body. Position is remembered per window id and kept on screen.
+ */
 function Win({ id, title, onClose, z, onFocus, children, width, initial }) {
-	const [pos, setPos] = useState(initial);
+	const key = `grb.ui.win.${id}`;
+	const [pos, setPos] = useState(() => store.get(key, initial));
+	const root = useRef(null);
 	const drag = useRef(null);
+	useLayoutEffect(() => {
+		const c = clampPos(root.current, pos);
+		if (c.x !== pos.x || c.y !== pos.y) setPos(c);
+	}, []);
 	return (
 		<section
+			ref={root}
 			class="win"
+			role="dialog"
+			aria-label={title}
 			style={{ left: pos.x, top: pos.y, width, zIndex: z }}
 			onPointerDown={() => onFocus(id)}
 		>
 			<header
+				class="win-bar"
+				role="toolbar"
+				aria-label={`${title} window`}
+				title="Drag to move · double-click to recentre"
 				onPointerDown={(e) => {
+					if (e.target.closest("button")) return;
 					drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
 					e.currentTarget.setPointerCapture(e.pointerId);
 				}}
 				onPointerMove={(e) => {
-					if (drag.current)
-						setPos({ x: e.clientX - drag.current.dx, y: Math.max(0, e.clientY - drag.current.dy) });
+					const d = drag.current;
+					if (d) setPos(clampPos(root.current, { x: e.clientX - d.dx, y: e.clientY - d.dy }));
 				}}
 				onPointerUp={() => {
+					if (drag.current) store.set(key, pos);
 					drag.current = null;
 				}}
+				onDblClick={() => {
+					store.set(key, null);
+					setPos(clampPos(root.current, initial));
+				}}
 			>
-				<span>{title}</span>
-				<button type="button" class="x" aria-label={`Close ${title}`} onClick={() => onClose(id)}>
+				<h2>{title}</h2>
+				<button
+					type="button"
+					class="win-x"
+					aria-label={`Close ${title}`}
+					onClick={() => onClose(id)}
+				>
 					×
 				</button>
 			</header>
-			<div class="body">{children}</div>
+			<div class="win-body">{children}</div>
 		</section>
 	);
 }
@@ -233,17 +289,23 @@ function Portrait({ assets, pc, large }) {
 	);
 }
 
-function PartyPicker({ pcs, current, onPick }) {
+/** Which party member a window shows: portrait chips, one per PC. */
+function PartyPicker({ assets, pcs, current, onPick }) {
+	if (pcs.length < 2) return null;
 	return (
-		<div class="partypick">
-			{pcs.map((pc, i) => (
+		<div class="who" role="tablist" aria-label="Party member">
+			{pcs.map((pc) => (
 				<button
 					type="button"
+					role="tab"
 					key={pc.getGlobalID()}
 					class={pc === current ? "on" : ""}
+					aria-selected={pc === current}
+					title={charName(pc)}
 					onClick={() => onPick(pc)}
 				>
-					{pc.getName?.(-1) || pc.getScriptName?.() || `PC ${i + 1}`}
+					<Portrait assets={assets} pc={pc} />
+					<span>{charName(pc)}</span>
 				</button>
 			))}
 		</div>
@@ -289,7 +351,7 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 		if (sel && sel.index !== i) return void move(sel.index, i);
 		setSel(slot ? { index: i, slot, info } : null);
 	};
-	const mk = (i, label, big) =>
+	const mk = (i, label, big, area) =>
 		i == null || i < 0 ? null : (
 			<Slot
 				key={i}
@@ -298,6 +360,7 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 				slot={at(i)}
 				label={label}
 				big={big}
+				className={area ? `ga-${area}` : ""}
 				selected={sel?.index === i}
 				onSelect={onSlot(i)}
 				onHover={setHover}
@@ -321,86 +384,69 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 	const acTip = cd.AC
 		? `Natural ${cd.AC.Natural}, armor ${cd.AC.Armor}, shield ${cd.AC.Shield}, deflection ${cd.AC.Deflection}, dexterity ${cd.AC.Dexterity}, other ${cd.AC.Generic}`
 		: "";
+	const stat = (value, label, tip) => (
+		<div class="tile" title={tip}>
+			<b>{value}</b>
+			<span>{label}</span>
+		</div>
+	);
 	return (
 		<div class="inv">
-			<div class="inv-head">
-				<span>{charName(pc)}</span>
-				<span>{className(eng, pc)}</span>
-			</div>
-			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
-			<div class="inv-grid">
-				<div class="col">
+			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
+			<div class="inv-top">
+				<section class="doll" aria-label="Equipment">
+					{mk(L.helm, "Head", false, "helm")}
+					{mk(L.amulet, "Neck", false, "amulet")}
+					{mk(L.cloak, "Cloak", false, "cloak")}
+					{mk(L.armor, "Armor", true, "armor")}
+					<div class="ga-fig figure" aria-hidden="true">
+						<Portrait assets={assets} pc={pc} large />
+					</div>
+					{mk(L.shield, "Shield", true, "shield")}
+					{mk(L.gloves, "Hands", false, "gloves")}
+					{mk(L.rings[0], "Ring", false, "ring1")}
+					{mk(L.rings[1], "Ring", false, "ring2")}
+					{mk(L.belt, "Belt", false, "belt")}
+					{mk(L.boots, "Boots", false, "boots")}
+				</section>
+				<section class="inv-side">
+					<div class="tiles">
+						{stat(pc.getStat(IE.IE_ARMORCLASS), "AC", acTip)}
+						{stat(`${hp}/${mhp}`, "HP")}
+						{stat(pc.getStat(IE.IE_TOHIT), "THAC0")}
+						{stat(
+							dmg ? `${dmg.min}–${dmg.max}` : "—",
+							"Damage",
+							"Main-hand weapon, including strength and proficiency",
+						)}
+						{stat(pc.getStat(IE.IE_NUMBEROFATTACKS) / 2, "Attacks")}
+					</div>
+					<h4>Weapons</h4>
+					<div class="row">{L.weapons.map((i) => mk(i, "Wpn"))}</div>
 					<h4>Quiver</h4>
 					<div class="row">{L.quiver.map((i) => mk(i, "Ammo"))}</div>
-					<h4>Quick weapons</h4>
-					<div class="row">{L.weapons.map((i) => mk(i, "Wpn"))}</div>
 					<h4>Quick items</h4>
 					<div class="row">{L.quick.map((i) => mk(i, "Item"))}</div>
-				</div>
-				<div class="doll">
-					<div class="row">
-						{mk(L.helm, "Head")}
-						{mk(L.amulet, "Neck")}
-						{mk(L.cloak, "Cloak")}
-					</div>
-					<div class="row">
-						{mk(L.armor, "Armor", true)}
-						<div class="figure" aria-hidden="true">
-							<span>{charName(pc)}</span>
-						</div>
-						{mk(L.shield, "Shield", true)}
-					</div>
-					<div class="row">
-						{mk(L.gloves, "Hands")}
-						{L.rings.map((i) => mk(i, "Ring"))}
-					</div>
-					<div class="row">
-						{mk(L.belt, "Belt")}
-						{mk(L.boots, "Boots")}
-					</div>
-				</div>
-				<div class="col stats">
-					<div class="stat" title={acTip}>
-						<b>{pc.getStat(IE.IE_ARMORCLASS)}</b>
-						<i>Armor class</i>
-					</div>
-					<div class="stat">
-						<b>
-							{hp}/{mhp}
-						</b>
-						<i>Hit points</i>
-					</div>
-					<div class="stat">
-						<b>{pc.getStat(IE.IE_TOHIT)}</b>
-						<i>THAC0</i>
-					</div>
-					<div class="stat" title="Main-hand weapon, including strength and proficiency">
-						<b>{dmg ? `${dmg.min}–${dmg.max}` : "—"}</b>
-						<i>Damage</i>
-					</div>
-					<div class="stat">
-						<b>{pc.getStat(IE.IE_NUMBEROFATTACKS) / 2}</b>
-						<i>Attacks / round</i>
-					</div>
-				</div>
+				</section>
 			</div>
-			<div class="bar">
-				<span class="gold">⛁ {eng.game.partyGold}</span>
+			<h4>Backpack</h4>
+			<div class="pack">{L.backpack.map((i) => mk(i))}</div>
+			<footer class="win-foot">
+				<span class="gold" title="Party gold">
+					⛁ {eng.game.partyGold}
+				</span>
+				<span class="weight" title="Carried weight">
+					{inv.Weight ?? 0} lb
+				</span>
 				<span class={`hint ${msg ? "err" : ""}`}>
 					{msg ||
 						hover ||
 						(sel
-							? `${sel.info?.name ?? ""} — click a slot to move it`
-							: "Click an item, then a slot; or drag & drop")}
+							? `${sel.info?.name ?? ""} — pick a slot`
+							: "Click an item, then a slot · or drag")}
 				</span>
-				<span class="weight">{inv.Weight ?? 0} lbs</span>
-			</div>
-			<h4>Backpack</h4>
-			<div class="pack">{L.backpack.map((i) => mk(i))}</div>
-			<div class="acts">
 				{selStack > 1 && (
-					<label class="qty" title="How many to move when you click a destination slot">
-						Move
+					<span class="qty" title="How many to move when you click a destination slot">
 						<button type="button" onClick={() => setQty(Math.max(1, (qty || selStack) - 1))}>
 							−
 						</button>
@@ -411,15 +457,15 @@ function InventoryWin({ eng, assets, pc, pcs, setPc }) {
 						<button type="button" onClick={() => setQty(0)}>
 							All
 						</button>
-					</label>
+					</span>
 				)}
-				<button type="button" disabled={!sel} onClick={use}>
+				<button type="button" class="btn" disabled={!sel} onClick={use}>
 					Use
 				</button>
-				<button type="button" disabled={!sel || !area} onClick={drop}>
+				<button type="button" class="btn" disabled={!sel || !area} onClick={drop}>
 					Drop
 				</button>
-			</div>
+			</footer>
 		</div>
 	);
 }
@@ -444,7 +490,7 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 	];
 	return (
 		<div class="rec">
-			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
+			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
 			<div class="rec-grid">
 				<aside class="rec-id">
 					<Portrait assets={assets} pc={pc} large />
@@ -456,7 +502,7 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 						return (
 							<button
 								type="button"
-								class="lvlup"
+								class="btn primary"
 								disabled={!lu.can}
 								title={
 									lu.can
@@ -479,14 +525,25 @@ function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 						);
 					})()}
 					{note && <span class="msg">{note}</span>}
-					{eng
-						.classProgress(pc)
-						.map((c) =>
-							row(
-								`${c.name[0]}${c.name.slice(1).toLowerCase()} — level ${c.level}`,
-								c.next ? `${c.xp} / ${c.next} XP` : `${c.xp} XP`,
-							),
-						)}
+					{eng.classProgress(pc).map((c) => (
+						<div class="xp" key={c.name}>
+							<div class="xp-line">
+								<span>
+									{c.name[0]}
+									{c.name.slice(1).toLowerCase()}
+								</span>
+								<b>Level {c.level}</b>
+							</div>
+							<span class="xp-bar" aria-hidden="true">
+								<i
+									style={{
+										width: `${c.next ? Math.max(0, Math.min(100, (c.xp / c.next) * 100)) : 100}%`,
+									}}
+								/>
+							</span>
+							<small>{c.next ? `${c.xp} / ${c.next} XP` : `${c.xp} XP`}</small>
+						</div>
+					))}
 					{row("Lore", Math.max(0, pc.getStat(IE.IE_LORE)))}
 					{row("Reputation", eng.game.reputation)}
 				</aside>
@@ -649,11 +706,7 @@ function SpellsWin({ eng, assets, pc, pcs, setPc }) {
 	const free = sm ? sm.SlotCountWithBonus - sm.memorizedSpells.length : 0;
 	return (
 		<div class="spells">
-			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
-			<div class="inv-head">
-				<span>{charName(pc)}</span>
-				<span>{className(eng, pc)}</span>
-			</div>
+			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
 			{types.length === 0 && <p class="muted">{charName(pc)} knows no spells.</p>}
 			{types.length > 0 && (
 				<>
@@ -812,7 +865,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 	const ROOMS = ["Peasant", "Merchant", "Noble", "Royal"];
 	return (
 		<div class="store">
-			<PartyPicker pcs={pcs} current={pc} onPick={setPc} />
+			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
 			<form
 				class="storepick"
 				onSubmit={(e) => {
@@ -958,6 +1011,72 @@ function StoreRow({ assets, ref_, cost, label, onAct, disabled, sub }) {
 	);
 }
 
+/** One container item: icon, resolved name, stack size; the whole row takes it. */
+function LootRow({ assets, entry, onTake, disabled }) {
+	const info = useItem(assets, entry.resref);
+	const qty = entry.usages?.[0] > 1 ? entry.usages[0] : 0;
+	return (
+		<button
+			type="button"
+			class="lrow"
+			disabled={disabled}
+			title={`Take ${info?.name ?? entry.resref}`}
+			onClick={onTake}
+		>
+			<span class="ic">{info?.icon ? <img src={info.icon} alt="" /> : null}</span>
+			<span class="nm">{info?.name ?? entry.resref}</span>
+			{qty ? <b>×{qty}</b> : null}
+			<span class="take" aria-hidden="true">
+				Take
+			</span>
+		</button>
+	);
+}
+
+/**
+ * Container / ground-pile contents (GemRB GUICONT: the container window opened by
+ * Container::Open → GameControl). Interim DOM projection: the host owns the take logic
+ * (Inventory::RemoveItem → AddSlotItem); this only lists and forwards clicks.
+ */
+function LootWin({ assets, loot }) {
+	const { title, actor, items, onTake, onTakeAll } = loot;
+	const canTake = loot.canTake(); // re-evaluated on the 4 Hz projection tick
+	return (
+		<div class="loot">
+			<p class="loot-who">
+				<span>
+					Looting as <b>{actor}</b>
+				</span>
+				<span>
+					{items.length} item{items.length === 1 ? "" : "s"}
+				</span>
+			</p>
+			<section class="loot-list" aria-label={`${title} contents`}>
+				{items.map((it, idx) => (
+					<LootRow
+						key={`${it.slot}:${it.resref}`}
+						assets={assets}
+						entry={it}
+						disabled={!canTake}
+						onTake={() => onTake(idx)}
+					/>
+				))}
+				{items.length === 0 && <p class="muted loot-empty">Empty</p>}
+			</section>
+			<div class="loot-foot">
+				<button
+					type="button"
+					class="primary"
+					disabled={!canTake || !items.length}
+					onClick={onTakeAll}
+				>
+					Take all
+				</button>
+			</div>
+		</div>
+	);
+}
+
 /** Icon button for one actionable thing (item or spell) with a count badge and tooltip. */
 function ActionButton({
 	assets,
@@ -1056,220 +1175,220 @@ function ActionBar({ eng, assets, pc, api }) {
 	}
 	const hp = pc.getStat(IE.IE_HITPOINTS);
 	const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
-	return (
-		<Panel
-			id="actionbar"
-			cls="actionbar"
-			label={`${charName(pc)} actions`}
-			role="toolbar"
-			defMode="h"
-		>
-			<div class="ab-who">
-				<Portrait assets={assets} pc={pc} />
-				<div class="ab-who-txt">
+	const who = (
+		<div class="ab-who">
+			<Portrait assets={assets} pc={pc} />
+			<div class="ab-who-txt">
+				<span class="ab-who-line">
 					<b>{charName(pc)}</b>
-					<button
-						type="button"
-						class="ab-stop"
-						title="Stop all selected characters"
-						onClick={() => eng.stopParty()}
-					>
-						■ Stop
-					</button>
-					<span class="ab-hp">
-						<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
-					</span>
 					<small>
 						{hp}/{mhp}
 					</small>
-				</div>
-			</div>
-			<div class="ab-group">
-				<h5>Weapons</h5>
-				<div class="ab-row">
-					{weapons.map(({ i, idx, slot }) =>
-						slot?.ItemResRef ? (
-							<ActionButton
-								key={i}
-								assets={assets}
-								eng={eng}
-								kind="item"
-								ref_={slot.ItemResRef}
-								equipped={equippedSlot === idx}
-								disabled={blocked}
-								label="Equip"
-								onClick={() => pc.setEquippedQuickSlot?.(i, -1)}
-							/>
-						) : (
-							<span key={i} class="ab empty" />
-						),
-					)}
-				</div>
-			</div>
-			<div class="ab-group grow">
-				<h5>Items</h5>
-				<div class="ab-row">
-					{[...items].map(([ref, n]) => (
-						<ActionButton
-							key={ref}
-							assets={assets}
-							eng={eng}
-							kind="item"
-							ref_={ref}
-							count={n}
-							armed={armed === ref}
-							disabled={blocked}
-							label={ref.startsWith("POTN") ? "Drink" : "Use on a target"}
-							onClick={() => api.onUseItem?.(pc, ref, ref.startsWith("POTN"))}
-						/>
-					))}
-					{items.size === 0 && <span class="muted">No usable items</span>}
-				</div>
-			</div>
-			<div class="ab-group grow">
-				<h5>Spells</h5>
-				<div class="ab-row">
-					{spells.map((sp, idx) => (
-						<>
-							{idx > 0 && (spells[idx - 1].lvl !== sp.lvl || spells[idx - 1].type !== sp.type) && (
-								<span class="sep" />
-							)}
-							<ActionButton
-								key={`${sp.type}${sp.lvl}${sp.ref}`}
-								assets={assets}
-								eng={eng}
-								kind="spell"
-								ref_={sp.ref}
-								count={sp.n}
-								armed={armed === sp.ref}
-								disabled={blocked}
-								label={`${BOOKS[sp.type] ?? "Spell"} level ${sp.lvl + 1}`}
-								onClick={() => api.onCast?.(pc, sp.ref)}
-							/>
-						</>
-					))}
-					{spells.length === 0 && <span class="muted">No memorized spells</span>}
-				</div>
-			</div>
-			<div class="ab-group">
-				<h5>Formation</h5>
-				<select
-					class="ab-form"
-					value={eng.getFormationInfo().selected}
-					onChange={(e) => eng.setFormation(Number(e.currentTarget.value))}
-					aria-label="Party formation"
+				</span>
+				<span class="ab-hp">
+					<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
+				</span>
+				<button
+					type="button"
+					class="ab-stop"
+					title="Stop all selected characters"
+					onClick={() => eng.stopParty()}
 				>
-					{eng.getFormationInfo().names.map((n, i) => (
-						<option key={i} value={i}>
-							{n}
-						</option>
-					))}
-				</select>
+					■ Stop
+				</button>
 			</div>
 			{armed && (
 				<button type="button" class="ab-cancel" onClick={() => api.onCancel?.()}>
 					Cancel ✕<small>pick a target</small>
 				</button>
 			)}
-		</Panel>
+		</div>
+	);
+	const weaponRow = (
+		<div class="ab-row">
+			{weapons.map(({ i, idx, slot }) =>
+				slot?.ItemResRef ? (
+					<ActionButton
+						key={i}
+						assets={assets}
+						eng={eng}
+						kind="item"
+						ref_={slot.ItemResRef}
+						equipped={equippedSlot === idx}
+						disabled={blocked}
+						label="Equip"
+						onClick={() => pc.setEquippedQuickSlot?.(i, -1)}
+					/>
+				) : (
+					<span key={i} class="ab empty" />
+				),
+			)}
+		</div>
+	);
+	const itemRow = (
+		<div class="ab-row">
+			{[...items].map(([ref, n]) => (
+				<ActionButton
+					key={ref}
+					assets={assets}
+					eng={eng}
+					kind="item"
+					ref_={ref}
+					count={n}
+					armed={armed === ref}
+					disabled={blocked}
+					label={ref.startsWith("POTN") ? "Drink" : "Use on a target"}
+					onClick={() => api.onUseItem?.(pc, ref, ref.startsWith("POTN"))}
+				/>
+			))}
+			{items.size === 0 && <span class="muted">No usable items</span>}
+		</div>
+	);
+	const spellRow = (
+		<div class="ab-row">
+			{spells.map((sp, idx) => (
+				<>
+					{idx > 0 && (spells[idx - 1].lvl !== sp.lvl || spells[idx - 1].type !== sp.type) && (
+						<span class="sep" />
+					)}
+					<ActionButton
+						key={`${sp.type}${sp.lvl}${sp.ref}`}
+						assets={assets}
+						eng={eng}
+						kind="spell"
+						ref_={sp.ref}
+						count={sp.n}
+						armed={armed === sp.ref}
+						disabled={blocked}
+						label={`${BOOKS[sp.type] ?? "Spell"} level ${sp.lvl + 1}`}
+						onClick={() => api.onCast?.(pc, sp.ref)}
+					/>
+				</>
+			))}
+			{spells.length === 0 && <span class="muted">No memorized spells</span>}
+		</div>
+	);
+	const formation = (
+		<select
+			class="ab-form"
+			value={eng.getFormationInfo().selected}
+			onChange={(e) => eng.setFormation(Number(e.currentTarget.value))}
+			aria-label="Party formation"
+		>
+			{eng.getFormationInfo().names.map((n, i) => (
+				<option key={i} value={i}>
+					{n}
+				</option>
+			))}
+		</select>
+	);
+	return (
+		<Dock
+			id="actionbar"
+			label={`${charName(pc)} actions`}
+			sections={[
+				{ id: "who", body: who, width: 170, min: 150 },
+				{ id: "weapons", title: "Weapons", body: weaponRow, width: 200, min: 60 },
+				{ id: "items", title: "Items", body: itemRow, width: 200, min: 60 },
+				{ id: "spells", title: "Spells", body: spellRow, fill: true, min: 120 },
+				{ id: "formation", title: "Formation", body: formation, width: 150, min: 90 },
+			]}
+		/>
 	);
 }
 
 /**
- * Floating HUD panel: draggable by its grip, layout toggle (vertical / horizontal / grid), position and
- * mode persisted per id. Double-click the grip to reset. Children render inside `.items`.
+ * Full-width action dock pinned to the bottom of the viewport. Sections sit side by side,
+ * separated by drag handles that resize them (widths persisted per section; double-click a
+ * handle to reset). Each section clips its content and scrolls horizontally — the mouse wheel
+ * scrolls sideways too. One `fill` section takes the remaining width; a handle resizes the
+ * neighbour that is not the filler.
  */
-const MODE_ICON = { v: "▯", h: "▭", grid: "▦" };
-const MODE_NAME = { v: "vertical", h: "horizontal", grid: "grid" };
-function Panel({
-	id,
-	cls,
-	tag = "div",
-	label,
-	defMode = "h",
-	modes = ["v", "h", "grid"],
-	children,
-	role,
-}) {
-	const key = `grb.ui.${id}`;
-	const load = () => {
+function Dock({ id, label, sections }) {
+	const key = `grb.ui.${id}.widths`;
+	const [widths, setWidths] = useState(() => {
 		try {
 			return JSON.parse(localStorage.getItem(key) ?? "null") ?? {};
 		} catch {
 			return {};
 		}
-	};
-	const [st, setSt] = useState(() => ({ mode: defMode, x: null, y: null, ...load() }));
+	});
 	const drag = useRef(null);
-	const root = useRef(null);
-	const persist = (next) => {
-		setSt(next);
+	const save = (w) => {
 		try {
-			localStorage.setItem(key, JSON.stringify(next));
+			localStorage.setItem(key, JSON.stringify(w));
 		} catch {
 			/* storage unavailable */
 		}
 	};
-	const Tag = tag;
-	const pos =
-		st.x == null
-			? undefined
-			: { left: st.x, top: st.y, right: "auto", bottom: "auto", transform: "none" };
-	return (
-		<Tag
-			ref={root}
-			class={`panel ${cls}`}
-			data-mode={st.mode}
-			style={pos}
-			aria-label={label}
-			role={role}
-		>
-			<div
-				class="grip"
-				role="toolbar"
-				aria-label={`${label} window controls`}
-				title="Drag to move · double-click to reset"
-				onPointerDown={(e) => {
-					const r = root.current.getBoundingClientRect();
-					const p = root.current.offsetParent.getBoundingClientRect();
-					drag.current = {
-						dx: e.clientX - r.left,
-						dy: e.clientY - r.top,
-						p,
-						w: r.width,
-						h: r.height,
-					};
-					e.currentTarget.setPointerCapture(e.pointerId);
-				}}
-				onPointerMove={(e) => {
-					const d = drag.current;
-					if (!d) return;
-					const x = Math.max(0, Math.min(e.clientX - d.p.left - d.dx, d.p.width - d.w));
-					const y = Math.max(0, Math.min(e.clientY - d.p.top - d.dy, d.p.height - d.h));
-					setSt((s) => ({ ...s, x, y }));
-				}}
-				onPointerUp={() => {
-					if (drag.current) persist({ ...st });
-					drag.current = null;
-				}}
-				onDblClick={() => persist({ mode: defMode, x: null, y: null })}
-			>
-				<span aria-hidden="true">⠿</span>
-				<button
-					type="button"
-					class="mode"
-					title={`Layout: ${MODE_NAME[st.mode]} (click to change)`}
-					aria-label={`Change ${label} layout`}
-					onPointerDown={(e) => e.stopPropagation()}
-					onClick={() =>
-						persist({ ...st, mode: modes[(modes.indexOf(st.mode) + 1) % modes.length] })
+	const widthOf = (s) => widths[s.id] ?? s.width;
+	const out = [];
+	sections.forEach((s, i) => {
+		if (i > 0) {
+			const a = sections[i - 1];
+			// resize the left neighbour unless it is the filler, else the right one (inverted)
+			const target = a.fill ? s : a;
+			const sign = a.fill ? -1 : 1;
+			out.push(
+				<hr
+					key={`h-${s.id}`}
+					class="dock-handle"
+					aria-orientation="vertical"
+					aria-label={`Resize ${target.title ?? target.id}`}
+					title="Drag to resize · double-click to reset"
+					onPointerDown={(e) => {
+						const el = e.currentTarget.parentElement.querySelector(`[data-sec="${target.id}"]`);
+						drag.current = { x: e.clientX, w: el.getBoundingClientRect().width };
+						e.currentTarget.setPointerCapture(e.pointerId);
+					}}
+					onPointerMove={(e) => {
+						const d = drag.current;
+						if (!d) return;
+						const w = Math.max(target.min ?? 40, Math.round(d.w + sign * (e.clientX - d.x)));
+						setWidths((o) => ({ ...o, [target.id]: w }));
+					}}
+					onPointerUp={() => {
+						if (drag.current) setWidths((o) => (save(o), o));
+						drag.current = null;
+					}}
+					onDblClick={() =>
+						setWidths((o) => {
+							const { [target.id]: _, ...rest } = o;
+							save(rest);
+							return rest;
+						})
 					}
+				/>,
+			);
+		}
+		out.push(
+			<section
+				key={s.id}
+				class={`dock-sec ${s.fill ? "fill" : ""}`}
+				data-sec={s.id}
+				aria-label={s.title}
+				style={s.fill ? { minWidth: s.min } : { flexBasis: widthOf(s), minWidth: s.min }}
+			>
+				{s.title && <h5>{s.title}</h5>}
+				<div
+					class="dock-scroll"
+					onWheel={(e) => {
+						const el = e.currentTarget;
+						if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) {
+							el.scrollLeft += e.deltaY;
+							e.preventDefault();
+						}
+					}}
 				>
-					{MODE_ICON[st.mode]}
-				</button>
-			</div>
-			<div class="items">{children}</div>
-		</Tag>
+					{s.body}
+				</div>
+			</section>,
+		);
+	});
+	return (
+		<div class="actionbar dock" role="toolbar" aria-label={label}>
+			{out}
+		</div>
 	);
 }
 
@@ -1283,65 +1402,75 @@ const MENU = [
 	["rest", "Rest", "Z", "🛏"],
 ];
 
+/** Left rail: one button per game window / command, with its hotkey. */
 function Menu({ open, toggle, eng }) {
 	const log = document.getElementById("combatlog");
 	const logOpen = log ? log.style.display !== "none" : false;
 	const unread = Number(log?.dataset.unread ?? 0);
 	return (
-		<Panel id="menu" tag="nav" cls="menu" label="Game windows" defMode="v">
-			{MENU.map(([id, label, key, glyph]) => (
-				<button
-					type="button"
-					key={id}
-					class={(id === "log" ? logOpen : id === "pause" ? eng?.isPaused() : open[id]) ? "on" : ""}
-					title={`${label} (${key})`}
-					aria-label={label}
-					onClick={() =>
-						id === "log"
-							? window.dispatchEvent(new Event("grb-toggle-log"))
-							: id === "rest"
-								? void eng.restParty()
-								: id === "pause"
-									? eng.setPause(!eng.isPaused(), { forced: true })
-									: toggle(id)
-					}
-				>
-					<span aria-hidden="true">{glyph}</span>
-					<kbd>{key}</kbd>
-					{id === "log" && unread > 0 && !logOpen ? (
-						<em class="badge">{unread > 99 ? "99+" : unread}</em>
-					) : null}
-				</button>
-			))}
-		</Panel>
+		<nav class="rail" aria-label="Game windows">
+			{MENU.map(([id, label, key, glyph]) => {
+				const on = id === "log" ? logOpen : id === "pause" ? eng?.isPaused() : open[id];
+				return (
+					<button
+						type="button"
+						key={id}
+						class={on ? "on" : ""}
+						aria-pressed={Boolean(on)}
+						title={`${label} (${key})`}
+						aria-label={label}
+						onClick={() =>
+							id === "log"
+								? window.dispatchEvent(new Event("grb-toggle-log"))
+								: id === "rest"
+									? void eng.restParty()
+									: id === "pause"
+										? eng.setPause(!eng.isPaused(), { forced: true })
+										: toggle(id)
+						}
+					>
+						<span class="glyph" aria-hidden="true">
+							{glyph}
+						</span>
+						<kbd>{key === "Space" ? "␣" : key}</kbd>
+						{id === "log" && unread > 0 && !logOpen ? (
+							<em class="badge">{unread > 99 ? "99+" : unread}</em>
+						) : null}
+					</button>
+				);
+			})}
+		</nav>
 	);
 }
 
+/** Right column: party portraits with HP; click to select. */
 function Roster({ eng, assets, pcs, current, onPick }) {
 	return (
-		<Panel id="roster" tag="aside" cls="roster" label="Party" defMode="v">
+		<aside class="party" aria-label="Party">
 			{pcs.map((pc, i) => {
 				const hp = pc.getStat(IE.IE_HITPOINTS);
 				const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
 				const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
+				const sel = eng.game.selected.includes(pc);
 				return (
 					<button
 						type="button"
 						key={pc.getGlobalID()}
-						class={`pc ${pc === current ? "on" : ""} ${eng.game.selected.includes(pc) ? "selected" : ""}`}
+						class={`pc ${pc === current ? "on" : ""} ${sel ? "selected" : ""} ${pct <= 25 ? "low" : ""}`}
+						aria-pressed={sel}
 						onClick={() => onPick(pc)}
-						title={`${charName(pc)} ${hp}/${mhp}`}
+						title={`${charName(pc)} — ${hp}/${mhp} HP`}
 					>
 						<Portrait assets={assets} pc={pc} />
 						<span class="n">{i + 1}</span>
-						<span class="hp">
-							<i style={{ height: `${pct}%` }} />
-						</span>
 						<span class="nm">{charName(pc)}</span>
+						<span class="hp" aria-hidden="true">
+							<i style={{ width: `${pct}%` }} />
+						</span>
 					</button>
 				);
 			})}
-		</Panel>
+		</aside>
 	);
 }
 
@@ -1352,6 +1481,7 @@ function GameUI({ eng, compression, api }) {
 	const [order, setOrder] = useState([]);
 	const [current, setCurrent] = useState(null);
 	const [storeRef, setStoreRef] = useState("");
+	const [loot, setLoot] = useState(null);
 	// 4 Hz projection refresh of engine state (HP, gold, selection…)
 	useEffect(() => {
 		const t = setInterval(() => tick((n) => n + 1), 250);
@@ -1366,7 +1496,25 @@ function GameUI({ eng, compression, api }) {
 		setOpen((o) => ({ ...o, [id]: !o[id] }));
 		raise(id);
 	};
-	const close = (id) => setOpen((o) => ({ ...o, [id]: false }));
+	const close = (id) => {
+		if (id === "loot") loot?.onClose?.();
+		setOpen((o) => ({ ...o, [id]: false }));
+	};
+	// Esc closes the frontmost open window
+	const openRef = useRef(null);
+	openRef.current = { open, order, close };
+	useEffect(() => {
+		const onKey = (e) => {
+			if (e.key !== "Escape" || e.target.closest?.("input, select, textarea")) return;
+			const { open: o, order: ord, close: c } = openRef.current;
+			const top = [...ord].reverse().find((id) => o[id]) ?? Object.keys(o).find((id) => o[id]);
+			if (!top) return;
+			e.preventDefault();
+			c(top);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
 	api.toggle = toggle;
 	api.openStore = (ref) => {
 		setStoreRef(ref);
@@ -1374,6 +1522,15 @@ function GameUI({ eng, compression, api }) {
 		raise("store");
 	};
 	api.closeStore = () => setStoreRef("");
+	api.showLoot = (l) => {
+		setLoot(l);
+		setOpen((o) => (o.loot ? o : { ...o, loot: true }));
+		if (!loot) raise("loot");
+	};
+	api.hideLoot = () => {
+		setLoot(null);
+		setOpen((o) => ({ ...o, loot: false }));
+	};
 	const z = (id) => 10 + order.indexOf(id);
 	if (!pc) return <Menu open={open} toggle={toggle} eng={eng} />;
 	const shared = { eng, assets, pc, pcs, setPc: setCurrent };
@@ -1406,22 +1563,30 @@ function GameUI({ eng, compression, api }) {
 			/>
 			{eng.isPaused() && <div class="paused-badge">Paused</div>}
 			<ActionBar eng={eng} assets={assets} pc={pc} api={api} />
-			{win("inventory", "Inventory", 560, { x: 90, y: 20 }, <InventoryWin {...shared} />)}
-			{win("character", "Character record", 520, { x: 130, y: 40 }, <CharacterWin {...shared} />)}
+			{win("inventory", "Inventory", 600, { x: 90, y: 16 }, <InventoryWin {...shared} />)}
+			{win("character", "Character record", 640, { x: 120, y: 24 }, <CharacterWin {...shared} />)}
 			{win(
 				"spells",
 				"Spells",
-				420,
-				{ x: 170, y: 30 },
+				560,
+				{ x: 150, y: 24 },
 				<SpellsWin {...shared} onCast={(ref) => api.onCast?.(pc, ref)} />,
 			)}
 			{win(
 				"store",
 				"Barter",
-				620,
-				{ x: 110, y: 50 },
+				560,
+				{ x: 110, y: 24 },
 				<StoreWin {...shared} storeRef={storeRef} openStore={api.openStore} />,
 			)}
+			{loot &&
+				win(
+					"loot",
+					loot.title,
+					360,
+					{ x: Math.max(90, Math.round((globalThis.innerWidth ?? 1000) / 2 - 180)), y: 40 },
+					<LootWin assets={assets} loot={loot} />,
+				)}
 		</>
 	);
 }
@@ -1435,6 +1600,8 @@ export function mountGameUI(root, { eng, compression }) {
 		toggle() {},
 		openStore() {},
 		closeStore() {},
+		showLoot() {},
+		hideLoot() {},
 		onCast: null,
 		onUseItem: null,
 		onCancel: null,

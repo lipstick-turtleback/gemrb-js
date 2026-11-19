@@ -1622,3 +1622,67 @@ traces (`Debug.h:14`, `InDebugMode(ACTIONS)` at `GameScript.cpp:2276`, `ScriptDe
 Spec: [`specs/logging.md`](./specs/logging.md). Pinned by `logging.test.js`, `log-sites.test.js`,
 and `apps/game/log-console.test.js`.
 Totals: unit 2592/2459/0 (GRB_TEST_DATA=1: 2592/2580/0).
+
+## 2026-11-19 — Real GUI (CHU) port: feasibility census
+
+Owner asked how hard it would be to replace the interim DOM panels with the game's own UI files
+and logic. Census against the oracle (`_blobs_/gemrb-master/gemrb`):
+
+- **Data side is ready.** `plugins/CHUImporter` is ported and verified; BAM/MOS/BMP decode,
+  TLK strings and 2DA tables all work, so every window, control and image the GUI needs can be
+  read today.
+- **GUI runtime is mostly seams, not ports.** `core/GUI` upstream is ~10.1k C++ lines
+  (`View.cpp` 966, `WindowManager.cpp` 807, `TextArea.cpp` 753, `Window.cpp` 737,
+  `Button.cpp` 724, `EventMgr.cpp` 535, `ScrollView.cpp` 402, `Control.cpp` 352, plus
+  `GameControl.cpp` 2930) and `core/GUI/TextSystem` ~1.9k more. On our side only `GameControl.js`
+  is substantial (1275); `View/Window/WindowManager/Button/Label/TextArea/ScrollBar/Slider/
+  TextEdit/EventMgr/Font` are 28–225-line seams, and `Console/GUIAnimation/GUIFactory/
+  MapControl/Progressbar/ScrollView/Tooltip/WorldMapControl/TextSystem/{GemMarkup,TextContainer}`
+  are 8-line stubs. `boot-plan.md` § "UI strategy" overstates this ("much of the GUI logic …
+  already ported").
+- **The GUI logic is Python.** The in-game windows are GUIScripts, not C++: `ActionsWindow.py`
+  1671, `GUISTORE.py` 2011, `InventoryCommon.py` 1194, `Spellbook.py` 928, `GUIMG.py` 839,
+  `GUIREC.py` 824, `GUICommon.py` 820, `PortraitWindow.py` 443, `GUICommonWindows.py` 407,
+  `Container.py` 300, `MessageWindow.py` 245, `GUIWORLD.py` 153, `bg2/GUIINV.py` 228 … about
+  16k lines for in-game play, 24.6k counting char-gen. They talk to the engine only through the
+  `GemRB` module: **278** `GemRB_*` entry points in `plugins/GUIScript/GUIScript.cpp`
+  (13.6k lines). Our `plugins/GUIScript/*` are 8-line stubs.
+- **Two routes; the second follows rule 11.**
+  1. Hand-port the Python windows to JS. That is 16k+ lines of transliteration, which would
+     drift from upstream and become our own GUI code.
+  2. Run the **original `.py` files unmodified** in a browser Python (Pyodide, about 10 MB of
+     wasm), and port `GUIScript.cpp`'s `GemRB` module to JS as the binding layer. The scripts
+     are GPL-2.0-or-later GemRB files, which can be vendored the way `unhardcoded/` already is.
+     Only the 278-function binding plus `core/GUI` is our port. This is the GemRB architecture
+     itself (C++ core, Python GUI), not a workaround.
+- **Rendering.** The faithful GUI draws CHU windows as pixels through the Video seam. That is
+  the end state `boot-plan.md` names, and it supersedes the AGENTS.md "windows → DOM" split once
+  the port lands. The DOM panels stay as the harness until then.
+- **First milestone that shows something** (smallest end-to-end slice): `View`/`Window`/
+  `WindowManager` draw + `Button`/`Label` + BAM `Font` + `EventMgr` hit-testing, Pyodide boot,
+  and the `GemRB` calls that `Container.py` (GUICONT) reaches: 17 direct, 72 with its imports (`GUICommon`, `GUIClasses`, `InventoryCommon`, `CommonWindow`, `GameCheck`). The real container window
+  would then replace the DOM loot panel, which was rebuilt in this round as interim chrome.
+
+No code changed for this entry; it is the census the "Real GUI milestone" (`boot-plan.md` Next
+moves #2) starts from.
+
+## 2026-11-19 — Interim DOM UI rebuilt (host only)
+
+The `apps/game` panels were rebuilt from the ground up as one system. The engine was not
+touched, and every panel still only projects engine state (rule 5).
+
+- **One stylesheet:** `apps/game/ui/gameui.css` replaces every panel rule in `style.css`. It
+  holds one token set (brass accent shared with the header, plus a sand icon ground for BAM
+  art), and `style.css` keeps only the host chrome (header, debug drawer, stage, world labels).
+- **Fixed docks instead of floating panels:** a menu rail on the left, a party column on the
+  right, and the action dock (one icon row, resizable sections) along the bottom. The draggable
+  Panel with layout modes is gone.
+- **One window shell (`Win`):** Inventory, Character record, Spells, Barter and Loot share it.
+  Drag the title bar to move, double-click it to recentre; the position is kept per window and
+  stays on screen, and Esc closes the frontmost window. The party picker shows portrait chips.
+  The inventory is a paper-doll grid with stat tiles; the record shows per-class XP bars.
+- **Dialog, game log and area text** use the same tokens and sit above the dock.
+- **Debug tools** moved into a tabbed drawer (World / Lab / Log), toggled with ` . The area
+  switcher stays in the header.
+
+This is still interim chrome until the CHU port (see the census entry above).

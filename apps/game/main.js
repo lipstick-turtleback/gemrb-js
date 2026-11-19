@@ -49,6 +49,57 @@ const logControl = createLogControl(mainLogger, {
 });
 window.__grbLog = logControl;
 mountLogPanel(document.getElementById("log-filter-rows"), logControl, mainLogger);
+mountDebugDrawer();
+
+/** Debug drawer (index.html #debug-drawer): toggle button + ` key, tabs; open state and tab
+ * persisted per browser. Host chrome only — every control inside keeps its own id binding. */
+function mountDebugDrawer() {
+	const drawer = document.getElementById("debug-drawer");
+	const toggle = document.getElementById("debug-toggle");
+	if (!drawer || !toggle) return;
+	const KEY = "grb.ui.debugDrawer";
+	let st = { open: false, tab: "world" };
+	try {
+		st = { ...st, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+	} catch {
+		/* storage unavailable */
+	}
+	const apply = () => {
+		drawer.hidden = !st.open;
+		toggle.setAttribute("aria-expanded", String(st.open));
+		toggle.classList.toggle("on", st.open);
+		for (const b of drawer.querySelectorAll("[data-dtab]")) {
+			const on = b.dataset.dtab === st.tab;
+			b.classList.toggle("on", on);
+			b.setAttribute("aria-selected", String(on));
+		}
+		for (const p of drawer.querySelectorAll("[data-dpane]")) p.hidden = p.dataset.dpane !== st.tab;
+		try {
+			localStorage.setItem(KEY, JSON.stringify(st));
+		} catch {
+			/* storage unavailable */
+		}
+	};
+	const set = (patch) => {
+		st = { ...st, ...patch };
+		apply();
+	};
+	toggle.addEventListener("click", () => set({ open: !st.open }));
+	document.getElementById("debug-close")?.addEventListener("click", () => set({ open: false }));
+	for (const b of drawer.querySelectorAll("[data-dtab]"))
+		b.addEventListener("click", () => set({ tab: b.dataset.dtab }));
+	window.addEventListener("keydown", (e) => {
+		if (e.code !== "Backquote" || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.target.closest?.("input, select, textarea, [contenteditable]")) return;
+		e.preventDefault();
+		set({ open: !st.open });
+	});
+	// keep game hotkeys from firing while typing in the drawer's fields
+	drawer.addEventListener("keydown", (e) => {
+		if (e.target.closest("input, select, textarea")) e.stopPropagation();
+	});
+	apply();
+}
 
 import { createAudioService } from "@grb/platform-web/audio";
 import { blockCache } from "@grb/platform-web/block-cache";
@@ -1204,30 +1255,26 @@ async function boot(filesystem, label) {
 	};
 	prepareDoorArt();
 
-	// Container loot panel (DOM chrome above the canvas): click a container to view/take items.
-	const lootEl = document.getElementById("loot");
-	const lootTitle = document.getElementById("loot-title");
-	const lootItems = document.getElementById("loot-items");
+	// Container loot window (ui/gameui.jsx LootWin): click a container to view/take items.
+	// The host owns the take logic; the Preact window only projects `lootOpen`.
 	let lootOpen = null;
 	const renderLoot = (o) => {
-		lootTitle.textContent = `${o.name} (${o.items.length})`;
-		lootItems.innerHTML = "";
-		o.items.forEach((it, idx) => {
-			const row = document.createElement("div");
-			row.className = "row";
-			const label = document.createElement("span");
-			label.textContent = it.usages?.[0] ? `${it.resref} ×${it.usages[0]}` : it.resref;
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.textContent = "Take";
-			btn.addEventListener("click", () => takeItem(o, idx));
-			row.append(label, btn);
-			lootItems.append(row);
+		gameUI.showLoot({
+			title: o.name,
+			actor: lootOpen?.actor?.getName?.(-1) || lootOpen?.actor?.getScriptName?.() || "party",
+			items: o.items,
+			canTake: () => Boolean(lootOpen && eng.canAccessContainer(lootOpen.actor, o.container)),
+			onTake: (idx) => takeItem(o, idx),
+			onTakeAll: () => {
+				while (lootOpen?.obj.items.length && takeItem(lootOpen.obj, 0)) {}
+			},
+			onClose: closeLoot,
 		});
 	};
 	const closeLoot = () => {
-		lootEl.style.display = "none";
+		if (!lootOpen) return;
 		lootOpen = null;
+		gameUI.hideLoot();
 		eng.closeContainer();
 	};
 	// The script timer pans/shakes the engine viewport; the host camera follows so
@@ -1243,12 +1290,7 @@ async function boot(filesystem, label) {
 		obj.items = pileItems(container);
 		lootOpen = { obj, actor };
 		renderLoot(obj);
-		lootEl.style.display = "block";
 	};
-	document.getElementById("loot-close").addEventListener("click", closeLoot);
-	document.getElementById("loot-takeall").addEventListener("click", () => {
-		while (lootOpen?.obj.items.length && takeItem(lootOpen.obj, 0)) {}
-	});
 
 	// Ground piles (Map.GetPile): dying creatures drop loot into heap containers
 	// created at runtime. Register each new pile as a clickable interactive and
@@ -2267,7 +2309,7 @@ async function boot(filesystem, label) {
 	perfEl.id = "perf";
 	perfEl.setAttribute("aria-hidden", "true");
 	perfEl.style.cssText =
-		"position:absolute;top:4px;right:6px;z-index:50;padding:2px 6px;font:11px monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none";
+		"position:absolute;top:4px;left:6px;z-index:50;padding:2px 6px;font:11px monospace;color:#9f9;background:rgba(0,0,0,.6);pointer-events:none";
 	stage.append(perfEl);
 	function frame(now = performance.now()) {
 		requestAnimationFrame(frame);
@@ -2446,7 +2488,7 @@ function offerImport(label) {
 					),
 			});
 			setStatus(
-				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “Play from browser copy”`,
+				`game copied into browser storage: ${r.files} files${r.skipped.length ? `, ${r.skipped.length} skipped (storage full?)` : ""} — next time use “▶ Play”`,
 			);
 			importButton.hidden = true;
 		} catch (err) {
@@ -2464,8 +2506,8 @@ async function offerImported() {
 	const latest = imports[0];
 	if (!latest) return;
 	playImportedButton.hidden = false;
-	playImportedButton.textContent = `Play from browser copy (${latest.label})`;
-	playImportedButton.title = `${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? ""}`;
+	playImportedButton.textContent = "▶ Play";
+	playImportedButton.title = `Play from browser copy: ${latest.label} — ${latest.files} files, ${gb(latest.bytes)}, copied ${latest.date ?? ""}`;
 	playImportedButton.onclick = () =>
 		boot(
 			new ImportedFilesystem(latest.namespace, { encoded: true }),
@@ -2504,7 +2546,7 @@ if (gameUrl) {
 				perm = await handle.requestPermission({ mode: "read" }).catch(() => "denied");
 			if (perm === "granted")
 				await boot(withCache(new WebFilesystem(handle), `folder:${handle.name}`), handle.name);
-			else setStatus("picked folder needs re-opening (permission) — use Open game folder…");
+			else setStatus("picked folder needs re-opening (permission) — use Open folder…");
 		})
 		.catch(() => {});
 }

@@ -7,55 +7,19 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>GemRB.js</title>
 		<link rel="stylesheet" href="./style.css" />
+		<link rel="stylesheet" href="./ui/gameui.css" />
 	</head>
 	<body>
 		<header>
-			<div class="toolbar">
-				<h1>GemRB<span>.js</span></h1>
-				<button id="pick" type="button">Open game folder…</button>
-				<button id="play-imported" type="button" hidden>Play from browser copy</button>
-				<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder">Copy game into browser</button>
-				<details id="debug-tools">
-					<summary>Debug tools</summary>
-					<div class="debug-controls">
-						<button id="debug-party" type="button" disabled>Create debug party</button>
-						<button id="campaign" type="button" hidden>Start new campaign</button>
-						<label class="areapick">Area <select id="areas" title="Start a debug party in an area" disabled><option>—</option></select></label>
-						<label class="areapick" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight" checked> Highlight objects</label>
-						<label class="areapick" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
-					</div>
-					<details id="log-filter">
-						<summary>Log filter — dev-console categories (also <code>__grbLog.help()</code>)</summary>
-						<div class="debug-controls log-filter" id="log-filter-rows"></div>
-					</details>
-					<details id="lab">
-						<summary>Lab — run a script action on the selected actor</summary>
-						<div class="debug-controls">
-							<select id="lab-preset" aria-label="Lab presets"></select>
-							<input id="lab-action" size="52" spellcheck="false" placeholder='BCS action, e.g. ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
-							<button id="lab-run" type="button">Run</button>
-							<button id="lab-stop" type="button" title="Clear the actor's action queue">Stop</button>
-						</div>
-						<div class="debug-controls" id="lab-scenarios">
-							<select id="lab-object" aria-label="Door or container in this area"></select>
-							<button id="lab-lock" type="button" title="Lock it (difficulty 60)">Lock</button>
-							<button id="lab-unlock" type="button">Unlock</button>
-							<button id="lab-trap" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
-							<button id="lab-detect" type="button" title="Mark the trap as detected">Detect</button>
-							<button id="lab-use" type="button" title="Click it as the selected actor">Use</button>
-							<button id="lab-pick" type="button" title="PickLock on it">Pick lock</button>
-							<button id="lab-disarm" type="button" title="RemoveTraps on it">Disarm</button>
-						</div>
-						<div class="debug-controls">
-							<input id="lab-store" list="lab-stores" size="10" placeholder="store resref" aria-label="Store resref">
-							<datalist id="lab-stores"></datalist>
-							<button id="lab-open-store" type="button">Open store</button>
-							<button id="lab-talk" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest</button>
-						</div>
-					</details>
-				</details>
-			</div>
+			<h1>GemRB<span>.js</span></h1>
 			<div id="status" role="status">Choose a game folder to start.</div>
+			<div class="toolbar">
+				<label class="areapick" title="Area — reloads with a debug party in the chosen area"><span>Area</span><select id="areas" disabled><option>—</option></select></label>
+				<button id="pick" type="button">Open folder…</button>
+				<button id="play-imported" type="button" class="primary" hidden>▶ Play</button>
+				<button id="import-game" type="button" hidden title="Copy every game file (except movies/music) into browser storage once; later sessions start without the folder">Copy to browser</button>
+				<button id="debug-toggle" type="button" aria-expanded="false" aria-controls="debug-drawer" title="Debug tools (`)">Debug <kbd>`</kbd></button>
+			</div>
 		</header>
 		<main id="stage" aria-label="Game viewport">
 			<canvas id="view" width="640" height="480" tabindex="0" aria-label="Game world. Click to select or move, shift-click to select a group, right-drag to pan."></canvas>
@@ -67,12 +31,6 @@
 					<p class="muted">The campaign starts with a provisional fighter.<br>Use Debug tools for a test party or another area.</p>
 				</div>
 			</div>
-			<section id="loot" aria-label="Container inventory">
-				<button id="loot-close" type="button" class="close" aria-label="Close inventory">×</button>
-				<h2 id="loot-title">Container</h2>
-				<div id="loot-items"></div>
-				<button id="loot-takeall" type="button">Take all</button>
-			</section>
 			<div id="combatlog" role="log" aria-label="Game log"></div>
 			<div id="worldinfo" aria-live="polite"></div>
 			<section id="dialog" aria-label="Dialogue">
@@ -84,6 +42,55 @@
 				<div id="dialog-lines" role="log" aria-live="polite"></div>
 				<fieldset id="dialog-options" aria-label="Dialogue choices"></fieldset>
 			</section>
+			<aside id="debug-drawer" aria-label="Debug tools" hidden>
+				<div class="dd-tabs" role="tablist">
+					<button type="button" role="tab" data-dtab="world">World</button>
+					<button type="button" role="tab" data-dtab="lab">Lab</button>
+					<button type="button" role="tab" data-dtab="log">Log</button>
+					<button type="button" class="dd-close" id="debug-close" aria-label="Close debug tools">×</button>
+				</div>
+				<section class="dd-pane" data-dpane="world" role="tabpanel">
+					<h3>Party</h3>
+					<div class="dd-row">
+						<button id="debug-party" type="button" disabled>Create debug party</button>
+						<button id="campaign" type="button" hidden>Start new campaign</button>
+					</div>
+					<h3>Overlays</h3>
+					<label class="dd-check" title="Outline doors, containers, info points and loot piles"><input type="checkbox" id="highlight" checked> Highlight objects</label>
+					<label class="dd-check" title="Outline every living creature: friendly green, hostile red, neutral orange (hover always outlines)"><input type="checkbox" id="highlight-creatures"> Highlight creatures</label>
+				</section>
+				<section class="dd-pane" data-dpane="lab" role="tabpanel" hidden>
+					<h3>Script action <small>on the selected actor</small></h3>
+					<select id="lab-preset" aria-label="Lab presets"></select>
+					<input id="lab-action" spellcheck="false" placeholder='ForceSpellRES("SPWI112",Myself)' aria-label="Script action">
+					<div class="dd-row">
+						<button id="lab-run" type="button" class="dd-primary">Run</button>
+						<button id="lab-stop" type="button" title="Clear the actor's action queue">Clear queue</button>
+					</div>
+					<h3>Door / container</h3>
+					<select id="lab-object" aria-label="Door or container in this area"></select>
+					<div class="dd-grid" id="lab-scenarios">
+						<button id="lab-use" type="button" title="Click it as the selected actor">Use</button>
+						<button id="lab-lock" type="button" title="Lock it (difficulty 60)">Lock</button>
+						<button id="lab-unlock" type="button">Unlock</button>
+						<button id="lab-pick" type="button" title="PickLock on it">Pick lock</button>
+						<button id="lab-trap" type="button" title="Arm a trap (detect 30 / remove 40)">Trap</button>
+						<button id="lab-detect" type="button" title="Mark the trap as detected">Detect</button>
+						<button id="lab-disarm" type="button" title="RemoveTraps on it">Disarm</button>
+					</div>
+					<h3>Store &amp; dialog</h3>
+					<div class="dd-row">
+						<input id="lab-store" list="lab-stores" placeholder="store resref" aria-label="Store resref">
+						<datalist id="lab-stores"></datalist>
+						<button id="lab-open-store" type="button">Open store</button>
+					</div>
+					<button id="lab-talk" type="button" title="Start dialog with the nearest NPC that has one">Talk to nearest NPC</button>
+				</section>
+				<section class="dd-pane" data-dpane="log" role="tabpanel" hidden>
+					<h3>Dev-console log levels <small>also <code>__grbLog.help()</code></small></h3>
+					<div class="log-filter" id="log-filter-rows"></div>
+				</section>
+			</aside>
 			<div id="gameui"></div>
 		</main>
 		<script type="module" src="./dist/main.js"></script>
