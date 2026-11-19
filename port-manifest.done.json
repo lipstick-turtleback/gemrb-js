@@ -335,21 +335,6 @@
 			"purpose": "std::function/bind — JS functions",
 			"portPercent": 100
 		},
-		"core/CharAnimations.cpp": {
-			"loc": 3031,
-			"functions": 58,
-			"kind": "port",
-			"wave": 6,
-			"status": "verified",
-			"notes": "avatar accessor slice + all 19 Add*Suffix resref builders (FF/FF2/NF/VHR/VHR2/VHR3/Six/LR/LR2/LR3/MHR/MMR/MMR2/HL/TwoFile/TwoFiles5/TwoPiece/PST) + GetAnimResRef dispatcher + GetEquipmentResRef/GetLREquipmentRef/GetMHREquipmentRef/GetVHREquipmentRef + GetPartPalette/GetShadowPalette/GetShadowAnimation/GetZOrder/GetAvatarsCount/GetAvatarStruct + SetHelmetRef/SetWeaponRef/SetOffhandRef + LockPalette/MaybeUpdateMainPalette/PulseRGBModifiers mechanically translated (unverified, r681); animation loading/drawing host raster. CENSUS r863: SetupRGBModification missing; GetPaperdollImage is GUI/host. Residue otherwise host raster. r872 mechanical-copy (unverified): ported SetupRGBModification (CharAnimations.cpp:2855) next to the ported setupGlobalRGBModification — applies the per-part ColorMods (8 RGBModifiers per PaletteType) across the palette gradient ranges via applyMod, copying the 0–3 and 0xA8–0xAF blocks unchanged. Sanity-checked tint ranges/copied blocks/type offset. Its caller SetupColors is still a host-palette stub (later stage), so this is a piece of the palette-modification subsystem. r873 mechanical-copy (unverified): ported SetupPaperdollColours (CharAnimations.cpp:2930) — builds the paperdoll palette from the Colors array (seven 12-color gradients via injected getPalette16 + type byte-shift, then the 8-color minor/major/metal/leather/skin block copies + shadow). Fills the Projectile.js setupPaperdollColours seam and is a SetupColors dependency. Sanity-checked gradients/copied blocks/shadow/type-shift. SetupColors itself still blocked on the palettes16/32 gradient-loading infra + GetPalette32 + PST anim-type constants. Phase 2: the avatar-table law (avatars.2da lookup/stance/animation selection: LoadTable :58, GetAnimResRef :615-641) moved from @grb/core avatars.js into engine/core/Avatars.js (the animation-class portion remains in engine/core/CharAnimations.js). Vendored unhardcoded tables moved to engine/data/unhardcoded. boot.js/host import from engine.",
-			"target": "packages/engine/src/core/CharAnimations.js",
-			"tests": [
-				"packages/engine/test/batch16-scriptedanimation3.test.js",
-				"packages/engine/test/batch48-charanimations.test.js"
-			],
-			"round": 873,
-			"portPercent": 100
-		},
 		"core/CharAnimations.h": {
 			"loc": 305,
 			"functions": 0,
@@ -4295,6 +4280,10 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "SDL 2 driver → platform-web canvas-video.js (r921): RenderCopyShaded + Shaders/BlitRGBA.glsl (COLOR_MOD/ALPHA_MOD/HALFTRANS/GREY/SEPIA/stencil channels + dither), SetTextureBlendMode, UpdateRenderTarget and the Draw*Imp primitives mirrored on canvas 2D.",
+			"tests": [
+				"packages/platform-web/test/canvas-video.test.js"
+			],
 			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
@@ -4351,7 +4340,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md)",
+			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md) · r921: BlitGameSprite/BlitSprite/BlitSpriteClipped's platform-free half lives in engine core/Video/Video.js; the canvas driver (platform-web canvas-video.js) is the native half.",
 			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
@@ -4833,6 +4822,16 @@
 				"packages/engine/test/itm-real-disc.test.js",
 				"packages/engine/test/spl-decode.test.js",
 				"packages/engine/test/eff-decode.test.js"
+			]
+		},
+		{
+			"source": "core/Video/Video.{h,cpp} + plugins/SDLVideo/{SDLVideo,SDL20Video}.cpp + core/FogRenderer.cpp (draw-move milestone 1)",
+			"target": "packages/engine/src/core/Video/Video.js (VideoBuffer, BlitGameSprite, BlitSpriteClipped) + packages/platform-web/src/canvas-video.js (canvas driver) + core/FogRenderer.js (FillFog, DrawFogCellBAM)",
+			"status": "verified",
+			"notes": "First milestone of moving world drawing into the engine (decisions.md 2026-11-19). The engine Video owns sprite-blit clipping and flag bookkeeping; the canvas driver mirrors the GL shader law (BlitRGBA.glsl) and SDL blend table. apps/game draws its fog layer through the engine FogRenderer + driver (the host's own fog subclass and fogowar decode are gone).",
+			"tests": [
+				"packages/engine/test/video-blit.test.js",
+				"packages/platform-web/test/canvas-video.test.js"
 			]
 		}
 	]

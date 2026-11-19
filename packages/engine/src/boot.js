@@ -100,6 +100,7 @@ import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
+import { PixelFormat } from "./core/Video/Pixels.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -128,6 +129,11 @@ import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlkSync } from "./plugins/TLKImporter/TLKImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
+
+/** Decoded BAM frames are RGBA with a real alpha channel. Upstream BAM frames are
+ * colour-keyed (HasTransparency, Sprite2D.cpp:73–76), so the sprite must report
+ * transparency or BlitSpriteClipped would drop BLENDED (SDLVideo.cpp:464–466). */
+const BAM_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 const resref = (name) =>
@@ -492,7 +498,7 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 			for (let i = 0; i < bam.logicalFrameCount; i++) {
 				try {
 					const d = bam.decodeFrame(i, bam.palette);
-					frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, null, d.w * 4));
+					frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, BAM_RGBA, d.w * 4));
 				} catch (err) {
 					logger.once?.(
 						`bam-frame:${key}:${i}`,

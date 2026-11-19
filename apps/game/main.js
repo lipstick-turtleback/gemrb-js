@@ -8,11 +8,9 @@ import {
 	ADIRF,
 	ASI,
 	avatarStance,
-	BlitFlags,
+	BufferFormat,
 	bootEngine,
-	CELL_SIZE,
 	composeAreaView,
-	FogDirection,
 	FogMapData,
 	FogRenderer,
 	HCStrings,
@@ -22,8 +20,8 @@ import {
 	LOG_LEVEL,
 	MAX_ORIENT,
 	mainLogger,
-	OPAQUE_FOG,
 	parseBam,
+	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
 	stanceAnimRef,
@@ -108,6 +106,7 @@ import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-fi
 // Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
 window.__grbBlockCache = blockCache;
 
+import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -1056,76 +1055,30 @@ async function boot(filesystem, label) {
 		? { x: startX || area.canvas.width / 2, y: startY || area.canvas.height / 2 }
 		: entrancePos;
 	const view = { x: 0, y: 0, zoom: 1 };
-	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the
-	// explored/visible masks (Map.updateFog each tick); the host fills the fog
-	// cells — opaque black for unexplored, half-black for explored-but-not-visible.
-	// Hard cell edges are interim (the BAM-smoothed borders are the drawVisibleCell/
-	// drawExploredCell/drawVPBorders raster seams, still stubs).
-	// Fog is drawn into an offscreen layer that is rebuilt only when the camera cell window or
-	// the explored/visible bitmaps change (GemRB redraws every frame in C++; per-cell canvas
-	// calls + FogPoint allocation are too costly in JS).
-	const fogCanvas = document.createElement("canvas");
-	let fctx = fogCanvas.getContext("2d");
+	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the explored/visible
+	// masks (Map.updateFog each tick) and draws the fog. The layer is rebuilt only when the
+	// camera cell window or the masks change (GemRB redraws every frame; per-cell canvas calls
+	// are too costly in JS to repeat 60 times a second).
+	// The engine's Video over the viewport canvas (canvas driver, @grb/platform-web/canvas-video).
+	// Milestone 1 of moving world drawing into the engine (decisions.md 2026-11-19): the fog
+	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
+	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
+	const gameVideo = createCanvasVideo(canvas);
+	gameVideo.pushDrawingBuffer(gameVideo.display); // the bottom of the buffer stack
+	let fogBuf = null;
 	let fogKey = "";
-	const fogOrigin = { x: 0, y: 0 }; // integer camera origin the cached layer was drawn for
 	const hashBitmap = (bm, h) => {
 		const d = bm.data();
 		let hash = h;
 		for (let i = 0; i < d.length; i++) hash = Math.imul(hash ^ d[i], 16777619);
 		return hash >>> 0;
 	};
-	const fogRenderer = new (class extends FogRenderer {
-		fillFog(p, numRowItems, flags) {
-			const ctx = fctx;
-			ctx.fillStyle = flags === OPAQUE_FOG ? "#000000" : "rgba(0,0,0,0.55)";
-			ctx.fillRect(p.x + fogOrigin.x, p.y + fogOrigin.y, numRowItems * CELL_SIZE, CELL_SIZE);
-		}
-	})();
-	// BAM-smoothed fog borders (FogRenderer.cpp DrawFogCellBAM): blit the fogowar
-	// edge/corner sprite at the cell with the per-direction mirror + half-trans.
-	fogRenderer.services.blitGameSprite = (spr, p, flags) => {
-		if (!spr?.image) return;
-		const ctx = fctx;
-		ctx.save();
-		ctx.globalAlpha = flags & BlitFlags.HALFTRANS ? 0.55 : 1;
-		ctx.translate(p.x + fogOrigin.x + CELL_SIZE / 2, p.y + fogOrigin.y + CELL_SIZE / 2);
-		ctx.scale(flags & BlitFlags.MIRRORX ? -1 : 1, flags & BlitFlags.MIRRORY ? -1 : 1);
-		ctx.drawImage(spr.image, -CELL_SIZE / 2 + (spr.x ?? 0), -CELL_SIZE / 2 + (spr.y ?? 0));
-		ctx.restore();
-	};
-	(async () => {
-		const bytes = await eng.scheduler.getBytes("fogowar", TYPE_BY_EXT.bam).catch(() => null);
-		if (!bytes) {
-			warnMissing("fog BAM FOGOWAR — not in install, hard-cell fog fallback");
-			return;
-		}
-		try {
-			const bam = await parseBam({ name: "fogowar", bytes }, { compression: webCompression });
-			const frame = async (i) => {
-				const d = bam.decodeFrame(i, null);
-				const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
-				const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
-				liveBitmaps.add(image);
-				return { image, x: d.x, y: d.y };
-			};
-			const N = await frame(0);
-			const W = await frame(1);
-			const NW = await frame(2);
-			const D = FogDirection;
-			const s = [];
-			s[D.N] = N;
-			s[D.W] = W;
-			s[D.NW] = NW;
-			s[D.S] = N; // mirrors applied via BAM_FLAGS at blit
-			s[D.E] = W;
-			s[D.SW] = NW;
-			s[D.NE] = NW;
-			s[D.SE] = NW;
-			fogRenderer.fogSprites = s;
-		} catch (err) {
-			warnMissing(`fog BAM FOGOWAR not decodable (hard-cell fallback): ${err?.message ?? err}`);
-		}
-	})();
+	const fogRenderer = new FogRenderer(false, {
+		videoDriver: gameVideo,
+		getFactoryResource: (ref) => eng.cache.peekBamFactory(ref),
+	});
+	if (!fogRenderer.fogSprites?.length)
+		warnMissing("fog BAM FOGOWAR — not in install, hard-cell fog fallback");
 	const clampView = () => {
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
@@ -1886,18 +1839,15 @@ async function boot(filesystem, label) {
 			const key = `${Math.floor(view.x)},${Math.floor(view.y)},${fw},${fh},${hashBitmap(map.visibleBitmap, hashBitmap(map.exploredBitmap, 2166136261))}`;
 			if (key !== fogKey) {
 				fogKey = key;
-				if (fogCanvas.width !== fw || fogCanvas.height !== fh) {
-					fogCanvas.width = fw;
-					fogCanvas.height = fh;
-					fctx = fogCanvas.getContext("2d");
+				// The fog layer is a driver buffer the size of the visible world rect (larger
+				// than the screen when zoomed out), drawn in camera-relative coordinates.
+				if (!fogBuf || fogBuf.size().w !== fw || fogBuf.size().h !== fh) {
+					if (fogBuf) gameVideo.destroyBuffer(fogBuf);
+					fogBuf = gameVideo.createBuffer(new Region(0, 0, fw, fh), BufferFormat.DISPLAY_ALPHA);
 				}
-				fctx.setTransform(1, 0, 0, 1, 0, 0);
-				fctx.clearRect(0, 0, fw, fh);
-				fctx.imageSmoothingEnabled = false;
-				// the renderer emits world coords (p + view); shift so the layer origin = camera
-				fogOrigin.x = Math.floor(view.x);
-				fogOrigin.y = Math.floor(view.y);
-				fctx.setTransform(1, 0, 0, 1, -fogOrigin.x, -fogOrigin.y);
+				fogBuf.clear();
+				gameVideo.pushDrawingBuffer(fogBuf);
+				gameVideo.setScreenClip(new Region(0, 0, fw, fh));
 				fogRenderer.drawFog(
 					new FogMapData(
 						map.exploredBitmap,
@@ -1908,8 +1858,10 @@ async function boot(filesystem, label) {
 						map.largeFog,
 					),
 				);
+				gameVideo.setScreenClip(null);
+				gameVideo.popDrawingBuffer();
 			}
-			ctx.drawImage(fogCanvas, Math.floor(view.x), Math.floor(view.y));
+			ctx.drawImage(fogBuf.canvas, Math.floor(view.x), Math.floor(view.y));
 		}
 		// Label chrome uses screen pixels. The BAM cycle hotspot supplies the
 		// world-space head position, stable across frames within the same stance.
@@ -2248,6 +2200,7 @@ async function boot(filesystem, label) {
 	// viewport so the canvas buffer and click-to-world transform stay aligned.
 	const viewportObserver = new ResizeObserver(() => {
 		sizeCanvas();
+		gameVideo.resize(canvas.width, canvas.height);
 		clampView();
 	});
 	viewportObserver.observe(stage);

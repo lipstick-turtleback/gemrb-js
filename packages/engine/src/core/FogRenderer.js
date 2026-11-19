@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/FogRenderer.cpp core/FogRenderer.h
 // Purpose: FogRenderer implementation for core engine behavior.
-// Readiness: 62% (partial) / 50% (partial)
+// Readiness: 75% (partial) / 50% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,7 +19,7 @@
 // Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
 // becomes a plain array indexed by the Direction value.
 
-import { BasePoint, Point } from "./Region.js";
+import { BasePoint, Point, Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
@@ -89,7 +89,13 @@ export const TRANSPARENT_FOG = BlitFlags.HALFTRANS | BlitFlags.BLENDED; // FogRe
 export class FogRenderer {
 	constructor(doBAMRendering = false, services = {}) {
 		this.services = services;
-		this.videoCanRenderGeometry = !doBAMRendering; // FogRenderer.cpp:38–44
+		// the engine Video driver (upstream's global VideoDriver); null in headless tests
+		this.videoDriver = services.videoDriver ?? null;
+		// FogRenderer.cpp:38–44: geometry only when the driver can draw raw geometry
+		this.videoCanRenderGeometry =
+			!doBAMRendering && (this.videoDriver ? this.videoDriver.canDrawRawGeometry() : true);
+		// FogRenderer.cpp:43 — load the fogowar sprites up front when a factory is wired
+		if (services.getFactoryResource) this.fogSprites = this.loadFogSprites();
 		this.start = new FogPoint(0, 0);
 		this.p0 = new Point(0, 0);
 	}
@@ -190,8 +196,11 @@ export class FogRenderer {
 		}
 	}
 
-	/** FillFog (FogRenderer.cpp:389–393) — host raster. */
-	fillFog(_p, _numRowItems, _flags) {}
+	/** FillFog (FogRenderer.cpp:389–393): one black rect over `numRowItems` cells. */
+	fillFog(p, numRowItems, flags) {
+		const r = new Region(p.x, p.y, CELL_SIZE * numRowItems, CELL_SIZE);
+		this.videoDriver?.drawRect(r, new Color(0, 0, 0, 255), true, flags);
+	}
 
 	/** DrawVisibleCell (FogRenderer.cpp:152–184) — edge/corner fog direction from the
 	 * visible mask; BAM/geometry border + smoothing, else half-black fill. */
@@ -246,9 +255,12 @@ export class FogRenderer {
 	/** DrawVPBorders (FogRenderer.cpp:343–387) — host raster. */
 	drawVPBorders() {}
 
-	/** DrawFogCellBAM (FogRenderer.cpp:186–189) — mechanical port, unverified (host blit). */
+	/** DrawFogCellBAM (FogRenderer.cpp:186–189). */
 	drawFogCellBAM(p, direction, flags) {
-		this.services.blitGameSprite?.(this.fogSprites?.[direction], p, flags | BAM_FLAGS[direction]);
+		const spr = this.fogSprites?.[direction];
+		const f = flags | BAM_FLAGS[direction];
+		if (this.videoDriver) this.videoDriver.blitGameSprite(spr, p, f);
+		else this.services.blitGameSprite?.(spr, p, f);
 	}
 
 	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — mechanical port, unverified. */
@@ -259,7 +271,8 @@ export class FogRenderer {
 			return true;
 		}
 		// no fog BAM / blit service loaded -> let the caller fill the cell instead
-		if (!this.fogSprites || !this.services?.blitGameSprite) return false;
+		if (!this.fogSprites?.length || !(this.videoDriver || this.services?.blitGameSprite))
+			return false;
 		return this.drawFogCellByDirectionBAMs(p, direction, flags);
 	}
 

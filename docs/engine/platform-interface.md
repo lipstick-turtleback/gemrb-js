@@ -77,7 +77,29 @@ tooling. Implementations: node `zlib.*Sync`, web `fflate` (`unzlibSync`/`zlibSyn
 
 ### video (drawing primitives)
 
-`VideoService` — the raster seam (GemRB `Video` plugin):
+**Engine `Video` driver (the target contract, 2026-11-19).** World drawing moves into the
+engine in milestones (decisions.md 2026-11-19). Engine code draws through
+`core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
+clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
+only the native half as `services`:
+
+- `newVideoBuffer(region, format) → VideoBuffer` (subclass with `clearRegion`,
+  `copyPixels`, `renderOnDisplay`), `createDriverDisplay()`, `createSprite(rgn, px, fmt)`
+- `blitSpriteNativeClipped(sprite, src, dst, flags, tint)`: copies one Sprite2D honouring
+  the `BlitFlags` (mirror, alpha/colour mod, half-trans, grey/sepia, blend modes, stencil
+  channels with dither)
+- `blitVideoBuffer(buf, p, flags, tint)`
+- `drawRectImp`, `drawLineImp`, `drawLinesImp`, `drawPointImp`, `drawPointsImp`,
+  `drawPolygonImp`, `drawEllipseImp`, `drawCircleImp`
+- `swapBuffersImp(buffers)`, `getMilliseconds()`, `getVirtualRefreshCap()`,
+  `canDrawRawGeometry()`
+
+The browser implementation is `@grb/platform-web/canvas-video` (`createCanvasVideo(canvas)`).
+It mirrors SDL20VideoDriver and the GL shader law of `Shaders/BlitRGBA.glsl`. The fog of war
+already draws through it.
+
+`VideoService` below is the older, simpler raster seam (GemRB `Video` plugin). It stays
+until the remaining drawing milestones retire it:
 
 - `createCanvas(w, h) → Surface` (offscreen RGBA target)
 - `blit(src, dx, dy, opts?)` — draw a surface/frame (BAM frame, MOS, TIS tile)

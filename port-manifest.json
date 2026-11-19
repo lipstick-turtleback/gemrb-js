@@ -8,6 +8,21 @@
 		"license": "GPL-2.0-or-later"
 	},
 	"files": {
+		"core/CharAnimations.cpp": {
+			"loc": 3031,
+			"functions": 58,
+			"kind": "port",
+			"wave": 6,
+			"status": "partial",
+			"notes": "avatar accessor slice + all 19 Add*Suffix resref builders (FF/FF2/NF/VHR/VHR2/VHR3/Six/LR/LR2/LR3/MHR/MMR/MMR2/HL/TwoFile/TwoFiles5/TwoPiece/PST) + GetAnimResRef dispatcher + GetEquipmentResRef/GetLREquipmentRef/GetMHREquipmentRef/GetVHREquipmentRef + GetPartPalette/GetShadowPalette/GetShadowAnimation/GetZOrder/GetAvatarsCount/GetAvatarStruct + SetHelmetRef/SetWeaponRef/SetOffhandRef + LockPalette/MaybeUpdateMainPalette/PulseRGBModifiers mechanically translated (unverified, r681); animation loading/drawing host raster. CENSUS r863: SetupRGBModification missing; GetPaperdollImage is GUI/host. Residue otherwise host raster. r872 mechanical-copy (unverified): ported SetupRGBModification (CharAnimations.cpp:2855) next to the ported setupGlobalRGBModification — applies the per-part ColorMods (8 RGBModifiers per PaletteType) across the palette gradient ranges via applyMod, copying the 0–3 and 0xA8–0xAF blocks unchanged. Sanity-checked tint ranges/copied blocks/type offset. Its caller SetupColors is still a host-palette stub (later stage), so this is a piece of the palette-modification subsystem. r873 mechanical-copy (unverified): ported SetupPaperdollColours (CharAnimations.cpp:2930) — builds the paperdoll palette from the Colors array (seven 12-color gradients via injected getPalette16 + type byte-shift, then the 8-color minor/major/metal/leather/skin block copies + shadow). Fills the Projectile.js setupPaperdollColours seam and is a SetupColors dependency. Sanity-checked gradients/copied blocks/shadow/type-shift. SetupColors itself still blocked on the palettes16/32 gradient-loading infra + GetPalette32 + PST anim-type constants. Phase 2: the avatar-table law (avatars.2da lookup/stance/animation selection: LoadTable :58, GetAnimResRef :615-641) moved from @grb/core avatars.js into engine/core/Avatars.js (the animation-class portion remains in engine/core/CharAnimations.js). Vendored unhardcoded tables moved to engine/data/unhardcoded. boot.js/host import from engine. · r921 audit correction: GetAnimation (:813–905) ports stance substitution/sequencing only and returns null — the resource-loading half (GetAnimResRef → GetFactoryResource → Animation per part, mirroring, caching) is missing, as are SetupColors (palettes) and DropAnims; boot's createCharAnimationsFactory passes empty services. apps/game/sprites.js stands in for the missing half (draw-move milestone 3).",
+			"target": "packages/engine/src/core/CharAnimations.js",
+			"tests": [
+				"packages/engine/test/batch16-scriptedanimation3.test.js",
+				"packages/engine/test/batch48-charanimations.test.js"
+			],
+			"round": 873,
+			"portPercent": 85
+		},
 		"core/EffectQueue.cpp": {
 			"loc": 2521,
 			"functions": 85,
@@ -57,11 +72,12 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/FogRenderer.js",
 			"tests": [
-				"packages/engine/test/batch53-fogrenderer.test.js"
+				"packages/engine/test/batch53-fogrenderer.test.js",
+				"packages/engine/test/video-blit.test.js"
 			],
 			"round": 679,
-			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
-			"portPercent": 62
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921: FillFog (DrawRect, :389–393) and DrawFogCellBAM (BlitGameSprite, :186–189) draw through the engine Video; the constructor loads the fogowar sprites (:43) and gates geometry on CanDrawRawGeometry (:38–44). The browser host's fog now runs entirely through this path. Remaining: DrawVPBorders, the raw-geometry path.",
+			"portPercent": 75
 		},
 		"core/FogRenderer.h": {
 			"loc": 127,
@@ -925,11 +941,12 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": [
-				"packages/engine/test/batch52-video.test.js"
+				"packages/engine/test/batch52-video.test.js",
+				"packages/engine/test/video-blit.test.js"
 			],
 			"round": 679,
-			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; mechanically translated as host-driver delegations (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
-			"portPercent": 85
+			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; mechanically translated as host-driver delegations (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921 (draw-move milestone 1): BlitSprite(p, clip) now hands off to the virtual BlitSprite(src, dst); BlitGameSprite/BlitSpriteClipped (SDLVideo.cpp:368–482, platform-free) lifted into Video so every JS driver shares them; the native copy is services.blitSpriteNativeClipped (platform-web canvas-video.js). Remaining: SwapBuffers fps-cap wait, GetScreenshot.",
+			"portPercent": 92
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
@@ -939,11 +956,12 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": [
-				"packages/engine/test/batch52-video.test.js"
+				"packages/engine/test/batch52-video.test.js",
+				"packages/engine/test/video-blit.test.js"
 			],
 			"round": 454,
-			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables); drawing primitives/SwapBuffers/display driver are the host video seam",
-			"portPercent": 60
+			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables); drawing primitives/SwapBuffers/display driver are the host video seam · r921: VideoBuffer base class (Video.h:27–47), BlitGameSprite, BlitSprite(src,dst), BlitVideoBuffer, CanDrawRawGeometry, GetScreenSize ported.",
+			"portPercent": 85
 		},
 		"plugins/FXOpcodes/FXOpcodes.cpp": {
 			"loc": 8678,
@@ -1226,8 +1244,8 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-19",
-		"round": 920,
-		"updated": "2026-11-16",
+		"round": 921,
+		"updated": "2026-11-19",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
 			"date": "2026-11-16",

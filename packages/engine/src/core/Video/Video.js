@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 85% (partial) / 60% (partial)
+// Readiness: 92% (partial) / 85% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,8 +16,18 @@
 // (DrawRectImp/DrawLineImp/...), SwapBuffers and display creation are abstract
 // — the host video plugin (platform-web canvas) implements them.
 //
+// Sprite blits (milestone 1 of moving world drawing into the engine, 2026-11-19):
+// BlitGameSprite / BlitSprite(src, dst) / BlitSpriteClipped are pure virtuals in
+// Video.h:150–157 that every upstream driver gets from SDLVideoDriver
+// (SDLVideo.cpp:368–482). Their clipping and flag bookkeeping is platform-free, so it
+// lives here and every JS driver shares it; only the native copy
+// (BlitSpriteNativeClipped, SDL20Video.cpp:380–441) is the driver's
+// `services.blitSpriteNativeClipped`.
+//
 // Deviations: NewVideoBuffer is injected (services.newVideoBuffer); the
-// VideoBufferPtr shared_ptr/deque collapses to JS array references.
+// VideoBufferPtr shared_ptr/deque collapses to JS array references. The RLE sprite
+// branch and the colour-key palette hack (SDLVideo.cpp:456–476) are skipped: engine
+// sprites are decoded RGBA, never RLE or paletted.
 
 import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
@@ -36,6 +46,57 @@ export function applyFlagsForColor(inCol, flags) {
 	// clear handled flags.
 	f &= ~(BlitFlags.HALFTRANS | BlitFlags.GREY | BlitFlags.SEPIA | BlitFlags.COLOR_MOD);
 	return { color: outC, flags: f };
+}
+
+/**
+ * VideoBuffer (Video.h:27–47) — a drawing target with its own origin. Drivers subclass
+ * it and implement clear(rgn), copyPixels and renderOnDisplay.
+ */
+export class VideoBuffer {
+	constructor(r) {
+		this.rect = new Region(r.x, r.y, r.w, r.h); // Video.h:29
+	}
+
+	/** Size (Video.h:35). */
+	size() {
+		return this.rect.size;
+	}
+
+	/** Origin (Video.h:36). */
+	origin() {
+		return this.rect.origin;
+	}
+
+	/** Rect (Video.h:37). */
+	getRect() {
+		return this.rect;
+	}
+
+	/** SetOrigin (Video.h:39). */
+	setOrigin(p) {
+		this.rect.x = p.x;
+		this.rect.y = p.y;
+	}
+
+	/** Clear (Video.h:41–42) — no region clears the whole buffer. */
+	clear(rgn = new Region(0, 0, this.rect.w, this.rect.h)) {
+		this.clearRegion(rgn);
+	}
+
+	/** Clear(const Region&) (Video.h:42) — pure virtual, driver-implemented. */
+	clearRegion(_rgn) {
+		throw new Error("VideoBuffer.clearRegion is driver-implemented");
+	}
+
+	/** CopyPixels (Video.h:44) — pure virtual, driver-implemented. */
+	copyPixels(_bufDest, _pixelBuf, _pitch) {
+		throw new Error("VideoBuffer.copyPixels is driver-implemented");
+	}
+
+	/** RenderOnDisplay (Video.h:46) — pure virtual, driver-implemented. */
+	renderOnDisplay(_display) {
+		throw new Error("VideoBuffer.renderOnDisplay is driver-implemented");
+	}
 }
 
 /** BufferFormat (Video.h:61–68). */
@@ -67,7 +128,9 @@ export class Video {
 
 	/** ClippedDrawingRect (Video.cpp:54–69). */
 	clippedDrawingRect(target, clip = null) {
-		const bufRgn = new Region(new Point(0, 0), this.drawingBuffer.size());
+		// upstream always has a drawing buffer pushed; before the first push the
+		// screen is the target
+		const bufRgn = new Region(new Point(0, 0), this.drawingBuffer?.size() ?? this.screenSize);
 		let r = target.intersect(this.screenClip).intersect(bufRgn);
 		if (clip) r = clip.intersect(r);
 		// the clip must be "safe" — no negative values.
@@ -184,6 +247,67 @@ export class Video {
 		);
 	}
 
+	/** CanDrawRawGeometry (Video.h:146) — false unless the driver says otherwise. */
+	canDrawRawGeometry() {
+		return this.services.canDrawRawGeometry?.() ?? false;
+	}
+
+	/** GetScreenSize (Video.h:137). */
+	getScreenSize() {
+		return this.screenSize;
+	}
+
+	/**
+	 * BlitGameSprite (Video.h:156; SDLVideo.cpp:376–381): source = the whole frame,
+	 * destination = `p - Frame.origin` at frame size.
+	 */
+	blitGameSprite(spr, p, flags, tint = new Color()) {
+		if (!spr) return;
+		const srect = new Region(0, 0, spr.Frame.w, spr.Frame.h);
+		const drect = new Region(p.x - spr.Frame.x, p.y - spr.Frame.y, spr.Frame.w, spr.Frame.h);
+		this.blitSpriteClipped(spr, srect, drect, flags, tint);
+	}
+
+	/** BlitSprite(spr, src, dst, flags, tint) (Video.h:153; SDLVideo.cpp:368–374). */
+	blitSpriteRegion(spr, src, dst, flags, tint = new Color()) {
+		const d = new Region(dst.x - spr.Frame.x, dst.y - spr.Frame.y, dst.w, dst.h);
+		this.blitSpriteClipped(spr, src, d, flags, tint);
+	}
+
+	/**
+	 * BlitSpriteClipped (SDLVideo.cpp:406–482), SDL2 branch: the clip is computed only to
+	 * skip fully clipped blits; the original src/dst go to the native copy. Then the
+	 * sprite's own MIRRORX/MIRRORY renderFlags are XORed in, its BLEND_MASK bits ORed in,
+	 * and BLENDED dropped when the sprite has no transparency.
+	 */
+	blitSpriteClipped(spr, src, dst, flags, tint) {
+		const dclipped = this.clippedDrawingRect(dst);
+		const s = new Region(src);
+		let trim = dst.h - dclipped.h;
+		if (trim) {
+			s.h -= trim;
+			if (dclipped.y > dst.y) s.y += trim; // top clipped
+		}
+		trim = dst.w - dclipped.w;
+		if (trim) {
+			s.w -= trim;
+			if (dclipped.x > dst.x) s.x += trim; // left clipped
+		}
+		if (dclipped.size.isInvalid() || s.size.isInvalid()) return;
+		let f = flags;
+		if (spr.renderFlags & BlitFlags.MIRRORX) f ^= BlitFlags.MIRRORX;
+		if (spr.renderFlags & BlitFlags.MIRRORY) f ^= BlitFlags.MIRRORY;
+		f |= spr.renderFlags & BlitFlags.BLEND_MASK;
+		if (!spr.hasTransparency()) f &= ~BlitFlags.BLENDED;
+		// SDL2: "lets just not worry about clipping" — the original rects go through.
+		this.services.blitSpriteNativeClipped?.(spr, src, dst, f, tint);
+	}
+
+	/** BlitVideoBuffer (Video.h:162) — driver-implemented. */
+	blitVideoBuffer(buf, p, flags, tint = new Color()) {
+		this.services.blitVideoBuffer?.(buf, p, flags, tint);
+	}
+
 	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — mechanical port, unverified. */
 	blitGameSpriteWithPalette(spr, pal, p, flags, tint) {
 		if (pal) {
@@ -196,7 +320,7 @@ export class Video {
 		}
 	}
 
-	/** BlitSprite (Video.cpp:178–202) — mechanical port, unverified (host BlitSpriteImp). */
+	/** BlitSprite (Video.cpp:178–202) — clip, then the virtual BlitSprite(src, dst). */
 	blitSprite(spr, p, clip, flags) {
 		const dst = new Region(
 			p.x - spr.Frame.origin.x,
@@ -215,7 +339,7 @@ export class Video {
 		// re-add the Pos because the next (public) stage removes it again
 		fClip.x += spr.Frame.x;
 		fClip.y += spr.Frame.y;
-		this.services.blitSpriteImp?.(spr, src, fClip, flags | BlitFlags.BLENDED);
+		this.blitSpriteRegion(spr, src, fClip, flags | BlitFlags.BLENDED);
 	}
 
 	/** DrawCircle (Video.cpp:316–320) — mechanical port, unverified (host DrawCircleImp). */

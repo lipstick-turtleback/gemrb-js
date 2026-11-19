@@ -16,7 +16,8 @@
 		"./input": "./src/input.js",
 		"./audio": "./src/audio.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js",
-		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
+		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js",
+		"./canvas-video": "./src/canvas-video.js"
 	},
 	"peerDependencies": {
 		"@grb/engine": "*"

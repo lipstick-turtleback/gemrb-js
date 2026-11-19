@@ -1635,10 +1635,10 @@ and logic. Census against the oracle (`_blobs_/gemrb-master/gemrb`):
   (`View.cpp` 966, `WindowManager.cpp` 807, `TextArea.cpp` 753, `Window.cpp` 737,
   `Button.cpp` 724, `EventMgr.cpp` 535, `ScrollView.cpp` 402, `Control.cpp` 352, plus
   `GameControl.cpp` 2930) and `core/GUI/TextSystem` ~1.9k more. On our side only `GameControl.js`
-  is substantial (1275); `View/Window/WindowManager/Button/Label/TextArea/ScrollBar/Slider/
-  TextEdit/EventMgr/Font` are 28–225-line seams, and `Console/GUIAnimation/GUIFactory/
-  MapControl/Progressbar/ScrollView/Tooltip/WorldMapControl/TextSystem/{GemMarkup,TextContainer}`
-  are 8-line stubs. `boot-plan.md` § "UI strategy" overstates this ("much of the GUI logic …
+  is substantial (1275). View, Window, WindowManager, Button, Label, TextArea, ScrollBar,
+  Slider, TextEdit, EventMgr and Font are 28–225-line seams, and Console, GUIAnimation,
+  GUIFactory, MapControl, Progressbar, ScrollView, Tooltip, WorldMapControl and
+  TextSystem's GemMarkup/TextContainer are 8-line stubs. `boot-plan.md` § "UI strategy" overstates this ("much of the GUI logic …
   already ported").
 - **The GUI logic is Python.** The in-game windows are GUIScripts, not C++: `ActionsWindow.py`
   1671, `GUISTORE.py` 2011, `InventoryCommon.py` 1194, `Spellbook.py` 928, `GUIMG.py` 839,
@@ -1686,3 +1686,137 @@ touched, and every panel still only projects engine state (rule 5).
   switcher stays in the header.
 
 This is still interim chrome until the CHU port (see the census entry above).
+
+## 2026-11-19 — Whole-engine gap audit (what is missing)
+
+Independent check of the ledger (`port-status.md`, last generated round 920, 2026-11-16)
+against the code and the oracle.
+
+- **Script surface is complete by name.** A runtime diff of every link array against
+  `GameScript.cpp`'s tables shows actions 637 bound vs 624 upstream with a handler, triggers
+  429 vs 421, objects 139 vs 139. Only `CreateVisualEffectObjectSticky`
+  (`GameScript.cpp` actionnames) is unbound. The no-op handlers (`buystuff`, `layhands`,
+  `movecursorpoint`, `setcutscenebreakable`, the `assign`/`eval` triggers) match upstream no-ops
+  and TODOs. The risk is verification: `ActionLinks.js` carries 347 "unchecked" methods.
+- **Rendering and input orchestration sit in the host, not the engine.** `Map.drawMap` (Map.cpp:937+),
+  `drawStencil`/`drawWallPolygons`/`drawOverheadText`, and `GameControl.drawSelf`/`onMouseDown`/
+  `onMouseUp` forward to `services.*`. `apps/game/main.js` (2,558 lines) re-implements the
+  draw order, fog edges, ground piles, projectile streaks and click→select/move/attack/talk,
+  with 10 "interim" markers. That is engine behavior living in the view, against AGENTS rules
+  4 and 5. The host should only blit and forward events.
+- **Save/load is format-only.** `serializeGam`/`serializeSav`/`serializeAre`/`serializeCre`
+  exist, but no path writes live Game state, `SaveGameIterator` is an 8-line seam, and
+  `loadCampaignTemplate` throws "A saved party requires save-game loading".
+- **Audio: sounds only.** ACM/WAV effects play through the platform audio service. Music
+  (`MUSImporter`, the ACM `decoder`/`unpacker`), `core/Audio/*` (Ambient, AmbientMgr,
+  MusicLoop, Playback, SpatialMonitor) are 8-line seams, so there are no area ambients,
+  playlists or positional falloff.
+- **Character generation:** `core/CharGen.js` exists, but the host boots a provisional
+  fighter (CharGen.py:20 / CharGenEnd.py:112–140); there is no chargen flow.
+- **Real GUI:** see the CHU census entry above; there is no journal, area map, world-map
+  window, options or save screens.
+- **Largest unported slices (ledger):** `Interface.cpp` 35% (2.8k LOC left), `GSUtils.cpp`
+  53%, `GameScript.h` 40%, `Inventory.cpp` 68%, `VFS.cpp` 40% (write side), `GameData.cpp`
+  70%, `Container.cpp` ~82%.
+- **Verification debt:** 751 bulk-translated methods; 430 (57%) are unchecked, 186 reviewed,
+  135 test-pinned.
+- **Ledger drift:** `TlkOverride.js` says "100% ported" but targets
+  `packages/core/src/formats/tlk.js` in the deleted `@grb/core`; there is no TOH/TOT reader.
+  The report's hygiene warnings still point at archived `apps/web` / `e2e` files.
+
+## 2026-11-19 — Moving world drawing into the engine: state and plan
+
+Owner asked to move drawing out of `apps/game/main.js` into the engine. The behavior law is
+`specs/rendering-order.md`. This entry records what the engine actually has, dug from
+`Map.cpp`, `SDLVideo.cpp` and `SDL20Video.cpp`.
+
+**Upstream mechanics (not yet in the spec):**
+
+- `SDLVideoDriver::BlitGameSprite` (SDLVideo.cpp:376–381) builds the source rect from the
+  sprite frame and the destination as `p - Frame.origin`, then calls `BlitSpriteClipped`
+  (:406–482). That function clips against `ClippedDrawingRect`, XORs the sprite's own
+  MIRRORX/MIRRORY `renderFlags`, ORs in its `BLEND_MASK`, drops BLENDED when the sprite has no
+  transparency, and blanks palette colour 0 for ONE_MINUS_DST/DST/SRC blends. All of that is
+  platform-free and belongs in engine `Video`. Only the native copy is the driver's job.
+- Stencils (SDL20Video.cpp:387–441): a STENCIL_* blit renders into a scratch buffer, masks it
+  with one channel of the stencil texture, applies ALPHA_MOD/HALFTRANS, then copies to screen.
+  `Map::DrawStencil` (Map.cpp:2357–2386) fills each wall polygon with channels R = 0xff, or
+  0x80 for WF_DITHER (all walls); G = R for WF_COVERANIMS, else 0; B = 0xff (always opaque);
+  A = 0x80 (always dithered).
+- `SetDrawingStencilForScriptable` (Map.cpp:1343–1392): birds never occluded; behind a wall →
+  STENCIL_DITHER plus ALPHA for selected or hovered actors and highlighted containers, else
+  RED. Area animations use GREEN unless NoWall (:1394–1415); VVCs and projectiles use BLUE
+  (dither on) (:1417–1462). A per-object stencil is built when an object is both in front of
+  and behind walls (`SetDrawingStencilForObject`, :1292–1341).
+- `WallsIntersectingRegion` (Map.cpp:1238–1290) indexes walls in 640×480 groups and splits them
+  into in-front and behind by `PointBehind(loc)`.
+
+**What the engine has today** (headless probe on the demo, AR0601/AR0602):
+
+- Per-object draw methods are ported and call `videoDriver.blitGameSprite*`. They cover
+  `TileOverlay.draw`, `AreaAnimation.draw`, `ScriptedAnimation.draw`, `Particles.draw`,
+  `Projectile.draw`, `Container` piles and `Actor.draw` (whose sprite part forwards to
+  `services.drawActor`). But nothing hands them a Video driver.
+- `Map.drawMap`, `redrawScreenStencil`, `drawStencil` and every `setDrawingStencilFor*` only
+  forward to `services.*`. The host re-implements the stack in `main.js` `drawWorld`.
+- Area animations load with **0 animation parts**. `map.wallGroups` is undefined. The TileMap
+  has **0 overlays**: the floor is the host's `composeAreaView` bake.
+- `CharAnimations.getAnimation` ports stance substitution and sequencing
+  (CharAnimations.cpp:813–905) but ends in `return null` ("host raster seam"). Its
+  `SetupColors`/`DropAnims` are empty, and `createCharAnimationsFactory` passes empty services.
+  The ledger's "100% verified" for CharAnimations is therefore overstated: `apps/game/sprites.js`
+  is the host's stand-in for the missing loading half.
+
+**Plan (each milestone lands on its own and keeps the browser host working):**
+
+1. Video: port `BlitGameSprite`/`BlitSpriteClipped`, buffers and stencil channels into engine
+   `Video`, plus a canvas driver in `@grb/platform-web` (a Sprite2D→bitmap cache and the
+   MIRROR/ALPHA_MOD/HALFTRANS/COLOR_MOD/BLENDED/ONE_MINUS_DST/GREY/SEPIA/STENCIL_* flags).
+   Pin the flag semantics with a recording driver.
+2. `Map::DrawMap` loop, the stencil functions and `DrawHighlightables` in the engine. Area
+   animations, VVCs, projectiles, piles, sparks and fog draw through engine objects with their
+   factories wired. Actors and terrain go through two named interim seams.
+3. `CharAnimations::GetAnimation` loading half + `SetupColors` palettes, so actors draw through
+   `Actor::Draw`; `sprites.js` resolution is deleted.
+4. Terrain: WED/TIS → TileMap/TileOverlay tiles, door tiles and water. Retires the floor bake.
+5. Input: `GameControl` OnMouseDown/Up/Over, target modes and cursors. Retires the interim
+   attack/talk input.
+
+**Contest to resolve:** the owner's 2026-11-18 call ("animated map parts always draw over the
+static art"; WF_COVERANIMS not honoured) conflicts with faithful STENCIL_GREEN. Milestone 2 has
+to either keep it as a recorded engine deviation or drop it.
+
+## 2026-11-19 — Draw-move milestone 1: engine Video + canvas driver
+
+First milestone of the plan above. The engine draws through its own `Video`, and the browser
+host's fog of war is the first consumer.
+
+- **Engine `Video` (core/Video/Video.js):** `VideoBuffer` (Video.h:27–47), `blitGameSprite`,
+  `blitSpriteRegion` (BlitSprite(src, dst)), `blitSpriteClipped`, `blitVideoBuffer`,
+  `canDrawRawGeometry`, `getScreenSize`. Upstream gets BlitGameSprite and BlitSpriteClipped
+  from SDLVideoDriver (SDLVideo.cpp:368–482), but their clipping and flag bookkeeping are
+  platform-free, so they live in `Video` and every JS driver shares them. Only the native copy
+  (`services.blitSpriteNativeClipped`) is the driver's. `BlitSprite(p, clip)` now hands off to
+  that path instead of a separate `blitSpriteImp` seam. Skipped: the RLE branch and the
+  colour-key palette hack, since engine sprites are decoded RGBA.
+- **BAM frames report transparency.** `boot.js` gives decoded BAM frames an RGBA
+  `PixelFormat`. Upstream BAM frames are colour-keyed, so `HasTransparency` is true; with a
+  null format `BlitSpriteClipped` would have dropped BLENDED from every frame.
+- **Canvas driver (`@grb/platform-web/canvas-video`):** mirrors SDL20VideoDriver. Shading
+  follows the GL path (`Shaders/BlitRGBA.glsl`): COLOR_MOD multiplies, GREY is the channel
+  mean, SEPIA lifts red 21 and drops blue 32, and ALPHA_MOD/HALFTRANS become a global alpha.
+  Stencil blits cut a scratch copy with one stencil channel, or a checkerboard under
+  STENCIL_DITHER. The blend table follows `SetTextureBlendMode`: ONE_MINUS_DST is canvas
+  `screen`, ADD is `lighter`, MOD/MUL are `multiply`. Primitives replace pixels unless BLENDED
+  or MOD (`UpdateRenderTarget`); filled polygons draw their rasterized spans.
+  Deviations (canvas limits): DST/SRC blends draw additively; a NONE sprite blit is
+  source-over; brightness/contrast stay 1.0; dither parity uses top-left screen coordinates.
+- **FogRenderer:** `FillFog` (DrawRect, FogRenderer.cpp:389–393) and `DrawFogCellBAM`
+  (BlitGameSprite, :186–189) draw through the driver. The constructor loads the fogowar
+  sprites (:43) and enables geometry only when the driver can draw it (:38–44). `apps/game`
+  dropped its `FogRenderer` subclass and its own fogowar decode: the fog layer is a driver
+  buffer drawn by the engine, and the host only composites it.
+- **Ledger:** CharAnimations.cpp corrected from verified to partial (85%), per the audit above.
+
+Pinned by `packages/engine/test/video-blit.test.js` (11) and
+`packages/platform-web/test/canvas-video.test.js` (13).

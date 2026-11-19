@@ -1,0 +1,229 @@
+// Canvas video driver (src/canvas-video.js): the GL shader law of RenderCopyShaded
+// (Shaders/BlitRGBA.glsl), the blend-mode table (SDL20Video.cpp:590–611) and the
+// driver wiring, against a recording canvas.
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { BlitFlags as F, Point, Region, Sprite2D } from "@grb/engine";
+import {
+	blitAlpha,
+	compositeOp,
+	createCanvasVideo,
+	shadeRGBA,
+	stencilChannel,
+	stencilMaskRGBA,
+} from "../src/canvas-video.js";
+
+test("shadeRGBA: COLOR_MOD multiplies by the tint, alpha untouched", () => {
+	const out = shadeRGBA(new Uint8ClampedArray([200, 100, 50, 77]), F.COLOR_MOD, {
+		r: 255,
+		g: 128,
+		b: 0,
+	});
+	assert.deepEqual([...out], [200, 50, 0, 77]);
+});
+
+test("shadeRGBA: GREY is the channel mean; SEPIA lifts red 21 and drops blue 32 (BlitRGBA.glsl:43–48)", () => {
+	const px = new Uint8ClampedArray([90, 60, 30, 255]); // mean 60
+	assert.deepEqual([...shadeRGBA(px, F.GREY)], [60, 60, 60, 255]);
+	assert.deepEqual([...shadeRGBA(px, F.SEPIA)], [81, 60, 28, 255]);
+	assert.deepEqual(
+		[...shadeRGBA(new Uint8ClampedArray([9, 9, 9, 255]), F.SEPIA)],
+		[30, 9, 0, 255],
+		"blue floors at 0",
+	);
+	assert.deepEqual([...shadeRGBA(px, F.GREY | F.SEPIA)], [60, 60, 60, 255], "GREY overrides SEPIA");
+});
+
+test("shadeRGBA: COLOR_MOD applies before GREY", () => {
+	const out = shadeRGBA(new Uint8ClampedArray([255, 255, 255, 255]), F.COLOR_MOD | F.GREY, {
+		r: 255,
+		g: 0,
+		b: 0,
+	});
+	assert.deepEqual([...out], [85, 85, 85, 255]);
+});
+
+test("blitAlpha: ALPHA_MOD takes the tint alpha, HALFTRANS halves it (SDL20Video.cpp:565–573)", () => {
+	assert.equal(blitAlpha(0), 1);
+	assert.equal(blitAlpha(F.ALPHA_MOD, { a: 102 }), 102 / 255);
+	assert.equal(blitAlpha(F.HALFTRANS), 127 / 255);
+	assert.equal(blitAlpha(F.ALPHA_MOD | F.HALFTRANS, { a: 100 }), 50 / 255);
+});
+
+test("compositeOp follows SetTextureBlendMode's precedence (SDL20Video.cpp:590–611)", () => {
+	assert.equal(compositeOp(F.ADD | F.BLENDED), "lighter");
+	assert.equal(compositeOp(F.MOD), "multiply");
+	assert.equal(compositeOp(F.ONE_MINUS_DST | F.BLENDED), "screen");
+	assert.equal(compositeOp(F.BLENDED), "source-over");
+	assert.equal(compositeOp(F.HALFTRANS), "source-over");
+	assert.equal(compositeOp(0), "source-over");
+});
+
+test("stencilChannel: RED/GREEN/BLUE pick r/g/b, everything else alpha (SDL20Video.cpp:490–497)", () => {
+	assert.equal(stencilChannel(F.STENCIL_RED | F.STENCIL_DITHER), 0);
+	assert.equal(stencilChannel(F.STENCIL_GREEN), 1);
+	assert.equal(stencilChannel(F.STENCIL_BLUE), 2);
+	assert.equal(stencilChannel(F.STENCIL_ALPHA), 3);
+});
+
+test("stencilMaskRGBA: without dither the cut is the channel value; with dither a checkerboard", () => {
+	// 2x2 stencil: red 0xff, 0x80, 0, 0xff
+	const s = new Uint8ClampedArray([255, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0]);
+	const plain = stencilMaskRGBA(s, 2, 2, 0, false);
+	assert.deepEqual([plain[3], plain[7], plain[11], plain[15]], [255, 128, 0, 255]);
+	const dith = stencilMaskRGBA(s, 2, 2, 0, true);
+	// covered pixels are cut where x + y is even, kept where odd; uncovered stay
+	assert.deepEqual([dith[3], dith[7], dith[11], dith[15]], [255, 0, 0, 255]);
+	const shifted = stencilMaskRGBA(s, 2, 2, 0, true, 1, 0);
+	assert.deepEqual(
+		[shifted[3], shifted[7], shifted[11], shifted[15]],
+		[0, 255, 0, 0],
+		"parity follows screen x",
+	);
+});
+
+// --- the driver against a recording canvas ---
+
+globalThis.ImageData ??= class {
+	constructor(data, w, h) {
+		this.data = data;
+		this.width = w;
+		this.height = h;
+	}
+};
+
+function fakeCanvas(w, h, log) {
+	const state = { globalAlpha: 1, globalCompositeOperation: "source-over" };
+	const ctx = {
+		...state,
+		imageSmoothingEnabled: true,
+		fillStyle: "",
+		strokeStyle: "",
+		lineWidth: 1,
+		save: () => log.push(["save"]),
+		restore: () => log.push(["restore"]),
+		translate: (...a) => log.push(["translate", ...a]),
+		scale: (...a) => log.push(["scale", ...a]),
+		beginPath() {},
+		rect() {},
+		clip: () => log.push(["clip"]),
+		clearRect: (...a) => log.push(["clearRect", ...a]),
+		fillRect: (...a) => log.push(["fillRect", ...a]),
+		strokeRect() {},
+		moveTo() {},
+		lineTo() {},
+		closePath() {},
+		stroke() {},
+		ellipse() {},
+		arc() {},
+		putImageData() {},
+		getImageData: (x, y, gw, gh) => ({ data: new Uint8ClampedArray(gw * gh * 4).fill(255) }),
+		drawImage(img, ...a) {
+			log.push(["drawImage", img.tag, ctx.globalAlpha, ctx.globalCompositeOperation, ...a]);
+		},
+	};
+	return { width: w, height: h, tag: `canvas${w}x${h}`, getContext: () => ctx, ctx };
+}
+
+function driver() {
+	const log = [];
+	const screen = fakeCanvas(320, 200, log);
+	let n = 0;
+	const video = createCanvasVideo(screen, {
+		createCanvas: (w, h) => {
+			const c = fakeCanvas(w, h, log);
+			c.tag = `off${n++}`;
+			return c;
+		},
+		getMilliseconds: () => 0,
+	});
+	return { video, log, screen };
+}
+
+const spr = (w = 8, h = 8) => {
+	const s = new Sprite2D(
+		new Region(0, 0, w, h),
+		new Uint8Array(w * h * 4),
+		{ Amask: 0xff000000 },
+		w * 4,
+	);
+	return s;
+};
+
+test("driver: the display buffer wraps the canvas at its size", () => {
+	const { video } = driver();
+	assert.equal(video.display.canvas.tag, "canvas320x200");
+	assert.deepEqual(video.getScreenSize(), { w: 320, h: 200 });
+	video.resize(640, 400);
+	assert.equal(video.display.size().w, 640);
+});
+
+test("driver: a mirrored, half-transparent blit flips around the destination", () => {
+	const { video, log } = driver();
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	video.blitGameSprite(spr(), new Point(10, 20), F.MIRRORX | F.HALFTRANS | F.BLENDED);
+	assert.ok(
+		log.some((c) => c[0] === "translate" && c[1] === 18 && c[2] === 20),
+		"x + w for MIRRORX",
+	);
+	assert.ok(log.some((c) => c[0] === "scale" && c[1] === -1 && c[2] === 1));
+	const draw = log.find((c) => c[0] === "drawImage");
+	assert.equal(draw[2], 127 / 255);
+	assert.equal(draw[3], "source-over");
+});
+
+test("driver: ONE_MINUS_DST draws with 'screen'", () => {
+	const { video, log } = driver();
+	video.pushDrawingBuffer(video.display);
+	video.blitGameSprite(spr(), new Point(10, 10), F.ONE_MINUS_DST);
+	assert.equal(
+		log.find((c) => c[0] === "drawImage" && c[1] !== undefined && c[3] === "screen")?.[3],
+		"screen",
+	);
+});
+
+test("driver: a stencil blit goes through the scratch canvas and a channel mask", () => {
+	const { video, log } = driver();
+	video.pushDrawingBuffer(video.display);
+	const stencil = video.createBuffer(new Region(0, 0, 320, 200), 1);
+	video.setStencilBuffer(stencil);
+	log.length = 0;
+	video.blitGameSprite(spr(), new Point(10, 10), F.STENCIL_RED | F.BLENDED);
+	const ops = log.filter((c) => c[0] === "drawImage").map((c) => c[3]);
+	assert.deepEqual(ops, ["source-over", "destination-out", "source-over"], "draw, cut, copy");
+});
+
+test("driver: a NONE fill replaces the pixels (clear then fill), BLENDED blends over them", () => {
+	const { video, log } = driver();
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	video.drawRect(new Region(1, 2, 3, 4), { r: 0, g: 0, b: 255, a: 128 }, true, 0);
+	assert.deepEqual(
+		log.filter((c) => c[0] === "clearRect" || c[0] === "fillRect").map((c) => c[0]),
+		["clearRect", "fillRect"],
+	);
+	log.length = 0;
+	video.drawRect(new Region(1, 2, 3, 4), { r: 0, g: 0, b: 255, a: 128 }, true, F.BLENDED);
+	assert.deepEqual(
+		log.filter((c) => c[0] === "clearRect" || c[0] === "fillRect").map((c) => c[0]),
+		["fillRect"],
+	);
+});
+
+test("driver: a filled polygon is drawn as its rasterized spans (SDL20Video.cpp:703–715)", () => {
+	const { video, log } = driver();
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	const poly = {
+		BBox: new Region(100, 50, 10, 3),
+		rasterData: [[{ start: 0, end: 4 }], [{ start: 2, end: 9 }]],
+	};
+	video.drawPolygon(poly, new Point(7, 8), { r: 255, g: 0, b: 0, a: 255 }, true, F.BLENDED);
+	const fills = log.filter((c) => c[0] === "fillRect").map((c) => c.slice(1));
+	assert.deepEqual(fills, [
+		[7, 8, 5, 1],
+		[9, 9, 8, 1],
+	]);
+});

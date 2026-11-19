@@ -753,7 +753,7 @@ export {
 } from "./core/Video/Pixels.js";
 export { RgbaCanvas } from "./core/Video/RgbaCanvas.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
-export { applyFlagsForColor, BufferFormat, Video } from "./core/Video/Video.js";
+export { applyFlagsForColor, BufferFormat, Video, VideoBuffer } from "./core/Video/Video.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,
