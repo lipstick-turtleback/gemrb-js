@@ -1,5 +1,10 @@
 # Avatar tables → body animation files (the avatars.2da law)
 
+> **2026-11-20:** the host-side resolution described below (`sprites.js`) was replaced by
+> the engine port of `CharAnimations::GetAnimation` / `SetupColors` and `Actor::Draw`
+> (draw-move milestone 3, decisions.md). The law in this spec still holds; its
+> implementation is `packages/engine/src/core/CharAnimations.js`.
+
 How a creature's CRE `AnimID` selects a body animation file and cycle: the
 `avatars.2da` row, the stance→suffix laws (`AddVHR2Suffix` / `AddLRSuffix` /
 `AddLR3Suffix` / `AddMHRSuffix`), and where the table data comes from. Dug

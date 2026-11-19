@@ -72,6 +72,7 @@ import {
 	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
+import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
 import { Point, Region } from "./core/Region.js";
@@ -113,6 +114,7 @@ import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { parseBam, parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
+import { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
@@ -385,7 +387,10 @@ export function logStoreSession(logger, ref, session) {
  * `peek*` is exactly that: load on a miss, then memoise (null for a missing/bad resource).
  * `prefetch*` are async wrappers of the same loads, kept for hosts that still `await`.
  */
-export function createResourceCache(scheduler, { logger = mainLogger, compression } = {}) {
+export function createResourceCache(
+	scheduler,
+	{ logger = mainLogger, compression, getMilliseconds = null } = {},
+) {
 	const tables = new Map();
 	const parsed = new Map(); // `${type}:${REF}` -> parsed object | null
 	const areas = new Map(); // REF -> { name, header, entities } | null
@@ -521,7 +526,9 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 				}
 			}
 			const flt = Array.from({ length: bam.logicalFrameCount }, (_, i) => i);
-			const factory = new AnimationFactory(key, frames, cycles, flt);
+			const factory = new AnimationFactory(key, frames, cycles, flt, {
+				getMilliseconds: getMilliseconds ?? undefined,
+			});
 			factory.bam = bam; // host renders pixels through this
 			return factory;
 		});
@@ -739,7 +746,7 @@ export function createGameDataServices(cache, opts = {}) {
 	};
 }
 
-export function createCharAnimationsFactory(avatarRows) {
+export function createCharAnimationsFactory(avatarRows, services = {}) {
 	const table = avatarRows.map((row) => {
 		const s = new AvatarStruct();
 		s.AnimID = row.animId;
@@ -753,7 +760,7 @@ export function createCharAnimationsFactory(avatarRows) {
 		return s;
 	});
 	return (animID, armorType = 0) => {
-		const anims = new CharAnimations({});
+		const anims = new CharAnimations(services);
 		anims.AvatarTable = table;
 		let n = table.length;
 		while (n--) {
@@ -820,7 +827,7 @@ export async function bootEngine({
 		"game sources opened: {} resources keyed (chitin.key)",
 		key.resourceCount ?? 0,
 	);
-	const cache = createResourceCache(scheduler, { logger, compression });
+	const cache = createResourceCache(scheduler, { logger, compression, getMilliseconds });
 	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
 
@@ -1180,6 +1187,33 @@ export async function bootEngine({
 	}
 	await cache.prefetchPros([...proRefs]);
 
+	// Interface::LoadPalette<16> (Interface.h:643–662) over the game ini's
+	// [resources] Palette16 (MPALETTE in BG2): one gradient per BMP row, loaded once.
+	// GetPalette16 (Interface.h:400) falls back to row 0 for an out-of-range index.
+	let palettes16 = null;
+	const palettes16At = (idx) => {
+		if (!palettes16) {
+			palettes16 = [];
+			const bytes = scheduler.getBytesSync("MPALETTE", extToType("bmp"));
+			if (bytes) {
+				try {
+					palettes16 = palettesFromImageRows(decodeBmp({ name: "MPALETTE", bytes }));
+				} catch (err) {
+					logTo(
+						logger,
+						LOG_LEVEL.WARNING,
+						"Interface",
+						`MPALETTE not decodable: ${err?.message ?? err}`,
+					);
+				}
+			} else {
+				logTo(logger, LOG_LEVEL.WARNING, "Interface", "MPALETTE (Palette16) not found");
+			}
+		}
+		if (!palettes16.length) return null;
+		return palettes16[idx >= palettes16.length ? 0 : idx];
+	};
+
 	// Actor services for the CRE importer: SetAnimationID needs createCharAnimations
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
 	const actorServices = {
@@ -1187,7 +1221,16 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
-		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows()),
+		// CharAnimations services: GetAnimation loads parts through the BAM factory
+		// (CharAnimations.cpp:958), SetupColors reads core->GetPalette16 and named palettes.
+		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows(), {
+			getFactoryResource: (ref) => cache.peekBamFactory(ref),
+			getPalette16: (idx) => palettes16At(idx),
+			getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
+			getMilliseconds,
+			log: (level, message) =>
+				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "CharAnimations", message),
+		}),
 		gameData: null,
 		game: null, // filled below
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.

@@ -1878,3 +1878,58 @@ actors with selection circles and lighting, walls, outlines. Pinned by `map-sten
 (stencil channels, stencil choice, per-object stencils, SelectObject, DrawMap layer order),
 `map-drawables.test.js`, the updated container/actor/projectile tests, and the canvas driver's
 paletted-texture test.
+
+## 2026-11-20 — Draw-move milestone 3: actors draw through CharAnimations and Actor::Draw
+
+The engine now loads and draws actor animations itself. The host's interim actor seam,
+`apps/game/sprites.js` (its stand-in for CharAnimations: avatar rows, stance→cycle
+heuristics, MPALETTE colouring and frame clocks) and that file's three test files are
+deleted. `listAreaRefs` moved to `apps/game/area-list.js`.
+
+- **`CharAnimations.getAnimation`, the loading half** (CharAnimations.cpp:900–1150):
+  - per part, `GetAnimResRef` / `GetEquipmentResRef` → `GetFactoryResource` → `GetCycle`;
+  - the first load of each palette type copies frame 0's palette and calls `SetupColors`;
+  - Once and reversed sequencing per stance, and mirroring of orientations above 8 for the
+    mirrored types;
+  - the `Anims[stance][orientation]` cache, including the paired storage of
+    half-resolution types.
+- **`SetupColors` and `DropAnims` ported** (:496–583, :645–648). `SetupColors` covers PST
+  colour slots, named palettes (`MBER_BL` etc. through `GameData.getPalette`), the paperdoll
+  gradients through `GetPalette16`, and the RGB colour mods.
+- **Boot wiring:**
+  - CharAnimations gets services: the BAM factory, `GetPalette16` over `MPALETTE` (loaded
+    once, `Interface::LoadPalette<16>`), named palettes, the clock and a log.
+  - BAM animations run on the engine's injected clock (`AnimationFactory` → `Animation`), as
+    upstream reads `GetMilliseconds()`, instead of `Date.now()`.
+- **`Actor.draw` is a full port of `Actor::Draw`** (Actor.cpp:8670–8850):
+  - under-VVCs, with upstream's dither→BLUE stencil rule for videocells;
+  - circle or target reticle;
+  - mirror images and blur copies, using the OrientdX/dY and MirrorImageLocation/ZOrder
+    tables;
+  - shadow, infravision tint, the actor, over-VVCs.
+
+  `Selectable.drawCircle` is ported (Selectable.cpp:32–59) with the ellipse fallback. The
+  ground-circle BAMs aren't loaded; the hover blend is a fixed midpoint because
+  GlobalColorCycle isn't ported.
+
+- **Bugs fixed:**
+  - `Actor.updateDrawingRegion` spread a `Region` (`{...frame.Frame}`), whose x/y/w/h are
+    prototype getters, so every drawing region was NaN.
+  - The mirror-image passability test now uses the real PathMapFlags values.
+- **Host:**
+  - Hover sets the engine's `Selectable.Over`, as GemRB's mouse-over does.
+  - "Highlight creatures" sets `Over` on every living creature, replacing the host's sprite
+    outlines, which GemRB doesn't have.
+  - Labels take their head height from `actor.drawingRegion()`.
+- **Headless timing is now faithful.** The attack's swing frame and the death hand-off wait on
+  the real animations, which advance in `UpdateDrawingState` (called by `DrawMap` every
+  frame). The real-disc combat tests now run that per-frame pass (`drawFrame`) as the render
+  loop does.
+
+The only interim drawing seam left is terrain (`services.drawTerrain`, milestone 4).
+
+Verified in the browser: AR0601 (party recoloured, with circles, 54 fps) and AR0606
+(creatures, the fight: attacks land, HP drops, 59 fps). Pinned by
+`charanimations-load.test.js` (loading, caching, Once/reverse, pair storage, missing BAM,
+palette copy + paperdoll recolour, DropAnims, DrawCircle), the `boot.test.js` engine
+animation check, and the real-disc combat tests.

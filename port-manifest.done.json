@@ -50,10 +50,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/AnimationFactory.js",
 			"tests": [
-				"packages/engine/test/batch9-animation.test.js"
+				"packages/engine/test/batch9-animation.test.js",
+				"packages/engine/test/charanimations-load.test.js"
 			],
 			"round": 385,
-			"notes": "GetCycle via FLTable, frame/cycle accessors; GetAnimationFPS injected",
+			"notes": "GetCycle via FLTable, frame/cycle accessors; GetAnimationFPS injected · r923 (draw-move milestone 3): GetCycle animations use the engine's injected clock (GetMilliseconds).",
 			"portPercent": 100
 		},
 		"core/AnimationFactory.h": {
@@ -2227,10 +2228,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/Selectable.js",
 			"tests": [
-				"packages/engine/test/movable.test.js"
+				"packages/engine/test/movable.test.js",
+				"packages/engine/test/charanimations-load.test.js"
 			],
 			"round": 322,
-			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation",
+			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation · r923 (draw-move milestone 3): DrawCircle (:32–59) ported (ellipse fallback; GlobalColorCycle blend approximated).",
 			"portPercent": 100
 		},
 		"core/Scriptable/Selectable.h": {
@@ -4658,35 +4660,35 @@
 		},
 		{
 			"source": "core/CharAnimations.cpp:1030–1056 (once/loop stance flags) + core/Scriptable/Actor.cpp (UpdateDrawingState animation drive)",
-			"target": "apps/game/sprites.js (animFrame, ANIM_FRAME_MS) + apps/game/main.js (full-cycle decode + draw)",
+			"target": "packages/engine/src/core/CharAnimations.js",
 			"status": "verified",
 			"tests": [
 				"apps/game/anim.test.js",
 				"scripts/probe-boot-combat.mjs"
 			],
-			"notes": "r929 actor animation: host decodes the full stance BAM cycle and advances frames over time (loop wrap / once-hold). animFrame pinned (5). Interim ANIM_FRAME_MS=100 clock; faithful per-animation CharAnimations/UpdateDrawingState timing is the remaining render-fidelity milestone. Cycle structure + STANCE_ONCE classification faithful.",
+			"notes": "r929 actor animation: host decodes the full stance BAM cycle and advances frames over time (loop wrap / once-hold). animFrame pinned (5). Interim ANIM_FRAME_MS=100 clock; faithful per-animation CharAnimations/UpdateDrawingState timing is the remaining render-fidelity milestone. Cycle structure + STANCE_ONCE classification faithful. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 929
 		},
 		{
 			"source": "core/Map.cpp:1024–1143 (interleaved entity painter pass, actor depth key Pos.y)",
-			"target": "apps/game/sprites.js (painterOrder) + apps/game/main.js (depth-sorted draw + projectile streaks)",
+			"target": "packages/engine/src/core/Map.js",
 			"status": "verified",
 			"tests": [
 				"apps/game/anim.test.js",
 				"scripts/probe-boot-combat.mjs"
 			],
-			"notes": "r930 depth sort: actors + projectiles merged by feet Pos.y ascending (back-to-front occlusion); projectiles previously invisible now draw as interim streaks interleaved by Pos.y. painterOrder pure helper pinned (3). Remaining height layers (ground piles/area anim/VVC) + projectile BAM art ahead.",
+			"notes": "r930 depth sort: actors + projectiles merged by feet Pos.y ascending (back-to-front occlusion); projectiles previously invisible now draw as interim streaks interleaved by Pos.y. painterOrder pure helper pinned (3). Remaining height layers (ground piles/area anim/VVC) + projectile BAM art ahead. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 930
 		},
 		{
 			"source": "core/Projectile.cpp (BAMRes1, travelData.anim per orientation) + plugins/PROImporter (projectile BAM setup)",
-			"target": "apps/game/sprites.js (projectileFrame) + apps/game/main.js (projectileBam decode + draw)",
+			"target": "packages/engine/src/core/Projectile.js",
 			"status": "verified",
 			"tests": [
 				"apps/game/anim.test.js",
 				"scripts/probe-boot-combat.mjs"
 			],
-			"notes": "r931 projectile BAM art: decode BAMRes1 cycles (embedded V1 palette), animate in the painter pass (replaces interim streak). projectileFrame orientation%cycles.length is interim pending PRO per-orientation travelData.anim mapping. 3 pins. SPMAGMIS 6-frame single cycle verified.",
+			"notes": "r931 projectile BAM art: decode BAMRes1 cycles (embedded V1 palette), animate in the painter pass (replaces interim streak). projectileFrame orientation%cycles.length is interim pending PRO per-orientation travelData.anim mapping. 3 pins. SPMAGMIS 6-frame single cycle verified. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 931
 		},
 		{
@@ -4843,6 +4845,16 @@
 			"tests": [
 				"packages/engine/test/map-stencil.test.js",
 				"packages/engine/test/map-drawables.test.js"
+			]
+		},
+		{
+			"source": "core/CharAnimations.cpp GetAnimation/SetupColors/DropAnims + core/Scriptable/Actor.cpp Draw + Selectable::DrawCircle (draw-move milestone 3)",
+			"target": "packages/engine/src/core/CharAnimations.js, Scriptable/Actor.js draw, Scriptable/Selectable.js drawCircle; apps/game sprites.js removed",
+			"status": "verified",
+			"notes": "Actors load and draw through the engine; headless combat timing follows the real swing/death animations. decisions.md 2026-11-20.",
+			"tests": [
+				"packages/engine/test/charanimations-load.test.js",
+				"packages/engine/test/boot-combat.test.js"
 			]
 		}
 	]

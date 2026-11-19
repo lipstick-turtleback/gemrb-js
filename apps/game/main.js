@@ -6,6 +6,7 @@
 
 import {
 	ADIRF,
+	ANI_DEFAULT_FRAMERATE,
 	ASI,
 	avatarStance,
 	BlitFlags,
@@ -119,22 +120,10 @@ import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { createInputService } from "@grb/platform-web/input";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
+import { listAreaRefs } from "./area-list.js";
 import { renderGuiWindow } from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import { createLogControl, mountLogPanel } from "./log-console.js";
-import {
-	ANI_DEFAULT_FRAMERATE,
-	animFrame,
-	bodyLayout,
-	bodyPaletteFor,
-	createAnimation,
-	cycleForStance,
-	listAreaRefs,
-	mirrorsBodyFacing,
-	resolveActorBody,
-	STANCE,
-	STANCE_ONCE,
-} from "./sprites.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
 import { createWorldLabels, DAMAGE_DURATION, SPEECH_DURATION } from "./world-labels.js";
@@ -161,36 +150,15 @@ window.addEventListener(
 	{ once: true },
 );
 
-/** Decoded standing frames cached per actor (the loop redraws them at live positions). */
-let spriteCache = new WeakMap();
-/** Actors with an in-flight stance re-decode (don't stack duplicate decodes). */
-const spritePending = new WeakSet();
 /** Every decoded ImageBitmap, so a reboot/area-change can close() them (free GPU memory). */
 const liveBitmaps = new Set();
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
 function cleanupSprites() {
 	for (const bmp of liveBitmaps) bmp.close();
 	liveBitmaps.clear();
-	spriteCache = new WeakMap();
-	bodyBamCache.clear();
-	bodyFramesCache.clear();
 	warnedResources.clear(); // re-diagnose missing resources for the new area
 }
 
-/** Parsed body BAMs by resref (shared by every actor/orientation using the file). */
-const bodyBamCache = new Map();
-/** Decoded cycle frames by animation+colors+file+cycle: turning, stance flips and
- * actors sharing an avatar reuse bitmaps instead of re-parsing/re-decoding. */
-const bodyFramesCache = new Map();
-
-/**
- * Resolve + decode an actor's stance BAM cycle (all frames); null keeps the
- * marker fallback. The draw pass advances through the cycle over time (animFrame):
- * looping stances cycle, once-plays play through and hold the last frame.
- * Re-decodes when the engine stance or orientation changes. Frame timing is the
- * interim ANIM_FRAME_MS — the faithful CharAnimations/UpdateDrawingState timing
- * is the full render-fidelity milestone.
- */
 // Dedup'd missing-resource diagnostics: silent marker fallbacks hid broken art
 // (e.g. AR0604 girl/boy bodies). Warn once per unique resource so the dev console
 // surfaces missing sprites/animations without per-frame spam.
@@ -201,134 +169,6 @@ const warnMissing = (msg) => {
 	warnedResources.add(msg);
 	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
-
-async function actorFrame(eng, actor) {
-	const stance = actor.getStance?.() ?? STANCE.READY;
-	const orientation = actor.Orientation ?? 0;
-	const cached = spriteCache.get(actor);
-	if (cached && cached.stance === stance && cached.orientation === orientation) return cached;
-	let entry = null;
-	const animId = actor.BaseStats?.[IE.IE_ANIMATION_ID] ?? 0;
-	const who = actor.creResRef || actor.scriptName || `animId 0x${animId.toString(16)}`;
-	// Body colors live in the IE_COLORS stat range (Actor.cpp:7068 setColors slice),
-	// not a separate field — the paperdoll palette reads these 7 gradient bytes.
-	const colors = actor.BaseStats?.slice(IE.IE_COLORS, IE.IE_COLORS + 7);
-	const body = await resolveActorBody(eng.scheduler, { animId, colors });
-	if (!body) {
-		warnMissing(`actor body BAM (${who}, animId 0x${animId.toString(16)}) — no avatar row`);
-	}
-	if (body) {
-		// Law path first: the avatars row's animation type picks the stance file + cycle
-		// (CharAnimations GetAnimResRef); human PCs need it (99-cycle BAMs defeat the
-		// structural block scan). Fall back to cycleForStance for table-less creatures.
-		let bamRef = body.resRef;
-		let lawCycle = null;
-		if (body.row) {
-			const st = avatarStance(body.row, stance);
-			const ref = stanceAnimRef(body.row, st, orientation);
-			if (ref) {
-				bamRef = ref.resRef;
-				lawCycle = ref.cycle;
-			}
-		}
-		let bamP = bodyBamCache.get(bamRef);
-		if (!bamP) {
-			bamP = eng.scheduler
-				.getBytes(bamRef, TYPE_BY_EXT.bam)
-				.catch(() => null)
-				.then((bytes) =>
-					bytes ? parseBam({ name: bamRef, bytes }, { compression: webCompression }) : null,
-				);
-			bodyBamCache.set(bamRef, bamP);
-		}
-		let bam = null;
-		try {
-			bam = await bamP;
-		} catch (err) {
-			warnMissing(`BAM decode/palette ${bamRef} (${who}): ${err?.message ?? err}`);
-		}
-		if (!bam) warnMissing(`BAM file ${bamRef} (${who}) — not in install`);
-		if (bam) {
-			try {
-				let fb = null;
-				if (lawCycle != null) {
-					const c = bam.cycles[lawCycle];
-					const logical = bam.logicalFrameCount ?? bam.frames.length;
-					if (c && c.framesCount > 0 && c.firstFrame + c.framesCount <= logical) fb = { cycle: c };
-				}
-				if (!fb) {
-					fb = cycleForStance(bam, stance, orientation, bodyLayout(bam.cycles.length));
-				}
-				if (!fb) {
-					warnMissing(`BAM ${bamRef} (${who}) — no cycle for stance ${stance}`);
-				}
-				if (fb) {
-					const key = `${animId}|${colors?.join(",")}|${bamRef}|${fb.cycle.firstFrame}|${fb.cycle.framesCount}`;
-					let decoded = bodyFramesCache.get(key);
-					if (!decoded) {
-						const palette = await bodyPaletteFor(eng.scheduler, body.row, colors);
-						const frames = [];
-						for (let i = 0; i < fb.cycle.framesCount; i++) {
-							const d = bam.decodeFrame(fb.cycle.firstFrame + i, palette);
-							// ImageData needs a Uint8ClampedArray; decodeFrame returns a Uint8Array.
-							const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
-							const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
-							liveBitmaps.add(image);
-							frames.push({ image, x: d.x, y: d.y });
-						}
-						decoded = {
-							frames,
-							headOffset: frames.reduce((top, frame) => Math.max(top, frame.y), 0),
-						};
-						if (frames.length) bodyFramesCache.set(key, decoded);
-					}
-					const { frames, headOffset } = decoded;
-					if (frames.length)
-						entry = {
-							frames,
-							headOffset,
-							once: STANCE_ONCE.has(stance),
-							born: performance.now(),
-							// Faithful Animation.cpp timing (15 fps default; animfps.2da
-							// absent in the demo) instead of the interim ANIM_FRAME_MS.
-							anim: createAnimation({
-								count: frames.length,
-								fps: ANI_DEFAULT_FRAMERATE,
-								once: STANCE_ONCE.has(stance),
-							}),
-						};
-				}
-			} catch (err) {
-				warnMissing(`BAM decode/palette ${bamRef} (${who}): ${err?.message ?? err}`);
-			}
-		}
-	}
-	// Mirror the east half-circle from the west art (CharAnimations.cpp:1064–1067
-	// Orient > 8 → MirrorAnimation(MIRRORX)); the cycle is already folded to the
-	// west art by stanceAnimRef/cycleForStance, so the flip completes the facing.
-	const mirrored = mirrorsBodyFacing(body?.row, orientation);
-	const result = { stance, orientation, mirrored, ...(entry ?? { frames: null }) };
-	spriteCache.set(actor, result);
-	return result;
-}
-
-// VVC phases and ownership are updated by the engine before projecting frames.
-/** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
-async function prefetchActorFrames(eng, map) {
-	let drawn = 0;
-	for (const actor of map.actors) {
-		if ((await actorFrame(eng, actor))?.frames?.length) drawn++;
-	}
-	mainLogger.event(
-		LOG_LEVEL.MESSAGE,
-		"Render",
-		{ area: map.getScriptName?.() ?? null, drawn, missing: map.actors.length - drawn },
-		"sprites ready {}/{}",
-		drawn,
-		map.actors.length,
-	);
-	return drawn;
-}
 
 async function boot(filesystem, label) {
 	setStatus(`booting ${label}…`);
@@ -1138,7 +978,7 @@ async function boot(filesystem, label) {
 		return result === ASI.SUCCESS;
 	};
 
-	const sprites = await prefetchActorFrames(eng, map);
+	const sprites = map.actors.length; // engine CharAnimations load on first draw
 
 	// Game UI (Preact, ui/gameui.jsx): left menu, party roster, inventory / character /
 	// spells / barter windows over the canvas. Pure projection of engine state.
@@ -1241,45 +1081,7 @@ async function boot(filesystem, label) {
 		}
 		guiActiveKey = guiWindows.get(key)?.canvas ? key : null;
 	};
-	// Creature outlines (host convenience; GemRB only colors the ground circle): friendly green,
-	// hostile red, neutral dark orange. Each (bitmap, color) is rendered once into a 1px-padded
-	// silhouette ring + sprite canvas and cached, so highlighting every creature costs one
-	// drawImage per actor instead of a canvas filter per frame.
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
-	const outlineCache = new WeakMap(); // ImageBitmap -> Map(color -> frame-like)
-	const outlineColor = (a) => {
-		const ea = a.getStat(IE.IE_EA);
-		if (a.InParty || ea <= IE.EA_GOODCUTOFF) return "#4dff4d";
-		return ea >= IE.EA_EVILCUTOFF ? "#ff3030" : "#d9780a";
-	};
-	const outlinedFrame = (frame, color) => {
-		let byColor = outlineCache.get(frame.image);
-		if (!byColor) {
-			byColor = new Map();
-			outlineCache.set(frame.image, byColor);
-		}
-		const hit = byColor.get(color);
-		if (hit) return { ...frame, image: hit, x: frame.x + 1, y: frame.y + 1 };
-		const { width: w, height: h } = frame.image;
-		const cv = document.createElement("canvas");
-		cv.width = w + 2;
-		cv.height = h + 2;
-		const c = cv.getContext("2d");
-		for (const [dx, dy] of [
-			[0, 1],
-			[2, 1],
-			[1, 0],
-			[1, 2],
-		])
-			c.drawImage(frame.image, dx, dy);
-		c.globalCompositeOperation = "source-in";
-		c.fillStyle = color;
-		c.fillRect(0, 0, w + 2, h + 2);
-		c.globalCompositeOperation = "source-over";
-		c.drawImage(frame.image, 1, 1);
-		byColor.set(color, cv);
-		return { ...frame, image: cv, x: frame.x + 1, y: frame.y + 1 };
-	};
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
 	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
 	// the BLUR state forcing 160. Returns 0..1 (0 = skip). Cutscene helpers like AR0602's
@@ -1332,76 +1134,6 @@ async function boot(filesystem, label) {
 		const gtint = eng.game.getGlobalTint?.();
 		if (gtint) gameVideo.drawRect(new Region(0, 0, vp.w, vp.h), gtint, true, BlitFlags.MOD);
 	};
-	// Interim seam until milestone 3 (CharAnimations' animation loading): the host's actor
-	// frames as Sprite2Ds, drawn the way Actor::Draw / DrawActorSprite do (Actor.cpp:8325–
-	// 8352, 8670–8850) — under-VVCs, ground circle, the sprite with COLOR_MOD lighting and
-	// ALPHA_MOD translucency, over-VVCs. Wall stencils, time-stop grey and the global tint
-	// already arrive in `flags`/`tint` from Map::DrawMap.
-	const actorSprites = new WeakMap(); // ImageBitmap/canvas -> { plain, mirrored }
-	const spriteOf = (frame, mirrored) => {
-		let e = actorSprites.get(frame.image);
-		if (!e) {
-			e = {};
-			actorSprites.set(frame.image, e);
-		}
-		const key = mirrored ? "mirrored" : "plain";
-		if (!e[key]) {
-			const { width: w, height: h } = frame.image;
-			const spr = new Sprite2D(
-				new Region(mirrored ? w - frame.x : frame.x, frame.y, w, h),
-				frame.image,
-			);
-			if (mirrored) spr.renderFlags = BlitFlags.MIRRORX;
-			e[key] = spr;
-		}
-		return e[key];
-	};
-	const actorFrameNow = (actor) => {
-		const sprite = spriteCache.get(actor);
-		const frame = animFrame(sprite, performance.now());
-		return frame ? { frame, mirrored: sprite?.mirrored ?? false } : null;
-	};
-	map.services.actorDrawingRegion = (actor) => {
-		const f = actorFrameNow(actor);
-		const p = actor.Pos;
-		if (!f) return new Region(p.x - 16, p.y - 64, 32, 70);
-		const spr = spriteOf(f.frame, f.mirrored);
-		return new Region(p.x - spr.Frame.x, p.y - spr.Frame.y, spr.Frame.w, spr.Frame.h);
-	};
-	map.services.drawActorInterim = (actor, vp, baseTint, tint, flags) => {
-		const alpha = actorAlpha(actor);
-		if (alpha <= 0) return;
-		const t = new Color(tint.r, tint.g, tint.b, Math.round(alpha * 255));
-		const vvcFlags = flags & BlitFlags.STENCIL_MASK;
-		const h = actor.BBox?.h ?? 0;
-		for (const vvc of actor.vfxQueue ?? []) {
-			if (vvc.YOffset < 0) vvc.draw?.(vp, baseTint, h, vvcFlags);
-		}
-		const p = new Point(actor.Pos.x - vp.x, actor.Pos.y - vp.y);
-		if (selected.includes(actor)) {
-			gameVideo.drawEllipse(
-				new Region(p.x - 20, p.y - 6, 40, 20),
-				new Color(0x40, 0xff, 0x40, 0xff),
-				BlitFlags.BLENDED,
-			);
-		}
-		const f = actorFrameNow(actor);
-		if (f) {
-			const alive = !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
-			const outline =
-				alive && (actor === hoveredActor || highlightCreaturesEl?.checked)
-					? outlineColor(actor)
-					: null;
-			const frame = outline ? outlinedFrame(f.frame, outline) : f.frame;
-			let fl = flags | BlitFlags.COLOR_MOD;
-			if (t.a < 255) fl |= BlitFlags.ALPHA_MOD;
-			if (actor.AppearanceFlags & 2 /* APP_HALFTRANS */) fl |= BlitFlags.HALFTRANS;
-			gameVideo.blitGameSprite(spriteOf(frame, f.mirrored), p, fl, t);
-		}
-		for (const vvc of actor.vfxQueue ?? []) {
-			if (vvc.YOffset >= 0) vvc.draw?.(vp, baseTint, h, vvcFlags);
-		}
-	};
 	// Per-stage frame timings (EMA, ms), shown in the fps overlay: map draw / present / labels.
 	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
 	const ema = (k, v) => {
@@ -1440,6 +1172,12 @@ async function boot(filesystem, label) {
 		const gc = eng.gameControl;
 		gc.overMe =
 			hoveredObj?.door ?? hoveredObj?.container ?? hoveredObj?.info ?? hoveredActor ?? null;
+		// Selectable::SetOver (GameControl.cpp:455–461): the hovered actor; "Highlight
+		// creatures" marks every living creature, as if hovered (host convenience).
+		const hlAll = highlightCreaturesEl?.checked;
+		for (const a of map.actors) {
+			a.Over = a === hoveredActor || Boolean(hlAll && !(a.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD));
+		}
 		gc.outlineInfoPoints();
 		gc.outlineDoors();
 		gc.outlineContainers();
@@ -1502,7 +1240,8 @@ async function boot(filesystem, label) {
 				if (!named && !bar && !line && !hit) continue;
 				const hp = actor.getStat(IE.IE_HITPOINTS);
 				const max = actor.getStat(IE.IE_MAXHITPOINTS) || 1;
-				const head = spriteCache.get(actor)?.headOffset ?? 24;
+				const rgn = actor.drawingRegion?.();
+				const head = rgn && rgn.h > 0 ? Pos.y - rgn.y : 24; // top of the drawn frame
 				worldLabels.push({
 					actor,
 					x: (Pos.x - view.x) * view.zoom,
@@ -1850,7 +1589,6 @@ async function boot(filesystem, label) {
 						.map((s) => eng.prefetchString(s).catch(() => "")),
 				),
 			);
-			await prefetchActorFrames(eng, map);
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
@@ -1944,17 +1682,6 @@ async function boot(filesystem, label) {
 		}
 		registerPiles(); // pick up loot heaps dropped by dying creatures
 		if (lootOpen && !eng.canAccessContainer(lootOpen.actor, lootOpen.obj.container)) closeLoot();
-		// Re-decode sprites whose engine stance or orientation changed (attack poses,
-		// death/corpse, turning); async — the draw keeps the last cycle until it lands.
-		for (const a of map.actors) {
-			const c = spriteCache.get(a);
-			const st = a.getStance?.() ?? STANCE.READY;
-			const ori = a.Orientation ?? 0;
-			if ((!c || c.stance !== st || c.orientation !== ori) && !spritePending.has(a)) {
-				spritePending.add(a);
-				actorFrame(eng, a).finally(() => spritePending.delete(a));
-			}
-		}
 		// ChangeMap switched the engine's current area → project the new map.
 		if (!swapping && eng.game.currentArea && eng.game.currentArea.toUpperCase() !== areaName)
 			swapToArea(eng.game.currentArea);

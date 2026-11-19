@@ -38,8 +38,10 @@ import { log as Log, logData } from "../Logging/Logging.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 import { RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
+import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
 import { IE_SPL } from "../Spell.js";
 import {
@@ -272,6 +274,12 @@ export const DNJ = Object.freeze({
 	JUMP: 4,
 	BIRD: 1 | 2,
 });
+
+// Actor.cpp:8355–8358 — mirror image / blur offsets per orientation.
+const OrientdX = [0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9, 10, 9, 7, 4];
+const OrientdY = [10, 9, 7, 4, 0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9];
+const MirrorImageLocation = [4, 12, 8, 0, 6, 14, 10, 2];
+const MirrorImageZOrder = [2, 4, 6, 0, 1, 7, 5, 3];
 
 /** WEAPON_* flags (Actor.h:245–256) — the GetDefense / GetCombatDetails mask. */
 export const WEAPON = Object.freeze({
@@ -4389,7 +4397,11 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** Draw (Actor.cpp:8670–8760) — reviewed against upstream (visibility + VVC + circle + sprite). */
+	/**
+	 * Draw (Actor.cpp:8670–8850): videocells under the actor, the ground circle or target
+	 * reticle, mirror images and blur copies behind, the shadow, the actor (infravision
+	 * tint at night outdoors), blur copies and mirror images in front, videocells over.
+	 */
 	draw(vp, baseTint, tint, flags) {
 		// if an actor isn't visible, should we still draw video cells? assume not, for now
 		if (!(this.InternalFlags & IF.VISIBLE) || (this.deadArea && this.deadArea !== this.AreaName))
@@ -4403,35 +4415,101 @@ export class Actor extends Movable {
 		// adjust invisibility for enemies
 		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
 			trans = 255;
-		else if (State & IE.STATE_BLUR) trans = 160; // permanent blur state (just state bit)
-		const t = { ...tint, a: 255 - trans };
-		// draw videocells under the actor (don't dither them)
-		const vvcFlags = flags & 3; // STENCIL_MASK | ALPHA_MOD (approx)
-		for (const vvc of this.vfxQueue ?? []) {
-			if (vvc.YOffset >= 0) break;
-			vvc.draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+		else if (State & IE.STATE_BLUR) trans = 160; // permanent blur state (just the state bit)
+		let t = new Color(tint.r, tint.g, tint.b, 255 - trans);
+
+		// videocells under the actor, not dithered (Actor.cpp:8704–8722)
+		let vvcFlags = flags & (BlitFlags.STENCIL_MASK | BlitFlags.ALPHA_MOD);
+		if (vvcFlags & BlitFlags.STENCIL_DITHER) {
+			vvcFlags &= ~(BlitFlags.STENCIL_ALPHA | BlitFlags.STENCIL_DITHER);
+			vvcFlags |= BlitFlags.STENCIL_BLUE;
 		}
+		const vfx = this.vfxQueue ?? [];
+		let it = 0;
+		for (; it < vfx.length; it++) {
+			if (vfx[it].YOffset >= 0) break;
+			vfx[it].draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+		}
+
 		const game = this.services.game;
 		if (this.shouldDrawCircle()) {
 			const gc = this.services.gameControl;
 			// attacked, cast at, talked to
 			if (game?.isTargeted?.(this.getGlobalID()) || gc?.dialogHandler?.getTarget?.() === this) {
-				gc?.drawTargetReticle?.(this, { x: this.Pos.x - vp.x, y: this.Pos.y - vp.y }, 5);
+				gc?.drawTargetReticle?.(this, new Point(this.Pos.x - vp.x, this.Pos.y - vp.y), 5);
 			} else {
-				this.services.drawCircle?.(this, vp);
+				this.drawCircle(vp.origin);
 			}
 		}
-		if (!this.currentStance?.anim?.length) return; // something is wrong, ignore the rest of the vvcs
+
+		if (!this.currentStance?.anim?.length) return; // something is wrong, ignore the rest
+
 		const face = this.getOrientation();
 		let f = flags;
 		if (this.AppearanceFlags & 2 /* APP_HALFTRANS */) f |= BlitFlags.HALFTRANS;
-		// mirror images + blurred copies + actor itself (host raster seam)
-		this.services.drawActor?.(this, vp, baseTint, t, f, face);
-		// draw videocells over the actor
-		for (const vvc of this.vfxQueue ?? []) {
-			if (vvc.YOffset < 0) continue;
-			vvc.draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+		const drawPos = new Point(this.Pos.x - vp.x, this.Pos.y - vp.y - this.getElevation());
+		const mirrors = this.Modified[IE.IE_MIRRORIMAGES];
+		const area = this.getCurrentArea?.();
+		const drawMirror = (i) => {
+			const m = MirrorImageZOrder[i];
+			if (m >= mirrors) return;
+			const dir = MirrorImageLocation[m];
+			const iPos = new Point(drawPos.x + 3 * OrientdX[dir], drawPos.y + 3 * OrientdY[dir]);
+			const blocked =
+				area?.getBlocked?.(new Point(iPos.x + vp.x, iPos.y + vp.y)) ?? PATH_MAP_FLAGS.PASSABLE;
+			// (GetBlocked & (PASSABLE | ACTOR)) != IMPASSABLE
+			if (
+				(blocked & (PATH_MAP_FLAGS.PASSABLE | PATH_MAP_FLAGS.ACTOR)) !==
+				PATH_MAP_FLAGS.IMPASSABLE
+			) {
+				this.drawActorSprite(iPos, f, this.currentStance.anim, t);
+			}
+		};
+		// mirror images behind the actor
+		for (let i = 0; i < 4; i++) drawMirror(i);
+		// blur sprites behind the actor
+		const blurdx = Math.trunc((OrientdX[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+		const blurdy = Math.trunc((OrientdY[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20);
+		const blurPos = new Point(drawPos.x, drawPos.y);
+		if (State & IE.STATE_BLUR && (face < 4 || face >= 12)) {
+			blurPos.x -= 4 * blurdx;
+			blurPos.y -= 4 * blurdy;
+			for (let i = 0; i < 3; i++) {
+				blurPos.x += blurdx;
+				blurPos.y += blurdy;
+				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, t);
+			}
 		}
+		if (this.currentStance.shadow?.length)
+			this.drawActorSprite(drawPos, f, this.currentStance.shadow, t);
+		// infravision, independent of the light map and global light
+		if (
+			this.hasBodyHeat?.() &&
+			game?.partyHasInfravision?.() &&
+			!game.isDay?.() &&
+			area &&
+			area.AreaType & 1 /* AT_OUTDOOR */ &&
+			!(area.AreaFlags & 8) /* AF_DREAM */
+		) {
+			// IWD2: infravision is white, not red
+			t = this.services.hasFeature?.(GFFlags.RULES_3ED)
+				? new Color(255, 255, 255, t.a)
+				: new Color(255, 120, 120, t.a);
+		}
+		// the actor itself
+		this.drawActorSprite(drawPos, f, this.currentStance.anim, t);
+		// blur sprites in front of the actor
+		if (State & IE.STATE_BLUR && face >= 4 && face < 12) {
+			for (let i = 0; i < 3; i++) {
+				blurPos.x -= blurdx;
+				blurPos.y -= blurdy;
+				this.drawActorSprite(new Point(blurPos.x, blurPos.y), f, this.currentStance.anim, t);
+			}
+		}
+		// mirror images in front of the actor
+		for (let i = 4; i < 8; i++) drawMirror(i);
+		// videocells over the actor
+		for (; it < vfx.length; it++) vfx[it].draw?.(vp, baseTint, this.BBox.h, vvcFlags);
 	}
 
 	/** DrawActorSprite (Actor.cpp:8325–8352) — mechanical port, unverified (blit anim parts with palette). */
@@ -8157,6 +8235,8 @@ export class Actor extends Movable {
 	updateDrawingRegion() {
 		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
 		const box = { x: this.Pos.x, y: this.Pos.y, w: 0, h: 0 };
+		// a Region's x/y/w/h are prototype getters, so copy them explicitly (not by spread)
+		const rect = (r) => ({ x: r.x, y: r.y, w: r.w, h: r.h });
 		// Region::ExpandToRegion — grow box to cover r (plain-object regions here)
 		const expandBox = (b, r) => {
 			const minX = Math.min(b.x, r.x);
@@ -8173,7 +8253,7 @@ export class Actor extends Movable {
 				const anim = part.first ?? part[0];
 				const animframe = anim?.currentFrame?.();
 				if (!animframe) continue;
-				const partBBox = { ...animframe.Frame };
+				const partBBox = rect(animframe.Frame);
 				partBBox.x = this.Pos.x - partBBox.x;
 				partBBox.y = this.Pos.y - partBBox.y;
 				expandBox(box, partBBox);
@@ -8187,7 +8267,7 @@ export class Actor extends Movable {
 		const mirrorimages = this.Modified[IE.IE_MIRRORIMAGES];
 		for (let i = 0; i < mirrorimages; i++) {
 			const dir = (this.services.mirrorImageLocation ?? [])[i] ?? 0;
-			const mirrorBox = { ...this.BBox };
+			const mirrorBox = rect(this.BBox);
 			mirrorBox.x += 3 * (this.services.orientdX ?? [])[dir];
 			mirrorBox.y += 3 * (this.services.orientdY ?? [])[dir];
 			expandBox(box, mirrorBox);
@@ -8200,7 +8280,7 @@ export class Actor extends Movable {
 			const blury = Math.floor(
 				((this.services.orientdY ?? [])[face] * this.Modified[IE.IE_MOVEMENTRATE]) / 20,
 			);
-			const blurBox = { ...this.BBox };
+			const blurBox = rect(this.BBox);
 			blurBox.x -= blurx * 3;
 			blurBox.y -= blury * 3;
 			expandBox(box, blurBox);

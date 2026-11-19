@@ -3,14 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView, parseBam, ScriptRuntime, TYPE_BY_EXT } from "@grb/engine";
-import {
-	bodyLayout,
-	bodyPaletteFor,
-	cycleForStance,
-	resolveActorBody,
-	STANCE,
-} from "../../../apps/game/sprites.js";
+import { composeAreaView, ScriptRuntime, TYPE_BY_EXT } from "@grb/engine";
 import {
 	bootEngine,
 	createGameDataServices,
@@ -20,6 +13,7 @@ import {
 import { Game } from "../src/core/Game.js";
 import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
+import { Region } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -594,23 +588,23 @@ test("bootEngine loads a real area with actors (AR0601)", {
 		"all are engine Actors",
 	);
 	assert.ok(map.tileProps, "searchmap wired into the Map for pathfinding");
-	// Actor BAM sprite decode path (the host draws these via the video proxy).
+	// Actor animation path (CharAnimations::GetAnimation, CharAnimations.cpp:813–1150): the
+	// engine loads the stance parts from their BAMs, recolours the palette, and the
+	// drawing region covers the current frame.
 	const actor = map.actors[0];
-	const body = await resolveActorBody(eng.scheduler, {
-		animId: actor.BaseStats[IE.IE_ANIMATION_ID],
-		colors: actor.colors,
-	});
-	assert.ok(body, "actor body BAM resolved");
-	const bamBytes = await eng.scheduler.getBytes(body.resRef, TYPE_BY_EXT.bam);
-	const bam = await parseBam(
-		{ name: body.resRef, bytes: bamBytes },
-		{ compression: nodeCompression },
+	assert.ok(actor.updateDrawingState(), "UpdateDrawingState loaded the stance animation");
+	const part = actor.currentStance.anim[0];
+	const frame = part.first.currentFrame();
+	assert.ok(frame && frame.Frame.w > 0 && frame.Frame.h > 0, "a real BAM frame");
+	assert.equal(frame.format.Bpp, 1, "a paletted (Paletted8Bit) frame");
+	assert.ok(part.palette, "the part carries its set-up palette");
+	const rgn = actor.drawingRegion();
+	assert.ok(
+		rgn.w > 0 &&
+			rgn.h > 0 &&
+			rgn.intersectsRegion(new Region(actor.Pos.x - 1, actor.Pos.y - 1, 2, 2)),
+		"the drawing region covers the feet",
 	);
-	const fb = cycleForStance(bam, STANCE.READY, 0, bodyLayout(bam.cycles.length));
-	assert.ok(fb, "a stance cycle with art");
-	const pal = await bodyPaletteFor(eng.scheduler, body.row, actor.colors);
-	const d = bam.decodeFrame(fb.cycle.firstFrame, pal);
-	assert.equal(d.rgba.length, d.w * d.h * 4, "sprite frame decodes to RGBA");
 
 	// Movement: the CRE importer derives walkScale (InitStatsOnLoad -> SetAnimationID),
 	// and Game.updateScripts (Ticks++ -> Map.DoStep) walks the actor to its destination.

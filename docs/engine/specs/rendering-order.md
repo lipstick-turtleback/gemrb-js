@@ -157,18 +157,18 @@ size of the visible world rect, then scales that buffer onto the canvas. Zoom is
 feature GemRB doesn't have; it is a view transform only. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
-| GemRB                                    | grb-js                                                                      |
-| ---------------------------------------- | --------------------------------------------------------------------------- |
-| `TMap->DrawOverlays`                     | **interim** `map.services.drawTerrain`: the host's baked floor + door art   |
-| background area animations, the painter  | engine: `selectObject`, `AreaAnimation.draw`, `Container.draw` (piles),     |
-| merge (actors, piles, VVCs, projectiles, | `ScriptedAnimation.draw`, `Projectile.drawView`, `Particles.draw`           |
-| sparks)                                  |                                                                             |
-| `Actor::Draw` sprite parts               | **interim** `map.services.drawActorInterim`: the host's frames as Sprite2Ds |
-| wall stencils                            | engine: `redrawScreenStencil` / `drawStencil` / `setDrawingStencilFor*`     |
-| fog, overhead text                       | engine `FogRenderer`; overhead text stays DOM (world labels)                |
+| GemRB                                    | grb-js                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| `TMap->DrawOverlays`                     | **interim** `map.services.drawTerrain`: the host's baked floor + door art    |
+| background area animations, the painter  | engine: `selectObject`, `AreaAnimation.draw`, `Container.draw` (piles),      |
+| merge (actors, piles, VVCs, projectiles, | `ScriptedAnimation.draw`, `Projectile.drawView`, `Particles.draw`            |
+| sparks)                                  |                                                                              |
+| `Actor::Draw` sprite parts               | engine: `Actor.draw` + `CharAnimations.getAnimation` (draw-move milestone 3) |
+| wall stencils                            | engine: `redrawScreenStencil` / `drawStencil` / `setDrawingStencilFor*`      |
+| fog, overhead text                       | engine `FogRenderer`; overhead text stays DOM (world labels)                 |
 
-The two interim seams are retired by draw-move milestones 3 (CharAnimations loads actor
-animations) and 4 (WED/TIS tiles in the TileMap).
+The terrain seam is the last interim one; draw-move milestone 4 (WED/TIS tiles in the
+TileMap) retires it. Actors draw through the engine since milestone 3 (2026-11-20).
 
 Known deviations:
 

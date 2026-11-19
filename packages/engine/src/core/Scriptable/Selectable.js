@@ -12,8 +12,10 @@
 // selection law are ported.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
+import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { Color, ColorBlack } from "../RGBAColor.js";
+import { BlitFlags } from "../Sprite2D.js";
+import { VideoDriver } from "../Video/Video.js";
 import { Scriptable } from "./Scriptable.js";
 
 export class Selectable extends Scriptable {
@@ -74,6 +76,43 @@ export class Selectable extends Scriptable {
 	select(value) {
 		if (this.Selected !== 0x80 || value !== 1) {
 			this.Selected = value;
+		}
+	}
+
+	/**
+	 * DrawCircle (Selectable.cpp:32–59): the ground circle at `Pos - p`, the selected BAM
+	 * when one is loaded, else an ellipse of CircleSize2Radius × sizeFactor × (8, 6). Hovered
+	 * circles blend the over and selected colours (GlobalColorCycle.Blend — a fixed midpoint
+	 * here, the colour cycle is not ported); PCs dim their base EA colour.
+	 */
+	drawCircle(p) {
+		if (this.circleSize <= 0) return;
+		let col = this.selectedColor;
+		let sprite = this.circleBitmap[0];
+		if (this.Selected && !this.Over) {
+			sprite = this.circleBitmap[1];
+		} else if (this.Over) {
+			const a = this.overColor;
+			const b = this.selectedColor;
+			col = new Color((a.r + b.r) >> 1, (a.g + b.g) >> 1, (a.b + b.b) >> 1, b.a);
+		} else if (this.isPC?.()) {
+			// only dim base EA colours
+			const base = [
+				[0, 0xff, 0],
+				[0, 0, 0xff],
+				[0xff, 0, 0],
+			];
+			if (base.some(([r, g, b]) => col.r === r && col.g === g && col.b === b)) col = this.overColor;
+		}
+		const vd = this.services?.videoDriver ?? VideoDriver;
+		const at = new Point(this.Pos.x - p.x, this.Pos.y - p.y);
+		if (sprite) {
+			vd?.blitSprite(sprite, at, null, BlitFlags.NONE);
+		} else {
+			const baseSize = this.circleSize2Radius() * this.sizeFactor;
+			const w = Math.round(baseSize * 8);
+			const h = Math.round(baseSize * 6);
+			vd?.drawEllipse(new Region(at.x - (w >> 1), at.y - (h >> 1), w, h), col, BlitFlags.NONE);
 		}
 	}
 

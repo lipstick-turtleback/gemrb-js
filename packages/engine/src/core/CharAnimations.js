@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 85% (partial) / 100% (verified)
+// Readiness: 97% (partial) / 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -14,10 +14,19 @@
 // applyMod (CharAnimations.cpp:2774–2853) and SetupGlobalRGBModification
 // (CharAnimations.cpp:2910–2925).
 
+import { AnimationFlags } from "./Animation.js";
 import { isStar } from "./ie_types.js";
-import { Orient, SixteenToFive, SixteenToNine } from "./Orientation.js";
+import {
+	MAX_ORIENT,
+	nextOrientation,
+	Orient,
+	reduceToHalf,
+	SixteenToFive,
+	SixteenToNine,
+} from "./Orientation.js";
 import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
+import { BlitFlags } from "./Sprite2D.js";
 
 /** applyMod (CharAnimations.cpp:2774–2853) — apply an RGBModifier to a color.
  * The static (speed==-1) and pulsing (speed>0) TINT/BRIGHTEN/ADD branches are
@@ -376,6 +385,14 @@ const SlashPrefix = ["a1", "a2", "a7"];
 
 const NO_ROW = 0xffffffff; // AvatarsRowNum == ~0u sentinel
 
+/** An empty Anims table: MAX_ANIMS stances × MAX_ORIENT orientations (CharAnimations.h). */
+const newAnimTable = () =>
+	Array.from({ length: MAX_ANIMS }, () => new Array(MAX_ORIENT).fill(null));
+
+// NINE_FRAMES_PALETTE (CharAnimations.cpp:459): dragons pick a palette per stance.
+const NINE_STANCE_PREFIX = "3255442254133341444";
+const ninePalette = (stance) => NINE_STANCE_PREFIX.charCodeAt(stance) - 49;
+
 /** CharAnimations (CharAnimations.h:148–305) — the avatar accessor slice. The
  * animation loading / palette setup / drawing are later stages (host raster). */
 export class CharAnimations {
@@ -400,6 +417,14 @@ export class CharAnimations {
 		this.change = new Array(PaletteType.MAX).fill(false);
 		this.Colors = null;
 		this.autoSwitchOnEnd = false;
+		this.lastFrameOnly = false;
+		this.Anims = newAnimTable(); // CharAnimations.h — [stance][orientation] → parts
+		this.PartPalettes = new Array(PaletteType.MAX).fill(null);
+		this.ModPartPalettes = new Array(PaletteType.MAX).fill(null);
+		this.PaletteResRef = new Array(PaletteType.MAX).fill("");
+		this.WeaponRef = "";
+		this.OffhandRef = "";
+		this.HelmetRef = "";
 	}
 
 	/** GetAnimationID (CharAnimations.cpp:229–233). */
@@ -626,23 +651,300 @@ export class CharAnimations {
 			this.autoSwitchOnEnd = true;
 		}
 		this.stanceID = this.maybeOverrideStance(this.stanceID);
-		// pst (and some other) animations lack separate sleep/die animations.
+		// pst (and some other) animations don't have separate animations for sleep/die
+		let lastFrameOnly = false;
 		if (
 			stance === Stance.TWITCH &&
 			(animType >= PSTCode.ANIMATION_1 || this.maybeOverrideStance(Stance.DIE) === this.stanceID)
 		) {
-			this.lastFrameOnly = true;
+			lastFrameOnly = true;
+		}
+		this.lastFrameOnly = lastFrameOnly;
+		this.animOrient = face; // orientation the animation would load for
+
+		// :901–912 — cached parts for this stance/orientation
+		const cached = this.Anims[this.stanceID][face];
+		if (cached?.length) {
+			const anim = cached[0];
+			if (anim) this.maybeUpdateMainPalette(anim);
+			this.previousStanceID = this.stanceID;
+			if (lastFrameOnly && anim) anim.setFrame(anim.getFrameCount() - 1);
+			return cached;
+		}
+
+		// :914–1078 — load every part from its BAM
+		const partCount = this.getTotalPartCount();
+		const actorPartCount = this.getActorPartCount();
+		if (partCount <= 0) return null;
+		const newparts = new Array(partCount).fill(null);
+		let equipment = {};
+		for (let part = 0; part < partCount; part++) {
+			// NewResRef is based on the prefix ResRef and various suffixes
+			let newResRef = "";
+			let cycle = 0;
+			if (part < actorPartCount) {
+				// character animation parts
+				equipment = {};
+				const r = this.getAnimResRef(this.stanceID, face, this.ResRefBase, 0, part, equipment);
+				newResRef = r.dest;
+				cycle = r.cycle;
+				equipment = r.equipData ?? equipment;
+			} else {
+				// equipment animation parts
+				if (this.getSize() === 0) continue;
+				let r = null;
+				if (part === actorPartCount) {
+					if (!this.WeaponRef) continue;
+					r = this.getEquipmentResRef(this.WeaponRef, false, newResRef, cycle, equipment); // weapon
+				} else if (part === actorPartCount + 1) {
+					if (!this.OffhandRef) continue;
+					if (this.WeaponType === WeaponType.WEAPON_2H) continue;
+					// off-hand: a shield (1H) or the second weapon (2W)
+					r = this.getEquipmentResRef(
+						this.OffhandRef,
+						this.WeaponType !== WeaponType.WEAPON_1H,
+						newResRef,
+						cycle,
+						equipment,
+					);
+				} else if (part === actorPartCount + 2) {
+					if (!this.HelmetRef) continue;
+					r = this.getEquipmentResRef(this.HelmetRef, false, newResRef, cycle, equipment); // helmet
+				}
+				newResRef = r.dest;
+				cycle = r.cycle;
+			}
+
+			const af = this.services.getFactoryResource?.(newResRef, 0x400 /* IE_BAM_CLASS_ID */, true);
+			if (!af) {
+				if (part < actorPartCount) {
+					this.services.log?.(
+						"error",
+						`Couldn't create animationfactory: ${newResRef} (0x${this.getAnimationID().toString(16)})`,
+					);
+					return null;
+				}
+				continue; // not fatal if animation for equipment is missing
+			}
+			const newanim = af.getCycle(cycle);
+			if (!newanim) {
+				if (part < actorPartCount) {
+					this.services.log?.("error", `Couldn't load animation: ${newResRef}, cycle ${cycle}`);
+					return null;
+				}
+				continue; // not fatal if animation for equipment is missing
+			}
+
+			// :983–1018 — the first load of a part type copies its BAM palette and sets up colours
+			if (part < actorPartCount) {
+				let ptype = PaletteType.MAIN;
+				// these animations use several palettes
+				if (animType === AnimCode.NINE_FRAMES) ptype = ninePalette(this.stanceID);
+				if (!this.PartPalettes[ptype]) {
+					const palette = newanim.getFrame(0)?.getPalette?.();
+					if (palette) this.PartPalettes[ptype] = palette.copy();
+					this.setupColors(ptype);
+				} else if (ptype === PaletteType.MAIN) {
+					this.maybeUpdateMainPalette(newanim);
+				}
+			} else {
+				const ptype =
+					part === actorPartCount
+						? PaletteType.WEAPON
+						: part === actorPartCount + 1
+							? PaletteType.OFFHAND
+							: PaletteType.HELMET;
+				if (!this.PartPalettes[ptype]) {
+					this.PartPalettes[ptype] = newanim.getFrame(0)?.getPalette?.()?.copy?.() ?? null;
+					this.setupColors(ptype);
+				}
+			}
+
+			// the animation is affected by game flags
+			newanim.gameAnimation = true;
+			newanim.setFrame(lastFrameOnly ? newanim.getFrameCount() - 1 : 0);
+
+			// :1028–1050 — the sequencing of animation cycles
+			switch (this.stanceID) {
+				case Stance.DAMAGE:
+				case Stance.SLEEP:
+				case Stance.TWITCH:
+				case Stance.DIE:
+				case Stance.PST_START:
+				case Stance.HEAD_TURN:
+				case Stance.CONJURE:
+				case Stance.SHOOT:
+				case Stance.ATTACK:
+				case Stance.ATTACK_JAB:
+				case Stance.ATTACK_SLASH:
+				case Stance.ATTACK_BACKSLASH:
+					newanim.flags |= AnimationFlags.Once;
+					break;
+				case Stance.EMERGE:
+				case Stance.GET_UP:
+					newanim.playReversed = true;
+					newanim.flags |= AnimationFlags.Once;
+					break;
+				default:
+					break;
+			}
+			// :1051–1070 — orientations above 8 are the mirrored west half
+			switch (animType) {
+				case AnimCode.NINE_FRAMES: // dragon animations
+				case AnimCode.FOUR_FRAMES: // wyvern animations
+				case AnimCode.FOUR_FRAMES_2:
+				case AnimCode.BIRD:
+				case AnimCode.CODE_MIRROR:
+				case AnimCode.CODE_MIRROR_2: // 9 orientations
+				case AnimCode.CODE_MIRROR_3:
+				case PSTCode.ANIMATION_3: // no stc just std
+				case PSTCode.ANIMATION_2: // no std just stc
+				case PSTCode.ANIMATION_1:
+				case AnimCode.FRAGMENT:
+				case AnimCode.TWO_FILES_3C:
+				case AnimCode.TWO_FILES_5:
+					if (face > 8) newanim.mirrorAnimation(BlitFlags.MIRRORX);
+					break;
+				default:
+					break;
+			}
+			newparts[part] = newanim;
+			// make animarea of part 0 encompass the animarea of the other parts
+			if (part > 0) newparts[0]?.addAnimArea(newanim);
+		}
+
+		// :1081–1145 — store the parts under every orientation they serve
+		let o = face;
+		const S = this.stanceID;
+		const pair = () => {
+			o = reduceToHalf(o);
+			this.Anims[S][o] = newparts;
+			this.Anims[S][nextOrientation(o)] = newparts;
+		};
+		switch (animType) {
+			case AnimCode.NINE_FRAMES:
+			case AnimCode.FOUR_FRAMES:
+			case AnimCode.FOUR_FRAMES_2:
+			case AnimCode.BIRD:
+			case AnimCode.CODE_MIRROR:
+			case AnimCode.SIX_FILES: // 16 anims some are stored elsewhere
+			case AnimCode.ONE_FILE: // 16 orientations
+			case AnimCode.TWO_FILES_5: // 9 orientations
+			case AnimCode.CODE_MIRROR_2:
+			case AnimCode.CODE_MIRROR_3:
+			case PSTCode.GHOST:
+				this.Anims[S][o] = newparts;
+				break;
+			case AnimCode.TWO_FILES:
+			case AnimCode.TWENTYTWO:
+			case AnimCode.TWO_FILES_2:
+			case AnimCode.TWO_FILES_3:
+			case AnimCode.TWO_FILES_3B:
+			case AnimCode.TWO_FILES_3C:
+			case AnimCode.FOUR_FILES:
+			case AnimCode.FOUR_FILES_2:
+			case AnimCode.SIX_FILES_2:
+			case AnimCode.TWO_PIECE:
+			case AnimCode.FRAGMENT:
+			case PSTCode.STAND:
+				pair();
+				break;
+			case AnimCode.FOUR_FILES_3:
+				// only 8 orientations for WALK
+				if (S === Stance.WALK) pair();
+				else this.Anims[S][o] = newparts;
+				break;
+			case AnimCode.TWO_FILES_4:
+				for (const row of this.Anims) row.fill(newparts);
+				break;
+			case PSTCode.ANIMATION_3: // no stc just std
+			case PSTCode.ANIMATION_2: // no std just stc
+			case PSTCode.ANIMATION_1:
+				if (S === Stance.WALK || S === Stance.RUN || S === Stance.PST_START)
+					this.Anims[S][o] = newparts;
+				else pair();
+				break;
+			default:
+				throw new Error("CharAnimations: Unknown animation type");
 		}
 		this.previousStanceID = this.stanceID;
-		this.animOrient = face; // orientation the animation would load for
-		return null; // animation resource loading is the host raster seam
+		return this.Anims[S][o];
 	}
 
-	/** SetupColors — host palette setup (later stage). */
-	setupColors(_type) {}
+	/**
+	 * SetupColors (CharAnimations.cpp:496–583): recolour one part palette — PST colour
+	 * slots, a named palette (avatars PALETTE column, e.g. MBER_BL), or the paperdoll
+	 * gradients from the actor's colours — then apply the RGB colour mods.
+	 */
+	setupColors(type) {
+		const pal = this.PartPalettes[type];
+		if (!pal || !this.Colors) return;
+		const paletteType = this.getPaletteType();
+		if (this.getAnimType() >= PSTCode.ANIMATION_1) {
+			if (type !== PaletteType.MAIN) return; // only do main palette
+			// Colors[6] is the COLORCOUNT stat in PST: the customisable slots, 32 colours
+			// each, from the end of the palette backwards (no more than 6)
+			const colorcount = Math.min(this.Colors[6], 6);
+			const size = 32;
+			let dest = 256 - colorcount * size;
+			for (let i = 0; i < colorcount; i++) {
+				const pal32 = this.services.getPalette32?.(this.Colors[i] & 0xff);
+				if (pal32) this.PartPalettes[PaletteType.MAIN].copyColors(dest, pal32.slice(0, size));
+				dest += size;
+			}
+		} else if (type <= PaletteType.MAIN_5 && paletteType !== "0" && paletteType !== "") {
+			// special palettes like MBER_BL (black bear)
+			if (paletteType !== "1") {
+				let ref;
+				if (this.getAnimType() === AnimCode.NINE_FRAMES) {
+					ref = `${this.ResRefBase.slice(0, 4)}_${paletteType.slice(0, 2)}${String.fromCharCode(49 + type)}`;
+				} else if (this.ResRefBase.toUpperCase() === "MFIE") {
+					ref = `${this.ResRefBase.slice(0, 4)}${paletteType.slice(0, 2)}B`; // hack for magic golems
+				} else {
+					ref = `${this.ResRefBase.slice(0, 4)}_${paletteType.slice(0, 2)}`;
+				}
+				this.PaletteResRef[type] = ref;
+				const tmppal = this.services.getPalette?.(ref);
+				if (tmppal) this.PartPalettes[type] = tmppal;
+				else this.PaletteResRef[type] = "";
+			}
+		} else {
+			const getPalette16 = this.services.getPalette16;
+			if (getPalette16) {
+				const colors = setupPaperdollColours(
+					this.Colors,
+					type,
+					(i) => getPalette16(i)?.colors ?? [],
+				);
+				pal.copyColors(colors.colorData());
+			}
+			if (this.lockPalette) return;
+		}
 
-	/** DropAnims — clears the cached animations (host raster, later stage). */
-	dropAnims() {}
+		// handle color mods
+		let needMod = this.GlobalColorMod.type !== RGBModifier.NONE;
+		if (!needMod) {
+			for (let i = 0; i < PaletteType.MAX; i++) {
+				if (this.ColorMods[i + 8 * type].type !== RGBModifier.NONE) {
+					needMod = true;
+					break;
+				}
+			}
+		}
+		if (needMod) {
+			this.ModPartPalettes[type] =
+				this.GlobalColorMod.type !== RGBModifier.NONE
+					? setupGlobalRGBModification(this.PartPalettes[type], this.GlobalColorMod)
+					: setupRGBModification(this.PartPalettes[type], this.ColorMods, type);
+		} else {
+			this.ModPartPalettes[type] = null;
+		}
+	}
+
+	/** DropAnims (CharAnimations.cpp:645–648) — we have to drop them when the armour level changes. */
+	dropAnims() {
+		this.Anims = newAnimTable();
+	}
 
 	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — mechanical port, unverified (demogorgon 4-part). Returns {dest, cycle}. */
 	addFF2Suffix(dest, stance, cycle, orient, part) {

@@ -18,6 +18,16 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 
+/**
+ * One frame of the render loop for a headless run: Map::DrawMap calls
+ * Actor::UpdateDrawingState for every queued actor (Map.cpp:1050), which advances the
+ * stance animations the attack and death hand-offs wait on.
+ */
+function drawFrame(eng) {
+	const map = eng.game.getCurrentArea?.() ?? null;
+	for (const a of map?.actors ?? []) a.updateDrawingState();
+}
+
 async function bootCombat() {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
@@ -184,6 +194,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 		tick();
 		eng.game.updateScripts(); // action queue → AttackCore → PerformAttack + movement
 		eng.timer.update(); // fog → effects → projectiles → advanceTime (GlobalTimer)
+		drawFrame(eng); // the frame loop's DrawMap advances the actors' animations
 		if (map.projectiles.length > 0) sawProjectile = true;
 		if (foe.LastDamage > 0) sawDamage = true;
 	}
@@ -251,6 +262,7 @@ test("END-TO-END: damage kills — STATE_DEAD + REALLYDIED (real disc)", {
 		tick();
 		eng.game.updateScripts();
 		eng.timer.update();
+		drawFrame(eng);
 		// the render pass drives the animation state machine (Map.cpp:1051
 		// UpdateDrawingState) — the dying stance sequences DIE → TWITCH, which
 		// lets CheckOnDeath finalize STATE_DEAD. Interim: driven for the dead only.

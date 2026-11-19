@@ -1,5 +1,10 @@
 # Actor animation selection (stances, blocks, orientations, FLT)
 
+> **2026-11-20:** the host-side resolution described below (`sprites.js`) was replaced by
+> the engine port of `CharAnimations::GetAnimation` / `SetupColors` and `Actor::Draw`
+> (draw-move milestone 3, decisions.md). The law in this spec still holds; its
+> implementation is `packages/engine/src/core/CharAnimations.js`.
+
 The law for which BAM cycle a creature animates for a given stance and facing,
 and how BAM cycle indices map to physical frames. Dug from `_blobs_/gemrb-master`
 on 2026-11-07 while fixing "creatures draw sprites of wrong actors / walk-cycle

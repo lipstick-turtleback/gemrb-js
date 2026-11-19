@@ -1738,18 +1738,13 @@ export class AreaMap extends Scriptable {
 				case ObjectType.ACTOR: {
 					let visible = false;
 					// always update the animations even if we aren't visible
-					const updated = actor.updateDrawingState?.() ?? false;
-					// draw-move milestone 3 ports CharAnimations' animation loading; until then
-					// an actor without engine frames is drawn by the host (interim seam).
-					const interim = !updated && this.services.drawActorInterim;
-					if ((updated || interim) && this.isExplored(actor.Pos)) {
+					if (actor.updateDrawingState() && this.isExplored(actor.Pos)) {
 						// apparently birds and the dead are always visible
 						visible =
 							this.isVisible(actor.Pos) ||
 							(actor.Modified[IE.IE_DONOTJUMP] & 3) /* DNJ_BIRD */ === 3 ||
 							Boolean(actor.InternalFlags & IF.REALLYDIED);
 						if (visible) {
-							if (interim) actor._drawingRegion = this.services.actorDrawingRegion?.(actor) ?? null;
 							let flags = this.setDrawingStencilForScriptable(actor, viewport);
 							// when time stops almost everything turns grey, the caster and immune
 							// actors being the most notable exceptions
@@ -1757,15 +1752,7 @@ export class AreaMap extends Scriptable {
 							const baseTint = this.getLighting(actor.Pos);
 							let tint = new Color(baseTint.r, baseTint.g, baseTint.b, baseTint.a);
 							({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
-							if (interim)
-								this.services.drawActorInterim(
-									actor,
-									viewport,
-									baseTint,
-									tint,
-									flags | BlitFlags.BLENDED,
-								);
-							else actor.draw(viewport, baseTint, tint, flags | BlitFlags.BLENDED);
+							actor.draw(viewport, baseTint, tint, flags | BlitFlags.BLENDED);
 						}
 					}
 					if (

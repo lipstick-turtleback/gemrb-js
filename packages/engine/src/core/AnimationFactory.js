@@ -38,6 +38,9 @@ export class AnimationFactory extends FactoryObject {
 		this.FLTable = FLTable; // AnimationFactory.h:44
 		// AnimationFactory.cpp:23 — fps from animfps.2da (injected).
 		this.fps = options.getAnimationFPS?.(resref) ?? ANI_DEFAULT_FRAMERATE;
+		// Animation::NextFrame reads core's GetMilliseconds (Animation.cpp:71–121): the
+		// engine's injected time service, so animations follow the game clock.
+		this.getMilliseconds = options.getMilliseconds ?? null;
 	}
 
 	/** GetCycle (AnimationFactory.cpp:26–41). */
@@ -49,7 +52,11 @@ export class AnimationFactory extends FactoryObject {
 		for (let i = ff; i < lf; i++) {
 			animframes.push(this.frames[this.FLTable[i]]);
 		}
-		return new Animation(animframes, this.fps);
+		return new Animation(
+			animframes,
+			this.fps,
+			this.getMilliseconds ? { getMilliseconds: this.getMilliseconds } : {},
+		);
 	}
 
 	/** GetFrame (AnimationFactory.cpp:44–55) — frame of a cycle (default 0). */
