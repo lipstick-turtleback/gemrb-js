@@ -55,6 +55,7 @@ if (arg === "all") {
 }
 for (const name of names) {
 	cur = name;
+	eng.setPause?.(false, { forced: true }); // an earlier area's script may have paused the game
 	try {
 		const view = await composeAreaView({
 			scheduler: eng.scheduler,
@@ -81,6 +82,97 @@ for (const name of names) {
 			map.addActor(pc, true);
 			eng.game.joinParty(pc);
 		});
+		// MOVE=1: send each pc to several random passable searchmap cells (pathfinding, walking, collisions);
+		// reports pcs that never arrive/progress as STUCK (searchmap flag bit 0 = PASSABLE).
+		if (process.env.MOVE) {
+			const sm = view.searchmap;
+			// only cells connected (4-neighbourhood flood fill) to the party's start are valid targets
+			const cells = [];
+			if (sm?.flags) {
+				const start = Math.floor(party[0].Pos.y / 12) * sm.width + Math.floor(party[0].Pos.x / 16);
+				const seen = new Uint8Array(sm.flags.length);
+				const stack = [start];
+				seen[start] = 1;
+				while (stack.length) {
+					const c = stack.pop();
+					if (c % 5 === 0) cells.push(c);
+					const cx = c % sm.width;
+					for (const [dx, dy] of [
+						[1, 0],
+						[-1, 0],
+						[0, 1],
+						[0, -1],
+						[1, 1],
+						[-1, -1],
+						[1, -1],
+						[-1, 1],
+					]) {
+						const nx = cx + dx;
+						const ny = Math.floor(c / sm.width) + dy;
+						if (nx < 0 || ny < 0 || nx >= sm.width || ny >= sm.height) continue;
+						const n = ny * sm.width + nx;
+						if (!seen[n] && sm.flags[n] & 1) {
+							seen[n] = 1;
+							stack.push(n);
+						}
+					}
+				}
+			}
+			let seed = 12345;
+			const rnd = () => {
+				seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+				return seed / 0x7fffffff;
+			};
+			let progressed = 0;
+			for (let leg = 0; leg < 3 && cells.length; leg++) {
+				party.forEach((pc) => {
+					const c = cells[Math.floor(rnd() * cells.length)];
+					const x = (c % sm.width) * 16 + 8;
+					const y = Math.floor(c / sm.width) * 12 + 6;
+					// direct WalkTo (pure pathfinding/walking); scripted area logic can legitimately veto MoveToPoint
+					pc.clearActions?.();
+					pc.walkTo(new Point(x, y), 0);
+					if (process.env.VERBOSE)
+						console.log(name, "target", x, y, "from", pc.Pos.x, pc.Pos.y, "m", pc.movementState);
+				});
+				const before = party.map((pc) => `${pc.Pos.x},${pc.Pos.y}`);
+				for (let t = 0; t < TICKS; t++) {
+					clock += 66;
+					try {
+						eng.updateGameLoop();
+					} catch (err) {
+						note(
+							"THROW",
+							name,
+							`${err.message} @ ${(err.stack ?? "").split("\n")[1]?.trim().slice(0, 140)}`,
+						);
+						break;
+					}
+				}
+				party.forEach((pc, i) => {
+					if (`${pc.Pos.x},${pc.Pos.y}` !== before[i]) progressed++;
+					if (process.env.VERBOSE)
+						console.log(
+							name,
+							"leg",
+							leg,
+							i,
+							before[i],
+							"->",
+							pc.Pos.x,
+							pc.Pos.y,
+							"state",
+							pc.movementState,
+							"cutscene",
+							eng.game.gameControl?.inCutSceneMode?.(),
+						);
+				});
+			}
+			if (cells.length && !progressed) {
+				note("STUCK", name, "no party member moved in 3 legs");
+				if (process.env.LISTSTUCK) console.log("STUCK", name);
+			}
+		}
 		// FIGHT=1: pit the party against the nearest creatures (combat, spell, death, XP paths)
 		if (process.env.FIGHT) {
 			const foes = map.actors.filter((a) => !eng.game.pcs.includes(a) && !a.isDead?.());
@@ -117,6 +209,7 @@ for (const name of names) {
 				`${name}: ${map.actors.length} actors, ${hurt} below max HP, dead ${map.actors.filter((a) => a.isDead?.()).length}`,
 			);
 		}
+		if (process.env.STATE) console.log(name, "end state: paused", eng.isPaused?.(), "currentArea", eng.game.currentArea, "pcs", eng.game.pcs.length, "cutscene", eng.game.gameControl?.inCutSceneMode?.(), "dlgflags", eng.game.gameControl?.getDialogueFlags?.());
 		for (const pc of eng.game.pcs.slice()) {
 			try {
 				eng.game.leaveParty?.(pc);

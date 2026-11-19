@@ -675,7 +675,14 @@ export function createGameDataServices(cache, opts = {}) {
 			// GemRB mounts unhardcoded/<game> as the lowest-priority source
 			// (Interface.cpp:328–401); the demo lacks clastext, so the vendored
 			// GemRB bg2 table fills in (class IDs for InitActorTables).
-			if (!t && key === "CLASTEXT") t = parse2da(UNHARDCODED_BG2["clastext.2da"], key);
+			// Generalised: every missing table falls back to GemRB's vendored unhardcoded/<game> then
+			// unhardcoded/shared (lowest-priority sources, Interface.cpp:328–401) — e.g. clastext, vcdetail.
+			if (!t) {
+				const text =
+					UNHARDCODED_BG2[`${key.toLowerCase()}.2da`] ??
+					UNHARDCODED_SHARED[`${key.toLowerCase()}.2da`];
+				if (typeof text === "string") t = parse2da(text, key);
+			}
 			const w = t ? new Table(t, key) : null;
 			if (!w && !silent && key && !warnedTables.has(key)) {
 				warnedTables.add(key);

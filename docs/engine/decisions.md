@@ -1378,3 +1378,15 @@ Store soak (`scripts/soak-stores.mjs`): all 172 EE stores opened as sessions; 14
 tavern drinks, temple cures) → 0 exceptions. (Harness note: `Inventory.getSlotItem` throws for out-of-range slots exactly like
 GemRB's `[[noreturn]] InvalidSlot`.) Review pass 4 (unchecked 441 → 436): Help, AddExperienceParty, SetCursorState (CS_HIDEGUI 16),
 TakePartyItemAll (MIC enum −2/−1/0/1 verified), DropInventory. Totals: unit 2549/2421/0.
+
+## 2026-11-19 — AR0700 host warnings: vcdetail via unhardcoded fallback; MOVE soak notes
+
+Host log for AR0700 (user's classic install) showed `missing stats table VCDETAIL.2da` / `CHMB1.2da`. `vcdetail.2da` is loaded
+silently by GemRB (GameData.cpp:1042) and ships in its `unhardcoded/` dirs, which GemRB mounts as the lowest-priority source
+(Interface.cpp:328–401). `GameData.getVBData` now loads silently and the boot table loader falls back, for ANY missing table, to the
+vendored `unhardcoded/<game>` then `unhardcoded/shared` text (previously only `clastext`). `CHMB1.2da` could not be reproduced (not
+requested by the engine on EE/demo; `avprefix` loading is not ported, so it is not that) — needs the user's install to trace.
+The "missing BAM file NSIMG1 …" lines are NPC animation BAMs absent from that install (data, not a bug).
+`soak-area.mjs` gained `MOVE=1` (random connected targets, direct WalkTo, 3 legs) — findings: pathing/walking has no exceptions; the
+"stuck" signals were all environment: an earlier area's script leaves the game paused (harness now unpauses per area).
+Totals: unit 2550/2422/0.

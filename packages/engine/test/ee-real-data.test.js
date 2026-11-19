@@ -344,3 +344,31 @@ test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (
 	assert.equal(played.length, 1, "soundset fallback plays the WAV");
 	assert.ok(lines.length >= 1, "strref path emits the text");
 });
+
+test("tables absent from the install fall back to the vendored unhardcoded set, silently (vcdetail, clastext)", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const warnings = [];
+	const logger = {
+		warning: (_o, _f, ...a) => warnings.push(a.join()),
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+		getMilliseconds: () => 0,
+	});
+	assert.ok(eng.gameData.getVBData("SPECIAL_COUNT") > 0);
+	assert.equal(warnings.filter((w) => /VCDETAIL/i.test(w)).length, 0);
+});

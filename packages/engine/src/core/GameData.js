@@ -821,11 +821,11 @@ export class GameData {
 	}
 
 	/**
-	 * GetVBData (GameData.cpp:1040–1046) — vcdetail.2da VALUE. Upstream
-	 * asserts the table exists; the port degrades to 0 like GetMiscRule.
+	 * GetVBData (GameData.cpp:1040–1046) — vcdetail.2da VALUE. Upstream loads it silently
+	 * (it ships in unhardcoded/) and asserts it exists; the port degrades to 0 like GetMiscRule.
 	 */
 	getVBData(rowName) {
-		const vbDetails = this.loadTable("vcdetail");
+		const vbDetails = this.loadTable("vcdetail", true);
 		if (!vbDetails) return 0;
 		return vbDetails.queryFieldSigned(rowName, "VALUE");
 	}
