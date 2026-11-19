@@ -42,7 +42,12 @@ mainLogger.setLevel(
 );
 
 import { createAudioService } from "@grb/platform-web/audio";
+import { blockCache } from "@grb/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@grb/platform-web/cache-filesystem";
+
+// Debug handle: page-wide original-file block cache (stats.reads vs stats.fetches).
+window.__grbBlockCache = blockCache;
+
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";

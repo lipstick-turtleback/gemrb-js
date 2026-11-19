@@ -9,11 +9,11 @@
 // --- synchronous access (the engine's GemRB read path is synchronous) -------------------------
 // Synchronous XMLHttpRequest is the browser's only blocking network read. In a Worker it can
 // return an ArrayBuffer; on the main thread responseType is forbidden for sync requests, so bytes
-// travel as an x-user-defined string (each char's low byte is one byte). Reads go through 256 KiB
-// blocks so the engine's many small FileStream reads (ReadDword…) cost one request per block.
+// travel as an x-user-defined string (each char's low byte is one byte). Reads go through the
+// shared block cache (block-cache.js): one request per 1 MiB block of an original file.
 
-const BLOCK = 256 * 1024;
-const MAX_BLOCKS_PER_FILE = 64;
+import { blockCache } from "./block-cache.js";
+
 const inWorker =
 	typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope;
 
@@ -43,44 +43,21 @@ class HttpSyncFile {
 		this.url = url;
 		this.name = name;
 		this.size = size;
-		/** @type {Map<number, Uint8Array>} block index → bytes (insertion-order LRU) */
-		this.blocks = new Map();
 	}
 
-	#block(i) {
-		const hit = this.blocks.get(i);
-		if (hit) {
-			this.blocks.delete(i);
-			this.blocks.set(i, hit);
-			return hit;
-		}
-		const start = i * BLOCK;
-		const end = Math.min(this.size, start + BLOCK) - 1;
-		const res = xhrSync(this.url, [start, end]);
+	#range(start, end) {
+		const res = xhrSync(this.url, [start, end - 1]);
 		if (res.status !== 206 && res.status !== 200)
 			throw new Error(`HTTP ${res.status} for ${this.name}`);
-		const bytes = res.status === 206 ? res.bytes : res.bytes.slice(start, end + 1);
-		this.blocks.set(i, bytes);
-		if (this.blocks.size > MAX_BLOCKS_PER_FILE) this.blocks.delete(this.blocks.keys().next().value);
-		return bytes;
+		return res.status === 206 ? res.bytes : res.bytes.slice(start, end);
 	}
 
 	readSync(offset, length) {
 		if (offset < 0 || length < 0 || offset + length > this.size) {
 			throw new RangeError(`read ${length}@${offset} exceeds ${this.name} (${this.size} bytes)`);
 		}
-		const out = new Uint8Array(length);
-		let done = 0;
-		while (done < length) {
-			const pos = offset + done;
-			const b = Math.floor(pos / BLOCK);
-			const block = this.#block(b);
-			const from = pos - b * BLOCK;
-			const n = Math.min(length - done, block.length - from);
-			out.set(block.subarray(from, from + n), done);
-			done += n;
-		}
-		return out;
+		if (length === 0) return new Uint8Array(0);
+		return blockCache.read(this.url, this.size, offset, length, (a, b) => this.#range(a, b));
 	}
 
 	async read(offset, length) {

@@ -4,6 +4,10 @@
 // asynchronous on the page, but a synchronous XMLHttpRequest of a `blob:` URL made from
 // `file.slice(a, b)` blocks until the bytes are in (bytes travel as an x-user-defined string:
 // each char's low byte is one byte). Measured on Chromium: 200 random reads, 26 MB, ~180 ms.
+// Engine reads go through the shared block cache (block-cache.js): one blob read per 1 MiB block of
+// an original file, not one per resource.
+
+import { blobSourceId, blockCache } from "./block-cache.js";
 
 /** Read `length` bytes at `offset` of a Blob, synchronously. */
 export function readBlobSync(blob, offset, length) {
@@ -48,7 +52,10 @@ export class BlobRandomAccessFile {
 
 	readSync(offset, length) {
 		this.#check(offset, length);
-		return readBlobSync(this.blob, offset, length);
+		if (length === 0) return new Uint8Array(0);
+		return blockCache.read(blobSourceId(this.blob), this.size, offset, length, (a, b) =>
+			readBlobSync(this.blob, a, b - a),
+		);
 	}
 
 	async read(offset, length) {

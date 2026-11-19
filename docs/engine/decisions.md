@@ -1568,3 +1568,13 @@ Verified: headless EE NEWGAME — SPDIMNDR at both ends, Irenicus at (3036,3443)
 in the browser on EE the bg2ee ini loads (SelectiveMagicRes, HasEEEffects on). No suite regressions from
 enabling the full flag set. Pinned by `gemrb-ini-features.test.js`.
 Totals: unit 2565/2432/0 (GRB_TEST_DATA=1: 2565/2553/0).
+
+## 2026-11-19 — web sync reads cached per original file in memory (block cache)
+
+Owner report: the first EE load made ~6000 blob reads. Cause: the engine reads like GemRB — many small
+FileStream reads (ReadDword…, ≤16 KiB SliceStream copies) and a fresh BIFImporter per KEYImporter::GetStream
+(KEYImporter.cpp:230–236) — and each became one blob XHR, with no memory between opens. Fix (platform only,
+engine untouched): `platform-web/block-cache.js`, one page-wide LRU of 1 MiB blocks keyed by the original file
+(File identity for picked/OPFS files, URL for HTTP), used by `BlobRandomAccessFile` and `HttpSyncFile`
+(replacing its per-open 256 KiB blocks). Measured EE boot to AR0602 over /game: 5804 engine reads → 84 fetches,
+76 MB resident. Parsed sprites/tables are still not persisted (owner: original files only).

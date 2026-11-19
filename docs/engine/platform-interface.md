@@ -58,6 +58,10 @@ namespace's `File` objects; every read after that is synchronous. Cache misses r
 synchronously and are copied into OPFS in the background (async `open`), so a second session
 reads from OPFS. (Synchronous XHR bypasses Service Workers in Chromium — verified — so a SW cannot
 serve these reads; the engine stays on the page.)
+All synchronous web reads go through one page-wide in-memory block cache of the **original files**
+(`platform-web/block-cache.js`, 1 MiB blocks, LRU, 384 MiB budget, keyed per original file — not per
+open, since KEYImporter reopens a BIF for every resource as upstream does). A small file is read whole
+once; a BIF block by block as its resources are needed. EE boot: 5804 engine reads → 84 fetches (76 MB).
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
 `music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes); `ImportedFilesystem`
 then serves a later session from OPFS alone — no folder, no network (host: "Copy game into browser"
