@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CachedFilesystem, cacheKey } from "../src/cache-filesystem.js";
+import { installBlobXhr, mockBlob } from "./helpers-blob-xhr.js";
 
 /** Minimal in-memory OPFS: directories, files, writable streams, move, removeEntry. */
 function fakeDir() {
 	const entries = new Map();
 	const dir = {
 		kind: "directory",
-		entries,
+		map: entries,
+		async *entries() {
+			yield* entries;
+		},
 		async getDirectoryHandle(name, { create } = {}) {
 			let e = entries.get(name);
 			if (!e) {
@@ -39,7 +43,7 @@ function fakeFile(parent, name) {
 		kind: "file",
 		bytes: new Uint8Array(0),
 		async getFile() {
-			return new Blob([f.bytes]);
+			return mockBlob(f.bytes);
 		},
 		async createWritable() {
 			const chunks = [];
@@ -54,8 +58,8 @@ function fakeFile(parent, name) {
 			};
 		},
 		async move(dest, newName) {
-			curParent.entries.delete(curName);
-			dest.entries.set(newName, f);
+			curParent.map.delete(curName);
+			dest.map.set(newName, f);
 			curName = newName;
 			curParent = dest;
 		},
@@ -170,4 +174,41 @@ test("cacheKey is flat, case-folded and OPFS-safe", () => {
 	assert.equal(cacheKey("Data/Areas.BIF"), cacheKey("data/areas.bif"));
 	assert.ok(!cacheKey("data/a b.bif").includes("/"));
 	assert.ok(!cacheKey("data/a b.bif").includes("%"));
+});
+
+test("sync reads: OPFS hits come from the prepareSync index; misses read the source and fill the cache", async () => {
+	const restore = installBlobXhr();
+	try {
+		const bytes = new Uint8Array([10, 11, 12, 13]);
+		const root = fakeDir();
+		const inner = innerFs({ "data/a.bif": bytes });
+		let syncOpens = 0;
+		inner.openSync = (rel) => {
+			syncOpens++;
+			const b = { "data/a.bif": bytes }[rel.toLowerCase()];
+			return {
+				name: rel,
+				size: b.length,
+				readSync: (o, l) => b.slice(o, o + l),
+				async read(o, l) {
+					return b.slice(o, o + l);
+				},
+			};
+		};
+		const fs = new CachedFilesystem(inner, { namespace: "n", root: async () => root });
+		await fs.prepareSync();
+		assert.deepEqual([...fs.openSync("data/a.bif").readSync(1, 2)], [11, 12]); // miss → source
+		assert.equal(syncOpens, 1);
+		await fs.settle(); // background copy through the source's async open
+		assert.deepEqual([...fs.openSync("DATA/A.BIF").readSync(0, 4)], [10, 11, 12, 13]); // hit → OPFS
+		assert.equal(syncOpens, 1, "a cached file never touches the source again");
+		assert.equal(fs.stats.hits, 1);
+		// a fresh session indexes the stored copy at prepareSync
+		const next = new CachedFilesystem(inner, { namespace: "n", root: async () => root });
+		await next.prepareSync();
+		assert.deepEqual([...next.openSync("data/a.bif").readSync(3, 1)], [13]);
+		assert.equal(syncOpens, 1);
+	} finally {
+		restore();
+	}
 });

@@ -50,9 +50,14 @@ The engine reads game files the way GemRB does: **synchronously, on first use**
 Case-insensitive resolution like GemRB `ResolveFilePath`. Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
 XHR with 256 KiB range blocks; dev server `/game` mount, `/-/ls?long=1` listings),
-`platform-web/cache-filesystem.js` (OPFS byte cache, pass-through for sync reads).
-`platform-web/filesystem.js` (File System Access picker) has no synchronous API on the page:
-it boots only once the engine runs in a Worker (FileReaderSync) — the next host milestone.
+`platform-web/filesystem.js` (File System Access picker) and `platform-web/cache-filesystem.js`
+(OPFS byte cache) read synchronously **on the page** through `blob-sync.js`: a synchronous XHR of
+a `blob:` URL made from `file.slice(a, b)` (Chromium: ~26 MB of random reads in ~180 ms). Their
+async `prepareSync()` (awaited once by `createGameSources`) indexes the picked folder's / cache
+namespace's `File` objects; every read after that is synchronous. Cache misses read the source
+synchronously and are copied into OPFS in the background (async `open`), so a second session
+reads from OPFS. (Synchronous XHR bypasses Service Workers in Chromium — verified — so a SW cannot
+serve these reads; the engine stays on the page.)
 Persistent caching of raw bytes is platform work (outside the engine copy).
 
 ### compression (synchronous zlib)

@@ -12,6 +12,8 @@
 // - Quota-aware: files are skipped when they would push usage past 90 % of the origin quota.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { BlobRandomAccessFile } from "./blob-sync.js";
+
 const CHUNK = 8 * 1024 * 1024;
 const DEFAULT_MAX_FILE = 512 * 1024 * 1024;
 
@@ -76,11 +78,56 @@ export class CachedFilesystem {
 	}
 
 	/** @param {string} relPosix */
-	// Synchronous engine reads (GemRB's read path): pass through to the wrapped filesystem. The
-	// OPFS copy can only be read synchronously inside a Worker (createSyncAccessHandle); until the
-	// engine runs there, sync reads go to the source and the async path keeps filling the cache.
+	// Synchronous engine reads (GemRB's read path). prepareSync() indexes the completed OPFS
+	// copies (File objects) so hits read synchronously through blob slices; misses read the source
+	// synchronously and are copied into OPFS in the background via the source's async `open`
+	// (never a blocking whole-file copy). New copies join the index as they complete.
+
+	/** Prepare the source, then index this namespace's cached files. */
+	async prepareSync() {
+		await this.inner.prepareSync?.();
+		/** @type {Map<string, File>} */
+		this.syncIndex = new Map();
+		const dir = await this.#dir();
+		if (!dir) return;
+		for await (const [name, handle] of dir.entries()) {
+			if (handle.kind !== "file" || name.endsWith(".part")) continue;
+			try {
+				this.syncIndex.set(name, await handle.getFile());
+			} catch {
+				// unreadable entry: treat as a miss
+			}
+		}
+	}
+
 	openSync(relPosix) {
-		return this.inner.openSync(relPosix);
+		const key = cacheKey(relPosix);
+		const hit = this.syncIndex?.get(key);
+		if (hit) {
+			this.stats.hits++;
+			return new BlobRandomAccessFile(hit, relPosix);
+		}
+		this.stats.misses++;
+		const file = this.inner.openSync(relPosix);
+		if (file.size <= this.maxFileBytes && !this.inflight.has(key)) {
+			const task = this.inner
+				.open(relPosix)
+				.then((src) => this.#store(key, src))
+				.then(() => this.#indexStored(key))
+				.catch(() => {})
+				.finally(() => this.inflight.delete(key));
+			this.inflight.set(key, task);
+		} else if (file.size > this.maxFileBytes) {
+			this.stats.skipped++;
+		}
+		return file;
+	}
+
+	async #indexStored(key) {
+		if (!this.syncIndex) return;
+		const dir = await this.#dir();
+		const handle = await dir?.getFileHandle(key).catch(() => null);
+		if (handle) this.syncIndex.set(key, await handle.getFile());
 	}
 
 	existsSync(relPosix) {

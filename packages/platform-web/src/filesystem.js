@@ -6,8 +6,12 @@
  * - positional random access via `File.prototype.slice` + arrayBuffer,
  * - `open` rejects with `err.code === "ENOENT"` for missing paths.
  *
+ * Synchronous engine reads (`*Sync`) come from a one-time index built by `prepareSync()`.
+ *
  * @module filesystem
  */
+
+import { BlobRandomAccessFile } from "./blob-sync.js";
 
 /**
  * @implements {import("@grb/engine").RandomAccessFile}
@@ -122,29 +126,76 @@ export class WebFilesystem {
 		return out.join("/");
 	}
 
-	// The File System Access API is asynchronous on the page; GemRB's synchronous read path can
-	// only be served from a Worker (FileReaderSync over the picked files). Until the engine runs
-	// in a Worker, a picked folder cannot boot — use the dev server's /game mount.
-	#noSync() {
-		throw new Error(
-			"Picked folders need the engine in a Worker (synchronous reads); serve the game via the dev server's /game mount for now",
-		);
+	/**
+	 * Index the picked folder for the engine's synchronous reads: one async walk (directory
+	 * entries + File objects; getFile only reads metadata), after which `*Sync` resolve
+	 * case-insensitively from memory and read through blob slices (blob-sync.js).
+	 * createGameSources awaits this before installing the filesystem.
+	 */
+	async prepareSync() {
+		if (this.syncTree) return;
+		const files = [];
+		const walk = async (dirHandle, node) => {
+			for await (const [name, handle] of dirHandle.entries()) {
+				if (handle.kind === "directory") {
+					const child = { name, dir: true, children: new Map() };
+					node.children.set(name.toLowerCase(), child);
+					await walk(handle, child);
+				} else {
+					const leaf = { name, dir: false, file: null };
+					node.children.set(name.toLowerCase(), leaf);
+					files.push([leaf, handle]);
+				}
+			}
+		};
+		const root = { name: "", dir: true, children: new Map() };
+		await walk(this.root, root);
+		for (let i = 0; i < files.length; i += 512) {
+			await Promise.all(
+				files.slice(i, i + 512).map(async ([leaf, handle]) => {
+					leaf.file = await handle.getFile();
+				}),
+			);
+		}
+		this.syncTree = root;
 	}
 
-	openSync() {
-		this.#noSync();
+	/** Case-insensitive lookup in the prepared tree (GemRB ResolveFilePath): {node, path} or null. */
+	#statSync(relPosix) {
+		if (!this.syncTree) {
+			throw new Error("WebFilesystem: call prepareSync() before synchronous reads");
+		}
+		let node = this.syncTree;
+		const out = [];
+		for (const part of relPosix.split("/").filter(Boolean)) {
+			node = node.dir ? node.children.get(part.toLowerCase()) : undefined;
+			if (!node) return null;
+			out.push(node.name);
+		}
+		return { node, path: out.join("/") };
 	}
 
-	existsSync() {
-		this.#noSync();
+	openSync(relPosix) {
+		const st = this.#statSync(relPosix);
+		if (!st || st.node.dir) {
+			const err = new Error(`No such file: ${relPosix}`);
+			err.code = "ENOENT";
+			throw err;
+		}
+		return new BlobRandomAccessFile(st.node.file, st.path);
 	}
 
-	isDirectorySync() {
-		this.#noSync();
+	existsSync(relPosix) {
+		return this.#statSync(relPosix) !== null;
 	}
 
-	listSync() {
-		this.#noSync();
+	isDirectorySync(relPosix) {
+		return Boolean(this.#statSync(relPosix)?.node.dir);
+	}
+
+	listSync(relDir) {
+		const st = this.#statSync(relDir);
+		return st?.node.dir ? [...st.node.children.values()].map((c) => c.name) : [];
 	}
 
 	async open(relPosix) {

@@ -98,6 +98,9 @@ export class ResourceBytes {
  */
 export async function createGameSources(filesystem, config = {}, services = {}) {
 	const logger = services.logger ?? mainLogger;
+	// A host filesystem may need one async preparation before it can answer synchronously
+	// (the browser picker indexes its File objects); reads themselves stay synchronous.
+	await filesystem?.prepareSync?.();
 	if (typeof filesystem?.openSync !== "function") {
 		throw new Error(
 			"The engine reads game files synchronously (GemRB ResourceManager); this filesystem has no openSync/readSync",

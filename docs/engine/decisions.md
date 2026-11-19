@@ -1463,3 +1463,18 @@ IMPORT01–03 and cutskip2 load on demand; remaining warnings (KBARCH01.bcs, CHM
 from the install. Deviation/next: the folder picker cannot boot until the engine runs in a Worker
 (FileReaderSync / OPFS sync access handles) — the next host milestone.
 Totals: unit 2555/2424/0.
+
+## 2026-11-19 — stage 3: picked folders + OPFS cache read synchronously on the page (no Worker)
+
+Owner choice over the original "engine in a Worker" plan, after two browser experiments: (1) Chromium
+routes async fetch/XHR through a Service Worker but **synchronous XHR bypasses it** (404 from the real
+server) — so a SW cannot serve the engine's blocking reads; (2) a synchronous XHR of a `blob:` URL made
+from `file.slice(a, b)` works on the page for picked `File`s and OPFS files (200 random reads, 26 MB,
+~180 ms, byte-exact). Platform-only change (thinnest seam, AGENTS rule 11): `platform-web/blob-sync.js`
+(readBlobSync, BlobRandomAccessFile); `WebFilesystem.prepareSync()` indexes the picked tree (entries +
+File objects) and serves `openSync/existsSync/isDirectorySync/listSync` from it; `CachedFilesystem.prepareSync()`
+indexes the OPFS namespace, serves hits through blob slices and copies misses in the background via the
+source's async `open`. `createGameSources` awaits an optional `filesystem.prepareSync()` once before
+installing the filesystem. Verified on EE via the /game mount: session 1 cached 22 files (518 MB);
+session 2 booted AR0602 with 603 OPFS hits / 58 misses (all Patch24.bif, 576 MB > the 512 MB per-file
+cap). The picker dialog itself cannot be automated; its sync path is pinned by platform-web unit tests.

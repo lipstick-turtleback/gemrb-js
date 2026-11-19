@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { WebFilesystem } from "../src/filesystem.js";
+import { installBlobXhr } from "./helpers-blob-xhr.js";
 
 /**
  * Minimal File System Access API mock: a tree of plain objects that
@@ -18,7 +19,7 @@ class MockFile {
 	slice(start, end) {
 		const bytes = this._bytes.slice(start, Math.min(end, this.size));
 		const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-		return { arrayBuffer: async () => buf };
+		return { _bytes: bytes, arrayBuffer: async () => buf };
 	}
 }
 
@@ -32,6 +33,7 @@ class NotFoundError extends Error {
 class MockDirectoryHandle {
 	/** @param {string} name @param {Map<string, MockDirectoryHandle|MockFileHandle>} children */
 	constructor(name, children = new Map()) {
+		this.kind = "directory";
 		this.name = name;
 		this.children = children;
 	}
@@ -59,6 +61,7 @@ class MockDirectoryHandle {
 class MockFileHandle {
 	/** @param {MockFile} file */
 	constructor(file) {
+		this.kind = "file";
 		this.name = file.name;
 		this._file = file;
 	}
@@ -158,4 +161,29 @@ test("invalidate() drops the cached listing", async () => {
 	assert.equal(await fs.exists("override/later.bam"), false); // still cached
 	fs.invalidate();
 	assert.equal(await fs.exists("override/later.bam"), true);
+});
+
+test("prepareSync indexes the picked folder; *Sync resolve case-insensitively and read via blob slices", async () => {
+	const restore = installBlobXhr();
+	try {
+		const fs = new WebFilesystem(mockRoot());
+		assert.throws(() => fs.existsSync("chitin.key"), /prepareSync/);
+		await fs.prepareSync();
+		assert.equal(fs.existsSync("CHITIN.KEY"), true);
+		assert.equal(fs.isDirectorySync("DATA"), true);
+		assert.equal(fs.isDirectorySync("data/areas.bif"), false);
+		assert.deepEqual(fs.listSync("Override"), ["Helmit.BAM"]);
+		assert.deepEqual(fs.listSync("nope"), []);
+		const f = fs.openSync("data/areas.bif");
+		assert.equal(f.name, "data/Areas.BIF");
+		assert.equal(f.size, 8);
+		assert.deepEqual([...f.readSync(2, 3)], [3, 4, 5]);
+		assert.throws(() => f.readSync(6, 5), RangeError);
+		assert.throws(
+			() => fs.openSync("data/missing.bif"),
+			(e) => e.code === "ENOENT",
+		);
+	} finally {
+		restore();
+	}
 });
