@@ -159,7 +159,7 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 
 | GemRB                                    | grb-js                                                                       |
 | ---------------------------------------- | ---------------------------------------------------------------------------- |
-| `TMap->DrawOverlays`                     | **interim** `map.services.drawTerrain`: the host's baked floor + door art    |
+| `TMap->DrawOverlays`                     | engine: `TileMap.drawOverlays` → `TileOverlay.draw` over the WED/TIS tiles   |
 | background area animations, the painter  | engine: `selectObject`, `AreaAnimation.draw`, `Container.draw` (piles),      |
 | merge (actors, piles, VVCs, projectiles, | `ScriptedAnimation.draw`, `Projectile.drawView`, `Particles.draw`            |
 | sparks)                                  |                                                                              |
@@ -167,16 +167,15 @@ GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587
 | wall stencils                            | engine: `redrawScreenStencil` / `drawStencil` / `setDrawingStencilFor*`      |
 | fog, overhead text                       | engine `FogRenderer`; overhead text stays DOM (world labels)                 |
 
-The terrain seam is the last interim one; draw-move milestone 4 (WED/TIS tiles in the
-TileMap) retires it. Actors draw through the engine since milestone 3 (2026-11-20).
+No interim drawing seams remain: actors draw through the engine since milestone 3 and
+terrain since milestone 4 (2026-11-20). The host only scales the world buffer and adds DOM
+text and HUD.
 
 Known deviations:
 
 - **Area animations are not hidden by WF_COVERANIMS walls.** This is the owner's product call
   (2026-11-18), applied in `setDrawingStencilForAreaAnimation` and switchable with
   `services.honourCoverAnims`.
-- **The baked floor ignores GREY/SEPIA** (time stop, dream areas) until milestone 4: shading a
-  whole-area bitmap per frame is too costly. Sprites honour both.
 - **Name labels are a harness feature.** BG2 shows labels only on hover or Tab; see the
   overhead-text spec.
 

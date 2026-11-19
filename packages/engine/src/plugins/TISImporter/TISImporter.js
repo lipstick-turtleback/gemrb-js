@@ -11,10 +11,15 @@
 // Moved from @grb/core formats/tis.js. Canonical engine Palette (Color-array); the
 // AR1700 green-screen fixup mutates palette.colors instead of a flat rgba buffer.
 
+import { ANI_DEFAULT_FRAMERATE, Animation } from "../../core/Animation.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
+import { Region } from "../../core/Region.js";
+import { Sprite2D } from "../../core/Sprite2D.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { Tile } from "../../core/Tile.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
 import { decodePvrz } from "../PVRZImporter/PVRZImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
@@ -38,6 +43,8 @@ const TIS_V1 = "TIS V1  ";
 
 const TILE_PALLETED_SECTION = 1024 + 4096;
 const TILE_SIZE = 64;
+/** EE PVRZ tiles decode to RGBA with real alpha (PixelFormat::ARGB32Bit semantics). */
+const TILE_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
 
 /**
  * Work around bad data in BG2 AR1700: some tilesets store transparent
@@ -112,7 +119,7 @@ export class Tis {
 	/**
 	 * Decode one tile to palette indices plus its (possibly color-keyed) palette.
 	 * @param {number} index
-	 * @returns {{indices: Uint8Array, palette: Palette, colorKey: number}}
+	 * @returns {{indices: Uint8Array, palette: Palette, colorKey: number, keyed: boolean}}
 	 */
 	decodeTileIndices(index) {
 		const pos = this.headerShift + index * TILE_PALLETED_SECTION;
@@ -150,7 +157,63 @@ export class Tis {
 				}
 			}
 		}
-		return { indices, palette, colorKey };
+		return { indices, palette, colorKey, keyed };
+	}
+
+	/**
+	 * GetTile(int) (TISImporter.cpp:81–85): one tile as a Sprite2D — a 64×64 Paletted8Bit
+	 * sprite over the tile's own palette (GetTilePaletted, :144–200; HasColorKey only when
+	 * the AR1700 green key was found), or the 32-bit PVRZ region on EE (GetTilePVR). A tile
+	 * beyond the data is one shared blank tile ("Corrupt WED file", :147–166).
+	 * @param {number} index
+	 */
+	getTileSprite(index) {
+		if (this.pvr) {
+			const { size, rgba } = this.#decodeTilePvr(index);
+			return new Sprite2D(new Region(0, 0, size, size), rgba, TILE_RGBA, size * 4);
+		}
+		const end = this.headerShift + (index + 1) * TILE_PALLETED_SECTION;
+		if (index < 0 || end > this.data.length) {
+			this.badTile ??= new Sprite2D(
+				new Region(0, 0, TILE_SIZE, TILE_SIZE),
+				new Uint8Array(TILE_SIZE * TILE_SIZE),
+				PixelFormat.paletted8Bit(new Palette()),
+				TILE_SIZE,
+			);
+			return this.badTile;
+		}
+		const { indices, palette, colorKey, keyed } = this.decodeTileIndices(index);
+		return new Sprite2D(
+			new Region(0, 0, TILE_SIZE, TILE_SIZE),
+			indices,
+			PixelFormat.paletted8Bit(palette, keyed, colorKey),
+			TILE_SIZE,
+		);
+	}
+
+	/**
+	 * GetTile(indexes, secondary) (TISImporter.cpp:54–79): a Tile whose first animation
+	 * cycles the given tiles and whose second (when `secondary` is given) the secondary
+	 * ones — door alternate states and animated/water cells. Both pause with the game.
+	 * @param {ArrayLike<number>} indexes
+	 * @param {ArrayLike<number> | null} [secondary]
+	 * @param {{ getMilliseconds?: () => number }} [options]
+	 */
+	getTile(indexes, secondary = null, options = {}) {
+		const opts = options.getMilliseconds ? { getMilliseconds: options.getMilliseconds } : {};
+		const frames = Array.from(indexes, (i) => this.getTileSprite(i));
+		const ani = new Animation(frames, ANI_DEFAULT_FRAMERATE, opts);
+		ani.gameAnimation = true; // pause key stops animation
+		ani.frameIdx = 0; // the turning crystal in ar3202 (bg1) requires synced animations
+		if (secondary) {
+			const sec = new Animation(
+				Array.from({ length: indexes.length }, (_, i) => this.getTileSprite(secondary[i])),
+				ANI_DEFAULT_FRAMERATE,
+				opts,
+			);
+			return new Tile(ani, sec);
+		}
+		return new Tile(ani);
 	}
 
 	/**

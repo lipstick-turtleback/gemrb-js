@@ -1933,3 +1933,48 @@ Verified in the browser: AR0601 (party recoloured, with circles, 54 fps) and AR0
 `charanimations-load.test.js` (loading, caching, Once/reverse, pair storage, missing BAM,
 palette copy + paperdoll recolour, DropAnims, DrawCircle), the `boot.test.js` engine
 animation check, and the real-disc combat tests.
+
+## 2026-11-20 — Draw-move milestone 4: terrain from the WED/TIS TileMap
+
+The engine now builds and draws the area floor. The host's `composeAreaView` floor bake,
+its water-animation recompositor, its door tile-art canvases and the `drawTerrain` seam are
+gone. `composeAreaView({ floor: false })` still supplies the host's hit-test records and the
+searchmap (with the night lightmap).
+
+- **TISImporter:**
+  - `Tis.getTileSprite` ports `GetTile(int)` (:81–85): a 64×64 Paletted8Bit sprite over the
+    tile's own palette, with HasColorKey only when the AR1700 green key is found
+    (`GetTilePaletted`, :144–200), the PVRZ region on EE (`GetTilePVR`), and one shared blank
+    tile past the data.
+  - `Tis.getTile` ports `GetTile(indexes, secondary)` (:54–79): a `Tile` of animations that
+    pause with the game.
+- **WEDImporter:**
+  - `getTileMap`/`addOverlay` port `GetTileMap`/`AddOverlay` (:76–190). Each cell becomes a
+    Tile with its overlay mask and animation speed. Used overlays load their day and rain
+    versions; unused ones stay null. Extended night prefers the `N` tileset and rain the `R`
+    one.
+  - Deviation: upstream passes `&secondary` (one word) as an index array. Every frame of the
+    alternate animation repeats that one tile here, rather than reading past it.
+- **`TileMap.drawOverlays`** ports `DrawOverlays` (:143–146), which had been an empty host seam.
+- **`Door.toggleTiles`** ports `ToggleTiles` (Door.cpp:103–124): the door's overlay tiles take
+  the open or closed slot (`closedIndex` from the WED door entry), the open/close sound plays
+  through boot's sound path, and the open flag is stored.
+- **Boot:** sync WED/TIS loaders, with PVRZ pages inflated through `compression.inflateSync`.
+  `loadAreaTerrain` runs in the area load as `AREImporter::GetMap`/`ChangeMap` do: the `N`
+  WED at night for extended-night areas, the TileMap, door tile indices
+  (`GetDoorIndices`), `updateDoors`, and the walls. The host no longer installs walls.
+- **Bug fixed:** `Video.createSprite` (Video.h:150) was missing as a method, so
+  `Light::CreateLight` (VVCs with a light) would throw.
+- **Host:**
+  - The map size comes from the TileMap (`XCellCount × 64`).
+  - "Highlight objects" now starts unticked. It is GemRB's Alt key, and the game's own
+    colors.2da makes ALTDOOR magenta, so leaving it on by default filled every door with
+    magenta.
+
+Verified in the browser: AR0601 and AR0602 floors match the old bake. A door toggled in the
+engine changes the rendered terrain and closing it restores the same pixels.
+`drawMap` takes 0.7 ms median for a 1024×724 view on AR0602; the first frame takes 34 ms to
+build the tile textures. Water is ported (`TileOverlay.drawOverlay`) but untested in the
+browser: the demo areas checked have no water overlays. Pinned by `terrain-tilemap.test.js`
+(TIS sprites + key, Tile alternates, GetTileMap masks/null slots/rain, missing base tileset,
+night N tileset, DrawOverlays), the door ToggleTiles test and the `createSprite` test.

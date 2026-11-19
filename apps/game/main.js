@@ -6,7 +6,6 @@
 
 import {
 	ADIRF,
-	ANI_DEFAULT_FRAMERATE,
 	ASI,
 	avatarStance,
 	BlitFlags,
@@ -230,6 +229,7 @@ async function boot(filesystem, label) {
 				name: key,
 				night: !eng.game.isDay(),
 				compression: webCompression,
+				floor: false, // the engine draws the terrain (TileMap)
 			});
 			eng.cache.setSearchmap(key, view.searchmap);
 			if (!(await eng.cache.prefetchArea(key))) throw new Error(`missing area ${key}`);
@@ -578,6 +578,7 @@ async function boot(filesystem, label) {
 		name: areaName,
 		night: !eng.game.isDay(),
 		compression: webCompression,
+		floor: false, // the engine draws the terrain (TileMap)
 	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
@@ -631,92 +632,12 @@ async function boot(filesystem, label) {
 	);
 
 	// --- Viewport rendering (GemRB GameControl::DrawSelf -> Map::DrawMap(viewport)) ---
-	// The composed floor is an offscreen source; the visible canvas IS the viewport. Each
-	// frame blits only the visible source rect at the camera origin + zoom (TileMap.
-	// DrawOverlays(viewport) culls to the viewport), and actors draw at Pos - viewport.
-	// origin (rendering-order.md), culled to the visible region. No full-map redraw.
-	const floorCanvas = document.createElement("canvas");
-	let wallAreaObj = null; // the area whose WED walls the map holds
-	// The baked RGBA floor can be >100 MB; once uploaded to floorCanvas the CPU copy is
-	// dead weight (GemRB keeps ~5 KB paletted tiles, not a whole-area bitmap), so drop it.
-	let floorOwner = null;
-	const updateFloor = () => {
-		if (floorOwner === area) return;
-		floorCanvas.width = area.canvas.width;
-		floorCanvas.height = area.canvas.height;
-		floorCanvas
-			.getContext("2d")
-			.putImageData(
-				new ImageData(
-					new Uint8ClampedArray(
-						area.canvas.data.buffer,
-						area.canvas.data.byteOffset,
-						area.canvas.data.length,
-					),
-					area.canvas.width,
-					area.canvas.height,
-				),
-				0,
-				0,
-			);
-		floorOwner = area;
-		area.canvas.data = new Uint8ClampedArray(0);
-		prepareWaterAnim(area);
-	};
-	// Animated water: GemRB's overlay tile is a 15 fps Animation over all its frames
-	// (TileOverlay.cpp:78–95). The floor is baked at frame 0, so each tick the visible water
-	// cells are recomposited into floorCanvas (base, half-alpha water frame, blend mask).
-	let waterAnim = null;
-	let waterTick = -1;
-	const rgbaBitmap = async (rgba) => {
-		const bmp = await createImageBitmap(
-			new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length), 64, 64),
-		);
-		liveBitmaps.add(bmp);
-		return bmp;
-	};
-	const prepareWaterAnim = async (view) => {
-		waterAnim = null;
-		const a = view.anim;
-		if (!a?.cells.length) return;
-		const tiles = new Map();
-		for (const [idx, rgba] of a.tiles) tiles.set(idx, await rgbaBitmap(rgba));
-		const water = new Map();
-		for (const [z, frames] of a.water) water.set(z, await Promise.all(frames.map(rgbaBitmap)));
-		if (area === view) waterAnim = { cells: a.cells, tiles, water };
-	};
-	const animateWater = (now) => {
-		if (!waterAnim) return;
-		const tick = Math.floor(now / Math.floor(1000 / ANI_DEFAULT_FRAMERATE));
-		if (tick === waterTick) return;
-		waterTick = tick;
-		const fc = floorCanvas.getContext("2d");
-		const x0 = Math.floor(view.x / 64) - 1;
-		const y0 = Math.floor(view.y / 64) - 1;
-		const x1 = Math.ceil((view.x + canvas.width / view.zoom) / 64) + 1;
-		const y1 = Math.ceil((view.y + canvas.height / view.zoom) / 64) + 1;
-		for (const c of waterAnim.cells) {
-			if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) continue;
-			const dx = c.x * 64;
-			const dy = c.y * 64;
-			fc.clearRect(dx, dy, 64, 64);
-			if (c.base !== null) {
-				const b = waterAnim.tiles.get(c.base);
-				if (b) fc.drawImage(b, dx, dy);
-			}
-			for (const l of c.layers) {
-				const frames = waterAnim.water.get(l.z);
-				if (frames) {
-					fc.globalAlpha = 0.5; // HALFTRANS (LAYERED_WATER_TILES)
-					fc.drawImage(frames[tick % frames.length], dx, dy);
-					fc.globalAlpha = 1;
-				}
-				const m = l.mask !== null ? waterAnim.tiles.get(l.mask) : null;
-				if (m) fc.drawImage(m, dx, dy);
-			}
-		}
-	};
-	updateFloor();
+	// The engine draws terrain, actors and effects; the host keeps the camera.
+	/** The area's size in world pixels: its tile grid (TileMap::GetMapSize). */
+	const areaSize = () => ({
+		w: (map.tileMap?.XCellCount ?? 0) * 64,
+		h: (map.tileMap?.YCellCount ?? 0) * 64,
+	});
 	const ctx = canvas.getContext("2d");
 	const stage = document.getElementById("stage");
 	const sizeCanvas = () => {
@@ -746,7 +667,7 @@ async function boot(filesystem, label) {
 		: null;
 	const entrancePos = arrival?.pos ?? null;
 	const startPos = isStartArea
-		? { x: startX || area.canvas.width / 2, y: startY || area.canvas.height / 2 }
+		? { x: startX || areaSize().w / 2, y: startY || areaSize().h / 2 }
 		: entrancePos;
 	const view = { x: 0, y: 0, zoom: 1 };
 	// Fog-of-war overlay (FogRenderer.cpp:46–108): the engine maintains the explored/visible
@@ -771,13 +692,13 @@ async function boot(filesystem, label) {
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
 		view.x =
-			area.canvas.width <= sw
-				? (area.canvas.width - sw) / 2
-				: Math.max(0, Math.min(view.x, area.canvas.width - sw));
+			areaSize().w <= sw
+				? (areaSize().w - sw) / 2
+				: Math.max(0, Math.min(view.x, areaSize().w - sw));
 		view.y =
-			area.canvas.height <= sh
-				? (area.canvas.height - sh) / 2
-				: Math.max(0, Math.min(view.y, area.canvas.height - sh));
+			areaSize().h <= sh
+				? (areaSize().h - sh) / 2
+				: Math.max(0, Math.min(view.y, areaSize().h - sh));
 	};
 	const centerOn = (p) => {
 		view.x = p.x - canvas.width / (2 * view.zoom);
@@ -862,39 +783,6 @@ async function boot(filesystem, label) {
 	let hoveredActor = null; // GemRB TooltipText: name + HP on hover
 	let showNames = true; // GemRB DisplayHeadHPNames: TAB toggles overhead names/HP (owner: on by default)
 	const highlightEl = document.getElementById("highlight");
-
-	// Door tile-art (specs/doors.md §14): the floor bakes one state; blit the door's
-	// secondary cells over it iff `isOpen !== art.closed`. Pre-render each door's cells.
-	const prepareDoorArt = () => {
-		const doorArtByName = new Map((area.doorArt ?? []).map((d) => [d.name, d]));
-		for (const o of interactives) {
-			if (o.kind !== "door") continue;
-			const art = doorArtByName.get((o.d.shortName ?? "").toUpperCase());
-			o.art = art;
-			const cells = (art?.cells ?? []).filter((c) => c.secondary);
-			if (!cells.length) continue;
-			const minX = Math.min(...cells.map((c) => c.x));
-			const minY = Math.min(...cells.map((c) => c.y));
-			const maxX = Math.max(...cells.map((c) => c.x));
-			const maxY = Math.max(...cells.map((c) => c.y));
-			const cv = document.createElement("canvas");
-			cv.width = (maxX - minX + 1) * 64;
-			cv.height = (maxY - minY + 1) * 64;
-			const cctx = cv.getContext("2d");
-			for (const c of cells) {
-				const rgba = new Uint8ClampedArray(
-					c.secondary.buffer,
-					c.secondary.byteOffset,
-					c.secondary.length,
-				);
-				cctx.putImageData(new ImageData(rgba, 64, 64), (c.x - minX) * 64, (c.y - minY) * 64);
-			}
-			o.artCanvas = cv;
-			o.artX = minX * 64;
-			o.artY = minY * 64;
-		}
-	};
-	prepareDoorArt();
 
 	// Container loot window (ui/gameui.jsx LootWin): click a container to view/take items.
 	// The host owns the take logic; the Preact window only projects `lootOpen`.
@@ -1099,41 +987,6 @@ async function boot(filesystem, label) {
 	// the size of the visible world rect; the host scales that buffer onto the canvas (zoom is
 	// a host feature) and keeps only DOM text and HUD on top.
 	let worldBuf = null;
-	// Interim seam until milestone 4 (TileMap/TileOverlay tiles): the baked floor, door
-	// tile art and the global tint over it (TileOverlay draws each tile COLOR_MOD by the
-	// global tint, TileOverlay.cpp:27).
-	const floorSprite = { spr: null, of: null };
-	map.services.drawTerrain = (vp) => {
-		animateWater(performance.now());
-		if (floorSprite.of !== floorCanvas || floorSprite.spr.Frame.w !== floorCanvas.width) {
-			floorSprite.spr = new Sprite2D(
-				new Region(0, 0, floorCanvas.width, floorCanvas.height),
-				floorCanvas,
-			);
-			floorSprite.of = floorCanvas;
-		}
-		gameVideo.blitSpriteRegion(
-			floorSprite.spr,
-			new Region(vp.x, vp.y, vp.w, vp.h),
-			new Region(0, 0, vp.w, vp.h),
-			BlitFlags.NONE,
-		);
-		for (const o of interactives) {
-			if (o.kind === "door" && o.artCanvas && Boolean(o.door.isOpen()) !== Boolean(o.art.closed)) {
-				o.artSprite ??= new Sprite2D(
-					new Region(0, 0, o.artCanvas.width, o.artCanvas.height),
-					o.artCanvas,
-				);
-				gameVideo.blitGameSprite(
-					o.artSprite,
-					new Point(o.artX - vp.x, o.artY - vp.y),
-					BlitFlags.NONE,
-				);
-			}
-		}
-		const gtint = eng.game.getGlobalTint?.();
-		if (gtint) gameVideo.drawRect(new Region(0, 0, vp.w, vp.h), gtint, true, BlitFlags.MOD);
-	};
 	// Per-stage frame timings (EMA, ms), shown in the fps overlay: map draw / present / labels.
 	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
 	const ema = (k, v) => {
@@ -1153,11 +1006,6 @@ async function boot(filesystem, label) {
 		if (vw <= 1 || vh <= 1) {
 			labels.render([]);
 			return;
-		}
-		if (wallAreaObj !== area) {
-			wallAreaObj = area;
-			// One decode per area (WEDImporter::GetWallGroups at load): the map owns the walls.
-			map.setWallGeometry(area.wed);
 		}
 		if (!worldBuf || worldBuf.size().w !== vw || worldBuf.size().h !== vh) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
@@ -1568,16 +1416,13 @@ async function boot(filesystem, label) {
 			setStatus(`entering ${ref}…`);
 			const newMap = eng.game.getCurrentArea();
 			const view = preparedViews.get(ref.toUpperCase()) ?? (await prepareArea(ref));
-			waterAnim = null; // its bitmaps are closed by cleanupSprites
 			cleanupSprites(); // free the previous area's decoded frames
 			// GemRB keeps one resident map (MAX_MAPS_LOADED 1, Game.cpp:67): evict the old view.
 			if (areaName && areaName !== ref.toUpperCase()) preparedViews.delete(areaName);
 			area = view;
 			areaName = ref.toUpperCase();
 			map = newMap;
-			updateFloor();
 			rebuildInteractives();
-			prepareDoorArt();
 			pileSeen = new WeakSet(interactives.filter((o) => o.container).map((o) => o.container));
 			closeLoot();
 			hoveredObj = null;

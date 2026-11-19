@@ -217,9 +217,28 @@ export class Door extends Highlightable {
 		return super.tryUnlock(actor, Boolean(removekey));
 	}
 
-	/** ToggleTiles / UpdateDoor (Door.cpp) — overlay redraw is a host seam. */
-	toggleTiles(state, playsound = false) {
-		this.services.toggleDoorTiles?.(this, state, playsound);
+	/**
+	 * ToggleTiles (Door.cpp:103–124): point the door's overlay tiles at the open or
+	 * closed animation (`closedIndex` says which slot is the closed one), play the
+	 * open/close sound, and store the open flag (inverted with REVERSE_DOOR).
+	 */
+	toggleTiles(State, playsound = false) {
+		let state;
+		if (State) {
+			state = this.closedIndex ? 0 : 1;
+			if (playsound && this.OpenSound) this.services.playSound?.(this.OpenSound, this.toOpen?.[0]);
+		} else {
+			state = this.closedIndex;
+			if (playsound && this.CloseSound)
+				this.services.playSound?.(this.CloseSound, this.toOpen?.[0]);
+		}
+		for (const tile of this.tiles ?? []) {
+			const t = this.overlay?.tiles?.[tile];
+			if (t) t.tileIndex = state;
+		}
+		// set door_open as state
+		const reverse = this.svc().hasFeature(GFFlags.REVERSE_DOOR);
+		this.Flags = (this.Flags & ~DOOR_OPEN) | (Boolean(State) === !reverse ? DOOR_OPEN : 0);
 	}
 
 	updateDoor() {

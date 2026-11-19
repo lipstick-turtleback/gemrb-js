@@ -61,17 +61,28 @@ test("UpdateDoors: every door gets the base overlay (TileMap.cpp:105–110)", ()
 	assert.deepEqual(calls, [base, base]);
 });
 
-test("Door.SetNewOverlay: swaps overlay + re-toggles for open state (Door.cpp:304–308)", () => {
-	const toggles = [];
-	const d = new Door({
-		toggleDoorTiles: (_door, state, playsound) => toggles.push([state, playsound]),
-	});
-	const ov = { size: { w: 1, h: 1 } };
+test("Door.SetNewOverlay/ToggleTiles: the door's overlay tiles take the open or closed slot (Door.cpp:103–124,304–308)", () => {
+	const d = new Door({});
+	const ov = {
+		size: { w: 3, h: 1 },
+		tiles: [{ tileIndex: 0 }, { tileIndex: 0 }, { tileIndex: 0 }],
+	};
+	d.setTiles([0, 2]);
+	d.closedIndex = 1; // the WED says the door's base state is closed: slot 1 is "closed"
 	d.Flags = 0; // closed
 	d.setNewOverlay(ov);
 	assert.equal(d.overlay, ov);
-	assert.deepEqual(toggles, [[0, false]], "closed → state 0, no sound");
+	assert.deepEqual(
+		ov.tiles.map((t) => t.tileIndex),
+		[1, 0, 1],
+		"closed → closedIndex on the door's tiles only",
+	);
 	d.Flags = DOOR_OPEN;
 	d.setNewOverlay(ov);
-	assert.deepEqual(toggles[1], [1, false], "open → state 1");
+	assert.deepEqual(
+		ov.tiles.map((t) => t.tileIndex),
+		[0, 0, 0],
+		"open → !closedIndex",
+	);
+	assert.ok(d.Flags & DOOR_OPEN, "ToggleTiles stores the open flag");
 });

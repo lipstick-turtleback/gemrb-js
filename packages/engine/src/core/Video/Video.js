@@ -260,6 +260,11 @@ export class Video {
 		);
 	}
 
+	/** CreateSprite (Video.h:150) — driver-implemented (SDLVideo.cpp:340–366). */
+	createSprite(rgn, pixels, fmt) {
+		return this.services.createSprite?.(rgn, pixels, fmt) ?? null;
+	}
+
 	/** CanDrawRawGeometry (Video.h:146) — false unless the driver says otherwise. */
 	canDrawRawGeometry() {
 		return this.services.canDrawRawGeometry?.() ?? false;

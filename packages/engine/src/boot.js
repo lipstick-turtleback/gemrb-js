@@ -100,6 +100,7 @@ import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
+import { TileOverlay } from "./core/TileOverlay.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
 import { PixelFormat } from "./core/Video/Pixels.js";
 import {
@@ -126,10 +127,13 @@ import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { parseIni } from "./plugins/INIImporter/INIImporter.js";
 import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
+import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
+import { parseTis } from "./plugins/TISImporter/TISImporter.js";
 import { parseTlkSync } from "./plugins/TLKImporter/TLKImporter.js";
+import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
 /** 32-bit BAM frames (V2) decode to RGBA with a real alpha channel, so they report
@@ -488,6 +492,68 @@ export function createResourceCache(
 		return memo(vvcs, key, "VVC", () => scheduler.getBytesSync(key, typeVvc));
 	}
 
+	// WED/TIS for the TileMap (AREImporter::GetMap → WEDImporter::GetTileMap). Read on
+	// first use like every resource (ResourceManager::GetResourceStream).
+	const weds = new Map();
+	const tilesets = new Map();
+	function loadWed(ref) {
+		const key = upper(ref);
+		return memo(weds, key, "WED", () => {
+			const bytes = scheduler.getBytesSync(key, extToType("wed"));
+			return bytes ? parseWed({ name: key, bytes }) : null;
+		});
+	}
+	function existsTis(ref) {
+		const key = upper(ref);
+		if (tilesets.has(key)) return tilesets.get(key) !== null;
+		return Boolean(scheduler.getBytesSync(key, extToType("tis")));
+	}
+	function loadTis(ref) {
+		const key = upper(ref);
+		return memo(tilesets, key, "TIS", () => {
+			const bytes = scheduler.getBytesSync(key, extToType("tis"));
+			if (!bytes) return null;
+			const tis = parseTis({ name: key, bytes });
+			// EE tilesets reference PVRZ texture pages (TISImporter::GetTilePVR)
+			if (tis.pvr) {
+				for (const page of tis.pvrPageList()) {
+					const pageName = tis.pvrzName(page);
+					const raw = page > 0xffff ? null : scheduler.getBytesSync(pageName, extToType("pvrz"));
+					if (!raw) {
+						logger.once?.(
+							`pvrz:${pageName}`,
+							LOG_LEVEL.WARNING,
+							"TISImporter",
+							"tileset {} references missing PVRZ page {}",
+							key,
+							pageName,
+						);
+						tis.pvrPages.set(page, null);
+						continue;
+					}
+					try {
+						const sig = raw[0] | (raw[1] << 8) | (raw[2] << 16) | (raw[3] << 24);
+						// PVRZ = u32 uncompressed length + zlib stream, unless already a raw PVR
+						const data = sig !== 0x03525650 ? compression.inflateSync(raw.subarray(4)) : raw;
+						tis.pvrPages.set(page, parsePvrz(data));
+					} catch (err) {
+						logger.once?.(
+							`pvrz-bad:${pageName}`,
+							LOG_LEVEL.WARNING,
+							"TISImporter",
+							"PVRZ page {} of {} failed to decode: {}",
+							pageName,
+							key,
+							err?.message ?? err,
+						);
+						tis.pvrPages.set(page, null);
+					}
+				}
+			}
+			return tis;
+		});
+	}
+
 	function loadBamFactory(ref) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
@@ -674,6 +740,9 @@ export function createResourceCache(
 		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
+		peekWed: loadWed,
+		peekTis: loadTis,
+		existsTis,
 		prefetchDlg: async (ref) => loadDlg(ref),
 		peekDlg: loadDlg,
 		prefetchParsed: async (ref, ext) =>
@@ -1733,6 +1802,49 @@ export async function bootEngine({
 	actorServices.getFirstSelectedPC = (forced) => gameRef.game?.getFirstSelectedPC(forced) ?? null;
 
 	// GetMap -> Game.LoadMap -> the ARE importer over prefetched resources.
+	/**
+	 * The area's terrain, as AREImporter::GetMap/ChangeMap build it (AREImporter.cpp:
+	 * 370–410, 1432–1450): the WED's TileMap overlays from their TIS (the `{wed:.7}N`
+	 * tilemap and `N` tilesets at night for extended-night areas), the doors' tile
+	 * indices (GetDoorIndices, WEDImporter.cpp:219–250) and the wall polygons.
+	 */
+	function loadAreaTerrain(map, record) {
+		const wedName = record.header.wedResRef || map.getScriptName?.();
+		const night = Boolean(record.header.isExtendedNight) && !(game.isDay?.() ?? true);
+		const nightWed = night ? cache.peekWed(`${wedName.slice(0, 7)}N`) : null;
+		const wed = nightWed ?? cache.peekWed(wedName);
+		if (!wed) {
+			logTo(logger, LOG_LEVEL.ERROR, "AREImporter", `No tile map available (${wedName}).`);
+			return;
+		}
+		const tm = map.tileMap;
+		tm.clearOverlays();
+		getTileMap(wed, tm, {
+			getTis: (ref) => cache.peekTis(ref),
+			existsTis: (ref) => cache.existsTis(ref),
+			makeOverlay: (size) => new TileOverlay(size, { game, hasFeature: hf }),
+			extendedNight: Boolean(nightWed),
+			getMilliseconds,
+		});
+		// door tiles: each door's WED entry names its tile cells and which slot is closed
+		const wedDoors = new Map();
+		for (let i = 0; i < (wed.doorsCount ?? 0); i++) {
+			const d = readDoor(wed, i);
+			wedDoors.set(d.name.toUpperCase(), d);
+		}
+		for (const door of tm.getDoors()) {
+			const d = wedDoors.get(String(door.ID ?? "").toUpperCase());
+			if (!d) {
+				logTo(logger, LOG_LEVEL.ERROR, "WEDImporter", `Found door without WED entry! (${door.ID})`);
+				continue;
+			}
+			door.setTiles([...d.tiles]);
+			door.closedIndex = d.closed ? 1 : 0;
+		}
+		tm.updateDoors();
+		map.setWallGeometry(wed);
+	}
+
 	const game = new Game({
 		gameData,
 		onDebugEvent: emitDebugEvent,
@@ -1754,8 +1866,9 @@ export async function bootEngine({
 			const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
 			return worldMapArray.getWorldMap(idx);
 		},
-		loadMapResource: (name) =>
-			importArea(cache.peekArea(name), {
+		loadMapResource: (name) => {
+			const record = cache.peekArea(name);
+			const map = importArea(record, {
 				gameData,
 				actorServices,
 				game,
@@ -1779,8 +1892,13 @@ export async function bootEngine({
 					// Map.cpp:2452 GenerateQueues finalizes deaths (STATE_DEAD lands
 					// in CheckOnDeath once the dying action/animation clears).
 					checkOnDeath: (actor) => actor.checkOnDeath(),
+					// Door::ToggleTiles open/close sounds
+					playSound: (ref) => playSoundRes(ref),
 				},
-			}),
+			});
+			if (map && record) loadAreaTerrain(map, record);
+			return map;
+		},
 	});
 	gameRef.game = game;
 	actorServices.game = game;

@@ -1621,14 +1621,9 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/**
-	 * TMap->DrawOverlays (TileMap.cpp) — terrain. Until the WED/TIS tile overlays are
-	 * loaded into the TileMap (draw-move milestone 4) the host draws its baked floor
-	 * through `services.drawTerrain` (interim seam).
-	 */
+	/** TMap->DrawOverlays (Map.cpp DrawMap → TileMap.cpp:143–146) — the WED/TIS terrain. */
 	drawOverlays(viewport, rain, flags) {
-		if (this.tileMap?.overlays?.length) this.tileMap.drawOverlays(viewport, rain, flags);
-		else this.services.drawTerrain?.(viewport, rain, flags);
+		this.tileMap?.drawOverlays(viewport, rain, flags);
 	}
 
 	/**

@@ -223,13 +223,11 @@ export class TileMap {
 		this.rainOverlays.length = 0;
 	}
 
-	/**
-	 * DrawOverlays (TileMap.cpp:143+) — HOST SEAM (rule 5): the world raster is
-	 * the host's view. The host blits `overlays` / `rainOverlays` (picked by the
-	 * `rain` weather phase) within `viewport`; the engine only owns the lists.
-	 * Intentionally a no-op here, not an unported gap.
-	 */
-	drawOverlays(_viewport, _rain, _flags) {}
+	/** DrawOverlays (TileMap.cpp:143–146): the base overlay draws, blending in the rain
+	 * overlays while it rains. */
+	drawOverlays(viewport, rain, flags) {
+		this.overlays[0]?.draw(viewport, rain ? this.rainOverlays : this.overlays, flags);
+	}
 
 	/** GetTile (TileMap.cpp:45–51) — bounds-checked tiled-object accessor. */
 	getTile(idx) {

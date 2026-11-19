@@ -201,7 +201,7 @@ test("DrawMap layer order: terrain, background animations, outlines, the painter
 	const order = [];
 	video.blitSprite = () => order.push("background");
 	const map = mapWith([], video);
-	map.services.drawTerrain = () => order.push("terrain");
+	map.tileMap = { drawOverlays: () => order.push("terrain") };
 	map.services.game = {
 		GameTime: 10,
 		isTimestopActive: () => false,

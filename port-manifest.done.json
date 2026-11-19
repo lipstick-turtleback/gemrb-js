@@ -3571,13 +3571,14 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 910,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800).",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls.",
 			"tests": [
 				"packages/core/test/area.test.js",
 				"packages/core/test/are-writer.test.js",
 				"packages/core/test/area-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
-				"packages/engine/test/boot-scripts.test.js"
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/terrain-tilemap.test.js"
 			],
 			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
 			"portPercent": 100
@@ -4388,9 +4389,10 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
 			"tests": [
-				"packages/core/test/tis.test.js"
+				"packages/core/test/tis.test.js",
+				"packages/engine/test/terrain-tilemap.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTile(int)/GetTile(indexes, secondary) (:54–85) and GetTilePaletted's key rule as Sprite2D/Tile.",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.cpp": {
@@ -4506,9 +4508,10 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
 			"tests": [
-				"packages/core/test/area.test.js"
+				"packages/core/test/area.test.js",
+				"packages/engine/test/terrain-tilemap.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from @grb/core formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from @grb/core formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTileMap/AddOverlay (:76–190) ported; GetDoorIndices via readDoor in the area load.",
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.cpp": {
@@ -4855,6 +4858,15 @@
 			"tests": [
 				"packages/engine/test/charanimations-load.test.js",
 				"packages/engine/test/boot-combat.test.js"
+			]
+		},
+		{
+			"source": "plugins/WEDImporter GetTileMap/AddOverlay + plugins/TISImporter GetTile + core/TileMap DrawOverlays + core/Scriptable/Door ToggleTiles (draw-move milestone 4)",
+			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js (getTileMap, addOverlay), TISImporter.js (Tis.getTileSprite/getTile), core/TileMap.js, Scriptable/Door.js; boot loadAreaTerrain",
+			"status": "verified",
+			"notes": "Terrain draws from the engine TileMap; the host floor bake is gone. decisions.md 2026-11-20.",
+			"tests": [
+				"packages/engine/test/terrain-tilemap.test.js"
 			]
 		}
 	]

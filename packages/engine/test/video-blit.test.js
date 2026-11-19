@@ -148,3 +148,11 @@ test("VideoBuffer keeps its rect; clear() covers the whole buffer (Video.h:27–
 	assert.deepEqual(cleared, [[0, 0, 30, 40]]);
 	assert.throws(() => new VideoBuffer(new Region(0, 0, 1, 1)).clear(), /driver-implemented/);
 });
+
+test("CreateSprite is a Video method the driver implements (Video.h:150; Light::CreateLight uses it)", () => {
+	const made = [];
+	const video = new Video({ createSprite: (r, px, fmt) => made.push([r.w, px, fmt]) && { r } });
+	video.createSprite(new Region(0, 0, 3, 4), "PX", "FMT");
+	assert.deepEqual(made, [[3, "PX", "FMT"]]);
+	assert.equal(new Video({}).createSprite(new Region(), null, null), null);
+});

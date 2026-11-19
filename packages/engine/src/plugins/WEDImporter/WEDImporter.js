@@ -10,6 +10,7 @@
 // --- Phase 2 (core-mirror-gemrb): folded into this engine plugin from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
+import { ANI_DEFAULT_FRAMERATE } from "../../core/Animation.js";
 import { BinaryFormatError } from "./../../core/errors.js";
 import { WallPolygon } from "../../core/Polygon.js";
 import { Point } from "../../core/Region.js";
@@ -383,4 +384,83 @@ export function buildWallPolygons(wed) {
 		if (wp) out.push(wp);
 	}
 	return out;
+}
+
+/**
+ * AddOverlay (WEDImporter.cpp:76–149): one WED overlay as a TileOverlay — every tilemap
+ * cell becomes a Tile from the overlay's TIS (its index list animating at the cell's
+ * speed; the secondary tile, when present, as the alternate state), carrying the
+ * cell's overlay mask. Extended-night areas try the `N` tileset, rain the `R` one, each
+ * falling back to the plain name. Returns the OR of the cells' overlay masks, or -1
+ * when the tileset is missing.
+ *
+ * Deviation: upstream hands `&secondary` (one word) to GetTile as the secondary index
+ * array, reading past it for multi-frame cells (undefined behaviour); every frame of
+ * the alternate animation repeats that one secondary tile here.
+ * @param {Wed} wed
+ * @param {import("../../core/TileMap.js").TileMap} tm
+ * @param {number} overlayIndex
+ * @param {boolean} rain
+ * @param {{ getTis: (resRef: string) => any, existsTis: (resRef: string) => boolean,
+ *   makeOverlay: (size: {w:number,h:number}) => any, extendedNight?: boolean,
+ *   getMilliseconds?: () => number }} svc
+ */
+export function addOverlay(wed, tm, overlayIndex, rain, svc) {
+	const overlay = wed.overlays[overlayIndex];
+	let res = overlay.tileset;
+	// in BG1 extended night WEDs always reference the day TIS instead of the night one
+	if (svc.extendedNight && res.length === 6 && svc.existsTis(`${res}N`)) res = `${res}N`;
+	if (rain && res.length < 8 && svc.existsTis(`${res}R`)) res = `${res}R`;
+	const tis = svc.getTis(res);
+	if (!tis) return -1;
+	let usedoverlays = 0;
+	const over = svc.makeOverlay({ w: overlay.size.w, h: overlay.size.h });
+	for (let y = 0; y < overlay.size.h; y++) {
+		for (let x = 0; x < overlay.size.w; x++) {
+			const cell = readTileCell(wed, overlayIndex, x, y);
+			const animspeed = cell.animSpeed || ANI_DEFAULT_FRAMERATE;
+			const indices = readTileIndices(wed, overlayIndex, cell);
+			const tile =
+				cell.secondary === 0xffff
+					? tis.getTile(indices, null, svc)
+					: tis.getTile(indices, Array(indices.length).fill(cell.secondary), svc);
+			if (tile.anim[1]) tile.anim[1].fps = animspeed;
+			tile.anim[0].fps = animspeed;
+			tile.om = cell.overlayMask;
+			usedoverlays |= cell.overlayMask;
+			over.addTile(tile);
+		}
+	}
+	if (rain) tm.addRainOverlay(over);
+	else tm.addOverlay(over);
+	return usedoverlays;
+}
+
+/**
+ * GetTileMap (WEDImporter.cpp:151–190): the base overlay, then each further overlay
+ * (and its rain version) only when some base cell's mask uses it; unused slots stay null.
+ * Returns the TileMap, or null when there are no overlays or the base tileset is missing.
+ * @param {Wed} wed
+ * @param {import("../../core/TileMap.js").TileMap} tm
+ * @param {Parameters<typeof addOverlay>[4]} svc
+ */
+export function getTileMap(wed, tm, svc) {
+	if (!wed.overlays.length) return null;
+	const usedoverlays = addOverlay(wed, tm, 0, false, svc);
+	if (usedoverlays === -1) return null;
+	tm.addRainOverlay(null); // rain_overlays[0] is never used
+	let mask = 2;
+	for (let i = 1; i < wed.overlays.length; i++) {
+		if (!(mask & usedoverlays)) {
+			// skipping unused overlays
+			tm.addOverlay(null);
+			tm.addRainOverlay(null);
+		} else {
+			// FIXME (upstream): should not load an overlay twice if there's no rain version
+			addOverlay(wed, tm, i, false, svc);
+			addOverlay(wed, tm, i, true, svc);
+		}
+		mask <<= 1;
+	}
+	return tm;
 }

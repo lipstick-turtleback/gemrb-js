@@ -613,7 +613,7 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
 			"round": 852,
-			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): UpdateDoor sets the Highlightable outline (:68).",
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap + SetName/SetTiles/GetClosestApproach + SetNewOverlay; wall-polygon impeded blocks + trigger-area polygons host-side. SetName, SetTiles, GetClosestApproach ({point,distance}) (Door.cpp:127,132,352, r662). SetNewOverlay (Door.cpp:304, r665). r852 restores the classic Detected event carrying the discoverer (Door.cpp:283–295). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r922 (draw-move milestone 2): UpdateDoor sets the Highlightable outline (:68). · r924 (draw-move milestone 4): ToggleTiles (:103–124) ported (overlay tile slots + sound + open flag).",
 			"tests": [
 				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/batch67-door.test.js",
@@ -853,14 +853,15 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "COMPLETE on the engine side: entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile + AddTile(TileObject)/AdjustNearestTravel/UpdateDoors. Only DrawOverlays remains, a documented host rendering seam (rule 5). AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663). AddTile, AdjustNearestTravel, UpdateDoors (TileMap.cpp:32,337,105, r665). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior.",
+			"notes": "COMPLETE on the engine side: entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile + AddTile(TileObject)/AdjustNearestTravel/UpdateDoors. Only DrawOverlays remains, a documented host rendering seam (rule 5). AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663). AddTile, AdjustNearestTravel, UpdateDoors (TileMap.cpp:32,337,105, r665). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r924 (draw-move milestone 4): DrawOverlays (:143–146) ported (was a host seam).",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/batch66-tilemap.test.js",
 				"packages/engine/test/batch272-rest-doors-map.test.js",
 				"packages/engine/test/batch286-tilemap-overlays.test.js",
-				"packages/engine/test/batch288-tilemap-finish.test.js"
+				"packages/engine/test/batch288-tilemap-finish.test.js",
+				"packages/engine/test/terrain-tilemap.test.js"
 			],
 			"round": 665,
 			"portPercent": 92
@@ -950,7 +951,7 @@
 				"packages/engine/test/video-blit.test.js"
 			],
 			"round": 679,
-			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; mechanically translated as host-driver delegations (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921 (draw-move milestone 1): BlitSprite(p, clip) now hands off to the virtual BlitSprite(src, dst); BlitGameSprite/BlitSpriteClipped (SDLVideo.cpp:368–482, platform-free) lifted into Video so every JS driver shares them; the native copy is services.blitSpriteNativeClipped (platform-web canvas-video.js). Remaining: SwapBuffers fps-cap wait, GetScreenshot.",
+			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; mechanically translated as host-driver delegations (unverified, r679). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r921 (draw-move milestone 1): BlitSprite(p, clip) now hands off to the virtual BlitSprite(src, dst); BlitGameSprite/BlitSpriteClipped (SDLVideo.cpp:368–482, platform-free) lifted into Video so every JS driver shares them; the native copy is services.blitSpriteNativeClipped (platform-web canvas-video.js). Remaining: SwapBuffers fps-cap wait, GetScreenshot. · r924 (draw-move milestone 4): CreateSprite exposed as a Video method (Light::CreateLight).",
 			"portPercent": 92
 		},
 		"core/Video/Video.h": {
@@ -1249,7 +1250,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-19",
-		"round": 923,
+		"round": 924,
 		"updated": "2026-11-20",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

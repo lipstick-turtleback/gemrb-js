@@ -57,6 +57,7 @@ export async function composeAreaView({
 	logger = mainLogger,
 	night = false,
 	compression,
+	floor = true,
 }) {
 	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
@@ -96,6 +97,22 @@ export async function composeAreaView({
 	}
 
 	const searchmap = loadAreaSearchmap({ scheduler, ref, wedName, nightMode, logger });
+
+	// `floor: false` — the engine draws the terrain from its TileMap (WEDImporter::GetTileMap,
+	// draw-move milestone 4); the host only needs the records, walls and searchmap.
+	if (!floor) {
+		return {
+			night: nightMode,
+			are,
+			wed,
+			canvas: null,
+			entities,
+			searchmap,
+			doorArt: [],
+			anim: null,
+			size: { w: wed.width * TILE_SIZE, h: wed.height * TILE_SIZE },
+		};
+	}
 
 	// Tilesets, parsed once and cached by resref (day variants).
 	/** @type {Map<string, import("../formats/tis.js").Tis | null>} */
