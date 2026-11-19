@@ -5313,7 +5313,16 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	const custom = [];
 	const c = wiredActor(reg);
 	c.spellbook = { setCustomSpellInfo: (data, src) => custom.push([data, src]) };
-	const c2ctx = { ...cctx, gameData: { readResRefTable: () => ["S1", "S2"] } };
+	const c2ctx = {
+		...cctx,
+		gameData: {
+			// the real GameData::ReadResRefTable fills an OUT array and returns a bool
+			readResRefTable: (_name, out) => {
+				out.push("S1", "S2");
+				return true;
+			},
+		},
+	};
 	buildFxOpcodes(c2ctx)
 		.find((d) => d.name === "CastFromList")
 		.fn(c, c, fx({ Parameter2: 0, Resource: "LIST", SourceRef: "SRC" }));

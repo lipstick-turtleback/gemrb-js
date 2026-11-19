@@ -74,7 +74,7 @@ test("AudioService: setMuted zeroes the master gain", () => {
 	svc.setMuted(true);
 	assert.equal(ctx.gains[0].gain.value, 0, "master gain muted");
 	svc.setMuted(false);
-	assert.equal(ctx.gains[0].gain.value, 1);
+	assert.equal(ctx.gains[0].gain.value, 0.25);
 });
 
 test("AudioService: no AudioContext degrades to silent no-ops", () => {
@@ -83,4 +83,19 @@ test("AudioService: no AudioContext degrades to silent no-ops", () => {
 	svc.playMusic(new Uint8Array([1])); // no throw
 	svc.stopMusic();
 	svc.setMasterVolume(0.5);
+});
+
+test("AudioService: master volume defaults to 25%, mute/unmute restores it", () => {
+	const ctx = fakeAudioContext();
+	const svc = createAudioService({ AudioContext: ctxCtor(ctx) });
+	const master = ctx.gains[0];
+	assert.equal(master.gain.value, 0.25);
+	svc.setMuted(true);
+	assert.equal(master.gain.value, 0);
+	svc.setMuted(false);
+	assert.equal(master.gain.value, 0.25);
+	svc.setMasterVolume(0.6);
+	svc.setMuted(true);
+	svc.setMuted(false);
+	assert.equal(master.gain.value, 0.6);
 });

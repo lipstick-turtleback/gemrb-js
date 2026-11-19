@@ -9,6 +9,7 @@
 
 import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
 import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";
+import { parsePvrz } from "../../plugins/PVRZImporter/PVRZImporter.js";
 import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
@@ -50,7 +51,13 @@ const OVERLAY_ALPHA = 0.5;
  * @param {ReturnType<typeof import("../Logging/MainLogger.js").createLogger>} [options.logger]
  * @returns {Promise<AreaView>}
  */
-export async function composeAreaView({ scheduler, name, logger = mainLogger, night = false }) {
+export async function composeAreaView({
+	scheduler,
+	name,
+	logger = mainLogger,
+	night = false,
+	compression,
+}) {
 	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
@@ -144,6 +151,43 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger, ni
 	const tilesets = new Map();
 	/** @type {Map<string, Map<number, Uint8Array>>} */
 	const tileCache = new Map();
+	// EE PVRZ tilesets: preload every referenced page (TISImporter::Blit resolves them lazily in
+	// GemRB; our decodeTile is synchronous so the host awaits them here). 0xFFFFFFFF = empty tile.
+	async function loadPvrPages(tis, resRef) {
+		for (const page of tis.pvrPageList()) {
+			const pageName = tis.pvrzName(page);
+			const raw = page > 0xffff ? null : await scheduler.getBytes(pageName, TYPE_BY_EXT.pvrz);
+			if (!raw) {
+				if (page <= 0xffff)
+					logger.once(
+						`are-pvrz-missing:${pageName}`,
+						LOG_LEVEL.WARNING,
+						"ARE",
+						"tileset {} references missing PVRZ page {}",
+						resRef,
+						pageName,
+					);
+				tis.pvrPages.set(page, null);
+				continue;
+			}
+			try {
+				const sig = raw[0] | (raw[1] << 8) | (raw[2] << 16) | (raw[3] << 24);
+				let bytes = raw;
+				// PVRZ = u32 uncompressed length + zlib stream unless already a raw PVR
+				if (sig !== 0x03525650 && compression) bytes = await compression.inflate(raw.subarray(4));
+				tis.pvrPages.set(page, parsePvrz(bytes));
+			} catch (err) {
+				logger.warning(
+					"ARE",
+					"PVRZ page {} of {} failed to decode: {}",
+					pageName,
+					resRef,
+					err.message,
+				);
+				tis.pvrPages.set(page, null);
+			}
+		}
+	}
 	async function loadTis(resRef) {
 		if (tilesets.has(resRef)) return tilesets.get(resRef);
 		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.tis);
@@ -151,6 +195,7 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger, ni
 		if (bytes) {
 			try {
 				tis = parseTis({ name: resRef, bytes });
+				if (tis.pvr) await loadPvrPages(tis, resRef);
 			} catch (err) {
 				tis = null; // PVR-page tilesets: metadata-only for now
 				logger.warning(

@@ -79,6 +79,8 @@ const actionAliases = new Map([
 	["setglobalrandomplus", "setglobalrandom"],
 	["startcutsceneex", "startcutscene"],
 	["useitemslotability", "useitem"],
+	// GameScript.cpp:819–821: both names bind GameScript::MoveToSavedLocation.
+	["movetosavedlocationn", "movetosavedlocation"],
 ]);
 
 function canonicalActionLinks(links) {
@@ -118,7 +120,16 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 		}
 		const link = findLink(symbol, links);
 		if (handlers[id]) {
-			if (link && handlers[id] !== link[1]) log("warning", `${symbol} collides at ${kind} ${id}`);
+			if (link && handlers[id] !== link[1]) {
+				// Deviation: EE ACTION.IDS lists RestParty() then RestPartyEx(I:Gold*,...) at id 230, and
+				// the EE engine treats the id as RestPartyEx (GemRB's first-wins order would run the pst
+				// RestParty handler with RestPartyEx's parameter layout). Prefer the Ex handler.
+				if (kind === "action" && symbol.toLowerCase().startsWith("restpartyex")) {
+					handlers[id] = link[1];
+					flags[id] = metadata(symbol, value, link[2] ?? 0);
+					log("message", `${symbol} supersedes RestParty at ${kind} ${id} (EE)`);
+				} else log("warning", `${symbol} collides at ${kind} ${id}`);
+			}
 		} else if (link) {
 			handlers[id] = link[1];
 			if (kind !== "object") flags[id] = metadata(symbol, value, link[2] ?? 0);

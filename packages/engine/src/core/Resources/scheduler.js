@@ -86,11 +86,15 @@ export class ResourceScheduler {
 		}
 		for (const source of this.sources) {
 			if (await source.has(ref, type)) {
-				// Decrypt `0xFFFF`-marked resources transparently, the way
-				// every GemRB importer calls DataStream::CheckEncrypted on
-				// open (see formats/encr.js for the per-importer deviation).
+				// DataStream::CheckEncrypted is called ONLY by IDSImporter::Open (:15) and
+				// 2DAImporter::Open (:21). Decrypting other types corrupts binary data that
+				// merely starts with FF FF (e.g. EE headerless PVRZ-ref TIS tile arrays).
 				const raw = await source.getBytes(ref, type);
-				const bytes = raw ? decryptIfEncrypted(raw) : null;
+				const bytes = raw
+					? type === 0x3f0 || type === 0x3f4
+						? decryptIfEncrypted(raw)
+						: raw
+					: null;
 				if (bytes) {
 					this.#touch(key, bytes);
 					this.logger.debug(

@@ -29,7 +29,7 @@ import {
 } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
-import { ENP, JP_JOIN, JP_OVERRIDE } from "../Game.js";
+import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
@@ -44,6 +44,7 @@ import {
 	SLOT_ONLYINVENTORY,
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
+import { ieStrRef } from "../ie_types.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -651,7 +652,9 @@ function interruptSpellcasting(sender, runtime) {
 	return false;
 }
 
-/** SpellCore (GSUtils.cpp:2236–2404) — unverified, mechanically translated: */
+/** SpellCore (GSUtils.cpp:2236–2404) — reviewed against upstream (line-by-line, every branch matches).
+ * Deviations: log-only lines ("lost spell/target somewhere") and the red colour argument of the NoSeeNoCast
+ * message are host/log concerns; a missing spell resource is tolerated (C++ would dereference null). */
 function spellCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let spellRes = "";
@@ -776,7 +779,8 @@ function spellCore(sender, action, flags, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** SpellPointCore (GSUtils.cpp:2407–2517) — unverified, mechanically translated: */
+/** SpellPointCore (GSUtils.cpp:2407–2517) — reviewed against upstream (line-by-line, every branch matches).
+ * Deviations: log-only "lost spell/target" lines omitted; a missing spell resource is tolerated. */
 function spellPointCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let level = 0;
@@ -1133,7 +1137,7 @@ export function changeAnimationCore(src, replacement, effect, runtime) {
 	if (effect) createVisualEffectCore(tar, tar.Pos, "spsmpuff", 1, runtime);
 }
 
-/** GetItemDistance (GSUtils.cpp:2050–2070) — unverified, mechanically translated: */
+/** GetItemDistance (GSUtils.cpp:2050–2070) — reviewed against upstream (matches; only the log text differs). */
 function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
@@ -1147,7 +1151,7 @@ function getItemDistance(itemres, header, angle, runtime) {
 	return feet2Pixels(dist, angle);
 }
 
-/** ClickCore (GSUtils.cpp:263–292) — unverified, mechanically translated: */
+/** ClickCore (GSUtils.cpp:263–292) — reviewed against upstream (matches; timer/gameControl are optional host seams). */
 function clickCore(sender, me, speed, runtime) {
 	const mp = me.Pos;
 	const map = sender.getCurrentArea();
@@ -1199,7 +1203,7 @@ function toggleDoor(sender, action, runtime) {
 	if (distance <= maxDist) {
 		actor.setOrientationFromPoints(actor.Pos, p, false);
 		if (!door.tryUnlock(actor)) {
-			if (door.Flags & DOOR_LOCKEDINFOTEXT && door.LockedStrRef !== -1) {
+			if (door.Flags & DOOR_LOCKEDINFOTEXT && door.LockedStrRef !== ieStrRef.INVALID) {
 				runtime.displayStringCore?.(door, door.LockedStrRef, DSF.CONSOLE | DSF.HEAD);
 			} else {
 				runtime.displayMsgAtLocation?.(HCStrings.DoorLocked, door, actor);
@@ -1619,6 +1623,25 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
+	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
+	// loading is warning-free (documented deviation). FollowPath() is an unused EE id (37).
+	["followpath", () => {}, 0],
+	// IESDP: ContinueGame clears the "Last Save" in baldur.lua — host/menu state, nothing in-engine.
+	["continuegame", () => {}, 0],
+	// IESDP: DisableAI toggles creature scripts for the target; cutscene logic already
+	// suppresses them, so there is no extra engine state to flip.
+	["disableai", () => {}, 0],
+	// No voice channel is modelled (audio is a host seam): the channel is always ready.
+	["waitforvoicechannel", () => {}, 0],
+	// PlaySoundThroughVoice(S:Sound*) — through the speaker's voice channel = speech playback.
+	[
+		"playsoundthroughvoice",
+		(sender, action, runtime) => {
+			runtime.playSound(sender, action.string0Parameter, 1);
+		},
+		0,
+	],
 	// SetFaction / SetTeam / SetHP (Actions.cpp:438,501,452) — objects[1] or self.
 	[
 		"setfaction",
@@ -1927,7 +1950,7 @@ export const actionLinksBatch = [
 	["battlesong", (sender) => asActor(sender)?.setModal(Modal.BattleSong), 0],
 	// FindTraps (Actions.cpp:6024–6031) — unverified, mechanically translated:
 	["findtraps", (sender) => asActor(sender)?.setModal(Modal.DetectTraps), 0],
-	// Hide (Actions.cpp:6033–6043) — unverified, mechanically translated:
+	// Hide (Actions.cpp:6033–6043) — reviewed against upstream (body matches).
 	[
 		"hide",
 		(sender) => {
@@ -2013,7 +2036,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ApplyDamage (Actions.cpp:4943–4958) — unverified, mechanically translated:
+	// ApplyDamage (Actions.cpp:4943–4958) — reviewed against upstream (body matches).
 	[
 		"applydamage",
 		(sender, action, runtime) => {
@@ -2049,7 +2072,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DayNight (Actions.cpp:5505–5513) — unverified, mechanically translated:
+	// DayNight (Actions.cpp:5505–5513) — reviewed against upstream (body matches).
 	[
 		"daynight",
 		(sender, action, runtime) => {
@@ -2224,7 +2247,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// ApplySpell (Actions.cpp:6485–6505) — unverified, mechanically translated:
+	// ApplySpell (Actions.cpp:6485–6505) — reviewed against upstream (point branch uses tar.Pos, not GetPositionFromScriptable's door TrapLaunch).
 	[
 		"applyspell",
 		(sender, action, runtime) => {
@@ -2297,7 +2320,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AttackOneRound (Actions.cpp:5197–5227) — unverified, mechanically translated:
+	// AttackOneRound (Actions.cpp:5197–5227) — reviewed against upstream (body matches).
 	[
 		"attackoneround",
 		(sender, action, runtime) => {
@@ -2323,7 +2346,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AttackReevaluate (Actions.cpp:5340–5388) — unverified, mechanically translated:
+	// AttackReevaluate (Actions.cpp:5340–5388) — reviewed against upstream (body matches).
 	[
 		"attackreevaluate",
 		(sender, action, runtime) => {
@@ -2476,7 +2499,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddStoreItem (Actions.cpp:7816–7838) — unverified, mechanically translated:
+	// AddStoreItem (Actions.cpp:7816–7838) — reviewed against upstream (body matches).
 	[
 		"addstoreitem",
 		(sender, action, runtime) => {
@@ -2546,7 +2569,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearActions (Actions.cpp:3641–3659) — unverified, mechanically translated:
+	// ClearActions (Actions.cpp:3641–3659) — reviewed against upstream (body matches).
 	[
 		"clearactions",
 		(sender, action, runtime) => {
@@ -2560,7 +2583,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearAllActions (Actions.cpp:3618–3639) — unverified, mechanically translated:
+	// ClearAllActions (Actions.cpp:3618–3639) — reviewed against upstream (body matches).
 	[
 		"clearallactions",
 		(sender, action, runtime) => {
@@ -2610,7 +2633,7 @@ export const actionLinksBatch = [
 	["addxp2da", (sender, action, runtime) => addXPCore(action, runtime, false), 0],
 	// AddXPVar (Actions.cpp:2971–2974) — unverified, mechanically translated:
 	["addxpvar", (sender, action, runtime) => addXPCore(action, runtime, true), AF_INSTANT],
-	// AddXPObject (Actions.cpp:2944–2964) — unverified, mechanically translated:
+	// AddXPObject (Actions.cpp:2944–2964) — reviewed against upstream (body matches).
 	[
 		"addxpobject",
 		(sender, action, runtime) => {
@@ -2631,7 +2654,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeAIScript (Actions.cpp:897–904) — unverified, mechanically translated:
+	// ChangeAIScript (Actions.cpp:897–904) — reviewed against upstream (body matches).
 	[
 		"changeaiscript",
 		(sender, action) => {
@@ -2640,7 +2663,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroySelf (Actions.cpp:1991–2002) — unverified, mechanically translated:
+	// DestroySelf (Actions.cpp:1991–2002) — reviewed against upstream (body matches).
 	[
 		"destroyself",
 		(sender, action, runtime) => {
@@ -2674,7 +2697,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ScreenShake (Actions.cpp:2004–2012) — unverified, mechanically translated:
+	// ScreenShake (Actions.cpp:2004–2012) — reviewed against upstream (body matches).
 	[
 		"screenshake",
 		(sender, action, runtime) => {
@@ -2685,7 +2708,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyItem (Actions.cpp:3921–3927) — unverified, mechanically translated:
+	// DestroyItem (Actions.cpp:3921–3927) — reviewed against upstream (body matches).
 	[
 		"destroyitem",
 		(sender, action) => {
@@ -2699,7 +2722,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateItem (Actions.cpp:4209–4259) — unverified, mechanically translated:
+	// CreateItem (Actions.cpp:4209–4259) — reviewed against upstream (body matches).
 	[
 		"createitem",
 		(sender, action, runtime) => {
@@ -2772,7 +2795,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FadeToColor (Actions.cpp:562–566) — unverified, mechanically translated:
+	// FadeToColor (Actions.cpp:562–566) — reviewed against upstream (body matches).
 	[
 		"fadetocolor",
 		(sender, action, runtime) => {
@@ -2781,7 +2804,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FadeFromColor (Actions.cpp:568–572) — unverified, mechanically translated:
+	// FadeFromColor (Actions.cpp:568–572) — reviewed against upstream (body matches).
 	[
 		"fadefromcolor",
 		(sender, action, runtime) => {
@@ -2952,7 +2975,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CloseDoor (Actions.cpp:2593–2609) — unverified, mechanically translated:
+	// CloseDoor (Actions.cpp:2593–2609) — reviewed against upstream (body matches).
 	[
 		"closedoor",
 		(sender, action, runtime) => {
@@ -3040,14 +3063,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Spell (Actions.cpp:2687–2690) — unverified, mechanically translated:
+	// Spell (Actions.cpp:2687–2690) — reviewed against upstream (SC_* flags match).
 	[
 		"spell",
 		(sender, action, runtime) =>
 			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellPoint (Actions.cpp:2693–2696) — unverified, mechanically translated:
+	// SpellPoint (Actions.cpp:2693–2696) — reviewed against upstream (SC_* flags match).
 	[
 		"spellpoint",
 		(sender, action, runtime) =>
@@ -3344,7 +3367,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Shout (Actions.cpp:5140–5152) — unverified, mechanically translated:
+	// Shout (Actions.cpp:5140–5152) — reviewed against upstream (body matches).
 	[
 		"shout",
 		(sender, action) => {
@@ -3354,7 +3377,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalShout (Actions.cpp:5154–5162) — unlimited shout distance; unverified, mechanically translated:
+	// GlobalShout (Actions.cpp:5154–5162) — reviewed against upstream (body matches).
 	[
 		"globalshout",
 		(sender, action) => {
@@ -3410,17 +3433,22 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MakeUnselectable (Actions.cpp:3802–3812) — unverified, mechanically translated:
+	// MakeUnselectable (Actions.cpp:3802–3812) — reviewed against upstream (body matches).
 	[
 		"makeunselectable",
 		(sender, action, runtime) => {
 			sender.UnselectableTimer =
 				action.int0Parameter * (runtime.matching.game?.time?.defaultTicksPerSec ?? 15);
 			sender.UnselectableType = action.int1Parameter; // hidden EE mode option
+			// update colour (Actions.cpp:3808–3818): an unselectable actor is deselected, circle redrawn
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (action.int0Parameter) runtime.matching.game?.selectActor(actor, false, SELECT_QUIET);
+			actor.setCircleSize();
 		},
 		0,
 	],
-	// Lock (Actions.cpp:2351–2367) — unverified, mechanically translated:
+	// Lock (Actions.cpp:2351–2367) — reviewed against upstream (body matches).
 	[
 		"lock",
 		(sender, action, runtime) => {
@@ -3430,7 +3458,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Unlock (Actions.cpp:2369–2385) — unverified, mechanically translated:
+	// Unlock (Actions.cpp:2369–2385) — reviewed against upstream (body matches).
 	[
 		"unlock",
 		(sender, action, runtime) => {
@@ -3440,7 +3468,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// OpenDoor (Actions.cpp:2572–2591) — unverified, mechanically translated:
+	// OpenDoor (Actions.cpp:2572–2591) — reviewed against upstream (body matches).
 	[
 		"opendoor",
 		(sender, action, runtime) => {
@@ -3551,7 +3579,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — unverified, mechanically translated:
+	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — reviewed against upstream (body matches).
 	[
 		"equipmostdamagingmelee",
 		(sender) => {
@@ -3560,7 +3588,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipRanged (Actions.cpp:6727–6734) — unverified, mechanically translated:
+	// EquipRanged (Actions.cpp:6727–6734) — reviewed against upstream (body matches).
 	[
 		"equipranged",
 		(sender) => {
@@ -3766,7 +3794,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToPoint (Actions.cpp:581–596) — unverified, mechanically translated:
+	// JumpToPoint (Actions.cpp:581–596) — reviewed against upstream (body matches).
 	[
 		"jumptopoint",
 		(sender, action, runtime) => {
@@ -3781,7 +3809,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToPointInstant (Actions.cpp:598–606) — unverified, mechanically translated:
+	// JumpToPointInstant (Actions.cpp:598–606) — reviewed against upstream (body matches).
 	[
 		"jumptopointinstant",
 		(sender, action, runtime) => {
@@ -3872,15 +3900,16 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Activate (Actions.cpp:2764–2788) — unverified, mechanically translated:
+	// Activate (Actions.cpp:2764–2788) — reviewed against upstream (body matches).
 	[
 		"activate",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
-				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				// it could still be an area animation, PST allows deactivating them via Activate
+				ambientActivateCore(sender, action, true, runtime);
 				return;
-			} // area-animation AmbientActivateCore deferred
+			}
 			if (tar.Type === ST_ACTOR) {
 				tar.unhide();
 				return;
@@ -3895,15 +3924,16 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Deactivate (Actions.cpp:2790–2815) — unverified, mechanically translated:
+	// Deactivate (Actions.cpp:2790–2815) — reviewed against upstream (body matches).
 	[
 		"deactivate",
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
-				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
+				// it could still be an area animation, PST allows deactivating them via Deactivate
+				ambientActivateCore(sender, action, false, runtime);
 				return;
-			} // area-animation AmbientActivateCore deferred
+			}
 			if (tar.Type === ST_ACTOR) {
 				tar.hide();
 				return;
@@ -3919,7 +3949,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffect (Actions.cpp:1986–1989) — unverified, mechanically translated:
+	// CreateVisualEffect (Actions.cpp:1986–1989) — reviewed against upstream (VEF branch deferred, see createVisualEffectCorePoint).
 	[
 		"createvisualeffect",
 		(sender, action, runtime) => {
@@ -3933,7 +3963,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffectObject (Actions.cpp:1962–1969) — unverified, mechanically translated:
+	// CreateVisualEffectObject (Actions.cpp:1962–1969) — reviewed against upstream (VEF branch deferred).
 	[
 		"createvisualeffectobject",
 		(sender, action, runtime) => {
@@ -3963,7 +3993,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayDead (Actions.cpp:3304–3324) — unverified, mechanically translated:
+	// PlayDead (Actions.cpp:3304–3324) — reviewed against upstream (body matches).
 	[
 		"playdead",
 		(sender, action) => {
@@ -4190,7 +4220,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// LeaveParty (Actions.cpp:3142–3149) — unverified, mechanically translated:
+	// LeaveParty (Actions.cpp:3142–3149) — reviewed against upstream (body matches).
 	[
 		"leaveparty",
 		(sender, action, runtime) => {
@@ -4460,7 +4490,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetPlayerSound (Actions.cpp:944–957) — unverified, mechanically translated:
+	// SetPlayerSound (Actions.cpp:944–957) — reviewed against upstream (body matches).
 	[
 		"setplayersound",
 		(sender, action, runtime) => {
@@ -4508,7 +4538,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item; unverified, mechanically translated:
+	// DisplayStringHeadOwner (Actions.cpp:1683–1696) — party member holding the item — reviewed against upstream (body matches).
 	[
 		"displaystringheadowner",
 		(sender, action, runtime) => {
@@ -4537,7 +4567,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Enemy (Actions.cpp:874–883) — unverified, mechanically translated:
+	// Enemy (Actions.cpp:874–883) — reviewed against upstream (body matches).
 	[
 		"enemy",
 		(sender) => {
@@ -4938,25 +4968,25 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToObject (Actions.cpp:1494–1497) — unverified, mechanically translated:
+	// MoveToObject (Actions.cpp:1494–1497) — reviewed against upstream (body matches).
 	[
 		"movetoobject",
 		(sender, action, runtime) => moveToObjectCore(sender, action, 0, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — unverified, mechanically translated:
+	// MoveToObjectNoInterrupt (Actions.cpp:1484–1487) — reviewed against upstream (body matches).
 	[
 		"movetoobjectnointerrupt",
 		(sender, action, runtime) => moveToObjectCore(sender, action, IF.NOINT, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — unverified, mechanically translated:
+	// MoveToObjectUntilSee (Actions.cpp:1499–1502) — reviewed against upstream (body matches).
 	[
 		"movetoobjectuntilsee",
 		(sender, action, runtime) => moveToObjectCore(sender, action, 0, true, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// MoveToObjectFollow (Actions.cpp:1504–1523) — follow leader from distance 5; unverified, mechanically translated:
+	// MoveToObjectFollow (Actions.cpp:1504–1523) — follow leader from distance 5 — reviewed against upstream (body matches).
 	[
 		"movetoobjectfollow",
 		(sender, action, runtime) => {
@@ -4994,7 +5024,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewPoint (Actions.cpp:1152–1158) — unverified, mechanically translated:
+	// MoveViewPoint (Actions.cpp:1152–1158) — reviewed against upstream (body matches).
 	[
 		"moveviewpoint",
 		(sender, action, runtime) => {
@@ -5004,7 +5034,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewObject (Actions.cpp:1160–1168) — unverified, mechanically translated:
+	// MoveViewObject (Actions.cpp:1160–1168) — reviewed against upstream (body matches).
 	[
 		"moveviewobject",
 		(sender, action, runtime) => {
@@ -5242,7 +5272,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// TakePartyItem (Actions.cpp:4151–4161) — unverified, mechanically translated:
+	// TakePartyItem (Actions.cpp:4151–4161) — reviewed against upstream (body matches).
 	[
 		"takepartyitem",
 		(sender, action, runtime) => {
@@ -5379,7 +5409,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemReplace (Actions.cpp:4334–4355) — unverified, mechanically translated:
+	// TakeItemReplace (Actions.cpp:4334–4355) — reviewed against upstream (body matches).
 	[
 		"takeitemreplace",
 		(sender, action, runtime) => {
@@ -5473,7 +5503,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformItem (Actions.cpp:7286–7293) — unverified, mechanically translated:
+	// TransformItem (Actions.cpp:7286–7293) — reviewed against upstream (body matches).
 	[
 		"transformitem",
 		(sender, action, runtime) => {
@@ -5652,7 +5682,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Kill (Actions.cpp:4023–4033) — unverified, mechanically translated:
+	// Kill (Actions.cpp:4023–4033) — reviewed against upstream (body matches).
 	[
 		"kill",
 		(sender, action, runtime) => {
@@ -5676,7 +5706,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToOffset (Actions.cpp:1580–1595) — unverified, mechanically translated:
+	// MoveToOffset (Actions.cpp:1580–1595) — reviewed against upstream (body matches).
 	[
 		"movetooffset",
 		(sender, action) => {
@@ -5882,7 +5912,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceSpell family (Actions.cpp:2719–2764) — Res variants are synonyms; unverified, mechanically translated:
+	// ForceSpell family (Actions.cpp:2719–2764) — Res variants are synonyms; reviewed against upstream (every SC_* flag set matches).
 	[
 		"forcespell",
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
@@ -5964,7 +5994,7 @@ export const actionLinksBatch = [
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// Polymorph (Actions.cpp:6143–6150) — unverified, mechanically translated:
+	// Polymorph (Actions.cpp:6143–6150) — reviewed against upstream (body matches).
 	[
 		"polymorph",
 		(sender, action) => {
@@ -6214,7 +6244,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UseItem (Actions.cpp:6820–6921) — 4 signatures; unverified, mechanically translated:
+	// UseItem (Actions.cpp:6820–6921) — 4 signatures — reviewed against upstream (body matches).
 	[
 		"useitem",
 		(sender, action, runtime) => {
@@ -6621,7 +6651,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveSpell (Actions.cpp:5455–5481) — unverified, mechanically translated:
+	// RemoveSpell (Actions.cpp:5455–5481) — reviewed against upstream (body matches).
 	[
 		"removespell",
 		(sender, action, runtime) => {
@@ -7378,7 +7408,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5; unverified, mechanically translated:
+	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — reviewed against upstream (body matches).
 	[
 		"selectweaponability",
 		(sender, action, runtime) => {
@@ -7824,7 +7854,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCutScene (Actions.cpp:851–855) — evaluate a fresh script; unverified, mechanically translated:
+	// StartCutScene (Actions.cpp:851–855) — evaluate a fresh script — reviewed against upstream (body matches).
 	[
 		"startcutscene",
 		(sender, action, runtime) => {
@@ -7971,7 +8001,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CutSceneID (Actions.cpp:857–861) — shouldn't get called; unverified, mechanically translated:
+	// CutSceneID (Actions.cpp:857–861) — shouldn't get called — reviewed against upstream (body matches).
 	[
 		"cutsceneid",
 		(sender, action, runtime) => {
@@ -7983,7 +8013,7 @@ export const actionLinksBatch = [
 	["deathmatchpositionarea", () => {}, 0],
 	["deathmatchpositionglobal", () => {}, 0],
 	["deathmatchpositionlocal", () => {}, 0],
-	// SoundActivate (Actions.cpp:2056–2064) — unverified, mechanically translated:
+	// SoundActivate (Actions.cpp:2056–2064) — reviewed against upstream (body matches).
 	[
 		"soundactivate",
 		(sender, action, runtime) => {
@@ -8098,7 +8128,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TriggerActivation (Actions.cpp:535–559) — unverified, mechanically translated:
+	// TriggerActivation (Actions.cpp:535–559) — reviewed against upstream (body matches).
 	[
 		"triggeractivation",
 		(sender, action, runtime) => {

@@ -528,7 +528,7 @@ export class EffectQueue {
 			// unprepare duration.
 			const s = this.svc();
 			newfx.Duration = Math.floor(
-				(newfx.Duration - (s.getGameTime?.() ?? 0)) / (s.defaultTicksPerSec?.() ?? 15),
+				(newfx.Duration - (s.getGameTime?.() ?? 0)) / (s.defaultTicksPerSec ?? 15), // a number (svc field), not a function
 			);
 		}
 		return newfx;

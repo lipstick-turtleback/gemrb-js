@@ -103,7 +103,7 @@ import { parseBam } from "./plugins/BAMImporter/BAMImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
-import { parseEff } from "./plugins/EFFImporter/EFFImporter.js";
+import { decodeCreEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
@@ -228,7 +228,52 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 			logger.warning("Boot", "{} {} could not be loaded: {}", ext, ref, err?.message ?? err);
 		}
 		parsed.set(key, entry);
+		if (entry && (ext === "cre" || ext === "itm" || ext === "spl")) {
+			await prefetchEffectVisuals(ext, entry);
+		}
 		return entry;
+	}
+
+	// fx_play_visual_effect (opcode 215, FXOpcodes.cpp:6125) resolves its VVC/BAM synchronously via
+	// GameData::GetScriptedAnimation when an effect applies, so its resource must already be cached.
+	// Scan every effect record the parsed CRE (saved effects) / ITM / SPL carries.
+	const FX_PLAY_VISUAL_EFFECT = 215;
+	// fx_cast_spell 0x92, fx_cast_spell_point 0x94, fx_cast_spell_on_condition 0xe8 (FXOpcodes.cpp:195–284)
+	const FX_CAST_SPELL_OPCODES = new Set([146, 148, 232]);
+	async function prefetchEffectVisuals(kind, entry) {
+		const records = [];
+		if (kind === "cre") {
+			for (const e of entry.effects ?? []) {
+				try {
+					records.push(decodeCreEffect(e.bytes));
+				} catch {
+					/* malformed saved effect: importCreature reports it */
+				}
+			}
+		} else if (kind === "itm") {
+			records.push(...(entry.equippingEffects ?? []));
+			for (const h of entry.extHeaders ?? []) records.push(...(h.effects ?? []));
+		} else {
+			records.push(...(entry.castingFeatures ?? []));
+			for (const h of entry.extHeaders ?? []) records.push(...(h.effects ?? []));
+		}
+		const refs = new Set();
+		const spellRefs = new Set();
+		for (const fx of records) {
+			if (!fx) continue;
+			if (fx.opcode === FX_PLAY_VISUAL_EFFECT && fx.resource) refs.add(upper(fx.resource));
+			// effects that cast/apply another spell resolve it synchronously (Interface::ApplySpell /
+			// Scriptable::CastSpell → gamedata->GetSpell). GemRB loads lazily; we must have it cached.
+			if (FX_CAST_SPELL_OPCODES.has(fx.opcode)) {
+				for (const r of [fx.resource, fx.resource2, fx.resource3, fx.resource4]) {
+					if (r && r !== "None" && r !== "*") spellRefs.add(upper(r));
+				}
+			}
+		}
+		await Promise.all([
+			...[...refs].map(prefetchVvcEffect),
+			...[...spellRefs].map((r) => prefetchParsed(r, "spl", objParser(parseSpl)).catch(() => null)),
+		]);
 	}
 
 	const objParser = (fn) => (bytes, name) => fn({ bytes, name });
@@ -469,9 +514,22 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 					...(entities.actors ?? []).flatMap((e) => [
 						e.embedded
 							? (async () => {
-									e.embeddedCreature = await prefetchCreatureDependencies(
-										parseCre({ name: `${key}:${e.name}`, bytes: actorCreBytes(bytes, e) }),
-									);
+									// AREImporter::GetActor:1107–1111: an unreadable embedded CRE (e.g. OH8100's
+									// "Lounge Guard 1": offset set, size 0) logs an error and skips that actor;
+									// it must not fail the whole area.
+									try {
+										e.embeddedCreature = await prefetchCreatureDependencies(
+											parseCre({ name: `${key}:${e.name}`, bytes: actorCreBytes(bytes, e) }),
+										);
+									} catch (err) {
+										e.embeddedCreature = null;
+										logger.error(
+											"AREImporter",
+											"Couldn't read actor: {}! ({})",
+											e.creResRef,
+											err?.message ?? err,
+										);
+									}
 								})()
 							: e.creResRef
 								? prefetchCreature(e.creResRef)
@@ -711,6 +769,7 @@ export const COMBAT_TABLES = [
 	"racethac", // GetRacialTHAC0Bonus
 	"reputati",
 	"fistweap", // GetFist (GameData.cpp:1094) — the innate fist weapon ladder
+	"defsound", // GameData::defaultSounds (Interface.cpp:543): DS_* index → WAV resref
 ];
 
 /** Chargen tables (CharGenEnd.py / LUCommon.py laws; best-effort). The per-class
@@ -818,6 +877,20 @@ export async function bootEngine({
 	await cache.prefetchTables(COMBAT_TABLES);
 	await cache.prefetchTables(CHARGEN_TABLES);
 	await cache.prefetchIdsMany(SCRIPT_IDS);
+	// Script parameters name their symbol table after the `*` (e.g. `Wait(I:Time*GTimes)`,
+	// `Face(I:Dir*Dir)`); GemRB opens those IDS lazily (ParseText.cpp GetIdsValue), our compile
+	// path is synchronous, so load every table the action/trigger signatures reference.
+	{
+		const referenced = new Set();
+		for (const table of ["ACTION", "TRIGGER", "OBJECT"]) {
+			const text = await scheduler.getText(table, extToType("ids")).catch(() => null);
+			for (const m of text?.matchAll(/\*([A-Za-z][A-Za-z0-9_]*)/g) ?? [])
+				referenced.add(m[1].toUpperCase());
+		}
+		await cache.prefetchIdsMany(
+			[...referenced].filter((n) => !SCRIPT_IDS.includes(n.toLowerCase())),
+		);
+	}
 	await cache.prefetchAvatarTables();
 	logger.message(
 		"Boot",
@@ -999,6 +1072,31 @@ export async function bootEngine({
 		return 0;
 	};
 
+	// PlayDefaultSound(index) (Audio.cpp): defsound.2da column 0 at row `index`; '*' = none.
+	const playDefaultSoundIdx = (index) => {
+		const ref = cache.peekTable("DEFSOUND")?.queryField(index, 0);
+		if (ref && ref !== "*") playSoundRes(ref);
+	};
+
+	// DisplayStringCoreVC (GSUtils.cpp:434–466): a verbal constant is the actor's strref when it has one,
+	// else the soundset WAV. Text goes through the string seam; the WAV through the audio seam. (TLK
+	// entries' attached sound is not exposed by the string cache — a documented gap.)
+	const displayStringCoreVC = (sender, vc, flags = 0) => {
+		if (!sender || sender.Type !== 0 /* ST_ACTOR */ || !sender.getCurrentArea?.()) return;
+		const strref = sender.getVerbalConstant?.(vc) ?? -1;
+		if (
+			strref === -1 ||
+			strref === 0xffffffff ||
+			sender.getStat?.(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE
+		) {
+			const soundRef = { ref: "" };
+			sender.getVerbalConstantSound?.(soundRef, vc, flags & 32 /* DS_RESOLVED (actor namespace) */);
+			if (soundRef.ref) playSoundRes(soundRef.ref);
+			return;
+		}
+		displayScriptString(sender, strref, flags & 2 ? DSF.HEAD : 0);
+	};
+
 	// Speech duration from the ACM/WAV header (no full decode) — GSUtils.cpp:524–557
 	// sets the speaker's wait to the audio length so voiced lines pause for the voice,
 	// not a full round. Returns milliseconds (0 when undeterminable).
@@ -1073,7 +1171,16 @@ export async function bootEngine({
 			const spell = gameData.getSpell(ref, true);
 			if (!spell?.getEffectBlock) return;
 			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, fxServices);
+			// Spell.getEffectBlock needs a real queue factory (its default is a bare array without
+			// checkImmunity → ApplySpell/ApplySpellRES crashed on every call) and the apply seam.
+			const block = spell.getEffectBlock(owner, target.Pos, header, level, 0, {
+				...fxServices,
+				makeQueue: () => new EffectQueue(fxServices),
+				applyEffectQueue: (queue, actor, self) => {
+					queue.setOwner(self);
+					queue.addAllEffects(actor, actor?.Pos);
+				},
+			});
 			// ApplyEffectQueue(&block, actor, caster, actor->Pos): immunity/bounce gauntlet
 			applyEffectQueueCore(block, target, owner, target.Pos);
 		},
@@ -1321,6 +1428,9 @@ export async function bootEngine({
 		verbalCritHit: 65,
 		verbalCritMiss: 66,
 		playSound: (ref) => playSoundRes(ref),
+		playDefaultSound: (index) => playDefaultSoundIdx(index),
+		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
+		displayStringCore: (actor, strref) => displayScriptString(actor, strref, 0),
 		autopause: () => {},
 		// EffectRef seams the combat path resolves by name (Actor.cpp static refs);
 		// the registry binds them to opcodes from effects.ids at boot.
@@ -1770,6 +1880,26 @@ export async function bootEngine({
 		// runtime.gameControl backs the Lock/UnlockScroll, MoveViewPoint centering,
 		// Formation, ZoomLock, PauseGame… actions (they no-op without it).
 		script.runtime.gameControl = gameControl;
+		// Script-runtime message seams the actions call with `?.` — previously unwired, so these
+		// actions silently showed nothing. Plain-text projection of GemRB's DisplayMessage
+		// (DisplayMessage.cpp:186–349; markup/colour are the host's concern, rule 5).
+		const rt = script.runtime;
+		rt.displayMsgCentered = (idx) => emitString(hcString(idx), null); // :343
+		rt.displayConstantString = (idx) => emitString(hcString(idx), null); // :186–192
+		rt.displayConstantStringName = (idx, actor) => emitString(hcString(idx, actor), actor); // :292–299
+		rt.hasStringReference = (idx) => hcString(idx) !== ""; // DisplayMessage::HasStringReference
+		rt.hasFeedback = () => true; // the harness wants all feedback types (same as actor services)
+		rt.displayStringCore = (target, strref, flags) => displayScriptString(target, strref, flags);
+		rt.displayConstantStringValue = (idx, value) => emitString(`${hcString(idx)}: ${value}`, null); // :269–275 formatValue
+		rt.displayConstantStringAction = (idx, attacker, target) =>
+			// :300–307 formatAction — "<attacker> <text> <target>"
+			emitString(
+				`${attacker?.getName?.() ?? ""} ${hcString(idx, attacker)} ${target?.getName?.() ?? ""}`.trim(),
+				attacker,
+			);
+		rt.playDefaultSound = playDefaultSoundIdx;
+		rt.displayStringCoreVC = displayStringCoreVC;
+		rt.setTokenAsString = (name, value) => rt.tokenDictionary.set(name, String(value)); // Interface::SetTokenAsString
 		// Interface::SetCurrentStore/GetCurrentStore/CloseCurrentStore (Interface.cpp) and the
 		// EF_OPENSTORE event flag: the engine tracks which store a script opened; the host
 		// presents it (barter window) via eng.onStoreOpen. STO data is read by the host from

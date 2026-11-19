@@ -893,15 +893,17 @@ export class Projectile {
 	/** MoveTo (Projectile.cpp:893–906). */
 	moveTo(map, des) {
 		this.area = map;
-		this.Origin = des;
-		this.Pos = des;
+		// Origin/Pos/Destination are C++ Point values (copies); callers (CastSpell paths, :1843) may
+		// hand a plain {x,y}, which has no Point methods (Pos.equals) — normalise to Point copies.
+		this.Origin = new Point(des.x, des.y);
+		this.Pos = new Point(des.x, des.y);
 		// start at the casting glow offset; iterators skip it (each iteration
 		// spawns the next, so the offset would apply several times).
 		if (this.Caster > 0 && !(this.ExtFlags & PEF.ITERATION)) {
 			const off = this.getStartOffset(this.area?.getActorByGlobalID?.(this.Caster));
 			this.Pos = new Point(this.Pos.x + off.x, this.Pos.y + off.y);
 		}
-		this.Destination = des;
+		this.Destination = new Point(des.x, des.y);
 	}
 
 	/**

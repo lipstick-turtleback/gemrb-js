@@ -449,6 +449,7 @@ async function boot(filesystem, label) {
 				scheduler: eng.scheduler,
 				name: key,
 				night: !eng.game.isDay(),
+				compression: webCompression,
 			});
 			eng.cache.setSearchmap(key, view.searchmap);
 			if (!(await eng.cache.prefetchArea(key))) throw new Error(`missing area ${key}`);
@@ -829,6 +830,7 @@ async function boot(filesystem, label) {
 		scheduler: eng.scheduler,
 		name: areaName,
 		night: !eng.game.isDay(),
+		compression: webCompression,
 	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
@@ -1179,7 +1181,7 @@ async function boot(filesystem, label) {
 		}) ?? null;
 	let hoveredObj = null;
 	let hoveredActor = null; // GemRB TooltipText: name + HP on hover
-	let showNames = false; // GemRB DisplayHeadHPNames: TAB toggles overhead names/HP
+	let showNames = true; // GemRB DisplayHeadHPNames: TAB toggles overhead names/HP (owner: on by default)
 	const highlightEl = document.getElementById("highlight");
 
 	// Door tile-art (specs/doors.md §14): the floor bakes one state; blit the door's

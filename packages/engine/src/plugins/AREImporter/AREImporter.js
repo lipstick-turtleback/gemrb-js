@@ -143,7 +143,9 @@ export function importArea(record, deps = {}) {
 	const scriptSlots = { override: 0, specifics: 2, class: 4, race: 5, general: 6, default: 7 };
 	for (const ent of entities.actors ?? []) {
 		const actor = ent.embedded
-			? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
+			? ent.embeddedCreature
+				? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
+				: null // unreadable embedded CRE: skipped (AREImporter.cpp:1107–1111)
 			: gameData?.getCreature?.(ent.creResRef);
 		if (!actor) continue;
 		actor.creResRef = ent.creResRef;

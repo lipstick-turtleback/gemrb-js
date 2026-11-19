@@ -687,6 +687,13 @@ export function parseCre({ name, bytes }) {
 		.sort((a, b) => a.offset - b.offset || a.size - b.size);
 	let cursor = CRE_FIXED_SIZE;
 	for (const s of layout) {
+		if (s.size === 0 && s.offset !== cursor) {
+			// GemRB reads a section only when its count is non-zero, so the offset of an empty one is
+			// never dereferenced (a few EE CREs, e.g. OHHGHST1, carry garbage there). Keep the raw
+			// value so serializeCre stays byte-identical.
+			(cre.emptyOffsets ??= {})[s.kind] = s.offset;
+			continue;
+		}
 		if (s.offset !== cursor) {
 			throw new BinaryFormatError(
 				`CRE section ${s.kind} expected at 0x${cursor.toString(16)}, found 0x${s.offset.toString(16)}`,
@@ -848,14 +855,15 @@ export function serializeCre(cre) {
 		offsets[kind] = cursor;
 		cursor += sectionSize(kind, cre);
 	}
+	const rawOff = (kind) => (sectionSize(kind, cre) === 0 ? cre.emptyOffsets?.[kind] : undefined);
 	for (const kind of ["known", "memorization", "memorized"]) {
-		w.u32(offsets[kind]);
+		w.u32(rawOff(kind) ?? offsets[kind]);
 		w.u32(sectionCount(kind, cre));
 	}
 	w.u32(offsets.itemSlots);
-	w.u32(offsets.items);
+	w.u32(rawOff("items") ?? offsets.items);
 	w.u32(cre.items.length);
-	w.u32(offsets.effects);
+	w.u32(rawOff("effects") ?? offsets.effects);
 	w.u32(cre.effects.length);
 	writeFixed(w, cre.dialogResRef, 8);
 	if (w.size !== CRE_FIXED_SIZE) {

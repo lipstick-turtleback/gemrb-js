@@ -382,10 +382,11 @@ test("rejects non-V1.0 signatures and broken layouts", () => {
 		UnsupportedFormatError,
 	);
 	const src = syntheticCre();
-	// corrupt known-spells offset → a gap between header and first section
+	// corrupt the item-slots offset (never empty) → a gap in the section chain. (An EMPTY section's
+	// offset is deliberately ignored: GemRB never dereferences it — see cre-empty-section.test.js.)
 	const bad = bytesOf(src);
-	bad[0x2a0] = 0x00;
-	bad[0x2a1] = 0x03;
+	bad[0x2b8] = 0x00;
+	bad[0x2b9] = 0x03;
 	assert.throws(() => parseCre({ name: "gap.cre", bytes: bad }), BinaryFormatError);
 	// corrupt the last section offset → sections no longer reach EOF
 	const bad2 = bytesOf(src);

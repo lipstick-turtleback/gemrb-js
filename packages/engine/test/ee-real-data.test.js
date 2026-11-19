@@ -62,3 +62,285 @@ test("EE ITM/SPL/STO corpora parse without error", { skip }, async () => {
 		for (const { name, bytes } of list) fn({ name, bytes });
 	}
 });
+
+test("EE AR0604 loads (PVRZ tileset, EE script tables) with zero warnings/errors", {
+	skip,
+}, async () => {
+	const { bootEngine, composeAreaView } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const seen = [];
+	const rec = (lvl) => (owner, fmt) => seen.push(`${lvl} [${owner}] ${fmt}`);
+	const logger = {
+		warning: rec("WARN"),
+		error: rec("ERROR"),
+		fatal: rec("FATAL"),
+		once: (_k, _lvl, owner, fmt) => seen.push(`[${owner}] ${fmt}`),
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+		getMilliseconds: () => 0,
+	});
+	for (const name of ["AR0604", "AR2400", "AR5203"]) {
+		const view = await composeAreaView({
+			scheduler: eng.scheduler,
+			name,
+			logger,
+			compression: nodeCompression,
+		});
+		eng.cache.setSearchmap(name, view.searchmap);
+		await eng.cache.prefetchArea(name);
+		eng.game.getMap(name, true).initActors?.();
+	}
+	assert.deepEqual(seen, []);
+});
+
+test("EE ARE entity sections survive serializeAre → parseAreEntities (semantic round-trip)", {
+	skip,
+}, async () => {
+	const { parseChitinKey } = await import("../src/index.js");
+	const { parseAre, parseAreEntities, serializeAre } = await import(
+		"../src/plugins/AREImporter/AREFormat.js"
+	);
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const fs = new NodeFilesystem(GAME);
+	const bif = await openBifArchive(await fs.open("data/25Areas.bif"));
+	const J = (x) => JSON.stringify(x, (_k, v) => (v instanceof Uint8Array ? Array.from(v) : v));
+	const keys = [
+		"wedResRef",
+		"areaFlags",
+		"areaType",
+		"rainProbability",
+		"snowProbability",
+		"fogProbability",
+		"lightningProbability",
+		"scriptName",
+		"dream1",
+		"dream2",
+	];
+	let checked = 0;
+	for (const e of bif.fileEntries) {
+		const bytes = bif.reader.data.subarray(e.dataOffset, e.dataOffset + e.fileSize);
+		if (new TextDecoder().decode(bytes.subarray(0, 8)) !== "AREAV1.0") continue;
+		const are = parseAre({ name: String(e.locator), bytes });
+		const ent = parseAreEntities(bytes, are);
+		if (ent.actors.some((a) => !a.embeddedCre && !a.creResRef)) continue;
+		let out;
+		try {
+			out = serializeAre({ ...Object.fromEntries(keys.map((k) => [k, are[k]])), entities: ent });
+		} catch {
+			continue; // area whose actors reference external CREs (serializer needs embedded bytes)
+		}
+		const ent2 = parseAreEntities(out, parseAre({ name: "rt", bytes: out }));
+		for (const k of Object.keys(ent)) assert.equal(J(ent2[k]), J(ent[k]), `${e.locator} ${k}`);
+		checked++;
+	}
+	assert.ok(checked > 50, `checked ${checked} areas`);
+});
+
+test("EE OH8100 loads although one embedded CRE is unreadable (actor skipped, area survives)", {
+	skip,
+}, async () => {
+	const { bootEngine, composeAreaView } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const errors = [];
+	const logger = {
+		warning() {},
+		error: (owner, fmt, ...a) => errors.push(`${owner} ${fmt} ${a[0]}`),
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger,
+		getMilliseconds: () => 0,
+	});
+	const view = await composeAreaView({
+		scheduler: eng.scheduler,
+		name: "OH8100",
+		logger,
+		compression: nodeCompression,
+	});
+	eng.cache.setSearchmap("OH8100", view.searchmap);
+	assert.ok(await eng.cache.prefetchArea("OH8100"));
+	assert.ok(eng.game.getMap("OH8100", true), "area loads");
+	assert.ok(errors.some((e) => e.includes("Couldn't read actor") && e.includes("OHBLNGG1")));
+});
+
+test("EE boot prefetches every IDS table named by action/trigger signatures (GTIMES, DIR…)", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const quiet = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	for (const name of ["GTIMES", "DIR"]) assert.ok(eng.cache.peekIds(name), `${name}.IDS loaded`);
+});
+
+test("script runtime message seams are wired by boot (DisplayMsgCentered, DisplayStringCore, tokens…)", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const quiet = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	const rt = eng.scriptRuntime ?? eng.game.services.scriptRuntime;
+	for (const name of [
+		"displayMsgCentered",
+		"displayStringCore",
+		"displayConstantStringValue",
+		"displayConstantStringAction",
+		"setTokenAsString",
+		"displayConstantString",
+		"displayConstantStringName",
+		"hasStringReference",
+		"hasFeedback",
+		"playDefaultSound",
+		"displayStringCoreVC",
+	])
+		assert.equal(typeof rt[name], "function", name);
+	const lines = [];
+	eng.onDisplayString = (text) => lines.push(text);
+	rt.setTokenAsString("KILLCOUNT", 7);
+	assert.equal(rt.tokenDictionary.get("KILLCOUNT"), "7");
+});
+
+test("playDefaultSound resolves DS_* indices through defsound.2da and plays the WAV", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const played = [];
+	const audio = {
+		playSound: (bytes) => played.push(bytes.length),
+		playMusic() {},
+		stopMusic() {},
+		stopSound() {},
+		setMasterVolume() {},
+		setMuted() {},
+	};
+	const quiet = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		audio,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	const rt = eng.game.services.scriptRuntime;
+	rt.playDefaultSound(31); // '*' in defsound.2da → silent
+	rt.playDefaultSound(0); // row 0 → a real WAV
+	await new Promise((r) => setTimeout(r, 300));
+	assert.equal(played.length, 1);
+	assert.ok(played[0] > 0);
+});
+
+test("DisplayStringCoreVC: strref → console text; no strref → soundset WAV (GSUtils.cpp:434–466)", {
+	skip,
+}, async () => {
+	const { bootEngine } = await import("../src/index.js");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const played = [];
+	const audio = {
+		playSound: (b) => played.push(b.length),
+		playMusic() {},
+		stopMusic() {},
+		stopSound() {},
+		setMasterVolume() {},
+		setMuted() {},
+	};
+	const quiet = {
+		warning() {},
+		error() {},
+		fatal() {},
+		once() {},
+		debug() {},
+		message() {},
+		combat() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		audio,
+		config: { gamePath: GAME },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	const rt = eng.game.services.scriptRuntime;
+	const lines = [];
+	eng.onDisplayString = (t) => lines.push(t);
+	const speaker = (strref) => ({
+		Type: 0,
+		getCurrentArea: () => ({}),
+		getVerbalConstant: () => strref,
+		getVerbalConstantSound: (o) => {
+			o.ref = "AMB_D03A";
+		},
+		getStat: () => 0,
+	});
+	await eng.cache.prefetchString?.(10134);
+	rt.displayStringCoreVC(speaker(10134), 5, 4);
+	rt.displayStringCoreVC(speaker(-1), 5, 4);
+	await new Promise((r) => setTimeout(r, 300));
+	assert.equal(played.length, 1, "soundset fallback plays the WAV");
+	assert.ok(lines.length >= 1, "strref path emits the text");
+});

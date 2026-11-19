@@ -15,6 +15,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { applyPalette, Palette } from "../../core/Palette.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { decodePvrz } from "../PVRZImporter/PVRZImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -60,11 +61,52 @@ export class Tis {
 	 * @param {number} headerShift Offset of the first tile section.
 	 * @param {Uint8Array} data
 	 */
-	constructor(name, tileCount, headerShift, data) {
+	constructor(name, tileCount, headerShift, data, pvr = null) {
 		this.name = name;
 		this.tileCount = tileCount;
 		this.headerShift = headerShift;
 		this.data = data;
+		/** EE PVRZ-backed tileset (TilesSectionLen == 0xC): 12-byte {page,x,y} refs. */
+		this.pvr = pvr ? { tileSize: pvr.tileSize || TILE_SIZE } : null;
+		/** @type {Map<number, {format:number,width:number,height:number,data:Uint8Array}|null>} parsed pages, set by the host loader */
+		this.pvrPages = new Map();
+	}
+
+	/** Read the {page,x,y} reference of a PVR tile (TISImporter::GetTilePVR:96–99). */
+	pvrRef(index) {
+		const pos = this.headerShift + index * 12;
+		if (index < 0 || pos + 12 > this.data.length) {
+			throw new BinaryFormatError(
+				`Tile ${index} (needs offset ${pos + 12}) exceeds file size ${this.data.length}`,
+				{
+					file: this.name,
+					offset: pos,
+				},
+			);
+		}
+		const dv = new DataView(this.data.buffer, this.data.byteOffset, this.data.byteLength);
+		return {
+			page: dv.getUint32(pos, true),
+			x: dv.getInt32(pos + 4, true),
+			y: dv.getInt32(pos + 8, true),
+		};
+	}
+
+	/**
+	 * PVRZ resource name for a page (TISImporter::Blit:111–118): first char of the TIS name,
+	 * four chars after the area prefix (optional 'N' kept), then the zero-padded page.
+	 * @param {number} page
+	 */
+	pvrzName(page) {
+		const base = this.name.toUpperCase().replace(/\.TIS$/, "");
+		return `${base[0]}${base.slice(2, 6)}${String(page).padStart(2, "0")}`;
+	}
+
+	/** Distinct pages this tileset references (host preloads them as PVRZ resources). */
+	pvrPageList() {
+		const pages = new Set();
+		for (let i = 0; i < this.tileCount; i++) pages.add(this.pvrRef(i).page);
+		return [...pages];
 	}
 
 	/**
@@ -117,17 +159,37 @@ export class Tis {
 	 * @returns {{size: number, rgba: Uint8Array}}
 	 */
 	decodeTile(index) {
+		if (this.pvr) return this.#decodeTilePvr(index);
 		const { indices, palette, colorKey } = this.decodeTileIndices(index);
 		return { size: TILE_SIZE, rgba: applyPalette(indices, palette, colorKey) };
+	}
+
+	/** TISImporter::GetTilePVR + Blit (:88–135): copy the tile's region out of its PVRZ page; missing page ⇒ transparent. */
+	#decodeTilePvr(index) {
+		const size = this.pvr.tileSize;
+		const rgba = new Uint8Array(size * size * 4);
+		const { page, x, y } = this.pvrRef(index);
+		const pvrz = this.pvrPages.get(page);
+		if (!pvrz) return { size, rgba };
+		const { pixels } = decodePvrz(pvrz, { x, y, w: size, h: size });
+		for (let i = 0; i < pixels.length; i++) {
+			const argb = pixels[i];
+			rgba[i * 4] = (argb >>> 16) & 0xff;
+			rgba[i * 4 + 1] = (argb >>> 8) & 0xff;
+			rgba[i * 4 + 2] = argb & 0xff;
+			rgba[i * 4 + 3] = argb >>> 24;
+		}
+		return { size, rgba };
 	}
 }
 
 /**
- * Parse a classic paletted TIS.
+ * Parse a TIS (classic paletted, or EE PVRZ-backed).
  * @param {{ name: string, bytes: Uint8Array }} resource
+ * @param {{ pvr?: boolean }} [options] force/forbid PVRZ interpretation of headerless data
  * @returns {Tis}
  */
-export function parseTis(resource) {
+export function parseTis(resource, options = {}) {
 	const { name, bytes } = resource;
 	const reader = new MemoryStream(name, bytes);
 	if (!__checkSig(reader, 0, TIS_V1)) {
@@ -137,6 +199,12 @@ export function parseTis(resource) {
 		// fine because GetTilePaletted ignores the header fields and seeks by
 		// the fixed 1024+4096 stride; mirror that here. A buffer smaller than
 		// one tile can't be a tile array either way.
+		// EE hack (TISImporter::Open:44–48): headerless data in an EE game is PVRZ refs. We have no
+		// GF flag here, so infer: 12-byte records that cannot be a whole number of palette tiles.
+		const looksPvr = bytes.length % 12 === 0 && bytes.length % TILE_PALLETED_SECTION !== 0;
+		if (options.pvr ?? (bytes.length >= 12 && looksPvr)) {
+			return new Tis(name, bytes.length / 12, 0, bytes, { tileSize: TILE_SIZE });
+		}
 		if (bytes.length < TILE_PALLETED_SECTION) {
 			throw new BinaryFormatError(
 				`Not a TIS file (signature ${JSON.stringify(__readText(reader, 8))})`,
@@ -149,9 +217,9 @@ export function parseTis(resource) {
 	const tileCount = reader.readDword();
 	const tilesSectionLen = reader.readDword();
 	const headerShift = reader.readDword();
-	reader.readDword(); // TileSize (EE PVR variant only)
+	const tileSize = reader.readDword(); // TileSize (EE PVR variant only)
 	if (tilesSectionLen === 0xc) {
-		throw new UnsupportedFormatError("TIS with PVRZ page references is not decoded yet");
+		return new Tis(name, tileCount, headerShift, bytes, { tileSize });
 	}
 	if (tilesSectionLen !== TILE_PALLETED_SECTION) {
 		throw new BinaryFormatError(`Unexpected TIS tile section length ${tilesSectionLen}`, {

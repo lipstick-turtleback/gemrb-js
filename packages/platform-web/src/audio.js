@@ -15,6 +15,8 @@ import { decodeAcm } from "@grb/engine";
  * @param {{ AudioContext?: typeof AudioContext }} [deps] injectable for tests
  * @returns {import("@grb/engine").AudioService}
  */
+export const DEFAULT_MASTER_VOLUME = 0.25; // owner: sounds default to 25% volume
+
 export function createAudioService(deps = {}) {
 	const Ctx = deps.AudioContext ?? globalThis.AudioContext ?? globalThis.webkitAudioContext;
 	const ctx = Ctx ? new Ctx() : null;
@@ -24,9 +26,11 @@ export function createAudioService(deps = {}) {
 	let handleSeq = 1;
 	const live = new Map(); // handle → source node
 	let muted = false;
+	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
+	if (master) master.gain.value = volume;
 
 	function applyVolume() {
-		if (master) master.gain.value = muted ? 0 : 1;
+		if (master) master.gain.value = muted ? 0 : volume;
 	}
 
 	async function decodeBuffer(bytes) {
@@ -105,6 +109,7 @@ export function createAudioService(deps = {}) {
 			}
 		},
 		setMasterVolume(v) {
+			volume = v;
 			if (master && !muted) master.gain.value = v;
 		},
 		setMuted(m) {

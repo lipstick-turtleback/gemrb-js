@@ -303,6 +303,16 @@ test("CreateUnsummonEffect timing gate + resource (EffectQueue.cpp:390–405)", 
 	assert.equal(q.createUnsummonEffect(base2).Resource, "CUSTOM");
 	// non-limited timing → null
 	assert.equal(q.createUnsummonEffect(fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT })), null);
+	// ABSOLUTE timing "unprepares" the duration: svc.defaultTicksPerSec is a NUMBER (was called as a function)
+	const q2 = new EffectQueue({
+		resolveEffect: () => 77,
+		getGameTime: () => 100,
+		defaultTicksPerSec: 15,
+	});
+	const abs = q2.createUnsummonEffect(
+		fx({ TimingMode: FX_DURATION.ABSOLUTE, Duration: 100 + 15 * 6 }),
+	);
+	assert.equal(abs.Duration, 6);
 });
 
 // ── DispelEffects / RollDispelChance / AffectAllInRange (round 492) ─────────

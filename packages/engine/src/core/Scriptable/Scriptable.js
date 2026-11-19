@@ -1658,6 +1658,14 @@ export class Scriptable {
 			this.objects.LastSpellTarget = target.getGlobalID();
 		}
 		if (this.checkWildSurge()) return -1;
+		// Deviation: upstream's "this was checked before we got here" holds because GetSpell loads lazily.
+		// Our resource cache is prefetch-driven, so a spell nobody prefetched (a wild-surge swap, an
+		// effect-chained cast) can be absent here; abort the cast instead of dereferencing null.
+		if (!this.svc().getSpell(this.SpellResRef, true)) {
+			log(LogLevel.ERROR, "Scriptable", `Spell ${this.SpellResRef} not found, aborting cast!`);
+			this.SpellResRef = "";
+			return -1;
+		}
 		const duration = this.spellCast(instant, target, level);
 		if (!instant && duration) {
 			this.spellcraftCheck(actor, this.SpellResRef);

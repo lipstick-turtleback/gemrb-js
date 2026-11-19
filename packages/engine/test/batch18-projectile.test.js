@@ -462,3 +462,13 @@ test("GetNextExplosionState wall burning-down on duration expiry (Projectile.cpp
 	assert.equal(p.getNextExplosionState({ getGameTime: () => 100 }), ProjectileState.BURNING_DOWN);
 	assert.equal(p.extensionDelay, 5);
 });
+
+test("MoveTo copies a plain {x,y} into Point values (Pos.equals must exist; Projectile.cpp:893–906)", () => {
+	const p = new Projectile();
+	const des = { x: 40, y: 50 };
+	p.moveTo(null, des);
+	for (const f of [p.Origin, p.Pos, p.Destination]) assert.ok(f instanceof Point);
+	assert.ok(p.Pos.equals(p.Destination));
+	des.x = 99; // value-copy semantics: later mutation of the source must not leak
+	assert.equal(p.Pos.x, 40);
+});

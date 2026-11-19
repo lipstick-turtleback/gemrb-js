@@ -4007,7 +4007,9 @@ function fxSelectSpell(_o, target, fx, ctx) {
 	if (fx.Parameter2) {
 		ctx.setDictionary?.({ ActionLevel: 5 }); // UAW_ALLMAGE
 	} else {
-		const data = ctx.gameData?.readResRefTable?.(fx.Resource) ?? [];
+		// GameData::ReadResRefTable fills an out-array (it returns a bool, not the list)
+		const data = [];
+		ctx.gameData?.readResRefTable?.(fx.Resource, data);
 		book.setCustomSpellInfo(data, fx.SourceRef, 0);
 		ctx.setDictionary?.({ ActionLevel: 11 }); // UAW_2DASPELLS
 	}

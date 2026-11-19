@@ -39,7 +39,7 @@ test("AddMapNote: anchors the note and replaces an editable note at the point (M
 	const a = { readonly: false, text: "A" };
 	m.addMapNote(p, a);
 	assert.equal(m.mapnotes.length, 1);
-	assert.equal(m.mapnotes[0].Pos, p, "Pos anchored");
+	assert.ok(m.mapnotes[0].Pos.equals(p), "Pos anchored (a Point value copy, like C++)");
 	const b = { readonly: false, text: "B" };
 	m.addMapNote(p, b);
 	assert.equal(m.mapnotes.length, 1, "replaced, not appended");
@@ -69,4 +69,20 @@ test("AddMapNote does not displace a readonly note at the point (Map.cpp:278,286
 	assert.equal(m.mapnotes.length, 2, "readonly survives, new note appended");
 	assert.equal(m.mapnotes[0].text, "RO");
 	assert.equal(m.mapnotes[1].text, "NEW");
+});
+
+test("AddMapNote(point, color, strref|text) overloads build the note (Map.cpp:2770–2778; fx_set_map_note)", () => {
+	const m = mkMap();
+	const p = new Point(10, 20);
+	m.addMapNote(p, 3, 4242); // (point, color, strref) — what fx_set_map_note passes
+	assert.equal(m.mapnotes.length, 1);
+	assert.equal(m.mapnotes[0].strref, 4242);
+	assert.equal(m.mapnotes[0].color, 3);
+	assert.equal(m.mapnotes[0].readonly, false);
+	assert.ok(m.mapnotes[0].Pos.equals(p));
+	p.x = 99; // Point value copy: later mutation of the caller's point must not move the note
+	assert.equal(m.mapnotes[0].Pos.x, 10);
+	m.addMapNote(new Point(10, 20), 1, "hello");
+	assert.equal(m.mapnotes.length, 1, "replaces the editable note at the same point");
+	assert.equal(m.mapnotes[0].text, "hello");
 });

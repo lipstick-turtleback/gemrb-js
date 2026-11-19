@@ -1180,3 +1180,184 @@ PlaySoundThroughVoice` are EE-only symbols absent from GemRB's own tables (GemRB
 **serializer** also fails byte-round-trip on EE areas (−96 B: section ordering + EE map-note stride) — a
 preservation gap separate from loading (parseAre/parseAreEntities load EE fine). Tracked in the pending queue.
 Totals: unit 2530/2409/0 (GRB_TEST_DATA=1 2530/0; GRB_TEST_EE=1 census 2/2).
+
+## 2026-11-18 — EE AR0604 zero-warning load: PVRZ tilesets, decrypt scope, EE script actions; full-corpus census
+
+**Full-corpus census** (`scripts/ee-census.mjs`, local BG2:EE): every chitin.key resource run through its parser —
+ARE 423, BAM 17188, CHU 35, CRE 4732, DLG 2884, EFF 559, GAM 1, IDS 72, ITM 2867, MOS 617, PRO 243, SPL 1648,
+STO 172, WED 400, WMP 2 parse clean. Remaining: 3 EE CREs (`OHHGHST*`) fail the strict section-contiguity check
+(memorized-spells offset is garbage but count is 0 — GemRB ignores the offset; tracked), 141 "2DA"-typed EE
+creature-anim text files are not 2DA format (GemRB never opens them as 2DA).
+
+**Real bugs fixed** (found by AR0604 / census):
+
+- **PVRZ-backed TIS** (EE): tile entries are headerless 12-byte `{page,x,y}` refs (or a `TIS V1` header with section
+  length 0xC). `Tis` now has a PVR mode mirroring TISImporter.cpp:40–48,88–135 (GetTilePVR/Blit; page resource
+  `<TIS[0]><TIS[2..6]><page:02d>`; missing page ⇒ transparent). `composeAreaView` preloads referenced PVRZ pages
+  (zlib via injected `compression`, new optional param; apps/game passes `webCompression`). Headerless PVR vs
+  paletted is inferred (len%12==0 && len%5120!=0) because we have no HAS_EE_EFFECTS flag at this layer.
+- **Scheduler over-decrypted**: GemRB calls `DataStream::CheckEncrypted` only in IDSImporter::Open:15 and
+  2DAImporter::Open:21. The scheduler decrypted every type, corrupting binary data starting `FF FF` (EE tile refs,
+  2 bytes lost). Now IDS/2DA only.
+- **EE script tables**: `movetosavedlocationn` aliased to the same handler (GameScript.cpp:819–821). EE-only actions
+  `FollowPath/ContinueGame/DisableAI/WaitForVoiceChannel/PlaySoundThroughVoice` (GemRB TODO stubs, Actions.cpp:7884, 7947) bound as documented no-ops (PlaySoundThroughVoice plays speech). Deviation: at id 230 EE lists RestParty then
+  RestPartyEx; we let RestPartyEx win (GemRB's first-wins runs RestParty with Ex's parameter layout).
+  Result: AR0604 on EE loads with 0 warnings/errors (pinned by `ee-real-data.test.js`, GRB_TEST_EE=1); floor 72% opaque.
+  Totals: unit 2534/2412/0 (GRB_TEST_DATA=1 2534/2531/0; GRB_TEST_EE=1 3/3).
+
+## 2026-11-18 — CRE empty-section offsets; host defaults (25% volume, Tab = character info)
+
+- **CRE**: an EMPTY section's offset is never dereferenced by GemRB (sections are read only when count ≠ 0). `parseCre`
+  now skips the contiguity check for zero-size sections and keeps the raw value (`cre.emptyOffsets`) so
+  `serializeCre` stays byte-identical. Clears the 3 EE `OHHGHST*` census failures (EE CRE 4735/4735 round-trip).
+  `cre-decode` gap test now corrupts the item-slots offset (never empty).
+- **Host (apps/game)**: web audio master gain defaults to 25% (`DEFAULT_MASTER_VOLUME`, `setMasterVolume` still
+  overrides; mute restores the chosen level). Tab keeps GemRB's overhead names/HP toggle (GameControl.cpp:651–684);
+  names/HP are now ON by default (`showNames = true`).
+  Totals: unit 2536/2414/0.
+
+## 2026-11-18 — EE all-area sweep (385 AR areas): effect-VVC prefetch, optional backstab.2da
+
+`scripts/probe-ee-area.mjs all` loads every EE `ARxxxx` area (view + map + initActors) and lists warnings/errors:
+92 → 86 remaining, all genuine data gaps (86 `missing BCS script` — scripts referenced by actors but absent from the
+EE key; GemRB logs the same).
+
+- **Effect VVC prefetch** (real bug): opcode 215 (fx_play_visual_effect) resolves its VVC/BAM synchronously, but the
+  browser-style prefetch only discovered VVCs from script actions. `prefetchParsed` now scans CRE saved effects
+  (`decodeCreEffect`), ITM equipping/ability effects and SPL casting/ability effects for opcode 215 and prefetches
+  the VVC (+ its BAM). Cleared SPMINDAT/AMYAG_B/AMYAG_F/SPFIRESR/SPFIREST "visual effect not loaded".
+- `backstab.2da` is optional (Actor.cpp:10504–10509 falls back to (level+7)/4): lookup is now silent — EE ships none.
+  Totals: unit 2536/2414/0 (GRB_TEST_DATA=1 2533/0; GRB_TEST_EE=1 3/3).
+
+## 2026-11-18 — ARE serializer on EE: the "−96 B" gap was section order + cp1252 resrefs (no data loss)
+
+Re-measured the ARE round-trip on all 422 EE areas: `serializeAre(parseAreEntities(...))` re-parsed gives identical entity
+sections for every area **once header fields are passed** (the writer takes areaFlags/areaType/probabilities/
+scriptName/dreams explicitly), except `restHeader` in 397 areas. Root cause (real bug): `writeFixed` wrote
+`charCodeAt(0)` but readers decode windows-1252 (DataStream::ReadRTrimString), so uninitialized non-ASCII bytes in EE
+rest-header creature slots (e.g. 0x96 → U+2013 → 0x13) were mangled. `writeFixed` now re-encodes cp1252.
+The remaining byte-level difference is only the section _order_ (EE places ambients before the vertex pool; our writer
+the reverse) — GemRB reads by offset, so this is cosmetic; OH8100 has an actor without embedded CRE bytes (writer
+contract). Pinned by `ee-real-data.test.js` (semantic round-trip) + a `streams.test.js` cp1252 case.
+Totals: unit 2538/2415/0 (GRB_TEST_DATA=1 2538/2534/0).
+
+## 2026-11-18 — EE non-ARxxxx areas (38): unreadable embedded CRE must not fail the area
+
+`probe-ee-area.mjs all` now also covers OHxxxx areas. Only real bug: OH8100 has an actor ("Lounge Guard 1") with a
+non-zero embedded-CRE offset but size 0. GemRB (AREImporter::GetActor:1102–1111) logs "Couldn't read actor" and skips
+that actor; we threw and the whole area failed to load. `prefetchArea` now catches the CRE parse error per actor
+(logs the same ERROR, `embeddedCreature = null`) and `importArea` skips it. Remaining 12 warnings are
+genuinely-absent BCS scripts. Pinned by `ee-real-data.test.js`.
+Totals: unit 2538/2415/0 (GRB_TEST_DATA=1 2534/0; GRB_TEST_EE=1 5/5).
+
+## 2026-11-18 — BG2 demo census + GAM round-trip check (no new bugs)
+
+`scripts/ee-census.mjs "_blobs_/bg2-demo/game"` (archives absent from the demo are counted as `missing`, not errors):
+ARE 356, BAM 9502, CHU, CRE 3155 (byte round-trip), DLG 2721, EFF, ITM 1941, SPL 965, STO, TIS/MOS/WED, WMP, 2DA/IDS parse
+clean. One failure: demo `MISCBF.ITM` is a 114-byte zeroed stub (data artifact; GemRB rejects it too). The start-game
+`BALDUR.GAM` (EE + demo) re-parses to an identical model after `serializeGam`; the 2000-byte size delta is two
+count-100 tables the reader never consumes for the template game, so nothing GemRB reads is lost.
+
+## 2026-11-18 — Soak test over all EE areas; IDS tables named by script signatures
+
+`scripts/soak-area.mjs [areas|all] [ticks] [root]` loads each area, drops a level-7 party in, runs N `updateGameLoop`
+ticks and reports every thrown exception / logged ERROR. All 423 EE areas × 150 ticks: **0 exceptions**; 3 issues, one
+real: AR0015 scripts use `Wait(I:Time*GTimes)` / `Face(I:Dir*Dir)` but only a fixed IDS list was prefetched, so the
+synchronous script compiler logged "Missing IDS file gtimes/dir" (GemRB opens IDS lazily). Boot now also prefetches every
+IDS named after a `*` in ACTION/TRIGGER/OBJECT signatures. (Other two: OH8100's unreadable embedded CRE — logged as in
+GemRB; demo soak noise = areas absent from the partial demo install.) Pinned by `ee-real-data.test.js`.
+Totals: unit 2539/2415/0 (GRB_TEST_DATA=1 2534/0; GRB_TEST_EE=1 6/6).
+
+## 2026-11-19 — Combat soak (FIGHT=1): Projectile.moveTo value-copy
+
+`FIGHT=1 node scripts/soak-area.mjs all 500` pits the party against nearby creatures (hostile EA) for 500 ticks per EE
+area. Found one crash: `Projectile.moveTo` stored the caller's object by reference, and secondary-projectile spawning
+(Projectile.js ~1843) passes a plain `{x,y}`, so the next `doStep` threw `this.Pos.equals is not a function`. GemRB
+copies Points by value (Projectile.cpp:893–906); `moveTo` now stores `Point` copies of Origin/Pos/Destination. After the
+fix: 423 areas × 500 ticks of combat, 0 exceptions. Pinned in `batch18-projectile.test.js`.
+Totals: unit 2541/2416/0.
+
+Follow-up (same day): the soak's HP check used wrong stat indexes; fixed to `IE.IE_HITPOINTS/IE_MAXHITPOINTS/IE_EA`
+(the earlier hostile flag was also a wrong index). With real combat (5–11 creatures per area below max HP) all 423 EE
+areas × 600 ticks still show 0 exceptions; the demo's only errors are cutscene ActionOverrides targeting Imoen, who is
+not in the synthetic party.
+
+GAM size delta traced (GAMImporter.cpp:101–103): header 0x28/0x2c is the "party inventory offset/count" pair that GemRB
+documents as "not really used by any engine, and never saved". The start-game template carries 100 × 20 B = 2000 B
+there; `parseGam` ignores it (as GemRB does) and `serializeGam` writes 0/0, so the whole −2000 B delta is that unused
+stub — every field GemRB reads (party, NPCs, globals, journal, familiars, saved/plane locations) round-trips.
+
+Review pass (verify-status tiers): SpellCore, SpellPointCore, GetItemDistance, ClickCore re-read line-by-line against
+GSUtils.cpp:2236–2517/2050–2070/263–292 — all branches match (deviations: log-only lines, NoSeeNoCast colour arg, tolerated
+null spell). Promoted from "unverified, mechanically translated" to "reviewed against upstream" (unchecked 504 → 500).
+
+## 2026-11-19 — Unwired script-runtime seams; ToggleDoor strref sentinel
+
+Systematic scan: every `runtime.X?.(…)` optional seam that nothing defines. 21 were never wired, so those actions silently
+did nothing. Wired in boot (plain-text projection of DisplayMessage.cpp:186–349): `displayMsgCentered`,
+`displayStringCore`, `displayConstantStringValue`, `displayConstantStringAction`, `setTokenAsString` (quest-XP / item-gain /
+kill-count / locked-door / DisplayStringHead… feedback and tokens). Still unwired on purpose (audio/movie/UI hosts):
+`playDefaultSound`, `displayStringCoreVC` (verbal constants need the soundset + audio), `playMovie`, `switchPlayList`,
+`openTravelWindow`, `floatMessageAtPoint`, `updateWorldMap`, `setNextScript`, `canMoveItem`, `beastsINI`, `setDebugMode`,
+`getScreenshotPreview`, `getMusicPlaylist`, `disableMusicPlaylist`, `setCursorFeedback`, `writeCharacter`,
+`displayConstantStringValue`'s colour. Also fixed ToggleDoor's locked-text check comparing against `-1` while the strref
+sentinel is `ieStrRef.INVALID` (0xffffffff) — an invalid strref was shown instead of the generic "door locked" message.
+Totals: unit 2541/2416/0 (GRB_TEST_EE=1 7/7).
+
+`playDefaultSound` wired (Audio::PlayDefaultSound, defsound.2da loaded as `GameData::defaultSounds`, Interface.cpp:543):
+script runtime + actor services map a `DS_*` index to column 0 of that row (`*` = silent; EE leaves GOTXP blank) and play
+the WAV through the injected audio service — door open/close failure, item-gone, XP-gain cues now sound. Pinned by
+`ee-real-data.test.js`. Totals: unit 2543/2416/0 (GRB_TEST_DATA=1 2535/0; GRB_TEST_EE=1 8/8).
+
+`DisplayStringCoreVC` wired (GSUtils.cpp:434–466) for both the script runtime (VerbalConstant/VerbalConstantHead actions,
+spell-disrupted, picked-pocket) and actor services (`Actor.verbalConstant`: selection/command/battle-cry lines, which never
+sounded before): an actor's own strref → console text; otherwise (or for exportable creatures) the soundset WAV through the
+audio seam. Documented gap: a TLK entry's attached sound is not exposed by the string cache, so strref-backed lines are
+text-only. Actor `displayStringCore` (non-PC verbal constants) also wired (text). Pinned in `ee-real-data.test.js`.
+Totals: unit 2543/2416/0 (GRB_TEST_DATA=1 2535/0; GRB_TEST_EE=1 9/9).
+
+## 2026-11-19 — Review queue + 4 more unwired script-runtime seams
+
+`scripts/review-queue.mjs` ranks the still-"unverified" action handlers by how often real EE scripts use them (CreateCreature,
+Spell*, ForceSpell*, ApplySpell, CreateVisualEffect*, AttackReevaluate, JumpToPoint, Enemy, UseItem, DestroySelf, Shout …).
+Reviewed line-by-line against Actions.cpp/GSUtils.cpp and promoted to "reviewed against upstream" (unchecked 488 → 471):
+JumpToPoint(+Instant), Enemy, DestroySelf, Shout/GlobalShout, AttackReevaluate/AttackOneRound, Spell/SpellPoint/*NoDec,
+the ForceSpell/ReallyForceSpell family, ApplySpell, CreateVisualEffect(+Object), ClearAllActions, ChangeAIScript,
+TriggerActivation, OpenDoor, EscapeArea, Fade{To,From}Color, MoveViewPoint, CutSceneID, EquipMostDamagingMelee/Ranged, Kill,
+CloseDoor, Unlock, DestroyItem, AddXPObject — all bodies match (notes: CreateVisualEffect's VEF branch is deferred; only 2 VEFs
+ship in EE). Second seam sweep found 4 more never-wired script-runtime hooks that ~15 call sites silently skipped:
+`displayConstantString`, `displayConstantStringName` (spell disrupted / can't see target / paladin & ranger fall …),
+`hasStringReference` (AddXPObject always took the plain-XP branch), `hasFeedback` — now wired in boot.
+Totals: unit 2544/2416/0.
+
+Review pass 2 (unchecked 471 → 454): ClearActions, MakeUnselectable, RemoveSpell, CreateItem, TakePartyItem,
+TakeItemReplace, StartCutScene, SetPlayerSound, SelectWeaponAbility (MAX_QUICK*SLOT 8/5, EF_ACTION 8 verified),
+MoveViewObject, ScreenShake, LeaveParty, UseItem (UI_NOAURA 16, TARGET_DEAD 3 verified), MoveToObject{,NoInterrupt,UntilSee,Follow}.
+**Real bug**: `MakeUnselectable` dropped Actions.cpp:3808–3818 (the actor branch: quiet `SelectActor(actor,false)` when the
+duration is non-zero, then `SetCircleSize()`), so scripted unselectable actors stayed selected with a stale circle. Fixed;
+pinned by `make-unselectable.test.js`. `scripts/review-queue.mjs` prints the next handlers to review by real-script usage.
+Totals: unit 2546/2418/0 (GRB_TEST_DATA=1 2546/2537/0).
+
+Review pass 3 (unchecked 454 → 441): AddStoreItem, TransformItem, ApplyDamage, MoveToOffset, PlayDead, Lock, Polymorph,
+DayNight, SoundActivate, DisplayStringHeadOwner, Hide, Activate, Deactivate. **Real bug**: Activate/Deactivate skipped the
+`!tar → AmbientActivateCore` fallback (Actions.cpp:2764–2796, "deferred" in the port although the core was already ported), so
+scripts toggling named area animations (fires, glows, PST/BG2 ambient props) did nothing. Wired; pinned by
+`activate-animation.test.js`. Totals: unit 2547/2419/0.
+
+## 2026-11-19 — Spell/effect soak (`scripts/soak-spells.mjs`): 5 crashes found across all 1648 EE spells
+
+`node scripts/soak-spells.mjs [prefix|all] [ticks]` casts every spell in the key (ReallyForceSpell by number, else
+ApplySpellRES by resref) from a level-20 caster at an adjacent creature and ticks the engine, reporting exceptions/ERRORs.
+First run: 4 distinct crashes (462 spells had no number and went unexercised until the ApplySpellRES fallback). Fixed:
+- **ApplySpell / ApplySpellRES** (a top-5 action in real scripts: 1681 uses) crashed on every call: `projectileServices.applySpell`
+  passed `fxServices` to `Spell.getEffectBlock`, which then used its bare-array default queue (no `checkImmunity`). It now gets a
+  real `EffectQueue` factory + apply seam.
+- **fx_set_map_note (0xfd)** called `AreaMap.addMapNote(point, color, strref)` — only the `(point, note)` overload existed (and
+  stored the caller's Point by reference). Both Map.cpp:2770–2785 overload families are ported; Pos is a Point value copy.
+- **EffectQueue.createUnsummonEffect** (fx_summon_creature with absolute timing) called `svc.defaultTicksPerSec()` — it is a number.
+- **fx_select_spell / CastFromList** used `GameData.readResRefTable(res)`'s return value as the list; it fills an out-array.
+- **Prefetch gap**: spells cast by other effects (opcodes 0x92/0x94/0xe8 `fx_cast_spell*`) were never prefetched, so
+  `DirectlyCastSpell`'s `getSpell` (cache-only here, lazy in GemRB) silently dropped the cast; `prefetchParsed` now follows them.
+  `Scriptable.castSpell` additionally aborts cleanly (logged ERROR) instead of dereferencing a missing spell.
+Existing unit mocks had encoded the wrong shapes (list-returning `readResRefTable`, reference-identity `Pos`); updated to the real
+contracts. Result: 1648/1648 spells × 25 ticks, 0 exceptions. Totals: unit 2548/2420/0 (GRB_TEST_DATA=1 2539/0; GRB_TEST_EE=1 9/9).

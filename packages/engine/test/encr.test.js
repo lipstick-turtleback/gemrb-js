@@ -93,3 +93,13 @@ test("ResourceScheduler transparently decrypts at the byte boundary", async () =
 	const untouched = await scheduler.getBytes("PLAIN", extToType("ids"));
 	assert.deepEqual(Buffer.from(untouched), Buffer.from(plain));
 });
+
+test("ResourceScheduler decrypts only IDS/2DA (DataStream::CheckEncrypted callers)", async () => {
+	// EE headerless PVRZ-ref TIS arrays may legitimately start with FF FF.
+	const bin = Uint8Array.from([0xff, 0xff, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+	const fs = new MemoryFilesystem().addFile("override/ar0001.tis", bin);
+	const scheduler = new ResourceScheduler();
+	scheduler.addSource(new DirectorySource("Override", fs, "override"));
+	const got = await scheduler.getBytes("AR0001", extToType("tis"));
+	assert.deepEqual(Buffer.from(got), Buffer.from(bin));
+});

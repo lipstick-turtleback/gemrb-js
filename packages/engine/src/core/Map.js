@@ -1366,10 +1366,18 @@ export class AreaMap extends Scriptable {
 	 * point, then append the note anchored there. (The text/strref convenience
 	 * overloads construct a MapNote and delegate here.)
 	 */
-	addMapNote(point, note) {
+	addMapNote(point, noteOrColor, textOrStrref, readonly = false, unknowns = null) {
+		// Overloads (Map.cpp:2770–2785): (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
+		// fx_set_map_note (FXOpcodes.cpp:7118) uses the (point, color, strref) form.
+		const note =
+			typeof noteOrColor === "object" && noteOrColor !== null
+				? noteOrColor
+				: typeof textOrStrref === "string"
+					? { text: textOrStrref, strref: undefined, color: noteOrColor, readonly, unknowns }
+					: { strref: textOrStrref, color: noteOrColor, readonly, text: null };
 		this.removeMapNote(point);
 		this.mapnotes.push(note);
-		this.mapnotes[this.mapnotes.length - 1].Pos = point;
+		this.mapnotes[this.mapnotes.length - 1].Pos = new Point(point.x, point.y); // Point value copy
 	}
 
 	/** AddSpawn (Map.cpp:2548–2557) — mechanical port, unverified. */

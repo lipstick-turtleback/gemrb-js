@@ -4173,7 +4173,8 @@ export class Actor extends Movable {
 			if (this.BaseStats[IE.IE_KIT] === (this.services.kitSwashbuckler ?? 0x4009)) {
 				backstabdamagemultiplier = 1;
 			} else {
-				const tm = this.services.gameData?.loadTable?.("backstab");
+				// optional table (EE ships none): the (level+7)/4 fallback is the designed path → silent
+				const tm = this.services.gameData?.loadTable?.("backstab", true);
 				// fallback to a general algorithm (bg2 backstab.2da version) if we can't find backstab.2da
 				if (tm) {
 					backstabdamagemultiplier = Math.min(backstabdamagemultiplier, tm.getColumnCount?.() ?? 0);

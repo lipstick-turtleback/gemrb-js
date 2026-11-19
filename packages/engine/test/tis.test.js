@@ -78,3 +78,58 @@ test("parses headerless tile-entry TIS data (BIF tile slices)", () => {
 	assert.deepEqual([...tis.decodeTile(1).rgba.slice(0, 4)], [11, 20, 30, 255]);
 	assert.throws(() => tis.decodeTile(2), /exceeds file size/);
 });
+
+// EE PVRZ-backed tilesets (TISImporter.cpp:40–48 header variant, :88–135 GetTilePVR/Blit).
+function solidDxt1Pvr(w, h, color565) {
+	const hdr = new DataView(new ArrayBuffer(52));
+	hdr.setUint32(0, 0x03525650, true);
+	hdr.setUint32(8, 7, true); // DXT1
+	hdr.setUint32(24, h, true);
+	hdr.setUint32(28, w, true);
+	for (const o of [32, 36, 40, 44]) hdr.setUint32(o, 1, true);
+	const blocks = (w / 4) * (h / 4);
+	const out = new Uint8Array(52 + blocks * 8);
+	out.set(new Uint8Array(hdr.buffer), 0);
+	for (let b = 0; b < blocks; b++) {
+		out[52 + b * 8] = color565 & 0xff;
+		out[52 + b * 8 + 1] = color565 >> 8;
+		out[52 + b * 8 + 2] = color565 & 0xff;
+		out[52 + b * 8 + 3] = color565 >> 8;
+	}
+	return out;
+}
+
+test("headerless EE tile entries are PVRZ {page,x,y} refs and decode from their page", async () => {
+	const { parsePvrz } = await import("../src/plugins/PVRZImporter/PVRZImporter.js");
+	const refs = new DataView(new ArrayBuffer(24));
+	refs.setUint32(0, 0, true); // tile 0: page 0 @ (64,0)
+	refs.setInt32(4, 64, true);
+	refs.setUint32(12, 0xffffffff, true); // tile 1: empty marker
+	const tis = parseTis({ name: "AR0604", bytes: new Uint8Array(refs.buffer) });
+	assert.equal(tis.tileCount, 2);
+	assert.ok(tis.pvr);
+	assert.deepEqual(tis.pvrRef(0), { page: 0, x: 64, y: 0 });
+	assert.equal(tis.pvrzName(7), "A060407"); // first char + 4 area digits + page
+	assert.deepEqual(tis.pvrPageList().sort(), [0, 0xffffffff]);
+	tis.pvrPages.set(0, parsePvrz(solidDxt1Pvr(128, 64, 0xf800)));
+	const t0 = tis.decodeTile(0);
+	assert.equal(t0.size, 64);
+	assert.deepEqual([...t0.rgba.subarray(0, 4)], [248, 0, 0, 255]); // RGB565 red, opaque
+	assert.ok(
+		tis.decodeTile(1).rgba.every((v) => v === 0),
+		"missing page ⇒ transparent tile",
+	);
+});
+
+test("TIS header with section length 0xC selects PVRZ mode and carries TileSize", () => {
+	const b = new Uint8Array(24 + 12);
+	new TextEncoder().encodeInto("TIS V1  ", b);
+	const dv = new DataView(b.buffer);
+	dv.setUint32(8, 1, true);
+	dv.setUint32(12, 0xc, true);
+	dv.setUint32(16, 24, true);
+	dv.setUint32(20, 64, true);
+	const tis = parseTis({ name: "AR0001", bytes: b });
+	assert.equal(tis.pvr.tileSize, 64);
+	assert.equal(tis.tileCount, 1);
+});
