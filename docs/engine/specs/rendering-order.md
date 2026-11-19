@@ -147,28 +147,38 @@ lighting, global tint.
   frozen, which is why our host ticks animation clocks on
   `performance.now()`, not sim ticks.
 
-## Mapping to grb-js (host view, `apps/web/main.js` `draw()`)
+## Mapping to grb-js (engine-owned since 2026-11-19)
 
-| GemRB                          | grb-js                                          |
-| ------------------------------ | ----------------------------------------------- |
-| terrain + wall overlays        | WED/TIS→MOS bitmap (`drawImage`)                |
-| debug overlays class           | grid dots, `#ents` markers and paths            |
-| entity painter pass by `Pos.y` | `drawSim` phase 1 sprites sorted by `pos.y` asc |
-| overhead text after fog        | DOM speech bubbles above the canvas             |
-| GUI window layer               | DOM/Preact HUD above the canvas                 |
+The stack above is `AreaMap.drawMap` in `packages/engine/src/core/Map.js`, a port of
+`Map::DrawMap` that draws through the engine `Video` (`core/Video/Video.js`; browser driver
+`@grb/platform-web/canvas-video`). `apps/game` calls GameControl's outline passes and
+`map.drawMap(viewport, fogRenderer, debugFlags)` once per frame, into a driver buffer the
+size of the visible world rect, then scales that buffer onto the canvas. Zoom is a host
+feature GemRB doesn't have; it is a view transform only. The "Highlight objects" checkbox is
+GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
-Known deviations (all deliberate, test-host scope):
+| GemRB                                    | grb-js                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| `TMap->DrawOverlays`                     | **interim** `map.services.drawTerrain`: the host's baked floor + door art   |
+| background area animations, the painter  | engine: `selectObject`, `AreaAnimation.draw`, `Container.draw` (piles),     |
+| merge (actors, piles, VVCs, projectiles, | `ScriptedAnimation.draw`, `Projectile.drawView`, `Particles.draw`           |
+| sparks)                                  |                                                                             |
+| `Actor::Draw` sprite parts               | **interim** `map.services.drawActorInterim`: the host's frames as Sprite2Ds |
+| wall stencils                            | engine: `redrawScreenStencil` / `drawStencil` / `setDrawingStencilFor*`     |
+| fog, overhead text                       | engine `FogRenderer`; overhead text stays DOM (world labels)                |
 
-- No fog of war, timestop grey/dream sepia tints, or wall stencils yet —
-  the BG2-demo host draws fully-explored areas and has no wall occlusion
-  renderer; when fog lands it goes between entities and text, per step 9–10.
-- Grid dots and destination rings are debug-class. GemRB draws comparable
-  markers under `DS_*` flags (`Map.cpp:1150–1153`).
-- Name labels above every actor are a harness feature (BG2 shows labels only
-  on hover/tab; see the overhead-text spec); anchor is the sprite hotspot
-  (`f.y`), not a fixed offset.
-- Body animation resolution uses the **stance-block heuristic** on BAM cycle
-  blocks (no avatars.2da in the demo) — see decisions.md 2026-11-07 entries.
+The two interim seams are retired by draw-move milestones 3 (CharAnimations loads actor
+animations) and 4 (WED/TIS tiles in the TileMap).
+
+Known deviations:
+
+- **Area animations are not hidden by WF_COVERANIMS walls.** This is the owner's product call
+  (2026-11-18), applied in `setDrawingStencilForAreaAnimation` and switchable with
+  `services.honourCoverAnims`.
+- **The baked floor ignores GREY/SEPIA** (time stop, dream areas) until milestone 4: shading a
+  whole-area bitmap per frame is too costly. Sprites honour both.
+- **Name labels are a harness feature.** BG2 shows labels only on hover or Tab; see the
+  overhead-text spec.
 
 ### Ground circles
 

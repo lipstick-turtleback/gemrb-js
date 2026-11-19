@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 85% (partial) / 65% (partial)
+// Readiness: 90% (partial) / 65% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,7 +18,7 @@ import {
 	readWallGroups,
 	wallPolygonFromRecord,
 } from "./../plugins/WEDImporter/WEDImporter.js";
-import { AreaAnimationFlags } from "./AreaAnimation.js";
+import { AreaAnimation, AreaAnimationFlags } from "./AreaAnimation.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,
@@ -30,12 +30,15 @@ import {
 	withinRange,
 } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
+import { GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
+import { FogMapData } from "./FogRenderer.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
-import { GFFlags } from "./globals.js";
+import { BitOp, GFFlags } from "./globals.js";
 import { isStar, RESREF_SIZE } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
+import { P_EMPTY } from "./Particles.js";
 import {
 	adjustPosition,
 	blockSearchMapFor,
@@ -64,6 +67,7 @@ import {
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { Container } from "./Scriptable/Container.js";
+import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -76,8 +80,10 @@ import {
 } from "./Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
+import { BlitFlags } from "./Sprite2D.js";
 import { TileProps } from "./TileProps.js";
 import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
+import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { WMPDirection } from "./WorldMap.js";
 
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -87,8 +93,68 @@ export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTE
 const immediatePathFinder = new PathFinderScheduler();
 const WAITING_SPAWN = SPF.NOSPAWN | SPF.WAIT;
 const SPAWN_RANGE = 400; // Map.h:47
-const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800; // Map.h:243–244
+// DebugFlags (Map.h:229–245)
+const DEBUG_SHOW_INFOPOINTS = 0x01;
+const DEBUG_SHOW_CONTAINERS = 0x02;
+const DEBUG_SHOW_DOORS = 0x04;
+const DEBUG_SHOW_DOORS_SECRET = 0x08;
+const DEBUG_SHOW_DOORS_DISABLED = 0x10;
+const DEBUG_SHOW_WALLS = 0x0200;
+const DEBUG_SHOW_WALLS_ALL = 0x0200 | 0x0400;
+const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800;
 const DEBUG_SHOW_FOG_INVISIBLE = 0x1000;
+export const MapDebugFlags = Object.freeze({
+	SHOW_INFOPOINTS: DEBUG_SHOW_INFOPOINTS,
+	SHOW_CONTAINERS: DEBUG_SHOW_CONTAINERS,
+	SHOW_DOORS: DEBUG_SHOW_DOORS,
+	SHOW_DOORS_SECRET: DEBUG_SHOW_DOORS_SECRET,
+	SHOW_WALLS: DEBUG_SHOW_WALLS,
+	SHOW_FOG_UNEXPLORED: DEBUG_SHOW_FOG_UNEXPLORED,
+	SHOW_FOG_INVISIBLE: DEBUG_SHOW_FOG_INVISIBLE,
+});
+const AF_DREAM = 8; // Map.h:60
+const ANI_PRI_BACKGROUND = -9999; // AreaAnimation.h:18
+const WF_DITHER = 2; // Polygon.h:54
+const WF_COVERANIMS = 8; // Polygon.h:58
+
+/** AnimationObjectType (Map.h) — what SelectObject picks next. */
+const ObjectType = Object.freeze({
+	ACTOR: 0,
+	PILE: 1,
+	AREA: 2,
+	SCRIPTED: 3,
+	SPARK: 4,
+	PROJECTILE: 5,
+});
+
+/**
+ * SelectObject (Map.cpp:86–140): the next object of the painter merge. A dead actor
+ * candidate wins outright, then any pile, then the lowest height (ties: projectile,
+ * spark, area animation, scripted animation, actor). Display-queue actors count as 0.
+ */
+export function selectObject(actor, q, a, sca, spark, pro, pile) {
+	const MAX = 0x7fffffff;
+	let actorh = MAX;
+	if (actor) actorh = q ? 0 : actor.Pos.y;
+	const aah = a ? a.Pos.y + a.getHeight() : MAX;
+	const scah = sca ? sca.Pos.y : MAX; // +sca->ZPos
+	const spah = spark ? spark.getHeight() : MAX;
+	const proh = pro ? pro.getHeight() : MAX;
+	// piles should always be drawn last, except if there is a corpse in the way
+	if (actor && actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return ObjectType.ACTOR;
+	if (pile) return ObjectType.PILE;
+	const lowest = Math.min(proh, spah, aah, scah, actorh);
+	if (lowest === proh) return ObjectType.PROJECTILE;
+	if (lowest === spah) return ObjectType.SPARK;
+	if (lowest === aah) return ObjectType.AREA;
+	if (lowest === scah) return ObjectType.SCRIPTED;
+	return ObjectType.ACTOR;
+}
+export { ObjectType as AnimationObjectType };
+
+/** A Region from a drawing region that may be a plain {x, y, w, h}. */
+const toRegion = (r) =>
+	r instanceof Region ? r : new Region(r?.x ?? 0, r?.y ?? 0, r?.w ?? 0, r?.h ?? 0);
 const AF_NOSAVE = 1; // Map.h:56
 
 export class AreaMap extends Scriptable {
@@ -1337,8 +1403,18 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** AddAnimation (Map.cpp:1588–1600) — mechanical port, unverified (insert in height order). */
-	addAnimation(anim) {
+	addAnimation(src) {
 		this.animations ??= [];
+		// Map.cpp:1588–1598 stores a copy, and the copy constructor runs InitAnimation
+		// (AreaAnimation.cpp:33–41): that is where the BAM cycles load.
+		let anim = src;
+		if (src instanceof AreaAnimation) {
+			anim = new AreaAnimation(src, {
+				getFactoryResource: this.services.getFactoryResource,
+				getPalette: this.services.getPalette,
+				timeStruct: src.timeStruct,
+			});
+		}
 		if (this.services.useAsLibrary) {
 			this.animations.push(anim);
 			return;
@@ -1351,7 +1427,11 @@ export class AreaMap extends Scriptable {
 
 	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
-		const c = new Container({ game: this.services.game, hasFeature: this.services.hasFeature });
+		const c = new Container({
+			game: this.services.game,
+			hasFeature: this.services.hasFeature,
+			gameData: this.services.gameData ?? this.services.game?.services?.gameData,
+		});
 		c.setScriptName(name);
 		c.containerType = cType;
 		c.outline = outline;
@@ -1491,23 +1571,462 @@ export class AreaMap extends Scriptable {
 		this.services.drawDebugOverlay?.(this, vp, dFlags);
 	}
 
-	/** DrawHighlightables (Map.cpp:728–745) — mechanical port, unverified (container outlines). */
+	/** The engine-wide video driver, or an injected one (tests). */
+	videoDriver() {
+		return this.services.videoDriver ?? VideoDriver;
+	}
+
+	/**
+	 * DrawHighlightables (Map.cpp:728–772): container, door and info-point outlines.
+	 * Piles are drawn in the main queue; containers behind closed doors are skipped.
+	 */
 	drawHighlightables(viewport) {
-		// NOTE: piles are drawn in the main queue
+		const color = (c) => this.services.displaymsg?.getColor?.(c) ?? null;
 		for (const c of this.tileMap?.getContainers?.() ?? []) {
 			if (c.containerType === 4 /* IE_CONTAINER_PILE */) continue;
-			// don't highlight containers behind closed doors (check BBox, not Pos)
+			// how's ar9103 chest has a Pos outside itself, so check the bounding box
 			const door = this.tileMap?.getDoor?.(c.BBox?.center?.());
 			if (door && !((door.Flags & (1 /* DOOR_OPEN */ | 512)) /* DOOR_TRANSPARENT */)) continue;
-			if (c.Highlight) c.drawOutline?.(viewport.origin);
+			if (c.Highlight) {
+				c.drawOutline?.(viewport.origin);
+			} else if (this.debugFlags & DEBUG_SHOW_CONTAINERS) {
+				if (c.inventory.getSlotCount()) {
+					c.outlineColor = color(GUIColors.ALTCONTAINER) ?? c.outlineColor;
+				} else if ((this.services.guiEnhancements ?? 0) & 1) {
+					c.outlineColor = color(GUIColors.EMPTYCONTAINER) ?? c.outlineColor;
+				}
+				c.drawOutline?.(viewport.origin);
+			}
+		}
+		for (const d of this.tileMap?.getDoors?.() ?? []) {
+			if (d.Highlight) {
+				d.drawOutline?.(viewport.origin);
+			} else if (this.debugFlags & DEBUG_SHOW_DOORS && !(d.Flags & DOOR_SECRET)) {
+				d.outlineColor = color(GUIColors.ALTDOOR) ?? d.outlineColor;
+				d.drawOutline?.(viewport.origin);
+			} else if (this.debugFlags & DEBUG_SHOW_DOORS_SECRET && d.Flags & DOOR_FOUND) {
+				d.outlineColor = new Color(0xff, 0, 0xff, 0xff); // ColorMagenta
+				d.drawOutline?.(viewport.origin);
+			}
+		}
+		for (const ip of this.tileMap?.getInfoPoints?.() ?? []) {
+			if (ip.Highlight) {
+				ip.drawOutline?.(viewport.origin);
+			} else if (this.debugFlags & DEBUG_SHOW_INFOPOINTS) {
+				ip.outlineColor = ip.visibleTrap?.(true)
+					? (color(GUIColors.TRAPCOLOR) ?? ip.outlineColor)
+					: new Color(0, 0, 0xff, 0xff); // ColorBlue
+				ip.drawOutline?.(viewport.origin);
+			}
 		}
 	}
 
-	/** DrawMap (Map.cpp:937+) — mechanical port, unverified (host raster: overlays/actors/animations/weather). */
+	/**
+	 * TMap->DrawOverlays (TileMap.cpp) — terrain. Until the WED/TIS tile overlays are
+	 * loaded into the TileMap (draw-move milestone 4) the host draws its baked floor
+	 * through `services.drawTerrain` (interim seam).
+	 */
+	drawOverlays(viewport, rain, flags) {
+		if (this.tileMap?.overlays?.length) this.tileMap.drawOverlays(viewport, rain, flags);
+		else this.services.drawTerrain?.(viewport, rain, flags);
+	}
+
+	/**
+	 * DrawMap (Map.cpp:920–1180) — the area render loop. Layer order, the SelectObject
+	 * painter merge and the wall stencils follow specs/rendering-order.md. `viewport` is a
+	 * Region in world coordinates; everything draws through the video driver at
+	 * `world - viewport.origin`.
+	 */
 	drawMap(viewport, fogRenderer, dFlags) {
 		this.debugFlags = dFlags;
-		// the main area render loop is the host raster seam (rule 5)
-		this.services.drawMap?.(this, viewport, fogRenderer, dFlags);
+		const game = this.services.game;
+		const vd = this.videoDriver();
+		if (!game || !vd) return;
+		const gametime = game.GameTime;
+		let timestop = game.isTimestopActive?.() ?? false;
+		const gc = this.services.gameControl;
+		if (
+			this.services.hasFeature?.(GFFlags.HAS_EE_EFFECTS) &&
+			(gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS
+		) {
+			timestop = true; // also grey on pause
+		}
+		// area specific spawn.ini files (a PST feature)
+		this.INISpawn?.checkSpawn?.();
+
+		// 1. background / overlays (Map.cpp:952–977)
+		let bgoverride = false;
+		if (this.Background) {
+			if (this.BgDuration < gametime) {
+				this.Background = null;
+			} else {
+				vd.blitSprite(this.Background, new Point(0, 0), null, BlitFlags.NONE);
+				bgoverride = true;
+			}
+		}
+		if (!bgoverride) {
+			let rain = 0;
+			let flags = BlitFlags.NONE;
+			if (timestop) flags = BlitFlags.GREY;
+			else if (this.AreaFlags & AF_DREAM) flags = BlitFlags.SEPIA;
+			if (this.hasWeather?.()) rain = (game.weather?.getPhase?.() ?? P_EMPTY) - P_EMPTY;
+			this.drawOverlays(viewport, rain, flags);
+		}
+
+		// 2. reticles before actors, then the wall stencils (Map.cpp:980–985)
+		gc?.drawTargetReticles?.();
+		const viewportWalls = this.wallsIntersectingRegion(viewport, false);
+		this.redrawScreenStencil(viewport, viewportWalls.first);
+		vd.setStencilBuffer(this.wallStencil);
+
+		// 3. background area animations (Map.cpp:987–1019)
+		let aniidx = 0;
+		let masterAreaAnimation = null; // save one for syncing purposes
+		const nextAnim = () => {
+			const r = this.getNextAreaAnimation(aniidx, gametime);
+			aniidx = r.iter;
+			return r.animation;
+		};
+		const drawAreaAnimation = (anim) => {
+			let flags =
+				this.setDrawingStencilForAreaAnimation(anim, viewport) |
+				BlitFlags.COLOR_MOD |
+				BlitFlags.BLENDED;
+			if (timestop) flags |= BlitFlags.GREY;
+			let tint = new Color(0xff, 0xff, 0xff, 0xff);
+			if (anim.flags & AreaAnimationFlags.NoShadow) tint = this.getLighting(anim.Pos);
+			({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+			anim.draw(viewport, tint, flags);
+			anim.update(masterAreaAnimation);
+			if (!masterAreaAnimation && anim.flags & AreaAnimationFlags.Sync) masterAreaAnimation = anim;
+			return nextAnim();
+		};
+		let a = nextAnim();
+		while (a && a.getHeight() === ANI_PRI_BACKGROUND) a = drawAreaAnimation(a);
+
+		// 4. outlines (Map.cpp:1021–1023)
+		if (!bgoverride) this.drawHighlightables(viewport);
+
+		// 5. the merged painter queue (Map.cpp:1024–1143)
+		let q = Priority.Display;
+		let index = this.displayQueue.length;
+		const nextActor = () => {
+			const r = this.getNextActor(q, index);
+			q = r.q;
+			index = r.index;
+			return r.actor;
+		};
+		let actor = nextActor();
+		let scaidx = 0;
+		let proidx = 0;
+		let spaidx = 0;
+		let pileIdx = 0;
+		const nextPile = () => {
+			const r = this.getNextPile(pileIdx);
+			pileIdx = r.index;
+			return r.pile;
+		};
+		let pile = nextPile();
+		let sca = this.getNextScriptedAnimation(scaidx);
+		let pro = this.getNextProjectile(proidx);
+		let spark = this.getNextSpark(spaidx);
+		this.vvcCells ??= [];
+		this.particles ??= [];
+
+		while (actor || a || sca || spark || pro || pile) {
+			switch (selectObject(actor, q, a, sca, spark, pro, pile)) {
+				case ObjectType.ACTOR: {
+					let visible = false;
+					// always update the animations even if we aren't visible
+					const updated = actor.updateDrawingState?.() ?? false;
+					// draw-move milestone 3 ports CharAnimations' animation loading; until then
+					// an actor without engine frames is drawn by the host (interim seam).
+					const interim = !updated && this.services.drawActorInterim;
+					if ((updated || interim) && this.isExplored(actor.Pos)) {
+						// apparently birds and the dead are always visible
+						visible =
+							this.isVisible(actor.Pos) ||
+							(actor.Modified[IE.IE_DONOTJUMP] & 3) /* DNJ_BIRD */ === 3 ||
+							Boolean(actor.InternalFlags & IF.REALLYDIED);
+						if (visible) {
+							if (interim) actor._drawingRegion = this.services.actorDrawingRegion?.(actor) ?? null;
+							let flags = this.setDrawingStencilForScriptable(actor, viewport);
+							// when time stops almost everything turns grey, the caster and immune
+							// actors being the most notable exceptions
+							if (game.timeStoppedFor?.(actor)) flags |= BlitFlags.GREY;
+							const baseTint = this.getLighting(actor.Pos);
+							let tint = new Color(baseTint.r, baseTint.g, baseTint.b, baseTint.a);
+							({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+							if (interim)
+								this.services.drawActorInterim(
+									actor,
+									viewport,
+									baseTint,
+									tint,
+									flags | BlitFlags.BLENDED,
+								);
+							else actor.draw(viewport, baseTint, tint, flags | BlitFlags.BLENDED);
+						}
+					}
+					if (
+						!visible ||
+						(actor.InternalFlags & (IF.REALLYDIED | IF.ACTIVE)) === (IF.REALLYDIED | IF.ACTIVE)
+					) {
+						actor.setInternalFlag?.(IF.TRIGGER_AP, BitOp.NAND);
+						// turning actor inactive if there is no action next turn
+						actor.hibernateIfAble?.();
+					}
+					actor = nextActor();
+					break;
+				}
+				case ObjectType.PILE:
+					if (!bgoverride) {
+						let flags =
+							this.setDrawingStencilForScriptable(pile, viewport) |
+							BlitFlags.COLOR_MOD |
+							BlitFlags.BLENDED;
+						if (timestop) flags |= BlitFlags.GREY;
+						let tint = this.getLighting(pile.Pos);
+						({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+						pile.draw(
+							Boolean(pile.Highlight || this.debugFlags & DEBUG_SHOW_CONTAINERS),
+							viewport,
+							tint,
+							flags,
+						);
+						pile = nextPile();
+					}
+					break;
+				case ObjectType.AREA:
+					a = drawAreaAnimation(a);
+					break;
+				case ObjectType.SCRIPTED: {
+					// a VEF wrapper keeps a standalone VVC's orientation with -1
+					// (VEFObject.cpp:127–130); this port stores bare ScriptedAnimations too
+					const endReached = sca.updateDrawingState(
+						sca.getSingleObject ? -1 : (sca.Orientation ?? -1),
+					);
+					if (endReached) {
+						this.vvcCells.splice(scaidx, 1);
+					} else {
+						vd.setStencilBuffer(this.wallStencil);
+						const t = this.getLighting(sca.Pos);
+						let tint = new Color(t.r, t.g, t.b, 255);
+						let flags = this.setDrawingStencilForScriptedAnimation(
+							sca.getSingleObject?.() ?? sca,
+							viewport,
+							0,
+						);
+						if (timestop) flags |= BlitFlags.GREY;
+						({ tint, flags } = game.applyGlobalTint?.(tint, flags) ?? { tint, flags });
+						sca.draw(viewport, tint, 0, flags);
+						scaidx++;
+					}
+					sca = this.getNextScriptedAnimation(scaidx);
+					break;
+				}
+				case ObjectType.PROJECTILE: {
+					const flags = this.setDrawingStencilForProjectile(pro, viewport);
+					pro.drawView(viewport, flags);
+					pro = this.getNextProjectile(++proidx);
+					break;
+				}
+				case ObjectType.SPARK: {
+					const drawn = gametime > this.oldGameTime ? spark.update() : 1;
+					if (drawn) {
+						// no wallgroup stenciling needed, in the original these were always drawn
+						spark.draw(viewport.origin);
+						spaidx++;
+					} else {
+						this.particles.splice(spaidx, 1);
+					}
+					spark = this.getNextSpark(spaidx);
+					break;
+				}
+				default:
+					throw new Error("Map: trying to draw unknown animation type");
+			}
+		}
+
+		vd.setStencilBuffer(null);
+
+		// 6. weather, debug overlays, fog (Map.cpp:1145–1170)
+		const updateScripts = ((gc?.getDialogueFlags?.() ?? 0) & DF_FREEZE_SCRIPTS) === 0;
+		game.drawWeather?.(viewport, updateScripts);
+		if (this.exploredBitmap && this.visibleBitmap && fogRenderer) {
+			const exploredBits = dFlags & DEBUG_SHOW_FOG_UNEXPLORED ? null : this.exploredBitmap;
+			const visibleBits = dFlags & DEBUG_SHOW_FOG_INVISIBLE ? null : this.visibleBitmap;
+			fogRenderer.drawFog(
+				new FogMapData(
+					exploredBits,
+					visibleBits,
+					viewport,
+					{ w: (this.tileProps?.size.w ?? 0) * 16, h: (this.tileProps?.size.h ?? 0) * 12 },
+					this.fogMapSize(),
+					this.largeFog,
+				),
+			);
+		}
+
+		// 7. "This must go AFTER the fog!" (Map.cpp:1172–1173)
+		this.drawOverheadText();
+		this.oldGameTime = gametime;
+		if (this.debugFlags & (DEBUG_SHOW_WALLS_ALL | DEBUG_SHOW_DOORS_DISABLED)) {
+			this.drawWallPolygons?.(viewport);
+		}
+	}
+
+	/** SetDrawingStencilForObject (Map.cpp:1292–1341): the shared wall stencil, or a
+	 * per-object one when the object is both behind and in front of walls. */
+	setDrawingStencilForObject(object, objectRgn, walls, viewPortOrigin) {
+		const vd = this.videoDriver();
+		let stencil = null;
+		let debugColor = new Color(0x80, 0x80, 0x80, 0xff); // ColorGray
+		const behindWall = walls.first.length > 0;
+		const inFrontOfWall = walls.second.length > 0;
+		this.objectStencils ??= new Map();
+		if (behindWall && inFrontOfWall) {
+			// a custom stencil when both behind and in front of a wall
+			const pair = this.objectStencils.get(object);
+			if (pair?.[1].rectInside(objectRgn)) stencil = pair[0]; // still good
+			if (!stencil) {
+				const stencilRgn = new Region(
+					objectRgn.x - viewPortOrigin.x,
+					objectRgn.y - viewPortOrigin.y,
+					objectRgn.w,
+					objectRgn.h,
+				);
+				if (stencilRgn.size.isInvalid()) {
+					stencil = this.wallStencil;
+				} else {
+					if (pair) vd.destroyBuffer(pair[0]);
+					stencil = vd.createBuffer(stencilRgn, BufferFormat.DISPLAY_ALPHA);
+					this.drawStencil(stencil, objectRgn, walls.first);
+					this.objectStencils.set(object, [stencil, new Region(objectRgn)]);
+				}
+			}
+			debugColor = new Color(0xff, 0, 0, 0xff);
+		} else {
+			stencil = this.wallStencil;
+			if (behindWall) debugColor = new Color(0, 0, 0xff, 0xff);
+			else if (inFrontOfWall) debugColor = new Color(0xff, 0, 0xff, 0xff);
+		}
+		vd.setStencilBuffer(stencil);
+		if (this.debugFlags & DEBUG_SHOW_WALLS) {
+			const r = new Region(
+				objectRgn.x - viewPortOrigin.x,
+				objectRgn.y - viewPortOrigin.y,
+				objectRgn.w,
+				objectRgn.h,
+			);
+			vd.drawRect(r, debugColor, false, BlitFlags.NONE);
+		}
+	}
+
+	/** SetDrawingStencilForScriptable (Map.cpp:1343–1392). */
+	setDrawingStencilForScriptable(scriptable, vp) {
+		if (scriptable.Type === ScriptableType.ST_ACTOR) {
+			// birds are never occluded
+			if ((scriptable.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */ === 3) return BlitFlags.NONE;
+		}
+		const bbox = toRegion(scriptable.drawingRegion());
+		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;
+		const walls = this.wallsIntersectingRegion(bbox, false, scriptable.Pos);
+		this.setDrawingStencilForObject(scriptable, bbox, walls, vp.origin);
+		// check this after SetDrawingStencilForObject for debug drawing purposes
+		if (walls.first.length === 0) return BlitFlags.NONE; // not behind a wall
+		const alwaysDither = this.services.getDictionaryValue?.("Always Dither", 0) ?? 0;
+		let flags = BlitFlags.STENCIL_DITHER; // TODO: make dithering configurable
+		if (alwaysDither) {
+			flags |= BlitFlags.STENCIL_ALPHA;
+		} else if (this.services.ditherSprites === false) {
+			flags |= BlitFlags.STENCIL_BLUE; // dithering is set to disabled
+		} else if (scriptable.Type === ScriptableType.ST_ACTOR) {
+			flags |=
+				scriptable.isSelected?.() || scriptable.Over
+					? BlitFlags.STENCIL_ALPHA
+					: BlitFlags.STENCIL_RED;
+		} else if (scriptable.Type === ScriptableType.ST_CONTAINER) {
+			flags |= scriptable.Highlight ? BlitFlags.STENCIL_ALPHA : BlitFlags.STENCIL_RED;
+		}
+		return flags;
+	}
+
+	/** SetDrawingStencilForAreaAnimation (Map.cpp:1394–1415). */
+	setDrawingStencilForAreaAnimation(anim, vp) {
+		const bbox = toRegion(anim.drawingRegion());
+		if (!bbox.intersectsRegion(vp)) return BlitFlags.NONE;
+		const p = new Point(anim.Pos.x, anim.Pos.y + anim.height);
+		const walls = this.wallsIntersectingRegion(bbox, false, p);
+		this.setDrawingStencilForObject(anim, bbox, walls, vp.origin);
+		if (walls.first.length === 0) return BlitFlags.NONE; // not behind a wall
+		// Deviation (owner product call, 2026-11-18; decisions.md): animated map parts always
+		// draw over the static art, so WF_COVERANIMS walls do not hide them. Upstream returns
+		// STENCIL_GREEN here unless the animation has NoWall.
+		if (this.services.honourCoverAnims) {
+			return anim.flags & AreaAnimationFlags.NoWall ? BlitFlags.NONE : BlitFlags.STENCIL_GREEN;
+		}
+		return BlitFlags.NONE;
+	}
+
+	/** SetDrawingStencilForScriptedAnimation (Map.cpp:1417–1440). */
+	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
+		const bbox = toRegion(anim.drawingRegion());
+		if (!bbox.intersectsRegion(viewPort)) return BlitFlags.NONE;
+		const p = new Point(anim.Pos.x + anim.XOffset, anim.Pos.y - anim.ZOffset + anim.YOffset);
+		if (anim.SequenceFlags & 2 /* IE_VVC_HEIGHT */) p.y -= height;
+		const walls = this.wallsIntersectingRegion(bbox, false, p);
+		this.setDrawingStencilForObject(anim, bbox, walls, viewPort.origin);
+		if (walls.first.length === 0) return BlitFlags.NONE;
+		return this.services.ditherSprites === false ? BlitFlags.STENCIL_RED : BlitFlags.STENCIL_BLUE;
+	}
+
+	/** SetDrawingStencilForProjectile (Map.cpp:1442–1462). */
+	setDrawingStencilForProjectile(pro, viewPort) {
+		const bbox = toRegion(pro.drawingRegion(viewPort));
+		if (!bbox.intersectsRegion(viewPort)) return BlitFlags.NONE;
+		const p = new Point(pro.Pos.x, pro.Pos.y - (pro.ZPos ?? 0));
+		const walls = this.wallsIntersectingRegion(bbox, false, p);
+		this.setDrawingStencilForObject(pro, bbox, walls, viewPort.origin);
+		if (walls.first.length === 0) return BlitFlags.NONE;
+		return this.services.ditherSprites === false ? BlitFlags.STENCIL_RED : BlitFlags.STENCIL_BLUE;
+	}
+
+	/** RedrawScreenStencil (Map.cpp:2336–2355): rebuilt only when the viewport changes. */
+	redrawScreenStencil(vp, walls) {
+		if (this.stencilViewport?.equals?.(vp) && this.wallStencil) return;
+		this.stencilViewport = new Region(vp);
+		const vd = this.videoDriver();
+		const size = this.wallStencil?.size();
+		if (!this.wallStencil || size.w !== vp.w || size.h !== vp.h) {
+			if (this.wallStencil) vd.destroyBuffer(this.wallStencil);
+			this.wallStencil = vd.createBuffer(new Region(0, 0, vp.w, vp.h), BufferFormat.DISPLAY_ALPHA);
+		}
+		this.wallStencil.clear();
+		this.drawStencil(this.wallStencil, vp, walls);
+	}
+
+	/**
+	 * DrawStencil (Map.cpp:2357–2386): r = the wall's native value (0x80 for WF_DITHER,
+	 * else 0xff); g = r for WF_COVERANIMS walls, else 0; b always 0xff; a always 0x80.
+	 */
+	drawStencil(stencilBuffer, vp, walls) {
+		const vd = this.videoDriver();
+		const stencilcol = new Color(0, 0, 0xff, 0x80);
+		vd.pushDrawingBuffer(stencilBuffer);
+		for (const wp of walls) {
+			const origin = new Point(wp.BBox.x - vp.x, wp.BBox.y - vp.y);
+			stencilcol.r = wp.wallFlag & WF_DITHER ? 0x80 : 0xff;
+			stencilcol.g = wp.wallFlag & WF_COVERANIMS ? stencilcol.r : 0;
+			vd.drawPolygon(
+				wp,
+				origin,
+				new Color(stencilcol.r, stencilcol.g, stencilcol.b, stencilcol.a),
+				true,
+				BlitFlags.NONE,
+			);
+		}
+		vd.popDrawingBuffer();
 	}
 
 	/** DrawOverheadText (Map.cpp) — mechanical port, unverified (host text raster). */
@@ -1518,11 +2037,6 @@ export class AreaMap extends Scriptable {
 	/** DrawPortal (Map.cpp) — mechanical port, unverified (host raster). */
 	drawPortal(ip, enable) {
 		this.services.drawPortal?.(this, ip, enable);
-	}
-
-	/** DrawStencil (Map.cpp) — mechanical port, unverified (host stencil raster). */
-	drawStencil(stencilBuffer, vp, walls) {
-		this.services.drawStencil?.(this, stencilBuffer, vp, walls);
 	}
 
 	/** DrawWallPolygons (Map.cpp) — mechanical port, unverified (host wall raster). */
@@ -2001,11 +2515,6 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	/** RedrawScreenStencil (Map.cpp) — mechanical port, unverified (host stencil raster). */
-	redrawScreenStencil(vp, walls) {
-		this.services.redrawScreenStencil?.(this, vp, walls);
-	}
-
 	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
 	removeMapNote(point) {
 		for (let i = 0; i < this.mapnotes.length; i++) {
@@ -2068,31 +2577,6 @@ export class AreaMap extends Scriptable {
 		const bmp = this.services.getImageMgr?.(bgResRef);
 		this.Background = bmp?.getSprite2D?.() ?? null;
 		this.BgDuration = duration;
-	}
-
-	/** SetDrawingStencilForAreaAnimation (Map.cpp) — mechanical port, unverified (host stencil). */
-	setDrawingStencilForAreaAnimation(anim, vp) {
-		return this.services.setDrawingStencilForAreaAnimation?.(this, anim, vp) ?? 0;
-	}
-
-	/** SetDrawingStencilForObject (Map.cpp) — mechanical port, unverified (host stencil). */
-	setDrawingStencilForObject(object, objectRgn, walls, viewPortOrigin) {
-		this.services.setDrawingStencilForObject?.(this, object, objectRgn, walls, viewPortOrigin);
-	}
-
-	/** SetDrawingStencilForProjectile (Map.cpp) — mechanical port, unverified (host stencil). */
-	setDrawingStencilForProjectile(pro, viewPort) {
-		return this.services.setDrawingStencilForProjectile?.(this, pro, viewPort) ?? 0;
-	}
-
-	/** SetDrawingStencilForScriptable (Map.cpp) — mechanical port, unverified (host stencil). */
-	setDrawingStencilForScriptable(scriptable, vp) {
-		return this.services.setDrawingStencilForScriptable?.(this, scriptable, vp) ?? 0;
-	}
-
-	/** SetDrawingStencilForScriptedAnimation (Map.cpp) — mechanical port, unverified (host stencil). */
-	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
-		return this.services.setDrawingStencilForScriptedAnimation?.(this, anim, viewPort, height) ?? 0;
 	}
 
 	// SetPriority is ported as the private #setPriority above (private upstream);

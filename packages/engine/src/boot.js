@@ -41,7 +41,7 @@ import {
 	DF_OPENENDWINDOW,
 } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
-import { StrRefs } from "./core/DisplayMessage.js";
+import { DisplayMessage, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game, RestChecks } from "./core/Game.js";
@@ -130,9 +130,8 @@ import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTlkSync } from "./plugins/TLKImporter/TLKImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
-/** Decoded BAM frames are RGBA with a real alpha channel. Upstream BAM frames are
- * colour-keyed (HasTransparency, Sprite2D.cpp:73–76), so the sprite must report
- * transparency or BlitSpriteClipped would drop BLENDED (SDLVideo.cpp:464–466). */
+/** 32-bit BAM frames (V2) decode to RGBA with a real alpha channel, so they report
+ * transparency (Sprite2D.cpp:73–76) and BlitSpriteClipped keeps BLENDED (SDLVideo.cpp:464–466). */
 const BAM_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
@@ -497,6 +496,15 @@ export function createResourceCache(scheduler, { logger = mainLogger, compressio
 			const frames = [];
 			for (let i = 0; i < bam.logicalFrameCount; i++) {
 				try {
+					// BAMImporter::GetFrameInternal (BAMImporter.cpp:143–175): a V1 frame is a
+					// Paletted8Bit sprite over the BAM's palette with the compressed colour as
+					// its key; V2 frames are 32-bit (GetV2Frame, :177–200).
+					if (bam.palette) {
+						const d = bam.decodeFrameIndices(i);
+						const fmt = PixelFormat.paletted8Bit(bam.palette, true, bam.compressedColorIndex);
+						frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.indices, fmt, d.w));
+						continue;
+					}
 					const d = bam.decodeFrame(i, bam.palette);
 					frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, BAM_RGBA, d.w * 4));
 				} catch (err) {
@@ -1080,7 +1088,8 @@ export async function bootEngine({
 		setScreenShake: (vec, count) => timer.setScreenShake(vec, count),
 		displayStringName: (strref, actor) => emitString(getString(strref), actor),
 		// raster/audio limbs are no-op seams for now (movies/sounds skipped, owner)
-		createAnimations: () => [],
+		// Projectile::CreateAnimations (Projectile.cpp:45–70) → gamedata->GetFactoryResource
+		getFactoryResource: (ref) => cache.peekBamFactory(ref),
 		getPalette: () => null,
 		getPalette32: () => null,
 		createLight: () => null,
@@ -1351,6 +1360,13 @@ export async function bootEngine({
 	);
 	actorServices.gameData = gameData;
 	fxServices.gameData = gameData;
+	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
+	// 248–251): outline and GUI colours come from colors.2da.
+	gameData.preloadColors();
+	const displaymsg = new DisplayMessage({
+		loadTable: (name, silent) => gameData.loadTable(name, silent),
+		getColor: (name) => gameData.getColor(name),
+	});
 	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
 	// abilities, feat/modal spells, opcode 146 …); it was never installed here.
 	actorServices.applySpell = projectileServices.applySpell;
@@ -1482,6 +1498,7 @@ export async function bootEngine({
 		},
 		getFormation,
 		getCurrentArea: () => gameRef.game?.getCurrentArea() ?? null,
+		displaymsg,
 	});
 	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
 	const hasScreenFlag = (flag) => Boolean(coreGameControl.getScreenFlags() & (1 << flag));
@@ -1597,6 +1614,17 @@ export async function bootEngine({
 		shouldRun: (actor) => coreGameControl.shouldRun(actor),
 		onMouseDown: (me, mod) => coreGameControl.onMouseDown(me, mod),
 		onMouseUp: (me, mod) => coreGameControl.onMouseUp(me, mod),
+		// GameControl::DrawSelf's outline passes (GameControl.cpp:465–553, 583–585)
+		outlineInfoPoints: () => coreGameControl.outlineInfoPoints(),
+		outlineDoors: () => coreGameControl.outlineDoors(),
+		outlineContainers: () => coreGameControl.outlineContainers(),
+		/** GameControl::overMe — the hovered scriptable (set by mouse-over). */
+		get overMe() {
+			return coreGameControl.overMe;
+		},
+		set overMe(v) {
+			coreGameControl.overMe = v;
+		},
 		get dialogHandler() {
 			return dialogHandler;
 		},
@@ -1695,6 +1723,9 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:45)
+					getFactoryResource: (ref) => cache.peekBamFactory(ref),
+					displaymsg,
 					inCutSceneMode: () => gameControl.inCutSceneMode(),
 					getCutsceneRunner: () => gameControl.getCutSceneRunner(),
 					onDebugEvent: emitDebugEvent,

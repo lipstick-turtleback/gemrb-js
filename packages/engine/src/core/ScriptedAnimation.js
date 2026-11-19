@@ -36,6 +36,7 @@ import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { GEM_CURRENT_POS } from "./Streams/DataStream.js";
+import { VideoDriver } from "./Video/Video.js";
 
 // TranslucentShadows (ScriptedAnimation.cpp:41) — the global "Translucent
 // Shadows" dictionary setting, read by the VVC constructor.
@@ -126,7 +127,7 @@ export class ScriptedAnimation {
 		// Injected platform/services (upstream reads core globals).
 		this.getMilliseconds = options.getMilliseconds ?? (() => Date.now());
 		this.game = options.game ?? null;
-		this.videoDriver = options.videoDriver ?? null;
+		this._videoDriver = options.videoDriver ?? null;
 		this.getFactoryResource = options.getFactoryResource ?? (() => null);
 		this.getPalette = options.getPalette ?? (() => null);
 		this.getPalette16 = options.getPalette16 ?? (() => []);
@@ -164,6 +165,15 @@ export class ScriptedAnimation {
 		this.effect_owned = false;
 		this.soundHandle = null;
 		this.starttime = 0;
+	}
+
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	get videoDriver() {
+		return this._videoDriver ?? VideoDriver;
+	}
+
+	set videoDriver(v) {
+		this._videoDriver = v;
 	}
 
 	/** PrepareAnimation (ScriptedAnimation.cpp:43–66). */

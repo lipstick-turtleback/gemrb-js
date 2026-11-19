@@ -47,13 +47,30 @@ test("Container TryPickLock unlocks on success (Container.cpp:133)", () => {
 	assert.equal(c.isLocked(), false);
 });
 
-test("Container AddItem pile refresh (Container.cpp)", () => {
-	let refreshed = 0;
-	const c = new Container({ refreshGroundIcons: () => refreshed++ });
+test("Container AddItem/RemoveItem refresh a pile's ground icons (Container.cpp:93–131)", () => {
+	const sprites = [];
+	const gameData = {
+		getItem: (ref) => ({ GroundIcon: `G${ref}` }),
+		getBAMSprite: (ref, cycle, frame) => {
+			sprites.push([ref, cycle, frame]);
+			return { ref };
+		},
+	};
+	const c = new Container({ gameData });
 	c.containerType = IE_CONTAINER_PILE;
-	c.addItem({ ItemResRef: "ITEM1", Usages: [1], MaxStackAmount: 1 });
-	assert.ok(refreshed >= 1, "pile refresh on add");
-	assert.equal(c.inventory.getSlotCount(), 1);
+	for (const ref of ["A", "B", "C", "D"])
+		c.addItem({ ItemResRef: ref, Usages: [1], MaxStackAmount: 1 });
+	assert.equal(c.inventory.getSlotCount(), 4);
+	assert.deepEqual(sprites[0], ["GA", 0, 0], "GetBAMSprite(GroundIcon, 0, 0)");
+	assert.equal(c.groundicons.filter(Boolean).length, 3, "MAX_GROUND_ICON_DRAWN");
+	c.removeItem(0, 0);
+	c.removeItem(0, 0);
+	c.removeItem(0, 0);
+	assert.deepEqual(
+		c.groundicons.map((g) => g?.ref ?? null),
+		["GD", null, null],
+		"emptied slots clear their icon",
+	);
 });
 
 test("Container CanDetectTrap (Container.cpp)", () => {

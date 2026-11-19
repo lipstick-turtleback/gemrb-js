@@ -37,7 +37,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
-import { Point, SearchmapPoint, Size } from "../Region.js";
+import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { memoSvc } from "../ServiceCache.js";
@@ -58,6 +58,8 @@ import {
 	LSR_OK,
 	Spellbook,
 } from "../Spellbook.js";
+import { BlitFlags } from "../Sprite2D.js";
+import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
@@ -4394,7 +4396,7 @@ export class Actor extends Movable {
 			return;
 		// iwd has this flag saved in the creature
 		if (this.Modified[IE.IE_AVATARREMOVAL]) return;
-		if (!this.drawingRegion?.intersectsRegion?.(vp)) return;
+		if (!this.drawingRegion().intersectsRegion(vp)) return;
 		// explored or visibilitymap (bird animations are visible in fog); 0 means opaque
 		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT], 255);
 		const State = this.Modified[IE.IE_STATE_ID];
@@ -4422,7 +4424,7 @@ export class Actor extends Movable {
 		if (!this.currentStance?.anim?.length) return; // something is wrong, ignore the rest of the vvcs
 		const face = this.getOrientation();
 		let f = flags;
-		if (this.AppearanceFlags & 2 /* APP_HALFTRANS */) f |= 4; // BlitFlags::HALFTRANS
+		if (this.AppearanceFlags & 2 /* APP_HALFTRANS */) f |= BlitFlags.HALFTRANS;
 		// mirror images + blurred copies + actor itself (host raster seam)
 		this.services.drawActor?.(this, vp, baseTint, t, f, face);
 		// draw videocells over the actor
@@ -4438,8 +4440,8 @@ export class Actor extends Movable {
 		let f = flags;
 		const anims = this.getAnims?.();
 		if (!anims?.lockPalette) {
-			f |= 1; // BlitFlags::COLOR_MOD
-			if (tint.a < 255) f |= 2; // BlitFlags::ALPHA_MOD
+			f |= BlitFlags.COLOR_MOD;
+			if (tint.a < 255) f |= BlitFlags.ALPHA_MOD;
 		}
 		for (const part of animParts ?? []) {
 			const anim = part.first;
@@ -4447,7 +4449,13 @@ export class Actor extends Movable {
 			const currentFrame = anim?.currentFrame?.();
 			if (currentFrame) {
 				if (palette) palette.translucentShadowColor?.(this.svc().translucentShadows);
-				this.services.blitGameSpriteWithPalette?.(currentFrame, palette, p, f, tint);
+				(this.services?.videoDriver ?? VideoDriver)?.blitGameSpriteWithPalette(
+					currentFrame,
+					palette,
+					p,
+					f,
+					tint,
+				);
 			}
 		}
 	}
@@ -8204,8 +8212,13 @@ export class Actor extends Movable {
 				expandBox(box, r);
 			}
 		}
-		// drawingRegion is the box containing all gfx attached to the actor
-		this.drawingRegion = box;
+		// drawingRegion is the box containing all gfx attached to the actor (Actor.h:527)
+		this._drawingRegion = new Region(box.x, box.y, box.w, box.h);
+	}
+
+	/** DrawingRegion (Actor.h:900): the box UpdateDrawingRegion last computed. */
+	drawingRegion() {
+		return this._drawingRegion ?? super.drawingRegion();
 	}
 
 	/** Actor::UpdateDrawingState's VVC pass (Actor.cpp:8568–8596) — verified, unit-tested. */

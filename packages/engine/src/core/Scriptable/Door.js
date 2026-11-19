@@ -227,6 +227,7 @@ export class Door extends Highlightable {
 		// current state's cells, preserving terrain and actor bits.
 		const open = Boolean(this.isOpen());
 		const outline = this.doorTrigger?.statePolygon?.(open);
+		this.outline = outline ?? null; // Door.cpp:68 — the Highlightable outline
 		if (outline?.BBox) {
 			this.Pos = new Point(
 				outline.BBox.x + Math.trunc(outline.BBox.w / 2),

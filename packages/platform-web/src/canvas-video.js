@@ -62,6 +62,34 @@ export function shadeRGBA(rgba, flags, tint) {
 }
 
 /**
+ * A paletted (8-bit) sprite as RGBA: each index looks up the palette colour; the colour
+ * key index is fully transparent (PixelFormat::Paletted8Bit with HasColorKey).
+ * @param {Uint8Array} indices
+ * @param {number} w
+ * @param {number} h
+ * @param {number} pitch bytes per row
+ * @param {{colors: {r:number,g:number,b:number,a:number}[]}} palette
+ * @param {number} colorKey index, or -1 for none
+ */
+export function paletteToRGBA(indices, w, h, pitch, palette, colorKey) {
+	const out = new Uint8ClampedArray(w * h * 4);
+	const colors = palette.colors;
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			const idx = indices[y * pitch + x];
+			const o = (y * w + x) * 4;
+			if (idx === colorKey) continue; // stays 0,0,0,0
+			const c = colors[idx];
+			out[o] = c.r;
+			out[o + 1] = c.g;
+			out[o + 2] = c.b;
+			out[o + 3] = c.a ?? 255;
+		}
+	}
+	return out;
+}
+
+/**
  * The texture alpha of RenderCopyShaded (SDL20Video.cpp:565–573): the tint alpha with
  * ALPHA_MOD, otherwise opaque; HALFTRANS halves it. Returns 0..1.
  */
@@ -175,44 +203,69 @@ export function createCanvasVideo(canvas, opts = {}) {
 		}
 	}
 
-	// SDLTextureSprite2D: one canvas per sprite pixel buffer, plus shaded copies.
-	const textures = new WeakMap(); // Sprite2D -> { pixels, base, shaded: Map }
+	// SDLTextureSprite2D: one canvas per sprite pixel buffer (per palette version for a
+	// paletted sprite: SDL re-uploads the surface palette when it changes), plus shaded copies.
+	const textures = new WeakMap(); // Sprite2D -> { pixels, bases: Map, shaded: Map }
+	const toCanvas = (rgba, w, h) => {
+		const c = mkCanvas(Math.max(1, w), Math.max(1, h));
+		if (w > 0 && h > 0) c.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
+		return c;
+	};
 	const textureFor = (spr) => {
 		let t = textures.get(spr);
-		if (t && t.pixels === spr.pixels) return t;
+		if (!t || t.pixels !== spr.pixels) {
+			t = { pixels: spr.pixels, bases: new Map(), shaded: new Map() };
+			textures.set(spr, t);
+		}
+		const fmt = spr.format;
+		const pal = fmt?.Bpp === 1 ? fmt.palette : null;
+		const palKey = pal ? (pal.version?.value ?? 0) : -1;
+		let base = t.bases.get(palKey);
+		if (base) return { base, palKey, t };
 		const { w, h } = spr.Frame;
-		let base;
 		const px = spr.pixels;
 		if (px && typeof px === "object" && "width" in px && !ArrayBuffer.isView(px)) {
-			base = px; // already a canvas / ImageBitmap
+			// a canvas is used as is; an ImageBitmap is copied once into a canvas so the
+			// shaded variants (COLOR_MOD/GREY/SEPIA) can read its pixels
+			if (typeof px.getContext === "function") {
+				base = px;
+			} else {
+				base = mkCanvas(Math.max(1, px.width), Math.max(1, px.height));
+				base.getContext("2d").drawImage(px, 0, 0);
+			}
+		} else if (pal) {
+			base = toCanvas(
+				paletteToRGBA(px, w, h, spr.pitch || w, pal, fmt.HasColorKey ? fmt.ColorKey : -1),
+				w,
+				h,
+			);
 		} else {
-			base = mkCanvas(Math.max(1, w), Math.max(1, h));
+			let rgba = new Uint8ClampedArray(w * h * 4);
 			if (px && w > 0 && h > 0) {
 				const pitch = spr.pitch || w * 4;
-				let rgba = new Uint8ClampedArray(px.buffer, px.byteOffset, Math.min(px.length, pitch * h));
-				if (pitch !== w * 4) {
-					const tight = new Uint8ClampedArray(w * h * 4);
+				const src = new Uint8ClampedArray(px.buffer, px.byteOffset, Math.min(px.length, pitch * h));
+				if (pitch === w * 4) rgba = src;
+				else
 					for (let y = 0; y < h; y++)
-						tight.set(rgba.subarray(y * pitch, y * pitch + w * 4), y * w * 4);
-					rgba = tight;
-				}
-				base.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
+						rgba.set(src.subarray(y * pitch, y * pitch + w * 4), y * w * 4);
 			}
+			base = toCanvas(rgba, w, h);
 		}
-		t = { pixels: px, base, shaded: new Map() };
-		textures.set(spr, t);
-		return t;
+		// a pile icon flips palette colour 1 every blit (Container.cpp:45–62): keep a few versions
+		if (t.bases.size >= 4) t.bases.clear();
+		t.bases.set(palKey, base);
+		return { base, palKey, t };
 	};
 	const imageFor = (spr, flags, tint) => {
-		const t = textureFor(spr);
+		const { base, palKey, t } = textureFor(spr);
 		const mod = flags & F.COLOR_MOD && tint;
 		const grey = flags & F.GREY ? 1 : flags & F.SEPIA ? 2 : 0;
-		if (!mod && !grey) return t.base;
-		const key = `${grey}|${mod ? `${tint.r},${tint.g},${tint.b}` : ""}`;
+		if (!mod && !grey) return base;
+		const key = `${palKey}|${grey}|${mod ? `${tint.r},${tint.g},${tint.b}` : ""}`;
 		let img = t.shaded.get(key);
 		if (img) return img;
-		const { width: w, height: h } = t.base;
-		const src = t.base.getContext("2d").getImageData(0, 0, w, h).data;
+		const { width: w, height: h } = base;
+		const src = base.getContext("2d").getImageData(0, 0, w, h).data;
 		img = mkCanvas(w, h);
 		img.getContext("2d").putImageData(new ImageData(shadeRGBA(src, flags, tint), w, h), 0, 0);
 		if (t.shaded.size >= 16) t.shaded.clear(); // bounded: tints follow lighting

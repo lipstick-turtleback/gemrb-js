@@ -25,6 +25,7 @@ import { Point, Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { VideoDriver } from "./Video/Video.js";
 
 // Phase (Particles.h:28–30).
 export const P_GROW = 0;
@@ -111,7 +112,7 @@ export class Particles {
 	constructor(s, options = {}) {
 		this.getMilliseconds = options.getMilliseconds ?? (() => Date.now());
 		this.game = options.game ?? null;
-		this.videoDriver = options.videoDriver ?? null;
+		this._videoDriver = options.videoDriver ?? null;
 		this.loadTable = options.loadTable ?? null;
 		this.fragments = null;
 
@@ -130,6 +131,15 @@ export class Particles {
 		this.spawn_type = SP_SPAWN.NONE;
 
 		if (!inited) initSparks(this.loadTable); // Particles.cpp:64
+	}
+
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	get videoDriver() {
+		return this._videoDriver ?? VideoDriver;
+	}
+
+	set videoDriver(v) {
+		this._videoDriver = v;
 	}
 
 	/** SetBitmap (Particles.cpp:74–77) — fragments injected (CharAnimations). */

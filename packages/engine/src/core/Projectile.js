@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 88% (partial) / 80% (partial)
+// Readiness: 90% (partial) / 80% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -44,6 +44,7 @@ import { Point, Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { VideoDriver } from "./Video/Video.js";
 
 // GA_BIGBAD (Actor.h:157).
 const GA_BIGBAD = 131072;
@@ -956,9 +957,9 @@ export class Projectile {
 		if (this.ExtFlags & PEF.TINT) {
 			s.staticTint?.(this.Gradients[0]);
 		}
-		this.travelData.anim = s.createAnimations?.(this.BAMRes1, this.Seq1) ?? [];
+		this.travelData.anim = this.createAnimations(this.BAMRes1, this.Seq1); // Projectile.cpp:45–70
 		if (this.travelData.flags & PTF.SHADOW) {
-			this.shadowAnim = s.createAnimations?.(this.BAMRes2, this.Seq2) ?? [];
+			this.shadowAnim = this.createAnimations(this.BAMRes2, this.Seq2);
 		}
 		if (this.travelData.flags & PTF.SMOKE) {
 			this.getSmokeAnim?.();
@@ -1390,10 +1391,57 @@ export class Projectile {
 
 	/** Draw (Projectile.cpp:2098–2106) — mechanical port, unverified (host blit). */
 	draw(spr, p, flags, overrideTint) {
-		const pal = spr?.format?.()?.Bpp === 1 ? this.palette : null;
+		const pal = spr?.format?.Bpp === 1 ? this.palette : null; // spr->Format().Bpp
 		let f = flags;
 		if (f & BlitFlags.COLOR_MOD) f |= BlitFlags.ALPHA_MOD;
-		this.services.blitGameSpriteWithPalette?.(spr, pal, p, f | BlitFlags.BLENDED, overrideTint);
+		(this.services?.videoDriver ?? VideoDriver)?.blitGameSpriteWithPalette(
+			spr,
+			pal,
+			p,
+			f | BlitFlags.BLENDED,
+			overrideTint,
+		);
+	}
+
+	/**
+	 * Draw(const Region& viewport, BlitFlags) (Projectile.cpp:1409–1441), the public
+	 * overload Map::DrawMap calls; `draw(spr, p, …)` above is the private sprite overload.
+	 */
+	drawView(viewport, flags) {
+		if (this.ExtFlags & PEF.WALL && this.services.inDebugMode?.("PROJECTILES")) {
+			const w = this.Extension.wall;
+			const origin = new Point(w.BBox.x - viewport.origin.x, w.BBox.y - viewport.origin.y);
+			(this.services?.videoDriver ?? VideoDriver)?.drawPolygon(
+				w,
+				origin,
+				new Color(255, 0, 0, 255),
+				false,
+			);
+		}
+		switch (this.state) {
+			case ProjectileState.AWAITING_TRIGGER:
+			case ProjectileState.EXPLODING:
+			case ProjectileState.EXPLODING_AGAIN:
+				// enable the travel projectile at trigger/explosion time
+				if (this.Extension?.AFlags & PAF.VISIBLE) this.drawTravel(viewport, flags);
+				if (
+					this.state === ProjectileState.EXPLODING ||
+					this.state === ProjectileState.EXPLODING_AGAIN
+				) {
+					this.drawExplosion(viewport, flags);
+				}
+				return;
+			case ProjectileState.TRAVELLING:
+			case ProjectileState.HIT:
+				// there is no Extension for simple traveling projectiles
+				this.drawTravel(viewport, flags);
+				return;
+			case ProjectileState.BURNING_DOWN:
+				this.drawChildren(viewport, flags);
+				return;
+			default:
+				return;
+		}
 	}
 
 	/** DrawChildren (Projectile.cpp:1455–1461) — mechanical port, unverified. */

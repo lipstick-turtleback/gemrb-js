@@ -17,6 +17,7 @@
 // is the host's.
 
 import { Region } from "./Region.js";
+import { VideoDriver } from "./Video/Video.js";
 
 // SpriteSheet.h:48 — the null region returned for an invalid/occupied segment.
 const NULL_REGION = new Region(0, 0, -1, -1);
@@ -27,7 +28,16 @@ export class SpriteSheet {
 		this.Sheet = sheet; // SpriteSheet.h:21
 		this.RegionMap = new Map(); // SpriteSheet.h:18
 		this.SheetRegion = sheet ? sheet.Frame : new Region(); // SpriteSheet.h:16, :26
-		this.videoDriver = options.videoDriver ?? null;
+		this._videoDriver = options.videoDriver ?? null;
+	}
+
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	get videoDriver() {
+		return this._videoDriver ?? VideoDriver;
+	}
+
+	set videoDriver(v) {
+		this._videoDriver = v;
 	}
 
 	/** operator[] (SpriteSheet.h:33–36) — default-inserts an empty Region. */

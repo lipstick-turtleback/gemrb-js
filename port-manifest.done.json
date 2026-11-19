@@ -106,10 +106,11 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/AreaAnimation.js",
 			"tests": [
-				"packages/engine/test/batch10-tile-areaanim.test.js"
+				"packages/engine/test/batch10-tile-areaanim.test.js",
+				"packages/engine/test/map-drawables.test.js"
 			],
 			"round": 386,
-			"notes": "InitAnimation/Schedule/GetHeight/DrawingRegion/Update/Draw; gamedata/timeStruct/videoDriver injected; copy append quirk kept",
+			"notes": "InitAnimation/Schedule/GetHeight/DrawingRegion/Update/Draw; gamedata/timeStruct/videoDriver injected; copy append quirk kept · r922 (draw-move milestone 2): copies are made by Map.AddAnimation so InitAnimation loads the cycles; copyFrom copies the animation list.",
 			"portPercent": 100
 		},
 		"core/AreaAnimation.h": {
@@ -3568,7 +3569,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 910,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800).",
 			"tests": [
 				"packages/core/test/area.test.js",
 				"packages/core/test/are-writer.test.js",
@@ -3589,7 +3590,7 @@
 			"tests": [
 				"packages/core/test/bam.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): BAM decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"notes": "Phase 2 (core-mirror-gemrb): BAM decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r922 (draw-move milestone 2): boot's frame factory makes Paletted8Bit + colour-key sprites for V1 frames (GetFrameInternal :143–175).",
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
@@ -4832,6 +4833,16 @@
 			"tests": [
 				"packages/engine/test/video-blit.test.js",
 				"packages/platform-web/test/canvas-video.test.js"
+			]
+		},
+		{
+			"source": "core/Map.cpp DrawMap + stencils + DrawHighlightables, core/GUI/GameControl.cpp Outline*, drawables' frame loading (draw-move milestone 2)",
+			"target": "packages/engine/src/core/Map.js (drawMap, selectObject, stencils), GameControl.js outlines, AreaAnimation/Projectile/Container frame loading; apps/game draws through map.drawMap",
+			"status": "verified",
+			"notes": "The world is drawn by the engine's Map::DrawMap through the engine Video driver. Interim host seams: drawTerrain (milestone 4), drawActorInterim (milestone 3). decisions.md 2026-11-19.",
+			"tests": [
+				"packages/engine/test/map-stencil.test.js",
+				"packages/engine/test/map-drawables.test.js"
 			]
 		}
 	]

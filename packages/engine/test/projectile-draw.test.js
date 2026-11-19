@@ -13,14 +13,16 @@ test("Draw: 8bpp uses palette; COLOR_MOD adds ALPHA_MOD; always BLENDED", () => 
 	const ctx = {
 		palette: "PAL",
 		services: {
-			blitGameSpriteWithPalette: (s, pal, p, f) => {
-				blit = { pal, f };
+			videoDriver: {
+				blitGameSpriteWithPalette: (s, pal, p, f) => {
+					blit = { pal, f };
+				},
 			},
 		},
 	};
 	Projectile.prototype.draw.call(
 		ctx,
-		{ format: () => ({ Bpp: 1 }) },
+		{ format: { Bpp: 1 } }, // spr->Format().Bpp
 		{ x: 0, y: 0 },
 		BlitFlags.COLOR_MOD,
 	);

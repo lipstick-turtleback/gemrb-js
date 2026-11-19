@@ -20,15 +20,25 @@ import { GFFlags } from "./globals.js";
 import { Point } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { VideoDriver } from "./Video/Video.js";
 
 /** TileOverlay (TileOverlay.h:14–39). */
 export class TileOverlay {
 	constructor(size, options = {}) {
 		this.size = size; // TileOverlay.h:16
 		this.tiles = []; // TileOverlay.h:17
-		this.videoDriver = options.videoDriver ?? null;
+		this._videoDriver = options.videoDriver ?? null;
 		this.game = options.game ?? null;
 		this.hasFeature = options.hasFeature ?? (() => false);
+	}
+
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	get videoDriver() {
+		return this._videoDriver ?? VideoDriver;
+	}
+
+	set videoDriver(v) {
+		this._videoDriver = v;
 	}
 
 	/** AddTile (TileOverlay.cpp:13–16). */

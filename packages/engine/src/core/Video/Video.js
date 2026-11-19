@@ -99,6 +99,19 @@ export class VideoBuffer {
 	}
 }
 
+/**
+ * VideoDriver (Video.h:206, assigned in Interface.cpp:1086) — the engine-wide video driver.
+ * An ES live binding: importers read the current driver; the host installs it with
+ * setVideoDriver once its platform driver exists (after boot).
+ * @type {Video|null}
+ */
+export let VideoDriver = null;
+
+/** Install the engine-wide video driver (Interface.cpp:1086). */
+export function setVideoDriver(video) {
+	VideoDriver = video;
+}
+
 /** BufferFormat (Video.h:61–68). */
 export const BufferFormat = Object.freeze({
 	DISPLAY: 0,

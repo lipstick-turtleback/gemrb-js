@@ -8,8 +8,10 @@ import {
 	ADIRF,
 	ASI,
 	avatarStance,
+	BlitFlags,
 	BufferFormat,
 	bootEngine,
+	Color,
 	composeAreaView,
 	FogMapData,
 	FogRenderer,
@@ -19,11 +21,15 @@ import {
 	INFO_DOOR,
 	LOG_LEVEL,
 	MAX_ORIENT,
+	MapDebugFlags,
 	mainLogger,
+	Point,
 	parseBam,
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
+	Sprite2D,
+	setVideoDriver,
 	stanceAnimRef,
 	TRAP,
 	TRIGGER,
@@ -119,16 +125,12 @@ import { createLogControl, mountLogPanel } from "./log-console.js";
 import {
 	ANI_DEFAULT_FRAMERATE,
 	animFrame,
-	areaAnimFrame,
 	bodyLayout,
 	bodyPaletteFor,
 	createAnimation,
 	cycleForStance,
-	drawActorFrame,
 	listAreaRefs,
 	mirrorsBodyFacing,
-	painterOrder,
-	projectileFrame,
 	resolveActorBody,
 	STANCE,
 	STANCE_ONCE,
@@ -159,27 +161,12 @@ window.addEventListener(
 	{ once: true },
 );
 
-function polyBounds(poly) {
-	let x0 = Infinity;
-	let y0 = Infinity;
-	let x1 = -Infinity;
-	let y1 = -Infinity;
-	for (const p of poly) {
-		x0 = Math.min(x0, p.x);
-		y0 = Math.min(y0, p.y);
-		x1 = Math.max(x1, p.x);
-		y1 = Math.max(y1, p.y);
-	}
-	return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}
-
 /** Decoded standing frames cached per actor (the loop redraws them at live positions). */
 let spriteCache = new WeakMap();
 /** Actors with an in-flight stance re-decode (don't stack duplicate decodes). */
 const spritePending = new WeakSet();
 /** Every decoded ImageBitmap, so a reboot/area-change can close() them (free GPU memory). */
 const liveBitmaps = new Set();
-const vvcBitmapCache = new WeakMap(); // Sprite2D -> ImageBitmap (VVC effect frames)
 /** Drop all sprite data from the previous area/frame batch before loading a new one. */
 function cleanupSprites() {
 	for (const bmp of liveBitmaps) bmp.close();
@@ -187,8 +174,6 @@ function cleanupSprites() {
 	spriteCache = new WeakMap();
 	bodyBamCache.clear();
 	bodyFramesCache.clear();
-	projBamCache.clear();
-	groundIconCache.clear();
 	warnedResources.clear(); // re-diagnose missing resources for the new area
 }
 
@@ -197,77 +182,6 @@ const bodyBamCache = new Map();
 /** Decoded cycle frames by animation+colors+file+cycle: turning, stance flips and
  * actors sharing an avatar reuse bitmaps instead of re-parsing/re-decoding. */
 const bodyFramesCache = new Map();
-
-/** Projectile BAM cycles decoded once per resref (null = decode failed/missing). */
-const projBamCache = new Map();
-const projBamPending = new Set();
-/**
- * Ground icons for loot piles (Container::RefreshGroundIcons/Draw, Container.cpp:45–131): each item's
- * GroundIcon BAM, cycle 0 frame 0, at the pile position (BAM hotspot positions it). GemRB blanks palette
- * entry 1 (the selection outline) unless the pile is highlighted, so two variants are kept.
- * Value: undefined = not requested, null = failed/missing, {normal, lit} = ready.
- */
-const groundIconCache = new Map();
-function groundIcon(eng, ref) {
-	const key = ref.toUpperCase();
-	if (!groundIconCache.has(key)) {
-		groundIconCache.set(key, undefined);
-		(async () => {
-			try {
-				const bytes = await eng.scheduler.getBytes(key, TYPE_BY_EXT.bam).catch(() => null);
-				if (!bytes) {
-					warnMissing(`ground icon BAM ${key} — not in install`);
-					return groundIconCache.set(key, null);
-				}
-				const bam = await parseBam({ name: key, bytes }, { compression: webCompression });
-				const first = bam.cycles[0]?.firstFrame ?? 0;
-				const variant = async (hideOutline) => {
-					const pal = bam.palette?.copy?.() ?? null;
-					if (pal && hideOutline) pal.colors[1].a = 0;
-					const d = bam.decodeFrame(first, pal ?? bam.palette ?? null);
-					const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
-					const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
-					liveBitmaps.add(image);
-					return { image, x: d.x, y: d.y };
-				};
-				groundIconCache.set(key, { normal: await variant(true), lit: await variant(false) });
-			} catch (err) {
-				warnMissing(`ground icon BAM ${key} not decodable: ${err?.message ?? err}`);
-				groundIconCache.set(key, null);
-			}
-		})();
-	}
-	return groundIconCache.get(key) ?? null;
-}
-
-/** Decode every cycle of a projectile BAM (BAMRes1) into ImageBitmaps. */
-async function projectileBam(eng, ref) {
-	const bytes = await eng.scheduler.getBytes(ref, TYPE_BY_EXT.bam).catch(() => null);
-	if (!bytes) {
-		warnMissing(`projectile BAM ${ref} — not in install`);
-		projBamCache.set(ref, null);
-		return;
-	}
-	try {
-		const bam = await parseBam({ name: ref, bytes }, { compression: webCompression });
-		const cycles = [];
-		for (const c of bam.cycles) {
-			const frames = [];
-			for (let i = 0; i < c.framesCount; i++) {
-				const d = bam.decodeFrame(c.firstFrame + i, null); // embedded V1 palette
-				const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
-				const image = await createImageBitmap(new ImageData(rgba, d.w, d.h));
-				liveBitmaps.add(image);
-				frames.push({ image, x: d.x, y: d.y });
-			}
-			cycles.push(frames);
-		}
-		projBamCache.set(ref, { cycles, born: performance.now() });
-	} catch (err) {
-		warnMissing(`projectile BAM ${ref} not decodable: ${err?.message ?? err}`);
-		projBamCache.set(ref, null);
-	}
-}
 
 /**
  * Resolve + decode an actor's stance BAM cycle (all frames); null keeps the
@@ -399,47 +313,6 @@ async function actorFrame(eng, actor) {
 }
 
 // VVC phases and ownership are updated by the engine before projecting frames.
-function renderVvcQueue(ctx, queue, side = 0) {
-	for (const vvc of queue ?? []) {
-		if (vvc.justCreated) continue; // ScriptedAnimation.cpp:576
-		// Actor::Draw splits attached VVCs by YOffset: < 0 under the sprite (shadows, ground glows),
-		// ≥ 0 over it (Actor.cpp:8717–8722,8845–8849). side: -1 under, +1 over, 0 all (area cells).
-		if (side < 0 && (vvc.YOffset ?? 0) >= 0) continue;
-		if (side > 0 && (vvc.YOffset ?? 0) < 0) continue;
-		const anim = vvc.anims?.[vvc.Phase * MAX_ORIENT + vvc.Orientation];
-		const sprite = anim?.currentFrame?.();
-		if (sprite?.pixels) {
-			const bmp = vvcBitmapCache.get(sprite);
-			if (bmp === undefined) {
-				vvcBitmapCache.set(sprite, null); // pending decode
-				const { w, h } = sprite.Frame;
-				const rgba = new Uint8ClampedArray(
-					sprite.pixels.buffer,
-					sprite.pixels.byteOffset,
-					sprite.pixels.length,
-				);
-				createImageBitmap(new ImageData(rgba, w, h))
-					.then((b) => {
-						vvcBitmapCache.set(sprite, b);
-						liveBitmaps.add(b);
-					})
-					.catch((err) => warnMissing(`VVC frame bitmap failed: ${err?.message ?? err}`));
-			} else if (bmp) {
-				const bp = vvc.Pos;
-				const px = bp.x + (vvc.XOffset || 0) - sprite.Frame.x;
-				const py = bp.y + (vvc.YOffset || 0) - (vvc.ZOffset || 0) - sprite.Frame.y;
-				// GemRB's ONE_MINUS_DST computes dst + src * (1 - dst)
-				// (SDL20Video.cpp:48–50), the canvas screen blend for opaque world pixels.
-				ctx.save();
-				if (vvc.Transparency & 0x8) ctx.globalCompositeOperation = "screen";
-				if (vvc.Transparency & 0x2) ctx.globalAlpha = 0.5;
-				ctx.drawImage(bmp, px, py);
-				ctx.restore();
-			}
-		}
-	}
-}
-
 /** Pre-decode every actor's standing frame once so the per-frame viewport draw is sync. */
 async function prefetchActorFrames(eng, map) {
 	let drawn = 0;
@@ -923,26 +796,7 @@ async function boot(filesystem, label) {
 	// DrawOverlays(viewport) culls to the viewport), and actors draw at Pos - viewport.
 	// origin (rendering-order.md), culled to the visible region. No full-map redraw.
 	const floorCanvas = document.createElement("canvas");
-	// Wall occlusion (Map.cpp wall stencils): wall polygons join the painter pass at
-	// their bottom row; redrawing the baked floor clipped to the polygon covers actors
-	// behind (north) while actors in front (south) draw over it.
-	let wallAreaObj = null;
-	let wallPolys = [];
-	const drawWall = (ctx, wall, repaint = null) => {
-		const b = wall.BBox;
-		ctx.save();
-		ctx.beginPath();
-		for (let i = 0; i < wall.vertices.length; i++) {
-			const p = wall.vertices[i];
-			if (i === 0) ctx.moveTo(p.x, p.y);
-			else ctx.lineTo(p.x, p.y);
-		}
-		ctx.closePath();
-		ctx.clip();
-		ctx.drawImage(floorCanvas, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h);
-		repaint?.(b);
-		ctx.restore();
-	};
+	let wallAreaObj = null; // the area whose WED walls the map holds
 	// The baked RGBA floor can be >100 MB; once uploaded to floorCanvas the CPU copy is
 	// dead weight (GemRB keeps ~5 KB paletted tiles, not a whole-area bitmap), so drop it.
 	let floorOwner = null;
@@ -1065,14 +919,8 @@ async function boot(filesystem, label) {
 	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
 	const gameVideo = createCanvasVideo(canvas);
 	gameVideo.pushDrawingBuffer(gameVideo.display); // the bottom of the buffer stack
-	let fogBuf = null;
-	let fogKey = "";
-	const hashBitmap = (bm, h) => {
-		const d = bm.data();
-		let hash = h;
-		for (let i = 0; i < d.length; i++) hash = Math.imul(hash ^ d[i], 16777619);
-		return hash >>> 0;
-	};
+	setVideoDriver(gameVideo); // Interface.cpp:1086 — the engine-wide VideoDriver
+	window.__grbVideo = gameVideo; // debug handle
 	const fogRenderer = new FogRenderer(false, {
 		videoDriver: gameVideo,
 		getFactoryResource: (ref) => eng.cache.peekBamFactory(ref),
@@ -1432,34 +1280,6 @@ async function boot(filesystem, label) {
 		byColor.set(color, cv);
 		return { ...frame, image: cv, x: frame.x + 1, y: frame.y + 1 };
 	};
-	// Lightmap tint cache: ImageBitmap -> Map(quantised "r,g,b" -> tinted canvas). An area's lightmap
-	// palette has only a handful of used colours, so this stays small.
-	const litCache = new WeakMap();
-	const litFrame = (frame, c) => {
-		if (c.r >= 250 && c.g >= 250 && c.b >= 250) return frame; // white = unchanged
-		const key = `${c.r >> 2},${c.g >> 2},${c.b >> 2}`;
-		let byColor = litCache.get(frame.image);
-		if (!byColor) {
-			byColor = new Map();
-			litCache.set(frame.image, byColor);
-		}
-		let cv = byColor.get(key);
-		if (!cv) {
-			const { width: w, height: h } = frame.image;
-			cv = document.createElement("canvas");
-			cv.width = w;
-			cv.height = h;
-			const g = cv.getContext("2d");
-			g.drawImage(frame.image, 0, 0);
-			g.globalCompositeOperation = "multiply";
-			g.fillStyle = `rgb(${c.r},${c.g},${c.b})`;
-			g.fillRect(0, 0, w, h);
-			g.globalCompositeOperation = "destination-in"; // restore the sprite's own alpha
-			g.drawImage(frame.image, 0, 0);
-			byColor.set(key, cv);
-		}
-		return { ...frame, image: cv };
-	};
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
 	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
 	// the BLUR state forcing 160. Returns 0..1 (0 = skip). Cutscene helpers like AR0602's
@@ -1472,397 +1292,189 @@ async function boot(filesystem, label) {
 		else if (st & IE.STATE_BLUR) trans = 160;
 		return (255 - trans) / 255;
 	};
-	// Per-stage frame timings (EMA, ms), shown in the fps overlay: update / floor+clear / entities /
-	// fog+tint+fade / labels. `?perf=gpu` also forces a GPU sync so the draw number includes raster time.
+	// --- World drawing: the engine's GameControl::DrawSelf → Map::DrawMap (decisions.md
+	// 2026-11-19, draw-move milestone 2). The engine draws the world 1:1 into a driver buffer
+	// the size of the visible world rect; the host scales that buffer onto the canvas (zoom is
+	// a host feature) and keeps only DOM text and HUD on top.
+	let worldBuf = null;
+	// Interim seam until milestone 4 (TileMap/TileOverlay tiles): the baked floor, door
+	// tile art and the global tint over it (TileOverlay draws each tile COLOR_MOD by the
+	// global tint, TileOverlay.cpp:27).
+	const floorSprite = { spr: null, of: null };
+	map.services.drawTerrain = (vp) => {
+		animateWater(performance.now());
+		if (floorSprite.of !== floorCanvas || floorSprite.spr.Frame.w !== floorCanvas.width) {
+			floorSprite.spr = new Sprite2D(
+				new Region(0, 0, floorCanvas.width, floorCanvas.height),
+				floorCanvas,
+			);
+			floorSprite.of = floorCanvas;
+		}
+		gameVideo.blitSpriteRegion(
+			floorSprite.spr,
+			new Region(vp.x, vp.y, vp.w, vp.h),
+			new Region(0, 0, vp.w, vp.h),
+			BlitFlags.NONE,
+		);
+		for (const o of interactives) {
+			if (o.kind === "door" && o.artCanvas && Boolean(o.door.isOpen()) !== Boolean(o.art.closed)) {
+				o.artSprite ??= new Sprite2D(
+					new Region(0, 0, o.artCanvas.width, o.artCanvas.height),
+					o.artCanvas,
+				);
+				gameVideo.blitGameSprite(
+					o.artSprite,
+					new Point(o.artX - vp.x, o.artY - vp.y),
+					BlitFlags.NONE,
+				);
+			}
+		}
+		const gtint = eng.game.getGlobalTint?.();
+		if (gtint) gameVideo.drawRect(new Region(0, 0, vp.w, vp.h), gtint, true, BlitFlags.MOD);
+	};
+	// Interim seam until milestone 3 (CharAnimations' animation loading): the host's actor
+	// frames as Sprite2Ds, drawn the way Actor::Draw / DrawActorSprite do (Actor.cpp:8325–
+	// 8352, 8670–8850) — under-VVCs, ground circle, the sprite with COLOR_MOD lighting and
+	// ALPHA_MOD translucency, over-VVCs. Wall stencils, time-stop grey and the global tint
+	// already arrive in `flags`/`tint` from Map::DrawMap.
+	const actorSprites = new WeakMap(); // ImageBitmap/canvas -> { plain, mirrored }
+	const spriteOf = (frame, mirrored) => {
+		let e = actorSprites.get(frame.image);
+		if (!e) {
+			e = {};
+			actorSprites.set(frame.image, e);
+		}
+		const key = mirrored ? "mirrored" : "plain";
+		if (!e[key]) {
+			const { width: w, height: h } = frame.image;
+			const spr = new Sprite2D(
+				new Region(mirrored ? w - frame.x : frame.x, frame.y, w, h),
+				frame.image,
+			);
+			if (mirrored) spr.renderFlags = BlitFlags.MIRRORX;
+			e[key] = spr;
+		}
+		return e[key];
+	};
+	const actorFrameNow = (actor) => {
+		const sprite = spriteCache.get(actor);
+		const frame = animFrame(sprite, performance.now());
+		return frame ? { frame, mirrored: sprite?.mirrored ?? false } : null;
+	};
+	map.services.actorDrawingRegion = (actor) => {
+		const f = actorFrameNow(actor);
+		const p = actor.Pos;
+		if (!f) return new Region(p.x - 16, p.y - 64, 32, 70);
+		const spr = spriteOf(f.frame, f.mirrored);
+		return new Region(p.x - spr.Frame.x, p.y - spr.Frame.y, spr.Frame.w, spr.Frame.h);
+	};
+	map.services.drawActorInterim = (actor, vp, baseTint, tint, flags) => {
+		const alpha = actorAlpha(actor);
+		if (alpha <= 0) return;
+		const t = new Color(tint.r, tint.g, tint.b, Math.round(alpha * 255));
+		const vvcFlags = flags & BlitFlags.STENCIL_MASK;
+		const h = actor.BBox?.h ?? 0;
+		for (const vvc of actor.vfxQueue ?? []) {
+			if (vvc.YOffset < 0) vvc.draw?.(vp, baseTint, h, vvcFlags);
+		}
+		const p = new Point(actor.Pos.x - vp.x, actor.Pos.y - vp.y);
+		if (selected.includes(actor)) {
+			gameVideo.drawEllipse(
+				new Region(p.x - 20, p.y - 6, 40, 20),
+				new Color(0x40, 0xff, 0x40, 0xff),
+				BlitFlags.BLENDED,
+			);
+		}
+		const f = actorFrameNow(actor);
+		if (f) {
+			const alive = !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+			const outline =
+				alive && (actor === hoveredActor || highlightCreaturesEl?.checked)
+					? outlineColor(actor)
+					: null;
+			const frame = outline ? outlinedFrame(f.frame, outline) : f.frame;
+			let fl = flags | BlitFlags.COLOR_MOD;
+			if (t.a < 255) fl |= BlitFlags.ALPHA_MOD;
+			if (actor.AppearanceFlags & 2 /* APP_HALFTRANS */) fl |= BlitFlags.HALFTRANS;
+			gameVideo.blitGameSprite(spriteOf(frame, f.mirrored), p, fl, t);
+		}
+		for (const vvc of actor.vfxQueue ?? []) {
+			if (vvc.YOffset >= 0) vvc.draw?.(vp, baseTint, h, vvcFlags);
+		}
+	};
+	// Per-stage frame timings (EMA, ms), shown in the fps overlay: map draw / present / labels.
 	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
 	const ema = (k, v) => {
 		pt[k] += (Math.min(v, 50) - pt[k]) * 0.1; // clamp startup/GC stalls so one outlier doesn't linger
 	};
+	let queuedActors = [];
 	const drawWorld = () => {
 		const _t0 = performance.now();
-		// GemRB advances visuals before drawing, including offscreen actors (Map.cpp:1050–1051).
-		for (const actor of map.actors) {
-			if (actor.InternalFlags & IF.REALLYDIED) actor.updateDrawingState();
-			else actor.updateVvcCells();
-		}
-		map.updateVVCells();
-		const now = performance.now();
+		const now = _t0;
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		// Clear the whole viewport first so no previous-frame pixel survives (the floor
-		// blit may not cover every dest pixel when zoomed out past the map edge / resized).
-		ctx.fillStyle = "#101014";
-		ctx.fillRect(0, 0, canvas.width, canvas.height);
-		ctx.imageSmoothingEnabled = false;
-		animateWater(now);
-		ctx.drawImage(floorCanvas, view.x, view.y, sw, sh, 0, 0, canvas.width, canvas.height);
-		const _t1 = performance.now();
-		ctx.setTransform(view.zoom, 0, 0, view.zoom, -view.x * view.zoom, -view.y * view.zoom);
-		// Door tile-art: blit the alternate-state cells over the baked floor (isOpen !== closed).
-		for (const o of interactives) {
-			if (o.kind === "door" && o.artCanvas && Boolean(o.door.isOpen()) !== Boolean(o.art.closed)) {
-				ctx.drawImage(o.artCanvas, o.artX, o.artY);
-			}
+		const vx = Math.floor(view.x);
+		const vy = Math.floor(view.y);
+		const vw = Math.ceil(sw) + 1;
+		const vh = Math.ceil(sh) + 1;
+		// A zero-sized stage (hidden/collapsed pane, mid-resize) has nothing to draw.
+		if (vw <= 1 || vh <= 1) {
+			labels.render([]);
+			return;
 		}
-		// Interactive outlines: doors always (subtle); the "Highlight objects"
-		// checkbox (default on) reveals every container/info-point/pile too; the
-		// hovered object is emphasized (GemRB reveals these on hover).
-		const highlightAll = highlightEl?.checked;
-		// One Path2D per style and a single stroke() each (was one beginPath+stroke per object —
-		// ~100 strokes a frame); objects outside the view are skipped.
-		const outlineNormal = new Path2D();
-		const outlineHover = new Path2D();
-		let anyNormal = false;
-		let anyHover = false;
-		for (const o of interactives) {
-			const hovered = o === hoveredObj;
-			if (o.kind !== "door" && !hovered && !highlightAll) continue;
-			const { poly, bbox } = shapeOf(o);
-			const r = bbox ?? (poly && poly.length ? polyBounds(poly) : null);
-			if (r && (r.x > view.x + sw || r.x + r.w < view.x || r.y > view.y + sh || r.y + r.h < view.y))
-				continue;
-			const path = hovered ? outlineHover : outlineNormal;
-			if (hovered) anyHover = true;
-			else anyNormal = true;
-			if (poly && poly.length >= 3) {
-				path.moveTo(poly[0].x, poly[0].y);
-				for (let i = 1; i < poly.length; i++) path.lineTo(poly[i].x, poly[i].y);
-				path.closePath();
-			} else if (bbox) {
-				path.rect(bbox.x, bbox.y, bbox.w, bbox.h);
-			}
-		}
-		if (anyNormal) {
-			ctx.strokeStyle = "rgba(96,160,255,0.30)";
-			ctx.lineWidth = 1 / view.zoom;
-			ctx.stroke(outlineNormal);
-		}
-		if (anyHover) {
-			ctx.strokeStyle = "rgba(255,208,64,0.95)";
-			ctx.lineWidth = 2 / view.zoom;
-			ctx.stroke(outlineHover);
-		}
-		const inView = (p) =>
-			p.x >= view.x - 64 &&
-			p.x <= view.x + sw + 64 &&
-			p.y >= view.y - 64 &&
-			p.y <= view.y + sh + 64;
-		// Ground-pile markers (interim loot icon; the real ground icons are the
-		// Container.refreshGroundIcons BAM seam). SelectObject (Map.cpp:86–140) returns PILE as soon as
-		// the next candidate actor is not dead, so ALL piles draw after the display-queue (dead)
-		// actors and before every living actor / animation / projectile.
-		const drawPiles = () => {
-			for (const o of interactives) {
-				if (o.kind !== "pile") continue;
-				const p = o.container.Pos;
-				if (!p || !inView(p)) continue;
-				const inv = o.container.inventory;
-				const count = inv.getSlotCount();
-				if (count === 0) continue; // emptied heap
-				// up to MAX_GROUND_ICON_DRAWN (3) icons, highest slot first like RefreshGroundIcons
-				let drew = false;
-				for (let i = Math.min(count, 3); i--; ) {
-					const ref = inv.getSlotItem(i)?.ItemResRef;
-					const itm = ref ? eng.gameData.getItem(ref.toUpperCase(), true) : null;
-					const icon = itm?.GroundIcon ? groundIcon(eng, itm.GroundIcon) : null;
-					if (!icon) continue;
-					const f = o === hoveredObj ? icon.lit : icon.normal;
-					ctx.drawImage(f.image, p.x - f.x, p.y - f.y);
-					drew = true;
-				}
-				if (drew) continue;
-				// fallback marker while the icons decode (or for items without a ground icon)
-				ctx.fillStyle = o === hoveredObj ? "#ffd080" : "#c8a850";
-				ctx.beginPath();
-				ctx.moveTo(p.x, p.y - 7);
-				ctx.lineTo(p.x + 6, p.y);
-				ctx.lineTo(p.x, p.y + 7);
-				ctx.lineTo(p.x - 6, p.y);
-				ctx.closePath();
-				ctx.fill();
-				ctx.strokeStyle = "rgba(0,0,0,0.6)";
-				ctx.lineWidth = 1 / view.zoom;
-				ctx.stroke();
-			}
-		};
-		// Depth-sorted entity painter pass (Map.cpp:1024–1143): actors and
-		// projectiles merged by feet-row Pos.y ascending (back-to-front) so nearer
-		// entities occlude farther ones. Actor depth key = Pos.y (the feet row).
 		if (wallAreaObj !== area) {
 			wallAreaObj = area;
-			// One decode per area (GemRB: WEDImporter::GetWallGroups at load): the engine map owns the
-			// polygons; the host only reads them for the painter pass.
+			// One decode per area (WEDImporter::GetWallGroups at load): the map owns the walls.
 			map.setWallGeometry(area.wed);
-			wallPolys = map.wallPolygons.filter(Boolean);
 		}
-		// Only queued actors are drawn (Map::GenerateQueues/SetPriority, Map.cpp:2402–2455): the
-		// Display queue (dead/twitching) and the RunScripts queue (scheduled & active). Priority::Ignore
-		// — out-of-schedule or dormant actors — is never drawn. Fall back to every actor before the
-		// first tick has generated the queues.
-		const displaySet = new Set(map.displayQueue);
-		const queued =
+		if (!worldBuf || worldBuf.size().w !== vw || worldBuf.size().h !== vh) {
+			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
+			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
+		}
+		worldBuf.ctx.fillStyle = "#101014";
+		worldBuf.ctx.fillRect(0, 0, vw, vh);
+		gameVideo.pushDrawingBuffer(worldBuf);
+		gameVideo.setScreenClip(new Region(0, 0, vw, vh));
+		// GameControl::DrawSelf (GameControl.cpp:577–592): outline passes, then the map.
+		// "Highlight objects" is GemRB's Alt key: DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS.
+		const gc = eng.gameControl;
+		gc.overMe =
+			hoveredObj?.door ?? hoveredObj?.container ?? hoveredObj?.info ?? hoveredActor ?? null;
+		gc.outlineInfoPoints();
+		gc.outlineDoors();
+		gc.outlineContainers();
+		let dflags = highlightEl?.checked
+			? MapDebugFlags.SHOW_CONTAINERS | MapDebugFlags.SHOW_DOORS
+			: 0;
+		if (params.get("nofog"))
+			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
+		map.services.getDebugFlags = () => dflags;
+		queuedActors =
 			map.displayQueue.length || map.runQueue.length
 				? [...map.displayQueue, ...map.runQueue]
 				: map.actors;
-		const sorted = painterOrder(queued, map.projectiles, inView, map.animations ?? [], wallPolys);
-		// GetNextActor walks the Display queue first and SelectObject gives its actors key 0
-		// (`if (q) actorh = 0`), so they paint before everything else; then the piles; then the
-		// remaining objects by depth.
-		const entities = [
-			...sorted.filter((e) => e.actor && displaySet.has(e.actor)),
-			{ piles: true },
-			...sorted.filter((e) => !(e.actor && displaySet.has(e.actor))),
-		];
-		// A wall redraw (clip + floor blit) only matters where a sprite that is ALREADY painted
-		// overlaps it (walls sort after the actors they must cover; a wall painted before an actor is
-		// pure waste, the floor already shows it). Track the real painted rects and only redraw walls
-		// that hit one — profiled: ~148 clip()+drawImage per frame before, the dominant GPU cost.
-		const paintedRects = [];
-		const noteRect = (frame, pos, mirrored) => {
-			const w = frame.image.width;
-			const h = frame.image.height;
-			const half = mirrored ? Math.max(frame.x, w - frame.x) : 0;
-			paintedRects.push(
-				mirrored
-					? { x: pos.x - half, y: pos.y - frame.y, w: half * 2, h }
-					: { x: pos.x - frame.x, y: pos.y - frame.y, w, h },
-			);
-		};
-		// GemRB STENCIL_ALPHA (Map.cpp:1366–1371): a selected/hovered actor behind a wall shows
-		// through it at 50%. Approximation of the dither: redraw those sprites half-transparent
-		// after the wall pass that covered them.
-		const seeThrough = [];
-		// Area animations are STENCIL_GREEN in GemRB (Map.cpp:1394–1420): only WF_COVERANIMS (8)
-		// walls cover them. Our wall pass re-blits the floor over everything drawn earlier, so
-		// walls repaint the overlapping animations back on top inside their clip. Product call
-		// (owner, 2026-11-18): animated map parts always draw OVER the static art, so the
-		// WF_COVERANIMS exception is deliberately NOT honoured.
-		const drawnAnims = [];
-		const paintAnim = (frame, pos) => {
-			ctx.globalAlpha = frame.alpha ?? 1;
-			if (frame.blend) {
-				ctx.save();
-				ctx.globalCompositeOperation = "screen"; // ONE_MINUS_DST (AreaAnimation.cpp Draw; SDL20Video.cpp:48–50)
-				drawActorFrame(ctx, frame, pos, frame.mirrored);
-				ctx.restore();
-			} else {
-				drawActorFrame(ctx, frame, pos, frame.mirrored);
-			}
-			ctx.globalAlpha = 1;
-		};
-		for (const e of entities) {
-			if (e.piles) {
-				drawPiles();
-				continue;
-			}
-			if (e.wall) {
-				const b = e.wall.BBox;
-				for (const st of seeThrough) {
-					if (
-						!st.covered &&
-						st.pos.x + 40 >= b.x &&
-						st.pos.x - 40 <= b.x + b.w &&
-						st.pos.y >= b.y &&
-						st.pos.y - 100 <= b.y + b.h
-					)
-						st.covered = true;
-				}
-				if (
-					paintedRects.some(
-						(r) => r.x < b.x + b.w && r.x + r.w > b.x && r.y < b.y + b.h && r.y + r.h > b.y,
-					)
-				)
-					drawWall(
-						ctx,
-						e.wall,
-						!drawnAnims.length
-							? null
-							: (wb) => {
-									for (const a of drawnAnims)
-										if (
-											a.x < wb.x + wb.w &&
-											a.x + a.w > wb.x &&
-											a.y < wb.y + wb.h &&
-											a.y + a.h > wb.y
-										)
-											paintAnim(a.frame, a.pos);
-								},
-					);
-				continue;
-			}
-			if (e.actor) {
-				// Map.cpp:1048–1056 — an actor is drawn only when explored AND visible, except birds
-				// (DNJ_BIRD bit test) and the dead (IF_REALLYDIED); fog alone must not be the hider
-				// (explored-but-unseen fog is half-transparent, so enemies would show through).
-				// Party members are exempt here (they carry their own vision circle).
-				if (
-					map.visibleBitmap &&
-					!params.get("nofog") &&
-					!e.actor.InParty &&
-					!map.isVisible(e.actor.Pos) &&
-					!(e.actor.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */ &&
-					!(e.actor.InternalFlags & IF.REALLYDIED)
-				)
-					continue;
-				const alpha = actorAlpha(e.actor);
-				if (alpha <= 0) continue;
-				renderVvcQueue(ctx, e.actor.vfxQueue, -1); // under-sprite effects come first
-				// Selection circle sits UNDER the sprite (Actor::Draw, Actor.cpp:8726–8742),
-				// inside the actor's depth slot.
-				if (selected.includes(e.actor)) {
-					ctx.strokeStyle = "#40ff40";
-					ctx.lineWidth = 2 / view.zoom;
-					ctx.beginPath();
-					ctx.ellipse(e.actor.Pos.x, e.actor.Pos.y + 4, 20, 10, 0, 0, Math.PI * 2);
-					ctx.stroke();
-				}
-				const sprite = spriteCache.get(e.actor);
-				const frame = animFrame(sprite, now);
-				if (frame) {
-					const alive = !(e.actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
-					// Lightmap tint (Map.cpp:1062–1065 GetLighting → Actor::Draw COLOR_MOD): an area's
-					// lightmap darkens/colors actors by where they stand.
-					const light = map.getLighting(e.actor.Pos);
-					const lit = light ? litFrame(frame, light) : frame;
-					const outline =
-						alive && (e.actor === hoveredActor || highlightCreaturesEl?.checked)
-							? outlineColor(e.actor)
-							: null;
-					const o = outline ? outlinedFrame(lit, outline) : null;
-					if (alpha < 1) ctx.globalAlpha = alpha;
-					drawActorFrame(ctx, o ?? lit, e.actor.Pos, sprite?.mirrored ?? false);
-					noteRect(o ?? lit, e.actor.Pos, sprite?.mirrored ?? false);
-					ctx.globalAlpha = 1;
-					if (selected.includes(e.actor) || e.actor === hoveredActor)
-						seeThrough.push({
-							frame: lit,
-							pos: e.actor.Pos,
-							mirrored: sprite?.mirrored ?? false,
-							covered: false,
-						});
-				} else {
-					ctx.fillStyle = "#ff5050";
-					ctx.beginPath();
-					ctx.arc(e.actor.Pos.x, e.actor.Pos.y, 6, 0, Math.PI * 2);
-					ctx.fill();
-				}
-				renderVvcQueue(ctx, e.actor.vfxQueue, 1);
-			} else if (e.proj) {
-				const proj = e.proj;
-				const frame = projectileFrame(projBamCache.get(proj.BAMRes1), proj.Orientation, now);
-				if (frame) {
-					drawActorFrame(ctx, frame, proj.Pos, frame.mirrored ?? false);
-					noteRect(frame, proj.Pos, frame.mirrored ?? false);
-				} else {
-					// interim streak until the BAM lands (or for BAM-less projectiles)
-					ctx.fillStyle = "#ffe080";
-					ctx.beginPath();
-					ctx.arc(proj.Pos.x, proj.Pos.y, 3, 0, Math.PI * 2);
-					ctx.fill();
-				}
-				// explosion spread/fragment children (Projectile::DrawChildren)
-				for (const c of proj.children ?? []) {
-					const cf = projectileFrame(projBamCache.get(c.BAMRes1), c.Orientation, now);
-					if (cf) drawActorFrame(ctx, cf, c.Pos, cf.mirrored ?? false);
-				}
-			} else if (e.anim) {
-				// area animation: sequence cycle + InitAnimation flags (Active/Mirror/
-				// BlendBlack/RandStart start frame). Skipped silently until decoded.
-				const frame = e.anim.schedule?.(eng.game.GameTime)
-					? areaAnimFrame(projBamCache.get(e.anim.BAM), e.anim, now)
-					: null; // appearance-hour schedule (AreaAnimation.cpp:116–123)
-				if (frame) {
-					const pos = e.anim.Pos;
-					paintAnim(frame, pos);
-					drawnAnims.push({
-						frame,
-						pos,
-						x: pos.x - frame.x,
-						y: pos.y - frame.y,
-						w: frame.image.width,
-						h: frame.image.height,
-					});
-				}
-			}
-		}
-		for (const st of seeThrough) {
-			if (!st.covered) continue;
-			ctx.globalAlpha = 0.5;
-			drawActorFrame(ctx, st.frame, st.pos, st.mirrored);
-		}
+		map.drawMap(new Region(vx, vy, vw, vh), fogRenderer, dflags);
+		gameVideo.setScreenClip(null);
+		gameVideo.popDrawingBuffer();
+		const _t1 = performance.now();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalAlpha = 1;
-		// Area-level VVC cells (non-sticky fx_play_visual_effect, Map.AddVVCell).
-		renderVvcQueue(ctx, map.vvcCells);
+		ctx.globalCompositeOperation = "source-over";
+		ctx.fillStyle = "#101014";
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.imageSmoothingEnabled = false;
+		ctx.drawImage(
+			worldBuf.canvas,
+			0,
+			0,
+			vw,
+			vh,
+			(vx - view.x) * view.zoom,
+			(vy - view.y) * view.zoom,
+			vw * view.zoom,
+			vh * view.zoom,
+		);
 		const _t3 = performance.now();
-		// Day/night global tint (Game.cpp:2197–2239 GetGlobalTint/ApplyGlobalTint):
-		// multiply the lit scene by the tint color before the fog overlay. Indoor
-		// areas return null (no tint); outdoor night/dusk areas darken.
-		const gtint = eng.game.getGlobalTint?.();
-		if (gtint) {
-			ctx.save();
-			ctx.globalCompositeOperation = "multiply";
-			ctx.fillStyle = `rgb(${gtint.r},${gtint.g},${gtint.b})`;
-			ctx.fillRect(view.x, view.y, sw, sh);
-			ctx.restore();
-		}
-		// Timestop greys the whole lit scene (BlitFlags::GREY, Map.cpp:959–966,1058); dream areas
-		// (AF_DREAM) sepia it. GemRB exempts the caster/immune actors from GREY — not modelled:
-		// the filter is one full-canvas pass, drawn only while the effect is active.
-		const dreamArea = (map.AreaFlags & 8) /* AF_DREAM, Map.h:60 */ !== 0;
-		if (eng.game.isTimestopActive() || dreamArea) {
-			ctx.save();
-			ctx.setTransform(1, 0, 0, 1, 0, 0);
-			ctx.filter = eng.game.isTimestopActive() ? "grayscale(1)" : "sepia(1)";
-			ctx.drawImage(canvas, 0, 0);
-			ctx.restore();
-		}
-		// Fog overlay covers floor + entities in fogged cells; UI (selection/HP)
-		// draws after it. Skipped when the masks are absent (e.g. library mode).
-		if (map.exploredBitmap && map.visibleBitmap && !params.get("nofog")) {
-			const vp = {
-				origin: { x: view.x, y: view.y },
-				maximum: () => ({ x: view.x + sw, y: view.y + sh }),
-			};
-			const mapSize = {
-				w: (map.tileProps?.size.w ?? 0) * 16,
-				h: (map.tileProps?.size.h ?? 0) * 12,
-			};
-			const fw = Math.ceil(sw);
-			const fh = Math.ceil(sh);
-			// A zero-sized stage (hidden/collapsed pane, mid-resize) has nothing to fog; a 0-px canvas
-			// would make drawImage throw InvalidStateError.
-			if (fw <= 0 || fh <= 0) {
-				labels.render([]);
-				return;
-			}
-			const key = `${Math.floor(view.x)},${Math.floor(view.y)},${fw},${fh},${hashBitmap(map.visibleBitmap, hashBitmap(map.exploredBitmap, 2166136261))}`;
-			if (key !== fogKey) {
-				fogKey = key;
-				// The fog layer is a driver buffer the size of the visible world rect (larger
-				// than the screen when zoomed out), drawn in camera-relative coordinates.
-				if (!fogBuf || fogBuf.size().w !== fw || fogBuf.size().h !== fh) {
-					if (fogBuf) gameVideo.destroyBuffer(fogBuf);
-					fogBuf = gameVideo.createBuffer(new Region(0, 0, fw, fh), BufferFormat.DISPLAY_ALPHA);
-				}
-				fogBuf.clear();
-				gameVideo.pushDrawingBuffer(fogBuf);
-				gameVideo.setScreenClip(new Region(0, 0, fw, fh));
-				fogRenderer.drawFog(
-					new FogMapData(
-						map.exploredBitmap,
-						map.visibleBitmap,
-						{ ...vp, origin: { x: Math.floor(view.x), y: Math.floor(view.y) } },
-						mapSize,
-						map.fogMapSize(),
-						map.largeFog,
-					),
-				);
-				gameVideo.setScreenClip(null);
-				gameVideo.popDrawingBuffer();
-			}
-			ctx.drawImage(fogBuf.canvas, Math.floor(view.x), Math.floor(view.y));
-		}
 		// Label chrome uses screen pixels. The BAM cycle hotspot supplies the
 		// world-space head position, stable across frames within the same stance.
 		const _t4 = performance.now();
@@ -1876,8 +1488,8 @@ async function boot(filesystem, label) {
 		}
 		const worldLabels = [];
 		if (!guiActiveKey) {
-			for (const { actor } of entities) {
-				if (!actor || actorAlpha(actor) <= 0) continue;
+			for (const actor of queuedActors) {
+				if (actorAlpha(actor) <= 0) continue;
 				const { Pos } = actor;
 				if (!actor.InParty && map.visibleBitmap && !params.get("nofog") && !map.isVisible(Pos))
 					continue;
@@ -2341,24 +1953,6 @@ async function boot(filesystem, label) {
 			if ((!c || c.stance !== st || c.orientation !== ori) && !spritePending.has(a)) {
 				spritePending.add(a);
 				actorFrame(eng, a).finally(() => spritePending.delete(a));
-			}
-		}
-		// Decode projectile + area-animation BAMs on first sight; the draw keeps the
-		// interim streak (projectiles) or nothing (scenery) until the cycles land.
-		for (const p of map.projectiles) {
-			for (const q of [p, ...(p.children ?? [])]) {
-				const ref = q.BAMRes1;
-				if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
-					projBamPending.add(ref);
-					projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
-				}
-			}
-		}
-		for (const a of map.animations ?? []) {
-			const ref = a.BAM;
-			if (ref && !projBamCache.has(ref) && !projBamPending.has(ref)) {
-				projBamPending.add(ref);
-				projectileBam(eng, ref).finally(() => projBamPending.delete(ref));
 			}
 		}
 		// ChangeMap switched the engine's current area → project the new map.

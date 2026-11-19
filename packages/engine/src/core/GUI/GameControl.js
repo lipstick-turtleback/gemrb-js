@@ -23,8 +23,11 @@
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { GUIColors } from "../DisplayMessage.js";
 import { GFFlags, setBits } from "../globals.js";
 import { Point, Region } from "../Region.js";
+import { CONT_DISABLED } from "../Scriptable/Container.js";
+import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 
 // Dialogue flags (GameControlDefs.h:12–20).
@@ -840,19 +843,84 @@ export class GameControl {
 		return this.services.onTouchUp?.(this, te, mod) ?? false;
 	}
 
-	/** OutlineContainers (GameControl.cpp) — mechanical port, unverified. */
-	outlineContainers() {
-		this.services.outlineContainers?.(this);
+	/** The current area's TileMap, for the outline passes. */
+	#tileMap() {
+		return this.services.getCurrentArea?.()?.tileMap ?? null;
 	}
 
-	/** OutlineDoors (GameControl.cpp) — mechanical port, unverified. */
-	outlineDoors() {
-		this.services.outlineDoors?.(this);
+	/** displaymsg->GetColor (DisplayMessage.cpp:248–251), via the injected DisplayMessage. */
+	#guiColor(c, fallback) {
+		return this.services.displaymsg?.getColor?.(c) ?? fallback;
 	}
 
-	/** OutlineInfoPoints (GameControl.cpp) — mechanical port, unverified. */
+	/** OutlineInfoPoints (GameControl.cpp:465–483): visible traps are outlined, in the
+	 * targetable colour when hovered in a target mode. */
 	outlineInfoPoints() {
-		this.services.outlineInfoPoints?.(this);
+		for (const ip of this.#tileMap()?.getInfoPoints?.() ?? []) {
+			ip.Highlight = false;
+			if (ip.visibleTrap?.(0)) {
+				ip.outlineColor =
+					this.overMe === ip && this.targetMode !== TargetMode.None
+						? this.#guiColor(GUIColors.HOVERTARGETABLE, ip.outlineColor)
+						: this.#guiColor(GUIColors.TRAPCOLOR, ip.outlineColor);
+				ip.Highlight = true;
+			}
+		}
+	}
+
+	/** OutlineDoors (GameControl.cpp:486–527): found secret doors, visible traps (they take
+	 * precedence), and the hovered door. */
+	outlineDoors() {
+		for (const door of this.#tileMap()?.getDoors?.() ?? []) {
+			door.Highlight = false;
+			if (door.Flags & DOOR_HIDDEN) continue;
+			if (door.Flags & DOOR_SECRET) {
+				if (!(door.Flags & DOOR_FOUND)) continue;
+				door.Highlight = true;
+				door.outlineColor = this.#guiColor(GUIColors.HIDDENDOOR, door.outlineColor);
+			}
+			// traps always take precedence
+			if (door.visibleTrap?.(0)) {
+				door.Highlight = true;
+				door.outlineColor = this.#guiColor(GUIColors.TRAPCOLOR, door.outlineColor);
+				continue;
+			}
+			if (this.overMe !== door) continue;
+			door.Highlight = true;
+			if (this.targetMode !== TargetMode.None) {
+				if (door.visible?.() && door.isLocked?.()) {
+					// only highlight targetable doors
+					door.outlineColor = this.#guiColor(GUIColors.HOVERTARGETABLE, door.outlineColor);
+				}
+			} else if (!(door.Flags & DOOR_SECRET)) {
+				// mouse over, not in target mode, no secret door
+				door.outlineColor = this.#guiColor(GUIColors.HOVERDOOR, door.outlineColor);
+			}
+		}
+	}
+
+	/** OutlineContainers (GameControl.cpp:530–553): the hovered container, and visible
+	 * traps (they take precedence). */
+	outlineContainers() {
+		for (const container of this.#tileMap()?.getContainers?.() ?? []) {
+			if (container.Flags & CONT_DISABLED) continue;
+			if (this.overMe === container) {
+				container.Highlight = true;
+				if (this.targetMode === TargetMode.None) {
+					container.outlineColor = this.#guiColor(GUIColors.HOVERCONTAINER, container.outlineColor);
+				} else if (container.isLocked?.()) {
+					container.outlineColor = this.#guiColor(
+						GUIColors.HOVERTARGETABLE,
+						container.outlineColor,
+					);
+				}
+			}
+			// traps always take precedence
+			if (container.visibleTrap?.(0)) {
+				container.Highlight = true;
+				container.outlineColor = this.#guiColor(GUIColors.TRAPCOLOR, container.outlineColor);
+			}
+		}
 	}
 
 	/** PerformActionOn (GameControl.cpp:2552–2648) — mechanical port, unverified (clicked-actor action). */

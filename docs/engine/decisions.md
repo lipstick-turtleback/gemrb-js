@@ -1820,3 +1820,61 @@ host's fog of war is the first consumer.
 
 Pinned by `packages/engine/test/video-blit.test.js` (11) and
 `packages/platform-web/test/canvas-video.test.js` (13).
+
+## 2026-11-19 — Draw-move milestone 2: the engine's DrawMap draws the world
+
+`AreaMap.drawMap` now ports `Map::DrawMap` (Map.cpp:920–1180), and `apps/game` calls it
+every frame. The host's own painter sort, wall repaint, pile, projectile, area-animation and
+VVC drawing, and its separate fog cache are deleted.
+
+- **Ported in `Map.js`:** `drawMap` (layer stack, `SelectObject` merge, the actor visibility
+  and hibernate rules, VVC expiry), `drawHighlightables` (:728–772, containers, doors and info
+  points with the debug flags), `redrawScreenStencil`/`drawStencil` (:2336–2386), and
+  `setDrawingStencilForObject/Scriptable/AreaAnimation/ScriptedAnimation/Projectile`
+  (:1292–1462). `selectObject` (:86–140) is exported and tested.
+- **GameControl:** `OutlineInfoPoints/Doors/Containers` (GameControl.cpp:465–553) ported. The
+  host sets `gameControl.overMe` on hover, the state GemRB's mouse-over sets, until
+  milestone 5. Boot now creates a real `DisplayMessage` over colors.2da (`preloadColors` was
+  never called), so outline colours are the game's.
+- **Engine-wide `VideoDriver`** (Video.h:206): a live ES binding plus `setVideoDriver`. The
+  drawables (`SpriteSheet`, `TileOverlay`, `AreaAnimation`, `Particles`, `ScriptedAnimation`,
+  `Projectile`, `Container`, `Highlightable`, `Actor`) use it, unless a test injects one.
+- **Drawables now load their frames as upstream does:**
+  - `Map.addAnimation` stores a copy whose constructor runs `InitAnimation`
+    (AreaAnimation.cpp:33–41). Before this, area animations had 0 parts.
+  - `Projectile.setup` calls its own `createAnimations` (Projectile.cpp:45–70) instead of a
+    stub. `Projectile.drawView` ports `Draw(viewport, flags)`'s phase dispatch.
+  - `Container.refreshGroundIcons` ports Container.cpp:115–131 over `GameData.getBAMSprite`.
+- **BAM frames are paletted** like `BAMImporter::GetFrameInternal` (Paletted8Bit + colour key,
+  BAMImporter.cpp:143–175); V2 frames stay RGBA. The canvas driver builds each texture from
+  the current palette, cached per palette version. That makes `Container::Draw`'s
+  "hide palette colour 1" outline trick work, and actor recolouring (milestone 3) will rely
+  on it.
+- **Bugs found and fixed:**
+  - `Actor.drawingRegion` shared one name between upstream's member and its getter, so
+    `Actor.draw` could never draw. It is now `_drawingRegion` plus the `drawingRegion()`
+    override (Actor.h:527/900).
+  - `drawActorSprite` used literal 1/2 for COLOR_MOD/ALPHA_MOD (2 is HALFTRANS), and
+    `Actor.draw` used 4 for HALFTRANS.
+  - `Projectile.draw` called the pixel format as a function.
+  - Area containers got no outline polygon (`AREImporter` now builds one, as GetContainer
+    does).
+  - `Door.updateDoor` never set `outline` (Door.cpp:68).
+- **Interim seams (named, to be removed):**
+  - `services.drawTerrain` (the host's baked floor + door art + global-tint multiply), until
+    milestone 4.
+  - `services.drawActorInterim` + `actorDrawingRegion` (the host's actor frames as
+    Sprite2Ds, drawn like `Actor::Draw`), until milestone 3.
+- **Deviations:**
+  - The owner's 2026-11-18 call is kept: area animations are not hidden by WF_COVERANIMS walls
+    (`services.honourCoverAnims` switches back to GemRB).
+  - The baked floor ignores GREY/SEPIA until milestone 4.
+  - Zoom is done by scaling the world buffer.
+  - Fog is redrawn every frame as upstream does; the host's cached fog layer is gone. 60 fps
+    in AR0601/AR0602.
+
+Verified in the browser on AR0601 and AR0602: floor, fog with BAM borders, area animations,
+actors with selection circles and lighting, walls, outlines. Pinned by `map-stencil.test.js`
+(stencil channels, stencil choice, per-object stencils, SelectObject, DrawMap layer order),
+`map-drawables.test.js`, the updated container/actor/projectile tests, and the canvas driver's
+paletted-texture test.

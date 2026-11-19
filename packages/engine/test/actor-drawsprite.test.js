@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Actor } from "../src/core/Scriptable/Actor.js";
+import { BlitFlags } from "../src/core/Sprite2D.js";
 
 test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () => {
 	let n = 0;
@@ -14,9 +15,11 @@ test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () =>
 		getAnims: () => ({ lockPalette: false }),
 		svc: () => ({ translucentShadows: 0 }),
 		services: {
-			blitGameSpriteWithPalette: (s, pal, p, f) => {
-				n++;
-				flags = f;
+			videoDriver: {
+				blitGameSpriteWithPalette: (s, pal, p, f) => {
+					n++;
+					flags = f;
+				},
 			},
 		},
 	};
@@ -25,5 +28,9 @@ test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () =>
 	assert.equal(n, 0);
 	Actor.prototype.drawActorSprite.call(ctx, { x: 0, y: 0 }, 0, parts, { a: 255 });
 	assert.equal(n, 1);
-	assert.ok(flags & 1, "COLOR_MOD when palette unlocked");
+	assert.ok(flags & BlitFlags.COLOR_MOD, "COLOR_MOD when palette unlocked (Actor.cpp:8330–8336)");
+	assert.equal(flags & BlitFlags.HALFTRANS, 0, "an opaque tint adds no transparency");
+	Actor.prototype.drawActorSprite.call(ctx, { x: 0, y: 0 }, 0, parts, { a: 128 });
+	assert.ok(flags & BlitFlags.ALPHA_MOD, "ALPHA_MOD for a translucent tint");
+	assert.equal(flags & BlitFlags.HALFTRANS, 0, "ALPHA_MOD is not HALFTRANS");
 });

@@ -21,6 +21,7 @@ import { AnimationFlags } from "./Animation.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
 import { Point, Region } from "./Region.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { VideoDriver } from "./Video/Video.js";
 
 /** ANI_PRI_BACKGROUND (AreaAnimation.h:18). */
 export const ANI_PRI_BACKGROUND = -9999;
@@ -50,7 +51,7 @@ export class AreaAnimation {
 		this.getFactoryResource = options.getFactoryResource ?? (() => null);
 		this.getPalette = options.getPalette ?? (() => null);
 		this.timeStruct = options.timeStruct ?? bg2TimeStruct();
-		this.videoDriver = options.videoDriver ?? null;
+		this._videoDriver = options.videoDriver ?? null;
 
 		this.animation = []; // AreaAnimation.h:46
 		this.Pos = new Point(0, 0); // AreaAnimation.h:48
@@ -73,9 +74,18 @@ export class AreaAnimation {
 		if (src) this.copyFrom(src); // copy ctor (AreaAnimation.cpp:38–41)
 	}
 
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	get videoDriver() {
+		return this._videoDriver ?? VideoDriver;
+	}
+
+	set videoDriver(v) {
+		this._videoDriver = v;
+	}
+
 	/** operator= (AreaAnimation.cpp:11–36). */
 	copyFrom(src) {
-		this.animation = src.animation;
+		this.animation = [...src.animation]; // a vector copy, not shared
 		this.sequence = src.sequence;
 		this.flags = src.flags;
 		this.originalFlags = src.originalFlags;

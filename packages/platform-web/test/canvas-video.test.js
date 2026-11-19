@@ -9,6 +9,7 @@ import {
 	blitAlpha,
 	compositeOp,
 	createCanvasVideo,
+	paletteToRGBA,
 	shadeRGBA,
 	stencilChannel,
 	stencilMaskRGBA,
@@ -226,4 +227,17 @@ test("driver: a filled polygon is drawn as its rasterized spans (SDL20Video.cpp:
 		[7, 8, 5, 1],
 		[9, 9, 8, 1],
 	]);
+});
+
+test("paletteToRGBA: indices look up the palette; the colour key is transparent (Paletted8Bit)", () => {
+	const palette = {
+		colors: [
+			{ r: 0, g: 255, b: 0, a: 255 },
+			{ r: 10, g: 20, b: 30, a: 128 },
+			{ r: 200, g: 100, b: 50, a: 255 },
+		],
+	};
+	// 2x2, pitch 3 (one pad byte per row)
+	const out = paletteToRGBA(new Uint8Array([1, 2, 99, 0, 2, 99]), 2, 2, 3, palette, 0);
+	assert.deepEqual([...out], [10, 20, 30, 128, 200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255]);
 });

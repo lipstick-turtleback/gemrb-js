@@ -13,6 +13,7 @@ import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
 import { Point } from "../Region.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export class Highlightable extends Scriptable {
@@ -221,10 +222,21 @@ export class Highlightable extends Scriptable {
 		const pstStateFlags = this.svc().hasFeature(GFFlags.PST_STATE_FLAGS);
 		if (!highlightOutlineOnly) {
 			const flag = BlitFlags.HALFTRANS | (pstStateFlags ? BlitFlags.MOD : BlitFlags.BLENDED);
-			this.services.drawPolygon?.(this.outline, o, this.outlineColor, true, flag);
+			(this.services?.videoDriver ?? VideoDriver)?.drawPolygon(
+				this.outline,
+				o,
+				this.outlineColor,
+				true,
+				flag,
+			);
 		}
 		if (highlightOutlineOnly || !pstStateFlags) {
-			this.services.drawPolygon?.(this.outline, o, this.outlineColor, false);
+			(this.services?.videoDriver ?? VideoDriver)?.drawPolygon(
+				this.outline,
+				o,
+				this.outlineColor,
+				false,
+			);
 		}
 	}
 }

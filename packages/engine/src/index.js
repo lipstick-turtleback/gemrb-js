@@ -334,7 +334,7 @@ export {
 	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
 export { LRUCache } from "./core/LRUCache.js";
-export { ADIRF, AreaMap } from "./core/Map.js";
+export { ADIRF, AnimationObjectType, AreaMap, MapDebugFlags, selectObject } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export {
 	EFX_PROFILE_DEFAULT,
@@ -753,7 +753,14 @@ export {
 } from "./core/Video/Pixels.js";
 export { RgbaCanvas } from "./core/Video/RgbaCanvas.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
-export { applyFlagsForColor, BufferFormat, Video, VideoBuffer } from "./core/Video/Video.js";
+export {
+	applyFlagsForColor,
+	BufferFormat,
+	setVideoDriver,
+	Video,
+	VideoBuffer,
+	VideoDriver,
+} from "./core/Video/Video.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,

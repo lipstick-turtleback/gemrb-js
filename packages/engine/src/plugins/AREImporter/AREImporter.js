@@ -63,7 +63,15 @@ export function importArea(record, deps = {}) {
 	// AREImporter.cpp:703–800: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
 	for (const e of entities.containers ?? []) {
-		const c = map.addContainer(e.name, e.type, null);
+		// GetContainer (AREImporter.cpp:703–800): the outline polygon, when it has vertices
+		const outline =
+			e.polygon?.length >= 3 && e.bbox.w > 0 && e.bbox.h > 0
+				? new GemPolygon(
+						e.polygon.map((p) => new Point(p.x, p.y)),
+						new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h),
+					)
+				: null;
+		const c = map.addContainer(e.name, e.type, outline);
 		c.OriginalName = e.name;
 		c.Pos = new Point(e.pos.x, e.pos.y);
 		c.BBox = new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h);

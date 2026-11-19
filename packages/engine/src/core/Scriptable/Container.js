@@ -14,6 +14,7 @@ import { GFFlags } from "../globals.js";
 import { Inventory } from "../Inventory.js";
 import { ieStrRef } from "../ie_types.js";
 import { Point } from "../Region.js";
+import { VideoDriver } from "../Video/Video.js";
 import { Highlightable } from "./Highlightable.js";
 import { MAX_GROUND_ICON_DRAWN } from "./Scriptable.js";
 
@@ -78,9 +79,21 @@ export class Container extends Highlightable {
 		return ret;
 	}
 
-	/** RefreshGroundIcons (Container.cpp) — host renders the pile sprites. */
+	/** RefreshGroundIcons (Container.cpp:115–131): the first three items' ground-icon BAM
+	 * (cycle 0, frame 0), highest slot first; empty slots clear their icon. */
 	refreshGroundIcons() {
-		this.services.refreshGroundIcons?.(this);
+		const gd = this.services.gameData;
+		this.groundicons ??= [];
+		let i = Math.min(this.inventory.getSlotCount(), MAX_GROUND_ICON_DRAWN);
+		let count = MAX_GROUND_ICON_DRAWN;
+		while (count > i) this.groundicons[--count] = null;
+		while (i--) {
+			const slot = this.inventory.getSlotItem(i); // borrowed reference
+			const itm = gd?.getItem?.(slot.ItemResRef, true); // cached reference
+			if (!itm) continue;
+			// "required in PST, needs more work if some other game is broken by not using -1,0"
+			this.groundicons[i] = gd.getBAMSprite(itm.GroundIcon, 0, 0) ?? null;
+		}
 	}
 
 	/** GetCursor (Container.cpp). */
@@ -123,13 +136,13 @@ export class Container extends Highlightable {
 			if (!icon) continue;
 			const p = { x: this.Pos.x - vp.origin.x, y: this.Pos.y - vp.origin.y };
 			if (highlight) {
-				this.services.blitGameSprite?.(icon, p, flags, tint);
+				(this.services?.videoDriver ?? VideoDriver)?.blitGameSprite(icon, p, flags, tint);
 			} else {
 				// hide palette index 1 (the outline color) while blitting
 				const pal = icon.getPalette?.();
 				const tmpc = pal?.getColorAt?.(1);
 				pal?.setColor?.(1, { r: 0, g: 0, b: 0, a: 0 });
-				this.services.blitGameSprite?.(icon, p, flags, tint);
+				(this.services?.videoDriver ?? VideoDriver)?.blitGameSprite(icon, p, flags, tint);
 				pal?.setColor?.(1, tmpc);
 			}
 		}
