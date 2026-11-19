@@ -338,6 +338,8 @@ export class Scriptable {
 			// it (then it must also supply getString + displaymsg).
 			hasFeedback: () => false,
 			getString: () => "",
+			// Interface::GetString(HCStrings) overload: HCStrings index → strings.2da strref → text.
+			getHCString: () => "",
 			displaymsg: null,
 			// SpellcraftCheck seams
 			getSpell: () => null,
@@ -896,7 +898,7 @@ export class Scriptable {
 	 * target resolves in the caster's area first, then party-wide.
 	 */
 	displaySpellCastMessage(tgt, spl) {
-		const { hasFeedback, getString, displaymsg } = this.svc();
+		const { hasFeedback, getString, getHCString, displaymsg } = this.svc();
 		if (!hasFeedback(FT.CASTING)) return;
 		let target = null;
 		if (tgt) {
@@ -910,7 +912,7 @@ export class Scriptable {
 				if (spl.SpellType === IE_SPL.INNATE) {
 					str = `${spell} : ${target.getName()}`;
 				} else {
-					const msg = getString(HCStrings.ActionCast, 0);
+					const msg = getHCString(HCStrings.ActionCast); // Scriptable.cpp:903
 					str = `${msg} ${spell} : ${target.getName()}`;
 				}
 			} else {
@@ -1007,7 +1009,7 @@ export class Scriptable {
 	spellcraftCheck(caster, spellRef) {
 		if (!this.third || !caster || caster.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE || !this.area)
 			return;
-		const { getSpell, roll, getString, displaymsg } = this.svc();
+		const { getSpell, roll, getString, getHCString, displaymsg } = this.svc();
 		const spl = getSpell(spellRef);
 		// upstream asserts; only a bad surge could make this fail
 		if (!spl) return;
@@ -1026,7 +1028,7 @@ export class Scriptable {
 			const intMod = detective.getAbilityBonus(IE.IE_INT);
 			if (spellcraft + intMod > adjustedSpellLevel) {
 				// eg. .:Casts Word of Recall:.
-				const castmsg = getString(HCStrings.Casts);
+				const castmsg = getHCString(HCStrings.Casts);
 				const spellname = getString(spl.SpellName);
 				this.overHead.SetText(`.:${castmsg} ${spellname}:.`);
 				displaymsg.displayRollStringName(
@@ -1440,7 +1442,7 @@ export class Scriptable {
 		if (this.Type !== ScriptableType.ST_ACTOR) return 0;
 		const gc = this.services.gameControl;
 		if (gc?.inCutSceneMode?.() ?? gc?.inCutscene?.()) return 0; // core->InCutSceneMode() (Scriptable.cpp:1431)
-		const { roll, getSpell, getString, displaymsg } = this.svc();
+		const { roll, getSpell, getString, getHCString, displaymsg } = this.svc();
 		const dice = roll(1, 100, 0);
 		if (!((dice <= 5 && this.Modified[IE.IE_SURGEMOD]) || this.Modified[IE.IE_FORCESURGE])) {
 			return 0;
@@ -1467,7 +1469,7 @@ export class Scriptable {
 		if (check > 0 && check < 100) {
 			const surgeSpell = this.services.gameData?.getSurgeSpell(check - 1);
 			if (!surgeSpell) return 0;
-			const s1 = getString(HCStrings.WildSurge, 0);
+			const s1 = getHCString(HCStrings.WildSurge);
 			const s2 = getString(surgeSpell.message, 0);
 			displaymsg?.displayStringName(`${s1} ${s2}`, GUIColors.WHITE, this);
 			if (!getSpell(surgeSpell.spell, true)) {

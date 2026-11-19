@@ -8,8 +8,9 @@
  * The facade keeps the `getBytes/getText` names existing callers use; `*Sync` are the real
  * reads and the async forms only wrap them for hosts that still `await`.
  *
- * Deviation (kept from the previous pipeline): GameType selection is not ported, so the vendored
- * unhardcoded sets are mounted as bg2ee, then bg2, then shared (lowest priority).
+ * Deviation (kept from the previous pipeline): the vendored unhardcoded sets are mounted as bg2ee,
+ * then bg2, then shared (lowest priority) whatever the GameType; the detected type only selects
+ * which game type's gemrb.ini supplies the feature flags (boot.js loadGemRBINI).
  */
 
 import {
@@ -91,10 +92,24 @@ export class ResourceBytes {
 }
 
 /**
+ * GameType (GemRB.cfg `GameType`, InterfaceConfig.cpp:249). GemRB takes it from the config and
+ * only autodetects classic games ("auto" → GUIScripts/<game>/Autodetect.py, which has no EE
+ * hint). Deviation (no GemRB.cfg in our hosts): an unset type is "bg2ee" when the install has
+ * `engine.lua` at its root — the same EE marker GemRB checks for the profile overrides
+ * (Interface.cpp:219–225) — else "bg2" (bg2/Autodetect.py's verdict for SoA/ToB and the demo).
+ * @param {import("./contracts.js").GameFilesystem} filesystem
+ * @param {import("./contracts.js").GameConfig} config
+ */
+export function detectGameType(filesystem, config = {}) {
+	if (config.gameType) return config.gameType;
+	return filesystem?.existsSync?.("engine.lua") ? "bg2ee" : "bg2";
+}
+
+/**
  * @param {import("./contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
  * @param {import("./contracts.js").GameConfig} config
  * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
- * @returns {Promise<{ scheduler: ResourceBytes, key: { resourceCount: number, bifs: object[] } | null, resourceManager: ResourceManager }>}
+ * @returns {Promise<{ scheduler: ResourceBytes, key: { resourceCount: number, bifs: object[] } | null, resourceManager: ResourceManager, gameType: string }>}
  */
 export async function createGameSources(filesystem, config = {}, services = {}) {
 	const logger = services.logger ?? mainLogger;
@@ -113,7 +128,7 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	settings.GamePath = "";
 	settings.GameDataPath = config.dataPath ?? "data";
 	settings.GameOverridePath = config.overridePath ?? "override";
-	settings.GameType = "bg2ee";
+	settings.GameType = detectGameType(filesystem, config);
 	settings.CD = [config.cdPaths ?? []];
 
 	const log = (level, owner, msg) => {
@@ -122,7 +137,12 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 		else logger.debug(owner, "{}", msg);
 	};
 	const rm = new ResourceManager({ log });
-	const keyed = initializeSearchPath(rm, settings, { unhardcoded: UNHARDCODED_BG2EE, log });
+	// the mount order below is the pre-existing deviation (bg2ee, bg2, shared) whatever the type
+	const keyed = initializeSearchPath(
+		rm,
+		{ ...settings, GameType: "bg2ee" },
+		{ unhardcoded: UNHARDCODED_BG2EE, log },
+	);
 	rm.addSource(
 		"unhardcoded/bg2",
 		"bg2 GemRB Unhardcoded data",
@@ -156,7 +176,12 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 			rm.searchPath.map((s) => s.getDescription()).join(" > "),
 		);
 	}
-	return { scheduler: new ResourceBytes(rm, logger), key, resourceManager: rm };
+	return {
+		scheduler: new ResourceBytes(rm, logger),
+		key,
+		resourceManager: rm,
+		gameType: settings.GameType,
+	};
 }
 
 /**

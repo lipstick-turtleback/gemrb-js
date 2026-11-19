@@ -50,6 +50,7 @@
  * @property {string} [dataPath="data"]
  * @property {string} [overridePath="override"]
  * @property {string[]} [cdPaths=[]]
+ * @property {string} [gameType] GemRB.cfg GameType ("bg2" | "bg2ee"); unset = detect
  */
 
 /**
@@ -79,7 +80,7 @@
 /**
  * @typedef {Object} AudioService
  * GemRB `Audio`/`SoundMgr`/`MusicMgr` seam.
- * @property {(src: string|Uint8Array, opts?: {volume?:number,pan?:number,loop?:boolean}) => number} playSound
+ * @property {(src: string|Uint8Array, opts?: {volume?:number,pan?:number,loop?:boolean,name?:string}) => number} playSound
  * @property {(src: string|Uint8Array, opts?: {loop?:boolean}) => void} playMusic
  * @property {() => void} stopMusic
  * @property {(handle: number) => void} stopSound

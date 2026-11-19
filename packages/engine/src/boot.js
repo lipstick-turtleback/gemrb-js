@@ -51,7 +51,7 @@ import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
-import { ItemTypeTable } from "./core/Interface.js";
+import { ItemTypeTable, loadGemRBFeatures } from "./core/Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -93,7 +93,11 @@ import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
-import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
+import {
+	UNHARDCODED_BG2,
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_SHARED,
+} from "./data/unhardcoded/index.js";
 import { IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
@@ -109,6 +113,7 @@ import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
+import { parseIni } from "./plugins/INIImporter/INIImporter.js";
 import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
@@ -549,6 +554,25 @@ export function createCharAnimationsFactory(avatarRows) {
  *   video?: object, audio?: object, input?: object, time?: object, ui?: object,
  *   hasFeature?: (flag:number)=>boolean, logger?: object }} deps
  */
+/**
+ * LoadGemRBINI's feature half for a GameType (Interface.cpp:1497–1591): parse the vendored
+ * `unhardcoded/<gameType>/gemrb.ini` and return a hasFeature(flag) predicate.
+ */
+function loadGemRBINI(gameType, logger = mainLogger) {
+	const text = (gameType === "bg2ee" ? UNHARDCODED_BG2EE : UNHARDCODED_BG2)["gemrb.ini"];
+	if (typeof text !== "string") {
+		// upstream ThrowException("could not open gemrb.ini")
+		throw new Error(`could not open gemrb.ini for game type ${gameType}`);
+	}
+	logger.message(
+		"Core",
+		"Loading game type-specific GemRB setup '{}'",
+		`unhardcoded/${gameType}/gemrb.ini`,
+	);
+	const features = loadGemRBFeatures(parseIni(text));
+	return (flag) => features.has(flag);
+}
+
 export async function bootEngine({
 	filesystem,
 	compression,
@@ -562,7 +586,7 @@ export async function bootEngine({
 	logger = mainLogger,
 	getMilliseconds = () => Date.now(),
 }) {
-	const { scheduler, key } = await createGameSources(filesystem, config, {
+	const { scheduler, key, gameType } = await createGameSources(filesystem, config, {
 		compression,
 		logger,
 	});
@@ -575,13 +599,12 @@ export async function bootEngine({
 	// No boot prefetch: GemRB loads every table/IDS/item/creature on first use
 	// (GameData::LoadTable, ResourceManager::GetResourceStream); the cache does the same.
 
-	// BG2 feature default: REVERSE_TOHIT=1 (gemrb.ini:146, Actor.cpp:122/1673 —
-	// "for every game except IWD2 we need to reverse TOHIT"). Hosts may inject a
-	// fuller gemrb.ini feature set; the combat-critical flag defaults on.
-	// BG2 gemrb.ini defaults: ReverseToHit=1 (:146), StartActive=1 (:155) —
-	// actors spawn IF.ACTIVE|IF.VISIBLE (Scriptable.cpp:273/318).
-	const hf =
-		hasFeature ?? ((flag) => flag === GFFlags.REVERSE_TOHIT || flag === GFFlags.START_ACTIVE);
+	// Interface::LoadGemRBINI (Interface.cpp:1497–1591, called at :427): the game type's
+	// gemrb.ini `[resources]` sets every GFFlags feature. Deviation: read straight from the
+	// vendored unhardcoded/<GameType> set, because our search path mounts bg2ee's set first for
+	// every game (game-sources.js), which would hand the classic demo EE's HasEEEffects=1.
+	// A host may still inject `hasFeature` (tests).
+	const hf = hasFeature ?? loadGemRBINI(gameType, logger);
 	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
 	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
@@ -698,16 +721,19 @@ export async function bootEngine({
 		return res;
 	};
 
-	// Sound seam: resolve the WAV/ACM resource and hand bytes to the platform audio
-	// service (fire-and-forget; the contract returns a handle synchronously).
+	// Sound seam — AudioPlayback::Play → GetBuffer (Playback.cpp:94–122,186–205): the
+	// SoundMgr resource is read synchronously before the driver is involved, so a
+	// missing sound logs ResourceManager's WARNING (ResourceManager.cpp:221–224) even
+	// with a null audio driver, and plays nothing. Decoding is the host's job.
 	const playSoundRes = (ref) => {
-		if (!audio?.playSound || !ref) return 0;
-		scheduler
-			.getBytes(upper(ref), extToType("wav"))
-			.then((b) => {
-				if (b) audio.playSound(b);
-			})
-			.catch(() => {});
+		if (!ref) return 0;
+		const key = upper(ref);
+		const bytes = scheduler.getBytesSync(key, extToType("wav"));
+		if (!bytes) {
+			logger.warning("ResourceManager", "Couldn't find '{}'... Tried {}.wav", key, key);
+			return 0;
+		}
+		audio?.playSound?.(bytes, { name: key });
 		return 0;
 	};
 
@@ -1490,6 +1516,14 @@ export async function bootEngine({
 				setCutSceneRunner: (actor) => gameControl.setCutSceneRunner(actor),
 				getCutSceneRunner: () => gameControl.getCutSceneRunner(),
 				displayString: displayScriptString,
+				// PlaySound/PlaySoundPoint/PlaySoundNotRanged/PlaySoundThroughVoice
+				// (Actions.cpp:1933–1955): log, then AudioPlayback::Play/PlaySpeech. Deviation:
+				// the web audio seam has no spatial/speech channels, so the position and the
+				// isSpeech/channel selection are dropped — every variant plays the resource.
+				playSound: (_sender, ref) => {
+					logger.message("Actions", "PlaySound({})", ref);
+					playSoundRes(ref);
+				},
 				resolveSpeech,
 				getCurrentContainer,
 				setCurrentContainer,

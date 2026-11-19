@@ -9,6 +9,7 @@ import test from "node:test";
 import {
 	Actor,
 	AreaMap,
+	HCStrings,
 	IE,
 	IE_ANI,
 	IE_SPL,
@@ -62,7 +63,9 @@ function scene({ spl = mkSpell(), services = {}, surge = null } = {}) {
 			getSpecialSpell: () => 0,
 			getSpell: (ref) => (isSpellRef(ref) ? spl : null),
 		},
-		getString: (ref) => (ref === 147 ? "Wild Surge:" : ref === 157 ? "Chaos Shield" : "surge msg"),
+		// the prefix is an HCStrings lookup; the surge message a plain TLK strref
+		getHCString: (idx) => (idx === HCStrings.WildSurge ? "Wild Surge:" : ""),
+		getString: (ref) => (ref === 157 ? "Chaos Shield" : "surge msg"),
 		displaymsg: {
 			displayStringName: (text) => messages.push(text),
 			displayConstantStringName: (str) => messages.push(`const:${str}`),

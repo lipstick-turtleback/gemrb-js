@@ -38,6 +38,8 @@ import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log } from "../../core/Logging/Logging.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import {
 	clampToOrientation,
@@ -2766,12 +2768,34 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_visual_spell_hit (op 0x8d, FXOpcodes.cpp:4610) — the shtable VVC by type.
+// fx_visual_spell_hit (op 0x8d, FXOpcodes.cpp:4610–4642) — the shtable VVC by type,
+// a one-shot area cell: at the target (Parameter1) or the effect point. Always
+// FX_NOT_APPLIED, so it never lingers in the queue re-spawning every tick.
 function fxVisualSpellHit(_o, target, fx, ctx) {
+	const gameData = ctx.gameData;
+	if (gameData && !gameData.spellHits.length)
+		gameData.readResRefTable("shtable", gameData.spellHits);
+	// remove effect if map is not loaded
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.NOT_APPLIED;
-	ctx.playSpellHit?.(target, fx.Parameter2, fx.Parameter1);
-	return FX_RESULT.APPLIED;
+	const spellHits = gameData?.spellHits ?? [];
+	if (fx.Parameter2 < spellHits.length) {
+		const sca = gameData.getScriptedAnimation(spellHits[fx.Parameter2], false);
+		// remove effect if animation doesn't exist
+		if (!sca) return FX_RESULT.NOT_APPLIED;
+		sca.setPos(fx.Parameter1 ? target.Pos : fx.Pos);
+		sca.ZOffset += 45; // roughly half the target height; empirical value to match original
+		if (fx.Parameter2 < 32) {
+			const tmp = fx.Parameter2 >> 2;
+			if (tmp) sca.setFullPaletteIdx(tmp);
+		}
+		sca.setBlend();
+		sca.playOnce();
+		map.addVVCell(sca);
+	} else {
+		log(LogLevel.ERROR, "FXOpcodes", `fx_visual_spell_hit: Unhandled Type: ${fx.Parameter2}`);
+	}
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_cast_spell (op 0x92 "Spell:Cast", FXOpcodes.cpp:4741) — mode 0 forces a

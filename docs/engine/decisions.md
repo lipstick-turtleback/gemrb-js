@@ -1492,3 +1492,79 @@ copy" on the start screen. Sprites need no separate cache: the engine's normal K
 stored BIFs. Verified on EE in the in-app browser (2.6 GB quota): 575 files / 2.33 GB stored (1082 skipped,
 quota), then a fresh session with no source booted AR0602 with all 36 sprites and zero `/game/` requests.
 Pinned by `packages/platform-web/test/cache-filesystem.test.js` (import → offline boot).
+
+## 2026-11-19 — NEWGAME intro audit: spell-hit VVC, cast-message strref, script sounds, MR on self
+
+Headless trace of the AR0602 NEWGAME cutscene (Irenicus `CSJon` → Dimension Door, SPIN794, Disintegrate on
+`ishaddud`) on the demo and on BG2:EE, against GemRB. Fixed (GemRB parity):
+
+- **op 141 `fx_visual_spell_hit`** (`FXOpcodes.cpp:4610–4642`) delegated to a `ctx.playSpellHit` seam that
+  nothing provided and returned APPLIED, so the effect lingered in the queue and re-ran every tick while
+  drawing nothing (demo SPWI402's `SPDIMNDR` portal never appeared). Now a faithful port: lazy `shtable`
+  read into `gameData.spellHits`, VVC at the target (Parameter1) or `fx.Pos`, `ZOffset += 45`, palette
+  `Parameter2 >> 2` for types < 32, blend + PlayOnce, area cell, always FX_NOT_APPLIED; unknown type logs ERROR.
+- **HCStrings vs TLK strrefs** — `Scriptable.displaySpellCastMessage` / `spellcraftCheck` /
+  `checkWildSurge` passed the HCStrings _enum index_ to `getString` (a TLK strref), so the cast prefix read
+  TLK row 56 (ActionCast's index: "A gem? Why, certainly…"). Upstream uses the `GetString(HCStrings)` overload
+  (`Scriptable.cpp:903`, `:1204`, `:1470`); they now use the `getHCString` seam (strings.2da mapping).
+- **Script sounds** — `ScriptRuntime.playSound` was never wired in boot, so every PlaySound /
+  PlaySoundPoint / PlaySoundNotRanged / PlaySoundThroughVoice was a silent no-op (the intro's eff_m20 etc.).
+  Wired to `playSoundRes` with GemRB's `PlaySound({})` MESSAGE (`Actions.cpp:1933–1955`). Deviation: the
+  web audio seam has no spatial/speech channels, so position and isSpeech are dropped.
+- **Missing sounds now warn** — `playSoundRes` read asynchronously and swallowed misses/errors. It now reads
+  synchronously like `AudioPlayback::GetBuffer` (`Playback.cpp:186–205`) and logs ResourceManager's WARNING
+  `Couldn't find 'X'... Tried X.wav` (`ResourceManager.cpp:221–224`) even without an audio driver. The web
+  AudioService now reports decode/playback failures with the resource name instead of an unhandled rejection.
+
+Dug, not changed (recorded so nobody re-digs):
+
+- **Disintegrate does not kill `ishaddud`, and that is GemRB behaviour.** SPWI056's projectile 217 `SMLLNPC`
+  is an AoE with `AFlags 0x40` (PAF_ENEMY). Caster and victim are both EA 128 (demo and EE CREs), so
+  `Projectile::CalculateTargetFlag` (`Projectile.cpp:908–966`) returns `GA_NO_NEUTRAL` for a neutral caster
+  ("make everyone an enemy of neutrals") and `SecondaryTarget` skips the neutral assassin; the primary
+  target gets no payload because Extension projectiles only explode (`Projectile.cpp:571–573`). Our port
+  matches line for line; the original engine evidently differs. Left as GemRB has it (rule 11).
+- **SPIN794's `SPFLSRIN` plays on the caster, not the point** — faithful: a point projectile's payload
+  falls back to the caster (`Projectile.cpp` Payload) and op 215 mode 0 plays at `target->Pos`
+  (`FXOpcodes.cpp:6181–6184`).
+- **EE: Irenicus resists his own Dimension Door.** EE SPWI402's self effects carry Resistance 1 and Irenicus
+  has magic resistance; `CheckMagicResistance` exempts self-casts only under `SELECTIVE_MAGIC_RES`
+  (`EffectQueue.cpp:951–957`), which BG2EE's gemrb.ini sets. Our boot's `hasFeature` is a two-flag stub
+  (REVERSE_TOHIT, START_ACTIVE) and never runs `Interface::LoadGemRBINI`'s `[resources]` feature loop
+  (`Interface.cpp:1584–1588`), so every gem.ini feature is off. Open: port that loader (bg2 classic's
+  gemrb.ini is not vendored yet; only `bg2ee.js` carries one).
+- Side findings for later: ITMImporter skips `ProjectileAnimation--` and the melee→78 override
+  (`ITMImporter.cpp:303–312`; SPLImporter does decrement); ~58 optional `ctx.*?.()` opcode seams in
+  FXOpcodes/IWD/PST handlers have no provider in boot (e.g. `setFadeColor`, `summonCreature`,
+  `playRemoveEffect`) and silently no-op.
+
+Pinned by `fxopcodes.test.js` (VisualSpellHit one-shot), `batch76/77/83` (HCStrings prefixes),
+`boot-scripts.test.js` (PlaySound reaches audio; missing sound warns, real disc).
+Totals: unit 2560/2428/0 (GRB_TEST_DATA=1: 2560/2548/0).
+
+## 2026-11-19 — LoadGemRBINI feature flags + GameType (closes the EE Dimension Door gap above)
+
+Boot's `hasFeature` was a two-flag stub (REVERSE_TOHIT, START_ACTIVE); every other GFFlags was off, so
+e.g. SELECTIVE_MAGIC_RES never exempted self-cast effects from magic resistance (EE Irenicus resisted his
+own Dimension Door). Ported the GFFlags half of `Interface::LoadGemRBINI`: the `game_flags` name table
+(`Interface.cpp:1402–1494`, enum order, 91 = `GFFlags.COUNT`) and the `[resources]` set/clear loop
+(`:1584–1591`, absent key = off) as `game_flags` / `loadGemRBFeatures` in `core/Interface.js`; boot builds
+`hasFeature` from it unless a host injects one. Classic bg2's `gemrb.ini` is now vendored alongside bg2ee's
+(`scripts/vendor-unhardcoded.mjs` allowlist); as flags they differ only in HasEEEffects and NameEveryoneOnTab.
+
+Deviations (thin seams):
+- **GameType.** GemRB takes it from GemRB.cfg and only autodetects classic games ("auto" →
+  `GUIScripts/<game>/Autodetect.py`; there is no bg2ee hint). Our hosts have no cfg, so
+  `createGameSources` uses `config.gameType`, else `bg2ee` when `engine.lua` exists at the game root (the
+  EE marker GemRB itself checks, `Interface.cpp:219–225`), else `bg2` (the demo and SoA/ToB).
+- **Which gemrb.ini.** Upstream reads `gemrb` through the resource manager after mounting
+  `unhardcoded/<GameType>`. Our search path keeps its older order (bg2ee set first for every game), which
+  would give the classic demo EE's `HasEEEffects = 1`, so boot reads the vendored file for the detected type
+  directly. The search-path mount itself is unchanged.
+- Other gemrb.ini keys (fonts/cursors/tooltip resrefs, FistStat, StepTime, GroundCircleBAM*, INIConfig,
+  MaximumAbility, TextScreenSpeed, MaxFXOpcode) remain unported.
+
+Verified: headless EE NEWGAME — SPDIMNDR at both ends, Irenicus at (3036,3443) 15 ticks after the cast;
+in the browser on EE the bg2ee ini loads (SelectiveMagicRes, HasEEEffects on). No suite regressions from
+enabling the full flag set. Pinned by `gemrb-ini-features.test.js`.
+Totals: unit 2565/2432/0 (GRB_TEST_DATA=1: 2565/2553/0).

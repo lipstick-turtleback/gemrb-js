@@ -327,3 +327,117 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 		);
 	return true;
 }
+
+/**
+ * game_flags (Interface.cpp:1402–1494) — the gemrb.ini `[resources]` key for each GFFlags value,
+ * in enum order (index = flag).
+ */
+export const game_flags = Object.freeze([
+	"HasKaputz",
+	"AllStringsTagged",
+	"HasSongList",
+	"TeamMovement",
+	"UpperButtonText",
+	"LowerLabelText",
+	"HasPartyIni",
+	"SoundFolders",
+	"IgnoreButtonFrames",
+	"OneByteAnimationID",
+	"HasDPLAYER",
+	"HasEXPTABLE",
+	"HasBeastsIni",
+	"HasEEEffects",
+	"HasPickSound",
+	"IWDMapDimensions",
+	"AutomapINI",
+	"SmallFog",
+	"ReverseDoor",
+	"ProtagonistTalks",
+	"HasSpellList",
+	"IWD2ScriptName",
+	"DialogueScrolls",
+	"KnowWorld",
+	"ReverseToHit",
+	"SaveForHalfDamage",
+	"CharNameIsGabber",
+	"MagicBit",
+	"CheckAbilities",
+	"ChallengeRating",
+	"SpellBookIconHack",
+	"EnhancedEffects",
+	"DeathOnZeroStat",
+	"SpawnIni",
+	"IWD2DeathVarFormat",
+	"HasResDataIni",
+	"BreakableWeapons",
+	"3EdRules",
+	"LevelslotPerClass",
+	"SelectiveMagicRes",
+	"HasHideInShadows",
+	"AreaVisitedVar",
+	"ProperBackstab",
+	"OnScreenText",
+	"HasSpecificDamageBonus",
+	"StrrefSaveGame",
+	"SimplifiedDisruption",
+	"BiographyIsRes",
+	"NoBiography",
+	"StealIsAttack",
+	"CutsceneAreascripts",
+	"FlexibleWorldmap",
+	"AutoSearchHidden",
+	"PSTStateFlags",
+	"NoDropCanMove",
+	"JournalHasSections",
+	"CastingSounds",
+	"EnhancedCastingSounds",
+	"ForceAreaScript",
+	"AreaOverride",
+	"NoNewVariables",
+	"HasSoundsIni",
+	"HasNoNPCFlag",
+	"HasUsePointFlag",
+	"HasFloatMenu",
+	"NoUndroppable",
+	"StartActive",
+	"HasInfopointDialogs",
+	"ImplicitAreaAnimBackground",
+	"HealOn100Plus",
+	"InPartyAllowsDead",
+	"ZeroTimerIsValid",
+	"ShopsRechargeItems",
+	"MeleeHeaderUsesProjectile",
+	"ForceDialogPause",
+	"RandomBanterDialogs",
+	"FixedMoraleOpcode",
+	"Happiness",
+	"EfficientORTrigger",
+	"LayeredWaterTiles",
+	"ClearingActionOverride",
+	"DamageInnocentRep",
+	"HasWeaponSets",
+	"HighlightOutlineOnly",
+	"IWDRestSpawns",
+	"HasContinuation",
+	"SellableCritsNoConv",
+	"BetterOfHearing",
+	"GreyDisabledControls",
+	"NameEveryoneOnTab",
+	"OrderedKnownSpells",
+]);
+
+/**
+ * The GFFlags half of LoadGemRBINI (Interface.cpp:1584–1591): every flag is set or cleared from
+ * its `[resources]` key, defaulting to off. Returns the set of enabled GFFlags values.
+ * Not ported here (other ini keys): fonts/cursors/tooltip resrefs, FistStat, StepTime,
+ * GroundCircleBAM*, INIConfig, MaximumAbility, TextScreenSpeed, MaxFXOpcode.
+ * @param {{ getKeyAsBool(tag: string, key: string, def: boolean): boolean }} ini
+ * @returns {Set<number>}
+ */
+export function loadGemRBFeatures(ini) {
+	const features = new Set();
+	for (let flag = 0; flag < game_flags.length; flag++) {
+		if (ini.getKeyAsBool("resources", game_flags[flag], false)) features.add(flag);
+	}
+	return features;
+}

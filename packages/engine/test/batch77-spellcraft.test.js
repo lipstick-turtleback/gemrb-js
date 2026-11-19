@@ -20,7 +20,10 @@ import {
 } from "../src/index.js";
 
 const is3ed = (f) => f === GFFlags.RULES_3ED;
-const strings = { 100: "Fireball", [HCStrings.Casts]: "Casts" };
+// "Casts" comes through the HCStrings → strings.2da mapping (Interface::GetString(HCStrings)),
+// not from the TLK row at the raw enum index.
+const strings = { 100: "Fireball", [HCStrings.Casts]: "unrelated tlk row" };
+const hcStrings = { [HCStrings.Casts]: "Casts" };
 
 function scene({ third = true, roll = () => 15, neighbours = [], casterEA = IE.EA_ENEMY } = {}) {
 	const rolls = [];
@@ -39,6 +42,7 @@ function scene({ third = true, roll = () => 15, neighbours = [], casterEA = IE.E
 		hasFeature: third ? is3ed : () => false,
 		getSpell: () => ({ SpellLevel: 3, SpellName: 100 }),
 		getString: (ref) => strings[ref] ?? "",
+		getHCString: (idx) => hcStrings[idx] ?? "",
 		roll: (d, sides, adj) => roll(d, sides, adj),
 		displaymsg: {
 			displayRollStringName: (...args) => rolls.push({ rollString: args }),

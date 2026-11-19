@@ -27,6 +27,7 @@ export function createAudioService(deps = {}) {
 	const live = new Map(); // handle → source node
 	let muted = false;
 	let volume = deps.volume ?? DEFAULT_MASTER_VOLUME;
+	const warn = deps.warn ?? ((msg) => console.warn(`[audio] ${msg}`));
 	if (master) master.gain.value = volume;
 
 	function applyVolume() {
@@ -71,21 +72,30 @@ export function createAudioService(deps = {}) {
 			// is async, so we reserve a handle and map it once the source starts.
 			if (!ctx || !(src instanceof Uint8Array)) return 0;
 			const handle = handleSeq++;
-			playBuffer(src, opts).then((real) => {
-				const node = live.get(real);
-				if (node) {
-					live.delete(real);
-					live.set(handle, node);
-				}
-			});
+			playBuffer(src, opts)
+				.then((real) => {
+					const node = live.get(real);
+					if (node) {
+						live.delete(real);
+						live.set(handle, node);
+					}
+				})
+				// a decode/playback failure must be visible, not an unhandled rejection
+				.catch((err) =>
+					warn(`cannot play sound ${opts.name ?? "(unnamed)"}: ${err?.message ?? err}`),
+				);
 			return handle;
 		},
 		playMusic(src, opts = {}) {
 			if (!ctx || !(src instanceof Uint8Array)) return;
 			this.stopMusic();
-			playBuffer(src, { ...opts, loop: opts.loop ?? true }).then((h) => {
-				musicSource = live.get(h) ?? null;
-			});
+			playBuffer(src, { ...opts, loop: opts.loop ?? true })
+				.then((h) => {
+					musicSource = live.get(h) ?? null;
+				})
+				.catch((err) =>
+					warn(`cannot play music ${opts.name ?? "(unnamed)"}: ${err?.message ?? err}`),
+				);
 		},
 		stopMusic() {
 			if (musicSource) {

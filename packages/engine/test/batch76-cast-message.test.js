@@ -27,7 +27,11 @@ class CastActor extends Scriptable {
 	}
 }
 
-const strings = { 100: "Fireball", [HCStrings.ActionCast]: "Casts" };
+// The TLK row at the raw HCStrings index is unrelated text: the "Casts" prefix must come
+// through the HCStrings → strings.2da strref mapping (Interface::GetString(HCStrings)),
+// never by feeding the enum index to the TLK (bg2 shows "A gem? Why, certainly…").
+const strings = { 100: "Fireball", [HCStrings.ActionCast]: "A gem? Why, certainly" };
+const hcStrings = { [HCStrings.ActionCast]: "Casts" };
 function scene({ feedback = true, target = null, inArea = true, spellType = IE_SPL.WIZARD } = {}) {
 	const calls = [];
 	const displaymsg = {
@@ -39,6 +43,7 @@ function scene({ feedback = true, target = null, inArea = true, spellType = IE_S
 	const caster = new CastActor({
 		hasFeedback: (t) => feedback && t === FT.CASTING,
 		getString: (ref) => strings[ref] ?? "",
+		getHCString: (idx) => hcStrings[idx] ?? "",
 		displaymsg,
 		game,
 	});

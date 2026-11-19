@@ -7,7 +7,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import {
 	Actor,
 	BNC,
@@ -30,6 +29,7 @@ import {
 	OpcodeParams,
 	OpcodeRegistry,
 	PI,
+	Point,
 	RL,
 } from "../src/index.js";
 
@@ -4066,6 +4066,69 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 	assert.equal(D("PlayVisualEffect").fn(dead, dead, fx({})), FX_RESULT.NOT_APPLIED);
 	// VisualSpellHit: no map → NOT_APPLIED
 	assert.equal(D("VisualSpellHit").fn(noMap, noMap, fx({})), FX_RESULT.NOT_APPLIED);
+});
+
+test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes.cpp:4610–4642)", () => {
+	const reg = buildRegistry();
+	const made = [];
+	const tables = [];
+	const gameData = {
+		spellHits: [],
+		readResRefTable(name, data) {
+			tables.push(name);
+			data.length = 0;
+			for (let i = 0; i < 40; i++) data.push(i === 38 ? "SPDIMNDR" : i === 4 ? "SPHIT4" : "");
+			return true;
+		},
+		getScriptedAnimation(res) {
+			if (!res) return null;
+			const sca = {
+				res,
+				ZOffset: 0,
+				calls: [],
+				setPos(p) {
+					this.pos = { x: p.x, y: p.y };
+				},
+				setFullPaletteIdx(i) {
+					this.calls.push(`pal${i}`);
+				},
+				setBlend() {
+					this.calls.push("blend");
+				},
+				playOnce() {
+					this.calls.push("once");
+				},
+			};
+			made.push(sca);
+			return sca;
+		},
+	};
+	const cells = [];
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), gameData };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "VisualSpellHit");
+	const a = wiredActor(reg);
+	a.setMap({ addVVCell: (v) => cells.push(v) });
+	a.Pos = new Point(100, 200);
+	const point = new Point(30, 40);
+	// Parameter1 0: at the effect point (bg2 Dimension Door destination portal)
+	const r0 = D.fn(a, a, fx({ Parameter1: 0, Parameter2: 38, Pos: point }));
+	assert.equal(r0, FX_RESULT.NOT_APPLIED, "never lingers in the queue");
+	assert.deepEqual(tables, ["shtable"], "shtable read lazily once");
+	assert.deepEqual(made[0].pos, { x: 30, y: 40 });
+	assert.equal(made[0].ZOffset, 45, "lifted to roughly half the target height");
+	assert.deepEqual(made[0].calls, ["blend", "once"], "types >= 32 keep their palette");
+	// Parameter1 1: over the target
+	D.fn(a, a, fx({ Parameter1: 1, Parameter2: 38, Pos: point }));
+	assert.deepEqual(made[1].pos, { x: 100, y: 200 });
+	assert.equal(cells.length, 2, "each application adds one area cell");
+	assert.deepEqual(tables, ["shtable"]);
+	// types < 32 recolour by Parameter2 >> 2
+	D.fn(a, a, fx({ Parameter1: 1, Parameter2: 4, Pos: point }));
+	assert.deepEqual(made[2].calls, ["pal1", "blend", "once"]);
+	// a missing animation or an out-of-range type adds nothing
+	assert.equal(D.fn(a, a, fx({ Parameter2: 5 })), FX_RESULT.NOT_APPLIED);
+	assert.equal(D.fn(a, a, fx({ Parameter2: 99 })), FX_RESULT.NOT_APPLIED);
+	assert.equal(cells.length, 3);
 });
 
 // ── Spell:Cast / Spell:CastPoint (round 620) ────────────────────────────────
