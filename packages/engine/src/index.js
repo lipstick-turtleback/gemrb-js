@@ -809,7 +809,7 @@ export {
 	BifArchive,
 	openBifArchive,
 } from "./plugins/BIFImporter/BIFImporter.js";
-export { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
+export { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 export { CHU_CONTROL, createWindowFromChu, parseChu } from "./plugins/CHUImporter/CHUImporter.js";
 
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";

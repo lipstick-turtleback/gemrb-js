@@ -384,10 +384,10 @@ test("party AI limits slots and hardcoded overrides clear triggers before idle p
 	const actor = makeActor({
 		InParty: true,
 		game,
-		getModalState: () => 5,
 		overrideActions: () => overriding,
 		idleActions: (_actor, busy) => calls.push(["idle", busy]),
 	});
+	actor.Modal = { State: 5 }; // act->Modal.State == Modal::ShamanDance (Scriptable.cpp:331)
 	actor.validTarget = (ga) => ga === GA.SELECT;
 	actor.Scripts[0] = slot(() => {
 		calls.push(0);

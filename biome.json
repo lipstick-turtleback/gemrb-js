@@ -26,7 +26,8 @@
 			"quoteStyle": "double",
 			"semicolons": "always",
 			"trailingCommas": "all"
-		}
+		},
+		"globals": ["__GRB_DEV__"]
 	},
 	"assist": {
 		"enabled": true,
@@ -43,7 +44,8 @@
 			"correctness": {
 				"noUnusedVariables": "off",
 				"noUnusedImports": "off",
-				"noUnusedFunctionParameters": "off"
+				"noUnusedFunctionParameters": "off",
+				"noUndeclaredVariables": "error"
 			},
 			"style": {
 				"noParameterAssign": "error",

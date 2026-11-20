@@ -48,7 +48,9 @@ test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:
 		px.some((v) => v < 255),
 		"intensity falls off away from center",
 	);
-	assert.equal(fmt.paletted, true);
+	assert.equal(fmt.Bpp, 1, "Paletted8Bit (Light.cpp:63): one byte per pixel");
+	assert.equal(fmt.HasColorKey, true);
+	assert.equal(fmt.ColorKey, 0);
 	assert.equal(fmt.palette, getLightPalette());
 	assert.equal(r.w, 20);
 	assert.equal(r.h, 10);

@@ -155,6 +155,27 @@ export class ieVarsMap {
 	}
 }
 
+/** ResRef equality (ie_types.h: FixedSizeString<8, strnicmp>): case-insensitive, over the
+ * first RESREF_SIZE characters. Area, creature and item resrefs from scripts and save
+ * data come in any case, so a plain `===` misses matches. */
+export function resRefEquals(a, b) {
+	return (
+		typeof a === "string" &&
+		typeof b === "string" &&
+		a.slice(0, RESREF_SIZE).toLowerCase() === b.slice(0, RESREF_SIZE).toLowerCase()
+	);
+}
+
+/** ieVariable equality (ie_types.h:103, FixedSizeString<32, strnicmp>): script names and
+ * variable names compare without case over IE_VARIABLE_SIZE characters. */
+export function variableEquals(a, b) {
+	return (
+		typeof a === "string" &&
+		typeof b === "string" &&
+		a.slice(0, IE_VARIABLE_SIZE).toLowerCase() === b.slice(0, IE_VARIABLE_SIZE).toLowerCase()
+	);
+}
+
 /** IsStar (ie_types.h:188–192). */
 export function isStar(str) {
 	return str[0] === "*";

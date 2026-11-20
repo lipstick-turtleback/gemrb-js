@@ -15,7 +15,7 @@ import { GFFlags } from "../globals.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
 import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
-import { idAlignment, idAllegiance, idClass } from "./StatTriggerLinks.js";
+import { idAlignment, idAllegiance, idClass, idClassMask } from "./StatTriggerLinks.js";
 
 // Actions.cpp:1076–1122. The count lives in CurrentActionState.
 function wait(sender, ticks) {
@@ -407,16 +407,7 @@ export const idsLinks = [
 	["alignmnt", idAlignment],
 	["avclass", () => true], // defunct in IWD2, always succeeds
 	["class", idClass],
-	// ID_ClassMask (Objects.cpp:1326–1337) — active-class bit first, then the
-	// IWD2 multi-class mask. Unverified, mechanically translated.
-	[
-		"classmsk",
-		(actor, parameter) => {
-			const value = actor.getActiveClass();
-			if (parameter & (1 << (value - 1))) return true;
-			return (parameter & actor.getClassMask()) !== 0;
-		},
-	],
+	["classmsk", (actor, parameter) => idClassMask(actor, parameter) !== 0], // Objects.cpp:1326
 	["ea", idAllegiance],
 	...[
 		["faction", IE.IE_FACTION],

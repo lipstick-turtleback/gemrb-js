@@ -10,9 +10,12 @@
 // Game.cpp world, registry and current-area slices.
 
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
+import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
+import { GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
@@ -669,6 +672,27 @@ export class Game extends Scriptable {
 		return { slept, repeat: !left && repeat };
 	}
 
+	/**
+	 * The "You have rested for <DURATION>" message (Game.cpp:1996–2009): HOUR and DURATION go
+	 * into the token dictionary first. It was an unset `displayRested` service.
+	 */
+	#displayRested(hours) {
+		const displaymsg = this.services.displaymsg;
+		if (!displaymsg) return;
+		const restedMsg = displaymsg.getStringReference(HCStrings.Rested);
+		const hoursMsg = displaymsg.getStringReference(HCStrings.Hours);
+		const tokens = this.services.getTokenDictionary?.(); // core->GetTokenDictionary()
+		tokens?.set("HOUR", String(hours));
+		// this would be bad
+		if (hoursMsg === STRREF_INVALID || restedMsg === STRREF_INVALID) return;
+		tokens?.set("DURATION", displaymsg.services.getString?.(hoursMsg, 0) ?? "");
+		displaymsg.displayString(
+			displaymsg.services.getString?.(restedMsg, 0) ?? "",
+			displaymsg.getColor(GUIColors.WHITE),
+			null,
+		);
+	}
+
 	/** CastOnRest (Game.cpp:2027–2134). */
 	castOnRest() {
 		const { castRestSpell, castOnRest: legacy, gameData } = this.services;
@@ -702,7 +726,8 @@ export class Game extends Scriptable {
 		const { gameData, playMovie, playRestDream: legacy } = this.services;
 		const runtime = this.services.scriptRuntime ?? this.getPC(0, true)?.services.scriptRuntime;
 		let cutscene = false;
-		if (this.services.hasRestDreamScript?.()) {
+		// gamedata->Exists("player1d", IE_BCS_CLASS_ID, true) (:1973); was an unset service
+		if (this.services.gameData?.exists?.("player1d", SClassID.IE_BCS_CLASS_ID, true)) {
 			const sender = this.getPC(0, true);
 			if (sender && runtime) {
 				const script = runtime.createScript("player1d", sender, 0);
@@ -755,7 +780,11 @@ export class Game extends Scriptable {
 		const first = this.#restPartyInternal(checks, hp);
 		if (first.slept !== 8) return false;
 		let hours = first.slept;
-		const repeat = hp && this.services.getHealPartyOnRest?.() && !(checks & RestChecks.NoRepeats);
+		// core->GetDictionary().Get("Heal Party on Rest", 0) (:1927); was an unset service
+		const repeat =
+			hp &&
+			this.services.getDictionary?.("Heal Party on Rest", 0) &&
+			!(checks & RestChecks.NoRepeats);
 		if (first.repeat && repeat) {
 			this.#restHealOnly = true;
 			try {
@@ -769,13 +798,17 @@ export class Game extends Scriptable {
 			this.advanceTime(ticks);
 		}
 		const map = this.getCurrentArea();
-		if (!repeat || first.repeat) this.services.finishRestHealing?.(this, Boolean(repeat));
+		// "Healing spells cast on rest[ until fully healed]" (:1936–1953); an unset service before
+		if (!repeat || first.repeat) {
+			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
+			this.services.displaymsg?.displayConstantString(idx, GUIColors.WHITE);
+		}
 		this.#suppressHealedMessages();
 		const cutscene = this.playRestDream(dream, map);
 		this.partyRested();
 		map?.partyRested();
 		this.services.setEventFlag?.(EF_ACTION);
-		this.services.displayRested?.(hours);
+		this.#displayRested(hours);
 		return cutscene;
 	}
 
@@ -786,7 +819,8 @@ export class Game extends Scriptable {
 		this.gameTime = (this.gameTime + ticks) >>> 0;
 		const after = Math.trunc(this.gameTime / hourSize);
 		const map = this.getCurrentArea();
-		const healOnly = this.#restHealOnly || this.services.getHealPartyOnRest?.() === 99;
+		const healOnly =
+			this.#restHealOnly || this.services.getDictionary?.("Heal Party on Rest", 0) === 99;
 		// Rest-until-healed suppresses clock transitions during the extra passes.
 		if (before !== after && !healOnly) {
 			this.weatherBits &= ~WB_HASWEATHER;
@@ -1603,9 +1637,8 @@ export class Game extends Scriptable {
 	hasSpecialDeathReaction(scriptName, deadName) {
 		const tm = this.services.gameData?.loadTable?.("death", true);
 		if (!tm) return false;
-		const row = tm.rowIndex(scriptName);
-		const col = tm.columnIndex?.(deadName) ?? -1;
-		const value = row < 0 || col < 0 ? tm.defaultValue : tm.queryField(row, col);
+		// QueryField(rowName, colName): a missing row or column gives the table default
+		const value = tm.queryField(scriptName, deadName);
 		return String(value ?? "0")[0] !== "0";
 	}
 

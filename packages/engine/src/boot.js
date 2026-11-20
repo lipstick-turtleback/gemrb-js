@@ -115,7 +115,7 @@ import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
 import { parseBam, parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
-import { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
+import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
@@ -133,7 +133,7 @@ import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTis } from "./plugins/TISImporter/TISImporter.js";
-import { parseTlkSync } from "./plugins/TLKImporter/TLKImporter.js";
+import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
@@ -155,6 +155,7 @@ const resref = (name) =>
 export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	const strings = new Map();
 	const soundRefs = new Map();
+	const entryFlags = new Map(); // the TLK entry type bits (1 text, 2 sound, 4 tokens)
 	// GemRB Interface.cpp:502–507: try <root>/dialog.tlk, then the language dir
 	// (<root>/lang/en_US/dialog.tlk) which the Enhanced Editions use. LoadEncoding
 	// (Interface.cpp:1606–1612) decodes EE TLKs as UTF-8, classic as windows-1252.
@@ -190,6 +191,7 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 		if (t) {
 			const entry = t.getEntrySync(strref);
 			if (entry) soundRef = entry.soundRef ?? "";
+			entryFlags.set(strref, entry?.flags ?? 0);
 			text = t.getStringSync(strref) ?? "";
 		}
 		if (!text && strref > 0 && strref < 0xffffffff) {
@@ -202,6 +204,11 @@ export function createTlkStringCache(filesystem, { logger = mainLogger } = {}) {
 	return {
 		prefetchString: async (strref) => getString(strref),
 		getString,
+		/** the raw entry TLKImporter::GetString reads (:381–399): text + type bits */
+		getEntry: (strref) => {
+			const text = getString(strref);
+			return { text, flags: entryFlags.get(strref) ?? 0 };
+		},
 		getSoundRef: (strref) => {
 			if (!soundRefs.has(strref)) getString(strref);
 			return soundRefs.get(strref) ?? "";
@@ -521,6 +528,12 @@ export function createResourceCache(
 					const pageName = tis.pvrzName(page);
 					const raw = page > 0xffff ? null : scheduler.getBytesSync(pageName, extToType("pvrz"));
 					if (!raw) {
+						// page 0xFFFFFFFF marks a blank tile: upstream's silent GetResourceHolder
+						// (TISImporter.cpp:120) misses it quietly and the tile stays transparent
+						if (page > 0xffff) {
+							tis.pvrPages.set(page, null);
+							continue;
+						}
 						logger.once?.(
 							`pvrz:${pageName}`,
 							LOG_LEVEL.WARNING,
@@ -742,6 +755,16 @@ export function createResourceCache(
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
 		peekWed: loadWed,
+		// GetResourceHolder<ImageMgr> (ResourceManager.cpp:166): a fresh importer over the
+		// resource each call. Only BMP is an ImageMgr here; there is no PNG decoder yet.
+		peekImageMgr: (ref) => {
+			const key = upper(ref);
+			if (isNone(key)) return null;
+			const bytes = scheduler.getBytesSync(key, extToType("bmp"));
+			if (!bytes) return null;
+			const im = new BMPImporter();
+			return im.import({ name: key, bytes }) ? im : null;
+		},
 		peekTis: loadTis,
 		existsTis,
 		prefetchDlg: async (ref) => loadDlg(ref),
@@ -769,6 +792,16 @@ export function createGameDataServices(cache, opts = {}) {
 	return {
 		// Engine subsystems expect the engine Table wrapper (getRowCount/queryFieldUnsigned/
 		// findTableValue…), not the raw core Table2da — e.g. Game's SlotTable slot config.
+		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
+		exists: (ref, type) =>
+			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
+		getResourceStream: (ref, type) => {
+			const bytes = cache.scheduler?.getBytesSync?.(ref, type);
+			return bytes ? new MemoryStream(upper(ref), bytes) : null;
+		},
+		getGame: () => opts.actorServices?.game ?? null,
+		// GameData::GetPalette / GetAnySprite read images through this (GameData.cpp:138, 305)
+		getImageMgr: (ref) => cache.peekImageMgr?.(ref) ?? null,
 		loadTable: (ref, silent = false) => {
 			const key = upper(ref);
 			if (wrapped.has(key)) return wrapped.get(key);
@@ -796,7 +829,11 @@ export function createGameDataServices(cache, opts = {}) {
 		},
 		loadItem: (ref) => importItem(cache.peekItem(ref)),
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
-		loadStore: (ref) => cache.peekStore(ref),
+		// StoreMgr::GetStore(new Store()) (STOImporter): a Store built from the parsed STO
+		loadStore: (ref) => {
+			const rec = cache.peekStore(ref);
+			return rec ? storeFromRecord(rec, String(ref).toUpperCase()) : null;
+		},
 		// GameData::GetEffect (GameData.cpp:211–235) gets an Effect from the EFF importer.
 		loadEffect: (ref) => {
 			const record = cache.peekEffect(ref);
@@ -829,7 +866,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		s.StanceOverride = Array.from(row.stanceOverride);
 		return s;
 	});
-	return (animID, armorType = 0) => {
+	const factory = (animID, armorType = 0) => {
 		const anims = new CharAnimations(services);
 		anims.AvatarTable = table;
 		let n = table.length;
@@ -842,6 +879,11 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
 		}
 		return anims; // no row: ResRefBase stays "" and SetAnimationID bails (GemRB parity)
 	};
+	// CharAnimations::GetAvatarsCount / GetAvatarStruct (CharAnimations.cpp:219–227) are
+	// static over the one AvatarTableLoader table: the same rows every CharAnimations shares
+	factory.getAvatarsCount = () => table.length;
+	factory.getAvatarStruct = (rowNum) => table[rowNum] ?? null;
+	return factory;
 }
 
 /**
@@ -920,7 +962,18 @@ export async function bootEngine({
 	}
 
 	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
-	const { prefetchString, getString, getSoundRef } = createTlkStringCache(filesystem, { logger });
+	const {
+		prefetchString,
+		getString: rawString,
+		getEntry: tlkEntry,
+		getSoundRef,
+	} = createTlkStringCache(filesystem, { logger });
+	// core->GetString(strref, flags) → TLKImporter::GetString (TLKImporter.cpp:356): tag
+	// resolution for RESOLVE_TAGS or entries flagged with tokens. The importer needs the game
+	// tables, so until it exists (early boot) strings come back raw.
+	let tlkImporter = null;
+	const getString = (strref, flags = 0) =>
+		tlkImporter ? tlkImporter.getString(strref, flags) : rawString(strref);
 	// HCStrings → TLK strref mapping (DisplayMessage::StrRefs, strings.2da; DisplayMessage.cpp:112–118).
 	// HCStrings enum values are indices into this table, NOT direct TLK strrefs. strRefs is loaded
 	// once gameData exists; until then hcString falls back to the raw index.
@@ -1275,9 +1328,9 @@ export async function bootEngine({
 		// raster/audio limbs are no-op seams for now (movies/sounds skipped, owner)
 		// Projectile::CreateAnimations (Projectile.cpp:45–70) → gamedata->GetFactoryResource
 		getFactoryResource: (ref) => cache.peekBamFactory(ref),
-		getPalette: () => null,
+		// GameData::GetPalette (Projectile.cpp:320); getPalette32 is set with the palettes below
+		getPalette: (ref) => fxServices.gameData?.getPalette?.(ref) ?? null,
 		getPalette32: () => null,
-		createLight: () => null,
 		playSound: (ref) => playSoundRes(ref),
 		playAreaSound: () => null,
 		// explosion spread/fragment children + center VVC (Projectile.cpp:1560,1491)
@@ -1365,35 +1418,55 @@ export async function bootEngine({
 	}
 	await cache.prefetchPros([...proRefs]);
 
-	// Interface::LoadPalette<16> (Interface.h:643–662) over the game ini's
-	// [resources] Palette16 (MPALETTE in BG2): one gradient per BMP row, loaded once.
-	// GetPalette16 (Interface.h:400) falls back to row 0 for an out-of-range index.
-	let palettes16 = null;
-	const palettes16At = (idx) => {
-		if (!palettes16) {
-			palettes16 = [];
-			const bytes = scheduler.getBytesSync("MPALETTE", extToType("bmp"));
-			if (bytes) {
-				try {
-					palettes16 = palettesFromImageRows(decodeBmp({ name: "MPALETTE", bytes }));
-				} catch (err) {
-					logTo(
-						logger,
-						LOG_LEVEL.WARNING,
-						"Interface",
-						`MPALETTE not decodable: ${err?.message ?? err}`,
-					);
+	// Interface::LoadPalette<SIZE> (Interface.h:643–662) over the game ini's [resources]
+	// Palette16 / Palette32 (both MPALETTE in BG2, Interface.cpp:537–538): one gradient per
+	// BMP row, the first SIZE pixels, loaded once. GetPalette16/32 (Interface.h:400–401)
+	// fall back to row 0 for an out-of-range index.
+	const paletteRows = (resref, size) => {
+		let rows = null;
+		return (idx) => {
+			if (!rows) {
+				rows = [];
+				const bytes = scheduler.getBytesSync(resref, extToType("bmp"));
+				if (bytes) {
+					try {
+						rows = palettesFromImageRows(decodeBmp({ name: resref, bytes }), size);
+					} catch (err) {
+						logTo(
+							logger,
+							LOG_LEVEL.WARNING,
+							"Interface",
+							`${resref} not decodable: ${err?.message ?? err}`,
+						);
+					}
+				} else {
+					logTo(logger, LOG_LEVEL.WARNING, "Interface", `${resref} (Palette${size}) not found`);
 				}
-			} else {
-				logTo(logger, LOG_LEVEL.WARNING, "Interface", "MPALETTE (Palette16) not found");
 			}
-		}
-		if (!palettes16.length) return null;
-		return palettes16[idx >= palettes16.length ? 0 : idx];
+			if (!rows.length) return null;
+			return rows[idx >= rows.length ? 0 : idx];
+		};
 	};
+	const palettes16At = paletteRows("MPALETTE", 16);
+	const palettes32Rows = paletteRows("MPALETTE", 32);
+	/** GetPalette32 (Interface.h:401): the ColorPal<32> — 32 Colors. */
+	const palettes32At = (idx) => palettes32Rows(idx)?.colors.slice(0, 32) ?? null;
+	projectileServices.getPalette32 = palettes32At;
+	projectileServices.getPalette16 = palettes16At; // SetupPalette → SetupPaperdollColours
 
 	// Actor services for the CRE importer: SetAnimationID needs createCharAnimations
 	// (Actor.cpp:347) and InitStatsOnLoad's moverate lookup needs gameData (set below).
+	const charAnimationsFactory = createCharAnimationsFactory(cache.peekAvatarRows(), {
+		getFactoryResource: (ref) => cache.peekBamFactory(ref),
+		getPalette16: (idx) => palettes16At(idx),
+		getPalette32: (idx) => palettes32At(idx), // PST COLORCOUNT slots (CharAnimations.cpp)
+		getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
+		getMilliseconds,
+		log: (level, message) =>
+			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "CharAnimations", message),
+	});
+	// Interface's token dictionary (core->GetTokenDictionary), shared by engine and scripts
+	const tokenDictionary = new Map();
 	const actorServices = {
 		onDebugEvent: emitDebugEvent,
 		log: (level, message) =>
@@ -1401,16 +1474,25 @@ export async function bootEngine({
 		hasFeature: hf,
 		// CharAnimations services: GetAnimation loads parts through the BAM factory
 		// (CharAnimations.cpp:958), SetupColors reads core->GetPalette16 and named palettes.
-		createCharAnimations: createCharAnimationsFactory(cache.peekAvatarRows(), {
-			getFactoryResource: (ref) => cache.peekBamFactory(ref),
-			getPalette16: (idx) => palettes16At(idx),
-			getPalette: (ref) => actorServices.gameData?.getPalette?.(ref) ?? null,
-			getMilliseconds,
-			log: (level, message) =>
-				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "CharAnimations", message),
-		}),
+		createCharAnimations: charAnimationsFactory,
 		gameData: null,
 		game: null, // filled below
+		// core->LoadSymbol + GetSymbol (Interface.cpp): the racial kill counter (KILL_<RACE>_CNT,
+		// Actor.cpp:5873), death variables, the stat dump. A SymbolMgr view over the IDS table:
+		// GetValue(int) is IDSImporter's forward scan, GetValue(string) the symbol's value.
+		loadSymbol: (name) => {
+			const ids = cache.peekIds(name);
+			if (!ids) return -1;
+			return {
+				getValue: (key) =>
+					typeof key === "number" ? (ids.symbolOf(key) ?? "") : (ids.valueOf(key) ?? -1),
+			};
+		},
+		// core->GetTokenDictionary() — DisplayCombatFeedback / damage strings set tokens first
+		getTokenDictionary: () => tokenDictionary,
+		// CalculateSpeedFromINI / GetNextAnimation (Actor.cpp:5367, 6343) — CharAnimations statics
+		getAvatarsCount: () => charAnimationsFactory.getAvatarsCount(),
+		getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
 		// Inventory.CacheWeaponInfo resolves the equipped item's resource via getItem.
 		getItem: (ref) => actorServices.gameData?.getItem(ref, true),
 		// Actor.CheckUsability translates class/race/kit stats to usability bits.
@@ -1547,8 +1629,6 @@ export async function bootEngine({
 		displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor),
 		displayMsgAtLocation: (idx, _ft, actor) => emitString(hcString(idx, actor), actor),
 		// verbal constants (Verbal enum, Actor.h:422–423) — sound is a no-op seam
-		verbalCritHit: 65,
-		verbalCritMiss: 66,
 		playSound: (ref) => playSoundRes(ref),
 		playDefaultSound: (index) => playDefaultSoundIdx(index),
 		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
@@ -1576,6 +1656,9 @@ export async function bootEngine({
 			return applyEffectQueueCore(q, actor, caster);
 		},
 	};
+	// GetSmokeAnim (Projectile.cpp:199–206) reads the same CharAnimations statics
+	projectileServices.getAvatarsCount = actorServices.getAvatarsCount;
+	projectileServices.getAvatarStruct = actorServices.getAvatarStruct;
 	const gameData = new GameData(
 		createGameDataServices(cache, { hasFeature: hf, actorServices, logger }),
 	);
@@ -1587,6 +1670,12 @@ export async function bootEngine({
 	const displaymsg = new DisplayMessage({
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		getColor: (name) => gameData.getColor(name),
+		// the message-window sinks (DisplayMessage.cpp:133–221). Without them every engine-side
+		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
+		getString: (strref, flags) => getString(strref, flags),
+		displayMessage: (text, color, target) => emitString(text, target ?? null, { color }),
+		displayMarkup: (text) => emitString(text, null),
+		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 	});
 	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
 	// abilities, feat/modal spells, opcode 146 …); it was never installed here.
@@ -1994,6 +2083,11 @@ export async function bootEngine({
 
 	const game = new Game({
 		gameData,
+		displaymsg,
+		// core->GetDictionary() — Heal Party on Rest, Bored Timeout, infravision, PlayMode
+		getDictionary: (name, def) => dictionary.get(name) ?? def,
+		// core->GetTokenDictionary(): the script runtime's map (SetToken, <TOKEN> strings)
+		getTokenDictionary: () => tokenDictionary,
 		onDebugEvent: emitDebugEvent,
 		// Game.cpp:76–84 classifies master areas during Game construction.
 		loadTable: (ref) => gameData.loadTable(ref, true),
@@ -2026,6 +2120,9 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// ActorSpottedByPlayer's bestiary lookup (Map.cpp) — CharAnimations statics
+					getAvatarsCount: () => charAnimationsFactory.getAvatarsCount(),
+					getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:45)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
@@ -2090,6 +2187,7 @@ export async function bootEngine({
 			log: (level, msg, owner = "GameScript") =>
 				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg),
 			runtimeOptions: {
+				tokenDictionary, // core->GetTokenDictionary(): one map for scripts, dialog and engine
 				getMilliseconds,
 				timeStruct,
 				onDebugEvent: emitDebugEvent,
@@ -2256,10 +2354,41 @@ export async function bootEngine({
 		script.runtime.dialogHandler = dialogHandler;
 	}
 
+	// TLKImporter (TLKImporter.cpp:24–452): <TOKEN> resolution over the live game state.
+	// Built last: it reads gender.2da, the dialog speaker, the party, the calendar.
+	tlkImporter = new TLKImporter({
+		getEntry: tlkEntry,
+		loadTable: (name, silent) => gameData.loadTable(name, silent),
+		hasFeature: hf,
+		getSpeaker: () => dialogHandler?.getSpeaker?.() ?? null,
+		getGame: () => gameRef.game,
+		getFirstSelectedActor: () => gameRef.game?.getFirstSelectedPC?.(false) ?? null,
+		getDictionary: (name, def) => dictionary.get(name) ?? def,
+		getTokenDictionary: () => tokenDictionary,
+		getCalendar: () => script?.runtime?.calendar ?? null,
+	});
+	tlkImporter.probeEndingNewline();
+
 	// --- inventory moves (the GUIScript DropDraggedItem role, GUIScript.cpp) ---
-	const itemTypes = new ItemTypeTable(gameData.loadTable("itemtype", true));
+	const itemTypes = new ItemTypeTable(
+		gameData.loadTable("itemtype", true),
+		gameData.loadTable("itemdata", true),
+	);
+	// core->GetArmorFailure … GetCriticalRange (Interface.cpp:2866–2922): Actor's spell failure
+	// and skill penalties, Inventory's CacheWeaponInfo crit range/multiplier
+	for (const fn of [
+		"getArmorFailure",
+		"getShieldFailure",
+		"getArmorPenalty",
+		"getShieldPenalty",
+		"getCriticalMultiplier",
+		"getCriticalRange",
+	])
+		actorServices[fn] = (itemtype) => itemTypes[fn](itemtype);
 	actorServices.canUseItemType = (slottype, item, actor, feedback, equipped, say) =>
 		itemTypes.canUseItemType(slottype, item, actor, feedback, equipped, say);
+	// Interface::CheckItemType (Interface.cpp:3011–3014) for Inventory's bag and weapon tests
+	actorServices.checkItemType = (item, slotType) => itemTypes.checkItemType(item, slotType);
 	/**
 	 * Inventory slot layout derived from slottype.2da (Interface::InitSlotTypes), so hosts never
 	 * hardcode CRE slot numbers: single slots by type, groups in table order.
@@ -2766,7 +2895,9 @@ export async function bootEngine({
 			await Promise.all(
 				rec.saleItems.map((i) => cache.prefetchItem(i.resref.toUpperCase()).catch(() => null)),
 			);
-			const store = storeFromRecord(rec, ref);
+			// Interface::SetCurrentStore → gamedata->GetStore: the one cached Store that script
+			// actions (AddStoreItem, RemoveStoreItem…) change too, not a fresh copy
+			const store = gameData.getStore(ref) ?? storeFromRecord(rec, ref);
 			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `store session ${ref}`, {
 				store: ref,
 				type: store.Type,

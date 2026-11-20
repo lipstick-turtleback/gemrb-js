@@ -36,7 +36,7 @@ import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { FogMapData } from "./FogRenderer.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
-import { isStar, RESREF_SIZE } from "./ie_types.js";
+import { isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
 import { P_EMPTY } from "./Particles.js";
 import {
@@ -65,7 +65,7 @@ import {
 	Size,
 } from "./Region.js";
 import { Color } from "./RGBAColor.js";
-import { RAND } from "./RNG.js";
+import { roll as coreRoll, RAND } from "./RNG.js";
 import { Container } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
@@ -86,7 +86,8 @@ import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { WMPDirection } from "./WorldMap.js";
 
-const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+// ieVariable comparison (ie_types.h:103): no case, 32 characters
+const sameName = variableEquals;
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
@@ -1555,7 +1556,7 @@ export class AreaMap extends Scriptable {
 			success = skill > this.tracking.difficulty / 5 + 10;
 		} else {
 			skill += Math.floor(target.getStat(IE.IE_LEVEL) / 3) * 5 + target.getStat(IE.IE_WIS) * 5;
-			success = (this.services.roll?.(1, 100, this.tracking.difficulty) ?? 0) > skill;
+			success = (this.services.roll ?? coreRoll)(1, 100, this.tracking.difficulty) > skill;
 		}
 		if (!success) {
 			this.services.displayConstantStringName?.(HCStrings.TrackingFailed, target);
@@ -2226,7 +2227,7 @@ export class AreaMap extends Scriptable {
 
 	/** GetWeather (Map.cpp:3300–3313) — mechanical port, unverified. */
 	getWeather() {
-		const roll = () => this.services.roll?.(1, 100, 0) ?? 50;
+		const roll = () => (this.services.roll ?? coreRoll)(1, 100, 0); // core->Roll (was a constant 50)
 		if ((this.Rain ?? 0) >= roll()) {
 			if ((this.Lightning ?? 0) >= roll()) return 0x40 | 1; // WB_RARELIGHTNING | WB_RAIN
 			return 1; // WB_RAIN

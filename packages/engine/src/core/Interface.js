@@ -120,8 +120,15 @@ export class SlotTable {
  * may use an item there (two-handed rule, class/race/alignment usability, UMD marker,
  * has-a-usable-ability check). `say(hcString)` receives the constant feedback strings.
  */
+// Interface.cpp:171–174
+const IDT_FAILURE = 0;
+const IDT_CRITRANGE = 1;
+const IDT_CRITMULTI = 2;
+const IDT_SKILLPENALTY = 3;
+
 export class ItemTypeTable {
-	constructor(itemtype) {
+	/** @param itemtype itemtype.2da; @param itemdata itemdata.2da (optional, IWD2) */
+	constructor(itemtype, itemdata = null) {
 		const count = itemtype.getRowCount();
 		const cols = Math.min(itemtype.getColumnCount(), 32);
 		this.slotmatrix = [];
@@ -135,6 +142,60 @@ export class ItemTypeTable {
 			// we let any items in the inventory
 			this.slotmatrix[i] = (value | SLOT.INVENTORY) >>> 0;
 		}
+		// itemtype data (Interface.cpp:2703–2727): armor failure, crit range, crit multiplier,
+		// skill penalty; weapons default to 20 / x2, everything else to zeros
+		this.itemtypedata = [];
+		for (let i = 0; i < count; i++) {
+			this.itemtypedata.push(
+				this.slotmatrix[i] & SLOT.WEAPON ? [0, 20, 2, 0] : [0, 0, 0, 0], // IDT_* order
+			);
+		}
+		if (itemdata) {
+			const colcount = itemdata.getColumnCount();
+			for (let i = 0; i < itemdata.getRowCount(); i++) {
+				const itemtype = itemdata.queryFieldUnsigned(i, 0) & 0xffff;
+				if (itemtype >= count) continue;
+				// we don't need the itemtype column, since it is equal to the position
+				for (let j = 0; j < colcount - 1 && j < 4; j++)
+					this.itemtypedata[itemtype][j] = itemdata.queryFieldSigned(i, j + 1);
+			}
+		}
+	}
+
+	/** GetArmorFailure (Interface.cpp:2869–2876). */
+	getArmorFailure(itemtype) {
+		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_FAILURE, 0);
+	}
+
+	/** GetShieldFailure (Interface.cpp:2878–2885). */
+	getShieldFailure(itemtype) {
+		return this.#typeData(itemtype, SLOT.SHIELD, IDT_FAILURE, 0);
+	}
+
+	/** GetArmorPenalty (Interface.cpp:2887–2894). */
+	getArmorPenalty(itemtype) {
+		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_SKILLPENALTY, 0);
+	}
+
+	/** GetShieldPenalty (Interface.cpp:2896–2903). */
+	getShieldPenalty(itemtype) {
+		return this.#typeData(itemtype, SLOT.SHIELD, IDT_SKILLPENALTY, 0);
+	}
+
+	/** GetCriticalMultiplier (Interface.cpp:2906–2913). */
+	getCriticalMultiplier(itemtype) {
+		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITMULTI, 2);
+	}
+
+	/** GetCriticalRange (Interface.cpp:2915–2922). */
+	getCriticalRange(itemtype) {
+		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITRANGE, 20);
+	}
+
+	#typeData(itemtype, slot, field, fallback) {
+		if (!(itemtype < this.slotmatrix.length)) return fallback; // itemtype >= ItemTypes
+		if (this.slotmatrix[itemtype] & slot) return this.itemtypedata[itemtype][field];
+		return fallback;
 	}
 
 	/** CheckItemType (Interface.cpp:3011–3014). */

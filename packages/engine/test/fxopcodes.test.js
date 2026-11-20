@@ -2433,17 +2433,17 @@ test("Protection:Spell first-apply abort vs resource immunity (FXOpcodes.cpp:589
 
 test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6337,6350)", () => {
 	const reg = buildRegistry();
-	let removed = 0;
-	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playRemoveEffect: () => removed++ };
-	// Parameter1 < 1 → remove effect, NOT_APPLIED
+	const sounds = [];
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playSound: (r) => sounds.push(r) };
+	// Parameter1 < 1 → remove effect, NOT_APPLIED, PlayRemoveEffect(fx.Resource)
 	const a = wiredActor(reg);
 	assert.equal(
 		buildFxOpcodes(ctx)
 			.find((d) => d.name === "Protection:SchoolDec")
-			.fn(a, a, fx({ Parameter1: 0 })),
+			.fn(a, a, fx({ Parameter1: 0, Resource: "SNDEND" })),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.equal(removed, 1, "playRemoveEffect called");
+	assert.deepEqual(sounds, ["SNDEND"], "PlayRemoveEffect (FXOpcodes.cpp:934)");
 	// Parameter1 >= 1 → APPLIED + overlay. NOTE: IE_IMMUNITY clamps to
 	// MAXIMUM_VALUES[203]=255 (faithful upstream), so the high dec bits
 	// (SCHOOL_DEC=0x800) clamp away — assert the overlay instead.
@@ -2487,8 +2487,8 @@ test("Bounce:Opcode/SpellLevel/School/SecondaryType/Spell set IE_BOUNCE bits (FX
 
 test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6409)", () => {
 	const reg = buildRegistry();
-	let removed = 0;
-	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playRemoveEffect: () => removed++ };
+	const sounds = [];
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playSound: (r) => sounds.push(r) };
 	// SpellLevelDec: Parameter1<1 → remove + NOT_APPLIED
 	const a = wiredActor(reg);
 	assert.equal(
@@ -2497,7 +2497,7 @@ test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6
 			.fn(a, a, fx({ Parameter1: 0 })),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.equal(removed, 1);
+	assert.deepEqual(sounds, ["EFF_E02"], "the spell-level default sound (FXOpcodes.cpp:5830)");
 	// SpellLevelDec: dead → NOT_APPLIED even with Parameter1>=1
 	const dead = wiredActor(reg);
 	dead.stateSet(IE.STATE_DEAD);
@@ -5246,22 +5246,41 @@ test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
 	});
 	D("Unlock").fn(c, c, fx({ Pos: { x: 1, y: 2 } }));
 	assert.equal(contLocked, "unchanged", "difficulty 100 not unlocked");
-	// CastingGlow: out of range → APPLIED, no seam
-	const glows = [];
-	const gctx = { ...ctx, gameData: { castingGlows: ["G1"] }, playCastingGlow: () => glows.push(1) };
+	// CastingGlow (FXOpcodes.cpp:4561–4605): out of the cgtable → a Sparkle copy
+	const copies = [];
+	const sca = {
+		XOffset: 0,
+		YOffset: 0,
+		ZOffset: 0,
+		SequenceFlags: 0,
+		setBlend() {},
+		setDefaultDuration(d) {
+			this.duration = d;
+		},
+	};
+	const gctx = {
+		...ctx,
+		hasFeature: () => false,
+		gameData: {
+			initCastingGraphics() {},
+			castingGlows: ["G1"],
+			castingHits: [""],
+			getScriptedAnimation: (r) => (r === "G1" ? sca : null),
+		},
+	};
+	const glow = buildFxOpcodes(gctx).find((x) => x.name === "CastingGlow");
 	const d = wiredActor(reg);
-	assert.equal(
-		buildFxOpcodes(gctx)
-			.find((x) => x.name === "CastingGlow")
-			.fn(d, d, fx({ Parameter2: 5 })),
-		FX_RESULT.APPLIED,
-	);
-	assert.equal(glows.length, 0);
-	// CastingGlow: in range → seam
-	buildFxOpcodes(gctx)
-		.find((x) => x.name === "CastingGlow")
-		.fn(d, d, fx({ Parameter2: 0 }));
-	assert.equal(glows.length, 1);
+	d.applyEffectCopy = (_fx, ref, _o, p1, p2) => copies.push([ref.name, p1, p2]);
+	const cells = [];
+	d.addVVCell = (v) => cells.push(v);
+	assert.equal(glow.fn(d, d, fx({ Parameter2: 5 })), FX_RESULT.NOT_APPLIED);
+	assert.deepEqual(copies, [["Sparkle", 5, 3]]);
+	// in the table: the glow VVC on the caster, static, normal height, the default duration
+	assert.equal(glow.fn(d, d, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED, "never lingers");
+	assert.deepEqual(cells, [sca]);
+	assert.equal(sca.ZOffset, 0x23, "ProHeights::Normal");
+	assert.ok(sca.SequenceFlags & 0x40000000, "IE_VVC_STATIC");
+	assert.equal(sca.duration, 10000);
 	// IWDVisualSpellHit: no owner → NOT_APPLIED
 	assert.equal(D("IWDVisualSpellHit").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
 	// IWDVisualSpellHit: no map → NOT_APPLIED
@@ -6108,4 +6127,26 @@ test("AlterAnimation changes the matching area animations' sequence and restarts
 		projectiles.map((p) => p.index),
 		[9],
 	);
+});
+
+test("IWDVisualSpellHit launches the 0x1001+type spell-hit projectile at the target (FXOpcodes.cpp:8289–8320)", () => {
+	const reg = buildRegistry();
+	const launched = [];
+	const owner = wiredActor(reg);
+	owner.setMap({
+		addProjectile: (p, src, dest, fake) => launched.push([p.index, src, dest, fake]),
+	});
+	const target = wiredActor(reg);
+	target.Pos = new Point(5, 6);
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		getProjectileByIndex: (index) => ({ index, setCaster() {} }),
+	};
+	const D = buildFxOpcodes(ctx).find((x) => x.name === "IWDVisualSpellHit");
+	assert.equal(D.fn(owner, target, fx({ Parameter2: 4 })), FX_RESULT.NOT_APPLIED);
+	assert.deepEqual(launched[0], [0x1005, target.Pos, target.getGlobalID(), true]);
+	// SpellHitEffectPoint (Parameter4) with a sheffect index > 200: the index itself, at the point
+	D.fn(owner, target, fx({ Parameter2: 210, Parameter4: 1, Pos: new Point(1, 2) }));
+	assert.equal(launched[1][0], 210);
+	assert.deepEqual([launched[1][2].x, launched[1][2].y], [1, 2]);
 });

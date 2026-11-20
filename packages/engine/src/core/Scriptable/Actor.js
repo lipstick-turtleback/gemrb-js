@@ -30,16 +30,17 @@ import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
+import { idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
-import { ieStrRef, isStar, RESREF_SIZE } from "../ie_types.js";
+import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
-import { RAND } from "../RNG.js";
+import { roll as coreRoll, RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
@@ -317,6 +318,184 @@ export const WSTC = Object.freeze({
 	ADDTYPE: 2, // affect also this target type
 	RANDOMIZE: 3, // choose a random target
 });
+
+/**
+ * Verbal (Actor.h:381–438): the sound-slot / StrRefs index of each verbal constant. It was
+ * spread over ~30 `services.verbalX` lookups that boot never set (only CritHit/CritMiss), so
+ * death cries, damage grunts, battle cries, selection, hide and banter never resolved.
+ */
+export const Verbal = Object.freeze({
+	InitialMeet: 0,
+	Panic: 1,
+	Happy: 2,
+	Unhappy: 3,
+	UnhappySerious: 4,
+	BreakingPoint: 5,
+	Leader: 6,
+	Tired: 7,
+	Bored: 8,
+	BattleCry: 9,
+	Attack1: 14,
+	Attack2: 15,
+	Attack3: 16,
+	Attack4: 17,
+	Damage: 18,
+	Die: 19,
+	Hurt: 20,
+	AreaForest: 21,
+	AreaCity: 22,
+	AreaDungeon: 23,
+	AreaDay: 24,
+	AreaNight: 25,
+	Select: 26,
+	Select2: 27,
+	Select3: 28,
+	Select4: 29,
+	Select5: 30,
+	Select6: 31,
+	Command: 32,
+	Insult: 44,
+	Compliment: 47,
+	Special: 50,
+	React: 53,
+	ReactSpecific: 54,
+	Resp2Compliment: 55,
+	Resp2Insult: 58,
+	Hostile: 61,
+	Dialog: 62,
+	SelectRare: 63,
+	CritHit: 65,
+	CritMiss: 66,
+	WeaponIneffective: 67,
+	InventoryFull: 68,
+	PickedPocket: 69,
+	Existence1: 69,
+	Hide: 70,
+	SpellDisrupted: 71,
+	TrapSet: 72,
+	Existence4: 73,
+	Bio: 74,
+	Noop: 97,
+	Select7: 98,
+	Attack0: 99,
+	count: 100,
+});
+
+/** Interaction types (Actor.h:160–166). */
+export const I = Object.freeze({
+	NONE: 0,
+	INSULT: 1,
+	COMPLIMENT: 2,
+	SPECIAL: 3,
+	INSULT_RESP: 4,
+	COMPL_RESP: 5,
+	DIALOG: 6,
+});
+
+/**
+ * CheckInteract (Actor.cpp:3661–3701): interact.2da's talker row × target column. One
+ * character picks the type; PST cells hold several "<type><slot>" pairs, one chosen at random.
+ * It was an unset `checkInteract` service, so V2 banter never started.
+ */
+function checkInteract(actor, talker, target) {
+	const interact = actor.services.gameData?.loadTable?.("interact");
+	if (!interact) return I.NONE;
+	const value = String(interact.queryField(talker, target) ?? "");
+	let offset = 0;
+	let x = 0;
+	const length = value.length;
+	if (length > 1) {
+		// PST: we round the length up, so the last * will be also chosen
+		x = (actor.services.roll ?? coreRoll)(1, Math.trunc((length + 1) / 2), -1);
+		x *= 2;
+		// convert '1', '2' and '3' to 0x100, 0x200, 0x300 respectively, all the rest becomes 0
+		offset = (value.charCodeAt(x + 1) || 0) - 48;
+		if (offset > 3) offset = 0;
+		offset <<= 8;
+	}
+	switch (value[x]) {
+		case "*":
+			return I.DIALOG;
+		case "s":
+			return offset + I.SPECIAL;
+		case "c":
+			return offset + I.COMPLIMENT;
+		case "i":
+			return offset + I.INSULT;
+		case "I":
+			return offset + I.INSULT_RESP;
+		case "C":
+			return offset + I.COMPL_RESP;
+		default:
+			break;
+	}
+	return I.NONE;
+}
+
+/** GetVarName (Actor.cpp:5510–5518): the IDS symbol for a value, "" when the table is absent. */
+function getVarName(actor, table, value) {
+	const symbol = actor.services.loadSymbol?.(table);
+	if (symbol != null && symbol !== -1) return symbol.getValue(value) ?? "";
+	return "";
+}
+
+const REF_LIGHTNESS = 43; // Actor.cpp:53 ref_lightness
+
+/**
+ * HideFailed (Actor.cpp:11036–11063): a failed hide disables the Stealth button for a round,
+ * then (3rd edition only) says why. It was an unset `hideFailed` service, so a failed hide
+ * could be retried at once.
+ */
+function hideFailed(actor, reason = -1, skill = 0, roll = 0, targetDC = 0) {
+	const queue = actor.fxqueue;
+	const opcode = queue?.svc?.().resolveEffect?.("DisableButton") ?? 0xffffffff;
+	const newfx = queue?.createEffect?.(opcode, 0, 3 /* ACT_STEALTH */, FX_DURATION.INSTANT_LIMITED);
+	if (newfx) {
+		newfx.Duration = actor.services.roundSec ?? 6; // core->Time.round_sec
+		actor.services.applyEffect?.(newfx, actor, actor);
+	}
+	if (!actor.third) return;
+	const displaymsg = actor.services.displaymsg;
+	const bonus = actor.getAbilityBonus?.(IE.IE_DEX) ?? 0;
+	switch (reason) {
+		case 0:
+			// ~Failed hide in shadows check! Hide in shadows check %d vs. D20 roll %d (%d Dexterity ability modifier)~
+			displaymsg?.displayRollStringName(
+				ieStrRef.ROLL10,
+				GUIColors.LIGHTGREY,
+				actor,
+				skill,
+				roll,
+				bonus,
+			);
+			break;
+		case 1:
+			// ~Failed hide in shadows because you were seen by creature! …~
+			displaymsg?.displayRollStringName(
+				ieStrRef.ROLL8,
+				GUIColors.LIGHTGREY,
+				actor,
+				skill,
+				targetDC,
+				roll,
+			);
+			break;
+		case 2:
+			// ~Failed hide in shadows because you were heard by creature! …~
+			displaymsg?.displayRollStringName(
+				ieStrRef.ROLL7,
+				GUIColors.LIGHTGREY,
+				actor,
+				skill,
+				targetDC,
+				roll,
+			);
+			break;
+		default:
+			// no message
+			break;
+	}
+}
 
 // Modal states (Actor.h:50–58).
 export const Modal = Object.freeze({
@@ -1690,6 +1869,11 @@ export class Actor extends Movable {
 			this.services.displayConstantStringName?.(HCStrings.CantMove, this);
 		}
 		return 123456789; // large enough to round to 0 as a divisor
+	}
+
+	/** ResetAttackProjectile (Actor.h:711). */
+	resetAttackProjectile() {
+		this.attackProjectile = null;
 	}
 
 	/** GetArmorFailure (Actor.cpp:2643–2657) — armor/shield spell failure. */
@@ -3237,12 +3421,12 @@ export class Actor extends Movable {
 		game?.selectActor?.(this, false, 0 /* SELECT_NORMAL */);
 		this.services.displayConstantStringName?.(HCStrings.Death, this);
 		const found = this.verbalConstant(
-			this.services.verbalDie ?? 19 /* Verbal::Die */,
+			Verbal.Die,
 			this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
 		);
 		if (found) {
 			const sound = { ref: "" };
-			this.getSoundFromFile(sound, this.services.verbalDie ?? 19);
+			this.getSoundFromFile(sound, Verbal.Die);
 			this.services.playSound?.(sound.ref, this.Pos);
 		}
 		// remove poison, hold, casterhold, stun and its icon
@@ -3329,7 +3513,9 @@ export class Actor extends Movable {
 		if (sex === 8 /* SEX_EXTRA */ || (sex >= 10 /* SEX_EXTRA2 */ && sex <= 18) /* SEX_MAXEXTRA */) {
 			const varname = sex === 8 ? "EXTRACOUNT" : `EXTRACOUNT${2 + (sex - 10)}`;
 			const value = this.area?.getLocal?.(varname, 0) ?? 0;
-			if (value > 0 && this.area?.locals) this.area.locals[varname] = value - 1;
+			// area->locals[varname] = value - 1 (Actor.cpp:5741). This wrote a plain property onto
+			// the ieVarsMap, so the ToB challenge counters never went down
+			if (value > 0 && this.area?.locals) this.area.locals.set(varname, value - 1);
 		}
 		// ensure that the scripts of the actor will run as soon as possible
 		this.immediateEvent();
@@ -3796,7 +3982,7 @@ export class Actor extends Movable {
 			// drop everything remaining, but ignore TNO, as he needs to keep his gear
 			if (
 				game?.protagonist !== 0 /* ProtagonistMode::No */ ||
-				this.getScriptName() !== game?.getPC(0, false)?.getScriptName()
+				!variableEquals(this.getScriptName(), game?.getPC(0, false)?.getScriptName())
 			) {
 				this.dropItem("", 0);
 			}
@@ -3839,13 +4025,13 @@ export class Actor extends Movable {
 				this.incrementDeathVariable(
 					game.kaputz,
 					format,
-					this.services.getVarName?.("faction", this.BaseStats[IE.IE_FACTION]) ?? "",
+					getVarName(this, "faction", this.BaseStats[IE.IE_FACTION]),
 				);
 			if (this.AppearanceFlags & 2 /* APP_TEAM */)
 				this.incrementDeathVariable(
 					game.kaputz,
 					format,
-					this.services.getVarName?.("team", this.BaseStats[IE.IE_TEAM]) ?? "",
+					getVarName(this, "team", this.BaseStats[IE.IE_TEAM]),
 				);
 			if (this.AppearanceFlags & 16 /* APP_DEATHVAR */)
 				this.incrementDeathVariable(game.kaputz, "{}_DEAD", this.getScriptName());
@@ -3965,9 +4151,12 @@ export class Actor extends Movable {
 		if (this.hasFeat(Feat.CombatCasting)) bonus += 4;
 		if (this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_DRIVEN) concentration += 10;
 		// no spam for noncasters (CLASSMASK_GROUP_CASTERS 0x6ee)
-		if (this.services.idClassMask?.(this, 0x6ee)) {
-			this.services.displayRollStringName?.(
-				this.services.roll19,
+		// ~Spell Disruption check (d20 + Concentration + Combat Casting bonus) …~ (:4192–4196):
+		// three unset services (idClassMask, displayRollStringName, roll19) until 2026-11-20
+		if (idClassMask(this, 0x6ee)) {
+			this.services.displaymsg?.displayRollStringName(
+				ieStrRef.ROLL19,
+				GUIColors.LIGHTGREY,
 				this,
 				roll,
 				concentration,
@@ -4102,7 +4291,7 @@ export class Actor extends Movable {
 		if (this.services.getFirstSelectedPC?.(false) === this) {
 			// bg2 uses up the traditional space for rare select sound slots for more command sounds
 			const numCommands = this.services.gameData?.getVBData?.("COMMAND_COUNT") ?? 0;
-			this.verbalConstant(this.services.verbalCommand, numCommands, 4 /* DS_CIRCLE */);
+			this.verbalConstant(Verbal.Command, numCommands, 4 /* DS_CIRCLE */);
 		}
 	}
 
@@ -4335,7 +4524,7 @@ export class Actor extends Movable {
 			if (info) type_name = this.services.getString?.(info.strref) ?? "unknown";
 			detailed = true;
 		}
-		const tokens = this.services.getTokenDictionary?.() ?? {};
+		const tokens = this.services.getTokenDictionary?.() ?? new Map(); // core->GetTokenDictionary()
 		const DR_IMMUNE = this.services.drImmune ?? -1;
 		if (damage > 0 && resisted !== DR_IMMUNE) {
 			// Actor.cpp:4604
@@ -4356,7 +4545,7 @@ export class Actor extends Movable {
 			if (this.services.hasFeedback?.(this.services.ftStates)) {
 				if (detailed) {
 					// 3 choices depending on resistance and boni
-					tokens.TYPE = type_name;
+					tokens.set("TYPE", type_name);
 					this.services.setTokenAsString?.("AMOUNT", damage);
 					let strref;
 					if (resisted < 0) {
@@ -4370,7 +4559,7 @@ export class Actor extends Movable {
 					} else {
 						strref = HCStrings.DamageDetail1;
 					}
-					if (damager) tokens.DAMAGER = damager.getName?.() ?? "";
+					if (damager) tokens.set("DAMAGER", damager.getName?.() ?? "");
 					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
 					this.services.displayConstantStringName?.(strref, this);
 				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
@@ -4383,8 +4572,8 @@ export class Actor extends Movable {
 					this.services.displayStringName?.(`${msg} (${damage})`, this);
 				} else {
 					// bg2: <DAMAGER> did <AMOUNT> damage to <DAMAGEE>
-					tokens.DAMAGEE = this.getName?.() ?? "";
-					tokens.DAMAGER = ""; // wipe so we can color it
+					tokens.set("DAMAGEE", this.getName?.() ?? "");
+					tokens.set("DAMAGER", ""); // wipe so we can color it
 					this.services.setTokenAsString?.("AMOUNT", damage);
 					this.services.displayConstantStringName?.(HCStrings.Damage2, hitter);
 				}
@@ -4400,15 +4589,15 @@ export class Actor extends Movable {
 			);
 			if (detailed) {
 				// <DAMAGEE> was immune to my <TYPE> damage
-				tokens.DAMAGEE = this.getName?.() ?? "";
-				tokens.TYPE = type_name;
+				tokens.set("DAMAGEE", this.getName?.() ?? "");
+				tokens.set("TYPE", type_name);
 				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
 			} else if (
 				this.services.hasStringReference?.(HCStrings.DamageImmunity) &&
 				this.services.hasStringReference?.(HCStrings.Damage1)
 			) {
 				// bg2: <DAMAGEE> was immune to my damage
-				tokens.DAMAGEE = this.getName?.() ?? "";
+				tokens.set("DAMAGEE", this.getName?.() ?? "");
 				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
 			}
 		} else if (resisted === DR_IMMUNE) {
@@ -4448,7 +4637,10 @@ export class Actor extends Movable {
 	 */
 	draw(vp, baseTint, tint, flags) {
 		// if an actor isn't visible, should we still draw video cells? assume not, for now
-		if (!(this.InternalFlags & IF.VISIBLE) || (this.deadArea && this.deadArea !== this.AreaName))
+		if (
+			!(this.InternalFlags & IF.VISIBLE) ||
+			(this.deadArea && !resRefEquals(this.deadArea, this.AreaName))
+		)
 			return;
 		// iwd has this flag saved in the creature
 		if (this.Modified[IE.IE_AVATARREMOVAL]) return;
@@ -4959,9 +5151,9 @@ export class Actor extends Movable {
 		if (!this.immobile() && !(this.InternalFlags & IF.REALLYDIED) && !killingBlow) {
 			this.setStance(IE_ANI.DAMAGE);
 			const beingHitCount = this.services.gameData?.getVBData?.("BEING_HIT_COUNT") ?? 0;
-			if (!this.verbalConstant(this.services.verbalDamage, beingHitCount)) {
+			if (!this.verbalConstant(Verbal.Damage, beingHitCount)) {
 				const sound = { ref: "" };
-				this.getSoundFromFile(sound, this.services.verbalDamage);
+				this.getSoundFromFile(sound, Verbal.Damage);
 				this.services.playSound?.(sound.ref, this.Pos);
 			}
 		}
@@ -5134,10 +5326,10 @@ export class Actor extends Movable {
 			this.handleInteractV1(target);
 			return true;
 		}
-		const type = this.services.checkInteract?.(this.getScriptName(), target.getScriptName()) ?? 0;
-		if (type === 0 /* I_NONE */) return false;
-		// V2 interact - banter dialog interaction
-		if (type === 1 /* I_DIALOG */) {
+		const type = checkInteract(this, this.getScriptName(), target.getScriptName());
+		if (type === I.NONE) return false;
+		// V2 interact - banter dialog interaction (was `type === 1`, which is I_INSULT)
+		if (type === I.DIALOG) {
 			this.objects.LastTalker = target.getGlobalID();
 			const action = this.services.generateActionDirect?.("Interact([-1])", target);
 			this.addActionInFront?.(action);
@@ -5146,11 +5338,11 @@ export class Actor extends Movable {
 		// simplified interact
 		this.interact(type);
 		switch (type) {
-			case 2: // I_COMPLIMENT
-				target.interact(5); // I_COMPL_RESP
+			case I.COMPLIMENT:
+				target.interact(I.COMPL_RESP);
 				break;
-			case 1: // I_INSULT
-				target.interact(4); // I_INSULT_RESP
+			case I.INSULT:
+				target.interact(I.INSULT_RESP);
 				break;
 			default:
 				break;
@@ -5352,11 +5544,21 @@ export class Actor extends Movable {
 			if (this.hasSpellState(OpcodeParams.SS_HAMSTRING)) {
 				mult -= 2;
 				sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
-				this.services.displayRollStringName?.(this.services.roll18, this, sneakAttackDamage);
+				this.services.displaymsg?.displayRollStringName(
+					ieStrRef.ROLL18,
+					GUIColors.LIGHTGREY,
+					this,
+					sneakAttackDamage,
+				);
 			} else if (this.hasSpellState(OpcodeParams.SS_ARTERIAL)) {
 				mult--;
 				sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
-				this.services.displayRollStringName?.(this.services.roll17, this, sneakAttackDamage);
+				this.services.displaymsg?.displayRollStringName(
+					ieStrRef.ROLL17,
+					GUIColors.LIGHTGREY,
+					this,
+					sneakAttackDamage,
+				);
 			}
 			this.services.applySpell?.(this.BackstabResRef, target, this, mult);
 			this.BackstabResRef = "";
@@ -5385,7 +5587,7 @@ export class Actor extends Movable {
 		const tab = this.services.gameData?.loadTable?.(prefix);
 		if (!tab) return false;
 		let idx = 0;
-		const V = this.services.verbal ?? {};
+		const V = Verbal;
 		switch (index) {
 			case V.Attack0:
 				idx = 0;
@@ -5434,7 +5636,7 @@ export class Actor extends Movable {
 	/** GetSoundFromFile (Actor.cpp:8883–8895) — reviewed against upstream (INI vs 2DA soundset). */
 	getSoundFromFile(sound, index) {
 		// only dying ignores the incapacity to vocalize
-		if (index !== (this.services.verbalDie ?? 0)) {
+		if (index !== Verbal.Die) {
 			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
 		}
 		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
@@ -5451,7 +5653,7 @@ export class Actor extends Movable {
 		const IWDSound = this.svc().iwdSound;
 		const resdata = this.services.getResDataINI?.();
 		let resource = "";
-		const V = this.services.verbal ?? {};
+		const V = Verbal;
 		switch (index) {
 			case V.Attack0:
 				// disabled by design in ees
@@ -5484,7 +5686,7 @@ export class Actor extends Movable {
 		const elements = resource.split(/\s+/).filter(Boolean);
 		const soundCount = elements.length;
 		if (soundCount === 0) return false;
-		const choice = this.services.roll?.(1, soundCount, -1) ?? 0;
+		const choice = (this.services.roll ?? coreRoll)(1, soundCount, -1);
 		let s = elements[choice];
 		// highly unlikely, but this way we match the expectations from GetSoundFrom2DA
 		if (isStar(s) || s === "nosound") s = "";
@@ -5601,7 +5803,8 @@ export class Actor extends Movable {
 		const lvl = Math.max(1, Math.min(level, MAX_LEVEL));
 		const modRange = wmLevelMods.length;
 		if (!modRange) return 0;
-		this.WMLevelMod = wmLevelMods[this.services.roll?.(1, modRange, -1) ?? 0]?.[lvl - 1] ?? 0;
+		this.WMLevelMod =
+			wmLevelMods[(this.services.roll ?? coreRoll)(1, modRange, -1)]?.[lvl - 1] ?? 0;
 		this.services.setTokenAsString?.("LEVELDIF", Math.abs(this.WMLevelMod));
 		if (this.services.hasFeedback?.(this.services.ftStates)) {
 			if (this.WMLevelMod > 0)
@@ -5869,20 +6072,20 @@ export class Actor extends Movable {
 		let queue = false;
 		switch (type & 0xff) {
 			case 1: // I_INSULT
-				start = this.services.verbalInsult;
+				start = Verbal.Insult;
 				break;
 			case 2: // I_COMPLIMENT
-				start = this.services.verbalCompliment;
+				start = Verbal.Compliment;
 				break;
 			case 3: // I_SPECIAL
-				start = this.services.verbalSpecial;
+				start = Verbal.Special;
 				break;
 			case 4: // I_INSULT_RESP
-				start = this.services.verbalResp2Insult;
+				start = Verbal.Resp2Insult;
 				queue = true;
 				break;
 			case 5: // I_COMPL_RESP
-				start = this.services.verbalResp2Compliment;
+				start = Verbal.Resp2Compliment;
 				queue = true;
 				break;
 			default:
@@ -6118,10 +6321,7 @@ export class Actor extends Movable {
 			crit = false;
 			if (this.InParty) {
 				if (this.services.hasFeedback?.(this.services.ftCombat)) {
-					this.displayStringOrVerbalConstant(
-						HCStrings.WeaponIneffective,
-						this.services.verbalWeaponIneffective,
-					);
+					this.displayStringOrVerbalConstant(HCStrings.WeaponIneffective, Verbal.WeaponIneffective);
 				}
 				this.services.autopause?.(this.services.autopauseUnusable, this);
 			}
@@ -6290,8 +6490,8 @@ export class Actor extends Movable {
 		if (concealment && this.luckyRoll(1, 100, 0) < concealment) {
 			// can we retry?
 			if (!this.hasFeat(Feat.BlindFight) || this.luckyRoll(1, 100, 0) < concealment) {
-				const tokens = this.services.getTokenDictionary?.() ?? {};
-				tokens.TARGETNAME = target.getDefaultName?.() ?? "";
+				const tokens = this.services.getTokenDictionary?.() ?? new Map(); // core->GetTokenDictionary()
+				tokens.set("TARGETNAME", target.getDefaultName?.() ?? "");
 				if (this.services.hasFeedback?.(this.services.ftCombat))
 					this.services.displayConstantStringName?.(HCStrings.ConcealedMiss, this);
 				attackLog("[Concealment Miss]"); // Actor.cpp:7521
@@ -6410,7 +6610,7 @@ export class Actor extends Movable {
 					this,
 					this,
 				);
-				this.verbalConstant(this.services.verbalCritMiss ?? 66 /* Verbal::CritMiss */);
+				this.verbalConstant(Verbal.CritMiss);
 			}
 			Actor.applyCriticalEffect(this, target, wi, false);
 			if (wi.wflags & WEAPON.RANGED) {
@@ -6418,7 +6618,7 @@ export class Actor extends Movable {
 				this.useItem(wi.slot, -2, target, UI_MISS | UI_NOAURA);
 			} else if (this.services.hasFeature?.(GFFlags.BREAKABLE_WEAPONS) && this.InParty) {
 				// break sword: a random roll on-hit in 0,5% (1d20*1d10==1) cases
-				if (wi.wflags & WEAPON.BREAKABLE && this.services.roll?.(1, 10, 0) === 1) {
+				if (wi.wflags & WEAPON.BREAKABLE && (this.services.roll ?? coreRoll)(1, 10, 0) === 1) {
 					this.inventory.breakItemSlot(wi.slot);
 					this.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 				}
@@ -6453,7 +6653,7 @@ export class Actor extends Movable {
 					this,
 				);
 				this.verbalConstant(
-					this.services.verbalCritHit ?? 65 /* Verbal::CritHit */,
+					Verbal.CritHit,
 					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
 				);
 			}
@@ -6586,7 +6786,7 @@ export class Actor extends Movable {
 			!this.immobile() &&
 			this.services.withinAudibleRange?.(this, listener)
 		) {
-			const strref = this.getVerbalConstant(this.services.verbalExistence1, 5);
+			const strref = this.getVerbalConstant(Verbal.Existence1, 5);
 			if (strref == null || strref === -1) {
 				this.Timers.nextComment = nextDelay();
 				return;
@@ -6679,7 +6879,7 @@ export class Actor extends Movable {
 					armor = 5;
 					break;
 				case 1: // IE_ANI_LIGHT_ARMOR
-					armor = this.services.roll?.(1, 2, 1) ?? 2;
+					armor = (this.services.roll ?? coreRoll)(1, 2, 1);
 					break;
 				case 2: // IE_ANI_MEDIUM_ARMOR
 					armor = 1;
@@ -6726,21 +6926,17 @@ export class Actor extends Movable {
 		const rareSelectChance = this.services.gameData?.getMiscRule?.("RARE_SELECT_CHANCE") ?? 5;
 		if (this.InParty && RAND(1, 100) <= rareSelectChance) {
 			const numRareSelects = this.services.gameData?.getVBData?.("RARE_SELECT_SOUNDS") ?? 0;
-			found = this.verbalConstant(
-				this.services.verbalSelectRare,
-				numRareSelects,
-				4 /* DS_CIRCLE */,
-			);
+			found = this.verbalConstant(Verbal.SelectRare, numRareSelects, 4 /* DS_CIRCLE */);
 		} else {
 			// in some games there are fewer soundset slots/files than the VBs
 			const key = this.PCStats?.SoundSet ? "MC_SELECT_SOUNDS" : "SELECT_SOUNDS";
 			const numSelects = this.services.gameData?.getVBData?.(key) ?? 0;
-			found = this.verbalConstant(this.services.verbalSelect, numSelects, 4 /* DS_CIRCLE */);
+			found = this.verbalConstant(Verbal.Select, numSelects, 4 /* DS_CIRCLE */);
 		}
 		// if nothing was found, fall back to 2da/ini sounds
 		if (!found) {
 			const sound = { ref: "" };
-			this.getSoundFromFile(sound, this.services.verbalSelect);
+			this.getSoundFromFile(sound, Verbal.Select);
 			this.services.playSound?.(sound.ref, this.Pos);
 		}
 	}
@@ -6749,23 +6945,23 @@ export class Actor extends Movable {
 	playSwingSound(wi) {
 		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
 		const sound = { ref: "" };
-		this.getSoundFrom2DA(sound, this.services.verbalAttack0);
+		this.getSoundFrom2DA(sound, Verbal.Attack0);
 		this.services.playSound?.(sound.ref, this.Pos);
 		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
 		const stance = this.getStance?.();
 		let vb = -1; // Verbal::count
 		switch (stance) {
 			case 11: // IE_ANI_ATTACK_SLASH
-				vb = this.services.verbalAttack1;
+				vb = Verbal.Attack1;
 				break;
 			case 12: // IE_ANI_ATTACK_BACKSLASH
-				vb = this.services.verbalAttack2;
+				vb = Verbal.Attack2;
 				break;
 			case 13: // IE_ANI_ATTACK_JAB
-				vb = this.services.verbalAttack3;
+				vb = Verbal.Attack3;
 				break;
 			case 8: // IE_ANI_SHOOT
-				vb = this.services.verbalAttack4;
+				vb = Verbal.Attack4;
 				break;
 			default:
 				break;
@@ -6788,7 +6984,7 @@ export class Actor extends Movable {
 		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
 		let chosenWalkSnd = this.getAnims?.()?.getWalkSoundCount?.() ?? 0;
 		if (!chosenWalkSnd) return;
-		chosenWalkSnd = this.services.roll?.(1, chosenWalkSnd, -1) ?? 0;
+		chosenWalkSnd = (this.services.roll ?? coreRoll)(1, chosenWalkSnd, -1);
 		const walkSound = this.getAnims?.()?.getWalkSound?.() ?? "";
 		let Sound = this.area?.resolveTerrainSound?.(walkSound, this.Pos) ?? "";
 		if (!Sound) Sound = walkSound;
@@ -6813,11 +7009,11 @@ export class Actor extends Movable {
 	/** PlayWarCry (Actor.cpp:3794–3804) — reviewed against upstream. */
 	playWarCry(range) {
 		if (!this.svc().warCries) return;
-		const found = this.verbalConstant(this.services.verbalBattleCry, range, 4 /* DS_CIRCLE */);
+		const found = this.verbalConstant(Verbal.BattleCry, range, 4 /* DS_CIRCLE */);
 		// for monsters also try their 2da/ini file sounds
 		if (!found && !this.InParty) {
 			const sound = { ref: "" };
-			this.getSoundFromFile(sound, this.services.verbalBattleCry);
+			this.getSoundFromFile(sound, Verbal.BattleCry);
 			this.services.playSound?.(sound.ref, this.Pos);
 		}
 	}
@@ -6863,7 +7059,7 @@ export class Actor extends Movable {
 		if (!tm) {
 			// iwds don't have joinable npcs, so they don't ship a death.2da
 			this.verbalConstant(
-				this.services.verbalReact,
+				Verbal.React,
 				this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
 				8 /* DS_QUEUE */,
 			);
@@ -6872,17 +7068,17 @@ export class Actor extends Movable {
 		// lookup value based on died's scriptingname and ours
 		const value = tm.queryField(this.getScriptName(), deadname);
 		if (value[0] === "0") {
-			this.verbalConstant(this.services.verbalReact, 1, 8 /* DS_QUEUE */);
+			this.verbalConstant(Verbal.React, 1, 8 /* DS_QUEUE */);
 			return 0;
 		} else if (value[0] === "1") {
-			this.verbalConstant(this.services.verbalReactSpecific, 1, 8 /* DS_QUEUE */);
+			this.verbalConstant(Verbal.ReactSpecific, 1, 8 /* DS_QUEUE */);
 			return 0;
 		}
 		// there can be several entries to choose from, eg.: NOR103,NOR104,NOR105
 		const elements = value.split(",").filter(Boolean);
 		const count = elements.length;
 		if (count <= 0) return 0;
-		const choice = this.services.roll?.(1, count, -1) ?? 0;
+		const choice = (this.services.roll ?? coreRoll)(1, count, -1);
 		const resRef = elements[choice];
 		const handle = this.services.playSound?.(resRef, this.Pos);
 		if (!handle) return 0;
@@ -7816,7 +8012,7 @@ export class Actor extends Movable {
 		col = Math.max(1, Math.min(col, MAX_LEVEL));
 		const ItemResRef = this.services.gameData?.getFist?.(row, col) ?? "";
 		const currentFist = this.inventory.getSlotItem(slot);
-		if (!currentFist || currentFist.ItemResRef !== ItemResRef) {
+		if (!currentFist || !resRefEquals(currentFist.ItemResRef, ItemResRef)) {
 			this.inventory.setSlotItemRes(ItemResRef, slot);
 		}
 	}
@@ -7929,7 +8125,7 @@ export class Actor extends Movable {
 	/** TryToHide (Actor.cpp:11099–11169) — reviewed against upstream (hide in shadows skill check). */
 	tryToHide() {
 		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 3) /* ACT_STEALTH */) {
-			this.services.hideFailed?.(this);
+			hideFailed(this);
 			return false;
 		}
 		// iwd2 is like the others only when trying to hide for the first time
@@ -7942,7 +8138,7 @@ export class Actor extends Movable {
 			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0));
 			if (roll === 1) {
 				// critical failure
-				this.services.hideFailed?.(this);
+				hideFailed(this);
 				return false;
 			}
 		}
@@ -7955,15 +8151,21 @@ export class Actor extends Movable {
 		}
 		// hide in plain sight: a shadowdancer may hide in shadows even while being observed
 		const shadow = this.getThiefLevel() && (this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
-		if (seen && !shadow) this.services.hideFailed?.(this, 1);
+		if (seen && !shadow) hideFailed(this, 1);
 		const game = this.services.game;
 		// check how bright our spot is
 		const lightness = game?.getCurrentArea?.()?.getLightLevel?.(this.Pos) ?? 0;
-		const refLightness = this.services.refLightness ?? 0;
-		const lightDiff = Math.floor(
-			Math.floor(((lightness - refLightness) * 100) / (100 - refLightness)) / 2,
-		);
-		let chance = Math.floor(((100 - lightDiff) * skill) / 100);
+		// ieDword light_diff = int((lightness - ref_lightness) * 100 / (100 - ref_lightness)) / 2;
+		// ref_lightness is 43 (Actor.cpp:53; the port read an unset service, so 0), and the
+		// math is unsigned: spots darker than 43 wrap around, kept as upstream does it
+		const lightDiff =
+			Math.trunc(
+				Math.trunc(
+					(Math.imul((lightness - REF_LIGHTNESS) >>> 0, 100) >>> 0) / (100 - REF_LIGHTNESS),
+				) / 2,
+			) >>> 0;
+		// ieDword chance = (100 - light_diff) * skill / 100;
+		let chance = Math.trunc((Math.imul((100 - lightDiff) >>> 0, skill) >>> 0) / 100);
 		if (this.third) {
 			const creLight = this.services.gameData?.loadTable?.("crelight", true);
 			const hideMod = creLight?.queryFieldSigned?.(this.getRaceName(), "LIGHTMOD") ?? 0;
@@ -7972,13 +8174,14 @@ export class Actor extends Movable {
 			roll = roll + 1;
 		}
 		if (roll > chance) {
-			this.services.hideFailed?.(this, 0, skill, roll);
+			hideFailed(this, 0, skill, roll);
 			return false;
 		}
-		if (!continuation) this.verbalConstant(this.services.verbalHide);
+		if (!continuation) this.verbalConstant(Verbal.Hide);
 		if (!this.third) return true;
-		this.services.displayRollStringName?.(
-			this.services.roll9,
+		this.services.displaymsg?.displayRollStringName(
+			ieStrRef.ROLL9,
+			GUIColors.LIGHTGREY,
 			this,
 			skill,
 			roll,
@@ -8010,10 +8213,17 @@ export class Actor extends Movable {
 				toCheck.getStat(IE.IE_SEARCH);
 			const seen = skill < roll + targetDC;
 			if (seen) {
-				this.services.hideFailed?.(this, 1, skill, roll, targetDC);
+				hideFailed(this, 1, skill, roll, targetDC);
 				return false;
 			}
-			this.services.displayRollStringName?.(this.services.roll2, this, skill, targetDC, roll);
+			this.services.displaymsg?.displayRollStringName(
+				ieStrRef.ROLL2,
+				GUIColors.LIGHTGREY,
+				this,
+				skill,
+				targetDC,
+				roll,
+			);
 		}
 		// we're stationary, so no need to check if we're making movement sounds
 		if (!this.inMove?.()) return true;
@@ -8032,10 +8242,17 @@ export class Actor extends Movable {
 				toCheck.getStat(IE.IE_SEARCH);
 			const heard = skill < roll + targetDC;
 			if (heard) {
-				this.services.hideFailed?.(this, 2, skill, roll, targetDC);
+				hideFailed(this, 2, skill, roll, targetDC);
 				return false;
 			}
-			this.services.displayRollStringName?.(this.services.roll0, this, skill, targetDC, roll);
+			this.services.displaymsg?.displayRollStringName(
+				ieStrRef.ROLL0,
+				GUIColors.LIGHTGREY,
+				this,
+				skill,
+				targetDC,
+				roll,
+			);
 		}
 		return true;
 	}
@@ -8053,8 +8270,9 @@ export class Actor extends Movable {
 		if (fx?.Power) level = fx.Power;
 		// the string seems to be true in the original, which is also much more lenient
 		const success = skill + roll >= level + 20;
-		this.services.displayRollStringName?.(
-			this.services.roll14,
+		this.services.displaymsg?.displayRollStringName(
+			ieStrRef.ROLL14,
+			GUIColors.LIGHTGREY,
 			this,
 			skill + roll,
 			level + 20,
@@ -8070,7 +8288,7 @@ export class Actor extends Movable {
 		if (this.services.hasFeedback?.(this.services.ftCasting)) {
 			this.services.displayStringName?.(this.services.mdFail, this);
 		}
-		this.damage(this.services.roll?.(level, 6, 0) ?? 0, DAMAGE.MAGIC, null);
+		this.damage((this.services.roll ?? coreRoll)(level, 6, 0), DAMAGE.MAGIC, null);
 		return false;
 	}
 
@@ -8447,7 +8665,7 @@ export class Actor extends Movable {
 			if (updated) {
 				// stagger the complaint, so long travels don't cause a fatigue choir
 				this.Timers.fatigueComplaintDelay =
-					(this.services.roll?.(3, this.services.roundSize ?? 6, 0) ?? 0) * 5;
+					(this.services.roll ?? coreRoll)(3, this.services.roundSize ?? 6, 0) * 5;
 			}
 		} else {
 			// the icon can be added manually; eg. by spcl321 in bg2 (berserker enrage)
@@ -8465,7 +8683,7 @@ export class Actor extends Movable {
 			this.Timers.fatigueComplaintDelay--;
 			if (!this.Timers.fatigueComplaintDelay) {
 				this.verbalConstant(
-					this.services.verbalTired,
+					Verbal.Tired,
 					this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
 				);
 			}
@@ -8711,7 +8929,7 @@ export class Actor extends Movable {
 	verbalConstant(start, count, flags) {
 		const vcMap = this.services.vcMap ?? [];
 		const vb = vcMap[start] ?? start;
-		if (vb !== (this.services.verbalDie ?? 0)) {
+		if (vb !== Verbal.Die) {
 			// can't talk when dead
 			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
 		}

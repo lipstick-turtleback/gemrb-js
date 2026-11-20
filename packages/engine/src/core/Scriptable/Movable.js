@@ -594,7 +594,8 @@ export class Movable extends Selectable {
 		if (
 			this.path.length &&
 			this.StanceID !== stance &&
-			this.services.getAnimationType?.(this) === 17
+			// actor->GetAnims()->GetAnimType() == IE_ANI_TWO_PIECE (:987); was an unset service
+			this.getAnims?.()?.getAnimType?.() === 17
 		) {
 			this.setStance(stance);
 			this.setWait(15);

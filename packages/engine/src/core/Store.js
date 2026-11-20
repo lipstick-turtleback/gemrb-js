@@ -18,7 +18,7 @@
 import { CHARGE_COUNTERS, GFFlags } from "./globals.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { IE_ITEM_RECHARGE } from "./Item.js";
-import { ieStrRef } from "./ie_types.js";
+import { ieStrRef, resRefEquals } from "./ie_types.js";
 
 /** StoreType (Store.h:30–38). */
 export const StoreType = Object.freeze({
@@ -246,7 +246,7 @@ export class Store {
 		for (let i = 0; i < this.items.length; i++) {
 			const temp = this.items[i];
 			if (usetrigger && !this.isItemAvailable(temp, services)) continue;
-			if (itemname === temp.ItemResRef) return i;
+			if (resRefEquals(itemname, temp.ItemResRef)) return i;
 		}
 		return -1;
 	}
@@ -255,7 +255,7 @@ export class Store {
 	findItemExact(item, exact, services = {}) {
 		for (const temp of this.items) {
 			if (!this.isItemAvailable(temp, services)) continue;
-			if (item.ItemResRef !== temp.ItemResRef) continue;
+			if (!resRefEquals(item.ItemResRef, temp.ItemResRef)) continue;
 			if (exact) {
 				if (temp.InfiniteSupply === -1) return temp;
 				if (!item.MaxStackAmount && !usagesEqual(temp.Usages, item.Usages)) continue;
@@ -269,7 +269,7 @@ export class Store {
 	countItems(itemRef) {
 		let count = 0;
 		for (const storeItem of this.items) {
-			if (itemRef === storeItem.ItemResRef) count += storeItem.AmountInStock;
+			if (resRefEquals(itemRef, storeItem.ItemResRef)) count += storeItem.AmountInStock;
 		}
 		return count;
 	}

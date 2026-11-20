@@ -51,6 +51,7 @@ import {
 } from "../../core/GameScript/GSUtils.js";
 import { GFFlags, setBits } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
+import { resRefEquals, variableEquals } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log } from "../../core/Logging/Logging.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
@@ -61,6 +62,7 @@ import {
 	reflectOrientation,
 } from "../../core/Orientation.js";
 import { RGBModifier } from "../../core/Palette.js";
+import { ProHeights, Projectile } from "../../core/Projectile.js";
 import { Point } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
@@ -1247,7 +1249,7 @@ function fxResistSpell(_o, target, fx) {
 // protection; Parameter1 < 1 plays the remove effect and drops.
 function fxProtectionSchoolDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx);
+		playRemoveEffect(target, fx, ctx);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SCHOOL_DEC);
@@ -1258,7 +1260,7 @@ function fxProtectionSchoolDec(_o, target, fx, ctx) {
 // fx_protection_secondary_type_dec (op 0xe0, FXOpcodes.cpp:6350).
 function fxProtectionSecondaryTypeDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx);
+		playRemoveEffect(target, fx, ctx);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SECTYPE_DEC);
@@ -1286,7 +1288,7 @@ function fxBounceSpellLevel(_o, target) {
 // fx_bounce_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5826).
 function fxBounceSpellLevelDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1 || target.stateGet(IE.STATE_DEAD)) {
-		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.LEVEL_DEC);
@@ -1317,7 +1319,7 @@ function fxBounceSpell(_o, target) {
 // fx_bounce_spell_dec (FXOpcodes.cpp:5943) — fictional opcode (not in the original).
 function fxBounceSpellDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.RESOURCE_DEC);
@@ -1327,7 +1329,7 @@ function fxBounceSpellDec(_o, target, fx, ctx) {
 // fx_bounce_school_dec (op 0xe1, FXOpcodes.cpp:6395).
 function fxBounceSchoolDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx);
+		playRemoveEffect(target, fx, ctx);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SCHOOL_DEC);
@@ -1338,7 +1340,7 @@ function fxBounceSchoolDec(_o, target, fx, ctx) {
 // fx_bounce_secondary_type_dec (op 0xe2, FXOpcodes.cpp:6409).
 function fxBounceSecondaryTypeDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx);
+		playRemoveEffect(target, fx, ctx);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SECTYPE_DEC);
@@ -1495,7 +1497,7 @@ function fxRemoveCurse(_o, target, fx, ctx) {
 		// does this slot need unequipping
 		if (!querySlotEffects(i)) continue;
 		const slotItem = inv.getSlotItem(i);
-		if (fx.Resource && slotItem?.ItemResRef !== fx.Resource) continue;
+		if (fx.Resource && !resRefEquals(slotItem?.ItemResRef, fx.Resource)) continue;
 		if (!(inv.getItemFlag(i) & IE_INV_ITEM.CURSED)) continue;
 		if (inv.unEquipItem(i, true)) {
 			const tmp = inv.removeItem(i);
@@ -2381,7 +2383,7 @@ function fxMirrorImage(_o, target, fx, ctx) {
 // the gradient presentation rides a seam.
 function fxStoneskin(_o, target, fx, ctx) {
 	if (!fx.Parameter1) {
-		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -2514,7 +2516,7 @@ function fxProtectionSpellLevel(_o, target, fx) {
 // spell-level protection.
 function fxProtectionSpellLevelDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.LEVEL_DEC);
@@ -2905,6 +2907,13 @@ function fxDisableOverlay(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// PlayRemoveEffect (FXOpcodes.cpp:934–939): the expiry sound of a decrementing protection,
+// fx.Resource or the opcode's default (EFF_E02 for the spell-level ones).
+function playRemoveEffect(target, fx, ctx, defsound = "") {
+	const sound = fx.Resource || defsound;
+	if (sound) ctx.playSound?.(sound, target);
+}
+
 // EAM_* allegiance modes (Interface.h:197–202).
 const EAM_ENEMY = 2;
 const EAM_ALLY = 3;
@@ -3231,7 +3240,7 @@ function fxAddInnate(_o, target, fx) {
 // fx_golem_stoneskin_modifier (op 0x13a "StoneSkin2Modifier", FXOpcodes.cpp:8013).
 function fxGolemStoneskin(_o, target, fx, ctx) {
 	if (!fx.Parameter1) {
-		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -3392,7 +3401,7 @@ function fxResistSpell2(owner, target, fx, ctx) {
 // fictional opcode (not in the original engine); decrementing resource immunity.
 function fxResistSpellDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
-		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		playRemoveEffect(target, fx, ctx, "EFF_E02");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (fx.Resource !== fx.SourceRef) {
@@ -3929,13 +3938,41 @@ function fxKnock(owner, _target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_casting_glow (op 0x8c, FXOpcodes.cpp:4561) — the casting glow VVC; the
-// animation/offset presentation rides a seam.
-function fxCastingGlow(_o, target, fx, ctx) {
+// fx_casting_glow (op 0x8c, FXOpcodes.cpp:4561–4605) — the cgtable glow (or, for iwd2's
+// SpellCastEffect, the hit) VVC on the caster, offset like a projectile start and raised by
+// the creature height; out-of-table types become a sparkle. Resource is the end sound.
+function fxCastingGlow(owner, target, fx, ctx) {
+	ctx.gameData?.initCastingGraphics?.();
 	const glows = ctx.gameData?.castingGlows ?? [];
-	if (fx.Parameter2 >= glows.length) return FX_RESULT.APPLIED;
-	ctx.playCastingGlow?.(target, fx);
-	return FX_RESULT.APPLIED;
+	if (fx.Parameter2 < glows.length) {
+		const animRef = fx.Parameter4 ? ctx.gameData.castingHits[fx.Parameter2] : glows[fx.Parameter2];
+		const sca = animRef ? ctx.gameData.getScriptedAnimation?.(animRef, false) : null;
+		// remove the effect if the animation doesn't exist
+		if (!sca) return FX_RESULT.NOT_APPLIED;
+		// only dragons get a different z offset (x and y are the projectile's)
+		let heightmod = ctx.hasFeature(GFFlags.PST_STATE_FLAGS) ? ProHeights.None : ProHeights.Normal;
+		if (target.validTarget(GA.BIGBAD)) heightmod = ProHeights.Dragon;
+		const offset = Projectile.prototype.getStartOffset.call(
+			{ services: { hasFeature: ctx.hasFeature } },
+			target,
+		);
+		sca.XOffset += offset.x;
+		sca.YOffset += offset.y;
+		sca.ZOffset = heightmod;
+		sca.setBlend();
+		const gameTime = ctx.game?.gameTime ?? 0;
+		sca.setDefaultDuration(fx.Duration ? fx.Duration - gameTime : 10000);
+		sca.SequenceFlags |= IE_VVC.STATIC;
+		target.addVVCell(sca);
+	} else {
+		// simulate sparkle casting glows
+		target.applyEffectCopy(fx, { name: "Sparkle", opcode: -1 }, owner, fx.Parameter2, 3);
+	}
+	// Resource holds the termination sound when used from GameScript::SpellCastEffect
+	if (fx.Duration - (ctx.game?.gameTime ?? 0) === 1 && fx.Resource) {
+		ctx.playSound?.(fx.Resource, target);
+	}
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_iwd_visual_spell_hit (op 0xe9, FXOpcodes.cpp:8289) — the spell-hit
@@ -3944,8 +3981,16 @@ function fxIwdVisualSpellHit(owner, target, fx, ctx) {
 	if (!owner) return FX_RESULT.NOT_APPLIED;
 	const map = owner.getCurrentArea();
 	if (!map) return FX_RESULT.NOT_APPLIED;
-	ctx.playIwdSpellHit?.(owner, target, fx, map);
-	return FX_RESULT.APPLIED;
+	// FXOpcodes.cpp:8301–8319: SpellHitEffectPoint's sheffect.ids indices (> 200 with
+	// Parameter4) are projectile indices as is; the others are 0x1001 + type
+	const index = fx.Parameter4 && fx.Parameter2 > 200 ? fx.Parameter2 : 0x1001 + fx.Parameter2;
+	const pro = ctx.getProjectileByIndex?.(index);
+	if (!pro) return FX_RESULT.NOT_APPLIED;
+	pro.setCaster(fx.CasterID, fx.CasterLevel);
+	// the spell hit projectiles don't follow anyone (a fake target)
+	if (target && !fx.Parameter4) map.addProjectile(pro, target.Pos, target.getGlobalID(), true);
+	else map.addProjectile(pro, fx.Pos, fx.Pos);
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_drain_items (op 0xf3, FXOpcodes.cpp:6978) — deplete magic items (bg2 only).
@@ -4666,7 +4711,7 @@ function fxItemUsability(_o, target, fx, ctx) {
 	} else if (type === 11) {
 		// actor scripting name
 		if (!fx.Resource) match = target.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE;
-		else match = fx.Resource === target.getScriptName();
+		else match = variableEquals(fx.Resource, target.getScriptName());
 	} else {
 		match = matchIds(target, type, value, ctx);
 	}
@@ -4865,7 +4910,14 @@ function fxEquipItem(_o, target, fx, ctx) {
 function fxRemoveItem(_o, target, fx, ctx) {
 	if (target.inventory.destroyItem(fx.Resource, 0, 1)) {
 		target.reinitQuickSlots?.();
-		ctx.playItemGoneSound?.(fx.Parameter1, fx.Resource2);
+		// "EFF_M02" was hardcoded in the originals (DS_ITEM_GONE); the EEs added options
+		// (FXOpcodes.cpp:3749–3756)
+		const sound = [
+			ctx.gameData?.defaultSounds?.[9 /* DS_ITEM_GONE, defsounds.h:26 */] || "EFF_M02",
+			"AMB_D02B",
+			fx.Resource2,
+		][fx.Parameter1];
+		if (sound) ctx.playSound?.(sound, target);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }

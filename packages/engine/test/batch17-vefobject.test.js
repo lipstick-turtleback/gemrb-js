@@ -17,7 +17,7 @@ import {
 	VEFTypes,
 } from "../src/index.js";
 
-const game = (GameTime = 0) => ({ GameTime });
+const game = (gameTime = 0) => ({ gameTime }); // Game.gameTime (upstream Game::GameTime)
 const mockSca = () => ({
 	Orientation: 0,
 	updateDrawingState: () => false,

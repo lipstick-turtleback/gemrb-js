@@ -145,6 +145,19 @@ export function idClass(actor, parameter) {
 }
 
 /**
+ * ID_ClassMask (Objects.cpp:1326–1337): IE_CLASS holds one class, so build a mask — the
+ * active class's bit first, then every class the actor has.
+ */
+export function idClassMask(actor, parameter) {
+	// maybe we're lucky...
+	const value = actor.getActiveClass();
+	if (parameter & (1 << (value - 1))) return 1;
+	// otherwise iterate over all the classes
+	if (parameter & actor.getClassMask()) return 1;
+	return 0;
+}
+
+/**
  * OverrideStatsIDS (GSUtils.cpp:2711–2727) — 3ed remaps a handful of precompiled
  * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
  */
@@ -345,9 +358,12 @@ function itemGameData(actor, runtime) {
 }
 
 /** HasItemCore's bag recursion uses the inventory's slotmatrix seam. */
+/** core->CheckItemType (Interface.cpp:3011–3014): the item TYPE's slot mask. (This used
+ * querySlotType(item.ItemType) — a slot-table read at an index equal to the item type — so
+ * every carried item counted as a bag and its "store" was opened.) */
 function bagChecker(inv) {
-	const qst = inv.svc().querySlotType;
-	return (item, slotType) => qst(item.ItemType) & slotType;
+	const { checkItemType } = inv.svc();
+	return (item, slotType) => checkItemType(item, slotType);
 }
 
 // Script records carry raw string0; C++ exposes the same field as a ResRef.

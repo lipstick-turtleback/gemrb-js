@@ -28,7 +28,7 @@ import { GFFlags } from "./globals.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { STRING_FLAGS } from "./StringMgr.js";
 
-const STRREF_INVALID = -1; // ieStrRef::INVALID
+export const STRREF_INVALID = -1; // ieStrRef::INVALID
 
 /** FeedbackType (Interface.h:243–253) — the HasFeedback bitmask. */
 export const FT = Object.freeze({

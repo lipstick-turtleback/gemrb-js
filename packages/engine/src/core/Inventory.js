@@ -176,6 +176,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
+import { resRefEquals } from "./ie_types.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -326,6 +327,8 @@ export class Inventory {
 			hasFeature: () => false,
 			useAsLibrary: false,
 			querySlotType: () => SLOT.ANY,
+			// Interface::CheckItemType (Interface.cpp:3011–3014): the item TYPE's slot mask
+			checkItemType: () => 0,
 			querySlotEffects: () => 0,
 			storeCountItems: () => 0,
 			displayMsg: () => {},
@@ -508,7 +511,7 @@ export class Inventory {
 
 	/** CountItems (Inventory.cpp:263–296). */
 	countItems(resRef, stacks, checkBags = false) {
-		const { getItem, querySlotType, storeCountItems } = this.svc();
+		const { getItem, checkItemType, storeCountItems } = this.svc();
 		const ref = resRef?.toLowerCase();
 		let count = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
@@ -527,7 +530,8 @@ export class Inventory {
 			if (!checkBags) continue;
 			const itemStore = getItem(item.ItemResRef);
 			if (!itemStore) continue;
-			if (querySlotType(itemStore.ItemType) & SLOT.BAG) {
+			// maybe in a bag? (core->CheckItemType: the item type's slots, not a slot index)
+			if (checkItemType(itemStore, SLOT.BAG)) {
 				count += storeCountItems(item.ItemResRef, resRef);
 			}
 		}
@@ -788,7 +792,7 @@ export class Inventory {
 	itemsAreCompatible(target, source) {
 		if (!target) return true;
 		if (!(source.Flags & IE_INV_ITEM.STACKED)) return false;
-		return target.ItemResRef === source.ItemResRef;
+		return resRefEquals(target.ItemResRef, source.ItemResRef);
 	}
 
 	/** MergeItems (Inventory.cpp:2152–2177). */
@@ -814,14 +818,15 @@ export class Inventory {
 
 	/** DepleteItem (Inventory.cpp:730–766). */
 	depleteItem(flags) {
-		const { getItem, querySlotType } = this.svc();
+		const { getItem, checkItemType } = this.svc();
 		for (const item of this.Slots) {
 			if (!item) continue;
 			if ((item.Flags & (IE_INV_ITEM.CRITICAL | IE_INV_DEPLETABLE)) !== IE_INV_DEPLETABLE) continue;
 			if (!flags) {
 				const itm = getItem(item.ItemResRef);
 				if (!itm) continue;
-				const weapon = querySlotType(itm.ItemType) & SLOT.WEAPON;
+				// usable in a weapon slot ⇒ a weapon (Inventory.cpp:752–753)
+				const weapon = checkItemType(itm, SLOT.WEAPON);
 				if (weapon) continue;
 			}
 			item.Usages = [0, 0, 0];
@@ -856,7 +861,7 @@ export class Inventory {
 			if (!item) return i;
 			if (resref === "") continue;
 			if (!(item.Flags & IE_INV_ITEM.STACKED)) continue;
-			if (item.ItemResRef !== resref) continue;
+			if (!resRefEquals(item.ItemResRef, resref)) continue;
 			if (item.Usages[0] < item.MaxStackAmount) return i;
 		}
 		return -1;
@@ -1248,7 +1253,7 @@ export class Inventory {
 			const launcherHeader = launcherItem?.getExtHeader(0);
 			if (launcherHeader) {
 				wi.range = launcherHeader.Range + 1;
-				if (launcher.ItemResRef !== weapon.ItemResRef) {
+				if (!resRefEquals(launcher.ItemResRef, weapon.ItemResRef)) {
 					wi.launcherDmgBonus = launcherHeader.DamageBonus;
 					wi.launcherTHAC0Bonus = launcherHeader.THAC0Bonus;
 				} else {

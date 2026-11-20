@@ -427,3 +427,20 @@ test("autoequip skips a weapon slot whose quick slot the actor disabled (Invento
 	assert.equal(i.addSlotItem(cre({ ItemResRef: "SW1H01", Weight: -1 }), -1, 1), ASI.SUCCESS);
 	assert.equal(i.Slots[3]?.ItemResRef, "SW1H01");
 });
+
+test("CountItems looks inside bags by the item TYPE's slots, not a slot index (Inventory.cpp:283–288)", () => {
+	// querySlotType(itemType) read the slot table at index = item type, so a long sword (type 20)
+	// counted as a bag and its "store" SW1H01.sto was requested
+	const stores = [];
+	const i = inv(8, {
+		getItem: (ref) => ({ ItemType: ref === "BAG01" ? 36 : 20, Weight: 1 }),
+		querySlotType: () => SLOT_ANY_FOR_TEST, // a backpack slot accepts bags
+		checkItemType: (item, slot) => (item.ItemType === 36 ? slot : 0),
+		storeCountItems: (store, ref) => (stores.push([store, ref]), store === "BAG01" ? 2 : 0),
+	});
+	i.Slots[4] = cre({ ItemResRef: "SW1H01", Weight: 1 });
+	i.Slots[5] = cre({ ItemResRef: "BAG01", Weight: 1 });
+	assert.equal(i.countItems("POTN08", false, true), 2);
+	assert.deepEqual(stores, [["BAG01", "POTN08"]], "only the bag's store is opened");
+});
+const SLOT_ANY_FOR_TEST = 0xffffffff;

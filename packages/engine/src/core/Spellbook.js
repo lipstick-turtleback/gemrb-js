@@ -19,6 +19,7 @@
 
 import { SpecialSpell } from "./GameData.js";
 import { GFFlags } from "./globals.js";
+import { resRefEquals } from "./ie_types.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
 export const HS_DEPLETE = 1; // Spellbook.h:21
@@ -365,7 +366,7 @@ export class Spellbook {
 		while (i < max) {
 			for (const sm of this.spells[i] ?? []) {
 				for (const spell of sm.memorizedSpells) {
-					if (spell.SpellResRef !== resref) continue;
+					if (!resRefEquals(spell.SpellResRef, resref)) continue;
 					if (flag || spell.Flags) count++;
 				}
 			}
@@ -393,7 +394,7 @@ export class Spellbook {
 			for (const sm of this.spells[type]) {
 				for (let s = 0; s < sm.memorizedSpells.length; s++) {
 					const ms = sm.memorizedSpells[s];
-					if (spellRef !== ms.SpellResRef) continue;
+					if (!resRefEquals(spellRef, ms.SpellResRef)) continue;
 					if (flags === 1 && ms.Flags !== 0) continue; // only depleted
 					if (flags === 2 && ms.Flags === 0) continue; // only non-depleted
 					if (deplete) ms.Flags = 0;
@@ -445,7 +446,11 @@ export class Spellbook {
 	depleteLevel(sm, except) {
 		let last = "";
 		for (const cms of sm.memorizedSpells) {
-			if (cms.Flags && last !== cms.SpellResRef && except !== cms.SpellResRef) {
+			if (
+				cms.Flags &&
+				!resRefEquals(last, cms.SpellResRef) &&
+				!resRefEquals(except, cms.SpellResRef)
+			) {
 				last = cms.SpellResRef;
 				cms.Flags = 0;
 			}
@@ -464,7 +469,7 @@ export class Spellbook {
 		if (typeof splOrRef === "string") {
 			for (const sm of this.spells[type]) {
 				for (const ms of sm.memorizedSpells) {
-					if (ms.SpellResRef === splOrRef) {
+					if (resRefEquals(ms.SpellResRef, splOrRef)) {
 						this.chargeSpell(ms);
 						break;
 					}
@@ -551,16 +556,18 @@ export class Spellbook {
 	 * a resref from one page (known spells are untouched).
 	 */
 	removeMemorization(sm, resRef) {
-		sm.memorizedSpells = sm.memorizedSpells.filter((ms) => ms.SpellResRef !== resRef);
+		sm.memorizedSpells = sm.memorizedSpells.filter((ms) => !resRefEquals(ms.SpellResRef, resRef));
 	}
 
 	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:429–444). */
 	removeSpell(resRef, onlyknown = false) {
 		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
 			for (const sm of this.spells[i]) {
-				sm.knownSpells = sm.knownSpells.filter((ks) => ks.SpellResRef !== resRef);
+				sm.knownSpells = sm.knownSpells.filter((ks) => !resRefEquals(ks.SpellResRef, resRef));
 				if (!onlyknown) {
-					sm.memorizedSpells = sm.memorizedSpells.filter((ms) => ms.SpellResRef !== resRef);
+					sm.memorizedSpells = sm.memorizedSpells.filter(
+						(ms) => !resRefEquals(ms.SpellResRef, resRef),
+					);
 				}
 			}
 		}
@@ -843,7 +850,7 @@ export class Spellbook {
 			if (!((1 << i) & type)) continue;
 			for (const sm of this.spells[i]) {
 				for (const slot of sm.knownSpells) {
-					if (!slot || slot.SpellResRef === spell) continue;
+					if (!slot || resRefEquals(slot.SpellResRef, spell)) continue;
 					this.addSpellInfo(sm.Level, sm.Type, slot.SpellResRef, -1);
 				}
 			}

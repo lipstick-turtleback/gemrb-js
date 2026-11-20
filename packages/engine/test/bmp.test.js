@@ -69,3 +69,58 @@ test("rejects junk and unsupported headers", () => {
 	new DataView(bad.buffer).setUint32(14, 12, true); // OS/2 core header
 	assert.throws(() => decodeBmp({ name: "os2.bmp", bytes: bad }), UnsupportedFormatError);
 });
+
+// --- BMPImporter as an ImageMgr (BMPImporter.cpp:22–262) ---
+
+test("BMPImporter: a 4-bit image is 8-bit after Import; GetPalette wraps i % NumColors, opaque", async () => {
+	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
+	const { Palette } = await import("../src/core/Palette.js");
+	const im = new BMPImporter();
+	assert.equal(im.import({ name: "ar0100ht.bmp", bytes: load("AR0100HT.BMP") }), true);
+	assert.equal(im.BitCount, 8, "Read4To8 (:198)");
+	assert.equal(im.NumColors, 16);
+	const pal = new Palette(true);
+	assert.equal(im.getPalette(256, pal), -1);
+	for (const i of [0, 5, 16, 21, 255]) {
+		const want = im.PaletteColors[i % 16];
+		const got = pal.getColorAt(i);
+		assert.deepEqual([got.r, got.g, got.b, got.a], [want.r, want.g, want.b, 0xff]);
+	}
+	const made = [];
+	const spr = im.getSprite2D.call(
+		Object.assign(Object.create(im), {
+			services: { videoDriver: { createSprite: (r, px, fmt) => (made.push(fmt), { r, px }) } },
+		}),
+	);
+	assert.equal(spr.px.length, 100 * 96, "palette indices, one byte a pixel");
+	assert.equal(made[0].Bpp, 1);
+});
+
+test("BMPImporter: a bad file imports false; a true-colour one has no palette (-1, untouched)", async () => {
+	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
+	assert.equal(new BMPImporter().import({ name: "x", bytes: new Uint8Array([1, 2, 3]) }), false);
+	const im = new BMPImporter();
+	im.BitCount = 32;
+	assert.equal(im.getPalette(256, null), -1, "ImageMgr::GetPalette default");
+});
+
+test("GameData::GetPalette fills a 256-colour palette from the image (GameData.cpp:132–150)", async () => {
+	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
+	const { GameData } = await import("../src/core/GameData.js");
+	let opened = 0;
+	const gd = new GameData({
+		getImageMgr: (ref) => {
+			opened++;
+			if (ref.toUpperCase() !== "AR0100HT") return null;
+			const im = new BMPImporter();
+			im.import({ name: ref, bytes: load("AR0100HT.BMP") });
+			return im;
+		},
+	});
+	const pal = gd.getPalette("ar0100ht");
+	assert.ok(pal?.getColorAt, "was the importer's -1 return code, not a palette");
+	assert.equal(pal.getColorAt(17).a, 0xff);
+	assert.equal(gd.getPalette("AR0100HT"), pal, "cached, ResRef case-insensitive");
+	assert.equal(gd.getPalette("NOPE"), null);
+	assert.equal(opened, 2);
+});

@@ -28,6 +28,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { angleFromPoints, rotatePoint } from "../Geometry.js";
 import { GFFlags, setBits } from "../globals.js";
+import { resRefEquals, variableEquals } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
@@ -350,18 +351,20 @@ export class GameControl {
 		else if (this.scrollKeysActive & SK.DOWN) this.vpVector.y = keyScrollSpd;
 	}
 
-	/** CanRun (GameControl.cpp) — mechanical port, unverified. */
+	/** CanRun (GameControl.cpp:287–293) — verified (2026-11-20 sweep). */
 	canRun(actor) {
 		if (!actor) return false;
-		const hasRun = this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
-		if (!hasRun) return false;
+		// `static bool hasRun` upstream (GameControl.cpp:291): probed once — on BG2 the action
+		// doesn't exist, so probing on every click logged "Invalid scripting action" each time
+		this.hasRun ??= this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
+		if (!this.hasRun) return false;
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}
 
 	/** ChangeMap (GameControl.cpp:2726–2764) — mechanical port, unverified (swap to selected PC's area). */
 	changeMap(pc, forced) {
 		const game = this.services.game;
-		if (forced || (pc && pc.AreaName !== game?.currentArea)) {
+		if (forced || (pc && !resRefEquals(pc.AreaName, game?.currentArea))) {
 			// disable so drawing/events don't happen while there is no area
 			this.setDisabled?.(true);
 			this.clearMouseState();
@@ -1537,7 +1540,7 @@ export class GameControl {
 		const wmapExits = pstWMapExits[pc.getCurrentArea()?.getScriptRef?.()];
 		if (wmapExits) {
 			for (const exit of wmapExits) {
-				if (exit === this.overMe.getScriptName()) {
+				if (variableEquals(exit, this.overMe.getScriptName())) {
 					teamMoved = true;
 					break;
 				}

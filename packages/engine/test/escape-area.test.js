@@ -51,3 +51,29 @@ test("EscapeAreaCore: wait sets speaker wait", () => {
 	escapeAreaCore(s, { x: -1, y: -1 }, "AR0603", { x: 0, y: 0 }, 0, 5, runtime);
 	assert.equal(s.wait, 5);
 });
+
+test("the EscapeArea action finds the escape point and destroys the sender (Actions.cpp:6235–6258)", async () => {
+	// the handler built a Point it never imported: it threw a ReferenceError on first use
+	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
+	const handler = actionLinksBatch.find(([n]) => n === "escapearea")[1];
+	const s = mkSender();
+	s.Pos = { x: 10, y: 10 };
+	s.getCurrentArea = () => ({ getTileMap: () => ({ adjustNearestTravel: () => null }) });
+	const runtime = { generateAction: (t) => ({ text: t }), maxOperatingDistance: 40 };
+	handler(s, { resref0Parameter: "", int0Parameter: 0 }, runtime);
+	assert.equal(s.queued.text, "DestroySelf()");
+});
+
+test("SavePlace (SaveLocation) stores under LOCALSsavedlocation when no variable is named (Actions.cpp:979–985)", async () => {
+	// the handler wrote a non-existent `action.variable0`, so the default never applied
+	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
+	const { defineStringUnion } = await import("../src/core/GameScript/ActionParams.js");
+	const handler = actionLinksBatch.find(([n]) => n === "saveplace")[1];
+	const saved = [];
+	const runtime = {
+		variables: { setPointVariable: (_s, name, p) => saved.push([name, p.x, p.y]) },
+	};
+	const action = defineStringUnion({ string0Parameter: "", pointParameter: { x: 3, y: 4 } });
+	handler(mkSender(), action, runtime);
+	assert.deepEqual(saved, [["LOCALSsavedlocation", 3, 4]]);
+});

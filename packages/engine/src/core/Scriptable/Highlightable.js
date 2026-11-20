@@ -11,6 +11,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
+import { variableEquals } from "../ie_types.js";
 import { Point } from "../Region.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
@@ -54,7 +55,10 @@ export class Highlightable extends Scriptable {
 	triggerTrap(_skill, actorID) {
 		if (!this.Trapped || (!this.Scripts[0] && !this.EnterWav)) return false;
 		if (this.trapResets()) this.addTrigger(new TriggerEntry(TRIGGER.reset, this.getGlobalID()));
-		else if (this.svc().hasFeature(GFFlags.RULES_3ED) || this.getScriptName() !== "muck")
+		else if (
+			this.svc().hasFeature(GFFlags.RULES_3ED) ||
+			!variableEquals(this.getScriptName(), "muck")
+		)
 			this.Trapped = 0;
 		this.addTrigger(new TriggerEntry(TRIGGER.entered, actorID));
 		this.addTrigger(new TriggerEntry(TRIGGER.traptriggered, actorID));

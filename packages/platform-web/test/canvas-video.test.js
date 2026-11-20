@@ -241,3 +241,28 @@ test("paletteToRGBA: indices look up the palette; the colour key is transparent 
 	const out = paletteToRGBA(new Uint8Array([1, 2, 99, 0, 2, 99]), 2, 2, 3, palette, 0);
 	assert.deepEqual([...out], [10, 20, 30, 128, 200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255]);
 });
+
+test("driver: a CreateLight sprite (Paletted8Bit, 1 byte a pixel) blits without a short RGBA read", async () => {
+	// the browser's ImageData throws when data.length !== 4*w*h; the fake above does not check
+	const lax = globalThis.ImageData;
+	globalThis.ImageData = class extends lax {
+		constructor(data, w, h) {
+			if (data.length !== 4 * w * h) throw new RangeError(`IndexSizeError ${data.length}`);
+			super(data, w, h);
+		}
+	};
+	try {
+		const { createLight } = await import("@grb/engine");
+		const { video, log } = driver();
+		const light = createLight({ w: 24, h: 16, center: () => new Point(12, 8) }, 128, {
+			videoDriver: video,
+		});
+		assert.equal(light.pitch, 24, "SDLVideo CreateSprite: pitch = w * Bpp (1)");
+		video.pushDrawingBuffer(video.display);
+		log.length = 0;
+		video.blitGameSprite(light, new Point(40, 40), F.BLENDED);
+		assert.ok(log.some((c) => c[0] === "drawImage"));
+	} finally {
+		globalThis.ImageData = lax;
+	}
+});
