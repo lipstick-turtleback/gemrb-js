@@ -16,10 +16,16 @@ import { GFFlags } from "../src/core/globals.js";
 import { IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
 import { GA } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
-import { setEquippedQuickSlot } from "../src/plugins/GUIScript/GUIScript.js";
+import { getQuickWeapon, setEquippedQuickSlot } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
+
+test("an unassigned quick weapon bypasses the inventory slot accessor", () => {
+	const actor = { getQuickSlot: () => 0xffff, inventory: new Inventory() };
+	assert.throws(() => actor.inventory.getSlotItem(0xffff), /Invalid slot/);
+	assert.deepEqual(getQuickWeapon(actor, 3), { slot: 0xffff, item: null });
+});
 
 test("GUI quickslot selection rebuilds the paired offhand and displays an equip error", () => {
 	const calls = [];
@@ -97,6 +103,24 @@ test("GetQuickSlot: magic slot overrides the quickslot", { skip }, async () => {
 	assert.equal(fighter.getQuickSlot(0), Inventory.getWeaponSlot());
 	fighter.inventory.setSlotItem(fighter.inventory.getSlotItem(Inventory.getWeaponSlot()), magic);
 	assert.equal(fighter.getQuickSlot(0), magic);
+});
+
+test("a new mage enters the starting map with a weapon and two disabled quickslots", {
+	skip,
+}, async () => {
+	const { eng } = await bootFighter();
+	const pc = eng.createPartyMember({ classId: 1, level: 7, animId: 0x6000 });
+	eng.game.joinParty(pc);
+	eng.game.initActorPos(pc);
+	const map = eng.game.getMap(pc.AreaName, true);
+	assert.equal(pc.getCurrentArea(), map);
+	const weapons = eng.slotLayout().weapons.map((_, index) => eng.getQuickWeapon(pc, index));
+	assert.equal(weapons[0].item?.ItemResRef, "SW1H01");
+	assert.equal(weapons[0].slot, pc.inventory.getEquippedSlot());
+	assert.deepEqual(weapons.slice(2), [
+		{ slot: 0xffff, item: null },
+		{ slot: 0xffff, item: null },
+	]);
 });
 
 test("the action bar follows PC quickslot mapping, refuses a cursed switch, and arms attacks", {

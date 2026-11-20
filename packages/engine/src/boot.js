@@ -128,6 +128,7 @@ import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
 import {
+	getQuickWeapon,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	pressQuickWeapon,
@@ -2770,6 +2771,9 @@ export async function bootEngine({
 		}
 		// starting kit — demo-verified resrefs (the CLAB starting-items column is
 		// not on the demo disc; documented deviation, same kit as sim/chargen.js).
+		// GameData.cpp:100–104 and Game.cpp:435–437 create PCStats before the
+		// GUI adds starting items. EquipItem needs it to record the weapon mapping.
+		actor.createStats();
 		// charbase's eqslot points at an empty weapon slot; reset to unequipped so
 		// AddSlotItem→EquipItem actually equips (and applies equipping effects).
 		actor.inventory.setEquipped(IW_NO_EQUIPPED, 0);
@@ -3155,6 +3159,7 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
+		getQuickWeapon,
 		/** ActionsWindow.py:549–567 selects a quick weapon or arms an attack. */
 		pressQuickWeapon: (actor, slot) =>
 			canIssuePlayerCommand() && pressQuickWeapon(guiScript, actor, slot),

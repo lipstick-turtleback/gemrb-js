@@ -1389,11 +1389,15 @@ test confirms all these overrides resolve. `MoveBetweenAreas` preserves
 Malaaq and mounts him when AR0601 opens, including when its load follows
 a save (`GSUtils.cpp:1382–1418`).
 
-**RNDMAG03** — `SKELDED.CRE` references the third RNDMAGIC row. The demo
-ships two rows and has no matching ITM. When the third row and ITM are
-both absent, this AR0602 placement uses the existing high magic row
-`RNDMAG02`. Other missing entries still drop and log an error under
-`Interface.cpp:3427`.
+**RNDMAG03** — `SKELDED.CRE` in AR0602 points to the third random-magic row
+from a valid inventory record. Both the demo and the tested BG2:EE install
+ship two RNDMAGIC rows and lack the matching ITM. The engine leaves the slot
+empty and reports `RNDMAG03` from the resolver (`Interface.cpp:3423–3428`).
+The archived sim substituted `RNDMAG02` for this placement. The live port
+follows the original loot resolution, with one logging change. It reserves
+the CRE index error for an out-of-range record, since `ReadItem` also returns
+null for authored `no_drop` rolls (`CREImporter.cpp:1119–1134`,
+`Interface.cpp:3464–3474`).
 
 The remaining session
 line, `[EffectQueue] opcode 215 unported`, is op 215 `PlayVisualEffect` —

@@ -1145,7 +1145,7 @@ function ActionBar({ eng, assets, pc, api }) {
 	const inv = pc.inventory;
 	const L = eng.slotLayout();
 	// ActionsWindow.py:1581–1635 reads the quickslot mapping, including fist and magic slots.
-	const weapons = L.weapons.map((_, i) => pc.getQuickSlot(i));
+	const weapons = L.weapons.map((_, i) => eng.getQuickWeapon(pc, i));
 	const equippedSlot = inv.getEquippedSlot();
 	// usable consumables across quick + backpack slots, deduped by resref
 	const items = new Map();
@@ -1201,19 +1201,19 @@ function ActionBar({ eng, assets, pc, api }) {
 	);
 	const weaponRow = (
 		<div class="ab-row">
-			{weapons.map((idx, i) => {
-				const slot = inv.getSlotItem(idx);
-				const single = idx === Inventory.getFistSlot() || idx === Inventory.getMagicSlot();
-				return slot?.ItemResRef && (!single || weapons.indexOf(idx) === i) ? (
+			{weapons.map(({ slot, item }, i) => {
+				const single = slot === Inventory.getFistSlot() || slot === Inventory.getMagicSlot();
+				return item?.ItemResRef &&
+					(!single || weapons.findIndex((weapon) => weapon.slot === slot) === i) ? (
 					<ActionButton
 						key={i}
 						assets={assets}
 						eng={eng}
 						kind="item"
-						ref_={slot.ItemResRef}
-						equipped={equippedSlot === idx}
+						ref_={item.ItemResRef}
+						equipped={equippedSlot === slot}
 						disabled={blocked}
-						label={equippedSlot === idx ? "Attack with" : "Equip"}
+						label={equippedSlot === slot ? "Attack with" : "Equip"}
 						onClick={() => eng.pressQuickWeapon(pc, i)}
 					/>
 				) : (

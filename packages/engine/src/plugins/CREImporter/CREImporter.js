@@ -283,10 +283,18 @@ export function importCreature(parsed, services = {}) {
 	const eqheader = slotIndices[39] ?? 0;
 	actor.inventory.setEquipped(eqslot, eqheader);
 	const readSvc = readItemServices(services);
+	const items = parsed.items ?? [];
 	for (let i = 0; i < 38; i++) {
 		const idx = slotIndices[i];
-		if (idx === undefined || idx === 0xffff || idx >= (parsed.items?.length ?? 0)) continue;
-		const it = parsed.items[idx];
+		if (idx === undefined || idx === 0xffff) continue;
+		if (idx >= items.length) {
+			services.log?.(
+				"ERROR",
+				`CREImporter: Invalid item index (${idx}) in ${actor.getScriptName() || "creature"}!`,
+			); // CREImporter.cpp:1119–1122
+			continue;
+		}
+		const it = items[idx];
 		const raw = new CREItem();
 		raw.ItemResRef = it.resRef;
 		raw.Expired = it.expiredDays ?? 0;
@@ -294,9 +302,11 @@ export function importCreature(parsed, services = {}) {
 		raw.Flags = it.flags ?? 0;
 		// core->ReadItem (CREImporter.cpp:1128): random treasure, gold roll, SanitizeItem
 		const creItem = readItem(raw, readSvc);
+		// CREImporter.cpp:1133 repeats the index error on null. The resolver owns missing-item
+		// errors, and an authored no_drop also returns null, so only the bounds check logs here.
+		if (!creItem) continue;
 		const slot = services.querySlot ? services.querySlot(i + 1) : i + 1;
-		if (creItem) actor.inventory.setSlotItem(creItem, slot);
-		else services.log?.("ERROR", `CREImporter: Invalid item index (${idx}) in creature!`);
+		actor.inventory.setSlotItem(creItem, slot);
 	}
 	// CREImporter.cpp:1139–1144 — creatures with no equipped slot get the best melee
 	// weapon equipped (which also caches weaponInfo); the first AttackCore pass does

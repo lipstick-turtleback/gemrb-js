@@ -173,10 +173,11 @@
 				"packages/engine/test/batch294-gamedata-colors.test.js",
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/bmp.test.js",
-				"packages/engine/test/truthfulness-sweep.test.js"
+				"packages/engine/test/truthfulness-sweep.test.js",
+				"packages/engine/test/cre-runtime.test.js"
 			],
 			"round": 671,
-			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups + ReadResRefTable/GetFist/GetAreaAlias/ReadSpellProtTable/GetSpellProt + itemsnd family ReadItemSounds/GetItemSound/GetSwingCount + GetItemUse + color palette PreloadColors/GetColor/ModifyColor ported; shared translateStat helper extracted. Remainder: LoadCreature + animation/sprite/factory (host presentation) + monk table reader. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574). ReadResRefTable, GetFist, GetAreaAlias, ReadSpellProtTable/GetSpellProt (GameData.cpp:620,791,689,643,660, r660). ReadItemSounds/GetItemSound/GetSwingCount/GetItemUse (GameData.cpp:412,431,456,962, r661). PreloadColors/GetColor/ModifyColor (GameData.cpp:999,1010,1019, r671). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): getPolymorphStats (polystat.2da). · r936: GetPalette builds Palette(true) + im.GetPalette(256, pal); getImageMgr was never wired, so every named palette was null. · r937: GetVEFObject ported (VEF / 2DA / lone VVC) + Exists/GetResourceStream; the service it asked was never set. · r942: GetStore builds a Store from the STO record (was the raw record: RemoveStoreItem crashed); host barter shares the cached Store. · r947: owns SrcManager (GameData.h:263). · r949: GetItem silent reaches the resource cache; ResolveRandomItem logs bad entries; log service.",
+			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups + ReadResRefTable/GetFist/GetAreaAlias/ReadSpellProtTable/GetSpellProt + itemsnd family ReadItemSounds/GetItemSound/GetSwingCount + GetItemUse + color palette PreloadColors/GetColor/ModifyColor ported; shared translateStat helper extracted. Remainder: LoadCreature + animation/sprite/factory (host presentation) + monk table reader. AbilityTables loader (ReadAbilityTable) + GetStrength/Dexterity/Constitution/Intelligence/Charisma/Lore/WisdomBonus ported (Interface.cpp:75-163,3955-4041, r574). ReadResRefTable, GetFist, GetAreaAlias, ReadSpellProtTable/GetSpellProt (GameData.cpp:620,791,689,643,660, r660). ReadItemSounds/GetItemSound/GetSwingCount/GetItemUse (GameData.cpp:412,431,456,962, r661). PreloadColors/GetColor/ModifyColor (GameData.cpp:999,1010,1019, r671). CENSUS r863: 0 truly-absent core functions — complete engine-side; residual percent is host rendering/video seam (rule 5), not missing behavior. · r929 (truthfulness sweep 3): getPolymorphStats (polystat.2da). · r936: GetPalette builds Palette(true) + im.GetPalette(256, pal); getImageMgr was never wired, so every named palette was null. · r937: GetVEFObject ported (VEF / 2DA / lone VVC) + Exists/GetResourceStream; the service it asked was never set. · r942: GetStore builds a Store from the STO record (was the raw record: RemoveStoreItem crashed); host barter shares the cached Store. · r947: owns SrcManager (GameData.h:263). · r949: GetItem silent reaches the resource cache; ResolveRandomItem logs bad entries; log service. · r952: ResolveRandomItem reports the existing ten-hop limit (Interface.cpp:3473).",
 			"purpose": "Cached game resource access and table-driven engine rules.",
 			"portPercent": 70
 		},
@@ -1212,7 +1213,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-20",
-		"round": 951,
+		"round": 952,
 		"updated": "2026-11-20",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

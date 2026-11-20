@@ -74,7 +74,11 @@ click or the bar's Cancel resets the mode.
 The weapon buttons read the actor's quickslot mapping, with fist and magic-weapon
 overrides (`ActionsWindow.py:1581–1635`, `Actor.cpp:9351–9362`). The active class's
 `numwslot.2da` row supplies the count for quickslot reinitialization
-(`Actor.cpp:2096–2110,6083–6099,10519–10520`). Clicking a different
+(`Actor.cpp:2096–2110,6083–6099,10519–10520`). The action bar skips the `0xffff`
+empty marker before the inventory lookup (`ActionsWindow.py:1601–1607`).
+Player creation allocates `PCStats` before starting equipment is added so
+`EquipItem` can record the quick-weapon mapping (`GameData.cpp:100–104`,
+`Game.cpp:435–437`, `Inventory.cpp:969–1004`). Clicking a different
 quickslot switches weapons. Clicking the current quickslot arms attack targeting with
 the dead, self and hidden filters, and clicking again clears the mode
 (`ActionsWindow.py:549–567`, `GUIScript.cpp:3205–3221,11004–11027`). The equip call checks

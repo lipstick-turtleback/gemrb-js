@@ -585,3 +585,23 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
   This corrects the earlier census entry that assigned all level-stat callbacks
   to IWD2. The port continues to use its explicit class CLAB call until the
   stat callbacks are wired.
+
+## 2026-11-20 — Starting quickslots and CRE inventory diagnostics
+
+- The action bar now skips the `0xffff` marker before querying the inventory
+  (`ActionsWindow.py:1601–1607`). Creating the provisional player also allocates
+  `PCStats` before adding the starting kit. GemRB's `LoadCreature` calls
+  `JoinParty` first, so `EquipItem` has `PCStats` available to record the mapping
+  (`GameData.cpp:100–104`, `Game.cpp:435–437`, `Inventory.cpp:995–1003`). The
+  demo test enters the starting map with a mage carrying the starter sword and
+  two disabled quickslots.
+
+- AR0602's `SKELDED.CRE` has a valid item record at index 0 for `RNDMAG03`.
+  The demo and BG2:EE both have two RNDMAGIC rows and no `RNDMAG03.ITM`.
+  The port leaves that slot empty and retains the resolver's missing-resource
+  error (`Interface.cpp:3423–3428`).
+- GemRB repeats `Invalid item index` when `ReadItem` returns null, including
+  for authored `no_drop` (`CREImporter.cpp:1128–1134`, `Interface.cpp:3464–3465`).
+  The port now emits that message on the actual bounds check. The resolver
+  reports missing resources and now logs the upstream cycle error at its
+  existing ten-hop limit (`Interface.cpp:3473`).

@@ -3400,13 +3400,14 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem).",
+			"notes": "Phase 2 (core-mirror-gemrb): CRE byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/cre.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport conversion DONE: parseCre + decodeCreEffect now read through the faithful core/Streams MemoryStream/DataStream (readDword/readWord/readByte/readByteSigned/readWordSigned; resrefs via decodeFixed(read(8)) to preserve case + NUL-trim for the round-trip; raw blocks via read(n)). serializeCre/encodeCreEffectV2 keep ByteWriter. The 3154-CRE byte-identical round-trip stays green. EFF/ITM/SPL transport conversion follows. 2026-11-17 level audit: live actor import restores MC flags, XP/XPVALUE/GOLD and STATE_ID; dead/sleep states and the signed death sentinel select initial poses. Six real AR0602 DSTHIEF corpses are pinned. Stored CRE effects and spellbook restoration remain pending live-import work. · r943: inventory items go through core->ReadItem (random treasure, SanitizeItem). · r952: ReadInventory distinguishes out-of-range slot indices (1119–1122) from a null ReadItem result. Demo AR0602 retains one missing RNDMAG03 diagnostic and leaves the slot empty.",
 			"round": 909,
 			"tests": [
 				"packages/engine/test/cre-decode.test.js",
 				"packages/engine/test/cre-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
-				"packages/engine/test/boot-scripts.test.js"
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/engine/test/boot-items.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3466,7 +3467,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit.",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js"

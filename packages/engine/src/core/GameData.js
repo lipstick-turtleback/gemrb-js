@@ -480,7 +480,11 @@ export class GameData {
 				}
 			}
 		}
-		// upstream Log(ERROR): loop detected while generating random item
+		this.services.log?.(
+			"error",
+			"Interface",
+			`Loop detected while generating random item: ${itm.ItemResRef}`,
+		); // Interface.cpp:3473
 		return false;
 	}
 

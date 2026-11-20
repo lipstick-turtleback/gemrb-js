@@ -309,4 +309,22 @@ test("a silent GetItem probe logs nothing; a bad random item logs upstream's err
 		lines.some((l) => /NOSUCH02/.test(l[2])),
 		"a normal miss still reports",
 	);
+	lines.length = 0;
+	const map = eng.game.getMap("AR0602");
+	const skeleton = map.actors.find((actor) => actor.creResRef === "SKELDED");
+	assert.ok(skeleton);
+	const cre = eng.cache.peekCreature(skeleton.creResRef);
+	const itemIndex = cre.items.findIndex((item) => item.resRef === "RNDMAG03");
+	assert.ok(itemIndex >= 0);
+	const fileSlot = cre.itemSlots.indexOf(itemIndex);
+	assert.ok(fileSlot >= 0 && fileSlot < 38);
+	assert.equal(skeleton.inventory.getSlotItem(eng.game.slotTable.querySlot(fileSlot + 1)), null);
+	assert.equal(
+		lines.filter(([level, , text]) => level === "error" && /RNDMAG03/.test(text)).length,
+		1,
+	);
+	assert.equal(
+		lines.some(([, , text]) => /Invalid item index \(0\)/.test(text)),
+		false,
+	);
 });

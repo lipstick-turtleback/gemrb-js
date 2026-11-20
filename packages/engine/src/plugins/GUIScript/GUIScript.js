@@ -33,6 +33,13 @@ export const TARGET = Object.freeze({
 	NONE: 7,
 });
 
+/** ActionsWindow.py:1591–1607 checks the quickslot before reading the inventory. */
+export function getQuickWeapon(actor, index) {
+	const slot = actor.getQuickSlot(index);
+	const inventory = actor.inventory;
+	return { slot, item: inventory.isSlotEmpty(slot) ? null : inventory.getSlotItem(slot) };
+}
+
 /** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984). */
 export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 	const inventory = actor.inventory;
