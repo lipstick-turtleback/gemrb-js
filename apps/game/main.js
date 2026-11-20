@@ -139,6 +139,12 @@ const setStatus = (msg) => {
 	statusEl.textContent = msg;
 };
 
+function reportBootFailure(error) {
+	const message = error?.message ?? String(error);
+	setStatus(`boot failed: ${message}`);
+	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
+}
+
 /** Real Web Audio playback (ACM/WAV) through the platform AudioService seam. The
  * AudioContext may start suspended until a user gesture; resume it on first input. */
 const audio = createAudioService();
@@ -1522,7 +1528,7 @@ async function offerImported() {
 		boot(
 			new ImportedFilesystem(latest.namespace, { encoded: true }),
 			`${latest.label} (browser copy)`,
-		).catch((err) => setStatus(`boot failed: ${err.message}`));
+		).catch(reportBootFailure);
 }
 
 document.getElementById("pick").addEventListener("click", async () => {
@@ -1535,16 +1541,14 @@ document.getElementById("pick").addEventListener("click", async () => {
 		await saveHandle(dir).catch(() => {}); // best-effort persistence
 		await boot(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
 	} catch (err) {
-		if (err?.name !== "AbortError") setStatus(`boot failed: ${err.message}`);
+		if (err?.name !== "AbortError") reportBootFailure(err);
 	}
 });
 
 const gameUrl = new URLSearchParams(location.search).get("game");
 offerImported().catch(() => {});
 if (gameUrl) {
-	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl).catch((err) =>
-		setStatus(`boot failed: ${err.message}`),
-	);
+	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl).catch(reportBootFailure);
 } else if ("indexedDB" in window) {
 	// No ?game= — recover a previously picked folder so the zone dropdown's reload
 	// keeps working in picked-folder mode. Permission may need a fresh user gesture.
@@ -1555,7 +1559,10 @@ if (gameUrl) {
 			if (perm !== "granted")
 				perm = await handle.requestPermission({ mode: "read" }).catch(() => "denied");
 			if (perm === "granted")
-				await boot(withCache(new WebFilesystem(handle), `folder:${handle.name}`), handle.name);
+				await boot(
+					withCache(new WebFilesystem(handle), `folder:${handle.name}`),
+					handle.name,
+				).catch(reportBootFailure);
 			else setStatus("picked folder needs re-opening (permission) — use Open folder…");
 		})
 		.catch(() => {});

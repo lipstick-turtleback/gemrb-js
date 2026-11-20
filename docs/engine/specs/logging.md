@@ -119,7 +119,10 @@ __grbLog.debugMode("TRIGGERS", true); // raw GemRB bits
 Debug tools › **Log filter** is the same filter as a form, with one select per
 category. The host never creates events for engine behavior. It only filters
 them, prints them, and adds host-only lines: missing sprite or GUI art, the
-render readiness line, and dialog text once the TLK string resolves.
+render readiness line, and dialog text once the TLK string resolves. If game
+startup fails, the status shows the exception message and the `Boot` error's
+payload carries the JavaScript stack. This also applies when reopening a saved
+folder handle or browser-storage copy.
 
 ## What is logged where
 

@@ -624,3 +624,15 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
   before the class change (`DualClass.py:159–177,187–223`). The final level
   write handles the new class's grants in place of the GUI's separate grant.
   `ApplyKit(true)` now reaches the remove-only integer mode from `Actor.cpp:814–824`.
+
+## 2026-11-21 — Disabled weapon slots and browser boot diagnostics
+
+- A direct equip of a disabled quick weapon falls back to fists and clears the
+  equipped header (`Actor.cpp:9390–9399`, `Inventory.cpp:1325–1349`). The demo
+  test now pins that branch alongside the action bar's empty-slot check.
+- Paired weapon switching checks whether the old offhand has an item before it
+  calls the strict inventory accessor through `UnEquipItem`
+  (`GUIScript.cpp:10966–10970`).
+- The browser status still shows the startup error, and its `Boot` log event
+  now includes the exception stack. Reopening a saved folder handle reports
+  startup exceptions through the same path.

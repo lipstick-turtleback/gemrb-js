@@ -35,6 +35,7 @@ test("GUI quickslot selection rebuilds the paired offhand and displays an equip 
 		inventory: {
 			getUsedWeapon: () => ({ item: null }),
 			getShieldSlot: () => shield,
+			isSlotEmpty: (slot) => slot === -1,
 			unEquipItem: (slot, removeCurse) => {
 				calls.push(["unequip", slot, removeCurse]);
 				return true;
@@ -56,6 +57,13 @@ test("GUI quickslot selection rebuilds the paired offhand and displays an equip 
 	assert.deepEqual(calls, [
 		["unequip", 11, false],
 		["shield", "", WeaponType.WEAPON_INVALID],
+		["weapon", 1, 2],
+		["equip", 13],
+	]);
+	calls.length = 0;
+	shield = -1;
+	assert.equal(setEquippedQuickSlot(gs, actor, 1, 2), true);
+	assert.deepEqual(calls, [
 		["weapon", 1, 2],
 		["equip", 13],
 	]);
@@ -121,6 +129,10 @@ test("a new mage enters the starting map with a weapon and two disabled quickslo
 		{ slot: 0xffff, item: null },
 		{ slot: 0xffff, item: null },
 	]);
+	// Actor.cpp:9396 and Inventory.cpp:1325–1349 route an invalid weapon to fists.
+	assert.equal(pc.setEquippedQuickSlot(3, -1), HCStrings.count);
+	assert.equal(pc.inventory.getEquippedSlot(), Inventory.getFistSlot());
+	assert.equal(pc.inventory.getEquippedHeader(), 0);
 });
 
 test("the action bar follows PC quickslot mapping, refuses a cursed switch, and arms attacks", {

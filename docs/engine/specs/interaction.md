@@ -82,8 +82,12 @@ Player creation allocates `PCStats` before starting equipment is added so
 quickslot switches weapons. Clicking the current quickslot arms attack targeting with
 the dead, self and hidden filters, and clicking again clears the mode
 (`ActionsWindow.py:549–567`, `GUIScript.cpp:3205–3221,11004–11027`). The equip call checks
-the main-hand weapon for curses before switching, refreshes the offhand for paired
-weapon sets, and sends any refusal to the message window (`GUIScript.cpp:10939–10984`).
+the main-hand weapon for curses before switching. For paired weapon sets it unequips the
+old offhand only when that slot contains an item, then equips the new offhand if the
+weapon switch succeeds. It sends any refusal to the message window
+(`GUIScript.cpp:10939–10984`). A direct equip of a disabled weapon slot falls back to
+fists and resets the equipped ability header (`Actor.cpp:9390–9399`,
+`Inventory.cpp:1325–1349`).
 
 The point-item action carries the inventory slot and ability header to `UseItemPoint`.
 An intermediate shot of a multi-target item sets `UI_NOAURA | UI_NOCHARGE`, so the last

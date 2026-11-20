@@ -49,8 +49,12 @@ export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 		return false;
 	}
 	const paired = gs.hasFeature(GFFlags.HAS_WEAPON_SETS) && actor.PCStats;
-	if (paired && inventory.unEquipItem(inventory.getShieldSlot(), false)) {
-		actor.setUsedShield("", WeaponType.WEAPON_INVALID);
+	if (paired) {
+		const shield = inventory.getShieldSlot();
+		// GUIScript.cpp:10966–10970 skips an empty or unassigned offhand.
+		if (!inventory.isSlotEmpty(shield) && inventory.unEquipItem(shield, false)) {
+			actor.setUsedShield("", WeaponType.WEAPON_INVALID);
+		}
 	}
 	const feedback = actor.setEquippedQuickSlot(slot, ability);
 	if (feedback !== HCStrings.count) {
