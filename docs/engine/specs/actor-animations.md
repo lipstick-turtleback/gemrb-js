@@ -120,9 +120,16 @@ Consequences for parsing: `logicalFrameCount = flt.length` (can exceed
 `physical = flt[logical]`. Example: `MOGMG1` has 150 physical frames but 444
 logical slots (FLT = 888 B at offset 3040); before the fix, cycle ranges were
 validated against the physical array and pointed into unrelated frames — wrong
-sprites, wrong "banks". `Bam.frameIndexOf(index)` +
-`Bam.logicalFrameCount` in `packages/core/src/formats/bam.js` implement this;
-`decodeFrameIndices` resolves it so consumers never see physical indices.
+sprites, wrong "banks". `Bam.decodeFrameIndices` resolves the lookup for
+direct frame extraction. The runtime factory decodes each physical frame once
+and stores the FLT alongside those sprites (`BAMImporter.cpp:250–274`).
+
+BG2:EE's `NBEGHG1E` has ten lookup entries with the value `0xffff`.
+GemRB's `AnimationFactory` directly indexes the physical sprite array
+(`AnimationFactory.cpp:36,54`). The JavaScript factory returns an empty
+sprite for an index outside that array and retains the slot in the cycle so
+its duration stays the same.
+
 Deviation: if the FLT offset is 0 or the table runs past EOF, grb-js treats it
 as identity instead of reading garbage.
 

@@ -51,7 +51,10 @@ function makeAssets(eng, compression) {
 						const bytes = await eng.scheduler.getBytes(key, TYPE_BY_EXT.bam).catch(() => null);
 						if (!bytes) return null;
 						try {
-							const bam = await parseBam({ name: key, bytes }, { compression });
+							const bam = await parseBam(
+								{ name: key, bytes },
+								{ compression, scheduler: eng.scheduler },
+							);
 							const d = bam.decodeFrame(bam.cycles[0]?.firstFrame ?? 0, bam.palette);
 							const cv = document.createElement("canvas");
 							cv.width = d.w;

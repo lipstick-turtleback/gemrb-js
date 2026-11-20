@@ -46,7 +46,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 	for (const ref of new Set(labels.map((l) => l.font).filter(Boolean))) {
 		const b = await eng.scheduler.getBytes(ref, extToType("bam")).catch(() => null);
 		if (b) {
-			const bam = await parseBam({ name: ref, bytes: b }, { compression });
+			const bam = await parseBam(
+				{ name: ref, bytes: b },
+				{ compression, scheduler: eng.scheduler },
+			);
 			fonts.set(ref, loadBamFont(bam, ref));
 		} else warnArt("Font", `font BAM ${ref} missing (${chuName} window ${winIndex})`);
 	}
@@ -103,7 +106,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 			const b = await eng.scheduler.getBytes(ctrl.images.bam, extToType("bam")).catch(() => null);
 			if (b) {
 				try {
-					const bam = await parseBam({ name: ctrl.images.bam, bytes: b }, { compression });
+					const bam = await parseBam(
+						{ name: ctrl.images.bam, bytes: b },
+						{ compression, scheduler: eng.scheduler },
+					);
 					const cyc = bam.cycles[ctrl.images.cycle] ?? bam.cycles[0];
 					const d = bam.decodeFrame(cyc.firstFrame + (ctrl.images.unpressed ?? 0), null);
 					ctx.drawImage(await bitmapFromRgba(d.rgba, d.w, d.h), fx + d.x, fy + d.y);

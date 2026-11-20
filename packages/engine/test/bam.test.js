@@ -1,8 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { inflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
+import { createResourceCache } from "../src/boot.js";
 import { UnsupportedFormatError } from "../src/core/errors.js";
+import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import { parseBam } from "../src/plugins/BAMImporter/BAMImporter.js";
 
 const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
@@ -47,7 +50,7 @@ test("decodes an uncompressed BAM V1 container (carot.bam)", async () => {
 	assert.equal(f.rgba.length, f.w * f.h * 4);
 });
 
-test("BAM V2 metadata parses; pixels report unsupported (PVRZ pages)", async () => {
+test("BAM V2 metadata can be read without opening its texture pages", async () => {
 	const bam = await parseBam({ name: "swirl.bam", bytes: load("swirl.bam") });
 	assert.equal(bam.version, "V2");
 	assert.equal(bam.frames.length, 46);
@@ -58,46 +61,126 @@ test("BAM V2 metadata parses; pixels report unsupported (PVRZ pages)", async () 
 	assert.throws(() => bam.decodeFrame(0), UnsupportedFormatError);
 });
 
+test("BAM V2 frames select their own block ranges and reuse the last texture page", async () => {
+	const data = new Uint8Array(60 + 3 * 28);
+	data.set(Buffer.from("BAM V2  "));
+	const view = new DataView(data.buffer);
+	for (const [i, value] of [2, 1, 3, 32, 56, 60].entries()) {
+		view.setUint32(8 + 4 * i, value, true);
+	}
+	for (const [i, value] of [3, 2, -3, 2, 1, 2, 1, 1, 3, -8, 0, 1, 2, 0].entries()) {
+		view.setUint16(32 + 2 * i, value, true);
+	}
+	for (const [i, value] of [
+		[9, 0, 0, 1, 1, 0, 0],
+		[9, 3, 0, 2, 2, 1, 0],
+		[9, 4, 0, 1, 1, 0, 0],
+	]
+		.flat()
+		.entries()) {
+		view.setUint32(60 + 4 * i, value, true);
+	}
+	const pvr = new Uint8Array(52 + 16); // 8x4 DXT1, one red and one blue block
+	const header = new DataView(pvr.buffer);
+	header.setUint32(0, 0x03525650, true);
+	header.setUint32(8, 7, true);
+	header.setUint32(24, 4, true);
+	header.setUint32(28, 8, true);
+	for (let i = 32; i < 48; i += 4) header.setUint32(i, 1, true);
+	header.setUint16(52, 0xf800, true);
+	header.setUint16(60, 0x001f, true);
+	const compressed = Buffer.concat([Buffer.alloc(4), deflateSync(pvr)]);
+	compressed.writeUInt32LE(pvr.length);
+	let reads = 0;
+	const scheduler = {
+		getBytesSync(ref, type) {
+			if (type === TYPE_BY_EXT.bam && ref === "V2") return data;
+			assert.equal(type, TYPE_BY_EXT.pvrz);
+			assert.equal(ref, "mos0009");
+			reads++;
+			return compressed;
+		},
+	};
+	const warning = () => assert.fail("valid V2 frames should decode");
+	const cache = createResourceCache(scheduler, {
+		compression: { inflateSync },
+		logger: { warning, once: warning },
+	});
+	const factory = cache.peekBamFactory("V2");
+	assert.equal(reads, 1);
+	assert.equal(factory.getFrameCount(), 2);
+	const [first, second] = factory.getCycle(0).frames;
+	assert.deepEqual([first.Frame.x, first.Frame.y, first.Frame.w, first.Frame.h], [-3, 2, 3, 2]);
+	assert.deepEqual([second.Frame.x, second.Frame.y], [3, -8]);
+	const red = [248, 0, 0, 255];
+	const blue = [0, 0, 248, 255];
+	assert.deepEqual([...first.pixels], [blue, red, blue, [0, 0, 0, 0], red, blue].flat());
+	assert.deepEqual([...second.pixels], red);
+	assert.equal(first.hasTransparency(), true);
+	assert.equal(factory.getFrame(0), first);
+	const malformed = data.slice(0, -1);
+	await assert.rejects(
+		parseBam({ name: "V2", bytes: malformed }),
+		/BAM V2 table exceeds file bounds/,
+	);
+	view.setUint16(42, 3, true); // Frame 0 would read past the table.
+	const bam = await parseBam({ name: "V2", bytes: data }, { scheduler });
+	assert.throws(() => bam.decodeFrame(0), /BAM V2 frame exceeds the PVRZ block table/);
+});
+
 test("parses the FLT (frame lookup table); V1 cycles index it, not frames (CacheFLT BAMImporter.cpp:233)", async () => {
 	// btnsqr ships a 2-entry identity FLT.
 	const btnsqr = await parseBam({ name: "btnsqr.bam", bytes: load("btnsqr.bam") }, { compression });
 	assert.deepEqual(Array.from(btnsqr.flt ?? []), [0, 1]);
 	assert.equal(btnsqr.logicalFrameCount, 2);
 
-	// Synthetic V1 with a non-identity FLT: cycle {ff:0,fc:2} with FLT [1,0]
-	// must decode logical frame 0 as physical frame 1 (AnimationFactory.cpp:36).
-	// Layout: header(24) frames 2×12(24..48) cycle(48..52) FLT(52..56) pixels(56..64).
-	const data = new Uint8Array(64);
+	// Two physical frames viewed through four slots, including a repeated frame
+	// and an absent frame like NBEGHG1E ships.
+	const data = new Uint8Array(68 + 1024);
 	const dv = new DataView(data.buffer);
 	for (let i = 0; i < 8; i++) dv.setUint8(i, "BAM V1  ".charCodeAt(i));
 	dv.setUint16(8, 2, true); // frameCount
 	dv.setUint8(10, 1); // cycleCount
 	dv.setUint8(11, 0); // compressedColorIndex
 	dv.setUint32(12, 24, true); // framesOffset
-	dv.setUint32(16, 0, true); // paletteOffset (none)
+	dv.setUint32(16, 68, true); // paletteOffset
 	dv.setUint32(20, 52, true); // fltOffset
 	for (let i = 0; i < 2; i++) {
 		const base = 24 + i * 12;
 		dv.setUint16(base, 2, true); // w
 		dv.setUint16(base + 2, 2, true); // h
-		dv.setUint16(base + 4, 0, true); // x
+		dv.setInt16(base + 4, -i, true); // signed x
 		dv.setUint16(base + 6, 0, true); // y
-		// Bit 31 set = uncompressed; data at 56/60.
-		dv.setUint32(base + 8, 0x80000000 | (56 + i * 4), true);
+		// Bit 31 set = uncompressed; data at 60/64.
+		dv.setUint32(base + 8, 0x80000000 | (60 + i * 4), true);
 	}
-	dv.setUint16(48, 2, true); // cycle framesCount
+	dv.setUint16(48, 4, true); // cycle framesCount
 	dv.setUint16(50, 0, true); // cycle firstFrame
 	dv.setUint16(52, 1, true); // FLT: logical 0 → physical 1
 	dv.setUint16(54, 0, true); // FLT: logical 1 → physical 0
-	for (let i = 0; i < 4; i++) {
-		data[56 + i] = 0xaa; // physical frame 0 pixels
-		data[60 + i] = 0x55; // physical frame 1 pixels
-	}
+	dv.setUint16(56, 1, true); // FLT: logical 2 → physical 1, shared by both slots
+	dv.setUint16(58, 0xffff, true); // FLT: logical 3 contains no sprite
+	data.fill(0xaa, 60, 64);
+	data.fill(0x55, 64, 68);
 	const bam = await parseBam({ name: "flt-synth.bam", bytes: data });
-	assert.deepEqual(Array.from(bam.flt), [1, 0]);
-	assert.equal(bam.logicalFrameCount, 2);
+	assert.deepEqual(Array.from(bam.flt), [1, 0, 1, 0xffff]);
+	assert.equal(bam.logicalFrameCount, 4);
 	assert.deepEqual(Array.from(bam.decodeFrameIndices(0).indices), [0x55, 0x55, 0x55, 0x55]);
 	assert.deepEqual(Array.from(bam.decodeFrameIndices(1).indices), [0xaa, 0xaa, 0xaa, 0xaa]);
+	const factory = bam.getAnimationFactory({
+		logger: { once: () => assert.fail("missing FLT slots have no physical frame to decode") },
+	});
+	assert.equal(factory.getFrameCount(), 2);
+	assert.equal(factory.getFrame(0).Frame.x, -1);
+	assert.equal(factory.getFrame(1), factory.getFrameWithoutCycle(0));
+	assert.equal(factory.getFrame(0), factory.getFrame(2));
+	assert.equal(factory.getFrame(3), null);
+	assert.deepEqual(factory.getCycle(0).frames, [
+		factory.getFrame(0),
+		factory.getFrame(1),
+		factory.getFrame(2),
+		null,
+	]);
 });
 
 test("rejects non-BAM data", async () => {

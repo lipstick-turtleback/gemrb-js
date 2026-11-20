@@ -10,7 +10,8 @@
 // --- Phase 2 (core-mirror-gemrb): folded into this engine plugin from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError } from "./../../core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
+import { TYPE_BY_EXT } from "../../core/Resources/resource-types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -238,6 +239,66 @@ export function decodePvrzRgba(pvrz, region) {
 	}
 	return rgba;
 }
+
+export const PVRZ_BLOCK_SIZE = 28;
+
+/**
+ * BAMImporter.cpp:177–231 and MOSImporter.cpp:47–110 store and copy the same
+ * block records. The last page stays loaded across successive frames.
+ */
+export class PvrzBlockReader {
+	/** @param {PvrzBlockOptions} [options] */
+	constructor({ scheduler, compression } = {}) {
+		this.scheduler = scheduler;
+		this.compression = compression;
+		this.lastPage = -1;
+		this.pvrz = null;
+	}
+
+	decode(reader, width, height, count) {
+		if (count && !this.scheduler) {
+			throw new UnsupportedFormatError("Decoding PVRZ blocks needs a resource source", {
+				file: reader.originalfile,
+			});
+		}
+		const rgba = new Uint8Array(width * height * 4);
+		for (let i = 0; i < count; i++) {
+			const context = { file: reader.originalfile, offset: reader.Pos };
+			const page = reader.readDword();
+			const x = reader.readDwordSigned();
+			const y = reader.readDwordSigned();
+			const w = reader.readDwordSigned();
+			const h = reader.readDwordSigned();
+			const destX = reader.readDwordSigned();
+			const destY = reader.readDwordSigned();
+			if (w === 0 || h === 0) continue; // PVRZImporter.cpp:112–114 returns no sprite.
+			if (w < 0 || h < 0 || destX < 0 || destX + w > width || destY < 0 || destY + h > height) {
+				throw new BinaryFormatError("PVRZ block exceeds bitmap bounds", context);
+			}
+			if (page !== this.lastPage) {
+				const ref = `mos${String(page).padStart(4, "0")}`;
+				const bytes = this.scheduler.getBytesSync(ref, TYPE_BY_EXT.pvrz);
+				// Both C++ importers assume the page exists. Surface a failed lookup as an import error.
+				if (!bytes) throw new BinaryFormatError(`Missing PVRZ page ${ref}`, context);
+				this.pvrz = parsePvrz(bytes, { compression: this.compression });
+				this.lastPage = page;
+			}
+			const block = decodePvrzRgba(this.pvrz, { x, y, w, h });
+			const rowBytes = w * 4;
+			for (let row = 0; row < h; row++) {
+				const dest = ((destY + row) * width + destX) * 4;
+				rgba.set(block.subarray(row * rowBytes, (row + 1) * rowBytes), dest);
+			}
+		}
+		return rgba;
+	}
+}
+
+/**
+ * @typedef {object} PvrzBlockOptions
+ * @property {Pick<import("../../core/Resources/game-sources.js").ResourceBytes, "getBytesSync">} [scheduler]
+ * @property {Partial<Pick<import("../../core/Resources/contracts.js").CompressionService, "inflate" | "inflateSync">>} [compression]
+ */
 
 /** DXT5 alpha block (PVRZImporter.cpp:296–313). */
 function decodeAlphaBlock(data, src) {

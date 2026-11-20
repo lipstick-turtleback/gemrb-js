@@ -50,7 +50,7 @@ export class AnimationFactory extends FactoryObject {
 		const lf = ff + this.cycles[cycle].FramesCount;
 		const animframes = [];
 		for (let i = ff; i < lf; i++) {
-			animframes.push(this.frames[this.FLTable[i]]);
+			animframes.push(this.getFrameWithoutCycle(this.FLTable[i]));
 		}
 		return new Animation(
 			animframes,
@@ -65,13 +65,14 @@ export class AnimationFactory extends FactoryObject {
 		const ff = this.cycles[cycle].FirstFrame;
 		const fc = this.cycles[cycle].FramesCount;
 		if (index >= fc) return null;
-		return this.frames[this.FLTable[ff + index]];
+		return this.getFrameWithoutCycle(this.FLTable[ff + index]);
 	}
 
 	/** GetFrameWithoutCycle (AnimationFactory.cpp:57–63). */
 	getFrameWithoutCycle(index) {
-		if (index >= this.frames.length) return null;
-		return this.frames[index];
+		// Some shipped FLTs contain 0xffff. GemRB indexes directly
+		// (AnimationFactory.cpp:36,54); preserve the timing with an empty sprite.
+		return this.frames[index] ?? null;
 	}
 
 	/** GetCycleCount (AnimationFactory.h:33). */

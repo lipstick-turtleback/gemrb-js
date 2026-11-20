@@ -145,7 +145,7 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 ## Next moves (ordered)
 
 1. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above
-   and [MOS bitmaps and PVRZ texture pages](specs/bitmap-resources.md)).
+   and [MOS and BAM resources backed by PVRZ](specs/bitmap-resources.md)).
 2. **Render fidelity** — faithful CharAnimations/UpdateDrawingState frame timing (replace
    the interim ANIM_FRAME_MS) + PRO per-orientation projectile cycle mapping + area-animation
    InitAnimation flags (Mirror/Palette/startFrame), ground-pile/VVC layers, BAM-smoothed fog

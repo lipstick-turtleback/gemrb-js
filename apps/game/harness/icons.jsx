@@ -42,7 +42,10 @@ function Icon({ scheduler, resref }) {
 			const bytes = await scheduler.getBytes(resref, TYPE_BY_EXT.bam).catch(() => null);
 			if (!bytes || !alive) return;
 			try {
-				const bam = await parseBam({ name: resref, bytes }, { compression: webCompression });
+				const bam = await parseBam(
+					{ name: resref, bytes },
+					{ compression: webCompression, scheduler },
+				);
 				const d = bam.decodeFrame(bam.cycles[0]?.firstFrame ?? 0, bam.palette);
 				const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
 				const cv = document.createElement("canvas");

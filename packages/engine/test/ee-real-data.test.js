@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { logFormat } from "../src/core/Logging/MainLogger.js";
 import { openBifArchive } from "../src/index.js";
 import { parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import { parseItm } from "../src/plugins/ITMImporter/ITMImporter.js";
@@ -96,19 +97,53 @@ test("EE MOS V2 resolves compressed pages through the game resource search path"
 	}
 });
 
-test("EE AR0604 loads (PVRZ tileset, EE script tables) with zero warnings/errors", {
+test("EE BAM factories decode PVRZ frames and preserve empty FLT slots", { skip }, async () => {
+	const { createResourceCache } = await import("../src/boot.js");
+	const { createGameSources } = await import("../src/index.js");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const unexpected = (...args) => assert.fail(args.join(" "));
+	const cache = createResourceCache(scheduler, {
+		compression,
+		logger: { warning: unexpected, once: unexpected },
+	});
+	const icon = cache.peekBamFactory("1CHELM01");
+	const frame = icon.getFrame(0);
+	assert.equal(icon.bam.version, "V2");
+	assert.ok(frame.pixels.some((value, index) => index % 4 === 3 && value > 0));
+
+	const actor = cache.peekBamFactory("NBEGHG1E");
+	assert.equal(actor.getFrameCount(), 72);
+	assert.equal(actor.FLTable.length, 460);
+	assert.equal(actor.FLTable[402], 0xffff);
+	const cycle = actor.cycles.findIndex(
+		(c) => c.FirstFrame <= 402 && c.FirstFrame + c.FramesCount > 402,
+	);
+	assert.notEqual(cycle, -1);
+	assert.equal(actor.getFrame(402 - actor.cycles[cycle].FirstFrame, cycle), null);
+});
+
+test("EE areas load with only the known missing projectile diagnostic", {
 	skip,
 }, async () => {
-	const { bootEngine, composeAreaView } = await import("../src/index.js");
+	const { bootEngine, composeAreaView, extToType } = await import("../src/index.js");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const seen = [];
-	const rec = (lvl) => (owner, fmt) => seen.push(`${lvl} [${owner}] ${fmt}`);
+	const rec =
+		(lvl) =>
+		(owner, fmt, ...args) =>
+			seen.push(`${lvl} [${owner}] ${logFormat(fmt, ...args)}`);
 	const logger = {
 		warning: rec("WARN"),
 		error: rec("ERROR"),
 		fatal: rec("FATAL"),
-		once: (_k, _lvl, owner, fmt) => seen.push(`[${owner}] ${fmt}`),
+		once: (_k, lvl, owner, fmt, ...args) => rec(lvl)(owner, fmt, ...args),
 		debug() {},
 		message() {},
 		combat() {},
@@ -132,7 +167,10 @@ test("EE AR0604 loads (PVRZ tileset, EE script tables) with zero warnings/errors
 		await eng.cache.prefetchArea(name);
 		eng.game.getMap(name, true).initActors?.();
 	}
-	assert.deepEqual(seen, []);
+	// gemprjtl.ids names SPCONEFI without providing a .PRO in the stock install.
+	// ProjectileServer.cpp:132–139 requests it and uses the default on failure.
+	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
+	assert.deepEqual(seen, hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]);
 });
 
 test("EE ARE entity sections survive serializeAre → parseAreEntities (semantic round-trip)", {

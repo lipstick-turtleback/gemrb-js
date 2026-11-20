@@ -1,4 +1,4 @@
-# MOS bitmaps and PVRZ texture pages
+# MOS and BAM resources backed by PVRZ
 
 GemRB opens a CHU window's background through its MOS image resource when the
 window's background flag is set
@@ -29,3 +29,19 @@ failure. GemRB assumes the page loaded and writes destination rows directly.
 Its PVRZ importer logs an out-of-bounds source and returns an empty sprite
 (`plugins/MOSImporter/MOSImporter.cpp:50–71`,
 `plugins/PVRZImporter/PVRZImporter.cpp:105–114`).
+
+## BAM V2 sprite frames
+
+The BAM V2 header gives the frame, cycle and block-table sizes and offsets.
+Each frame stores its origin and dimensions plus a start index and count into
+the shared block table (`plugins/BAMImporter/BAMImporter.cpp:39–99`).
+Both BAM versions read unsigned 16-bit dimensions and signed 16-bit frame
+origins (`BAMImporter.cpp:78–79`, `core/Streams/DataStream.cpp:76–96`).
+
+BAM V2 uses the same 28-byte block records and `mos%04d.pvrz` names as MOS V2.
+It starts each sprite with transparent pixels, copies the frame's blocks in
+table order, and retains the most recent page from frame to frame
+(`BAMImporter.cpp:177–231`). The animation factory uses an identity lookup
+table for V2 (`BAMImporter.cpp:263–274`). See
+[actor animations](actor-animations.md#flt-bam-v1-cycle-indices-are-logical-slots-not-frame-indices)
+for the V1 lookup rules.

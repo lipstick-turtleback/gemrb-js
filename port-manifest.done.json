@@ -45,10 +45,12 @@
 			"target": "packages/engine/src/core/AnimationFactory.js",
 			"tests": [
 				"packages/engine/test/batch9-animation.test.js",
-				"packages/engine/test/charanimations-load.test.js"
+				"packages/engine/test/charanimations-load.test.js",
+				"packages/engine/test/bam.test.js",
+				"packages/engine/test/ee-real-data.test.js"
 			],
 			"round": 385,
-			"notes": "GetCycle via FLTable, frame/cycle accessors; GetAnimationFPS injected · r923 (draw-move milestone 3): GetCycle animations use the engine's injected clock (GetMilliseconds).",
+			"notes": "GetCycle via FLTable, frame/cycle accessors; GetAnimationFPS injected · r923 (draw-move milestone 3): GetCycle animations use the engine's injected clock (GetMilliseconds). · r956: missing physical frames retain their FLT slots and produce null sprites.",
 			"portPercent": 100
 		},
 		"core/AnimationFactory.h": {
@@ -3245,8 +3247,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
-			"tests": ["packages/core/test/bam.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): BAM decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r922 (draw-move milestone 2): boot's frame factory makes Paletted8Bit + colour-key sprites for V1 frames (GetFrameInternal :143–175).",
+			"tests": ["packages/engine/test/bam.test.js", "packages/engine/test/ee-real-data.test.js"],
+			"round": 956,
+			"notes": "BAM V1/BAMCV1 with paletted color-key sprites, real FLT mapping and physical frames in the factory. BAM V2 copies PVRZ blocks from each frame's range, retaining the last page across frames. Both versions preserve signed origins. Synthetic and opt-in EE tests cover the factory and decoded sprites.",
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
@@ -3783,7 +3786,7 @@
 				"packages/engine/test/tis.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from @grb/core formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. r955: MOS and TIS share game-resource decompression and ARGB-to-RGBA conversion.",
+			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from @grb/core formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. r955: MOS and TIS share game-resource decompression and ARGB-to-RGBA conversion. r956: BAM and MOS share the block reader and page reuse.",
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {

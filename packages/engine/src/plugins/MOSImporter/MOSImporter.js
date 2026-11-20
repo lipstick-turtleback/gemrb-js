@@ -14,10 +14,9 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
-import { TYPE_BY_EXT } from "../../core/Resources/resource-types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { decodePvrzRgba, parsePvrz } from "../PVRZImporter/PVRZImporter.js";
+import { PVRZ_BLOCK_SIZE, PvrzBlockReader } from "../PVRZImporter/PVRZImporter.js";
 
 // Check the signature without moving the stream cursor.
 const __checkSig = (ms, offset, sig) => {
@@ -34,13 +33,7 @@ const MOS_V1 = "MOS V1  ";
 const MOS_V2 = "MOS V2  ";
 const MOS_C1 = "MOSCV1  ";
 const HEADER_SIZE = 24;
-const V2_BLOCK_SIZE = 28;
-
-/**
- * @typedef {object} MosOptions
- * @property {Partial<Pick<import("../../core/Resources/contracts.js").CompressionService, "inflate" | "inflateSync">>} [compression]
- * @property {Pick<import("../../core/Resources/game-sources.js").ResourceBytes, "getBytesSync">} [scheduler]
- */
+/** @typedef {import("../PVRZImporter/PVRZImporter.js").PvrzBlockOptions} MosOptions */
 
 /**
  * A parsed MOS bitmap. V1 assembles a paletted image from 64×64 blocks, each
@@ -118,45 +111,10 @@ export class Mos {
 	/** MOSImporter.cpp:47–75,86–110 — assemble page rectangles in file order. */
 	#decodeV2() {
 		const { name, width, height, data, v2 } = this;
-		if (!v2 || (v2.blockCount && !v2.scheduler)) {
-			throw new UnsupportedFormatError("MOS V2 decoding needs a PVRZ resource source", {
-				file: name,
-			});
-		}
-		const { blockCount, blockOffset, scheduler, compression } = v2;
-		const rgba = new Uint8Array(width * height * 4);
+		if (!v2) throw new BinaryFormatError("Missing MOS V2 layout", { file: name });
 		const reader = new MemoryStream(name, data);
-		reader.seek(blockOffset, GEM_STREAM_START);
-		let lastPage = -1;
-		let pvrz;
-		for (let i = 0; i < blockCount; i++) {
-			const offset = reader.Pos;
-			const page = reader.readDword();
-			const x = reader.readDwordSigned();
-			const y = reader.readDwordSigned();
-			const w = reader.readDwordSigned();
-			const h = reader.readDwordSigned();
-			const destX = reader.readDwordSigned();
-			const destY = reader.readDwordSigned();
-			if (w === 0 || h === 0) continue; // PVRZImporter.cpp:112–114 returns no sprite.
-			if (w < 0 || h < 0 || destX < 0 || destX + w > width || destY < 0 || destY + h > height) {
-				throw new BinaryFormatError("MOS V2 block exceeds bitmap bounds", { file: name, offset });
-			}
-			if (page !== lastPage) {
-				const ref = `mos${String(page).padStart(4, "0")}`;
-				const bytes = scheduler.getBytesSync(ref, TYPE_BY_EXT.pvrz);
-				// MOSImporter.cpp:53–57 assumes the page exists. Report a missing page as an import error.
-				if (!bytes) throw new BinaryFormatError(`Missing PVRZ page ${ref}`, { file: name, offset });
-				pvrz = parsePvrz(bytes, { compression });
-				lastPage = page;
-			}
-			const block = decodePvrzRgba(pvrz, { x, y, w, h });
-			const rowBytes = w * 4;
-			for (let row = 0; row < h; row++) {
-				const dest = ((destY + row) * width + destX) * 4;
-				rgba.set(block.subarray(row * rowBytes, (row + 1) * rowBytes), dest);
-			}
-		}
+		reader.seek(v2.blockOffset, GEM_STREAM_START);
+		const rgba = new PvrzBlockReader(v2).decode(reader, width, height, v2.blockCount);
 		return { width, height, rgba };
 	}
 }
@@ -216,7 +174,7 @@ export async function parseMos(resource, options = {}) {
 		}
 		if (
 			(blockCount && blockOffset < HEADER_SIZE) ||
-			blockOffset + blockCount * V2_BLOCK_SIZE > data.length
+			blockOffset + blockCount * PVRZ_BLOCK_SIZE > data.length
 		) {
 			throw new BinaryFormatError("MOS V2 block table exceeds file bounds", {
 				file: name,

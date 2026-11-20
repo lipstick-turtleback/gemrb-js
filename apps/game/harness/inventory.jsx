@@ -38,7 +38,10 @@ function Slot({ eng, item }) {
 			const bytes = await eng.scheduler.getBytes(iconRef, TYPE_BY_EXT.bam).catch(() => null);
 			if (!bytes || !alive) return;
 			try {
-				const bam = await parseBam({ name: iconRef, bytes }, { compression: webCompression });
+				const bam = await parseBam(
+					{ name: iconRef, bytes },
+					{ compression: webCompression, scheduler: eng.scheduler },
+				);
 				const d = bam.decodeFrame(bam.cycles[0]?.firstFrame ?? 0, bam.palette);
 				const rgba = new Uint8ClampedArray(d.rgba.buffer, d.rgba.byteOffset, d.rgba.length);
 				const cv = document.createElement("canvas");
@@ -47,7 +50,7 @@ function Slot({ eng, item }) {
 				cv.getContext("2d").putImageData(new ImageData(rgba, d.w, d.h), 0, 0);
 				if (alive) setUrl(cv.toDataURL());
 			} catch {
-				/* icon needs a palette it lacks */
+				/* unavailable icon */
 			}
 		})();
 		return () => {

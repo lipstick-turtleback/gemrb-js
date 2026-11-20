@@ -9,7 +9,6 @@
 // pre-fetches the critical path; the host pre-fetches more before the engine asks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 import { avatarTablesFromUnhardcoded } from "./core/Avatars.js";
 import { Calendar } from "./core/Calendar.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
@@ -99,7 +98,6 @@ import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
-import { Sprite2D } from "./core/Sprite2D.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
@@ -107,7 +105,6 @@ import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
-import { PixelFormat } from "./core/Video/Pixels.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -119,7 +116,7 @@ import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
-import { parseBam, parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
+import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
@@ -146,10 +143,6 @@ import { parseTis } from "./plugins/TISImporter/TISImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
 import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
-
-/** 32-bit BAM frames (V2) decode to RGBA with a real alpha channel, so they report
- * transparency (Sprite2D.cpp:73–76) and BlitSpriteClipped keeps BLENDED (SDLVideo.cpp:464–466). */
-const BAM_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 const resref = (name) =>
@@ -588,39 +581,9 @@ export function createResourceCache(
 		return memo(bamFactories, key, "BAM", () => {
 			const bytes = scheduler.getBytesSync(key, extToType("bam"));
 			if (!bytes) return null;
-			const bam = parseBamSync({ name: key, bytes }, { compression });
-			const cycles = bam.cycles.map((c) => new CycleEntry(c.framesCount, c.firstFrame));
-			// AnimationFactory frames are Sprite2D (Animation.cpp mirrorAnimation reads
-			// Frame.x/y). Decode each logical BAM frame to an rgba Sprite2D.
-			const frames = [];
-			for (let i = 0; i < bam.logicalFrameCount; i++) {
-				try {
-					// BAMImporter::GetFrameInternal (BAMImporter.cpp:143–175): a V1 frame is a
-					// Paletted8Bit sprite over the BAM's palette with the compressed colour as
-					// its key; V2 frames are 32-bit (GetV2Frame, :177–200).
-					if (bam.palette) {
-						const d = bam.decodeFrameIndices(i);
-						const fmt = PixelFormat.paletted8Bit(bam.palette, true, bam.compressedColorIndex);
-						frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.indices, fmt, d.w));
-						continue;
-					}
-					const d = bam.decodeFrame(i, bam.palette);
-					frames.push(new Sprite2D(new Region(d.x, d.y, d.w, d.h), d.rgba, BAM_RGBA, d.w * 4));
-				} catch (err) {
-					logger.once?.(
-						`bam-frame:${key}:${i}`,
-						LOG_LEVEL.WARNING,
-						"BAMImporter",
-						"{} frame {} not decodable: {}",
-						key,
-						i,
-						err?.message ?? err,
-					);
-					frames.push(null);
-				}
-			}
-			const flt = Array.from({ length: bam.logicalFrameCount }, (_, i) => i);
-			const factory = new AnimationFactory(key, frames, cycles, flt, {
+			const bam = parseBamSync({ name: key, bytes }, { compression, scheduler });
+			const factory = bam.getAnimationFactory({
+				logger,
 				getMilliseconds: getMilliseconds ?? undefined,
 			});
 			factory.bam = bam; // host renders pixels through this

@@ -12,11 +12,17 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { AnimationFactory, CycleEntry } from "../../core/AnimationFactory.js";
+import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
+import { Region } from "../../core/Geometry.js";
+import { LOG_LEVEL, mainLogger } from "../../core/Logging/MainLogger.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
+import { Sprite2D } from "../../core/Sprite2D.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
 import { decodeRLEData } from "../../core/Video/RLE.js";
+import { PVRZ_BLOCK_SIZE, PvrzBlockReader } from "../PVRZImporter/PVRZImporter.js";
 import { ZLibManager } from "../ZLibManager/ZLibManager.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
@@ -40,6 +46,12 @@ const BAM_V1 = "BAM V1  ";
 const BAM_V2 = "BAM V2  ";
 const BAM_C1 = "BAMCV1  ";
 
+// GetV2Frame (BAMImporter.cpp:199) uses a 32-bit sprite with alpha. The JS
+// PVRZ block decoder writes RGBA bytes, so the masks match that byte order.
+const BAM_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+
+/** @typedef {import("../PVRZImporter/PVRZImporter.js").PvrzBlockOptions} BamOptions */
+
 /**
  * @typedef {object} BamFrame
  * @property {number} w
@@ -48,7 +60,7 @@ const BAM_C1 = "BAMCV1  ";
  * @property {number} y Frame blit offset Y.
  * @property {boolean} rle Whether the stored data is RLE-compressed.
  * @property {number} dataOffset Absolute offset of the pixel data (V1).
- * @property {number} [dataBlockIdx] Block index into the RLE section (V2).
+ * @property {number} [dataBlockIdx] Index into the PVRZ block table (V2).
  * @property {number} [dataBlockCount] Number of blocks (V2).
  */
 
@@ -63,7 +75,7 @@ export class Bam {
 	 * @param {BamFrame[]} frames
 	 * @param {{framesCount: number, firstFrame: number}[]} cycles
 	 * @param {number} compressedColorIndex Palette index drawn transparent for RLE frames.
-	 * @param {Palette | null} palette V1 embedded palette; V2 uses the global palette.
+	 * @param {Palette | null} palette V1 embedded palette.
 	 * @param {Uint16Array | null} [flt] Frame Lookup Table (V1): cycle entries index this
 	 *   table, not the physical frame array. Null means identity.
 	 */
@@ -76,6 +88,7 @@ export class Bam {
 		this.compressedColorIndex = compressedColorIndex;
 		this.palette = palette;
 		this.flt = flt;
+		this.v2 = null;
 	}
 
 	/**
@@ -104,12 +117,16 @@ export class Bam {
 	 * @returns {{w: number, h: number, x: number, y: number, indices: Uint8Array}}
 	 */
 	decodeFrameIndices(index) {
-		const physical = this.frameIndexOf(index);
-		const frame = this.frames[physical];
+		const frame = this.frames[this.frameIndexOf(index)];
 		if (!frame) throw new BinaryFormatError(`No frame ${index}`, { file: this.name });
 		if (this.version === "V2") {
-			throw new UnsupportedFormatError("BAM V2 frame pixels (EE PVRZ pages) are not decoded yet");
+			throw new UnsupportedFormatError("BAM V2 frames have RGBA pixels");
 		}
+		return this.#decodeV1(frame, index);
+	}
+
+	/** BAMImporter.cpp:134–171 — decode one physical V1 frame. */
+	#decodeV1(frame, index) {
 		if (frame.rle) {
 			// ReadRLESource: read up to 2*w*h bytes, then decode.
 			const maxLen = Math.min(this.data.length - frame.dataOffset, frame.w * frame.h * 2);
@@ -139,32 +156,85 @@ export class Bam {
 	}
 
 	/**
-	 * Decode one frame to RGBA. Requires an embedded (V1) palette.
+	 * Decode one logical frame to RGBA.
 	 * @param {number} index
-	 * @param {Palette} [palette] Override palette for V2/global-palette sprites.
+	 * @param {Palette} [palette] Override the embedded V1 palette.
 	 * @returns {{w: number, h: number, x: number, y: number, rgba: Uint8Array}}
 	 */
 	decodeFrame(index, palette) {
+		if (this.version === "V2") {
+			const frame = this.frames[index];
+			if (!frame) throw new BinaryFormatError(`No frame ${index}`, { file: this.name });
+			return this.#decodeV2(frame);
+		}
 		const { w, h, x, y, indices } = this.decodeFrameIndices(index);
 		const pal = palette ?? this.palette;
 		if (!pal) {
-			throw new BinaryFormatError(
-				"Frame needs a palette: BAM V2 sprites use the global game palette",
-				{ file: this.name },
-			);
+			throw new BinaryFormatError("BAM V1 frame needs a palette", { file: this.name });
 		}
 		return { w, h, x, y, rgba: applyPalette(indices, pal, this.compressedColorIndex) };
+	}
+
+	/** BAMImporter.cpp:177–200 — each frame uses a range of the shared block table. */
+	#decodeV2({ x, y, w, h, dataBlockIdx, dataBlockCount }) {
+		if (!this.v2)
+			throw new UnsupportedFormatError("Missing BAM V2 block layout", { file: this.name });
+		const { blockOffset, blockCount, blocks } = this.v2;
+		const offset = blockOffset + dataBlockIdx * PVRZ_BLOCK_SIZE;
+		if (dataBlockCount > 0 && dataBlockIdx + dataBlockCount > blockCount) {
+			throw new BinaryFormatError("BAM V2 frame exceeds the PVRZ block table", {
+				file: this.name,
+				offset,
+			});
+		}
+		const reader = new MemoryStream(this.name, this.data);
+		reader.seek(offset, GEM_STREAM_START);
+		const rgba = blocks.decode(reader, w, h, dataBlockCount);
+		return { w, h, x, y, rgba };
+	}
+
+	/** BAMImporter.cpp:250–274 — decode physical frames once, then keep the original FLT. */
+	getAnimationFactory({ logger = mainLogger, getMilliseconds } = {}) {
+		const cycles = this.cycles.map((cycle) => new CycleEntry(cycle.framesCount, cycle.firstFrame));
+		const frames = this.frames.map((frame, index) => {
+			const bounds = new Region(frame.x, frame.y, frame.w, frame.h);
+			try {
+				if (this.version === "V2") {
+					const { rgba } = this.#decodeV2(frame);
+					return new Sprite2D(bounds, rgba, BAM_RGBA, frame.w * 4);
+				}
+				if (!this.palette) {
+					throw new BinaryFormatError("BAM V1 frame needs a palette", { file: this.name });
+				}
+				const { indices } = this.#decodeV1(frame, index);
+				const format = PixelFormat.paletted8Bit(this.palette, true, this.compressedColorIndex);
+				return new Sprite2D(bounds, indices, format, frame.w);
+			} catch (err) {
+				logger.once?.(
+					`bam-frame:${this.name}:${index}`,
+					LOG_LEVEL.WARNING,
+					"BAMImporter",
+					"{} frame {} not decodable: {}",
+					this.name,
+					index,
+					err?.message ?? err,
+				);
+				return null;
+			}
+		});
+		const flt = this.flt ?? this.frames.map((_, index) => index);
+		return new AnimationFactory(this.name, frames, cycles, flt, { getMilliseconds });
 	}
 }
 
 /** Decode an uncompressed BAM V1/V2 byte image. */
-function readBam(name, data) {
+function readBam(name, data, options) {
 	const reader = new MemoryStream(name, data);
 	if (__checkSig(reader, 0, BAM_V1)) {
 		return readBamV1(name, data, reader);
 	}
 	if (__checkSig(reader, 0, BAM_V2)) {
-		return readBamV2(name, data, reader);
+		return readBamV2(name, data, reader, options);
 	}
 	throw new BinaryFormatError(
 		`Not a BAM file (signature ${JSON.stringify(__readText(reader, 8))})`,
@@ -180,7 +250,7 @@ function readBam(name, data) {
  * platform zlib codec installed with setZLibCodec, or `options.compression.inflateSync`.
  *
  * @param {{ name: string, bytes: Uint8Array }} resource
- * @param {{ compression?: { inflateSync?(bytes: Uint8Array): Uint8Array } }} [options]
+ * @param {BamOptions} [options]
  * @returns {Bam}
  */
 export function parseBamSync(resource, options = {}) {
@@ -205,7 +275,7 @@ export function parseBamSync(resource, options = {}) {
 			throw new UnsupportedFormatError("Compressed BAM (BAMCV1) needs a zlib codec");
 		}
 	}
-	return readBam(name, data);
+	return readBam(name, data, options);
 }
 
 /**
@@ -213,7 +283,7 @@ export function parseBamSync(resource, options = {}) {
  * hosts holding only an async CompressionService; prefers the synchronous path.
  *
  * @param {{ name: string, bytes: Uint8Array }} resource
- * @param {{ compression?: { inflate?(bytes: Uint8Array): Promise<Uint8Array>, inflateSync?(bytes: Uint8Array): Uint8Array } }} [options]
+ * @param {BamOptions} [options]
  * @returns {Promise<Bam>}
  */
 export async function parseBam(resource, options = {}) {
@@ -221,7 +291,7 @@ export async function parseBam(resource, options = {}) {
 	if (__checkSig(new MemoryStream(name, bytes), 0, BAM_C1) && !options.compression?.inflateSync) {
 		const { compression } = options;
 		if (!compression?.inflate) return parseBamSync(resource, options);
-		return readBam(name, await compression.inflate(bytes.subarray(8 + 4)));
+		return readBam(name, await compression.inflate(bytes.subarray(8 + 4)), options);
 	}
 	return parseBamSync(resource, options);
 }
@@ -253,22 +323,34 @@ function readBamV1(name, data, reader) {
 	return bam;
 }
 
-/** @param {BinaryReader} reader Positioned at offset 8 (after signature). */
-function readBamV2(name, data, reader) {
+/** BAMImporter.cpp:39–70 — read V2 header and validate its three table ranges. */
+function readBamV2(name, data, reader, options) {
+	const headerSize = 32;
+	if (data.length < headerSize)
+		throw new BinaryFormatError("Truncated BAM V2 header", { file: name });
 	reader.seek(8, GEM_STREAM_START);
 	const frameCount = reader.readDword();
 	const cycleCount = reader.readDword();
-	reader.readDword(); // dataBlockCount
+	const blockCount = reader.readDword();
 	const framesOffset = reader.readDword();
 	const cyclesOffset = reader.readDword();
-	reader.readDword(); // DataStart
+	const blockOffset = reader.readDword();
+	for (const [offset, count, size] of [
+		[framesOffset, frameCount, 12],
+		[cyclesOffset, cycleCount, 4],
+		[blockOffset, blockCount, PVRZ_BLOCK_SIZE],
+	]) {
+		if (count && (offset < headerSize || offset + count * size > data.length)) {
+			throw new BinaryFormatError("BAM V2 table exceeds file bounds", { file: name, offset });
+		}
+	}
 
 	const frames = readFrames(reader, frameCount, framesOffset, "V2");
 	reader.seek(cyclesOffset, GEM_STREAM_START);
 	const cycles = readCycles(reader, cycleCount);
-	// V2 carries no palette (EEs use the global palette) and its frame pixels
-	// live in PVRZ pages; metadata only for now.
-	return new Bam(name, "V2", data, frames, cycles, 0, null);
+	const bam = new Bam(name, "V2", data, frames, cycles, 0, null);
+	bam.v2 = { blockOffset, blockCount, blocks: new PvrzBlockReader(options) };
+	return bam;
 }
 
 function readFrames(reader, frameCount, framesOffset, version) {
@@ -277,8 +359,9 @@ function readFrames(reader, frameCount, framesOffset, version) {
 	for (let i = 0; i < frameCount; i++) {
 		const w = reader.readWord();
 		const h = reader.readWord();
-		const x = reader.readWord();
-		const y = reader.readWord();
+		// BAMImporter.cpp:78–79 reads an unsigned size and a signed point (DataStream.cpp:76–96).
+		const x = reader.readWordSigned();
+		const y = reader.readWordSigned();
 		if (version === "V1") {
 			const offset = reader.readDword();
 			frames.push({
@@ -293,7 +376,7 @@ function readFrames(reader, frameCount, framesOffset, version) {
 		} else {
 			const dataBlockIdx = reader.readWord();
 			const dataBlockCount = reader.readWord();
-			frames.push({ w, h, x, y, rle: true, dataOffset: 0, dataBlockIdx, dataBlockCount });
+			frames.push({ w, h, x, y, rle: false, dataOffset: 0, dataBlockIdx, dataBlockCount });
 		}
 	}
 	return frames;

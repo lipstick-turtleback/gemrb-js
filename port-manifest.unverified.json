@@ -260,7 +260,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/bam.js",
+			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.cpp": {

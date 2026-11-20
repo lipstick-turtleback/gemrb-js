@@ -145,7 +145,7 @@ test("MOS V2 reports truncated tables, missing pages, and rectangles outside the
 	const invalid = await parseMos(mosV2(4, 4, [[7, 0, 0, 4, 4, 1, 0]]), { scheduler });
 	assert.throws(
 		() => invalid.decode(),
-		/MOS V2 block exceeds bitmap bounds in mosaic at offset 0x20/,
+		/PVRZ block exceeds bitmap bounds in mosaic at offset 0x20/,
 	);
 });
 

@@ -54,6 +54,11 @@ out copies (`ReturnCopy`). A missing resref or unreadable `.pro` falls back to
 `CreateDefaultProjectile(idx)` (`:78–92`) — a blank `Projectile` whose only
 meaningful default is **`Speed = 20` px/tick** (`core/Projectile.h:232`).
 
+GemRB's BG2:EE `gemprjtl.ids` names `SPCONEFI` at index 25. The stock local
+BG2:EE install and the upstream engine resources provide no matching `.pro`.
+When the game requests that projectile, the loader reports the missing
+resource and uses the default projectile (`ProjectileServer.cpp:127–139`).
+
 Consequence: `projectl.ids` row `0x0001 ARROW` is spellable, and a spell whose
 header has `ProjectileAnimation = 0` (SPLImporter maps raw 0 and 1 both to
 index 0, `plugins/SPLImporter/SPLImporter.cpp:221–223`) flies the **default

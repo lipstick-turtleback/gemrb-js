@@ -650,3 +650,18 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
   checks the CHU background flag (`CHUImporter.cpp:404–420`). The export
   command uses the same MOS importer. Synthetic tests pin rectangle placement,
   alpha and page reuse. The opt-in EE suite reads two real MOS V2 resources.
+
+## 2026-11-21 — BAM sprite factories and Enhanced Edition texture pages
+
+- The BAM importer builds its animation factory from physical sprites and
+  retains the frame lookup table (`BAMImporter.cpp:250–274`).
+  BG2:EE's `NBEGHG1E` stores `0xffff` in ten lookup slots. JavaScript
+  preserves their timing and returns an empty sprite for each slot to avoid
+  the out-of-range access in `AnimationFactory.cpp:36,54`.
+- BAM V2 reads each frame's block range and shares the PVRZ block reader
+  with MOS. The reader retains the last page across frames
+  (`BAMImporter.cpp:59–70,87–89,177–231`). Frame origins use signed words
+  for both BAM versions (`BAMImporter.cpp:78–79`, `DataStream.cpp:76–81`).
+- The EE area suite permits only the exact missing `SPCONEFI` diagnostic when
+  that resource is absent. The game uses the upstream default projectile
+  path (`ProjectileServer.cpp:127–139`).
