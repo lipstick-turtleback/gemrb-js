@@ -563,10 +563,7 @@ export function createResourceCache(
 						continue;
 					}
 					try {
-						const sig = raw[0] | (raw[1] << 8) | (raw[2] << 16) | (raw[3] << 24);
-						// PVRZ = u32 uncompressed length + zlib stream, unless already a raw PVR
-						const data = sig !== 0x03525650 ? compression.inflateSync(raw.subarray(4)) : raw;
-						tis.pvrPages.set(page, parsePvrz(data));
+						tis.pvrPages.set(page, parsePvrz(raw, { compression }));
 					} catch (err) {
 						logger.once?.(
 							`pvrz-bad:${pageName}`,

@@ -212,7 +212,7 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
 		image = { width: f.w, height: f.h, rgba: f.rgba };
 		suffix = `_f${tile}`;
 	} else if (ext === "mos") {
-		const mos = await parseMos({ name, bytes }, { compression: nodeCompression });
+		const mos = await parseMos({ name, bytes }, { compression: nodeCompression, scheduler });
 		image = mos.decode();
 	} else if (ext === "tis") {
 		const tis = parseTis({ name, bytes });

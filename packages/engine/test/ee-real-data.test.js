@@ -63,6 +63,39 @@ test("EE ITM/SPL/STO corpora parse without error", { skip }, async () => {
 	}
 });
 
+test("EE MOS V2 resolves compressed pages through the game resource search path", {
+	skip,
+}, async () => {
+	const { createGameSources, extToType, parseMos } = await import("../src/index.js");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	for (const [name, width, height] of [
+		["START", 1024, 768],
+		["INVENTOR", 864, 710],
+	]) {
+		const bytes = scheduler.getBytesSync(name, extToType("mos"));
+		assert.ok(bytes, name);
+		const mos = await parseMos({ name, bytes }, { compression, scheduler });
+		assert.equal(mos.version, "V2");
+		const img = mos.decode();
+		assert.equal(img.width, width);
+		assert.equal(img.height, height);
+		assert.ok(
+			img.rgba.some((v, i) => i % 4 === 3 && v === 255),
+			name,
+		);
+		assert.ok(
+			img.rgba.some((v, i) => i % 4 !== 3 && v !== img.rgba[i % 4]),
+			name,
+		);
+	}
+});
+
 test("EE AR0604 loads (PVRZ tileset, EE script tables) with zero warnings/errors", {
 	skip,
 }, async () => {

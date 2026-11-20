@@ -40,7 +40,7 @@ export const PVRZFormat = Object.freeze({ DXT1: 0x7, DXT5: 0xb, UNSUPPORTED: 0xf
 /**
  * Parse a PVRZ header (PVRZImporter.cpp:6–79).
  * @param {Uint8Array|ArrayBuffer} data
- * @param {{inflate?: (bytes: Uint8Array) => Uint8Array}} [opts] zlib decompress
+ * @param {{compression?: Partial<Pick<import("../../core/Resources/contracts.js").CompressionService, "inflateSync">>, inflate?: (bytes: Uint8Array) => Uint8Array}} [opts]
  * @returns {{format:number, width:number, height:number, data:Uint8Array}}
  */
 export function parsePvrz(data, opts = {}) {
@@ -53,8 +53,11 @@ export function parsePvrz(data, opts = {}) {
 		if (signature === 0x50565203) {
 			bigEndian = true;
 		} else if (signature !== 0x03525650) {
-			if (!decompressed && opts.inflate) {
-				bytes = opts.inflate(bytes);
+			if (!decompressed && (opts.compression?.inflateSync || opts.inflate)) {
+				// PVRZImporter.cpp:18–25 consumes the length word before inflating a game resource.
+				bytes = opts.compression?.inflateSync
+					? opts.compression.inflateSync(bytes.subarray(4))
+					: opts.inflate(bytes);
 				r = new MemoryStream("pvrz", bytes);
 				decompressed = true;
 				continue;
@@ -220,6 +223,20 @@ export function decodePvrz(pvrz, region) {
 		}
 	}
 	return { width: reg.w, height: reg.h, pixels: out };
+}
+
+/** Decode the same PVRZ region in the engine's RGBA byte layout. */
+export function decodePvrzRgba(pvrz, region) {
+	const { pixels } = decodePvrz(pvrz, region);
+	const rgba = new Uint8Array(pixels.length * 4);
+	for (let i = 0; i < pixels.length; i++) {
+		const argb = pixels[i];
+		rgba[i * 4] = (argb >>> 16) & 0xff;
+		rgba[i * 4 + 1] = (argb >>> 8) & 0xff;
+		rgba[i * 4 + 2] = argb & 0xff;
+		rgba[i * 4 + 3] = argb >>> 24;
+	}
+	return rgba;
 }
 
 /** DXT5 alpha block (PVRZImporter.cpp:296–313). */

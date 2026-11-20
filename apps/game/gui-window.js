@@ -61,15 +61,18 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 	canvas.height = w.height;
 	const ctx = canvas.getContext("2d");
 
-	if (w.backgroundMos) {
+	// CHUImporter.cpp:404–420 loads the MOS only when the background flag is set.
+	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		const mb = await eng.scheduler.getBytes(w.backgroundMos, extToType("mos")).catch(() => null);
 		if (mb) {
 			try {
-				const mos = await parseMos({ name: w.backgroundMos, bytes: mb }, { compression });
+				const mos = await parseMos(
+					{ name: w.backgroundMos, bytes: mb },
+					{ compression, scheduler: eng.scheduler },
+				);
 				const d = mos.decode();
 				ctx.drawImage(await bitmapFromRgba(d.rgba, d.width, d.height), 0, 0);
 			} catch (err) {
-				// V2/PVRZ backgrounds not decoded yet
 				warnArt("Window", `background MOS ${w.backgroundMos} not decodable`, err);
 			}
 		} else warnArt("Window", `background MOS ${w.backgroundMos} missing`);

@@ -428,7 +428,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/mos.js",
+			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
+			"notes": "MOS versions and block records represented by Mos and its V2 stream reader.",
 			"portPercent": 100
 		},
 		"plugins/PLTImporter/PLTImporter.h": {

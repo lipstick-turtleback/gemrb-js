@@ -139,11 +139,7 @@ export async function composeAreaView({
 				continue;
 			}
 			try {
-				const sig = raw[0] | (raw[1] << 8) | (raw[2] << 16) | (raw[3] << 24);
-				let bytes = raw;
-				// PVRZ = u32 uncompressed length + zlib stream unless already a raw PVR
-				if (sig !== 0x03525650 && compression) bytes = await compression.inflate(raw.subarray(4));
-				tis.pvrPages.set(page, parsePvrz(bytes));
+				tis.pvrPages.set(page, parsePvrz(raw, { compression }));
 			} catch (err) {
 				logger.warning(
 					"ARE",

@@ -3570,8 +3570,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
-			"tests": ["packages/core/test/mos.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): MOS decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"tests": ["packages/engine/test/mos.test.js", "packages/engine/test/ee-real-data.test.js"],
+			"notes": "MOS V1/MOSCV1 palette blocks and pure-green key, and MOS V2 on-demand PVRZ rectangles with last-page reuse and ordered RGBA copies. Used by the CHU preview and CLI export. Synthetic tests pin bounds, alpha and resource lookup, and the opt-in BG2:EE suite verifies shipped resources.",
+			"round": 955,
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
@@ -3776,8 +3777,13 @@
 			"status": "verified",
 			"round": 483,
 			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js",
-			"tests": ["packages/core/test/pvrz.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from @grb/core formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"tests": [
+				"packages/engine/test/pvrz.test.js",
+				"packages/engine/test/mos.test.js",
+				"packages/engine/test/tis.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from @grb/core formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. r955: MOS and TIS share game-resource decompression and ARGB-to-RGBA conversion.",
 			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {

@@ -636,3 +636,17 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
 - The browser status still shows the startup error, and its `Boot` log event
   now includes the exception stack. Reopening a saved folder handle reports
   startup exceptions through the same path.
+
+## 2026-11-21 — MOS bitmap decoding for original and Enhanced Edition data
+
+- MOS V2 now opens `mos%04d.pvrz` through the resource search path when the
+  first block needs it, then reuses the last page and copies each rectangle
+  in block-table order (`MOSImporter.cpp:38–41,47–75,86–110`). A missing
+  page or an out-of-bounds rectangle raises an import error in JavaScript.
+- MOS V1 now applies GemRB's pure-green color key
+  (`MOSImporter.cpp:164–171`). MOS and TIS share the PVRZ wrapper and RGBA
+  conversion (`PVRZImporter.cpp:17–33,105–123`).
+- The existing browser window renderer passes the game resource source and
+  checks the CHU background flag (`CHUImporter.cpp:404–420`). The export
+  command uses the same MOS importer. Synthetic tests pin rectangle placement,
+  alpha and page reuse. The opt-in EE suite reads two real MOS V2 resources.
