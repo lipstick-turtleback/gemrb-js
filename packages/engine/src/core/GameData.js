@@ -821,6 +821,23 @@ export class GameData {
 	}
 
 	/**
+	 * PolymorphStats::Get (FXOpcodes.cpp:4356–4378) — the polystat.2da column-0 stat list,
+	 * translated once and kept for the session.
+	 */
+	getPolymorphStats() {
+		if (!this.polymorphStats) {
+			const tab = this.loadTable("polystat", true);
+			this.polymorphStats = [];
+			if (tab) {
+				for (let i = 0; i < tab.getRowCount(); i++) {
+					this.polymorphStats.push(translateStat(tab.queryField(i, 0)));
+				}
+			}
+		}
+		return this.polymorphStats;
+	}
+
+	/**
 	 * GetVBData (GameData.cpp:1040–1046) — vcdetail.2da VALUE. Upstream loads it silently
 	 * (it ships in unhardcoded/) and asserts it exists; the port degrades to 0 like GetMiscRule.
 	 */

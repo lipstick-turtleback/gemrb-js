@@ -1030,7 +1030,7 @@ export class Scriptable {
 				// eg. .:Casts Word of Recall:.
 				const castmsg = getHCString(HCStrings.Casts);
 				const spellname = getString(spl.SpellName);
-				this.overHead.SetText(`.:${castmsg} ${spellname}:.`);
+				this.overHead.setText(`.:${castmsg} ${spellname}:.`);
 				displaymsg.displayRollStringName(
 					ieStrRef.ROLL15,
 					GUIColors.LIGHTGREY,
@@ -1337,7 +1337,7 @@ export class Scriptable {
 		}
 		// a candidate for favourite spell? Not if we're forced cast (fx_cast_spell)
 		if (caster?.PCStats && !keepStance) {
-			caster.PCStats.RegisterFavourite(this.SpellResRef, Favourite.Spell);
+			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
 			// yep, the original didn't use the casting channel for this!
@@ -1381,7 +1381,7 @@ export class Scriptable {
 			return;
 		}
 		if (caster?.PCStats && !keepStance) {
-			caster.PCStats.RegisterFavourite(this.SpellResRef, Favourite.Spell);
+			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
 			this.services.playSound?.(spl.CompletionSound, this.Pos);

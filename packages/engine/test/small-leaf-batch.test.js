@@ -37,8 +37,8 @@ test("SetColorMod: packed location remaps 00xx0yyy -> 000xxyyy (Actor.cpp:8141â€
 
 test("IncrementDeathVariable: {} format substitution (Actor.cpp:5924â€“5934)", () => {
 	const calls = [];
-	const a = new Actor({ incrementOrCreateVariable: (vars, name, val) => calls.push([name, val]) });
-	const vars = {};
+	const a = new Actor({});
+	const vars = { incrementOrCreate: (name, val) => calls.push([name, val]) }; // ieVarsMap
 	a.incrementDeathVariable(vars, "{}_DEAD", "Imoen");
 	assert.deepEqual(calls, [["Imoen_DEAD", 1]]);
 	a.incrementDeathVariable(vars, "KILL_{}", "");

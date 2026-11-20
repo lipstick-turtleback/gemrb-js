@@ -691,7 +691,8 @@ export function parseCre({ name, bytes }) {
 			// GemRB reads a section only when its count is non-zero, so the offset of an empty one is
 			// never dereferenced (a few EE CREs, e.g. OHHGHST1, carry garbage there). Keep the raw
 			// value so serializeCre stays byte-identical.
-			(cre.emptyOffsets ??= {})[s.kind] = s.offset;
+			cre.emptyOffsets ??= {};
+			cre.emptyOffsets[s.kind] = s.offset;
 			continue;
 		}
 		if (s.offset !== cursor) {

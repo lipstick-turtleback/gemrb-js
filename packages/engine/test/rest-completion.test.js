@@ -18,7 +18,8 @@ import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 function party(game, needs) {
 	return needs.map((needed, index) => {
-		const actor = new Actor({ InParty: index + 1, getAnyActiveCasterLevel: () => 9 });
+		const actor = new Actor({ InParty: index + 1 });
+		actor.getAnyActiveCasterLevel = () => 9;
 		actor.setBase(IE.IE_MAXHITPOINTS, 50);
 		actor.setBase(IE.IE_HITPOINTS, 50 - needed);
 		game.pcs.push(actor);

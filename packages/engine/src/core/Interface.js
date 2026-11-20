@@ -7,6 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import {
 	CachedDirectoryImporter,
@@ -15,11 +16,13 @@ import {
 	StaticDirectoryImporter,
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
+import { FX_DURATION } from "./Effect.js";
 import { strtounsigned } from "./globals.js";
 import { Inventory, SLOT, SLOT_EFFECT } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE } from "./ie_types.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { CachePath } from "./Streams/FileCache.js";
 import { dirExists, pathJoin } from "./System/VFS.js";
 
@@ -440,4 +443,135 @@ export function loadGemRBFeatures(ini) {
 		if (ini.getKeyAsBool("resources", game_flags[flag], false)) features.add(flag);
 	}
 	return features;
+}
+
+// Summoned-creature allegiance modes (Interface.h:197–202).
+export const EAM = Object.freeze({
+	SOURCEALLY: 0,
+	SOURCEENEMY: 1,
+	ENEMY: 2,
+	ALLY: 3,
+	NEUTRAL: 4,
+	DEFAULT: 5,
+});
+
+/**
+ * Interface::SummonCreature (Interface.cpp:1691–1828). Creates up to 10 copies of
+ * `resource` while `level` (the summoned XP budget) lasts, sets their EA from `eamod`,
+ * places them at `position`, plays `animRes` once with an AvatarRemovalModifier lasting
+ * 9/10 of it, and applies a copy of `fx` (the unsummon timer) to each. Returns the last one.
+ * `svc` = { game, gameData, applyEffect(fx, target, caster), createEffect(ref, p1, p2,
+ * timing), displayConstantString(idx), defaultTicksPerSec }.
+ */
+export function summonCreature(
+	svc,
+	resource,
+	animRes,
+	Owner,
+	target,
+	position,
+	eamod,
+	level,
+	fx,
+	sexmod = true,
+) {
+	const { game, gameData } = svc;
+	// maximum number of monsters summoned
+	let cnt = 10;
+	let ab = null;
+	let budget = level;
+	const map = target
+		? target.getCurrentArea()
+		: Owner
+			? Owner.getCurrentArea()
+			: game?.getCurrentArea();
+	if (!map) return null;
+	const summoner = Owner?.Type === 0 /* ST_ACTOR */ ? Owner : null;
+	while (cnt--) {
+		const tmp = gameData.getCreature(resource);
+		if (!tmp) {
+			ab = null;
+			break;
+		}
+		// if the summoner is an actor, filter out opponent summons by clearing the filter;
+		// non actors and neutrals can summon as much as they want
+		let flag = GA.NO_DEAD | GA.NO_ALLY | GA.NO_ENEMY;
+		if (summoner) {
+			tmp.objects.LastSummoner = Owner.getGlobalID();
+			const ea = summoner.getStat(IE.IE_EA);
+			if (ea <= IE.EA_GOODCUTOFF) flag &= ~GA.NO_ALLY;
+			else if (ea >= IE.EA_EVILCUTOFF) flag &= ~GA.NO_ENEMY;
+		}
+		// mark the summon, but only if they don't have a special sex already
+		if (
+			sexmod &&
+			tmp.BaseStats[IE.IE_SEX] < IE.SEX_EXTRA &&
+			tmp.BaseStats[IE.IE_SEX] !== IE.SEX_ILLUSION
+		) {
+			tmp.setBase(IE.IE_SEX, IE.SEX_SUMMON);
+		}
+		// only allow up to the summoning limit of new summoned creatures, and only limit
+		// the party, so spore colonies can reproduce more
+		const sex = tmp.getStat(IE.IE_SEX);
+		const limit = gameData.getSummoningLimit(sex);
+		if (limit && sexmod && map.countSummons(flag, sex) >= limit && summoner?.InParty) {
+			svc.displayConstantString?.(HCStrings.SummoningLimit);
+			break;
+		}
+		ab = tmp;
+		let enemyally = true;
+		if (summoner && (eamod === EAM.SOURCEALLY || eamod === EAM.SOURCEENEMY)) {
+			enemyally = summoner.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF;
+		} else if (target) {
+			enemyally = target.getBase(IE.IE_EA) > IE.EA_GOODCUTOFF;
+		}
+		switch (eamod) {
+			case EAM.SOURCEALLY:
+			case EAM.ALLY:
+				ab.setBase(IE.IE_EA, enemyally ? IE.EA_ENEMY : IE.EA_CONTROLLED);
+				break;
+			case EAM.SOURCEENEMY:
+			case EAM.ENEMY:
+				ab.setBase(IE.IE_EA, enemyally ? IE.EA_CONTROLLED : IE.EA_ENEMY);
+				break;
+			case EAM.NEUTRAL:
+				ab.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+				break;
+			default:
+				break;
+		}
+		map.addActor(ab, true);
+		ab.setPosition(position, true, undefined, ab.circleSize);
+		ab.refreshEffects();
+		// guessing, since this trigger was unused in the originals
+		Owner?.addTrigger(new TriggerEntry(TRIGGER.summoned, ab.getGlobalID()));
+		const vvc = animRes ? gameData.getScriptedAnimation(animRes, false) : null;
+		if (vvc) {
+			// the final position of the summoned creature, not the original target point
+			vvc.setPos(ab.Pos);
+			vvc.playOnce(); // force the vvc to play only once
+			const newDuration =
+				Math.trunc((vvc.getSequenceDuration(svc.defaultTicksPerSec) * 9) / 10) +
+				(game?.gameTime ?? 0);
+			map.addVVCell(vvc);
+			// set up the summon disable effect
+			const newfx = svc.createEffect?.(
+				{ name: "AvatarRemovalModifier", opcode: -1 },
+				0,
+				1,
+				FX_DURATION.ABSOLUTE,
+			);
+			if (newfx) {
+				newfx.Duration = newDuration;
+				svc.applyEffect(newfx, ab, ab);
+			}
+		}
+		// remove the xp value of friendly summons
+		if (ab.BaseStats[IE.IE_EA] < IE.EA_GOODCUTOFF) ab.setBase(IE.IE_XPVALUE, 0);
+		if (fx) svc.applyEffect(fx.clone(), ab, Owner);
+		// this check should happen after the fact
+		budget -= ab.getBase(IE.IE_XP);
+		if (budget < 0 || ab.getBase(IE.IE_XP) === 0) break;
+	}
+	return ab;
 }

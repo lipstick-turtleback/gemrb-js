@@ -1556,7 +1556,7 @@ function fx_restoration(_owner, target, _fx, ctx) {
  * translated. */
 function fx_barbarian_rage(_owner, target, fx, ctx) {
 	// tireless rage (no fatigue)
-	if ((target.services.getBarbarianLevel?.(target) ?? 0) >= 20) return FX_RESULT.NOT_APPLIED;
+	if ((target.getBarbarianLevel?.() ?? 0) >= 20) return FX_RESULT.NOT_APPLIED;
 	// apply a spell with the maluses just as we're about to expire
 	// (currently -2 str, -2 dex, fatigue icon)
 	if (ctx.getGameTime() + 1 === fx.Duration) {

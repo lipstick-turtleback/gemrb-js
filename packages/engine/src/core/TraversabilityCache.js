@@ -89,14 +89,24 @@ export class TraversabilityCache {
 		this.hasBeenUpdatedThisFrame = true;
 		this.validateTraversabilityCacheSize();
 		const size = this.map.tileProps.getSize();
-		const snapshot = buildTraversabilitySnapshot(this.map.actors, size, this.game);
+		const snapshot = buildTraversabilitySnapshot(this.map.actors, size, this.game ?? this.map.game);
 		this.traversabilityData.set(snapshot);
 		return true;
 	}
 
-	/** Reset the per-frame latch (host calls at frame start). */
-	resetFrame() {
+	/** HasUpdatedTraversabilityThisFrame (TraversabilityCache.h:95–98). */
+	hasUpdatedTraversabilityThisFrame() {
+		return this.hasBeenUpdatedThisFrame;
+	}
+
+	/** MarkNewFrame (TraversabilityCache.h:100–103) — Map::UpdateScripts calls it each tick. */
+	markNewFrame() {
 		this.hasBeenUpdatedThisFrame = false;
+	}
+
+	/** GetData (TraversabilityCache.h:90–93). */
+	getData() {
+		return this.traversabilityData;
 	}
 
 	/** Read a cell token; out-of-range reads hit the dumpster cell (0). */

@@ -95,7 +95,7 @@ export class InfoPoint extends Highlightable {
 		info.TrapLaunch = toPoint(record.infoLaunchPoint);
 		info.Cursor = record.cursor === Cursor.Door ? Cursor.Pass : record.cursor;
 		info.StrRef = record.overheadText;
-		info.overHead.SetText(services.getString?.(info.StrRef) ?? "", false);
+		info.overHead.setText(services.getString?.(info.StrRef) ?? "", false);
 		info.Flags = record.flags;
 		info.UsePoint = toPoint(record.usePoint);
 		info.AltPoint = toPoint(record.altPoint);

@@ -710,8 +710,9 @@ export class Inventory {
 			if (
 				i >= SLOT_MELEE &&
 				i <= LAST_MELEE &&
-				this.Owner?.GetQuickSlot &&
-				this.Owner.GetQuickSlot(i - SLOT_MELEE) === 0xffff
+				// the slot has been disabled for this actor (Inventory.cpp:643–646)
+				this.Owner?.getQuickSlot &&
+				this.Owner.getQuickSlot(i - SLOT_MELEE) === 0xffff
 			)
 				continue;
 			const part = this.addSlotItem(item, i);
@@ -924,12 +925,14 @@ export class Inventory {
 		}
 	}
 
-	/** CopyFrom (Inventory.cpp:99–128) — duplicate, mark undroppable. */
+	/** CopyFrom(const Actor*) (Inventory.cpp:99–128) — duplicate the source actor's items,
+	 * marked undroppable. */
 	copyFrom(source) {
 		if (!source) return;
-		this.setSlotCount(source.getSlotCount());
-		for (let i = 0; i < source.Slots.length; i++) {
-			const item = source.Slots[i];
+		const inv = source.inventory;
+		this.setSlotCount(inv.getSlotCount());
+		for (let i = 0; i < inv.Slots.length; i++) {
+			const item = inv.Slots[i];
 			if (item) {
 				const tmp = new CREItem();
 				tmp.ItemResRef = item.ItemResRef;
@@ -944,8 +947,8 @@ export class Inventory {
 				}
 			}
 		}
-		this.Equipped = source.getEquipped();
-		this.EquippedHeader = source.getEquippedHeader();
+		this.Equipped = inv.getEquipped(); // preserve the equipped status
+		this.EquippedHeader = inv.getEquippedHeader();
 		this.calculateWeight();
 	}
 
@@ -1226,7 +1229,7 @@ export class Inventory {
 		let headerIdx = 0;
 		if (item.getExtHeaderCount() > 1) {
 			if (this.Owner.PCStats) {
-				headerIdx = this.Owner.PCStats.getHeaderForSlot?.(wi.slot) ?? -1;
+				headerIdx = this.Owner.PCStats.getHeaderForSlot(wi.slot) ?? -1;
 				if (headerIdx === -1) headerIdx = 0; // not a quickslot (offhand/shield)
 			} else {
 				headerIdx = this.EquippedHeader;
@@ -1482,7 +1485,7 @@ export class Inventory {
 				weaponslot = Inventory.getWeaponQuickSlot(s);
 				newHeader = 0;
 				if (this.Owner.PCStats) {
-					const eheader = this.Owner.PCStats.getHeaderForSlot?.(s) ?? -1;
+					const eheader = this.Owner.PCStats.getHeaderForSlot(s) ?? -1;
 					if (eheader >= 0) newHeader = eheader;
 				}
 				const header = itm.getExtHeader(newHeader);

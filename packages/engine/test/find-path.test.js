@@ -149,6 +149,10 @@ test("area requests retry through bumpable NPCs, keep moving NPCs solid and rest
 	assert.deepEqual(map.findPath(pc, pixel(8, 0), 0, flags, true).at(-1).point, pixel(8, 0));
 	assert.equal(map.getBlocked(pc.Pos), F.PC);
 	npc.setStanceDirect(IE_ANI.WALK);
+	// the traversability snapshot is per tick (TraversabilityCache::Update after MarkNewFrame,
+	// Map.cpp:426): the stance change shows on the next tick, not within this one
+	assert.deepEqual(map.findPath(pc, pixel(8, 0), 0, flags, true).at(-1).point, pixel(8, 0));
+	map.traversabilityCache.markNewFrame();
 	assert.deepEqual(map.findPath(pc, pixel(8, 0), 0, flags, true), []);
 	assert.equal(map.getBlocked(npc.Pos), F.NPC);
 });

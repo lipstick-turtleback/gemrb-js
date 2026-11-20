@@ -59,7 +59,7 @@ export class OverHeadText {
 	constructor(owner, services = {}) {
 		this.owner = owner;
 		this.services = services;
-		this.isDisplaying = false;
+		this.displaying = false;
 		// the first message is reserved for regular overhead text; the rest are
 		// PST-only (actors: full queue at one position; areas: disparate positions).
 		this.messages = [new OverHeadMsg()];
@@ -80,27 +80,27 @@ export class OverHeadText {
 	}
 
 	/** GetText (OverHeadText.cpp:18–21). */
-	GetText(idx = 0) {
+	getText(idx = 0) {
 		return this.messages[idx].text;
 	}
 
 	/** Empty (OverHeadText.h:36). */
-	Empty(idx = 0) {
+	empty(idx = 0) {
 		return this.messages[idx].text === "";
 	}
 
 	/** IsDisplaying (OverHeadText.h:37). */
-	IsDisplaying() {
-		return this.isDisplaying;
+	isDisplaying() {
+		return this.displaying; // GemRB member isDisplaying
 	}
 
 	/** SetText (OverHeadText.cpp:25–72). */
-	SetText(newText, display = true, append = true, newColor = ColorBlack) {
+	setText(newText, display = true, append = true, newColor = ColorBlack) {
 		const s = this.svc();
 		let idx = 0;
 		if (newText === "") {
 			this.messages[idx].pos.invalidate();
-			this.Display(false, idx);
+			this.display(false, idx);
 			return;
 		}
 
@@ -122,7 +122,7 @@ export class OverHeadText {
 		this.messages[idx].pos.invalidate();
 		this.messages[idx].text = newText;
 		this.messages[idx].color = newColor;
-		this.Display(display, idx);
+		this.display(display, idx);
 
 		// ensure a minimum time gap to avoid overlap
 		if (spaceOut && this.messages.length > 2) {
@@ -142,22 +142,22 @@ export class OverHeadText {
 	}
 
 	/** Display (OverHeadText.cpp:74–98). */
-	Display(show, idx = 0) {
+	display(show, idx = 0) {
 		const s = this.svc();
 		if (show) {
-			this.isDisplaying = true;
+			this.displaying = true;
 			this.messages[idx].timeStartDisplaying = s.time.ticks2Ms(s.game.gameTime);
 			return true;
-		} else if (this.isDisplaying) {
+		} else if (this.displaying) {
 			// is this the last displaying message?
 			if (this.messages.length === 1) {
-				this.isDisplaying = false;
+				this.displaying = false;
 				this.messages[idx].timeStartDisplaying = 0;
 			} else {
 				this.messages.splice(idx, 1);
 				let showing = false;
 				for (const msg of this.messages) showing = showing || msg.timeStartDisplaying !== 0;
-				if (!showing) this.isDisplaying = false;
+				if (!showing) this.displaying = false;
 			}
 			return true;
 		}
@@ -165,12 +165,12 @@ export class OverHeadText {
 	}
 
 	/** FixPos (OverHeadText.cpp:101–104) — follow the owner's position. */
-	FixPos(pos, idx = 0) {
+	fixPos(pos, idx = 0) {
 		this.messages[idx].pos = pos;
 	}
 
 	/** GetHeightOffset (OverHeadText.cpp:106–114). */
-	GetHeightOffset() {
+	getHeightOffset() {
 		if (this.owner.Type === ST_ACTOR) return (this.owner.circleSize ?? 0) * 50;
 		return 100;
 	}
@@ -180,10 +180,10 @@ export class OverHeadText {
 	 * (keeping the reserved slot 0), and hand each live message to the host render
 	 * seam. Returns nothing; the host reads the rendered state.
 	 */
-	Draw() {
-		if (!this.isDisplaying) return;
+	draw() {
+		if (!this.displaying) return;
 		const s = this.svc();
-		const height = this.GetHeightOffset();
+		const height = this.getHeightOffset();
 		const timeMs = s.time.ticks2Ms(s.game.gameTime);
 		let show = false;
 		for (let i = 0; i < this.messages.length; i++) {
@@ -198,6 +198,6 @@ export class OverHeadText {
 				i--;
 			}
 		}
-		if (!show) this.isDisplaying = false;
+		if (!show) this.displaying = false;
 	}
 }

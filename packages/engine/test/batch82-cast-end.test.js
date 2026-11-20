@@ -107,7 +107,7 @@ test("CastSpellPointEnd: keepStance skips stance/sound/favourite (Scriptable.cpp
 	const s = scene({
 		services: {},
 	});
-	s.actor.PCStats = { RegisterFavourite: (ref, what) => favourites.push({ ref, what }) };
+	s.actor.PCStats = { registerFavourite: (ref, what) => favourites.push({ ref, what }) };
 	s.actor.StanceID = IE_ANI.READY;
 	s.actor.castSpellPointEnd(4, true);
 	assert.equal(s.actor.StanceID, IE_ANI.READY, "stance kept");
@@ -116,7 +116,7 @@ test("CastSpellPointEnd: keepStance skips stance/sound/favourite (Scriptable.cpp
 	assert.equal(s.actor.area.projectiles.length, 1, "still casts");
 	// !keepStance registers the favourite
 	const s2 = scene();
-	s2.actor.PCStats = { RegisterFavourite: (ref, what) => favourites.push({ ref, what }) };
+	s2.actor.PCStats = { registerFavourite: (ref, what) => favourites.push({ ref, what }) };
 	s2.actor.castSpellPointEnd(4, false);
 	assert.deepEqual(favourites, [{ ref: "SPWI112", what: 0 }]);
 });

@@ -201,7 +201,7 @@ export function getReaction(target, sender, gameData, game, hasFeature = () => f
 	}
 	// add -4 penalty when dealing with racial enemies (3ed rangers only)
 	const scr = asActor(sender);
-	if (scr && hasFeature(GFFlags.RULES_3ED) && (target.services.getRangerLevel?.(target) ?? 0)) {
+	if (scr && hasFeature(GFFlags.RULES_3ED) && (target.getRangerLevel?.() ?? 0)) {
 		reaction -= target.getRacialEnemyBonus(scr);
 	}
 	return reaction;

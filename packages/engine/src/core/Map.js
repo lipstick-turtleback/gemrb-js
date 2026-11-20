@@ -82,7 +82,7 @@ import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { TileProps } from "./TileProps.js";
-import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
+import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { WMPDirection } from "./WorldMap.js";
 
@@ -165,6 +165,7 @@ export class AreaMap extends Scriptable {
 		this.tileMap = tileMap;
 		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
 		this.actors = [];
+		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles
 		this.mapnotes = []; // Map.h — map notes
 		this.runQueue = [];
@@ -514,7 +515,7 @@ export class AreaMap extends Scriptable {
 
 	/** UpdateScripts (Map.cpp:424–646). Movement, spawn and region primitives are injected. */
 	updateScripts(game) {
-		this.services.traversabilityCache?.markNewFrame();
+		this.traversabilityCache.markNewFrame(); // Map.cpp:426
 		const hasPCs = this.actors.some((actor) => actor.InParty);
 		this.generateQueues(game);
 		this.sortQueues();
@@ -945,7 +946,10 @@ export class AreaMap extends Scriptable {
 	/** Immediate search against live tile flags (PathFinderScheduler.cpp:766–786). */
 	calculateImmediatePath(request) {
 		if (!this.tileProps) return [];
-		const traversability = buildTraversabilitySnapshot(this.actors, this.tileProps.size, this.game);
+		// PathFinderScheduler.cpp:93: one snapshot per tick (TraversabilityCache::Update rebuilds
+		// only on the first call after MarkNewFrame), not one per request
+		this.updateTraversabilityCache();
+		const traversability = this.getTraversabilityCacheData();
 		const actor = request.instigatorIdentity;
 		if (request.blocksSearchMaps) this.clearSearchMapFor(actor);
 		try {
@@ -2217,7 +2221,7 @@ export class AreaMap extends Scriptable {
 
 	/** GetTraversabilityCacheData (Map.cpp:696–699) — mechanical port, unverified. */
 	getTraversabilityCacheData() {
-		return this.traversabilityCache?.getData?.() ?? null;
+		return this.traversabilityCache.getData();
 	}
 
 	/** GetWeather (Map.cpp:3300–3313) — mechanical port, unverified. */
@@ -2679,7 +2683,7 @@ export class AreaMap extends Scriptable {
 	// cache (TraversabilityCache.update, pinned by batch68-traversability.test.js; the
 	// full-rebuild vs upstream incremental diff is a documented performance deviation).
 	updateTraversabilityCache() {
-		return this.traversabilityCache?.update?.() ?? false;
+		return this.traversabilityCache.update();
 	}
 
 	/** WallsIntersectingRegion (Map.cpp:1238–1288) — mechanical port, unverified (wall groups). */

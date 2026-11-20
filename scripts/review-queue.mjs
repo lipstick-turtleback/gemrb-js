@@ -18,7 +18,10 @@ const archives = new Map();
 const entry = async (e) => {
 	const bi = (e.locator & 0xfff00000) >>> 20;
 	let ar = archives.get(bi);
-	if (!ar) archives.set(bi, (ar = await openBifArchive(await fs.open(key.bifs[bi].name))));
+	if (!ar) {
+		ar = await openBifArchive(await fs.open(key.bifs[bi].name));
+		archives.set(bi, ar);
+	}
 	return ar.getEntry(e.locator, e.type);
 };
 const names = new Map();

@@ -2179,7 +2179,7 @@
 				"packages/engine/test/overhead-text.test.js"
 			],
 			"round": 353,
-			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292).",
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292). · r927 (truthfulness sweep 1): methods camelCase; callers that crashed or no-oped now work.",
 			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.h": {
@@ -2207,7 +2207,7 @@
 				"packages/engine/test/pc-stat-struct.test.js"
 			],
 			"round": 354,
-			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it).",
+			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it). · r929 (truthfulness sweep 3): methods camelCase; callers read {slot, headerindex} (quick items, favourites, kill records live).",
 			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.h": {
@@ -3575,7 +3575,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/AREImporter/AREImporter.js + AREFormat.js",
 			"round": 910,
-			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls.",
+			"notes": "Phase 2 (core-mirror-gemrb): ARE byte decode/writer (parseAre/parseAreEntities/Are/AREA_TYPE/serializeAre/actorCreBytes) moved from @grb/core formats/are.js + are-writer.js (deleted) into engine/plugins/AREImporter/AREFormat.js (pure data, Map-free to avoid the Scriptable->AREA_TYPE->Map cycle); importArea (mount) stays in AREImporter.js. boot.js + 6 engine AREA_TYPE consumers + core world + tests re-pointed. ARE round-trip + real-disc area pins green. boot.js now has ZERO @grb/core imports. 2026-11-17 level audit: embedded CREs use the shared importer and prefetched dependencies; area destination/home, schedule, walk radius, spawned state, name override, facing, talk count, removal time, explicit NONE script clearing and RefreshEffects are applied. Synthetic embedded-ARE and real AR0603 source/backlink tests pin the behavior. · r922 (draw-move milestone 2): GetContainer builds the outline polygon (:703–800). · r924 (draw-move milestone 4): GetMap/ChangeMap terrain: the engine area load builds the TileMap, door tiles and walls. · r932: ChangeMap's WED/TIS half (changeMapTerrain) backs Map::ChangeMap's tileset swap; door open state kept.",
 			"tests": [
 				"packages/core/test/area.test.js",
 				"packages/core/test/are-writer.test.js",

@@ -4400,7 +4400,12 @@ test("Reveal:Magic/DetectAlignment (FXOpcodes.cpp:6364,3789)", () => {
 	D("Reveal:Magic").fn(b, b, fx({}));
 	// DetectAlignment: evil alignment (3) detected by Parameter2=0 (AL_EVIL=3)
 	const evil = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: IE.AL_EVIL });
-	assert.equal(D("DetectAlignment").fn(evil, evil, fx({ Parameter2: 0 })), FX_RESULT.APPLIED);
+	const glows = [];
+	evil.setColorMod = (...args) => glows.push(args);
+	// detected: the Evil message and a red glow, then gone (FXOpcodes.cpp:3815–3845)
+	assert.equal(D("DetectAlignment").fn(evil, evil, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED);
+	assert.equal(glows.length, 1);
+	assert.deepEqual([glows[0][0], glows[0][2], glows[0][3].r], [0xff, 30, 0xff]);
 	// good alignment (1) not detected by evil detect
 	const good = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: IE.AL_GOOD });
 	assert.equal(D("DetectAlignment").fn(good, good, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED);
@@ -4589,10 +4594,23 @@ test("PlayMovie/SetMapNote/RemoveMapNote/MirrorImage/FloatText (FXOpcodes.cpp)",
 	const strings = [];
 	const fctx = { ...ctx, displayStringCore: (t, s) => strings.push(s) };
 	const f = wiredActor(reg);
-	buildFxOpcodes(fctx)
-		.find((x) => x.name === "FloatText")
-		.fn(f, f, fx({ Parameter1: 200, Parameter2: 0 }));
+	const float = buildFxOpcodes(fctx).find((x) => x.name === "FloatText");
+	assert.equal(
+		float.fn(f, f, fx({ Parameter1: 200, Parameter2: 0 })),
+		FX_RESULT.NOT_APPLIED,
+		"FXOpcodes.cpp:8426",
+	);
 	assert.deepEqual(strings, [200]);
+	// mode 1 falls through to mode 2: a random line of the CYNICISM list (FXOpcodes.cpp:8394–8417)
+	const lists = [];
+	const g = wiredActor(reg);
+	const cyn = buildFxOpcodes({
+		...fctx,
+		gameData: { getListFrom2DA: (r) => (lists.push(r), [77]) },
+	}).find((x) => x.name === "FloatText");
+	assert.equal(cyn.fn(g, g, fx({ Parameter1: 0, Parameter2: 1 })), FX_RESULT.APPLIED);
+	assert.deepEqual(lists, ["CYNICISM"]);
+	assert.deepEqual(strings, [200, 77]);
 });
 
 // ── timestop/disintegrate/farsee (round 629) ────────────────────────────────
@@ -4973,15 +4991,34 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 	const noArea = wiredActor(reg);
 	assert.equal(D("RemoveProjectile").fn(noArea, noArea, fx({})), FX_RESULT.NOT_APPLIED);
 	// RemoveProjectile: mode 2 single projectile
+	// (FXOpcodes.cpp:7472–7485): only that type, only when its radius holds the point
 	const cleaned = [];
+	const pro = (type, inside) => ({
+		getType: () => type,
+		pointInRadius: () => inside,
+		cleanup: () => cleaned.push(["pro", type, inside]),
+	});
 	const c = wiredActor(reg);
-	c.setMap({});
-	c.fxqueue = { removeAllEffectsWithProjectile: (p) => cleaned.push(p) };
-	const pctx = { ...ctx, cleanupProjectile: (area, pos, p) => cleaned.push(p) };
-	buildFxOpcodes(pctx)
+	c.setMap({ projectiles: [pro(7, true), pro(7, false), pro(8, true)] });
+	c.fxqueue = { removeAllEffectsWithProjectile: (p) => cleaned.push(["fx", p]) };
+	buildFxOpcodes(ctx)
 		.find((d) => d.name === "RemoveProjectile")
 		.fn(c, c, fx({ Parameter2: 2, Parameter1: 7, Pos: { x: 1, y: 2 } }));
-	assert.ok(cleaned.includes(7));
+	assert.deepEqual(cleaned, [
+		["pro", 7, true],
+		["fx", 7],
+	]);
+	// mode 0: the clearair.2da list (GetListFrom2DA)
+	cleaned.length = 0;
+	const lists = [];
+	buildFxOpcodes({ ...ctx, gameData: { getListFrom2DA: (r) => (lists.push(r), [8]) } })
+		.find((d) => d.name === "RemoveProjectile")
+		.fn(c, c, fx({ Parameter2: 0 }));
+	assert.deepEqual(lists, ["clearair"]);
+	assert.deepEqual(cleaned, [
+		["pro", 8, true],
+		["fx", 8],
+	]);
 	// MonsterSummoning: no owner → NOT_APPLIED
 	assert.equal(D("MonsterSummoning").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
 	// MonsterSummoning: no area → APPLIED
@@ -5394,23 +5431,49 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	// CastSpellOnCondition: no map → APPLIED
 	const d = wiredActor(reg);
 	assert.equal(D("CastSpellOnCondition").fn(d, d, fx({})), FX_RESULT.APPLIED);
-	// CastSpellOnCondition: Myself → checkCastCondition
-	const checks = [];
+	// CastSpellOnCondition (FXOpcodes.cpp:6513–6704): Myself + COND_EVERYROUND casts the
+	// stored spell directly; a contingency (Parameter3) then removes itself
+	const casts = [];
 	const e = wiredActor(reg);
 	e.setMap({});
-	const ectx = { ...ctx, checkCastCondition: (o, t, actor) => checks.push(actor) };
-	buildFxOpcodes(ectx)
-		.find((x) => x.name === "CastSpellOnCondition")
-		.fn(e, e, fx({ Parameter1: 0 }));
-	assert.equal(checks[0], e, "Myself target");
-	// GenerateWish: defaults
+	e.directlyCastSpell = (t, ref) => casts.push([t, ref]);
+	const cond = buildFxOpcodes(ctx).find((x) => x.name === "CastSpellOnCondition");
+	assert.equal(
+		cond.fn(e, e, fx({ Parameter1: 0, Parameter2: 10 /* COND_EVERYROUND */, Resource: "SP1" })),
+		FX_RESULT.APPLIED,
+	);
+	assert.deepEqual(casts[0], [e, "SP1"], "Myself target");
+	assert.equal(
+		cond.fn(e, e, fx({ Parameter1: 0, Parameter2: 10, Parameter3: 1, Resource: "SP2" })),
+		FX_RESULT.NOT_APPLIED,
+		"a contingency runs once",
+	);
+	// COND_HP_HALF holds back while the target is healthy
+	e.setBase(IE.IE_HITPOINTS, 10);
+	e.setBase(IE.IE_MAXHITPOINTS, 10);
+	e.Modified[IE.IE_MAXHITPOINTS] = 10;
+	cond.fn(e, e, fx({ Parameter1: 0, Parameter2: 2 /* COND_HP_HALF */, Resource: "SP3" }));
+	assert.equal(casts.length, 2);
+	// GenerateWish (FXOpcodes.cpp:7966–7998): wishcode.2da [spell, min, max] rows; the row
+	// whose range holds WIS casts. Every start row lands on the matching one.
+	const rows = [
+		["SPWISH01", "3", "9"],
+		["SPWISH02", "10", "15"],
+		["SPWISH03", "16", "25"],
+	];
+	const wishTable = { getRowCount: () => rows.length, queryField: (r, c) => rows[r][c] };
 	const wishes = [];
-	const f = wiredActor(reg);
-	const wctx = { ...ctx, rollWish: (t, fx2) => wishes.push([fx2.Parameter2, fx2.Resource]) };
-	buildFxOpcodes(wctx)
-		.find((x) => x.name === "GenerateWish")
-		.fn(f, f, fx({ Parameter2: 0, Resource: "" }));
-	assert.deepEqual(wishes[0], [IE.IE_WIS, "wishcode"]);
+	const loaded = [];
+	const f = wiredActor(reg, {}, { [IE.IE_WIS]: 12 });
+	const wctx = {
+		...ctx,
+		gameData: { loadTable: (r) => (loaded.push(r), wishTable) },
+		applySpell: (ref) => wishes.push(ref),
+	};
+	const wish = buildFxOpcodes(wctx).find((x) => x.name === "GenerateWish");
+	for (let n = 0; n < 12; n++) wish.fn(f, f, fx({ Parameter2: 0, Resource: "" }));
+	assert.equal(loaded[0], "wishcode");
+	assert.ok(wishes.length === 12 && wishes.every((w) => w === "SPWISH02"), wishes.join());
 });
 
 // ── weapon-immunity/visual-animation/disable-casting/contingency (round 641) ─
@@ -5544,18 +5607,48 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 		FX_RESULT.NOT_APPLIED,
 	);
 	// FindFamiliar: alignment lookup (Parameter2=1, alignment 0)
+	// GetFamiliar (FXOpcodes.cpp:5603–5659): the familiar joins the map as an EA_FAMILIAR NPC
+	// at the effect point with FamiliarBond + FamiliarMarker; the caster gains max HP
 	const c = wiredActor(reg);
-	c.setMap({});
-	const familiars = [];
+	c.fxqueue.createEffect = (ref, p1) => ({ Opcode: ref.name, Parameter1: p1 });
+	const added = [];
+	c.setMap({ addActor: (a) => added.push(a) });
+	const fam = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 20 });
+	fam.setPosition = (p) => {
+		fam.Pos = p;
+	};
+	const npcs = [];
+	const applied = [];
+	const loads = [];
 	const cctx = {
 		...ctx,
-		game: { familiarBlock: false, protagonist: 2, getFamiliar: (al) => "FAM" + al, expansion: 0 },
-		getFamiliar: (o, t, fx2, res) => familiars.push(res),
+		game: {
+			familiarBlock: false,
+			protagonist: 2,
+			getFamiliar: (al) => "FAM" + al,
+			expansion: 0,
+			addNPC: (a) => npcs.push(a),
+		},
+		gameData: { getCreature: (r) => (loads.push(r), fam) },
+		applyEffect: (e, who) => applied.push([e.Opcode, e.Parameter1, who]),
 	};
 	buildFxOpcodes(cctx)
 		.find((d) => d.name === "FindFamiliar")
-		.fn(c, c, fx({ Parameter2: 1, Parameter1: 3 }));
-	assert.deepEqual(familiars, ["FAM3"]);
+		.fn(c, c, fx({ Parameter2: 1, Parameter1: 3, Pos: new Point(7, 8) }));
+	assert.deepEqual(loads, ["FAM3"]);
+	assert.deepEqual(added, [fam]);
+	assert.deepEqual(npcs, [fam]);
+	assert.equal(fam.getBase(IE.IE_EA), IE.EA_FAMILIAR);
+	assert.equal(fam.objects.LastSummoner, c.getGlobalID());
+	assert.deepEqual([fam.Pos.x, fam.Pos.y], [7, 8]);
+	assert.deepEqual(
+		applied.map(([op, p1, who]) => [op, p1, who === fam ? "fam" : "caster"]),
+		[
+			["FamiliarBond", 10, "fam"],
+			["FamiliarMarker", 0, "fam"],
+			["MaximumHPModifier", 10, "caster"],
+		],
+	);
 	// FamiliarMarker: no STATE_NOSAVE → familiarBlock=true
 	const d = wiredActor(reg);
 	const dgame = { familiarBlock: false, expansion: 0 };
@@ -5584,14 +5677,41 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 	assert.equal(D("SetTrap").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);
 	// SetTrap: trap limit → NOT_APPLIED
 	const g = wiredActor(reg);
-	g.setMap({});
-	const gctx = { ...ctx, getTrapCount: () => 5, gameData: { getTrapLimit: () => 5 } };
+	g.setMap({ getTrapCount: () => 5 });
+	const said = [];
+	const gctx = {
+		...ctx,
+		gameData: { getTrapLimit: () => 5 },
+		displayConstantStringName: (_t, name) => said.push(name),
+	};
 	assert.equal(
 		buildFxOpcodes(gctx)
 			.find((x) => x.name === "SetTrap")
 			.fn(g, g, fx({})),
 		FX_RESULT.NOT_APPLIED,
 	);
+	assert.deepEqual(said, ["NoMoreTraps"], "Map::GetTrapCount + 1 > GetTrapLimit");
+	// SetTrap success (FXOpcodes.cpp:7097–7113): a skilled thief with no enemy in sight casts the
+	// trap at the point and keeps the snare spell's own resref
+	const thief = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC, [IE.IE_SETTRAPS]: 100 });
+	thief.setMap({ getTrapCount: () => 0, getActorCount: () => 0, getActor: () => null });
+	thief.luckyRoll = () => 50;
+	thief.getThiefLevel = () => 9;
+	thief.verbalConstant = () => {};
+	thief.SpellResRef = "SPCL412";
+	const traps = [];
+	thief.directlyCastSpellPoint = (p, ref, level) => traps.push([p.x, p.y, ref, level]);
+	const tctx = {
+		...ctx,
+		gameData: { getTrapLimit: () => 7 },
+		displayConstantStringName: (_t, name) => said.push(name),
+	};
+	buildFxOpcodes(tctx)
+		.find((x) => x.name === "SetTrap")
+		.fn(thief, thief, fx({ Resource: "SPCL412A", Pos: new Point(30, 40) }));
+	assert.deepEqual(traps, [[30, 40, "SPCL412A", 9]]);
+	assert.equal(said.at(-1), "SnareSucceed");
+	assert.equal(thief.SpellResRef, "SPCL412", "the old spell ref is restored");
 	// AlterAnimation: no map → NOT_APPLIED
 	assert.equal(D("AlterAnimation").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);
 	// CutScene2: cutscene → NOT_APPLIED
@@ -5637,19 +5757,39 @@ test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes
 	// FindTraps: no map → APPLIED
 	const c = wiredActor(reg);
 	assert.equal(D("FindTraps").fn(c, c, fx({})), FX_RESULT.APPLIED);
-	// FindTraps: with map, auto mode → NOT_APPLIED, door seam called
+	// FindTraps (FXOpcodes.cpp:4878–4931): automatic mode (skill 256) checks every door,
+	// container and trap region within half the visual range; far ones are untouched
 	const detected = [];
+	const near = (kind) => ({
+		Pos: new Point(10, 0),
+		visible: () => true,
+		tryDetectSecret: (skill) => detected.push([kind, "secret", skill]),
+		detectTrap: (skill) => detected.push([kind, "trap", skill]),
+	});
+	const far = { ...near("far"), Pos: new Point(5000, 0) };
 	const d = wiredActor(reg);
-	d.setMap({ getAllActorsInRadius: () => [] });
+	d.Pos = new Point(0, 0);
+	d.setMap({
+		getAllActorsInRadius: () => [],
+		tileMap: {
+			getDoors: () => [near("door"), far],
+			getContainers: () => [near("container")],
+			getInfoPoints: () => [near("region")],
+		},
+	});
 	d.getVisualRange = () => 30;
-	const dctx = { ...ctx, detectDoors: (t) => detected.push(t) };
 	assert.equal(
-		buildFxOpcodes(dctx)
+		buildFxOpcodes(ctx)
 			.find((x) => x.name === "FindTraps")
 			.fn(d, d, fx({ Parameter2: 0 })),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.equal(detected.length, 1);
+	assert.deepEqual(detected, [
+		["door", "secret", 256],
+		["door", "trap", 256],
+		["container", "trap", 256],
+		["region", "trap", 256],
+	]);
 	// crash opcodes: NOT_APPLIED
 	for (const n of [
 		"*Crash*",
@@ -5766,14 +5906,32 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 		FX_RESULT.NOT_APPLIED,
 	);
 	assert.ok(removed.some((r) => r[0] === "slot"));
-	// Polymorph: normal → animation ID copy (Parameter2 set)
+	// Polymorph (FXOpcodes.cpp:4381–4459): the new form's polystat stats land in the
+	// polymorph cache; Parameter2 copies only the animation ID (line 23), 0 copies them all
+	const polystats = Array.from({ length: 24 }, (_, i) => (i === 23 ? IE.IE_ANIMATION_ID : i + 1));
+	const form = wiredActor(reg);
+	form.Modified[IE.IE_ANIMATION_ID] = 99;
+	form.Modified[3] = 42;
+	let loads = 0;
+	const bctx = {
+		...ctx,
+		gameData: {
+			exists: () => true,
+			getPolymorphStats: () => polystats,
+			getCreature: () => (loads++, form),
+		},
+	};
+	const poly = buildFxOpcodes(bctx).find((d) => d.name === "Polymorph");
 	const b = wiredActor(reg);
 	b.fxqueue = { removeAllEffects: () => {} };
-	const bctx = { ...ctx, gameData: { exists: () => true }, getPolymorphStats: () => ({ 23: 99 }) };
-	buildFxOpcodes(bctx)
-		.find((d) => d.name === "Polymorph")
-		.fn(b, b, fx({ Resource: "CRE1", Parameter2: 1, FirstApply: 1 }));
+	poly.fn(b, b, fx({ Resource: "CRE1", Parameter2: 1, FirstApply: 1 }));
 	assert.equal(b.getStat(IE.IE_ANIMATION_ID), 99);
+	assert.equal(b.getStat(3), 0, "Parameter2: the animation only");
+	assert.equal(b.polymorphCache.Resource, "CRE1");
+	poly.fn(b, b, fx({ Resource: "CRE1", Parameter2: 0 }));
+	assert.equal(b.getStat(3), 42, "Parameter2 0: every polystat stat");
+	assert.equal(b.getStat(IE.IE_POLYMORPHED), 1);
+	assert.equal(loads, 1, "the cached form is not reloaded");
 	// ProjectImage: copySelf + mislead
 	const copies = [];
 	const c = wiredActor(reg);
@@ -5793,13 +5951,34 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	// StaticCharge: charge 0 → NOT_APPLIED (no underflow)
 	const d = wiredActor(reg);
 	assert.equal(D("StaticCharge").fn(d, d, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
-	// WingBuffet: large creature immune
+	// StaticCharge, how style (FXOpcodes.cpp:8505–8509): a random seen enemy takes DICE_ROLL(0)
+	// electricity damage, and the effect re-arms a turn later
+	const hits = [];
+	const victim = wiredActor(reg);
+	victim.damage = (amount, type, from) => hits.push([amount, type, from]);
+	const charged = wiredActor(reg);
+	charged.setMap({ getRandomEnemySeen: () => victim });
+	const sctx = { ...ctx, roll: (n, s) => n * s, time: { rounds_per_turn: 10, round_size: 90 } };
+	const sfx = fx({ Parameter1: 3, DiceThrown: 2, DiceSides: 6 });
+	assert.equal(
+		buildFxOpcodes(sctx)
+			.find((x) => x.name === "StaticCharge")
+			.fn(charged, charged, sfx),
+		FX_RESULT.APPLIED,
+	);
+	assert.deepEqual(hits, [[12, 4 /* DAMAGE_ELECTRICITY */, charged]]);
+	assert.equal(sfx.Parameter1, 2);
+	assert.equal(sfx.Duration, 900, "rounds_per_turn × round_size");
+	// WingBuffet: large creature immune (the animation's circle size, FXOpcodes.cpp:6772)
 	const big = wiredActor(reg);
-	big.getCircleSize = () => 6;
+	big.getAnims = () => ({ getCircleSize: () => 6, getFlags: () => 0 });
 	assert.equal(D("WingBuffet").fn(big, big, fx({})), FX_RESULT.NOT_APPLIED);
+	const flagged = wiredActor(reg);
+	flagged.getAnims = () => ({ getCircleSize: () => 1, getFlags: () => 0x1000 });
+	assert.equal(D("WingBuffet").fn(flagged, flagged, fx({})), FX_RESULT.NOT_APPLIED);
 	// WingBuffet: FirstApply → Parameter4 = gameTime
 	const e = wiredActor(reg);
-	e.getCircleSize = () => 1;
+	e.getAnims = () => ({ getCircleSize: () => 1, getFlags: () => 0 });
 	e.setMap({});
 	const ectx = { ...ctx, game: { gameTime: 500 } };
 	const efx = fx({ FirstApply: 1 });
@@ -5851,4 +6030,82 @@ test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.c
 	const t2 = mkTarget(50, [hidden]);
 	D.fn(t2, t2, fx({ Parameter2: 1 }));
 	assert.equal(hidden.cured, 0, "skill too low, no cure");
+});
+
+test("CutScene2 stores the party in the plane locations, enters cutscene mode and runs cut250a (FXOpcodes.cpp:7767–7815)", () => {
+	const reg = buildRegistry();
+	const pcs = [
+		{ Pos: new Point(10, 20), AreaName: "AR0601" },
+		{ Pos: new Point(30, 40), AreaName: "AR0602" },
+	];
+	const plane = [];
+	let cleared = 0;
+	const game = {
+		getPartySize: () => pcs.length,
+		getPC: (i) => pcs[i],
+		clearPlaneLocations: () => {
+			cleared++;
+			plane.length = 0;
+		},
+		getPlaneLocationEntry: (i) => {
+			plane[i] ??= { area: "", x: 0, y: 0 };
+			return plane[i];
+		},
+	};
+	const calls = [];
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		inCutSceneMode: () => false,
+		game,
+		setCutSceneMode: (m) => calls.push(["cutscene", m]),
+		runScript: (ref) => calls.push(["script", ref]),
+	};
+	const cut = buildFxOpcodes(ctx).find((x) => x.name === "CutScene2");
+	assert.equal(cut.fn(null, null, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	assert.equal(cleared, 1);
+	assert.deepEqual(plane, [
+		{ area: "AR0601", x: 10, y: 20 },
+		{ area: "AR0602", x: 30, y: 40 },
+	]);
+	assert.deepEqual(calls, [
+		["cutscene", true],
+		["script", "cut250a"],
+	]);
+	cut.fn(null, null, fx({ Parameter1: 2, Parameter2: 1, Resource: "MYCUT" }));
+	assert.deepEqual(calls.at(-1), ["script", "MYCUT"], "Parameter2: a custom script; 2: no store");
+	assert.equal(cleared, 1);
+});
+
+test("AlterAnimation changes the matching area animations' sequence and restarts them (FXOpcodes.cpp:8568–8600)", () => {
+	const reg = buildRegistry();
+	const mk = (Name, sequence) => ({
+		Name,
+		sequence,
+		frame: 5,
+		animation: [1],
+		Pos: new Point(0, 0),
+		inits: 0,
+		initAnimation() {
+			this.inits++;
+		},
+	});
+	const hit = mk("FLAMEA01", 0);
+	const other = mk("WATERA01", 0);
+	const projectiles = [];
+	const owner = wiredActor(reg);
+	owner.setMap({ animations: [hit, other], addProjectile: (p) => projectiles.push(p) });
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		getProjectileByIndex: (i) => ({ index: i, setCaster() {} }),
+	};
+	const D = buildFxOpcodes(ctx).find((x) => x.name === "AlterAnimation");
+	// value 4 OR'd in (BitOp::OR = 2 in the low word): 0 → 4
+	D.fn(owner, owner, fx({ Resource: "FLAME", Parameter1: (4 << 16) | 2, Parameter2: 9 }));
+	assert.equal(hit.sequence, 4);
+	assert.deepEqual([hit.frame, hit.animation.length, hit.inits], [0, 0, 1]);
+	assert.equal(other.inits, 0, "names must start with the Resource");
+	assert.deepEqual(
+		projectiles.map((p) => p.index),
+		[9],
+	);
 });

@@ -22,7 +22,10 @@ test("many small engine reads of one original file cost one fetch per 1 MiB bloc
 	// a read spanning a block boundary is stitched from both blocks
 	const span = blockCache.read("bif", size, BLOCK_SIZE - 2, 4, fetch);
 	assert.deepEqual([...span], [...file.slice(BLOCK_SIZE - 2, BLOCK_SIZE + 2)]);
-	assert.deepEqual([...blockCache.read("bif", size, size - 4, 4, fetch)], [...file.slice(size - 4)]);
+	assert.deepEqual(
+		[...blockCache.read("bif", size, size - 4, 4, fetch)],
+		[...file.slice(size - 4)],
+	);
 	assert.equal(fetches.length, 4, "four blocks (the last one short), each fetched once");
 	assert.equal(blockCache.stats.reads - before.reads, 1002);
 	// another open of the same original file shares the blocks

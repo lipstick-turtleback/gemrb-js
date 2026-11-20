@@ -4536,7 +4536,7 @@ export const actionLinksBatch = [
 				return;
 			}
 			const msg = runtime.getString?.(action.int0Parameter) ?? "";
-			target.overHead.SetText?.(msg);
+			target.overHead.setText?.(msg);
 		},
 		0,
 	],
@@ -6115,7 +6115,7 @@ export const actionLinksBatch = [
 		"zoomlock",
 		(sender, action, runtime) => {
 			runtime.gameControl?.setScalePercent(100, true);
-			runtime.dictionary?.Set?.("Zoom Lock", action.int0Parameter);
+			runtime.dictionary?.set("Zoom Lock", action.int0Parameter);
 		},
 		0,
 	],
@@ -6123,7 +6123,7 @@ export const actionLinksBatch = [
 	[
 		"storezoomlevel",
 		(sender, action, runtime) => {
-			runtime.dictionary?.Set?.("Zoom Save", runtime.gameControl?.getScalePercent());
+			runtime.dictionary?.set("Zoom Save", runtime.gameControl?.getScalePercent());
 		},
 		0,
 	],
@@ -6131,9 +6131,9 @@ export const actionLinksBatch = [
 	[
 		"restorezoomlevel",
 		(sender, action, runtime) => {
-			if (runtime.dictionary?.Get?.("Zoom Lock", 0) === 1) return;
+			if ((runtime.dictionary?.get("Zoom Lock") ?? 0) === 1) return;
 			const gc = runtime.gameControl;
-			gc?.setScalePercent(runtime.dictionary?.Get?.("Zoom Save", gc?.getScalePercent()));
+			gc?.setScalePercent(runtime.dictionary?.get("Zoom Save") ?? gc?.getScalePercent());
 		},
 		0,
 	],
@@ -6177,7 +6177,7 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			let target = runtime.matching.getScriptableFromObject(sender, action);
 			if (!target) target = sender;
-			target.overHead.Display(false, 0);
+			target.overHead.display(false, 0);
 		},
 		0,
 	],
@@ -7509,9 +7509,9 @@ export const actionLinksBatch = [
 		"quitgame",
 		(sender, action, runtime) => {
 			lookupActionHandler("clearallactions")?.(sender, action, runtime);
-			runtime.dictionary?.Set?.("QuitGame1", action.int0Parameter);
-			runtime.dictionary?.Set?.("QuitGame2", action.int1Parameter);
-			runtime.dictionary?.Set?.("QuitGame3", action.int2Parameter);
+			runtime.dictionary?.set("QuitGame1", action.int0Parameter);
+			runtime.dictionary?.set("QuitGame2", action.int1Parameter);
+			runtime.dictionary?.set("QuitGame3", action.int2Parameter);
 			runtime.setNextScript?.("QuitGame");
 		},
 		0,
@@ -7521,9 +7521,9 @@ export const actionLinksBatch = [
 		"demoend",
 		(sender, action, runtime) => {
 			lookupActionHandler("clearallactions")?.(sender, action, runtime);
-			runtime.dictionary?.Set?.("QuitGame1", 0);
-			runtime.dictionary?.Set?.("QuitGame2", 0);
-			runtime.dictionary?.Set?.("QuitGame3", -1);
+			runtime.dictionary?.set("QuitGame1", 0);
+			runtime.dictionary?.set("QuitGame2", 0);
+			runtime.dictionary?.set("QuitGame3", -1);
 			runtime.setNextScript?.("QuitGame");
 		},
 		0,
@@ -8129,7 +8129,7 @@ export const actionLinksBatch = [
 	[
 		"setzoomviewport",
 		(sender, action, runtime) => {
-			if (runtime.dictionary?.Get?.("Zoom Lock", 0) === 1) return;
+			if ((runtime.dictionary?.get("Zoom Lock") ?? 0) === 1) return;
 			const gc = runtime.gameControl;
 			const gcWidth = runtime.windowManager?.getGameWindow?.()?.Frame?.w ?? 640;
 			const newWidth = action.pointParameter.x;

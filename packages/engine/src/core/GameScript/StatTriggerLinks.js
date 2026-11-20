@@ -2477,7 +2477,7 @@ export const statTriggerLinks = [
 	[
 		"storymodeon",
 		(sender, trigger, runtime) => {
-			return runtime.dictionary?.Get?.("Story Mode", 0) ? 1 : 0;
+			return (runtime.dictionary?.get("Story Mode") ?? 0) ? 1 : 0;
 		},
 		0,
 	],
@@ -2580,7 +2580,7 @@ export const statTriggerLinks = [
 	[
 		"ownsfloatermessage",
 		(sender, trigger, runtime) =>
-			runtime.matching.getScriptableFromObject(sender, trigger)?.overHead.IsDisplaying() ? 1 : 0,
+			runtime.matching.getScriptableFromObject(sender, trigger)?.overHead.isDisplaying() ? 1 : 0,
 		0,
 	],
 	// Internal (Triggers.cpp:3145–3158) — verified, unit-tested.
@@ -2629,8 +2629,7 @@ export const statTriggerLinks = [
 			if (!target || !actor) return 0;
 			if (target.getStat(IE.IE_GENERAL) !== IE.GEN_UNDEAD) {
 				const paladinLevel =
-					target.services.getPaladinLevel?.(target) ??
-					target.getClassLevel(8 /* ISPALADIN (Actor.h:189) */);
+					target.getPaladinLevel?.() ?? target.getClassLevel(8 /* ISPALADIN (Actor.h:189) */);
 				if (!paladinLevel || !idAlignment(actor, IE.AL_EVIL)) return 0;
 			}
 			const difference = (actor.getStat(IE.IE_TURNUNDEADLEVEL) - target.getXPLevel(true)) | 0;
@@ -2710,7 +2709,7 @@ export const statTriggerLinks = [
 			const game = runtime.matching.game;
 			let diff = 0;
 			if (game?.version === GAMVersion.IWD) {
-				diff = runtime.dictionary?.Get?.("Nightmare Mode", 0);
+				diff = runtime.dictionary?.get("Nightmare Mode") ?? 0;
 			} else if (game?.version === GAMVersion.IWD2) {
 				diff = game?.hofMode;
 			}

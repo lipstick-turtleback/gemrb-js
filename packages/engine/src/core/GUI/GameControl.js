@@ -80,8 +80,8 @@ export const GEM_KEY = Object.freeze({
 	TAB: 0x88,
 	ESCAPE: 0x8c,
 });
-const EF_RESETTARGET = 2048; // Interface.h EF_RESETTARGET
-const EF_ACTION = 32; // Interface.h EF_ACTION
+const EF_RESETTARGET = 2048; // Interface.h:165
+const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
 
 // Scroll direction bits (GameControl.h:70–73).

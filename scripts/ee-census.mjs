@@ -73,7 +73,8 @@ for (const e of key.resources.values()) {
 	const t = T[e.type];
 	if (!t || (only.length && !only.includes(t[0]))) continue;
 	const [kind, fn] = t;
-	const s = (stats[kind] ??= { ok: 0, fail: 0, missing: 0, errs: new Map() });
+	stats[kind] ??= { ok: 0, fail: 0, missing: 0, errs: new Map() };
+	const s = stats[kind];
 	const bi = (e.locator & 0xfff00000) >>> 20;
 	let ar = archives.get(bi);
 	if (!ar) {

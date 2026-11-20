@@ -188,6 +188,11 @@ export class Movable extends Selectable {
 	}
 
 	/** SetStance (Movable.cpp:49–93) — death guard + random attack animation. */
+	/** GetRandomWalkCounter (Movable.h:178). */
+	getRandomWalkCounter() {
+		return this.randomWalkCounter;
+	}
+
 	setStance(arg) {
 		const { rand } = this.svc();
 		if (

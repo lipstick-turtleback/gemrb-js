@@ -617,6 +617,11 @@ function createWeaponInfo() {
 	};
 }
 
+/** A deep data copy that keeps the prototype (the C++ copy constructor for plain structs). */
+function structuredCloneWithProto(obj) {
+	return Object.assign(Object.create(Object.getPrototypeOf(obj)), structuredClone({ ...obj }));
+}
+
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
@@ -655,6 +660,8 @@ export class Actor extends Movable {
 		this.services.overrideActions ??= (actor) => actor.overrideActions();
 		// Actor.h:516 — WeaponInfo weaponInfo[2]{} is a value member, always present.
 		this.weaponInfo = [createWeaponInfo(), createWeaponInfo()];
+		// Actor.h:523 — the fx_polymorph cache: the last form's resref and polystat stats
+		this.polymorphCache = null;
 		// Actor.cpp:1673 — ReverseToHit = HasFeature(REVERSE_TOHIT); true for every
 		// game except IWD2 (static upstream, instance here). BG2 boot injects the flag.
 		this.ReverseToHit = services.hasFeature?.(GFFlags.REVERSE_TOHIT) ? 1 : 0;
@@ -1078,17 +1085,17 @@ export class Actor extends Movable {
 		let level = 0;
 		switch (spelltype) {
 			case IE_SPL.PRIEST:
-				level = s.getClericLevel?.(this) ?? 0;
-				if (!level) level = s.getDruidLevel?.(this) ?? 0;
-				if (!level) level = s.getPaladinLevel?.(this) ?? 0;
+				level = this.getClericLevel();
+				if (!level) level = this.getDruidLevel();
+				if (!level) level = this.getPaladinLevel();
 				// cleric/rangers: can't tell which class a spell is from, so ignore the distinction.
-				if (!level) level = s.getRangerLevel?.(this) ?? 0;
-				if (!level) level = s.getShamanLevel?.(this) ?? 0;
+				if (!level) level = this.getRangerLevel();
+				if (!level) level = this.getShamanLevel();
 				break;
 			case IE_SPL.WIZARD:
 				level = this.getMageLevel();
-				if (!level) level = s.getSorcererLevel?.(this) ?? 0;
-				if (!level) level = s.getBardLevel?.(this) ?? 0;
+				if (!level) level = this.getSorcererLevel();
+				if (!level) level = this.getBardLevel();
 				break;
 			default:
 				break;
@@ -1427,7 +1434,7 @@ export class Actor extends Movable {
 			base = this.getStat(IE.IE_NUMBEROFATTACKS);
 			const inventory = this.inventory ?? s.inventory;
 			if (inventory?.fistsEquipped?.()) {
-				bonus = s.getMonkBonus?.(0, s.getMonkLevel?.(this) ?? 0, this) ?? 0;
+				bonus = s.getMonkBonus?.(0, this.getMonkLevel(), this) ?? 0;
 			}
 		}
 		return base + bonus;
@@ -1554,7 +1561,7 @@ export class Actor extends Movable {
 			// melee vs. unarmed.
 			generic += (target.meleePenalty?.() ?? 0) - (this.meleePenalty?.() ?? 0);
 			// +4 vs racial enemies.
-			if (s.getRangerLevel?.(this)) generic += this.getRacialEnemyBonus?.(target) ?? 0;
+			if (this.getRangerLevel()) generic += this.getRacialEnemyBonus?.(target) ?? 0;
 			generic +=
 				this.fxqueue?.bonusAgainstCreature({ name: "ToHitVsCreature", opcode: -1 }, target) ?? 0;
 			// close-quarter ranged penalties (~2 feet).
@@ -1588,7 +1595,7 @@ export class Actor extends Movable {
 	/** MeleePenalty (Actor.cpp:2529–2534) — unarmed non-monk penalty. */
 	meleePenalty() {
 		const s = this.services;
-		if (s.getMonkLevel?.(this)) return 0;
+		if (this.getMonkLevel()) return 0;
 		const inventory = this.inventory ?? s.inventory;
 		if (inventory?.fistsEquipped?.()) return -4;
 		return 0;
@@ -1599,7 +1606,7 @@ export class Actor extends Movable {
 		if (!target) return 0;
 		const s = this.services;
 		if (this.third) {
-			const level = s.getRangerLevel?.(this) ?? 0;
+			const level = this.getRangerLevel();
 			if (this.Modified[IE.IE_HATEDRACE] === target.Modified[IE.IE_RACE]) {
 				return Math.floor((level + 4) / 5);
 			}
@@ -2111,9 +2118,45 @@ export class Actor extends Movable {
 		return out;
 	}
 
-	/** GetMageLevel — class-level accessor (full class system is a later slice). */
+	// The class-level accessors (Actor.h:1010–1021): GetClassLevel by the ISCLASS index
+	// (CharGen.js ISCLASS). EffectQueue's evasion and IWD2 save checks call them on the actor;
+	// before 2026-11-20 only getMageLevel existed, so evasion never saw a thief level. A
+	// `services.getXLevel(actor)` is honoured only as a test injection; boot sets none.
+	getFighterLevel() {
+		return this.services.getFighterLevel?.(this) ?? this.getClassLevel(0);
+	}
 	getMageLevel() {
-		return this.services.getMageLevel ? this.services.getMageLevel(this) : 0;
+		return this.services.getMageLevel?.(this) ?? this.getClassLevel(1);
+	}
+	getThiefLevel() {
+		return this.services.getThiefLevel?.(this) ?? this.getClassLevel(2);
+	}
+	getBarbarianLevel() {
+		return this.services.getBarbarianLevel?.(this) ?? this.getClassLevel(3);
+	}
+	getBardLevel() {
+		return this.services.getBardLevel?.(this) ?? this.getClassLevel(4);
+	}
+	getClericLevel() {
+		return this.services.getClericLevel?.(this) ?? this.getClassLevel(5);
+	}
+	getDruidLevel() {
+		return this.services.getDruidLevel?.(this) ?? this.getClassLevel(6);
+	}
+	getMonkLevel() {
+		return this.services.getMonkLevel?.(this) ?? this.getClassLevel(7);
+	}
+	getPaladinLevel() {
+		return this.services.getPaladinLevel?.(this) ?? this.getClassLevel(8);
+	}
+	getRangerLevel() {
+		return this.services.getRangerLevel?.(this) ?? this.getClassLevel(9);
+	}
+	getSorcererLevel() {
+		return this.services.getSorcererLevel?.(this) ?? this.getClassLevel(10);
+	}
+	getShamanLevel() {
+		return this.services.getShamanLevel?.(this) ?? this.getClassLevel(11);
 	}
 
 	/** GetSpecialistSaveBonus (Actor.cpp:612–622) — specialist mage school bonus. */
@@ -2187,8 +2230,7 @@ export class Actor extends Movable {
 			if (fx && fx.Opcode === 24 && this.BaseStats[IE.IE_RACE] === 5) ret += 2; // HALFLING vs fear
 			if (s.getSubRace && s.getSubRace(this) === 0x20001) ret += 2; // DROW
 			const cleric = caster && caster.Type === ScriptableType.ST_ACTOR ? caster : null;
-			if (cleric && s.getClericLevel?.(cleric) && cleric.BaseStats[IE.IE_KIT] & 0x200000)
-				saveDC += 1;
+			if (cleric?.getClericLevel() && cleric.BaseStats[IE.IE_KIT] & 0x200000) saveDC += 1;
 		}
 		// general bonuses
 		if (this.Modified[IE.IE_EA] !== IE.EA_PC) ret += s.difficultySaveMod ?? 0;
@@ -2197,7 +2239,7 @@ export class Actor extends Movable {
 		if (race === 6 && fx && fx.PrimaryType === 5) ret += 2; // gnome vs illusion
 		if (race === 4 && fx && fx.Resistance <= 1) ret += 2; // dwarf vs spells
 		if (s.getMonkLevel && s.getMonkLevel(this) >= 3 && fx && fx.PrimaryType === 4) ret += 2;
-		if (s.getMageLevel?.(this) && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
+		if (this.getMageLevel() && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
 			ret += 2;
 		// animal taming
 		if (fx && fx.SourceRef !== "SPIN108" && fx.Opcode === 5) {
@@ -2279,8 +2321,8 @@ export class Actor extends Movable {
 			s.addBonusSpellsIWD2?.(this, book);
 			return;
 		}
-		const cleric = s.getClericLevel?.(this) ?? 0;
-		const druid = s.getDruidLevel?.(this) ?? 0;
+		const cleric = this.getClericLevel();
+		const druid = this.getDruidLevel();
 		if (cleric || druid) book.bonusSpells(IE_SPELL_TYPE_PRIEST, this.Modified[IE.IE_WIS]);
 	}
 
@@ -2780,7 +2822,8 @@ export class Actor extends Movable {
 		const s = this.svc();
 		let damage = damageIn; // upstream mutates int& damage in place
 		let resisted = 0;
-		const attacker = hitter?.isActor?.() ? hitter : null;
+		// Scriptable::As<Actor>(hitter) (Actor.cpp:4316); there was no isActor(), so it was always null
+		const attacker = hitter?.Type === ScriptableType.ST_ACTOR ? hitter : null;
 
 		// guardian mantle for PST (IE_IMMUNITY bit): a failed attacker save zeroes it
 		if (attacker && this.getStat(IE.IE_IMMUNITY) & (s.IMM_GUARDIAN ?? 0)) {
@@ -3279,7 +3322,7 @@ export class Actor extends Movable {
 		this.clearPath?.(true);
 		this.setModal(0 /* Modal::None */);
 		if (this.InParty && killerPC) {
-			game?.locals?.set?.("PM_KILLED", 1); // UpdateOrCreateVariable
+			this.updateOrCreateVariable(game?.locals, "PM_KILLED", 1); // Actor.cpp:5722
 		}
 		// EXTRACOUNT is updated at the moment of death (ToB challenge scripts)
 		const sex = this.Modified[IE.IE_SEX];
@@ -3807,17 +3850,13 @@ export class Actor extends Movable {
 			if (this.AppearanceFlags & 16 /* APP_DEATHVAR */)
 				this.incrementDeathVariable(game.kaputz, "{}_DEAD", this.getScriptName());
 		} else {
-			this.services.updateOrCreateVariable?.(game.locals, this.KillVar, 1); // always set to 1, not beyond
-			this.incrementDeathVariable(
-				game.locals,
-				this.services.deathVarFormat ?? "{}_DEAD",
-				this.getScriptName(),
-			);
+			this.updateOrCreateVariable(game.locals, this.KillVar, 1); // always set to 1, not beyond
+			this.incrementDeathVariable(game.locals, this.getDeathVarFormat(), this.getScriptName());
 		}
 		this.incrementDeathVariable(game.locals, "{}", this.IncKillVar);
 		if (this.getScriptName() && this.SetDeathVar) {
 			const varname = `${this.getScriptName()}_DEAD`;
-			this.services.updateOrCreateVariable?.(game.locals, varname, 1);
+			this.updateOrCreateVariable(game.locals, varname, 1);
 			this.incrementDeathVariable(game.locals, "{}_KILL_CNT", this.getScriptName());
 		}
 		if (this.IncKillCount) {
@@ -3835,11 +3874,7 @@ export class Actor extends Movable {
 		let j = 32; // APP_GOOD
 		for (let i = 0; i < (this.DeathCounters?.length ?? 0); i++) {
 			if (this.AppearanceFlags & j)
-				this.services.incrementOrCreateVariable?.(
-					game.locals,
-					CounterNames[i],
-					this.DeathCounters[i],
-				);
+				this.incrementOrCreateVariable(game.locals, CounterNames[i], this.DeathCounters[i]);
 			j += j;
 		}
 		if (disintegrated) return true;
@@ -4080,8 +4115,15 @@ export class Actor extends Movable {
 	}
 
 	/** CopySelf (Actor.cpp:10664–10720) — reviewed against upstream (mislead/project image clone). */
-	copySelf(mislead, effects) {
-		const newActor = this.services.createActor?.() ?? Object.create(Object.getPrototypeOf(this));
+	copySelf(mislead, effects = true) {
+		// a real Actor with its own by-value inventory (Actor.h:478), not a bare prototype
+		// object: Object.create left the copy without an inventory, effect queue or stats
+		const newActor = this.services.createActor?.() ?? new this.constructor(this.services);
+		if (!newActor.inventory && this.inventory) {
+			newActor.inventory = new this.inventory.constructor(this.services);
+			newActor.inventory.setInventoryType(this.inventory.InventoryType);
+			newActor.inventory.setOwner(newActor);
+		}
 		newActor.setName(this.getShortName(), 0);
 		newActor.setName(this.getName?.() ?? "", 1);
 		newActor.setScriptName?.("COPY");
@@ -4105,7 +4147,9 @@ export class Actor extends Movable {
 			newActor.inventory.setSlotCount?.(this.inventory.getSlotCount?.());
 		} else {
 			newActor.inventory.copyFrom?.(this);
-			if (this.PCStats) newActor.PCStats = { ...this.PCStats };
+			// a PCStatsStruct copy (make_unique<PCStatsStruct>(*PCStats)): keep the class and
+			// copy the arrays, so the copy's quick slots don't alias the original's
+			if (this.PCStats) newActor.PCStats = structuredCloneWithProto(this.PCStats);
 		}
 		// copy the spellbook, if any
 		if (!mislead) {
@@ -4113,7 +4157,7 @@ export class Actor extends Movable {
 			book?.copyFrom?.(this);
 		}
 		newActor.createDerivedStats();
-		this.area?.addActor?.(newActor, true);
+		this.getCurrentArea()?.addActor(newActor, true);
 		newActor.setPosition?.(this.Pos, true);
 		newActor.setOrientation?.(this.getOrientation(), false);
 		newActor.setStance?.(IE_ANI.READY);
@@ -4182,7 +4226,7 @@ export class Actor extends Movable {
 		// recalculate all level based changes
 		this.services.pcfLevel?.(this, 0, 0);
 		// barbarian immunity to backstab was hardcoded
-		if (this.services.getBarbarianLevel?.(this)) this.BaseStats[IE.IE_DISABLEBACKSTAB] = 1;
+		if (this.getBarbarianLevel()) this.BaseStats[IE.IE_DISABLEBACKSTAB] = 1;
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
 			const cls = (this.services.classesiwd2 ?? [])[i];
 			if (cls >= classcount) continue;
@@ -4192,7 +4236,7 @@ export class Actor extends Movable {
 			// adding up turn undead levels, but this is probably moot
 			if (adjustedTL > 0) turnundeadlevel += adjustedTL;
 		}
-		let backstabdamagemultiplier = this.services.getThiefLevel?.(this) ?? 0;
+		let backstabdamagemultiplier = this.getThiefLevel();
 		if (backstabdamagemultiplier) {
 			// swashbucklers can't backstab, but backstab.2da only has THIEF in it
 			if (this.BaseStats[IE.IE_KIT] === (this.services.kitSwashbuckler ?? 0x4009)) {
@@ -4214,13 +4258,13 @@ export class Actor extends Movable {
 		this.reinitQuickSlots();
 		// monk's level dictated ac and ac vs missiles bonus (apr bonus handled elsewhere)
 		if ((this.services.isclass?.[10 /* ISMONK */] ?? 0) & (1 << classid)) {
-			const level = this.services.getMonkLevel?.(this) ?? 0;
+			const level = this.getMonkLevel();
 			this.AC?.SetNatural?.(defaultAC - (this.services.gameData?.getMonkBonus?.(1, level) ?? 0));
 			this.BaseStats[IE.IE_ACMISSILEMOD] = -(this.services.gameData?.getMonkBonus?.(2, level) ?? 0);
 		}
 		this.BaseStats[IE.IE_TURNUNDEADLEVEL] = turnundeadlevel;
 		this.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER] = backstabdamagemultiplier;
-		this.BaseStats[IE.IE_LAYONHANDSAMOUNT] = (this.services.getPaladinLevel?.(this) ?? 0) * 2;
+		this.BaseStats[IE.IE_LAYONHANDSAMOUNT] = this.getPaladinLevel() * 2;
 	}
 
 	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — mechanical port, unverified (3rd edition rules). */
@@ -4233,7 +4277,7 @@ export class Actor extends Movable {
 		this.services.pcfLevel?.(this, 0, 0, classid);
 		// iwd2 does have backstab.2da but it is both unused and with bad data
 		let backstabdamagemultiplier = 0;
-		const level = this.services.getThiefLevel?.(this) ?? 0;
+		const level = this.getThiefLevel();
 		if (level) {
 			// +1d6 for each odd level
 			backstabdamagemultiplier = Math.floor((level + 1) / 2);
@@ -4804,7 +4848,7 @@ export class Actor extends Movable {
 		spd += this.services.gameData?.getWSpecialBonus?.(2, stars) ?? 0;
 		// racial enemies suffer 4hp more in all games
 		const favoredEnemy = this.getRacialEnemyBonus(target);
-		if (this.services.getRangerLevel?.(this) && favoredEnemy) dmg += favoredEnemy;
+		if (this.getRangerLevel() && favoredEnemy) dmg += favoredEnemy;
 		let st = 0;
 		let crit = 0;
 		let prof = this.getNonProficiencyPenalty(stars);
@@ -4955,20 +4999,16 @@ export class Actor extends Movable {
 		if (this.svc().pstflags && this.BaseStats[IE.IE_SPECIFIC] === 2) {
 			val =
 				this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ?? 0;
-			const levels = [
-				this.services.getFighterLevel?.(this) ?? 0,
-				this.getMageLevel(),
-				this.services.getThiefLevel?.(this) ?? 0,
-			];
+			const levels = [this.getFighterLevel(), this.getMageLevel(), this.getThiefLevel()];
 			return val * Math.max(...levels);
 		}
 		// GetClassLevel/IsWarrior takes inactive dual-classes into account, so those would fail here
 		// IsWarrior() = GetFighterLevel() || GetBarbarianLevel() || GetRangerLevel() || GetPaladinLevel() (Actor.h:1024)
 		const isWarrior =
-			(this.services.getFighterLevel?.(this) ?? 0) ||
-			(this.services.getBarbarianLevel?.(this) ?? 0) ||
-			(this.services.getRangerLevel?.(this) ?? 0) ||
-			(this.services.getPaladinLevel?.(this) ?? 0);
+			this.getFighterLevel() ||
+			this.getBarbarianLevel() ||
+			this.getRangerLevel() ||
+			this.getPaladinLevel();
 		if (isWarrior) {
 			val =
 				this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ?? 0;
@@ -4989,9 +5029,9 @@ export class Actor extends Movable {
 		let headerindex;
 		if (header < 0) {
 			if (!this.PCStats) return; // not a player character
-			const si = this.PCStats.getSlotAndIndex?.(which) ?? { idx: 0, headerIndex: 0xffff };
-			idx = si.idx;
-			headerindex = si.headerIndex;
+			const si = this.PCStats.getSlotAndIndex(which); // PCStatsStruct::GetSlotAndIndex
+			idx = si.slot;
+			headerindex = si.headerindex;
 			if (headerindex === 0xffff) return; // headerindex is invalid
 		} else {
 			idx = which;
@@ -5144,7 +5184,7 @@ export class Actor extends Movable {
 			// rangers wearing light or no armor gain ambidexterity and two-weapon-fighting feats for free
 			let ambidextrous = this.hasFeat(Feat.Ambidexterity);
 			let twoWeaponFighting = this.hasFeat(Feat.TwoWeaponFighting);
-			if (this.services.getRangerLevel?.(this)) {
+			if (this.getRangerLevel()) {
 				const armorType = this.inventory.getArmorItemType?.();
 				if (this.getArmorWeightClass(armorType) <= 1) {
 					ambidextrous = true;
@@ -5725,8 +5765,29 @@ export class Actor extends Movable {
 	incrementDeathVariable(vars, format, name) {
 		if (name) {
 			const varname = format.replace("{}", name); // ieVariable::Format
-			this.services.incrementOrCreateVariable?.(vars, varname, 1);
+			this.incrementOrCreateVariable(vars, varname, 1);
 		}
+	}
+
+	/** UpdateOrCreateVariable / IncrementOrCreateVariable (Actor.cpp:5563–5571): the game's
+	 * variable map, honouring NO_NEW_VARIABLES. These were unset services until 2026-11-20,
+	 * so no death variable (SPRITE_IS_DEAD…, KillVar, IncKillVar, …_KILL_CNT) was ever set. */
+	updateOrCreateVariable(vars, key, value) {
+		vars?.updateOrCreate(key, value, Boolean(this.services.hasFeature?.(GFFlags.NO_NEW_VARIABLES)));
+	}
+
+	/** Interface::GetDeathVarFormat (Interface.cpp:168–169,584–586,919–922): SPRITE_IS_DEAD{},
+	 * or iwd2's _DEAD{}; the Dead() trigger reads the same name. */
+	getDeathVarFormat() {
+		return this.services.hasFeature?.(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
+	}
+
+	incrementOrCreateVariable(vars, key, value) {
+		vars?.incrementOrCreate(
+			key,
+			value,
+			Boolean(this.services.hasFeature?.(GFFlags.NO_NEW_VARIABLES)),
+		);
 	}
 
 	/** InitButtons (Actor.cpp:9978–9999) — mechanical port, unverified (class action-button defaults). */
@@ -5960,7 +6021,7 @@ export class Actor extends Movable {
 	modalSpellSkillCheck() {
 		switch (this.Modal.State) {
 			case Modal.BattleSong:
-				if (this.services.getBardLevel?.(this)) {
+				if (this.getBardLevel()) {
 					const silenced = this.checkSilenced();
 					if (silenced) this.services.displayConstantStringName?.(HCStrings.BardSongSilenced, this);
 					return !silenced;
@@ -6161,7 +6222,7 @@ export class Actor extends Movable {
 		const cd = this.getCombatDetails(0, this.usedLeftHand, 0, 0, 0, 0, target);
 		if (!cd.ok) return;
 		const { toHit, damageBonus, speed, criticalBonus } = cd;
-		if (this.PCStats) this.PCStats.registerFavourite?.(wi.item?.Name, 0 /* Favourite::Weapon */);
+		if (this.PCStats) this.PCStats.registerFavourite(wi.item?.Name, 0 /* Favourite::Weapon */);
 		// if this is the first call of the round, we need to update next attack
 		if (this.Timers.nextAttack === 0) {
 			// initiative calculation (lucky 1d6-1 + item speed + speed stat + constant)
@@ -6775,7 +6836,7 @@ export class Actor extends Movable {
 			let xp = this.Modified[IE.IE_XPVALUE];
 			if (this.third) xp = this.services.game?.getXPFromCR?.(xp) ?? xp;
 			const stat = killerActor.PCStats;
-			if (stat) stat.notifyKill?.(xp, this.ShortStrRef);
+			if (stat) stat.notifyKill(xp, this.ShortStrRef);
 			grant = true;
 		}
 		// friendly party summons' kills also grant xp
@@ -7006,7 +7067,7 @@ export class Actor extends Movable {
 		this.Modified[IE.IE_STEALTH] += this.getSkillBonus(4);
 		this.Modified[IE.IE_HIDEINSHADOWS] += this.getSkillBonus(5);
 		if (this.third) {
-			let lay = this.services.getPaladinLevel?.(this) ?? 0;
+			let lay = this.getPaladinLevel();
 			if (lay) {
 				const mod = this.getAbilityBonus(IE.IE_CHR, this.Modified[IE.IE_CHR]);
 				if (mod > 1) lay *= mod;
@@ -7073,8 +7134,8 @@ export class Actor extends Movable {
 			if (this.inventory.isSlotEmpty(slot)) {
 				this.setupQuickSlot(which, 0xffff, 0xffff);
 			} else {
-				const si = this.PCStats.getSlotAndIndex?.(which) ?? { idx: 0, headerIndex: 0 };
-				if (si.idx !== slot || si.headerIndex === 0xffff) {
+				const si = this.PCStats.getSlotAndIndex(which);
+				if (si.slot !== slot || si.headerindex === 0xffff) {
 					// if slot just became filled, set it to filled
 					this.setupQuickSlot(which, slot, 0);
 				}
@@ -7109,8 +7170,7 @@ export class Actor extends Movable {
 		if (item.ItemType !== this.services.itWand && item.ItemType !== this.services.itScroll)
 			return false;
 		// repeat usability checks in case a thief/bard got access via multiclassing
-		if (!(this.services.getThiefLevel?.(this) ?? 0) && !(this.services.getBardLevel?.(this) ?? 0))
-			return false;
+		if (!this.getThiefLevel() && !this.getBardLevel()) return false;
 		// go through each class and check again
 		let levelSum = this.BaseStats[IE.IE_CLASSLEVELSUM];
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -7751,7 +7811,7 @@ export class Actor extends Movable {
 		const row = this.getBase(this.svc().fistStat);
 		let col = this.getXPLevel(false);
 		// workaround for monk multiclasses: consider just their monk level, not the average
-		const monkLevel = this.services.getMonkLevel?.(this) ?? 0;
+		const monkLevel = this.getMonkLevel();
 		if (monkLevel) col = monkLevel;
 		col = Math.max(1, Math.min(col, MAX_LEVEL));
 		const ItemResRef = this.services.gameData?.getFist?.(row, col) ?? "";
@@ -7764,7 +7824,7 @@ export class Actor extends Movable {
 	/** SetupQuickSlot (Actor.cpp:6237–6243) — mechanical port, unverified. */
 	setupQuickSlot(which, slot, headerIndex) {
 		if (!this.PCStats) return;
-		this.PCStats.initQuickSlot?.(which, slot, headerIndex);
+		this.PCStats.initQuickSlot(which, slot, headerIndex);
 		// something changed about the quick items
 		this.services.setEventFlag?.(8 /* EF_ACTION */);
 	}
@@ -7894,9 +7954,7 @@ export class Actor extends Movable {
 			skill = this.getStat(IE.IE_STEALTH);
 		}
 		// hide in plain sight: a shadowdancer may hide in shadows even while being observed
-		const shadow =
-			(this.services.getThiefLevel?.(this) ?? 0) &&
-			(this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
+		const shadow = this.getThiefLevel() && (this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
 		if (seen && !shadow) this.services.hideFailed?.(this, 1);
 		const game = this.services.game;
 		// check how bright our spot is
@@ -8029,7 +8087,7 @@ export class Actor extends Movable {
 		const tl = turnlevel + RAND(0, 3);
 		// this is safely hardcoded i guess
 		if (this.Modified[IE.IE_GENERAL] !== IE.GEN_UNDEAD) {
-			level = this.services.getPaladinLevel?.(this) ?? 0;
+			level = this.getPaladinLevel();
 			if (!(evilcleric && level)) return;
 			this.addTrigger(new TriggerEntry(TRIGGER.turnedby, cleric.getGlobalID())); // Actor.cpp:5416
 			if (tl >= level + turnDeathLevelMod) {
@@ -8587,8 +8645,7 @@ export class Actor extends Movable {
 				);
 			} else {
 				// EEs add a single bit to fx_melee for only applying with monk fists
-				const param2 =
-					this.inventory.fistsEquipped() && (this.services.getMonkLevel?.(this) ?? 0) ? 4 : 0;
+				const param2 = this.inventory.fistsEquipped() && this.getMonkLevel() ? 4 : 0;
 				this.fxqueue.addWeaponEffects?.(
 					pro.getEffects?.(),
 					this.services.fxMeleeRef ?? { name: "SetMeleeEffect", opcode: -1 },

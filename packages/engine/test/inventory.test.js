@@ -320,7 +320,7 @@ test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:99–128)",
 	src.Slots[3] = cre({ ItemResRef: "SW1H01", Weight: 3, Flags: IE_INV_ITEM.IDENTIFIED });
 	src.setEquipped(0, 1);
 	const dst = new Inventory();
-	dst.copyFrom(src);
+	dst.copyFrom({ inventory: src }); // CopyFrom(const Actor*)
 	assert.equal(dst.getSlotCount(), 6);
 	assert.ok(dst.Slots[3].Flags & IE_INV_ITEM.UNDROPPABLE);
 	assert.equal(dst.getEquipped(), 0);
@@ -414,4 +414,16 @@ test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2095–2122)", ()
 	j.Slots[3] = null;
 	j.Slots[2] = cre({ ItemResRef: "SHLD01", Flags: IE_INV_ITEM.MOVABLE });
 	assert.equal(j.findStealableItem(), -1, "shield excluded");
+});
+
+test("autoequip skips a weapon slot whose quick slot the actor disabled (Inventory.cpp:643–646)", () => {
+	// only slot 3 (melee) accepts the item; the Owner's quick slot 0 is 0xffff
+	const i = inv(8, { getItem: () => ({ Weight: 1 }), querySlotType: (s) => (s === 3 ? 1 : 0) });
+	i.setInventoryType(ieInventoryType.CREATURE);
+	i.Owner = { getQuickSlot: () => 0xffff };
+	assert.equal(i.addSlotItem(cre({ ItemResRef: "SW1H01", Weight: -1 }), -1, 1), ASI.FAILED);
+	assert.equal(i.Slots[3], null);
+	i.Owner = { getQuickSlot: (q) => q + 3 };
+	assert.equal(i.addSlotItem(cre({ ItemResRef: "SW1H01", Weight: -1 }), -1, 1), ASI.SUCCESS);
+	assert.equal(i.Slots[3]?.ItemResRef, "SW1H01");
 });

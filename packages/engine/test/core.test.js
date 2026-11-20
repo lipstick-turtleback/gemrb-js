@@ -206,3 +206,13 @@ test("the distance helpers call methods the real Actor has (Shout crashed on Get
 	for (const m of ["circleSize2Radius", "getVisualRange", "getStat"])
 		assert.equal(typeof Actor.prototype[m], "function", m);
 });
+
+test("the class-level accessors are GetClassLevel by ISCLASS index (Actor.h:1010–1021)", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const a = new Actor({});
+	const asked = [];
+	a.getClassLevel = (i) => (asked.push(i), 7);
+	const order = ["Fighter", "Mage", "Thief", "Barbarian", "Bard", "Cleric", "Druid", "Monk"];
+	for (const n of order) assert.equal(a[`get${n}Level`](), 7, n);
+	assert.deepEqual(asked, [0, 1, 2, 3, 4, 5, 6, 7]);
+});

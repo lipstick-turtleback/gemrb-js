@@ -732,9 +732,9 @@ test("OwnsFloaterMessage tracks the resolved non-actor's display state", () => {
 	area.addActor(actor, true);
 	const evaluate = () => runtime.evaluateString(actor, 'OwnsFloaterMessage("gate")');
 	assert.equal(evaluate(), 0);
-	door.overHead.SetText("Held fast");
+	door.overHead.setText("Held fast");
 	assert.equal(evaluate(), 1);
-	door.overHead.SetText("");
+	door.overHead.setText("");
 	assert.equal(evaluate(), 0);
 	assert.equal(runtime.evaluateString(actor, 'OwnsFloaterMessage("missing")'), 0);
 });
@@ -800,7 +800,7 @@ test("HasDLC always evaluates true", () => {
 test("StoryModeOn reads the injected dictionary with a zero default", () => {
 	const settings = new Map();
 	const runtime = initTriggers("0x4001 StoryModeOn()", {
-		runtimeOptions: { dictionary: { Get: (key, fallback) => settings.get(key) ?? fallback } },
+		runtimeOptions: { dictionary: settings }, // core->GetDictionary()
 	});
 	const evaluate = () => runtime.evaluateTrigger({ triggerID: 1 }, null);
 	assert.equal(evaluate(), 0);

@@ -18,6 +18,7 @@ test("GetReverbProperties: default generic; reverb overrides", () => {
 	);
 });
 
-test("GetTraversabilityCacheData: absent -> null", () => {
-	assert.equal(AreaMap.prototype.getTraversabilityCacheData.call({}), null);
+test("GetTraversabilityCacheData: the map's own per-tick cache (Map.cpp:195,696–699)", () => {
+	const map = new AreaMap("TEST", null, {});
+	assert.equal(map.getTraversabilityCacheData(), map.traversabilityCache.getData());
 });

@@ -284,7 +284,7 @@ test("fx_jumble_curse hiccup + spell failure (PSTOpcodes.cpp:660–686)", () => 
 	const t = mkTarget();
 	t.stats[IE.IE_STATE_ID] = 0;
 	let overhead = null;
-	t.overHead = { SetText: (s) => (overhead = s) };
+	t.overHead = { setText: (s) => (overhead = s) };
 	t.getHit = () => {};
 	const descs = buildPstOpcodes({ getGame: () => ({ GameTime: 200 }), getString: () => "hiccup!" });
 	const jc = descs.find((d) => d.name === "JumbleCurse");

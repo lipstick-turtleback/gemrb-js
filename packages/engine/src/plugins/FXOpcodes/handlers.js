@@ -22,7 +22,14 @@
 // fx_protection_opcode, fx_stealth_modifier, and the 4 per-damage-type AC
 // modifiers. The remaining ~366 handlers land in subsequent slices.
 
-import { ScriptableType } from "../../core/Core.js";
+import { AV_BUFFET_IMMUNITY } from "../../core/CharAnimations.js";
+import {
+	distance,
+	personalDistanceScriptables,
+	ScriptableType,
+	withinPersonalRange,
+	withinRange,
+} from "../../core/Core.js";
 import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
 import {
 	BNC,
@@ -35,8 +42,14 @@ import {
 	RL,
 } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
-import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
-import { GFFlags } from "../../core/globals.js";
+import {
+	ENEMY_SEES_ORIGIN,
+	getNearestEnemyOf,
+	getNearestOf,
+	moveBetweenAreasCore,
+	ORIGIN_SEES_ENEMY,
+} from "../../core/GameScript/GSUtils.js";
+import { GFFlags, setBits } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log } from "../../core/Logging/Logging.js";
@@ -47,12 +60,15 @@ import {
 	MAX_ORIENT,
 	reflectOrientation,
 } from "../../core/Orientation.js";
+import { RGBModifier } from "../../core/Palette.js";
 import { Point } from "../../core/Region.js";
+import { Color } from "../../core/RGBAColor.js";
+import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
-import { IF } from "../../core/Scriptable/Scriptable.js";
+import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
-import { IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
+import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_BARD,
@@ -2655,7 +2671,8 @@ function fxPlaySound(_o, target, fx, ctx) {
 function fxDisplayString(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	if (fx.Resource) {
-		const str = ctx.getRandomSrcRef?.(fx.Resource);
+		// SRC string lists are PST-only and not loaded (no SrcMgr in boot): the 2DA list follows
+		const str = null;
 		if (str != null) {
 			if (fx.IsVariable) {
 				ctx.playSound?.(str, target); // mrttaunt: sound only
@@ -2665,8 +2682,9 @@ function fxDisplayString(_o, target, fx, ctx) {
 			}
 			return FX_RESULT.NOT_APPLIED;
 		}
-		const rnd = ctx.getRandomListRef?.(fx.Resource);
-		if (rnd != null) fx.Parameter1 = rnd;
+		// random text for other games
+		const rndstr2 = ctx.gameData?.getListFrom2DA?.(fx.Resource) ?? [];
+		if (rndstr2.length) fx.Parameter1 = rndstr2[RAND(0, rndstr2.length - 1)];
 	}
 	const guarded = target.fxqueue?.hasEffectWithParamPair?.(
 		ctx.resolveEffect("Protection:DisplayString"),
@@ -2908,7 +2926,12 @@ function fxSummonCreature(owner, target, fx, ctx) {
 function fxUnsummonCreature(_o, target, fx, ctx) {
 	const area = target.getCurrentArea();
 	if (!target.InParty && area) {
-		ctx.playVanishVVC?.(target, fx.Resource);
+		// play the vanish animation (FXOpcodes.cpp:2907–2912)
+		const sca = ctx.gameData?.getScriptedAnimation?.(fx.Resource, false);
+		if (sca) {
+			sca.setPos(target.Pos);
+			area.addVVCell(sca);
+		}
 		target.destroySelf?.();
 		return FX_RESULT.NOT_APPLIED;
 	}
@@ -3053,8 +3076,20 @@ function fxDetectAlignment(_o, target, fx, ctx) {
 			? target.getStat(IE.IE_ALIGNMENT) & IE.AL_GE_MASK
 			: target.getStat(IE.IE_ALIGNMENT) & IE.AL_LC_MASK;
 	if (stat !== msk) return FX_RESULT.NOT_APPLIED;
-	ctx.displayAlignment?.(target, msk, fx.Parameter1);
-	return FX_RESULT.APPLIED;
+	// the message colour (Parameter1, black → the alignment's own) and a 30-tick glow
+	const glow = {
+		[IE.AL_EVIL]: ["Evil", [0xff, 0, 0]],
+		[IE.AL_GOOD]: ["Good", [0, 0xff, 0]],
+		[IE.AL_GE_NEUTRAL]: ["GENeutral", [0, 0, 0xff]],
+		[IE.AL_CHAOTIC]: ["Chaotic", [0xff, 0, 0xff]],
+		[IE.AL_LAWFUL]: ["Lawful", [0xff, 0xff, 0xff]],
+		[IE.AL_LC_NEUTRAL]: ["LCNeutral", [0, 0, 0xff]],
+	}[msk];
+	if (glow) {
+		ctx.displayConstantStringName?.(target, glow[0]);
+		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(...glow[1], 0), 0);
+	}
+	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:3845
 }
 
 // fx_summon_disable (op 0x10f, FXOpcodes.cpp:7394) — disable summoning + caster
@@ -3262,6 +3297,7 @@ function fxMirrorImageSpell(owner, target, fx, ctx) {
 // mode 1 once-per-weapon, 2 random list, 3 verbal constant, default strref.
 function fxFloatText(_o, target, fx, ctx) {
 	switch (fx.Parameter2) {
+		// biome-ignore lint/suspicious/noFallthroughSwitchClause: FXOpcodes.cpp:8410 falls through to mode 2
 		case 1:
 			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) return FX_RESULT.APPLIED;
 			target.extstateSet(IE.EXTSTATE_FLOATTEXTS);
@@ -3271,20 +3307,20 @@ function fxFloatText(_o, target, fx, ctx) {
 				return FX_RESULT.APPLIED;
 			}
 			fx.Parameter1 = ctx.roll(1, 500, 500);
-			break;
 		case 2:
 			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) {
-				ctx.displayRandomListRef?.(target, fx.Resource);
+				const list = ctx.gameData?.getListFrom2DA?.(fx.Resource) ?? [];
+				if (list.length) ctx.displayStringCore?.(target, list[RAND(0, list.length - 1)]);
 			}
 			return FX_RESULT.APPLIED;
 		case 3: // gemrb extension: verbal constant
-			ctx.displayVerbalConstant?.(target, fx.Parameter1);
+			ctx.displayStringCoreVC?.(target, fx.Parameter1);
 			break;
 		default:
 			ctx.displayStringCore?.(target, fx.Parameter1);
 			break;
 	}
-	return FX_RESULT.APPLIED;
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_timestop (op 0xe7, FXOpcodes.cpp:6439) — halve the remaining duration.
@@ -3613,8 +3649,12 @@ function fxActivateSpellSequencer(owner, target, fx) {
 function fxRemoveProjectile(owner, target, fx, ctx) {
 	const area = target ? target.getCurrentArea() : owner.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
+	// HandleProjectile (FXOpcodes.cpp:7472–7485): clean up the area's flying projectiles of
+	// that type whose radius holds the effect point, and the target's matching effects
 	const handle = (projectile) => {
-		ctx.cleanupProjectile?.(area, fx.Pos, projectile);
+		for (const pro of [...(area.projectiles ?? [])]) {
+			if (pro.getType() === projectile && pro.pointInRadius(fx.Pos)) pro.cleanup();
+		}
 		if (target) target.fxqueue.removeAllEffectsWithProjectile(projectile);
 	};
 	let listref;
@@ -3632,7 +3672,8 @@ function fxRemoveProjectile(owner, target, fx, ctx) {
 			return FX_RESULT.NOT_APPLIED;
 	}
 	if (fx.Resource) listref = fx.Resource; // ee additional 2da
-	const list = ctx.getProjectileList?.(listref) ?? [];
+	// the list is cached by Interface (GetListFrom2DA)
+	const list = ctx.gameData?.getListFrom2DA?.(listref) ?? [];
 	for (const projectile of list) handle(projectile);
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -3704,7 +3745,7 @@ function fxIwdeeMonsterSummoning(owner, target, fx, ctx) {
 // sequencer-creation GUI event for party members.
 function fxCreateSpellSequencer(_o, target, fx, ctx) {
 	if (target.fxqueue.hasEffectWithSource("Sequencer:Store", fx.SourceRef)) {
-		ctx.displaySequencerDupe?.(target);
+		ctx.displayConstantStringName?.(target, "SequencerDupe");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (target.InParty) {
@@ -3722,7 +3763,7 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 	}
 	fx.Opcode = ctx.resolveEffect("Protection:Spell2");
 	if (fx.Resource !== fx.SourceRef) return FX_RESULT.APPLIED;
-	ctx.displayResisted?.(target, fx.Resource);
+	ctx.displayConstantStringName?.(target, "ResResisted");
 	return FX_RESULT.ABORT;
 }
 
@@ -3738,7 +3779,15 @@ function fxReplaceCreature(owner, target, fx, ctx) {
 			const halfDead =
 				target.getInternalFlag() & IF.REALLYDIED &&
 				!(target.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD);
-			if (halfDead && target.getScriptName()) ctx.setDeathVars?.(target, game);
+			// make sure death vars get set if this was triggered on death (as CheckOnDeath)
+			if (halfDead && target.getScriptName() && game) {
+				game.locals.set(target.KillVar, 1); // vars[target->KillVar] = 1
+				target.incrementDeathVariable(
+					game.locals,
+					target.getDeathVarFormat(),
+					target.getScriptName(),
+				);
+			}
 			target.destroySelf?.();
 			break;
 		}
@@ -3830,12 +3879,13 @@ function fxTeleportToTarget(_o, target, _fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.NOT_APPLIED;
+	// GetAllObjects(map, target, [ENEMY], GA_NO_DEAD): no enemy to jump to → done
 	const enemies = ctx.getEnemies?.(map, target) ?? [];
 	if (!enemies.length) return FX_RESULT.NOT_APPLIED;
-	const victim = enemies[Math.trunc(ctx.roll(1, enemies.length, 0)) - 1];
-	if (victim && ctx.personalDistance?.(victim, target) > 20) {
+	const victim = enemies[RAND(1, enemies.length) - 1];
+	if (victim && personalDistanceScriptables(victim, target) > 20) {
 		target.setPosition(victim.Pos, true);
-		target.setColorMod?.(0xff, "ADD", 0x50, [0xff, 0xff, 0xff, 0], 0);
+		target.setColorMod(0xff, RGBModifier.ADD, 0x50, new Color(0xff, 0xff, 0xff, 0), 0);
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
@@ -4040,9 +4090,9 @@ function fxSelectSpell(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_cast_spell_on_condition (op 0xe8, FXOpcodes.cpp:6448) — Fire Shield /
-// contingency: deplete the stored spells, pick the cast target, then the
-// trigger-condition check rides a seam.
+// fx_cast_spell_on_condition (op 0xe8, FXOpcodes.cpp:6448–6704) — Fire Shield /
+// contingency: deplete the stored spells, pick the cast target, check the condition
+// and cast the stored spells directly.
 function fxCastSpellOnCondition(owner, target, fx, ctx) {
 	const book = target.spellbook ?? target.services.spellbook;
 	const exists = ctx.gameData?.exists?.bind(ctx.gameData);
@@ -4064,24 +4114,178 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			if (actor && actor.getGlobalID() === owner.getGlobalID()) return FX_RESULT.APPLIED;
 			break;
 		case 2: // NearestEnemyOf
-			actor = ctx.getNearestEnemyOf?.(map, target) ?? null;
+			actor = getNearestEnemyOf(map, target, 0, ctx.hasFeature);
 			break;
 		default: // Nearest
-			actor = ctx.getNearestOf?.(map, target) ?? null;
+			actor = getNearestOf(map, target, 0, ctx.hasFeature);
 			break;
 	}
 	if (!actor) return FX_RESULT.APPLIED;
-	ctx.checkCastCondition?.(owner, target, actor, fx);
+	// FXOpcodes.cpp:6513–6704 — check the condition, then cast the stored spells
+	const P = OpcodeParams;
+	const T = TRIGGER;
+	let condition = false;
+	let perRound = true; // 4xxx trigger?
+	let entry = null;
+	let nearest = null;
+	const hp = target.getBase(IE.IE_HITPOINTS);
+	const maxhp = target.getStat(IE.IE_MAXHITPOINTS);
+	switch (fx.Parameter2) {
+		case P.COND_GOTHIT: // HitBy([ANYONE])
+			entry = target.getMatchingTrigger(T.hitby, TEF_PROCESSED_EFFECTS);
+			perRound = false;
+			break;
+		case P.COND_NEAR: // See(NearestEnemyOf())
+			condition = getNearestEnemyOf(map, target, ORIGIN_SEES_ENEMY, ctx.hasFeature) !== null;
+			break;
+		case P.COND_HP_HALF: // HPPercentLT(Myself, 50)
+			condition = hp < Math.trunc(maxhp / 2);
+			break;
+		case P.COND_HP_QUART:
+			condition = hp < Math.trunc(maxhp / 4);
+			break;
+		case P.COND_HP_LOW:
+			condition = hp < Math.trunc(maxhp / 10);
+			break;
+		case P.COND_HELPLESS: // StateCheck(Myself, STATE_HELPLESS)
+			condition = Boolean(target.getStat(IE.IE_STATE_ID) & IE.STATE_CANTMOVE);
+			break;
+		case P.COND_POISONED:
+			condition = Boolean(target.getStat(IE.IE_STATE_ID) & IE.STATE_POISONED);
+			break;
+		case P.COND_ATTACKED: // AttackedBy([ANYONE])
+			entry = target.getMatchingTrigger(T.attackedby, TEF_PROCESSED_EFFECTS);
+			perRound = false;
+			break;
+		case P.COND_NEAR4: // PersonalSpaceDistance([ANYONE], 4)
+			nearest = getNearestOf(map, target, ORIGIN_SEES_ENEMY, ctx.hasFeature);
+			condition = Boolean(nearest) && withinPersonalRange(target, actor, 4);
+			break;
+		case P.COND_NEAR10:
+			nearest = getNearestOf(map, target, ORIGIN_SEES_ENEMY, ctx.hasFeature);
+			condition = Boolean(nearest) && withinPersonalRange(target, actor, 10);
+			break;
+		case P.COND_EVERYROUND:
+			condition = true;
+			break;
+		case P.COND_TOOKDAMAGE: // TookDamage()
+			entry = target.getMatchingTrigger(T.tookdamage, TEF_PROCESSED_EFFECTS);
+			perRound = false;
+			break;
+		case P.COND_KILLER: // killed someone (BGEE: Dorn's sword)
+			entry = target.getMatchingTrigger(T.killed, TEF_PROCESSED_EFFECTS);
+			perRound = false;
+			break;
+		case P.COND_TIMEOFDAY: // BGEE: Night Club
+			if (actor !== target) break;
+			condition = Boolean(ctx.evaluateString?.(target, `TimeOfDay(${fx.IsVariable})`));
+			break;
+		case P.COND_NEARX: // PersonalSpaceDistance([ANYONE], 'Extra')
+			nearest = getNearestOf(map, target, ORIGIN_SEES_ENEMY, ctx.hasFeature);
+			condition = Boolean(nearest) && withinPersonalRange(nearest, target, fx.IsVariable);
+			break;
+		case P.COND_STATECHECK: // StateCheck(Myself, 'Extra')
+			condition = (target.getStat(IE.IE_STATE_ID) & fx.IsVariable) > 0;
+			break;
+		case P.COND_DIED_ME: // Die()
+			condition = Boolean(target.getMatchingTrigger(T.die, TEF_PROCESSED_EFFECTS));
+			perRound = false;
+			break;
+		case P.COND_DIED_ANY: // Died([ANYONE])
+			condition = Boolean(ctx.evaluateString?.(target, "Died([ANYONE])"));
+			perRound = false;
+			break;
+		case P.COND_TURNEDBY: // TurnedBy([ANYONE])
+			condition = Boolean(target.getMatchingTrigger(T.turnedby, TEF_PROCESSED_EFFECTS));
+			perRound = false;
+			break;
+		case P.COND_HP_LT: // HPLT(Myself, 'Extra')
+			condition = hp < fx.IsVariable;
+			break;
+		case P.COND_HP_PERCENT_LT: // HPPercentLT(Myself, 'Extra')
+			condition = hp < Math.trunc((fx.IsVariable * maxhp) / 100);
+			break;
+		case P.COND_SPELLSTATE: // CheckSpellState(Myself, 'Extra')
+			condition = target.hasSpellState(fx.IsVariable);
+			break;
+		default:
+			condition = false;
+	}
+	const roundSize = ctx.time?.round_size ?? 0;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	if (perRound) {
+		// a 4xxx trigger, only checked every round (against AdjustedTicks, as the original)
+		if (owner.Type !== ScriptableType.ST_ACTOR) {
+			if (roundSize && owner.AdjustedTicks % roundSize) condition = false;
+		} else if (roundSize && owner.Ticks % owner.getAdjustedTime(roundSize)) {
+			condition = false;
+		}
+		fx.Parameter4 = 0;
+		fx.Parameter5 = 0;
+	} else {
+		// a normal trigger gets a single opportunity every frame
+		condition = entry !== null && entry !== undefined;
+		// don't apply once per tick to the same target (two fire-shielded mages)
+		const halfSecond = Math.trunc((ctx.time?.defaultTicksPerSec ?? 15) / 2);
+		if (entry && actor.getGlobalID() === fx.Parameter4 && gameTime - fx.Parameter5 < halfSecond) {
+			condition = false;
+			fx.Parameter4 = 0;
+			fx.Parameter5 = 0;
+		}
+	}
+	if (condition) {
+		// save the current spell ref, so the rest of its effects apply afterwards (surges)
+		const oldSpellResRef = owner.SpellResRef;
+		for (const ref of [fx.Resource, fx.Resource2, fx.Resource3, fx.Resource4]) {
+			if (!ref) continue;
+			// at least fire shields also have a range check
+			if (fx.Parameter2 === P.COND_GOTHIT) {
+				const dist = getSpellDistance(ref, target, actor.Pos, ctx.gameData);
+				if (!dist || !withinPersonalRange(target, actor, dist)) {
+					ctx.displayConstantStringName?.(target, "ContingencyFail");
+					continue;
+				}
+			}
+			// no casting animation, no deplete, instant, no interrupt
+			owner.directlyCastSpell(actor, ref, fx.Power, true, false);
+			// a marker, so two fire-shielded mages don't almost instantly kill each other
+			fx.Parameter4 = actor.getGlobalID();
+			fx.Parameter5 = gameTime;
+		}
+		owner.setSpellResRef(oldSpellResRef);
+		// contingencies only run once: remove ourselves
+		if (fx.Parameter3) return FX_RESULT.NOT_APPLIED;
+	}
 	return FX_RESULT.APPLIED;
 }
 
-// fx_generate_wish (op 0x137, FXOpcodes.cpp:7966) — the wishcode table WIS
-// check; the table roll rides a seam.
-function fxGenerateWish(_o, target, fx, ctx) {
+// fx_generate_wish (op 0x137, FXOpcodes.cpp:7966–7998) — pick a wishcode.2da row whose
+// [min, max] range holds the target's WIS (or Parameter2 stat), scanning down from a
+// random row, and apply its spell. The unsigned index wrap is kept: once the scan passes
+// row 0 it checks the last row and then ends one row further down.
+function fxGenerateWish(owner, target, fx, ctx) {
 	if (!fx.Parameter2) fx.Parameter2 = IE.IE_WIS;
+	const stat = target.getSafeStat(fx.Parameter2);
 	if (!fx.Resource) fx.Resource = "wishcode";
-	ctx.rollWish?.(target, fx);
-	return FX_RESULT.APPLIED;
+	const tm = ctx.gameData?.loadTable?.(fx.Resource);
+	if (!tm) return FX_RESULT.NOT_APPLIED;
+	const max = tm.getRowCount();
+	const tmp = RAND(1, max);
+	let i = tmp;
+	let pass = true;
+	for (;;) {
+		i--; // -1 stands for TableMgr::npos
+		if (i === tmp || !pass) break;
+		if (i === -1) {
+			pass = false;
+			i = max - 1;
+		}
+		const statMin = Number.parseInt(tm.queryField(i, 1), 10);
+		const statMax = Number.parseInt(tm.queryField(i, 2), 10);
+		if (stat >= statMin && stat <= statMax) break;
+	}
+	ctx.applySpell?.(tm.queryField(i, 0), target, owner, fx.Power);
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_immune_to_weapon (op 0x78 "Protection:Weapons", FXOpcodes.cpp:3922) — the
@@ -4176,7 +4380,7 @@ function fxDisableSpellcasting(_o, target, fx, ctx) {
 		if (tmp < 7) STAT_BIT_OR(target, IE.IE_CASTING, DSC_BITS_BG2[tmp]);
 	}
 	if (fx.FirstApply && target.getStat(IE.IE_EA) < IE.EA_CONTROLLABLE) {
-		if (displayWarning) ctx.displayDisabledMageSpells?.(target);
+		if (displayWarning) ctx.displayConstantStringName?.(target, "DisabledMageSpells");
 		ctx.setEventFlag?.(8 /* EF_ACTION */);
 	}
 	return FX_RESULT.APPLIED;
@@ -4187,7 +4391,7 @@ function fxDisableSpellcasting(_o, target, fx, ctx) {
 function fxCreateContingency(_o, target, fx, ctx) {
 	if (ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
 	if (target.fxqueue.hasEffectWithSource("CastSpellOnCondition", fx.SourceRef)) {
-		ctx.displayContingencyDupe?.(target);
+		ctx.displayConstantStringName?.(target, "ContingencyDupe");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (target.InParty) {
@@ -4238,6 +4442,46 @@ function fxDamageAnimation(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// GetFamiliar (FXOpcodes.cpp:5603–5659): create the familiar as EA_FAMILIAR next to the
+// effect point, make it an NPC, give it FamiliarBond (half its HP), the FamiliarMarker
+// (2 on ToB) and the summoner +half-HP max-HP bonus, and play Resource2 once.
+function getFamiliar(owner, target, fx, resource, ctx) {
+	const fam = ctx.gameData?.getCreature?.(resource);
+	if (!fam) return null;
+	fam.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	// when upgrading, the script needn't trigger again
+	if (owner) fam.objects.LastSummoner = owner.getGlobalID();
+	const map = target.getCurrentArea();
+	if (!map) return null;
+	map.addActor(fam, true);
+	fam.setPosition(fx.Pos, true);
+	fam.refreshEffects();
+	// make the familiar an NPC (MoveGlobal needs this)
+	const game = ctx.game ?? target.getCurrentArea()?.game;
+	game?.addNPC(fam);
+	const half = Math.trunc(fam.getBase(IE.IE_HITPOINTS) / 2);
+	const q = target.fxqueue;
+	const apply = (ref, p1, p2, who) => {
+		const newfx = q.createEffect({ name: ref, opcode: -1 }, p1, p2, FX_DURATION.INSTANT_PERMANENT);
+		if (newfx) ctx.applyEffect?.(newfx, who, who);
+	};
+	apply("FamiliarBond", half, 0, fam);
+	// the familiar marker needs to be set to 2 in case of ToB
+	apply("FamiliarMarker", game?.expansion === 5 /* GAME_TOB */ ? 2 : 0, 0, fam);
+	// max-HP bonus of half the familiar's hp (none again on an upgrade: an original bug)
+	if (owner) apply("MaximumHPModifier", half, MOD_TYPE.ADDITIVE, owner);
+	if (fx.Resource2) {
+		const vvc = ctx.gameData?.getScriptedAnimation?.(fx.Resource2, false);
+		if (vvc) {
+			// the final position of the familiar, not the original target point
+			vvc.setPos(fam.Pos);
+			vvc.playOnce();
+			map.addVVCell(vvc);
+		}
+	}
+	return fam;
+}
+
 // fx_find_familiar (op 0xc0, FXOpcodes.cpp:5665) — the alignment-based familiar
 // lookup; the GetFamiliar summon rides a seam.
 function fxFindFamiliar(owner, target, fx, ctx) {
@@ -4245,12 +4489,12 @@ function fxFindFamiliar(owner, target, fx, ctx) {
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED; // delay until area
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	if (game?.familiarBlock) {
-		ctx.displayFamiliarBlock?.(target);
+		ctx.displayConstantStringName?.(target, "FamiliarBlock");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	// the protagonist is ALWAYS in the first slot
 	if (game?.protagonist !== 2 /* Team */ && game?.getPC(0, false) !== target) {
-		ctx.displayFamiliarProtagonistOnly?.(target);
+		ctx.displayConstantStringName?.(target, "FamiliarProtagonistOnly");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	if (fx.Parameter2 !== 2) {
@@ -4267,7 +4511,7 @@ function fxFindFamiliar(owner, target, fx, ctx) {
 		fx.Resource = game?.expansion === 5 /* GAME_TOB */ ? `${base.slice(0, 6)}25` : base;
 		fx.Parameter2 = 2;
 	}
-	ctx.getFamiliar?.(owner, target, fx, fx.Resource);
+	getFamiliar(owner, target, fx, fx.Resource, ctx);
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -4280,7 +4524,7 @@ function fxFamiliarMarker(_o, target, fx, ctx) {
 	if (fx.Parameter1 !== 2 && game?.expansion === 5 /* GAME_TOB */) {
 		const resource = `${target.getScriptName().slice(0, 6)}25`;
 		fx.Parameter1 = 2; // trigger the upgrade only once
-		const fam = ctx.getFamiliar?.(null, target, fx, resource);
+		const fam = getFamiliar(null, target, fx, resource, ctx);
 		if (fam) {
 			target.destroySelf?.();
 			return FX_RESULT.NOT_APPLIED;
@@ -4298,39 +4542,114 @@ function fxFamiliarMarker(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_set_area_effect (op 0xfc "SetTrap", FXOpcodes.cpp:7061) — the trap-limit /
-// under-attack guards; the trap placement rides a seam.
+// fx_set_area_effect (op 0xfc "SetTrap", FXOpcodes.cpp:7061–7114) — a thief's snare:
+// the saved-trap limit and under-attack guards, the set-traps roll (failure may spring the
+// "F" spell on the setter), then the trap is cast at the point.
 function fxSetTrap(owner, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map || !owner) return FX_RESULT.NOT_APPLIED;
-	if (ctx.getTrapCount?.(map) + 1 > (ctx.gameData?.getTrapLimit?.(owner) ?? 0)) {
-		ctx.displayNoMoreTraps?.(target);
+	// check if the new trap count is cheesy (only saved traps count)
+	if (map.getTrapCount() + 1 > (ctx.gameData?.getTrapLimit?.(owner) ?? 0)) {
+		ctx.displayConstantStringName?.(target, "NoMoreTraps");
 		return FX_RESULT.NOT_APPLIED;
 	}
-	if (ctx.getNearestEnemyOf?.(map, target)) {
-		ctx.displayMayNotSetTrap?.(target);
+	// check if we are under attack
+	if (getNearestEnemyOf(map, target, ORIGIN_SEES_ENEMY | ENEMY_SEES_ORIGIN, ctx.hasFeature)) {
+		ctx.displayConstantStringName?.(target, "MayNotSetTrap");
 		return FX_RESULT.NOT_APPLIED;
 	}
-	ctx.placeTrap?.(owner, target, fx, map);
+	let skill = 0;
+	let roll = 0;
+	let level = 0;
+	if (owner.Type === ScriptableType.ST_ACTOR) {
+		skill = owner.getStat(IE.IE_SETTRAPS);
+		roll = Math.min(100, Math.max(1, target.luckyRoll(1, 100, 0, LR.NEGATIVE)));
+		// bg2 hla traps were hardcoded to never fail
+		if (fx.Resource.toUpperCase().startsWith("SPCL9")) roll = 0;
+		// assuming a functioning thief, but allowing modded exceptions
+		level = owner.getThiefLevel() || owner.getXPLevel(false);
+	}
+	if (roll > skill) {
+		ctx.displayConstantStringName?.(target, "SnareFailed");
+		if (target.luckyRoll(1, 100, 0) < 25) {
+			ctx.applySpell?.(`${fx.Resource.slice(0, 7)}F`, target, owner, fx.Power);
+		}
+		return FX_RESULT.NOT_APPLIED;
+	}
+	ctx.displayConstantStringName?.(target, "SnareSucceed");
+	target.verbalConstant(72 /* Verbal::TrapSet */);
+	// save the current spell ref, so the rest of its effects can be applied afterwards
+	const oldSpellResRef = owner.SpellResRef;
+	owner.directlyCastSpellPoint(fx.Pos, fx.Resource, level, true, false);
+	owner.setSpellResRef(oldSpellResRef);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_alter_animation (op 0x153, FXOpcodes.cpp:8568) — alter matching area
-// animations; the animation iteration rides a seam.
+// fx_alter_animation (op 0x153, FXOpcodes.cpp:8568–8600) — every area animation named
+// with the Resource prefix (within IsVariable of the point on the EE opcode) gets a spell
+// hit projectile and its sequence bits changed by the Parameter1 BitOp, then restarts.
 function fxAlterAnimation(owner, _target, fx, ctx) {
 	const map = owner.getCurrentArea();
 	if (!map) return FX_RESULT.NOT_APPLIED;
-	ctx.alterAreaAnimations?.(owner, map, fx);
+	const prefix = fx.Resource.toUpperCase();
+	for (const an of map.animations ?? []) {
+		// only animations with 8 letters could be used: iwd uses 8 letters
+		if (!an.Name.toUpperCase().startsWith(prefix)) continue;
+		if (fx.Opcode === 0x153 && (!fx.IsVariable || distance(fx.Pos, an.Pos) > fx.IsVariable))
+			continue;
+		// play the spell hit animation
+		const pro = ctx.getProjectileByIndex?.(fx.Parameter2);
+		if (pro) {
+			pro.setCaster(fx.CasterID, fx.CasterLevel);
+			map.addProjectile(pro, an.Pos, an.Pos);
+		}
+		// 0->4, 1->5, 2->6, 3->7 and back, by the standard modifier codeset
+		const value = fx.Parameter1 >>> 16;
+		an.sequence = setBits(an.sequence, value, fx.Parameter1 & 0xffff) ?? an.sequence;
+		an.frame = 0;
+		an.animation = [];
+		an.initAnimation();
+	}
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cutscene2 (op 0x152, FXOpcodes.cpp:7767) — the cutscene saved-locations
-// modes; the location handling rides a seam.
+// fx_cutscene2 (op 0x152, FXOpcodes.cpp:7767–7815) — store the party's locations (1: the
+// saved locations, 2: none, else the plane locations), enter cutscene mode and run the
+// cut250a (or Resource) script's blocks.
 function fxCutScene2(_o, _target, fx, ctx) {
 	if (ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
 	const game = ctx.game;
 	if (!game) return FX_RESULT.NOT_APPLIED;
-	ctx.runCutScene2?.(game, fx);
+	const store = (clear, entry) => {
+		clear();
+		for (let i = 0; i < game.getPartySize(false); i++) {
+			const act = game.getPC(i, false);
+			const gle = entry(i);
+			if (act && gle) {
+				gle.x = act.Pos.x;
+				gle.y = act.Pos.y;
+				gle.area = act.AreaName;
+			}
+		}
+	};
+	switch (fx.Parameter1) {
+		case 1: // simple party locations
+			store(
+				() => game.clearSavedLocations(),
+				(i) => game.getSavedLocationEntry(i),
+			);
+			break;
+		case 2: // no store
+			break;
+		default: // original plane locations
+			store(
+				() => game.clearPlaneLocations(),
+				(i) => game.getPlaneLocationEntry(i),
+			);
+	}
+	ctx.setCutSceneMode?.(true);
+	// GemRB enhancement: allow a custom resource
+	ctx.runScript?.(fx.Parameter2 ? fx.Resource : "cut250a");
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -4367,9 +4686,8 @@ function fxModalStateCheck(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_find_traps (op 0x96, FXOpcodes.cpp:4840) — reveal trapped doors/containers/
-// triggers + secret doors + dispel illusions in range. The door/container/trap
-// detection rides seams; the detect-illusion resolution is ported here.
+// fx_find_traps (op 0x96, FXOpcodes.cpp:4840–4931) — reveal trapped doors/containers/
+// triggers + secret doors + dispel illusions within half the visual range.
 function fxFindTraps(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
@@ -4389,7 +4707,8 @@ function fxFindTraps(_o, target, fx, ctx) {
 			}
 			break;
 		case 3: // detect secret doors
-			skill = target.luckyRoll(1, 100, 0, 0) + (ctx.resolveStatBonus?.(target, "dstable") ?? 0);
+			skill =
+				target.luckyRoll(1, 100, 0, 0) + (ctx.gameData?.resolveStatBonus(target, "dstable") ?? 0);
 			detecttraps = false;
 			break;
 		case 2: // automatic secret door detection
@@ -4401,7 +4720,13 @@ function fxFindTraps(_o, target, fx, ctx) {
 			break;
 	}
 	// doors: secret detection + trap notice
-	ctx.detectDoors?.(target, map, skill, id, range, detecttraps);
+	const tm = map.tileMap;
+	for (const door of tm?.getDoors() ?? []) {
+		if (!withinRange(target, door.Pos, range)) continue;
+		door.tryDetectSecret(skill, id);
+		// when was the door trap noticed
+		if (detecttraps && door.visible()) door.detectTrap(skill, id);
+	}
 	// detect illusions?
 	if (diSkill !== 9999) {
 		const diRange = Math.min(15, range); // in case we were blinded; value a guess
@@ -4425,8 +4750,12 @@ function fxFindTraps(_o, target, fx, ctx) {
 	}
 	if (!detecttraps) return FX_RESULT.NOT_APPLIED;
 	// containers + trap regions
-	ctx.detectContainers?.(target, map, skill, id, range);
-	ctx.detectTrapRegions?.(target, map, skill, id, range);
+	for (const container of tm?.getContainers() ?? []) {
+		if (withinRange(target, container.Pos, range)) container.detectTrap(skill, id);
+	}
+	for (const trap of tm?.getInfoPoints() ?? []) {
+		if (withinRange(target, trap.Pos, range)) trap.detectTrap(skill, id);
+	}
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -4475,7 +4804,7 @@ function fxCreateMagicItem(_o, target, fx, ctx) {
 		if (target.inventory.getItemFlag(slot) & IE_INV_ITEM.TWOHANDED) {
 			if (!target.inventory.isSlotEmpty(target.inventory.getShieldSlot())) {
 				target.inventory.removeItem(slot);
-				ctx.displaySpellFailedOffhand?.(target);
+				ctx.displayConstantStringNameString?.(target, "SpellFailed", "OffhandUsed");
 				return FX_RESULT.NOT_APPLIED;
 			}
 		}
@@ -4548,8 +4877,17 @@ function fxRemoveInventoryItem(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_polymorph (op 0x87, FXOpcodes.cpp:4400) — the polymorph cache + stat copy;
-// the creature-stat lookup rides a seam.
+// CopyPolymorphStats (FXOpcodes.cpp:4381–4398): the polystat stats of the new creature
+// into the target's polymorph cache; the stance resets (some forms lack conjure anims).
+function copyPolymorphStats(source, target, polystats) {
+	for (let i = 0; i < polystats.length; i++) {
+		target.polymorphCache.stats[i] = source.Modified[polystats[i]];
+	}
+	target.setStance(IE_ANI.AWAKE);
+}
+
+// fx_polymorph (op 0x87, FXOpcodes.cpp:4400–4459) — turn into the Resource creature: the
+// polymorph cache (Actor.h:523) keeps only the polystat.2da stats of the last form.
 function fxPolymorph(_o, target, fx, ctx) {
 	if (!ctx.gameData?.exists?.(fx.Resource, 0x3f1 /* IE_CRE_CLASS_ID */)) {
 		// kill all polymorph effects + destroy the magic item slot
@@ -4557,9 +4895,23 @@ function fxPolymorph(_o, target, fx, ctx) {
 		target.inventory.removeItem(Inventory.getMagicSlot());
 		return FX_RESULT.NOT_APPLIED;
 	}
+	// kill all other polymorph effects
 	if (fx.FirstApply) target.fxqueue.removeAllEffects(ctx.resolveEffect("Polymorph"));
-	const stats = ctx.getPolymorphStats?.(target, fx.Resource);
-	if (!stats) return FX_RESULT.NOT_APPLIED;
+	const polystats = ctx.gameData.getPolymorphStats?.() ?? [];
+	let cached = true;
+	if (!target.polymorphCache) {
+		cached = false;
+		target.polymorphCache = { Resource: "", stats: [] };
+	}
+	if (!cached || fx.Resource.toUpperCase() !== target.polymorphCache.Resource.toUpperCase()) {
+		const newCreature = ctx.gameData.getCreature?.(fx.Resource);
+		// existence was already checked
+		if (!newCreature) return FX_RESULT.NOT_APPLIED;
+		target.polymorphCache.Resource = fx.Resource;
+		copyPolymorphStats(newCreature, target, polystats);
+	}
+	const stats = target.polymorphCache.stats;
+	// copy all polymorphed stats
 	if (!fx.Parameter2) {
 		STAT_SET(target, IE.IE_POLYMORPHED, 1);
 		STAT_BIT_OR(target, IE.IE_CASTING, 6); // disable mage and cleric spells
@@ -4569,7 +4921,7 @@ function fxPolymorph(_o, target, fx, ctx) {
 		// copy only the animation ID (line 23 in polystat.2da)
 		target.setStat(IE.IE_ANIMATION_ID, stats[23], 1);
 	} else {
-		ctx.applyPolymorphStats?.(target, stats);
+		for (let i = 0; i < polystats.length; i++) target.setStat(polystats[i], stats[i], 1);
 	}
 	return FX_RESULT.APPLIED;
 }
@@ -4615,9 +4967,9 @@ function fxProjectImage(_o, target, fx, ctx) {
 
 // fx_static_charge (op 0x108/0x14d, FXOpcodes.cpp:8458) — a delayed charge that
 // strikes a random seen enemy; the damage spell rides a seam.
-function fxStaticCharge(_o, target, fx, ctx) {
+function fxStaticCharge(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN)) {
-		ctx.displayStaticDissipate?.(target);
+		ctx.displayConstantStringName?.(target, "StaticDissipate");
 		return FX_RESULT.NOT_APPLIED;
 	}
 	let ret = FX_RESULT.APPLIED;
@@ -4625,21 +4977,43 @@ function fxStaticCharge(_o, target, fx, ctx) {
 		ret = FX_RESULT.NOT_APPLIED;
 		if (fx.Parameter1 === 0) return ret; // prevent underflow
 	}
+	// ee level param and unhardcoded delay
+	const level = Math.max(1, fx.Parameter2);
 	const delay =
 		fx.IsVariable * 10 || (ctx.time?.rounds_per_turn ?? 0) * (ctx.time?.round_size ?? 0);
+	let spell = fx.Resource;
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
 	fx.Duration = (game?.gameTime ?? 0) + delay;
 	fx.Parameter1--;
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
-	const victim = ctx.getRandomEnemySeen?.(map, target);
+	// targeted on the caster: find a damage target manually
+	const victim = map.getRandomEnemySeen(target);
 	if (!victim) {
-		ctx.displayStaticDissipate?.(target);
+		ctx.displayConstantStringName?.(target, "StaticDissipate");
 		return FX_RESULT.APPLIED;
 	}
 	victim.Modified[IE.IE_EXTSTATE_ID] |= IE.EXTSTATE_STATIC_CHARGE;
-	ctx.staticChargeStrike?.(target, victim, fx);
+	// ee style
+	if (fx.Opcode === 0x14d) {
+		if (!spell) spell = `${fx.SourceRef.slice(0, 7)}B`;
+		ctx.applySpell?.(spell, victim, owner, level);
+		return ret;
+	}
+	// iwd2 style
+	if (spell) {
+		ctx.applySpell?.(spell, victim, owner, fx.Power);
+		return ret;
+	}
+	// how style: DICE_ROLL(0) electricity damage
+	victim.damage(
+		ctx.roll(fx.DiceThrown, fx.DiceSides, 0),
+		DAMAGE.DAMAGE_ELECTRICITY,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.SavingThrowType,
+	);
 	return ret;
 }
 
@@ -4664,7 +5038,9 @@ const WING_BUFFET_COORDS = [
 	[4, 9],
 ];
 function fxWingBuffet(_o, target, fx, ctx) {
-	if ((target.getCircleSize?.() ?? 0) > 5 || ctx.buffetImmune?.(target))
+	// immunity by creature size, or the animation's AV_BUFFET_IMMUNITY flag
+	const anims = target.getAnims();
+	if (anims && (anims.getCircleSize() > 5 || anims.getFlags() & AV_BUFFET_IMMUNITY))
 		return FX_RESULT.NOT_APPLIED;
 	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
@@ -4899,12 +5275,12 @@ function fxDamage(_owner, target, fx, ctx) {
 	let modtype = fx.Parameter2 & 3;
 	if (modtype === 3) modtype &= ~3;
 	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
-	const source = caster?.isActor?.() ? caster : null;
+	const source = caster?.Type === ScriptableType.ST_ACTOR ? caster : null; // Scriptable::As<Actor>
 
 	// FistOnly: waits for SLOT_FIST; while waiting, later opcodes don't evaluate
 	if (
 		fx.IsVariable & DamageFlags.FistOnly &&
-		source?.inventory?.isSlotEmpty?.(source.inventory.fistSlot?.() ?? 0)
+		source?.inventory?.isSlotEmpty(Inventory.getFistSlot())
 	) {
 		return FX_RESULT.ABORT;
 	}

@@ -153,7 +153,7 @@ test("ARE mounting preserves the script, authored geometry and feature-specific 
 	assert.equal(info.getUsePoint(), _TRAP_USEPOINT);
 	assert.deepEqual(info.Pos, new Point(200, 240));
 	assert.deepEqual(info.BBox, new Region(100, 100, 20, 20));
-	assert.equal(info.overHead.GetText(), "strref 123");
+	assert.equal(info.overHead.getText(), "strref 123");
 	assert.deepEqual(created, [["test", info, 0, false]]);
 	assert.equal(tiles.getInfoPoint("TravelHere"), info);
 	assert.equal(tiles.getInfoPoint(0), info);

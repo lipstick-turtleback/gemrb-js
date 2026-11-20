@@ -334,7 +334,11 @@ export class Game extends Scriptable {
 		// started after the area was loaded so its effect pass can finish them.
 		this.placePersistents(map, name);
 		if (map.masterArea) this.lastMasterArea = name;
-		this.services.enterArea?.(map, this.isDay(), this);
+		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
+		map.changeMap(this.isDay());
+		map.setupAmbients();
+		this.changeSong(false, true);
+		this.infravision();
 		return map;
 	}
 
@@ -1442,7 +1446,7 @@ export class Game extends Scriptable {
 	incrementChapter() {
 		this.locals.incrementOrCreate("CHAPTER", 1, this.svc().hasFeature(GFFlags.NO_NEW_VARIABLES));
 		for (const pc of this.pcs) {
-			pc.PCStats?.IncrementChapter();
+			pc.PCStats?.incrementChapter();
 		}
 	}
 
@@ -1594,6 +1598,17 @@ export class Game extends Scriptable {
 	}
 
 	/** PartyMemberDied (Game.cpp:1339–1374) — mechanical port, unverified. */
+	/** HasSpecialDeathReaction (Game.cpp:1330–1336): death.2da, row = the reacting PC's
+	 * script name, column = the dead one's; any value not starting with '0' reacts. */
+	hasSpecialDeathReaction(scriptName, deadName) {
+		const tm = this.services.gameData?.loadTable?.("death", true);
+		if (!tm) return false;
+		const row = tm.rowIndex(scriptName);
+		const col = tm.columnIndex?.(deadName) ?? -1;
+		const value = row < 0 || col < 0 ? tm.defaultValue : tm.queryField(row, col);
+		return String(value ?? "0")[0] !== "0";
+	}
+
 	partyMemberDied(actor) {
 		const area = actor.getCurrentArea(); // may be null in extreme cases
 		const size = this.pcs.length;
@@ -1605,7 +1620,7 @@ export class Game extends Scriptable {
 			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
 			if (pc.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) continue;
 			if (pc.getCurrentArea() !== area) continue;
-			if (this.hasSpecialDeathReaction?.(pc.getScriptName(), actor.getScriptName())) {
+			if (this.hasSpecialDeathReaction(pc.getScriptName(), actor.getScriptName())) {
 				react = pc;
 				break;
 			} else if (react === null) {

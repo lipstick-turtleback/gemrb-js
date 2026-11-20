@@ -52,7 +52,7 @@ import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
-import { ItemTypeTable, loadGemRBFeatures } from "./core/Interface.js";
+import { ItemTypeTable, loadGemRBFeatures, summonCreature } from "./core/Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -108,7 +108,7 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
-import { IE } from "./includes/ie_stats.js";
+import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
@@ -986,6 +986,114 @@ export async function bootEngine({
 				target.objects.LastHitter = caster.getGlobalID();
 			}
 		},
+		// --- the `core->`/`displaymsg->` reach of the opcode handlers. Every one was unset
+		// until 2026-11-20, so the handlers' `ctx.x?.()` calls silently did nothing. ---
+		// Interface::SummonCreature (Interface.cpp:1691–1828): ops 67, 127, 151, 331
+		summonCreature: (...args) =>
+			summonCreature(
+				{
+					get game() {
+						return gameRef.game;
+					},
+					get gameData() {
+						return gameData;
+					},
+					applyEffect: (fx, target, caster) => actorServices.applyEffect(fx, target, caster),
+					createEffect: (ref, p1, p2, timing) =>
+						new EffectQueue(fxServices).createEffect(ref, p1, p2, timing),
+					displayConstantString: (idx) => emitString(hcString(idx), null),
+					defaultTicksPerSec: timeStruct.defaultTicksPerSec,
+				},
+				...args,
+			),
+		// Interface::ApplySpell / ApplySpellPoint / ApplyEffect (Interface.cpp:3648–3689)
+		applySpell: (ref, target, caster, level) =>
+			actorServices.applySpell(ref, target, caster, level),
+		applySpellPoint: (ref, area, pos, caster, level) => {
+			const spell = gameData.getSpell(ref, true);
+			if (!spell || !area) return;
+			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
+			const pro = spell.getProjectile(caster, header, level, pos, caster.services);
+			if (!pro) return;
+			pro.setCaster(caster.getGlobalID(), level);
+			area.addProjectile(pro, caster.Pos, pos);
+		},
+		applyEffect: (fx, target, caster) => actorServices.applyEffect(fx, target, caster),
+		// the audio player's Play (sounds are a no-op seam for now; a strref's sound is skipped)
+		playSound: (ref) => {
+			if (typeof ref === "string") playSoundRes(ref);
+		},
+		getString: (strref) => getString(strref),
+		personalDistance: (a, b) => personalDistanceScriptables(a, b),
+		// DisplayStringCore(target, str, DS_HEAD) (GSUtils.cpp:513–557)
+		displayStringCore: (target, strref) => displayScriptString(target, strref, DSF.HEAD),
+		// displaymsg->DisplayStringName / DisplayConstantStringName (DisplayMessage.cpp)
+		displayStringName: (strref, target) => displayScriptString(target, strref, 0),
+		displayConstantStringName: (target, name = "") =>
+			emitString(hcString(HCStrings[name] ?? name, target), target),
+		// DisplayConstantStringNameString (DisplayMessage.cpp): "<name>: <a> <b>"
+		displayConstantStringNameString: (target, a, b) =>
+			emitString(`${hcString(HCStrings[a], target)} ${hcString(HCStrings[b], target)}`, target),
+		// DisplayStringCoreVC(target, vc, DS_HEAD) (GSUtils.cpp:434–466)
+		displayStringCoreVC: (target, vc) => displayStringCoreVC(target, vc, DSF.HEAD),
+		// GameScript::EvaluateString (GameScript.cpp:2004–2018)
+		evaluateString: (sender, text) => script?.runtime.evaluateString(sender, text) ?? 0,
+		// GlobalTimer::SetScreenShake (GlobalTimer.cpp:150–156)
+		setScreenShake: (x, y, count) => timer.setScreenShake(new Point(x, y), count),
+		// Map::Sparkle (Map.cpp:3415–3459)
+		sparkle: (map, duration, color, type, pos, zpos) =>
+			map.sparkle(duration, color, type, pos, 0, zpos),
+		// Interface::SetEventFlag and the dictionary the GUI scripts read
+		setEventFlag: (flag) => {
+			eventFlag |= flag;
+		},
+		setDictionary: (entries) => {
+			for (const [k, v] of Object.entries(entries)) dictionary.set(k, v);
+		},
+		// ProjectileServer::GetProjectileByIndex (fx_alter_animation's spell hit)
+		getProjectileByIndex: (idx) => projectileServer.getProjectileByIndex(idx),
+		// core->SetCutSceneMode and a GameScript(resRef, game)->EvaluateAllBlocks() (fx_cutscene2)
+		setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
+		runScript: (ref) => script?.runtime.startCutScene(ref, gameRef.game, 0),
+		// fx_teleport_to_target's GetAllObjects(map, target, [ENEMY], GA_NO_DEAD) (FXOpcodes.cpp:7527–7530)
+		getEnemies: (map, target) => {
+			const object = script?.textCompiler.generateAction("Attack([ENEMY])")?.objects[1];
+			if (!object) return [];
+			const tgts = script.runtime.matching.getAllObjects(map, target, object, GA.NO_DEAD, false);
+			const out = [];
+			for (let i = 0; i < (tgts?.Count() ?? 0); i++) {
+				const t = tgts.GetTarget(i, 0 /* ST_ACTOR */);
+				if (t) out.push(t);
+			}
+			return out;
+		},
+		// Actor::CopySelf (Actor.cpp:10664–10720): Mislead / Project Image / Simulacrum
+		copySelf: (target, mislead) => target.copySelf(mislead),
+		querySlot: (idx) => gameRef.game?.slotTable?.slots[idx]?.slot ?? idx,
+		querySlotEffects: (idx) => gameRef.game?.slotTable?.slots[idx]?.effects ?? 0,
+		// fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911): "a simplified Actor::Panic"
+		panicFlee: (_owner, target, fx) => {
+			const game = gameRef.game;
+			if (target.InParty) game?.selectActor(target, false, 0 /* SELECT_NORMAL */);
+			target.verbalConstant(1 /* Verbal::Panic */, gameData.getVBData("SPECIAL_COUNT"));
+			const caster = fxctx.getCasterObject(fx);
+			const compiler = script?.textCompiler;
+			if (!compiler) return;
+			const action = caster
+				? compiler.generateActionDirect(
+						hf(GFFlags.IWD_MAP_DIMENSIONS)
+							? "RunAwayFrom([-1],300)"
+							: "RunAwayFromNoInterrupt([-1],300)",
+						caster,
+					)
+				: compiler.generateAction("RandomWalk()");
+			if (!action) return;
+			action.int0Parameter = timeStruct.round_size;
+			action.int2Parameter = 1; // mark as our own
+			const current = target.getCurrentAction();
+			if (current && current.int2Parameter === 1) target.releaseCurrentAction();
+			target.addActionInFront(action);
+		},
 	};
 
 	// EffectQueue dispatch services shared by every actor/projectile queue.
@@ -1532,20 +1640,6 @@ export async function bootEngine({
 	actorServices.maxLevelForHpRoll = classTables.maxLevelForHpRoll;
 	actorServices.classesiwd2 = classTables.classesiwd2;
 	actorServices.className2ID = classTables.className2ID;
-	// GetFighterLevel et al. (Actor.h:1010–1024) = GetClassLevel(ISCLASS).
-	const classLevel = (is) => (actor) => actor.getClassLevel(is);
-	actorServices.getFighterLevel = classLevel(ISCLASS.FIGHTER);
-	actorServices.getMageLevel = classLevel(ISCLASS.MAGE);
-	actorServices.getThiefLevel = classLevel(ISCLASS.THIEF);
-	actorServices.getBarbarianLevel = classLevel(ISCLASS.BARBARIAN);
-	actorServices.getBardLevel = classLevel(ISCLASS.BARD);
-	actorServices.getClericLevel = classLevel(ISCLASS.CLERIC);
-	actorServices.getDruidLevel = classLevel(ISCLASS.DRUID);
-	actorServices.getMonkLevel = classLevel(ISCLASS.MONK);
-	actorServices.getPaladinLevel = classLevel(ISCLASS.PALADIN);
-	actorServices.getRangerLevel = classLevel(ISCLASS.RANGER);
-	actorServices.getSorcererLevel = classLevel(ISCLASS.SORCERER);
-	actorServices.getShamanLevel = classLevel(ISCLASS.SHAMAN);
 	// GetHpAdjustment's CON bonus (Interface.cpp:3996, hpconbon columns).
 	actorServices.getConstitutionBonus = (column, value) =>
 		getConstitutionBonus(gameData, column, value);
@@ -1607,9 +1701,9 @@ export async function bootEngine({
 	// Interface::EventFlag (Interface.h:186) and the HandleEvents slice GameControl needs
 	// (Interface.cpp:716–805): EF_RESETTARGET is deferred to the next frame, so a click
 	// handler that raises it still sees its own target mode (HandleDoor's bash check).
-	const EF_ACTION = 32;
+	const EF_ACTION = 8; // Interface.h:154–167
 	const EF_OPENSTORE = 256;
-	const EF_TARGETMODE = 1024;
+	const EF_TARGETMODE = 4096;
 	const EF_RESETTARGET = 2048;
 	let eventFlag = 0;
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
@@ -1840,24 +1934,30 @@ export async function bootEngine({
 	 * tilemap and `N` tilesets at night for extended-night areas), the doors' tile
 	 * indices (GetDoorIndices, WEDImporter.cpp:219–250) and the wall polygons.
 	 */
-	function loadAreaTerrain(map, record) {
-		const wedName = record.header.wedResRef || map.getScriptName?.();
-		const night = Boolean(record.header.isExtendedNight) && !(game.isDay?.() ?? true);
-		const nightWed = night ? cache.peekWed(`${wedName.slice(0, 7)}N`) : null;
-		const wed = nightWed ?? cache.peekWed(wedName);
+	/**
+	 * The WED/TIS half of AREImporter::GetMap and ChangeMap (AREImporter.cpp:370–431): read
+	 * the day or the `N` night WED into the TileMap, then the door tile indices
+	 * (GetDoorIndices). On a day/night change the doors keep their open state. Returns the
+	 * WED, or null when the tileset is missing ("No tile map available").
+	 */
+	function changeMapTerrain(map, wedName, day, keepDoorState) {
+		const ref = day ? wedName : `${wedName.slice(0, 7)}N`;
+		const wed = cache.peekWed(ref);
 		if (!wed) {
-			logTo(logger, LOG_LEVEL.ERROR, "AREImporter", `No tile map available (${wedName}).`);
-			return;
+			logTo(logger, LOG_LEVEL.ERROR, "AREImporter", `No tile map available (${ref}).`);
+			return null;
 		}
 		const tm = map.tileMap;
 		tm.clearOverlays();
 		getTileMap(wed, tm, {
-			getTis: (ref) => cache.peekTis(ref),
-			existsTis: (ref) => cache.existsTis(ref),
+			getTis: (r) => cache.peekTis(r),
+			existsTis: (r) => cache.existsTis(r),
 			makeOverlay: (size) => new TileOverlay(size, { game, hasFeature: hf }),
-			extendedNight: Boolean(nightWed),
+			extendedNight: !day,
 			getMilliseconds,
 		});
+		map.DayNight = day;
+		tm.updateDoors();
 		// door tiles: each door's WED entry names its tile cells and which slot is closed
 		const wedDoors = new Map();
 		for (let i = 0; i < (wed.doorsCount ?? 0); i++) {
@@ -1870,11 +1970,26 @@ export async function bootEngine({
 				logTo(logger, LOG_LEVEL.ERROR, "WEDImporter", `Found door without WED entry! (${door.ID})`);
 				continue;
 			}
+			const oldOpen = door.isOpen();
 			door.setTiles([...d.tiles]);
 			door.closedIndex = d.closed ? 1 : 0;
+			// reset the open state to the one in the old wed (AREImporter.cpp:424–428)
+			if (keepDoorState) door.setDoorOpen(oldOpen, false, 0);
 		}
 		tm.updateDoors();
-		map.setWallGeometry(wed);
+		return wed;
+	}
+
+	/** The area load's terrain (AREImporter::GetMap): the night WED at night in an
+	 * extended-night area, then the walls. */
+	function loadAreaTerrain(map, record) {
+		const wedName = record.header.wedResRef || map.getScriptName?.();
+		map.WEDResRef = wedName;
+		const night = Boolean(record.header.isExtendedNight) && !(game.isDay?.() ?? true);
+		const wed =
+			(night ? changeMapTerrain(map, wedName, false, false) : null) ??
+			changeMapTerrain(map, wedName, true, false);
+		if (wed) map.setWallGeometry(wed);
 	}
 
 	const game = new Game({
@@ -1926,6 +2041,9 @@ export async function bootEngine({
 					checkOnDeath: (actor) => actor.checkOnDeath(),
 					// Door::ToggleTiles open/close sounds
 					playSound: (ref) => playSoundRes(ref),
+					// Map::ChangeMap → AREImporter::ChangeMap: the day/night tileset swap. The
+					// searchmap/lightmap TileProps stay the host's (composeAreaView).
+					changeMapTileset: (m, day) => Boolean(changeMapTerrain(m, m.WEDResRef, day, true)),
 				},
 			});
 			if (map && record) loadAreaTerrain(map, record);
@@ -2066,18 +2184,10 @@ export async function bootEngine({
 				forced: Boolean(flags & 2),
 			});
 		script.runtime.roll = roll; // core->Roll
+		script.runtime.dictionary = dictionary; // core->GetDictionary() (Zoom Lock, QuitGame…)
 		script.runtime.applySpell = actorServices.applySpell; // Interface.cpp:3648–3660
 		script.runtime.applyEffect = actorServices.applyEffect; // Interface.cpp:3679
-		// Interface::ApplySpellPoint (Interface.cpp:3662–3674)
-		script.runtime.applySpellPoint = (ref, area, pos, caster, level) => {
-			const spell = gameData.getSpell(ref, true);
-			if (!spell || !area) return;
-			const header = spell.getHeaderIndexFromLevel?.(level) ?? 0;
-			const pro = spell.getProjectile(caster, header, level, pos, caster.services);
-			if (!pro) return;
-			pro.setCaster(caster.getGlobalID(), level);
-			area.addProjectile(pro, caster.Pos, pos);
-		};
+		script.runtime.applySpellPoint = fxctx.applySpellPoint; // Interface.cpp:3662–3674
 		// core->GetWorldMap() (Interface.cpp:1292–1296): the map holding the current area
 		Object.defineProperty(script.runtime, "worldmap", {
 			configurable: true,
@@ -2120,7 +2230,8 @@ export async function bootEngine({
 	// Open*MessageWindow) become {type:"continue"|"end"} events here.
 	const dialogEvents = { onEvent: null };
 	const storeEvents = { onOpen: null, onClose: null };
-	const dialogDictionary = new Map(); // core->GetDictionary() slice for dialog vars
+	// core->GetDictionary(): one dictionary for the GUI, dialog and script actions
+	const dialogDictionary = dictionary;
 	if (script) {
 		dialogHandler = new DialogHandler({
 			game,
