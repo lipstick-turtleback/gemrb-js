@@ -48,8 +48,10 @@ import { IE_SPL } from "../Spell.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_SHAPE,
 	IE_IWD2_SPELL_SONG,
 	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
 	LS_LEARN,
 	LS_MEMO,
@@ -204,7 +206,8 @@ const mcWasFlags = [
 	0,
 	0,
 ];
-const bgClassSlots = [0, 1, 0, 5, 2, 4, 8, 0, 0, 0, 0, 6, 9, 0, 0, 0, 0, 0, 10, 7, 11, 12, 0];
+// levelslotsbg (Actor.cpp:142–145): BG class ID to internal class index.
+const bgClassSlots = [0, 1, 0, 5, 2, 4, 8, 0, 0, 0, 0, 6, 9, 0, 0, 0, 0, 0, 0, 10, 7, 11, 12];
 // levelslotsiwd2 (Actor.cpp:135–137), indexed by internal class.
 const iwd2LevelStats = [
 	IE.IE_LEVELFIGHTER,
@@ -221,6 +224,28 @@ const iwd2LevelStats = [
 	IE.IE_LEVELSHAMAN,
 	IE.IE_LEVELCLASS13,
 ];
+// Level callbacks that also refresh the spontaneous book (Actor.cpp:980–1044).
+const casterLevelStats = new Set([
+	IE.IE_LEVELMAGE,
+	IE.IE_LEVELBARD,
+	IE.IE_LEVELCLERIC,
+	IE.IE_LEVELDRUID,
+	IE.IE_LEVELPALADIN,
+	IE.IE_LEVELRANGER,
+	IE.IE_LEVELSORCERER,
+]);
+// The three shared stat IDs are also IE_LEVEL, IE_LEVEL2 and IE_LEVEL3 in BG.
+const levelChangePCFs = iwd2LevelStats
+	.filter((stat) => stat <= IE.IE_LEVELSORCERER)
+	.map((stat, isClass) => [
+		stat,
+		(actor, oldValue, newValue) => {
+			if (!actor.third && stat >= IE.IE_LEVELBARBARIAN) return;
+			const classId = actor.getClassID(isClass);
+			pcf_level(actor, oldValue, newValue, classId);
+			if (oldValue !== newValue && casterLevelStats.has(stat)) actor.changeSorcererType(classId);
+		},
+	]);
 
 /** MOD_TYPE — stat modifier types (Actor.h:61–71). */
 export const MOD_TYPE = Object.freeze({
@@ -3538,6 +3563,8 @@ export class Actor extends Movable {
 		this.registerPCF(IE.IE_CHR, pcf_stat_cha);
 		this.registerPCF(IE.IE_MORALE, pcf_morale);
 		this.registerPCF(IE.IE_MORALEBREAK, pcf_morale_break);
+		this.registerPCF(IE.IE_CLASS, pcf_class);
+		for (const [stat, callback] of levelChangePCFs) this.registerPCF(stat, callback);
 	}
 
 	/** GetDialog (Actor.cpp:6487–6504). Feedback carries the actor's short name. */
@@ -3703,12 +3730,12 @@ export class Actor extends Movable {
 	}
 
 	/** ApplyClab (Actor.cpp:814–826) — reviewed against upstream (clab apply/remove). */
-	applyClab(clab, max, remove, diff) {
+	applyClab(clab, max, remove, diff = 0) {
 		if (clab && !isStar(clab) && max) {
-			// singleclass — ApplyClab (Actor.cpp:814–823) calls the static
-			// ApplyClab_internal directly (the former unwired applyClabInternal seam)
-			if (remove !== 2) applyClabInternal(this, clab, max, true, diff);
-			if (remove !== 1) applyClabInternal(this, clab, max, false, 0);
+			// ApplyKit passes a bool to the C++ int parameter: true is remove-only.
+			const mode = Number(remove);
+			if (mode !== 2) applyClabInternal(this, clab, max, true, diff);
+			if (mode !== 1) applyClabInternal(this, clab, max, false, 0);
 		}
 	}
 
@@ -3759,7 +3786,7 @@ export class Actor extends Movable {
 	}
 
 	/** ApplyKit (Actor.cpp:762–812) — reviewed against upstream (kit clab application). */
-	applyKit(remove, baseclass, diff) {
+	applyKit(remove, baseclass = 0, diff = 0) {
 		const kit = this.getStat(IE.IE_KIT);
 		let kitclass = 0;
 		const row = this.getKitIndex(kit, baseclass);
@@ -3767,7 +3794,10 @@ export class Actor extends Movable {
 		// iwd2 has support for multikit characters, so we have more work
 		let clab = "";
 		if (this.creVersion === CREVersion.V2_2) {
-			clab = this.services.getClabIWD2?.(kit, baseclass) ?? "";
+			// GetClabIWD2 (Actor.cpp:687–712): only kits belonging to this class override its CLAB.
+			const entry = this.services.class2kits?.[baseclass];
+			const match = this.services.getIWD2KitIndex?.(kit, baseclass, true) ?? -1;
+			clab = entry?.clabs[entry.indices.indexOf(match)] ?? entry?.clab ?? "";
 			cls = baseclass;
 		} else if (row) {
 			// bg2 kit abilities
@@ -3893,15 +3923,15 @@ export class Actor extends Movable {
 				case 2:
 					// arcane sorcerer-style
 					if (this.third) sorcerer = 1 << (this.services.iwd2SPLTypes ?? [])[classIdx];
-					else sorcerer = 1 << 0; // IE_SPELL_TYPE_WIZARD
+					else sorcerer = 1 << IE_SPELL_TYPE_WIZARD;
 					break;
 				case 3:
 					// divine caster with sorc. style spells
 					if (this.third) sorcerer = 1 << (this.services.iwd2SPLTypes ?? [])[classIdx];
-					else sorcerer = 1 << 1; // IE_SPELL_TYPE_PRIEST
+					else sorcerer = 1 << IE_SPELL_TYPE_PRIEST;
 					break;
 				case 5:
-					sorcerer = 1 << 4; // IE_IWD2_SPELL_SHAPE (iwd2 druid)
+					sorcerer = 1 << IE_IWD2_SPELL_SHAPE;
 					break;
 				default:
 					break;
@@ -4417,7 +4447,7 @@ export class Actor extends Movable {
 		const classcount = this.services.classcount ?? 0;
 		if (classid >= classcount) return;
 		// recalculate all level based changes
-		this.services.pcfLevel?.(this, 0, 0);
+		pcf_level(this, 0, 0);
 		// barbarian immunity to backstab was hardcoded
 		if (this.getBarbarianLevel()) this.BaseStats[IE.IE_DISABLEBACKSTAB] = 1;
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -4467,7 +4497,7 @@ export class Actor extends Movable {
 		const classcount = this.services.classcount ?? 0;
 		if (classid >= classcount) return;
 		// recalculate all level based changes
-		this.services.pcfLevel?.(this, 0, 0, classid);
+		pcf_level(this, 0, 0, classid);
 		// iwd2 does have backstab.2da but it is both unused and with bad data
 		let backstabdamagemultiplier = 0;
 		const level = this.getThiefLevel();
@@ -4844,7 +4874,7 @@ export class Actor extends Movable {
 		}
 		const mcwas = this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY;
 		const classesiwd2 = this.services.classesiwd2 ?? [];
-		const mcwasflags = this.services.mcwasflags ?? [];
+		const mcwasflags = this.services.mcwasflags ?? mcWasFlags;
 		let oldclass = 0;
 		for (let isClass = 0; isClass < 13 /* ISCLASSES */; isClass++) {
 			oldclass = classesiwd2[isClass];
@@ -4976,7 +5006,7 @@ export class Actor extends Movable {
 		if (
 			isClass === 3 /* ISBARBARIAN */ &&
 			levelStats[classID]?.[0 /* ISFIGHTER */] &&
-			this.BaseStats[IE.IE_KIT] === (this.services.kitBarbarian ?? 0x4000)
+			this.BaseStats[IE.IE_KIT] === (this.services.kitBarbarian ?? 0x401f) // Actor.cpp:610
 		) {
 			return this.BaseStats[IE.IE_LEVEL];
 		}
@@ -8007,13 +8037,16 @@ export class Actor extends Movable {
 	/** SetupFist (Actor.cpp:10098–10113) — mechanical port, unverified (fist item by level). */
 	setupFist() {
 		const slot = this.services.querySlot?.(0) ?? 0;
+		const slotCount = this.inventory?.getSlotCount?.() ?? Infinity;
+		if (!this.inventory || slot < 0 || slot >= slotCount) return;
 		const row = this.getBase(this.svc().fistStat);
 		let col = this.getXPLevel(false);
 		// workaround for monk multiclasses: consider just their monk level, not the average
 		const monkLevel = this.getMonkLevel();
 		if (monkLevel) col = monkLevel;
 		col = Math.max(1, Math.min(col, MAX_LEVEL));
-		const ItemResRef = this.services.gameData?.getFist?.(row, col) ?? "";
+		const ItemResRef = this.services.gameData?.getFist?.(row, col);
+		if (!ItemResRef) return;
 		const currentFist = this.inventory.getSlotItem(slot);
 		if (!currentFist || !resRefEquals(currentFist.ItemResRef, ItemResRef)) {
 			this.inventory.setSlotItemRes(ItemResRef, slot);
@@ -9029,6 +9062,38 @@ function adjustSaveVsSchool(base, school, fx) {
 
 // --- Post-change functions (Actor.cpp:1145–1210) — module-level, faithful to
 // the upstream static functions. Registered via Actor.registerDefaultPCFs. ---
+
+/** pcf_level (Actor.cpp:949–970) — recompute levels and fist, apply CLAB on a change. */
+function pcf_level(actor, oldValue, newValue, baseClass = 0) {
+	const sum =
+		actor.getFighterLevel() +
+		actor.getMageLevel() +
+		actor.getThiefLevel() +
+		actor.getBarbarianLevel() +
+		actor.getBardLevel() +
+		actor.getClericLevel() +
+		actor.getDruidLevel() +
+		actor.getMonkLevel() +
+		actor.getPaladinLevel() +
+		actor.getRangerLevel() +
+		actor.getSorcererLevel() +
+		actor.getShamanLevel();
+	actor.setBase(IE.IE_CLASSLEVELSUM, sum);
+	actor.setupFist();
+	if (newValue !== oldValue) actor.applyKit(false, baseClass, newValue - oldValue);
+	// Actor.cpp:969 also resets the XP feedback latch used by the unported pcf_xp.
+}
+
+/** pcf_class (Actor.cpp:1046–1060) prepares class state before level callbacks run. */
+function pcf_class(actor, _oldValue, newValue) {
+	const iwd2 = actor.creVersion === CREVersion.V2_2;
+	actor.resetMC();
+	actor.initButtons(actor.getActiveClass(), !iwd2);
+	if (iwd2 && actor.Ticks === 0 && actor.PCStats && actor.DefaultButtons) {
+		for (let i = 0; i < 3; i++) actor.PCStats.QSlots[i] = actor.DefaultButtons[i];
+	}
+	actor.changeSorcererType(newValue);
+}
 
 /** pcf_hitpoint (Actor.cpp:1145–1175) — clamp HP to max/min, Die at <= 0. */
 export function pcf_hitpoint(actor, _oldValue, hp) {

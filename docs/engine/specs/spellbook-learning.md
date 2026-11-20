@@ -72,9 +72,28 @@ GemRB's BG2 character generation reads the base class or kit CLAB through
 GUI's learn-or-memorize wrapper (`CharGenEnd.py:48`, `GUICommon.py:137–199`,
 `Spellbook.py:858–878`). Level-up writes the level stats and relies on the core
 post-change functions to apply the kit (`LevelUp.py:163–172,471–478`,
-`Actor.cpp:949–975,1530–1534`). The current JS host runs the class CLAB explicitly
-at character creation and level-up. The demo's paladin regression verifies the
-available uses and cast-list entries through both paths.
+`Actor.cpp:949–1044,1530–1556`). The shared `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`
+callbacks use the same path as fighter, mage and thief in IWD2
+(`ie_stats.h:254–255,290–293`). They update the active class level sum and fist.
+An actual level change calls `ApplyKit` with the level difference. Derived-stat
+initialization supplies equal values and skips the grant. The class callback
+resets the multiclass mask and refreshes the button row and spontaneous book
+(`Actor.cpp:1046–1092`).
+
+The provisional character generator applies its starting CLAB explicitly.
+Subsequent level-up uses the actor callbacks, including for direct stat writes.
+Dual-classing removes the former CLAB and stages the level slots before
+changing `IE_CLASS`. The final level write grants the new abilities once
+through the same callback. The port uses this grant in place of the separate
+GUI grant in `DualClass.py:174–177`. Thief-to-fighter and Cavalier tests exercise
+the real demo tables. The IWD2-specific level branches use synthetic tests.
+
+The kit lookup first tests any overlapping `UNUSABLE` bits in the class
+passed by the level callback (`Actor.cpp:625–649,972–988,2119–2129`). On the
+tested BG2:EE data, the fighter list contains an all-bits Grizzly Bear row.
+That row can capture a Cavalier mask passed through the shared fighter
+callback, causing `ApplyKit` to use the base paladin CLAB
+(`Actor.cpp:803–809`). The port retains GemRB's lookup order.
 
 ## Deviations / port gap (why deferred)
 

@@ -152,6 +152,7 @@ export function initActorTables(gameData) {
 	const classcount = classes?.getRowCount() ?? 0;
 	const levelStats = Array.from({ length: classcount }, () => new Array(ISCLASSES).fill(0));
 	const multiclassIDs = new Array(classcount).fill(0);
+	const dualSwap = new Array(classcount).fill(0);
 	const maxLevelForHpRoll = new Array(classcount).fill(0);
 	const classesiwd2 = new Array(ISCLASSES).fill(0);
 	const xpCap = new Array(classcount).fill(0);
@@ -164,6 +165,7 @@ export function initActorTables(gameData) {
 			classcount,
 			levelStats,
 			multiclassIDs,
+			dualSwap,
 			maxLevelForHpRoll,
 			classesiwd2,
 			xpCap,
@@ -201,6 +203,8 @@ export function initActorTables(gameData) {
 		// multi-class: levels ride IE_LEVEL/2/3 in class-name order, not bit order
 		const tmpbits = countBits(tmpclass);
 		const classnames = classname.split("_");
+		// Actor.cpp:2076–2083: the first component's MC_WAS flag identifies a backwards dual.
+		if (tmpbits === 2) dualSwap[tmpindex] = classes.queryFieldSigned(classnames[0], "MC_WAS_ID");
 		let foundwarrior = false;
 		let numfound = 0;
 		for (let j = 0; j < classcount && numfound < tmpbits; j++) {
@@ -242,6 +246,7 @@ export function initActorTables(gameData) {
 		classcount,
 		levelStats,
 		multiclassIDs,
+		dualSwap,
 		maxLevelForHpRoll,
 		classesiwd2,
 		xpCap,

@@ -605,3 +605,22 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
   The port now emits that message on the actual bounds check. The resolver
   reports missing resources and now logs the upstream cycle error at its
   existing ten-hop limit (`Interface.cpp:3473`).
+
+## 2026-11-20 — Level stats drive class and kit progression
+
+- `pcf_level` updates the class-level sum and fist, then applies the relevant
+  CLAB on level changes. The callbacks use the shared BG stat IDs and guard the
+  additional IWD2 stats. `pcf_class` resets multiclass state before initializing
+  the action buttons and spontaneous book (`Actor.cpp:949–1092,1530–1556`).
+  XP feedback remains with the unported `pcf_xp` (`Actor.cpp:1258–1274`).
+- Class initialization reads `BOOKTYPE` and `SPLTYPE` from `clskills.2da` and
+  the first component's `MC_WAS_ID` for dual-class order (`Actor.cpp:1736–1747,
+2032–2086`). The BG class-ID table and barbarian kit value now match
+  `Actor.cpp:142–145,610`. The active-class lookup uses the shared `mcwasflags`
+  mapping (`Actor.cpp:127–130,11655–11681`).
+- The temporary level-up UI writes the level stats and lets the engine apply
+  the CLAB synchronously (`LevelUp.py:163–172,471–478`). Dual-classing removes
+  the old class or kit's CLAB and stages the level layout with PCFs disabled
+  before the class change (`DualClass.py:159–177,187–223`). The final level
+  write handles the new class's grants in place of the GUI's separate grant.
+  `ApplyKit(true)` now reaches the remove-only integer mode from `Actor.cpp:814–824`.

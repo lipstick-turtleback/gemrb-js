@@ -1732,6 +1732,15 @@ export async function bootEngine({
 	const classTables = initActorTables(gameData);
 	actorServices.classcount = classTables.classcount;
 	actorServices.numWeaponSlots = classTables.numWeaponSlots;
+	// Actor.cpp:1736–1747 — per-class spellbook configuration.
+	const clskills = gameData.loadTable("clskills", true);
+	const classSkillRows = { length: clskills?.getRowCount() ?? 0 };
+	actorServices.bookTypes = Array.from(classSkillRows, (_, i) =>
+		clskills.queryFieldSigned(i, "BOOKTYPE"),
+	);
+	actorServices.iwd2SPLTypes = Array.from(classSkillRows, (_, i) =>
+		clskills.queryFieldSigned(i, "SPLTYPE"),
+	);
 	// class/kit tables (Actor.cpp:1689–1761, 2113–2131) feeding GetKitIndex/ApplyKit/GetClab —
 	// without them kit lookups were always row 0 and level-up CLABs were never applied
 	actorServices.class2kits = classTables.class2kits;
@@ -1739,9 +1748,7 @@ export async function bootEngine({
 	actorServices.getIWD2KitIndex = (kit, baseclass, strict) =>
 		getIWD2KitIndex(classTables.class2kits, kit, baseclass, strict);
 	actorServices.getClab = (row) => getClabForKitRow(classTables.class2kits, row);
-	// CLAB tables (class/kit ability progression) are tiny; load them all so ApplyClab can
-	// read them synchronously. The spells they grant (GA_/AP_ cells) are fetched on demand by
-	// prefetchClassAbilities (hosts call it before a level-up / kit change).
+	// Warm the small class/kit tables. ApplyClab reads their spells synchronously on first use.
 	const clabNames = new Set();
 	for (const e of Object.values(classTables.class2kits))
 		for (const n of [e.clab, ...e.clabs]) if (n && n !== "*") clabNames.add(n);
@@ -1761,6 +1768,7 @@ export async function bootEngine({
 	};
 	actorServices.levelStats = classTables.levelStats;
 	actorServices.multiclassIDs = classTables.multiclassIDs;
+	actorServices.dualSwap = classTables.dualSwap;
 	actorServices.maxLevelForHpRoll = classTables.maxLevelForHpRoll;
 	actorServices.classesiwd2 = classTables.classesiwd2;
 	actorServices.className2ID = classTables.className2ID;
@@ -3100,31 +3108,19 @@ export async function bootEngine({
 			emitString(text, null);
 			return { ok: true, text };
 		},
-		/**
-		 * Level up a single-class PC with all the levels its XP allows (LUCommon / LevelUp numeric core).
-		 * Prefetches the CLAB spells for the new level first. @returns {Promise<{ok:boolean, from?, to?, hp?, reason?}>}
-		 */
+		/** LevelUp.py:471–478 — class abilities follow from the level-stat callbacks. */
 		levelUp: async (pc) => {
-			const check = canLevelUp(pc, gameData, classTables);
-			if (!check.can) return { ok: false, reason: check.reason };
-			for (const c of check.classes) {
-				if (c.newLevel === c.level) continue;
-				const entry = Object.values(classTables.class2kits).find((e) => e.className === c.name);
-				if (entry?.clab) await prefetchClassAbilities(entry.clab, c.newLevel);
-			}
 			const result = levelUpActor(pc, gameData, classTables, {
 				difficulty: game.difficulty,
 				maximumHP: true,
 			});
-			pc.refreshEffects?.();
+			if (result.ok) pc.refreshEffects?.();
 			return result;
 		},
 		/** CanDualClass (GUICommon.py:545): eligibility and the classes the character may switch to. */
 		canDualClass: (pc) => canDualClass(pc, gameData, classTables),
 		/** Dual-class the PC into `newClassName` (the numeric core of DCMainDonePress; no pick screens). */
 		dualClass: async (pc, newClassName) => {
-			const entry = Object.values(classTables.class2kits).find((e) => e.className === newClassName);
-			if (entry?.clab) await prefetchClassAbilities(entry.clab, 1);
 			const r = dualClass(pc, gameData, classTables, newClassName);
 			if (r.ok) pc.refreshEffects?.();
 			return r;

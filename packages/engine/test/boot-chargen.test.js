@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
-import { getConstitutionBonus, initActorTables } from "../src/core/CharGen.js";
+import { getConstitutionBonus, getNextLevelExp, initActorTables } from "../src/core/CharGen.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { IE_SPL } from "../src/core/Spell.js";
 import { IE_SPELL_TYPE_INNATE } from "../src/core/Spellbook.js";
@@ -143,4 +143,48 @@ test("paladin CLAB grants usable innates at creation and level-up (real disc)", 
 	pc.applyClab("clabpa01", 2, 1, 0);
 	assert.deepEqual(uses(), [0, 0, 0]);
 	assert.equal(book.getSpellInfoSize(1 << type), 0, "removed innates leave the cast list");
+});
+
+test("Cavalier abilities follow direct level changes and GUI level-up (real disc)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const eng = await boot();
+	const pc = eng.createPartyMember({ classId: 6, level: 1, animId: 0x6000 });
+	pc.setBase(IE.IE_KIT, 8); // KITLIST: Cavalier
+	pc.setBase(IE.IE_LEVEL, 2);
+	const book = pc.spellbook;
+	assert.equal(pc.getBase(IE.IE_CLASSLEVELSUM), 2);
+	assert.equal(book.countSpells("SPCL222", IE_SPELL_TYPE_INNATE), 2);
+	pc.setBase(IE.IE_XP, eng.nextLevelXP(pc));
+	assert.equal((await eng.levelUp(pc)).to, 3);
+	assert.equal(book.countSpells("SPCL222", IE_SPELL_TYPE_INNATE), 3);
+	pc.refreshEffectsNow();
+	assert.equal(
+		book.countSpells("SPCL222", IE_SPELL_TYPE_INNATE),
+		3,
+		"effects refresh keeps the stock",
+	);
+});
+
+test("thief-to-fighter dual class removes inactive abilities and reactivates them on advancement", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const eng = await boot();
+	const pc = eng.createPartyMember({ classId: 4, level: 5, abilities: { str: 17, dex: 17 } });
+	pc.setBase(IE.IE_RACE, 1);
+	pc.setBase(IE.IE_ALIGNMENT, 0x11);
+	const uses = () => pc.spellbook.countSpells("SPCL412", IE_SPELL_TYPE_INNATE);
+	assert.equal(uses(), 1);
+	assert.equal((await eng.dualClass(pc, "FIGHTER")).ok, true);
+	assert.equal(pc.getActiveClass(), 2);
+	assert.equal(pc.getThiefLevel(), 0);
+	assert.equal(pc.getBase(IE.IE_CLASSLEVELSUM), 1);
+	assert.equal(uses(), 0);
+	const xp = getNextLevelExp(eng.gameData, "FIGHTER", 6);
+	pc.setBase(IE.IE_XP, xp);
+	const result = await eng.levelUp(pc);
+	assert.equal(result.to, 7);
+	assert.equal(pc.isDualInactive(), false);
+	assert.equal(pc.getBase(IE.IE_CLASSLEVELSUM), 12);
+	assert.equal(uses(), 1);
 });

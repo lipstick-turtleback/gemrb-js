@@ -781,7 +781,8 @@ test("OriginalClass looks up the BG class slot and matches the base former-class
 		runtime.evaluateTrigger({ triggerID: 1, int0Parameter: classID, objectParameter: null }, actor);
 	assert.equal(evaluate(2), 1, "fighter");
 	assert.equal(evaluate(1), 0, "mage");
-	assert.equal(evaluate(22), 1, "last BG class slot is zero-initialized to fighter");
+	assert.equal(evaluate(18), 1, "unused BG class slot maps to fighter");
+	assert.equal(evaluate(22), 0, "class 13 has no former-class flag");
 	assert.equal(evaluate(23), 0, "out of range");
 	assert.equal(evaluate(-1), 0, "unsigned class ID");
 	actor.BaseStats[IE.IE_MC_FLAGS] = IE.MC_PLOT_CRITICAL;

@@ -67,7 +67,7 @@ function findAlignRow(aligns, alignment) {
 }
 
 /**
- * DCMainDonePress's numeric core. The caller prefetches the new class's CLAB first.
+ * DCMainDonePress's numeric core.
  * @returns {{ok: boolean, reason?: string, classRow?: string}}
  */
 export function dualClass(actor, gameData, tables, newClassName) {
@@ -76,7 +76,6 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	if (!check.choices.includes(newClassName)) return { ok: false, reason: "bad-choice" };
 	const oldName = tables.id2ClassName[actor.getStat(IE.IE_CLASS)];
 	const classes = gameData.loadTable("classes", true);
-	const clskills = gameData.loadTable("clskills", true);
 	const oldClassId = actor.getStat(IE.IE_CLASS);
 	const newClassId = tables.className2ID[newClassName];
 	const oldLevel = actor.getBase(IE.IE_LEVEL);
@@ -89,9 +88,7 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	const comboId = comboRow && tables.className2ID[comboRow];
 	if (!comboId) return { ok: false, reason: "no-combo" };
 	// remove the old class abilities and casting
-	const oldClab = clskills?.queryField(oldName, "ABILITIES");
-	if (oldClab && oldClab !== "*" && gameData.loadTable(oldClab, true))
-		actor.applyClab(oldClab, oldLevel, 1, oldLevel);
+	actor.applyKit(true);
 	if (actor.spellbook)
 		for (let i = 0; i < 9; i++) actor.spellbook.setMemorizableSpellsCount(0, 1 /* wizard */, i);
 	// mark the dual class, then move the levels into the dual layout (order matters, see DCMainDonePress)
@@ -100,8 +97,12 @@ export function dualClass(actor, gameData, tables, newClassName) {
 	const names = comboRow.split("_");
 	const newIdx = names.indexOf(newClassName);
 	const oldIdx = 1 - newIdx;
+	// DualClass.py:187–223: stage the old and new levels without PCFs before the class write.
+	// Let the final new level invoke ApplyKit so the new abilities are granted once.
+	actor.setBaseNoPCF(LEVEL_STATS[newIdx], 0);
+	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel - 1);
 	actor.setBase(IE.IE_CLASS, comboId);
-	actor.setBase(LEVEL_STATS[oldIdx], oldLevel);
+	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel);
 	actor.setBase(LEVEL_STATS[newIdx], 1);
 	actor.setBase(IE.IE_XP, 0);
 	// new THAC0 and saves are the new class's level 1 values
@@ -120,10 +121,6 @@ export function dualClass(actor, gameData, tables, newClassName) {
 		stats.forEach((s, i) => {
 			actor.setBase(s, saves.queryFieldSigned(i, 0));
 		});
-	// new class abilities, then drop equipment the new class cannot use
-	const newClab = clskills?.queryField(newClassName, "ABILITIES");
-	if (newClab && newClab !== "*" && gameData.loadTable(newClab, true))
-		actor.applyClab(newClab, 1, 0, 1);
 	actor.inventory?.enforceUsability?.();
 	return { ok: true, classRow: comboRow };
 }

@@ -12,7 +12,6 @@ const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 import {
 	actorClasses,
 	getNextLevelExp,
-	resolveClassAbilities,
 	setupHP,
 	setupLore,
 	setupSavingThrows,
@@ -85,15 +84,12 @@ export function canLevelUp(actor, gameData, tables) {
  * Apply every level the XP allows, class by class. HP is rolled only for the gained levels (split by the
  * number of classes); saves/THAC0 take the best across classes at their new levels; lore, CLAB and caster
  * slots follow. A dual-classed character gains no HP until its new class passes the old one (reactivation).
- * The caller prefetches CLAB spells first and refreshes effects after.
+ * LevelUp.py:471–478 writes the level stats, which apply CLAB through the actor's post-change functions.
  * @returns {{ok: boolean, classes?: object[], hp?: number, reason?: string}}
  */
 export function levelUpActor(actor, gameData, tables, opts = {}) {
 	const check = canLevelUp(actor, gameData, tables);
 	if (!check.can) return { ok: false, reason: check.reason };
-	check.classes.forEach((c) => {
-		actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
-	});
 	const classes = check.classes.map((c) => ({
 		name: c.name,
 		level: c.newLevel,
@@ -105,12 +101,7 @@ export function levelUpActor(actor, gameData, tables, opts = {}) {
 	setupSavingThrows(actor, gameData, tables, classes);
 	setupThaco(actor, gameData, tables, classes);
 	setupLore(actor, gameData, tables, classes);
-	resolveClassAbilities(
-		actor,
-		gameData,
-		tables,
-		classes.filter((c) => c.diff > 0),
-	);
+	for (const c of check.classes) actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
 	setupSpellSlots(actor, gameData, tables, classes);
 	return {
 		ok: true,
