@@ -11,7 +11,7 @@
 //
 // The globals.h-declared distance/range family. Scriptable shape expected:
 // { Pos: Point, Type: ScriptableType }; ST_ACTOR additionally provides
-// CircleSize2Radius(), GetVisualRange(), GetStat(id) (the wave-2 Actor will).
+// circleSize2Radius(), getVisualRange(), getStat(id) — the Actor's own camelCase methods.
 //
 // Conventions/deviations:
 // - C++ overloads (Point vs Scriptable first argument) merge into one function
@@ -75,7 +75,7 @@ export function personalDistance(a, b) {
 	const q = posOf(b);
 	let ret = Math.hypot(p.x - q.x, p.y - q.y);
 	if (b.Type === ScriptableType.ST_ACTOR) {
-		ret -= (b.circleSize2Radius?.() ?? b.CircleSize2Radius()) * DistanceFactor;
+		ret -= b.circleSize2Radius() * DistanceFactor;
 	}
 	if (ret < 0) return 0;
 	return Math.trunc(ret);
@@ -91,7 +91,7 @@ export function squaredPersonalDistance(a, b) {
 	const y = p.y - q.y;
 	let ret = (x * x + y * y) | 0; // static_cast<int>
 	if (b.Type === ScriptableType.ST_ACTOR) {
-		ret -= b.CircleSize2Radius() * SquaredDistanceFactor;
+		ret -= b.circleSize2Radius() * SquaredDistanceFactor;
 	}
 	if (ret < 0) return 0;
 	return ret >>> 0;
@@ -100,10 +100,8 @@ export function squaredPersonalDistance(a, b) {
 /** PersonalDistance(Scriptable, Scriptable) (Core.cpp:83–98) — both circles. */
 export function personalDistanceScriptables(a, b) {
 	let ret = Math.hypot(a.Pos.x - b.Pos.x, a.Pos.y - b.Pos.y);
-	if (a.Type === ScriptableType.ST_ACTOR)
-		ret -= (a.circleSize2Radius?.() ?? a.CircleSize2Radius()) * DistanceFactor;
-	if (b.Type === ScriptableType.ST_ACTOR)
-		ret -= (b.circleSize2Radius?.() ?? b.CircleSize2Radius()) * DistanceFactor;
+	if (a.Type === ScriptableType.ST_ACTOR) ret -= a.circleSize2Radius() * DistanceFactor;
+	if (b.Type === ScriptableType.ST_ACTOR) ret -= b.circleSize2Radius() * DistanceFactor;
 	if (ret < 0) return 0;
 	return Math.trunc(ret);
 }
@@ -113,8 +111,8 @@ export function squaredPersonalDistanceScriptables(a, b) {
 	const x = a.Pos.x - b.Pos.x;
 	const y = a.Pos.y - b.Pos.y;
 	let ret = (x * x + y * y) | 0;
-	if (a.Type === ScriptableType.ST_ACTOR) ret -= a.CircleSize2Radius() * SquaredDistanceFactor;
-	if (b.Type === ScriptableType.ST_ACTOR) ret -= b.CircleSize2Radius() * SquaredDistanceFactor;
+	if (a.Type === ScriptableType.ST_ACTOR) ret -= a.circleSize2Radius() * SquaredDistanceFactor;
+	if (b.Type === ScriptableType.ST_ACTOR) ret -= b.circleSize2Radius() * SquaredDistanceFactor;
 	if (ret < 0) return 0;
 	return ret >>> 0;
 }
@@ -167,9 +165,9 @@ export function feet2Pixels(feet, angle) {
 export function withinAudibleRange(actor, dest, core) {
 	let dist;
 	if (core.hasFeature(GFFlags.BETTER_OF_HEARING)) {
-		dist = Math.trunc((3 * actor.GetVisualRange()) / 2);
+		dist = Math.trunc((3 * actor.getVisualRange()) / 2);
 	} else if (core.hasFeature(GFFlags.PST_STATE_FLAGS)) {
-		dist = actor.GetVisualRange();
+		dist = actor.getVisualRange();
 	} else {
 		dist = 28;
 	}
@@ -199,9 +197,9 @@ export function withinPersonalRange(a, b, dist) {
 export function eaRelation(owner, target) {
 	let eao = IE.EA_ENEMY;
 	if (owner.Type === ScriptableType.ST_ACTOR) {
-		eao = owner.GetStat(IE.IE_EA);
+		eao = owner.getStat(IE.IE_EA);
 	}
-	const eat = target.GetStat(IE.IE_EA);
+	const eat = target.getStat(IE.IE_EA);
 
 	if (eao <= IE.EA_GOODCUTOFF) {
 		if (eat <= IE.EA_GOODCUTOFF) return EARelationResult.EAR_FRIEND;

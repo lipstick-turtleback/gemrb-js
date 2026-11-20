@@ -293,12 +293,13 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale. All 67 remaining stubs mechanically translated (unverified, r683): CanRun/ShouldRun/CreateMovement/CommandSelectedMovement, formation (GetFormationOffset/Point/Points/InitFormation/DrawFormation), viewport (Viewport/MoveViewportTo/MoveViewportUnlockedTo/ScaleViewport/Scroll/ApplyKeyScrolling), targeting (ResetTargetMode/UpdateTargetMode/GetTargetActionCursor/UpdateCursor/IsDisabledCursor/SetupCasting/SetupItemUse/TryToAttack/TryToDefend/TryToPick/TryToDisarm/TryToCast/TryToTalk/TryDefaultTalk), HandleContainer/HandleDoor/HandleActiveRegion/PerformActionOn/PerformSelectedAction/MakeSelection/SelectActor/SelectionRect, ChangeMap/CurrentArea/DisplayString/FlagsChanged/ShouldTriggerWorldMap/TooltipText, and the On* input handlers + Draw*/Outline*/WillDraw host GUI seams delegate to injected services. CENSUS r863: name-absent (DumpActorInfo/DebugPaint/DisplayHeadHPNames/PrintCollection) are debug/host rendering. · r922 (draw-move milestone 2): OutlineInfoPoints/Doors/Containers (:465–553) ported; the host projects overMe until input moves (milestone 5). · r925 (draw-move milestone 5): input path ported: OnMouseOver/Down/Drag/Up, OnGlobalMouseMove, OnMouseWheelScroll, OnKeyPress/Release, DispatchEvent, full UpdateCursor, WillDraw, ConvertPointFromScreen, TryToCast(actor); getActorAt + integer formation fixes.",
+			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale. All 67 remaining stubs mechanically translated (unverified, r683): CanRun/ShouldRun/CreateMovement/CommandSelectedMovement, formation (GetFormationOffset/Point/Points/InitFormation/DrawFormation), viewport (Viewport/MoveViewportTo/MoveViewportUnlockedTo/ScaleViewport/Scroll/ApplyKeyScrolling), targeting (ResetTargetMode/UpdateTargetMode/GetTargetActionCursor/UpdateCursor/IsDisabledCursor/SetupCasting/SetupItemUse/TryToAttack/TryToDefend/TryToPick/TryToDisarm/TryToCast/TryToTalk/TryDefaultTalk), HandleContainer/HandleDoor/HandleActiveRegion/PerformActionOn/PerformSelectedAction/MakeSelection/SelectActor/SelectionRect, ChangeMap/CurrentArea/DisplayString/FlagsChanged/ShouldTriggerWorldMap/TooltipText, and the On* input handlers + Draw*/Outline*/WillDraw host GUI seams delegate to injected services. CENSUS r863: name-absent (DumpActorInfo/DebugPaint/DisplayHeadHPNames/PrintCollection) are debug/host rendering. · r922 (draw-move milestone 2): OutlineInfoPoints/Doors/Containers (:465–553) ported; the host projects overMe until input moves (milestone 5). · r925 (draw-move milestone 5): input path ported: OnMouseOver/Down/Drag/Up, OnGlobalMouseMove, OnMouseWheelScroll, OnKeyPress/Release, DispatchEvent, full UpdateCursor, WillDraw, ConvertPointFromScreen, TryToCast(actor); getActorAt + integer formation fixes. · r926: the action bar arms the cast target mode through SetupCasting/SetupItemUse.",
 			"target": "packages/engine/src/core/GUI/GameControl.js",
 			"tests": [
 				"packages/engine/test/batch54-gamecontrol.test.js",
 				"packages/engine/test/matching.test.js",
-				"packages/engine/test/gamecontrol-input.test.js"
+				"packages/engine/test/gamecontrol-input.test.js",
+				"packages/engine/test/guiscript-spellcast.test.js"
 			],
 			"round": 683,
 			"portPercent": 92
@@ -1252,8 +1253,8 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-11-19",
-		"round": 925,
+		"ledgerGenerated": "2026-11-20",
+		"round": 926,
 		"updated": "2026-11-20",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

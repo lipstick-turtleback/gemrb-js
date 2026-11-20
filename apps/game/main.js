@@ -34,6 +34,7 @@ import {
 	Sprite2D,
 	setVideoDriver,
 	stanceAnimRef,
+	TargetMode,
 	TYPE_BY_EXT,
 } from "@grb/engine";
 
@@ -513,13 +514,6 @@ async function boot(filesystem, label) {
 		}
 	};
 
-	// Spell/item arming state. The old DOM spell/item bars were replaced by the Preact
-	// action bar (ui/gameui.jsx), which calls gameUI.onCast / gameUI.onUseItem below.
-	let pendingSpell = null; // { caster, ref }
-	let pendingItem = null; // { pc, ref }
-	const refreshSpellbar = () => {}; // kept for call sites; the Preact bar polls the engine
-	const refreshItembar = () => {};
-
 	const params = new URLSearchParams(location.search);
 	const debugMode = params.get("debug") === "1";
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
@@ -850,20 +844,42 @@ async function boot(filesystem, label) {
 		eng,
 		compression: webCompression,
 	});
-	gameUI.onCast = (caster, ref) => {
-		if (!eng.canIssuePlayerCommand()) return;
-		pendingSpell = { caster, ref };
-		setStatus(`Casting ${ref}: click a target`);
-	};
-	gameUI.onUseItem = (pc, ref, isPotion) => {
-		if (!eng.canIssuePlayerCommand()) return;
-		if (isPotion) {
-			eng.useItemCommand(pc, ref); // self-use
-		} else {
-			pendingItem = { pc, ref };
-			setStatus(`Use ${ref}: click a target`);
+	// The Preact action bar plays the GUIScripts' part (ActionsWindow.py): a spell button
+	// calls GemRB.SpellCast with the spellbook type and its spell info index, an item
+	// button GemRB.UseItem with its slot and first ability. Self/no-target uses happen at
+	// once; the rest arm GameControl's cast target mode, and the next map click casts.
+	gameUI.onCast = (caster, ref, type = -1) => {
+		const book = caster.spellbook;
+		book.clearSpellInfo(); // GemRB.SpellCast(pc, -1, 0): reinit the spell list
+		const want = ref.toUpperCase();
+		for (let t = 0; t < book.getTypes(); t++) {
+			if (type >= 0 && t !== type) continue;
+			for (let i = 0; ; i++) {
+				const seh = book.getSpellInfo(1 << t, i);
+				if (!seh) break;
+				if (seh.spellName.toUpperCase() !== want) continue;
+				if (eng.spellCast(caster, 1 << t, i)) setStatus(`Casting ${ref}`);
+				return;
+			}
 		}
 	};
+	gameUI.onUseItem = (pc, ref) => {
+		const want = ref.toUpperCase();
+		const L = eng.slotLayout();
+		const slot = [...L.quick, ...L.backpack].find((i) => {
+			const it = pc.inventory.getSlotItem(i);
+			return it?.ItemResRef?.toUpperCase() === want && it.Usages?.[0] > 0;
+		});
+		if (slot !== undefined && eng.useItem(pc, slot, 0)) setStatus(`Using ${ref}`);
+	};
+	// The armed spell or item is GameControl's cast target mode (SetupCasting/SetupItemUse).
+	gameUI.getArmed = () => {
+		if (gc.getTargetMode() !== TargetMode.Cast) return null;
+		if (gc.spellOrItem >= 0) return gc.spellName || null;
+		const caster = gc.getMainSelectedActor();
+		return caster?.inventory.getSlotItem(gc.spellSlot)?.ItemResRef?.toUpperCase() ?? null;
+	};
+	gameUI.onCancel = () => gc.resetTargetMode();
 	eng.onStoreOpen = (ref) => gameUI.openStore(ref); // StartStore / EF_OPENSTORE
 	eng.onStoreClose = () => gameUI.closeStore();
 
@@ -874,7 +890,6 @@ async function boot(filesystem, label) {
 	const setSelection = (actors) => {
 		eng.game.selectActor(null, false);
 		for (const a of actors) if (eng.game.pcs.includes(a)) eng.game.selectActor(a, true);
-		refreshSpellbar();
 	};
 	setSelection(party); // start with the player party selected
 
@@ -959,7 +974,6 @@ async function boot(filesystem, label) {
 		[IE_CURSOR.IE_CURSOR_STEALTH]: "grab",
 	};
 	const cssCursor = (c) => {
-		if (pendingSpell || pendingItem) return "crosshair";
 		if (c < 0) return "default";
 		if (c & IE_CURSOR.IE_CURSOR_GRAY) return "not-allowed";
 		return CSS_CURSOR[c & IE_CURSOR.IE_CURSOR_MASK] ?? "default";
@@ -1173,28 +1187,6 @@ async function boot(filesystem, label) {
 		lastMouse = p;
 		return me;
 	};
-	// The action bar's spell/item target modes stay in the Preact GUI (the GUIScript
-	// SetupCasting caller is not ported yet): a left click there targets the actor the
-	// engine reports under the mouse (GameControl::GetLastActor).
-	const targetClick = () => {
-		const target = gc.getLastActor();
-		if (!target) return false;
-		if (pendingItem) {
-			eng.useItemCommand(pendingItem.pc, pendingItem.ref, target);
-			pendingItem = null;
-			itembarSig = "";
-			refreshItembar();
-			return true;
-		}
-		if (pendingSpell) {
-			eng.castSpellCommand(pendingSpell.caster, pendingSpell.ref, target);
-			pendingSpell = null;
-			spellbarSig = ""; // force refresh (depletion changes the list)
-			refreshSpellbar();
-			return true;
-		}
-		return false;
-	};
 	canvas.addEventListener("mousedown", (ev) => {
 		if (!eng.canIssuePlayerCommand()) return;
 		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
@@ -1218,14 +1210,7 @@ async function boot(filesystem, label) {
 			gc.clearMouseState();
 			return;
 		}
-		if (button === GEM_MB.ACTION && (pendingSpell || pendingItem)) {
-			if (targetClick()) {
-				gc.clearMouseState();
-				return;
-			}
-		}
 		gc.onMouseUp(me, modOf(ev));
-		refreshSpellbar();
 	});
 	canvas.addEventListener(
 		"wheel",
@@ -1297,10 +1282,6 @@ async function boot(filesystem, label) {
 			toggleGuiWindow(guiKey, pack[0], pack[1]);
 			ev.preventDefault();
 			return;
-		}
-		if (ev.key === "Escape") {
-			pendingSpell = null;
-			pendingItem = null;
 		}
 		const key = keyEvent(ev);
 		if (!key) return;
@@ -1434,15 +1415,6 @@ async function boot(filesystem, label) {
 		if (pendingLoads.size) {
 			drawWorld();
 			return;
-		}
-		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
-		refreshItembar(); // likewise for usable potions
-		const commandsBlocked = !eng.canIssuePlayerCommand();
-		if (commandsBlocked && (pendingItem || pendingSpell)) {
-			pendingItem = null;
-			pendingSpell = null;
-			itembarSig = "";
-			spellbarSig = "";
 		}
 		registerPiles(); // pick up loot heaps dropped by dying creatures
 		if (lootOpen && !eng.canAccessContainer(lootOpen.actor, lootOpen.obj.container)) closeLoot();

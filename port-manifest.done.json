@@ -376,7 +376,7 @@
 				"packages/engine/test/core.test.js"
 			],
 			"round": 362,
-			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept",
+			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept · r926: WithinAudibleRange/PersonalDistance/EARelation call the Actor's camelCase methods (Shout crash fixed).",
 			"portPercent": 100
 		},
 		"core/DataFileMgr.h": {
@@ -3829,7 +3829,10 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar.",
+			"tests": [
+				"packages/engine/test/guiscript-spellcast.test.js"
+			],
 			"portPercent": 0
 		},
 		"plugins/GUIScript/GUIScript.h": {
@@ -4880,6 +4883,15 @@
 			"notes": "Input goes through the engine GameControl; the host only translates DOM events. decisions.md 2026-11-20.",
 			"tests": [
 				"packages/engine/test/gamecontrol-input.test.js"
+			]
+		},
+		{
+			"source": "plugins/GUIScript GemRB_SpellCast + GemRB_UseItem (action-bar targeting)",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js; boot eng.spellCast/useItem; apps/game action bar",
+			"status": "verified",
+			"notes": "Spell/item targeting goes through GameControl's cast mode. decisions.md 2026-11-20.",
+			"tests": [
+				"packages/engine/test/guiscript-spellcast.test.js"
 			]
 		}
 	]

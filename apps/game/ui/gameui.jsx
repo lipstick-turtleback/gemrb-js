@@ -1238,7 +1238,7 @@ function ActionBar({ eng, assets, pc, api }) {
 					armed={armed === ref}
 					disabled={blocked}
 					label={ref.startsWith("POTN") ? "Drink" : "Use on a target"}
-					onClick={() => api.onUseItem?.(pc, ref, ref.startsWith("POTN"))}
+					onClick={() => api.onUseItem?.(pc, ref)}
 				/>
 			))}
 			{items.size === 0 && <span class="muted">No usable items</span>}
@@ -1261,7 +1261,7 @@ function ActionBar({ eng, assets, pc, api }) {
 						armed={armed === sp.ref}
 						disabled={blocked}
 						label={`${BOOKS[sp.type] ?? "Spell"} level ${sp.lvl + 1}`}
-						onClick={() => api.onCast?.(pc, sp.ref)}
+						onClick={() => api.onCast?.(pc, sp.ref, sp.type)}
 					/>
 				</>
 			))}

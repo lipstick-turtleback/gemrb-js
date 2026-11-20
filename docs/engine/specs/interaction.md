@@ -62,9 +62,17 @@ the click actions are the engine's.
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
 | Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                    |
 
+Action bar (the GUIScripts' part): a spell button calls `GemRB.SpellCast` and an item button
+`GemRB.UseItem` (GUIScript.cpp:11194–11427, ported in `plugins/GUIScript/GUIScript.js`).
+Self-target spells and items (Shield, potions) cast at once (`TryToCast(actor, actor)`);
+no-target ones apply directly without spending; creature, dead and area targets arm the
+cast target mode (`SetupCasting`/`SetupItemUse`), so the cursor turns to cast and the next
+map click casts through `PerformActionOn`/`PerformSelectedAction` → `TryToCast`
+(`NIDSpecial6`/`NIDSpecial7`/`NIDSpecial5` or `SpellPoint`/`UseItemPoint`). Escape, a right
+click or the bar's Cancel resets the mode.
+
 Host-side by design: the keymap.ini GUI hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) open
-the interim DOM windows; the Preact action bar's spell and item target modes take the left
-click and target `GameControl::GetLastActor()`; TAB toggles the overhead names (owner
+the interim DOM windows; TAB toggles the overhead names (owner
 preference, GemRB shows them while held). Edge scrolling is ported but off: the browser window
 edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).

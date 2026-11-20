@@ -122,6 +122,7 @@ import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
+import { spellCast as guiSpellCast, useItem as guiUseItem } from "./plugins/GUIScript/GUIScript.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { parseIni } from "./plugins/INIImporter/INIImporter.js";
@@ -1660,6 +1661,7 @@ export async function bootEngine({
 		resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
 		pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
 		ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
+		getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
 	});
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
@@ -2341,6 +2343,15 @@ export async function bootEngine({
 		return true;
 	}
 
+	// The GUIScript module's `core` reach (GUIScript.cpp): the control, features, ApplySpell.
+	const guiScript = {
+		gameControl: coreGameControl,
+		hasFeature: hf,
+		applySpell: (ref, target, caster, level) =>
+			actorServices.applySpell(ref, target, caster, level),
+		log: (msg) => logTo(logger, LOG_LEVEL.MESSAGE, "GUIScript", msg),
+	};
+
 	/** Interface::HandleEvents (Interface.cpp:716–805) — the target-mode slice. EF_ACTION
 	 * (the action bar refresh) is the host GUI's. */
 	function handleEvents() {
@@ -2823,6 +2834,11 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
+		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11194–11427) for the host action bar. */
+		spellCast: (actor, type, spell, resRef) =>
+			canIssuePlayerCommand() && guiSpellCast(guiScript, actor, type, spell, resRef),
+		useItem: (actor, slot, header, forcetarget) =>
+			canIssuePlayerCommand() && guiUseItem(guiScript, actor, slot, header, forcetarget),
 		guiHooks,
 		dictionary,
 		registry,
