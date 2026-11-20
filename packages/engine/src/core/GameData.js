@@ -30,6 +30,7 @@ import { Palette } from "./Palette.js";
 import { Color, ColorRed } from "./RGBAColor.js";
 import { RAND, roll } from "./RNG.js";
 import { readSpawnGroups } from "./Spawn.js";
+import { SrcMgr } from "./SrcMgr.js";
 import { Table } from "./Table.js";
 import { VEFObject } from "./VEFObject.js";
 
@@ -176,6 +177,11 @@ export class GameData {
 		// random-treasure state (Interface.h:692–693): case-insensitive ResRefMap
 		// keys are lowercased here; GoldResRef is MISC07-style gold.
 		this.RtRows = new Map();
+		// GameData.h:263 SrcMgr SrcManager — SRC string lists (FloatMessageRnd & co.); it reads
+		// through GameData's own resource access, as upstream's does
+		this.SrcManager = new SrcMgr({
+			getResourceStream: (ref, type, silent) => this.getResourceStream(ref, type, silent),
+		});
 		this.GoldResRef = "";
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
@@ -424,7 +430,11 @@ export class GameData {
 			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
 				const item = this.getItem(itm.ItemResRef, true);
 				if (!item) {
-					// upstream Log(ERROR): nonexistent random item (bad table entry)
+					this.services.log?.(
+						"error",
+						"Interface",
+						`Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`,
+					); // Interface.cpp:3427
 					return false;
 				}
 				// try detecting malformed / placeholder items, present in iwd2

@@ -38,6 +38,7 @@ import {
 } from "./Scriptable/Scriptable.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { shaderTint } from "./Video/Pixels.js";
+import { GAMVersion } from "./versions.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_ACTION = 8; // Interface.h:157
@@ -150,6 +151,8 @@ export class Game extends Scriptable {
 		this.currentWorldMap = ""; // Game.h:274 — ResRef CurrentWorldMap
 		this.currentCampaign = ""; // Game.h:275 — ResRef CurrentCampaign (eg. "SOD")
 		this.randomEncounterArea = ""; // Game.h:273 — ResRef RandomEncounterArea
+		this.randomEncounterEntry = ""; // Game.h:277 — set by script, read by world-map travel
+		this.version = GAMVersion.GemRB; // Game.h:234 — the GAM version (IWD/IWD2 difficulty triggers)
 		this.currentLink = 0; // Game.h:260 — CurrentLink
 		this.npcAreaViewed = 0; // Game.h:258 — NPCAreaViewed
 		this.swappedOutMaps = new Map(); // DelMap→LoadMap round trip (stands in for the ARE cache)

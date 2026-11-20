@@ -17,6 +17,7 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log from early boot](decisions-early-boot.md)
 - [Decision log 2026-11-17 to 2026-11-18](decisions-2026-11-17-to-18.md)
 - [Decision log 2026-11-19](decisions-2026-11-19.md)
+- [Decision log 2026-11-20, drawing and early parity sweeps](decisions-2026-11-20-drawing-and-parity.md)
 
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into

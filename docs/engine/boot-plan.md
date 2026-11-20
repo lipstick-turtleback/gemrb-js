@@ -144,9 +144,8 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **Quickslots + more spells** — the action-bar weapon slots (SetEquippedQuickSlot is
-   stamped; host weapon-switch UI), more spells via the CLAB GA_ learn path,
-   ground-targeted item use (UseItemPoint).
+1. **More spells** — expand coverage of the CLAB `GA_` learn path. The action-bar
+   weapon and ground-item paths are covered in the [interaction spec](specs/interaction.md).
 2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
 3. **Render fidelity** — faithful CharAnimations/UpdateDrawingState frame timing (replace
    the interim ANIM_FRAME_MS) + PRO per-orientation projectile cycle mapping + area-animation

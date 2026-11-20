@@ -286,7 +286,7 @@ test("TryToHide: ref_lightness 43, unsigned light math, HideFailed disables Stea
 	const fail = mk(60, 44);
 	assert.equal(fail.a.tryToHide(), false);
 	assert.equal(fail.applied[0]?.Opcode, 279, "the failed hide disables the button");
-	assert.equal(fail.applied[0]?.Parameter2, 3, "ACT_STEALTH");
+	assert.equal(fail.applied[0]?.Parameter2, 0, "ACT_STEALTH (PCStatStruct.h:29)");
 	assert.equal(fail.applied[0]?.Duration, 6, "one round");
 	// darker than 43 wraps in ieDword math; the resulting chance is upstream's, not a clamp
 	const lightDiff = Math.trunc(Math.trunc((Math.imul((30 - 43) >>> 0, 100) >>> 0) / 57) / 2) >>> 0;
@@ -412,4 +412,71 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	);
 	removeStoreItem("BAG01", "POTN08", gd, 0);
 	assert.equal(store.items.length, 0);
+});
+
+test("ReadItem's tail: random treasure, iwd gold roll, SanitizeItem; a bad entry is dropped (Interface.cpp:3229–3256)", async () => {
+	const { readItem } = await import("../src/core/Interface.js");
+	const { CREItem, IE_INV_ITEM } = await import("../src/core/Inventory.js");
+	const potion = { Flags: 0, MaxStackAmount: 10, LoreToID: 0, getExtHeader: () => null };
+	const svc = {
+		goldResRef: "MISC07",
+		roll: (n, s, a) => s + a, // max roll
+		resolveRandomItem: (itm) => {
+			if (itm.ItemResRef === "RNDTRE01") itm.ItemResRef = "POTN08";
+			return itm.ItemResRef !== "BADITEM";
+		},
+		getItem: (ref) => (ref === "POTN08" ? potion : null),
+	};
+	const rnd = Object.assign(new CREItem(), { ItemResRef: "RNDTRE01", Usages: [0, 0, 0] });
+	const out = readItem(rnd, svc);
+	assert.equal(out.ItemResRef, "POTN08", "random treasure resolved");
+	assert.equal(out.MaxStackAmount, 10, "sanitized: the importers never sanitized loaded items");
+	assert.ok(out.Flags & IE_INV_ITEM.STACKED);
+	assert.equal(out.Usages[0], 1, "an empty stack becomes 1");
+	const gold = Object.assign(new CREItem(), { ItemResRef: "misc07", Usages: [10, 5, 0] });
+	readItem(gold, svc);
+	assert.deepEqual(gold.Usages.slice(0, 2), [14, 0], "1d5-1 extra gold, second charge cleared");
+	assert.equal(readItem(Object.assign(new CREItem(), { ItemResRef: "BADITEM" }), svc), null);
+});
+
+test("TryToHide refuses when the Stealth button (ACT_STEALTH = 0) is disabled, not QSPELL1", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const { IE } = await import("../src/includes/ie_stats.js");
+	const a = new Actor({});
+	a.fxqueue = { svc: () => ({ resolveEffect: () => 279 }), createEffect: () => ({}) };
+	a.services = { ...a.services, applyEffect() {} };
+	a.Modified[IE.IE_DISABLEDBUTTON] = 1 << 0;
+	assert.equal(a.tryToHide(), false);
+});
+
+test("Game declares version (GemRB) and randomEncounterEntry (Game.h:234, 277)", async () => {
+	const { Game } = await import("../src/core/Game.js");
+	const { GAMVersion } = await import("../src/core/versions.js");
+	const g = new Game({});
+	assert.equal(g.version, GAMVersion.GemRB);
+	assert.equal(g.randomEncounterEntry, "");
+	assert.equal(g.protagonistMode, 1, "the field petrification saves and restores");
+});
+
+test("Highlightable members default as upstream; a container outline draws (Highlightable.h:28–40)", async () => {
+	const { Container } = await import("../src/core/Scriptable/Container.js");
+	const { GemPolygon } = await import("../src/core/Polygon.js");
+	const { Point } = await import("../src/core/Region.js");
+	const c = new Container({ hasFeature: () => false });
+	assert.deepEqual(
+		[c.outlineColor.r, c.outlineColor.a],
+		[0, 255],
+		"was undefined: DrawOutline crashed",
+	);
+	assert.deepEqual([c.TrapLaunch.x, c.TrapLaunch.y], [-1, -1]);
+	c.outline = new GemPolygon([
+		new Point(0, 0),
+		new Point(20, 0),
+		new Point(20, 20),
+		new Point(0, 20),
+	]);
+	const drawn = [];
+	c.services.videoDriver = { drawPolygon: (poly, o, color) => drawn.push(color) };
+	c.drawOutline(new Point(0, 0));
+	assert.ok(drawn.length >= 1 && drawn.every((col) => col && "r" in col));
 });

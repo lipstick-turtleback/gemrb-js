@@ -4326,7 +4326,7 @@ test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () =>
 		hasFeature: () => false,
 		game: {
 			leaveParty: () => {},
-			protagonist: 1,
+			protagonistMode: 1,
 			setProtagonistMode: () => {},
 			everyoneDead: () => false,
 		},
@@ -5643,7 +5643,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 		...ctx,
 		game: {
 			familiarBlock: false,
-			protagonist: 2,
+			protagonistMode: 2,
 			getFamiliar: (al) => "FAM" + al,
 			expansion: 0,
 			addNPC: (a) => npcs.push(a),

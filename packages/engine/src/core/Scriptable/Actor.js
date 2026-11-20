@@ -449,7 +449,7 @@ const REF_LIGHTNESS = 43; // Actor.cpp:53 ref_lightness
 function hideFailed(actor, reason = -1, skill = 0, roll = 0, targetDC = 0) {
 	const queue = actor.fxqueue;
 	const opcode = queue?.svc?.().resolveEffect?.("DisableButton") ?? 0xffffffff;
-	const newfx = queue?.createEffect?.(opcode, 0, 3 /* ACT_STEALTH */, FX_DURATION.INSTANT_LIMITED);
+	const newfx = queue?.createEffect?.(opcode, 0, 0 /* ACT_STEALTH */, FX_DURATION.INSTANT_LIMITED);
 	if (newfx) {
 		newfx.Duration = actor.services.roundSec ?? 6; // core->Time.round_sec
 		actor.services.applyEffect?.(newfx, actor, actor);
@@ -874,10 +874,12 @@ export class Actor extends Movable {
 		this.lastExit = 0;
 		this.walkScale = 0;
 		this.Modal = { State: Modal.None }; // Actor.h:293
+		this.FollowOffset = new Point(0, 0); // Actor.h:502 — follow lastfollowed at this offset
 		this.TalkCount = services.TalkCount ?? 0;
 		this.InteractCount = services.InteractCount ?? 0;
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
+		this.weapSlotCount = 4; // Actor.h:542 — overridden by CreateDerivedStatsBG.
 		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
 		// (chunky-death / animation selection reads it).
 		this.lastDamageType = 0;
@@ -3981,7 +3983,7 @@ export class Actor extends Movable {
 			}
 			// drop everything remaining, but ignore TNO, as he needs to keep his gear
 			if (
-				game?.protagonist !== 0 /* ProtagonistMode::No */ ||
+				game?.protagonistMode !== 0 /* ProtagonistMode::No */ ||
 				!variableEquals(this.getScriptName(), game?.getPC(0, false)?.getScriptName())
 			) {
 				this.dropItem("", 0);
@@ -4443,7 +4445,7 @@ export class Actor extends Movable {
 				backstabdamagemultiplier = Math.min(backstabdamagemultiplier, 5);
 			}
 		}
-		this.weapSlotCount = (this.services.numWeaponSlots ?? [])[this.getActiveClass()] ?? 2;
+		this.weapSlotCount = this.services.numWeaponSlots?.[this.getActiveClass()] ?? 0;
 		this.reinitQuickSlots();
 		// monk's level dictated ac and ac vs missiles bonus (apr bonus handled elsewhere)
 		if ((this.services.isclass?.[10 /* ISMONK */] ?? 0) & (1 << classid)) {
@@ -7340,9 +7342,8 @@ export class Actor extends Movable {
 		// these are always present
 		this.checkWeaponQuickSlot(0);
 		this.checkWeaponQuickSlot(1);
-		const weapSlotCount = this.services.weapSlotCount ?? 2;
-		if (weapSlotCount > 2) {
-			for (let j = 2; j < weapSlotCount; j++) this.checkWeaponQuickSlot(j);
+		if (this.weapSlotCount > 2) {
+			for (let j = 2; j < this.weapSlotCount; j++) this.checkWeaponQuickSlot(j);
 		} else {
 			// disabling quick weapon slots for certain classes
 			for (let j = 0; j < 2; j++) {
@@ -7804,7 +7805,7 @@ export class Actor extends Movable {
 	/** SetLeader (Actor.cpp:8154–8159) — mechanical port, unverified. */
 	setLeader(actor, offset) {
 		this.objects.LastFollowed = actor.getGlobalID();
-		this.FollowOffset ??= { x: 0, y: 0 };
+		this.FollowOffset ??= new Point(0, 0);
 		this.FollowOffset.x = offset;
 		this.FollowOffset.y = offset;
 	}
@@ -8124,7 +8125,8 @@ export class Actor extends Movable {
 
 	/** TryToHide (Actor.cpp:11099–11169) — reviewed against upstream (hide in shadows skill check). */
 	tryToHide() {
-		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 3) /* ACT_STEALTH */) {
+		// ACT_STEALTH is 0 (PCStatStruct.h:29); this tested bit 3, the QSPELL1 button
+		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 0) /* ACT_STEALTH */) {
 			hideFailed(this);
 			return false;
 		}
@@ -8878,7 +8880,7 @@ export class Actor extends Movable {
 			if (flags & UI_CRITICAL && this.svc().critHitShake && pm) this.attackProjectile.Shake = 10;
 		} else {
 			// launch it now as we are not attacking
-			this.setOrientation?.(this.Pos, target.Pos, false);
+			this.setOrientationFromPoints(this.Pos, target.Pos, false);
 			this.getCurrentArea()?.addProjectile?.(pro, this.Pos, tar.getGlobalID(), false);
 		}
 		return true;
@@ -8918,7 +8920,7 @@ export class Actor extends Movable {
 				this.getGlobalID(),
 				this.services.gameData?.getMiscRule?.("ITEM_CASTERLEVEL") ?? 0,
 			);
-			this.setOrientation?.(this.Pos, target, false);
+			this.setOrientationFromPoints(this.Pos, target, false);
 			this.getCurrentArea()?.addProjectile?.(pro, this.Pos, target);
 			return true;
 		}

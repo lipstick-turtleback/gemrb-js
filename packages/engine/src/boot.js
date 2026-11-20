@@ -52,7 +52,12 @@ import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
-import { ItemTypeTable, loadGemRBFeatures, summonCreature } from "./core/Interface.js";
+import {
+	ItemTypeTable,
+	loadGemRBFeatures,
+	readItemServices,
+	summonCreature,
+} from "./core/Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -122,7 +127,11 @@ import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
-import { spellCast as guiSpellCast, useItem as guiUseItem } from "./plugins/GUIScript/GUIScript.js";
+import {
+	spellCast as guiSpellCast,
+	useItem as guiUseItem,
+	pressQuickWeapon,
+} from "./plugins/GUIScript/GUIScript.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { parseIni } from "./plugins/INIImporter/INIImporter.js";
@@ -421,7 +430,7 @@ export function createResourceCache(
 	const typeVvc = extToType("vvc");
 
 	/** Memoised sync load; a throwing loader logs once and caches null. */
-	function memo(map, key, what, load) {
+	function memo(map, key, what, load, silent = false) {
 		if (map.has(key)) return map.get(key);
 		let entry = null;
 		let threw = false;
@@ -436,7 +445,8 @@ export function createResourceCache(
 		// and IDS are often optional probes (GameData::LoadTable(silent)), so they
 		// report at MESSAGE; content (BAM/VVC/ITM/SPL/CRE/DLG/BCS/…) at WARNING.
 		// memo caches, so each key reports once.
-		if (entry === null && !threw) {
+		// a silent probe (GetResourceStream(…, silent), e.g. ResolveRandomItem's GetItem) logs nothing
+		if (entry === null && !threw && !silent) {
 			const optional = what === "table" || what === "IDS";
 			logTo(
 				logger,
@@ -459,15 +469,21 @@ export function createResourceCache(
 		});
 	}
 
-	function loadParsed(ref, ext, parser) {
+	function loadParsed(ref, ext, parser, silent = false) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
-		return memo(parsed, `${ext}:${key}`, ext, () => {
-			const bytes = scheduler.getBytesSync(key, extToType(ext));
-			return bytes ? parser(bytes, key) : null;
-		});
+		return memo(
+			parsed,
+			`${ext}:${key}`,
+			ext,
+			() => {
+				const bytes = scheduler.getBytesSync(key, extToType(ext));
+				return bytes ? parser(bytes, key) : null;
+			},
+			silent,
+		);
 	}
-	const loadItem = (ref) => loadParsed(ref, "itm", objParser(parseItm));
+	const loadItem = (ref, silent) => loadParsed(ref, "itm", objParser(parseItm), silent);
 	const loadSpell = (ref) => loadParsed(ref, "spl", objParser(parseSpl));
 	const loadStore = (ref) => loadParsed(ref, "sto", objParser(parseSto));
 	const loadEffect = (ref) => loadParsed(ref, "eff", (bytes, name) => parseEff(bytes, name));
@@ -792,6 +808,9 @@ export function createGameDataServices(cache, opts = {}) {
 	return {
 		// Engine subsystems expect the engine Table wrapper (getRowCount/queryFieldUnsigned/
 		// findTableValue…), not the raw core Table2da — e.g. Game's SlotTable slot config.
+		// GameData's Log(level, owner, message) calls (ResolveRandomItem, SPLImporter, …)
+		log: (level, owner, message) =>
+			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, message),
 		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
 		exists: (ref, type) =>
 			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
@@ -827,12 +846,18 @@ export function createGameDataServices(cache, opts = {}) {
 			wrapped.set(key, w);
 			return w;
 		},
-		loadItem: (ref) => importItem(cache.peekItem(ref)),
+		loadItem: (ref, silent) => importItem(cache.peekItem(ref, silent)), // GetItem(resname, silent)
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
 		// StoreMgr::GetStore(new Store()) (STOImporter): a Store built from the parsed STO
 		loadStore: (ref) => {
 			const rec = cache.peekStore(ref);
-			return rec ? storeFromRecord(rec, String(ref).toUpperCase()) : null;
+			return rec
+				? storeFromRecord(
+						rec,
+						String(ref).toUpperCase(),
+						readItemServices(opts.actorServices ?? {}),
+					)
+				: null;
 		},
 		// GameData::GetEffect (GameData.cpp:211–235) gets an Effect from the EFF importer.
 		loadEffect: (ref) => {
@@ -1465,6 +1490,8 @@ export async function bootEngine({
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "CharAnimations", message),
 	});
+	// Interface flags the scripts and the renderer share (Interface.h:696 DitherSprites = true)
+	const coreFlags = { DitherSprites: true };
 	// Interface's token dictionary (core->GetTokenDictionary), shared by engine and scripts
 	const tokenDictionary = new Map();
 	const actorServices = {
@@ -1663,7 +1690,13 @@ export async function bootEngine({
 		createGameDataServices(cache, { hasFeature: hf, actorServices, logger }),
 	);
 	actorServices.gameData = gameData;
+	// core->ResolveRandomItem for Inventory's CreateItemCore calls (AddSlotItemRes, gold drops)
+	actorServices.resolveRandomItem = (itm) => gameData.resolveRandomItem(itm);
 	fxServices.gameData = gameData;
+	// Interface init: "Initializing random treasure..." (Interface.cpp:611–615). Never ran, so
+	// RtRows stayed empty and ResolveRandomItem passed every placeholder through unresolved
+	if (!gameData.readRandomItems())
+		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to initialize random treasure.");
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.
 	gameData.preloadColors();
@@ -1697,6 +1730,7 @@ export async function bootEngine({
 	// --- class system (InitActorTables, Actor.cpp:1977–2060) + derived-stat services ---
 	const classTables = initActorTables(gameData);
 	actorServices.classcount = classTables.classcount;
+	actorServices.numWeaponSlots = classTables.numWeaponSlots;
 	// class/kit tables (Actor.cpp:1689–1761, 2113–2131) feeding GetKitIndex/ApplyKit/GetClab —
 	// without them kit lookups were always row 0 and level-up CLABs were never applied
 	actorServices.class2kits = classTables.class2kits;
@@ -2120,6 +2154,10 @@ export async function bootEngine({
 				tileMap: new TileMap({}),
 				mapServices: {
 					gameControl,
+					// core->DitherSprites (Interface.h:696), set by Enable/DisableSpriteDither
+					get ditherSprites() {
+						return coreFlags.DitherSprites;
+					},
 					// ActorSpottedByPlayer's bestiary lookup (Map.cpp) — CharAnimations statics
 					getAvatarsCount: () => charAnimationsFactory.getAvatarsCount(),
 					getAvatarStruct: (row) => charAnimationsFactory.getAvatarStruct(row),
@@ -2286,6 +2324,46 @@ export async function bootEngine({
 		script.runtime.applySpell = actorServices.applySpell; // Interface.cpp:3648–3660
 		script.runtime.applyEffect = actorServices.applyEffect; // Interface.cpp:3679
 		script.runtime.applySpellPoint = fxctx.applySpellPoint; // Interface.cpp:3662–3674
+		// Interface::UpdateWorldMap (Interface.cpp:2624–2650): SetWorldmap swaps in a new WMP and
+		// carries over the status of every area the old map knew. It was an unset hook
+		script.runtime.displaymsg = displaymsg; // the engine's displaymsg-> for script actions
+		script.runtime.updateWorldMap = (wmResRef) => {
+			const bytes = scheduler.getBytesSync(String(wmResRef).toUpperCase(), extToType("wmp"));
+			let next = null;
+			try {
+				next = bytes
+					? buildWorldMapArray(parseWmp({ name: `${wmResRef}.wmp`, bytes }), {
+							getString,
+							hasFeature: hf,
+							loadTable: (ref) => gameData.loadTable(ref, true),
+						})
+					: null;
+			} catch {
+				next = null;
+			}
+			if (!next) {
+				logTo(logger, LOG_LEVEL.ERROR, "Core", `Could not update world map ${wmResRef}`);
+				return;
+			}
+			const wm = worldMapArray?.getWorldMap(0);
+			const nwm = next.getWorldMap(0);
+			const ec = wm?.getEntryCount() ?? 0;
+			// update status of the previously existing areas
+			for (let i = 0; i < ec; i++) {
+				const ae = wm.getEntry(i);
+				const nae = nwm?.getArea(ae.AreaResRef);
+				if (nae) nae.setAreaStatus(ae.getAreaStatus(false, { hasFeature: hf }), BitOp.SET);
+			}
+			worldMapArray = next;
+		};
+		// core->DitherSprites: the script actions write the same flag the maps read
+		Object.defineProperty(script.runtime, "ditherSprites", {
+			configurable: true,
+			get: () => coreFlags.DitherSprites,
+			set: (v) => {
+				coreFlags.DitherSprites = Boolean(v);
+			},
+		});
 		// core->GetWorldMap() (Interface.cpp:1292–1296): the map holding the current area
 		Object.defineProperty(script.runtime, "worldmap", {
 			configurable: true,
@@ -2583,10 +2661,11 @@ export async function bootEngine({
 		return true;
 	}
 
-	// The GUIScript module's `core` reach (GUIScript.cpp): the control, features, ApplySpell.
+	// The GUIScript module's `core` and `displaymsg` services.
 	const guiScript = {
 		gameControl: coreGameControl,
 		hasFeature: hf,
+		displaymsg,
 		applySpell: (ref, target, caster, level) =>
 			actorServices.applySpell(ref, target, caster, level),
 		log: (msg) => logTo(logger, LOG_LEVEL.MESSAGE, "GUIScript", msg),
@@ -3076,6 +3155,9 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
+		/** ActionsWindow.py:549–567 selects a quick weapon or arms an attack. */
+		pressQuickWeapon: (actor, slot) =>
+			canIssuePlayerCommand() && pressQuickWeapon(guiScript, actor, slot),
 		/** GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11194–11427) for the host action bar. */
 		spellCast: (actor, type, spell, resRef) =>
 			canIssuePlayerCommand() && guiSpellCast(guiScript, actor, type, spell, resRef),

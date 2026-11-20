@@ -7,6 +7,7 @@ import test from "node:test";
 
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
 import { Point, Region } from "../src/core/Region.js";
+import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../src/core/Scriptable/Actor.js";
 import { GA } from "../src/includes/ie_stats.js";
 import { spellCast, TARGET, useItem } from "../src/plugins/GUIScript/GUIScript.js";
 
@@ -149,4 +150,28 @@ test("UseItem: a creature-target item arms the cast mode as an item (SetupItemUs
 	assert.equal(gc.spellOrItem, -1);
 	assert.equal(gc.spellSlot, 19);
 	assert.equal(useItem(gs, pc, 30, 0), false, "an empty slot");
+});
+
+test("multi-target items spend the charge and apply aura cooldown on the final shot", () => {
+	const { gc, gs } = setup();
+	const pc = caster([], { 19: { itemName: "WAND07", Target: TARGET.AREA, TargetNumber: 3 } });
+	assert.equal(useItem(gs, pc, 19, 1), true);
+	const first = new Point(25, 10);
+	const final = new Point(45, 10);
+	gc.tryToCast(pc, first);
+	assert.equal(gc.getTargetMode(), TargetMode.Cast);
+	gc.tryToCast(pc, { getStat: () => 0, untargetable: () => false });
+	assert.equal(gc.getTargetMode(), TargetMode.Cast);
+	gc.tryToCast(pc, final);
+	assert.equal(gc.getTargetMode(), TargetMode.None);
+	assert.deepEqual(
+		pc.actions.map((a) => [a.text, a.int0Parameter, a.int1Parameter, a.int2Parameter]),
+		[
+			['UseItemPoint("",[0,0],0)', 19, 1, UI_SILENT | UI_NOAURA | UI_NOCHARGE],
+			["NIDSpecial5()", 19, 1, UI_SILENT | UI_NOAURA | UI_NOCHARGE],
+			['UseItemPoint("",[0,0],0)', 19, 1, UI_SILENT],
+		],
+	);
+	assert.equal(pc.actions[0].pointParameter, first);
+	assert.equal(pc.actions[2].pointParameter, final);
 });

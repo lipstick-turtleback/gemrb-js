@@ -10,5 +10,5 @@ test("SetLeader: LastFollowed + FollowOffset", () => {
 	const ctx = { objects: {} };
 	Actor.prototype.setLeader.call(ctx, { getGlobalID: () => 7 }, 3);
 	assert.equal(ctx.objects.LastFollowed, 7);
-	assert.deepEqual(ctx.FollowOffset, { x: 3, y: 3 });
+	assert.deepEqual([ctx.FollowOffset.x, ctx.FollowOffset.y], [3, 3]); // a Point (Actor.h:502)
 });

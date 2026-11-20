@@ -4,9 +4,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView, Point } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { TargetMode } from "../src/core/GUI/GameControl.js";
 import { CHG } from "../src/core/Item.js";
+import { getOrient } from "../src/core/Orientation.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -139,6 +141,38 @@ test("Potion of Healing: UseItem heals and the charge breaks the item (real disc
 	assert.equal(fighter.inventory.Slots[invSlot], null, "CHG_BREAK consumed the potion");
 });
 
+test("ground item use compiles the action and fires a charged projectile at the clicked point", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { eng, map } = await bootItemArena();
+	const caster = eng.createPartyMember({ classId: 1, level: 7, name: "MAGE" });
+	caster.setPos(new Point(3666, 2878));
+	map.addActor(caster, true);
+	eng.game.joinParty(caster);
+	eng.game.selectActor(caster, true);
+	const slot = eng.slotLayout().quick[0];
+	caster.inventory.addSlotItemRes("WAND05", slot, 2, 0, 0);
+	const item = caster.inventory.getSlotItem(slot);
+	assert.equal(item.Usages[0], 2);
+
+	const target = new Point(caster.Pos.x + 80, caster.Pos.y);
+	const launches = [];
+	const addProjectile = map.addProjectile.bind(map);
+	map.addProjectile = (projectile, from, to) => {
+		launches.push(to);
+		return addProjectile(projectile, from, to);
+	};
+	assert.equal(eng.useItem(caster, slot, 0), true);
+	assert.equal(eng.control.getTargetMode(), TargetMode.Cast);
+	assert.deepEqual(launches, []);
+	eng.control.performSelectedAction(target);
+	assert.equal(eng.control.getTargetMode(), TargetMode.None);
+	caster.processActions(eng.scriptRuntime);
+	assert.deepEqual(launches, [target]);
+	assert.equal(item.Usages[0], 1);
+	assert.equal(caster.getOrientation(), getOrient(caster.Pos, target));
+});
+
 test("HasItem checks bags by item type, so a sword is not opened as a store (Interface.cpp:3011–3014)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
@@ -201,4 +235,78 @@ test("engine displaymsg output reaches the host sink; Game reads the dictionary 
 	assert.ok(said[0].length > 0);
 	assert.equal(eng.game.services.getDictionary("Heal Party on Rest", 7), 7);
 	assert.ok(eng.game.services.getTokenDictionary() instanceof Map);
+});
+
+test("boot reads the random treasure tables (Interface.cpp:611–615 ReadRandomItems)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: quiet,
+	});
+	assert.ok(eng.gameData.RtRows.size > 0, "RtRows was empty: no random item ever resolved");
+	assert.ok(eng.gameData.GoldResRef);
+});
+
+test("DisableSpriteDither reaches the maps through core->DitherSprites (Interface.h:696, Map.cpp:1436)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { eng, map } = await bootItemArena();
+	const rt = eng.game.services.scriptRuntime;
+	assert.equal(map.services.ditherSprites, true, "default true");
+	rt.ditherSprites = false;
+	assert.equal(
+		map.services.ditherSprites,
+		false,
+		"the action wrote a runtime field the map never read",
+	);
+	rt.ditherSprites = true;
+});
+
+test("SetWorldmap swaps the world map and keeps area status (Interface.cpp:2624–2650)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { eng } = await bootItemArena();
+	const rt = eng.game.services.scriptRuntime;
+	eng.game.currentArea = "AR0602";
+	rt.updateWorldMap("worldmap");
+	const wm = rt.worldmap;
+	assert.ok(wm, "the hook was unset: SetWorldmap did nothing");
+	const first = wm.getEntry(0);
+	first.setAreaStatus(0x4, 1 /* BitOp.SET */);
+	rt.updateWorldMap("worldmap");
+	assert.notEqual(rt.worldmap, wm, "a fresh map was swapped in");
+	assert.equal(rt.worldmap.getArea(first.AreaResRef).getAreaStatus(), 0x4, "status carried over");
+});
+
+test("a silent GetItem probe logs nothing; a bad random item logs upstream's error (Interface.cpp:3427)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const lines = [];
+	const capture = {
+		...quiet,
+		warning: (owner, ...a) => lines.push(["warning", owner, a.join(" ")]),
+		error: (owner, ...a) => lines.push(["error", owner, a.join(" ")]),
+		message: (owner, ...a) => lines.push(["message", owner, a.join(" ")]),
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(GAME),
+		compression: nodeCompression,
+		config: { gamePath: GAME },
+		logger: capture,
+	});
+	lines.length = 0;
+	assert.equal(eng.gameData.getItem("NOSUCH01", true), null);
+	assert.equal(lines.filter((l) => /NOSUCH01/.test(l[2])).length, 0, "silent probe was reported");
+	eng.gameData.getItem("NOSUCH02", false);
+	assert.ok(
+		lines.some((l) => /NOSUCH02/.test(l[2])),
+		"a normal miss still reports",
+	);
 });

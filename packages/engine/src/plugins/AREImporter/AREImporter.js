@@ -15,6 +15,7 @@
 // actor stub, not the CRE.
 
 import { AreaAnimation } from "../../core/AreaAnimation.js";
+import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem } from "../../core/Inventory.js";
 import { AreaMap } from "../../core/Map.js";
 import { clampToOrientation } from "../../core/Orientation.js";
@@ -33,7 +34,8 @@ export function importArea(record, deps = {}) {
 	if (!record) return null;
 	const { name, header, entities } = record;
 	const { gameData, game, tileMap = null, searchMap = null, hasFeature } = deps;
-	const map = new AreaMap(name, tileMap, {
+	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
+	const services = {
 		area: header,
 		areaEntities: entities,
 		searchMap,
@@ -41,9 +43,11 @@ export function importArea(record, deps = {}) {
 		game,
 		hasFeature,
 		AreaType: header.areaType ?? 0,
-		// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime)
-		...(deps.mapServices ?? {}),
-	});
+	};
+	// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime). Copied by
+	// descriptor, not spread, so live accessors (core->DitherSprites) stay live
+	Object.defineProperties(services, Object.getOwnPropertyDescriptors(deps.mapServices ?? {}));
+	const map = new AreaMap(name, tileMap, services);
 
 	// (Object order follows GemRB GetMap: script, regions, containers, doors, actors, animations,
 	// entrances, variables, notes, door state — AREImporter.cpp:1505–1636.)
@@ -85,12 +89,14 @@ export function importArea(record, deps = {}) {
 		c.KeyResRef = e.keyResRef;
 		c.OpenFail = e.openFailureText;
 		for (const item of (entities.items ?? []).slice(e.itemIndex, e.itemIndex + e.itemCount)) {
-			const instance = new CREItem();
-			instance.ItemResRef = item.resref;
-			instance.Expired = item.expired;
-			instance.Usages = [...item.usages];
-			instance.Flags = item.flags;
-			c.addItem(instance);
+			const raw = new CREItem();
+			raw.ItemResRef = item.resref;
+			raw.Expired = item.expired;
+			raw.Usages = [...item.usages];
+			raw.Flags = item.flags;
+			// c->AddItem(core->ReadItem(str)) (AREImporter.cpp:790): random treasure, SanitizeItem
+			const instance = readItem(raw, readSvc);
+			if (instance) c.addItem(instance);
 		}
 		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime) {
 			c.services.scriptRuntime = map.services.scriptRuntime;

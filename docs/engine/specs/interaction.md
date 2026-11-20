@@ -71,6 +71,23 @@ map click casts through `PerformActionOn`/`PerformSelectedAction` → `TryToCast
 (`NIDSpecial6`/`NIDSpecial7`/`NIDSpecial5` or `SpellPoint`/`UseItemPoint`). Escape, a right
 click or the bar's Cancel resets the mode.
 
+The weapon buttons read the actor's quickslot mapping, with fist and magic-weapon
+overrides (`ActionsWindow.py:1581–1635`, `Actor.cpp:9351–9362`). The active class's
+`numwslot.2da` row supplies the count for quickslot reinitialization
+(`Actor.cpp:2096–2110,6083–6099,10519–10520`). Clicking a different
+quickslot switches weapons. Clicking the current quickslot arms attack targeting with
+the dead, self and hidden filters, and clicking again clears the mode
+(`ActionsWindow.py:549–567`, `GUIScript.cpp:3205–3221,11004–11027`). The equip call checks
+the main-hand weapon for curses before switching, refreshes the offhand for paired
+weapon sets, and sends any refusal to the message window (`GUIScript.cpp:10939–10984`).
+
+The point-item action carries the inventory slot and ability header to `UseItemPoint`.
+An intermediate shot of a multi-target item sets `UI_NOAURA | UI_NOCHARGE`, so the last
+shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1976`,
+`Actor.h:169–174`). A successful point use turns the actor toward the target and launches
+the projectile there (`Actions.cpp:6923–6970`, `Actor.cpp:9488–9535`). Creature-targeted
+item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
+
 Host-side by design: the keymap.ini GUI hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) open
 the interim DOM windows; TAB toggles the overhead names (owner
 preference, GemRB shows them while held). Edge scrolling is ported but off: the browser window

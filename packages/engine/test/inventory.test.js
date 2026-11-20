@@ -444,3 +444,23 @@ test("CountItems looks inside bags by the item TYPE's slots, not a slot index (I
 	assert.deepEqual(stores, [["BAG01", "POTN08"]], "only the bag's store is opened");
 });
 const SLOT_ANY_FOR_TEST = 0xffffffff;
+
+test("DestroyItem with count ~0 destroys everything (ieDword count, Inventory.cpp:479–520)", async () => {
+	const { Inventory, CREItem, ieInventoryType } = await import("../src/core/Inventory.js");
+	const inv = new Inventory({ displayMsg() {} });
+	inv.setInventoryType(ieInventoryType.CREATURE); // a heap erases killed slots
+	inv.setSlotCount(5);
+	for (const [i, ref] of [
+		[1, "SW1H01"],
+		[2, "potn08"],
+		[3, "RING01"],
+	].entries())
+		inv.setSlotItem(
+			Object.assign(new CREItem(), { ItemResRef: ref[1], Usages: [1, 0, 0] }),
+			ref[0],
+		);
+	assert.equal(inv.destroyItem("", 0, ~0), 3, "-1 stopped the loop after one item");
+	assert.equal(inv.getSlotItem(2), null);
+	inv.setSlotItem(Object.assign(new CREItem(), { ItemResRef: "POTN08", Usages: [1, 0, 0] }), 1);
+	assert.equal(inv.destroyItem("potn08", 0, 0), 1, "ResRef compare ignores case");
+});

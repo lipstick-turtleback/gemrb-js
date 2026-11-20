@@ -1642,7 +1642,7 @@ export class AreaMap extends Scriptable {
 		const game = this.services.game;
 		const vd = this.videoDriver();
 		if (!game || !vd) return;
-		const gametime = game.GameTime;
+		const gametime = game.gameTime; // Game::GameTime (was undefined: no PascalCase field)
 		let timestop = game.isTimestopActive?.() ?? false;
 		const gc = this.services.gameControl;
 		if (
@@ -2417,7 +2417,7 @@ export class AreaMap extends Scriptable {
 		let poi = this.services.getMusicPlaylist?.(pl) ?? "";
 		if (isStar(poi) && pl && !this.masterArea && hasContinuation) {
 			const bc1Idx = 19; // fallback to first BG1 battle music, should never be hit
-			const lastMasterArea = game?.getMap?.(game.LastMasterArea, false);
+			const lastMasterArea = game?.getMap?.(game.lastMasterArea, false);
 			pl = lastMasterArea ? lastMasterArea.SongList[songTypeIdx] : bc1Idx;
 			poi = this.services.getMusicPlaylist?.(pl) ?? "";
 			if (isStar(poi)) this._silentAreas.add(scriptName);

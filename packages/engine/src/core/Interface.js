@@ -18,10 +18,11 @@ import {
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { FX_DURATION } from "./Effect.js";
 import { strtounsigned } from "./globals.js";
-import { Inventory, SLOT, SLOT_EFFECT } from "./Inventory.js";
+import { Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
-import { RESREF_SIZE } from "./ie_types.js";
+import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { roll as coreRoll } from "./RNG.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { CachePath } from "./Streams/FileCache.js";
 import { dirExists, pathJoin } from "./System/VFS.js";
@@ -635,4 +636,42 @@ export function summonCreature(
 		if (budget < 0 || ab.getBase(IE.IE_XP) === 0) break;
 	}
 	return ab;
+}
+
+/**
+ * ReadItem's tail (Interface.cpp:3229–3256): after the 20 raw bytes, resolve the expiry against
+ * the game clock, roll the iwd extra gold, resolve random treasure and sanitize. Returns the
+ * item, or null when it is a bad random-treasure entry (the importers then drop it).
+ * `svc`: game, goldResRef, roll, useAsLibrary, resolveRandomItem, getItem, freeItem, hasFeature.
+ */
+export function readItem(itm, svc = {}) {
+	// if the party is read from the GAM while the Game isn't installed yet,
+	// later call to Game::ResolveItemExpiry will handle that
+	const game = svc.game;
+	if (game?.time) itm.resolveExpiry?.(Math.trunc(game.gameTime / game.time.hour_size));
+	// iwds used the second gold charge for extra loot randomisation
+	if (itm.Usages[1] > 0 && !svc.useAsLibrary && resRefEquals(itm.ItemResRef, svc.goldResRef)) {
+		itm.Usages[0] += svc.roll?.(1, itm.Usages[1], -1) ?? 0;
+		itm.Usages[1] = 0;
+	}
+	if (svc.resolveRandomItem ? svc.resolveRandomItem(itm) : true) {
+		sanitizeItem(itm, svc);
+		return itm;
+	}
+	return null;
+}
+
+/** The core/gamedata reach readItem needs, from an actor-services bag (boot's actorServices). */
+export function readItemServices(services = {}) {
+	const gameData = services.gameData ?? null;
+	return {
+		game: services.game ?? null,
+		goldResRef: gameData?.GoldResRef ?? "",
+		roll: services.roll ?? coreRoll,
+		useAsLibrary: Boolean(services.useAsLibrary),
+		resolveRandomItem: (itm) => gameData?.resolveRandomItem?.(itm) ?? true,
+		getItem: services.getItem ?? ((ref, silent) => gameData?.getItem?.(ref, silent) ?? null),
+		freeItem: services.freeItem ?? ((itm, ref, free) => gameData?.freeItem?.(itm, ref, free)),
+		hasFeature: services.hasFeature ?? (() => false),
+	};
 }

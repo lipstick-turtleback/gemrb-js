@@ -31,6 +31,7 @@ import { GFFlags, setBits } from "../globals.js";
 import { resRefEquals, variableEquals } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
+import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
@@ -374,9 +375,9 @@ export class GameControl {
 			if (pc) {
 				game?.getMap(pc.AreaName, true);
 			} else {
-				const oldMaster = game.LastMasterArea; // only update it for party travel
+				const oldMaster = game.lastMasterArea; // only update it for party travel
 				game?.getMap(game.currentArea, true);
-				game.LastMasterArea = oldMaster;
+				game.lastMasterArea = oldMaster;
 			}
 			if (!this.services.inCutSceneMode?.()) {
 				// don't interfere with any scripted moves of the viewport
@@ -1633,9 +1634,9 @@ export class GameControl {
 		} else {
 			action.int0Parameter = this.spellSlot;
 			action.int1Parameter = this.spellIndex;
-			action.int2Parameter = 1 /* UI_SILENT */;
+			action.int2Parameter = UI_SILENT;
 			// for multi-shot items like BG wand of lightning
-			if (this.spellCount) action.int2Parameter |= 2 | 4; /* UI_NOAURA | UI_NOCHARGE */
+			if (this.spellCount) action.int2Parameter |= UI_NOAURA | UI_NOCHARGE;
 		}
 		source.addAction?.(action);
 		if (!this.spellCount) this.resetTargetMode();
@@ -1685,10 +1686,10 @@ export class GameControl {
 		} else {
 			action.int0Parameter = this.spellSlot;
 			action.int1Parameter = this.spellIndex;
-			action.int2Parameter = 1 /* UI_SILENT */;
-			if (!aural) action.int2Parameter |= 2 /* UI_NOAURA */;
+			action.int2Parameter = UI_SILENT;
+			if (!aural) action.int2Parameter |= UI_NOAURA;
 			// for multi-shot items like BG wand of lightning
-			if (this.spellCount) action.int2Parameter |= 2 | 4; /* UI_NOAURA | UI_NOCHARGE */
+			if (this.spellCount) action.int2Parameter |= UI_NOAURA | UI_NOCHARGE;
 		}
 		source.addAction?.(action);
 		if (!this.spellCount) this.resetTargetMode();

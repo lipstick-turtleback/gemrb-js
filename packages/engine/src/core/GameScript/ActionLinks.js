@@ -21,6 +21,7 @@ import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
 import {
+	distance,
 	feet2Pixels,
 	personalDistance,
 	personalDistanceScriptables,
@@ -33,6 +34,7 @@ import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+import { readItemServices } from "../Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -42,6 +44,7 @@ import {
 	SLOT,
 	SLOT_AUTOEQUIP,
 	SLOT_ONLYINVENTORY,
+	sanitizeItem,
 } from "../Inventory.js";
 import { IE_ITEM } from "../Item.js";
 import { ieStrRef, resRefEquals } from "../ie_types.js";
@@ -88,6 +91,7 @@ import {
 	createMovementEffect,
 	getNearestEnemyOf,
 	getNearestOf,
+	getVVCEffect,
 	moveBetweenAreasCore,
 	ORIGIN_SEES_ENEMY,
 	paramCopyNoOverride,
@@ -397,6 +401,29 @@ function attackCore(sender, target, flags, runtime) {
 
 /** Attack / Backstab (Actions.cpp:5295–5316) — verified: actor/target-type/STOPATTACK
  * guards then AttackCore. */
+/**
+ * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1485–1512): ResolveRandomItem,
+ * GetItem (default charges) and SanitizeItem. No caller passed it, so random treasure was never
+ * resolved, CreateItem(…, -1) kept zero charges and created items were never sanitized.
+ */
+function itemCoreSvc(runtime) {
+	const gameData = runtime?.gameData ?? runtime?.matching?.game?.services?.gameData ?? null;
+	const svc = readItemServices({ gameData, hasFeature: (f) => runtime?.hasFeature?.(f) ?? false });
+	return { ...svc, sanitizeItem: (item) => sanitizeItem(item, svc) };
+}
+
+/**
+ * FloatMessageAtPoint (Actions.cpp:1696–1703, static): the area's overhead text, fixed at a
+ * point. It was an unset `runtime.floatMessageAtPoint` hook.
+ */
+function floatMessageAtPoint(sender, pos, msgRef, runtime) {
+	const map = sender.getCurrentArea?.();
+	if (!map?.overHead) return;
+	const msg = runtime?.getString?.(msgRef) ?? "";
+	map.overHead.setText(msg);
+	map.overHead.fixPos?.(pos);
+}
+
 function attackAction(sender, action, runtime) {
 	if (sender.Type !== ST_ACTOR) {
 		sender.releaseCurrentAction();
@@ -519,20 +546,22 @@ function findOffScreenPoint(sender, flags, phase, runtime) {
 	return phase ? vpCenter : { x: 0, y: 0 };
 }
 
-/** CreateVisualEffectCore actor overload (GSUtils.cpp:952–958) — verified: GetVVCEffect
- * (playOnce / setDefaultDuration for iterations) + target.addVVCell. Pinned by vvc-core.test.js. */
-export function createVisualEffectCore(target, position, effect, iterations, runtime) {
+/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:933–950). */
+function vvcEffect(effect, iterations, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	const vvc = gameData?.getScriptedAnimation(effect, false);
-	if (!vvc) return;
-	if (iterations > 1) {
-		const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
-		vvc.setDefaultDuration?.(vvc.getSequenceDuration?.(ticks * iterations));
-	} else {
-		vvc.playOnce?.();
-	}
-	vvc.setPos?.(position);
-	target.addVVCell?.(vvc);
+	if (!gameData) return null;
+	const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
+	return getVVCEffect(effect, iterations, gameData, ticks, runtime.log);
+}
+
+/**
+ * CreateVisualEffectCore actor overload (GSUtils.cpp:952–958): the effect sticks to the actor.
+ * Upstream has no position here; every (Scriptable, Point, …) call is the point overload
+ * below, which this function used to stand in for by attaching to the target instead of the area.
+ */
+export function createVisualEffectCore(target, effect, iterations, runtime) {
+	const vvc = vvcEffect(effect, iterations, runtime);
+	if (vvc) target.addVVCell?.(vvc);
 }
 
 /** CreateCreatureCore (GSUtils.cpp:849–931) — verified: copy guard, STRING1 resref,
@@ -592,7 +621,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	// also set as Sender's LastMarkedObject (fixes worg rider dismount killing players)
 	if (origin.Type === ST_ACTOR) origin.objects.LastMarked = ab.getGlobalID();
 	if (flags & CC.PLAY_ANIM) {
-		createVisualEffectCore(ab, ab.Pos, action.resref1Parameter, 1, runtime);
+		createVisualEffectCorePoint(ab, ab.Pos, action.resref1Parameter, 1, runtime); // (Scriptable, Point) overload
 	} else if (action.variable1Parameter) {
 		ab.setScriptName(action.variable1Parameter); // death variable if it exists (iwd2)
 	}
@@ -898,23 +927,27 @@ export function moveGlobalObjectCore(sender, action, flags, runtime) {
 	}
 }
 
-/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979) — verified VVC path
- * (setPos + area.addVVCell); VEF-object branch deferred (noted deviation). */
-function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
+/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979): a VEF composition, else a
+ * VVC, placed on the area at `position`. The VEF branch was deferred until GetVEFObject existed. */
+export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
 	const area = sender.getCurrentArea();
-	if (!area) return;
-	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	// VEF-object branch deferred; VVC path covers the common case
-	const vvc = gameData?.getScriptedAnimation(effect, false);
-	if (!vvc) return;
-	if (iterations > 1) {
-		const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
-		vvc.setDefaultDuration?.(vvc.getSequenceDuration?.(ticks * iterations));
-	} else {
-		vvc.playOnce?.();
+	if (!area) {
+		runtime.log?.("warning", "Skipping visual effect positioning due to missing area!");
+		return;
 	}
-	vvc.setPos?.(position);
-	area.addVVCell(vvc);
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	if (gameData?.exists?.(effect, SClassID.IE_VEF_CLASS_ID, true)) {
+		const vef = gameData.getVEFObject(effect, false);
+		if (!vef) return;
+		vef.Pos = new Point(position.x, position.y);
+		area.addVVCell(vef);
+		return;
+	}
+	const vvc = vvcEffect(effect, iterations, runtime);
+	if (vvc) {
+		vvc.setPos?.(position);
+		area.addVVCell(vvc);
+	}
 }
 
 /** MoveToObjectCore (GSUtils.cpp:1425–1483) — verified: area guard, offset/use-point
@@ -1147,7 +1180,7 @@ export function changeAnimationCore(src, replacement, effect, runtime) {
 	// can't SetPosition while the old actor is taking the spot
 	map?.addActor(tar, true);
 	tar.setPosition(pos, true, new Size(8 * effect, 8 * effect));
-	if (effect) createVisualEffectCore(tar, tar.Pos, "spsmpuff", 1, runtime);
+	if (effect) createVisualEffectCorePoint(tar, tar.Pos, "spsmpuff", 1, runtime); // point overload
 }
 
 /** GetItemDistance (GSUtils.cpp:2050–2070) — reviewed against upstream (matches; only the log text differs). */
@@ -1198,7 +1231,7 @@ function lookupActionHandler(name) {
 	return actionLinksBatch.find(([n]) => n === name)?.[1];
 }
 
-/** ToggleDoor (Actions.cpp:2612–2655) — unverified, mechanically translated: */
+/** ToggleDoor (Actions.cpp:2612–2655) — verified (2026-11-20 sweep). */
 function toggleDoor(sender, action, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
@@ -1217,7 +1250,9 @@ function toggleDoor(sender, action, runtime) {
 		actor.setOrientationFromPoints(actor.Pos, p, false);
 		if (!door.tryUnlock(actor)) {
 			if (door.Flags & DOOR_LOCKEDINFOTEXT && door.LockedStrRef !== ieStrRef.INVALID) {
-				runtime.displayStringCore?.(door, door.LockedStrRef, DSF.CONSOLE | DSF.HEAD);
+				// displaymsg->DisplayString(strref, LIGHTGREY, SOUND | SPEECH) (:2632): the message
+				// window, not overhead text
+				runtime.displaymsg?.displayStringRef(door.LockedStrRef, GUIColors.LIGHTGREY, 2 | 4);
 			} else {
 				runtime.displayMsgAtLocation?.(HCStrings.DoorLocked, door, actor);
 			}
@@ -1239,7 +1274,7 @@ function toggleDoor(sender, action, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** PlaySequenceCore (GSUtils.cpp:294–330) — unverified, mechanically translated: */
+/** PlaySequenceCore (GSUtils.cpp:294–330) — verified (2026-11-20 sweep). */
 function playSequenceCore(sender, action, value, runtime) {
 	let tar;
 	if (action.objects[1]) {
@@ -1268,7 +1303,7 @@ function playSequenceCore(sender, action, value, runtime) {
 	actor.setStance(v);
 }
 
-/** AmbientActivateCore (GSUtils.cpp:2130–2152) — unverified, mechanically translated: */
+/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified (2026-11-20 sweep). */
 function ambientActivateCore(sender, action, flag, runtime) {
 	const map = sender.getCurrentArea();
 	let anim = map?.getAnimation(action.variable0Parameter);
@@ -1287,7 +1322,7 @@ function ambientActivateCore(sender, action, flag, runtime) {
 	}
 }
 
-/** SetupWishCore (GSUtils.cpp:2070–2127) — unverified, mechanically translated: */
+/** SetupWishCore (GSUtils.cpp:2070–2127) — verified (2026-11-20 sweep). */
 function setupWishCore(sender, column, picks, runtime) {
 	// in the original, picks was at first the number of wish choices, then hard coded to 5
 	let n = picks;
@@ -1330,7 +1365,7 @@ function setupWishCore(sender, column, picks, runtime) {
 		if (selects[i] < 0) continue;
 		const cell = tm.queryField(selects[i], col - 1);
 		if (cell === "*") continue;
-		const spnum = parseInt(cell, 10);
+		const spnum = parseInt(cell, 10) || 0; // atoi: non-numeric is 0, not NaN
 		const varname = `wishpower${String(spnum).padStart(2, "0")}`;
 		runtime.variables.setVariable(sender, varname, 1, "GLOBAL");
 	}
@@ -1730,7 +1765,8 @@ export const actionLinksBatch = [
 			const act = asActor(sender);
 			if (act) {
 				const mygold = act.getStat(IE.IE_GOLD);
-				if (mygold < gold) gold = mygold;
+				gold >>>= 0; // ieDword gold: a negative variable caps at the actor's gold
+				if (mygold >>> 0 < gold) gold = mygold;
 				// will get saved, not adjusted
 				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold);
 			}
@@ -1886,7 +1922,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddFeat (Actions.cpp:6977–6993) — unverified, mechanically translated:
+	// AddFeat (Actions.cpp:6977–6993) — verified (2026-11-20 sweep):
 	[
 		"addfeat",
 		(sender, action, runtime) => {
@@ -1903,7 +1939,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddKit (Actions.cpp:7033–7045) — unverified, mechanically translated:
+	// AddKit (Actions.cpp:7033–7045) — verified (2026-11-20 sweep):
 	[
 		"addkit",
 		(sender, action) => {
@@ -1915,7 +1951,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddGlobals (Actions.cpp:3410–3415) — unverified, mechanically translated:
+	// AddGlobals (Actions.cpp:3410–3415) — verified (2026-11-20 sweep):
 	[
 		"addglobals",
 		(sender, action, runtime) => {
@@ -1925,7 +1961,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AdvanceTime (Actions.cpp:5496–5500) — unverified, mechanically translated:
+	// AdvanceTime (Actions.cpp:5496–5500) — verified (2026-11-20 sweep):
 	[
 		"advancetime",
 		(sender, action, runtime) => {
@@ -1935,7 +1971,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Ally (Actions.cpp:885–894) — unverified, mechanically translated:
+	// Ally (Actions.cpp:885–894) — verified (2026-11-20 sweep):
 	[
 		"ally",
 		(sender) => {
@@ -1947,7 +1983,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Calm (Actions.cpp:5081–5091) — unverified, mechanically translated:
+	// Calm (Actions.cpp:5081–5091) — verified (2026-11-20 sweep):
 	[
 		"calm",
 		(sender) => {
@@ -1959,9 +1995,9 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// BattleSong (Actions.cpp:6015–6022) — unverified, mechanically translated:
+	// BattleSong (Actions.cpp:6015–6022) — verified (2026-11-20 sweep):
 	["battlesong", (sender) => asActor(sender)?.setModal(Modal.BattleSong), AF_ALIVE],
-	// FindTraps (Actions.cpp:6024–6031) — unverified, mechanically translated:
+	// FindTraps (Actions.cpp:6024–6031) — verified (2026-11-20 sweep):
 	["findtraps", (sender) => asActor(sender)?.setModal(Modal.DetectTraps), 0],
 	// Hide (Actions.cpp:6033–6043) — reviewed against upstream (body matches).
 	[
@@ -1973,7 +2009,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddAreaFlag (Actions.cpp:66–70) — unverified, mechanically translated:
+	// AddAreaFlag (Actions.cpp:66–70) — verified (2026-11-20 sweep):
 	[
 		"addareaflag",
 		(sender, action) => {
@@ -1982,7 +2018,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveAreaFlag (Actions.cpp:72–76) — unverified, mechanically translated:
+	// RemoveAreaFlag (Actions.cpp:72–76) — verified (2026-11-20 sweep):
 	[
 		"removeareaflag",
 		(sender, action) => {
@@ -1991,7 +2027,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddAreaType (Actions.cpp:86–90) — unverified, mechanically translated:
+	// AddAreaType (Actions.cpp:86–90) — verified (2026-11-20 sweep):
 	[
 		"addareatype",
 		(sender, action) => {
@@ -2000,7 +2036,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveAreaType (Actions.cpp:92–96) — unverified, mechanically translated:
+	// RemoveAreaType (Actions.cpp:92–96) — verified (2026-11-20 sweep):
 	[
 		"removeareatype",
 		(sender, action) => {
@@ -2009,7 +2045,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddSuperKit (Actions.cpp:7047–7056) — doesn't remove old kit; unverified, mechanically translated:
+	// AddSuperKit (Actions.cpp:7047–7056) — doesn't remove old kit; verified (2026-11-20 sweep):
 	[
 		"addsuperkit",
 		(sender, action) => {
@@ -2020,7 +2056,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// BitClear (Actions.cpp:3543–3549) — unverified, mechanically translated:
+	// BitClear (Actions.cpp:3543–3549) — verified (2026-11-20 sweep):
 	[
 		"bitclear",
 		(sender, action, runtime) => {
@@ -2029,7 +2065,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// BitSet → GlobalBOr (Actions.cpp) — unverified, mechanically translated:
+	// BitSet → GlobalBOr (GameScript.cpp:538) — verified (2026-11-20 sweep):
 	[
 		"bitset",
 		(sender, action, runtime) => {
@@ -2038,12 +2074,12 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalShL (Actions.cpp:3551–3562) — unverified, mechanically translated:
+	// GlobalShL (Actions.cpp:3551–3562) — verified (2026-11-20 sweep):
 	[
 		"globalshl",
 		(sender, action, runtime) => {
 			let v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			const n = action.int0Parameter;
+			const n = action.int0Parameter >>> 0; // ieDword value2: a negative count is > 31
 			v = n > 31 ? 0 : v << n;
 			runtime.variables.setVariable(sender, action.string0Parameter, v);
 		},
@@ -2075,7 +2111,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalAddGlobal (Actions.cpp:3418–3425) — unverified, mechanically translated:
+	// GlobalAddGlobal (Actions.cpp:3418–3425) — verified (2026-11-20 sweep):
 	[
 		"globaladdglobal",
 		(sender, action, runtime) => {
@@ -2099,7 +2135,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddXPWorth (Actions.cpp:2976–2986) — unverified, mechanically translated:
+	// AddXPWorth (Actions.cpp:2976–2986) — verified (2026-11-20 sweep):
 	[
 		"addxpworth",
 		(sender, action, runtime) => {
@@ -2124,7 +2160,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddExperiencePartyCR (Actions.cpp:2995–2998) — unverified, mechanically translated:
+	// AddExperiencePartyCR (Actions.cpp:2995–2998) — verified (2026-11-20 sweep):
 	[
 		"addexperiencepartycr",
 		(sender, action, runtime) => {
@@ -2132,7 +2168,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddExperiencePartyGlobal (Actions.cpp:3000–3005) — unverified, mechanically translated:
+	// AddExperiencePartyGlobal (Actions.cpp:3000–3005) — verified (2026-11-20 sweep):
 	[
 		"addexperiencepartyglobal",
 		(sender, action, runtime) => {
@@ -2144,7 +2180,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMoraleAI (Actions.cpp:3009–3015) — unverified, mechanically translated:
+	// SetMoraleAI (Actions.cpp:3009–3015) — verified (2026-11-20 sweep):
 	[
 		"setmoraleai",
 		(sender, action) => {
@@ -2153,7 +2189,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncMoraleAI (Actions.cpp:3017–3024) — unverified, mechanically translated:
+	// IncMoraleAI (Actions.cpp:3017–3024) — verified (2026-11-20 sweep):
 	[
 		"incmoraleai",
 		(sender, action) => {
@@ -2162,7 +2198,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoraleSet (Actions.cpp:3027–3045) — unverified, mechanically translated:
+	// MoraleSet (Actions.cpp:3027–3045) — verified (2026-11-20 sweep):
 	[
 		"moraleset",
 		(sender, action, runtime) => {
@@ -2184,7 +2220,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoraleInc (Actions.cpp:3047–3063) — unverified, mechanically translated:
+	// MoraleInc (Actions.cpp:3047–3063) — verified (2026-11-20 sweep):
 	[
 		"moraleinc",
 		(sender, action, runtime) => {
@@ -2204,7 +2240,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoraleDec (Actions.cpp:3065–3081) — unverified, mechanically translated:
+	// MoraleDec (Actions.cpp:3065–3081) — verified (2026-11-20 sweep):
 	[
 		"moraledec",
 		(sender, action, runtime) => {
@@ -2224,7 +2260,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ResetMorale (Actions.cpp:3084–3094) — unverified, mechanically translated:
+	// ResetMorale (Actions.cpp:3084–3094) — verified (2026-11-20 sweep):
 	[
 		"resetmorale",
 		(sender, action) => {
@@ -2235,11 +2271,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Attack (Actions.cpp:5295–5316) — unverified, mechanically translated:
+	// Attack (Actions.cpp:5295–5316) — verified (2026-11-20 sweep):
 	["attack", attackAction, AF_BLOCKING | AF_ALIVE],
-	// Backstab → Attack (Actions.cpp; actually hide+attack) — unverified, mechanically translated:
+	// Backstab → Attack (GameScript.cpp:530; actually hide+attack) — verified (2026-11-20 sweep):
 	["backstab", attackAction, AF_BLOCKING | AF_ALIVE],
-	// AttackNoSound (Actions.cpp:5251–5271) — unverified, mechanically translated:
+	// AttackNoSound (Actions.cpp:5251–5271) — verified (2026-11-20 sweep):
 	[
 		"attacknosound",
 		(sender, action, runtime) => {
@@ -2287,7 +2323,7 @@ export const actionLinksBatch = [
 		},
 		AF_IWD2_OVERRIDE,
 	],
-	// ApplySpellPoint (Actions.cpp:6508–6516) — unverified, mechanically translated:
+	// ApplySpellPoint (Actions.cpp:6508–6516) — verified (2026-11-20 sweep):
 	[
 		"applyspellpoint",
 		(sender, action, runtime) => {
@@ -2304,7 +2340,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GetStat (Actions.cpp:6519–6530, gemrb extension) — unverified, mechanically translated:
+	// GetStat (Actions.cpp:6519–6530, gemrb extension) — verified (2026-11-20 sweep):
 	[
 		"getstat",
 		(sender, action, runtime) => {
@@ -2402,7 +2438,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunningAttack (Actions.cpp:5229–5249) — unverified, mechanically translated:
+	// RunningAttack (Actions.cpp:5229–5249) — verified (2026-11-20 sweep):
 	[
 		"runningattack",
 		(sender, action, runtime) => {
@@ -2423,7 +2459,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunningAttackNoSound (Actions.cpp:5251+) — unverified, mechanically translated:
+	// RunningAttackNoSound (Actions.cpp) — verified (2026-11-20 sweep):
 	[
 		"runningattacknosound",
 		(sender, action, runtime) => {
@@ -2444,7 +2480,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// BashDoor (Actions.cpp:6594–6647) — unverified, mechanically translated:
+	// BashDoor (Actions.cpp:6594–6647) — verified (2026-11-20 sweep):
 	[
 		"bashdoor",
 		(sender, action, runtime) => {
@@ -2486,7 +2522,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetAreaFlags (Actions.cpp:78–84) — unverified, mechanically translated:
+	// SetAreaFlags (Actions.cpp:78–84) — verified (2026-11-20 sweep):
 	[
 		"setareaflags",
 		(sender, action) => {
@@ -2497,7 +2533,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveStoreItem (Actions.cpp:7811–7814) — unverified, mechanically translated:
+	// RemoveStoreItem (Actions.cpp:7811–7814) — verified (2026-11-20 sweep):
 	[
 		"removestoreitem",
 		(sender, action, runtime) => {
@@ -2520,7 +2556,7 @@ export const actionLinksBatch = [
 			const store = gameData?.getStore(action.resref0Parameter);
 			if (!store) return;
 			const itm = new CREItem();
-			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0)) return;
+			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0, 0, itemCoreSvc(runtime))) return;
 			itm.Flags |= action.int1Parameter;
 			let n = action.int0Parameter;
 			while (n--) store.addItem(itm); // AddItem handles stacking
@@ -2528,7 +2564,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddMapnote (Actions.cpp:5185–5189) — unverified, mechanically translated:
+	// AddMapnote (Actions.cpp:5185–5189) — verified (2026-11-20 sweep):
 	[
 		"addmapnote",
 		(sender, action) => {
@@ -2536,13 +2572,13 @@ export const actionLinksBatch = [
 			if (!map) return;
 			map.addMapNote(action.pointParameter, {
 				strref: action.int0Parameter,
-				color: Math.max(0, Math.min(8, action.int1Parameter)),
+				color: Math.min(8, action.int1Parameter & 0xffff), // Clamp<ieWord>(c, 0, 8): ieWord first (Map.cpp:155)
 				readonly: false,
 			});
 		},
 		0,
 	],
-	// RemoveMapnote (Actions.cpp:5191–5195) — unverified, mechanically translated:
+	// RemoveMapnote (Actions.cpp:5191–5195) — verified (2026-11-20 sweep):
 	[
 		"removemapnote",
 		(sender, action) => {
@@ -2550,7 +2586,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddSpecialAbility (Actions.cpp:5441–5450) — unverified, mechanically translated:
+	// AddSpecialAbility (Actions.cpp:5441–5450) — verified (2026-11-20 sweep):
 	[
 		"addspecialability",
 		(sender, action, runtime) => {
@@ -2564,21 +2600,23 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// BanterBlockFlag (Actions.cpp:7701–7704) — unverified, mechanically translated:
+	// BanterBlockFlag (Actions.cpp:7701–7704) — verified (2026-11-20 sweep):
 	[
 		"banterblockflag",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
-			if (game) game.BanterBlockFlag = action.int0Parameter;
+			// Game.banterBlockFlag is what CheckPartyBanter reads (Game.cpp:2503); this wrote a
+			// PascalCase field nothing read, so scripts could never block banter
+			if (game) game.banterBlockFlag = action.int0Parameter;
 		},
 		0,
 	],
-	// BanterBlockTime (Actions.cpp:7706–7709) — unverified, mechanically translated:
+	// BanterBlockTime (Actions.cpp:7706–7709) — verified (2026-11-20 sweep):
 	[
 		"banterblocktime",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
-			if (game) game.BanterBlockTime = action.int0Parameter;
+			if (game) game.banterBlockTime = action.int0Parameter; // see BanterBlockFlag
 		},
 		0,
 	],
@@ -2617,7 +2655,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddPartyExperience → AddExperienceParty synonym (Actions.cpp) — unverified, mechanically translated:
+	// AddPartyExperience → AddExperienceParty synonym (Actions.cpp) — verified against the actionnames table (2026-11-20 sweep):
 	[
 		"addpartyexperience",
 		(sender, action, runtime) => {
@@ -2626,7 +2664,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddXPWorthOnce → AddXPWorth synonym (Actions.cpp) — unverified, mechanically translated:
+	// AddXPWorthOnce → AddXPWorth synonym (Actions.cpp) — verified against the actionnames table (2026-11-20 sweep):
 	[
 		"addxpworthonce",
 		(sender, action, runtime) => {
@@ -2690,7 +2728,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreatePartyGold (Actions.cpp:2879–2882) — unverified, mechanically translated:
+	// CreatePartyGold (Actions.cpp:2879–2882) — verified (2026-11-20 sweep):
 	[
 		"createpartygold",
 		(sender, action, runtime) => {
@@ -2698,7 +2736,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyGold (Actions.cpp:3945–3955) — unverified, mechanically translated:
+	// DestroyGold (Actions.cpp:3945–3955) — verified (2026-11-20 sweep):
 	[
 		"destroygold",
 		(sender, action) => {
@@ -2764,6 +2802,8 @@ export const actionLinksBatch = [
 					action.int0Parameter,
 					action.int1Parameter,
 					action.int2Parameter,
+					0,
+					itemCoreSvc(runtime),
 				)
 			)
 				return;
@@ -2784,7 +2824,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateItemNumGlobal (Actions.cpp:4261–4292) — unverified, mechanically translated:
+	// CreateItemNumGlobal (Actions.cpp:4261–4292) — verified (2026-11-20 sweep):
 	[
 		"createitemnumglobal",
 		(sender, action, runtime) => {
@@ -2797,13 +2837,22 @@ export const actionLinksBatch = [
 			if (!myinv) return;
 			const value = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
 			const item = new CREItem();
-			if (!createItemCore(item, action.resref1Parameter, value, 0, 0)) return;
+			if (!createItemCore(item, action.resref1Parameter, value, 0, 0, 0, itemCoreSvc(runtime)))
+				return;
 			if (sender.Type === ST_CONTAINER) {
 				myinv.addItem(item);
 				return;
 			}
+			const act = asActor(sender);
 			if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
-				sender.getCurrentArea()?.addItemToLocation(sender.Pos, item); // drop at feet
+				sender.getCurrentArea()?.addItemToLocation(sender.Pos, item); // drop it at my feet
+				// party feedback (Actions.cpp:4283–4290) was missing
+				if (act?.InParty) {
+					act.verbalConstant(Verbal.InventoryFull);
+					runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+				}
+			} else if (act?.InParty) {
+				runtime.displayMsgCentered?.(HCStrings.GotItem);
 			}
 		},
 		0,
@@ -2826,7 +2875,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FadeToAndFromColor (Actions.cpp:574–579) — unverified, mechanically translated:
+	// FadeToAndFromColor (Actions.cpp:574–579) — verified (2026-11-20 sweep):
 	[
 		"fadetoandfromcolor",
 		(sender, action, runtime) => {
@@ -2836,7 +2885,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveGlobal (Actions.cpp:732–743) — unverified, mechanically translated:
+	// MoveGlobal (Actions.cpp:732–743) — verified (2026-11-20 sweep):
 	[
 		"moveglobal",
 		(sender, action, runtime) => {
@@ -2879,7 +2928,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CreateCreatureObject → CreateCreatureObjectOffset synonym (Actions.cpp) — unverified, mechanically translated:
+	// CreateCreatureObject → CreateCreatureObjectOffset synonym (Actions.cpp) — verified against the actionnames table (2026-11-20 sweep):
 	// NOTE: must precede createcreatureobject* — findLink is a startsWith prefix match.
 	[
 		"createcreatureobject",
@@ -3001,7 +3050,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ContainerEnable (Actions.cpp:2656–2668) — unverified, mechanically translated:
+	// ContainerEnable (Actions.cpp:2656–2668) — verified (2026-11-20 sweep):
 	[
 		"containerenable",
 		(sender, action, runtime) => {
@@ -3012,7 +3061,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DetectSecretDoor (Actions.cpp:2337–2348) — unverified, mechanically translated:
+	// DetectSecretDoor (Actions.cpp:2337–2348) — verified (2026-11-20 sweep):
 	[
 		"detectsecretdoor",
 		(sender, action, runtime) => {
@@ -3022,7 +3071,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeTileState (Actions.cpp:2073–2082) — unverified, mechanically translated:
+	// ChangeTileState (Actions.cpp:2073–2082) — verified (2026-11-20 sweep):
 	[
 		"changetilestate",
 		(sender, action, runtime) => {
@@ -3032,7 +3081,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StaticStart (Actions.cpp:2084–2092) — unverified, mechanically translated:
+	// StaticStart (Actions.cpp:2084–2092) — verified (2026-11-20 sweep):
 	[
 		"staticstart",
 		(sender, action) => {
@@ -3042,7 +3091,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StaticStop (Actions.cpp:2094–2102) — unverified, mechanically translated:
+	// StaticStop (Actions.cpp:2094–2102) — verified (2026-11-20 sweep):
 	[
 		"staticstop",
 		(sender, action) => {
@@ -3061,7 +3110,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// GroupAttack (Actions.cpp:5391–5405) — attack creatures with the same specific value; unverified, mechanically translated:
+	// GroupAttack (Actions.cpp:5391–5405) — attack creatures with the same specific value; verified (2026-11-20 sweep):
 	[
 		"groupattack",
 		(sender, action, runtime) => {
@@ -3090,21 +3139,21 @@ export const actionLinksBatch = [
 			spellPointCore(sender, action, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellNoDec (Actions.cpp:2700–2703) — not depleted; unverified, mechanically translated:
+	// SpellNoDec (Actions.cpp:2700–2703) — not depleted; verified (2026-11-20 sweep):
 	[
 		"spellnodec",
 		(sender, action, runtime) =>
 			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellPointNoDec (Actions.cpp:2707–2710) — not depleted; unverified, mechanically translated:
+	// SpellPointNoDec (Actions.cpp:2707–2710) — not depleted; verified (2026-11-20 sweep):
 	[
 		"spellpointnodec",
 		(sender, action, runtime) =>
 			spellPointCore(sender, action, SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// ForceAttack (Actions.cpp:5318–5338) — unverified, mechanically translated:
+	// ForceAttack (Actions.cpp:5318–5338) — verified (2026-11-20 sweep):
 	[
 		"forceattack",
 		(sender, action, runtime) => {
@@ -3124,13 +3173,13 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveGlobalObject (Actions.cpp:746–749) — unverified, mechanically translated:
+	// MoveGlobalObject (Actions.cpp:746–749) — verified (2026-11-20 sweep):
 	[
 		"moveglobalobject",
 		(sender, action, runtime) => moveGlobalObjectCore(sender, action, 0, runtime),
 		0,
 	],
-	// MoveGlobalObjectOffScreen (Actions.cpp:751–754) — unverified, mechanically translated:
+	// MoveGlobalObjectOffScreen (Actions.cpp:751–754) — verified (2026-11-20 sweep):
 	[
 		"moveglobalobjectoffscreen",
 		(sender, action, runtime) => moveGlobalObjectCore(sender, action, CC.OFFSCREEN, runtime),
@@ -3147,7 +3196,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateCreatureObjectCopyEffect → CreateCreatureObjectCopy synonym (Actions.cpp) — unverified, mechanically translated:
+	// CreateCreatureObjectCopyEffect → CreateCreatureObjectCopy synonym (Actions.cpp) — verified against the actionnames table (2026-11-20 sweep):
 	[
 		"createcreatureobjectcopyeffect",
 		(sender, action, runtime) =>
@@ -3159,7 +3208,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// WaitRandom (Actions.cpp:1054–1073) — unverified, mechanically translated:
+	// WaitRandom (Actions.cpp:1054–1073) — verified (2026-11-20 sweep):
 	[
 		"waitrandom",
 		(sender, action, runtime) => {
@@ -3175,7 +3224,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AddFamiliar (Actions.cpp:193–200) — unverified, mechanically translated:
+	// AddFamiliar (Actions.cpp:193–200) — verified (2026-11-20 sweep):
 	[
 		"addfamiliar",
 		(sender) => {
@@ -3185,7 +3234,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveFamiliar (Actions.cpp:202–209) — unverified, mechanically translated:
+	// RemoveFamiliar (Actions.cpp:202–209) — verified (2026-11-20 sweep):
 	[
 		"removefamiliar",
 		(sender) => {
@@ -3195,7 +3244,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddWorldmapAreaFlag (Actions.cpp:5113–5120) — unverified, mechanically translated:
+	// AddWorldmapAreaFlag (Actions.cpp:5113–5120) — verified (2026-11-20 sweep):
 	[
 		"addworldmapareaflag",
 		(sender, action, runtime) => {
@@ -3205,7 +3254,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveWorldmapAreaFlag (Actions.cpp:5122–5129) — unverified, mechanically translated:
+	// RemoveWorldmapAreaFlag (Actions.cpp:5122–5129) — verified (2026-11-20 sweep):
 	[
 		"removeworldmapareaflag",
 		(sender, action, runtime) => {
@@ -3215,7 +3264,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalBOr (Actions.cpp:3503–3509) — unverified, mechanically translated:
+	// GlobalBOr (Actions.cpp:3503–3509) — verified (2026-11-20 sweep):
 	[
 		"globalbor",
 		(sender, action, runtime) => {
@@ -3224,7 +3273,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalBOrGlobal (Actions.cpp:3476–3483) — unverified, mechanically translated:
+	// GlobalBOrGlobal (Actions.cpp:3476–3483) — verified (2026-11-20 sweep):
 	[
 		"globalborglobal",
 		(sender, action, runtime) => {
@@ -3234,7 +3283,8 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMax (Actions.cpp:3527–3533) — unverified, mechanically translated:
+	// GlobalMax (Actions.cpp:3527–3533) — verified (2026-11-20 sweep). Upstream quirk:
+	// it only re-writes the current value when it is already larger; never clamps up.
 	[
 		"globalmax",
 		(sender, action, runtime) => {
@@ -3244,17 +3294,19 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMaxGlobal (Actions.cpp:3577–3584) — unverified, mechanically translated:
+	// GlobalMaxGlobal (Actions.cpp:3577–3584) — verified (2026-11-20 sweep):
 	[
 		"globalmaxglobal",
 		(sender, action, runtime) => {
 			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
 			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
-			if (v1 < v2) runtime.variables.setVariable(sender, action.string0Parameter, v2);
+			// ieDword compare (Actions.cpp:3579–3581)
+			if (v1 >>> 0 < v2 >>> 0) runtime.variables.setVariable(sender, action.string0Parameter, v2);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMin (Actions.cpp:3535–3541) — unverified, mechanically translated:
+	// GlobalMin (Actions.cpp:3535–3541) — verified (2026-11-20 sweep). Upstream quirk:
+	// it only re-writes the current value when it is already smaller; never clamps down.
 	[
 		"globalmin",
 		(sender, action, runtime) => {
@@ -3264,17 +3316,18 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMinGlobal (Actions.cpp:3586–3593) — unverified, mechanically translated:
+	// GlobalMinGlobal (Actions.cpp:3586–3593) — verified (2026-11-20 sweep):
 	[
 		"globalminglobal",
 		(sender, action, runtime) => {
 			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
 			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
-			if (v1 > v2) runtime.variables.setVariable(sender, action.string0Parameter, v2);
+			// ieDword compare (Actions.cpp:3588–3590)
+			if (v1 >>> 0 > v2 >>> 0) runtime.variables.setVariable(sender, action.string0Parameter, v2);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalXor (Actions.cpp:3519–3525) — unverified, mechanically translated:
+	// GlobalXor (Actions.cpp:3519–3525) — verified (2026-11-20 sweep):
 	[
 		"globalxor",
 		(sender, action, runtime) => {
@@ -3283,7 +3336,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalXorGlobal (Actions.cpp:3494–3501) — unverified, mechanically translated:
+	// GlobalXorGlobal (Actions.cpp:3494–3501) — verified (2026-11-20 sweep):
 	[
 		"globalxorglobal",
 		(sender, action, runtime) => {
@@ -3294,7 +3347,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalAndGlobal (Actions.cpp:3458–3465) — logical AND stored as 0/1;
-	// unverified, mechanically translated.
+	// verified (2026-11-20 sweep).
 	[
 		"globalandglobal",
 		(sender, action, runtime) => {
@@ -3305,7 +3358,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalOrGlobal (Actions.cpp:3467–3474) — logical OR stored as 0/1;
-	// unverified, mechanically translated.
+	// verified (2026-11-20 sweep).
 	[
 		"globalorglobal",
 		(sender, action, runtime) => {
@@ -3316,7 +3369,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS,
 	],
 	// GlobalBAndGlobal (Actions.cpp:3485–3492) — bitwise AND of two variables;
-	// unverified, mechanically translated.
+	// verified (2026-11-20 sweep).
 	[
 		"globalbandglobal",
 		(sender, action, runtime) => {
@@ -3362,7 +3415,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// FullHeal (Actions.cpp:4060–4072) — 0 means full healing; unverified, mechanically translated:
+	// FullHeal (Actions.cpp:4060–4072) — 0 means full healing; verified (2026-11-20 sweep):
 	[
 		"fullheal",
 		(sender, action, runtime) => {
@@ -3371,7 +3424,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SendTrigger (Actions.cpp:5131–5138) — unverified, mechanically translated:
+	// SendTrigger (Actions.cpp:5131–5138) — verified (2026-11-20 sweep):
 	[
 		"sendtrigger",
 		(sender, action, runtime) => {
@@ -3409,7 +3462,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementExtraProficiency (Actions.cpp:3842–3850) — unverified, mechanically translated:
+	// IncrementExtraProficiency (Actions.cpp:3842–3850) — verified (2026-11-20 sweep):
 	[
 		"incrementextraproficiency",
 		(sender, action, runtime) => {
@@ -3422,11 +3475,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementProficiency (Actions.cpp:3827–3840) — unverified, mechanically translated:
+	// IncrementProficiency (Actions.cpp:3827–3840) — verified (2026-11-20 sweep):
 	[
 		"incrementproficiency",
 		(sender, action, runtime) => {
-			const idx = action.int0Parameter;
+			const idx = action.int0Parameter >>> 0; // unsigned int idx: negatives are out of range
 			if (idx > 31) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
@@ -3437,7 +3490,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MakeGlobal (Actions.cpp:2817–2824) — unverified, mechanically translated:
+	// MakeGlobal (Actions.cpp:2817–2824) — verified (2026-11-20 sweep):
 	[
 		"makeglobal",
 		(sender, action, runtime) => {
@@ -3498,7 +3551,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetScriptName (Actions.cpp:5484–5491) — unverified, mechanically translated:
+	// SetScriptName (Actions.cpp:5484–5491) — verified (2026-11-20 sweep):
 	[
 		"setscriptname",
 		(sender, action, runtime) => {
@@ -3507,7 +3560,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetBeenInPartyFlags (Actions.cpp:3731–3739) — bit 15 of MC flags; unverified, mechanically translated:
+	// SetBeenInPartyFlags (Actions.cpp:3731–3739) — bit 15 of MC flags; verified (2026-11-20 sweep):
 	[
 		"setbeeninpartyflags",
 		(sender) => {
@@ -3516,7 +3569,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMasterArea (Actions.cpp:5033–5036) — unverified, mechanically translated:
+	// SetMasterArea (Actions.cpp:5033–5036) — verified (2026-11-20 sweep):
 	[
 		"setmasterarea",
 		(sender, action, runtime) => {
@@ -3524,7 +3577,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetExtendedNight (Actions.cpp:45–53) — unverified, mechanically translated:
+	// SetExtendedNight (Actions.cpp:45–53) — verified (2026-11-20 sweep):
 	[
 		"setextendednight",
 		(sender, action) => {
@@ -3535,18 +3588,18 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetInternal (Actions.cpp:3871–3884) — unverified, mechanically translated:
+	// SetInternal (Actions.cpp:3871–3884) — verified (2026-11-20 sweep):
 	[
 		"setinternal",
 		(sender, action, runtime) => {
-			const idx = action.int0Parameter;
+			const idx = action.int0Parameter >>> 0; // unsigned int idx: negatives are out of range
 			if (idx > 15) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (target) target.setBase(IE.IE_INTERNAL_0 + idx, action.int1Parameter);
 		},
 		0,
 	],
-	// SetDialogue (Actions.cpp:2179–2186) — unverified, mechanically translated:
+	// SetDialogue (Actions.cpp:2179–2186) — verified (2026-11-20 sweep):
 	[
 		"setdialogue",
 		(sender, action) => {
@@ -3555,7 +3608,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StopMoving (Actions.cpp:4933–4941) — unverified, mechanically translated:
+	// StopMoving (Actions.cpp:4933–4941) — verified (2026-11-20 sweep):
 	[
 		"stopmoving",
 		(sender) => {
@@ -3564,7 +3617,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Unhide (Actions.cpp:6047–6058) — unverified, mechanically translated:
+	// Unhide (Actions.cpp:6047–6058) — verified (2026-11-20 sweep):
 	[
 		"unhide",
 		(sender) => {
@@ -3576,7 +3629,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetSelection (Actions.cpp:7058–7066) — unverified, mechanically translated:
+	// SetSelection (Actions.cpp:7058–7066) — verified (2026-11-20 sweep):
 	[
 		"setselection",
 		(sender, action, runtime) => {
@@ -3584,7 +3637,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartCombatCounter (Actions.cpp:1914–1919) — battle area song; unverified, mechanically translated:
+	// StartCombatCounter (Actions.cpp:1914–1919) — battle area song; verified (2026-11-20 sweep):
 	[
 		"startcombatcounter",
 		(sender) => {
@@ -3610,7 +3663,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipWeapon (Actions.cpp:6737–6744) — regardless of range; unverified, mechanically translated:
+	// EquipWeapon (Actions.cpp:6737–6744) — regardless of range; verified (2026-11-20 sweep):
 	[
 		"equipweapon",
 		(sender) => {
@@ -3619,7 +3672,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeColor (Actions.cpp:7018–7030) — clownrge/clownclr.ids; unverified, mechanically translated:
+	// ChangeColor (Actions.cpp:7018–7030) — clownrge/clownclr.ids; verified (2026-11-20 sweep):
 	[
 		"changecolor",
 		(sender, action) => {
@@ -3632,7 +3685,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeDialogue (Actions.cpp:2188–2196) — unverified, mechanically translated:
+	// ChangeDialogue (Actions.cpp:2188–2196) — verified (2026-11-20 sweep):
 	[
 		"changedialogue",
 		(sender, action, runtime) => {
@@ -3641,7 +3694,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearPartyEffects (Actions.cpp:5574–5582) — unverified, mechanically translated:
+	// ClearPartyEffects (Actions.cpp:5574–5582) — verified (2026-11-20 sweep):
 	[
 		"clearpartyeffects",
 		(sender, action, runtime) => {
@@ -3655,7 +3708,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearSpriteEffects (Actions.cpp:5585–5594) — unverified, mechanically translated:
+	// ClearSpriteEffects (Actions.cpp:5585–5594) — verified (2026-11-20 sweep):
 	[
 		"clearspriteeffects",
 		(sender, action, runtime) => {
@@ -3664,7 +3717,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeDestination (Actions.cpp:6688–6695) — alter travel-region destination; unverified, mechanically translated:
+	// ChangeDestination (Actions.cpp:6688–6695) — alter travel-region destination; verified (2026-11-20 sweep):
 	[
 		"changedestination",
 		(sender, action) => {
@@ -3676,11 +3729,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncInternal (Actions.cpp:3886–3901) — unverified, mechanically translated:
+	// IncInternal (Actions.cpp:3886–3901) — verified (2026-11-20 sweep):
 	[
 		"incinternal",
 		(sender, action, runtime) => {
-			const idx = action.int0Parameter;
+			const idx = action.int0Parameter >>> 0; // unsigned int idx: negatives are out of range
 			if (idx > 15) return;
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
@@ -3692,7 +3745,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNamelessClass (Actions.cpp:267–274) — same as protagonist; unverified, mechanically translated:
+	// SetNamelessClass (Actions.cpp:267–274) — same as protagonist; verified (2026-11-20 sweep):
 	[
 		"setnamelessclass",
 		(sender, action, runtime) => {
@@ -3703,7 +3756,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// HideGUI (Actions.cpp:2020–2024) — unverified, mechanically translated:
+	// HideGUI (Actions.cpp:2020–2024) — verified (2026-11-20 sweep):
 	[
 		"hidegui",
 		(sender, action, runtime) => {
@@ -3719,7 +3772,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMyTarget (Actions.cpp:2154–2163) — Nothing invalidates; unverified, mechanically translated:
+	// SetMyTarget (Actions.cpp:2154–2163) — Nothing invalidates; verified (2026-11-20 sweep):
 	[
 		"setmytarget",
 		(sender, action, runtime) => {
@@ -3728,7 +3781,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MarkObject (Actions.cpp:5596–5608) — unverified, mechanically translated:
+	// MarkObject (Actions.cpp:5596–5608) — verified (2026-11-20 sweep):
 	[
 		"markobject",
 		(sender, action, runtime) => {
@@ -3739,7 +3792,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetOriginalClass (Actions.cpp:7750–7767) — unverified, mechanically translated:
+	// SetOriginalClass (Actions.cpp:7750–7767) — verified (2026-11-20 sweep):
 	[
 		"setoriginalclass",
 		(sender, action, runtime) => {
@@ -3756,7 +3809,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNamelessDisguise (Actions.cpp:276–280) — unverified, mechanically translated:
+	// SetNamelessDisguise (Actions.cpp:276–280) — verified (2026-11-20 sweep):
 	[
 		"setnamelessdisguise",
 		(sender, action, runtime) => {
@@ -3765,7 +3818,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GiveOrder (Actions.cpp:5175–5183) — unverified, mechanically translated:
+	// GiveOrder (Actions.cpp:5175–5183) — verified (2026-11-20 sweep):
 	[
 		"giveorder",
 		(sender, action, runtime) => {
@@ -3779,7 +3832,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceAIScript (Actions.cpp:906–919) — unverified, mechanically translated:
+	// ForceAIScript (Actions.cpp:906–919) — verified (2026-11-20 sweep):
 	[
 		"forceaiscript",
 		(sender, action, runtime) => {
@@ -3789,12 +3842,13 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetStartPos (Actions.cpp:1020–1027) — unverified, mechanically translated:
+	// SetStartPos (Actions.cpp:1020–1027) — verified (2026-11-20 sweep):
 	[
 		"setstartpos",
 		(sender, action) => {
 			const actor = asActor(sender);
-			if (actor) actor.HomeLocation = action.pointParameter;
+			// a Point value copy (actor->HomeLocation = parameters->pointParameter)
+			if (actor) actor.HomeLocation = new Point(action.pointParameter.x, action.pointParameter.y);
 		},
 		0,
 	],
@@ -3833,7 +3887,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToObject (Actions.cpp:625–644) — unverified, mechanically translated:
+	// JumpToObject (Actions.cpp:625–644) — verified (2026-11-20 sweep):
 	[
 		"jumptoobject",
 		(sender, action, runtime) => {
@@ -3847,7 +3901,7 @@ export const actionLinksBatch = [
 			const map = tar.getCurrentArea();
 			if (!map) return;
 			if (action.resref0Parameter) {
-				createVisualEffectCore(sender, sender.Pos, action.resref0Parameter, 0, runtime);
+				createVisualEffectCorePoint(sender, sender.Pos, action.resref0Parameter, 0, runtime);
 			}
 			const game = runtime.matching.game;
 			if (
@@ -3859,7 +3913,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JumpToSavedLocation (Actions.cpp:610–623) — unverified, mechanically translated:
+	// JumpToSavedLocation (Actions.cpp:610–623) — verified (2026-11-20 sweep):
 	[
 		"jumptosavedlocation",
 		(sender, action, runtime) => {
@@ -3867,13 +3921,13 @@ export const actionLinksBatch = [
 			if (!tar) tar = sender;
 			const actor = asActor(tar);
 			if (!actor) return;
-			const p = { x: actor.getStat(IE.IE_SAVEDXPOS), y: actor.getStat(IE.IE_SAVEDYPOS) };
+			const p = new Point(actor.getStat(IE.IE_SAVEDXPOS), actor.getStat(IE.IE_SAVEDYPOS));
 			actor.setPosition(p, true);
 			actor.setOrientation(clampToOrientation(actor.getStat(IE.IE_SAVEDFACE)), false);
 		},
 		0,
 	],
-	// TeleportParty (Actions.cpp:646–651) — unverified, mechanically translated:
+	// TeleportParty (Actions.cpp:646–651) — verified (2026-11-20 sweep):
 	[
 		"teleportparty",
 		(sender, action, runtime) => {
@@ -3883,15 +3937,18 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SaveLocation (Actions.cpp:979–986) — unverified, mechanically translated:
+	// SaveLocation (Actions.cpp:979–986) — verified (2026-11-20 sweep):
 	[
 		"savelocation",
 		(sender, action, runtime) => {
+			// variable0Parameter aliases string0Parameter (GameScript.h:155–163 union): the
+			// default name was missing, so SaveLocation() with no name saved nowhere
+			if (!action.variable0Parameter) action.variable0Parameter = "LOCALSsavedlocation";
 			runtime.variables.setPointVariable(sender, action.string0Parameter, action.pointParameter);
 		},
 		0,
 	],
-	// SetDoorFlag (Actions.cpp:2403–2436) — unverified, mechanically translated:
+	// SetDoorFlag (Actions.cpp:2403–2436) — verified (2026-11-20 sweep):
 	[
 		"setdoorflag",
 		(sender, action, runtime) => {
@@ -3997,7 +4054,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceHide (Actions.cpp:3181–3193) — unverified, mechanically translated:
+	// ForceHide (Actions.cpp:3181–3193) — verified (2026-11-20 sweep):
 	[
 		"forcehide",
 		(sender, action, runtime) => {
@@ -4031,7 +4088,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetGabber (Actions.cpp:4035–4047) — unverified, mechanically translated:
+	// SetGabber (Actions.cpp:4035–4047) — verified (2026-11-20 sweep):
 	[
 		"setgabber",
 		(sender, action, runtime) => {
@@ -4042,7 +4099,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ReputationSet (Actions.cpp:4049–4052) — unverified, mechanically translated:
+	// ReputationSet (Actions.cpp:4049–4052) — verified (2026-11-20 sweep):
 	[
 		"reputationset",
 		(sender, action, runtime) => {
@@ -4059,7 +4116,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayDeadInterruptible (Actions.cpp:3326–3345) — unverified, mechanically translated:
+	// PlayDeadInterruptible (Actions.cpp:3326–3345) — verified (2026-11-20 sweep):
 	[
 		"playdeadinterruptible",
 		(sender, action) => {
@@ -4081,7 +4138,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// SetAreaRestFlag (Actions.cpp:55–64) — 'can rest other' bit; unverified, mechanically translated:
+	// SetAreaRestFlag (Actions.cpp:55–64) — 'can rest other' bit; verified (2026-11-20 sweep):
 	[
 		"setarearestflag",
 		(sender, action) => {
@@ -4092,18 +4149,18 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRestEncounterChance (Actions.cpp:4869–4874) — unverified, mechanically translated:
+	// SetRestEncounterChance (Actions.cpp:4869–4874) — verified (2026-11-20 sweep):
 	[
 		"setrestencounterchance",
 		(sender, action) => {
 			const map = sender.getCurrentArea();
 			if (!map?.restHeader) return;
-			map.restHeader.dayChance = action.int0Parameter;
-			map.restHeader.nightChance = action.int1Parameter;
+			map.restHeader.dayChance = action.int0Parameter & 0xffff; // (ieWord)
+			map.restHeader.nightChance = action.int1Parameter & 0xffff;
 		},
 		0,
 	],
-	// Turn (Actions.cpp:6060–6075) — turn undead; unverified, mechanically translated:
+	// Turn (Actions.cpp:6060–6075) — turn undead; verified (2026-11-20 sweep):
 	[
 		"turn",
 		(sender) => {
@@ -4116,7 +4173,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Weather (Actions.cpp:5915–5932) — unverified, mechanically translated:
+	// Weather (Actions.cpp:5915–5932) — verified (2026-11-20 sweep):
 	[
 		"weather",
 		(sender, action, runtime) => {
@@ -4141,7 +4198,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TurnAMT (Actions.cpp:6077–6088) — unverified, mechanically translated:
+	// TurnAMT (Actions.cpp:6077–6088) — verified (2026-11-20 sweep):
 	[
 		"turnamt",
 		(sender, action) => {
@@ -4156,7 +4213,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// RemovePaladinHood (Actions.cpp:4076–4089) — unverified, mechanically translated:
+	// RemovePaladinHood (Actions.cpp:4076–4089) — verified (2026-11-20 sweep):
 	[
 		"removepaladinhood",
 		(sender, action, runtime) => {
@@ -4173,11 +4230,12 @@ export const actionLinksBatch = [
 				act.fxqueue.createEffect(disableButton, 0, 2 /* ACT_CAST */, FX_DURATION.INSTANT_PERMANENT),
 				false,
 			);
-			if (act.InParty) runtime.displayConstantStringName?.(HCStrings.PaladinFall, act);
+			if (act.InParty && (runtime.hasFeedback?.(8 /* FT_STATES */) ?? true))
+				runtime.displayConstantStringName?.(HCStrings.PaladinFall, act);
 		},
 		0,
 	],
-	// RegainPaladinHood (Actions.cpp:4106–4120) — unverified, mechanically translated:
+	// RegainPaladinHood (Actions.cpp:4106–4120) — verified (2026-11-20 sweep):
 	[
 		"regainpaladinhood",
 		(sender, action, runtime) => {
@@ -4193,7 +4251,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveRangerHood (Actions.cpp:4091–4104) — unverified, mechanically translated:
+	// RemoveRangerHood (Actions.cpp:4091–4104) — verified (2026-11-20 sweep):
 	[
 		"removerangerhood",
 		(sender, action, runtime) => {
@@ -4215,11 +4273,12 @@ export const actionLinksBatch = [
 				act.fxqueue.createEffect(disableButton, 0, 2 /* ACT_CAST */, FX_DURATION.INSTANT_PERMANENT),
 				false,
 			);
-			if (act.InParty) runtime.displayConstantStringName?.(HCStrings.RangerFall, act);
+			if (act.InParty && (runtime.hasFeedback?.(8 /* FT_STATES */) ?? true))
+				runtime.displayConstantStringName?.(HCStrings.RangerFall, act);
 		},
 		0,
 	],
-	// RegainRangerHood (Actions.cpp:4122–4136) — unverified, mechanically translated:
+	// RegainRangerHood (Actions.cpp:4122–4136) — verified (2026-11-20 sweep):
 	[
 		"regainrangerhood",
 		(sender, action, runtime) => {
@@ -4244,7 +4303,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Swing (Actions.cpp:3348–3356) — unverified, mechanically translated:
+	// Swing (Actions.cpp:3348–3356) — verified (2026-11-20 sweep):
 	[
 		"swing",
 		(sender, action, runtime) => {
@@ -4266,7 +4325,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Recoil (Actions.cpp:3369–3377) — unverified, mechanically translated:
+	// Recoil (Actions.cpp:3369–3377) — verified (2026-11-20 sweep):
 	[
 		"recoil",
 		(sender) => {
@@ -4277,7 +4336,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Follow (Actions.cpp:7130–7139) — unverified, mechanically translated:
+	// Follow (Actions.cpp:7130–7139) — verified (2026-11-20 sweep):
 	[
 		"follow",
 		(sender, action, runtime) => {
@@ -4287,7 +4346,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// FollowCreature (Actions.cpp:7141–7161) — unverified, mechanically translated:
+	// FollowCreature (Actions.cpp:7141–7161) — verified (2026-11-20 sweep):
 	[
 		"followcreature",
 		(sender, action, runtime) => {
@@ -4302,14 +4361,16 @@ export const actionLinksBatch = [
 				return;
 			}
 			scr.objects.LastFollowed = actor.getGlobalID();
-			scr.FollowOffset = { x: -1, y: -1 }; // invalidate
+			// FollowOffset.Invalidate(): keep the Point (a plain object lost isInvalid & co.)
+			if (scr.FollowOffset?.invalidate) scr.FollowOffset.invalidate();
+			else scr.FollowOffset = new Point(-1, -1);
 			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
 				scr.walkTo(actor.Pos, 0, 1);
 			}
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunFollow (Actions.cpp:7163–7182) — unverified, mechanically translated:
+	// RunFollow (Actions.cpp:7163–7182) — verified (2026-11-20 sweep):
 	[
 		"runfollow",
 		(sender, action, runtime) => {
@@ -4324,14 +4385,16 @@ export const actionLinksBatch = [
 				return;
 			}
 			scr.objects.LastFollowed = actor.getGlobalID();
-			scr.FollowOffset = { x: -1, y: -1 }; // invalidate
+			// FollowOffset.Invalidate(): keep the Point (a plain object lost isInvalid & co.)
+			if (scr.FollowOffset?.invalidate) scr.FollowOffset.invalidate();
+			else scr.FollowOffset = new Point(-1, -1);
 			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
 				scr.walkTo(actor.Pos, IF.RUNNING, 1);
 			}
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AnkhegEmerge (Actions.cpp:3379–3389) — unverified, mechanically translated:
+	// AnkhegEmerge (Actions.cpp:3379–3389) — verified (2026-11-20 sweep):
 	[
 		"ankhegemerge",
 		(sender) => {
@@ -4344,7 +4407,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// AnkhegHide (Actions.cpp:3391–3401) — unverified, mechanically translated:
+	// AnkhegHide (Actions.cpp:3391–3401) — verified (2026-11-20 sweep):
 	[
 		"ankheghide",
 		(sender) => {
@@ -4357,7 +4420,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// ProtectPoint (Actions.cpp:7185–7198) — unverified, mechanically translated:
+	// ProtectPoint (Actions.cpp:7185–7198) — verified (2026-11-20 sweep):
 	[
 		"protectpoint",
 		(sender, action) => {
@@ -4377,7 +4440,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ProtectObject (Actions.cpp:7200–7226) — unverified, mechanically translated:
+	// ProtectObject (Actions.cpp:7200–7226) — verified (2026-11-20 sweep):
 	[
 		"protectobject",
 		(sender, action, runtime) => {
@@ -4395,7 +4458,10 @@ export const actionLinksBatch = [
 			scr.objects.LastFollowed = actor.getGlobalID();
 			scr.objects.LastProtectee = actor.getGlobalID();
 			actor.objects.LastProtector = scr.getGlobalID();
-			scr.FollowOffset = { x: action.int0Parameter, y: action.int0Parameter }; // not exactly range
+			// not exactly range; set on the existing Point (FollowOffset.x/.y), not a plain object
+			scr.FollowOffset ??= new Point(0, 0);
+			scr.FollowOffset.x = action.int0Parameter;
+			scr.FollowOffset.y = action.int0Parameter;
 			if (!scr.inMove() || scr.Destination.x !== tar.Pos.x || scr.Destination.y !== tar.Pos.y) {
 				scr.walkTo(tar.Pos, 0, runtime.maxOperatingDistance ?? 40);
 			}
@@ -4403,7 +4469,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FollowObjectFormation (Actions.cpp:7229–7257) — unverified, mechanically translated:
+	// FollowObjectFormation (Actions.cpp:7229–7257) — verified (2026-11-20 sweep):
 	[
 		"followobjectformation",
 		(sender, action, runtime) => {
@@ -4462,7 +4528,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// HideCreature (Actions.cpp:3155–3178) — hides visuals only, scripts keep running; unverified, mechanically translated:
+	// HideCreature (Actions.cpp:3155–3178) — hides visuals only, scripts keep running; verified (2026-11-20 sweep):
 	[
 		"hidecreature",
 		(sender, action, runtime) => {
@@ -4485,7 +4551,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetDialogueRange (Actions.cpp:5705–5712) — iwd2; unverified, mechanically translated:
+	// SetDialogueRange (Actions.cpp:5705–5712) — iwd2; verified (2026-11-20 sweep):
 	[
 		"setdialoguerange",
 		(sender, action) => {
@@ -4494,7 +4560,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetArmourLevel (Actions.cpp:5720–5729) — upstream uses Sender (quirk kept); unverified, mechanically translated:
+	// SetArmourLevel (Actions.cpp:5720–5729) — upstream uses Sender (quirk kept); verified (2026-11-20 sweep):
 	[
 		"setarmourlevel",
 		(sender, action, runtime) => {
@@ -4529,7 +4595,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// VerbalConstantHead (Actions.cpp:960–967) — unverified, mechanically translated:
+	// VerbalConstantHead (Actions.cpp:960–967) — verified (2026-11-20 sweep):
 	[
 		"verbalconstanthead",
 		(sender, action, runtime) => {
@@ -4539,7 +4605,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisplayStringHeadNoLog (Actions.cpp:1740–1747) — unverified, mechanically translated:
+	// DisplayStringHeadNoLog (Actions.cpp:1740–1747) — verified (2026-11-20 sweep):
 	[
 		"displaystringheadnolog",
 		(sender, action, runtime) => {
@@ -4569,7 +4635,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SaveObjectLocation (Actions.cpp:1029–1040) — unverified, mechanically translated:
+	// SaveObjectLocation (Actions.cpp:1029–1040) — verified (2026-11-20 sweep):
 	[
 		"saveobjectlocation",
 		(sender, action, runtime) => {
@@ -4578,6 +4644,7 @@ export const actionLinksBatch = [
 				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
 				return;
 			}
+			if (!action.variable0Parameter) action.variable0Parameter = "LOCALSsavedlocation"; // :1035
 			runtime.variables.setPointVariable(sender, action.string0Parameter, tar.Pos);
 		},
 		0,
@@ -4594,7 +4661,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveToSavedLocation (Actions.cpp:1341–1355) — unverified, mechanically translated:
+	// MoveToSavedLocation (Actions.cpp:1341–1355) — verified (2026-11-20 sweep):
 	[
 		"movetosavedlocation",
 		(sender, action, runtime) => {
@@ -4611,7 +4678,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS | AF_BLOCKING,
 	],
-	// ReturnToSavedLocation (Actions.cpp:1360–1384) — iwd2 stats variant; unverified, mechanically translated:
+	// ReturnToSavedLocation (Actions.cpp:1360–1384) — iwd2 stats variant; verified (2026-11-20 sweep):
 	[
 		"returntosavedlocation",
 		(sender, action, runtime) => {
@@ -4622,7 +4689,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			const p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			const p = new Point(actor.getBase(IE.IE_SAVEDXPOS), actor.getBase(IE.IE_SAVEDYPOS));
 			if (p.x === 0 && p.y === 0) {
 				sender.releaseCurrentAction();
 				return;
@@ -4637,7 +4704,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// FaceSavedLocation (Actions.cpp:1838–1853) — unverified, mechanically translated:
+	// FaceSavedLocation (Actions.cpp:1838–1853) — verified (2026-11-20 sweep):
 	[
 		"facesavedlocation",
 		(sender, action, runtime) => {
@@ -4647,6 +4714,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
+			if (!action.variable0Parameter) action.variable0Parameter = "LOCALSsavedlocation"; // :1846
 			const p = runtime.variables.checkPointVariable(target, action.string0Parameter);
 			actor.setOrientationFromPoints(actor.Pos, p, false);
 			actor.setWait(1);
@@ -4654,7 +4722,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// RunToSavedLocation (Actions.cpp:1387–1415) — PST; unverified, mechanically translated:
+	// RunToSavedLocation (Actions.cpp:1387–1415) — PST; verified (2026-11-20 sweep):
 	[
 		"runtosavedlocation",
 		(sender, action, runtime) => {
@@ -4665,7 +4733,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			let p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			let p = new Point(actor.getBase(IE.IE_SAVEDXPOS), actor.getBase(IE.IE_SAVEDYPOS));
 			if (p.x === 0 && p.y === 0) p = actor.HomeLocation; // stat not set by default as in iwds
 			if (p.x === 0 && p.y === 0) {
 				sender.releaseCurrentAction();
@@ -4707,7 +4775,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipItem (Actions.cpp:4466–4510) — iwd2 EquipUnEquip flag; unverified, mechanically translated:
+	// EquipItem (Actions.cpp:4466–4510) — iwd2 EquipUnEquip flag; verified (2026-11-20 sweep):
 	[
 		"equipitem",
 		(sender, action, runtime) => {
@@ -4736,7 +4804,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DropItem (Actions.cpp:4512–4541) — unverified, mechanically translated:
+	// DropItem (Actions.cpp:4512–4541) — verified (2026-11-20 sweep):
 	[
 		"dropitem",
 		(sender, action, runtime) => {
@@ -4746,7 +4814,8 @@ export const actionLinksBatch = [
 				return;
 			}
 			const point = action.pointParameter.x === -1 ? sender.Pos : action.pointParameter;
-			if (personalDistance(point, sender) > 10) {
+			// Distance(point, Sender) (:4524): centre to point, not the personal distance
+			if (distance(point, sender) > 10) {
 				moveNearerToPoint(sender, point, 10, 0 /* MNT.None */, runtime);
 				return;
 			}
@@ -4760,7 +4829,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// DropInventoryEX (Actions.cpp:4555–4574) — keeps resref0 items; unverified, mechanically translated:
+	// DropInventoryEX (Actions.cpp:4555–4574) — keeps resref0 items; verified (2026-11-20 sweep):
 	[
 		"dropinventoryex",
 		(sender, action, runtime) => {
@@ -4783,7 +4852,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Damage (Actions.cpp:4976–5019) — bones.ids dice + delta.ids mode; unverified, mechanically translated:
+	// Damage (Actions.cpp:4976–5019) — bones.ids dice + delta.ids mode; verified (2026-11-20 sweep):
 	[
 		"damage",
 		(sender, action, runtime) => {
@@ -4825,40 +4894,40 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalShLGlobal (Actions.cpp:3595–3605) — unverified, mechanically translated:
+	// GlobalShLGlobal (Actions.cpp:3595–3605) — verified (2026-11-20 sweep):
 	[
 		"globalshlglobal",
 		(sender, action, runtime) => {
 			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			const v2 = (runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0) >>> 0; // ieDword
 			v1 = v2 > 31 ? 0 : v1 << v2;
 			runtime.variables.setVariable(sender, action.string0Parameter, v1);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalShR (Actions.cpp:3564–3575) — unverified, mechanically translated:
+	// GlobalShR (Actions.cpp:3564–3575) — verified (2026-11-20 sweep):
 	[
 		"globalshr",
 		(sender, action, runtime) => {
 			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			const v2 = action.int0Parameter;
-			v1 = v2 > 31 ? 0 : v1 >> v2;
+			const v2 = action.int0Parameter >>> 0; // ieDword: a negative count is > 31
+			v1 = v2 > 31 ? 0 : (v1 >>> 0) >>> v2; // ieDword >>=: a logical shift
 			runtime.variables.setVariable(sender, action.string0Parameter, v1);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalShRGlobal (Actions.cpp:3606–3616) — unverified, mechanically translated:
+	// GlobalShRGlobal (Actions.cpp:3606–3616) — verified (2026-11-20 sweep):
 	[
 		"globalshrglobal",
 		(sender, action, runtime) => {
 			let v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
-			v1 = v2 > 31 ? 0 : v1 >> v2;
+			const v2 = (runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0) >>> 0; // ieDword
+			v1 = v2 > 31 ? 0 : (v1 >>> 0) >>> v2; // ieDword >>=: a logical shift
 			runtime.variables.setVariable(sender, action.string0Parameter, v1);
 		},
 		AF_MERGESTRINGS,
 	],
-	// Leader (Actions.cpp:7118–7127) — unverified, mechanically translated:
+	// Leader (Actions.cpp:7118–7127) — verified (2026-11-20 sweep):
 	[
 		"leader",
 		(sender, action, runtime) => {
@@ -4868,7 +4937,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Panic (Actions.cpp:5070–5078) — unverified, mechanically translated:
+	// Panic (Actions.cpp:5070–5078) — verified (2026-11-20 sweep):
 	[
 		"panic",
 		(sender) => {
@@ -4877,7 +4946,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// MatchHP (Actions.cpp:6994–7016) — unverified, mechanically translated:
+	// MatchHP (Actions.cpp:6994–7016) — verified (2026-11-20 sweep):
 	[
 		"matchhp",
 		(sender, action, runtime) => {
@@ -4902,7 +4971,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetDoorLocked (Actions.cpp:2387–2401) — pst "FALSE" data bug; unverified, mechanically translated:
+	// SetDoorLocked (Actions.cpp:2387–2401) — pst "FALSE" data bug; verified (2026-11-20 sweep):
 	[
 		"setdoorlocked",
 		(sender, action, runtime) => {
@@ -4914,7 +4983,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCriticalPathObject (Actions.cpp:3716–3729) — unverified, mechanically translated:
+	// SetCriticalPathObject (Actions.cpp:3716–3729) — verified (2026-11-20 sweep):
 	[
 		"setcriticalpathobject",
 		(sender, action, runtime) => {
@@ -4927,7 +4996,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetTrackString (Actions.cpp:7684–7689) — unverified, mechanically translated:
+	// SetTrackString (Actions.cpp:7684–7689) — verified (2026-11-20 sweep):
 	[
 		"settrackstring",
 		(sender, action) => {
@@ -4936,7 +5005,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StateOverrideFlag (Actions.cpp:7691–7694) — unverified, mechanically translated:
+	// StateOverrideFlag (Actions.cpp:7691–7694) — verified (2026-11-20 sweep):
 	[
 		"stateoverrideflag",
 		(sender, action, runtime) => {
@@ -4945,7 +5014,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StateOverrideTime (Actions.cpp:7696–7699) — unverified, mechanically translated:
+	// StateOverrideTime (Actions.cpp:7696–7699) — verified (2026-11-20 sweep):
 	[
 		"stateoverridetime",
 		(sender, action, runtime) => {
@@ -4954,29 +5023,30 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRestEncounterProbabilityDay (Actions.cpp:4856–4860) — unverified, mechanically translated:
+	// SetRestEncounterProbabilityDay (Actions.cpp:4856–4860) — verified (2026-11-20 sweep):
 	[
 		"setrestencounterprobabilityday",
 		(sender, action) => {
 			const map = sender.getCurrentArea();
-			if (map?.restHeader) map.restHeader.dayChance = action.int0Parameter;
+			if (map?.restHeader) map.restHeader.dayChance = action.int0Parameter & 0xffff; // (ieWord)
 		},
 		0,
 	],
-	// SetRestEncounterProbabilityNight (Actions.cpp:4862–4866) — unverified, mechanically translated:
+	// SetRestEncounterProbabilityNight (Actions.cpp:4862–4866) — verified (2026-11-20 sweep):
 	[
 		"setrestencounterprobabilitynight",
 		(sender, action) => {
 			const map = sender.getCurrentArea();
-			if (map?.restHeader) map.restHeader.nightChance = action.int0Parameter;
+			if (map?.restHeader) map.restHeader.nightChance = action.int0Parameter & 0xffff; // (ieWord)
 		},
 		0,
 	],
-	// SetEncounterProbability (Actions.cpp:6437–6449) — worldmap link chance; unverified, mechanically translated:
+	// SetEncounterProbability (Actions.cpp:6437–6449) — worldmap link chance; verified (2026-11-20 sweep):
 	[
 		"setencounterprobability",
 		(sender, action, runtime) => {
-			const wmap = runtime.worldmap; // GetWorldMap(resref0) — host seam uses current worldmap
+			// core->GetWorldMap(resref0) (:6439): the map holding that area, not the current one
+			const wmap = runtime.matching.game?.services?.getWorldMap?.(action.resref0Parameter) ?? null;
 			if (!wmap) return;
 			const link = wmap.getLink(action.resref0Parameter, action.resref1Parameter);
 			if (link) link.EncounterChance = action.int0Parameter;
@@ -5021,13 +5091,13 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunToObject (Actions.cpp:1489–1492) — unverified, mechanically translated:
+	// RunToObject (Actions.cpp:1489–1492) — verified (2026-11-20 sweep):
 	[
 		"runtoobject",
 		(sender, action, runtime) => moveToObjectCore(sender, action, IF.RUNNING, false, runtime),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetSavedLocationPoint (Actions.cpp:1007–1016) — unverified, mechanically translated:
+	// SetSavedLocationPoint (Actions.cpp:1007–1016) — verified (2026-11-20 sweep):
 	[
 		"setsavedlocationpoint",
 		(sender, action) => {
@@ -5062,7 +5132,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveViewPointUntilDone (Actions.cpp:1170–1186) — unverified, mechanically translated:
+	// MoveViewPointUntilDone (Actions.cpp:1170–1186) — verified (2026-11-20 sweep):
 	[
 		"moveviewpointuntildone",
 		(sender, action, runtime) => {
@@ -5115,7 +5185,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaMove → EscapeArea synonym (upstream table) — unverified, mechanically translated:
+	// EscapeAreaMove → EscapeArea synonym (upstream table) — verified against the actionnames table (2026-11-20 sweep):
 	[
 		"escapeareamove",
 		(sender, action, runtime) => {
@@ -5153,7 +5223,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaNoSee (Actions.cpp:6260–6281) — unverified, mechanically translated:
+	// EscapeAreaNoSee (Actions.cpp:6260–6281) — verified (2026-11-20 sweep):
 	[
 		"escapeareanosee",
 		(sender, action, runtime) => {
@@ -5251,7 +5321,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObjectNoSee (Actions.cpp:6331–6356) — unverified, mechanically translated:
+	// EscapeAreaObjectNoSee (Actions.cpp:6331–6356) — verified (2026-11-20 sweep):
 	[
 		"escapeareaobjectnosee",
 		(sender, action, runtime) => {
@@ -5310,7 +5380,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemNum (Actions.cpp:4163–4176) — unverified, mechanically translated:
+	// TakePartyItemNum (Actions.cpp:4163–4176) — verified (2026-11-20 sweep):
 	[
 		"takepartyitemnum",
 		(sender, action, runtime) => {
@@ -5337,7 +5407,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemRange (Actions.cpp:4178–4188) — unverified, mechanically translated:
+	// TakePartyItemRange (Actions.cpp:4178–4188) — verified (2026-11-20 sweep):
 	[
 		"takepartyitemrange",
 		(sender, action, runtime) => {
@@ -5346,7 +5416,8 @@ export const actionLinksBatch = [
 			let i = game.getPartySize(false);
 			while (i--) {
 				const ac = game.getPC(i, false);
-				if (personalDistanceScriptables(sender, ac) < (runtime.maxOperatingDistance ?? 40)) {
+				// Distance(Sender, ac) (:4183): centre to centre, not the personal distance
+				if (distance(sender, ac) < (runtime.maxOperatingDistance ?? 40)) {
 					while (
 						moveItemCore(
 							ac,
@@ -5395,7 +5466,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GetItem (Actions.cpp:4141–4148) — unverified, mechanically translated:
+	// GetItem (Actions.cpp:4141–4148) — verified (2026-11-20 sweep):
 	[
 		"getitem",
 		(sender, action, runtime) => {
@@ -5408,7 +5479,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GivePartyAllEquipment (Actions.cpp:4577–4592) — unverified, mechanically translated:
+	// GivePartyAllEquipment (Actions.cpp:4577–4592) — verified (2026-11-20 sweep):
 	[
 		"givepartyallequipment",
 		(sender, action, runtime) => {
@@ -5435,7 +5506,7 @@ export const actionLinksBatch = [
 			}
 			const slot = scr.inventory.findItem(action.string1Parameter, IE_INV_ITEM.UNDROPPABLE);
 			const item = slot >= 0 ? scr.inventory.removeItem(slot) : new CREItem();
-			if (!createItemCore(item, action.resref0Parameter, -1, 0, 0)) return;
+			if (!createItemCore(item, action.resref0Parameter, -1, 0, 0, 0, itemCoreSvc(runtime))) return;
 			if (scr.inventory.addSlotItem(item, slot) !== ASI.SUCCESS) {
 				const map = scr.getCurrentArea();
 				map?.addItemToLocation(sender.Pos, item);
@@ -5443,7 +5514,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Plunder (Actions.cpp:4595–4627) — loot a dead actor; unverified, mechanically translated:
+	// Plunder (Actions.cpp:4595–4627) — loot a dead actor; verified (2026-11-20 sweep):
 	[
 		"plunder",
 		(sender, action, runtime) => {
@@ -5476,7 +5547,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetTextColor (Actions.cpp:3757–3763) — float text colors; unverified, mechanically translated:
+	// SetTextColor (Actions.cpp:3757–3763) — float text colors; verified (2026-11-20 sweep):
 	[
 		"settextcolor",
 		(sender, action, runtime) => {
@@ -5488,7 +5559,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveInventory → transferinventory (Actions.cpp:4629–4645) — unverified, mechanically translated:
+	// MoveInventory → transferinventory (Actions.cpp:4629–4645) — verified (2026-11-20 sweep):
 	[
 		"transferinventory",
 		(sender, action, runtime) => {
@@ -5500,7 +5571,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMazeEasier (Actions.cpp:5878–5884) — pst; unverified, mechanically translated:
+	// SetMazeEasier (Actions.cpp:5878–5884) — pst; verified (2026-11-20 sweep):
 	[
 		"setmazeeasier",
 		(sender, action, runtime) => {
@@ -5509,7 +5580,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMazeHarder (Actions.cpp:5886–5892) — pst; unverified, mechanically translated:
+	// SetMazeHarder (Actions.cpp:5886–5892) — pst; verified (2026-11-20 sweep):
 	[
 		"setmazeharder",
 		(sender, action, runtime) => {
@@ -5528,7 +5599,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformPartyItem (Actions.cpp:7295–7303) — unverified, mechanically translated:
+	// TransformPartyItem (Actions.cpp:7295–7303) — verified (2026-11-20 sweep):
 	[
 		"transformpartyitem",
 		(sender, action, runtime) => {
@@ -5539,7 +5610,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformItemAll (Actions.cpp:7305–7312) — unverified, mechanically translated:
+	// TransformItemAll (Actions.cpp:7305–7312) — verified (2026-11-20 sweep):
 	[
 		"transformitemall",
 		(sender, action, runtime) => {
@@ -5549,7 +5620,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformPartyItemAll (Actions.cpp:7314–7322) — unverified, mechanically translated:
+	// TransformPartyItemAll (Actions.cpp:7314–7322) — verified (2026-11-20 sweep):
 	[
 		"transformpartyitemall",
 		(sender, action, runtime) => {
@@ -5560,7 +5631,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GeneratePartyMember (Actions.cpp:7325–7342) — pst spawning; unverified, mechanically translated:
+	// GeneratePartyMember (Actions.cpp:7325–7342) — pst spawning; verified (2026-11-20 sweep):
 	[
 		"generatepartymember",
 		(sender, action, runtime) => {
@@ -5579,7 +5650,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNoOneOnTrigger (Actions.cpp:6553–6577) — unverified, mechanically translated:
+	// SetNoOneOnTrigger (Actions.cpp:6553–6577) — verified (2026-11-20 sweep):
 	[
 		"setnooneontrigger",
 		(sender, action, runtime) => {
@@ -5605,7 +5676,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UseDoor (Actions.cpp:6578–6590) — resetTargetMode + OpenDoor; unverified, mechanically translated:
+	// UseDoor (Actions.cpp:6578–6590) — resetTargetMode + OpenDoor; verified (2026-11-20 sweep):
 	[
 		"usedoor",
 		(sender, action, runtime) => {
@@ -5615,23 +5686,12 @@ export const actionLinksBatch = [
 				return;
 			}
 			gc.resetTargetMode();
-			const door = runtime.matching.getScriptableFromObject(sender, action);
-			if (door?.Type === ST_DOOR) {
-				const actor = asActor(sender);
-				if (actor) {
-					actor.setModal(Modal.None);
-					if (!door.tryUnlock(actor)) {
-						sender.releaseCurrentAction();
-						return;
-					}
-				}
-				door.setDoorOpen(true, false, sender.getGlobalID(), false);
-			}
+			lookupActionHandler("opendoor")?.(sender, action, runtime); // OpenDoor(Sender, parameters)
 			sender.releaseCurrentAction(); // this is blocking, OpenDoor is not
 		},
 		AF_BLOCKING,
 	],
-	// MakeGlobalOverride (Actions.cpp:2827–2846) — replace same-scriptname global; unverified, mechanically translated:
+	// MakeGlobalOverride (Actions.cpp:2827–2846) — replace same-scriptname global; verified (2026-11-20 sweep):
 	[
 		"makeglobaloverride",
 		(sender, action, runtime) => {
@@ -5649,7 +5709,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnMakeGlobal (Actions.cpp:2849–2861) — gemrb extension; unverified, mechanically translated:
+	// UnMakeGlobal (Actions.cpp:2849–2861) — gemrb extension; verified (2026-11-20 sweep):
 	[
 		"unmakeglobal",
 		(sender, action, runtime) => {
@@ -5666,9 +5726,9 @@ export const actionLinksBatch = [
 	],
 	// JoinParty (Actions.cpp:3097–3141) — verified (2026-11-20 sweep):
 	["joinparty", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
-	// JoinPartyOverride → JoinParty synonym (actionID>19 sets JP_OVERRIDE) — unverified, mechanically translated:
+	// JoinPartyOverride → JoinParty synonym (actionID>19 sets JP_OVERRIDE, Actions.cpp:3136) — verified (2026-11-20 sweep):
 	["joinpartyoverride", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
-	// LockScroll (Actions.cpp:2026–2033) — unverified, mechanically translated:
+	// LockScroll (Actions.cpp:2026–2033) — verified (2026-11-20 sweep):
 	[
 		"lockscroll",
 		(sender, action, runtime) => {
@@ -5680,7 +5740,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GivePartyGoldGlobal (Actions.cpp:2864–2877) — unverified, mechanically translated:
+	// GivePartyGoldGlobal (Actions.cpp:2864–2877) — verified (2026-11-20 sweep):
 	[
 		"givepartygoldglobal",
 		(sender, action, runtime) => {
@@ -5690,7 +5750,8 @@ export const actionLinksBatch = [
 			const act = asActor(sender);
 			if (act) {
 				const mygold = act.getStat(IE.IE_GOLD);
-				if (mygold < gold) gold = mygold;
+				gold >>>= 0; // ieDword gold: a negative variable caps at the actor's gold
+				if (mygold >>> 0 < gold) gold = mygold;
 				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold); // will get saved, not adjusted
 			}
 			runtime.matching.game?.addGold(gold);
@@ -5712,7 +5773,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementChapter (Actions.cpp:3710–3714) — unverified, mechanically translated:
+	// IncrementChapter (Actions.cpp:3710–3714) — verified (2026-11-20 sweep):
 	[
 		"incrementchapter",
 		(sender, action, runtime) => {
@@ -5744,7 +5805,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetItemFlags (Actions.cpp:4301–4332) — unverified, mechanically translated:
+	// SetItemFlags (Actions.cpp:4301–4332) — verified (2026-11-20 sweep):
 	[
 		"setitemflags",
 		(sender, action, runtime) => {
@@ -5764,7 +5825,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnlockScroll (Actions.cpp:2035–2042) — unverified, mechanically translated:
+	// UnlockScroll (Actions.cpp:2035–2042) — verified (2026-11-20 sweep):
 	[
 		"unlockscroll",
 		(sender, action, runtime) => {
@@ -5776,7 +5837,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SmallWaitRandom (Actions.cpp:1124–1141) — unverified, mechanically translated:
+	// SmallWaitRandom (Actions.cpp:1124–1141) — verified (2026-11-20 sweep):
 	[
 		"smallwaitrandom",
 		(sender, action, runtime) => {
@@ -5791,7 +5852,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// StartRainNow (Actions.cpp:5910–5913) — unverified, mechanically translated:
+	// StartRainNow (Actions.cpp:5910–5913) — verified (2026-11-20 sweep):
 	[
 		"startrainnow",
 		(sender, action, runtime) => {
@@ -5799,7 +5860,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartRandomTimer (Actions.cpp:132–136) — unverified, mechanically translated:
+	// StartRandomTimer (Actions.cpp:132–136) — verified (2026-11-20 sweep):
 	[
 		"startrandomtimer",
 		(sender, action, runtime) => {
@@ -5810,7 +5871,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartMusic (Actions.cpp:1884–1912) — area song, mflags.ids; unverified, mechanically translated:
+	// StartMusic (Actions.cpp:1884–1912) — area song, mflags.ids; verified (2026-11-20 sweep):
 	[
 		"startmusic",
 		(sender, action) => {
@@ -5837,7 +5898,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GiveObjectGoldGlobal (Actions.cpp:2933–2942) — unverified, mechanically translated:
+	// GiveObjectGoldGlobal (Actions.cpp:2933–2942) — verified (2026-11-20 sweep):
 	[
 		"giveobjectgoldglobal",
 		(sender, action, runtime) => {
@@ -5853,7 +5914,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// HideAreaOnMap (Actions.cpp:5103–5111) — unverified, mechanically translated:
+	// HideAreaOnMap (Actions.cpp:5103–5111) — verified (2026-11-20 sweep):
 	[
 		"hideareaonmap",
 		(sender, action, runtime) => {
@@ -5875,7 +5936,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetBestWeapon (Actions.cpp:6746–6762) — unverified, mechanically translated:
+	// SetBestWeapon (Actions.cpp:6746–6762) — verified (2026-11-20 sweep):
 	[
 		"setbestweapon",
 		(sender, action, runtime) => {
@@ -5894,7 +5955,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// XEquipItem (Actions.cpp:4391–4434) — equip to a specific slot; unverified, mechanically translated:
+	// XEquipItem (Actions.cpp:4391–4434) — equip to a specific slot; verified (2026-11-20 sweep):
 	[
 		"xequipitem",
 		(sender, action, runtime) => {
@@ -6018,7 +6079,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PolymorphCopy (Actions.cpp:6152–6165) — unverified, mechanically translated:
+	// PolymorphCopy (Actions.cpp:6152–6165) — verified (2026-11-20 sweep):
 	[
 		"polymorphcopy",
 		(sender, action, runtime) => {
@@ -6033,7 +6094,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PolymorphCopyBase (Actions.cpp:6167–6180) — copies only animation ID; unverified, mechanically translated:
+	// PolymorphCopyBase (Actions.cpp:6167–6180) — copies only animation ID; verified (2026-11-20 sweep):
 	[
 		"polymorphcopybase",
 		(sender, action, runtime) => {
@@ -6066,7 +6127,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeCreatureItems (Actions.cpp:4357–4387) — takeitm.ids slot types; unverified, mechanically translated:
+	// TakeCreatureItems (Actions.cpp:4357–4387) — takeitm.ids slot types; verified (2026-11-20 sweep):
 	[
 		"takecreatureitems",
 		(sender, action, runtime) => {
@@ -6083,7 +6144,9 @@ export const actionLinksBatch = [
 				return;
 			}
 			const svc = victim.inventory.svc();
-			const maxCount = victim.inventory.getSlotCount();
+			// core->SlotTypes: the slottype.2da row count, not this inventory's slot count
+			const maxCount =
+				runtime.matching.game?.slotTable?.slots?.length ?? victim.inventory.getSlotCount();
 			for (let i = 0; i < maxCount; i++) {
 				const id = svc.querySlot(i);
 				const sType = svc.querySlotType(id);
@@ -6095,11 +6158,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; unverified, mechanically translated:
+	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; verified (2026-11-20 sweep):
 	["movecursorpoint", () => {}, 0],
-	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; unverified, mechanically translated:
+	// SetCutSceneBreakable (Actions.cpp:866–870) — not implemented upstream; verified (2026-11-20 sweep):
 	["setcutscenebreakable", () => {}, 0],
-	// PauseGame (Actions.cpp:6540–6551) — unverified, mechanically translated:
+	// PauseGame (Actions.cpp:6540–6551) — verified (2026-11-20 sweep):
 	[
 		"pausegame",
 		(sender, action, runtime) => {
@@ -6113,7 +6176,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// OverrideAreaDifficulty (Actions.cpp:7864–7869) — unverified, mechanically translated:
+	// OverrideAreaDifficulty (Actions.cpp:7864–7869) — verified (2026-11-20 sweep):
 	[
 		"overrideareadifficulty",
 		(sender, action, runtime) => {
@@ -6123,7 +6186,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ZoomLock (Actions.cpp:7894–7900) — unverified, mechanically translated:
+	// ZoomLock (Actions.cpp:7894–7900) — verified (2026-11-20 sweep):
 	[
 		"zoomlock",
 		(sender, action, runtime) => {
@@ -6132,7 +6195,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StoreZoomLevel (Actions.cpp:7929–7934) — unverified, mechanically translated:
+	// StoreZoomLevel (Actions.cpp:7929–7934) — verified (2026-11-20 sweep):
 	[
 		"storezoomlevel",
 		(sender, action, runtime) => {
@@ -6140,7 +6203,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RestoreZoomLevel (Actions.cpp:7938–7945) — unverified, mechanically translated:
+	// RestoreZoomLevel (Actions.cpp:7938–7945) — verified (2026-11-20 sweep):
 	[
 		"restorezoomlevel",
 		(sender, action, runtime) => {
@@ -6150,7 +6213,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EnableFogDither (Actions.cpp:7345–7348) — DEBUG_SHOW_FOG_ALL=0x1800; unverified, mechanically translated:
+	// EnableFogDither (Actions.cpp:7345–7348) — DEBUG_SHOW_FOG_ALL=0x1800; verified (2026-11-20 sweep):
 	[
 		"enablefogdither",
 		(sender, action, runtime) => {
@@ -6159,7 +6222,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisableFogDither (Actions.cpp:7350–7353) — unverified, mechanically translated:
+	// DisableFogDither (Actions.cpp:7350–7353) — verified (2026-11-20 sweep):
 	[
 		"disablefogdither",
 		(sender, action, runtime) => {
@@ -6168,7 +6231,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EnableSpriteDither (Actions.cpp:7355–7358) — unverified, mechanically translated:
+	// EnableSpriteDither (Actions.cpp:7355–7358) — verified (2026-11-20 sweep):
 	[
 		"enablespritedither",
 		(sender, action, runtime) => {
@@ -6176,7 +6239,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisableSpriteDither (Actions.cpp:7360–7363) — unverified, mechanically translated:
+	// DisableSpriteDither (Actions.cpp:7360–7363) — verified (2026-11-20 sweep):
 	[
 		"disablespritedither",
 		(sender, action, runtime) => {
@@ -6184,7 +6247,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// KillFloatMessage (Actions.cpp:1673–1681) — unverified, mechanically translated:
+	// KillFloatMessage (Actions.cpp:1673–1681) — verified (2026-11-20 sweep):
 	[
 		"killfloatmessage",
 		(sender, action, runtime) => {
@@ -6208,7 +6271,7 @@ export const actionLinksBatch = [
 	],
 	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested.
 	["setmarkedspell", (sender, action) => setMarkedSpell(sender, action.int0Parameter), 0],
-	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; unverified, mechanically translated:
+	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; verified (2026-11-20 sweep):
 	[
 		"markspellandobject",
 		(sender, action, runtime) => {
@@ -6242,8 +6305,7 @@ export const actionLinksBatch = [
 				let ok = true;
 				if (!(flags & MSO_IGNORE_HAVE) && !me.spellbook.haveSpellById(splnum, 0)) ok = false;
 				if (ok) {
-					const range =
-						flags & MSO_IGNORE_RANGE || !actor ? 0 : personalDistanceScriptables(me, actor);
+					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // Distance(me, actor) (:5653)
 					if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, me, range))
 						ok = false;
 				}
@@ -6352,7 +6414,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// UseItemPoint (Actions.cpp:6923–6970) — unverified, mechanically translated:
+	// UseItemPoint (Actions.cpp:6923–6970) — verified (2026-11-20 sweep):
 	[
 		"useitempoint",
 		(sender, action, runtime) => {
@@ -6396,7 +6458,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// Click family (Actions.cpp:7570–7638) — GEM_MB_ACTION=1; RButton names map to LButton handlers per upstream table; unverified, mechanically translated:
+	// Click family (Actions.cpp:7570–7638) — GEM_MB_ACTION=1; RButton names map to LButton handlers per upstream table; verified against GameScript.cpp:571–644, 826–836 (2026-11-20 sweep):
 	[
 		"clicklbuttonobject",
 		(sender, action, runtime) => {
@@ -6513,7 +6575,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// NIDSpecial3–12 (GameScript.cpp table) — internal hacks aliasing existing handlers; unverified, mechanically translated:
+	// NIDSpecial3–12 (GameScript.cpp table) — internal hacks aliasing existing handlers; verified against GameScript.cpp:571–644, 826–836 (2026-11-20 sweep):
 	["nidspecial3", (s, a, r) => attackAction(s, a, r), AF_BLOCKING | AF_DIRECT | AF_ALIVE],
 	[
 		"nidspecial4",
@@ -6540,10 +6602,10 @@ export const actionLinksBatch = [
 		(s, a, r) => spellPointCore(s, a, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, r),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// NIDSpecial9 → ToggleDoor (GameScript.cpp table); unverified, mechanically translated:
+	// NIDSpecial9 → ToggleDoor (GameScript.cpp table); verified against GameScript.cpp:571–644, 826–836 (2026-11-20 sweep):
 	["nidspecial9", (s, a, r) => toggleDoor(s, a, r), AF_BLOCKING],
 	// nidspecial10/11/12 (NoAction) live in DialogLinks after nidspecial1 to avoid prefix-shadow
-	// UseContainer (Actions.cpp:5799–5862) — unverified, mechanically translated:
+	// UseContainer (Actions.cpp:5799–5862) — verified (2026-11-20 sweep):
 	[
 		"usecontainer",
 		(sender, action, runtime) => {
@@ -6552,8 +6614,8 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			if (runtime.inCutSceneMode?.() || runtime.inDialog?.()) {
-				// cannot use container in dialog or cutscene
+			// "cannot use container in dialog or cutscene" — but upstream tests only the cutscene
+			if (runtime.inCutSceneMode?.()) {
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -6601,7 +6663,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ForceUseContainer (Actions.cpp:5865–5876) — unverified, mechanically translated:
+	// ForceUseContainer (Actions.cpp:5865–5876) — verified (2026-11-20 sweep):
 	[
 		"forceusecontainer",
 		(sender, action, runtime) => {
@@ -6616,7 +6678,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// Berserk (Actions.cpp:5038–5068) — unverified, mechanically translated:
+	// Berserk (Actions.cpp:5038–5068) — verified (2026-11-20 sweep):
 	[
 		"berserk",
 		(sender, action, runtime) => {
@@ -6642,7 +6704,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// StartSong (Actions.cpp:1861–1880) — music playlist seams; unverified, mechanically translated:
+	// StartSong (Actions.cpp:1861–1880) — music playlist seams; verified (2026-11-20 sweep):
 	[
 		"startsong",
 		(sender, action, runtime) => {
@@ -6656,7 +6718,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCreatureAreaFlag (Actions.cpp:3742–3754) — unverified, mechanically translated:
+	// SetCreatureAreaFlag (Actions.cpp:3742–3754) — verified (2026-11-20 sweep):
 	[
 		"setcreatureareaflag",
 		(sender, action) => {
@@ -6688,7 +6750,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ResetPlayerAI (Actions.cpp:921–933) — unverified, mechanically translated:
+	// ResetPlayerAI (Actions.cpp:921–933) — verified (2026-11-20 sweep):
 	[
 		"resetplayerai",
 		(sender, action, runtime) => {
@@ -6705,7 +6767,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetLeavePartyDialogFile (Actions.cpp:3676–3695) — unverified, mechanically translated:
+	// SetLeavePartyDialogFile (Actions.cpp:3676–3695) — verified (2026-11-20 sweep):
 	[
 		"setleavepartydialogfile",
 		(sender, action, runtime) => {
@@ -6755,7 +6817,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// NIDSpecial2 (Actions.cpp:2241–2308) — worldmap travel hack; unverified, mechanically translated:
+	// NIDSpecial2 (Actions.cpp:2241–2308) — worldmap travel hack; verified (2026-11-20 sweep):
 	[
 		"nidspecial2",
 		(sender, action, runtime) => {
@@ -6772,9 +6834,10 @@ export const actionLinksBatch = [
 			const map = actor.getCurrentArea();
 			if (!game.everyoneNearPoint(map, actor.Pos, ENP.CanMove | ENP.Familiars)) {
 				// we abort the command, everyone should be here
-				if (map.lastGoCloser < game.gameTime) {
+				// game->Ticks, the clock Map's own LastGoCloser check uses (was gameTime)
+				if (map.lastGoCloser < game.Ticks) {
 					runtime.displayMsgCentered?.(HCStrings.WholeParty, GUIColors.WHITE);
-					map.lastGoCloser = game.gameTime + (game.time?.round_size ?? 0);
+					map.lastGoCloser = game.Ticks + (game.time?.round_size ?? 0);
 				}
 				sender.releaseCurrentAction();
 				return;
@@ -6810,7 +6873,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ChangeAIType (Actions.cpp:1010–1053) — objectFields → base stats by object.ids names; unverified, mechanically translated:
+	// ChangeAIType (Actions.cpp:1010–1053) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
 	[
 		"changeaitype",
 		(sender, action, runtime) => {
@@ -6842,7 +6905,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNamelessDeath (Actions.cpp:7711–7720) — PST nameless respawn; unverified, mechanically translated:
+	// SetNamelessDeath (Actions.cpp:7711–7720) — PST nameless respawn; verified (2026-11-20 sweep):
 	[
 		"setnamelessdeath",
 		(sender, action) => {
@@ -6853,13 +6916,13 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNamelessDeathParty (Actions.cpp:7722–7729) — unverified, mechanically translated:
+	// SetNamelessDeathParty (Actions.cpp:7722–7729) — verified (2026-11-20 sweep):
 	[
 		"setnamelessdeathparty",
 		(sender, action) => {
 			const sp = sender.getCurrentArea()?.INISpawn;
 			if (!sp) return;
-			sp.setNamelessDeathParty(action.pointParameter);
+			sp.setNamelessDeathParty(action.pointParameter, action.int0Parameter); // int is reserved
 		},
 		0,
 	],
@@ -6892,7 +6955,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySequence (Actions.cpp:2166–2170) — unverified, mechanically translated:
+	// PlaySequence (Actions.cpp:2166–2170) — verified (2026-11-20 sweep):
 	[
 		"playsequence",
 		(sender, action, runtime) => {
@@ -6925,7 +6988,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PickLock (Actions.cpp:2520–2569) — unverified, mechanically translated:
+	// PickLock (Actions.cpp:2520–2569) — verified (2026-11-20 sweep):
 	[
 		"picklock",
 		(sender, action, runtime) => {
@@ -6939,7 +7002,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			let distance;
+			let dist;
 			let p;
 			if (tar.Type === ST_DOOR) {
 				if (tar.isOpen()) {
@@ -6949,18 +7012,20 @@ export const actionLinksBatch = [
 				}
 				const r = tar.getClosestApproach(actor);
 				p = r.point;
-				distance = r.distance;
+				dist = r.distance;
 			} else if (tar.Type === ST_CONTAINER) {
 				p = tar.Pos;
-				distance = personalDistance(p, actor);
+				dist = distance(p, actor); // Distance(*p, Sender) (:2549), not personal
 			} else {
 				sender.releaseCurrentAction();
 				return;
 			}
 			const locked = tar.isLocked();
-			actor.setOrientation(actor.Pos, p, false);
+			// SetOrientation(Pos, *p, false): the from/to overload. This passed the Point as the
+			// orientation value, corrupting the facing of every lockpicker
+			actor.setOrientationFromPoints(actor.Pos, p, false);
 			const maxDist = runtime.maxOperatingDistance ?? 40;
-			if (distance <= maxDist) {
+			if (dist <= maxDist) {
 				if (locked) tar.tryPickLock(actor);
 			} else {
 				moveNearerToPoint(sender, p, maxDist, 0 /* MNT.None */, runtime);
@@ -7020,7 +7085,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StaticPalette (Actions.cpp:2104–2112) — unverified, mechanically translated:
+	// StaticPalette (Actions.cpp:2104–2112) — verified (2026-11-20 sweep):
 	[
 		"staticpalette",
 		(sender, action) => {
@@ -7048,7 +7113,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// MoveToCenterOfScreen (Actions.cpp:1560–1578) — unverified, mechanically translated:
+	// MoveToCenterOfScreen (Actions.cpp:1560–1578) — verified (2026-11-20 sweep):
 	[
 		"movetocenterofscreen",
 		(sender, action, runtime) => {
@@ -7197,7 +7262,7 @@ export const actionLinksBatch = [
 					return;
 				}
 				const item = new CREItem();
-				createItemCore(item, runtime.goldResRef ?? "MISC07", money, 0, 0);
+				createItemCore(item, runtime.goldResRef ?? "MISC07", money, 0, 0, 0, itemCoreSvc(runtime));
 				scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) - money);
 				if (ASI.SUCCESS !== snd.inventory.addSlotItem(item, SLOT_ONLYINVENTORY)) {
 					map.addItemToLocation(snd.Pos, item); // drop it at my feet
@@ -7237,7 +7302,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemListParty (Actions.cpp:4809–4824) — unverified, mechanically translated:
+	// TakeItemListParty (Actions.cpp:4809–4824) — verified (2026-11-20 sweep):
 	[
 		"takeitemlistparty",
 		(sender, action, runtime) => {
@@ -7256,7 +7321,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemListPartyNum (Actions.cpp:4826–4853) — unverified, mechanically translated:
+	// TakeItemListPartyNum (Actions.cpp:4826–4853) — verified (2026-11-20 sweep):
 	[
 		"takeitemlistpartynum",
 		(sender, action, runtime) => {
@@ -7310,7 +7375,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AmbientActivate (Actions.cpp:2068–2071) — unverified, mechanically translated:
+	// AmbientActivate (Actions.cpp:2068–2071) — verified (2026-11-20 sweep):
 	[
 		"ambientactivate",
 		(sender, action, runtime) => {
@@ -7331,7 +7396,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRegularName (Actions.cpp:4003–4011) — unverified, mechanically translated:
+	// SetRegularName (Actions.cpp:4003–4011) — verified (2026-11-20 sweep):
 	[
 		"setregularname",
 		(sender, action, runtime) => {
@@ -7376,7 +7441,7 @@ export const actionLinksBatch = [
 	["setdialog", (s, a, r) => lookupActionHandler("setdialogue")?.(s, a, r), 0],
 	["setdialogrange", (s, a, r) => lookupActionHandler("setdialoguerange")?.(s, a, r), 0],
 	["setnowaitx", () => {}, 0], // a stub in ees too
-	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	// More actionnames-table synonyms (GameScript.cpp); verified against the actionnames table (2026-11-20 sweep):
 	["useitemability", (s, a, r) => lookupActionHandler("useitem")?.(s, a, r), AF_BLOCKING],
 	["useitemslot", (s, a, r) => lookupActionHandler("useitem")?.(s, a, r), AF_BLOCKING],
 	["useitemslotability", (s, a, r) => lookupActionHandler("useitem")?.(s, a, r), AF_BLOCKING],
@@ -7392,7 +7457,7 @@ export const actionLinksBatch = [
 		AF_MERGESTRINGS | AF_BLOCKING,
 	],
 	["vequip", (s, a, r) => lookupActionHandler("setarmourlevel")?.(s, a, r), 0],
-	// SetWorldmap (Actions.cpp:7857–7860) — unverified, mechanically translated:
+	// SetWorldmap (Actions.cpp:7857–7860) — verified (2026-11-20 sweep):
 	[
 		"setworldmap",
 		(sender, action, runtime) => {
@@ -7486,7 +7551,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Debug (Actions.cpp:3821–3825) — unverified, mechanically translated:
+	// Debug (Actions.cpp:3821–3825) — verified (2026-11-20 sweep):
 	[
 		"debug",
 		(sender, action, runtime) => {
@@ -7495,7 +7560,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	// More actionnames-table synonyms (GameScript.cpp); verified against the actionnames table (2026-11-20 sweep):
 	[
 		"changecurrentscript",
 		(s, a, r) => lookupActionHandler("changeaiscript")?.(s, a, r),
@@ -7518,7 +7583,7 @@ export const actionLinksBatch = [
 	["playsong", (s, a, r) => lookupActionHandler("startsong")?.(s, a, r), 0],
 	["setcutscenelite", (s, a, r) => lookupActionHandler("setcursorstate")?.(s, a, r), 0],
 	["reserved", () => {}, 0],
-	// QuitGame (Actions.cpp:4912–4920) — unverified, mechanically translated:
+	// QuitGame (Actions.cpp:4912–4920) — verified (2026-11-20 sweep):
 	[
 		"quitgame",
 		(sender, action, runtime) => {
@@ -7542,27 +7607,29 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FloatMessageFixed (Actions.cpp:1706–1709) — unverified, mechanically translated:
+	// FloatMessageFixed (Actions.cpp:1706–1709) — verified (2026-11-20 sweep):
 	[
 		"floatmessagefixed",
 		(sender, action, runtime) => {
-			runtime.floatMessageAtPoint?.(sender, action.pointParameter, action.int0Parameter);
+			floatMessageAtPoint(sender, action.pointParameter, action.int0Parameter, runtime);
 		},
 		0,
 	],
-	// FloatMessageRnd (Actions.cpp:1724–1738) — unverified, mechanically translated:
+	// FloatMessageRnd (Actions.cpp:1724–1738) — verified (2026-11-20 sweep):
 	[
 		"floatmessagernd",
 		(sender, action, runtime) => {
 			let target = runtime.matching.getScriptableFromObject(sender, action);
 			if (!target) target = sender;
-			const strList = runtime.srcManager?.getSrc(action.resref0Parameter);
+			const strList = (
+				runtime.gameData ?? runtime.matching.game?.services?.gameData
+			)?.SrcManager?.getSrc(action.resref0Parameter); // gamedata->SrcManager (was an unset runtime.srcManager);
 			if (!strList || strList.isEmpty?.()) return;
 			runtime.displayStringCore?.(target, strList.randomRef?.(), DSF.CONSOLE | DSF.HEAD);
 		},
 		0,
 	],
-	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	// More actionnames-table synonyms (GameScript.cpp); verified against the actionnames table (2026-11-20 sweep):
 	["displaystringheaddead", (s, a, r) => lookupActionHandler("displaystringhead")?.(s, a, r), 0],
 	["floatmessage", (s, a, r) => lookupActionHandler("displaystringhead")?.(s, a, r), 0],
 	["displaystringnonamedlg", (s, a, r) => lookupActionHandler("displaystringnoname")?.(s, a, r), 0],
@@ -7577,7 +7644,7 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("setleavepartydialogfile")?.(s, a, r),
 		0,
 	],
-	// TakeObjectGoldGlobal (Actions.cpp:2922–2930) — unverified, mechanically translated:
+	// TakeObjectGoldGlobal (Actions.cpp:2922–2930) — verified (2026-11-20 sweep):
 	[
 		"takeobjectgoldglobal",
 		(sender, action, runtime) => {
@@ -7597,7 +7664,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SaveLocation (Actions.cpp:979–985) — unverified, mechanically translated:
+	// SaveLocation (Actions.cpp:979–985) — verified (2026-11-20 sweep):
 	[
 		"saveplace",
 		(sender, action, runtime) => {
@@ -7606,7 +7673,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ReturnToSavedLocation (Actions.cpp:1360–1384) — unverified, mechanically translated:
+	// ReturnToSavedPlace → ReturnToSavedLocation (Actions.cpp:1360–1384) — verified (2026-11-20 sweep):
 	[
 		"returntosavedplace",
 		(sender, action, runtime) => {
@@ -7617,7 +7684,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			const p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			const p = new Point(actor.getBase(IE.IE_SAVEDXPOS), actor.getBase(IE.IE_SAVEDYPOS));
 			if (p.x === 0 && p.y === 0) {
 				sender.releaseCurrentAction();
 				return;
@@ -7660,7 +7727,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateItemNumGlobal (Actions.cpp:4261–4296) — unverified, mechanically translated:
+	// CreateItemNumGlobal (Actions.cpp:4261–4296) — verified (2026-11-20 sweep):
 	[
 		"createitemglobal",
 		(sender, action, runtime) => {
@@ -7672,7 +7739,8 @@ export const actionLinksBatch = [
 			}
 			const value = runtime.variables.checkVariable(sender, action.string0Parameter);
 			const item = new CREItem();
-			if (!createItemCore(item, action.resref1Parameter, value, 0, 0)) return;
+			if (!createItemCore(item, action.resref1Parameter, value, 0, 0, 0, itemCoreSvc(runtime)))
+				return;
 			if (sender.Type === ST_CONTAINER) {
 				myinv.addItem(item);
 				return;
@@ -7707,7 +7775,7 @@ export const actionLinksBatch = [
 		0,
 	],
 	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
-	// MoveToExpansion (Actions.cpp:654–660) — unverified, mechanically translated:
+	// MoveToExpansion (Actions.cpp:654–660) — verified (2026-11-20 sweep):
 	[
 		"movetoexpansion",
 		(sender, action, runtime) => {
@@ -7725,7 +7793,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ReturnToSavedLocationDelete (Actions.cpp:1418–1445) — unverified, mechanically translated:
+	// ReturnToSavedLocationDelete (Actions.cpp:1418–1445) — verified (2026-11-20 sweep):
 	[
 		"returntosavedlocationdelete",
 		(sender, action, runtime) => {
@@ -7736,7 +7804,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			const p = { x: actor.getBase(IE.IE_SAVEDXPOS), y: actor.getBase(IE.IE_SAVEDYPOS) };
+			const p = new Point(actor.getBase(IE.IE_SAVEDXPOS), actor.getBase(IE.IE_SAVEDYPOS));
 			actor.setBase(IE.IE_SAVEDXPOS, 0);
 			actor.setBase(IE.IE_SAVEDYPOS, 0);
 			if (p.x === 0 && p.y === 0) {
@@ -7753,7 +7821,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// EndCredits (Actions.cpp:4877–4886) — unverified, mechanically translated:
+	// EndCredits (Actions.cpp:4877–4886) — verified (2026-11-20 sweep):
 	[
 		"endcredits",
 		(sender, action, runtime) => {
@@ -7768,7 +7836,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ExpansionEndCredits (Actions.cpp:4889–4905) — unverified, mechanically translated:
+	// ExpansionEndCredits (Actions.cpp:4889–4905) — verified (2026-11-20 sweep):
 	[
 		"expansionendcredits",
 		(sender, action, runtime) => {
@@ -7785,7 +7853,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ExitPocketPlane (Actions.cpp:663–696) — unverified, mechanically translated:
+	// ExitPocketPlane (Actions.cpp:663–696) — verified (2026-11-20 sweep):
 	[
 		"exitpocketplane",
 		(sender, action, runtime) => {
@@ -7817,7 +7885,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyAllEquipment (Actions.cpp:3913–3919) — unverified, mechanically translated:
+	// DestroyAllEquipment (Actions.cpp:3913–3919) — verified (2026-11-20 sweep):
 	[
 		"destroyallequipment",
 		(sender) => {
@@ -7831,7 +7899,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyAllDestructableEquipment (Actions.cpp:3930–3942) — unverified, mechanically translated:
+	// DestroyAllDestructableEquipment (Actions.cpp:3930–3942) — verified (2026-11-20 sweep):
 	[
 		"destroyalldestructableequipment",
 		(sender, action) => {
@@ -7855,7 +7923,7 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("destroyalldestructableequipment")?.(s, a, r),
 		0,
 	],
-	// DestroyPartyItem (Actions.cpp:3958–3975) — unverified, mechanically translated:
+	// DestroyPartyItem (Actions.cpp:3958–3975) — verified (2026-11-20 sweep):
 	[
 		"destroypartyitem",
 		(sender, action, runtime) => {
@@ -7871,7 +7939,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnloadArea (Actions.cpp:4014–4020) — unverified, mechanically translated:
+	// UnloadArea (Actions.cpp:4014–4020) — verified (2026-11-20 sweep):
 	[
 		"unloadarea",
 		(sender, action, runtime) => {
@@ -7881,7 +7949,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartStore (Actions.cpp:5428–5437) — unverified, mechanically translated:
+	// StartStore (Actions.cpp:5428–5437) — verified (2026-11-20 sweep):
 	[
 		"startstore",
 		(sender, action, runtime) => {
@@ -7919,7 +7987,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CopyGroundPilesTo (Actions.cpp:5936–5962) — unverified, mechanically translated:
+	// CopyGroundPilesTo (Actions.cpp:5936–5962) — verified (2026-11-20 sweep):
 	[
 		"copygroundpilesto",
 		(sender, action, runtime) => {
@@ -7928,8 +7996,9 @@ export const actionLinksBatch = [
 			if (!map || !othermap) return;
 			for (const pile of map.getTileMap().getContainers()) {
 				if (pile.containerType !== IE_CONTAINER_PILE) continue;
-				const pos =
-					action.pointParameter?.x || action.pointParameter?.y ? action.pointParameter : pile.Pos;
+				// pointParameter.IsInvalid() is (-1,-1) (Region.h:44); (0,0) is a valid target point
+				const pp = action.pointParameter;
+				const pos = !pp || (pp.x === -1 && pp.y === -1) ? pile.Pos : pp;
 				const otherPile = othermap.getPile(pos);
 				if (!otherPile) continue;
 				// transfer the pile to the other container
@@ -7942,14 +8011,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	// More actionnames-table synonyms (GameScript.cpp); verified against the actionnames table (2026-11-20 sweep):
 	[
 		"spellwait",
 		(s, a, r) => lookupActionHandler("spell")?.(s, a, r),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
 	["staticsequence", (s, a, r) => lookupActionHandler("playsequence")?.(s, a, r), 0],
-	// ForceRandomEncounter (Actions.cpp:7795–7809) — unverified, mechanically translated:
+	// ForceRandomEncounter (Actions.cpp:7795–7809) — verified (2026-11-20 sweep):
 	[
 		"forcerandomencounter",
 		(sender, action, runtime) => {
@@ -8003,9 +8072,11 @@ export const actionLinksBatch = [
 	[
 		"floatmessagefixedrnd",
 		(sender, action, runtime) => {
-			const strList = runtime.srcManager?.getSrc(action.resref0Parameter);
+			const strList = (
+				runtime.gameData ?? runtime.matching.game?.services?.gameData
+			)?.SrcManager?.getSrc(action.resref0Parameter); // gamedata->SrcManager (was an unset runtime.srcManager);
 			if (!strList || strList.isEmpty?.()) return;
-			runtime.floatMessageAtPoint?.(sender, action.pointParameter, strList.randomRef?.());
+			floatMessageAtPoint(sender, action.pointParameter, strList.randomRef?.(), runtime);
 		},
 		0,
 	],
@@ -8061,7 +8132,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AttachTransitionToDoor (Actions.cpp:6111–6120) — unverified, mechanically translated:
+	// AttachTransitionToDoor (Actions.cpp:6111–6120) — verified (2026-11-20 sweep):
 	[
 		"attachtransitiontodoor",
 		(sender, action, runtime) => {
@@ -8071,7 +8142,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FixEngineRoom (Actions.cpp:5899–5908) — unverified, mechanically translated:
+	// FixEngineRoom (Actions.cpp:5899–5908) — verified (2026-11-20 sweep):
 	[
 		"fixengineroom",
 		(sender, action, runtime) => {
@@ -8084,7 +8155,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TriggerWalkTo (Actions.cpp:1473–1482) — unverified, mechanically translated:
+	// TriggerWalkTo (Actions.cpp:1473–1482) — verified (2026-11-20 sweep):
 	[
 		"triggerwalkto",
 		(sender, action, runtime) => {
@@ -8103,7 +8174,7 @@ export const actionLinksBatch = [
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
 	["resetjoinrequests", () => {}, 0],
-	// ExportParty (Actions.cpp:6182–6192) — unverified, mechanically translated:
+	// ExportParty (Actions.cpp:6182–6192) — verified (2026-11-20 sweep):
 	[
 		"exportparty",
 		(sender, action, runtime) => {
@@ -8131,7 +8202,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MultiPlayerSync (Actions.cpp:7744–7747) — unverified, mechanically translated:
+	// MultiPlayerSync (Actions.cpp:7744–7747) — verified (2026-11-20 sweep):
 	[
 		"multiplayersync",
 		(sender) => {
@@ -8139,13 +8210,13 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// More actionnames-table synonyms (GameScript.cpp); unverified, mechanically translated:
+	// More actionnames-table synonyms (GameScript.cpp); verified against the actionnames table (2026-11-20 sweep):
 	["calllightning", (s, a, r) => lookupActionHandler("kill")?.(s, a, r), 0],
 	["dropinventoryexexclude", (s, a, r) => lookupActionHandler("dropinventoryex")?.(s, a, r), 0],
 	["sinisterpoof", (s, a, r) => lookupActionHandler("createvisualeffect")?.(s, a, r), 0],
 	["tomsstringdisplayer", (s, a, r) => lookupActionHandler("displaymessage")?.(s, a, r), 0],
 	["polymorphex", (s, a, r) => lookupActionHandler("polymorph")?.(s, a, r), 0],
-	// SetZoomViewport (Actions.cpp:7904–7925) — unverified, mechanically translated:
+	// SetZoomViewport (Actions.cpp:7904–7925) — verified (2026-11-20 sweep):
 	[
 		"setzoomviewport",
 		(sender, action, runtime) => {
@@ -8189,7 +8260,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveContainerContents (Actions.cpp:5964–5998) — unverified, mechanically translated:
+	// MoveContainerContents (Actions.cpp:5964–5998) — verified (2026-11-20 sweep):
 	[
 		"movecontainercontents",
 		(sender, action, runtime) => {
@@ -8241,7 +8312,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveTraps (Actions.cpp:2439–2517) — unverified, mechanically translated:
+	// RemoveTraps (Actions.cpp:2439–2517) — verified (2026-11-20 sweep):
 	[
 		"removetraps",
 		(sender, action, runtime) => {
@@ -8256,7 +8327,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			let distance;
+			let dist;
 			let p;
 			let flags;
 			const type = tar.Type;
@@ -8268,16 +8339,16 @@ export const actionLinksBatch = [
 				}
 				const r = tar.getClosestApproach(actor);
 				p = r.point;
-				distance = r.distance;
+				dist = r.distance;
 				flags = tar.Trapped && tar.TrapDetected;
 			} else if (type === ST_CONTAINER) {
 				p = tar.Pos;
-				distance = personalDistance(p, actor);
+				dist = distance(p, actor); // Distance(*p, Sender) (:2481)
 				flags = tar.Trapped && tar.TrapDetected;
 			} else if (type === ST_PROXIMITY) {
 				// this point is incorrect! will cause actor to enter trap
 				p = tar.Pos;
-				distance = personalDistance(tar, actor);
+				dist = distance(tar, actor); // Distance(tar, Sender) (:2489)
 				flags = tar.Trapped && tar.TrapDetected && tar.canDetectTrap();
 				actor.setDisarmingTrap(tar.getGlobalID());
 			} else {
@@ -8286,7 +8357,7 @@ export const actionLinksBatch = [
 			}
 			actor.setOrientationFromPoints(actor.Pos, p, false);
 			const maxDist = runtime.maxOperatingDistance ?? 40;
-			if (distance <= maxDist) {
+			if (dist <= maxDist) {
 				if (flags) tar.tryDisarm(actor);
 				// else: no trap here
 			} else {
@@ -8300,7 +8371,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// GenerateMaze (Actions.cpp:5894–5897) — unverified, mechanically translated:
+	// GenerateMaze (Actions.cpp:5894–5897) — verified (2026-11-20 sweep):
 	[
 		"generatemodronmaze",
 		(sender, action, runtime) => {
@@ -8308,7 +8379,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateVisualEffectObjectSticky (Actions.cpp:1972–1983) — unverified, mechanically translated:
+	// CreateVisualEffectObjectSticky (Actions.cpp:1972–1983) — verified (2026-11-20 sweep):
 	[
 		"stickysinisterpoof",
 		(sender, action, runtime) => {
@@ -8318,17 +8389,8 @@ export const actionLinksBatch = [
 				return;
 			}
 			if (tar.Type === ST_ACTOR) {
-				// sticky: attach the VVC to the actor (no fixed position)
-				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-				const vvc = gameData?.getScriptedAnimation(action.resref0Parameter, false);
-				if (!vvc) return;
-				if (action.int0Parameter > 1) {
-					const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
-					vvc.setDefaultDuration?.(vvc.getSequenceDuration?.(ticks * action.int0Parameter));
-				} else {
-					vvc.playOnce?.();
-				}
-				tar.addVVCell?.(vvc);
+				// sticky: the actor overload (GSUtils.cpp:952)
+				createVisualEffectCore(tar, action.resref0Parameter, action.int0Parameter, runtime);
 			} else {
 				createVisualEffectCorePoint(
 					tar,
@@ -8384,7 +8446,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetupWish (Actions.cpp:7645–7648) — unverified, mechanically translated:
+	// SetupWish (Actions.cpp:7645–7648) — verified (2026-11-20 sweep):
 	[
 		"setupwish",
 		(sender, action, runtime) => {

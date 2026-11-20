@@ -13,11 +13,30 @@ import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
 import { variableEquals } from "../ie_types.js";
 import { Point } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export class Highlightable extends Scriptable {
+	constructor(type, services = {}) {
+		super(type, services);
+		// Highlightable.h:28–40 member defaults. There was no constructor, so outlineColor was
+		// undefined and DrawOutline crashed in ApplyFlagsForColor on the first container hover
+		this.outline ??= null;
+		this.outlineColor = new Color(0, 0, 0, 0xff); // ColorBlack
+		this.Cursor = 0; // IE_CURSOR_NORMAL
+		this.Highlight = false;
+		this.TrapLaunch = new Point(-1, -1);
+		this.TrapDetectionDiff = 0;
+		this.TrapRemovalDiff = 0;
+		this.Trapped = 0;
+		this.TrapDetected = 0;
+		this.KeyResRef = "";
+		this.EnterWav = "";
+		this.OriginalName = "";
+	}
+
 	outline = null;
 	Cursor = 0; // ie_cursors.h:12
 	TrapLaunch = new Point(-1, -1);

@@ -5,12 +5,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { GFFlags } from "./globals.js";
-import { ASI, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
+import { readItem } from "./Interface.js";
+import { ASI, CREItem, IE_INV_ITEM, SLOT_ONLYINVENTORY } from "./Inventory.js";
 import { STOItem, Store, StoreActionFlags, StoreType } from "./Store.js";
 import { getRealPrice } from "./StorePricing.js";
 
 /** Build a `Store` from the parsed STO record (STOImporter) — field names mapped to Store.h's. */
-export function storeFromRecord(rec, name = "") {
+export function storeFromRecord(rec, name = "", itemServices = null) {
 	const s = new Store();
 	s.Name = name;
 	s.Type = rec.type;
@@ -32,10 +33,26 @@ export function storeFromRecord(rec, name = "") {
 	s.CuresCount = s.cures.length;
 	for (const si of rec.saleItems) {
 		const it = new STOItem();
-		it.ItemResRef = si.resref;
-		it.Usages = [...si.charges];
-		it.Flags = si.flags;
-		it.AmountInStock = si.stock;
+		if (itemServices) {
+			// STOImporter::GetItem (STOImporter.cpp:152–170): core->ReadItem into a temporary
+			// CREItem (random treasure, SanitizeItem), fix it up, then CopyCREItem
+			const tmp = new CREItem();
+			tmp.ItemResRef = si.resref;
+			tmp.Expired = si.expired ?? 0;
+			tmp.Usages = [...si.charges];
+			tmp.Flags = si.flags;
+			readItem(tmp, itemServices);
+			s.identifyItem(tmp, itemServices);
+			s.rechargeItem(tmp, itemServices);
+			it.copyCREItem(tmp);
+		} else {
+			it.ItemResRef = si.resref;
+			it.Usages = [...si.charges];
+			it.Flags = si.flags;
+		}
+		// if there was no item on stock, how this could be 0 — hack-fixed to 1
+		it.AmountInStock = si.stock || 1;
+		it.Weight = -1; // make sure the inventory knows that it needs to update flags+weight
 		it.InfiniteSupply = si.infinite ? -1 : 0;
 		s.items.push(it);
 	}

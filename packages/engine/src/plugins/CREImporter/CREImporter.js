@@ -16,6 +16,7 @@
 
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
@@ -281,17 +282,21 @@ export function importCreature(parsed, services = {}) {
 	const eqslot = rawEq > 0x7fff ? rawEq - 0x10000 : rawEq; // ieWordSigned
 	const eqheader = slotIndices[39] ?? 0;
 	actor.inventory.setEquipped(eqslot, eqheader);
+	const readSvc = readItemServices(services);
 	for (let i = 0; i < 38; i++) {
 		const idx = slotIndices[i];
 		if (idx === undefined || idx === 0xffff || idx >= (parsed.items?.length ?? 0)) continue;
 		const it = parsed.items[idx];
-		const creItem = new CREItem();
-		creItem.ItemResRef = it.resRef;
-		creItem.Expired = it.expiredDays ?? 0;
-		creItem.Usages = [it.charge1 ?? 0, it.charge2 ?? 0, it.charge3 ?? 0];
-		creItem.Flags = it.flags ?? 0;
+		const raw = new CREItem();
+		raw.ItemResRef = it.resRef;
+		raw.Expired = it.expiredDays ?? 0;
+		raw.Usages = [it.charge1 ?? 0, it.charge2 ?? 0, it.charge3 ?? 0];
+		raw.Flags = it.flags ?? 0;
+		// core->ReadItem (CREImporter.cpp:1128): random treasure, gold roll, SanitizeItem
+		const creItem = readItem(raw, readSvc);
 		const slot = services.querySlot ? services.querySlot(i + 1) : i + 1;
-		actor.inventory.setSlotItem(creItem, slot);
+		if (creItem) actor.inventory.setSlotItem(creItem, slot);
+		else services.log?.("ERROR", `CREImporter: Invalid item index (${idx}) in creature!`);
 	}
 	// CREImporter.cpp:1139–1144 — creatures with no equipped slot get the best melee
 	// weapon equipped (which also caches weaponInfo); the first AttackCore pass does

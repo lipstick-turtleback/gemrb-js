@@ -133,6 +133,55 @@ export class CREItem {
 }
 
 /**
+ * SanitizeItem (Interface.cpp:3298–3356) — the standalone core->SanitizeItem: every item read
+ * from a CRE/ARE/STO/GAM goes through it (Interface::ReadItem). `svc`: getItem, freeItem,
+ * hasFeature, useAsLibrary.
+ */
+export function sanitizeItem(item, svc) {
+	const { getItem, freeItem = () => {}, hasFeature = () => false, useAsLibrary = false } = svc;
+	item.Flags &= ~(IE_INV_ITEM.STACKED | IE_INV_ITEM.EQUIPPED);
+	// converting IWD items' magic flag
+	if (item.Flags & IE_INV_ITEM.UNDROPPABLE && hasFeature(GFFlags.MAGICBIT)) {
+		item.Flags |= IE_INV_ITEM.MAGICAL;
+		item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
+	}
+	if (hasFeature(GFFlags.NO_UNDROPPABLE)) {
+		item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
+	}
+	const itm = getItem?.(item.ItemResRef, true);
+	if (!itm) return;
+	if (itm.Flags & IE_ITEM.NO_DISPEL) item.Flags |= IE_INV_ITEM.NO_DISPEL;
+	if (itm.Flags & IE_ITEM.NOT_OFFHAND) item.Flags |= IE_INV_ITEM.NOT_OFFHAND;
+	if (itm.Flags & IE_ITEM.ADAMANTINE) item.Flags |= IE_INV_ITEM.ADAMANTINE;
+	item.MaxStackAmount = itm.MaxStackAmount;
+	if (itm.MaxStackAmount) {
+		item.Flags |= IE_INV_ITEM.STACKED;
+		if (item.Usages[0] === 0) item.Usages[0] = 1;
+	} else {
+		sanitizeCharges(item, itm, useAsLibrary);
+	}
+	// simply adding the item flags to the slot
+	if (hasFeature(GFFlags.MAGICBIT)) {
+		item.Flags |= (itm.Flags & ~IE_ITEM.MAGICAL) << 8; // handled above
+	} else {
+		item.Flags |= itm.Flags << 8;
+	}
+	// some slot flags might be affected by the item flags
+	if (!(item.Flags & IE_INV_ITEM.CRITICAL)) {
+		item.Flags |= IE_INV_ITEM.DESTRUCTIBLE;
+	}
+	// pst has no stolen flag, but "steel" in its place
+	if (item.Flags & IE_INV_ITEM.STOLEN2 && !hasFeature(GFFlags.PST_STATE_FLAGS)) {
+		item.Flags |= IE_INV_ITEM.STOLEN;
+	}
+	// auto identify basic items
+	if (!itm.LoreToID) {
+		item.Flags |= IE_INV_ITEM.IDENTIFIED;
+	}
+	freeItem(itm, item.ItemResRef, false);
+}
+
+/**
  * SanitizeCharges (Interface.cpp:3260–3292) — set charge counters for
  * non-rechargeable items whose charge is zero, and for items not using charges;
  * skipped entirely in library mode. Unverified, mechanically translated.
@@ -360,47 +409,7 @@ export class Inventory {
 	 * Unverified, mechanically translated.
 	 */
 	sanitizeItem(item) {
-		const { getItem, freeItem, hasFeature, useAsLibrary } = this.svc();
-		item.Flags &= ~(IE_INV_ITEM.STACKED | IE_INV_ITEM.EQUIPPED);
-		// converting IWD items' magic flag
-		if (item.Flags & IE_INV_ITEM.UNDROPPABLE && hasFeature(GFFlags.MAGICBIT)) {
-			item.Flags |= IE_INV_ITEM.MAGICAL;
-			item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
-		}
-		if (hasFeature(GFFlags.NO_UNDROPPABLE)) {
-			item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
-		}
-		const itm = getItem(item.ItemResRef, true);
-		if (!itm) return;
-		if (itm.Flags & IE_ITEM.NO_DISPEL) item.Flags |= IE_INV_ITEM.NO_DISPEL;
-		if (itm.Flags & IE_ITEM.NOT_OFFHAND) item.Flags |= IE_INV_ITEM.NOT_OFFHAND;
-		if (itm.Flags & IE_ITEM.ADAMANTINE) item.Flags |= IE_INV_ITEM.ADAMANTINE;
-		item.MaxStackAmount = itm.MaxStackAmount;
-		if (itm.MaxStackAmount) {
-			item.Flags |= IE_INV_ITEM.STACKED;
-			if (item.Usages[0] === 0) item.Usages[0] = 1;
-		} else {
-			sanitizeCharges(item, itm, useAsLibrary);
-		}
-		// simply adding the item flags to the slot
-		if (hasFeature(GFFlags.MAGICBIT)) {
-			item.Flags |= (itm.Flags & ~IE_ITEM.MAGICAL) << 8; // handled above
-		} else {
-			item.Flags |= itm.Flags << 8;
-		}
-		// some slot flags might be affected by the item flags
-		if (!(item.Flags & IE_INV_ITEM.CRITICAL)) {
-			item.Flags |= IE_INV_ITEM.DESTRUCTIBLE;
-		}
-		// pst has no stolen flag, but "steel" in its place
-		if (item.Flags & IE_INV_ITEM.STOLEN2 && !hasFeature(GFFlags.PST_STATE_FLAGS)) {
-			item.Flags |= IE_INV_ITEM.STOLEN;
-		}
-		// auto identify basic items
-		if (!itm.LoreToID) {
-			item.Flags |= IE_INV_ITEM.IDENTIFIED;
-		}
-		freeItem(itm, item.ItemResRef, false);
+		sanitizeItem(item, this.svc());
 	}
 
 	setInventoryType(arg) {
@@ -610,15 +619,18 @@ export class Inventory {
 	}
 
 	/** DestroyItem (Inventory.cpp:479–528). */
-	destroyItem(resref, flags, count) {
+	destroyItem(resref, flags, countArg) {
 		const { displayMsg } = this.svc();
+		// ieDword count: callers pass ~0 for "all", which is -1 in JS — the stack and break
+		// tests below then stopped after a single item
+		const count = countArg >>> 0;
 		let destructed = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			if (slot === SLOT_FIST) continue;
 			let item = this.Slots[slot];
 			if (!item) continue;
 			if ((flags & item.Flags) !== flags) continue;
-			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (resref !== "" && !resRefEquals(item.ItemResRef, resref)) continue; // ResRef compare
 			let removed;
 			if (item.Flags & IE_INV_ITEM.STACKED) {
 				removed = item.Usages[0];
@@ -673,7 +685,7 @@ export class Inventory {
 			if (!item) continue;
 			if (flags && (mask & item.Flags) === flags) continue;
 			if (!flags && (mask & item.Flags) !== 0) continue;
-			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (resref !== "" && !resRefEquals(item.ItemResRef, resref)) continue; // ResRef compare
 			return { slot, item: this.removeItem(slot, count) };
 		}
 		return { slot: -1, item: null };

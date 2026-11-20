@@ -21,6 +21,7 @@
 // "Maximum HP" rolls (LUCommon.py:445); the difficulty>=3 roll branch is kept.
 
 import { IE } from "../includes/ie_stats.js";
+import { GFFlags } from "./globals.js";
 import { RAND } from "./RNG.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
@@ -156,6 +157,7 @@ export function initActorTables(gameData) {
 	const xpCap = new Array(classcount).fill(0);
 	const className2ID = {};
 	const id2ClassName = {};
+	const numWeaponSlots = {};
 	const class2kits = buildClass2Kits(gameData);
 	if (!classes || !clasText) {
 		return {
@@ -167,6 +169,7 @@ export function initActorTables(gameData) {
 			xpCap,
 			className2ID,
 			id2ClassName,
+			numWeaponSlots,
 			class2kits,
 		};
 	}
@@ -224,6 +227,17 @@ export function initActorTables(gameData) {
 			numfound++;
 		}
 	}
+	// Actor.cpp:2096–2110 — classes in numwslot.2da are keyed by active class ID.
+	if (!gameData.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+		const slots = gameData.loadTable("numwslot", true);
+		for (let i = 0, count = slots?.getRowCount() ?? 0; i < count; i++) {
+			const name = slots.getRowName(i);
+			numWeaponSlots[className2ID[name] ?? 0] = Math.min(
+				4,
+				slots.queryFieldUnsigned(name, "SLOTS") & 0xff,
+			);
+		}
+	}
 	return {
 		classcount,
 		levelStats,
@@ -233,6 +247,7 @@ export function initActorTables(gameData) {
 		xpCap,
 		className2ID,
 		id2ClassName,
+		numWeaponSlots,
 		class2kits,
 	};
 }

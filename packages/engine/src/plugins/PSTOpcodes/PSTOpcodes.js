@@ -242,7 +242,7 @@ function fx_jumble_curse(_owner, target, fx, ctx) {
 		target.getHit?.();
 	}
 	fx.Parameter4 = fx.Parameter3;
-	fx.Parameter3 = game.GameTime;
+	fx.Parameter3 = game.gameTime; // Game::GameTime
 	STAT_SET(target, IE.IE_DEADMAGIC, 1);
 	STAT_SET(target, IE.IE_SPELLFAILUREMAGE, 100);
 	STAT_SET(target, IE.IE_SPELLFAILUREPRIEST, 100);
@@ -253,7 +253,7 @@ function fx_jumble_curse(_owner, target, fx, ctx) {
 /** fx_speak_with_dead (PSTOpcodes.cpp:688–700). */
 function fx_speak_with_dead(_owner, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
-	if (fx.FirstApply) fx.Parameter4 = fx.Duration - ctx.getGame().GameTime;
+	if (fx.FirstApply) fx.Parameter4 = fx.Duration - ctx.getGame().gameTime;
 	if (fx.Parameter4 === 1) ctx.setVariable(target, "Speak_with_Dead", 0, "GLOBAL");
 	fx.Parameter4--;
 	return FX_RESULT.NOT_APPLIED;
@@ -269,7 +269,7 @@ function fx_detect_evil(_owner, target, fx, ctx) {
 	if (!type) type = 0x08031e0a; // alignment/evil/speed 30/range 10
 	let speed = (type & 0xff00) >> 8;
 	if (!speed) speed = 30;
-	if (!(ctx.getGame().GameTime % speed)) {
+	if (!(ctx.getGame().gameTime % speed)) {
 		let color = fx.Parameter1;
 		if (!color) color = 0xff00ff00; // magenta
 		const newfx = ctx.createEffect(

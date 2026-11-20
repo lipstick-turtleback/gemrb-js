@@ -10,11 +10,16 @@
 // The GemRB Python module's action-bar entry points, as plain functions the host GUI
 // calls (there is no Python GUI: the interim DOM action bar plays the GUIScripts' part,
 // decisions.md 2026-11-20). `gs` carries what the C++ reaches through `core`:
-// { gameControl, hasFeature, applySpell, log }.
+// { gameControl, hasFeature, displaymsg, applySpell, log }.
 
+import { WeaponType } from "../../core/CharAnimations.js";
+import { GUIColors } from "../../core/DisplayMessage.js";
+import { TargetMode } from "../../core/GUI/GameControl.js";
 import { GFFlags } from "../../core/globals.js";
-import { ItemExtHeader } from "../../core/Inventory.js";
+import { IE_INV_ITEM, Inventory, ItemExtHeader } from "../../core/Inventory.js";
+import { UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { GA } from "../../includes/ie_stats.js";
+import { HCStrings } from "../../includes/strrefs.js";
 
 // Item/spell ext header target types (Item.h:80–87).
 export const TARGET = Object.freeze({
@@ -27,7 +32,52 @@ export const TARGET = Object.freeze({
 	UNKNOWN: 6,
 	NONE: 7,
 });
-const UI_SILENT = 1; // Actor.h:169
+
+/** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984). */
+export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
+	const inventory = actor.inventory;
+	const { item } = inventory.getUsedWeapon(false);
+	if (item && item.Flags & IE_INV_ITEM.CURSED) {
+		gs.displaymsg.displayConstantString(HCStrings.Cursed, GUIColors.WHITE);
+		return false;
+	}
+	const paired = gs.hasFeature(GFFlags.HAS_WEAPON_SETS) && actor.PCStats;
+	if (paired && inventory.unEquipItem(inventory.getShieldSlot(), false)) {
+		actor.setUsedShield("", WeaponType.WEAPON_INVALID);
+	}
+	const feedback = actor.setEquippedQuickSlot(slot, ability);
+	if (feedback !== HCStrings.count) {
+		gs.displaymsg.displayConstantString(feedback, GUIColors.WHITE);
+		return false;
+	}
+	if (paired) {
+		const shield = inventory.getShieldSlot();
+		if (shield !== -1) inventory.equipItem(shield);
+	}
+	return true;
+}
+
+/** ActionQWeaponPressed (ActionsWindow.py:549–567), for the interim action bar.
+ * Use engine slot IDs in place of the Python GUI's FindSlot translation
+ * (GUIScript.cpp:11004–11027).
+ */
+export function pressQuickWeapon(gs, actor, slot) {
+	const gc = gs.gameControl;
+	const equipped = actor.inventory.getEquippedSlot();
+	const current = actor.PCStats
+		? actor.PCStats.QuickWeaponSlots.slice(0, 4).indexOf(equipped)
+		: Inventory.getWeaponQuickSlot(equipped);
+	const magic = equipped === Inventory.getMagicSlot();
+	if ((slot === current || magic) && gc.getTargetMode() !== TargetMode.Attack) {
+		gc.setTargetMode(TargetMode.Attack);
+		gc.targetTypes = TargetMode.Attack | GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN;
+		return true;
+	}
+	// GemRB.GameControlSetTargetMode (GUIScript.cpp:3205–3221) uses the default filter.
+	gc.setTargetMode(TargetMode.None);
+	gc.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
+	return setEquippedQuickSlot(gs, actor, slot);
+}
 
 /**
  * GemRB.SpellCast (GUIScript.cpp:11194–11290): `type` is the spellbook type bitfield

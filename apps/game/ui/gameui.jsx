@@ -4,7 +4,7 @@
 // fully ported (AGENTS.md "UI implementation strategy").
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { decodeBmp, IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
+import { decodeBmp, IE, Inventory, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
@@ -1144,20 +1144,15 @@ function ActionBar({ eng, assets, pc, api }) {
 	const armed = api.getArmed?.() ?? null;
 	const inv = pc.inventory;
 	const L = eng.slotLayout();
-	const weapons = L.weapons.map((idx, i) => ({ i, idx, slot: inv.getSlotItem(idx) }));
-	let equippedSlot = -1;
-	try {
-		equippedSlot = inv.getEquippedSlot();
-	} catch {
-		/* no equipped weapon */
-	}
+	// ActionsWindow.py:1581–1635 reads the quickslot mapping, including fist and magic slots.
+	const weapons = L.weapons.map((_, i) => pc.getQuickSlot(i));
+	const equippedSlot = inv.getEquippedSlot();
 	// usable consumables across quick + backpack slots, deduped by resref
 	const items = new Map();
 	for (const i of [...L.quick, ...L.backpack]) {
 		const slot = inv.getSlotItem(i);
 		const ref = slot?.ItemResRef?.toUpperCase();
-		if (!ref || !(ref.startsWith("POTN") || ref.startsWith("SCRL")) || !(slot.Usages?.[0] > 0))
-			continue;
+		if (!ref || !/^(POTN|SCRL|WAND)/.test(ref) || !(slot.Usages?.[0] > 0)) continue;
 		items.set(ref, (items.get(ref) ?? 0) + (slot.Usages[0] || 1));
 	}
 	// memorized spells grouped by level, deduped with a count
@@ -1206,8 +1201,10 @@ function ActionBar({ eng, assets, pc, api }) {
 	);
 	const weaponRow = (
 		<div class="ab-row">
-			{weapons.map(({ i, idx, slot }) =>
-				slot?.ItemResRef ? (
+			{weapons.map((idx, i) => {
+				const slot = inv.getSlotItem(idx);
+				const single = idx === Inventory.getFistSlot() || idx === Inventory.getMagicSlot();
+				return slot?.ItemResRef && (!single || weapons.indexOf(idx) === i) ? (
 					<ActionButton
 						key={i}
 						assets={assets}
@@ -1216,13 +1213,13 @@ function ActionBar({ eng, assets, pc, api }) {
 						ref_={slot.ItemResRef}
 						equipped={equippedSlot === idx}
 						disabled={blocked}
-						label="Equip"
-						onClick={() => pc.setEquippedQuickSlot?.(i, -1)}
+						label={equippedSlot === idx ? "Attack with" : "Equip"}
+						onClick={() => eng.pressQuickWeapon(pc, i)}
 					/>
 				) : (
 					<span key={i} class="ab empty" />
-				),
-			)}
+				);
+			})}
 		</div>
 	);
 	const itemRow = (

@@ -95,7 +95,7 @@ const report = "docs/engine/port-status.md";
 let md = readFileSync(report, "utf8");
 // strip any previously appended section, then re-append
 md = md.split("\n## Verification status (mechanical ports)")[0].replace(/\s+$/, "");
-writeFileSync(report, md + "\n" + lines.join("\n"));
+writeFileSync(report, `${md}\n${lines.join("\n")}`);
 console.log(
 	`verify-status: ${total} mechanical ports — unchecked ${unchecked} (${pct(unchecked)}%), reviewed ${reviewed}, verified ${verified} · proven ${pct(reviewed + verified)}% (engine NOT ready; "ported %" counts unverified bodies)`,
 );

@@ -3009,7 +3009,7 @@ function fxSetPetrified(_o, target, _fx, ctx) {
 	if (target.InParty) game?.leaveParty(target);
 	target.sendDiedTrigger();
 	// end the game if everyone in the party gets petrified
-	const oldPM = game?.protagonist;
+	const oldPM = game?.protagonistMode; // was game.protagonist: undefined, restored below
 	game?.setProtagonistMode?.(2 /* ProtagonistMode.Team */);
 	if (game?.everyoneDead()) ctx.onEveryoneDead?.();
 	game?.setProtagonistMode?.(oldPM);
@@ -4538,7 +4538,7 @@ function fxFindFamiliar(owner, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	}
 	// the protagonist is ALWAYS in the first slot
-	if (game?.protagonist !== 2 /* Team */ && game?.getPC(0, false) !== target) {
+	if (game?.protagonistMode !== 2 /* Team */ && game?.getPC(0, false) !== target) {
 		ctx.displayConstantStringName?.(target, "FamiliarProtagonistOnly");
 		return FX_RESULT.NOT_APPLIED;
 	}
