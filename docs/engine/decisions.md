@@ -570,3 +570,18 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
 - Edge travel still needs the separately scoped world-map window. GemRB's
   NIDSpecial2 hands the travel direction to GUIMA.py:176–182, which sets
   the WorldMapControl's Travel variable and disables Done during travel.
+
+## 2026-11-20 — Class-granted innates become usable
+
+- Spellbook construction derives the innate mask from the active book layout
+  (`Spellbook.cpp:28–40`). The zero default let `LearnSpell` add a known record
+  but left it without a slot to memorize. Resref removal now invalidates the
+  cast list when it removes a known spell (`Spellbook.cpp:429–444`).
+- CLAB prefixes compare case-insensitively, matching `ieVariable::BeginsWith`
+  (`Actor.cpp:547–582`, `ie_types.h:103`, `CString.h:203–209`). The demo paladin
+  test covers character creation, level-up and removal on the actual CLAB.
+- GemRB's level-up screen calls SetPlayerStat and leaves class/kit abilities
+  to the core (`LevelUp.py:163–172,471–478`, `Actor.cpp:949–975,1530–1534`).
+  This corrects the earlier census entry that assigned all level-stat callbacks
+  to IWD2. The port continues to use its explicit class CLAB call until the
+  stat callbacks are wired.

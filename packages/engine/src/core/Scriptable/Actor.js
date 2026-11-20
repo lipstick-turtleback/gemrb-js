@@ -632,19 +632,21 @@ function applyClabEntry(actor, res, remove) {
 	};
 
 	const clabRef = res.slice(3, 3 + RESREF_SIZE);
-	if (res.startsWith("AP_")) {
+	// ieVariable::BeginsWith uses strnicmp (ie_types.h:103, CString.h:203–209).
+	const prefix = res.slice(0, 3).toUpperCase();
+	if (prefix === "AP_") {
 		if (remove) {
 			actor.fxqueue.removeAllEffectsBySource(clabRef);
 		} else {
 			actor.services.applySpell?.(clabRef, actor, actor, 0);
 		}
-	} else if (res.startsWith("GA_")) {
+	} else if (prefix === "GA_") {
 		if (remove) {
 			actor.spellbook.removeSpell(clabRef);
 		} else {
 			actor.learnSpell(clabRef, LS_MEMO, getClabSpellType(clabRef));
 		}
-	} else if (res.startsWith("FA_")) {
+	} else if (prefix === "FA_") {
 		// iwd2 only: innate name strref — learn just to get the feedback string
 		if (remove) {
 			actor.fxqueue.removeAllEffectsBySource(clabRef);
@@ -653,7 +655,7 @@ function applyClabEntry(actor, res, remove) {
 			actor.spellbook.removeSpell(clabRef);
 			actor.services.applySpell?.(clabRef, actor, actor, 0);
 		}
-	} else if (res.startsWith("FS_")) {
+	} else if (prefix === "FS_") {
 		// iwd2 only: song name strref (used by unused kits)
 		if (remove) {
 			actor.fxqueue.removeAllEffectsBySource(clabRef);
@@ -662,7 +664,7 @@ function applyClabEntry(actor, res, remove) {
 			actor.spellbook.removeSpell(clabRef);
 			actor.services.applySpell?.(clabRef, actor, actor, 0);
 		}
-	} else if (res.startsWith("RA_")) {
+	} else if (prefix === "RA_") {
 		// iwd2 only: remove ability
 		const ability = Number.parseInt(res.slice(3), 10) || 0; // atoi
 		actor.spellbook.removeSpellById(ability);

@@ -95,22 +95,27 @@ test("UnmemorizeSpell deplete vs remove (Spellbook.cpp:782–813)", () => {
 });
 
 test("innate spells get a slot (Spellbook.cpp:538–541)", () => {
-	const sb = new Spellbook({ innate: 1 << IE_SPELL_TYPE_INNATE });
-	sb.addKnownSpell(new CREKnownSpell("SPIN101", 0, IE_SPELL_TYPE_INNATE));
+	const sb = mkBook();
+	sb.addKnownSpell(new CREKnownSpell("SPIN101", 0, IE_SPELL_TYPE_INNATE), 1);
 	const sm = sb.getSpellMemorization(IE_SPELL_TYPE_INNATE, 0);
 	assert.equal(sm.SlotCount, 1);
 	assert.equal(sm.SlotCountWithBonus, 1);
+	assert.equal(sb.haveSpell("SPIN101"), true);
 });
 
-test("RemoveSpell clears known + memorized (Spellbook.cpp:429–444)", () => {
-	const sb = mkBook();
+test("RemoveSpell clears known, memorized, and cached spell info (Spellbook.cpp:429–444)", () => {
+	const sb = new Spellbook({ getSpell: mkSpell });
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
 	sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0).SlotCountWithBonus = 1;
 	sb.memorizeSpell(ks, true);
+	assert.equal(sb.getSpellInfoSize(), 1);
+	sb.removeSpell("SPWI999");
+	assert.equal(sb.spellinfo.length, 1, "cache survives a miss");
 	sb.removeSpell("SPWI112");
 	assert.equal(sb.knowSpell("SPWI112"), false);
 	assert.equal(sb.haveSpell("SPWI112"), false);
+	assert.equal(sb.getSpellInfoSize(), 0);
 });
 
 test("sorcerer DepleteLevel depletes one of each (Spellbook.cpp:838–848)", () => {

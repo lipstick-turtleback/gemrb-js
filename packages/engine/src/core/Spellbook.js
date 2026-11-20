@@ -161,7 +161,8 @@ export class Spellbook {
 		/** @type {SpellExtHeader[]} */
 		this.spellinfo = [];
 		this.sorcerer = 0;
-		this.innate = services.innate ?? 0;
+		// Spellbook.cpp:28–40 — each book has the innate mask for its game rules.
+		this.innate = services.innate ?? 1 << (IWD2Style ? IE_IWD2_SPELL_INNATE : IE_SPELL_TYPE_INNATE);
 	}
 
 	/** InitializeSpellbook (Spellbook.cpp:42–55). */
@@ -563,12 +564,11 @@ export class Spellbook {
 	removeSpell(resRef, onlyknown = false) {
 		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
 			for (const sm of this.spells[i]) {
-				sm.knownSpells = sm.knownSpells.filter((ks) => !resRefEquals(ks.SpellResRef, resRef));
-				if (!onlyknown) {
-					sm.memorizedSpells = sm.memorizedSpells.filter(
-						(ms) => !resRefEquals(ms.SpellResRef, resRef),
-					);
-				}
+				const remaining = sm.knownSpells.filter((ks) => !resRefEquals(ks.SpellResRef, resRef));
+				if (remaining.length === sm.knownSpells.length) continue;
+				sm.knownSpells = remaining;
+				if (!onlyknown) this.removeMemorization(sm, resRef);
+				this.clearSpellInfo();
 			}
 		}
 	}

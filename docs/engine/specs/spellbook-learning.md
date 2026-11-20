@@ -51,6 +51,31 @@ return LSR_OK
 Result codes: LSR_KNOWN / LSR_INVALID / LSR_FAILED / LSR_OK. The learn-chance table is
 `intmod` via `Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
 
+## Class and kit ability grants
+
+`ApplyClab` reads attained level columns and skips star entries. In reapply mode,
+the removal pass stops at `level - diff`, then the application pass reads through
+`level`. `GA_` entries grant a memorized copy through `LearnSpell(LS_MEMO)`. In games
+with `HAS_SPELLLIST`, class grants use the innate book unless the SPL is a song.
+`AP_` applies a spell or removes its effects by source. The three-character
+prefix comparison is case-insensitive (`Actor.cpp:531–604,814–826`,
+`ie_types.h:103`, `CString.h:203–209`).
+
+Each spellbook sets its innate mask when constructed. Classic games use book
+type 2 and IWD2 uses type 8. A learned innate increases the page's slot counts
+and can be memorized even when all nominal slots are full. Removing a known
+spell by resource name invalidates the cast list after updating the page
+(`Spellbook.cpp:28–40,429–444,542–548,746–762`).
+
+GemRB's BG2 character generation reads the base class or kit CLAB through
+`ResolveClassAbilities`, then grants `GA_` and bare `SPIN` abilities through the
+GUI's learn-or-memorize wrapper (`CharGenEnd.py:48`, `GUICommon.py:137–199`,
+`Spellbook.py:858–878`). Level-up writes the level stats and relies on the core
+post-change functions to apply the kit (`LevelUp.py:163–172,471–478`,
+`Actor.cpp:949–975,1530–1534`). The current JS host runs the class CLAB explicitly
+at character creation and level-up. The demo's paladin regression verifies the
+available uses and cast-list entries through both paths.
+
 ## Deviations / port gap (why deferred)
 
 The port's spellbook is a simplified model: `actor.spells` (known-resref array) +

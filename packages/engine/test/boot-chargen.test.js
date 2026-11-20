@@ -7,11 +7,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
 import { getConstitutionBonus, initActorTables } from "../src/core/CharGen.js";
+import { Actor } from "../src/core/Scriptable/Actor.js";
+import { IE_SPL } from "../src/core/Spell.js";
+import { IE_SPELL_TYPE_INNATE } from "../src/core/Spellbook.js";
+import { Table } from "../src/core/Table.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+
+test("ApplyClab reads mixed-case grant prefixes and limits the grant to attained levels", () => {
+	const table = new Table("2DA V1.0\n*\n1 2\nABILITY gA_SPIN101 GA_SPIN102");
+	const actor = new Actor({
+		gameData: {
+			loadTable: () => table,
+			getSpell: (Name) => ({ Name, SpellType: IE_SPL.INNATE, SpellLevel: 1 }),
+			freeSpell() {},
+		},
+	});
+	actor.applyClab("clab", 1, 2, 0);
+	assert.equal(actor.spellbook.haveSpell("SPIN101"), true);
+	assert.equal(actor.spellbook.knowSpell("SPIN102"), false);
+});
 
 async function boot() {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
@@ -103,4 +121,26 @@ test("mage L7 / cleric L7 derive their own progressions (real disc)", {
 	assert.equal(cleric.ToHit.base, 16, "thac0.2da CLERIC level 7");
 	const conBonus = getConstitutionBonus(eng.gameData, 0, 14); // CON14 normal = 0 on the demo
 	assert.equal(cleric.getStat(IE.IE_MAXHITPOINTS), 56 + conBonus * 7, "7×8 HP + CON bonus × 7");
+});
+
+test("paladin CLAB grants usable innates at creation and level-up (real disc)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const eng = await boot();
+	const pc = eng.createPartyMember({ classId: 6, level: 1, animId: 0x6000 });
+	const book = pc.spellbook;
+	const type = IE_SPELL_TYPE_INNATE;
+	const refs = ["SPCL211", "SPCL212", "SPCL213"];
+	const uses = () => refs.map((ref) => book.countSpells(ref, type));
+	assert.deepEqual(uses(), [1, 4, 1]);
+	assert.equal(book.getSpellInfoSize(1 << type), 3, "innates appear in the action bar's cast list");
+	pc.setBase(IE.IE_XP, eng.nextLevelXP(pc));
+	const result = await eng.levelUp(pc);
+	assert.equal(result.ok, true);
+	assert.equal(result.to, 2);
+	assert.deepEqual(uses(), [1, 5, 2]);
+	assert.equal(book.getSpellInfoSize(1 << type), 3);
+	pc.applyClab("clabpa01", 2, 1, 0);
+	assert.deepEqual(uses(), [0, 0, 0]);
+	assert.equal(book.getSpellInfoSize(1 << type), 0, "removed innates leave the cast list");
 });

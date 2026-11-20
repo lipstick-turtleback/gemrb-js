@@ -144,8 +144,8 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
 
 ## Next moves (ordered)
 
-1. **More spells** — expand coverage of the CLAB `GA_` learn path. The action-bar
-   weapon and ground-item paths are covered in the [interaction spec](specs/interaction.md).
+1. **Class and kit progression** — wire the level-stat post-change functions to
+   `ApplyKit`. See the [class ability grant rules](specs/spellbook-learning.md#class-and-kit-ability-grants).
 2. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above).
 3. **Render fidelity** — faithful CharAnimations/UpdateDrawingState frame timing (replace
    the interim ANIM_FRAME_MS) + PRO per-orientation projectile cycle mapping + area-animation

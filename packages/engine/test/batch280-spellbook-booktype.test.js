@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { IE_IWD2_SPELL_INNATE } from "../src/core/Spellbook.js";
 import {
 	CREKnownSpell,
 	CREMemorizedSpell,
@@ -72,7 +73,10 @@ test("ReleaseMemory: resets the init latch so InitializeSpellbook re-runs (Spell
 	// after release, re-init with the IWD2 spell list changes the count
 	Spellbook.releaseMemory();
 	Spellbook.initializeSpellbook((f) => f === GFFlags.HAS_SPELLLIST);
-	assert.equal(mkBook().getTypes(), NUM_IWD2_SPELLTYPES);
+	const book = mkBook();
+	assert.equal(book.getTypes(), NUM_IWD2_SPELLTYPES);
+	book.addKnownSpell(new CREKnownSpell("SPIN101", 0, IE_IWD2_SPELL_INNATE), 1);
+	assert.equal(book.haveSpell("SPIN101"), true);
 	// without release the latch would block re-init; restore default for later tests
 	Spellbook.releaseMemory();
 	Spellbook.initializeSpellbook();
