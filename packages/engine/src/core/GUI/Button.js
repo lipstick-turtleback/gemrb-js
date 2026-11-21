@@ -8,7 +8,9 @@
 // End GemRB port metadata
 
 import { BitOp, GFFlags } from "../globals.js";
+import { Point } from "../Region.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { VideoDriver } from "../Video/Video.js";
 import { Control, ControlType } from "./Control.js";
 import { GEM_MB } from "./EventMgr.js";
 
@@ -142,13 +144,29 @@ export class Button extends Control {
 		}
 	}
 
-	/** Base-image pass of DrawSelf (Button.cpp:109–143). */
+	/** SetPicture (Button.cpp:598–614) fits an oversized picture to the button width. */
+	setPicture(picture) {
+		this.pictureList.length = 0;
+		const ratio = picture && this.frame.w > 0 ? Math.ceil(picture.Frame.w / this.frame.w) : 1;
+		this.picture = ratio > 1 ? (VideoDriver?.spriteScaleDown(picture, ratio) ?? picture) : picture;
+		this.setFlags(ButtonFlags.PICTURE, this.picture ? BitOp.OR : BitOp.NAND);
+		this.markDirty();
+	}
+
+	/** Base image and ordinary centered picture (Button.cpp:109–143,154–181). */
 	drawImage(video, { frame = this.frame, state = this.state, hasFeature } = {}) {
 		const image = this.getStateImage(state);
-		if (!image) return;
 		let flags = this.flags & ButtonFlags.SHADE_BASE ? BlitFlags.HALFTRANS : BlitFlags.NONE;
 		if (this.isDisabled() && hasFeature?.(GFFlags.GREY_DISABLED_CONTROLS)) flags |= BlitFlags.GREY;
-		video.blitSprite(image, frame.origin, frame, flags);
+		if (image) video.blitSprite(image, frame.origin, frame, flags);
+		if (this.picture && this.flags & ButtonFlags.PICTURE) {
+			const { w, h, x, y } = this.picture.Frame;
+			const position = new Point(
+				frame.x + Math.trunc(frame.w / 2) - Math.trunc(w / 2) + x,
+				frame.y + Math.trunc(frame.h / 2) - Math.trunc(h / 2) + y,
+			);
+			video.blitSprite(this.picture, position, frame, flags);
+		}
 	}
 
 	/** HitTest (Button.cpp:645–655) uses the unpressed image for every state. */

@@ -720,14 +720,14 @@
 			"functions": 36,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "partial",
 			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation.",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-control-window.test.js"
 			],
-			"portPercent": 0
+			"portPercent": null
 		},
 		"core/GUI/Button.h": {
 			"loc": 222,
@@ -1078,13 +1078,13 @@
 			"functions": 79,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
+			"status": "partial",
 			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references.",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/chu-createwindow.test.js"
 			],
-			"portPercent": 0
+			"portPercent": null
 		},
 		"core/GUI/View.h": {
 			"loc": 269,
@@ -1969,8 +1969,11 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 320,
-			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js | SaveGame resource accessors ported (round 414)",
-			"tests": ["packages/engine/test/batch30-savegame.test.js"],
+			"notes": "save-folder enumeration/create/delete — platform fs adapter | SaveGame resource accessors ported (round 414) | r973: read-only GetSaveGames + ParseGameDate in core/SaveGameIterator.js; create/delete pending",
+			"tests": [
+				"packages/engine/test/batch30-savegame.test.js",
+				"packages/engine/test/gui-load.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/SaveGameIterator.h": {
@@ -4592,6 +4595,13 @@
 			"status": "verified",
 			"notes": "r972: round-trips the EE-specific GAM header, restores the game state and applies saved scale after entering the first selected member’s area. Classic padding remains opaque.",
 			"tests": ["packages/engine/test/gam.test.js", "packages/engine/test/tlk-override.test.js"]
+		},
+		{
+			"source": "GUIScripts/GUILOAD.py:22–150 + core/SaveGameIterator.cpp:42–110,213–339 + core/GUI/Button.cpp:109–181,598–614 + core/GUI/View.cpp:749–770 (BG2 load menu)",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/core/SaveGameIterator.js + packages/engine/src/core/GUI/Button.js + apps/game/gui-window.js + apps/game/main.js",
+			"status": "verified",
+			"notes": "r973: read-only native slot discovery with game date, preview and portraits; authored GUILOAD rows, scrollbar wheel proxy and GUIOPT confirmation open the chosen slot. Deleting slots, the wheel speed scaling and save writing remain pending.",
+			"tests": ["packages/engine/test/gui-load.test.js"]
 		}
 	]
 }

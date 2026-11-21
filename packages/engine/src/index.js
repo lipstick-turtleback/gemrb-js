@@ -784,6 +784,7 @@ export {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
 export { bindRecordsWindow, updateActorDescription } from "./GUIScripts/GUIREC.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";

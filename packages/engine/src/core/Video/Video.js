@@ -421,7 +421,7 @@ export class Video {
 				pixels[i++] = c.r + (c.g << 8) + (c.b << 16) + (c.a << 24);
 			}
 		}
-		return this.services.createSprite?.(scaledFrame, pixels) ?? null;
+		return this.services.createSprite?.(scaledFrame, new Uint8Array(pixels.buffer)) ?? null;
 	}
 
 	/** SwapBuffers (Video.cpp:121–146) — mechanical port, unverified (host SwapBuffersImp). */

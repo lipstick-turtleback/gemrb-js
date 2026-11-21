@@ -552,3 +552,21 @@ game. Fixed in this pass:
   header suffix. The live game restores zoom, encounter area and entrance,
   world map and campaign identifiers, and familiar owner. Persisted zero
   becomes the live 100% scale (`GAMImporter.cpp:146–155,838–846`).
+
+## 2026-11-21 — Authored BG2 Load menu
+
+- `SaveGameIterator` lists `save/` slots read-only: names match
+  `SaveGameIterator.h:16`; classic slots need the BMP preview and every world
+  map, EE only the preview (`SaveGameIterator.cpp:213–305`). Game dates follow
+  `ParseGameDate` (`SaveGameIterator.cpp:42–50,74–110`). The read-only mount
+  cannot create a missing `save/` folder, so it lists nothing.
+- `GUILOAD` binds the four authored rows, the scrollbar and the GUIOPT
+  window 4 confirmation (`GUILOAD.py:22–150`). Delete stays disabled while the
+  mount is read-only. The window's event proxy takes wheel events, one row
+  per notch, because ScrollBar is not per-pixel scrollable
+  (`View.cpp:749–770`, `ScrollBar.cpp:211–221`).
+- `Button.SetPicture` scales oversized pictures down to the button width and
+  draws them centered (`Button.cpp:154–181,598–614`).
+- The browser reloads into the chosen slot with the same game source. Pending:
+  the mouse-scroll-speed scaling for larger wheel deltas, deleting slots and
+  saving.

@@ -4,6 +4,7 @@
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	bindLoadWindow,
 	bindRecordsWindow,
 	ControlType,
 	createWindowFromChu,
@@ -186,13 +187,19 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const controls = chu.controls.slice(w.firstControlIndex, w.firstControlIndex + w.controlCount);
 	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
 	const records = chuName === "GUIREC" && services.pc;
+	const load = chuName === "GUILOAD" && services.onLoad;
+	const confirmationBytes = load ? await eng.scheduler.getBytes("GUIOPT", extToType("chu")) : null;
+	if (load && !confirmationBytes) return null;
+	const confirmation = confirmationBytes && parseChu(confirmationBytes, "GUIOPT");
+	const confirmationIndex = confirmation?.windows.findIndex((win) => win.windowId === 4);
+	if (confirmationIndex === -1) return null;
 	await Promise.all(
 		[...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {})),
 	);
 	const hasFeature = eng.gameData.services.hasFeature;
 	const manager = new WindowManager();
-	const createWindow = (index) =>
-		createWindowFromChu(chu, index, {
+	const createWindow = (index, pack = chu) =>
+		createWindowFromChu(pack, index, {
 			windowManager: manager,
 			getString: (r) => eng.getString(r),
 			getFont: eng.cache.peekBamFont,
@@ -202,6 +209,25 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			hasFeature,
 		});
 	const win = createWindow(winIndex);
+	if (load) {
+		bindLoadWindow(win, {
+			saves: eng.getSaveGames(),
+			getString: (ref) => eng.getString(ref),
+			loadConfirmation() {
+				const dialog = createWindow(confirmationIndex, confirmation);
+				dialog.setFrameOrigin(
+					new Point(
+						win.frame.x + Math.trunc((win.frame.w - dialog.frame.w) / 2),
+						win.frame.y + Math.trunc((win.frame.h - dialog.frame.h) / 2),
+					),
+				);
+				return dialog;
+			},
+			onLoad: services.onLoad,
+		});
+		// The browser opens the load screen over the running game viewport.
+		win.displayModal();
+	}
 	if (records) {
 		fillRecordWindow(win, services.pc, services.IE);
 		updateActorDescription(win, services.pc, (ref) => eng.getString(ref));
@@ -223,6 +249,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 
 	const overlay = document.createElement("div");
 	overlay.className = "chu-preview";
+	if (load) overlay.classList.add("chu-load");
 	overlay.tabIndex = 0;
 	overlay.style.width = `${w.width}px`;
 	overlay.style.height = `${w.height}px`;
@@ -240,10 +267,13 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		layer.style.inset = `${y}px auto auto ${x}px`;
 		layer.style.width = `${window.frame.w}px`;
 		layer.style.height = `${window.frame.h}px`;
-		if (window !== win) {
+		if (load || window !== win) {
 			layer.setAttribute("role", "dialog");
 			layer.setAttribute("aria-modal", "true");
-			layer.setAttribute("aria-label", eng.getString(window.windowId === 12 ? 18003 : 11946));
+			layer.setAttribute(
+				"aria-label",
+				load ? eng.getString(15590) : eng.getString(window.windowId === 12 ? 18003 : 11946),
+			);
 		}
 		const textIds = new Map();
 		const updates = [];
@@ -264,7 +294,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				updates.push(mountScrollbar(layer, window, ctrl, textIds.get(ctrl.textarea)));
 			} else if (
 				(ctrl.ControlType === ControlType.BUTTON && ctrl.text) ||
-				(ctrl.ControlType === ControlType.LABEL && window !== win)
+				(ctrl.ControlType === ControlType.LABEL && (load || window !== win))
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate));
 			}
@@ -337,7 +367,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			const x = window.frame.x - win.frame.x;
 			const y = window.frame.y - win.frame.y;
 			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
-			drawView(window, x, y, window === win);
+			drawView(window, x, y, window === win && !load);
 			layer.inert = modal !== null && window !== modal;
 			// Parent text is above the composed canvas, so hide it under the modal.
 			layer.style.visibility = layer.inert ? "hidden" : "";

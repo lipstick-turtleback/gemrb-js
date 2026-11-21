@@ -185,9 +185,8 @@ async function readSaveSlot(filesystem, directory) {
 			.some((part) => !part || part === "." || part === ".." || part.includes("\\"))
 	)
 		throw new Error("The save folder must be a relative path inside the game root");
-	const read = async (extension, required) => {
-		const path = `${directory}/baldur.${extension}`;
-		if (!required && !(await filesystem.exists(path))) return undefined;
+	const read = async (name) => {
+		const path = `${directory}/${name}`;
 		const file = await filesystem.open(path);
 		try {
 			return await file.read(0, file.size);
@@ -195,15 +194,22 @@ async function readSaveSlot(filesystem, directory) {
 			await file.close?.();
 		}
 	};
+	// Interface.cpp:2541–2544 reads the classic loose WMP by WorldMapName.
+	// Keep accepting baldur.wmp for folders made with the earlier browser loader.
+	const map = ["worldmap.wmp", "baldur.wmp"].find((name) =>
+		filesystem.existsSync(`${directory}/${name}`),
+	);
 	const [gam, sav, wmp] = await Promise.all([
-		read("gam", true),
-		read("sav", true),
-		read("wmp", false),
+		read("baldur.gam"),
+		read("baldur.sav"),
+		map ? read(map) : undefined,
 	]);
 	return { gam, sav, wmp };
 }
 
-async function boot(filesystem, label) {
+async function boot(filesystem, label, source = {}) {
+	const loadButton = document.getElementById("load-game");
+	loadButton.disabled = true;
 	setStatus(`booting ${label}…`);
 	cleanupSprites(); // free the previous area's decoded frames before loading a new one
 	let suspendedAt = null;
@@ -964,7 +970,7 @@ async function boot(filesystem, label) {
 		gc.scrollKeysActive = 0;
 		gc.applyKeyScrolling();
 	};
-	const toggleGuiWindow = async (key, chu, win) => {
+	const toggleGuiWindow = async (key, chu, win, onLoad) => {
 		if (guiLoading) return;
 		if (guiActiveKey === key) {
 			guiPreview.close();
@@ -975,11 +981,12 @@ async function boot(filesystem, label) {
 			const preview = await renderGuiWindow(eng, chu, win, {
 				pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
 				IE,
+				onLoad,
 				onClose(overlay) {
 					if (guiPreview?.overlay !== overlay) return;
 					guiPreview = null;
 					guiActiveKey = null;
-					canvas.focus({ preventScroll: true });
+					(onLoad ? loadButton : canvas).focus({ preventScroll: true });
 				},
 			});
 			if (!preview) return;
@@ -1001,6 +1008,15 @@ async function boot(filesystem, label) {
 			guiLoading = false;
 		}
 	};
+	loadButton.disabled = false;
+	loadButton.onclick = () =>
+		toggleGuiWindow("load", "GUILOAD", 0, (slot) => {
+			const url = new URL(location.href);
+			for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
+			for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
+			url.searchParams.set("save", slot.getPath());
+			location.assign(url.toString());
+		});
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
 	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
@@ -1185,7 +1201,8 @@ async function boot(filesystem, label) {
 		}
 		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
 		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
-		if (guiPreview) guiPreview.overlay.style.opacity = String(1 - Math.min(1, fadeA / 255));
+		if (guiPreview && guiActiveKey !== "load")
+			guiPreview.overlay.style.opacity = String(1 - Math.min(1, fadeA / 255));
 		if (fadeA > 0) {
 			ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1308,6 +1325,7 @@ async function boot(filesystem, label) {
 		)
 			return;
 		const guiKey = ev.key.toLowerCase();
+		if (guiActiveKey === "load") return;
 		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
 			const pack =
 				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
@@ -1444,7 +1462,7 @@ async function boot(filesystem, label) {
 			perf.ticks = 0;
 		}
 		// GemRB loads maps synchronously. Freeze the host clock during async prefetch.
-		if (pendingLoads.size || swapping) {
+		if (pendingLoads.size || swapping || guiActiveKey === "load") {
 			suspendClock();
 			drawWorld();
 			return;
@@ -1583,6 +1601,7 @@ async function offerImported() {
 		boot(
 			new ImportedFilesystem(latest.namespace, { encoded: true }),
 			`${latest.label} (browser copy)`,
+			{ imported: latest.namespace },
 		).catch(reportBootFailure);
 }
 
@@ -1600,10 +1619,26 @@ document.getElementById("pick").addEventListener("click", async () => {
 	}
 });
 
-const gameUrl = new URLSearchParams(location.search).get("game");
+const startupParams = new URLSearchParams(location.search);
+const gameUrl = startupParams.get("game");
+const imported = startupParams.get("imported");
 offerImported().catch(() => {});
-if (gameUrl) {
-	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl).catch(reportBootFailure);
+if (imported) {
+	ImportedFilesystem.list()
+		.then((copies) => {
+			const copy = copies.find(({ namespace }) => namespace === imported);
+			if (!copy) throw new Error("The selected browser copy is unavailable");
+			return boot(
+				new ImportedFilesystem(copy.namespace, { encoded: true }),
+				`${copy.label} (browser copy)`,
+				{ imported: copy.namespace },
+			);
+		})
+		.catch(reportBootFailure);
+} else if (gameUrl) {
+	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl, { game: gameUrl }).catch(
+		reportBootFailure,
+	);
 } else if ("indexedDB" in window) {
 	// No ?game= — recover a previously picked folder so the zone dropdown's reload
 	// keeps working in picked-folder mode. Permission may need a fresh user gesture.

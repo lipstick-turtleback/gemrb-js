@@ -242,9 +242,13 @@ export class Window extends ScrollView {
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
 	}
 
-	/** View.cpp:662–684 lets unhandled events propagate to the parent. */
+	/** View.cpp:664–684,749–770 forwards wheel events to the view's proxy or parent. */
 	#dispatchMouse(target, handler, point, event) {
 		for (let view = target; view; view = view.superView) {
+			if (handler === "onMouseWheelScroll" && view.eventProxy) {
+				view.eventProxy.onMouseWheelScroll?.(point);
+				return;
+			}
 			if (!view.isReceivingEvents() || view.isDisabled()) return;
 			const argument =
 				handler === "onMouseWheelScroll" ? point : view.convertPointFromWindow(point);

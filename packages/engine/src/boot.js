@@ -94,6 +94,7 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
+import { SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
 	loadActionButtonTables,
@@ -3013,6 +3014,15 @@ export async function bootEngine({
 
 	const worldMapRef = config.worldMap ?? "worldmap";
 	const gamOptions = { encoding: gameEncoding, enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS) };
+	const saveGames = new SaveGameIterator({
+		prefix: "baldur",
+		worldMapName: [worldMapRef],
+		enhancedEdition: gamOptions.enhancedEdition,
+		time: timeStruct,
+		tokens: tokenDictionary,
+		getString,
+		getStringReference: (ref) => strRefs.get(ref),
+	});
 	const readCampaignWorldMap = (bytes) =>
 		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
 			getString,
@@ -3126,6 +3136,7 @@ export async function bootEngine({
 		createPartyMember,
 		loadCampaignTemplate,
 		loadSavedGame,
+		getSaveGames: () => saveGames.getSaveGames(),
 		openSaveAux,
 		prefetchClassAbilities,
 		moveInventoryItem,

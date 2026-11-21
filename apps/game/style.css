@@ -277,6 +277,9 @@ input[type="checkbox"] {
 	overflow: hidden;
 	touch-action: none;
 }
+.chu-load {
+	z-index: 16;
+}
 .chu-art {
 	position: absolute;
 	inset: 0;
