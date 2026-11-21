@@ -21,7 +21,7 @@
 // preserves case). The error classes are shared core primitives, absorbed later.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { Button, ButtonFlags } from "../../core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider } from "../../core/GUI/Slider.js";
@@ -36,7 +36,7 @@ import {
 	IE_FONT_ALIGN_TOP,
 } from "../../core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
-import { BitOp } from "../../core/globals.js";
+import { BitOp, GFFlags } from "../../core/globals.js";
 import { Region } from "../../core/Region.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -226,11 +226,48 @@ export function parseChu(input, name = "<memory>") {
 	return { name, signature, version, windows, controls };
 }
 
+/** GetButton (CHUImporter.cpp:41–116). */
+function getButton(c, frame, noImage, services) {
+	const button = new Button(frame);
+	button.setImages({
+		bam: c.image,
+		cycle: c.cycle,
+		unpressed: c.frameUnpressed,
+		pressed: c.framePressed,
+		selected: c.frameSelected,
+		disabled: c.frameDisabled,
+	});
+	const flags = (c.justification ?? 0) << 8;
+	button.setFlags(flags, BitOp.OR);
+	if (noImage) button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+	if (services.hasFeature?.(GFFlags.UPPER_BUTTON_TEXT)) button.setFlags(ButtonFlags.CAPS, BitOp.OR);
+	if (flags & ButtonFlags.ANCHOR) {
+		button.setAnchor(c.anchorX1 | (c.anchorX2 << 8), c.anchorY1 | (c.anchorY2 << 8));
+	}
+
+	if (!c.image || (c.image === "GUICTRL" && c.frameUnpressed === 0)) return button;
+	const bam = services.getAnimationFactory?.(c.image);
+	if (!bam) return button;
+	const cycle = c.cycle;
+	const cycleSize = bam.getCycleSize(cycle);
+	const resetIndex =
+		services.hasFeature?.(GFFlags.IGNORE_BUTTON_FRAMES) && (cycleSize === 3 || cycleSize === 4);
+	button.setImage(ButtonImage.Unpressed, bam.getFrame(c.frameUnpressed, cycle));
+	button.setImage(ButtonImage.Pressed, bam.getFrame(c.framePressed, cycle));
+	button.setImage(ButtonImage.Selected, bam.getFrame(resetIndex ? 2 : c.frameSelected, cycle));
+	button.setImage(
+		ButtonImage.Disabled,
+		bam.getFrame(resetIndex && cycleSize === 4 ? 3 : c.frameDisabled, cycle),
+	);
+	return button;
+}
+
 /**
  * CreateWindow + GetButton/GetLabel dispatch (CHUImporter.cpp:405–475) — instantiate a
  * Window with Button/Label controls from a parsed CHU. services.getString resolves
  * label strrefs, services.getFont resolves label fonts, and services.getBackgroundSprite
- * resolves the MOS. services.windowManager owns the window.
+ * resolves the MOS. services.getAnimationFactory and services.hasFeature resolve
+ * button sprites and game flags. services.windowManager owns the window.
  * @param {object} chu parseChu result
  * @param {number} windowIndex
  * @param {object} [services]
@@ -251,20 +288,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		const frame = new Region(c.x, c.y, c.width, c.height);
 		let ctrl = null;
 		if (c.type === CHU_CONTROL.BUTTON) {
-			ctrl = new Button(frame);
-			ctrl.setImages({
-				bam: c.image,
-				cycle: c.cycle,
-				unpressed: c.frameUnpressed,
-				pressed: c.framePressed,
-				selected: c.frameSelected,
-				disabled: c.frameDisabled,
-			});
-			const flags = (c.justification ?? 0) << 8;
-			ctrl.setFlags(flags, BitOp.OR);
-			if (flags & ButtonFlags.ANCHOR) {
-				ctrl.setAnchor(c.anchorX1 | (c.anchorX2 << 8), c.anchorY1 | (c.anchorY2 << 8));
-			}
+			ctrl = getButton(c, frame, !w.width, services);
 		} else if (c.type === CHU_CONTROL.LABEL) {
 			const font = services.getFont?.(c.font) ?? null;
 			const text = services.getString?.(c.textStrRef) ?? "";

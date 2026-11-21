@@ -202,7 +202,7 @@ export {
 	squaredDistance as pointSquaredDistance,
 } from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
-export { Button, ButtonFlags } from "./core/GUI/Button.js";
+export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button.js";
 export { Control, ControlAction, ControlType } from "./core/GUI/Control.js";
 export { EventMgr, EventType } from "./core/GUI/EventMgr.js";
 export {

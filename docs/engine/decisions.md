@@ -680,3 +680,12 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
 - Views mark background changes dirty and let zero-alpha hits pass through
   to the next view unless the background color is opaque
   (`View.cpp:49–55,491–530`).
+
+## 2026-11-21 — CHU buttons bind BAM sprites in the engine
+
+- CHU resolves four button images with AnimationFactory cycle lookups. It
+  applies the game flags and preserves the text-only GUICTRL placeholder
+  (`CHUImporter.cpp:41–116,439–442`).
+- Button image selection and transparent hit testing use the model's sprites
+  (`Button.cpp:52–83,107–143,645–655`). The preview uses the shared video
+  blitter so sprite origins and control clipping follow `Video.cpp:178–202`.

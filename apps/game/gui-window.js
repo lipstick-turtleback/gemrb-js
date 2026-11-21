@@ -13,6 +13,7 @@ import {
 	parseBam,
 	parseChu,
 } from "@grb/engine";
+import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 
 /** Never skip missing GUI art silently: one warning per resource (specs/logging.md). */
 const warnArt = (owner, what, err) =>
@@ -52,23 +53,24 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 			fonts.set(ref, loadBamFont(bam, ref));
 		} else warnArt("Font", `font BAM ${ref} missing (${chuName} window ${winIndex})`);
 	}
+	const hasFeature = eng.gameData.services.hasFeature;
 	const win = createWindowFromChu(chu, winIndex, {
 		getString: (r) => eng.getString(r),
 		getFont: (ref) => fonts.get(ref) ?? null,
 		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature,
 	});
 	if (chuName === "GUIREC" && services.pc) fillRecordWindow(win, services.pc, services.IE);
 
 	const canvas = document.createElement("canvas");
 	canvas.width = w.width;
 	canvas.height = w.height;
+	const video = createCanvasVideo(canvas);
 	const ctx = canvas.getContext("2d");
 
 	if (win.background) {
-		const { pixels, Frame: frame } = win.background;
-		const bitmap = await bitmapFromRgba(pixels, frame.w, frame.h);
-		ctx.drawImage(bitmap, frame.x, frame.y); // View.cpp:224–233
-		bitmap.close();
+		video.blitSprite(win.background, win.background.Frame.origin); // View.cpp:224–233
 	}
 
 	const glyphCache = new Map();
@@ -92,21 +94,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 				if (bmp) ctx.drawImage(bmp, penX, fy + g.pos.y);
 				penX += g.size.w;
 			}
-		} else if (ctrl.ControlType === ControlType.BUTTON && ctrl.images?.bam) {
-			const b = await eng.scheduler.getBytes(ctrl.images.bam, extToType("bam")).catch(() => null);
-			if (b) {
-				try {
-					const bam = await parseBam(
-						{ name: ctrl.images.bam, bytes: b },
-						{ compression, scheduler: eng.scheduler },
-					);
-					const cyc = bam.cycles[ctrl.images.cycle] ?? bam.cycles[0];
-					const d = bam.decodeFrame(cyc.firstFrame + (ctrl.images.unpressed ?? 0), null);
-					ctx.drawImage(await bitmapFromRgba(d.rgba, d.w, d.h), fx + d.x, fy + d.y);
-				} catch (err) {
-					warnArt("Control", `button BAM ${ctrl.images.bam} not decodable`, err);
-				}
-			} else warnArt("Control", `button BAM ${ctrl.images.bam} missing`);
+		} else if (ctrl.ControlType === ControlType.BUTTON) {
+			ctrl.drawImage(video, { hasFeature });
 		}
 	}
 	return canvas;

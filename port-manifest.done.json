@@ -721,6 +721,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions.",
+			"tests": [
+				"packages/engine/test/gui-button-label.test.js",
+				"packages/engine/test/chu-createwindow.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/Button.h": {
@@ -3405,7 +3410,7 @@
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache.",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {

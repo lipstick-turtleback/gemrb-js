@@ -68,3 +68,25 @@ For RLE sampling the port expands the packed pixels through the last row it
 needs. This preserves positions inside transparent runs where the compressed
 byte offset alone is insufficient
 (`core/Video/Pixels.cpp:15–26`, `core/Video/RLE.h:12–47`).
+
+## CHU button images
+
+The importer resolves the authored unpressed, pressed, selected and disabled
+indices inside the specified BAM cycle. `GUICTRL` with unpressed index zero
+is a text-only placeholder. A failed lookup keeps the control with empty
+image slots. `IGNORE_BUTTON_FRAMES` selects frame 2 in cycles of length three
+or four and uses frame 3 for disabled in a four-frame cycle. `UPPER_BUTTON_TEXT`
+sets the capitalization flag, and a zero-width window sets `NO_IMAGE`
+(`plugins/CHUImporter/CHUImporter.cpp:41–116,439–442`).
+
+The base image follows the button state. Fake pressed and fake disabled use
+the corresponding pressed and disabled sprites. Locked states use the
+unpressed sprite. The blitter subtracts the sprite's frame origin and clips
+to the control. Hit testing always samples the unpressed sprite after the
+view's own hit test. Text-only buttons and buttons with pictures accept hits
+within the control regardless of the unpressed image
+(`core/GUI/Button.cpp:107–143,645–655`, `core/Video/Video.cpp:178–202`).
+
+In GemRB, `SetState` also synchronizes the view's disabled flag and can update
+the selected control's dictionary group (`Button.cpp:315–335`). The preview
+draws the default unpressed state.
