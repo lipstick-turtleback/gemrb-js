@@ -281,6 +281,7 @@ for (const [edition, data, optIn] of [
 		stats.resRef("SW1H01").pad(24).u16(5).pad(6).resRef("VOICE");
 		const gam = serializeGam({
 			gameTimeSeconds: 80,
+			enhancedHeader: ee ? { zoomLevel: 135, currentCampaign: "SOA" } : undefined,
 			npcAreaViewed: 1,
 			partyGold: 27,
 			party: [
@@ -292,6 +293,7 @@ for (const [edition, data, optIn] of [
 					area: areaName,
 					name: "Saved Mage",
 					pos: { x: 3320, y: 2680 },
+					viewPos: { x: 50, y: 60 },
 					orientation: 7,
 					talkCount: 9,
 					quickData: quickData.build(),
@@ -331,6 +333,14 @@ for (const [edition, data, optIn] of [
 		const files = [...base, { name: "DEFAULT.TOH", bytes: toh }];
 		if (tot) files.push({ name: "default.tot", bytes: tot });
 		const sav = await serializeSav(files, nodeCompression);
+		const invalidSlots = gam.slice();
+		const invalidView = new DataView(invalidSlots.buffer, invalidSlots.byteOffset);
+		const partyOffset = invalidView.getUint32(0x20, true);
+		invalidView.setUint16(partyOffset + 0x160 + 2, 0, true);
+		await assert.rejects(
+			eng.loadSavedGame({ gam: invalidSlots, sav, wmp: wmpInput }),
+			/invalid slot numbers/,
+		);
 		await eng.loadSavedGame({ gam, sav, wmp: wmpInput });
 		const pc = eng.game.getPC(1);
 		assert.equal(eng.game.currentArea, areaName);
@@ -356,7 +366,18 @@ for (const [edition, data, optIn] of [
 		assert.equal(pc.PCStats.SoundSet, "VOICE");
 		assert.equal(eng.getString(pc.getVerbalConstant(Verbal.Bio)), bio);
 		assert.ok(eng.game.services.getWorldMap(areaName));
-		const map = eng.game.getMap(areaName, true);
+		assert.equal(eng.game.zoomLevel, ee ? 135 : 100);
+		assert.equal(eng.game.currentCampaign, ee ? "SOA" : "");
+		eng.game.consolidateParty();
+		eng.control.setFrameSize(640, 480);
+		assert.equal(eng.gameControl.changeMap(eng.game.getFirstSelectedPC(true), true), true);
+		const viewport = eng.control.viewport;
+		const center = viewport.center();
+		assert.deepEqual([center.x, center.y], [pc.Pos.x, pc.Pos.y]);
+		eng.control.setScalePercent(eng.game.zoomLevel);
+		assert.deepEqual(viewport.center(), center);
+		assert.deepEqual([viewport.w, viewport.h], ee ? [864, 648] : [640, 480]);
+		const map = eng.game.getCurrentArea();
 		assert.equal(map.locals.get("SaveMarker"), 54);
 		assert.deepEqual({ x: pc.Pos.x, y: pc.Pos.y }, { x: 3320, y: 2680 });
 		assert.ok(map.actors.includes(pc));

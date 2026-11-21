@@ -540,3 +540,15 @@ game. Fixed in this pass:
   saved area without moving or reselecting the party. The development file
   mount decodes URL escapes so native slot names containing spaces resolve.
   Full save-menu and save-writing support remain pending.
+
+## 2026-11-21 — Saved-game viewport and Enhanced Edition GAM header
+
+- Save startup follows EnterGame: consolidate the party, enter the first
+  selected PC's map with the usual slot-1 fallback, center through
+  ChangeMap, then restore the scale (`Interface.cpp:864–876,3573–3594`,
+  `GameControl.cpp:2726–2764,2902–2913`). GemRB keeps the GAM per-PC view
+  coordinates in its ignored fields for round trips (`GAMImporter.cpp:497,873`).
+- With the EE feature flag, the GAM codec decodes and writes its 52-byte
+  header suffix. The live game restores zoom, encounter area and entrance,
+  world map and campaign identifiers, and familiar owner. Persisted zero
+  becomes the live 100% scale (`GAMImporter.cpp:146–155,838–846`).

@@ -560,10 +560,14 @@ async function boot(filesystem, label) {
 	const startTable = eng.cache.peekTable("STARTARE");
 	const startArea = startTable?.getRow(startRow)?.[0];
 	let areaName;
+	let savedLeader = null;
 	if (saveSlot) {
 		setStatus("loading saved campaign…");
 		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot));
-		areaName = eng.game.currentArea;
+		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
+		eng.game.consolidateParty();
+		savedLeader = eng.game.getFirstSelectedPC(true);
+		areaName = (savedLeader?.AreaName || eng.game.currentArea).toUpperCase();
 	} else {
 		if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
 		areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
@@ -610,6 +614,16 @@ async function boot(filesystem, label) {
 	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
+	const stage = document.getElementById("stage");
+	const sizeCanvas = () => {
+		canvas.width = stage.clientWidth;
+		canvas.height = stage.clientHeight;
+	};
+	sizeCanvas();
+	const gc = eng.control;
+	const vp = gc.viewport;
+	gc.setFrameSize(canvas.width, canvas.height);
+
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
 	let area = await composeAreaView({
 		scheduler: eng.scheduler,
@@ -620,8 +634,14 @@ async function boot(filesystem, label) {
 	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
-	// change=true enters the area: sets Game.currentArea/mapIndex (GemRB LoadMap).
-	let map = eng.game.getMap(areaName, true);
+	let map;
+	if (saveSlot) {
+		if (eng.gameControl.changeMap(savedLeader, true)) map = eng.game.getCurrentArea();
+		// Interface.cpp:876 applies saved EE zoom after centering ChangeMap.
+		gc.setScalePercent(eng.game.zoomLevel);
+	} else {
+		map = eng.game.getMap(areaName, true);
+	}
 	if (!map) throw new Error(`area ${areaName} not found`);
 
 	// Zone loader: every ARE in the game key, selectable. Choosing one reloads with
@@ -680,12 +700,6 @@ async function boot(filesystem, label) {
 		h: (map.tileMap?.YCellCount ?? 0) * 64,
 	});
 	const ctx = canvas.getContext("2d");
-	const stage = document.getElementById("stage");
-	const sizeCanvas = () => {
-		canvas.width = stage.clientWidth;
-		canvas.height = stage.clientHeight;
-	};
-	sizeCanvas();
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -713,9 +727,6 @@ async function boot(filesystem, label) {
 	// The camera is the engine's GameControl viewport (draw-move milestone 5): the ported
 	// MoveViewportTo clamps it, key/edge/middle-drag scrolling and the wheel zoom
 	// (GetScalePercent) move it. `view` is a read-mostly projection for the drawing code.
-	const gc = eng.control;
-	const vp = gc.viewport;
-	gc.setFrameSize(canvas.width, canvas.height);
 	const view = {
 		get x() {
 			return vp.x;
@@ -759,10 +770,10 @@ async function boot(filesystem, label) {
 			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
 		});
 	}
-	const cameraActor =
-		eng.game.selected.find((actor) => actor.getCurrentArea() === map) ??
-		party.find((actor) => actor.getCurrentArea() === map);
-	if (cameraActor) centerOn(cameraActor.Pos);
+	if (!saveSlot) {
+		const cameraActor = party.find((actor) => actor.getCurrentArea() === map);
+		if (cameraActor) centerOn(cameraActor.Pos);
+	}
 
 	// Interactive area objects project the engine's door and container state.
 	const interactives = [];

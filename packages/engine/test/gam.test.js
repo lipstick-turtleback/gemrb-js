@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { Game } from "../src/core/Game.js";
 import { Cre, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import {
+	importCampaignTemplate,
 	parseGam,
 	parseGamControlStatus,
 	parseGamNpcRoster,
@@ -163,6 +165,32 @@ test("BG2 GAM recognizes the ToB signature and rejects other game families", () 
 	const bytes = serializeGam({ version: "GAMEV2.1" });
 	assert.equal(parseGam({ name, bytes }).version, "GAMEV2.1");
 	assert.throws(() => serializeGam({ version: "GAMEV2.2" }), UnsupportedFormatError);
+});
+
+test("EE GAM header fields round-trip and zero zoom maps to the live default", () => {
+	const enhancedHeader = {
+		zoomLevel: 0,
+		randomEncounterArea: "AR0041",
+		currentWorldMap: "WORLDM25",
+		currentCampaign: "BG2",
+		familiarOwner: 2,
+		randomEncounterEntry: "saved_entrance",
+	};
+	const bytes = serializeGam({ version: "GAMEV2.1", enhancedHeader });
+	const source = { name: "ee.gam", bytes };
+	assert.equal(parseGam(source).enhancedHeader, undefined);
+	const parsed = parseGam(source, { enhancedEdition: true });
+	assert.deepEqual(parsed.enhancedHeader, enhancedHeader);
+	assert.deepEqual(serializeGam(parsed), bytes);
+	assert.equal(new DataView(bytes.buffer).getUint32(0x9c, true), 2);
+	const game = new Game();
+	importCampaignTemplate(game, parsed, []);
+	assert.equal(game.zoomLevel, 100);
+	assert.equal(game.randomEncounterArea, "AR0041");
+	assert.equal(game.currentWorldMap, "WORLDM25");
+	assert.equal(game.currentCampaign, "BG2");
+	assert.equal(game.FamiliarOwner, 2);
+	assert.equal(game.randomEncounterEntry, "saved_entrance");
 });
 
 test("the real BG2 campaign GAM preserves its nonparty roster and flags through export", {

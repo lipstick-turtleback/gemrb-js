@@ -282,7 +282,10 @@ Host mapping (`apps/game/main.js`): the composed floor (core `composeAreaView`) 
 offscreen source canvas; the visible canvas is the viewport sized to the window. Each
 frame blits only the source rect `(view.x, view.y, canvas.w/zoom, canvas.h/zoom)` to the
 canvas, then draws culled actors under the `zoom / -view.origin` transform. Initial
-character location = `startare` START_XPOS/YPOS; camera centered on it; zoom = 1.
+character location for a new campaign comes from `startare` START_XPOS/YPOS.
+On save startup, ChangeMap centers on the first selected party member or
+slot 1 and SetScalePercent applies the saved EE zoom
+(`Interface.cpp:864–876,3573–3594`, `GameControl.cpp:2759–2763,2902–2913`).
 
 ## Global tint application (round 674, Batch 297)
 

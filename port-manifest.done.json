@@ -3519,7 +3519,7 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200). · r971: saved BG2 party and NPCs, PCStats and quick slots, viewed area and selection restored from GAM.",
+			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200). · r971: saved BG2 party and NPCs, PCStats and quick slots, viewed area and selection restored from GAM. · r972: EE feature flag reads and writes the 52-byte header suffix and restores the live game fields.",
 			"tests": [
 				"packages/core/test/gam.test.js",
 				"packages/engine/test/journal.test.js",
@@ -4585,6 +4585,13 @@
 			"status": "verified",
 			"notes": "r971: classic and EE saved campaigns restore party, area state, auxiliary biography and WMP. Browser supports an explicit slot path at startup. Save writing and the in-game menu remain pending.",
 			"tests": ["packages/engine/test/tlk-override.test.js"]
+		},
+		{
+			"source": "plugins/GAMImporter/GAMImporter.cpp:146–155,497,838–846,873 + core/Interface.cpp:864–876,3573–3594 (saved-game viewport and EE GAM header)",
+			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js + packages/engine/src/boot.js + apps/game/main.js",
+			"status": "verified",
+			"notes": "r972: round-trips the EE-specific GAM header, restores the game state and applies saved scale after entering the first selected member’s area. Classic padding remains opaque.",
+			"tests": ["packages/engine/test/gam.test.js", "packages/engine/test/tlk-override.test.js"]
 		}
 	]
 }

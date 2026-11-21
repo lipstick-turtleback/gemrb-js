@@ -3012,6 +3012,7 @@ export async function bootEngine({
 	}
 
 	const worldMapRef = config.worldMap ?? "worldmap";
+	const gamOptions = { encoding: gameEncoding, enhancedEdition: hf(GFFlags.HAS_EE_EFFECTS) };
 	const readCampaignWorldMap = (bytes) =>
 		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
 			getString,
@@ -3025,7 +3026,7 @@ export async function bootEngine({
 			throw new Error("Campaign template requires a fresh game");
 		const bytes = await scheduler.getBytes(ref, extToType("gam"));
 		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
-		const gam = parseGam({ name: `${ref}.gam`, bytes }, { encoding: gameEncoding });
+		const gam = parseGam({ name: `${ref}.gam`, bytes }, gamOptions);
 		if (gam.party.length) throw new Error("A saved party requires save-game loading");
 		const actors = await loadGamActors(gam.npcs, "Campaign");
 		await prepareNpcReplacements(actors);
@@ -3054,12 +3055,16 @@ export async function bootEngine({
 	async function loadSavedGame({ gam: gamBytes, sav: savBytes, wmp: wmpBytes }) {
 		if (game.maps.length || game.pcs.length || game.npcs.length)
 			throw new Error("Save loading requires a fresh game");
-		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, { encoding: gameEncoding });
+		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
 		if (!gam.party.length) throw new Error("Saved game has no party");
+		const slots = new Set(gam.party.map(({ partyOrder }) => partyOrder));
+		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
+		if (slots.size !== gam.party.length || [...slots].some((slot) => slot >= 0xff))
+			throw new Error("Saved party has invalid slot numbers");
 		const archive = parseSav({ name: "saved game.sav", bytes: savBytes });
 		const source = createSavedResourceSource(archive, compression);
 		// Interface.cpp:2547–2564: EE stores the WMP in SAV. Classic uses the loose slot WMP.
-		const mapBytes = hf(GFFlags.HAS_EE_EFFECTS)
+		const mapBytes = gamOptions.enhancedEdition
 			? (archive.getBytesSync(`${worldMapRef}.wmp`, compression) ??
 				scheduler.getBytesSync(worldMapRef, extToType("wmp")))
 			: wmpBytes;

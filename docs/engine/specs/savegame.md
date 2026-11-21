@@ -125,6 +125,14 @@ Classic BG2 header (`GAMImporter.cpp:84–179/765–850`, size `0xb4`):
 0x80 reserved[52]
 ```
 
+The EE feature flag interprets the final 52 bytes as zoom percentage
+(0x80), random encounter area (0x84), current world map (0x8c), current
+campaign (0x94), familiar owner (0x9c), and a 20-byte encounter entrance
+name (0xa0). The classic layout leaves those bytes opaque. Zero zoom is
+preserved in the codec and becomes 100% when applied to the live game
+(`GAMImporter.cpp:146–155,838–846`, NearInfinity:
+`src/org/infinity/resource/gam/GamResource.java:358–365`).
+
 `PutHeader` writes game time in whole seconds by dividing by the default
 engine ticks per second. `LoadGame` multiplies it back into ticks.
 `RealTime` is written directly. `WorldMapArea` identifies the world map
@@ -319,8 +327,13 @@ It inflates the requested entry synchronously on lookup
 `Game::GetMap` places party members and persistent NPCs on their saved
 maps (`Game.cpp:828–844,847–902`). The browser can start a slot with
 `?save=<relative slot directory>` from the chosen game installation.
-Saving a live campaign, the in-game slot menu, saved camera placement and
-EE-specific GAM header fields remain pending.
+On entry, the party is consolidated and GameControl opens the first selected
+PC's area, falling back to slot 1 when nobody is selected. It centers the
+viewport through ChangeMap, then applies the saved zoom
+(`Interface.cpp:853–876,3573–3594`, `GameControl.cpp:2726–2764`).
+The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
+`ignoredFields` (`GAMImporter.cpp:497,873`). Saving a live campaign and the
+in-game slot menu remain pending.
 
 PST `var.var` still needs correction: `Interface.cpp:1855–1884` reads 44-byte
 records and skips the first, whereas the current disconnected parser uses 40.

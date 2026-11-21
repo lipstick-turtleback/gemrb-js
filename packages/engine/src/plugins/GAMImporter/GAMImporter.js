@@ -52,6 +52,16 @@ function importGame(game, gam, party, npcs) {
 	game.controlStatus = gam.controlStatus;
 	game.expansion = gam.expansion;
 	game.realTime = gam.realTime;
+	if (gam.enhancedHeader) {
+		const header = gam.enhancedHeader;
+		// GAMImporter.cpp:146–155. Zero represents the default zoom.
+		game.zoomLevel = header.zoomLevel || 100;
+		game.randomEncounterArea = header.randomEncounterArea;
+		game.currentWorldMap = header.currentWorldMap;
+		game.currentCampaign = header.currentCampaign;
+		game.FamiliarOwner = header.familiarOwner;
+		game.randomEncounterEntry = header.randomEncounterEntry;
+	}
 	for (const [index, ref] of (gam.familiar?.resRefs ?? []).entries()) game.setFamiliar(ref, index);
 	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
 	game.savedpositions = locations(gam.savedLocations);
@@ -298,8 +308,9 @@ export function parseGamNpcRoster(source) {
  * Time in the file is expressed as whole game seconds and raw RealTime.
  * Opaque PCStats blocks and embedded CREs are views over the source bytes.
  * @param {{ name: string, bytes: Uint8Array }} source
+ * @param {{ encoding?: string, enhancedEdition?: boolean }} [options]
  */
-export function parseGam(source, { encoding = "windows-1252" } = {}) {
+export function parseGam(source, { encoding = "windows-1252", enhancedEdition = false } = {}) {
 	const reader = bg2GamReader(source);
 	const gameTimeSeconds = reader.readDword();
 	const whichFormation = reader.readWord();
@@ -329,6 +340,22 @@ export function parseGam(source, { encoding = "windows-1252" } = {}) {
 	const planeOffset = reader.readDword();
 	const planeCount = reader.readDword();
 	const headerPadding = reader.read(52);
+	if (headerPadding === StreamError)
+		throw new BinaryFormatError("GAM header truncated", { file: reader.filename });
+	// Classic and EE saves share the V2.x signature. Only the EE feature
+	// interprets the last 52 bytes (GAMImporter.cpp:146–155).
+	let enhancedHeader;
+	if (enhancedEdition) {
+		const extra = new MemoryStream(reader.filename, headerPadding);
+		enhancedHeader = {
+			zoomLevel: extra.readDword(),
+			randomEncounterArea: extra.readResRef(),
+			currentWorldMap: extra.readResRef(),
+			currentCampaign: extra.readResRef(),
+			familiarOwner: extra.readDword(),
+			randomEncounterEntry: extra.readRTrimString(20),
+		};
+	}
 	const party = readActors(reader, pcOffset, pcCount, encoding);
 	const npcs = readActors(reader, npcOffset, npcCount, encoding);
 	const globals = new Map(
@@ -375,6 +402,7 @@ export function parseGam(source, { encoding = "windows-1252" } = {}) {
 		expansion,
 		realTime,
 		headerPadding,
+		...(enhancedHeader && { enhancedHeader }),
 		party,
 		npcs,
 		globals,
@@ -507,7 +535,18 @@ export function serializeGam(game) {
 	w.u32(game.realTime ?? 0)
 		.u32(planeLocations.length ? planeOffset : 0)
 		.u32(planeLocations.length);
-	writeOpaque(w, game.headerPadding, 52);
+	if (game.enhancedHeader) {
+		// Layout of the EE header suffix in GAMImporter.cpp:838–844.
+		const header = game.enhancedHeader;
+		w.u32(header.zoomLevel ?? 100)
+			.resRef(header.randomEncounterArea ?? "")
+			.resRef(header.currentWorldMap ?? "")
+			.resRef(header.currentCampaign ?? "")
+			.u32(header.familiarOwner ?? 0);
+		writeFixed(w, header.randomEncounterEntry ?? "", 20);
+	} else {
+		writeOpaque(w, game.headerPadding, 52);
+	}
 
 	writeActors(w, party, true);
 	writeActors(w, npcs, false);
