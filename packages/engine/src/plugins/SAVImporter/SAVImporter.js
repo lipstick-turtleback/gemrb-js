@@ -10,9 +10,10 @@
 // Phase 2 (core-mirror-gemrb): SAV decode/encode moved from @grb/core formats/sav.js
 // into the engine SAVImporter plugin (GemRB single-file importer location).
 // parseSav/serializeSav; core primitives (BinaryReader/ByteWriter/errors) imported
-// transitionally. Zero active engine consumers (SaveGame wiring later).
+// transitionally.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { EXT_BY_TYPE } from "../../core/Resources/resource-types.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -75,8 +76,24 @@ export function parseSav({ name, bytes }) {
 		const compressed = reader.read(compressedSize);
 		entries.set(key, { size, compressed });
 	}
+	const checkedBytes = (filename, entry, data) => {
+		if (data.length !== entry.size) {
+			throw new BinaryFormatError(
+				`SAV entry ${filename} inflated to ${data.length} bytes, expected ${entry.size}`,
+				{ file: name },
+			);
+		}
+		return data;
+	};
 	return {
 		names: [...entries.keys()],
+		has: (filename) => entries.has(filename.toLowerCase()),
+		getBytesSync(filename, compression) {
+			const entry = entries.get(filename.toLowerCase());
+			return entry
+				? checkedBytes(filename, entry, compression.inflateSync(entry.compressed))
+				: null;
+		},
 		/**
 		 * @param {string} filename
 		 * @param {import("../resources/contracts.js").CompressionService} compression
@@ -85,14 +102,30 @@ export function parseSav({ name, bytes }) {
 		async getBytes(filename, compression) {
 			const entry = entries.get(filename.toLowerCase());
 			if (!entry) return null;
-			const data = await compression.inflate(entry.compressed);
-			if (data.length !== entry.size) {
-				throw new BinaryFormatError(
-					`SAV entry ${filename} inflated to ${data.length} bytes, expected ${entry.size}`,
-					{ file: name },
-				);
-			}
-			return data;
+			return checkedBytes(filename, entry, await compression.inflate(entry.compressed));
+		},
+	};
+}
+
+/** SAVImporter.cpp:44–55 and SaveGameAREExtractor.cpp:98–127. The live
+ * resource search reads save entries on demand from a memory-backed cache
+ * instead of extracting to a writable platform directory.
+ */
+export function createSavedResourceSource(archive, compression) {
+	const filename = (ref, type) => {
+		const ext = EXT_BY_TYPE[type];
+		return ext === "are" || ext === "sto" || ext === "wmp" ? `${ref}.${ext}` : null;
+	};
+	return {
+		getDescription: () => "Saved resources",
+		hasResource(ref, type) {
+			const name = filename(ref, type);
+			return name !== null && archive.has(name);
+		},
+		getResource(ref, type) {
+			const name = filename(ref, type);
+			const bytes = name && archive.getBytesSync(name, compression);
+			return bytes ? new MemoryStream(name, bytes) : null;
 		},
 	};
 }

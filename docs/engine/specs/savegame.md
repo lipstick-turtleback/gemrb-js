@@ -80,7 +80,7 @@ auxiliary strings after extracting the save and switching the game
 through the SAV index and installs the table in the live `TLKImporter`.
 Opening an archive without auxiliary strings or starting a new campaign
 clears the previous table. Malformed replacements leave the current table
-available. Saved party and area loading still need to call this stage.
+available. Saved-world loading stages the table alongside the GAM and WMP.
 
 Classic TOH starts with `TLK `, stores the entry count at byte 12,
 and has a 20-byte header followed by 28-byte entries. The first and last
@@ -287,19 +287,40 @@ Parameter6. Original actor effect caster IDs, active movement and
 action queues, projectiles, explored fog and store changes remain
 outside the saved model. GAM clock precision is whole seconds.
 
-### Active engine: fresh campaign template
+### Active engine: campaign load
 
 `GAMImporter.cpp:76–225` loads the header, NPC roster, globals and journal;
 `GetActor` (`:459–503`) resolves an embedded CRE or external CRE, restores
-position, area, facing and talk count, and marks the actor persistent. The
-active engine's `loadCampaignTemplate` performs this slice before an area is
-loaded. `Game::GetMap` then places persistent actors on their authored map
-(`Game.cpp:828–844`). A headless demo-disc test checks the three AR0602 NPCs
-and repeat placement. The fresh-template loader rejects a GAM containing a
-party: saved-party PCStats, quick slots, initial `var.var` defaults, item
-expiry and full save restoration were outside its initial slice. Item expiry
-is now resolved after clock and roster restoration (`GAMImporter.cpp:198–200`).
-The loader also validates required CREs and the world map before applying GAM
-state; a missing resource leaves the fresh world available for retry.
+position, area, facing, modal spell and talk count, and marks the actor
+persistent. It decodes signed happiness, interaction counters, four quick
+weapon and three quick item pairs, three quick spells, kill statistics,
+favorite resources and the sound set. A missing slot forces its header to
+`0xffff`, and a present slot with header `0xffff` enables header zero
+(`GAMImporter.cpp:309–318,352–356,423–452,489–532`). Embedded actor names
+use the game's TLK encoding. The BG2 and ToB saved and planar locations
+and familiar references are installed from the GAM table
+(`GAMImporter.cpp:259–301`).
+
+`loadCampaignTemplate` expects an empty party. `loadSavedGame` takes the
+slot's GAM and SAV bytes and its loose WMP for classic BG2. BG2:EE reads
+the WMP from the archive and falls back to the installation lookup
+(`Interface.cpp:2547–2564`). Both entry points prepare resources before
+applying the GAM to a fresh engine. The saved loader validates the active
+ARE and the auxiliary talk table before publication. The saved party
+uses `JoinParty(actor, JP_SELECT)` for selected actors and the matching
+`NPCAreaViewed` party order for its starting area
+(`GAMImporter.cpp:158–182`). Item expiry runs after clock and roster
+restoration (`GAMImporter.cpp:198–200`).
+
+The SAV resource source implements the cache-directory read path in memory.
+Its saved ARE, STO and WMP entries take precedence over installation data.
+It inflates the requested entry synchronously on lookup
+(`SAVImporter.cpp:44–55`, `SaveGameAREExtractor.cpp:98–127`).
+`Game::GetMap` places party members and persistent NPCs on their saved
+maps (`Game.cpp:828–844,847–902`). The browser can start a slot with
+`?save=<relative slot directory>` from the chosen game installation.
+Saving a live campaign, the in-game slot menu, saved camera placement and
+EE-specific GAM header fields remain pending.
+
 PST `var.var` still needs correction: `Interface.cpp:1855–1884` reads 44-byte
 records and skips the first, whereas the current disconnected parser uses 40.

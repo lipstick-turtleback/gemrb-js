@@ -183,7 +183,14 @@ const server = http.createServer((req, res) => {
 				res.end(body);
 				return;
 			}
-			const abs = await resolveCase(GAME, url.pathname.slice("/game/".length));
+			let rel;
+			try {
+				rel = decodeURIComponent(url.pathname.slice("/game/".length));
+			} catch {
+				res.writeHead(400).end();
+				return;
+			}
+			const abs = rel.includes("\\") || rel.includes("\0") ? null : await resolveCase(GAME, rel);
 			if (!abs) {
 				res.writeHead(404).end();
 				return;

@@ -3519,11 +3519,12 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
-			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200).",
+			"notes": "Phase 2 (core-mirror-gemrb): GAM byte decode folded INTO the engine plugin (from @grb/core formats/gam.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. 2026-11-17: fresh campaign application rejects an incomplete resolved NPC roster before changing GAM state. Boot stages CREs and required WMP before applying GAM state (Interface.cpp:2507–2511,2573–2589,2607–2609); failure/retry tested. ResolveItemExpiry runs after clock and roster restoration (GAMImporter.cpp:198–200). · r971: saved BG2 party and NPCs, PCStats and quick slots, viewed area and selection restored from GAM.",
 			"tests": [
 				"packages/core/test/gam.test.js",
 				"packages/engine/test/journal.test.js",
-				"packages/engine/test/boot.test.js"
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/tlk-override.test.js"
 			],
 			"portPercent": 100
 		},
@@ -3859,8 +3860,8 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
-			"tests": ["packages/core/test/sav.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from @grb/core formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally.",
+			"tests": ["packages/core/test/sav.test.js", "packages/engine/test/tlk-override.test.js"],
+			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from @grb/core formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files.",
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
@@ -4576,6 +4577,13 @@
 			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
 			"status": "verified",
 			"notes": "r970: original classic and EE auxiliary talk tables, with save-local mount/replacement and the CHU Biography consumer verified headlessly. Saved-world entry point and writing remain pending.",
+			"tests": ["packages/engine/test/tlk-override.test.js"]
+		},
+		{
+			"source": "plugins/GAMImporter/GAMImporter.cpp:158–200,309–318,336–532 + core/Interface.cpp:2507–2611 + plugins/SAVImporter/SAVImporter.cpp:44–55 (BG2 saved campaign load)",
+			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/GAMImporter/GAMImporter.js + packages/engine/src/plugins/SAVImporter/SAVImporter.js + apps/game/main.js",
+			"status": "verified",
+			"notes": "r971: classic and EE saved campaigns restore party, area state, auxiliary biography and WMP. Browser supports an explicit slot path at startup. Save writing and the in-game menu remain pending.",
 			"tests": ["packages/engine/test/tlk-override.test.js"]
 		}
 	]

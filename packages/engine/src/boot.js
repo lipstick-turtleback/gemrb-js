@@ -135,7 +135,11 @@ import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
-import { importCampaignTemplate, parseGam } from "./plugins/GAMImporter/GAMImporter.js";
+import {
+	importCampaignTemplate,
+	importSavedGame,
+	parseGam,
+} from "./plugins/GAMImporter/GAMImporter.js";
 import {
 	getQuickWeapon,
 	spellCast as guiSpellCast,
@@ -149,11 +153,13 @@ import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
+import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseSto } from "./plugins/STOImporter/STOImporter.js";
 import { parseTis } from "./plugins/TISImporter/TISImporter.js";
 import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
+import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
 import { getTileMap, parseWed, readDoor } from "./plugins/WEDImporter/WEDImporter.js";
 import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
 
@@ -726,6 +732,11 @@ export function createResourceCache(
 		peekAvatarRows: loadAvatarRows,
 		prefetchArea: async (ref) => loadArea(ref),
 		peekArea: loadArea,
+		clearSavedResourceLookups() {
+			areas.clear();
+			searchmaps.clear();
+			for (const key of parsed.keys()) if (key.startsWith("sto:")) parsed.delete(key);
+		},
 		setSearchmap: (ref, sm) => searchmaps.set(upper(ref), sm ?? null),
 		// The host may install the searchmap it composed with the floor (night variant);
 		// otherwise it is read on first use like AREImporter::GetMap does (day map).
@@ -966,6 +977,7 @@ export async function bootEngine({
 		compression,
 		logger,
 	});
+	const gameEncoding = gameType === "bg2ee" ? "utf-8" : "windows-1252";
 	logger.message(
 		"Boot",
 		"game sources opened: {} resources keyed (chitin.key)",
@@ -2518,26 +2530,26 @@ export async function bootEngine({
 	tlkImporter.probeEndingNewline();
 
 	let auxLoad = 0;
-	/**
-	 * Interface::LoadGame (Interface.cpp:2595–2611) opens the auxiliary
-	 * talk table from the current SAV. The JS host keeps the entries in
-	 * memory, using the compressed archive index instead of a cache path.
-	 * @param {ReturnType<typeof import("./plugins/SAVImporter/SAVImporter.js").parseSav> | null} archive
-	 */
-	async function openSaveAux(archive = null) {
-		const request = ++auxLoad;
-		if (!archive) {
-			tlkImporter.closeAux();
-			return false;
-		}
+	async function readSaveAux(archive) {
 		const [toh, tot] = await Promise.all([
 			archive.getBytes("default.toh", compression),
 			archive.getBytes("default.tot", compression),
 		]);
+		return toh ? new TlkOverride(toh, tot, { encoding: gameEncoding }) : null;
+	}
+
+	/**
+	 * Interface::LoadGame (Interface.cpp:2595–2611) opens the auxiliary
+	 * talk table from the current SAV. The JS host keeps the entries in
+	 * memory, using the compressed archive index instead of a cache path.
+	 * @param {ReturnType<typeof parseSav> | null} archive
+	 */
+	async function openSaveAux(archive = null) {
+		const request = ++auxLoad;
+		const table = archive ? await readSaveAux(archive) : null;
 		if (request !== auxLoad) return false;
-		return tlkImporter.openAux(toh, tot, {
-			encoding: gameType === "bg2ee" ? "utf-8" : "windows-1252",
-		});
+		tlkImporter.overrideTlk = table;
+		return table !== null;
 	}
 
 	// --- inventory moves (the GUIScript DropDraggedItem role, GUIScript.cpp) ---
@@ -2964,16 +2976,9 @@ export async function bootEngine({
 		return true;
 	}
 
-	/** Load the unmodified campaign template before entering its first area. */
-	async function loadCampaignTemplate(ref = "BALDUR") {
-		if (game.maps.length || game.pcs.length || game.npcs.length)
-			throw new Error("Campaign template requires a fresh game");
-		const bytes = await scheduler.getBytes(ref, extToType("gam"));
-		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
-		const gam = parseGam({ name: `${ref}.gam`, bytes });
-		if (gam.party.length) throw new Error("A saved party requires save-game loading");
-		const actors = await Promise.all(
-			gam.npcs.map(async (record) => {
+	function loadGamActors(records, label) {
+		return Promise.all(
+			records.map(async (record) => {
 				try {
 					const parsed = record.embeddedCre
 						? await cache.prefetchCreatureDependencies(
@@ -2985,12 +2990,15 @@ export async function bootEngine({
 					return actor;
 				} catch (err) {
 					throw new Error(
-						`Campaign creature ${record.creResRef} could not be loaded: ${err?.message ?? err}`,
+						`${label} creature ${record.creResRef} could not be loaded: ${err?.message ?? err}`,
 						{ cause: err },
 					);
 				}
 			}),
 		);
+	}
+
+	async function prepareNpcReplacements(actors) {
 		// CheckForReplacementActor (Game.cpp:906–951) swaps a low-level NPC for the
 		// npclevel.2da row entry when its area is first loaded. Creature reads are
 		// synchronous there, so prefetch each matching NPC's candidate resources.
@@ -3001,24 +3009,35 @@ export async function bootEngine({
 			for (const ref of row?.slice(1) ?? []) if (ref && ref !== "****") replacements.add(ref);
 		}
 		await Promise.allSettled([...replacements].map((ref) => cache.prefetchCreature(ref)));
+	}
+
+	const worldMapRef = config.worldMap ?? "worldmap";
+	const readCampaignWorldMap = (bytes) =>
+		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
+			getString,
+			hasFeature: hf,
+			loadTable: (ref) => gameData.loadTable(ref, true),
+		});
+
+	/** Load the unmodified campaign template before entering its first area. */
+	async function loadCampaignTemplate(ref = "BALDUR") {
+		if (game.maps.length || game.pcs.length || game.npcs.length)
+			throw new Error("Campaign template requires a fresh game");
+		const bytes = await scheduler.getBytes(ref, extToType("gam"));
+		if (!bytes) throw new Error(`Campaign template ${ref}.gam not found`);
+		const gam = parseGam({ name: `${ref}.gam`, bytes }, { encoding: gameEncoding });
+		if (gam.party.length) throw new Error("A saved party requires save-game loading");
+		const actors = await loadGamActors(gam.npcs, "Campaign");
+		await prepareNpcReplacements(actors);
 		// Interface.cpp:2507–2511,2573–2589,2607–2609 stages GAM and WMP
 		// before publishing the replacement world. The fresh-game bridge already
 		// owns its empty Game, so defer applying GAM state until both are ready.
-		const worldMapRef = config.worldMap ?? "worldmap";
 		const wmpBytes = await scheduler.getBytes(worldMapRef, extToType("wmp"));
 		if (!wmpBytes) throw new Error(`Campaign world map ${worldMapRef}.wmp not found`);
-		const newWorldMap = buildWorldMapArray(
-			parseWmp({ name: `${worldMapRef}.wmp`, bytes: wmpBytes }),
-			{
-				getString,
-				hasFeature: hf,
-				loadTable: (ref) => gameData.loadTable(ref, true),
-			},
-		);
+		const newWorldMap = readCampaignWorldMap(wmpBytes);
 		importCampaignTemplate(game, gam, actors);
 		++auxLoad;
 		tlkImporter.closeAux();
-		worldMapArray = newWorldMap;
 		logger.message(
 			"Boot",
 			"campaign {}.gam loaded: {} NPCs imported, {} party slots, {} globals",
@@ -3027,6 +3046,53 @@ export async function bootEngine({
 			gam.party?.length ?? 0,
 			gam.globals?.length ?? 0,
 		);
+		publishWorldMap(newWorldMap);
+		return gam;
+	}
+
+	/** Interface::LoadGame (Interface.cpp:2507–2611), with the host supplying the slot bytes. */
+	async function loadSavedGame({ gam: gamBytes, sav: savBytes, wmp: wmpBytes }) {
+		if (game.maps.length || game.pcs.length || game.npcs.length)
+			throw new Error("Save loading requires a fresh game");
+		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, { encoding: gameEncoding });
+		if (!gam.party.length) throw new Error("Saved game has no party");
+		const archive = parseSav({ name: "saved game.sav", bytes: savBytes });
+		const source = createSavedResourceSource(archive, compression);
+		// Interface.cpp:2547–2564: EE stores the WMP in SAV. Classic uses the loose slot WMP.
+		const mapBytes = hf(GFFlags.HAS_EE_EFFECTS)
+			? (archive.getBytesSync(`${worldMapRef}.wmp`, compression) ??
+				scheduler.getBytesSync(worldMapRef, extToType("wmp")))
+			: wmpBytes;
+		if (!mapBytes) throw new Error(`Saved world map ${worldMapRef}.wmp not found`);
+		const newWorldMap = readCampaignWorldMap(mapBytes);
+		const currentArea =
+			gam.party.find((record) => record.partyOrder === gam.npcAreaViewed)?.area ||
+			upper(gameData.loadTable("STARTARE", true)?.queryField(0, 0));
+		const areaType = extToType("are");
+		const areaBytes =
+			source.getResource(currentArea, areaType)?.data ??
+			scheduler.getBytesSync(currentArea, areaType);
+		if (!areaBytes) throw new Error(`Saved area ${currentArea}.are not found`);
+		parseAreEntities(areaBytes, parseAre({ name: currentArea, bytes: areaBytes }));
+		const [party, actors, auxiliary] = await Promise.all([
+			loadGamActors(gam.party, "Party"),
+			loadGamActors(gam.npcs, "Campaign"),
+			readSaveAux(archive),
+		]);
+
+		importSavedGame(game, gam, party, actors, currentArea);
+		// In-memory replacement for the CachePath directory from Interface::LoadGame.
+		scheduler.rm.searchPath.unshift(source);
+		cache.clearSavedResourceLookups();
+		gameData.stores.clear();
+		++auxLoad;
+		tlkImporter.overrideTlk = auxiliary;
+		publishWorldMap(newWorldMap);
+		return gam;
+	}
+
+	function publishWorldMap(newWorldMap) {
+		worldMapArray = newWorldMap;
 		const wm0 = worldMapArray.getWorldMap(0);
 		logger.message(
 			"Boot",
@@ -3044,7 +3110,6 @@ export async function bootEngine({
 				if (name === "Difficulty Level") game.difficulty = val;
 			},
 		});
-		return gam;
 	}
 
 	return {
@@ -3055,6 +3120,7 @@ export async function bootEngine({
 		game,
 		createPartyMember,
 		loadCampaignTemplate,
+		loadSavedGame,
 		openSaveAux,
 		prefetchClassAbilities,
 		moveInventoryItem,

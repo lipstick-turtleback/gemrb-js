@@ -107,6 +107,12 @@ File System Access API. Open it in Chrome/Edge, click **Open game folder…**, a
 an extracted game root (e.g. `_blobs_/bg2-demo/game`). To point it at a real
 (purchased) BG2 installation, pass its directory — never commit game data.
 
+To start an existing BG2 save, append `?save=save/<slot-directory>` to the
+browser URL before opening the game folder. With the dev server's game
+mount, use `?game=/game&save=save/<slot-directory>`. The slot path is
+relative to the mounted root and contains `baldur.gam` and `baldur.sav`,
+plus `baldur.wmp` for classic BG2.
+
 ## Test data locations
 
 - `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures are

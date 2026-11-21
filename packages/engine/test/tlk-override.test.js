@@ -13,7 +13,11 @@ import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { ByteWriter, writeFixed } from "../src/core/Streams/ByteWriter.js";
 import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { openBiographyWindow } from "../src/GUIScripts/GUIRECCommon.js";
+import { IE } from "../src/includes/ie_stats.js";
+import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
+import { serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
+import { serializeGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 import { parseSav, serializeSav } from "../src/plugins/SAVImporter/SAVImporter.js";
 import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
 import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
@@ -224,3 +228,138 @@ test("Boot mounts save strings through the live TLK and replaces them when loadi
 	assert.equal(engine.getString(ref), "");
 	assert.equal(engine.getString(33347), original);
 });
+
+for (const [edition, data, optIn] of [
+	["classic BG2", "bg2-demo/game", "GRB_TEST_DATA"],
+	["BG2:EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`Loads party, saved map, and custom biography together on ${edition}`, {
+		skip: process.env[optIn] !== "1",
+	}, async () => {
+		const root = decodeURIComponent(new URL(`../../../_blobs_/${data}/`, import.meta.url).pathname);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(root),
+			compression: nodeCompression,
+			config: { gamePath: root },
+			logger: { debug() {}, message() {}, warning() {}, error() {}, getLevel: () => 0 },
+		});
+		const ee = optIn === "GRB_TEST_EE";
+		const areaName = "AR0602";
+		const area = eng.cache.peekArea(areaName);
+		assert.ok(area);
+		assert.equal(
+			area.entities.variables.some((v) => v.name === "SaveMarker"),
+			false,
+		);
+		const originalArea = eng.scheduler.getBytesSync(areaName, extToType("are"));
+		const header = parseAre({ name: areaName, bytes: originalArea });
+		const sections = parseAreEntities(originalArea, header);
+		sections.variables.push({ name: "SaveMarker", value: 54 });
+		// Leave the authored terrain intact and write saved area-local state.
+		const savedArea = serializeAre({ ...header, entities: sections });
+		const wmp = eng.scheduler.getBytesSync("WORLDMAP", extToType("wmp"));
+		assert.ok(wmp);
+		const ref = ieStrRef.BIO_START;
+		const bio = "A biography from the active save.";
+		const creature = eng.cache.peekCreature("IMOEN10");
+		const embedded = serializeCre({ ...creature, ea: IE.EA_PC, strrefs: creature.strrefs.slice() });
+		new DataView(embedded.buffer, embedded.byteOffset, embedded.byteLength).setUint32(
+			0xa4 + Verbal.Bio * 4,
+			ref,
+			true,
+		);
+		const quickData = new ByteWriter()
+			.i16(-7)
+			.u32(19)
+			.pad(23 * 4);
+		for (const slot of [10, 11, 0xffff, 0xffff, 0xffff, 2, 3, 4]) quickData.u16(slot);
+		quickData.resRef("SPWI112").pad(16);
+		for (const slot of [21, 0xffff, 0xffff, 1, 2, 3]) quickData.u16(slot);
+		const stats = new ByteWriter();
+		for (const value of [101, 1010, 15, 30, 0, 13, 2, 45, 8]) stats.u32(value);
+		stats.resRef("SPWI112").pad(24).u16(4).pad(6);
+		stats.resRef("SW1H01").pad(24).u16(5).pad(6).resRef("VOICE");
+		const gam = serializeGam({
+			gameTimeSeconds: 80,
+			npcAreaViewed: 1,
+			partyGold: 27,
+			party: [
+				{ embeddedCre: embedded, area: "AR0603", name: "Saved Fighter", pos: { x: 80, y: 90 } },
+				{
+					embeddedCre: embedded,
+					partyOrder: 1,
+					selected: 1,
+					area: areaName,
+					name: "Saved Mage",
+					pos: { x: 3320, y: 2680 },
+					orientation: 7,
+					talkCount: 9,
+					quickData: quickData.build(),
+					statistics: stats.build(),
+				},
+			],
+			globals: new Map([["SavedGlobal", 42]]),
+			savedLocations: [{ area: areaName, pos: { x: 20, y: 30 } }],
+			planeLocations: [{ area: areaName, pos: { x: 40, y: 50 } }],
+		});
+		const savedName = ee ? "Éowyn 日本" : "Saved Mage";
+		if (ee) {
+			const partyOffset = new DataView(gam.buffer, gam.byteOffset, gam.byteLength).getUint32(
+				0x20,
+				true,
+			);
+			const nameOffset = partyOffset + 0x160 + 0xc0;
+			gam.fill(0, nameOffset, nameOffset + 32);
+			gam.set(encoder.encode(savedName), nameOffset);
+		}
+		const base = [{ name: `${areaName}.are`, bytes: savedArea }];
+		if (ee) base.push({ name: "WorldMap.wmp", bytes: wmp });
+		const [toh, tot] = ee
+			? [combinedTable([[ref, bio]]), null]
+			: classicTable([[ref, 0]], [{ text: encoder.encode(bio) }]);
+		const bad = await serializeSav(
+			[...base, { name: "default.toh", bytes: Uint8Array.of(0) }],
+			nodeCompression,
+		);
+		const wmpInput = ee ? undefined : wmp;
+		await assert.rejects(eng.loadSavedGame({ gam, sav: bad, wmp: wmpInput }), BinaryFormatError);
+		assert.equal(eng.game.pcs.length, 0);
+		assert.equal(eng.game.locals.get("SavedGlobal"), 0);
+		assert.equal(eng.cache.peekArea(areaName), area);
+		assert.equal(eng.getString(ref), "");
+
+		const files = [...base, { name: "DEFAULT.TOH", bytes: toh }];
+		if (tot) files.push({ name: "default.tot", bytes: tot });
+		const sav = await serializeSav(files, nodeCompression);
+		await eng.loadSavedGame({ gam, sav, wmp: wmpInput });
+		const pc = eng.game.getPC(1);
+		assert.equal(eng.game.currentArea, areaName);
+		assert.equal(eng.game.npcAreaViewed, 1);
+		assert.deepEqual(eng.game.selected, [pc]);
+		assert.equal(eng.game.partyGold, 27);
+		assert.equal(eng.game.gameTime, 80 * eng.time.defaultTicksPerSec);
+		assert.equal(eng.game.locals.get("SavedGlobal"), 42);
+		assert.deepEqual(eng.game.getSavedLocationEntry(0), { area: areaName, x: 20, y: 30 });
+		assert.deepEqual(eng.game.getPlaneLocationEntry(0), { area: areaName, x: 40, y: 50 });
+		assert.equal(pc.getLongName(), savedName);
+		assert.equal(pc.TalkCount, 9);
+		assert.equal(pc.Orientation, 7);
+		assert.equal(pc.PCStats.Happiness, -7);
+		assert.equal(pc.PCStats.Interact[0], 19);
+		assert.equal(pc.PCStats.QuickWeaponSlots[0], 10);
+		assert.deepEqual(pc.PCStats.QuickWeaponHeaders.slice(0, 4), [0, 2, 0xffff, 0xffff]);
+		assert.equal(pc.PCStats.QuickSpells[0], "SPWI112");
+		assert.deepEqual(pc.PCStats.QuickItemHeaders.slice(0, 3), [1, 0xffff, 0xffff]);
+		assert.equal(pc.PCStats.KillsTotalXP, 45);
+		assert.equal(pc.PCStats.KillsTotalCount, 8);
+		assert.deepEqual(pc.PCStats.FavouriteWeapons[0], { first: "SW1H01", second: 5 });
+		assert.equal(pc.PCStats.SoundSet, "VOICE");
+		assert.equal(eng.getString(pc.getVerbalConstant(Verbal.Bio)), bio);
+		assert.ok(eng.game.services.getWorldMap(areaName));
+		const map = eng.game.getMap(areaName, true);
+		assert.equal(map.locals.get("SaveMarker"), 54);
+		assert.deepEqual({ x: pc.Pos.x, y: pc.Pos.y }, { x: 3320, y: 2680 });
+		assert.ok(map.actors.includes(pc));
+		assert.deepEqual(eng.game.selected, [pc]);
+	});
+}

@@ -8,7 +8,9 @@
 // End GemRB port metadata
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { JP_SELECT } from "../../core/Game.js";
 import { clampToOrientation } from "../../core/Orientation.js";
+import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -26,21 +28,15 @@ const __readText = (ms, n) => {
 	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
 };
 
-/**
- * Apply a new-game GAM template to a fresh Game. GAMImporter.cpp:76–225,
- * 459–503. The caller resolves each CRE before calling: loading a saved party
- * needs the separate PCStats/embedded-CRE restore path and is deliberately
- * rejected here, not mistaken for a new game.
- */
-export function importCampaignTemplate(game, gam, actors) {
+/** Apply the header, rosters, globals and journal (GAMImporter.cpp:76–225,242–301). */
+function importGame(game, gam, party, npcs) {
 	if (game.maps.length || game.pcs.length || game.npcs.length)
 		throw new Error("Campaign template requires a fresh game");
-	if (gam.party.length) throw new Error("Campaign template contains a saved party");
-	// GAMImporter.cpp:191–195 passes every GetActor result to AddNPC, which
-	// requires an actor (Game.cpp:955–970). Reject an incomplete roster before
-	// applying header/global state instead of silently omitting campaign NPCs.
 	for (const [index, record] of gam.npcs.entries()) {
-		if (!actors[index]) throw new Error(`Campaign creature ${record.creResRef} is missing`);
+		if (!npcs[index]) throw new Error(`Campaign creature ${record.creResRef} is missing`);
+	}
+	for (const [index, record] of gam.party.entries()) {
+		if (!party[index]) throw new Error(`Party creature ${record.creResRef} is missing`);
 	}
 	game.gameTime = (gam.gameTimeSeconds * game.time.defaultTicksPerSec) >>> 0;
 	game.whichFormation = gam.whichFormation;
@@ -56,24 +52,99 @@ export function importCampaignTemplate(game, gam, actors) {
 	game.controlStatus = gam.controlStatus;
 	game.expansion = gam.expansion;
 	game.realTime = gam.realTime;
+	for (const [index, ref] of (gam.familiar?.resRefs ?? []).entries()) game.setFamiliar(ref, index);
+	const locations = (entries = []) => entries.map(({ area, pos }) => ({ area, ...pos }));
+	game.savedpositions = locations(gam.savedLocations);
+	game.planepositions = locations(gam.planeLocations);
 	for (const [name, value] of gam.globals) game.locals.set(name, value);
 	for (const entry of gam.journal) game.journal.appendLoadedEntry(entry);
+	for (const [index, record] of gam.party.entries()) {
+		const actor = party[index];
+		restoreGamActor(actor, record);
+		actor.setPersistent(record.partyOrder + 1);
+		game.joinParty(actor, record.selected ? JP_SELECT : 0);
+	}
 	for (const [index, record] of gam.npcs.entries()) {
-		const actor = actors[index];
-		actor.creResRef = record.creResRef;
-		actor.setPos(record.pos, true);
-		actor.Destination.x = record.pos.x;
-		actor.Destination.y = record.pos.y;
-		actor.AreaName = record.area;
-		actor.setOrientation(clampToOrientation(record.orientation), false);
-		actor.TalkCount = record.talkCount;
-		actor.Modal.State = record.modalState;
-		actor.createStats(); // GAMImporter.cpp:500 PCStats; quick-slot restore remains pending.
+		const actor = npcs[index];
+		restoreGamActor(actor, record);
+		actor.Selected = record.selected ?? 0;
 		game.addNPC(actor);
 	}
 	// GAMImporter.cpp:198–200: convert relative inventory expiry only after
 	// the new game's clock and persistent actor roster have been restored.
 	game.resolveItemExpiry();
+}
+
+/** The fresh-template entry point expects no saved party. */
+export function importCampaignTemplate(game, gam, actors) {
+	if (gam.party.length) throw new Error("Campaign template contains a saved party");
+	importGame(game, gam, [], actors);
+}
+
+export function importSavedGame(game, gam, party, npcs, currentArea) {
+	importGame(game, gam, party, npcs);
+	// GAMImporter.cpp:158–182: the saved area's party member overrides STARTARE.
+	game.currentArea = currentArea;
+	game.anotherArea = currentArea;
+	game.npcAreaViewed = gam.npcAreaViewed;
+}
+
+/** GetActor (GAMImporter.cpp:459–504). The caller resolves the CRE first. */
+function restoreGamActor(actor, record) {
+	actor.creResRef = record.creResRef;
+	if (record.embeddedCre && record.name) actor.setName(record.name, 0);
+	actor.setPos(record.pos, true);
+	actor.Destination.x = record.pos.x;
+	actor.Destination.y = record.pos.y;
+	actor.AreaName = record.area;
+	actor.setOrientation(clampToOrientation(record.orientation), false);
+	actor.TalkCount = record.talkCount;
+	actor.Modal.State = record.modalState;
+	actor.setModalSpell(record.modalState, "");
+	actor.reinitQuickSlots(); // GetActor reinitializes CRE quick slots before installing GAM PCStats.
+	actor.PCStats = readPCStats(record);
+}
+
+/** GetActor and GetPCStats (GAMImporter.cpp:352–356,423–452,509–532). */
+function readPCStats(record) {
+	const stats = new PCStatsStruct();
+	if (record.quickData) {
+		const quick = new MemoryStream("GAM quick slots", record.quickData);
+		stats.Happiness = quick.readWordSigned();
+		for (let i = 0; i < stats.Interact.length; i++) stats.Interact[i] = quick.readDword();
+		const readSlots = (slots, headers, count) => {
+			for (let i = 0; i < count; i++) slots[i] = quick.readWord();
+			for (let i = 0; i < count; i++) {
+				const header = quick.readWord();
+				// SanityCheck (:309–318) clears an absent slot and enables a present one.
+				headers[i] = slots[i] === 0xffff ? 0xffff : header === 0xffff ? 0 : header;
+			}
+		};
+		readSlots(stats.QuickWeaponSlots, stats.QuickWeaponHeaders, 4);
+		for (let i = 0; i < 3; i++) stats.QuickSpells[i] = quick.readResRef();
+		readSlots(stats.QuickItemSlots, stats.QuickItemHeaders, 3);
+	}
+	if (record.statistics) {
+		const data = new MemoryStream("GAM actor statistics", record.statistics);
+		stats.BestKilledName = data.readStrRef();
+		for (const key of [
+			"BestKilledXP",
+			"AwayTime",
+			"JoinDate",
+			"unknown10",
+			"KillsChapterXP",
+			"KillsChapterCount",
+			"KillsTotalXP",
+			"KillsTotalCount",
+		])
+			stats[key] = data.readDword();
+		for (const entries of [stats.FavouriteSpells, stats.FavouriteWeapons]) {
+			for (const entry of entries) entry.first = data.readResRef();
+			for (const entry of entries) entry.second = data.readWord();
+		}
+		stats.SoundSet = data.readResRef();
+	}
+	return stats;
 }
 
 // --- Phase 2 (core-mirror-gemrb): GAM byte decode folded into this engine plugin ---
@@ -141,7 +212,8 @@ function readTable(reader, offset, count, stride, label, decode) {
 	return records;
 }
 
-function readActors(reader, offset, count) {
+function readActors(reader, offset, count, encoding = "windows-1252") {
+	const nameDecoder = new TextDecoder(encoding);
 	return readTable(reader, offset, count, ACTOR_SIZE, "actor table", (table) => {
 		// GAMImporter.cpp:336–348/454–496. ReadPoint uses signed words
 		// (DataStream.cpp:76–82). Modal has a word-sized underlying type
@@ -157,7 +229,10 @@ function readActors(reader, offset, count) {
 		const viewPos = point(table);
 		const modalState = table.readWord();
 		const quickData = table.read(ACTOR_NAME_OFFSET - 0x2a);
-		const name = table.readRTrimString(32);
+		// GetActor uses StringFromTLK for the saved display name (:470–472).
+		const nameBytes = table.read(32);
+		const nul = nameBytes.indexOf(0);
+		const name = nameDecoder.decode(nul < 0 ? nameBytes : nameBytes.subarray(0, nul)).trimEnd();
 		const talkCount = table.readDword();
 		const statistics = table.read(ACTOR_SIZE - ACTOR_STATS_OFFSET);
 		if (creOffset && (creOffset < HEADER_SIZE || !creSize)) {
@@ -224,7 +299,7 @@ export function parseGamNpcRoster(source) {
  * Opaque PCStats blocks and embedded CREs are views over the source bytes.
  * @param {{ name: string, bytes: Uint8Array }} source
  */
-export function parseGam(source) {
+export function parseGam(source, { encoding = "windows-1252" } = {}) {
 	const reader = bg2GamReader(source);
 	const gameTimeSeconds = reader.readDword();
 	const whichFormation = reader.readWord();
@@ -254,8 +329,8 @@ export function parseGam(source) {
 	const planeOffset = reader.readDword();
 	const planeCount = reader.readDword();
 	const headerPadding = reader.read(52);
-	const party = readActors(reader, pcOffset, pcCount);
-	const npcs = readActors(reader, npcOffset, npcCount);
+	const party = readActors(reader, pcOffset, pcCount, encoding);
+	const npcs = readActors(reader, npcOffset, npcCount, encoding);
 	const globals = new Map(
 		readTable(reader, globalOffset, globalCount, GLOBAL_SIZE, "global table", (r) => {
 			const name = r.readRTrimString(32);

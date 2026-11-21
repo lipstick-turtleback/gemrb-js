@@ -1235,7 +1235,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-21",
-		"round": 970,
+		"round": 971,
 		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1261,7 +1261,7 @@
 			"id": "authored-bg2-gui",
 			"priority": "P1",
 			"title": "Wire authored BG2 windows and GUI scripts",
-			"detail": "Records Information and Biography are usable in the CHU preview. Continue porting the Records actions and game menus. The auxiliary TLK reader is ready for the saved-world loader. Biography editing and writing the auxiliary table remain pending.",
+			"detail": "Records Information and Biography are usable in the CHU preview, and loading a saved campaign mounts its auxiliary table. Continue porting the Records actions and game menus. Biography editing and writing the auxiliary table remain pending.",
 			"cites": ["GUIREC.py", "GUIRECCommon.py", "TLKImporter.cpp"],
 			"source": "docs/engine/specs/bitmap-resources.md"
 		},
@@ -1277,7 +1277,7 @@
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
-			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Quick-weapon switches and ground-targeted item use are verified on the BG2 demo. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Save-local talk tables can be mounted from the SAV index. Hook them into saved party and area loading.",
+			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Quick-weapon switches and ground-targeted item use are verified on the BG2 demo. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Save-local talk tables can be mounted from the SAV index. Hook them into saved party and area loading. The saved-campaign loader now restores the GAM roster and reads saved area, WMP and TLK resources. The browser accepts a relative slot directory. The authored save menu, saving a live game, camera restoration and EE GAM header extras remain pending.",
 			"cites": ["GAMImporter.cpp", "Game.cpp", "GameScript.cpp", "AREImporter.cpp"],
 			"source": "docs/engine/authored-start-plan.md"
 		},

@@ -178,6 +178,31 @@ const warnMissing = (msg) => {
 	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
 
+async function readSaveSlot(filesystem, directory) {
+	if (
+		directory
+			.split("/")
+			.some((part) => !part || part === "." || part === ".." || part.includes("\\"))
+	)
+		throw new Error("The save folder must be a relative path inside the game root");
+	const read = async (extension, required) => {
+		const path = `${directory}/baldur.${extension}`;
+		if (!required && !(await filesystem.exists(path))) return undefined;
+		const file = await filesystem.open(path);
+		try {
+			return await file.read(0, file.size);
+		} finally {
+			await file.close?.();
+		}
+	};
+	const [gam, sav, wmp] = await Promise.all([
+		read("gam", true),
+		read("sav", true),
+		read("wmp", false),
+	]);
+	return { gam, sav, wmp };
+}
+
 async function boot(filesystem, label) {
 	setStatus(`booting ${label}…`);
 	cleanupSprites(); // free the previous area's decoded frames before loading a new one
@@ -523,55 +548,66 @@ async function boot(filesystem, label) {
 	};
 
 	const params = new URLSearchParams(location.search);
-	const debugMode = params.get("debug") === "1";
+	const saveSlot = params.get("save");
+	const debugMode = !saveSlot && params.get("debug") === "1";
+	const campaignLabel = saveSlot
+		? "Saved campaign"
+		: debugMode
+			? "Debug party"
+			: "New campaign · provisional fighter";
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
 	const startArea = startTable?.getRow(startRow)?.[0];
-	if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
-	let areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
-	// Debug area jumps load BALDUR.GAM too: its non-party NPCs (Aerie, Jaheira…) are
-	// global script targets (Matching → game.findNPC, GameScript.cpp GetActorFromObject),
-	// so skipping it broke e.g. AR0607's MoveGlobal/Polymorph("Aerie") block.
-	setStatus("loading campaign and persistent characters…");
-	await eng.loadCampaignTemplate();
-	// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
-	// Full character-generation choices remain pending; the extra party is debug-only.
-	const party = [
-		eng.createPartyMember({
-			classId: 2,
-			level: 7,
-			animId: 0x6000,
-			name: "FIGHTER",
-			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-		}),
-		...(debugMode
-			? [
-					eng.createPartyMember({
-						classId: 1,
-						level: 7,
-						animId: 0x6001,
-						name: "MAGE",
-						abilities: { int: 17, dex: 15, con: 12 },
-					}),
-					eng.createPartyMember({
-						classId: 3,
-						level: 7,
-						animId: 0x6003,
-						name: "CLERIC",
-						abilities: { wis: 17, str: 14, con: 14 },
-					}),
-				]
-			: []),
-	];
-	for (const pc of party) {
-		eng.game.joinParty(pc);
-		if (!debugMode)
-			eng.game.initActorPos(pc); // Game.cpp:393–431
-		else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+	let areaName;
+	if (saveSlot) {
+		setStatus("loading saved campaign…");
+		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot));
+		areaName = eng.game.currentArea;
+	} else {
+		if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
+		areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
+		// Debug area jumps still need the global NPC roster from BALDUR.GAM.
+		setStatus("loading campaign and persistent characters…");
+		await eng.loadCampaignTemplate();
+		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
+		const startingParty = [
+			eng.createPartyMember({
+				classId: 2,
+				level: 7,
+				animId: 0x6000,
+				name: "FIGHTER",
+				abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+			}),
+			...(debugMode
+				? [
+						eng.createPartyMember({
+							classId: 1,
+							level: 7,
+							animId: 0x6001,
+							name: "MAGE",
+							abilities: { int: 17, dex: 15, con: 12 },
+						}),
+						eng.createPartyMember({
+							classId: 3,
+							level: 7,
+							animId: 0x6003,
+							name: "CLERIC",
+							abilities: { wis: 17, str: 14, con: 14 },
+						}),
+					]
+				: []),
+		];
+		for (const pc of startingParty) {
+			eng.game.joinParty(pc);
+			if (!debugMode)
+				eng.game.initActorPos(pc); // Game.cpp:393–431
+			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+		}
+		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
+		if (!debugMode) areaName = startingParty[0].AreaName.toUpperCase();
 	}
-	eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
-	if (!debugMode) areaName = party[0].AreaName.toUpperCase();
+	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
@@ -603,6 +639,7 @@ async function boot(filesystem, label) {
 	areasEl.disabled = false;
 	areasEl.onchange = () => {
 		const url = new URL(location.href);
+		url.searchParams.delete("save");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areasEl.value);
 		location.assign(url.toString());
@@ -611,16 +648,18 @@ async function boot(filesystem, label) {
 	debugButton.disabled = false;
 	debugButton.onclick = () => {
 		const url = new URL(location.href);
+		url.searchParams.delete("save");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areaName);
 		location.assign(url.toString());
 	};
 	const campaignButton = document.getElementById("campaign");
-	campaignButton.hidden = !debugMode;
+	campaignButton.hidden = !debugMode && !saveSlot;
 	campaignButton.onclick = () => {
 		const url = new URL(location.href);
 		url.searchParams.delete("debug");
 		url.searchParams.delete("area");
+		url.searchParams.delete("save");
 		location.assign(url.toString());
 	};
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
@@ -710,8 +749,6 @@ async function boot(filesystem, label) {
 	const centerOn = (p) => gc.moveViewportTo(new Point(Math.trunc(p.x), Math.trunc(p.y)), true);
 	const clampView = () =>
 		centerOn({ x: vp.x + Math.trunc(vp.w / 2), y: vp.y + Math.trunc(vp.h / 2) });
-	centerOn(startPos);
-
 	if (debugMode) {
 		party.forEach((pc, i) => {
 			map.addActor(pc, true);
@@ -722,7 +759,10 @@ async function boot(filesystem, label) {
 			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
 		});
 	}
-	centerOn(party[0].Pos);
+	const cameraActor =
+		eng.game.selected.find((actor) => actor.getCurrentArea() === map) ??
+		party.find((actor) => actor.getCurrentArea() === map);
+	if (cameraActor) centerOn(cameraActor.Pos);
 
 	// Interactive area objects project the engine's door and container state.
 	const interactives = [];
@@ -899,7 +939,7 @@ async function boot(filesystem, label) {
 		eng.game.selectActor(null, false);
 		for (const a of actors) if (eng.game.pcs.includes(a)) eng.game.selectActor(a, true);
 	};
-	setSelection(party); // start with the player party selected
+	if (!saveSlot) setSelection(party); // saved selection is already restored by GAM
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	// Game-UI window overlays (CHU -> canvas via the ported GUI pipeline). Toggled with
@@ -1156,7 +1196,7 @@ async function boot(filesystem, label) {
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
+		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
 	mountLab({
 		eng,
@@ -1354,7 +1394,7 @@ async function boot(filesystem, label) {
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
 			setStatus(
-				`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
+				`${campaignLabel} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
 			);
 		} finally {
 			swapping = false;
