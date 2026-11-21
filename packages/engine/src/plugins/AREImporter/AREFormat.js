@@ -689,13 +689,22 @@ export function parseAreEntities(bytes, are) {
 	});
 
 	// GetTrap (AREImporter.cpp:1350–1385). A bad payload invalidates only its trap.
-	if (are.trapCount && (are.trapOffset < 0xcc || are.trapOffset + are.trapCount * ARE_TRAP_SIZE > bytes.length))
-		throw new BinaryFormatError("ARE projectile trap table is outside the file", { file: are.name });
+	if (
+		are.trapCount &&
+		(are.trapOffset < 0xcc || are.trapOffset + are.trapCount * ARE_TRAP_SIZE > bytes.length)
+	)
+		throw new BinaryFormatError("ARE projectile trap table is outside the file", {
+			file: are.name,
+		});
 	const traps = section(are.trapOffset ?? 0, are.trapCount ?? 0, ARE_TRAP_SIZE, (rd) => {
 		const resref = rd.readResRef();
 		const effectOffset = rd.readDword();
 		const effectSize = rd.readWord();
-		if (effectSize % CRE_EFFECT_V2_SIZE || (effectSize && (effectOffset < 0xcc || effectOffset + effectSize > bytes.length))) return null;
+		if (
+			effectSize % CRE_EFFECT_V2_SIZE ||
+			(effectSize && (effectOffset < 0xcc || effectOffset + effectSize > bytes.length))
+		)
+			return null;
 		const projectileId = rd.readWord();
 		const frequency = rd.readWord();
 		const duration = rd.readWord();
@@ -704,7 +713,11 @@ export function parseAreEntities(bytes, are) {
 		const targetType = rd.readByte();
 		const owner = rd.readByte();
 		const effects = [];
-		for (let offset = effectOffset; offset < effectOffset + effectSize; offset += CRE_EFFECT_V2_SIZE)
+		for (
+			let offset = effectOffset;
+			offset < effectOffset + effectSize;
+			offset += CRE_EFFECT_V2_SIZE
+		)
 			effects.push(bytes.slice(offset, offset + CRE_EFFECT_V2_SIZE));
 		return { resref, projectileId, frequency, duration, pos, z, targetType, owner, effects };
 	}).filter(Boolean);

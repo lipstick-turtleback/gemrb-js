@@ -310,3 +310,33 @@ for (const [edition, data, flag, ee] of [
 		assert.equal(expiryAt(areaNpc), undefined);
 	});
 }
+
+test("a refused save shows CanSave's reason in the message window", { skip }, async (t) => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	const root = mountGame(t);
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(root),
+		compression: nodeCompression,
+		config: { gamePath: root },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	const pc = eng.createPartyMember();
+	pc.AreaName = "AR0602";
+	pc.setPos({ x: 3700, y: 2800 });
+	eng.game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT
+	eng.game.currentArea = "AR0602";
+	eng.game.getMap("AR0602", true).addActor(pc);
+	const shown = [];
+	eng.onDisplayString = (line) => shown.push(line.text ?? String(line));
+	// SaveGameIterator.cpp:456–461: a cutscene refuses with HCStrings::CantSave,
+	// which DisplayMsgCentered routes to the message window on BG2.
+	eng.gameControl.setCutSceneMode(true);
+	assert.equal(eng.saveGame("Refused"), 1);
+	assert.equal(shown.length, 1);
+	assert.match(shown[0], /save/i);
+	eng.gameControl.setCutSceneMode(false);
+	assert.equal(eng.saveGame("Allowed"), 0);
+});

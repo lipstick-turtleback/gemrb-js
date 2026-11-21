@@ -1311,7 +1311,7 @@
 			"id": "save-writing",
 			"priority": "P1",
 			"title": "Verify native save-state parity",
-			"detail": "Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area entry. Audit ARE projectile trap records and remaining edition-specific save state.",
+			"detail": "Named and numbered slots, scripted and travel autosaves, quicksave history, authored Save and Biography, and serialized area eviction work in classic BG2 and EE. Native round trips pin item expiry on the saved clock and at later area entry, and live areas write and restore dormant projectile traps. Audit the remaining edition-specific save state.",
 			"cites": [
 				"SaveGameIterator.cpp",
 				"Interface.cpp",

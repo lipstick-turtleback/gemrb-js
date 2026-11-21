@@ -260,7 +260,11 @@ export function importArea(record, deps = {}) {
 			queue.addEffect(importEffect(decodeCreEffect(bytes), { hasFeature, useAsLibrary }));
 		projectile.setEffects(queue);
 		const caster = game?.findPC(trap.owner + 1);
-		if (caster) projectile.setCaster(caster.getGlobalID(), caster.getThiefLevel() || caster.getXPLevel(false));
+		if (caster)
+			projectile.setCaster(
+				caster.getGlobalID(),
+				caster.getThiefLevel() || caster.getXPLevel(false),
+			);
 		if (useAsLibrary) projectile.setState(ProjectileState.AWAITING_TRIGGER);
 		const pos = new Point(trap.pos.x, trap.pos.y);
 		map.addProjectile(projectile, pos, pos);
@@ -549,7 +553,11 @@ export function exportArea(map, services = {}) {
 		const pro = entry.trap;
 		const queue = pro.getEffects();
 		const effects = [];
-		for (let saved = queue.getNextSavedEffect(); saved; saved = queue.getNextSavedEffect(saved.next))
+		for (
+			let saved = queue.getNextSavedEffect();
+			saved;
+			saved = queue.getNextSavedEffect(saved.next)
+		)
 			effects.push(putEffectV2(saved.effect, { hasFeature }));
 		const resref = pro.getName().toUpperCase();
 		const caster = game?.getActorByGlobalID(pro.getCaster());

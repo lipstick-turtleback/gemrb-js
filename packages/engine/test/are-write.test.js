@@ -4,9 +4,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { Effect } from "../src/core/Effect.js";
 import { swapoutArea } from "../src/core/Interface.js";
+import { ProjectileState } from "../src/core/Projectile.js";
 import { cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { TileMap } from "../src/core/TileMap.js";
+import { IE } from "../src/includes/ie_stats.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { exportArea, importArea, putArea } from "../src/plugins/AREImporter/AREImporter.js";
 import {
@@ -109,4 +112,112 @@ test("SwapoutArea caches the area, and drops AF_NOSAVE areas from the cache", (t
 	);
 	assert.deepEqual(logs, [["DEBUG", "Core", "Not saving area AR0100"]]);
 	assert.equal(exportArea(map).areaFlags & 1, 1);
+});
+
+test("PutTraps writes dormant projectile traps and GetTrap restores them", () => {
+	const { map } = load();
+	const fx = new Effect();
+	fx.Opcode = 12; // damage
+	fx.Parameter1 = 7;
+	fx.TimingMode = 0;
+	fx.Duration = 0;
+	fx.Probability1 = 100;
+	const live = (name, type, height, waiting, x) => ({
+		getHeight: () => height,
+		isWaitingForTrigger: () => waiting,
+		getEffects: () => ({
+			getNextSavedEffect: (i = 0) => (i === 0 ? { effect: fx, next: 1 } : null),
+		}),
+		getName: () => name,
+		getType: () => type,
+		getDestination: () => ({ x, y: 40 }),
+		getCaster: () => 77,
+	});
+	// two dormant traps of equal height and one active AoE cloud, which is not a trap
+	map.addProjectile(live("trapboom", 5, 0, true, 10));
+	map.addProjectile(live("glyph", 9, 0, true, 20));
+	map.addProjectile(live("cloud", 3, 0, false, 30));
+	const game = { getActorByGlobalID: (id) => (id === 77 ? { InParty: 2 } : null) };
+	const out = putArea(map, { game });
+	const header = parseAre({ name: "AR0100", bytes: out });
+	const entities = parseAreEntities(out, header);
+	// GetSortedTraps: equal heights insert first, so the writer reverses map order
+	// (AREImporter.cpp:2413–2483); the missile ID is one-based and TRAPBOOM repeats.
+	assert.deepEqual(
+		entities.traps.map((t) => [t.resref, t.projectileId, t.frequency, t.duration, t.pos, t.owner]),
+		[
+			["TRAPBOOM", 6, 1, 1, { x: 10, y: 40 }, 1],
+			["GLYPH", 10, 0, 1, { x: 20, y: 40 }, 1],
+		],
+	);
+	assert.ok(
+		entities.traps.every((t) => t.targetType === IE.EA_EVILCUTOFF && t.effects.length === 1),
+	);
+
+	// GetTrap (AREImporter.cpp:1350–1403): rebuild each projectile with its effects and caster.
+	const made = [];
+	const caster = { getGlobalID: () => 501, getThiefLevel: () => 0, getXPLevel: () => 9 };
+	const actorServices = {
+		useAsLibrary: true,
+		makeEffectQueue: () => ({
+			list: [],
+			addEffect(e) {
+				this.list.push(e);
+			},
+		}),
+		getProjectileByIndex: (index) => {
+			const pro = {
+				index,
+				height: 0,
+				moveTo(area, p) {
+					this.area = area;
+					this.pos = p;
+				},
+				setupZPos() {},
+				setTarget(p) {
+					this.dest = { x: p.x, y: p.y };
+				},
+				getHeight() {
+					return this.height;
+				},
+				setEffects(q) {
+					this.queue = q;
+				},
+				setCaster(id, level) {
+					this.caster = [id, level];
+				},
+				setState(s) {
+					this.state = s;
+				},
+			};
+			made.push(pro);
+			return pro;
+		},
+	};
+	const back = importArea(
+		{ name: "AR0100", header, entities },
+		{
+			tileMap: new TileMap({}),
+			gameData: { getCreature: () => null },
+			game: { masterArea: () => false, findPC: (slot) => (slot === 2 ? caster : null) },
+			hasFeature: () => false,
+			actorServices,
+		},
+	);
+	assert.deepEqual(
+		made.map((p) => [
+			p.index,
+			p.dest,
+			p.caster,
+			p.state,
+			p.queue.list.length,
+			p.queue.list[0].Opcode,
+		]),
+		[
+			[5, { x: 10, y: 40 }, [501, 9], ProjectileState.AWAITING_TRIGGER, 1, 12],
+			[9, { x: 20, y: 40 }, [501, 9], ProjectileState.AWAITING_TRIGGER, 1, 12],
+		],
+	);
+	assert.equal(made[0].queue.list[0].Parameter1, 7);
+	assert.ok(made.every((p) => p.area === back && back.projectiles.includes(p)));
 });

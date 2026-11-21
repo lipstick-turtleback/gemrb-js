@@ -1751,6 +1751,12 @@ export async function bootEngine({
 		displayMessage: (text, color, target) => emitString(text, target ?? null, { color }),
 		displayMarkup: (text) => emitString(text, null),
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
+		// Interface::HasFeedback (Interface.cpp:3040–3043) gates DisplayMsgCentered and
+		// DisplayConstantStringName; without it every refusal (CanSave's "can't save"
+		// reasons, SaveGameIterator.cpp:453–545) vanished. Deviation: all feedback
+		// types pass, as the actor and script seams above do, until FeedbackLevel is
+		// loaded from "Effect Text Level" (Actor.cpp:1574–1575).
+		hasFeedback: () => true,
 	});
 	// the engine's displaymsg (DisplayMessage.cpp) for Actor-side feedback, replacing the
 	// three-method facade (getStringReference/DisplayConstantStringValue/… were missing)

@@ -570,3 +570,32 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - Classic and EE save round trips now exercise relative and absolute expiry,
   both GAM rosters, late-loaded ARE actors and containers, and removal on the
   deadline hour.
+
+## 2026-11-21 — ARE projectile traps in saves (round 991)
+
+- Live areas now write and restore dormant projectile traps
+  (`AREImporter.cpp:1350–1403,2413–2483,2575–2586`). The writer walks
+  `Map::GetNextTrap` and reverses it as GemRB does, because equal-height
+  projectiles insert first. The record keeps the one-based missile ID,
+  `TRAPBOOM`-only frequency, `EA_EVILCUTOFF` and the zero-based party owner.
+- The decoder rejects a trap table outside the file and drops only a trap
+  whose EFFv2 payload is out of range or misaligned. Missing projectiles are
+  skipped, as upstream's null `GetProjectileByIndex` result is.
+- The round-990 commit landed the code without its gate: the synthetic ARE
+  round-trip expected no `traps` key and two importer files were unformatted.
+  This round fixes both and adds a headless write/restore test.
+
+## 2026-11-21 — Save refusals reach the message window (round 992)
+
+- The boot `DisplayMessage` had no `hasFeedback` service, so
+  `DisplayMsgCentered` returned early and every `CanSave` refusal
+  (`SaveGameIterator.cpp:453–545`: cutscene, dialog, combat, monsters nearby…)
+  was silent. The browser reported only "The game could not be saved". On
+  BG2 (no `ONSCREEN_TEXT`) the reason now goes to the message window through
+  `DisplayConstantString` (`DisplayMessage.cpp:391–400`).
+- Deviation kept at the seam: all feedback types pass, matching the actor and
+  script feedback seams, until `FeedbackLevel` is loaded from
+  "Effect Text Level" (`Actor.cpp:1574–1575`, `Interface.cpp:3034–3043`).
+- Browser check on BG2:EE: new-slot saves, an overwrite, saves after loading a
+  slot, and three quicksaves in a row succeed on AR0601. Saving in AR0602 during
+  the opening cutscene is refused, as in GemRB, and now says why.

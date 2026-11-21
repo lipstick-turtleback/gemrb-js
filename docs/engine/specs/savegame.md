@@ -252,6 +252,21 @@ The original compressed record is consumed on the first actual map load
 (`SAVImporter.cpp:42–49`, `SaveGameAREExtractor.cpp:88–127`). If swapout deletes
 the cached ARE for `AF_NOSAVE`, re-entry falls back to the installation.
 
+Dormant projectile traps (skull traps, glyphs, set snares) are ARE state.
+`GetSortedTraps`/`PutTraps` (`AREImporter.cpp:2413–2483,2575–2586`) write each
+projectile still waiting for its trigger as a 28-byte record: resref, EFFv2
+payload offset/size, one-based missile ID, frequency (1 only for `TRAPBOOM`),
+duration 1, destination, `EA_EVILCUTOFF` target type and the caster's
+zero-based party slot (`0xff` for a non-party caster). Active AoE clouds are
+not traps and are not written. Equal-height projectiles insert first in the
+map, so the writer reverses the walk to keep the authored order. On load,
+`GetTrap` (`AREImporter.cpp:1350–1403`) fetches the projectile by
+`ID - 1`, rebuilds its effect queue, restores the PC caster with its thief
+level (else its XP level), parks it in `AWAITING_TRIGGER` when the projectile
+library is in use and adds it at its destination. A trap record whose effect
+payload lies outside the file or is not a whole number of EFFv2 records is
+dropped on its own; a trap table outside the file rejects the ARE.
+
 ## 6. Port mapping
 
 | GemRB              | grb-js, under `packages/engine/src/`                                           |
@@ -281,6 +296,9 @@ the cached ARE for `AF_NOSAVE`, re-entry falls back to the installation.
   preserved AR0601 record when AR0602 is saved again.
 - Version matrix: header table parses all six signature variants from
   synthetic minimal headers.
+- Projectile traps: the synthetic ARE round trip carries a trap with an
+  EFFv2 payload; `are-write.test.js` writes two dormant traps and an active
+  cloud from a live map and restores the traps through `GetTrap`.
 
 ## 8. Scripted BG2 autosave
 

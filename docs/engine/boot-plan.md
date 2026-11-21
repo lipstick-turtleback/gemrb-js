@@ -171,8 +171,8 @@ and live use over new transcription.
 1. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
    actually runs. Start with StatTriggerLinks (29) and the Actor clab path that is now live.
    Leave IWDOpcodes for last.
-2. **`save-writing` (P1)**: audit native save state beyond the working slot and
-   area lifecycle, including ARE projectile traps.
+2. **`save-writing` (P1)**: audit the remaining edition-specific save state
+   (ARE projectile traps landed in round 991).
 3. **`authored-bg2-gui` (P1)**: GUIOPT (scroll speed and other options), then
    Records actions. Assess the GUI seam files.
 4. **`interface-hub-slices` (P1)**: the BG2-relevant pieces of `Interface.cpp`, the
