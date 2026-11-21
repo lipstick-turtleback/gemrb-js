@@ -6,7 +6,7 @@
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
-import { ViewFlags } from "../core/GUI/View.js";
+import { AutoresizeFlags, ViewFlags } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
 import { Region } from "../core/Region.js";
 
@@ -54,6 +54,10 @@ export function bindMessageWindow(win, svc) {
 
 	const expand = win.getControl(0);
 	const contract = win.getControl(3);
+	// OnLoad resize flags (MessageWindow.py:30,33): the textarea and scrollbar
+	// track the pane height so text stays visible at every dialog size.
+	area.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
+	win.getControl(2)?.setAutoResizeFlags(AutoresizeFlags.ResizeVertical, BitOp.SET);
 	const winSizes = { [GS.SMALLDIALOG]: 0, [GS.MEDIUMDIALOG]: 0, [GS.LARGEDIALOG]: 0 };
 	const minimized = new Map();
 	let mtaRestoreSize = null;
@@ -119,7 +123,9 @@ export function bindMessageWindow(win, svc) {
 		});
 		const { rest, expand: size } = gsFlagsOf();
 		if (init) {
-			setMWSize(size, rest);
+			// Owner preference: the pane starts expanded (its authored medium size),
+			// not the single-line small bar, so loading text is visible at once.
+			setMWSize(size === GS.SMALLDIALOG ? GS.MEDIUMDIALOG : size, rest);
 			if (game.controlStatus & GS.OPTIONPANE) toggleMinimize(svc.optionsWin, 0);
 			else toggleActionbarClock(false);
 			if (game.controlStatus & GS.PORTRAITPANE) toggleMinimize(svc.portraitWin, 0);

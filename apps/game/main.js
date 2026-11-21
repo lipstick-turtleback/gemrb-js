@@ -27,6 +27,7 @@ import {
 	MAX_ORIENT,
 	MapDebugFlags,
 	mainLogger,
+	markupToPlainText,
 	PixelFormat,
 	Point,
 	parseBam,
@@ -441,32 +442,50 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	let showInventoryFeedback = null;
 	let bottomPane = null; // authored GUIW message pane + action bar (MessageWindow.py)
+	// GemRB funnels every DisplayMessage path into the "MsgSys" textarea
+	// (DisplayMessage.cpp:133–138). The pane is built after boot, so buffer the
+	// loading narration and flush it once the pane exists.
+	const messageBuffer = [];
+	const colorHex = (color) => color?.packed?.().toString(16).padStart(8, "0").toUpperCase();
+	/** DisplayStringName markup (DisplayMessage.cpp:350–372): colored speaker name. */
+	const speakerMarkup = (actor, text) => {
+		const { name, color } = eng.guiScript?.displaymsg?.getSpeakerColor?.(actor) ?? {};
+		if (!name) return `[p]${text}[/p]`;
+		return `[color=${colorHex(color)}]${name} - [/color][p]${text}[/p]`;
+	};
+	/** Route one game message to the authored pane (or the boot buffer). */
+	const gameMessage = (text, actor, presentation) => {
+		let markup = text;
+		if (!text.includes("[")) {
+			// plain engine string: color it like DisplayMessage.DisplayString (199–221)
+			const hex = colorHex(presentation?.color);
+			markup = hex ? `[p][color=${hex}]${text}[/color][/p]` : `[p]${text}[/p]`;
+		}
+		if (bottomPane) bottomPane.appendMessage(markup);
+		else messageBuffer.push(markup);
+	};
 	eng.onDisplayString = (text, actor, presentation) => {
 		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
-		// The authored message window is the visible game log (DisplayMessage.cpp:360
-		// formats "name - text"); the interim #combatlog stays as the debug drawer.
-		if (bottomPane) {
-			const name = actor?.getName?.();
-			bottomPane.appendMessage(name ? `${name} - ${text}` : text);
-		}
+		gameMessage(text, actor, presentation);
+		const plain = markupToPlainText(text);
 		mainLogger.event(
 			LOG_LEVEL.MESSAGE,
 			"DisplayMessage",
-			{ speaker: debugActor(actor), text, presentation: presentation ?? null },
+			{ speaker: debugActor(actor), text: plain, presentation: presentation ?? null },
 			"{}: {}",
 			debugActor(actor)?.name ?? "-",
-			text,
+			plain,
 		);
 		// Area narration / info-trigger text is a wall of text over the world + a log
 		// row, never an NPC dialog replica nor overhead speech attributed to a speaker.
 		if (presentation?.area || presentation?.noName) {
-			logLine(text, null, "system");
-			showWorldInfo(text);
+			logLine(plain, null, "system");
+			showWorldInfo(plain);
 			return;
 		}
-		logLine(text, actor);
-		if (!actor) showInventoryFeedback?.(text);
-		if (presentation?.overhead) speak(actor, text);
+		logLine(plain, actor);
+		if (!actor) showInventoryFeedback?.(plain);
+		if (presentation?.overhead) speak(actor, plain);
 	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
@@ -493,6 +512,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Dialog speech also floats above the speaker's head (GemRB OverHeadText).
 		speak(ev.entity, text);
 		logLine(text || `#${ev.strRef}`, ev.entity, "dialog");
+		// Dialog lines reach the message window too (GemRB DisplayStringCore →
+		// DisplayStringName, GSUtils.cpp:512), colored by the speaker.
+		gameMessage(speakerMarkup(ev.entity, text || `#${ev.strRef}`));
 		// The panel keeps the running transcript of this conversation; the newest NPC
 		// line is highlighted and older ones dim.
 		for (const old of dialogLines.querySelectorAll(".line.current"))
@@ -541,6 +563,7 @@ async function boot(gameFilesystem, label, source = {}) {
 							old.classList.remove("current");
 						dialogLines.append(mine);
 						scrollDialogToBottom();
+						gameMessage(speakerMarkup(eng.game.getSelectedPCSingle?.(), chosen));
 					}
 					onClick();
 				});
@@ -623,7 +646,11 @@ async function boot(gameFilesystem, label, source = {}) {
 				dialogFace.textContent = "";
 				break;
 			case "feedback":
-				eng.prefetchString(ev.constant).then((t) => t && logLine(t));
+				eng.prefetchString(ev.constant).then((t) => {
+					if (!t) return;
+					logLine(t);
+					gameMessage(t);
+				});
 				break;
 			default:
 				break; // verbal/separator — audio skipped, no DOM projection
@@ -1355,6 +1382,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			});
 			if (bottom) {
 				bottomPane = bottom;
+				for (const markup of messageBuffer) bottom.appendMessage(markup);
+				messageBuffer.length = 0;
 				bottom.attach(stage);
 				// The authored message pane is the game log now; close the interim drawer.
 				if (gameLog.isOpen()) gameLog.toggle();

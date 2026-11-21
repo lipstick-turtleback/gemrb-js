@@ -11,6 +11,7 @@ import { BitOp } from "../globals.js";
 import { Point, Region } from "../Region.js";
 import { Control, ControlType } from "./Control.js";
 import { ScrollView } from "./ScrollView.js";
+import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
 import { TextContainer } from "./TextSystem/TextContainer.js";
 import { AutoresizeFlags, ViewFlags } from "./View.js";
 
@@ -29,6 +30,8 @@ export class TextArea extends Control {
 		this.font = font;
 		this.capsFont = capsFont;
 		this.textColor = null;
+		// TextArea.cpp:206–212 — the markup parser carries the text attributes.
+		this.parser = new GemMarkupParser();
 		this.scrollbar = null;
 		this.selectable = false;
 		// TextArea.cpp:360–377,739–746. The host supplies the editable text input.
@@ -92,7 +95,8 @@ export class TextArea extends Control {
 		this.updateTextFrame();
 	}
 
-	/** AppendText (TextArea.cpp:446–515) — the plain-text branch. Upstream defers
+	/** AppendText (TextArea.cpp:446–515). Markup (`[color]`/`[cap]`/`[p]`) is
+	 * parsed into colored spans; plain text appends as one run. Upstream defers
 	 * the 100-line history trim through a 500ms timer (TextArea.cpp:449–462);
 	 * the port trims synchronously because the control has no timer seam. */
 	appendText(text) {
@@ -103,7 +107,15 @@ export class TextArea extends Control {
 				this.trimHistory(Math.floor((currHeight - heightLimit) / this.lineHeight()));
 			}
 		}
-		if (text.length) this.textContainer.appendText(text);
+		if (text.length) {
+			if (text.includes("[")) {
+				// TextArea.cpp:466–467 — the markup branch
+				this.parser.resetAttributes(this.textColor, this.textColor);
+				this.parser.parseMarkupStringIntoContainer(text, this.textContainer);
+			} else {
+				this.textContainer.appendText(text);
+			}
+		}
 		this.updateTextFrame();
 		if (this.flags & TextAreaFlags.AutoScroll) {
 			// scroll to the bottom (TextArea.cpp:505–510)

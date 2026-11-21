@@ -230,6 +230,7 @@ export {
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 } from "./core/GUI/TextSystem/Font.js";
+export { GemMarkupParser, markupToPlainText, parseColor } from "./core/GUI/TextSystem/GemMarkup.js";
 export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
 export { ModalShadow, Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";

@@ -19,19 +19,35 @@ export class TextContainer extends View {
 		this.font = font;
 		this.text = "";
 		this.lines = [];
+		// Colored runs over `text` (GemMarkup spans): {start, end, color, cap}.
+		// color null → the control's text color. Layout stays single-font.
+		this.segments = [];
 		this.margin = { top: 0, right: 0, bottom: 0, left: 0 };
 	}
 
 	setText(text) {
 		this.text = text;
+		this.segments = text.length ? [{ start: 0, end: text.length, color: null, cap: false }] : [];
 		this.layoutContents();
 	}
 
-	/** AppendText (TextContainer.cpp:649–668) — append a span and relayout.
-	 * The plain-text seam keeps one string; mixed-font spans await the markup port. */
+	/** AppendText (TextContainer.cpp:649–668) — append a plain run and relayout. */
 	appendText(text) {
 		if (!text.length) return;
+		const start = this.text.length;
 		this.text += text;
+		this.segments.push({ start, end: this.text.length, color: null, cap: false });
+		this.layoutContents();
+	}
+
+	/** AppendContent (TextContainer.cpp:600–647) for a GemMarkup TextSpan:
+	 * a colored (and optionally cap-font) run. The seam keeps one font; `cap`
+	 * is carried for the initials-font port. */
+	appendSpan(text, color = null, cap = false) {
+		if (!text.length) return;
+		const start = this.text.length;
+		this.text += text;
+		this.segments.push({ start, end: this.text.length, color, cap });
 		this.layoutContents();
 	}
 
@@ -45,6 +61,9 @@ export class TextContainer extends View {
 		}
 		if (cut > 0) {
 			this.text = this.text.slice(cut);
+			this.segments = this.segments
+				.filter((s) => s.end > cut)
+				.map((s) => ({ ...s, start: Math.max(0, s.start - cut), end: s.end - cut }));
 			this.layoutContents();
 		}
 		return cut;

@@ -446,21 +446,23 @@ for (const [edition, install, env, packs] of [
 		binding.append("Imoen: Ready for anything.");
 		assert.ok(area.text.includes("Imoen: Ready for anything.\n"));
 
-		// init sizes to the saved dialog mask (small by default)
-		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
-		const smallH = msg.frame.h;
-		assert.ok(smallH > 0);
-		// expand: small -> medium -> large; the bottom edge stays fixed
+		// init defaults to the authored medium size (owner: log expanded by default)
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		const mediumH = msg.frame.h;
+		assert.ok(mediumH > 0);
+		// expand: medium -> large; the bottom edge stays fixed
 		const bottom = msg.frame.y + msg.frame.h;
 		msg.getControl(0).performAction(ControlAction.Click);
-		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
-		assert.equal(msg.frame.y + msg.frame.h, bottom);
-		assert.ok(msg.frame.h > smallH);
-		msg.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
+		assert.equal(msg.frame.y + msg.frame.h, bottom);
+		assert.ok(msg.frame.h > mediumH);
 		assert.equal(msg.getControl(0).state, ButtonState.DISABLED, "expand disabled at large");
-		// contract: large -> medium
+		// contract: large -> medium -> small, then expand back to medium
 		msg.getControl(3).performAction(ControlAction.Click);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		msg.getControl(3).performAction(ControlAction.Click);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
+		msg.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
 
 		// dialog forces large and restores afterwards (UpdateControlStatus)

@@ -166,7 +166,29 @@ function mountTextArea(overlay, win, area, id) {
 				...lines.map(({ start, end, y }) => {
 					const row = document.createElement("div");
 					row.style.top = `${y}px`;
-					row.textContent = textContainer.text.slice(start, end).replace(/[\r\n]/gu, "");
+					// GemMarkup colored runs (TextContainer.segments) over the line.
+					const segs = textContainer.segments;
+					if (!segs.length) {
+						row.textContent = textContainer.text.slice(start, end).replace(/[\r\n]/gu, "");
+						return row;
+					}
+					for (const seg of segs) {
+						if (seg.end <= start) continue;
+						if (seg.start >= end) break;
+						const s = Math.max(start, seg.start);
+						const e = Math.min(end, seg.end);
+						const piece = textContainer.text.slice(s, e).replace(/[\r\n]/gu, "");
+						if (!piece) continue;
+						if (seg.color) {
+							const span = document.createElement("span");
+							const { r, g, b } = seg.color;
+							span.style.color = `rgb(${r}, ${g}, ${b})`;
+							span.textContent = piece;
+							row.appendChild(span);
+						} else {
+							row.appendChild(document.createTextNode(piece));
+						}
+					}
 					return row;
 				}),
 			);

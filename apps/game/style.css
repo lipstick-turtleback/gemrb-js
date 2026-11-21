@@ -294,6 +294,18 @@ input[type="checkbox"] {
 .chu-hud-party {
 	transform-origin: top right;
 }
+/* The HUD/bottom overlays span more than their drawn windows (the bottom canvas
+   reserves the large dialog height). Let empty overlay space pass clicks through
+   to the world renderer; only the actual window layers capture pointer events.
+   bindPointer still receives bubbled events from the layers. */
+.chu-hud,
+.chu-bottom {
+	pointer-events: none;
+}
+.chu-hud .chu-window-content,
+.chu-bottom .chu-window-content {
+	pointer-events: auto;
+}
 .chu-hud .chu-button {
 	cursor: pointer;
 }
