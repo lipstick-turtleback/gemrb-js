@@ -570,3 +570,17 @@ game. Fixed in this pass:
 - The browser reloads into the chosen slot with the same game source. Pending:
   the mouse-scroll-speed scaling for larger wheel deltas, deleting slots and
   saving.
+
+## 2026-11-21 — Derived mouse scroll speed
+
+- `GetMouseScrollSpeed` is not the raw "Mouse Scroll Speed" variable.
+  `Interface::Main` sets `(speed + 1) * 2`, then replaces it with
+  `max(1080 * speed / 36 / fps, 1) * 2` using the display refresh rate when
+  `CapFPS` is 0, or the cap when it is at least 30 (`Interface.cpp:996–1013,
+3541–3549`). Edge scrolling therefore moves the same distance per second at
+  any refresh rate. The previous raw value scrolled twice as fast at 120 Hz.
+- Browsers have no refresh-rate API. The web video reports the median of 31
+  animation-frame intervals through `Video.getDisplayRefreshRate`
+  (`Video.h:137`, `SDL20Video.cpp:252`). Since that measurement finishes after
+  boot, the engine derives the step on each read instead of fixing it once
+  in Main. Until it finishes, GemRB's unknown-refresh fallback applies.

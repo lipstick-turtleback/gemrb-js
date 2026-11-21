@@ -56,6 +56,7 @@ import {
 	canMoveItem,
 	ItemTypeTable,
 	loadGemRBFeatures,
+	mouseScrollSpeed,
 	readItemServices,
 	summonCreature,
 } from "./core/Interface.js";
@@ -116,6 +117,7 @@ import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
+import { VideoDriver } from "./core/Video/Video.js";
 import {
 	UNHARDCODED_BG2,
 	UNHARDCODED_BG2EE,
@@ -1909,7 +1911,14 @@ export async function bootEngine({
 		displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 		getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
-		getMouseScrollSpeed: () => dictionary.get("Mouse Scroll Speed") ?? 0,
+		// Interface.cpp:996–1013,3546–3549. GemRB fixes the step once in Main, but the
+		// browser measures its refresh rate after boot, so derive it on each read.
+		getMouseScrollSpeed: () =>
+			mouseScrollSpeed(
+				dictionary.get("Mouse Scroll Speed") ?? 10,
+				config.CapFPS ?? 0,
+				VideoDriver?.getDisplayRefreshRate?.() ?? 0,
+			),
 		setEventFlag: (flag) => {
 			eventFlag |= flag;
 		},

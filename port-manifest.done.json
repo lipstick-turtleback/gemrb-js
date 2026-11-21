@@ -4602,6 +4602,13 @@
 			"status": "verified",
 			"notes": "r973: read-only native slot discovery with game date, preview and portraits; authored GUILOAD rows, scrollbar wheel proxy and GUIOPT confirmation open the chosen slot. Deleting slots, the wheel speed scaling and save writing remain pending.",
 			"tests": ["packages/engine/test/gui-load.test.js"]
+		},
+		{
+			"source": "core/Interface.cpp:996–1013,3541–3549 + core/Video/Video.h:137 + plugins/SDLVideo/SDLVideo.h:59 (mouse scroll speed)",
+			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Video/Video.js + packages/engine/src/boot.js + packages/platform-web/src/canvas-video.js",
+			"status": "verified",
+			"notes": "r974: GetMouseScrollSpeed returns Interface::Main's derived per-frame step (refresh rate or CapFPS, doubled) instead of the raw variable. The web video measures its refresh rate from animation frames. GUIOPT's SetMouseScrollSpeed override and the View wheel scaling remain pending.",
+			"tests": ["packages/engine/test/mouse-scroll-speed.test.js"]
 		}
 	]
 }

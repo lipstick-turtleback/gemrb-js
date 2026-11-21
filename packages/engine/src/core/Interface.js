@@ -320,6 +320,26 @@ function addGameOverrides(rm, config) {
 }
 
 /**
+ * Interface::Main's scroll-speed setup (Interface.cpp:996–1013) and
+ * SetMouseScrollSpeed (Interface.cpp:3541–3544): the per-frame edge-scroll step
+ * GetMouseScrollSpeed returns. The step keeps the original 36 px per frame at
+ * 30 fps for any refresh rate or FPS cap.
+ * @param {number} speed the "Mouse Scroll Speed" variable
+ * @param {number} capFPS CoreSettings.CapFPS
+ * @param {number} refreshRate VideoDriver::GetDisplayRefreshRate, 0 when unknown
+ */
+export function mouseScrollSpeed(speed, capFPS = 0, refreshRate = 0) {
+	const scrollSpeed = (fps) => Math.max(Math.trunc((1080 * (speed / 36)) / fps), 1);
+	let value = speed + 1;
+	if (capFPS === 0) {
+		if (refreshRate > 0) value = scrollSpeed(refreshRate);
+	} else if (capFPS >= 30) {
+		value = scrollSpeed(capFPS);
+	}
+	return value * 2;
+}
+
+/**
  * Build GameData's search path like Interface::Interface (Interface.cpp:328–401).
  * @param {import("./ResourceManager.js").ResourceManager} rm
  * @param {import("./InterfaceConfig.js").CoreSettings} config

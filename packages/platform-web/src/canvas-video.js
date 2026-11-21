@@ -357,6 +357,26 @@ export function createCanvasVideo(canvas, opts = {}) {
 		ctx.fillRect(x, y, w, h);
 	};
 
+	// SDL reads the display mode's refresh rate (SDLVideo.h:59, SDL20Video.cpp:252).
+	// Browsers expose none, so take the median of 31 animation-frame intervals.
+	let refreshRate = 0;
+	if (typeof requestAnimationFrame === "function") {
+		const intervals = [];
+		let last = 0;
+		const sample = (time) => {
+			if (last) intervals.push(time - last);
+			last = time;
+			if (intervals.length < 31) {
+				requestAnimationFrame(sample);
+				return;
+			}
+			intervals.sort((a, b) => a - b);
+			const median = intervals[15];
+			if (median > 0) refreshRate = Math.round(1000 / median);
+		};
+		requestAnimationFrame(sample);
+	}
+
 	const services = {
 		newVideoBuffer: (r, fmt) => new CanvasVideoBuffer(r, fmt),
 		createDriverDisplay: () => {
@@ -372,6 +392,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 		createSprite: (rgn, pixels, fmt) => new Sprite2D(rgn, pixels, fmt, rgn.w * (fmt?.Bpp ?? 4)),
 		getMilliseconds,
 		getVirtualRefreshCap: () => 0,
+		getDisplayRefreshRate: () => refreshRate,
 
 		/** BlitSpriteNativeClipped (SDL20Video.cpp:380–441). */
 		blitSpriteNativeClipped(spr, src, dst, flags, tint) {

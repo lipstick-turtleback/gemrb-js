@@ -424,6 +424,11 @@ export class Video {
 		return this.services.createSprite?.(scaledFrame, new Uint8Array(pixels.buffer)) ?? null;
 	}
 
+	/** GetDisplayRefreshRate (Video.h:137), 0 when the host cannot tell. */
+	getDisplayRefreshRate() {
+		return this.services.getDisplayRefreshRate?.() ?? 0;
+	}
+
 	/** SwapBuffers (Video.cpp:121–146) — mechanical port, unverified (host SwapBuffersImp). */
 	swapBuffers(fpscap) {
 		this.services.swapBuffersImp?.(this.drawingBuffers);
