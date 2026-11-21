@@ -693,11 +693,14 @@ export function createResourceCache(
 		});
 	}
 
+	const IDS_TEXT = new TextDecoder("windows-1252", { fatal: false });
 	function loadIds(ref) {
 		const key = upper(ref);
 		return memo(ids, key, "IDS", () => {
-			const text = scheduler.getTextSync(key, typeIds);
-			return text ? parseIds(text, key) : null;
+			// IDSImporter::Open (IDSImporter.cpp) reads an empty stream as an empty table,
+			// so only a missing resource is null (BG2EE ships an empty gemtrig.ids).
+			const bytes = scheduler.getBytesSync(key, typeIds);
+			return bytes ? parseIds(IDS_TEXT.decode(bytes), key) : null;
 		});
 	}
 
@@ -1778,11 +1781,9 @@ export async function bootEngine({
 	actorServices.getIWD2KitIndex = (kit, baseclass, strict) =>
 		getIWD2KitIndex(classTables.class2kits, kit, baseclass, strict);
 	actorServices.getClab = (row) => getClabForKitRow(classTables.class2kits, row);
-	// Warm the small class/kit tables. ApplyClab reads their spells synchronously on first use.
-	const clabNames = new Set();
-	for (const e of Object.values(classTables.class2kits))
-		for (const n of [e.clab, ...e.clabs]) if (n && n !== "*") clabNames.add(n);
-	await cache.prefetchTables([...clabNames]);
+	// ApplyClab_internal loads each clab table lazily on first use (Actor.cpp:586–589).
+	// Multiclass rows such as "FI01,PR01" are never loaded: ApplyClab2MC applies the
+	// base classes' clabs (Actor.cpp:760–784).
 	/** Prefetch the spells a CLAB grants up to `level` (GA_<spell>/AP_<spell> cells). */
 	const prefetchClassAbilities = async (clab, level = 99) => {
 		const tab = clab && gameData.loadTable(clab, true);
@@ -2274,7 +2275,10 @@ export async function bootEngine({
 				if (name === "gemact" || name === "gemtrig") {
 					const fallbackText = UNHARDCODED_SHARED[`${name}.ids`];
 					if (!fallbackText) return ids;
-					if (!ids?.entries?.length) return parseIds(fallbackText, name);
+					if (!ids) return parseIds(fallbackText, name);
+					// A found but empty table shadows shared, as the search path does
+					// (BG2EE's empty gemtrig.ids: LoadSymbol succeeds with no overrides).
+					if (!ids.entries.length) return ids;
 					// IdsTable.findString scans backward (last match wins), so append
 					// the game's entries after the shared fallback — game wins.
 					const gameText = ids.entries.map((e) => `${e.value} ${e.symbol}`).join("\n");

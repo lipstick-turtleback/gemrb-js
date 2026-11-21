@@ -596,3 +596,20 @@ game. Fixed in this pass:
   `ScrollBar.h:91`). Per HandleEvent, the scaled delta goes to the proxy or,
   when unhandled, bubbles to the parent (`View.cpp:673–684`). The speed
   reaches the GUI through a `WindowManager` service in place of `core`.
+
+## 2026-11-21 — BG2EE boot log triage (AR0701)
+
+- Boot no longer preloads every `class2kits` clab table. Reads are now
+  synchronous, so the warm-up had become an eager copy of what
+  `ApplyClab_internal` does lazily (`Actor.cpp:586–589`). It also logged EE
+  multiclass cells such as `FI01,PR01`, which GemRB never loads because
+  `ApplyClab2MC` applies each base class's clab (`Actor.cpp:760–784`).
+- An empty IDS resource is an empty table, because `IDSImporter::Open` accepts
+  an empty stream. GemRB's `unhardcoded/bg2ee/gemtrig.ids` is empty and
+  shadows the shared copy, so BG2EE applies no gemtrig overrides and
+  `NextTriggerObjectID` stays 0 (`GameScript.cpp:1590–1612`). The boot
+  fallback to the shared table now applies only when the resource is missing.
+- Messages left in place because GemRB prints them for the same data:
+  missing KB* scripts, the `CLABMA0x` and `CHMB1` tables, the `SPCONEFI` PRO,
+  and the `RNDMAG03` random item. `RANDITEM.2da` maps `RNDMAG` to
+  `RNDMAGIC.2da`, which defines only two rows (`Interface.cpp:3158–3219,3427`).

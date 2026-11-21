@@ -39,6 +39,18 @@ function fakeScheduler(resources) {
 
 const TWO_DA = "2DA V1.0\n0\nAREA\n0 AR0601\n1 AR0500\n";
 
+test("an empty IDS resource is an empty table, not a missing one (IDSImporter::Open)", () => {
+	const encoder = new TextEncoder();
+	const cache = createResourceCache(
+		fakeScheduler({ GEMTRIG: new Uint8Array(0), TRIGGER: encoder.encode("IDS\n0x4001 True()\n") }),
+		{ logger: quiet },
+	);
+	// BG2EE ships an empty gemtrig.ids that shadows the shared copy in the search path.
+	assert.deepEqual(cache.peekIds("gemtrig").entries, []);
+	assert.equal(cache.peekIds("trigger").symbolToValue.get("TRUE()"), 0x4001);
+	assert.equal(cache.peekIds("gemact"), null);
+});
+
 test("TLK cache reads on first use, shares one open file, retains text, closes invalid TLKs", async () => {
 	const bytes = buildTlk({ strings: [{ text: "One" }, { text: "Two" }] });
 	let opened = 0;

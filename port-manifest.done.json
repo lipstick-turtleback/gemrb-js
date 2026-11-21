@@ -4619,6 +4619,13 @@
 				"packages/engine/test/mouse-scroll-speed.test.js",
 				"packages/engine/test/gui-load.test.js"
 			]
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:586–589,760–784 + plugins/IDSImporter/IDSImporter.cpp (Open) + core/GameScript/GameScript.cpp:1590–1612 (BG2EE boot log parity)",
+			"target": "packages/engine/src/boot.js",
+			"status": "verified",
+			"notes": "r976: clab tables load lazily as in ApplyClab_internal (no eager warm-up of multiclass cells); an empty IDS is an empty table, so BG2EE's empty gemtrig.ids shadows the shared overrides as in GemRB.",
+			"tests": ["packages/engine/test/boot.test.js", "packages/engine/test/ee-real-data.test.js"]
 		}
 	]
 }
