@@ -14,15 +14,18 @@
 // resolved through GameData (the CREImporter); position/orientation come from the ARE
 // actor stub, not the CRE.
 
-import { AreaAnimation } from "../../core/AreaAnimation.js";
+import { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "../../core/AreaAnimation.js";
+import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
-import { CREItem } from "../../core/Inventory.js";
+import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { AreaMap } from "../../core/Map.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
 import { Point, Region } from "../../core/Region.js";
 import { Door } from "../../core/Scriptable/Door.js";
-import { importCreature } from "../CREImporter/CREImporter.js";
+import { CREVersion } from "../../core/versions.js";
+import { importCreature, putActor } from "../CREImporter/CREImporter.js";
+import { serializeAre } from "./AREFormat.js";
 
 /**
  * GetMap (AREImporter.cpp) — build an engine Map from a parsed ARE record
@@ -76,7 +79,7 @@ export function importArea(record, deps = {}) {
 					)
 				: null;
 		const c = map.addContainer(e.name, e.type, outline);
-		c.OriginalName = e.name;
+		c.OriginalName = e.name; // AREImporter.cpp:778
 		c.Pos = new Point(e.pos.x, e.pos.y);
 		c.BBox = new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h);
 		c.LockDifficulty = e.lockDifficulty;
@@ -109,6 +112,7 @@ export function importArea(record, deps = {}) {
 	for (const e of entities.doors ?? []) {
 		const door = new Door({ ...map.services, hasFeature: hasFeature ?? (() => false) });
 		door.setScriptName(e.longName);
+		door.OriginalName = e.longName; // AREImporter.cpp:951
 		door.setName(e.shortName);
 		door.setMap(map);
 		door.Flags = e.flags;
@@ -175,6 +179,11 @@ export function importArea(record, deps = {}) {
 		actor.setOrientation(clampToOrientation(ent.orientation), false);
 		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
 		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
+		// kept only to write them back (AREImporter.cpp:1060–1070,1090–1096,1162–1165)
+		actor.ignoredFields ??= {};
+		actor.ignoredFields.difficultyMargin = ent.difficultyMargin ?? 0;
+		actor.ignoredFields.maybeStar = ent.maybeStar ? ent.maybeStar.charCodeAt(0) : 0;
+		if (ent.altName) actor.ignoredFields.altName = ent.altName;
 		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
 		if (actor.services.scriptRuntime) {
 			for (const [kind, slot] of Object.entries(scriptSlots)) {
@@ -205,13 +214,20 @@ export function importArea(record, deps = {}) {
 		anim.startFrameRange = a.startFrameRange;
 		anim.skipcycle = a.skipCycle;
 		anim.startchance = a.startChance;
+		anim.unknown48 = a.unknown48 ?? 0; // seems utterly unused, but saved (:2311)
 		map.addAnimation(anim);
 	}
 
 	// Entrances then variables then notes (AREImporter.cpp:1546–1595).
 	// Entrances (AddEntranceToMap).
 	for (const e of entities.entrances ?? []) {
-		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+		// IgnoredGarbage is kept for the save (AREImporter.cpp:1578)
+		map.entrances.push({
+			name: e.name,
+			pos: e.pos,
+			face: e.face,
+			ignoredGarbage: e.ignoredGarbage,
+		});
 	}
 
 	// Area locals (AREImporter.cpp:1566–1580): name → dword value. (The VariablesCount==0
@@ -236,4 +252,313 @@ export function importArea(record, deps = {}) {
 	for (const door of tileMap?.getDoors?.() ?? [])
 		door.setDoorOpen(Boolean(door.isOpen()), false, 0);
 	return map;
+}
+
+const IE_AMBI_NOSAVE = 32; // Audio/Ambient.h:21
+const scriptName = (scriptable, index) => {
+	const script = scriptable.Scripts?.[index];
+	return script ? (script.getName?.() ?? script.name ?? "") : "";
+};
+const point = (p) => ({ x: p?.x ?? 0, y: p?.y ?? 0 });
+const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 });
+
+/**
+ * GetStoredFileSize + PutArea (AREImporter.cpp:1686–2620) for BG2 V1.0 areas: the live map
+ * as the record serializeAre lays out, so the ARE layout stays in one writer.
+ *
+ * The port mounts some area data only on the loaded record the Map keeps
+ * (services.area / services.areaEntities): weather, songs, the rest header,
+ * ambients (GetSongs/Ambient objects are not ported) and the area script name
+ * without a script runtime. Those come from that record; everything the game
+ * changes at runtime comes from the live objects. Player-set traps and tiled
+ * objects are not written yet.
+ * @param {import("../../core/Map.js").AreaMap} map
+ * @param {{ game?: object, hasFeature?: Function, putActor?: Function }} [services]
+ */
+export function exportArea(map, services = {}) {
+	const hasFeature = services.hasFeature ?? map.services.hasFeature ?? (() => false);
+	const header = map.services.area ?? {};
+	const loaded = map.services.areaEntities ?? {};
+	const writeActor = services.putActor ?? ((actor) => putActor(actor, { ...services, hasFeature }));
+	const tileMap = map.getTileMap?.() ?? map.tileMap;
+	// this one removes empty heaps and counts items, should be before (:1730–1731)
+	map.consolidateContainers();
+	const containers = tileMap?.getContainers?.() ?? [];
+	const doors = tileMap?.getDoors?.() ?? [];
+	const infoPoints = tileMap?.getInfoPoints?.() ?? [];
+
+	// PutVertices (:1993–2033): containers, then doors, then regions share one pool
+	const vertices = [];
+	const pool = (points) => {
+		const first = vertices.length;
+		for (const p of points ?? []) vertices.push(point(p));
+		return { first, count: (points ?? []).length };
+	};
+	const containerOutlines = containers.map((c) => pool(c.outline?.vertices));
+	const doorOutlines = doors.map((d) => {
+		const open = d.OpenTriggerArea?.() ?? d.doorTrigger?.statePolygon?.(true);
+		const closed = d.ClosedTriggerArea?.() ?? d.doorTrigger?.statePolygon?.(false);
+		return {
+			open: pool(open?.vertices),
+			closed: pool(closed?.vertices),
+			openIb: pool(d.open_ib),
+			closedIb: pool(d.closed_ib),
+		};
+	});
+	const regionOutlines = infoPoints.map((ip) =>
+		ip.outline
+			? pool(ip.outline.vertices)
+			: pool([ip.BBox.origin ?? { x: ip.BBox.x, y: ip.BBox.y }]),
+	);
+	const at = (slice) => (slice.count ? slice.first : 0);
+
+	// PutItems + PutContainers (:2035–2109)
+	const items = [];
+	const containerRecords = containers.map((c, i) => {
+		const itemIndex = items.length;
+		const count = c.inventory.getSlotCount();
+		for (let j = 0; j < count; j++) {
+			const ci = c.inventory.getSlotItem(j);
+			let flags = ci.Flags >>> 0;
+			if (hasFeature(GFFlags.MAGICBIT)) {
+				if (flags & IE_INV_ITEM.MAGICAL) flags |= IE_INV_ITEM.UNDROPPABLE;
+				else flags &= ~IE_INV_ITEM.UNDROPPABLE;
+			}
+			items.push({
+				resref: ci.ItemResRef.toUpperCase(),
+				expired: ci.Expired & 0xffff,
+				usages: [0, 1, 2].map((k) => ci.Usages[k] & 0xffff),
+				flags: (flags & (IE_INV_ITEM.ACQUIRED - 1)) >>> 0,
+			});
+		}
+		return {
+			name: c.OriginalName || c.getScriptName(),
+			pos: point(c.Pos),
+			type: c.containerType,
+			lockDifficulty: c.LockDifficulty,
+			flags: c.Flags >>> 0,
+			trapDetectionDifficulty: c.TrapDetectionDiff,
+			trapRemovalDifficulty: c.TrapRemovalDiff,
+			trapped: c.Trapped,
+			trapDetected: c.TrapDetected,
+			launchPos: point(c.TrapLaunch),
+			bbox: bbox(c.BBox),
+			itemIndex: count ? itemIndex : 0,
+			itemCount: count,
+			script: scriptName(c, 0),
+			firstIndex: at(containerOutlines[i]),
+			vertexCount: containerOutlines[i].count,
+			triggerRange: 0, // vertex count is made short
+			keyResRef: c.KeyResRef ?? "",
+			openFailureText: c.OpenFail >>> 0,
+		};
+	});
+
+	// PutDoors (:1885–1974). Sanitized default sounds go back to empty.
+	const defaults = services.defaultSounds ?? [];
+	const sound = (ref) =>
+		!ref || defaults.some((d) => d && d.toUpperCase() === ref.toUpperCase()) ? "" : ref;
+	const doorRecords = doors.map((d, i) => {
+		const v = doorOutlines[i];
+		return {
+			longName: d.OriginalName || d.getScriptName(),
+			shortName: d.ID,
+			flags: d.Flags >>> 0,
+			openFirstVertex: at(v.open),
+			openVerticesCount: v.open.count,
+			closedVerticesCount: v.closed.count,
+			closedFirstVertex: at(v.closed),
+			openedBBox: bbox(d.OpenBBox ?? d.BBox),
+			closedBBox: bbox(d.ClosedBBox),
+			openFirstImpeded: at(v.openIb),
+			openImpededCount: v.openIb.count,
+			closedImpededCount: v.closedIb.count,
+			closedFirstImpeded: at(v.closedIb),
+			hp: d.hp,
+			ac: d.ac,
+			openSound: sound(d.OpenSound),
+			closeSound: sound(d.CloseSound),
+			cursor: d.Cursor,
+			trapDetectionDifficulty: d.TrapDetectionDiff,
+			trapRemovalDifficulty: d.TrapRemovalDiff,
+			trapped: d.Trapped,
+			trapDetected: d.TrapDetected,
+			trapLaunch: point(d.TrapLaunch),
+			keyResRef: d.KeyResRef ?? "",
+			script: scriptName(d, 0),
+			discoveryDifficulty: d.DiscoveryDiff,
+			lockDifficulty: d.LockDifficulty,
+			toOpen: [point(d.toOpen?.[0]), point(d.toOpen?.[1])],
+			openFailureText: d.LockedStrRef >>> 0,
+			linkedInfo: d.LinkedInfo ?? "",
+			nameStrRef: d.NameStrRef >>> 0,
+			dialog: d.getDialog?.() ?? "",
+		};
+	});
+
+	// PutRegions (:2111–2165). ST_PROXIMITY/TRIGGER/TRAVEL (1/2/3) store as 0/1/2.
+	const infoRecords = infoPoints.map((ip, i) => ({
+		name: ip.OriginalName || ip.getScriptName(),
+		type: (ip.Type - 1) & 0xffff,
+		bbox: bbox(ip.BBox),
+		vertexCount: regionOutlines[i].count,
+		firstVertex: regionOutlines[i].first,
+		cursor: ip.Cursor,
+		destination: (ip.Destination ?? "").toUpperCase(),
+		entrance: ip.EntranceName ?? "",
+		flags: ip.Flags >>> 0,
+		overheadText: ip.StrRef >>> 0,
+		trapDetectionDifficulty: ip.TrapDetectionDiff,
+		trapRemovalDifficulty: ip.TrapRemovalDiff,
+		trapped: ip.Trapped,
+		trapDetected: ip.TrapDetected,
+		infoLaunchPoint: point(ip.TrapLaunch),
+		keyResRef: ip.KeyResRef ?? "",
+		script: scriptName(ip, 0),
+		usePoint: point(ip.UsePoint),
+	}));
+
+	// PutActors (:2208–2280): only saved actors; party, familiars and globals live in the GAM
+	const actors = [];
+	for (let i = 0; i < map.getActorCount(false); i++) {
+		const ac = map.getActor(i, false);
+		const ignored = ac.ignoredFields ?? {};
+		// the reference is kept for save diffing purposes (:2260–2268)
+		let creResRef = "";
+		if (ac.creVersion === CREVersion.V1_1)
+			creResRef = `*${ac.getScriptName().slice(1, 8)}`.toUpperCase();
+		const blank = { override: "", general: "", class: "", race: "", default: "" };
+		actors.push({
+			name: ignored.origScriptName ?? "",
+			pos: point(ac.Pos),
+			destination: point(ac.HomeLocation),
+			flags: 0, // used fields flag always 0 for saved areas
+			spawned: ac.Spawned & 0xffff,
+			maybeStar: ignored.maybeStar ? String.fromCharCode(ignored.maybeStar) : "",
+			difficultyMargin: ignored.difficultyMargin ?? 0,
+			animationID: 0,
+			orientation: ac.getOrientation(),
+			removalTime: ac.Timers.removalTime >>> 0,
+			maxDistance: ac.maxWalkDistance & 0xffff,
+			schedule: ac.appearance >>> 0,
+			talkCount: ac.TalkCount >>> 0,
+			dialog: "", // resolved and stored in the CRE part
+			scripts: { ...blank, specifics: ac.getScript(2 /* SCR_SPECIFICS */, true, true) },
+			creResRef,
+			altName: ignored.altName ?? "",
+			embedded: true,
+			embeddedCre: writeActor(ac),
+		});
+	}
+
+	// PutAnimations (:2282–2314)
+	const animations = (map.animations ?? []).map((an) => {
+		let height = an.height;
+		let flags = an.flags;
+		if (hasFeature(GFFlags.IMPLICIT_AREAANIM_BACKGROUND)) {
+			height -= ANI_PRI_BACKGROUND;
+			flags &= ~AreaAnimationFlags.NoWall;
+		}
+		if (hasFeature(GFFlags.AUTOMAP_INI))
+			flags =
+				(an.originalFlags & ~AreaAnimationFlags.Active) | (an.flags & AreaAnimationFlags.Active);
+		return {
+			name: an.Name,
+			pos: point(an.Pos),
+			appearance: an.appearance >>> 0,
+			bamResRef: an.BAM,
+			sequence: an.sequence,
+			frame: an.frame,
+			flags: flags >>> 0,
+			height,
+			transparency: an.transparency,
+			startFrameRange: an.startFrameRange,
+			startChance: an.startchance,
+			skipCycle: an.skipcycle,
+			paletteRef: an.PaletteRef ?? "",
+			unknown48: an.unknown48 ?? 0,
+		};
+	});
+
+	// PutSpawns (:2167–2201), PutEntrances (:2316–2326), PutVariables (:2328–2338)
+	const spawns = map.spawns.map((sp) => ({
+		name: sp.name,
+		pos: point(sp.pos),
+		creatures: [...sp.creatures],
+		difficulty: sp.difficulty,
+		frequency: sp.frequency,
+		method: sp.method,
+		spawnDuration: sp.spawnDuration,
+		randomWalkDistance: sp.randomWalkDistance,
+		otherWalkDistance: sp.otherWalkDistance,
+		maximum: sp.maximum,
+		enabled: sp.enabled,
+		appearance: sp.appearance,
+		dayChance: sp.dayChance,
+		nightChance: sp.nightChance,
+	}));
+	const entrances = map.entrances.map((e) => ({
+		name: e.name,
+		pos: point(e.pos),
+		face: e.face,
+		ignoredGarbage: e.ignoredGarbage,
+	}));
+	const variables = [...map.locals.keys()].map((key) => ({
+		name: key.toUpperCase(),
+		value: map.locals.get(key) >>> 0,
+	}));
+
+	// PutAmbients (:2340–2366): only the saved ones
+	const ambients = (map.ambients ?? loaded.ambients ?? [])
+		.filter((am) => !(am.flags & IE_AMBI_NOSAVE))
+		.map((am) => ({ ...am, origin: point(am.origin), sounds: [...(am.sounds ?? [])] }));
+
+	// PutMapnotes (:2368–2411), the BG2 layout
+	const notes = map.mapnotes.map((mn, i) => ({
+		point: point(mn.Pos),
+		strref: mn.strref >>> 0,
+		location: 1,
+		color: mn.color,
+		id: 11 + i,
+	}));
+
+	return {
+		name: map.getScriptName(),
+		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
+		lastSave: (services.game ?? map.services.game)?.gameTime >>> 0,
+		areaFlags: map.AreaFlags >>> 0,
+		areaType: map.AreaType,
+		rainProbability: header.rainProbability ?? 0,
+		snowProbability: header.snowProbability ?? 0,
+		fogProbability: header.fogProbability ?? 0,
+		lightningProbability: header.lightningProbability ?? 0,
+		// the saved area script is in the last script slot (:1855–1861)
+		scriptName: scriptName(map, 7) || header.scriptName || "",
+		dream1: map.dreams?.[0] ?? "",
+		dream2: map.dreams?.[1] ?? "",
+		entities: {
+			actors,
+			infoPoints: infoRecords,
+			spawns,
+			entrances,
+			containers: containerRecords,
+			items,
+			vertices,
+			ambients,
+			variables,
+			exploredBitmap: map.exploredBitmap
+				? new Uint8Array(map.exploredBitmap.data())
+				: new Uint8Array(),
+			doors: doorRecords,
+			animations,
+			songs: loaded.songs ?? null,
+			restHeader: map.restHeader ?? null,
+			notes,
+		},
+	};
+}
+
+/** PutArea (AREImporter.cpp:2558–2614) — the live map as ARE bytes. */
+export function putArea(map, services = {}) {
+	return serializeAre(exportArea(map, services));
 }

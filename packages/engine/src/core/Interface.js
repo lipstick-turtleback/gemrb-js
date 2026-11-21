@@ -2,13 +2,14 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 36% (partial)
+// Readiness: 37% (partial) / 36% (partial)
 // Priority: wave 5; target packages/engine/src/core/GameData.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
+import { putArea } from "../plugins/AREImporter/AREImporter.js";
 import {
 	CachedDirectoryImporter,
 	CachePathImporter,
@@ -25,7 +26,7 @@ import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { roll as coreRoll } from "./RNG.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
-import { CachePath } from "./Streams/FileCache.js";
+import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
 import { dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
 
@@ -319,6 +320,41 @@ function addGameOverrides(rm, config) {
 		() => new CachedDirectoryImporter(),
 		flags | RM_SILENT,
 	);
+}
+
+/**
+ * SwapoutArea (Interface.cpp:3739–3770) — write the live area into CachePath, where the
+ * resource search finds it before the game data; AF_NOSAVE areas (ambushes) are removed
+ * from the cache instead. A failed write also removes it.
+ * @param {import("./Map.js").AreaMap} map
+ * @param {{ log?: Function } & object} [services] the ARE writer's services (see exportArea)
+ * @returns {number} 0, as upstream
+ */
+export function swapoutArea(map, services = {}) {
+	const path = pathJoinExt(CachePath, map.getScriptRef(), "are");
+	const removeFromCache = () => {
+		for (const key of [...cacheDirectory.keys()])
+			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
+	};
+	// refuse to save ambush areas, for example
+	if (map.AreaFlags & 1 /* AF_NOSAVE */) {
+		services.log?.("DEBUG", "Core", `Not saving area ${map.getScriptName()}`);
+		removeFromCache();
+		return 0;
+	}
+	let bytes;
+	try {
+		bytes = putArea(map, services);
+	} catch (error) {
+		services.log?.("WARNING", "Core", `Area removed: ${map.getScriptName()} (${error.message})`);
+		removeFromCache();
+		return 0;
+	}
+	removeFromCache();
+	const str = new CacheFileStream(pathJoinExt(CachePath, map.getScriptName(), "are"));
+	str.write(bytes);
+	str.close();
+	return 0;
 }
 
 /**

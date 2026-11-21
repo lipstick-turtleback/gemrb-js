@@ -486,6 +486,11 @@ export class GameScript {
 		this.releaseCachedScript = null;
 	}
 
+	/** GetName (GameScript.h:364). */
+	getName() {
+		return this.name;
+	}
+
 	/** Cache lifetime follows slot ownership (GameScript.cpp:1811–1814). */
 	dispose() {
 		this.releaseCachedScript?.();

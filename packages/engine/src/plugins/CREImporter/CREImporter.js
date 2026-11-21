@@ -539,7 +539,9 @@ export function exportCreature(actor, services = {}) {
 
 	// PutKnownSpells, PutSpellPages, PutMemorizedSpells (:2433–2501)
 	const book = actor.spellbook;
-	const bonuses = services.gameData?.getBonusSpells?.(actor.getStat(IE.IE_WIS)) ?? [];
+	const bonuses =
+		(services.gameData ?? actor.services.gameData)?.getBonusSpells?.(actor.getStat(IE.IE_WIS)) ??
+		[];
 	let spellIndex = 0;
 	for (let i = 0; i < book.getTypes(); i++) {
 		for (let j = 0; j < book.getSpellLevelCount(i); j++) {
@@ -577,8 +579,10 @@ export function exportCreature(actor, services = {}) {
 
 	// PutInventory (:1941–2009): items in slottype SAVEORDER, so the cloak moves
 	const inventorySize = 38;
-	const slotTypes = services.gameData?.loadTable?.("slottype", true);
-	const querySlot = services.querySlot ?? ((row) => row);
+	// core->QuerySlot and the slottype table: the same seams ReadInventory used for this actor
+	const gameData = services.gameData ?? actor.services.gameData;
+	const slotTypes = gameData?.loadTable?.("slottype", true);
+	const querySlot = services.querySlot ?? actor.services.querySlot ?? ((row) => row);
 	const order = [];
 	for (let i = 0; i < inventorySize; i++) {
 		const row = slotTypes ? slotTypes.findTableValue("SAVEORDER", i) : i + 1;

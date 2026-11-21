@@ -1108,7 +1108,7 @@ export function serializeAre(input) {
 			.i16(n.point.y)
 			.u32(n.strref ?? 0);
 		w.u16(n.location ?? 0).u16(n.color ?? 0);
-		w.pad(40);
+		w.u32(n.id ?? 0).pad(36); // PutMapnotes writes 11 + i here (AREImporter.cpp:2401–2405)
 	}
 	return w.build();
 }

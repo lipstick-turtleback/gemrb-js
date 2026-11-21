@@ -716,3 +716,40 @@ game. Fixed in this pass:
   - FirstApply blank;
   - while-equipped (timing 2) effects not saved, since `Persistent` refuses
     them (two in the demo).
+
+## 2026-11-21 — Live ARE writing and SwapoutArea (round 981)
+
+- `exportArea` is the live-state half of `AREImporter::PutArea` for BG2 V1.0
+  (`AREImporter.cpp:1686–2614`), and `serializeAre` keeps the layout. It covers:
+  - saved actors with their CREs embedded through `putActor`, and stubs written
+    as GemRB writes them (the CRE's script name, a starred reference for V1_1,
+    a blank dialog and blank non-specifics scripts);
+  - regions, doors and containers in one vertex pool, in `PutVertices` order
+    (containers, doors, regions);
+  - container items after `ConsolidateContainers`;
+  - spawns, entrances, locals, BG2 map notes (with the 11 + i id), animations
+    and the explored bitmap.
+- The port keeps weather, songs, the rest header and ambients only on the
+  loaded record (`services.area` / `areaEntities`), so the writer reads them
+  there. `GetSongs` and the `Ambient` objects are not ported, which means
+  script changes to ambients are not saved yet. Player-set traps and tiled
+  objects are not written yet.
+- `Interface.swapoutArea` writes the area into the in-memory `CachePath`, where
+  the resource search finds it first. AF_NOSAVE areas and failed writes are
+  removed from the cache (`Interface.cpp:3739–3770`).
+- Verified on all 8 BG2 demo areas: load, swap out, drop the live map, reload
+  from the cache, write again. Everything matches except two things GemRB
+  also changes: same-height animations reverse order on every load, because
+  `Map::AddAnimation` inserts before equal heights, and morale recovery runs
+  during load.
+- Bugs found and fixed:
+  - `GameScript.getName()` (`GameScript.h:364`) was missing. Any
+    `Actor.getScript` on a live script slot threw.
+  - `exportCreature` mapped CRE slot rows to inventory slots by identity. It
+    now uses the actor's own `querySlot` and slottype seams, as the import did.
+    The CRE unit test had passed only because both sides used identity.
+  - Reading `IE_MORALERECOVERYTIME` (round 979) turns on morale recovery
+    (`Actor.js:7360–7369`). It used to reset morale to 10.
+- Area switching still parks live maps in `Game.swappedOutMaps`. Moving it onto
+  `swapoutArea` also needs the saved-game source behind `CachePath`. GemRB
+  extracts the SAV into the cache, so swapped-out areas overwrite it.
