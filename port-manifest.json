@@ -1253,7 +1253,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-21",
-		"round": 979,
+		"round": 980,
 		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1287,7 +1287,7 @@
 			"id": "save-writing",
 			"priority": "P0",
 			"title": "Write native saves (CreateSaveGame + GUISAVE)",
-			"detail": "Done (r977): optional platform write seam (makeDirectory/writeFile/unlink/removeDirectory; memory + Node; browser still read-only), VFS MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory, PosixFile OpenNew/OpenRW, BMPWriter, SaveGameIterator CreateSaveGame(named)/CreateSavePath/DeleteSaveGame and DoSaveGame with injected writers. r978: Interface::WriteGame + live GAMImporter PutGame (BG2/ToB) with the version kept from the loaded file. r979: CREImporter::PutActor (BG1/BG2) embeds live actors in the GAM by default. Next: verify PutActor across the demo Creature.bif, then SwapoutArea (ARE writer into the cache), SaveAllStores, WriteWorldMap and CompressSave (SAV packing) — then CanSave, quicksave (PruneQuickSave), the TlkOverride write side, the browser write seam (OPFS copy), GUISAVE. Pin each writer by byte round-trip against loaded slots.",
+			"detail": "Done (r977): optional platform write seam (makeDirectory/writeFile/unlink/removeDirectory; memory + Node; browser still read-only), VFS MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory, PosixFile OpenNew/OpenRW, BMPWriter, SaveGameIterator CreateSaveGame(named)/CreateSavePath/DeleteSaveGame and DoSaveGame with injected writers. r978: Interface::WriteGame + live GAMImporter PutGame (BG2/ToB) with the version kept from the loaded file. r979: CREImporter::PutActor (BG1/BG2) embeds live actors in the GAM by default. r980: PutActor verified across the demo Creature.bif. Next: SwapoutArea (ARE writer into the cache), SaveAllStores, WriteWorldMap and CompressSave (SAV packing) — then CanSave, quicksave (PruneQuickSave), the TlkOverride write side, the browser write seam (OPFS copy), GUISAVE. Pin each writer by byte round-trip against loaded slots.",
 			"cites": [
 				"SaveGameIterator.cpp",
 				"Interface.cpp",

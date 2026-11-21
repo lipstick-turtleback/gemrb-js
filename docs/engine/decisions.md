@@ -698,3 +698,21 @@ game. Fixed in this pass:
     in the browser.
 - Without a script runtime, the writer uses the CRE's loaded script names. GemRB
   always holds them in its script slots.
+
+## 2026-11-21 — PutActor checked against the BG2 demo (round 980)
+
+- All 3154 demo CREs go through load + `putActor`. The output keeps identity,
+  stats, items, known/memorized spells and spell pages, and every persistent
+  effect. A second write is byte-identical, so the writer reaches a fixpoint
+  after one save. `cre-real-disc.test.js` pins this under `GRB_TEST_DATA=1`.
+- No writer bug turned up. No file comes back byte-identical, because GemRB
+  writes differently from the original creature files:
+  - sections in its own order, and zero offsets for empty sections;
+  - `NONE` as the dialog of a V1_0 creature without one;
+  - the effective AC as the natural AC;
+  - BG2 (V1_1) pages without the stored priest wisdom bonus;
+  - items in `SAVEORDER`, with only the low three flag bits (`:1997–2006`);
+  - the equipped slot chosen on load by `EquipBestWeapon` (`:1139–1144`);
+  - FirstApply blank;
+  - while-equipped (timing 2) effects not saved, since `Persistent` refuses
+    them (two in the demo).
