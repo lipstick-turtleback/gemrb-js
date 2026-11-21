@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/ActionsWindow.py — the bottom BG2 action bar (GUIW 3).
+// The standard single-PC row, the group row and the action press handlers.
+// The spell/equipment sub-rows (UAW_SPELLS/UAW_EQUIPMENT, Spellbook.py and
+// SetupEquipmentIcons) are not ported yet: Cast/UseItem/Innate dispatch to the
+// host's interim spellbook/inventory through thin svc seams (marked below).
+
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { TargetMode } from "../core/GUI/GameControl.js";
+import { BitOp } from "../core/globals.js";
+import { IE_INV_ITEM } from "../core/Inventory.js";
+import { Modal } from "../core/Scriptable/Actor.js";
+import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
+import {
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+} from "../core/Spellbook.js";
+import { IE } from "../includes/ie_stats.js";
+import {
+	getInventoryInfo,
+	setActionIcon,
+	setBAM,
+	setItemIcon,
+	setSpellIcon,
+	setSprites,
+} from "../plugins/GUIScript/GUIScript.js";
+
+// ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
+const IS = {
+	FIGHTER: 0,
+	MAGE: 1,
+	THIEF: 2,
+	BARD: 4,
+	CLERIC: 5,
+	DRUID: 6,
+	MONK: 7,
+	PALADIN: 8,
+	RANGER: 9,
+	SORCERER: 10,
+	SHAMAN: 11,
+};
+
+/** GetSpelldata (GUIScript.cpp:8464–8500) — known-spell resrefs under a type mask. */
+function getSpelldata(pc, mask = 2047) {
+	const out = [];
+	const book = pc.spellbook;
+	if (!book) return out;
+	for (let type = 0; type < book.getTypes(); type++) {
+		if (!(mask & (1 << type))) continue;
+		for (const sm of book.spells[type] ?? []) {
+			for (const sp of sm.knownSpells) out.push(sp.SpellResRef.toUpperCase());
+		}
+	}
+	return out;
+}
+
+/** HasSpellinfoSpell (Spellbook.py:150–152). */
+function hasSpellinfoSpell(pc, resRef) {
+	return getSpelldata(pc).includes(resRef.toUpperCase());
+}
+
+/** The usable memo count SetQSpellBtn reads from GetUsableMemorizedSpells
+ * (Spellbook.py:32–54, ActionsWindow.py:281–293): non-depleted memorized entries. */
+function usableMemoCount(pc, bookType, resRef) {
+	let count = 0;
+	for (const sm of pc.spellbook?.spells[bookType] ?? []) {
+		for (const m of sm.memorizedSpells) {
+			if (m.Flags && m.SpellResRef.toUpperCase() === resRef.toUpperCase()) count++;
+		}
+	}
+	return count;
+}
+
+/** UnshiftBookType (ActionsWindow.py:1669–1670) — lowest set bit position. */
+function unshiftBookType(value) {
+	let v = value;
+	let i = 0;
+	while (v > 1) {
+		v >>= 1;
+		i++;
+	}
+	return i;
+}
+
+/** SetItemText (ActionsWindow.py:1568–1578). oneIsNone === -1 always shows the count. */
+function setItemText(btn, charges, oneIsNone) {
+	if (oneIsNone === -1) btn.setText(String(charges));
+	else if (charges && (charges > 1 || !oneIsNone)) btn.setText(String(charges));
+	else btn.setText("");
+}
+
+/** HasAnyActiveCasterLevel (ActionsWindow.py:497–509). */
+function hasAnyActiveCasterLevel(pc) {
+	let levels =
+		pc.getClassLevel(IS.MAGE) +
+		pc.getClassLevel(IS.SORCERER) +
+		pc.getClassLevel(IS.BARD) +
+		pc.getClassLevel(IS.CLERIC) +
+		pc.getClassLevel(IS.DRUID) +
+		pc.getClassLevel(IS.SHAMAN);
+	levels += Number(pc.getClassLevel(IS.PALADIN) >= 4);
+	levels += Number(pc.getClassLevel(IS.RANGER) >= 4);
+	return levels > 0;
+}
+
+/** CanUseActionButton (ActionsWindow.py:478–495) — BG2 uses class levels. */
+function canUseActionButton(pc, btnType) {
+	let capability = 0;
+	if (btnType === ACT.STEALTH) {
+		capability =
+			pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.MONK) + pc.getClassLevel(IS.RANGER);
+	} else if (btnType === ACT.THIEVING) {
+		capability = pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.BARD);
+	} else if (btnType === ACT.SEARCH) {
+		capability = pc.getClassLevel(IS.THIEF) + pc.getClassLevel(IS.SHAMAN);
+	}
+	return capability > 0;
+}
+
+/** Bind the GUIW action bar (OpenActionsWindowControls, ActionsWindow.py:127–131).
+ * svc: { gs, game, isEE, getFont, gc, pressQuickWeapon, spellCast, useItem,
+ *        openSpellbook(type), openEquipment(), playSound(ref) }. */
+export function bindActionsWindow(win, svc) {
+	const { gs, game, isEE, getFont, gc } = svc;
+	const buttons = Array.from({ length: GUIBT_COUNT }, (_, i) => win.getControl(i));
+	// UpdateActionsWindow sets the disabled overlay border and the count font
+	// (ActionsWindow.py:419–436). Button borders are not ported yet; the host
+	// draws the disabled tint from ButtonState.DISABLED.
+	const numberFont = getFont(isEE ? "NUMBER2" : "NUMBER");
+	for (const btn of buttons) {
+		btn.font = numberFont;
+		btn.setText("");
+		btn.setTooltip("");
+	}
+
+	const firstSelected = () => game.selected[0] ?? null;
+	const target = (mode) => {
+		gc.setTargetMode(mode);
+		refresh();
+	};
+	const modal = (state, sound) => {
+		const pc = firstSelected();
+		if (!pc) return;
+		pc.setModal(state);
+		if (sound) svc.playSound?.(sound);
+		refresh();
+	};
+	const qspell = (which) => {
+		const pc = firstSelected();
+		if (pc) svc.spellCast?.(pc, -2, which);
+		refresh();
+	};
+	const qitem = (action) => {
+		const pc = firstSelected();
+		if (pc) svc.useItem?.(pc, -2, action, -1);
+		refresh();
+	};
+	const qweapon = (which) => {
+		const pc = firstSelected();
+		if (pc) svc.pressQuickWeapon?.(pc, which);
+		refresh();
+	};
+	const stop = () => {
+		for (const actor of game.selected) actor.clearActions();
+		refresh();
+	};
+
+	// SetActionIcon resolves `${rowName}Pressed` (GUIScript.cpp:10543–10550).
+	const handlers = {
+		StealthPressed: () => modal(Modal.Stealth, "act_07"),
+		ThievingPressed: () => target(TargetMode.Pick),
+		// UAW_SPELLS row pending: the host interim spellbook stands in (thin seam).
+		CastPressed: () => svc.openSpellbook?.(null),
+		QSpell1Pressed: () => qspell(0),
+		QSpell2Pressed: () => qspell(1),
+		QSpell3Pressed: () => qspell(2),
+		TurnPressed: () => modal(Modal.TurnUndead, "act_06"),
+		TalkPressed: () => target(TargetMode.Talk),
+		// UAW_EQUIPMENT row pending: the host interim inventory stands in (thin seam).
+		UseItemPressed: () => svc.openEquipment?.(),
+		QItem1Pressed: () => qitem(ACT.QSLOT1),
+		QItem2Pressed: () => qitem(ACT.QSLOT2),
+		QItem3Pressed: () => qitem(ACT.QSLOT3),
+		QItem4Pressed: () => qitem(ACT.QSLOT4),
+		QItem5Pressed: () => qitem(ACT.QSLOT5),
+		InnatePressed: () => svc.openSpellbook?.(IE_SPELL_TYPE_INNATE),
+		DefendPressed: () => target(TargetMode.Defend),
+		AttackPressed: () => target(TargetMode.Attack),
+		QWeapon1Pressed: () => qweapon(0),
+		QWeapon2Pressed: () => qweapon(1),
+		QWeapon3Pressed: () => qweapon(2),
+		QWeapon4Pressed: () => qweapon(3),
+		BardSongPressed: () => modal(Modal.BattleSong, "act_01"),
+		StopPressed: stop,
+		SearchPressed: () => modal(Modal.DetectTraps),
+		DancePressed: () => modal(Modal.ShamanDance),
+	};
+
+	/** SetQSpellBtn (ActionsWindow.py:247–299). */
+	function setQSpellBtn(btn, pc, tmp, i) {
+		if (!pc.PCStats) return ButtonState.DISABLED;
+		const poi = pc.PCStats.QuickSpells[tmp].toLowerCase();
+		if (poi === "") return ButtonState.LOCKED; // unset slot, waiting to be used
+		setSpellIcon(gs, btn, poi, 1, 1, i + 1);
+		const memorized = hasSpellinfoSpell(pc, poi);
+		let bookType = pc.PCStats.QuickSpellBookType[tmp];
+		if (bookType > 0) bookType = unshiftBookType(bookType);
+		if (!memorized) {
+			setItemText(btn, 0, -1);
+			return ButtonState.LOCKED; // right-click can still rebind
+		}
+		const memorizedCount = usableMemoCount(pc, bookType, poi);
+		setItemText(btn, memorizedCount, -1); // always display memo count like the EEs
+		return memorizedCount ? ButtonState.UNPRESSED : ButtonState.LOCKED;
+	}
+
+	/** SetQSlotBtn (ActionsWindow.py:301–322). */
+	function setQSlotBtn(btn, pc, tmp, i) {
+		setBAM(gs, btn, "stonitem", 0, 0);
+		if (!pc.PCStats) return ButtonState.DISABLED;
+		const slot = pc.PCStats.QuickItemSlots[tmp];
+		if (slot !== 0xffff) {
+			const item = pc.inventory.getSlotItem(slot);
+			if (item) {
+				const header = pc.PCStats.QuickItemHeaders[tmp];
+				const usages = item.Usages[header];
+				setItemIcon(
+					gs,
+					btn,
+					item.ItemResRef,
+					header + 6,
+					item.Flags & IE_INV_ITEM.IDENTIFIED ? 2 : 1,
+					i + 1,
+				);
+				setItemText(btn, usages, false);
+			}
+		}
+		return ButtonState.UNPRESSED;
+	}
+
+	/** SetWeaponButton (ActionsWindow.py:1580–1637). fistDrawn is per-refresh. */
+	function setWeaponButton(btn, action, pc, invInfo, fistDrawnIn) {
+		let fistDrawn = fistDrawnIn;
+		const {
+			MagicSlot: magicSlot,
+			FistSlot: fistSlot,
+			WeaponSlot: weaponSlot,
+			UsedSlot: usedSlot,
+		} = invInfo;
+		setBAM(gs, btn, "stonweap", 0, 0);
+		let state = ButtonState.UNPRESSED;
+		const weaponNumber = action - ACT.WEAPON1;
+		let slot;
+		if (magicSlot === null) {
+			slot = pc.PCStats ? pc.PCStats.QuickWeaponSlots[weaponNumber] : weaponSlot + weaponNumber;
+		} else {
+			slot = magicSlot;
+			// upstream resets action to ACT_WEAPON1 here for IWD2 header indexing;
+			// the BG2 path reads QuickWeaponHeaders[weaponNumber] regardless.
+		}
+		if (slot === 0xffff) return { state, fistDrawn };
+		const item = pc.inventory.getSlotItem(slot);
+		if (!item) return { state, fistDrawn };
+		let item2ResRef = "";
+		const launcherSlot = item.LauncherSlot;
+		if (launcherSlot && launcherSlot !== fistSlot) {
+			const item2 = pc.inventory.getSlotItem(launcherSlot);
+			item2ResRef = item2?.ItemResRef ?? "";
+		}
+		if (slot === fistSlot) {
+			if (fistDrawn) fistDrawn = false;
+			else return { state, fistDrawn }; // empty weapon slot, already drawn
+		}
+		setItemIcon(
+			gs,
+			btn,
+			item.ItemResRef,
+			4,
+			item.Flags & IE_INV_ITEM.IDENTIFIED ? 2 : 1,
+			weaponNumber + 2,
+			item2ResRef,
+		);
+		if (pc.PCStats) {
+			setItemText(btn, item.Usages[pc.PCStats.QuickWeaponHeaders[weaponNumber]], true);
+		} else {
+			setItemText(btn, 0, true);
+		}
+		if (usedSlot === slot) {
+			// EnableBorder(0) pending: the host draws the wielded border from state.
+			state =
+				gc.getTargetMode() === TargetMode.Attack ? ButtonState.SELECTED : ButtonState.FAKEDISABLED;
+		}
+		return { state, fistDrawn };
+	}
+
+	/** SetupActionButton (ActionsWindow.py:324–547) — the BG2 branches. */
+	function setupActionButton(pc, action, btn, i, invInfo, fistDrawnIn) {
+		let fistDrawn = fistDrawnIn;
+		let state = ButtonState.UNPRESSED;
+		const modalState = pc.Modal.State;
+		if (action === ACT.INNATE) {
+			// GUICommon.GetClassRowName (GUICommon.py:342–356): clerics/thieves keep turning
+			const clastext = gs.gameData.loadTable("clastext");
+			const classRow = clastext?.findTableValue("CLASSID", pc.getStat(IE.IE_CLASS)) ?? -1;
+			const extraTurning = classRow >= 0 && clastext.getRowName(classRow) === "CLERIC_THIEF";
+			if (getSpelldata(pc, 1 << IE_SPELL_TYPE_INNATE).length === 0 && !extraTurning)
+				state = ButtonState.DISABLED;
+		} else if (action === ACT.CAST) {
+			if (
+				getSpelldata(pc, (1 << IE_SPELL_TYPE_INNATE) - 1).length === 0 ||
+				!hasAnyActiveCasterLevel(pc)
+			) {
+				state = ButtonState.DISABLED;
+			}
+		} else if (action === ACT.WIZARD || action === ACT.CLERIC) {
+			const spellType =
+				action === ACT.WIZARD ? 1 << IE_SPELL_TYPE_WIZARD : 1 << IE_SPELL_TYPE_PRIEST;
+			if (getSpelldata(pc, spellType).length === 0) state = ButtonState.DISABLED;
+		} else if (action === ACT.NONE) {
+			state = ButtonState.FAKEDISABLED;
+		} else if (action === ACT.USE) {
+			if (!invInfo.HasEquippedAbilities) state = ButtonState.DISABLED;
+		} else if (action === ACT.BARDSONG) {
+			if (!pc.getClassLevel(IS.BARD)) state = ButtonState.DISABLED;
+			else if (modalState === Modal.BattleSong) state = ButtonState.SELECTED;
+		} else if (action === ACT.TURN) {
+			if (pc.getStat(IE.IE_TURNUNDEADLEVEL) < 1) state = ButtonState.DISABLED;
+			else if (modalState === Modal.TurnUndead) state = ButtonState.SELECTED;
+		} else if (action === ACT.STEALTH) {
+			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			else if (modalState === Modal.Stealth) state = ButtonState.SELECTED;
+		} else if (action === ACT.SEARCH) {
+			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+			else if (modalState === Modal.DetectTraps) state = ButtonState.SELECTED;
+		} else if (action === ACT.THIEVING) {
+			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
+		} else if (action === ACT.DANCE) {
+			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;
+		} else if (action === ACT.TAMING) {
+			if (pc.getStat(IE.IE_ANIMALS) <= 0) state = ButtonState.DISABLED;
+		} else if (action >= ACT.WEAPON1 && action <= ACT.WEAPON4) {
+			const res = setWeaponButton(btn, action, pc, invInfo, fistDrawn);
+			state = res.state;
+			fistDrawn = res.fistDrawn;
+		} else if (action >= ACT.QSPELL1 && action <= ACT.QSPELL3) {
+			setBAM(gs, btn, "stonspel", 0, 0);
+			state = setQSpellBtn(btn, pc, action - ACT.QSPELL1, i);
+		} else if (
+			action === ACT.QSLOT1 ||
+			action === ACT.QSLOT2 ||
+			action === ACT.QSLOT3 ||
+			action === ACT.QSLOT4 ||
+			action === ACT.QSLOT5
+		) {
+			const tmp = {
+				[ACT.QSLOT1]: 0,
+				[ACT.QSLOT2]: 1,
+				[ACT.QSLOT3]: 2,
+				[ACT.QSLOT4]: 3,
+				[ACT.QSLOT5]: 4,
+			}[action];
+			state = setQSlotBtn(btn, pc, tmp, i);
+		}
+		return { state, fistDrawn };
+	}
+
+	/** SetupControls (ActionsWindow.py:1259–1321). */
+	function setupControls(pc, summons) {
+		const actionRow = pc.getActionButtonRow(new Array(GUIBT_COUNT));
+		const invInfo = getInventoryInfo(gs, pc);
+		let fistDrawn = true;
+		for (let i = 0; i < GUIBT_COUNT; i++) {
+			const btn = buttons[i];
+			const action = actionRow[i];
+			btn.setFlags(
+				ButtonFlags.NO_IMAGE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+				BitOp.SET,
+			);
+			setActionIcon(gs, btn, action === ACT.NONE ? -1 : action, i + 1, handlers);
+			const res = setupActionButton(pc, action, btn, i, invInfo, fistDrawn);
+			let state = res.state;
+			fistDrawn = res.fistDrawn;
+
+			// IE_DISABLEDBUTTON effect bits (ActionsWindow.py:1284–1300)
+			const disabledButton = pc.getStat(IE.IE_DISABLEDBUTTON);
+			const disablableAction =
+				action <= ACT.SKILLS || (action >= ACT.QSPELL1 && action <= ACT.QSPELL3);
+			let check = action;
+			if (disabledButton & (1 << 10) && action === ACT.BARDSONG) check = 10;
+			else if (disabledButton & (1 << 14) && action === ACT.SEARCH) check = 14;
+			if (action < 0 || (disablableAction && disabledButton & (1 << check)))
+				state = ButtonState.DISABLED;
+			// mage quick spells disabled while casting is disabled (IE_CASTING bit 2)
+			const disabledCasting = pc.getStat(IE.IE_CASTING);
+			if (action >= ACT.QSPELL1 && action <= ACT.QSPELL3 && pc.PCStats && disabledCasting & 4) {
+				let bookType = pc.PCStats.QuickSpellBookType[action - ACT.QSPELL1];
+				if (bookType > 0) bookType = unshiftBookType(bookType);
+				if (bookType === IE_SPELL_TYPE_WIZARD) state = ButtonState.DISABLED;
+			}
+			btn.setState(state);
+		}
+		if (summons) {
+			// UAW_BG2SUMMONS (ActionsWindow.py:487–503): group attack, no second
+			// weapon, quick spell slots disabled.
+			setActionIcon(gs, buttons[1], ACT.ATTACK, 2, handlers);
+			setActionIcon(gs, buttons[2], -1, 3, handlers);
+			for (let i = 0; i < 3; i++) {
+				setActionIcon(gs, buttons[3 + i], ACT.QSPELL1 + i, 4 + i, handlers);
+				buttons[3 + i].setState(ButtonState.DISABLED);
+			}
+		}
+	}
+
+	/** GroupControls (ActionsWindow.py:72–125) — talk/attack/stop + formations. */
+	function groupControls() {
+		setActionIcon(gs, buttons[0], ACT.TALK, 1, handlers); // BG2 leads with Talk (BG1: Defend)
+		buttons[0].setState(ButtonState.UNPRESSED);
+		setActionIcon(gs, buttons[1], ACT.ATTACK, 2, handlers);
+		buttons[1].setState(ButtonState.UNPRESSED);
+		setActionIcon(gs, buttons[2], ACT.STOP, 3, handlers);
+		buttons[2].setState(ButtonState.UNPRESSED);
+		for (let i = 3; i < 7; i++) setActionIcon(gs, buttons[i], -1, i + 1, handlers);
+		const formation = game.whichFormation;
+		for (let i = 0; i < 5; i++) {
+			const btn = buttons[7 + i];
+			const idx = game.formations[i];
+			btn.setFlags(ButtonFlags.RADIOBUTTON, BitOp.SET); // IE_GUI_BUTTON_NORMAL is 0
+			setSprites(gs, btn, "GUIBTBUT", 0, 0, 1, 2, 3);
+			setBAM(gs, btn, `FORM${idx}`, 0, 0);
+			btn.value = i;
+			btn.setAction(ControlAction.Click, () => {
+				game.whichFormation = btn.value; // GameSetFormation (GUIScript.cpp:4973–4975)
+				refresh();
+			});
+			btn.setTooltip(4935);
+			btn.setState(i === formation ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+		}
+	}
+
+	/** EmptyControls (ActionsWindow.py:28–41). */
+	function emptyControls() {
+		for (const btn of buttons) btn.setVisible(false);
+	}
+
+	let lastSnapshot = "";
+	/** UpdateActionsWindow (ActionsWindow.py:384–547). */
+	function refresh() {
+		const selected = game.selected.length;
+		if (selected === 0) {
+			emptyControls();
+		} else if (selected > 1) {
+			for (const btn of buttons) btn.setVisible(true);
+			groupControls();
+		} else {
+			for (const btn of buttons) btn.setVisible(true);
+			const pc = firstSelected();
+			// BG2 summons use the group-style row (ActionsWindow.py:447–455)
+			const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;
+			setupControls(pc, summons);
+		}
+		const snapshot = buttons
+			.map(
+				(b) =>
+					`${b.isVisible()}|${b.state}|${b.text}|${b.tooltip}|${b.picture?.Frame?.x ?? -1},${b.picture?.Frame?.y ?? -1}`,
+			)
+			.join(";");
+		const changed = snapshot !== lastSnapshot;
+		lastSnapshot = snapshot;
+		return changed;
+	}
+
+	refresh();
+	return { refresh };
+}

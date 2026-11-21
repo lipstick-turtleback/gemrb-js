@@ -919,7 +919,8 @@ test("store session: buy, sell, identify, rooms and rollback against a real stor
 	assert.ok(sess, "store opens");
 	const idx = sess.store.items.findIndex((i) => sess.price("sell", i.ItemResRef) > 0);
 	const entry = sess.store.items[idx];
-	const cost = sess.price("sell", entry.ItemResRef);
+	// SelectBuy prices the entry's actual charge/stack count (GUISTORE.py:1033–1039).
+	const cost = sess.purchasePrice(entry);
 	// not enough gold: nothing changes
 	eng.game.partyGold = cost - 1;
 	const before = sess.store.items.length;

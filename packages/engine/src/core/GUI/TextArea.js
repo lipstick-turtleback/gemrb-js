@@ -14,6 +14,13 @@ import { ScrollView } from "./ScrollView.js";
 import { TextContainer } from "./TextSystem/TextContainer.js";
 import { AutoresizeFlags, ViewFlags } from "./View.js";
 
+/** TextArea flags (TextArea.h:225–227). */
+export const TextAreaFlags = Object.freeze({
+	AutoScroll: 1, // scroll to the bottom when new text is appended
+	ClearHistory: 2, // purge old data as new data is added
+	Editable: 4, // text is editable
+});
+
 /** TextArea (TextArea.cpp) — a multi-line text Control with an optional scrollbar. */
 export class TextArea extends Control {
 	constructor(frame, font = null, capsFont = null, scrollbarTemplate = null) {
@@ -64,6 +71,46 @@ export class TextArea extends Control {
 		const region = this.scrollview.contentRegion();
 		this.textContainer.setFrameSize({ w: region.w + region.x, h: this.textContainer.frame.h });
 		this.scrollview.update();
+	}
+
+	/** LineHeight / ContentHeight (TextArea.cpp:520–530). */
+	lineHeight() {
+		return this.font?.LineHeight ?? 1;
+	}
+
+	contentHeight() {
+		return this.textContainer.frame.h;
+	}
+
+	/** TrimHistory (TextArea.cpp:425–444) — drop the top exclusion band.
+	 * Dialog history is never trimmed upstream (dialogBeginNode); the port has
+	 * no in-textarea dialog options yet, so the guard arrives with them. */
+	trimHistory(lines) {
+		const height = this.lineHeight() * lines;
+		this.scrollview.scrollDelta(new Point(0, height));
+		this.textContainer.deleteTopHeight(height);
+		this.updateTextFrame();
+	}
+
+	/** AppendText (TextArea.cpp:446–515) — the plain-text branch. Upstream defers
+	 * the 100-line history trim through a 500ms timer (TextArea.cpp:449–462);
+	 * the port trims synchronously because the control has no timer seam. */
+	appendText(text) {
+		if (this.flags & TextAreaFlags.ClearHistory) {
+			const heightLimit = this.lineHeight() * 100; // 100 lines of content
+			const currHeight = this.contentHeight();
+			if (currHeight > heightLimit) {
+				this.trimHistory(Math.floor((currHeight - heightLimit) / this.lineHeight()));
+			}
+		}
+		if (text.length) this.textContainer.appendText(text);
+		this.updateTextFrame();
+		if (this.flags & TextAreaFlags.AutoScroll) {
+			// scroll to the bottom (TextArea.cpp:505–510)
+			const bottom = this.contentHeight() - this.frame.h;
+			if (bottom > 0) this.scrollTo(new Point(0, -bottom));
+		}
+		this.markDirty();
 	}
 
 	setFrame(frame) {

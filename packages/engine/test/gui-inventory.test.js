@@ -10,14 +10,15 @@ import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { ASI, CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
+import { Color } from "../src/core/RGBAColor.js";
 import { Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
 import { StoreSession } from "../src/core/StoreSession.js";
+import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
 import { inventoryClosed, onDragItem } from "../src/GUIScripts/InventoryCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
+import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 import {
 	dragItem,
 	dropDraggedItem,
@@ -25,7 +26,6 @@ import {
 	getSlotItem,
 	isDraggingItem,
 } from "../src/plugins/GUIScript/GUIScript.js";
-import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 import { parsePlt } from "../src/plugins/PLTImporter/PLTImporter.js";
 
 test("GUI drag creation routes the release to the destination under the pointer", () => {
@@ -246,12 +246,16 @@ function bindShopping(eng, session) {
 	const chu = parseChu(bytes, "GUISTORE");
 	const manager = new WindowManager();
 	const loadWindow = (id) =>
-		createWindowFromChu(chu, chu.windows.findIndex((win) => win.windowId === id), {
-			windowManager: manager,
-			getString: eng.getString,
-			getFont: eng.cache.peekBamFont,
-			getAnimationFactory: eng.cache.peekBamFactory,
-		});
+		createWindowFromChu(
+			chu,
+			chu.windows.findIndex((win) => win.windowId === id),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
 	const window = loadWindow(2);
 	const footer = loadWindow(3);
 	const shop = bindStoreShoppingWindow(window, footer, {
@@ -276,8 +280,12 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	eng.game.selectPCSingle(pc.InParty);
 	let opened;
 	let closed = false;
-	eng.onStoreOpen = (ref) => { opened = ref; };
-	eng.onStoreClose = () => { closed = true; };
+	eng.onStoreOpen = (ref) => {
+		opened = ref;
+	};
+	eng.onStoreClose = () => {
+		closed = true;
+	};
 	eng.scriptRuntime.setCurrentStore("RIBALD3", pc.getGlobalID());
 	eng.scriptRuntime.setEventFlag(256); // EF_OPENSTORE (Interface.cpp)
 	assert.equal(opened, "RIBALD3");
@@ -313,7 +321,11 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	buy.performAction(ControlAction.Click);
 	assert.equal(eng.game.partyGold, 1);
 	assert.equal(entry.AmountInStock, 1);
-	assert.ok(eng.slotLayout().backpack.some((i) => pc.inventory.getSlotItem(i)?.ItemResRef === entry.ItemResRef));
+	assert.ok(
+		eng
+			.slotLayout()
+			.backpack.some((i) => pc.inventory.getSlotItem(i)?.ItemResRef === entry.ItemResRef),
+	);
 	footer.getControl(0).performAction(ControlAction.Click);
 	assert.equal(manager.isOpenWindow(window), false);
 	eng.leaveStore(opened);

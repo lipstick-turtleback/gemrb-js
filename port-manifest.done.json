@@ -1054,12 +1054,13 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea.",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea. · r995: AppendText (446–515) plain-text branch with AutoScroll bottom-pin and ClearHistory 100-line trim (TrimHistory 425–444); TextAreaFlags AutoScroll/ClearHistory/Editable (TextArea.h:225–227). Drives the authored GUIW message pane.",
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js",
-				"packages/engine/test/gui-records.test.js"
+				"packages/engine/test/gui-records.test.js",
+				"packages/engine/test/gui-hud.test.js"
 			],
 			"portPercent": null
 		},
@@ -1121,10 +1122,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r963: plain single-font line layout with margins and automatic height used by TextArea. Mixed spans, exclusions, editing and host projection remain pending.",
+			"notes": "r963: plain single-font line layout with margins and automatic height used by TextArea. Mixed spans, exclusions, editing and host projection remain pending. · r995: AppendText (649–668) and the top-band DeleteContentsInRect trim used by TextArea history.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
-				"packages/engine/test/ee-real-data.test.js"
+				"packages/engine/test/ee-real-data.test.js",
+				"packages/engine/test/gui-hud.test.js"
 			],
 			"portPercent": 0
 		},
@@ -3913,11 +3915,12 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names.",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js",
-				"packages/engine/test/gui-inventory.test.js"
+				"packages/engine/test/gui-inventory.test.js",
+				"packages/engine/test/gui-hud.test.js"
 			],
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"portPercent": 0

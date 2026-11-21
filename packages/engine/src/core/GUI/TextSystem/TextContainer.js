@@ -27,6 +27,29 @@ export class TextContainer extends View {
 		this.layoutContents();
 	}
 
+	/** AppendText (TextContainer.cpp:649–668) — append a span and relayout.
+	 * The plain-text seam keeps one string; mixed-font spans await the markup port. */
+	appendText(text) {
+		if (!text.length) return;
+		this.text += text;
+		this.layoutContents();
+	}
+
+	/** DeleteContentsInRect (TextContainer.cpp:337–360) for the top exclusion
+	 * band TextArea::TrimHistory uses: drop every line starting inside it. */
+	deleteTopHeight(height) {
+		let cut = 0;
+		for (const line of this.lines) {
+			if (line.y >= height) break;
+			cut = line.end;
+		}
+		if (cut > 0) {
+			this.text = this.text.slice(cut);
+			this.layoutContents();
+		}
+		return cut;
+	}
+
 	setFrame(frame) {
 		const resized = frame.w !== this.frame.w || frame.h !== this.frame.h;
 		super.setFrame(frame);

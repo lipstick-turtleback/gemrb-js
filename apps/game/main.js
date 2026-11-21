@@ -440,8 +440,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		}, 12000);
 	};
 	let showInventoryFeedback = null;
+	let bottomPane = null; // authored GUIW message pane + action bar (MessageWindow.py)
 	eng.onDisplayString = (text, actor, presentation) => {
 		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
+		// The authored message window is the visible game log (DisplayMessage.cpp:360
+		// formats "name - text"); the interim #combatlog stays as the debug drawer.
+		if (bottomPane) {
+			const name = actor?.getName?.();
+			bottomPane.appendMessage(name ? `${name} - ${text}` : text);
+		}
 		mainLogger.event(
 			LOG_LEVEL.MESSAGE,
 			"DisplayMessage",
@@ -1270,7 +1277,12 @@ async function boot(gameFilesystem, label, source = {}) {
 	const canUseHUD = () => eng.canIssuePlayerCommand() && !guiPreview?.hasModal();
 	const invokeMenuAction = (action) => {
 		if (!canUseHUD() || (guiActiveKey === "store" && action !== "game")) {
-			mainLogger.event(LOG_LEVEL.MESSAGE, "GUI", { action }, "Menu action unavailable in the current state");
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"GUI",
+				{ action },
+				"Menu action unavailable in the current state",
+			);
 			return;
 		}
 		if (action === "wizard" || action === "priest") guiPreview?.close();
@@ -1278,7 +1290,12 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const usePortrait = (pc, toggle) => {
 		if (!pc || !canUseHUD()) {
-			mainLogger.event(LOG_LEVEL.MESSAGE, "GUI", { pc: pc?.InParty }, "Party portrait unavailable in the current state");
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"GUI",
+				{ pc: pc?.InParty },
+				"Party portrait unavailable in the current state",
+			);
 			return;
 		}
 		if (gameUI.onPickPC(pc)) return;
@@ -1314,17 +1331,42 @@ async function boot(gameFilesystem, label, source = {}) {
 	void (async () => {
 		const packs = eng.isEE ? ["GUIW13", "GUIW10", "GUIW"] : ["GUIW08", "GUIW"];
 		for (const pack of packs) {
-			const panes = await Promise.all(
-				[0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })),
-			);
+			const panes = await Promise.all([0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })));
 			if (panes.some((pane) => !pane)) continue;
 			hudPanes = panes;
 			for (const pane of hudPanes) pane.attach(stage);
 			stage.classList.add("has-chu-hud");
+			// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
+			// stacked below, bottom-center. Cast/Use open the interim spellbook/inventory
+			// until the UAW_SPELLS/UAW_EQUIPMENT sub-rows are ported (thin host seams).
+			const bottom = await renderGuiWindow(eng, pack, 12, {
+				bottom: {
+					screenHeight: hudPanes[0].window.frame.h,
+					optionsWin: hudPanes[0].window,
+					portraitWin: hudPanes[1].window,
+					onPaneChange: () => {
+						hudPanes[0].repaint();
+						hudPanes[1].repaint();
+					},
+					openSpellbook: (type) => gameUI.openSpells?.(type ?? 1),
+					openEquipment: () => openTopWindow("inventory"),
+					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
+				},
+			});
+			if (bottom) {
+				bottomPane = bottom;
+				bottom.attach(stage);
+				// The authored message pane is the game log now; close the interim drawer.
+				if (gameLog.isOpen()) gameLog.toggle();
+			} else {
+				mainLogger.warning("GUI", "Could not load authored bottom panel");
+			}
 			return;
 		}
 		mainLogger.warning("GUI", "Could not load authored HUD windows");
-	})().catch((error) => mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message));
+	})().catch((error) =>
+		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
+	);
 	stage.addEventListener(
 		"pointerdown",
 		(event) => {
@@ -1933,9 +1975,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		if (now - lastHUDRefresh >= 100) {
 			lastHUDRefresh = now;
+			const hideGUI =
+				Boolean(eng.game.controlStatus & 16 /* CS_HIDEGUI */) || !eng.canIssuePlayerCommand();
 			for (const pane of hudPanes) {
-				pane.overlay.hidden = Boolean(eng.game.controlStatus & 16 /* CS_HIDEGUI */) || !eng.canIssuePlayerCommand();
+				pane.overlay.hidden = hideGUI;
 				pane.refresh();
+			}
+			if (bottomPane) {
+				bottomPane.overlay.hidden = hideGUI;
+				bottomPane.refresh();
 			}
 		}
 		// Freeze the clock while the host prepares resources or waits to start a manual save.

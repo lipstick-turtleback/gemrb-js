@@ -17,6 +17,7 @@ import { getPaperdollImages, WeaponType } from "../../core/CharAnimations.js";
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { ControlAction } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import {
@@ -675,7 +676,21 @@ export function getContainerItem(gs, actor, index) {
  * SetItemIcon (GUIScript.cpp:6513–6590), the Which 0/1 inventory-icon cases and the
  * extended-header use icons. Tooltip and F-key binding are left to the caller.
  */
-export function setItemIcon(gs, btn, itemResRef, which = 0) {
+/** GetUsedWeaponIcon (GUIScript.cpp:6462–6472) — melee/ranged ability icon. */
+function getUsedWeaponIcon(gs, item, which) {
+	const ieh = item.getWeaponHeader(false) ?? item.getWeaponHeader(true);
+	return gs.gameData.getAnySprite(ieh ? ieh.UseIcon : item.ItemIcon, -1, which, true);
+}
+
+export function setItemIcon(
+	gs,
+	btn,
+	itemResRef,
+	which = 0,
+	tooltip = 0,
+	functionKey = 0,
+	item2ResRef = "",
+) {
 	if (!btn) return scriptError("SetItemIcon", "no button");
 	if (!itemResRef) {
 		btn.setPicture(null);
@@ -689,6 +704,7 @@ export function setItemIcon(gs, btn, itemResRef, which = 0) {
 	}
 	btn.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 	let picture = null;
+	let setpicture = true;
 	if (which === 0 || which === 1) {
 		picture = gs.gameData.getAnySprite(item.ItemIcon, -1, which, true);
 	} else if (which === 2) {
@@ -697,14 +713,28 @@ export function setItemIcon(gs, btn, itemResRef, which = 0) {
 			const part = gs.gameData.getAnySprite(item.DescriptionIcon, -1, i, true);
 			if (part) btn.stackPicture(part);
 		}
-		return item;
+		setpicture = false;
+	} else if (which === 4 || which === 5) {
+		// GUIScript.cpp:6550–6568 — weapon icon, projectile stacked beneath
+		picture = getUsedWeaponIcon(gs, item, which - 4);
+		if (item2ResRef) {
+			btn.setPicture(null);
+			const item2 = gs.gameData.getItem(item2ResRef, true);
+			if (item2) {
+				const picture2 = gs.gameData.getAnySprite(item2.ItemIcon, -1, which - 4, true);
+				if (picture2) btn.stackPicture(picture2);
+			}
+			if (picture) btn.stackPicture(picture);
+			setpicture = false;
+		}
 	} else if (which >= 6) {
 		const eh = item.getExtHeader(which - 6);
 		if (eh) picture = gs.gameData.getAnySprite(eh.UseIcon, -1, 0, true);
 	} else {
 		Log(LogLevel.WARNING, "GUIScript", "SetItemIcon: icon type {} not ported", which);
 	}
-	btn.setPicture(picture);
+	if (setpicture) btn.setPicture(picture);
+	if (tooltip) btn.setTooltip(item.getItemName(tooltip === 2));
 	return item;
 }
 
@@ -749,4 +779,117 @@ export function setPlt(gs, button, ref, colors, type) {
 	for (const sprite of sprites) button.stackPicture(sprite);
 	if (sprites.length === 2) button.setFlags(ButtonFlags.BG1_PAPERDOLL, BitOp.OR);
 	else if (type === 0) button.setFlags(ButtonFlags.BG1_PAPERDOLL, BitOp.NAND);
+}
+
+/** ReadActionButtons (GUIScript.cpp:10462–10481) — guibtact.2da: four BAM
+ * cycles, tooltip strref, BAM resref and the row name (the action event).
+ * Cached on the gs instance (upstream keeps process-global arrays). */
+export function readActionButtons(gs) {
+	if (gs._actionButtons) return gs._actionButtons;
+	const tab = gs.gameData.loadTable("guibtact");
+	if (!tab) {
+		Log(LogLevel.ERROR, "GUIScript", "ReadActionButtons: guibtact.2da not found");
+		return null;
+	}
+	const rows = [];
+	for (let i = 0; i < tab.getRowCount(); i++) {
+		rows.push({
+			cycles: [0, 1, 2, 3].map((c) => tab.queryFieldUnsigned(i, c, 0)),
+			tooltip: tab.queryFieldAsStrRef(i, 4),
+			resref: tab.queryField(i, 5),
+			event: tab.getRowName(i),
+		});
+	}
+	gs._actionButtons = rows;
+	return rows;
+}
+
+/** Button_SetActionIcon (GUIScript.cpp:10508–10560) — image, tooltip and the
+ * Click/RightClick handlers from the guibtact row. `handlers` maps
+ * `${event}Pressed` / `${event}RightPressed` (the Python dict lookup).
+ * Hotkeys (GEM_FUNCTIONX) stay with the host keymap: Control has no registry. */
+export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
+	if (!btn) return scriptError("SetActionIcon", "no button");
+	const rows = readActionButtons(gs);
+	if (!rows || index >= rows.length)
+		return scriptError("SetActionIcon", `bad action index ${index}`);
+	// preserve the button's place for the quickslot handlers
+	btn.value = functionKey - 1;
+	if (index < 0) {
+		btn.setImage(ButtonImage.None, null);
+		btn.setAction(ControlAction.Click, null);
+		btn.setAction(ControlAction.RightClick, null);
+		btn.setTooltip("");
+		return null;
+	}
+	const row = rows[index];
+	const bam = gs.gameData.getFactoryResource(row.resref, SClassID.IE_BAM_CLASS_ID, false);
+	if (!bam) return scriptError("SetActionIcon", `${row.resref} BAM not found`);
+	btn.setImage(ButtonImage.Unpressed, bam.getFrame(row.cycles[0], 0));
+	btn.setImage(ButtonImage.Pressed, bam.getFrame(row.cycles[1], 0));
+	btn.setImage(ButtonImage.Selected, bam.getFrame(row.cycles[2], 0));
+	btn.setImage(ButtonImage.Disabled, bam.getFrame(row.cycles[3], 0));
+	btn.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.NAND);
+	// The engine's 2DA parser uppercases row names (2DAImporter.js parse2da);
+	// GemRB preserves file case for the Action%sPressed dict lookup
+	// (GUIScript.cpp:10543–10550), so match the handlers case-insensitively.
+	const findHandler = (suffix) => {
+		const want = `${row.event}${suffix}`.toLowerCase();
+		for (const [name, fn] of Object.entries(handlers)) {
+			if (name.toLowerCase() === want) return fn;
+		}
+		return null;
+	};
+	btn.setAction(ControlAction.Click, findHandler("Pressed"));
+	btn.setAction(ControlAction.RightClick, findHandler("RightPressed"));
+	if (row.tooltip >= 0) btn.setTooltip(row.tooltip);
+	return null;
+}
+
+/** GControl.SetBAM (GUIClasses.py:343–344) — SetPicture(GetSprite(...)). */
+export function setBAM(gs, btn, resref, cycle, frame) {
+	if (!btn) return scriptError("SetBAM", "no button");
+	btn.setPicture(gs.gameData.getAnySprite(resref, cycle, frame, true));
+	return btn;
+}
+
+/** Button_SetSpellIcon (GUIScript.cpp:6380–6425) — memorized or spellbook icon. */
+export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKey = 0) {
+	if (!btn) return scriptError("SetSpellIcon", "no button");
+	if (!spellResRef) {
+		btn.setPicture(null);
+		return null;
+	}
+	const spell = gs.gameData.getSpell(spellResRef, true);
+	if (!spell) {
+		btn.setPicture(null);
+		Log(LogLevel.ERROR, "GUIScript", "SetSpellIcon: spell not found: {}", spellResRef);
+		return null;
+	}
+	const iconResRef = type ? spell.extHeaders?.[0]?.memorisedIcon : spell.SpellbookIcon;
+	const af = gs.gameData.getFactoryResource(iconResRef, SClassID.IE_BAM_CLASS_ID, true);
+	if (!af) return scriptError("SetSpellIcon", `${iconResRef} BAM not found`);
+	// PST packs four states in cycle 0; others overlay one picture (GUIScript.cpp:6408–6417)
+	if ((af.cycles[0]?.FramesCount ?? 0) === 4) {
+		btn.setImage(ButtonImage.Unpressed, af.getFrame(0, 0));
+		btn.setImage(ButtonImage.Pressed, af.getFrame(1, 0));
+		btn.setImage(ButtonImage.Selected, af.getFrame(2, 0));
+		btn.setImage(ButtonImage.Disabled, af.getFrame(3, 0));
+	} else {
+		btn.setPicture(af.getFrame(0, 0));
+	}
+	if (tooltip) btn.setTooltip(spell.SpellName);
+	return null;
+}
+
+/** GemRB.GetInventoryInfo (GUIScript.cpp:8778–8800). */
+export function getInventoryInfo(gs, actor) {
+	const magicSlot = Inventory.getMagicSlot();
+	return {
+		MagicSlot: actor.inventory.isSlotEmpty(magicSlot) ? null : magicSlot,
+		FistSlot: Inventory.getFistSlot(),
+		WeaponSlot: Inventory.getWeaponSlot(),
+		UsedSlot: actor.inventory.getEquippedSlot(),
+		HasEquippedAbilities: actor.inventory.getEquipmentInfo([], 0, 0),
+	};
 }

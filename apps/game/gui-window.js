@@ -6,8 +6,10 @@
 import {
 	ButtonFlags,
 	ButtonState,
+	bindActionsWindow,
 	bindLoadWindow,
 	bindMenuWindow,
+	bindMessageWindow,
 	bindOptionsWindow,
 	bindPortraitWindow,
 	bindRecordsWindow,
@@ -220,7 +222,16 @@ function mountScrollbar(overlay, win, bar, textId) {
 	};
 }
 
-function mountCaption(overlay, win, control, activate, getString, iconButton = false, nativeFont, keepDisabled = false) {
+function mountCaption(
+	overlay,
+	win,
+	control,
+	activate,
+	getString,
+	iconButton = false,
+	nativeFont,
+	keepDisabled = false,
+) {
 	const button = control.ControlType === ControlType.BUTTON;
 	const target = document.createElement(button ? "button" : "div");
 	target.className = button ? "chu-button" : "chu-label";
@@ -394,6 +405,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const records = chuName === "GUIREC" && services.pc;
 	const options = chuName === "GUIOPT" && services.options;
 	const hud = services.hud;
+	const bottom = winIndex === 12 ? services.bottom : null;
 	const store = chuName === "GUISTORE" && services.store;
 	const load = chuName === "GUILOAD" && services.onLoad;
 	const save = chuName === "GUISAVE" && services.onSave;
@@ -433,15 +445,57 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		getHours: () => eng.time.getHour(eng.game.gameTime),
 		isPaused: () => eng.isPaused(),
 	};
-	const hudBinding = hud && (winIndex === 0
-		? bindMenuWindow(win, hudServices)
-		: bindPortraitWindow(win, hudServices));
+	const hudBinding =
+		hud &&
+		(winIndex === 0 ? bindMenuWindow(win, hudServices) : bindPortraitWindow(win, hudServices));
 	hudBinding?.refresh();
-	const footer = store ? createWindow(winIndexFor(3)) : null;
+	const footer = store || bottom ? createWindow(winIndexFor(3)) : null;
 	// GUISTORE.py:144–165 joins the shopping window and its toolbar along their edges.
-	footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
+	// MessageWindow.py:43–47 stacks the action bar under the message pane; both load
+	// WINDOW_HCENTER, so the bar centers under the pane.
+	if (footer && bottom) {
+		footer.setFrameOrigin(
+			new Point(
+				win.frame.x + Math.trunc((win.frame.w - footer.frame.w) / 2),
+				win.frame.y + win.frame.h,
+			),
+		);
+	} else {
+		footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
+	}
+	// The message pane grows upward to the large dialog size (window 7); the canvas
+	// spans that maximum so SetMWSize never draws outside it.
+	const largeH = bottom
+		? (chu.windows.find((entry) => entry.windowId === 7)?.height ?? w.height)
+		: w.height;
 	const width = Math.max(w.width, footer?.frame.w ?? 0);
-	const height = w.height + (footer?.frame.h ?? 0);
+	const height = (bottom ? largeH : w.height) + (footer?.frame.h ?? 0);
+	let messageBinding = null;
+	let actionsBinding = null;
+	if (bottom) {
+		messageBinding = bindMessageWindow(win, {
+			game: eng.game,
+			pack: chuName,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			optionsWin: bottom.optionsWin,
+			portraitWin: bottom.portraitWin,
+			actionsWin: footer,
+			onPaneChange: bottom.onPaneChange,
+		});
+		actionsBinding = bindActionsWindow(footer, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont: eng.cache.peekBamFont,
+			gc: eng.control,
+			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
+			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
+			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
+			openSpellbook: bottom.openSpellbook,
+			openEquipment: bottom.openEquipment,
+			playSound: bottom.playSound,
+		});
+	}
 	const getString = (ref) => eng.getString(ref);
 	const centeredWindow = (id) => {
 		const dialog = createWindow(winIndexFor(id));
@@ -547,6 +601,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		overlay.setAttribute("role", winIndex === 0 ? "navigation" : "complementary");
 		overlay.setAttribute("aria-label", winIndex === 0 ? "Game windows" : "Party");
 	}
+	if (bottom) {
+		overlay.classList.add("chu-bottom");
+		overlay.setAttribute("role", "region");
+		overlay.setAttribute("aria-label", "Message window and action bar");
+	}
 	if (slotMenu) overlay.classList.add("chu-slot-menu");
 	const topWindow = inventory || records || options || store;
 	let closeButton;
@@ -643,14 +702,25 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
 			} else if (
-				(inventory || options || store || hud) &&
+				(inventory || options || store || hud || bottom) &&
 				ctrl.ControlType === ControlType.BUTTON &&
 				((inventory && window === win) ||
 					ctrl.supportsAction(ControlAction.Click) ||
 					(store && ctrl.font) ||
-					(hud && ctrl.tooltip))
+					((hud || bottom) && ctrl.tooltip))
 			) {
-				updates.push(mountCaption(layer, window, ctrl, activate, getString, true, null, Boolean(hud)));
+				updates.push(
+					mountCaption(
+						layer,
+						window,
+						ctrl,
+						activate,
+						getString,
+						true,
+						null,
+						Boolean(hud || bottom),
+					),
+				);
 			}
 		}
 		overlay.appendChild(layer);
@@ -663,7 +733,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const drawText = (font, text, frame, align = 0, wrap = false) => {
 		if (!text) return;
 		// Other windows keep their earlier top-left label placement until re-verified.
-		const aligned = inventory !== null || store || hud;
+		const aligned = inventory !== null || store || hud || bottom;
 		let top = frame.y;
 		let lines = [{ text, y: 0 }];
 		const lineHeight = font.LineHeight;
@@ -678,8 +748,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		if (aligned) {
 			const textHeight = lines.length * lineHeight;
 			if (align & IE_FONT_ALIGN_BOTTOM) top = frame.y + frame.h - textHeight;
-			else if (!(align & IE_FONT_ALIGN_TOP))
-				top = frame.y + Math.trunc((frame.h - textHeight) / 2);
+			else if (!(align & IE_FONT_ALIGN_TOP)) top = frame.y + Math.trunc((frame.h - textHeight) / 2);
 		}
 		if (wrap) {
 			ctx.save();
@@ -738,7 +807,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 					const lineHeight = ctrl.font.LineHeight;
 					const top = body.y + body.h - lineHeight * portrait.icons.length;
 					for (const [row, icons] of portrait.icons.entries()) {
-						drawText(ctrl.font, icons, new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight));
+						drawText(
+							ctrl.font,
+							icons,
+							new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight),
+						);
 					}
 				}
 			}
@@ -771,6 +844,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	let focusedWindow = win;
 	const repaint = () => {
 		hudBinding?.refresh();
+		actionsBinding?.refresh();
+		messageBinding?.refresh();
 		overlay.dispatchEvent(new Event("chu-repaint"));
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		const modal = manager.modalWindow();
@@ -791,9 +866,17 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				ctx.fillStyle = window.modalShadow === ModalShadow.Gray ? "#0008" : "#000";
 				ctx.fillRect(0, 0, canvas.width, canvas.height);
 			}
+			// The bottom canvas spans the large dialog size; anchor drawing to its top
+			// so the message pane grows upward within it (SetMWSize keeps the bottom edge).
+			const baseY = bottom ? win.frame.y + win.frame.h - largeH : win.frame.y;
 			const x = window.frame.x - win.frame.x;
-			const y = window.frame.y - win.frame.y;
+			const y = window.frame.y - baseY;
 			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
+			if (bottom) {
+				layer.style.inset = `${y}px auto auto ${x}px`;
+				layer.style.width = `${window.frame.w}px`;
+				layer.style.height = `${window.frame.h}px`;
+			}
 			drawView(window, x, y, window === win && !slotMenu);
 			layer.inert = modal !== null && window !== modal;
 			// Parent text is above the composed canvas, so hide it under the modal.
@@ -836,21 +919,32 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		repaint();
 		return true;
 	};
-	bindPointer(overlay, win, { width, height }, events, repaint, (event) => {
-		if (!draggedItem() || event.button !== 0) return;
-		const portrait = document
-			.elementFromPoint(event.clientX, event.clientY)
-			?.closest("[data-party-slot]");
-		const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
-		if (pc) giveItem(pc);
-	});
+	bindPointer(
+		overlay,
+		win,
+		{ width, height, originY: bottom ? win.frame.y + win.frame.h - largeH : undefined },
+		events,
+		repaint,
+		(event) => {
+			if (!draggedItem() || event.button !== 0) return;
+			const portrait = document
+				.elementFromPoint(event.clientX, event.clientY)
+				?.closest("[data-party-slot]");
+			const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
+			if (pc) giveItem(pc);
+		},
+	);
 	if (hud?.swapPortraits && winIndex === 1) {
 		let source;
 		overlay.addEventListener("pointerdown", (event) => {
-			source = event.button === 0 && Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
+			source =
+				event.button === 0 && Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
 		});
 		overlay.addEventListener("pointerup", (event) => {
-			const target = Number(document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-party-slot]")?.dataset.partySlot);
+			const target = Number(
+				document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-party-slot]")
+					?.dataset.partySlot,
+			);
 			if (source && target && source !== target && !draggedItem()) {
 				hud.swapPortraits(source, target);
 				repaint();
@@ -906,11 +1000,33 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	repaint();
 	return {
 		overlay,
+		window: win,
+		repaint,
 		refresh() {
 			if (hudBinding?.refresh()) repaint();
+			if (bottom && (actionsBinding?.refresh() || messageBinding?.refresh())) repaint();
+		},
+		/** DisplayMarkupString's host seam: one message line into the authored pane. */
+		appendMessage(text) {
+			if (!messageBinding || !overlay.isConnected) return;
+			messageBinding.append(text);
+			repaint();
 		},
 		attach(stage) {
 			stage.appendChild(overlay);
+			if (bottom) {
+				// Scale with the side panes (authored screen height) and anchor bottom-center.
+				const fit = () => {
+					const scale = stage.clientHeight / bottom.screenHeight;
+					overlay.style.transform = `scale(${scale})`;
+					overlay.style.left = `${(stage.clientWidth - width * scale) / 2}px`;
+					overlay.style.top = `${stage.clientHeight - height * scale}px`;
+				};
+				viewportObserver = new ResizeObserver(fit);
+				viewportObserver.observe(stage);
+				fit();
+				return;
+			}
 			if (hud) {
 				const fit = () => {
 					const scale = stage.clientHeight / height;
@@ -1020,15 +1136,17 @@ function mountDragCursor(overlay, win, draggedItem) {
 }
 
 /** DOM pointer capture supplies drag events even outside the preview's bounds. */
-function bindPointer(overlay, win, { width, height }, events, repaint, afterRelease) {
+function bindPointer(overlay, win, { width, height, originY }, events, repaint, afterRelease) {
 	let activePointer = null;
 	let repeats = 1;
 	const dispatch = (event, type, delta) => {
 		const rect = overlay.getBoundingClientRect();
 		if (!rect.width || !rect.height) return;
+		// The bottom canvas spans the large dialog size, not the current pane frame.
+		const oy = originY ?? win.frame.y;
 		const pos = new Point(
 			win.frame.x + Math.floor(((event.clientX - rect.left) * width) / rect.width),
-			win.frame.y + Math.floor(((event.clientY - rect.top) * height) / rect.height),
+			oy + Math.floor(((event.clientY - rect.top) * height) / rect.height),
 		);
 		events.dispatchEvent({
 			type,

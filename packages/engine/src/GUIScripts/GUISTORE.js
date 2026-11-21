@@ -61,7 +61,10 @@ function openItemAmountWindow(svc, entry, amount, select) {
 	const max = entry.InfiniteSupply === -1 ? 999 : entry.AmountInStock;
 	const constrain = (value) => Math.max(0, Math.min(max, value));
 	const read = () => Number.parseInt(edit.queryText(), 10) || 0;
-	for (const [id, step] of [[3, 1], [4, -1]]) {
+	for (const [id, step] of [
+		[3, 1],
+		[4, -1],
+	]) {
 		win.getControl(id).setAction(ControlAction.Click, () => {
 			edit.setText(String(constrain(read() + step)));
 		});
@@ -156,10 +159,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	actions[1].setText(getString(bag ? 51883 : 13704));
 
 	const getSelection = (side) => lists[side].filter(({ entry }) => selected[side].has(entry));
-	const total = (side) => getSelection(side).reduce(
-		(sum, row) => sum + row.price * selected[side].get(row.entry),
-		0,
-	);
+	const total = (side) =>
+		getSelection(side).reduce((sum, row) => sum + row.price * selected[side].get(row.entry), 0);
 	const stockAvailable = (entry) =>
 		(bag || Boolean(session.store.Flags & F.Sell)) && !(entry.Flags & IE_INV_ITEM.UNDROPPABLE);
 	const refusalMessage = {

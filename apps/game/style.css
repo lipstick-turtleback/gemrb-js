@@ -303,13 +303,33 @@ input[type="checkbox"] {
 .chu-hud .chu-portrait {
 	padding: 3px 5px;
 	color: white;
-	font: bold 13px Georgia, serif;
+	font:
+		bold 13px Georgia,
+		serif;
 	text-align: left;
 	align-content: start;
-	text-shadow: 1px 1px 2px black, -1px -1px 2px black;
+	text-shadow:
+		1px 1px 2px black,
+		-1px -1px 2px black;
 }
 .has-chu-hud #gameui > :is(.rail, .party) {
 	display: none;
+}
+/* The authored CHU HUD replaces the interim dock; the message pane replaces the
+   game log drawer (still toggleable inline via Debug). */
+.has-chu-hud #gameui .dock,
+.has-chu-hud #combatlog {
+	display: none;
+}
+.chu-bottom {
+	z-index: 8;
+	transform-origin: top left;
+}
+.chu-bottom .chu-button {
+	cursor: pointer;
+}
+.chu-bottom .chu-button:disabled {
+	cursor: default;
 }
 .chu-top-window-open #gameui :is(.dock, .win),
 .chu-top-window-open #combatlog {

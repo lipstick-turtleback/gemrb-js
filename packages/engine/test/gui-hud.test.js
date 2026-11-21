@@ -1,0 +1,486 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GUIW main-screen panes: menu (0), portraits (1), action bar (3) and the
+// message window (12) — MenuWindow.py, PortraitWindow.py, ActionsWindow.py,
+// MessageWindow.py. Data-gated on the mounted BG2 demo / BG2:EE packs.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+	ButtonFlags,
+	ButtonState,
+	bindActionsWindow,
+	bindMenuWindow,
+	bindMessageWindow,
+	bindPortraitWindow,
+	bootEngine,
+	ControlAction,
+	createWindowFromChu,
+	extToType,
+	GS,
+	IE,
+	Modal,
+	parseChu,
+	TargetMode,
+	TextArea,
+	TextAreaFlags,
+	WindowManager,
+} from "@grb/engine";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { BitOp } from "../src/core/globals.js";
+import { Point, Region } from "../src/core/Region.js";
+
+test("TextArea appends, autoscrolls to the bottom and trims history past 100 lines", () => {
+	const font = new Font(null, 10, 8);
+	for (let c = 32; c < 127; c++) {
+		font.createGlyphForCharSprite(c, { Frame: { w: 5, h: 8, y: 8 } });
+	}
+	const area = new TextArea(new Region(0, 0, 60, 30), font);
+	area.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.OR);
+	area.appendText("first\n");
+	assert.equal(area.text, "first\n");
+	assert.equal(area.scrollview.scrollOffset().y, 0, "short content does not scroll");
+	for (let i = 0; i < 40; i++) area.appendText(`line ${i}\n`);
+	assert.ok(area.text.endsWith("line 39\n"));
+	assert.ok(area.scrollview.scrollOffset().y < 0, "autoscroll pins the bottom");
+	const before = area.contentHeight();
+	assert.ok(before > 10 * font.LineHeight);
+	for (let i = 40; i < 200; i++) area.appendText(`line ${i}\n`);
+	assert.ok(area.contentHeight() <= 101 * font.LineHeight, "history stays near 100 lines");
+	assert.ok(!area.text.includes("first\n"), "the oldest lines were trimmed");
+	assert.ok(area.text.endsWith("line 199\n"));
+});
+
+const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+
+for (const [edition, install, env, packs] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA", ["GUIW08", "GUIW"]],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE", ["GUIW13", "GUIW10", "GUIW"]],
+]) {
+	test(`BG2 ${edition} GUIW menu and portrait panes bind, dispatch and refresh`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		let pack = null;
+		let chu = null;
+		for (const name of packs) {
+			const bytes = eng.scheduler.getBytesSync(name, extToType("chu"));
+			if (!bytes) continue;
+			pack = name;
+			chu = parseChu(bytes, name);
+			break;
+		}
+		assert.ok(chu, "a GUIW pack is mounted");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		const menu = loadWindow(0);
+		const portraits = loadWindow(1);
+
+		const invoked = [];
+		const picked = [];
+		const openedInv = [];
+		let active = null;
+		let paused = false;
+		let hours = 0;
+		let single = null;
+		let target = null;
+		let selectAlls = 0;
+		const svc = {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont: eng.cache.peekBamFont,
+			getAnimation: eng.cache.peekBamFactory,
+			getHours: () => hours,
+			isPaused: () => paused,
+			invoke: (a) => invoked.push(a),
+			getActive: () => active,
+			actions: new Set([
+				"game",
+				"inventory",
+				"record",
+				"options",
+				"wizard",
+				"priest",
+				"pause",
+				"rest",
+			]),
+			getTarget: () => target,
+			getSingleSelection: () => single,
+			pick: (pc, toggle) => picked.push([pc?.InParty, toggle]),
+			openInventory: (pc) => openedInv.push(pc?.InParty),
+			selectAll: () => selectAlls++,
+		};
+		const menuBinding = bindMenuWindow(menu, svc);
+		const portraitBinding = bindPortraitWindow(portraits, svc);
+
+		// MenuWindow.py:128–133 — the party button is disabled and imageless.
+		assert.equal(menu.getControl(8).state, ButtonState.DISABLED);
+		assert.ok(menu.getControl(8).flags & ButtonFlags.NO_IMAGE);
+		// option tooltips + checkbox flags; unsupported actions stay disabled
+		assert.equal(menu.getControl(3).tooltip, 16307); // inventory
+		assert.ok(menu.getControl(3).flags & ButtonFlags.CHECKBOX);
+		assert.equal(menu.getControl(1).state, ButtonState.DISABLED); // map: no action
+		assert.equal(menu.getControl(2).state, ButtonState.DISABLED); // journal: no action
+		menu.getControl(3).performAction(ControlAction.Click);
+		menu.getControl(0).performAction(ControlAction.Click);
+		assert.deepEqual(invoked, ["inventory", "game"]);
+
+		// refresh marks the open window and the pause state (MenuWindow.py:232–275)
+		active = "inventory";
+		paused = true;
+		assert.equal(menuBinding.refresh(), true);
+		assert.equal(menu.getControl(3).state, ButtonState.SELECTED);
+		assert.equal(menu.getControl(9).state, ButtonState.SELECTED);
+		assert.equal(menu.getControl(0).state, ButtonState.UNPRESSED);
+		assert.equal(menuBinding.refresh(), false, "no change, no repaint");
+		// Clock.py:25–52 — CDIAL frame (hour+12)%24 on the pause/clock button
+		hours = 5;
+		menuBinding.refresh();
+		const dial = eng.cache.peekBamFactory("CDIAL");
+		if (dial) {
+			assert.ok(menu.getControl(9).picture, "the clock button shows a dial frame");
+		}
+
+		// PortraitWindow.py:287–301 — AI toggle and select-all
+		const ai = portraits.getControl(6);
+		assert.ok(ai.flags & ButtonFlags.CHECKBOX);
+		assert.equal(ai.tooltip, 15917); // enable AI
+		ai.performAction(ControlAction.Click);
+		assert.ok(eng.game.controlStatus & 1, "party AI on");
+		portraitBinding.refresh();
+		assert.equal(ai.state, ButtonState.SELECTED);
+		assert.equal(ai.tooltip, 15918); // deactivate AI
+		ai.performAction(ControlAction.Click);
+		assert.equal(eng.game.controlStatus & 1, 0);
+		portraits.getControl(7).performAction(ControlAction.Click);
+		assert.equal(selectAlls, 1);
+		assert.equal(portraits.getControl(7).tooltip, 10485);
+
+		// empty party: every portrait hidden (UpdatePortraitWindow)
+		portraitBinding.refresh();
+		for (let i = 0; i < 6; i++) assert.equal(portraits.getControl(i).isVisible(), false);
+
+		const pc1 = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+		const pc2 = eng.createPartyMember({ classId: 1, level: 5, name: "MAGE" });
+		eng.game.joinParty(pc1);
+		eng.game.joinParty(pc2);
+		assert.equal(portraitBinding.refresh(), true);
+		assert.equal(portraits.getControl(0).isVisible(), true);
+		assert.equal(portraits.getControl(1).isVisible(), true);
+		assert.equal(portraits.getControl(2).isVisible(), false);
+		const b0 = portraits.getControl(0);
+		assert.equal(b0.value, 1);
+		assert.equal(b0.state, ButtonState.LOCKED);
+		assert.equal(b0.portrait.actor, pc1);
+		// the demo disc lacks NOPORTSM, so the fallback picture may be absent
+		if (eng.guiScript.gameData.getAnySprite("NOPORTSM", 0, 0, true)) {
+			assert.ok(b0.flags & ButtonFlags.PICTURE);
+			assert.ok(b0.picture, "the portrait picture is set");
+		}
+		const hp = pc1.getStat(IE.IE_HITPOINTS);
+		const maxHP = pc1.getStat(IE.IE_MAXHITPOINTS);
+		assert.equal(b0.tooltip, `${pc1.getName()}\n${hp}/${maxHP}`);
+
+		// clicks: select, shift/control toggle, right-click inventory
+		b0.performAction(ControlAction.Click);
+		b0.performAction(ControlAction.ShiftClick);
+		b0.performAction(ControlAction.ControlClick);
+		b0.performAction(ControlAction.RightClick);
+		assert.deepEqual(picked, [
+			[1, false],
+			[1, true],
+			[1, true],
+		]);
+		assert.deepEqual(openedInv, [1]);
+
+		// selection and target borders, damage and death overlays
+		single = pc1;
+		target = pc2;
+		portraitBinding.refresh();
+		assert.equal(b0.portrait.selected, true);
+		assert.equal(portraits.getControl(1).portrait.target, true);
+		pc1.damage(3, 0, null, 0, 0, 0);
+		portraitBinding.refresh();
+		assert.equal(b0.portrait.hp, hp - 3);
+		assert.equal(b0.portrait.dead, false);
+		pc1.damage(hp, 0, null, 0, 0, 0);
+		portraitBinding.refresh();
+		assert.equal(b0.portrait.dead, true);
+
+		// state icons row packing (PortraitWindow.py:346–365): 3 cols classic, 4 EE
+		pc2.PCStats.enableState(0);
+		pc2.PCStats.enableState(1);
+		pc2.PCStats.enableState(2);
+		pc2.PCStats.enableState(3);
+		pc2.PCStats.enableState(4);
+		portraitBinding.refresh();
+		const icons = portraits.getControl(1).portrait.icons;
+		const cols = eng.isEE ? 4 : 3;
+		assert.equal(icons.length, Math.ceil(5 / cols));
+		assert.equal(icons[0].length, 5 % cols);
+	});
+
+	test(`BG2 ${edition} GUIW action bar binds the class row and dispatches actions`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		let chu = null;
+		for (const name of packs) {
+			const bytes = eng.scheduler.getBytesSync(name, extToType("chu"));
+			if (bytes) {
+				chu = parseChu(bytes, name);
+				break;
+			}
+		}
+		assert.ok(chu);
+		const manager = new WindowManager();
+		const win = createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === 3),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+		const opened = [];
+		const sounds = [];
+		const binding = bindActionsWindow(win, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont: eng.cache.peekBamFont,
+			gc: eng.control,
+			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
+			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
+			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
+			openSpellbook: (type) => opened.push(["spells", type]),
+			openEquipment: () => opened.push(["equipment"]),
+			playSound: (ref) => sounds.push(ref),
+		});
+
+		// no selection: the bar is hidden (EmptyControls)
+		for (let i = 0; i < 12; i++) assert.equal(win.getControl(i).isVisible(), false);
+
+		const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 1 /* SELECT_REPLACE */);
+		assert.equal(binding.refresh(), true);
+		const row = pc.getActionButtonRow(new Array(12));
+		// the talk button leads the BG2 row and sets the talk target mode
+		assert.equal(row[0], 7 /* ACT_TALK */);
+		assert.equal(win.getControl(0).tooltip, 4933);
+		win.getControl(0).performAction(ControlAction.Click);
+		assert.equal(eng.control.getTargetMode(), TargetMode.Talk);
+		// attack button (row slot 1 is a weapon for the default row; find ACT_ATTACK)
+		const attackIdx = row.indexOf(15);
+		if (attackIdx >= 0) {
+			win.getControl(attackIdx).performAction(ControlAction.Click);
+			assert.equal(eng.control.getTargetMode(), TargetMode.Attack);
+		}
+		// a fighter has no thief levels: stealth/thieving/search are disabled
+		for (const act of [0, 1, 22]) {
+			const idx = row.indexOf(act);
+			if (idx >= 0) assert.equal(win.getControl(idx).state, ButtonState.DISABLED);
+		}
+		// cast opens the spellbook seam (a fighter has no spells: cast is absent/disabled)
+		const castIdx = row.indexOf(2);
+		if (castIdx >= 0 && win.getControl(castIdx).state !== ButtonState.DISABLED) {
+			win.getControl(castIdx).performAction(ControlAction.Click);
+			assert.deepEqual(opened.at(-1), ["spells", null]);
+		}
+
+		// equip a sword: the weapon button shows its icon; an amulet's equipment
+		// ability (Location 3, amulet slot effects != 0) enables Use — a plain
+		// sword header is Location 1 and backpack slots have effects 0.
+		const { Inventory } = await import("../src/core/Inventory.js");
+		pc.inventory.addSlotItemRes("SW1H01", Inventory.getWeaponSlot(), 0, 0, 0);
+		pc.inventory.addSlotItemRes("AMUL01", 0 /* amulet slot */, 0, 0, 0);
+		pc.PCStats.QuickWeaponSlots[0] = Inventory.getWeaponSlot();
+		binding.refresh();
+		const wIdx = row.indexOf(16 /* ACT_WEAPON1 */);
+		assert.ok(wIdx >= 0, "the fighter row carries a weapon slot");
+		assert.ok(win.getControl(wIdx).picture, "the weapon icon is set");
+		const useIdx = row.indexOf(8);
+		if (useIdx >= 0) {
+			assert.notEqual(
+				win.getControl(useIdx).state,
+				ButtonState.DISABLED,
+				"equipped ability enables Use",
+			);
+			win.getControl(useIdx).performAction(ControlAction.Click);
+			assert.deepEqual(opened.at(-1), ["equipment"]);
+		}
+
+		// stop clears the actor's action queue
+		pc.addAction?.("Wait(1)");
+		const stopIdx = row.indexOf(21);
+		if (stopIdx >= 0) {
+			win.getControl(stopIdx).performAction(ControlAction.Click);
+			assert.equal(pc.getNextAction(), null);
+		}
+
+		// a thief gets stealth, and pressing it toggles the modal state
+		const thief = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
+		eng.game.joinParty(thief);
+		eng.game.selectActor(thief, true, 1);
+		binding.refresh();
+		const trow = thief.getActionButtonRow(new Array(12));
+		const stealthIdx = trow.indexOf(0);
+		assert.ok(stealthIdx >= 0, "the thief row carries stealth");
+		assert.notEqual(win.getControl(stealthIdx).state, ButtonState.DISABLED);
+		win.getControl(stealthIdx).performAction(ControlAction.Click);
+		assert.equal(thief.Modal.State, Modal.Stealth);
+		assert.deepEqual(sounds.at(-1), "act_07");
+		binding.refresh();
+		assert.equal(win.getControl(stealthIdx).state, ButtonState.SELECTED);
+		win.getControl(stealthIdx).performAction(ControlAction.Click);
+		assert.equal(thief.Modal.State, Modal.None);
+
+		// group selection: talk/attack/stop + five formation presets
+		eng.game.selectActor(pc, true, 0 /* SELECT_NORMAL */);
+		binding.refresh();
+		assert.equal(eng.game.selected.length, 2);
+		assert.equal(win.getControl(0).tooltip, 4933); // talk
+		assert.equal(win.getControl(2).tooltip, 15924); // stop
+		for (let i = 0; i < 5; i++) {
+			assert.ok(win.getControl(7 + i).flags & ButtonFlags.RADIOBUTTON);
+			assert.equal(win.getControl(7 + i).tooltip, 4935);
+		}
+		win.getControl(9).performAction(ControlAction.Click);
+		assert.equal(eng.game.whichFormation, 2);
+		binding.refresh();
+		assert.equal(win.getControl(9).state, ButtonState.SELECTED);
+	});
+
+	test(`BG2 ${edition} GUIW message window appends, resizes and minimizes panes`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		let pack = null;
+		let chu = null;
+		for (const name of packs) {
+			const bytes = eng.scheduler.getBytesSync(name, extToType("chu"));
+			if (bytes) {
+				pack = name;
+				chu = parseChu(bytes, name);
+				break;
+			}
+		}
+		assert.ok(chu);
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		const msg = loadWindow(12);
+		const options = loadWindow(0);
+		const portraits = loadWindow(1);
+		const actions = loadWindow(3);
+		const binding = bindMessageWindow(msg, {
+			game: eng.game,
+			pack,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			optionsWin: options,
+			portraitWin: portraits,
+			actionsWin: actions,
+		});
+		const area = msg.getControl(1);
+		assert.ok(area.flags & TextAreaFlags.AutoScroll);
+		assert.ok(area.flags & TextAreaFlags.ClearHistory);
+
+		binding.append("Imoen: Ready for anything.");
+		assert.ok(area.text.includes("Imoen: Ready for anything.\n"));
+
+		// init sizes to the saved dialog mask (small by default)
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
+		const smallH = msg.frame.h;
+		assert.ok(smallH > 0);
+		// expand: small -> medium -> large; the bottom edge stays fixed
+		const bottom = msg.frame.y + msg.frame.h;
+		msg.getControl(0).performAction(ControlAction.Click);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		assert.equal(msg.frame.y + msg.frame.h, bottom);
+		assert.ok(msg.frame.h > smallH);
+		msg.getControl(0).performAction(ControlAction.Click);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
+		assert.equal(msg.getControl(0).state, ButtonState.DISABLED, "expand disabled at large");
+		// contract: large -> medium
+		msg.getControl(3).performAction(ControlAction.Click);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+
+		// dialog forces large and restores afterwards (UpdateControlStatus)
+		eng.game.setControlStatus(GS.DIALOG, BitOp.OR);
+		assert.equal(binding.refresh(), true);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
+		eng.game.setControlStatus(GS.DIALOG, BitOp.NAND);
+		assert.equal(binding.refresh(), true);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+
+		// the side-pane minimize buttons (MessageWindow.py:66–78)
+		const optH = options.frame.h;
+		options.getControl(10).performAction(ControlAction.Click);
+		assert.equal(options.frame.h, 5);
+		assert.ok(eng.game.controlStatus & GS.OPTIONPANE);
+		options.getControl(10).performAction(ControlAction.Click);
+		assert.equal(options.frame.h, optH);
+		assert.equal(eng.game.controlStatus & GS.OPTIONPANE, 0);
+		portraits.getControl(8).performAction(ControlAction.Click);
+		assert.equal(portraits.frame.h, 5);
+		assert.ok(eng.game.controlStatus & GS.PORTRAITPANE);
+	});
+}

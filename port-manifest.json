@@ -1428,7 +1428,7 @@
 			"id": "authored-bg2-gui",
 			"priority": "P1",
 			"title": "Wire authored BG2 windows and GUI scripts",
-			"detail": "Inventory and Records open from the HUD and standard hotkeys. GUIINV binds equipment, cursor swaps, stack splitting, ground piles, party transfers, item details, ability selection and paperdoll rendering. Records Information and Biography plus Load, Save, and the GUIOPT Gameplay and Autopause dialogs are wired. GUISTORE shopping and containers bind selection, buy/sell and free transfers, item descriptions and quantities. Remaining: GUIW menu and portraits, GUIOPT Video, Audio, Feedback and Quit, specialist item actions, authored store service tabs and direct purchases into a bag, and Records level-up/dual-class/Customize actions. Assess partial GUI seam files.",
+			"detail": "Inventory and Records open from the HUD and standard hotkeys. GUIINV binds equipment, cursor swaps, stack splitting, ground piles, party transfers, item details, ability selection and paperdoll rendering. Records Information and Biography plus Load, Save, and the GUIOPT Gameplay and Autopause dialogs are wired. GUISTORE shopping and containers bind selection, buy/sell and free transfers, item descriptions and quantities. The GUIW main screen is authored: left menu pane (MenuWindow.py), right portrait pane (PortraitWindow.py), bottom action bar (ActionsWindow.py standard/group rows, target modes, modal toggles, quick weapons/spells/items) and message window (MessageWindow.py small/medium/large sizing, autoscroll history, pane minimize). Remaining: the UAW_SPELLS/UAW_EQUIPMENT action-bar sub-rows (Spellbook.py/SetupEquipmentIcons — Cast/Use/Innate open the interim spellbook/inventory through thin host seams), GUIOPT Video/Audio/Feedback/Quit, specialist item actions, authored store service tabs and direct purchases into a bag, Records level-up/dual-class/Customize actions, message-window speaker color/markup and DisplayMessage token resolution. Assess partial GUI seam files.",
 			"cites": [
 				"GUIINV.py",
 				"GUISTORE.py",
@@ -1441,7 +1441,12 @@
 				"GUIRECCommon.py",
 				"Button.cpp",
 				"View.cpp",
-				"Window.cpp"
+				"Window.cpp",
+				"MenuWindow.py",
+				"PortraitWindow.py",
+				"ActionsWindow.py",
+				"MessageWindow.py",
+				"Clock.py"
 			],
 			"source": "docs/engine/specs/bitmap-resources.md"
 		},

@@ -636,3 +636,53 @@ restore any partial stack merges before returning a refusal.
 (`GUIScripts/GUISTORE.py:111–264,282–472,1033–1140,1182–1385,1521–1582,1643–1734,1996–2008`,
 `core/GUI/Control.cpp:271–282`, `core/GUI/Label.cpp:25–32`,
 `core/Inventory.cpp:676–709`, `core/Interface.cpp:3510–3539`.)
+
+## 2026-11-22 — Authored GUIW bottom panel: action bar and message window (round 995)
+
+- The main screen's bottom half is now authored CHU, completing the GUIW
+  layout begun with the menu and portrait panes. `ActionsWindow.js` ports
+  `UpdateActionsWindow`/`SetupControls`/`SetupActionButton`/`GroupControls`
+  (`GUIScripts/ActionsWindow.py:384–547,1259–1321,324–547,72–125`): the
+  class action row from `GetActionButtonRow`, weapon/quick-spell/quick-item
+  icons and counts, modal-state selection (stealth/search/turn/bard song),
+  capability and caster-level disables, `IE_DISABLEDBUTTON`/`IE_CASTING`
+  bits, and the group row's talk/attack/stop plus five formation presets.
+  Presses dispatch through the existing engine seams: target modes
+  (`GameControl.SetTargetMode`), `Actor.setModal`, `ClearActions`,
+  `pressQuickWeapon`/`spellCast`/`useItem` (`GUIScript.cpp:11194–11427`).
+- `GUIScript.js` gains `ReadActionButtons`/`SetActionIcon`
+  (`GUIScript.cpp:10462–10560`, guibtact.2da cycles, tooltip and the
+  `Action%sPressed` handler), `SetSpellIcon` (`6380–6425`),
+  `GetInventoryInfo` (`8778–8800`) and `SetItemIcon` weapon icons 4/5 with
+  the projectile stack (`6462–6568`); `SetBAM` is `GUIClasses.py:343–344`.
+  Handler lookup is case-insensitive: the engine's 2DA parser uppercases row
+  names (`2DAImporter.js` parse2da) while GemRB preserves file case — a thin
+  marked seam, not a behavior change.
+- `MessageWindow.js` ports the medium pane (GUIW 12) wiring and
+  `SetMWSize`/`UpdateControlStatus`/`ToggleWindowMinimize`
+  (`MessageWindow.py:22–79,154–260,125–146`): small/medium/large backgrounds
+  per pack (`MWinBG` 85–122, GUIW uses guiwbtp2/3, resolution packs guwbtp2/3),
+  bottom-edge-fixed resizing, dialog forcing large and restoring after, and
+  the side-pane minimize buttons (menu 10, portrait 8). `TextArea.AppendText`
+  (`TextArea.cpp:446–515`) appends with AutoScroll bottom-pin and the
+  ClearHistory 100-line trim (`TrimHistory` 425–444); the port trims
+  synchronously (no control timer seam) and `TextContainer.AppendText`
+  (`TextContainer.cpp:649–668`) keeps the plain-text span seam.
+- The browser renders GUIW 12 with the action bar (3) stacked below,
+  bottom-center, scaled with the side panes; the canvas spans the large
+  dialog height so resizing stays inside it. `onDisplayString` feeds the
+  pane ("name - text", `DisplayMessage.cpp:360`); the interim dock and game
+  log drawer hide once the authored HUD loads. Verified live on the BG2 demo
+  (classic GUIW08) and BG2:EE (GUIW13): messages append, expand/contract
+  resize, action buttons dispatch.
+- Deviations kept thin and marked: Cast/Use/Innate open the interim
+  spellbook/inventory until the `UAW_SPELLS`/`UAW_EQUIPMENT` sub-rows
+  (`Spellbook.py`, `SetupEquipmentIcons`) are ported; Button border overlays
+  (`SetBorder`/`EnableBorder`) are drawn by the host from button state pending
+  the border port; message speaker color/markup and DisplayMessage token
+  resolution (`<DURATION>`) remain on the display seam.
+- The menu and portrait bindings now initialize on bind (`AIPress(0)`,
+  `UpdatePortraitWindow`, `UpdateClock`) and are pinned headlessly together
+  with the action bar and message window on both mounted GUIW packs
+  (`gui-hud.test.js`). Fixed the round-985 store test pin: `buy` prices the
+  whole stock entry (`purchasePrice`, `GUISTORE.py:1033–1039`), not one usage.

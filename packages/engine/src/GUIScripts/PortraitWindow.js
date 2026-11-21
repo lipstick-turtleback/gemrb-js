@@ -17,7 +17,13 @@ export function bindPortraitWindow(win, svc) {
 		const button = win.getControl(i);
 		button.value = i + 1;
 		button.font = getFont("STATES2");
-		button.setFlags(ButtonFlags.PICTURE | ButtonFlags.HORIZONTAL | ButtonFlags.ALIGN_LEFT | ButtonFlags.ALIGN_BOTTOM, BitOp.SET);
+		button.setFlags(
+			ButtonFlags.PICTURE |
+				ButtonFlags.HORIZONTAL |
+				ButtonFlags.ALIGN_LEFT |
+				ButtonFlags.ALIGN_BOTTOM,
+			BitOp.SET,
+		);
 		button.setState(ButtonState.LOCKED);
 		button.setAction(ControlAction.Click, () => pick(game.findPC(button.value), false));
 		button.setAction(ControlAction.ShiftClick, () => pick(game.findPC(button.value), true));
@@ -38,55 +44,77 @@ export function bindPortraitWindow(win, svc) {
 	for (const id of [8, 9, 10]) win.getControl(id)?.setState(ButtonState.DISABLED);
 
 	let previousAI;
-	return {
-		refresh() {
-			let changed = false;
-			const single = getSingleSelection();
-			const aiEnabled = Boolean(game.controlStatus & CS_PARTY_AI);
-			if (aiEnabled !== previousAI) {
-				previousAI = aiEnabled;
-				ai.setTooltip(aiEnabled ? 15918 : 15917);
-				ai.setState(aiEnabled ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+	function refresh() {
+		let changed = false;
+		const single = getSingleSelection();
+		const aiEnabled = Boolean(game.controlStatus & CS_PARTY_AI);
+		if (aiEnabled !== previousAI) {
+			previousAI = aiEnabled;
+			ai.setTooltip(aiEnabled ? 15918 : 15917);
+			ai.setState(aiEnabled ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+			changed = true;
+		}
+		for (const button of buttons) {
+			const actor = game.findPC(button.value);
+			if (button.isVisible() !== Boolean(actor)) {
+				button.setVisible(Boolean(actor));
 				changed = true;
 			}
-			for (const button of buttons) {
-				const actor = game.findPC(button.value);
-				if (button.isVisible() !== Boolean(actor)) {
-					button.setVisible(Boolean(actor));
-					changed = true;
-				}
-				if (!actor) {
-					button.portrait = null;
-					continue;
-				}
-				const portrait = actor.SmallPortrait;
-				const hp = actor.getStat(IE.IE_HITPOINTS);
-				const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
-				const dead = hp < 1 || Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
-				const selected = single ? single === actor : game.selected.includes(actor);
-				const target = getTarget() === actor;
-				const states = actor.PCStats?.getStateString() ?? "";
-				const name = actor.getName();
-				const old = button.portrait;
-				if (old?.actor !== actor || old.ref !== portrait) {
-					button.setPicture(actor.copyPortrait(1) ?? gs.gameData.getAnySprite("NOPORTSM", 0, 0, true));
-				}
-				if (
-					old?.actor === actor && old.ref === portrait && old.hp === hp && old.maxHP === maxHP &&
-					old.dead === dead && old.selected === selected && old.target === target &&
-					old.states === states && old.name === name
-				) continue;
+			if (!actor) {
+				button.portrait = null;
+				continue;
+			}
+			const portrait = actor.SmallPortrait;
+			const hp = actor.getStat(IE.IE_HITPOINTS);
+			const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
+			const dead = hp < 1 || Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
+			const selected = single ? single === actor : game.selected.includes(actor);
+			const target = getTarget() === actor;
+			const states = actor.PCStats?.getStateString() ?? "";
+			const name = actor.getName();
+			const old = button.portrait;
+			if (old?.actor !== actor || old.ref !== portrait) {
+				button.setPicture(
+					actor.copyPortrait(1) ?? gs.gameData.getAnySprite("NOPORTSM", 0, 0, true),
+				);
+			}
+			if (
+				old?.actor === actor &&
+				old.ref === portrait &&
+				old.hp === hp &&
+				old.maxHP === maxHP &&
+				old.dead === dead &&
+				old.selected === selected &&
+				old.target === target &&
+				old.states === states &&
+				old.name === name
+			)
+				continue;
 
-				const columns = isEE ? 4 : 3;
-				const icons = [];
-				const extra = states.length % columns;
-				if (extra) icons.push(states.slice(0, extra));
-				for (let i = extra; i < states.length; i += columns) icons.push(states.slice(i, i + columns));
-				button.portrait = { actor, ref: portrait, hp, maxHP, dead, selected, target, states, name, icons };
-				button.setTooltip(`${name}\n${hp}/${maxHP}`);
-				changed = true;
-			}
-			return changed;
-		},
-	};
+			const columns = isEE ? 4 : 3;
+			const icons = [];
+			const extra = states.length % columns;
+			if (extra) icons.push(states.slice(0, extra));
+			for (let i = extra; i < states.length; i += columns) icons.push(states.slice(i, i + columns));
+			button.portrait = {
+				actor,
+				ref: portrait,
+				hp,
+				maxHP,
+				dead,
+				selected,
+				target,
+				states,
+				name,
+				icons,
+			};
+			button.setTooltip(`${name}\n${hp}/${maxHP}`);
+			changed = true;
+		}
+		return changed;
+	}
+	// OpenPortraitWindow ends with UpdatePortraitWindow() and AIPress(0)
+	// (PortraitWindow.py:300, MenuWindow.py:277–304): initialize on bind.
+	refresh();
+	return { refresh };
 }
