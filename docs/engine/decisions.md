@@ -631,3 +631,21 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   empty-named `KillVar` global, and the port keeps that.
 - Owner hard rule (AGENTS.md rule 12): every failure must reach the dev
   console. The round-993 save logging caught this bug on its first run.
+
+## 2026-11-21 — Host UI viewport targets: 1440×900 design, 1280×720 minimum, 1920×1080 maximum
+
+- Owner targets for the `apps/game` interim DOM harness: 1440×900 is the design size,
+  1280×720 the minimum playable viewport, and 1920×1080 the maximum. Larger screens keep
+  the HUD at fixed pixel sizes and give the world canvas the extra room as breathing space.
+  Nothing scales up.
+- Measured at 1280×720 in the dev preview: no page scroll, no element outside the
+  viewport, and the toolbar's worst case (726px) leaves `#status` 435px. A party of 6
+  portraits fits above the dock. The CHU Save/Load windows (`gui-window.js` `fit()`) scale
+  to 0.88. `fit()` caps the scale at 1, so the authored 1024×768 CHU never scales up.
+- CSS-only fixes. `#gameui .win` reserves `dock + 32px` instead of `dock + 48px`, since
+  initial window tops are ≤24px, so Inventory and Record scroll less at 720 tall. The
+  debug drawer now docks left of the party column (`--party-w: 84px`) instead of covering
+  the portraits.
+- Known overlap, left as is: the game log (`#combatlog`, z 9 in `#stage`) draws above the
+  DOM windows, because `#gameui` (z 5) is a single stacking context. This is window
+  stacking, not viewport fit. The real fix is the ported CHU UI.

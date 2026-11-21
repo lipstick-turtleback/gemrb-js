@@ -135,11 +135,12 @@ kbd {
 	border-radius: 3px;
 	color: var(--muted);
 }
-/* debug drawer (main.js mountDebugDrawer): docked right, above the action dock */
+/* debug drawer (main.js mountDebugDrawer): docked right of the stage, left of the party
+   column (--party-w, gameui.css) so portraits stay clickable, above the action dock */
 #debug-drawer {
 	position: absolute;
 	top: 0;
-	right: 0;
+	right: var(--party-w, 0px);
 	bottom: var(--dock-h);
 	z-index: 15;
 	width: min(340px, 100%);
@@ -147,6 +148,7 @@ kbd {
 	flex-direction: column;
 	background: var(--panel);
 	border-left: 1px solid var(--border);
+	border-right: 1px solid var(--border);
 	box-shadow: -8px 0 24px #0007;
 }
 #debug-drawer[hidden] {

@@ -30,6 +30,8 @@
 #stage {
 	--dock-h: 74px;
 	--rail-w: 48px;
+	/* party column: right 8 + .pc 68 + 8 gap; the debug drawer docks left of it */
+	--party-w: 84px;
 }
 
 /* ---------------------------------------------------------------- base */
@@ -319,7 +321,7 @@
 	display: flex;
 	flex-direction: column;
 	max-width: calc(100% - 16px);
-	max-height: calc(100% - var(--dock-h) - 48px);
+	max-height: calc(100% - var(--dock-h) - 32px);
 	background: var(--ui-bg);
 	border: 1px solid var(--ui-line);
 	border-radius: var(--ui-radius);
