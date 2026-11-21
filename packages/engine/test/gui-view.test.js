@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { AutoresizeFlags, View, ViewFlags } from "../src/core/GUI/View.js";
 import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
@@ -70,4 +70,24 @@ test("View: transparent sprite pixels let a hit reach the underlying view (View.
 	front.setBackground(sprite, new Color(50, 60, 70, 255));
 	assert.equal(front.isOpaque(), true);
 	assert.equal(root.subviewAt({ x: 2, y: 3 }), front);
+});
+
+test("View draws its fill before the background sprite and offsets the sprite origin", () => {
+	const view = new View(new Region(0, 0, 9, 7));
+	const sprite = new Sprite2D(new Region(2, -3, 8, 6));
+	const color = new Color(40, 50, 60, 127);
+	view.setBackground(sprite, color);
+	const frame = new Region(11, 12, 9, 7);
+	const calls = [];
+	view.drawBackground(
+		{
+			drawRect: (...args) => calls.push(args),
+			blitSprite: (...args) => calls.push(args),
+		},
+		frame,
+	);
+	assert.deepEqual(calls, [
+		[frame, color, true],
+		[sprite, new Point(13, 9), frame],
+	]);
 });

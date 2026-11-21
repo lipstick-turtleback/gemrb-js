@@ -95,6 +95,14 @@ export class View {
 		this.markDirty();
 	}
 
+	/** DrawBackground (View.cpp:204–235) using a frame in drawing coordinates. */
+	drawBackground(video, frame = this.frame) {
+		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
+		if (!this.background) return;
+		const sprite = this.background;
+		video.blitSprite(sprite, new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y), frame);
+	}
+
 	/** IsOpaque (View.cpp:491–498). */
 	isOpaque() {
 		return this.backgroundColor?.a === 255 || this.background?.hasTransparency() === false;

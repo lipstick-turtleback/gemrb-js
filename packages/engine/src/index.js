@@ -221,7 +221,7 @@ export {
 } from "./core/GUI/GameControl.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
 export { ScrollBar } from "./core/GUI/ScrollBar.js";
-export { Slider } from "./core/GUI/Slider.js";
+export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { TextArea } from "./core/GUI/TextArea.js";
 export { TextEdit } from "./core/GUI/TextEdit.js";
 export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";

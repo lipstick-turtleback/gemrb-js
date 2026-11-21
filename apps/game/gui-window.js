@@ -12,6 +12,7 @@ import {
 	mainLogger,
 	parseBam,
 	parseChu,
+	Region,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 
@@ -69,9 +70,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 	const video = createCanvasVideo(canvas);
 	const ctx = canvas.getContext("2d");
 
-	if (win.background) {
-		video.blitSprite(win.background, win.background.Frame.origin); // View.cpp:224–233
-	}
+	win.drawBackground(video, new Region(0, 0, canvas.width, canvas.height));
 
 	const glyphCache = new Map();
 	const glyphBitmap = async (font, chr) => {
@@ -84,6 +83,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 	};
 
 	for (const ctrl of win.subViews) {
+		if (!ctrl.isVisible()) continue;
+		ctrl.drawBackground(video);
 		const fx = ctrl.frame.x;
 		const fy = ctrl.frame.y;
 		if (ctrl.ControlType === ControlType.LABEL && ctrl.font) {
@@ -96,6 +97,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 			}
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { hasFeature });
+		} else if (ctrl.ControlType === ControlType.SLIDER) {
+			ctrl.drawImage(video);
 		}
 	}
 	return canvas;

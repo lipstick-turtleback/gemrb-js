@@ -24,7 +24,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
-import { Slider } from "../../core/GUI/Slider.js";
+import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit } from "../../core/GUI/TextEdit.js";
 import {
@@ -105,8 +105,8 @@ function readControlBody(s, type) {
 				cycle: s.readWord(), // 0x1e
 				frameUngrabbed: s.readWord(), // 0x20
 				frameGrabbed: s.readWord(), // 0x22
-				knobX: s.readWord(), // 0x24
-				knobY: s.readWord(), // 0x26
+				knobX: s.readWordSigned(), // 0x24
+				knobY: s.readWordSigned(), // 0x26
 				knobJumpWidth: s.readWord(), // 0x28
 				knobJumpCount: s.readWord(), // 0x2a
 			};
@@ -262,6 +262,28 @@ function getButton(c, frame, noImage, services) {
 	return button;
 }
 
+/** GetSlider (CHUImporter.cpp:167–203). */
+function getSlider(c, frame, services) {
+	const slider = new Slider(
+		frame,
+		{ x: c.knobX ?? 0, y: c.knobY ?? 0 },
+		c.knobJumpWidth,
+		c.knobJumpCount,
+	);
+	if (c.background) {
+		slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
+	}
+	const bam = c.knobImage ? services.getAnimationFactory?.(c.knobImage) : null;
+	if (bam) {
+		// CHUImporter.cpp:194–199 always selects cycle zero.
+		slider.setImage(SliderImage.Knob, bam.getFrame(c.frameUngrabbed, 0));
+		slider.setImage(SliderImage.GrabbedKnob, bam.getFrame(c.frameGrabbed, 0));
+	} else {
+		slider.setState(SliderImage.Background);
+	}
+	return slider;
+}
+
 /**
  * CreateWindow + GetButton/GetLabel dispatch (CHUImporter.cpp:405–475) — instantiate a
  * Window with Button/Label controls from a parsed CHU. services.getString resolves
@@ -303,7 +325,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			ctrl.setAlignment(align);
 			if (j & 1) ctrl.setFlags(LabelFlags.UseColor, BitOp.OR);
 		} else if (c.type === CHU_CONTROL.SLIDER) {
-			ctrl = new Slider(frame, { x: c.knobX ?? 0, y: c.knobY ?? 0 });
+			ctrl = getSlider(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
 			ctrl.font = services.getFont?.(c.font) ?? null;

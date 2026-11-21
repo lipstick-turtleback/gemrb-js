@@ -134,6 +134,42 @@ test("EE BAM factories decode PVRZ frames and preserve empty FLT slots", { skip 
 	assert.equal(actor.getFrame(402 - actor.cycles[cycle].FirstFrame, cycle), null);
 });
 
+test("EE options sliders resolve both knob sprites and their track from the install", {
+	skip,
+}, async () => {
+	const { createResourceCache } = await import("../src/boot.js");
+	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const ref = "GUIOPT";
+	const chu = parseChu(scheduler.getBytesSync(ref, extToType("chu")), ref);
+	const cache = createResourceCache(scheduler, { compression });
+	const i = chu.windows.findIndex((win) =>
+		chu.controls
+			.slice(win.firstControlIndex, win.firstControlIndex + win.controlCount)
+			.some((c) => c.type === CHU_CONTROL.SLIDER),
+	);
+	assert.notEqual(i, -1);
+	const win = createWindowFromChu(chu, i, {
+		getBackgroundSprite: cache.peekMosSprite,
+		getAnimationFactory: cache.peekBamFactory,
+	});
+	const sliders = win.subViews.filter((c) => c.ControlType === CHU_CONTROL.SLIDER);
+	assert.ok(sliders.length > 0);
+	for (const slider of sliders) {
+		assert.ok(slider.background?.Frame.w > 0);
+		assert.ok(slider.knobImages.every((image) => image?.Frame.w > 0));
+		assert.ok(slider.knobStep > 0 && slider.knobStepsCount > 0);
+	}
+});
+
 test("EE areas load with only the known missing projectile diagnostic", {
 	skip,
 }, async () => {

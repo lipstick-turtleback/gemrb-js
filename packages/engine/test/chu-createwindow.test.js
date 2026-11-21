@@ -9,6 +9,7 @@ import { inflateSync } from "node:zlib";
 import { createResourceCache } from "../src/boot.js";
 import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
+import { SliderImage } from "../src/core/GUI/Slider.js";
 import { GFFlags } from "../src/core/globals.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
@@ -132,6 +133,58 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	const [hidden] = createWindowFromChu(chu, 0, { getAnimationFactory }).subViews;
 	assert.equal(hidden.getStateImage(), null);
 	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
+});
+
+test("CHU sliders bind MOS and cycle-zero BAM sprites using signed knob coordinates", () => {
+	const bytes = Buffer.alloc(20 + 28 + 8 + 44);
+	bytes.write("CHUIV1  ");
+	bytes.writeUInt32LE(1, 8);
+	bytes.writeUInt32LE(48, 12);
+	bytes.writeUInt32LE(20, 16);
+	bytes.writeUInt16LE(64, 28);
+	bytes.writeUInt16LE(64, 30);
+	bytes.writeUInt16LE(1, 34);
+	bytes.writeUInt32LE(56, 48);
+	bytes.writeUInt32LE(44, 52);
+	const p = 56;
+	bytes.writeUInt8(CHU_CONTROL.SLIDER, p + 12);
+	bytes.write("TRACK", p + 14);
+	bytes.write("KNOB", p + 22);
+	bytes.writeUInt16LE(1, p + 30); // The nominal cycle is ignored.
+	bytes.writeUInt16LE(1, p + 34); // Grabbed frame in cycle zero.
+	bytes.writeInt16LE(-4, p + 36);
+	bytes.writeInt16LE(-2, p + 38);
+	bytes.writeUInt16LE(10, p + 40);
+	bytes.writeUInt16LE(7, p + 42);
+
+	const chu = parseChu(bytes);
+	const track = new Sprite2D();
+	const knob = new Sprite2D();
+	const grabbed = new Sprite2D();
+	const factory = new AnimationFactory("KNOB", [knob, grabbed], [new CycleEntry(2, 0)], [0, 1]);
+	const getBackgroundSprite = (ref) => {
+		assert.equal(ref, "TRACK");
+		return track;
+	};
+	const {
+		subViews: [slider],
+	} = createWindowFromChu(chu, 0, {
+		getBackgroundSprite,
+		getAnimationFactory: (ref) => {
+			assert.equal(ref, "KNOB");
+			return factory;
+		},
+	});
+	assert.equal(slider.background, track);
+	assert.deepEqual(slider.knobPos, { x: -4, y: -2 });
+	assert.equal(slider.knobStep, 10);
+	assert.equal(slider.knobStepsCount, 7);
+	assert.deepEqual(slider.knobImages, [knob, grabbed]);
+	const {
+		subViews: [backgroundOnly],
+	} = createWindowFromChu(chu, 0, { getBackgroundSprite });
+	assert.equal(backgroundOnly.background, track);
+	assert.equal(backgroundOnly.state, SliderImage.Background);
 });
 
 test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, async () => {

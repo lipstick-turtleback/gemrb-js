@@ -90,3 +90,33 @@ within the control regardless of the unpressed image
 In GemRB, `SetState` also synchronizes the view's disabled flag and can update
 the selected control's dictionary group (`Button.cpp:315–335`). The preview
 draws the default unpressed state.
+
+## CHU slider images and steps
+
+CHU slider records give a MOS track, two references into BAM cycle zero,
+signed knob coordinates, a signed step width, and an unsigned step count.
+GemRB reads the cycle field and resolves the knob frames from cycle zero.
+If the BAM is missing, the slider shows its background alone
+(`plugins/CHUImporter/CHUImporter.cpp:167–203`,
+`core/Streams/DataStream.cpp:76–81`, `core/GUI/Slider.h:57–65`).
+
+The view draws the background color followed by the sprite. The slider
+blits its current knob at the control origin plus the authored knob position
+and the horizontal step offset (`core/GUI/View.cpp:204–235`,
+`core/GUI/Slider.cpp:22–35,92–109`). Direct position assignment accepts
+the step count as its upper bound. A pointer beyond the final step selects
+count minus one. Inside the range, GemRB compares with the preceding index
+plus the step width. A point selection emits a value-change action only when
+the knob position changes (`Slider.cpp:38–81`).
+
+## Scrollbar references in CHU
+
+The format reference describes 32-bit control references and an all-ones
+sentinel. GemRB reads the low word when linking a text area and scrollbar
+and treats `0xffff` as unlinked. A scrollbar resolves six images in order
+from its authored BAM cycle. An already-created text area takes ownership
+of the bar. When the scrollbar appears first, the text area looks up the
+bar on creation (`plugins/CHUImporter/CHUImporter.cpp:258–289,337–373`).
+Attaching them combines the frames, adjusts the text margins and sets the
+scroll increment to the text area's line height
+(`core/GUI/TextArea.cpp:652–678`).
