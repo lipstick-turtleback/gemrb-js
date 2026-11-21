@@ -154,6 +154,17 @@ exists".)
     constraint truly forces a deviation, keep it at the thinnest possible seam and
     record it in `docs/engine/decisions.md`.
 
+12. **No silent failures — every failure is logged to the dev console.** (owner hard
+    rule, 2026-11-21) Every error, refusal, guard early-return, `false`/`GEM_ERROR`
+    result and caught exception must emit a log line that names what failed and why,
+    with context such as the path, slot or actor. Engine code uses `Log`/`logData`
+    (`core/Logging/Logging.js`). Hosts use `mainLogger.event` and platform adapters
+    use an injected `log` hook. A `catch` that only updates UI status or returns
+    a value is a bug. Where GemRB itself is silent, add the log as a marked port
+    addition. Fix any silent path you find while working. Cautionary example: browser
+    saves "did nothing" for days because a TypeError, a dropped `CanSave` message and
+    host guards never reached the console.
+
 ## Rendering layer split — pixels vs DOM
 
 The one rule that decides where any new visual belongs:

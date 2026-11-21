@@ -3244,6 +3244,14 @@ export async function bootEngine({
 			throw new Error("Save loading requires a fresh game");
 		const gam = parseGam({ name: "saved game.gam", bytes: gamBytes }, gamOptions);
 		if (!gam.party.length) throw new Error("Saved game has no party");
+		// Port addition (debugging aid): what is being restored.
+		logger.message(
+			"SaveGame",
+			"Loading saved game: {} party, {} NPCs, SAV {} bytes",
+			gam.party.length,
+			gam.npcs.length,
+			savBytes?.length ?? 0,
+		);
 		const slots = new Set(gam.party.map(({ partyOrder }) => partyOrder));
 		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
 		if (slots.size !== gam.party.length || [...slots].some((slot) => slot >= 0xff))

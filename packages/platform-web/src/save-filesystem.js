@@ -21,6 +21,24 @@ function enoent(path) {
 	return err;
 }
 
+/** Slot folders (save/NNNNNNNNN-Name) present in an overlay, for the log. */
+function slotNames({ dirs }) {
+	return [...dirs.values()].filter((path) => path.split("/").length === 2).sort();
+}
+
+/** What a captured save changed relative to its base, for the log. */
+function draftChanges(base, draft) {
+	const changed = [...draft.files.values()].filter((file) => !file.id).map((file) => file.path);
+	const removed = [...base.files.keys()].filter((key) => !draft.files.has(key));
+	return {
+		changedFiles: changed.length,
+		removedFiles: removed.length,
+		newlyHidden: [...draft.deleted].filter((key) => !base.deleted.has(key)),
+		slotsBefore: slotNames(base),
+		slotsAfter: slotNames(draft),
+	};
+}
+
 function emptyOverlay() {
 	return { revision: null, files: new Map(), dirs: new Map(), deleted: new Set() };
 }
@@ -29,10 +47,12 @@ function emptyOverlay() {
 export class SaveFilesystem {
 	/**
 	 * @param {import("@grb/engine").GameFilesystem} base
-	 * @param {{root?: () => Promise<FileSystemDirectoryHandle>}} [options]
+	 * @param {{root?: () => Promise<FileSystemDirectoryHandle>,
+	 *   log?: (level: "debug"|"message"|"warning"|"error", message: string, data?: object) => void}} [options]
 	 */
-	constructor(base, { root = () => navigator.storage.getDirectory() } = {}) {
+	constructor(base, { root = () => navigator.storage.getDirectory(), log = null } = {}) {
 		this.base = base;
+		this.log = log ?? (() => {});
 		this.rootProvider = root;
 		this.overlay = emptyOverlay();
 		this.draft = null;
@@ -60,6 +80,11 @@ export class SaveFilesystem {
 		this.directory = await top.getDirectoryHandle(this.namespace, { create: true });
 		await this.#withLock(async () => {
 			this.overlay = await this.#readOverlay();
+		});
+		this.log("message", "Save storage ready", {
+			namespace: this.namespace,
+			revision: this.overlay.revision,
+			slots: slotNames(this.overlay),
 		});
 	}
 
@@ -118,6 +143,7 @@ export class SaveFilesystem {
 			const current = await this.#refresh();
 			const { result, draft } = this.#capture(current, save);
 			if (result === 0) await this.#publish(current, draft);
+			else this.log("warning", `Engine save returned ${result}; nothing published`);
 			return result;
 		});
 	}
@@ -130,15 +156,23 @@ export class SaveFilesystem {
 		if (!this.directory) throw new Error("Save storage is not ready");
 		const base = this.pendingOverlay ?? this.overlay;
 		const { result, draft } = this.#capture(base, save);
-		if (result !== 0) return result;
+		if (result !== 0) {
+			this.log("warning", `Engine save returned ${result}; nothing published`);
+			return result;
+		}
 
 		this.pendingOverlay = draft;
 		try {
 			return await this.#enqueue(async () => {
 				const current = await this.#refresh();
 				// A stale snapshot could overwrite a slot that another tab just changed.
-				if (base.revision !== current.revision)
+				if (base.revision !== current.revision) {
+					this.log("error", "Save slots changed before this save could be published", {
+						captured: base.revision,
+						stored: current.revision,
+					});
 					throw new Error("Save slots changed before this save could be published");
+				}
 				await this.#publish(current, draft);
 				return result;
 			});
@@ -177,8 +211,14 @@ export class SaveFilesystem {
 			deleted: new Set(base.deleted),
 		};
 		this.draft = draft;
+		this.rejectedWrites = 0;
 		try {
-			return { result: save(), draft };
+			const result = save();
+			this.log("message", `Engine save finished with ${result}`, {
+				...draftChanges(base, draft),
+				rejectedWrites: this.rejectedWrites,
+			});
+			return { result, draft };
 		} finally {
 			this.draft = null;
 		}
@@ -203,9 +243,14 @@ export class SaveFilesystem {
 			};
 			await this.#write(MANIFEST, JSON.stringify(manifest));
 		} catch (error) {
+			this.log("error", `Publishing saves failed: ${error.message}`, { created: created.length });
 			await this.#removeFiles(created);
 			throw error;
 		}
+		this.log("message", `Published save revision ${draft.revision}`, {
+			newFiles: created.length,
+			slots: slotNames(draft),
+		});
 		this.overlay = draft;
 		const retained = new Set([...draft.files.values()].map((file) => file.id));
 		const obsolete = [...current.files.values()]
@@ -308,17 +353,26 @@ export class SaveFilesystem {
 	}
 
 	// VFS write operations (VFS.cpp:439–498,637–655) are limited to a save in progress.
+	#rejectWrite(op, path) {
+		this.rejectedWrites = (this.rejectedWrites ?? 0) + 1;
+		this.log(this.draft ? "warning" : "error", `${op} refused: ${path}`, {
+			reason: this.draft ? "invalid target" : "no save in progress",
+		});
+		return false;
+	}
+
 	makeDirectorySync(path) {
-		if (!this.draft) return false;
+		if (!this.draft) return this.#rejectWrite("makeDirectory", path);
 		if (this.isDirectorySync(path)) return true;
-		if (this.existsSync(path) || !this.isDirectorySync(parentOf(path))) return false;
+		if (this.existsSync(path) || !this.isDirectorySync(parentOf(path)))
+			return this.#rejectWrite("makeDirectory", path);
 		this.draft.dirs.set(lower(path), normalize(path));
 		return true;
 	}
 
 	writeFileSync(path, bytes) {
 		if (!this.draft || !this.isDirectorySync(parentOf(path)) || this.isDirectorySync(path))
-			return false;
+			return this.#rejectWrite("writeFile", path);
 		const key = lower(path);
 		const existing = this.draft.files.get(key);
 		this.draft.files.set(key, {
@@ -329,7 +383,7 @@ export class SaveFilesystem {
 	}
 
 	unlinkSync(path) {
-		if (!this.draft || this.isDirectorySync(path)) return false;
+		if (!this.draft || this.isDirectorySync(path)) return this.#rejectWrite("unlink", path);
 		const key = lower(path);
 		this.draft.files.delete(key);
 		if (this.#baseVisible(key) && this.base.existsSync(path)) this.draft.deleted.add(key);
@@ -337,8 +391,10 @@ export class SaveFilesystem {
 	}
 
 	removeDirectorySync(path) {
-		if (!this.draft || !lower(path) || this.listSync(path).length) return false;
-		if (this.existsSync(path) && !this.isDirectorySync(path)) return false;
+		if (!this.draft || !lower(path) || this.listSync(path).length)
+			return this.#rejectWrite("removeDirectory", path);
+		if (this.existsSync(path) && !this.isDirectorySync(path))
+			return this.#rejectWrite("removeDirectory", path);
 		const key = lower(path);
 		this.draft.dirs.delete(key);
 		if (this.#baseVisible(key) && this.base.isDirectorySync(path)) this.draft.deleted.add(key);

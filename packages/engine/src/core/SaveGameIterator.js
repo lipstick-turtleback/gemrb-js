@@ -18,6 +18,8 @@ import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { AF_DIALOG } from "./GameScript/ScriptFlags.js";
 import { strtosigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log, logData } from "./Logging/Logging.js";
 import { ResourceManager } from "./ResourceManager.js";
 import { SaveGame } from "./SaveGame.js";
 import { StreamError } from "./Streams/DataStream.js";
@@ -73,9 +75,37 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	return and ? `${dayText} ${and} ${hourText}` : dayText + hourText;
 }
 
+/** CanSave result codes (SaveGameIterator.cpp:453–545), named for the log only. */
+const CAN_SAVE_REASONS = Object.freeze({
+	1: "cutscene or store",
+	2: "dialog",
+	3: "combat",
+	4: "area forbids saving",
+	5: "party member not controllable",
+	6: "party split across areas",
+	7: "enemies nearby",
+	8: "dialog action near the leader",
+	9: "resting disabled",
+	10: "active area-of-effect projectile",
+});
+
 /** CanSave (SaveGameIterator.cpp:451–545), with feedback in the original check order. */
 export function canSave({ gameControl, game, currentStore, displayMessage, actionFlags }) {
 	const reject = (result, ref = HCStrings.CantSave) => {
+		// Port addition (debugging aid): GemRB only shows the centered string.
+		logData(
+			LogLevel.WARNING,
+			"SaveGameIterator",
+			{
+				result,
+				reason: CAN_SAVE_REASONS[result] ?? "error",
+				combatCounter: game?.combatCounter ?? 0,
+				lastPartyAttack: game?.lastPartyAttack ?? null,
+			},
+			"Save refused ({}): {}",
+			result,
+			CAN_SAVE_REASONS[result] ?? "error",
+		);
 		displayMessage.displayMsgCentered(ref, FT.ANY, GUIColors.XPCHANGE);
 		return result;
 	};
@@ -102,6 +132,7 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 		if (area.anyEnemyNearPoint(actor.Pos, game)) return reject(7, HCStrings.CantSaveMonsters);
 		const effect = actor.fxqueue.hasEffect(disableRest);
 		if (effect && effect.Parameter2 !== 0) {
+			Log(LogLevel.WARNING, "SaveGameIterator", "Save refused (9): {}", CAN_SAVE_REASONS[9]);
 			displayMessage.displayStringRef(
 				effect.Parameter1,
 				displayMessage.getColor(GUIColors.XPCHANGE),
@@ -173,6 +204,7 @@ export class SaveGameIterator {
 		if (cannotSave) return cannotSave;
 
 		const saves = this.getSaveGames();
+		Log(LogLevel.MESSAGE, "SaveGameIterator", "Saving {} into slot {}", slotname, index);
 		const feedback = displaySuccess && (quickSave ? HCStrings.QSaveSuccess : HCStrings.SaveSuccess);
 		if (multipleQuickSaves) return this.#pruneQuickSave(saves, index, slotname, preview, feedback);
 		const previous = numberedSlot(saves, index, slotname, table);
@@ -250,6 +282,14 @@ export class SaveGameIterator {
 		let overrideRunning = false;
 		if (save) {
 			index = save.getSaveID();
+			Log(
+				LogLevel.MESSAGE,
+				"SaveGameIterator",
+				"Saving '{}' over '{}' ({})",
+				slotname,
+				save.getName(),
+				save.getPath(),
+			);
 			overrideRunning = this.#replaceSave(save);
 			if (overrideRunning === GEM_ERROR) return GEM_ERROR;
 		} else {
@@ -263,12 +303,21 @@ export class SaveGameIterator {
 			// normal and expansion saves could share a name; skip taken folders
 			const basePath = pathJoin(services.savePath ?? "", saveDir(services.tokens));
 			let path = basePath;
-			if (!makeDirectory(basePath)) return GEM_ERROR;
+			if (!makeDirectory(basePath)) {
+				Log(
+					LogLevel.ERROR,
+					"SaveGameIterator",
+					"Unable to create base save game directory '{}'",
+					basePath,
+				); // SaveGameIterator.cpp:677
+				return GEM_ERROR;
+			}
 			index--;
 			while (dirExists(path)) {
 				index++;
 				path = pathJoin(basePath, slotDirName(index, slotname));
 			}
+			Log(LogLevel.MESSAGE, "SaveGameIterator", "Saving '{}' into new slot {}", slotname, index);
 		}
 
 		return this.#writeSlot(
@@ -284,16 +333,24 @@ export class SaveGameIterator {
 		if (!save) return false;
 		const extractor = this.services.saveGameAREExtractor;
 		const overrideRunning = extractor?.isRunningSaveGame(save) ?? false;
-		if (overrideRunning && extractor.createCacheBlob() === GEM_ERROR) return GEM_ERROR;
-		if (!this.deleteSaveGame(save)) return GEM_ERROR;
+		if (overrideRunning && extractor.createCacheBlob() === GEM_ERROR) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Could not keep the running save's areas");
+			return GEM_ERROR;
+		}
+		if (!this.deleteSaveGame(save)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Could not remove the old slot '{}'", save.getPath());
+			return GEM_ERROR;
+		}
 		return overrideRunning;
 	}
 
 	#writeSlot(index, slotname, preview, overrideRunning, feedback) {
 		const path = this.createSavePath(index, slotname);
 		if (path === null || !this.services.doSaveGame?.(path, overrideRunning, preview)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Saving '{}' failed", slotname);
 			return this.#saveFailed();
 		}
+		Log(LogLevel.MESSAGE, "SaveGameIterator", "Saved '{}' to {}", slotname, path);
 		if (feedback) this.services.displayMsgCentered?.(feedback);
 		return GEM_OK;
 	}
@@ -306,16 +363,29 @@ export class SaveGameIterator {
 	/** CreateSavePath (SaveGameIterator.cpp:547–566) — a fresh, empty slot folder. */
 	createSavePath(index, slotname) {
 		let path = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
-		if (!makeDirectory(path)) return null;
+		if (!makeDirectory(path)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:557
+			return null;
+		}
 		path = pathJoin(path, slotDirName(index, slotname));
 		// this is required in case the old slot wasn't recognised but still there
 		delTree(path, false);
-		return makeDirectory(path) ? path : null;
+		if (makeDirectory(path)) return path;
+		Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:567
+		return null;
 	}
 
 	/** DeleteSaveGame (SaveGameIterator.cpp:706–714). */
 	deleteSaveGame(game) {
-		return game ? deleteSavePath(game.getPath()) : false;
+		if (!game) return false;
+		const deleted = deleteSavePath(game.getPath());
+		Log(
+			deleted ? LogLevel.MESSAGE : LogLevel.ERROR,
+			"SaveGameIterator",
+			deleted ? "Deleted save '{}'" : "Could not delete save '{}'",
+			game.getPath(),
+		);
+		return deleted;
 	}
 
 	#buildSaveGame({ path, slotname, name, id }) {
@@ -412,16 +482,22 @@ export function doSaveGame(path, overrideRunning, preview, services) {
 	const { game } = services;
 	// saving areas to cache currently in memory
 	let mc = game.getLoadedMapCount();
+	// Port addition: name the failing step in the log (GemRB returns silently).
+	const failed = (step) => {
+		Log(LogLevel.ERROR, "SaveGameIterator", "DoSaveGame failed at {} for {}", step, path);
+		return false;
+	};
 	while (mc--) {
-		if (services.swapoutArea(game.getMap(mc))) return false;
+		const map = game.getMap(mc);
+		if (services.swapoutArea(map)) return failed(`area ${map?.getScriptName?.() ?? mc}`);
 	}
 	services.saveAllStores();
 	// the EEs keep the world map inside the SAV
 	const wmpPath = services.hasEEEffects ? (services.cachePath ?? "") : path;
-	if (services.writeWorldMap(wmpPath)) return false;
+	if (services.writeWorldMap(wmpPath)) return failed("world map");
 	// compress the cached .STO and .ARE files; no .CRE is saved in the cache
-	if (services.compressSave(path, overrideRunning)) return false;
-	if (services.writeGame(path)) return false;
+	if (services.compressSave(path, overrideRunning)) return failed("SAV archive");
+	if (services.writeGame(path)) return failed("GAM");
 
 	const im = new BMPWriter();
 	for (let i = 0; i < game.getPartySize(false); i++) {

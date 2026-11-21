@@ -340,3 +340,37 @@ test("a refused save shows CanSave's reason in the message window", { skip }, as
 	eng.gameControl.setCutSceneMode(false);
 	assert.equal(eng.saveGame("Allowed"), 0);
 });
+
+test("a creature's death leaves the game savable (BG2 CREs have an empty KillVar)", {
+	skip,
+}, async (t) => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { bootEngine } = await import("../src/boot.js");
+	const { IF } = await import("../src/core/Scriptable/Scriptable.js");
+	const root = mountGame(t);
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(root),
+		compression: nodeCompression,
+		config: { gamePath: root },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	const pc = eng.createPartyMember();
+	pc.AreaName = "AR0602";
+	pc.setPos({ x: 3700, y: 2800 });
+	eng.game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT
+	eng.game.currentArea = "AR0602";
+	const map = eng.game.getMap("AR0602", true);
+	map.addActor(pc);
+	const victim = map.actors.find((actor) => !actor.InParty);
+	assert.ok(victim);
+	assert.equal(victim.KillVar, "");
+	// CheckOnDeath once the dying animation is over (Actor.cpp CheckOnDeath).
+	victim.InternalFlags = (victim.InternalFlags | IF.REALLYDIED) & ~IF.JUSTDIED;
+	victim.clearActions();
+	victim.setStance?.(0);
+	victim.checkOnDeath();
+	assert.ok([...eng.game.locals.keys()].every((key) => typeof key === "string"));
+	assert.equal(eng.saveGame("After a kill"), 0);
+});

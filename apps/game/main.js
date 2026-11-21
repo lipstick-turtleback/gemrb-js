@@ -207,6 +207,13 @@ async function readSaveSlot(filesystem, directory) {
 		read("baldur.sav"),
 		map ? read(map) : undefined,
 	]);
+	mainLogger.event(
+		LOG_LEVEL.MESSAGE,
+		"SaveGame",
+		{ gam: gam.length, sav: sav.length, wmp: wmp?.length ?? 0, map: map ?? null },
+		"Read save folder {}",
+		directory,
+	);
 	return { gam, sav, wmp };
 }
 
@@ -227,7 +234,16 @@ async function boot(gameFilesystem, label, source = {}) {
 	let saveUnavailable = "Browser storage is unavailable";
 	if (navigator.storage?.getDirectory) {
 		try {
-			const overlay = new SaveFilesystem(gameFilesystem);
+			const levels = {
+				debug: LOG_LEVEL.DEBUG,
+				message: LOG_LEVEL.MESSAGE,
+				warning: LOG_LEVEL.WARNING,
+				error: LOG_LEVEL.ERROR,
+			};
+			const overlay = new SaveFilesystem(gameFilesystem, {
+				log: (level, message, data) =>
+					mainLogger.event(levels[level] ?? LOG_LEVEL.MESSAGE, "SaveStorage", data, "{}", message),
+			});
 			await overlay.prepareSync();
 			saves = overlay;
 		} catch (error) {
@@ -1053,15 +1069,43 @@ async function boot(gameFilesystem, label, source = {}) {
 	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
 	let manualSavePending = false;
 	const saveOperation = async (write, success, failure) => {
-		if (manualSavePending || guiLoading || saveButton.onclick !== openSaveMenu) return false;
+		if (manualSavePending || guiLoading || saveButton.onclick !== openSaveMenu) {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"SaveGame",
+				{ manualSavePending, guiLoading, attached: saveButton.onclick === openSaveMenu },
+				"Save request ignored: {}",
+				manualSavePending
+					? "another save is in progress"
+					: guiLoading
+						? `the ${guiLoading} window is loading`
+						: "this game is no longer active",
+			);
+			return false;
+		}
 		saveButton.disabled = true;
 		loadButton.disabled = true;
 		manualSavePending = true;
 		try {
 			const result = await saves.commitNow(write);
+			mainLogger.event(
+				result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+				"SaveGame",
+				{ result },
+				"{}",
+				result === GEM_OK ? success : `${failure} (engine result ${result})`,
+			);
 			if (saveButton.onclick === openSaveMenu) setStatus(result === GEM_OK ? success : failure);
 			return result === GEM_OK;
 		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"SaveGame",
+				{ stack: error?.stack },
+				"{}: {}",
+				failure,
+				error?.message,
+			);
 			if (saveButton.onclick === openSaveMenu) setStatus(`${failure} (${error.message})`);
 			return false;
 		} finally {
@@ -1120,10 +1164,25 @@ async function boot(gameFilesystem, label, source = {}) {
 			saves
 				.commitNow(() => write(screenshotPreview(), { displaySuccess: false }))
 				.then((result) => {
+					mainLogger.event(
+						result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+						"SaveGame",
+						{ result, kind },
+						"Autosave ({}) finished with {}",
+						kind,
+						result,
+					);
 					if (result === GEM_OK && saveButton.onclick === openSaveMenu)
 						setStatus("Autosaved in browser storage");
 				})
 				.catch((error) => {
+					mainLogger.event(
+						LOG_LEVEL.ERROR,
+						"SaveGame",
+						{ stack: error?.stack, kind },
+						"Autosave failed: {}",
+						error?.message,
+					);
 					if (saveButton.onclick === openSaveMenu) setStatus(`Autosave failed: ${error.message}`);
 				});
 		};
@@ -1132,6 +1191,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	loadButton.onclick = () =>
 		toggleGuiWindow("load", "GUILOAD", 0, {
 			async onLoad(slot) {
+				mainLogger.message("SaveGame", "Loading '{}' from {}", slot.getName(), slot.getPath());
 				await saves?.whenIdle();
 				const url = new URL(location.href);
 				for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);

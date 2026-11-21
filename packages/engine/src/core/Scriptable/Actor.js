@@ -907,6 +907,16 @@ function structuredCloneWithProto(obj) {
 	return Object.assign(Object.create(Object.getPrototypeOf(obj)), structuredClone({ ...obj }));
 }
 
+/** Port addition (debugging aid): names for Game.lastPartyAttack, never live objects. */
+function partyAttackRecord(attacker, time, target = null) {
+	const id = target ?? attacker.area?.getActorByGlobalID?.(attacker.objects?.LastTarget);
+	return {
+		attacker: attacker.getScriptName?.() || attacker.getName?.() || "?",
+		target: id ? id.getScriptName?.() || id.getName?.() || "?" : "?",
+		time,
+	};
+}
+
 export class Actor extends Movable {
 	/** IsCriticalEffectEligible (Actor.cpp:7320) — weapon/category/attack-type filters. */
 	static isCriticalEffectEligible(wi, fx) {
@@ -979,6 +989,14 @@ export class Actor extends Movable {
 		this.GotLUFeedback = false; // Actor.h:499 — level-up feedback latch (pcf_xp)
 		this.panicMode = PanicMode.None; // Actor.h:511 (never assigned upstream either)
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
+		// Actor.h:471–476. BG2 CREs leave them empty (CREImporter.cpp:1382–1383), and
+		// CheckOnDeath still sets the empty KillVar global (Actor.cpp CheckOnDeath).
+		// They were undeclared, so a kill created an `undefined` global that crashed
+		// the GAM writer and broke every later save.
+		this.KillVar = "";
+		this.IncKillVar = "";
+		this.SetDeathVar = 0;
+		this.IncKillCount = 0;
 		this.deadArea = ""; // Actor.h — the area the actor died in (Reset on resurrect)
 		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
 		this.InTrap = 0;
@@ -6527,7 +6545,10 @@ export class Actor extends Movable {
 		if (this.Modified[IE.IE_AVATARREMOVAL]) return;
 		if (this.InParty) {
 			const game = this.services.game;
-			if (game) game.partyAttack = true;
+			if (game) {
+				game.partyAttack = true;
+				game.lastPartyAttack = partyAttackRecord(this, gameTime);
+			}
 		}
 		if (
 			!this.Timers.roundStart ||
@@ -6565,7 +6586,10 @@ export class Actor extends Movable {
 		// also start CombatCounter if a pc is attacked
 		if (!this.InParty && target.isInExtendedParty()) {
 			const game = this.services.game;
-			if (game) game.partyAttack = true;
+			if (game) {
+				game.partyAttack = true;
+				game.lastPartyAttack = partyAttackRecord(this, gameTime, target);
+			}
 		}
 		target.attackedBy(this);
 		const state = this.getStat(IE.IE_STATE_ID);

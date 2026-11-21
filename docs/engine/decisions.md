@@ -599,3 +599,35 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - Browser check on BG2:EE: new-slot saves, an overwrite, saves after loading a
   slot, and three quicksaves in a row succeed on AR0601. Saving in AR0602 during
   the opening cutscene is refused, as in GemRB, and now says why.
+
+## 2026-11-21 — Save, load and combat-counter logging (round 993)
+
+- Port additions for debugging browser saves, each marked in code.
+  - `CanSave` logs each refusal code with a reason, `CombatCounter`
+    and the last party attack.
+  - `CreateSaveGame`/`DeleteSaveGame` log the target slot and each failure.
+  - `DoSaveGame` names the step that failed.
+  - `CreateSavePath` restores GemRB's own "Unable to create save game
+    directory" errors (`SaveGameIterator.cpp:557,567,677`).
+- `Game` logs combat start and end. `Actor::PerformAttack` records who set
+  `PartyAttack` (`Game.lastPartyAttack`, names only), so a refusal for combat
+  that seems finished shows what is still holding `CombatCounter` at 150
+  (`Game.cpp:1616–1623`, `Actor.cpp:7353–7420`).
+- `SaveFilesystem` takes an optional `log` hook. It reports what each captured
+  save changed (files, hidden paths, slots before and after), writes refused
+  outside a draft, publication and revision conflicts. The host routes it to
+  the `SaveStorage` log, plus save results, ignored requests, autosaves and
+  loads. "N ms (compressing SAV file)" is GemRB's own warning
+  (`Interface.cpp:3946`) and does not indicate a failure.
+
+## 2026-11-21 — Kills no longer break saving; no silent failures (round 994)
+
+- `Actor.h:471–476` declares `KillVar`, `IncKillVar`, `SetDeathVar` and
+  `IncKillCount`. BG2 CREs leave them empty (`CREImporter.cpp:1382–1383`). The
+  port never declared them. After any kill, `CheckOnDeath` stored a global keyed
+  `undefined`, and `serializeGam` then threw on `toUpperCase`. From the first
+  kill on, every save failed. The host caught the exception, set the status and
+  logged nothing. The fields now default to `""`/`0`. GemRB still sets the
+  empty-named `KillVar` global, and the port keeps that.
+- Owner hard rule (AGENTS.md rule 12): every failure must reach the dev
+  console. The round-993 save logging caught this bug on its first run.

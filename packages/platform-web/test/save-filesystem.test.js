@@ -497,3 +497,32 @@ for (const { label, flag, folder, enhancedEdition } of [
 		assert.equal(next.getString(ref), bio, "the original slot retained its own text");
 	});
 }
+
+test("the save overlay logs captured changes, publication and refused writes", async () => {
+	const lines = [];
+	const saved = new SaveFilesystem(game(), {
+		root: async () => fakeDir(),
+		log: (level, message, data) => lines.push({ level, message, data }),
+	});
+	await saved.prepareSync();
+	assert.equal(saved.writeFileSync("save/x", new Uint8Array(1)), false);
+	assert.deepEqual(lines.at(-1), {
+		level: "error",
+		message: "writeFile refused: save/x",
+		data: { reason: "no save in progress" },
+	});
+	const result = await saved.commitNow(() => {
+		saved.makeDirectorySync("save/000000007-New");
+		saved.writeFileSync("save/000000007-New/BALDUR.gam", new Uint8Array([1]));
+		return 0;
+	});
+	assert.equal(result, 0);
+	const captured = lines.find((line) => line.message === "Engine save finished with 0");
+	assert.equal(captured.data.changedFiles, 1);
+	assert.equal(captured.data.rejectedWrites, 0);
+	assert.deepEqual(captured.data.slotsAfter, ["save/000000007-New"]);
+	const published = lines.find((line) => line.message.startsWith("Published save revision"));
+	assert.equal(published.data.newFiles, 1);
+	assert.equal(await saved.commitNow(() => 3), 3);
+	assert.equal(lines.at(-1).message, "Engine save returned 3; nothing published");
+});

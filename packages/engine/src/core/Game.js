@@ -23,6 +23,8 @@ import { SlotTable } from "./Interface.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { logData } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { castOnRest } from "./Rest.js";
@@ -112,6 +114,8 @@ export class Game extends Scriptable {
 		// Game.h:238–261 — recent combat, party limits and reputation (×10).
 		this.combatCounter = 0;
 		this.partyAttack = false;
+		// Port addition (debugging aid): who last set PartyAttack ({ attacker, target, time }).
+		this.lastPartyAttack = null;
 		this.stateOverrideFlag = 0;
 		this.stateOverrideTime = 0;
 		this.protagonistMode = ProtagonistMode.Yes;
@@ -504,8 +508,19 @@ export class Game extends Scriptable {
 		}
 
 		let combatEnded = false;
+		const combatStarted = this.partyAttack && !this.combatCounter;
 		if (this.partyAttack) this.combatCounter = 150;
 		else if (this.combatCounter) combatEnded = --this.combatCounter === 0;
+		// Port addition (debugging aid): GemRB does not log combat transitions.
+		if (combatStarted || combatEnded)
+			logData(
+				LogLevel.MESSAGE,
+				"Game",
+				{ lastPartyAttack: this.lastPartyAttack },
+				combatStarted ? "Combat started: {} attacks {}" : "Combat ended (last: {} attacks {})",
+				this.lastPartyAttack?.attacker ?? "?",
+				this.lastPartyAttack?.target ?? "?",
+			);
 		if (this.shouldChangeSong(this.partyAttack || combatEnded))
 			this.services.changeSong?.(false, this.partyAttack);
 
