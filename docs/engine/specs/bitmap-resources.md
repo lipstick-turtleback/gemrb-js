@@ -144,6 +144,25 @@ travel to zero.
 
 `ScrollView` installs the bar above its content, sets its range to the
 content overflow, and binds value changes to the negated vertical content
-origin (`core/GUI/ScrollView.cpp:111–147,179–217`). The current JS preview
-draws the linked controls at their authored window positions. ScrollView
-ownership and content scrolling are pending.
+origin. The bar hides and collapses its width when the content fits or
+the scroll view ignores events. A visible bar reserves width on the left
+or right edge. A bar inside the content's width draws above the content
+without reducing the available space
+(`core/GUI/ScrollView.cpp:111–217,236–271`).
+
+The content view grows to at least the dimensions of its scroll view and
+uses the enclosing size of its child frames when they extend farther.
+Immediate scrolling clamps each origin component between the negative
+overflow and zero. The vertical wheel handler on the scroll view uses one
+bar increment per event regardless of the delta magnitude. The bar itself
+uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
+`ScrollBar.cpp:211–221`).
+
+The browser preview recurses through the nested views in window coordinates
+and clips the content to `ContentRegion`; the scrollbar draws above that
+clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Text
+layout, animated scroll transitions, the shared `SBGLOB` bar, and browser
+event routing remain future ports. GemRB leaves horizontal scrollbar
+attachment unimplemented and handles scroll-view arrow keys with ten-pixel
+deltas gated by `CanScroll`. Its drag handler moves the content by the
+mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).

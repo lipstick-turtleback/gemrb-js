@@ -758,8 +758,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars.",
-			"tests": ["packages/engine/test/gui-controls.test.js"],
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding.",
+			"tests": [
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-control-window.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/Control.h": {
@@ -898,7 +901,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. ScrollView ownership and host event routing remain pending.",
+			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. Host event routing remains pending.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -919,6 +922,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. SBGLOB templates, animated transitions, drag, and keyboard dispatch remain pending.",
+			"tests": [
+				"packages/engine/test/gui-scrollview.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/ScrollView.h": {
@@ -957,7 +965,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: imported scrollbar links use the regular font's line height as their step. Frame/margin changes and ScrollView attachment remain pending.",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. TextContainer layout remains pending.",
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-controls.test.js"
@@ -1058,7 +1066,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass.",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews.",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/chu-createwindow.test.js"

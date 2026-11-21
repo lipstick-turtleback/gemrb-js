@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { ScrollView } from "../src/core/GUI/ScrollView.js";
+import { View, ViewFlags } from "../src/core/GUI/View.js";
+import { BitOp } from "../src/core/globals.js";
+import { Point, Region } from "../src/core/Region.js";
+
+test("ScrollView lays out content, reserves the bar at the edge, and clamps scroll offsets", () => {
+	const view = new ScrollView(new Region(3, 5, 80, 40));
+	const bar = new ScrollBar(new Region(72, 0, 8, 40));
+	view.setVScroll(bar);
+	assert.equal(bar.superView, view);
+	assert.equal(bar.isVisible(), false);
+	assert.equal(bar.frame.w, 0);
+	assert.deepEqual(view.contentRegion(), new Region(0, 0, 80, 40));
+
+	const content = new View(new Region(0, 0, 110, 140));
+	view.addSubview(content);
+	assert.equal(content.superView, view.contentView);
+	assert.deepEqual(view.subViews, [view.contentView, bar]);
+	assert.equal(bar.isVisible(), true);
+	assert.equal(bar.frame.w, 8);
+	assert.equal(bar.max, 100);
+	assert.deepEqual(view.contentRegion(), new Region(0, 0, 72, 40));
+	assert.equal(view.subviewAt(new Point(75, 3), false, true), bar);
+	assert.equal(view.subviewAt(new Point(30, 3)), null);
+	assert.equal(view.subviewAt(new Point(30, 3), false, true), content);
+
+	view.setScrollIncrement(12);
+	bar.scrollDown();
+	assert.deepEqual(view.scrollOffset(), new Point(0, -12));
+	view.onMouseWheelScroll(new Point(0, -3));
+	assert.equal(bar.value, 24, "the content wheel handler takes one line step");
+	view.scrollTo(new Point(-99, -200));
+	assert.deepEqual(view.scrollOffset(), new Point(-30, -100));
+	assert.equal(bar.value, 100);
+	view.setFrameSize({ w: 80, h: 60 });
+	assert.equal(bar.max, 80);
+	assert.deepEqual(view.scrollOffset(), new Point(-30, -60));
+	assert.equal(bar.value, 60);
+
+	view.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+	assert.equal(bar.isVisible(), false);
+	view.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
+	view.update();
+	assert.equal(bar.isVisible(), true);
+	view.scrollTo(new Point());
+	assert.equal(view.removeSubview(content), content);
+	assert.equal(bar.isVisible(), false);
+	assert.deepEqual(view.contentView.frame, new Region(0, 0, 80, 60));
+});
+
+test("ScrollView transfers a vertical bar and clips only edge bars out of the content region", () => {
+	const original = new ScrollView(new Region(0, 0, 60, 40));
+	const next = new ScrollView(new Region(0, 0, 60, 40));
+	const bar = new ScrollBar(new Region(0, 0, 8, 40));
+	original.setVScroll(bar);
+	assert.equal(bar.isVisible(), false);
+	next.setVScroll(bar);
+	assert.deepEqual(original.subViews, [original.contentView]);
+	assert.equal(original.vscroll, null);
+	next.addSubview(new View(new Region(0, 0, 60, 80)));
+	assert.deepEqual(next.contentRegion(), new Region(8, 0, 52, 40));
+	bar.setFrameOrigin(new Point(20, 0));
+	assert.deepEqual(next.contentRegion(), new Region(0, 0, 60, 40));
+	next.setVScroll(null);
+	assert.equal(bar.superView, null);
+	assert.equal(bar.supportsAction(ControlAction.ValueChange), false);
+});

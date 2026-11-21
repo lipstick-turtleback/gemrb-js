@@ -11,6 +11,7 @@ import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { SliderImage } from "../src/core/GUI/Slider.js";
 import { GFFlags } from "../src/core/globals.js";
+import { Point, Region } from "../src/core/Region.js";
 import { extToType } from "../src/core/Resources/resource-types.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import {
@@ -203,11 +204,18 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 	bytes.writeUInt32LE(barOffset, 56);
 	bytes.writeUInt32LE(40, 60);
 	bytes.writeUInt32LE(4, textOffset);
+	bytes.writeUInt16LE(12, textOffset + 4);
+	bytes.writeUInt16LE(10, textOffset + 6);
+	bytes.writeUInt16LE(32, textOffset + 8);
+	bytes.writeUInt16LE(40, textOffset + 10);
 	bytes.writeUInt8(CHU_CONTROL.TEXTAREA, textOffset + 12);
 	bytes.write("NORMAL", textOffset + 14);
 	bytes.write("CAPS", textOffset + 22);
 	bytes.writeUInt32LE(0xabcd0005, textOffset + 42);
 	bytes.writeUInt32LE(5, barOffset);
+	bytes.writeUInt16LE(4, barOffset + 4);
+	bytes.writeUInt16LE(8, barOffset + 6);
+	bytes.writeUInt16LE(8, barOffset + 8);
 	bytes.writeUInt16LE(48, barOffset + 10);
 	bytes.writeUInt8(CHU_CONTROL.SCROLLBAR, barOffset + 12);
 	bytes.write("SCROLL", barOffset + 14);
@@ -240,7 +248,14 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 	for (const controls of [chu.controls, chu.controls.toReversed()]) {
 		const window = createWindowFromChu({ ...chu, controls }, 0, services);
 		const text = window.subViews.find((ctrl) => ctrl.controlId === 4);
-		const bar = window.subViews.find((ctrl) => ctrl.controlId === 5);
+		const bar = text.scrollbar;
+		assert.deepEqual(window.subViews, [text]);
+		assert.equal(bar.controlId, 5);
+		assert.equal(bar.superView, text.scrollview);
+		assert.deepEqual(text.frame, new Region(4, 8, 40, 48));
+		assert.deepEqual(text.margins, { top: 2, right: 3, bottom: 6, left: 8 });
+		assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(4, 8));
+		assert.equal(bar.isVisible(), false);
 		assert.equal(text.font, fonts.NORMAL);
 		assert.equal(text.capsFont, fonts.CAPS);
 		assert.equal(text.scrollbar, bar);

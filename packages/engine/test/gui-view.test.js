@@ -36,6 +36,12 @@ test("View: subviewAt returns topmost; coordinate conversion", () => {
 	const pf = c.convertPointFromSuper({ x: 15, y: 15 });
 	assert.equal(pf.x, 5);
 	assert.equal(pf.y, 5);
+	const nested = new View(new Region(3, 4, 5, 6));
+	c.addSubview(nested);
+	const local = new Point(1, 2);
+	const absolute = nested.convertPointToWindow(local);
+	assert.deepEqual(absolute, new Point(14, 16));
+	assert.deepEqual(nested.convertPointFromWindow(absolute), local);
 });
 
 test("View: autoresize right keeps left, grows width", () => {

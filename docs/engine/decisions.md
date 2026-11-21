@@ -317,3 +317,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - The static preview keeps the linked controls at their authored window
   positions. ScrollView will own the bar and scroll the text content when
   its content view is ported (`ScrollView.cpp:111–147,179–217`).
+
+## 2026-11-21 — ScrollView content and TextArea ownership
+
+- A CHU TextArea expands to contain its authored scrollbar, updates its
+  margins, and reparents the bar into its ScrollView. The importer attaches
+  both controls to the window before linking so it can convert their
+  coordinates. The scroll view sets the range from the measured overflow
+  and hides the bar when the content fits (`TextArea.cpp:652–678`,
+  `CHUImporter.cpp:258–289,337–373`, `ScrollView.cpp:111–217`).
+- Content scrolling moves the view origin and keeps the bar's value in
+  sync. Window-relative drawing and clipping preserve the authored bar
+  location after reparenting. The preview remains static while text layout
+  and event dispatch are pending (`ScrollView.cpp:65–84,209–217,236–258,308–391`,
+  `View.cpp:194–201,319–338`).
+- Missing bars are left empty until the shared `SBGLOB` window template
+  is available. JavaScript detaches a replaced bar and clears its action
+  so callers can reuse it (`ScrollView.cpp:111–147`, `Control.cpp:44–55`).

@@ -188,12 +188,17 @@ export class View {
 	convertPointToWindow(p) {
 		return this.superView ? this.superView.convertPointToWindow(this.convertPointToSuper(p)) : p;
 	}
+	convertPointFromWindow(p) {
+		return this.superView
+			? this.convertPointFromSuper(this.superView.convertPointFromWindow(p))
+			: p;
+	}
 
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
 	setFrame(r) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
 		this.frame = new Region(r);
-		this.resizeSubviews(oldSize);
+		if (!oldSize.equals(this.frame.size)) this.resizeSubviews(oldSize);
 		this.markDirty();
 	}
 	setFrameOrigin(p) {
@@ -224,7 +229,7 @@ export class View {
 			} else if (ar & A.ResizeTop) {
 				f.y += dy;
 			}
-			sub.frame = f;
+			sub.setFrame(f);
 		}
 	}
 

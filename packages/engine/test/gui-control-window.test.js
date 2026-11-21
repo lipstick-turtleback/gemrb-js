@@ -18,6 +18,10 @@ test("Control: setValue fires ValueChange; action responder", () => {
 	c.setValue(5);
 	assert.equal(c.value, 5);
 	assert.equal(changed, 1);
+	c.setAction(ControlAction.ValueChange, null);
+	assert.equal(c.supportsAction(ControlAction.ValueChange), false);
+	c.setValue(6);
+	assert.equal(changed, 1);
 });
 
 test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () => {

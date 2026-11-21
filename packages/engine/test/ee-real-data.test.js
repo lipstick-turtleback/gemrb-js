@@ -170,13 +170,12 @@ test("EE options sliders resolve both knob sprites and their track from the inst
 	}
 });
 
-test("EE inventory scrollbars resolve all six sprites and link their authored text areas", {
+test("EE inventory bars resolve their sprites and scroll their authored text areas", {
 	skip,
 }, async () => {
 	const { createResourceCache } = await import("../src/boot.js");
-	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
-		"../src/index.js"
-	);
+	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu, Region, View } =
+		await import("../src/index.js");
 	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
@@ -188,7 +187,10 @@ test("EE inventory scrollbars resolve all six sprites and link their authored te
 	const chu = parseChu(scheduler.getBytesSync("GUIINV", extToType("chu")), "GUIINV");
 	const i = chu.windows.findIndex((w) => w.windowId === 2);
 	const win = createWindowFromChu(chu, i, { getAnimationFactory: cache.peekBamFactory });
-	const bars = win.subViews.filter((c) => c.ControlType === CHU_CONTROL.SCROLLBAR);
+	const bars = win.subViews.flatMap((control) => {
+		if (control.ControlType === CHU_CONTROL.SCROLLBAR) return [control];
+		return control.scrollbar ? [control.scrollbar] : [];
+	});
 	assert.equal(bars.length, 6);
 	for (const bar of bars) {
 		assert.equal(bar.frames.length, 6);
@@ -201,8 +203,15 @@ test("EE inventory scrollbars resolve all six sprites and link their authored te
 		const bar = bars.find((c) => c.controlId === barId);
 		assert.equal(bar.textarea.controlId, textId);
 		assert.equal(bar.textarea.scrollbar, bar);
+		const scrollview = bar.textarea.scrollview;
+		assert.equal(bar.superView, scrollview);
+		assert.equal(bar.isVisible(), false);
 		assert.equal(bar.sliderPxRange(), travel);
-		assert.equal(bar.max, travel);
+		scrollview.addSubview(new View(new Region(0, 0, 1, scrollview.frame.h + 40)));
+		assert.equal(bar.isVisible(), true);
+		assert.equal(bar.max, 40);
+		assert.ok(bar.onMouseWheelScroll({ y: -1 }));
+		assert.equal(scrollview.scrollOffset().y, -bar.stepIncrement);
 	}
 });
 

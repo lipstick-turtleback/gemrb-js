@@ -388,17 +388,21 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				services.getFont?.(c.fontMain) ?? null,
 				services.getFont?.(c.fontInitials) ?? null,
 			);
-			const bar = getLinkedControl(controlsById, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
-			if (bar) ctrl.setScrollbar(bar);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
 			ctrl = getScrollbar(c, frame, services);
-			const area = getLinkedControl(controlsById, c.textareaId, CHU_CONTROL.TEXTAREA);
-			if (ctrl && area) area.setScrollbar(ctrl);
 		}
 		if (ctrl) {
 			ctrl.controlId = c.controlId;
-			controlsById.set(c.controlId, ctrl);
 			win.addSubviewInFrontOfView(ctrl);
+			// Insert first so both linked views can convert their positions from the window.
+			if (c.type === CHU_CONTROL.TEXTAREA) {
+				const bar = getLinkedControl(controlsById, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
+				if (bar) ctrl.setScrollbar(bar);
+			} else if (c.type === CHU_CONTROL.SCROLLBAR) {
+				const area = getLinkedControl(controlsById, c.textareaId, CHU_CONTROL.TEXTAREA);
+				if (area) area.setScrollbar(ctrl);
+			}
+			controlsById.set(c.controlId, ctrl);
 		}
 	}
 	return win;

@@ -10,9 +10,11 @@ import {
 	LOG_LEVEL,
 	loadBamFont,
 	mainLogger,
+	Point,
 	parseBam,
 	parseChu,
 	Region,
+	ScrollView,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 
@@ -82,28 +84,47 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 		return bmp;
 	};
 
-	for (const ctrl of win.subViews) {
-		if (!ctrl.isVisible()) continue;
-		ctrl.drawBackground(video);
-		const fx = ctrl.frame.x;
-		const fy = ctrl.frame.y;
+	const drawView = async (ctrl) => {
+		if (!ctrl.isVisible()) return;
+		const origin = ctrl.convertPointToWindow(new Point());
+		const frame = new Region(origin, ctrl.frame.size);
+		ctrl.drawBackground(video, frame);
 		if (ctrl.ControlType === ControlType.LABEL && ctrl.font) {
-			let penX = fx;
+			let penX = frame.x;
 			for (const ch of ctrl.text) {
 				const g = ctrl.font.getGlyph(ch.charCodeAt(0));
 				const bmp = await glyphBitmap(ctrl.font, ch.charCodeAt(0));
-				if (bmp) ctx.drawImage(bmp, penX, fy + g.pos.y);
+				if (bmp) ctx.drawImage(bmp, penX, frame.y + g.pos.y);
 				penX += g.size.w;
 			}
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
-			ctrl.drawImage(video, { hasFeature });
+			ctrl.drawImage(video, { frame, hasFeature });
 		} else if (
 			ctrl.ControlType === ControlType.SLIDER ||
 			ctrl.ControlType === ControlType.SCROLLBAR
 		) {
-			ctrl.drawImage(video);
+			ctrl.drawImage(video, { frame });
 		}
-	}
+
+		for (const child of ctrl.subViews) {
+			if (ctrl instanceof ScrollView && child === ctrl.contentView) {
+				// ScrollView.cpp:65–84 clips the content separately from its scrollbar.
+				const clip = ctrl.contentRegion();
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(frame.x + clip.x, frame.y + clip.y, clip.w, clip.h);
+				ctx.clip();
+				try {
+					await drawView(child);
+				} finally {
+					ctx.restore();
+				}
+			} else {
+				await drawView(child);
+			}
+		}
+	};
+	for (const view of win.subViews) await drawView(view);
 	return canvas;
 }
 

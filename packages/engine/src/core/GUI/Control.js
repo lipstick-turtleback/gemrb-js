@@ -65,9 +65,10 @@ export class Control extends View {
 		this.tooltip = t;
 	}
 
-	/** SetAction / SupportsAction / PerformAction (ControlActionResponder). */
+	/** SetAction / SupportsAction / PerformAction (Control.cpp:44–75). */
 	setAction(key, handler) {
-		this.actions.set(key, handler);
+		if (handler) this.actions.set(key, handler);
+		else this.actions.delete(key);
 	}
 	supportsAction(key) {
 		return this.actions.has(key);

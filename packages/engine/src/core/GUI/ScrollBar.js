@@ -48,7 +48,7 @@ export class ScrollBar extends Control {
 		this.images = images;
 	}
 
-	/** Links the authored TextArea until its ScrollView owns the bar. */
+	/** Retain the authored TextArea reference alongside the ScrollView parent. */
 	setTextarea(ta) {
 		this.textarea = ta;
 	}
