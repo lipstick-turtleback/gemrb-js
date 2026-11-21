@@ -4334,7 +4334,10 @@
 			"source": "core/CharAnimations.cpp:1030–1056 (once/loop stance flags) + core/Scriptable/Actor.cpp (UpdateDrawingState animation drive)",
 			"target": "packages/engine/src/core/CharAnimations.js",
 			"status": "verified",
-			"tests": ["apps/game/anim.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/charanimations-load.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r929 actor animation: host decodes the full stance BAM cycle and advances frames over time (loop wrap / once-hold). animFrame pinned (5). Interim ANIM_FRAME_MS=100 clock; faithful per-animation CharAnimations/UpdateDrawingState timing is the remaining render-fidelity milestone. Cycle structure + STANCE_ONCE classification faithful. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 929
 		},
@@ -4342,7 +4345,7 @@
 			"source": "core/Map.cpp:1024–1143 (interleaved entity painter pass, actor depth key Pos.y)",
 			"target": "packages/engine/src/core/Map.js",
 			"status": "verified",
-			"tests": ["apps/game/anim.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": ["packages/engine/test/map-drawables.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r930 depth sort: actors + projectiles merged by feet Pos.y ascending (back-to-front occlusion); projectiles previously invisible now draw as interim streaks interleaved by Pos.y. painterOrder pure helper pinned (3). Remaining height layers (ground piles/area anim/VVC) + projectile BAM art ahead. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 930
 		},
@@ -4350,7 +4353,7 @@
 			"source": "core/Projectile.cpp (BAMRes1, travelData.anim per orientation) + plugins/PROImporter (projectile BAM setup)",
 			"target": "packages/engine/src/core/Projectile.js",
 			"status": "verified",
-			"tests": ["apps/game/anim.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": ["packages/engine/test/batch18-projectile.test.js", "scripts/probe-boot-combat.mjs"],
 			"notes": "r931 projectile BAM art: decode BAMRes1 cycles (embedded V1 palette), animate in the painter pass (replaces interim streak). projectileFrame orientation%cycles.length is interim pending PRO per-orientation travelData.anim mapping. 3 pins. SPMAGMIS 6-frame single cycle verified. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 931
 		},
@@ -4368,7 +4371,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/boot-fog.test.js",
-				"apps/game/anim.test.js",
+				"packages/engine/test/map-area-animation.test.js",
 				"scripts/probe-boot-combat.mjs"
 			],
 			"notes": "r933 area animations: importArea loads AR0602 31 animations height-ordered into map.animations; host renders BAM cycles in the painter pass at Pos.y+getHeight (Background=-9999 behind actors). Cycle by sequence, loop at ANIM_FRAME_MS. Interim: Mirror/Palette/startFrameRange flags + InitAnimation pipeline ahead. 2 new pins.",
@@ -4390,7 +4393,7 @@
 			"source": "host convenience (not a GemRB GUI control) — KEY resource enumeration + ?area= override",
 			"target": "apps/game/index.html (#areas) + main.js (dropdown + IndexedDB handle persistence) + sprites.js (listAreaRefs)",
 			"status": "verified",
-			"tests": ["apps/game/anim.test.js", "scripts/probe-areas.mjs"],
+			"tests": ["apps/game/area-list.test.js", "scripts/probe-areas.mjs"],
 			"notes": "r935 zone loader: #areas dropdown lists every ARE (listAreaRefs filters KEY keys by TYPE_BY_EXT.are=1010); onchange reloads with ?area= (clean re-boot, avoids duplicating per-boot listeners/RAF loop). Picked-folder handle persisted to IndexedDB + recovered with read-permission re-request. listAreaRefs pin + probe-areas.mjs (358 areas, AR0601 reload).",
 			"round": 935
 		},

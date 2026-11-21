@@ -613,3 +613,18 @@ game. Fixed in this pass:
   missing KB* scripts, the `CLABMA0x` and `CHMB1` tables, the `SPCONEFI` PRO,
   and the `RNDMAG03` random item. `RANDITEM.2da` maps `RNDMAG` to
   `RNDMAGIC.2da`, which defines only two rows (`Interface.cpp:3158–3219,3427`).
+
+## 2026-11-21 — Ledger refresh and next targets (round 976)
+
+- The ledger round is now 976. TlkOverride is assessed at 55% (.cpp) and 50%
+  (.h): the read side is ported and the mutation API is pending. No must-port
+  partial file is left unassessed.
+- The `core-mirror-gemrb` pending item is closed because `@grb/core` was
+  absorbed and deleted (`core-absorption-audit.md`).
+- Curated entries now point at the archived web-UI and e2e files, the retired
+  BinaryReader's replacement (DataStream and `streams.test.js`) and the engine
+  tests that replaced `apps/game/anim.test.js`. The hygiene checker keeps the
+  `_archive_/` prefix when it extracts paths.
+- New queue items: `save-writing` (P0), `verify-unchecked-live`,
+  `interface-hub-slices` and `gsutils-gamescript-h` (P1). The rationale is in
+  `boot-plan.md` § "Coverage quality" and "Next moves".

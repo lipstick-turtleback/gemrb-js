@@ -142,16 +142,48 @@ and much of the GUI logic (`WindowManager`, `CHUImporter`, controls, fonts) are 
 present/ported, so that is a dedicated future milestone, not a blocker now. This relaxes the
 old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state is the real GUI.
 
-## Next moves (ordered)
+## Since round 936 (summary; numbers live in port-status.md)
 
-1. **Real GUI milestone** — CHU/BAM window render pipeline (see UI strategy above
-   and [MOS and BAM resources backed by PVRZ](specs/bitmap-resources.md)).
-2. **Render fidelity** — faithful CharAnimations/UpdateDrawingState frame timing (replace
-   the interim ANIM_FRAME_MS) + PRO per-orientation projectile cycle mapping + area-animation
-   InitAnimation flags (Mirror/Palette/startFrame), ground-pile/VVC layers, BAM-smoothed fog
-   borders, wall occlusion (the `rendering-order.md` stack).
-3. **Remaining importers** — Spell/Store/Effect engine objects + item ability/equipping
-   effects; then the **audio proxy** (movies stay skipped).
+- **Saved campaigns boot**: native classic and EE slots load (GAM roster, SAV
+  areas/stores/WMP, save-local TOH/TOT, EE header, startup camera) from the URL or
+  the authored **Load** menu (GUILOAD over `SaveGameIterator`).
+- **Real GUI started**: authored CHU windows render and take input through the engine
+  GUI (Button/Label/TextArea/ScrollBar/Window, focus, hotkeys, wheel). Records
+  Information and Biography and the Load menu are wired; the DOM harness remains for
+  everything else.
+- **Input parity**: mouse scroll speed derived as `Interface::Main` does; wheel deltas
+  scaled per `View::MouseWheelScroll`.
+- **BG2EE boot**: clab tables load lazily, as in GemRB; BG2EE's empty
+  `gemtrig.ids` shadows the shared overrides. The remaining AR0701 log lines
+  are data gaps that GemRB also reports.
+
+## Coverage quality (round 976)
+
+Read the numbers in [port-status.md](port-status.md). In short: structural
+coverage is high (about 91% of must-port LOC realistically ported, every partial
+file assessed). Proof is the weak spot: about a fifth of the mechanically
+transcribed methods are still unchecked, the GUI seam files have no assessed
+port percentage, and much behavior is pinned only by its own unit tests, not by
+the real game run in a browser. "Has a body" is not "works": prefer verification
+and live use over new transcription.
+
+## Next moves (ordered; ids from the ledger `pending` queue)
+
+1. **`save-writing` (P0)**: CreateSaveGame/DeleteSaveGame, SAV packing, TlkOverride
+   write side, VFS write seam, then GUISAVE + quicksave. This completes the
+   load/save loop the campaign needs.
+2. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
+   actually runs. Start with StatTriggerLinks (29) and the Actor clab path that is now live.
+   Leave IWDOpcodes for last.
+3. **`authored-bg2-gui` (P1)**: GUIOPT (scroll speed and other options), then
+   GUISAVE after save writing, then Records actions. Assess the GUI seam files.
+4. **`interface-hub-slices` (P1)**: the BG2-relevant pieces of `Interface.cpp`, the
+   largest remaining file (rumours, tokens, item-type checks, WriteGame).
+5. **`gsutils-gamescript-h` (P1)**: GSUtils.cpp/GameScript.h residue, ported by
+   what BG2 scripts use.
+6. **Render fidelity** (carried over): faithful frame timing, PRO orientation
+   cycles, area-animation flags, VVC layers, fog borders, wall occlusion (see
+   `rendering-order.md`).
 
 ## Archive
 

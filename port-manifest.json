@@ -1033,8 +1033,8 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
 			"tests": ["packages/engine/test/tlk-override.test.js"],
-			"notes": "r970: classic TOH/TOT lookup and segmented read, EE combined V2 TOH, and in-memory SAV publication through TLKImporter. Save-local mutation, allocation and writing remain pending.",
-			"portPercent": null
+			"notes": "r970: classic TOH/TOT lookup and segmented read, EE combined V2 TOH, and in-memory SAV publication through TLKImporter. Save-local mutation, allocation and writing remain pending. · r976 assessed 55%: Init/GetLength/GetString/LocateString/ResolveAuxString and read-only GetAuxHdr/GetAuxTlk (TlkOverride.cpp:19–110,251–339) ported; UpdateString/ClaimFreeSegment/ReleaseSegment/GetNextStrRef/GetNewStrRef and the create paths (:111–250) pending.",
+			"portPercent": 55
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
 			"loc": 68,
@@ -1044,8 +1044,8 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
 			"tests": ["packages/engine/test/tlk-override.test.js"],
-			"notes": "r970: TOH/TOT header and segment constants and read contract. The mutating API remains pending.",
-			"portPercent": null
+			"notes": "r970: TOH/TOT header and segment constants and read contract. The mutating API remains pending. · r976 assessed 50%: header/segment constants and read contract ported; mutation declarations pending.",
+			"portPercent": 50
 		}
 	},
 	"entries": [
@@ -1082,14 +1082,14 @@
 			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
 			"target": "packages/engine/src/core/Avatars.js",
 			"status": "in-progress",
-			"tests": ["packages/engine/test/avatars.test.js", "apps/web/sprites.test.js"],
+			"tests": ["packages/engine/test/avatars.test.js", "_archive_/web-ui/sprites.test.js"],
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
 			"target": "packages/engine/src/core/Paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "in-progress",
-			"tests": ["packages/engine/test/paperdoll.test.js", "apps/web/sprites.test.js"],
+			"tests": ["packages/engine/test/paperdoll.test.js", "_archive_/web-ui/sprites.test.js"],
 			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
 		},
 		{
@@ -1235,7 +1235,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-21",
-		"round": 972,
+		"round": 976,
 		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1258,28 +1258,67 @@
 	},
 	"pending": [
 		{
-			"id": "authored-bg2-gui",
-			"priority": "P1",
-			"title": "Wire authored BG2 windows and GUI scripts",
-			"detail": "Records Information and Biography are usable in the CHU preview, and loading a saved campaign mounts its auxiliary table. The authored Load menu (GUILOAD) lists native slots read-only and opens the chosen one. Continue porting the Records actions and game menus. Biography editing and writing the auxiliary table remain pending.",
-			"cites": ["GUIREC.py", "GUIRECCommon.py", "TLKImporter.cpp"],
-			"source": "docs/engine/specs/bitmap-resources.md"
-		},
-		{
-			"id": "core-mirror-gemrb",
-			"priority": "P1",
-			"title": "Recreate @grb/core to mirror GemRB (full fidelity)",
-			"detail": "Phase 2 (owner-approved). Step 1 done: @grb/sim archived to _archive_/sim. Remaining: fold each format's byte-decode into @grb/engine/plugins/*Importer/ on the faithful core/Streams/DataStream.js (GemRB single-file importers); retire core's invented BinaryReader/RgbaCanvas/composeAreaView + duplicated logging/avatars; shrink @grb/core to shared GemRB-core primitives (or absorb); re-map the 114 legacy sim ledger entries to engine incrementally; update AGENTS.md rule 4 + full-port-plan conventions. Keep the gate green at each step.",
-			"cites": ["AREImporter.cpp", "DataStream.cpp", "CharAnimations.cpp"],
-			"source": "docs/engine/decisions.md"
-		},
-		{
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
-			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Quick-weapon switches and ground-targeted item use are verified on the BG2 demo. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Save-local talk tables can be mounted from the SAV index. Hook them into saved party and area loading. The saved-campaign loader now restores the GAM roster and reads saved area, WMP and TLK resources. The browser accepts a relative slot directory. Save startup now enters the first selected PC’s area and restores the EE zoom and GAM header fields. The authored Load menu now opens a native slot from the running game. The save menu and saving a live game remain pending.",
+			"detail": "Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Remaining: save writing (see save-writing), nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md.",
 			"cites": ["GAMImporter.cpp", "Game.cpp", "GameScript.cpp", "AREImporter.cpp"],
 			"source": "docs/engine/authored-start-plan.md"
+		},
+		{
+			"id": "save-writing",
+			"priority": "P0",
+			"title": "Write native saves (CreateSaveGame + GUISAVE)",
+			"detail": "Loading is done; saving is the missing half of a playable campaign. Port SaveGameIterator CreateSaveGame/DeleteSaveGame/RescanSaveGames with the BMP preview and portraits, Interface::WriteGame (GAM writer exists; SAV packing of dirty areas/stores), the TlkOverride write side, and the VFS write paths over a platform filesystem write seam (browser: imported copy / File System Access). Then the authored GUISAVE window and quicksave. Pin each writer by byte round-trip against loaded slots.",
+			"cites": [
+				"SaveGameIterator.cpp",
+				"Interface.cpp",
+				"SAVImporter.cpp",
+				"TlkOverride.cpp",
+				"VFS.cpp",
+				"GUISAVE.py"
+			],
+			"source": "docs/engine/specs/savegame.md"
+		},
+		{
+			"id": "verify-unchecked-live",
+			"priority": "P1",
+			"title": "Verify the 86 unchecked mechanical ports, BG2-live first",
+			"detail": "86 methods are still transcribed-but-unchecked. Order by what BG2 runs: StatTriggerLinks (29: AnimState, AreaFlag, Frame, OnScreen, CalendarDay, Summoned, InMyGroup, Vacant, IsRotation, IsFacingObject, Delay, CheckAreaDiffLevel, …), Actor (3, incl. applyClabInternal/ApplyClabEntry now on the lazy clab path), ActionLinks (4, BitGlobal family), Projectile (3), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32) last. Review against upstream, add a headless test, flip the marker.",
+			"cites": ["Triggers.cpp", "Actor.cpp", "Actions.cpp", "Projectile.cpp", "Inventory.cpp"],
+			"source": "docs/engine/port-status.md (Verification status)"
+		},
+		{
+			"id": "interface-hub-slices",
+			"priority": "P1",
+			"title": "Port the BG2-relevant Interface.cpp slices (largest remaining file)",
+			"detail": "Interface.cpp is the biggest remaining file (~2,790 LOC unported, 35%). Slice by consumer, not by order: SetMouseScrollSpeed (GUIOPT), GetRumour (rumour dialogs), GetToken/SetToken, CanUseItemType/GetShieldFailure on slotmatrix+itemtypedata, WriteGame/SaveGame (save-writing), and the remaining Main/loop pieces the host still owns. Each slice: cite, port into its GemRB home, unit test.",
+			"cites": ["Interface.cpp", "Interface.h"],
+			"source": "docs/engine/port-status.md (Prioritized remaining work)"
+		},
+		{
+			"id": "authored-bg2-gui",
+			"priority": "P1",
+			"title": "Wire authored BG2 windows and GUI scripts",
+			"detail": "Authored CHU windows run through the engine GUI (Button/Label/TextArea/ScrollBar/Window, wheel and focus dispatch). Done: Records Information + Biography, the Load menu (GUILOAD, read-only slots). Next: the Options menu (GUIOPT, incl. GemRB.SetMouseScrollSpeed), the Save menu (GUISAVE, needs save writing), Records actions (level up, dual-class, customise), Biography editing with TlkOverride mutation. Assess the partial GUI seam files (Button/View/Window/ScrollView/ScrollBar.h — portPercent unassessed).",
+			"cites": [
+				"GUIOPT.py",
+				"GUISAVE.py",
+				"GUIREC.py",
+				"GUIRECCommon.py",
+				"Button.cpp",
+				"View.cpp",
+				"Window.cpp"
+			],
+			"source": "docs/engine/specs/bitmap-resources.md"
+		},
+		{
+			"id": "gsutils-gamescript-h",
+			"priority": "P1",
+			"title": "Close GSUtils.cpp and GameScript.h residue",
+			"detail": "GSUtils.cpp (53%, ~1,280 LOC left) and GameScript.h (40%, ~870 LOC left) are the next-largest script-engine gaps after Interface.cpp. Census the unported functions/records against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly.",
+			"cites": ["GSUtils.cpp", "GameScript.h"],
+			"source": "docs/engine/port-status.md (Prioritized remaining work)"
 		},
 		{
 			"id": "core-scattered-gaps",
@@ -1300,6 +1339,21 @@
 			"source": "port-manifest.json meta.census (r863)"
 		},
 		{
+			"id": "ee-support-gaps",
+			"priority": "P2",
+			"title": "BG2:EE support gaps (script symbols + ARE serializer round-trip)",
+			"detail": "EE data loads and parses cleanly (CRE/ITM/SPL/STO census; TLK lang/en_US UTF-8 fixed). Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE areas (-96B: section ordering + EE map-note stride) while parseAre/parseAreEntities load fine. Port EE symbols from IESDP/EE behavior and make serializeAre preserve original section offsets/note stride.",
+			"cites": ["AREImporter.cpp", "GameScript.cpp", "Interface.cpp"],
+			"source": "docs/engine/decisions.md"
+		},
+		{
+			"id": "encounter-areas",
+			"priority": "P2",
+			"title": "Authored encounter-area loading (retail data)",
+			"detail": "Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.",
+			"source": "gameplay-gap-review.md P2"
+		},
+		{
 			"id": "opcodes-bg2-residue",
 			"priority": "P2",
 			"title": "IWD/PST-specific effect opcodes (r863 misclassified as BG2)",
@@ -1316,19 +1370,12 @@
 			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
-			"id": "encounter-areas",
+			"id": "pst-var-initial-values",
 			"priority": "P2",
-			"title": "Authored encounter-area loading (retail data)",
-			"detail": "Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.",
-			"source": "gameplay-gap-review.md P2"
-		},
-		{
-			"id": "perf-deferred",
-			"priority": "P3",
-			"title": "Deferred perf optimizations (not behavior gaps)",
-			"detail": "PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling demands.",
-			"cites": ["PathFinderScheduler.cpp", "TraversabilityCache.cpp"],
-			"source": "port-manifest.json census notes (r863)"
+			"title": "Correct PST VAR records before wiring initial variables",
+			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
+			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
+			"source": "docs/engine/specs/bg2-new-game-audit.md"
 		},
 		{
 			"id": "area-script-primitives",
@@ -1353,27 +1400,19 @@
 			"source": "format-coverage.md gaps"
 		},
 		{
+			"id": "perf-deferred",
+			"priority": "P3",
+			"title": "Deferred perf optimizations (not behavior gaps)",
+			"detail": "PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling demands.",
+			"cites": ["PathFinderScheduler.cpp", "TraversabilityCache.cpp"],
+			"source": "port-manifest.json census notes (r863)"
+		},
+		{
 			"id": "e2e-repin",
 			"priority": "P3",
 			"title": "Re-pin e2e after core parity",
 			"detail": "Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.",
 			"source": "AGENTS.md rule 8"
-		},
-		{
-			"id": "pst-var-initial-values",
-			"priority": "P2",
-			"title": "Correct PST VAR records before wiring initial variables",
-			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
-			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
-			"source": "docs/engine/specs/bg2-new-game-audit.md"
-		},
-		{
-			"id": "ee-support-gaps",
-			"priority": "P2",
-			"title": "BG2:EE support gaps (script symbols + ARE serializer round-trip)",
-			"detail": "EE data loads and parses cleanly (CRE/ITM/SPL/STO census; TLK lang/en_US UTF-8 fixed). Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE areas (-96B: section ordering + EE map-note stride) while parseAre/parseAreEntities load fine. Port EE symbols from IESDP/EE behavior and make serializeAre preserve original section offsets/note stride.",
-			"cites": ["AREImporter.cpp", "GameScript.cpp", "Interface.cpp"],
-			"source": "docs/engine/decisions.md"
 		}
 	]
 }
