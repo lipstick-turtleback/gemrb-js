@@ -14,6 +14,22 @@ import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { GAMVersion } from "../../core/versions.js";
+
+/** Import (GAMImporter.cpp:28–64): the GAM signatures this BG2 importer accepts. */
+const SIGNATURE_VERSION = new Map([
+	["GAMEV0.0", GAMVersion.GemRB],
+	["GAMEV1.0", GAMVersion.BG],
+	["GAMEV2.0", GAMVersion.BG2],
+	["GAMEV2.1", GAMVersion.TOB],
+	["GAMEV2.2", GAMVersion.IWD2],
+]);
+
+/** PutHeader signature (GAMImporter.cpp:767–773): "GAMEV" + major.minor of the version. */
+function signatureOf(version) {
+	const minor = version === GAMVersion.PST || version === GAMVersion.BG ? 1 : version % 10;
+	return `GAMEV${Math.trunc(version / 10)}.${minor}`;
+}
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -29,7 +45,7 @@ const __readText = (ms, n) => {
 };
 
 /** Apply the header, rosters, globals and journal (GAMImporter.cpp:76–225,242–301). */
-function importGame(game, gam, party, npcs) {
+function importGame(game, gam, party, npcs, { saveAsOriginal = 1 } = {}) {
 	if (game.maps.length || game.pcs.length || game.npcs.length)
 		throw new Error("Campaign template requires a fresh game");
 	for (const [index, record] of gam.npcs.entries()) {
@@ -38,6 +54,8 @@ function importGame(game, gam, party, npcs) {
 	for (const [index, record] of gam.party.entries()) {
 		if (!party[index]) throw new Error(`Party creature ${record.creResRef} is missing`);
 	}
+	// LoadGame (GAMImporter.cpp:70–80): saving in the original version needs the loaded one.
+	if (saveAsOriginal) game.version = SIGNATURE_VERSION.get(gam.version) ?? game.version;
 	game.gameTime = (gam.gameTimeSeconds * game.time.defaultTicksPerSec) >>> 0;
 	game.whichFormation = gam.whichFormation;
 	game.formations = [...gam.formations];
@@ -97,6 +115,135 @@ export function importSavedGame(game, gam, party, npcs, currentArea) {
 	game.currentArea = currentArea;
 	game.anotherArea = currentArea;
 	game.npcAreaViewed = gam.npcAreaViewed;
+}
+
+const INVALID_STRREF = 0xffffffff;
+
+/**
+ * GetStoredFileSize + PutHeader/PutActor/PutVariables/PutJournals/PutFamiliars/
+ * PutSavedLocations/PutPlaneLocations (GAMImporter.cpp:568–1249) for BG2 and ToB: the
+ * live game as the record serializeGam lays out. Embedded CREs come from the actor
+ * manager (CREImporter::GetStoredFileSize/PutActor).
+ * @param {import("../../core/Game.js").Game} game
+ * @param {{ putActor: (actor: object) => Uint8Array, hasEEEffects?: boolean,
+ *   scalePercent?: number, width?: number, height?: number }} services
+ */
+export function exportGame(game, services) {
+	const { putActor, hasEEEffects = false, width = 640, height = 480 } = services;
+	const actorRecord = (ac) => {
+		const stats = ac.PCStats ?? new PCStatsStruct();
+		const quick = new ByteWriter();
+		quick.u16(stats.Happiness);
+		for (const interact of stats.Interact) quick.u32(interact);
+		// quick weapons, spells and items (GAMImporter.cpp:893–944), the BG2 layout
+		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponSlots[i]);
+		for (let i = 0; i < 4; i++) quick.u16(stats.QuickWeaponHeaders[i]);
+		for (let i = 0; i < 3; i++) quick.resRef(stats.QuickSpells[i] ?? "");
+		for (let i = 0; i < 3; i++) quick.u16(stats.QuickItemSlots[i]);
+		for (let i = 0; i < 3; i++) quick.u16(stats.QuickItemHeaders[i]);
+		const data = new ByteWriter();
+		data.u32(stats.BestKilledName);
+		for (const key of [
+			"BestKilledXP",
+			"AwayTime",
+			"JoinDate",
+			"unknown10",
+			"KillsChapterXP",
+			"KillsChapterCount",
+			"KillsTotalXP",
+			"KillsTotalCount",
+		])
+			data.u32(stats[key]);
+		for (const entries of [stats.FavouriteSpells, stats.FavouriteWeapons]) {
+			for (const entry of entries) data.resRef((entry.first ?? "").toUpperCase());
+			for (const entry of entries) data.u16(entry.second);
+		}
+		data.resRef((stats.SoundSet ?? "").toUpperCase());
+		// GemRB keeps one LongStrRef; here the CRE's lives in creLongStrRef (CREImporter.cpp:817).
+		const longStrRef = (ac.LongStrRef ?? ac.creLongStrRef ?? INVALID_STRREF) >>> 0;
+		return {
+			selected: ac.Selected ? 1 : 0,
+			partyOrder: (ac.InParty - 1) & 0xffff,
+			creResRef: ac.creResRef ?? "",
+			orientation: ac.getOrientation(),
+			area: (ac.AreaName ?? "").toUpperCase(),
+			pos: { x: ac.Pos.x, y: ac.Pos.y },
+			// not UseAsLibrary: better for higher resolutions (GAMImporter.cpp:879–886)
+			viewPos: { x: ac.Pos.x - Math.trunc(width / 2), y: ac.Pos.y - Math.trunc(height / 2) },
+			modalState: ac.Modal.State,
+			quickData: quick.build(),
+			// BG1/BG2 store the name only when the CRE has none (GAMImporter.cpp:959–968)
+			name: longStrRef === INVALID_STRREF ? ac.getLongName() : "",
+			talkCount: ac.TalkCount,
+			statistics: data.build(),
+			embeddedCre: putActor(ac),
+		};
+	};
+	const party = Array.from({ length: game.getPartySize(false) }, (_, i) =>
+		actorRecord(game.getPC(i, false)),
+	);
+	const npcs = Array.from({ length: game.getNPCCount() }, (_, i) => actorRecord(game.getNPC(i)));
+	const globals = new Map();
+	for (const key of game.locals.keys()) globals.set(key, game.locals.get(key));
+	const journal = Array.from({ length: game.getJournalCount() }, (_, i) => {
+		const j = game.getJournalEntry(i);
+		return {
+			strRef: j.strRef,
+			gameTime: j.gameTime,
+			chapter: j.chapter,
+			unknown09: j.unknown09 ?? 0,
+			section: j.section,
+			group: j.group,
+		};
+	});
+	const locations = (entries) => entries.map(({ area, x, y }) => ({ area, pos: { x, y } }));
+	return {
+		version: signatureOf(game.version),
+		gameTimeSeconds: Math.trunc(game.gameTime / game.time.defaultTicksPerSec),
+		whichFormation: game.whichFormation,
+		formations: [...game.formations],
+		partyGold: game.partyGold,
+		npcAreaViewed: game.npcAreaViewed,
+		weatherBits: game.weatherBits,
+		worldMapArea: (game.worldMapArea ?? "").toUpperCase(),
+		currentLink: game.currentLink,
+		reputation: game.reputation,
+		lastMasterArea: (game.lastMasterArea ?? "").toUpperCase(),
+		controlStatus: game.controlStatus,
+		expansion: game.expansion,
+		realTime: game.realTime,
+		...(hasEEEffects && {
+			enhancedHeader: {
+				zoomLevel: services.scalePercent ?? game.zoomLevel,
+				randomEncounterArea: game.randomEncounterArea ?? "",
+				currentWorldMap: game.currentWorldMap ?? "",
+				currentCampaign: game.currentCampaign ?? "",
+				familiarOwner: game.FamiliarOwner,
+				randomEncounterEntry: game.randomEncounterEntry ?? "",
+			},
+		}),
+		party,
+		npcs,
+		globals,
+		journal,
+		familiar: {
+			resRefs: Array.from({ length: FAMILIAR_COUNT }, (_, i) => game.getFamiliar(i) ?? ""),
+		},
+		savedLocations: locations(game.savedpositions),
+		planeLocations: locations(game.planepositions),
+	};
+}
+
+/**
+ * PutGame (GAMImporter.cpp:1186–1249). The BG2/ToB layouts are ported; other game
+ * families (GemRB's own extended layout, PST, IWD, IWD2) are refused like a failed write.
+ * @returns {number} 0 on success, -1 on failure
+ */
+export function putGame(stream, game, services) {
+	if (!stream || !game) return -1;
+	if (game.version !== GAMVersion.BG2 && game.version !== GAMVersion.TOB) return -1;
+	const bytes = serializeGam(exportGame(game, services));
+	return stream.write(bytes) === bytes.length ? 0 : -1;
 }
 
 /** GetActor (GAMImporter.cpp:459–504). The caller resolves the CRE first. */

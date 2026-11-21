@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 35% (partial) / 36% (partial)
+// Readiness: 36% (partial)
 // Priority: wave 5; target packages/engine/src/core/GameData.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,6 +15,7 @@ import {
 	DirectoryImporter,
 	StaticDirectoryImporter,
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
+import { putGame } from "../plugins/GAMImporter/GAMImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { FX_DURATION } from "./Effect.js";
 import { GFFlags, strtounsigned } from "./globals.js";
@@ -25,7 +26,8 @@ import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { roll as coreRoll } from "./RNG.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { CachePath } from "./Streams/FileCache.js";
-import { dirExists, pathJoin } from "./System/VFS.js";
+import { FileStream } from "./Streams/FileStream.js";
+import { dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
 export class SlotTable {
@@ -317,6 +319,27 @@ function addGameOverrides(rm, config) {
 		() => new CachedDirectoryImporter(),
 		flags | RM_SILENT,
 	);
+}
+
+/**
+ * WriteGame (Interface.cpp:3821–3845) — the live game as <GameNameResRef>.gam in folder.
+ * @param {{ gameNameResRef: string, putActor: Function, log?: Function } & object} services
+ *   the GAM writer's services (see exportGame)
+ * @returns {number} 0 on success, -1 on failure
+ */
+export function writeGame(folder, game, services) {
+	// created streams are always autofree (close file on destruct)
+	const str = new FileStream();
+	str.create(pathJoinExt(folder, services.gameNameResRef, "gam"));
+	try {
+		if (putGame(str, game, services) < 0) {
+			services.log?.("WARNING", "Core", `Game cannot be saved: ${folder}`);
+			return -1;
+		}
+	} finally {
+		str.close();
+	}
+	return 0;
 }
 
 /**

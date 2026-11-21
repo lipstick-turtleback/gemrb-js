@@ -647,3 +647,25 @@ game. Fixed in this pass:
   live-state writers DoSaveGame calls (SwapoutArea, SaveAllStores, WriteWorldMap,
   CompressSave, WriteGame) are injected, and boot does not wire them yet. The ledger
   had marked `SaveGameIterator.cpp` as a 100% seam; it is now a 60% port.
+
+## 2026-11-21 — Live GAM writing (round 978)
+
+- `exportGame` is the live-state half of `GAMImporter::PutGame`. It reads the
+  header fields, each actor's GAM record (selection, party order, position, the
+  view position from `Pos` minus half the 640×480 screen, modal state, `PCStats`
+  quick slots and statistics) and the locals, journal, familiars and saved/plane
+  locations (`GAMImporter.cpp:568–1249`). `serializeGam` keeps the byte layout,
+  so there is still one GAM writer. `putGame` writes BG2/ToB only and refuses
+  the other layouts. `Interface.writeGame` creates `<GameName>.gam`
+  (`Interface.cpp:3821–3845`).
+- The GAM name is written only when the actor's long strref is invalid, as
+  BG1/BG2 do (`GAMImporter.cpp:959–968`). GemRB keeps one `LongStrRef`; ours
+  splits the CRE value into `creLongStrRef`, so the writer reads both.
+- Import now sets `game.version` from the GAM signature, following `LoadGame`
+  with the default `SaveAsOriginal = 1` (`GAMImporter.cpp:70–80`). Without it a
+  loaded BG2 game would have saved in GemRB's extended layout.
+- A loaded game writes back byte for byte. An empty first quick-weapon slot is
+  refilled on load by `SetPersistent` (`Actor.cpp:5770–5774`), as in GemRB, so
+  such slots do not round-trip unchanged.
+- Embedded CREs still come from an injected actor manager. Next is
+  `CREImporter::PutActor`, the live actor → CRE writer.

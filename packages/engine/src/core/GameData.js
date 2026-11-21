@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 70% (partial) / 58% (partial) / 35% (partial)
+// Readiness: 70% (partial) / 58% (partial) / 36% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
