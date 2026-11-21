@@ -3293,8 +3293,8 @@ export class Actor extends Movable {
 		// SetStat with the PCF bit when initialized, so pcf_hitpoint (r328) does
 		// the clamp and the death routing. Negative damage heals through the
 		// same line (the drain/cap branches that produce it are not ported).
+		const previousHP = this.getBase(IE.IE_HITPOINTS);
 		if (damage !== 0) {
-			const previousHP = this.getBase(IE.IE_HITPOINTS);
 			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
 			this.services.onDebugEvent?.({
 				type: "damage",
@@ -3307,6 +3307,16 @@ export class Actor extends Movable {
 			});
 		}
 		this.LastDamage = damage; // Actor.cpp:4499 — DamageTaken triggers read it
+		// Actor.cpp:4460,4571–4578 uses the base HP captured before the hit.
+		if (this.InParty) {
+			if (previousHP < Math.trunc(this.getStat(IE.IE_MAXHITPOINTS) / 10)) {
+				s.autopause?.(AUTOPAUSE.WOUNDED, this);
+			}
+			if (damage > 0) {
+				s.autopause?.(AUTOPAUSE.HIT, this);
+				s.setEventFlag?.(4); // EF_PORTRAIT (Interface.h:156)
+			}
+		}
 		return damage;
 	}
 

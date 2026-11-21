@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { View } from "./View.js";
 
 /** IE_GUI_* control types (Control.h:13–24). */
@@ -26,11 +26,18 @@ export const ControlType = Object.freeze({
 	INVALID: 255,
 });
 
-/** Control::Action (Control.h) — ValueChange + CustomAction base. */
+/** Control::Action (Control.h:61–80) — ValueChange + CustomAction base. The drag-drop
+ * keys keep GUIDefines.py's IE_ACT_DRAG_DROP_* numbers (Control.h:62 keeps them in sync). */
 export const ControlAction = Object.freeze({
 	Click: 0,
 	ValueChange: 1,
 	CustomAction: 2,
+	DragDropCreate: 6,
+	DragDropDest: 8,
+	// ControlActionKey (Control.cpp:271–282) variants of Click.
+	RightClick: "rightClick",
+	ShiftClick: "shiftClick",
+	DoubleClick: "doubleClick",
 });
 
 /** Control (Control.cpp) — a View with a type, value, tooltip and action handlers. */
@@ -87,7 +94,15 @@ export class Control extends View {
 		return true;
 	}
 	onMouseUp(_point, event) {
-		if (event?.button === GEM_MB.ACTION && !event.mod) this.performAction(ControlAction.Click);
+		if (event?.button === GEM_MB.MENU && !event.mod) {
+			this.performAction(ControlAction.RightClick);
+		} else if (event?.button === GEM_MB.ACTION) {
+			if (event.mod === GEM_MOD.SHIFT) this.performAction(ControlAction.ShiftClick);
+			else if (!event.mod) {
+				if (event.repeats === 2 && this.performAction(ControlAction.DoubleClick)) return true;
+				this.performAction(ControlAction.Click);
+			}
+		}
 		return true;
 	}
 

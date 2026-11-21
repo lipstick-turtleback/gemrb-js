@@ -234,9 +234,10 @@
 			"wave": 1,
 			"status": "ported",
 			"target": "packages/engine/src/plugins/BAMImporter/BAMFontManager.js",
-			"notes": "r963: use cached AnimationFactory cycle frames for baseline, line height, glyphs and aliases; handle state-icon anchors without mutating the factory sprites.",
+			"notes": "r963: use cached AnimationFactory cycle frames for baseline, line height, glyphs and aliases; handle state-icon anchors without mutating the factory sprites. The reversed NORMAL/TOOLTIP grayscale ramp is interpreted as glyph coverage for classic bitmap fallback.",
 			"tests": [
 				"packages/engine/test/bam-font.test.js",
+				"packages/engine/test/font-core.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"portPercent": 100

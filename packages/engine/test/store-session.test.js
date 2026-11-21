@@ -83,6 +83,29 @@ test("buy: stock decrements, sold-out entries vanish, no space refunds nothing",
 	assert.equal(make({ flags: 0x4 }).sess.buy(make().pc, 0).reason, "not-for-sale");
 });
 
+test("a failed purchase restores existing stacks, and batch sales use the displayed quote", () => {
+	const t = make();
+	const stack = { ItemResRef: "SW1H01", Usages: [4, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE };
+	t.slots.push(stack);
+	let calls = 0;
+	t.pc.inventory.addSlotItem = () => {
+		stack.Usages[0]++;
+		return ++calls === 1 ? ASI.SUCCESS : ASI.PARTIAL;
+	};
+	assert.deepEqual(t.sess.buy(t.pc, 0, 2), { ok: false, reason: "space" });
+	assert.equal(t.game.partyGold, 1000);
+	assert.equal(t.sess.store.items[0].AmountInStock, 2);
+	assert.equal(t.slots[0], stack);
+	assert.equal(stack.Usages[0], 4);
+
+	// The synthetic inventory removes items with splice, so sell in reverse slot order.
+	t.slots.push({ ...stack, Usages: [...stack.Usages] });
+	const gain = t.sess.salePrice(stack);
+	assert.deepEqual(t.sess.sellSelected(t.pc, [1, 0]), { ok: true });
+	assert.equal(t.game.partyGold, 1000 + 2 * gain);
+	assert.equal(t.slots.length, 0);
+});
+
 test("sell: only accepted categories at the buy markup; identify and rooms/drinks/cures charge gold", () => {
 	const stocked = make(); // two copies held: 50% - 2 x 10% depreciation
 	stocked.slots.push({ ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE });

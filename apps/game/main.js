@@ -18,6 +18,7 @@ import {
 	GEM_ERROR,
 	GEM_MB,
 	GEM_OK,
+	gameplayOptionDefaults,
 	HCStrings,
 	IE,
 	IE_CURSOR,
@@ -32,6 +33,7 @@ import {
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
+	StoreType,
 	setVideoDriver,
 	stanceAnimRef,
 	TargetMode,
@@ -273,6 +275,31 @@ async function boot(gameFilesystem, label, source = {}) {
 		time,
 		getMilliseconds: gameClock,
 	});
+	const gameplayConfigKey = "grb.gameplayOptions";
+	const getGameplayOption = (name) =>
+		name === "Difficulty Level"
+			? eng.game.difficulty
+			: (eng.dictionary.get(name) ?? gameplayOptionDefaults[name]);
+	try {
+		const saved = JSON.parse(localStorage.getItem(gameplayConfigKey) ?? "{}");
+		for (const name of Object.keys(gameplayOptionDefaults)) {
+			if (Number.isSafeInteger(saved?.[name]) && saved[name] >= 0) {
+				eng.setGameplayOption(name, saved[name], { startup: true });
+			}
+		}
+	} catch (error) {
+		mainLogger.warning("Config", "Could not restore gameplay options: {}", error.message);
+	}
+	const saveGameplayConfig = () => {
+		const options = Object.fromEntries(
+			Object.keys(gameplayOptionDefaults).map((name) => [name, getGameplayOption(name)]),
+		);
+		try {
+			localStorage.setItem(gameplayConfigKey, JSON.stringify(options));
+		} catch (error) {
+			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
+		}
+	};
 	offerImport(label); // the browser-storage copy offer (CachedFilesystem sources only)
 	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
 	// entries the hit chain emits so the sync getString seam resolves them.
@@ -412,6 +439,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			worldInfoEl.style.display = "none";
 		}, 12000);
 	};
+	let showInventoryFeedback = null;
 	eng.onDisplayString = (text, actor, presentation) => {
 		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
 		mainLogger.event(
@@ -430,6 +458,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		logLine(text, actor);
+		if (!actor) showInventoryFeedback?.(text);
 		if (presentation?.overhead) speak(actor, text);
 	};
 
@@ -975,7 +1004,12 @@ async function boot(gameFilesystem, label, source = {}) {
 			const it = pc.inventory.getSlotItem(i);
 			return it?.ItemResRef?.toUpperCase() === want && it.Usages?.[0] > 0;
 		});
-		if (slot !== undefined && eng.useItem(pc, slot, 0)) setStatus(`Using ${ref}`);
+		if (slot !== undefined) {
+			const header = pc.PCStats?.getHeaderForSlot(slot);
+			if (eng.useItem(pc, slot, header >= 0 && header !== 0xffff ? header : 0)) {
+				setStatus(`Using ${ref}`);
+			}
+		}
 	};
 	// The armed spell or item is GameControl's cast target mode (SetupCasting/SetupItemUse).
 	gameUI.getArmed = () => {
@@ -985,8 +1019,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		return caster?.inventory.getSlotItem(gc.spellSlot)?.ItemResRef?.toUpperCase() ?? null;
 	};
 	gameUI.onCancel = () => gc.resetTargetMode();
-	eng.onStoreOpen = (ref) => gameUI.openStore(ref); // StartStore / EF_OPENSTORE
-	eng.onStoreClose = () => gameUI.closeStore();
 
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
 	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
@@ -999,48 +1031,97 @@ async function boot(gameFilesystem, label, source = {}) {
 	if (!saveSlot) setSelection(party); // saved selection is already restored by GAM
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
-	// Game-UI window overlays (CHU -> canvas via the ported GUI pipeline). Toggled with
-	// 'I' (inventory), 'R' (record), 'S' (store); the engine owns the controls, this is
-	// the view projection. Reopen against the currently selected actor.
+	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while open.
 	let guiPreview = null;
 	let guiActiveKey = null;
 	let guiLoading = null;
+	const topWindowPacks = {
+		inventory: "GUIINV",
+		record: "GUIREC",
+		options: "GUIOPT",
+		store: "GUISTORE",
+	};
+	const isTopWindow = (key) => Object.hasOwn(topWindowPacks, key);
+	const usesPartySelection = (key) => key === "inventory" || key === "record" || key === "store";
 	const releaseScrollKeys = () => {
 		gc.scrollKeysDown = 0;
 		gc.scrollKeysActive = 0;
 		gc.applyKeyScrolling();
 	};
 	const toggleGuiWindow = async (key, chu, win, actions = {}) => {
-		if (guiLoading) return;
+		if (guiLoading || (isTopWindow(key) && guiPreview?.hasModal())) return;
 		if (guiActiveKey === key) {
 			guiPreview.close();
 			return;
 		}
+		const topWindow = isTopWindow(key);
+		const selectedPC = usesPartySelection(guiActiveKey)
+			? eng.game.getSelectedPCSingle()
+			: eng.game.getFirstSelectedPC(true);
+		const pc = actions.pc ?? selectedPC;
+		if (
+			topWindow &&
+			((key !== "store" && !eng.canIssuePlayerCommand()) || (usesPartySelection(key) && !pc))
+		) {
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"GUI",
+				{ chu },
+				"Window cannot open in the current game state",
+			);
+			return;
+		}
+		if (usesPartySelection(key)) eng.game.selectPCSingle(pc.InParty);
+		const returnFocus = document.activeElement?.closest(".rail button") ?? canvas;
+		let wasPaused = false;
 		guiLoading = key;
 		try {
 			if ((key === "load" || key === "save") && saves) await saves.refresh();
 			const preview = await renderGuiWindow(eng, chu, win, {
-				pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
+				pc,
 				IE,
 				...actions,
+				onOpenBag: (ref, actor) => void openAuthoredStore(ref, actor, true),
 				onClose(overlay) {
 					if (guiPreview?.overlay !== overlay) return;
 					guiPreview = null;
 					guiActiveKey = null;
-					(key === "save" ? saveButton : key === "load" ? loadButton : canvas).focus({
+					showInventoryFeedback = null;
+					if (topWindow) {
+						stage.classList.remove("chu-top-window-open");
+						eng.setPause(wasPaused, { forced: true, quiet: true });
+					}
+					(key === "save" ? saveButton : key === "load" ? loadButton : returnFocus).focus({
 						preventScroll: true,
 					});
+					actions.afterClose?.();
 				},
 			});
-			if (!preview) return;
+			if (!preview) {
+				if (topWindow) setStatus(`Could not open ${key}`);
+				return;
+			}
+			if (actions.isCurrent && !actions.isCurrent()) {
+				preview.close();
+				return;
+			}
 			guiPreview?.close();
 			guiPreview = preview;
 			guiActiveKey = key;
+			showInventoryFeedback = key === "inventory" ? preview.showFeedback : null;
+			if (topWindow) {
+				wasPaused = eng.isPaused();
+				eng.setPause(true, { forced: true, quiet: true });
+				gc.clearMouseState();
+				closeLoot();
+				stage.classList.add("chu-top-window-open");
+			}
 			preview.attach(stage);
 			releaseScrollKeys();
 			preview.overlay.focus({ preventScroll: true });
+			return true;
 		} catch (e) {
-			if (key === "load" || key === "save") setStatus(`Could not open the ${key} window`);
+			setStatus(`Could not open the ${key} window`);
 			mainLogger.event(
 				LOG_LEVEL.WARNING,
 				"Window",
@@ -1052,6 +1133,131 @@ async function boot(gameFilesystem, label, source = {}) {
 			guiLoading = null;
 		}
 	};
+	const openTopWindow = (key) =>
+		toggleGuiWindow(key, topWindowPacks[key], 2, {
+			options:
+				key === "options"
+					? {
+							onLoad: () => loadButton.click(),
+							onSave: saves ? () => saveButton.click() : null,
+							getOption: getGameplayOption,
+							setOption: (name, value) => eng.setGameplayOption(name, value),
+							isDifficultyLocked: () =>
+								eng.game.hofMode || eng.dictionary.get("Nightmare Mode") === 1,
+							saveConfig: saveGameplayConfig,
+						}
+					: null,
+		});
+	let storeRequest = 0;
+	let closeStoreFromEngine = false;
+	let legacyStoreRef = "";
+	const openLegacyStore = (ref, actor, tab) => {
+		legacyStoreRef = ref;
+		gameUI.openStore(ref, actor, tab);
+	};
+	async function openAuthoredStore(ref, actor, fromInventory = false) {
+		const request = ++storeRequest;
+		const isCurrent = () => request === storeRequest;
+		try {
+			const session = await eng.openStoreSession(ref);
+			if (!isCurrent()) return;
+			if (!session) throw new Error("Store data is unavailable");
+			if (!session.store.isBag() && session.store.Type !== StoreType.Store) {
+				openLegacyStore(
+					ref,
+					actor,
+					{ [StoreType.Inn]: "rooms", [StoreType.Tavern]: "drinks", [StoreType.Temple]: "cures" }[
+						session.store.Type
+					],
+				);
+				return;
+			}
+			let handoff = false;
+			const opened = await toggleGuiWindow("store", "GUISTORE", 2, {
+				pc: actor,
+				isCurrent,
+				store: {
+					session,
+					openService(tab) {
+						handoff = true;
+						guiPreview.close();
+						openLegacyStore(ref, eng.game.getSelectedPCSingle(), tab);
+					},
+				},
+				afterClose() {
+					if (handoff || closeStoreFromEngine) return;
+					eng.leaveStore(ref);
+					if (fromInventory && !guiLoading) void openTopWindow("inventory");
+				},
+			});
+			if (opened) {
+				gameUI.closeStore();
+				legacyStoreRef = "";
+			} else if (isCurrent() && guiActiveKey !== "store") {
+				openLegacyStore(ref, actor);
+			}
+		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"Store",
+				{ ref },
+				"Could not open store: {}",
+				error.message,
+			);
+			if (isCurrent()) {
+				setStatus(`Could not open ${ref}`);
+				if (fromInventory) void openTopWindow("inventory");
+			}
+		}
+	}
+	eng.onStoreOpen = (ref) => void openAuthoredStore(ref); // StartStore / EF_OPENSTORE
+	eng.onStoreClose = () => {
+		storeRequest++;
+		closeStoreFromEngine = true;
+		try {
+			if (guiActiveKey === "store") guiPreview.close();
+			gameUI.closeStore();
+			legacyStoreRef = "";
+		} finally {
+			closeStoreFromEngine = false;
+		}
+	};
+	gameUI.onRequestStore = (ref) => void openAuthoredStore(ref);
+	gameUI.onCloseStore = () => {
+		if (!legacyStoreRef) return;
+		const ref = legacyStoreRef;
+		legacyStoreRef = "";
+		eng.leaveStore(ref);
+	};
+	gameUI.isAuthoredWindowOpen = (id) =>
+		id === "character" ? guiActiveKey === "record" : guiActiveKey === id;
+	gameUI.getWindowPC = () => usesPartySelection(guiActiveKey) && eng.game.getSelectedPCSingle();
+	gameUI.onToggle = (id) => {
+		if (guiActiveKey === "store") return true;
+		if (id === "inventory" || id === "character" || id === "options") {
+			void openTopWindow(id === "character" ? "record" : id);
+			return true;
+		}
+		return isTopWindow(guiActiveKey);
+	};
+	gameUI.onPickPC = (actor) => {
+		if (guiPreview?.hasModal()) return true;
+		if (!isTopWindow(guiActiveKey)) return false;
+		if (!usesPartySelection(guiActiveKey)) return true;
+		if (!guiPreview.giveItem(actor)) guiPreview.selectPC(actor);
+		guiPreview.overlay.focus({ preventScroll: true });
+		return true;
+	};
+	const isWorldInputBlocked = () => isTopWindow(guiActiveKey) || guiPreview?.hasModal();
+	stage.addEventListener(
+		"pointerdown",
+		(event) => {
+			if (!guiPreview?.hasModal() || guiPreview.overlay.contains(event.target)) return;
+			event.preventDefault();
+			event.stopPropagation();
+		},
+		{ capture: true },
+	);
 	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
 	// game window alone at one fifth the original dimensions.
 	const screenshotPreview = () => {
@@ -1378,7 +1584,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		ema("post", _t4 - _t3);
 		ema("lbl", _t5 - _t5a);
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		if (guiPreview?.hasModal()) {
+		if (isWorldInputBlocked()) {
 			ctx.fillStyle = "#0008";
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
@@ -1457,7 +1663,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		return me;
 	};
 	canvas.addEventListener("mousedown", (ev) => {
-		if (guiPreview?.hasModal()) {
+		if (isWorldInputBlocked()) {
 			ev.preventDefault();
 			return;
 		}
@@ -1467,7 +1673,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gc.onMouseDown(mouseEvent(ev), modOf(ev));
 	});
 	window.addEventListener("mousemove", (ev) => {
-		if (guiPreview?.hasModal()) return;
+		if (isWorldInputBlocked()) return;
 		const onCanvas = ev.target === canvas;
 		if (!pressed && !onCanvas) return;
 		const me = mouseEvent(ev);
@@ -1490,7 +1696,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		"wheel",
 		(ev) => {
 			ev.preventDefault();
-			if (guiPreview?.hasModal()) return;
+			if (isWorldInputBlocked()) return;
 			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
 			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
 			gc.onMouseWheelScroll({ x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() });
@@ -1504,17 +1710,16 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
 		const inPreview = guiPreview?.overlay.contains(ev.target);
-		if (!inPreview && ev.target.closest?.("button, select, summary")) return;
 		const guiKey = ev.key.toLowerCase();
 		if (guiActiveKey === "load" || guiActiveKey === "save") return;
-		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
-			const pack =
-				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
-			if (!ev.repeat) toggleGuiWindow(guiKey, pack[0], pack[1]);
+		const topWindow = { i: "inventory", r: "record", o: "options" }[guiKey];
+		if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && topWindow) {
+			if (!ev.repeat) void openTopWindow(topWindow);
 			ev.preventDefault();
 			return;
 		}
-		if (inPreview || guiPreview?.hasModal()) return;
+		if (!inPreview && ev.target.closest?.("button, select, summary")) return;
+		if (inPreview || isWorldInputBlocked()) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
 		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684) shows overhead names/HP while
 		// TAB is held; the host keeps them on by default and TAB toggles (owner preference).
@@ -1540,9 +1745,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		const uiWindow = {
 			l: "log",
-			i: "inventory",
 			c: "character",
-			r: "character",
 			w: "spells",
 			p: "spells",
 			b: "store",
@@ -1559,7 +1762,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (handled) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
-		if (ev.defaultPrevented || guiPreview?.hasModal() || guiPreview?.overlay.contains(ev.target))
+		if (ev.defaultPrevented || isWorldInputBlocked() || guiPreview?.overlay.contains(ev.target))
 			return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);

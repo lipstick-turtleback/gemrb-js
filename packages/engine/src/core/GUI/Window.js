@@ -10,7 +10,7 @@
 import { distance } from "../Geometry.js";
 import { BitOp } from "../globals.js";
 import { Point } from "../Region.js";
-import { Control } from "./Control.js";
+import { Control, ControlAction } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
 import { View } from "./View.js";
@@ -49,6 +49,7 @@ export class Window extends ScrollView {
 		this.hotKeys = new Map();
 		this.trackingView = null;
 		this.dragOrigin = null;
+		this.itemDragSource = null;
 		this.controls = new Set();
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 		this.addedToWindow(this);
@@ -198,13 +199,35 @@ export class Window extends ScrollView {
 				return true;
 			case EventType.MouseMove:
 				if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS) {
-					if (event.buttonStates) this.#dispatchMouse(tracking, "onMouseDrag", pos);
-					else this.cancelPointerTracking();
+					if (!event.buttonStates) {
+						this.cancelPointerTracking();
+						break;
+					}
+					this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+					// DispatchMouseMotion / DispatchMouseUp (Window.cpp:361–419), item drag slice.
+					if (
+						event.buttonStates === GEM_MB.ACTION &&
+						!event.mod &&
+						!this.itemDragSource &&
+						!this.manager?.services?.getDraggedItem?.() &&
+						tracking.supportsAction?.(ControlAction.DragDropCreate)
+					) {
+						this.itemDragSource = tracking;
+						tracking.performAction(ControlAction.DragDropCreate);
+					}
 				} else {
 					this.#dispatchMouse(target, "onMouseOver", pos);
 				}
 				return inside || Boolean(tracking);
 			case EventType.MouseUp:
+				if (this.itemDragSource) {
+					const source = this.itemDragSource;
+					this.cancelPointerTracking();
+					if (target !== source && this.manager?.services?.getDraggedItem?.()) {
+						target?.performAction?.(ControlAction.DragDropDest);
+					}
+					return true;
+				}
 				if (
 					tracking &&
 					(!tracking.isReceivingEvents() ||
@@ -226,6 +249,7 @@ export class Window extends ScrollView {
 			default:
 				return false;
 		}
+		return inside || Boolean(tracking);
 	}
 
 	/** The DOM host may lose pointer capture or hide this window before a release. */
@@ -234,6 +258,7 @@ export class Window extends ScrollView {
 		const origin = this.dragOrigin;
 		this.trackingView = null;
 		this.dragOrigin = null;
+		this.itemDragSource = null;
 		// Reset a pressed control even if it became hidden or disabled after mouse down.
 		if (tracking?.onMouseCancel) tracking.onMouseCancel();
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));

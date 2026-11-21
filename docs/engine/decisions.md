@@ -649,3 +649,52 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - Known overlap, left as is: the game log (`#combatlog`, z 9 in `#stage`) draws above the
   DOM windows, because `#gameui` (z 5) is a single stacking context. This is window
   stacking, not viewport fit. The real fix is the ported CHU UI.
+
+## 2026-11-21 — Authored inventory during play
+
+- The web HUD and **I**/**R** now open Inventory and Records. Their top windows
+  follow single-PC portrait selection and restore the previous pause state
+  on close (`GUIScripts/GUICommonWindows.py:120–243,315–326`). The host fits
+  the authored art between the HUD rails and adds a visible Close button.
+  The legacy **C** shortcut still exposes the interim character panel and its
+  level-up action.
+- The inventory uses one cursor item per engine. Pointer capture routes item
+  drags across controls and onto the host's party portraits. Its item details,
+  quantity, and ability dialogs are authored CHU windows. Bag contents
+  open through the interim store window and use the engine's STO rules.
+  Bag transfers keep timed, cursed and non-resellable items in the pack.
+  Partial withdrawal keeps the remaining charges in the STO
+  (`Interface.cpp:3135–3156`, `Window.cpp:361–419`,
+  `GUIScript.cpp:7206–7289,7496–7594,9206–9632`).
+- BG2:EE's built-in `itemtype.2da` contains `TAKESOUND`, `DROPSOUND`,
+  and `SLOT`. GemRB's `InitItemTypes` expects one column per equipment
+  mask bit (`Interface.cpp:2676–2701`). When the EE sound schema is
+  present, boot reads the vendored BG2 slot matrix for shared IDs.
+  EE-only IDs remain eligible for backpacks and a modded slot matrix
+  follows the normal resource precedence.
+- Dropped ground icons now blit with a real `Color` and restore the palette
+  entry after each draw (`Container.cpp:45–62`). Inventory weight reaches the
+  actor's encumbrance stat through the JS `setBase` method
+  (`Inventory.cpp:137–171`).
+
+## 2026-11-21 — Authored Gameplay and Autopause options
+
+- The HUD and **O** open `GUIOPT` window 2. Its Gameplay and Autopause
+  subwindows use the authored controls, help text, and modal order
+  (`GUIOPT.py:32–105,286–338,379–412`; `GUIOPTControls.py:31–164`).
+  The browser saves the supported dictionary settings when Gameplay closes.
+  Done, Cancel, and Escape keep live changes. Video, Audio, Feedback, Quit,
+  and gameplay controls without a live consumer stay disabled.
+- Mouse scrolling starts with the refresh-adjusted step from
+  `Interface.cpp:996–1013`. Moving the slider switches the live step to
+  twice the configured value (`Interface.cpp:3541–3549`). The public
+  scroll-speed accessor now shares the same getter as GameControl.
+- Damage notices the hit and checks the wounded threshold against the
+  pre-hit base HP (`Actor.cpp:4460,4571–4578`). Newly detected traps use
+  the same autopause service (`Highlightable.cpp:258–269`).
+
+## 2026-11-21 — Records font selection
+
+- CHU labels honor the TrueType preference in `fonts.2da` through browser font
+  rendering (`Interface.cpp:1246–1284`). The classic fallback uses the reversed
+  grayscale BAM indices as glyph coverage, preserving its authored shapes.

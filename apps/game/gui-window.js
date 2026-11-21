@@ -4,31 +4,56 @@
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	ButtonFlags,
+	ButtonState,
 	bindLoadWindow,
+	bindOptionsWindow,
 	bindRecordsWindow,
 	bindSaveWindow,
+	bindStoreShoppingWindow,
+	ControlAction,
 	ControlType,
+	closeInventoryWindow,
 	createWindowFromChu,
 	EventMgr,
 	EventType,
 	extToType,
 	GEM_KEY,
 	GEM_MB,
+	getDraggedItem,
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
+	initInventoryWindow,
+	LabelFlags,
+	LOG_LEVEL,
 	ModalShadow,
+	mainLogger,
+	onDropItemToPC,
 	Point,
 	parseChu,
 	Region,
 	ScrollView,
+	STRING_FLAGS,
+	TextContainer,
 	updateActorDescription,
+	updateInventoryWindow,
 	WindowAction,
 	WindowManager,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
+
+/** Button::DrawLabel's flag → IE_FONT_ALIGN_* mapping (Button.cpp:229–247). */
+function buttonAlign(flags) {
+	let align = IE_FONT_ALIGN_CENTER;
+	if (flags & ButtonFlags.ALIGN_LEFT) align = 0;
+	else if (flags & ButtonFlags.ALIGN_RIGHT) align = IE_FONT_ALIGN_RIGHT;
+	if (flags & ButtonFlags.ALIGN_TOP) align |= IE_FONT_ALIGN_TOP;
+	else if (flags & ButtonFlags.ALIGN_BOTTOM) align |= IE_FONT_ALIGN_BOTTOM;
+	return align;
+}
 
 function glyphCanvas(glyph) {
 	const { pixels, size } = glyph;
@@ -39,6 +64,56 @@ function glyphCanvas(glyph) {
 	const clamped = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length);
 	canvas.getContext("2d").putImageData(new ImageData(clamped, size.w, size.h), 0, 0);
 	return canvas;
+}
+
+const labelFontCache = new WeakMap();
+let nextLabelFont = 0;
+
+/** Interface::LoadFonts (Interface.cpp:1246–1284). The browser rasterizes the preferred TTF. */
+async function loadLabelFonts(eng, controls) {
+	let cache = labelFontCache.get(eng);
+	if (!cache) {
+		cache = new Map();
+		labelFontCache.set(eng, cache);
+	}
+	const refs = new Set(
+		controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.font.toUpperCase()),
+	);
+	const table = eng.gameData.loadTable("fonts", true);
+	const fonts = new Map();
+	if (!table) return fonts;
+	const refColumn = table.getColumnIndex("RESREF");
+	const nameColumn = table.getColumnIndex("FONT_NAME");
+	const sizeColumn = table.getColumnIndex("PX_SIZE");
+	const flagsColumn = table.getColumnIndex("FLAGS");
+	await Promise.all(
+		Array.from({ length: table.getRowCount() }, async (_, row) => {
+			const ref = table.queryField(row, refColumn).toUpperCase();
+			if (!refs.has(ref) || table.queryFieldSigned(row, flagsColumn) & 1) return;
+			const name = table.queryField(row, nameColumn);
+			if (!cache.has(name)) {
+				cache.set(
+					name,
+					(async () => {
+						try {
+							const bytes = await eng.scheduler.getBytes(name, extToType("ttf"));
+							if (!bytes) return null; // ResourceManager.cpp:194–213 falls back to BAM
+							const face = await new FontFace(`grb-chu-${++nextLabelFont}`, bytes).load();
+							document.fonts.add(face);
+							return face.family;
+						} catch (error) {
+							mainLogger.warning("GUI", "Could not load CHU font {}: {}", name, error.message);
+							return null;
+						}
+					})(),
+				);
+			}
+			const family = await cache.get(name);
+			const size = table.queryFieldSigned(row, sizeColumn);
+			if (family && size > 0) fonts.set(ref, { family, size });
+		}),
+	);
+	return fonts;
 }
 
 /** ScrollView.cpp:65–84 clips children of ContentView to each scroll viewport. */
@@ -77,15 +152,21 @@ function mountTextArea(overlay, win, area, id) {
 		clip.style.color = `rgb(${r}, ${g}, ${b})`;
 	}
 	const content = document.createElement("div");
-	for (const { start, end, y } of textContainer.lines) {
-		const row = document.createElement("div");
-		row.style.top = `${y}px`;
-		row.textContent = textContainer.text.slice(start, end).replace(/[\r\n]/gu, "");
-		content.appendChild(row);
-	}
+	let lines;
 	clip.appendChild(content);
 	overlay.appendChild(clip);
 	return () => {
+		if (lines !== textContainer.lines) {
+			lines = textContainer.lines;
+			content.replaceChildren(
+				...lines.map(({ start, end, y }) => {
+					const row = document.createElement("div");
+					row.style.top = `${y}px`;
+					row.textContent = textContainer.text.slice(start, end).replace(/[\r\n]/gu, "");
+					return row;
+				}),
+			);
+		}
 		const region = scrollview.contentRegion();
 		const origin = scrollview.convertPointToWindow(region.origin);
 		const visible = clipToContent(
@@ -137,7 +218,7 @@ function mountScrollbar(overlay, win, bar, textId) {
 	};
 }
 
-function mountCaption(overlay, win, control, activate) {
+function mountCaption(overlay, win, control, activate, getString, iconButton = false, nativeFont) {
 	const button = control.ControlType === ControlType.BUTTON;
 	const target = document.createElement(button ? "button" : "div");
 	target.className = button ? "chu-button" : "chu-label";
@@ -155,15 +236,64 @@ function mountCaption(overlay, win, control, activate) {
 			a & IE_FONT_ALIGN_RIGHT ? "right" : a & IE_FONT_ALIGN_CENTER ? "center" : "left";
 		target.style.alignContent =
 			a & IE_FONT_ALIGN_TOP ? "start" : a & IE_FONT_ALIGN_BOTTOM ? "end" : "center";
-		if (control.font) target.style.fontSize = `${Math.max(1, control.font.LineHeight - 1)}px`;
+		if (nativeFont) {
+			target.style.fontFamily = nativeFont.family;
+			target.style.fontSize = `${nativeFont.size}px`;
+			if (control.flags & LabelFlags.UseColor && control.textColor) {
+				const { r, g, b } = control.textColor;
+				target.style.color = `rgb(${r}, ${g}, ${b})`;
+			}
+		} else if (control.font) {
+			target.style.fontSize = `${Math.max(1, control.font.LineHeight - 1)}px`;
+		}
 	}
 	overlay.appendChild(target);
 	return () => {
 		const p = control.convertPointToWindow(new Point());
 		const frame = clipToContent(control, new Region(p, control.frame.size));
+		const action =
+			!iconButton ||
+			control.supportsAction(ControlAction.Click) ||
+			control.supportsAction(ControlAction.DragDropDest);
+		target.hidden = !action || !control.isVisible() || frame.size.isInvalid();
+		const caption = button ? control.buttonText() : control.text;
+		target.textContent = iconButton ? "" : caption;
+		if (iconButton) {
+			const tip = control.tooltip;
+			const name = (typeof tip === "number" ? getString(tip) : tip) || caption;
+			target.title = name || "Equipment slot";
+			target.setAttribute("aria-label", target.title);
+		}
+		if (button) {
+			target.disabled = control.isDisabled();
+			if (control.flags & ButtonFlags.CHECKBOX) {
+				target.setAttribute("aria-pressed", String(control.state === ButtonState.SELECTED));
+			}
+		}
+		target.style.inset = `${frame.y}px auto auto ${frame.x}px`;
+		target.style.width = `${frame.w}px`;
+		target.style.height = `${frame.h}px`;
+	};
+}
+
+/** The engine Slider owns the authored knob geometry and all input. */
+function mountSlider(layer, win, control) {
+	const target = document.createElement("div");
+	target.className = "chu-slider";
+	target.dataset.controlId = control.controlId;
+	target.setAttribute("role", "slider");
+	target.setAttribute("aria-label", control.tooltip || "Slider");
+	target.setAttribute("aria-valuemin", 0);
+	target.setAttribute("aria-valuemax", Math.max(0, control.knobStepsCount - 1));
+	target.addEventListener("focus", () => win.setFocused(control));
+	layer.appendChild(target);
+	return () => {
+		const origin = control.convertPointToWindow(new Point());
+		const frame = clipToContent(control, new Region(origin, control.frame.size));
 		target.hidden = !control.isVisible() || frame.size.isInvalid();
-		target.textContent = button ? control.buttonText() : control.text;
-		if (button) target.disabled = control.isDisabled();
+		target.tabIndex = control.isDisabled() ? -1 : 0;
+		target.setAttribute("aria-disabled", String(control.isDisabled()));
+		target.setAttribute("aria-valuenow", control.getPosition());
 		target.style.inset = `${frame.y}px auto auto ${frame.x}px`;
 		target.style.width = `${frame.w}px`;
 		target.style.height = `${frame.h}px`;
@@ -177,6 +307,7 @@ function mountTextEdit(layer, win, control, repaint, label) {
 	if (!multiline) {
 		input.type = "text";
 		input.maxLength = control.maxLength;
+		if (control.numeric) input.inputMode = "numeric";
 	}
 	input.className = "chu-edit";
 	input.dataset.controlId = control.controlId;
@@ -190,6 +321,7 @@ function mountTextEdit(layer, win, control, repaint, label) {
 	let composing = false;
 	const edit = () => {
 		if (composing) return;
+		if (control.numeric) input.value = input.value.replace(/\D/gu, "");
 		control.setText(input.value);
 		repaint();
 	};
@@ -226,16 +358,33 @@ function tabStops(layer) {
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
 export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
+	const draggedItem = () => getDraggedItem(eng.gameData);
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
-	if (!chuBytes) return null;
+	if (!chuBytes) {
+		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
+		return null;
+	}
 	const chu = parseChu(chuBytes, chuName);
-	const w = chu.windows[winIndex];
-	if (!w) return null;
+	const winIndexFor = (id, pack = chu) =>
+		pack.windows.findIndex((window) => window.windowId === id);
+	const rootIndex = winIndexFor(winIndex);
+	const w = chu.windows[rootIndex];
+	if (!w) {
+		mainLogger.event(
+			LOG_LEVEL.WARNING,
+			"GUI",
+			{ chuName, window: winIndex },
+			"CHU window unavailable",
+		);
+		return null;
+	}
 
 	// The TLK string service may be asynchronous. BAM fonts are loaded on lookup.
 	const controls = chu.controls.slice(w.firstControlIndex, w.firstControlIndex + w.controlCount);
 	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
 	const records = chuName === "GUIREC" && services.pc;
+	const options = chuName === "GUIOPT" && services.options;
+	const store = chuName === "GUISTORE" && services.store;
 	const load = chuName === "GUILOAD" && services.onLoad;
 	const save = chuName === "GUISAVE" && services.onSave;
 	const slotMenu = load || save;
@@ -244,11 +393,15 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const confirmation = confirmationBytes && parseChu(confirmationBytes, "GUIOPT");
 	const confirmationIndex = confirmation?.windows.findIndex((win) => win.windowId === 4);
 	if (confirmationIndex === -1) return null;
-	await Promise.all(
-		[...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {})),
-	);
+	const [labelFonts] = await Promise.all([
+		loadLabelFonts(eng, chu.controls.filter(Boolean)),
+		Promise.all([...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {}))),
+	]);
 	const hasFeature = eng.gameData.services.hasFeature;
-	const manager = new WindowManager({ getMouseScrollSpeed: () => eng.getMouseScrollSpeed() });
+	const manager = new WindowManager({
+		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
+		getDraggedItem: draggedItem,
+	});
 	const createWindow = (index, pack = chu) =>
 		createWindowFromChu(pack, index, {
 			windowManager: manager,
@@ -259,8 +412,23 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
 			hasFeature,
 		});
-	const win = createWindow(winIndex);
+	const win = createWindow(rootIndex);
+	const footer = store ? createWindow(winIndexFor(3)) : null;
+	// GUISTORE.py:144–165 joins the shopping window and its toolbar along their edges.
+	footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
+	const width = Math.max(w.width, footer?.frame.w ?? 0);
+	const height = w.height + (footer?.frame.h ?? 0);
 	const getString = (ref) => eng.getString(ref);
+	const centeredWindow = (id) => {
+		const dialog = createWindow(winIndexFor(id));
+		dialog.setFrameOrigin(
+			new Point(
+				win.frame.x + Math.trunc((width - dialog.frame.w) / 2),
+				win.frame.y + Math.trunc((height - dialog.frame.h) / 2),
+			),
+		);
+		return dialog;
+	};
 	if (load) {
 		bindLoadWindow(win, {
 			saves: eng.getSaveGames(),
@@ -280,34 +448,108 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		// The browser opens the load screen over the running game viewport.
 		win.displayModal();
 	}
-	if (records) {
-		fillRecordWindow(win, services.pc, services.IE);
-		updateActorDescription(win, services.pc, (ref) => eng.getString(ref));
-		bindRecordsWindow(win, services.pc, {
-			loadWindow: (id) => createWindow(chu.windows.findIndex((win) => win.windowId === id)),
+	const updateRecords = (pc) => {
+		fillRecordWindow(win, pc, services.IE);
+		updateActorDescription(win, pc, getString);
+		bindRecordsWindow(win, pc, {
+			loadWindow: centeredWindow,
 			game: eng.game,
 			gameData: eng.gameData,
 			time: eng.time,
 			getString: (ref) => eng.getString(ref),
 			createString: eng.createString,
 		});
+	};
+	if (records) updateRecords(services.pc);
+	if (options) {
+		bindOptionsWindow(win, {
+			...options,
+			loadWindow: centeredWindow,
+			getString,
+			gs: eng.guiScript,
+		});
+	}
+	const shopping =
+		store &&
+		bindStoreShoppingWindow(win, footer, {
+			...store,
+			gs: eng.guiScript,
+			isEE: eng.isEE,
+			getPC: () => eng.game.getSelectedPCSingle(),
+			getBackpack: () => eng.slotLayout().backpack,
+			getFont: eng.cache.peekBamFont,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			loadWindow: centeredWindow,
+		});
+	footer?.setEventHandler(WindowAction.Closed, () => win.close());
+
+	// GUIINV.py (InitInventoryWindow + UpdateInventoryWindow) on the selected PC. The
+	// engine's EF_SELECTION → UpdateInventoryWindow refresh is the `refresh` hook here.
+	let inventory = null;
+	if (chuName === "GUIINV" && eng.guiScript) {
+		inventory = {
+			gs: eng.guiScript,
+			isEE: eng.isEE,
+			getPC: () => eng.game.getSelectedPCSingle(),
+			getFont: (ref) => eng.cache.peekBamFont(ref),
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getWindow: () => win,
+			loadWindow: centeredWindow,
+			vars: new Map(),
+			inCombat: () => eng.evaluateString?.("ActuallyInCombat()") ?? false,
+			setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
+			useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
+			openBag: (ref, pc) => {
+				for (const window of [...manager.windows]) window.close();
+				services.onOpenBag(ref, pc);
+			},
+			refresh: () => updateInventoryWindow(win, inventory),
+		};
+		initInventoryWindow(win, inventory);
+		updateInventoryWindow(win, inventory);
 	}
 
 	const canvas = document.createElement("canvas");
 	canvas.className = "chu-art";
-	canvas.width = w.width;
-	canvas.height = w.height;
+	canvas.width = width;
+	canvas.height = height;
 	const video = createCanvasVideo(canvas);
 	const ctx = canvas.getContext("2d");
 
 	const overlay = document.createElement("div");
 	overlay.className = "chu-preview";
 	if (slotMenu) overlay.classList.add("chu-slot-menu");
+	const topWindow = inventory || records || options || store;
+	let closeButton;
+	if (topWindow) {
+		overlay.classList.add("chu-top-window");
+		overlay.setAttribute("role", "dialog");
+		overlay.setAttribute(
+			"aria-label",
+			inventory
+				? "Inventory"
+				: options
+					? "Options"
+					: store
+						? store.session.store.isBag()
+							? "Container"
+							: "Store"
+						: "Character record",
+		);
+	}
+	if (topWindow && !store) {
+		closeButton = document.createElement("button");
+		closeButton.type = "button";
+		closeButton.className = "chu-close";
+		closeButton.textContent = "Close";
+		closeButton.addEventListener("click", () => win.close());
+		overlay.appendChild(closeButton);
+	}
 	overlay.tabIndex = 0;
-	overlay.style.width = `${w.width}px`;
-	overlay.style.height = `${w.height}px`;
-	overlay.style.left = `max(0px, calc(50% - ${w.width / 2}px))`;
-	overlay.style.top = `max(0px, calc(50% - ${w.height / 2}px))`;
+	overlay.style.width = `${width}px`;
+	overlay.style.height = `${height}px`;
+	overlay.style.left = `max(0px, calc(50% - ${width / 2}px))`;
+	overlay.style.top = `max(0px, calc(50% - ${height / 2}px))`;
 	overlay.appendChild(canvas);
 	let viewportObserver = null;
 	const events = new EventMgr({
@@ -318,10 +560,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const mountWindow = (window, x, y) => {
 		const layer = document.createElement("div");
 		layer.className = "chu-window-content";
+		layer.dataset.windowId = window.windowId;
 		layer.style.inset = `${y}px auto auto ${x}px`;
 		layer.style.width = `${window.frame.w}px`;
 		layer.style.height = `${window.frame.h}px`;
-		if (slotMenu || window !== win) {
+		if (slotMenu || (window !== win && window !== footer)) {
 			layer.setAttribute("role", "dialog");
 			layer.setAttribute("aria-modal", "true");
 			layer.setAttribute(
@@ -331,37 +574,53 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 						? 15590
 						: save
 							? 15588
-							: ({ 12: 18003, 17: 10645, 23: 18003 }[window.windowId] ?? 11946),
+							: options
+								? ({ 8: 17165, 10: 17166 }[window.windowId] ?? 13696)
+								: ({ 12: 18003, 17: 10645, 23: 18003 }[window.windowId] ?? 11946),
 				),
 			);
 		}
 		const textIds = new Map();
 		const updates = [];
 		for (const ctrl of window.controls) {
-			if (!ctrl.isVisible() || ctrl.editable || !ctrl.textContainer?.lines.length) continue;
+			if (!ctrl.isVisible() || ctrl.editable || !ctrl.textContainer) continue;
 			const id = `${chuName}-${window.windowId}-text-${ctrl.controlId}`;
 			textIds.set(ctrl, id);
 			updates.push(mountTextArea(layer, window, ctrl, id));
 		}
 		const activate = (control) => {
-			if (window !== manager.getFocusWindow()) return;
+			if (manager.modalWindow() && window !== manager.getFocusWindow()) return;
+			manager.focusWindow(window);
 			window.setFocused(control);
 			events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
 			if (overlay.isConnected) repaint();
 		};
 		for (const ctrl of window.controls) {
+			const nativeFont = labelFonts.get(ctrl.fontResRef);
 			if (ctrl.ControlType === ControlType.SCROLLBAR) {
 				updates.push(mountScrollbar(layer, window, ctrl, textIds.get(ctrl.textarea)));
+			} else if (options && ctrl.ControlType === ControlType.SLIDER) {
+				updates.push(mountSlider(layer, window, ctrl));
 			} else if (ctrl.ControlType === ControlType.EDIT || ctrl.editable) {
-				const label = ctrl.editable
-					? getString(18003)
-					: window.getControl(0x10000000)?.text || "Save game name";
+				const label = ctrl.numeric
+					? "Stack amount"
+					: ctrl.editable
+						? getString(18003)
+						: window.getControl(0x10000000)?.text || "Save game name";
 				updates.push(mountTextEdit(layer, window, ctrl, repaint, label));
 			} else if (
-				(ctrl.ControlType === ControlType.BUTTON && ctrl.text) ||
-				(ctrl.ControlType === ControlType.LABEL && (slotMenu || window !== win))
+				(ctrl.ControlType === ControlType.BUTTON && ctrl.text && !ctrl.font) ||
+				(ctrl.ControlType === ControlType.LABEL && (slotMenu || window !== win || nativeFont))
 			) {
-				updates.push(mountCaption(layer, window, ctrl, activate));
+				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
+			} else if (
+				(inventory || options || store) &&
+				ctrl.ControlType === ControlType.BUTTON &&
+				((inventory && window === win) ||
+					ctrl.supportsAction(ControlAction.Click) ||
+					(store && ctrl.font))
+			) {
+				updates.push(mountCaption(layer, window, ctrl, activate, getString, true));
 			}
 		}
 		overlay.appendChild(layer);
@@ -370,22 +629,68 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		return projection;
 	};
 	const glyphCache = new WeakMap();
+	/** One line of BAM-font text placed by IE_FONT_ALIGN_* in `frame`. */
+	const drawText = (font, text, frame, align = 0, wrap = false) => {
+		if (!text) return;
+		// Other windows keep their earlier top-left label placement until re-verified.
+		const aligned = inventory !== null || store;
+		let top = frame.y;
+		let lines = [{ text, y: 0 }];
+		const lineHeight = font.LineHeight;
+		// Label::DrawSelf (Label.cpp:25–32) bounds the font layout to the label region.
+		if (wrap && frame.h >= lineHeight * 2 && font.stringSizeWidth(text) > frame.w) {
+			const layout = new TextContainer(new Region(0, 0, frame.w, frame.h), font);
+			layout.setText(text);
+			lines = layout.lines
+				.slice(0, Math.floor(frame.h / lineHeight))
+				.map(({ start, end, y }) => ({ text: text.slice(start, end).trim(), y }));
+		}
+		if (aligned) {
+			const textHeight = lines.length * lineHeight;
+			if (align & IE_FONT_ALIGN_BOTTOM) top = frame.y + frame.h - textHeight;
+			else if (!(align & IE_FONT_ALIGN_TOP))
+				top = frame.y + Math.trunc((frame.h - textHeight) / 2);
+		}
+		if (wrap) {
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(frame.x, frame.y, frame.w, frame.h);
+			ctx.clip();
+		}
+		for (const line of lines) {
+			let penX = frame.x;
+			if (aligned) {
+				const width = font.stringSizeWidth(line.text);
+				if (align & IE_FONT_ALIGN_RIGHT) penX += frame.w - width;
+				else if (align & IE_FONT_ALIGN_CENTER) penX += Math.trunc((frame.w - width) / 2);
+			}
+			for (const ch of line.text) {
+				const glyph = font.getGlyph(ch.charCodeAt(0));
+				if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
+				const bitmap = glyphCache.get(glyph);
+				if (bitmap) ctx.drawImage(bitmap, penX, top + line.y + glyph.pos.y);
+				penX += glyph.size.w;
+			}
+		}
+		if (wrap) ctx.restore();
+	};
 	const drawView = (ctrl, x, y, drawLabels) => {
 		if (!ctrl.isVisible()) return;
 		const origin = ctrl.convertPointToWindow(new Point());
 		const frame = new Region(origin.x + x, origin.y + y, ctrl.frame.w, ctrl.frame.h);
 		ctrl.drawBackground(video, frame);
-		if (drawLabels && ctrl.ControlType === ControlType.LABEL && ctrl.font) {
-			let penX = frame.x;
-			for (const ch of ctrl.text) {
-				const glyph = ctrl.font.getGlyph(ch.charCodeAt(0));
-				if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
-				const bitmap = glyphCache.get(glyph);
-				if (bitmap) ctx.drawImage(bitmap, penX, frame.y + glyph.pos.y);
-				penX += glyph.size.w;
-			}
+		if (
+			drawLabels &&
+			ctrl.ControlType === ControlType.LABEL &&
+			ctrl.font &&
+			!labelFonts.has(ctrl.fontResRef)
+		) {
+			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { frame, hasFeature });
+			// Button::DrawLabel (Button.cpp:224–290) for script-set fonts (stack counts)
+			if (ctrl.font && ctrl.text)
+				drawText(ctrl.font, ctrl.buttonText(), frame, buttonAlign(ctrl.flags));
 		} else if (
 			ctrl.ControlType === ControlType.SLIDER ||
 			ctrl.ControlType === ControlType.SCROLLBAR
@@ -411,8 +716,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	};
 	let focusedWindow = win;
 	const repaint = () => {
+		overlay.dispatchEvent(new Event("chu-repaint"));
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		const modal = manager.modalWindow();
+		if (closeButton) closeButton.disabled = Boolean(modal);
 		const focus = manager.getFocusWindow();
 		const previous = layers.get(focusedWindow);
 		if (focusedWindow !== focus && previous?.layer.contains(document.activeElement)) {
@@ -468,7 +775,21 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		});
 		win.displayModal();
 	}
-	bindPointer(overlay, win, events, repaint);
+	const giveItem = (pc) => {
+		if (!inventory || manager.modalWindow() || !draggedItem()) return false;
+		onDropItemToPC(inventory, pc);
+		repaint();
+		return true;
+	};
+	bindPointer(overlay, win, { width, height }, events, repaint, (event) => {
+		if (!draggedItem() || event.button !== 0) return;
+		const portrait = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest("[data-party-slot]");
+		const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
+		if (pc) giveItem(pc);
+	});
+	if (inventory) mountDragCursor(overlay, win, draggedItem);
 	const dispatchKey = (event) => {
 		if (event.key === "Tab") {
 			const modal = manager.modalWindow();
@@ -502,6 +823,12 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	overlay.addEventListener("keydown", dispatchKey);
 	overlay.addEventListener("keyup", dispatchKey);
 	win.setEventHandler(WindowAction.Closed, () => {
+		// InventoryClosed: an item still on the cursor goes to the backpack, else the ground
+		if (inventory) closeInventoryWindow(inventory);
+		if (footer?.manager) {
+			footer.setEventHandler(WindowAction.Closed, null);
+			footer.close();
+		}
 		manager.cancelPointerTracking();
 		viewportObserver?.disconnect();
 		overlay.remove();
@@ -512,53 +839,147 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		overlay,
 		attach(stage) {
 			stage.appendChild(overlay);
-			if (!slotMenu) return;
+			if (!slotMenu && !topWindow) return;
 			// Keep the whole CHU visible on browser viewports smaller than the original UI.
 			const fit = () => {
-				const scale = Math.min(1, stage.clientWidth / w.width, stage.clientHeight / w.height);
+				const marginX = topWindow ? 184 : 0;
+				const marginY = topWindow ? 76 : 0;
+				const scale = Math.min(
+					1,
+					(stage.clientWidth - marginX) / width,
+					(stage.clientHeight - marginY) / height,
+				);
 				overlay.style.transform = `scale(${scale})`;
-				overlay.style.left = `${(stage.clientWidth - w.width * scale) / 2}px`;
-				overlay.style.top = `${(stage.clientHeight - w.height * scale) / 2}px`;
+				overlay.style.left = `${(stage.clientWidth - width * scale) / 2}px`;
+				overlay.style.top = `${(stage.clientHeight - height * scale) / 2}px`;
 			};
 			viewportObserver = new ResizeObserver(fit);
 			viewportObserver.observe(stage);
 			fit();
 		},
 		hasModal: () => Boolean(manager.modalWindow()),
+		giveItem,
+		showFeedback(text) {
+			if (!inventory || !overlay.isConnected) return;
+			win.msgSys?.setText(text);
+			repaint();
+		},
+		selectPC(pc) {
+			if ((!inventory && !records && !store) || manager.modalWindow()) return;
+			eng.game.selectPCSingle(pc.InParty);
+			if (inventory) {
+				win.getControl(66)?.setValue(0);
+				inventory.refresh();
+			}
+			if (records) updateRecords(pc);
+			if (shopping) shopping.selectPC();
+			repaint();
+		},
 		close() {
-			for (const window of [...manager.windows]) window.close();
+			for (const window of [...manager.windows]) if (window.manager) window.close();
 		},
 	};
 }
 
+/**
+ * Interface::DragItem sets the item icon as the game window's cursor (Interface.cpp:3155);
+ * the browser projects it as a canvas that follows the pointer over the window.
+ */
+function mountDragCursor(overlay, win, draggedItem) {
+	const cursor = document.createElement("canvas");
+	cursor.className = "chu-drag-cursor";
+	Object.assign(cursor.style, { position: "absolute", pointerEvents: "none", zIndex: "2" });
+	cursor.hidden = true;
+	overlay.appendChild(cursor);
+	let shown = null;
+	let at = null;
+	let warned = null;
+	const place = () => {
+		const op = draggedItem();
+		const sprite = op?.cursor ?? null;
+		if (op && !sprite && warned !== op) {
+			// ItemDragOp found no icon frame: the item is still carried, only unseen
+			warned = op;
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"GUI",
+				{ item: op.item.ItemResRef },
+				"Dragged item has no cursor icon",
+			);
+		}
+		cursor.hidden = !sprite || !at;
+		if (cursor.hidden) return;
+		if (shown !== sprite) {
+			shown = sprite;
+			cursor.width = sprite.Frame.w;
+			cursor.height = sprite.Frame.h;
+			createCanvasVideo(cursor).blitSprite(sprite, new Point(sprite.Frame.x, sprite.Frame.y));
+		}
+		cursor.style.left = `${at.x - sprite.Frame.x}px`;
+		cursor.style.top = `${at.y - sprite.Frame.y}px`;
+	};
+	overlay.addEventListener("pointermove", (event) => {
+		const rect = overlay.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
+		at = new Point(
+			Math.floor(((event.clientX - rect.left) * win.frame.w) / rect.width),
+			Math.floor(((event.clientY - rect.top) * win.frame.h) / rect.height),
+		);
+		place();
+	});
+	overlay.addEventListener("pointerleave", () => {
+		at = null;
+		place();
+	});
+	overlay.addEventListener("chu-repaint", place);
+}
+
 /** DOM pointer capture supplies drag events even outside the preview's bounds. */
-function bindPointer(overlay, win, events, repaint) {
+function bindPointer(overlay, win, { width, height }, events, repaint, afterRelease) {
 	let activePointer = null;
+	let repeats = 1;
 	const dispatch = (event, type, delta) => {
 		const rect = overlay.getBoundingClientRect();
 		if (!rect.width || !rect.height) return;
 		const pos = new Point(
-			win.frame.x + Math.floor(((event.clientX - rect.left) * win.frame.w) / rect.width),
-			win.frame.y + Math.floor(((event.clientY - rect.top) * win.frame.h) / rect.height),
+			win.frame.x + Math.floor(((event.clientX - rect.left) * width) / rect.width),
+			win.frame.y + Math.floor(((event.clientY - rect.top) * height) / rect.height),
 		);
 		events.dispatchEvent({
 			type,
 			pos,
 			delta,
-			button: GEM_MB.ACTION,
-			buttonStates: event.buttons,
+			button: [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU][event.button] ?? 0,
+			buttonStates:
+				(event.buttons & 1 ? GEM_MB.ACTION : 0) |
+				(event.buttons & 2 ? GEM_MB.MENU : 0) |
+				(event.buttons & 4 ? GEM_MB.MIDDLE : 0),
 			mod: modifiersFromDom(event),
+			repeats,
 		});
 		if (overlay.isConnected) repaint();
 	};
 	overlay.addEventListener("pointerdown", (event) => {
-		if (activePointer !== null || event.button !== 0 || event.target.closest(".chu-edit")) return;
-		event.preventDefault();
-		const target = event.target.closest(".chu-text-area, .chu-scrollbar, .chu-button") ?? overlay;
+		if (
+			activePointer !== null ||
+			(event.button !== 0 && event.button !== 2) ||
+			event.target.closest(".chu-edit, .chu-close")
+		)
+			return;
+		const target =
+			event.target.closest(".chu-text-area, .chu-scrollbar, .chu-slider, .chu-button") ?? overlay;
 		target.focus({ preventScroll: true });
 		activePointer = event.pointerId;
+		repeats = 1;
 		overlay.setPointerCapture(activePointer);
 		dispatch(event, EventType.MouseDown);
+	});
+	// SDL supplies a native repeat count (Control.cpp:271–282). In the browser the
+	// compatibility MouseEvent carries it, in between pointerdown and pointerup.
+	overlay.addEventListener("mousedown", (event) => {
+		if (activePointer === null) return;
+		event.preventDefault();
+		repeats = event.detail || 1;
 	});
 	overlay.addEventListener("pointermove", (event) => {
 		if (event.pointerId === activePointer) dispatch(event, EventType.MouseMove);
@@ -567,6 +988,7 @@ function bindPointer(overlay, win, events, repaint) {
 		if (event.pointerId !== activePointer) return;
 		activePointer = null;
 		dispatch(event, EventType.MouseUp);
+		afterRelease(event);
 	});
 	const cancel = (event) => {
 		if (event.pointerId !== activePointer) return;

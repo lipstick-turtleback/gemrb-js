@@ -136,6 +136,33 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
 });
 
+test("CHU labels expose their font and authored colors", () => {
+	const chu = {
+		windows: [
+			{ windowId: 0, x: 0, y: 0, width: 100, height: 50, firstControlIndex: 0, controlCount: 1 },
+		],
+		controls: [
+			{
+				controlId: 7,
+				type: CHU_CONTROL.LABEL,
+				x: 10,
+				y: 10,
+				width: 60,
+				height: 15,
+				font: "normal",
+				textStrRef: 7176,
+				justification: 1,
+				textColour: 0x00332211,
+				backgroundColour: 0x00665544,
+			},
+		],
+	};
+	const label = createWindowFromChu(chu, 0, { getString: () => "Strength" }).getControl(7);
+	assert.equal(label.fontResRef, "NORMAL");
+	assert.deepEqual({ ...label.textColor }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+	assert.deepEqual({ ...label.bgColor }, { r: 0x44, g: 0x55, b: 0x66, a: 255 });
+});
+
 test("CHU sliders bind MOS and cycle-zero BAM sprites using signed knob coordinates", () => {
 	const bytes = Buffer.alloc(20 + 28 + 8 + 44);
 	bytes.write("CHUIV1  ");

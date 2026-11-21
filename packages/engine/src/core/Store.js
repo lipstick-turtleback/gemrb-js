@@ -213,6 +213,21 @@ export class Store {
 		return ret & ~F.Sell;
 	}
 
+	/** IsValidStoreItem (GUIScript.cpp:7248–7265), the inventory-to-bag checks. */
+	getBagDepositRefusal(item, type, pc, services) {
+		if (this.Capacity && this.Capacity <= this.getRealStockSize()) return "bag-full";
+		const accepts = this.acceptableItemType(type, item.Flags, pc, services);
+		if (resRefEquals(item.ItemResRef, this.Name) || !(accepts & StoreActionFlags.Sell)) {
+			return "unsellable";
+		}
+		// A timed, non-resellable or cursed item stays in the pack. The C++ sell branch
+		// would discard timed/non-resellable items, which is inappropriate for a bag.
+		if (item.Expired || !(item.Flags & IE_INV_ITEM.RESELLABLE) || item.Flags & IE_INV_ITEM.CURSED) {
+			return "unsellable";
+		}
+		return null;
+	}
+
 	/** GetCure (Store.cpp:139–145). */
 	getCure(idx) {
 		if (idx >= this.CuresCount) return null;

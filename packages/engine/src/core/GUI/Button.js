@@ -11,8 +11,8 @@ import { BitOp, GFFlags } from "../globals.js";
 import { Point } from "../Region.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
-import { Control, ControlType } from "./Control.js";
-import { GEM_MB } from "./EventMgr.js";
+import { Control, ControlAction, ControlType } from "./Control.js";
+import { GEM_KEY, GEM_MB } from "./EventMgr.js";
 
 /** IE_GUI_BUTTON_* flags (Button.h:13–33). */
 export const ButtonFlags = Object.freeze({
@@ -68,6 +68,7 @@ export class Button extends Control {
 		this.buttonImages = Array(ButtonImage.None).fill(null);
 		this.picture = null;
 		this.pictureList = [];
+		this.font = null; // SetFont (Button.cpp:391), e.g. NUMBER for stack counts
 	}
 
 	/** SetAnchor (Button.cpp) — anchor point for ANCHOR buttons. */
@@ -89,8 +90,13 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** Button.cpp:460–505, press and release artwork for ordinary push buttons. */
+	/** OnMouseDown (Button.cpp:460–479): with an item on the cursor only drop targets react. */
 	onMouseDown(point, event) {
+		if (
+			this.window?.manager?.services?.getDraggedItem?.() &&
+			!this.supportsAction(ControlAction.DragDropDest)
+		)
+			return true;
 		if (event?.button === GEM_MB.ACTION) {
 			this.setState(
 				this.state === ButtonState.LOCKED ? ButtonState.LOCKED_PRESSED : ButtonState.PRESSED,
@@ -99,9 +105,27 @@ export class Button extends Control {
 		return super.onMouseDown(point, event);
 	}
 
+	/** OnMouseUp (Button.cpp:481–505): a click while dragging an item is a drop. */
 	onMouseUp(point, event) {
 		this.onMouseCancel();
+		if (
+			this.window?.manager?.services?.getDraggedItem?.() &&
+			event?.button === GEM_MB.ACTION &&
+			!event.mod
+		) {
+			// if something was dropped, but it isn't handled here: it didn't happen
+			if (!this.supportsAction(ControlAction.DragDropDest)) return false;
+			return this.performAction(ControlAction.DragDropDest);
+		}
 		return super.onMouseUp(point, event);
+	}
+
+	onKeyPress(key) {
+		// The browser exposes inventory slots as keyboard-focusable controls.
+		if (key.keycode === GEM_KEY.RETURN && this.window?.manager?.services?.getDraggedItem?.()) {
+			return this.performAction(ControlAction.DragDropDest);
+		}
+		return super.onKeyPress(key);
 	}
 
 	onMouseCancel() {
@@ -153,7 +177,18 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** Base image and ordinary centered picture (Button.cpp:109–143,154–181). */
+	/** StackPicture / ClearPictureList (Button.cpp:631–645) — composite icons. */
+	stackPicture(picture) {
+		this.pictureList.push(picture);
+		this.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+		this.markDirty();
+	}
+	clearPictureList() {
+		this.pictureList.length = 0;
+		this.markDirty();
+	}
+
+	/** Base image, centered picture and the composite list (Button.cpp:109–221). */
 	drawImage(video, { frame = this.frame, state = this.state, hasFeature } = {}) {
 		const image = this.getStateImage(state);
 		let flags = this.flags & ButtonFlags.SHADE_BASE ? BlitFlags.HALFTRANS : BlitFlags.NONE;
@@ -166,6 +201,21 @@ export class Button extends Control {
 				frame.y + Math.trunc(frame.h / 2) - Math.trunc(h / 2) + y,
 			);
 			video.blitSprite(this.picture, position, frame, flags);
+		}
+		if (this.pictureList.length && this.flags & ButtonFlags.PICTURE) {
+			const first = this.pictureList[0].Frame;
+			let offset = new Point();
+			if (this.flags & ButtonFlags.CENTER_PICTURES) {
+				offset = new Point(Math.trunc(frame.w / 2), Math.trunc(frame.h / 2));
+			} else if (!(this.flags & ButtonFlags.BG1_PAPERDOLL)) {
+				offset = new Point(
+					Math.trunc(frame.w / 2) - Math.trunc(first.w / 2) + first.x,
+					Math.trunc(frame.h / 2) - Math.trunc(first.h / 2) + first.y,
+				);
+			}
+			const blit = this.flags & ButtonFlags.HORIZONTAL ? BlitFlags.HALFTRANS : BlitFlags.NONE;
+			const at = new Point(frame.x + offset.x, frame.y + offset.y);
+			for (const picture of this.pictureList) video.blitSprite(picture, at, null, blit);
 		}
 	}
 

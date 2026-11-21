@@ -257,7 +257,7 @@ export {
 	VariableSpec,
 	varHasContext,
 } from "./core/IniSpawn.js";
-export { initializeSearchPath } from "./core/Interface.js";
+export { getDraggedItem, initializeSearchPath } from "./core/Interface.js";
 export {
 	CoreInitializationException,
 	CoreSettings,
@@ -784,9 +784,18 @@ export {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+export {
+	closeInventoryWindow,
+	initInventoryWindow,
+	refreshInventoryWindow,
+	updateInventoryWindow,
+} from "./GUIScripts/GUIINV.js";
 export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
+export { bindOptionsWindow, gameplayOptionDefaults } from "./GUIScripts/GUIOPT.js";
 export { bindRecordsWindow, updateActorDescription } from "./GUIScripts/GUIREC.js";
 export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
+export { bindStoreShoppingWindow } from "./GUIScripts/GUISTORE.js";
+export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { WindowAction } from "../core/GUI/Window.js";
+import { AUTOPAUSE } from "../core/Interface.js";
+import { optButton, optCheckbox, optSlider, showOptionsDialog } from "./GUIOPTControls.js";
+
+/** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
+export const gameplayOptionDefaults = Object.freeze({
+	"Mouse Scroll Speed": 10,
+	"Keyboard Scroll Speed": 64,
+	"Difficulty Level": 0,
+	"Always Dither": 0,
+	"Heal Party on Rest": 0,
+	"Auto Pause State": 0,
+	"Auto Pause Center": 0,
+});
+
+const AUTO_PAUSE = [
+	// button, buddy, name, help, AUTOPAUSE bit (GUIOPT.py:391–409)
+	[1, 17, 17155, 18032, AUTOPAUSE.HIT],
+	[2, 18, 17156, 18033, AUTOPAUSE.WOUNDED],
+	[3, 19, 17157, 18034, AUTOPAUSE.DEAD],
+	[4, 20, 17158, 18035, AUTOPAUSE.ATTACKED],
+	[5, 21, 17159, 18036, AUTOPAUSE.UNUSABLE],
+	[13, 22, 17160, 18037, AUTOPAUSE.NOTARGET],
+	[25, 24, 10639, 10640, AUTOPAUSE.ENDROUND],
+	[26, 27, 23516, 23514, AUTOPAUSE.ENEMY],
+	[31, 33, 31875, 31872, AUTOPAUSE.SPELLCAST],
+	[34, 30, 57354, 58171, AUTOPAUSE.TRAP],
+];
+
+/** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
+export function bindOptionsWindow(window, svc) {
+	optButton(window, svc, 11, 10308, () => window.close());
+	optButton(window, svc, 10, 13731, null);
+	optButton(window, svc, 5, 13729, svc.onLoad);
+	optButton(window, svc, 6, 13730, svc.onSave);
+	optButton(window, svc, 7, 17162, null);
+	optButton(window, svc, 8, 17164, null);
+	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
+	window.getControl(0x1000000b)?.setText("");
+}
+
+/** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */
+function openGameplayOptions(svc) {
+	const window = svc.loadWindow(8);
+	const controls = { ...svc, helpControl: 40 };
+	for (const [id, label, name, help, variable, factor] of [
+		[2, 22, 17144, 18018, "Mouse Scroll Speed", 5],
+		[3, 23, 17145, 18019, "Keyboard Scroll Speed", 5],
+		[12, 24, 13911, 18020, "Difficulty Level", 1],
+	]) {
+		optSlider(window, controls, {
+			id,
+			label,
+			name,
+			help,
+			variable,
+			factor,
+			enabled: id !== 12 || !svc.isDifficultyLocked(),
+		});
+	}
+	optCheckbox(window, controls, {
+		id: 14,
+		label: 25,
+		name: 13697,
+		help: 18021,
+		variable: "Always Dither",
+	});
+	optCheckbox(window, controls, {
+		id: 50,
+		label: 48,
+		name: 2241,
+		help: 2242,
+		variable: "Heal Party on Rest",
+	});
+	optButton(window, svc, 5, 17163, null);
+	optButton(window, svc, 51, 816, null);
+	// These controls stay visible for their authored labels and artwork.
+	for (const id of [1, 19, 42, 47]) window.getControl(id).setDisabled(true);
+	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
+	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
+	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
+}
+
+/** OpenAutopauseOptionsWindow (GUIOPT.py:379–412). */
+function openAutopauseOptions(svc) {
+	const window = svc.loadWindow(10);
+	const controls = { ...svc, helpControl: 15 };
+	for (const [id, label, name, help, flag] of AUTO_PAUSE) {
+		if (id === 26 && !window.getControl(id)) continue; // GUIOPT.py:404
+		optCheckbox(window, controls, {
+			id,
+			label,
+			name,
+			help,
+			variable: "Auto Pause State",
+			bit: 1 << flag,
+		});
+	}
+	optCheckbox(window, controls, {
+		id: 37,
+		label: 36,
+		name: 10574,
+		help: 10571,
+		variable: "Auto Pause Center",
+	});
+	showOptionsDialog(window, controls, { done: 11, cancel: 14, help: 18044 });
+}

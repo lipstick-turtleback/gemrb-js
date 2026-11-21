@@ -1132,7 +1132,7 @@ export class GameData {
 
 	/** GetBAMSprite (GameData.cpp:284–294) — mechanical port, unverified. */
 	getBAMSprite(resRef, cycle, frame, silent) {
-		const af = this.getFactoryResource(resRef, 0x400 /* IE_BAM_CLASS_ID */, silent);
+		const af = this.getFactoryResource(resRef, SClassID.IE_BAM_CLASS_ID, silent);
 		if (!af) return null;
 		if (cycle === -1) return af.getFrameWithoutCycle?.(frame) ?? null;
 		return af.getFrame?.(frame, cycle) ?? null;

@@ -375,6 +375,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			const font = services.getFont?.(c.font) ?? null;
 			const text = services.getString?.(c.textStrRef) ?? "";
 			ctrl = new Label(frame, font, text);
+			ctrl.fontResRef = c.font.toUpperCase();
 			const j = c.justification ?? 0;
 			let align = IE_FONT_ALIGN_CENTER;
 			if (j & 0x10) align = IE_FONT_ALIGN_RIGHT;
@@ -384,6 +385,13 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			else align |= IE_FONT_ALIGN_MIDDLE;
 			ctrl.setAlignment(align);
 			if (j & 1) ctrl.setFlags(LabelFlags.UseColor, BitOp.OR);
+			// CHUImporter.cpp:299–314 reads the RGB bytes and forces both colors opaque.
+			const fg = c.textColour ?? 0;
+			const bg = c.backgroundColour ?? 0;
+			ctrl.setColors(
+				new Color(fg, fg >>> 8, fg >>> 16, 255),
+				new Color(bg, bg >>> 8, bg >>> 16, 255),
+			);
 		} else if (c.type === CHU_CONTROL.SLIDER) {
 			ctrl = getSlider(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {

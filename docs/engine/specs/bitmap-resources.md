@@ -109,6 +109,12 @@ count minus one. Inside the range, GemRB compares with the preceding index
 plus the step width. A point selection emits a value-change action only when
 the knob position changes (`Slider.cpp:38–81`).
 
+A press on the knob uses its frame origin to choose the grabbed sprite.
+A press on the track selects a step. Motion while held keeps updating that
+step, and release or lost browser pointer capture restores the regular
+sprite. The focusable browser slider moves one step with Left or Right
+(`Slider.cpp:111–156`).
+
 ## Scrollbar references in CHU
 
 The text area's normal font is at `0x0e` and the initials font at `0x16`
@@ -177,6 +183,16 @@ glyph. The state font corrects the Y anchor for the first frames of cycles
 254, 153, and 154 when their X anchors are positive
 (`plugins/BAMImporter/BAMFontManager.cpp:34–100`). The port applies that
 correction to the glyph, so the cached sprites stay usable by other controls.
+
+GemRB resolves the font aliases, sizes and preferred resource type from
+`fonts.2da` (`core/Interface.cpp:1246–1284`,
+`core/ResourceManager.cpp:185–213`). BG2:EE's Records ability names use
+`NORMAL`; the browser now loads the preferred TTF from the game data for
+CHU labels. Classic BG2 uses the same font resref for the ability values.
+The classic BAM's grayscale ramp descends from 254 to 0 while its index
+rises from 1 to 255. The web fallback treats those exact indices as
+white-glyph coverage so opaque strokes stay readable. Sprite palettes and
+other BAM font palettes retain their original colors.
 
 `StringSizeWidth` stops at a newline. `StringSize` accounts for explicitly
 broken lines, commits words at whitespace, and can force a mid-word break
@@ -348,3 +364,22 @@ TextContainer (`core/GUI/TextArea.cpp:360–389,739–746`,
 `core/GUI/TextSystem/TextContainer.cpp:843–925`). Clear returns focus to the
 field. The save spec describes how the buttons commit the
 [biography reference and text](./savegame.md#save-local-talk-table).
+
+## Inventory paperdolls
+
+The inventory paperdoll picks the row for the actor's animation ID from
+`pdolls.2da` and the column for the current armor level. A missing row uses
+the armor-level avatar prefix with `INV` appended. The paperdoll layers the
+active weapon, off hand, and helmet using the model size from the same row.
+An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
+`S` for `H`. (`GUIScripts/bg2/GUIINV.py:132–160`,
+`GUIScripts/PaperDoll.py:99–126,338–375`.)
+
+`Button_SetPLT` prefers PLT resources, whose bottom-up pixels carry an
+intensity and a palette band. `MPAL256` supplies the ramps and intensity 255
+is transparent. If PLT fails, the BAM fallback uses the first two distinct
+frames of cycle zero, shifts the second frame's y origin by 80, and applies
+the actor's model-specific `MPALETTE` colors. The button draws these as a
+composite. (`plugins/GUIScript/GUIScript.cpp:3432–3499`,
+`plugins/PLTImporter/PLTImporter.cpp:22–72`,
+`core/CharAnimations.cpp:2989–3029`, `core/GUI/Button.cpp:203–221`.)

@@ -53,6 +53,7 @@ import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
+	AUTOPAUSE,
 	canMoveItem,
 	compressSave,
 	ItemTypeTable,
@@ -162,6 +163,7 @@ import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { parseIni } from "./plugins/INIImporter/INIImporter.js";
 import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
+import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
@@ -395,7 +397,16 @@ export function logDialogEvent(logger, ev, handler) {
  * with their reason, so nothing a store refuses passes silently.
  */
 export function logStoreSession(logger, ref, session) {
-	for (const op of ["buy", "sell", "steal", "identify", "rentRoom", "buyDrink", "buyCure"]) {
+	for (const op of [
+		"buy",
+		"sell",
+		"sellSelected",
+		"steal",
+		"identify",
+		"rentRoom",
+		"buyDrink",
+		"buyCure",
+	]) {
 		const fn = session[op];
 		if (typeof fn !== "function") continue;
 		session[op] = (...args) => {
@@ -812,6 +823,17 @@ export function createResourceCache(
 			),
 		peekBamFont: loadBamFont,
 		peekMosSprite: loadMosSprite,
+		peekPlt: (ref) =>
+			memo(
+				parsed,
+				`plt:${upper(ref)}`,
+				"PLT",
+				() => {
+					const bytes = scheduler.getBytesSync(ref, extToType("plt"));
+					return bytes ? parsePlt({ name: ref, bytes }) : null;
+				},
+				true,
+			),
 		peekWed: loadWed,
 		// GetResourceHolder<ImageMgr> (ResourceManager.cpp:166): a fresh importer over the
 		// resource each call. Only BMP is an ImageMgr here; there is no PNG decoder yet.
@@ -863,6 +885,10 @@ export function createGameDataServices(cache, opts = {}) {
 		getGame: () => opts.actorServices?.game ?? null,
 		// GameData::GetPalette / GetAnySprite read images through this (GameData.cpp:138, 305)
 		getImageMgr: (ref) => cache.peekImageMgr?.(ref) ?? null,
+		// GameData::GetFactoryResource (GameData.cpp:310–360) for BAMs: GetBAMSprite,
+		// GetAnySprite and the GUIScripts' Button_SetSprites / item icons
+		getFactoryResource: (ref, type) =>
+			type === SClassID.IE_BAM_CLASS_ID ? (cache.peekBamFactory?.(ref) ?? null) : null,
 		loadTable: (ref, silent = false) => {
 			const key = upper(ref);
 			if (wrapped.has(key)) return wrapped.get(key);
@@ -1523,6 +1549,7 @@ export async function bootEngine({
 		};
 	};
 	const palettes16At = paletteRows("MPALETTE", 16);
+	const palettes256At = paletteRows("MPAL256", 256); // Interface.cpp:537–539, bg2/gemrb.ini
 	const palettes32Rows = paletteRows("MPALETTE", 32);
 	/** GetPalette32 (Interface.h:401): the ColorPal<32> — 32 Colors. */
 	const palettes32At = (idx) => palettes32Rows(idx)?.colors.slice(0, 32) ?? null;
@@ -1916,6 +1943,15 @@ export async function bootEngine({
 		resolveKey: null,
 		pulsateBorder: null,
 	};
+	// The browser measures refresh after boot. Until GUIOPT supplies a live
+	// speed, derive Interface::Main's step from the current measurement.
+	const getMouseScrollSpeed = () =>
+		liveMouseScrollSpeed ??
+		mouseScrollSpeed(
+			dictionary.get("Mouse Scroll Speed") ?? 10,
+			config.CapFPS ?? 0,
+			VideoDriver?.getDisplayRefreshRate?.() ?? 0,
+		);
 	let dialogHandler = null; // assigned after the script runtime exists
 	const coreGameControl = new GameControl(new Region(), {
 		get game() {
@@ -1941,14 +1977,7 @@ export async function bootEngine({
 		displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 		getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
-		// Interface.cpp:996–1013,3546–3549. GemRB fixes the step once in Main, but the
-		// browser measures its refresh rate after boot, so derive it on each read.
-		getMouseScrollSpeed: () =>
-			mouseScrollSpeed(
-				dictionary.get("Mouse Scroll Speed") ?? 10,
-				config.CapFPS ?? 0,
-				VideoDriver?.getDisplayRefreshRate?.() ?? 0,
-			),
+		getMouseScrollSpeed,
 		setEventFlag: (flag) => {
 			eventFlag |= flag;
 		},
@@ -1969,6 +1998,7 @@ export async function bootEngine({
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
 	const dictionary = new Map([["Keyboard Scroll Speed", 64]]);
+	let liveMouseScrollSpeed;
 	coreGameControl.DialogueFlags = 0; // the boot game starts unpaused
 	coreGameControl.screenFlags = 1 << 0; // ScreenFlags::CenterOnActor (GameControl.h)
 	const hasScreenFlag = (flag) => Boolean(coreGameControl.getScreenFlags() & (1 << flag));
@@ -2253,6 +2283,9 @@ export async function bootEngine({
 					displaymsg,
 					// Map::HandleAutopauseForVisible's core->Autopause(AUTOPAUSE::ENEMY)
 					autopause: (flag, target) => autopauseImpl(flag, target),
+					// Highlightable::SetTrapDetected (Highlightable.cpp:262–266).
+					autopauseTrap: (target) => autopauseImpl(AUTOPAUSE.TRAP, target),
+					getDictionaryValue: (name, def) => dictionary.get(name) ?? def,
 					// DisplayTrackString's core->GetTokenDictionary()/GetString (Map.cpp:3426)
 					getTokenDictionary: () => tokenDictionary,
 					getString: (strref, flags) => getString(strref, flags),
@@ -2402,7 +2435,8 @@ export async function bootEngine({
 		let currentStore = null;
 		script.runtime.getCurrentStore = () => currentStore;
 		script.runtime.closeCurrentStore = () => {
-			gameData.saveStore(currentStore); // CloseCurrentStore saves it (:3512)
+			const store = currentStore && gameData.getStore(currentStore.Name);
+			gameData.saveStore(store); // CloseCurrentStore saves it (:3512)
 			currentStore = null;
 			storeEvents.onClose?.();
 		};
@@ -2599,10 +2633,33 @@ export async function bootEngine({
 	}
 
 	// --- inventory moves (the GUIScript DropDraggedItem role, GUIScript.cpp) ---
-	const itemTypes = new ItemTypeTable(
-		gameData.loadTable("itemtype", true),
-		gameData.loadTable("itemdata", true),
-	);
+	let itemTypeRules = gameData.loadTable("itemtype", true);
+	if (
+		gameType === "bg2ee" &&
+		itemTypeRules?.getColumnName(0) === "TAKESOUND" &&
+		itemTypeRules.getColumnName(1) === "DROPSOUND" &&
+		itemTypeRules.getColumnName(2) === "SLOT"
+	) {
+		// Interface.cpp:2676–2701 expects GemRB's slot mask columns. EE's built-in
+		// table supplies item sounds under the same name. Use BG2's matrix for
+		// shared types and keep EE-only types eligible for backpack slots.
+		const classic = new Table(parse2da(UNHARDCODED_BG2["itemtype.2da"], "ITEMTYPE"), "ITEMTYPE");
+		const count = Math.max(classic.getRowCount(), itemTypeRules.getRowCount());
+		itemTypeRules = {
+			getRowCount: () => count,
+			getColumnCount: () => classic.getColumnCount(),
+			queryFieldSigned: (row, column) =>
+				row < classic.getRowCount() ? classic.queryFieldSigned(row, column) : 0,
+			getRowIndex: (name) => classic.getRowIndex(name),
+		};
+		logTo(
+			logger,
+			LOG_LEVEL.MESSAGE,
+			"Inventory",
+			"Using the GemRB slot matrix for BG2:EE item types",
+		);
+	}
+	const itemTypes = new ItemTypeTable(itemTypeRules, gameData.loadTable("itemdata", true));
 	// core->GetArmorFailure … GetCriticalRange (Interface.cpp:2866–2922): Actor's spell failure
 	// and skill penalties, Inventory's CacheWeaponInfo crit range/multiplier
 	for (const fn of [
@@ -2841,6 +2898,18 @@ export async function bootEngine({
 		applySpell: (ref, target, caster, level) =>
 			actorServices.applySpell(ref, target, caster, level),
 		log: (msg) => logTo(logger, LOG_LEVEL.MESSAGE, "GUIScript", msg),
+		// the inventory entry points (DragItem … SetItemIcon, GUIScript.cpp)
+		gameData,
+		getGame: () => gameRef.game,
+		itemTypes,
+		setToken: (name, value) => tokenDictionary.set(name, String(value)),
+		getPlt: cache.peekPlt,
+		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
+		getPalette256: palettes256At,
+		getTranslucentShadows: () => dictionary.get("Translucent Shadows") ?? 0,
+		setEventFlag: (flag) => {
+			eventFlag |= flag;
+		},
 	};
 
 	/** Interface::HandleEvents (Interface.cpp:716–805) — the target-mode slice. EF_ACTION
@@ -3313,11 +3382,16 @@ export async function bootEngine({
 			wm0?.getLinkCount?.() ?? 0,
 		);
 		// Interface::LoadGame:2583 — UpdateActorConfig so Game-dependent config reruns.
+		refreshActorConfig();
+	}
+
+	function refreshActorConfig() {
 		updateActorConfig({
 			game,
 			gameData,
 			applySpell: actorServices.applySpell,
-			getDictionaryValue: (name, def) => (name === "Difficulty Level" ? game.difficulty : def),
+			getDictionaryValue: (name, def) =>
+				name === "Difficulty Level" ? game.difficulty : (dictionary.get(name) ?? def),
 			setDictionaryValue: (name, val) => {
 				if (name === "Difficulty Level") game.difficulty = val;
 			},
@@ -3343,7 +3417,18 @@ export async function bootEngine({
 		set onSaveRequested(callback) {
 			onSaveRequested = callback;
 		},
-		getMouseScrollSpeed: () => guiHooks.getMouseScrollSpeed(),
+		getMouseScrollSpeed,
+		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3975,4294–4297). */
+		setGameplayOption(name, value, { startup = false } = {}) {
+			dictionary.set(name, value);
+			if (name === "Mouse Scroll Speed" && !startup) {
+				liveMouseScrollSpeed = value * 2; // Interface::SetMouseScrollSpeed (Interface.cpp:3541–3544)
+			}
+			if (name === "Difficulty Level") {
+				game.difficulty = value;
+				refreshActorConfig();
+			}
+		},
 		openSaveAux,
 		/** GUIScript.cpp:5525–5534 and Interface.cpp:1344–1352. */
 		createString: (ref, text) =>
@@ -3397,15 +3482,14 @@ export async function bootEngine({
 				type: store.Type,
 				items: store.items.length,
 			});
-			const jewel = ["GEM", "RING", "AMULET"].map((n) =>
-				gameData.loadTable("itemtype", true)?.getRowIndex(n),
-			);
+			const jewel = ["GEM", "RING", "AMULET"].map((n) => itemTypeRules.getRowIndex(n));
 			return logStoreSession(
 				logger,
 				ref,
 				new StoreSession(store, {
 					game,
 					services: {
+						getStore: (name) => gameData.getStore(name),
 						getItem: (r) => gameData.getItem(r.toUpperCase(), true),
 						makeItem: (si, pc) => {
 							const item = new CREItem(si);
@@ -3446,6 +3530,17 @@ export async function bootEngine({
 					},
 				}),
 			);
+		},
+		/** LeaveStore (GUIScript.cpp), also used by the browser for inventory-opened bags. */
+		leaveStore: (ref) => {
+			if (resRefEquals(script?.runtime.getCurrentStore()?.Name, ref)) {
+				script.runtime.closeCurrentStore();
+			} else {
+				const store = gameData.getStore(ref);
+				if (store) gameData.saveStore(store);
+				else
+					logTo(logger, LOG_LEVEL.WARNING, "Store", `Could not close store ${ref}`, { store: ref });
+			}
 		},
 		/**
 		 * Memorize a known spell into a free slot of its level (Spellbook::MemorizeSpell). The copy is
@@ -3568,6 +3663,15 @@ export async function bootEngine({
 		useItem: (actor, slot, header, forcetarget) =>
 			canIssuePlayerCommand() && guiUseItem(guiScript, actor, slot, header, forcetarget),
 		guiHooks,
+		/** The GemRB.* module services the ported GUIScripts (GUIINV, InventoryCommon) call. */
+		guiScript,
+		/** GameCheck.IsAnyEE (GameCheck.py) for the GUIScripts' EE branches. */
+		isEE: gameType === "bg2ee",
+		/** GemRB.EvaluateString (GUIScript.cpp): GameScript::EvaluateString on the current area. */
+		evaluateString: (text) => {
+			const area = gameRef.game?.getCurrentArea?.();
+			return Boolean(area && script?.runtime.evaluateString(area, text));
+		},
 		dictionary,
 		registry,
 		projectileServer,

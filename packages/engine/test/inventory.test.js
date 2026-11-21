@@ -76,7 +76,7 @@ test("weight law: cached weight, stack multiply, MOVABLE→UNDROPPABLE (Inventor
 	assert.equal(i.getWeight(), 20, "15 + 5×1");
 	// owner encumbrance
 	const owner = {
-		SetBase: (_stat, val) => {
+		setBase: (_stat, val) => {
 			owner.enc = val;
 		},
 	};

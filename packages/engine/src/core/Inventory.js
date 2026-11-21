@@ -472,9 +472,7 @@ export class Inventory {
 				Weight_add(this, slot);
 			}
 		}
-		if (this.Owner?.SetBase) {
-			this.Owner.SetBase(IE.IE_ENCUMBRANCE, this.Weight);
-		}
+		this.Owner?.setBase?.(IE.IE_ENCUMBRANCE, this.Weight); // Inventory.cpp:169–171
 	}
 
 	/** GetSlotItem (Inventory.cpp:894–900). */

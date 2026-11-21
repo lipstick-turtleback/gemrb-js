@@ -68,7 +68,7 @@ export class StoreSession {
 	/**
 	 * @param {Store} store
 	 * @param {{ game: object, services: {
-	 *   getItem: (ref: string) => object|null,
+	 *   getItem: (ref: string) => object|null, getStore?: (ref: string) => Store|null,
 	 *   makeItem: (stoItem: STOItem, pc: object) => object|null,
 	 *   chrBonus: () => number, repMod: () => number|null,
 	 *   roll?: (n: number, sides: number, add: number) => number, pickpocket?: (pc: object) => number,
@@ -77,9 +77,14 @@ export class StoreSession {
 	 *   applySpell?: (ref: string, target: object, owner: object, level: number) => void }}} deps
 	 */
 	constructor(store, { game, services }) {
-		this.store = store;
+		this.initialStore = store;
 		this.game = game;
 		this.sv = services;
+	}
+
+	get store() {
+		// GameData::SaveStore evicts its object. Reopen the cached copy after a save.
+		return this.sv.getStore?.(this.initialStore.Name) ?? this.initialStore;
 	}
 
 	stock(ref) {
@@ -113,28 +118,51 @@ export class StoreSession {
 	/** Store::AcceptableItemType flags for a pc inventory item (Buy|Sell|ID|Steal bits). */
 	actionsFor(pc, creItem) {
 		const it = this.sv.getItem(creItem.ItemResRef);
+		if (this.store.isBag()) {
+			return it && !this.store.getBagDepositRefusal(creItem, it.ItemType, pc, this.sv)
+				? StoreActionFlags.Sell
+				: StoreActionFlags.None;
+		}
 		return this.store.acceptableItemType(it?.ItemType ?? -1, creItem.Flags, pc, {
 			hasFeature: this.sv.hasFeature,
 		});
+	}
+
+	/** SelectBuy (GUISTORE.py:1033–1039) prices an entire stock entry's charge/stack count. */
+	purchasePrice(entry) {
+		return this.store.isBag()
+			? 0
+			: this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags);
 	}
 
 	/** Party buys `qty` of store entry `index`. */
 	buy(pc, index, qty = 1) {
 		const si = this.store.items[index];
 		if (!si) return { ok: false, reason: "missing" };
-		if (!(this.store.Flags & StoreActionFlags.Sell)) return { ok: false, reason: "not-for-sale" };
+		if (!Number.isSafeInteger(qty) || qty < 1) return { ok: false, reason: "stock" };
 		const infinite = si.InfiniteSupply === -1;
 		if (!infinite && si.AmountInStock < qty) return { ok: false, reason: "stock" };
-		const each = this.price("sell", si.ItemResRef, 1, si.Flags);
+		if (this.store.isBag()) {
+			let result;
+			for (let i = 0; i < qty; i++) {
+				result = this.#takeFromBag(pc, si);
+				if (!result.ok) break;
+			}
+			return result;
+		}
+		if (!(this.store.Flags & StoreActionFlags.Sell)) return { ok: false, reason: "not-for-sale" };
+		const each = this.purchasePrice(si);
 		const cost = each * qty;
 		if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
-		const placed = [];
+		// AddSlotItem can merge some or all of a stack before reporting failure.
+		// Roll back both newly occupied slots and the counts of existing stacks.
+		const slots = [...pc.inventory.Slots];
+		const counts = slots.map((item) => item?.Usages[0]);
 		for (let i = 0; i < qty; i++) {
 			const item = this.sv.makeItem(si, pc);
-			if (!item) return this.#undo(pc, placed, "unknown-item");
+			if (!item) return this.#undo(pc.inventory, slots, counts, "unknown-item");
 			const res = pc.inventory.addSlotItem(item, SLOT_ONLYINVENTORY);
-			if (res !== ASI.SUCCESS) return this.#undo(pc, placed, "space");
-			placed.push(item);
+			if (res !== ASI.SUCCESS) return this.#undo(pc.inventory, slots, counts, "space");
 		}
 		this.game.addGold(-cost);
 		if (!infinite) {
@@ -144,11 +172,32 @@ export class StoreSession {
 		return { ok: true, cost };
 	}
 
-	#undo(pc, placed, reason) {
-		for (const item of placed) {
-			const idx = pc.inventory.Slots.indexOf(item);
-			if (idx >= 0) pc.inventory.removeItem(idx);
+	/** ChangeStoreItem / AddStoreItem (GUIScript.cpp:7496–7546, Inventory.cpp:676–709).
+	 * Keep a partially transferred stack's remainder in the bag. */
+	#takeFromBag(pc, si) {
+		const item = this.sv.makeItem(si, pc);
+		if (!item) return { ok: false, reason: "missing" };
+		item.Flags &= ~IE_INV_ITEM.SELECTED;
+		const result = pc.inventory.addSlotItem(item, SLOT_ONLYINVENTORY);
+		if (result === ASI.FAILED) return { ok: false, reason: "space" };
+		if (si.InfiniteSupply !== -1) {
+			if (--si.AmountInStock <= 0) this.store.removeItem(si);
+			if (result === ASI.PARTIAL) {
+				// Preserve exact charges without the shop's round-up rule for restocking stacks.
+				const remainder = new STOItem(item);
+				remainder.AmountInStock = 1;
+				this.store.items.push(remainder);
+			}
 		}
+		return { ok: true, cost: 0 };
+	}
+
+	#undo(inventory, slots, counts, reason) {
+		for (let i = inventory.Slots.length - 1; i >= 0; i--) {
+			if (slots[i]) slots[i].Usages[0] = counts[i];
+			else if (inventory.Slots[i]) inventory.removeItem(i);
+		}
+		inventory.calculateWeight?.();
 		return { ok: false, reason };
 	}
 
@@ -183,11 +232,43 @@ export class StoreSession {
 
 	/** Party sells the pc's inventory slot to the store. */
 	sell(pc, slotIndex) {
+		return this.#sell(pc, slotIndex);
+	}
+
+	/** SellPressed (GUISTORE.py:1109–1140) sets the quote before restocking any item. */
+	sellSelected(pc, slotIndices) {
+		const quotes = slotIndices.map((slot) => {
+			const item = pc.inventory.getSlotItem(slot);
+			return item && this.salePrice(item);
+		});
+		let failure;
+		for (const [index, slot] of slotIndices.entries()) {
+			const result = this.#sell(pc, slot, quotes[index]);
+			if (!result.ok) failure ??= result;
+		}
+		return failure ?? { ok: true };
+	}
+
+	salePrice(item) {
+		return this.store.isBag() ? 0 : this.price("buy", item.ItemResRef, item.Usages[0], item.Flags);
+	}
+
+	#sell(pc, slotIndex, quote) {
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
+		if (this.store.isBag()) {
+			const type = this.sv.getItem(item.ItemResRef)?.ItemType ?? -1;
+			const reason = this.store.getBagDepositRefusal(item, type, pc, this.sv);
+			if (reason) return { ok: false, reason };
+			const taken = pc.inventory.removeItem(slotIndex);
+			if (!taken) return { ok: false, reason: "missing" };
+			taken.Flags &= ~IE_INV_ITEM.SELECTED;
+			this.store.addItem(taken, this.sv);
+			return { ok: true, gain: 0 };
+		}
 		if (!(this.actionsFor(pc, item) & StoreActionFlags.Sell))
 			return { ok: false, reason: "unsellable" };
-		const gain = this.price("buy", item.ItemResRef, item.Usages?.[0] ?? 1, item.Flags);
+		const gain = quote ?? this.salePrice(item);
 		const taken = pc.inventory.removeItem(slotIndex);
 		if (!taken) return { ok: false, reason: "missing" };
 		this.store.addItem(taken, { getItem: this.sv.getItem });

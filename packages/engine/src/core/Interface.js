@@ -26,6 +26,8 @@ import { GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { log as Log } from "./Logging/Logging.js";
+import { LOG_LEVEL } from "./Logging/MainLogger.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { roll as coreRoll } from "./RNG.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
@@ -884,4 +886,54 @@ export function canMoveItem(item, svc = {}) {
 	if (!resRefEquals(svc.goldResRef, item.ItemResRef)) return -1;
 	// gold, returns the gold value (stack size)
 	return item.Usages[0];
+}
+
+/**
+ * ItemDragOp (Interface.h:258–266, Interface.cpp:180–196): the item lifted onto the
+ * cursor and its dragging icon, frame 1 of the inventory icon BAM, else frame 0.
+ * Interface::DragItem also sets it as the game window's cursor; the JS host projects
+ * `cursor` at the pointer instead (the view owns the pointer image, rule 5).
+ */
+export class ItemDragOp {
+	constructor(item, gameData) {
+		this.item = item;
+		const itm = gameData?.getItem(item.ItemResRef);
+		// upstream asserts the item exists; log the broken resref instead of aborting
+		if (!itm) Log(LOG_LEVEL.ERROR, "Core", "Dragged item {} has no ITM", item.ItemResRef);
+		const icon = itm?.ItemIcon ?? "";
+		this.cursor = icon
+			? (gameData.getAnySprite(icon, -1, 1, true) ?? gameData.getBAMSprite(icon, -1, 0, true))
+			: null;
+	}
+}
+
+// Interface::DraggedItem (Interface.h:334): one item on the cursor for the whole core.
+const draggedItems = new WeakMap();
+
+/** GetDraggedItem (Interface.h:538). */
+export function getDraggedItem(gameData) {
+	return draggedItems.get(gameData) ?? null;
+}
+
+/** ReleaseDraggedItem (Interface.cpp:3135–3139). */
+export function releaseDraggedItem(gameData) {
+	draggedItems.delete(gameData);
+}
+
+/** DragItem (Interface.cpp:3141–3156); the picture argument is unused upstream too. */
+export function dragItem(item, gameData) {
+	const draggedItem = getDraggedItem(gameData);
+	// We should drop the dragged item and pick this up, we shouldn't have a valid
+	// DraggedItem at this point. Anyway, if there is still a dragged item, it is destroyed.
+	if (draggedItem) {
+		Log(
+			LOG_LEVEL.WARNING,
+			"Core",
+			"Forgot to call ReleaseDraggedItem when leaving inventory (item {} destroyed)!",
+			draggedItem.item.ItemResRef,
+		);
+		releaseDraggedItem(gameData);
+	}
+	if (!item) return;
+	draggedItems.set(gameData, new ItemDragOp(item, gameData));
 }

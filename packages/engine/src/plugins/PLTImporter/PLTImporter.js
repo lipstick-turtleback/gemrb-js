@@ -3,7 +3,7 @@
 // Upstream: plugins/PLTImporter/PLTImporter.cpp plugins/PLTImporter/PLTImporter.h
 // Purpose: PLTImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified) / 100% (ported)
-// Priority: wave 1; target packages/engine/src/plugins/PLTImporter/PLTImporter.js + core/Paperdoll.js
+// Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
@@ -14,8 +14,11 @@
 
 import { BinaryFormatError } from "./../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
+import { Region } from "../../core/Region.js";
+import { Sprite2D } from "../../core/Sprite2D.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
 
 // IE palette files ("PALE V1 ") — e.g. colors.pal, fx.pal.
 // Layout follows the Baldur's Gate 2 container used by the original engine:
@@ -29,6 +32,43 @@ const PAL_SIGNATURE = "PALE V1 ";
 const RESERVED_SIZE = 232;
 const PALETTE_SIZE = 768;
 const OVERLAY_COUNT = 5;
+
+/** PLTImporter.cpp:22–72 — bottom-up intensity/palette-index pairs (paperdolls). */
+export function parsePlt({ name, bytes }) {
+	const signature = String.fromCharCode(...bytes.subarray(0, 8));
+	if (signature !== "PLT V1  " || bytes.length < 24) {
+		throw new BinaryFormatError("Invalid PLT header", { file: name });
+	}
+	const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const width = header.getUint32(16, true);
+	const height = header.getUint32(20, true);
+	if (!width || !height || width * height > (bytes.length - 24) / 2) {
+		throw new BinaryFormatError("PLT pixels exceed file size", { file: name });
+	}
+	return {
+		getSprite2D(type, colors, getPalette256) {
+			const bands = [3, 6, 0, 5, 4, 1, 2, 7];
+			const palettes = bands.map((index) => getPalette256((colors[index] >>> (8 * type)) & 0xff));
+			const pixels = new Uint8Array(width * height * 4);
+			for (let y = 0; y < height; y++) {
+				for (let x = 0; x < width; x++) {
+					const src = 24 + ((height - 1 - y) * width + x) * 2;
+					const intensity = bytes[src];
+					if (intensity === 0xff) continue;
+					const color = palettes[bytes[src + 1]]?.colors[intensity];
+					if (!color || (color.r === 0 && color.g === 255 && color.b === 0)) continue;
+					pixels.set([color.r, color.g, color.b, 255], (y * width + x) * 4);
+				}
+			}
+			return new Sprite2D(
+				new Region(0, 0, width, height),
+				pixels,
+				PixelFormat.rgba32Bit(),
+				width * 4,
+			);
+		},
+	};
+}
 
 /**
  * A parsed game palette.

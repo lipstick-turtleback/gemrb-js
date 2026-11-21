@@ -948,11 +948,12 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r960: step positions, authored knob states and draw coordinates wired into CHU preview.",
+			"notes": "r960: step positions, authored knob states and draw coordinates wired into CHU preview. GUIOPT now uses pointer grab and track selection, drag, release, and keyboard steps.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
-				"packages/engine/test/ee-real-data.test.js"
+				"packages/engine/test/ee-real-data.test.js",
+				"packages/engine/test/gui-options.test.js"
 			],
 			"portPercent": 0
 		},
@@ -3465,7 +3466,7 @@
 				"packages/engine/test/ee-real-data.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS.",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
@@ -3551,11 +3552,13 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls.",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
-				"packages/engine/test/quickslot.test.js"
+				"packages/engine/test/quickslot.test.js",
+				"packages/engine/test/gui-inventory.test.js"
 			],
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"portPercent": 0
 		},
 		"plugins/GUIScript/GUIScript.h": {
@@ -3813,9 +3816,9 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js + core/Paperdoll.js",
-			"tests": ["packages/core/test/pal.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): PAL/paperdoll decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows.",
+			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js",
+			"tests": ["packages/engine/test/gui-inventory.test.js"],
+			"notes": "PLT V1 import and layered palette rendering ported from PLTImporter.cpp:22–72. The same module also retains the engine's PAL parser.",
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.cpp": {

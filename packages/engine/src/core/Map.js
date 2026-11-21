@@ -1438,6 +1438,7 @@ export class AreaMap extends Scriptable {
 	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
 		const c = new Container({
+			autopauseTrap: this.services.autopauseTrap,
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,
 			gameData: this.services.gameData ?? this.services.game?.services?.gameData,

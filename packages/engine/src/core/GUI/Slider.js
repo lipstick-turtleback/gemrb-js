@@ -9,6 +9,7 @@
 
 import { Point } from "../Region.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
+import { GEM_KEY, GEM_MB } from "./EventMgr.js";
 
 /** IE_GUI_SLIDER_* (Slider.h:21–23). */
 export const SliderImage = Object.freeze({ Knob: 0, GrabbedKnob: 1, Background: 2 });
@@ -25,7 +26,6 @@ export class Slider extends Control {
 		this.position = 0;
 		this.state = SliderImage.Knob;
 		this.setValueRange(0, 0);
-		this.step = 1;
 	}
 
 	/** SetImage (Slider.cpp:93–109). */
@@ -75,6 +75,58 @@ export class Slider extends Control {
 			}
 		}
 		if (previous !== this.position) this.performAction(ControlAction.ValueChange);
+	}
+
+	/** OnMouseDown / OnMouseUp / OnMouseDrag (Slider.cpp:111–156). */
+	onMouseDown(point, event) {
+		if (event.button !== GEM_MB.ACTION) return true;
+		const knob = this.knobImages[SliderImage.Knob]?.Frame;
+		const x = this.knobPos.x + this.position * this.knobStep - (knob?.x ?? 0);
+		const y = this.knobPos.y - (knob?.y ?? 0);
+		if (knob && point.x >= x && point.x <= x + knob.w && point.y >= y && point.y <= y + knob.h) {
+			this.setState(SliderImage.GrabbedKnob);
+			this.markDirty();
+		} else {
+			this.setPositionFromPoint(point);
+		}
+		return true;
+	}
+
+	onMouseDrag(point, event) {
+		if (!(event.buttonStates & GEM_MB.ACTION)) return true;
+		this.setState(SliderImage.GrabbedKnob);
+		this.setPositionFromPoint(point);
+		this.markDirty();
+		return true;
+	}
+
+	onMouseUp() {
+		this.onMouseCancel();
+		return true;
+	}
+
+	onMouseCancel() {
+		this.setState(SliderImage.Knob);
+		this.markDirty();
+	}
+
+	tracksMouseDown() {
+		return true;
+	}
+
+	onKeyPress({ keycode, mod }) {
+		// Keyboard access for the browser's focusable slider. Use the pointer's step range.
+		if (mod || (keycode !== GEM_KEY.LEFT && keycode !== GEM_KEY.RIGHT)) return false;
+		const last = Math.max(0, this.knobStepsCount - 1);
+		const position = Math.max(
+			0,
+			Math.min(last, this.position + (keycode === GEM_KEY.LEFT ? -1 : 1)),
+		);
+		if (position !== this.position) {
+			this.setPosition(position);
+			this.performAction(ControlAction.ValueChange);
+		}
+		return true;
 	}
 
 	/** Slider::DrawSelf (Slider.cpp:22–35); the View draws the background first. */

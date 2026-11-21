@@ -305,3 +305,41 @@ tests the supplied ResRef at that row index. An empty ResRef tests occupancy.
 The local GemRB BG2 and PST slot tables both map missile slot 11 to file row 14. PST has 55 rows including aliases (Triggers.cpp:4676–4696,
 Inventory.cpp:233–246, unhardcoded/bg2/slottype.2da,
 unhardcoded/pst/slottype.2da).
+
+## Authored BG2 inventory
+
+The HUD's Inventory button and **I** open window 2 of `GUIINV`. The top window
+selects the active PC, pauses the world, and restores the previous pause state
+on close. Portrait presses pick the single inventory owner. With an item on
+the cursor, pressing the portrait instead tries to place it into that party
+member's backpack. The owner stays selected so the distance check compares the
+giver and recipient. Different areas and distances beyond
+`MAX_DRAGGING_DISTANCE` refuse the exchange. (`GUIScripts/GUICommonWindows.py:120–243,295–326`,
+`GUIScripts/InventoryCommon.py:161–171`, `plugins/GUIScript/GUIScript.cpp:9443–9502`.)
+
+Click an item and then a destination, or drag between slots. Inventory buttons
+map through `slottype.2da` and keep the dragged `CREItem` in the engine until
+the transfer succeeds. A partial merge keeps the remainder on the cursor.
+A swap leaves the displaced item on the cursor. Select the paperdoll to
+auto-equip, or a ground slot to drop the item at the selected PC's feet.
+Closing tries the backpack and then the ground. The same entry points
+enforce equipment exclusion, class and item-type usability, cursed items,
+item-specific restrictions from `item_use.2da`, and armor changes during
+combat. (`GUIScripts/bg2/GUIINV.py:23–127`,
+`GUIScripts/InventoryCommon.py:32–171,753–863`,
+`plugins/GUIScript/GUIScript.cpp:9220–9615`.)
+
+Right-click opens authored item details in window 5. Available lore can
+identify carried items there. For a stack, Shift-click opens the quantity
+editor in window 4, with a default of half the stack. Confirming lifts the
+specified count. Multi-ability items use window 6 and refresh the weapon
+cache after changing the quick-slot header. The details window can
+use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–214,376–553,571–603,671–750,872–877,953–959,1032–1071`,
+`plugins/GUIScript/GUIScript.cpp:10899–10919`.)
+
+Dropping onto an eligible bag deposits into its STO, subject to capacity,
+item category, and self-containment checks. The existing store window can
+take items out and store new ones without changing gold. Finite stock keeps
+the exact remainder after a partial transfer. (`GUIScripts/InventoryCommon.py:117–137`,
+`plugins/GUIScript/GUIScript.cpp:7206–7289,7496–7594`,
+`core/Store.cpp:270–313`.)
