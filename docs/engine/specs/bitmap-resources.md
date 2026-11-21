@@ -287,3 +287,37 @@ in the stack (`WindowManager.cpp:196–239,260–298,399–428`). The CHU previe
 now hands screen-relative DOM points through EventMgr and WindowManager.
 The manager converts them to window coordinates before dispatch, and the
 preview repaints on release even when the manager returns false.
+
+## Records Information
+
+Ordinary buttons show the pressed BAM frame on primary down and dispatch
+the default click action on primary release over the same control.
+A disabled control or a release outside that control cancels the press.
+The browser also cancels it on lost capture
+(`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
+`core/GUI/Window.cpp:403–419`). The port covers the default click and
+ordinary press state. Repeat timers, drag-and-drop and checkbox or radio
+dictionary updates are pending.
+
+BG2 Records window 2 uses control 1 to load Information window 4 from
+`GUIREC`. Control 24 closes the window and acts as Escape. The underlying
+window and world receive no pointer or keyboard events from the preview
+while the modal is open. The gray modal shadow is a half-transparent black
+pass below the modal art
+(`GUIScripts/GUIREC.py:31–74,666–769`, `core/GUI/Window.h:48–55`,
+`core/GUI/WindowManager.cpp:691–707`). The browser projects modal captions
+into DOM text over the authored art. Its Biography caption is disabled
+until the separate Biography script is ported.
+
+Information reads the selected actor's long name and PCStats, plus raw
+totals and truncated shares of the whole party for chapter and lifetime
+kill counts and kill XP. Zero party totals display 0%. Favorites use the
+first maximum count, and their TLK refs come from the spell name and
+identified weapon name (`GUIScripts/GUIREC.py:681–766`,
+`plugins/GUIScript/GUIScript.cpp:5452–5471,5721–5772`). Class titles use
+`CLASTEXT`, `CLASSES` and `KITLIST`, with explicit title, multiclass,
+dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–431`).
+Time in party subtracts the join date adjusted by away time from the game
+clock. It sets the `GAMEDAYS` and `HOUR` tokens with 7,200 seconds per day
+and 300 per hour (`GUIScripts/GUICommon.py:682–722`,
+`plugins/GUIScript/GUIScript.cpp:4775–4781`).

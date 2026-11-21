@@ -222,10 +222,17 @@ export { ScrollView } from "./core/GUI/ScrollView.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { TextArea } from "./core/GUI/TextArea.js";
 export { TextEdit } from "./core/GUI/TextEdit.js";
-export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";
+export {
+	Font,
+	FontStyle,
+	Glyph,
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+} from "./core/GUI/TextSystem/Font.js";
 export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
-export { Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
+export { ModalShadow, Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";
 export {
 	BitOp,
@@ -777,7 +784,7 @@ export {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
-export { updateActorDescription } from "./GUIScripts/GUIREC.js";
+export { bindRecordsWindow, updateActorDescription } from "./GUIScripts/GUIREC.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";

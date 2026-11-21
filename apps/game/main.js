@@ -1128,11 +1128,9 @@ async function boot(filesystem, label) {
 		ema("post", _t4 - _t3);
 		ema("lbl", _t5 - _t5a);
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		const guiCanvas = guiPreview?.canvas;
-		if (guiCanvas) {
-			const gx = Math.max(0, (canvas.width - guiCanvas.width) / 2);
-			const gy = Math.max(0, (canvas.height - guiCanvas.height) / 2);
-			ctx.drawImage(guiCanvas, gx, gy);
+		if (guiPreview?.hasModal()) {
+			ctx.fillStyle = "#0008";
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
 		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
 		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
@@ -1208,12 +1206,17 @@ async function boot(filesystem, label) {
 		return me;
 	};
 	canvas.addEventListener("mousedown", (ev) => {
+		if (guiPreview?.hasModal()) {
+			ev.preventDefault();
+			return;
+		}
 		if (!eng.canIssuePlayerCommand()) return;
 		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
 		pressed |= BUTTON[ev.button] ?? 0;
 		gc.onMouseDown(mouseEvent(ev), modOf(ev));
 	});
 	window.addEventListener("mousemove", (ev) => {
+		if (guiPreview?.hasModal()) return;
 		const onCanvas = ev.target === canvas;
 		if (!pressed && !onCanvas) return;
 		const me = mouseEvent(ev);
@@ -1236,6 +1239,7 @@ async function boot(filesystem, label) {
 		"wheel",
 		(ev) => {
 			ev.preventDefault();
+			if (guiPreview?.hasModal()) return;
 			// SDL's wheel convention: positive y scrolls away from the user (zoom in)
 			gc.onMouseWheelScroll({ x: 0, y: ev.deltaY < 0 ? 1 : -1 });
 		},
@@ -1246,7 +1250,12 @@ async function boot(filesystem, label) {
 		if (ev.defaultPrevented) return;
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
-		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
+		const inPreview = guiPreview?.overlay.contains(ev.target);
+		if (
+			!inPreview &&
+			ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")
+		)
+			return;
 		const guiKey = ev.key.toLowerCase();
 		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
 			const pack =
@@ -1255,7 +1264,7 @@ async function boot(filesystem, label) {
 			ev.preventDefault();
 			return;
 		}
-		if (guiPreview?.overlay.contains(ev.target)) return;
+		if (inPreview || guiPreview?.hasModal()) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
 		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684) shows overhead names/HP while
 		// TAB is held; the host keeps them on by default and TAB toggles (owner preference).
@@ -1294,7 +1303,8 @@ async function boot(filesystem, label) {
 		if (handled) ev.preventDefault();
 	});
 	window.addEventListener("keyup", (ev) => {
-		if (ev.defaultPrevented || guiPreview?.overlay.contains(ev.target)) return;
+		if (ev.defaultPrevented || guiPreview?.hasModal() || guiPreview?.overlay.contains(ev.target))
+			return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);
 		if (key && gc.onKeyRelease(key, key.mod)) ev.preventDefault();

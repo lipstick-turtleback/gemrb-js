@@ -32,9 +32,8 @@ export const WindowAction = Object.freeze({
 /** ModalShadow (Window.h). */
 export const ModalShadow = Object.freeze({
 	None: 0,
-	Normal: 1,
-	Light: 2,
-	Heavy: 3,
+	Gray: 1,
+	Black: 2,
 });
 
 /** Window (Window.cpp:18–29) is a top-level ScrollView managed by WindowManager. */
@@ -190,7 +189,7 @@ export class Window extends ScrollView {
 					this.manager?.focusWindow?.(this);
 				if (target && !target.isDisabled()) {
 					this.setFocused(target);
-					this.#dispatchMouse(target, "onMouseDown", pos);
+					this.#dispatchMouse(target, "onMouseDown", pos, event);
 					this.trackingView = target;
 					this.dragOrigin = new Point(pos.x, pos.y);
 				}
@@ -205,17 +204,17 @@ export class Window extends ScrollView {
 				return inside || Boolean(tracking);
 			case EventType.MouseUp:
 				if (
-					tracking?.tracksMouseDown() &&
-					(!tracking.isReceivingEvents() || tracking.isDisabled())
+					tracking &&
+					(!tracking.isReceivingEvents() ||
+						tracking.isDisabled() ||
+						(tracking !== target && !tracking.tracksMouseDown()))
 				) {
 					this.cancelPointerTracking();
-					return true;
+				} else {
+					this.trackingView = null;
+					this.dragOrigin = null;
+					this.#dispatchMouse(tracking, "onMouseUp", pos, event);
 				}
-				if (tracking && (tracking === target || tracking.tracksMouseDown())) {
-					this.#dispatchMouse(tracking, "onMouseUp", pos);
-				}
-				this.trackingView = null;
-				this.dragOrigin = null;
 				return inside || Boolean(tracking);
 			case EventType.MouseWheel:
 				if (!inside) return false;
@@ -237,16 +236,17 @@ export class Window extends ScrollView {
 		this.trackingView = null;
 		this.dragOrigin = null;
 		// Reset a pressed control even if it became hidden or disabled after mouse down.
-		if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
+		if (tracking?.onMouseCancel) tracking.onMouseCancel();
+		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
 	}
 
 	/** View.cpp:662–684 lets unhandled events propagate to the parent. */
-	#dispatchMouse(target, handler, point) {
+	#dispatchMouse(target, handler, point, event) {
 		for (let view = target; view; view = view.superView) {
 			if (!view.isReceivingEvents() || view.isDisabled()) return;
 			const argument =
 				handler === "onMouseWheelScroll" ? point : view.convertPointFromWindow(point);
-			if (view[handler]?.(argument)) return;
+			if (view[handler]?.(argument, event)) return;
 		}
 	}
 

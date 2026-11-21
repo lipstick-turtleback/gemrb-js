@@ -654,3 +654,17 @@ game. Fixed in this pass:
   tracked window out of the front position clears its capture
   (`WindowManager.cpp:196–239,260–298`). The world still uses its existing
   GameControl input path.
+
+## 2026-11-21 — CHU Records Information action
+
+- The Records Information button now opens the authored `GUIREC` window 4.
+  Its labels read live PCStats, the party totals, the class tables, and TLK
+  time and favorite names. Done and Escape return to Records
+  (`GUIScripts/GUIREC.py:31–74,666–769`, `GUIScripts/GUICommon.py:263–431,682–722`).
+- The CHU preview projects the modal captions and accessible buttons as
+  DOM text over a canvas in the same layer, above the interim HUD and combat
+  log. Mouse down changes the BAM state and a
+  tracked primary release dispatches the default action. Lost capture
+  clears the press. Biography is disabled pending its GUI script
+  (`Button.cpp:315–335,460–505`, `Control.cpp:271–294`,
+  `Window.cpp:403–419`, `WindowManager.cpp:691–707`).

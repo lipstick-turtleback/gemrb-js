@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { GEM_KEY } from "./EventMgr.js";
+import { GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { View } from "./View.js";
 
 /** IE_GUI_* control types (Control.h:13–24). */
@@ -79,6 +79,15 @@ export class Control extends View {
 		const h = this.actions.get(key);
 		if (!h || this.isDisabled()) return false;
 		h(this);
+		return true;
+	}
+
+	/** Control.cpp:271–294, default unmodified primary action on release. */
+	onMouseDown() {
+		return true;
+	}
+	onMouseUp(_point, event) {
+		if (event?.button === GEM_MB.ACTION && !event.mod) this.performAction(ControlAction.Click);
 		return true;
 	}
 

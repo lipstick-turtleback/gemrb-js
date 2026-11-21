@@ -721,10 +721,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions.",
+			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation.",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
-				"packages/engine/test/chu-createwindow.test.js"
+				"packages/engine/test/chu-createwindow.test.js",
+				"packages/engine/test/gui-control-window.test.js"
 			],
 			"portPercent": 0
 		},
@@ -758,7 +759,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control.",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js"
@@ -4544,6 +4545,16 @@
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/gui-scrollview.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUIREC.py:31–74,666–769 + GUIScripts/GUICommon.py:263–431,682–722 (BG2 Records Information)",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/engine/src/GUIScripts/GUICommon.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "r968: authored Information modal with live PCStats, party shares, class titles and time in party. Done and Escape close the modal. Biography script pending.",
+			"tests": [
+				"packages/engine/test/gui-records.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			]
 		}

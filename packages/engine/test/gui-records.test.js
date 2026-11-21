@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Button } from "../src/core/GUI/Button.js";
+import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { Label } from "../src/core/GUI/Label.js";
+import { ModalShadow } from "../src/core/GUI/Window.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { Point, Region } from "../src/core/Region.js";
+import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
+import { Table } from "../src/core/Table.js";
+import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
+import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
+import { IE } from "../src/includes/ie_stats.js";
+
+const classTables = new Map([
+	[
+		"clastext",
+		new Table("2DA V1.0\n*\nCLASSID MIXED\nMAGE 1 3001\nFIGHTER 2 3002\nFIGHTER_MAGE 3 3003"),
+	],
+	[
+		"classes",
+		new Table("2DA V1.0\n*\nMULTI MC_WAS_ID\nMAGE 0 0x0010\nFIGHTER 0 0x0008\nFIGHTER_MAGE 3 0"),
+	],
+	[
+		"kitlist",
+		new Table(
+			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 0x4000 0\n1 KIT 4000 4001 0x80000000 2",
+		),
+	],
+]);
+const loadTable = (name) => classTables.get(name);
+
+test("Records class title uses overrides, class and kit tables, and dual-class order", () => {
+	const stats = new Map([
+		[IE.IE_CLASS, 2],
+		[IE.IE_KIT, 0x4000],
+	]);
+	const actor = { getStat: (key) => stats.get(key) ?? 0 };
+	const title = () => getActorClassTitle(actor, { loadTable }, (strref) => strref);
+	assert.equal(title(), 3002);
+	stats.set(IE.IE_KIT, 0x4001);
+	assert.equal(title(), 4001);
+	stats.set(IE.IE_KIT, 0x80000000);
+	assert.equal(title(), 4001);
+	stats.set(IE.IE_MC_FLAGS, IE.MC_FALLEN_RANGER);
+	assert.equal(title(), 10369);
+	stats.set(IE.IE_CLASS, 3);
+	assert.equal(title(), 3003);
+	stats.set(IE.IE_MC_FLAGS, IE.MC_WAS_FIGHTER);
+	assert.equal(title(), "4001 / 3001");
+	stats.set(IE.IE_MC_FLAGS, IE.MC_WAS_MAGE);
+	assert.equal(title(), "3001 / 4001");
+	stats.set(IE.IE_TITLE1, 4002);
+	assert.equal(title(), 4002);
+});
+
+test("Records opens Information as a modal with live party shares and closes by Done or Escape", () => {
+	const manager = new WindowManager();
+	const frame = new Region(40, 30, 230, 230);
+	const records = manager.createWindow(2, frame);
+	const addControl = (win, id, control) => {
+		control.controlId = id;
+		win.addSubview(control);
+		return control;
+	};
+	addControl(records, 1, new Button(new Region(5, 5, 20, 20)));
+	const gameData = {
+		loadTable,
+		getSpell: (resource) => ({ SpellName: resource === "SPFIRST" ? 205 : 206 }),
+		getItem: (resource) => ({
+			getItemName: (identified) => (resource === "WPN" && identified ? 207 : 208),
+		}),
+	};
+	const stats = new PCStatsStruct();
+	Object.assign(stats, {
+		BestKilledName: 204,
+		JoinDate: 4500,
+		AwayTime: 2250,
+		KillsTotalXP: 20,
+		KillsChapterXP: 10,
+		KillsTotalCount: 2,
+	});
+	stats.FavouriteSpells[0] = { first: "SPFIRST", second: 3 };
+	stats.FavouriteSpells[2] = { first: "SPTIED", second: 3 };
+	stats.FavouriteWeapons[1] = { first: "WPN", second: 1 };
+	const actor = {
+		PCStats: stats,
+		getLongName: () => "Long Name",
+		getStat: (key) => (key === IE.IE_CLASS ? 2 : 0),
+	};
+	const other = { PCStats: { ...new PCStatsStruct(), KillsTotalXP: 10, KillsTotalCount: 3 } };
+	const tokens = new Map();
+	const game = {
+		gameTime: 15 * 7650,
+		getPartySize: () => 2,
+		getPC: (i) => [actor, other][i],
+		services: { getTokenDictionary: () => tokens },
+	};
+	const loadWindow = (id) => {
+		assert.equal(id, 4);
+		const modal = manager.createWindow(id, frame);
+		for (const [buttonId, x] of [
+			[24, 60],
+			[26, 120],
+		]) {
+			addControl(modal, buttonId, new Button(new Region(x, 180, 40, 20)));
+		}
+		for (const id of [0, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 24]) {
+			addControl(modal, 0x10000000 + id, new Label(new Region(40, id * 6, 150, 6)));
+		}
+		return modal;
+	};
+	const getString = (ref) => {
+		if (ref === 10698) return `${tokens.get("GAMEDAYS")} day`;
+		if (ref === 10699) return "and";
+		if (ref === 10701) return `${tokens.get("HOUR")} hour`;
+		return `[${ref}]`;
+	};
+	bindRecordsWindow(records, actor, {
+		loadWindow,
+		game,
+		gameData,
+		time: { defaultTicksPerSec: 15 },
+		getString,
+	});
+	assert.equal(records.getControl(1).text, "[11946]");
+	const click = (x, y) => {
+		const pos = new Point(frame.x + x, frame.y + y);
+		for (const down of [true, false]) {
+			manager.dispatchEvent({
+				...EventMgr.createMouseBtnEvent(pos, GEM_MB.ACTION, down),
+				buttonStates: down ? GEM_MB.ACTION : 0,
+			});
+		}
+	};
+	click(10, 10);
+	const modal = manager.modalWindow();
+	assert.equal(modal.windowId, 4);
+	assert.equal(modal.modalShadow, ModalShadow.Gray);
+	assert.equal(modal.focusedView(), modal.getControl(24));
+	assert.equal(modal.getControl(24).text, "[11973]");
+	assert.equal(modal.getControl(26).isDisabled(), true);
+	const label = (id) => modal.getControl(0x10000000 + id).text;
+	assert.deepEqual([0, 24, 5, 6, 7, 8].map(label), [
+		"Long Name",
+		"[3002]",
+		"[204]",
+		"1 day and 1 hour",
+		"[205]",
+		"[207]",
+	]);
+	assert.deepEqual([15, 16, 17, 18, 19, 20, 21, 22].map(label), [
+		"100%",
+		"0%",
+		"10",
+		"0",
+		"66%",
+		"40%",
+		"20",
+		"2",
+	]);
+	click(10, 10);
+	assert.equal(manager.windows.length, 2);
+	click(70, 190);
+	assert.deepEqual(manager.windows, [records]);
+	assert.equal(manager.getFocusWindow(), records);
+
+	stats.BestKilledName = 0xffffffff;
+	stats.KillsTotalXP = 0;
+	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	const reopened = manager.modalWindow();
+	assert.equal(reopened.getControl(0x10000005).text, "");
+	assert.equal(reopened.getControl(0x10000013).text, "0%");
+	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+	assert.deepEqual(manager.windows, [records]);
+});

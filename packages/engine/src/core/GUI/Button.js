@@ -10,6 +10,7 @@
 import { BitOp, GFFlags } from "../globals.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { Control, ControlType } from "./Control.js";
+import { GEM_MB } from "./EventMgr.js";
 
 /** IE_GUI_BUTTON_* flags (Button.h:13–33). */
 export const ButtonFlags = Object.freeze({
@@ -59,6 +60,7 @@ export class Button extends Control {
 		super(frame);
 		this.ControlType = ControlType.BUTTON;
 		this.text = "";
+		this.state = ButtonState.UNPRESSED;
 		this.anchor = null;
 		this.images = null; // { bam, cycle, unpressed, pressed, selected, disabled }
 		this.buttonImages = Array(ButtonImage.None).fill(null);
@@ -73,6 +75,37 @@ export class Button extends Control {
 
 	setText(t) {
 		this.text = t;
+		this.markDirty();
+	}
+
+	/** SetState (Button.cpp:315–335), including the disabled view flag. */
+	setState(state) {
+		if (state < ButtonState.UNPRESSED || state > ButtonState.LOCKED_PRESSED) return;
+		this.setDisabled(state === ButtonState.DISABLED);
+		if (this.state === state) return;
+		this.state = state;
+		this.markDirty();
+	}
+
+	/** Button.cpp:460–505, press and release artwork for ordinary push buttons. */
+	onMouseDown(point, event) {
+		if (event?.button === GEM_MB.ACTION) {
+			this.setState(
+				this.state === ButtonState.LOCKED ? ButtonState.LOCKED_PRESSED : ButtonState.PRESSED,
+			);
+		}
+		return super.onMouseDown(point, event);
+	}
+
+	onMouseUp(point, event) {
+		this.onMouseCancel();
+		return super.onMouseUp(point, event);
+	}
+
+	onMouseCancel() {
+		// A lost host pointer capture unwinds the press without dispatching a click.
+		if (this.state === ButtonState.LOCKED_PRESSED) this.state = ButtonState.LOCKED;
+		else if (this.state === ButtonState.PRESSED) this.state = ButtonState.UNPRESSED;
 		this.markDirty();
 	}
 
@@ -93,7 +126,7 @@ export class Button extends Control {
 	}
 
 	/** State image selection (Button.cpp:120–143). */
-	getStateImage(state = ButtonState.UNPRESSED) {
+	getStateImage(state = this.state) {
 		if (this.flags & ButtonFlags.NO_IMAGE) return null;
 		switch (state) {
 			case ButtonState.PRESSED:
@@ -110,7 +143,7 @@ export class Button extends Control {
 	}
 
 	/** Base-image pass of DrawSelf (Button.cpp:109–143). */
-	drawImage(video, { frame = this.frame, state = ButtonState.UNPRESSED, hasFeature } = {}) {
+	drawImage(video, { frame = this.frame, state = this.state, hasFeature } = {}) {
 		const image = this.getStateImage(state);
 		if (!image) return;
 		let flags = this.flags & ButtonFlags.SHADE_BASE ? BlitFlags.HALFTRANS : BlitFlags.NONE;

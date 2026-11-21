@@ -1,24 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Host game-UI renderer: decode a CHU window (background MOS and controls)
-// into an offscreen canvas using the ported CHUImporter/Font/BAM/MOS pipeline. This is
+// into a canvas using the ported CHUImporter/Font/BAM/MOS pipeline. This is
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	bindRecordsWindow,
 	ControlType,
 	createWindowFromChu,
 	EventMgr,
 	EventType,
 	extToType,
+	GEM_KEY,
 	GEM_MB,
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	ModalShadow,
 	Point,
 	parseChu,
 	Region,
 	ScrollView,
 	updateActorDescription,
 	WindowAction,
+	WindowManager,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
-import { keyEventFromDom } from "@grb/platform-web/input";
+import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
 function glyphCanvas(glyph) {
 	const { pixels, size } = glyph;
@@ -126,6 +134,38 @@ function mountScrollbar(overlay, win, bar, textId) {
 	};
 }
 
+function mountCaption(overlay, win, control, activate) {
+	const button = control.ControlType === ControlType.BUTTON;
+	const target = document.createElement(button ? "button" : "div");
+	target.className = button ? "chu-button" : "chu-label";
+	if (button) {
+		target.type = "button";
+		target.addEventListener("focus", () => win.setFocused(control));
+		target.addEventListener("click", (event) => {
+			// Native Space and assistive activation follow the engine's focused action.
+			if (event.detail === 0) activate(control);
+		});
+	} else {
+		const a = control.alignment;
+		target.style.textAlign =
+			a & IE_FONT_ALIGN_RIGHT ? "right" : a & IE_FONT_ALIGN_CENTER ? "center" : "left";
+		target.style.alignContent =
+			a & IE_FONT_ALIGN_TOP ? "start" : a & IE_FONT_ALIGN_BOTTOM ? "end" : "center";
+		if (control.font) target.style.fontSize = `${Math.max(1, control.font.LineHeight - 1)}px`;
+	}
+	overlay.appendChild(target);
+	return () => {
+		const p = control.convertPointToWindow(new Point());
+		const frame = clipToContent(control, new Region(p, control.frame.size));
+		target.hidden = !control.isVisible() || frame.size.isInvalid();
+		target.textContent = button ? control.buttonText() : control.text;
+		if (button) target.disabled = control.isDisabled();
+		target.style.inset = `${frame.y}px auto auto ${frame.x}px`;
+		target.style.width = `${frame.w}px`;
+		target.style.height = `${frame.h}px`;
+	};
+}
+
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
 export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
@@ -142,20 +182,32 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		[...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {})),
 	);
 	const hasFeature = eng.gameData.services.hasFeature;
-	const win = createWindowFromChu(chu, winIndex, {
-		getString: (r) => eng.getString(r),
-		getFont: eng.cache.peekBamFont,
-		getBackgroundSprite: eng.cache.peekMosSprite,
-		getAnimationFactory: eng.cache.peekBamFactory,
-		scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
-		hasFeature,
-	});
+	const manager = new WindowManager();
+	const createWindow = (index) =>
+		createWindowFromChu(chu, index, {
+			windowManager: manager,
+			getString: (r) => eng.getString(r),
+			getFont: eng.cache.peekBamFont,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+			hasFeature,
+		});
+	const win = createWindow(winIndex);
 	if (records) {
 		fillRecordWindow(win, services.pc, services.IE);
 		updateActorDescription(win, services.pc, (ref) => eng.getString(ref));
+		bindRecordsWindow(win, services.pc, {
+			loadWindow: (id) => createWindow(chu.windows.findIndex((win) => win.windowId === id)),
+			game: eng.game,
+			gameData: eng.gameData,
+			time: eng.time,
+			getString: (ref) => eng.getString(ref),
+		});
 	}
 
 	const canvas = document.createElement("canvas");
+	canvas.className = "chu-art";
 	canvas.width = w.width;
 	canvas.height = w.height;
 	const video = createCanvasVideo(canvas);
@@ -168,26 +220,59 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	overlay.style.height = `${w.height}px`;
 	overlay.style.left = `max(0px, calc(50% - ${w.width / 2}px))`;
 	overlay.style.top = `max(0px, calc(50% - ${w.height / 2}px))`;
-	const textIds = new Map();
-	const projections = [];
-	for (const ctrl of win.controls) {
-		if (!ctrl.isVisible() || !ctrl.textContainer?.lines.length) continue;
-		const id = `${chuName}-${winIndex}-text-${ctrl.controlId}`;
-		textIds.set(ctrl, id);
-		projections.push(mountTextArea(overlay, win, ctrl, id));
-	}
-	for (const ctrl of win.controls) {
-		if (ctrl.ControlType === ControlType.SCROLLBAR) {
-			projections.push(mountScrollbar(overlay, win, ctrl, textIds.get(ctrl.textarea)));
+	overlay.appendChild(canvas);
+	const events = new EventMgr({
+		windowManager: manager,
+		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
+	});
+	const layers = new Map();
+	const mountWindow = (window, x, y) => {
+		const layer = document.createElement("div");
+		layer.className = "chu-window-content";
+		layer.style.inset = `${y}px auto auto ${x}px`;
+		layer.style.width = `${window.frame.w}px`;
+		layer.style.height = `${window.frame.h}px`;
+		if (window !== win) {
+			layer.setAttribute("role", "dialog");
+			layer.setAttribute("aria-modal", "true");
+			layer.setAttribute("aria-label", eng.getString(11946));
 		}
-	}
+		const textIds = new Map();
+		const updates = [];
+		for (const ctrl of window.controls) {
+			if (!ctrl.isVisible() || !ctrl.textContainer?.lines.length) continue;
+			const id = `${chuName}-${window.windowId}-text-${ctrl.controlId}`;
+			textIds.set(ctrl, id);
+			updates.push(mountTextArea(layer, window, ctrl, id));
+		}
+		const activate = (control) => {
+			if (window !== manager.getFocusWindow()) return;
+			window.setFocused(control);
+			events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+			if (overlay.isConnected) repaint();
+		};
+		for (const ctrl of window.controls) {
+			if (ctrl.ControlType === ControlType.SCROLLBAR) {
+				updates.push(mountScrollbar(layer, window, ctrl, textIds.get(ctrl.textarea)));
+			} else if (
+				(ctrl.ControlType === ControlType.BUTTON && ctrl.text) ||
+				(ctrl.ControlType === ControlType.LABEL && window !== win)
+			) {
+				updates.push(mountCaption(layer, window, ctrl, activate));
+			}
+		}
+		overlay.appendChild(layer);
+		const projection = { layer, updates };
+		layers.set(window, projection);
+		return projection;
+	};
 	const glyphCache = new WeakMap();
-	const drawView = (ctrl) => {
+	const drawView = (ctrl, x, y, drawLabels) => {
 		if (!ctrl.isVisible()) return;
 		const origin = ctrl.convertPointToWindow(new Point());
-		const frame = new Region(origin, ctrl.frame.size);
+		const frame = new Region(origin.x + x, origin.y + y, ctrl.frame.w, ctrl.frame.h);
 		ctrl.drawBackground(video, frame);
-		if (ctrl.ControlType === ControlType.LABEL && ctrl.font) {
+		if (drawLabels && ctrl.ControlType === ControlType.LABEL && ctrl.font) {
 			let penX = frame.x;
 			for (const ch of ctrl.text) {
 				const glyph = ctrl.font.getGlyph(ch.charCodeAt(0));
@@ -214,26 +299,67 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				ctx.beginPath();
 				ctx.rect(frame.x + clip.x, frame.y + clip.y, clip.w, clip.h);
 				ctx.clip();
-				drawView(child);
+				drawView(child, x, y, drawLabels);
 				ctx.restore();
 			} else {
-				drawView(child);
+				drawView(child, x, y, drawLabels);
 			}
 		}
 	};
+	let focusedWindow = win;
+	let restoreFocus = null;
 	const repaint = () => {
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		drawView(win);
-		for (const update of projections) update();
+		const modal = manager.modalWindow();
+		for (const [window, { layer }] of layers) {
+			if (manager.isOpenWindow(window)) continue;
+			layer.remove();
+			layers.delete(window);
+		}
+		for (const window of manager.windows.toReversed()) {
+			if (!window.isVisible()) continue;
+			if (window === modal && window.modalShadow !== ModalShadow.None) {
+				ctx.fillStyle = window.modalShadow === ModalShadow.Gray ? "#0008" : "#000";
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+			}
+			const x = window.frame.x - win.frame.x;
+			const y = window.frame.y - win.frame.y;
+			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
+			drawView(window, x, y, window === win);
+			if (window === win && modal && focusedWindow === win) restoreFocus = document.activeElement;
+			layer.inert = modal !== null && window !== modal;
+			// Parent text is above the composed canvas, so hide it under the modal.
+			layer.style.visibility = layer.inert ? "hidden" : "";
+			for (const update of updates) update();
+		}
+		const focus = manager.getFocusWindow();
+		if (focusedWindow !== focus) {
+			focusedWindow = focus;
+			const button = layers.get(focus)?.layer.querySelector(".chu-button:enabled");
+			(modal ? (button ?? overlay) : (restoreFocus ?? overlay)).focus({ preventScroll: true });
+			if (!modal) restoreFocus = null;
+		}
 	};
-	const manager = win.manager;
-	const events = new EventMgr({
-		windowManager: manager,
-		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
-	});
 	bindPointer(overlay, win, events, repaint);
 	const dispatchKey = (event) => {
-		if (event.key === "Tab" || event.metaKey) return;
+		if (event.key === "Tab") {
+			const modal = manager.modalWindow();
+			if (modal && event.type === "keydown") {
+				const buttons = [...layers.get(modal).layer.querySelectorAll(".chu-button:enabled")];
+				const index = buttons.indexOf(document.activeElement);
+				const offset = event.shiftKey ? -1 : 1;
+				const next =
+					index < 0
+						? event.shiftKey
+							? buttons.length - 1
+							: 0
+						: (index + offset + buttons.length) % buttons.length;
+				(buttons[next] ?? overlay).focus({ preventScroll: true });
+				event.preventDefault();
+			}
+			return;
+		}
+		if (event.metaKey) return;
 		const key = keyEventFromDom(event);
 		if (key && events.dispatchEvent(key)) {
 			event.preventDefault();
@@ -249,9 +375,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	});
 	repaint();
 	return {
-		canvas,
 		overlay,
+		hasModal: () => Boolean(manager.modalWindow()),
 		close() {
+			manager.modalWindow()?.close();
 			win.close();
 		},
 	};
@@ -266,13 +393,20 @@ function bindPointer(overlay, win, events, repaint) {
 			win.frame.x + Math.floor(event.clientX - rect.left),
 			win.frame.y + Math.floor(event.clientY - rect.top),
 		);
-		events.dispatchEvent({ type, pos, delta, button: GEM_MB.ACTION, buttonStates: event.buttons });
-		repaint();
+		events.dispatchEvent({
+			type,
+			pos,
+			delta,
+			button: GEM_MB.ACTION,
+			buttonStates: event.buttons,
+			mod: modifiersFromDom(event),
+		});
+		if (overlay.isConnected) repaint();
 	};
 	overlay.addEventListener("pointerdown", (event) => {
 		if (activePointer !== null || event.button !== 0) return;
 		event.preventDefault();
-		const target = event.target.closest(".chu-text-area, .chu-scrollbar") ?? overlay;
+		const target = event.target.closest(".chu-text-area, .chu-scrollbar, .chu-button") ?? overlay;
 		target.focus({ preventScroll: true });
 		activePointer = event.pointerId;
 		overlay.setPointerCapture(activePointer);

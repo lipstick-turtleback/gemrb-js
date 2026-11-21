@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
-import { EventMgr, EventType, GEM_KEY, GEM_MOD } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
@@ -30,6 +31,47 @@ test("Control: setValue fires ValueChange; action responder", () => {
 	assert.equal(c.supportsAction(ControlAction.ValueChange), false);
 	c.setValue(6);
 	assert.equal(changed, 1);
+});
+
+test("Ordinary buttons activate on primary release over the pressed control", () => {
+	const window = new Window(new Region(0, 0, 100, 100));
+	const button = new Button(new Region(10, 10, 40, 20));
+	window.addSubview(button);
+	let clicks = 0;
+	button.setAction(ControlAction.Click, () => clicks++);
+	const pointer = (down, x = 20, mod = 0, key = GEM_MB.ACTION) =>
+		window.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(x, 20), key, down, mod));
+
+	pointer(true);
+	assert.equal(button.state, ButtonState.PRESSED);
+	assert.equal(clicks, 0);
+	pointer(false, 90);
+	assert.equal(button.state, ButtonState.UNPRESSED);
+	assert.equal(clicks, 0);
+
+	pointer(true);
+	window.cancelPointerTracking();
+	pointer(false);
+	assert.equal(button.state, ButtonState.UNPRESSED);
+	assert.equal(clicks, 0);
+
+	pointer(true, 20, GEM_MOD.CTRL);
+	pointer(false, 20, GEM_MOD.CTRL);
+	pointer(true, 20, 0, GEM_MB.MENU);
+	pointer(false, 20, 0, GEM_MB.MENU);
+	pointer(true);
+	button.setDisabled(true);
+	pointer(false);
+	assert.equal(button.state, ButtonState.UNPRESSED);
+	assert.equal(button.isDisabled(), true);
+	assert.equal(clicks, 0);
+
+	button.setState(ButtonState.LOCKED);
+	pointer(true);
+	assert.equal(button.state, ButtonState.LOCKED_PRESSED);
+	pointer(false);
+	assert.equal(button.state, ButtonState.LOCKED);
+	assert.equal(clicks, 1);
 });
 
 test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () => {

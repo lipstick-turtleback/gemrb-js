@@ -273,13 +273,42 @@ input[type="checkbox"] {
 }
 .chu-preview {
 	position: absolute;
-	z-index: 4;
+	z-index: 10;
 	overflow: hidden;
 	touch-action: none;
+}
+.chu-art {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.chu-window-content {
+	position: absolute;
+	overflow: hidden;
+}
+.chu-label,
+.chu-button {
+	position: absolute;
+	overflow: hidden;
+	font:
+		16px Georgia,
+		serif;
+	color: #f4ead6;
+}
+.chu-label {
+	pointer-events: none;
+}
+.chu-button,
+.chu-button:hover:not(:disabled),
+.chu-button:active:not(:disabled) {
+	padding: 0;
+	border: 0;
+	background: transparent;
 }
 .chu-scrollbar {
 	position: absolute;
 }
+.chu-button:focus-visible,
 .chu-scrollbar:focus-visible,
 .chu-text-area:focus-visible {
 	outline: 2px solid var(--accent);

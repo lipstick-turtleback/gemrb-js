@@ -239,30 +239,41 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 }, async () => {
 	const { createResourceCache, createTlkStringCache } = await import("../src/boot.js");
 	const {
+		bindRecordsWindow,
 		createGameSources,
 		createWindowFromChu,
+		EventMgr,
 		EventType,
 		extToType,
+		GameData,
 		GEM_KEY,
+		GEM_MB,
 		IE,
 		parseChu,
+		PCStatsStruct,
 		Point,
 		updateActorDescription,
 	} = await import("../src/index.js");
+	const { TLKImporter } = await import("../src/plugins/TLKImporter/TLKImporter.js");
 	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(GAME);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: GAME }, { compression });
 	const cache = createResourceCache(scheduler, { compression });
-	const { getString } = createTlkStringCache(filesystem);
+	const tokens = new Map();
+	const { getEntry } = createTlkStringCache(filesystem);
+	const tlk = new TLKImporter({ getEntry, getTokenDictionary: () => tokens });
+	const getString = (ref) => tlk.getString(ref);
 	const chu = parseChu(scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
 	const i = chu.windows.findIndex((window) => window.windowId === 2);
-	const win = createWindowFromChu(chu, i, {
+	const windowServices = {
 		getAnimationFactory: cache.peekBamFactory,
+		getBackgroundSprite: cache.peekMosSprite,
 		getFont: cache.peekBamFont,
 		getString,
 		scrollbarTemplate: cache.peekScrollbarTemplate(),
-	});
+	};
+	const win = createWindowFromChu(chu, i, windowServices);
 	const actor = {
 		getStat: (stat) => (stat === IE.IE_LORE ? -5 : 12),
 		getBase: () => 14,
@@ -292,6 +303,60 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.equal(area.text.includes(getString(32213)), false);
 	assert.equal(area.scrollview.scrollOffset().y, 0);
 	assert.equal(area.scrollbar.isVisible(), false);
+
+	const manager = win.manager;
+	const pc = {
+		PCStats: new PCStatsStruct(),
+		getLongName: () => "From the party",
+		getStat: (stat) => (stat === IE.IE_CLASS ? 2 : 0),
+	};
+	const gameData = new GameData({ loadTable: cache.peekTable });
+	const game = {
+		getPartySize: () => 1,
+		getPC: () => pc,
+		gameTime: 4500,
+		services: { getTokenDictionary: () => tokens },
+	};
+	bindRecordsWindow(win, pc, {
+		getString,
+		game,
+		gameData,
+		time: { defaultTicksPerSec: 15 },
+		loadWindow: (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((window) => window.windowId === id),
+				{
+					...windowServices,
+					windowManager: manager,
+				},
+			),
+	});
+	const button = win.getControl(1);
+	assert.equal(button.text, getString(11946));
+	const click = (control) => {
+		const { w, h } = control.frame;
+		const p = control
+			.convertPointToWindow(new Point(Math.floor(w / 2), Math.floor(h / 2)))
+			.add(control.window.frame.origin);
+		for (const down of [true, false]) {
+			manager.dispatchEvent({
+				...EventMgr.createMouseBtnEvent(p, GEM_MB.ACTION, down),
+				buttonStates: down ? GEM_MB.ACTION : 0,
+			});
+		}
+	};
+	click(button);
+	const modal = manager.modalWindow();
+	assert.equal(modal.windowId, 4);
+	assert.equal(modal.background.Frame.w, 864);
+	assert.equal(modal.getControl(0x10000000).text, "From the party");
+	assert.equal(modal.getControl(0x10000018).text, "Fighter");
+	assert.equal(modal.getControl(0x10000006).text, "1 hour");
+	const done = modal.getControl(24);
+	assert.equal(done.text, getString(11973));
+	click(done);
+	assert.equal(manager.getFocusWindow(), win);
 });
 
 test("EE areas load with only the known missing projectile diagnostic", {
