@@ -901,7 +901,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. Host event routing remains pending.",
+			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. · r964: the CHU preview routes wheel and tracked mouse events through Window.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -1102,8 +1102,13 @@
 			"functions": 46,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. General window-manager event routing remains pending.",
+			"tests": [
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"portPercent": null
 		},
 		"core/GUI/Window.h": {
 			"loc": 175,
@@ -4513,6 +4518,16 @@
 			"status": "verified",
 			"notes": "Spell/item targeting goes through GameControl's cast mode. decisions.md 2026-11-20.",
 			"tests": ["packages/engine/test/guiscript-spellcast.test.js"]
+		},
+		{
+			"source": "GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635 + core/GUI/Window.cpp:361–419,540–611 (records text and scrollbar dispatch)",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars.",
+			"tests": [
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
 		}
 	]
 }

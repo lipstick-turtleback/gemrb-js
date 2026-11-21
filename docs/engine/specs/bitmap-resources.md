@@ -161,8 +161,7 @@ uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
 clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
-scroll transitions, the shared `SBGLOB` bar, and browser event routing remain
-future ports. GemRB leaves horizontal scrollbar
+scroll transitions and the shared `SBGLOB` bar remain future ports. GemRB leaves horizontal scrollbar
 attachment unimplemented and handles scroll-view arrow keys with ten-pixel
 deltas gated by `CanScroll`. Its drag handler moves the content by the
 mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).
@@ -195,7 +194,30 @@ before laying out the replacement. If no glyph fits, the port retains
 GemRB's two-row guard even after preceding rows have fit
 (`core/GUI/TextSystem/TextContainer.cpp:81–210,282–286,556–615`,
 `core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). Markup, mixed
-fonts and drop caps (`TextArea.cpp:464–499`), editable text, and the
-browser's text-area projection remain pending. The original records
-script fills its text area with the selected actor's stat overview
-(`GUIScripts/GUIREC.py:81–86,256–277`).
+fonts, drop caps, and editable text remain pending (`TextArea.cpp:464–499`).
+
+## CHU preview input and record text
+
+Window recursively hit-tests its subviews and tracks the initial mouse-down
+target. Motion past the ten-pixel integer drag radius goes to that target while the
+button is held, even when the pointer leaves the scrollbar. Scrollbars opt
+into receiving release outside their bounds. Wheel events start at the
+current hit and can reach a parent scroll view through the View event chain
+(`core/GUI/Window.cpp:361–419,540–611`, `core/Geometry.h:22–36`, `core/GUI/EventMgr.h:250`,
+`core/GUI/ScrollBar.h:61`, `core/GUI/View.cpp:662–684,749–770`). The web
+preview supplies window-local points and captures the primary pointer.
+Losing pointer capture or closing the preview clears the tracked press.
+Wheel events use the same SDL sign convention as the world adapter, with
+one step per DOM event.
+
+The first JS records script fills control 45 with localized lore, saving
+throws, and resistances. Saving throws show the modified value and the
+difference from the base value when it changes. Lore clamps at zero and
+resistance rows with zero values are omitted (`GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635`,
+`GUIScripts/GUIRECCommon.py:614–655`). The preview also skips missing
+labels, such as the magic resistance label (`62146`) in the BG2 demo TLK.
+The browser projects the engine's
+line breaks, foreground color, and scroll origin into clipped DOM text
+using a system serif font. The scrollbars and window art retain the canvas
+draw path (`plugins/CHUImporter/CHUImporter.cpp:271–281`,
+`core/GUI/TextSystem/TextContainer.cpp:293–346`).

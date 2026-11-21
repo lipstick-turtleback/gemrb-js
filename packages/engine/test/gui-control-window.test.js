@@ -6,9 +6,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
+import { EventType } from "../src/core/GUI/EventMgr.js";
+import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window, WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import { updateActorDescription } from "../src/GUIScripts/GUIREC.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 test("Control: setValue fires ValueChange; action responder", () => {
 	const c = new Control(new Region(0, 0, 10, 10));
@@ -53,4 +60,74 @@ test("Window: focus gained/lost handlers; modal not draggable", () => {
 	assert.equal(gained, 1);
 	w.setFlags(WindowFlags.Modal, BitOp.OR);
 	assert.equal(w.isDraggable(), false);
+});
+
+test("Window sends wheel, tracked thumb drag and outside release to nested scrolling controls", () => {
+	const win = new Window(new Region(30, 40, 100, 100));
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	const area = new TextArea(new Region(15, 10, 50, 66), font);
+	win.addSubview(area);
+	const sprite = new Sprite2D(new Region(0, 0, 8, 4));
+	const bar = new ScrollBar(new Region(65, 10, 8, 66), Array(6).fill(sprite));
+	area.setScrollbar(bar);
+	area.setText("A\n".repeat(20));
+	assert.equal(bar.max, 134);
+	const wheel = (x, y) =>
+		win.dispatchEvent({
+			type: EventType.MouseWheel,
+			pos: new Point(x, y),
+			delta: new Point(0, -1),
+		});
+	const mouse = (type, x, y, buttonStates = 1) =>
+		win.dispatchEvent({ type, pos: new Point(x, y), buttonStates });
+	assert.equal(wheel(30, 26), true);
+	assert.equal(bar.value, 10);
+	assert.equal(wheel(67, 25), true);
+	assert.equal(bar.value, 20);
+	assert.equal(wheel(110, 25), false);
+	const thumbCenter = 10 + 4 + bar.axisPosFromValue() + 2;
+	assert.equal(mouse(EventType.MouseDown, 67, thumbCenter), true);
+	assert.equal(win.focusedView(), bar);
+	mouse(EventType.MouseMove, 68, thumbCenter + 10);
+	assert.equal(bar.value, 20, "motion inside the drag radius is not a drag");
+	assert.equal(mouse(EventType.MouseMove, 130, 140), true);
+	assert.equal(bar.value, bar.max);
+	assert.equal(mouse(EventType.MouseUp, 130, 140, 0), true);
+	assert.equal(win.trackingView, null);
+	assert.equal(bar.state, 0);
+
+	mouse(EventType.MouseDown, 67, 10);
+	assert.equal(bar.value, 124);
+	assert.notEqual(bar.state, 0);
+	bar.setDisabled(true);
+	mouse(EventType.MouseUp, 130, 140, 0);
+	assert.equal(bar.state, 0);
+	wheel(67, 25);
+	assert.equal(area.scrollview.scrollOffset().y, -124);
+	bar.setDisabled(false);
+	mouse(EventType.MouseDown, 67, 10);
+	win.cancelPointerTracking();
+	assert.equal(win.trackingView, null);
+	assert.equal(bar.state, 0);
+});
+
+test("Record text uses localized titles, base-stat differences and available resistance labels", () => {
+	const win = new Window(new Region());
+	const area = new TextArea(new Region());
+	area.controlId = 45;
+	win.addSubview(area);
+	const stats = new Map([
+		[IE.IE_LORE, -3],
+		[IE.IE_SAVEVSDEATH, 12],
+		[IE.IE_RESISTFIRE, -20],
+		[IE.IE_RESISTMAGIC, 60],
+	]);
+	const actor = { getStat: (stat) => stats.get(stat) ?? 0, getBase: () => 0 };
+	updateActorDescription(win, actor, (ref) => (ref === 62146 ? "" : `(${ref})`));
+	assert.ok(area.text.includes("(9459): 0"));
+	assert.ok(area.text.includes("(17380): 12 (12)"));
+	assert.ok(area.text.includes("(32213): -20%"));
+	assert.ok(!area.text.includes("60%"), "a resistance without a label is omitted");
+	assert.ok(!area.text.includes("(32214)"), "zero resistance is omitted");
 });

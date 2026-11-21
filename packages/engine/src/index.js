@@ -780,6 +780,7 @@ export {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+export { updateActorDescription } from "./GUIScripts/GUIREC.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";

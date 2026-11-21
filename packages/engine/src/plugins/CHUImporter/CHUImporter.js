@@ -39,6 +39,7 @@ import { WindowManager } from "../../core/GUI/WindowManager.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import { mainLogger } from "../../core/Logging/MainLogger.js";
 import { Region } from "../../core/Region.js";
+import { Color } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -388,6 +389,9 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				services.getFont?.(c.fontMain) ?? null,
 				services.getFont?.(c.fontInitials) ?? null,
 			);
+			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
+			const rgb = c.textColour;
+			if (rgb != null) ctrl.textColor = new Color(rgb, rgb >>> 8, rgb >>> 16, 255);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
 			ctrl = getScrollbar(c, frame, services);
 		}

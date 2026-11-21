@@ -351,3 +351,19 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - The preview resolves the authored BAM font during CHU window creation.
   Text content layout is ready for a browser text-area projection and for
   porting the records script's stat overview (`GUIScripts/GUIREC.py:81–86,256–277`).
+
+## 2026-11-21 — Interactive CHU scrolling and record text
+
+- Window dispatches local hits, wheel events, and tracked drags. The web
+  preview converts DOM pointer coordinates and captures the primary pointer
+  so a scrollbar keeps receiving motion and releases outside the window.
+  Capture loss and preview close also reset the control (`Window.cpp:361–419,540–611`,
+  `View.cpp:662–684,749–770`, `EventMgr.h:250`, `ScrollBar.h:61`).
+- The JS records script adds lore, saves, and resistances to the authored
+  TextArea. Other stat sections, markup, and record button actions still
+  need ports. The preview rebuilds from the selected actor on open
+  (`GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635`).
+- Text rows are DOM elements positioned by the engine's layout and scroll
+  origin. They use the CHU foreground RGB and a system serif font. Canvas
+  remains the projection for existing window art and scrollbar sprites
+  (`CHUImporter.cpp:271–281`, `TextContainer.cpp:293–346`).

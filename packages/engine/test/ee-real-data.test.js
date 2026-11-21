@@ -226,6 +226,56 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	}
 });
 
+test("EE record window shows localized actor stats and routes wheel events through its authored text area", {
+	skip,
+}, async () => {
+	const { createResourceCache, createTlkStringCache } = await import("../src/boot.js");
+	const {
+		createGameSources,
+		createWindowFromChu,
+		EventType,
+		extToType,
+		IE,
+		parseChu,
+		Point,
+		updateActorDescription,
+	} = await import("../src/index.js");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const filesystem = new NodeFilesystem(GAME);
+	const { scheduler } = await createGameSources(filesystem, { gamePath: GAME }, { compression });
+	const cache = createResourceCache(scheduler, { compression });
+	const { getString } = createTlkStringCache(filesystem);
+	const chu = parseChu(scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+	const i = chu.windows.findIndex((window) => window.windowId === 2);
+	const win = createWindowFromChu(chu, i, {
+		getAnimationFactory: cache.peekBamFactory,
+		getFont: cache.peekBamFont,
+		getString,
+	});
+	const actor = {
+		getStat: (stat) => (stat === IE.IE_LORE ? -5 : 12),
+		getBase: () => 14,
+	};
+	updateActorDescription(win, actor, getString);
+	const area = win.subViews.find((control) => control.controlId === 45);
+	assert.ok(getString(17380));
+	assert.ok(area.text.includes(`${getString(9459)}: 0`));
+	assert.ok(area.text.includes(`${getString(17380)}: 12 (-2)`));
+	assert.ok(area.text.includes(`${getString(32213)}: 12%`));
+	assert.ok(area.scrollbar.isVisible());
+	const pos = area.convertPointToWindow(new Point(24, 24));
+	assert.equal(
+		win.dispatchEvent({ type: EventType.MouseWheel, pos, delta: new Point(0, -1) }),
+		true,
+	);
+	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
+	updateActorDescription(win, { ...actor, getStat: () => 0 }, getString);
+	assert.equal(area.text.includes(getString(32213)), false);
+	assert.equal(area.scrollview.scrollOffset().y, 0);
+	assert.equal(area.scrollbar.isVisible(), false);
+});
+
 test("EE areas load with only the known missing projectile diagnostic", {
 	skip,
 }, async () => {

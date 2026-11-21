@@ -271,6 +271,25 @@ input[type="checkbox"] {
 	image-rendering: pixelated;
 	outline: none;
 }
+.chu-preview {
+	position: absolute;
+	z-index: 4;
+	overflow: hidden;
+	touch-action: none;
+}
+.chu-text-area {
+	position: absolute;
+	overflow: hidden;
+	font-family: Georgia, serif;
+	color: #f4ead6;
+	white-space: pre;
+}
+.chu-text-area div {
+	position: absolute;
+}
+.chu-text-area > div {
+	inset: 0;
+}
 #empty {
 	position: absolute;
 	inset: 0;

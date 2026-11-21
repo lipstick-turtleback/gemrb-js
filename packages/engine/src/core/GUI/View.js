@@ -87,6 +87,10 @@ export class View {
 	isReceivingEvents() {
 		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible));
 	}
+	/** TracksMouseDown (View.h:223). A tracking view receives mouse up outside its frame. */
+	tracksMouseDown() {
+		return false;
+	}
 
 	/** SetBackground (View.cpp:49–55). */
 	setBackground(sprite, color = null) {

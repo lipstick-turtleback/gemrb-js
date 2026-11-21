@@ -21,6 +21,7 @@ export class TextArea extends Control {
 		this.ControlType = ControlType.TEXTAREA;
 		this.font = font;
 		this.capsFont = capsFont;
+		this.textColor = null;
 		this.scrollbar = null;
 		this.selectable = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.

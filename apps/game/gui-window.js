@@ -6,17 +6,59 @@
 import {
 	ControlType,
 	createWindowFromChu,
+	EventType,
 	extToType,
 	Point,
 	parseChu,
 	Region,
 	ScrollView,
+	updateActorDescription,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 
-async function bitmapFromRgba(rgba, w, h) {
-	const clamped = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length);
-	return createImageBitmap(new ImageData(clamped, w, h));
+function glyphCanvas(glyph) {
+	const { pixels, size } = glyph;
+	if (!pixels || size.w <= 0 || size.h <= 0) return null;
+	const canvas = document.createElement("canvas");
+	canvas.width = size.w;
+	canvas.height = size.h;
+	const clamped = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length);
+	canvas.getContext("2d").putImageData(new ImageData(clamped, size.w, size.h), 0, 0);
+	return canvas;
+}
+
+/** Project the engine's wrapped lines and scroll offset into clipped DOM text. */
+function mountTextArea(overlay, area) {
+	const { scrollview, textContainer } = area;
+	const { margin, font } = textContainer;
+	const region = scrollview.contentRegion();
+	const origin = scrollview.convertPointToWindow(region.origin);
+	const clip = document.createElement("div");
+	clip.className = "chu-text-area";
+	clip.dataset.controlId = area.controlId;
+	clip.style.left = `${origin.x}px`;
+	clip.style.top = `${origin.y + margin.top}px`;
+	clip.style.width = `${region.w}px`;
+	clip.style.height = `${Math.max(0, region.h - margin.top - margin.bottom)}px`;
+	clip.style.lineHeight = `${font.LineHeight}px`;
+	clip.style.fontSize = `${Math.max(1, font.LineHeight - 1)}px`;
+	if (area.textColor) {
+		const { r, g, b } = area.textColor;
+		clip.style.color = `rgb(${r}, ${g}, ${b})`;
+	}
+	const content = document.createElement("div");
+	for (const { start, end, y } of textContainer.lines) {
+		const row = document.createElement("div");
+		row.style.top = `${y}px`;
+		row.textContent = textContainer.text.slice(start, end).replace(/[\r\n]/gu, "");
+		content.appendChild(row);
+	}
+	clip.appendChild(content);
+	overlay.appendChild(clip);
+	return () => {
+		const p = textContainer.convertPointToWindow(new Point());
+		content.style.transform = `translate(${p.x + margin.left - origin.x}px, ${p.y - origin.y - margin.top}px)`;
+	};
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
@@ -29,8 +71,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 
 	// The TLK string service may be asynchronous. BAM fonts are loaded on lookup.
 	const controls = chu.controls.slice(w.firstControlIndex, w.firstControlIndex + w.controlCount);
-	const labels = controls.filter((c) => c.type === ControlType.LABEL);
-	await Promise.all(labels.map((l) => eng.prefetchString?.(l.textStrRef).catch(() => {})));
+	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
+	const records = chuName === "GUIREC" && services.pc;
+	await Promise.all(
+		[...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {})),
+	);
 	const hasFeature = eng.gameData.services.hasFeature;
 	const win = createWindowFromChu(chu, winIndex, {
 		getString: (r) => eng.getString(r),
@@ -39,7 +84,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		getAnimationFactory: eng.cache.peekBamFactory,
 		hasFeature,
 	});
-	if (chuName === "GUIREC" && services.pc) fillRecordWindow(win, services.pc, services.IE);
+	if (records) {
+		fillRecordWindow(win, services.pc, services.IE);
+		updateActorDescription(win, services.pc, (ref) => eng.getString(ref));
+	}
 
 	const canvas = document.createElement("canvas");
 	canvas.width = w.width;
@@ -47,19 +95,17 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const video = createCanvasVideo(canvas);
 	const ctx = canvas.getContext("2d");
 
-	win.drawBackground(video, new Region(0, 0, canvas.width, canvas.height));
-
+	const overlay = document.createElement("div");
+	overlay.className = "chu-preview";
+	overlay.style.width = `${w.width}px`;
+	overlay.style.height = `${w.height}px`;
+	overlay.style.left = `max(0px, calc(50% - ${w.width / 2}px))`;
+	overlay.style.top = `max(0px, calc(50% - ${w.height / 2}px))`;
+	const updateText = win.subViews
+		.filter((ctrl) => ctrl.isVisible() && ctrl.textContainer?.lines.length)
+		.map((ctrl) => mountTextArea(overlay, ctrl));
 	const glyphCache = new WeakMap();
-	const glyphBitmap = async (glyph) => {
-		if (glyphCache.has(glyph)) return glyphCache.get(glyph);
-		const { pixels, size } = glyph;
-		const bmp =
-			pixels && size.w > 0 && size.h > 0 ? await bitmapFromRgba(pixels, size.w, size.h) : null;
-		glyphCache.set(glyph, bmp);
-		return bmp;
-	};
-
-	const drawView = async (ctrl) => {
+	const drawView = (ctrl) => {
 		if (!ctrl.isVisible()) return;
 		const origin = ctrl.convertPointToWindow(new Point());
 		const frame = new Region(origin, ctrl.frame.size);
@@ -68,7 +114,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			let penX = frame.x;
 			for (const ch of ctrl.text) {
 				const glyph = ctrl.font.getGlyph(ch.charCodeAt(0));
-				const bitmap = await glyphBitmap(glyph);
+				if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
+				const bitmap = glyphCache.get(glyph);
 				if (bitmap) ctx.drawImage(bitmap, penX, frame.y + glyph.pos.y);
 				penX += glyph.size.w;
 			}
@@ -89,18 +136,76 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				ctx.beginPath();
 				ctx.rect(frame.x + clip.x, frame.y + clip.y, clip.w, clip.h);
 				ctx.clip();
-				try {
-					await drawView(child);
-				} finally {
-					ctx.restore();
-				}
+				drawView(child);
+				ctx.restore();
 			} else {
-				await drawView(child);
+				drawView(child);
 			}
 		}
 	};
-	for (const view of win.subViews) await drawView(view);
-	return canvas;
+	const repaint = () => {
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		win.drawBackground(video, new Region(0, 0, canvas.width, canvas.height));
+		for (const view of win.subViews) drawView(view);
+		for (const update of updateText) update();
+	};
+	bindPointer(overlay, win, repaint);
+	repaint();
+	return {
+		canvas,
+		overlay,
+		close() {
+			win.cancelPointerTracking();
+			overlay.remove();
+		},
+	};
+}
+
+/** DOM pointer capture supplies drag events even outside the preview's bounds. */
+function bindPointer(overlay, win, repaint) {
+	let activePointer = null;
+	const dispatch = (event, type, delta) => {
+		const rect = overlay.getBoundingClientRect();
+		const pos = new Point(
+			Math.floor(event.clientX - rect.left),
+			Math.floor(event.clientY - rect.top),
+		);
+		if (win.dispatchEvent({ type, pos, delta, buttonStates: event.buttons })) repaint();
+	};
+	overlay.addEventListener("pointerdown", (event) => {
+		if (activePointer !== null || event.button !== 0) return;
+		event.preventDefault();
+		activePointer = event.pointerId;
+		overlay.setPointerCapture(activePointer);
+		dispatch(event, EventType.MouseDown);
+	});
+	overlay.addEventListener("pointermove", (event) => {
+		if (event.pointerId === activePointer) dispatch(event, EventType.MouseMove);
+	});
+	overlay.addEventListener("pointerup", (event) => {
+		if (event.pointerId !== activePointer) return;
+		activePointer = null;
+		dispatch(event, EventType.MouseUp);
+	});
+	const cancel = (event) => {
+		if (event.pointerId !== activePointer) return;
+		activePointer = null;
+		win.cancelPointerTracking();
+		repaint();
+	};
+	overlay.addEventListener("pointercancel", cancel);
+	overlay.addEventListener("lostpointercapture", cancel);
+	overlay.addEventListener(
+		"wheel",
+		(event) => {
+			event.preventDefault();
+			// SDL convention, as in the world input adapter. Each DOM event gives one step.
+			const delta = new Point(-Math.sign(event.deltaX), -Math.sign(event.deltaY));
+			if (!delta.isZero()) dispatch(event, EventType.MouseWheel, delta);
+		},
+		{ passive: false },
+	);
+	overlay.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
 /** GUIREC.py UpdateRecordsWindow control IDs (0x10000000 + offset). */

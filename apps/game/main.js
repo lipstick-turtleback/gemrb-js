@@ -902,36 +902,40 @@ async function boot(filesystem, label) {
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	// Game-UI window overlays (CHU -> canvas via the ported GUI pipeline). Toggled with
 	// 'I' (inventory), 'R' (record), 'S' (store); the engine owns the controls, this is
-	// the view projection. Canvases are cached per window.
-	const guiWindows = new Map(); // key -> { canvas, chu, win }
+	// the view projection. Reopen against the currently selected actor.
+	let guiPreview = null;
 	let guiActiveKey = null;
 	let guiLoading = false;
 	const toggleGuiWindow = async (key, chu, win) => {
 		if (guiLoading) return;
 		if (guiActiveKey === key) {
-			guiActiveKey = null; // toggle off
+			guiPreview.close();
+			guiPreview = null;
+			guiActiveKey = null;
 			return;
 		}
-		if (!guiWindows.has(key)) {
-			guiLoading = true;
-			try {
-				const canvas = await renderGuiWindow(eng, chu, win, {
-					pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
-					IE,
-				});
-				guiWindows.set(key, { canvas });
-			} catch (e) {
-				mainLogger.event(
-					LOG_LEVEL.WARNING,
-					"Window",
-					{ chu, window: win },
-					"GUI window render failed: {}",
-					e?.message,
-				);
-			}
+		guiLoading = true;
+		try {
+			const preview = await renderGuiWindow(eng, chu, win, {
+				pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
+				IE,
+			});
+			if (!preview) return;
+			guiPreview?.close();
+			guiPreview = preview;
+			guiActiveKey = key;
+			stage.appendChild(preview.overlay);
+		} catch (e) {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"Window",
+				{ chu, window: win },
+				"GUI window render failed: {}",
+				e?.message,
+			);
+		} finally {
 			guiLoading = false;
 		}
-		guiActiveKey = guiWindows.get(key)?.canvas ? key : null;
 	};
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
@@ -1111,7 +1115,7 @@ async function boot(filesystem, label) {
 		ema("post", _t4 - _t3);
 		ema("lbl", _t5 - _t5a);
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		const guiCanvas = guiActiveKey ? guiWindows.get(guiActiveKey)?.canvas : null;
+		const guiCanvas = guiPreview?.canvas;
 		if (guiCanvas) {
 			const gx = Math.max(0, (canvas.width - guiCanvas.width) / 2);
 			const gy = Math.max(0, (canvas.height - guiCanvas.height) / 2);
@@ -1119,6 +1123,7 @@ async function boot(filesystem, label) {
 		}
 		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
 		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
+		if (guiPreview) guiPreview.overlay.style.opacity = String(1 - Math.min(1, fadeA / 255));
 		if (fadeA > 0) {
 			ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
 			ctx.fillRect(0, 0, canvas.width, canvas.height);

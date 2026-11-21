@@ -53,6 +53,11 @@ export class ScrollBar extends Control {
 		this.textarea = ta;
 	}
 
+	/** TracksMouseDown (ScrollBar.h:61). */
+	tracksMouseDown() {
+		return true;
+	}
+
 	/** GetFrameHeight (ScrollBar.cpp:42–45). */
 	getFrameHeight(image) {
 		return this.frames[image]?.Frame.h ?? 0;
