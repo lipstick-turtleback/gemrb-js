@@ -206,3 +206,19 @@ test("the EE header carries the live zoom and encounter fields", () => {
 	});
 	assert.equal(exportGame(game, { putActor }).enhancedHeader, undefined);
 });
+
+test("WriteGame embeds each actor through CREImporter::PutActor by default", async () => {
+	const { importCreature, parseCre, putActor } = await import(
+		"../src/plugins/CREImporter/CREImporter.js"
+	);
+	const bytes = campaign();
+	const gam = parseGam({ name: "BALDUR", bytes });
+	const actors = [...gam.party, ...gam.npcs].map((record) =>
+		importCreature(parseCre({ name: record.creResRef || "PC", bytes: record.embeddedCre })),
+	);
+	const game = new Game();
+	importSavedGame(game, gam, actors.slice(0, 2), actors.slice(2), "AR0700");
+	const written = parseGam({ name: "x", bytes: serializeGam(exportGame(game, {})) });
+	for (const [i, record] of [...written.party, ...written.npcs].entries())
+		sameBytes(record.embeddedCre, putActor(actors[i]));
+});

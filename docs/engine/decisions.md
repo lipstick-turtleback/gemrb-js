@@ -669,3 +669,32 @@ game. Fixed in this pass:
   such slots do not round-trip unchanged.
 - Embedded CREs still come from an injected actor manager. Next is
   `CREImporter::PutActor`, the live actor → CRE writer.
+
+## 2026-11-21 — Live CRE writing and import fixes (round 979)
+
+- `exportCreature` is the live-state half of `CREImporter::PutActor` for BG1 and
+  BG2 (`CREImporter.cpp:1817–2312,2433–2588,2625–2786`), and `serializeCre`
+  keeps the layout. It covers:
+  - HP without the constitution bonus, and APR folded back to the stored byte;
+  - every spell page the book holds, with BG1's priest wisdom bonus;
+  - items in slottype `SAVEORDER`, so the cloak moves, with flags masked as
+    BG1/BG2 store them;
+  - saved effects as V2 records (`PutEffectV2`, `EFFImporter.cpp:197–284`), or
+    48-byte V1 records for BG1;
+  - locals as `FAKE_VARIABLE_OPCODE` effects (`:2541–2588`).
+- Empty sections are written with a zero offset. `exportGame` now embeds
+  actors through `putActor` unless the caller injects another writer.
+- Import gaps found by the round trip, each now matching `GetActorBG`:
+  - `creVersion` comes from TotSCEFF (`:861–868`), and the `ignoredFields`
+    (gender byte, save global/local ids, original script name) are kept;
+  - `IE_LEVEL2`, `IE_LEVEL3`, `IE_MORALEBREAK`, `IE_HATEDRACE` and
+    `IE_MORALERECOVERYTIME` are now read;
+  - the 21st proficiency byte goes to `IE_UNDEADLEVEL` (`ie_stats.h:360`). It
+    was written to `IE_TURNUNDEADLEVEL`, which GemRB derives from class levels;
+  - the hair colour (`IE_COLORS+6`, which shares a stat with `IE_COLORCOUNT`)
+    is no longer reset to 0. The 2026-11-17 entry claimed upstream preserves
+    the count, but `CREImporter.cpp:849–858` writes all seven colours. Every
+    BG2 creature's hair colour changes as a result. This hasn't been checked
+    in the browser.
+- Without a script runtime, the writer uses the CRE's loaded script names. GemRB
+  always holds them in its script slots.

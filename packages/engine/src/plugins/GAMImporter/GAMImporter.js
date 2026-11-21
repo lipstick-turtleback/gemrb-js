@@ -15,6 +15,7 @@ import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { GAMVersion } from "../../core/versions.js";
+import { putActor as putCreature } from "../CREImporter/CREImporter.js";
 
 /** Import (GAMImporter.cpp:28–64): the GAM signatures this BG2 importer accepts. */
 const SIGNATURE_VERSION = new Map([
@@ -123,13 +124,15 @@ const INVALID_STRREF = 0xffffffff;
  * GetStoredFileSize + PutHeader/PutActor/PutVariables/PutJournals/PutFamiliars/
  * PutSavedLocations/PutPlaneLocations (GAMImporter.cpp:568–1249) for BG2 and ToB: the
  * live game as the record serializeGam lays out. Embedded CREs come from the actor
- * manager (CREImporter::GetStoredFileSize/PutActor).
+ * manager, CREImporter::PutActor unless the caller injects another.
  * @param {import("../../core/Game.js").Game} game
- * @param {{ putActor: (actor: object) => Uint8Array, hasEEEffects?: boolean,
+ * @param {{ putActor?: (actor: object) => Uint8Array, gameData?: object,
+ *   querySlot?: Function, hasFeature?: Function, hasEEEffects?: boolean,
  *   scalePercent?: number, width?: number, height?: number }} services
  */
 export function exportGame(game, services) {
-	const { putActor, hasEEEffects = false, width = 640, height = 480 } = services;
+	const { hasEEEffects = false, width = 640, height = 480 } = services;
+	const putActor = services.putActor ?? ((actor) => putCreature(actor, services));
 	const actorRecord = (ac) => {
 		const stats = ac.PCStats ?? new PCStatsStruct();
 		const quick = new ByteWriter();

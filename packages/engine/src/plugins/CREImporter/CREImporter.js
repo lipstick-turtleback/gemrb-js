@@ -16,15 +16,17 @@
 
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
-import { CREItem } from "../../core/Inventory.js";
+import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
-import { Scriptable } from "../../core/Scriptable/Scriptable.js";
-import { CREKnownSpell, CREMemorizedSpell } from "../../core/Spellbook.js";
+import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
+import { CREKnownSpell, CREMemorizedSpell, IE_SPELL_TYPE_PRIEST } from "../../core/Spellbook.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { CREVersion } from "../../core/versions.js";
 import { IE } from "../../includes/ie_stats.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 import {
@@ -32,6 +34,7 @@ import {
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
 	importEffect,
+	putEffectV2,
 } from "../EFFImporter/EFFImporter.js";
 
 /** ReadSpellbook (CREImporter.cpp:711–758,1147–1206). Restore saved stock, not LearnSpell. */
@@ -142,21 +145,33 @@ export function importCreature(parsed, services = {}) {
 	base[IE.IE_HITPOINTS] = parsed.hp;
 	base[IE.IE_MAXHITPOINTS] = parsed.maxHp;
 	base[IE.IE_LEVEL] = parsed.level;
+	base[IE.IE_LEVEL2] = parsed.level2 ?? 0; // GetActorBG (CREImporter.cpp:1350–1352)
+	base[IE.IE_LEVEL3] = parsed.level3 ?? 0;
 	base[IE.IE_MORALE] = parsed.morale;
+	base[IE.IE_MORALEBREAK] = parsed.moraleBreak ?? 0; // :1361–1363
+	base[IE.IE_HATEDRACE] = parsed.racialEnemy ?? 0;
+	base[IE.IE_MORALERECOVERYTIME] = parsed.moraleRecovery ?? 0;
+	// CREImporter.cpp:861–868: TotSCEFF marks BG2's V1.0 (V1_1); SaveAsOriginal keeps it.
+	actor.creVersion = parsed.totSceff ? CREVersion.V1_1 : CREVersion.V1_0;
+	// fields GemRB keeps only to write them back (CREImporter.cpp:1354,1384–1389)
+	actor.ignoredFields = {
+		IgnoredGender: parsed.sexByte ?? 0,
+		saveGlobalID: parsed.globalId ?? 0,
+		savelocalID: parsed.localId ?? 0,
+		origScriptName: parsed.scriptName ?? "",
+	};
 	base[IE.IE_ANIMATION_ID] = parsed.animId;
 
-	// Body colors → the IE_COLORS stat range (CREImporter.cpp:1042–1046): the 7
+	// Body colors → the IE_COLORS stat range (CREImporter.cpp:849–858): the 7
 	// gradient bytes (metal/minor/major/skin/leather/armor/hair) feed the paperdoll
-	// palette (CharAnimations SetupPaperdollColours). IE_COLORCOUNT shares the hair
-	// slot (IE_COLORS+6) and is preserved across the copy, as upstream.
-	const colorCount = base[IE.IE_COLORCOUNT];
+	// palette (CharAnimations SetupPaperdollColours). The hair byte lands in
+	// IE_COLORS+6, the stat IE_COLORCOUNT shares; only PST keeps a colour count there.
 	for (let i = 0; i < 7; i++) {
 		let t = setupColor(parsed.colors?.[i] ?? 0, services.gameData);
 		t |= t << 8;
 		t |= t << 16;
 		base[IE.IE_COLORS + i] = t;
 	}
-	base[IE.IE_COLORCOUNT] = colorCount;
 
 	// Combat stats (GetActorBG, CREImporter.cpp:1286–1335). The effective-AC word
 	// is skipped upstream ("last computed value"); the natural AC feeds AC.SetNatural.
@@ -214,11 +229,13 @@ export function importCreature(parsed, services = {}) {
 	(parsed.skills ?? []).forEach((v, i) => {
 		if (skillStats[i] !== undefined) base[skillStats[i]] = v;
 	});
-	// 20 proficiency bytes (the 21st upstream read is turn-undead, parsed separately)
+	// 21 proficiency bytes (CREImporter.cpp:1345–1347). The record keeps the 21st apart
+	// as turnUndead; GemRB stores it in IE_UNDEADLEVEL, the 21st proficiency stat
+	// (ie_stats.h:360), while the turn-undead level is derived from class levels.
 	(parsed.proficiencies ?? []).forEach((v, i) => {
 		base[IE.IE_PROFICIENCYBASTARDSWORD + i] = v;
 	});
-	base[IE.IE_TURNUNDEADLEVEL] = parsed.turnUndead ?? 0;
+	base[IE.IE_UNDEADLEVEL] = parsed.turnUndead ?? 0;
 	base[IE.IE_TRACKING] = parsed.tracking ?? 0;
 	// GetActorBG (CREImporter.cpp:1339–1342) restores all 100 verbal slots.
 	// Actor's verbal methods use signed -1 for ieStrRef::INVALID.
@@ -325,6 +342,299 @@ export function importCreature(parsed, services = {}) {
 	// base -> modified. Needs createCharAnimations + gameData services (boot wiring).
 	actor.initStatsOnLoad();
 	return actor;
+}
+
+const FAKE_VARIABLE_OPCODE = 187;
+const FAKE_VARIABLE_MARKER = 1;
+const INVALID_STRREF = 0xffffffff;
+const byte = (v) => v & 0xff;
+const signedByte = (v) => (v << 24) >> 24;
+const signedWord = (v) => (v << 16) >> 16;
+
+/** WriteVariable: a 32-byte, NUL-padded name. */
+function variableBytes(name, upper = false) {
+	const w = new ByteWriter();
+	writeFixed(w, upper ? name.toUpperCase() : name, 32);
+	return w.build();
+}
+
+/** PutEffects, the V1 (TotSCEFF 0) branch (CREImporter.cpp:2516–2535). */
+function putEffectV1(fx) {
+	const w = new ByteWriter();
+	w.u16(fx.Opcode).u8(fx.Target).u8(fx.Power);
+	w.u32(fx.Parameter1).u32(fx.Parameter2);
+	w.u8(fx.TimingMode).u8(fx.Resistance).u32(fx.Duration);
+	w.u8(fx.ProbabilityRangeMax).u8(fx.ProbabilityRangeMin);
+	w.resRef(fx.Resource ?? "");
+	w.u32(fx.DiceThrown).u32(fx.DiceSides).u32(fx.SavingThrowType).u32(fx.SavingThrowBonus);
+	w.pad(4); // isvariable
+	return w.build();
+}
+
+/** PutVariables (CREImporter.cpp:2541–2588): a local as a FAKE_VARIABLE_OPCODE effect. */
+function putVariable(name, value) {
+	const w = new ByteWriter();
+	w.pad(8).u32(FAKE_VARIABLE_OPCODE).pad(8); // type, power
+	w.u32(value).pad(4); // param #1, #2
+	w.u32(1); // timing: HoW asserts it is nonzero, even for variables
+	w.pad(32); // duration, chance, resource, dices, saves
+	w.u32(FAKE_VARIABLE_MARKER).pad(92);
+	w.bytes(variableBytes(name, true)).pad(72);
+	return w.build();
+}
+
+/**
+ * GetStoredFileSize + PutActor for BG1/BG2 creatures (CREImporter.cpp:1817–2312,2433–2588,
+ * 2625–2786): the live actor as the record serializeCre lays out, so the CRE layout
+ * stays in one writer.
+ * @param {import("../../core/Scriptable/Actor.js").Actor} actor
+ * @param {{ gameData?: object, querySlot?: (row: number) => number,
+ *   hasFeature?: (flag: number) => boolean }} [services]
+ * @returns {Cre}
+ */
+export function exportCreature(actor, services = {}) {
+	const version = actor.creVersion;
+	if (version !== CREVersion.V1_0 && version !== CREVersion.V1_1)
+		throw new UnsupportedFormatError(`Cannot write CRE version ${version}`);
+	const hasFeature = services.hasFeature ?? (() => false);
+	const base = actor.BaseStats;
+	const cre = new Cre();
+
+	// effects and locals decide the effect format (GetStoredFileSize, :1896–1937)
+	// the port creates an actor's queue with its first effect; GemRB's always exists
+	const queue = actor.fxqueue;
+	const saved = [];
+	for (let it = queue?.getNextSavedEffect(0); it; it = queue.getNextSavedEffect(it.next))
+		saved.push(it.effect);
+	const varEffects = (queue?.effects ?? []).filter((fx) => fx.Opcode === FAKE_VARIABLE_OPCODE);
+	let variablesCount = actor.locals.size;
+	// dead actors will have the effect, but since it was never executed, no var in locals
+	if (variablesCount > 0) variablesCount -= varEffects.length;
+	let totSceff = version === CREVersion.V1_1 ? 1 : 0;
+	if (variablesCount || varEffects.length) totSceff = 1;
+
+	// PutHeader (:2011–2279)
+	cre.longStrRef = (actor.LongStrRef ?? actor.creLongStrRef ?? INVALID_STRREF) >>> 0;
+	cre.shortStrRef = (actor.ShortStrRef ?? actor.creShortStrRef ?? INVALID_STRREF) >>> 0;
+	cre.flags = base[IE.IE_MC_FLAGS] >>> 0;
+	cre.xpValue = base[IE.IE_XPVALUE] >>> 0;
+	cre.xp = base[IE.IE_XP] >>> 0;
+	cre.gold = base[IE.IE_GOLD] >>> 0;
+	cre.state = base[IE.IE_STATE_ID] >>> 0;
+	// decrease the hp back to the one without constitution bonus
+	cre.hp = signedWord(
+		base[IE.IE_HITPOINTS] - actor.getHpAdjustment(actor.getXPLevel(false), false),
+	);
+	cre.maxHp = base[IE.IE_MAXHITPOINTS] & 0xffff;
+	cre.animId = base[IE.IE_ANIMATION_ID] >>> 0;
+	cre.colors = Array.from({ length: 7 }, (_, i) => byte(base[IE.IE_COLORS + i]));
+	cre.totSceff = totSceff;
+	// see the read: this just ensures save compatibility
+	let smallPortrait = actor.SmallPortrait ?? "";
+	const largePortrait = actor.LargePortrait ?? "";
+	if (
+		hasFeature(GFFlags.HAS_EE_EFFECTS) &&
+		!largePortrait.toUpperCase().endsWith("M") &&
+		smallPortrait.toUpperCase() !== "NONE" &&
+		smallPortrait
+	)
+		smallPortrait = `${smallPortrait.slice(0, -1)}M`;
+	cre.smallPortrait = smallPortrait;
+	cre.largePortrait = largePortrait;
+	cre.reputation = byte(base[IE.IE_REPUTATION]);
+	cre.hideInShadows = byte(base[IE.IE_HIDEINSHADOWS]);
+	cre.naturalAc = signedWord(actor.AC.GetNatural());
+	cre.effectiveAc = cre.naturalAc;
+	cre.acMods = [
+		IE.IE_ACCRUSHINGMOD,
+		IE.IE_ACMISSILEMOD,
+		IE.IE_ACPIERCINGMOD,
+		IE.IE_ACSLASHINGMOD,
+	].map((stat) => signedWord(base[stat]));
+	cre.thac0 = signedByte(actor.ToHit.GetBase());
+	let apr = byte(base[IE.IE_NUMBEROFATTACKS]);
+	if (actor.InParty && actor.hasPlayerClass()) {
+		// not setting to 2 just in case they got a permanent APR change applied
+		const extra = actor.getStyleExtraAPR().apr;
+		apr = byte(apr - (2 * (actor.isDualWielding() ? 1 : 0) + extra));
+	}
+	cre.numAttacks = apr & 1 ? Math.trunc(apr / 2) + 6 : Math.trunc(apr / 2);
+	cre.saves = [
+		IE.IE_SAVEVSDEATH,
+		IE.IE_SAVEVSWANDS,
+		IE.IE_SAVEVSPOLY,
+		IE.IE_SAVEVSBREATH,
+		IE.IE_SAVEVSSPELL,
+	].map((stat) => signedByte(base[stat]));
+	cre.resistances = [
+		IE.IE_RESISTFIRE,
+		IE.IE_RESISTCOLD,
+		IE.IE_RESISTELECTRICITY,
+		IE.IE_RESISTACID,
+		IE.IE_RESISTMAGIC,
+		IE.IE_RESISTMAGICFIRE,
+		IE.IE_RESISTMAGICCOLD,
+		IE.IE_RESISTSLASHING,
+		IE.IE_RESISTCRUSHING,
+		IE.IE_RESISTPIERCING,
+		IE.IE_RESISTMISSILE,
+	].map((stat) => signedByte(base[stat]));
+	cre.skills = [
+		IE.IE_DETECTILLUSIONS,
+		IE.IE_SETTRAPS,
+		IE.IE_LORE,
+		IE.IE_LOCKPICKING,
+		IE.IE_STEALTH,
+		IE.IE_TRAPS,
+		IE.IE_PICKPOCKET,
+		IE.IE_FATIGUE,
+		IE.IE_INTOXICATION,
+	].map((stat) => byte(base[stat]));
+	cre.skills.push(signedByte(base[IE.IE_LUCK]));
+	cre.proficiencies = Array.from({ length: 20 }, (_, i) =>
+		byte(base[IE.IE_PROFICIENCYBASTARDSWORD + i]),
+	);
+	cre.turnUndead = byte(base[IE.IE_UNDEADLEVEL]); // the 21st proficiency byte
+	cre.tracking = byte(base[IE.IE_TRACKING]);
+	cre.strrefs = Uint32Array.from(
+		{ length: CRE_STRREF_COUNT },
+		(_, i) => (actor.StrRefs[i] ?? -1) >>> 0,
+	);
+	cre.level = byte(base[IE.IE_LEVEL]);
+	cre.level2 = byte(base[IE.IE_LEVEL2]);
+	cre.level3 = byte(base[IE.IE_LEVEL3]);
+	const ignored = actor.ignoredFields ?? {};
+	cre.sexByte = byte(ignored.IgnoredGender ?? 0);
+	cre.strength = byte(base[IE.IE_STR]);
+	cre.strengthExtra = byte(base[IE.IE_STREXTRA]);
+	cre.intelligence = byte(base[IE.IE_INT]);
+	cre.wisdom = byte(base[IE.IE_WIS]);
+	cre.dexterity = byte(base[IE.IE_DEX]);
+	cre.constitution = byte(base[IE.IE_CON]);
+	cre.charisma = byte(base[IE.IE_CHR]);
+	cre.morale = byte(base[IE.IE_MORALE]);
+	cre.moraleBreak = byte(base[IE.IE_MORALEBREAK]);
+	cre.racialEnemy = byte(base[IE.IE_HATEDRACE]);
+	cre.moraleRecovery = byte(base[IE.IE_MORALERECOVERYTIME]);
+	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back
+	// GemRB always holds the CRE's script names; without a script runtime the loaded names stand in.
+	cre.scripts = [SCR.OVERRIDE, SCR.CLASS, SCR.RACE, SCR.GENERAL, SCR.DEFAULT].map(
+		(slot, i) => actor.getScript(slot, true) || (actor.creScripts?.[i] ?? ""),
+	);
+
+	// PutActorBG (:2297–2312)
+	cre.ea = byte(base[IE.IE_EA]);
+	cre.general = byte(base[IE.IE_GENERAL]);
+	cre.race = byte(base[IE.IE_RACE]);
+	cre.class = byte(base[IE.IE_CLASS]);
+	cre.specific = byte(base[IE.IE_SPECIFIC]);
+	cre.sex = byte(base[IE.IE_SEX]);
+	cre.alignment = byte(base[IE.IE_ALIGNMENT]);
+	cre.globalId = (ignored.saveGlobalID ?? 0) & 0xffff;
+	cre.localId = (ignored.savelocalID ?? 0) & 0xffff;
+	cre.scriptNameRaw = variableBytes(ignored.origScriptName ?? "");
+	cre.scriptName = ignored.origScriptName ?? "";
+	const dialog = actor.getDialog(0) ?? "";
+	cre.dialogResRef = !dialog && version === CREVersion.V1_0 ? "NONE" : dialog;
+
+	// PutKnownSpells, PutSpellPages, PutMemorizedSpells (:2433–2501)
+	const book = actor.spellbook;
+	const bonuses = services.gameData?.getBonusSpells?.(actor.getStat(IE.IE_WIS)) ?? [];
+	let spellIndex = 0;
+	for (let i = 0; i < book.getTypes(); i++) {
+		for (let j = 0; j < book.getSpellLevelCount(i); j++) {
+			for (let k = book.getKnownSpellsCount(i, j) - 1; k >= 0; k--) {
+				const ck = book.getKnownSpell(i, j, k);
+				cre.knownSpells.push({ resRef: ck.SpellResRef, level: ck.Level, type: ck.Type });
+			}
+			const memorized = book.getMemorizedSpellsCount(i, j, false);
+			const slots = book.getMemorizableSpellsCount(i, j, false);
+			// BG2 (V1_1) skips the wisdom bonus; BG1 counted it for priests
+			let afterEffects = slots;
+			if (
+				version !== CREVersion.V1_1 &&
+				slots &&
+				i === IE_SPELL_TYPE_PRIEST &&
+				bonuses.length &&
+				(actor.getClericLevel() || actor.getDruidLevel())
+			)
+				afterEffects += bonuses[j] ?? 0;
+			cre.spellPages.push({
+				level: j,
+				slotCount: slots & 0xffff,
+				afterEffects: afterEffects & 0xffff,
+				type: i,
+				memorizedIndex: spellIndex,
+				memorizedCount: memorized,
+			});
+			for (let k = 0; k < memorized; k++) {
+				const cm = book.getMemorizedSpell(i, j, k);
+				cre.memorizedSpells.push({ resRef: cm.SpellResRef, flags: cm.Flags >>> 0 });
+			}
+			spellIndex += memorized;
+		}
+	}
+
+	// PutInventory (:1941–2009): items in slottype SAVEORDER, so the cloak moves
+	const inventorySize = 38;
+	const slotTypes = services.gameData?.loadTable?.("slottype", true);
+	const querySlot = services.querySlot ?? ((row) => row);
+	const order = [];
+	for (let i = 0; i < inventorySize; i++) {
+		const row = slotTypes ? slotTypes.findTableValue("SAVEORDER", i) : i + 1;
+		if (row === -1 || row == null) continue;
+		const item = actor.inventory.getSlotItem(querySlot(row));
+		if (item) order.push({ row, item });
+	}
+	cre.itemSlots = new Array(inventorySize + 2).fill(CRE_EMPTY_SLOT);
+	for (const [index, { row }] of order.entries()) cre.itemSlots[row - 1] = index;
+	cre.itemSlots[inventorySize] = actor.inventory.getEquipped() & 0xffff;
+	cre.itemSlots[inventorySize + 1] = actor.inventory.getEquippedHeader() & 0xffff;
+	// bg1 saved only the first 3 bits; Cespenar keeps all of his (HACK upstream)
+	const force = actor.getLongName() !== "Cespenar";
+	cre.items = order.map(({ item }) => {
+		let flags = item.Flags >>> 0;
+		// IWD uses this bit differently
+		if (hasFeature(GFFlags.MAGICBIT)) {
+			if (flags & IE_INV_ITEM.MAGICAL) flags |= IE_INV_ITEM.UNDROPPABLE;
+			else flags &= ~IE_INV_ITEM.UNDROPPABLE;
+		}
+		return {
+			resRef: item.ItemResRef,
+			expiredDays: item.Expired & 0xffff,
+			charge1: item.Usages[0] & 0xffff,
+			charge2: item.Usages[1] & 0xffff,
+			charge3: item.Usages[2] & 0xffff,
+			flags:
+				(force ? flags & (IE_INV_ITEM.UNDROPPABLE - 1) : flags & (IE_INV_ITEM.ACQUIRED - 1)) >>> 0,
+		};
+	});
+
+	// PutEffects + PutVariables (:2503–2588)
+	cre.effects = saved.map((fx) => ({
+		version: totSceff ? 2 : 1,
+		bytes: totSceff ? putEffectV2(fx, { hasFeature }) : putEffectV1(fx),
+	}));
+	for (const key of actor.locals.keys()) {
+		const value = actor.locals.get(key) >>> 0;
+		// make sure such an effect doesn't already exist
+		const name = key.toUpperCase();
+		if (
+			varEffects.some(
+				(fx) => fx.Parameter1 >>> 0 === value && (fx.VariableName ?? "").toUpperCase() === name,
+			)
+		)
+			continue;
+		cre.effects.push({ version: 2, bytes: putVariable(key, value) });
+	}
+	// empty sections are written with a zero offset (:2706–2716)
+	cre.emptyOffsets = { known: 0, memorization: 0, memorized: 0, items: 0, effects: 0 };
+	return cre;
+}
+
+/** PutActor (CREImporter.cpp:2625–2786) — the live actor as CRE bytes. */
+export function putActor(actor, services = {}) {
+	return serializeCre(exportCreature(actor, services));
 }
 
 // --- Phase 2 (core-mirror-gemrb): CRE byte decode folded into this engine plugin ---
