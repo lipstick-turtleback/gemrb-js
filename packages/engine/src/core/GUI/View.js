@@ -50,6 +50,11 @@ export class View {
 	Frame() {
 		return this.frame;
 	}
+
+	/** IsPerPixelScrollable (View.h:123): wheel deltas arrive in pixels, not steps. */
+	isPerPixelScrollable() {
+		return true;
+	}
 	Origin() {
 		return this.frame.origin;
 	}

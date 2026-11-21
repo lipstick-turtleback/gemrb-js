@@ -197,7 +197,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		[...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {})),
 	);
 	const hasFeature = eng.gameData.services.hasFeature;
-	const manager = new WindowManager();
+	const manager = new WindowManager({ getMouseScrollSpeed: () => eng.getMouseScrollSpeed() });
 	const createWindow = (index, pack = chu) =>
 		createWindowFromChu(pack, index, {
 			windowManager: manager,
@@ -475,8 +475,10 @@ function bindPointer(overlay, win, events, repaint) {
 		"wheel",
 		(event) => {
 			event.preventDefault();
-			// SDL convention, as in the world input adapter. Each DOM event gives one step.
-			const delta = new Point(-Math.sign(event.deltaX), -Math.sign(event.deltaY));
+			// SDL convention, as in the world input adapter: each DOM event is one click,
+			// scaled by the speed (SDL20Video.cpp:919–938). View.cpp:749–770 divides it back out.
+			const speed = win.manager?.services.getMouseScrollSpeed?.() ?? 1;
+			const delta = new Point(-Math.sign(event.deltaX) * speed, -Math.sign(event.deltaY) * speed);
 			if (!delta.isZero()) dispatch(event, EventType.MouseWheel, delta);
 		},
 		{ passive: false },

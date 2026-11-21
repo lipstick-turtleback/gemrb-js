@@ -1308,8 +1308,9 @@ async function boot(filesystem, label, source = {}) {
 		(ev) => {
 			ev.preventDefault();
 			if (guiPreview?.hasModal()) return;
-			// SDL's wheel convention: positive y scrolls away from the user (zoom in)
-			gc.onMouseWheelScroll({ x: 0, y: ev.deltaY < 0 ? 1 : -1 });
+			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
+			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
+			gc.onMouseWheelScroll({ x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() });
 		},
 		{ passive: false },
 	);

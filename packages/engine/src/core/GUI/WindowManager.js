@@ -15,7 +15,9 @@ import { Window, WindowFlags } from "./Window.js";
 
 /** WindowManager (WindowManager.cpp) — the window stack (front = topmost). */
 export class WindowManager {
-	constructor() {
+	/** @param {{ getMouseScrollSpeed?: () => number }} [services] core->GetMouseScrollSpeed */
+	constructor(services = {}) {
+		this.services = services;
 		this.windows = [];
 		this.gameWin = null;
 		this.trackingWin = null;

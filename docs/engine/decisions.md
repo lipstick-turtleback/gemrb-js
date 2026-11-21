@@ -584,3 +584,15 @@ game. Fixed in this pass:
   (`Video.h:137`, `SDL20Video.cpp:252`). Since that measurement finishes after
   boot, the engine derives the step on each read instead of fixing it once
   in Main. Until it finishes, GemRB's unknown-refresh fallback applies.
+
+## 2026-11-21 — Mouse-wheel speed scaling
+
+- SDL multiplies each wheel click by `GetMouseScrollSpeed` unless the device
+  reports pixels (`SDL20Video.cpp:919–938`). The browser hosts treat each DOM
+  wheel event as one click and apply the same multiplier.
+- `View::MouseWheelScroll` divides the delta by the speed, keeping at least one
+  step, when the receiver (the event proxy, if set) is not per-pixel
+  scrollable; only ScrollBar opts out (`View.cpp:749–770`, `View.h:123`,
+  `ScrollBar.h:91`). Per HandleEvent, the scaled delta goes to the proxy or,
+  when unhandled, bubbles to the parent (`View.cpp:673–684`). The speed
+  reaches the GUI through a `WindowManager` service in place of `core`.

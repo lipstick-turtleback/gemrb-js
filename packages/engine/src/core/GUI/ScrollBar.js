@@ -188,6 +188,11 @@ export class ScrollBar extends Control {
 		return true;
 	}
 
+	/** IsPerPixelScrollable (ScrollBar.h:91): wheel deltas are in steps. */
+	isPerPixelScrollable() {
+		return false;
+	}
+
 	/** OnMouseWheelScroll (ScrollBar.cpp:211–221). */
 	onMouseWheelScroll(delta) {
 		if (this.state || this.max <= 0) return false;

@@ -918,8 +918,8 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/GUI/ScrollView.cpp": {
 			"loc": 403,
@@ -1091,8 +1091,8 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
 			"loc": 104,
@@ -4607,8 +4607,18 @@
 			"source": "core/Interface.cpp:996–1013,3541–3549 + core/Video/Video.h:137 + plugins/SDLVideo/SDLVideo.h:59 (mouse scroll speed)",
 			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Video/Video.js + packages/engine/src/boot.js + packages/platform-web/src/canvas-video.js",
 			"status": "verified",
-			"notes": "r974: GetMouseScrollSpeed returns Interface::Main's derived per-frame step (refresh rate or CapFPS, doubled) instead of the raw variable. The web video measures its refresh rate from animation frames. GUIOPT's SetMouseScrollSpeed override and the View wheel scaling remain pending.",
+			"notes": "r974: GetMouseScrollSpeed returns Interface::Main's derived per-frame step (refresh rate or CapFPS, doubled) instead of the raw variable. The web video measures its refresh rate from animation frames. GUIOPT's SetMouseScrollSpeed override remains pending.",
 			"tests": ["packages/engine/test/mouse-scroll-speed.test.js"]
+		},
+		{
+			"source": "core/GUI/View.cpp:673–684,749–770 + core/GUI/View.h:123 + core/GUI/ScrollBar.h:91 + core/GUI/Window.cpp:557–567 + plugins/SDLVideo/SDL20Video.cpp:919–938 (wheel speed scaling)",
+			"target": "packages/engine/src/core/GUI/Window.js + packages/engine/src/core/GUI/View.js + packages/engine/src/core/GUI/ScrollBar.js + packages/engine/src/core/GUI/WindowManager.js + apps/game/gui-window.js + apps/game/main.js",
+			"status": "verified",
+			"notes": "r975: hosts send wheel clicks times the mouse scroll speed; step scrollers (ScrollBar, directly or as an event proxy) divide it back to at least one step, per-pixel views get it raw, and unhandled deltas bubble scaled.",
+			"tests": [
+				"packages/engine/test/mouse-scroll-speed.test.js",
+				"packages/engine/test/gui-load.test.js"
+			]
 		}
 	]
 }

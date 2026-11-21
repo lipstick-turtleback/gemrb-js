@@ -220,11 +220,8 @@ export class Window extends ScrollView {
 				return inside || Boolean(tracking);
 			case EventType.MouseWheel:
 				if (!inside) return false;
-				this.#dispatchMouse(
-					target && !target.isDisabled() ? target : this,
-					"onMouseWheelScroll",
-					event.delta,
-				);
+				// Window.cpp:557–567 retargets a missing or disabled target to the window.
+				this.#mouseWheelScroll(target && !target.isDisabled() ? target : this, event.delta);
 				return true;
 			default:
 				return false;
@@ -242,18 +239,39 @@ export class Window extends ScrollView {
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
 	}
 
-	/** View.cpp:664–684,749–770 forwards wheel events to the view's proxy or parent. */
+	/** HandleEvent (View.cpp:673–684) lets unhandled events propagate to the parent. */
 	#dispatchMouse(target, handler, point, event) {
 		for (let view = target; view; view = view.superView) {
-			if (handler === "onMouseWheelScroll" && view.eventProxy) {
-				view.eventProxy.onMouseWheelScroll?.(point);
-				return;
-			}
 			if (!view.isReceivingEvents() || view.isDisabled()) return;
-			const argument =
-				handler === "onMouseWheelScroll" ? point : view.convertPointFromWindow(point);
-			if (view[handler]?.(argument, event)) return;
+			if (view[handler]?.(view.convertPointFromWindow(point), event)) return;
 		}
+	}
+
+	/**
+	 * MouseWheelScroll (View.cpp:749–770). The platform multiplies wheel clicks by
+	 * the scroll speed (SDL20Video.cpp:919–938); step scrollers divide it back out.
+	 * The scaled delta goes to the proxy, or bubbles to the parent when unhandled.
+	 */
+	#mouseWheelScroll(view, rawDelta) {
+		const receiver = view.eventProxy ?? view;
+		let delta = rawDelta;
+		if (!receiver.isPerPixelScrollable()) {
+			const speed = Math.max(1, this.manager?.services?.getMouseScrollSpeed?.() ?? 1);
+			const scale = (value) =>
+				value < 0
+					? Math.min(Math.trunc(value / speed), -1)
+					: value > 0
+						? Math.max(Math.trunc(value / speed), 1)
+						: 0;
+			delta = new Point(scale(delta.x), scale(delta.y));
+		}
+		if (view.eventProxy) {
+			view.eventProxy.onMouseWheelScroll?.(delta);
+			return;
+		}
+		if (!view.isReceivingEvents() || view.isDisabled()) return;
+		if (!view.onMouseWheelScroll?.(delta) && view.superView)
+			this.#mouseWheelScroll(view.superView, delta);
 	}
 
 	/** IsDraggable (Window.cpp) — modal windows are not draggable. */

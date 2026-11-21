@@ -3146,6 +3146,7 @@ export async function bootEngine({
 		loadCampaignTemplate,
 		loadSavedGame,
 		getSaveGames: () => saveGames.getSaveGames(),
+		getMouseScrollSpeed: () => guiHooks.getMouseScrollSpeed(),
 		openSaveAux,
 		prefetchClassAbilities,
 		moveInventoryItem,
