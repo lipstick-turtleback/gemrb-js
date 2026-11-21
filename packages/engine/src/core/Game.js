@@ -20,6 +20,7 @@ import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { SlotTable } from "./Interface.js";
+import { IE_INV_ITEM } from "./Inventory.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
 import { clampToOrientation } from "./Orientation.js";
@@ -32,6 +33,7 @@ import { IE_ANI } from "./Scriptable/Movable.js";
 import {
 	IF,
 	MAX_TRAVELING_DISTANCE,
+	SCR,
 	Scriptable,
 	TRIGGER,
 	TriggerEntry,
@@ -41,6 +43,7 @@ import { shaderTint } from "./Video/Pixels.js";
 import { GAMVersion } from "./versions.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
+const EF_PORTRAIT = 4; // Interface.h:156
 const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
 const EF_SELECTION = 128; // Interface.h:161
@@ -204,9 +207,9 @@ export class Game extends Scriptable {
 			return -1;
 		actor.setPersistent(0);
 		const index = this.npcs.push(actor) - 1;
-		if (actor.Selected && this.services.selectActor) {
-			actor.Selected = 0;
-			this.services.selectActor(actor, true);
+		if (actor.Selected) {
+			actor.Selected = 0; // don't confuse SelectActor!
+			this.selectActor(actor, true, SELECT_NORMAL);
 		}
 		return index;
 	}
@@ -829,7 +832,7 @@ export class Game extends Scriptable {
 			this.weatherBits &= ~WB_HASWEATHER;
 			this.services.updateClock?.();
 			for (const actor of map?.actors ?? []) {
-				(actor.inventory ?? actor.services.inventory)?.checkExpiry(after);
+				actor.inventory?.checkExpiry(after);
 			}
 			if (this.isDay(before) !== this.isDay(after)) this.services.changeSong?.(false, true);
 		}
@@ -958,7 +961,7 @@ export class Game extends Scriptable {
 	/** DelPC (Game.cpp:1607–1624) — remove a party member by slot. */
 	delPC(slot, _autoFree = false) {
 		if (slot >= this.pcs.length || !this.pcs[slot]) return -1;
-		this.services.selectActor?.(this.pcs[slot], false);
+		this.selectActor(this.pcs[slot], false, SELECT_NORMAL);
 		this.pcs.splice(slot, 1);
 		return 0;
 	}
@@ -995,56 +998,109 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** JoinParty (Game.cpp:1671–1730) — add an actor to the party. */
-	joinParty(actor, join = 0) {
-		actor.createStats?.();
-		actor.initButtons?.(actor.getActiveClass?.(), false);
+	/** JoinParty (Game.cpp:433–508) — add an actor to the party. */
+	joinParty(actor, join = JP_JOIN) {
+		this.services.setEventFlag?.(EF_PORTRAIT);
+		actor.createStats(); // create stats if they didn't exist yet
+		actor.initButtons(actor.getActiveClass(), false); // init actor's action bar
 		actor.setBase(IE.IE_EXPLORE, 1);
-		if (join & JP_INITPOS) this.services.initActorPos?.(actor);
+		if (join & JP_INITPOS) this.initActorPos(actor);
 		let slot = this.inParty(actor);
 		if (slot !== -1) return slot;
 		const size = this.pcs.length;
 		if (join & JP_JOIN) {
-			const baseclass = this.services.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS)
-				? actor.getBase(IE.IE_CLASS)
-				: 0;
-			actor.applyKit?.(false, baseclass);
-			actor.reinitQuickSlots?.();
-			if (actor.PCStats) actor.PCStats.JoinDate = this.gameTime;
+			// update kit abilities of actor
+			let baseclass = 0;
+			if (this.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+				// iwd2: everyone joins at level 1, so multi-kit annoyances can be ignored
+				baseclass = actor.getBase(IE.IE_CLASS);
+			}
+			actor.applyKit(false, baseclass);
+			// update the quickslots
+			actor.reinitQuickSlots();
+			// set the joining date
+			actor.PCStats.JoinDate = this.gameTime;
+			// if the protagonist has the same portrait replace it
+			const prot = this.getPC(0, false);
+			if (
+				prot &&
+				(actor.SmallPortrait === prot.SmallPortrait || actor.LargePortrait === prot.LargePortrait)
+			) {
+				const ptab = this.services.gameData?.loadTable("portrait");
+				if (ptab) {
+					actor.SmallPortrait = ptab.queryField(actor.SmallPortrait, "REPLACEMENT");
+					actor.LargePortrait = ptab.queryField(actor.LargePortrait, "REPLACEMENT");
+				}
+			}
+			if (!size) this.reputation = actor.getStat(IE.IE_REPUTATION);
+			this.addTrigger(new TriggerEntry(TRIGGER.joins, actor.getGlobalID()));
 		}
-		// JP_OVERRIDE (replace an existing actor) is a later stage.
+		if (join & JP_OVERRIDE) {
+			let actor2 = null;
+			// FindNPC but also checks it's not us
+			for (const npc of this.npcs) {
+				if (npc !== actor && npc.getScriptName() === actor.getScriptName()) actor2 = npc;
+			}
+			if (actor2) {
+				this.delNPC(this.inStore(actor2));
+				actor2.setPersistent(-1);
+			}
+		}
 		slot = this.inStore(actor);
 		if (slot >= 0) this.npcs.splice(slot, 1);
 		this.pcs.push(actor);
-		if (!actor.InParty) actor.InParty = size + 1;
+		if (!actor.InParty) actor.InParty = (size + 1) & 0xff;
 		if (join & (JP_INITPOS | JP_SELECT)) {
 			actor.Selected = 0; // don't confuse SelectActor!
-			this.services.selectActor?.(actor, true);
+			this.selectActor(actor, true, SELECT_NORMAL | SELECT_QUIET);
 		}
 		this.services.onDebugEvent?.({ type: "party-joined", actor, slot: actor.InParty });
 		return size;
 	}
 
-	/** LeaveParty (Game.cpp:1732–1770) — remove an actor to the NPC roster. */
-	leaveParty(actor, _returnCriticalItems = false) {
-		actor.createStats?.();
+	/** LeaveParty (Game.cpp:335–388) — move a party member to the NPC roster. */
+	leaveParty(actor, returnCriticalItems = true) {
+		this.services.setEventFlag?.(EF_PORTRAIT);
+		actor.createStats(); // create or update stats for leaving
 		actor.setBase(IE.IE_EXPLORE, 0);
-		this.services.selectActor?.(actor, false);
-		const slot = this.inParty(actor);
+		this.selectActor(actor, false, SELECT_NORMAL);
+		let slot = this.inParty(actor);
 		if (slot < 0) return slot;
 		this.pcs.splice(slot, 1);
-		// if it was the last selected creature, select someone else.
-		if (this.selected.length === 0 && this.pcs.length)
-			this.services.selectActor?.(this.pcs[0], true);
+		// if it was the last selected creature, select someone else
+		// fixes training with Obe.dlg in Candlekeep not moving the viewport to outside
+		if (this.selected.length === 0) this.selectActor(this.pcs[0], true, SELECT_NORMAL);
+		// same for the screens
 		if (!this.getSelectedPCSingle(false)) this.selectPCSingle(1);
 		for (const pc of this.pcs) {
 			if (pc.InParty > actor.InParty) pc.InParty--;
 		}
-		// removing from party, but the actor remains in the game.
+		// removing from party, but actor remains in 'game'
 		actor.setPersistent(0);
 		this.npcs.push(actor);
+		const hasFeature = (f) => this.svc().hasFeature(f);
+		if (hasFeature(GFFlags.HAS_DPLAYER)) {
+			// we must reset various existing scripts
+			actor.setScript("", SCR.DEFAULT);
+			actor.setScript("", SCR.CLASS, false);
+			actor.setScript("", SCR.RACE, false);
+			actor.setScript("WTASIGHT", SCR.GENERAL, false);
+			if (actor.getBase(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) actor.setDialog("MULTIJ");
+		}
+		actor.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+		// bgs also gave away any IE_ITEM_CRITICAL items, but not if the actor was kicked out?!
+		if (returnCriticalItems && hasFeature(GFFlags.SELLABLE_CRITS_NO_CONV)) {
+			slot = actor.inventory.findItem("", IE_INV_ITEM.CRITICAL);
+			while (slot !== -1) {
+				const si = actor.inventory.getSlotItem(slot);
+				// MoveItemCore (GSUtils.cpp), handed in by the script runtime
+				this.services.moveItemCore?.(actor, this.pcs[0], si.ItemResRef, 0, 0);
+				slot = actor.inventory.findItem("", IE_INV_ITEM.CRITICAL);
+			}
+		}
+		this.addTrigger(new TriggerEntry(TRIGGER.leaves, actor.getGlobalID()));
 		this.services.onDebugEvent?.({ type: "party-left", actor });
-		return 0;
+		return this.npcs.length - 1;
 	}
 
 	/** GetDream (Game.cpp:1772–1781) — the rest dream movie for an area. */

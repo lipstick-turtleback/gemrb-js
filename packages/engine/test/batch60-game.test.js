@@ -3,8 +3,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ieInventoryType } from "../src/core/Inventory.js";
+import { Actor, Game, IE, Inventory, JournalSection, SX } from "../src/index.js";
 
-import { Game, IE, JournalSection, SX } from "../src/index.js";
+/** A real party Actor with its creature inventory (Actor.cpp:267–270, CREImporter.cpp:1088). */
+function mkActor(InParty = 0, name = "") {
+	const a = new Actor({ hasPCStats: true });
+	a.inventory = new Inventory();
+	a.inventory.setInventoryType(ieInventoryType.CREATURE);
+	a.inventory.setOwner(a);
+	a.inventory.setSlotCount(39);
+	a.InParty = InParty;
+	a.setScriptName?.(name);
+	return a;
+}
 
 const mkPC = (o = {}) => ({
 	stats: { [IE.IE_SEX]: 1, [IE.IE_STATE_ID]: 0, ...o.stats },
@@ -87,17 +99,17 @@ test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
 
 // ── party management (round 498) ────────────────────────────────────────────
 
-test("DelPC removes by slot (Game.cpp:1607–1624)", () => {
+test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:259–274)", () => {
 	const g = new Game();
-	const a = mkPC({ InParty: 1 });
-	const b = mkPC({ InParty: 2 });
+	const a = mkActor(1);
+	const b = mkActor(2);
 	g.pcs = [a, b];
 	const deselected = [];
-	g.services = { selectActor: (actor, sel) => deselected.push([actor, sel]) };
+	g.selectActor = (actor, sel, flags) => deselected.push([actor, sel, flags]);
 	assert.equal(g.delPC(0), 0);
 	assert.equal(g.pcs.length, 1);
 	assert.equal(g.pcs[0], b);
-	assert.deepEqual(deselected[0], [a, false]);
+	assert.deepEqual(deselected[0], [a, false, 0]);
 	assert.equal(g.delPC(5), -1, "out of range");
 });
 
@@ -134,37 +146,59 @@ test("SelectPCSingle sets the selection (Game.cpp:1654–1662)", () => {
 
 // ── join/leave party (round 503) ────────────────────────────────────────────
 
-test("JoinParty adds actor and assigns InParty (Game.cpp:1671–1730)", () => {
+test("JoinParty adds actor and assigns InParty (Game.cpp:433–508)", () => {
 	const g = new Game();
-	const a = mkPC({ InParty: 0 });
-	a.setBase = () => {};
-	a.setPersistent = () => {};
+	const a = mkActor(0);
 	const slot = g.joinParty(a, 0);
 	assert.equal(slot, 0, "returns prior size");
 	assert.equal(g.pcs.length, 1);
 	assert.equal(a.InParty, 1);
+	assert.equal(a.getBase(IE.IE_EXPLORE), 1);
 	// already in party → returns existing slot
 	assert.equal(g.joinParty(a, 0), 0);
 	assert.equal(g.pcs.length, 1);
 });
 
-test("LeaveParty removes and renumbers (Game.cpp:1732–1770)", () => {
+test("JoinParty JP_JOIN: reputation from the first joiner + the joins trigger (Game.cpp:448–473)", () => {
 	const g = new Game();
-	const a = mkPC({ InParty: 1 });
-	const b = mkPC({ InParty: 2 });
-	const c = mkPC({ InParty: 3 });
-	for (const p of [a, b, c]) {
-		p.setBase = () => {};
-		p.setPersistent = () => {};
-	}
+	const a = mkActor(0);
+	a.setBase(IE.IE_REPUTATION, 120);
+	a.Modified[IE.IE_REPUTATION] = 120;
+	g.joinParty(a); // JP_JOIN is the default
+	assert.equal(g.reputation, 120);
+	assert.equal(g.triggers.at(-1).triggerID, 0x4, "trigger_joins");
+	const b = mkActor(0);
+	b.Modified[IE.IE_REPUTATION] = 50;
+	g.joinParty(b);
+	assert.equal(g.reputation, 120, "only the first joiner sets it");
+});
+
+test("JoinParty JP_OVERRIDE drops the stored NPC with the same script name (Game.cpp:475–488)", () => {
+	const g = new Game();
+	const old = mkActor(0);
+	const fresh = mkActor(0);
+	old.getScriptName = () => "IMOEN";
+	fresh.getScriptName = () => "IMOEN";
+	g.npcs = [old];
+	g.joinParty(fresh, 8 /* JP_OVERRIDE */);
+	assert.deepEqual(g.npcs, [], "the old copy left the NPC store");
+	assert.deepEqual(g.pcs, [fresh]);
+});
+
+test("LeaveParty removes, renumbers, sets EA_NEUTRAL and returns the NPC index (Game.cpp:335–388)", () => {
+	const g = new Game();
+	const a = mkActor(1);
+	const b = mkActor(2);
+	const c = mkActor(3);
 	g.pcs = [a, b, c];
-	g.services = { selectActor: () => {} };
-	assert.equal(g.leaveParty(b), 0);
+	assert.equal(g.leaveParty(b), 0, "NPCs.size() - 1");
 	assert.equal(g.pcs.length, 2);
 	assert.equal(g.npcs.length, 1);
 	assert.equal(g.npcs[0], b);
 	assert.equal(c.InParty, 2, "renumbered down");
 	assert.equal(a.InParty, 1, "lower slot unchanged");
+	assert.equal(b.getBase(IE.IE_EA), IE.EA_NEUTRAL);
+	assert.equal(b.InParty, 0, "SetPersistent(0)");
 });
 
 // ── rest dream (round 511) ──────────────────────────────────────────────────

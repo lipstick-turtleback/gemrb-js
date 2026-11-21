@@ -61,6 +61,7 @@ const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, 
 // An actor with both stat arrays populated (triggers read getStat AND getBase).
 function mkActor(stats = {}, services = {}) {
 	const a = new Actor(services);
+	a.inventory.setSlotCount(38 + 1); // ReadInventory's BG2 CRE V1.0 size (CREImporter.cpp:898)
 	a.activate();
 	for (const [k, v] of Object.entries(stats)) {
 		a.BaseStats[k] = v;

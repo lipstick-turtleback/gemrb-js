@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
-import { getConstitutionBonus, getNextLevelExp, initActorTables } from "../src/core/CharGen.js";
+import { getNextLevelExp, initActorTables } from "../src/core/CharGen.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { IE_SPL } from "../src/core/Spell.js";
 import { IE_SPELL_TYPE_INNATE } from "../src/core/Spellbook.js";
@@ -60,9 +60,9 @@ test("GetConstitutionBonus reads hpconbon columns (Interface.cpp:3996)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const eng = await boot();
-	assert.equal(getConstitutionBonus(eng.gameData, 1, 16), 2, "CON 16 warrior +2/level");
-	assert.equal(getConstitutionBonus(eng.gameData, 0, 12), 0, "CON 12 normal +0");
-	assert.equal(getConstitutionBonus(eng.gameData, 9, 16), -9999, "bad column guard");
+	assert.equal(eng.gameData.getConstitutionBonus(1, 16), 2, "CON 16 warrior +2/level");
+	assert.equal(eng.gameData.getConstitutionBonus(0, 12), 0, "CON 12 normal +0");
+	assert.equal(eng.gameData.getConstitutionBonus(9, 16), -9999, "bad column guard");
 });
 
 test("fighter L7 CON16: rule-derived THAC0/saves/HP/lore/APR/gold (real disc)", {
@@ -119,7 +119,7 @@ test("mage L7 / cleric L7 derive their own progressions (real disc)", {
 		name: "CLERIC",
 	});
 	assert.equal(cleric.ToHit.base, 16, "thac0.2da CLERIC level 7");
-	const conBonus = getConstitutionBonus(eng.gameData, 0, 14); // CON14 normal = 0 on the demo
+	const conBonus = eng.gameData.getConstitutionBonus(0, 14); // CON14 normal = 0 on the demo
 	assert.equal(cleric.getStat(IE.IE_MAXHITPOINTS), 56 + conBonus * 7, "7×8 HP + CON bonus × 7");
 });
 

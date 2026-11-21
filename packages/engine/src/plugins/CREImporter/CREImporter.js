@@ -17,7 +17,7 @@
 import { EffectQueue } from "../../core/EffectQueue.js";
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
-import { CREItem, Inventory, ieInventoryType } from "../../core/Inventory.js";
+import { CREItem } from "../../core/Inventory.js";
 import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
@@ -266,12 +266,9 @@ export function importCreature(parsed, services = {}) {
 			actor.fxqueue.addEffect(importEffect(decodeCreEffect(entry.bytes), services));
 	}
 
-	// The creature inventory (Actor.cpp:267–270 value member) is created here on the CRE
-	// import path, then ReadInventory (CREImporter.cpp:1088–1145) sizes the slot array:
-	// BG2/BG1 CRE V1_0 uses inventorySize 38 (CREImporter.cpp:898), +1 for the fist slot.
-	actor.inventory = new Inventory(services);
-	actor.inventory.setInventoryType(ieInventoryType.CREATURE);
-	actor.inventory.setOwner(actor);
+	// ReadInventory (CREImporter.cpp:1088–1145) fills the actor's own creature inventory
+	// (Actor.cpp:267–270 value member) and sizes the slot array: BG2/BG1 CRE V1_0 uses
+	// inventorySize 38 (CREImporter.cpp:898), +1 for the fist slot.
 	actor.inventory.setSlotCount(38 + 1);
 
 	// ReadInventory: 38 slot→item indices, then the equipped slot/header words

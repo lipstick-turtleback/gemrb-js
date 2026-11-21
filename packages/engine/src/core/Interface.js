@@ -17,8 +17,8 @@ import {
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { FX_DURATION } from "./Effect.js";
-import { strtounsigned } from "./globals.js";
-import { Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
+import { GFFlags, strtounsigned } from "./globals.js";
+import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
@@ -674,4 +674,18 @@ export function readItemServices(services = {}) {
 		freeItem: services.freeItem ?? ((itm, ref, free) => gameData?.freeItem?.(itm, ref, free)),
 		hasFeature: services.hasFeature ?? (() => false),
 	};
+}
+
+/**
+ * CanMoveItem (Interface.cpp:3632–3645): 0 when the slot item can't be moved, -1 for an ordinary
+ * item, else the gold stack size (the only coin resref is GoldResRef).
+ * `svc`: hasFeature, goldResRef.
+ */
+export function canMoveItem(item, svc = {}) {
+	// this is an inventory slot, switch to IE_ITEM_* if you use Item
+	if (item.Flags & IE_INV_ITEM.UNDROPPABLE && !svc.hasFeature?.(GFFlags.NO_DROP_CAN_MOVE)) return 0;
+	// not gold: we allow only one single coin ResRef, good for all of the original games
+	if (!resRefEquals(svc.goldResRef, item.ItemResRef)) return -1;
+	// gold, returns the gold value (stack size)
+	return item.Usages[0];
 }

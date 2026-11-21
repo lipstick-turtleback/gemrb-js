@@ -283,15 +283,6 @@ export function getClassProgress(gameData, classRowName, levels, totalXp) {
 	}));
 }
 
-/** GetConstitutionBonus (Interface.cpp:3996–4011) — hpconbon[column][con]. */
-export function getConstitutionBonus(gameData, column, value) {
-	if (column < 0 || column > 4) return -9999;
-	const table = gameData.loadTable("hpconbon", true);
-	if (!table) return 0;
-	const row = table.getRowIndex(String(value));
-	if (row < 0) return 0;
-	return table.queryFieldSigned(row, column);
-}
 export const STAT_CON_HP_NORMAL = 0; // Interface.h:204
 export const STAT_CON_HP_WARRIOR = 1; // Interface.h:205
 

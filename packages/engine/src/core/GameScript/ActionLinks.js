@@ -424,6 +424,29 @@ function floatMessageAtPoint(sender, pos, msgRef, runtime) {
 	map.overHead.fixPos?.(pos);
 }
 
+/**
+ * PermanentStatChangeFeedback (Actions.cpp:296–335, PST): the personalized "… increased
+ * permanently" string for the party member (TNO, Morte, Annah, …). The IE_FREESLOTS offset adds
+ * the raw IE_ARMORCLASS stat number, as upstream does.
+ */
+function permanentStatChangeFeedback(stat, actor, runtime) {
+	const spec2offset = [0, 7, 5, 6, 4, 3, 2, 1];
+	const pcOffset = spec2offset[actor.getStat(IE.IE_SPECIFIC) - 2] ?? 0;
+	let ref = ieStrRef.PST_STR_MOD + pcOffset;
+	const say = (r) => runtime.displaymsg?.displayStringRef(r, GUIColors.WHITE, 2 /* SOUND */);
+	if (stat === IE.IE_STR) return say(ref);
+	// the strings follow the main stat order and are back to back (only ruined by IE_STREXTRA)
+	if (stat >= IE.IE_INT && stat <= IE.IE_CHR) return say(ref + 8 * (stat - IE.IE_INT + 1));
+	// these two have strrefs right after
+	if (stat === IE.IE_MAXHITPOINTS || stat === IE.IE_ARMORCLASS) {
+		return say(ref + 8 * (IE.IE_CHR - IE.IE_INT + 1 + stat - IE.IE_MAXHITPOINTS + 1));
+	}
+	if (stat === IE.IE_FREESLOTS) {
+		ref += 8 * (IE.IE_CHR - IE.IE_INT + 1 + IE.IE_ARMORCLASS + 1);
+		return say(ref);
+	}
+}
+
 function attackAction(sender, action, runtime) {
 	if (sender.Type !== ST_ACTOR) {
 		sender.releaseCurrentAction();
@@ -4838,7 +4861,7 @@ export const actionLinksBatch = [
 				runtime.log?.("warning", `Action ${action.actionID}: target object not found`);
 				return;
 			}
-			const inv = tar.inventory ?? tar.services?.inventory;
+			const inv = tar.inventory;
 			if (!inv) return;
 			let x = inv.getSlotCount();
 			const area = tar.getCurrentArea();
@@ -6926,7 +6949,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeStoreMarkup (Actions.cpp:6408–6435) — iwd2; store seams; unverified, mechanically translated:
+	// ChangeStoreMarkup (Actions.cpp:6408–6435) — iwd2; store seams; verified (2026-11-20 sweep):
 	[
 		"changestoremarkup",
 		(sender, action, runtime) => {
@@ -6963,7 +6986,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySequenceGlobal (Actions.cpp:2173–2177) — value from a variable; unverified, mechanically translated:
+	// PlaySequenceGlobal (Actions.cpp:2173–2177) — value from a variable; verified (2026-11-20 sweep):
 	[
 		"playsequenceglobal",
 		(sender, action, runtime) => {
@@ -6972,7 +6995,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio; unverified, mechanically translated:
+	// PlaySoundPoint (Actions.cpp:1945–1949) — spatial audio; verified (2026-11-20 sweep):
 	[
 		"playsoundpoint",
 		(sender, action, runtime) => {
@@ -6980,7 +7003,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySoundNotRanged (Actions.cpp:1951–1955) — screen action audio; unverified, mechanically translated:
+	// PlaySoundNotRanged (Actions.cpp:1951–1955) — screen action audio; verified (2026-11-20 sweep):
 	[
 		"playsoundnotranged",
 		(sender, action, runtime) => {
@@ -7036,7 +7059,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// PickUpItem (Actions.cpp:6361–6406) — from GUIScript with trivial changes; unverified, mechanically translated:
+	// PickUpItem (Actions.cpp:6361–6406) — from GUIScript with trivial changes; verified (2026-11-20 sweep):
 	[
 		"pickupitem",
 		(sender, action, runtime) => {
@@ -7071,7 +7094,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySequenceTimed (Actions.cpp:2115–2131) — pst; unverified, mechanically translated:
+	// PlaySequenceTimed (Actions.cpp:2115–2131) — pst; verified (2026-11-20 sweep):
 	[
 		"playsequencetimed",
 		(sender, action, runtime) => {
@@ -7095,7 +7118,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// WaitAnimation (Actions.cpp:2134–2151) — iwd2; unverified, mechanically translated:
+	// WaitAnimation (Actions.cpp:2134–2151) — iwd2; verified (2026-11-20 sweep):
 	[
 		"waitanimation",
 		(sender, action, runtime) => {
@@ -7137,7 +7160,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// PickPockets (Actions.cpp:4647–4789) — FT_MISC=32, XP_PICKPOCKET=3, Verbal PickedPocket=69/InventoryFull=110; unverified, mechanically translated:
+	// PickPockets (Actions.cpp:4647–4789) — FT_MISC=32, XP_PICKPOCKET=3, Verbal PickedPocket=69; verified (2026-11-21 sweep):
 	[
 		"pickpockets",
 		(sender, action, runtime) => {
@@ -7209,7 +7232,15 @@ export const actionLinksBatch = [
 				const roll = runtime.roll?.(1, 20, 0) ?? 0;
 				const level = scr.getXPLevel(true);
 				const wismod = scr.getAbilityBonus(IE.IE_WIS);
-				runtime.displayRollStringName?.(sender, 10 + skill, roll + level, wismod);
+				// ~Pick pocket check. (10 + skill w/Dex bonus) %d vs. ((d20 + level) + Wisdom) %d + %d.~
+				runtime.displaymsg?.displayRollStringName(
+					ieStrRef.ROLL12,
+					GUIColors.LIGHTGREY,
+					snd,
+					10 + skill,
+					roll + level,
+					wismod,
+				);
 				check = 10 + skill > roll + level + wismod;
 				if (skill === 0) check = true; // a trained skill, make sure we fail
 			} else {
@@ -7262,7 +7293,16 @@ export const actionLinksBatch = [
 					return;
 				}
 				const item = new CREItem();
-				createItemCore(item, runtime.goldResRef ?? "MISC07", money, 0, 0, 0, itemCoreSvc(runtime));
+				createItemCore(
+					item,
+					(runtime.gameData ?? runtime.matching.game?.services?.gameData)?.GoldResRef ??
+						"MISC07" /* core->GoldResRef */,
+					money,
+					0,
+					0,
+					0,
+					itemCoreSvc(runtime),
+				);
 				scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) - money);
 				if (ASI.SUCCESS !== snd.inventory.addSlotItem(item, SLOT_ONLYINVENTORY)) {
 					map.addItemToLocation(snd.Pos, item); // drop it at my feet
@@ -7286,7 +7326,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// TakeItemList (Actions.cpp:4792–4807) — gemrb extension; unverified, mechanically translated:
+	// TakeItemList (Actions.cpp:4792–4807) — gemrb extension; verified (2026-11-20 sweep):
 	[
 		"takeitemlist",
 		(sender, action, runtime) => {
@@ -7361,7 +7401,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementKillStat (Actions.cpp:7386–7402) — beasts.ini killvar; unverified, mechanically translated:
+	// IncrementKillStat (Actions.cpp:7386–7402) — beasts.ini killvar; verified (2026-11-20 sweep):
 	[
 		"incrementkillstat",
 		(sender, action, runtime) => {
@@ -7409,7 +7449,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetToken2DA (Actions.cpp:7665–7681) — GemRB specific; unverified, mechanically translated:
+	// SetToken2DA (Actions.cpp:7665–7681) — GemRB specific; verified (2026-11-20 sweep):
 	[
 		"settoken2da",
 		(sender, action, runtime) => {
@@ -7428,7 +7468,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Synonyms from the actionnames table (GameScript.cpp); unverified, mechanically translated:
+	// Synonyms from the actionnames table (GameScript.cpp); verified against the actionnames table (2026-11-21 sweep):
 	["setname", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
 	["setapparentnamestrref", (s, a, r) => lookupActionHandler("setapparentname")?.(s, a, r), 0],
 	["setregularnamestrref", (s, a, r) => lookupActionHandler("setregularname")?.(s, a, r), 0],
@@ -7538,7 +7578,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayBardSong (Actions.cpp:6003–6013) — songs array Actions.cpp:6002; unverified, mechanically translated:
+	// PlayBardSong (Actions.cpp:6003–6013) — songs array Actions.cpp:6002; verified (2026-11-20 sweep):
 	[
 		"playbardsong",
 		(sender, action) => {
@@ -7595,7 +7635,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DemoEnd (Actions.cpp:4923–4931) — BG2 demo end; unverified, mechanically translated:
+	// DemoEnd (Actions.cpp:4923–4931) — BG2 demo end; verified (2026-11-20 sweep):
 	[
 		"demoend",
 		(sender, action, runtime) => {
@@ -7784,7 +7824,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// MoveToCampaign (Actions.cpp:7877–7881) — not implemented upstream; unverified, mechanically translated:
+	// MoveToCampaign (Actions.cpp:7877–7881) — not implemented upstream; verified (2026-11-20 sweep):
 	[
 		"movetocampaign",
 		(sender, action, runtime) => {
@@ -8042,7 +8082,7 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("forcerandomencounter")?.(s, a, r),
 		0,
 	],
-	// ReturnToStartLocation (Actions.cpp:1447–1471) — iwd2; unverified, mechanically translated:
+	// ReturnToStartLocation (Actions.cpp:1447–1471) — iwd2; verified (2026-11-20 sweep):
 	[
 		"returntostartloc",
 		(sender, action, runtime) => {
@@ -8068,7 +8108,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// FloatMessageFixedRnd (Actions.cpp:1712–1722) — unused in the original; unverified, mechanically translated:
+	// FloatMessageFixedRnd (Actions.cpp:1712–1722) — unused in the original; verified (2026-11-20 sweep):
 	[
 		"floatmessagefixedrnd",
 		(sender, action, runtime) => {
@@ -8080,7 +8120,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ActivatePortalCursor (Actions.cpp:6642–6663) — PORTAL_CURSOR=1 (Scriptable.h:44); unverified, mechanically translated:
+	// ActivatePortalCursor (Actions.cpp:6642–6663) — PORTAL_CURSOR=1 (Scriptable.h:44); verified (2026-11-20 sweep):
 	[
 		"activateportalcursor",
 		(sender, action) => {
@@ -8095,7 +8135,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EnablePortalTravel (Actions.cpp:6665–6686) — PORTAL_TRAVEL=2 (Scriptable.h:45); unverified, mechanically translated:
+	// EnablePortalTravel (Actions.cpp:6665–6686) — PORTAL_TRAVEL=2 (Scriptable.h:45); verified (2026-11-20 sweep):
 	[
 		"enableportaltravel",
 		(sender, action) => {
@@ -8118,7 +8158,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// deathmatchposition* are nullptr stubs in the actionnames table; unverified, mechanically translated:
+	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:604–606): upstream warns "Unknown" once, then NoAction; verified (2026-11-21 sweep):
 	["deathmatchpositionarea", () => {}, 0],
 	["deathmatchpositionglobal", () => {}, 0],
 	["deathmatchpositionlocal", () => {}, 0],
@@ -8169,7 +8209,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// More actionnames-table synonyms / stubs (GameScript.cpp); unverified, mechanically translated:
+	// More actionnames-table synonyms / stubs (GameScript.cpp:503, 540, 900, 1064); verified (2026-11-21 sweep):
 	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
@@ -8297,7 +8337,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChunkCreature (Actions.cpp:7732–7742) — should be more graphical; unverified, mechanically translated:
+	// ChunkCreature (Actions.cpp:7732–7742) — should be more graphical; verified (2026-11-20 sweep):
 	[
 		"chunkcreature",
 		(sender, action, runtime) => {
@@ -8403,7 +8443,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetGlobalRandom (Actions.cpp:113–125) — setglobalrandomplus rolls; unverified, mechanically translated:
+	// SetGlobalRandom (Actions.cpp:113–125) — setglobalrandomplus rolls; verified (2026-11-20 sweep):
 	[
 		"setglobalrandomplus",
 		(sender, action, runtime) => {
@@ -8424,7 +8464,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// FloatRebus (Actions.cpp:7365–7384) — PST hardcoded DABUS rebus; unverified, mechanically translated:
+	// FloatRebus (Actions.cpp:7365–7384) — PST hardcoded DABUS rebus; verified (2026-11-20 sweep):
 	[
 		"floatrebus",
 		(sender, action, runtime) => {
@@ -8454,7 +8494,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetupWishObject (Actions.cpp:7652–7660) — column from target wisdom; unverified, mechanically translated:
+	// SetupWishObject (Actions.cpp:7652–7660) — column from target wisdom; verified (2026-11-20 sweep):
 	[
 		"setupwishobject",
 		(sender, action, runtime) => {
@@ -8467,7 +8507,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PermanentStatChange (Actions.cpp:337–369) — pst; DM_LOWER=1/DM_RAISE=2/DM_SET=3; unverified, mechanically translated:
+	// PermanentStatChange (Actions.cpp:337–369) — pst; DM_LOWER=1/DM_RAISE=2/DM_SET=3; verified (2026-11-20 sweep):
 	[
 		"permanentstatchange",
 		(sender, action, runtime) => {
@@ -8484,6 +8524,7 @@ export const actionLinksBatch = [
 					break;
 				case 2: // DM_RAISE
 					value = actor.getBase(stat) + action.int2Parameter;
+					if (actor.InParty) permanentStatChangeFeedback(stat, actor, runtime); // was missing
 					break;
 				case 3: // DM_SET
 				default:
@@ -8494,7 +8535,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetPCStatsTokens/setfavouritestokens (Actions.cpp:7768–7793) — unverified, mechanically translated:
+	// SetPCStatsTokens/setfavouritestokens (Actions.cpp:7768–7793) — verified (2026-11-21 sweep):
 	[
 		"setfavouritestokens",
 		(sender, action, runtime) => {
@@ -8513,11 +8554,15 @@ export const actionLinksBatch = [
 			// kill stats
 			runtime.setTokenAsString?.("KILLCOUNT", actor.PCStats.KillsTotalCount);
 			runtime.setTokenAsString?.("KILLCOUNTCHAPTER", actor.PCStats.KillsChapterCount);
-			runtime.tokenDictionary.BESTKILL = runtime.getString?.(actor.PCStats.BestKilledName) ?? "";
+			// core->GetTokenDictionary()["BESTKILL"] (:7792): this wrote a property onto the Map
+			runtime.tokenDictionary.set(
+				"BESTKILL",
+				runtime.getString?.(actor.PCStats.BestKilledName) ?? "",
+			);
 		},
 		0,
 	],
-	// SpellCastEffect (Actions.cpp:7419–7474) — iwd casting glow + voice; unverified, mechanically translated:
+	// SpellCastEffect (Actions.cpp:7419–7474) — iwd casting glow + voice; verified (2026-11-20 sweep):
 	[
 		"spellcasteffect",
 		(sender, action, runtime) => {
@@ -8525,7 +8570,9 @@ export const actionLinksBatch = [
 			const actor = asActor(src);
 			if (!actor) return;
 			const sparkle = action.int0Parameter;
-			const opcode = actor.fxqueue.svc().resolveEffect({ name: "IWDCastingGlow", opcode: -1 });
+			// fx_iwd_casting_glow_ref = { "CastingGlow2", -1 } (Actions.cpp:7417); "IWDCastingGlow"
+			// is not an effect name, so the glow never resolved
+			const opcode = actor.fxqueue.svc().resolveEffect({ name: "CastingGlow2", opcode: -1 });
 			const fx = actor.fxqueue.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
 			if (!fx) return;
 			// voice (SFXChannel by party/EA); string1 is the starting sound on the Casting channel
@@ -8551,7 +8598,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SpellHitEffectSprite (Actions.cpp:7481–7531) — vvc over target; unverified, mechanically translated:
+	// SpellHitEffectSprite (Actions.cpp:7481–7531) — vvc over target; verified (2026-11-20 sweep):
 	[
 		"spellhiteffectsprite",
 		(sender, action, runtime) => {
@@ -8586,7 +8633,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SpellHitEffectPoint (Actions.cpp:7533–7567) — vvc at point; unverified, mechanically translated:
+	// SpellHitEffectPoint (Actions.cpp:7533–7567) — vvc at point; verified (2026-11-20 sweep):
 	[
 		"spellhiteffectpoint",
 		(sender, action, runtime) => {

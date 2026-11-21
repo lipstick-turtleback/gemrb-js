@@ -328,3 +328,26 @@ test("a silent GetItem probe logs nothing; a bad random item logs upstream's err
 		false,
 	);
 });
+
+test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3510–3539, Actions.cpp:6408)", {
+	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { eng } = await bootItemArena();
+	const rt = eng.game.services.scriptRuntime;
+	const store = rt.setCurrentStore("TEMPLE", 7);
+	assert.equal(store, eng.gameData.getStore("TEMPLE"), "was a {Name, owner} stand-in");
+	assert.equal(store.getOwnerID(), 7);
+	rt.closeCurrentStore();
+	const { defineStringUnion } = await import("../src/core/GameScript/ActionParams.js");
+	const act = defineStringUnion({
+		string0Parameter: "TEMPLE",
+		int0Parameter: 150,
+		int1Parameter: 40,
+		int2Parameter: 5,
+	});
+	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
+	actionLinksBatch.find(([n]) => n === "changestoremarkup")[1]({}, act, rt);
+	const s = eng.gameData.getStore("TEMPLE");
+	assert.deepEqual([s.SellMarkup, s.BuyMarkup, s.DepreciationRate], [150, 40, 5]);
+	assert.equal(rt.getCurrentStore(), null, "closed again");
+});

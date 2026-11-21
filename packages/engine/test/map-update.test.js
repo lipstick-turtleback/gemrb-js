@@ -248,7 +248,9 @@ test("movement backs off without stepping, repaths for nearby actors and enables
 		doStep: (_, speed, time) => trace.push(["step", speed, time]),
 		applyNPCBump: (_, duration) => trace.push(["bump", duration]),
 	});
-	const pc = addActor(map, "pc", 0, { InParty: 1, calculateSpeed: () => 4 });
+	const pc = addActor(map, "pc", 0, { InParty: 1 });
+	pc.calculateSpeed = () => 4; // SetSpeed = CalculateSpeed (Actor.h:719)
+	pc.setSpeed(false);
 	pc.setBase(IE.IE_EA, IE.EA_PC);
 	pc.activate();
 	pc.Destination = new Point(100, 0);

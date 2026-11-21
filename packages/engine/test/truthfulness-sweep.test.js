@@ -480,3 +480,18 @@ test("Highlightable members default as upstream; a container outline draws (High
 	c.drawOutline(new Point(0, 0));
 	assert.ok(drawn.length >= 1 && drawn.every((col) => col && "r" in col));
 });
+
+test("CanMoveItem: 0 undroppable, -1 an item, the stack for gold (Interface.cpp:3632–3645)", async () => {
+	const { canMoveItem } = await import("../src/core/Interface.js");
+	const svc = { goldResRef: "MISC07", hasFeature: () => false };
+	assert.equal(canMoveItem({ Flags: 8, ItemResRef: "SW1H01", Usages: [1] }, svc), 0);
+	assert.equal(
+		canMoveItem(
+			{ Flags: 8, ItemResRef: "SW1H01", Usages: [1] },
+			{ ...svc, hasFeature: () => true },
+		),
+		-1,
+	);
+	assert.equal(canMoveItem({ Flags: 0, ItemResRef: "SW1H01", Usages: [1] }, svc), -1);
+	assert.equal(canMoveItem({ Flags: 0, ItemResRef: "misc07", Usages: [25] }, svc), 25);
+});

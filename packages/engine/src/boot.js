@@ -16,7 +16,6 @@ import {
 	finishChargen,
 	getClabForKitRow,
 	getClassProgress,
-	getConstitutionBonus,
 	getIWD2KitIndex,
 	getNextLevelExp,
 	ISCLASS,
@@ -45,6 +44,7 @@ import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game, RestChecks } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
+import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
@@ -52,6 +52,7 @@ import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
+	canMoveItem,
 	ItemTypeTable,
 	loadGemRBFeatures,
 	readItemServices,
@@ -67,6 +68,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
+import { resRefEquals } from "./core/ie_types.js";
 import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
 import {
 	LOG_LEVEL,
@@ -91,9 +93,8 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
-import { Actor, updateActorConfig } from "./core/Scriptable/Actor.js";
+import { Actor, loadOverlayTables, updateActorConfig } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
-import { PCStatsStruct } from "./core/Scriptable/PCStatStruct.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
@@ -1519,7 +1520,6 @@ export async function bootEngine({
 		},
 		resolveEffect: (name) => fxServices.resolveEffect(name),
 		// PCStats (favourite spells/weapons, quickslots) — CreateStats ensures it
-		createPCStats: () => new PCStatsStruct(),
 		// ResetStats cleanup (Actor.cpp:2669–2684): boni reset before effects
 		// re-apply each refresh — without it ToHit/AC fx boni accumulate forever.
 		resetCleanup: (actor) => {
@@ -1704,6 +1704,10 @@ export async function bootEngine({
 	const classTables = initActorTables(gameData);
 	actorServices.classcount = classTables.classcount;
 	actorServices.numWeaponSlots = classTables.numWeaponSlots;
+	// pcf_xp's GUIScript call LUCommon.CanLevelUp (Actor.cpp:1263), via the core/LevelUp.js port
+	actorServices.canLevelUp = (pc) => canLevelUp(pc, gameData, classTables).can;
+	// overlay.2da → hcOverlays/hcLocations (InitActorTables, Actor.cpp:1805–1814)
+	Object.assign(actorServices, loadOverlayTables(gameData));
 	// Actor.cpp:1736–1747 — per-class spellbook configuration.
 	const clskills = gameData.loadTable("clskills", true);
 	const classSkillRows = { length: clskills?.getRowCount() ?? 0 };
@@ -1744,9 +1748,19 @@ export async function bootEngine({
 	actorServices.maxLevelForHpRoll = classTables.maxLevelForHpRoll;
 	actorServices.classesiwd2 = classTables.classesiwd2;
 	actorServices.className2ID = classTables.className2ID;
-	// GetHpAdjustment's CON bonus (Interface.cpp:3996, hpconbon columns).
+	// core->Get*Bonus (Interface.cpp:3955–4041) over the ability tables and gamedata's
+	// style/monk bonuses (GameData.cpp) — actors read them through their services
+	actorServices.getStrengthBonus = (column, value, ex) =>
+		gameData.getStrengthBonus(column, value, ex);
+	actorServices.getDexterityBonus = (column, value) => gameData.getDexterityBonus(column, value);
 	actorServices.getConstitutionBonus = (column, value) =>
-		getConstitutionBonus(gameData, column, value);
+		gameData.getConstitutionBonus(column, value);
+	actorServices.getLoreBonus = (column, value) => gameData.getLoreBonus(column, value);
+	actorServices.getWisdomBonus = (column, value) => gameData.getWisdomBonus(column, value);
+	actorServices.getWeaponStyleBonus = (style, stars, bonusType) =>
+		gameData.getWeaponStyleBonus(style, stars, bonusType);
+	actorServices.getMonkBonus = (bonusType, level, actor) =>
+		gameData.getMonkBonus(bonusType, level, actor);
 	actorServices.statConHpNormal = STAT_CON_HP_NORMAL;
 	actorServices.statConHpWarrior = STAT_CON_HP_WARRIOR;
 
@@ -2274,23 +2288,46 @@ export async function bootEngine({
 		rt.setTokenAsString = (name, value) => rt.tokenDictionary.set(name, String(value)); // Interface::SetTokenAsString
 		// Interface::SetCurrentStore/GetCurrentStore/CloseCurrentStore (Interface.cpp) and the
 		// EF_OPENSTORE event flag: the engine tracks which store a script opened; the host
-		// presents it (barter window) via eng.onStoreOpen. STO data is read by the host from
-		// the prefetched record, so the handle is just {Name, owner}.
+		// presents it (barter window) via eng.onStoreOpen. CurrentStore is the real cached
+		// Store from gamedata->GetStore (Interface.cpp:3510–3539); it was a {Name, owner}
+		// stand-in, so ChangeStoreMarkup's new markups were written to a throwaway object.
 		let currentStore = null;
 		script.runtime.getCurrentStore = () => currentStore;
-		script.runtime.setCurrentStore = (ref, owner) => {
-			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `StartStore ${ref}`, { store: ref, owner });
-			currentStore = { Name: ref, owner, getOwnerID: () => owner };
-			return currentStore;
-		};
 		script.runtime.closeCurrentStore = () => {
+			gameData.saveStore(currentStore); // CloseCurrentStore saves it (:3512)
 			currentStore = null;
 			storeEvents.onClose?.();
+		};
+		// core->CanMoveItem (Interface.cpp:3632): PickUpItem read an unset hook and never picked up
+		script.runtime.canMoveItem = (item) =>
+			canMoveItem(item, { hasFeature: hf, goldResRef: gameData.GoldResRef });
+		script.runtime.setCurrentStore = (ref, owner) => {
+			logTo(logger, LOG_LEVEL.MESSAGE, "Store", `StartStore ${ref}`, { store: ref, owner });
+			if (currentStore) {
+				if (resRefEquals(currentStore.Name, ref)) return currentStore;
+				script.runtime.closeCurrentStore(); // not simply delete the old store, but save it
+			}
+			currentStore = gameData.getStore(ref);
+			if (!currentStore) return null;
+			if (owner) currentStore.setOwnerID(owner);
+			return currentStore;
 		};
 		script.runtime.setEventFlag = (flag) => {
 			if (flag === EF_OPENSTORE && currentStore) storeEvents.onOpen?.(currentStore.Name);
 			else eventFlag |= flag;
 		};
+		// actors raise EF_PORTRAIT/EF_ACTION from their PCFs (core->SetEventFlag)
+		actorServices.setEventFlag = (flag) => script.runtime.setEventFlag(flag);
+		// pcf_reputation calls GameScript::RemoveRangerHood/RemovePaladinHood(actor, nullptr)
+		// directly (Actor.cpp:924–928)
+		const actionHandler = (name) => actionLinksBatch.find((link) => link[0] === name)?.[1];
+		actorServices.removeRangerHood = (actor) =>
+			actionHandler("removerangerhood")?.(actor, null, script.runtime);
+		actorServices.removePaladinHood = (actor) =>
+			actionHandler("removepaladinhood")?.(actor, null, script.runtime);
+		// Game::LeaveParty hands critical items to the protagonist through MoveItemCore
+		game.services.moveItemCore = (sender, target, resref, flags, setflag) =>
+			moveItemCore(sender, target, resref, flags, setflag, 0, script.runtime);
 		// Interface seams the action/trigger tables read off the runtime (all were
 		// unset, so ApplySpell*, ReallyForce-style effects, worldmap flag actions
 		// and GetCalendarDay were silent no-ops).
@@ -3003,7 +3040,7 @@ export async function bootEngine({
 						stealFailed: (pc) => {
 							const repmod = gameData.getReputationMod(2);
 							if (repmod) game.setReputation(game.reputation + repmod);
-							const ownerId = script?.runtime.getCurrentStore?.()?.owner;
+							const ownerId = script?.runtime.getCurrentStore?.()?.getOwnerID?.();
 							const owner = ownerId && (game.getActorByGlobalID?.(ownerId) ?? null);
 							if (!owner) return;
 							if (hf(GFFlags.STEAL_IS_ATTACK)) owner.attackedBy?.(pc);

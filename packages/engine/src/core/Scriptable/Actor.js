@@ -29,14 +29,16 @@ import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
+import { getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+import { Inventory, ieInventoryType } from "../Inventory.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
-import { getOrient, nextOrientation } from "../Orientation.js";
+import { getOrient, nextOrientation, prevOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
@@ -68,6 +70,7 @@ import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
+import { PCStatsStruct } from "./PCStatStruct.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
@@ -871,9 +874,14 @@ export class Actor extends Movable {
 		// Actor.cpp:1673 — ReverseToHit = HasFeature(REVERSE_TOHIT); true for every
 		// game except IWD2 (static upstream, instance here). BG2 boot injects the flag.
 		this.ReverseToHit = services.hasFeature?.(GFFlags.REVERSE_TOHIT) ? 1 : 0;
-		// The creature inventory is created by the CRE importer (ReadInventory,
-		// CREImporter.cpp:1090); until then `this.inventory ?? this.services.inventory`
-		// is the engine's injectable seam (Actor.cpp:267–270 value member in GemRB).
+		// Inventory inventory (Actor.h:478) — a value member set up in the ctor
+		// (Actor.cpp:267–270); ReadInventory (CREImporter.cpp:1088–1145) sizes it.
+		// Deviation: an injected `services.inventory` stands in for headless tests.
+		this.inventory = services.inventory ?? new Inventory(services);
+		if (!services.inventory) {
+			this.inventory.setInventoryType(ieInventoryType.CREATURE);
+			this.inventory.setOwner(this);
+		}
 		this.BaseStats = new Array(MAX_STATS).fill(0);
 		this.Modified = new Array(MAX_STATS).fill(0);
 		this.PrevStats = null;
@@ -893,6 +901,7 @@ export class Actor extends Movable {
 		this.creVersion = services.creVersion ?? CREVersion.V1_1;
 		this.Spawned = Boolean(services.spawned); // Actor.h — authored ARE or runtime spawn.
 		this.InParty = services.InParty ?? false; // Actor.h:466
+		this.GotLUFeedback = false; // Actor.h:499 — level-up feedback latch (pcf_xp)
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
 		this.deadArea = ""; // Actor.h — the area the actor died in (Reset on resurrect)
 		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
@@ -1016,7 +1025,7 @@ export class Actor extends Movable {
 
 	/** Rest (Actor.cpp:9315–9349). Spellbook charging uses the actor's book interface. */
 	rest(hours, game) {
-		const inventory = this.inventory ?? this.services.inventory;
+		const inventory = this.inventory;
 		const book = this.spellbook ?? this.services.spellbook;
 		if (hours < 8) {
 			const data = this.services.gameData ?? game.services.gameData;
@@ -1071,13 +1080,24 @@ export class Actor extends Movable {
 		return Boolean(this.InParty || this.InternalFlags & IF.FROMGAME);
 	}
 
-	/** SetPersistent (Actor.cpp:5755–5776). PC stats and quick-slot initialization are injected. */
-	setPersistent(slot) {
-		this.InParty = slot < 0 ? 0 : slot & 0xff;
-		if (slot < 0) this.InternalFlags &= ~IF.FROMGAME;
-		else {
-			this.InternalFlags |= IF.FROMGAME;
-			this.services.initPersistentStats?.(this);
+	/** SetPersistent (Actor.cpp:5755–5776). */
+	setPersistent(partyslot) {
+		if (partyslot < 0) {
+			// demote actor to be saved in area (after moving between areas)
+			this.InParty = 0;
+			this.InternalFlags &= ~IF.FROMGAME;
+			return;
+		}
+		this.InParty = partyslot & 0xff;
+		this.InternalFlags |= IF.FROMGAME;
+		// if an actor is coming from a game, it should have these too
+		this.createStats();
+		// ensure QSlots are set up to be what the class needs
+		this.initButtons(this.getActiveClass(), false);
+		if (this.PCStats.QuickWeaponSlots?.[0] !== 0xffff) return;
+		// ReinitQuickSlots does not take care of weapon slots, so do it manually
+		for (let i = 0; i < 4; i++) {
+			this.setupQuickSlot(i + 16 /* ACT_WEAPON1 */, Inventory.getWeaponSlotFromQuick(i), 0);
 		}
 	}
 
@@ -1164,26 +1184,9 @@ export class Actor extends Movable {
 		return !game?.hofMode || (pc && !(this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_DRIVEN));
 	}
 
+	/** SetSpeed (Actor.h:719) — walkScale = CalculateSpeed(feedback). */
 	setSpeed(feedback) {
-		const supplied = this.services.calculateSpeed?.(this, feedback);
-		if (supplied !== undefined) {
-			this.walkScale = supplied;
-			return;
-		}
-		const { hasFeature } = this.svc();
-		const weight = (this.inventory ?? this.services.inventory)?.getWeight() ?? 0;
-		const maxWeight = this.services.getMaxEncumbrance?.(this) ?? Infinity;
-		const exempt = this.getBase(IE.IE_EA) > IE.EA_GOODCUTOFF && !this.third;
-		const factor = weight <= maxWeight || exempt ? 1 : weight <= maxWeight * 2 ? 2 : 123456789;
-		if (feedback && factor !== 1) this.services.encumbranceFeedback?.(this, factor === 2);
-		if (hasFeature(GFFlags.RESDATA_INI)) {
-			const { runScale = 0, walkScale = 0 } = this.services.getMovementScales?.(this) ?? {};
-			this.walkScale =
-				factor <= 2 ? ((this.InternalFlags & IF.RUNNING && runScale) || walkScale) * factor : 0;
-		} else {
-			const rate = Math.trunc(this.getStat(IE.IE_MOVEMENTRATE) / factor);
-			this.walkScale = rate ? Math.trunc(1500 / rate) : 0;
-		}
+		this.walkScale = this.calculateSpeed(feedback);
 	}
 
 	/** WalkTo / NewPath (Actor.cpp:8293–8323). */
@@ -1492,7 +1495,7 @@ export class Actor extends Movable {
 		pcf_sanctuary(
 			this,
 			this.Modified[IE.IE_SANCTUARY],
-			this.Modified[IE.IE_SANCTUARY] & ~(1 << OV.SANCTUARY),
+			this.Modified[IE.IE_SANCTUARY] & ~(1 << OV.OV_SANCTUARY),
 		);
 		const queue = this.fxqueue;
 		const opcode = queue ? queue.svc().resolveEffect("Cure:Sanctuary") : 0xffffffff;
@@ -1640,7 +1643,7 @@ export class Actor extends Movable {
 			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_HASTED) bonus += 2;
 		} else {
 			base = this.getStat(IE.IE_NUMBEROFATTACKS);
-			const inventory = this.inventory ?? s.inventory;
+			const inventory = this.inventory;
 			if (inventory?.fistsEquipped?.()) {
 				bonus = s.getMonkBonus?.(0, this.getMonkLevel(), this) ?? 0;
 			}
@@ -1657,7 +1660,7 @@ export class Actor extends Movable {
 		let dexbonus = this.getAbilityBonus(IE.IE_DEX);
 		if (dexbonus) {
 			// max dex bonus derived from 8-spell failure (robes have no limit).
-			const inventory = this.inventory ?? s.inventory;
+			const inventory = this.inventory;
 			const armtype = inventory?.getArmorItemType?.() ?? 0;
 			let armor = s.getArmorFailure?.(armtype) ?? 0;
 			if (armor) {
@@ -1804,7 +1807,7 @@ export class Actor extends Movable {
 	meleePenalty() {
 		const s = this.services;
 		if (this.getMonkLevel()) return 0;
-		const inventory = this.inventory ?? s.inventory;
+		const inventory = this.inventory;
 		if (inventory?.fistsEquipped?.()) return -4;
 		return 0;
 	}
@@ -1835,7 +1838,7 @@ export class Actor extends Movable {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
 		const s = this.services;
-		const inventory = this.inventory ?? s.inventory;
+		const inventory = this.inventory;
 		const armorType = inventory?.getArmorItemType?.() ?? 0;
 		let penalty = s.getArmorPenalty?.(armorType) ?? 0;
 		const weightClass = this.getArmorWeightClass(armorType);
@@ -1883,7 +1886,7 @@ export class Actor extends Movable {
 
 	/** GetEncumbranceFactor (Actor.cpp:2623–2641) — speed divisor by load. */
 	getEncumbranceFactor(feedback = false) {
-		const inventory = this.inventory ?? this.services.inventory;
+		const inventory = this.inventory;
 		const encumbrance = inventory?.getWeight?.() ?? 0;
 		const maxWeight = this.getMaxEncumbrance();
 		if (encumbrance <= maxWeight || (this.BaseStats[IE.IE_EA] > IE.EA_GOODCUTOFF && !this.third))
@@ -1910,7 +1913,7 @@ export class Actor extends Movable {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
 		const s = this.services;
-		const inventory = this.inventory ?? s.inventory;
+		const inventory = this.inventory;
 		const armorType = inventory?.getArmorItemType?.() ?? 0;
 		const penalty = s.getArmorFailure?.(armorType) ?? 0;
 		result.armor = penalty;
@@ -2478,8 +2481,7 @@ export class Actor extends Movable {
 			return;
 		}
 		this.InternalFlags &= ~IF.PST_WMAPPING;
-		// (the inventory guard is a port concession — headless mock actors have none)
-		if (effinit && this.inventory) {
+		if (effinit) {
 			if (this.InternalFlags & IF.GOTAREA) return;
 			this.InternalFlags |= IF.GOTAREA;
 			// ApplyFeats/ApplyExtraSettings are IWD2-only (this.third) — skipped on BG2.
@@ -2817,12 +2819,9 @@ export class Actor extends Movable {
 			if (vvc.effect_owned) vvc.active = false;
 		}
 
-		// 2. locked palette for petrified / frozen (presentation seam)
-		if (s.setLockedPalette) {
-			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_PETRIFIED) s.setLockedPalette(this, "fullstone");
-			else if (this.Modified[IE.IE_STATE_ID] & IE.STATE_FROZEN)
-				s.setLockedPalette(this, "fullwhite");
-		}
+		// 2. palette changes not caused by persistent effects (Actor.cpp:2747–2752)
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_PETRIFIED) this.setLockedPalette(fullstone);
+		else if (this.Modified[IE.IE_STATE_ID] & IE.STATE_FROZEN) this.setLockedPalette(fullwhite);
 
 		// 3. 3ed save bonuses, given BEFORE the effects so they may roll extra
 		if (s.third) {
@@ -3564,6 +3563,11 @@ export class Actor extends Movable {
 		this.registerPCF(IE.IE_MORALE, pcf_morale);
 		this.registerPCF(IE.IE_MORALEBREAK, pcf_morale_break);
 		this.registerPCF(IE.IE_CLASS, pcf_class);
+		// the rest of post_change_functions (Actor.cpp:1525–1558), by PCF_NAMES slot
+		for (const [stat, name] of Object.entries(PCF_NAMES)) {
+			const fn = PCF_FUNCTIONS[name];
+			if (fn) this.registerPCF(Number(stat), fn);
+		}
 		for (const [stat, callback] of levelChangePCFs) this.registerPCF(stat, callback);
 	}
 
@@ -4521,7 +4525,7 @@ export class Actor extends Movable {
 
 	/** CreateStats (Actor.cpp:6522–6527) — mechanical port, unverified (ensure PCStats). */
 	createStats() {
-		if (!this.PCStats) this.PCStats = this.services.createPCStats?.() ?? {};
+		if (!this.PCStats) this.PCStats = new PCStatsStruct(); // Actor.cpp:6522–6527
 	}
 
 	/** DestroySelf (Actor.cpp:5778–5786) — mechanical port, unverified (cleanup flag + searchmap clear). */
@@ -4819,8 +4823,7 @@ export class Actor extends Movable {
 	findOverlay(index) {
 		if (index >= OVERLAY_COUNT) return null;
 		// faster than hasvvccell: knows where to look; returns the vvc for manipulation
-		const resource = this.services.overrideVVC?.(this, index) ?? "";
-		const arr = this.getVVCCells(resource);
+		const arr = this.getVVCCells(overrideVVC(this, index));
 		return arr[0] ?? null;
 	}
 
@@ -7387,8 +7390,7 @@ export class Actor extends Movable {
 
 	/** RemoveVVCells (Actor.cpp:9258–9268) — reviewed against upstream. */
 	removeVVCells(vvcIdx) {
-		const resource = this.services.overrideVVC?.(this, vvcIdx) ?? "";
-		for (const vvc of this.getVVCCells(resource)) {
+		for (const vvc of this.getVVCCells(overrideVVC(this, vvcIdx))) {
 			vvc.setPhase?.(2 /* P_RELEASE */);
 		}
 	}
@@ -8622,8 +8624,8 @@ export class Actor extends Movable {
 			// skip two overlays if fx_disable_overlay_modifier is in effect (bg2 demi-liches)
 			if (
 				this.Modified[IE.IE_DISABLEOVERLAY] &&
-				(vvc.ResName === this.services.overrideVVC?.(this, 1 /* OV_BOUNCE */) ||
-					vvc.ResName === this.services.overrideVVC?.(this, 2 /* OV_SPELLTRAP */))
+				(vvc.ResName === overrideVVC(this, OV.OV_BOUNCE) ||
+					vvc.ResName === overrideVVC(this, OV.OV_SPELLTRAP))
 			) {
 				i++;
 				continue;
@@ -9081,7 +9083,7 @@ function pcf_level(actor, oldValue, newValue, baseClass = 0) {
 	actor.setBase(IE.IE_CLASSLEVELSUM, sum);
 	actor.setupFist();
 	if (newValue !== oldValue) actor.applyKit(false, baseClass, newValue - oldValue);
-	// Actor.cpp:969 also resets the XP feedback latch used by the unported pcf_xp.
+	actor.GotLUFeedback = false; // Actor.cpp:969
 }
 
 /** pcf_class (Actor.cpp:1046–1060) prepares class state before level callbacks run. */
@@ -9210,24 +9212,324 @@ export function pcf_stat_cha(actor, _o, n) {
 /** OVERLAY_COUNT (overlays.h:14) — the IE_SANCTUARY bitfield width. */
 export const OVERLAY_COUNT = 32;
 
+// EE overlay-graphic overrides (OverrideVVC, Actor.cpp:1294–1307): the effect's Resource
+// replaces the overlay.2da bam when one of these effects is active with Parameter2 1
+const OVERLAY_REFS = {
+	[OV.OV_SANCTUARY]: "Overlay:Sanctuary",
+	[OV.OV_ENTANGLE]: "Overlay:Entangle",
+	[OV.OV_MINORGLOBE]: "Overlay:MinorGlobe",
+	[OV.OV_SHIELDGLOBE]: "Overlay:ShieldGlobe",
+	[OV.OV_WEB]: "Overlay:Web",
+	[OV.OV_GREASE]: "Overlay:Grease",
+};
+
 /**
- * pcf_sanctuary (Actor.cpp:1367–1382) — the sanctuary/globe overlay re-assert.
- * Walks the changed overlay bits (`newValue ^ oldValue`) over OVERLAY_COUNT and
- * adds (handle_overlay) or removes (RemoveVVCells) each overlay's VVC. Both are
- * presentation (rule 5), so this rides the `onOverlayChange` host seam
- * ({ actor, overlay, active }) — the sim-side twin is pcf.js pcfSanctuary.
- * OV_SANCTUARY=0 / OV_SHIELDGLOBE=3 / OV_MINORGLOBE=6 (overlays.h).
+ * OverrideVVC (Actor.cpp:1289–1322) — the VVC/BAM resref of overlay `idx`: the
+ * overlay.2da column 0 entry (hcOverlays, loaded by InitActorTables), an active
+ * EE Overlay:* effect's resource, or the big resilient sphere for large actors.
+ */
+export function overrideVVC(actor, idx) {
+	let overlayGfx = actor.svc().hcOverlays?.[idx]?.bam ?? "";
+	if (idx <= OV.OV_MINORGLOBE && idx !== OV.OV_SPELLTRAP) {
+		const fx = actor.fxqueue?.hasEffectWithParam(OVERLAY_REFS[idx], 1);
+		if (fx?.Resource) overlayGfx = fx.Resource;
+	}
+	// iwds have two sizes for Otiluke's resilient sphere spwi413; bg2 uses the GOI overlay number
+	if (idx === OV.OV_RESILIENT && actor.circleSize > 2) overlayGfx = "ORSPHEB";
+	return overlayGfx;
+}
+
+/** handle_overlay (Actor.cpp:1324–1350) — attach overlay `idx`'s VVC once. */
+export function handle_overlay(actor, idx) {
+	if (idx >= OVERLAY_COUNT || actor.findOverlay(idx)) return;
+	const overlayGfx = overrideVVC(actor, idx);
+	const sca = actor.services.gameData?.getScriptedAnimation?.(overlayGfx, false) ?? null;
+	if (!sca) return;
+	// many are stored as bams and can't be translucent by default
+	sca.setBlend();
+	// always drawn for party members; the rest must not be invisible to have it
+	// (IE_AVATARREMOVAL and unscheduled are handled by not drawing at all)
+	if (
+		!actor.InParty &&
+		actor.Modified[IE.IE_STATE_ID] & (actor.svc().stateInvisible ?? 0) &&
+		!((actor.svc().hcOverlays?.[idx]?.flags ?? 0) & HC_INVISIBLE)
+	) {
+		return;
+	}
+	// the UNDER column: drawn below the actor
+	if ((actor.svc().hcLocations ?? 0) & (1 << idx)) sca.ZOffset = -1;
+	actor.addVVCell(sca);
+}
+const HC_INVISIBLE = 1; // Actor.cpp:215
+
+/** pcf_entangle (Actor.cpp:1352–1361) — de/activates the entangle overlay. */
+export function pcf_entangle(actor, oldValue, newValue) {
+	if (newValue & 1) handle_overlay(actor, OV.OV_ENTANGLE);
+	if (oldValue & 1) actor.removeVVCells(OV.OV_ENTANGLE);
+}
+
+/**
+ * pcf_sanctuary (Actor.cpp:1363–1382) — de/activates the sanctuary and the other
+ * overlays: unlike the IE, GemRB uses this stat as the overlay.2da bitfield.
  */
 export function pcf_sanctuary(actor, oldValue, newValue) {
 	const changed = (newValue ^ oldValue) >>> 0;
 	if (!changed) return;
-	const { onOverlayChange } = actor.svc();
-	if (!onOverlayChange) return;
 	for (let i = 0; i < OVERLAY_COUNT; i++) {
 		const mask = (1 << i) >>> 0;
 		if (changed & mask) {
-			if (newValue & mask) onOverlayChange({ actor, overlay: i, active: true });
-			else if (oldValue & mask) onOverlayChange({ actor, overlay: i, active: false });
+			if (newValue & mask) handle_overlay(actor, i);
+			else if (oldValue & mask) actor.removeVVCells(i);
 		}
 	}
+}
+
+/** The single-overlay PCFs (Actor.cpp:1384–1443): bit 0 (any value for bounce) adds it. */
+function overlayPCF(idx, anyValue = false) {
+	return (actor, oldValue, newValue) => {
+		if (anyValue ? newValue : newValue & 1) {
+			handle_overlay(actor, idx);
+			return;
+		}
+		if (anyValue ? oldValue : oldValue & 1) actor.removeVVCells(idx);
+	};
+}
+export const pcf_shieldglobe = overlayPCF(OV.OV_SHIELDGLOBE);
+export const pcf_minorglobe = overlayPCF(OV.OV_MINORGLOBE);
+export const pcf_grease = overlayPCF(OV.OV_GREASE);
+// the web effect also immobilizes the actor
+export const pcf_web = overlayPCF(OV.OV_WEB);
+export const pcf_bounce = overlayPCF(OV.OV_BOUNCE, true);
+
+// Locked palettes for petrified/frozen actors (Actor.cpp:198–199, 1099–1101)
+const ICE_GRADIENT = 71;
+const STONE_GRADIENT = 93;
+const fullwhite = Object.freeze(new Array(7).fill(ICE_GRADIENT));
+const fullstone = Object.freeze(new Array(7).fill(STONE_GRADIENT));
+const EF_PORTRAIT = 4; // Interface.h:156
+const EF_ACTION = 8; // Interface.h:157
+
+/**
+ * UpdateHappiness (Actor.cpp:870–903) — party mood from happy.2da at the party
+ * reputation; on change (after startup) speak the mood line, and at the
+ * breaking point leave the party unless IgnoreReputationBreakingPoint is active.
+ */
+function UpdateHappiness(actor) {
+	if (!actor.InParty) return;
+	const s = actor.svc();
+	if (!s.hasFeature?.(GFFlags.HAPPINESS)) return;
+	if (!actor.PCStats) return;
+	const game = s.game;
+	const newHappiness = getHappiness(actor, game?.reputation ?? 0, s.gameData);
+	if (newHappiness === actor.PCStats.Happiness) return;
+	actor.PCStats.Happiness = newHappiness;
+	if (!actor.Ticks) return; // skip feedback on startup
+	switch (newHappiness) {
+		case -80:
+			actor.verbalConstant(Verbal.Unhappy, 1, 8 /* DS_QUEUE */);
+			break;
+		case -160:
+			actor.verbalConstant(Verbal.UnhappySerious, 1, 8 /* DS_QUEUE */);
+			break;
+		case -300: {
+			actor.verbalConstant(Verbal.BreakingPoint, 1, 8 /* DS_QUEUE */);
+			const fx = actor.fxqueue?.hasEffect("IgnoreReputationBreakingPoint");
+			if (!fx && actor !== game?.getPC(0, false)) game?.leaveParty(actor);
+			break;
+		}
+		case 80:
+			actor.verbalConstant(Verbal.Happy, 1, 8 /* DS_QUEUE */);
+			break;
+		default:
+			break; // case 0
+	}
+}
+
+/** pcf_reputation (Actor.cpp:904–931) — rangers/paladins fall at low reputation. */
+export function pcf_reputation(actor, oldValue, newValue) {
+	if (oldValue === newValue) return;
+	const s = actor.svc();
+	const reputationFallCutOff = 10 * (s.gameData?.getMiscRule?.("REPUTATION_FALL_CUT_OFF") ?? 0);
+	if (actor.InParty && newValue >>> 0 <= reputationFallCutOff) {
+		let match = 0;
+		if (actor.getRangerLevel()) match = 1;
+		else if (actor.getPaladinLevel()) match = 2;
+		if (match === 0) return;
+		// check if there is an exception for this kit
+		const tm = s.gameData?.loadTable("fallen", true);
+		if (tm) {
+			const kit = actor.getStat(IE.IE_KIT);
+			if (tm.queryFieldSigned(actor.getKitName(kit), "FALLEN") === 0) return;
+		}
+		// GameScript::RemoveRangerHood / RemovePaladinHood (Actions.cpp:4076–4104)
+		if (match === 1) s.removeRangerHood?.(actor);
+		else s.removePaladinHood?.(actor);
+	}
+	UpdateHappiness(actor);
+}
+
+/** pcf_berserk (Actor.cpp:933–937) — the berserk circle colour. */
+export function pcf_berserk(actor) {
+	actor.setCircleSize();
+}
+
+/** pcf_ea (Actor.cpp:939–945) — enemies can't stay selected. */
+export function pcf_ea(actor, _oldValue, newValue) {
+	if (actor.Selected && newValue > IE.EA_GOODCUTOFF) {
+		actor.svc().game?.selectActor(actor, false, 0 /* SELECT_NORMAL */);
+	}
+	actor.setCircleSize();
+}
+
+/** pcf_animid (Actor.cpp:1094–1097). */
+export function pcf_animid(actor, _oldValue, newValue) {
+	actor.setAnimationID(newValue);
+}
+
+/** pcf_state (Actor.cpp:1103–1117) — stone/ice palettes, else infravision + unlock. */
+export function pcf_state(actor, _oldValue, State) {
+	if (actor.InParty) actor.svc().setEventFlag?.(EF_PORTRAIT);
+	if (State & IE.STATE_PETRIFIED) {
+		actor.setLockedPalette(fullstone);
+		return;
+	}
+	if (State & IE.STATE_FROZEN) {
+		actor.setLockedPalette(fullwhite);
+		return;
+	}
+	// it is not enough to check the new state
+	actor.svc().game?.infravision();
+	actor.unlockPalette();
+}
+
+/** pcf_extstate (Actor.cpp:1121–1138) — the seven eyes overlays face by eye count. */
+export function pcf_extstate(actor, oldValue, State) {
+	if ((oldValue ^ State) & IE.EXTSTATE_SEVEN_EYES) {
+		let eyeCount = 7; // NNW
+		for (let mask = IE.EXTSTATE_EYE_MIND; mask <= IE.EXTSTATE_EYE_STONE; mask = mask * 2) {
+			if (State & mask) eyeCount = prevOrientation(eyeCount);
+		}
+		actor.findOverlay(OV.OV_SEVENEYES)?.setOrientation(eyeCount);
+		actor.findOverlay(OV.OV_SEVENEYES2)?.setOrientation(eyeCount);
+	}
+}
+
+/**
+ * pcf_xp (Actor.cpp:1258–1275) — announce a possible level up once. The
+ * GUIScript call LUCommon.CanLevelUp is the injected `canLevelUp` (core/LevelUp.js port).
+ */
+export function pcf_xp(actor) {
+	const pc = actor.InParty;
+	const s = actor.svc();
+	if (pc && !actor.GotLUFeedback && s.canLevelUp) {
+		if (!s.canLevelUp(actor)) return;
+		if (s.hasFeature(GFFlags.ONSCREEN_TEXT)) {
+			const ref = s.displaymsg?.getStringReference?.(HCStrings.LevelUp, actor);
+			actor.overHead.setText(s.getString?.(ref) ?? "");
+		} else {
+			s.displaymsg?.displayConstantStringName(HCStrings.LevelUp, GUIColors.WHITE, actor);
+			s.setEventFlag?.(EF_PORTRAIT);
+		}
+		actor.GotLUFeedback = true;
+	}
+}
+
+/** pcf_gold (Actor.cpp:1277–1287) — party members donate gold to the pool (GemRB-only). */
+export function pcf_gold(actor) {
+	const s = actor.svc();
+	// disabled for test runners, so saves appear identical
+	if (actor.InParty && !s.useAsLibrary) {
+		s.game?.addGold(actor.BaseStats[IE.IE_GOLD]);
+		actor.BaseStats[IE.IE_GOLD] = 0;
+	}
+}
+
+/** pcf_alignment (Actor.cpp:1445–1448). */
+export function pcf_alignment(actor) {
+	UpdateHappiness(actor);
+}
+
+/** pcf_avatarremoval (Actor.cpp:1450–1460) — removed avatars leave the search map. */
+export function pcf_avatarremoval(actor, _oldValue, newValue) {
+	const map = actor.getCurrentArea();
+	if (!map) return;
+	if (newValue) map.clearSearchMapFor(actor);
+	else map.blockSearchMapFor(actor);
+}
+
+/** pcf_dbutton (Actor.cpp:1462–1468) — refresh the action bar for disabled buttons. */
+export function pcf_dbutton(actor) {
+	if (actor.isSelected()) actor.svc().setEventFlag?.(EF_ACTION);
+}
+
+/** pcf_intoxication (Actor.cpp:1470–1486) — capped by intoxcon.2da, permanent. */
+export function pcf_intoxication(actor, oldValue, newValue) {
+	const intoxCon = actor.svc().gameData?.loadTable("intoxcon", true);
+	let maxIntox = 100; // maximum_values[IE_INTOXICATION]
+	let diff = (newValue - oldValue) | 0;
+	if (intoxCon) {
+		const con = String(actor.getStat(IE.IE_CON));
+		maxIntox = intoxCon.queryFieldUnsigned(con, "INTOXICATION_CAP");
+		const intoxRate = intoxCon.queryFieldSigned(con, "INTOXICATION_RATE");
+		// not capped for negatives (curing), so it can happen faster during rest
+		diff = Math.min(diff, intoxRate);
+	}
+	// std::min<ieDword>: a negative sum wraps unsigned and loses to the cap
+	actor.BaseStats[IE.IE_INTOXICATION] = Math.min((oldValue + diff) >>> 0, maxIntox);
+	actor.Modified[IE.IE_INTOXICATION] = actor.BaseStats[IE.IE_INTOXICATION];
+}
+
+/** pcf_color (Actor.cpp:1488–1494). */
+export function pcf_color(actor) {
+	actor.getAnims()?.setColors(actor.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
+}
+
+/** pcf_armorlevel (Actor.cpp:1496–1502). */
+export function pcf_armorlevel(actor, _oldValue, newValue) {
+	actor.getAnims()?.setArmourLevel(newValue);
+}
+
+/**
+ * post_change_functions (Actor.cpp:1525–1558) by name. The level slots are wired
+ * through levelChangePCFs.
+ */
+const PCF_FUNCTIONS = {
+	pcf_intoxication,
+	pcf_xp,
+	pcf_gold,
+	pcf_reputation,
+	pcf_entangle,
+	pcf_sanctuary,
+	pcf_minorglobe,
+	pcf_shieldglobe,
+	pcf_grease,
+	pcf_web,
+	pcf_berserk,
+	pcf_avatarremoval,
+	pcf_dbutton,
+	pcf_animid,
+	pcf_state,
+	pcf_extstate,
+	pcf_color,
+	pcf_alignment,
+	pcf_armorlevel,
+	pcf_ea,
+	pcf_bounce,
+};
+
+/**
+ * Overlay tables (InitActorTables, Actor.cpp:1805–1814): overlay.2da column 0 is the
+ * VVC, column 1 the UNDER flag (hcLocations bit), column 2 FLAGS (HC_INVISIBLE).
+ */
+export function loadOverlayTables(gameData) {
+	const hcOverlays = Array.from({ length: OVERLAY_COUNT }, () => ({ bam: "", flags: 0 }));
+	let hcLocations = 0;
+	const tm = gameData?.loadTable("overlay", true);
+	if (tm) {
+		for (let i = 0; i < OVERLAY_COUNT; i++) {
+			hcOverlays[i] = { bam: tm.queryField(i, 0), flags: tm.queryFieldSigned(i, 2) };
+			if (tm.queryFieldSigned(i, 1)) hcLocations = (hcLocations | (1 << i)) >>> 0;
+		}
+	}
+	return { hcOverlays, hcLocations };
 }

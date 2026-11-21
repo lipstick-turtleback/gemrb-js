@@ -1269,7 +1269,9 @@ test("END-TO-END: skill modifiers (BASE_MOD/STAT_MOD + FX_PERMANENT)", () => {
 		);
 		assert.equal(res, FX_RESULT.PERMANENT, `op ${opcode}`);
 		assert.equal(a.getStat(stat), 30, `op ${opcode} +10`);
-		assert.equal(a.getBase(stat), 20, `op ${opcode} base untouched`);
+		// pcf_intoxication makes intoxication changes permanent (Actor.cpp:1470–1486)
+		const base = stat === IE.IE_INTOXICATION ? 30 : 20;
+		assert.equal(a.getBase(stat), base, `op ${opcode} base`);
 	}
 });
 
@@ -3118,6 +3120,7 @@ test("Cure:Intoxication/Sanctuary/CasterHold (FXOpcodes.cpp:5147,5105,7384)", ()
 	// Cure:Intoxication
 	const t1 = cureTarget(reg);
 	t1.a.BaseStats[IE.IE_INTOXICATION] = 5;
+	t1.a.Modified[IE.IE_INTOXICATION] = 5; // an applied actor: SetBase keeps Modified-Base
 	buildFxOpcodes(ctx)
 		.find((d) => d.name === "Cure:Intoxication")
 		.fn(t1.a, t1.a, fx({}));

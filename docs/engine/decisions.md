@@ -689,3 +689,188 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
 - Button image selection and transparent hit testing use the model's sprites
   (`Button.cpp:52–83,107–143,645–655`). The preview uses the shared video
   blitter so sprite origins and control clipping follow `Video.cpp:178–202`.
+
+## 2026-11-21 — AR0703 water: checked against GemRB, not changed
+
+- **Report:** BG2 EE's AR0703 shows whole 64×64 tiles washed blue-grey where the pool's water
+  overlay (`WTPOOL`) is drawn.
+- **Our draw path is GemRB's exactly**, checked line by line:
+  - TileMap::DrawOverlays (TileMap.cpp:143), TileOverlay::Draw/DrawOverlay
+    (TileOverlay.cpp:21–95), WEDImporter::AddOverlay/GetTileMap (:80–190), TISImporter::GetTile
+    and GetTilePaletted (:54–205), DXT1 decoding (PVRZImporter.cpp:216–285), and the DrawMap
+    flags (Map.cpp:961–977);
+  - the draw: base tile with no blend flag, then each overlay's water half-transparent over the
+    whole tile, then the tile's secondary frame blended on top. BG2/BG2EE set
+    `LayeredWaterTiles = 1`;
+  - the blend modes follow SDL20Video SetTextureBlendMode (:589–611). It is not a z-order
+    problem: the overlays draw before reticles and actors, as upstream does.
+- **What differs is the data layout.** In classic BG2 (the demo's AR0603, `WTSEW`) the primary
+  tile of a water cell is fully opaque, and the secondary tile is the terrain with the water area
+  colour-keyed out (314 and 2080 key pixels). GemRB's order then gives terrain, translucent
+  water, and the terrain restored around the hole. In BG2 EE's AR0703 the PVRZ tiles are the
+  other way round: the primary has the transparent hole, and the secondary is opaque only inside
+  the hole. The two are exact complements on every water cell checked (546/3550,
+  279/3817, …). The same GemRB order then leaves the half-transparent water over the terrain
+  outside the hole.
+- **Not changed:** upstream has no EE-specific path, so a faithful port reproduces this. Fixing
+  it means either confirming GemRB's own output on this data (it may look the same) or choosing a
+  deliberate EE deviation. That is an owner decision under rule 11.
+
+## 2026-11-21 — ActionLinks sweep finished; stores, CanMoveItem, effect names
+
+- **Every ActionLinks handler is now checked against Actions.cpp / GSUtils.cpp.** None is still
+  marked "unverified". Last fixes:
+  - **The current store was a stand-in.** `runtime.setCurrentStore` returned
+    `{ Name, owner }`, so ChangeStoreMarkup wrote its new sell/buy/depreciation onto a throwaway
+    object. It is now Interface::SetCurrentStore/CloseCurrentStore (Interface.cpp:3510–3539)
+    over `gamedata->GetStore`: the real cached Store, owner set, saved when closed. The barter
+    steal-failed path reads `getOwnerID()`.
+  - **PickUpItem never picked anything up.** It called an unset `runtime.canMoveItem`, read the
+    result as 0 ("can't move") and returned. `canMoveItem` is now ported in Interface.js
+    (Interface.cpp:3632–3645) and wired.
+  - **SpellCastEffect's glow never resolved.** It asked for "IWDCastingGlow"; upstream's
+    EffectRef is "CastingGlow2" (Actions.cpp:7417).
+  - PickPockets: the 3E roll line goes through `displaymsg->DisplayRollStringName(ROLL12)`, and
+    gold uses `core->GoldResRef` from GameData instead of an unset runtime field.
+  - PermanentStatChange: ported PST's PermanentStatChangeFeedback (Actions.cpp:296–335) for
+    DM_RAISE.
+  - SetFavouritesTokens: BESTKILL was another property written onto the token Map.
+- **Effect-name audit.** Every name passed to `resolveEffect` was checked against the
+  registered descriptors, and the registered names against upstream's `EffectDesc` tables.
+  Fixes:
+  - petrification removed "EyeOfTheStone", which is not a registered name; upstream's is
+    "EyeOfStone" (FXOpcodes.cpp:839);
+  - IWDOpcodes registered "FadeRGB" and "ACvsDamageType", where upstream has "Color:FadeRGB"
+    and "ACVsDamageTypeModifierIWD2" (IWDOpcodes.cpp:163, 166).
+  - Known unported (IWD/IWD2/PST only): AreaEffect, ProjectileUseEffectList, TurnUndead2,
+    TurnUndead3, Overlay, TintScreen.
+
+## 2026-11-21 — Actor overlays (sanctuary, globes, entangle, web, grease, bounce)
+
+- Before this change no overlay VVC was ever drawn or removed. `findOverlay`, `RemoveVVCells` and the
+  `IE_DISABLEOVERLAY` skip all got the resref from an unset `services.overrideVVC` hook, so they
+  looked up "". `pcf_sanctuary` only raised an `onOverlayChange` host event that nothing listened to.
+- The fix ports upstream's mechanism:
+  - `OverrideVVC` (Actor.cpp:1289–1322), including the EE `Overlay:*` resource overrides and the
+    large resilient sphere `ORSPHEB`.
+  - `handle_overlay` (:1324–1350): creates the VVC, applies `SetBlend`, skips invisible actors outside
+    the party unless the overlay has HC_INVISIBLE, and sets ZOffset -1 for UNDER overlays.
+  - `pcf_entangle`, `pcf_sanctuary`, `pcf_shieldglobe`, `pcf_minorglobe`, `pcf_grease`, `pcf_web` and
+    `pcf_bounce` (:1352–1443), registered on their stats as in `post_change_functions`
+    (:1533–1534, 1557).
+  - The overlay.2da `hcOverlays`/`hcLocations` load from InitActorTables (:1805–1814), as
+    `loadOverlayTables`. Boot merges it into the actor services. The bg2 and bg2ee overlay.2da files
+    are identical, and the bg2ee file is already mounted.
+- Also fixed: the `IE_DISABLEOVERLAY` skip compared against overlays 1/2. Upstream uses OV_BOUNCE (24)
+  and OV_SPELLTRAP (2).
+- Also fixed: `cureSanctuary` used `OV.SANCTUARY`, which does not exist. It now uses `OV_SANCTUARY`.
+
+## 2026-11-21 — The rest of post_change_functions
+
+- `registerDefaultPCFs` now registers every slot of upstream's table (Actor.cpp:1525–1558) through
+  `PCF_NAMES`. The ports added in this change:
+  - pcf_state, which locks stone/ice palettes and otherwise re-runs Infravision and unlocks;
+  - pcf_extstate, which faces the seven-eyes overlays;
+  - pcf_animid, pcf_berserk, and pcf_ea, which deselects actors turning hostile;
+  - pcf_avatarremoval, which clears or blocks the search map;
+  - pcf_dbutton;
+  - pcf_intoxication, which applies intoxcon.2da caps and makes the change permanent;
+  - pcf_gold, GemRB's party gold pool, skipped with useAsLibrary;
+  - pcf_color and pcf_armorlevel;
+  - pcf_reputation and pcf_alignment, with UpdateHappiness (:870–931).
+- RefreshEffects step 2 used an unset `setLockedPalette` service. It now calls
+  `this.setLockedPalette(fullstone|fullwhite)` (STONE_GRADIENT 93, ICE_GRADIENT 71, :198–199,
+  2747–2752).
+- Boot now gives actors `setEventFlag`. Before this change, every actor `EF_PORTRAIT`/`EF_ACTION` raise
+  was a no-op.
+- Boot also adds `removeRangerHood`/`removePaladinHood`, which call the GameScript action handlers
+  directly with a null action, as upstream does (:924–928).
+- Not ported: pcf_xp. It needs the GUIScript `LUCommon.CanLevelUp`.
+- Test pins corrected to upstream:
+  - IntoxicationModifier STAT_MOD now changes the base stat, because pcf_intoxication makes it
+    permanent.
+  - The Cure:Intoxication fixture now keeps Modified in step with Base.
+- Live AR0703 (BG2 EE) results:
+  - SANCTRY attaches and is released.
+  - GREASED draws under the actor (ZOffset -1).
+  - SetOverlay passes pcf 0, as upstream does. The VVC appears on the next RefreshEffects
+    re-assert.
+
+## 2026-11-21 — Party join/leave, SetPersistent, CreateStats
+
+- `Game.joinParty` is now the full JoinParty (Game.cpp:433–508). The previous version left out:
+  - EF_PORTRAIT;
+  - the default `JP_JOIN`;
+  - protagonist-portrait replacement via portrait.2da;
+  - setting party reputation from the first joiner;
+  - the `trigger_joins` trigger;
+  - JP_OVERRIDE, which drops a stored NPC copy with the same script name;
+  - `SELECT_NORMAL|SELECT_QUIET`.
+- `Game.leaveParty` is now the full LeaveParty (Game.cpp:335–388). The previous version left out:
+  - EF_PORTRAIT;
+  - the HAS_DPLAYER script reset and MULTIJ dialog;
+  - EA_NEUTRAL;
+  - returning critical items through MoveItemCore under SELLABLE_CRITS_NO_CONV;
+  - `trigger_leaves`;
+  - the `NPCs.size() - 1` return value.
+- Join, leave, AddNPC and DelPC all selected through `services.selectActor`. That reached
+  `GameControl.selectActor(whom, type)` with an actor object where a PC index belongs, so nothing
+  was ever selected or deselected. They now call `Game.selectActor(actor, select, flags)`, as
+  upstream does.
+- `Actor.setPersistent` is now ported (Actor.cpp:5755–5776): CreateStats, InitButtons, and
+  weapon quick slots via the static `Inventory::GetWeaponSlot(i)`. It replaces the unset
+  `initPersistentStats` hook.
+- `Actor.createStats` now builds `new PCStatsStruct()` (Actor.cpp:6522–6527). It replaces the
+  `createPCStats` service, which fell back to `{}`.
+- Attempted and reverted: making the inventory a member created in the Actor constructor
+  (Actor.h:478, Actor.cpp:267–270). About 12 tests build actors that rely on having no inventory or
+  an injected one. Still CREImporter-created, recorded as follow-up.
+
+## 2026-11-21 — Ability bonuses reach actors; SetSpeed is CalculateSpeed
+
+- Boot gave actors only `getConstitutionBonus`, and that came from a CharGen duplicate. It read
+  hpconbon by row name, outside the ability tables. As a result every actor's strength to-hit,
+  strength damage, carry limit (`GetMaxEncumbrance`), dexterity AC/missile bonus, lore, wisdom XP,
+  weapon-style AC and monk bonuses were 0 in boot.
+- Boot now wires them to the faithful `GameData` ports of `core->Get*Bonus`: the ability tables
+  (Interface.cpp:75–138, 3955–4041) plus GetWeaponStyleBonus and GetMonkBonus. The CharGen
+  duplicate is deleted.
+- Demo check on AR0703: STR 18/50 gives to-hit +1, damage +3 and carry 220; STR 16 carries 150;
+  STR 14 carries 120.
+- `Actor.setSpeed` is now upstream's `walkScale = CalculateSpeed(feedback)` (Actor.h:719). Before,
+  it reimplemented the same logic through three unset hooks (`calculateSpeed`, `getMaxEncumbrance`,
+  `getMovementScales`/`encumbranceFeedback`). The faithful CalculateSpeed*/GetEncumbranceFactor
+  methods already existed.
+- Tests now drive that path through `getStrengthBonus`/`getAvatarStruct`.
+
+## 2026-11-21 — pcf_xp; stale Sprite2D tests; gold pool check
+
+- `pcf_xp` is ported (Actor.cpp:1258–1275), with the `GotLUFeedback` latch (Actor.h:499) and its
+  reset in pcf_level (:969). Every post_change_functions slot is now registered.
+- The GUIScript call `LUCommon.CanLevelUp` is the injected `canLevelUp`, backed by the existing
+  core/LevelUp.js port (LUCommon.py:80–145).
+- Demo check on AR0703: a level-7 fighter at 94,010 XP is not announced. At 130,000 XP it shows
+  HCStrings.LevelUp once, and further XP stays silent.
+- batch43-sprite2d tests: the uncommitted `Sprite2D.getIterator` builds the real
+  `PixelFormatIterator` over the sprite's pixels (Sprite2D.cpp:13–37), replacing the old
+  `format.makeIterator` stub hook. Three tests still fed a stub format with no pixels. They are
+  rewritten over a real paletted 2×2 buffer, and the suites are at 0 failures.
+- Gold pool, checked live: changing a party member's IE_GOLD moves it into the party pool
+  (pcf_gold). The debug party keeps per-member gold only because the gold is set before joining,
+  and the PCF runs on change, as upstream does.
+
+## 2026-11-21 — Actor owns its inventory (Actor.h:478)
+
+- Every Actor now creates its creature Inventory in the constructor (Actor.cpp:267–270: CREATURE
+  type, owner = this). ReadInventory still sizes it, and the CRE importer still installs its own
+  instance with the import services.
+- Thin deviation: an injected `services.inventory` stands in, for headless tests.
+- Removed SetMap's port concession `effinit && this.inventory`.
+  - That guard skipped the whole first-area block for actors without an inventory, including
+    upstream's early `IF_GOTAREA` return (Actor.cpp:5102).
+  - So an area transfer wrongly stamped the destination search map a second time.
+  - The area-transfer pin is corrected to upstream's order: source clear ×2, dest clear ×2, dest
+    block.
+- Tests now build realistic actors:
+  - a sized 39-slot inventory, matching CREImporter.cpp:898;
+  - an `a.inventory` fake instead of a `services.inventory` swapped in after construction.

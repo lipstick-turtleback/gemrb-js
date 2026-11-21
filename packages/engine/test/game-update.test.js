@@ -2,12 +2,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
-import { Actor, AreaMap, Game, GFFlags, IE, IF, ProtagonistMode } from "../src/index.js";
+import { Actor, AreaMap, Game, GFFlags, IE, IF, Inventory, ProtagonistMode } from "../src/index.js";
 
 test("party diagnostics report roster changes once and stay quiet during idle ticks", () => {
 	const events = [];
 	const game = new Game({ onDebugEvent: (event) => events.push(event) });
 	const actor = new Actor();
+	actor.inventory = new Inventory(); // the creature inventory (Actor.cpp:267–270)
+	actor.inventory.setSlotCount(39);
 	game.addNPC(actor);
 	game.joinParty(actor);
 	game.joinParty(actor);

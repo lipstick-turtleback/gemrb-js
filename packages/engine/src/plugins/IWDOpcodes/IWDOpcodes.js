@@ -2221,10 +2221,10 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Recitation", wrap(fx_recitation), 0, 0xf9),
 		makeEffectDesc("RecitationBad", wrap(fx_recitation_bad), 0, 0xfa),
 		makeEffectDesc("RemoveEffects", wrap(fx_remove_effects), 0, 0xfe),
-		makeEffectDesc("FadeRGB", wrap(fx_fade_rgb), 0, 0xe8),
+		makeEffectDesc("Color:FadeRGB", wrap(fx_fade_rgb), 0, 0xe8), // IWDOpcodes.cpp:166
 		makeEffectDesc("LichTouch", wrap(fx_lich_touch), 0, 0xfb),
 		makeEffectDesc("BlindingOrb", wrap(fx_blinding_orb), 0, 0xfc),
-		makeEffectDesc("ACvsDamageType", wrap(fx_ac_vs_damage_type_modifier_iwd2), 0, 0x00),
+		makeEffectDesc("ACVsDamageTypeModifierIWD2", wrap(fx_ac_vs_damage_type_modifier_iwd2), 0, 0x00), // IWDOpcodes.cpp:163
 		makeEffectDesc("AnimateDead", wrap(fx_animate_dead), 0, 0xf3),
 		makeEffectDesc("SummonMonster2", wrap(fx_summon_monster2), 0, 0xf6),
 		makeEffectDesc("IWDMonsterSummoning", wrap(fx_iwd_monster_summoning), 0, 0xf0),

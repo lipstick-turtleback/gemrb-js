@@ -1490,7 +1490,7 @@ function fxRemoveCurse(_o, target, fx, ctx) {
 		target.fxqueue.removeAllEffects(ctx.resolveEffect("JumbleCurse"));
 		return FX_RESULT.NOT_APPLIED;
 	}
-	const inv = target.inventory ?? target.services.inventory;
+	const inv = target.inventory;
 	const { querySlotEffects } = inv.svc();
 	let i = inv.getSlotCount();
 	while (i--) {
@@ -2999,7 +2999,8 @@ function fxSetBerserk(_o, target, fx, ctx) {
 // petrification leaves the party and can end the game.
 function fxSetPetrified(_o, target, _fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_STONE)) {
-		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheStone"));
+		// fx_eye_stone_ref = { "EyeOfStone", -1 } (FXOpcodes.cpp:839); "EyeOfTheStone" never resolved
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfStone"));
 		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_STONE]);
 		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_STONE, false);
 		return FX_RESULT.ABORT;

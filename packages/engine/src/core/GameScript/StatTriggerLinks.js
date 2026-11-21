@@ -340,7 +340,7 @@ function happinessCompare(compare) {
 
 // --- item-trigger helpers (Triggers.cpp:890–1262, GSUtils NumItemsCore) ---
 
-const invOf = (actor) => actor.inventory ?? actor.services.inventory;
+const invOf = (actor) => actor.inventory;
 
 /** The inventory of an actor or container operand (NumItemsCore/HasItem). */
 function inventoryOf(scr) {

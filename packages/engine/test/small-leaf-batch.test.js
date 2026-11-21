@@ -70,7 +70,7 @@ test("Map.AddAnimation: inserts in height order (Map.cpp:1588–1600)", () => {
 });
 
 test("CreateStats / SetActionButtonRow / InitButtons (Actor.cpp:6522,9081,9978)", () => {
-	const a = new Actor({ createPCStats: () => ({ QSlots: new Array(32).fill(0) }), guibTCount: 32 });
+	const a = new Actor({ guibTCount: 32 });
 	a.createStats();
 	assert.ok(a.PCStats, "CreateStats allocates PCStats");
 	const row = new Array(32).fill(7);

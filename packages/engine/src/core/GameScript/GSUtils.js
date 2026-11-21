@@ -506,7 +506,7 @@ export function numItemsCore(sender, parameters, matching) {
 	const target = matching.getScriptableFromObject(sender, parameters);
 	if (!target) return 0;
 	let inventory = null;
-	if (target.Type === ST_ACTOR) inventory = target.inventory ?? target.services?.inventory;
+	if (target.Type === ST_ACTOR) inventory = target.inventory;
 	else if (target.Type === ST_CONTAINER) inventory = target.inventory;
 	if (!inventory) return 0;
 	const ref = (parameters.resref0Parameter ?? parameters.string0Parameter ?? "").slice(

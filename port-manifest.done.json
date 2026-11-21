@@ -721,12 +721,12 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions.",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
 				"packages/engine/test/chu-createwindow.test.js"
-			],
-			"portPercent": 0
+			]
 		},
 		"core/GUI/Button.h": {
 			"loc": 222,
@@ -1040,12 +1040,12 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam.",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/chu-createwindow.test.js"
-			],
-			"portPercent": 0
+			]
 		},
 		"core/GUI/View.h": {
 			"loc": 269,
