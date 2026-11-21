@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// AREImporter::PutArea and Interface::SwapoutArea on the GPL demo area.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { Effect } from "../src/core/Effect.js";
+import { swapoutArea } from "../src/core/Interface.js";
+import { ProjectileState } from "../src/core/Projectile.js";
+import { cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { TileMap } from "../src/core/TileMap.js";
+import { IE } from "../src/includes/ie_stats.js";
+import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
+import { exportArea, importArea, putArea } from "../src/plugins/AREImporter/AREImporter.js";
+import {
+	Cre,
+	importCreature,
+	parseCre,
+	serializeCre,
+} from "../src/plugins/CREImporter/CREImporter.js";
+
+const bytes = new Uint8Array(
+	readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+);
+const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x] : x));
+
+function load(source = bytes, name = "AR0100") {
+	const header = parseAre({ name, bytes: source });
+	const entities = parseAreEntities(source, header);
+	for (const actor of entities.actors)
+		if (actor.embedded)
+			actor.embeddedCreature = parseCre({
+				name: actor.name,
+				bytes:
+					actor.embeddedCre ?? source.subarray(actor.creOffset, actor.creOffset + actor.creSize),
+			});
+	const creature = () => importCreature(parseCre({ name: "STUB", bytes: serializeCre(new Cre()) }));
+	return {
+		header,
+		entities,
+		map: importArea(
+			{ name, header, entities },
+			{ tileMap: new TileMap({}), gameData: { getCreature: creature }, hasFeature: () => false },
+		),
+	};
+}
+
+test("PutArea writes the live demo area with its regions, doors, containers and state", () => {
+	const { header, entities, map } = load();
+	map.locals.set("visited", 2);
+	const out = putArea(map);
+	const after = parseAre({ name: "AR0100", bytes: out });
+	const written = parseAreEntities(out, after);
+	for (const key of [
+		"wedResRef",
+		"areaFlags",
+		"areaType",
+		"rainProbability",
+		"scriptName",
+		"dream1",
+		"dream2",
+	])
+		assert.equal(after[key], header[key], key);
+	// shapes survive although PutVertices re-pools them (containers, doors, then regions)
+	const shapes = (e) =>
+		json([
+			e.infoPoints.map((ip) => [ip.name, ip.polygon, ip.destination, ip.flags]),
+			e.containers.map((c) => [c.name, c.polygon, c.itemCount]),
+			e.doors.map((d) => [
+				d.longName,
+				d.shortName,
+				d.openPolygon,
+				d.closedPolygon,
+				d.openImpeded,
+				d.closedImpeded,
+			]),
+		]);
+	assert.equal(shapes(written), shapes(entities));
+	assert.equal(json(written.entrances), json(entities.entrances));
+	assert.equal(written.actors.length, entities.actors.length);
+	assert.ok(
+		written.actors.every((a) => a.embedded && a.creSize > 0),
+		"every saved actor embeds its CRE",
+	);
+	assert.deepEqual(
+		written.variables.find((v) => v.name === "VISITED"),
+		{ name: "VISITED", value: 2 },
+	);
+
+	// written once, the area reloads to the same bytes (a fixpoint)
+	const reloaded = putArea(load(out).map);
+	assert.deepEqual(reloaded, out);
+});
+
+test("SwapoutArea caches the area, and drops AF_NOSAVE areas from the cache", (t) => {
+	t.after(() => {
+		for (const key of [...cacheDirectory.keys()])
+			if (/ar0100\.are$/i.test(key)) cacheDirectory.delete(key);
+	});
+	const { map } = load();
+	assert.equal(swapoutArea(map), 0);
+	const cached = [...cacheDirectory].find(([key]) => /ar0100\.are$/i.test(key));
+	assert.ok(cached, "written into CachePath");
+	assert.deepEqual(cached[1], putArea(map));
+
+	map.AreaFlags |= 1; // AF_NOSAVE, eg. an ambush
+	const logs = [];
+	assert.equal(swapoutArea(map, { log: (...args) => logs.push(args) }), 0);
+	assert.equal(
+		[...cacheDirectory.keys()].some((key) => /ar0100\.are$/i.test(key)),
+		false,
+	);
+	assert.deepEqual(logs, [["DEBUG", "Core", "Not saving area AR0100"]]);
+	assert.equal(exportArea(map).areaFlags & 1, 1);
+});
+
+test("PutTraps writes dormant projectile traps and GetTrap restores them", () => {
+	const { map } = load();
+	const fx = new Effect();
+	fx.Opcode = 12; // damage
+	fx.Parameter1 = 7;
+	fx.TimingMode = 0;
+	fx.Duration = 0;
+	fx.Probability1 = 100;
+	const live = (name, type, height, waiting, x) => ({
+		getHeight: () => height,
+		isWaitingForTrigger: () => waiting,
+		getEffects: () => ({
+			getNextSavedEffect: (i = 0) => (i === 0 ? { effect: fx, next: 1 } : null),
+		}),
+		getName: () => name,
+		getType: () => type,
+		getDestination: () => ({ x, y: 40 }),
+		getCaster: () => 77,
+	});
+	// two dormant traps of equal height and one active AoE cloud, which is not a trap
+	map.addProjectile(live("trapboom", 5, 0, true, 10));
+	map.addProjectile(live("glyph", 9, 0, true, 20));
+	map.addProjectile(live("cloud", 3, 0, false, 30));
+	const game = { getActorByGlobalID: (id) => (id === 77 ? { InParty: 2 } : null) };
+	const out = putArea(map, { game });
+	const header = parseAre({ name: "AR0100", bytes: out });
+	const entities = parseAreEntities(out, header);
+	// GetSortedTraps: equal heights insert first, so the writer reverses map order
+	// (AREImporter.cpp:2413–2483); the missile ID is one-based and TRAPBOOM repeats.
+	assert.deepEqual(
+		entities.traps.map((t) => [t.resref, t.projectileId, t.frequency, t.duration, t.pos, t.owner]),
+		[
+			["TRAPBOOM", 6, 1, 1, { x: 10, y: 40 }, 1],
+			["GLYPH", 10, 0, 1, { x: 20, y: 40 }, 1],
+		],
+	);
+	assert.ok(
+		entities.traps.every((t) => t.targetType === IE.EA_EVILCUTOFF && t.effects.length === 1),
+	);
+
+	// GetTrap (AREImporter.cpp:1350–1403): rebuild each projectile with its effects and caster.
+	const made = [];
+	const caster = { getGlobalID: () => 501, getThiefLevel: () => 0, getXPLevel: () => 9 };
+	const actorServices = {
+		useAsLibrary: true,
+		makeEffectQueue: () => ({
+			list: [],
+			addEffect(e) {
+				this.list.push(e);
+			},
+		}),
+		getProjectileByIndex: (index) => {
+			const pro = {
+				index,
+				height: 0,
+				moveTo(area, p) {
+					this.area = area;
+					this.pos = p;
+				},
+				setupZPos() {},
+				setTarget(p) {
+					this.dest = { x: p.x, y: p.y };
+				},
+				getHeight() {
+					return this.height;
+				},
+				setEffects(q) {
+					this.queue = q;
+				},
+				setCaster(id, level) {
+					this.caster = [id, level];
+				},
+				setState(s) {
+					this.state = s;
+				},
+			};
+			made.push(pro);
+			return pro;
+		},
+	};
+	const back = importArea(
+		{ name: "AR0100", header, entities },
+		{
+			tileMap: new TileMap({}),
+			gameData: { getCreature: () => null },
+			game: { masterArea: () => false, findPC: (slot) => (slot === 2 ? caster : null) },
+			hasFeature: () => false,
+			actorServices,
+		},
+	);
+	assert.deepEqual(
+		made.map((p) => [
+			p.index,
+			p.dest,
+			p.caster,
+			p.state,
+			p.queue.list.length,
+			p.queue.list[0].Opcode,
+		]),
+		[
+			[5, { x: 10, y: 40 }, [501, 9], ProjectileState.AWAITING_TRIGGER, 1, 12],
+			[9, { x: 20, y: 40 }, [501, 9], ProjectileState.AWAITING_TRIGGER, 1, 12],
+		],
+	);
+	assert.equal(made[0].queue.list[0].Parameter1, 7);
+	assert.ok(made.every((p) => p.area === back && back.projectiles.includes(p)));
+});

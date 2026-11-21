@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { CFGCache } from "../src/core/Scriptable/Actor.js";
 import { Actor, EffectQueue, GFFlags, IE, IE_ANI, TRIGGER } from "../src/index.js";
 
 const is3ed = (f) => f === GFFlags.RULES_3ED;
@@ -102,16 +103,24 @@ test("CureInvisibility: PST uses STATE_PST_INVIS (Actor.cpp:1666–1670)", () =>
 test("ResetCommentTime: boredom timer re-arm (Actor.cpp:11359–11368)", () => {
 	const game = { gameTime: 1000, nextBored: 5 };
 	const roll = (dice, _size, adj) => dice + adj;
-	const a = new Actor({ game, roll });
-	a.resetCommentTime();
-	assert.equal(game.nextBored, 0, "no timeout resets party boredom");
-	assert.equal(a.Timers.nextComment, 1000 + 10 + 150);
-	game.nextBored = 7;
-	const b = new Actor({ game, roll, boredTimeout: 100 });
-	b.resetCommentTime();
-	assert.equal(game.nextBored, 7, "timeout keeps party boredom");
-	assert.equal(b.Timers.nextComment, 1000 + 5 + 50);
-	const c = new Actor({ roll });
-	c.resetCommentTime(); // no game — no crash
-	assert.equal(c.Timers.nextComment, 0);
+	const saved = CFGCache.boredTimeout;
+	try {
+		// CFGCache.boredTimeout = "Bored Timeout" (UpdateActorConfig, Actor.cpp:1583)
+		CFGCache.boredTimeout = 0;
+		const a = new Actor({ game, roll });
+		a.resetCommentTime();
+		assert.equal(game.nextBored, 0, "no timeout resets party boredom");
+		assert.equal(a.Timers.nextComment, 1000 + 10 + 150);
+		game.nextBored = 7;
+		CFGCache.boredTimeout = 100;
+		const b = new Actor({ game, roll });
+		b.resetCommentTime();
+		assert.equal(game.nextBored, 7, "timeout keeps party boredom");
+		assert.equal(b.Timers.nextComment, 1000 + 5 + 50);
+		const c = new Actor({ roll });
+		c.resetCommentTime(); // no game — no crash
+		assert.equal(c.Timers.nextComment, 0);
+	} finally {
+		CFGCache.boredTimeout = saved;
+	}
 });

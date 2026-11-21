@@ -6,8 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { logFormat } from "../src/core/Logging/MainLogger.js";
 import { openBifArchive } from "../src/index.js";
-import { parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
+import { importCreature, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import { parseItm } from "../src/plugins/ITMImporter/ITMImporter.js";
 import { parseSpl } from "../src/plugins/SPLImporter/SPLImporter.js";
 import { parseSto } from "../src/plugins/STOImporter/STOImporter.js";
@@ -63,19 +64,330 @@ test("EE ITM/SPL/STO corpora parse without error", { skip }, async () => {
 	}
 });
 
-test("EE AR0604 loads (PVRZ tileset, EE script tables) with zero warnings/errors", {
+test("EE MOS V2 resolves compressed pages through the game resource search path", {
 	skip,
 }, async () => {
-	const { bootEngine, composeAreaView } = await import("../src/index.js");
+	const { createResourceCache } = await import("../src/boot.js");
+	const { createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const cache = createResourceCache(scheduler, { compression });
+	for (const [chuRef, name, width, height] of [
+		["START", "START", 1024, 768],
+		["GUIINV", "INVENTOR", 864, 710],
+	]) {
+		const bytes = scheduler.getBytesSync(chuRef, extToType("chu"));
+		assert.ok(bytes, chuRef);
+		const chu = parseChu(bytes, chuRef);
+		const i = chu.windows.findIndex((w) => w.backgroundFlag === 1 && w.backgroundMos === name);
+		assert.notEqual(i, -1, name);
+		const win = createWindowFromChu(chu, i, { getBackgroundSprite: cache.peekMosSprite });
+		const { Frame: frame, pixels } = win.background;
+		assert.equal(frame.w, width);
+		assert.equal(frame.h, height);
+		assert.ok(
+			pixels.some((v, i) => i % 4 === 3 && v === 255),
+			name,
+		);
+		assert.ok(
+			pixels.some((v, i) => i % 4 !== 3 && v !== pixels[i % 4]),
+			name,
+		);
+	}
+});
+
+test("EE BAM factories decode PVRZ frames and preserve empty FLT slots", { skip }, async () => {
+	const { createResourceCache } = await import("../src/boot.js");
+	const { createGameSources } = await import("../src/index.js");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const unexpected = (...args) => assert.fail(args.join(" "));
+	const cache = createResourceCache(scheduler, {
+		compression,
+		logger: { warning: unexpected, once: unexpected },
+	});
+	const icon = cache.peekBamFactory("1CHELM01");
+	const frame = icon.getFrame(0);
+	assert.equal(icon.bam.version, "V2");
+	assert.ok(frame.pixels.some((value, index) => index % 4 === 3 && value > 0));
+
+	const actor = cache.peekBamFactory("NBEGHG1E");
+	assert.equal(actor.getFrameCount(), 72);
+	assert.equal(actor.FLTable.length, 460);
+	assert.equal(actor.FLTable[402], 0xffff);
+	const cycle = actor.cycles.findIndex(
+		(c) => c.FirstFrame <= 402 && c.FirstFrame + c.FramesCount > 402,
+	);
+	assert.notEqual(cycle, -1);
+	assert.equal(actor.getFrame(402 - actor.cycles[cycle].FirstFrame, cycle), null);
+});
+
+test("EE options sliders resolve both knob sprites and their track from the install", {
+	skip,
+}, async () => {
+	const { createResourceCache } = await import("../src/boot.js");
+	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const ref = "GUIOPT";
+	const chu = parseChu(scheduler.getBytesSync(ref, extToType("chu")), ref);
+	const cache = createResourceCache(scheduler, { compression });
+	const i = chu.windows.findIndex((win) =>
+		chu.controls
+			.slice(win.firstControlIndex, win.firstControlIndex + win.controlCount)
+			.some((c) => c.type === CHU_CONTROL.SLIDER),
+	);
+	assert.notEqual(i, -1);
+	const win = createWindowFromChu(chu, i, {
+		getBackgroundSprite: cache.peekMosSprite,
+		getAnimationFactory: cache.peekBamFactory,
+	});
+	const sliders = win.contentView.subViews.filter((c) => c.ControlType === CHU_CONTROL.SLIDER);
+	assert.ok(sliders.length > 0);
+	for (const slider of sliders) {
+		assert.ok(slider.background?.Frame.w > 0);
+		assert.ok(slider.knobImages.every((image) => image?.Frame.w > 0));
+		assert.ok(slider.knobStep > 0 && slider.knobStepsCount > 0);
+	}
+});
+
+test("EE inventory bars scroll text laid out with the authored BAM fonts", {
+	skip,
+}, async () => {
+	const { createResourceCache } = await import("../src/boot.js");
+	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const cache = createResourceCache(scheduler, { compression });
+	const chu = parseChu(scheduler.getBytesSync("GUIINV", extToType("chu")), "GUIINV");
+	const i = chu.windows.findIndex((w) => w.windowId === 2);
+	const template = cache.peekScrollbarTemplate();
+	const factory = cache.peekBamFactory("GUISCRCW");
+	assert.deepEqual(
+		template.frames,
+		[0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index)),
+	);
+	const win = createWindowFromChu(chu, i, {
+		getAnimationFactory: cache.peekBamFactory,
+		getFont: cache.peekBamFont,
+		scrollbarTemplate: template,
+	});
+	assert.notEqual(win.vscroll, template);
+	assert.equal(win.vscroll.frames, template.frames);
+	const bars = [...win.controls].filter(
+		(control) => control.ControlType === CHU_CONTROL.SCROLLBAR && control.controlId != null,
+	);
+	assert.equal(bars.length, 6);
+	for (const bar of bars) {
+		assert.equal(bar.frames.length, 6);
+		assert.ok(bar.frames.every((frame) => frame?.Frame.w > 0));
+	}
+	for (const [barId, textId, travel] of [
+		[81, 77, 14],
+		[89, 64, 0],
+	]) {
+		const bar = bars.find((c) => c.controlId === barId);
+		const area = bar.textarea;
+		assert.equal(area.controlId, textId);
+		assert.equal(area.scrollbar, bar);
+		assert.ok(area.font.LineHeight > 0);
+		assert.equal(bar.stepIncrement, area.font.LineHeight);
+		const { scrollview, textContainer } = area;
+		assert.equal(bar.superView, scrollview);
+		assert.equal(bar.isVisible(), false);
+		assert.equal(bar.sliderPxRange(), travel);
+		area.setText("A line of inventory text.\n".repeat(20));
+		assert.equal(bar.isVisible(), true);
+		assert.equal(bar.max, textContainer.frame.h - scrollview.frame.h);
+		assert.ok(bar.onMouseWheelScroll({ y: -1 }));
+		assert.equal(scrollview.scrollOffset().y, -bar.stepIncrement);
+		area.setText("Short text");
+		assert.equal(textContainer.lines.length, 1);
+		assert.equal(scrollview.scrollOffset().y, 0);
+		assert.equal(bar.isVisible(), false);
+	}
+});
+
+test("EE record window shows localized actor stats and scrolls with the wheel and focused keys", {
+	skip,
+}, async () => {
+	const { createResourceCache, createTlkStringCache } = await import("../src/boot.js");
+	const {
+		bindRecordsWindow,
+		createGameSources,
+		createWindowFromChu,
+		EventMgr,
+		EventType,
+		extToType,
+		GameData,
+		GEM_KEY,
+		GEM_MB,
+		IE,
+		parseChu,
+		PCStatsStruct,
+		Point,
+		updateActorDescription,
+	} = await import("../src/index.js");
+	const { TLKImporter } = await import("../src/plugins/TLKImporter/TLKImporter.js");
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const filesystem = new NodeFilesystem(GAME);
+	const { scheduler } = await createGameSources(filesystem, { gamePath: GAME }, { compression });
+	const cache = createResourceCache(scheduler, { compression });
+	const tokens = new Map();
+	const { getEntry } = createTlkStringCache(filesystem);
+	const tlk = new TLKImporter({ getEntry, getTokenDictionary: () => tokens });
+	const getString = (ref) => tlk.getString(ref);
+	const chu = parseChu(scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+	const i = chu.windows.findIndex((window) => window.windowId === 2);
+	const windowServices = {
+		getAnimationFactory: cache.peekBamFactory,
+		getBackgroundSprite: cache.peekMosSprite,
+		getFont: cache.peekBamFont,
+		getString,
+		scrollbarTemplate: cache.peekScrollbarTemplate(),
+	};
+	const win = createWindowFromChu(chu, i, windowServices);
+	const actor = {
+		getStat: (stat) => (stat === IE.IE_LORE ? -5 : 12),
+		getBase: () => 14,
+	};
+	updateActorDescription(win, actor, getString);
+	const area = win.getControl(45);
+	assert.ok(getString(17380));
+	assert.ok(area.text.includes(`${getString(9459)}: 0`));
+	assert.ok(area.text.includes(`${getString(17380)}: 12 (-2)`));
+	assert.ok(area.text.includes(`${getString(32213)}: 12%`));
+	assert.ok(area.scrollbar.isVisible());
+	const pos = area.convertPointToWindow(new Point(24, 24));
+	assert.equal(
+		win.dispatchEvent({ type: EventType.MouseWheel, pos, delta: new Point(0, -1) }),
+		true,
+	);
+	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
+	area.scrollTo(new Point());
+	win.setFocused(area);
+	assert.equal(win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.DOWN, mod: 0 }), true);
+	assert.equal(area.scrollview.scrollOffset().y, -10);
+	area.scrollTo(new Point());
+	win.setFocused(area.scrollbar);
+	assert.equal(win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.DOWN, mod: 0 }), true);
+	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
+	updateActorDescription(win, { ...actor, getStat: () => 0 }, getString);
+	assert.equal(area.text.includes(getString(32213)), false);
+	assert.equal(area.scrollview.scrollOffset().y, 0);
+	assert.equal(area.scrollbar.isVisible(), false);
+
+	const manager = win.manager;
+	const imoen = importCreature(cache.peekCreature("IMOEN10"));
+	const pc = {
+		PCStats: new PCStatsStruct(),
+		getLongName: () => "From the party",
+		getStat: (stat) => (stat === IE.IE_CLASS ? 2 : 0),
+		getVerbalConstant: (index) => imoen.getVerbalConstant(index),
+	};
+	const gameData = new GameData({ loadTable: cache.peekTable });
+	const game = {
+		getPartySize: () => 1,
+		getPC: () => pc,
+		gameTime: 4500,
+		services: { getTokenDictionary: () => tokens },
+	};
+	bindRecordsWindow(win, pc, {
+		getString,
+		game,
+		gameData,
+		time: { defaultTicksPerSec: 15 },
+		loadWindow: (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((window) => window.windowId === id),
+				{
+					...windowServices,
+					windowManager: manager,
+				},
+			),
+	});
+	const button = win.getControl(1);
+	assert.equal(button.text, getString(11946));
+	const click = (control) => {
+		const { w, h } = control.frame;
+		const p = control
+			.convertPointToWindow(new Point(Math.floor(w / 2), Math.floor(h / 2)))
+			.add(control.window.frame.origin);
+		for (const down of [true, false]) {
+			manager.dispatchEvent({
+				...EventMgr.createMouseBtnEvent(p, GEM_MB.ACTION, down),
+				buttonStates: down ? GEM_MB.ACTION : 0,
+			});
+		}
+	};
+	click(button);
+	const modal = manager.modalWindow();
+	assert.equal(modal.windowId, 4);
+	assert.equal(modal.background.Frame.w, 864);
+	assert.equal(modal.getControl(0x10000000).text, "From the party");
+	assert.equal(modal.getControl(0x10000018).text, "Fighter");
+	assert.equal(modal.getControl(0x10000006).text, "1 hour");
+	const done = modal.getControl(24);
+	assert.equal(done.text, getString(11973));
+	click(modal.getControl(26));
+	const biography = manager.modalWindow();
+	assert.equal(biography.windowId, 12);
+	assert.equal(biography.background.Frame.w, 864);
+	assert.equal(imoen.getVerbalConstant(74), 10233);
+	assert.ok(getString(10233).length > 500);
+	assert.equal(biography.getControl(0).text, getString(10233));
+	assert.equal(biography.focusedView(), biography.getControl(0));
+	assert.equal(biography.getControl(1).textarea, biography.getControl(0));
+	click(biography.getControl(2));
+	assert.equal(manager.getFocusWindow(), modal);
+	click(done);
+	assert.equal(manager.getFocusWindow(), win);
+});
+
+test("EE areas load with only the known missing projectile diagnostic", {
+	skip,
+}, async () => {
+	const { bootEngine, composeAreaView, extToType } = await import("../src/index.js");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const seen = [];
-	const rec = (lvl) => (owner, fmt) => seen.push(`${lvl} [${owner}] ${fmt}`);
+	const rec =
+		(lvl) =>
+		(owner, fmt, ...args) =>
+			seen.push(`${lvl} [${owner}] ${logFormat(fmt, ...args)}`);
 	const logger = {
 		warning: rec("WARN"),
 		error: rec("ERROR"),
 		fatal: rec("FATAL"),
-		once: (_k, _lvl, owner, fmt) => seen.push(`[${owner}] ${fmt}`),
+		once: (_k, lvl, owner, fmt, ...args) => rec(lvl)(owner, fmt, ...args),
 		debug() {},
 		message() {},
 		combat() {},
@@ -99,7 +411,10 @@ test("EE AR0604 loads (PVRZ tileset, EE script tables) with zero warnings/errors
 		await eng.cache.prefetchArea(name);
 		eng.game.getMap(name, true).initActors?.();
 	}
-	assert.deepEqual(seen, []);
+	// gemprjtl.ids names SPCONEFI without providing a .PRO in the stock install.
+	// ProjectileServer.cpp:132–139 requests it and uses the default on failure.
+	const hasCone = eng.scheduler.hasSync("SPCONEFI", extToType("pro"));
+	assert.deepEqual(seen, hasCone ? [] : ["WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'."]);
 });
 
 test("EE ARE entity sections survive serializeAre → parseAreEntities (semantic round-trip)", {

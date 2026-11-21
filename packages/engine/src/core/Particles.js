@@ -276,7 +276,8 @@ export class Particles {
 		if (time - this.lastUpdate < Math.trunc(1000 / 30)) return drawn;
 		this.lastUpdate = time;
 
-		if (this.timetolive && this.timetolive < this.game.GameTime) {
+		if (this.timetolive && this.timetolive < this.game.gameTime) {
+			// Game.gameTime
 			this.spawn_type = SP_SPAWN.NONE;
 			this.phase = P_FADE;
 		}

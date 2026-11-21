@@ -19,6 +19,7 @@
 
 import { SpecialSpell } from "./GameData.js";
 import { GFFlags } from "./globals.js";
+import { resRefEquals } from "./ie_types.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
 export const HS_DEPLETE = 1; // Spellbook.h:21
@@ -160,7 +161,8 @@ export class Spellbook {
 		/** @type {SpellExtHeader[]} */
 		this.spellinfo = [];
 		this.sorcerer = 0;
-		this.innate = services.innate ?? 0;
+		// Spellbook.cpp:28–40 — each book has the innate mask for its game rules.
+		this.innate = services.innate ?? 1 << (IWD2Style ? IE_IWD2_SPELL_INNATE : IE_SPELL_TYPE_INNATE);
 	}
 
 	/** InitializeSpellbook (Spellbook.cpp:42–55). */
@@ -365,7 +367,7 @@ export class Spellbook {
 		while (i < max) {
 			for (const sm of this.spells[i] ?? []) {
 				for (const spell of sm.memorizedSpells) {
-					if (spell.SpellResRef !== resref) continue;
+					if (!resRefEquals(spell.SpellResRef, resref)) continue;
 					if (flag || spell.Flags) count++;
 				}
 			}
@@ -393,7 +395,7 @@ export class Spellbook {
 			for (const sm of this.spells[type]) {
 				for (let s = 0; s < sm.memorizedSpells.length; s++) {
 					const ms = sm.memorizedSpells[s];
-					if (spellRef !== ms.SpellResRef) continue;
+					if (!resRefEquals(spellRef, ms.SpellResRef)) continue;
 					if (flags === 1 && ms.Flags !== 0) continue; // only depleted
 					if (flags === 2 && ms.Flags === 0) continue; // only non-depleted
 					if (deplete) ms.Flags = 0;
@@ -445,7 +447,11 @@ export class Spellbook {
 	depleteLevel(sm, except) {
 		let last = "";
 		for (const cms of sm.memorizedSpells) {
-			if (cms.Flags && last !== cms.SpellResRef && except !== cms.SpellResRef) {
+			if (
+				cms.Flags &&
+				!resRefEquals(last, cms.SpellResRef) &&
+				!resRefEquals(except, cms.SpellResRef)
+			) {
 				last = cms.SpellResRef;
 				cms.Flags = 0;
 			}
@@ -464,7 +470,7 @@ export class Spellbook {
 		if (typeof splOrRef === "string") {
 			for (const sm of this.spells[type]) {
 				for (const ms of sm.memorizedSpells) {
-					if (ms.SpellResRef === splOrRef) {
+					if (resRefEquals(ms.SpellResRef, splOrRef)) {
 						this.chargeSpell(ms);
 						break;
 					}
@@ -551,17 +557,18 @@ export class Spellbook {
 	 * a resref from one page (known spells are untouched).
 	 */
 	removeMemorization(sm, resRef) {
-		sm.memorizedSpells = sm.memorizedSpells.filter((ms) => ms.SpellResRef !== resRef);
+		sm.memorizedSpells = sm.memorizedSpells.filter((ms) => !resRefEquals(ms.SpellResRef, resRef));
 	}
 
 	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:429–444). */
 	removeSpell(resRef, onlyknown = false) {
 		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
 			for (const sm of this.spells[i]) {
-				sm.knownSpells = sm.knownSpells.filter((ks) => ks.SpellResRef !== resRef);
-				if (!onlyknown) {
-					sm.memorizedSpells = sm.memorizedSpells.filter((ms) => ms.SpellResRef !== resRef);
-				}
+				const remaining = sm.knownSpells.filter((ks) => !resRefEquals(ks.SpellResRef, resRef));
+				if (remaining.length === sm.knownSpells.length) continue;
+				sm.knownSpells = remaining;
+				if (!onlyknown) this.removeMemorization(sm, resRef);
+				this.clearSpellInfo();
 			}
 		}
 	}
@@ -598,7 +605,7 @@ export class Spellbook {
 
 	/** BonusSpells (Spellbook.cpp:660–676) — priest mxsplwis-style boni. */
 	bonusSpells(type, abilityLevel) {
-		const bonuses = this.services.getBonusSpells?.(abilityLevel) ?? [];
+		const bonuses = this.services.gameData?.getBonusSpells(abilityLevel) ?? []; // gamedata->GetBonusSpells
 		if (bonuses.length === 0 || bonuses[0] === 0) return;
 		const level = this.getSpellLevelCount(type);
 		for (let i = 0; i < level; i++) {
@@ -810,7 +817,8 @@ export class Spellbook {
 		if (!source) return;
 		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
 		this.clearSpellInfo();
-		const cannotCopy = (ref) => (this.services.getSpecialSpell?.(ref) ?? 0) & SpecialSpell.NoClone;
+		const cannotCopy = (ref) =>
+			(this.services.gameData?.getSpecialSpell(ref) ?? 0) & SpecialSpell.NoClone; // Spellbook.cpp:80
 		const wikipedia = source.spellbook;
 		for (let t = 0; t < NUM_BOOK_TYPES; t++) {
 			for (const wm of wikipedia.spells[t]) {
@@ -843,7 +851,7 @@ export class Spellbook {
 			if (!((1 << i) & type)) continue;
 			for (const sm of this.spells[i]) {
 				for (const slot of sm.knownSpells) {
-					if (!slot || slot.SpellResRef === spell) continue;
+					if (!slot || resRefEquals(slot.SpellResRef, spell)) continue;
 					this.addSpellInfo(sm.Level, sm.Type, slot.SpellResRef, -1);
 				}
 			}

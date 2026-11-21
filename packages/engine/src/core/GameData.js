@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 70% (partial) / 58% (partial) / 35% (partial)
+// Readiness: 70% (partial) / 58% (partial) / 39% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,15 +20,22 @@
 // waves); this slice is the data + rules core.
 
 import { IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
+import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef, isStar } from "./ie_types.js";
+import { Palette } from "./Palette.js";
 import { Color, ColorRed } from "./RGBAColor.js";
 import { RAND, roll } from "./RNG.js";
 import { readSpawnGroups } from "./Spawn.js";
+import { SrcMgr } from "./SrcMgr.js";
+import { CacheFileStream, CachePath } from "./Streams/FileCache.js";
+import { pathJoinExt } from "./System/VFS.js";
 import { Table } from "./Table.js";
+import { VEFObject } from "./VEFObject.js";
 
 /** SevenEyes spell resrefs (GameData.h:38). */
 export const SevenEyes = [
@@ -173,6 +180,11 @@ export class GameData {
 		// random-treasure state (Interface.h:692–693): case-insensitive ResRefMap
 		// keys are lowercased here; GoldResRef is MISC07-style gold.
 		this.RtRows = new Map();
+		// GameData.h:263 SrcMgr SrcManager — SRC string lists (FloatMessageRnd & co.); it reads
+		// through GameData's own resource access, as upstream's does
+		this.SrcManager = new SrcMgr({
+			getResourceStream: (ref, type, silent) => this.getResourceStream(ref, type, silent),
+		});
 		this.GoldResRef = "";
 		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
@@ -421,7 +433,11 @@ export class GameData {
 			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
 				const item = this.getItem(itm.ItemResRef, true);
 				if (!item) {
-					// upstream Log(ERROR): nonexistent random item (bad table entry)
+					this.services.log?.(
+						"error",
+						"Interface",
+						`Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`,
+					); // Interface.cpp:3427
 					return false;
 				}
 				// try detecting malformed / placeholder items, present in iwd2
@@ -467,7 +483,11 @@ export class GameData {
 				}
 			}
 		}
-		// upstream Log(ERROR): loop detected while generating random item
+		this.services.log?.(
+			"error",
+			"Interface",
+			`Loop detected while generating random item: ${itm.ItemResRef}`,
+		); // Interface.cpp:3473
 		return false;
 	}
 
@@ -675,26 +695,37 @@ export class GameData {
 
 	/** GetStore (GameData.cpp:351–376). */
 	getStore(resRef) {
-		if (this.stores.has(resRef)) return this.stores.get(resRef);
+		const key = String(resRef ?? "").toUpperCase(); // ResRef keys compare without case
+		if (this.stores.has(key)) return this.stores.get(key);
 		const { loadStore } = this.svc();
+		// sm->GetStore(new Store()) (GameData.cpp:368): the StoreMgr seam returns a Store built
+		// from the STO. Boot's seam returned the raw parsed record, so RemoveStoreItem & co.
+		// crashed (no removeItemByName)
 		const store = loadStore(resRef);
 		if (!store) return null;
-		store.Name = resRef;
+		store.Name = key;
 		this.stores.set(store.Name, store);
 		return store;
 	}
 
-	/** SaveStore (GameData.cpp:378–400) — persist a cached store. */
+	/**
+	 * SaveStore (GameData.cpp:378–400) — write the cached store into CachePath and evict it;
+	 * the next GetStore reads the saved file back.
+	 */
 	saveStore(store) {
 		if (!store) return;
 		if (!this.stores.has(store.Name))
 			throw new Error("GameData: Saving a store that wasn't cached.");
-		this.svc().saveStore(store);
+		const str = new CacheFileStream(pathJoinExt(CachePath, store.Name, "sto"));
+		str.write(putStore(store));
+		str.close();
+		this.svc().forgetStore?.(store.Name);
+		this.stores.delete(store.Name);
 	}
 
-	/** SaveAllStores. */
+	/** SaveAllStores (GameData.cpp:402–407). */
 	saveAllStores() {
-		for (const store of this.stores.values()) this.saveStore(store);
+		while (this.stores.size) this.saveStore(this.stores.values().next().value);
 	}
 
 	/** GetXPBonus (GameData.cpp:1019–1038) — xpbonus table lookup; levels past
@@ -818,6 +849,42 @@ export class GameData {
 			return 0;
 		}
 		return difficultyLevels.queryFieldSigned(mod, difficulty);
+	}
+
+	/**
+	 * The SPLImporter Initializer (SPLImporter.cpp:16–40): cgtable.2da's casting glow, sound
+	 * and hit columns, read once on first use; `*` marks an empty resource.
+	 */
+	initCastingGraphics() {
+		if (this.castingGlows.length) return;
+		const tm = this.loadTable("cgtable");
+		if (!tm) {
+			this.services.log?.("error", "SPLImporter", "Cannot find cgtable.2da.");
+			return;
+		}
+		const star = (v) => (String(v)[0] === "*" ? "" : String(v));
+		for (let i = 0; i < tm.getRowCount(); i++) {
+			this.castingGlows[i] = star(tm.queryField(i, 0));
+			this.castingSounds[i] = Number.parseInt(tm.queryField(i, 1), 10) || 0;
+			this.castingHits[i] = star(tm.queryField(i, 2));
+		}
+	}
+
+	/**
+	 * PolymorphStats::Get (FXOpcodes.cpp:4356–4378) — the polystat.2da column-0 stat list,
+	 * translated once and kept for the session.
+	 */
+	getPolymorphStats() {
+		if (!this.polymorphStats) {
+			const tab = this.loadTable("polystat", true);
+			this.polymorphStats = [];
+			if (tab) {
+				for (let i = 0; i < tab.getRowCount(); i++) {
+					this.polymorphStats.push(translateStat(tab.queryField(i, 0)));
+				}
+			}
+		}
+		return this.polymorphStats;
 	}
 
 	/**
@@ -1065,7 +1132,7 @@ export class GameData {
 
 	/** GetBAMSprite (GameData.cpp:284–294) — mechanical port, unverified. */
 	getBAMSprite(resRef, cycle, frame, silent) {
-		const af = this.getFactoryResource(resRef, 0x400 /* IE_BAM_CLASS_ID */, silent);
+		const af = this.getFactoryResource(resRef, SClassID.IE_BAM_CLASS_ID, silent);
 		if (!af) return null;
 		if (cycle === -1) return af.getFrameWithoutCycle?.(frame) ?? null;
 		return af.getFrame?.(frame, cycle) ?? null;
@@ -1219,17 +1286,21 @@ export class GameData {
 		return monkBon.queryFieldSigned(bonusType, lvl - 1);
 	}
 
-	/** GetPalette (GameData.cpp:132–150) — mechanical port, unverified (host image seam). */
+	/** GetPalette (GameData.cpp:132–150) — verified (2026-11-20 sweep). */
 	getPalette(resname) {
 		this.PaletteCache ??= new Map();
-		if (this.PaletteCache.has(resname)) return this.PaletteCache.get(resname);
+		const key = String(resname ?? "").toUpperCase(); // ResRef keys compare without case
+		if (this.PaletteCache.has(key)) return this.PaletteCache.get(key);
 		const im = this.services.getImageMgr?.(resname);
 		if (!im) {
-			this.PaletteCache.set(resname, null);
+			this.PaletteCache.set(key, null);
 			return null;
 		}
-		const palette = im.getPalette?.() ?? null;
-		this.PaletteCache.set(resname, palette);
+		// :145–146 MakeHolder<Palette>(true); im->GetPalette(256, *palette). This used to call
+		// GetPalette() with no arguments and keep its return code (-1) as the palette
+		const palette = new Palette(true);
+		im.getPalette(256, palette);
+		this.PaletteCache.set(key, palette);
 		return palette;
 	}
 
@@ -1260,10 +1331,39 @@ export class GameData {
 		return (this.ItemSounds.get(itemType) ?? []).length - 2;
 	}
 
-	/** GetVEFObject (GameData.cpp:259–282) — mechanical port, unverified (host VEF/2DA seam). */
+	/** GetVEFObject (GameData.cpp:259–280) — verified (2026-11-20 sweep). */
 	getVEFObject(vefRef, doublehint) {
-		// VEF resource, else a 2DA composition
-		return this.services.getVEFObject?.(vefRef, doublehint) ?? null;
+		// a VEF resource, else a 2DA composition, else a lone VVC/BAM. This used to ask a
+		// `getVEFObject` service nothing set, so projectile trails (AddTrail) never spawned
+		const options = {
+			game: this.services.getGame?.() ?? null,
+			gamedata: this,
+			time: this.services.time ?? undefined,
+		};
+		let ret = null;
+		if (this.exists(vefRef, SClassID.IE_VEF_CLASS_ID, true)) {
+			const ds = this.getResourceStream(vefRef, SClassID.IE_VEF_CLASS_ID);
+			ret = new VEFObject(null, options);
+			ret.ResName = vefRef;
+			ret.loadVEF(ds);
+		} else if (this.exists(vefRef, SClassID.IE_2DA_CLASS_ID, true)) {
+			ret = new VEFObject(null, options);
+			ret.load2DA(vefRef);
+		} else {
+			const sca = this.getScriptedAnimation(vefRef, doublehint);
+			if (sca) ret = new VEFObject(sca, options);
+		}
+		return ret;
+	}
+
+	/** Exists (ResourceManager.cpp:120–163) — GameData is a ResourceManager upstream. */
+	exists(resRef, type, silent = false) {
+		return this.services.exists?.(resRef, type, silent) ?? false;
+	}
+
+	/** GetResourceStream (ResourceManager.cpp:166–183). */
+	getResourceStream(resRef, type, silent = false) {
+		return this.services.getResourceStream?.(resRef, type, silent) ?? null;
 	}
 
 	/** LoadCreature (GameData.cpp:60–120) — mechanical port, unverified (CRE importer seam). */

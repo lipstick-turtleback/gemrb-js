@@ -18,7 +18,7 @@
 import { CHARGE_COUNTERS, GFFlags } from "./globals.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 import { IE_ITEM_RECHARGE } from "./Item.js";
-import { ieStrRef } from "./ie_types.js";
+import { ieStrRef, resRefEquals } from "./ie_types.js";
 
 /** StoreType (Store.h:30–38). */
 export const StoreType = Object.freeze({
@@ -213,6 +213,21 @@ export class Store {
 		return ret & ~F.Sell;
 	}
 
+	/** IsValidStoreItem (GUIScript.cpp:7248–7265), the inventory-to-bag checks. */
+	getBagDepositRefusal(item, type, pc, services) {
+		if (this.Capacity && this.Capacity <= this.getRealStockSize()) return "bag-full";
+		const accepts = this.acceptableItemType(type, item.Flags, pc, services);
+		if (resRefEquals(item.ItemResRef, this.Name) || !(accepts & StoreActionFlags.Sell)) {
+			return "unsellable";
+		}
+		// A timed, non-resellable or cursed item stays in the pack. The C++ sell branch
+		// would discard timed/non-resellable items, which is inappropriate for a bag.
+		if (item.Expired || !(item.Flags & IE_INV_ITEM.RESELLABLE) || item.Flags & IE_INV_ITEM.CURSED) {
+			return "unsellable";
+		}
+		return null;
+	}
+
 	/** GetCure (Store.cpp:139–145). */
 	getCure(idx) {
 		if (idx >= this.CuresCount) return null;
@@ -246,7 +261,7 @@ export class Store {
 		for (let i = 0; i < this.items.length; i++) {
 			const temp = this.items[i];
 			if (usetrigger && !this.isItemAvailable(temp, services)) continue;
-			if (itemname === temp.ItemResRef) return i;
+			if (resRefEquals(itemname, temp.ItemResRef)) return i;
 		}
 		return -1;
 	}
@@ -255,7 +270,7 @@ export class Store {
 	findItemExact(item, exact, services = {}) {
 		for (const temp of this.items) {
 			if (!this.isItemAvailable(temp, services)) continue;
-			if (item.ItemResRef !== temp.ItemResRef) continue;
+			if (!resRefEquals(item.ItemResRef, temp.ItemResRef)) continue;
 			if (exact) {
 				if (temp.InfiniteSupply === -1) return temp;
 				if (!item.MaxStackAmount && !usagesEqual(temp.Usages, item.Usages)) continue;
@@ -269,7 +284,7 @@ export class Store {
 	countItems(itemRef) {
 		let count = 0;
 		for (const storeItem of this.items) {
-			if (itemRef === storeItem.ItemResRef) count += storeItem.AmountInStock;
+			if (resRefEquals(itemRef, storeItem.ItemResRef)) count += storeItem.AmountInStock;
 		}
 		return count;
 	}

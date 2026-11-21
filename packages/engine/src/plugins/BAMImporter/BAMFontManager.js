@@ -3,68 +3,74 @@
 // Upstream: plugins/BAMImporter/BAMFontManager.cpp plugins/BAMImporter/BAMFontManager.h
 // Purpose: BAMFontManager implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
-// Priority: wave 1; target packages/core/src/formats/bam.js
+// Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 import { Font } from "../../core/GUI/TextSystem/Font.js";
+import { applyPalette, Palette } from "../../core/Palette.js";
+
+/** Classic NORMAL/TOOLTIP masks have a reversed grayscale palette. */
+function coveragePalette(palette) {
+	if (
+		!palette?.colors.every(
+			({ r, g, b, a }, i) => i === 0 || (r === 255 - i && g === r && b === r && a === 255),
+		)
+	)
+		return null;
+	// Preserve ordinary colored BAM fonts, which use their palette as sprite art.
+	const rgba = new Uint8Array(256 * 4);
+	for (let i = 1; i < 256; i++) rgba.set([255, 255, 255, i], i * 4);
+	return Palette.fromRGBA(rgba);
+}
 
 /**
- * GetFont (BAMFontManager.cpp:34–84) — build a Font from a parsed BAM. Numeric fonts
+ * GetFont (BAMFontManager.cpp:34–100) — build a Font from a parsed BAM. Numeric fonts
  * (single cycle) map frame -> '0'+frame; multi-cycle fonts map
  * chr = ((frame<<8)|(cycle&0xff))+1. Baseline/line-height from the first frames.
  * Shared global frames become char aliases (CreateAliasForChar).
- * @param {object} bam parsed BAM (cycles + decodeFrame)
+ * @param {import("./BAMImporter.js").Bam} bam parsed BAM
  * @param {string} resRef
  * @param {boolean} [background]
  * @returns {Font|null}
  */
 export function loadBamFont(bam, resRef, background = false) {
-	const cycles = bam?.cycles ?? [];
-	if (!cycles.length) return null;
-	const frame = (c, f) => {
-		const d = bam.decodeFrame(cycles[c].firstFrame + f, null);
-		return {
-			Frame: { w: d.w, h: d.h, x: d.x, y: d.y },
-			pixels: d.rgba,
-			getPalette: () => null,
-		};
-	};
-	if (!frame(0, 0)) return null;
+	return loadBamFontFromFactory(bam?.getAnimationFactory(), resRef, background);
+}
 
-	const isNumeric = cycles.length <= 1;
-	const isStateFont = String(resRef).toUpperCase().startsWith("STATES");
-	if (isStateFont) {
-		// BAMFontManager.cpp:46–52: some datasets swap x/y for the top icons.
-		for (const c of [0, 1, 2]) {
-			if (c < cycles.length) {
-				const s = frame(0, c);
-				if (s.Frame.x > 0) s.Frame.y = s.Frame.x;
-			}
-		}
-	}
-
-	let baseLine;
-	let lineHeight;
-	if (isNumeric) {
-		baseLine = 0;
-		lineHeight = frame(0, 0).Frame.h;
-	} else {
-		baseLine = frame(0, 0).Frame.h;
-		lineHeight = frame(0, 1).Frame.h;
-	}
-
-	const fnt = new Font(null, lineHeight, baseLine, background);
-	const seen = new Map(); // global frame index -> first chr
-	for (let c = 0; c < cycles.length; c++) {
-		for (let f = 0; f < cycles[c].framesCount; f++) {
-			const chr = isNumeric ? f + 48 : ((f << 8) | (c & 0xff)) + 1;
-			const gi = cycles[c].firstFrame + f;
-			if (seen.has(gi)) {
-				fnt.createAliasForChar(seen.get(gi), chr);
+/** GetFont (BAMFontManager.cpp:34–100) uses the same cycle lookup as other BAM controls. */
+export function loadBamFontFromFactory(factory, resRef, background = false) {
+	const first = factory?.getFrame(0);
+	if (!first) return null;
+	const isNumeric = factory.getCycleCount() <= 1;
+	const baseline = isNumeric ? 0 : first.Frame.h;
+	const lineHeight = isNumeric ? first.Frame.h : (factory.getFrame(0, 1) ?? first).Frame.h;
+	const palette = factory.getFrameWithoutCycle(0)?.getPalette();
+	const coverage = first.format?.ColorKey === 0 ? coveragePalette(palette) : null;
+	const fnt = new Font(palette, lineHeight, baseline, background);
+	const stateIcons = String(resRef).toUpperCase().startsWith("STATES")
+		? new Set([254, 153, 154].map((cycle) => factory.getFrame(0, cycle)))
+		: null;
+	const seen = new Map();
+	for (let cycle = 0; cycle < factory.getCycleCount(); cycle++) {
+		for (let frame = 0; frame < factory.getCycleSize(cycle); frame++) {
+			const sprite = factory.getFrame(frame, cycle);
+			if (!sprite) continue;
+			const chr = isNumeric ? frame + 48 : ((frame << 8) | (cycle & 0xff)) + 1;
+			if (seen.has(sprite)) {
+				fnt.createAliasForChar(seen.get(sprite), chr);
 			} else {
-				fnt.createGlyphForCharSprite(chr, frame(c, f));
-				seen.set(gi, chr);
+				const { w, h, x, y } = sprite.Frame;
+				const glyphPalette = coverage ?? sprite.getPalette();
+				const colorKey = sprite.format?.HasColorKey ? sprite.format.ColorKey : -1;
+				// Keep the preview's RGBA glyph buffers and the shared factory sprites immutable.
+				fnt.createGlyphForCharSprite(chr, {
+					Frame: { w, h, y: stateIcons?.has(sprite) && x > 0 ? x : y },
+					pixels: glyphPalette
+						? applyPalette(sprite.pixels, glyphPalette, colorKey)
+						: sprite.pixels,
+				});
+				seen.set(sprite, chr);
 			}
 		}
 	}

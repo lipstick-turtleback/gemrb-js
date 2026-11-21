@@ -284,9 +284,9 @@ test("fx_jumble_curse hiccup + spell failure (PSTOpcodes.cpp:660–686)", () => 
 	const t = mkTarget();
 	t.stats[IE.IE_STATE_ID] = 0;
 	let overhead = null;
-	t.overHead = { SetText: (s) => (overhead = s) };
+	t.overHead = { setText: (s) => (overhead = s) };
 	t.getHit = () => {};
-	const descs = buildPstOpcodes({ getGame: () => ({ GameTime: 200 }), getString: () => "hiccup!" });
+	const descs = buildPstOpcodes({ getGame: () => ({ gameTime: 200 }), getString: () => "hiccup!" });
 	const jc = descs.find((d) => d.name === "JumbleCurse");
 	// Parameter3/75 != Parameter4/75 → hiccup (150/75=2, 0/75=0)
 	const fx = { Parameter1: 0, Parameter3: 150, Parameter4: 0 };
@@ -310,7 +310,7 @@ test("fx_speak_with_dead countdown + variable (PSTOpcodes.cpp:688–700)", () =>
 	t.stats[IE.IE_STATE_ID] = IE.STATE_DEAD;
 	let setVar = null;
 	const descs = buildPstOpcodes({
-		getGame: () => ({ GameTime: 100 }),
+		getGame: () => ({ gameTime: 100 }),
 		setVariable: (_tgt, name, val) => (setVar = [name, val]),
 	});
 	const swd = descs.find((d) => d.name === "SpeakWithDead");
@@ -327,7 +327,7 @@ test("fx_detect_evil duration fix + periodic pulse (PSTOpcodes.cpp:702–727)", 
 	t.getCurrentArea = () => ({});
 	t.Pos = { x: 0, y: 0 };
 	const descs = buildPstOpcodes({
-		getGame: () => ({ GameTime: 30 }),
+		getGame: () => ({ gameTime: 30 }),
 		convertTiming: (_fx, d) => (timing = d),
 		createEffect: (name, color) => ({ name, color }),
 		affectAllInRange: (...args) => pulses.push(args),

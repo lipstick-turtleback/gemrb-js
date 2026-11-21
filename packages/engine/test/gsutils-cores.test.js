@@ -103,15 +103,6 @@ test("NumItemsCore counts actor/container stacks and slices the ResRef view (GSU
 	// no target / non-inventory type → 0
 	assert.equal(numItemsCore({}, {}, matching(null)), 0);
 	assert.equal(numItemsCore({}, {}, matching({ Type: ST_DOOR })), 0);
-	// harness seam: actor inventory may ride services.inventory
-	assert.equal(
-		numItemsCore(
-			{},
-			{ resref0Parameter: "X" },
-			matching({ Type: ST_ACTOR, services: { inventory: inv } }),
-		),
-		2,
-	);
 });
 
 test("GetTalkPositionFromScriptable: InfoPoint talks from TalkPos, not TrapLaunch (GSUtils.cpp:1044–1073)", () => {

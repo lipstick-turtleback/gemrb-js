@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/System/VFS.cpp core/System/VFS.h
 // Purpose: filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree,…
-// Readiness: 40% (partial) / 55% (partial)
+// Readiness: 55% (partial)
 // Priority: wave 0, wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -116,6 +116,50 @@ export function dirExists(path) {
 export function fileExists(path) {
 	if (!platformFilesystem || path === "") return false;
 	return platformFilesystem.existsSync(path) && !platformFilesystem.isDirectorySync(path);
+}
+
+/** MakeDirectory (VFS.cpp:439–461) — mkdir, true when made or already there. */
+export function makeDirectory(path) {
+	return platformFilesystem?.makeDirectorySync?.(path) ?? false;
+}
+
+/** MakeDirectories (VFS.cpp:463–478) — mkdir every prefix of the path. */
+export function makeDirectories(path) {
+	const parts = path.split(PathDelimiter);
+	for (let i = 0; i < parts.length; i++) {
+		if (!parts[i]) continue;
+		if (!makeDirectory(parts.slice(0, i + 1).join(PathDelimiter))) return false;
+	}
+	return true;
+}
+
+/**
+ * DelTree (VFS.cpp:480–498) — unlink the directory's files (not subdirectories). With
+ * onlySave, only names core->SavedExtension accepts (GameData.savedExtension here).
+ * @param {(name: string) => boolean} [savedExtension]
+ */
+export function delTree(path, onlySave, savedExtension = () => false) {
+	if (path === "") return; // don't delete the root filesystem :)
+	const dir = new DirectoryIterator(path);
+	dir.setFlags(DirectoryIterator.Files);
+	for (; dir.valid(); dir.next()) {
+		if (!onlySave || savedExtension(dir.getName())) unlinkFile(dir.getFullPath());
+	}
+}
+
+/** UnlinkFile (VFS.cpp:637–645) — true when removed or already absent. */
+export function unlinkFile(path) {
+	return platformFilesystem?.unlinkSync?.(path) ?? false;
+}
+
+/** RemoveDirectory (VFS.cpp:647–655) — rmdir, true when removed or already absent. */
+export function removeDirectory(path) {
+	return platformFilesystem?.removeDirectorySync?.(path) ?? false;
+}
+
+/** Directory rename used by PruneQuickSave (SaveGameIterator.cpp:370–381). */
+export function renameDirectory(from, to) {
+	return platformFilesystem?.renameDirectorySync?.(from, to) ?? false;
 }
 
 /**

@@ -1,5 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { EventMgr, GEM_KEY, GEM_MOD } from "@grb/engine";
+
+const SPECIAL_KEYS = {
+	ArrowLeft: GEM_KEY.LEFT,
+	ArrowRight: GEM_KEY.RIGHT,
+	ArrowUp: GEM_KEY.UP,
+	ArrowDown: GEM_KEY.DOWN,
+	Enter: GEM_KEY.RETURN,
+	Tab: GEM_KEY.TAB,
+	Escape: GEM_KEY.ESCAPE,
+};
+
+export function modifiersFromDom(event) {
+	return (
+		(event.shiftKey ? GEM_MOD.SHIFT : 0) |
+		(event.ctrlKey ? GEM_MOD.CTRL : 0) |
+		(event.altKey ? GEM_MOD.ALT : 0)
+	);
+}
+
+/** Convert DOM keys into the shared event shape (EventMgr.h:31–52). */
+export function keyEventFromDom(event) {
+	const special = SPECIAL_KEYS[event.key];
+	if (!special && event.key.length !== 1) return null;
+	const character = special ? "" : event.key.toLowerCase();
+	const keycode = special ?? character.charCodeAt(0);
+	return {
+		...EventMgr.createKeyEvent(keycode, event.type === "keydown", modifiersFromDom(event)),
+		character,
+	};
+}
+
 /**
  * Browser InputService — the event-pump seam of the strict platform interface
  * (docs/engine/platform-interface.md, contracts.js InputService). DOM listeners

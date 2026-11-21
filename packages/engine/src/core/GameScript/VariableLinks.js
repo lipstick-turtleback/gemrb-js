@@ -126,7 +126,7 @@ export const variableActionLinks = [
 				action.resref1Parameter,
 			);
 		},
-		0,
+		AF_MERGESTRINGS,
 	],
 	// SetGlobalTint (Actions.cpp:5714–5718) — unverified, mechanically translated:
 	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a

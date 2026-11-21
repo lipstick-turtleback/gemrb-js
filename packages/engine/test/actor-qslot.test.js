@@ -5,12 +5,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Actor } from "../src/core/Scriptable/Actor.js";
+import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
 
 test("IWD2GemrbQslot: raw without translation; table with; bounds 0", () => {
-	const raw = { PCStats: { QSlots: [0, 0, 2] }, svc: () => ({ qSlotTranslation: false }) };
-	assert.equal(Actor.prototype.iWD2GemrbQslot.call(raw, 2), 2);
-	const tr = { PCStats: { QSlots: [0, 0, 0, 2] }, svc: () => ({ qSlotTranslation: true }) };
-	assert.equal(Actor.prototype.iWD2GemrbQslot.call(tr, 3), 20);
-	assert.equal(Actor.prototype.iWD2GemrbQslot.call(raw, 9), 0);
+	const saved = CFGCache.qSlotTranslation;
+	try {
+		CFGCache.qSlotTranslation = false; // CFGCache.qSlotTranslation (Actor.cpp:114)
+		const raw = { PCStats: { QSlots: [0, 0, 2] } };
+		assert.equal(Actor.prototype.iWD2GemrbQslot.call(raw, 2), 2);
+		assert.equal(Actor.prototype.iWD2GemrbQslot.call(raw, 9), 0);
+		CFGCache.qSlotTranslation = true;
+		const tr = { PCStats: { QSlots: [0, 0, 0, 2] } };
+		assert.equal(Actor.prototype.iWD2GemrbQslot.call(tr, 3), 20);
+	} finally {
+		CFGCache.qSlotTranslation = saved;
+	}
 });

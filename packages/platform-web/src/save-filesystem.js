@@ -1,0 +1,459 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The synchronous VFS sees an in-memory overlay over the read-only installation.
+// Publish its native save files together through an OPFS manifest after the engine
+// finishes writing a slot. A copy of the same installation shares the save store.
+
+const MANIFEST = "__saves.json";
+
+function normalize(path) {
+	return path
+		.split("/")
+		.filter((part) => part && part !== ".")
+		.join("/");
+}
+
+const lower = (path) => normalize(path).toLowerCase();
+const parentOf = (path) => normalize(path).split("/").slice(0, -1).join("/");
+
+function enoent(path) {
+	const err = new Error(`No such file: ${path}`);
+	err.code = "ENOENT";
+	return err;
+}
+
+/** Slot folders (save/NNNNNNNNN-Name) present in an overlay, for the log. */
+function slotNames({ dirs }) {
+	return [...dirs.values()].filter((path) => path.split("/").length === 2).sort();
+}
+
+/** What a captured save changed relative to its base, for the log. */
+function draftChanges(base, draft) {
+	const changed = [...draft.files.values()].filter((file) => !file.id).map((file) => file.path);
+	const removed = [...base.files.keys()].filter((key) => !draft.files.has(key));
+	return {
+		changedFiles: changed.length,
+		removedFiles: removed.length,
+		newlyHidden: [...draft.deleted].filter((key) => !base.deleted.has(key)),
+		slotsBefore: slotNames(base),
+		slotsAfter: slotNames(draft),
+	};
+}
+
+function emptyOverlay() {
+	return { revision: null, files: new Map(), dirs: new Map(), deleted: new Set() };
+}
+
+/** @implements {import("@grb/engine").GameFilesystem} */
+export class SaveFilesystem {
+	/**
+	 * @param {import("@grb/engine").GameFilesystem} base
+	 * @param {{root?: () => Promise<FileSystemDirectoryHandle>,
+	 *   log?: (level: "debug"|"message"|"warning"|"error", message: string, data?: object) => void}} [options]
+	 */
+	constructor(base, { root = () => navigator.storage.getDirectory(), log = null } = {}) {
+		this.base = base;
+		this.log = log ?? (() => {});
+		this.rootProvider = root;
+		this.overlay = emptyOverlay();
+		this.draft = null;
+		this.pendingOverlay = null;
+		this.queue = Promise.resolve();
+		this.preparation = null;
+	}
+
+	prepareSync() {
+		this.preparation ??= this.#prepare();
+		return this.preparation;
+	}
+
+	async #prepare() {
+		await this.base.prepareSync?.();
+		const key = await (this.base.open?.("chitin.key") ?? this.base.openSync("chitin.key"));
+		try {
+			const bytes = await (key.read?.(0, key.size) ?? key.readSync(0, key.size));
+			const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+			this.namespace = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+		} finally {
+			await key.close();
+		}
+		const top = await (await this.rootProvider()).getDirectoryHandle("grb-saves", { create: true });
+		this.directory = await top.getDirectoryHandle(this.namespace, { create: true });
+		await this.#withLock(async () => {
+			this.overlay = await this.#readOverlay();
+		});
+		this.log("message", "Save storage ready", {
+			namespace: this.namespace,
+			revision: this.overlay.revision,
+			slots: slotNames(this.overlay),
+		});
+	}
+
+	#withLock(task) {
+		// Web Locks spans tabs; the instance queue also supports single-context hosts and tests.
+		return globalThis.navigator?.locks?.request(`grb-saves:${this.namespace}`, task) ?? task();
+	}
+
+	async #readOverlay() {
+		let manifest;
+		try {
+			const handle = await this.directory.getFileHandle(MANIFEST);
+			const file = await handle.getFile();
+			// Creating the first manifest can leave a zero-length file if its write is aborted.
+			if (!file.size) return emptyOverlay();
+			manifest = JSON.parse(await file.text());
+		} catch (error) {
+			if (error.name === "NotFoundError") return emptyOverlay();
+			throw error;
+		}
+		const files = new Map(
+			await Promise.all(
+				manifest.files.map(async ({ path, id }) => {
+					const key = lower(path);
+					const current = this.overlay.files.get(key);
+					if (current?.id === id) return [key, current];
+					const handle = await this.directory.getFileHandle(id);
+					const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+					return [key, { path, id, bytes }];
+				}),
+			),
+		);
+		return {
+			revision: manifest.revision ?? null,
+			files,
+			dirs: new Map(manifest.dirs.map((path) => [lower(path), path])),
+			deleted: new Set(manifest.deleted),
+		};
+	}
+
+	async #write(name, data) {
+		const handle = await this.directory.getFileHandle(name, { create: true });
+		const writable = await handle.createWritable();
+		try {
+			await writable.write(data);
+			await writable.close();
+		} catch (error) {
+			await writable.abort().catch(() => {});
+			throw error;
+		}
+	}
+
+	/** Capture a manual save after reading the current slots under the storage lock. */
+	commit(save) {
+		return this.#enqueue(async () => {
+			const current = await this.#refresh();
+			const { result, draft } = this.#capture(current, save);
+			if (result === 0) await this.#publish(current, draft);
+			else this.log("warning", `Engine save returned ${result}; nothing published`);
+			return result;
+		});
+	}
+
+	/**
+	 * Capture an automatic save before the script or area transfer can continue.
+	 * @param {() => number} save
+	 */
+	async commitNow(save) {
+		if (!this.directory) throw new Error("Save storage is not ready");
+		const base = this.pendingOverlay ?? this.overlay;
+		const { result, draft } = this.#capture(base, save);
+		if (result !== 0) {
+			this.log("warning", `Engine save returned ${result}; nothing published`);
+			return result;
+		}
+
+		this.pendingOverlay = draft;
+		try {
+			return await this.#enqueue(async () => {
+				const current = await this.#refresh();
+				// A stale snapshot could overwrite a slot that another tab just changed.
+				if (base.revision !== current.revision) {
+					this.log("error", "Save slots changed before this save could be published", {
+						captured: base.revision,
+						stored: current.revision,
+					});
+					throw new Error("Save slots changed before this save could be published");
+				}
+				await this.#publish(current, draft);
+				return result;
+			});
+		} finally {
+			if (this.pendingOverlay === draft) this.pendingOverlay = null;
+		}
+	}
+
+	whenIdle() {
+		return this.queue;
+	}
+
+	async refresh() {
+		await this.#enqueue(() => this.#refresh());
+	}
+
+	#enqueue(task) {
+		const work = this.queue.then(async () => {
+			await this.prepareSync();
+			return this.#withLock(task);
+		});
+		this.queue = work.catch(() => {});
+		return work;
+	}
+
+	async #refresh() {
+		this.overlay = await this.#readOverlay();
+		return this.overlay;
+	}
+
+	#capture(base, save) {
+		const draft = {
+			revision: crypto.randomUUID(),
+			files: new Map(base.files),
+			dirs: new Map(base.dirs),
+			deleted: new Set(base.deleted),
+		};
+		this.draft = draft;
+		this.rejectedWrites = 0;
+		try {
+			const result = save();
+			this.log("message", `Engine save finished with ${result}`, {
+				...draftChanges(base, draft),
+				rejectedWrites: this.rejectedWrites,
+			});
+			return { result, draft };
+		} finally {
+			this.draft = null;
+		}
+	}
+
+	async #publish(current, draft) {
+		// Each modified file gets a new name. Readers keep seeing the previous files
+		// until the new manifest is committed by the OPFS writable's close().
+		const created = [];
+		try {
+			for (const file of draft.files.values()) {
+				if (file.id) continue;
+				file.id = crypto.randomUUID();
+				created.push(file.id);
+				await this.#write(file.id, file.bytes);
+			}
+			const manifest = {
+				revision: draft.revision,
+				files: [...draft.files.values()].map(({ path, id }) => ({ path, id })),
+				dirs: [...draft.dirs.values()],
+				deleted: [...draft.deleted],
+			};
+			await this.#write(MANIFEST, JSON.stringify(manifest));
+		} catch (error) {
+			this.log("error", `Publishing saves failed: ${error.message}`, { created: created.length });
+			await this.#removeFiles(created);
+			throw error;
+		}
+		this.log("message", `Published save revision ${draft.revision}`, {
+			newFiles: created.length,
+			slots: slotNames(draft),
+		});
+		this.overlay = draft;
+		const retained = new Set([...draft.files.values()].map((file) => file.id));
+		const obsolete = [...current.files.values()]
+			.map((file) => file.id)
+			.filter((id) => !retained.has(id));
+		await this.#removeFiles(obsolete);
+	}
+
+	async #removeFiles(names) {
+		await Promise.allSettled(names.map((name) => this.directory.removeEntry(name)));
+	}
+
+	#view() {
+		return this.draft ?? this.overlay;
+	}
+
+	#baseVisible(path) {
+		const { deleted } = this.#view();
+		if (!deleted.size) return true;
+		let key = lower(path);
+		while (key) {
+			if (deleted.has(key)) return false;
+			key = parentOf(key);
+		}
+		return true;
+	}
+
+	openSync(path) {
+		const file = this.#view().files.get(lower(path));
+		if (file) {
+			const { bytes, path: name } = file;
+			return {
+				name,
+				size: bytes.length,
+				readSync(offset, length) {
+					if (offset < 0 || length < 0 || offset + length > bytes.length)
+						throw new RangeError(`read ${length}@${offset} out of bounds for ${name}`);
+					return bytes.subarray(offset, offset + length);
+				},
+				close() {},
+			};
+		}
+		if (!this.#baseVisible(path)) throw enoent(path);
+		return this.base.openSync(path);
+	}
+
+	existsSync(path) {
+		const key = lower(path);
+		const { files, dirs } = this.#view();
+		return (
+			!key ||
+			files.has(key) ||
+			dirs.has(key) ||
+			(this.#baseVisible(key) && this.base.existsSync(path))
+		);
+	}
+
+	isDirectorySync(path) {
+		const key = lower(path);
+		return (
+			!key ||
+			this.#view().dirs.has(key) ||
+			(this.#baseVisible(key) && this.base.isDirectorySync(path))
+		);
+	}
+
+	listSync(dir) {
+		const key = lower(dir);
+		const { files, dirs } = this.#view();
+		const names = new Map();
+		if (this.#baseVisible(key)) {
+			for (const name of this.base.listSync(dir)) {
+				if (this.#baseVisible(key ? `${key}/${name}` : name)) names.set(name.toLowerCase(), name);
+			}
+		}
+		const prefix = key ? `${key}/` : "";
+		for (const path of [...dirs.values(), ...[...files.values()].map((file) => file.path)]) {
+			if (!path.toLowerCase().startsWith(prefix)) continue;
+			const name = path.slice(prefix.length).split("/")[0];
+			if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+		}
+		return [...names.values()];
+	}
+
+	async open(path) {
+		await this.prepareSync();
+		if (!this.#view().files.has(lower(path)) && this.#baseVisible(path) && this.base.open)
+			return this.base.open(path);
+		return this.openSync(path);
+	}
+
+	async exists(path) {
+		await this.prepareSync();
+		return this.existsSync(path);
+	}
+
+	async list(dir) {
+		await this.prepareSync();
+		return this.listSync(dir);
+	}
+
+	// VFS write operations (VFS.cpp:439–498,637–655) are limited to a save in progress.
+	#rejectWrite(op, path) {
+		this.rejectedWrites = (this.rejectedWrites ?? 0) + 1;
+		this.log(this.draft ? "warning" : "error", `${op} refused: ${path}`, {
+			reason: this.draft ? "invalid target" : "no save in progress",
+		});
+		return false;
+	}
+
+	makeDirectorySync(path) {
+		if (!this.draft) return this.#rejectWrite("makeDirectory", path);
+		if (this.isDirectorySync(path)) return true;
+		if (this.existsSync(path) || !this.isDirectorySync(parentOf(path)))
+			return this.#rejectWrite("makeDirectory", path);
+		this.draft.dirs.set(lower(path), normalize(path));
+		return true;
+	}
+
+	writeFileSync(path, bytes) {
+		if (!this.draft || !this.isDirectorySync(parentOf(path)) || this.isDirectorySync(path))
+			return this.#rejectWrite("writeFile", path);
+		const key = lower(path);
+		const existing = this.draft.files.get(key);
+		this.draft.files.set(key, {
+			path: existing?.path ?? normalize(path),
+			bytes: new Uint8Array(bytes),
+		});
+		return true;
+	}
+
+	unlinkSync(path) {
+		if (!this.draft || this.isDirectorySync(path)) return this.#rejectWrite("unlink", path);
+		const key = lower(path);
+		this.draft.files.delete(key);
+		if (this.#baseVisible(key) && this.base.existsSync(path)) this.draft.deleted.add(key);
+		return true;
+	}
+
+	removeDirectorySync(path) {
+		if (!this.draft || !lower(path) || this.listSync(path).length)
+			return this.#rejectWrite("removeDirectory", path);
+		if (this.existsSync(path) && !this.isDirectorySync(path))
+			return this.#rejectWrite("removeDirectory", path);
+		const key = lower(path);
+		this.draft.dirs.delete(key);
+		if (this.#baseVisible(key) && this.base.isDirectorySync(path)) this.draft.deleted.add(key);
+		return true;
+	}
+
+	/** Move the slot in the draft, retaining the already stored OPFS payloads. */
+	renameDirectorySync(from, to) {
+		const source = lower(from);
+		const dest = normalize(to);
+		if (
+			!this.draft ||
+			!source ||
+			!this.isDirectorySync(from) ||
+			this.existsSync(dest) ||
+			!this.isDirectorySync(parentOf(dest)) ||
+			lower(dest).startsWith(`${source}/`)
+		)
+			return false;
+		const { files, dirs, deleted } = this.draft;
+		const movedFiles = new Map();
+		const movedDirs = new Map();
+		const visit = (path, target) => {
+			movedDirs.set(lower(path), target);
+			for (const name of this.listSync(path)) {
+				const child = `${path}/${name}`;
+				const next = `${target}/${name}`;
+				if (this.isDirectorySync(child)) {
+					visit(child, next);
+					continue;
+				}
+				const key = lower(child);
+				const file = files.get(key);
+				if (file) {
+					movedFiles.set(key, { ...file, path: next });
+					continue;
+				}
+				const original = this.base.openSync(child);
+				try {
+					movedFiles.set(key, { path: next, bytes: original.readSync(0, original.size) });
+				} finally {
+					original.close();
+				}
+			}
+		};
+		try {
+			visit(normalize(from), dest);
+		} catch {
+			return false;
+		}
+		for (const [key, path] of movedDirs) {
+			dirs.delete(key);
+			dirs.set(lower(path), path);
+		}
+		for (const [key, file] of movedFiles) {
+			files.delete(key);
+			files.set(lower(file.path), file);
+		}
+		if (this.#baseVisible(source) && this.base.isDirectorySync(from)) deleted.add(source);
+		return true;
+	}
+}

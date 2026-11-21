@@ -15,6 +15,16 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log rounds 824–893](decisions-rounds-824-893.md)
 - [Decision log rounds 894–937 and early core absorption](decisions-rounds-894-937-and-core-absorption.md)
 - [Decision log from early boot](decisions-early-boot.md)
+- [Decision log 2026-11-17 to 2026-11-18](decisions-2026-11-17-to-18.md)
+- [Decision log 2026-11-19](decisions-2026-11-19.md)
+- [Decision log 2026-11-20, drawing and early parity sweeps](decisions-2026-11-20-drawing-and-parity.md)
+- [Decision log 2026-11-20, action and level parity](decisions-2026-11-20-action-and-level-parity.md)
+
+- [Decision log 2026-11-21, early parity](decisions-2026-11-21-early-parity.md)
+- [Decision log 2026-11-21, party, actors and GUI](decisions-2026-11-21-party-and-gui.md)
+- [Decision log 2026-11-21, inventory and actor rules](decisions-2026-11-21-inventory-and-actor-rules.md)
+
+- [Decision log 2026-11-21, action and effect rules](decisions-2026-11-21-action-and-effect-rules.md)
 
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into

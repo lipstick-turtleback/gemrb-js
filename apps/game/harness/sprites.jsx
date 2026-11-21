@@ -36,7 +36,7 @@ function App() {
 			return;
 		}
 		try {
-			const b = await parseBam({ name: ref, bytes }, { compression: webCompression });
+			const b = await parseBam({ name: ref, bytes }, { compression: webCompression, scheduler });
 			setBam(b);
 			setCycle(0);
 			setFrame(b.cycles[0]?.firstFrame ?? 0);

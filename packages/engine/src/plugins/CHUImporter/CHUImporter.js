@@ -21,10 +21,10 @@
 // preserves case). The error classes are shared core primitives, absorbed later.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { Button, ButtonFlags } from "../../core/GUI/Button.js";
+import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
-import { Slider } from "../../core/GUI/Slider.js";
+import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit } from "../../core/GUI/TextEdit.js";
 import {
@@ -36,8 +36,10 @@ import {
 	IE_FONT_ALIGN_TOP,
 } from "../../core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
-import { BitOp } from "../../core/globals.js";
+import { BitOp, GFFlags } from "../../core/globals.js";
+import { mainLogger } from "../../core/Logging/MainLogger.js";
 import { Region } from "../../core/Region.js";
+import { Color } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -105,8 +107,8 @@ function readControlBody(s, type) {
 				cycle: s.readWord(), // 0x1e
 				frameUngrabbed: s.readWord(), // 0x20
 				frameGrabbed: s.readWord(), // 0x22
-				knobX: s.readWord(), // 0x24
-				knobY: s.readWord(), // 0x26
+				knobX: s.readWordSigned(), // 0x24
+				knobY: s.readWordSigned(), // 0x26
 				knobJumpWidth: s.readWord(), // 0x28
 				knobJumpCount: s.readWord(), // 0x2a
 			};
@@ -120,16 +122,18 @@ function readControlBody(s, type) {
 				carotFrame: s.readWord(), // 0x30
 				carotX: s.readWord(), // 0x32
 				carotY: s.readWord(), // 0x34
-				scrollbarId: s.readDword(), // 0x36
+				caretOffsetX: s.readWord(), // 0x36
+				caretOffsetY: s.readWord(), // 0x38
 				font: readResRef(s), // 0x3a
+				sequenceText: s.readWord(), // 0x42 (CHUImporter.cpp:232–233)
 				initialText: readAscii(s, 32), // 0x44
 				maxLength: s.readWord(), // 0x64
 				textCase: s.readDword(), // 0x66
 			};
 		case CHU_CONTROL.TEXTAREA:
 			return {
-				fontInitials: readResRef(s), // 0x0e
-				fontMain: readResRef(s), // 0x16
+				fontMain: readResRef(s), // 0x0e (CHUImporter.cpp:267–270)
+				fontInitials: readResRef(s), // 0x16
 				textColour: s.readDword(), // 0x1e
 				initialsColour: s.readDword(), // 0x22
 				backgroundColour: s.readDword(), // 0x26
@@ -226,11 +230,120 @@ export function parseChu(input, name = "<memory>") {
 	return { name, signature, version, windows, controls };
 }
 
+/** GetButton (CHUImporter.cpp:41–116). */
+function getButton(c, frame, noImage, services) {
+	const button = new Button(frame);
+	button.setImages({
+		bam: c.image,
+		cycle: c.cycle,
+		unpressed: c.frameUnpressed,
+		pressed: c.framePressed,
+		selected: c.frameSelected,
+		disabled: c.frameDisabled,
+	});
+	const flags = (c.justification ?? 0) << 8;
+	button.setFlags(flags, BitOp.OR);
+	if (noImage) button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+	if (services.hasFeature?.(GFFlags.UPPER_BUTTON_TEXT)) button.setFlags(ButtonFlags.CAPS, BitOp.OR);
+	if (flags & ButtonFlags.ANCHOR) {
+		button.setAnchor(c.anchorX1 | (c.anchorX2 << 8), c.anchorY1 | (c.anchorY2 << 8));
+	}
+
+	if (!c.image || (c.image === "GUICTRL" && c.frameUnpressed === 0)) return button;
+	const bam = services.getAnimationFactory?.(c.image);
+	if (!bam) return button;
+	const cycle = c.cycle;
+	const cycleSize = bam.getCycleSize(cycle);
+	const resetIndex =
+		services.hasFeature?.(GFFlags.IGNORE_BUTTON_FRAMES) && (cycleSize === 3 || cycleSize === 4);
+	button.setImage(ButtonImage.Unpressed, bam.getFrame(c.frameUnpressed, cycle));
+	button.setImage(ButtonImage.Pressed, bam.getFrame(c.framePressed, cycle));
+	button.setImage(ButtonImage.Selected, bam.getFrame(resetIndex ? 2 : c.frameSelected, cycle));
+	button.setImage(
+		ButtonImage.Disabled,
+		bam.getFrame(resetIndex && cycleSize === 4 ? 3 : c.frameDisabled, cycle),
+	);
+	return button;
+}
+
+/** GetSlider (CHUImporter.cpp:167–203). */
+function getSlider(c, frame, services) {
+	const slider = new Slider(
+		frame,
+		{ x: c.knobX ?? 0, y: c.knobY ?? 0 },
+		c.knobJumpWidth,
+		c.knobJumpCount,
+	);
+	if (c.background) {
+		slider.setImage(SliderImage.Background, services.getBackgroundSprite?.(c.background) ?? null);
+	}
+	const bam = c.knobImage ? services.getAnimationFactory?.(c.knobImage) : null;
+	if (bam) {
+		// CHUImporter.cpp:194–199 always selects cycle zero.
+		slider.setImage(SliderImage.Knob, bam.getFrame(c.frameUngrabbed, 0));
+		slider.setImage(SliderImage.GrabbedKnob, bam.getFrame(c.frameGrabbed, 0));
+	} else {
+		slider.setState(SliderImage.Background);
+	}
+	return slider;
+}
+
+/** GetScrollbar (CHUImporter.cpp:337–373). */
+function getScrollbar(c, frame, services) {
+	const bam = services.getAnimationFactory?.(c.image);
+	if (services.getAnimationFactory && !bam) {
+		(services.logger ?? mainLogger).error(
+			"CHUImporter",
+			"Unable to create scrollbar, no BAM: {}",
+			c.image,
+		);
+		return null;
+	}
+	const {
+		frameUpUnpressed,
+		frameUpPressed,
+		frameDownUnpressed,
+		frameDownPressed,
+		frameTrough,
+		frameSlider,
+	} = c;
+	const frames = bam
+		? [
+				frameUpUnpressed,
+				frameUpPressed,
+				frameDownUnpressed,
+				frameDownPressed,
+				frameTrough,
+				frameSlider,
+			].map((index) => bam.getFrame(index, c.cycle))
+		: [];
+	// Without a resource service, keep an inspectable control with its authored references.
+	const bar = new ScrollBar(frame, frames);
+	bar.setImages({
+		bam: c.image,
+		cycle: c.cycle,
+		upUnpressed: frameUpUnpressed,
+		upPressed: frameUpPressed,
+		downUnpressed: frameDownUnpressed,
+		downPressed: frameDownPressed,
+		trough: frameTrough,
+		slider: frameSlider,
+	});
+	bar.textareaId = c.textareaId;
+	return bar;
+}
+
+/** CHUImporter.cpp:274–288,356–372 reads a word and looks up the existing control. */
+function getLinkedControl(window, id, type) {
+	if (id == null || (id & 0xffff) === 0xffff) return null;
+	const target = window.getControl(id & 0xffff);
+	return target?.ControlType === type ? target : null;
+}
+
 /**
- * CreateWindow + GetButton/GetLabel dispatch (CHUImporter.cpp:405–475) — instantiate a
- * Window with Button/Label controls from a parsed CHU. services.getString resolves
- * label strrefs, services.getFont resolves label fonts, services.windowManager owns
- * the window. Other control types are skipped until their classes land.
+ * GetWindow dispatch (CHUImporter.cpp:405–475) — instantiate Window controls from a
+ * parsed CHU. Services resolve strings, fonts, MOS/BAM sprites and feature flags.
+ * services.windowManager owns the window.
  * @param {object} chu parseChu result
  * @param {number} windowIndex
  * @param {object} [services]
@@ -240,31 +353,29 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 	const w = chu?.windows?.[windowIndex];
 	if (!w) return null;
 	const mgr = services.windowManager ?? new WindowManager();
-	const win = mgr.createWindow(w.windowId, new Region(w.x, w.y, w.width, w.height));
+	const scrollbarTemplate = services.scrollbarTemplate ?? null;
+	const win = mgr.createWindow(
+		w.windowId,
+		new Region(w.x, w.y, w.width, w.height),
+		scrollbarTemplate,
+	);
+	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
+	if (w.backgroundFlag === 1 && w.backgroundMos) {
+		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
+	}
 	for (let i = 0; i < w.controlCount; i++) {
 		const c = chu.controls[w.firstControlIndex + i];
 		if (!c) continue;
 		const frame = new Region(c.x, c.y, c.width, c.height);
 		let ctrl = null;
+		let linked = null;
 		if (c.type === CHU_CONTROL.BUTTON) {
-			ctrl = new Button(frame);
-			ctrl.setImages({
-				bam: c.image,
-				cycle: c.cycle,
-				unpressed: c.frameUnpressed,
-				pressed: c.framePressed,
-				selected: c.frameSelected,
-				disabled: c.frameDisabled,
-			});
-			const flags = (c.justification ?? 0) << 8;
-			ctrl.setFlags(flags, BitOp.OR);
-			if (flags & ButtonFlags.ANCHOR) {
-				ctrl.setAnchor(c.anchorX1 | (c.anchorX2 << 8), c.anchorY1 | (c.anchorY2 << 8));
-			}
+			ctrl = getButton(c, frame, !w.width, services);
 		} else if (c.type === CHU_CONTROL.LABEL) {
 			const font = services.getFont?.(c.font) ?? null;
 			const text = services.getString?.(c.textStrRef) ?? "";
 			ctrl = new Label(frame, font, text);
+			ctrl.fontResRef = c.font.toUpperCase();
 			const j = c.justification ?? 0;
 			let align = IE_FONT_ALIGN_CENTER;
 			if (j & 0x10) align = IE_FONT_ALIGN_RIGHT;
@@ -274,35 +385,43 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			else align |= IE_FONT_ALIGN_MIDDLE;
 			ctrl.setAlignment(align);
 			if (j & 1) ctrl.setFlags(LabelFlags.UseColor, BitOp.OR);
+			// CHUImporter.cpp:299–314 reads the RGB bytes and forces both colors opaque.
+			const fg = c.textColour ?? 0;
+			const bg = c.backgroundColour ?? 0;
+			ctrl.setColors(
+				new Color(fg, fg >>> 8, fg >>> 16, 255),
+				new Color(bg, bg >>> 8, bg >>> 16, 255),
+			);
 		} else if (c.type === CHU_CONTROL.SLIDER) {
-			ctrl = new Slider(frame, { x: c.knobX ?? 0, y: c.knobY ?? 0 });
+			ctrl = getSlider(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
 			ctrl.font = services.getFont?.(c.font) ?? null;
-			if (c.initialText) ctrl.setText(c.initialText);
+			// CHUImporter.cpp:234–255 ignores DefaultString and starts with the normal MOS.
+			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			ctrl = new TextArea(
 				frame,
 				services.getFont?.(c.fontMain) ?? null,
 				services.getFont?.(c.fontInitials) ?? null,
+				scrollbarTemplate,
 			);
+			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
+			const rgb = c.textColour;
+			if (rgb != null) ctrl.textColor = new Color(rgb, rgb >>> 8, rgb >>> 16, 255);
+			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
-			ctrl = new ScrollBar(frame);
-			ctrl.setImages({
-				bam: c.image,
-				cycle: c.cycle,
-				upUnpressed: c.frameUpUnpressed,
-				upPressed: c.frameUpPressed,
-				downUnpressed: c.frameDownUnpressed,
-				downPressed: c.frameDownPressed,
-				trough: c.frameTrough,
-				slider: c.frameSlider,
-			});
-			ctrl.textareaId = c.textareaId;
+			ctrl = getScrollbar(c, frame, services);
+			linked = getLinkedControl(win, c.textareaId, CHU_CONTROL.TEXTAREA);
 		}
 		if (ctrl) {
 			ctrl.controlId = c.controlId;
+			// Attach before linking so both views can convert their window-local positions.
 			win.addSubviewInFrontOfView(ctrl);
+			if (linked) {
+				if (c.type === CHU_CONTROL.TEXTAREA) ctrl.setScrollbar(linked);
+				else linked.setScrollbar(ctrl);
+			}
 		}
 	}
 	return win;

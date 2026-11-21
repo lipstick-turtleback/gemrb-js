@@ -16,7 +16,7 @@
 // globals, the icon BAM, the encounter RNG) arrive via injected services.
 
 import { BitOp, GFFlags, setBits } from "./globals.js";
-import { ieStrRef } from "./ie_types.js";
+import { ieStrRef, resRefEquals } from "./ie_types.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
@@ -353,7 +353,7 @@ export class WorldMap {
 			let k = ae.AreaLinksIndex[dir];
 			while (count--) {
 				const al = this.area_links[k++];
-				if (this.area_entries[al.AreaIndex].AreaName === B) return al;
+				if (resRefEquals(this.area_entries[al.AreaIndex].AreaName, B)) return al;
 			}
 		}
 		return null;

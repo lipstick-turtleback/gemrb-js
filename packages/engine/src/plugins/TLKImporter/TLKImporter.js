@@ -13,8 +13,12 @@
 // conversion to core/Streams DataStream follows. Record shape unchanged.
 
 import { BinaryFormatError } from "./../../core/errors.js";
+import { ieStrRef } from "../../core/ie_types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { STRING_FLAGS as SF } from "../../core/StringMgr.js";
+import { IE } from "../../includes/ie_stats.js";
+import { TlkOverride } from "./TlkOverride.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -143,4 +147,260 @@ export function parseTlkSync(file, { encoding = "windows-1252" } = {}) {
  */
 export async function parseTlk(file, { encoding = "windows-1252" } = {}) {
 	return parseTlkSync(file, { encoding });
+}
+
+const CHARNAMEISGABBER = 26; // GFFlags::CHARNAMEISGABBER
+const IVAR_MAX = 32; // sizeof(ieVariable) - 1
+
+/** core->GetTokenDictionary() lookup: ieVariable keys compare without case (CstrHashCI). */
+function findToken(tokens, name) {
+	if (!tokens) return undefined;
+	if (tokens.has(name)) return tokens.get(name);
+	const upper = name.toUpperCase();
+	for (const [k, v] of tokens) if (String(k).toUpperCase() === upper) return v;
+	return undefined;
+}
+
+/**
+ * TLKImporter (plugins/TLKImporter/TLKImporter.cpp:24–452): dialog.tlk string access with tag
+ * resolution. Raw entries come from `services.getEntry(strref)` → `{ text, flags }` (the
+ * synchronous `Tlk` above); the game state the tokens read is injected:
+ *   loadTable, hasFeature, getSpeaker (dialoghandler->GetSpeaker), getGame,
+ *   getFirstSelectedActor, getDictionary, getTokenDictionary, getCalendar.
+ * The string-sound playback remains a host audio seam.
+ */
+export class TLKImporter {
+	constructor(services = {}) {
+		this.services = services;
+		this.charname = 0; // TLKImporter.h:31
+		if (services.hasFeature?.(CHARNAMEISGABBER)) this.charname = -1;
+		// gender.2da: per-token type (actor slot) + male/female strrefs (:30–47)
+		this.gtmap = new Map();
+		const tm = services.loadTable?.("gender", true);
+		const gtcount = tm ? tm.getRowCount() : 0;
+		for (let i = 0; i < gtcount; i++) {
+			this.gtmap.set(String(tm.getRowName(i)).toUpperCase(), {
+				type: tm.queryFieldSigned(i, 0),
+				male: tm.queryFieldAsStrRef(i, 1),
+				female: tm.queryFieldAsStrRef(i, 2),
+			});
+		}
+		this.hasEndingNewline = false;
+		this.overrideTlk = null;
+		this.tokenTable = undefined; // ExternalToken's function-static AutoTable
+	}
+
+	/** OpenAux (TLKImporter.cpp:57–69) after the save archive entries are available in memory. */
+	openAux(toh, tot, options = this.services.auxOptions) {
+		this.overrideTlk = toh ? new TlkOverride(toh, tot, options) : null;
+		return this.overrideTlk !== null;
+	}
+
+	closeAux() {
+		this.overrideTlk = null;
+	}
+
+	/** UpdateString (TLKImporter.cpp:346–354). Create the empty table on first edit. */
+	updateString(ref, text) {
+		if (!this.overrideTlk && this.services.auxOptions)
+			this.overrideTlk = new TlkOverride(null, null, this.services.auxOptions);
+		return this.overrideTlk?.updateString(ref, text) ?? ieStrRef.INVALID;
+	}
+
+	/** Open's trailing-newline probe (:93–95), run once the TLK is readable. */
+	probeEndingNewline() {
+		this.hasEndingNewline = this.getString(1).endsWith("\n");
+	}
+
+	/** GetActorFromSlot (:104–122). */
+	getActorFromSlot(slot) {
+		if (slot === -1) return this.services.getSpeaker?.() ?? null;
+		const game = this.services.getGame?.();
+		if (!game) return null;
+		if (slot === 0) return game.getPC(0, false); // protagonist
+		return game.findPC(slot);
+	}
+
+	/** Gabber (:124–131). */
+	gabber() {
+		const act = this.services.getSpeaker?.();
+		return act ? act.getName() : "?";
+	}
+
+	/** CharName (:133–144). */
+	charName(slot) {
+		let act = this.getActorFromSlot(slot);
+		if (act) return act.getName();
+		act = this.services.getFirstSelectedActor?.();
+		if (act) return act.getName();
+		return "?";
+	}
+
+	/** ClassStrRef (:146–161). */
+	classStrRef(slot) {
+		const act = this.getActorFromSlot(slot);
+		const clss = act ? act.getActiveClass() : 0;
+		const tab = this.services.loadTable?.("classes");
+		if (!tab) return ieStrRef.INVALID;
+		const row = tab.findTableValue("ID", clss, 0);
+		return tab.queryFieldAsStrRef(tab.getRowName(row), "NAME_REF");
+	}
+
+	/** RaceStrRef (:163–178). */
+	raceStrRef(slot) {
+		const act = this.getActorFromSlot(slot);
+		const race = act ? act.getStat(IE.IE_RACE) : 0;
+		const tab = this.services.loadTable?.("racetext");
+		if (!tab) return ieStrRef.INVALID;
+		const row = tab.findTableValue("ID", race, 0);
+		return tab.queryFieldAsStrRef(tab.getRowName(row), "NAME");
+	}
+
+	/** GenderStrRef (:180–187). */
+	genderStrRef(slot, malestrref, femalestrref) {
+		const act = this.getActorFromSlot(slot);
+		if (act && act.getStat(IE.IE_SEX) === IE.SEX_FEMALE) return femalestrref;
+		return malestrref;
+	}
+
+	/** BuiltinToken (:190–255) — "" when the token is not built in. */
+	builtinToken(token) {
+		const Token = token.toUpperCase(); // ieVariable compares without case
+		// gender specific tokens, customisable by gender.2da
+		const entry = this.gtmap.get(Token);
+		if (entry) return this.getString(this.genderStrRef(entry.type, entry.male, entry.female));
+		// these are hardcoded, all engines are the same or don't use them
+		if (Token === "DAYANDMONTH") {
+			const dayandmonth = this.services.getDictionary?.("DAYANDMONTH", 0) ?? 0;
+			// preparing sub-tokens
+			const tokens = this.services.getTokenDictionary?.();
+			this.services.getCalendar?.()?.getMonthName(dayandmonth, {
+				setToken: (k, v) => tokens?.set(k, String(v)),
+				getString: (s) => this.getString(s),
+			});
+			return this.getString(ieStrRef.DAYANDMONTH, SF.RESOLVE_TAGS);
+		}
+		if (Token === "FIGHTERTYPE") return this.getString(ieStrRef.FIGHTERTYPE, 0);
+		// allow this to be used by direct setting of the token
+		if (Token === "CLASS") return this.getString(this.classStrRef(-1), 0);
+		if (Token === "RACE") return this.getString(this.raceStrRef(-1), 0);
+		// handle Player10 (max for MaxPartySize), then the rest
+		if (Token === "PLAYER10") return this.charName(10);
+		if (Token.startsWith("PLAYER")) return this.charName(Token.charCodeAt(6) - 49 /* '1' */);
+		if (Token === "GABBER") return this.gabber();
+		if (Token === "CHARNAME") return this.charName(this.charname);
+		if (Token === "PRO_CLASS") return this.getString(this.classStrRef(0), 0);
+		if (Token === "PRO_RACE") return this.getString(this.raceStrRef(0), 0);
+		if (Token === "MAGESCHOOL") {
+			// the row number in magesch.2da, default value is 0 (generalist)
+			const row = this.services.getDictionary?.("MAGESCHOOL", 0) ?? 0;
+			const tm = this.services.loadTable?.("magesch");
+			if (tm) return this.getString(tm.queryFieldAsStrRef(row, 2), 0);
+		}
+		if (Token === "TM") return "\u0099";
+		return "";
+	}
+
+	/** ExternalToken (:257–286) — tokentxt.2da user-defined tokens. */
+	externalToken(token) {
+		if (this.tokenTable === undefined)
+			this.tokenTable = this.services.loadTable?.("tokentxt", false) ?? null;
+		const tokenTable = this.tokenTable;
+		if (!tokenTable) return "";
+		const Token = token.toUpperCase();
+		const tokenCount = tokenTable.getRowCount();
+		for (let idx = 0; idx < tokenCount; ++idx) {
+			const name = tokenTable.queryField(idx, 0);
+			if (Token !== String(name).toUpperCase()) continue;
+			// non-zero for protagonist (Player1) tokens, zero for current talker tokens
+			const protagonist = tokenTable.queryFieldSigned(idx, 1);
+			let stat = tokenTable.queryFieldSigned(idx, 2);
+			const value = tokenTable.queryFieldSigned(idx, 3);
+			const cmp = tokenTable.queryFieldSigned(idx, 4);
+			const trueStr = tokenTable.queryField(idx, 5);
+			const falseStr = tokenTable.queryField(idx, 6);
+			let speaker = this.services.getSpeaker?.() ?? null;
+			if (protagonist !== 0) speaker = this.services.getGame?.()?.getPC(0, false) ?? null;
+			if (!speaker) continue;
+			stat = speaker.getStat(stat);
+			if (cmp) return stat < value ? trueStr : falseStr;
+			return stat === value ? trueStr : falseStr;
+		}
+		return "";
+	}
+
+	/** ResolveTags (:288–344): <TOKEN>s, %d → {}, and [voice directives] dropped. */
+	resolveTags(source) {
+		const strLen = source.length;
+		const mystrncpy = (start, delim) => {
+			let idx = start;
+			let tok = "";
+			let maxlength = Math.min(IVAR_MAX, strLen);
+			while (idx < strLen && source[idx] !== delim && maxlength) {
+				const chr = source[idx++];
+				if (chr !== " ") tok += chr;
+				--maxlength;
+			}
+			return { tok, idx };
+		};
+		let dest = "";
+		for (let i = 0; i < strLen; i++) {
+			const srcch = source[i];
+			if (srcch === "<") {
+				const r = mystrncpy(i + 1, ">");
+				i = r.idx;
+				let resolvedToken = this.builtinToken(r.tok);
+				if (!resolvedToken) resolvedToken = this.externalToken(r.tok);
+				if (!resolvedToken) {
+					const value = findToken(this.services.getTokenDictionary?.(), r.tok);
+					if (value !== undefined) dest += value;
+				} else {
+					dest += resolvedToken;
+				}
+			} else if (srcch === "%" && i + 1 <= strLen - 1) {
+				// also resolve format strings: only %d, the originals use nothing else
+				if (source[i + 1] !== "d") {
+					dest += srcch;
+				} else {
+					dest += "{}";
+					++i;
+				}
+			} else if (srcch === "[") {
+				// voice actor directives
+				i = source.indexOf("]", i + 1);
+				if (i === -1) break;
+			} else {
+				dest += srcch;
+			}
+		}
+		return dest;
+	}
+
+	/** GetString (:356–424). */
+	getString(strref, flags = 0) {
+		let string = "";
+		let type = 0;
+		const ref = strref >>> 0;
+		const empty = !(flags & SF.ALLOW_ZERO) && !ref;
+		const reserved =
+			empty ||
+			ref >= ieStrRef.OVERRIDE_START ||
+			(ref >= ieStrRef.BIO_START && ref <= ieStrRef.BIO_END);
+		// TLKImporter.cpp:363–372 routes the classic reserved refs to the save table.
+		// EE's combined TOH V2 can also override an existing dialog.tlk entry.
+		const override =
+			reserved || this.overrideTlk?.combined ? this.overrideTlk?.resolveAuxString(ref) : null;
+		if (override != null) {
+			string = override;
+		} else if (!reserved) {
+			const entry = this.services.getEntry?.(ref);
+			if (!entry?.text) return "";
+			type = entry.flags ?? 0;
+			if (type & 1) string = entry.text;
+		}
+		if (flags & SF.RESOLVE_TAGS || type & 4) string = this.resolveTags(string);
+		if (flags & SF.STRREFON) string = `${ref}: ${string}`;
+		if (this.hasEndingNewline) string = string.replace(/\n+$/, "");
+		return string;
+	}
 }

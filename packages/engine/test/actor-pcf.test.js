@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { CREVersion } from "../src/core/versions.js";
 
 import { Actor, GFFlags, IE, IF, pcf_hitpoint, pcf_maxhitpoint, pcf_stat } from "../src/index.js";
 
@@ -13,6 +14,56 @@ const mkActor = (services) => {
 	a.registerDefaultPCFs();
 	return a;
 };
+
+test("class and shared level callbacks update class state and newly attained CLAB levels", () => {
+	const a = mkActor({
+		classcount: 3,
+		multiclassIDs: [0, 1],
+		classesiwd2: [2],
+		bookTypes: { 2: 2 },
+		getFighterLevel: (actor) => actor.getBase(IE.IE_LEVEL),
+	});
+	a.InternalFlags |= IF.INITIALIZED;
+	const grants = [];
+	a.applyKit = (...args) => grants.push(args);
+	a.setBase(IE.IE_CLASS, 2);
+	assert.equal(a.multiclass, 1);
+	assert.equal(a.spellbook.sorcerer, 1 << 1, "wizard book used for spontaneous arcane casting");
+	a.setBase(IE.IE_LEVEL, 3);
+	a.setBase(IE.IE_LEVELBARBARIAN, 1); // guarded to IWD2 by the upstream callback
+	a.setBase(IE.IE_LEVEL, 3);
+	assert.deepEqual(grants, [[false, 2, 3]]);
+	assert.equal(a.getBase(IE.IE_CLASSLEVELSUM), 3);
+});
+
+test("IWD2 level callbacks select a matching kit CLAB for that base class", () => {
+	const spellbookTypes = [];
+	const classesiwd2 = []; // internal index 4 is bard
+	classesiwd2[4] = 2;
+	const a = mkActor({
+		creVersion: CREVersion.V2_2,
+		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
+		classcount: 3,
+		classesiwd2,
+		class2kits: { 2: { clab: "BASE", indices: [7], clabs: ["KIT"] } },
+		getIWD2KitIndex: (kit, clazz) => (kit && clazz === 2 ? 7 : -1),
+		bookTypes: { 2: 2 },
+		iwd2SPLTypes: { 2: 0 },
+	});
+	a.InternalFlags |= IF.INITIALIZED;
+	const grants = [];
+	a.applyClab = (...args) => grants.push(args);
+	a.spellbook.setBookType = (type) => spellbookTypes.push(type);
+	a.setBase(IE.IE_LEVELBARD, 1);
+	a.setBase(IE.IE_KIT, 1);
+	a.setBase(IE.IE_LEVELBARD, 2);
+	assert.equal(a.getBase(IE.IE_CLASSLEVELSUM), 2);
+	assert.deepEqual(grants, [
+		["BASE", 1, false, 1],
+		["KIT", 2, false, 1],
+	]);
+	assert.deepEqual(spellbookTypes, [1, 1]);
+});
 
 test("GetAbilityBonus AD&D modifier (Actor.cpp:10382–10390)", () => {
 	const a = mkActor();

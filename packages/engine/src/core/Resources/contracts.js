@@ -27,6 +27,15 @@
  * @property {(path: string) => boolean} existsSync file or directory exists
  * @property {(path: string) => boolean} isDirectorySync
  * @property {(path: string) => string[]} listSync direct children (not recursive)
+ * @property {(path: string) => boolean} [makeDirectorySync] mkdir; true when created or already
+ *   present (VFS.cpp:439–456). Hosts without it are read-only, as is the original data folder.
+ * @property {(path: string, bytes: Uint8Array) => boolean} [writeFileSync] create or truncate a
+ *   file and store the bytes (fopen "wb" + fwrite + fclose under PosixFile).
+ * @property {(path: string) => boolean} [unlinkSync] remove a file; true when gone (VFS.cpp:637–645)
+ * @property {(path: string) => boolean} [removeDirectorySync] rmdir of an empty directory; true when
+ *   gone (VFS.cpp:647–655)
+ * @property {(from: string, to: string) => boolean} [renameDirectorySync] move a directory to a
+ *   free path, including its contents (SaveGameIterator.cpp:370–381)
  * @property {(path: string) => Promise<RandomAccessFile>} [open] async forms for host tooling
  * @property {(path: string) => Promise<boolean>} [exists]
  * @property {(path: string) => Promise<string[]>} [list]

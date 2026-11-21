@@ -7,7 +7,15 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { distance } from "../Geometry.js";
+import { BitOp } from "../globals.js";
+import { Point } from "../Region.js";
+import { Control, ControlAction } from "./Control.js";
+import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { ScrollView } from "./ScrollView.js";
 import { View } from "./View.js";
+
+const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
 
 /** WindowFlags (Window.h). */
 export const WindowFlags = Object.freeze({
@@ -25,29 +33,48 @@ export const WindowAction = Object.freeze({
 /** ModalShadow (Window.h). */
 export const ModalShadow = Object.freeze({
 	None: 0,
-	Normal: 1,
-	Light: 2,
-	Heavy: 3,
+	Gray: 1,
+	Black: 2,
 });
 
-/** Window (Window.cpp) — a top-level view managed by the WindowManager. */
-export class Window extends View {
-	constructor(frame, manager = null) {
+/** Window (Window.cpp:18–29) is a top-level ScrollView managed by WindowManager. */
+export class Window extends ScrollView {
+	constructor(frame, manager = null, scrollbarTemplate = null) {
 		super(frame);
 		this.manager = manager;
 		this.windowId = 0;
 		this.focused = null;
 		this.modalShadow = ModalShadow.None;
 		this.eventHandlers = new Map();
+		this.hotKeys = new Map();
+		this.trackingView = null;
+		this.dragOrigin = null;
+		this.itemDragSource = null;
+		this.controls = new Set();
+		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
+		this.addedToWindow(this);
+		this.scrollbarTemplate = scrollbarTemplate;
+		if (scrollbarTemplate) this.setVScroll(null);
 	}
 
-	/** TrySetFocus / FocusedView (Window.cpp). */
+	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
 	setFocused(view) {
-		if (this.focused === view) return;
+		if (
+			this.focused === view ||
+			view?.canLockFocus?.() === false ||
+			this.focused?.canUnlockFocus?.() === false
+		) {
+			return this.focused;
+		}
+		return this.#changeFocus(view);
+	}
+
+	#changeFocus(view) {
 		const old = this.focused;
 		this.focused = view;
 		if (old) this.eventHandlers.get(WindowAction.LostFocus)?.(old);
 		if (view) this.eventHandlers.get(WindowAction.GainedFocus)?.(view);
+		return this.focused;
 	}
 	focusedView() {
 		return this.focused;
@@ -57,13 +84,235 @@ export class Window extends View {
 		this.eventHandlers.set(action, handler);
 	}
 
+	/** SubviewAdded and SubviewRemoved (Window.cpp:79–119). */
+	subviewAdded(view) {
+		// ScrollView attaches its private content view during base construction.
+		if (view === this.contentView) return;
+		this.#trackControls(view, true);
+		if (!this.focused && view.isVisible()) this.setFocused(view);
+	}
+
+	subviewRemoved(view) {
+		this.#trackControls(view, false);
+		if (this.trackingView && view.containsView(this.trackingView)) this.cancelPointerTracking();
+		if (this.focused && view.containsView(this.focused)) {
+			this.#changeFocus(null);
+			for (const control of this.controls) {
+				if (control.isVisible() && this.setFocused(control) === control) break;
+			}
+		}
+	}
+
+	#trackControls(view, added) {
+		if (view instanceof Control) {
+			if (added) this.controls.add(view);
+			else this.controls.delete(view);
+		}
+		for (const child of view.subViews) this.#trackControls(child, added);
+	}
+
+	/** CHU control-ID lookup, including controls reparented into a TextArea. */
+	getControl(id) {
+		if (id == null) return null;
+		let match = null;
+		for (const control of this.controls) {
+			if (control.controlId === id) match = control;
+		}
+		return match;
+	}
+
+	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art. */
+	hitTest(point) {
+		if (super.hitTest(point)) return true;
+		for (const control of this.controls) {
+			if (
+				control.isVisible() &&
+				View.prototype.hitTest.call(control, control.convertPointFromWindow(point))
+			)
+				return true;
+		}
+		return false;
+	}
+
+	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). */
+	registerHotKeyCallback(callback, key) {
+		if (key < 0x20) return false;
+		this.hotKeys.set(key, callback);
+		return true;
+	}
+	unRegisterHotKeyCallback(callback, key) {
+		if (this.hotKeys.get(key) !== callback) return false;
+		return this.hotKeys.delete(key);
+	}
+
+	/** DispatchKey (Window.cpp:463–483) checks window hotkeys, focus and the window. */
+	dispatchKey(event) {
+		if (this.hotKeys.has(event.keycode)) return this.hotKeys.get(event.keycode)(event);
+		const focus = this.focused;
+		const down = event.type === EventType.KeyDown;
+		if (focus && focus !== this) {
+			if (!this.containsView(focus) || !focus.isReceivingEvents() || !focus.canLockFocus()) {
+				this.setFocused(null);
+			} else if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
+				return true;
+			}
+		}
+		return down
+			? this.onKeyPress(event, event.mod)
+			: (this.onKeyRelease?.(event, event.mod) ?? false);
+	}
+
+	/** OnKeyPress (Window.cpp:673–695) handles Escape, root scrolling and the proxy. */
+	onKeyPress(key, mod = 0) {
+		if (key.keycode === GEM_KEY.ESCAPE && mod === 0) {
+			this.close();
+			return true;
+		}
+		if (super.onKeyPress(key, mod)) return true;
+		return this.eventProxy ? this.keyPress(key, mod) : false;
+	}
+
+	/** Mouse subset of DispatchEvent (Window.cpp:361–419,540–611).
+	 * Input positions are in window coordinates, as they are after ConvertPointFromScreen.
+	 */
+	dispatchEvent(event) {
+		const { pos, type } = event;
+		if (!this.isReceivingEvents() || this.isDisabled()) return false;
+		if (type === EventType.KeyDown || type === EventType.KeyUp) return this.dispatchKey(event);
+		if (!pos) return false;
+		if (this.trackingView && !this.containsView(this.trackingView)) this.cancelPointerTracking();
+		const inside = this.frame.size.pointInside(pos);
+		const target = inside ? this.subviewAt(pos, false, true) : null;
+		const tracking = this.trackingView;
+		switch (type) {
+			case EventType.MouseDown:
+				if (!inside) return false;
+				this.cancelPointerTracking();
+				if (event.button === GEM_MB.ACTION && !target?.isDisabled())
+					this.manager?.focusWindow?.(this);
+				if (target && !target.isDisabled()) {
+					this.setFocused(target);
+					this.#dispatchMouse(target, "onMouseDown", pos, event);
+					this.trackingView = target;
+					this.dragOrigin = new Point(pos.x, pos.y);
+				}
+				return true;
+			case EventType.MouseMove:
+				if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS) {
+					if (!event.buttonStates) {
+						this.cancelPointerTracking();
+						break;
+					}
+					this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+					// DispatchMouseMotion / DispatchMouseUp (Window.cpp:361–419), item drag slice.
+					if (
+						event.buttonStates === GEM_MB.ACTION &&
+						!event.mod &&
+						!this.itemDragSource &&
+						!this.manager?.services?.getDraggedItem?.() &&
+						tracking.supportsAction?.(ControlAction.DragDropCreate)
+					) {
+						this.itemDragSource = tracking;
+						tracking.performAction(ControlAction.DragDropCreate);
+					}
+				} else {
+					this.#dispatchMouse(target, "onMouseOver", pos);
+				}
+				return inside || Boolean(tracking);
+			case EventType.MouseUp:
+				if (this.itemDragSource) {
+					const source = this.itemDragSource;
+					this.cancelPointerTracking();
+					if (target !== source && this.manager?.services?.getDraggedItem?.()) {
+						target?.performAction?.(ControlAction.DragDropDest);
+					}
+					return true;
+				}
+				if (
+					tracking &&
+					(!tracking.isReceivingEvents() ||
+						tracking.isDisabled() ||
+						(tracking !== target && !tracking.tracksMouseDown()))
+				) {
+					this.cancelPointerTracking();
+				} else {
+					this.trackingView = null;
+					this.dragOrigin = null;
+					this.#dispatchMouse(tracking, "onMouseUp", pos, event);
+				}
+				return inside || Boolean(tracking);
+			case EventType.MouseWheel:
+				if (!inside) return false;
+				// Window.cpp:557–567 retargets a missing or disabled target to the window.
+				this.#mouseWheelScroll(target && !target.isDisabled() ? target : this, event.delta);
+				return true;
+			default:
+				return false;
+		}
+		return inside || Boolean(tracking);
+	}
+
+	/** The DOM host may lose pointer capture or hide this window before a release. */
+	cancelPointerTracking() {
+		const tracking = this.trackingView;
+		const origin = this.dragOrigin;
+		this.trackingView = null;
+		this.dragOrigin = null;
+		this.itemDragSource = null;
+		// Reset a pressed control even if it became hidden or disabled after mouse down.
+		if (tracking?.onMouseCancel) tracking.onMouseCancel();
+		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
+	}
+
+	/** HandleEvent (View.cpp:673–684) lets unhandled events propagate to the parent. */
+	#dispatchMouse(target, handler, point, event) {
+		for (let view = target; view; view = view.superView) {
+			if (!view.isReceivingEvents() || view.isDisabled()) return;
+			if (view[handler]?.(view.convertPointFromWindow(point), event)) return;
+		}
+	}
+
+	/**
+	 * MouseWheelScroll (View.cpp:749–770). The platform multiplies wheel clicks by
+	 * the scroll speed (SDL20Video.cpp:919–938); step scrollers divide it back out.
+	 * The scaled delta goes to the proxy, or bubbles to the parent when unhandled.
+	 */
+	#mouseWheelScroll(view, rawDelta) {
+		const receiver = view.eventProxy ?? view;
+		let delta = rawDelta;
+		if (!receiver.isPerPixelScrollable()) {
+			const speed = Math.max(1, this.manager?.services?.getMouseScrollSpeed?.() ?? 1);
+			const scale = (value) =>
+				value < 0
+					? Math.min(Math.trunc(value / speed), -1)
+					: value > 0
+						? Math.max(Math.trunc(value / speed), 1)
+						: 0;
+			delta = new Point(scale(delta.x), scale(delta.y));
+		}
+		if (view.eventProxy) {
+			view.eventProxy.onMouseWheelScroll?.(delta);
+			return;
+		}
+		if (!view.isReceivingEvents() || view.isDisabled()) return;
+		if (!view.onMouseWheelScroll?.(delta) && view.superView)
+			this.#mouseWheelScroll(view.superView, delta);
+	}
+
 	/** IsDraggable (Window.cpp) — modal windows are not draggable. */
 	isDraggable() {
 		return !(this.flags & WindowFlags.Modal);
 	}
 
+	/** DisplayModal (Window.cpp:73–77). */
+	displayModal(shadow = ModalShadow.None) {
+		this.modalShadow = shadow;
+		return this.manager?.presentModalWindow(this) ?? false;
+	}
+
 	/** Close (Window.cpp) — fire onclose, then destroy or order-back+hide. */
 	close() {
+		this.cancelPointerTracking();
 		this.eventHandlers.get(WindowAction.Closed)?.(this);
 		if (this.flags & WindowFlags.DestroyOnClose) {
 			this.manager?.closeWindow?.(this);

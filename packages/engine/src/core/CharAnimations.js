@@ -28,6 +28,33 @@ import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
+/** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero. */
+export function getPaperdollImages(factory, colors, type, getPalette16, translucentShadows) {
+	const first = factory?.getFrame(0, 0);
+	if (!first) return [];
+	let second;
+	for (let i = 1; i < factory.getCycleSize(0); i++) {
+		const frame = factory.getFrame(i, 0);
+		if (frame && frame !== first) {
+			second = frame;
+			break;
+		}
+	}
+	if (!second) return [];
+	const sprites = [first.copy(), second.copy()];
+	sprites[1].Frame.y -= 80;
+	if (colors && first.getPalette() && getPalette16(0)) {
+		const palette = setupPaperdollColours(colors, type, getPalette16);
+		palette.translucentShadowColor(translucentShadows);
+		for (const sprite of sprites) {
+			// Sprite2D.copy shares the format in the port. A doll's recoloring must stay local.
+			sprite.format = { ...sprite.format };
+			sprite.setPalette(palette);
+		}
+	}
+	return sprites;
+}
+
 /** applyMod (CharAnimations.cpp:2774–2853) — apply an RGBModifier to a color.
  * The static (speed==-1) and pulsing (speed>0) TINT/BRIGHTEN/ADD branches are
  * kept verbatim, including the dynamic-BRIGHTEN quirk where r uses `+` while

@@ -76,7 +76,7 @@ test("weight law: cached weight, stack multiply, MOVABLE→UNDROPPABLE (Inventor
 	assert.equal(i.getWeight(), 20, "15 + 5×1");
 	// owner encumbrance
 	const owner = {
-		SetBase: (_stat, val) => {
+		setBase: (_stat, val) => {
 			owner.enc = val;
 		},
 	};
@@ -320,11 +320,44 @@ test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:99–128)",
 	src.Slots[3] = cre({ ItemResRef: "SW1H01", Weight: 3, Flags: IE_INV_ITEM.IDENTIFIED });
 	src.setEquipped(0, 1);
 	const dst = new Inventory();
-	dst.copyFrom(src);
+	dst.copyFrom({ inventory: src }); // CopyFrom(const Actor*)
 	assert.equal(dst.getSlotCount(), 6);
 	assert.ok(dst.Slots[3].Flags & IE_INV_ITEM.UNDROPPABLE);
 	assert.equal(dst.getEquipped(), 0);
 	assert.equal(dst.getEquippedHeader(), 1);
+});
+
+test("Expiry replaces a breakable item and clears a temporary magic-slot item", () => {
+	const fragile = Object.assign(new Item(), { ReplacementItem: "BROKEN", Weight: 1 });
+	const broken = Object.assign(new Item(), { Weight: 1 });
+	const resources = new Map([
+		["FRAGILE", fragile],
+		["BROKEN", broken],
+	]);
+	const released = [];
+	const inventory = inv(10, {
+		getItem: (ref) => resources.get(ref),
+		freeItem: (_item, ref, free) => {
+			if (free) released.push(ref);
+		},
+	});
+	inventory.setInventoryType(ieInventoryType.CREATURE);
+	const magic = Inventory.getMagicSlot();
+	inventory.Slots[4] = cre({ ItemResRef: "FRAGILE", Expired: 2 });
+	inventory.Slots[magic] = cre({ ItemResRef: "FRAGILE", Expired: 2 });
+	inventory.resolveItemExpiry(100);
+	inventory.checkExpiry(147);
+	assert.equal(inventory.getSlotItem(4).ItemResRef, "FRAGILE");
+	assert.equal(inventory.getSlotItem(magic).ItemResRef, "FRAGILE");
+	inventory.checkExpiry(148);
+	assert.equal(inventory.getSlotItem(4).ItemResRef, "BROKEN");
+	assert.equal(inventory.getSlotItem(4).Expired, 0);
+	assert.equal(inventory.getSlotItem(magic), null);
+	assert.deepEqual(released, ["FRAGILE", "FRAGILE"]);
+
+	const wrapped = cre({ Expired: 1 });
+	wrapped.resolveExpiry(0xffff);
+	assert.equal(wrapped.Expired, 278, "the absolute expiry is stored as an ieWord");
 });
 
 // ── equip-state queries + thieving/critical helpers (round 540) ─────────────
@@ -414,4 +447,53 @@ test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2095–2122)", ()
 	j.Slots[3] = null;
 	j.Slots[2] = cre({ ItemResRef: "SHLD01", Flags: IE_INV_ITEM.MOVABLE });
 	assert.equal(j.findStealableItem(), -1, "shield excluded");
+});
+
+test("autoequip skips a weapon slot whose quick slot the actor disabled (Inventory.cpp:643–646)", () => {
+	// only slot 3 (melee) accepts the item; the Owner's quick slot 0 is 0xffff
+	const i = inv(8, { getItem: () => ({ Weight: 1 }), querySlotType: (s) => (s === 3 ? 1 : 0) });
+	i.setInventoryType(ieInventoryType.CREATURE);
+	i.Owner = { getQuickSlot: () => 0xffff };
+	assert.equal(i.addSlotItem(cre({ ItemResRef: "SW1H01", Weight: -1 }), -1, 1), ASI.FAILED);
+	assert.equal(i.Slots[3], null);
+	i.Owner = { getQuickSlot: (q) => q + 3 };
+	assert.equal(i.addSlotItem(cre({ ItemResRef: "SW1H01", Weight: -1 }), -1, 1), ASI.SUCCESS);
+	assert.equal(i.Slots[3]?.ItemResRef, "SW1H01");
+});
+
+test("CountItems looks inside bags by the item TYPE's slots, not a slot index (Inventory.cpp:283–288)", () => {
+	// querySlotType(itemType) read the slot table at index = item type, so a long sword (type 20)
+	// counted as a bag and its "store" SW1H01.sto was requested
+	const stores = [];
+	const i = inv(8, {
+		getItem: (ref) => ({ ItemType: ref === "BAG01" ? 36 : 20, Weight: 1 }),
+		querySlotType: () => SLOT_ANY_FOR_TEST, // a backpack slot accepts bags
+		checkItemType: (item, slot) => (item.ItemType === 36 ? slot : 0),
+		storeCountItems: (store, ref) => (stores.push([store, ref]), store === "BAG01" ? 2 : 0),
+	});
+	i.Slots[4] = cre({ ItemResRef: "SW1H01", Weight: 1 });
+	i.Slots[5] = cre({ ItemResRef: "BAG01", Weight: 1 });
+	assert.equal(i.countItems("POTN08", false, true), 2);
+	assert.deepEqual(stores, [["BAG01", "POTN08"]], "only the bag's store is opened");
+});
+const SLOT_ANY_FOR_TEST = 0xffffffff;
+
+test("DestroyItem with count ~0 destroys everything (ieDword count, Inventory.cpp:479–520)", async () => {
+	const { Inventory, CREItem, ieInventoryType } = await import("../src/core/Inventory.js");
+	const inv = new Inventory({ displayMsg() {} });
+	inv.setInventoryType(ieInventoryType.CREATURE); // a heap erases killed slots
+	inv.setSlotCount(5);
+	for (const [i, ref] of [
+		[1, "SW1H01"],
+		[2, "potn08"],
+		[3, "RING01"],
+	].entries())
+		inv.setSlotItem(
+			Object.assign(new CREItem(), { ItemResRef: ref[1], Usages: [1, 0, 0] }),
+			ref[0],
+		);
+	assert.equal(inv.destroyItem("", 0, ~0), 3, "-1 stopped the loop after one item");
+	assert.equal(inv.getSlotItem(2), null);
+	inv.setSlotItem(Object.assign(new CREItem(), { ItemResRef: "POTN08", Usages: [1, 0, 0] }), 1);
+	assert.equal(inv.destroyItem("potn08", 0, 0), 1, "ResRef compare ignores case");
 });

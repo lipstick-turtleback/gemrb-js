@@ -13,9 +13,14 @@
 // transitionally; DataStream transport conversion follows.
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { ImageMgr } from "../../core/ImageMgr.js";
 import { applyPalette, Palette } from "../../core/Palette.js";
+import { Region, Size } from "../../core/Region.js";
+import { Color, ColorGreen } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
+import { VideoDriver } from "../../core/Video/Video.js";
 
 // BMP decoder for game bitmaps (BI_RGB, 4/8/24/32 bpp).
 // Ported from GemRB plugins/BMPImporter/BMPImporter.cpp.
@@ -152,9 +157,17 @@ export function decodeBmp(resource) {
 	if (indices) {
 		// Color-key alpha in BMP palettes is stored as 0 and treated as opaque
 		// (BMPImporter.cpp); everything is opaque after that fix-up.
-		return { width, height, indices, palette, rgba: applyPalette(indices, palette, -1) };
+		return {
+			width,
+			height,
+			indices,
+			palette,
+			colorCount,
+			bitCount,
+			rgba: applyPalette(indices, palette, -1),
+		};
 	}
-	return { width, height, rgba: out };
+	return { width, height, rgba: out, bitCount, hasAlpha: alpha };
 }
 
 function normShift(mask) {
@@ -162,4 +175,79 @@ function normShift(mask) {
 	if (mask === 0xff << 16) return 16;
 	if (mask === 0xff << 8) return 8;
 	return 0;
+}
+
+/**
+ * BMPImporter (BMPImporter.h / BMPImporter.cpp:16–262) — the ImageMgr plugin for "bmp".
+ * Import decodes through decodeBmp; afterwards 4-bit images count as 8-bit and 24-bit as
+ * 32-bit, as upstream's Read4To8 / 24→32 conversion leaves BitCount (:173, :198).
+ */
+export class BMPImporter extends ImageMgr {
+	constructor(services = {}) {
+		super(services);
+		this.BitCount = 0;
+		this.NumColors = 0;
+		this.PaletteColors = null; // Color[]
+		this.hasAlpha = false;
+		this.decoded = null;
+	}
+
+	/** Import (BMPImporter.cpp:22–181) over {name, bytes}; false on a bad file. */
+	import(resource) {
+		let d;
+		try {
+			d = decodeBmp(resource);
+		} catch (err) {
+			this.services.log?.("ERROR", `BMPImporter: ${err?.message ?? err}`);
+			return false;
+		}
+		this.decoded = d;
+		this.size = new Size(d.width, d.height);
+		this.hasAlpha = Boolean(d.hasAlpha);
+		if (d.indices) {
+			this.BitCount = 8; // :198 Read4To8 / :174
+			this.NumColors = d.colorCount;
+			this.PaletteColors = d.palette.colors.slice(0, d.colorCount);
+		} else {
+			this.BitCount = 32; // :173 24-bit is widened to 32
+		}
+		return true;
+	}
+
+	/** GetSprite2D (BMPImporter.cpp:216–244). */
+	getSprite2D() {
+		const d = this.decoded;
+		if (!d) return null;
+		const video = this.services.videoDriver ?? VideoDriver;
+		const r = new Region(0, 0, this.size.w, this.size.h);
+		if (this.BitCount === 32) {
+			// r,g,b,a bytes: masks 0xff / 0xff00 / 0xff0000, alpha only for V3/V5 headers
+			const fmt = PixelFormat.rgba32Bit(this.hasAlpha);
+			fmt.HasColorKey = true;
+			fmt.ColorKey = (0x0000ff00 | (0xff << 24)) >>> 0;
+			return video?.createSprite(r, d.rgba.slice(), fmt) ?? null;
+		}
+		const pal = new Palette();
+		pal.copyColors(0, this.PaletteColors);
+		const c0 = pal.getColorAt(0);
+		const keyed =
+			c0.r === ColorGreen.r &&
+			c0.g === ColorGreen.g &&
+			c0.b === ColorGreen.b &&
+			c0.a === ColorGreen.a;
+		const fmt = PixelFormat.paletted8Bit(pal, keyed, 0);
+		return video?.createSprite(r, d.indices.slice(), fmt) ?? null;
+	}
+
+	/** GetPalette (BMPImporter.cpp:246–262): colors i % NumColors, alpha forced opaque. */
+	getPalette(colors, pal) {
+		if (this.BitCount > 8) return super.getPalette(colors, pal);
+		const buffer = [];
+		for (let i = 0; i < colors; i++) {
+			const src = this.PaletteColors[i % this.NumColors];
+			buffer.push(new Color(src.r, src.g, src.b, 0xff));
+		}
+		pal.copyColors(0, buffer);
+		return -1;
+	}
 }

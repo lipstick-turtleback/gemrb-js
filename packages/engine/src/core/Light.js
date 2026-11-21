@@ -15,8 +15,8 @@
 // black, indices 1..255 white with alpha = index) and handed to the video
 // driver to create the sprite.
 //
-// Deviations: the VideoDriver (CreateSprite) is injected; PixelFormat is a
-// host raster descriptor. The light palette is built once (module cache).
+// Deviations: a VideoDriver can be injected (tests); otherwise the engine-wide one
+// is used, as upstream. The light palette is built once (module cache).
 //
 // Input constraint (upstream): CreateLight assumes PlotEllipse's 4-point
 // quadrant groups (q1.y == q2.y). Square sizes delegate to PlotCircle, which
@@ -27,6 +27,8 @@ import { plotEllipse } from "./Geometry.js";
 import { Palette } from "./Palette.js";
 import { Region } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
+import { PixelFormat } from "./Video/Pixels.js";
+import { VideoDriver } from "./Video/Video.js";
 
 let lightPalette = null;
 
@@ -45,7 +47,8 @@ export function getLightPalette() {
 
 /** CreateLight (Light.cpp:31–65). */
 export function createLight(size, intensity, options = {}) {
-	const videoDriver = options.videoDriver ?? null;
+	// an injected driver (tests), else the engine-wide VideoDriver (Light.cpp:64)
+	const videoDriver = options.videoDriver ?? VideoDriver;
 	const px = new Uint8Array(size.w * size.h); // :33 calloc
 
 	const radii = size.center(); // :35
@@ -72,7 +75,8 @@ export function createLight(size, intensity, options = {}) {
 
 	r.x = radii.x; // :62 r.origin = radii
 	r.y = radii.y;
-	// :63 — Paletted8Bit(GetLightPalette(), true, 0); host raster descriptor.
-	const fmt = { paletted: true, palette: getLightPalette(), colorKey: 0 };
+	// :63 — a real PixelFormat: the old `{ paletted: true }` stand-in had no Bpp, so the
+	// web driver read this 1-byte buffer as RGBA and ImageData threw on its length
+	const fmt = PixelFormat.paletted8Bit(getLightPalette(), true, 0);
 	return videoDriver?.createSprite(r, px, fmt) ?? null; // :64
 }

@@ -8,7 +8,6 @@ import { Actor, IE } from "../src/index.js";
 const mk = (over = {}) => {
 	const a = new Actor({
 		classcount: 10,
-		pcfLevel: () => {},
 		getBarbarianLevel: () => 0,
 		classesiwd2: [],
 		turnLevelOffset: [],

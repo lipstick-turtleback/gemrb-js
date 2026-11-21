@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { SaveGameIterator } from "../src/core/SaveGameIterator.js";
+import { setPlatformFilesystem } from "../src/core/System/VFS.js";
+import {
+	Button,
+	ButtonFlags,
+	bindLoadWindow,
+	ControlAction,
+	EventMgr,
+	EventType,
+	GEM_KEY,
+	HCStrings,
+	ieStrRef,
+	Label,
+	Point,
+	Region,
+	ScrollBar,
+	Sprite2D,
+	setVideoDriver,
+	TextArea,
+	Video,
+	WindowManager,
+} from "../src/index.js";
+
+function bmp() {
+	const bytes = new Uint8Array(78);
+	const header = new DataView(bytes.buffer);
+	header.setUint16(0, 0x4d42, true);
+	header.setUint32(2, bytes.length, true);
+	header.setUint32(10, 54, true);
+	header.setUint32(14, 40, true);
+	header.setUint32(18, 4, true);
+	header.setUint32(22, 2, true);
+	header.setUint16(26, 1, true);
+	header.setUint16(28, 24, true);
+	bytes.fill(64, 54);
+	return bytes;
+}
+
+test("SaveGameIterator lists native slots, reads game time and loads previews on demand", (t) => {
+	const filesystem = new MemoryFilesystem();
+	setPlatformFilesystem(filesystem);
+	setVideoDriver(
+		new Video({
+			createSprite: (frame, pixels, format) => new Sprite2D(frame, pixels, format, frame.w * 4),
+		}),
+	);
+	t.after(() => {
+		setPlatformFilesystem(null);
+		setVideoDriver(null);
+	});
+	const tokens = new Map();
+	const services = {
+		prefix: "baldur",
+		worldMapName: ["worldmap"],
+		enhancedEdition: false,
+		time: { hour_sec: 300 },
+		tokens,
+		getStringReference: (ref) => ref,
+		getString(ref) {
+			switch (ref) {
+				case HCStrings.Day:
+					return `${tokens.get("GAMEDAYS")} day`;
+				case HCStrings.Days:
+					return `${tokens.get("GAMEDAYS")} days`;
+				case HCStrings.Hour:
+					return `${tokens.get("HOUR")} hour`;
+				case HCStrings.Hours:
+					return `${tokens.get("HOUR")} hours`;
+				case ieStrRef.DATE1:
+					return "and";
+				default:
+					return "";
+			}
+		},
+	};
+	const iterator = new SaveGameIterator(services);
+	assert.deepEqual(iterator.getSaveGames(), []);
+	const gam = new Uint8Array(12);
+	gam.set(new TextEncoder().encode("GAMEV2.0"));
+	new DataView(gam.buffer).setUint32(8, 25 * 300, true);
+	const image = bmp();
+	filesystem
+		.addFile("save/000000007 - Elsewhere/BALDUR.BMP", image)
+		.addFile("save/000000002 - First/BALDUR.BMP", image)
+		.addFile("save/000000002 - First/WORLDMAP.WMP", "")
+		.addFile("save/000000002 - First/BALDUR.GAM", gam)
+		.addFile("save/000000002 - First/PORTRT0.BMP", image)
+		.addFile("save/000000001 - Missing preview/WORLDMAP.WMP", "")
+		.addFile("save/not a native slot/baldur.bmp", image)
+		.addFile("save/not a native slot/worldmap.wmp", "");
+
+	const classic = iterator.getSaveGames();
+	assert.deepEqual(
+		classic.map((slot) => slot.getSaveID()),
+		[2],
+	);
+	const [slot] = classic;
+	assert.equal(slot.getName(), "First");
+	assert.equal(slot.getPath(), "save/000000002 - First");
+	assert.equal(slot.getPortraitCount(), 1);
+	assert.equal(slot.getGameDate(), "1 day and 1 hour");
+	assert.equal(slot.getPreview().Frame.w, 4);
+	assert.equal(slot.getPortrait(0).Frame.h, 2);
+	assert.equal(slot.getPortrait(1), null);
+	const preview = new Button(new Region(4, 6, 3, 5));
+	preview.setPicture(slot.getPreview());
+	assert.equal(preview.picture.Frame.w, 2);
+	assert.equal(preview.picture.pixels.byteLength, 8);
+	assert.equal(preview.picture.pixels[0], 64);
+	let position;
+	preview.drawImage({ blitSprite: (_picture, point) => (position = point) });
+	assert.deepEqual(position, new Point(4, 8));
+	preview.setPicture(null);
+	assert.equal(preview.flags & ButtonFlags.PICTURE, 0);
+
+	services.enhancedEdition = true;
+	assert.deepEqual(
+		iterator.getSaveGames().map((item) => item.getSaveID()),
+		[2, 7],
+	);
+});
+
+function add(window, id, control) {
+	control.controlId = id;
+	window.addSubview(control);
+	return control;
+}
+
+test("GUILOAD scrolls the four rows and confirms the selected native slot", () => {
+	const windows = new WindowManager();
+	const root = windows.createWindow(0, new Region(0, 0, 100, 100));
+	const button = (win, id) => add(win, id, new Button(new Region(0, id, 20, 1)));
+	const scroll = add(root, 25, new ScrollBar(new Region(40, 0, 10, 84)));
+	button(root, 34);
+	for (let row = 0; row < 4; row++) {
+		button(root, 1 + row);
+		button(root, 26 + row);
+		button(root, 30 + row);
+		add(root, 0x10000008 + row, new Label(new Region(50, row * 10, 40, 5)));
+		add(root, 0x10000010 + row, new Label(new Region(50, row * 10 + 5, 40, 5)));
+	}
+	for (let i = 0; i < 24; i++) button(root, 40 + i);
+	const saves = Array.from({ length: 6 }, (_, i) => ({
+		getName: () => `Save ${i}`,
+		getGameDate: () => `Day ${i}`,
+		getPreview: () => null,
+		getPortrait: () => null,
+	}));
+	let chosen;
+	let modal;
+	const services = {
+		saves,
+		getString: String,
+		loadConfirmation() {
+			modal = windows.createWindow(4, new Region(0, 0, 50, 50));
+			button(modal, 0);
+			button(modal, 1);
+			add(modal, 3, new TextArea(new Region()));
+			return modal;
+		},
+		onLoad: (slot) => (chosen = slot),
+	};
+	bindLoadWindow(root, services);
+	const row = root.getControl(26);
+	assert.equal(scroll.value, 2);
+	assert.equal(root.getControl(0x10000008).text, "Save 2");
+	assert.equal(root.getControl(0x10000013).text, "Day 5");
+	assert.equal(root.getControl(30).isDisabled(), true);
+	// ScrollBar is not per-pixel scrollable, so each wheel notch is one row (ScrollBar.cpp:211–221).
+	const wheel = () =>
+		root.dispatchEvent({
+			type: EventType.MouseWheel,
+			pos: new Point(70, 4),
+			delta: new Point(0, 1),
+		});
+	wheel();
+	assert.equal(scroll.value, 1);
+	assert.equal(root.getControl(0x10000008).text, "Save 1");
+	wheel();
+	assert.equal(scroll.value, 0);
+	assert.equal(root.getControl(0x10000008).text, "Save 0");
+
+	assert.equal(row.performAction(ControlAction.Click), true);
+	assert.equal(windows.modalWindow(), modal);
+	assert.equal(modal.getControl(3).text, "19531");
+	const events = new EventMgr({ windowManager: windows });
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+	assert.equal(windows.isOpenWindow(modal), false);
+	assert.equal(chosen, undefined);
+	root.getControl(28).performAction(ControlAction.Click);
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	assert.equal(chosen, saves[2]);
+	modal.close();
+
+	bindLoadWindow(root, { ...services, saves: [] });
+	assert.equal(root.getControl(0x10000008).text, "");
+	assert.equal(row.isDisabled(), true);
+	assert.equal(row.performAction(ControlAction.Click), false);
+});

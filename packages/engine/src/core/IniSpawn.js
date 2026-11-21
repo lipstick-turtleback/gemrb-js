@@ -489,7 +489,7 @@ export class IniSpawn {
 	spawnGroup(event) {
 		if (event.critters.length === 0) return;
 		const interval = event.interval;
-		const gameTime = this.game?.GameTime ?? 0;
+		const gameTime = this.game?.gameTime ?? 0; // Game::GameTime is our Game.gameTime
 		// gameTime can be 0 for the first area; don't exit prematurely.
 		if (interval && gameTime && event.lastSpawndate + interval >= gameTime) return;
 		for (const critter of event.critters) {

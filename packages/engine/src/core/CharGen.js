@@ -21,6 +21,8 @@
 // "Maximum HP" rolls (LUCommon.py:445); the difficulty>=3 roll branch is kept.
 
 import { IE } from "../includes/ie_stats.js";
+import { GFFlags } from "./globals.js";
+import { resRefEquals } from "./ie_types.js";
 import { RAND } from "./RNG.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
@@ -41,6 +43,65 @@ export const ISCLASS = Object.freeze({
 	CLASS13: 12,
 });
 export const ISCLASSES = 13;
+
+/**
+ * The clskills.2da/clswpbon.2da pass of InitActorTables (Actor.cpp:1676–1768): per class row,
+ * the isclass bitmasks (which classes cast druid/cleric/mage spells, use bard/thief skills,
+ * lay on hands, hate races, train as monks), TURNLEVEL, BOOKTYPE, the 3ed CASTING/SPLTYPE and
+ * the ZERO_SKILL_THAC0 non-proficiency penalty.
+ */
+export function loadClassSkills(gameData, third = false) {
+	const tm = gameData.loadTable("clskills", true);
+	const weaponMisc = gameData.loadTable("clswpbon", true);
+	const out = {
+		classcount: 0,
+		isclass: new Array(ISCLASSES).fill(0),
+		turnLevelOffset: [],
+		bookTypes: [],
+		castingStat: [],
+		iwd2SPLTypes: [],
+		noProfPenalty: [],
+	};
+	if (!tm) return out; // classcount = 0; //well
+	const classcount = tm.getRowCount();
+	out.classcount = classcount;
+	const set = (cls, bit) => {
+		out.isclass[cls] = (out.isclass[cls] | bit) >>> 0;
+	};
+	let bitmask = 1;
+	for (let i = 0; i < classcount; i++) {
+		const rowname = tm.getRowName(i);
+		const field = (col) => tm.queryField(rowname, col) ?? "*";
+		let f = field("DRUIDSPELL");
+		if (resRefEquals(f, "MXSPLSHM")) set(ISCLASS.SHAMAN, bitmask);
+		else if (f[0] !== "*") set(ISCLASS.DRUID, bitmask);
+		f = field("CLERICSPELL");
+		if (f[0] !== "*") {
+			// iwd2 has no DRUIDSPELL
+			if (third && f.slice(0, 8).toUpperCase() === "MXSPLDRD") set(ISCLASS.DRUID, bitmask);
+			else set(ISCLASS.CLERIC, bitmask);
+		}
+		if (field("MAGESPELL")[0] !== "*") set(ISCLASS.MAGE, bitmask);
+		// field 3 holds the starting xp
+		if (field("BARDSKILL")[0] !== "*") set(ISCLASS.BARD, bitmask);
+		if (field("THIEFSKILL")[0] !== "*") set(ISCLASS.THIEF, bitmask);
+		if (field("LAYHANDS")[0] !== "*") set(ISCLASS.PALADIN, bitmask);
+		out.turnLevelOffset[i] = tm.queryFieldSigned(rowname, "TURNLEVEL");
+		out.bookTypes[i] = tm.queryFieldSigned(rowname, "BOOKTYPE");
+		// if booktype == 3 then it is a 'divine sorcerer' class
+		if (out.bookTypes[i] === 2) set(ISCLASS.SORCERER, bitmask);
+		if (third) {
+			out.castingStat[i] = tm.queryFieldSigned(rowname, "CASTING"); // HATERACE elsewhere
+			out.iwd2SPLTypes[i] = tm.queryFieldSigned(rowname, "SPLTYPE");
+		}
+		if (field("HATERACE")[0] !== "*") set(ISCLASS.RANGER, bitmask);
+		if (field("ABILITIES").slice(0, 6).toUpperCase() === "CLABMO") set(ISCLASS.MONK, bitmask);
+		// ignoring kits, since nobody cares about this
+		out.noProfPenalty[i] = -1 * (weaponMisc?.queryFieldSigned(rowname, "ZERO_SKILL_THAC0") ?? 0);
+		bitmask = (bitmask << 1) >>> 0;
+	}
+	return out;
+}
 /** isclassnames (Actor.cpp:131–134). */
 export const ISCLASS_NAMES = Object.freeze([
 	"FIGHTER",
@@ -151,22 +212,26 @@ export function initActorTables(gameData) {
 	const classcount = classes?.getRowCount() ?? 0;
 	const levelStats = Array.from({ length: classcount }, () => new Array(ISCLASSES).fill(0));
 	const multiclassIDs = new Array(classcount).fill(0);
+	const dualSwap = new Array(classcount).fill(0);
 	const maxLevelForHpRoll = new Array(classcount).fill(0);
 	const classesiwd2 = new Array(ISCLASSES).fill(0);
 	const xpCap = new Array(classcount).fill(0);
 	const className2ID = {};
 	const id2ClassName = {};
+	const numWeaponSlots = {};
 	const class2kits = buildClass2Kits(gameData);
 	if (!classes || !clasText) {
 		return {
 			classcount,
 			levelStats,
 			multiclassIDs,
+			dualSwap,
 			maxLevelForHpRoll,
 			classesiwd2,
 			xpCap,
 			className2ID,
 			id2ClassName,
+			numWeaponSlots,
 			class2kits,
 		};
 	}
@@ -198,6 +263,8 @@ export function initActorTables(gameData) {
 		// multi-class: levels ride IE_LEVEL/2/3 in class-name order, not bit order
 		const tmpbits = countBits(tmpclass);
 		const classnames = classname.split("_");
+		// Actor.cpp:2076–2083: the first component's MC_WAS flag identifies a backwards dual.
+		if (tmpbits === 2) dualSwap[tmpindex] = classes.queryFieldSigned(classnames[0], "MC_WAS_ID");
 		let foundwarrior = false;
 		let numfound = 0;
 		for (let j = 0; j < classcount && numfound < tmpbits; j++) {
@@ -224,15 +291,28 @@ export function initActorTables(gameData) {
 			numfound++;
 		}
 	}
+	// Actor.cpp:2096–2110 — classes in numwslot.2da are keyed by active class ID.
+	if (!gameData.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+		const slots = gameData.loadTable("numwslot", true);
+		for (let i = 0, count = slots?.getRowCount() ?? 0; i < count; i++) {
+			const name = slots.getRowName(i);
+			numWeaponSlots[className2ID[name] ?? 0] = Math.min(
+				4,
+				slots.queryFieldUnsigned(name, "SLOTS") & 0xff,
+			);
+		}
+	}
 	return {
 		classcount,
 		levelStats,
 		multiclassIDs,
+		dualSwap,
 		maxLevelForHpRoll,
 		classesiwd2,
 		xpCap,
 		className2ID,
 		id2ClassName,
+		numWeaponSlots,
 		class2kits,
 	};
 }
@@ -263,15 +343,6 @@ export function getClassProgress(gameData, classRowName, levels, totalXp) {
 	}));
 }
 
-/** GetConstitutionBonus (Interface.cpp:3996–4011) — hpconbon[column][con]. */
-export function getConstitutionBonus(gameData, column, value) {
-	if (column < 0 || column > 4) return -9999;
-	const table = gameData.loadTable("hpconbon", true);
-	if (!table) return 0;
-	const row = table.getRowIndex(String(value));
-	if (row < 0) return 0;
-	return table.queryFieldSigned(row, column);
-}
 export const STAT_CON_HP_NORMAL = 0; // Interface.h:204
 export const STAT_CON_HP_WARRIOR = 1; // Interface.h:205
 

@@ -20,7 +20,7 @@ import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js"
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { Tile } from "../../core/Tile.js";
 import { PixelFormat } from "../../core/Video/Pixels.js";
-import { decodePvrz } from "../PVRZImporter/PVRZImporter.js";
+import { decodePvrzRgba } from "../PVRZImporter/PVRZImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -44,7 +44,7 @@ const TIS_V1 = "TIS V1  ";
 const TILE_PALLETED_SECTION = 1024 + 4096;
 const TILE_SIZE = 64;
 /** EE PVRZ tiles decode to RGBA with real alpha (PixelFormat::ARGB32Bit semantics). */
-const TILE_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+const TILE_RGBA = PixelFormat.rgba32Bit();
 
 /**
  * Work around bad data in BG2 AR1700: some tilesets store transparent
@@ -230,18 +230,11 @@ export class Tis {
 	/** TISImporter::GetTilePVR + Blit (:88–135): copy the tile's region out of its PVRZ page; missing page ⇒ transparent. */
 	#decodeTilePvr(index) {
 		const size = this.pvr.tileSize;
-		const rgba = new Uint8Array(size * size * 4);
 		const { page, x, y } = this.pvrRef(index);
 		const pvrz = this.pvrPages.get(page);
-		if (!pvrz) return { size, rgba };
-		const { pixels } = decodePvrz(pvrz, { x, y, w: size, h: size });
-		for (let i = 0; i < pixels.length; i++) {
-			const argb = pixels[i];
-			rgba[i * 4] = (argb >>> 16) & 0xff;
-			rgba[i * 4 + 1] = (argb >>> 8) & 0xff;
-			rgba[i * 4 + 2] = argb & 0xff;
-			rgba[i * 4 + 3] = argb >>> 24;
-		}
+		const rgba = pvrz
+			? decodePvrzRgba(pvrz, { x, y, w: size, h: size })
+			: new Uint8Array(size * size * 4);
 		return { size, rgba };
 	}
 }

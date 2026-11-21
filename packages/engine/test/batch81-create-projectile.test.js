@@ -145,6 +145,7 @@ test("CreateProjectile: hostile spells cure sanctuary (Scriptable.cpp:812–814)
 		services: {
 			fxqueue: {
 				svc: () => ({ resolveEffect: () => 100 }),
+				hasEffectWithParam: () => null,
 				createEffect: (op, p1, p2, t) => ({ Opcode: op, TimingMode: t }),
 				applyEffect: (target, fx) => applied.push(fx),
 			},
@@ -293,6 +294,7 @@ test("CureSanctuary: overlay cleared + effect applied (Actor.cpp:10951–10958)"
 	const a = new Actor({
 		fxqueue: {
 			svc: () => ({ resolveEffect: (name) => (name === "Cure:Sanctuary" ? 100 : -1) }),
+			hasEffectWithParam: () => null,
 			createEffect: (op, p1, p2, t) => ({ Opcode: op, TimingMode: t }),
 			applyEffect: (target, fx) => applied.push(fx),
 		},

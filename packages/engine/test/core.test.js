@@ -32,9 +32,9 @@ import {
 const actor = (x, y, radius = 0, ea = IE.EA_PC, visual = 28) => ({
 	Pos: new Point(x, y),
 	Type: ScriptableType.ST_ACTOR,
-	CircleSize2Radius: () => radius,
-	GetVisualRange: () => visual,
-	GetStat: (id) => (id === IE.IE_EA ? ea : 0),
+	circleSize2Radius: () => radius,
+	getVisualRange: () => visual,
+	getStat: (id) => (id === IE.IE_EA ? ea : 0),
 });
 const prop = (x, y) => ({ Pos: new Point(x, y), Type: ScriptableType.ST_DOOR });
 
@@ -199,4 +199,20 @@ test("ie_stats registry spot checks (includes/ie_stats.h)", () => {
 	assert.equal(IE.STATE_MINDLESS, 0x80102025);
 	assert.equal(IE.AL_TRUE_NEUTRAL, IE.AL_LC_NEUTRAL | IE.AL_GE_NEUTRAL);
 	assert.equal(Object.isFrozen(IE), true);
+});
+
+test("the distance helpers call methods the real Actor has (Shout crashed on GetVisualRange)", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	for (const m of ["circleSize2Radius", "getVisualRange", "getStat"])
+		assert.equal(typeof Actor.prototype[m], "function", m);
+});
+
+test("the class-level accessors are GetClassLevel by ISCLASS index (Actor.h:1010–1021)", async () => {
+	const { Actor } = await import("../src/core/Scriptable/Actor.js");
+	const a = new Actor({});
+	const asked = [];
+	a.getClassLevel = (i) => (asked.push(i), 7);
+	const order = ["Fighter", "Mage", "Thief", "Barbarian", "Bard", "Cleric", "Druid", "Monk"];
+	for (const n of order) assert.equal(a[`get${n}Level`](), 7, n);
+	assert.deepEqual(asked, [0, 1, 2, 3, 4, 5, 6, 7]);
 });

@@ -352,6 +352,67 @@ export function encodeCreEffectV2(effect) {
 	return { version: /** @type {const} */ (2), bytes: w.build() };
 }
 
+/**
+ * PutEffectV2 (EFFImporter.cpp:197–284) for a live effect inside a CRE (the 8 signature
+ * bytes stay blank outside 3E rules). The affected-level pair, save-for-half and the
+ * first-apply marker are written blank, and FixSaveFlags is reversed, as upstream.
+ * @param {import("../../core/Effect.js").Effect} fx
+ * @returns {Uint8Array} the 264-byte record
+ */
+export function putEffectV2(fx, { hasFeature = () => false } = {}) {
+	// iwd2 test save has actors with local var fx attached without fx->IsVariable set
+	const isVariable = Boolean(fx.IsVariable) || fx.Opcode === 187; // FAKE_VARIABLE_OPCODE
+	let flags = 0;
+	// FixSaveFlags(fx, false) (EFFImporter.cpp:54–64)
+	if (
+		fx.SavingThrowType & (SF.IGNORE_DIFFICULTY | SF.LIMIT_EFFECT_STACKING) &&
+		!hasFeature(GFFlags.HAS_EE_EFFECTS)
+	)
+		flags = ((fx.SavingThrowType & ~SF.LIMIT_EFFECT_STACKING) | SF.IGNORE_DIFFICULTY) >>> 0;
+	const source = fx.Source ?? { x: 0, y: 0 };
+	const pos = fx.Pos ?? { x: 0, y: 0 };
+	return encodeCreEffectV2({
+		opcode: fx.Opcode,
+		target: fx.Target,
+		power: fx.Power,
+		parameter1: fx.Parameter1,
+		parameter2: fx.Parameter2,
+		timingMode: fx.TimingMode & 0xffff,
+		unknown2: fx.unknown2 ?? 0,
+		duration: fx.Duration,
+		probabilityMax: fx.ProbabilityRangeMax,
+		probabilityMin: fx.ProbabilityRangeMin,
+		resource: isVariable ? "" : (fx.Resource ?? ""),
+		diceThrown: fx.DiceThrown,
+		diceSides: fx.DiceSides,
+		savingThrowType: flags || fx.SavingThrowType,
+		savingThrowBonus: fx.SavingThrowBonus,
+		isVariable: fx.IsVariable ?? 0,
+		primaryType: fx.PrimaryType,
+		jeremyIsAnIdiot: fx.JeremyIsAnIdiot,
+		resistance: fx.Resistance,
+		parameter3: fx.Parameter3,
+		parameter4: fx.Parameter4,
+		parameter5: fx.Parameter5,
+		parameter6: fx.Parameter6,
+		resource2: isVariable ? "" : (fx.Resource2 ?? ""),
+		resource3: isVariable ? "" : (fx.Resource3 ?? ""),
+		sourceX: source.x >>> 0,
+		sourceY: source.y >>> 0,
+		posX: pos.x >>> 0,
+		posY: pos.y >>> 0,
+		sourceType: fx.SourceType,
+		sourceRef: fx.SourceRef ?? "",
+		sourceFlags: fx.SourceFlags,
+		projectile: fx.Projectile,
+		inventorySlot: fx.InventorySlot >>> 0,
+		// resource1-4 are used as a continuous memory
+		variableName: isVariable ? (fx.VariableName ?? "").toUpperCase() : "",
+		casterLevel: fx.CasterLevel,
+		secondaryType: fx.SecondaryType,
+	}).bytes;
+}
+
 function decodeFixed(raw) {
 	return new TextDecoder("windows-1252").decode(raw).split("\0", 1)[0];
 }

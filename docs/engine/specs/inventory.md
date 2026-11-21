@@ -256,16 +256,30 @@ outside the item table (`:1118–1135`). `QuerySlot(i + 1)` translates each
 saved slot to its runtime slot (`Interface.cpp:2740–2744/2813–2819`). The
 fist slot has no saved record.
 
-`bootArea` builds a flat `actor.inv.items` list for BCS presence checks
-from the occupied CRE slots. It keeps the parsed CRE intact and feeds
-each stack through the container boot's random-treasure resolver, like
-`ReadItem` (`Interface.cpp:3229–3254`). The flat list carries the
-CRE flags and charges. Runtime slot mapping, item expiry and
-`SanitizeItem` are deferred. Upstream sanitization clears saved stack and
-equipment flags, derives stack size and metadata flags from the ITM,
-and identifies items with zero lore requirement
-(`Interface.cpp:3298–3354`). The combat weapon and thieving slot models
-have their own existing paths. See [BCS §15](bcs-interpreter.md#15-inventory-presence-triggers-round-78).
+The live CRE and ARE importers pass item instances through `ReadItem`
+for random treasure resolution and sanitization (`Interface.cpp:3229–3254`).
+The sanitization clears saved stack and equipment flags, derives stack size
+and metadata flags from the ITM, and identifies items with zero lore
+requirement (`Interface.cpp:3298–3354`).
+
+### Timed items
+
+`Expired` is an unsigned 16-bit word. Zero means permanent, 1 through 255
+represent days, and values above 255 already hold an absolute hour plus 255. `ResolveExpiry` converts a relative value to the current hour plus
+24 times the number of days plus 255 (`Inventory.h:145–180`).
+`Item:CreateDays` passes the remaining effect duration as a word to
+`AddSlotItemRes` (`FXOpcodes.cpp:7139–7149`, `Inventory.cpp:1638–1654`,
+`GSUtils.cpp:1485–1508`). CRE and ARE item writers store the word directly
+(`CREImporter.cpp:1984`, `AREImporter.cpp:2044`).
+
+`GAMImporter` resolves party and persistent NPC inventories after the saved
+clock and roster are installed (`GAMImporter.cpp:198–200`, `Game.cpp:292–300`).
+`ReadItem` resolves local actor and container inventory against the live
+clock when their area loads (`Interface.cpp:3232–3237`). On an hour change,
+`AdvanceTime` checks actor inventories in the active area. An item due at
+the new hour goes through `BreakItemSlot`, including ITM replacement items
+and the magic-slot removal rule (`Game.cpp:1429–1451`,
+`Inventory.cpp:1706–1732,2223–2236`).
 
 ## Structural engine slot initialization and CurrentAmmo
 
@@ -291,3 +305,45 @@ tests the supplied ResRef at that row index. An empty ResRef tests occupancy.
 The local GemRB BG2 and PST slot tables both map missile slot 11 to file row 14. PST has 55 rows including aliases (Triggers.cpp:4676–4696,
 Inventory.cpp:233–246, unhardcoded/bg2/slottype.2da,
 unhardcoded/pst/slottype.2da).
+
+## Authored BG2 inventory
+
+The HUD's Inventory button and **I** open window 2 of `GUIINV`. The top window
+selects the active PC, pauses the world, and restores the previous pause state
+on close. Portrait presses pick the single inventory owner. With an item on
+the cursor, pressing the portrait instead tries to place it into that party
+member's backpack. The owner stays selected so the distance check compares the
+giver and recipient. Different areas and distances beyond
+`MAX_DRAGGING_DISTANCE` refuse the exchange. (`GUIScripts/GUICommonWindows.py:120–243,295–326`,
+`GUIScripts/InventoryCommon.py:161–171`, `plugins/GUIScript/GUIScript.cpp:9443–9502`.)
+
+Click an item and then a destination, or drag between slots. Inventory buttons
+map through `slottype.2da` and keep the dragged `CREItem` in the engine until
+the transfer succeeds. A partial merge keeps the remainder on the cursor.
+A swap leaves the displaced item on the cursor. Select the paperdoll to
+auto-equip, or a ground slot to drop the item at the selected PC's feet.
+Closing tries the backpack and then the ground. The same entry points
+enforce equipment exclusion, class and item-type usability, cursed items,
+item-specific restrictions from `item_use.2da`, and armor changes during
+combat. (`GUIScripts/bg2/GUIINV.py:23–127`,
+`GUIScripts/InventoryCommon.py:32–171,753–863`,
+`plugins/GUIScript/GUIScript.cpp:9220–9615`.)
+
+Right-click opens authored item details in window 5. Available lore can
+identify carried items there. For a stack, Shift-click opens the quantity
+editor in window 4, with a default of half the stack. Confirming lifts the
+specified count. Multi-ability items use window 6 and refresh the weapon
+cache after changing the quick-slot header. The details window can
+use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–214,376–553,571–603,671–750,872–877,953–959,1032–1071`,
+`plugins/GUIScript/GUIScript.cpp:10899–10919`.)
+
+Dropping onto an eligible bag deposits into its STO, subject to capacity,
+item category, and self-containment checks. Open Container loads the authored
+`GUISTORE` shopping window and its adjoining footer. Take items out and put
+items in without changing gold, then use Done or Escape to return to
+Inventory. Right-click opens item details and double-click edits how many
+stock entries to take. Finite stock keeps the exact remainder after a partial
+transfer. (`GUIScripts/InventoryCommon.py:117–137`,
+`GUIScripts/GUISTORE.py:111–165,282–433,1050–1063,1097–1108,1300–1385`,
+`plugins/GUIScript/GUIScript.cpp:7206–7289,7496–7594`,
+`core/Store.cpp:270–313`.)

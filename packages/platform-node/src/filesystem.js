@@ -162,6 +162,97 @@ export class NodeFilesystem {
 	}
 
 	/**
+	 * Absolute path for a write target: the parent resolves case-insensitively like the
+	 * reads, and the leaf keeps an existing entry's case or the requested one.
+	 * @returns {{ abs: string, parent: string } | null} null when the parent is missing
+	 */
+	#writeTarget(relPosix) {
+		const parts = relPosix.split("/").filter(Boolean);
+		const name = parts.pop();
+		if (!name) return null;
+		const parent = this.resolveSync(parts.join("/"));
+		if (parent === null) return null;
+		const leaf = this.#listingSync(parent).get(name.toLowerCase()) ?? name;
+		return { abs: path.join(this.root, ...parent.split("/").filter(Boolean), leaf), parent };
+	}
+
+	/** Forget the cached listings a write changed. */
+	#touched(parent, abs) {
+		this.listingCache.delete(parent.toLowerCase());
+		this.listingCache.delete(path.relative(this.root, abs).split(path.sep).join("/").toLowerCase());
+	}
+
+	/** mkdir; true when created or already present (VFS.cpp:439–456). */
+	makeDirectorySync(relPosix) {
+		const target = this.#writeTarget(relPosix);
+		if (!target) return false;
+		try {
+			fsSync.mkdirSync(target.abs);
+		} catch (err) {
+			if (err.code !== "EEXIST") return false;
+			return fsSync.statSync(target.abs).isDirectory();
+		}
+		this.#touched(target.parent, target.abs);
+		return true;
+	}
+
+	/** fopen "wb" + fwrite + fclose. */
+	writeFileSync(relPosix, bytes) {
+		const target = this.#writeTarget(relPosix);
+		if (!target) return false;
+		try {
+			fsSync.writeFileSync(target.abs, bytes);
+		} catch {
+			return false;
+		}
+		this.#touched(target.parent, target.abs);
+		return true;
+	}
+
+	/** unlink; a missing file counts as removed (VFS.cpp:637–645). */
+	unlinkSync(relPosix) {
+		const target = this.#writeTarget(relPosix);
+		if (!target) return true;
+		try {
+			fsSync.unlinkSync(target.abs);
+		} catch (err) {
+			if (err.code !== "ENOENT") return false;
+		}
+		this.#touched(target.parent, target.abs);
+		return true;
+	}
+
+	/** rmdir; a missing directory counts as removed (VFS.cpp:647–655). */
+	removeDirectorySync(relPosix) {
+		const target = this.#writeTarget(relPosix);
+		if (!target) return true;
+		try {
+			fsSync.rmdirSync(target.abs);
+		} catch (err) {
+			if (err.code !== "ENOENT") return false;
+		}
+		this.#touched(target.parent, target.abs);
+		return true;
+	}
+
+	/** Move a complete save slot (SaveGameIterator.cpp:370–381). */
+	renameDirectorySync(from, to) {
+		if (!this.isDirectorySync(from) || this.existsSync(to)) return false;
+		const source = this.#writeTarget(from);
+		const target = this.#writeTarget(to);
+		if (!source || !target) return false;
+		try {
+			fsSync.renameSync(source.abs, target.abs);
+		} catch {
+			return false;
+		}
+		// Listings below the old prefix must also be dropped. Aging immediately
+		// reuses that prefix for a different save directory.
+		this.listingCache.clear();
+		return true;
+	}
+
+	/**
 	 * Resolve a case-insensitive relative path to a path that exists.
 	 * @param {string} relPosix
 	 * @returns {Promise<string|null>} actual-case relative path or null

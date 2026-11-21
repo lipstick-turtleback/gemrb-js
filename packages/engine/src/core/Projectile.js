@@ -24,11 +24,13 @@
 // → Map.updateProjectiles (GlobalTimer.cpp:170–171), pinned by spell-cast-delivery.test.js.
 
 import { GA, IE } from "../includes/ie_stats.js";
+import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, ScriptableType } from "./Core.js";
 import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { createLight } from "./Light.js";
 import {
 	flipOrientation,
 	getMathyOrientation,
@@ -40,11 +42,14 @@ import {
 	SixteenToFive,
 	SixteenToNine,
 } from "./Orientation.js";
-import { Point, Region } from "./Region.js";
+import { GemPolygon } from "./Polygon.js";
+import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
-import { RAND } from "./RNG.js";
+import { roll as coreRoll, RAND } from "./RNG.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
+
+const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
 
 // GA_BIGBAD (Actor.h:157).
 const GA_BIGBAD = 131072;
@@ -953,9 +958,17 @@ export class Projectile {
 			this.extensionDelay = this.Extension.AFlags & PAF.DELAY ? this.Extension.Delay : 0;
 			this.extensionExplosionCount = this.calculateExplosionCount();
 		}
-		// set any static tint (host palette seam)
+		// set any static tint (Projectile.cpp:278–287): the middle of the PAL32 gradient, or
+		// entry 6 when that one is black. This used to call a `staticTint` service nothing set
 		if (this.ExtFlags & PEF.TINT) {
-			s.staticTint?.(this.Gradients[0]);
+			const pal32 = s.getPalette32?.(this.Gradients[0]);
+			if (pal32) {
+				let idx = PALSIZE / 2;
+				const tmpColor = pal32[idx];
+				// PALSIZE is usually 12, but pst has it at 32, which is now the default
+				if (tmpColor.r + tmpColor.g + tmpColor.b === 0) idx = 6;
+				this.staticTint(new Color(pal32[idx].r, pal32[idx].g, pal32[idx].b, pal32[idx].a));
+			}
 		}
 		this.travelData.anim = this.createAnimations(this.BAMRes1, this.Seq1); // Projectile.cpp:45–70
 		if (this.travelData.flags & PTF.SHADOW) {
@@ -983,12 +996,18 @@ export class Projectile {
 			}
 		}
 		if (this.travelData.flags & PTF.COLOUR) {
-			s.setupPalette?.(this.travelData.anim, this.Gradients);
+			// :318 SetupPalette(travelData.anim, palette, Gradients) — the projectile's own
+			// method; this called a `setupPalette` service nothing set
+			this.palette = this.setupPalette(this.travelData.anim, this.palette, this.Gradients);
 		} else {
 			this.palette = s.getPalette?.(this.PaletteRes) ?? null;
 		}
 		if (this.travelData.flags & PTF.LIGHT) {
-			this.light = s.createLight?.({ w: this.LightX, h: this.LightY }, this.LightZ) ?? null;
+			// Projectile.cpp:324 CreateLight(Size(LightX, LightY), LightZ): the boot hook this
+			// went through was a `() => null` stub, so no projectile ever carried its light
+			this.light = createLight(new Size(this.LightX, this.LightY), this.LightZ, {
+				videoDriver: s.videoDriver,
+			});
 		}
 		// audio seam: the missile-channel firing sound (looping per PSF_LOOPING)
 		this.travelData.sound = s.playSound?.(this.FiringSound, this.Pos) ?? null;
@@ -1265,11 +1284,11 @@ export class Projectile {
 		if (pal) {
 			if (this.ExtFlags & PEF.TINT) {
 				const pal32 = this.services.getPalette32?.(pal[0]);
-				sca.Tint = pal32?.[128 /* PALSIZE / 2 */];
+				sca.Tint = pal32?.[PALSIZE / 2]; // was 128: PALSIZE is 32 (Projectile.cpp:29)
 				sca.Transparency |= BlitFlags.COLOR_MOD;
 			} else {
 				for (let i = 0; i < 7; i++) {
-					sca.setPalette?.(pal[i], 4 + i * 256 /* PALSIZE */);
+					sca.setPalette?.(pal[i], 4 + i * PALSIZE);
 				}
 			}
 		}
@@ -1633,7 +1652,8 @@ export class Projectile {
 		for (const anim of anims) {
 			const spr = anim?.getFrame?.(0);
 			if (spr) {
-				return spr.getPalette?.() ?? null;
+				// :169 MakeHolder<Palette>(*spr->GetPalette()) — a copy
+				return spr.getPalette?.()?.copy?.() ?? null;
 			}
 		}
 		return null;
@@ -1715,8 +1735,11 @@ export class Projectile {
 		}
 		if (this.Extension.DiceCount) {
 			// precalculate the max affected target count for PAF_AFFECT_ONE
-			this.extensionTargetCount =
-				this.services.roll?.(this.Extension.DiceCount, this.Extension.DiceSize, 0) ?? 0;
+			this.extensionTargetCount = (this.services.roll ?? coreRoll)(
+				this.Extension.DiceCount,
+				this.Extension.DiceSize,
+				0,
+			); // core->Roll; no boot service existed, so the count was 0
 		} else {
 			this.extensionTargetCount = 1; // default case (original engine)
 		}
@@ -1788,14 +1811,15 @@ export class Projectile {
 		this.effects.modifyAllEffectSources?.(source);
 	}
 
-	/** SetupPalette (Projectile.cpp:149–160) — mechanical port, unverified. */
+	/** SetupPalette (Projectile.cpp:149–160) — verified (2026-11-20 sweep); returns `pal`. */
 	setupPalette(anim, pal, gradients) {
 		const Colors = [];
 		for (let i = 0; i < 7; i++) Colors[i] = gradients[i];
 		const p = this.getPaletteCopy(anim, pal);
 		if (p) {
-			// *pal = SetupPaperdollColours(Colors, 0)
-			return this.services.setupPaperdollColours?.(Colors, 0) ?? p;
+			// *pal = SetupPaperdollColours(Colors, 0) over core->GetPalette16
+			const get16 = this.services.getPalette16;
+			return setupPaperdollColours(Colors, 0, (i) => get16?.(i)?.colors ?? []);
 		}
 		return p;
 	}
@@ -1829,7 +1853,9 @@ export class Projectile {
 		yOffset = Math.trunc((-w * sinus - h * cosinus) * isoFactor + yCorrection);
 		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
 		// construct the polygon for hit-testing
-		this.Extension.wall = this.services.createPolygon?.(verts) ?? { verts };
+		// Gem_Polygon newWall { std::move(verts) } (:1184): the `createPolygon` service this asked
+		// was never set, and the `{ verts }` fallback has no PointIn for the hit test (:990)
+		this.Extension.wall = new GemPolygon(verts);
 	}
 
 	/** SpawnChild (Projectile.cpp:1560–1655) — mechanical port, unverified. */

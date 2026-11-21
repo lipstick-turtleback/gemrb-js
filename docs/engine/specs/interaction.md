@@ -62,9 +62,42 @@ the click actions are the engine's.
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
 | Escape                          | `DispatchEvent` raises `EF_RESETTARGET`; boot's `HandleEvents` slice resets the target mode on the next frame.                                                                    |
 
+Action bar (the GUIScripts' part): a spell button calls `GemRB.SpellCast` and an item button
+`GemRB.UseItem` (GUIScript.cpp:11194–11427, ported in `plugins/GUIScript/GUIScript.js`).
+Self-target spells and items (Shield, potions) cast at once (`TryToCast(actor, actor)`);
+no-target ones apply directly without spending; creature, dead and area targets arm the
+cast target mode (`SetupCasting`/`SetupItemUse`), so the cursor turns to cast and the next
+map click casts through `PerformActionOn`/`PerformSelectedAction` → `TryToCast`
+(`NIDSpecial6`/`NIDSpecial7`/`NIDSpecial5` or `SpellPoint`/`UseItemPoint`). Escape, a right
+click or the bar's Cancel resets the mode.
+
+The weapon buttons read the actor's quickslot mapping, with fist and magic-weapon
+overrides (`ActionsWindow.py:1581–1635`, `Actor.cpp:9351–9362`). The active class's
+`numwslot.2da` row supplies the count for quickslot reinitialization
+(`Actor.cpp:2096–2110,6083–6099,10519–10520`). The action bar skips the `0xffff`
+empty marker before the inventory lookup (`ActionsWindow.py:1601–1607`).
+Player creation allocates `PCStats` before starting equipment is added so
+`EquipItem` can record the quick-weapon mapping (`GameData.cpp:100–104`,
+`Game.cpp:435–437`, `Inventory.cpp:969–1004`). Clicking a different
+quickslot switches weapons. Clicking the current quickslot arms attack targeting with
+the dead, self and hidden filters, and clicking again clears the mode
+(`ActionsWindow.py:549–567`, `GUIScript.cpp:3205–3221,11004–11027`). The equip call checks
+the main-hand weapon for curses before switching. For paired weapon sets it unequips the
+old offhand only when that slot contains an item, then equips the new offhand if the
+weapon switch succeeds. It sends any refusal to the message window
+(`GUIScript.cpp:10939–10984`). A direct equip of a disabled weapon slot falls back to
+fists and resets the equipped ability header (`Actor.cpp:9390–9399`,
+`Inventory.cpp:1325–1349`).
+
+The point-item action carries the inventory slot and ability header to `UseItemPoint`.
+An intermediate shot of a multi-target item sets `UI_NOAURA | UI_NOCHARGE`, so the last
+shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–1905,1909–1976`,
+`Actor.h:169–174`). A successful point use turns the actor toward the target and launches
+the projectile there (`Actions.cpp:6923–6970`, `Actor.cpp:9488–9535`). Creature-targeted
+item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
+
 Host-side by design: the keymap.ini GUI hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) open
-the interim DOM windows; the Preact action bar's spell and item target modes take the left
-click and target `GameControl::GetLastActor()`; TAB toggles the overhead names (owner
+the interim DOM windows; TAB toggles the overhead names (owner
 preference, GemRB shows them while held). Edge scrolling is ported but off: the browser window
 edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).

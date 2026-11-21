@@ -18,7 +18,7 @@ test("TraversabilityCache update once per frame (TraversabilityCache.cpp)", () =
 	const cache = new TraversabilityCache(mkMap(4, 3), {});
 	assert.equal(cache.update(), true);
 	assert.equal(cache.update(), false, "already updated this frame");
-	cache.resetFrame();
+	cache.markNewFrame();
 	assert.equal(cache.update(), true);
 });
 

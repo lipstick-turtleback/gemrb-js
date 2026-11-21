@@ -10,15 +10,21 @@
 // Game.cpp world, registry and current-area slices.
 
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
+import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
+import { GUIColors, STRREF_INVALID } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { SlotTable } from "./Interface.js";
+import { IE_INV_ITEM } from "./Inventory.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { logData } from "./Logging/Logging.js";
 import { clampToOrientation } from "./Orientation.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { castOnRest } from "./Rest.js";
@@ -29,14 +35,17 @@ import { IE_ANI } from "./Scriptable/Movable.js";
 import {
 	IF,
 	MAX_TRAVELING_DISTANCE,
+	SCR,
 	Scriptable,
 	TRIGGER,
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { shaderTint } from "./Video/Pixels.js";
+import { GAMVersion } from "./versions.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
+const EF_PORTRAIT = 4; // Interface.h:156
 const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
 const EF_SELECTION = 128; // Interface.h:161
@@ -105,6 +114,8 @@ export class Game extends Scriptable {
 		// Game.h:238–261 — recent combat, party limits and reputation (×10).
 		this.combatCounter = 0;
 		this.partyAttack = false;
+		// Port addition (debugging aid): who last set PartyAttack ({ attacker, target, time }).
+		this.lastPartyAttack = null;
 		this.stateOverrideFlag = 0;
 		this.stateOverrideTime = 0;
 		this.protagonistMode = ProtagonistMode.Yes;
@@ -147,9 +158,10 @@ export class Game extends Scriptable {
 		this.currentWorldMap = ""; // Game.h:274 — ResRef CurrentWorldMap
 		this.currentCampaign = ""; // Game.h:275 — ResRef CurrentCampaign (eg. "SOD")
 		this.randomEncounterArea = ""; // Game.h:273 — ResRef RandomEncounterArea
+		this.randomEncounterEntry = ""; // Game.h:277 — set by script, read by world-map travel
+		this.version = GAMVersion.GemRB; // Game.h:234 — the GAM version (IWD/IWD2 difficulty triggers)
 		this.currentLink = 0; // Game.h:260 — CurrentLink
 		this.npcAreaViewed = 0; // Game.h:258 — NPCAreaViewed
-		this.swappedOutMaps = new Map(); // DelMap→LoadMap round trip (stands in for the ARE cache)
 		this.npclevels = []; // Game.h:222 — vector<vector<ResRef>> npclevels
 		this.zoomLevel = 100; // Game.h:264 — ee-style zoom (100 = default)
 		this.hofMode = false; // Game.h:285 — HOFMode (read by Actor/Map spawn logic)
@@ -198,9 +210,9 @@ export class Game extends Scriptable {
 			return -1;
 		actor.setPersistent(0);
 		const index = this.npcs.push(actor) - 1;
-		if (actor.Selected && this.services.selectActor) {
-			actor.Selected = 0;
-			this.services.selectActor(actor, true);
+		if (actor.Selected) {
+			actor.Selected = 0; // don't confuse SelectActor!
+			this.selectActor(actor, true, SELECT_NORMAL);
 		}
 		return index;
 	}
@@ -211,13 +223,25 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** AddGold (Game.cpp:1414–1427) — clamp at 0; gain/loss feedback is a host seam. */
+	/** AddGold (Game.cpp:1414–1427) — clamp at 0, then the GotGold/LostGold feedback. */
 	addGold(add) {
 		if (!add) return;
 		const old = this.partyGold;
 		this.partyGold = Math.max(0, (this.partyGold | 0) + add);
-		if (old < this.partyGold) this.services.goldFeedback?.(this.partyGold - old, true);
-		else this.services.goldFeedback?.(old - this.partyGold, false);
+		const displaymsg = this.services.displaymsg;
+		if (old < this.partyGold) {
+			displaymsg?.displayConstantStringValue(
+				HCStrings.GotGold,
+				GUIColors.GOLD,
+				this.partyGold - old,
+			);
+		} else {
+			displaymsg?.displayConstantStringValue(
+				HCStrings.LostGold,
+				GUIColors.GOLD,
+				old - this.partyGold,
+			);
+		}
 	}
 
 	inParty(actor) {
@@ -334,7 +358,11 @@ export class Game extends Scriptable {
 		// started after the area was loaded so its effect pass can finish them.
 		this.placePersistents(map, name);
 		if (map.masterArea) this.lastMasterArea = name;
-		this.services.enterArea?.(map, this.isDay(), this);
+		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
+		map.changeMap(this.isDay());
+		map.setupAmbients();
+		this.changeSong(false, true);
+		this.infravision();
 		return map;
 	}
 
@@ -429,17 +457,6 @@ export class Game extends Scriptable {
 			map.removeActor(actor);
 			actor.AreaName = areaName;
 		}
-		// Interface::SwapoutArea (Interface.cpp:3739–3770) writes the area (non-persistent
-		// actors, doors, containers, variables…) to the cache so LoadMap restores it;
-		// AF_NOSAVE areas (ambushes) are dropped instead. There is no ARE writer in the
-		// port yet (AREImporter::PutArea), so the live Map object is parked in memory
-		// and re-adopted by LoadMap — same observable persistence, host-side memory cost.
-		const swapKey = resref(name);
-		if (!((map.AreaFlags & 1) /* AF_NOSAVE */) && !this.services.swapOutArea) {
-			this.swappedOutMaps.set(swapKey, map);
-		} else {
-			this.swappedOutMaps.delete(swapKey);
-		}
 		this.maps.splice(index, 1);
 		if (this.mapIndex > index) this.mapIndex--;
 		return 1;
@@ -491,8 +508,19 @@ export class Game extends Scriptable {
 		}
 
 		let combatEnded = false;
+		const combatStarted = this.partyAttack && !this.combatCounter;
 		if (this.partyAttack) this.combatCounter = 150;
 		else if (this.combatCounter) combatEnded = --this.combatCounter === 0;
+		// Port addition (debugging aid): GemRB does not log combat transitions.
+		if (combatStarted || combatEnded)
+			logData(
+				LogLevel.MESSAGE,
+				"Game",
+				{ lastPartyAttack: this.lastPartyAttack },
+				combatStarted ? "Combat started: {} attacks {}" : "Combat ended (last: {} attacks {})",
+				this.lastPartyAttack?.attacker ?? "?",
+				this.lastPartyAttack?.target ?? "?",
+			);
 		if (this.shouldChangeSong(this.partyAttack || combatEnded))
 			this.services.changeSong?.(false, this.partyAttack);
 
@@ -665,6 +693,27 @@ export class Game extends Scriptable {
 		return { slept, repeat: !left && repeat };
 	}
 
+	/**
+	 * The "You have rested for <DURATION>" message (Game.cpp:1996–2009): HOUR and DURATION go
+	 * into the token dictionary first. It was an unset `displayRested` service.
+	 */
+	#displayRested(hours) {
+		const displaymsg = this.services.displaymsg;
+		if (!displaymsg) return;
+		const restedMsg = displaymsg.getStringReference(HCStrings.Rested);
+		const hoursMsg = displaymsg.getStringReference(HCStrings.Hours);
+		const tokens = this.services.getTokenDictionary?.(); // core->GetTokenDictionary()
+		tokens?.set("HOUR", String(hours));
+		// this would be bad
+		if (hoursMsg === STRREF_INVALID || restedMsg === STRREF_INVALID) return;
+		tokens?.set("DURATION", displaymsg.services.getString?.(hoursMsg, 0) ?? "");
+		displaymsg.displayString(
+			displaymsg.services.getString?.(restedMsg, 0) ?? "",
+			displaymsg.getColor(GUIColors.WHITE),
+			null,
+		);
+	}
+
 	/** CastOnRest (Game.cpp:2027–2134). */
 	castOnRest() {
 		const { castRestSpell, castOnRest: legacy, gameData } = this.services;
@@ -698,7 +747,8 @@ export class Game extends Scriptable {
 		const { gameData, playMovie, playRestDream: legacy } = this.services;
 		const runtime = this.services.scriptRuntime ?? this.getPC(0, true)?.services.scriptRuntime;
 		let cutscene = false;
-		if (this.services.hasRestDreamScript?.()) {
+		// gamedata->Exists("player1d", IE_BCS_CLASS_ID, true) (:1973); was an unset service
+		if (this.services.gameData?.exists?.("player1d", SClassID.IE_BCS_CLASS_ID, true)) {
 			const sender = this.getPC(0, true);
 			if (sender && runtime) {
 				const script = runtime.createScript("player1d", sender, 0);
@@ -751,7 +801,11 @@ export class Game extends Scriptable {
 		const first = this.#restPartyInternal(checks, hp);
 		if (first.slept !== 8) return false;
 		let hours = first.slept;
-		const repeat = hp && this.services.getHealPartyOnRest?.() && !(checks & RestChecks.NoRepeats);
+		// core->GetDictionary().Get("Heal Party on Rest", 0) (:1927); was an unset service
+		const repeat =
+			hp &&
+			this.services.getDictionary?.("Heal Party on Rest", 0) &&
+			!(checks & RestChecks.NoRepeats);
 		if (first.repeat && repeat) {
 			this.#restHealOnly = true;
 			try {
@@ -765,13 +819,17 @@ export class Game extends Scriptable {
 			this.advanceTime(ticks);
 		}
 		const map = this.getCurrentArea();
-		if (!repeat || first.repeat) this.services.finishRestHealing?.(this, Boolean(repeat));
+		// "Healing spells cast on rest[ until fully healed]" (:1936–1953); an unset service before
+		if (!repeat || first.repeat) {
+			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
+			this.services.displaymsg?.displayConstantString(idx, GUIColors.WHITE);
+		}
 		this.#suppressHealedMessages();
 		const cutscene = this.playRestDream(dream, map);
 		this.partyRested();
 		map?.partyRested();
 		this.services.setEventFlag?.(EF_ACTION);
-		this.services.displayRested?.(hours);
+		this.#displayRested(hours);
 		return cutscene;
 	}
 
@@ -782,13 +840,14 @@ export class Game extends Scriptable {
 		this.gameTime = (this.gameTime + ticks) >>> 0;
 		const after = Math.trunc(this.gameTime / hourSize);
 		const map = this.getCurrentArea();
-		const healOnly = this.#restHealOnly || this.services.getHealPartyOnRest?.() === 99;
+		const healOnly =
+			this.#restHealOnly || this.services.getDictionary?.("Heal Party on Rest", 0) === 99;
 		// Rest-until-healed suppresses clock transitions during the extra passes.
 		if (before !== after && !healOnly) {
 			this.weatherBits &= ~WB_HASWEATHER;
 			this.services.updateClock?.();
 			for (const actor of map?.actors ?? []) {
-				(actor.inventory ?? actor.services.inventory)?.checkExpiry(after);
+				actor.inventory?.checkExpiry(after);
 			}
 			if (this.isDay(before) !== this.isDay(after)) this.services.changeSong?.(false, true);
 		}
@@ -917,7 +976,7 @@ export class Game extends Scriptable {
 	/** DelPC (Game.cpp:1607–1624) — remove a party member by slot. */
 	delPC(slot, _autoFree = false) {
 		if (slot >= this.pcs.length || !this.pcs[slot]) return -1;
-		this.services.selectActor?.(this.pcs[slot], false);
+		this.selectActor(this.pcs[slot], false, SELECT_NORMAL);
 		this.pcs.splice(slot, 1);
 		return 0;
 	}
@@ -954,56 +1013,109 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** JoinParty (Game.cpp:1671–1730) — add an actor to the party. */
-	joinParty(actor, join = 0) {
-		actor.createStats?.();
-		actor.initButtons?.(actor.getActiveClass?.(), false);
+	/** JoinParty (Game.cpp:433–508) — add an actor to the party. */
+	joinParty(actor, join = JP_JOIN) {
+		this.services.setEventFlag?.(EF_PORTRAIT);
+		actor.createStats(); // create stats if they didn't exist yet
+		actor.initButtons(actor.getActiveClass(), false); // init actor's action bar
 		actor.setBase(IE.IE_EXPLORE, 1);
-		if (join & JP_INITPOS) this.services.initActorPos?.(actor);
+		if (join & JP_INITPOS) this.initActorPos(actor);
 		let slot = this.inParty(actor);
 		if (slot !== -1) return slot;
 		const size = this.pcs.length;
 		if (join & JP_JOIN) {
-			const baseclass = this.services.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS)
-				? actor.getBase(IE.IE_CLASS)
-				: 0;
-			actor.applyKit?.(false, baseclass);
-			actor.reinitQuickSlots?.();
-			if (actor.PCStats) actor.PCStats.JoinDate = this.gameTime;
+			// update kit abilities of actor
+			let baseclass = 0;
+			if (this.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+				// iwd2: everyone joins at level 1, so multi-kit annoyances can be ignored
+				baseclass = actor.getBase(IE.IE_CLASS);
+			}
+			actor.applyKit(false, baseclass);
+			// update the quickslots
+			actor.reinitQuickSlots();
+			// set the joining date
+			actor.PCStats.JoinDate = this.gameTime;
+			// if the protagonist has the same portrait replace it
+			const prot = this.getPC(0, false);
+			if (
+				prot &&
+				(actor.SmallPortrait === prot.SmallPortrait || actor.LargePortrait === prot.LargePortrait)
+			) {
+				const ptab = this.services.gameData?.loadTable("portrait");
+				if (ptab) {
+					actor.SmallPortrait = ptab.queryField(actor.SmallPortrait, "REPLACEMENT");
+					actor.LargePortrait = ptab.queryField(actor.LargePortrait, "REPLACEMENT");
+				}
+			}
+			if (!size) this.reputation = actor.getStat(IE.IE_REPUTATION);
+			this.addTrigger(new TriggerEntry(TRIGGER.joins, actor.getGlobalID()));
 		}
-		// JP_OVERRIDE (replace an existing actor) is a later stage.
+		if (join & JP_OVERRIDE) {
+			let actor2 = null;
+			// FindNPC but also checks it's not us
+			for (const npc of this.npcs) {
+				if (npc !== actor && npc.getScriptName() === actor.getScriptName()) actor2 = npc;
+			}
+			if (actor2) {
+				this.delNPC(this.inStore(actor2));
+				actor2.setPersistent(-1);
+			}
+		}
 		slot = this.inStore(actor);
 		if (slot >= 0) this.npcs.splice(slot, 1);
 		this.pcs.push(actor);
-		if (!actor.InParty) actor.InParty = size + 1;
+		if (!actor.InParty) actor.InParty = (size + 1) & 0xff;
 		if (join & (JP_INITPOS | JP_SELECT)) {
 			actor.Selected = 0; // don't confuse SelectActor!
-			this.services.selectActor?.(actor, true);
+			this.selectActor(actor, true, SELECT_NORMAL | SELECT_QUIET);
 		}
 		this.services.onDebugEvent?.({ type: "party-joined", actor, slot: actor.InParty });
 		return size;
 	}
 
-	/** LeaveParty (Game.cpp:1732–1770) — remove an actor to the NPC roster. */
-	leaveParty(actor, _returnCriticalItems = false) {
-		actor.createStats?.();
+	/** LeaveParty (Game.cpp:335–388) — move a party member to the NPC roster. */
+	leaveParty(actor, returnCriticalItems = true) {
+		this.services.setEventFlag?.(EF_PORTRAIT);
+		actor.createStats(); // create or update stats for leaving
 		actor.setBase(IE.IE_EXPLORE, 0);
-		this.services.selectActor?.(actor, false);
-		const slot = this.inParty(actor);
+		this.selectActor(actor, false, SELECT_NORMAL);
+		let slot = this.inParty(actor);
 		if (slot < 0) return slot;
 		this.pcs.splice(slot, 1);
-		// if it was the last selected creature, select someone else.
-		if (this.selected.length === 0 && this.pcs.length)
-			this.services.selectActor?.(this.pcs[0], true);
+		// if it was the last selected creature, select someone else
+		// fixes training with Obe.dlg in Candlekeep not moving the viewport to outside
+		if (this.selected.length === 0) this.selectActor(this.pcs[0], true, SELECT_NORMAL);
+		// same for the screens
 		if (!this.getSelectedPCSingle(false)) this.selectPCSingle(1);
 		for (const pc of this.pcs) {
 			if (pc.InParty > actor.InParty) pc.InParty--;
 		}
-		// removing from party, but the actor remains in the game.
+		// removing from party, but actor remains in 'game'
 		actor.setPersistent(0);
 		this.npcs.push(actor);
+		const hasFeature = (f) => this.svc().hasFeature(f);
+		if (hasFeature(GFFlags.HAS_DPLAYER)) {
+			// we must reset various existing scripts
+			actor.setScript("", SCR.DEFAULT);
+			actor.setScript("", SCR.CLASS, false);
+			actor.setScript("", SCR.RACE, false);
+			actor.setScript("WTASIGHT", SCR.GENERAL, false);
+			if (actor.getBase(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) actor.setDialog("MULTIJ");
+		}
+		actor.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+		// bgs also gave away any IE_ITEM_CRITICAL items, but not if the actor was kicked out?!
+		if (returnCriticalItems && hasFeature(GFFlags.SELLABLE_CRITS_NO_CONV)) {
+			slot = actor.inventory.findItem("", IE_INV_ITEM.CRITICAL);
+			while (slot !== -1) {
+				const si = actor.inventory.getSlotItem(slot);
+				// MoveItemCore (GSUtils.cpp), handed in by the script runtime
+				this.services.moveItemCore?.(actor, this.pcs[0], si.ItemResRef, 0, 0);
+				slot = actor.inventory.findItem("", IE_INV_ITEM.CRITICAL);
+			}
+		}
+		this.addTrigger(new TriggerEntry(TRIGGER.leaves, actor.getGlobalID()));
 		this.services.onDebugEvent?.({ type: "party-left", actor });
-		return 0;
+		return this.npcs.length - 1;
 	}
 
 	/** GetDream (Game.cpp:1772–1781) — the rest dream movie for an area. */
@@ -1442,7 +1554,7 @@ export class Game extends Scriptable {
 	incrementChapter() {
 		this.locals.incrementOrCreate("CHAPTER", 1, this.svc().hasFeature(GFFlags.NO_NEW_VARIABLES));
 		for (const pc of this.pcs) {
-			pc.PCStats?.IncrementChapter();
+			pc.PCStats?.incrementChapter();
 		}
 	}
 
@@ -1547,26 +1659,9 @@ export class Game extends Scriptable {
 			sE.runFunction?.("LoadScreen", "StartLoadScreen");
 			sE.runFunction?.("LoadScreen", "SetLoadScreen");
 		}
-		const parked = this.swappedOutMaps.get(resref(resRef));
-		if (parked) {
-			this.swappedOutMaps.delete(resref(resRef));
-			const ret = this.addMap(parked);
-			for (const pc of this.pcs) {
-				if (resref(pc.AreaName) === resref(resRef)) parked.addActor(pc, false);
-			}
-			this.placePersistents(parked, resRef, true);
-			parked.initActors?.();
-			if (this.svc().hasFeature(GFFlags.SPAWN_INI)) {
-				parked.updateFog?.();
-				parked.loadIniSpawn?.();
-			}
-			this.services.audioDrv?.setReverbProperties?.(parked.getReverbProperties?.());
-			this.services.loadProgress?.(100);
-			return ret;
-		}
 		// A new game has no SAV extractor; the host's absence means there is
 		// nothing to extract, matching the empty extractor's GEM_OK result.
-		const extracted = this.services.saveGameAREExtractor?.extractARE?.(resRef) ?? 0;
+		const extracted = this.services.saveGameAREExtractor?.extractARE?.(resref(resRef)) ?? 0;
 		if (extracted !== 0 /* GEM_OK */) {
 			this.services.loadProgress?.(100);
 			return -1; // GEM_ERROR
@@ -1594,6 +1689,16 @@ export class Game extends Scriptable {
 	}
 
 	/** PartyMemberDied (Game.cpp:1339–1374) — mechanical port, unverified. */
+	/** HasSpecialDeathReaction (Game.cpp:1330–1336): death.2da, row = the reacting PC's
+	 * script name, column = the dead one's; any value not starting with '0' reacts. */
+	hasSpecialDeathReaction(scriptName, deadName) {
+		const tm = this.services.gameData?.loadTable?.("death", true);
+		if (!tm) return false;
+		// QueryField(rowName, colName): a missing row or column gives the table default
+		const value = tm.queryField(scriptName, deadName);
+		return String(value ?? "0")[0] !== "0";
+	}
+
 	partyMemberDied(actor) {
 		const area = actor.getCurrentArea(); // may be null in extreme cases
 		const size = this.pcs.length;
@@ -1605,7 +1710,7 @@ export class Game extends Scriptable {
 			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
 			if (pc.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) continue;
 			if (pc.getCurrentArea() !== area) continue;
-			if (this.hasSpecialDeathReaction?.(pc.getScriptName(), actor.getScriptName())) {
+			if (this.hasSpecialDeathReaction(pc.getScriptName(), actor.getScriptName())) {
 				react = pc;
 				break;
 			} else if (react === null) {

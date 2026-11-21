@@ -4,6 +4,9 @@
 // party WITHOUT any host command (the interim retaliate-AI is not involved).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { composeAreaView, IE_ANI, IF } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
@@ -13,6 +16,7 @@ import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
+import { parseGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -223,19 +227,25 @@ test("AR0602 proximity region runs its authored entry script", {
 
 test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
-}, async () => {
+}, async (t) => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const root = mkdtempSync(join(tmpdir(), "grb-opening-save-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	for (const name of readdirSync(GAME))
+		if (name.toLowerCase() !== "save") symlinkSync(join(GAME, name), join(root, name));
 	let clock = 0;
 	const eng = await bootEngine({
-		filesystem: new NodeFilesystem(GAME),
+		filesystem: new NodeFilesystem(root),
 		compression: nodeCompression,
-		config: { gamePath: GAME },
+		config: { gamePath: root },
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
 	const events = [];
 	const feedback = [];
+	const autosaves = [];
+	eng.onSaveRequested = (write) => autosaves.push(write());
 	eng.onDialogEvent = (event) => events.push(event);
 	const scriptEvents = [];
 	eng.onDebugEvent = (event) => scriptEvents.push(event);
@@ -385,6 +395,24 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	assert.ok(eng.cache.peekDlg("IMOENJ"), "the joined dialogue is prepared for later conversation");
 	assert.equal(eng.game.npcs.includes(imoen), false, "the recruit leaves the persistent NPC store");
 	assert.equal(imoen.getDialog().toUpperCase(), "IMOENJ", "PDIALOG supplies her joined dialogue");
+	for (let i = 0; i < 60 && !autosaves.length; i++) {
+		clock += 66;
+		eng.updateGameLoop();
+	}
+	assert.deepEqual(autosaves, [0], "the opening's authored SaveGame(0) writes once");
+	const [slot] = eng.getSaveGames();
+	assert.equal(slot.getName(), "Auto-Save");
+	assert.equal(slot.getSaveID(), 0);
+	const stream = slot.getGame();
+	try {
+		const saved = parseGam({ name: stream.filename, bytes: stream.read(stream.size) });
+		assert.deepEqual(
+			saved.party.map(({ area }) => area),
+			["AR0602", "AR0602"],
+		);
+	} finally {
+		stream.close();
+	}
 	const corridor = { x: 3672, y: 2850 };
 	pc.walkTo(corridor);
 	for (let i = 0; i < 900 && Math.hypot(pc.Pos.x - corridor.x, pc.Pos.y - corridor.y) > 16; i++) {
@@ -404,6 +432,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 		eng.updateGameLoop();
 	}
 	assert.equal(Boolean(cell.isOpen()), false, "the party member can use the same engine door");
+	assert.deepEqual(autosaves, [0], "opening ticks do not repeat the autosave");
 });
 
 test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeMap)", {
@@ -445,6 +474,7 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 	assert.equal(exit.Destination, "AR0601");
 	door.setDoorOpen(true, false, 0, false);
 	assert.equal(exit.Flags & INFO_DOOR, 0, "opening the door reveals the travel region");
+	map.locals.set("ROUNDTRIP", 135);
 
 	// Click the exit (GameControl::PerformSelectedAction): UseExit + stand in the
 	// region. AR0601 was never prefetched: ChangeMap → GetMap reads it on demand.
@@ -492,6 +522,8 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 	eng.gameControl.changeMap(eng.game.getFirstSelectedPC(true), false);
 	assert.equal(eng.game.currentArea.toUpperCase(), "AR0601");
 	assert.equal(centers.length, centerCount, "same-area ChangeMap does not re-center");
+	for (let i = 0; i < 4 && eng.game.findMap("AR0602") >= 0; i++) await step();
+	assert.equal(eng.game.findMap("AR0602"), -1, "the source is evicted by UpdateScripts");
 
 	// Return trip AR0601 -> AR0602 (Tran0602, no linked door): continuity both ways.
 	const back = dest.tileMap.getInfoPoint("Tran0602");
@@ -501,8 +533,12 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 	pc.useExit(back.getGlobalID());
 	for (let i = 0; i < 600 && eng.game.currentArea.toUpperCase() !== "AR0602"; i++) await step();
 	assert.equal(eng.game.currentArea.toUpperCase(), "AR0602", "the party travels back");
-	assert.equal(pc.getCurrentArea(), eng.game.getCurrentArea());
-	const home = eng.game.getCurrentArea().getEntrance("Exit0601");
+	const restored = eng.game.getCurrentArea();
+	assert.equal(pc.getCurrentArea(), restored);
+	assert.notEqual(restored, map);
+	assert.equal(restored.locals.get("ROUNDTRIP"), 135);
+	assert.ok(restored.tileMap.getDoor("Door0601").isOpen());
+	const home = restored.getEntrance("Exit0601");
 	assert.ok(home);
 	assert.ok(
 		Math.hypot(pc.Pos.x - home.pos.x, pc.Pos.y - home.pos.y) < 64,

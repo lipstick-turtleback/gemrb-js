@@ -5,14 +5,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Actor } from "../src/core/Scriptable/Actor.js";
+import { Actor, CFGCache, DefaultButtons } from "../src/core/Scriptable/Actor.js";
 
-test("SetDefaultActions: stores the three button slots", () => {
-	const svc = {};
-	const ctx = { svc: () => svc };
-	Actor.prototype.setDefaultActions.call(ctx, 7, 1, 2, 3);
-	assert.deepEqual(ctx.DefaultButtons, [1, 2, 3]);
-	assert.equal(svc.qSlotTranslation, 7);
+test("SetDefaultActions: rewrites the static DefaultButtons and CFGCache (Actor.cpp:308–314)", () => {
+	const savedRow = [...DefaultButtons];
+	const savedQ = CFGCache.qSlotTranslation;
+	try {
+		Actor.prototype.setDefaultActions.call({}, 7, 1, 2, 3);
+		assert.deepEqual(DefaultButtons.slice(0, 3), [1, 2, 3]);
+		assert.deepEqual(DefaultButtons.slice(3), savedRow.slice(3), "the rest is untouched");
+		assert.equal(CFGCache.qSlotTranslation, 7);
+	} finally {
+		DefaultButtons.splice(0, DefaultButtons.length, ...savedRow);
+		CFGCache.qSlotTranslation = savedQ;
+	}
 });
 
 test("Untargetable: targets-invisible spell bypasses invisibility", () => {

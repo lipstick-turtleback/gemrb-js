@@ -18,7 +18,8 @@ import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 function party(game, needs) {
 	return needs.map((needed, index) => {
-		const actor = new Actor({ InParty: index + 1, getAnyActiveCasterLevel: () => 9 });
+		const actor = new Actor({ InParty: index + 1 });
+		actor.getAnyActiveCasterLevel = () => 9;
 		actor.setBase(IE.IE_MAXHITPOINTS, 50);
 		actor.setBase(IE.IE_HITPOINTS, 50 - needed);
 		game.pcs.push(actor);
@@ -86,8 +87,9 @@ test("a failed group cast stops that stock loop and leaves recovery pending", ()
 test("player cutscene takes priority over the text dream and ARE movies override restmov rows", () => {
 	const calls = [];
 	const game = new Game({
-		hasRestDreamScript: () => true,
 		gameData: new GameData({
+			// gamedata->Exists("player1d", IE_BCS_CLASS_ID, true) (Game.cpp:1973)
+			exists: (ref) => ref === "player1d",
 			loadTable: (name) =>
 				name === "restmov"
 					? new Table("2DA V1.0\n*\nREST\nDEFAULT camp\nCITY inn\nFOREST forest")

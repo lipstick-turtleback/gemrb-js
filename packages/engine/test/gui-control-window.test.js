@@ -5,10 +5,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
+import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { View } from "../src/core/GUI/View.js";
 import { Window, WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import { updateActorDescription } from "../src/GUIScripts/GUIREC.js";
+import { IE } from "../src/includes/ie_stats.js";
 
 test("Control: setValue fires ValueChange; action responder", () => {
 	const c = new Control(new Region(0, 0, 10, 10));
@@ -18,6 +27,51 @@ test("Control: setValue fires ValueChange; action responder", () => {
 	c.setValue(5);
 	assert.equal(c.value, 5);
 	assert.equal(changed, 1);
+	c.setAction(ControlAction.ValueChange, null);
+	assert.equal(c.supportsAction(ControlAction.ValueChange), false);
+	c.setValue(6);
+	assert.equal(changed, 1);
+});
+
+test("Ordinary buttons activate on primary release over the pressed control", () => {
+	const window = new Window(new Region(0, 0, 100, 100));
+	const button = new Button(new Region(10, 10, 40, 20));
+	window.addSubview(button);
+	let clicks = 0;
+	button.setAction(ControlAction.Click, () => clicks++);
+	const pointer = (down, x = 20, mod = 0, key = GEM_MB.ACTION) =>
+		window.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(x, 20), key, down, mod));
+
+	pointer(true);
+	assert.equal(button.state, ButtonState.PRESSED);
+	assert.equal(clicks, 0);
+	pointer(false, 90);
+	assert.equal(button.state, ButtonState.UNPRESSED);
+	assert.equal(clicks, 0);
+
+	pointer(true);
+	window.cancelPointerTracking();
+	pointer(false);
+	assert.equal(button.state, ButtonState.UNPRESSED);
+	assert.equal(clicks, 0);
+
+	pointer(true, 20, GEM_MOD.CTRL);
+	pointer(false, 20, GEM_MOD.CTRL);
+	pointer(true, 20, 0, GEM_MB.MENU);
+	pointer(false, 20, 0, GEM_MB.MENU);
+	pointer(true);
+	button.setDisabled(true);
+	pointer(false);
+	assert.equal(button.state, ButtonState.UNPRESSED);
+	assert.equal(button.isDisabled(), true);
+	assert.equal(clicks, 0);
+
+	button.setState(ButtonState.LOCKED);
+	pointer(true);
+	assert.equal(button.state, ButtonState.LOCKED_PRESSED);
+	pointer(false);
+	assert.equal(button.state, ButtonState.LOCKED);
+	assert.equal(clicks, 1);
 });
 
 test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () => {
@@ -27,13 +81,13 @@ test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () 
 		orderBack: (w) => calls.push(["back", w]),
 	};
 	const destroy = new Window(new Region(), mgr);
-	destroy.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 	let closed = 0;
 	destroy.setEventHandler(WindowAction.Closed, () => closed++);
 	destroy.close();
 	assert.equal(closed, 1);
 	assert.equal(calls[0][0], "close");
 	const keep = new Window(new Region(), mgr);
+	keep.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
 	keep.close();
 	assert.equal(calls[1][0], "back");
 	assert.equal(keep.isVisible(), false);
@@ -49,4 +103,216 @@ test("Window: focus gained/lost handlers; modal not draggable", () => {
 	assert.equal(gained, 1);
 	w.setFlags(WindowFlags.Modal, BitOp.OR);
 	assert.equal(w.isDraggable(), false);
+});
+
+test("Window sends wheel, tracked thumb drag and outside release to nested scrolling controls", () => {
+	const win = new Window(new Region(30, 40, 100, 100));
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	const area = new TextArea(new Region(15, 10, 50, 66), font);
+	win.addSubview(area);
+	const sprite = new Sprite2D(new Region(0, 0, 8, 4));
+	const bar = new ScrollBar(new Region(65, 10, 8, 66), Array(6).fill(sprite));
+	area.setScrollbar(bar);
+	area.setText("A\n".repeat(20));
+	assert.equal(bar.max, 134);
+	const wheel = (x, y) =>
+		win.dispatchEvent({
+			type: EventType.MouseWheel,
+			pos: new Point(x, y),
+			delta: new Point(0, -1),
+		});
+	const mouse = (type, x, y, buttonStates = 1) =>
+		win.dispatchEvent({ type, pos: new Point(x, y), buttonStates });
+	assert.equal(wheel(30, 26), true);
+	assert.equal(bar.value, 10);
+	assert.equal(wheel(67, 25), true);
+	assert.equal(bar.value, 20);
+	assert.equal(wheel(110, 25), false);
+	const thumbCenter = 10 + 4 + bar.axisPosFromValue() + 2;
+	assert.equal(mouse(EventType.MouseDown, 67, thumbCenter), true);
+	assert.equal(win.focusedView(), bar);
+	mouse(EventType.MouseMove, 68, thumbCenter + 10);
+	assert.equal(bar.value, 20, "motion inside the drag radius is not a drag");
+	assert.equal(mouse(EventType.MouseMove, 130, 140), true);
+	assert.equal(bar.value, bar.max);
+	assert.equal(mouse(EventType.MouseUp, 130, 140, 0), true);
+	assert.equal(win.trackingView, null);
+	assert.equal(bar.state, 0);
+
+	mouse(EventType.MouseDown, 67, 10);
+	assert.equal(bar.value, 124);
+	assert.notEqual(bar.state, 0);
+	bar.setDisabled(true);
+	mouse(EventType.MouseUp, 130, 140, 0);
+	assert.equal(bar.state, 0);
+	wheel(67, 25);
+	assert.equal(area.scrollview.scrollOffset().y, -124);
+	bar.setDisabled(false);
+	mouse(EventType.MouseDown, 67, 10);
+	win.cancelPointerTracking();
+	assert.equal(win.trackingView, null);
+	assert.equal(bar.state, 0);
+});
+
+test("Record text uses localized titles, base-stat differences and available resistance labels", () => {
+	const win = new Window(new Region());
+	const area = new TextArea(new Region());
+	area.controlId = 45;
+	win.addSubview(area);
+	const stats = new Map([
+		[IE.IE_LORE, -3],
+		[IE.IE_SAVEVSDEATH, 12],
+		[IE.IE_RESISTFIRE, -20],
+		[IE.IE_RESISTMAGIC, 60],
+	]);
+	const actor = { getStat: (stat) => stats.get(stat) ?? 0, getBase: () => 0 };
+	updateActorDescription(win, actor, (ref) => (ref === 62146 ? "" : `(${ref})`));
+	assert.ok(area.text.includes("(9459): 0"));
+	assert.ok(area.text.includes("(17380): 12 (12)"));
+	assert.ok(area.text.includes("(32213): -20%"));
+	assert.ok(!area.text.includes("60%"), "a resistance without a label is omitted");
+	assert.ok(!area.text.includes("(32214)"), "zero resistance is omitted");
+});
+
+test("Window routes keys through hotkeys, focused view proxies and the Escape fallback", () => {
+	const win = new Window(new Region(0, 0, 100, 80));
+	const control = new Control(new Region(0, 0, 20, 20));
+	win.addSubview(control);
+	assert.equal(win.focusedView(), control);
+	const next = new View(new Region(20, 0, 20, 20));
+	win.addSubview(next);
+	control.canUnlockFocus = () => false;
+	assert.equal(win.setFocused(next), control);
+	delete control.canUnlockFocus;
+	const events = [];
+	control.setAction(ControlAction.Click, () => events.push("activate"));
+	const key = (code, down = true, mod = 0) =>
+		win.dispatchEvent(EventMgr.createKeyEvent(code, down, mod));
+	const hotkey = () => {
+		events.push("hotkey");
+		return false;
+	};
+	assert.equal(win.registerHotKeyCallback(hotkey, 1), false);
+	assert.equal(win.registerHotKeyCallback(hotkey, GEM_KEY.RETURN), true);
+	assert.equal(key(GEM_KEY.RETURN), false);
+	assert.deepEqual(events, ["hotkey"]);
+	assert.equal(
+		win.unRegisterHotKeyCallback(() => true, GEM_KEY.RETURN),
+		false,
+	);
+	assert.equal(win.unRegisterHotKeyCallback(hotkey, GEM_KEY.RETURN), true);
+	assert.equal(key(GEM_KEY.RETURN), true);
+	assert.deepEqual(events, ["hotkey", "activate"]);
+	const proxy = new View();
+	proxy.onKeyRelease = (event, mod) => {
+		assert.equal(event.keycode, GEM_KEY.UP);
+		assert.equal(mod, GEM_MOD.SHIFT);
+		return true;
+	};
+	const intermediate = new View();
+	const delegate = new View();
+	intermediate.setEventProxy(delegate);
+	delegate.setEventProxy(proxy);
+	control.setEventProxy(intermediate);
+	assert.equal(key(GEM_KEY.UP, false, GEM_MOD.SHIFT), true);
+	assert.equal(key(GEM_KEY.ESCAPE, true, GEM_MOD.CTRL), false);
+	assert.equal(win.isVisible(), true);
+	control.setDisabled(true);
+	assert.equal(control.performAction(ControlAction.Click), false);
+	assert.equal(key(GEM_KEY.RETURN), false);
+	assert.equal(win.focusedView(), null);
+	assert.equal(win.setFocused(control), null, "disabled controls do not take focus");
+	proxy.onKeyPress = () => {
+		events.push("window proxy");
+		return true;
+	};
+	win.setEventProxy(proxy);
+	assert.equal(key(97), true);
+	win.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
+	win.setEventHandler(WindowAction.Closed, () => events.push("close"));
+	assert.equal(key(GEM_KEY.ESCAPE), true);
+	assert.deepEqual(events, ["hotkey", "activate", "window proxy", "close"]);
+	assert.equal(win.isVisible(), false);
+});
+
+test("Arrow keys use the focused text pane's pixel step or the scrollbar's line step", () => {
+	const win = new Window(new Region(0, 0, 100, 100));
+	const font = new Font(null, 13, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	const area = new TextArea(new Region(0, 0, 60, 66), font);
+	win.addSubview(area);
+	const bar = new ScrollBar(new Region(60, 0, 8, 66));
+	area.setScrollbar(bar);
+	area.setText("A\n".repeat(12));
+	const key = (code) => win.dispatchEvent(EventMgr.createKeyEvent(code, true));
+	assert.equal(win.focusedView(), area);
+	assert.equal(key(GEM_KEY.DOWN), true);
+	assert.equal(bar.value, 10);
+	assert.equal(key(GEM_KEY.UP), true);
+	assert.equal(bar.value, 0);
+	win.setFocused(bar);
+	assert.equal(key(GEM_KEY.DOWN), true);
+	assert.equal(bar.value, font.LineHeight);
+	assert.equal(key(GEM_KEY.LEFT), true);
+	assert.equal(bar.value, font.LineHeight);
+	bar.onMouseDown(new Point(4, 0));
+	assert.equal(key(GEM_KEY.DOWN), false);
+	assert.equal(bar.value, 0);
+	bar.onMouseUp();
+	assert.equal(key(GEM_KEY.DOWN), true);
+	assert.equal(bar.value, font.LineHeight);
+});
+
+test("Window scrolls its root content without moving its template bar or window frame", () => {
+	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
+	const template = new ScrollBar(new Region(), sprites);
+	const win = new Window(new Region(35, 25, 80, 50), null, template);
+	const bar = win.vscroll;
+	assert.notEqual(bar, template);
+	assert.equal(bar.frames, template.frames);
+	assert.equal(bar.isVisible(), false);
+	const body = new View(new Region(0, 0, 80, 105));
+	win.addSubview(body);
+	assert.equal(bar.isVisible(), true);
+	assert.equal(bar.max, 55);
+	assert.deepEqual(win.contentRegion(), new Region(0, 0, 72, 50));
+	assert.equal(win.subviewAt(new Point(75, 5), false, true), bar);
+	assert.equal(win.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true)), true);
+	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(0, -10));
+	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(72, 0));
+	win.dispatchEvent({ type: EventType.MouseWheel, pos: new Point(0, 0), delta: new Point(0, -1) });
+	assert.equal(bar.value, 11);
+	win.setFrameSize({ w: 100, h: 60 });
+	assert.deepEqual(bar.frame, new Region(92, 0, 8, 60));
+	assert.deepEqual(win.frame.origin, new Point(35, 25));
+	assert.equal(template.value, 0);
+});
+
+test("Window tracks controls and releases focus and pointer capture when a subtree leaves", () => {
+	const win = new Window(new Region(0, 0, 120, 90));
+	const other = new Window(new Region(0, 0, 120, 90));
+	const group = new View(new Region(10, 15, 40, 50));
+	const bar = new ScrollBar(new Region(30, 0, 8, 50));
+	bar.controlId = 78;
+	group.addSubview(bar);
+	win.addSubview(group);
+	const button = new Control(new Region(65, 0, 15, 16));
+	button.controlId = 57;
+	win.addSubview(button);
+	assert.equal(win.getControl(78), bar);
+	assert.equal(bar.window, win);
+	assert.equal(group.containsView(group), true);
+	win.dispatchEvent({ type: EventType.MouseDown, pos: new Point(42, 15), buttonStates: 1 });
+	assert.equal(win.focusedView(), bar);
+	assert.notEqual(bar.state, 0);
+	other.addSubview(group);
+	assert.equal(win.trackingView, null);
+	assert.equal(win.focusedView(), button);
+	assert.equal(win.getControl(78), null);
+	assert.equal(other.getControl(78), bar);
+	assert.equal(bar.state, 0);
+	assert.equal(bar.window, other);
+	other.removeSubview(group);
+	assert.equal(bar.window, null);
 });

@@ -152,14 +152,7 @@ test("eviction detaches persistent NPCs and a fresh area reattaches the same act
 	assert.equal(npc.AreaName, "AR1000");
 	assert.equal(source.actors.length, 0);
 	assert.equal(game.getGlobalActorByGlobalID(npc.getGlobalID()), npc);
-	// the evicted area is parked (SwapoutArea stand-in) and re-adopted with its persistents
-	assert.equal(game.getMap("AR1000", true), source);
-	assert.equal(npc.getCurrentArea(), source);
-	assert.deepEqual(source.actors, [npc]);
-	// AF_NOSAVE areas are dropped, so the next load imports a fresh map
-	game.getMap("AR2000", true);
-	source.AreaFlags |= 1;
-	game.delMap(game.findMap("AR1000"));
+	// LoadMap imports a fresh map and places the same actor from the GAM roster.
 	const replacement = new AreaMap("AR1000", new TileMap());
 	game.services.loadMapResource = () => replacement;
 	assert.equal(game.getMap("AR1000", true), replacement);

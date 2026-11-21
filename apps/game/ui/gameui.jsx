@@ -4,7 +4,7 @@
 // fully ported (AGENTS.md "UI implementation strategy").
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { decodeBmp, IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
+import { decodeBmp, IE, Inventory, parseBam, TYPE_BY_EXT } from "@grb/engine";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
@@ -51,7 +51,10 @@ function makeAssets(eng, compression) {
 						const bytes = await eng.scheduler.getBytes(key, TYPE_BY_EXT.bam).catch(() => null);
 						if (!bytes) return null;
 						try {
-							const bam = await parseBam({ name: key, bytes }, { compression });
+							const bam = await parseBam(
+								{ name: key, bytes },
+								{ compression, scheduler: eng.scheduler },
+							);
 							const d = bam.decodeFrame(bam.cycles[0]?.firstFrame ?? 0, bam.palette);
 							const cv = document.createElement("canvas");
 							cv.width = d.w;
@@ -140,45 +143,6 @@ function useItem(assets, ref) {
 		};
 	}, [assets, ref]);
 	return info;
-}
-
-function Slot({
-	assets,
-	slot,
-	index,
-	label,
-	big,
-	onSelect,
-	onHover,
-	onMove,
-	selected,
-	className = "",
-}) {
-	const ref = slot?.ItemResRef || "";
-	const info = useItem(assets, ref);
-	const qty = slot?.Usages?.[0] > 1 ? slot.Usages[0] : 0;
-	return (
-		<button
-			type="button"
-			class={`slot ${big ? "big" : ""} ${selected ? "sel" : ""} ${ref ? "full" : ""} ${className}`}
-			title={info?.name ?? label ?? ""}
-			draggable={Boolean(ref)}
-			onDragStart={(e) => e.dataTransfer?.setData("text/plain", String(index))}
-			onDragOver={(e) => onMove && e.preventDefault()}
-			onDrop={(e) => {
-				e.preventDefault();
-				const from = Number(e.dataTransfer?.getData("text/plain"));
-				if (Number.isInteger(from) && from !== index) onMove?.(from, index);
-			}}
-			onClick={() => (ref ? onSelect?.(slot, info) : onMove && onSelect?.(null, null))}
-			onMouseEnter={() => onHover?.(ref ? (info?.name ?? ref) : (label ?? ""))}
-			onMouseLeave={() => onHover?.("")}
-		>
-			{info?.icon ? <img src={info.icon} alt={info.name} /> : ref ? <span>·</span> : null}
-			{!ref && label ? <i>{label}</i> : null}
-			{qty ? <b>{qty}</b> : null}
-		</button>
-	);
 }
 
 /** Per-browser UI memory (window positions, dock widths): best-effort localStorage. */
@@ -318,157 +282,6 @@ const className = (eng, pc) => {
 	return raw.replaceAll("_", " / ");
 };
 const charName = (pc) => pc.getName?.(-1) || pc.getScriptName?.() || "Unnamed";
-
-function InventoryWin({ eng, assets, pc, pcs, setPc }) {
-	const [hover, setHover] = useState("");
-	const [sel, setSel] = useState(null); // {index, slot, info}
-	const [msg, setMsg] = useState("");
-	const [qty, setQty] = useState(0); // 0 = move the whole stack
-	const inv = pc.inventory;
-	const L = eng.slotLayout();
-	const at = (i) => inv.getSlotItem(i);
-	const selStack =
-		sel && at(sel.index)?.Flags & 0x80 /* STACKED */ ? (at(sel.index)?.Usages[0] ?? 0) : 0;
-	const moveQty = selStack > 1 ? Math.min(Math.max(qty, 1), selStack) : 0;
-	const area = pc.getCurrentArea?.();
-	const move = async (from, to) => {
-		const r = eng.moveInventoryItem(
-			pc,
-			from,
-			to,
-			from === sel?.index && moveQty < selStack ? moveQty : 0,
-		);
-		if (r.ok) {
-			setMsg("");
-			setSel(null);
-		} else {
-			const text = r.hc != null ? await eng.getHCStringAsync?.(r.hc) : "";
-			setMsg(text || "That item can't go there.");
-		}
-	};
-	// click an item, then click a slot to move it; clicking another item swaps/merges; or drag & drop
-	const onSlot = (i) => (slot, info) => {
-		if (sel && sel.index !== i) return void move(sel.index, i);
-		setSel(slot ? { index: i, slot, info } : null);
-	};
-	const mk = (i, label, big, area) =>
-		i == null || i < 0 ? null : (
-			<Slot
-				key={i}
-				assets={assets}
-				index={i}
-				slot={at(i)}
-				label={label}
-				big={big}
-				className={area ? `ga-${area}` : ""}
-				selected={sel?.index === i}
-				onSelect={onSlot(i)}
-				onHover={setHover}
-				onMove={move}
-			/>
-		);
-	const drop = () => {
-		if (!sel || !area) return;
-		const taken = inv.removeItem(sel.index);
-		if (taken) area.addItemToLocation(pc.Pos, taken);
-		setSel(null);
-	};
-	const use = () => {
-		const ref = sel?.slot?.ItemResRef;
-		if (ref && eng.canIssuePlayerCommand?.()) eng.useItemCommand(pc, ref.toUpperCase());
-	};
-	const hp = pc.getStat(IE.IE_HITPOINTS);
-	const mhp = pc.getStat(IE.IE_MAXHITPOINTS);
-	const cd = eng.combatDetails(pc, 0);
-	const dmg = eng.damageRange(cd);
-	const acTip = cd.AC
-		? `Natural ${cd.AC.Natural}, armor ${cd.AC.Armor}, shield ${cd.AC.Shield}, deflection ${cd.AC.Deflection}, dexterity ${cd.AC.Dexterity}, other ${cd.AC.Generic}`
-		: "";
-	const stat = (value, label, tip) => (
-		<div class="tile" title={tip}>
-			<b>{value}</b>
-			<span>{label}</span>
-		</div>
-	);
-	return (
-		<div class="inv">
-			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
-			<div class="inv-top">
-				<section class="doll" aria-label="Equipment">
-					{mk(L.helm, "Head", false, "helm")}
-					{mk(L.amulet, "Neck", false, "amulet")}
-					{mk(L.cloak, "Cloak", false, "cloak")}
-					{mk(L.armor, "Armor", true, "armor")}
-					<div class="ga-fig figure" aria-hidden="true">
-						<Portrait assets={assets} pc={pc} large />
-					</div>
-					{mk(L.shield, "Shield", true, "shield")}
-					{mk(L.gloves, "Hands", false, "gloves")}
-					{mk(L.rings[0], "Ring", false, "ring1")}
-					{mk(L.rings[1], "Ring", false, "ring2")}
-					{mk(L.belt, "Belt", false, "belt")}
-					{mk(L.boots, "Boots", false, "boots")}
-				</section>
-				<section class="inv-side">
-					<div class="tiles">
-						{stat(pc.getStat(IE.IE_ARMORCLASS), "AC", acTip)}
-						{stat(`${hp}/${mhp}`, "HP")}
-						{stat(pc.getStat(IE.IE_TOHIT), "THAC0")}
-						{stat(
-							dmg ? `${dmg.min}–${dmg.max}` : "—",
-							"Damage",
-							"Main-hand weapon, including strength and proficiency",
-						)}
-						{stat(pc.getStat(IE.IE_NUMBEROFATTACKS) / 2, "Attacks")}
-					</div>
-					<h4>Weapons</h4>
-					<div class="row">{L.weapons.map((i) => mk(i, "Wpn"))}</div>
-					<h4>Quiver</h4>
-					<div class="row">{L.quiver.map((i) => mk(i, "Ammo"))}</div>
-					<h4>Quick items</h4>
-					<div class="row">{L.quick.map((i) => mk(i, "Item"))}</div>
-				</section>
-			</div>
-			<h4>Backpack</h4>
-			<div class="pack">{L.backpack.map((i) => mk(i))}</div>
-			<footer class="win-foot">
-				<span class="gold" title="Party gold">
-					⛁ {eng.game.partyGold}
-				</span>
-				<span class="weight" title="Carried weight">
-					{inv.Weight ?? 0} lb
-				</span>
-				<span class={`hint ${msg ? "err" : ""}`}>
-					{msg ||
-						hover ||
-						(sel
-							? `${sel.info?.name ?? ""} — pick a slot`
-							: "Click an item, then a slot · or drag")}
-				</span>
-				{selStack > 1 && (
-					<span class="qty" title="How many to move when you click a destination slot">
-						<button type="button" onClick={() => setQty(Math.max(1, (qty || selStack) - 1))}>
-							−
-						</button>
-						<b>{qty ? Math.min(qty, selStack) : selStack}</b>
-						<button type="button" onClick={() => setQty(Math.min(selStack, (qty || selStack) + 1))}>
-							+
-						</button>
-						<button type="button" onClick={() => setQty(0)}>
-							All
-						</button>
-					</span>
-				)}
-				<button type="button" class="btn" disabled={!sel} onClick={use}>
-					Use
-				</button>
-				<button type="button" class="btn" disabled={!sel || !area} onClick={drop}>
-					Drop
-				</button>
-			</footer>
-		</div>
-	);
-}
 
 function CharacterWin({ eng, assets, pc, pcs, setPc }) {
 	const [tab, setTab] = useState("overview");
@@ -684,7 +497,7 @@ function SlotIcon({ eng, assets, ref_, ready, onClick }) {
 }
 
 /** Spellbook: Known (book tabs + level pager) | Memorized (slots per level). */
-function SpellsWin({ eng, assets, pc, pcs, setPc }) {
+function SpellsWin({ eng, assets, pc, pcs, setPc, initialType }) {
 	const book = pc.spellbook;
 	const types = [];
 	for (let type = 0; book && type < book.getTypes(); type++) {
@@ -694,7 +507,7 @@ function SpellsWin({ eng, assets, pc, pcs, setPc }) {
 		).some((sm) => sm.knownSpells.length || sm.SlotCount);
 		if (known) types.push(type);
 	}
-	const [type, setType] = useState(null);
+	const [type, setType] = useState(initialType);
 	const [lvl, setLvl] = useState(0);
 	const [, bump] = useState(0);
 	const t = types.includes(type) ? type : (types[0] ?? 0);
@@ -803,6 +616,7 @@ const REASONS = {
 	gold: "Not enough gold.",
 	stock: "Not enough in stock.",
 	space: "No room in that backpack.",
+	"bag-full": "The bag is full.",
 	unsellable: "The merchant won't buy that.",
 	"not-for-sale": "This merchant isn't selling.",
 	"no-identify": "This merchant doesn't identify items.",
@@ -816,13 +630,14 @@ const REASONS = {
 
 /** Barter window over an engine StoreSession (eng.openStoreSession): Buy / Sell / Identify,
  * plus Rooms (inns), Drinks (taverns) and Cures (temples). All rules live in the engine. */
-function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
+function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, initialTab, openStore }) {
 	const [sess, setSess] = useState(null); // null = none/loading, false = not found
 	const [tab, setTab] = useState("buy");
 	const [msg, setMsg] = useState({ text: "", ok: true });
 	const [input, setInput] = useState(storeRef ?? "");
 	const [, bump] = useState(0);
 	useEffect(() => {
+		setTab(initialTab);
 		setInput(storeRef ?? "");
 		setSess(null);
 		if (!storeRef) return;
@@ -837,7 +652,7 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 		return () => {
 			alive = false;
 		};
-	}, [eng, assets, storeRef]);
+	}, [eng, assets, initialTab, storeRef]);
 	const done = (r, okText) => {
 		setMsg({ ok: r.ok, text: r.ok ? okText : (REASONS[r.reason] ?? "That didn't work.") });
 		if (r.closed) openStore(""); // a failed theft ends the visit
@@ -852,12 +667,19 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 		}
 	}
 	const type = sess?.store.Type;
-	const tabs = [
-		["buy", "Buy"],
-		["sell", "Sell"],
-		["identify", "Identify"],
-	];
-	if (sess && sess.store.Flags & 8 /* StoreActionFlags.Steal */) tabs.push(["steal", "Steal"]);
+	const isBag = sess?.store.isBag();
+	const tabs = isBag
+		? [
+				["buy", "Contents"],
+				["sell", "Backpack"],
+			]
+		: [
+				["buy", "Buy"],
+				["sell", "Sell"],
+				["identify", "Identify"],
+			];
+	if (sess && !isBag && sess.store.Flags & 8 /* StoreActionFlags.Steal */)
+		tabs.push(["steal", "Steal"]);
 	if (type === 2) tabs.push(["rooms", "Rooms"]);
 	if (sess?.store.drinks.length) tabs.push(["drinks", "Drinks"]);
 	if (sess?.store.cures.length) tabs.push(["cures", "Cures"]);
@@ -866,21 +688,23 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 	return (
 		<div class="store">
 			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
-			<form
-				class="storepick"
-				onSubmit={(e) => {
-					e.preventDefault();
-					openStore(input.trim());
-				}}
-			>
-				<input
-					value={input}
-					onInput={(e) => setInput(e.currentTarget.value)}
-					placeholder="store resref (e.g. STO0101)"
-				/>
-				<button type="submit">Open</button>
-				<span class="gold">⛁ {eng.game.partyGold}</span>
-			</form>
+			{!isBag && (
+				<form
+					class="storepick"
+					onSubmit={(e) => {
+						e.preventDefault();
+						openStore(input.trim());
+					}}
+				>
+					<input
+						value={input}
+						onInput={(e) => setInput(e.currentTarget.value)}
+						placeholder="store resref (e.g. STO0101)"
+					/>
+					<button type="submit">Open</button>
+					<span class="gold">⛁ {eng.game.partyGold}</span>
+				</form>
+			)}
 			{msg.text && <p class={msg.ok ? "msg" : "msg bad"}>{msg.text}</p>}
 			{sess === false && <p class="muted">Store not found.</p>}
 			{!storeRef && <p class="muted">Talk to a merchant, or enter a store resref.</p>}
@@ -905,10 +729,12 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 								key={`${idx}${si.ItemResRef}`}
 								assets={assets}
 								ref_={si.ItemResRef}
-								cost={sess.price("sell", si.ItemResRef)}
-								label="Buy"
+								cost={isBag ? null : sess.price("sell", si.ItemResRef)}
+								label={isBag ? "Take" : "Buy"}
 								sub={si.InfiniteSupply === -1 ? "∞" : `x${si.AmountInStock}`}
-								onAct={() => done(sess.buy(pc, idx), `Bought ${si.ItemResRef}.`)}
+								onAct={() =>
+									done(sess.buy(pc, idx), `${isBag ? "Took" : "Bought"} ${si.ItemResRef}.`)
+								}
 							/>
 						))}
 					{cur === "sell" &&
@@ -919,11 +745,13 @@ function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, openStore }) {
 									key={i}
 									assets={assets}
 									ref_={slot.ItemResRef}
-									cost={sess.price("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1)}
-									label="Sell"
+									cost={isBag ? null : sess.price("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1)}
+									label={isBag ? "Store" : "Sell"}
 									disabled={!can}
-									sub={can ? "" : "not wanted"}
-									onAct={() => done(sess.sell(pc, i), `Sold ${slot.ItemResRef}.`)}
+									sub={can ? "" : isBag ? "Cannot store" : "not wanted"}
+									onAct={() =>
+										done(sess.sell(pc, i), `${isBag ? "Stored" : "Sold"} ${slot.ItemResRef}.`)
+									}
 								/>
 							);
 						})}
@@ -1144,20 +972,15 @@ function ActionBar({ eng, assets, pc, api }) {
 	const armed = api.getArmed?.() ?? null;
 	const inv = pc.inventory;
 	const L = eng.slotLayout();
-	const weapons = L.weapons.map((idx, i) => ({ i, idx, slot: inv.getSlotItem(idx) }));
-	let equippedSlot = -1;
-	try {
-		equippedSlot = inv.getEquippedSlot();
-	} catch {
-		/* no equipped weapon */
-	}
+	// ActionsWindow.py:1581–1635 reads the quickslot mapping, including fist and magic slots.
+	const weapons = L.weapons.map((_, i) => eng.getQuickWeapon(pc, i));
+	const equippedSlot = inv.getEquippedSlot();
 	// usable consumables across quick + backpack slots, deduped by resref
 	const items = new Map();
 	for (const i of [...L.quick, ...L.backpack]) {
 		const slot = inv.getSlotItem(i);
 		const ref = slot?.ItemResRef?.toUpperCase();
-		if (!ref || !(ref.startsWith("POTN") || ref.startsWith("SCRL")) || !(slot.Usages?.[0] > 0))
-			continue;
+		if (!ref || !/^(POTN|SCRL|WAND)/.test(ref) || !(slot.Usages?.[0] > 0)) continue;
 		items.set(ref, (items.get(ref) ?? 0) + (slot.Usages[0] || 1));
 	}
 	// memorized spells grouped by level, deduped with a count
@@ -1206,23 +1029,25 @@ function ActionBar({ eng, assets, pc, api }) {
 	);
 	const weaponRow = (
 		<div class="ab-row">
-			{weapons.map(({ i, idx, slot }) =>
-				slot?.ItemResRef ? (
+			{weapons.map(({ slot, item }, i) => {
+				const single = slot === Inventory.getFistSlot() || slot === Inventory.getMagicSlot();
+				return item?.ItemResRef &&
+					(!single || weapons.findIndex((weapon) => weapon.slot === slot) === i) ? (
 					<ActionButton
 						key={i}
 						assets={assets}
 						eng={eng}
 						kind="item"
-						ref_={slot.ItemResRef}
-						equipped={equippedSlot === idx}
+						ref_={item.ItemResRef}
+						equipped={equippedSlot === slot}
 						disabled={blocked}
-						label="Equip"
-						onClick={() => pc.setEquippedQuickSlot?.(i, -1)}
+						label={equippedSlot === slot ? "Attack with" : "Equip"}
+						onClick={() => eng.pressQuickWeapon(pc, i)}
 					/>
 				) : (
 					<span key={i} class="ab empty" />
-				),
-			)}
+				);
+			})}
 		</div>
 	);
 	const itemRow = (
@@ -1238,7 +1063,7 @@ function ActionBar({ eng, assets, pc, api }) {
 					armed={armed === ref}
 					disabled={blocked}
 					label={ref.startsWith("POTN") ? "Drink" : "Use on a target"}
-					onClick={() => api.onUseItem?.(pc, ref, ref.startsWith("POTN"))}
+					onClick={() => api.onUseItem?.(pc, ref)}
 				/>
 			))}
 			{items.size === 0 && <span class="muted">No usable items</span>}
@@ -1261,7 +1086,7 @@ function ActionBar({ eng, assets, pc, api }) {
 						armed={armed === sp.ref}
 						disabled={blocked}
 						label={`${BOOKS[sp.type] ?? "Spell"} level ${sp.lvl + 1}`}
-						onClick={() => api.onCast?.(pc, sp.ref)}
+						onClick={() => api.onCast?.(pc, sp.ref, sp.type)}
 					/>
 				</>
 			))}
@@ -1394,23 +1219,29 @@ function Dock({ id, label, sections }) {
 
 const MENU = [
 	["inventory", "Inventory", "I", "🎒"],
-	["character", "Character record", "C", "🛡"],
+	["character", "Character record", "R", "🛡"],
 	["spells", "Spells", "S", "📖"],
 	["store", "Barter", "B", "⚖"],
 	["log", "Game log", "L", "📜"],
+	["options", "Options", "O", "⚙"],
 	["pause", "Pause / resume", "Space", "⏯"],
 	["rest", "Rest", "Z", "🛏"],
 ];
 
 /** Left rail: one button per game window / command, with its hotkey. */
-function Menu({ open, toggle, eng }) {
+function Menu({ open, toggle, eng, api }) {
 	const log = document.getElementById("combatlog");
 	const logOpen = log ? log.style.display !== "none" : false;
 	const unread = Number(log?.dataset.unread ?? 0);
 	return (
 		<nav class="rail" aria-label="Game windows">
 			{MENU.map(([id, label, key, glyph]) => {
-				const on = id === "log" ? logOpen : id === "pause" ? eng?.isPaused() : open[id];
+				const on =
+					id === "log"
+						? logOpen
+						: id === "pause"
+							? eng?.isPaused()
+							: open[id] || api.isAuthoredWindowOpen?.(id);
 				return (
 					<button
 						type="button"
@@ -1419,15 +1250,16 @@ function Menu({ open, toggle, eng }) {
 						aria-pressed={Boolean(on)}
 						title={`${label} (${key})`}
 						aria-label={label}
-						onClick={() =>
-							id === "log"
+						onClick={() => {
+							if (api.onToggle?.(id)) return;
+							return id === "log"
 								? window.dispatchEvent(new Event("grb-toggle-log"))
 								: id === "rest"
 									? void eng.restParty()
 									: id === "pause"
 										? eng.setPause(!eng.isPaused(), { forced: true })
-										: toggle(id)
-						}
+										: toggle(id);
+						}}
 					>
 						<span class="glyph" aria-hidden="true">
 							{glyph}
@@ -1456,6 +1288,7 @@ function Roster({ eng, assets, pcs, current, onPick }) {
 					<button
 						type="button"
 						key={pc.getGlobalID()}
+						data-party-slot={pc.InParty}
 						class={`pc ${pc === current ? "on" : ""} ${sel ? "selected" : ""} ${pct <= 25 ? "low" : ""}`}
 						aria-pressed={sel}
 						onClick={() => onPick(pc)}
@@ -1481,6 +1314,8 @@ function GameUI({ eng, compression, api }) {
 	const [order, setOrder] = useState([]);
 	const [current, setCurrent] = useState(null);
 	const [storeRef, setStoreRef] = useState("");
+	const [storeTab, setStoreTab] = useState("buy");
+	const [spellType, setSpellType] = useState(null);
 	const [loot, setLoot] = useState(null);
 	// 4 Hz projection refresh of engine state (HP, gold, selection…)
 	useEffect(() => {
@@ -1488,9 +1323,9 @@ function GameUI({ eng, compression, api }) {
 		return () => clearInterval(t);
 	}, []);
 	const pcs = eng.game.pcs;
-	const pc = pcs.includes(current)
-		? current
-		: (eng.game.selected.find((a) => pcs.includes(a)) ?? pcs[0]);
+	const pc =
+		api.getWindowPC?.() ||
+		(pcs.includes(current) ? current : (eng.game.selected.find((a) => pcs.includes(a)) ?? pcs[0]));
 	const raise = (id) => setOrder((o) => [...o.filter((x) => x !== id), id]);
 	const toggle = (id) => {
 		setOpen((o) => ({ ...o, [id]: !o[id] }));
@@ -1498,6 +1333,10 @@ function GameUI({ eng, compression, api }) {
 	};
 	const close = (id) => {
 		if (id === "loot") loot?.onClose?.();
+		if (id === "store") {
+			setStoreRef("");
+			api.onCloseStore?.();
+		}
 		setOpen((o) => ({ ...o, [id]: false }));
 	};
 	// Esc closes the frontmost open window
@@ -1505,7 +1344,8 @@ function GameUI({ eng, compression, api }) {
 	openRef.current = { open, order, close };
 	useEffect(() => {
 		const onKey = (e) => {
-			if (e.key !== "Escape" || e.target.closest?.("input, select, textarea")) return;
+			if (e.defaultPrevented || e.key !== "Escape" || e.target.closest?.("input, select, textarea"))
+				return;
 			const { open: o, order: ord, close: c } = openRef.current;
 			const top = [...ord].reverse().find((id) => o[id]) ?? Object.keys(o).find((id) => o[id]);
 			if (!top) return;
@@ -1516,12 +1356,23 @@ function GameUI({ eng, compression, api }) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
 	api.toggle = toggle;
-	api.openStore = (ref) => {
+	api.openSpells = (type) => {
+		setSpellType(type);
+		setOpen((o) => ({ ...o, spells: !o.spells || spellType !== type }));
+		raise("spells");
+	};
+	api.close = close;
+	api.openStore = (ref, actor, tab = "buy") => {
+		if (actor) setCurrent(actor);
 		setStoreRef(ref);
+		setStoreTab(tab);
 		setOpen((o) => ({ ...o, store: true }));
 		raise("store");
 	};
-	api.closeStore = () => setStoreRef("");
+	api.closeStore = () => {
+		setStoreRef("");
+		setOpen((o) => ({ ...o, store: false }));
+	};
 	api.showLoot = (l) => {
 		setLoot(l);
 		setOpen((o) => (o.loot ? o : { ...o, loot: true }));
@@ -1532,7 +1383,7 @@ function GameUI({ eng, compression, api }) {
 		setOpen((o) => ({ ...o, loot: false }));
 	};
 	const z = (id) => 10 + order.indexOf(id);
-	if (!pc) return <Menu open={open} toggle={toggle} eng={eng} />;
+	if (!pc) return <Menu open={open} toggle={toggle} eng={eng} api={api} />;
 	const shared = { eng, assets, pc, pcs, setPc: setCurrent };
 	const win = (id, title, width, initial, body) =>
 		open[id] && (
@@ -1550,34 +1401,42 @@ function GameUI({ eng, compression, api }) {
 		);
 	return (
 		<>
-			<Menu open={open} toggle={toggle} eng={eng} />
+			<Menu open={open} toggle={toggle} eng={eng} api={api} />
 			<Roster
 				eng={eng}
 				assets={assets}
 				pcs={pcs}
 				current={pc}
 				onPick={(p) => {
+					if (api.onPickPC?.(p)) return;
 					setCurrent(p);
 					eng.game.selectActor?.(p, true, 1 /* SELECT_REPLACE */);
 				}}
 			/>
 			{eng.isPaused() && <div class="paused-badge">Paused</div>}
 			<ActionBar eng={eng} assets={assets} pc={pc} api={api} />
-			{win("inventory", "Inventory", 600, { x: 90, y: 16 }, <InventoryWin {...shared} />)}
 			{win("character", "Character record", 640, { x: 120, y: 24 }, <CharacterWin {...shared} />)}
 			{win(
 				"spells",
 				"Spells",
 				560,
 				{ x: 150, y: 24 },
-				<SpellsWin {...shared} onCast={(ref) => api.onCast?.(pc, ref)} />,
+				<SpellsWin key={spellType} {...shared} initialType={spellType} />,
 			)}
 			{win(
 				"store",
 				"Barter",
 				560,
 				{ x: 110, y: 24 },
-				<StoreWin {...shared} storeRef={storeRef} openStore={api.openStore} />,
+				<StoreWin
+					{...shared}
+					storeRef={storeRef}
+					initialTab={storeTab}
+					openStore={(ref) => {
+						if (ref) api.onRequestStore?.(ref);
+						else close("store");
+					}}
+				/>,
 			)}
 			{loot &&
 				win(

@@ -101,7 +101,7 @@ test("SpellcraftCheck: success announces overhead + roll string (Scriptable.cpp:
 	const { s, caster, rolls } = scene({ neighbours: [d], roll: () => 15 });
 	s.spellcraftCheck(caster, "SPWI304");
 	// 15 + 10 spellcraft + 2 int = 27 > 3 + 15
-	assert.equal(s.overHead.GetText(0), ".:Casts Fireball:.");
+	assert.equal(s.overHead.getText(0), ".:Casts Fireball:.");
 	const rs = rolls.find((r) => r.rollString);
 	assert.deepEqual(rs.rollString, [ieStrRef.ROLL15, GUIColors.LIGHTGREY, d, 27, 18, 2]);
 });
@@ -110,7 +110,7 @@ test("SpellcraftCheck: failure, skips, first-success break (Scriptable.cpp:1194�
 	const low = scene({ neighbours: [detective()], roll: () => 1 });
 	low.s.spellcraftCheck(low.caster, "SPWI304");
 	// 1 + 10 + 2 = 13 <= 18
-	assert.ok(low.s.overHead.Empty(0), "failed check stays silent");
+	assert.ok(low.s.overHead.empty(0), "failed check stays silent");
 	assert.equal(low.rolls.filter((r) => r.rollString).length, 0);
 	const neutral = detective({ ea: IE.EA_NEUTRAL });
 	const zero = detective({ spellcraft: 0 });
@@ -134,5 +134,5 @@ test("DisplayString overHead fallback uses SetText (DisplayMessage.cpp:199–221
 	const dm = new DisplayMessage({});
 	const target = new Scriptable(ScriptableType.ST_ACTOR);
 	dm.displayString("hello", GUIColors.WHITE, target);
-	assert.equal(target.overHead.GetText(0), "hello", "regression: setText → SetText");
+	assert.equal(target.overHead.getText(0), "hello", "regression: setText → SetText");
 });

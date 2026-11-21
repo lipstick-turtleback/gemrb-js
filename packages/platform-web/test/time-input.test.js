@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createInputService } from "../src/input.js";
+import { EventType, GEM_KEY, GEM_MOD } from "@grb/engine";
+import { createInputService, keyEventFromDom } from "../src/input.js";
 import { createTimeService } from "../src/time.js";
 
 test("TimeService: now/schedule/cancel delegate to the injected clock", () => {
@@ -81,4 +82,25 @@ test("InputService: wheel events carry the delta", () => {
 	assert.equal(events[0].type, "wheel");
 	assert.equal(events[0].delta, -120);
 	svc.destroy();
+});
+
+test("DOM keys map to shared GemRB keycodes and modifier bits", () => {
+	assert.deepEqual(
+		keyEventFromDom({ type: "keydown", key: "ArrowDown", shiftKey: true, altKey: true }),
+		{
+			type: EventType.KeyDown,
+			keycode: GEM_KEY.DOWN,
+			character: "",
+			mod: GEM_MOD.SHIFT | GEM_MOD.ALT,
+		},
+	);
+	assert.deepEqual(keyEventFromDom({ type: "keyup", key: "R", ctrlKey: true }), {
+		type: EventType.KeyUp,
+		keycode: 114,
+		character: "r",
+		mod: GEM_MOD.CTRL,
+	});
+	assert.equal(keyEventFromDom({ type: "keydown", key: "Enter" }).keycode, GEM_KEY.RETURN);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "Escape" }).keycode, GEM_KEY.ESCAPE);
+	assert.equal(keyEventFromDom({ type: "keydown", key: "PageDown" }), null);
 });

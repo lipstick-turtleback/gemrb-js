@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { handle_overlay, loadOverlayTables, overrideVVC } from "../src/core/Scriptable/Actor.js";
 import {
 	Actor,
 	buildFxOpcodes,
@@ -269,41 +269,111 @@ test("RefreshEffects: iwd2 barbarian gets +1 movement rate", () => {
 	assert.equal(b.Modified[IE.IE_MOVEMENTRATE], 12);
 });
 
-test("pcf_sanctuary walks changed bits over OVERLAY_COUNT (Actor.cpp:1367)", () => {
+/** Overlay services: overlay.2da rows via loadOverlayTables + a VVC factory. */
+function overlaySvc(made = []) {
+	const rows = [
+		["SANCTRY", 0, 0],
+		["SPENTACI", 0, 0],
+		["SPMAGGLO", 0, 0],
+		["SPSHIELD", 0, 0],
+		["GREASED", 1, 0],
+	];
+	const table = {
+		queryField: (r, c) => String(rows[r]?.[c] ?? (c ? 0 : `OV${r}`)),
+		queryFieldSigned: (r, c) => Number(rows[r]?.[c] ?? 0),
+	};
+	return {
+		...loadOverlayTables({ loadTable: () => table }),
+		gameData: {
+			getScriptedAnimation: (ref) => {
+				const sca = {
+					ResName: ref,
+					ZOffset: 0,
+					blended: false,
+					phase: 0,
+					setBlend() {
+						this.blended = true;
+					},
+					setPhase(p) {
+						this.phase = p;
+					},
+				};
+				made.push(sca);
+				return sca;
+			},
+		},
+	};
+}
+
+test("loadOverlayTables reads overlay.2da: bam, UNDER → hcLocations, FLAGS (Actor.cpp:1805–1814)", () => {
+	const { hcOverlays, hcLocations } = overlaySvc();
 	assert.equal(OVERLAY_COUNT, 32, "overlays.h:14");
-	const events = [];
-	const [a] = fxActor({ onOverlayChange: (e) => events.push(e) });
-	// add sanctuary (bit 0) and minor globe (bit 6)
-	pcf_sanctuary(a, 0b0000000, 0b01000001);
+	assert.equal(hcOverlays[0].bam, "SANCTRY");
+	assert.equal(hcOverlays[4].bam, "GREASED");
+	assert.equal(hcLocations, 1 << 4, "only GREASED is drawn under the actor");
+});
+
+test("pcf_sanctuary adds/removes each changed overlay's VVC (Actor.cpp:1324–1382)", () => {
+	const made = [];
+	const [a] = fxActor(overlaySvc(made));
+	a.InParty = 1;
+	pcf_sanctuary(a, 0, 0b10001);
 	assert.deepEqual(
-		events.map((e) => [e.overlay, e.active]),
-		[
-			[0, true],
-			[6, true],
-		],
+		made.map((v) => v.ResName),
+		["SANCTRY", "GREASED"],
 	);
-	// remove bit 0 only
-	events.length = 0;
-	pcf_sanctuary(a, 0b01000001, 0b01000000);
-	assert.deepEqual(
-		events.map((e) => [e.overlay, e.active]),
-		[[0, false]],
+	assert.ok(
+		made.every((v) => v.blended),
+		"handle_overlay SetBlend()s every overlay",
 	);
-	// no change → no events
-	events.length = 0;
-	pcf_sanctuary(a, 0b01000000, 0b01000000);
-	assert.equal(events.length, 0, "unchanged → nothing");
+	assert.equal(a.findOverlay(4).ZOffset, -1, "UNDER overlays draw below the actor");
+	assert.equal(a.findOverlay(0).ZOffset, 0);
+	// already present → FindOverlay guard, no duplicate
+	pcf_sanctuary(a, 0, 1);
+	assert.equal(made.length, 2);
+	// remove bit 0 → RemoveVVCells releases it
+	pcf_sanctuary(a, 0b10001, 0b10000);
+	assert.equal(made[0].phase, 2, "P_RELEASE");
+	assert.equal(made[1].phase, 0);
+});
+
+test("handle_overlay skips invisible non-party actors; OverrideVVC honours EE Overlay:* effects", () => {
+	const made = [];
+	const [a] = fxActor(overlaySvc(made));
+	a.Modified[IE.IE_STATE_ID] = IE.STATE_INVISIBLE;
+	handle_overlay(a, 0);
+	assert.equal(a.findOverlay(0), null, "invisible, not in party, no HC_INVISIBLE flag");
+	assert.equal(overrideVVC(a, 10), "OV10");
+	a.circleSize = 3;
+	assert.equal(overrideVVC(a, 10), "ORSPHEB", "the big resilient sphere");
+	a.fxqueue.hasEffectWithParam = (ref, p2) =>
+		ref === "Overlay:Sanctuary" && p2 === 1 ? { Resource: "MYSANC" } : null;
+	assert.equal(overrideVVC(a, 0), "MYSANC");
+	assert.equal(overrideVVC(a, 2), "SPMAGGLO", "spelltrap is never overridden");
+});
+
+test("overlay PCFs are registered and run on SetStat (post_change_functions, Actor.cpp:1533)", () => {
+	const made = [];
+	const [a] = fxActor(overlaySvc(made));
+	a.InParty = 1;
+	a.setStat(IE.IE_ENTANGLE, 1, 1);
+	assert.equal(made[0]?.ResName, "SPENTACI");
+	a.setStat(IE.IE_ENTANGLE, 0, 1);
+	assert.equal(made[0].phase, 2);
+	a.setStat(IE.IE_SHIELDGLOBE, 1, 1);
+	assert.equal(made[1]?.ResName, "SPSHIELD");
 });
 
 test("RefreshEffects re-asserts sanctuary overlays manually (no PCF)", () => {
-	const events = [];
-	const [a] = fxActor({ onOverlayChange: (e) => events.push(e) }, { [IE.IE_SANCTUARY]: 0 });
+	const made = [];
+	const [a] = fxActor(overlaySvc(made), { [IE.IE_SANCTUARY]: 0 });
+	a.InParty = 1;
 	// an effect bumps Modified[IE_SANCTUARY] (bit 0 = sanctuary)
 	a.Modified[IE.IE_SANCTUARY] = 1;
 	a.refreshEffects(false, [...a.BaseStats]);
 	assert.deepEqual(
-		events.map((e) => [e.overlay, e.active]),
-		[[0, true]],
+		made.map((v) => v.ResName),
+		["SANCTRY"],
 		"modified ≠ base → re-asserted",
 	);
 });

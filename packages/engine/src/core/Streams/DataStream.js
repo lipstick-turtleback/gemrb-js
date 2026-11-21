@@ -116,6 +116,12 @@ export class DataStream {
 		return this.readDword();
 	}
 
+	/** WriteScalar<uint16> — WriteWord (little-endian). */
+	writeWord(value) {
+		const v = value & 0xffff;
+		return this.write(Uint8Array.from([v & 0xff, v >>> 8]));
+	}
+
 	/** WriteScalar<uint32> — WriteDword (little-endian). */
 	writeDword(value) {
 		const v = value >>> 0;

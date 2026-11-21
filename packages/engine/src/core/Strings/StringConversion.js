@@ -13,9 +13,8 @@
 //
 // Deviations: GemRB uses iconv to/from UTF-16; JS strings are already UTF-16,
 // so the decode direction is TextDecoder(encoding) and the UTF-8 encode
-// direction is TextEncoder. Encoding to a non-UTF-8 charset (the reverse
-// direction) is injected via an encode function (the platform adapter owns
-// iconv-equivalent tables). The core->TLKEncoding global is injected.
+// direction is TextEncoder. The core supports Windows-1252 directly and accepts
+// an injected encoder for other charsets. The core->TLKEncoding global is injected.
 
 /** EncodingStruct (StringConversion.h:13–18). */
 export class EncodingStruct {
@@ -75,20 +74,43 @@ export function mbStringFromString(str) {
 	return zero === -1 ? bytes : bytes.slice(0, zero);
 }
 
-/** RecodedStringFromWideStringBytes (StringConversion.cpp:93–123) — string →
- * bytes in the target encoding. UTF-8 uses TextEncoder; other charsets use the
- * injected encode(str, encoding) (platform iconv-equivalent). */
+// Reverse the WHATWG windows-1252 mappings used by TextDecoder.
+const CP1252_REVERSE = (() => {
+	const decoder = new TextDecoder("windows-1252");
+	const map = new Map();
+	for (let byte = 0x80; byte <= 0x9f; byte++) map.set(decoder.decode(Uint8Array.of(byte)), byte);
+	return map;
+})();
+
+export function windows1252Byte(character) {
+	const code = character.charCodeAt(0);
+	return code < 0x80 || (code >= 0xa0 && code <= 0xff) ? code : CP1252_REVERSE.get(character);
+}
+
+/** RecodedStringFromWideStringBytes (StringConversion.cpp:94–124) — string →
+ * bytes in the target encoding. UTF-8 uses TextEncoder, and an injected
+ * encode(str, encoding) can supply a platform iconv equivalent. */
 export function recodedStringFromString(str, encoding, encode = null) {
 	if (str.length === 0) return new Uint8Array(0);
 	if (encoding.toUpperCase() === "UTF-8") return new TextEncoder().encode(str);
 	if (encode) return encode(str, encoding);
+	if (encoding.toLowerCase() === "windows-1252") {
+		const bytes = new Uint8Array(str.length);
+		for (let i = 0; i < str.length; i++) {
+			const byte = windows1252Byte(str[i]);
+			// StringConversion.cpp:114–120 returns an empty result on conversion failure.
+			if (byte === undefined) return new Uint8Array(0);
+			bytes[i] = byte;
+		}
+		return bytes;
+	}
 	// latin1 fallback: low byte of each code unit.
 	const out = new Uint8Array(str.length);
 	for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xff;
 	return out;
 }
 
-/** TLKStringFromString (StringConversion.cpp:150–157) — string → TLK bytes. */
+/** TLKStringFromString (StringConversion.cpp:144–154) — string → TLK bytes. */
 export function tlkStringFromString(str, tlkEncoding, encode = null) {
 	const bytes = recodedStringFromString(str, tlkEncoding.encoding, encode);
 	const zero = bytes.indexOf(0);

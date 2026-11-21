@@ -4,12 +4,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
 import { Effect, SF } from "../src/core/Effect.js";
+import { GameData } from "../src/core/GameData.js";
 import { GFFlags } from "../src/core/globals.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { Cre, importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 import { encodeCreEffectV2, importEffect } from "../src/plugins/EFFImporter/EFFImporter.js";
 
 const creature = () => Object.assign(new Cre(), { hp: 10, maxHp: 10, constitution: 10 });
+
+test("CRE inventory separates invalid indices from missing loot, cycles and no-drop rolls", () => {
+	const errors = [];
+	const gameData = new GameData({ log: (_level, _owner, text) => errors.push(text) });
+	gameData.RtRows.set("rndnone", { ResRefs: ["no_drop"], WeightOdds: false });
+	gameData.RtRows.set("rndloop", { ResRefs: ["RNDLOOP"], WeightOdds: false });
+	const cre = creature();
+	cre.scriptName = "testcre";
+	cre.items = ["RNDMAG03", "RNDNONE", "RNDLOOP"].map((resRef) => ({ resRef }));
+	cre.itemSlots = [0, 1, 2, 9, 0xffff];
+	const actor = importCreature(cre, { gameData, log: (_level, text) => errors.push(text) });
+	for (let slot = 1; slot <= 5; slot++) assert.equal(actor.inventory.getSlotItem(slot), null);
+	assert.deepEqual(errors, [
+		"Nonexistent random item (bad table entry) detected: RNDMAG03",
+		"Loop detected while generating random item: RNDLOOP",
+		"CREImporter: Invalid item index (9) in testcre!",
+	]);
+});
 
 test("CRE spellbook restores page stock, reverse known order and spent memorized flags", () => {
 	const cre = creature();

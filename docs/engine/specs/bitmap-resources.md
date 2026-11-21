@@ -1,0 +1,385 @@
+# MOS and BAM resources backed by PVRZ
+
+GemRB opens a CHU window's background through its MOS image resource when the
+window's background flag is set
+(`plugins/CHUImporter/CHUImporter.cpp:404–420`).
+
+- MOS V1 stores 64×64 palette blocks with narrower or shorter blocks at the
+  right and bottom edges. Each block has a 256-color palette and an offset to
+  its indexed pixels. Pure green is the color key. The palette's fourth byte
+  supplies no alpha to the sprite. MOSCV1 wraps the MOS stream in zlib after
+  the signature and a length word
+  (`plugins/MOSImporter/MOSImporter.cpp:15–36,113–171`).
+- MOS V2 stores the bitmap dimensions, block count and block-table offset.
+  Each 28-byte record gives the PVRZ page number, source X and Y, width and
+  height, then destination X and Y. The importer opens `mos%04d` on demand
+  and reuses the last page for consecutive blocks. It decodes the requested
+  source rectangle, then copies whole rows into a zero-filled bitmap. Later
+  blocks replace earlier pixels, including their alpha. Uncovered pixels
+  stay transparent
+  (`plugins/MOSImporter/MOSImporter.cpp:38–41,47–75,86–110`).
+- A PVRZ resource starts with a length word followed by zlib-compressed PVRv3
+  data. The importer also accepts raw PVRv3. PVRZ rectangles use the
+  DXT1/DXT5 decoder shared with TIS
+  (`plugins/PVRZImporter/PVRZImporter.cpp:17–49,105–123,206–360`).
+
+The JavaScript importer returns RGBA bytes to its caller. It reports a missing
+page or an out-of-bounds rectangle as an import error so the host can log the
+failure. GemRB assumes the page loaded and writes destination rows directly.
+Its PVRZ importer logs an out-of-bounds source and returns an empty sprite
+(`plugins/MOSImporter/MOSImporter.cpp:50–71`,
+`plugins/PVRZImporter/PVRZImporter.cpp:105–114`).
+
+## BAM V2 sprite frames
+
+The BAM V2 header gives the frame, cycle and block-table sizes and offsets.
+Each frame stores its origin and dimensions plus a start index and count into
+the shared block table (`plugins/BAMImporter/BAMImporter.cpp:39–99`).
+Both BAM versions read unsigned 16-bit dimensions and signed 16-bit frame
+origins (`BAMImporter.cpp:78–79`, `core/Streams/DataStream.cpp:76–96`).
+
+BAM V2 uses the same 28-byte block records and `mos%04d.pvrz` names as MOS V2.
+It starts each sprite with transparent pixels, copies the frame's blocks in
+table order, and retains the most recent page from frame to frame
+(`BAMImporter.cpp:177–231`). The animation factory uses an identity lookup
+table for V2 (`BAMImporter.cpp:263–274`). See
+[actor animations](actor-animations.md#flt-bam-v1-cycle-indices-are-logical-slots-not-frame-indices)
+for the V1 lookup rules.
+
+## Window backgrounds and hit testing
+
+`CHUImporter` attaches the decoded sprite to the window before creating its
+controls. The browser preview draws that same sprite
+(`plugins/CHUImporter/CHUImporter.cpp:412–425`,
+`core/GUI/View.cpp:224–233`). The port keeps decoded MOS sprites in the
+resource cache so repeated previews can reuse the pixels.
+
+`View::SetBackground` marks the view dirty. An opaque background color or a
+sprite format without alpha or a color key makes the view opaque. Otherwise,
+the view samples its background at the hit point. A pixel with zero alpha
+allows a hit to reach the next view underneath
+(`core/GUI/View.cpp:49–55,491–530`).
+
+`Sprite2D::GetPixel` samples sprite-local coordinates using the buffer pitch.
+Mirror flags reverse the iterator along their axes. Paletted formats respect
+their color key and true-color formats use their alpha mask or packed key
+(`core/Sprite2D.cpp:13–37,67–88`, `core/Video/Pixels.cpp:157–204`).
+For RLE sampling the port expands the packed pixels through the last row it
+needs. This preserves positions inside transparent runs where the compressed
+byte offset alone is insufficient
+(`core/Video/Pixels.cpp:15–26`, `core/Video/RLE.h:12–47`).
+
+## CHU button images
+
+The importer resolves the authored unpressed, pressed, selected and disabled
+indices inside the specified BAM cycle. `GUICTRL` with unpressed index zero
+is a text-only placeholder. A failed lookup keeps the control with empty
+image slots. `IGNORE_BUTTON_FRAMES` selects frame 2 in cycles of length three
+or four and uses frame 3 for disabled in a four-frame cycle. `UPPER_BUTTON_TEXT`
+sets the capitalization flag, and a zero-width window sets `NO_IMAGE`
+(`plugins/CHUImporter/CHUImporter.cpp:41–116,439–442`).
+
+The base image follows the button state. Fake pressed and fake disabled use
+the corresponding pressed and disabled sprites. Locked states use the
+unpressed sprite. The blitter subtracts the sprite's frame origin and clips
+to the control. Hit testing always samples the unpressed sprite after the
+view's own hit test. Text-only buttons and buttons with pictures accept hits
+within the control regardless of the unpressed image
+(`core/GUI/Button.cpp:107–143,645–655`, `core/Video/Video.cpp:178–202`).
+
+In GemRB, `SetState` also synchronizes the view's disabled flag and can update
+the selected control's dictionary group (`Button.cpp:315–335`). The preview
+draws the default unpressed state.
+
+## CHU slider images and steps
+
+CHU slider records give a MOS track, two references into BAM cycle zero,
+signed knob coordinates, a signed step width, and an unsigned step count.
+GemRB reads the cycle field and resolves the knob frames from cycle zero.
+If the BAM is missing, the slider shows its background alone
+(`plugins/CHUImporter/CHUImporter.cpp:167–203`,
+`core/Streams/DataStream.cpp:76–81`, `core/GUI/Slider.h:57–65`).
+
+The view draws the background color followed by the sprite. The slider
+blits its current knob at the control origin plus the authored knob position
+and the horizontal step offset (`core/GUI/View.cpp:204–235`,
+`core/GUI/Slider.cpp:22–35,92–109`). Direct position assignment accepts
+the step count as its upper bound. A pointer beyond the final step selects
+count minus one. Inside the range, GemRB compares with the preceding index
+plus the step width. A point selection emits a value-change action only when
+the knob position changes (`Slider.cpp:38–81`).
+
+A press on the knob uses its frame origin to choose the grabbed sprite.
+A press on the track selects a step. Motion while held keeps updating that
+step, and release or lost browser pointer capture restores the regular
+sprite. The focusable browser slider moves one step with Left or Right
+(`Slider.cpp:111–156`).
+
+## Scrollbar references in CHU
+
+The text area's normal font is at `0x0e` and the initials font at `0x16`
+(`plugins/CHUImporter/CHUImporter.cpp:267–270`, NearInfinity:
+`src/org/infinity/resource/chu/Control.java:214–222`).
+
+The format reference describes 32-bit control references and an all-ones
+sentinel. GemRB reads the low word when linking a text area and scrollbar
+and treats `0xffff` as unlinked. A scrollbar resolves six images in order
+from its authored BAM cycle. An already-created text area takes ownership
+of the bar. When the scrollbar appears first, the text area looks up the
+bar on creation (`plugins/CHUImporter/CHUImporter.cpp:258–289,337–373`).
+Attaching them combines the frames, adjusts the text margins and sets the
+scroll increment to the regular font's line height
+(`core/GUI/TextArea.cpp:520–523,652–678`).
+
+GemRB fits the control to the widest of its six sprites. The default value
+range spans the pixel height left after subtracting the two arrow heights
+and the thumb height. Drawing selects the active arrow sprites, tiles the
+trough with a clip between the arrows, and centers the thumb over that
+trough. The check for arrow-only bars compares the down arrow's drawing Y
+with the sum of both arrow heights (`core/GUI/ScrollBar.h:70–83`,
+`core/GUI/ScrollBar.cpp:37–45,104–157`).
+
+Arrow presses and wheel events change the value by whole steps. A trough
+click centers the thumb under the pointer and begins a drag. Clicking the
+thumb itself preserves the grab point across drag updates. The value is
+rounded after mapping the pixel travel to the configured range. A changed
+value emits a control action (`ScrollBar.cpp:47–102,160–239`,
+`core/GUI/Control.cpp:119–145`). The JS bar keeps the grab offset per control
+to avoid moving another bar's shared BAM sprite, and clamps unusable thumb
+travel to zero.
+
+`ScrollView` installs the bar above its content, sets its range to the
+content overflow, and binds value changes to the negated vertical content
+origin. The bar hides and collapses its width when the content fits or
+the scroll view ignores events. A visible bar reserves width on the left
+or right edge. A bar inside the content's width draws above the content
+without reducing the available space
+(`core/GUI/ScrollView.cpp:111–217,236–271`).
+
+The content view grows to at least the dimensions of its scroll view and
+uses the enclosing size of its child frames when they extend farther.
+Immediate scrolling clamps each origin component between the negative
+overflow and zero. The vertical wheel handler on the scroll view uses one
+bar increment per event regardless of the delta magnitude. The bar itself
+uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
+`ScrollBar.cpp:211–221`).
+
+The browser preview recurses through the nested views in window coordinates
+and clips the content to `ContentRegion`; the scrollbar draws above that
+clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
+scroll transitions remain a future port. GemRB leaves horizontal scrollbar
+attachment unimplemented and handles scroll-view arrow keys with ten-pixel
+deltas gated by `CanScroll`. Its drag handler moves the content by the
+mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).
+
+## BAM fonts and plain text layout
+
+The font manager reads frame 0 of cycles 0 and 1 for the baseline and line
+height of a multi-cycle font. A numeric one-cycle font uses a zero baseline
+and maps its frames from ASCII `0`. Multi-cycle glyph IDs are
+`((frame << 8) | (cycle & 0xff)) + 1`. Each frame resolves through the BAM
+frame lookup table. Characters sharing a physical sprite alias the same
+glyph. The state font corrects the Y anchor for the first frames of cycles
+254, 153, and 154 when their X anchors are positive
+(`plugins/BAMImporter/BAMFontManager.cpp:34–100`). The port applies that
+correction to the glyph, so the cached sprites stay usable by other controls.
+
+GemRB resolves the font aliases, sizes and preferred resource type from
+`fonts.2da` (`core/Interface.cpp:1246–1284`,
+`core/ResourceManager.cpp:185–213`). BG2:EE's Records ability names use
+`NORMAL`; the browser now loads the preferred TTF from the game data for
+CHU labels. Classic BG2 uses the same font resref for the ability values.
+The classic BAM's grayscale ramp descends from 254 to 0 while its index
+rises from 1 to 255. The web fallback treats those exact indices as
+white-glyph coverage so opaque strokes stay readable. Sprite palettes and
+other BAM font palettes retain their original colors.
+
+`StringSizeWidth` stops at a newline. `StringSize` accounts for explicitly
+broken lines, commits words at whitespace, and can force a mid-word break
+if the word starts an empty line and exceeds its width. Carriage returns
+consume no space. Its metrics report the consumed character count and
+whether the break split a word (`core/GUI/TextSystem/Font.cpp:539–665`).
+Glyph placement in GemRB skips carriage returns and line feeds and applies
+kerning within the printed word (`Font.cpp:403–482`).
+
+Plain `TextArea` content now flows into a `TextContainer` with one font.
+The width comes from `ContentRegion` and the authored text margins. The
+measured height includes each line and the vertical margins, so overflow
+controls the scrollbar. `SetText` clears the old content and scroll offset
+before laying out the replacement. If no glyph fits, the port retains
+GemRB's two-row guard even after preceding rows have fit
+(`core/GUI/TextSystem/TextContainer.cpp:81–210,282–286,556–615`,
+`core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). Markup, mixed
+fonts and drop caps remain pending (`TextArea.cpp:464–499`).
+
+## CHU preview input and record text
+
+Window recursively hit-tests its subviews and tracks the initial mouse-down
+target. Motion past the ten-pixel integer drag radius goes to that target while the
+button is held, even when the pointer leaves the scrollbar. Scrollbars opt
+into receiving release outside their bounds. Wheel events start at the
+current hit and can reach a parent scroll view through the View event chain
+(`core/GUI/Window.cpp:361–419,540–611`, `core/Geometry.h:22–36`, `core/GUI/EventMgr.h:250`,
+`core/GUI/ScrollBar.h:61`, `core/GUI/View.cpp:662–684,749–770`). The web
+preview supplies window-local points and captures the primary pointer.
+Losing pointer capture or closing the preview clears the tracked press.
+Wheel events use the same SDL sign convention as the world adapter, with
+one step per DOM event.
+
+The first JS records script fills control 45 with localized lore, saving
+throws, and resistances. Saving throws show the modified value and the
+difference from the base value when it changes. Lore clamps at zero and
+resistance rows with zero values are omitted (`GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635`,
+`GUIScripts/GUIRECCommon.py:614–655`). The preview also skips missing
+labels, such as the magic resistance label (`62146`) in the BG2 demo TLK.
+The browser projects the engine's
+line breaks, foreground color, and scroll origin into clipped DOM text
+using a system serif font. The scrollbars and window art retain the canvas
+draw path (`plugins/CHUImporter/CHUImporter.cpp:271–281`,
+`core/GUI/TextSystem/TextContainer.cpp:293–346`).
+
+Window checks its own hotkey table before sending key down or key up to
+the focused view. The focus target can decline focus, and a current focus
+can refuse to leave. Key events go directly to the view's event proxy when
+one is installed. An unhandled key reaches Window, where unmodified Escape
+closes it. Enter invokes a focused control's default click action when one
+is bound. Window next offers unhandled keys to its own ScrollView before
+its event proxy (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
+`core/GUI/View.cpp:67–74,686–699`, `core/GUI/View.h:218–219`,
+`core/GUI/Control.cpp:70–93,326–333`).
+
+The scrollbar advances one configured line step on Up and Down while the
+thumb is idle. Left and Right are consumed by a focused vertical bar and
+leave its value unchanged. The plain TextArea forwards keys to its
+ScrollView, which uses ten-pixel deltas and requires both content axes
+to pass its bounds check (`core/GUI/ScrollBar.cpp:241–262`,
+`core/GUI/TextArea.cpp:739–746`, `core/GUI/ScrollView.cpp:294–299,354–379`).
+The DOM preview lets Tab move between text areas and visible scrollbars.
+While a preview element has focus, its keys stay within the preview.
+
+## Window content and the shared scrollbar
+
+A `Window` is a `ScrollView`. CHU controls attach to its content view while
+the window's backdrop and root scrollbar stay fixed. Wheel input reaches
+the nearest ScrollView that handles it. A blank hit or a disabled target
+sends the wheel event to Window. The browser intersects text and focus
+targets with each ancestor's content clip as the window scrolls
+(`core/GUI/Window.cpp:18–29,540–566,673–695`,
+`core/GUI/ScrollView.cpp:65–84,273–287`,
+`plugins/CHUImporter/CHUImporter.cpp:410–475`).
+
+An attached view notifies every ancestor of the addition or removal and
+receives the containing Window reference. Window tracks controls through
+these notifications, so a scrollbar attached to a TextArea retains its
+authored ID. Removing a subtree clears pointer tracking for its descendants
+and offers focus to an eligible remaining control
+(`core/GUI/View.cpp:419–488,534–561`, `core/GUI/Window.cpp:79–119`).
+
+The BG2 and BG2:EE `SBGLOB` template uses `GUISCRCW` cycle zero in frame
+order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
+keeping their own values and state. The default bar aligns to the right
+edge and resizes with its viewport. Authored bars replace it, and TextArea
+uses the normal font's line height as its step
+(`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:15–41`,
+`plugins/GUIScript/GUIScript.cpp:2021–2042`,
+`core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–147`,
+`core/GUI/TextArea.cpp:214–235,652–678`).
+
+## Window manager input
+
+WindowManager routes keys to the modal window or first visible window
+that accepts events. Mouse events test visible windows in stack order,
+including visible controls over transparent window art. A disabled window
+blocks input from reaching windows below it. A modal window is the only
+target, including for pointer events outside its frame
+(`core/GUI/WindowManager.cpp:334–397,456–473`,
+`core/GUI/Window.cpp:326–339`).
+
+A press records the target window. Motion with a button held continues
+to that window, and the final release clears tracking after dispatch.
+The manager leaves that final release unconsumed. Closing or reordering
+the tracked window relinquishes the capture when it leaves its position
+in the stack (`WindowManager.cpp:196–239,260–298,399–428`). The CHU preview
+now hands screen-relative DOM points through EventMgr and WindowManager.
+The manager converts them to window coordinates before dispatch, and the
+preview repaints on release even when the manager returns false.
+
+## Records Information
+
+Ordinary buttons show the pressed BAM frame on primary down and dispatch
+the default click action on primary release over the same control.
+A disabled control or a release outside that control cancels the press.
+The browser also cancels it on lost capture
+(`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
+`core/GUI/Window.cpp:403–419`). The port covers the default click and
+ordinary press state. Repeat timers, drag-and-drop and checkbox or radio
+dictionary updates are pending.
+
+BG2 Records window 2 uses control 1 to load Information window 4 from
+`GUIREC`. Control 24 closes the window and acts as Escape. The underlying
+window and world receive no pointer or keyboard events from the preview
+while the modal is open. The gray modal shadow is a half-transparent black
+pass below the modal art
+(`GUIScripts/GUIREC.py:31–74,666–769`, `core/GUI/Window.h:48–55`,
+`core/GUI/WindowManager.cpp:691–707`). The browser projects modal captions
+into DOM text over the authored art.
+
+Information reads the selected actor's long name and PCStats, plus raw
+totals and truncated shares of the whole party for chapter and lifetime
+kill counts and kill XP. Zero party totals display 0%. Favorites use the
+first maximum count, and their TLK refs come from the spell name and
+identified weapon name (`GUIScripts/GUIREC.py:681–766`,
+`plugins/GUIScript/GUIScript.cpp:5452–5471,5721–5772`). Class titles use
+`CLASTEXT`, `CLASSES` and `KITLIST`, with explicit title, multiclass,
+dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–431`).
+Time in party subtracts the join date adjusted by away time from the game
+clock. It sets the `GAMEDAYS` and `HOUR` tokens with 7,200 seconds per day
+and 300 per hour (`GUIScripts/GUICommon.py:682–722`,
+`plugins/GUIScript/GUIScript.cpp:4775–4781`).
+
+### Biography
+
+Information control 26 opens a second gray modal, window 12 of `GUIREC`.
+On BG2 and BG2:EE, the biography is the selected actor's CRE verbal string
+reference at index 74. The script resolves that reference into text area 0,
+whose authored scrollbar is control 1. Control 2 is Done and closes only
+Biography. Escape goes through the Window default. The browser gives focus
+to the biography text when it has content so the reader can scroll with the
+arrow keys. Closing a modal restores the previous preview window's focus
+(`GUIScripts/GUIRECCommon.py:25–28,402–417`,
+`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–26,73–77,673–695`).
+
+New BG2 characters use the default biography at TLK reference 33347
+(`GUIScripts/bg2/CharGenEnd.py:103–110`). Built-in biographies resolve through
+the game TLK. Custom biographies use the current save's
+[auxiliary talk table](./savegame.md#save-local-talk-table) when it is
+mounted (`plugins/TLKImporter/TLKImporter.cpp:363–372`).
+
+Records control 50 opens Customize (window 17). Its Biography button opens
+window 23 for exportable PCs. The shipped classic and EE CHUs both use a
+single-line edit control at ID 4. Like `GUIRECCommon.py:334–370`, the script
+replaces it with an editable TextArea at the same frame and removes scrollbar 6. The browser projects the field as a native textarea for multiline input,
+selection, scrolling and IME. GemRB assigns those editing operations to the
+TextContainer (`core/GUI/TextArea.cpp:360–389,739–746`,
+`core/GUI/TextSystem/TextContainer.cpp:843–925`). Clear returns focus to the
+field. The save spec describes how the buttons commit the
+[biography reference and text](./savegame.md#save-local-talk-table).
+
+## Inventory paperdolls
+
+The inventory paperdoll picks the row for the actor's animation ID from
+`pdolls.2da` and the column for the current armor level. A missing row uses
+the armor-level avatar prefix with `INV` appended. The paperdoll layers the
+active weapon, off hand, and helmet using the model size from the same row.
+An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
+`S` for `H`. (`GUIScripts/bg2/GUIINV.py:132–160`,
+`GUIScripts/PaperDoll.py:99–126,338–375`.)
+
+`Button_SetPLT` prefers PLT resources, whose bottom-up pixels carry an
+intensity and a palette band. `MPAL256` supplies the ramps and intensity 255
+is transparent. If PLT fails, the BAM fallback uses the first two distinct
+frames of cycle zero, shifts the second frame's y origin by 80, and applies
+the actor's model-specific `MPALETTE` colors. The button draws these as a
+composite. (`plugins/GUIScript/GUIScript.cpp:3432–3499`,
+`plugins/PLTImporter/PLTImporter.cpp:22–72`,
+`core/CharAnimations.cpp:2989–3029`, `core/GUI/Button.cpp:203–221`.)

@@ -558,7 +558,7 @@ export class Scriptable {
 		let count = scriptCount;
 		if (actor) {
 			if (this.InParty && game) {
-				const modal = this.services.getModalState?.(this);
+				const modal = this.Modal?.State; // act->Modal.State (:331); was an unset service
 				if (
 					game.nextBored > 100 &&
 					(this.CurrentAction || modal === BATTLE_SONG || modal === SHAMAN_DANCE) &&
@@ -568,7 +568,9 @@ export class Scriptable {
 				}
 				if (!(game.controlStatus & CS_PARTY_AI)) count = 1;
 			}
-			if (this.services.overrideActions?.(this)) {
+			// hardcoded action overrides like charm, confusion, panic and berserking
+			// (act->OverrideActions(), Scriptable.cpp:340)
+			if (this.overrideActions()) {
 				this.clearTriggers();
 				return;
 			}
@@ -592,7 +594,7 @@ export class Scriptable {
 			if (done.value) break;
 		}
 		if (changed) this.clearTriggers();
-		if (actor) this.services.idleActions?.(this, this.CurrentAction !== null);
+		if (actor) this.idleActions(this.CurrentAction !== null); // act->IdleActions (Scriptable.cpp:367)
 	}
 
 	setWait(time) {
@@ -750,7 +752,12 @@ export class Scriptable {
 	}
 	/** ClearActions (Scriptable.cpp:439–487) — skipFlags preservation law. */
 	clearActions(skipFlags = 0, runtime = this.services.scriptRuntime) {
-		if (this.CurrentAction?.actionID === 70) this.services.clearDialogTarget?.();
+		// clear dialog target if it was us that wanted to talk (:441–445): the reticle goes back
+		// to a circle. This called a `clearDialogTarget` service nothing set
+		if (this.CurrentAction?.actionID === 70) {
+			const gc = this.services.gameControl;
+			(gc?.services?.dialogHandler ?? gc?.dialogHandler)?.setTarget?.(null); // as GameControl:1738
+		}
 		let savedCurrentAction = false;
 		const current = this.CurrentAction;
 		const preserve = (action) => {
@@ -785,7 +792,9 @@ export class Scriptable {
 		this.objects.LastSpellTarget = 0;
 		if (this.Type === ScriptableType.ST_ACTOR) {
 			this.interrupt();
-			if (skipFlags !== 4) this.services.resetAttackProjectile?.(this);
+			// As<Actor>(this)->ResetAttackProjectile() (:482; Actor.h:711): a swing interrupted by
+			// ClearActions must not fire its pending projectile later. This was a service nothing set
+			if (skipFlags !== 4) this.resetAttackProjectile?.();
 		} else {
 			this.noInterrupt();
 		}
@@ -1030,7 +1039,7 @@ export class Scriptable {
 				// eg. .:Casts Word of Recall:.
 				const castmsg = getHCString(HCStrings.Casts);
 				const spellname = getString(spl.SpellName);
-				this.overHead.SetText(`.:${castmsg} ${spellname}:.`);
+				this.overHead.setText(`.:${castmsg} ${spellname}:.`);
 				displaymsg.displayRollStringName(
 					ieStrRef.ROLL15,
 					GUIColors.LIGHTGREY,
@@ -1337,7 +1346,7 @@ export class Scriptable {
 		}
 		// a candidate for favourite spell? Not if we're forced cast (fx_cast_spell)
 		if (caster?.PCStats && !keepStance) {
-			caster.PCStats.RegisterFavourite(this.SpellResRef, Favourite.Spell);
+			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
 			// yep, the original didn't use the casting channel for this!
@@ -1381,7 +1390,7 @@ export class Scriptable {
 			return;
 		}
 		if (caster?.PCStats && !keepStance) {
-			caster.PCStats.RegisterFavourite(this.SpellResRef, Favourite.Spell);
+			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
 			this.services.playSound?.(spl.CompletionSound, this.Pos);

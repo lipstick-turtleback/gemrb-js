@@ -11,9 +11,10 @@
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GFFlags } from "../globals.js";
-import { Inventory } from "../Inventory.js";
+import { ASI, Inventory } from "../Inventory.js";
 import { ieStrRef } from "../ie_types.js";
 import { Point } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Highlightable } from "./Highlightable.js";
 import { MAX_GROUND_ICON_DRAWN } from "./Scriptable.js";
@@ -58,7 +59,7 @@ export class Container extends Highlightable {
 		else this.Flags &= ~CONT_LOCKED;
 	}
 
-	/** AddItem (Container.cpp) — refresh ground icons for small piles. */
+	/** AddItem (Container.cpp:105–113) — refresh ground icons for small piles. */
 	addItem(item) {
 		this.inventory.addItem(item);
 		if (
@@ -67,7 +68,7 @@ export class Container extends Highlightable {
 		) {
 			this.refreshGroundIcons();
 		}
-		return 0; // ASI_SUCCESS
+		return ASI.SUCCESS; // Container.cpp:112 (was 0 = ASI_FAILED in the port)
 	}
 
 	/** RemoveItem (Container.cpp). */
@@ -141,9 +142,12 @@ export class Container extends Highlightable {
 				// hide palette index 1 (the outline color) while blitting
 				const pal = icon.getPalette?.();
 				const tmpc = pal?.getColorAt?.(1);
-				pal?.setColor?.(1, { r: 0, g: 0, b: 0, a: 0 });
-				(this.services?.videoDriver ?? VideoDriver)?.blitGameSprite(icon, p, flags, tint);
-				pal?.setColor?.(1, tmpc);
+				pal?.setColor?.(1, new Color(0, 0, 0, 0));
+				try {
+					(this.services?.videoDriver ?? VideoDriver)?.blitGameSprite(icon, p, flags, tint);
+				} finally {
+					pal?.setColor?.(1, tmpc);
+				}
 			}
 		}
 	}

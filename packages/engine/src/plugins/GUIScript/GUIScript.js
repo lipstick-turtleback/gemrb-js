@@ -6,3 +6,747 @@
 // Priority: wave 8, wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// The GemRB Python module's action-bar entry points, as plain functions the host GUI
+// calls (there is no Python GUI: the interim DOM action bar plays the GUIScripts' part,
+// decisions.md 2026-11-20). `gs` carries what the C++ reaches through `core`:
+// { gameControl, hasFeature, displaymsg, applySpell, log }; the inventory entry points
+// (DragItem … SetItemIcon) also read { gameData, getGame, itemTypes, setEventFlag }.
+
+import { getPaperdollImages, WeaponType } from "../../core/CharAnimations.js";
+import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
+import { GUIColors } from "../../core/DisplayMessage.js";
+import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { TargetMode } from "../../core/GUI/GameControl.js";
+import { BitOp, GFFlags } from "../../core/globals.js";
+import {
+	canMoveItem,
+	dragItem as coreDragItem,
+	getDraggedItem,
+	releaseDraggedItem,
+} from "../../core/Interface.js";
+import {
+	ASI,
+	IE_INV_ITEM,
+	Inventory,
+	ItemExtHeader,
+	SLOT,
+	SLOT_EFFECT,
+} from "../../core/Inventory.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
+import { RAND } from "../../core/RNG.js";
+import { UI_SILENT } from "../../core/Scriptable/Actor.js";
+import { GA } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
+import { HCStrings } from "../../includes/strrefs.js";
+
+// Item/spell ext header target types (Item.h:80–87).
+export const TARGET = Object.freeze({
+	INVALID: 0,
+	CREA: 1,
+	INV: 2,
+	DEAD: 3,
+	AREA: 4,
+	SELF: 5,
+	UNKNOWN: 6,
+	NONE: 7,
+});
+
+/** ActionsWindow.py:1591–1607 checks the quickslot before reading the inventory. */
+export function getQuickWeapon(actor, index) {
+	const slot = actor.getQuickSlot(index);
+	const inventory = actor.inventory;
+	return { slot, item: inventory.isSlotEmpty(slot) ? null : inventory.getSlotItem(slot) };
+}
+
+/** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984). */
+export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
+	const inventory = actor.inventory;
+	const { item } = inventory.getUsedWeapon(false);
+	if (item && item.Flags & IE_INV_ITEM.CURSED) {
+		gs.displaymsg.displayConstantString(HCStrings.Cursed, GUIColors.WHITE);
+		return false;
+	}
+	const paired = gs.hasFeature(GFFlags.HAS_WEAPON_SETS) && actor.PCStats;
+	if (paired) {
+		const shield = inventory.getShieldSlot();
+		// GUIScript.cpp:10966–10970 skips an empty or unassigned offhand.
+		if (!inventory.isSlotEmpty(shield) && inventory.unEquipItem(shield, false)) {
+			actor.setUsedShield("", WeaponType.WEAPON_INVALID);
+		}
+	}
+	const feedback = actor.setEquippedQuickSlot(slot, ability);
+	if (feedback !== HCStrings.count) {
+		gs.displaymsg.displayConstantString(feedback, GUIColors.WHITE);
+		return false;
+	}
+	if (paired) {
+		const shield = inventory.getShieldSlot();
+		if (shield !== -1) inventory.equipItem(shield);
+	}
+	return true;
+}
+
+/** ActionQWeaponPressed (ActionsWindow.py:549–567), for the interim action bar.
+ * Use engine slot IDs in place of the Python GUI's FindSlot translation
+ * (GUIScript.cpp:11004–11027).
+ */
+export function pressQuickWeapon(gs, actor, slot) {
+	const gc = gs.gameControl;
+	const equipped = actor.inventory.getEquippedSlot();
+	const current = actor.PCStats
+		? actor.PCStats.QuickWeaponSlots.slice(0, 4).indexOf(equipped)
+		: Inventory.getWeaponQuickSlot(equipped);
+	const magic = equipped === Inventory.getMagicSlot();
+	if ((slot === current || magic) && gc.getTargetMode() !== TargetMode.Attack) {
+		gc.setTargetMode(TargetMode.Attack);
+		gc.targetTypes = TargetMode.Attack | GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN;
+		return true;
+	}
+	// GemRB.GameControlSetTargetMode (GUIScript.cpp:3205–3221) uses the default filter.
+	gc.setTargetMode(TargetMode.None);
+	gc.targetTypes = GA.SELECT | GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
+	return setEquippedQuickSlot(gs, actor, slot);
+}
+
+/**
+ * GemRB.SpellCast (GUIScript.cpp:11194–11290): `type` is the spellbook type bitfield
+ * (1 mage, 2 priest, 4 innate), -1 reinitialises the spell list, -3 casts `resRef`
+ * directly; `spell` indexes the spell info list. Self and no-target spells cast at once;
+ * the rest arm GameControl's cast target mode for the next click.
+ * Deviation: the -2 quick-spell slots and the UAW_ALLMAGE ActionLevel are not wired
+ * (the interim action bar has neither).
+ */
+export function spellCast(gs, actor, type, spell, resRef = "") {
+	const gc = gs.gameControl;
+	// don't cast anything, just reinit the spell list
+	if (type === -1) {
+		actor.spellbook.clearSpellInfo();
+		return true;
+	}
+	let spelldata = null;
+	if (type === -3) {
+		actor.spellbook.setCustomSpellInfo([resRef], "", 0);
+		spelldata = actor.spellbook.getSpellInfo(255, 0);
+	} else {
+		spelldata = actor.spellbook.getSpellInfo(type, spell);
+	}
+	if (!spelldata) return false;
+	gs.log?.(`Cast spell: ${spelldata.spellName} (target ${spelldata.Target})`);
+	if (type > 0 && !((1 << spelldata.type) & type)) {
+		gs.log?.("Wrong type of spell!");
+		return false;
+	}
+	const setup = (targetTypes) =>
+		gc.setupCasting(
+			spelldata.spellName,
+			spelldata.type,
+			spelldata.level,
+			spelldata.slot,
+			targetTypes,
+			spelldata.TargetNumber,
+		);
+	switch (spelldata.Target) {
+		case TARGET.SELF:
+			setup(GA.NO_DEAD);
+			gc.tryToCast(actor, actor);
+			break;
+		case TARGET.NONE:
+			gc.resetTargetMode(); // reset the cursor
+			// this is always instant casting without spending the spell
+			gs.applySpell?.(spelldata.spellName, actor, actor, 0);
+			break;
+		case TARGET.AREA:
+			setup(GA.POINT | GA.NO_DEAD);
+			break;
+		case TARGET.CREA:
+			setup(GA.NO_DEAD);
+			break;
+		case TARGET.DEAD:
+			setup(0);
+			break;
+		default:
+			gs.log?.(`Unhandled target type: ${spelldata.Target}`);
+			return false;
+	}
+	return true;
+}
+
+/**
+ * GemRB.UseItem (GUIScript.cpp:11347–11427): use the `header` ability of the item in
+ * inventory `slot` (-1: the equipment list entry `header`; -2: quick slot `header`).
+ * `forcetarget` overrides the header's target type.
+ * Deviation: a normal slot is the engine's inventory index; the GUI's
+ * `core->QuerySlot` slot-number mapping is the host's.
+ */
+export function useItem(gs, actor, slot, header, forcetarget = -1) {
+	const gc = gs.gameControl;
+	let itemdata = new ItemExtHeader();
+	let flags = 0;
+	switch (slot) {
+		case -1: {
+			// some equipment
+			const list = [];
+			actor.inventory.getEquipmentInfo(list, header, 1);
+			itemdata = list[0] ?? itemdata;
+			break;
+		}
+		case -2:
+			// quickslot
+			actor.getItemSlotInfo(itemdata, header, -1);
+			if (!itemdata.Charges) {
+				gs.log?.("QuickItem has no charges.");
+				return false;
+			}
+			break;
+		default:
+			// any normal slot
+			actor.getItemSlotInfo(itemdata, slot, header);
+			flags = UI_SILENT;
+			break;
+	}
+	let target = forcetarget;
+	if (target === -1) target = itemdata.Target;
+	// is there any better check for a non existent item?
+	if (!itemdata.itemName) {
+		gs.log?.("Empty slot used?");
+		return false;
+	}
+	gs.log?.(`Use item: ${itemdata.itemName} header ${itemdata.headerindex} (target ${target})`);
+	let count = 1;
+	switch (target) {
+		case TARGET.SELF:
+			// pst inventory workaround to avoid another parameter
+			if (gs.hasFeature?.(GFFlags.TEAM_MOVEMENT)) count += 1000;
+			gc.setupItemUse(itemdata.slot, itemdata.headerindex, GA.NO_DEAD, count);
+			gc.tryToCast(actor, actor);
+			break;
+		case TARGET.NONE:
+			gc.resetTargetMode();
+			actor.useItem(itemdata.slot, itemdata.headerindex, null, flags);
+			break;
+		case TARGET.AREA:
+			gc.setupItemUse(
+				itemdata.slot,
+				itemdata.headerindex,
+				GA.POINT | GA.NO_DEAD,
+				itemdata.TargetNumber,
+			);
+			break;
+		case TARGET.CREA:
+			gc.setupItemUse(itemdata.slot, itemdata.headerindex, GA.NO_DEAD, itemdata.TargetNumber);
+			break;
+		case TARGET.DEAD:
+			gc.setupItemUse(itemdata.slot, itemdata.headerindex, 0, itemdata.TargetNumber);
+			break;
+		default:
+			gs.log?.("Unhandled target type!");
+			return false;
+	}
+	return true;
+}
+
+// ---------------------------------------------------------------- inventory (drag & drop)
+
+const EF_SELECTION = 128; // Interface.h:161
+
+/** RuntimeError / AttributeError (PythonErrors.cpp): the script call fails, and says why. */
+function scriptError(fn, message, data = "") {
+	Log(LogLevel.ERROR, "GUIScript", "{}: {}{}", fn, message, data ? ` (${data})` : "");
+	return null;
+}
+
+/** Feedback for CanUseItemType: HCStrings, or a custom strref when `custom` (Interface.cpp:2924–3010). */
+function sayTo(gs) {
+	return (str, custom = false) => {
+		if (custom) gs.displaymsg?.displayStringRef(str, gs.displaymsg.getColor(GUIColors.WHITE));
+		else gs.displaymsg?.displayConstantString(str, GUIColors.WHITE);
+	};
+}
+
+/** UsedItemType (GUIScript.cpp:77–83) rows from item_use.2da, read once (ReadUsedItems, :7758–7784). */
+const usedItemsByGameData = new WeakMap();
+function readUsedItems(gs) {
+	const usedItems = [];
+	usedItemsByGameData.set(gs.gameData, usedItems);
+	const table = gs.gameData.loadTable("item_use", true);
+	if (!table) return usedItems;
+	for (let i = 0; i < table.getRowCount(); i++) {
+		const username = table.queryField(i, 0);
+		usedItems.push({
+			itemname: table.getRowName(i).toUpperCase(),
+			username: username === "*" ? "" : username,
+			// this is an strref, potentially more than one
+			feedback: String(table.queryField(i, 1))
+				.split(",")
+				.map((ref) => Number.parseInt(ref, 10) >>> 0),
+			// 1 named actor cannot remove it, 2 anyone else cannot equip it, 4 can only swap it,
+			// 8/16 (pst) eye/ear slots only
+			flags: table.queryFieldSigned(i, 2),
+		});
+	}
+	return usedItems;
+}
+
+/** CRI (GUIScript.cpp CheckRemoveItem actions). */
+export const CRI = Object.freeze({ Remove: 0, Equip: 1, Swap: 2, RemoveForSwap: 3 });
+
+/** CheckRemoveItem (GUIScript.cpp:9220–9273): 1 when the actor's liking keeps the item put. */
+export function checkRemoveItem(gs, actor, si, action) {
+	const usedItems = usedItemsByGameData.get(gs.gameData) ?? readUsedItems(gs);
+	for (const used of usedItems) {
+		if (!used.itemname || used.itemname !== si.ItemResRef.toUpperCase()) continue;
+		// true if names don't match
+		const nomatch =
+			used.username !== "" &&
+			used.username.toLowerCase() !== String(actor.getScriptName()).toLowerCase();
+		switch (action) {
+			case CRI.Remove: // the named actor cannot remove it
+				if (!(used.flags & 1) || nomatch) continue;
+				break;
+			case CRI.Equip: // the named actor can equip it
+				if (!(used.flags & 2) || !nomatch) continue;
+				break;
+			case CRI.Swap: // the named actor can swap it
+				if (!(used.flags & 4) || !nomatch) continue;
+				break;
+			case CRI.RemoveForSwap:
+				// cannot remove it except when initiating a swap (plain inventory slots)
+				if (!(used.flags & 1) || used.flags & 4) continue;
+				break;
+		}
+		const feedback = used.feedback[RAND(0, used.feedback.length - 1)];
+		// DisplayString(strref, GUIColors::WHITE, STRING_FLAGS::SOUND): the sound flag is a no-op seam
+		gs.displaymsg?.displayStringRef(feedback, gs.displaymsg.getColor(GUIColors.WHITE));
+		Log(
+			LogLevel.MESSAGE,
+			"GUIScript",
+			"{} refuses to give up {}",
+			actor.getScriptName(),
+			si.ItemResRef,
+		);
+		return 1;
+	}
+	return 0;
+}
+
+/** CheckEyeEarMatch (GUIScript.cpp:9275–9297): pst's eye and ear slots share one type. */
+function checkEyeEarMatch(gs, newItem, slot) {
+	const usedItems = usedItemsByGameData.get(gs.gameData) ?? readUsedItems(gs);
+	for (const used of usedItems) {
+		if (used.itemname && used.itemname !== newItem.ItemResRef.toUpperCase()) continue;
+		if (used.flags & 8) return slot === 1; // eye/left ear/helmet
+		if (used.flags & 16) return slot === 7; // right ear/caleidoscope
+		return true;
+	}
+	return true;
+}
+
+/** TryToUnequip (GUIScript.cpp:9299–9332): take an item out of a slot unless it is stuck. */
+function tryToUnequip(gs, actor, slot, count) {
+	// we should use getslotitem, because getitem would remove the item from the inventory!
+	const si = actor.inventory.getSlotItem(slot);
+	if (!si) return null;
+	// it is always possible to put these items into the inventory
+	const isdragging = getDraggedItem(gs.gameData) !== null;
+	const slots = gs.getGame().slotTable;
+	if (slots.querySlotType(slot) & SLOT.INVENTORY) {
+		if (checkRemoveItem(gs, actor, si, CRI.RemoveForSwap)) return null;
+	} else if (checkRemoveItem(gs, actor, si, isdragging ? CRI.Swap : CRI.Remove)) {
+		return null;
+	}
+	if (!actor.inventory.unEquipItem(slot, false)) {
+		// Item is currently undroppable/cursed
+		const why = si.Flags & IE_INV_ITEM.CURSED ? HCStrings.Cursed : HCStrings.CantDropItem;
+		gs.displaymsg?.displayConstantString(why, GUIColors.WHITE);
+		Log(
+			LogLevel.MESSAGE,
+			"GUIScript",
+			"{} can't unequip {} from slot {}",
+			actor.getScriptName(),
+			si.ItemResRef,
+			slot,
+		);
+		return null;
+	}
+	return actor.inventory.removeItem(slot, count);
+}
+
+/** The file-static DragItem (GUIScript.cpp:9206–9218). */
+function dragCREItem(gs, si) {
+	if (!si) return;
+	coreDragItem(si, gs.gameData);
+}
+
+/** GemRB.IsDraggingItem (GUIScript.cpp:9629–9632). */
+export function isDraggingItem(gs) {
+	return getDraggedItem(gs.gameData) !== null;
+}
+
+/**
+ * GemRB.DragItem (GUIScript.cpp:9351–9415): lift `slot` (GUI slot number, or a pile index
+ * with `type`) onto the cursor. Gold is banked instead. Item sounds are skipped (sound is a
+ * no-op seam for now).
+ */
+export function dragItem(gs, actor, slot, count = 0, type = 0) {
+	// FIXME upstream: we should drop the dragged item in place of the current item
+	if (getDraggedItem(gs.gameData)) {
+		Log(LogLevel.DEBUG, "GUIScript", "DragItem ignored: an item is already on the cursor");
+		return;
+	}
+	if (!actor) return scriptError("DragItem", "Actor not found!");
+	const game = gs.getGame();
+	let si;
+	if (type) {
+		const map = actor.getCurrentArea();
+		if (!map) return scriptError("DragItem", "No current area!", actor.getScriptName());
+		const cc = map.getPile(actor.Pos);
+		if (!cc) return scriptError("DragItem", "No current container!", actor.getScriptName());
+		si = cc.removeItem(slot, count);
+	} else {
+		const slots = game.slotTable;
+		if (slot >>> 0 > slots.slots.length - 1) return scriptError("DragItem", "Invalid slot", slot);
+		si = tryToUnequip(gs, actor, slots.querySlot(slot), count);
+		actor.refreshEffects();
+		actor.reinitQuickSlots();
+		gs.setEventFlag?.(EF_SELECTION);
+	}
+	if (!si) return;
+	// if res is positive, it is gold!
+	const res = canMoveItem(si, { hasFeature: gs.hasFeature, goldResRef: gs.gameData.GoldResRef });
+	if (res > 0) {
+		game.addGold(res);
+		return;
+	}
+	coreDragItem(si, gs.gameData);
+}
+
+/**
+ * GemRB.DropDraggedItem (GUIScript.cpp:9443–9615): put the cursor item into `slot` (GUI slot
+ * number), or -1 any equippable slot, -2 the ground pile, -3 any inventory slot.
+ * @returns {number} ASI result (0 failed, 1 partial, 2 success, 3 swapped)
+ */
+export function dropDraggedItem(gs, actor, slot) {
+	const dragged = getDraggedItem(gs.gameData);
+	if (!dragged) {
+		Log(LogLevel.DEBUG, "GUIScript", "DropDraggedItem: nothing is being dragged");
+		return ASI.FAILED;
+	}
+	// clear the temporary message-label contents, not the whole MSGWIN history
+	gs.clearMessageLabel?.();
+	const game = gs.getGame();
+	if (!actor) {
+		scriptError("DropDraggedItem", "Actor not found!");
+		return ASI.FAILED;
+	}
+	if (slot === -2) {
+		const map = actor.getCurrentArea();
+		if (!map) return scriptError("DropDraggedItem", "No current area!") ?? ASI.FAILED;
+		const cc = map.getPile(actor.Pos);
+		if (!cc) return scriptError("DropDraggedItem", "No current container!") ?? ASI.FAILED;
+		const res = cc.addItem(dragged.item);
+		// Whole amount was placed
+		if (res === ASI.SUCCESS) releaseDraggedItem(gs.gameData);
+		return res;
+	}
+	const slots = game.slotTable;
+	let Slot = slot;
+	let slottype;
+	let effect;
+	switch (slot) {
+		case -1: // anything but inventory
+			slottype = ~SLOT.INVENTORY;
+			effect = 1;
+			break;
+		case -3: // only inventory
+			slottype = -1;
+			effect = 0;
+			break;
+		default:
+			Slot = slots.querySlot(slot);
+			slottype = slots.querySlotType(Slot);
+			effect = slots.querySlotEffects(Slot);
+	}
+	// too far away?
+	const maxPassingDistance = gs.gameData.getMiscRule("MAX_DRAGGING_DISTANCE");
+	// FindPC(GetSelectedPCSingle()): the port's GetSelectedPCSingle already returns the actor
+	const current = game.getSelectedPCSingle();
+	if (
+		current &&
+		current !== actor &&
+		(actor.getCurrentArea() !== current.getCurrentArea() ||
+			squaredPersonalDistanceScriptables(actor, current) > maxPassingDistance * maxPassingDistance)
+	) {
+		gs.displaymsg?.displayConstantString(HCStrings.TooFarAway, GUIColors.WHITE);
+		Log(
+			LogLevel.MESSAGE,
+			"GUIScript",
+			"DropDraggedItem: {} is too far away",
+			actor.getScriptName(),
+		);
+		return ASI.FAILED;
+	}
+	const slotitem = dragged.item;
+	const item = gs.gameData.getItem(slotitem.ItemResRef);
+	if (!item) {
+		scriptError("DropDraggedItem", "no ITM for the dragged item", slotitem.ItemResRef);
+		return ASI.FAILED;
+	}
+	const ranged = item.getWeaponHeader(true) != null;
+	const refuse = (hc, why) => {
+		gs.displaymsg?.displayConstantString(hc, GUIColors.WHITE);
+		Log(
+			LogLevel.MESSAGE,
+			"GUIScript",
+			"DropDraggedItem {} into slot {}: {}",
+			slotitem.ItemResRef,
+			Slot,
+			why,
+		);
+		return ASI.FAILED;
+	};
+	// can't equip item because of similar already equipped
+	if (effect && item.ItemExcl & actor.inventory.getEquipExclusion(Slot)) {
+		return refuse(HCStrings.ItemExclusion, "an exclusive item is equipped");
+	}
+	if (slottype !== -1 && slottype & SLOT.WEAPON) {
+		// upstream passes Effect as GetUsedWeapon's slot out-param; nothing reads it afterwards
+		const { item: weapon } = actor.inventory.getUsedWeapon(false);
+		if (weapon && weapon.Flags & IE_INV_ITEM.CURSED)
+			return refuse(HCStrings.Cursed, "the weapon is cursed");
+	}
+	// can't equip item because it is not identified
+	if (slottype === SLOT.ITEM && !(slotitem.Flags & IE_INV_ITEM.IDENTIFIED)) {
+		const eh = item.getExtHeader(0);
+		if (eh?.IDReq) return refuse(HCStrings.ItemNeedsId, "it needs identifying");
+	}
+	// it is always possible to put these items into the inventory
+	if (!(slottype & SLOT.INVENTORY) && checkRemoveItem(gs, actor, slotitem, CRI.Equip)) {
+		return ASI.FAILED;
+	}
+	// CanUseItemType will check actor's class bits too
+	slottype =
+		gs.itemTypes.canUseItemType(slottype, item, actor, true, false, sayTo(gs)) & SLOT.UMD_MASK;
+	if (!slottype) {
+		Log(
+			LogLevel.MESSAGE,
+			"GUIScript",
+			"DropDraggedItem {}: {} can't use it in slot {}",
+			slotitem.ItemResRef,
+			actor.getScriptName(),
+			Slot,
+		);
+		return ASI.FAILED;
+	}
+	let res = actor.inventory.addSlotItem(slotitem, Slot, slottype, ranged);
+	if (res) {
+		// release it only when fully placed
+		if (res === ASI.SUCCESS) releaseDraggedItem(gs.gameData);
+		// EquipItem (in AddSlotItem) already called RefreshEffects
+		actor.reinitQuickSlots();
+	} else if (Slot >= 0) {
+		// couldn't place item there, try swapping (only if slot is explicit); swapping won't cure this
+		const msg = actor.inventory.whyCantEquip(Slot, slotitem.Flags & IE_INV_ITEM.TWOHANDED, ranged);
+		if (msg !== HCStrings.count) return refuse(msg, "WhyCantEquip");
+		// pst: also check TNO earing/eye silliness: both share the same slot type
+		if (slottype === 1 && !checkEyeEarMatch(gs, slotitem, Slot)) {
+			return refuse(HCStrings.WrongItemType, "eye/ear mismatch");
+		}
+		const tmp = tryToUnequip(gs, actor, Slot, 0);
+		if (tmp) {
+			// GemRB expects the newly emptied slot to accept the replacement.
+			if (actor.inventory.addSlotItem(slotitem, Slot, slottype, ranged) !== ASI.SUCCESS) {
+				actor.inventory.addSlotItem(tmp, Slot);
+				actor.refreshEffects();
+				actor.reinitQuickSlots();
+				return refuse(HCStrings.WrongItemType, "replacement failed after unequipping");
+			}
+			releaseDraggedItem(gs.gameData);
+			dragCREItem(gs, tmp);
+			// switched items, not returned by normal AddSlotItem
+			res = ASI.SWAPPED;
+			actor.refreshEffects();
+			actor.reinitQuickSlots();
+			gs.setEventFlag?.(EF_SELECTION);
+		} else {
+			res = ASI.FAILED;
+		}
+	} else {
+		return refuse(HCStrings.InventoryFull, "no free slot");
+	}
+	return res;
+}
+
+/** GemRB.GetSlotType (GUIScript.cpp:5649–5697); `actor` hides unassigned quick weapon slots. */
+export function getSlotType(gs, idx, actor = null) {
+	const slots = gs.getGame().slotTable;
+	if (idx === -1) return { Count: slots.slots.length - 1 };
+	let tmp = slots.querySlot(idx);
+	if (slots.querySlotEffects(idx) === SLOT_EFFECT.ALIAS) tmp = idx;
+	const dict = {
+		Slot: tmp,
+		Type: slots.querySlotType(tmp) | 0,
+		ID: slots.querySlotID(tmp) | 0,
+		Tip: slots.querySlotTip(tmp) | 0,
+		Flags: slots.querySlotFlags(tmp) | 0,
+		ResRef: slots.querySlotResRef(tmp),
+		Effects: slots.querySlotEffects(tmp),
+	};
+	// see if the actor shouldn't have some slots displayed
+	if (actor?.PCStats) {
+		const weaponSlot = Inventory.getWeaponSlot();
+		if (
+			tmp >= weaponSlot &&
+			tmp <= weaponSlot + 3 &&
+			actor.getQuickSlot(tmp - weaponSlot) === 0xffff
+		) {
+			dict.ResRef = "";
+		}
+	}
+	return dict;
+}
+
+/** The CREItem dict of GetSlotItem / GetContainerItem (GUIScript.cpp:8837–8880, 6815–6855). */
+function itemDict(ci) {
+	return {
+		ItemResRef: ci.ItemResRef,
+		Usages0: ci.Usages[0],
+		Usages1: ci.Usages[1],
+		Usages2: ci.Usages[2],
+		Flags: ci.Flags,
+	};
+}
+
+/** GemRB.GetSlotItem (GUIScript.cpp:8837–8880); actor 0 reads the dragged item. */
+export function getSlotItem(gs, actor, idx, translated = false) {
+	if (!actor) {
+		const dragged = getDraggedItem(gs.gameData);
+		return dragged ? { ...itemDict(dragged.item), Slot: idx } : null;
+	}
+	const slot = translated ? idx : gs.getGame().slotTable.querySlot(idx);
+	const si = actor.inventory.getSlotItem(slot);
+	return si
+		? { ...itemDict(si), Slot: idx, Header: actor.PCStats?.getHeaderForSlot(slot) ?? -1 }
+		: null;
+}
+
+/** GemRB.GetContainer(pc, autoselect=1) (GUIScript.cpp:6753–6787), the pile at the actor's feet. */
+export function getContainer(actor) {
+	if (!actor) return scriptError("GetContainer", "Actor not found!");
+	const map = actor.getCurrentArea();
+	if (!map) return scriptError("GetContainer", "No current area!", actor.getScriptName());
+	// GetContainer should create an empty container
+	const container = map.getPile(actor.Pos);
+	if (!container)
+		return scriptError("GetContainer", "No current container!", actor.getScriptName());
+	return { Type: container.containerType, ItemCount: container.inventory.getSlotCount() };
+}
+
+/** GemRB.GetContainerItem(pc, index) (GUIScript.cpp:6815–6855) from the pile at the actor's feet. */
+export function getContainerItem(gs, actor, index) {
+	if (!actor) return scriptError("GetContainerItem", "Actor not found!");
+	const map = actor.getCurrentArea();
+	if (!map) return scriptError("GetContainerItem", "No current area!", actor.getScriptName());
+	const container = map.getPile(actor.Pos);
+	if (!container) return scriptError("GetContainerItem", "No current container!");
+	if (index < 0 || index >= container.inventory.getSlotCount()) return null;
+	const ci = container.inventory.getSlotItem(index);
+	const item = gs.gameData.getItem(ci.ItemResRef, true);
+	if (!item) {
+		Log(
+			LogLevel.MESSAGE,
+			"GUIScript",
+			"Cannot find container ({}) item {}!",
+			container.getScriptName(),
+			ci.ItemResRef,
+		);
+		return null;
+	}
+	const identified = Boolean(ci.Flags & IE_INV_ITEM.IDENTIFIED);
+	return {
+		...itemDict(ci),
+		ItemName: item.getItemName(identified),
+		ItemDesc: item.getItemDesc(identified),
+	};
+}
+
+/**
+ * SetItemIcon (GUIScript.cpp:6513–6590), the Which 0/1 inventory-icon cases and the
+ * extended-header use icons. Tooltip and F-key binding are left to the caller.
+ */
+export function setItemIcon(gs, btn, itemResRef, which = 0) {
+	if (!btn) return scriptError("SetItemIcon", "no button");
+	if (!itemResRef) {
+		btn.setPicture(null);
+		return null;
+	}
+	const item = gs.gameData.getItem(itemResRef, true);
+	if (!item) {
+		Log(LogLevel.WARNING, "GUIScript", "SetItemIcon: no ITM {}", itemResRef);
+		btn.setPicture(null);
+		return null;
+	}
+	btn.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+	let picture = null;
+	if (which === 0 || which === 1) {
+		picture = gs.gameData.getAnySprite(item.ItemIcon, -1, which, true);
+	} else if (which === 2) {
+		btn.setPicture(null);
+		for (let i = 0; i < 4; i++) {
+			const part = gs.gameData.getAnySprite(item.DescriptionIcon, -1, i, true);
+			if (part) btn.stackPicture(part);
+		}
+		return item;
+	} else if (which >= 6) {
+		const eh = item.getExtHeader(which - 6);
+		if (eh) picture = gs.gameData.getAnySprite(eh.UseIcon, -1, 0, true);
+	} else {
+		Log(LogLevel.WARNING, "GUIScript", "SetItemIcon: icon type {} not ported", which);
+	}
+	btn.setPicture(picture);
+	return item;
+}
+
+/** GemRB.Button_SetSprites (GUIScript.cpp:2386–2419): one BAM cycle's four state frames. */
+export function setSprites(gs, btn, resref, cycle, unpressed, pressed, selected, disabled) {
+	if (!btn) return scriptError("Button_SetSprites", "no button");
+	if (!resref) {
+		btn.setImage(ButtonImage.None, null);
+		return null;
+	}
+	const af = gs.gameData.getFactoryResource(resref, SClassID.IE_BAM_CLASS_ID, false);
+	if (!af) return scriptError("Button_SetSprites", `${resref} BAM not found!`);
+	btn.setImage(ButtonImage.Unpressed, af.getFrame(unpressed, cycle));
+	btn.setImage(ButtonImage.Pressed, af.getFrame(pressed, cycle));
+	btn.setImage(ButtonImage.Selected, af.getFrame(selected, cycle));
+	btn.setImage(ButtonImage.Disabled, af.getFrame(disabled, cycle));
+	return btn;
+}
+
+/** Button_SetPLT (GUIScript.cpp:3432–3499): prefer PLT, then the two-frame BAM. */
+export function setPlt(gs, button, ref, colors, type) {
+	if (!ref || ref === "*") {
+		button.setPicture(null);
+		return;
+	}
+	const plt = gs.getPlt(ref);
+	const sprites =
+		plt && gs.getPalette256(0)
+			? [plt.getSprite2D(type, colors, gs.getPalette256)]
+			: getPaperdollImages(
+					gs.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true),
+					colors[0] === -1 ? null : colors,
+					type,
+					gs.getPalette16,
+					gs.getTranslucentShadows(),
+				);
+	if (!sprites.length) {
+		Log(LogLevel.WARNING, "GUIScript", "Button_SetPLT: no paperdoll sprite for {}", ref);
+		return;
+	}
+	if (type === 0) button.clearPictureList();
+	for (const sprite of sprites) button.stackPicture(sprite);
+	if (sprites.length === 2) button.setFlags(ButtonFlags.BG1_PAPERDOLL, BitOp.OR);
+	else if (type === 0) button.setFlags(ButtonFlags.BG1_PAPERDOLL, BitOp.NAND);
+}

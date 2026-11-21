@@ -19,7 +19,7 @@
 // overloads collapse to a bpp+masks constructor plus the static factories.
 
 import { Color } from "../RGBAColor.js";
-import { findRLEPos, RLEIterator } from "./RLE.js";
+import { decodeRLEData } from "./RLE.js";
 
 /** PixelFormat (Pixels.h:20–86). */
 export class PixelFormat {
@@ -69,6 +69,15 @@ export class PixelFormat {
 		f.Bshift = 0;
 		f.Ashift = 24;
 		f.Depth = 32;
+		return f;
+	}
+
+	/** Byte layout for JS decoders and canvas hosts with RGBA buffers. */
+	static rgba32Bit(hasAlpha = true) {
+		const f = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, hasAlpha ? 0xff000000 : 0);
+		f.Gshift = 8;
+		f.Bshift = 16;
+		f.Ashift = 24;
 		return f;
 	}
 }
@@ -162,8 +171,7 @@ export class PixelIterator {
 	}
 }
 
-/** PixelFormatIterator (Pixels.cpp:13–239) — dispatches to an RLE or plain
- * pixel iterator by format, and reads/writes RGBA via the format's masks. */
+/** PixelFormatIterator (Pixels.cpp:13–239) — reads and writes RGBA via the format. */
 export class PixelFormatIterator {
 	constructor(data, pitch, format, clip, xdir = 1, ydir = 1) {
 		this.data = data;
@@ -178,24 +186,16 @@ export class PixelFormatIterator {
 	/** InitImp (Pixels.cpp:13–53). */
 	initImp() {
 		const { clip, format, xdir, ydir, pitch } = this;
-		if (format.RLE) {
-			const p = { x: xdir === -1 ? clip.w - 1 : 0, y: ydir === -1 ? clip.h - 1 : 0 };
-			const pos = findRLEPos(this.data, pitch, p, format.ColorKey);
-			const it = new RLEIterator(this.data, xdir, ydir, { w: clip.w, h: clip.h }, format.ColorKey);
-			it.dataPos = pos;
-			return it;
-		}
+		// Pixels.cpp:15–26 seeks to a compressed byte, which loses position inside
+		// a transparent run. Expand through the clip's last row with the same
+		// decoder GemRB uses for uncompressed BAM sprites (BAMImporter.cpp:161–164).
+		const data = format.RLE
+			? decodeRLEData(this.data, { w: pitch, h: clip.y + clip.h }, format.ColorKey)
+			: this.data;
 		let start = clip.y * pitch + clip.x * format.Bpp;
 		if (xdir === -1) start += format.Bpp * (clip.w - 1);
 		if (ydir === -1) start += pitch * (clip.h - 1);
-		const it = new PixelIterator(
-			this.data,
-			xdir,
-			ydir,
-			{ w: clip.w, h: clip.h },
-			pitch,
-			format.Bpp,
-		);
+		const it = new PixelIterator(data, xdir, ydir, { w: clip.w, h: clip.h }, pitch, format.Bpp);
 		it.dataPos = start;
 		return it;
 	}
@@ -203,9 +203,10 @@ export class PixelFormatIterator {
 	/** ReadRGBA (Pixels.cpp:150–204). */
 	readRGBA() {
 		const format = this.format;
-		const pos = this.imp.dataPos;
+		const { data, dataPos: pos } = this.imp;
 		let pixel = 0;
-		for (let i = 0; i < format.Bpp; i++) pixel |= this.data[pos + i] << (8 * i);
+		for (let i = 0; i < format.Bpp; i++) pixel |= data[pos + i] << (8 * i);
+		pixel >>>= 0; // Pixels.cpp:159 uses an unsigned pixel and color key.
 		if (format.Bpp === 1) {
 			const c = format.palette.getColorAt(pixel);
 			const a = format.HasColorKey && pixel === format.ColorKey ? 0 : c.a;

@@ -28,12 +28,17 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { angleFromPoints, rotatePoint } from "../Geometry.js";
 import { GFFlags, setBits } from "../globals.js";
+import { resRefEquals, variableEquals } from "../ie_types.js";
 import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
+import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
+import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
+
+export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
 // Dialogue flags (GameControlDefs.h:12–20).
 export const DF = Object.freeze({
@@ -69,19 +74,8 @@ export const TargetMode = Object.freeze({
 	Pick: 5,
 });
 
-// Mouse buttons, modifiers and the special key codes (EventMgr.h:31–58).
-export const GEM_MB = Object.freeze({ ACTION: 1, MIDDLE: 2, MENU: 4 });
-export const GEM_MOD = Object.freeze({ SHIFT: 1, CTRL: 2, ALT: 4 });
-export const GEM_KEY = Object.freeze({
-	LEFT: 0x81,
-	RIGHT: 0x82,
-	UP: 0x83,
-	DOWN: 0x84,
-	TAB: 0x88,
-	ESCAPE: 0x8c,
-});
-const EF_RESETTARGET = 2048; // Interface.h EF_RESETTARGET
-const EF_ACTION = 32; // Interface.h EF_ACTION
+const EF_RESETTARGET = 2048; // Interface.h:165
+const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
 
 // Scroll direction bits (GameControl.h:70–73).
@@ -350,18 +344,20 @@ export class GameControl {
 		else if (this.scrollKeysActive & SK.DOWN) this.vpVector.y = keyScrollSpd;
 	}
 
-	/** CanRun (GameControl.cpp) — mechanical port, unverified. */
+	/** CanRun (GameControl.cpp:287–293) — verified (2026-11-20 sweep). */
 	canRun(actor) {
 		if (!actor) return false;
-		const hasRun = this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
-		if (!hasRun) return false;
+		// `static bool hasRun` upstream (GameControl.cpp:291): probed once — on BG2 the action
+		// doesn't exist, so probing on every click logged "Invalid scripting action" each time
+		this.hasRun ??= this.services.generateActionDirect?.("RunToPoint([0.0])", actor) != null;
+		if (!this.hasRun) return false;
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}
 
 	/** ChangeMap (GameControl.cpp:2726–2764) — mechanical port, unverified (swap to selected PC's area). */
 	changeMap(pc, forced) {
 		const game = this.services.game;
-		if (forced || (pc && pc.AreaName !== game?.currentArea)) {
+		if (forced || (pc && !resRefEquals(pc.AreaName, game?.currentArea))) {
 			// disable so drawing/events don't happen while there is no area
 			this.setDisabled?.(true);
 			this.clearMouseState();
@@ -371,9 +367,9 @@ export class GameControl {
 			if (pc) {
 				game?.getMap(pc.AreaName, true);
 			} else {
-				const oldMaster = game.LastMasterArea; // only update it for party travel
+				const oldMaster = game.lastMasterArea; // only update it for party travel
 				game?.getMap(game.currentArea, true);
-				game.LastMasterArea = oldMaster;
+				game.lastMasterArea = oldMaster;
 			}
 			if (!this.services.inCutSceneMode?.()) {
 				// don't interfere with any scripted moves of the viewport
@@ -1537,7 +1533,7 @@ export class GameControl {
 		const wmapExits = pstWMapExits[pc.getCurrentArea()?.getScriptRef?.()];
 		if (wmapExits) {
 			for (const exit of wmapExits) {
-				if (exit === this.overMe.getScriptName()) {
+				if (variableEquals(exit, this.overMe.getScriptName())) {
 					teamMoved = true;
 					break;
 				}
@@ -1630,9 +1626,9 @@ export class GameControl {
 		} else {
 			action.int0Parameter = this.spellSlot;
 			action.int1Parameter = this.spellIndex;
-			action.int2Parameter = 1 /* UI_SILENT */;
+			action.int2Parameter = UI_SILENT;
 			// for multi-shot items like BG wand of lightning
-			if (this.spellCount) action.int2Parameter |= 2 | 4; /* UI_NOAURA | UI_NOCHARGE */
+			if (this.spellCount) action.int2Parameter |= UI_NOAURA | UI_NOCHARGE;
 		}
 		source.addAction?.(action);
 		if (!this.spellCount) this.resetTargetMode();
@@ -1682,10 +1678,10 @@ export class GameControl {
 		} else {
 			action.int0Parameter = this.spellSlot;
 			action.int1Parameter = this.spellIndex;
-			action.int2Parameter = 1 /* UI_SILENT */;
-			if (!aural) action.int2Parameter |= 2 /* UI_NOAURA */;
+			action.int2Parameter = UI_SILENT;
+			if (!aural) action.int2Parameter |= UI_NOAURA;
 			// for multi-shot items like BG wand of lightning
-			if (this.spellCount) action.int2Parameter |= 2 | 4; /* UI_NOAURA | UI_NOCHARGE */
+			if (this.spellCount) action.int2Parameter |= UI_NOAURA | UI_NOCHARGE;
 		}
 		source.addAction?.(action);
 		if (!this.spellCount) this.resetTargetMode();

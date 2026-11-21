@@ -4,8 +4,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Window } from "../src/core/GUI/Window.js";
+import { Control } from "../src/core/GUI/Control.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { BitOp } from "../src/core/globals.js";
+import { Point, Region } from "../src/core/Region.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 test("WindowManager: create + order front/back", () => {
 	const mgr = new WindowManager();
@@ -39,4 +46,93 @@ test("WindowManager: close removes; gameWin protected", () => {
 	assert.equal(mgr.isOpenWindow(a), false);
 	mgr.closeWindow(game);
 	assert.equal(mgr.isOpenWindow(game), true, "gameWin not closed");
+});
+
+test("WindowManager routes screen points and keeps drag and release with the pressed window", () => {
+	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager });
+	const first = manager.createWindow(1, new Region(100, 50, 65, 80));
+	const second = manager.createWindow(2, new Region(140, 100, 100, 100));
+	const bar = new ScrollBar(new Region(32, 8, 12, 70));
+	first.addSubview(bar);
+	const other = new Control(new Region(0, 0, 100, 100));
+	second.addSubview(other);
+	let otherDowns = 0;
+	other.onMouseDown = () => ++otherDowns;
+	const mouse = (type, x, y, buttonStates = GEM_MB.ACTION) =>
+		events.dispatchEvent({ type, pos: new Point(x, y), button: GEM_MB.ACTION, buttonStates });
+	assert.equal(mouse(EventType.MouseUp, 135, 68, 0), false);
+	assert.equal(mouse(EventType.MouseDown, 135, 68), true);
+	assert.equal(bar.value, 10);
+	assert.equal(manager.trackingWin, first);
+	assert.equal(mouse(EventType.MouseMove, 180, 150), true);
+	assert.equal(bar.value, bar.max);
+	assert.equal(mouse(EventType.MouseUp, 180, 150, 0), false);
+	assert.equal(bar.state, 0);
+	assert.equal(manager.trackingWin, null);
+	assert.equal(otherDowns, 0);
+	assert.equal(mouse(EventType.MouseDown, 180, 150), true);
+	assert.equal(manager.getFocusWindow(), second);
+	assert.equal(otherDowns, 1);
+	manager.closeWindow(second);
+	assert.equal(manager.trackingWin, null);
+});
+
+test("WindowManager treats disabled and modal windows as input barriers", () => {
+	const manager = new WindowManager();
+	const top = manager.createWindow(1, new Region(0, 0, 60, 60));
+	top.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
+	const game = manager.createWindow(0, new Region(0, 0, 120, 120));
+	manager.gameWin = game;
+	const control = new Control(new Region(0, 0, 120, 120));
+	game.addSubview(control);
+	let worldDowns = 0;
+	let worldKeys = 0;
+	control.onMouseDown = () => ++worldDowns;
+	control.onKeyPress = () => ++worldKeys;
+	const mouse = (x, y) =>
+		manager.dispatchEvent({
+			type: EventType.MouseDown,
+			pos: new Point(x, y),
+			button: GEM_MB.ACTION,
+			buttonStates: GEM_MB.ACTION,
+		});
+	const key = (keycode) => manager.dispatchEvent(EventMgr.createKeyEvent(keycode, true));
+	top.setDisabled(true);
+	assert.equal(mouse(10, 10), true);
+	assert.equal(worldDowns, 0);
+	manager.cancelPointerTracking();
+	assert.equal(key(97), true);
+	assert.equal(worldKeys, 0);
+	assert.equal(key(GEM_KEY.ESCAPE), true);
+	assert.equal(top.isVisible(), false);
+	assert.equal(key(97), true);
+	assert.equal(worldKeys, 1);
+	assert.equal(manager.presentModalWindow(top), true);
+	assert.equal(mouse(90, 90), true, "outside a modal never targets the world");
+	assert.equal(worldDowns, 0);
+	manager.cancelPointerTracking();
+	assert.equal(key(97), false, "unhandled modal key never reaches the world");
+	assert.equal(worldKeys, 1);
+	top.dirty = game.dirty = false;
+	assert.equal(manager.dispatchEvent({ type: EventType.RedrawRequest }), true);
+	assert.ok(top.needsDraw() && game.needsDraw());
+});
+
+test("WindowManager orders relative to the named window and hits controls on transparent art", () => {
+	const manager = new WindowManager();
+	const first = manager.createWindow(1);
+	const center = manager.createWindow(2, new Region(0, 0, 35, 35));
+	const last = manager.createWindow(3);
+	assert.ok(manager.orderRelativeTo(last, center, true));
+	assert.deepEqual(manager.windows, [first, last, center]);
+	assert.ok(manager.orderRelativeTo(first, last, false));
+	assert.deepEqual(manager.windows, [last, first, center]);
+	center.setBackground(
+		new Sprite2D(new Region(0, 0, 1, 1), new Uint8Array(4), PixelFormat.rgba32Bit()),
+	);
+	const control = new Control(new Region(5, 5, 10, 10));
+	center.addSubview(control);
+	assert.equal(center.hitTest(new Point(6, 6)), true);
+	assert.equal(center.hitTest(new Point(30, 30)), false);
 });

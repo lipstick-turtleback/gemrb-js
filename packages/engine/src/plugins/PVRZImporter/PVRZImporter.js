@@ -10,7 +10,8 @@
 // --- Phase 2 (core-mirror-gemrb): folded into this engine plugin from @grb/core ---
 // BinaryReader/errors imported from core transitionally; DataStream transport follows.
 
-import { BinaryFormatError } from "./../../core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
+import { TYPE_BY_EXT } from "../../core/Resources/resource-types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -40,7 +41,7 @@ export const PVRZFormat = Object.freeze({ DXT1: 0x7, DXT5: 0xb, UNSUPPORTED: 0xf
 /**
  * Parse a PVRZ header (PVRZImporter.cpp:6–79).
  * @param {Uint8Array|ArrayBuffer} data
- * @param {{inflate?: (bytes: Uint8Array) => Uint8Array}} [opts] zlib decompress
+ * @param {{compression?: Partial<Pick<import("../../core/Resources/contracts.js").CompressionService, "inflateSync">>, inflate?: (bytes: Uint8Array) => Uint8Array}} [opts]
  * @returns {{format:number, width:number, height:number, data:Uint8Array}}
  */
 export function parsePvrz(data, opts = {}) {
@@ -53,8 +54,11 @@ export function parsePvrz(data, opts = {}) {
 		if (signature === 0x50565203) {
 			bigEndian = true;
 		} else if (signature !== 0x03525650) {
-			if (!decompressed && opts.inflate) {
-				bytes = opts.inflate(bytes);
+			if (!decompressed && (opts.compression?.inflateSync || opts.inflate)) {
+				// PVRZImporter.cpp:18–25 consumes the length word before inflating a game resource.
+				bytes = opts.compression?.inflateSync
+					? opts.compression.inflateSync(bytes.subarray(4))
+					: opts.inflate(bytes);
 				r = new MemoryStream("pvrz", bytes);
 				decompressed = true;
 				continue;
@@ -221,6 +225,80 @@ export function decodePvrz(pvrz, region) {
 	}
 	return { width: reg.w, height: reg.h, pixels: out };
 }
+
+/** Decode the same PVRZ region in the engine's RGBA byte layout. */
+export function decodePvrzRgba(pvrz, region) {
+	const { pixels } = decodePvrz(pvrz, region);
+	const rgba = new Uint8Array(pixels.length * 4);
+	for (let i = 0; i < pixels.length; i++) {
+		const argb = pixels[i];
+		rgba[i * 4] = (argb >>> 16) & 0xff;
+		rgba[i * 4 + 1] = (argb >>> 8) & 0xff;
+		rgba[i * 4 + 2] = argb & 0xff;
+		rgba[i * 4 + 3] = argb >>> 24;
+	}
+	return rgba;
+}
+
+export const PVRZ_BLOCK_SIZE = 28;
+
+/**
+ * BAMImporter.cpp:177–231 and MOSImporter.cpp:47–110 store and copy the same
+ * block records. The last page stays loaded across successive frames.
+ */
+export class PvrzBlockReader {
+	/** @param {PvrzBlockOptions} [options] */
+	constructor({ scheduler, compression } = {}) {
+		this.scheduler = scheduler;
+		this.compression = compression;
+		this.lastPage = -1;
+		this.pvrz = null;
+	}
+
+	decode(reader, width, height, count) {
+		if (count && !this.scheduler) {
+			throw new UnsupportedFormatError("Decoding PVRZ blocks needs a resource source", {
+				file: reader.originalfile,
+			});
+		}
+		const rgba = new Uint8Array(width * height * 4);
+		for (let i = 0; i < count; i++) {
+			const context = { file: reader.originalfile, offset: reader.Pos };
+			const page = reader.readDword();
+			const x = reader.readDwordSigned();
+			const y = reader.readDwordSigned();
+			const w = reader.readDwordSigned();
+			const h = reader.readDwordSigned();
+			const destX = reader.readDwordSigned();
+			const destY = reader.readDwordSigned();
+			if (w === 0 || h === 0) continue; // PVRZImporter.cpp:112–114 returns no sprite.
+			if (w < 0 || h < 0 || destX < 0 || destX + w > width || destY < 0 || destY + h > height) {
+				throw new BinaryFormatError("PVRZ block exceeds bitmap bounds", context);
+			}
+			if (page !== this.lastPage) {
+				const ref = `mos${String(page).padStart(4, "0")}`;
+				const bytes = this.scheduler.getBytesSync(ref, TYPE_BY_EXT.pvrz);
+				// Both C++ importers assume the page exists. Surface a failed lookup as an import error.
+				if (!bytes) throw new BinaryFormatError(`Missing PVRZ page ${ref}`, context);
+				this.pvrz = parsePvrz(bytes, { compression: this.compression });
+				this.lastPage = page;
+			}
+			const block = decodePvrzRgba(this.pvrz, { x, y, w, h });
+			const rowBytes = w * 4;
+			for (let row = 0; row < h; row++) {
+				const dest = ((destY + row) * width + destX) * 4;
+				rgba.set(block.subarray(row * rowBytes, (row + 1) * rowBytes), dest);
+			}
+		}
+		return rgba;
+	}
+}
+
+/**
+ * @typedef {object} PvrzBlockOptions
+ * @property {Pick<import("../../core/Resources/game-sources.js").ResourceBytes, "getBytesSync">} [scheduler]
+ * @property {Partial<Pick<import("../../core/Resources/contracts.js").CompressionService, "inflate" | "inflateSync">>} [compression]
+ */
 
 /** DXT5 alpha block (PVRZImporter.cpp:296–313). */
 function decodeAlphaBlock(data, src) {

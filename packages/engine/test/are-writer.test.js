@@ -221,6 +221,20 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 			},
 		],
 		notes: [{ point: { x: 700, y: 800 }, strref: 1234, location: 1, color: 2 }],
+		// PutTraps record with one EFFv2 payload (AREImporter.cpp:2575–2586).
+		traps: [
+			{
+				resref: "TRAPBOOM",
+				projectileId: 7,
+				frequency: 1,
+				duration: 12,
+				pos: { x: 900, y: -4 },
+				z: 3,
+				targetType: 2,
+				owner: 1,
+				effects: [Uint8Array.from({ length: 264 }, (_, i) => i & 0xff)],
+			},
+		],
 		variables: [
 			{ name: "MYVAR", value: 42 },
 			{ name: "ANOTHER", value: 987 },

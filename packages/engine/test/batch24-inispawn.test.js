@@ -279,14 +279,14 @@ const spawnCritter = () => {
 
 test("SpawnGroup empty critters → no spawn (IniSpawn.cpp:789–791)", () => {
 	let calls = 0;
-	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const ini = new IniSpawn(null, "", { game: { gameTime: 100 }, spawnCreature: () => calls++ });
 	ini.spawnGroup(new SpawnEntry());
 	assert.equal(calls, 0);
 });
 
 test("SpawnGroup interval gating (IniSpawn.cpp:795–799)", () => {
 	let calls = 0;
-	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const ini = new IniSpawn(null, "", { game: { gameTime: 100 }, spawnCreature: () => calls++ });
 	const e = new SpawnEntry();
 	e.interval = 50;
 	e.lastSpawndate = 60; // 60 + 50 >= 100 → not yet
@@ -297,7 +297,7 @@ test("SpawnGroup interval gating (IniSpawn.cpp:795–799)", () => {
 
 test("SpawnGroup spawns SpawnCount times (IniSpawn.cpp:800–812)", () => {
 	let calls = 0;
-	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const ini = new IniSpawn(null, "", { game: { gameTime: 100 }, spawnCreature: () => calls++ });
 	const e = new SpawnEntry();
 	const c = spawnCritter();
 	c.SpawnCount = 3;
@@ -309,7 +309,7 @@ test("SpawnGroup spawns SpawnCount times (IniSpawn.cpp:800–812)", () => {
 
 test("SpawnGroup schedule gating — TimeOfDay 0 never spawns (IniSpawn.cpp:801)", () => {
 	let calls = 0;
-	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const ini = new IniSpawn(null, "", { game: { gameTime: 100 }, spawnCreature: () => calls++ });
 	const e = new SpawnEntry();
 	const c = spawnCritter();
 	c.TimeOfDay = 0;
@@ -320,7 +320,7 @@ test("SpawnGroup schedule gating — TimeOfDay 0 never spawns (IniSpawn.cpp:801)
 
 test("CheckSpawn iterates eventspawns; ExitSpawn uses exitspawn (IniSpawn.cpp:837–848)", () => {
 	let calls = 0;
-	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const ini = new IniSpawn(null, "", { game: { gameTime: 100 }, spawnCreature: () => calls++ });
 	const e = new SpawnEntry();
 	e.critters.push(spawnCritter());
 	ini.eventspawns.push(e);

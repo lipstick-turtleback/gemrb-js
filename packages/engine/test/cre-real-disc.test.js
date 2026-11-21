@@ -13,7 +13,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { decodeCreEffect, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
+import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
+import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
+import {
+	decodeCreEffect,
+	importCreature,
+	parseCre,
+	putActor,
+	serializeCre,
+} from "../src/plugins/CREImporter/CREImporter.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -134,3 +142,58 @@ function assertIdenticalRoundTrip(cre, src) {
 	assert.equal(out.length, src.length);
 	for (let i = 0; i < src.length; i++) assert.equal(out[i], src[i], `drift at 0x${i.toString(16)}`);
 }
+
+test("every BG2 demo CRE survives load + PutActor with its meaning and is a fixpoint", {
+	skip,
+}, async () => {
+	const slottype = parse2da(UNHARDCODED_BG2EE["slottype.2da"], "slottype");
+	const services = { gameData: { loadTable: (name) => (name === "slottype" ? slottype : null) } };
+	const write = (name, bytes) =>
+		putActor(importCreature(parseCre({ name, bytes }), services), services);
+	// BG1/BG2 keep only the low three item flag bits (CREImporter.cpp:1997–2006).
+	const slots = (c) =>
+		c.itemSlots
+			.slice(0, 38)
+			.map((i) =>
+				i === 0xffff ? "" : `${c.items[i].resRef}:${c.items[i].charge1}:${c.items[i].flags & 7}`,
+			)
+			.join("|");
+	const spells = (c) => {
+		const known = c.knownSpells.map((s) => `${s.type}:${s.level}:${s.resRef}`).sort();
+		const memorized = c.spellPages.flatMap((p) =>
+			c.memorizedSpells
+				.slice(p.memorizedIndex, p.memorizedIndex + p.memorizedCount)
+				.map((s) => `${p.type}:${p.level}:${s.resRef}:${s.flags}`),
+		);
+		const pages = c.spellPages.map((p) => `${p.type}:${p.level}:${p.slotCount}`).sort();
+		return `${known}/${memorized.sort()}/${pages}`;
+	};
+	let dropped = 0;
+	for (const { resRef, bytes } of await loadDemoCres()) {
+		const before = parseCre({ name: resRef, bytes });
+		const once = write(resRef, bytes);
+		const after = parseCre({ name: resRef, bytes: once });
+		for (const key of [
+			"longStrRef",
+			"xp",
+			"gold",
+			"hp",
+			"maxHp",
+			"animId",
+			"kit",
+			"class",
+			"scriptName",
+		])
+			assert.equal(after[key], before[key], `${resRef} ${key}`);
+		assert.equal(slots(after), slots(before), `${resRef} items`);
+		assert.equal(spells(after), spells(before), `${resRef} spells`);
+		// while-equipped, unsaved and expired effects are not persistent (Effect::Persistent)
+		const unsaved = before.effects.filter((e) =>
+			[2, 5, 8, 11].includes(decodeCreEffect(e.bytes).timingMode),
+		);
+		assert.equal(after.effects.length, before.effects.length - unsaved.length, `${resRef} effects`);
+		dropped += unsaved.length;
+		assert.deepEqual(write(resRef, once), once, `${resRef} is not a fixpoint`);
+	}
+	assert.equal(dropped, 2, "the demo's two while-equipped CRE effects");
+});

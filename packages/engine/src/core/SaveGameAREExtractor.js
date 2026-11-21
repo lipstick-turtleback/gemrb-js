@@ -109,13 +109,14 @@ export class SaveGameAREExtractor {
 		const saveGameStream = this.saveGame.getSave();
 		if (!saveGameStream) return GEM_ERROR;
 		saveGameStream.seek(this.areLocations.get(key), GEM_STREAM_START);
-		saveGameStream.readDword(); // declen
+		const declen = saveGameStream.readDword();
 		const complen = saveGameStream.readDword();
 		const cached = this.services.cacheCompressedStream?.(
 			saveGameStream,
 			`${key}.are`,
 			complen,
 			true,
+			declen,
 		);
 		const returnValue = cached ? GEM_OK : GEM_ERROR;
 		this.areLocations.delete(key);

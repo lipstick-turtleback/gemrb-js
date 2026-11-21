@@ -1,116 +1,1104 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Host game-UI renderer: decode a CHU window (background MOS + Button/Label controls)
-// into an offscreen canvas using the ported CHUImporter/Font/BAM/MOS pipeline. This is
+// Host game-UI renderer: decode a CHU window (background MOS and controls)
+// into a canvas using the ported CHUImporter/Font/BAM/MOS pipeline. This is
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	ButtonFlags,
+	ButtonState,
+	bindLoadWindow,
+	bindMenuWindow,
+	bindOptionsWindow,
+	bindPortraitWindow,
+	bindRecordsWindow,
+	bindSaveWindow,
+	bindStoreShoppingWindow,
+	ControlAction,
 	ControlType,
+	closeInventoryWindow,
 	createWindowFromChu,
+	EventMgr,
+	EventType,
 	extToType,
+	GEM_KEY,
+	GEM_MB,
+	getDraggedItem,
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	initInventoryWindow,
+	LabelFlags,
 	LOG_LEVEL,
-	loadBamFont,
+	ModalShadow,
 	mainLogger,
-	parseBam,
+	onDropItemToPC,
+	Point,
 	parseChu,
-	parseMos,
+	Region,
+	ScrollView,
+	STRING_FLAGS,
+	TextContainer,
+	updateActorDescription,
+	updateInventoryWindow,
+	WindowAction,
+	WindowManager,
 } from "@grb/engine";
+import { createCanvasVideo } from "@grb/platform-web/canvas-video";
+import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
-/** Never skip missing GUI art silently: one warning per resource (specs/logging.md). */
-const warnArt = (owner, what, err) =>
-	mainLogger.once(
-		`${owner}:${what}`,
-		LOG_LEVEL.WARNING,
-		owner,
-		"{}{}",
-		what,
-		err ? `: ${err?.message ?? err}` : "",
+/** Button::DrawLabel's flag → IE_FONT_ALIGN_* mapping (Button.cpp:229–247). */
+function buttonAlign(flags) {
+	let align = IE_FONT_ALIGN_CENTER;
+	if (flags & ButtonFlags.ALIGN_LEFT) align = 0;
+	else if (flags & ButtonFlags.ALIGN_RIGHT) align = IE_FONT_ALIGN_RIGHT;
+	if (flags & ButtonFlags.ALIGN_TOP) align |= IE_FONT_ALIGN_TOP;
+	else if (flags & ButtonFlags.ALIGN_BOTTOM) align |= IE_FONT_ALIGN_BOTTOM;
+	return align;
+}
+
+function glyphCanvas(glyph) {
+	const { pixels, size } = glyph;
+	if (!pixels || size.w <= 0 || size.h <= 0) return null;
+	const canvas = document.createElement("canvas");
+	canvas.width = size.w;
+	canvas.height = size.h;
+	const clamped = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length);
+	canvas.getContext("2d").putImageData(new ImageData(clamped, size.w, size.h), 0, 0);
+	return canvas;
+}
+
+const labelFontCache = new WeakMap();
+let nextLabelFont = 0;
+
+/** Interface::LoadFonts (Interface.cpp:1246–1284). The browser rasterizes the preferred TTF. */
+async function loadLabelFonts(eng, controls) {
+	let cache = labelFontCache.get(eng);
+	if (!cache) {
+		cache = new Map();
+		labelFontCache.set(eng, cache);
+	}
+	const refs = new Set(
+		controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.font.toUpperCase()),
 	);
+	const table = eng.gameData.loadTable("fonts", true);
+	const fonts = new Map();
+	if (!table) return fonts;
+	const refColumn = table.getColumnIndex("RESREF");
+	const nameColumn = table.getColumnIndex("FONT_NAME");
+	const sizeColumn = table.getColumnIndex("PX_SIZE");
+	const flagsColumn = table.getColumnIndex("FLAGS");
+	await Promise.all(
+		Array.from({ length: table.getRowCount() }, async (_, row) => {
+			const ref = table.queryField(row, refColumn).toUpperCase();
+			if (!refs.has(ref) || table.queryFieldSigned(row, flagsColumn) & 1) return;
+			const name = table.queryField(row, nameColumn);
+			if (!cache.has(name)) {
+				cache.set(
+					name,
+					(async () => {
+						try {
+							const bytes = await eng.scheduler.getBytes(name, extToType("ttf"));
+							if (!bytes) return null; // ResourceManager.cpp:194–213 falls back to BAM
+							const face = await new FontFace(`grb-chu-${++nextLabelFont}`, bytes).load();
+							document.fonts.add(face);
+							return face.family;
+						} catch (error) {
+							mainLogger.warning("GUI", "Could not load CHU font {}: {}", name, error.message);
+							return null;
+						}
+					})(),
+				);
+			}
+			const family = await cache.get(name);
+			const size = table.queryFieldSigned(row, sizeColumn);
+			if (family && size > 0) fonts.set(ref, { family, size });
+		}),
+	);
+	return fonts;
+}
 
-async function bitmapFromRgba(rgba, w, h) {
-	const clamped = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length);
-	return createImageBitmap(new ImageData(clamped, w, h));
+/** ScrollView.cpp:65–84 clips children of ContentView to each scroll viewport. */
+function clipToContent(view, frame) {
+	let visible = frame;
+	let child = view;
+	for (let parent = child.superView; parent; parent = parent.superView) {
+		if (!parent.isVisible()) return new Region();
+		if (parent instanceof ScrollView && child === parent.contentView) {
+			const viewport = parent.contentRegion();
+			visible = visible.intersect(
+				new Region(parent.convertPointToWindow(viewport.origin), viewport.size),
+			);
+		}
+		child = parent;
+	}
+	return visible;
+}
+
+/** Project the engine's wrapped lines and scroll offset into clipped DOM text. */
+function mountTextArea(overlay, win, area, id) {
+	const { scrollview, textContainer } = area;
+	const { margin, font } = textContainer;
+	const clip = document.createElement("div");
+	clip.className = "chu-text-area";
+	clip.id = id;
+	clip.tabIndex = 0;
+	clip.setAttribute("role", "region");
+	clip.setAttribute("aria-label", "Text area");
+	clip.addEventListener("focus", () => win.setFocused(area));
+	clip.dataset.controlId = area.controlId;
+	clip.style.lineHeight = `${font.LineHeight}px`;
+	clip.style.fontSize = `${Math.max(1, font.LineHeight - 1)}px`;
+	if (area.textColor) {
+		const { r, g, b } = area.textColor;
+		clip.style.color = `rgb(${r}, ${g}, ${b})`;
+	}
+	const content = document.createElement("div");
+	let lines;
+	clip.appendChild(content);
+	overlay.appendChild(clip);
+	return () => {
+		if (lines !== textContainer.lines) {
+			lines = textContainer.lines;
+			content.replaceChildren(
+				...lines.map(({ start, end, y }) => {
+					const row = document.createElement("div");
+					row.style.top = `${y}px`;
+					row.textContent = textContainer.text.slice(start, end).replace(/[\r\n]/gu, "");
+					return row;
+				}),
+			);
+		}
+		const region = scrollview.contentRegion();
+		const origin = scrollview.convertPointToWindow(region.origin);
+		const visible = clipToContent(
+			area,
+			new Region(origin.x, origin.y + margin.top, region.w, region.h - margin.top - margin.bottom),
+		);
+		clip.hidden = !area.isVisible() || visible.size.isInvalid();
+		if (clip.hidden) return;
+		clip.style.left = `${visible.x}px`;
+		clip.style.top = `${visible.y}px`;
+		clip.style.width = `${visible.w}px`;
+		clip.style.height = `${visible.h}px`;
+		const p = textContainer.convertPointToWindow(new Point());
+		content.style.transform = `translate(${p.x + margin.left - visible.x}px, ${p.y - visible.y}px)`;
+	};
+}
+
+/** Browser focus sits above the painted bar; values and movement stay in the engine. */
+function mountScrollbar(overlay, win, bar, textId) {
+	const target = document.createElement("div");
+	target.className = "chu-scrollbar";
+	if (bar.controlId != null) target.dataset.controlId = bar.controlId;
+	target.tabIndex = 0;
+	target.setAttribute("aria-label", "Scrollbar");
+	if (textId) {
+		target.setAttribute("role", "scrollbar");
+		target.setAttribute("aria-controls", textId);
+		target.setAttribute("aria-orientation", "vertical");
+	} else {
+		target.setAttribute("role", "group");
+	}
+	target.addEventListener("focus", () => win.setFocused(bar));
+	overlay.appendChild(target);
+	return () => {
+		const origin = bar.convertPointToWindow(new Point());
+		const visible = clipToContent(bar, new Region(origin, bar.frame.size));
+		target.hidden = !bar.isVisible() || visible.size.isInvalid();
+		if (target.hidden) return;
+		target.tabIndex = bar.isDisabled() ? -1 : 0;
+		target.style.left = `${visible.x}px`;
+		target.style.top = `${visible.y}px`;
+		target.style.width = `${visible.w}px`;
+		target.style.height = `${visible.h}px`;
+		if (textId) {
+			target.setAttribute("aria-valuemin", bar.min);
+			target.setAttribute("aria-valuemax", bar.max);
+			target.setAttribute("aria-valuenow", bar.value);
+		}
+	};
+}
+
+function mountCaption(overlay, win, control, activate, getString, iconButton = false, nativeFont, keepDisabled = false) {
+	const button = control.ControlType === ControlType.BUTTON;
+	const target = document.createElement(button ? "button" : "div");
+	target.className = button ? "chu-button" : "chu-label";
+	if (button) {
+		target.type = "button";
+		target.dataset.controlId = control.controlId;
+		target.addEventListener("focus", () => win.setFocused(control));
+		target.addEventListener("click", (event) => {
+			// Native Space and assistive activation follow the engine's focused action.
+			if (event.detail === 0) activate(control);
+		});
+	} else {
+		const a = control.alignment;
+		target.style.textAlign =
+			a & IE_FONT_ALIGN_RIGHT ? "right" : a & IE_FONT_ALIGN_CENTER ? "center" : "left";
+		target.style.alignContent =
+			a & IE_FONT_ALIGN_TOP ? "start" : a & IE_FONT_ALIGN_BOTTOM ? "end" : "center";
+		if (nativeFont) {
+			target.style.fontFamily = nativeFont.family;
+			target.style.fontSize = `${nativeFont.size}px`;
+			if (control.flags & LabelFlags.UseColor && control.textColor) {
+				const { r, g, b } = control.textColor;
+				target.style.color = `rgb(${r}, ${g}, ${b})`;
+			}
+		} else if (control.font) {
+			target.style.fontSize = `${Math.max(1, control.font.LineHeight - 1)}px`;
+		}
+	}
+	overlay.appendChild(target);
+	return () => {
+		const p = control.convertPointToWindow(new Point());
+		const frame = clipToContent(control, new Region(p, control.frame.size));
+		const action =
+			!iconButton ||
+			control.supportsAction(ControlAction.Click) ||
+			control.supportsAction(ControlAction.DragDropDest);
+		target.hidden = (!action && !keepDisabled) || !control.isVisible() || frame.size.isInvalid();
+		const caption = button ? control.buttonText() : control.text;
+		target.textContent = iconButton ? "" : caption;
+		const portrait = control.portrait;
+		if (portrait) {
+			target.dataset.partySlot = control.value;
+			target.classList.add("chu-portrait");
+			target.textContent = `${portrait.hp}/${portrait.maxHP}`;
+			target.setAttribute("aria-pressed", String(portrait.selected));
+		}
+		if (iconButton) {
+			const tip = control.tooltip;
+			const name = (typeof tip === "number" ? getString(tip) : tip) || caption;
+			target.title = name || "Equipment slot";
+			target.setAttribute("aria-label", target.title);
+		}
+		if (button) {
+			target.disabled = control.isDisabled();
+			if (control.flags & ButtonFlags.CHECKBOX) {
+				target.setAttribute("aria-pressed", String(control.state === ButtonState.SELECTED));
+			}
+		}
+		target.style.inset = `${frame.y}px auto auto ${frame.x}px`;
+		target.style.width = `${frame.w}px`;
+		target.style.height = `${frame.h}px`;
+	};
+}
+
+/** The engine Slider owns the authored knob geometry and all input. */
+function mountSlider(layer, win, control) {
+	const target = document.createElement("div");
+	target.className = "chu-slider";
+	target.dataset.controlId = control.controlId;
+	target.setAttribute("role", "slider");
+	target.setAttribute("aria-label", control.tooltip || "Slider");
+	target.setAttribute("aria-valuemin", 0);
+	target.setAttribute("aria-valuemax", Math.max(0, control.knobStepsCount - 1));
+	target.addEventListener("focus", () => win.setFocused(control));
+	layer.appendChild(target);
+	return () => {
+		const origin = control.convertPointToWindow(new Point());
+		const frame = clipToContent(control, new Region(origin, control.frame.size));
+		target.hidden = !control.isVisible() || frame.size.isInvalid();
+		target.tabIndex = control.isDisabled() ? -1 : 0;
+		target.setAttribute("aria-disabled", String(control.isDisabled()));
+		target.setAttribute("aria-valuenow", control.getPosition());
+		target.style.inset = `${frame.y}px auto auto ${frame.x}px`;
+		target.style.width = `${frame.w}px`;
+		target.style.height = `${frame.h}px`;
+	};
+}
+
+/** CHU geometry with native text entry, selection and IME. */
+function mountTextEdit(layer, win, control, repaint, label) {
+	const multiline = control.ControlType === ControlType.TEXTAREA;
+	const input = document.createElement(multiline ? "textarea" : "input");
+	if (!multiline) {
+		input.type = "text";
+		input.maxLength = control.maxLength;
+		if (control.numeric) input.inputMode = "numeric";
+	}
+	input.className = "chu-edit";
+	input.dataset.controlId = control.controlId;
+	input.setAttribute("aria-label", label);
+	if (control.font) input.style.fontSize = `${Math.max(1, control.font.LineHeight - 1)}px`;
+	if (control.textColor) {
+		const { r, g, b } = control.textColor;
+		input.style.color = `rgb(${r}, ${g}, ${b})`;
+	}
+	input.addEventListener("focus", () => win.setFocused(control));
+	let composing = false;
+	const edit = () => {
+		if (composing) return;
+		if (control.numeric) input.value = input.value.replace(/\D/gu, "");
+		control.setText(input.value);
+		repaint();
+	};
+	input.addEventListener("input", (event) => {
+		if (!event.isComposing) edit();
+	});
+	input.addEventListener("compositionstart", () => {
+		composing = true;
+	});
+	input.addEventListener("compositionend", () => {
+		composing = false;
+		edit();
+	});
+	layer.appendChild(input);
+	return () => {
+		const origin = control.convertPointToWindow(new Point());
+		const frame = clipToContent(control, new Region(origin, control.frame.size));
+		input.hidden = !control.isVisible() || frame.size.isInvalid();
+		input.disabled = control.isDisabled();
+		const text = control.queryText();
+		const value = multiline ? text.replace(/\r\n?/gu, "\n") : text;
+		if (!composing && input.value !== value) input.value = value;
+		input.style.inset = `${frame.y}px auto auto ${frame.x}px`;
+		input.style.width = `${frame.w}px`;
+		input.style.height = `${frame.h}px`;
+	};
+}
+
+function tabStops(layer) {
+	return [
+		...layer.querySelectorAll('[tabindex="0"], .chu-button:enabled, .chu-edit:enabled'),
+	].filter((element) => !element.hidden);
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
-export async function renderGuiWindow(eng, chuName, winIndex, compression, services = {}) {
+export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
+	const draggedItem = () => getDraggedItem(eng.gameData);
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
-	if (!chuBytes) return null;
-	const chu = parseChu(chuBytes, chuName);
-	const w = chu.windows[winIndex];
-	if (!w) return null;
-
-	// prefetch label strings + fonts so the sync getString/getFont seams resolve
-	const labels = chu.controls.filter((c) => c.type === ControlType.LABEL);
-	await Promise.all(labels.map((l) => eng.prefetchString?.(l.textStrRef).catch(() => {})));
-	const fonts = new Map();
-	for (const ref of new Set(labels.map((l) => l.font).filter(Boolean))) {
-		const b = await eng.scheduler.getBytes(ref, extToType("bam")).catch(() => null);
-		if (b) {
-			const bam = await parseBam({ name: ref, bytes: b }, { compression });
-			fonts.set(ref, loadBamFont(bam, ref));
-		} else warnArt("Font", `font BAM ${ref} missing (${chuName} window ${winIndex})`);
+	if (!chuBytes) {
+		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
+		return null;
 	}
-	const win = createWindowFromChu(chu, winIndex, {
-		getString: (r) => eng.getString(r),
-		getFont: (ref) => fonts.get(ref) ?? null,
+	const chu = parseChu(chuBytes, chuName);
+	const winIndexFor = (id, pack = chu) =>
+		pack.windows.findIndex((window) => window.windowId === id);
+	const rootIndex = winIndexFor(winIndex);
+	const w = chu.windows[rootIndex];
+	if (!w) {
+		mainLogger.event(
+			LOG_LEVEL.WARNING,
+			"GUI",
+			{ chuName, window: winIndex },
+			"CHU window unavailable",
+		);
+		return null;
+	}
+
+	// The TLK string service may be asynchronous. BAM fonts are loaded on lookup.
+	const controls = chu.controls.slice(w.firstControlIndex, w.firstControlIndex + w.controlCount);
+	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
+	const records = chuName === "GUIREC" && services.pc;
+	const options = chuName === "GUIOPT" && services.options;
+	const hud = services.hud;
+	const store = chuName === "GUISTORE" && services.store;
+	const load = chuName === "GUILOAD" && services.onLoad;
+	const save = chuName === "GUISAVE" && services.onSave;
+	const slotMenu = load || save;
+	const confirmationBytes = load ? await eng.scheduler.getBytes("GUIOPT", extToType("chu")) : null;
+	if (load && !confirmationBytes) return null;
+	const confirmation = confirmationBytes && parseChu(confirmationBytes, "GUIOPT");
+	const confirmationIndex = confirmation?.windows.findIndex((win) => win.windowId === 4);
+	if (confirmationIndex === -1) return null;
+	const [labelFonts] = await Promise.all([
+		loadLabelFonts(eng, chu.controls.filter(Boolean)),
+		Promise.all([...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {}))),
+	]);
+	const hasFeature = eng.gameData.services.hasFeature;
+	const manager = new WindowManager({
+		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
+		getDraggedItem: draggedItem,
 	});
-	if (chuName === "GUIREC" && services.pc) fillRecordWindow(win, services.pc, services.IE);
+	const createWindow = (index, pack = chu) =>
+		createWindowFromChu(pack, index, {
+			windowManager: manager,
+			getString: (r) => eng.getString(r),
+			getFont: eng.cache.peekBamFont,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+			hasFeature,
+		});
+	const win = createWindow(rootIndex);
+	const hudServices = hud && {
+		...hud,
+		gs: eng.guiScript,
+		game: eng.game,
+		isEE: eng.isEE,
+		getFont: eng.cache.peekBamFont,
+		getAnimation: eng.cache.peekBamFactory,
+		getHours: () => eng.time.getHour(eng.game.gameTime),
+		isPaused: () => eng.isPaused(),
+	};
+	const hudBinding = hud && (winIndex === 0
+		? bindMenuWindow(win, hudServices)
+		: bindPortraitWindow(win, hudServices));
+	hudBinding?.refresh();
+	const footer = store ? createWindow(winIndexFor(3)) : null;
+	// GUISTORE.py:144–165 joins the shopping window and its toolbar along their edges.
+	footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
+	const width = Math.max(w.width, footer?.frame.w ?? 0);
+	const height = w.height + (footer?.frame.h ?? 0);
+	const getString = (ref) => eng.getString(ref);
+	const centeredWindow = (id) => {
+		const dialog = createWindow(winIndexFor(id));
+		dialog.setFrameOrigin(
+			new Point(
+				win.frame.x + Math.trunc((width - dialog.frame.w) / 2),
+				win.frame.y + Math.trunc((height - dialog.frame.h) / 2),
+			),
+		);
+		return dialog;
+	};
+	if (load) {
+		bindLoadWindow(win, {
+			saves: eng.getSaveGames(),
+			getString: (ref) => eng.getString(ref),
+			loadConfirmation() {
+				const dialog = createWindow(confirmationIndex, confirmation);
+				dialog.setFrameOrigin(
+					new Point(
+						win.frame.x + Math.trunc((win.frame.w - dialog.frame.w) / 2),
+						win.frame.y + Math.trunc((win.frame.h - dialog.frame.h) / 2),
+					),
+				);
+				return dialog;
+			},
+			onLoad: services.onLoad,
+		});
+		// The browser opens the load screen over the running game viewport.
+		win.displayModal();
+	}
+	const updateRecords = (pc) => {
+		fillRecordWindow(win, pc, services.IE);
+		updateActorDescription(win, pc, getString);
+		bindRecordsWindow(win, pc, {
+			loadWindow: centeredWindow,
+			game: eng.game,
+			gameData: eng.gameData,
+			time: eng.time,
+			getString: (ref) => eng.getString(ref),
+			createString: eng.createString,
+		});
+	};
+	if (records) updateRecords(services.pc);
+	if (options) {
+		bindOptionsWindow(win, {
+			...options,
+			loadWindow: centeredWindow,
+			getString,
+			gs: eng.guiScript,
+		});
+	}
+	const shopping =
+		store &&
+		bindStoreShoppingWindow(win, footer, {
+			...store,
+			gs: eng.guiScript,
+			isEE: eng.isEE,
+			getPC: () => eng.game.getSelectedPCSingle(),
+			getBackpack: () => eng.slotLayout().backpack,
+			getFont: eng.cache.peekBamFont,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			loadWindow: centeredWindow,
+		});
+	footer?.setEventHandler(WindowAction.Closed, () => win.close());
+
+	// GUIINV.py (InitInventoryWindow + UpdateInventoryWindow) on the selected PC. The
+	// engine's EF_SELECTION → UpdateInventoryWindow refresh is the `refresh` hook here.
+	let inventory = null;
+	if (chuName === "GUIINV" && eng.guiScript) {
+		inventory = {
+			gs: eng.guiScript,
+			isEE: eng.isEE,
+			getPC: () => eng.game.getSelectedPCSingle(),
+			getFont: (ref) => eng.cache.peekBamFont(ref),
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getWindow: () => win,
+			loadWindow: centeredWindow,
+			vars: new Map(),
+			inCombat: () => eng.evaluateString?.("ActuallyInCombat()") ?? false,
+			setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
+			useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
+			openBag: (ref, pc) => {
+				for (const window of [...manager.windows]) window.close();
+				services.onOpenBag(ref, pc);
+			},
+			refresh: () => updateInventoryWindow(win, inventory),
+		};
+		initInventoryWindow(win, inventory);
+		updateInventoryWindow(win, inventory);
+	}
 
 	const canvas = document.createElement("canvas");
-	canvas.width = w.width;
-	canvas.height = w.height;
+	canvas.className = "chu-art";
+	canvas.width = width;
+	canvas.height = height;
+	const video = createCanvasVideo(canvas);
 	const ctx = canvas.getContext("2d");
 
-	if (w.backgroundMos) {
-		const mb = await eng.scheduler.getBytes(w.backgroundMos, extToType("mos")).catch(() => null);
-		if (mb) {
-			try {
-				const mos = await parseMos({ name: w.backgroundMos, bytes: mb }, { compression });
-				const d = mos.decode();
-				ctx.drawImage(await bitmapFromRgba(d.rgba, d.width, d.height), 0, 0);
-			} catch (err) {
-				// V2/PVRZ backgrounds not decoded yet
-				warnArt("Window", `background MOS ${w.backgroundMos} not decodable`, err);
-			}
-		} else warnArt("Window", `background MOS ${w.backgroundMos} missing`);
+	const overlay = document.createElement("div");
+	overlay.className = "chu-preview";
+	if (hud) {
+		overlay.classList.add("chu-hud", winIndex === 0 ? "chu-hud-menu" : "chu-hud-party");
+		overlay.setAttribute("role", winIndex === 0 ? "navigation" : "complementary");
+		overlay.setAttribute("aria-label", winIndex === 0 ? "Game windows" : "Party");
 	}
-
-	const glyphCache = new Map();
-	const glyphBitmap = async (font, chr) => {
-		const key = `${font.LineHeight}:${chr}`;
-		if (glyphCache.has(key)) return glyphCache.get(key);
-		const g = font.getGlyph(chr);
-		const bmp = g.pixels ? await bitmapFromRgba(g.pixels, g.size.w, g.size.h) : null;
-		glyphCache.set(key, bmp);
-		return bmp;
-	};
-
-	for (const ctrl of win.subViews) {
-		const fx = ctrl.frame.x;
-		const fy = ctrl.frame.y;
-		if (ctrl.ControlType === ControlType.LABEL && ctrl.font) {
-			let penX = fx;
-			for (const ch of ctrl.text) {
-				const g = ctrl.font.getGlyph(ch.charCodeAt(0));
-				const bmp = await glyphBitmap(ctrl.font, ch.charCodeAt(0));
-				if (bmp) ctx.drawImage(bmp, penX, fy + g.pos.y);
-				penX += g.size.w;
-			}
-		} else if (ctrl.ControlType === ControlType.BUTTON && ctrl.images?.bam) {
-			const b = await eng.scheduler.getBytes(ctrl.images.bam, extToType("bam")).catch(() => null);
-			if (b) {
-				try {
-					const bam = await parseBam({ name: ctrl.images.bam, bytes: b }, { compression });
-					const cyc = bam.cycles[ctrl.images.cycle] ?? bam.cycles[0];
-					const d = bam.decodeFrame(cyc.firstFrame + (ctrl.images.unpressed ?? 0), null);
-					ctx.drawImage(await bitmapFromRgba(d.rgba, d.w, d.h), fx + d.x, fy + d.y);
-				} catch (err) {
-					warnArt("Control", `button BAM ${ctrl.images.bam} not decodable`, err);
-				}
-			} else warnArt("Control", `button BAM ${ctrl.images.bam} missing`);
+	if (slotMenu) overlay.classList.add("chu-slot-menu");
+	const topWindow = inventory || records || options || store;
+	let closeButton;
+	if (topWindow) {
+		overlay.classList.add("chu-top-window");
+		overlay.setAttribute("role", "dialog");
+		overlay.setAttribute(
+			"aria-label",
+			inventory
+				? "Inventory"
+				: options
+					? "Options"
+					: store
+						? store.session.store.isBag()
+							? "Container"
+							: "Store"
+						: "Character record",
+		);
+	}
+	if (topWindow && !store) {
+		closeButton = document.createElement("button");
+		closeButton.type = "button";
+		closeButton.className = "chu-close";
+		closeButton.textContent = "Close";
+		closeButton.addEventListener("click", () => win.close());
+		overlay.appendChild(closeButton);
+	}
+	overlay.tabIndex = 0;
+	overlay.style.width = `${width}px`;
+	overlay.style.height = `${height}px`;
+	overlay.style.left = `max(0px, calc(50% - ${width / 2}px))`;
+	overlay.style.top = `max(0px, calc(50% - ${height / 2}px))`;
+	overlay.appendChild(canvas);
+	let viewportObserver = null;
+	const events = new EventMgr({
+		windowManager: manager,
+		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
+	});
+	const layers = new Map();
+	const mountWindow = (window, x, y) => {
+		const layer = document.createElement("div");
+		layer.className = "chu-window-content";
+		layer.dataset.windowId = window.windowId;
+		layer.style.inset = `${y}px auto auto ${x}px`;
+		layer.style.width = `${window.frame.w}px`;
+		layer.style.height = `${window.frame.h}px`;
+		if (slotMenu || (window !== win && window !== footer)) {
+			layer.setAttribute("role", "dialog");
+			layer.setAttribute("aria-modal", "true");
+			layer.setAttribute(
+				"aria-label",
+				getString(
+					load
+						? 15590
+						: save
+							? 15588
+							: options
+								? ({ 8: 17165, 10: 17166 }[window.windowId] ?? 13696)
+								: ({ 12: 18003, 17: 10645, 23: 18003 }[window.windowId] ?? 11946),
+				),
+			);
 		}
+		const textIds = new Map();
+		const updates = [];
+		for (const ctrl of window.controls) {
+			if (!ctrl.isVisible() || ctrl.editable || !ctrl.textContainer) continue;
+			const id = `${chuName}-${window.windowId}-text-${ctrl.controlId}`;
+			textIds.set(ctrl, id);
+			updates.push(mountTextArea(layer, window, ctrl, id));
+		}
+		const activate = (control) => {
+			if (manager.modalWindow() && window !== manager.getFocusWindow()) return;
+			manager.focusWindow(window);
+			window.setFocused(control);
+			events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+			if (overlay.isConnected) repaint();
+		};
+		for (const ctrl of window.controls) {
+			const nativeFont = labelFonts.get(ctrl.fontResRef);
+			if (ctrl.ControlType === ControlType.SCROLLBAR) {
+				updates.push(mountScrollbar(layer, window, ctrl, textIds.get(ctrl.textarea)));
+			} else if (options && ctrl.ControlType === ControlType.SLIDER) {
+				updates.push(mountSlider(layer, window, ctrl));
+			} else if (ctrl.ControlType === ControlType.EDIT || ctrl.editable) {
+				const label = ctrl.numeric
+					? "Stack amount"
+					: ctrl.editable
+						? getString(18003)
+						: window.getControl(0x10000000)?.text || "Save game name";
+				updates.push(mountTextEdit(layer, window, ctrl, repaint, label));
+			} else if (
+				(ctrl.ControlType === ControlType.BUTTON && ctrl.text && !ctrl.font) ||
+				(ctrl.ControlType === ControlType.LABEL && (slotMenu || window !== win || nativeFont))
+			) {
+				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
+			} else if (
+				(inventory || options || store || hud) &&
+				ctrl.ControlType === ControlType.BUTTON &&
+				((inventory && window === win) ||
+					ctrl.supportsAction(ControlAction.Click) ||
+					(store && ctrl.font) ||
+					(hud && ctrl.tooltip))
+			) {
+				updates.push(mountCaption(layer, window, ctrl, activate, getString, true, null, Boolean(hud)));
+			}
+		}
+		overlay.appendChild(layer);
+		const projection = { layer, updates };
+		layers.set(window, projection);
+		return projection;
+	};
+	const glyphCache = new WeakMap();
+	/** One line of BAM-font text placed by IE_FONT_ALIGN_* in `frame`. */
+	const drawText = (font, text, frame, align = 0, wrap = false) => {
+		if (!text) return;
+		// Other windows keep their earlier top-left label placement until re-verified.
+		const aligned = inventory !== null || store || hud;
+		let top = frame.y;
+		let lines = [{ text, y: 0 }];
+		const lineHeight = font.LineHeight;
+		// Label::DrawSelf (Label.cpp:25–32) bounds the font layout to the label region.
+		if (wrap && frame.h >= lineHeight * 2 && font.stringSizeWidth(text) > frame.w) {
+			const layout = new TextContainer(new Region(0, 0, frame.w, frame.h), font);
+			layout.setText(text);
+			lines = layout.lines
+				.slice(0, Math.floor(frame.h / lineHeight))
+				.map(({ start, end, y }) => ({ text: text.slice(start, end).trim(), y }));
+		}
+		if (aligned) {
+			const textHeight = lines.length * lineHeight;
+			if (align & IE_FONT_ALIGN_BOTTOM) top = frame.y + frame.h - textHeight;
+			else if (!(align & IE_FONT_ALIGN_TOP))
+				top = frame.y + Math.trunc((frame.h - textHeight) / 2);
+		}
+		if (wrap) {
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(frame.x, frame.y, frame.w, frame.h);
+			ctx.clip();
+		}
+		for (const line of lines) {
+			let penX = frame.x;
+			if (aligned) {
+				const width = font.stringSizeWidth(line.text);
+				if (align & IE_FONT_ALIGN_RIGHT) penX += frame.w - width;
+				else if (align & IE_FONT_ALIGN_CENTER) penX += Math.trunc((frame.w - width) / 2);
+			}
+			for (const ch of line.text) {
+				const glyph = font.getGlyph(ch.charCodeAt(0));
+				if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
+				const bitmap = glyphCache.get(glyph);
+				if (bitmap) ctx.drawImage(bitmap, penX, top + line.y + glyph.pos.y);
+				penX += glyph.size.w;
+			}
+		}
+		if (wrap) ctx.restore();
+	};
+	const drawView = (ctrl, x, y, drawLabels) => {
+		if (!ctrl.isVisible()) return;
+		const origin = ctrl.convertPointToWindow(new Point());
+		const frame = new Region(origin.x + x, origin.y + y, ctrl.frame.w, ctrl.frame.h);
+		ctrl.drawBackground(video, frame);
+		if (
+			drawLabels &&
+			ctrl.ControlType === ControlType.LABEL &&
+			ctrl.font &&
+			!labelFonts.has(ctrl.fontResRef)
+		) {
+			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
+		} else if (ctrl.ControlType === ControlType.BUTTON) {
+			ctrl.drawImage(video, { frame, hasFeature });
+			const portrait = ctrl.portrait;
+			if (portrait) {
+				// PortraitWindow.py:27–81,239–250 draws damage and selection against the portrait.
+				const body = new Region(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6);
+				if (portrait.dead) {
+					ctx.fillStyle = "#252525b0";
+					ctx.fillRect(body.x, body.y, body.w, body.h);
+				} else {
+					const ratio = Math.min(1, portrait.hp / Math.max(1, portrait.maxHP));
+					ctx.fillStyle = "#a0000099";
+					ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
+				}
+				if (portrait.selected || portrait.target) {
+					ctx.strokeStyle = portrait.target ? "#ff0" : "#0f0";
+					ctx.strokeRect(body.x + 0.5, body.y + 0.5, body.w - 1, body.h - 1);
+				}
+				if (ctrl.font) {
+					const lineHeight = ctrl.font.LineHeight;
+					const top = body.y + body.h - lineHeight * portrait.icons.length;
+					for (const [row, icons] of portrait.icons.entries()) {
+						drawText(ctrl.font, icons, new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight));
+					}
+				}
+			}
+			// Button::DrawLabel (Button.cpp:224–290) for script-set fonts (stack counts)
+			if (ctrl.font && ctrl.text)
+				drawText(ctrl.font, ctrl.buttonText(), frame, buttonAlign(ctrl.flags));
+		} else if (
+			ctrl.ControlType === ControlType.SLIDER ||
+			ctrl.ControlType === ControlType.SCROLLBAR
+		) {
+			ctrl.drawImage(video, { frame });
+		}
+
+		for (const child of ctrl.subViews) {
+			if (ctrl instanceof ScrollView && child === ctrl.contentView) {
+				// ScrollView.cpp:65–84 clips the content separately from its scrollbar.
+				const clip = ctrl.contentRegion();
+				if (clip.size.isInvalid()) continue;
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(frame.x + clip.x, frame.y + clip.y, clip.w, clip.h);
+				ctx.clip();
+				drawView(child, x, y, drawLabels);
+				ctx.restore();
+			} else {
+				drawView(child, x, y, drawLabels);
+			}
+		}
+	};
+	let focusedWindow = win;
+	const repaint = () => {
+		hudBinding?.refresh();
+		overlay.dispatchEvent(new Event("chu-repaint"));
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		const modal = manager.modalWindow();
+		if (closeButton) closeButton.disabled = Boolean(modal);
+		const focus = manager.getFocusWindow();
+		const previous = layers.get(focusedWindow);
+		if (focusedWindow !== focus && previous?.layer.contains(document.activeElement)) {
+			previous.lastFocused = document.activeElement;
+		}
+		for (const [window, { layer }] of layers) {
+			if (manager.isOpenWindow(window)) continue;
+			layer.remove();
+			layers.delete(window);
+		}
+		for (const window of manager.windows.toReversed()) {
+			if (!window.isVisible()) continue;
+			if (window === modal && window.modalShadow !== ModalShadow.None) {
+				ctx.fillStyle = window.modalShadow === ModalShadow.Gray ? "#0008" : "#000";
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+			}
+			const x = window.frame.x - win.frame.x;
+			const y = window.frame.y - win.frame.y;
+			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
+			drawView(window, x, y, window === win && !slotMenu);
+			layer.inert = modal !== null && window !== modal;
+			// Parent text is above the composed canvas, so hide it under the modal.
+			layer.style.visibility = layer.inert ? "hidden" : "";
+			for (const update of updates) update();
+		}
+		const changedWindow = focusedWindow !== focus;
+		const control = focus?.focusedView();
+		if (changedWindow || control?.editable) {
+			focusedWindow = focus;
+			const current = layers.get(focus);
+			const stops = current ? tabStops(current.layer) : [];
+			const id = control?.controlId;
+			const element =
+				changedWindow && stops.includes(current?.lastFocused)
+					? current.lastFocused
+					: stops.find((stop) => id != null && Number(stop.dataset.controlId) === id);
+			const target = element ?? (changedWindow ? ((modal ? stops[0] : null) ?? overlay) : null);
+			if (target && target !== document.activeElement) target.focus({ preventScroll: true });
+		}
+	};
+	if (save) {
+		bindSaveWindow(win, {
+			saves: eng.getSaveGames(),
+			getString,
+			loadWindow: (id) => createWindow(chu.windows.findIndex((window) => window.windowId === id)),
+			preview: services.preview,
+			chapter: eng.game.getGlobal("CHAPTER", 0),
+			onSave: services.onSave,
+			onDelete: services.onDelete,
+			onSlotsChanged: () => {
+				if (overlay.isConnected) repaint();
+			},
+		});
+		win.displayModal();
 	}
-	return canvas;
+	const giveItem = (pc) => {
+		if (!inventory || manager.modalWindow() || !draggedItem()) return false;
+		onDropItemToPC(inventory, pc);
+		repaint();
+		return true;
+	};
+	bindPointer(overlay, win, { width, height }, events, repaint, (event) => {
+		if (!draggedItem() || event.button !== 0) return;
+		const portrait = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest("[data-party-slot]");
+		const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
+		if (pc) giveItem(pc);
+	});
+	if (hud?.swapPortraits && winIndex === 1) {
+		let source;
+		overlay.addEventListener("pointerdown", (event) => {
+			source = event.button === 0 && Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
+		});
+		overlay.addEventListener("pointerup", (event) => {
+			const target = Number(document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-party-slot]")?.dataset.partySlot);
+			if (source && target && source !== target && !draggedItem()) {
+				hud.swapPortraits(source, target);
+				repaint();
+			}
+			source = null;
+		});
+	}
+	if (inventory) mountDragCursor(overlay, win, draggedItem);
+	const dispatchKey = (event) => {
+		if (event.key === "Tab") {
+			const modal = manager.modalWindow();
+			if (modal && event.type === "keydown") {
+				const stops = tabStops(layers.get(modal).layer);
+				const index = stops.indexOf(document.activeElement);
+				const offset = event.shiftKey ? -1 : 1;
+				const next =
+					index < 0 || !stops.length
+						? event.shiftKey
+							? stops.length - 1
+							: 0
+						: (index + offset + stops.length) % stops.length;
+				(stops[next] ?? overlay).focus({ preventScroll: true });
+				event.preventDefault();
+			}
+			return;
+		}
+		if (event.metaKey) return;
+		if (event.target.matches?.(".chu-edit")) {
+			if (event.isComposing) return;
+			if (event.key !== "Escape" && !(event.target.tagName === "INPUT" && event.key === "Enter"))
+				return;
+		}
+		const key = keyEventFromDom(event);
+		if (key && events.dispatchEvent(key)) {
+			event.preventDefault();
+			if (overlay.isConnected) repaint();
+		}
+	};
+	overlay.addEventListener("keydown", dispatchKey);
+	overlay.addEventListener("keyup", dispatchKey);
+	win.setEventHandler(WindowAction.Closed, () => {
+		// InventoryClosed: an item still on the cursor goes to the backpack, else the ground
+		if (inventory) closeInventoryWindow(inventory);
+		if (footer?.manager) {
+			footer.setEventHandler(WindowAction.Closed, null);
+			footer.close();
+		}
+		manager.cancelPointerTracking();
+		viewportObserver?.disconnect();
+		overlay.remove();
+		services.onClose?.(overlay);
+	});
+	repaint();
+	return {
+		overlay,
+		refresh() {
+			if (hudBinding?.refresh()) repaint();
+		},
+		attach(stage) {
+			stage.appendChild(overlay);
+			if (hud) {
+				const fit = () => {
+					const scale = stage.clientHeight / height;
+					overlay.style.left = winIndex === 0 ? "0" : "auto";
+					overlay.style.right = winIndex === 1 ? "0" : "auto";
+					overlay.style.top = "0";
+					overlay.style.transform = `scale(${scale})`;
+				};
+				viewportObserver = new ResizeObserver(fit);
+				viewportObserver.observe(stage);
+				fit();
+				return;
+			}
+			if (!slotMenu && !topWindow) return;
+			// Keep the whole CHU visible on browser viewports smaller than the original UI.
+			const fit = () => {
+				const marginX = topWindow ? 184 : 0;
+				const marginY = topWindow ? 76 : 0;
+				const scale = Math.min(
+					1,
+					(stage.clientWidth - marginX) / width,
+					(stage.clientHeight - marginY) / height,
+				);
+				overlay.style.transform = `scale(${scale})`;
+				overlay.style.left = `${(stage.clientWidth - width * scale) / 2}px`;
+				overlay.style.top = `${(stage.clientHeight - height * scale) / 2}px`;
+			};
+			viewportObserver = new ResizeObserver(fit);
+			viewportObserver.observe(stage);
+			fit();
+		},
+		hasModal: () => Boolean(manager.modalWindow()),
+		giveItem,
+		showFeedback(text) {
+			if (!inventory || !overlay.isConnected) return;
+			win.msgSys?.setText(text);
+			repaint();
+		},
+		selectPC(pc) {
+			if ((!inventory && !records && !store) || manager.modalWindow()) return;
+			eng.game.selectPCSingle(pc.InParty);
+			if (inventory) {
+				win.getControl(66)?.setValue(0);
+				inventory.refresh();
+			}
+			if (records) updateRecords(pc);
+			if (shopping) shopping.selectPC();
+			repaint();
+		},
+		close() {
+			for (const window of [...manager.windows]) if (window.manager) window.close();
+		},
+	};
+}
+
+/**
+ * Interface::DragItem sets the item icon as the game window's cursor (Interface.cpp:3155);
+ * the browser projects it as a canvas that follows the pointer over the window.
+ */
+function mountDragCursor(overlay, win, draggedItem) {
+	const cursor = document.createElement("canvas");
+	cursor.className = "chu-drag-cursor";
+	Object.assign(cursor.style, { position: "absolute", pointerEvents: "none", zIndex: "2" });
+	cursor.hidden = true;
+	overlay.appendChild(cursor);
+	let shown = null;
+	let at = null;
+	let warned = null;
+	const place = () => {
+		const op = draggedItem();
+		const sprite = op?.cursor ?? null;
+		if (op && !sprite && warned !== op) {
+			// ItemDragOp found no icon frame: the item is still carried, only unseen
+			warned = op;
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"GUI",
+				{ item: op.item.ItemResRef },
+				"Dragged item has no cursor icon",
+			);
+		}
+		cursor.hidden = !sprite || !at;
+		if (cursor.hidden) return;
+		if (shown !== sprite) {
+			shown = sprite;
+			cursor.width = sprite.Frame.w;
+			cursor.height = sprite.Frame.h;
+			createCanvasVideo(cursor).blitSprite(sprite, new Point(sprite.Frame.x, sprite.Frame.y));
+		}
+		cursor.style.left = `${at.x - sprite.Frame.x}px`;
+		cursor.style.top = `${at.y - sprite.Frame.y}px`;
+	};
+	overlay.addEventListener("pointermove", (event) => {
+		const rect = overlay.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
+		at = new Point(
+			Math.floor(((event.clientX - rect.left) * win.frame.w) / rect.width),
+			Math.floor(((event.clientY - rect.top) * win.frame.h) / rect.height),
+		);
+		place();
+	});
+	overlay.addEventListener("pointerleave", () => {
+		at = null;
+		place();
+	});
+	overlay.addEventListener("chu-repaint", place);
+}
+
+/** DOM pointer capture supplies drag events even outside the preview's bounds. */
+function bindPointer(overlay, win, { width, height }, events, repaint, afterRelease) {
+	let activePointer = null;
+	let repeats = 1;
+	const dispatch = (event, type, delta) => {
+		const rect = overlay.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
+		const pos = new Point(
+			win.frame.x + Math.floor(((event.clientX - rect.left) * width) / rect.width),
+			win.frame.y + Math.floor(((event.clientY - rect.top) * height) / rect.height),
+		);
+		events.dispatchEvent({
+			type,
+			pos,
+			delta,
+			button: [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU][event.button] ?? 0,
+			buttonStates:
+				(event.buttons & 1 ? GEM_MB.ACTION : 0) |
+				(event.buttons & 2 ? GEM_MB.MENU : 0) |
+				(event.buttons & 4 ? GEM_MB.MIDDLE : 0),
+			mod: modifiersFromDom(event),
+			repeats,
+		});
+		if (overlay.isConnected) repaint();
+	};
+	overlay.addEventListener("pointerdown", (event) => {
+		if (
+			activePointer !== null ||
+			(event.button !== 0 && event.button !== 2) ||
+			event.target.closest(".chu-edit, .chu-close")
+		)
+			return;
+		const target =
+			event.target.closest(".chu-text-area, .chu-scrollbar, .chu-slider, .chu-button") ?? overlay;
+		target.focus({ preventScroll: true });
+		activePointer = event.pointerId;
+		repeats = 1;
+		overlay.setPointerCapture(activePointer);
+		dispatch(event, EventType.MouseDown);
+	});
+	// SDL supplies a native repeat count (Control.cpp:271–282). In the browser the
+	// compatibility MouseEvent carries it, in between pointerdown and pointerup.
+	overlay.addEventListener("mousedown", (event) => {
+		if (activePointer === null) return;
+		event.preventDefault();
+		repeats = event.detail || 1;
+	});
+	overlay.addEventListener("pointermove", (event) => {
+		if (event.pointerId === activePointer) dispatch(event, EventType.MouseMove);
+	});
+	overlay.addEventListener("pointerup", (event) => {
+		if (event.pointerId !== activePointer) return;
+		activePointer = null;
+		dispatch(event, EventType.MouseUp);
+		afterRelease(event);
+	});
+	const cancel = (event) => {
+		if (event.pointerId !== activePointer) return;
+		activePointer = null;
+		win.manager?.cancelPointerTracking();
+		repaint();
+	};
+	overlay.addEventListener("pointercancel", cancel);
+	overlay.addEventListener("lostpointercapture", cancel);
+	overlay.addEventListener(
+		"wheel",
+		(event) => {
+			if (event.target.closest("textarea.chu-edit")) return;
+			event.preventDefault();
+			// SDL convention, as in the world input adapter: each DOM event is one click,
+			// scaled by the speed (SDL20Video.cpp:919–938). View.cpp:749–770 divides it back out.
+			const speed = win.manager?.services.getMouseScrollSpeed?.() ?? 1;
+			const delta = new Point(-Math.sign(event.deltaX) * speed, -Math.sign(event.deltaY) * speed);
+			if (!delta.isZero()) dispatch(event, EventType.MouseWheel, delta);
+		},
+		{ passive: false },
+	);
+	overlay.addEventListener("contextmenu", (event) => {
+		if (!event.target.closest(".chu-edit")) event.preventDefault();
+	});
 }
 
 /** GUIREC.py UpdateRecordsWindow control IDs (0x10000000 + offset). */
@@ -132,9 +1120,8 @@ const REC_IDS = {
 
 /** Fill the record window's dynamic labels from the engine actor (GUIREC.py projection). */
 export function fillRecordWindow(win, pc, IE) {
-	const byId = new Map(win.subViews.map((c) => [c.controlId, c]));
 	const set = (id, txt) => {
-		const c = byId.get(id);
+		const c = win.getControl(id);
 		if (c?.setText) c.setText(String(txt));
 	};
 	const stat = (i) => pc.getStat(i);

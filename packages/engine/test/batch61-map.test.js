@@ -146,12 +146,17 @@ test("AnyPCSeesEnemy visible scheduled enemy (Map.cpp:404–415)", () => {
 test("GetRandomEnemySeen pc group picks evil (Map.cpp:417–438)", () => {
 	const m = new AreaMap("test");
 	const evil = { getStat: () => IE.EA_EVILCUTOFF, Pos: new Point(0, 0) };
-	m.services = { getGroup: () => "pc" };
+	const good = { getStat: () => IE.EA_PC, Pos: new Point(0, 0) };
 	m.getAllActorsInRadius = () => [evil];
-	const origin = { Pos: new Point(0, 0), getVisualRange: () => 30 };
-	assert.equal(m.getRandomEnemySeen(origin), evil);
-	m.services = { getGroup: () => "neutral" };
+	// GetGroup (GSUtils.cpp:1920–1929) reads the origin's EA
+	let ea = IE.EA_PC;
+	const origin = { Pos: new Point(0, 0), getVisualRange: () => 30, getStat: () => ea };
+	assert.equal(m.getRandomEnemySeen(origin), evil, "a PC sees an evil neighbour");
+	ea = IE.EA_NEUTRAL;
 	assert.equal(m.getRandomEnemySeen(origin), null, "neutral has no enemies");
+	ea = IE.EA_ENEMY;
+	m.getAllActorsInRadius = () => [good];
+	assert.equal(m.getRandomEnemySeen(origin), good, "an enemy sees a good neighbour");
 });
 
 // ── ground piles (round 513) ────────────────────────────────────────────────

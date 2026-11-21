@@ -14,7 +14,7 @@
 // can be wrapped directly (SingleObject).
 //
 // Deviations: gamedata (GetScriptedAnimation/Exists/GetResourceStream/
-// LoadTable), the Game (GameTime) and core->Time (defaultTicksPerSec) are
+// LoadTable), the Game (GameTime, our Game.gameTime) and core->Time (defaultTicksPerSec) are
 // injected via options. The ERROR Log calls are presentation (omitted).
 
 import { SClassID } from "../includes/SClassID.js";
@@ -63,7 +63,7 @@ export class VEFObject {
 			this.SingleObject = true;
 			this.ResName = sca.ResName;
 			const entry = new ScheduleEntry();
-			entry.start = this.game.GameTime;
+			entry.start = this.game.gameTime;
 			entry.length = sca.Duration === 0xffffffff ? 0xffffffff : sca.Duration + entry.start;
 			entry.offset = new Point(0, 0);
 			entry.type = VEFTypes.VVC;
@@ -150,7 +150,7 @@ export class VEFObject {
 	/** UpdateDrawingState (VEFObject.cpp:109–148). */
 	updateDrawingState(orientation) {
 		this.drawQueue = [];
-		const GameTime = this.game.GameTime;
+		const GameTime = this.game.gameTime;
 		for (const entry of this.entries) {
 			if (entry.start > GameTime) continue; // outside the cycle
 			if (entry.length < GameTime) continue;
@@ -200,7 +200,7 @@ export class VEFObject {
 		if (!tab) return;
 		this.SingleObject = false;
 		this.ResName = resource;
-		const GameTime = this.game.GameTime;
+		const GameTime = this.game.gameTime;
 		let rows = tab.getRowCount();
 		while (rows--) {
 			const offset = new Point(tab.queryFieldSigned(rows, 0), tab.queryFieldSigned(rows, 1));
@@ -221,7 +221,7 @@ export class VEFObject {
 		const continuous = stream.readDword();
 		stream.seek(49 * 4, GEM_CURRENT_POS); // skip empty fields
 		if (continuous) length = 0xffffffff; // ieDword(-1)
-		this.addEntry(resource, start, length, new Point(0, 0), type, this.game.GameTime);
+		this.addEntry(resource, start, length, new Point(0, 0), type, this.game.gameTime);
 	}
 
 	/** LoadVEF (VEFObject.cpp:226–256). */

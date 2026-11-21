@@ -9,9 +9,70 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WeaponType } from "../src/core/CharAnimations.js";
+import { GUIColors } from "../src/core/DisplayMessage.js";
+import { TargetMode } from "../src/core/GUI/GameControl.js";
+import { GFFlags } from "../src/core/globals.js";
+import { IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
+import { GA } from "../src/includes/ie_stats.js";
+import { HCStrings } from "../src/includes/strrefs.js";
+import { getQuickWeapon, setEquippedQuickSlot } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
+
+test("an unassigned quick weapon bypasses the inventory slot accessor", () => {
+	const actor = { getQuickSlot: () => 0xffff, inventory: new Inventory() };
+	assert.throws(() => actor.inventory.getSlotItem(0xffff), /Invalid slot/);
+	assert.deepEqual(getQuickWeapon(actor, 3), { slot: 0xffff, item: null });
+});
+
+test("GUI quickslot selection rebuilds the paired offhand and displays an equip error", () => {
+	const calls = [];
+	let shield = 11;
+	const actor = {
+		PCStats: {},
+		inventory: {
+			getUsedWeapon: () => ({ item: null }),
+			getShieldSlot: () => shield,
+			isSlotEmpty: (slot) => slot === -1,
+			unEquipItem: (slot, removeCurse) => {
+				calls.push(["unequip", slot, removeCurse]);
+				return true;
+			},
+			equipItem: (slot) => calls.push(["equip", slot]),
+		},
+		setUsedShield: (ref, type) => calls.push(["shield", ref, type]),
+		setEquippedQuickSlot: (slot, header) => {
+			calls.push(["weapon", slot, header]);
+			shield = 13;
+			return HCStrings.count;
+		},
+	};
+	const gs = {
+		hasFeature: (flag) => flag === GFFlags.HAS_WEAPON_SETS,
+		displaymsg: { displayConstantString: (...args) => calls.push(args) },
+	};
+	assert.equal(setEquippedQuickSlot(gs, actor, 1, 2), true);
+	assert.deepEqual(calls, [
+		["unequip", 11, false],
+		["shield", "", WeaponType.WEAPON_INVALID],
+		["weapon", 1, 2],
+		["equip", 13],
+	]);
+	calls.length = 0;
+	shield = -1;
+	assert.equal(setEquippedQuickSlot(gs, actor, 1, 2), true);
+	assert.deepEqual(calls, [
+		["weapon", 1, 2],
+		["equip", 13],
+	]);
+	calls.length = 0;
+	gs.hasFeature = () => false;
+	actor.setEquippedQuickSlot = () => HCStrings.MagicWeapon;
+	assert.equal(setEquippedQuickSlot(gs, actor, 1), false);
+	assert.deepEqual(calls, [[HCStrings.MagicWeapon, GUIColors.WHITE]]);
+});
 
 async function bootFighter() {
 	const { bootEngine } = await import("../src/boot.js");
@@ -46,29 +107,69 @@ async function bootFighter() {
 
 test("GetQuickSlot: magic slot overrides the quickslot", { skip }, async () => {
 	const { fighter } = await bootFighter();
-	const Inv = fighter.inventory.constructor;
-	const magic = Inv.getMagicSlot();
-	// empty magic slot -> quickslot mapping
-	fighter.inventory.setSlotItem(null, magic);
-	if (fighter.PCStats) {
-		fighter.PCStats.QuickWeaponSlots[0] = Inv.getWeaponSlot();
-		assert.equal(fighter.getQuickSlot(0), Inv.getWeaponSlot());
-	} else {
-		assert.equal(fighter.getQuickSlot(0), Inv.getWeaponSlot());
-	}
+	const magic = Inventory.getMagicSlot();
+	assert.equal(fighter.getQuickSlot(0), Inventory.getWeaponSlot());
+	fighter.inventory.setSlotItem(fighter.inventory.getSlotItem(Inventory.getWeaponSlot()), magic);
+	assert.equal(fighter.getQuickSlot(0), magic);
 });
 
-test("SetEquippedQuickSlot equips the quickslot weapon", { skip }, async () => {
-	const { HCStrings } = await import("../src/includes/strrefs.js");
-	const { fighter } = await bootFighter();
-	const Inv = fighter.inventory.constructor;
-	await fighter.services.gameData?.getItem?.("SW1H01", true);
-	fighter.inventory.addSlotItemRes("SW1H01", Inv.getWeaponSlot(), 0, 0, 0);
-	if (fighter.PCStats) {
-		fighter.PCStats.QuickWeaponSlots[0] = Inv.getWeaponSlot();
-		fighter.PCStats.QuickWeaponHeaders[0] = 0;
-		const r = fighter.setEquippedQuickSlot(0, -1);
-		assert.equal(r, HCStrings.count, "equip succeeds");
-		assert.equal(fighter.inventory.getEquipped(), Inv.getWeaponSlot(), "weapon equipped");
-	}
+test("a new mage enters the starting map with a weapon and two disabled quickslots", {
+	skip,
+}, async () => {
+	const { eng } = await bootFighter();
+	const pc = eng.createPartyMember({ classId: 1, level: 7, animId: 0x6000 });
+	eng.game.joinParty(pc);
+	eng.game.initActorPos(pc);
+	const map = eng.game.getMap(pc.AreaName, true);
+	assert.equal(pc.getCurrentArea(), map);
+	const weapons = eng.slotLayout().weapons.map((_, index) => eng.getQuickWeapon(pc, index));
+	assert.equal(weapons[0].item?.ItemResRef, "SW1H01");
+	assert.equal(weapons[0].slot, pc.inventory.getEquippedSlot());
+	assert.deepEqual(weapons.slice(2), [
+		{ slot: 0xffff, item: null },
+		{ slot: 0xffff, item: null },
+	]);
+	// Actor.cpp:9396 and Inventory.cpp:1325–1349 route an invalid weapon to fists.
+	assert.equal(pc.setEquippedQuickSlot(3, -1), HCStrings.count);
+	assert.equal(pc.inventory.getEquippedSlot(), Inventory.getFistSlot());
+	assert.equal(pc.inventory.getEquippedHeader(), 0);
+});
+
+test("the action bar follows PC quickslot mapping, refuses a cursed switch, and arms attacks", {
+	skip,
+}, async () => {
+	const { eng, fighter } = await bootFighter();
+	const first = Inventory.getWeaponSlot();
+	const third = first + 2;
+	const inv = fighter.inventory;
+	fighter.createStats();
+	inv.addSlotItemRes("SW1H02", third, 0, 0, 0);
+	assert.equal(inv.getSlotItem(third)?.ItemResRef, "SW1H02");
+	assert.equal(fighter.weapSlotCount, 4, "FIGHTER row of numwslot.2da");
+	// Restore a quickslot order different from the physical weapon slots.
+	fighter.setupQuickSlot(18, first, 0);
+	fighter.setupQuickSlot(19, third, 0);
+	fighter.setupQuickSlot(17, first, 0);
+	fighter.reinitQuickSlots();
+	assert.equal(fighter.getQuickSlot(3), third);
+	assert.equal(fighter.setEquippedQuickSlot(1, -1), HCStrings.count);
+	assert.equal(inv.getEquippedSlot(), first);
+	const cursed = inv.getSlotItem(first);
+	cursed.Flags |= IE_INV_ITEM.CURSED;
+	const messages = [];
+	eng.onDisplayString = (text) => messages.push(text);
+	const curseText = await eng.getHCStringAsync(HCStrings.Cursed);
+	assert.ok(curseText);
+	assert.equal(eng.pressQuickWeapon(fighter, 3), false);
+	assert.equal(inv.getEquippedSlot(), first);
+	assert.deepEqual(messages, [curseText]);
+	cursed.Flags &= ~IE_INV_ITEM.CURSED;
+	assert.equal(eng.pressQuickWeapon(fighter, 3), true);
+	assert.equal(inv.getEquippedSlot(), third);
+	assert.equal(eng.control.getTargetMode(), TargetMode.None);
+	assert.equal(eng.pressQuickWeapon(fighter, 3), true);
+	assert.equal(eng.control.getTargetMode(), TargetMode.Attack);
+	assert.equal(eng.control.targetTypes, TargetMode.Attack | GA.NO_DEAD | GA.NO_SELF | GA.NO_HIDDEN);
+	assert.equal(eng.pressQuickWeapon(fighter, 3), true);
+	assert.equal(eng.control.getTargetMode(), TargetMode.None);
 });

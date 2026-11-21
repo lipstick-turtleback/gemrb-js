@@ -4,8 +4,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
 import { nodeCompression } from "@grb/platform-node/compression";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
-import { parseSav, serializeSav } from "../src/plugins/SAVImporter/SAVImporter.js";
+import { BinaryFormatError, GEM_ERROR, UnsupportedFormatError } from "../src/core/errors.js";
+import { extToType } from "../src/core/Resources/resource-types.js";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
+import {
+	createSavedResourceSource,
+	parseSav,
+	serializeSav,
+} from "../src/plugins/SAVImporter/SAVImporter.js";
+import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
 
 const source = (bytes) => ({ name: "synthetic.sav", bytes });
 
@@ -47,7 +54,31 @@ test("SAV round-trips ordered zlib entries and inflates only the requested file"
 	assert.equal(inflates, 2);
 });
 
-test("SAV rejects malformed record boundaries and false decompressed lengths", async () => {
+test("Saved resource lookup lazily exposes only ARE, STO and WMP cache entries", async () => {
+	const files = ["AR0602.ARE", "STORE.STO", "WORLDMAP.WMP", "CHAR.CRE"];
+	const bytes = await serializeSav(
+		files.map((name, index) => ({ name, bytes: Uint8Array.of(index) })),
+		nodeCompression,
+	);
+	let reads = 0;
+	const cache = createSavedResourceSource(parseSav(source(bytes)), {
+		inflateSync(data) {
+			reads++;
+			return nodeCompression.inflateSync(data);
+		},
+	});
+	assert.equal(cache.hasResource("ar0602", extToType("are")), true);
+	assert.equal(cache.getResource("ar0000", extToType("are")), null);
+	assert.equal(cache.getResource("char", extToType("cre")), null);
+	assert.equal(reads, 0);
+	for (const [index, file] of files.slice(0, 3).entries()) {
+		const [ref, ext] = file.toLowerCase().split(".");
+		assert.deepEqual(cache.getResource(ref, extToType(ext)).data, Uint8Array.of(index));
+	}
+	assert.equal(reads, 3);
+});
+
+test("SAV rejects malformed record boundaries and false decompressed lengths", async (t) => {
 	const bytes = await serializeSav(
 		[{ name: "ar0602.are", bytes: new Uint8Array(11) }],
 		nodeCompression,
@@ -71,6 +102,19 @@ test("SAV rejects malformed record boundaries and false decompressed lengths", a
 	await assert.rejects(
 		parseSav(source(bytes)).getBytes("ar0602.are", nodeCompression),
 		BinaryFormatError,
+	);
+	setZLibCodec(nodeCompression);
+	t.after(() => setZLibCodec(null));
+	const archive = parseSav(source(bytes));
+	const extractor = archive.createAREExtractor();
+	assert.equal(extractor.extractARE("ar0602"), GEM_ERROR);
+	assert.equal(cacheDirectory.has(`${CachePath}/ar0602.are`), false);
+	assert.equal(
+		createSavedResourceSource(archive, nodeCompression, extractor).hasResource(
+			"ar0602",
+			extToType("are"),
+		),
+		false,
 	);
 	await assert.rejects(
 		serializeSav([{ name: "../ar0602.are", bytes }], nodeCompression),

@@ -16,3 +16,23 @@ and where the Preact host (`apps/game/ui/`) stands.
 
 Next candidates: party-wide backpacks + Ground column in Inventory, Record tabs with portrait, Known/Memorized book,
 bottom-right icon row, main menu.
+
+## Viewport targets
+
+The owner's viewport targets (2026-11-21, see `docs/engine/decisions.md`):
+
+| Viewport  | Role        | Rule                                                                                        |
+| --------- | ----------- | ------------------------------------------------------------------------------------------- |
+| 1440×900  | Design size | Lay out and judge the HUD at this size                                                      |
+| 1280×720  | Minimum     | Everything fits: no page scroll, no clipping, no HUD piece overlapping another              |
+| 1920×1080 | Maximum     | Extra space is breathing room for the world canvas; the HUD stays at fixed px, no upscaling |
+
+How the host meets them:
+
+- The HUD (toolbar, left rail, party column, bottom dock, game log) uses fixed pixel sizes.
+  Only the world canvas grows.
+- DOM windows (`#gameui .win`) cap their height at the stage minus the dock and a 32px
+  reserve, then scroll their body.
+- The CHU windows (`gui-window.js` `fit()`) scale by `min(1, stage/authored)`. The
+  1024×768 Save/Load screens run at 0.88 at 1280×720 and at 1 from 1440×900 up.
+- The debug drawer docks left of the party column (`--party-w`), so portraits stay clickable.

@@ -67,14 +67,14 @@ test("copyRetainedAREs no save game → GEM_OK (SaveGameAREExtractor.cpp:18–20
 test("extractARE decompresses via injected cache (SaveGameAREExtractor.cpp:88–127)", () => {
 	let cached = null;
 	const ex = new SaveGameAREExtractor(mockSaveGame(buildSav()), {
-		cacheCompressedStream: (_stream, name, complen) => {
-			cached = [name, complen];
+		cacheCompressedStream: (_stream, name, complen, overwrite, declen) => {
+			cached = [name, complen, overwrite, declen];
 			return {};
 		},
 	});
 	ex.registerLocation("AR0100", 0);
 	assert.equal(ex.extractARE("AR0100"), GEM_OK);
-	assert.deepEqual(cached, ["AR0100.are", 4]);
+	assert.deepEqual(cached, ["AR0100.are", 4, true, 100]);
 	assert.equal(ex.areLocations.has("AR0100"), false, "entry removed");
 	assert.equal(ex.extractARE("MISSING"), GEM_OK, "absent key is OK");
 });

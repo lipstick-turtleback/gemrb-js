@@ -279,10 +279,11 @@ test("TurnedBy matches the cleric recorded by Actor.turn", () => {
 	const runtime = initEventRuntime("0x8 TurnedBy(O:Object*)");
 	const cleric = mkActor();
 	cleric.setScriptName("priest");
-	const undead = new Actor({ scriptRuntime: runtime, canSee: () => true });
+	const undead = new Actor({ scriptRuntime: runtime });
 	undead.Modified[IE.IE_GENERAL] = IE.GEN_UNDEAD;
 	undead.Modified[IE.IE_LEVEL] = 12;
-	const area = new AreaMap("turn-test");
+	// Turn needs CanSee (Actor.cpp:5399): same area, in range, and line of sight
+	const area = new AreaMap("turn-test", null, { isVisibleLOS: () => true });
 	area.addActor(cleric, true);
 	area.addActor(undead, true);
 	const evaluate = (sender, objectName) =>
@@ -292,12 +293,10 @@ test("TurnedBy matches the cleric recorded by Actor.turn", () => {
 	assert.equal(evaluate(undead, "priest"), 1);
 	assert.equal(evaluate(undead, "other"), 0);
 
-	const paladin = new Actor({
-		scriptRuntime: runtime,
-		canSee: () => true,
-		idAlignment: () => true,
-		getPaladinLevel: () => 12,
-	});
+	// an evil cleric (GameScript::ID_Alignment(cleric, AL_EVIL), Actor.cpp:5404)
+	cleric.BaseStats[IE.IE_ALIGNMENT] = IE.AL_LAWFUL_EVIL;
+	cleric.Modified[IE.IE_ALIGNMENT] = IE.AL_LAWFUL_EVIL;
+	const paladin = new Actor({ scriptRuntime: runtime, getPaladinLevel: () => 12 });
 	area.addActor(paladin, true);
 	paladin.turn(cleric, 1);
 	assert.equal(evaluate(paladin, "priest"), 1, "evil turning also records the event on a paladin");
@@ -388,4 +387,19 @@ test("secret door detection queues the variant event and tests the resolved door
 		1,
 	);
 	assert.equal(classic.matchTrigger(TRIGGER.secreddoordetected), false);
+});
+
+test("Turn needs the cleric to see the undead (CanSee, Actor.cpp:5398–5401)", () => {
+	const runtime = initEventRuntime("0x8 TurnedBy(O:Object*)");
+	const cleric = mkActor();
+	cleric.setScriptName("priest");
+	const undead = new Actor({ scriptRuntime: runtime });
+	undead.Modified[IE.IE_GENERAL] = IE.GEN_UNDEAD;
+	const area = new AreaMap("turn-blind", null, { isVisibleLOS: () => false });
+	area.addActor(cleric, true);
+	area.addActor(undead, true);
+	undead.turn(cleric, 20);
+	const evaluate = (objectName) =>
+		runtime.evaluateTrigger(trig({ triggerID: 8, objectParameter: { objectName } }), undead);
+	assert.equal(evaluate("priest"), 0, "no line of sight → no turning, no TurnedBy");
 });

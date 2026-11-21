@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { BinaryFormatError } from "../errors.js";
-
-// Reverse of the windows-1252 decode used by DataStream::ReadRTrimString: code points that cp1252
-// remaps (0x80–0x9F, e.g. U+2013 ← 0x96) must encode back to their original byte, otherwise
-// non-ASCII bytes in real data (EE ARE rest-header garbage) do not round-trip.
-const CP1252_REVERSE = (() => {
-	const dec = new TextDecoder("windows-1252");
-	const map = new Map();
-	for (let b = 0x80; b <= 0x9f; b++) map.set(dec.decode(Uint8Array.of(b)), b);
-	return map;
-})();
+import { windows1252Byte } from "../Strings/StringConversion.js";
 
 /** Fixed-width writer helper (ResRefs, char arrays); encodes windows-1252. */
 export function writeFixed(w, s, n) {
 	const chars = [...s];
 	if (chars.length > n) throw new BinaryFormatError(`field too long for ${n}: ${s}`);
-	for (const ch of chars) w.u8(CP1252_REVERSE.get(ch) ?? ch.charCodeAt(0) & 0xff);
+	for (const ch of chars) w.u8(windows1252Byte(ch) ?? ch.charCodeAt(0) & 0xff);
 	w.pad(n - chars.length);
 }
 

@@ -10,9 +10,9 @@
 import { IE } from "../includes/ie_stats.js";
 import { SpecialSpell } from "./GameData.js";
 
-/** CastOnRestHealingAmount (Game.cpp:2014–2024). Caster-level calculation uses the actor service. */
+/** CastOnRestHealingAmount (Game.cpp:2014–2024). */
 function estimateHealing(caster, spell) {
-	const level = caster.services.getAnyActiveCasterLevel?.(caster) ?? 0;
+	const level = caster.getAnyActiveCasterLevel(); // Game.cpp:2019
 	return spell.amount + (spell.bonus_limit > 0 ? Math.min(level, spell.bonus_limit) : 0);
 }
 

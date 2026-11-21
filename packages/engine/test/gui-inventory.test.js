@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bootEngine } from "../src/boot.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventMgr, EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { Window } from "../src/core/GUI/Window.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { ASI, CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
+import { Palette } from "../src/core/Palette.js";
+import { Point, Region } from "../src/core/Region.js";
+import { Color } from "../src/core/RGBAColor.js";
+import { extToType } from "../src/core/Resources/resource-types.js";
+import { STRING_FLAGS } from "../src/core/StringMgr.js";
+import { Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
+import { StoreSession } from "../src/core/StoreSession.js";
+import { bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
+import { inventoryClosed, onDragItem } from "../src/GUIScripts/InventoryCommon.js";
+import { IE } from "../src/includes/ie_stats.js";
+import {
+	dragItem,
+	dropDraggedItem,
+	getContainerItem,
+	getSlotItem,
+	isDraggingItem,
+} from "../src/plugins/GUIScript/GUIScript.js";
+import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
+import { parsePlt } from "../src/plugins/PLTImporter/PLTImporter.js";
+
+test("GUI drag creation routes the release to the destination under the pointer", () => {
+	let item = null;
+	const manager = { services: { getDraggedItem: () => item } };
+	const win = new Window(new Region(0, 0, 100, 40), manager);
+	const source = new Button(new Region(0, 0, 30, 30));
+	const dest = new Button(new Region(50, 0, 30, 30));
+	win.addSubview(source);
+	win.addSubview(dest);
+	let drops = 0;
+	source.setAction(ControlAction.DragDropCreate, () => {
+		item = "item";
+	});
+	dest.setAction(ControlAction.DragDropDest, () => {
+		assert.equal(item, "item");
+		item = null;
+		drops++;
+	});
+	win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(5, 5), GEM_MB.ACTION, true));
+	win.dispatchEvent({
+		type: EventType.MouseMove,
+		pos: new Point(55, 5),
+		buttonStates: GEM_MB.ACTION,
+	});
+	win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(55, 5), GEM_MB.ACTION, false));
+	assert.equal(drops, 1);
+	assert.equal(item, null);
+});
+
+test("PLT decodes bottom-up pixel bands using the selected equipment model colors", () => {
+	const bytes = new Uint8Array(28);
+	bytes.set(new TextEncoder().encode("PLT V1  "));
+	bytes[16] = 1;
+	bytes[20] = 2;
+	bytes.set([255, 0, 6, 0], 24);
+	const palette = new Palette();
+	palette.setColor(6, new Color(12, 34, 56, 255));
+	const colors = [0, 0, 0, 5 << 8, 0, 0, 0, 0];
+	const sprite = parsePlt({ name: "TEST", bytes }).getSprite2D(1, colors, (id) =>
+		id === 5 ? palette : null,
+	);
+	assert.deepEqual([...sprite.pixels], [12, 34, 56, 255, 0, 0, 0, 0]);
+	assert.throws(() => parsePlt({ name: "TEST", bytes: bytes.subarray(0, 26) }));
+});
+
+test("store-backed bags retain stock on refusal and transfer equipment without changing gold", () => {
+	const store = new Store();
+	store.Type = StoreType.BG2Cont;
+	store.Name = "BAG";
+	store.Flags = StoreActionFlags.Buy | StoreActionFlags.Sell;
+	store.purchased_categories = [4];
+	store.Capacity = 1;
+	const arrow = new CREItem();
+	arrow.ItemResRef = "ARROW";
+	arrow.Flags = IE_INV_ITEM.RESELLABLE | IE_INV_ITEM.STACKED;
+	arrow.Usages[0] = 12;
+	arrow.MaxStackAmount = 20;
+	let slotItem = arrow;
+	let space = false;
+	const pc = {
+		inventory: {
+			getSlotItem: () => slotItem,
+			removeItem: () => {
+				const item = slotItem;
+				slotItem = null;
+				return item;
+			},
+			addSlotItem: (item) => {
+				if (!space) return ASI.FAILED;
+				slotItem = item;
+				return ASI.SUCCESS;
+			},
+		},
+	};
+	const game = { partyGold: 12 };
+	const session = new StoreSession(store, {
+		game,
+		services: { getItem: () => ({ ItemType: 4 }), makeItem: (item) => new CREItem(item) },
+	});
+	assert.deepEqual(session.sell(pc, 0), { ok: true, gain: 0 });
+	assert.equal(slotItem, null);
+	assert.equal(store.getBagDepositRefusal(arrow, 4, pc), "bag-full");
+	assert.deepEqual(session.buy(pc, 0), { ok: false, reason: "space" });
+	assert.equal(store.items[0].Usages[0] * store.items[0].AmountInStock, 12);
+	space = true;
+	assert.deepEqual(session.buy(pc, 0), { ok: true, cost: 0 });
+	assert.equal(slotItem.Usages[0], 1);
+	assert.equal(store.items[0].AmountInStock, 11);
+	assert.equal(game.partyGold, 12);
+});
+
+const enabled = process.env.GRB_TEST_DATA === "1";
+
+async function bootInventory(install) {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+	);
+	const logger = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	return bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger,
+	});
+}
+
+test("BG2 inventory lifts stacks, swaps equipment, passes items, and drops them on close", {
+	skip: !enabled && "set GRB_TEST_DATA=1 to use the BG2 demo disc",
+}, async () => {
+	const eng = await bootInventory("bg2-demo/game");
+	await eng.cache.prefetchArea("AR0601");
+	const map = eng.game.getMap("AR0601", true);
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "TEST" });
+	const recipient = eng.createPartyMember({ classId: 1, level: 7, name: "MAGE" });
+	for (const actor of [pc, recipient]) {
+		eng.game.joinParty(actor);
+		map.addActor(actor, true);
+		actor.setPos(new Point(1500, 800), true);
+	}
+	eng.game.selectPCSingle(pc.InParty);
+	const gs = eng.guiScript;
+	const layout = eng.slotLayout();
+	const slots = eng.game.slotTable;
+	const armor = slots.findSlot(layout.armor);
+	const pack = slots.findSlot(layout.backpack[2]);
+	const arrows = slots.findSlot(layout.backpack[3]);
+	const equipped = pc.inventory.getSlotItem(layout.armor);
+	assert.ok(equipped);
+	assert.ok(pc.getBase(IE.IE_ENCUMBRANCE) > 0);
+	dragItem(gs, pc, armor);
+	assert.equal(pc.inventory.getSlotItem(layout.armor), null);
+	assert.equal(dropDraggedItem(gs, pc, pack), ASI.SUCCESS);
+	assert.equal(pc.inventory.getSlotItem(layout.backpack[2]), equipped);
+	dragItem(gs, pc, pack);
+	assert.equal(dropDraggedItem(gs, recipient, slots.findSlot(layout.armor)), ASI.FAILED);
+	recipient.setPos(new Point(5000, 800), true);
+	assert.equal(dropDraggedItem(gs, recipient, -3), ASI.FAILED);
+	recipient.setPos(pc.Pos, true);
+	assert.equal(dropDraggedItem(gs, pc, -1), ASI.SUCCESS);
+	assert.equal(pc.inventory.getSlotItem(layout.armor), equipped);
+	equipped.Flags |= IE_INV_ITEM.CURSED;
+	dragItem(gs, pc, armor);
+	assert.equal(isDraggingItem(gs), false);
+	assert.equal(pc.inventory.getSlotItem(layout.armor), equipped);
+	equipped.Flags &= ~IE_INV_ITEM.CURSED;
+
+	pc.inventory.addSlotItemRes("AROW01", layout.backpack[3], 9, 0, 0);
+	assert.equal(getSlotItem(gs, pc, arrows).Usages0, 9);
+	dragItem(gs, pc, arrows, 4);
+	assert.equal(getSlotItem(gs, pc, arrows).Usages0, 5);
+	assert.equal(getSlotItem(gs, null, 0).Usages0, 4);
+	assert.equal(dropDraggedItem(gs, recipient, -3), ASI.SUCCESS);
+	assert.ok(recipient.inventory.Slots.some((i) => i?.ItemResRef === "AROW01" && i.Usages[0] === 4));
+
+	dragItem(gs, pc, arrows);
+	assert.equal(dropDraggedItem(gs, pc, -2), ASI.SUCCESS);
+	assert.equal(getContainerItem(gs, pc, 0).Usages0, 5);
+	assert.equal(isDraggingItem(gs), false);
+	dragItem(gs, pc, 0, 0, 1);
+	inventoryClosed({ gs, getPC: () => pc });
+	assert.equal(isDraggingItem(gs), false);
+	assert.ok(pc.inventory.Slots.some((i) => i?.ItemResRef === "AROW01" && i.Usages[0] === 5));
+	assert.equal(getContainerItem(gs, pc, 0), null);
+
+	const swapSlot = layout.backpack.at(-1);
+	pc.inventory.addSlotItemRes("POTN08", swapSlot, 1, 0, 0);
+	const existing = pc.inventory.getSlotItem(swapSlot);
+	assert.ok(existing);
+	dragItem(gs, pc, armor);
+	assert.equal(dropDraggedItem(gs, pc, slots.findSlot(swapSlot)), ASI.SWAPPED);
+	assert.equal(pc.inventory.getSlotItem(swapSlot), equipped);
+	assert.equal(getSlotItem(gs, null, 0).ItemResRef, existing.ItemResRef);
+	inventoryClosed({ gs, getPC: () => pc });
+});
+
+test("BG2:EE equipment categories and bag transfers use GemRB's slot rules", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "TEST" });
+	eng.game.joinParty(pc);
+	const gs = eng.guiScript;
+	const layout = eng.slotLayout();
+	const slots = eng.game.slotTable;
+	const [potSlot, bagSlot] = layout.backpack.slice(-2);
+	const potion = slots.findSlot(potSlot);
+	const bag = slots.findSlot(bagSlot);
+	const quick = slots.findSlot(layout.quick[0]);
+	pc.inventory.addSlotItemRes("POTN08", potSlot, 1, 0, 0);
+	pc.inventory.addSlotItemRes("BAG06", bagSlot, 1, 0, 0);
+	dragItem(gs, pc, potion);
+	assert.equal(dropDraggedItem(gs, pc, quick), ASI.SUCCESS);
+	dragItem(gs, pc, quick);
+	onDragItem({ gs, getPC: () => pc, getWindow: () => null, refresh() {} }, { value: bag });
+	assert.equal(isDraggingItem(gs), false);
+	assert.equal(pc.inventory.getSlotItem(bagSlot).ItemResRef, "BAG06");
+	const session = await eng.openStoreSession("BAG06");
+	const index = session.store.items.findIndex((item) => item.ItemResRef === "POTN08");
+	assert.ok(index >= 0);
+	const gold = eng.game.partyGold;
+	assert.deepEqual(session.buy(pc, index), { ok: true, cost: 0 });
+	assert.equal(eng.game.partyGold, gold);
+	assert.ok(pc.inventory.Slots.some((item) => item?.ItemResRef === "POTN08"));
+});
+
+function bindShopping(eng, session) {
+	const bytes = eng.scheduler.getBytesSync("GUISTORE", extToType("chu"));
+	const chu = parseChu(bytes, "GUISTORE");
+	const manager = new WindowManager();
+	const loadWindow = (id) =>
+		createWindowFromChu(chu, chu.windows.findIndex((win) => win.windowId === id), {
+			windowManager: manager,
+			getString: eng.getString,
+			getFont: eng.cache.peekBamFont,
+			getAnimationFactory: eng.cache.peekBamFactory,
+		});
+	const window = loadWindow(2);
+	const footer = loadWindow(3);
+	const shop = bindStoreShoppingWindow(window, footer, {
+		session,
+		gs: eng.guiScript,
+		isEE: eng.isEE,
+		getPC: () => eng.game.getSelectedPCSingle(),
+		getBackpack: () => eng.slotLayout().backpack,
+		getFont: eng.cache.peekBamFont,
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		loadWindow,
+	});
+	return { window, footer, manager, shop };
+}
+
+test("BG2 GUISTORE opens a merchant, shows stock information and charges the selected total", {
+	skip: !enabled && "set GRB_TEST_DATA=1 to use the BG2 demo disc",
+}, async () => {
+	const eng = await bootInventory("bg2-demo/game");
+	const pc = eng.createPartyMember({ classId: 2, name: "BUYER", level: 7 });
+	eng.game.joinParty(pc);
+	eng.game.selectPCSingle(pc.InParty);
+	let opened;
+	let closed = false;
+	eng.onStoreOpen = (ref) => { opened = ref; };
+	eng.onStoreClose = () => { closed = true; };
+	eng.scriptRuntime.setCurrentStore("RIBALD3", pc.getGlobalID());
+	eng.scriptRuntime.setEventFlag(256); // EF_OPENSTORE (Interface.cpp)
+	assert.equal(opened, "RIBALD3");
+	const session = await eng.openStoreSession(opened);
+	const { window, footer, manager } = bindShopping(eng, session);
+	const entry = session.store.items[0];
+	entry.AmountInStock = 3;
+	const cost = session.purchasePrice(entry);
+	const row = window.getControl(5);
+	const buy = window.getControl(2);
+	assert.equal(buy.state, ButtonState.DISABLED);
+	assert.ok(window.getControl(0x10000012).text.includes(row.tooltip));
+	row.performAction(ControlAction.RightClick);
+	assert.equal(manager.modalWindow().windowId, 12);
+	manager.modalWindow().close();
+	row.performAction(ControlAction.Click);
+	assert.equal(row.state, ButtonState.SELECTED);
+	assert.equal(window.getControl(0x1000002b).text, String(cost));
+	row.onMouseUp(new Point(), { button: GEM_MB.ACTION, repeats: 2 });
+	const amount = manager.modalWindow();
+	assert.equal(amount.windowId, 16);
+	amount.getControl(6).setText("2");
+	amount.getControl(6).performAction(ControlAction.CustomAction);
+	assert.equal(window.getControl(0x1000002b).text, String(2 * cost));
+
+	buy.performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow().windowId, 10);
+	assert.equal(eng.game.partyGold, 0);
+	assert.equal(session.store.items[0], entry);
+	manager.modalWindow().close();
+
+	eng.game.addGold(2 * cost + 1);
+	buy.performAction(ControlAction.Click);
+	assert.equal(eng.game.partyGold, 1);
+	assert.equal(entry.AmountInStock, 1);
+	assert.ok(eng.slotLayout().backpack.some((i) => pc.inventory.getSlotItem(i)?.ItemResRef === entry.ItemResRef));
+	footer.getControl(0).performAction(ControlAction.Click);
+	assert.equal(manager.isOpenWindow(window), false);
+	eng.leaveStore(opened);
+	assert.equal(eng.scriptRuntime.getCurrentStore(), null);
+	assert.ok(closed);
+});
+
+test("BG2:EE GUISTORE deposits and withdraws with no gold and follows the selected party member", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+	const first = eng.createPartyMember({ classId: 2, name: "FIRST", level: 7 });
+	const second = eng.createPartyMember({ classId: 2, name: "SECOND", level: 7 });
+	for (const pc of [first, second]) eng.game.joinParty(pc);
+	eng.game.selectPCSingle(first.InParty);
+	const [potion, bag] = eng.slotLayout().backpack.slice(-2);
+	first.inventory.addSlotItemRes("POTN08", potion, 1, 0, 0);
+	first.inventory.addSlotItemRes("BAG06", bag, 1, 0, 0);
+	const session = await eng.openStoreSession("BAG06");
+	const { shop, window } = bindShopping(eng, session);
+	const transfer = window.getControl(3);
+	const stock = session.store.items.length;
+	const gold = eng.game.partyGold;
+	const slots = eng.slotLayout().backpack;
+	const potionIndex = slots.filter((i) => first.inventory.getSlotItem(i)).indexOf(potion);
+	assert.ok(potionIndex >= 0 && potionIndex < 6);
+	window.getControl(13 + potionIndex).performAction(ControlAction.Click);
+	assert.equal(transfer.state, ButtonState.UNPRESSED);
+
+	eng.game.selectPCSingle(second.InParty);
+	shop.selectPC();
+	assert.equal(transfer.state, ButtonState.DISABLED);
+	assert.ok(first.inventory.getSlotItem(potion));
+	eng.game.selectPCSingle(first.InParty);
+	shop.selectPC();
+	window.getControl(13 + potionIndex).performAction(ControlAction.Click);
+	transfer.performAction(ControlAction.Click);
+	assert.equal(first.inventory.getSlotItem(potion), null);
+	assert.equal(session.store.items.length, stock + 1);
+
+	const index = session.store.items.findIndex((item) => item.ItemResRef === "POTN08");
+	window.getControl(11).setValue(index);
+	const visible = index - window.getControl(11).value;
+	window.getControl(5 + visible).performAction(ControlAction.Click);
+	window.getControl(2).performAction(ControlAction.Click);
+	assert.ok(slots.some((i) => first.inventory.getSlotItem(i)?.ItemResRef === "POTN08"));
+	assert.equal(eng.game.partyGold, gold);
+	assert.equal(session.store.items.length, stock);
+	eng.leaveStore("BAG06");
+	assert.equal((await eng.openStoreSession("BAG06")).store.items.length, stock);
+});

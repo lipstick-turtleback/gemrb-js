@@ -128,8 +128,57 @@ export class CREItem {
 	 */
 	resolveExpiry(hour) {
 		if (this.Expired === 0 || this.Expired > 255) return;
-		this.Expired = hour + this.Expired * 24 + 255;
+		this.Expired = (hour + this.Expired * 24 + 255) & 0xffff;
 	}
+}
+
+/**
+ * SanitizeItem (Interface.cpp:3298–3356) — the standalone core->SanitizeItem: every item read
+ * from a CRE/ARE/STO/GAM goes through it (Interface::ReadItem). `svc`: getItem, freeItem,
+ * hasFeature, useAsLibrary.
+ */
+export function sanitizeItem(item, svc) {
+	const { getItem, freeItem = () => {}, hasFeature = () => false, useAsLibrary = false } = svc;
+	item.Flags &= ~(IE_INV_ITEM.STACKED | IE_INV_ITEM.EQUIPPED);
+	// converting IWD items' magic flag
+	if (item.Flags & IE_INV_ITEM.UNDROPPABLE && hasFeature(GFFlags.MAGICBIT)) {
+		item.Flags |= IE_INV_ITEM.MAGICAL;
+		item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
+	}
+	if (hasFeature(GFFlags.NO_UNDROPPABLE)) {
+		item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
+	}
+	const itm = getItem?.(item.ItemResRef, true);
+	if (!itm) return;
+	if (itm.Flags & IE_ITEM.NO_DISPEL) item.Flags |= IE_INV_ITEM.NO_DISPEL;
+	if (itm.Flags & IE_ITEM.NOT_OFFHAND) item.Flags |= IE_INV_ITEM.NOT_OFFHAND;
+	if (itm.Flags & IE_ITEM.ADAMANTINE) item.Flags |= IE_INV_ITEM.ADAMANTINE;
+	item.MaxStackAmount = itm.MaxStackAmount;
+	if (itm.MaxStackAmount) {
+		item.Flags |= IE_INV_ITEM.STACKED;
+		if (item.Usages[0] === 0) item.Usages[0] = 1;
+	} else {
+		sanitizeCharges(item, itm, useAsLibrary);
+	}
+	// simply adding the item flags to the slot
+	if (hasFeature(GFFlags.MAGICBIT)) {
+		item.Flags |= (itm.Flags & ~IE_ITEM.MAGICAL) << 8; // handled above
+	} else {
+		item.Flags |= itm.Flags << 8;
+	}
+	// some slot flags might be affected by the item flags
+	if (!(item.Flags & IE_INV_ITEM.CRITICAL)) {
+		item.Flags |= IE_INV_ITEM.DESTRUCTIBLE;
+	}
+	// pst has no stolen flag, but "steel" in its place
+	if (item.Flags & IE_INV_ITEM.STOLEN2 && !hasFeature(GFFlags.PST_STATE_FLAGS)) {
+		item.Flags |= IE_INV_ITEM.STOLEN;
+	}
+	// auto identify basic items
+	if (!itm.LoreToID) {
+		item.Flags |= IE_INV_ITEM.IDENTIFIED;
+	}
+	freeItem(itm, item.ItemResRef, false);
 }
 
 /**
@@ -176,6 +225,7 @@ import { HCStrings } from "../includes/strrefs.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
+import { resRefEquals } from "./ie_types.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -326,13 +376,15 @@ export class Inventory {
 			hasFeature: () => false,
 			useAsLibrary: false,
 			querySlotType: () => SLOT.ANY,
+			// Interface::CheckItemType (Interface.cpp:3011–3014): the item TYPE's slot mask
+			checkItemType: () => 0,
 			querySlotEffects: () => 0,
 			storeCountItems: () => 0,
 			displayMsg: () => {},
 			// Inventory.cpp:2017 — the real rule (hand slots only; count == "no objection")
 			whyCantEquip: (slot, twohanded, ranged) => this.whyCantEquip(slot, twohanded, ranged),
 			equipItem: (slot) => this.equipItem(slot),
-			breakItemSlot: (slot) => this.killSlot(slot),
+			breakItemSlot: (slot) => this.breakItemSlot(slot),
 			removeSlotEffects: (slot) => this.removeSlotEffects(slot),
 			cacheAllWeaponInfo: () => this.cacheAllWeaponInfo(),
 			// CreateItemCore (GSUtils.cpp) sanitizes via core->SanitizeItem; the port
@@ -357,47 +409,7 @@ export class Inventory {
 	 * Unverified, mechanically translated.
 	 */
 	sanitizeItem(item) {
-		const { getItem, freeItem, hasFeature, useAsLibrary } = this.svc();
-		item.Flags &= ~(IE_INV_ITEM.STACKED | IE_INV_ITEM.EQUIPPED);
-		// converting IWD items' magic flag
-		if (item.Flags & IE_INV_ITEM.UNDROPPABLE && hasFeature(GFFlags.MAGICBIT)) {
-			item.Flags |= IE_INV_ITEM.MAGICAL;
-			item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
-		}
-		if (hasFeature(GFFlags.NO_UNDROPPABLE)) {
-			item.Flags &= ~IE_INV_ITEM.UNDROPPABLE;
-		}
-		const itm = getItem(item.ItemResRef, true);
-		if (!itm) return;
-		if (itm.Flags & IE_ITEM.NO_DISPEL) item.Flags |= IE_INV_ITEM.NO_DISPEL;
-		if (itm.Flags & IE_ITEM.NOT_OFFHAND) item.Flags |= IE_INV_ITEM.NOT_OFFHAND;
-		if (itm.Flags & IE_ITEM.ADAMANTINE) item.Flags |= IE_INV_ITEM.ADAMANTINE;
-		item.MaxStackAmount = itm.MaxStackAmount;
-		if (itm.MaxStackAmount) {
-			item.Flags |= IE_INV_ITEM.STACKED;
-			if (item.Usages[0] === 0) item.Usages[0] = 1;
-		} else {
-			sanitizeCharges(item, itm, useAsLibrary);
-		}
-		// simply adding the item flags to the slot
-		if (hasFeature(GFFlags.MAGICBIT)) {
-			item.Flags |= (itm.Flags & ~IE_ITEM.MAGICAL) << 8; // handled above
-		} else {
-			item.Flags |= itm.Flags << 8;
-		}
-		// some slot flags might be affected by the item flags
-		if (!(item.Flags & IE_INV_ITEM.CRITICAL)) {
-			item.Flags |= IE_INV_ITEM.DESTRUCTIBLE;
-		}
-		// pst has no stolen flag, but "steel" in its place
-		if (item.Flags & IE_INV_ITEM.STOLEN2 && !hasFeature(GFFlags.PST_STATE_FLAGS)) {
-			item.Flags |= IE_INV_ITEM.STOLEN;
-		}
-		// auto identify basic items
-		if (!itm.LoreToID) {
-			item.Flags |= IE_INV_ITEM.IDENTIFIED;
-		}
-		freeItem(itm, item.ItemResRef, false);
+		sanitizeItem(item, this.svc());
 	}
 
 	setInventoryType(arg) {
@@ -460,9 +472,7 @@ export class Inventory {
 				Weight_add(this, slot);
 			}
 		}
-		if (this.Owner?.SetBase) {
-			this.Owner.SetBase(IE.IE_ENCUMBRANCE, this.Weight);
-		}
+		this.Owner?.setBase?.(IE.IE_ENCUMBRANCE, this.Weight); // Inventory.cpp:169–171
 	}
 
 	/** GetSlotItem (Inventory.cpp:894–900). */
@@ -508,7 +518,7 @@ export class Inventory {
 
 	/** CountItems (Inventory.cpp:263–296). */
 	countItems(resRef, stacks, checkBags = false) {
-		const { getItem, querySlotType, storeCountItems } = this.svc();
+		const { getItem, checkItemType, storeCountItems } = this.svc();
 		const ref = resRef?.toLowerCase();
 		let count = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
@@ -527,7 +537,8 @@ export class Inventory {
 			if (!checkBags) continue;
 			const itemStore = getItem(item.ItemResRef);
 			if (!itemStore) continue;
-			if (querySlotType(itemStore.ItemType) & SLOT.BAG) {
+			// maybe in a bag? (core->CheckItemType: the item type's slots, not a slot index)
+			if (checkItemType(itemStore, SLOT.BAG)) {
 				count += storeCountItems(item.ItemResRef, resRef);
 			}
 		}
@@ -606,15 +617,18 @@ export class Inventory {
 	}
 
 	/** DestroyItem (Inventory.cpp:479–528). */
-	destroyItem(resref, flags, count) {
+	destroyItem(resref, flags, countArg) {
 		const { displayMsg } = this.svc();
+		// ieDword count: callers pass ~0 for "all", which is -1 in JS — the stack and break
+		// tests below then stopped after a single item
+		const count = countArg >>> 0;
 		let destructed = 0;
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			if (slot === SLOT_FIST) continue;
 			let item = this.Slots[slot];
 			if (!item) continue;
 			if ((flags & item.Flags) !== flags) continue;
-			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (resref !== "" && !resRefEquals(item.ItemResRef, resref)) continue; // ResRef compare
 			let removed;
 			if (item.Flags & IE_INV_ITEM.STACKED) {
 				removed = item.Usages[0];
@@ -669,7 +683,7 @@ export class Inventory {
 			if (!item) continue;
 			if (flags && (mask & item.Flags) === flags) continue;
 			if (!flags && (mask & item.Flags) !== 0) continue;
-			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (resref !== "" && !resRefEquals(item.ItemResRef, resref)) continue; // ResRef compare
 			return { slot, item: this.removeItem(slot, count) };
 		}
 		return { slot: -1, item: null };
@@ -710,8 +724,9 @@ export class Inventory {
 			if (
 				i >= SLOT_MELEE &&
 				i <= LAST_MELEE &&
-				this.Owner?.GetQuickSlot &&
-				this.Owner.GetQuickSlot(i - SLOT_MELEE) === 0xffff
+				// the slot has been disabled for this actor (Inventory.cpp:643–646)
+				this.Owner?.getQuickSlot &&
+				this.Owner.getQuickSlot(i - SLOT_MELEE) === 0xffff
 			)
 				continue;
 			const part = this.addSlotItem(item, i);
@@ -787,7 +802,7 @@ export class Inventory {
 	itemsAreCompatible(target, source) {
 		if (!target) return true;
 		if (!(source.Flags & IE_INV_ITEM.STACKED)) return false;
-		return target.ItemResRef === source.ItemResRef;
+		return resRefEquals(target.ItemResRef, source.ItemResRef);
 	}
 
 	/** MergeItems (Inventory.cpp:2152–2177). */
@@ -813,14 +828,15 @@ export class Inventory {
 
 	/** DepleteItem (Inventory.cpp:730–766). */
 	depleteItem(flags) {
-		const { getItem, querySlotType } = this.svc();
+		const { getItem, checkItemType } = this.svc();
 		for (const item of this.Slots) {
 			if (!item) continue;
 			if ((item.Flags & (IE_INV_ITEM.CRITICAL | IE_INV_DEPLETABLE)) !== IE_INV_DEPLETABLE) continue;
 			if (!flags) {
 				const itm = getItem(item.ItemResRef);
 				if (!itm) continue;
-				const weapon = querySlotType(itm.ItemType) & SLOT.WEAPON;
+				// usable in a weapon slot ⇒ a weapon (Inventory.cpp:752–753)
+				const weapon = checkItemType(itm, SLOT.WEAPON);
 				if (weapon) continue;
 			}
 			item.Usages = [0, 0, 0];
@@ -855,7 +871,7 @@ export class Inventory {
 			if (!item) return i;
 			if (resref === "") continue;
 			if (!(item.Flags & IE_INV_ITEM.STACKED)) continue;
-			if (item.ItemResRef !== resref) continue;
+			if (!resRefEquals(item.ItemResRef, resref)) continue;
 			if (item.Usages[0] < item.MaxStackAmount) return i;
 		}
 		return -1;
@@ -924,12 +940,14 @@ export class Inventory {
 		}
 	}
 
-	/** CopyFrom (Inventory.cpp:99–128) — duplicate, mark undroppable. */
+	/** CopyFrom(const Actor*) (Inventory.cpp:99–128) — duplicate the source actor's items,
+	 * marked undroppable. */
 	copyFrom(source) {
 		if (!source) return;
-		this.setSlotCount(source.getSlotCount());
-		for (let i = 0; i < source.Slots.length; i++) {
-			const item = source.Slots[i];
+		const inv = source.inventory;
+		this.setSlotCount(inv.getSlotCount());
+		for (let i = 0; i < inv.Slots.length; i++) {
+			const item = inv.Slots[i];
 			if (item) {
 				const tmp = new CREItem();
 				tmp.ItemResRef = item.ItemResRef;
@@ -944,8 +962,8 @@ export class Inventory {
 				}
 			}
 		}
-		this.Equipped = source.getEquipped();
-		this.EquippedHeader = source.getEquippedHeader();
+		this.Equipped = inv.getEquipped(); // preserve the equipped status
+		this.EquippedHeader = inv.getEquippedHeader();
 		this.calculateWeight();
 	}
 
@@ -1156,25 +1174,27 @@ export class Inventory {
 		}
 	}
 
-	/** BreakItemSlot (Inventory.cpp:1706–1732) — mechanical port, unverified. */
+	/** BreakItemSlot (Inventory.cpp:1706–1732). */
 	breakItemSlot(slot) {
 		const ptr = this.#getItemPointer(slot);
 		if (!ptr) return;
-		const { item: itm } = ptr;
+		const { item: itm, creItem } = ptr;
+		const { hasFeature, freeItem, querySlotEffects } = this.svc();
 		let newItem;
 		// magic weapon slot / pst (no breaking) / ranged weapons: just remove, don't break
 		if (
 			slot === SLOT_MAGIC ||
-			this.svc().hasFeature(GFFlags.HAS_PICK_SOUND) ||
+			hasFeature(GFFlags.HAS_PICK_SOUND) ||
 			this.Owner?.weaponInfo[this.Owner.usedLeftHand]?.wflags & 2 /* WEAPON_RANGED */
 		) {
 			newItem = "";
 		} else {
 			newItem = itm.ReplacementItem;
 		}
+		freeItem(itm, creItem.ItemResRef, true);
 		// depends on setSlotItemRes using setSlotItem
 		this.setSlotItemRes(newItem, slot, 0, 0, 0);
-		const slotEffects = this.svc().querySlotEffects(slot);
+		const slotEffects = querySlotEffects(slot);
 		let replaced = false;
 		if (slotEffects === SLOT_EFFECT.MELEE) {
 			replaced = this.equipBestWeapon(EQUIP.MELEE);
@@ -1226,7 +1246,7 @@ export class Inventory {
 		let headerIdx = 0;
 		if (item.getExtHeaderCount() > 1) {
 			if (this.Owner.PCStats) {
-				headerIdx = this.Owner.PCStats.getHeaderForSlot?.(wi.slot) ?? -1;
+				headerIdx = this.Owner.PCStats.getHeaderForSlot(wi.slot) ?? -1;
 				if (headerIdx === -1) headerIdx = 0; // not a quickslot (offhand/shield)
 			} else {
 				headerIdx = this.EquippedHeader;
@@ -1245,7 +1265,7 @@ export class Inventory {
 			const launcherHeader = launcherItem?.getExtHeader(0);
 			if (launcherHeader) {
 				wi.range = launcherHeader.Range + 1;
-				if (launcher.ItemResRef !== weapon.ItemResRef) {
+				if (!resRefEquals(launcher.ItemResRef, weapon.ItemResRef)) {
 					wi.launcherDmgBonus = launcherHeader.DamageBonus;
 					wi.launcherTHAC0Bonus = launcherHeader.THAC0Bonus;
 				} else {
@@ -1482,7 +1502,7 @@ export class Inventory {
 				weaponslot = Inventory.getWeaponQuickSlot(s);
 				newHeader = 0;
 				if (this.Owner.PCStats) {
-					const eheader = this.Owner.PCStats.getHeaderForSlot?.(s) ?? -1;
+					const eheader = this.Owner.PCStats.getHeaderForSlot(s) ?? -1;
 					if (eheader >= 0) newHeader = eheader;
 				}
 				const header = itm.getExtHeader(newHeader);

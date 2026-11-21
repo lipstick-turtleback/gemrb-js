@@ -63,11 +63,15 @@ test("loaded maps prefer the latest matching resref and master insertion preserv
 		loadTable: () => new Table("2DA V1.0\n0\nVALUE\nMASTER 1"),
 		loadMapResource: (name, day) => {
 			entries.push(["load", name, day]);
-			return name === "missing" ? null : new AreaMap(name, tiles(), { masterArea: true });
+			return name === "missing" ? null : spy(new AreaMap(name, tiles(), { masterArea: true }));
 		},
-		enterArea: (area, day) => entries.push(["enter", area.getScriptRef(), day]),
 	});
-	const active = new AreaMap("AR0001", tiles());
+	// GetMap(change) calls the area's ChangeMap(IsDay()) (Game.cpp:700)
+	function spy(area) {
+		area.changeMap = (day) => entries.push(["enter", area.getScriptRef(), day]);
+		return area;
+	}
+	const active = spy(new AreaMap("AR0001", tiles()));
 	game.gameTime = game.time.hour_size * 6;
 	game.addMap(active);
 	assert.equal(game.getMap("ar0001", true), active);

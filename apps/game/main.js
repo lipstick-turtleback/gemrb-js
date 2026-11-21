@@ -15,9 +15,10 @@ import {
 	composeAreaView,
 	FogMapData,
 	FogRenderer,
-	GEM_KEY,
+	GEM_ERROR,
 	GEM_MB,
-	GEM_MOD,
+	GEM_OK,
+	gameplayOptionDefaults,
 	HCStrings,
 	IE,
 	IE_CURSOR,
@@ -26,14 +27,16 @@ import {
 	MAX_ORIENT,
 	MapDebugFlags,
 	mainLogger,
+	PixelFormat,
 	Point,
 	parseBam,
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
-	Sprite2D,
+	StoreType,
 	setVideoDriver,
 	stanceAnimRef,
+	TargetMode,
 	TYPE_BY_EXT,
 } from "@grb/engine";
 
@@ -116,7 +119,12 @@ import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import { createInputService } from "@grb/platform-web/input";
+import {
+	createInputService,
+	keyEventFromDom,
+	modifiersFromDom as modOf,
+} from "@grb/platform-web/input";
+import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
@@ -137,6 +145,12 @@ const time = createTimeService();
 const setStatus = (msg) => {
 	statusEl.textContent = msg;
 };
+
+function reportBootFailure(error) {
+	const message = error?.message ?? String(error);
+	setStatus(`boot failed: ${message}`);
+	mainLogger.event(LOG_LEVEL.ERROR, "Boot", { stack: error?.stack }, "boot failed: {}", message);
+}
 
 /** Real Web Audio playback (ACM/WAV) through the platform AudioService seam. The
  * AudioContext may start suspended until a user gesture; resume it on first input. */
@@ -169,8 +183,77 @@ const warnMissing = (msg) => {
 	mainLogger.warning("CharAnimations", "missing resource: {}", msg);
 };
 
-async function boot(filesystem, label) {
+async function readSaveSlot(filesystem, directory) {
+	if (
+		directory
+			.split("/")
+			.some((part) => !part || part === "." || part === ".." || part.includes("\\"))
+	)
+		throw new Error("The save folder must be a relative path inside the game root");
+	const read = async (name) => {
+		const path = `${directory}/${name}`;
+		const file = await filesystem.open(path);
+		try {
+			return await (file.read?.(0, file.size) ?? file.readSync(0, file.size));
+		} finally {
+			await file.close?.();
+		}
+	};
+	// Interface.cpp:2541–2544 reads the classic loose WMP by WorldMapName.
+	// Keep accepting baldur.wmp for folders made with the earlier browser loader.
+	const map = ["worldmap.wmp", "baldur.wmp"].find((name) =>
+		filesystem.existsSync(`${directory}/${name}`),
+	);
+	const [gam, sav, wmp] = await Promise.all([
+		read("baldur.gam"),
+		read("baldur.sav"),
+		map ? read(map) : undefined,
+	]);
+	mainLogger.event(
+		LOG_LEVEL.MESSAGE,
+		"SaveGame",
+		{ gam: gam.length, sav: sav.length, wmp: wmp?.length ?? 0, map: map ?? null },
+		"Read save folder {}",
+		directory,
+	);
+	return { gam, sav, wmp };
+}
+
+let activeKeyboard = null;
+
+async function boot(gameFilesystem, label, source = {}) {
+	activeKeyboard?.abort();
+	const keyboard = new AbortController();
+	activeKeyboard = keyboard;
+	const params = new URLSearchParams(location.search);
+	const loadButton = document.getElementById("load-game");
+	const saveButton = document.getElementById("save-game");
+	loadButton.disabled = true;
+	saveButton.disabled = true;
+	saveButton.onclick = null;
 	setStatus(`booting ${label}…`);
+	let saves = null;
+	let saveUnavailable = "Browser storage is unavailable";
+	if (navigator.storage?.getDirectory) {
+		try {
+			const levels = {
+				debug: LOG_LEVEL.DEBUG,
+				message: LOG_LEVEL.MESSAGE,
+				warning: LOG_LEVEL.WARNING,
+				error: LOG_LEVEL.ERROR,
+			};
+			const overlay = new SaveFilesystem(gameFilesystem, {
+				log: (level, message, data) =>
+					mainLogger.event(levels[level] ?? LOG_LEVEL.MESSAGE, "SaveStorage", data, "{}", message),
+			});
+			await overlay.prepareSync();
+			saves = overlay;
+		} catch (error) {
+			saveUnavailable = `Browser saves unavailable: ${error.message}`;
+			mainLogger.warning("SaveGame", "{}", saveUnavailable);
+		}
+	}
+	const filesystem = saves ?? gameFilesystem;
 	cleanupSprites(); // free the previous area's decoded frames before loading a new one
 	let suspendedAt = null;
 	let suspendedMs = 0;
@@ -185,13 +268,38 @@ async function boot(filesystem, label) {
 	const eng = await bootEngine({
 		filesystem,
 		compression: webCompression,
-		config: {},
+		config: { MultipleQuickSaves: params.get("multipleQuickSaves") === "1" },
 		video,
 		audio,
 		input,
 		time,
 		getMilliseconds: gameClock,
 	});
+	const gameplayConfigKey = "grb.gameplayOptions";
+	const getGameplayOption = (name) =>
+		name === "Difficulty Level"
+			? eng.game.difficulty
+			: (eng.dictionary.get(name) ?? gameplayOptionDefaults[name]);
+	try {
+		const saved = JSON.parse(localStorage.getItem(gameplayConfigKey) ?? "{}");
+		for (const name of Object.keys(gameplayOptionDefaults)) {
+			if (Number.isSafeInteger(saved?.[name]) && saved[name] >= 0) {
+				eng.setGameplayOption(name, saved[name], { startup: true });
+			}
+		}
+	} catch (error) {
+		mainLogger.warning("Config", "Could not restore gameplay options: {}", error.message);
+	}
+	const saveGameplayConfig = () => {
+		const options = Object.fromEntries(
+			Object.keys(gameplayOptionDefaults).map((name) => [name, getGameplayOption(name)]),
+		);
+		try {
+			localStorage.setItem(gameplayConfigKey, JSON.stringify(options));
+		} catch (error) {
+			mainLogger.warning("Config", "Could not save gameplay options: {}", error.message);
+		}
+	};
 	offerImport(label); // the browser-storage copy offer (CachedFilesystem sources only)
 	// Combat feedback strings (DisplayMessage seams): prefetch the handful of TLK
 	// entries the hit chain emits so the sync getString seam resolves them.
@@ -331,6 +439,7 @@ async function boot(filesystem, label) {
 			worldInfoEl.style.display = "none";
 		}, 12000);
 	};
+	let showInventoryFeedback = null;
 	eng.onDisplayString = (text, actor, presentation) => {
 		if (presentation?.kind === "attack-roll") return; // the structured event supplies the log row
 		mainLogger.event(
@@ -349,6 +458,7 @@ async function boot(filesystem, label) {
 			return;
 		}
 		logLine(text, actor);
+		if (!actor) showInventoryFeedback?.(text);
 		if (presentation?.overhead) speak(actor, text);
 	};
 
@@ -513,64 +623,81 @@ async function boot(filesystem, label) {
 		}
 	};
 
-	// Spell/item arming state. The old DOM spell/item bars were replaced by the Preact
-	// action bar (ui/gameui.jsx), which calls gameUI.onCast / gameUI.onUseItem below.
-	let pendingSpell = null; // { caster, ref }
-	let pendingItem = null; // { pc, ref }
-	const refreshSpellbar = () => {}; // kept for call sites; the Preact bar polls the engine
-	const refreshItembar = () => {};
-
-	const params = new URLSearchParams(location.search);
-	const debugMode = params.get("debug") === "1";
+	const saveSlot = params.get("save");
+	const debugMode = !saveSlot && params.get("debug") === "1";
+	const campaignLabel = saveSlot
+		? "Saved campaign"
+		: debugMode
+			? "Debug party"
+			: "New campaign · provisional fighter";
 	// Game.cpp:393–431: START selects the row in STARTARE for this game mode.
 	const startRow = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	const startTable = eng.cache.peekTable("STARTARE");
 	const startArea = startTable?.getRow(startRow)?.[0];
-	if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
-	let areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
-	// Debug area jumps load BALDUR.GAM too: its non-party NPCs (Aerie, Jaheira…) are
-	// global script targets (Matching → game.findNPC, GameScript.cpp GetActorFromObject),
-	// so skipping it broke e.g. AR0607's MoveGlobal/Polymorph("Aerie") block.
-	setStatus("loading campaign and persistent characters…");
-	await eng.loadCampaignTemplate();
-	// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
-	// Full character-generation choices remain pending; the extra party is debug-only.
-	const party = [
-		eng.createPartyMember({
-			classId: 2,
-			level: 7,
-			animId: 0x6000,
-			name: "FIGHTER",
-			abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
-		}),
-		...(debugMode
-			? [
-					eng.createPartyMember({
-						classId: 1,
-						level: 7,
-						animId: 0x6001,
-						name: "MAGE",
-						abilities: { int: 17, dex: 15, con: 12 },
-					}),
-					eng.createPartyMember({
-						classId: 3,
-						level: 7,
-						animId: 0x6003,
-						name: "CLERIC",
-						abilities: { wis: 17, str: 14, con: 14 },
-					}),
-				]
-			: []),
-	];
-	for (const pc of party) {
-		eng.game.joinParty(pc);
-		if (!debugMode)
-			eng.game.initActorPos(pc); // Game.cpp:393–431
-		else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+	let areaName;
+	let savedLeader = null;
+	if (saveSlot) {
+		setStatus("loading saved campaign…");
+		await eng.loadSavedGame(await readSaveSlot(filesystem, saveSlot));
+		// Interface.cpp:864–876 enters the first selected PC's area (slot 1 as fallback).
+		eng.game.consolidateParty();
+		savedLeader = eng.game.getFirstSelectedPC(true);
+		areaName = (savedLeader?.AreaName || eng.game.currentArea).toUpperCase();
+	} else {
+		if (!startArea) throw new Error("Campaign start area is missing from START/STARTARE");
+		areaName = (debugMode ? params.get("area") || startArea : startArea).toUpperCase();
+		// Debug area jumps still need the global NPC roster from BALDUR.GAM.
+		setStatus("loading campaign and persistent characters…");
+		await eng.loadCampaignTemplate();
+		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
+		const startingParty = [
+			eng.createPartyMember({
+				classId: 2,
+				level: 7,
+				animId: 0x6000,
+				name: "FIGHTER",
+				abilities: { str: 18, strextra: 50, dex: 14, con: 16 },
+			}),
+			...(debugMode
+				? [
+						eng.createPartyMember({
+							classId: 1,
+							level: 7,
+							animId: 0x6001,
+							name: "MAGE",
+							abilities: { int: 17, dex: 15, con: 12 },
+						}),
+						eng.createPartyMember({
+							classId: 3,
+							level: 7,
+							animId: 0x6003,
+							name: "CLERIC",
+							abilities: { wis: 17, str: 14, con: 14 },
+						}),
+					]
+				: []),
+		];
+		for (const pc of startingParty) {
+			eng.game.joinParty(pc);
+			if (!debugMode)
+				eng.game.initActorPos(pc); // Game.cpp:393–431
+			else pc.AreaName = ""; // preview placement happens once the chosen area is loaded
+		}
+		eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
+		if (!debugMode) areaName = startingParty[0].AreaName.toUpperCase();
 	}
-	eng.game.consolidateParty(); // Interface.cpp:864–874: roster precedes map entry
-	if (!debugMode) areaName = party[0].AreaName.toUpperCase();
+	const party = eng.game.pcs;
 	setStatus(`loading ${areaName}…`);
+
+	const stage = document.getElementById("stage");
+	const sizeCanvas = () => {
+		canvas.width = stage.clientWidth;
+		canvas.height = stage.clientHeight;
+	};
+	sizeCanvas();
+	const gc = eng.control;
+	const vp = gc.viewport;
+	gc.setFrameSize(canvas.width, canvas.height);
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
 	let area = await composeAreaView({
@@ -582,8 +709,14 @@ async function boot(filesystem, label) {
 	});
 	eng.cache.setSearchmap(areaName, area.searchmap);
 	await eng.cache.prefetchArea(areaName);
-	// change=true enters the area: sets Game.currentArea/mapIndex (GemRB LoadMap).
-	let map = eng.game.getMap(areaName, true);
+	let map;
+	if (saveSlot) {
+		if (eng.gameControl.changeMap(savedLeader, true)) map = eng.game.getCurrentArea();
+		// Interface.cpp:876 applies saved EE zoom after centering ChangeMap.
+		gc.setScalePercent(eng.game.zoomLevel);
+	} else {
+		map = eng.game.getMap(areaName, true);
+	}
 	if (!map) throw new Error(`area ${areaName} not found`);
 
 	// Zone loader: every ARE in the game key, selectable. Choosing one reloads with
@@ -601,6 +734,7 @@ async function boot(filesystem, label) {
 	areasEl.disabled = false;
 	areasEl.onchange = () => {
 		const url = new URL(location.href);
+		url.searchParams.delete("save");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areasEl.value);
 		location.assign(url.toString());
@@ -609,16 +743,18 @@ async function boot(filesystem, label) {
 	debugButton.disabled = false;
 	debugButton.onclick = () => {
 		const url = new URL(location.href);
+		url.searchParams.delete("save");
 		url.searchParams.set("debug", "1");
 		url.searchParams.set("area", areaName);
 		location.assign(url.toString());
 	};
 	const campaignButton = document.getElementById("campaign");
-	campaignButton.hidden = !debugMode;
+	campaignButton.hidden = !debugMode && !saveSlot;
 	campaignButton.onclick = () => {
 		const url = new URL(location.href);
 		url.searchParams.delete("debug");
 		url.searchParams.delete("area");
+		url.searchParams.delete("save");
 		location.assign(url.toString());
 	};
 	// Creature display names live in the TLK (CRE long/short strrefs); prefetch
@@ -639,12 +775,6 @@ async function boot(filesystem, label) {
 		h: (map.tileMap?.YCellCount ?? 0) * 64,
 	});
 	const ctx = canvas.getContext("2d");
-	const stage = document.getElementById("stage");
-	const sizeCanvas = () => {
-		canvas.width = stage.clientWidth;
-		canvas.height = stage.clientHeight;
-	};
-	sizeCanvas();
 
 	// Initial character location from startare.2da (START_XPOS/START_YPOS); the camera
 	// centers on it (GameControl.cpp:425 vpVector = star->Pos - viewport.origin - frame/2).
@@ -672,9 +802,6 @@ async function boot(filesystem, label) {
 	// The camera is the engine's GameControl viewport (draw-move milestone 5): the ported
 	// MoveViewportTo clamps it, key/edge/middle-drag scrolling and the wheel zoom
 	// (GetScalePercent) move it. `view` is a read-mostly projection for the drawing code.
-	const gc = eng.control;
-	const vp = gc.viewport;
-	gc.setFrameSize(canvas.width, canvas.height);
 	const view = {
 		get x() {
 			return vp.x;
@@ -708,8 +835,6 @@ async function boot(filesystem, label) {
 	const centerOn = (p) => gc.moveViewportTo(new Point(Math.trunc(p.x), Math.trunc(p.y)), true);
 	const clampView = () =>
 		centerOn({ x: vp.x + Math.trunc(vp.w / 2), y: vp.y + Math.trunc(vp.h / 2) });
-	centerOn(startPos);
-
 	if (debugMode) {
 		party.forEach((pc, i) => {
 			map.addActor(pc, true);
@@ -720,7 +845,10 @@ async function boot(filesystem, label) {
 			if (arrival?.face >= 0) pc.setOrientation?.(arrival.face, false);
 		});
 	}
-	centerOn(party[0].Pos);
+	if (!saveSlot) {
+		const cameraActor = party.find((actor) => actor.getCurrentArea() === map);
+		if (cameraActor) centerOn(cameraActor.Pos);
+	}
 
 	// Interactive area objects project the engine's door and container state.
 	const interactives = [];
@@ -850,22 +978,47 @@ async function boot(filesystem, label) {
 		eng,
 		compression: webCompression,
 	});
-	gameUI.onCast = (caster, ref) => {
-		if (!eng.canIssuePlayerCommand()) return;
-		pendingSpell = { caster, ref };
-		setStatus(`Casting ${ref}: click a target`);
-	};
-	gameUI.onUseItem = (pc, ref, isPotion) => {
-		if (!eng.canIssuePlayerCommand()) return;
-		if (isPotion) {
-			eng.useItemCommand(pc, ref); // self-use
-		} else {
-			pendingItem = { pc, ref };
-			setStatus(`Use ${ref}: click a target`);
+	// The Preact action bar plays the GUIScripts' part (ActionsWindow.py): a spell button
+	// calls GemRB.SpellCast with the spellbook type and its spell info index, an item
+	// button GemRB.UseItem with its slot and first ability. Self/no-target uses happen at
+	// once; the rest arm GameControl's cast target mode, and the next map click casts.
+	gameUI.onCast = (caster, ref, type = -1) => {
+		const book = caster.spellbook;
+		book.clearSpellInfo(); // GemRB.SpellCast(pc, -1, 0): reinit the spell list
+		const want = ref.toUpperCase();
+		for (let t = 0; t < book.getTypes(); t++) {
+			if (type >= 0 && t !== type) continue;
+			for (let i = 0; ; i++) {
+				const seh = book.getSpellInfo(1 << t, i);
+				if (!seh) break;
+				if (seh.spellName.toUpperCase() !== want) continue;
+				if (eng.spellCast(caster, 1 << t, i)) setStatus(`Casting ${ref}`);
+				return;
+			}
 		}
 	};
-	eng.onStoreOpen = (ref) => gameUI.openStore(ref); // StartStore / EF_OPENSTORE
-	eng.onStoreClose = () => gameUI.closeStore();
+	gameUI.onUseItem = (pc, ref) => {
+		const want = ref.toUpperCase();
+		const L = eng.slotLayout();
+		const slot = [...L.quick, ...L.backpack].find((i) => {
+			const it = pc.inventory.getSlotItem(i);
+			return it?.ItemResRef?.toUpperCase() === want && it.Usages?.[0] > 0;
+		});
+		if (slot !== undefined) {
+			const header = pc.PCStats?.getHeaderForSlot(slot);
+			if (eng.useItem(pc, slot, header >= 0 && header !== 0xffff ? header : 0)) {
+				setStatus(`Using ${ref}`);
+			}
+		}
+	};
+	// The armed spell or item is GameControl's cast target mode (SetupCasting/SetupItemUse).
+	gameUI.getArmed = () => {
+		if (gc.getTargetMode() !== TargetMode.Cast) return null;
+		if (gc.spellOrItem >= 0) return gc.spellName || null;
+		const caster = gc.getMainSelectedActor();
+		return caster?.inventory.getSlotItem(gc.spellSlot)?.ItemResRef?.toUpperCase() ?? null;
+	};
+	gameUI.onCancel = () => gc.resetTargetMode();
 
 	// Party control (demo until a real GAM/char-gen party loads): click a creature to select
 	// it, shift-click to add, left-drag to box-select; selected creatures become controllable
@@ -874,44 +1027,461 @@ async function boot(filesystem, label) {
 	const setSelection = (actors) => {
 		eng.game.selectActor(null, false);
 		for (const a of actors) if (eng.game.pcs.includes(a)) eng.game.selectActor(a, true);
-		refreshSpellbar();
 	};
-	setSelection(party); // start with the player party selected
+	if (!saveSlot) setSelection(party); // saved selection is already restored by GAM
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
-	// Game-UI window overlays (CHU -> canvas via the ported GUI pipeline). Toggled with
-	// 'I' (inventory), 'R' (record), 'S' (store); the engine owns the controls, this is
-	// the view projection. Canvases are cached per window.
-	const guiWindows = new Map(); // key -> { canvas, chu, win }
+	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while open.
+	let guiPreview = null;
 	let guiActiveKey = null;
-	let guiLoading = false;
-	const toggleGuiWindow = async (key, chu, win) => {
-		if (guiLoading) return;
+	let guiLoading = null;
+	const topWindowPacks = {
+		inventory: "GUIINV",
+		record: "GUIREC",
+		options: "GUIOPT",
+		store: "GUISTORE",
+	};
+	const isTopWindow = (key) => Object.hasOwn(topWindowPacks, key);
+	const usesPartySelection = (key) => key === "inventory" || key === "record" || key === "store";
+	const releaseScrollKeys = () => {
+		gc.scrollKeysDown = 0;
+		gc.scrollKeysActive = 0;
+		gc.applyKeyScrolling();
+	};
+	const toggleGuiWindow = async (key, chu, win, actions = {}) => {
+		if (guiLoading || (isTopWindow(key) && guiPreview?.hasModal())) return;
 		if (guiActiveKey === key) {
-			guiActiveKey = null; // toggle off
+			guiPreview.close();
 			return;
 		}
-		if (!guiWindows.has(key)) {
-			guiLoading = true;
-			try {
-				const canvas = await renderGuiWindow(eng, chu, win, webCompression, {
-					pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
-					IE,
-				});
-				guiWindows.set(key, { canvas });
-			} catch (e) {
-				mainLogger.event(
-					LOG_LEVEL.WARNING,
-					"Window",
-					{ chu, window: win },
-					"GUI window render failed: {}",
-					e?.message,
-				);
-			}
-			guiLoading = false;
+		const topWindow = isTopWindow(key);
+		const selectedPC = usesPartySelection(guiActiveKey)
+			? eng.game.getSelectedPCSingle()
+			: eng.game.getFirstSelectedPC(true);
+		const pc = actions.pc ?? selectedPC;
+		if (
+			topWindow &&
+			((key !== "store" && !eng.canIssuePlayerCommand()) || (usesPartySelection(key) && !pc))
+		) {
+			mainLogger.event(
+				LOG_LEVEL.MESSAGE,
+				"GUI",
+				{ chu },
+				"Window cannot open in the current game state",
+			);
+			return;
 		}
-		guiActiveKey = guiWindows.get(key)?.canvas ? key : null;
+		if (usesPartySelection(key)) eng.game.selectPCSingle(pc.InParty);
+		const returnFocus = document.activeElement?.closest(".rail button, .chu-hud button") ?? canvas;
+		let wasPaused = false;
+		guiLoading = key;
+		try {
+			if ((key === "load" || key === "save") && saves) await saves.refresh();
+			const preview = await renderGuiWindow(eng, chu, win, {
+				pc,
+				IE,
+				...actions,
+				onOpenBag: (ref, actor) => void openAuthoredStore(ref, actor, true),
+				onClose(overlay) {
+					if (guiPreview?.overlay !== overlay) return;
+					guiPreview = null;
+					guiActiveKey = null;
+					showInventoryFeedback = null;
+					if (topWindow) {
+						stage.classList.remove("chu-top-window-open");
+						eng.setPause(wasPaused, { forced: true, quiet: true });
+					}
+					(key === "save" ? saveButton : key === "load" ? loadButton : returnFocus).focus({
+						preventScroll: true,
+					});
+					actions.afterClose?.();
+				},
+			});
+			if (!preview) {
+				if (topWindow) setStatus(`Could not open ${key}`);
+				return;
+			}
+			if (actions.isCurrent && !actions.isCurrent()) {
+				preview.close();
+				return;
+			}
+			guiPreview?.close();
+			guiPreview = preview;
+			guiActiveKey = key;
+			showInventoryFeedback = key === "inventory" ? preview.showFeedback : null;
+			if (topWindow) {
+				wasPaused = eng.isPaused();
+				eng.setPause(true, { forced: true, quiet: true });
+				gc.clearMouseState();
+				closeLoot();
+				stage.classList.add("chu-top-window-open");
+			}
+			preview.attach(stage);
+			releaseScrollKeys();
+			preview.overlay.focus({ preventScroll: true });
+			return true;
+		} catch (e) {
+			setStatus(`Could not open the ${key} window`);
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"Window",
+				{ chu, window: win },
+				"GUI window render failed: {}",
+				e?.message,
+			);
+		} finally {
+			guiLoading = null;
+		}
 	};
+	const openTopWindow = (key) =>
+		toggleGuiWindow(key, topWindowPacks[key], 2, {
+			options:
+				key === "options"
+					? {
+							onLoad: () => loadButton.click(),
+							onSave: saves ? () => saveButton.click() : null,
+							getOption: getGameplayOption,
+							setOption: (name, value) => eng.setGameplayOption(name, value),
+							isDifficultyLocked: () =>
+								eng.game.hofMode || eng.dictionary.get("Nightmare Mode") === 1,
+							saveConfig: saveGameplayConfig,
+						}
+					: null,
+		});
+	let storeRequest = 0;
+	let closeStoreFromEngine = false;
+	let legacyStoreRef = "";
+	const openLegacyStore = (ref, actor, tab) => {
+		legacyStoreRef = ref;
+		gameUI.openStore(ref, actor, tab);
+	};
+	async function openAuthoredStore(ref, actor, fromInventory = false) {
+		const request = ++storeRequest;
+		const isCurrent = () => request === storeRequest;
+		try {
+			const session = await eng.openStoreSession(ref);
+			if (!isCurrent()) return;
+			if (!session) throw new Error("Store data is unavailable");
+			if (!session.store.isBag() && session.store.Type !== StoreType.Store) {
+				openLegacyStore(
+					ref,
+					actor,
+					{ [StoreType.Inn]: "rooms", [StoreType.Tavern]: "drinks", [StoreType.Temple]: "cures" }[
+						session.store.Type
+					],
+				);
+				return;
+			}
+			let handoff = false;
+			const opened = await toggleGuiWindow("store", "GUISTORE", 2, {
+				pc: actor,
+				isCurrent,
+				store: {
+					session,
+					openService(tab) {
+						handoff = true;
+						guiPreview.close();
+						openLegacyStore(ref, eng.game.getSelectedPCSingle(), tab);
+					},
+				},
+				afterClose() {
+					if (handoff || closeStoreFromEngine) return;
+					eng.leaveStore(ref);
+					if (fromInventory && !guiLoading) void openTopWindow("inventory");
+				},
+			});
+			if (opened) {
+				gameUI.closeStore();
+				legacyStoreRef = "";
+			} else if (isCurrent() && guiActiveKey !== "store") {
+				openLegacyStore(ref, actor);
+			}
+		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"Store",
+				{ ref },
+				"Could not open store: {}",
+				error.message,
+			);
+			if (isCurrent()) {
+				setStatus(`Could not open ${ref}`);
+				if (fromInventory) void openTopWindow("inventory");
+			}
+		}
+	}
+	eng.onStoreOpen = (ref) => void openAuthoredStore(ref); // StartStore / EF_OPENSTORE
+	eng.onStoreClose = () => {
+		storeRequest++;
+		closeStoreFromEngine = true;
+		try {
+			if (guiActiveKey === "store") guiPreview.close();
+			gameUI.closeStore();
+			legacyStoreRef = "";
+		} finally {
+			closeStoreFromEngine = false;
+		}
+	};
+	gameUI.onRequestStore = (ref) => void openAuthoredStore(ref);
+	gameUI.onCloseStore = () => {
+		if (!legacyStoreRef) return;
+		const ref = legacyStoreRef;
+		legacyStoreRef = "";
+		eng.leaveStore(ref);
+	};
+	gameUI.isAuthoredWindowOpen = (id) =>
+		id === "character" ? guiActiveKey === "record" : guiActiveKey === id;
+	gameUI.getWindowPC = () => usesPartySelection(guiActiveKey) && eng.game.getSelectedPCSingle();
+	gameUI.onToggle = (id) => {
+		if (guiActiveKey === "store") return true;
+		if (id === "inventory" || id === "character" || id === "options") {
+			void openTopWindow(id === "character" ? "record" : id);
+			return true;
+		}
+		return isTopWindow(guiActiveKey);
+	};
+	gameUI.onPickPC = (actor) => {
+		if (guiPreview?.hasModal()) return true;
+		if (!isTopWindow(guiActiveKey)) return false;
+		if (!usesPartySelection(guiActiveKey)) return true;
+		if (!guiPreview.giveItem(actor)) guiPreview.selectPC(actor);
+		guiPreview.overlay.focus({ preventScroll: true });
+		return true;
+	};
+	const isWorldInputBlocked = () => isTopWindow(guiActiveKey) || guiPreview?.hasModal();
+	let hudPanes = [];
+	const menuActions = {
+		game() {
+			guiPreview?.close();
+			gameUI.close?.("spells");
+			canvas.focus({ preventScroll: true });
+		},
+		inventory: () => openTopWindow("inventory"),
+		record: () => openTopWindow("record"),
+		options: () => openTopWindow("options"),
+		wizard: () => gameUI.openSpells?.(1),
+		priest: () => gameUI.openSpells?.(0),
+		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
+		rest() {
+			guiPreview?.close();
+			void eng.restParty();
+		},
+	};
+	const canUseHUD = () => eng.canIssuePlayerCommand() && !guiPreview?.hasModal();
+	const invokeMenuAction = (action) => {
+		if (!canUseHUD() || (guiActiveKey === "store" && action !== "game")) {
+			mainLogger.event(LOG_LEVEL.MESSAGE, "GUI", { action }, "Menu action unavailable in the current state");
+			return;
+		}
+		if (action === "wizard" || action === "priest") guiPreview?.close();
+		if (action !== "pause" || !guiPreview) void menuActions[action]?.();
+	};
+	const usePortrait = (pc, toggle) => {
+		if (!pc || !canUseHUD()) {
+			mainLogger.event(LOG_LEVEL.MESSAGE, "GUI", { pc: pc?.InParty }, "Party portrait unavailable in the current state");
+			return;
+		}
+		if (gameUI.onPickPC(pc)) return;
+		if (gc.getTargetMode() !== TargetMode.None) gc.performActionOn(pc);
+		else if (toggle) eng.game.selectActor(pc, !selected.includes(pc));
+		else gc.selectActor(pc.InParty);
+	};
+	const hud = {
+		actions: new Set(Object.keys(menuActions)),
+		invoke: invokeMenuAction,
+		getActive: () => guiActiveKey,
+		getSingleSelection: () => gameUI.getWindowPC(),
+		getTarget: () => gc.overMe,
+		pick: usePortrait,
+		openInventory(pc) {
+			if (!pc || !canUseHUD() || guiActiveKey === "store") return;
+			if (guiActiveKey === "inventory") {
+				guiPreview.selectPC(pc);
+				return;
+			}
+			eng.game.selectActor(pc, true, 1 /* SELECT_REPLACE */);
+			void toggleGuiWindow("inventory", topWindowPacks.inventory, 2, { pc });
+		},
+		selectAll() {
+			if (!isWorldInputBlocked() && canUseHUD()) eng.game.selectActor(null, true);
+		},
+		swapPortraits(from, to) {
+			if (!isWorldInputBlocked() && canUseHUD()) eng.game.swapPCs(from, to);
+		},
+	};
+	// MessageWindow.py:51–63 places GUIW windows 0 and 1 on the viewport edges.
+	// The browser scales the authored panes to the stage height at any aspect ratio.
+	void (async () => {
+		const packs = eng.isEE ? ["GUIW13", "GUIW10", "GUIW"] : ["GUIW08", "GUIW"];
+		for (const pack of packs) {
+			const panes = await Promise.all(
+				[0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })),
+			);
+			if (panes.some((pane) => !pane)) continue;
+			hudPanes = panes;
+			for (const pane of hudPanes) pane.attach(stage);
+			stage.classList.add("has-chu-hud");
+			return;
+		}
+		mainLogger.warning("GUI", "Could not load authored HUD windows");
+	})().catch((error) => mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message));
+	stage.addEventListener(
+		"pointerdown",
+		(event) => {
+			if (!guiPreview?.hasModal() || guiPreview.overlay.contains(event.target)) return;
+			event.preventDefault();
+			event.stopPropagation();
+		},
+		{ capture: true },
+	);
+	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
+	// game window alone at one fifth the original dimensions.
+	const screenshotPreview = () => {
+		const { width, height } = canvas;
+		if (width < 5 || height < 5) throw new Error("The game viewport is too small");
+		const { data } = ctx.getImageData(0, 0, width, height);
+		const shot = gameVideo.createSprite(
+			new Region(0, 0, width, height),
+			new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+			PixelFormat.rgba32Bit(),
+		);
+		return gameVideo.spriteScaleDown(shot, 5);
+	};
+	saveButton.disabled = !saves;
+	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
+	let manualSavePending = false;
+	const saveOperation = async (write, success, failure) => {
+		if (manualSavePending || guiLoading || saveButton.onclick !== openSaveMenu) {
+			mainLogger.event(
+				LOG_LEVEL.WARNING,
+				"SaveGame",
+				{ manualSavePending, guiLoading, attached: saveButton.onclick === openSaveMenu },
+				"Save request ignored: {}",
+				manualSavePending
+					? "another save is in progress"
+					: guiLoading
+						? `the ${guiLoading} window is loading`
+						: "this game is no longer active",
+			);
+			return false;
+		}
+		saveButton.disabled = true;
+		loadButton.disabled = true;
+		manualSavePending = true;
+		try {
+			const result = await saves.commitNow(write);
+			mainLogger.event(
+				result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+				"SaveGame",
+				{ result },
+				"{}",
+				result === GEM_OK ? success : `${failure} (engine result ${result})`,
+			);
+			if (saveButton.onclick === openSaveMenu) setStatus(result === GEM_OK ? success : failure);
+			return result === GEM_OK;
+		} catch (error) {
+			mainLogger.event(
+				LOG_LEVEL.ERROR,
+				"SaveGame",
+				{ stack: error?.stack },
+				"{}: {}",
+				failure,
+				error?.message,
+			);
+			if (saveButton.onclick === openSaveMenu) setStatus(`${failure} (${error.message})`);
+			return false;
+		} finally {
+			manualSavePending = false;
+			if (saveButton.onclick === openSaveMenu) {
+				saveButton.disabled = false;
+				loadButton.disabled = false;
+			}
+		}
+	};
+	const openSaveMenu = () => {
+		if (guiLoading) return;
+		if (guiActiveKey === "save") {
+			guiPreview.close();
+			return;
+		}
+		if (pendingLoads.size || swapping) {
+			setStatus("Wait for the area to finish loading");
+			return;
+		}
+		let preview;
+		try {
+			preview = screenshotPreview();
+		} catch (error) {
+			setStatus(error.message);
+			return;
+		}
+		void toggleGuiWindow("save", "GUISAVE", 0, {
+			preview,
+			onSave: (slot, name, preview) =>
+				saveOperation(
+					() => eng.saveGame(name, slot, preview, { displaySuccess: false }),
+					`Saved "${name}" in browser storage`,
+					"The game could not be saved",
+				),
+			onDelete: (slot) =>
+				saveOperation(
+					() => (eng.deleteSaveGame(slot) ? GEM_OK : GEM_ERROR),
+					`Deleted "${slot.getName()}"`,
+					"The save could not be deleted",
+				),
+		});
+	};
+	if (saves) {
+		saveButton.onclick = openSaveMenu;
+		eng.onSaveRequested = (write, kind) => {
+			if (saveButton.onclick !== openSaveMenu) return;
+			if (kind === "quicksave") {
+				void saveOperation(
+					() => write(screenshotPreview(), { displaySuccess: false }),
+					"Quick-Save stored in browser storage",
+					"The game could not be quicksaved",
+				);
+				return;
+			}
+			saves
+				.commitNow(() => write(screenshotPreview(), { displaySuccess: false }))
+				.then((result) => {
+					mainLogger.event(
+						result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+						"SaveGame",
+						{ result, kind },
+						"Autosave ({}) finished with {}",
+						kind,
+						result,
+					);
+					if (result === GEM_OK && saveButton.onclick === openSaveMenu)
+						setStatus("Autosaved in browser storage");
+				})
+				.catch((error) => {
+					mainLogger.event(
+						LOG_LEVEL.ERROR,
+						"SaveGame",
+						{ stack: error?.stack, kind },
+						"Autosave failed: {}",
+						error?.message,
+					);
+					if (saveButton.onclick === openSaveMenu) setStatus(`Autosave failed: ${error.message}`);
+				});
+		};
+	}
+	loadButton.disabled = false;
+	loadButton.onclick = () =>
+		toggleGuiWindow("load", "GUILOAD", 0, {
+			async onLoad(slot) {
+				mainLogger.message("SaveGame", "Loading '{}' from {}", slot.getName(), slot.getPath());
+				await saves?.whenIdle();
+				const url = new URL(location.href);
+				for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
+				for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
+				url.searchParams.set("save", slot.getPath());
+				location.assign(url.toString());
+			},
+		});
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
 	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
@@ -959,7 +1529,6 @@ async function boot(filesystem, label) {
 		[IE_CURSOR.IE_CURSOR_STEALTH]: "grab",
 	};
 	const cssCursor = (c) => {
-		if (pendingSpell || pendingItem) return "crosshair";
 		if (c < 0) return "default";
 		if (c & IE_CURSOR.IE_CURSOR_GRAY) return "not-allowed";
 		return CSS_CURSOR[c & IE_CURSOR.IE_CURSOR_MASK] ?? "default";
@@ -1091,14 +1660,14 @@ async function boot(filesystem, label) {
 		ema("post", _t4 - _t3);
 		ema("lbl", _t5 - _t5a);
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		const guiCanvas = guiActiveKey ? guiWindows.get(guiActiveKey)?.canvas : null;
-		if (guiCanvas) {
-			const gx = Math.max(0, (canvas.width - guiCanvas.width) / 2);
-			const gy = Math.max(0, (canvas.height - guiCanvas.height) / 2);
-			ctx.drawImage(guiCanvas, gx, gy);
+		if (isWorldInputBlocked()) {
+			ctx.fillStyle = "#0008";
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
 		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
 		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
+		if (guiPreview && guiActiveKey !== "load")
+			guiPreview.overlay.style.opacity = String(1 - Math.min(1, fadeA / 255));
 		if (fadeA > 0) {
 			ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1120,7 +1689,7 @@ async function boot(filesystem, label) {
 
 	emptyEl.style.display = "none";
 	setStatus(
-		`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
+		`${campaignLabel} · ${areaName}: ${map.actors.length} actors (${sprites} sprites) · click select/move/attack/talk`,
 	);
 	mountLab({
 		eng,
@@ -1145,10 +1714,6 @@ async function boot(filesystem, label) {
 			y: Math.trunc((ev.clientY - rect.top) * (canvas.height / rect.height)),
 		};
 	};
-	const modOf = (ev) =>
-		(ev.shiftKey ? GEM_MOD.SHIFT : 0) |
-		(ev.ctrlKey ? GEM_MOD.CTRL : 0) |
-		(ev.altKey ? GEM_MOD.ALT : 0);
 	const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
 	const statesOf = (ev) =>
 		(ev.buttons & 1 ? GEM_MB.ACTION : 0) |
@@ -1173,35 +1738,18 @@ async function boot(filesystem, label) {
 		lastMouse = p;
 		return me;
 	};
-	// The action bar's spell/item target modes stay in the Preact GUI (the GUIScript
-	// SetupCasting caller is not ported yet): a left click there targets the actor the
-	// engine reports under the mouse (GameControl::GetLastActor).
-	const targetClick = () => {
-		const target = gc.getLastActor();
-		if (!target) return false;
-		if (pendingItem) {
-			eng.useItemCommand(pendingItem.pc, pendingItem.ref, target);
-			pendingItem = null;
-			itembarSig = "";
-			refreshItembar();
-			return true;
-		}
-		if (pendingSpell) {
-			eng.castSpellCommand(pendingSpell.caster, pendingSpell.ref, target);
-			pendingSpell = null;
-			spellbarSig = ""; // force refresh (depletion changes the list)
-			refreshSpellbar();
-			return true;
-		}
-		return false;
-	};
 	canvas.addEventListener("mousedown", (ev) => {
+		if (isWorldInputBlocked()) {
+			ev.preventDefault();
+			return;
+		}
 		if (!eng.canIssuePlayerCommand()) return;
 		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
 		pressed |= BUTTON[ev.button] ?? 0;
 		gc.onMouseDown(mouseEvent(ev), modOf(ev));
 	});
 	window.addEventListener("mousemove", (ev) => {
+		if (isWorldInputBlocked()) return;
 		const onCanvas = ev.target === canvas;
 		if (!pressed && !onCanvas) return;
 		const me = mouseEvent(ev);
@@ -1218,46 +1766,36 @@ async function boot(filesystem, label) {
 			gc.clearMouseState();
 			return;
 		}
-		if (button === GEM_MB.ACTION && (pendingSpell || pendingItem)) {
-			if (targetClick()) {
-				gc.clearMouseState();
-				return;
-			}
-		}
 		gc.onMouseUp(me, modOf(ev));
-		refreshSpellbar();
 	});
 	canvas.addEventListener(
 		"wheel",
 		(ev) => {
 			ev.preventDefault();
-			// SDL's wheel convention: positive y scrolls away from the user (zoom in)
-			gc.onMouseWheelScroll({ x: 0, y: ev.deltaY < 0 ? 1 : -1 });
+			if (isWorldInputBlocked()) return;
+			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
+			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
+			gc.onMouseWheelScroll({ x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() });
 		},
 		{ passive: false },
 	);
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
-	// DOM key → GemRB keycode (EventMgr.h:31–44): arrows/tab/escape are special codes,
-	// printable keys their lower-case character.
-	const SPECIAL_KEYS = {
-		ArrowLeft: GEM_KEY.LEFT,
-		ArrowRight: GEM_KEY.RIGHT,
-		ArrowUp: GEM_KEY.UP,
-		ArrowDown: GEM_KEY.DOWN,
-		Tab: GEM_KEY.TAB,
-		Escape: GEM_KEY.ESCAPE,
-	};
-	const keyEvent = (ev) => {
-		const special = SPECIAL_KEYS[ev.key];
-		if (special) return { keycode: special, character: "" };
-		if (ev.key.length !== 1) return null;
-		const character = ev.key.toLowerCase();
-		return { keycode: character.charCodeAt(0), character };
-	};
-	window.addEventListener("keydown", (ev) => {
+	const onGameKeyDown = (ev) => {
+		if (ev.defaultPrevented) return;
+		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
-		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
+		const inPreview = guiPreview?.overlay.contains(ev.target);
+		const guiKey = ev.key.toLowerCase();
+		if (guiActiveKey === "load" || guiActiveKey === "save") return;
+		const topWindow = { i: "inventory", r: "record", o: "options" }[guiKey];
+		if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && topWindow) {
+			if (!ev.repeat) void openTopWindow(topWindow);
+			ev.preventDefault();
+			return;
+		}
+		if (!inPreview && ev.target.closest?.("button, select, summary")) return;
+		if (inPreview || isWorldInputBlocked()) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
 		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684) shows overhead names/HP while
 		// TAB is held; the host keeps them on by default and TAB toggles (owner preference).
@@ -1266,11 +1804,16 @@ async function boot(filesystem, label) {
 			ev.preventDefault();
 			return;
 		}
-		if (ev.target instanceof HTMLInputElement) return; // typing in a UI field
-		const guiKey = ev.key.toLowerCase();
 		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
-		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows;
-		// Shift+I/R/S keeps the original-CHU window renderer (the faithful GUI port).
+		const key = keyEventFromDom(ev);
+		// The authored keymap takes precedence over the temporary browser shortcuts.
+		if (ev.metaKey && key?.keycode === eng.quickSaveKey) return;
+		if (plain && key && key.keycode === eng.quickSaveKey) {
+			if (saves && !ev.repeat && !pendingLoads.size && !swapping) gc.onKeyPress(key, key.mod);
+			ev.preventDefault();
+			return;
+		}
+		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
 		if (guiKey === "z" && plain) {
 			eng.restParty(); // refusal reasons and the result go to the game log
 			ev.preventDefault();
@@ -1278,48 +1821,34 @@ async function boot(filesystem, label) {
 		}
 		const uiWindow = {
 			l: "log",
-			i: "inventory",
 			c: "character",
-			r: "character",
 			w: "spells",
 			p: "spells",
 			b: "store",
 		};
 		if (plain && uiWindow[guiKey]) {
 			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
+			else if (guiKey === "w" || guiKey === "p") gameUI.openSpells?.(guiKey === "w" ? 1 : 0);
 			else gameUI.toggle(uiWindow[guiKey]);
 			ev.preventDefault();
 			return;
 		}
-		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
-			const pack =
-				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
-			toggleGuiWindow(guiKey, pack[0], pack[1]);
-			ev.preventDefault();
-			return;
-		}
-		if (ev.key === "Escape") {
-			pendingSpell = null;
-			pendingItem = null;
-		}
-		const key = keyEvent(ev);
 		if (!key) return;
-		const mod = modOf(ev);
 		// Window::DispatchEvent → GameControl::DispatchEvent, then OnKeyPress (EventMgr.cpp)
-		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, mod);
+		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, key.mod);
 		if (handled) ev.preventDefault();
-	});
-	window.addEventListener("keyup", (ev) => {
+	};
+	const onGameKeyUp = (ev) => {
+		if (ev.defaultPrevented || isWorldInputBlocked() || guiPreview?.overlay.contains(ev.target))
+			return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
-		const key = keyEvent(ev);
-		if (key && gc.onKeyRelease(key, modOf(ev))) ev.preventDefault();
-	});
+		const key = keyEventFromDom(ev);
+		if (key && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
+	};
+	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
+	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
 	// A window blur drops held keys (no keyup arrives): release the scroll keys.
-	window.addEventListener("blur", () => {
-		gc.scrollKeysDown = 0;
-		gc.scrollKeysActive = 0;
-		gc.applyKeyScrolling();
-	});
+	window.addEventListener("blur", releaseScrollKeys, { signal: keyboard.signal });
 	// The toolbar status can wrap without a window resize. Track the actual
 	// viewport so the canvas buffer and click-to-world transform stay aligned.
 	const viewportObserver = new ResizeObserver(() => {
@@ -1363,7 +1892,7 @@ async function boot(filesystem, label) {
 			if (pc?.Pos) centerOn(pc.Pos);
 			areasEl.value = areaName;
 			setStatus(
-				`${debugMode ? "Debug party" : "New campaign · provisional fighter"} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
+				`${campaignLabel} · ${areaName}: ${map.actors.length} actors · click select/move/attack/talk`,
 			);
 		} finally {
 			swapping = false;
@@ -1377,6 +1906,7 @@ async function boot(filesystem, label) {
 	const FRAME_MS = 1000 / 60;
 	const perf = { last: 0, frames: 0, ticks: 0, since: 0 };
 	const perfGpu = params.get("perf") === "gpu";
+	let lastHUDRefresh = 0;
 	const perfDetail = Boolean(params.get("perf"));
 	const perfEl = document.createElement("div");
 	perfEl.id = "perf";
@@ -1401,8 +1931,23 @@ async function boot(filesystem, label) {
 			perf.frames = 0;
 			perf.ticks = 0;
 		}
-		// GemRB loads maps synchronously. Freeze the host clock during async prefetch.
-		if (pendingLoads.size || swapping) {
+		if (now - lastHUDRefresh >= 100) {
+			lastHUDRefresh = now;
+			for (const pane of hudPanes) {
+				pane.overlay.hidden = Boolean(eng.game.controlStatus & 16 /* CS_HIDEGUI */) || !eng.canIssuePlayerCommand();
+				pane.refresh();
+			}
+		}
+		// Freeze the clock while the host prepares resources or waits to start a manual save.
+		if (
+			pendingLoads.size ||
+			swapping ||
+			manualSavePending ||
+			guiLoading === "save" ||
+			guiLoading === "load" ||
+			guiActiveKey === "save" ||
+			guiActiveKey === "load"
+		) {
 			suspendClock();
 			drawWorld();
 			return;
@@ -1434,15 +1979,6 @@ async function boot(filesystem, label) {
 		if (pendingLoads.size) {
 			drawWorld();
 			return;
-		}
-		refreshSpellbar(); // signature-gated: rebuilds only when memorization changes
-		refreshItembar(); // likewise for usable potions
-		const commandsBlocked = !eng.canIssuePlayerCommand();
-		if (commandsBlocked && (pendingItem || pendingSpell)) {
-			pendingItem = null;
-			pendingSpell = null;
-			itembarSig = "";
-			spellbarSig = "";
 		}
 		registerPiles(); // pick up loot heaps dropped by dying creatures
 		if (lootOpen && !eng.canAccessContainer(lootOpen.actor, lootOpen.obj.container)) closeLoot();
@@ -1550,7 +2086,8 @@ async function offerImported() {
 		boot(
 			new ImportedFilesystem(latest.namespace, { encoded: true }),
 			`${latest.label} (browser copy)`,
-		).catch((err) => setStatus(`boot failed: ${err.message}`));
+			{ imported: latest.namespace },
+		).catch(reportBootFailure);
 }
 
 document.getElementById("pick").addEventListener("click", async () => {
@@ -1563,15 +2100,29 @@ document.getElementById("pick").addEventListener("click", async () => {
 		await saveHandle(dir).catch(() => {}); // best-effort persistence
 		await boot(withCache(new WebFilesystem(dir), `folder:${dir.name}`), dir.name);
 	} catch (err) {
-		if (err?.name !== "AbortError") setStatus(`boot failed: ${err.message}`);
+		if (err?.name !== "AbortError") reportBootFailure(err);
 	}
 });
 
-const gameUrl = new URLSearchParams(location.search).get("game");
+const startupParams = new URLSearchParams(location.search);
+const gameUrl = startupParams.get("game");
+const imported = startupParams.get("imported");
 offerImported().catch(() => {});
-if (gameUrl) {
-	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl).catch((err) =>
-		setStatus(`boot failed: ${err.message}`),
+if (imported) {
+	ImportedFilesystem.list()
+		.then((copies) => {
+			const copy = copies.find(({ namespace }) => namespace === imported);
+			if (!copy) throw new Error("The selected browser copy is unavailable");
+			return boot(
+				new ImportedFilesystem(copy.namespace, { encoded: true }),
+				`${copy.label} (browser copy)`,
+				{ imported: copy.namespace },
+			);
+		})
+		.catch(reportBootFailure);
+} else if (gameUrl) {
+	boot(withCache(new HttpFilesystem(gameUrl), `http:${gameUrl}`), gameUrl, { game: gameUrl }).catch(
+		reportBootFailure,
 	);
 } else if ("indexedDB" in window) {
 	// No ?game= — recover a previously picked folder so the zone dropdown's reload
@@ -1583,7 +2134,10 @@ if (gameUrl) {
 			if (perm !== "granted")
 				perm = await handle.requestPermission({ mode: "read" }).catch(() => "denied");
 			if (perm === "granted")
-				await boot(withCache(new WebFilesystem(handle), `folder:${handle.name}`), handle.name);
+				await boot(
+					withCache(new WebFilesystem(handle), `folder:${handle.name}`),
+					handle.name,
+				).catch(reportBootFailure);
 			else setStatus("picked folder needs re-opening (permission) — use Open folder…");
 		})
 		.catch(() => {});

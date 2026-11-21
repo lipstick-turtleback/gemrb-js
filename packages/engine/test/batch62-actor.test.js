@@ -252,11 +252,13 @@ test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () =
 
 test("MeleePenalty monk/fists (Actor.cpp:2529–2534)", () => {
 	const a = new Actor();
-	a.services = { getMonkLevel: () => 3, inventory: { fistsEquipped: () => true } };
+	let fists = true;
+	a.inventory = { fistsEquipped: () => fists };
+	a.services = { getMonkLevel: () => 3 };
 	assert.equal(a.meleePenalty(), 0, "monk no penalty");
-	a.services = { getMonkLevel: () => 0, inventory: { fistsEquipped: () => true } };
+	a.services = { getMonkLevel: () => 0 };
 	assert.equal(a.meleePenalty(), -4, "unarmed non-monk");
-	a.services = { getMonkLevel: () => 0, inventory: { fistsEquipped: () => false } };
+	fists = false;
 	assert.equal(a.meleePenalty(), 0);
 });
 
@@ -317,12 +319,14 @@ test("GetMaxEncumbrance strength + StrongBack (Actor.cpp:2609–2621)", () => {
 
 test("GetEncumbranceFactor load bands (Actor.cpp:2623–2641)", () => {
 	const a = new Actor();
-	a.services = { getStrengthBonus: () => 100, inventory: { getWeight: () => 50 } };
+	let weight = 50;
+	a.inventory = { getWeight: () => weight };
+	a.services = { getStrengthBonus: () => 100 };
 	a.getFeat = () => 0;
 	assert.equal(a.getEncumbranceFactor(), 1, "under limit");
-	a.services.inventory.getWeight = () => 150;
+	weight = 150;
 	assert.equal(a.getEncumbranceFactor(), 2, "half speed");
-	a.services.inventory.getWeight = () => 300;
+	weight = 300;
 	assert.equal(a.getEncumbranceFactor(), 123456789, "can't move");
 });
 

@@ -206,6 +206,7 @@ export function createCanvasVideo(canvas, opts = {}) {
 	// SDLTextureSprite2D: one canvas per sprite pixel buffer (per palette version for a
 	// paletted sprite: SDL re-uploads the surface palette when it changes), plus shaded copies.
 	const textures = new WeakMap(); // Sprite2D -> { pixels, bases: Map, shaded: Map }
+	const warnedShort = new WeakSet(); // sprites already reported with a short pixel buffer
 	const toCanvas = (rgba, w, h) => {
 		const c = mkCanvas(Math.max(1, w), Math.max(1, h));
 		if (w > 0 && h > 0) c.getContext("2d").putImageData(new ImageData(rgba, w, h), 0, 0);
@@ -244,10 +245,19 @@ export function createCanvasVideo(canvas, opts = {}) {
 			if (px && w > 0 && h > 0) {
 				const pitch = spr.pitch || w * 4;
 				const src = new Uint8ClampedArray(px.buffer, px.byteOffset, Math.min(px.length, pitch * h));
-				if (pitch === w * 4) rgba = src;
-				else
-					for (let y = 0; y < h; y++)
+				if (pitch === w * 4 && src.length === w * h * 4) rgba = src;
+				else {
+					// a buffer shorter than the frame (a producer bug) used to throw IndexSizeError from
+					// ImageData; copy the rows that exist and leave the rest transparent
+					if (src.length < pitch * h && !warnedShort.has(spr)) {
+						warnedShort.add(spr);
+						console.warn(
+							`canvas-video: sprite ${w}x${h} (pitch ${pitch}) has ${src.length} of ${pitch * h} bytes`,
+						);
+					}
+					for (let y = 0; y < h && y * pitch < src.length; y++)
 						rgba.set(src.subarray(y * pitch, y * pitch + w * 4), y * w * 4);
+				}
 			}
 			base = toCanvas(rgba, w, h);
 		}
@@ -347,6 +357,26 @@ export function createCanvasVideo(canvas, opts = {}) {
 		ctx.fillRect(x, y, w, h);
 	};
 
+	// SDL reads the display mode's refresh rate (SDLVideo.h:59, SDL20Video.cpp:252).
+	// Browsers expose none, so take the median of 31 animation-frame intervals.
+	let refreshRate = 0;
+	if (typeof requestAnimationFrame === "function") {
+		const intervals = [];
+		let last = 0;
+		const sample = (time) => {
+			if (last) intervals.push(time - last);
+			last = time;
+			if (intervals.length < 31) {
+				requestAnimationFrame(sample);
+				return;
+			}
+			intervals.sort((a, b) => a - b);
+			const median = intervals[15];
+			if (median > 0) refreshRate = Math.round(1000 / median);
+		};
+		requestAnimationFrame(sample);
+	}
+
 	const services = {
 		newVideoBuffer: (r, fmt) => new CanvasVideoBuffer(r, fmt),
 		createDriverDisplay: () => {
@@ -357,9 +387,12 @@ export function createCanvasVideo(canvas, opts = {}) {
 			);
 			return 0;
 		},
-		createSprite: (rgn, pixels, fmt) => new Sprite2D(rgn, pixels, fmt, rgn.w * 4),
+		// CreateSprite (SDLVideo.cpp:340–366): the surface pitch follows the format's
+		// bytes per pixel — a paletted light is w bytes a row, not w * 4
+		createSprite: (rgn, pixels, fmt) => new Sprite2D(rgn, pixels, fmt, rgn.w * (fmt?.Bpp ?? 4)),
 		getMilliseconds,
 		getVirtualRefreshCap: () => 0,
+		getDisplayRefreshRate: () => refreshRate,
 
 		/** BlitSpriteNativeClipped (SDL20Video.cpp:380–441). */
 		blitSpriteNativeClipped(spr, src, dst, flags, tint) {

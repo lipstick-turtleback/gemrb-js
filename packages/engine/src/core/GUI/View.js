@@ -9,6 +9,7 @@
 
 import { BitOp, setBits } from "../globals.js";
 import { Point, Region, Size } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 
 /** AutoresizeFlags (View.h:42–54). */
 export const AutoresizeFlags = Object.freeze({
@@ -40,6 +41,7 @@ export class View {
 		this.subViews = [];
 		this.superView = null;
 		this.window = null;
+		this.eventProxy = null;
 		this.background = null;
 		this.backgroundColor = null;
 		this.dirty = true;
@@ -47,6 +49,11 @@ export class View {
 
 	Frame() {
 		return this.frame;
+	}
+
+	/** IsPerPixelScrollable (View.h:123): wheel deltas arrive in pixels, not steps. */
+	isPerPixelScrollable() {
+		return true;
 	}
 	Origin() {
 		return this.frame.origin;
@@ -87,17 +94,59 @@ export class View {
 		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible));
 	}
 
-	/** IsOpaque (View.cpp) — a background sprite makes us non-opaque unless solid. */
-	isOpaque() {
-		return !this.background;
+	/** CanLockFocus and CanUnlockFocus (View.h:218–219). */
+	canLockFocus() {
+		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Disabled));
+	}
+	canUnlockFocus() {
+		return true;
 	}
 
-	/** HitTest (View.cpp) — flags + local frame + background transparency. */
+	/** SetEventProxy (View.cpp:67–74) resolves to the last proxy. */
+	setEventProxy(proxy) {
+		let target = proxy;
+		while (target?.eventProxy) target = target.eventProxy;
+		if (target !== this) this.eventProxy = target;
+	}
+
+	/** KeyPress and KeyRelease (View.cpp:686–699) dispatch straight to the proxy or view. */
+	keyPress(key, mod) {
+		return (this.eventProxy ?? this).onKeyPress?.(key, mod) ?? false;
+	}
+	keyRelease(key, mod) {
+		return (this.eventProxy ?? this).onKeyRelease?.(key, mod) ?? false;
+	}
+	/** TracksMouseDown (View.h:223). A tracking view receives mouse up outside its frame. */
+	tracksMouseDown() {
+		return false;
+	}
+
+	/** SetBackground (View.cpp:49–55). */
+	setBackground(sprite, color = null) {
+		this.background = sprite;
+		if (color) this.backgroundColor = new Color(color.r, color.g, color.b, color.a);
+		this.markDirty();
+	}
+
+	/** DrawBackground (View.cpp:204–235) using a frame in drawing coordinates. */
+	drawBackground(video, frame = this.frame) {
+		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
+		if (!this.background) return;
+		const sprite = this.background;
+		video.blitSprite(sprite, new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y), frame);
+	}
+
+	/** IsOpaque (View.cpp:491–498). */
+	isOpaque() {
+		return this.backgroundColor?.a === 255 || this.background?.hasTransparency() === false;
+	}
+
+	/** HitTest (View.cpp:500–515) — flags, local frame and background transparency. */
 	hitTest(p) {
 		if (this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible)) return false;
 		const r = new Region(0, 0, this.frame.w, this.frame.h);
 		if (!r.pointInside(p)) return false;
-		if (!this.isOpaque() && this.background?.isPixelTransparent) {
+		if (!this.isOpaque() && this.background) {
 			return !this.background.isPixelTransparent(p);
 		}
 		return true;
@@ -132,8 +181,13 @@ export class View {
 		if (existing >= 0) this.subViews.splice(existing, 1);
 		this.subViews.splice(Math.min(idx, this.subViews.length), 0, front);
 		front.superView = this;
-		front.window = this.window;
+		front.addedToWindow(this.window);
+		front.markDirty();
 		this.markDirty();
+		// View.cpp:419–428 notifies every ancestor about a newly attached view.
+		for (let ancestor = this; ancestor; ancestor = ancestor.superView) {
+			ancestor.subviewAdded(front, this);
+		}
 	}
 
 	addSubview(v) {
@@ -146,7 +200,12 @@ export class View {
 		if (i < 0) return null;
 		this.subViews.splice(i, 1);
 		v.superView = null;
+		v.addedToWindow(null);
 		this.markDirty();
+		// View.cpp:446–455 delivers removals after unlinking the subtree.
+		for (let ancestor = this; ancestor; ancestor = ancestor.superView) {
+			ancestor.subviewRemoved(v, this);
+		}
 		return v;
 	}
 
@@ -156,11 +215,21 @@ export class View {
 
 	/** ContainsView (View.cpp) — recursive membership. */
 	containsView(view) {
+		if (this === view) return true;
 		for (const s of this.subViews) {
-			if (s === view || s.containsView(view)) return true;
+			if (s.containsView(view)) return true;
 		}
 		return false;
 	}
+
+	/** AddedToWindow (View.cpp:467–488), including descendants when reparented. */
+	addedToWindow(window) {
+		this.window = window;
+		for (const child of this.subViews) child.addedToWindow(window);
+	}
+
+	subviewAdded(_view, _parent) {}
+	subviewRemoved(_view, _parent) {}
 
 	/** ConvertPointToSuper/FromSuper/ToWindow (View.cpp). */
 	convertPointToSuper(p) {
@@ -172,12 +241,17 @@ export class View {
 	convertPointToWindow(p) {
 		return this.superView ? this.superView.convertPointToWindow(this.convertPointToSuper(p)) : p;
 	}
+	convertPointFromWindow(p) {
+		return this.superView
+			? this.convertPointFromSuper(this.superView.convertPointFromWindow(p))
+			: p;
+	}
 
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
 	setFrame(r) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
 		this.frame = new Region(r);
-		this.resizeSubviews(oldSize);
+		if (!oldSize.equals(this.frame.size)) this.resizeSubviews(oldSize);
 		this.markDirty();
 	}
 	setFrameOrigin(p) {
@@ -208,7 +282,7 @@ export class View {
 			} else if (ar & A.ResizeTop) {
 				f.y += dy;
 			}
-			sub.frame = f;
+			sub.setFrame(f);
 		}
 	}
 

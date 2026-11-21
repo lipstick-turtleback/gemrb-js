@@ -234,7 +234,7 @@ test("fx_remove_effects timing branches (IWDOpcodes.cpp:834–851)", () => {
 test("fx_fade_rgb color mod (IWDOpcodes.cpp:458–465)", () => {
 	let mod = null;
 	const t = { setColorMod: (...args) => (mod = args) };
-	const res = getDesc("FadeRGB").fn(null, t, { Parameter1: 0xff0000ff, Parameter2: 5 << 16 });
+	const res = getDesc("Color:FadeRGB").fn(null, t, { Parameter1: 0xff0000ff, Parameter2: 5 << 16 });
 	assert.equal(res, FX_RESULT.NOT_APPLIED);
 	assert.equal(mod[0], 0xff);
 	assert.equal(mod[2], 5, "speed from Parameter2 high byte");
@@ -323,7 +323,7 @@ test("fx_ac_vs_damage_type_modifier_iwd2 branches (IWDOpcodes.cpp:371–404)", (
 		setStat: (s, v) => (t.stats[s] = v),
 		stats: {},
 	};
-	const ac = getDesc("ACvsDamageType");
+	const ac = getDesc("ACVsDamageTypeModifierIWD2");
 	assert.equal(
 		ac.fn(null, t, { Parameter1: 2, Parameter2: 0, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
 		FX_RESULT.PERMANENT,

@@ -34,9 +34,11 @@ import { GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { FogMapData } from "./FogRenderer.js";
+import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
-import { isStar, RESREF_SIZE } from "./ie_types.js";
+import { AUTOPAUSE } from "./Interface.js";
+import { isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
 import { P_EMPTY } from "./Particles.js";
 import {
@@ -65,7 +67,7 @@ import {
 	Size,
 } from "./Region.js";
 import { Color } from "./RGBAColor.js";
-import { RAND } from "./RNG.js";
+import { roll as coreRoll, RAND } from "./RNG.js";
 import { Container } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
@@ -81,12 +83,14 @@ import {
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 import { TileProps } from "./TileProps.js";
-import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
+import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { WMPDirection } from "./WorldMap.js";
 
-const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+// ieVariable comparison (ie_types.h:103): no case, 32 characters
+const sameName = variableEquals;
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
@@ -165,6 +169,7 @@ export class AreaMap extends Scriptable {
 		this.tileMap = tileMap;
 		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
 		this.actors = [];
+		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles
 		this.mapnotes = []; // Map.h — map notes
 		this.runQueue = [];
@@ -372,8 +377,8 @@ export class AreaMap extends Scriptable {
 
 	/** GetRandomEnemySeen (Map.cpp:417–438) — a random visible enemy of origin. */
 	getRandomEnemySeen(origin) {
-		const type = this.services.getGroup?.(origin) ?? "neutral";
-		if (type === "neutral") return null; // no enemies
+		const type = getGroup(origin);
+		if (type === GroupType.Neutral) return null; // no enemies
 		const flags = GA.NO_HIDDEN | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
 		const neighbours = this.getAllActorsInRadius(
 			origin.Pos,
@@ -381,9 +386,10 @@ export class AreaMap extends Scriptable {
 			origin.getVisualRange(),
 			origin,
 		);
+		// upstream indexes an empty vector here; nobody to pick is the defined outcome
 		if (neighbours.length === 0) return null;
-		const victim = neighbours[Math.floor(Math.random() * neighbours.length)];
-		if (type === "pc") {
+		const victim = neighbours[RAND(0, neighbours.length - 1)];
+		if (type === GroupType.PC) {
 			if (victim.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return victim;
 		} else if (victim.getStat(IE.IE_EA) <= IE.EA_GOODCUTOFF) {
 			return victim;
@@ -514,7 +520,7 @@ export class AreaMap extends Scriptable {
 
 	/** UpdateScripts (Map.cpp:424–646). Movement, spawn and region primitives are injected. */
 	updateScripts(game) {
-		this.services.traversabilityCache?.markNewFrame();
+		this.traversabilityCache.markNewFrame(); // Map.cpp:426
 		const hasPCs = this.actors.some((actor) => actor.InParty);
 		this.generateQueues(game);
 		this.sortQueues();
@@ -576,7 +582,7 @@ export class AreaMap extends Scriptable {
 		actor.activate();
 		if (visible && !actor.getStat(IE.IE_AVATARREMOVAL)) {
 			// ActorSpottedByPlayer's avatar/bestiary table lookup (Map.cpp:1684–1698).
-			this.services.actorSpottedByPlayer?.(actor);
+			this.actorSpottedByPlayer(actor);
 			this.#recordVisibleHostile(actor, game);
 		}
 		return Priority.RunScripts;
@@ -591,7 +597,8 @@ export class AreaMap extends Scriptable {
 			(this.#isThirdEdition(game) && actor.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_ENABLED)
 		)
 			return;
-		if (!this.hostilesVisible && !(flags & IF.TRIGGER_AP)) this.services.autopauseEnemy?.(actor);
+		if (!this.hostilesVisible && !(flags & IF.TRIGGER_AP))
+			this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
 		actor.InternalFlags |= IF.TRIGGER_AP;
 		this.#hostilesNew = true;
 	}
@@ -945,7 +952,10 @@ export class AreaMap extends Scriptable {
 	/** Immediate search against live tile flags (PathFinderScheduler.cpp:766–786). */
 	calculateImmediatePath(request) {
 		if (!this.tileProps) return [];
-		const traversability = buildTraversabilitySnapshot(this.actors, this.tileProps.size, this.game);
+		// PathFinderScheduler.cpp:93: one snapshot per tick (TraversabilityCache::Update rebuilds
+		// only on the first call after MarkNewFrame), not one per request
+		this.updateTraversabilityCache();
+		const traversability = this.getTraversabilityCacheData();
 		const actor = request.instigatorIdentity;
 		if (request.blocksSearchMaps) this.clearSearchMapFor(actor);
 		try {
@@ -1389,7 +1399,7 @@ export class AreaMap extends Scriptable {
 		return this.services.getItemByDialog?.(name) ?? null;
 	}
 
-	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — mechanical port, unverified (bestiary). */
+	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — marks the spotted creature known in the bestiary. */
 	actorSpottedByPlayer(actor) {
 		if (this.services.hasFeature?.(GFFlags.HAS_BEASTS_INI)) {
 			let animID = actor.BaseStats[IE.IE_ANIMATION_ID];
@@ -1428,6 +1438,7 @@ export class AreaMap extends Scriptable {
 	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
 		const c = new Container({
+			autopauseTrap: this.services.autopauseTrap,
 			game: this.services.game,
 			hasFeature: this.services.hasFeature,
 			gameData: this.services.gameData ?? this.services.game?.services?.gameData,
@@ -1540,7 +1551,7 @@ export class AreaMap extends Scriptable {
 	// DeleteActor is ported as the private #deleteActor above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** DisplayTrackString (Map.cpp:3406–3431) — mechanical port, unverified (tracking skill check). */
+	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
 	displayTrackString(target) {
 		// this stat isn't saved; chance: +5% per three levels and +5% per point of wisdom
 		let skill = target.getStat(IE.IE_TRACKING);
@@ -1551,18 +1562,25 @@ export class AreaMap extends Scriptable {
 			success = skill > this.tracking.difficulty / 5 + 10;
 		} else {
 			skill += Math.floor(target.getStat(IE.IE_LEVEL) / 3) * 5 + target.getStat(IE.IE_WIS) * 5;
-			success = (this.services.roll?.(1, 100, this.tracking.difficulty) ?? 0) > skill;
+			success = (this.services.roll ?? coreRoll)(1, 100, this.tracking.difficulty) > skill;
 		}
+		const displaymsg = this.services.displaymsg;
 		if (!success) {
-			this.services.displayConstantStringName?.(HCStrings.TrackingFailed, target);
+			displaymsg?.displayConstantStringName(HCStrings.TrackingFailed, GUIColors.LIGHTGREY, target);
 			return true;
 		}
 		if (this.tracking.enabled) {
-			this.services.setToken?.("CREATURE", this.services.getString?.(this.tracking.text));
-			this.services.displayConstantStringName?.(HCStrings.Tracking, target);
+			const text = this.services.getString?.(this.tracking.text) ?? "";
+			this.services.getTokenDictionary?.()?.set("CREATURE", text);
+			displaymsg?.displayConstantStringName(HCStrings.Tracking, GUIColors.LIGHTGREY, target);
 			return false;
 		}
-		this.services.displayStringName?.(this.tracking.text, target);
+		displaymsg?.displayStringNameRef(
+			this.tracking.text,
+			GUIColors.LIGHTGREY,
+			target,
+			STRING_FLAGS.NONE,
+		);
 		return false;
 	}
 
@@ -1637,7 +1655,7 @@ export class AreaMap extends Scriptable {
 		const game = this.services.game;
 		const vd = this.videoDriver();
 		if (!game || !vd) return;
-		const gametime = game.GameTime;
+		const gametime = game.gameTime; // Game::GameTime (was undefined: no PascalCase field)
 		let timestop = game.isTimestopActive?.() ?? false;
 		const gc = this.services.gameControl;
 		if (
@@ -2217,12 +2235,12 @@ export class AreaMap extends Scriptable {
 
 	/** GetTraversabilityCacheData (Map.cpp:696–699) — mechanical port, unverified. */
 	getTraversabilityCacheData() {
-		return this.traversabilityCache?.getData?.() ?? null;
+		return this.traversabilityCache.getData();
 	}
 
 	/** GetWeather (Map.cpp:3300–3313) — mechanical port, unverified. */
 	getWeather() {
-		const roll = () => this.services.roll?.(1, 100, 0) ?? 50;
+		const roll = () => (this.services.roll ?? coreRoll)(1, 100, 0); // core->Roll (was a constant 50)
 		if ((this.Rain ?? 0) >= roll()) {
 			if ((this.Lightning ?? 0) >= roll()) return 0x40 | 1; // WB_RARELIGHTNING | WB_RAIN
 			return 1; // WB_RAIN
@@ -2242,7 +2260,7 @@ export class AreaMap extends Scriptable {
 				!(actor.getSafeStat?.(IE.IE_MC_FLAGS) & IE.MC_ENABLED))
 		) {
 			if (doPause && !(actor.getInternalFlag?.() & IF.TRIGGER_AP)) {
-				this.services.autopauseEnemy?.(actor);
+				this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
 			}
 			actor.setInternalFlag?.(IF.TRIGGER_AP);
 			return true;
@@ -2412,7 +2430,7 @@ export class AreaMap extends Scriptable {
 		let poi = this.services.getMusicPlaylist?.(pl) ?? "";
 		if (isStar(poi) && pl && !this.masterArea && hasContinuation) {
 			const bc1Idx = 19; // fallback to first BG1 battle music, should never be hit
-			const lastMasterArea = game?.getMap?.(game.LastMasterArea, false);
+			const lastMasterArea = game?.getMap?.(game.lastMasterArea, false);
 			pl = lastMasterArea ? lastMasterArea.SongList[songTypeIdx] : bc1Idx;
 			poi = this.services.getMusicPlaylist?.(pl) ?? "";
 			if (isStar(poi)) this._silentAreas.add(scriptName);
@@ -2679,7 +2697,7 @@ export class AreaMap extends Scriptable {
 	// cache (TraversabilityCache.update, pinned by batch68-traversability.test.js; the
 	// full-rebuild vs upstream incremental diff is a documented performance deviation).
 	updateTraversabilityCache() {
-		return this.traversabilityCache?.update?.() ?? false;
+		return this.traversabilityCache.update();
 	}
 
 	/** WallsIntersectingRegion (Map.cpp:1238–1288) — mechanical port, unverified (wall groups). */

@@ -64,7 +64,7 @@ export function openCacheFile(path) {
 }
 
 /** CacheCompressedStream (FileCache.cpp:20–43). */
-export function cacheCompressedStream(stream, filename, length, overwrite = false) {
+export function cacheCompressedStream(stream, filename, length, overwrite = false, expectedSize) {
 	const fname = extractFileFromPath(filename);
 	const path = pathJoin(CachePath, fname);
 
@@ -72,6 +72,7 @@ export function cacheCompressedStream(stream, filename, length, overwrite = fals
 		const out = new CacheFileStream(path);
 		const comp = new ZLibManager();
 		if (comp.decompress(out, stream, length) !== 0) return null;
+		if (expectedSize !== undefined && out.getPos() !== expectedSize) return null;
 		out.close();
 	} else {
 		stream.seek(length, GEM_CURRENT_POS);

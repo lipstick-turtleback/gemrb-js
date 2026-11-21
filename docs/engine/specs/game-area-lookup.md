@@ -35,5 +35,6 @@ area.
 
 Area fog uses the direct [exploration masks](fog-exploration.md).
 PST item dialogue remains injected on the area map.
-Area loading and entry effects remain with the caller until their direct
-ports land.
+The area loader reads cached ARE bytes through the resource search path.
+The loaded-area registry owns live maps until DelMap can evict them.
+[Area swap-out details](savegame.md#5-area-swap-out-details-what-makes-are-save-nontrivial)

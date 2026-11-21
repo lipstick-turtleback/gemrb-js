@@ -9,8 +9,10 @@ import { Projectile } from "../src/core/Projectile.js";
 
 test("GetPaletteCopy: passthrough / first frame / null", () => {
 	assert.equal(Projectile.prototype.getPaletteCopy.call({}, [], "PAL"), "PAL");
-	const anims = [{ getFrame: () => ({ getPalette: () => "P0" }) }];
-	assert.equal(Projectile.prototype.getPaletteCopy.call({}, anims, null), "P0");
+	// :169 MakeHolder<Palette>(*spr->GetPalette()) — a copy, not the frame's own palette
+	const own = { copy: () => "P0 copy" };
+	const anims = [{ getFrame: () => ({ getPalette: () => own }) }];
+	assert.equal(Projectile.prototype.getPaletteCopy.call({}, anims, null), "P0 copy");
 	assert.equal(Projectile.prototype.getPaletteCopy.call({}, [], null), null);
 });
 

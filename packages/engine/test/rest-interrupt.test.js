@@ -165,7 +165,7 @@ test("crossing an hour updates weather, clock, item expiry and day music before 
 	game.advanceTime(1);
 	assert.equal(pc.Timers.lastRested, 1);
 	assert.equal(trace.length, 3);
-	game.services.getHealPartyOnRest = () => 99;
+	game.services.getDictionary = (n, d) => (n === "Heal Party on Rest" ? 99 : d); // core->GetDictionary()
 	game.advanceTime(game.time.hour_size);
 	assert.equal(trace.length, 3);
 });
@@ -191,7 +191,7 @@ test("hour skips apply constitution and effect regeneration during heal-only pas
 	enchanted.fxqueue = {
 		hasEffect: (ref) => ref.name === "State:Regenerating",
 	};
-	game.services.getHealPartyOnRest = () => 99;
+	game.services.getDictionary = (n, d) => (n === "Heal Party on Rest" ? 99 : d); // core->GetDictionary()
 	game.advanceTime(game.time.hour_size, false);
 	assert.equal(pc.getBase(IE.IE_HITPOINTS), 11);
 	assert.equal(enchanted.getBase(IE.IE_HITPOINTS), 30);
@@ -297,7 +297,16 @@ test("full rest restores the party and familiars, then finishes the dream and tr
 		trace.push(["dream", dream]);
 		return true;
 	};
-	game.services.displayRested = (hours) => trace.push(["rested", hours]);
+	// Game.cpp:1996–2009: HOUR/DURATION tokens, then the Rested string through displaymsg
+	const tokens = new Map();
+	game.services.getTokenDictionary = () => tokens;
+	game.services.displaymsg = {
+		getStringReference: (idx) => idx,
+		services: { getString: (ref) => `ref${ref}` },
+		getColor: () => null,
+		displayString: () => trace.push(["rested", Number(tokens.get("HOUR"))]),
+		displayConstantString() {},
+	};
 	assert.equal(game.restParty(RestChecks.Area, 1, 0), true);
 	assert.deepEqual(trace, [["items", 0], "spells", ["dream", 1], ["rested", 8]]);
 	assert.equal(pc.getBase(IE.IE_HITPOINTS), 30);
@@ -339,7 +348,7 @@ test("rest-until-healed uses heal-only passes and replays the final clock transi
 	const { game, map, trace } = setup({ header: null });
 	const pc = prepareParty(game, map);
 	let passes = 0;
-	game.services.getHealPartyOnRest = () => 1;
+	game.services.getDictionary = (n, d) => (n === "Heal Party on Rest" ? 1 : d); // core->GetDictionary()
 	game.services.castOnRest = () => ++passes < 3;
 	game.restParty(RestChecks.Area, -1, 3);
 	assert.equal(passes, 3);

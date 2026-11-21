@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/bg2/GUIINV.py — the BG2 inventory window (GUIINV pack, window 2).
+
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	IE_FONT_SINGLE_LINE,
+} from "../core/GUI/TextSystem/Font.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { GA, IE } from "../includes/ie_stats.js";
+import {
+	getContainer,
+	getContainerItem,
+	getSlotType,
+	isDraggingItem,
+	setSprites,
+} from "../plugins/GUIScript/GUIScript.js";
+import { getActorClassTitle } from "./GUICommon.js";
+import {
+	bindItemSlotActions,
+	createButtonLabel,
+	inventoryClosed,
+	onAutoEquip,
+	setEncumbranceLabels,
+	updateInventorySlot,
+	updateSlot,
+} from "./InventoryCommon.js";
+import { updatePaperDoll } from "./PaperDoll.js";
+
+/** Ground slots: 5, plus 3 on the EEs (GUIINV.py:41). */
+const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
+
+/** InitInventoryWindow (GUIINV.py:23–103). */
+export function initInventoryWindow(window, svc) {
+	// info label, game paused, etc: the EEs use a text area instead of a label
+	window.msgSys = window.getControl(svc.isEE ? 64 : 0x1000003f) ?? null;
+	window.msgSys?.setText?.("");
+	// ground items scrollbar
+	const scrollBar = window.getControl(66);
+	scrollBar?.setAction(ControlAction.ValueChange, () => {
+		svc.vars.set("TopIndex", scrollBar.value);
+		refreshInventoryWindow(window, svc);
+	});
+	// Ground Item
+	for (let i = 0; i < groundSlots(svc); i++) {
+		const button = window.getControl(i + 68);
+		if (button) setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
+	}
+	// portrait: the paperdoll is a drop target for auto-equip
+	const portrait = window.getControl(50);
+	if (portrait) {
+		portrait.setState(ButtonState.LOCKED);
+		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
+		portrait.setTooltip("Auto-equip");
+		portrait.setAction(ControlAction.DragDropDest, () => onAutoEquip(svc));
+	}
+	// encumbrance
+	const encumbrance = window.getControl(67);
+	if (encumbrance) {
+		const number = svc.getFont("NUMBER");
+		createButtonLabel(
+			encumbrance,
+			0x10000043,
+			number,
+			"0:",
+			IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_TOP | IE_FONT_SINGLE_LINE,
+		);
+		createButtonLabel(
+			encumbrance,
+			0x10000044,
+			number,
+			"0:",
+			IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM | IE_FONT_SINGLE_LINE,
+		);
+	}
+	window.getControl(0x10000039)?.setTooltip(17184); // hp current
+	window.getControl(0x1000003a)?.setTooltip(17378); // hp max
+	const slotCount = getSlotType(svc.gs, -1).Count;
+	for (let slot = 0; slot < slotCount; slot++) {
+		const slotType = getSlotType(svc.gs, slot + 1);
+		if (!slotType.ID) continue;
+		const button = window.getControl(slotType.ID);
+		if (!button) continue;
+		// SetVarAssoc("ItemButton", slot+1)
+		button.value = slot + 1;
+		// keeping 2 in the original place, because it is how the gui resource has it
+		setSprites(svc.gs, button, "STONSLOT", 0, 0, 2, 4, 3);
+	}
+	svc.vars.set("TopIndex", 0);
+	Log(LogLevel.DEBUG, "GUIScript", "GUIINV: clothing colour pickers are unavailable");
+}
+
+/** UpdateInventoryWindow (GUIINV.py:105–127): ground scroll range, then every slot. */
+export function updateInventoryWindow(window, svc) {
+	const pc = svc.getPC();
+	if (!pc) {
+		Log(LogLevel.WARNING, "GUIScript", "Inventory window has no selected PC");
+		return;
+	}
+	let count = 0;
+	if (!(pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
+		const container = getContainer(pc);
+		count = Math.max(0, (container?.ItemCount ?? 0) - 4);
+	}
+	const scrollBar = window.getControl(66);
+	scrollBar?.setValueRange(0, count);
+	refreshInventoryWindow(window, svc);
+	// GUICommon.AdjustWindowVisibility (GUICommon.py:734–739).
+	window.setDisabled(!pc.validTarget(GA.SELECT | GA.NO_DEAD));
+	// populate inventory slot controls
+	const slotCount = getSlotType(svc.gs, -1).Count;
+	for (let i = 0; i < slotCount; i++) updateSlot(svc, pc, i);
+}
+
+/** Close handler: InventoryClosed (InventoryCommon.py:32–43). */
+export function closeInventoryWindow(svc) {
+	inventoryClosed(svc);
+}
+
+/** RefreshInventoryWindow (GUIINV.py:132–226): labels and the ground pile, keeping TopIndex. */
+export function refreshInventoryWindow(window, svc) {
+	const pc = svc.getPC();
+	if (!pc) return;
+	const set = (id, text) => window.getControl(id)?.setText(String(text));
+	set(0x10000032, pc.getName()); // GetPlayerName(pc, 0)
+	set(0x10000042, getActorClassTitle(pc, svc.gs.gameData, svc.getString)); // class
+	const portrait = window.getControl(50);
+	if (portrait) updatePaperDoll(svc, pc, portrait);
+	setEncumbranceLabels(window, 0x10000043, 0x10000044, pc, svc.getFont);
+	// GUICommon.DisplayAC: the weapon-style AC bonus is dead on BG2 (no stat writes it)
+	set(0x10000038, pc.getStat(IE.IE_ARMORCLASS));
+	set(0x10000039, pc.getStat(IE.IE_HITPOINTS));
+	set(0x1000003a, pc.getStat(IE.IE_MAXHITPOINTS));
+	set(0x10000040, svc.gs.getGame().partyGold); // party gold
+	// A dead character cannot interact with the ground pile.
+	const dead = pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD;
+	const topIndex = svc.vars.get("TopIndex") ?? 0;
+	for (let i = 0; i < groundSlots(svc); i++) {
+		const button = window.getControl(i + 68);
+		if (!button) continue;
+		const slot = dead ? null : getContainerItem(svc.gs, pc, i + topIndex);
+		if (isDraggingItem(svc.gs)) button.setState(ButtonState.FAKEPRESSED);
+		else if (!slot) button.setState(ButtonState.LOCKED);
+		else button.setState(ButtonState.UNPRESSED);
+		button.value = i + topIndex;
+		bindItemSlotActions(svc, button, slot, "ground");
+		updateInventorySlot(svc, button, slot, "ground");
+	}
+}

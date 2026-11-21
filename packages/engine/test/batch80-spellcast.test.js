@@ -150,7 +150,7 @@ test("SpellCast: force-surge cleanup + side effects (Scriptable.cpp:1399–1410)
 	assert.equal(s.actor.WMLevelMod, 0);
 	assert.equal(surgeFx.TimingMode, FX_DURATION.JUST_EXPIRED, "one-shot force-surge removed");
 	assert.ok(s.actor.Timers.nextComment > 0, "comment timer re-armed");
-	assert.equal(s.game.nextBored, 0, "boredom reset");
+	// the default "Bored Timeout" 3000 keeps party boredom (ResetCommentTime, Actor.cpp:11362)
 	assert.deepEqual(s.eventFlags, [8], "EF_ACTION per cast");
 	// forcesurge != 1 keeps the effect
 	const s2 = scene();

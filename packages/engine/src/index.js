@@ -202,15 +202,12 @@ export {
 	squaredDistance as pointSquaredDistance,
 } from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
-export { Button, ButtonFlags } from "./core/GUI/Button.js";
+export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button.js";
 export { Control, ControlAction, ControlType } from "./core/GUI/Control.js";
-export { EventMgr, EventType } from "./core/GUI/EventMgr.js";
+export { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "./core/GUI/EventMgr.js";
 export {
 	DF,
 	GameControl,
-	GEM_KEY,
-	GEM_MB,
-	GEM_MOD,
 	SCROLL_DOWN,
 	SCROLL_LEFT,
 	SCROLL_RIGHT,
@@ -220,13 +217,22 @@ export {
 	TargetMode,
 } from "./core/GUI/GameControl.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
-export { ScrollBar } from "./core/GUI/ScrollBar.js";
-export { Slider } from "./core/GUI/Slider.js";
+export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
+export { ScrollView } from "./core/GUI/ScrollView.js";
+export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { TextArea } from "./core/GUI/TextArea.js";
 export { TextEdit } from "./core/GUI/TextEdit.js";
-export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";
+export {
+	Font,
+	FontStyle,
+	Glyph,
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+} from "./core/GUI/TextSystem/Font.js";
+export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
-export { Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
+export { ModalShadow, Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";
 export {
 	BitOp,
@@ -251,7 +257,7 @@ export {
 	VariableSpec,
 	varHasContext,
 } from "./core/IniSpawn.js";
-export { initializeSearchPath } from "./core/Interface.js";
+export { getDraggedItem, initializeSearchPath } from "./core/Interface.js";
 export {
 	CoreInitializationException,
 	CoreSettings,
@@ -778,6 +784,20 @@ export {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+export {
+	closeInventoryWindow,
+	initInventoryWindow,
+	refreshInventoryWindow,
+	updateInventoryWindow,
+} from "./GUIScripts/GUIINV.js";
+export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
+export { bindOptionsWindow, gameplayOptionDefaults } from "./GUIScripts/GUIOPT.js";
+export { bindRecordsWindow, updateActorDescription } from "./GUIScripts/GUIREC.js";
+export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
+export { bindStoreShoppingWindow } from "./GUIScripts/GUISTORE.js";
+export { bindMenuWindow } from "./GUIScripts/MenuWindow.js";
+export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
@@ -809,7 +829,7 @@ export {
 	BifArchive,
 	openBifArchive,
 } from "./plugins/BIFImporter/BIFImporter.js";
-export { decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
+export { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 export { CHU_CONTROL, createWindowFromChu, parseChu } from "./plugins/CHUImporter/CHUImporter.js";
 
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";

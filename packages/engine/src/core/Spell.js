@@ -25,6 +25,8 @@ import { Effect, FX_DURATION, FX_TARGET } from "./Effect.js";
 import { angleFromPoints } from "./Geometry.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
 
 // --- Spell usability flags (Spell.h:27–40) — exported as SPL_FLAGS to avoid
@@ -148,7 +150,10 @@ export function resolveSpellNumber(spellRef) {
  */
 export function getSpellDistance(spellRes, sender, target = new Point(), gameData = null) {
 	const spl = gameData?.getSpell?.(spellRes) ?? null;
-	if (!spl) return 0;
+	if (!spl) {
+		Log(LogLevel.ERROR, "GameScript", "Spell couldn't be found: {}.", spellRes);
+		return 0;
+	}
 	const dist = spl.getCastingDistance(sender);
 	// special return values (0x7fffffff = the spell doesn't need distance)
 	if (dist > 0xff000000) return 0x7fffffff;

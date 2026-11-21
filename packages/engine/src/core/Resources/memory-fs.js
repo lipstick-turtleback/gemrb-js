@@ -36,6 +36,73 @@ export class MemoryFilesystem {
 	constructor() {
 		/** @type {Map<string, { path: string, bytes: Uint8Array }>} */
 		this.files = new Map();
+		/** @type {Map<string, string>} explicitly made directories, lower-cased → display path */
+		this.dirs = new Map();
+	}
+
+	/** mkdir: the parent must exist (VFS.cpp:439–456). */
+	makeDirectorySync(path) {
+		const dir = normalizePath(path);
+		if (this.isDirectorySync(dir)) return true;
+		const key = dir.toLowerCase();
+		if (this.files.has(key)) return false;
+		const parent = dir.split("/").slice(0, -1).join("/");
+		if (!this.isDirectorySync(parent)) return false;
+		this.dirs.set(key, dir);
+		return true;
+	}
+
+	/** fopen "wb" + fwrite + fclose: the parent directory must exist. */
+	writeFileSync(path, bytes) {
+		const file = normalizePath(path);
+		const parent = file.split("/").slice(0, -1).join("/");
+		if (!this.isDirectorySync(parent) || this.dirs.has(file.toLowerCase())) return false;
+		const existing = this.files.get(file.toLowerCase());
+		this.addFile(existing?.path ?? file, bytes);
+		return true;
+	}
+
+	unlinkSync(path) {
+		const key = normalizePath(path).toLowerCase();
+		if (this.isDirectorySync(key) && !this.files.has(key)) return false;
+		this.files.delete(key);
+		return true;
+	}
+
+	/** rmdir: only an empty directory; a missing one counts as removed (ENOENT). */
+	removeDirectorySync(path) {
+		const key = normalizePath(path).toLowerCase();
+		if (this.listSync(key).length) return false;
+		this.dirs.delete(key);
+		return true;
+	}
+
+	renameDirectorySync(from, to) {
+		const source = normalizePath(from).toLowerCase();
+		const dest = normalizePath(to);
+		const target = dest.toLowerCase();
+		const parent = dest.split("/").slice(0, -1).join("/");
+		if (
+			!source ||
+			!this.isDirectorySync(source) ||
+			this.existsSync(target) ||
+			!this.isDirectorySync(parent)
+		)
+			return false;
+		if (target.startsWith(`${source}/`)) return false;
+		for (const [key, path] of this.dirs) {
+			if (key !== source && !key.startsWith(`${source}/`)) continue;
+			this.dirs.delete(key);
+			const moved = dest + path.slice(source.length);
+			this.dirs.set(moved.toLowerCase(), moved);
+		}
+		for (const [key, file] of this.files) {
+			if (!key.startsWith(`${source}/`)) continue;
+			this.files.delete(key);
+			const path = dest + file.path.slice(source.length);
+			this.files.set(path.toLowerCase(), { path, bytes: file.bytes });
+		}
+		return true;
 	}
 
 	/**
@@ -78,7 +145,9 @@ export class MemoryFilesystem {
 	isDirectorySync(path) {
 		const dir = normalizePath(path).toLowerCase();
 		if (dir === "" || dir === ".") return true;
-		for (const key of this.files.keys()) if (key.startsWith(`${dir}/`)) return true;
+		if (this.dirs.has(dir)) return true;
+		for (const key of [...this.files.keys(), ...this.dirs.keys()])
+			if (key.startsWith(`${dir}/`)) return true;
 		return false;
 	}
 
@@ -87,7 +156,7 @@ export class MemoryFilesystem {
 		const dir = normalizePath(directory).toLowerCase();
 		const prefix = dir === "" || dir === "." ? "" : `${dir}/`;
 		const names = new Set();
-		for (const { path } of this.files.values()) {
+		for (const path of [...[...this.files.values()].map((f) => f.path), ...this.dirs.values()]) {
 			if (!path.toLowerCase().startsWith(prefix)) continue;
 			const rest = path.slice(prefix.length);
 			if (rest !== "") names.add(rest.split("/")[0]);

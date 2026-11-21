@@ -215,6 +215,13 @@ checks all six DSTHIEF area actors before any world tick. Known live-import
 gaps remain: CRE stored effect blocks and known/memorized spell sections are
 decoded but not yet restored into the live actor by `importCreature`.
 
+The importer restores all 100 entries of the BG2 verbal string table into
+the actor's `StrRefs`. The actor uses `-1` for the unset `0xffffffff` value.
+The decoded record retains the original unsigned word for serialization.
+Biography uses slot 74 alongside the speech slots used for dialogues and
+feedback (`CREImporter.cpp:1339–1342`, `Actor.h:432`,
+`plugins/GUIScript/GUIScript.cpp:6090–6105`).
+
 ## 5. Round-trip contract
 
 `serializeCre(parseCre(x)) === x` byte-for-byte. Guarantees: every

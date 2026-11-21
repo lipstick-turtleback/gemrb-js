@@ -10,18 +10,16 @@
 // TileMap.cpp entity registries and InfoPoint lookup. Tile overlays are separate.
 
 import { ScriptableType, squaredDistance } from "./Core.js";
+import { variableEquals } from "./ie_types.js";
 import { Size } from "./Region.js";
 import { IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { InfoPoint } from "./Scriptable/InfoPoint.js";
 import { IF, INFO_DOOR, PORTAL_CURSOR, TRAP } from "./Scriptable/Scriptable.js";
 import { TileObject } from "./Scriptable/TileObject.js";
 
-// ie_types.h:103: ieVariable is FixedSizeString<32, strnicmp>, so stored
-// spelling is preserved while named entity lookup compares without case.
-const sameVariable = (a, b) =>
-	typeof a === "string" &&
-	typeof b === "string" &&
-	a.slice(0, 32).toLowerCase() === b.slice(0, 32).toLowerCase();
+// ie_types.h:103: ieVariable is FixedSizeString<32, strnicmp> — named entity lookup
+// compares without case (ie_types.js variableEquals).
+const sameVariable = variableEquals;
 
 export class TileMap {
 	constructor({ doors = [], containers = [], XCellCount = 0, YCellCount = 0 } = {}) {

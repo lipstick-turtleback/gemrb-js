@@ -141,13 +141,13 @@ export class PCStatsStruct {
 	}
 
 	/** IncrementChapter (PCStatStruct.cpp:13–17). */
-	IncrementChapter() {
+	incrementChapter() {
 		this.KillsChapterXP = 0;
 		this.KillsChapterCount = 0;
 	}
 
 	/** NotifyKill (PCStatStruct.cpp:19–30). */
-	NotifyKill(xp, name) {
+	notifyKill(xp, name) {
 		if (this.BestKilledXP <= xp) {
 			this.BestKilledXP = xp;
 			this.BestKilledName = name;
@@ -159,13 +159,13 @@ export class PCStatsStruct {
 	}
 
 	/** SetQuickItemSlot (PCStatStruct.cpp:33–40). */
-	SetQuickItemSlot(idx, slot, headerindex) {
+	setQuickItemSlot(idx, slot, headerindex) {
 		if (slot >= 0) this.QuickItemSlots[idx] = slot & 0xffff;
 		this.QuickItemHeaders[idx] = headerindex & 0xffff;
 	}
 
 	/** InitQuickSlot (PCStatStruct.cpp:42–124). */
-	InitQuickSlot(which, slot, headerIndex) {
+	initQuickSlot(which, slot, headerIndex) {
 		if (!which) {
 			for (let i = 0; i < MAX_QUICKITEMSLOT; i++) {
 				if (slot === this.QuickItemSlots[i]) {
@@ -194,26 +194,26 @@ export class PCStatsStruct {
 		}
 		switch (which) {
 			case ACT.QSLOT1:
-				this.SetQuickItemSlot(0, slot, headerIndex);
+				this.setQuickItemSlot(0, slot, headerIndex);
 				break;
 			case ACT.QSLOT2:
-				this.SetQuickItemSlot(1, slot, headerIndex);
+				this.setQuickItemSlot(1, slot, headerIndex);
 				break;
 			case ACT.QSLOT3:
-				this.SetQuickItemSlot(2, slot, headerIndex);
+				this.setQuickItemSlot(2, slot, headerIndex);
 				break;
 			case ACT.QSLOT4:
-				this.SetQuickItemSlot(3, slot, headerIndex);
+				this.setQuickItemSlot(3, slot, headerIndex);
 				break;
 			case ACT.QSLOT5:
-				this.SetQuickItemSlot(4, slot, headerIndex);
+				this.setQuickItemSlot(4, slot, headerIndex);
 				break;
 			case ACT.IWDQITEM:
 			case ACT.IWDQITEM + 1:
 			case ACT.IWDQITEM + 2:
 			case ACT.IWDQITEM + 3:
 			case ACT.IWDQITEM + 4:
-				this.SetQuickItemSlot(which - ACT.IWDQITEM, slot, headerIndex);
+				this.setQuickItemSlot(which - ACT.IWDQITEM, slot, headerIndex);
 				break;
 			case ACT.WEAPON1:
 				this.QuickWeaponSlots[0] = slot;
@@ -245,7 +245,7 @@ export class PCStatsStruct {
 	}
 
 	/** GetSlotAndIndex (PCStatStruct.cpp:127–163) — returns {slot, headerindex}. */
-	GetSlotAndIndex(which) {
+	getSlotAndIndex(which) {
 		let idx;
 		switch (which) {
 			case ACT.QSLOT1:
@@ -277,7 +277,7 @@ export class PCStatsStruct {
 	}
 
 	/** GetHeaderForSlot (PCStatStruct.cpp:167–178). */
-	GetHeaderForSlot(slot) {
+	getHeaderForSlot(slot) {
 		for (let i = 0; i < MAX_QUICKITEMSLOT; i++) {
 			if (this.QuickItemSlots[i] === slot) return this.QuickItemHeaders[i] | 0;
 		}
@@ -288,7 +288,7 @@ export class PCStatsStruct {
 	}
 
 	/** RegisterFavourite (PCStatStruct.cpp:218–229). */
-	RegisterFavourite(fav, what) {
+	registerFavourite(fav, what) {
 		switch (what) {
 			case Favourite.Spell:
 				registerFavorite(this.FavouriteSpells, fav);
@@ -302,7 +302,7 @@ export class PCStatsStruct {
 	}
 
 	/** GetStateString (PCStatStruct.cpp:231–241) — enabled icons as chars (state+66). */
-	GetStateString() {
+	getStateString() {
 		let str = "";
 		for (const state of this.States) {
 			if (state.enabled) str += String.fromCharCode(state.state + 66);
@@ -311,7 +311,7 @@ export class PCStatsStruct {
 	}
 
 	/** EnableState (PCStatStruct.cpp:243–254). */
-	EnableState(icon) {
+	enableState(icon) {
 		for (const state of this.States) {
 			if (state.state === INVALID_STATE) {
 				state.state = icon;
@@ -325,7 +325,7 @@ export class PCStatsStruct {
 	}
 
 	/** DisableState (PCStatStruct.cpp:256–263). */
-	DisableState(icon) {
+	disableState(icon) {
 		for (const state of this.States) {
 			if (state.state === icon) {
 				state.enabled = false;

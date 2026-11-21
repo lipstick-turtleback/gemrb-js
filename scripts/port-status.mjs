@@ -175,8 +175,10 @@ for (const e of entries) {
 	for (const t of [e.target, ...(e.tests ?? [])]) {
 		if (!t) continue;
 		// targets/tests may join several paths with " + " and carry annotations;
-		// extract every path-like token and check each.
-		for (const m of String(t).matchAll(/(?:packages|apps|e2e)\/[\w./-]+\.(?:jsx|js|mjs|html)/g)) {
+		// extract every path-like token (archived ones keep their _archive_/ prefix) and check each.
+		for (const m of String(t).matchAll(
+			/(?:_archive_\/)?(?:packages|apps|e2e)\/[\w./-]+\.(?:jsx|js|mjs|html)/g,
+		)) {
 			if (!existsSync(join(ROOT, m[0])))
 				broken.push(`\`${String(e.source).slice(0, 60)}…\` → ${m[0]}`);
 		}

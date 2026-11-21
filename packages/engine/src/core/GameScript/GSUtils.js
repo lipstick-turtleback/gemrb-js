@@ -201,7 +201,7 @@ export function getReaction(target, sender, gameData, game, hasFeature = () => f
 	}
 	// add -4 penalty when dealing with racial enemies (3ed rangers only)
 	const scr = asActor(sender);
-	if (scr && hasFeature(GFFlags.RULES_3ED) && (target.services.getRangerLevel?.(target) ?? 0)) {
+	if (scr && hasFeature(GFFlags.RULES_3ED) && (target.getRangerLevel?.() ?? 0)) {
 		reaction -= target.getRacialEnemyBonus(scr);
 	}
 	return reaction;
@@ -462,7 +462,7 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 		item.Usages[2] = c;
 	}
 	item.Flags = 0;
-	item.Expired = expiry;
+	item.Expired = expiry & 0xffff; // CreateItemCore takes an ieWord (GSUtils.cpp:1485).
 	svc.sanitizeItem?.(item);
 	return true;
 }
@@ -506,7 +506,7 @@ export function numItemsCore(sender, parameters, matching) {
 	const target = matching.getScriptableFromObject(sender, parameters);
 	if (!target) return 0;
 	let inventory = null;
-	if (target.Type === ST_ACTOR) inventory = target.inventory ?? target.services?.inventory;
+	if (target.Type === ST_ACTOR) inventory = target.inventory;
 	else if (target.Type === ST_CONTAINER) inventory = target.inventory;
 	if (!inventory) return 0;
 	const ref = (parameters.resref0Parameter ?? parameters.string0Parameter ?? "").slice(

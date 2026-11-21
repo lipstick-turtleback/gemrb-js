@@ -16,6 +16,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { CRE_EFFECT_V2_SIZE } from "../EFFImporter/EFFImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -209,6 +210,7 @@ export function parseAre(resource) {
 
 export const MAX_RESCOUNT = 10; // core/Map.h:122
 export const ARE_VARIABLE_SIZE = 84; // AREImporter.cpp:1586–1593
+const ARE_TRAP_SIZE = 0x1c; // AREImporter.cpp:1350–1376
 
 /** Flags&1 in an actor stub: the CRE is NOT embedded (loaded by resref). */
 export const AF_CRE_NOT_LOADED = 1;
@@ -686,6 +688,40 @@ export function parseAreEntities(bytes, are) {
 		return { name, value };
 	});
 
+	// GetTrap (AREImporter.cpp:1350–1385). A bad payload invalidates only its trap.
+	if (
+		are.trapCount &&
+		(are.trapOffset < 0xcc || are.trapOffset + are.trapCount * ARE_TRAP_SIZE > bytes.length)
+	)
+		throw new BinaryFormatError("ARE projectile trap table is outside the file", {
+			file: are.name,
+		});
+	const traps = section(are.trapOffset ?? 0, are.trapCount ?? 0, ARE_TRAP_SIZE, (rd) => {
+		const resref = rd.readResRef();
+		const effectOffset = rd.readDword();
+		const effectSize = rd.readWord();
+		if (
+			effectSize % CRE_EFFECT_V2_SIZE ||
+			(effectSize && (effectOffset < 0xcc || effectOffset + effectSize > bytes.length))
+		)
+			return null;
+		const projectileId = rd.readWord();
+		const frequency = rd.readWord();
+		const duration = rd.readWord();
+		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
+		const z = rd.readWord();
+		const targetType = rd.readByte();
+		const owner = rd.readByte();
+		const effects = [];
+		for (
+			let offset = effectOffset;
+			offset < effectOffset + effectSize;
+			offset += CRE_EFFECT_V2_SIZE
+		)
+			effects.push(bytes.slice(offset, offset + CRE_EFFECT_V2_SIZE));
+		return { resref, projectileId, frequency, duration, pos, z, targetType, owner, effects };
+	}).filter(Boolean);
+
 	// Song header block at SongHeader: 10 indices + day/night main ambients.
 	let songs = null;
 	if (are.songHeader !== 0) {
@@ -739,6 +775,7 @@ export function parseAreEntities(bytes, are) {
 		animations,
 		ambients,
 		notes,
+		traps,
 		variables,
 		// AREImporter.cpp:1621–1624. AreaMap clips these bytes to its fog dimensions.
 		exploredBitmap: bytes.slice(
@@ -767,7 +804,7 @@ export function actorCreBytes(bytes, actor) {
 // synthetic fixture. Only V1.0/BG2 is supported; original layout quirks
 // (garbage fields, max-corner bboxes, dword enums) are re-encoded exactly.
 //
-// Unused-by-decode fields (variable types, note ids, tile objects, traps) are emitted as zeros with zero counts; a later phase that
+// Unused-by-decode fields (variable types, note ids, tile objects) are emitted as zeros with zero counts; a later phase that
 // decodes them will extend this writer in lockstep with the reader so
 // decode(encode(x)) == x keeps holding. Doors (0xC8 records) landed in
 // lockstep with their reader (round 69).
@@ -782,7 +819,7 @@ const region = (w, bbox) => {
 };
 
 /**
- * Serialize a V1.0 ARE (empty tiles and traps).
+ * Serialize a V1.0 ARE (empty tiles).
  *
  * @param {object} input
  * @param {string} [input.name] logical resource name
@@ -803,6 +840,7 @@ const region = (w, bbox) => {
  */
 export function serializeAre(input) {
 	const e = input.entities;
+	const traps = e.traps ?? [];
 	for (const [k, arr] of Object.entries({
 		actors: e.actors,
 		infoPoints: e.infoPoints,
@@ -853,13 +891,20 @@ export function serializeAre(input) {
 	off.variable = place(e.variables.length * ARE_VARIABLE_SIZE);
 	const exploredBitmap = e.exploredBitmap ?? new Uint8Array();
 	off.explored = place(exploredBitmap.length);
+	// PutEffects and PutTraps (AREImporter.cpp:1699–1713,2575–2586).
+	const trapEffects = traps.map(({ effects }) => {
+		const size = effects.length * CRE_EFFECT_V2_SIZE;
+		if (size > 0xffff || effects.some((effect) => effect.length !== CRE_EFFECT_V2_SIZE))
+			throw new BinaryFormatError("Invalid ARE projectile trap effect payload");
+		return { offset: place(size), size };
+	});
+	off.trap = place(traps.length * ARE_TRAP_SIZE);
 	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
 	off.tiles = p;
 	off.song = place(e.songs ? 80 : 0);
 	off.rest = place(e.restHeader ? 196 : 0);
 	off.note = place(e.notes.length * 52);
-	off.trap = p;
 
 	const w = new ByteWriter();
 	w.bytes(new TextEncoder().encode(ARE_V1_0));
@@ -891,7 +936,7 @@ export function serializeAre(input) {
 	w.u32(0).u32(off.tiles); // tiles (count 0, offset kept for tidiness)
 	w.u32(e.songs ? off.song : 0).u32(e.restHeader ? off.rest : 0);
 	w.u32(off.note).u32(e.notes.length);
-	w.u32(off.trap).u32(0);
+	w.u32(traps.length ? off.trap : 0).u32(traps.length);
 	fixed(w, input.dream1 ?? "", 8);
 	fixed(w, input.dream2 ?? "", 8);
 	w.pad(HEADER - w.size); // 56 B reserved tail → sections start at HEADER
@@ -1032,6 +1077,17 @@ export function serializeAre(input) {
 	}
 	at("explored", off.explored);
 	w.bytes(exploredBitmap); // AREImporter.cpp:2489–2490
+	for (const [i, { effects }] of traps.entries()) {
+		at("projectile trap effects", trapEffects[i].offset);
+		for (const effect of effects) w.bytes(effect);
+	}
+	at("projectile traps", off.trap);
+	for (const [i, trap] of traps.entries()) {
+		const { offset, size } = trapEffects[i];
+		w.resRef(trap.resref).u32(offset).u16(size).u16(trap.projectileId);
+		w.u16(trap.frequency).u16(trap.duration).i16(trap.pos.x).i16(trap.pos.y);
+		w.u16(trap.z).u8(trap.targetType).u8(trap.owner);
+	}
 	at("doors", off.doors);
 	for (const d of e.doors) {
 		// 0xC8 record, the exact mirror of GetDoor (AREImporter.cpp:802–993).
@@ -1108,7 +1164,7 @@ export function serializeAre(input) {
 			.i16(n.point.y)
 			.u32(n.strref ?? 0);
 		w.u16(n.location ?? 0).u16(n.color ?? 0);
-		w.pad(40);
+		w.u32(n.id ?? 0).pad(36); // PutMapnotes writes 11 + i here (AREImporter.cpp:2401–2405)
 	}
 	return w.build();
 }

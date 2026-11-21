@@ -12,14 +12,16 @@
 // (core/Palette.js, Color-array per Palette.h). BinaryReader/errors imported from core
 // transitionally; DataStream transport conversion follows.
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
+import { Region } from "../../core/Region.js";
+import { Sprite2D } from "../../core/Sprite2D.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
+import { PVRZ_BLOCK_SIZE, PvrzBlockReader } from "../PVRZImporter/PVRZImporter.js";
 
-// BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
-// an absolute offset without moving the cursor; readText decodes windows-1252 with no
-// NUL handling; slice is a zero-copy bounded window.
+// Check the signature without moving the stream cursor.
 const __checkSig = (ms, offset, sig) => {
 	if (offset < 0 || offset + sig.length > ms.size) return false;
 	for (let i = 0; i < sig.length; i++) if (ms.data[offset + i] !== sig.charCodeAt(i)) return false;
@@ -30,17 +32,15 @@ const __readText = (ms, n) => {
 	return b === StreamError ? "" : new TextDecoder("windows-1252").decode(b);
 };
 
-// MOS bitmap decoder — "MOS V1  " and zlib'd "MOSCV1  " (map/screens).
-// Ported from GemRB plugins/MOSImporter/MOSImporter.cpp.
-// SPDX-License-Identifier: GPL-2.0-or-later
-
 const MOS_V1 = "MOS V1  ";
 const MOS_V2 = "MOS V2  ";
 const MOS_C1 = "MOSCV1  ";
+const HEADER_SIZE = 24;
+/** @typedef {import("../PVRZImporter/PVRZImporter.js").PvrzBlockOptions} MosOptions */
 
 /**
  * A parsed MOS bitmap. V1 assembles a paletted image from 64×64 blocks, each
- * with its own palette; V2 (EE) references PVRZ pages and is metadata-only.
+ * with its own palette; V2 (EE) assembles rectangles from shared PVRZ pages.
  */
 export class Mos {
 	/**
@@ -52,8 +52,9 @@ export class Mos {
 	 * @param {number} rows Block rows (V1).
 	 * @param {number} palOffset Palette table start (V1).
 	 * @param {Uint8Array} data The (possibly decompressed) MOS stream.
+	 * @param {({blockCount: number, blockOffset: number} & MosOptions) | null} [v2]
 	 */
-	constructor(name, version, width, height, cols, rows, palOffset, data) {
+	constructor(name, version, width, height, cols, rows, palOffset, data, v2 = null) {
 		this.name = name;
 		this.version = version;
 		this.width = width;
@@ -62,6 +63,7 @@ export class Mos {
 		this.rows = rows;
 		this.palOffset = palOffset;
 		this.data = data;
+		this.v2 = v2;
 	}
 
 	/**
@@ -69,9 +71,7 @@ export class Mos {
 	 * @returns {{width: number, height: number, rgba: Uint8Array}}
 	 */
 	decode() {
-		if (this.version !== "V1") {
-			throw new UnsupportedFormatError("MOS V2 pixels (EE PVRZ pages) are not decoded yet");
-		}
+		if (this.version === "V2") return this.#decodeV2();
 		const { width: w, height: h, cols, rows, palOffset, data } = this;
 		const reader = new MemoryStream(this.name, data);
 		const rgba = new Uint8Array(w * h * 4);
@@ -102,12 +102,29 @@ export class Mos {
 						rgba[d] = pal[p];
 						rgba[d + 1] = pal[p + 1];
 						rgba[d + 2] = pal[p + 2];
-						rgba[d + 3] = 255; // MOS has no transparency
+						// MOSImporter.cpp:164–170 applies a pure-green color key.
+						rgba[d + 3] = pal[p] === 0 && pal[p + 1] === 255 && pal[p + 2] === 0 ? 0 : 255;
 					}
 				}
 			}
 		}
 		return { width: w, height: h, rgba };
+	}
+
+	/** MOSImporter.cpp:47–75,86–110 — assemble page rectangles in file order. */
+	#decodeV2() {
+		const { name, width, height, data, v2 } = this;
+		if (!v2) throw new BinaryFormatError("Missing MOS V2 layout", { file: name });
+		const reader = new MemoryStream(name, data);
+		reader.seek(v2.blockOffset, GEM_STREAM_START);
+		const rgba = new PvrzBlockReader(v2).decode(reader, width, height, v2.blockCount);
+		return { width, height, rgba };
+	}
+
+	/** GetSprite2D (MOSImporter.cpp:77–110,164–171). RGBA already encodes the V1 key. */
+	getSprite2D() {
+		const { width, height, rgba } = this.decode();
+		return new Sprite2D(new Region(0, 0, width, height), rgba, PixelFormat.rgba32Bit(), width * 4);
 	}
 }
 
@@ -115,24 +132,42 @@ export class Mos {
  * Parse a MOS from its bytes, transparently inflating MOSCV1 containers.
  *
  * @param {{ name: string, bytes: Uint8Array }} resource
- * @param {{ compression?: { inflate(bytes: Uint8Array): Promise<Uint8Array> } }} [options]
+ * @param {MosOptions} [options]
  * @returns {Promise<Mos>}
  */
 export async function parseMos(resource, options = {}) {
 	const { name, bytes } = resource;
-	let data = bytes;
-	const head = new MemoryStream(name, data);
-	if (__checkSig(head, 0, MOS_C1)) {
-		const { compression } = options;
-		if (!compression) {
-			throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a CompressionService");
-		}
-		// MOSCV1: signature, u32 compressed size, then a zlib stream to EOF.
-		data = await compression.inflate(bytes.subarray(8 + 4));
+	if (__checkSig(new MemoryStream(name, bytes), 0, MOS_C1) && options.compression?.inflate) {
+		return readMos(name, await options.compression.inflate(bytes.subarray(12)), options);
 	}
+	return parseMosSync(resource, options);
+}
 
+/**
+ * Import on first use as GemRB does (MOSImporter.cpp:15–23).
+ * @param {{ name: string, bytes: Uint8Array }} resource
+ * @param {MosOptions} [options]
+ * @returns {Mos}
+ */
+export function parseMosSync({ name, bytes }, options = {}) {
+	if (!__checkSig(new MemoryStream(name, bytes), 0, MOS_C1)) return readMos(name, bytes, options);
+	if (!options.compression?.inflateSync) {
+		throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a CompressionService", {
+			file: name,
+		});
+	}
+	// MOSCV1: signature and length word followed by zlib data.
+	return readMos(name, options.compression.inflateSync(bytes.subarray(12)), options);
+}
+
+function readMos(name, data, options) {
 	const reader = new MemoryStream(name, data);
-	if (__checkSig(reader, 0, MOS_V1)) {
+	const isV1 = __checkSig(reader, 0, MOS_V1);
+	const isV2 = __checkSig(reader, 0, MOS_V2);
+	if ((isV1 || isV2) && data.length < HEADER_SIZE) {
+		throw new BinaryFormatError("Truncated MOS header", { file: name });
+	}
+	if (isV1) {
 		reader.seek(8, GEM_STREAM_START);
 		const width = reader.readWord();
 		const height = reader.readWord();
@@ -149,13 +184,31 @@ export async function parseMos(resource, options = {}) {
 		}
 		return new Mos(name, "V1", width, height, cols, rows, palOffset, data);
 	}
-	if (__checkSig(reader, 0, MOS_V2)) {
+	if (isV2) {
+		// MOSImporter.cpp:38–41. Validate the table before reading any of its blocks.
 		reader.seek(8, GEM_STREAM_START);
-		const width = reader.readDword();
-		const height = reader.readDword();
-		reader.readDword(); // NumBlocks
-		reader.readDword(); // BlockOffset
-		return new Mos(name, "V2", width, height, 0, 0, 0, data);
+		const width = reader.readDwordSigned();
+		const height = reader.readDwordSigned();
+		const blockCount = reader.readDword();
+		const blockOffset = reader.readDword();
+		if (width <= 0 || height <= 0 || !Number.isSafeInteger(width * height * 4)) {
+			throw new BinaryFormatError("Invalid MOS V2 dimensions", { file: name });
+		}
+		if (
+			(blockCount && blockOffset < HEADER_SIZE) ||
+			blockOffset + blockCount * PVRZ_BLOCK_SIZE > data.length
+		) {
+			throw new BinaryFormatError("MOS V2 block table exceeds file bounds", {
+				file: name,
+				offset: blockOffset,
+			});
+		}
+		return new Mos(name, "V2", width, height, 0, 0, 0, data, {
+			blockCount,
+			blockOffset,
+			scheduler: options.scheduler,
+			compression: options.compression,
+		});
 	}
 	throw new BinaryFormatError(
 		`Not a MOS file (signature ${JSON.stringify(__readText(reader, 8))})`,

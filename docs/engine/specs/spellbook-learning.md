@@ -51,6 +51,50 @@ return LSR_OK
 Result codes: LSR_KNOWN / LSR_INVALID / LSR_FAILED / LSR_OK. The learn-chance table is
 `intmod` via `Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
 
+## Class and kit ability grants
+
+`ApplyClab` reads attained level columns and skips star entries. In reapply mode,
+the removal pass stops at `level - diff`, then the application pass reads through
+`level`. `GA_` entries grant a memorized copy through `LearnSpell(LS_MEMO)`. In games
+with `HAS_SPELLLIST`, class grants use the innate book unless the SPL is a song.
+`AP_` applies a spell or removes its effects by source. The three-character
+prefix comparison is case-insensitive (`Actor.cpp:531–604,814–826`,
+`ie_types.h:103`, `CString.h:203–209`).
+
+Each spellbook sets its innate mask when constructed. Classic games use book
+type 2 and IWD2 uses type 8. A learned innate increases the page's slot counts
+and can be memorized even when all nominal slots are full. Removing a known
+spell by resource name invalidates the cast list after updating the page
+(`Spellbook.cpp:28–40,429–444,542–548,746–762`).
+
+GemRB's BG2 character generation reads the base class or kit CLAB through
+`ResolveClassAbilities`, then grants `GA_` and bare `SPIN` abilities through the
+GUI's learn-or-memorize wrapper (`CharGenEnd.py:48`, `GUICommon.py:137–199`,
+`Spellbook.py:858–878`). Level-up writes the level stats and relies on the core
+post-change functions to apply the kit (`LevelUp.py:163–172,471–478`,
+`Actor.cpp:949–1044,1530–1556`). The shared `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`
+callbacks use the same path as fighter, mage and thief in IWD2
+(`ie_stats.h:254–255,290–293`). They update the active class level sum and fist.
+An actual level change calls `ApplyKit` with the level difference. Derived-stat
+initialization supplies equal values and skips the grant. The class callback
+resets the multiclass mask and refreshes the button row and spontaneous book
+(`Actor.cpp:1046–1092`).
+
+The provisional character generator applies its starting CLAB explicitly.
+Subsequent level-up uses the actor callbacks, including for direct stat writes.
+Dual-classing removes the former CLAB and stages the level slots before
+changing `IE_CLASS`. The final level write grants the new abilities once
+through the same callback. The port uses this grant in place of the separate
+GUI grant in `DualClass.py:174–177`. Thief-to-fighter and Cavalier tests exercise
+the real demo tables. The IWD2-specific level branches use synthetic tests.
+
+The kit lookup first tests any overlapping `UNUSABLE` bits in the class
+passed by the level callback (`Actor.cpp:625–649,972–988,2119–2129`). On the
+tested BG2:EE data, the fighter list contains an all-bits Grizzly Bear row.
+That row can capture a Cavalier mask passed through the shared fighter
+callback, causing `ApplyKit` to use the base paladin CLAB
+(`Actor.cpp:803–809`). The port retains GemRB's lookup order.
+
 ## Deviations / port gap (why deferred)
 
 The port's spellbook is a simplified model: `actor.spells` (known-resref array) +

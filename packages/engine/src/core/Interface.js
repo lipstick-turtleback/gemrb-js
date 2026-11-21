@@ -2,26 +2,38 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 35% (partial) / 36% (partial)
+// Readiness: 39% (partial) / 36% (partial)
 // Priority: wave 5; target packages/engine/src/core/GameData.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
+import { putArea } from "../plugins/AREImporter/AREImporter.js";
 import {
 	CachedDirectoryImporter,
 	CachePathImporter,
 	DirectoryImporter,
 	StaticDirectoryImporter,
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
+import { putGame } from "../plugins/GAMImporter/GAMImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
-import { strtounsigned } from "./globals.js";
-import { Inventory, SLOT, SLOT_EFFECT } from "./Inventory.js";
+import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
+import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
+import { FX_DURATION } from "./Effect.js";
+import { GEM_ERROR, GEM_OK } from "./errors.js";
+import { GFFlags, strtounsigned } from "./globals.js";
+import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
-import { RESREF_SIZE } from "./ie_types.js";
+import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { log as Log } from "./Logging/Logging.js";
+import { LOG_LEVEL } from "./Logging/MainLogger.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
-import { CachePath } from "./Streams/FileCache.js";
-import { dirExists, pathJoin } from "./System/VFS.js";
+import { roll as coreRoll } from "./RNG.js";
+import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
+import { FileStream } from "./Streams/FileStream.js";
+import { dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
 export class SlotTable {
@@ -117,8 +129,15 @@ export class SlotTable {
  * may use an item there (two-handed rule, class/race/alignment usability, UMD marker,
  * has-a-usable-ability check). `say(hcString)` receives the constant feedback strings.
  */
+// Interface.cpp:171–174
+const IDT_FAILURE = 0;
+const IDT_CRITRANGE = 1;
+const IDT_CRITMULTI = 2;
+const IDT_SKILLPENALTY = 3;
+
 export class ItemTypeTable {
-	constructor(itemtype) {
+	/** @param itemtype itemtype.2da; @param itemdata itemdata.2da (optional, IWD2) */
+	constructor(itemtype, itemdata = null) {
 		const count = itemtype.getRowCount();
 		const cols = Math.min(itemtype.getColumnCount(), 32);
 		this.slotmatrix = [];
@@ -132,6 +151,60 @@ export class ItemTypeTable {
 			// we let any items in the inventory
 			this.slotmatrix[i] = (value | SLOT.INVENTORY) >>> 0;
 		}
+		// itemtype data (Interface.cpp:2703–2727): armor failure, crit range, crit multiplier,
+		// skill penalty; weapons default to 20 / x2, everything else to zeros
+		this.itemtypedata = [];
+		for (let i = 0; i < count; i++) {
+			this.itemtypedata.push(
+				this.slotmatrix[i] & SLOT.WEAPON ? [0, 20, 2, 0] : [0, 0, 0, 0], // IDT_* order
+			);
+		}
+		if (itemdata) {
+			const colcount = itemdata.getColumnCount();
+			for (let i = 0; i < itemdata.getRowCount(); i++) {
+				const itemtype = itemdata.queryFieldUnsigned(i, 0) & 0xffff;
+				if (itemtype >= count) continue;
+				// we don't need the itemtype column, since it is equal to the position
+				for (let j = 0; j < colcount - 1 && j < 4; j++)
+					this.itemtypedata[itemtype][j] = itemdata.queryFieldSigned(i, j + 1);
+			}
+		}
+	}
+
+	/** GetArmorFailure (Interface.cpp:2869–2876). */
+	getArmorFailure(itemtype) {
+		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_FAILURE, 0);
+	}
+
+	/** GetShieldFailure (Interface.cpp:2878–2885). */
+	getShieldFailure(itemtype) {
+		return this.#typeData(itemtype, SLOT.SHIELD, IDT_FAILURE, 0);
+	}
+
+	/** GetArmorPenalty (Interface.cpp:2887–2894). */
+	getArmorPenalty(itemtype) {
+		return this.#typeData(itemtype, SLOT.ARMOUR, IDT_SKILLPENALTY, 0);
+	}
+
+	/** GetShieldPenalty (Interface.cpp:2896–2903). */
+	getShieldPenalty(itemtype) {
+		return this.#typeData(itemtype, SLOT.SHIELD, IDT_SKILLPENALTY, 0);
+	}
+
+	/** GetCriticalMultiplier (Interface.cpp:2906–2913). */
+	getCriticalMultiplier(itemtype) {
+		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITMULTI, 2);
+	}
+
+	/** GetCriticalRange (Interface.cpp:2915–2922). */
+	getCriticalRange(itemtype) {
+		return this.#typeData(itemtype, SLOT.WEAPON, IDT_CRITRANGE, 20);
+	}
+
+	#typeData(itemtype, slot, field, fallback) {
+		if (!(itemtype < this.slotmatrix.length)) return fallback; // itemtype >= ItemTypes
+		if (this.slotmatrix[itemtype] & slot) return this.itemtypedata[itemtype][field];
+		return fallback;
 	}
 
 	/** CheckItemType (Interface.cpp:3011–3014). */
@@ -252,6 +325,181 @@ function addGameOverrides(rm, config) {
 		() => new CachedDirectoryImporter(),
 		flags | RM_SILENT,
 	);
+}
+
+/**
+ * FileStream::Create(folder, name, type) into a save folder, or into CachePath, which is
+ * an in-memory directory in the port (FileCache.js). Returns a stream; close() commits.
+ */
+function createOutput(folder, name, ext) {
+	if (folder === CachePath) {
+		const path = pathJoinExt(CachePath, name, ext);
+		for (const key of [...cacheDirectory.keys()])
+			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
+		return new CacheFileStream(path);
+	}
+	const str = new FileStream();
+	return str.create(pathJoinExt(folder, name, ext)) ? str : null;
+}
+
+/**
+ * WriteWorldMap (Interface.cpp:3847–3884) — the live world map as WorldMapName[0].wmp
+ * (and WorldMapName[1].wmp when it is not single) in folder.
+ * @param {{ worldmap: import("./WorldMap.js").WorldMapArray, worldMapName: string[], log?: Function }} services
+ * @returns {number} 0 on success, -1 on failure
+ */
+export function writeWorldMap(folder, services) {
+	const { worldmap, worldMapName } = services;
+	if (!worldmap) return -1;
+	if (worldMapName[1]) worldmap.setSingle(false);
+	let files;
+	try {
+		files = putWorldMap(worldmap);
+	} catch (error) {
+		services.log?.(
+			"WARNING",
+			"Core",
+			`Internal error, worldmap cannot be saved: ${folder} (${error.message})`,
+		);
+		return -1;
+	}
+	for (const [i, bytes] of files.entries()) {
+		if (!bytes) continue;
+		const str = createOutput(folder, worldMapName[i], "wmp");
+		if (!str) return -1;
+		str.write(bytes);
+		str.close();
+	}
+	return 0;
+}
+
+/**
+ * CompressSave (Interface.cpp:3895–3950) — pack the cached .ARE/.STO/.WMP files, then
+ * .TOT/.TOH, into <GameNameResRef>.sav in folder.
+ *
+ * Unvisited AREs are copied directly from the immutable running archive first.
+ * Other entries still in the archive stand in for the files GemRB extracts into
+ * CachePath on load. The in-memory input stays readable even if its slot is overwritten.
+ * @param {{ gameNameResRef: string, compression: { deflateSync: Function },
+ *   runningSave?: { names: string[], getBytesSync: Function } | null,
+ *   saveGameAREExtractor?: import("./SaveGameAREExtractor.js").SaveGameAREExtractor,
+ *   serializeAux?: () => {name: string, bytes: Uint8Array}[],
+ *   savedExtension: (name: string) => number, log?: Function }} services
+ */
+export function compressSave(folder, _overrideRunning, services) {
+	const { compression, runningSave, savedExtension, saveGameAREExtractor } = services;
+	const str = createOutput(folder, services.gameNameResRef, "sav");
+	if (!str) return GEM_ERROR;
+	const start = services.getMilliseconds?.() ?? 0;
+	try {
+		createArchive(str);
+		if (saveGameAREExtractor?.copyRetainedAREs(str) === GEM_ERROR) return GEM_ERROR;
+		const prefix = `${CachePath}/`.toLowerCase();
+		const auxFiles = services.serializeAux?.() ?? [];
+		const auxNames = new Set(auxFiles.map((file) => file.name));
+		const files = [...cacheDirectory]
+			.filter(
+				([path]) =>
+					path.toLowerCase().startsWith(prefix) && !path.slice(prefix.length).includes("/"),
+			)
+			.map(([path, bytes]) => ({ name: path.slice(prefix.length), bytes: () => bytes }))
+			.filter((file) => !auxNames.has(file.name.toLowerCase()));
+		for (const { name, bytes } of auxFiles) files.push({ name, bytes: () => bytes });
+		const cached = new Set(files.map((file) => file.name.toLowerCase()));
+		const running = (runningSave?.names ?? [])
+			.filter((name) => !name.endsWith(".are") && !cached.has(name.toLowerCase()))
+			.map((name) => ({ name, bytes: () => runningSave.getBytesSync(name, compression) }));
+		const rest = [...files, ...running];
+		// .tot and .toh should be saved last, because they are updated when an .are is saved
+		for (const priority of [2, 1]) {
+			for (const file of rest) {
+				if (savedExtension(file.name) !== priority) continue;
+				if (file.name.toLowerCase().endsWith(".blb")) continue; // IsBlobSaveItem: no blob in the port
+				addToSaveGame(str, file.name, file.bytes(), compression);
+			}
+		}
+	} finally {
+		str.close();
+	}
+	const end = services.getMilliseconds?.() ?? 0;
+	services.log?.("WARNING", "Core", `${end - start} ms (compressing SAV file)`);
+	return GEM_OK;
+}
+
+/**
+ * SwapoutArea (Interface.cpp:3739–3770) — write the live area into CachePath, where the
+ * resource search finds it before the game data; AF_NOSAVE areas (ambushes) are removed
+ * from the cache instead. A failed write also removes it.
+ * @param {import("./Map.js").AreaMap} map
+ * @param {{ log?: Function } & object} [services] the ARE writer's services (see exportArea)
+ * @returns {number} 0, as upstream
+ */
+export function swapoutArea(map, services = {}) {
+	const path = pathJoinExt(CachePath, map.getScriptRef(), "are");
+	const removeFromCache = () => {
+		for (const key of [...cacheDirectory.keys()])
+			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
+	};
+	// refuse to save ambush areas, for example
+	if (map.isNoSave()) {
+		services.log?.("DEBUG", "Core", `Not saving area ${map.getScriptName()}`);
+		removeFromCache();
+		return 0;
+	}
+	let bytes;
+	try {
+		bytes = putArea(map, services);
+	} catch (error) {
+		services.log?.("WARNING", "Core", `Area removed: ${map.getScriptName()} (${error.message})`);
+		removeFromCache();
+		return 0;
+	}
+	removeFromCache();
+	const str = new CacheFileStream(pathJoinExt(CachePath, map.getScriptName(), "are"));
+	str.write(bytes);
+	str.close();
+	return 0;
+}
+
+/**
+ * WriteGame (Interface.cpp:3821–3845) — the live game as <GameNameResRef>.gam in folder.
+ * @param {{ gameNameResRef: string, putActor: Function, log?: Function } & object} services
+ *   the GAM writer's services (see exportGame)
+ * @returns {number} 0 on success, -1 on failure
+ */
+export function writeGame(folder, game, services) {
+	// created streams are always autofree (close file on destruct)
+	const str = new FileStream();
+	str.create(pathJoinExt(folder, services.gameNameResRef, "gam"));
+	try {
+		if (putGame(str, game, services) < 0) {
+			services.log?.("WARNING", "Core", `Game cannot be saved: ${folder}`);
+			return -1;
+		}
+	} finally {
+		str.close();
+	}
+	return 0;
+}
+
+/**
+ * Interface::Main's scroll-speed setup (Interface.cpp:996–1013) and
+ * SetMouseScrollSpeed (Interface.cpp:3541–3544): the per-frame edge-scroll step
+ * GetMouseScrollSpeed returns. The step keeps the original 36 px per frame at
+ * 30 fps for any refresh rate or FPS cap.
+ * @param {number} speed the "Mouse Scroll Speed" variable
+ * @param {number} capFPS CoreSettings.CapFPS
+ * @param {number} refreshRate VideoDriver::GetDisplayRefreshRate, 0 when unknown
+ */
+export function mouseScrollSpeed(speed, capFPS = 0, refreshRate = 0) {
+	const scrollSpeed = (fps) => Math.max(Math.trunc((1080 * (speed / 36)) / fps), 1);
+	let value = speed + 1;
+	if (capFPS === 0) {
+		if (refreshRate > 0) value = scrollSpeed(refreshRate);
+	} else if (capFPS >= 30) {
+		value = scrollSpeed(capFPS);
+	}
+	return value * 2;
 }
 
 /**
@@ -440,4 +688,252 @@ export function loadGemRBFeatures(ini) {
 		if (ini.getKeyAsBool("resources", game_flags[flag], false)) features.add(flag);
 	}
 	return features;
+}
+
+// Summoned-creature allegiance modes (Interface.h:197–202).
+export const EAM = Object.freeze({
+	SOURCEALLY: 0,
+	SOURCEENEMY: 1,
+	ENEMY: 2,
+	ALLY: 3,
+	NEUTRAL: 4,
+	DEFAULT: 5,
+});
+
+/**
+ * Interface::SummonCreature (Interface.cpp:1691–1828). Creates up to 10 copies of
+ * `resource` while `level` (the summoned XP budget) lasts, sets their EA from `eamod`,
+ * places them at `position`, plays `animRes` once with an AvatarRemovalModifier lasting
+ * 9/10 of it, and applies a copy of `fx` (the unsummon timer) to each. Returns the last one.
+ * `svc` = { game, gameData, applyEffect(fx, target, caster), createEffect(ref, p1, p2,
+ * timing), displayConstantString(idx), defaultTicksPerSec }.
+ */
+export function summonCreature(
+	svc,
+	resource,
+	animRes,
+	Owner,
+	target,
+	position,
+	eamod,
+	level,
+	fx,
+	sexmod = true,
+) {
+	const { game, gameData } = svc;
+	// maximum number of monsters summoned
+	let cnt = 10;
+	let ab = null;
+	let budget = level;
+	const map = target
+		? target.getCurrentArea()
+		: Owner
+			? Owner.getCurrentArea()
+			: game?.getCurrentArea();
+	if (!map) return null;
+	const summoner = Owner?.Type === 0 /* ST_ACTOR */ ? Owner : null;
+	while (cnt--) {
+		const tmp = gameData.getCreature(resource);
+		if (!tmp) {
+			ab = null;
+			break;
+		}
+		// if the summoner is an actor, filter out opponent summons by clearing the filter;
+		// non actors and neutrals can summon as much as they want
+		let flag = GA.NO_DEAD | GA.NO_ALLY | GA.NO_ENEMY;
+		if (summoner) {
+			tmp.objects.LastSummoner = Owner.getGlobalID();
+			const ea = summoner.getStat(IE.IE_EA);
+			if (ea <= IE.EA_GOODCUTOFF) flag &= ~GA.NO_ALLY;
+			else if (ea >= IE.EA_EVILCUTOFF) flag &= ~GA.NO_ENEMY;
+		}
+		// mark the summon, but only if they don't have a special sex already
+		if (
+			sexmod &&
+			tmp.BaseStats[IE.IE_SEX] < IE.SEX_EXTRA &&
+			tmp.BaseStats[IE.IE_SEX] !== IE.SEX_ILLUSION
+		) {
+			tmp.setBase(IE.IE_SEX, IE.SEX_SUMMON);
+		}
+		// only allow up to the summoning limit of new summoned creatures, and only limit
+		// the party, so spore colonies can reproduce more
+		const sex = tmp.getStat(IE.IE_SEX);
+		const limit = gameData.getSummoningLimit(sex);
+		if (limit && sexmod && map.countSummons(flag, sex) >= limit && summoner?.InParty) {
+			svc.displayConstantString?.(HCStrings.SummoningLimit);
+			break;
+		}
+		ab = tmp;
+		let enemyally = true;
+		if (summoner && (eamod === EAM.SOURCEALLY || eamod === EAM.SOURCEENEMY)) {
+			enemyally = summoner.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF;
+		} else if (target) {
+			enemyally = target.getBase(IE.IE_EA) > IE.EA_GOODCUTOFF;
+		}
+		switch (eamod) {
+			case EAM.SOURCEALLY:
+			case EAM.ALLY:
+				ab.setBase(IE.IE_EA, enemyally ? IE.EA_ENEMY : IE.EA_CONTROLLED);
+				break;
+			case EAM.SOURCEENEMY:
+			case EAM.ENEMY:
+				ab.setBase(IE.IE_EA, enemyally ? IE.EA_CONTROLLED : IE.EA_ENEMY);
+				break;
+			case EAM.NEUTRAL:
+				ab.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+				break;
+			default:
+				break;
+		}
+		map.addActor(ab, true);
+		ab.setPosition(position, true, undefined, ab.circleSize);
+		ab.refreshEffects();
+		// guessing, since this trigger was unused in the originals
+		Owner?.addTrigger(new TriggerEntry(TRIGGER.summoned, ab.getGlobalID()));
+		const vvc = animRes ? gameData.getScriptedAnimation(animRes, false) : null;
+		if (vvc) {
+			// the final position of the summoned creature, not the original target point
+			vvc.setPos(ab.Pos);
+			vvc.playOnce(); // force the vvc to play only once
+			const newDuration =
+				Math.trunc((vvc.getSequenceDuration(svc.defaultTicksPerSec) * 9) / 10) +
+				(game?.gameTime ?? 0);
+			map.addVVCell(vvc);
+			// set up the summon disable effect
+			const newfx = svc.createEffect?.(
+				{ name: "AvatarRemovalModifier", opcode: -1 },
+				0,
+				1,
+				FX_DURATION.ABSOLUTE,
+			);
+			if (newfx) {
+				newfx.Duration = newDuration;
+				svc.applyEffect(newfx, ab, ab);
+			}
+		}
+		// remove the xp value of friendly summons
+		if (ab.BaseStats[IE.IE_EA] < IE.EA_GOODCUTOFF) ab.setBase(IE.IE_XPVALUE, 0);
+		if (fx) svc.applyEffect(fx.clone(), ab, Owner);
+		// this check should happen after the fact
+		budget -= ab.getBase(IE.IE_XP);
+		if (budget < 0 || ab.getBase(IE.IE_XP) === 0) break;
+	}
+	return ab;
+}
+
+/**
+ * ReadItem's tail (Interface.cpp:3229–3256): after the 20 raw bytes, resolve the expiry against
+ * the game clock, roll the iwd extra gold, resolve random treasure and sanitize. Returns the
+ * item, or null when it is a bad random-treasure entry (the importers then drop it).
+ * `svc`: game, goldResRef, roll, useAsLibrary, resolveRandomItem, getItem, freeItem, hasFeature.
+ */
+export function readItem(itm, svc = {}) {
+	// if the party is read from the GAM while the Game isn't installed yet,
+	// later call to Game::ResolveItemExpiry will handle that
+	const game = svc.game;
+	if (game?.time) itm.resolveExpiry?.(Math.trunc(game.gameTime / game.time.hour_size));
+	// iwds used the second gold charge for extra loot randomisation
+	if (itm.Usages[1] > 0 && !svc.useAsLibrary && resRefEquals(itm.ItemResRef, svc.goldResRef)) {
+		itm.Usages[0] += svc.roll?.(1, itm.Usages[1], -1) ?? 0;
+		itm.Usages[1] = 0;
+	}
+	if (svc.resolveRandomItem ? svc.resolveRandomItem(itm) : true) {
+		sanitizeItem(itm, svc);
+		return itm;
+	}
+	return null;
+}
+
+/** The core/gamedata reach readItem needs, from an actor-services bag (boot's actorServices). */
+export function readItemServices(services = {}) {
+	const gameData = services.gameData ?? null;
+	return {
+		game: services.game ?? null,
+		goldResRef: gameData?.GoldResRef ?? "",
+		roll: services.roll ?? coreRoll,
+		useAsLibrary: Boolean(services.useAsLibrary),
+		resolveRandomItem: (itm) => gameData?.resolveRandomItem?.(itm) ?? true,
+		getItem: services.getItem ?? ((ref, silent) => gameData?.getItem?.(ref, silent) ?? null),
+		freeItem: services.freeItem ?? ((itm, ref, free) => gameData?.freeItem?.(itm, ref, free)),
+		hasFeature: services.hasFeature ?? (() => false),
+	};
+}
+
+/** AUTOPAUSE (Interface.h:170–182) — the "Auto Pause State" bit numbers. */
+export const AUTOPAUSE = Object.freeze({
+	UNUSABLE: 0,
+	ATTACKED: 1,
+	HIT: 2,
+	WOUNDED: 3,
+	DEAD: 4,
+	NOTARGET: 5,
+	ENDROUND: 6,
+	ENEMY: 7,
+	TRAP: 8,
+	SPELLCAST: 9,
+	GENERIC: 10, // needed for Android stuff
+});
+
+/**
+ * CanMoveItem (Interface.cpp:3632–3645): 0 when the slot item can't be moved, -1 for an ordinary
+ * item, else the gold stack size (the only coin resref is GoldResRef).
+ * `svc`: hasFeature, goldResRef.
+ */
+export function canMoveItem(item, svc = {}) {
+	// this is an inventory slot, switch to IE_ITEM_* if you use Item
+	if (item.Flags & IE_INV_ITEM.UNDROPPABLE && !svc.hasFeature?.(GFFlags.NO_DROP_CAN_MOVE)) return 0;
+	// not gold: we allow only one single coin ResRef, good for all of the original games
+	if (!resRefEquals(svc.goldResRef, item.ItemResRef)) return -1;
+	// gold, returns the gold value (stack size)
+	return item.Usages[0];
+}
+
+/**
+ * ItemDragOp (Interface.h:258–266, Interface.cpp:180–196): the item lifted onto the
+ * cursor and its dragging icon, frame 1 of the inventory icon BAM, else frame 0.
+ * Interface::DragItem also sets it as the game window's cursor; the JS host projects
+ * `cursor` at the pointer instead (the view owns the pointer image, rule 5).
+ */
+export class ItemDragOp {
+	constructor(item, gameData) {
+		this.item = item;
+		const itm = gameData?.getItem(item.ItemResRef);
+		// upstream asserts the item exists; log the broken resref instead of aborting
+		if (!itm) Log(LOG_LEVEL.ERROR, "Core", "Dragged item {} has no ITM", item.ItemResRef);
+		const icon = itm?.ItemIcon ?? "";
+		this.cursor = icon
+			? (gameData.getAnySprite(icon, -1, 1, true) ?? gameData.getBAMSprite(icon, -1, 0, true))
+			: null;
+	}
+}
+
+// Interface::DraggedItem (Interface.h:334): one item on the cursor for the whole core.
+const draggedItems = new WeakMap();
+
+/** GetDraggedItem (Interface.h:538). */
+export function getDraggedItem(gameData) {
+	return draggedItems.get(gameData) ?? null;
+}
+
+/** ReleaseDraggedItem (Interface.cpp:3135–3139). */
+export function releaseDraggedItem(gameData) {
+	draggedItems.delete(gameData);
+}
+
+/** DragItem (Interface.cpp:3141–3156); the picture argument is unused upstream too. */
+export function dragItem(item, gameData) {
+	const draggedItem = getDraggedItem(gameData);
+	// We should drop the dragged item and pick this up, we shouldn't have a valid
+	// DraggedItem at this point. Anyway, if there is still a dragged item, it is destroyed.
+	if (draggedItem) {
+		Log(
+			LOG_LEVEL.WARNING,
+			"Core",
+			"Forgot to call ReleaseDraggedItem when leaving inventory (item {} destroyed)!",
+			draggedItem.item.ItemResRef,
+		);
+		releaseDraggedItem(gameData);
+	}
+	if (!item) return;
+	draggedItems.set(gameData, new ItemDragOp(item, gameData));
 }

@@ -3,18 +3,329 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { inflateSync } from "node:zlib";
+import { createResourceCache } from "../src/boot.js";
+import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
+import { SliderImage } from "../src/core/GUI/Slider.js";
+import { GFFlags } from "../src/core/globals.js";
+import { Point, Region } from "../src/core/Region.js";
+import { extToType } from "../src/core/Resources/resource-types.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import {
+	CHU_CONTROL,
+	createWindowFromChu,
+	parseChu,
+} from "../src/plugins/CHUImporter/CHUImporter.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
+test("CHU background flag attaches a decoded MOS through the resource cache", () => {
+	const mos = readFileSync(new URL("./fixtures/gemrb-demo/override/ar0100.mos", import.meta.url));
+	const bytes = Buffer.alloc(20 + 2 * 28);
+	bytes.write("CHUIV1  ");
+	bytes.writeUInt32LE(2, 8);
+	bytes.writeUInt32LE(bytes.length, 12);
+	bytes.writeUInt32LE(20, 16);
+	for (const [i, flag] of [0, 1].entries()) {
+		const offset = 20 + i * 28;
+		bytes.writeUInt16LE(i, offset);
+		bytes.writeUInt16LE(150, offset + 8);
+		bytes.writeUInt16LE(108, offset + 10);
+		bytes.writeUInt16LE(flag, offset + 12);
+		bytes.write("AR0100", offset + 16);
+	}
+	let reads = 0;
+	const cache = createResourceCache(
+		{
+			getBytesSync(ref, type) {
+				assert.equal(ref, "AR0100");
+				assert.equal(type, extToType("mos"));
+				reads++;
+				return mos;
+			},
+		},
+		{ compression: { inflateSync } },
+	);
+	const chu = parseChu(bytes, "synthetic");
+	const services = { getBackgroundSprite: cache.peekMosSprite };
+	assert.equal(createWindowFromChu(chu, 0, services).background, null);
+	assert.equal(reads, 0);
+	const background = createWindowFromChu(chu, 1, services).background;
+	assert.equal(background.Frame.w, 150);
+	assert.equal(background.Frame.h, 108);
+	assert.equal(background.getPixel({ x: 0, y: 0 }).a, 255);
+	assert.equal(cache.peekMosSprite("ar0100"), background);
+	assert.equal(reads, 1);
+});
+
+test("CHU buttons use exact cycle frames, classic feature flags and text-only placeholders", () => {
+	const frames = Array.from({ length: 4 }, () => new Sprite2D());
+	const factory = new AnimationFactory(
+		"BUTTON",
+		frames,
+		[new CycleEntry(3, 0), new CycleEntry(4, 0)],
+		[3, 1, 0, 2],
+	);
+	const control = {
+		type: CHU_CONTROL.BUTTON,
+		width: 9,
+		height: 9,
+		x: 0,
+		y: 0,
+		image: "BUTTON",
+		cycle: 1,
+		frameUnpressed: 0,
+		framePressed: 1,
+		frameSelected: 0,
+		frameDisabled: 1,
+		justification: ButtonFlags.ANCHOR >> 8,
+		anchorX1: 3,
+		anchorX2: 1,
+		anchorY1: 4,
+		anchorY2: 2,
+	};
+	const controls = [
+		control,
+		{ ...control, cycle: 0 },
+		{ ...control, cycle: 99 },
+		{ ...control, image: "GUICTRL" },
+		{ ...control, image: "MISSING" },
+	];
+	const windows = [
+		{
+			windowId: 0,
+			width: 20,
+			height: 20,
+			x: 0,
+			y: 0,
+			controlCount: controls.length,
+			firstControlIndex: 0,
+		},
+	];
+	const hasFeature = (flag) =>
+		flag === GFFlags.IGNORE_BUTTON_FRAMES || flag === GFFlags.UPPER_BUTTON_TEXT;
+	const refs = [];
+	const getAnimationFactory = (ref) => {
+		refs.push(ref);
+		return ref === "BUTTON" ? factory : null;
+	};
+	const chu = { windows, controls };
+	const [four, three, invalid, textOnly, missing] = createWindowFromChu(chu, 0, {
+		hasFeature,
+		getAnimationFactory,
+	}).contentView.subViews;
+	assert.deepEqual(four.buttonImages, [frames[3], frames[1], frames[0], frames[2]]);
+	assert.deepEqual(three.buttonImages, [frames[3], frames[1], frames[0], frames[1]]);
+	assert.equal(four.getStateImage(ButtonState.SELECTED), frames[0]);
+	assert.deepEqual(four.anchor, { x: 259, y: 516 });
+	assert.ok(four.flags & ButtonFlags.CAPS);
+	assert.equal(invalid.getStateImage(), null);
+	assert.equal(textOnly.getStateImage(), null);
+	assert.equal(missing.getStateImage(), null);
+	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
+
+	const [explicit] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
+	assert.equal(explicit.getStateImage(ButtonState.SELECTED), frames[3]);
+	windows[0].width = 0;
+	const [hidden] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
+	assert.equal(hidden.getStateImage(), null);
+	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
+});
+
+test("CHU labels expose their font and authored colors", () => {
+	const chu = {
+		windows: [
+			{ windowId: 0, x: 0, y: 0, width: 100, height: 50, firstControlIndex: 0, controlCount: 1 },
+		],
+		controls: [
+			{
+				controlId: 7,
+				type: CHU_CONTROL.LABEL,
+				x: 10,
+				y: 10,
+				width: 60,
+				height: 15,
+				font: "normal",
+				textStrRef: 7176,
+				justification: 1,
+				textColour: 0x00332211,
+				backgroundColour: 0x00665544,
+			},
+		],
+	};
+	const label = createWindowFromChu(chu, 0, { getString: () => "Strength" }).getControl(7);
+	assert.equal(label.fontResRef, "NORMAL");
+	assert.deepEqual({ ...label.textColor }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+	assert.deepEqual({ ...label.bgColor }, { r: 0x44, g: 0x55, b: 0x66, a: 255 });
+});
+
+test("CHU sliders bind MOS and cycle-zero BAM sprites using signed knob coordinates", () => {
+	const bytes = Buffer.alloc(20 + 28 + 8 + 44);
+	bytes.write("CHUIV1  ");
+	bytes.writeUInt32LE(1, 8);
+	bytes.writeUInt32LE(48, 12);
+	bytes.writeUInt32LE(20, 16);
+	bytes.writeUInt16LE(64, 28);
+	bytes.writeUInt16LE(64, 30);
+	bytes.writeUInt16LE(1, 34);
+	bytes.writeUInt32LE(56, 48);
+	bytes.writeUInt32LE(44, 52);
+	const p = 56;
+	bytes.writeUInt8(CHU_CONTROL.SLIDER, p + 12);
+	bytes.write("TRACK", p + 14);
+	bytes.write("KNOB", p + 22);
+	bytes.writeUInt16LE(1, p + 30); // The nominal cycle is ignored.
+	bytes.writeUInt16LE(1, p + 34); // Grabbed frame in cycle zero.
+	bytes.writeInt16LE(-4, p + 36);
+	bytes.writeInt16LE(-2, p + 38);
+	bytes.writeUInt16LE(10, p + 40);
+	bytes.writeUInt16LE(7, p + 42);
+
+	const chu = parseChu(bytes);
+	const track = new Sprite2D();
+	const knob = new Sprite2D();
+	const grabbed = new Sprite2D();
+	const factory = new AnimationFactory("KNOB", [knob, grabbed], [new CycleEntry(2, 0)], [0, 1]);
+	const getBackgroundSprite = (ref) => {
+		assert.equal(ref, "TRACK");
+		return track;
+	};
+	const {
+		contentView: {
+			subViews: [slider],
+		},
+	} = createWindowFromChu(chu, 0, {
+		getBackgroundSprite,
+		getAnimationFactory: (ref) => {
+			assert.equal(ref, "KNOB");
+			return factory;
+		},
+	});
+	assert.equal(slider.background, track);
+	assert.deepEqual(slider.knobPos, { x: -4, y: -2 });
+	assert.equal(slider.knobStep, 10);
+	assert.equal(slider.knobStepsCount, 7);
+	assert.deepEqual(slider.knobImages, [knob, grabbed]);
+	const {
+		contentView: {
+			subViews: [backgroundOnly],
+		},
+	} = createWindowFromChu(chu, 0, { getBackgroundSprite });
+	assert.equal(backgroundOnly.background, track);
+	assert.equal(backgroundOnly.state, SliderImage.Background);
+});
+
+test("CHU scrollbars bind the authored cycle and link to text areas in either load order", () => {
+	const textOffset = 64;
+	const barOffset = textOffset + 46;
+	const bytes = Buffer.alloc(barOffset + 40);
+	bytes.write("CHUIV1  ");
+	bytes.writeUInt32LE(1, 8);
+	bytes.writeUInt32LE(48, 12);
+	bytes.writeUInt32LE(20, 16);
+	bytes.writeUInt16LE(64, 28);
+	bytes.writeUInt16LE(64, 30);
+	bytes.writeUInt16LE(2, 34);
+	bytes.writeUInt32LE(textOffset, 48);
+	bytes.writeUInt32LE(46, 52);
+	bytes.writeUInt32LE(barOffset, 56);
+	bytes.writeUInt32LE(40, 60);
+	bytes.writeUInt32LE(4, textOffset);
+	bytes.writeUInt16LE(12, textOffset + 4);
+	bytes.writeUInt16LE(10, textOffset + 6);
+	bytes.writeUInt16LE(32, textOffset + 8);
+	bytes.writeUInt16LE(40, textOffset + 10);
+	bytes.writeUInt8(CHU_CONTROL.TEXTAREA, textOffset + 12);
+	bytes.write("NORMAL", textOffset + 14);
+	bytes.write("CAPS", textOffset + 22);
+	bytes.writeUInt32LE(0x00332211, textOffset + 30);
+	bytes.writeUInt32LE(0xabcd0005, textOffset + 42);
+	bytes.writeUInt32LE(5, barOffset);
+	bytes.writeUInt16LE(4, barOffset + 4);
+	bytes.writeUInt16LE(8, barOffset + 6);
+	bytes.writeUInt16LE(8, barOffset + 8);
+	bytes.writeUInt16LE(48, barOffset + 10);
+	bytes.writeUInt8(CHU_CONTROL.SCROLLBAR, barOffset + 12);
+	bytes.write("SCROLL", barOffset + 14);
+	bytes.writeUInt16LE(1, barOffset + 22);
+	const indexes = [1, 0, 3, 2, 5, 4];
+	for (const [slot, index] of indexes.entries())
+		bytes.writeUInt16LE(index, barOffset + 24 + 2 * slot);
+	bytes.writeUInt32LE(0xdcba0004, barOffset + 36);
+
+	const chu = parseChu(bytes);
+	assert.equal(chu.controls[0].fontMain, "NORMAL");
+	assert.equal(chu.controls[0].fontInitials, "CAPS");
+	assert.equal(chu.controls[0].scrollbarId, 0xabcd0005);
+	assert.equal(chu.controls[1].textareaId, 0xdcba0004);
+	const frames = Array.from({ length: 6 }, () => new Sprite2D());
+	const factory = new AnimationFactory(
+		"SCROLL",
+		frames,
+		[new CycleEntry(1, 0), new CycleEntry(6, 1)],
+		[0, 0, 1, 2, 3, 4, 5],
+	);
+	const fonts = { NORMAL: { LineHeight: 12 }, CAPS: { LineHeight: 30 } };
+	const services = {
+		getFont: (ref) => fonts[ref],
+		getAnimationFactory: (ref) => {
+			assert.equal(ref, "SCROLL");
+			return factory;
+		},
+	};
+	for (const controls of [chu.controls, chu.controls.toReversed()]) {
+		const window = createWindowFromChu({ ...chu, controls }, 0, services);
+		const text = window.contentView.subViews.find((ctrl) => ctrl.controlId === 4);
+		const bar = text.scrollbar;
+		assert.deepEqual(window.contentView.subViews, [text]);
+		assert.equal(bar.controlId, 5);
+		assert.equal(window.getControl(5), bar);
+		assert.equal(bar.superView, text.scrollview);
+		assert.deepEqual(text.frame, new Region(4, 8, 40, 48));
+		assert.deepEqual(text.margins, { top: 2, right: 3, bottom: 6, left: 8 });
+		assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(4, 8));
+		assert.equal(bar.isVisible(), false);
+		assert.equal(text.font, fonts.NORMAL);
+		assert.equal(text.capsFont, fonts.CAPS);
+		assert.deepEqual({ ...text.textColor }, { r: 0x11, g: 0x22, b: 0x33, a: 255 });
+		assert.equal(text.scrollbar, bar);
+		assert.equal(bar.textarea, text);
+		assert.equal(bar.stepIncrement, 12);
+		assert.deepEqual(
+			bar.frames,
+			indexes.map((index) => frames[index]),
+		);
+	}
+	const [text, bar] = chu.controls;
+	const [area, unlinked] = createWindowFromChu(
+		{
+			...chu,
+			controls: [text, { ...bar, textareaId: 0xffffffff }],
+		},
+		0,
+		services,
+	).contentView.subViews;
+	assert.equal(area.scrollbar, null, "the forward-only link is unavailable when read");
+	assert.equal(unlinked.textarea, null);
+	const errors = [];
+	const missing = createWindowFromChu(chu, 0, {
+		getAnimationFactory: () => null,
+		logger: { error: (...args) => errors.push(args) },
+	});
+	assert.deepEqual(
+		missing.contentView.subViews.map((ctrl) => ctrl.controlId),
+		[4],
+	);
+	assert.deepEqual(errors, [["CHUImporter", "Unable to create scrollbar, no BAM: {}", "SCROLL"]]);
+});
+
 test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { parseChu, createWindowFromChu } = await import(
-		"../src/plugins/CHUImporter/CHUImporter.js"
-	);
 	const { ControlType } = await import("../src/core/GUI/Control.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
@@ -35,12 +346,32 @@ test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, a
 	});
 	const bytes = await eng.scheduler.getBytes("GUIINV", extToType("chu"));
 	const chu = parseChu(bytes, "GUIINV");
-	const win = createWindowFromChu(chu, 0, { getString: () => "X", getFont: () => null });
+	const template = eng.cache.peekScrollbarTemplate();
+	assert.equal(eng.cache.peekScrollbarTemplate(), template);
+	const factory = eng.cache.peekBamFactory("GUISCRCW");
+	assert.deepEqual(
+		template.frames,
+		[0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index)),
+	);
+	const win = createWindowFromChu(chu, 0, {
+		getString: () => "X",
+		getFont: () => null,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature: eng.gameData.services.hasFeature,
+		scrollbarTemplate: template,
+	});
 	assert.ok(win, "window created");
-	assert.ok(win.subViews.length > 0, "controls instantiated");
-	const types = win.subViews.map((c) => c.ControlType);
+	assert.notEqual(win.vscroll, template);
+	assert.equal(win.vscroll.frames, template.frames);
+	assert.ok(win.contentView.subViews.length > 0, "controls instantiated");
+	const types = win.contentView.subViews.map((c) => c.ControlType);
 	assert.ok(
 		types.includes(ControlType.BUTTON) || types.includes(ControlType.LABEL),
 		"button/label present",
+	);
+	assert.ok(
+		win.contentView.subViews.some(
+			(ctrl) => ctrl.ControlType === ControlType.BUTTON && ctrl.getStateImage(),
+		),
 	);
 });
