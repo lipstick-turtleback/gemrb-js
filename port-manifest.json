@@ -516,6 +516,22 @@
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState (LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 stubs); Setup/DoStep/Draw/Payload later stages",
 			"portPercent": 80
 		},
+		"core/SaveGameIterator.cpp": {
+			"loc": 715,
+			"functions": 15,
+			"kind": "port",
+			"wave": 1,
+			"status": "partial",
+			"round": 977,
+			"notes": "save-folder enumeration/create/delete — platform fs adapter | SaveGame resource accessors ported (round 414) | r973: read-only GetSaveGames + ParseGameDate in core/SaveGameIterator.js; create/delete pending · r977 re-assessed as a port (was marked a 100% seam): ParseGameDate, GetSaveGames, CreateSaveGame(named slot), CreateSavePath, DoSaveGame (live writers injected), DeleteSaveGame ported; CanSave, CreateSaveGame(index, quicksave), PruneQuickSave/GetHole/IsQuickSaveSlot and GetSaveGame(name) pending",
+			"tests": [
+				"packages/engine/test/batch30-savegame.test.js",
+				"packages/engine/test/gui-load.test.js",
+				"packages/engine/test/save-writing.test.js"
+			],
+			"target": "packages/engine/src/core/SaveGameIterator.js",
+			"portPercent": 60
+		},
 		"core/Scriptable/Actor.cpp": {
 			"loc": 11905,
 			"functions": 295,
@@ -834,15 +850,16 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "partial",
-			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); write ops (MakeDirectory/DelTree), mmap, home/profile paths not ported",
+			"notes": "FileExists/DirExists/DirectoryIterator ported over the injected sync platform filesystem (setPlatformFilesystem); mmap, home/profile paths not ported · r977: MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory over the optional platform write seam (VFS.cpp:439–498,637–655)",
 			"purpose": "filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree, HomePath/UserProfilePath/GemDataPath/BinaryPath, mmap, DirectoryIterator, ResolveCase) — owned by the @grb/platform-node / @grb/platform-web filesystem adapters; the pure path helpers are ported in System/VFS.js (VFS.h)",
-			"round": 924,
+			"round": 977,
 			"target": "packages/engine/src/core/System/VFS.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/batch49-vfs.test.js"
+				"packages/engine/test/batch49-vfs.test.js",
+				"packages/engine/test/save-writing.test.js"
 			],
-			"portPercent": 40
+			"portPercent": 55
 		},
 		"core/System/VFS.h": {
 			"loc": 193,
@@ -1235,7 +1252,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-21",
-		"round": 976,
+		"round": 977,
 		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1269,7 +1286,7 @@
 			"id": "save-writing",
 			"priority": "P0",
 			"title": "Write native saves (CreateSaveGame + GUISAVE)",
-			"detail": "Loading is done; saving is the missing half of a playable campaign. Port SaveGameIterator CreateSaveGame/DeleteSaveGame/RescanSaveGames with the BMP preview and portraits, Interface::WriteGame (GAM writer exists; SAV packing of dirty areas/stores), the TlkOverride write side, and the VFS write paths over a platform filesystem write seam (browser: imported copy / File System Access). Then the authored GUISAVE window and quicksave. Pin each writer by byte round-trip against loaded slots.",
+			"detail": "Done (r977): optional platform write seam (makeDirectory/writeFile/unlink/removeDirectory; memory + Node; browser still read-only), VFS MakeDirectory/MakeDirectories/DelTree/UnlinkFile/RemoveDirectory, PosixFile OpenNew/OpenRW, BMPWriter, SaveGameIterator CreateSaveGame(named)/CreateSavePath/DeleteSaveGame and DoSaveGame with injected writers. Next: the live writers DoSaveGame calls — Interface::WriteGame (live Game → GAM via GAMImporter PutGame), SwapoutArea (ARE writer into the cache), SaveAllStores, WriteWorldMap and CompressSave (SAV packing) — then CanSave, quicksave (PruneQuickSave), the TlkOverride write side, the browser write seam (OPFS copy), GUISAVE. Pin each writer by byte round-trip against loaded slots.",
 			"cites": [
 				"SaveGameIterator.cpp",
 				"Interface.cpp",

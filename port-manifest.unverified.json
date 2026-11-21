@@ -140,18 +140,6 @@
 			"tests": ["packages/engine/test/resource-manager-sync.test.js"],
 			"portPercent": 100
 		},
-		"core/Streams/PosixFile.cpp": {
-			"loc": 83,
-			"functions": 9,
-			"kind": "port",
-			"wave": 0,
-			"status": "ported",
-			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): fopen/fread/fseek → platform openSync/readSync; OpenRW/OpenNew return false",
-			"round": 924,
-			"target": "packages/engine/src/core/Streams/PosixFile.js",
-			"tests": ["packages/engine/test/resource-manager-sync.test.js"],
-			"portPercent": 100
-		},
 		"core/Streams/PosixFile.h": {
 			"loc": 40,
 			"functions": 0,

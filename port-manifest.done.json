@@ -1962,20 +1962,6 @@
 			"notes": "SAV ARE-extractor contract + registry",
 			"portPercent": 100
 		},
-		"core/SaveGameIterator.cpp": {
-			"loc": 715,
-			"functions": 15,
-			"kind": "seam",
-			"wave": 1,
-			"status": "ported",
-			"round": 320,
-			"notes": "save-folder enumeration/create/delete — platform fs adapter | SaveGame resource accessors ported (round 414) | r973: read-only GetSaveGames + ParseGameDate in core/SaveGameIterator.js; create/delete pending",
-			"tests": [
-				"packages/engine/test/batch30-savegame.test.js",
-				"packages/engine/test/gui-load.test.js"
-			],
-			"portPercent": 100
-		},
 		"core/SaveGameIterator.h": {
 			"loc": 42,
 			"functions": 0,
@@ -2420,6 +2406,21 @@
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
 			"notes": "Uint8Array transport; no partial reads; seek END subtracts",
+			"portPercent": 100
+		},
+		"core/Streams/PosixFile.cpp": {
+			"loc": 83,
+			"functions": 9,
+			"kind": "port",
+			"wave": 0,
+			"status": "verified",
+			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): fopen/fread/fseek → platform openSync/readSync · r977: OpenRW/OpenNew buffer like stdio and fclose flushes through writeFileSync; read-only hosts fail to open for writing",
+			"round": 977,
+			"target": "packages/engine/src/core/Streams/PosixFile.js",
+			"tests": [
+				"packages/engine/test/resource-manager-sync.test.js",
+				"packages/engine/test/save-writing.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.cpp": {
@@ -3433,19 +3434,25 @@
 		"plugins/BMPWriter/BMPWriter.cpp": {
 			"loc": 57,
 			"functions": 1,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"notes": "save-preview BMPs omitted (mock table); portraits carried as bytes",
-			"portPercent": 0
+			"status": "verified",
+			"notes": "r977: PutImage writes 24-bit bottom-up BMPs with four-byte row padding; byte round-trip through BMPImporter",
+			"round": 977,
+			"target": "packages/engine/src/plugins/BMPWriter/BMPWriter.js",
+			"tests": ["packages/engine/test/save-writing.test.js"],
+			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.h": {
 			"loc": 16,
 			"functions": 0,
-			"kind": "replaced",
+			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 977,
+			"target": "packages/engine/src/plugins/BMPWriter/BMPWriter.js",
+			"notes": "r977: class declaration (ImageWriter subclass)",
+			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.cpp": {
 			"loc": 504,

@@ -628,3 +628,22 @@ game. Fixed in this pass:
 - New queue items: `save-writing` (P0), `verify-unchecked-live`,
   `interface-hub-slices` and `gsutils-gamescript-h` (P1). The rationale is in
   `boot-plan.md` § "Coverage quality" and "Next moves".
+
+## 2026-11-21 — Save writing foundations (round 977)
+
+- The filesystem contract gains an optional sync write seam (`makeDirectorySync`,
+  `writeFileSync`, `unlinkSync`, `removeDirectorySync`). VFS ports `MakeDirectory`,
+  `MakeDirectories`, `DelTree`, `UnlinkFile` and `RemoveDirectory` over it
+  (`VFS.cpp:439–498,637–655`). A host without the seam stays read-only, as the
+  original data folder is.
+- `PosixFile` `OpenNew`/`OpenRW` buffer the file like stdio and `fclose` flushes
+  the whole file through `writeFileSync`. `OpenNew` creates the empty file
+  immediately, as `fopen "wb"` does. One whole-file write per close is the
+  thinnest seam that works for both Node and a future OPFS host.
+- `BMPWriter` is ported (`BMPWriter.cpp:16–51`) for save previews and portraits.
+  Its output matches `BMPImporter` input byte for byte.
+- `SaveGameIterator` gains `CreateSaveGame` for a named slot, `CreateSavePath`,
+  `DeleteSaveGame` and `DoSaveGame` (`SaveGameIterator.cpp:385–446,547–714`). The
+  live-state writers DoSaveGame calls (SwapoutArea, SaveAllStores, WriteWorldMap,
+  CompressSave, WriteGame) are injected, and boot does not wire them yet. The ledger
+  had marked `SaveGameIterator.cpp` as a 100% seam; it is now a 60% port.

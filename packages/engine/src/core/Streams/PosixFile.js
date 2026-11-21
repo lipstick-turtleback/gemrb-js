@@ -2,15 +2,16 @@
 // GemRB port metadata (generated)
 // Upstream: core/Streams/PosixFile.cpp core/Streams/PosixFile.h
 // Purpose: PosixFile implementation for binary resource stream I/O.
-// Readiness: 100% (ported)
+// Readiness: 100% (verified) / 100% (ported)
 // Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Port of GemRB core/Streams/PosixFile.h (File.h interface). fopen/fread/fseek on a path become
 // the injected platform filesystem's openSync + positional readSync (VFS.js binding); the file
-// position is tracked here as stdio would. Deviation: OpenRW/OpenNew (cache writes, savegames)
-// have no platform write seam yet and return false — FileCache keeps its cache in memory.
+// position is tracked here as stdio would. OpenRW/OpenNew keep the file in a buffer, as stdio
+// buffers, and fclose hands it to the platform's writeFileSync; hosts without that seam are
+// read-only and fail to open for writing like a read-only mount.
 
 import { getPlatformFilesystem } from "../System/VFS.js";
 
@@ -19,10 +20,13 @@ export class PosixFile {
 		/** @type {import("../Resources/contracts.js").RandomAccessFile|null} */
 		this.file = null;
 		this.pos = 0;
+		/** @type {{ path: string, bytes: Uint8Array, size: number } | null} write buffer */
+		this.out = null;
 	}
 
 	/** Length (PosixFile.h) — file size. */
 	length() {
+		if (this.out) return this.out.size;
 		return this.file ? this.file.size : 0;
 	}
 
@@ -40,18 +44,37 @@ export class PosixFile {
 		return true;
 	}
 
-	/** OpenRW (fopen "r+b") — no platform write seam (see header). */
-	openRW(_name) {
-		return false;
+	/** OpenRW (fopen "r+b") — the existing bytes, writable. */
+	openRW(name) {
+		const fs = getPlatformFilesystem();
+		if (!fs?.writeFileSync || !this.openRO(name)) return false;
+		const bytes = this.file.size
+			? this.file.readSync(0, this.file.size).slice()
+			: new Uint8Array(0);
+		this.file.close?.();
+		this.file = null;
+		this.out = { path: name, bytes, size: bytes.length };
+		this.pos = 0;
+		return true;
 	}
 
-	/** OpenNew (fopen "wb") — no platform write seam (see header). */
-	openNew(_name) {
-		return false;
+	/** OpenNew (fopen "wb") — creates or truncates the file now. */
+	openNew(name) {
+		const fs = getPlatformFilesystem();
+		if (!fs?.writeFileSync?.(name, new Uint8Array(0))) return false;
+		this.out = { path: name, bytes: new Uint8Array(256), size: 0 };
+		this.pos = 0;
+		return true;
 	}
 
 	/** Read (fread) — returns the bytes read (short at EOF). */
 	read(length) {
+		if (this.out) {
+			const n = Math.max(0, Math.min(length, this.out.size - this.pos));
+			const bytes = this.out.bytes.slice(this.pos, this.pos + n);
+			this.pos += n;
+			return bytes;
+		}
 		if (!this.file) return new Uint8Array(0);
 		const n = Math.max(0, Math.min(length, this.file.size - this.pos));
 		const bytes = n ? this.file.readSync(this.pos, n) : new Uint8Array(0);
@@ -59,8 +82,20 @@ export class PosixFile {
 		return bytes;
 	}
 
-	write(_bytes) {
-		return 0;
+	/** Write (fwrite) — into the buffer at the current position; returns the count. */
+	write(bytes) {
+		const out = this.out;
+		if (!out) return 0;
+		const end = this.pos + bytes.length;
+		if (end > out.bytes.length) {
+			const grown = new Uint8Array(Math.max(end, out.bytes.length * 2));
+			grown.set(out.bytes.subarray(0, out.size));
+			out.bytes = grown;
+		}
+		out.bytes.set(bytes, this.pos);
+		this.pos = end;
+		if (end > out.size) out.size = end;
+		return bytes.length;
 	}
 
 	seekStart(offset) {
@@ -78,7 +113,15 @@ export class PosixFile {
 		return true;
 	}
 
+	/** Close (fclose) — flushes a written file to the platform. */
 	close() {
+		if (this.out) {
+			getPlatformFilesystem()?.writeFileSync?.(
+				this.out.path,
+				this.out.bytes.slice(0, this.out.size),
+			);
+			this.out = null;
+		}
 		this.file?.close?.();
 		this.file = null;
 		this.pos = 0;

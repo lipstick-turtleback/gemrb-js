@@ -46,6 +46,12 @@ The engine reads game files the way GemRB does: **synchronously, on first use**
 
 `GameFilesystem`: `openSync(path) → RandomAccessFile`, `existsSync(path)`,
 `isDirectorySync(path)`, `listSync(dir)`; optional async `open/exists/list` for host tooling.
+Optional **write seam** (save games, round 977): `makeDirectorySync`, `writeFileSync(path, bytes)`,
+`unlinkSync`, `removeDirectorySync`, each returning success like mkdir/fopen/unlink/rmdir
+(`VFS.cpp:439–498,637–655`). The engine reaches it only through VFS `makeDirectory`/`delTree`/
+`unlinkFile`/`removeDirectory` and `PosixFile`, which buffers an `OpenNew`/`OpenRW` file and flushes
+it on close. `MemoryFilesystem` and `platform-node/filesystem.js` implement it. The web filesystems
+do not yet, so a browser session cannot write saves.
 `RandomAccessFile`: `name`, `size`, `readSync(offset, length) → Uint8Array`, `close()`.
 Case-insensitive resolution like GemRB `ResolveFilePath`. Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
