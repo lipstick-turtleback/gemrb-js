@@ -287,6 +287,30 @@ input[type="checkbox"] {
 	overflow: visible;
 	transform-origin: top left;
 }
+.chu-hud {
+	z-index: 8;
+	transform-origin: top left;
+}
+.chu-hud-party {
+	transform-origin: top right;
+}
+.chu-hud .chu-button {
+	cursor: pointer;
+}
+.chu-hud .chu-button:disabled {
+	cursor: default;
+}
+.chu-hud .chu-portrait {
+	padding: 3px 5px;
+	color: white;
+	font: bold 13px Georgia, serif;
+	text-align: left;
+	align-content: start;
+	text-shadow: 1px 1px 2px black, -1px -1px 2px black;
+}
+.has-chu-hud #gameui > :is(.rail, .party) {
+	display: none;
+}
 .chu-top-window-open #gameui :is(.dock, .win),
 .chu-top-window-open #combatlog {
 	visibility: hidden;

@@ -1072,7 +1072,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		if (usesPartySelection(key)) eng.game.selectPCSingle(pc.InParty);
-		const returnFocus = document.activeElement?.closest(".rail button") ?? canvas;
+		const returnFocus = document.activeElement?.closest(".rail button, .chu-hud button") ?? canvas;
 		let wasPaused = false;
 		guiLoading = key;
 		try {
@@ -1249,6 +1249,82 @@ async function boot(gameFilesystem, label, source = {}) {
 		return true;
 	};
 	const isWorldInputBlocked = () => isTopWindow(guiActiveKey) || guiPreview?.hasModal();
+	let hudPanes = [];
+	const menuActions = {
+		game() {
+			guiPreview?.close();
+			gameUI.close?.("spells");
+			canvas.focus({ preventScroll: true });
+		},
+		inventory: () => openTopWindow("inventory"),
+		record: () => openTopWindow("record"),
+		options: () => openTopWindow("options"),
+		wizard: () => gameUI.openSpells?.(1),
+		priest: () => gameUI.openSpells?.(0),
+		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
+		rest() {
+			guiPreview?.close();
+			void eng.restParty();
+		},
+	};
+	const canUseHUD = () => eng.canIssuePlayerCommand() && !guiPreview?.hasModal();
+	const invokeMenuAction = (action) => {
+		if (!canUseHUD() || (guiActiveKey === "store" && action !== "game")) {
+			mainLogger.event(LOG_LEVEL.MESSAGE, "GUI", { action }, "Menu action unavailable in the current state");
+			return;
+		}
+		if (action === "wizard" || action === "priest") guiPreview?.close();
+		if (action !== "pause" || !guiPreview) void menuActions[action]?.();
+	};
+	const usePortrait = (pc, toggle) => {
+		if (!pc || !canUseHUD()) {
+			mainLogger.event(LOG_LEVEL.MESSAGE, "GUI", { pc: pc?.InParty }, "Party portrait unavailable in the current state");
+			return;
+		}
+		if (gameUI.onPickPC(pc)) return;
+		if (gc.getTargetMode() !== TargetMode.None) gc.performActionOn(pc);
+		else if (toggle) eng.game.selectActor(pc, !selected.includes(pc));
+		else gc.selectActor(pc.InParty);
+	};
+	const hud = {
+		actions: new Set(Object.keys(menuActions)),
+		invoke: invokeMenuAction,
+		getActive: () => guiActiveKey,
+		getSingleSelection: () => gameUI.getWindowPC(),
+		getTarget: () => gc.overMe,
+		pick: usePortrait,
+		openInventory(pc) {
+			if (!pc || !canUseHUD() || guiActiveKey === "store") return;
+			if (guiActiveKey === "inventory") {
+				guiPreview.selectPC(pc);
+				return;
+			}
+			eng.game.selectActor(pc, true, 1 /* SELECT_REPLACE */);
+			void toggleGuiWindow("inventory", topWindowPacks.inventory, 2, { pc });
+		},
+		selectAll() {
+			if (!isWorldInputBlocked() && canUseHUD()) eng.game.selectActor(null, true);
+		},
+		swapPortraits(from, to) {
+			if (!isWorldInputBlocked() && canUseHUD()) eng.game.swapPCs(from, to);
+		},
+	};
+	// MessageWindow.py:51–63 places GUIW windows 0 and 1 on the viewport edges.
+	// The browser scales the authored panes to the stage height at any aspect ratio.
+	void (async () => {
+		const packs = eng.isEE ? ["GUIW13", "GUIW10", "GUIW"] : ["GUIW08", "GUIW"];
+		for (const pack of packs) {
+			const panes = await Promise.all(
+				[0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })),
+			);
+			if (panes.some((pane) => !pane)) continue;
+			hudPanes = panes;
+			for (const pane of hudPanes) pane.attach(stage);
+			stage.classList.add("has-chu-hud");
+			return;
+		}
+		mainLogger.warning("GUI", "Could not load authored HUD windows");
+	})().catch((error) => mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message));
 	stage.addEventListener(
 		"pointerdown",
 		(event) => {
@@ -1752,6 +1828,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		};
 		if (plain && uiWindow[guiKey]) {
 			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
+			else if (guiKey === "w" || guiKey === "p") gameUI.openSpells?.(guiKey === "w" ? 1 : 0);
 			else gameUI.toggle(uiWindow[guiKey]);
 			ev.preventDefault();
 			return;
@@ -1829,6 +1906,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const FRAME_MS = 1000 / 60;
 	const perf = { last: 0, frames: 0, ticks: 0, since: 0 };
 	const perfGpu = params.get("perf") === "gpu";
+	let lastHUDRefresh = 0;
 	const perfDetail = Boolean(params.get("perf"));
 	const perfEl = document.createElement("div");
 	perfEl.id = "perf";
@@ -1852,6 +1930,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			perf.since = now;
 			perf.frames = 0;
 			perf.ticks = 0;
+		}
+		if (now - lastHUDRefresh >= 100) {
+			lastHUDRefresh = now;
+			for (const pane of hudPanes) {
+				pane.overlay.hidden = Boolean(eng.game.controlStatus & 16 /* CS_HIDEGUI */) || !eng.canIssuePlayerCommand();
+				pane.refresh();
+			}
 		}
 		// Freeze the clock while the host prepares resources or waits to start a manual save.
 		if (

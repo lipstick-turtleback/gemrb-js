@@ -4495,7 +4495,7 @@ export class Actor extends Movable {
 	copyPortrait(which) {
 		const portrait = which ? this.SmallPortrait : this.LargePortrait;
 		if (portrait === "none") return null; // skip our fallback
-		const im = this.services.gameData?.getResourceHolder?.(portrait, true);
+		const im = portrait && this.services.gameData?.services.getImageMgr?.(portrait);
 		return im?.getSprite2D?.() ?? null;
 	}
 

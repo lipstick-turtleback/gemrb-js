@@ -497,7 +497,7 @@ function SlotIcon({ eng, assets, ref_, ready, onClick }) {
 }
 
 /** Spellbook: Known (book tabs + level pager) | Memorized (slots per level). */
-function SpellsWin({ eng, assets, pc, pcs, setPc }) {
+function SpellsWin({ eng, assets, pc, pcs, setPc, initialType }) {
 	const book = pc.spellbook;
 	const types = [];
 	for (let type = 0; book && type < book.getTypes(); type++) {
@@ -507,7 +507,7 @@ function SpellsWin({ eng, assets, pc, pcs, setPc }) {
 		).some((sm) => sm.knownSpells.length || sm.SlotCount);
 		if (known) types.push(type);
 	}
-	const [type, setType] = useState(null);
+	const [type, setType] = useState(initialType);
 	const [lvl, setLvl] = useState(0);
 	const [, bump] = useState(0);
 	const t = types.includes(type) ? type : (types[0] ?? 0);
@@ -1315,6 +1315,7 @@ function GameUI({ eng, compression, api }) {
 	const [current, setCurrent] = useState(null);
 	const [storeRef, setStoreRef] = useState("");
 	const [storeTab, setStoreTab] = useState("buy");
+	const [spellType, setSpellType] = useState(null);
 	const [loot, setLoot] = useState(null);
 	// 4 Hz projection refresh of engine state (HP, gold, selection…)
 	useEffect(() => {
@@ -1355,6 +1356,12 @@ function GameUI({ eng, compression, api }) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
 	api.toggle = toggle;
+	api.openSpells = (type) => {
+		setSpellType(type);
+		setOpen((o) => ({ ...o, spells: !o.spells || spellType !== type }));
+		raise("spells");
+	};
+	api.close = close;
 	api.openStore = (ref, actor, tab = "buy") => {
 		if (actor) setCurrent(actor);
 		setStoreRef(ref);
@@ -1414,7 +1421,7 @@ function GameUI({ eng, compression, api }) {
 				"Spells",
 				560,
 				{ x: 150, y: 24 },
-				<SpellsWin {...shared} onCast={(ref) => api.onCast?.(pc, ref)} />,
+				<SpellsWin key={spellType} {...shared} initialType={spellType} />,
 			)}
 			{win(
 				"store",

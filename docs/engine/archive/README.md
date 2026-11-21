@@ -24,6 +24,8 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log 2026-11-21, party, actors and GUI](decisions-2026-11-21-party-and-gui.md)
 - [Decision log 2026-11-21, inventory and actor rules](decisions-2026-11-21-inventory-and-actor-rules.md)
 
+- [Decision log 2026-11-21, action and effect rules](decisions-2026-11-21-action-and-effect-rules.md)
+
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into
 `decisions-rounds-X-Y.md`, never edited (owner directive, round 864).

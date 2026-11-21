@@ -795,6 +795,8 @@ export { bindOptionsWindow, gameplayOptionDefaults } from "./GUIScripts/GUIOPT.j
 export { bindRecordsWindow, updateActorDescription } from "./GUIScripts/GUIREC.js";
 export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
 export { bindStoreShoppingWindow } from "./GUIScripts/GUISTORE.js";
+export { bindMenuWindow } from "./GUIScripts/MenuWindow.js";
+export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";

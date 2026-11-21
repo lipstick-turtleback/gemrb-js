@@ -338,8 +338,12 @@ use a potion or open a store-backed bag. (`GUIScripts/InventoryCommon.py:173–2
 `plugins/GUIScript/GUIScript.cpp:10899–10919`.)
 
 Dropping onto an eligible bag deposits into its STO, subject to capacity,
-item category, and self-containment checks. The existing store window can
-take items out and store new ones without changing gold. Finite stock keeps
-the exact remainder after a partial transfer. (`GUIScripts/InventoryCommon.py:117–137`,
+item category, and self-containment checks. Open Container loads the authored
+`GUISTORE` shopping window and its adjoining footer. Take items out and put
+items in without changing gold, then use Done or Escape to return to
+Inventory. Right-click opens item details and double-click edits how many
+stock entries to take. Finite stock keeps the exact remainder after a partial
+transfer. (`GUIScripts/InventoryCommon.py:117–137`,
+`GUIScripts/GUISTORE.py:111–165,282–433,1050–1063,1097–1108,1300–1385`,
 `plugins/GUIScript/GUIScript.cpp:7206–7289,7496–7594`,
 `core/Store.cpp:270–313`.)

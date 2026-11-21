@@ -7,7 +7,9 @@ import {
 	ButtonFlags,
 	ButtonState,
 	bindLoadWindow,
+	bindMenuWindow,
 	bindOptionsWindow,
+	bindPortraitWindow,
 	bindRecordsWindow,
 	bindSaveWindow,
 	bindStoreShoppingWindow,
@@ -218,7 +220,7 @@ function mountScrollbar(overlay, win, bar, textId) {
 	};
 }
 
-function mountCaption(overlay, win, control, activate, getString, iconButton = false, nativeFont) {
+function mountCaption(overlay, win, control, activate, getString, iconButton = false, nativeFont, keepDisabled = false) {
 	const button = control.ControlType === ControlType.BUTTON;
 	const target = document.createElement(button ? "button" : "div");
 	target.className = button ? "chu-button" : "chu-label";
@@ -255,9 +257,16 @@ function mountCaption(overlay, win, control, activate, getString, iconButton = f
 			!iconButton ||
 			control.supportsAction(ControlAction.Click) ||
 			control.supportsAction(ControlAction.DragDropDest);
-		target.hidden = !action || !control.isVisible() || frame.size.isInvalid();
+		target.hidden = (!action && !keepDisabled) || !control.isVisible() || frame.size.isInvalid();
 		const caption = button ? control.buttonText() : control.text;
 		target.textContent = iconButton ? "" : caption;
+		const portrait = control.portrait;
+		if (portrait) {
+			target.dataset.partySlot = control.value;
+			target.classList.add("chu-portrait");
+			target.textContent = `${portrait.hp}/${portrait.maxHP}`;
+			target.setAttribute("aria-pressed", String(portrait.selected));
+		}
 		if (iconButton) {
 			const tip = control.tooltip;
 			const name = (typeof tip === "number" ? getString(tip) : tip) || caption;
@@ -384,6 +393,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
 	const records = chuName === "GUIREC" && services.pc;
 	const options = chuName === "GUIOPT" && services.options;
+	const hud = services.hud;
 	const store = chuName === "GUISTORE" && services.store;
 	const load = chuName === "GUILOAD" && services.onLoad;
 	const save = chuName === "GUISAVE" && services.onSave;
@@ -413,6 +423,20 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			hasFeature,
 		});
 	const win = createWindow(rootIndex);
+	const hudServices = hud && {
+		...hud,
+		gs: eng.guiScript,
+		game: eng.game,
+		isEE: eng.isEE,
+		getFont: eng.cache.peekBamFont,
+		getAnimation: eng.cache.peekBamFactory,
+		getHours: () => eng.time.getHour(eng.game.gameTime),
+		isPaused: () => eng.isPaused(),
+	};
+	const hudBinding = hud && (winIndex === 0
+		? bindMenuWindow(win, hudServices)
+		: bindPortraitWindow(win, hudServices));
+	hudBinding?.refresh();
 	const footer = store ? createWindow(winIndexFor(3)) : null;
 	// GUISTORE.py:144–165 joins the shopping window and its toolbar along their edges.
 	footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
@@ -518,6 +542,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 
 	const overlay = document.createElement("div");
 	overlay.className = "chu-preview";
+	if (hud) {
+		overlay.classList.add("chu-hud", winIndex === 0 ? "chu-hud-menu" : "chu-hud-party");
+		overlay.setAttribute("role", winIndex === 0 ? "navigation" : "complementary");
+		overlay.setAttribute("aria-label", winIndex === 0 ? "Game windows" : "Party");
+	}
 	if (slotMenu) overlay.classList.add("chu-slot-menu");
 	const topWindow = inventory || records || options || store;
 	let closeButton;
@@ -614,13 +643,14 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
 			} else if (
-				(inventory || options || store) &&
+				(inventory || options || store || hud) &&
 				ctrl.ControlType === ControlType.BUTTON &&
 				((inventory && window === win) ||
 					ctrl.supportsAction(ControlAction.Click) ||
-					(store && ctrl.font))
+					(store && ctrl.font) ||
+					(hud && ctrl.tooltip))
 			) {
-				updates.push(mountCaption(layer, window, ctrl, activate, getString, true));
+				updates.push(mountCaption(layer, window, ctrl, activate, getString, true, null, Boolean(hud)));
 			}
 		}
 		overlay.appendChild(layer);
@@ -633,7 +663,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const drawText = (font, text, frame, align = 0, wrap = false) => {
 		if (!text) return;
 		// Other windows keep their earlier top-left label placement until re-verified.
-		const aligned = inventory !== null || store;
+		const aligned = inventory !== null || store || hud;
 		let top = frame.y;
 		let lines = [{ text, y: 0 }];
 		const lineHeight = font.LineHeight;
@@ -688,6 +718,30 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { frame, hasFeature });
+			const portrait = ctrl.portrait;
+			if (portrait) {
+				// PortraitWindow.py:27–81,239–250 draws damage and selection against the portrait.
+				const body = new Region(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6);
+				if (portrait.dead) {
+					ctx.fillStyle = "#252525b0";
+					ctx.fillRect(body.x, body.y, body.w, body.h);
+				} else {
+					const ratio = Math.min(1, portrait.hp / Math.max(1, portrait.maxHP));
+					ctx.fillStyle = "#a0000099";
+					ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
+				}
+				if (portrait.selected || portrait.target) {
+					ctx.strokeStyle = portrait.target ? "#ff0" : "#0f0";
+					ctx.strokeRect(body.x + 0.5, body.y + 0.5, body.w - 1, body.h - 1);
+				}
+				if (ctrl.font) {
+					const lineHeight = ctrl.font.LineHeight;
+					const top = body.y + body.h - lineHeight * portrait.icons.length;
+					for (const [row, icons] of portrait.icons.entries()) {
+						drawText(ctrl.font, icons, new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight));
+					}
+				}
+			}
 			// Button::DrawLabel (Button.cpp:224–290) for script-set fonts (stack counts)
 			if (ctrl.font && ctrl.text)
 				drawText(ctrl.font, ctrl.buttonText(), frame, buttonAlign(ctrl.flags));
@@ -716,6 +770,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	};
 	let focusedWindow = win;
 	const repaint = () => {
+		hudBinding?.refresh();
 		overlay.dispatchEvent(new Event("chu-repaint"));
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		const modal = manager.modalWindow();
@@ -789,6 +844,20 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
 		if (pc) giveItem(pc);
 	});
+	if (hud?.swapPortraits && winIndex === 1) {
+		let source;
+		overlay.addEventListener("pointerdown", (event) => {
+			source = event.button === 0 && Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
+		});
+		overlay.addEventListener("pointerup", (event) => {
+			const target = Number(document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-party-slot]")?.dataset.partySlot);
+			if (source && target && source !== target && !draggedItem()) {
+				hud.swapPortraits(source, target);
+				repaint();
+			}
+			source = null;
+		});
+	}
 	if (inventory) mountDragCursor(overlay, win, draggedItem);
 	const dispatchKey = (event) => {
 		if (event.key === "Tab") {
@@ -837,8 +906,24 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	repaint();
 	return {
 		overlay,
+		refresh() {
+			if (hudBinding?.refresh()) repaint();
+		},
 		attach(stage) {
 			stage.appendChild(overlay);
+			if (hud) {
+				const fit = () => {
+					const scale = stage.clientHeight / height;
+					overlay.style.left = winIndex === 0 ? "0" : "auto";
+					overlay.style.right = winIndex === 1 ? "0" : "auto";
+					overlay.style.top = "0";
+					overlay.style.transform = `scale(${scale})`;
+				};
+				viewportObserver = new ResizeObserver(fit);
+				viewportObserver.observe(stage);
+				fit();
+				return;
+			}
 			if (!slotMenu && !topWindow) return;
 			// Keep the whole CHU visible on browser viewports smaller than the original UI.
 			const fit = () => {

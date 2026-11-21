@@ -37,6 +37,7 @@ export const ControlAction = Object.freeze({
 	// ControlActionKey (Control.cpp:271–282) variants of Click.
 	RightClick: "rightClick",
 	ShiftClick: "shiftClick",
+	ControlClick: "controlClick",
 	DoubleClick: "doubleClick",
 });
 
@@ -98,6 +99,7 @@ export class Control extends View {
 			this.performAction(ControlAction.RightClick);
 		} else if (event?.button === GEM_MB.ACTION) {
 			if (event.mod === GEM_MOD.SHIFT) this.performAction(ControlAction.ShiftClick);
+			else if (event.mod === GEM_MOD.CTRL) this.performAction(ControlAction.ControlClick);
 			else if (!event.mod) {
 				if (event.repeats === 2 && this.performAction(ControlAction.DoubleClick)) return true;
 				this.performAction(ControlAction.Click);
