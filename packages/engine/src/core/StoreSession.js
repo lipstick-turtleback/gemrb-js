@@ -14,6 +14,11 @@ import { getRealPrice } from "./StorePricing.js";
 export function storeFromRecord(rec, name = "", itemServices = null) {
 	const s = new Store();
 	s.Name = name;
+	// GetStore (STOImporter.cpp:41–85): SaveAsOriginal keeps the file version
+	s.version = rec.version === "STORV1.1" ? 11 : 10;
+	s.unknown = rec.unknown ? new Uint8Array(rec.unknown) : new Uint8Array(8);
+	s.RumoursTavern = rec.rumoursTavern ?? "";
+	s.RumoursTemple = rec.rumoursTemple ?? "";
 	s.Type = rec.type;
 	s.StoreName = rec.nameStrRef;
 	s.Flags = rec.flags;

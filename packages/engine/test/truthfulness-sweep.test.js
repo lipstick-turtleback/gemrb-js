@@ -394,10 +394,18 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	};
 	let loads = 0;
 	const { storeFromRecord } = await import("../src/core/StoreSession.js");
-	// boot's StoreMgr seam (STOImporter::GetStore): a Store from the parsed record
+	const { cacheDirectory } = await import("../src/core/Streams/FileCache.js");
+	const { parseSto } = await import("../src/plugins/STOImporter/STOImporter.js");
+	cacheDirectory.clear();
+	// boot's StoreMgr seam (STOImporter::GetStore): a Store from the parsed record, read
+	// from CachePath once SaveStore has written it there
 	const gd = new GameData({
-		loadStore: (ref) =>
-			ref.toUpperCase() === "BAG01" ? (loads++, storeFromRecord(rec, "BAG01")) : null,
+		loadStore: (ref) => {
+			if (ref.toUpperCase() !== "BAG01") return null;
+			loads++;
+			const bytes = cacheDirectory.get("Cache/BAG01.sto");
+			return storeFromRecord(bytes ? parseSto({ bytes, name: "BAG01" }) : rec, "BAG01");
+		},
 	});
 	const store = gd.getStore("bag01");
 	assert.ok(store instanceof Store, "was the raw STO record: removeItemByName is not a function");
@@ -408,10 +416,11 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	assert.equal(
 		storeCountItems("BAG01", "POTN08", gd),
 		3,
-		"CountItems sums AmountInStock (Store.cpp:224)",
+		"CountItems sums AmountInStock (Store.cpp:224), read back from the saved STO",
 	);
+	assert.equal(loads, 2, "SaveStore evicted the store; GetStore reread it");
 	removeStoreItem("BAG01", "POTN08", gd, 0);
-	assert.equal(store.items.length, 0);
+	assert.equal(storeCountItems("BAG01", "POTN08", gd), 0);
 });
 
 test("ReadItem's tail: random treasure, iwd gold roll, SanitizeItem; a bad entry is dropped (Interface.cpp:3229–3256)", async () => {

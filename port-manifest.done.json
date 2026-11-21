@@ -3878,8 +3878,13 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
-			"tests": ["packages/core/test/sav.test.js", "packages/engine/test/tlk-override.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from @grb/core formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files.",
+			"tests": [
+				"packages/core/test/sav.test.js",
+				"packages/engine/test/tlk-override.test.js",
+				"packages/engine/test/save-pipeline.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from @grb/core formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files. · r982: CreateArchive/AddToSaveGame (SAVImporter.cpp:57–112) synchronous, with the compressed-size placeholder patched in; serializeSav now uses them.",
+			"round": 982,
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
@@ -4096,8 +4101,13 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js",
-			"tests": ["packages/engine/test/sto-decode.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): STO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring GemRB STOImporter.cpp's single-file decode+import shape. Replaces the invented @grb/core formats/sto.js + BinaryReader (deleted). Record shape unchanged; boot prefetch + engine Store mount unaffected. Pinned by sto-decode.test.js (header/sale/drinks/cures/purchased + version gate). · r943: GetItem: ReadItem + Identify/Recharge + stock/weight fix-ups in the Store build.",
+			"tests": [
+				"packages/engine/test/sto-decode.test.js",
+				"packages/engine/test/save-pipeline.test.js",
+				"packages/engine/test/save-pipeline-real.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): STO byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring GemRB STOImporter.cpp's single-file decode+import shape. Replaces the invented @grb/core formats/sto.js + BinaryReader (deleted). Record shape unchanged; boot prefetch + engine Store mount unaffected. Pinned by sto-decode.test.js (header/sale/drinks/cures/purchased + version gate). · r943: GetItem: ReadItem + Identify/Recharge + stock/weight fix-ups in the Store build. · r982: PutStore/CalculateStoredFileSize (STOImporter.cpp:219–370) for BG2 and GemRB layouts; the reader keeps the unknown header bytes and both rumour refs. All 107 demo stores keep their meaning through load + write.",
+			"round": 982,
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.cpp": {
@@ -4234,8 +4244,14 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/WMPImporter/WMPImporter.js",
-			"tests": ["packages/engine/test/wmp-decode.test.js", "packages/engine/test/boot.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces @grb/core formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js. Boot wiring: buildWorldMapArray (GetWorldMapArray/GetAreaEntry/GetAreaLink) constructs WorldMapArray from parseWmp; boot.loadCampaignTemplate loads worldmap.wmp + game.services.getWorldMap (Interface::LoadGame/GetWorldMap). Fixed DIRECTIONS 8->4 (WMPDirection count=4, WorldMap.h:27-34).",
+			"tests": [
+				"packages/engine/test/wmp-decode.test.js",
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/save-pipeline.test.js",
+				"packages/engine/test/save-pipeline-real.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): WMP byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring WMPImporter.cpp Open/GetWorldMap/GetAreaEntry/GetAreaLink. Replaces @grb/core formats/wmp.js (deleted). ResRefs NUL-trim case-preserved; 32-byte names NUL-truncated; 128-byte garbage tails skipped. Zero active engine consumers (WorldMap getWorldMap seam wires later); WMP_ENTRY/WMPDirection already live in engine WorldMap.js. Pinned by wmp-decode.test.js. Boot wiring: buildWorldMapArray (GetWorldMapArray/GetAreaEntry/GetAreaLink) constructs WorldMapArray from parseWmp; boot.loadCampaignTemplate loads worldmap.wmp + game.services.getWorldMap (Interface::LoadGame/GetWorldMap). Fixed DIRECTIONS 8->4 (WMPDirection count=4, WorldMap.h:27-34). · r982: PutWorldMap/PutMap/PutAreas/PutLinks (WMPImporter.cpp:184–360), one or two files; the reader keeps endGarbage. The demo worldmap.wmp writes back byte for byte.",
+			"round": 982,
 			"portPercent": 100
 		}
 	},

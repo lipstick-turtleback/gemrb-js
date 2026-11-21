@@ -18,6 +18,7 @@
 // Deviation (parser layer, carried over): a bad signature throws rather than
 // returning null like GemRB's Open — the boot cache catches it and caches null.
 
+import { ByteWriter } from "../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
@@ -72,17 +73,17 @@ export function parseSto({ bytes, name = "sto" }) {
 		stealFail: s.readWord(), // 0x20
 		capacity: s.readWord(), // 0x22
 	};
-	s.read(0x2c - 0x24); // 8 unknown bytes
+	store.unknown = new Uint8Array(s.read(0x2c - 0x24)); // 8 unknown bytes, written back
 	const purchasedOffset = s.readDword(); // 0x2c
 	const purchasedCount = s.readDword(); // 0x30
 	const saleOffset = s.readDword(); // 0x34
 	const saleCount = s.readDword(); // 0x38
 	store.lore = s.readDword(); // 0x3c
 	store.idPrice = s.readDword(); // 0x40
-	s.readResRef(); // 0x44 tavern rumours (not consumed)
+	store.rumoursTavern = s.readResRef(); // 0x44
 	const drinksOffset = s.readDword(); // 0x4c
 	const drinksCount = s.readDword(); // 0x50
-	s.readResRef(); // 0x54 temple rumours (not consumed)
+	store.rumoursTemple = s.readResRef(); // 0x54
 	store.roomFlags = s.readDword(); // 0x5c
 	store.roomPrices = [
 		s.readDword(), // 0x60 peasant
@@ -126,4 +127,61 @@ export function parseSto({ bytes, name = "sto" }) {
 		store.purchasedCategories.push(s.readDword());
 	}
 	return store;
+}
+
+/**
+ * CalculateStoredFileSize + PutStore (STOImporter.cpp:219–370): the live store as STO
+ * bytes. Only the BG1/BG2 (10) and GemRB (0) layouts are written.
+ * @param {import("../../core/Store.js").Store} store
+ */
+export function putStore(store) {
+	const version = store.version;
+	if (version !== 10 && version !== 0) throw new Error(`Cannot write STO version ${version}`);
+	// CalculateStoredFileSize: header, drinks, cures, purchased categories, then items
+	const headerSize = 156;
+	store.DrinksOffset = headerSize;
+	store.DrinksCount = store.drinks.length;
+	store.CuresOffset = store.DrinksOffset + store.DrinksCount * 20;
+	store.CuresCount = store.cures.length;
+	store.PurchasedCategoriesOffset = store.CuresOffset + store.CuresCount * 12;
+	store.PurchasedCategoriesCount = store.purchased_categories.length;
+	store.ItemsOffset = store.PurchasedCategoriesOffset + store.PurchasedCategoriesCount * 4;
+
+	const w = new ByteWriter();
+	// PutHeader (:264–314): "STORV" + major.minor of the version
+	for (const c of `STORV${Math.trunc(version / 10)}.${version % 10}`) w.u8(c.charCodeAt(0));
+	w.u32(store.Type)
+		.u32(store.StoreName >>> 0)
+		.u32(store.Flags >>> 0);
+	w.u32(store.SellMarkup).u32(store.BuyMarkup).u32(store.DepreciationRate);
+	w.u16(store.StealFailureChance).u16(store.Capacity);
+	w.bytes(store.unknown ?? new Uint8Array(8));
+	w.u32(store.PurchasedCategoriesOffset).u32(store.PurchasedCategoriesCount);
+	w.u32(store.ItemsOffset).u32(store.items.length);
+	w.u32(store.Lore).u32(store.IDPrice);
+	w.resRef(store.RumoursTavern ?? "");
+	w.u32(store.DrinksOffset).u32(store.DrinksCount);
+	w.resRef(store.RumoursTemple ?? "");
+	w.u32(store.AvailableRooms);
+	for (let i = 0; i < 4; i++) w.u32(store.RoomPrices[i] ?? 0);
+	w.u32(store.CuresOffset).u32(store.CuresCount);
+	// upstream writes unknown3 here ("use these as padding"), which is zeroed for BG2
+	w.bytes((store.unknown3 ?? new Uint8Array(80)).subarray(0, 36));
+	// PutDrinks, PutCures, PutPurchasedCategories, PutItems (:316–353)
+	for (const d of store.drinks) {
+		w.resRef(d.RumourResRef ?? d.rumour ?? "");
+		w.u32((d.DrinkName ?? d.nameStrRef) >>> 0)
+			.u32(d.Price ?? d.price)
+			.u32(d.Strength ?? d.strength);
+	}
+	for (const c of store.cures) w.resRef(c.CureResRef).u32(c.Price);
+	for (const category of store.purchased_categories) w.u32(category);
+	for (const it of store.items) {
+		w.resRef(it.ItemResRef).u16(it.PurchasedAmount);
+		for (let i = 0; i < 3; i++) w.u16(it.Usages[i] ?? 0);
+		w.u32(it.Flags >>> 0)
+			.u32(it.AmountInStock)
+			.u32(it.InfiniteSupply >>> 0);
+	}
+	return w.build();
 }

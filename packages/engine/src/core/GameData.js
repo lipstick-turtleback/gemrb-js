@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 70% (partial) / 58% (partial) / 37% (partial)
+// Readiness: 70% (partial) / 58% (partial) / 39% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,6 +21,7 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
+import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
@@ -31,6 +32,8 @@ import { Color, ColorRed } from "./RGBAColor.js";
 import { RAND, roll } from "./RNG.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { SrcMgr } from "./SrcMgr.js";
+import { CacheFileStream, CachePath } from "./Streams/FileCache.js";
+import { pathJoinExt } from "./System/VFS.js";
 import { Table } from "./Table.js";
 import { VEFObject } from "./VEFObject.js";
 
@@ -706,20 +709,23 @@ export class GameData {
 	}
 
 	/**
-	 * SaveStore (GameData.cpp:378–400) — persist a cached store. Deviation: upstream writes the
-	 * STO into the cache dir and evicts it, re-reading the file on the next GetStore; with no STO
-	 * writer wired the modified Store stays cached in memory, which keeps the same state.
+	 * SaveStore (GameData.cpp:378–400) — write the cached store into CachePath and evict it;
+	 * the next GetStore reads the saved file back.
 	 */
 	saveStore(store) {
 		if (!store) return;
 		if (!this.stores.has(store.Name))
 			throw new Error("GameData: Saving a store that wasn't cached.");
-		this.svc().saveStore(store);
+		const str = new CacheFileStream(pathJoinExt(CachePath, store.Name, "sto"));
+		str.write(putStore(store));
+		str.close();
+		this.svc().forgetStore?.(store.Name);
+		this.stores.delete(store.Name);
 	}
 
-	/** SaveAllStores. */
+	/** SaveAllStores (GameData.cpp:402–407). */
 	saveAllStores() {
-		for (const store of this.stores.values()) this.saveStore(store);
+		while (this.stores.size) this.saveStore(this.stores.values().next().value);
 	}
 
 	/** GetXPBonus (GameData.cpp:1019–1038) — xpbonus table lookup; levels past

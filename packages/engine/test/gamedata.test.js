@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cacheDirectory } from "../src/core/Streams/FileCache.js";
 
 import {
 	Effect,
@@ -55,12 +56,10 @@ test("GetItem/FreeItem RCCache refcounts (GameData.cpp:150–177)", () => {
 });
 
 test("GetSpell + GetEffect clone + GetStore/SaveStore (GameData.cpp:179–400)", () => {
-	const saved = [];
 	const gd = new GameData({
 		loadSpell: (ref) => Object.assign(new Spell(), { Name: ref }),
 		loadEffect: (_ref) => Object.assign(new Effect(), { Opcode: 12, Parameter1: 7 }),
-		loadStore: (ref) => Object.assign(new Store(), { Name: ref }),
-		saveStore: (s) => saved.push(s.Name),
+		loadStore: (ref) => Object.assign(new Store(), { Name: ref, version: 10 }),
 	});
 	assert.equal(gd.getSpell("SPWI113").Name, "SPWI113");
 	const fx1 = gd.getEffect("EFF1");
@@ -72,7 +71,8 @@ test("GetSpell + GetEffect clone + GetStore/SaveStore (GameData.cpp:179–400)",
 	const store = gd.getStore("STORE1");
 	assert.equal(gd.getStore("STORE1"), store, "cached");
 	gd.saveStore(store);
-	assert.deepEqual(saved, ["STORE1"]);
+	assert.ok(cacheDirectory.has("Cache/STORE1.sto"), "written into CachePath");
+	assert.notEqual(gd.getStore("STORE1"), store, "evicted; the next GetStore loads it again");
 	assert.throws(
 		() => gd.saveStore(Object.assign(new Store(), { Name: "UNCACHED" })),
 		/wasn't cached/,

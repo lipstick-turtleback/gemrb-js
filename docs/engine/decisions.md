@@ -753,3 +753,38 @@ game. Fixed in this pass:
 - Area switching still parks live maps in `Game.swappedOutMaps`. Moving it onto
   `swapoutArea` also needs the saved-game source behind `CachePath`. GemRB
   extracts the SAV into the cache, so swapped-out areas overwrite it.
+
+## 2026-11-21 — Stores, world map and SAV packing; saves work end to end (round 982)
+
+- `GameData.saveStore` now does what GemRB does: it writes `Cache/<name>.sto`
+  through `putStore` (`STOImporter.cpp:219–370`) and evicts the store, so the
+  next `GetStore` rereads that file. The boot memo of the parsed STO is dropped
+  (`forgetStore`). The STO reader keeps the 8 unknown header bytes and both
+  rumour refs. Upstream writes `unknown3`, not `unknown2`, as the 36-byte tail;
+  the port keeps that, so BG2 writes zeros there. All 107 demo stores keep
+  their meaning. The only differences come from load behaviour: empty stock
+  becomes 1, and `CopyCREItem` clears `PurchasedAmount`.
+- `putWorldMap` (`WMPImporter.cpp:184–360`) writes one file, or two when the
+  array is not single. The reader keeps the 124-byte `endGarbage`. The demo's
+  `worldmap.wmp` writes back byte for byte. `Interface.writeWorldMap` targets
+  the slot folder, or `CachePath` for the EEs, which keep the WMP in the SAV.
+- `createArchive`/`addToSaveGame` are synchronous ports of `SAVImporter.cpp:57–112`
+  over the platforms' `deflateSync`. `serializeSav` now uses them, so there is
+  one SAV writer.
+- `Interface.compressSave` (`Interface.cpp:3895–3950`) packs cached
+  `.are/.sto/.wmp`, then `.tot/.toh`. GemRB extracts the running save into the
+  cache and retains its AREs. The port reads the running SAV in place, so its
+  entries not overridden by a cache file stand in for those extracted files,
+  with the retained AREs first (`copyRetainedAREs`). The archive stays in
+  memory, so overwriting its own slot needs no `ares.blb`.
+- On loading a save, saved files leave the cache (`Interface.cpp:2530`), and
+  the SAV source now sits right behind `CachePath` instead of in front of it.
+  A swapped-out area or saved store therefore replaces the saved copy, as the
+  extracted cache does in GemRB.
+- Boot wires `DoSaveGame` with the real writers (`eng.saveGame`). On the demo a
+  game saves, lists in `GetSaveGames`, loads in a fresh engine and saves again
+  with the untouched area carried over from the running save.
+- The save slot's date shows `<HOUR> hours` on the demo. That matches GemRB:
+  BG2 has `AllStringsTagged = 0` and the demo TLK entries lack the token flag.
+  The missing `Interface::GetString` layer (Strref On, ALL_STRINGS_TAGGED)
+  matters for BG1/IWD/PST and is queued.

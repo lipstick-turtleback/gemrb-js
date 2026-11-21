@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
-// Readiness: 37% (partial) / 36% (partial)
+// Readiness: 39% (partial) / 36% (partial)
 // Priority: wave 5; target packages/engine/src/core/GameData.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,7 +18,10 @@ import {
 } from "../plugins/DirectoryImporter/DirectoryImporter.js";
 import { putGame } from "../plugins/GAMImporter/GAMImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
+import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
+import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
 import { FX_DURATION } from "./Effect.js";
+import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
@@ -320,6 +323,104 @@ function addGameOverrides(rm, config) {
 		() => new CachedDirectoryImporter(),
 		flags | RM_SILENT,
 	);
+}
+
+/**
+ * FileStream::Create(folder, name, type) into a save folder, or into CachePath, which is
+ * an in-memory directory in the port (FileCache.js). Returns a stream; close() commits.
+ */
+function createOutput(folder, name, ext) {
+	if (folder === CachePath) {
+		const path = pathJoinExt(CachePath, name, ext);
+		for (const key of [...cacheDirectory.keys()])
+			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
+		return new CacheFileStream(path);
+	}
+	const str = new FileStream();
+	return str.create(pathJoinExt(folder, name, ext)) ? str : null;
+}
+
+/**
+ * WriteWorldMap (Interface.cpp:3847–3884) — the live world map as WorldMapName[0].wmp
+ * (and WorldMapName[1].wmp when it is not single) in folder.
+ * @param {{ worldmap: import("./WorldMap.js").WorldMapArray, worldMapName: string[], log?: Function }} services
+ * @returns {number} 0 on success, -1 on failure
+ */
+export function writeWorldMap(folder, services) {
+	const { worldmap, worldMapName } = services;
+	if (!worldmap) return -1;
+	if (worldMapName[1]) worldmap.setSingle(false);
+	let files;
+	try {
+		files = putWorldMap(worldmap);
+	} catch (error) {
+		services.log?.(
+			"WARNING",
+			"Core",
+			`Internal error, worldmap cannot be saved: ${folder} (${error.message})`,
+		);
+		return -1;
+	}
+	for (const [i, bytes] of files.entries()) {
+		if (!bytes) continue;
+		const str = createOutput(folder, worldMapName[i], "wmp");
+		if (!str) return -1;
+		str.write(bytes);
+		str.close();
+	}
+	return 0;
+}
+
+/**
+ * CompressSave (Interface.cpp:3895–3950) — pack the cached .ARE/.STO/.WMP files, then
+ * .TOT/.TOH, into <GameNameResRef>.sav in folder.
+ *
+ * GemRB extracts the running save into CachePath when it loads, retaining only its AREs
+ * for copyRetainedAREs. The port reads the running SAV in place, so its entries that
+ * are not overridden by a cache file stand in for those extracted files, the retained
+ * AREs first. The running archive stays in memory, so overwriting its own slot needs
+ * no ares.blb copy.
+ * @param {{ gameNameResRef: string, compression: { deflateSync: Function },
+ *   runningSave?: { names: string[], getBytesSync: Function } | null,
+ *   savedExtension: (name: string) => number, log?: Function }} services
+ */
+export function compressSave(folder, _overrideRunning, services) {
+	const { compression, runningSave, savedExtension } = services;
+	const str = createOutput(folder, services.gameNameResRef, "sav");
+	if (!str) return GEM_ERROR;
+	const start = services.getMilliseconds?.() ?? 0;
+	try {
+		createArchive(str);
+		const prefix = `${CachePath}/`.toLowerCase();
+		const files = [...cacheDirectory]
+			.filter(
+				([path]) =>
+					path.toLowerCase().startsWith(prefix) && !path.slice(prefix.length).includes("/"),
+			)
+			.map(([path, bytes]) => ({ name: path.slice(prefix.length), bytes: () => bytes }));
+		const cached = new Set(files.map((file) => file.name.toLowerCase()));
+		const running = (runningSave?.names ?? [])
+			.filter((name) => !cached.has(name.toLowerCase()))
+			.map((name) => ({ name, bytes: () => runningSave.getBytesSync(name, compression) }));
+		// copyRetainedAREs (SaveGameAREExtractor.cpp:19–60)
+		for (const file of running)
+			if (file.name.toLowerCase().endsWith(".are"))
+				addToSaveGame(str, file.name, file.bytes(), compression);
+		const rest = [...files, ...running.filter((file) => !file.name.toLowerCase().endsWith(".are"))];
+		// .tot and .toh should be saved last, because they are updated when an .are is saved
+		for (const priority of [2, 1]) {
+			for (const file of rest) {
+				if (savedExtension(file.name) !== priority) continue;
+				if (file.name.toLowerCase().endsWith(".blb")) continue; // IsBlobSaveItem: no blob in the port
+				addToSaveGame(str, file.name, file.bytes(), compression);
+			}
+		}
+	} finally {
+		str.close();
+	}
+	const end = services.getMilliseconds?.() ?? 0;
+	services.log?.("WARNING", "Core", `${end - start} ms (compressing SAV file)`);
+	return GEM_OK;
 }
 
 /**

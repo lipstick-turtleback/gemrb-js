@@ -19,6 +19,7 @@
 
 import { UnsupportedFormatError } from "./../../core/errors.js";
 import { BitOp } from "../../core/globals.js";
+import { ByteWriter } from "../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { WMPAreaEntry, WMPAreaLink, WMPDirection, WorldMapArray } from "../../core/WorldMap.js";
@@ -74,6 +75,7 @@ export function parseWmp({ bytes, name = "wmp" }) {
 		const linkCount = ms.readDword();
 		map.iconResRef = readResRef(ms);
 		map.flags = ms.readDword();
+		map.endGarbage = new Uint8Array(ms.read(124)); // kept for PutMap (WMPImporter.cpp:340)
 
 		map.areas = [];
 		ms.seek(areaOffset, GEM_STREAM_START);
@@ -141,6 +143,7 @@ export function buildWorldMapArray(parsed, services = {}) {
 		m.unknown2 = src.unknown2;
 		m.MapIconResRef = src.iconResRef;
 		m.Flags = src.flags;
+		if (src.endGarbage) m.endGarbage = new Uint8Array(src.endGarbage);
 		for (const a of src.areas) {
 			const ae = new WMPAreaEntry();
 			ae.AreaName = a.areaName;
@@ -171,4 +174,70 @@ export function buildWorldMapArray(parsed, services = {}) {
 		}
 	}
 	return array;
+}
+
+const fixed = (w, text, size) => {
+	for (let i = 0; i < size; i++) w.u8(i < text.length ? text.charCodeAt(i) & 0xff : 0);
+};
+
+/**
+ * PutMap (WMPImporter.cpp:307–360) — the worldmaps the file holds: all of them when
+ * single, else map 0 in the first file and the rest in the second.
+ */
+function putMap(maps) {
+	const w = new ByteWriter();
+	fixed(w, WMP_V1, 8);
+	w.u32(maps.length).u32(16);
+	let areaEntriesOffset = 16 + maps.length * 184;
+	let areaLinksOffset = areaEntriesOffset;
+	for (const map of maps) areaLinksOffset += map.area_entries.length * 240;
+	for (const map of maps) {
+		w.resRef(map.MapResRef).u32(map.Width).u32(map.Height).u32(map.MapNumber);
+		w.u32(map.AreaName >>> 0)
+			.u32(map.unknown1)
+			.u32(map.unknown2);
+		w.u32(map.area_entries.length).u32(areaEntriesOffset);
+		w.u32(areaLinksOffset).u32(map.area_links.length);
+		w.resRef(map.MapIconResRef).u32(map.Flags >>> 0);
+		w.bytes(map.endGarbage);
+		areaEntriesOffset += map.area_entries.length * 240;
+		areaLinksOffset += map.area_links.length * 216;
+	}
+	// PutAreas (:266–294)
+	for (const map of maps) {
+		for (const ae of map.area_entries) {
+			w.resRef(ae.AreaName.toUpperCase()).resRef(ae.AreaResRef.toUpperCase());
+			fixed(w, ae.ScriptName, 32);
+			w.u32(ae.getAreaStatus(true) >>> 0).u32(ae.IconSeq);
+			w.u32(ae.pos.x >>> 0).u32(ae.pos.y >>> 0);
+			w.u32(ae.LocCaptionName >>> 0).u32(ae.LocTooltipName >>> 0);
+			w.resRef(ae.LoadScreenResRef);
+			for (let d = 0; d < 4; d++) w.u32(ae.AreaLinksIndex[d]).u32(ae.AreaLinksCount[d]);
+			w.pad(128);
+		}
+	}
+	// PutLinks (:247–264)
+	for (const map of maps) {
+		for (const al of map.area_links) {
+			w.u32(al.AreaIndex);
+			fixed(w, al.DestEntryPoint, 32);
+			w.u32(al.DistanceScale).u32(al.DirectionFlags >>> 0);
+			for (const ref of al.EncounterAreaResRef) w.resRef((ref ?? "").toUpperCase());
+			w.u32(al.EncounterChance);
+			w.pad(128);
+		}
+	}
+	return w.build();
+}
+
+/**
+ * GetStoredFileSize + PutWorldMap (WMPImporter.cpp:184–245): the live world map array as
+ * one file, or two when it is not single.
+ * @param {import("../../core/WorldMap.js").WorldMapArray} wmap
+ * @returns {[Uint8Array, Uint8Array | null]}
+ */
+export function putWorldMap(wmap) {
+	const maps = Array.from({ length: wmap.getMapCount() }, (_, i) => wmap.getWorldMap(i));
+	if (wmap.isSingle()) return [putMap(maps), null];
+	return [putMap(maps.slice(0, 1)), putMap(maps.slice(1))];
 }

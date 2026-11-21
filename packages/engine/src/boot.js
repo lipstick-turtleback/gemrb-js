@@ -54,11 +54,15 @@ import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
 	canMoveItem,
+	compressSave,
 	ItemTypeTable,
 	loadGemRBFeatures,
 	mouseScrollSpeed,
 	readItemServices,
 	summonCreature,
+	swapoutArea,
+	writeGame,
+	writeWorldMap,
 } from "./core/Interface.js";
 import {
 	ASI,
@@ -95,7 +99,7 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
-import { SaveGameIterator } from "./core/SaveGameIterator.js";
+import { doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
 	loadActionButtonTables,
@@ -112,6 +116,7 @@ import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js"
 import { Spellbook } from "./core/Spellbook.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
+import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
@@ -738,6 +743,10 @@ export function createResourceCache(
 		peekAvatarRows: loadAvatarRows,
 		prefetchArea: async (ref) => loadArea(ref),
 		peekArea: loadArea,
+		/** Forget a parsed resource so the next read sees the file written to CachePath. */
+		forgetParsed(ref, ext) {
+			parsed.delete(`${ext}:${upper(ref)}`);
+		},
 		clearSavedResourceLookups() {
 			areas.clear();
 			searchmaps.clear();
@@ -872,6 +881,8 @@ export function createGameDataServices(cache, opts = {}) {
 		},
 		loadItem: (ref, silent) => importItem(cache.peekItem(ref, silent)), // GetItem(resname, silent)
 		loadSpell: (ref) => importSpell(cache.peekSpell(ref), opts.actorServices?.gameData ?? null),
+		// SaveStore wrote the STO into CachePath; the next GetStore reads that file
+		forgetStore: (ref) => cache.forgetParsed?.(ref, "sto"),
 		// StoreMgr::GetStore(new Store()) (STOImporter): a Store built from the parsed STO
 		loadStore: (ref) => {
 			const rec = cache.peekStore(ref);
@@ -3036,6 +3047,49 @@ export async function bootEngine({
 		getString,
 		getStringReference: (ref) => strRefs.get(ref),
 	});
+	// the archive of the running save; CompressSave copies its entries the cache doesn't replace
+	let runningSave = null;
+	const gameNameResRef = config.gameName ?? "BALDUR";
+	const logAs = (level, owner, message) =>
+		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, message);
+	/** The writers DoSaveGame runs (SaveGameIterator.cpp:385–446). */
+	const saveServices = () => ({
+		game,
+		gameNameResRef,
+		cachePath: CachePath,
+		hasEEEffects: gamOptions.enhancedEdition,
+		swapoutArea: (map) => swapoutArea(map, { log: logAs, hasFeature: hf }),
+		saveAllStores: () => gameData.saveAllStores(),
+		writeWorldMap: (folder) =>
+			writeWorldMap(folder, {
+				worldmap: worldMapArray,
+				worldMapName: [worldMapRef, ""],
+				log: logAs,
+			}),
+		compressSave: (folder, overrideRunning) =>
+			compressSave(folder, overrideRunning, {
+				gameNameResRef,
+				compression,
+				runningSave,
+				savedExtension: (name) => gameData.savedExtension(name),
+				getMilliseconds,
+				log: logAs,
+			}),
+		writeGame: (folder) =>
+			writeGame(folder, game, {
+				gameNameResRef,
+				hasEEEffects: gamOptions.enhancedEdition,
+				scalePercent: coreGameControl.getScalePercent(),
+				hasFeature: hf,
+				log: logAs,
+			}),
+	});
+	Object.assign(saveGames.services, {
+		loadTable: (name, silent) => gameData.loadTable(name, silent),
+		displayMsgCentered: (ref) => displaymsg.displayMsgCentered(ref, 0 /* FT_ANY */),
+		doSaveGame: (path, overrideRunning, preview) =>
+			doSaveGame(path, overrideRunning, preview, saveServices()),
+	});
 	const readCampaignWorldMap = (bytes) =>
 		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
 			getString,
@@ -3084,6 +3138,13 @@ export async function bootEngine({
 		// ConsolidateParty (Game.cpp:304–318) assumes unique, one-based byte slots.
 		if (slots.size !== gam.party.length || [...slots].some((slot) => slot >= 0xff))
 			throw new Error("Saved party has invalid slot numbers");
+		// LoadGame (Interface.cpp:2530): the saved files of the previous game leave the cache
+		for (const key of [...cacheDirectory.keys()])
+			if (
+				key.toLowerCase().startsWith(`${CachePath.toLowerCase()}/`) &&
+				gameData.savedExtension(key)
+			)
+				cacheDirectory.delete(key);
 		const archive = parseSav({ name: "saved game.sav", bytes: savBytes });
 		const source = createSavedResourceSource(archive, compression);
 		// Interface.cpp:2547–2564: EE stores the WMP in SAV. Classic uses the loose slot WMP.
@@ -3109,8 +3170,11 @@ export async function bootEngine({
 		]);
 
 		importSavedGame(game, gam, party, actors, currentArea);
-		// In-memory replacement for the CachePath directory from Interface::LoadGame.
-		scheduler.rm.searchPath.unshift(source);
+		// GemRB extracts the save into CachePath, so files written there later (SwapoutArea,
+		// SaveStore) replace the saved ones. The SAV source sits right behind the cache.
+		const searchPath = scheduler.rm.searchPath;
+		searchPath.splice(searchPath.findIndex((s) => s.getDescription() === "Cache") + 1, 0, source);
+		runningSave = archive;
 		cache.clearSavedResourceLookups();
 		gameData.stores.clear();
 		++auxLoad;
@@ -3150,6 +3214,9 @@ export async function bootEngine({
 		loadCampaignTemplate,
 		loadSavedGame,
 		getSaveGames: () => saveGames.getSaveGames(),
+		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
+		saveGame: (slotname, save = null, preview = null) =>
+			saveGames.createSaveGame(save, slotname, preview),
 		getMouseScrollSpeed: () => guiHooks.getMouseScrollSpeed(),
 		openSaveAux,
 		prefetchClassAbilities,

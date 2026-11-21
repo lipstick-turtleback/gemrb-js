@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SaveStore/PutStore, WriteWorldMap/PutWorldMap and CompressSave (Interface.cpp:3847–3950).
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { nodeCompression } from "@grb/platform-node/compression";
+import { GameData } from "../src/core/GameData.js";
+import { compressSave, writeWorldMap } from "../src/core/Interface.js";
+import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { STOItem, Store } from "../src/core/Store.js";
+import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
+import { setPlatformFilesystem } from "../src/core/System/VFS.js";
+import { WMPAreaEntry, WorldMapArray } from "../src/core/WorldMap.js";
+import { parseSav } from "../src/plugins/SAVImporter/SAVImporter.js";
+import { parseSto, putStore } from "../src/plugins/STOImporter/STOImporter.js";
+import { parseWmp } from "../src/plugins/WMPImporter/WMPImporter.js";
+
+const encode = (text) => new TextEncoder().encode(text);
+
+test("PutStore writes the live store in GemRB's section order", () => {
+	const store = Object.assign(new Store(), {
+		version: 10,
+		Name: "TEMPLE",
+		Type: 3,
+		StoreName: 1234,
+		Flags: 0x23,
+		SellMarkup: 150,
+		BuyMarkup: 40,
+		Capacity: 9,
+		unknown: Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8),
+		RumoursTavern: "RUMOR1",
+		RumoursTemple: "RUMOR2",
+		RoomPrices: [1, 2, 3, 4],
+	});
+	store.drinks.push({ RumourResRef: "DRINK", DrinkName: 55, Price: 3, Strength: 20 });
+	store.cures.push({ CureResRef: "SPPR103", Price: 100 });
+	store.purchased_categories.push(9, 10);
+	const item = new STOItem();
+	Object.assign(item, {
+		ItemResRef: "POTN08",
+		Usages: [1, 0, 0],
+		Flags: 1,
+		AmountInStock: 3,
+		InfiniteSupply: -1,
+	});
+	store.items.push(item);
+	const bytes = putStore(store);
+	const sto = parseSto({ bytes, name: "TEMPLE" });
+	assert.equal(sto.version, "STORV1.0");
+	assert.deepEqual([sto.type, sto.nameStrRef, sto.flags, sto.capacity], [3, 1234, 0x23, 9]);
+	assert.deepEqual([...sto.unknown], [1, 2, 3, 4, 5, 6, 7, 8]);
+	assert.deepEqual([sto.rumoursTavern, sto.rumoursTemple], ["RUMOR1", "RUMOR2"]);
+	assert.deepEqual(sto.drinks, [{ rumour: "DRINK", nameStrRef: 55, price: 3, strength: 20 }]);
+	assert.deepEqual(sto.cures, [{ resref: "SPPR103", price: 100 }]);
+	assert.deepEqual(sto.purchasedCategories, [9, 10]);
+	assert.equal(sto.saleItems[0].stock, 3);
+	assert.equal(sto.saleItems[0].infinite, true);
+	// drinks, cures, categories, then items (CalculateStoredFileSize, STOImporter.cpp:219–255)
+	const view = new DataView(bytes.buffer);
+	assert.deepEqual(
+		[0x4c, 0x70, 0x2c, 0x34].map((at) => view.getUint32(at, true)),
+		[156, 176, 188, 196],
+	);
+	assert.throws(
+		() => putStore(Object.assign(new Store(), { version: 90 })),
+		/Cannot write STO version 90/,
+	);
+});
+
+test("SaveAllStores writes every cached store into CachePath and evicts it", (t) => {
+	t.after(() => cacheDirectory.clear());
+	cacheDirectory.clear();
+	const gd = new GameData({
+		loadStore: (ref) => Object.assign(new Store(), { version: 10, Name: ref }),
+	});
+	gd.getStore("SHOP1");
+	gd.getStore("SHOP2");
+	gd.saveAllStores();
+	assert.equal(gd.stores.size, 0);
+	assert.deepEqual([...cacheDirectory.keys()].sort(), ["Cache/SHOP1.sto", "Cache/SHOP2.sto"]);
+});
+
+function worldMaps(count) {
+	const array = new WorldMapArray(count);
+	for (let i = 0; i < count; i++) {
+		const map = array.getWorldMap(i);
+		map.MapResRef = `WMAP${i}`;
+		const entry = new WMPAreaEntry();
+		entry.AreaName = `AR000${i}`;
+		entry.AreaResRef = `AR000${i}`;
+		map.addAreaEntry(entry);
+	}
+	return array;
+}
+
+test("WriteWorldMap splits a non-single array into two files, or writes the cache", (t) => {
+	const fs = new MemoryFilesystem();
+	setPlatformFilesystem(fs);
+	t.after(() => {
+		setPlatformFilesystem(null);
+		cacheDirectory.clear();
+	});
+	fs.makeDirectorySync("slot");
+	assert.equal(
+		writeWorldMap("slot", { worldmap: worldMaps(3), worldMapName: ["worldmap", "worldm25"] }),
+		0,
+	);
+	const first = parseWmp({ bytes: fs.files.get("slot/worldmap.wmp").bytes });
+	const second = parseWmp({ bytes: fs.files.get("slot/worldm25.wmp").bytes });
+	assert.deepEqual(
+		first.maps.map((m) => m.mapResRef),
+		["WMAP0"],
+	);
+	assert.deepEqual(
+		second.maps.map((m) => m.mapResRef),
+		["WMAP1", "WMAP2"],
+	);
+	assert.equal(second.maps[1].areas[0].areaName, "AR0002");
+
+	// the EEs keep the world map in the SAV, so DoSaveGame writes it into CachePath
+	assert.equal(
+		writeWorldMap(CachePath, { worldmap: worldMaps(1), worldMapName: ["worldmap", ""] }),
+		0,
+	);
+	assert.equal(parseWmp({ bytes: cacheDirectory.get("Cache/worldmap.wmp") }).maps.length, 1);
+	assert.equal(writeWorldMap("slot", { worldmap: null, worldMapName: ["worldmap", ""] }), -1);
+});
+
+test("CompressSave packs the cache, then the running save's leftovers, .TOH last", (t) => {
+	const fs = new MemoryFilesystem();
+	setPlatformFilesystem(fs);
+	t.after(() => {
+		setPlatformFilesystem(null);
+		cacheDirectory.clear();
+	});
+	cacheDirectory.clear();
+	fs.makeDirectorySync("slot");
+	cacheDirectory.set("Cache/AR0602.are", encode("new area"));
+	cacheDirectory.set("Cache/DEFAULT.TOH", encode("talk"));
+	cacheDirectory.set("Cache/SHOP.sto", encode("store"));
+	cacheDirectory.set("Cache/AREA060A.bif", encode("not saved"));
+	const old = new Map([
+		["ar0602.are", "old area"],
+		["ar0601.are", "kept area"],
+		["oldshop.sto", "kept store"],
+	]);
+	const runningSave = { names: [...old.keys()], getBytesSync: (name) => encode(old.get(name)) };
+	const gd = new GameData({});
+	const services = {
+		gameNameResRef: "BALDUR",
+		compression: nodeCompression,
+		runningSave,
+		savedExtension: (name) => gd.savedExtension(name),
+	};
+	assert.equal(compressSave("slot", false, services), 0);
+	const sav = parseSav({ name: "BALDUR.sav", bytes: fs.files.get("slot/baldur.sav").bytes });
+	// copyRetainedAREs first, then priority 2 (.are/.sto/.wmp), then priority 1 (.tot/.toh)
+	assert.deepEqual(sav.names, [
+		"ar0601.are",
+		"ar0602.are",
+		"shop.sto",
+		"oldshop.sto",
+		"default.toh",
+	]);
+	const text = (name) => new TextDecoder().decode(sav.getBytesSync(name, nodeCompression));
+	assert.equal(text("ar0602.are"), "new area", "the cache replaces the running save");
+	assert.equal(text("ar0601.are"), "kept area");
+	assert.equal(text("default.toh"), "talk");
+});
