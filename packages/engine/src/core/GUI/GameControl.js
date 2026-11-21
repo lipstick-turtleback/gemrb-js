@@ -36,6 +36,9 @@ import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
+import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
+
+export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
 // Dialogue flags (GameControlDefs.h:12–20).
 export const DF = Object.freeze({
@@ -71,17 +74,6 @@ export const TargetMode = Object.freeze({
 	Pick: 5,
 });
 
-// Mouse buttons, modifiers and the special key codes (EventMgr.h:31–58).
-export const GEM_MB = Object.freeze({ ACTION: 1, MIDDLE: 2, MENU: 4 });
-export const GEM_MOD = Object.freeze({ SHIFT: 1, CTRL: 2, ALT: 4 });
-export const GEM_KEY = Object.freeze({
-	LEFT: 0x81,
-	RIGHT: 0x82,
-	UP: 0x83,
-	DOWN: 0x84,
-	TAB: 0x88,
-	ESCAPE: 0x8c,
-});
 const EF_RESETTARGET = 2048; // Interface.h:165
 const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds

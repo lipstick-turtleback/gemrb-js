@@ -758,7 +758,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding.",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js"
@@ -779,8 +779,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": " · r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current).",
-			"tests": ["packages/engine/test/gamecontrol-input.test.js"],
+			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input.",
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js",
+				"packages/platform-web/test/time-input.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/EventMgr.h": {
@@ -901,9 +904,10 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. · r964: the CHU preview routes wheel and tracked mouse events through Window.",
+			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. · r962: attached bars derive their range and visibility from ScrollView content. · r964: the CHU preview routes wheel and tracked mouse events through Window. · r965: focused bars handle arrows using the configured step when idle.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"portPercent": 0
@@ -922,7 +926,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. SBGLOB templates, animated transitions, drag, and keyboard dispatch remain pending.",
+			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. · r965: arrows use ten-pixel offsets and CanScroll. SBGLOB templates, animated transitions, and content drag remain pending.",
 			"tests": [
 				"packages/engine/test/gui-scrollview.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -1074,7 +1078,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews.",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates.",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/chu-createwindow.test.js"
@@ -1103,7 +1107,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. General window-manager event routing remains pending.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. Root scroll container and general window-manager event routing remain pending.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"

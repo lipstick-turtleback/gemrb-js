@@ -41,6 +41,7 @@ export class View {
 		this.subViews = [];
 		this.superView = null;
 		this.window = null;
+		this.eventProxy = null;
 		this.background = null;
 		this.backgroundColor = null;
 		this.dirty = true;
@@ -86,6 +87,29 @@ export class View {
 	}
 	isReceivingEvents() {
 		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible));
+	}
+
+	/** CanLockFocus and CanUnlockFocus (View.h:218–219). */
+	canLockFocus() {
+		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Disabled));
+	}
+	canUnlockFocus() {
+		return true;
+	}
+
+	/** SetEventProxy (View.cpp:67–74) resolves to the last proxy. */
+	setEventProxy(proxy) {
+		let target = proxy;
+		while (target?.eventProxy) target = target.eventProxy;
+		if (target !== this) this.eventProxy = target;
+	}
+
+	/** KeyPress and KeyRelease (View.cpp:686–699) dispatch straight to the proxy or view. */
+	keyPress(key, mod) {
+		return (this.eventProxy ?? this).onKeyPress?.(key, mod) ?? false;
+	}
+	keyRelease(key, mod) {
+		return (this.eventProxy ?? this).onKeyRelease?.(key, mod) ?? false;
 	}
 	/** TracksMouseDown (View.h:223). A tracking view receives mouse up outside its frame. */
 	tracksMouseDown() {

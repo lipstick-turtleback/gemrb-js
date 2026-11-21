@@ -9,7 +9,7 @@
 
 import { distance } from "../Geometry.js";
 import { Point } from "../Region.js";
-import { EventType } from "./EventMgr.js";
+import { EventType, GEM_KEY } from "./EventMgr.js";
 import { View } from "./View.js";
 
 const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
@@ -44,17 +44,25 @@ export class Window extends View {
 		this.focused = null;
 		this.modalShadow = ModalShadow.None;
 		this.eventHandlers = new Map();
+		this.hotKeys = new Map();
 		this.trackingView = null;
 		this.dragOrigin = null;
 	}
 
-	/** TrySetFocus / FocusedView (Window.cpp). */
+	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
 	setFocused(view) {
-		if (this.focused === view) return;
+		if (
+			this.focused === view ||
+			view?.canLockFocus?.() === false ||
+			this.focused?.canUnlockFocus?.() === false
+		) {
+			return this.focused;
+		}
 		const old = this.focused;
 		this.focused = view;
 		if (old) this.eventHandlers.get(WindowAction.LostFocus)?.(old);
 		if (view) this.eventHandlers.get(WindowAction.GainedFocus)?.(view);
+		return this.focused;
 	}
 	focusedView() {
 		return this.focused;
@@ -64,12 +72,57 @@ export class Window extends View {
 		this.eventHandlers.set(action, handler);
 	}
 
+	/** SubviewAdded (Window.cpp:79–91) offers focus to the first eligible child. */
+	addSubviewInFrontOfView(front, back) {
+		super.addSubviewInFrontOfView(front, back);
+		if (front && !this.focused) this.setFocused(front);
+	}
+
+	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). */
+	registerHotKeyCallback(callback, key) {
+		if (key < 0x20) return false;
+		this.hotKeys.set(key, callback);
+		return true;
+	}
+	unRegisterHotKeyCallback(callback, key) {
+		if (this.hotKeys.get(key) !== callback) return false;
+		return this.hotKeys.delete(key);
+	}
+
+	/** DispatchKey (Window.cpp:463–483) checks window hotkeys, focus and the window. */
+	dispatchKey(event) {
+		if (this.hotKeys.has(event.keycode)) return this.hotKeys.get(event.keycode)(event);
+		const focus = this.focused;
+		const down = event.type === EventType.KeyDown;
+		if (focus) {
+			if (!this.containsView(focus) || !focus.isReceivingEvents() || !focus.canLockFocus()) {
+				this.setFocused(null);
+			} else if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
+				return true;
+			}
+		}
+		return down
+			? this.onKeyPress(event, event.mod)
+			: (this.onKeyRelease?.(event, event.mod) ?? false);
+	}
+
+	/** OnKeyPress (Window.cpp:673–695). Root ScrollView behavior awaits the window scroll container. */
+	onKeyPress(key, mod = 0) {
+		if (key.keycode === GEM_KEY.ESCAPE && mod === 0) {
+			this.close();
+			return true;
+		}
+		return this.eventProxy ? this.keyPress(key, mod) : false;
+	}
+
 	/** Mouse subset of DispatchEvent (Window.cpp:361–419,540–611).
 	 * Input positions are in window coordinates, as they are after ConvertPointFromScreen.
 	 */
 	dispatchEvent(event) {
 		const { pos, type } = event;
-		if (!pos || !this.isReceivingEvents() || this.isDisabled()) return false;
+		if (!this.isReceivingEvents() || this.isDisabled()) return false;
+		if (type === EventType.KeyDown || type === EventType.KeyUp) return this.dispatchKey(event);
+		if (!pos) return false;
 		if (this.trackingView && !this.containsView(this.trackingView)) this.cancelPointerTracking();
 		const inside = this.frame.size.pointInside(pos);
 		const target = inside ? this.subviewAt(pos, false, true) : null;

@@ -10,10 +10,15 @@
 import { BitOp } from "../globals.js";
 import { Point, Region } from "../Region.js";
 import { ControlAction } from "./Control.js";
+import { GEM_KEY } from "./EventMgr.js";
 import { AutoresizeFlags, View, ViewFlags } from "./View.js";
 
 /** ScrollView::ContentView (ScrollView.cpp:15–63). */
 class ContentView extends View {
+	canLockFocus() {
+		return false; // ScrollView.h:29.
+	}
+
 	setFrame(frame) {
 		const dx = frame.w - this.frame.w;
 		const dy = frame.h - this.frame.h;
@@ -132,6 +137,13 @@ export class ScrollView extends View {
 		this.contentView.resizeToSubviews();
 	}
 
+	/** CanScroll (ScrollView.cpp:294–299). */
+	canScroll(delta) {
+		const viewport = this.contentRegion();
+		const content = this.contentView.frame;
+		return content.h > viewport.h + delta.y && content.w > viewport.w + delta.x;
+	}
+
 	/** ScrollOffset, SetScrollIncrement, ScrollDelta and ScrollTo (ScrollView.cpp:308–358). */
 	scrollOffset() {
 		return this.contentView.frame.origin;
@@ -153,6 +165,30 @@ export class ScrollView extends View {
 		);
 		this.contentView.setFrameOrigin(origin);
 		this.updateScrollbars();
+	}
+
+	/** OnKeyPress (ScrollView.cpp:354–379). */
+	onKeyPress(key) {
+		const delta = new Point();
+		switch (key.keycode) {
+			case GEM_KEY.UP:
+				delta.y = 10;
+				break;
+			case GEM_KEY.DOWN:
+				delta.y = -10;
+				break;
+			case GEM_KEY.LEFT:
+				delta.x = 10;
+				break;
+			case GEM_KEY.RIGHT:
+				delta.x = -10;
+				break;
+			default:
+				return false;
+		}
+		if (!this.canScroll(delta)) return false;
+		this.scrollDelta(delta);
+		return true;
 	}
 
 	/** OnMouseWheelScroll (ScrollView.cpp:381–391). */

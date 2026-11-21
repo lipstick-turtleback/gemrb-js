@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
@@ -70,4 +71,18 @@ test("ScrollView transfers a vertical bar and clips only edge bars out of the co
 	next.setVScroll(null);
 	assert.equal(bar.superView, null);
 	assert.equal(bar.supportsAction(ControlAction.ValueChange), false);
+});
+
+test("ScrollView arrow keys respect the content-region checks on both axes", () => {
+	const view = new ScrollView(new Region(0, 0, 60, 40));
+	const content = new View(new Region(0, 0, 60, 80));
+	view.addSubview(content);
+	assert.equal(view.onKeyPress({ keycode: GEM_KEY.DOWN }), false);
+	content.setFrameSize({ w: 85, h: 80 });
+	view.update();
+	assert.equal(view.onKeyPress({ keycode: GEM_KEY.DOWN }), true);
+	assert.equal(view.onKeyPress({ keycode: GEM_KEY.RIGHT }), true);
+	assert.deepEqual(view.scrollOffset(), new Point(-10, -10));
+	assert.equal(view.onKeyPress({ keycode: GEM_KEY.LEFT }), true);
+	assert.deepEqual(view.scrollOffset(), new Point(0, -10));
 });

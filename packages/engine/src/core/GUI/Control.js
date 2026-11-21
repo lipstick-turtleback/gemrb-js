@@ -7,6 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { GEM_KEY } from "./EventMgr.js";
 import { View } from "./View.js";
 
 /** IE_GUI_* control types (Control.h:13–24). */
@@ -27,6 +28,7 @@ export const ControlType = Object.freeze({
 
 /** Control::Action (Control.h) — ValueChange + CustomAction base. */
 export const ControlAction = Object.freeze({
+	Click: 0,
 	ValueChange: 1,
 	CustomAction: 2,
 });
@@ -75,6 +77,13 @@ export class Control extends View {
 	}
 	performAction(key) {
 		const h = this.actions.get(key);
-		if (h) h(this);
+		if (!h || this.isDisabled()) return false;
+		h(this);
+		return true;
+	}
+
+	/** OnKeyPress (Control.cpp:326–333) activates the default click action. */
+	onKeyPress(key) {
+		return key.keycode === GEM_KEY.RETURN && this.performAction(ControlAction.Click);
 	}
 }

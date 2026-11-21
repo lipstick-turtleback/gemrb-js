@@ -32,6 +32,8 @@ export class TextArea extends Control {
 		this.textContainer = new TextContainer(new Region(0, 0, this.frame.w, 0), font);
 		this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
 		this.scrollview.addSubview(this.textContainer);
+		// A non-editable TextArea gives keyboard events to its ScrollView (TextArea.cpp:739–746).
+		this.setEventProxy(this.scrollview);
 	}
 
 	get text() {

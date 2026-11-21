@@ -221,3 +221,22 @@ line breaks, foreground color, and scroll origin into clipped DOM text
 using a system serif font. The scrollbars and window art retain the canvas
 draw path (`plugins/CHUImporter/CHUImporter.cpp:271–281`,
 `core/GUI/TextSystem/TextContainer.cpp:293–346`).
+
+Window checks its own hotkey table before sending key down or key up to
+the focused view. The focus target can decline focus, and a current focus
+can refuse to leave. Key events go directly to the view's event proxy when
+one is installed. An unhandled key reaches Window, where unmodified Escape
+closes it. Enter invokes a focused control's default click action when one
+is bound. Root-window scrolling remains pending until Window itself has a
+scroll container (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
+`core/GUI/View.cpp:67–74,686–699`, `core/GUI/View.h:218–219`,
+`core/GUI/Control.cpp:70–93,326–333`).
+
+The scrollbar advances one configured line step on Up and Down while the
+thumb is idle. Left and Right are consumed by a focused vertical bar and
+leave its value unchanged. The plain TextArea forwards keys to its
+ScrollView, which uses ten-pixel deltas and requires both content axes
+to pass its bounds check (`core/GUI/ScrollBar.cpp:241–262`,
+`core/GUI/TextArea.cpp:739–746`, `core/GUI/ScrollView.cpp:294–299,354–379`).
+The DOM preview lets Tab move between text areas and visible scrollbars.
+While a preview element has focus, its keys stay within the preview.

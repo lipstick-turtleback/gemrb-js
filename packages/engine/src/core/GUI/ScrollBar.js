@@ -9,6 +9,7 @@
 
 import { Point, Region } from "../Region.js";
 import { Control, ControlType } from "./Control.js";
+import { GEM_KEY } from "./EventMgr.js";
 
 /** IMAGE_TYPE (ScrollBar.h:35–43). */
 export const ScrollBarImage = Object.freeze({
@@ -196,5 +197,23 @@ export class ScrollBar extends Control {
 			this.scrollTo({ y: point.y - upHeight - halfThumb - offset });
 		}
 		return true;
+	}
+
+	/** OnKeyPress (ScrollBar.cpp:241–262). */
+	onKeyPress(key) {
+		if (!this.state) {
+			switch (key.keycode) {
+				case GEM_KEY.UP:
+					this.scrollUp();
+					return true;
+				case GEM_KEY.DOWN:
+					this.scrollDown();
+					return true;
+				case GEM_KEY.LEFT:
+				case GEM_KEY.RIGHT:
+					return true;
+			}
+		}
+		return super.onKeyPress(key);
 	}
 }

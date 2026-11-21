@@ -226,7 +226,7 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	}
 });
 
-test("EE record window shows localized actor stats and routes wheel events through its authored text area", {
+test("EE record window shows localized actor stats and scrolls with the wheel and focused keys", {
 	skip,
 }, async () => {
 	const { createResourceCache, createTlkStringCache } = await import("../src/boot.js");
@@ -235,6 +235,7 @@ test("EE record window shows localized actor stats and routes wheel events throu
 		createWindowFromChu,
 		EventType,
 		extToType,
+		GEM_KEY,
 		IE,
 		parseChu,
 		Point,
@@ -269,6 +270,14 @@ test("EE record window shows localized actor stats and routes wheel events throu
 		win.dispatchEvent({ type: EventType.MouseWheel, pos, delta: new Point(0, -1) }),
 		true,
 	);
+	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
+	area.scrollTo(new Point());
+	win.setFocused(area);
+	assert.equal(win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.DOWN, mod: 0 }), true);
+	assert.equal(area.scrollview.scrollOffset().y, -10);
+	area.scrollTo(new Point());
+	win.setFocused(area.scrollbar);
+	assert.equal(win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.DOWN, mod: 0 }), true);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);
 	updateActorDescription(win, { ...actor, getStat: () => 0 }, getString);
 	assert.equal(area.text.includes(getString(32213)), false);

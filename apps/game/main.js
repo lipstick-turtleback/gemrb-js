@@ -15,9 +15,7 @@ import {
 	composeAreaView,
 	FogMapData,
 	FogRenderer,
-	GEM_KEY,
 	GEM_MB,
-	GEM_MOD,
 	HCStrings,
 	IE,
 	IE_CURSOR,
@@ -117,7 +115,11 @@ import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import { createInputService } from "@grb/platform-web/input";
+import {
+	createInputService,
+	keyEventFromDom,
+	modifiersFromDom as modOf,
+} from "@grb/platform-web/input";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
@@ -906,12 +908,15 @@ async function boot(filesystem, label) {
 	let guiPreview = null;
 	let guiActiveKey = null;
 	let guiLoading = false;
+	const releaseScrollKeys = () => {
+		gc.scrollKeysDown = 0;
+		gc.scrollKeysActive = 0;
+		gc.applyKeyScrolling();
+	};
 	const toggleGuiWindow = async (key, chu, win) => {
 		if (guiLoading) return;
 		if (guiActiveKey === key) {
 			guiPreview.close();
-			guiPreview = null;
-			guiActiveKey = null;
 			return;
 		}
 		guiLoading = true;
@@ -919,12 +924,20 @@ async function boot(filesystem, label) {
 			const preview = await renderGuiWindow(eng, chu, win, {
 				pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
 				IE,
+				onClose(overlay) {
+					if (guiPreview?.overlay !== overlay) return;
+					guiPreview = null;
+					guiActiveKey = null;
+					canvas.focus({ preventScroll: true });
+				},
 			});
 			if (!preview) return;
 			guiPreview?.close();
 			guiPreview = preview;
 			guiActiveKey = key;
 			stage.appendChild(preview.overlay);
+			releaseScrollKeys();
+			preview.overlay.focus({ preventScroll: true });
 		} catch (e) {
 			mainLogger.event(
 				LOG_LEVEL.WARNING,
@@ -1170,10 +1183,6 @@ async function boot(filesystem, label) {
 			y: Math.trunc((ev.clientY - rect.top) * (canvas.height / rect.height)),
 		};
 	};
-	const modOf = (ev) =>
-		(ev.shiftKey ? GEM_MOD.SHIFT : 0) |
-		(ev.ctrlKey ? GEM_MOD.CTRL : 0) |
-		(ev.altKey ? GEM_MOD.ALT : 0);
 	const BUTTON = [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU]; // DOM button → GEM_MB_*
 	const statesOf = (ev) =>
 		(ev.buttons & 1 ? GEM_MB.ACTION : 0) |
@@ -1233,27 +1242,20 @@ async function boot(filesystem, label) {
 		{ passive: false },
 	);
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
-	// DOM key → GemRB keycode (EventMgr.h:31–44): arrows/tab/escape are special codes,
-	// printable keys their lower-case character.
-	const SPECIAL_KEYS = {
-		ArrowLeft: GEM_KEY.LEFT,
-		ArrowRight: GEM_KEY.RIGHT,
-		ArrowUp: GEM_KEY.UP,
-		ArrowDown: GEM_KEY.DOWN,
-		Tab: GEM_KEY.TAB,
-		Escape: GEM_KEY.ESCAPE,
-	};
-	const keyEvent = (ev) => {
-		const special = SPECIAL_KEYS[ev.key];
-		if (special) return { keycode: special, character: "" };
-		if (ev.key.length !== 1) return null;
-		const character = ev.key.toLowerCase();
-		return { keycode: character.charCodeAt(0), character };
-	};
 	window.addEventListener("keydown", (ev) => {
+		if (ev.defaultPrevented) return;
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
+		const guiKey = ev.key.toLowerCase();
+		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
+			const pack =
+				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
+			if (!ev.repeat) toggleGuiWindow(guiKey, pack[0], pack[1]);
+			ev.preventDefault();
+			return;
+		}
+		if (guiPreview?.overlay.contains(ev.target)) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
 		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684) shows overhead names/HP while
 		// TAB is held; the host keeps them on by default and TAB toggles (owner preference).
@@ -1263,10 +1265,8 @@ async function boot(filesystem, label) {
 			return;
 		}
 		if (ev.target instanceof HTMLInputElement) return; // typing in a UI field
-		const guiKey = ev.key.toLowerCase();
 		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
-		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows;
-		// Shift+I/R/S keeps the original-CHU window renderer (the faithful GUI port).
+		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
 		if (guiKey === "z" && plain) {
 			eng.restParty(); // refusal reasons and the result go to the game log
 			ev.preventDefault();
@@ -1287,31 +1287,20 @@ async function boot(filesystem, label) {
 			ev.preventDefault();
 			return;
 		}
-		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
-			const pack =
-				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
-			toggleGuiWindow(guiKey, pack[0], pack[1]);
-			ev.preventDefault();
-			return;
-		}
-		const key = keyEvent(ev);
+		const key = keyEventFromDom(ev);
 		if (!key) return;
-		const mod = modOf(ev);
 		// Window::DispatchEvent → GameControl::DispatchEvent, then OnKeyPress (EventMgr.cpp)
-		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, mod);
+		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, key.mod);
 		if (handled) ev.preventDefault();
 	});
 	window.addEventListener("keyup", (ev) => {
+		if (ev.defaultPrevented || guiPreview?.overlay.contains(ev.target)) return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
-		const key = keyEvent(ev);
-		if (key && gc.onKeyRelease(key, modOf(ev))) ev.preventDefault();
+		const key = keyEventFromDom(ev);
+		if (key && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
 	});
 	// A window blur drops held keys (no keyup arrives): release the scroll keys.
-	window.addEventListener("blur", () => {
-		gc.scrollKeysDown = 0;
-		gc.scrollKeysActive = 0;
-		gc.applyKeyScrolling();
-	});
+	window.addEventListener("blur", releaseScrollKeys);
 	// The toolbar status can wrap without a window resize. Track the actual
 	// viewport so the canvas buffer and click-to-world transform stay aligned.
 	const viewportObserver = new ResizeObserver(() => {

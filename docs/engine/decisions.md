@@ -367,3 +367,18 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   origin. They use the CHU foreground RGB and a system serif font. Canvas
   remains the projection for existing window art and scrollbar sprites
   (`CHUImporter.cpp:271–281`, `TextContainer.cpp:293–346`).
+
+## 2026-11-21 — Keyboard focus in CHU previews
+
+- The engine now routes keys through window-local hotkeys and the focused
+  view or its event proxy, with Escape closing the window and Enter
+  invoking a bound default control action. EventMgr owns the shared key
+  codes. Window's root scroll container is still pending
+  (`Window.cpp:293–314,463–483,629–695`, `View.cpp:67–74,686–699`,
+  `Control.cpp:70–93,326–333`, `EventMgr.h:31–58`).
+- A focused plain text area scrolls by ten pixels. Its scrollbar uses the
+  font line step and ignores arrow input during a pointer gesture
+  (`TextArea.cpp:739–746`, `ScrollView.cpp:294–299,354–379`,
+  `ScrollBar.cpp:241–262`). The browser supplies native Tab focus targets
+  for text areas and bars, forwards keyboard events to the CHU Window,
+  and restores canvas focus on close.

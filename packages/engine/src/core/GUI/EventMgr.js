@@ -7,6 +7,19 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+/** Mouse buttons, modifiers and special keys shared by GUI controls (EventMgr.h:31–58). */
+export const GEM_MB = Object.freeze({ ACTION: 1, MIDDLE: 2, MENU: 4 });
+export const GEM_MOD = Object.freeze({ SHIFT: 1, CTRL: 2, ALT: 4 });
+export const GEM_KEY = Object.freeze({
+	LEFT: 0x81,
+	RIGHT: 0x82,
+	UP: 0x83,
+	DOWN: 0x84,
+	RETURN: 0x86,
+	TAB: 0x88,
+	ESCAPE: 0x8c,
+});
+
 /** Event types (Event.h). */
 export const EventType = Object.freeze({
 	MouseDown: 1,

@@ -13,8 +13,10 @@ import {
 	Region,
 	ScrollView,
 	updateActorDescription,
+	WindowAction,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
+import { keyEventFromDom } from "@grb/platform-web/input";
 
 function glyphCanvas(glyph) {
 	const { pixels, size } = glyph;
@@ -28,13 +30,18 @@ function glyphCanvas(glyph) {
 }
 
 /** Project the engine's wrapped lines and scroll offset into clipped DOM text. */
-function mountTextArea(overlay, area) {
+function mountTextArea(overlay, win, area, id) {
 	const { scrollview, textContainer } = area;
 	const { margin, font } = textContainer;
 	const region = scrollview.contentRegion();
 	const origin = scrollview.convertPointToWindow(region.origin);
 	const clip = document.createElement("div");
 	clip.className = "chu-text-area";
+	clip.id = id;
+	clip.tabIndex = 0;
+	clip.setAttribute("role", "region");
+	clip.setAttribute("aria-label", "Text area");
+	clip.addEventListener("focus", () => win.setFocused(area));
 	clip.dataset.controlId = area.controlId;
 	clip.style.left = `${origin.x}px`;
 	clip.style.top = `${origin.y + margin.top}px`;
@@ -58,6 +65,37 @@ function mountTextArea(overlay, area) {
 	return () => {
 		const p = textContainer.convertPointToWindow(new Point());
 		content.style.transform = `translate(${p.x + margin.left - origin.x}px, ${p.y - origin.y - margin.top}px)`;
+	};
+}
+
+/** Browser focus sits above the painted bar; values and movement stay in the engine. */
+function mountScrollbar(overlay, win, bar, textId) {
+	const target = document.createElement("div");
+	target.className = "chu-scrollbar";
+	target.tabIndex = 0;
+	target.setAttribute("aria-label", "Scrollbar");
+	if (textId) {
+		target.setAttribute("role", "scrollbar");
+		target.setAttribute("aria-controls", textId);
+		target.setAttribute("aria-orientation", "vertical");
+	} else {
+		target.setAttribute("role", "group");
+	}
+	target.addEventListener("focus", () => win.setFocused(bar));
+	overlay.appendChild(target);
+	return () => {
+		target.hidden = !bar.isVisible();
+		target.tabIndex = bar.isDisabled() ? -1 : 0;
+		const origin = bar.convertPointToWindow(new Point());
+		target.style.left = `${origin.x}px`;
+		target.style.top = `${origin.y}px`;
+		target.style.width = `${bar.frame.w}px`;
+		target.style.height = `${bar.frame.h}px`;
+		if (textId) {
+			target.setAttribute("aria-valuemin", bar.min);
+			target.setAttribute("aria-valuemax", bar.max);
+			target.setAttribute("aria-valuenow", bar.value);
+		}
 	};
 }
 
@@ -97,13 +135,23 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 
 	const overlay = document.createElement("div");
 	overlay.className = "chu-preview";
+	overlay.tabIndex = 0;
 	overlay.style.width = `${w.width}px`;
 	overlay.style.height = `${w.height}px`;
 	overlay.style.left = `max(0px, calc(50% - ${w.width / 2}px))`;
 	overlay.style.top = `max(0px, calc(50% - ${w.height / 2}px))`;
-	const updateText = win.subViews
-		.filter((ctrl) => ctrl.isVisible() && ctrl.textContainer?.lines.length)
-		.map((ctrl) => mountTextArea(overlay, ctrl));
+	const textIds = new Map();
+	const projections = [];
+	for (const ctrl of win.subViews) {
+		if (!ctrl.isVisible() || !ctrl.textContainer?.lines.length) continue;
+		const id = `${chuName}-${winIndex}-text-${ctrl.controlId}`;
+		textIds.set(ctrl, id);
+		projections.push(mountTextArea(overlay, win, ctrl, id));
+	}
+	for (const ctrl of win.subViews) {
+		const bar = ctrl.ControlType === ControlType.SCROLLBAR ? ctrl : ctrl.scrollbar;
+		if (bar) projections.push(mountScrollbar(overlay, win, bar, textIds.get(bar.textarea)));
+	}
 	const glyphCache = new WeakMap();
 	const drawView = (ctrl) => {
 		if (!ctrl.isVisible()) return;
@@ -147,16 +195,29 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		win.drawBackground(video, new Region(0, 0, canvas.width, canvas.height));
 		for (const view of win.subViews) drawView(view);
-		for (const update of updateText) update();
+		for (const update of projections) update();
 	};
 	bindPointer(overlay, win, repaint);
+	const dispatchKey = (event) => {
+		if (event.key === "Tab" || event.metaKey) return;
+		const key = keyEventFromDom(event);
+		if (key && win.dispatchEvent(key)) {
+			event.preventDefault();
+			if (overlay.isConnected) repaint();
+		}
+	};
+	overlay.addEventListener("keydown", dispatchKey);
+	overlay.addEventListener("keyup", dispatchKey);
+	win.setEventHandler(WindowAction.Closed, () => {
+		overlay.remove();
+		services.onClose?.(overlay);
+	});
 	repaint();
 	return {
 		canvas,
 		overlay,
 		close() {
-			win.cancelPointerTracking();
-			overlay.remove();
+			win.close();
 		},
 	};
 }
@@ -175,6 +236,8 @@ function bindPointer(overlay, win, repaint) {
 	overlay.addEventListener("pointerdown", (event) => {
 		if (activePointer !== null || event.button !== 0) return;
 		event.preventDefault();
+		const target = event.target.closest(".chu-text-area, .chu-scrollbar") ?? overlay;
+		target.focus({ preventScroll: true });
 		activePointer = event.pointerId;
 		overlay.setPointerCapture(activePointer);
 		dispatch(event, EventType.MouseDown);

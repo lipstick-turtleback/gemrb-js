@@ -6,10 +6,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
-import { EventType } from "../src/core/GUI/EventMgr.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { View } from "../src/core/GUI/View.js";
 import { Window, WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -130,4 +131,92 @@ test("Record text uses localized titles, base-stat differences and available res
 	assert.ok(area.text.includes("(32213): -20%"));
 	assert.ok(!area.text.includes("60%"), "a resistance without a label is omitted");
 	assert.ok(!area.text.includes("(32214)"), "zero resistance is omitted");
+});
+
+test("Window routes keys through hotkeys, focused view proxies and the Escape fallback", () => {
+	const win = new Window(new Region(0, 0, 100, 80));
+	const control = new Control(new Region(0, 0, 20, 20));
+	win.addSubview(control);
+	assert.equal(win.focusedView(), control);
+	const next = new View(new Region(20, 0, 20, 20));
+	win.addSubview(next);
+	control.canUnlockFocus = () => false;
+	assert.equal(win.setFocused(next), control);
+	delete control.canUnlockFocus;
+	const events = [];
+	control.setAction(ControlAction.Click, () => events.push("activate"));
+	const key = (code, down = true, mod = 0) =>
+		win.dispatchEvent(EventMgr.createKeyEvent(code, down, mod));
+	const hotkey = () => {
+		events.push("hotkey");
+		return false;
+	};
+	assert.equal(win.registerHotKeyCallback(hotkey, 1), false);
+	assert.equal(win.registerHotKeyCallback(hotkey, GEM_KEY.RETURN), true);
+	assert.equal(key(GEM_KEY.RETURN), false);
+	assert.deepEqual(events, ["hotkey"]);
+	assert.equal(
+		win.unRegisterHotKeyCallback(() => true, GEM_KEY.RETURN),
+		false,
+	);
+	assert.equal(win.unRegisterHotKeyCallback(hotkey, GEM_KEY.RETURN), true);
+	assert.equal(key(GEM_KEY.RETURN), true);
+	assert.deepEqual(events, ["hotkey", "activate"]);
+	const proxy = new View();
+	proxy.onKeyRelease = (event, mod) => {
+		assert.equal(event.keycode, GEM_KEY.UP);
+		assert.equal(mod, GEM_MOD.SHIFT);
+		return true;
+	};
+	const intermediate = new View();
+	const delegate = new View();
+	intermediate.setEventProxy(delegate);
+	delegate.setEventProxy(proxy);
+	control.setEventProxy(intermediate);
+	assert.equal(key(GEM_KEY.UP, false, GEM_MOD.SHIFT), true);
+	assert.equal(key(GEM_KEY.ESCAPE, true, GEM_MOD.CTRL), false);
+	assert.equal(win.isVisible(), true);
+	control.setDisabled(true);
+	assert.equal(control.performAction(ControlAction.Click), false);
+	assert.equal(key(GEM_KEY.RETURN), false);
+	assert.equal(win.focusedView(), null);
+	assert.equal(win.setFocused(control), null, "disabled controls do not take focus");
+	proxy.onKeyPress = () => {
+		events.push("window proxy");
+		return true;
+	};
+	win.setEventProxy(proxy);
+	assert.equal(key(97), true);
+	win.setEventHandler(WindowAction.Closed, () => events.push("close"));
+	assert.equal(key(GEM_KEY.ESCAPE), true);
+	assert.deepEqual(events, ["hotkey", "activate", "window proxy", "close"]);
+	assert.equal(win.isVisible(), false);
+});
+
+test("Arrow keys use the focused text pane's pixel step or the scrollbar's line step", () => {
+	const win = new Window(new Region(0, 0, 100, 100));
+	const font = new Font(null, 13, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	const area = new TextArea(new Region(0, 0, 60, 66), font);
+	win.addSubview(area);
+	const bar = new ScrollBar(new Region(60, 0, 8, 66));
+	area.setScrollbar(bar);
+	area.setText("A\n".repeat(12));
+	const key = (code) => win.dispatchEvent(EventMgr.createKeyEvent(code, true));
+	assert.equal(win.focusedView(), area);
+	assert.equal(key(GEM_KEY.DOWN), true);
+	assert.equal(bar.value, 10);
+	assert.equal(key(GEM_KEY.UP), true);
+	assert.equal(bar.value, 0);
+	win.setFocused(bar);
+	assert.equal(key(GEM_KEY.DOWN), true);
+	assert.equal(bar.value, font.LineHeight);
+	assert.equal(key(GEM_KEY.LEFT), true);
+	assert.equal(bar.value, font.LineHeight);
+	bar.onMouseDown(new Point(4, 0));
+	assert.equal(key(GEM_KEY.DOWN), false);
+	assert.equal(bar.value, 0);
+	bar.onMouseUp();
+	assert.equal(key(GEM_KEY.DOWN), true);
+	assert.equal(bar.value, font.LineHeight);
 });

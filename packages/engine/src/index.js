@@ -204,13 +204,10 @@ export {
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
 export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button.js";
 export { Control, ControlAction, ControlType } from "./core/GUI/Control.js";
-export { EventMgr, EventType } from "./core/GUI/EventMgr.js";
+export { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "./core/GUI/EventMgr.js";
 export {
 	DF,
 	GameControl,
-	GEM_KEY,
-	GEM_MB,
-	GEM_MOD,
 	SCROLL_DOWN,
 	SCROLL_LEFT,
 	SCROLL_RIGHT,
