@@ -14,8 +14,11 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "../../core/errors.js";
 import { Palette } from "../../core/Palette.js";
+import { Region } from "../../core/Region.js";
+import { Sprite2D } from "../../core/Sprite2D.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { PixelFormat } from "../../core/Video/Pixels.js";
 import { PVRZ_BLOCK_SIZE, PvrzBlockReader } from "../PVRZImporter/PVRZImporter.js";
 
 // Check the signature without moving the stream cursor.
@@ -117,6 +120,12 @@ export class Mos {
 		const rgba = new PvrzBlockReader(v2).decode(reader, width, height, v2.blockCount);
 		return { width, height, rgba };
 	}
+
+	/** GetSprite2D (MOSImporter.cpp:77–110,164–171). RGBA already encodes the V1 key. */
+	getSprite2D() {
+		const { width, height, rgba } = this.decode();
+		return new Sprite2D(new Region(0, 0, width, height), rgba, PixelFormat.rgba32Bit(), width * 4);
+	}
 }
 
 /**
@@ -128,17 +137,30 @@ export class Mos {
  */
 export async function parseMos(resource, options = {}) {
 	const { name, bytes } = resource;
-	let data = bytes;
-	const head = new MemoryStream(name, data);
-	if (__checkSig(head, 0, MOS_C1)) {
-		const { compression } = options;
-		if (!compression?.inflate) {
-			throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a CompressionService");
-		}
-		// MOSCV1: signature, u32 compressed size, then a zlib stream to EOF.
-		data = await compression.inflate(bytes.subarray(8 + 4));
+	if (__checkSig(new MemoryStream(name, bytes), 0, MOS_C1) && options.compression?.inflate) {
+		return readMos(name, await options.compression.inflate(bytes.subarray(12)), options);
 	}
+	return parseMosSync(resource, options);
+}
 
+/**
+ * Import on first use as GemRB does (MOSImporter.cpp:15–23).
+ * @param {{ name: string, bytes: Uint8Array }} resource
+ * @param {MosOptions} [options]
+ * @returns {Mos}
+ */
+export function parseMosSync({ name, bytes }, options = {}) {
+	if (!__checkSig(new MemoryStream(name, bytes), 0, MOS_C1)) return readMos(name, bytes, options);
+	if (!options.compression?.inflateSync) {
+		throw new UnsupportedFormatError("Compressed MOS (MOSCV1) needs a CompressionService", {
+			file: name,
+		});
+	}
+	// MOSCV1: signature and length word followed by zlib data.
+	return readMos(name, options.compression.inflateSync(bytes.subarray(12)), options);
+}
+
+function readMos(name, data, options) {
 	const reader = new MemoryStream(name, data);
 	const isV1 = __checkSig(reader, 0, MOS_V1);
 	const isV2 = __checkSig(reader, 0, MOS_V2);

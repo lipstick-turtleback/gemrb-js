@@ -665,3 +665,18 @@ LIGHTGREY, …)`, as upstream does. `ID_ClassMask` (Objects.cpp:1326) moved to S
 - The EE area suite permits only the exact missing `SPCONEFI` diagnostic when
   that resource is absent. The game uses the upstream default projectile
   path (`ProjectileServer.cpp:127–139`).
+
+## 2026-11-21 — CHU backgrounds use engine sprite pixels
+
+- Window creation attaches its flagged MOS background through the resource
+  cache. The browser preview draws the window's sprite
+  (`CHUImporter.cpp:412–425`, `View.cpp:224–233`). Both classic MOSCV1 and
+  Enhanced Edition PVRZ backgrounds use the synchronous load path.
+- `Sprite2D` uses the engine's pixel iterator for hit testing. Row pitch,
+  mirror flags, unsigned packed color keys and RGBA masks are exercised with
+  real byte buffers (`Sprite2D.cpp:13–37,67–88`, `Pixels.cpp:157–204`).
+  RLE pixels are expanded through the clip so a start inside a transparent
+  run can be sampled correctly.
+- Views mark background changes dirty and let zero-alpha hits pass through
+  to the next view unless the background color is opaque
+  (`View.cpp:49–55,491–530`).

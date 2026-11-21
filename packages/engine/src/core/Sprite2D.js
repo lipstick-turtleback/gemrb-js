@@ -7,20 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of the engine-facing slice of GemRB core/Sprite2D.h
-// (round 385, wave 6): the BlitFlags enum and the Sprite2D data shape
-// (Frame region, renderFlags, pixel buffer descriptor, copy).
-//
-// Deviation: Sprite2D is a video raster object — the pixel iterators,
-// LockSprite/GetPixel, palette and format-conversion methods are host raster
-// (platform-web canvas), not engine behavior, so they are omitted here. The
-// engine treats a sprite as its Frame + renderFlags + an opaque pixel buffer;
-// the host renders it. This file is tracked `partial` until the host raster
-// seam is wired.
-
 import { Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { TypeID } from "./TypeID.js";
+import { PixelFormatIterator } from "./Video/Pixels.js";
 import { Direction, decodeRLEData } from "./Video/RLE.js";
 
 /** BlitFlags (Sprite2D.h:27–52). */
@@ -84,18 +74,21 @@ export class Sprite2D {
 		return this.format?.palette ?? null;
 	}
 
-	/** GetIterator (Sprite2D.cpp:13–33) — mirror flags flip the direction; the
-	 * concrete pixel iterator is the format's (host raster seam). */
+	/** GetIterator (Sprite2D.cpp:13–37) — mirror flags flip the iterator direction. */
 	getIterator(xdir = Direction.Forward, ydir = Direction.Forward, clip = null) {
+		// Host drawing surfaces supply no engine-readable pixel buffer.
+		if (!this.format || !ArrayBuffer.isView(this.pixels)) return null;
 		let dx = xdir;
 		let dy = ydir;
 		if (this.renderFlags & BlitFlags.MIRRORX) dx = -dx;
 		if (this.renderFlags & BlitFlags.MIRRORY) dy = -dy;
 		const region = clip ?? new Region(0, 0, this.Frame.w, this.Frame.h);
-		return this.format?.makeIterator?.(this.pixels, this.pitch, dx, dy, region) ?? null;
+		const data = new Uint8Array(this.pixels.buffer, this.pixels.byteOffset, this.pixels.byteLength);
+		const pitch = this.pitch || this.Frame.w * this.format.Bpp;
+		return new PixelFormatIterator(data, pitch, this.format, region, dx, dy);
 	}
 
-	/** GetPixel (Sprite2D.cpp:62–71). */
+	/** GetPixel (Sprite2D.cpp:67–75). */
 	getPixel(p) {
 		if (p.x >= 0 && p.x < this.Frame.w && p.y >= 0 && p.y < this.Frame.h) {
 			const it = this.getIterator();
@@ -107,12 +100,12 @@ export class Sprite2D {
 		return new Color(0, 0, 0, 0);
 	}
 
-	/** HasTransparency (Sprite2D.cpp:73–76). */
+	/** HasTransparency (Sprite2D.cpp:77–80). */
 	hasTransparency() {
 		return !!(this.format?.HasColorKey || this.format?.Amask);
 	}
 
-	/** IsPixelTransparent (Sprite2D.cpp:78–85). */
+	/** IsPixelTransparent (Sprite2D.cpp:82–88). */
 	isPixelTransparent(p) {
 		if (this.hasTransparency()) return this.getPixel(p).a === 0;
 		return false;

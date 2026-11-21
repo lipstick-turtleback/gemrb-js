@@ -134,6 +134,7 @@ import {
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
 import { parseIni } from "./plugins/INIImporter/INIImporter.js";
 import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
+import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { parsePvrz } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
@@ -591,6 +592,16 @@ export function createResourceCache(
 		});
 	}
 
+	function loadMosSprite(ref) {
+		const key = upper(ref);
+		if (isNone(key)) return null;
+		return memo(parsed, `mos:${key}`, "MOS", () => {
+			const bytes = scheduler.getBytesSync(key, extToType("mos"));
+			if (!bytes) return null;
+			return parseMosSync({ name: key, bytes }, { compression, scheduler }).getSprite2D();
+		});
+	}
+
 	// A CreateVisualEffect ref is a VVC (whose header names its BAM at offset 8) or,
 	// failing that, a BAM factory of the same name (GameData.cpp:243–251).
 	function loadVvcEffect(ref) {
@@ -731,6 +742,7 @@ export function createResourceCache(
 		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
+		peekMosSprite: loadMosSprite,
 		peekWed: loadWed,
 		// GetResourceHolder<ImageMgr> (ResourceManager.cpp:166): a fresh importer over the
 		// resource each call. Only BMP is an ImageMgr here; there is no PNG decoder yet.

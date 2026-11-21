@@ -48,7 +48,7 @@ const BAM_C1 = "BAMCV1  ";
 
 // GetV2Frame (BAMImporter.cpp:199) uses a 32-bit sprite with alpha. The JS
 // PVRZ block decoder writes RGBA bytes, so the masks match that byte order.
-const BAM_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+const BAM_RGBA = PixelFormat.rgba32Bit();
 
 /** @typedef {import("../PVRZImporter/PVRZImporter.js").PvrzBlockOptions} BamOptions */
 

@@ -45,3 +45,26 @@ table order, and retains the most recent page from frame to frame
 table for V2 (`BAMImporter.cpp:263–274`). See
 [actor animations](actor-animations.md#flt-bam-v1-cycle-indices-are-logical-slots-not-frame-indices)
 for the V1 lookup rules.
+
+## Window backgrounds and hit testing
+
+`CHUImporter` attaches the decoded sprite to the window before creating its
+controls. The browser preview draws that same sprite
+(`plugins/CHUImporter/CHUImporter.cpp:412–425`,
+`core/GUI/View.cpp:224–233`). The port keeps decoded MOS sprites in the
+resource cache so repeated previews can reuse the pixels.
+
+`View::SetBackground` marks the view dirty. An opaque background color or a
+sprite format without alpha or a color key makes the view opaque. Otherwise,
+the view samples its background at the hit point. A pixel with zero alpha
+allows a hit to reach the next view underneath
+(`core/GUI/View.cpp:49–55,491–530`).
+
+`Sprite2D::GetPixel` samples sprite-local coordinates using the buffer pitch.
+Mirror flags reverse the iterator along their axes. Paletted formats respect
+their color key and true-color formats use their alpha mask or packed key
+(`core/Sprite2D.cpp:13–37,67–88`, `core/Video/Pixels.cpp:157–204`).
+For RLE sampling the port expands the packed pixels through the last row it
+needs. This preserves positions inside transparent runs where the compressed
+byte offset alone is insufficient
+(`core/Video/Pixels.cpp:15–26`, `core/Video/RLE.h:12–47`).

@@ -1035,6 +1035,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam.",
+			"tests": [
+				"packages/engine/test/gui-view.test.js",
+				"packages/engine/test/chu-createwindow.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/View.h": {
@@ -2197,7 +2202,7 @@
 			"target": "packages/engine/src/core/Sprite2D.js",
 			"tests": ["packages/engine/test/batch43-sprite2d.test.js"],
 			"round": 435,
-			"notes": "BlitFlags + data shape + copy + GetIterator/GetPixel/HasTransparency/IsPixelTransparent/LockSprite + SetPalette/SetColorKey/ConvertFormatTo (RLE decode); pixel iterator injected via format.makeIterator",
+			"notes": "BlitFlags + data shape + copy + GetIterator/GetPixel/HasTransparency/IsPixelTransparent/LockSprite + SetPalette/SetColorKey/ConvertFormatTo (RLE decode) · r957: GetIterator reads real sprite buffers through the engine PixelFormatIterator.",
 			"portPercent": 100
 		},
 		"core/Sprite2D.h": {
@@ -2669,9 +2674,12 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Video/Pixels.js",
-			"tests": ["packages/engine/test/batch50-pixels.test.js"],
+			"tests": [
+				"packages/engine/test/batch50-pixels.test.js",
+				"packages/engine/test/batch43-sprite2d.test.js"
+			],
 			"round": 436,
-			"notes": "PixelFormat + factories + Pixel24Bit + PixelIterator + PixelFormatIterator (InitImp/ReadRGBA/WriteRGBA) + shaders (Tint/Greyscale/Sepia/Blend/Additive) + blenders (OneMinusSrcA/TintDst/SrcRGBA) + RGBBlendingPipeline",
+			"notes": "PixelFormat + factories + Pixel24Bit + PixelIterator + PixelFormatIterator (InitImp/ReadRGBA/WriteRGBA) + shaders (Tint/Greyscale/Sepia/Blend/Additive) + blenders (OneMinusSrcA/TintDst/SrcRGBA) + RGBBlendingPipeline · r957: canvas-compatible RGBA format, unsigned pixel keys, and clipped RLE reads.",
 			"portPercent": 100
 		},
 		"core/Video/Pixels.h": {
@@ -3392,8 +3400,12 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/CHUImporter/CHUImporter.js",
-			"tests": ["packages/engine/test/chu-decode.test.js"],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js.",
+			"tests": [
+				"packages/engine/test/chu-decode.test.js",
+				"packages/engine/test/chu-createwindow.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
@@ -3574,7 +3586,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
 			"tests": ["packages/engine/test/mos.test.js", "packages/engine/test/ee-real-data.test.js"],
-			"notes": "MOS V1/MOSCV1 palette blocks and pure-green key, and MOS V2 on-demand PVRZ rectangles with last-page reuse and ordered RGBA copies. Used by the CHU preview and CLI export. Synthetic tests pin bounds, alpha and resource lookup, and the opt-in BG2:EE suite verifies shipped resources.",
+			"notes": "MOS V1/MOSCV1 palette blocks and pure-green key, and MOS V2 on-demand PVRZ rectangles with last-page reuse and ordered RGBA copies. Used by the CHU preview and CLI export. Synthetic tests pin bounds, alpha and resource lookup, and the opt-in BG2:EE suite verifies shipped resources. · r957: synchronous MOSCV1 import and GetSprite2D feed CHU windows.",
 			"round": 955,
 			"portPercent": 100
 		},

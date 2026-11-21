@@ -12,7 +12,6 @@ import {
 	mainLogger,
 	parseBam,
 	parseChu,
-	parseMos,
 } from "@grb/engine";
 
 /** Never skip missing GUI art silently: one warning per resource (specs/logging.md). */
@@ -56,6 +55,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 	const win = createWindowFromChu(chu, winIndex, {
 		getString: (r) => eng.getString(r),
 		getFont: (ref) => fonts.get(ref) ?? null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
 	});
 	if (chuName === "GUIREC" && services.pc) fillRecordWindow(win, services.pc, services.IE);
 
@@ -64,21 +64,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 	canvas.height = w.height;
 	const ctx = canvas.getContext("2d");
 
-	// CHUImporter.cpp:404–420 loads the MOS only when the background flag is set.
-	if (w.backgroundFlag === 1 && w.backgroundMos) {
-		const mb = await eng.scheduler.getBytes(w.backgroundMos, extToType("mos")).catch(() => null);
-		if (mb) {
-			try {
-				const mos = await parseMos(
-					{ name: w.backgroundMos, bytes: mb },
-					{ compression, scheduler: eng.scheduler },
-				);
-				const d = mos.decode();
-				ctx.drawImage(await bitmapFromRgba(d.rgba, d.width, d.height), 0, 0);
-			} catch (err) {
-				warnArt("Window", `background MOS ${w.backgroundMos} not decodable`, err);
-			}
-		} else warnArt("Window", `background MOS ${w.backgroundMos} missing`);
+	if (win.background) {
+		const { pixels, Frame: frame } = win.background;
+		const bitmap = await bitmapFromRgba(pixels, frame.w, frame.h);
+		ctx.drawImage(bitmap, frame.x, frame.y); // View.cpp:224–233
+		bitmap.close();
 	}
 
 	const glyphCache = new Map();

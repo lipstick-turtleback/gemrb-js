@@ -229,8 +229,8 @@ export function parseChu(input, name = "<memory>") {
 /**
  * CreateWindow + GetButton/GetLabel dispatch (CHUImporter.cpp:405–475) — instantiate a
  * Window with Button/Label controls from a parsed CHU. services.getString resolves
- * label strrefs, services.getFont resolves label fonts, services.windowManager owns
- * the window. Other control types are skipped until their classes land.
+ * label strrefs, services.getFont resolves label fonts, and services.getBackgroundSprite
+ * resolves the MOS. services.windowManager owns the window.
  * @param {object} chu parseChu result
  * @param {number} windowIndex
  * @param {object} [services]
@@ -241,6 +241,10 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 	if (!w) return null;
 	const mgr = services.windowManager ?? new WindowManager();
 	const win = mgr.createWindow(w.windowId, new Region(w.x, w.y, w.width, w.height));
+	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
+	if (w.backgroundFlag === 1 && w.backgroundMos) {
+		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
+	}
 	for (let i = 0; i < w.controlCount; i++) {
 		const c = chu.controls[w.firstControlIndex + i];
 		if (!c) continue;

@@ -222,13 +222,7 @@ export class BMPImporter extends ImageMgr {
 		const r = new Region(0, 0, this.size.w, this.size.h);
 		if (this.BitCount === 32) {
 			// r,g,b,a bytes: masks 0xff / 0xff00 / 0xff0000, alpha only for V3/V5 headers
-			const fmt = new PixelFormat(
-				4,
-				0x000000ff,
-				0x0000ff00,
-				0x00ff0000,
-				this.hasAlpha ? 0xff000000 : 0,
-			);
+			const fmt = PixelFormat.rgba32Bit(this.hasAlpha);
 			fmt.HasColorKey = true;
 			fmt.ColorKey = (0x0000ff00 | (0xff << 24)) >>> 0;
 			return video?.createSprite(r, d.rgba.slice(), fmt) ?? null;

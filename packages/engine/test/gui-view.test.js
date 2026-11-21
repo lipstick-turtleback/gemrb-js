@@ -8,6 +8,9 @@ import test from "node:test";
 import { AutoresizeFlags, View, ViewFlags } from "../src/core/GUI/View.js";
 import { BitOp } from "../src/core/globals.js";
 import { Region } from "../src/core/Region.js";
+import { Color } from "../src/core/RGBAColor.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 test("View: hit-test respects frame + Invisible/IgnoreEvents", () => {
 	const v = new View(new Region(0, 0, 10, 10));
@@ -43,4 +46,28 @@ test("View: autoresize right keeps left, grows width", () => {
 	root.setFrameSize({ w: 150, h: 100 });
 	assert.equal(s.frame.w, 150, "width grows with parent");
 	assert.equal(s.frame.x, 0);
+});
+
+test("View: transparent sprite pixels let a hit reach the underlying view (View.cpp:491–530)", () => {
+	const root = new View(new Region(0, 0, 10, 10));
+	const back = new View(new Region(2, 3, 2, 1));
+	const front = new View(new Region(2, 3, 2, 1));
+	root.addSubview(back);
+	root.addSubview(front);
+	const sprite = new Sprite2D(
+		new Region(0, 0, 2, 1),
+		Uint8Array.of(10, 20, 30, 0, 10, 20, 30, 128),
+		PixelFormat.rgba32Bit(),
+	);
+	front.dirty = false;
+	front.setBackground(sprite);
+	assert.equal(front.needsDraw(), true);
+	assert.equal(front.isOpaque(), false);
+	assert.equal(root.subviewAt({ x: 2, y: 3 }), back);
+	assert.equal(root.subviewAt({ x: 2, y: 3 }, true), front);
+	assert.equal(root.subviewAt({ x: 3, y: 3 }), front);
+
+	front.setBackground(sprite, new Color(50, 60, 70, 255));
+	assert.equal(front.isOpaque(), true);
+	assert.equal(root.subviewAt({ x: 2, y: 3 }), front);
 });

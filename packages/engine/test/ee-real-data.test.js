@@ -67,7 +67,10 @@ test("EE ITM/SPL/STO corpora parse without error", { skip }, async () => {
 test("EE MOS V2 resolves compressed pages through the game resource search path", {
 	skip,
 }, async () => {
-	const { createGameSources, extToType, parseMos } = await import("../src/index.js");
+	const { createResourceCache } = await import("../src/boot.js");
+	const { createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
 	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
@@ -75,23 +78,26 @@ test("EE MOS V2 resolves compressed pages through the game resource search path"
 		{ gamePath: GAME },
 		{ compression },
 	);
-	for (const [name, width, height] of [
-		["START", 1024, 768],
-		["INVENTOR", 864, 710],
+	const cache = createResourceCache(scheduler, { compression });
+	for (const [chuRef, name, width, height] of [
+		["START", "START", 1024, 768],
+		["GUIINV", "INVENTOR", 864, 710],
 	]) {
-		const bytes = scheduler.getBytesSync(name, extToType("mos"));
-		assert.ok(bytes, name);
-		const mos = await parseMos({ name, bytes }, { compression, scheduler });
-		assert.equal(mos.version, "V2");
-		const img = mos.decode();
-		assert.equal(img.width, width);
-		assert.equal(img.height, height);
+		const bytes = scheduler.getBytesSync(chuRef, extToType("chu"));
+		assert.ok(bytes, chuRef);
+		const chu = parseChu(bytes, chuRef);
+		const i = chu.windows.findIndex((w) => w.backgroundFlag === 1 && w.backgroundMos === name);
+		assert.notEqual(i, -1, name);
+		const win = createWindowFromChu(chu, i, { getBackgroundSprite: cache.peekMosSprite });
+		const { Frame: frame, pixels } = win.background;
+		assert.equal(frame.w, width);
+		assert.equal(frame.h, height);
 		assert.ok(
-			img.rgba.some((v, i) => i % 4 === 3 && v === 255),
+			pixels.some((v, i) => i % 4 === 3 && v === 255),
 			name,
 		);
 		assert.ok(
-			img.rgba.some((v, i) => i % 4 !== 3 && v !== img.rgba[i % 4]),
+			pixels.some((v, i) => i % 4 !== 3 && v !== pixels[i % 4]),
 			name,
 		);
 	}

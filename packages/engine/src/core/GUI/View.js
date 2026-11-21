@@ -9,6 +9,7 @@
 
 import { BitOp, setBits } from "../globals.js";
 import { Point, Region, Size } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 
 /** AutoresizeFlags (View.h:42–54). */
 export const AutoresizeFlags = Object.freeze({
@@ -87,17 +88,24 @@ export class View {
 		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible));
 	}
 
-	/** IsOpaque (View.cpp) — a background sprite makes us non-opaque unless solid. */
-	isOpaque() {
-		return !this.background;
+	/** SetBackground (View.cpp:49–55). */
+	setBackground(sprite, color = null) {
+		this.background = sprite;
+		if (color) this.backgroundColor = new Color(color.r, color.g, color.b, color.a);
+		this.markDirty();
 	}
 
-	/** HitTest (View.cpp) — flags + local frame + background transparency. */
+	/** IsOpaque (View.cpp:491–498). */
+	isOpaque() {
+		return this.backgroundColor?.a === 255 || this.background?.hasTransparency() === false;
+	}
+
+	/** HitTest (View.cpp:500–515) — flags, local frame and background transparency. */
 	hitTest(p) {
 		if (this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible)) return false;
 		const r = new Region(0, 0, this.frame.w, this.frame.h);
 		if (!r.pointInside(p)) return false;
-		if (!this.isOpaque() && this.background?.isPixelTransparent) {
+		if (!this.isOpaque() && this.background) {
 			return !this.background.isPixelTransparent(p);
 		}
 		return true;

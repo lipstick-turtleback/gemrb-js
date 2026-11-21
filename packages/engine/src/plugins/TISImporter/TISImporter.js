@@ -44,7 +44,7 @@ const TIS_V1 = "TIS V1  ";
 const TILE_PALLETED_SECTION = 1024 + 4096;
 const TILE_SIZE = 64;
 /** EE PVRZ tiles decode to RGBA with real alpha (PixelFormat::ARGB32Bit semantics). */
-const TILE_RGBA = new PixelFormat(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+const TILE_RGBA = PixelFormat.rgba32Bit();
 
 /**
  * Work around bad data in BG2 AR1700: some tilesets store transparent
