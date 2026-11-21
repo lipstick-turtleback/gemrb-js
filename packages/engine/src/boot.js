@@ -117,6 +117,7 @@ import { HCStrings } from "./includes/strrefs.js";
 import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea } from "./plugins/AREImporter/AREImporter.js";
+import { loadBamFontFromFactory } from "./plugins/BAMImporter/BAMFontManager.js";
 import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
@@ -603,6 +604,19 @@ export function createResourceCache(
 		});
 	}
 
+	function loadBamFont(ref) {
+		const key = upper(ref);
+		if (isNone(key)) return null;
+		// BAMFontManager.cpp:34–100: resolve the font through its animation factory.
+		return memo(
+			parsed,
+			`font:${key}`,
+			"font",
+			() => loadBamFontFromFactory(loadBamFactory(key), key),
+			true,
+		);
+	}
+
 	// A CreateVisualEffect ref is a VVC (whose header names its BAM at offset 8) or,
 	// failing that, a BAM factory of the same name (GameData.cpp:243–251).
 	function loadVvcEffect(ref) {
@@ -743,6 +757,7 @@ export function createResourceCache(
 		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
+		peekBamFont: loadBamFont,
 		peekMosSprite: loadMosSprite,
 		peekWed: loadWed,
 		// GetResourceHolder<ImageMgr> (ResourceManager.cpp:166): a fresh importer over the

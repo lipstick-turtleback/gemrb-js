@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { Size } from "../src/core/Region.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -64,4 +65,26 @@ test("Font: NORMAL BAM font glyph decodes", { skip }, async () => {
 	});
 	assert.ok(g.size.w > 0 && g.size.h > 0, "glyph has dimensions");
 	assert.ok(f.stringSizeWidth(" ") > 0, "space has width");
+});
+
+test("Font: measure word boundaries, forced breaks and explicit newlines", () => {
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	font.createGlyphForCharSprite(32, { Frame: { w: 2, h: 8, y: 8 } });
+	for (const [text, width, forceBreak, expected] of [
+		["AA AA", 10, true, [8, 3, false]],
+		["AAAAA", 10, true, [8, 2, true]],
+		["AAAAA", 10, false, [0, 0, false]],
+		["AA\r\nAA", 10, true, [8, 4, false]],
+		["A  ", 10, true, [8, 3, false]],
+		["A", 3, true, [0, 0, false]],
+	]) {
+		const metrics = { size: new Size(width, 10), forceBreak };
+		assert.equal(font.stringSize(text, metrics), metrics.size);
+		assert.deepEqual([metrics.size.w, metrics.numChars, metrics.forceBreak], expected, text);
+		assert.equal(metrics.numLines, 1);
+	}
+	assert.equal(font.stringSizeWidth("AA\nAAAA"), 8);
+	assert.deepEqual(font.stringSize("AA\nAAA"), new Size(12, 20));
+	assert.deepEqual(font.stringSize("AA\n"), new Size(8, 20));
 });

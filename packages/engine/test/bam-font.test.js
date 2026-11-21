@@ -4,6 +4,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
+import { Palette } from "../src/core/Palette.js";
+import { Region } from "../src/core/Region.js";
+import { Color } from "../src/core/RGBAColor.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import { PixelFormat } from "../src/core/Video/Pixels.js";
+import { loadBamFontFromFactory } from "../src/plugins/BAMImporter/BAMFontManager.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -38,4 +45,50 @@ test("loadBamFont: NORMAL font glyphs + string width", { skip }, async () => {
 	assert.ok(fnt.LineHeight > 0, "line height");
 	assert.ok(fnt.glyphs.size > 0, "glyphs present");
 	assert.ok(fnt.stringSizeWidth("Hello") > 0, "string has width");
+	const factory = eng.cache.peekBamFactory("NORMAL");
+	const cached = eng.cache.peekBamFont("NORMAL");
+	assert.equal(cached, eng.cache.peekBamFont("normal"));
+	assert.equal(cached.Baseline, factory.getFrame(0, 0).Frame.h);
+	assert.equal(cached.LineHeight, factory.getFrame(0, 1).Frame.h);
+	assert.equal(cached.getGlyph(65).size.w, factory.getFrame(0, 64).Frame.w);
+});
+
+test("BAM fonts use the frame lookup for metrics, glyphs and aliases", () => {
+	const sprites = [
+		new Sprite2D(new Region(0, 2, 5, 4)),
+		new Sprite2D(new Region(0, 1, 7, 12)),
+		new Sprite2D(new Region(0, 3, 9, 16)),
+	];
+	const factory = new AnimationFactory(
+		"FONT",
+		sprites,
+		[new CycleEntry(1, 0), new CycleEntry(1, 1), new CycleEntry(2, 2)],
+		[1, 2, 0, 0],
+	);
+	const font = loadBamFontFromFactory(factory, "FONT");
+	assert.equal(font.Baseline, 12);
+	assert.equal(font.LineHeight, 16);
+	assert.equal(font.findGlyph(3).size.w, 5);
+	assert.equal(font.findGlyph(3).pos.y, 10);
+	assert.equal(font.findGlyph(3), font.findGlyph(259));
+});
+
+test("BAM state font corrects icon anchors without mutating the shared sprite", () => {
+	const palette = new Palette();
+	palette.setColor(0, new Color(10, 20, 30, 255));
+	const pixels = Uint8Array.of(0);
+	const sprite = new Sprite2D(
+		new Region(3, 0, 1, 1),
+		pixels,
+		PixelFormat.paletted8Bit(palette, true, 0),
+		1,
+	);
+	const cycles = Array.from({ length: 255 }, () => new CycleEntry());
+	for (const index of [0, 1, 254]) cycles[index] = new CycleEntry(1, 0);
+	const factory = new AnimationFactory("STATES", [sprite], cycles, [0]);
+	const font = loadBamFontFromFactory(factory, "STATES");
+	assert.equal(font.findGlyph(255).pos.y, -2);
+	assert.deepEqual(font.findGlyph(255).pixels, Uint8Array.of(10, 20, 30, 0));
+	assert.equal(sprite.Frame.y, 0);
+	assert.deepEqual(sprite.pixels, pixels);
 });

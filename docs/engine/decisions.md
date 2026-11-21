@@ -334,3 +334,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - Missing bars are left empty until the shared `SBGLOB` window template
   is available. JavaScript detaches a replaced bar and clears its action
   so callers can reuse it (`ScrollView.cpp:111–147`, `Control.cpp:44–55`).
+
+## 2026-11-21 — Plain TextArea measurement and BAM font lookup
+
+- TextArea feeds its measured text height into ScrollView. It uses
+  Font's bounded word measurement and reflows at the content width minus
+  the authored margins. Replacing text resets the origin before measuring
+  the new content (`Font.cpp:539–665`, `TextContainer.cpp:81–210,556–615`,
+  `TextArea.cpp:288–309,381–389,730–750`). The initial port covers
+  one plain font. Markup, drop caps, and editable text require the remaining
+  TextContainer span and cursor behavior.
+- BAM fonts now use cached animation factories for frame lookup, baseline,
+  line height, and glyph aliasing. State icon anchor corrections affect the
+  glyph only. The loader keeps RGBA glyph buffers for the existing preview
+  label projection (`BAMFontManager.cpp:34–100`).
+- The preview resolves the authored BAM font during CHU window creation.
+  Text content layout is ready for a browser text-area projection and for
+  porting the records script's stat overview (`GUIScripts/GUIREC.py:81–86,256–277`).

@@ -9,6 +9,8 @@ import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 
@@ -84,6 +86,54 @@ test("TextArea links its current scrollbar and uses the regular font's line step
 	assert.equal(ta.scrollbar, null);
 	assert.equal(sb.textarea, next);
 	assert.equal(sb.stepIncrement, 13);
+});
+
+test("TextArea wraps plain text and resets scrolling when the text is replaced", () => {
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	font.createGlyphForCharSprite(32, { Frame: { w: 2, h: 8, y: 8 } });
+	const area = new TextArea(new Region(0, 0, 24, 24), font);
+	const bar = new ScrollBar(new Region(24, 0, 5, 24));
+	area.setScrollbar(bar);
+	const text = "AA BB\n\nABCDE";
+	area.setText(text);
+	assert.equal(area.text, text);
+	assert.deepEqual(
+		area.textContainer.lines.map(({ start, end, y }) => [text.slice(start, end), y]),
+		[
+			["AA ", 0],
+			["BB\n", 10],
+			["\n", 20],
+			["ABCD", 30],
+			["E", 40],
+		],
+	);
+	assert.equal(area.textContainer.frame.h, 50);
+	assert.equal(bar.isVisible(), true);
+	assert.equal(bar.max, 26);
+	bar.scrollDown();
+	assert.deepEqual(area.scrollview.scrollOffset(), new Point(0, -10));
+	area.setFrameSize({ w: 60, h: 60 });
+	assert.equal(area.textContainer.lines.length, 3);
+	assert.equal(bar.isVisible(), false);
+	area.setText("AA BB");
+	assert.equal(bar.value, 0);
+	assert.deepEqual(area.scrollview.scrollOffset(), new Point());
+	assert.equal(area.textContainer.frame.h, 10);
+	assert.equal(area.textContainer.frame.w, 60);
+	area.setText("");
+	assert.equal(area.textContainer.frame.h, 0);
+});
+
+test("TextContainer includes vertical margins and stops when even one glyph cannot fit", () => {
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	font.createGlyphForCharSprite(88, { Frame: { w: 30, h: 8, y: 8 } });
+	const text = new TextContainer(new Region(0, 0, 14, 0), font);
+	text.setMargin({ top: 2, right: 1, bottom: 3, left: 1 });
+	text.setText("A\nX");
+	assert.deepEqual(text.lines, [{ start: 0, end: 2, y: 2 }]);
+	assert.equal(text.frame.h, 35, "two unfit rows are reserved before the attempt stops");
 });
 
 test("ScrollBar draws both arrows and clips its tiled trough between them", () => {

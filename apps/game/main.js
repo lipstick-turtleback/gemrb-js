@@ -915,7 +915,7 @@ async function boot(filesystem, label) {
 		if (!guiWindows.has(key)) {
 			guiLoading = true;
 			try {
-				const canvas = await renderGuiWindow(eng, chu, win, webCompression, {
+				const canvas = await renderGuiWindow(eng, chu, win, {
 					pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
 					IE,
 				});

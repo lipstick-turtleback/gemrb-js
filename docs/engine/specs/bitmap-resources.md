@@ -160,9 +160,42 @@ uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
 
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
-clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Text
-layout, animated scroll transitions, the shared `SBGLOB` bar, and browser
-event routing remain future ports. GemRB leaves horizontal scrollbar
+clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
+scroll transitions, the shared `SBGLOB` bar, and browser event routing remain
+future ports. GemRB leaves horizontal scrollbar
 attachment unimplemented and handles scroll-view arrow keys with ten-pixel
 deltas gated by `CanScroll`. Its drag handler moves the content by the
 mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).
+
+## BAM fonts and plain text layout
+
+The font manager reads frame 0 of cycles 0 and 1 for the baseline and line
+height of a multi-cycle font. A numeric one-cycle font uses a zero baseline
+and maps its frames from ASCII `0`. Multi-cycle glyph IDs are
+`((frame << 8) | (cycle & 0xff)) + 1`. Each frame resolves through the BAM
+frame lookup table. Characters sharing a physical sprite alias the same
+glyph. The state font corrects the Y anchor for the first frames of cycles
+254, 153, and 154 when their X anchors are positive
+(`plugins/BAMImporter/BAMFontManager.cpp:34–100`). The port applies that
+correction to the glyph, so the cached sprites stay usable by other controls.
+
+`StringSizeWidth` stops at a newline. `StringSize` accounts for explicitly
+broken lines, commits words at whitespace, and can force a mid-word break
+if the word starts an empty line and exceeds its width. Carriage returns
+consume no space. Its metrics report the consumed character count and
+whether the break split a word (`core/GUI/TextSystem/Font.cpp:539–665`).
+Glyph placement in GemRB skips carriage returns and line feeds and applies
+kerning within the printed word (`Font.cpp:403–482`).
+
+Plain `TextArea` content now flows into a `TextContainer` with one font.
+The width comes from `ContentRegion` and the authored text margins. The
+measured height includes each line and the vertical margins, so overflow
+controls the scrollbar. `SetText` clears the old content and scroll offset
+before laying out the replacement. If no glyph fits, the port retains
+GemRB's two-row guard even after preceding rows have fit
+(`core/GUI/TextSystem/TextContainer.cpp:81–210,282–286,556–615`,
+`core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). Markup, mixed
+fonts and drop caps (`TextArea.cpp:464–499`), editable text, and the
+browser's text-area projection remain pending. The original records
+script fills its text area with the selected actor's stat overview
+(`GUIScripts/GUIREC.py:81–86,256–277`).

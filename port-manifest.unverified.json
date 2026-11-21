@@ -242,7 +242,12 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/bam.js",
+			"target": "packages/engine/src/plugins/BAMImporter/BAMFontManager.js",
+			"notes": "r963: use cached AnimationFactory cycle frames for baseline, line height, glyphs and aliases; handle state-icon anchors without mutating the factory sprites.",
+			"tests": [
+				"packages/engine/test/bam-font.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.h": {
@@ -251,7 +256,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/bam.js",
+			"target": "packages/engine/src/plugins/BAMImporter/BAMFontManager.js",
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.h": {

@@ -170,12 +170,13 @@ test("EE options sliders resolve both knob sprites and their track from the inst
 	}
 });
 
-test("EE inventory bars resolve their sprites and scroll their authored text areas", {
+test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	skip,
 }, async () => {
 	const { createResourceCache } = await import("../src/boot.js");
-	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu, Region, View } =
-		await import("../src/index.js");
+	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
 	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { scheduler } = await createGameSources(
@@ -186,7 +187,10 @@ test("EE inventory bars resolve their sprites and scroll their authored text are
 	const cache = createResourceCache(scheduler, { compression });
 	const chu = parseChu(scheduler.getBytesSync("GUIINV", extToType("chu")), "GUIINV");
 	const i = chu.windows.findIndex((w) => w.windowId === 2);
-	const win = createWindowFromChu(chu, i, { getAnimationFactory: cache.peekBamFactory });
+	const win = createWindowFromChu(chu, i, {
+		getAnimationFactory: cache.peekBamFactory,
+		getFont: cache.peekBamFont,
+	});
 	const bars = win.subViews.flatMap((control) => {
 		if (control.ControlType === CHU_CONTROL.SCROLLBAR) return [control];
 		return control.scrollbar ? [control.scrollbar] : [];
@@ -201,17 +205,24 @@ test("EE inventory bars resolve their sprites and scroll their authored text are
 		[89, 64, 0],
 	]) {
 		const bar = bars.find((c) => c.controlId === barId);
-		assert.equal(bar.textarea.controlId, textId);
-		assert.equal(bar.textarea.scrollbar, bar);
-		const scrollview = bar.textarea.scrollview;
+		const area = bar.textarea;
+		assert.equal(area.controlId, textId);
+		assert.equal(area.scrollbar, bar);
+		assert.ok(area.font.LineHeight > 0);
+		assert.equal(bar.stepIncrement, area.font.LineHeight);
+		const { scrollview, textContainer } = area;
 		assert.equal(bar.superView, scrollview);
 		assert.equal(bar.isVisible(), false);
 		assert.equal(bar.sliderPxRange(), travel);
-		scrollview.addSubview(new View(new Region(0, 0, 1, scrollview.frame.h + 40)));
+		area.setText("A line of inventory text.\n".repeat(20));
 		assert.equal(bar.isVisible(), true);
-		assert.equal(bar.max, 40);
+		assert.equal(bar.max, textContainer.frame.h - scrollview.frame.h);
 		assert.ok(bar.onMouseWheelScroll({ y: -1 }));
 		assert.equal(scrollview.scrollOffset().y, -bar.stepIncrement);
+		area.setText("Short text");
+		assert.equal(textContainer.lines.length, 1);
+		assert.equal(scrollview.scrollOffset().y, 0);
+		assert.equal(bar.isVisible(), false);
 	}
 });
 

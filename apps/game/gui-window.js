@@ -7,27 +7,12 @@ import {
 	ControlType,
 	createWindowFromChu,
 	extToType,
-	LOG_LEVEL,
-	loadBamFont,
-	mainLogger,
 	Point,
-	parseBam,
 	parseChu,
 	Region,
 	ScrollView,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
-
-/** Never skip missing GUI art silently: one warning per resource (specs/logging.md). */
-const warnArt = (owner, what, err) =>
-	mainLogger.once(
-		`${owner}:${what}`,
-		LOG_LEVEL.WARNING,
-		owner,
-		"{}{}",
-		what,
-		err ? `: ${err?.message ?? err}` : "",
-	);
 
 async function bitmapFromRgba(rgba, w, h) {
 	const clamped = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.length);
@@ -35,31 +20,21 @@ async function bitmapFromRgba(rgba, w, h) {
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
-export async function renderGuiWindow(eng, chuName, winIndex, compression, services = {}) {
+export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
 	if (!chuBytes) return null;
 	const chu = parseChu(chuBytes, chuName);
 	const w = chu.windows[winIndex];
 	if (!w) return null;
 
-	// prefetch label strings + fonts so the sync getString/getFont seams resolve
-	const labels = chu.controls.filter((c) => c.type === ControlType.LABEL);
+	// The TLK string service may be asynchronous. BAM fonts are loaded on lookup.
+	const controls = chu.controls.slice(w.firstControlIndex, w.firstControlIndex + w.controlCount);
+	const labels = controls.filter((c) => c.type === ControlType.LABEL);
 	await Promise.all(labels.map((l) => eng.prefetchString?.(l.textStrRef).catch(() => {})));
-	const fonts = new Map();
-	for (const ref of new Set(labels.map((l) => l.font).filter(Boolean))) {
-		const b = await eng.scheduler.getBytes(ref, extToType("bam")).catch(() => null);
-		if (b) {
-			const bam = await parseBam(
-				{ name: ref, bytes: b },
-				{ compression, scheduler: eng.scheduler },
-			);
-			fonts.set(ref, loadBamFont(bam, ref));
-		} else warnArt("Font", `font BAM ${ref} missing (${chuName} window ${winIndex})`);
-	}
 	const hasFeature = eng.gameData.services.hasFeature;
 	const win = createWindowFromChu(chu, winIndex, {
 		getString: (r) => eng.getString(r),
-		getFont: (ref) => fonts.get(ref) ?? null,
+		getFont: eng.cache.peekBamFont,
 		getBackgroundSprite: eng.cache.peekMosSprite,
 		getAnimationFactory: eng.cache.peekBamFactory,
 		hasFeature,
@@ -74,13 +49,13 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 
 	win.drawBackground(video, new Region(0, 0, canvas.width, canvas.height));
 
-	const glyphCache = new Map();
-	const glyphBitmap = async (font, chr) => {
-		const key = `${font.LineHeight}:${chr}`;
-		if (glyphCache.has(key)) return glyphCache.get(key);
-		const g = font.getGlyph(chr);
-		const bmp = g.pixels ? await bitmapFromRgba(g.pixels, g.size.w, g.size.h) : null;
-		glyphCache.set(key, bmp);
+	const glyphCache = new WeakMap();
+	const glyphBitmap = async (glyph) => {
+		if (glyphCache.has(glyph)) return glyphCache.get(glyph);
+		const { pixels, size } = glyph;
+		const bmp =
+			pixels && size.w > 0 && size.h > 0 ? await bitmapFromRgba(pixels, size.w, size.h) : null;
+		glyphCache.set(glyph, bmp);
 		return bmp;
 	};
 
@@ -92,10 +67,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 		if (ctrl.ControlType === ControlType.LABEL && ctrl.font) {
 			let penX = frame.x;
 			for (const ch of ctrl.text) {
-				const g = ctrl.font.getGlyph(ch.charCodeAt(0));
-				const bmp = await glyphBitmap(ctrl.font, ch.charCodeAt(0));
-				if (bmp) ctx.drawImage(bmp, penX, frame.y + g.pos.y);
-				penX += g.size.w;
+				const glyph = ctrl.font.getGlyph(ch.charCodeAt(0));
+				const bitmap = await glyphBitmap(glyph);
+				if (bitmap) ctx.drawImage(bitmap, penX, frame.y + glyph.pos.y);
+				penX += glyph.size.w;
 			}
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { frame, hasFeature });

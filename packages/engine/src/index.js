@@ -226,6 +226,7 @@ export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { TextArea } from "./core/GUI/TextArea.js";
 export { TextEdit } from "./core/GUI/TextEdit.js";
 export { Font, FontStyle, Glyph } from "./core/GUI/TextSystem/Font.js";
+export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
 export { Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";

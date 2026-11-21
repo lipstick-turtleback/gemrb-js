@@ -11,6 +11,7 @@ import { BitOp } from "../globals.js";
 import { Point, Region } from "../Region.js";
 import { Control, ControlType } from "./Control.js";
 import { ScrollView } from "./ScrollView.js";
+import { TextContainer } from "./TextSystem/TextContainer.js";
 import { AutoresizeFlags, ViewFlags } from "./View.js";
 
 /** TextArea (TextArea.cpp) — a multi-line text Control with an optional scrollbar. */
@@ -20,7 +21,6 @@ export class TextArea extends Control {
 		this.ControlType = ControlType.TEXTAREA;
 		this.font = font;
 		this.capsFont = capsFont;
-		this.text = "";
 		this.scrollbar = null;
 		this.selectable = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
@@ -28,12 +28,37 @@ export class TextArea extends Control {
 		this.scrollview.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		this.addSubview(this.scrollview);
 		this.margins = { top: 0, right: 0, bottom: 0, left: 0 };
+		this.textContainer = new TextContainer(new Region(0, 0, this.frame.w, 0), font);
+		this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+		this.scrollview.addSubview(this.textContainer);
 	}
 
-	/** SetText (TextArea.cpp). */
-	setText(t) {
-		this.text = t;
+	get text() {
+		return this.textContainer.text;
+	}
+
+	/** SetText (TextArea.cpp:381–389,730–750). Reset the scroll position before sizing new text. */
+	setText(text) {
+		this.textContainer.setText("");
+		this.scrollview.scrollTo(new Point());
+		this.updateTextFrame();
+		this.textContainer.setText(text);
+		this.updateTextFrame();
 		this.markDirty();
+	}
+
+	/** UpdateTextFrame and UpdateScrollview (TextArea.cpp:288–309,348–352). */
+	updateTextFrame() {
+		this.scrollview.update();
+		const region = this.scrollview.contentRegion();
+		this.textContainer.setFrameSize({ w: region.w + region.x, h: this.textContainer.frame.h });
+		this.scrollview.update();
+	}
+
+	setFrame(frame) {
+		const resized = frame.w !== this.frame.w || frame.h !== this.frame.h;
+		super.setFrame(frame);
+		if (resized) this.updateTextFrame();
 	}
 
 	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar. */
@@ -43,6 +68,7 @@ export class TextArea extends Control {
 		this.scrollbar = sb;
 		if (!sb) {
 			this.scrollview.setVScroll(null);
+			this.updateTextFrame();
 			return;
 		}
 		const windowOrigin = sb.superView ? sb.convertPointToWindow(new Point()) : sb.frame.origin;
@@ -58,10 +84,12 @@ export class TextArea extends Control {
 		);
 		this.margins.bottom += combined.y + combined.h - textFrame.y - textFrame.h;
 		this.setFrame(combined);
+		this.textContainer.setMargin(this.margins);
 		sb.setFrameOrigin(barOrigin.sub(combined.origin));
 		sb.setTextarea(this);
 		sb.stepIncrement = this.font?.LineHeight ?? 1;
 		this.scrollview.setVScroll(sb);
+		this.updateTextFrame();
 	}
 
 	/** ScrollDelta and ScrollTo (TextArea.cpp:525–533). */

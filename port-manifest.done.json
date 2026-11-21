@@ -965,10 +965,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. TextContainer layout remains pending.",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer.",
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js",
-				"packages/engine/test/gui-controls.test.js"
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/ee-real-data.test.js"
 			],
 			"portPercent": 0
 		},
@@ -1002,6 +1003,8 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. Font drawing remains a seam.",
+			"tests": ["packages/engine/test/font-core.test.js"],
 			"portPercent": 0
 		},
 		"core/GUI/TextSystem/Font.h": {
@@ -1034,6 +1037,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r963: plain single-font line layout with margins and automatic height used by TextArea. Mixed spans, exclusions, editing and host projection remain pending.",
+			"tests": [
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/TextSystem/TextContainer.h": {

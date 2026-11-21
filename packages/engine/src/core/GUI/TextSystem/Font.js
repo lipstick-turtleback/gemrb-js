@@ -91,6 +91,7 @@ export class Font {
 	stringSizeWidth(string) {
 		let w = 0;
 		for (let i = 0; i < string.length; i++) {
+			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
 			let chrW = g.size.w;
 			if (i > 0) chrW -= this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i));
@@ -99,10 +100,81 @@ export class Font {
 		return w;
 	}
 
-	/** StringSize (Font.cpp:569+) — no-wrap path: total width + one line height.
-	 * The word-wrap path (metrics.forceBreak) is the GUI text-layout milestone. */
-	stringSize(string) {
-		if (!string.length) return new Size(0, 0);
-		return new Size(this.stringSizeWidth(string), this.LineHeight);
+	/** StringSize (Font.cpp:569–665). The optional metrics contain bounds on input and the fit on output. */
+	stringSize(string, metrics = null) {
+		if (!string.length) return new Size();
+		const stop = metrics?.size;
+		const willWrap = (width) => stop?.w > 0 && lineWidth + width > stop.w;
+		let width = 0;
+		let lines = 1;
+		let lineWidth = 0;
+		let wordWidth = 0;
+		let spaceWidth = 0;
+		let newline = false;
+		let forceBreak = false;
+		let charCount = 0;
+		for (let i = 0; i < string.length; i++) {
+			const ch = string[i];
+			const glyphWidth = this.getGlyph(string.charCodeAt(i)).size.w;
+			const end = i === string.length - 1;
+			const space = /[ \t\n\r\v\f]/u.test(ch);
+			if (!space) {
+				const kern =
+					lineWidth > 0 ? this.getKerningOffset(string.charCodeAt(i - 1), string.charCodeAt(i)) : 0;
+				const advance = glyphWidth - kern;
+				if (
+					lineWidth === 0 &&
+					wordWidth > 0 &&
+					willWrap(wordWidth + advance) &&
+					metrics.forceBreak &&
+					wordWidth <= stop.w
+				) {
+					// With no committed words, a word longer than this line may split mid-word.
+					forceBreak = true;
+					newline = true;
+					lineWidth += wordWidth;
+					charCount = i + 1;
+					wordWidth = 0;
+				}
+				wordWidth += advance + spaceWidth;
+				spaceWidth = 0;
+			}
+			if (space || end) {
+				if (willWrap(spaceWidth + wordWidth)) {
+					newline = true;
+				} else {
+					if (ch === "\n") {
+						lineWidth += spaceWidth;
+						newline = true;
+					} else if (space && ch !== "\r") {
+						spaceWidth += glyphWidth;
+					}
+					lineWidth += wordWidth;
+					charCount = i + 1;
+					wordWidth = 0;
+				}
+			}
+			if (newline || end) {
+				width = Math.max(width, lineWidth);
+				if (stop?.h && this.LineHeight * (lines + 1) > stop.h) break;
+				if (!stop || (end && stop.w && wordWidth < stop.w)) width = Math.max(width, wordWidth);
+				if (metrics?.numLines > 0 && metrics.numLines <= lines) break;
+				if (newline) {
+					newline = false;
+					lines++;
+					lineWidth = 0;
+					spaceWidth = 0;
+				}
+			}
+		}
+		if ((width === 0 && wordWidth === 0) || !newline) width += spaceWidth;
+		const size = new Size(width, this.LineHeight * lines);
+		if (metrics) {
+			metrics.size = size;
+			metrics.numChars = forceBreak ? charCount - 1 : charCount;
+			metrics.numLines = lines;
+			metrics.forceBreak = forceBreak;
+		}
+		return size;
 	}
 }
