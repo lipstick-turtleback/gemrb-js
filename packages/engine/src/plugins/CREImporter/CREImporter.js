@@ -108,7 +108,7 @@ function setupColor(stat, gameData) {
 	return grads[RAND(0, grads.length - 1)];
 }
 
-export function importCreature(parsed, services = {}) {
+export function importCreature(parsed, services = {}, { deferItemExpiry = false } = {}) {
 	if (!parsed) return null;
 	const actor = new Actor(services);
 	const base = actor.BaseStats;
@@ -302,6 +302,9 @@ export function importCreature(parsed, services = {}) {
 	const eqheader = slotIndices[39] ?? 0;
 	actor.inventory.setEquipped(eqslot, eqheader);
 	const readSvc = readItemServices(services);
+	// Interface.cpp:3233–3237, GAMImporter.cpp:198–200. GAM actors are staged before
+	// the saved clock is installed; Game::ResolveItemExpiry runs after roster import.
+	if (deferItemExpiry) readSvc.game = null;
 	const items = parsed.items ?? [];
 	for (let i = 0; i < 38; i++) {
 		const idx = slotIndices[i];

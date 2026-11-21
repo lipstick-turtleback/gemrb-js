@@ -15,16 +15,20 @@
 // actor stub, not the CRE.
 
 import { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "../../core/AreaAnimation.js";
+import { EffectQueue } from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
 import { readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { AreaMap } from "../../core/Map.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { GemPolygon } from "../../core/Polygon.js";
+import { ProjectileState } from "../../core/Projectile.js";
 import { Point, Region } from "../../core/Region.js";
 import { Door } from "../../core/Scriptable/Door.js";
 import { CREVersion } from "../../core/versions.js";
+import { IE } from "../../includes/ie_stats.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
+import { decodeCreEffect, importEffect, putEffectV2 } from "../EFFImporter/EFFImporter.js";
 import { serializeAre } from "./AREFormat.js";
 
 /**
@@ -246,6 +250,22 @@ export function importArea(record, deps = {}) {
 		});
 	}
 
+	// GetTrap (AREImporter.cpp:1350–1403). The record uses the one-based missile ID.
+	for (const trap of entities.traps ?? []) {
+		const projectile = deps.actorServices?.getProjectileByIndex?.((trap.projectileId - 1) >>> 0);
+		if (!projectile) continue;
+		const queue = deps.actorServices.makeEffectQueue?.() ?? new EffectQueue(projectile.services);
+		const useAsLibrary = Boolean(deps.actorServices.useAsLibrary);
+		for (const bytes of trap.effects)
+			queue.addEffect(importEffect(decodeCreEffect(bytes), { hasFeature, useAsLibrary }));
+		projectile.setEffects(queue);
+		const caster = game?.findPC(trap.owner + 1);
+		if (caster) projectile.setCaster(caster.getGlobalID(), caster.getThiefLevel() || caster.getXPLevel(false));
+		if (useAsLibrary) projectile.setState(ProjectileState.AWAITING_TRIGGER);
+		const pos = new Point(trap.pos.x, trap.pos.y);
+		map.addProjectile(projectile, pos, pos);
+	}
+
 	// AREImporter.cpp:1632–1636: apply the authored door state only after every actor exists
 	// ("so actors can be bumped if needed"); locked doors stay locked and the searchmap
 	// footprint is painted here, not at door creation.
@@ -270,8 +290,7 @@ const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 })
  * (services.area / services.areaEntities): weather, songs, the rest header,
  * ambients (GetSongs/Ambient objects are not ported) and the area script name
  * without a script runtime. Those come from that record; everything the game
- * changes at runtime comes from the live objects. Player-set traps and tiled
- * objects are not written yet.
+ * changes at runtime comes from the live objects. Writing tiled objects is pending.
  * @param {import("../../core/Map.js").AreaMap} map
  * @param {{ game?: object, hasFeature?: Function, putActor?: Function }} [services]
  */
@@ -522,6 +541,32 @@ export function exportArea(map, services = {}) {
 		id: 11 + i,
 	}));
 
+	// GetSortedTraps/PutEffects/PutTraps (AREImporter.cpp:2413–2483). The map
+	// inserts equal-height projectiles first, so GemRB writes the traps in reverse.
+	const traps = [];
+	const game = services.game ?? map.services.game;
+	for (let entry = map.getNextTrap(0); entry.trap; entry = map.getNextTrap(entry.iter)) {
+		const pro = entry.trap;
+		const queue = pro.getEffects();
+		const effects = [];
+		for (let saved = queue.getNextSavedEffect(); saved; saved = queue.getNextSavedEffect(saved.next))
+			effects.push(putEffectV2(saved.effect, { hasFeature }));
+		const resref = pro.getName().toUpperCase();
+		const caster = game?.getActorByGlobalID(pro.getCaster());
+		traps.push({
+			resref,
+			projectileId: pro.getType() + 1,
+			frequency: resref === "TRAPBOOM" ? 1 : 0,
+			duration: 1,
+			pos: point(pro.getDestination()),
+			z: 0,
+			targetType: IE.EA_EVILCUTOFF,
+			owner: caster?.InParty ? caster.InParty - 1 : 0xff,
+			effects,
+		});
+	}
+	traps.reverse();
+
 	return {
 		name: map.getScriptName(),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
@@ -554,6 +599,7 @@ export function exportArea(map, services = {}) {
 			songs: loaded.songs ?? null,
 			restHeader: map.restHeader ?? null,
 			notes,
+			traps,
 		},
 	};
 }

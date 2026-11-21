@@ -34,6 +34,8 @@
  * @property {(path: string) => boolean} [unlinkSync] remove a file; true when gone (VFS.cpp:637–645)
  * @property {(path: string) => boolean} [removeDirectorySync] rmdir of an empty directory; true when
  *   gone (VFS.cpp:647–655)
+ * @property {(from: string, to: string) => boolean} [renameDirectorySync] move a directory to a
+ *   free path, including its contents (SaveGameIterator.cpp:370–381)
  * @property {(path: string) => Promise<RandomAccessFile>} [open] async forms for host tooling
  * @property {(path: string) => Promise<boolean>} [exists]
  * @property {(path: string) => Promise<string[]>} [list]

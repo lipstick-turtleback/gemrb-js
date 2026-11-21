@@ -128,7 +128,7 @@ export class CREItem {
 	 */
 	resolveExpiry(hour) {
 		if (this.Expired === 0 || this.Expired > 255) return;
-		this.Expired = hour + this.Expired * 24 + 255;
+		this.Expired = (hour + this.Expired * 24 + 255) & 0xffff;
 	}
 }
 
@@ -384,7 +384,7 @@ export class Inventory {
 			// Inventory.cpp:2017 — the real rule (hand slots only; count == "no objection")
 			whyCantEquip: (slot, twohanded, ranged) => this.whyCantEquip(slot, twohanded, ranged),
 			equipItem: (slot) => this.equipItem(slot),
-			breakItemSlot: (slot) => this.killSlot(slot),
+			breakItemSlot: (slot) => this.breakItemSlot(slot),
 			removeSlotEffects: (slot) => this.removeSlotEffects(slot),
 			cacheAllWeaponInfo: () => this.cacheAllWeaponInfo(),
 			// CreateItemCore (GSUtils.cpp) sanitizes via core->SanitizeItem; the port
@@ -1176,25 +1176,27 @@ export class Inventory {
 		}
 	}
 
-	/** BreakItemSlot (Inventory.cpp:1706–1732) — mechanical port, unverified. */
+	/** BreakItemSlot (Inventory.cpp:1706–1732). */
 	breakItemSlot(slot) {
 		const ptr = this.#getItemPointer(slot);
 		if (!ptr) return;
-		const { item: itm } = ptr;
+		const { item: itm, creItem } = ptr;
+		const { hasFeature, freeItem, querySlotEffects } = this.svc();
 		let newItem;
 		// magic weapon slot / pst (no breaking) / ranged weapons: just remove, don't break
 		if (
 			slot === SLOT_MAGIC ||
-			this.svc().hasFeature(GFFlags.HAS_PICK_SOUND) ||
+			hasFeature(GFFlags.HAS_PICK_SOUND) ||
 			this.Owner?.weaponInfo[this.Owner.usedLeftHand]?.wflags & 2 /* WEAPON_RANGED */
 		) {
 			newItem = "";
 		} else {
 			newItem = itm.ReplacementItem;
 		}
+		freeItem(itm, creItem.ItemResRef, true);
 		// depends on setSlotItemRes using setSlotItem
 		this.setSlotItemRes(newItem, slot, 0, 0, 0);
-		const slotEffects = this.svc().querySlotEffects(slot);
+		const slotEffects = querySlotEffects(slot);
 		let replaced = false;
 		if (slotEffects === SLOT_EFFECT.MELEE) {
 			replaced = this.equipBestWeapon(EQUIP.MELEE);

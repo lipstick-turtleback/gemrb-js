@@ -2,22 +2,27 @@
 // GemRB port metadata (generated)
 // Upstream: core/SaveGameIterator.cpp core/SaveGameIterator.h
 // Purpose: SaveGameIterator implementation for core engine behavior.
-// Readiness: 70% (partial) / seam
+// Readiness: 98% (partial) / seam
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { BMPImporter } from "../plugins/BMPImporter/BMPImporter.js";
 import { BMPWriter } from "../plugins/BMPWriter/BMPWriter.js";
 import { DirectoryImporter } from "../plugins/DirectoryImporter/DirectoryImporter.js";
+import { FT, GUIColors } from "./DisplayMessage.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
+import { AF_DIALOG } from "./GameScript/ScriptFlags.js";
+import { strtosigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { ResourceManager } from "./ResourceManager.js";
 import { SaveGame } from "./SaveGame.js";
 import { StreamError } from "./Streams/DataStream.js";
 import { FileStream } from "./Streams/FileStream.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 import {
 	DirectoryIterator,
 	delTree,
@@ -27,7 +32,10 @@ import {
 	pathJoin,
 	pathJoinExt,
 	removeDirectory,
+	renameDirectory,
 } from "./System/VFS.js";
+
+const disableRest = { name: "DisableRest", opcode: -1 };
 
 /** SaveDir (SaveGameIterator.cpp:175–178) — the "SaveDir" token, "save" by default. */
 function saveDir(tokens) {
@@ -65,7 +73,57 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	return and ? `${dayText} ${and} ${hourText}` : dayText + hourText;
 }
 
-/** Read-only save discovery (SaveGameIterator.cpp:213–305,319–339). */
+/** CanSave (SaveGameIterator.cpp:451–545), with feedback in the original check order. */
+export function canSave({ gameControl, game, currentStore, displayMessage, actionFlags }) {
+	const reject = (result, ref = HCStrings.CantSave) => {
+		displayMessage.displayMsgCentered(ref, FT.ANY, GUIColors.XPCHANGE);
+		return result;
+	};
+	if (gameControl?.inCutSceneMode()) return reject(1);
+	if (currentStore) return reject(1, HCStrings.CantSaveStore);
+	if (!gameControl) return reject(GEM_ERROR);
+	if (gameControl.inDialog()) return reject(2, HCStrings.CantSaveDialog);
+	if (!game) return reject(GEM_ERROR);
+	if (game.combatCounter) return reject(3, HCStrings.CantSaveCombat);
+
+	const area = game.getCurrentArea();
+	if (!area) return reject(GEM_ERROR);
+	if (area.getNextTrap(0, 1).trap) return reject(10);
+	if (area.isNoSave()) return reject(4);
+	for (let i = game.getPartySize(true) - 1; i >= 0; i--) {
+		const actor = game.getPC(i, true);
+		if (!actor) continue;
+		if (
+			actor.getStat(IE.IE_STATE_ID) & (IE.STATE_NOSAVE | IE.STATE_MINDLESS) ||
+			actor.getStat(IE.IE_CHECKFORBERSERK)
+		)
+			return reject(5, HCStrings.CantSaveNoCtrl);
+		if (actor.getCurrentArea() !== area) return reject(6);
+		if (area.anyEnemyNearPoint(actor.Pos, game)) return reject(7, HCStrings.CantSaveMonsters);
+		const effect = actor.fxqueue.hasEffect(disableRest);
+		if (effect && effect.Parameter2 !== 0) {
+			displayMessage.displayStringRef(
+				effect.Parameter1,
+				displayMessage.getColor(GUIColors.XPCHANGE),
+				STRING_FLAGS.SOUND,
+			);
+			return 9;
+		}
+	}
+
+	const leader = game.getPC(0, true);
+	// The browser can call this before a party exists. GemRB's GUI assumes a leader.
+	if (!leader) return reject(GEM_ERROR);
+	const neighbours = area.getAllActorsInRadius(leader.Pos, GA.NO_DEAD | GA.NO_UNSCHEDULED, 15);
+	for (const neighbour of neighbours) {
+		const action = neighbour.getCurrentAction();
+		// Action metadata is held by the runtime table (GameScript.js), indexed by action ID.
+		if (action && actionFlags?.[action.actionID] & AF_DIALOG)
+			return reject(8, HCStrings.CantSaveDialog2);
+	}
+	return GEM_OK;
+}
+
 export class SaveGameIterator {
 	constructor(services) {
 		this.services = services;
@@ -98,15 +156,93 @@ export class SaveGameIterator {
 			.map((slot) => this.#buildSaveGame(slot));
 	}
 
+	/** GetSaveGame (SaveGameIterator.cpp:308–318) — match the displayed name exactly. */
+	getSaveGame(name) {
+		return this.getSaveGames().find((save) => save.getName() === name) ?? null;
+	}
+
+	/** CreateSaveGame(int, ...) (SaveGameIterator.cpp:573–625). */
+	createSaveGameAtIndex(index, preview, displaySuccess = true, multipleQuickSaves = false) {
+		if (!Number.isInteger(index) || index < 0 || index > 0x7fffffff) return GEM_ERROR;
+		const table = this.services.loadTable?.("savegame");
+		const slotname = table?.queryField(index, 0);
+		if (!validSlotName(slotname)) return GEM_ERROR;
+		const quickSave = strtosigned(table.queryField(index, 1)).val;
+		if (multipleQuickSaves && !quickSave) return GEM_ERROR;
+		const cannotSave = this.services.canSave?.() ?? GEM_OK;
+		if (cannotSave) return cannotSave;
+
+		const saves = this.getSaveGames();
+		const feedback = displaySuccess && (quickSave ? HCStrings.QSaveSuccess : HCStrings.SaveSuccess);
+		if (multipleQuickSaves) return this.#pruneQuickSave(saves, index, slotname, preview, feedback);
+		const previous = numberedSlot(saves, index, slotname, table);
+		const overrideRunning = this.#replaceSave(previous);
+		if (overrideRunning === GEM_ERROR) return GEM_ERROR;
+		return this.#writeSlot(index, slotname, preview, overrideRunning, feedback);
+	}
+
+	/** PruneQuickSave (SaveGameIterator.cpp:342–382). Move older entries first. */
+	#pruneQuickSave(saves, index, slotname, preview, feedback) {
+		const history = saves
+			.filter((save) => save.getSaveID() > 0 && sameSlotName(save.getName(), slotname))
+			.sort((a, b) => a.getSaveID() - b.getSaveID());
+		if (!history.length) return this.#writeSlot(index, slotname, preview, false, feedback);
+		const oldest = history.at(-1).getSaveID();
+		if (oldest >= 0x7fffffff) return this.#saveFailed();
+
+		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
+		const slotPath = (age) => pathJoin(root, slotDirName(age, slotname));
+		const hole = getHole(oldest);
+		const pruned = hole < history.length ? history.splice(hole, 1)[0] : null;
+		const moves = history
+			.toReversed()
+			.map((save) => [save.getPath(), slotPath(save.getSaveID() + 1)]);
+		let backup = null;
+		if (pruned) {
+			// Hold the pruned entry until the new slot succeeds. The browser also
+			// commits all changes together; direct filesystems can reverse the moves.
+			const prefix = pathJoin(root, `.${pruned.getSlotName()}.pruned`);
+			backup = prefix;
+			for (let suffix = 1; dirExists(backup) || fileExists(backup); suffix++)
+				backup = `${prefix}.${suffix}`;
+			moves.unshift([pruned.getPath(), backup]);
+		}
+
+		const destination = slotPath(index);
+		let complete = 0;
+		let startedWrite = false;
+		let result = GEM_ERROR;
+		try {
+			for (const [from, to] of moves) {
+				if (!renameDirectory(from, to)) return this.#saveFailed();
+				complete++;
+			}
+			if (dirExists(destination) || fileExists(destination)) return this.#saveFailed();
+			startedWrite = true;
+			result = this.#writeSlot(index, slotname, preview, false, feedback);
+			return result;
+		} finally {
+			if (result === GEM_OK) {
+				if (backup) deleteSavePath(backup);
+			} else {
+				if (startedWrite) deleteSavePath(destination);
+				while (complete > 0) {
+					const [from, to] = moves[--complete];
+					renameDirectory(to, from);
+				}
+			}
+		}
+	}
+
 	/**
 	 * CreateSaveGame for a named slot (SaveGameIterator.cpp:627–698). An existing save
 	 * is replaced in its index; otherwise the next free index after the savegame.2da
 	 * rows and every existing slot is used. Services: canSave, doSaveGame,
 	 * displayMsgCentered, loadTable, saveGameAREExtractor.
 	 */
-	createSaveGame(save, slotname, preview, force = false) {
+	createSaveGame(save, slotname, preview, force = false, displaySuccess = true) {
 		const services = this.services;
-		if (!slotname) return GEM_ERROR;
+		if (!validSlotName(slotname)) return GEM_ERROR;
 		const cannotSave = services.canSave?.() ?? 0;
 		if (cannotSave && !force) return cannotSave;
 
@@ -114,12 +250,8 @@ export class SaveGameIterator {
 		let overrideRunning = false;
 		if (save) {
 			index = save.getSaveID();
-			const extractor = services.saveGameAREExtractor;
-			if (extractor?.isRunningSaveGame(save)) {
-				overrideRunning = true;
-				if (extractor.createCacheBlob() === GEM_ERROR) return GEM_ERROR;
-			}
-			this.deleteSaveGame(save);
+			overrideRunning = this.#replaceSave(save);
+			if (overrideRunning === GEM_ERROR) return GEM_ERROR;
 		} else {
 			// leave space for autosaves (savegame.2da holds the hardcoded slot names)
 			index = 7;
@@ -139,13 +271,36 @@ export class SaveGameIterator {
 			}
 		}
 
+		return this.#writeSlot(
+			index,
+			slotname,
+			preview,
+			overrideRunning,
+			displaySuccess && HCStrings.SaveSuccess,
+		);
+	}
+
+	#replaceSave(save) {
+		if (!save) return false;
+		const extractor = this.services.saveGameAREExtractor;
+		const overrideRunning = extractor?.isRunningSaveGame(save) ?? false;
+		if (overrideRunning && extractor.createCacheBlob() === GEM_ERROR) return GEM_ERROR;
+		if (!this.deleteSaveGame(save)) return GEM_ERROR;
+		return overrideRunning;
+	}
+
+	#writeSlot(index, slotname, preview, overrideRunning, feedback) {
 		const path = this.createSavePath(index, slotname);
-		if (path === null || !services.doSaveGame?.(path, overrideRunning, preview)) {
-			services.displayMsgCentered?.(HCStrings.CantSave);
-			return GEM_ERROR;
+		if (path === null || !this.services.doSaveGame?.(path, overrideRunning, preview)) {
+			return this.#saveFailed();
 		}
-		services.displayMsgCentered?.(HCStrings.SaveSuccess);
+		if (feedback) this.services.displayMsgCentered?.(feedback);
 		return GEM_OK;
+	}
+
+	#saveFailed() {
+		this.services.displayMsgCentered?.(HCStrings.CantSave);
+		return GEM_ERROR;
 	}
 
 	/** CreateSavePath (SaveGameIterator.cpp:547–566) — a fresh, empty slot folder. */
@@ -160,9 +315,7 @@ export class SaveGameIterator {
 
 	/** DeleteSaveGame (SaveGameIterator.cpp:706–714). */
 	deleteSaveGame(game) {
-		if (!game) return;
-		delTree(game.getPath(), false);
-		removeDirectory(game.getPath());
+		return game ? deleteSavePath(game.getPath()) : false;
 	}
 
 	#buildSaveGame({ path, slotname, name, id }) {
@@ -202,6 +355,44 @@ export class SaveGameIterator {
 			parseGameDate: (stream) => parseGameDate(stream, this.services),
 		});
 	}
+}
+
+const sameSlotName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+function numberedSlot(saves, index, slotname, table) {
+	const candidates = saves.filter((save) => save.getSaveID() === index);
+	if (!candidates.length) return null;
+	const match = candidates.find((save) => sameSlotName(save.getName(), slotname));
+	if (match) return match;
+	// A quicksave's age can also be another numbered slot's index (e.g. Final-Save).
+	// Keep that different series while replacing a stale title at the reserved index.
+	const quickNames = new Set();
+	for (let row = 0; row < (table.getRowCount?.() ?? 0); row++) {
+		if (strtosigned(table.queryField(row, 1)).val)
+			quickNames.add(table.queryField(row, 0).toLowerCase());
+	}
+	return candidates.find((save) => !quickNames.has(save.getName().toLowerCase()));
+}
+
+/** GetHole (SaveGameIterator.cpp:181–193) returns the first zero bit. */
+function getHole(age) {
+	let mask = 1;
+	let hole = 0;
+	while (age & mask) {
+		mask <<= 1;
+		hole++;
+	}
+	return hole;
+}
+
+function deleteSavePath(path) {
+	delTree(path, false);
+	return removeDirectory(path);
+}
+
+/** The VFS receives a single slot name (SaveGameIterator.h:16). */
+function validSlotName(name) {
+	return typeof name === "string" && name.length > 0 && !/[/\\\p{Cc}]/u.test(name);
 }
 
 /** The slot folder name, fmt "{:09d}-{}" (SaveGameIterator.cpp:556,683). */

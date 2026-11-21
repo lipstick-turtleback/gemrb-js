@@ -4,11 +4,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GUIColors } from "../src/core/DisplayMessage.js";
 import { GEM_ERROR, GEM_OK } from "../src/core/errors.js";
+import { AF_DIALOG } from "../src/core/GameScript/ScriptFlags.js";
 import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { doSaveGame, SaveGameIterator } from "../src/core/SaveGameIterator.js";
+import { canSave, doSaveGame, SaveGameIterator } from "../src/core/SaveGameIterator.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { FileStream } from "../src/core/Streams/FileStream.js";
+import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import {
 	delTree,
 	dirExists,
@@ -19,7 +22,9 @@ import {
 	setPlatformFilesystem,
 	unlinkFile,
 } from "../src/core/System/VFS.js";
+import { Table } from "../src/core/Table.js";
 import { setVideoDriver, Video } from "../src/core/Video/Video.js";
+import { GA, IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { BMPImporter } from "../src/plugins/BMPImporter/BMPImporter.js";
 import { BMPWriter } from "../src/plugins/BMPWriter/BMPWriter.js";
@@ -61,6 +66,90 @@ function sprite(bytes) {
 	assert.ok(importer.import({ name: "TEST", bytes }));
 	return importer.getSprite2D();
 }
+
+test("CanSave checks BG2 and EE restrictions in GemRB order", () => {
+	const pos = { x: 12, y: 34 };
+	const area = {
+		getNextTrap: (start, flags) => {
+			assert.deepEqual([start, flags], [0, 1]);
+			return { trap: null };
+		},
+		isNoSave: () => false,
+		anyEnemyNearPoint: () => false,
+		getAllActorsInRadius: (center, flags, radius) => {
+			assert.deepEqual([center, flags, radius], [pos, GA.NO_DEAD | GA.NO_UNSCHEDULED, 15]);
+			return [];
+		},
+	};
+	const actor = {
+		Pos: pos,
+		getStat: () => 0,
+		getCurrentArea: () => area,
+		fxqueue: { hasEffect: () => null },
+	};
+	const game = {
+		combatCounter: 0,
+		getCurrentArea: () => area,
+		getPC: () => actor,
+		getPartySize: () => 1,
+	};
+	const feedback = [];
+	const services = {
+		game,
+		actionFlags: { 1: AF_DIALOG },
+		gameControl: { inCutSceneMode: () => false, inDialog: () => false },
+		displayMessage: {
+			displayMsgCentered: (ref) => feedback.push(ref),
+			getColor: (color) => color,
+			displayStringRef: (...args) => feedback.push(args),
+		},
+	};
+	assert.equal(canSave(services), GEM_OK);
+	assert.deepEqual(feedback, []);
+
+	const checks = [
+		[services.gameControl, "inCutSceneMode", () => true, 1, HCStrings.CantSave],
+		[services, "currentStore", {}, 1, HCStrings.CantSaveStore],
+		[services, "gameControl", null, GEM_ERROR, HCStrings.CantSave],
+		[services.gameControl, "inDialog", () => true, 2, HCStrings.CantSaveDialog],
+		[game, "combatCounter", 1, 3, HCStrings.CantSaveCombat],
+		[area, "getNextTrap", () => ({ trap: {} }), 10, HCStrings.CantSave],
+		[area, "isNoSave", () => true, 4, HCStrings.CantSave],
+		[
+			actor,
+			"getStat",
+			(stat) => (stat === IE.IE_STATE_ID ? IE.STATE_MINDLESS : 0),
+			5,
+			HCStrings.CantSaveNoCtrl,
+		],
+		[actor, "getCurrentArea", () => null, 6, HCStrings.CantSave],
+		[area, "anyEnemyNearPoint", () => true, 7, HCStrings.CantSaveMonsters],
+		[
+			actor.fxqueue,
+			"hasEffect",
+			() => ({ Parameter1: 123, Parameter2: 1 }),
+			9,
+			[123, GUIColors.XPCHANGE, STRING_FLAGS.SOUND],
+		],
+		[
+			area,
+			"getAllActorsInRadius",
+			() => [{ getCurrentAction: () => ({ actionID: 1 }) }],
+			8,
+			HCStrings.CantSaveDialog2,
+		],
+	];
+	for (const [target, key, changed, result, message] of checks) {
+		const original = target[key];
+		target[key] = changed;
+		assert.equal(canSave(services), result, key);
+		assert.deepEqual(feedback.pop(), message, key);
+		target[key] = original;
+	}
+	game.combatCounter = 1;
+	services.gameControl.inCutSceneMode = () => true;
+	assert.equal(canSave(services), 1, "cutscene takes precedence over combat");
+});
 
 test("VFS writes go through the platform seam like mkdir/unlink/rmdir", (t) => {
 	const fs = mount(t);
@@ -202,6 +291,112 @@ test("CreateSaveGame reports refusals and failures", (t) => {
 	const failing = slotServices({ doSaveGame: () => false });
 	assert.equal(new SaveGameIterator(failing.services).createSaveGame(null, "Bad", null), GEM_ERROR);
 	assert.deepEqual(failing.messages, [HCStrings.CantSave]);
+});
+
+test("numbered saves use the table, preserve rejected slots and replace by index", (t) => {
+	const fs = mount(t);
+	const rows = [
+		["Auto-Save", "0"],
+		["Quick-Save", "1"],
+	];
+	let canSave = GEM_OK;
+	const { services, messages, saved } = slotServices({
+		loadTable: (name) => {
+			assert.equal(name, "savegame");
+			return { queryField: (row, col) => rows[row]?.[col] };
+		},
+		canSave: () => canSave,
+	});
+	const iterator = new SaveGameIterator(services);
+	assert.equal(iterator.createSaveGameAtIndex(0, null), GEM_OK);
+	assert.equal(iterator.createSaveGameAtIndex(1, null), GEM_OK);
+	assert.deepEqual(messages, [HCStrings.SaveSuccess, HCStrings.QSaveSuccess]);
+	assert.equal(iterator.getSaveGame("auto-save"), null);
+	const autosave = iterator.getSaveGame("Auto-Save");
+	assert.equal(autosave.getSaveID(), 0);
+	fs.addFile(`${autosave.getPath()}/stale.bmp`, "old");
+
+	canSave = 3;
+	assert.equal(iterator.createSaveGameAtIndex(0, null), 3);
+	assert.equal(fileExists(`${autosave.getPath()}/stale.bmp`), true);
+	canSave = GEM_OK;
+	rows[0][0] = "New Auto-Save";
+	assert.equal(iterator.createSaveGameAtIndex(0, null, false), GEM_OK);
+	assert.equal(dirExists(autosave.getPath()), false);
+	assert.equal(iterator.createSaveGameAtIndex(-1, null), GEM_ERROR);
+	assert.deepEqual(messages, [HCStrings.SaveSuccess, HCStrings.QSaveSuccess]);
+	assert.deepEqual(saved, [
+		"save/000000000-Auto-Save",
+		"save/000000001-Quick-Save",
+		"save/000000000-New Auto-Save",
+	]);
+});
+
+test("multiple quicksaves age by the first zero bit and preserve other numbered slots", (t) => {
+	const fs = mount(t);
+	const table = new Table(
+		"2DA V1.0\nAuto-Save\nNAME QSAVE\n0 Auto-Save 0\n1 Quick-Save 1\n2 Final-Save 0",
+	);
+	let payload = 0;
+	let refusal = GEM_OK;
+	let failWrite = false;
+	const { services } = slotServices({
+		loadTable: () => table,
+		canSave: () => refusal,
+		doSaveGame(path) {
+			fs.addFile(`${path}/BALDUR.bmp`, Uint8Array.of(payload));
+			return !failWrite;
+		},
+	});
+	const iterator = new SaveGameIterator(services);
+	const save = () => iterator.createSaveGameAtIndex(1, null, true, true);
+	const history = () =>
+		iterator
+			.getSaveGames()
+			.map((slot) => [
+				slot.getSaveID(),
+				slot.getName(),
+				fs.openSync(`${slot.getPath()}/BALDUR.bmp`).readSync(0, 1)[0],
+			]);
+	payload = 1;
+	assert.equal(save(), GEM_OK);
+	payload = 2;
+	assert.equal(save(), GEM_OK);
+	payload = 9;
+	assert.equal(iterator.createSaveGameAtIndex(2, null), GEM_OK);
+	const twoSaves = [
+		[1, "Quick-Save", 2],
+		[2, "Final-Save", 9],
+		[2, "Quick-Save", 1],
+	];
+	assert.deepEqual(history(), twoSaves);
+
+	refusal = 3;
+	assert.equal(save(), 3);
+	assert.deepEqual(history(), twoSaves);
+	refusal = GEM_OK;
+	failWrite = true;
+	assert.equal(save(), GEM_ERROR, "a partial new write restores the pruned and renamed saves");
+	assert.deepEqual(history(), twoSaves);
+	assert.equal(
+		fs.listSync("save").some((name) => name.startsWith(".")),
+		false,
+	);
+	failWrite = false;
+	for (payload = 3; payload <= 6; payload++) assert.equal(save(), GEM_OK);
+	assert.deepEqual(history(), [
+		[1, "Quick-Save", 6],
+		[2, "Final-Save", 9],
+		[2, "Quick-Save", 5],
+		[6, "Quick-Save", 1],
+	]);
+	assert.equal(iterator.createSaveGameAtIndex(1, null), GEM_OK);
+	assert.deepEqual(history(), [
+		[1, "Quick-Save", 7],
+		[2, "Final-Save", 9],
+		[2, "Quick-Save", 5],
+		[6, "Quick-Save", 1],
+	]);
 });
 
 test("DoSaveGame swaps areas out, writes state, then portraits and the preview", (t) => {

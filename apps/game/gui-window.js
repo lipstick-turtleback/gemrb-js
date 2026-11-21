@@ -6,6 +6,7 @@
 import {
 	bindLoadWindow,
 	bindRecordsWindow,
+	bindSaveWindow,
 	ControlType,
 	createWindowFromChu,
 	EventMgr,
@@ -169,10 +170,58 @@ function mountCaption(overlay, win, control, activate) {
 	};
 }
 
+/** CHU geometry with native text entry, selection and IME. */
+function mountTextEdit(layer, win, control, repaint, label) {
+	const multiline = control.ControlType === ControlType.TEXTAREA;
+	const input = document.createElement(multiline ? "textarea" : "input");
+	if (!multiline) {
+		input.type = "text";
+		input.maxLength = control.maxLength;
+	}
+	input.className = "chu-edit";
+	input.dataset.controlId = control.controlId;
+	input.setAttribute("aria-label", label);
+	if (control.font) input.style.fontSize = `${Math.max(1, control.font.LineHeight - 1)}px`;
+	if (control.textColor) {
+		const { r, g, b } = control.textColor;
+		input.style.color = `rgb(${r}, ${g}, ${b})`;
+	}
+	input.addEventListener("focus", () => win.setFocused(control));
+	let composing = false;
+	const edit = () => {
+		if (composing) return;
+		control.setText(input.value);
+		repaint();
+	};
+	input.addEventListener("input", (event) => {
+		if (!event.isComposing) edit();
+	});
+	input.addEventListener("compositionstart", () => {
+		composing = true;
+	});
+	input.addEventListener("compositionend", () => {
+		composing = false;
+		edit();
+	});
+	layer.appendChild(input);
+	return () => {
+		const origin = control.convertPointToWindow(new Point());
+		const frame = clipToContent(control, new Region(origin, control.frame.size));
+		input.hidden = !control.isVisible() || frame.size.isInvalid();
+		input.disabled = control.isDisabled();
+		const text = control.queryText();
+		const value = multiline ? text.replace(/\r\n?/gu, "\n") : text;
+		if (!composing && input.value !== value) input.value = value;
+		input.style.inset = `${frame.y}px auto auto ${frame.x}px`;
+		input.style.width = `${frame.w}px`;
+		input.style.height = `${frame.h}px`;
+	};
+}
+
 function tabStops(layer) {
-	return [...layer.querySelectorAll('[tabindex="0"], .chu-button:enabled')].filter(
-		(element) => !element.hidden,
-	);
+	return [
+		...layer.querySelectorAll('[tabindex="0"], .chu-button:enabled, .chu-edit:enabled'),
+	].filter((element) => !element.hidden);
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
@@ -188,6 +237,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
 	const records = chuName === "GUIREC" && services.pc;
 	const load = chuName === "GUILOAD" && services.onLoad;
+	const save = chuName === "GUISAVE" && services.onSave;
+	const slotMenu = load || save;
 	const confirmationBytes = load ? await eng.scheduler.getBytes("GUIOPT", extToType("chu")) : null;
 	if (load && !confirmationBytes) return null;
 	const confirmation = confirmationBytes && parseChu(confirmationBytes, "GUIOPT");
@@ -209,6 +260,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			hasFeature,
 		});
 	const win = createWindow(winIndex);
+	const getString = (ref) => eng.getString(ref);
 	if (load) {
 		bindLoadWindow(win, {
 			saves: eng.getSaveGames(),
@@ -237,6 +289,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			gameData: eng.gameData,
 			time: eng.time,
 			getString: (ref) => eng.getString(ref),
+			createString: eng.createString,
 		});
 	}
 
@@ -249,13 +302,14 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 
 	const overlay = document.createElement("div");
 	overlay.className = "chu-preview";
-	if (load) overlay.classList.add("chu-load");
+	if (slotMenu) overlay.classList.add("chu-slot-menu");
 	overlay.tabIndex = 0;
 	overlay.style.width = `${w.width}px`;
 	overlay.style.height = `${w.height}px`;
 	overlay.style.left = `max(0px, calc(50% - ${w.width / 2}px))`;
 	overlay.style.top = `max(0px, calc(50% - ${w.height / 2}px))`;
 	overlay.appendChild(canvas);
+	let viewportObserver = null;
 	const events = new EventMgr({
 		windowManager: manager,
 		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
@@ -267,18 +321,24 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		layer.style.inset = `${y}px auto auto ${x}px`;
 		layer.style.width = `${window.frame.w}px`;
 		layer.style.height = `${window.frame.h}px`;
-		if (load || window !== win) {
+		if (slotMenu || window !== win) {
 			layer.setAttribute("role", "dialog");
 			layer.setAttribute("aria-modal", "true");
 			layer.setAttribute(
 				"aria-label",
-				load ? eng.getString(15590) : eng.getString(window.windowId === 12 ? 18003 : 11946),
+				getString(
+					load
+						? 15590
+						: save
+							? 15588
+							: ({ 12: 18003, 17: 10645, 23: 18003 }[window.windowId] ?? 11946),
+				),
 			);
 		}
 		const textIds = new Map();
 		const updates = [];
 		for (const ctrl of window.controls) {
-			if (!ctrl.isVisible() || !ctrl.textContainer?.lines.length) continue;
+			if (!ctrl.isVisible() || ctrl.editable || !ctrl.textContainer?.lines.length) continue;
 			const id = `${chuName}-${window.windowId}-text-${ctrl.controlId}`;
 			textIds.set(ctrl, id);
 			updates.push(mountTextArea(layer, window, ctrl, id));
@@ -292,9 +352,14 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		for (const ctrl of window.controls) {
 			if (ctrl.ControlType === ControlType.SCROLLBAR) {
 				updates.push(mountScrollbar(layer, window, ctrl, textIds.get(ctrl.textarea)));
+			} else if (ctrl.ControlType === ControlType.EDIT || ctrl.editable) {
+				const label = ctrl.editable
+					? getString(18003)
+					: window.getControl(0x10000000)?.text || "Save game name";
+				updates.push(mountTextEdit(layer, window, ctrl, repaint, label));
 			} else if (
 				(ctrl.ControlType === ControlType.BUTTON && ctrl.text) ||
-				(ctrl.ControlType === ControlType.LABEL && (load || window !== win))
+				(ctrl.ControlType === ControlType.LABEL && (slotMenu || window !== win))
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate));
 			}
@@ -367,23 +432,42 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			const x = window.frame.x - win.frame.x;
 			const y = window.frame.y - win.frame.y;
 			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
-			drawView(window, x, y, window === win && !load);
+			drawView(window, x, y, window === win && !slotMenu);
 			layer.inert = modal !== null && window !== modal;
 			// Parent text is above the composed canvas, so hide it under the modal.
 			layer.style.visibility = layer.inert ? "hidden" : "";
 			for (const update of updates) update();
 		}
-		if (focusedWindow !== focus) {
+		const changedWindow = focusedWindow !== focus;
+		const control = focus?.focusedView();
+		if (changedWindow || control?.editable) {
 			focusedWindow = focus;
 			const current = layers.get(focus);
 			const stops = current ? tabStops(current.layer) : [];
-			const id = focus?.focusedView()?.controlId;
-			const element = stops.includes(current?.lastFocused)
-				? current.lastFocused
-				: stops.find((stop) => id != null && Number(stop.dataset.controlId) === id);
-			(element ?? (modal ? stops[0] : null) ?? overlay).focus({ preventScroll: true });
+			const id = control?.controlId;
+			const element =
+				changedWindow && stops.includes(current?.lastFocused)
+					? current.lastFocused
+					: stops.find((stop) => id != null && Number(stop.dataset.controlId) === id);
+			const target = element ?? (changedWindow ? ((modal ? stops[0] : null) ?? overlay) : null);
+			if (target && target !== document.activeElement) target.focus({ preventScroll: true });
 		}
 	};
+	if (save) {
+		bindSaveWindow(win, {
+			saves: eng.getSaveGames(),
+			getString,
+			loadWindow: (id) => createWindow(chu.windows.findIndex((window) => window.windowId === id)),
+			preview: services.preview,
+			chapter: eng.game.getGlobal("CHAPTER", 0),
+			onSave: services.onSave,
+			onDelete: services.onDelete,
+			onSlotsChanged: () => {
+				if (overlay.isConnected) repaint();
+			},
+		});
+		win.displayModal();
+	}
 	bindPointer(overlay, win, events, repaint);
 	const dispatchKey = (event) => {
 		if (event.key === "Tab") {
@@ -404,6 +488,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			return;
 		}
 		if (event.metaKey) return;
+		if (event.target.matches?.(".chu-edit")) {
+			if (event.isComposing) return;
+			if (event.key !== "Escape" && !(event.target.tagName === "INPUT" && event.key === "Enter"))
+				return;
+		}
 		const key = keyEventFromDom(event);
 		if (key && events.dispatchEvent(key)) {
 			event.preventDefault();
@@ -414,12 +503,27 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	overlay.addEventListener("keyup", dispatchKey);
 	win.setEventHandler(WindowAction.Closed, () => {
 		manager.cancelPointerTracking();
+		viewportObserver?.disconnect();
 		overlay.remove();
 		services.onClose?.(overlay);
 	});
 	repaint();
 	return {
 		overlay,
+		attach(stage) {
+			stage.appendChild(overlay);
+			if (!slotMenu) return;
+			// Keep the whole CHU visible on browser viewports smaller than the original UI.
+			const fit = () => {
+				const scale = Math.min(1, stage.clientWidth / w.width, stage.clientHeight / w.height);
+				overlay.style.transform = `scale(${scale})`;
+				overlay.style.left = `${(stage.clientWidth - w.width * scale) / 2}px`;
+				overlay.style.top = `${(stage.clientHeight - w.height * scale) / 2}px`;
+			};
+			viewportObserver = new ResizeObserver(fit);
+			viewportObserver.observe(stage);
+			fit();
+		},
 		hasModal: () => Boolean(manager.modalWindow()),
 		close() {
 			for (const window of [...manager.windows]) window.close();
@@ -432,9 +536,10 @@ function bindPointer(overlay, win, events, repaint) {
 	let activePointer = null;
 	const dispatch = (event, type, delta) => {
 		const rect = overlay.getBoundingClientRect();
+		if (!rect.width || !rect.height) return;
 		const pos = new Point(
-			win.frame.x + Math.floor(event.clientX - rect.left),
-			win.frame.y + Math.floor(event.clientY - rect.top),
+			win.frame.x + Math.floor(((event.clientX - rect.left) * win.frame.w) / rect.width),
+			win.frame.y + Math.floor(((event.clientY - rect.top) * win.frame.h) / rect.height),
 		);
 		events.dispatchEvent({
 			type,
@@ -447,7 +552,7 @@ function bindPointer(overlay, win, events, repaint) {
 		if (overlay.isConnected) repaint();
 	};
 	overlay.addEventListener("pointerdown", (event) => {
-		if (activePointer !== null || event.button !== 0) return;
+		if (activePointer !== null || event.button !== 0 || event.target.closest(".chu-edit")) return;
 		event.preventDefault();
 		const target = event.target.closest(".chu-text-area, .chu-scrollbar, .chu-button") ?? overlay;
 		target.focus({ preventScroll: true });
@@ -474,6 +579,7 @@ function bindPointer(overlay, win, events, repaint) {
 	overlay.addEventListener(
 		"wheel",
 		(event) => {
+			if (event.target.closest("textarea.chu-edit")) return;
 			event.preventDefault();
 			// SDL convention, as in the world input adapter: each DOM event is one click,
 			// scaled by the speed (SDL20Video.cpp:919–938). View.cpp:749–770 divides it back out.
@@ -483,7 +589,9 @@ function bindPointer(overlay, win, events, repaint) {
 		},
 		{ passive: false },
 	);
-	overlay.addEventListener("contextmenu", (event) => event.preventDefault());
+	overlay.addEventListener("contextmenu", (event) => {
+		if (!event.target.closest(".chu-edit")) event.preventDefault();
+	});
 }
 
 /** GUIREC.py UpdateRecordsWindow control IDs (0x10000000 + offset). */

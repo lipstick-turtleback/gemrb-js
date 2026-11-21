@@ -3,14 +3,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Button } from "../src/core/GUI/Button.js";
+import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
+import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { ieStrRef } from "../src/core/ie_types.js";
 import { Point, Region } from "../src/core/Region.js";
+import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
 import { Table } from "../src/core/Table.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
@@ -212,4 +216,116 @@ test("Records opens Information as a modal with live party shares and closes by 
 	assert.equal(reopened.getControl(0x10000013).text, "0%");
 	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
 	assert.deepEqual(manager.windows, [records]);
+});
+
+test("Records biography follows export, Clear, Revert, Done and Escape rules", () => {
+	const manager = new WindowManager();
+	const frame = new Region(0, 0, 200, 200);
+	const records = manager.createWindow(2, frame);
+	const add = (window, id, control) => {
+		control.controlId = id;
+		window.addSubview(control);
+	};
+	add(records, 50, new Button(frame));
+	const font = new Font(null, 10, 8);
+	const loadWindow = (id) => {
+		const window = manager.createWindow(id, frame);
+		for (const button of id === 17 ? [7, 8, 9] : [1, 2, 3, 5])
+			add(window, button, new Button(frame));
+		if (id === 23) {
+			const original = new TextEdit(new Region(20, 30, 120, 100));
+			original.font = font;
+			add(window, 4, original);
+			add(window, 6, new ScrollBar(frame));
+		}
+		return window;
+	};
+	const ref = ieStrRef.BIO_START + 1;
+	const defaultBio = 33347;
+	const importedBio = 94000;
+	let flags = 0;
+	const actor = {
+		InParty: 2,
+		StrRefs: { [Verbal.Bio]: defaultBio },
+		getStat: () => flags,
+		getVerbalConstant(index) {
+			return this.StrRefs[index];
+		},
+	};
+	const strings = new Map([
+		[defaultBio, "Standard biography"],
+		[importedBio, "Imported biography"],
+	]);
+	const updates = [];
+	bindRecordsWindow(records, actor, {
+		loadWindow,
+		getString: (ref) => strings.get(ref) ?? "",
+		createString(ref, text) {
+			const saved = ref === importedBio ? ieStrRef.OVERRIDE_START : ref;
+			updates.push([saved, text]);
+			strings.set(saved, text);
+			return saved;
+		},
+	});
+	const press = (window, id) => window.getControl(id).performAction(ControlAction.Click);
+	assert.equal(press(records, 50), true);
+	let customize = manager.modalWindow();
+	assert.equal(customize.windowId, 17);
+	assert.equal(press(customize, 9), false);
+	press(customize, 8);
+	flags = IE.MC_EXPORTABLE;
+	press(records, 50);
+	customize = manager.modalWindow();
+	const openEditor = () => {
+		assert.equal(press(customize, 9), true);
+		const editor = manager.modalWindow();
+		assert.equal(editor.windowId, 23);
+		assert.equal(editor.getControl(6), null);
+		const field = editor.getControl(4);
+		assert.equal(field.ControlType, ControlType.TEXTAREA);
+		assert.equal(field.editable, true);
+		assert.equal(field.font, font);
+		assert.equal(editor.focusedView(), field);
+		return { editor, field };
+	};
+	let { editor, field } = openEditor();
+	assert.equal(field.queryText(), "Standard biography");
+	assert.equal(press(editor, 3), false);
+	editor.setFocused(editor.getControl(5));
+	press(editor, 5);
+	assert.equal(editor.focusedView(), field);
+	assert.equal(field.queryText(), "");
+	field.setText("Draft\nSecond paragraph");
+	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+	assert.equal(manager.modalWindow(), customize);
+	assert.equal(actor.StrRefs[Verbal.Bio], defaultBio);
+	assert.deepEqual(updates, []);
+
+	({ editor, field } = openEditor());
+	press(editor, 5);
+	const biography = "Custom biography\nSecond paragraph";
+	field.setText(biography);
+	press(editor, 1);
+	assert.equal(actor.StrRefs[Verbal.Bio], ref);
+	assert.deepEqual(updates, [[ref, biography]]);
+	({ editor, field } = openEditor());
+	assert.equal(field.queryText(), biography);
+	assert.equal(press(editor, 3), true);
+	assert.equal(field.queryText(), "Standard biography");
+	press(editor, 1);
+	assert.equal(actor.StrRefs[Verbal.Bio], defaultBio);
+	assert.deepEqual(updates, [[ref, biography]]);
+
+	actor.StrRefs[Verbal.Bio] = importedBio;
+	({ editor, field } = openEditor());
+	assert.equal(field.queryText(), "Imported biography");
+	field.setText("Changed imported biography");
+	press(editor, 2);
+	assert.equal(actor.StrRefs[Verbal.Bio], importedBio);
+	assert.deepEqual(updates, [[ref, biography]]);
+	({ editor, field } = openEditor());
+	field.setText("Changed imported biography");
+	press(editor, 1);
+	assert.equal(actor.StrRefs[Verbal.Bio], ieStrRef.OVERRIDE_START);
+	assert.deepEqual(updates.at(-1), [ieStrRef.OVERRIDE_START, "Changed imported biography"]);
 });

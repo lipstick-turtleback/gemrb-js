@@ -9,7 +9,9 @@
 [2026-11-19](archive/decisions-2026-11-19.md) and
 [2026-11-20 drawing and early parity sweeps](archive/decisions-2026-11-20-drawing-and-parity.md) and
 [2026-11-20 action and level parity](archive/decisions-2026-11-20-action-and-level-parity.md) and
-[2026-11-21 early parity](archive/decisions-2026-11-21-early-parity.md) preserve the earlier
+[2026-11-21 early parity](archive/decisions-2026-11-21-early-parity.md) and
+[2026-11-21 party, actors and GUI](archive/decisions-2026-11-21-party-and-gui.md) and
+[2026-11-21 inventory and actor rules](archive/decisions-2026-11-21-inventory-and-actor-rules.md) preserve the earlier
 entries, dates and headings. Append new decisions at the end of this file.
 Record the reason and authority for each decision. Put behavioral detail in
 [engine specs](specs/) and use [port status](port-status.md) for progress.
@@ -41,358 +43,6 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   BG2 demo data, Biome and the web build before committing. The owner
   deferred Playwright until full code parity so the settled host can be
   tested against the direct runtime. [Repository rules](../../AGENTS.md)
-
-## 2026-11-21 — Party join/leave, SetPersistent, CreateStats
-
-- `Game.joinParty` is now the full JoinParty (Game.cpp:433–508). The previous version left out:
-  - EF_PORTRAIT;
-  - the default `JP_JOIN`;
-  - protagonist-portrait replacement via portrait.2da;
-  - setting party reputation from the first joiner;
-  - the `trigger_joins` trigger;
-  - JP_OVERRIDE, which drops a stored NPC copy with the same script name;
-  - `SELECT_NORMAL|SELECT_QUIET`.
-- `Game.leaveParty` is now the full LeaveParty (Game.cpp:335–388). The previous version left out:
-  - EF_PORTRAIT;
-  - the HAS_DPLAYER script reset and MULTIJ dialog;
-  - EA_NEUTRAL;
-  - returning critical items through MoveItemCore under SELLABLE_CRITS_NO_CONV;
-  - `trigger_leaves`;
-  - the `NPCs.size() - 1` return value.
-- Join, leave, AddNPC and DelPC all selected through `services.selectActor`. That reached
-  `GameControl.selectActor(whom, type)` with an actor object where a PC index belongs, so nothing
-  was ever selected or deselected. They now call `Game.selectActor(actor, select, flags)`, as
-  upstream does.
-- `Actor.setPersistent` is now ported (Actor.cpp:5755–5776): CreateStats, InitButtons, and
-  weapon quick slots via the static `Inventory::GetWeaponSlot(i)`. It replaces the unset
-  `initPersistentStats` hook.
-- `Actor.createStats` now builds `new PCStatsStruct()` (Actor.cpp:6522–6527). It replaces the
-  `createPCStats` service, which fell back to `{}`.
-- Attempted and reverted: making the inventory a member created in the Actor constructor
-  (Actor.h:478, Actor.cpp:267–270). About 12 tests build actors that rely on having no inventory or
-  an injected one. Still CREImporter-created, recorded as follow-up.
-
-## 2026-11-21 — Ability bonuses reach actors; SetSpeed is CalculateSpeed
-
-- Boot gave actors only `getConstitutionBonus`, and that came from a CharGen duplicate. It read
-  hpconbon by row name, outside the ability tables. As a result every actor's strength to-hit,
-  strength damage, carry limit (`GetMaxEncumbrance`), dexterity AC/missile bonus, lore, wisdom XP,
-  weapon-style AC and monk bonuses were 0 in boot.
-- Boot now wires them to the faithful `GameData` ports of `core->Get*Bonus`: the ability tables
-  (Interface.cpp:75–138, 3955–4041) plus GetWeaponStyleBonus and GetMonkBonus. The CharGen
-  duplicate is deleted.
-- Demo check on AR0703: STR 18/50 gives to-hit +1, damage +3 and carry 220; STR 16 carries 150;
-  STR 14 carries 120.
-- `Actor.setSpeed` is now upstream's `walkScale = CalculateSpeed(feedback)` (Actor.h:719). Before,
-  it reimplemented the same logic through three unset hooks (`calculateSpeed`, `getMaxEncumbrance`,
-  `getMovementScales`/`encumbranceFeedback`). The faithful CalculateSpeed*/GetEncumbranceFactor
-  methods already existed.
-- Tests now drive that path through `getStrengthBonus`/`getAvatarStruct`.
-
-## 2026-11-21 — pcf_xp; stale Sprite2D tests; gold pool check
-
-- `pcf_xp` is ported (Actor.cpp:1258–1275), with the `GotLUFeedback` latch (Actor.h:499) and its
-  reset in pcf_level (:969). Every post_change_functions slot is now registered.
-- The GUIScript call `LUCommon.CanLevelUp` is the injected `canLevelUp`, backed by the existing
-  core/LevelUp.js port (LUCommon.py:80–145).
-- Demo check on AR0703: a level-7 fighter at 94,010 XP is not announced. At 130,000 XP it shows
-  HCStrings.LevelUp once, and further XP stays silent.
-- batch43-sprite2d tests: the uncommitted `Sprite2D.getIterator` builds the real
-  `PixelFormatIterator` over the sprite's pixels (Sprite2D.cpp:13–37), replacing the old
-  `format.makeIterator` stub hook. Three tests still fed a stub format with no pixels. They are
-  rewritten over a real paletted 2×2 buffer, and the suites are at 0 failures.
-- Gold pool, checked live: changing a party member's IE_GOLD moves it into the party pool
-  (pcf_gold). The debug party keeps per-member gold only because the gold is set before joining,
-  and the PCF runs on change, as upstream does.
-
-## 2026-11-21 — Actor owns its inventory (Actor.h:478)
-
-- Every Actor now creates its creature Inventory in the constructor (Actor.cpp:267–270: CREATURE
-  type, owner = this). ReadInventory still sizes it, and the CRE importer still installs its own
-  instance with the import services.
-- Thin deviation: an injected `services.inventory` stands in, for headless tests.
-- Removed SetMap's port concession `effinit && this.inventory`.
-  - That guard skipped the whole first-area block for actors without an inventory, including
-    upstream's early `IF_GOTAREA` return (Actor.cpp:5102).
-  - So an area transfer wrongly stamped the destination search map a second time.
-  - The area-transfer pin is corrected to upstream's order: source clear ×2, dest clear ×2, dest
-    block.
-- Tests now build realistic actors:
-  - a sized 39-slot inventory, matching CREImporter.cpp:898;
-  - an `a.inventory` fake instead of a `services.inventory` swapped in after construction.
-
-## 2026-11-21 — CHU slider sprites and step geometry
-
-- Sliders bind their MOS track and both BAM knob sprites from cycle zero.
-  The imported position is signed, and a missing knob leaves the track
-  visible (`CHUImporter.cpp:167–203`, `DataStream.cpp:76–81`).
-- Window previews draw backgrounds through the shared View pass, followed
-  by the knob at its authored origin plus the step offset. Headless tests
-  cover the two knob states, point selection, and shipped EE options
-  resources (`View.cpp:204–235`, `Slider.cpp:22–81`).
-
-## 2026-11-21 — CHU scrollbar sprites and vertical movement
-
-- Scrollbars inherit Control's bounded value and draw the authored BAM
-  cycle in the window preview. Zero or negative thumb travel is treated as
-  zero. Dragging keeps the grab offset local, addressing GemRB's shared
-  sprite mutation FIXME (`Control.cpp:119–145`, `ScrollBar.cpp:37–239`,
-  `ScrollBar.h:70–83`).
-- CHU binds an already-created text area or scrollbar by the reference's
-  low word and preserves the original dword for inspection. The regular
-  font at `0x0e` determines the line step. IESDP's CHU V1 table reverses the
-  names of the two font fields. GemRB and NearInfinity agree on their
-  order (`CHUImporter.cpp:258–289,337–373`, `TextArea.cpp:520–523,652–678`,
-  NearInfinity: `src/org/infinity/resource/chu/Control.java:214–222`).
-- The static preview keeps the linked controls at their authored window
-  positions. ScrollView will own the bar and scroll the text content when
-  its content view is ported (`ScrollView.cpp:111–147,179–217`).
-
-## 2026-11-21 — ScrollView content and TextArea ownership
-
-- A CHU TextArea expands to contain its authored scrollbar, updates its
-  margins, and reparents the bar into its ScrollView. The importer attaches
-  both controls to the window before linking so it can convert their
-  coordinates. The scroll view sets the range from the measured overflow
-  and hides the bar when the content fits (`TextArea.cpp:652–678`,
-  `CHUImporter.cpp:258–289,337–373`, `ScrollView.cpp:111–217`).
-- Content scrolling moves the view origin and keeps the bar's value in
-  sync. Window-relative drawing and clipping preserve the authored bar
-  location after reparenting. The preview remains static while text layout
-  and event dispatch are pending (`ScrollView.cpp:65–84,209–217,236–258,308–391`,
-  `View.cpp:194–201,319–338`).
-- Missing bars are left empty until the shared `SBGLOB` window template
-  is available. JavaScript detaches a replaced bar and clears its action
-  so callers can reuse it (`ScrollView.cpp:111–147`, `Control.cpp:44–55`).
-
-## 2026-11-21 — Plain TextArea measurement and BAM font lookup
-
-- TextArea feeds its measured text height into ScrollView. It uses
-  Font's bounded word measurement and reflows at the content width minus
-  the authored margins. Replacing text resets the origin before measuring
-  the new content (`Font.cpp:539–665`, `TextContainer.cpp:81–210,556–615`,
-  `TextArea.cpp:288–309,381–389,730–750`). The initial port covers
-  one plain font. Markup, drop caps, and editable text require the remaining
-  TextContainer span and cursor behavior.
-- BAM fonts now use cached animation factories for frame lookup, baseline,
-  line height, and glyph aliasing. State icon anchor corrections affect the
-  glyph only. The loader keeps RGBA glyph buffers for the existing preview
-  label projection (`BAMFontManager.cpp:34–100`).
-- The preview resolves the authored BAM font during CHU window creation.
-  Text content layout is ready for a browser text-area projection and for
-  porting the records script's stat overview (`GUIScripts/GUIREC.py:81–86,256–277`).
-
-## 2026-11-21 — Interactive CHU scrolling and record text
-
-- Window dispatches local hits, wheel events, and tracked drags. The web
-  preview converts DOM pointer coordinates and captures the primary pointer
-  so a scrollbar keeps receiving motion and releases outside the window.
-  Capture loss and preview close also reset the control (`Window.cpp:361–419,540–611`,
-  `View.cpp:662–684,749–770`, `EventMgr.h:250`, `ScrollBar.h:61`).
-- The JS records script adds lore, saves, and resistances to the authored
-  TextArea. Other stat sections, markup, and record button actions still
-  need ports. The preview rebuilds from the selected actor on open
-  (`GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635`).
-- Text rows are DOM elements positioned by the engine's layout and scroll
-  origin. They use the CHU foreground RGB and a system serif font. Canvas
-  remains the projection for existing window art and scrollbar sprites
-  (`CHUImporter.cpp:271–281`, `TextContainer.cpp:293–346`).
-
-## 2026-11-21 — Keyboard focus in CHU previews
-
-- The engine now routes keys through window-local hotkeys and the focused
-  view or its event proxy, with Escape closing the window and Enter
-  invoking a bound default control action. EventMgr owns the shared key
-  codes. Window's root scroll container is still pending
-  (`Window.cpp:293–314,463–483,629–695`, `View.cpp:67–74,686–699`,
-  `Control.cpp:70–93,326–333`, `EventMgr.h:31–58`).
-- A focused plain text area scrolls by ten pixels. Its scrollbar uses the
-  font line step and ignores arrow input during a pointer gesture
-  (`TextArea.cpp:739–746`, `ScrollView.cpp:294–299,354–379`,
-  `ScrollBar.cpp:241–262`). The browser supplies native Tab focus targets
-  for text areas and bars, forwards keyboard events to the CHU Window,
-  and restores canvas focus on close.
-
-## 2026-11-21 — Scrollable window roots and the BG2 scrollbar template
-
-- Window now inherits ScrollView. Its direct view children are the content
-  view and any root bar. Runtime CHU control lookup uses Window's control
-  collection, which includes authored bars reparented under TextArea.
-  Ancestor notifications track ownership, focus, and captured pointers
-  when a subtree moves (`Window.cpp:18–29,79–119`, `View.cpp:419–488`).
-- Window scrolls at the root on wheel input and on arrows left unhandled
-  by its focused control. Drawing leaves the backdrop and root bar fixed.
-  The preview recomputes the ancestor content clips for DOM text and
-  scrollbar hit targets (`Window.cpp:540–566,673–695`, `ScrollView.cpp:65–84`).
-- The BG2 preview supplies cached `GUISCRCW` sprites for the shared bar
-  template. Window and TextArea receive their own copies. A CHU-authored
-  scrollbar takes the place of the TextArea copy (`GUIScripts/Main.py:44–50`,
-  `GUIScripts/GUIClasses.py:15–41`, `GUIScript.cpp:2021–2042`,
-  `ScrollView.cpp:111–147`, `TextArea.cpp:214–235,652–678`).
-
-## 2026-11-21 — CRE import fills the actor's own inventory; seam cleanup
-
-- CREImporter no longer replaces the actor's inventory. ReadInventory (CREImporter.cpp:1088–1145)
-  now sizes the Actor's own constructor-made creature inventory (Actor.cpp:267–270) to 38+1 slots.
-  The actor is built with the same import services, so behaviour is unchanged.
-- With every actor owning an inventory, the `actor.inventory ?? services.inventory` fallbacks are
-  removed. They were in Actor (7 sites), Game.checkExpiry, StatTriggerLinks.invOf,
-  GSUtils.numItemsCore, ActionLinks and the FXOpcodes handlers.
-- The constructor's injected `services.inventory` remains the only headless-test stand-in.
-- The gsutils-cores case that pinned the removed fallback is dropped.
-- `Video/Pixels.js` was reformatted, formatter only, so `npm run check` has no errors.
-
-## 2026-11-21 — Actor::Panic ported; PanicMode values fixed
-
-- `Actor.panic` was an unset `services.panic` hook, so morale breaks, turn undead and the panic
-  action did nothing. It is now Actor::Panic (Actor.cpp:4040–4090):
-  - the already-panicked guard (action ids 184/85/124/29);
-  - party deselect;
-  - MoraleBerserk+mode-1 feedback and the Panic verbal;
-  - RunAway degrading to RandomWalk without an actor attacker;
-  - RunAwayFromNoInterrupt (RunAwayFrom under IWD_MAP_DIMENSIONS), RandomWalk or Berserk;
-  - STATE_PANIC, or IE_CHECKFORBERSERK=3 for Berserk;
-  - ReleaseCurrentAction + AddActionInFront.
-- Actors now get the global GenerateAction/GenerateActionDirect from the script compiler.
-- Added `PanicMode` (Actor.h:93–98: None, Berserk, RunAway, RandomWalk). Turn's two calls passed
-  `1 /* RunAway */`, which is Berserk upstream. They now pass `PanicMode.RunAway` (Actor.cpp:5422,
-  5451).
-- Demo check on AR0703: panicking an NPC from a PC queues action 184 and sets STATE_PANIC.
-
-## 2026-11-21 — ResetCommentTime from Rest/WalkTo; real CFGCache.boredTimeout
-
-- `Actor.rest` and `Actor.walkTo` called an unset `services.resetCommentTime` hook. They now call
-  the ported ResetCommentTime (Actor.cpp:11359–11368, called from Rest :9878 and WalkTo :8321).
-- ResetCommentTime read `services.boredTimeout ?? 0`, so it always took the "no timeout" branch and
-  zeroed party boredom. It now reads the ported `CFGCache.boredTimeout` (default 3000, "Bored
-  Timeout" in UpdateActorConfig, :98, 1583).
-- Tests now set CFGCache explicitly.
-
-## 2026-11-21 — Actors use the engine DisplayMessage; backstab feedback; token writes
-
-- Actors had a three-method `displaymsg` facade, so GetStringReference, DisplayConstantString and
-  DisplayConstantStringValue were unset hooks. Boot now gives actors the engine's DisplayMessage
-  (the one the script runtime already uses), and the facade is removed.
-- Backstab/sneak-attack feedback (Actor.cpp:9764, 9784–9813) now goes through it. That includes
-  ieStrRef::TOB_SEPTUPLE for ×7 and up, which was an unset `tobSeptuple` hook.
-- The multiplier line passed a TLK strref number to a text sink. It now uses
-  `displayStringNameRef`, the ieStrRef overload of DisplayStringName (DisplayMessage.cpp:343–348,
-  364–367), with STRING_FLAGS::SOUND.
-- `DisplayMessage.displayStringName` gains the GUIColors overload (:369–372). Callers passed
-  GUIColors values, which the facade had hidden; through the real object they threw on
-  `color.packed`.
-- The damage feedback tokens and LEVELDIF went through an unset `setTokenAsString` hook. They now
-  write the token dictionary directly, like SetTokenAsString (Interface.h:747–750).
-- Demo check on AR0703: BackstabDouble resolves to TLK 16471 through strings.2da.
-- The ledger JSON files are reformatted, with data unchanged, so `npm run check` has no errors.
-
-## 2026-11-21 — Turn Undead sees and judges alignment; touch rolls; SeeAnyOne range
-
-- `Actor.turn` began with `if (!services.canSee?.(…)) return`. That hook was never set, so Turn
-  Undead and the paladin/evil-cleric branch never did anything.
-- It now calls the ported GSUtils `canSee` (CanSee, Actor.cpp:5399) and StatTriggerLinks
-  `idAlignment(cleric, AL_EVIL)` (GameScript::ID_Alignment, :5404). The alignment check was an unset
-  `idAlignment`/`alEvil` hook pair.
-- Demo check on AR0703: the party cleric at turn level 20 records TurnedBy on an undead and destroys
-  a level-1 one.
-- The touch roll (Actor.cpp:11890) now uses `this.isReverseToHit()` instead of an unset hook.
-  Without the hook it always took the non-reversed branch.
-- SeeAnyOne's seen-by check (:7560, :8320) now calls Core `withinRange` instead of an unset hook.
-- Tests: the TurnedBy test's map now supplies line of sight and the cleric has a real evil
-  alignment, instead of `canSee`/`idAlignment` stubs. A new test pins "no line of sight, no
-  turning".
-
-## 2026-11-21 — InvalidSpellTarget, one GetSpellDistance, HasSource case, CreateDerivedStats bonus spells
-
-- `Actor.invalidSpellTarget(spellnum, caster, range)` (Actor.cpp:11262–11278) got the spell from an
-  unset `resolveSpellName` hook and the range from an unset `getSpellDistance` hook. The spell was
-  always "" and the distance always 0, so any ranged check failed. It now uses Spell.js
-  `resolveSpellNameFromNumber` (GSUtils.cpp:167–177) and `getSpellDistance`.
-- GetSpellDistance (GSUtils.cpp:2019–2046) was implemented twice, in Spell.js and ActionLinks.js.
-  - Spell.js keeps the single implementation and gains upstream's "Spell couldn't be found" error
-    log.
-  - The ActionLinks export is now a delegate that turns the runtime's point or null into a Point.
-- `EffectQueue.hasSource` compared SourceRef with `!==`. Upstream ResRef != is case-insensitive
-  (EffectQueue.cpp:2108–2118, ie_types.h:104).
-- `createDerivedStats` called `services.addBonusSpells`. That is unset; the default lives on
-  `svc()`, which RefreshEffects already uses. So AddBonusSpells (Actor.cpp:6209) never ran there.
-
-## 2026-11-21 — Gold feedback and tracking feedback through DisplayMessage
-
-- `Game.addGold` raised an unset `goldFeedback` hook. It now shows HCStrings.GotGold or LostGold in
-  GUIColors.GOLD through displaymsg (Game.cpp:1414–1427), with the clamped delta.
-- `Map.displayTrackString` (Map.cpp:3406–3431) used unset `displayConstantStringName`, `setToken`
-  and `displayStringName` hooks. It now:
-  - shows TrackingFailed or Tracking in LIGHTGREY;
-  - writes `<CREATURE>` into the token dictionary;
-  - shows the raw tracking strref through DisplayStringName(ieStrRef).
-- Boot hands maps the token dictionary and getString.
-- Skipped: `Map.getItemByDialog` is PST-only (Morte's head, dmhead/mertwyn) and stays a stub.
-
-## 2026-11-21 — ExecuteScript calls OverrideActions/IdleActions on the actor
-
-- `Scriptable.executeScript` reached `act->OverrideActions()` and `act->IdleActions(...)`
-  (Scriptable.cpp:340, 367) through `services` hooks.
-  - `idleActions` was never provided, so Actor::IdleActions did not run. That covers the
-    combat/cutscene comment-timer resets, existence sounds and the idle head-turn stance.
-  - `overrideActions` only worked because the Actor constructor wrote it into the shared services
-    object.
-- Both are now direct method calls on the actor, and the constructor no longer writes into the
-  services object.
-- `panicMode` is declared as in Actor.h:511. Upstream never assigns it, so IdleActions' panic guard
-  always passes.
-- The script-tick test now overrides the instance methods instead of passing services.
-
-## 2026-11-21 — Autopause, GetRandomEnemySeen, ActorSpottedByPlayer
-
-- Autopause was fully inert:
-  - actors had `autopause: () => {}`;
-  - their flag constants (`autopauseDead` …) were unset;
-  - the script runtime and maps had no hook.
-- Ported Interface::Autopause (Interface.cpp:4076–4101) once in boot and gave it to actors, the
-  script runtime and maps:
-  - it checks the "Auto Pause State" bit and calls SetPause(On, PF_QUIET);
-  - it shows ApUnusable+flag in red;
-  - with "Auto Pause Center" it centres on the target and selects it.
-- The AUTOPAUSE enum (Interface.h:170–182) now lives in Interface.js. Callers pass AUTOPAUSE.X
-  instead of service constants.
-- Demo check: "Auto-Paused: Enemy Sighted" appears only with the ENEMY bit set.
-- Map.getRandomEnemySeen (Map.cpp:417–438) used an unset `getGroup` hook, so every origin counted as
-  neutral and it returned null. That made the Static Charge opcode always dissipate. It now uses
-  GSUtils `getGroup` (GSUtils.cpp:1920–1929) and the engine `RAND` instead of Math.random.
-- Map.generateQueues called an unset `actorSpottedByPlayer` hook. It now calls the ported
-  Map.actorSpottedByPlayer (Map.cpp:1684–1698, the bestiary).
-
-## 2026-11-21 — Actor constants and InitActorTables tables that were unset services
-
-A live check found 84 values that Actor reads from `this.services` that were undefined in the real
-game. Fixed in this pass:
-
-- **Upstream constants, now module constants.**
-  - DR_IMMUNE already existed, but a local `services.drImmune ?? -1` shadowed it, so the immunity
-    branches never matched.
-  - WEAPON_BYPASS (Actor.h:254), FX_TARGET.PRESET, and IE.SEX_SUMMON/EA_CONTROLLED. Because of
-    the last two, a controlled summon's kills never granted XP (Actor.cpp:5596).
-  - Turn's ControlCreature/ControlUndead2 effect refs (:233, 238). They were undefined, so an evil
-    cleric's turn would create an Effect with `Opcode: undefined`.
-- **core->Time.** round_sec, round_size, hour_size and day_size now come from the game's TimeStruct
-  (BG2 table when headless).
-  - Corpses had `removalTime = now + 0` instead of a day (:5913).
-  - The fatigue clock assumed a 300-tick hour instead of 4500 (:3185).
-- **The clskills.2da/clswpbon.2da pass of InitActorTables** (:1676–1768) is ported as
-  `loadClassSkills`: isclass, TURNLEVEL, BOOKTYPE, CASTING/SPLTYPE (3ed only) and ZERO_SKILL_THAC0.
-  - CreateDerivedStatsBG's turn-undead level (:10485–10495) was 0 for every class. The demo cleric
-    at level 7 now gets 7.
-  - The non-proficiency penalty was 0 (:6877).
-  - The monk AC check indexed isclass[10], which is ISSORCERER; ISMONK is 7.
-- **Other tables.**
-  - `xpCap` from initActorTables is now handed to actors.
-  - ReadModalStates (:1634–1652) loads modal.2da: BARDSONG, FINDTRAP, SNEAK and TURN with their AoE
-    flags. Bard song previously had no spell.
-  - lvlmodwm.2da wild-magic modifiers (:2134–2148), as written upstream, including reading the
-    default value past the last row.
-- **Remaining unset reads** are IWD2/PST/HOW-only (feats, booksiwd2, csound, PST strings, dmginfo
-  detail feedback), audio, or have exact upstream defaults inline.
 
 ## 2026-11-21 — Fatigue, weapon-slot and portrait-icon constants
 
@@ -788,3 +438,135 @@ game. Fixed in this pass:
   BG2 has `AllStringsTagged = 0` and the demo TLK entries lack the token flag.
   The missing `Interface::GetString` layer (Strref On, ALL_STRINGS_TAGGED)
   matters for BG1/IWD/PST and is queued.
+
+## 2026-11-21 — Browser named saves and save eligibility (round 983)
+
+- The web host calls the native named-slot writer through a synchronous VFS
+  overlay. The OPFS manifest publishes the complete set of new files in one
+  commit, so a refused or failed save leaves the previous slot available.
+  The installation is read-only. The SHA-256 of its `chitin.key` keeps saves
+  available when switching from a mounted installation to its browser copy.
+- The browser captures the viewport canvas for the save preview, matching
+  `WindowManager::GetScreenshotPreview` (`WindowManager.cpp:734–762`).
+  `Video::SpriteScaleDown` now forwards the RGBA pixel format and scales the
+  origin as in `Video.cpp:217–265`. The Load menu reads the resulting BMP
+  using the existing slot resource accessors.
+- `CanSave` follows `SaveGameIterator.cpp:451–545`, including active
+  area-of-effect projectiles, EE `DisableRest`, and pending dialogue actions.
+  The port reads the action flags from the existing script runtime table.
+  The browser reports success after the OPFS commit.
+- Boot clears the in-memory CachePath unless KeepCache is enabled, matching
+  `Interface.cpp:305–312`. Running the classic and EE saved-campaign tests
+  in one process exposed a stale BIF from the first installation. The startup
+  cache reset restores the EE map dimensions and camera centering.
+
+## 2026-11-21 — Scripted and travel autosaves (round 984)
+
+- `SaveGameIterator` resolves the name and feedback for numbered saves from
+  `SAVEGAME.2DA` and replaces an existing slot by index
+  (`SaveGameIterator.cpp:573–625`). The name lookup used by strref-based
+  `SaveGame` uses the exact displayed name (`SaveGameIterator.cpp:308–318`,
+  `Actions.cpp:6194–6212`).
+- The script action and the whole-party travel path request a save before they
+  continue (`Actions.cpp:6194–6212`, `Map.cpp:258–277`). The browser captures
+  it synchronously and publishes the complete slot asynchronously under the
+  OPFS lock. It rejects a draft if its base manifest has since changed. A
+  headless host can opt in by supplying a callback backed by a writable root.
+- The demo's authored opening writes slot 0 once after Imoen joins. The
+  travel test reads the departure area from the saved GAM. Both classic BG2
+  and BG2:EE reload a scripted autosave through the browser filesystem.
+
+## 2026-11-21 — Authored Save window (round 985)
+
+- The browser opens the mounted GUISAVE slot list and binds its empty row,
+  name confirmation, overwrite and delete confirmation to the native
+  iterator. The root uses the authored scrollbar, date and portrait rules
+  (`GUISAVE.py:31–151,175–305`).
+- The CHU edit control had skipped the sequence word in its layout, putting
+  the length read two bytes early. Both BG2 editions specify 100 code units
+  at `0x64`. The importer applies the normal MOS and ignores the default
+  string (`CHUImporter.cpp:205–255`). The browser supplies the single-line
+  input and composition, and the engine dispatches Change and Done
+  (`TextEdit.cpp:52–66,90–124`).
+- The browser pauses the visible campaign while a slot window is open and
+  fits the CHU to the available viewport. It refreshes the OPFS manifest
+  on open and applies a confirmed overwrite or deletion against the viewed
+  revision. Tests drive both mounted GUISAVE packs through creation, rename
+  and deletion in the browser storage adapter.
+
+## 2026-11-21 — Quicksave shortcut and history (round 986)
+
+- Boot uses the mounted game's `keymap.ini` before the bundled resource,
+  following `KeyMap.cpp:11–27`, and dispatches the GUISAVE shortcut through
+  GameControl. The demo's Q binding can be remapped. The browser releases
+  the prior boot's keyboard handlers when switching installations.
+- `QuickSavePressed` uses the numbered writer with SoA slot 1 and ToB slot 4
+  (`GUISAVE.py:153–161`, `GameCheck.py:64–65`). The start screen's
+  `oldgame` variable takes precedence when available. Otherwise the host
+  derives the campaign from the active map reference and GAM state.
+- `PruneQuickSave` retains the first-zero-bit rule and moves surviving ages
+  from oldest to newest (`SaveGameIterator.cpp:181–209,342–382`). The port
+  fixes the upstream out-of-bounds countdown and checks eligibility
+  before aging. It can restore moved directories after a failed write and
+  keeps other numbered slots whose IDs overlap a quicksave age.
+- The browser enables history with `multipleQuickSaves=1`. It moves the
+  slot paths inside the atomic OPFS draft and preserves existing payload
+  IDs. Native slots inherited from the mounted installation are copied into
+  the overlay on first move.
+
+## 2026-11-21 — Save-local string writing (round 987)
+
+- The live talk table updates biography and allocated custom references and
+  snapshots them into SAV after the areas (`TlkOverride.cpp:111–248`,
+  `Interface.cpp:1344–1352,3895–3950`). The port creates the table on first edit.
+- GemRB edits its classic CachePath files and reuses segments through a free
+  list. The port rebuilds the changed table for each save because the running
+  archive is immutable. The classic snapshot retains row metadata and writes
+  a terminating segment for a full final chunk. New EE tables use native TOH V2
+  and loaded tables keep their format.
+- The browser storage test saves and reloads a custom biography on both game
+  editions and verifies a later revision leaves the original slot intact.
+  The Records biography editor still needs its authored control bindings.
+
+## 2026-11-21 — Authored Records biography editor (round 988)
+
+- Records opens Customize and Biography in `GUIREC` windows 17 and 23
+  (`GUIREC.py:59–61`, `GUIRECCommon.py:54–113,308–399`). New PCs get the
+  exportable flag during creation, as the upstream name setter does
+  (`bg2/CharGenEnd.py:95–97`, `GUIScript.cpp:5497–5509`).
+- The engine replaces the CHU edit control with an editable TextArea. The
+  browser projects its text, selection and focus through a native textarea
+  (`TextArea.cpp:360–389`, `TextContainer.cpp:843–925`). Portrait, voice,
+  color and script controls await their own ports.
+- Clear starts the party-slot biography and Revert restores the default
+  reference. Done commits the draft and uses the actual reference returned by
+  CreateString if an imported reference requires allocation. Both mounted
+  CHU packs now drive the authoring step in the save round-trip test.
+
+## 2026-11-21 — Area eviction and retained save records (round 989)
+
+- `Game::DelMap` and `DoSaveGame` share `Interface::SwapoutArea`. The engine
+  frees evicted maps, invalidates parsed ARE data and re-imports the cached
+  bytes on return (`Game.cpp:747–823,847–902`, `Interface.cpp:3739–3770`).
+- `SAVImporter.cpp:42–49` registers the compressed ARE positions. The port's
+  `SaveGameAREExtractor` reads them from immutable memory and moves each
+  visited area to CachePath. Only the retained entries remain eligible for
+  compressed copy (`SaveGameAREExtractor.cpp:19–60,88–127`). The host can
+  preview saved ARE bytes before entry, and in-memory input obviates the
+  overwrite-time `ares.blb` copy (`Interface.cpp:3904–3937`).
+- Extraction checks the declared uncompressed length before publishing cache
+  bytes. Tests cover travel over the authored exits, BG2:EE re-entry, and
+  `AF_NOSAVE` removing the cached area without reviving the archived state.
+
+## 2026-11-21 — Timed inventory save/load (round 990)
+
+- The live Game object exists while boot stages the GAM actors. Suppress its
+  clock only for those item reads so `Game::ResolveItemExpiry` resolves relative
+  days after installing the saved clock and rosters (`Interface.cpp:3232–3237`,
+  `GAMImporter.cpp:198–200`, `Game.cpp:292–300`). Area imports retain the live clock.
+- Use the native unsigned word for expiry arithmetic and let hour transitions
+  call `BreakItemSlot`, preserving replacement items and magic-slot removal
+  (`Inventory.h:145–180`, `Inventory.cpp:1706–1732,2223–2236`).
+- Classic and EE save round trips now exercise relative and absolute expiry,
+  both GAM rosters, late-loaded ARE actors and containers, and removal on the
+  deadline hour.

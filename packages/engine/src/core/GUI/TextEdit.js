@@ -2,12 +2,13 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/TextEdit.cpp core/GUI/TextEdit.h
 // Purpose: TextEdit implementation for game controls and interface behavior.
-// Readiness: seam
+// Readiness: 55% (partial) / seam
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { Control, ControlType } from "./Control.js";
+import { Control, ControlAction, ControlType } from "./Control.js";
+import { GEM_KEY } from "./EventMgr.js";
 
 /** TextEdit (TextEdit.cpp) — a single-line editable text Control. */
 export class TextEdit extends Control {
@@ -20,9 +21,24 @@ export class TextEdit extends Control {
 		this.font = null;
 	}
 
-	/** SetText (TextEdit.cpp) — truncate to maxLength. */
+	/** SetText / TextChanged (TextEdit.cpp:90–118). The browser supplies the edited text. */
 	setText(t) {
-		this.text = String(t).slice(0, this.maxLength);
+		const text = String(t).slice(0, this.maxLength);
+		if (text === this.text) return;
+		this.text = text;
 		this.markDirty();
+		this.performAction(ControlAction.ValueChange);
+	}
+
+	/** QueryText (TextEdit.cpp:121–124). */
+	queryText() {
+		return this.text;
+	}
+
+	/** OnKeyPress (TextEdit.cpp:52–66). The host handles caret movement and deletion. */
+	onKeyPress(key) {
+		if (key.keycode !== GEM_KEY.RETURN) return false;
+		this.performAction(ControlAction.CustomAction);
+		return true;
 	}
 }

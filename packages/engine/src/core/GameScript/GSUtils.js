@@ -462,7 +462,7 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 		item.Usages[2] = c;
 	}
 	item.Flags = 0;
-	item.Expired = expiry;
+	item.Expired = expiry & 0xffff; // CreateItemCore takes an ieWord (GSUtils.cpp:1485).
 	svc.sanitizeItem?.(item);
 	return true;
 }

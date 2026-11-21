@@ -21,6 +21,8 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log 2026-11-20, action and level parity](decisions-2026-11-20-action-and-level-parity.md)
 
 - [Decision log 2026-11-21, early parity](decisions-2026-11-21-early-parity.md)
+- [Decision log 2026-11-21, party, actors and GUI](decisions-2026-11-21-party-and-gui.md)
+- [Decision log 2026-11-21, inventory and actor rules](decisions-2026-11-21-inventory-and-actor-rules.md)
 
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into

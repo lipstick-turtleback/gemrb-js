@@ -4,7 +4,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { IE } from "../includes/ie_stats.js";
 import { getActorClassTitle, setCurrentDateTokens } from "./GUICommon.js";
-import { openBiographyWindow } from "./GUIRECCommon.js";
+import { openBiographyWindow, openCustomizeWindow } from "./GUIRECCommon.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -108,10 +108,12 @@ function openInformationWindow(actor, services) {
 	information.displayModal(ModalShadow.Gray);
 }
 
-/** Information button setup for the BG2 Records window (GUIREC.py:31–74). */
+/** Information and Customize button setup for the BG2 Records window (GUIREC.py:31–74). */
 export function bindRecordsWindow(window, actor, services) {
 	const information = window.getControl(1);
-	if (!information) return;
-	information.setText(services.getString(11946));
-	information.setAction(ControlAction.Click, () => openInformationWindow(actor, services));
+	information?.setText(services.getString(11946));
+	information?.setAction(ControlAction.Click, () => openInformationWindow(actor, services));
+	const customize = window.getControl(50);
+	customize?.setText(services.getString(10645));
+	customize?.setAction(ControlAction.Click, () => openCustomizeWindow(actor, services));
 }

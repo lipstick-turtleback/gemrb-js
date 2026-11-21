@@ -194,7 +194,7 @@ before laying out the replacement. If no glyph fits, the port retains
 GemRB's two-row guard even after preceding rows have fit
 (`core/GUI/TextSystem/TextContainer.cpp:81–210,282–286,556–615`,
 `core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). Markup, mixed
-fonts, drop caps, and editable text remain pending (`TextArea.cpp:464–499`).
+fonts and drop caps remain pending (`TextArea.cpp:464–499`).
 
 ## CHU preview input and record text
 
@@ -338,3 +338,13 @@ New BG2 characters use the default biography at TLK reference 33347
 the game TLK. Custom biographies use the current save's
 [auxiliary talk table](./savegame.md#save-local-talk-table) when it is
 mounted (`plugins/TLKImporter/TLKImporter.cpp:363–372`).
+
+Records control 50 opens Customize (window 17). Its Biography button opens
+window 23 for exportable PCs. The shipped classic and EE CHUs both use a
+single-line edit control at ID 4. Like `GUIRECCommon.py:334–370`, the script
+replaces it with an editable TextArea at the same frame and removes scrollbar 6. The browser projects the field as a native textarea for multiline input,
+selection, scrolling and IME. GemRB assigns those editing operations to the
+TextContainer (`core/GUI/TextArea.cpp:360–389,739–746`,
+`core/GUI/TextSystem/TextContainer.cpp:843–925`). Clear returns focus to the
+field. The save spec describes how the buttons commit the
+[biography reference and text](./savegame.md#save-local-talk-table).

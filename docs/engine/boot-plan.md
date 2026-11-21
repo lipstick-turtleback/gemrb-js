@@ -149,8 +149,7 @@ old "chrome → DOM" law: DOM is the _interim_ harness; the faithful end-state i
   the authored **Load** menu (GUILOAD over `SaveGameIterator`).
 - **Real GUI started**: authored CHU windows render and take input through the engine
   GUI (Button/Label/TextArea/ScrollBar/Window, focus, hotkeys, wheel). Records
-  Information and Biography and the Load menu are wired; the DOM harness remains for
-  everything else.
+  Information, Biography viewing and editing, and the Load and Save menus are wired.
 - **Input parity**: mouse scroll speed derived as `Interface::Main` does; wheel deltas
   scaled per `View::MouseWheelScroll`.
 - **BG2EE boot**: clab tables load lazily, as in GemRB; BG2EE's empty
@@ -169,14 +168,13 @@ and live use over new transcription.
 
 ## Next moves (ordered; ids from the ledger `pending` queue)
 
-1. **`save-writing` (P0)**: CreateSaveGame/DeleteSaveGame, SAV packing, TlkOverride
-   write side, VFS write seam, then GUISAVE + quicksave. This completes the
-   load/save loop the campaign needs.
-2. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
+1. **`verify-unchecked-live` (P1)**: review and test the unchecked ports that BG2
    actually runs. Start with StatTriggerLinks (29) and the Actor clab path that is now live.
    Leave IWDOpcodes for last.
+2. **`save-writing` (P1)**: audit native save state beyond the working slot and
+   area lifecycle, including ARE projectile traps.
 3. **`authored-bg2-gui` (P1)**: GUIOPT (scroll speed and other options), then
-   GUISAVE after save writing, then Records actions. Assess the GUI seam files.
+   Records actions. Assess the GUI seam files.
 4. **`interface-hub-slices` (P1)**: the BG2-relevant pieces of `Interface.cpp`, the
    largest remaining file (rumours, tokens, item-type checks, WriteGame).
 5. **`gsutils-gamescript-h` (P1)**: GSUtils.cpp/GameScript.h residue, ported by

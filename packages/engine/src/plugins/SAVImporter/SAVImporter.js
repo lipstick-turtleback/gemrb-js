@@ -14,8 +14,10 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { EXT_BY_TYPE } from "../../core/Resources/resource-types.js";
+import { SaveGameAREExtractor } from "../../core/SaveGameAREExtractor.js";
 import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
+import { cacheCompressedStream } from "../../core/Streams/FileCache.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
@@ -68,13 +70,14 @@ export function parseSav({ name, bytes }) {
 		if (entries.has(key)) {
 			throw new BinaryFormatError(`Duplicate SAV entry ${filename}`, { file: name, offset });
 		}
+		const position = reader.Pos;
 		const size = reader.readDword();
 		const compressedSize = reader.readDword();
 		if (!compressedSize) {
 			throw new BinaryFormatError(`Missing zlib stream for ${filename}`, { file: name, offset });
 		}
 		const compressed = reader.read(compressedSize);
-		entries.set(key, { size, compressed });
+		entries.set(key, { position, size, compressed });
 	}
 	const checkedBytes = (filename, entry, data) => {
 		if (data.length !== entry.size) {
@@ -88,6 +91,19 @@ export function parseSav({ name, bytes }) {
 	return {
 		names: [...entries.keys()],
 		has: (filename) => entries.has(filename.toLowerCase()),
+		/** SAVImporter.cpp:42–49. Retain compressed AREs until Game::LoadMap. */
+		createAREExtractor() {
+			const extractor = new SaveGameAREExtractor(
+				{ getSave: () => new MemoryStream(name, bytes) },
+				{ cacheCompressedStream },
+			);
+			for (const [filename, { position }] of entries) {
+				const dot = filename.indexOf(".are");
+				if (dot > 0 && dot === filename.length - 4)
+					extractor.registerLocation(filename.slice(0, dot), position);
+			}
+			return extractor;
+		},
 		getBytesSync(filename, compression) {
 			const entry = entries.get(filename.toLowerCase());
 			return entry
@@ -107,13 +123,14 @@ export function parseSav({ name, bytes }) {
 	};
 }
 
-/** SAVImporter.cpp:44–55 and SaveGameAREExtractor.cpp:98–127. The live
- * resource search reads save entries on demand from a memory-backed cache
- * instead of extracting to a writable platform directory.
+/** SAVImporter.cpp:44–55 and SaveGameAREExtractor.cpp:98–127. The resource
+ * search can preview retained AREs before Game::LoadMap extracts them to CachePath.
+ * Once extracted, the cache file owns the area and may later be removed by SwapoutArea.
  */
-export function createSavedResourceSource(archive, compression) {
+export function createSavedResourceSource(archive, compression, extractor) {
 	const filename = (ref, type) => {
 		const ext = EXT_BY_TYPE[type];
+		if (ext === "are" && extractor && !extractor.areLocations.has(ref.toLowerCase())) return null;
 		return ext === "are" || ext === "sto" || ext === "wmp" ? `${ref}.${ext}` : null;
 	};
 	return {

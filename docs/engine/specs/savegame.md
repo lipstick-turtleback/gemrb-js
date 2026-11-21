@@ -39,9 +39,10 @@ files except at load / slot listing.
 6. portraits + preview BMPs via ImageWriter
 ```
 
-Load mirrors it: read GAM → party/NPCs/journal/globals →
-`ChangeMap(CurrentArea)` → swap-in ARE from SAV → spawn actors →
-`ResolveItemExpiry()`.
+Load restores the GAM clock, rosters, journal and globals, then runs
+`ResolveItemExpiry` on the GAM inventories. `ChangeMap` loads the saved ARE
+and reads its local inventories against the clock at area entry
+(`GAMImporter.cpp:198–200`, `Interface.cpp:3232–3237`).
 
 ## 3. SAV V1.0 archive
 
@@ -100,6 +101,36 @@ relative to the entry table's start. Each string is NUL-terminated UTF-8
 and may override a reference from the original game TLK.
 (NearInfinity: `src/org/infinity/resource/to/TohResource.java:60–104,168–186`,
 `StringEntry2.java:31–42`. IESDP: `file_formats/ie_formats/toh_v2.htm:34–92`.)
+
+`CreateString` compares to the current text before updating the live table
+(`plugins/GUIScript/GUIScript.cpp:5525–5534`, `core/Interface.cpp:1344–1352`).
+An update keeps an existing reference or a requested biography slot. Other
+requests allocate a custom reference starting at 450000 or one past the last
+custom entry (`plugins/TLKImporter/TlkOverride.cpp:111–151,196–248`).
+Classic updates encode in the game codepage and limit the payload to 65535
+bytes. The codepage conversion yields an empty payload on an unrepresentable
+character (`core/Strings/StringConversion.cpp:94–124,144–153`). The classic
+writer records the previous and next segment offsets. The
+first TOT dword is the head of the free list (`0xffffffff` when empty).
+A full 512-byte final chunk is followed by a terminating segment so the
+classic reader retains its final byte (`TlkOverride.cpp:56–76,153–193`).
+
+`CompressSave` writes the updated table after the area payloads and uses it in
+place of any copy in the running archive (`core/Interface.cpp:3895–3950`).
+The port builds a compact snapshot of changed tables, preserving the encoded
+bytes and classic metadata of readable entries. Untouched tables are carried
+forward as archive payloads. A new EE table uses TOH V2 and an imported table
+keeps its format. Starting or loading another campaign replaces the live table.
+
+BG2's authored editor lives under Records → Customize → Biography
+(`GUIScripts/GUIREC.py:59–61`, `GUIRECCommon.py:54–109,308–399`). Customize
+enables the editor for exportable PCs. Clear selects reserved reference 62015
+plus the one-based party slot, and Revert selects 33347. To replace the default
+biography, choose Clear before entering the new text. Done creates the text for
+a custom reference and writes the reference to the actor's CRE verbal slot
+(`plugins/GUIScript/GUIScript.cpp:5553–5570`). The port uses the returned
+reference when an imported biography requires allocation. Cancel and Escape
+close the editor without writing the draft.
 
 ## 4. GAM format
 
@@ -188,7 +219,7 @@ demo template has 2,000 zero bytes between its NPC table and journal.
 
 ## 5. Area swap-out details (what makes ARE-save nontrivial)
 
-`Map::SwapOut` (core/Map.cpp) writes the area back as a **full ARE** plus
+`Interface::SwapoutArea` writes the area back as a **full ARE** while
 its WED/TIS references stay in BIFs (areas never rewrite tile data, only
 the ARE-record state): actor stubs re-embedded with live CRE
 (`PutActor(stream, actor, CRESize, CREOffset, version)` — the same
@@ -213,15 +244,23 @@ and container inventories, door and region flags, and area locals.
 Persistent and recruited NPCs go in GAM once. Visited areas absent from
 the current session are carried forward from the previous SAV.
 
+Area eviction uses the same writer as a manual save. `Game::DelMap` checks
+`CanFree`, purges and writes the area, then releases it and clears pathfinder
+references (`Game.cpp:747–823`, `Interface.cpp:3739–3770`). The engine drops
+the parsed ARE lookup so `Game::LoadMap` reads the rewritten bytes on re-entry.
+The original compressed record is consumed on the first actual map load
+(`SAVImporter.cpp:42–49`, `SaveGameAREExtractor.cpp:88–127`). If swapout deletes
+the cached ARE for `AF_NOSAVE`, re-entry falls back to the installation.
+
 ## 6. Port mapping
 
-| GemRB              | grb-js                                                                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| SaveGameIterator   | `packages/sim/src/save.js` captures the world and packs GAM/SAV; the browser owns slot storage and ZIP import/export |
-| SAVImporter        | `packages/core/src/formats/sav.js` (implemented: index, lazy inflate, write via injected compressor)                 |
-| GAMImporter        | `packages/core/src/formats/gam.js` reads and writes the classic BG2 envelope and embedded CRE records                |
-| SwapoutArea        | `packages/sim/src/save.js` projects live maps onto the ARE writer                                                    |
-| WriteGame/PutActor | `packages/sim/src/actor-save.js` projects live actors onto the CRE V1.0 codec                                        |
+| GemRB              | grb-js, under `packages/engine/src/`                                           |
+| ------------------ | ------------------------------------------------------------------------------ |
+| SaveGameIterator   | `core/SaveGameIterator.js` enumerates and writes native slots through the VFS  |
+| SAVImporter        | `plugins/SAVImporter/SAVImporter.js` indexes and packs SAV records             |
+| GAMImporter        | `plugins/GAMImporter/GAMImporter.js` reads and writes the GAM roster and state |
+| SwapoutArea        | `core/Interface.js` writes the current ARE to the cache                        |
+| WriteGame/PutActor | `core/Interface.js` writes the GAM with CREs from `CREImporter`                |
 
 ## 7. Tests
 
@@ -230,8 +269,10 @@ the current session are carried forward from the previous SAV.
 - GAM format round-trip covers two synthetic PCs, embedded and external
   NPCs, globals, journal and locations. The demo's `BALDUR.GAM` roster
   round-trips through the same codec. The live demo test restores the
-  party after recruitment and after completing the golem quest. Item
-  expiry rebasing remains pending.
+  party after recruitment and after completing the golem quest. Native
+  round trips on classic BG2 and EE verify timed party and persistent NPC
+  items at the saved hour, absolute deadline retention, and local actor
+  and container item rebasing at a later area-entry hour.
 - Byte-identity stretch: decode + re-encode a _user-provided_ save
   (never committed — fixture path gitignored) and diff; any diff is a
   bug in a reserved/garbage field.
@@ -255,45 +296,96 @@ and other save restrictions. Slot 0 is `Auto-Save` on the demo disc.
 
 The demo's AR0602 response requires Imoen in the party and
 `AR0602:MoveScreen` equal to zero. It sets that variable to one, runs
-`SaveGame(0)`, then calls `MoveViewPoint([3802.2769],4)`. The real-disc
-route checks that the engine issues the request once, with both party
-members present and the dialogue closed.
+`SaveGame(0)`, then calls `MoveViewPoint([3802.2769],4)`. The real-data
+opening test verifies one save containing both party members in AR0602.
+`Map::MoveToNewArea` also calls slot 0 for whole-party travel before it
+queues movement, provided the destination exists and permits saving
+(`Map.cpp:258–277`).
 
-grb-js calls the injected `Game.onSaveGame(slot, game)` synchronously so
-a backend can capture the requested state before the action releases.
-An async backend can persist the captured state after the action returns.
-The browser stores the numbered GAM/SAV pair atomically in IndexedDB
-with the SHA-256 of the installation's `chitin.key` as part of the
-slot key. **Resume autosave** restores slot 0 and its saved area
-before replacing the live session. Saving requires the party in one
-area and a session clear of dialogue, cutscenes, travel and combat.
-The rest of GemRB's eligibility checks, named saves and preview
-screenshots remain pending.
+The engine calls the mounted host's save handler at the point of the request.
+The browser writes the GAM, SAV and preview to its synchronous draft before
+resuming the script or transfer and publishes the draft through OPFS afterward.
+A manifest revision identifies the set of slots used to create the draft.
+The browser keeps the latest published slots if another tab changes the
+manifest before publication. An embedded or headless host can install the
+same handler for a writable save root.
 
-## 9. Browser save files
+The numbered iterator uses the table's quicksave bit to select success
+feedback. The authored quicksave handler selects slot 1 in SoA and slot 4 in
+ToB (`GUISAVE.py:153–161`, `GameCheck.py:64–65`). The demo's `keymap.ini:34`
+and GemRB's `unhardcoded/bg2ee/keymap.ini:16` assign Q to this handler through
+`unhardcoded/shared/keymap.2da:31`. Boot reads the installation's INI before
+trying the bundled resource and routes the mapped key through GameControl
+(`Interface.cpp:635–639`, `KeyMap.cpp:11–27,94–120`, `GameControl.cpp:704–809`).
+The active campaign and GAM expansion supply the start screen's `oldgame`
+choice until that screen is ported (`bg2/Start.py:15–31`; `bg2/Game.py:127–153`).
 
-**Export save** captures the running campaign and downloads a ZIP
-containing `BALDUR.GAM`, `BALDUR.SAV` and an installation manifest.
-The manifest carries the browser format version and KEY fingerprint.
-**Import save** opens that ZIP against the mounted installation,
-validates it and stages its active area before replacing the current
-world. Import leaves the autosave slot available separately.
-The ZIP is a browser container for the native records. Original
-engine save-directory import and WMP state are outside this format.
+With `MultipleQuickSaves` enabled, the iterator finds entries of the same
+name case-insensitively, sorts their ages, and uses the first zero bit of
+the oldest age as the index to prune if it is in range. It then increments
+surviving ages from oldest to newest and writes the latest save at the
+authored index (`SaveGameIterator.cpp:181–209,342–382,573–625`;
+`GUIScript.cpp:4357`). The port uses the last valid vector index for the
+countdown and checks eligibility before moving any directories. A failed
+write reverses the completed moves. A different numbered slot may share a
+numeric index with a quicksave age, so replacement preserves the unrelated
+quicksave series.
 
-Live snapshots preserve positions, selection, inventory and worn
-slots, globals, actor and area locals, journal, door state and
-persisted effects. Actor locals use EFF V2 opcode 187
-(`CREImporter.cpp:2539–2579`). CRE slot indices use SLOTTYPE row
-order after the fist row (`Interface.cpp:2740–2744`,
-`CREImporter.cpp:1129/1943–1988`). The writer rejects inventory
-overflow against the native backpack slots. Equipped ITM effects
-are re-derived for party members on load. Saved effects use GemRB's
-persistence filter (`Effect.cpp:150–175`). For simulated delayed
-effects the port carries the otherwise unsaved onset duration in
-Parameter6. Original actor effect caster IDs, active movement and
-action queues, projectiles, explored fog and store changes remain
-outside the saved model. GAM clock precision is whole seconds.
+The browser's `multipleQuickSaves=1` URL parameter enables this option.
+Existing browser save payloads keep their OPFS IDs when their slots move.
+Quicksaves inherited from a mounted install move in the overlay, while
+their original files stay in the installation.
+
+## 9. Named saves in the active engine
+
+`CanSave` follows the order in `SaveGameIterator.cpp:451–545`. It checks the
+cutscene and dialogue state, the current store, combat, active area-of-effect
+projectiles and the area's `AF_NOSAVE` flag. It then walks the living party from
+last to first, checking actor control, same-area membership, nearby enemies and
+the EE `DisableRest` effect when its second parameter blocks saving. Finally
+it checks the current action of actors within 15 units of the first living PC
+for `AF_DIALOG`. The runtime's action table holds those flags. The host can
+call before a party exists, so that call returns an error. In BG2, the first
+cutscene check includes dialogue (`Interface.h:457`, `Interface.cpp:2452–2463`).
+
+The browser's **Save game** button opens the mounted installation's GUISAVE
+window. It shows four rows, including a trailing empty slot. The date combines
+the live chapter title and saved game time. A name confirmation opens with
+the current preview for a new slot or the old preview and portraits for an
+overwrite. The iterator writes the new snapshot and reuses the selected slot's
+number. Delete has a separate confirmation and moves the scrollbar back one
+row after the slot is removed (`GUISAVE.py:31–151,175–305`).
+
+The browser captures the world preview at one fifth the canvas dimensions
+when the menu opens, before any save controls are drawn. GemRB captures the
+game window's buffer and calls `Video::SpriteScaleDown` with the same ratio
+(`WindowManager.cpp:734–762`, `Video.cpp:217–265`). The saved BMP is the slot
+preview read by the authored **Load game** window. The browser uses a native
+single-line input at the authored CHU edit bounds for caret and IME handling.
+CHU reads the limit at `0x64`, after the sequence word at `0x42` and the
+unused default string (`CHUImporter.cpp:205–255`). The engine owns changes
+and Return submission (`TextEdit.cpp:52–66,90–124`).
+
+The browser mounts an origin-private filesystem overlay over the installation
+and selects the save store by the SHA-256 of `chitin.key`. A picked folder, HTTP
+mount and browser copy using the same KEY share the store on that origin. The
+engine writes synchronously to a draft, including the loose WMP for classic
+BG2 or the archived WMP in BG2:EE. After all new files have been written, the
+browser commits their manifest together. A failed write preserves the previous
+manifest and the base installation. The next session indexes the published
+slots before listing or loading them.
+
+Both slot windows refresh the manifest on open. When a selected save is
+overwritten or deleted, the browser commits against that revision and
+rejects the operation if another tab has since changed its slots. Deleting
+a slot already present in the mounted installation hides it in the local
+overlay.
+
+At engine boot, the in-memory cache resets by default
+(`Interface.cpp:305–312`). The reset applies before mounting resources so a
+second installation cannot load a cached compressed BIF with the same name
+from a previous installation. Loading a slot within the same installation
+continues to clear only the save-file extensions (`Interface.cpp:2530`).
 
 ### Active engine: campaign load
 
@@ -320,10 +412,13 @@ uses `JoinParty(actor, JP_SELECT)` for selected actors and the matching
 (`GAMImporter.cpp:158–182`). Item expiry runs after clock and roster
 restoration (`GAMImporter.cpp:198–200`).
 
-The SAV resource source implements the cache-directory read path in memory.
-Its saved ARE, STO and WMP entries take precedence over installation data.
-It inflates the requested entry synchronously on lookup
-(`SAVImporter.cpp:44–55`, `SaveGameAREExtractor.cpp:98–127`).
+The SAV resource source uses the memory-backed cache path. The running archive
+serves saved STO and WMP resources and allows the host to preview a retained
+ARE. `LoadMap` extracts that compressed record to CachePath and takes it out of
+the retained registry (`SAVImporter.cpp:42–55`, `SaveGameAREExtractor.cpp:98–127`).
+`CompressSave` copies the remaining compressed AREs before writing cached
+files. The immutable input bytes stay available when a save overwrites its own
+slot (`Interface.cpp:3904–3937`, `SaveGameAREExtractor.cpp:19–60`).
 `Game::GetMap` places party members and persistent NPCs on their saved
 maps (`Game.cpp:828–844,847–902`). The browser can start a slot with
 `?save=<relative slot directory>` from the chosen game installation.
@@ -332,8 +427,7 @@ PC's area, falling back to slot 1 when nobody is selected. It centers the
 viewport through ChangeMap, then applies the saved zoom
 (`Interface.cpp:853–876,3573–3594`, `GameControl.cpp:2726–2764`).
 The codec keeps the per-PC `viewPos` for round trips. GemRB stores it in
-`ignoredFields` (`GAMImporter.cpp:497,873`). Saving a live campaign and the
-in-game slot menu remain pending.
+`ignoredFields` (`GAMImporter.cpp:497,873`).
 
 PST `var.var` still needs correction: `Interface.cpp:1855–1884` reads 44-byte
 records and skips the first, whereas the current disconnected parser uses 40.

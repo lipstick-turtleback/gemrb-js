@@ -24,6 +24,8 @@ export class TextArea extends Control {
 		this.textColor = null;
 		this.scrollbar = null;
 		this.selectable = false;
+		// TextArea.cpp:360–377,739–746. The host supplies the editable text input.
+		this.editable = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
@@ -40,6 +42,10 @@ export class TextArea extends Control {
 
 	get text() {
 		return this.textContainer.text;
+	}
+
+	queryText() {
+		return this.text;
 	}
 
 	/** SetText (TextArea.cpp:381–389,730–750). Reset the scroll position before sizing new text. */

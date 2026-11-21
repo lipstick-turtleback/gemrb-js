@@ -1,10 +1,12 @@
 // Synthetic pins for Video::BlitGameSpriteWithPalette (palette swap+restore) +
-// DrawRect (host delegation) + SpriteScaleDown (nearest-neighbor downscale), Video.cpp.
+// DrawRect (host delegation) + SpriteScaleDown (averaged downscale), Video.cpp.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "../src/core/Region.js";
+import { Sprite2D } from "../src/core/Sprite2D.js";
+import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { Video } from "../src/core/Video/Video.js";
 
 test("BlitGameSpriteWithPalette: swaps palette then restores", () => {
@@ -39,19 +41,13 @@ test("DrawRect: delegates to host drawRectImp", () => {
 	assert.equal(call.fill, true);
 });
 
-test("SpriteScaleDown: halves dimensions", () => {
-	const sprite = {
-		Frame: new Region(0, 0, 4, 4),
-		pixels: new Uint32Array(16).fill(7),
-	};
-	const out = Video.prototype.spriteScaleDown.call(
-		{
-			services: { createSprite: (fr, px) => ({ Frame: fr, pixels: px }) },
-			spriteGetPixelSum: () => ({ r: 7, g: 0, b: 0, a: 255 }),
-		},
-		sprite,
-		2,
-	);
-	assert.equal(out.Frame.w, 2);
-	assert.equal(out.Frame.h, 2);
+test("SpriteScaleDown scales the frame and creates an RGBA sprite with averaged pixels", () => {
+	const createSprite = (frame, pixels, format) => new Sprite2D(frame, pixels, format, frame.w * 4);
+	const video = new Video({ createSprite });
+	const pixels = Uint8Array.of(7, 20, 30, 255, 9, 40, 50, 255, 11, 60, 70, 255, 13, 80, 90, 255);
+	const sprite = createSprite(new Region(5, -3, 2, 2), pixels, PixelFormat.rgba32Bit());
+	const scaled = video.spriteScaleDown(sprite, 2);
+	assert.deepEqual(scaled.Frame, new Region(2, -1, 1, 1));
+	const { r, g, b, a } = scaled.getPixel({ x: 0, y: 0 });
+	assert.deepEqual([r, g, b, a], [10, 50, 60, 255]);
 });

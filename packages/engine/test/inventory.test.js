@@ -327,6 +327,39 @@ test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:99–128)",
 	assert.equal(dst.getEquippedHeader(), 1);
 });
 
+test("Expiry replaces a breakable item and clears a temporary magic-slot item", () => {
+	const fragile = Object.assign(new Item(), { ReplacementItem: "BROKEN", Weight: 1 });
+	const broken = Object.assign(new Item(), { Weight: 1 });
+	const resources = new Map([
+		["FRAGILE", fragile],
+		["BROKEN", broken],
+	]);
+	const released = [];
+	const inventory = inv(10, {
+		getItem: (ref) => resources.get(ref),
+		freeItem: (_item, ref, free) => {
+			if (free) released.push(ref);
+		},
+	});
+	inventory.setInventoryType(ieInventoryType.CREATURE);
+	const magic = Inventory.getMagicSlot();
+	inventory.Slots[4] = cre({ ItemResRef: "FRAGILE", Expired: 2 });
+	inventory.Slots[magic] = cre({ ItemResRef: "FRAGILE", Expired: 2 });
+	inventory.resolveItemExpiry(100);
+	inventory.checkExpiry(147);
+	assert.equal(inventory.getSlotItem(4).ItemResRef, "FRAGILE");
+	assert.equal(inventory.getSlotItem(magic).ItemResRef, "FRAGILE");
+	inventory.checkExpiry(148);
+	assert.equal(inventory.getSlotItem(4).ItemResRef, "BROKEN");
+	assert.equal(inventory.getSlotItem(4).Expired, 0);
+	assert.equal(inventory.getSlotItem(magic), null);
+	assert.deepEqual(released, ["FRAGILE", "FRAGILE"]);
+
+	const wrapped = cre({ Expired: 1 });
+	wrapped.resolveExpiry(0xffff);
+	assert.equal(wrapped.Expired, 278, "the absolute expiry is stored as an ieWord");
+});
+
 // ── equip-state queries + thieving/critical helpers (round 540) ─────────────
 
 test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1546–1557)", () => {

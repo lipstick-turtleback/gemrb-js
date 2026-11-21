@@ -11,7 +11,7 @@ import { STOItem, Store } from "../src/core/Store.js";
 import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { WMPAreaEntry, WorldMapArray } from "../src/core/WorldMap.js";
-import { parseSav } from "../src/plugins/SAVImporter/SAVImporter.js";
+import { parseSav, serializeSav } from "../src/plugins/SAVImporter/SAVImporter.js";
 import { parseSto, putStore } from "../src/plugins/STOImporter/STOImporter.js";
 import { parseWmp } from "../src/plugins/WMPImporter/WMPImporter.js";
 
@@ -126,7 +126,7 @@ test("WriteWorldMap splits a non-single array into two files, or writes the cach
 	assert.equal(writeWorldMap("slot", { worldmap: null, worldMapName: ["worldmap", ""] }), -1);
 });
 
-test("CompressSave packs the cache, then the running save's leftovers, .TOH last", (t) => {
+test("CompressSave copies retained AREs first and packs TOH last", async (t) => {
 	const fs = new MemoryFilesystem();
 	setPlatformFilesystem(fs);
 	t.after(() => {
@@ -144,12 +144,26 @@ test("CompressSave packs the cache, then the running save's leftovers, .TOH last
 		["ar0601.are", "kept area"],
 		["oldshop.sto", "kept store"],
 	]);
-	const runningSave = { names: [...old.keys()], getBytesSync: (name) => encode(old.get(name)) };
+	const bytes = await serializeSav(
+		[...old].map(([name, text]) => ({ name, bytes: encode(text) })),
+		nodeCompression,
+	);
+	const runningSave = parseSav({ name: "running.sav", bytes });
+	const saveGameAREExtractor = runningSave.createAREExtractor();
+	saveGameAREExtractor.areLocations.delete("ar0602"); // already visited and rewritten in CachePath
 	const gd = new GameData({});
+	const compressed = [];
 	const services = {
 		gameNameResRef: "BALDUR",
-		compression: nodeCompression,
+		compression: {
+			inflateSync: nodeCompression.inflateSync,
+			deflateSync(bytes) {
+				compressed.push(new TextDecoder().decode(bytes));
+				return nodeCompression.deflateSync(bytes);
+			},
+		},
 		runningSave,
+		saveGameAREExtractor,
 		savedExtension: (name) => gd.savedExtension(name),
 	};
 	assert.equal(compressSave("slot", false, services), 0);
@@ -166,4 +180,5 @@ test("CompressSave packs the cache, then the running save's leftovers, .TOH last
 	assert.equal(text("ar0602.are"), "new area", "the cache replaces the running save");
 	assert.equal(text("ar0601.are"), "kept area");
 	assert.equal(text("default.toh"), "talk");
+	assert.deepEqual(compressed, ["new area", "store", "kept store", "talk"]);
 });

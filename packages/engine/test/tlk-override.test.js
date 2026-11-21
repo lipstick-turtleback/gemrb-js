@@ -114,6 +114,61 @@ test("A UTF-8 character can span two classic TOT segments", () => {
 	assert.equal(new TlkOverride(toh, tot, { encoding: "utf-8" }).resolveAuxString(ref), text);
 });
 
+test("Classic writes allocate references, link segments, preserve row metadata and replace shorter text", () => {
+	const bio = ieStrRef.BIO_START;
+	const first = ieStrRef.OVERRIDE_START;
+	const ref = first + 1;
+	const [toh, tot] = classicTable([[first, 0]], [{ text: Uint8Array.of(0x80, 0xe9) }]);
+	toh.set([1, 2, 3, 4], 24);
+	const table = new TlkOverride(toh, tot);
+	assert.deepEqual(table.serializeAux(), []);
+	const story = `${"a".repeat(510)}é—`;
+	assert.equal(table.updateString(bio, story), bio);
+	assert.equal(table.updateString(5, "A note"), ref);
+	assert.equal(table.resolveAuxString(bio), story);
+	const [data, index] = table.serializeAux();
+	assert.equal(data.name, "default.tot");
+	assert.equal(index.name, "default.toh");
+	assert.deepEqual(index.bytes.subarray(24, 28), Uint8Array.of(1, 2, 3, 4));
+	const view = new DataView(data.bytes.buffer);
+	assert.equal(view.getUint32(0, true), END, "empty free list");
+	assert.equal(view.getUint32(SEGMENT + 520, true), 2 * SEGMENT, "next segment");
+	assert.equal(view.getUint32(2 * SEGMENT + 4, true), SEGMENT, "previous segment");
+	assert.equal(data.bytes[2 * SEGMENT + 8], 0, "terminator after a full segment");
+	const restored = new TlkOverride(index.bytes, data.bytes);
+	assert.equal(restored.resolveAuxString(first), "€é");
+	assert.equal(restored.resolveAuxString(bio), story);
+	assert.equal(restored.resolveAuxString(ref), "A note");
+	assert.equal(restored.updateString(bio, ""), bio);
+	assert.equal(restored.updateString(ieStrRef.INVALID, "Next note"), ref + 1);
+	const [nextData, nextIndex] = restored.serializeAux();
+	assert.equal(nextData.bytes.length, 4 * SEGMENT, "the old continuation was released");
+	assert.equal(new TlkOverride(nextIndex.bytes, nextData.bytes).resolveAuxString(bio), "");
+	assert.equal(restored.updateString(bio, "Unencodable 日本語"), bio);
+	assert.equal(restored.resolveAuxString(bio), "");
+});
+
+test("Combined TOH writes preserve ordinary overrides and encode new text as UTF-8", () => {
+	const bio = ieStrRef.BIO_END;
+	const table = new TlkOverride(
+		combinedTable([
+			[1, "Existing override"],
+			[bio, "Old"],
+		]),
+	);
+	assert.equal(table.updateString(bio, "Cœur — 日本語"), bio);
+	assert.equal(table.updateString(ieStrRef.INVALID, "Note"), ieStrRef.OVERRIDE_START);
+	const files = table.serializeAux();
+	assert.deepEqual(
+		files.map(({ name }) => name),
+		["default.toh"],
+	);
+	const restored = new TlkOverride(files[0].bytes);
+	assert.equal(restored.resolveAuxString(1), "Existing override");
+	assert.equal(restored.resolveAuxString(bio), "Cœur — 日本語");
+	assert.equal(restored.resolveAuxString(ieStrRef.OVERRIDE_START), "Note");
+});
+
 test("TLK reads reserved classic references and EE overrides using UTF-8 relative offsets", () => {
 	const ref = ieStrRef.BIO_START;
 	const tlk = new TLKImporter({

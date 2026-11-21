@@ -7783,22 +7783,19 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SaveGame (Actions.cpp:6194–6212) — save-game iterator seam — reviewed against upstream (body matches).
+	// SaveGame (Actions.cpp:6194–6212). Boot routes requests through the host's save storage.
 	[
 		"savegame",
 		(sender, action, runtime) => {
-			const preview = runtime.getScreenshotPreview?.();
 			if (runtime.hasFeature(GFFlags.STRREF_SAVEGAME)) {
 				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 				let basename = "Auto-Save";
 				const tab = gameData?.loadTable("savegame");
 				if (tab) basename = runtime.getString?.(tab.queryDefault()) ?? basename;
 				const str = runtime.getString?.(action.int0Parameter) ?? "";
-				const folderName = `${basename} - ${str}`;
-				const saveGame = runtime.saveGameIterator?.getSaveGame(folderName);
-				runtime.saveGameIterator?.createSaveGame(saveGame, folderName, preview);
+				runtime.requestSaveGame?.(`${basename} - ${str}`);
 			} else {
-				runtime.saveGameIterator?.createSaveGame(action.int0Parameter, false, preview);
+				runtime.requestSaveGame?.(action.int0Parameter);
 			}
 		},
 		0,

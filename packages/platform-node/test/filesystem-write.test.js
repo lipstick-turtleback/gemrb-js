@@ -26,6 +26,13 @@ test("NodeFilesystem makes directories, writes, unlinks and removes case-insensi
 	assert.equal(fs.openSync("save/000000007-one/baldur.gam").size, 1);
 	assert.equal(fs.writeFileSync("nowhere/x.bin", Uint8Array.of(0)), false);
 
+	assert.equal(fs.makeDirectorySync("Save/Occupied"), true);
+	assert.equal(fs.renameDirectorySync("save/000000007-one", "save/occupied"), false);
+	assert.equal(fs.renameDirectorySync("save/000000007-one", "save/000000008-One"), true);
+	assert.deepEqual(fs.listSync("save/000000007-one"), []);
+	assert.deepEqual(fs.listSync("save/000000008-one"), ["BALDUR.gam"]);
+	assert.equal(fs.renameDirectorySync("save/000000008-one", "save/000000007-One"), true);
+
 	assert.equal(fs.removeDirectorySync("save/000000007-one"), false, "not empty");
 	assert.equal(fs.unlinkSync("save/000000007-one/baldur.gam"), true);
 	assert.equal(fs.unlinkSync("save/000000007-one/baldur.gam"), true, "ENOENT counts as removed");

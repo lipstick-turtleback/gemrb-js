@@ -206,12 +206,12 @@ and world-map visit flags remain pending.
 Upstream `Game::GetMap(area, change)` separates loading from setting the
 current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area
 when it is safe to free (`Game.cpp:745–783`). The browser keeps one active
-map and retains previously booted map objects as an in-memory swap-out
-adapter. Returning to a visited area restores its NPCs, scripts, door and
-container state, and searchmap without re-importing the ARE. The
-[campaign save flow](savegame.md#9-browser-save-files) serializes changed
-areas for cross-session restoration. Offscreen resident-area rules
-remain incomplete. A failed load leaves the source playable. Switching previews
+view. `DelMap` purges inactive areas that pass `CanFree`, writes them to
+CachePath through `SwapoutArea`, and releases their map objects
+(`Game.cpp:780–823`, `Interface.cpp:3739–3770`). Returning reconstructs the
+area from the saved ARE and reattaches party and persistent NPCs from the GAM
+roster. The [campaign save flow](savegame.md#9-browser-save-files) also packs
+the cached areas into the slot's SAV. A failed load leaves the source playable. Switching previews
 or installs invalidates an outstanding travel request. A region
 latched by a failed load or an arrival must be exited before it can trigger
 again, which prevents a retry or return loop in the browser.

@@ -191,13 +191,20 @@ export class TLKImporter {
 	}
 
 	/** OpenAux (TLKImporter.cpp:57–69) after the save archive entries are available in memory. */
-	openAux(toh, tot, options) {
+	openAux(toh, tot, options = this.services.auxOptions) {
 		this.overrideTlk = toh ? new TlkOverride(toh, tot, options) : null;
 		return this.overrideTlk !== null;
 	}
 
 	closeAux() {
 		this.overrideTlk = null;
+	}
+
+	/** UpdateString (TLKImporter.cpp:346–354). Create the empty table on first edit. */
+	updateString(ref, text) {
+		if (!this.overrideTlk && this.services.auxOptions)
+			this.overrideTlk = new TlkOverride(null, null, this.services.auxOptions);
+		return this.overrideTlk?.updateString(ref, text) ?? ieStrRef.INVALID;
 	}
 
 	/** Open's trailing-newline probe (:93–95), run once the TLK is readable. */

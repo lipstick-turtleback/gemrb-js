@@ -5830,8 +5830,9 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	const { CREItem } = await import("../src/index.js");
 	// createItemCore: explicit charges
 	const it = new CREItem();
-	assert.ok(createItemCore(it, "SW1H01", 5, 3, 1, 0, {}));
+	assert.ok(createItemCore(it, "SW1H01", 5, 3, 1, 0x10001, {}));
 	assert.equal(it.ItemResRef, "SW1H01");
+	assert.equal(it.Expired, 1);
 	assert.deepEqual(it.Usages, [5, 3, 1]);
 	// createItemCore: a=-1 uses item defaults
 	const it2 = new CREItem();

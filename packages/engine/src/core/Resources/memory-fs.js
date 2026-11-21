@@ -77,6 +77,34 @@ export class MemoryFilesystem {
 		return true;
 	}
 
+	renameDirectorySync(from, to) {
+		const source = normalizePath(from).toLowerCase();
+		const dest = normalizePath(to);
+		const target = dest.toLowerCase();
+		const parent = dest.split("/").slice(0, -1).join("/");
+		if (
+			!source ||
+			!this.isDirectorySync(source) ||
+			this.existsSync(target) ||
+			!this.isDirectorySync(parent)
+		)
+			return false;
+		if (target.startsWith(`${source}/`)) return false;
+		for (const [key, path] of this.dirs) {
+			if (key !== source && !key.startsWith(`${source}/`)) continue;
+			this.dirs.delete(key);
+			const moved = dest + path.slice(source.length);
+			this.dirs.set(moved.toLowerCase(), moved);
+		}
+		for (const [key, file] of this.files) {
+			if (!key.startsWith(`${source}/`)) continue;
+			this.files.delete(key);
+			const path = dest + file.path.slice(source.length);
+			this.files.set(path.toLowerCase(), { path, bytes: file.bytes });
+		}
+		return true;
+	}
+
 	/**
 	 * @param {string} path
 	 * @param {Uint8Array|string} content

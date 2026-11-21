@@ -256,16 +256,30 @@ outside the item table (`:1118–1135`). `QuerySlot(i + 1)` translates each
 saved slot to its runtime slot (`Interface.cpp:2740–2744/2813–2819`). The
 fist slot has no saved record.
 
-`bootArea` builds a flat `actor.inv.items` list for BCS presence checks
-from the occupied CRE slots. It keeps the parsed CRE intact and feeds
-each stack through the container boot's random-treasure resolver, like
-`ReadItem` (`Interface.cpp:3229–3254`). The flat list carries the
-CRE flags and charges. Runtime slot mapping, item expiry and
-`SanitizeItem` are deferred. Upstream sanitization clears saved stack and
-equipment flags, derives stack size and metadata flags from the ITM,
-and identifies items with zero lore requirement
-(`Interface.cpp:3298–3354`). The combat weapon and thieving slot models
-have their own existing paths. See [BCS §15](bcs-interpreter.md#15-inventory-presence-triggers-round-78).
+The live CRE and ARE importers pass item instances through `ReadItem`
+for random treasure resolution and sanitization (`Interface.cpp:3229–3254`).
+The sanitization clears saved stack and equipment flags, derives stack size
+and metadata flags from the ITM, and identifies items with zero lore
+requirement (`Interface.cpp:3298–3354`).
+
+### Timed items
+
+`Expired` is an unsigned 16-bit word. Zero means permanent, 1 through 255
+represent days, and values above 255 already hold an absolute hour plus 255. `ResolveExpiry` converts a relative value to the current hour plus
+24 times the number of days plus 255 (`Inventory.h:145–180`).
+`Item:CreateDays` passes the remaining effect duration as a word to
+`AddSlotItemRes` (`FXOpcodes.cpp:7139–7149`, `Inventory.cpp:1638–1654`,
+`GSUtils.cpp:1485–1508`). CRE and ARE item writers store the word directly
+(`CREImporter.cpp:1984`, `AREImporter.cpp:2044`).
+
+`GAMImporter` resolves party and persistent NPC inventories after the saved
+clock and roster are installed (`GAMImporter.cpp:198–200`, `Game.cpp:292–300`).
+`ReadItem` resolves local actor and container inventory against the live
+clock when their area loads (`Interface.cpp:3232–3237`). On an hour change,
+`AdvanceTime` checks actor inventories in the active area. An item due at
+the new hour goes through `BreakItemSlot`, including ITM replacement items
+and the magic-slot removal rule (`Game.cpp:1429–1451`,
+`Inventory.cpp:1706–1732,2223–2236`).
 
 ## Structural engine slot initialization and CurrentAmmo
 

@@ -40,7 +40,7 @@ import {
 	DF_OPENENDWINDOW,
 } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
-import { DisplayMessage, GUIColors, StrRefs } from "./core/DisplayMessage.js";
+import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
 import { Game, RestChecks, SELECT_REPLACE } from "./core/Game.js";
@@ -75,6 +75,7 @@ import {
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
 import { resRefEquals } from "./core/ie_types.js";
+import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
 import {
 	LOG_LEVEL,
@@ -99,7 +100,7 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
-import { doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
+import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
 	loadActionButtonTables,
@@ -117,6 +118,7 @@ import { Spellbook } from "./core/Spellbook.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
 import { CachePath, cacheDirectory } from "./core/Streams/FileCache.js";
+import { FileStream } from "./core/Streams/FileStream.js";
 import { MemoryStream } from "./core/Streams/MemoryStream.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
@@ -129,6 +131,7 @@ import {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
+import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
@@ -745,7 +748,13 @@ export function createResourceCache(
 		peekArea: loadArea,
 		/** Forget a parsed resource so the next read sees the file written to CachePath. */
 		forgetParsed(ref, ext) {
-			parsed.delete(`${ext}:${upper(ref)}`);
+			const key = upper(ref);
+			if (ext === "are") {
+				areas.delete(key);
+				searchmaps.delete(key);
+			} else {
+				parsed.delete(`${ext}:${key}`);
+			}
 		},
 		clearSavedResourceLookups() {
 			areas.clear();
@@ -990,6 +999,9 @@ export async function bootEngine({
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
 	routeGemRBLog(logger);
+	// Interface.cpp:305–312 clears CachePath at startup unless KeepCache is set.
+	// The in-memory cache survives a host-side reboot in the same JS realm.
+	if (!config.KeepCache) cacheDirectory.clear();
 	const { scheduler, key, gameType } = await createGameSources(filesystem, config, {
 		compression,
 		logger,
@@ -2209,6 +2221,7 @@ export async function bootEngine({
 			const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
 			return worldMapArray.getWorldMap(idx);
 		},
+		swapOutArea: writeCachedArea,
 		loadMapResource: (name) => {
 			const record = cache.peekArea(name);
 			const map = importArea(record, {
@@ -2541,8 +2554,10 @@ export async function bootEngine({
 
 	// TLKImporter (TLKImporter.cpp:24–452): <TOKEN> resolution over the live game state.
 	// Built last: it reads gender.2da, the dialog speaker, the party, the calendar.
+	const auxOptions = { encoding: gameEncoding, combined: gameType === "bg2ee" };
 	tlkImporter = new TLKImporter({
 		getEntry: tlkEntry,
+		auxOptions,
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		hasFeature: hf,
 		getSpeaker: () => dialogHandler?.getSpeaker?.() ?? null,
@@ -2560,7 +2575,7 @@ export async function bootEngine({
 			archive.getBytes("default.toh", compression),
 			archive.getBytes("default.tot", compression),
 		]);
-		return toh ? new TlkOverride(toh, tot, { encoding: gameEncoding }) : null;
+		return toh ? new TlkOverride(toh, tot, auxOptions) : null;
 	}
 
 	/**
@@ -2901,6 +2916,8 @@ export async function bootEngine({
 		b[IE.IE_ANIMATION_ID] = animId;
 		actor.Modified = [...b];
 		actor.scriptName = name;
+		// CharGenEnd.py:95–97 and GUIScript.cpp:5497–5509 make a newly named PC exportable.
+		actor.setMCFlag(IE.MC_EXPORTABLE, BitOp.OR);
 		// the protagonist dialog (GAM/char-gen supply the real one later)
 		actor.setDialog("PLAYER1");
 		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
@@ -3010,7 +3027,7 @@ export async function bootEngine({
 								parseCre({ name: record.creResRef || "GAM creature", bytes: record.embeddedCre }),
 							)
 						: await cache.prefetchCreature(record.creResRef);
-					const actor = parsed && importCreature(parsed, actorServices);
+					const actor = parsed && importCreature(parsed, actorServices, { deferItemExpiry: true });
 					if (!actor) throw new Error("CRE resource missing or invalid");
 					return actor;
 				} catch (err) {
@@ -3052,13 +3069,19 @@ export async function bootEngine({
 	const gameNameResRef = config.gameName ?? "BALDUR";
 	const logAs = (level, owner, message) =>
 		logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, message);
+	/** Game.cpp:812–816 and SaveGameIterator.cpp:390–396 share Interface::SwapoutArea. */
+	function writeCachedArea(map) {
+		const result = swapoutArea(map, { log: logAs, hasFeature: hf });
+		cache.forgetParsed(map.getScriptRef(), "are");
+		return result;
+	}
 	/** The writers DoSaveGame runs (SaveGameIterator.cpp:385–446). */
 	const saveServices = () => ({
 		game,
 		gameNameResRef,
 		cachePath: CachePath,
 		hasEEEffects: gamOptions.enhancedEdition,
-		swapoutArea: (map) => swapoutArea(map, { log: logAs, hasFeature: hf }),
+		swapoutArea: writeCachedArea,
 		saveAllStores: () => gameData.saveAllStores(),
 		writeWorldMap: (folder) =>
 			writeWorldMap(folder, {
@@ -3071,6 +3094,8 @@ export async function bootEngine({
 				gameNameResRef,
 				compression,
 				runningSave,
+				saveGameAREExtractor: game.services.saveGameAREExtractor,
+				serializeAux: () => tlkImporter.overrideTlk?.serializeAux() ?? [],
 				savedExtension: (name) => gameData.savedExtension(name),
 				getMilliseconds,
 				log: logAs,
@@ -3085,11 +3110,90 @@ export async function bootEngine({
 			}),
 	});
 	Object.assign(saveGames.services, {
+		canSave: () =>
+			canSave({
+				gameControl,
+				game,
+				currentStore: script?.runtime.getCurrentStore?.(),
+				displayMessage: displaymsg,
+				actionFlags: script?.runtime.actionFlags,
+			}),
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
-		displayMsgCentered: (ref) => displaymsg.displayMsgCentered(ref, 0 /* FT_ANY */),
+		displayMsgCentered: (ref) => displaymsg.displayMsgCentered(ref, FT.ANY, GUIColors.XPCHANGE),
 		doSaveGame: (path, overrideRunning, preview) =>
 			doSaveGame(path, overrideRunning, preview, saveServices()),
 	});
+	// Actions.cpp:6194–6212 and Map.cpp:268–277 save before continuing. The host
+	// invokes the writer synchronously and can persist the resulting files later.
+	// Hosts without a save target leave automatic writes disabled.
+	let onSaveRequested = null;
+	const saveGameSlot = (
+		index,
+		preview = null,
+		{ displaySuccess = true, multipleQuickSaves = false } = {},
+	) => saveGames.createSaveGameAtIndex(index, preview, displaySuccess, multipleQuickSaves);
+	const requestSaveGame = (slot, kind = "autosave") => {
+		onSaveRequested?.((preview = null, { displaySuccess = true } = {}) => {
+			if (typeof slot === "number") {
+				const multipleQuickSaves = kind === "quicksave" && Boolean(config.MultipleQuickSaves);
+				return saveGameSlot(slot, preview, { displaySuccess, multipleQuickSaves });
+			}
+			return saveGames.createSaveGame(
+				saveGames.getSaveGame(slot),
+				slot,
+				preview,
+				false,
+				displaySuccess,
+			);
+		}, kind);
+	};
+	if (script) script.runtime.requestSaveGame = requestSaveGame;
+	game.services.autosaveTravel = () => requestSaveGame(0);
+
+	// Interface.cpp:635–639 and KeyMap.cpp:20–27: the installation's keymap.ini
+	// takes precedence over the unhardcoded resource.
+	const keyMap = new KeyMap({
+		loadTable: (name) => gameData.loadTable(name, true),
+		getIniLines(name) {
+			const stream = FileStream.openFile(name);
+			if (!stream) {
+				const fallback = scheduler.getTextSync(name, extToType("ini"));
+				return fallback ? fallback.split(/\r\n?|\n/u) : null;
+			}
+			try {
+				const bytes = stream.read(stream.size);
+				return bytes instanceof Uint8Array
+					? new TextDecoder("windows-1252").decode(bytes).split(/\r\n?|\n/u)
+					: null;
+			} finally {
+				stream.close();
+			}
+		},
+		runFunction() {
+			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
+			// Worldm25 and the start screen's oldgame var. This host has no
+			// start screen, so use the active campaign and ToB-only GAM expansion.
+			const tobCampaign =
+				upper(worldMapRef) === "WORLDM25" ||
+				upper(game.currentCampaign) === "TOB" ||
+				game.expansion >= 5;
+			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
+			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
+			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+		},
+	});
+	keyMap.initializeKeyMap("keymap.ini", "keymap");
+	const binding = keyMap.lookupFunction("quick_save");
+	const quickSaveKey =
+		binding?.moduleName === "GUISAVE" &&
+		binding?.function === "QuickSavePressed" &&
+		binding.group === 0
+			? binding.key
+			: null;
+	// Only GUISAVE's authored shortcut has a consumer here. Other mapped keys
+	// still flow to the existing hotkey script and browser UI paths.
+	guiHooks.resolveKey = (key, group) => key === quickSaveKey && keyMap.resolveKey(key, group);
+
 	const readCampaignWorldMap = (bytes) =>
 		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
 			getString,
@@ -3146,7 +3250,8 @@ export async function bootEngine({
 			)
 				cacheDirectory.delete(key);
 		const archive = parseSav({ name: "saved game.sav", bytes: savBytes });
-		const source = createSavedResourceSource(archive, compression);
+		const extractor = archive.createAREExtractor();
+		const source = createSavedResourceSource(archive, compression, extractor);
 		// Interface.cpp:2547–2564: EE stores the WMP in SAV. Classic uses the loose slot WMP.
 		const mapBytes = gamOptions.enhancedEdition
 			? (archive.getBytesSync(`${worldMapRef}.wmp`, compression) ??
@@ -3175,6 +3280,7 @@ export async function bootEngine({
 		const searchPath = scheduler.rm.searchPath;
 		searchPath.splice(searchPath.findIndex((s) => s.getDescription() === "Cache") + 1, 0, source);
 		runningSave = archive;
+		game.services.saveGameAREExtractor = extractor;
 		cache.clearSavedResourceLookups();
 		gameData.stores.clear();
 		++auxLoad;
@@ -3214,11 +3320,20 @@ export async function bootEngine({
 		loadCampaignTemplate,
 		loadSavedGame,
 		getSaveGames: () => saveGames.getSaveGames(),
+		deleteSaveGame: (save) => saveGames.deleteSaveGame(save),
 		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
-		saveGame: (slotname, save = null, preview = null) =>
-			saveGames.createSaveGame(save, slotname, preview),
+		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
+			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),
+		saveGameSlot,
+		quickSaveKey,
+		set onSaveRequested(callback) {
+			onSaveRequested = callback;
+		},
 		getMouseScrollSpeed: () => guiHooks.getMouseScrollSpeed(),
 		openSaveAux,
+		/** GUIScript.cpp:5525–5534 and Interface.cpp:1344–1352. */
+		createString: (ref, text) =>
+			getString(ref) === text ? ref : tlkImporter.updateString(ref, text),
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,

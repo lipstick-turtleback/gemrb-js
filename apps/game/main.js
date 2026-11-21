@@ -15,7 +15,9 @@ import {
 	composeAreaView,
 	FogMapData,
 	FogRenderer,
+	GEM_ERROR,
 	GEM_MB,
+	GEM_OK,
 	HCStrings,
 	IE,
 	IE_CURSOR,
@@ -24,12 +26,12 @@ import {
 	MAX_ORIENT,
 	MapDebugFlags,
 	mainLogger,
+	PixelFormat,
 	Point,
 	parseBam,
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
-	Sprite2D,
 	setVideoDriver,
 	stanceAnimRef,
 	TargetMode,
@@ -120,6 +122,7 @@ import {
 	keyEventFromDom,
 	modifiersFromDom as modOf,
 } from "@grb/platform-web/input";
+import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
@@ -189,7 +192,7 @@ async function readSaveSlot(filesystem, directory) {
 		const path = `${directory}/${name}`;
 		const file = await filesystem.open(path);
 		try {
-			return await file.read(0, file.size);
+			return await (file.read?.(0, file.size) ?? file.readSync(0, file.size));
 		} finally {
 			await file.close?.();
 		}
@@ -207,10 +210,32 @@ async function readSaveSlot(filesystem, directory) {
 	return { gam, sav, wmp };
 }
 
-async function boot(filesystem, label, source = {}) {
+let activeKeyboard = null;
+
+async function boot(gameFilesystem, label, source = {}) {
+	activeKeyboard?.abort();
+	const keyboard = new AbortController();
+	activeKeyboard = keyboard;
+	const params = new URLSearchParams(location.search);
 	const loadButton = document.getElementById("load-game");
+	const saveButton = document.getElementById("save-game");
 	loadButton.disabled = true;
+	saveButton.disabled = true;
+	saveButton.onclick = null;
 	setStatus(`booting ${label}…`);
+	let saves = null;
+	let saveUnavailable = "Browser storage is unavailable";
+	if (navigator.storage?.getDirectory) {
+		try {
+			const overlay = new SaveFilesystem(gameFilesystem);
+			await overlay.prepareSync();
+			saves = overlay;
+		} catch (error) {
+			saveUnavailable = `Browser saves unavailable: ${error.message}`;
+			mainLogger.warning("SaveGame", "{}", saveUnavailable);
+		}
+	}
+	const filesystem = saves ?? gameFilesystem;
 	cleanupSprites(); // free the previous area's decoded frames before loading a new one
 	let suspendedAt = null;
 	let suspendedMs = 0;
@@ -225,7 +250,7 @@ async function boot(filesystem, label, source = {}) {
 	const eng = await bootEngine({
 		filesystem,
 		compression: webCompression,
-		config: {},
+		config: { MultipleQuickSaves: params.get("multipleQuickSaves") === "1" },
 		video,
 		audio,
 		input,
@@ -553,7 +578,6 @@ async function boot(filesystem, label, source = {}) {
 		}
 	};
 
-	const params = new URLSearchParams(location.search);
 	const saveSlot = params.get("save");
 	const debugMode = !saveSlot && params.get("debug") === "1";
 	const campaignLabel = saveSlot
@@ -964,39 +988,43 @@ async function boot(filesystem, label, source = {}) {
 	// the view projection. Reopen against the currently selected actor.
 	let guiPreview = null;
 	let guiActiveKey = null;
-	let guiLoading = false;
+	let guiLoading = null;
 	const releaseScrollKeys = () => {
 		gc.scrollKeysDown = 0;
 		gc.scrollKeysActive = 0;
 		gc.applyKeyScrolling();
 	};
-	const toggleGuiWindow = async (key, chu, win, onLoad) => {
+	const toggleGuiWindow = async (key, chu, win, actions = {}) => {
 		if (guiLoading) return;
 		if (guiActiveKey === key) {
 			guiPreview.close();
 			return;
 		}
-		guiLoading = true;
+		guiLoading = key;
 		try {
+			if ((key === "load" || key === "save") && saves) await saves.refresh();
 			const preview = await renderGuiWindow(eng, chu, win, {
 				pc: eng.game.getFirstSelectedPC?.(true) ?? eng.game.getPC?.(0, true),
 				IE,
-				onLoad,
+				...actions,
 				onClose(overlay) {
 					if (guiPreview?.overlay !== overlay) return;
 					guiPreview = null;
 					guiActiveKey = null;
-					(onLoad ? loadButton : canvas).focus({ preventScroll: true });
+					(key === "save" ? saveButton : key === "load" ? loadButton : canvas).focus({
+						preventScroll: true,
+					});
 				},
 			});
 			if (!preview) return;
 			guiPreview?.close();
 			guiPreview = preview;
 			guiActiveKey = key;
-			stage.appendChild(preview.overlay);
+			preview.attach(stage);
 			releaseScrollKeys();
 			preview.overlay.focus({ preventScroll: true });
 		} catch (e) {
+			if (key === "load" || key === "save") setStatus(`Could not open the ${key} window`);
 			mainLogger.event(
 				LOG_LEVEL.WARNING,
 				"Window",
@@ -1005,17 +1033,112 @@ async function boot(filesystem, label, source = {}) {
 				e?.message,
 			);
 		} finally {
-			guiLoading = false;
+			guiLoading = null;
 		}
 	};
+	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
+	// game window alone at one fifth the original dimensions.
+	const screenshotPreview = () => {
+		const { width, height } = canvas;
+		if (width < 5 || height < 5) throw new Error("The game viewport is too small");
+		const { data } = ctx.getImageData(0, 0, width, height);
+		const shot = gameVideo.createSprite(
+			new Region(0, 0, width, height),
+			new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+			PixelFormat.rgba32Bit(),
+		);
+		return gameVideo.spriteScaleDown(shot, 5);
+	};
+	saveButton.disabled = !saves;
+	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
+	let manualSavePending = false;
+	const saveOperation = async (write, success, failure) => {
+		if (manualSavePending || guiLoading || saveButton.onclick !== openSaveMenu) return false;
+		saveButton.disabled = true;
+		loadButton.disabled = true;
+		manualSavePending = true;
+		try {
+			const result = await saves.commitNow(write);
+			if (saveButton.onclick === openSaveMenu) setStatus(result === GEM_OK ? success : failure);
+			return result === GEM_OK;
+		} catch (error) {
+			if (saveButton.onclick === openSaveMenu) setStatus(`${failure} (${error.message})`);
+			return false;
+		} finally {
+			manualSavePending = false;
+			if (saveButton.onclick === openSaveMenu) {
+				saveButton.disabled = false;
+				loadButton.disabled = false;
+			}
+		}
+	};
+	const openSaveMenu = () => {
+		if (guiLoading) return;
+		if (guiActiveKey === "save") {
+			guiPreview.close();
+			return;
+		}
+		if (pendingLoads.size || swapping) {
+			setStatus("Wait for the area to finish loading");
+			return;
+		}
+		let preview;
+		try {
+			preview = screenshotPreview();
+		} catch (error) {
+			setStatus(error.message);
+			return;
+		}
+		void toggleGuiWindow("save", "GUISAVE", 0, {
+			preview,
+			onSave: (slot, name, preview) =>
+				saveOperation(
+					() => eng.saveGame(name, slot, preview, { displaySuccess: false }),
+					`Saved "${name}" in browser storage`,
+					"The game could not be saved",
+				),
+			onDelete: (slot) =>
+				saveOperation(
+					() => (eng.deleteSaveGame(slot) ? GEM_OK : GEM_ERROR),
+					`Deleted "${slot.getName()}"`,
+					"The save could not be deleted",
+				),
+		});
+	};
+	if (saves) {
+		saveButton.onclick = openSaveMenu;
+		eng.onSaveRequested = (write, kind) => {
+			if (saveButton.onclick !== openSaveMenu) return;
+			if (kind === "quicksave") {
+				void saveOperation(
+					() => write(screenshotPreview(), { displaySuccess: false }),
+					"Quick-Save stored in browser storage",
+					"The game could not be quicksaved",
+				);
+				return;
+			}
+			saves
+				.commitNow(() => write(screenshotPreview(), { displaySuccess: false }))
+				.then((result) => {
+					if (result === GEM_OK && saveButton.onclick === openSaveMenu)
+						setStatus("Autosaved in browser storage");
+				})
+				.catch((error) => {
+					if (saveButton.onclick === openSaveMenu) setStatus(`Autosave failed: ${error.message}`);
+				});
+		};
+	}
 	loadButton.disabled = false;
 	loadButton.onclick = () =>
-		toggleGuiWindow("load", "GUILOAD", 0, (slot) => {
-			const url = new URL(location.href);
-			for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
-			for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
-			url.searchParams.set("save", slot.getPath());
-			location.assign(url.toString());
+		toggleGuiWindow("load", "GUILOAD", 0, {
+			async onLoad(slot) {
+				await saves?.whenIdle();
+				const url = new URL(location.href);
+				for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
+				for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
+				url.searchParams.set("save", slot.getPath());
+				location.assign(url.toString());
+			},
 		});
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
@@ -1315,18 +1438,15 @@ async function boot(filesystem, label, source = {}) {
 		{ passive: false },
 	);
 	canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
-	window.addEventListener("keydown", (ev) => {
+	const onGameKeyDown = (ev) => {
 		if (ev.defaultPrevented) return;
+		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
 		const inPreview = guiPreview?.overlay.contains(ev.target);
-		if (
-			!inPreview &&
-			ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")
-		)
-			return;
+		if (!inPreview && ev.target.closest?.("button, select, summary")) return;
 		const guiKey = ev.key.toLowerCase();
-		if (guiActiveKey === "load") return;
+		if (guiActiveKey === "load" || guiActiveKey === "save") return;
 		if (ev.shiftKey && (guiKey === "i" || guiKey === "r" || guiKey === "s")) {
 			const pack =
 				guiKey === "i" ? ["GUIINV", 2] : guiKey === "r" ? ["GUIREC", 2] : ["GUISTORE", 2];
@@ -1343,8 +1463,15 @@ async function boot(filesystem, label, source = {}) {
 			ev.preventDefault();
 			return;
 		}
-		if (ev.target instanceof HTMLInputElement) return; // typing in a UI field
 		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+		const key = keyEventFromDom(ev);
+		// The authored keymap takes precedence over the temporary browser shortcuts.
+		if (ev.metaKey && key?.keycode === eng.quickSaveKey) return;
+		if (plain && key && key.keycode === eng.quickSaveKey) {
+			if (saves && !ev.repeat && !pendingLoads.size && !swapping) gc.onKeyPress(key, key.mod);
+			ev.preventDefault();
+			return;
+		}
 		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
 		if (guiKey === "z" && plain) {
 			eng.restParty(); // refusal reasons and the result go to the game log
@@ -1366,21 +1493,22 @@ async function boot(filesystem, label, source = {}) {
 			ev.preventDefault();
 			return;
 		}
-		const key = keyEventFromDom(ev);
 		if (!key) return;
 		// Window::DispatchEvent → GameControl::DispatchEvent, then OnKeyPress (EventMgr.cpp)
 		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, key.mod);
 		if (handled) ev.preventDefault();
-	});
-	window.addEventListener("keyup", (ev) => {
+	};
+	const onGameKeyUp = (ev) => {
 		if (ev.defaultPrevented || guiPreview?.hasModal() || guiPreview?.overlay.contains(ev.target))
 			return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);
 		if (key && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
-	});
+	};
+	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
+	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
 	// A window blur drops held keys (no keyup arrives): release the scroll keys.
-	window.addEventListener("blur", releaseScrollKeys);
+	window.addEventListener("blur", releaseScrollKeys, { signal: keyboard.signal });
 	// The toolbar status can wrap without a window resize. Track the actual
 	// viewport so the canvas buffer and click-to-world transform stay aligned.
 	const viewportObserver = new ResizeObserver(() => {
@@ -1462,8 +1590,16 @@ async function boot(filesystem, label, source = {}) {
 			perf.frames = 0;
 			perf.ticks = 0;
 		}
-		// GemRB loads maps synchronously. Freeze the host clock during async prefetch.
-		if (pendingLoads.size || swapping || guiActiveKey === "load") {
+		// Freeze the clock while the host prepares resources or waits to start a manual save.
+		if (
+			pendingLoads.size ||
+			swapping ||
+			manualSavePending ||
+			guiLoading === "save" ||
+			guiLoading === "load" ||
+			guiActiveKey === "save" ||
+			guiActiveKey === "load"
+		) {
 			suspendClock();
 			drawWorld();
 			return;

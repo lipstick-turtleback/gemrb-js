@@ -107,11 +107,21 @@ File System Access API. Open it in Chrome/Edge, click **Open game folder…**, a
 an extracted game root (e.g. `_blobs_/bg2-demo/game`). To point it at a real
 (purchased) BG2 installation, pass its directory — never commit game data.
 
-To start an existing BG2 save, append `?save=save/<slot-directory>` to the
-browser URL before opening the game folder. With the dev server's game
-mount, use `?game=/game&save=save/<slot-directory>`. The slot path is
-relative to the mounted root and contains `baldur.gam` and `baldur.sav`,
-plus `baldur.wmp` for classic BG2.
+Use **Save game** to open the game's slot list. Choose the empty row to name
+a new save, or choose an existing row to overwrite or delete it. **Load game**
+also lists **Auto-Save** after a script or party travel creates it. The browser
+keeps the slots for each installation in the current site's storage,
+including when you switch to a browser copy of the same game.
+
+Press **Q** during play to quicksave with the default keymap. A mounted
+`keymap.ini` can remap the shortcut. To retain older quicksaves, add
+`multipleQuickSaves=1` to the browser URL. Older entries appear in **Load game**.
+
+To start a native BG2 save directly, append `?save=save/<slot-directory>` to
+the browser URL before opening the game folder. With the dev server's game
+mount, use `?game=/game&save=save/<slot-directory>`. The slot path is relative
+to the mounted root and contains `baldur.gam` and `baldur.sav`, plus
+`worldmap.wmp` for classic BG2.
 
 ## Test data locations
 

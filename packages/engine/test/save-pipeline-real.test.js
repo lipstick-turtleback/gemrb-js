@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The save pipeline on the BG2 demo (GRB_TEST_DATA=1). Saves go to a temporary game root
-// whose data entries link to the demo; the demo's own save folder is never linked.
+// Native save-pipeline checks on the BG2 demo and BG2:EE. Each test save goes to a
+// temporary root whose resource entries link to the mounted game data.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -13,6 +20,15 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 const GAME = new URL("../../../_blobs_/bg2-demo/game", import.meta.url).pathname;
 const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x] : x));
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
+
+function mountGame(t, gamePath = GAME) {
+	const root = mkdtempSync(join(tmpdir(), "grb-save-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	for (const name of readdirSync(gamePath))
+		if (!["save", "keymap.ini"].includes(name.toLowerCase()))
+			symlinkSync(join(gamePath, name), join(root, name));
+	return root;
+}
 
 test("demo stores and the world map survive load + write", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
@@ -64,17 +80,17 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
+	const { ADIRF } = await import("../src/core/Map.js");
+	const { CT } = await import("../src/core/Scriptable/Scriptable.js");
 	const { parseGam } = await import("../src/plugins/GAMImporter/GAMImporter.js");
 	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
-	const root = mkdtempSync(join(tmpdir(), "grb-save-"));
-	t.after(() => rmSync(root, { recursive: true, force: true }));
-	for (const name of readdirSync(GAME))
-		if (name.toLowerCase() !== "save") symlinkSync(join(GAME, name), join(root, name));
+	const root = mountGame(t);
+	writeFileSync(join(root, "keymap.ini"), "[Keys]\r\nQuick Save=K\r\n");
 	const boot = () =>
 		bootEngine({
 			filesystem: new NodeFilesystem(root),
 			compression: nodeCompression,
-			config: { gamePath: root },
+			config: { gamePath: root, MultipleQuickSaves: true },
 			logger: quiet,
 		});
 	const read = (slot, name) => new Uint8Array(readFileSync(join(root, "save", slot, name)));
@@ -86,7 +102,9 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	pc.setPos({ x: 3700, y: 2800 });
 	eng.game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT
 	eng.game.currentArea = "AR0602";
-	eng.game.getMap("AR0602", true).addActor(pc);
+	const source = eng.game.getMap("AR0602", true);
+	source.addActor(pc);
+	source.locals.set("ORIGINAL_SAVE", 190);
 	eng.game.partyGold = 1234;
 	eng.gameData.getStore("BAG01");
 	assert.equal(eng.saveGame("First"), 0);
@@ -110,12 +128,20 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	assert.equal(next.game.pcs.length, 1);
 	// visit another area and save from the loaded game: AR0602 is not swapped out, so it
 	// comes from the running save (copyRetainedAREs), and the new area from the cache
-	next.game.getMap("AR0601");
+	const restored = next.game.getPC(0, true);
+	restored.AreaName = "AR0601";
+	restored.setPos({ x: 3046, y: 451 });
+	next.game.getMap("AR0601", true);
 	assert.equal(next.saveGame("Second"), 0);
 	const second = parseSav({ name: "BALDUR.sav", bytes: read("000000008-Second", "BALDUR.sav") });
 	assert.ok(
 		second.has("ar0601.are") && second.has("ar0602.are") && second.has("bag01.sto"),
 		json(second.names),
+	);
+	assert.deepEqual(
+		second.getBytesSync("ar0602.are", nodeCompression),
+		first.getBytesSync("ar0602.are", nodeCompression),
+		"the unvisited ARE is copied from the running save",
 	);
 	assert.deepEqual(
 		next.getSaveGames().map((save) => [save.getSaveID(), save.getName()]),
@@ -124,4 +150,163 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 			[8, "Second"],
 		],
 	);
+
+	const keys = [];
+	next.onSaveRequested = (write, kind) => keys.push([kind, write()]);
+	assert.equal(next.quickSaveKey, "k".charCodeAt(0));
+	assert.equal(next.control.onKeyPress({ keycode: "q".charCodeAt(0), character: "q" }, 0), false);
+	next.control.onKeyPress({ keycode: next.quickSaveKey, character: "k" }, 1);
+	assert.deepEqual(keys, []);
+	for (const gold of [2101, 2102]) {
+		next.game.partyGold = gold;
+		assert.equal(next.control.onKeyPress({ keycode: next.quickSaveKey, character: "k" }, 0), true);
+	}
+	assert.deepEqual(keys, [
+		["quicksave", 0],
+		["quicksave", 0],
+	]);
+	for (const [index, gold] of [
+		[1, 2102],
+		[2, 2101],
+	]) {
+		const name = `00000000${index}-Quick-Save`;
+		assert.equal(parseGam({ name, bytes: read(name, "BALDUR.gam") }).partyGold, gold);
+	}
+
+	const remembered = next.game.getMap("AR0602");
+	assert.equal(remembered.locals.get("ORIGINAL_SAVE"), 190);
+	assert.equal(next.game.services.saveGameAREExtractor.areLocations.has("ar0602"), false);
+	remembered.AreaFlags |= 1; // AF_NOSAVE
+	next.game.delMap(next.game.findMap("AR0602"), true);
+	assert.equal(next.game.findMap("AR0602"), -1);
+	assert.equal(next.saveGame("Cleared area"), 0);
+	const cleared = parseSav({
+		name: "BALDUR.sav",
+		bytes: read("000000009-Cleared area", "BALDUR.sav"),
+	});
+	assert.equal(
+		cleared.has("ar0602.are"),
+		false,
+		"the consumed original ARE cannot reappear in SAV",
+	);
+	assert.equal(next.game.getMap("AR0602").locals.get("ORIGINAL_SAVE"), 0);
+
+	const travelSaves = [];
+	next.onSaveRequested = (write) => travelSaves.push(write());
+	const departure = next.game.getCurrentArea();
+	departure.moveToNewArea("AR0602", "", ADIRF.CENTER, CT.WHOLE, restored, next.game);
+	assert.deepEqual(travelSaves, [0]);
+	const travel = parseGam({
+		name: "Auto-Save.gam",
+		bytes: read("000000000-Auto-Save", "BALDUR.gam"),
+	});
+	assert.deepEqual(
+		travel.party.map(({ area }) => area),
+		["AR0601"],
+	);
 });
+
+for (const [edition, data, flag, ee] of [
+	["classic BG2", "bg2-demo/game", "GRB_TEST_DATA", false],
+	["BG2:EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE", true],
+]) {
+	test(`${edition} resolves timed GAM and SAV inventories against their respective load clocks`, {
+		skip: process.env[flag] !== "1" && `set ${flag}=1 to check ${edition}`,
+	}, async (t) => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { bootEngine, CREItem, IE, Inventory } = await import("../src/index.js");
+		const gamePath = decodeURIComponent(
+			new URL(`../../../_blobs_/${data}`, import.meta.url).pathname,
+		);
+		const root = mountGame(t, gamePath);
+		const boot = () =>
+			bootEngine({
+				filesystem: new NodeFilesystem(root),
+				compression: nodeCompression,
+				logger: quiet,
+			});
+		const engine = await boot();
+		await engine.loadCampaignTemplate();
+		const { game, time } = engine;
+		const startHour = 120;
+		game.gameTime = startHour * time.hour_size;
+		const pc = engine.createPartyMember({ name: "PLAYER1" });
+		pc.AreaName = "AR0602";
+		pc.setPos({ x: 3700, y: 2800 });
+		game.joinParty(pc, 3);
+		assert.ok(game.getMap("AR0602", true));
+		const other = game.getMap("AR0601");
+		const timedSlot = Inventory.getInventorySlot() + 4;
+		const absoluteSlot = timedSlot + 1;
+		const putTimedItem = (actor, slot, expiry) =>
+			actor.inventory.addSlotItemRes("POTN08", slot, 1, 0, 0, expiry);
+		const expiryAt = (actor, slot = timedSlot) => actor.inventory.getSlotItem(slot)?.Expired;
+		putTimedItem(pc, timedSlot, 1);
+		putTimedItem(pc, absoluteSlot, startHour + 72 + 255);
+
+		const persistent = engine.createPartyMember({ name: "GAMEXP" });
+		persistent.ignoredFields.origScriptName = "GAMEXP";
+		persistent.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+		persistent.AreaName = "AR0601";
+		persistent.setPos({ x: 3046, y: 451 });
+		game.addNPC(persistent);
+		other.addActor(persistent, true);
+		putTimedItem(persistent, timedSlot, 2);
+		const local = engine.createPartyMember({ name: "AREEXP" });
+		local.ignoredFields.origScriptName = "AREEXP";
+		local.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+		local.setPos({ x: 3100, y: 455 });
+		other.addActor(local, true);
+		putTimedItem(local, timedSlot, 1);
+		const chest = other.tileMap.getContainers()[0];
+		chest.addItem(
+			Object.assign(new CREItem(), { ItemResRef: "POTN08", Expired: 1, Usages: [1, 0, 0] }),
+		);
+		assert.equal(engine.saveGame("Timed items"), 0);
+
+		const read = (name) =>
+			new Uint8Array(readFileSync(join(root, "save", "000000007-Timed items", name)));
+		const reload = await boot();
+		await reload.loadSavedGame({
+			gam: read("baldur.gam"),
+			sav: read("baldur.sav"),
+			wmp: ee ? undefined : read("worldmap.wmp"),
+		});
+		const restored = reload.game;
+		const partyMember = restored.getPC(0);
+		const rosterNpc = restored.findNPC("GAMEXP");
+		assert.equal(expiryAt(partyMember), startHour + 24 + 255);
+		assert.equal(expiryAt(partyMember, absoluteSlot), startHour + 72 + 255);
+		assert.equal(expiryAt(rosterNpc), startHour + 48 + 255);
+		const advance = (hours) => restored.advanceTime(hours * time.hour_size);
+		const before = restored.getMap("AR0602", true);
+		advance(23);
+		assert.equal(expiryAt(partyMember), startHour + 24 + 255);
+		advance(1);
+		assert.equal(expiryAt(partyMember), undefined);
+		assert.equal(expiryAt(partyMember, absoluteSlot), startHour + 72 + 255);
+		assert.equal(rosterNpc.getCurrentArea(), null);
+		assert.equal(restored.findMap("AR0601"), -1);
+
+		const entered = restored.getMap("AR0601", true);
+		assert.notEqual(entered, before);
+		assert.equal(rosterNpc.getCurrentArea(), entered);
+		const areaNpc = entered.getActorByScriptName("AREEXP");
+		assert.equal(
+			expiryAt(areaNpc),
+			startHour + 48 + 255,
+			"ARE items use the later area-entry hour",
+		);
+		assert.equal(
+			entered.tileMap.getContainers()[0].inventory.Slots.at(-1).Expired,
+			startHour + 48 + 255,
+		);
+		advance(23);
+		assert.equal(expiryAt(rosterNpc), startHour + 48 + 255);
+		assert.equal(expiryAt(areaNpc), startHour + 48 + 255);
+		advance(1);
+		assert.equal(expiryAt(rosterNpc), undefined);
+		assert.equal(expiryAt(areaNpc), undefined);
+	});
+}

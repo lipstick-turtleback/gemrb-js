@@ -375,38 +375,39 @@ export function writeWorldMap(folder, services) {
  * CompressSave (Interface.cpp:3895–3950) — pack the cached .ARE/.STO/.WMP files, then
  * .TOT/.TOH, into <GameNameResRef>.sav in folder.
  *
- * GemRB extracts the running save into CachePath when it loads, retaining only its AREs
- * for copyRetainedAREs. The port reads the running SAV in place, so its entries that
- * are not overridden by a cache file stand in for those extracted files, the retained
- * AREs first. The running archive stays in memory, so overwriting its own slot needs
- * no ares.blb copy.
+ * Unvisited AREs are copied directly from the immutable running archive first.
+ * Other entries still in the archive stand in for the files GemRB extracts into
+ * CachePath on load. The in-memory input stays readable even if its slot is overwritten.
  * @param {{ gameNameResRef: string, compression: { deflateSync: Function },
  *   runningSave?: { names: string[], getBytesSync: Function } | null,
+ *   saveGameAREExtractor?: import("./SaveGameAREExtractor.js").SaveGameAREExtractor,
+ *   serializeAux?: () => {name: string, bytes: Uint8Array}[],
  *   savedExtension: (name: string) => number, log?: Function }} services
  */
 export function compressSave(folder, _overrideRunning, services) {
-	const { compression, runningSave, savedExtension } = services;
+	const { compression, runningSave, savedExtension, saveGameAREExtractor } = services;
 	const str = createOutput(folder, services.gameNameResRef, "sav");
 	if (!str) return GEM_ERROR;
 	const start = services.getMilliseconds?.() ?? 0;
 	try {
 		createArchive(str);
+		if (saveGameAREExtractor?.copyRetainedAREs(str) === GEM_ERROR) return GEM_ERROR;
 		const prefix = `${CachePath}/`.toLowerCase();
+		const auxFiles = services.serializeAux?.() ?? [];
+		const auxNames = new Set(auxFiles.map((file) => file.name));
 		const files = [...cacheDirectory]
 			.filter(
 				([path]) =>
 					path.toLowerCase().startsWith(prefix) && !path.slice(prefix.length).includes("/"),
 			)
-			.map(([path, bytes]) => ({ name: path.slice(prefix.length), bytes: () => bytes }));
+			.map(([path, bytes]) => ({ name: path.slice(prefix.length), bytes: () => bytes }))
+			.filter((file) => !auxNames.has(file.name.toLowerCase()));
+		for (const { name, bytes } of auxFiles) files.push({ name, bytes: () => bytes });
 		const cached = new Set(files.map((file) => file.name.toLowerCase()));
 		const running = (runningSave?.names ?? [])
-			.filter((name) => !cached.has(name.toLowerCase()))
+			.filter((name) => !name.endsWith(".are") && !cached.has(name.toLowerCase()))
 			.map((name) => ({ name, bytes: () => runningSave.getBytesSync(name, compression) }));
-		// copyRetainedAREs (SaveGameAREExtractor.cpp:19–60)
-		for (const file of running)
-			if (file.name.toLowerCase().endsWith(".are"))
-				addToSaveGame(str, file.name, file.bytes(), compression);
-		const rest = [...files, ...running.filter((file) => !file.name.toLowerCase().endsWith(".are"))];
+		const rest = [...files, ...running];
 		// .tot and .toh should be saved last, because they are updated when an .are is saved
 		for (const priority of [2, 1]) {
 			for (const file of rest) {
@@ -438,7 +439,7 @@ export function swapoutArea(map, services = {}) {
 			if (key.toLowerCase() === path.toLowerCase()) cacheDirectory.delete(key);
 	};
 	// refuse to save ambush areas, for example
-	if (map.AreaFlags & 1 /* AF_NOSAVE */) {
+	if (map.isNoSave()) {
 		services.log?.("DEBUG", "Core", `Not saving area ${map.getScriptName()}`);
 		removeFromCache();
 		return 0;

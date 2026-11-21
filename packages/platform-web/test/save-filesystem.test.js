@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MemoryFilesystem } from "../../engine/src/core/Resources/memory-fs.js";
+import { SaveFilesystem } from "../src/save-filesystem.js";
+
+/** Minimal in-memory OPFS: directories, files with writable streams, removeEntry. */
+function fakeDir(checkWrite = () => {}) {
+	const entries = new Map();
+	return {
+		kind: "directory",
+		entries,
+		async getDirectoryHandle(name, { create } = {}) {
+			if (!entries.has(name)) {
+				if (!create) throw new DOMException("Not found", "NotFoundError");
+				entries.set(name, fakeDir(checkWrite));
+			}
+			return entries.get(name);
+		},
+		async getFileHandle(name, { create } = {}) {
+			if (!entries.has(name)) {
+				if (!create) throw new DOMException("Not found", "NotFoundError");
+				const file = {
+					kind: "file",
+					bytes: new Uint8Array(0),
+					async getFile() {
+						return new Blob([file.bytes]);
+					},
+					async createWritable() {
+						const chunks = [];
+						return {
+							async write(data) {
+								checkWrite(name);
+								chunks.push(typeof data === "string" ? new TextEncoder().encode(data) : data);
+							},
+							async close() {
+								file.bytes = new Uint8Array(Buffer.concat(chunks));
+							},
+							async abort() {},
+						};
+					},
+				};
+				entries.set(name, file);
+			}
+			return entries.get(name);
+		},
+		async removeEntry(name) {
+			if (!entries.delete(name)) throw new DOMException("Not found", "NotFoundError");
+		},
+	};
+}
+
+const text = (fs, path) => {
+	const file = fs.openSync(path);
+	return new TextDecoder().decode(file.readSync(0, file.size));
+};
+
+function game(key = "KEY") {
+	return new MemoryFilesystem()
+		.addFile("chitin.key", key)
+		.addFile("save/000000001-Old/BALDUR.gam", "old game")
+		.addFile("save/000000001-Old/BALDUR.bmp", "old bmp");
+}
+
+test("browser saves share a store by installation KEY and overlay original data", async () => {
+	const base = game();
+	const opfs = fakeDir();
+	const fs = new SaveFilesystem(base, { root: async () => opfs });
+	await fs.prepareSync();
+	assert.equal(
+		await fs.commit(() => {
+			assert.equal(fs.makeDirectorySync("save/000000007-New"), true);
+			assert.equal(
+				fs.writeFileSync("save/000000007-New/BALDUR.gam", new TextEncoder().encode("new game")),
+				true,
+			);
+			assert.equal(text(fs, "save/000000007-new/baldur.gam"), "new game");
+			assert.deepEqual(fs.listSync("save").sort(), ["000000001-Old", "000000007-New"]);
+			assert.equal(fs.writeFileSync("nowhere/x.bin", Uint8Array.of(1)), false);
+			assert.equal(fs.makeDirectorySync("a/b"), false);
+
+			assert.equal(fs.unlinkSync("save/000000001-Old/BALDUR.gam"), true);
+			assert.equal(fs.unlinkSync("save/000000001-Old/BALDUR.bmp"), true);
+			assert.equal(fs.removeDirectorySync("save/000000001-Old"), true);
+			assert.equal(fs.removeDirectorySync("save"), false);
+			// A subsequent overwrite can recreate the slot while unrelated base files stay hidden.
+			assert.equal(fs.makeDirectorySync("save/000000001-Old"), true);
+			assert.equal(
+				fs.writeFileSync("save/000000001-Old/BALDUR.gam", new TextEncoder().encode("replacement")),
+				true,
+			);
+			return 0;
+		}),
+		0,
+	);
+	assert.equal(text(base, "save/000000001-Old/BALDUR.gam"), "old game");
+	assert.equal(text(fs, "chitin.key"), "KEY");
+
+	const later = new SaveFilesystem(game(), { root: async () => opfs });
+	await later.prepareSync();
+	assert.equal(text(later, "save/000000007-New/BALDUR.gam"), "new game");
+	assert.equal(text(later, "save/000000001-Old/BALDUR.gam"), "replacement");
+	assert.throws(() => later.openSync("save/000000001-Old/BALDUR.bmp"), { code: "ENOENT" });
+
+	const other = new SaveFilesystem(game("OTHER KEY"), { root: async () => opfs });
+	await other.prepareSync();
+	assert.deepEqual(other.listSync("save"), ["000000001-Old"]);
+});
+
+test("a failed engine save or OPFS commit preserves the previous slot and permits retries", async () => {
+	let failOnManifest = false;
+	const opfs = fakeDir((name) => {
+		if (failOnManifest && name === "__saves.json") throw new Error("quota exceeded");
+	});
+	const open = async () => {
+		const fs = new SaveFilesystem(game(), { root: async () => opfs });
+		await fs.prepareSync();
+		return fs;
+	};
+	const fs = await open();
+	const path = "save/000000008-Two/BALDUR.sav";
+	const write = (value, result = 0) =>
+		fs.commit(() => {
+			fs.makeDirectorySync("save/000000008-Two");
+			assert.equal(fs.writeFileSync(path, new TextEncoder().encode(value)), true);
+			return result;
+		});
+	failOnManifest = true;
+	await assert.rejects(write("failed first save"), /quota exceeded/);
+	assert.equal(fs.existsSync(path), false);
+	failOnManifest = false;
+	assert.equal(await write("first"), 0);
+	assert.equal(await write("refused", 3), 3);
+	assert.equal(text(fs, path), "first");
+
+	failOnManifest = true;
+	await assert.rejects(write("failed"), /quota exceeded/);
+	assert.equal(text(fs, path), "first");
+	const secondTab = await open();
+	assert.equal(text(secondTab, path), "first");
+
+	failOnManifest = false;
+	await write("retry");
+	await secondTab.commit(() => {
+		assert.equal(text(secondTab, path), "retry");
+		assert.equal(secondTab.writeFileSync("save/000000008-Two/BALDUR.gam", Uint8Array.of(42)), true);
+		return 0;
+	});
+	const reloaded = await open();
+	assert.equal(text(reloaded, path), "retry");
+	assert.deepEqual(
+		reloaded.openSync("save/000000008-Two/BALDUR.gam").readSync(0, 1),
+		Uint8Array.of(42),
+	);
+});
+
+test("autosave captures now, publishes in order, and detects changes from another tab", async () => {
+	const opfs = fakeDir();
+	const create = () => new SaveFilesystem(game(), { root: async () => opfs });
+	const fs = create();
+	await fs.prepareSync();
+	const slot = "save/000000000-Auto-Save";
+	const path = `${slot}/BALDUR.gam`;
+	let gameTime = 1;
+	const capture = () => {
+		assert.equal(fs.makeDirectorySync(slot), true);
+		assert.equal(fs.writeFileSync(path, Uint8Array.of(gameTime)), true);
+		return 0;
+	};
+	const first = fs.commitNow(capture);
+	gameTime = 2;
+	assert.equal(fs.existsSync(path), false, "a captured slot stays private until publication");
+	const second = fs.commitNow(capture);
+	gameTime = 3;
+	assert.deepEqual(await Promise.all([first, second]), [0, 0]);
+	assert.deepEqual(fs.openSync(path).readSync(0, 1), Uint8Array.of(2));
+
+	const other = create();
+	await other.commit(() => {
+		assert.equal(other.writeFileSync(path, Uint8Array.of(4)), true);
+		return 0;
+	});
+	await assert.rejects(fs.commitNow(capture), /Save slots changed/);
+	assert.deepEqual(fs.openSync(path).readSync(0, 1), Uint8Array.of(4));
+	assert.equal(await fs.commitNow(capture), 0);
+	assert.deepEqual(fs.openSync(path).readSync(0, 1), Uint8Array.of(3));
+});
+
+test("aging a slot moves its files without touching the mounted installation", async () => {
+	const nativeSlot = "save/000000001-Quick-Save";
+	const originalFile = `${nativeSlot}/extra/state`;
+	const base = game().addFile(originalFile, "installed");
+	let rejectManifest = false;
+	const opfs = fakeDir((name) => {
+		if (rejectManifest && name === "__saves.json") throw new Error("publish failed");
+	});
+	const open = () => new SaveFilesystem(base, { root: async () => opfs });
+	const saved = open();
+	const ageTwo = "save/000000002-Quick-Save";
+	const ageThree = "save/000000003-Quick-Save";
+	assert.equal(
+		await saved.commit(() => {
+			assert.equal(saved.renameDirectorySync(nativeSlot, ageTwo), true);
+			return 0;
+		}),
+		0,
+	);
+	assert.equal(text(base, originalFile), "installed");
+	assert.equal(saved.existsSync(originalFile), false);
+	assert.equal(text(saved, `${ageTwo}/extra/state`), "installed");
+
+	const age = () =>
+		saved.commitNow(() => {
+			assert.equal(saved.renameDirectorySync(ageTwo, ageThree), true);
+			return 0;
+		});
+	rejectManifest = true;
+	await assert.rejects(age(), /publish failed/);
+	assert.equal(text(saved, `${ageTwo}/extra/state`), "installed");
+	assert.equal(saved.existsSync(ageThree), false);
+	rejectManifest = false;
+	await age();
+	const reloaded = open();
+	await reloaded.prepareSync();
+	assert.equal(text(reloaded, `${ageThree}/extra/state`), "installed");
+	assert.equal(reloaded.existsSync(ageTwo), false);
+});
+
+for (const { label, flag, folder, enhancedEdition } of [
+	{ label: "BG2 demo", flag: "GRB_TEST_DATA", folder: "bg2-demo/game", enhancedEdition: false },
+	{
+		label: "BG2:EE",
+		flag: "GRB_TEST_EE",
+		folder: "Baldur's Gate II Enhanced Edition",
+		enhancedEdition: true,
+	},
+]) {
+	test(`${label} saves through the web filesystem and loads after a fresh boot`, {
+		skip: process.env[flag] !== "1" && `set ${flag}=1 to check against ${label}`,
+	}, async (t) => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const {
+			bindRecordsWindow,
+			bindSaveWindow,
+			bootEngine,
+			ControlAction,
+			createWindowFromChu,
+			extToType,
+			parseChu,
+			parseGam,
+			parseSav,
+			PixelFormat,
+			Region,
+			setVideoDriver,
+			Sprite2D,
+			Video,
+			WindowManager,
+		} = await import("@grb/engine");
+		const { ieStrRef } = await import("../../engine/src/core/ie_types.js");
+		const { Verbal } = await import("../../engine/src/core/Scriptable/Actor.js");
+		const { webCompression } = await import("../src/compression.js");
+		const root = decodeURIComponent(
+			new URL(`../../../_blobs_/${folder}`, import.meta.url).pathname,
+		);
+		const opfs = fakeDir();
+		const base = new NodeFilesystem(root);
+		const filesystem = () => new SaveFilesystem(base, { root: async () => opfs });
+		const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
+		const boot = (filesystem) =>
+			bootEngine({
+				filesystem,
+				compression: webCompression,
+				logger: quiet,
+				config: { MultipleQuickSaves: true },
+			});
+		const createSprite = (frame, pixels, format) =>
+			new Sprite2D(frame, pixels, format, frame.w * format.Bpp);
+		const video = new Video({ createSprite });
+		setVideoDriver(video);
+		t.after(() => setVideoDriver(null));
+		const openEditor = (engine, actor) => {
+			const chu = parseChu(engine.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+			const windows = new WindowManager();
+			const loadWindow = (id) =>
+				createWindowFromChu(
+					chu,
+					chu.windows.findIndex((window) => window.windowId === id),
+					{
+						windowManager: windows,
+						getFont: engine.cache.peekBamFont,
+						getString: engine.getString,
+					},
+				);
+			const records = loadWindow(2);
+			bindRecordsWindow(records, actor, {
+				loadWindow,
+				getString: engine.getString,
+				createString: engine.createString,
+			});
+			assert.equal(records.getControl(50).performAction(ControlAction.Click), true);
+			const customize = windows.modalWindow();
+			assert.equal(customize.getControl(9).performAction(ControlAction.Click), true);
+			const editor = windows.modalWindow();
+			const field = editor.getControl(4);
+			assert.equal(field.editable, true);
+			assert.ok(field.font);
+			return { editor, field, customize };
+		};
+
+		const fs = filesystem();
+		const engine = await boot(fs);
+		await engine.loadCampaignTemplate();
+		const pc = engine.createPartyMember();
+		pc.AreaName = "AR0602";
+		pc.setPos({ x: 3700, y: 2800 });
+		engine.game.joinParty(pc, 3); // JP_JOIN | JP_SELECT
+		engine.game.getMap("AR0602", true);
+		engine.game.partyGold = 1234;
+		const bio = enhancedEdition
+			? "Cœur — 日本語\nSecond paragraph"
+			: "Cœur — from Athkatla\nSecond paragraph";
+		const originalBio = openEditor(engine, pc);
+		assert.equal(originalBio.field.queryText(), engine.getString(33347));
+		assert.equal(originalBio.editor.getControl(5).performAction(ControlAction.Click), true);
+		originalBio.field.setText(bio);
+		assert.equal(originalBio.editor.getControl(1).performAction(ControlAction.Click), true);
+		const ref = pc.getVerbalConstant(Verbal.Bio);
+		assert.equal(ref, ieStrRef.BIO_START);
+		originalBio.customize.close();
+		const pixels = new Uint8Array(100);
+		for (let i = 0; i < pixels.length; i += 4) pixels.set([123, 45, 67, 255], i);
+		const preview = video.spriteScaleDown(
+			createSprite(new Region(0, 0, 5, 5), pixels, PixelFormat.rgba32Bit()),
+			5,
+		);
+		const chu = parseChu(engine.scheduler.getBytesSync("GUISAVE", extToType("chu")), "GUISAVE");
+		let writeSlot;
+		const openSavePanel = () => {
+			const windows = new WindowManager();
+			const loadWindow = (id) =>
+				createWindowFromChu(
+					chu,
+					chu.windows.findIndex((window) => window.windowId === id),
+					{ windowManager: windows },
+				);
+			const panel = loadWindow(0);
+			const saves = engine.getSaveGames();
+			bindSaveWindow(panel, {
+				saves,
+				getString: (ref) => engine.getString(ref),
+				loadWindow,
+				preview,
+				chapter: engine.game.getGlobal("CHAPTER", 0),
+				onSave(slot, name, image) {
+					writeSlot = fs.commitNow(() => engine.saveGame(name, slot, image));
+				},
+				onDelete(slot) {
+					writeSlot = fs.commitNow(() => (engine.deleteSaveGame(slot) ? 0 : -1));
+					return writeSlot.then((result) => result === 0);
+				},
+			});
+			panel.displayModal();
+			return { panel, saves, windows };
+		};
+		const writeNamed = async (slotIndex, name) => {
+			const { panel, windows, saves } = openSavePanel();
+			const scroll = panel.getControl(25);
+			const index = slotIndex ?? saves.length;
+			scroll.setValue(index);
+			panel.getControl(26 + index - scroll.value).performAction(ControlAction.Click);
+			const dialog = windows.modalWindow();
+			const field = dialog.getControl(3);
+			assert.equal(field.maxLength, 100, "the authored field length is read at 0x64");
+			field.setText(name);
+			assert.equal(dialog.getControl(7).performAction(ControlAction.Click), true);
+			assert.equal(await writeSlot, 0);
+		};
+		await writeNamed(null, "Browser round trip");
+		const original = engine.getSaveGames().find((save) => save.getName() === "Browser round trip");
+		assert.ok(original);
+		const currentSlots = engine.getSaveGames();
+		await writeNamed(
+			currentSlots.findIndex((save) => save.getPath() === original.getPath()),
+			"Renamed browser save",
+		);
+		assert.equal(fs.existsSync(original.getPath()), false);
+		const { panel, saves: deletable, windows } = openSavePanel();
+		const indexToDelete = deletable.findIndex((save) => save.getSaveID() === original.getSaveID());
+		const scroll = panel.getControl(25);
+		scroll.setValue(indexToDelete);
+		panel.getControl(30 + indexToDelete - scroll.value).performAction(ControlAction.Click);
+		windows.modalWindow().getControl(1).performAction(ControlAction.Click);
+		assert.equal(await writeSlot, 0);
+		assert.equal(
+			engine.getSaveGames().some((save) => save.getSaveID() === original.getSaveID()),
+			false,
+		);
+		let pendingSave;
+		const requests = [];
+		engine.onSaveRequested = (write, kind) => {
+			requests.push(kind);
+			pendingSave = fs.commitNow(() => write(preview));
+		};
+		const action = engine.textCompiler.generateAction("SaveGame(0)");
+		assert.ok(action);
+		engine.scriptRuntime.executeAction(pc, action);
+		engine.game.partyGold = 4321;
+		assert.equal(await pendingSave, 0);
+		assert.equal(engine.quickSaveKey, "q".charCodeAt(0));
+		for (const gold of [300, 600]) {
+			engine.game.partyGold = gold;
+			assert.equal(
+				engine.control.onKeyPress({ keycode: engine.quickSaveKey, character: "q" }, 0),
+				true,
+			);
+			assert.equal(await pendingSave, 0);
+		}
+		assert.deepEqual(requests, ["autosave", "quicksave", "quicksave"]);
+		if (enhancedEdition) {
+			engine.game.currentCampaign = "TOB";
+			engine.control.onKeyPress({ keycode: engine.quickSaveKey, character: "q" }, 0);
+			assert.equal(await pendingSave, 0);
+		}
+
+		const reopened = filesystem();
+		const next = await boot(reopened);
+		const savedSlots = next.getSaveGames();
+		const quicks = savedSlots.filter((save) => save.getName() === "Quick-Save");
+		assert.deepEqual(
+			quicks.map((save) => save.getSaveID()),
+			[1, 2],
+		);
+		const older = quicks[1].getGame();
+		try {
+			assert.equal(
+				parseGam({ name: older.filename, bytes: older.read(older.size) }).partyGold,
+				300,
+			);
+		} finally {
+			older.close();
+		}
+		assert.equal(
+			savedSlots.some((save) => save.getName() === "Quick-Save-TOB" && save.getSaveID() === 4),
+			enhancedEdition,
+		);
+		assert.equal(
+			savedSlots.some((save) => save.getSaveID() === original.getSaveID()),
+			false,
+		);
+		const slot = savedSlots.find((save) => save.getSaveID() === 0);
+		assert.equal(slot?.getName(), "Auto-Save");
+		const screenshot = slot.getPreview();
+		assert.equal(screenshot.Frame.w, 1);
+		const { r, g, b } = screenshot.getPixel({ x: 0, y: 0 });
+		assert.deepEqual([r, g, b], [123, 45, 67]);
+		assert.equal(base.existsSync(slot.getPath()), false);
+
+		const read = async (name, save = slot) => {
+			const file = await reopened.open(`${save.getPath()}/${name}`);
+			try {
+				return file.readSync(0, file.size);
+			} finally {
+				await file.close();
+			}
+		};
+		const hasLooseWmp = reopened.existsSync(`${slot.getPath()}/worldmap.wmp`);
+		assert.equal(hasLooseWmp, !enhancedEdition);
+		const sav = await read("baldur.sav");
+		const archive = parseSav({ name: "baldur.sav", bytes: sav });
+		assert.ok(archive.has("default.toh"));
+		assert.equal(archive.has("default.tot"), !enhancedEdition);
+		await next.loadSavedGame({
+			gam: await read("baldur.gam"),
+			sav,
+			wmp: hasLooseWmp ? await read("worldmap.wmp") : undefined,
+		});
+		assert.equal(next.game.partyGold, 1234);
+		const restored = next.game.getPC(0, true);
+		assert.equal(restored.AreaName.toUpperCase(), "AR0602");
+		assert.equal(restored.getVerbalConstant(Verbal.Bio), ref);
+		assert.equal(next.getString(ref), bio);
+		next.game.getMap(restored.AreaName, true);
+		const editedBio = openEditor(next, restored);
+		assert.equal(editedBio.field.queryText(), bio);
+		editedBio.field.setText("Revised biography");
+		assert.equal(editedBio.editor.getControl(1).performAction(ControlAction.Click), true);
+		assert.equal(restored.getVerbalConstant(Verbal.Bio), ref);
+		editedBio.customize.close();
+		assert.equal(await reopened.commit(() => next.saveGame("Revised story", null, preview)), 0);
+		const revised = next.getSaveGames().find((save) => save.getName() === "Revised story");
+		assert.ok(revised);
+		const revisedSav = parseSav({ name: "baldur.sav", bytes: await read("baldur.sav", revised) });
+		assert.equal(revisedSav.names.filter((name) => name.toLowerCase() === "default.toh").length, 1);
+		await next.openSaveAux(revisedSav);
+		assert.equal(next.getString(ref), "Revised biography");
+		await next.openSaveAux(archive);
+		assert.equal(next.getString(ref), bio, "the original slot retained its own text");
+	});
+}

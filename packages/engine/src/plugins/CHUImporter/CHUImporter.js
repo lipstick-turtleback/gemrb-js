@@ -122,8 +122,10 @@ function readControlBody(s, type) {
 				carotFrame: s.readWord(), // 0x30
 				carotX: s.readWord(), // 0x32
 				carotY: s.readWord(), // 0x34
-				scrollbarId: s.readDword(), // 0x36
+				caretOffsetX: s.readWord(), // 0x36
+				caretOffsetY: s.readWord(), // 0x38
 				font: readResRef(s), // 0x3a
+				sequenceText: s.readWord(), // 0x42 (CHUImporter.cpp:232–233)
 				initialText: readAscii(s, 32), // 0x44
 				maxLength: s.readWord(), // 0x64
 				textCase: s.readDword(), // 0x66
@@ -387,7 +389,8 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
 			ctrl.font = services.getFont?.(c.font) ?? null;
-			if (c.initialText) ctrl.setText(c.initialText);
+			// CHUImporter.cpp:234–255 ignores DefaultString and starts with the normal MOS.
+			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			ctrl = new TextArea(
 				frame,

@@ -157,6 +157,11 @@ export function removeDirectory(path) {
 	return platformFilesystem?.removeDirectorySync?.(path) ?? false;
 }
 
+/** Directory rename used by PruneQuickSave (SaveGameIterator.cpp:370–381). */
+export function renameDirectory(from, to) {
+	return platformFilesystem?.renameDirectorySync?.(from, to) ?? false;
+}
+
 /**
  * DirectoryIterator (VFS.h / VFS.cpp:655–774). opendir/readdir become one platform listSync;
  * the Files/Directories/Hidden skip flags and the filter predicate behave as upstream.

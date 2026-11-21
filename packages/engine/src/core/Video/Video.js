@@ -32,6 +32,7 @@
 import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { PixelFormat } from "./Pixels.js";
 
 // Identity gamma tables (the driver builds the real 2.2↔1.0 curves).
 const IDENTITY_GAMMA = Array.from({ length: 256 }, (_, i) => i);
@@ -421,7 +422,15 @@ export class Video {
 				pixels[i++] = c.r + (c.g << 8) + (c.b << 16) + (c.a << 24);
 			}
 		}
-		return this.services.createSprite?.(scaledFrame, new Uint8Array(pixels.buffer)) ?? null;
+		// fmt(4, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000) — R in the low byte
+		const fmt = PixelFormat.rgba32Bit();
+		const small =
+			this.services.createSprite?.(scaledFrame, new Uint8Array(pixels.buffer), fmt) ?? null;
+		if (small) {
+			small.Frame.x = Math.trunc(sprite.Frame.x / ratio);
+			small.Frame.y = Math.trunc(sprite.Frame.y / ratio);
+		}
+		return small;
 	}
 
 	/** GetDisplayRefreshRate (Video.h:137), 0 when the host cannot tell. */

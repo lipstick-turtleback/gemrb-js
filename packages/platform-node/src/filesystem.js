@@ -235,6 +235,23 @@ export class NodeFilesystem {
 		return true;
 	}
 
+	/** Move a complete save slot (SaveGameIterator.cpp:370–381). */
+	renameDirectorySync(from, to) {
+		if (!this.isDirectorySync(from) || this.existsSync(to)) return false;
+		const source = this.#writeTarget(from);
+		const target = this.#writeTarget(to);
+		if (!source || !target) return false;
+		try {
+			fsSync.renameSync(source.abs, target.abs);
+		} catch {
+			return false;
+		}
+		// Listings below the old prefix must also be dropped. Aging immediately
+		// reuses that prefix for a different save directory.
+		this.listingCache.clear();
+		return true;
+	}
+
 	/**
 	 * Resolve a case-insensitive relative path to a path that exists.
 	 * @param {string} relPosix
