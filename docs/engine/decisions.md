@@ -300,3 +300,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   by the knob at its authored origin plus the step offset. Headless tests
   cover the two knob states, point selection, and shipped EE options
   resources (`View.cpp:204–235`, `Slider.cpp:22–81`).
+
+## 2026-11-21 — CHU scrollbar sprites and vertical movement
+
+- Scrollbars inherit Control's bounded value and draw the authored BAM
+  cycle in the window preview. Zero or negative thumb travel is treated as
+  zero. Dragging keeps the grab offset local, addressing GemRB's shared
+  sprite mutation FIXME (`Control.cpp:119–145`, `ScrollBar.cpp:37–239`,
+  `ScrollBar.h:70–83`).
+- CHU binds an already-created text area or scrollbar by the reference's
+  low word and preserves the original dword for inspection. The regular
+  font at `0x0e` determines the line step. IESDP's CHU V1 table reverses the
+  names of the two font fields. GemRB and NearInfinity agree on their
+  order (`CHUImporter.cpp:258–289,337–373`, `TextArea.cpp:520–523,652–678`,
+  NearInfinity: `src/org/infinity/resource/chu/Control.java:214–222`).
+- The static preview keeps the linked controls at their authored window
+  positions. ScrollView will own the bar and scroll the text content when
+  its content view is ported (`ScrollView.cpp:111–147,179–217`).

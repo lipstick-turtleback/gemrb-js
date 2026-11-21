@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Host game-UI renderer: decode a CHU window (background MOS + Button/Label controls)
+// Host game-UI renderer: decode a CHU window (background MOS and controls)
 // into an offscreen canvas using the ported CHUImporter/Font/BAM/MOS pipeline. This is
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
@@ -97,7 +97,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, compression, servi
 			}
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { hasFeature });
-		} else if (ctrl.ControlType === ControlType.SLIDER) {
+		} else if (
+			ctrl.ControlType === ControlType.SLIDER ||
+			ctrl.ControlType === ControlType.SCROLLBAR
+		) {
 			ctrl.drawImage(video);
 		}
 	}

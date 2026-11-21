@@ -37,14 +37,28 @@ export class Control extends View {
 		super(frame);
 		this.ControlType = ControlType.INVALID;
 		this.value = 0;
+		this.min = 0;
+		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
 		this.tooltip = null;
 		this.actions = new Map();
 	}
 
-	/** SetValue — store + fire ValueChange. */
+	/** SetValue (Control.cpp:119–132). */
 	setValue(v) {
-		this.value = v;
-		this.performAction(ControlAction.ValueChange);
+		const value = Math.max(this.min, Math.min(this.max, v));
+		if (value !== this.value) {
+			this.value = value;
+			this.performAction(ControlAction.ValueChange);
+			this.markDirty();
+		}
+		return this.value;
+	}
+
+	/** SetValueRange (Control.cpp:134–145) — clamp the current value to the new bounds. */
+	setValueRange(min, max) {
+		this.min = min;
+		this.max = max;
+		return this.setValue(this.value);
 	}
 
 	setTooltip(t) {

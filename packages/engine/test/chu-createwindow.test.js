@@ -187,6 +187,93 @@ test("CHU sliders bind MOS and cycle-zero BAM sprites using signed knob coordina
 	assert.equal(backgroundOnly.state, SliderImage.Background);
 });
 
+test("CHU scrollbars bind the authored cycle and link to text areas in either load order", () => {
+	const textOffset = 64;
+	const barOffset = textOffset + 46;
+	const bytes = Buffer.alloc(barOffset + 40);
+	bytes.write("CHUIV1  ");
+	bytes.writeUInt32LE(1, 8);
+	bytes.writeUInt32LE(48, 12);
+	bytes.writeUInt32LE(20, 16);
+	bytes.writeUInt16LE(64, 28);
+	bytes.writeUInt16LE(64, 30);
+	bytes.writeUInt16LE(2, 34);
+	bytes.writeUInt32LE(textOffset, 48);
+	bytes.writeUInt32LE(46, 52);
+	bytes.writeUInt32LE(barOffset, 56);
+	bytes.writeUInt32LE(40, 60);
+	bytes.writeUInt32LE(4, textOffset);
+	bytes.writeUInt8(CHU_CONTROL.TEXTAREA, textOffset + 12);
+	bytes.write("NORMAL", textOffset + 14);
+	bytes.write("CAPS", textOffset + 22);
+	bytes.writeUInt32LE(0xabcd0005, textOffset + 42);
+	bytes.writeUInt32LE(5, barOffset);
+	bytes.writeUInt16LE(48, barOffset + 10);
+	bytes.writeUInt8(CHU_CONTROL.SCROLLBAR, barOffset + 12);
+	bytes.write("SCROLL", barOffset + 14);
+	bytes.writeUInt16LE(1, barOffset + 22);
+	const indexes = [1, 0, 3, 2, 5, 4];
+	for (const [slot, index] of indexes.entries())
+		bytes.writeUInt16LE(index, barOffset + 24 + 2 * slot);
+	bytes.writeUInt32LE(0xdcba0004, barOffset + 36);
+
+	const chu = parseChu(bytes);
+	assert.equal(chu.controls[0].fontMain, "NORMAL");
+	assert.equal(chu.controls[0].fontInitials, "CAPS");
+	assert.equal(chu.controls[0].scrollbarId, 0xabcd0005);
+	assert.equal(chu.controls[1].textareaId, 0xdcba0004);
+	const frames = Array.from({ length: 6 }, () => new Sprite2D());
+	const factory = new AnimationFactory(
+		"SCROLL",
+		frames,
+		[new CycleEntry(1, 0), new CycleEntry(6, 1)],
+		[0, 0, 1, 2, 3, 4, 5],
+	);
+	const fonts = { NORMAL: { LineHeight: 12 }, CAPS: { LineHeight: 30 } };
+	const services = {
+		getFont: (ref) => fonts[ref],
+		getAnimationFactory: (ref) => {
+			assert.equal(ref, "SCROLL");
+			return factory;
+		},
+	};
+	for (const controls of [chu.controls, chu.controls.toReversed()]) {
+		const window = createWindowFromChu({ ...chu, controls }, 0, services);
+		const text = window.subViews.find((ctrl) => ctrl.controlId === 4);
+		const bar = window.subViews.find((ctrl) => ctrl.controlId === 5);
+		assert.equal(text.font, fonts.NORMAL);
+		assert.equal(text.capsFont, fonts.CAPS);
+		assert.equal(text.scrollbar, bar);
+		assert.equal(bar.textarea, text);
+		assert.equal(bar.stepIncrement, 12);
+		assert.deepEqual(
+			bar.frames,
+			indexes.map((index) => frames[index]),
+		);
+	}
+	const [text, bar] = chu.controls;
+	const [area, unlinked] = createWindowFromChu(
+		{
+			...chu,
+			controls: [text, { ...bar, textareaId: 0xffffffff }],
+		},
+		0,
+		services,
+	).subViews;
+	assert.equal(area.scrollbar, null, "the forward-only link is unavailable when read");
+	assert.equal(unlinked.textarea, null);
+	const errors = [];
+	const missing = createWindowFromChu(chu, 0, {
+		getAnimationFactory: () => null,
+		logger: { error: (...args) => errors.push(args) },
+	});
+	assert.deepEqual(
+		missing.subViews.map((ctrl) => ctrl.controlId),
+		[4],
+	);
+	assert.deepEqual(errors, [["CHUImporter", "Unable to create scrollbar, no BAM: {}", "SCROLL"]]);
+});
+
 test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { ControlType } = await import("../src/core/GUI/Control.js");

@@ -7,25 +7,189 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { ControlType } from "./Control.js";
-import { Slider } from "./Slider.js";
+import { Point, Region } from "../Region.js";
+import { Control, ControlType } from "./Control.js";
 
-/** ScrollBar (ScrollBar.cpp) — a Slider with scroll images + a target TextArea. */
-export class ScrollBar extends Slider {
-	constructor(frame) {
+/** IMAGE_TYPE (ScrollBar.h:35–43). */
+export const ScrollBarImage = Object.freeze({
+	UpUnpressed: 0,
+	UpPressed: 1,
+	DownUnpressed: 2,
+	DownPressed: 3,
+	Trough: 4,
+	Thumb: 5,
+});
+
+// ScrollBar.h:23–25.
+const UP_PRESS = 0x0001;
+const DOWN_PRESS = 0x0010;
+const SLIDER_GRAB = 0x0100;
+
+/** ScrollBar (ScrollBar.cpp) — vertical scroll control with an optional TextArea. */
+export class ScrollBar extends Control {
+	constructor(frame, frames = []) {
 		super(frame);
 		this.ControlType = ControlType.SCROLLBAR;
 		this.images = null; // { bam, cycle, upUnpressed, upPressed, downUnpressed, downPressed, trough, slider }
-		this.textareaId = 0;
+		this.textareaId = 0xffff;
 		this.textarea = null;
+		this.frames = frames;
+		this.stepIncrement = 1;
+		this.state = 0;
+		this.thumbOffsetY = null;
+
+		// Init (ScrollBar.h:70–83): expand to fit the widest image.
+		const width = Math.max(this.frame.w, ...frames.map((sprite) => sprite?.Frame.w ?? 0));
+		this.setFrameSize({ w: width, h: this.frame.h });
+		this.setValueRange(0, this.sliderPxRange());
 	}
 
 	setImages(images) {
 		this.images = images;
 	}
 
-	/** SetTextarea (ScrollBar.cpp) — attach the scrolled TextArea. */
+	/** Links the authored TextArea until its ScrollView owns the bar. */
 	setTextarea(ta) {
 		this.textarea = ta;
+	}
+
+	/** GetFrameHeight (ScrollBar.cpp:42–45). */
+	getFrameHeight(image) {
+		return this.frames[image]?.Frame.h ?? 0;
+	}
+
+	/** SliderPxRange (ScrollBar.cpp:37–40). Short bars have no usable thumb travel. */
+	sliderPxRange() {
+		const { Thumb, DownUnpressed, UpUnpressed } = ScrollBarImage;
+		const buttonHeight = this.getFrameHeight(UpUnpressed) + this.getFrameHeight(DownUnpressed);
+		return Math.max(0, this.frame.h - buttonHeight - this.getFrameHeight(Thumb));
+	}
+
+	/** ScrollTo (ScrollBar.cpp:61–69), with a guard for zero travel. */
+	scrollTo(point) {
+		const pixels = this.sliderPxRange();
+		if (pixels === 0) return;
+		const fraction = Math.max(0, Math.min(pixels, point.y)) / pixels;
+		this.setValue(Math.round(fraction * (this.max - this.min) + this.min));
+	}
+
+	/** Y component of AxisPosFromValue (ScrollBar.cpp:71–84). */
+	axisPosFromValue() {
+		if (this.max <= this.min) return 0;
+		return Math.round((this.sliderPxRange() / (this.max - this.min)) * this.value);
+	}
+
+	/** ScrollDelta (ScrollBar.cpp:47–58). */
+	scrollDelta(delta) {
+		let y = -delta.y;
+		if (!y) return;
+		if (y > 0) y += this.getFrameHeight(ScrollBarImage.Thumb);
+		this.scrollTo({ y: y + this.axisPosFromValue() });
+	}
+
+	/** ScrollBySteps / ScrollUp / ScrollDown (ScrollBar.cpp:86–102). */
+	scrollBySteps(steps) {
+		this.setValue(this.value + steps * this.stepIncrement);
+	}
+
+	scrollUp() {
+		this.scrollBySteps(-1);
+	}
+
+	scrollDown() {
+		this.scrollBySteps(1);
+	}
+
+	/** IsOpaque (ScrollBar.cpp:104–111). */
+	isOpaque() {
+		return super.isOpaque() || this.frames[ScrollBarImage.Trough]?.hasTransparency() === false;
+	}
+
+	/** DrawSelf (ScrollBar.cpp:114–157). */
+	drawImage(video, { frame = this.frame } = {}) {
+		const { UpUnpressed, UpPressed, DownUnpressed, DownPressed, Trough, Thumb } = ScrollBarImage;
+		const upHeight = this.getFrameHeight(UpUnpressed);
+		const downHeight = this.getFrameHeight(DownUnpressed);
+		const downY = frame.y + frame.h - downHeight;
+		const up = this.frames[this.state & UP_PRESS ? UpPressed : UpUnpressed];
+		if (up) video.blitSprite(up, frame.origin, frame);
+
+		// ScrollBar.cpp:126–130 compares the down arrow's drawing Y with the arrow heights.
+		if (downY > upHeight + downHeight) {
+			const trough = this.frames[Trough];
+			const troughY = frame.y + upHeight;
+			if (trough?.Frame.h > 0 && downY > troughY) {
+				const clip = new Region(frame.x, troughY, frame.w, downY - troughY);
+				const x = frame.x + Math.trunc((frame.w - trough.Frame.w - 1) / 2) + trough.Frame.x;
+				for (let y = troughY; y < downY; y += trough.Frame.h) {
+					video.blitSprite(trough, new Point(x, y + trough.Frame.y), clip);
+				}
+			}
+			const thumb = this.frames[Thumb];
+			if (thumb) {
+				const x = frame.x + Math.trunc((frame.w - thumb.Frame.w - 1) / 2) + thumb.Frame.x;
+				const y = troughY + this.axisPosFromValue() + thumb.Frame.y;
+				video.blitSprite(thumb, new Point(x, y), frame);
+			}
+		}
+
+		const down = this.frames[this.state & DOWN_PRESS ? DownPressed : DownUnpressed];
+		if (down) video.blitSprite(down, new Point(frame.x, downY), frame);
+	}
+
+	/** OnMouseDown (ScrollBar.cpp:160–199). Input is in control-local coordinates. */
+	onMouseDown(point) {
+		if (point.x < 0 || point.x > this.frame.w) return false;
+		const upHeight = this.getFrameHeight(ScrollBarImage.UpUnpressed);
+		if (point.y <= upHeight) {
+			this.state |= UP_PRESS;
+			this.markDirty();
+			this.scrollUp();
+			return true;
+		}
+		if (point.y >= this.frame.h - this.getFrameHeight(ScrollBarImage.DownUnpressed)) {
+			this.state |= DOWN_PRESS;
+			this.markDirty();
+			this.scrollDown();
+			return true;
+		}
+
+		this.state |= SLIDER_GRAB;
+		const thumbY = upHeight + this.axisPosFromValue();
+		const thumbHeight = this.getFrameHeight(ScrollBarImage.Thumb);
+		if (point.y >= thumbY && point.y <= thumbY + thumbHeight) {
+			// ScrollBar.cpp:184–186 mutates the shared sprite anchor. Keep the drag offset local.
+			this.thumbOffsetY = point.y - thumbY - Math.trunc(thumbHeight / 2);
+		} else {
+			this.scrollTo({ y: point.y - upHeight - Math.trunc(thumbHeight / 2) });
+		}
+		return true;
+	}
+
+	/** OnMouseUp (ScrollBar.cpp:202–208). */
+	onMouseUp() {
+		this.markDirty();
+		this.state = 0;
+		this.thumbOffsetY = 0;
+		return true;
+	}
+
+	/** OnMouseWheelScroll (ScrollBar.cpp:211–221). */
+	onMouseWheelScroll(delta) {
+		if (this.state || this.max <= 0) return false;
+		this.scrollBySteps(-delta.y);
+		return true;
+	}
+
+	/** OnMouseDrag (ScrollBar.cpp:224–239). Input is in control-local coordinates. */
+	onMouseDrag(point) {
+		if (this.state & SLIDER_GRAB) {
+			const thumb = this.frames[ScrollBarImage.Thumb];
+			const offset = this.thumbOffsetY ?? thumb?.Frame.y ?? 0;
+			const upHeight = this.getFrameHeight(ScrollBarImage.UpUnpressed);
+			const halfThumb = Math.trunc(this.getFrameHeight(ScrollBarImage.Thumb) / 2);
+			this.scrollTo({ y: point.y - upHeight - halfThumb - offset });
+		}
+		return true;
 	}
 }

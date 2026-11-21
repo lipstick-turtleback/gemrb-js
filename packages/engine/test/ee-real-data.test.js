@@ -170,6 +170,42 @@ test("EE options sliders resolve both knob sprites and their track from the inst
 	}
 });
 
+test("EE inventory scrollbars resolve all six sprites and link their authored text areas", {
+	skip,
+}, async () => {
+	const { createResourceCache } = await import("../src/boot.js");
+	const { CHU_CONTROL, createGameSources, createWindowFromChu, extToType, parseChu } = await import(
+		"../src/index.js"
+	);
+	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME),
+		{ gamePath: GAME },
+		{ compression },
+	);
+	const cache = createResourceCache(scheduler, { compression });
+	const chu = parseChu(scheduler.getBytesSync("GUIINV", extToType("chu")), "GUIINV");
+	const i = chu.windows.findIndex((w) => w.windowId === 2);
+	const win = createWindowFromChu(chu, i, { getAnimationFactory: cache.peekBamFactory });
+	const bars = win.subViews.filter((c) => c.ControlType === CHU_CONTROL.SCROLLBAR);
+	assert.equal(bars.length, 6);
+	for (const bar of bars) {
+		assert.equal(bar.frames.length, 6);
+		assert.ok(bar.frames.every((frame) => frame?.Frame.w > 0));
+	}
+	for (const [barId, textId, travel] of [
+		[81, 77, 14],
+		[89, 64, 0],
+	]) {
+		const bar = bars.find((c) => c.controlId === barId);
+		assert.equal(bar.textarea.controlId, textId);
+		assert.equal(bar.textarea.scrollbar, bar);
+		assert.equal(bar.sliderPxRange(), travel);
+		assert.equal(bar.max, travel);
+	}
+});
+
 test("EE areas load with only the known missing projectile diagnostic", {
 	skip,
 }, async () => {

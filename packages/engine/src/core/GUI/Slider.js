@@ -24,10 +24,8 @@ export class Slider extends Control {
 		this.knobImages = [null, null];
 		this.position = 0;
 		this.state = SliderImage.Knob;
-		this.min = 0;
-		this.max = 0;
+		this.setValueRange(0, 0);
 		this.step = 1;
-		this.value = 0;
 	}
 
 	/** SetImage (Slider.cpp:93–109). */
@@ -88,22 +86,5 @@ export class Slider extends Control {
 			frame.y + this.knobPos.y,
 		);
 		video.blitSprite(sprite, p, frame);
-	}
-
-	/** SetValueRange (Control.cpp:134–145). */
-	setValueRange(min, max) {
-		this.min = min;
-		this.max = max;
-		if (this.value < min) this.value = min;
-		if (this.value > max) this.value = max;
-	}
-
-	/** SetValue (Control.cpp:119–132) — clamp to range + fire ValueChange. */
-	setValue(v) {
-		const clamped = Math.max(this.min, Math.min(this.max, v));
-		if (clamped !== this.value) {
-			this.value = clamped;
-			this.performAction(ControlAction.ValueChange);
-		}
 	}
 }

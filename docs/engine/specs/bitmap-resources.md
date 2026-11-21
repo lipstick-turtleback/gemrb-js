@@ -111,6 +111,10 @@ the knob position changes (`Slider.cpp:38–81`).
 
 ## Scrollbar references in CHU
 
+The text area's normal font is at `0x0e` and the initials font at `0x16`
+(`plugins/CHUImporter/CHUImporter.cpp:267–270`, NearInfinity:
+`src/org/infinity/resource/chu/Control.java:214–222`).
+
 The format reference describes 32-bit control references and an all-ones
 sentinel. GemRB reads the low word when linking a text area and scrollbar
 and treats `0xffff` as unlinked. A scrollbar resolves six images in order
@@ -118,5 +122,28 @@ from its authored BAM cycle. An already-created text area takes ownership
 of the bar. When the scrollbar appears first, the text area looks up the
 bar on creation (`plugins/CHUImporter/CHUImporter.cpp:258–289,337–373`).
 Attaching them combines the frames, adjusts the text margins and sets the
-scroll increment to the text area's line height
-(`core/GUI/TextArea.cpp:652–678`).
+scroll increment to the regular font's line height
+(`core/GUI/TextArea.cpp:520–523,652–678`).
+
+GemRB fits the control to the widest of its six sprites. The default value
+range spans the pixel height left after subtracting the two arrow heights
+and the thumb height. Drawing selects the active arrow sprites, tiles the
+trough with a clip between the arrows, and centers the thumb over that
+trough. The check for arrow-only bars compares the down arrow's drawing Y
+with the sum of both arrow heights (`core/GUI/ScrollBar.h:70–83`,
+`core/GUI/ScrollBar.cpp:37–45,104–157`).
+
+Arrow presses and wheel events change the value by whole steps. A trough
+click centers the thumb under the pointer and begins a drag. Clicking the
+thumb itself preserves the grab point across drag updates. The value is
+rounded after mapping the pixel travel to the configured range. A changed
+value emits a control action (`ScrollBar.cpp:47–102,160–239`,
+`core/GUI/Control.cpp:119–145`). The JS bar keeps the grab offset per control
+to avoid moving another bar's shared BAM sprite, and clamps unusable thumb
+travel to zero.
+
+`ScrollView` installs the bar above its content, sets its range to the
+content overflow, and binds value changes to the negated vertical content
+origin (`core/GUI/ScrollView.cpp:111–147,179–217`). The current JS preview
+draws the linked controls at their authored window positions. ScrollView
+ownership and content scrolling are pending.

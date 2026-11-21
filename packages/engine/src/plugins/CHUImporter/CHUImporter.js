@@ -37,6 +37,7 @@ import {
 } from "../../core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
+import { mainLogger } from "../../core/Logging/MainLogger.js";
 import { Region } from "../../core/Region.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -128,8 +129,8 @@ function readControlBody(s, type) {
 			};
 		case CHU_CONTROL.TEXTAREA:
 			return {
-				fontInitials: readResRef(s), // 0x0e
-				fontMain: readResRef(s), // 0x16
+				fontMain: readResRef(s), // 0x0e (CHUImporter.cpp:267–270)
+				fontInitials: readResRef(s), // 0x16
 				textColour: s.readDword(), // 0x1e
 				initialsColour: s.readDword(), // 0x22
 				backgroundColour: s.readDword(), // 0x26
@@ -284,12 +285,62 @@ function getSlider(c, frame, services) {
 	return slider;
 }
 
+/** GetScrollbar (CHUImporter.cpp:337–373). */
+function getScrollbar(c, frame, services) {
+	const bam = services.getAnimationFactory?.(c.image);
+	if (services.getAnimationFactory && !bam) {
+		(services.logger ?? mainLogger).error(
+			"CHUImporter",
+			"Unable to create scrollbar, no BAM: {}",
+			c.image,
+		);
+		return null;
+	}
+	const {
+		frameUpUnpressed,
+		frameUpPressed,
+		frameDownUnpressed,
+		frameDownPressed,
+		frameTrough,
+		frameSlider,
+	} = c;
+	const frames = bam
+		? [
+				frameUpUnpressed,
+				frameUpPressed,
+				frameDownUnpressed,
+				frameDownPressed,
+				frameTrough,
+				frameSlider,
+			].map((index) => bam.getFrame(index, c.cycle))
+		: [];
+	// Without a resource service, keep an inspectable control with its authored references.
+	const bar = new ScrollBar(frame, frames);
+	bar.setImages({
+		bam: c.image,
+		cycle: c.cycle,
+		upUnpressed: frameUpUnpressed,
+		upPressed: frameUpPressed,
+		downUnpressed: frameDownUnpressed,
+		downPressed: frameDownPressed,
+		trough: frameTrough,
+		slider: frameSlider,
+	});
+	bar.textareaId = c.textareaId;
+	return bar;
+}
+
+/** CHUImporter.cpp:274–288,356–372 reads a word and looks up the existing control. */
+function getLinkedControl(controlsById, id, type) {
+	if (id == null || (id & 0xffff) === 0xffff) return null;
+	const target = controlsById.get(id & 0xffff);
+	return target?.ControlType === type ? target : null;
+}
+
 /**
- * CreateWindow + GetButton/GetLabel dispatch (CHUImporter.cpp:405–475) — instantiate a
- * Window with Button/Label controls from a parsed CHU. services.getString resolves
- * label strrefs, services.getFont resolves label fonts, and services.getBackgroundSprite
- * resolves the MOS. services.getAnimationFactory and services.hasFeature resolve
- * button sprites and game flags. services.windowManager owns the window.
+ * GetWindow dispatch (CHUImporter.cpp:405–475) — instantiate Window controls from a
+ * parsed CHU. Services resolve strings, fonts, MOS/BAM sprites and feature flags.
+ * services.windowManager owns the window.
  * @param {object} chu parseChu result
  * @param {number} windowIndex
  * @param {object} [services]
@@ -304,6 +355,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
 	}
+	const controlsById = new Map();
 	for (let i = 0; i < w.controlCount; i++) {
 		const c = chu.controls[w.firstControlIndex + i];
 		if (!c) continue;
@@ -336,22 +388,16 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				services.getFont?.(c.fontMain) ?? null,
 				services.getFont?.(c.fontInitials) ?? null,
 			);
+			const bar = getLinkedControl(controlsById, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
+			if (bar) ctrl.setScrollbar(bar);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
-			ctrl = new ScrollBar(frame);
-			ctrl.setImages({
-				bam: c.image,
-				cycle: c.cycle,
-				upUnpressed: c.frameUpUnpressed,
-				upPressed: c.frameUpPressed,
-				downUnpressed: c.frameDownUnpressed,
-				downPressed: c.frameDownPressed,
-				trough: c.frameTrough,
-				slider: c.frameSlider,
-			});
-			ctrl.textareaId = c.textareaId;
+			ctrl = getScrollbar(c, frame, services);
+			const area = getLinkedControl(controlsById, c.textareaId, CHU_CONTROL.TEXTAREA);
+			if (ctrl && area) area.setScrollbar(ctrl);
 		}
 		if (ctrl) {
 			ctrl.controlId = c.controlId;
+			controlsById.set(c.controlId, ctrl);
 			win.addSubviewInFrontOfView(ctrl);
 		}
 	}

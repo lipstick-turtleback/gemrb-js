@@ -758,6 +758,8 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars.",
+			"tests": ["packages/engine/test/gui-controls.test.js"],
 			"portPercent": 0
 		},
 		"core/GUI/Control.h": {
@@ -896,6 +898,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r961: vertical scrollbar sprites, clipped trough, thumb positioning, and pointer/step input ported. ScrollView ownership and host event routing remain pending.",
+			"tests": [
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/ScrollBar.h": {
@@ -950,6 +957,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. Frame/margin changes and ScrollView attachment remain pending.",
+			"tests": [
+				"packages/engine/test/chu-createwindow.test.js",
+				"packages/engine/test/gui-controls.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/TextArea.h": {
@@ -3416,7 +3428,7 @@
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry.",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {

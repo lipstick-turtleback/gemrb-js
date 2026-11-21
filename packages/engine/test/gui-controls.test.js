@@ -12,6 +12,17 @@ import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 
+function scrollBarFrames() {
+	return [
+		new Sprite2D(new Region(0, 0, 7, 4)),
+		new Sprite2D(new Region(0, 0, 7, 4)),
+		new Sprite2D(new Region(0, 0, 7, 6)),
+		new Sprite2D(new Region(0, 0, 7, 6)),
+		new Sprite2D(new Region(1, 1, 6, 5)),
+		new Sprite2D(new Region(2, 3, 4, 8)),
+	];
+}
+
 test("Slider: value clamps to range + ValueChange", () => {
 	const s = new Slider(new Region());
 	s.setValueRange(0, 10);
@@ -61,10 +72,84 @@ test("TextEdit: truncates to maxLength", () => {
 	assert.equal(e.text, "abcd");
 });
 
-test("TextArea + ScrollBar: mutual attach", () => {
-	const ta = new TextArea(new Region());
+test("TextArea links its current scrollbar and uses the regular font's line step", () => {
+	const ta = new TextArea(new Region(), { LineHeight: 11 });
 	const sb = new ScrollBar(new Region());
 	ta.setScrollbar(sb);
 	assert.equal(ta.scrollbar, sb);
 	assert.equal(sb.textarea, ta);
+	assert.equal(sb.stepIncrement, 11);
+	const next = new TextArea(new Region(), { LineHeight: 13 });
+	next.setScrollbar(sb);
+	assert.equal(ta.scrollbar, null);
+	assert.equal(sb.textarea, next);
+	assert.equal(sb.stepIncrement, 13);
+});
+
+test("ScrollBar draws both arrows and clips its tiled trough between them", () => {
+	const frames = scrollBarFrames();
+	const [up, , down, , trough, thumb] = frames;
+	const bar = new ScrollBar(new Region(10, 20, 4, 39), frames);
+	assert.equal(bar.frame.w, 7);
+	assert.equal(bar.sliderPxRange(), 21);
+	assert.equal(bar.isOpaque(), true);
+	bar.setValueRange(0, 100);
+	bar.setValue(50);
+	const blits = [];
+	const video = { blitSprite: (...args) => blits.push(args) };
+	bar.drawImage(video);
+	const clip = new Region(10, 24, 7, 29);
+	assert.deepEqual(blits, [
+		[up, new Point(10, 20), bar.frame],
+		...[25, 30, 35, 40, 45, 50].map((y) => [trough, new Point(11, y), clip]),
+		[thumb, new Point(13, 38), bar.frame],
+		[down, new Point(10, 53), bar.frame],
+	]);
+
+	const short = new ScrollBar(new Region(0, 0, 7, 10), frames);
+	blits.length = 0;
+	short.drawImage(video);
+	assert.deepEqual(blits, [
+		[up, new Point(0, 0), short.frame],
+		[down, new Point(0, 4), short.frame],
+	]);
+	short.scrollTo({ y: 10 });
+	assert.equal(short.value, 0);
+	assert.equal(short.axisPosFromValue(), 0);
+});
+
+test("ScrollBar steps, jumps and drags with independent state for shared sprites", () => {
+	const frames = scrollBarFrames();
+	const bar = new ScrollBar(new Region(0, 0, 7, 40), frames);
+	const sibling = new ScrollBar(new Region(0, 0, 7, 40), frames);
+	bar.stepIncrement = 4;
+	const changes = [];
+	bar.setAction(ControlAction.ValueChange, () => changes.push(bar.value));
+	const blits = [];
+	const video = { blitSprite: (sprite) => blits.push(sprite) };
+	assert.equal(bar.onMouseDown({ x: -1, y: 0 }), false);
+	assert.equal(bar.onMouseDown({ x: 2, y: 39 }), true);
+	bar.drawImage(video);
+	assert.equal(blits.at(-1), frames[3]);
+	assert.equal(bar.onMouseWheelScroll({ y: -1 }), false);
+	bar.onMouseUp();
+	bar.onMouseWheelScroll({ y: -9 });
+	assert.equal(bar.value, 22, "wheel steps clamp at the upper bound");
+	bar.onMouseDown({ x: 2, y: 0 });
+	blits.length = 0;
+	bar.drawImage(video);
+	assert.equal(blits[0], frames[1]);
+	bar.onMouseUp();
+	bar.onMouseDown({ x: 2, y: 18 });
+	assert.equal(bar.value, 10, "track click centers the thumb at the pointer");
+	bar.onMouseUp();
+	bar.onMouseDown({ x: 2, y: 15 });
+	bar.onMouseDrag({ x: 2, y: 19 });
+	assert.equal(bar.value, 14);
+	assert.equal(frames[5].Frame.y, 3, "drag offset stays local to the active bar");
+	assert.equal(sibling.value, 0);
+	bar.onMouseUp();
+	bar.scrollDelta({ y: -1 });
+	bar.setValueRange(0, 20);
+	assert.deepEqual(changes, [4, 22, 18, 10, 14, 22, 20]);
 });

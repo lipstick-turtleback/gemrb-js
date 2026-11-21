@@ -220,7 +220,7 @@ export {
 	TargetMode,
 } from "./core/GUI/GameControl.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
-export { ScrollBar } from "./core/GUI/ScrollBar.js";
+export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { TextArea } from "./core/GUI/TextArea.js";
 export { TextEdit } from "./core/GUI/TextEdit.js";

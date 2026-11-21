@@ -27,9 +27,17 @@ export class TextArea extends Control {
 		this.markDirty();
 	}
 
-	/** SetScrollbar (TextArea.cpp) — attach the scrolling ScrollBar. */
+	/** SetScrollbar (TextArea.cpp:652–678) links the scrollbar and sets its line step.
+	 * Controls keep their authored window frames until the ScrollView owns the bar.
+	 */
 	setScrollbar(sb) {
+		if (this.scrollbar === sb) return;
+		this.scrollbar?.setTextarea(null);
+		if (sb?.textarea) sb.textarea.setScrollbar(null);
 		this.scrollbar = sb;
-		sb?.setTextarea?.(this);
+		if (sb) {
+			sb.setTextarea(this);
+			sb.stepIncrement = this.font?.LineHeight ?? 1;
+		}
 	}
 }
