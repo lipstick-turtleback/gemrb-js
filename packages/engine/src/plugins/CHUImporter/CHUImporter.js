@@ -332,9 +332,9 @@ function getScrollbar(c, frame, services) {
 }
 
 /** CHUImporter.cpp:274–288,356–372 reads a word and looks up the existing control. */
-function getLinkedControl(controlsById, id, type) {
+function getLinkedControl(window, id, type) {
 	if (id == null || (id & 0xffff) === 0xffff) return null;
-	const target = controlsById.get(id & 0xffff);
+	const target = window.getControl(id & 0xffff);
 	return target?.ControlType === type ? target : null;
 }
 
@@ -351,17 +351,22 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 	const w = chu?.windows?.[windowIndex];
 	if (!w) return null;
 	const mgr = services.windowManager ?? new WindowManager();
-	const win = mgr.createWindow(w.windowId, new Region(w.x, w.y, w.width, w.height));
+	const scrollbarTemplate = services.scrollbarTemplate ?? null;
+	const win = mgr.createWindow(
+		w.windowId,
+		new Region(w.x, w.y, w.width, w.height),
+		scrollbarTemplate,
+	);
 	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
 	}
-	const controlsById = new Map();
 	for (let i = 0; i < w.controlCount; i++) {
 		const c = chu.controls[w.firstControlIndex + i];
 		if (!c) continue;
 		const frame = new Region(c.x, c.y, c.width, c.height);
 		let ctrl = null;
+		let linked = null;
 		if (c.type === CHU_CONTROL.BUTTON) {
 			ctrl = getButton(c, frame, !w.width, services);
 		} else if (c.type === CHU_CONTROL.LABEL) {
@@ -388,25 +393,24 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				frame,
 				services.getFont?.(c.fontMain) ?? null,
 				services.getFont?.(c.fontInitials) ?? null,
+				scrollbarTemplate,
 			);
 			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
 			const rgb = c.textColour;
 			if (rgb != null) ctrl.textColor = new Color(rgb, rgb >>> 8, rgb >>> 16, 255);
+			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
 			ctrl = getScrollbar(c, frame, services);
+			linked = getLinkedControl(win, c.textareaId, CHU_CONTROL.TEXTAREA);
 		}
 		if (ctrl) {
 			ctrl.controlId = c.controlId;
+			// Attach before linking so both views can convert their window-local positions.
 			win.addSubviewInFrontOfView(ctrl);
-			// Insert first so both linked views can convert their positions from the window.
-			if (c.type === CHU_CONTROL.TEXTAREA) {
-				const bar = getLinkedControl(controlsById, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
-				if (bar) ctrl.setScrollbar(bar);
-			} else if (c.type === CHU_CONTROL.SCROLLBAR) {
-				const area = getLinkedControl(controlsById, c.textareaId, CHU_CONTROL.TEXTAREA);
-				if (area) area.setScrollbar(ctrl);
+			if (linked) {
+				if (c.type === CHU_CONTROL.TEXTAREA) ctrl.setScrollbar(linked);
+				else linked.setScrollbar(ctrl);
 			}
-			controlsById.set(c.controlId, ctrl);
 		}
 	}
 	return win;

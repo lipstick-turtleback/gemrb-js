@@ -19,16 +19,16 @@ export class WindowManager {
 	}
 
 	/** MakeWindow (WindowManager.cpp) — new window at the back of the stack. */
-	makeWindow(rgn = new Region()) {
+	makeWindow(rgn = new Region(), scrollbarTemplate = null) {
 		this.destroyClosedWindows();
-		const win = new Window(rgn, this);
+		const win = new Window(rgn, this, scrollbarTemplate);
 		this.windows.push(win);
 		return win;
 	}
 
 	/** CreateWindow (WindowManager.cpp) — make + assign the scripting window id. */
-	createWindow(windowId, rgn) {
-		const win = this.makeWindow(rgn);
+	createWindow(windowId, rgn, scrollbarTemplate = null) {
+		const win = this.makeWindow(rgn, scrollbarTemplate);
 		win.windowId = windowId;
 		return win;
 	}

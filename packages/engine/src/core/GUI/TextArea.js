@@ -16,7 +16,7 @@ import { AutoresizeFlags, ViewFlags } from "./View.js";
 
 /** TextArea (TextArea.cpp) — a multi-line text Control with an optional scrollbar. */
 export class TextArea extends Control {
-	constructor(frame, font = null, capsFont = null) {
+	constructor(frame, font = null, capsFont = null, scrollbarTemplate = null) {
 		super(frame);
 		this.ControlType = ControlType.TEXTAREA;
 		this.font = font;
@@ -25,7 +25,9 @@ export class TextArea extends Control {
 		this.scrollbar = null;
 		this.selectable = false;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
-		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size));
+		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
+		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
+		this.scrollview.vscroll?.setTextarea(this);
 		this.scrollview.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		this.addSubview(this.scrollview);
 		this.margins = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -71,6 +73,8 @@ export class TextArea extends Control {
 		this.scrollbar = sb;
 		if (!sb) {
 			this.scrollview.setVScroll(null);
+			this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
+			this.scrollview.vscroll?.setTextarea(this);
 			this.updateTextFrame();
 			return;
 		}

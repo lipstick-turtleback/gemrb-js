@@ -176,8 +176,13 @@ export class View {
 		if (existing >= 0) this.subViews.splice(existing, 1);
 		this.subViews.splice(Math.min(idx, this.subViews.length), 0, front);
 		front.superView = this;
-		front.window = this.window;
+		front.addedToWindow(this.window);
+		front.markDirty();
 		this.markDirty();
+		// View.cpp:419–428 notifies every ancestor about a newly attached view.
+		for (let ancestor = this; ancestor; ancestor = ancestor.superView) {
+			ancestor.subviewAdded(front, this);
+		}
 	}
 
 	addSubview(v) {
@@ -190,7 +195,12 @@ export class View {
 		if (i < 0) return null;
 		this.subViews.splice(i, 1);
 		v.superView = null;
+		v.addedToWindow(null);
 		this.markDirty();
+		// View.cpp:446–455 delivers removals after unlinking the subtree.
+		for (let ancestor = this; ancestor; ancestor = ancestor.superView) {
+			ancestor.subviewRemoved(v, this);
+		}
 		return v;
 	}
 
@@ -200,11 +210,21 @@ export class View {
 
 	/** ContainsView (View.cpp) — recursive membership. */
 	containsView(view) {
+		if (this === view) return true;
 		for (const s of this.subViews) {
-			if (s === view || s.containsView(view)) return true;
+			if (s.containsView(view)) return true;
 		}
 		return false;
 	}
+
+	/** AddedToWindow (View.cpp:467–488), including descendants when reparented. */
+	addedToWindow(window) {
+		this.window = window;
+		for (const child of this.subViews) child.addedToWindow(window);
+	}
+
+	subviewAdded(_view, _parent) {}
+	subviewRemoved(_view, _parent) {}
 
 	/** ConvertPointToSuper/FromSuper/ToWindow (View.cpp). */
 	convertPointToSuper(p) {

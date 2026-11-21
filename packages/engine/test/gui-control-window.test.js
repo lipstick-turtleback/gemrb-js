@@ -220,3 +220,56 @@ test("Arrow keys use the focused text pane's pixel step or the scrollbar's line 
 	assert.equal(key(GEM_KEY.DOWN), true);
 	assert.equal(bar.value, font.LineHeight);
 });
+
+test("Window scrolls its root content without moving its template bar or window frame", () => {
+	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
+	const template = new ScrollBar(new Region(), sprites);
+	const win = new Window(new Region(35, 25, 80, 50), null, template);
+	const bar = win.vscroll;
+	assert.notEqual(bar, template);
+	assert.equal(bar.frames, template.frames);
+	assert.equal(bar.isVisible(), false);
+	const body = new View(new Region(0, 0, 80, 105));
+	win.addSubview(body);
+	assert.equal(bar.isVisible(), true);
+	assert.equal(bar.max, 55);
+	assert.deepEqual(win.contentRegion(), new Region(0, 0, 72, 50));
+	assert.equal(win.subviewAt(new Point(75, 5), false, true), bar);
+	assert.equal(win.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true)), true);
+	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(0, -10));
+	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(72, 0));
+	win.dispatchEvent({ type: EventType.MouseWheel, pos: new Point(0, 0), delta: new Point(0, -1) });
+	assert.equal(bar.value, 11);
+	win.setFrameSize({ w: 100, h: 60 });
+	assert.deepEqual(bar.frame, new Region(92, 0, 8, 60));
+	assert.deepEqual(win.frame.origin, new Point(35, 25));
+	assert.equal(template.value, 0);
+});
+
+test("Window tracks controls and releases focus and pointer capture when a subtree leaves", () => {
+	const win = new Window(new Region(0, 0, 120, 90));
+	const other = new Window(new Region(0, 0, 120, 90));
+	const group = new View(new Region(10, 15, 40, 50));
+	const bar = new ScrollBar(new Region(30, 0, 8, 50));
+	bar.controlId = 78;
+	group.addSubview(bar);
+	win.addSubview(group);
+	const button = new Control(new Region(65, 0, 15, 16));
+	button.controlId = 57;
+	win.addSubview(button);
+	assert.equal(win.getControl(78), bar);
+	assert.equal(bar.window, win);
+	assert.equal(group.containsView(group), true);
+	win.dispatchEvent({ type: EventType.MouseDown, pos: new Point(42, 15), buttonStates: 1 });
+	assert.equal(win.focusedView(), bar);
+	assert.notEqual(bar.state, 0);
+	other.addSubview(group);
+	assert.equal(win.trackingView, null);
+	assert.equal(win.focusedView(), button);
+	assert.equal(win.getControl(78), null);
+	assert.equal(other.getControl(78), bar);
+	assert.equal(bar.state, 0);
+	assert.equal(bar.window, other);
+	other.removeSubview(group);
+	assert.equal(bar.window, null);
+});

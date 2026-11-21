@@ -33,7 +33,7 @@ const RESISTS = [
  * (GUIREC.py:447–453,516–531,578–635; GUIRECCommon.py:614–655,676–681).
  */
 export function updateActorDescription(window, actor, getString) {
-	const area = window.subViews.find((control) => control.controlId === 45);
+	const area = window.getControl(45);
 	if (!area?.setText) return;
 	const lines = [`${getString(LORE)}: ${Math.max(0, actor.getStat(IE.IE_LORE))}`, ""];
 	lines.push(getString(SAVING_THROWS));

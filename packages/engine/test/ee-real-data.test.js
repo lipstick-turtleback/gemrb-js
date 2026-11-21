@@ -161,7 +161,7 @@ test("EE options sliders resolve both knob sprites and their track from the inst
 		getBackgroundSprite: cache.peekMosSprite,
 		getAnimationFactory: cache.peekBamFactory,
 	});
-	const sliders = win.subViews.filter((c) => c.ControlType === CHU_CONTROL.SLIDER);
+	const sliders = win.contentView.subViews.filter((c) => c.ControlType === CHU_CONTROL.SLIDER);
 	assert.ok(sliders.length > 0);
 	for (const slider of sliders) {
 		assert.ok(slider.background?.Frame.w > 0);
@@ -187,14 +187,22 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	const cache = createResourceCache(scheduler, { compression });
 	const chu = parseChu(scheduler.getBytesSync("GUIINV", extToType("chu")), "GUIINV");
 	const i = chu.windows.findIndex((w) => w.windowId === 2);
+	const template = cache.peekScrollbarTemplate();
+	const factory = cache.peekBamFactory("GUISCRCW");
+	assert.deepEqual(
+		template.frames,
+		[0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index)),
+	);
 	const win = createWindowFromChu(chu, i, {
 		getAnimationFactory: cache.peekBamFactory,
 		getFont: cache.peekBamFont,
+		scrollbarTemplate: template,
 	});
-	const bars = win.subViews.flatMap((control) => {
-		if (control.ControlType === CHU_CONTROL.SCROLLBAR) return [control];
-		return control.scrollbar ? [control.scrollbar] : [];
-	});
+	assert.notEqual(win.vscroll, template);
+	assert.equal(win.vscroll.frames, template.frames);
+	const bars = [...win.controls].filter(
+		(control) => control.ControlType === CHU_CONTROL.SCROLLBAR && control.controlId != null,
+	);
 	assert.equal(bars.length, 6);
 	for (const bar of bars) {
 		assert.equal(bar.frames.length, 6);
@@ -253,13 +261,14 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		getAnimationFactory: cache.peekBamFactory,
 		getFont: cache.peekBamFont,
 		getString,
+		scrollbarTemplate: cache.peekScrollbarTemplate(),
 	});
 	const actor = {
 		getStat: (stat) => (stat === IE.IE_LORE ? -5 : 12),
 		getBase: () => 14,
 	};
 	updateActorDescription(win, actor, getString);
-	const area = win.subViews.find((control) => control.controlId === 45);
+	const area = win.getControl(45);
 	assert.ok(getString(17380));
 	assert.ok(area.text.includes(`${getString(9459)}: 0`));
 	assert.ok(area.text.includes(`${getString(17380)}: 12 (-2)`));

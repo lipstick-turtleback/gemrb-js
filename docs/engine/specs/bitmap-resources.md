@@ -161,7 +161,7 @@ uses the delta in steps (`ScrollView.cpp:15–63,273–358,381–391`,
 The browser preview recurses through the nested views in window coordinates
 and clips the content to `ContentRegion`; the scrollbar draws above that
 clip (`ScrollView.cpp:65–84`, `core/GUI/View.cpp:194–201,319–338`). Animated
-scroll transitions and the shared `SBGLOB` bar remain future ports. GemRB leaves horizontal scrollbar
+scroll transitions remain a future port. GemRB leaves horizontal scrollbar
 attachment unimplemented and handles scroll-view arrow keys with ten-pixel
 deltas gated by `CanScroll`. Its drag handler moves the content by the
 mouse delta while the action button is down (`ScrollView.cpp:116–151,219–234,296–305,360–401`).
@@ -227,8 +227,8 @@ the focused view. The focus target can decline focus, and a current focus
 can refuse to leave. Key events go directly to the view's event proxy when
 one is installed. An unhandled key reaches Window, where unmodified Escape
 closes it. Enter invokes a focused control's default click action when one
-is bound. Root-window scrolling remains pending until Window itself has a
-scroll container (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
+is bound. Window next offers unhandled keys to its own ScrollView before
+its event proxy (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
 `core/GUI/View.cpp:67–74,686–699`, `core/GUI/View.h:218–219`,
 `core/GUI/Control.cpp:70–93,326–333`).
 
@@ -240,3 +240,31 @@ to pass its bounds check (`core/GUI/ScrollBar.cpp:241–262`,
 `core/GUI/TextArea.cpp:739–746`, `core/GUI/ScrollView.cpp:294–299,354–379`).
 The DOM preview lets Tab move between text areas and visible scrollbars.
 While a preview element has focus, its keys stay within the preview.
+
+## Window content and the shared scrollbar
+
+A `Window` is a `ScrollView`. CHU controls attach to its content view while
+the window's backdrop and root scrollbar stay fixed. Wheel input reaches
+the nearest ScrollView that handles it. A blank hit or a disabled target
+sends the wheel event to Window. The browser intersects text and focus
+targets with each ancestor's content clip as the window scrolls
+(`core/GUI/Window.cpp:18–29,540–566,673–695`,
+`core/GUI/ScrollView.cpp:65–84,273–287`,
+`plugins/CHUImporter/CHUImporter.cpp:410–475`).
+
+An attached view notifies every ancestor of the addition or removal and
+receives the containing Window reference. Window tracks controls through
+these notifications, so a scrollbar attached to a TextArea retains its
+authored ID. Removing a subtree clears pointer tracking for its descendants
+and offers focus to an eligible remaining control
+(`core/GUI/View.cpp:419–488,534–561`, `core/GUI/Window.cpp:79–119`).
+
+The BG2 and BG2:EE `SBGLOB` template uses `GUISCRCW` cycle zero in frame
+order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
+keeping their own values and state. The default bar aligns to the right
+edge and resizes with its viewport. Authored bars replace it, and TextArea
+uses the normal font's line height as its step
+(`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:15–41`,
+`plugins/GUIScript/GUIScript.cpp:2021–2042`,
+`core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–147`,
+`core/GUI/TextArea.cpp:214–235,652–678`).

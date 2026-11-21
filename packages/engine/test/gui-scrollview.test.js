@@ -6,6 +6,8 @@ import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -85,4 +87,27 @@ test("ScrollView arrow keys respect the content-region checks on both axes", () 
 	assert.deepEqual(view.scrollOffset(), new Point(-10, -10));
 	assert.equal(view.onKeyPress({ keycode: GEM_KEY.LEFT }), true);
 	assert.deepEqual(view.scrollOffset(), new Point(0, -10));
+});
+
+test("TextArea clones the shared bar and restores it when an authored bar is detached", () => {
+	const font = new Font(null, 13, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 3, h: 8, y: 8 } });
+	const template = new ScrollBar(new Region(0, 0, 8, 0));
+	const area = new TextArea(new Region(0, 0, 80, 60), font, null, template);
+	const fallback = area.scrollview.vscroll;
+	assert.equal(fallback.isVisible(), false);
+	area.setText("A\n".repeat(20));
+	assert.equal(fallback.isVisible(), true);
+	assert.equal(fallback.stepIncrement, 13);
+	assert.equal(fallback.textarea, area);
+	const authored = new ScrollBar(new Region(80, 0, 9, 60));
+	area.setScrollbar(authored);
+	assert.equal(area.scrollview.vscroll, authored);
+	assert.equal(fallback.superView, null);
+	area.setScrollbar(null);
+	const replacement = area.scrollview.vscroll;
+	assert.notEqual(replacement, template);
+	assert.notEqual(replacement, fallback);
+	assert.equal(replacement.textarea, area);
+	assert.equal(replacement.stepIncrement, 13);
 });

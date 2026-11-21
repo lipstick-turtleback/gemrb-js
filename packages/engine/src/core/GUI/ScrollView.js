@@ -29,15 +29,12 @@ class ContentView extends View {
 		}
 	}
 
-	addSubviewInFrontOfView(front, back) {
-		super.addSubviewInFrontOfView(front, back);
+	subviewAdded() {
 		this.resizeToSubviews();
 	}
 
-	removeSubview(view) {
-		const removed = super.removeSubview(view);
-		if (removed) this.resizeToSubviews();
-		return removed;
+	subviewRemoved() {
+		this.resizeToSubviews();
 	}
 
 	resizeToSubviews() {
@@ -50,22 +47,23 @@ class ContentView extends View {
 	}
 }
 
-/** ScrollView (ScrollView.cpp:86–403) with immediate scrolling and an optional vertical bar.
- * The shared SBGLOB template and animated transitions require the window-pack and GUI animation ports.
- */
+/** ScrollView (ScrollView.cpp:86–403) with immediate scrolling and an optional vertical bar. */
 export class ScrollView extends View {
-	constructor(frame) {
+	constructor(frame, scrollbarTemplate = null) {
 		super(frame);
 		this.vscroll = null;
 		this.savedSBWidth = 0;
+		this.scrollbarTemplate = scrollbarTemplate;
 		this.contentView = new ContentView(new Region(new Point(), this.frame.size));
 		this.contentView.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.contentView);
+		if (scrollbarTemplate) this.setVScroll(null);
 	}
 
 	/** SetVScroll (ScrollView.cpp:111–147). */
-	setVScroll(bar) {
-		if (bar === this.vscroll) return;
+	setVScroll(scrollbar) {
+		let bar = scrollbar;
+		if (bar === this.vscroll && (bar || !this.scrollbarTemplate)) return;
 		const previousOwner = bar?.superView;
 		if (previousOwner instanceof ScrollView && previousOwner.vscroll === bar) {
 			previousOwner.setVScroll(null);
@@ -74,6 +72,15 @@ export class ScrollView extends View {
 			this.vscroll.setAction(ControlAction.ValueChange, null);
 			this.toggleScrollbar(true);
 			super.removeSubview(this.vscroll);
+		}
+		if (!bar && this.scrollbarTemplate) {
+			const template = this.scrollbarTemplate;
+			bar = template.copy();
+			bar.setFrame(new Region(this.frame.w - bar.frame.w, 0, bar.frame.w, this.frame.h));
+			bar.setAutoResizeFlags(
+				AutoresizeFlags.ResizeRight | AutoresizeFlags.ResizeVertical,
+				BitOp.SET,
+			);
 		}
 		this.vscroll = bar;
 		if (bar) {

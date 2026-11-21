@@ -382,3 +382,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   `ScrollBar.cpp:241–262`). The browser supplies native Tab focus targets
   for text areas and bars, forwards keyboard events to the CHU Window,
   and restores canvas focus on close.
+
+## 2026-11-21 — Scrollable window roots and the BG2 scrollbar template
+
+- Window now inherits ScrollView. Its direct view children are the content
+  view and any root bar. Runtime CHU control lookup uses Window's control
+  collection, which includes authored bars reparented under TextArea.
+  Ancestor notifications track ownership, focus, and captured pointers
+  when a subtree moves (`Window.cpp:18–29,79–119`, `View.cpp:419–488`).
+- Window scrolls at the root on wheel input and on arrows left unhandled
+  by its focused control. Drawing leaves the backdrop and root bar fixed.
+  The preview recomputes the ancestor content clips for DOM text and
+  scrollbar hit targets (`Window.cpp:540–566,673–695`, `ScrollView.cpp:65–84`).
+- The BG2 preview supplies cached `GUISCRCW` sprites for the shared bar
+  template. Window and TextArea receive their own copies. A CHU-authored
+  scrollbar takes the place of the TextArea copy (`GUIScripts/Main.py:44–50`,
+  `GUIScripts/GUIClasses.py:15–41`, `GUIScript.cpp:2021–2042`,
+  `ScrollView.cpp:111–147`, `TextArea.cpp:214–235,652–678`).

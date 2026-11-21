@@ -925,13 +925,13 @@
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. · r965: arrows use ten-pixel offsets and CanScroll. SBGLOB templates, animated transitions, and content drag remain pending.",
+			"status": "partial",
+			"notes": "r962: content view sizing and clipping, vertical bar ownership, overflow, bounded immediate offsets, and wheel steps wired to CHU TextArea. · r965: arrows use ten-pixel offsets and CanScroll. · r966: Window shares the ScrollView hierarchy and BG2 SBGLOB templates can be cloned. Animated transitions and content drag remain pending.",
 			"tests": [
 				"packages/engine/test/gui-scrollview.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"portPercent": 0
+			"portPercent": null
 		},
 		"core/GUI/ScrollView.h": {
 			"loc": 88,
@@ -1078,7 +1078,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates.",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references.",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
 				"packages/engine/test/chu-createwindow.test.js"
@@ -1107,7 +1107,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. Root scroll container and general window-manager event routing remain pending.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. General window-manager event routing remains pending.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -4530,6 +4530,18 @@
 			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
+		},
+		{
+			"source": "core/GUI/Window.cpp:18–29,79–119,540–566,673–695 + core/GUI/ScrollView.cpp:111–147 + GUIScripts/Main.py:44–50 (scrollable Window and shared BG2 scrollbar)",
+			"target": "packages/engine/src/core/GUI/Window.js + packages/engine/src/core/GUI/ScrollView.js + packages/engine/src/GUIScripts/GUIClasses.js",
+			"status": "verified",
+			"notes": "r966: Window controls attach to scrolling content; the BG2 template supplies fixed root bars and fallback TextArea bars. Window tracks reparented controls and releases stale focus and capture.",
+			"tests": [
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/gui-scrollview.test.js",
+				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			]
 		}

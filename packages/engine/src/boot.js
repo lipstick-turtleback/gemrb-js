@@ -111,6 +111,7 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
@@ -757,6 +758,14 @@ export function createResourceCache(
 		prefetchVvcEffect: async (ref) => loadVvcEffect(ref),
 		prefetchBamFactory: async (ref) => loadBamFactory(ref),
 		peekBamFactory: loadBamFactory,
+		peekScrollbarTemplate: () =>
+			memo(
+				parsed,
+				"SBGLOB",
+				"scrollbar template",
+				() => createScrollbarTemplate(loadBamFactory),
+				true,
+			),
 		peekBamFont: loadBamFont,
 		peekMosSprite: loadMosSprite,
 		peekWed: loadWed,

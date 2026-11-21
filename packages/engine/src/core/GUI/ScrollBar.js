@@ -49,6 +49,14 @@ export class ScrollBar extends Control {
 		this.images = images;
 	}
 
+	/** ScrollBar(const ScrollBar&) (ScrollBar.cpp:18–25). The sprites are retained. */
+	copy() {
+		const bar = new ScrollBar(this.frame, this.frames);
+		bar.stepIncrement = this.stepIncrement;
+		bar.setValueRange(this.min, this.max);
+		return bar;
+	}
+
 	/** Retain the authored TextArea reference alongside the ScrollView parent. */
 	setTextarea(ta) {
 		this.textarea = ta;

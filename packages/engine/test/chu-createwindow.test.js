@@ -117,7 +117,7 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	const [four, three, invalid, textOnly, missing] = createWindowFromChu(chu, 0, {
 		hasFeature,
 		getAnimationFactory,
-	}).subViews;
+	}).contentView.subViews;
 	assert.deepEqual(four.buttonImages, [frames[3], frames[1], frames[0], frames[2]]);
 	assert.deepEqual(three.buttonImages, [frames[3], frames[1], frames[0], frames[1]]);
 	assert.equal(four.getStateImage(ButtonState.SELECTED), frames[0]);
@@ -128,10 +128,10 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.equal(missing.getStateImage(), null);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
 
-	const [explicit] = createWindowFromChu(chu, 0, { getAnimationFactory }).subViews;
+	const [explicit] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
 	assert.equal(explicit.getStateImage(ButtonState.SELECTED), frames[3]);
 	windows[0].width = 0;
-	const [hidden] = createWindowFromChu(chu, 0, { getAnimationFactory }).subViews;
+	const [hidden] = createWindowFromChu(chu, 0, { getAnimationFactory }).contentView.subViews;
 	assert.equal(hidden.getStateImage(), null);
 	assert.equal(hidden.buttonImages[ButtonImage.Unpressed], frames[3]);
 });
@@ -168,7 +168,9 @@ test("CHU sliders bind MOS and cycle-zero BAM sprites using signed knob coordina
 		return track;
 	};
 	const {
-		subViews: [slider],
+		contentView: {
+			subViews: [slider],
+		},
 	} = createWindowFromChu(chu, 0, {
 		getBackgroundSprite,
 		getAnimationFactory: (ref) => {
@@ -182,7 +184,9 @@ test("CHU sliders bind MOS and cycle-zero BAM sprites using signed knob coordina
 	assert.equal(slider.knobStepsCount, 7);
 	assert.deepEqual(slider.knobImages, [knob, grabbed]);
 	const {
-		subViews: [backgroundOnly],
+		contentView: {
+			subViews: [backgroundOnly],
+		},
 	} = createWindowFromChu(chu, 0, { getBackgroundSprite });
 	assert.equal(backgroundOnly.background, track);
 	assert.equal(backgroundOnly.state, SliderImage.Background);
@@ -248,10 +252,11 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 	};
 	for (const controls of [chu.controls, chu.controls.toReversed()]) {
 		const window = createWindowFromChu({ ...chu, controls }, 0, services);
-		const text = window.subViews.find((ctrl) => ctrl.controlId === 4);
+		const text = window.contentView.subViews.find((ctrl) => ctrl.controlId === 4);
 		const bar = text.scrollbar;
-		assert.deepEqual(window.subViews, [text]);
+		assert.deepEqual(window.contentView.subViews, [text]);
 		assert.equal(bar.controlId, 5);
+		assert.equal(window.getControl(5), bar);
 		assert.equal(bar.superView, text.scrollview);
 		assert.deepEqual(text.frame, new Region(4, 8, 40, 48));
 		assert.deepEqual(text.margins, { top: 2, right: 3, bottom: 6, left: 8 });
@@ -276,7 +281,7 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		},
 		0,
 		services,
-	).subViews;
+	).contentView.subViews;
 	assert.equal(area.scrollbar, null, "the forward-only link is unavailable when read");
 	assert.equal(unlinked.textarea, null);
 	const errors = [];
@@ -285,7 +290,7 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		logger: { error: (...args) => errors.push(args) },
 	});
 	assert.deepEqual(
-		missing.subViews.map((ctrl) => ctrl.controlId),
+		missing.contentView.subViews.map((ctrl) => ctrl.controlId),
 		[4],
 	);
 	assert.deepEqual(errors, [["CHUImporter", "Unable to create scrollbar, no BAM: {}", "SCROLL"]]);
@@ -314,20 +319,32 @@ test("createWindowFromChu: GUIINV window has Button/Label subviews", { skip }, a
 	});
 	const bytes = await eng.scheduler.getBytes("GUIINV", extToType("chu"));
 	const chu = parseChu(bytes, "GUIINV");
+	const template = eng.cache.peekScrollbarTemplate();
+	assert.equal(eng.cache.peekScrollbarTemplate(), template);
+	const factory = eng.cache.peekBamFactory("GUISCRCW");
+	assert.deepEqual(
+		template.frames,
+		[0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index)),
+	);
 	const win = createWindowFromChu(chu, 0, {
 		getString: () => "X",
 		getFont: () => null,
 		getAnimationFactory: eng.cache.peekBamFactory,
 		hasFeature: eng.gameData.services.hasFeature,
+		scrollbarTemplate: template,
 	});
 	assert.ok(win, "window created");
-	assert.ok(win.subViews.length > 0, "controls instantiated");
-	const types = win.subViews.map((c) => c.ControlType);
+	assert.notEqual(win.vscroll, template);
+	assert.equal(win.vscroll.frames, template.frames);
+	assert.ok(win.contentView.subViews.length > 0, "controls instantiated");
+	const types = win.contentView.subViews.map((c) => c.ControlType);
 	assert.ok(
 		types.includes(ControlType.BUTTON) || types.includes(ControlType.LABEL),
 		"button/label present",
 	);
 	assert.ok(
-		win.subViews.some((ctrl) => ctrl.ControlType === ControlType.BUTTON && ctrl.getStateImage()),
+		win.contentView.subViews.some(
+			(ctrl) => ctrl.ControlType === ControlType.BUTTON && ctrl.getStateImage(),
+		),
 	);
 });

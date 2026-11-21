@@ -29,12 +29,27 @@ function glyphCanvas(glyph) {
 	return canvas;
 }
 
+/** ScrollView.cpp:65–84 clips children of ContentView to each scroll viewport. */
+function clipToContent(view, frame) {
+	let visible = frame;
+	let child = view;
+	for (let parent = child.superView; parent; parent = parent.superView) {
+		if (!parent.isVisible()) return new Region();
+		if (parent instanceof ScrollView && child === parent.contentView) {
+			const viewport = parent.contentRegion();
+			visible = visible.intersect(
+				new Region(parent.convertPointToWindow(viewport.origin), viewport.size),
+			);
+		}
+		child = parent;
+	}
+	return visible;
+}
+
 /** Project the engine's wrapped lines and scroll offset into clipped DOM text. */
 function mountTextArea(overlay, win, area, id) {
 	const { scrollview, textContainer } = area;
 	const { margin, font } = textContainer;
-	const region = scrollview.contentRegion();
-	const origin = scrollview.convertPointToWindow(region.origin);
 	const clip = document.createElement("div");
 	clip.className = "chu-text-area";
 	clip.id = id;
@@ -43,10 +58,6 @@ function mountTextArea(overlay, win, area, id) {
 	clip.setAttribute("aria-label", "Text area");
 	clip.addEventListener("focus", () => win.setFocused(area));
 	clip.dataset.controlId = area.controlId;
-	clip.style.left = `${origin.x}px`;
-	clip.style.top = `${origin.y + margin.top}px`;
-	clip.style.width = `${region.w}px`;
-	clip.style.height = `${Math.max(0, region.h - margin.top - margin.bottom)}px`;
 	clip.style.lineHeight = `${font.LineHeight}px`;
 	clip.style.fontSize = `${Math.max(1, font.LineHeight - 1)}px`;
 	if (area.textColor) {
@@ -63,8 +74,20 @@ function mountTextArea(overlay, win, area, id) {
 	clip.appendChild(content);
 	overlay.appendChild(clip);
 	return () => {
+		const region = scrollview.contentRegion();
+		const origin = scrollview.convertPointToWindow(region.origin);
+		const visible = clipToContent(
+			area,
+			new Region(origin.x, origin.y + margin.top, region.w, region.h - margin.top - margin.bottom),
+		);
+		clip.hidden = !area.isVisible() || visible.size.isInvalid();
+		if (clip.hidden) return;
+		clip.style.left = `${visible.x}px`;
+		clip.style.top = `${visible.y}px`;
+		clip.style.width = `${visible.w}px`;
+		clip.style.height = `${visible.h}px`;
 		const p = textContainer.convertPointToWindow(new Point());
-		content.style.transform = `translate(${p.x + margin.left - origin.x}px, ${p.y - origin.y - margin.top}px)`;
+		content.style.transform = `translate(${p.x + margin.left - visible.x}px, ${p.y - visible.y}px)`;
 	};
 }
 
@@ -84,13 +107,15 @@ function mountScrollbar(overlay, win, bar, textId) {
 	target.addEventListener("focus", () => win.setFocused(bar));
 	overlay.appendChild(target);
 	return () => {
-		target.hidden = !bar.isVisible();
-		target.tabIndex = bar.isDisabled() ? -1 : 0;
 		const origin = bar.convertPointToWindow(new Point());
-		target.style.left = `${origin.x}px`;
-		target.style.top = `${origin.y}px`;
-		target.style.width = `${bar.frame.w}px`;
-		target.style.height = `${bar.frame.h}px`;
+		const visible = clipToContent(bar, new Region(origin, bar.frame.size));
+		target.hidden = !bar.isVisible() || visible.size.isInvalid();
+		if (target.hidden) return;
+		target.tabIndex = bar.isDisabled() ? -1 : 0;
+		target.style.left = `${visible.x}px`;
+		target.style.top = `${visible.y}px`;
+		target.style.width = `${visible.w}px`;
+		target.style.height = `${visible.h}px`;
 		if (textId) {
 			target.setAttribute("aria-valuemin", bar.min);
 			target.setAttribute("aria-valuemax", bar.max);
@@ -120,6 +145,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		getFont: eng.cache.peekBamFont,
 		getBackgroundSprite: eng.cache.peekMosSprite,
 		getAnimationFactory: eng.cache.peekBamFactory,
+		scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
 		hasFeature,
 	});
 	if (records) {
@@ -142,15 +168,16 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	overlay.style.top = `max(0px, calc(50% - ${w.height / 2}px))`;
 	const textIds = new Map();
 	const projections = [];
-	for (const ctrl of win.subViews) {
+	for (const ctrl of win.controls) {
 		if (!ctrl.isVisible() || !ctrl.textContainer?.lines.length) continue;
 		const id = `${chuName}-${winIndex}-text-${ctrl.controlId}`;
 		textIds.set(ctrl, id);
 		projections.push(mountTextArea(overlay, win, ctrl, id));
 	}
-	for (const ctrl of win.subViews) {
-		const bar = ctrl.ControlType === ControlType.SCROLLBAR ? ctrl : ctrl.scrollbar;
-		if (bar) projections.push(mountScrollbar(overlay, win, bar, textIds.get(bar.textarea)));
+	for (const ctrl of win.controls) {
+		if (ctrl.ControlType === ControlType.SCROLLBAR) {
+			projections.push(mountScrollbar(overlay, win, ctrl, textIds.get(ctrl.textarea)));
+		}
 	}
 	const glyphCache = new WeakMap();
 	const drawView = (ctrl) => {
@@ -180,6 +207,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			if (ctrl instanceof ScrollView && child === ctrl.contentView) {
 				// ScrollView.cpp:65–84 clips the content separately from its scrollbar.
 				const clip = ctrl.contentRegion();
+				if (clip.size.isInvalid()) continue;
 				ctx.save();
 				ctx.beginPath();
 				ctx.rect(frame.x + clip.x, frame.y + clip.y, clip.w, clip.h);
@@ -193,8 +221,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	};
 	const repaint = () => {
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		win.drawBackground(video, new Region(0, 0, canvas.width, canvas.height));
-		for (const view of win.subViews) drawView(view);
+		drawView(win);
 		for (const update of projections) update();
 	};
 	bindPointer(overlay, win, repaint);
@@ -290,9 +317,8 @@ const REC_IDS = {
 
 /** Fill the record window's dynamic labels from the engine actor (GUIREC.py projection). */
 export function fillRecordWindow(win, pc, IE) {
-	const byId = new Map(win.subViews.map((c) => [c.controlId, c]));
 	const set = (id, txt) => {
-		const c = byId.get(id);
+		const c = win.getControl(id);
 		if (c?.setText) c.setText(String(txt));
 	};
 	const stat = (i) => pc.getStat(i);

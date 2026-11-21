@@ -9,8 +9,9 @@
 
 import { distance } from "../Geometry.js";
 import { Point } from "../Region.js";
+import { Control } from "./Control.js";
 import { EventType, GEM_KEY } from "./EventMgr.js";
-import { View } from "./View.js";
+import { ScrollView } from "./ScrollView.js";
 
 const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
 
@@ -35,9 +36,9 @@ export const ModalShadow = Object.freeze({
 	Heavy: 3,
 });
 
-/** Window (Window.cpp) — a top-level view managed by the WindowManager. */
-export class Window extends View {
-	constructor(frame, manager = null) {
+/** Window (Window.cpp:18–29) is a top-level ScrollView managed by WindowManager. */
+export class Window extends ScrollView {
+	constructor(frame, manager = null, scrollbarTemplate = null) {
 		super(frame);
 		this.manager = manager;
 		this.windowId = 0;
@@ -47,6 +48,10 @@ export class Window extends View {
 		this.hotKeys = new Map();
 		this.trackingView = null;
 		this.dragOrigin = null;
+		this.controls = new Set();
+		this.addedToWindow(this);
+		this.scrollbarTemplate = scrollbarTemplate;
+		if (scrollbarTemplate) this.setVScroll(null);
 	}
 
 	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
@@ -58,6 +63,10 @@ export class Window extends View {
 		) {
 			return this.focused;
 		}
+		return this.#changeFocus(view);
+	}
+
+	#changeFocus(view) {
 		const old = this.focused;
 		this.focused = view;
 		if (old) this.eventHandlers.get(WindowAction.LostFocus)?.(old);
@@ -72,10 +81,41 @@ export class Window extends View {
 		this.eventHandlers.set(action, handler);
 	}
 
-	/** SubviewAdded (Window.cpp:79–91) offers focus to the first eligible child. */
-	addSubviewInFrontOfView(front, back) {
-		super.addSubviewInFrontOfView(front, back);
-		if (front && !this.focused) this.setFocused(front);
+	/** SubviewAdded and SubviewRemoved (Window.cpp:79–119). */
+	subviewAdded(view) {
+		// ScrollView attaches its private content view during base construction.
+		if (view === this.contentView) return;
+		this.#trackControls(view, true);
+		if (!this.focused && view.isVisible()) this.setFocused(view);
+	}
+
+	subviewRemoved(view) {
+		this.#trackControls(view, false);
+		if (this.trackingView && view.containsView(this.trackingView)) this.cancelPointerTracking();
+		if (this.focused && view.containsView(this.focused)) {
+			this.#changeFocus(null);
+			for (const control of this.controls) {
+				if (control.isVisible() && this.setFocused(control) === control) break;
+			}
+		}
+	}
+
+	#trackControls(view, added) {
+		if (view instanceof Control) {
+			if (added) this.controls.add(view);
+			else this.controls.delete(view);
+		}
+		for (const child of view.subViews) this.#trackControls(child, added);
+	}
+
+	/** CHU control-ID lookup, including controls reparented into a TextArea. */
+	getControl(id) {
+		if (id == null) return null;
+		let match = null;
+		for (const control of this.controls) {
+			if (control.controlId === id) match = control;
+		}
+		return match;
 	}
 
 	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). */
@@ -94,7 +134,7 @@ export class Window extends View {
 		if (this.hotKeys.has(event.keycode)) return this.hotKeys.get(event.keycode)(event);
 		const focus = this.focused;
 		const down = event.type === EventType.KeyDown;
-		if (focus) {
+		if (focus && focus !== this) {
 			if (!this.containsView(focus) || !focus.isReceivingEvents() || !focus.canLockFocus()) {
 				this.setFocused(null);
 			} else if (down ? focus.keyPress(event, event.mod) : focus.keyRelease(event, event.mod)) {
@@ -106,12 +146,13 @@ export class Window extends View {
 			: (this.onKeyRelease?.(event, event.mod) ?? false);
 	}
 
-	/** OnKeyPress (Window.cpp:673–695). Root ScrollView behavior awaits the window scroll container. */
+	/** OnKeyPress (Window.cpp:673–695) handles Escape, root scrolling and the proxy. */
 	onKeyPress(key, mod = 0) {
 		if (key.keycode === GEM_KEY.ESCAPE && mod === 0) {
 			this.close();
 			return true;
 		}
+		if (super.onKeyPress(key, mod)) return true;
 		return this.eventProxy ? this.keyPress(key, mod) : false;
 	}
 
@@ -162,7 +203,11 @@ export class Window extends View {
 				return inside || Boolean(tracking);
 			case EventType.MouseWheel:
 				if (!inside) return false;
-				this.#dispatchMouse(target, "onMouseWheelScroll", event.delta);
+				this.#dispatchMouse(
+					target && !target.isDisabled() ? target : this,
+					"onMouseWheelScroll",
+					event.delta,
+				);
 				return true;
 			default:
 				return false;
@@ -181,7 +226,7 @@ export class Window extends View {
 
 	/** View.cpp:662–684 lets unhandled events propagate to the parent. */
 	#dispatchMouse(target, handler, point) {
-		for (let view = target; view && view !== this; view = view.superView) {
+		for (let view = target; view; view = view.superView) {
 			if (!view.isReceivingEvents() || view.isDisabled()) return;
 			const argument =
 				handler === "onMouseWheelScroll" ? point : view.convertPointFromWindow(point);
