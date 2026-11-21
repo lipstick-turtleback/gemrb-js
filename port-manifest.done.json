@@ -1107,7 +1107,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. General window-manager event routing remains pending.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -1128,6 +1128,8 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
+			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor.",
+			"tests": ["packages/engine/test/gui-windowmanager.test.js"],
 			"portPercent": 0
 		},
 		"core/GUI/WindowManager.h": {

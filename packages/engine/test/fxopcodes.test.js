@@ -828,13 +828,12 @@ test("END-TO-END: State:Deafness sets spell state + extstate; cure removes", () 
 
 test("END-TO-END: Eye of Fortitude prelude aborts a state setter", () => {
 	let removedSpell = null;
-	// the handler ctx needs spellbookRemoveSpell — build the registry with it
-	const reg2 = buildRegistry({
-		spellbookRemoveSpell: (_t, res) => {
-			removedSpell = res;
-		},
-	});
+	const reg2 = buildRegistry();
 	const a2 = wiredActor(reg2);
+	// target->spellbook.RemoveSpell(SevenEyes[EYE_FORT]) (FXOpcodes.cpp:1930-style prelude)
+	a2.spellbook.removeSpell = (res) => {
+		removedSpell = res;
+	};
 	a2.extstateSet(IE.EXTSTATE_EYE_FORT);
 	const res = spellQueue(reg2).applyEffect(
 		a2,
@@ -6152,4 +6151,33 @@ test("IWDVisualSpellHit launches the 0x1001+type spell-hit projectile at the tar
 	D.fn(owner, target, fx({ Parameter2: 210, Parameter4: 1, Pos: new Point(1, 2) }));
 	assert.equal(launched[1][0], 210);
 	assert.deepEqual([launched[1][2].x, launched[1][2].y], [1, 2]);
+});
+
+test("CurrentHPModifier special heals: lay on hands / wholeness of body / renewal (FXOpcodes.cpp:1592–1607)", () => {
+	const paladin = new Actor({});
+	paladin.Modified[IE.IE_LAYONHANDSAMOUNT] = 14;
+	paladin.Modified[IE.IE_LEVELMONK] = 8;
+	paladin.Modified[IE.IE_LEVELCLERIC] = 9;
+	const heal = (type) => {
+		const reg = buildRegistry({ getCasterObject: () => paladin });
+		const a = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 10, [IE.IE_MAXHITPOINTS]: 100 });
+		spellQueue(reg).applyEffect(
+			a,
+			fx({
+				Opcode: 17,
+				Parameter1: 0,
+				Parameter2: type,
+				TimingMode: FX_DURATION.INSTANT_PERMANENT,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		);
+		return a.getBase(IE.IE_HITPOINTS);
+	};
+	assert.equal(heal(3), 24, "IE_LAYONHANDSAMOUNT");
+	assert.equal(heal(4), 26, "monk level × 2");
+	assert.equal(heal(5), 28, "cleric level × 2");
+	assert.equal(heal(6), 10, "unknown special type heals nothing");
 });

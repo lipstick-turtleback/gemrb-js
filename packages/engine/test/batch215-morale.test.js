@@ -4,10 +4,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PanicMode } from "../src/core/Scriptable/Actor.js";
 import { Actor, IE, IF, pcf_morale, pcf_morale_break } from "../src/index.js";
 
 function mkActor(stats = {}, services = {}) {
 	const a = new Actor(services);
+	// record Actor::Panic calls (the recorder replaces the ported method)
+	if (services.panic) a.panic = (attacker, mode, extra) => services.panic(a, attacker, mode, extra);
 	a.activate();
 	a.InternalFlags |= IF.INITIALIZED;
 	for (const [k, v] of Object.entries(stats)) {
@@ -93,4 +96,38 @@ test("pcf_morale_break delegates with diff (Actor.cpp:864)", () => {
 	// non-zero old via the diff path: break 5→15 gives newValue-oldValue=10
 	pcf_morale_break(a, 5, 15); // pcf_morale(a, 0, 10) → oldValue 0 first run
 	assert.equal(panics.length, 0, "first-run diff path suppresses");
+});
+
+test("Panic queues the flee/wander/berserk action and sets STATE_PANIC (Actor.cpp:4040–4090)", () => {
+	const generated = [];
+	const services = {
+		generateAction: (text) => (generated.push([text]), { actionID: 1, text }),
+		generateActionDirect: (text, target) => (generated.push([text, target]), { actionID: 2, text }),
+		hasFeature: () => false,
+	};
+	const a = mkActor({}, services);
+	a.verbalConstant = () => {};
+	const attacker = new Actor({});
+	a.panic(attacker, PanicMode.RunAway);
+	assert.deepEqual(generated[0], ["RunAwayFromNoInterrupt([-1],300)", attacker]);
+	assert.ok(a.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC);
+	assert.equal(
+		a.actionQueue[0]?.text ?? a.getNextAction?.()?.text,
+		"RunAwayFromNoInterrupt([-1],300)",
+	);
+	// already panicked with no current action → no repeat
+	a.panic(attacker, PanicMode.RunAway);
+	assert.equal(generated.length, 1);
+	// RunAway without an actor attacker degrades to RandomWalk
+	const b = mkActor({}, services);
+	b.verbalConstant = () => {};
+	b.panic(null, PanicMode.RunAway);
+	assert.deepEqual(generated[1], ["RandomWalk()"]);
+	// Berserk sets IE_CHECKFORBERSERK, not STATE_PANIC
+	const c = mkActor({}, services);
+	c.verbalConstant = () => {};
+	c.panic(null, PanicMode.Berserk);
+	assert.deepEqual(generated[2], ["Berserk()"]);
+	assert.equal(c.BaseStats[IE.IE_CHECKFORBERSERK], 3);
+	assert.equal(c.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC, 0);
 });

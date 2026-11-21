@@ -4,7 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GUIColors } from "../src/core/DisplayMessage.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
+import { HCStrings } from "../src/includes/strrefs.js";
 import { Actor, Game, IE, initializeIEScript, Table } from "../src/index.js";
 import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
@@ -38,14 +40,19 @@ test("addGold accumulates, clamps at 0, ignores 0", () => {
 	assert.equal(g.partyGold, 0, "0 is a no-op");
 });
 
-test("addGold emits gain/loss feedback via the host seam", () => {
+test("addGold shows GotGold/LostGold in the gold colour (Game.cpp:1414–1427)", () => {
 	const events = [];
-	const g = new Game({ goldFeedback: (amount, gained) => events.push([amount, gained]) });
+	const displaymsg = {
+		displayConstantStringValue: (idx, color, value) => events.push([idx, color, value]),
+	};
+	const g = new Game({ displaymsg });
 	g.addGold(50);
 	g.addGold(-20);
+	g.addGold(-999); // clamped: only what was there is lost
 	assert.deepEqual(events, [
-		[50, true],
-		[20, false],
+		[HCStrings.GotGold, GUIColors.GOLD, 50],
+		[HCStrings.LostGold, GUIColors.GOLD, 20],
+		[HCStrings.LostGold, GUIColors.GOLD, 30],
 	]);
 });
 

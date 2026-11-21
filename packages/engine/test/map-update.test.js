@@ -64,9 +64,11 @@ test("queues honor schedules, visibility, display stances, and inactive check ca
 	game.gameTime = game.time.hour_size;
 	const map = new AreaMap("area", null, {
 		isVisible: (pos) => pos.y < 30,
-		actorSpottedByPlayer: (actor) => trace.push(["spotted", actor.getScriptName()]),
-		autopauseEnemy: (actor) => trace.push(["pause", actor.getScriptName()]),
+		autopause: (flag, actor) =>
+			flag === 7 /* AUTOPAUSE.ENEMY */ && trace.push(["pause", actor.getScriptName()]),
 	});
+	// Map::ActorSpottedByPlayer (Map.cpp:1684) is a map method: record its calls
+	map.actorSpottedByPlayer = (actor) => trace.push(["spotted", actor.getScriptName()]);
 	const visible = addActor(map, "visible", 10);
 	visible.setBase(IE.IE_EA, IE.EA_ENEMY);
 	const scheduledOut = addActor(map, "out", 20, { appearance: 0 });

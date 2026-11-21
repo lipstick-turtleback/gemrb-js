@@ -220,13 +220,25 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** AddGold (Game.cpp:1414–1427) — clamp at 0; gain/loss feedback is a host seam. */
+	/** AddGold (Game.cpp:1414–1427) — clamp at 0, then the GotGold/LostGold feedback. */
 	addGold(add) {
 		if (!add) return;
 		const old = this.partyGold;
 		this.partyGold = Math.max(0, (this.partyGold | 0) + add);
-		if (old < this.partyGold) this.services.goldFeedback?.(this.partyGold - old, true);
-		else this.services.goldFeedback?.(old - this.partyGold, false);
+		const displaymsg = this.services.displaymsg;
+		if (old < this.partyGold) {
+			displaymsg?.displayConstantStringValue(
+				HCStrings.GotGold,
+				GUIColors.GOLD,
+				this.partyGold - old,
+			);
+		} else {
+			displaymsg?.displayConstantStringValue(
+				HCStrings.LostGold,
+				GUIColors.GOLD,
+				old - this.partyGold,
+			);
+		}
 	}
 
 	inParty(actor) {

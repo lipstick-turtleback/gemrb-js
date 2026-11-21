@@ -10,8 +10,9 @@
 import { distance } from "../Geometry.js";
 import { Point } from "../Region.js";
 import { Control } from "./Control.js";
-import { EventType, GEM_KEY } from "./EventMgr.js";
+import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
+import { View } from "./View.js";
 
 const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
 
@@ -118,6 +119,19 @@ export class Window extends ScrollView {
 		return match;
 	}
 
+	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art. */
+	hitTest(point) {
+		if (super.hitTest(point)) return true;
+		for (const control of this.controls) {
+			if (
+				control.isVisible() &&
+				View.prototype.hitTest.call(control, control.convertPointFromWindow(point))
+			)
+				return true;
+		}
+		return false;
+	}
+
 	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (Window.cpp:629–654). */
 	registerHotKeyCallback(callback, key) {
 		if (key < 0x20) return false;
@@ -172,6 +186,8 @@ export class Window extends ScrollView {
 			case EventType.MouseDown:
 				if (!inside) return false;
 				this.cancelPointerTracking();
+				if (event.button === GEM_MB.ACTION && !target?.isDisabled())
+					this.manager?.focusWindow?.(this);
 				if (target && !target.isDisabled()) {
 					this.setFocused(target);
 					this.#dispatchMouse(target, "onMouseDown", pos);

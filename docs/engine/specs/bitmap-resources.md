@@ -268,3 +268,22 @@ uses the normal font's line height as its step
 `plugins/GUIScript/GUIScript.cpp:2021–2042`,
 `core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–147`,
 `core/GUI/TextArea.cpp:214–235,652–678`).
+
+## Window manager input
+
+WindowManager routes keys to the modal window or first visible window
+that accepts events. Mouse events test visible windows in stack order,
+including visible controls over transparent window art. A disabled window
+blocks input from reaching windows below it. A modal window is the only
+target, including for pointer events outside its frame
+(`core/GUI/WindowManager.cpp:334–397,456–473`,
+`core/GUI/Window.cpp:326–339`).
+
+A press records the target window. Motion with a button held continues
+to that window, and the final release clears tracking after dispatch.
+The manager leaves that final release unconsumed. Closing or reordering
+the tracked window relinquishes the capture when it leaves its position
+in the stack (`WindowManager.cpp:196–239,260–298,399–428`). The CHU preview
+now hands screen-relative DOM points through EventMgr and WindowManager.
+The manager converts them to window coordinates before dispatch, and the
+preview repaints on release even when the manager returns false.

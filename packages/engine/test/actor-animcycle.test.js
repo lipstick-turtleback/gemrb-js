@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Actor } from "../src/core/Scriptable/Actor.js";
+import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const mk = (row) => ({
@@ -25,8 +25,13 @@ test("GetNextAnimation: row-1 wrap; GetPrevAnimation: row+1 wrap", () => {
 	assert.equal(p.anim, 100, "row 3 wraps to 0");
 });
 
-test("SetFistStat: stores on svc", () => {
-	const svc = {};
-	Actor.prototype.setFistStat.call({ svc: () => svc }, 42);
-	assert.equal(svc.fistStat, 42);
+test("SetFistStat: stores CFGCache.fistStat, IE_CLASS by default (Actor.cpp:110, 303–306)", () => {
+	const saved = CFGCache.fistStat;
+	try {
+		assert.equal(saved, IE.IE_CLASS);
+		Actor.prototype.setFistStat.call({}, 42);
+		assert.equal(CFGCache.fistStat, 42);
+	} finally {
+		CFGCache.fistStat = saved;
+	}
 });

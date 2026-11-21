@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PaletteType } from "../src/core/CharAnimations.js";
 import { AreaMap } from "../src/core/Map.js";
+import { DefaultButtons } from "../src/core/Scriptable/Actor.js";
+import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { Actor } from "../src/index.js";
 
 test("SetColorMod: location 0xff sets the global modifier (Actor.cpp:8126–8138)", () => {
@@ -70,22 +72,25 @@ test("Map.AddAnimation: inserts in height order (Map.cpp:1588–1600)", () => {
 });
 
 test("CreateStats / SetActionButtonRow / InitButtons (Actor.cpp:6522,9081,9978)", () => {
-	const a = new Actor({ guibTCount: 32 });
+	const a = new Actor({});
 	a.createStats();
 	assert.ok(a.PCStats, "CreateStats allocates PCStats");
-	const row = new Array(32).fill(7);
+	assert.equal(a.PCStats.QSlots[0], 0xff, "fresh PCStats: not initialized");
+	const row = new Array(GUIBT_COUNT).fill(7);
 	a.setActionButtonRow(row);
 	assert.equal(a.PCStats.QSlots[0], 7);
-	assert.equal(a.PCStats.QSlots[31], 7);
-	// InitButtons: QSlots[0] == 0xff -> load the class default row
+	assert.equal(a.PCStats.QSlots[GUIBT_COUNT - 1], 7);
+	// InitButtons: QSlots[0] == 0xff -> load the class default row (GUIBTDefaults[cls])
 	a.PCStats.QSlots[0] = 0xff;
-	a.DefaultButtons = new Array(32).fill(0);
 	a.services.classcount = 10;
-	a.services.guibTDefaults = { 2: new Array(32).fill(42) };
+	a.services.guiBTDefaults = { 2: new Array(GUIBT_COUNT).fill(42) };
 	a.initButtons(2, false);
 	assert.equal(a.PCStats.QSlots[0], 42, "fighter default row loaded");
 	// already-initialized (QSlots[0] != 0xff) and not forced -> no-op
 	a.PCStats.QSlots[0] = 5;
 	a.initButtons(2, false);
 	assert.equal(a.PCStats.QSlots[0], 5, "no re-init unless forced");
+	// a non-player class without a qslot2 row gets DefaultButtons
+	a.initButtons(200, true);
+	assert.deepEqual(Array.from(a.PCStats.QSlots.slice(0, 3)), DefaultButtons.slice(0, 3));
 });

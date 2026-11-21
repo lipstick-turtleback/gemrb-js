@@ -6,8 +6,10 @@
 import {
 	ControlType,
 	createWindowFromChu,
+	EventMgr,
 	EventType,
 	extToType,
+	GEM_MB,
 	Point,
 	parseChu,
 	Region,
@@ -224,11 +226,16 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		drawView(win);
 		for (const update of projections) update();
 	};
-	bindPointer(overlay, win, repaint);
+	const manager = win.manager;
+	const events = new EventMgr({
+		windowManager: manager,
+		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
+	});
+	bindPointer(overlay, win, events, repaint);
 	const dispatchKey = (event) => {
 		if (event.key === "Tab" || event.metaKey) return;
 		const key = keyEventFromDom(event);
-		if (key && win.dispatchEvent(key)) {
+		if (key && events.dispatchEvent(key)) {
 			event.preventDefault();
 			if (overlay.isConnected) repaint();
 		}
@@ -236,6 +243,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	overlay.addEventListener("keydown", dispatchKey);
 	overlay.addEventListener("keyup", dispatchKey);
 	win.setEventHandler(WindowAction.Closed, () => {
+		manager.cancelPointerTracking();
 		overlay.remove();
 		services.onClose?.(overlay);
 	});
@@ -250,15 +258,16 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 }
 
 /** DOM pointer capture supplies drag events even outside the preview's bounds. */
-function bindPointer(overlay, win, repaint) {
+function bindPointer(overlay, win, events, repaint) {
 	let activePointer = null;
 	const dispatch = (event, type, delta) => {
 		const rect = overlay.getBoundingClientRect();
 		const pos = new Point(
-			Math.floor(event.clientX - rect.left),
-			Math.floor(event.clientY - rect.top),
+			win.frame.x + Math.floor(event.clientX - rect.left),
+			win.frame.y + Math.floor(event.clientY - rect.top),
 		);
-		if (win.dispatchEvent({ type, pos, delta, buttonStates: event.buttons })) repaint();
+		events.dispatchEvent({ type, pos, delta, button: GEM_MB.ACTION, buttonStates: event.buttons });
+		repaint();
 	};
 	overlay.addEventListener("pointerdown", (event) => {
 		if (activePointer !== null || event.button !== 0) return;
@@ -280,7 +289,7 @@ function bindPointer(overlay, win, repaint) {
 	const cancel = (event) => {
 		if (event.pointerId !== activePointer) return;
 		activePointer = null;
-		win.cancelPointerTracking();
+		win.manager?.cancelPointerTracking();
 		repaint();
 	};
 	overlay.addEventListener("pointercancel", cancel);

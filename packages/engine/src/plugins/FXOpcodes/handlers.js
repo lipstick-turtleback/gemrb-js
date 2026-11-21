@@ -365,7 +365,7 @@ function fxMagicDamageResistance(_owner, target, fx) {
 // iwd2 monk Diamond Soul adds level×IsVariable on first apply.
 function fxMagicResistance(_owner, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.RULES_3ED) && fx.FirstApply) {
-		fx.Parameter1 += (ctx.getMonkLevel ? ctx.getMonkLevel(target) : 0) * fx.IsVariable;
+		fx.Parameter1 += target.getMonkLevel() * fx.IsVariable; // FXOpcodes.cpp:5177
 	}
 	STAT_MOD(target, IE.IE_RESISTMAGIC, fx);
 	return FX_RESULT.APPLIED;
@@ -391,7 +391,7 @@ function fxPoisonResistance(_owner, target, fx, ctx) {
 function eyeOfFortitude(target, ctx) {
 	if (!target.extstateGet(IE.EXTSTATE_EYE_FORT)) return false;
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfFortitude"));
-	if (ctx.spellbookRemoveSpell) ctx.spellbookRemoveSpell(target, SevenEyes[OpcodeParams.EYE_FORT]);
+	target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_FORT]);
 	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_FORT, false);
 	return true;
 }
@@ -841,7 +841,7 @@ function fxSetDiseased(owner, target, fx, ctx) {
 function eyeOfVenom(target, ctx) {
 	if (!target.extstateGet(IE.EXTSTATE_EYE_VENOM)) return false;
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfVenom"));
-	if (ctx.spellbookRemoveSpell) ctx.spellbookRemoveSpell(target, SevenEyes[OpcodeParams.EYE_VENOM]);
+	target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_VENOM]);
 	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_VENOM, false);
 	return true;
 }
@@ -1547,7 +1547,7 @@ function fxCureDead(owner, target, fx, ctx) {
 function fxDeath(_o, target, fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
 		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheSpirit"));
-		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_SPIRIT]);
+		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_SPIRIT]);
 		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
 		return FX_RESULT.ABORT;
 	}
@@ -1617,7 +1617,7 @@ function fxPowerWordKill(owner, target, fx, ctx) {
 	let limit = 60;
 	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
 		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheSpirit"));
-		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_SPIRIT]);
+		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_SPIRIT]);
 		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
 		return FX_RESULT.ABORT;
 	}
@@ -1717,7 +1717,7 @@ function fxSetCharmed(owner, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	if (target.extstateGet(IE.EXTSTATE_EYE_MIND)) {
 		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheMind"));
-		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_MIND]);
+		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_MIND]);
 		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
 		return FX_RESULT.ABORT;
 	}
@@ -3001,7 +3001,7 @@ function fxSetPetrified(_o, target, _fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_STONE)) {
 		// fx_eye_stone_ref = { "EyeOfStone", -1 } (FXOpcodes.cpp:839); "EyeOfTheStone" never resolved
 		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfStone"));
-		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_STONE]);
+		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_STONE]);
 		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_STONE, false);
 		return FX_RESULT.ABORT;
 	}
@@ -3125,7 +3125,7 @@ function fxSetPanic(owner, target, fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
 	if (target.extstateGet(IE.EXTSTATE_EYE_MIND)) {
 		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheMind"));
-		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_MIND]);
+		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_MIND]);
 		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
 		return FX_RESULT.ABORT;
 	}
@@ -5185,11 +5185,26 @@ function fxDisablePortraitIcon(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** GetSpecialHealAmount (FXOpcodes.cpp:1592–1607) — op 17's special heal types. */
+function getSpecialHealAmount(type, caster) {
+	if (!caster) return 0;
+	switch (type) {
+		case 3: // paladin's lay on hands, the amount is already calculated in a compatible way
+			return caster.getSafeStat(IE.IE_LAYONHANDSAMOUNT);
+		case 4: // monk wholeness of body (the spell isn't granted under level 7)
+			return caster.getSafeStat(IE.IE_LEVELMONK) * 2;
+		case 5: // lathander's renewal (the spell isn't granted to non-lathander clerics)
+			return caster.getSafeStat(IE.IE_LEVELCLERIC) * 2;
+		default:
+			return 0;
+	}
+}
+
 // fx_current_hp_modifier (op 0x11) — heal/damage. Resurrect (0x10000 bit),
 // RemoveAllNonPermanentEffects (0x20000 bit), bloodrage block, then the
 // additive/absolute/percent/special-heal NewBase on IE_HITPOINTS. FX_NOT_APPLIED.
 function fxCurrentHpModifier(owner, target, fx, ctx) {
-	if (fx.Parameter2 & 0x10000 && ctx.resurrect) ctx.resurrect(owner, target, fx, fx.Pos);
+	if (fx.Parameter2 & 0x10000) resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:1613)
 	if (fx.Parameter2 & 0x20000) target.fxqueue.removeAllNonPermanentEffects();
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
 	const type = fx.Parameter2 & 0xffff;
@@ -5207,9 +5222,7 @@ function fxCurrentHpModifier(owner, target, fx, ctx) {
 			break;
 		default: {
 			// lay on hands / wholeness of body / lathander's renewal
-			const amount = ctx.getSpecialHealAmount
-				? ctx.getSpecialHealAmount(type, ctx.getCasterObject(fx))
-				: 0;
+			const amount = getSpecialHealAmount(type, ctx.getCasterObject(fx));
 			target.newBase(IE.IE_HITPOINTS, amount, MOD_TYPE.ADDITIVE);
 			break;
 		}
@@ -5387,7 +5400,7 @@ function fxMoveToArea(_owner, target, fx, ctx) {
 /**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
  * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel,
- *        inCutSceneMode, spellbookRemoveSpell, powerWordStunIwd2, idAllegiance,
+ *        inCutSceneMode, powerWordStunIwd2, idAllegiance,
  *        getActiveClass, getClassMask, useAsLibrary, resurrect,
  *        getSpecialHealAmount, getCasterObject }.
  * Returns EffectDesc[] ready for OpcodeRegistry.registerOpcodes.
@@ -5397,17 +5410,13 @@ export function buildFxOpcodes(ctx = {}) {
 		hasFeature: () => false,
 		roll: (d, _s, adj) => (adj | 0) + d,
 		getSpellAbilityDie: () => 6,
-		getMonkLevel: () => 0,
 		resolveEffect: () => -1,
 		inCutSceneMode: () => false,
-		spellbookRemoveSpell: null,
 		powerWordStunIwd2: null,
 		idAllegiance: () => false,
 		getActiveClass: () => 0,
 		getClassMask: () => 0,
 		useAsLibrary: false,
-		resurrect: null,
-		getSpecialHealAmount: null,
 		getCasterObject: () => null,
 		addHitterTrigger: null,
 		game: null,

@@ -26,7 +26,7 @@ import { eaRelation, withinRange } from "./Core.js";
 import { Effect, FX_DURATION, FX_RESIST, FX_TARGET } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { GFFlags } from "./globals.js";
-import { DiffMode } from "./ie_types.js";
+import { DiffMode, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Point } from "./Region.js";
@@ -478,7 +478,8 @@ export class EffectQueue {
 	hasSource(removed) {
 		for (const fx of this.effects) {
 			if (!isLive(fx.TimingMode)) continue;
-			if (removed !== fx.SourceRef) continue;
+			// ResRef != is case-insensitive (ie_types.h:104)
+			if (!resRefEquals(removed, fx.SourceRef)) continue;
 			return fx;
 		}
 		return null;

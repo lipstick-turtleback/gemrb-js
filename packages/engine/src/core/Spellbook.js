@@ -605,7 +605,7 @@ export class Spellbook {
 
 	/** BonusSpells (Spellbook.cpp:660–676) — priest mxsplwis-style boni. */
 	bonusSpells(type, abilityLevel) {
-		const bonuses = this.services.getBonusSpells?.(abilityLevel) ?? [];
+		const bonuses = this.services.gameData?.getBonusSpells(abilityLevel) ?? []; // gamedata->GetBonusSpells
 		if (bonuses.length === 0 || bonuses[0] === 0) return;
 		const level = this.getSpellLevelCount(type);
 		for (let i = 0; i < level; i++) {
@@ -817,7 +817,8 @@ export class Spellbook {
 		if (!source) return;
 		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
 		this.clearSpellInfo();
-		const cannotCopy = (ref) => (this.services.getSpecialSpell?.(ref) ?? 0) & SpecialSpell.NoClone;
+		const cannotCopy = (ref) =>
+			(this.services.gameData?.getSpecialSpell(ref) ?? 0) & SpecialSpell.NoClone; // Spellbook.cpp:80
 		const wikipedia = source.spellbook;
 		for (let t = 0; t < NUM_BOOK_TYPES; t++) {
 			for (const wm of wikipedia.spells[t]) {

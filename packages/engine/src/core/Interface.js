@@ -676,6 +676,21 @@ export function readItemServices(services = {}) {
 	};
 }
 
+/** AUTOPAUSE (Interface.h:170–182) — the "Auto Pause State" bit numbers. */
+export const AUTOPAUSE = Object.freeze({
+	UNUSABLE: 0,
+	ATTACKED: 1,
+	HIT: 2,
+	WOUNDED: 3,
+	DEAD: 4,
+	NOTARGET: 5,
+	ENDROUND: 6,
+	ENEMY: 7,
+	TRAP: 8,
+	SPELLCAST: 9,
+	GENERIC: 10, // needed for Android stuff
+});
+
 /**
  * CanMoveItem (Interface.cpp:3632–3645): 0 when the slot item can't be moved, -1 for an ordinary
  * item, else the gold stack size (the only coin resref is GoldResRef).

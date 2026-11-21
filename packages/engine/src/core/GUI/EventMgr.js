@@ -116,7 +116,7 @@ export class EventMgr {
 			e.repeats = this.repeatCount;
 			const flags = (e.mod << 16) | e.keycode;
 			for (const cb of this.hotKeys.get(flags) ?? []) {
-				if (cb(e)) return; // hotkey consumed
+				if (cb(e)) return true; // hotkey consumed
 			}
 		}
 
@@ -125,10 +125,10 @@ export class EventMgr {
 		// event taps (monitors) see every event first
 		for (const { mask, cb } of this.monitors.values()) {
 			if (mask === -1 || mask & eventMaskFromType(e.type)) {
-				if (cb(e)) return;
+				if (cb(e)) return true;
 			}
 		}
 
-		this.services.windowManager?.dispatchEvent?.(e);
+		return this.services.windowManager?.dispatchEvent?.(e) ?? false;
 	}
 }

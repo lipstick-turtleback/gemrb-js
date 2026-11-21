@@ -568,7 +568,9 @@ export class Scriptable {
 				}
 				if (!(game.controlStatus & CS_PARTY_AI)) count = 1;
 			}
-			if (this.services.overrideActions?.(this)) {
+			// hardcoded action overrides like charm, confusion, panic and berserking
+			// (act->OverrideActions(), Scriptable.cpp:340)
+			if (this.overrideActions()) {
 				this.clearTriggers();
 				return;
 			}
@@ -592,7 +594,7 @@ export class Scriptable {
 			if (done.value) break;
 		}
 		if (changed) this.clearTriggers();
-		if (actor) this.services.idleActions?.(this, this.CurrentAction !== null);
+		if (actor) this.idleActions(this.CurrentAction !== null); // act->IdleActions (Scriptable.cpp:367)
 	}
 
 	setWait(time) {

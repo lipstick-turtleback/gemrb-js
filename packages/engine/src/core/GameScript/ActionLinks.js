@@ -34,7 +34,7 @@ import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { readItemServices } from "../Interface.js";
+import { AUTOPAUSE, readItemServices } from "../Interface.js";
 import {
 	ASI,
 	CREItem,
@@ -81,7 +81,7 @@ import {
 	TriggerEntry,
 } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
-import { SPL_FLAGS } from "../Spell.js";
+import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
@@ -662,23 +662,12 @@ const SC = Object.freeze({
 	NOINTERRUPT: 64,
 });
 
-/** GetSpellDistance (GSUtils.cpp:2019–2046) — verified: casting distance, 0x7fffffff
- * for no-distance spells, feet2Pixels at the target angle, door TrapLaunch. */
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — the one port lives in Spell.js; this is the
+ * script-side entry point over the runtime's gamedata (target may be a plain point or null). */
 export function getSpellDistance(spellRes, sender, target, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	const spl = gameData?.getSpell(spellRes);
-	if (!spl) {
-		runtime.log?.("warning", `Spell ${spellRes} not found`);
-		return 0;
-	}
-	const dist = spl.getCastingDistance(sender);
-	// special return values (0x7fffffff = spell needs no distance, targeting mode 3)
-	if (dist > 0xff000000) return 0x7fffffff;
-	if (target && !(target.x === 0 && target.y === 0)) {
-		const pos = sender.Type === ST_DOOR ? (sender.TrapLaunch ?? sender.Pos) : sender.Pos;
-		return feet2Pixels(dist, angleFromPoints(pos, target));
-	}
-	return 0;
+	const point = target ? new Point(target.x, target.y) : new Point();
+	return spellGetSpellDistance(spellRes, sender, point, gameData);
 }
 
 /** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified: hit disruption +
@@ -710,7 +699,7 @@ function interruptSpellcasting(sender, runtime) {
 		const seh = spl.getExtHeader(0);
 		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
 		if (!invalidTarget) return false;
-		if (caster.InParty) runtime.autopause?.(runtime.autopauseNoTarget, caster);
+		if (caster.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, caster);
 		caster.setStance(IE_ANI.READY);
 		return true;
 	}
@@ -779,7 +768,7 @@ function spellCore(sender, action, flags, runtime) {
 			sender.releaseCurrentAction();
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
 			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
-			runtime.autopause?.(runtime.autopauseNoTarget, sender);
+			runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
 			return;
 		}
 		// move near to target

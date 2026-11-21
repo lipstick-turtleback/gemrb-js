@@ -149,7 +149,7 @@ test("LearnSpell non-IWD2 wizard/priest/innate mapping (Spellbook.cpp:486–494)
 });
 
 test("BonusSpells + ClearBonus (Spellbook.cpp:660–687)", () => {
-	const sb = new Spellbook({ getBonusSpells: () => [1, 2, 1] });
+	const sb = new Spellbook({ gameData: { getBonusSpells: () => [1, 2, 1] } });
 	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
 	const sm1 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1);
 	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
@@ -267,7 +267,9 @@ test("CopyFrom clones book, skips NoClone spells (Spellbook.cpp:67–104)", () =
 	src.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
 	src.addKnownSpell(new CREKnownSpell("SPWI999", 0, IE_SPELL_TYPE_WIZARD));
 	src.sorcerer = 2;
-	const dst = new Spellbook({ getSpecialSpell: (ref) => (ref === "SPWI999" ? 128 : 0) });
+	const dst = new Spellbook({
+		gameData: { getSpecialSpell: (ref) => (ref === "SPWI999" ? 128 : 0) },
+	});
 	dst.copyFrom({ spellbook: src });
 	assert.equal(dst.knowSpell("SPWI112"), true);
 	assert.equal(dst.knowSpell("SPWI999"), false, "NoClone excluded");
@@ -293,7 +295,7 @@ test("SetCustomSpellInfo custom data + known-spell fallback (Spellbook.cpp:1077�
 
 test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2721)", () => {
 	const bonuses = [1, 2, 1];
-	const sb = new Spellbook({ getBonusSpells: () => bonuses });
+	const sb = new Spellbook({ gameData: { getBonusSpells: () => bonuses } });
 	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
 	const sm1 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 1);
 	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
@@ -307,7 +309,7 @@ test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2721)", ()
 	sb.clearBonus();
 	assert.equal(sm0.SlotCountWithBonus, 2);
 	// no cleric/druid level → no bonus
-	const sb2 = new Spellbook({ getBonusSpells: () => bonuses });
+	const sb2 = new Spellbook({ gameData: { getBonusSpells: () => bonuses } });
 	const sm2 = sb2.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
 	sm2.SlotCount = sm2.SlotCountWithBonus = 2;
 	const b = new Actor({ spellbook: sb2 }); // no getClericLevel → 0
@@ -318,7 +320,7 @@ test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2721)", ()
 
 test("refreshEffects clears then re-applies bonus slots (Actor.cpp:2675,2873)", () => {
 	const bonuses = [1, 1, 1];
-	const sb = new Spellbook({ getBonusSpells: () => bonuses });
+	const sb = new Spellbook({ gameData: { getBonusSpells: () => bonuses } });
 	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
 	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
 	const a = new Actor({ spellbook: sb, getClericLevel: () => 5 });

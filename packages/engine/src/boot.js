@@ -20,6 +20,7 @@ import {
 	getNextLevelExp,
 	ISCLASS,
 	initActorTables,
+	loadClassSkills,
 	STAT_CON_HP_NORMAL,
 	STAT_CON_HP_WARRIOR,
 } from "./core/CharGen.js";
@@ -39,10 +40,10 @@ import {
 	DF_OPENENDWINDOW,
 } from "./core/DialogFlags.js";
 import { DialogHandler } from "./core/DialogHandler.js";
-import { DisplayMessage, StrRefs } from "./core/DisplayMessage.js";
+import { DisplayMessage, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { Game, RestChecks } from "./core/Game.js";
+import { Game, RestChecks, SELECT_REPLACE } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
@@ -93,7 +94,14 @@ import {
 	ColorYellow,
 } from "./core/RGBAColor.js";
 import { RAND, roll } from "./core/RNG.js";
-import { Actor, loadOverlayTables, updateActorConfig } from "./core/Scriptable/Actor.js";
+import {
+	Actor,
+	loadActionButtonTables,
+	loadOverlayTables,
+	loadWMLevelMods,
+	readModalStates,
+	updateActorConfig,
+} from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
@@ -1359,6 +1367,8 @@ export async function bootEngine({
 		// explosion spread/fragment children + center VVC (Projectile.cpp:1560,1491)
 		createDefaultProjectile: (idx) => projectileServer.createDefaultProjectile(idx),
 		getScriptedAnimation: (ref, dh) => gameData.getScriptedAnimation(ref, dh),
+		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
+		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
 		randomFlip: () => roll(1, 2, 0) === 1,
 	};
 
@@ -1641,13 +1651,7 @@ export async function bootEngine({
 		},
 		// the cast pipeline's spell lookup (Scriptable.svc default returns null)
 		getSpell: (ref, silent) => gameData.getSpell(ref, silent),
-		// DisplayMessage facade over the host string seam (cast feedback etc.).
-		// These take HCStrings indices, resolved through StrRefs (not raw strrefs).
-		displaymsg: {
-			displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
-			displayStringName: (text, _color, actor) => emitString(text, actor),
-			displayRollStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
-		},
+		displaymsg: null, // the engine DisplayMessage, assigned once it is built below
 		hasStringReference: (idx) => hcString(idx) !== "",
 		displayStringName: (text, actor, presentation) => emitString(text, actor, presentation),
 		displayConstantStringName: (idx, actor) => emitString(hcString(idx, actor), actor),
@@ -1657,7 +1661,6 @@ export async function bootEngine({
 		playDefaultSound: (index) => playDefaultSoundIdx(index),
 		displayStringCoreVC: (sender, vc, flags) => displayStringCoreVC(sender, vc, flags),
 		displayStringCore: (actor, strref) => displayScriptString(actor, strref, 0),
-		autopause: () => {},
 		// EffectRef seams the combat path resolves by name (Actor.cpp static refs);
 		// the registry binds them to opcodes from effects.ids at boot.
 		fxDamageRef: { name: "Damage", opcode: -1 },
@@ -1707,6 +1710,11 @@ export async function bootEngine({
 		displayMarkup: (text) => emitString(text, null),
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 	});
+	// the engine's displaymsg (DisplayMessage.cpp) for Actor-side feedback, replacing the
+	// three-method facade (getStringReference/DisplayConstantStringValue/… were missing)
+	actorServices.displaymsg = displaymsg;
+	// GameData::ModifyColor names the color via displaymsg->GetColorName (GameData.cpp:1019–1022)
+	gameData.services.getColorName = (idx) => displaymsg.getColorName(idx);
 	// Interface::ApplySpell (Interface.cpp:3648–3660) for Actor-side callers (CLAB
 	// abilities, feat/modal spells, opcode 146 …); it was never installed here.
 	actorServices.applySpell = projectileServices.applySpell;
@@ -1728,19 +1736,25 @@ export async function bootEngine({
 	const classTables = initActorTables(gameData);
 	actorServices.classcount = classTables.classcount;
 	actorServices.numWeaponSlots = classTables.numWeaponSlots;
+	// ReadModalStates (Actor.cpp:1634–1652) and lvlmodwm.2da (:2134–2148)
+	// qslots.2da/qslot2.2da action bar rows (Actor.cpp:1837–1864)
+	Object.assign(actorServices, loadActionButtonTables(gameData, classTables.classcount));
+	actorServices.modalStates = readModalStates(gameData);
+	actorServices.wmLevelMods = loadWMLevelMods(gameData);
+	actorServices.xpCap = classTables.xpCap; // AddExperience's xpcap.2da cap (Actor.cpp:1894–1936)
 	// pcf_xp's GUIScript call LUCommon.CanLevelUp (Actor.cpp:1263), via the core/LevelUp.js port
 	actorServices.canLevelUp = (pc) => canLevelUp(pc, gameData, classTables).can;
 	// overlay.2da → hcOverlays/hcLocations (InitActorTables, Actor.cpp:1805–1814)
 	Object.assign(actorServices, loadOverlayTables(gameData));
-	// Actor.cpp:1736–1747 — per-class spellbook configuration.
-	const clskills = gameData.loadTable("clskills", true);
-	const classSkillRows = { length: clskills?.getRowCount() ?? 0 };
-	actorServices.bookTypes = Array.from(classSkillRows, (_, i) =>
-		clskills.queryFieldSigned(i, "BOOKTYPE"),
-	);
-	actorServices.iwd2SPLTypes = Array.from(classSkillRows, (_, i) =>
-		clskills.queryFieldSigned(i, "SPLTYPE"),
-	);
+	// the clskills.2da pass of InitActorTables (Actor.cpp:1676–1768): isclass bitmasks,
+	// TURNLEVEL (turn undead), BOOKTYPE, 3ed CASTING/SPLTYPE and the non-proficiency penalty
+	const classSkills = loadClassSkills(gameData, hf(GFFlags.RULES_3ED));
+	actorServices.isclass = classSkills.isclass;
+	actorServices.turnLevelOffset = classSkills.turnLevelOffset;
+	actorServices.bookTypes = classSkills.bookTypes;
+	actorServices.castingStat = classSkills.castingStat;
+	actorServices.iwd2SPLTypes = classSkills.iwd2SPLTypes;
+	actorServices.noProfPenalty = classSkills.noProfPenalty;
 	// class/kit tables (Actor.cpp:1689–1761, 2113–2131) feeding GetKitIndex/ApplyKit/GetClab —
 	// without them kit lookups were always row 0 and level-up CLABs were never applied
 	actorServices.class2kits = classTables.class2kits;
@@ -2183,6 +2197,11 @@ export async function bootEngine({
 					// AreaAnimation::InitAnimation → gamedata->GetFactoryResource (AreaAnimation.cpp:45)
 					getFactoryResource: (ref) => cache.peekBamFactory(ref),
 					displaymsg,
+					// Map::HandleAutopauseForVisible's core->Autopause(AUTOPAUSE::ENEMY)
+					autopause: (flag, target) => autopauseImpl(flag, target),
+					// DisplayTrackString's core->GetTokenDictionary()/GetString (Map.cpp:3426)
+					getTokenDictionary: () => tokenDictionary,
+					getString: (strref, flags) => getString(strref, flags),
 					inCutSceneMode: () => gameControl.inCutSceneMode(),
 					getCutsceneRunner: () => gameControl.getCutSceneRunner(),
 					onDebugEvent: emitDebugEvent,
@@ -2209,6 +2228,10 @@ export async function bootEngine({
 	// bind the opcode handlers now that the Game/GameData exist (ctx is spread)
 	fxctx.game = game;
 	fxctx.gameData = gameData;
+	// core->InCutSceneMode() (six FXOpcodes checks, e.g. MovementRateModifier :4097) and
+	// gamedata->GetSpellAbilityDie (:1532, 2347) — the handler defaults were constants
+	fxctx.inCutSceneMode = () => gameControl.inCutSceneMode();
+	fxctx.getSpellAbilityDie = (target, which) => gameData.getSpellAbilityDie(target, which);
 	registry.registerOpcodes(buildFxOpcodes(fxctx));
 	const effectsIds = cache.peekIds("effects");
 	if (effectsIds) registry.init(effectsIds.valueToSymbol, { hasFeature: hf });
@@ -2287,6 +2310,10 @@ export async function bootEngine({
 	}
 	if (script) {
 		actorServices.scriptRuntime = script.runtime;
+		// the global GenerateAction/GenerateActionDirect (GameScript.cpp) actors call directly
+		actorServices.generateAction = (text) => script.textCompiler.generateAction(text);
+		actorServices.generateActionDirect = (text, target) =>
+			script.textCompiler.generateActionDirect(text, target);
 		// runtime.gameControl backs the Lock/UnlockScroll, MoveViewPoint centering,
 		// Formation, ZoomLock, PauseGame… actions (they no-op without it).
 		script.runtime.gameControl = gameControl;
@@ -2682,6 +2709,27 @@ export async function bootEngine({
 	// their effects to the global timer. The script runtime must share the same timer
 	// the host drives, otherwise those authored camera/fade/shake actions are no-ops.
 	if (script) script.runtime.timer = timer;
+
+	/**
+	 * Interface::Autopause (Interface.cpp:4076–4101): pause quietly when the "Auto Pause State"
+	 * bit for `flag` (AUTOPAUSE) is set, say why in red, and optionally center/select the target.
+	 */
+	function autopauseImpl(flag, target) {
+		const autopauseFlags = dictionary.get("Auto Pause State") ?? 0; // AUTOPAUSE::UNUSABLE
+		if (!(autopauseFlags & (1 << flag))) return false;
+		if (!setPauseImpl(true, { quiet: true })) return false;
+		displaymsg.displayConstantStringName(HCStrings.ApUnusable + flag, GUIColors.RED, target);
+		const centerOnAutoPause = dictionary.get("Auto Pause Center") ?? 0;
+		if (centerOnAutoPause && target) {
+			gameControl.moveViewportTo(target.Pos, true);
+			if (target.Type === ScriptableType.ST_ACTOR && target.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF) {
+				gameRef.game?.selectActor(target, true, SELECT_REPLACE);
+			}
+		}
+		return true;
+	}
+	actorServices.autopause = autopauseImpl;
+	if (script) script.runtime.autopause = autopauseImpl;
 
 	/** Interface::SetPause (Interface.cpp:2480–2504) — shared by the host API and the script runtime. */
 	function setPauseImpl(on, { quiet = false, forced = false } = {}) {

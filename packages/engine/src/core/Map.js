@@ -34,8 +34,10 @@ import { GUIColors } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { FogMapData } from "./FogRenderer.js";
+import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
+import { AUTOPAUSE } from "./Interface.js";
 import { isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
 import { P_EMPTY } from "./Particles.js";
@@ -81,6 +83,7 @@ import {
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 import { TileProps } from "./TileProps.js";
 import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
@@ -374,8 +377,8 @@ export class AreaMap extends Scriptable {
 
 	/** GetRandomEnemySeen (Map.cpp:417–438) — a random visible enemy of origin. */
 	getRandomEnemySeen(origin) {
-		const type = this.services.getGroup?.(origin) ?? "neutral";
-		if (type === "neutral") return null; // no enemies
+		const type = getGroup(origin);
+		if (type === GroupType.Neutral) return null; // no enemies
 		const flags = GA.NO_HIDDEN | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
 		const neighbours = this.getAllActorsInRadius(
 			origin.Pos,
@@ -383,9 +386,10 @@ export class AreaMap extends Scriptable {
 			origin.getVisualRange(),
 			origin,
 		);
+		// upstream indexes an empty vector here; nobody to pick is the defined outcome
 		if (neighbours.length === 0) return null;
-		const victim = neighbours[Math.floor(Math.random() * neighbours.length)];
-		if (type === "pc") {
+		const victim = neighbours[RAND(0, neighbours.length - 1)];
+		if (type === GroupType.PC) {
 			if (victim.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return victim;
 		} else if (victim.getStat(IE.IE_EA) <= IE.EA_GOODCUTOFF) {
 			return victim;
@@ -578,7 +582,7 @@ export class AreaMap extends Scriptable {
 		actor.activate();
 		if (visible && !actor.getStat(IE.IE_AVATARREMOVAL)) {
 			// ActorSpottedByPlayer's avatar/bestiary table lookup (Map.cpp:1684–1698).
-			this.services.actorSpottedByPlayer?.(actor);
+			this.actorSpottedByPlayer(actor);
 			this.#recordVisibleHostile(actor, game);
 		}
 		return Priority.RunScripts;
@@ -593,7 +597,8 @@ export class AreaMap extends Scriptable {
 			(this.#isThirdEdition(game) && actor.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_ENABLED)
 		)
 			return;
-		if (!this.hostilesVisible && !(flags & IF.TRIGGER_AP)) this.services.autopauseEnemy?.(actor);
+		if (!this.hostilesVisible && !(flags & IF.TRIGGER_AP))
+			this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
 		actor.InternalFlags |= IF.TRIGGER_AP;
 		this.#hostilesNew = true;
 	}
@@ -1394,7 +1399,7 @@ export class AreaMap extends Scriptable {
 		return this.services.getItemByDialog?.(name) ?? null;
 	}
 
-	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — mechanical port, unverified (bestiary). */
+	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — marks the spotted creature known in the bestiary. */
 	actorSpottedByPlayer(actor) {
 		if (this.services.hasFeature?.(GFFlags.HAS_BEASTS_INI)) {
 			let animID = actor.BaseStats[IE.IE_ANIMATION_ID];
@@ -1545,7 +1550,7 @@ export class AreaMap extends Scriptable {
 	// DeleteActor is ported as the private #deleteActor above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** DisplayTrackString (Map.cpp:3406–3431) — mechanical port, unverified (tracking skill check). */
+	/** DisplayTrackString (Map.cpp:3406–3431) — the tracking skill check and its feedback. */
 	displayTrackString(target) {
 		// this stat isn't saved; chance: +5% per three levels and +5% per point of wisdom
 		let skill = target.getStat(IE.IE_TRACKING);
@@ -1558,16 +1563,23 @@ export class AreaMap extends Scriptable {
 			skill += Math.floor(target.getStat(IE.IE_LEVEL) / 3) * 5 + target.getStat(IE.IE_WIS) * 5;
 			success = (this.services.roll ?? coreRoll)(1, 100, this.tracking.difficulty) > skill;
 		}
+		const displaymsg = this.services.displaymsg;
 		if (!success) {
-			this.services.displayConstantStringName?.(HCStrings.TrackingFailed, target);
+			displaymsg?.displayConstantStringName(HCStrings.TrackingFailed, GUIColors.LIGHTGREY, target);
 			return true;
 		}
 		if (this.tracking.enabled) {
-			this.services.setToken?.("CREATURE", this.services.getString?.(this.tracking.text));
-			this.services.displayConstantStringName?.(HCStrings.Tracking, target);
+			const text = this.services.getString?.(this.tracking.text) ?? "";
+			this.services.getTokenDictionary?.()?.set("CREATURE", text);
+			displaymsg?.displayConstantStringName(HCStrings.Tracking, GUIColors.LIGHTGREY, target);
 			return false;
 		}
-		this.services.displayStringName?.(this.tracking.text, target);
+		displaymsg?.displayStringNameRef(
+			this.tracking.text,
+			GUIColors.LIGHTGREY,
+			target,
+			STRING_FLAGS.NONE,
+		);
 		return false;
 	}
 
@@ -2247,7 +2259,7 @@ export class AreaMap extends Scriptable {
 				!(actor.getSafeStat?.(IE.IE_MC_FLAGS) & IE.MC_ENABLED))
 		) {
 			if (doPause && !(actor.getInternalFlag?.() & IF.TRIGGER_AP)) {
-				this.services.autopauseEnemy?.(actor);
+				this.services.autopause?.(AUTOPAUSE.ENEMY, actor);
 			}
 			actor.setInternalFlag?.(IF.TRIGGER_AP);
 			return true;

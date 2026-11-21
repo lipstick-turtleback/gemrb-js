@@ -20,20 +20,27 @@
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
-import { OpcodeParams } from "../../includes/opcode_params.js";
+import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { HCStrings } from "../../includes/strrefs.js";
-import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
+import {
+	bg2TimeStruct,
+	ScriptableType,
+	schedule,
+	withinPersonalRange,
+	withinRange,
+} from "../Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../DialogFlags.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION, FX_RESIST } from "../Effect.js";
+import { FX_DURATION, FX_RESIST, FX_TARGET } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
 import { WS, WSB } from "../GameData.js";
-import { getHappiness } from "../GameScript/GSUtils.js";
+import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
-import { idClassMask } from "../GameScript/StatTriggerLinks.js";
-import { BitOp, GFFlags, setBits } from "../globals.js";
-import { Inventory, ieInventoryType } from "../Inventory.js";
+import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
+import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
+import { AUTOPAUSE } from "../Interface.js";
+import { Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -46,7 +53,7 @@ import { roll as coreRoll, RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
-import { IE_SPL } from "../Spell.js";
+import { getSpellDistance, IE_SPL, resolveSpellNameFromNumber } from "../Spell.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_INNATE,
@@ -66,11 +73,12 @@ import {
 	Spellbook,
 } from "../Spellbook.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { STRING_FLAGS } from "../StringMgr.js";
 import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
-import { PCStatsStruct } from "./PCStatStruct.js";
+import { ACT, GUIBT_COUNT, MAX_QSLOTS, PCStatsStruct } from "./PCStatStruct.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
@@ -109,7 +117,57 @@ export const CFGCache = {
 	difficultyDamageMod: 0,
 	difficultySaveMod: 0,
 	translucentShadows: 0,
+	fistStat: IE.IE_CLASS, // Actor.cpp:110 (SetFistStat)
+	qSlotTranslation: false, // Actor.cpp:114 (SetDefaultActions, iwd2)
 };
+
+// DefaultButtons (Actor.cpp:166–168) — the static default action bar row; SetDefaultActions
+// (iwd2 Start.py) rewrites its first three slots.
+export const DefaultButtons = [
+	ACT.TALK,
+	ACT.WEAPON1,
+	ACT.WEAPON2,
+	ACT.QSPELL1,
+	ACT.QSPELL2,
+	ACT.QSPELL3,
+	ACT.CAST,
+	ACT.USE,
+	ACT.QSLOT1,
+	ACT.QSLOT2,
+	ACT.QSLOT3,
+	ACT.INNATE,
+];
+
+/**
+ * The action bar rows of InitActorTables (Actor.cpp:1837–1864): qslots.2da per class (row 0
+ * is the default; class rows overwrite the slots after the first three) and qslot2.2da rows
+ * for non-player classes, each starting from DefaultButtons.
+ */
+export function loadActionButtonTables(gameData, classcount) {
+	const guiBTDefaults = [];
+	let tm = gameData?.loadTable("qslots");
+	// leave room for default row at 0
+	for (let i = 0; i <= classcount; i++) {
+		guiBTDefaults[i] = [...DefaultButtons];
+		if (tm && i) {
+			for (let j = 0; j < MAX_QSLOTS; j++) {
+				guiBTDefaults[i][j + 3] = tm.queryFieldUnsigned(i - 1, j, 8);
+			}
+		}
+	}
+	const otherGUIButtons = [];
+	tm = gameData?.loadTable("qslot2", true);
+	if (tm) {
+		const extraSlots = tm.getRowCount();
+		for (let i = 0; i < extraSlots; i++) {
+			const cls = validUnsignedNumber(tm.queryField(i, 0), 8); // valid_unsignednumber
+			const buttons = [...DefaultButtons];
+			for (let j = 0; j < GUIBT_COUNT; j++) buttons[j] = tm.queryFieldUnsigned(i, j + 1, 8);
+			otherGUIButtons[i] = { clss: cls.ok ? cls.val : 0, buttons };
+		}
+	}
+	return { guiBTDefaults, otherGUIButtons };
+}
 
 /**
  * UpdateActorConfig (Actor.cpp:1570–1633) — refresh CFGCache from the config
@@ -249,6 +307,24 @@ const levelChangePCFs = iwd2LevelStats
 			if (oldValue !== newValue && casterLevelStats.has(stat)) actor.changeSorcererType(classId);
 		},
 	]);
+
+/** SetTokenAsString (Interface.h:747–750) — core->GetTokenDictionary()[key] = to_string(value). */
+function setTokenAsString(actor, key, value) {
+	actor.services.getTokenDictionary?.()?.set(key, String(value));
+}
+
+/** WEAPON_BYPASS (Actor.h:254). */
+const WEAPON_BYPASS = 0x10000;
+
+// core->Time for headless actors without a game (Interface::ReadGameTimeTable on BG2's table)
+const BG2_TIME = bg2TimeStruct();
+/** core->Time (Interface.h:110–117) — the game's TimeStruct. */
+function coreTime(actor) {
+	return actor.svc().getTime?.() ?? BG2_TIME;
+}
+
+/** PanicMode (Actor.h:93–98). */
+export const PanicMode = Object.freeze({ None: 0, Berserk: 1, RunAway: 2, RandomWalk: 3 });
 
 /** MOD_TYPE — stat modifier types (Actor.h:61–71). */
 export const MOD_TYPE = Object.freeze({
@@ -479,7 +555,7 @@ function hideFailed(actor, reason = -1, skill = 0, roll = 0, targetDC = 0) {
 	const opcode = queue?.svc?.().resolveEffect?.("DisableButton") ?? 0xffffffff;
 	const newfx = queue?.createEffect?.(opcode, 0, 0 /* ACT_STEALTH */, FX_DURATION.INSTANT_LIMITED);
 	if (newfx) {
-		newfx.Duration = actor.services.roundSec ?? 6; // core->Time.round_sec
+		newfx.Duration = coreTime(actor).round_sec;
 		actor.services.applyEffect?.(newfx, actor, actor);
 	}
 	if (!actor.third) return;
@@ -866,7 +942,6 @@ export class Actor extends Movable {
 	constructor(services = {}) {
 		super(ScriptableType.ST_ACTOR, services);
 		// default the forced-action AI to the faithful OverrideActions port
-		this.services.overrideActions ??= (actor) => actor.overrideActions();
 		// Actor.h:516 — WeaponInfo weaponInfo[2]{} is a value member, always present.
 		this.weaponInfo = [createWeaponInfo(), createWeaponInfo()];
 		// Actor.h:523 — the fx_polymorph cache: the last form's resref and polystat stats
@@ -902,6 +977,7 @@ export class Actor extends Movable {
 		this.Spawned = Boolean(services.spawned); // Actor.h — authored ARE or runtime spawn.
 		this.InParty = services.InParty ?? false; // Actor.h:466
 		this.GotLUFeedback = false; // Actor.h:499 — level-up feedback latch (pcf_xp)
+		this.panicMode = PanicMode.None; // Actor.h:511 (never assigned upstream either)
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
 		this.deadArea = ""; // Actor.h — the area the actor died in (Reset on resurrect)
 		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
@@ -1044,7 +1120,7 @@ export class Actor extends Movable {
 			inventory?.chargeAllItems(0);
 			book?.chargeAllSpells();
 		}
-		this.services.resetCommentTime?.(this);
+		this.resetCommentTime();
 	}
 
 	/** GetFindPathRequestPriority / IsInCombat (Actor.cpp:292–301,679–685). */
@@ -1194,7 +1270,7 @@ export class Actor extends Movable {
 		this.resetPathTries();
 		if (this.InternalFlags & IF.REALLYDIED || !this.walkScale) return;
 		this.InternalFlags = (this.InternalFlags & ~IF.RUNFLAGS) | (flags & IF.RUNFLAGS);
-		this.services.resetCommentTime?.(this);
+		this.resetCommentTime();
 		super.walkTo(destination, minDistance, repath);
 	}
 
@@ -1539,7 +1615,7 @@ export class Actor extends Movable {
 		const game = this.services.game;
 		if (!game) return;
 		const { roll } = this.svc();
-		const boredTimeout = this.services.boredTimeout ?? 0; // CFGCache.boredTimeout
+		const boredTimeout = CFGCache.boredTimeout;
 		if (boredTimeout) {
 			this.Timers.nextComment = game.gameTime + roll(5, 1000, Math.trunc(boredTimeout / 2));
 		} else {
@@ -2582,9 +2658,63 @@ export class Actor extends Movable {
 		return LSR_OK;
 	}
 
-	/** Panic (Actor.cpp:4040) — the forced flee action; rides a seam (RunAway AI). */
-	panic(attacker, mode, extraFeedback) {
-		this.services.panic?.(this, attacker, mode, extraFeedback);
+	/** Panic (Actor.cpp:4040–4090) — the forced flee/wander/berserk action. */
+	panic(attacker, mode, extraFeedback = false) {
+		// RunAwayFrom, RunAwayFromNoInterrupt, RandomWalk, Berserk action ids
+		const PanicAction = (actionID) =>
+			actionID === 184 || actionID === 85 || actionID === 124 || actionID === 29;
+		if (this.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD || this.InternalFlags & IF.REALLYDIED) return;
+		if (
+			this.getStat(IE.IE_STATE_ID) & IE.STATE_PANIC &&
+			(!this.CurrentAction || PanicAction(this.CurrentAction.actionID))
+		) {
+			Log(LogLevel.DEBUG, "Actor", "Already panicked!");
+			return;
+		}
+		const s = this.svc();
+		if (this.InParty) s.game?.selectActor(this, false, 0 /* SELECT_NORMAL */);
+		if (extraFeedback) {
+			s.displaymsg?.displayConstantStringName(
+				HCStrings.MoraleBerserk + mode - 1,
+				GUIColors.WHITE,
+				this,
+			);
+		}
+		this.verbalConstant(Verbal.Panic, s.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0);
+		let panicMode = mode;
+		if (
+			panicMode === PanicMode.RunAway &&
+			(!attacker || attacker.Type !== ScriptableType.ST_ACTOR)
+		) {
+			panicMode = PanicMode.RandomWalk;
+		}
+		// iwd2 also set a marker field to 1
+		let action;
+		switch (panicMode) {
+			case PanicMode.RunAway:
+				// iwd troll scripts are incompatible with full panic
+				action = s.hasFeature(GFFlags.IWD_MAP_DIMENSIONS)
+					? s.generateActionDirect?.("RunAwayFrom([-1],300)", attacker)
+					: s.generateActionDirect?.("RunAwayFromNoInterrupt([-1],300)", attacker);
+				this.setBaseBit(IE.IE_STATE_ID, IE.STATE_PANIC, true);
+				break;
+			case PanicMode.RandomWalk:
+				action = s.generateAction?.("RandomWalk()");
+				this.setBaseBit(IE.IE_STATE_ID, IE.STATE_PANIC, true);
+				break;
+			case PanicMode.Berserk:
+				action = s.generateAction?.("Berserk()");
+				this.BaseStats[IE.IE_CHECKFORBERSERK] = 3;
+				break;
+			default:
+				return;
+		}
+		if (action) {
+			this.releaseCurrentAction(); // iwd2 even cleared the queue
+			this.addActionInFront(action);
+		} else {
+			Log(LogLevel.ERROR, "Actor", "Cannot generate panic action");
+		}
 	}
 
 	/** SendDiedTrigger (Actor.cpp:5539) — notify neighbours + ally morale hit; rides a seam. */
@@ -3513,7 +3643,7 @@ export class Actor extends Movable {
 				);
 			}
 			game?.partyMemberDied?.(this);
-			this.services.autopause?.(this.services.autopauseDead, this);
+			this.svc().autopause?.(AUTOPAUSE.DEAD, this);
 		}
 		const gaveXP = this.processKillXP(act, giveXP);
 		if (gaveXP && act && act.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE && !s.inCutSceneMode?.()) {
@@ -3857,7 +3987,7 @@ export class Actor extends Movable {
 		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
 			this.objects.LastAttacker = attacker.getGlobalID();
 		}
-		if (this.InParty) this.services.autopause?.(this.services.autopauseAttacked, this);
+		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.ATTACKED, this);
 	}
 
 	/** BAB2APR (Actor.cpp:6786–6808) — reviewed against upstream (IWD2 BAB to attacks/round). */
@@ -4000,7 +4130,7 @@ export class Actor extends Movable {
 				FX_DURATION.INSTANT_LIMITED,
 			);
 			if (fx) {
-				fx.Duration = this.services.roundSec ?? 6;
+				fx.Duration = coreTime(this).round_sec;
 				this.services.applyEffect?.(fx, this, this);
 			}
 		}
@@ -4114,7 +4244,7 @@ export class Actor extends Movable {
 			return true;
 		}
 		if (this.Modified[IE.IE_MC_FLAGS] & IE.MC_KEEP_CORPSE) return false;
-		this.Timers.removalTime = time + (this.services.daySize ?? 0); // keep corpse around for a day
+		this.Timers.removalTime = time + coreTime(this).day_size; // keep corpse around for a day
 		// if chunked death, don't return true either, so delayed effects and scripts have more time
 		if (this.LastDamageType & DAMAGE.DAMAGE_CHUNKING) {
 			this.Timers.removalTime = time + 2 * (this.services.defaultTicksPerSec ?? 15);
@@ -4140,7 +4270,7 @@ export class Actor extends Movable {
 					return;
 				}
 				this.Modified[IE.IE_HELD] = 1;
-				this.addPortraitIcon(this.services.piProjImage);
+				this.addPortraitIcon(PI.PROJIMAGE);
 				this.Modified[IE.IE_STATE_ID] |= IE.STATE_HELPLESS;
 				break;
 			default:
@@ -4277,7 +4407,7 @@ export class Actor extends Movable {
 		if (this.inventory.isSlotEmpty(slot) || header === 0xffff) {
 			// a quiver just went dry, falling back to fist
 			empty = true;
-		} else if (this.services.querySlotEffects?.(slot) === this.services.slotEffectMissile) {
+		} else if (this.services.querySlotEffects?.(slot) === SLOT_EFFECT.MISSILE) {
 			// if current quickweaponslot contains ammo, and bow not found, reset
 			const slotitm = this.inventory.getSlotItem(slot);
 			const itm = this.services.gameData?.getItem(slotitm.ItemResRef, true);
@@ -4437,7 +4567,7 @@ export class Actor extends Movable {
 				if (this.BaseStats[IE.IE_LEVEL]) this.BaseStats[IE.IE_LEVEL] += 12;
 				if (this.BaseStats[IE.IE_LEVEL2]) this.BaseStats[IE.IE_LEVEL2] += 12;
 				if (this.BaseStats[IE.IE_LEVEL3]) this.BaseStats[IE.IE_LEVEL3] += 12;
-				for (const savingThrow of this.services.savingThrows ?? []) this.BaseStats[savingThrow]--;
+				for (const savingThrow of SAVING_THROWS) this.BaseStats[savingThrow]--;
 			}
 		}
 	}
@@ -4484,7 +4614,7 @@ export class Actor extends Movable {
 		this.weapSlotCount = this.services.numWeaponSlots?.[this.getActiveClass()] ?? 0;
 		this.reinitQuickSlots();
 		// monk's level dictated ac and ac vs missiles bonus (apr bonus handled elsewhere)
-		if ((this.services.isclass?.[10 /* ISMONK */] ?? 0) & (1 << classid)) {
+		if ((this.services.isclass?.[7 /* ISMONK */] ?? 0) & (1 << classid)) {
 			const level = this.getMonkLevel();
 			this.AC?.SetNatural?.(defaultAC - (this.services.gameData?.getMonkBonus?.(1, level) ?? 0));
 			this.BaseStats[IE.IE_ACMISSILEMOD] = -(this.services.gameData?.getMonkBonus?.(2, level) ?? 0);
@@ -4563,7 +4693,6 @@ export class Actor extends Movable {
 			detailed = true;
 		}
 		const tokens = this.services.getTokenDictionary?.() ?? new Map(); // core->GetTokenDictionary()
-		const DR_IMMUNE = this.services.drImmune ?? -1;
 		if (damage > 0 && resisted !== DR_IMMUNE) {
 			// Actor.cpp:4604
 			logData(
@@ -4584,15 +4713,15 @@ export class Actor extends Movable {
 				if (detailed) {
 					// 3 choices depending on resistance and boni
 					tokens.set("TYPE", type_name);
-					this.services.setTokenAsString?.("AMOUNT", damage);
+					setTokenAsString(this, "AMOUNT", damage);
 					let strref;
 					if (resisted < 0) {
 						// Takes <AMOUNT> <TYPE> damage from <DAMAGER> (<RESISTED> damage bonus)
-						this.services.setTokenAsString?.("RESISTED", Math.abs(resisted));
+						setTokenAsString(this, "RESISTED", Math.abs(resisted));
 						strref = HCStrings.DamageDetail3;
 					} else if (resisted > 0) {
 						// Takes <AMOUNT> <TYPE> damage from <DAMAGER> (<RESISTED> damage resisted)
-						this.services.setTokenAsString?.("RESISTED", Math.abs(resisted));
+						setTokenAsString(this, "RESISTED", Math.abs(resisted));
 						strref = HCStrings.DamageDetail2;
 					} else {
 						strref = HCStrings.DamageDetail1;
@@ -4612,7 +4741,7 @@ export class Actor extends Movable {
 					// bg2: <DAMAGER> did <AMOUNT> damage to <DAMAGEE>
 					tokens.set("DAMAGEE", this.getName?.() ?? "");
 					tokens.set("DAMAGER", ""); // wipe so we can color it
-					this.services.setTokenAsString?.("AMOUNT", damage);
+					setTokenAsString(this, "AMOUNT", damage);
 					this.services.displayConstantStringName?.(HCStrings.Damage2, hitter);
 				}
 			}
@@ -4834,7 +4963,7 @@ export class Actor extends Movable {
 			119, 0, 0, 0, 0, 0,
 		];
 		let a = actslot;
-		if (this.svc().qSlotTranslation && slotindex > 2) {
+		if (CFGCache.qSlotTranslation && slotindex > 2) {
 			if (a === 100 /* ACT_NONE */) {
 				// do nothing
 			} else if (a >= 80 /* ACT_IWDQSONG */) {
@@ -4861,7 +4990,6 @@ export class Actor extends Movable {
 		// at this point we need the stats for the action button row (only controlled creatures/pcs)
 		this.createStats();
 		this.initButtons(this.getActiveClass(), false);
-		const GUIBT_COUNT = this.services.guibTCount ?? 32;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			ar[i] = this.iWD2GemrbQslot(i);
 		}
@@ -4951,28 +5079,34 @@ export class Actor extends Movable {
 		if (target.Modified[IE.IE_DISABLEBACKSTAB]) {
 			// the backstab seems to have failed
 			if (this.services.hasFeedback?.(this.services.ftCombat))
-				this.services.displayConstantString?.(HCStrings.BackstabFail);
+				this.svc().displaymsg?.displayConstantString(HCStrings.BackstabFail, GUIColors.WHITE);
 		} else if (wi.backstabbing) {
 			backstabDamage = multiplier * damage;
 			if (!this.services.hasFeedback?.(this.services.ftCombat)) return backstabDamage;
 			// generate "double", "triple", up to "sextuple" strref as needed
+			const displaymsg = this.svc().displaymsg;
 			let multiplierText;
-			if (multiplier >= 7) multiplierText = (this.services.tobSeptuple ?? 0) + multiplier - 7;
+			// only in tob, but the strings are at a different offset
+			if (multiplier >= 7) multiplierText = ieStrRef.TOB_SEPTUPLE + multiplier - 7;
 			else
 				multiplierText =
-					(this.services.getStringReference?.(HCStrings.BackstabDouble) ?? 0) + multiplier - 2;
+					(displaymsg?.getStringReference(HCStrings.BackstabDouble, this) ?? 0) + multiplier - 2;
 			if (
 				multiplier < 7 ||
 				(this.services.hasFeature?.(GFFlags.JOURNAL_HAS_SECTIONS) && multiplier < 10)
 			) {
-				this.services.displayStringName?.(multiplierText, this);
+				displaymsg?.displayStringNameRef(multiplierText, GUIColors.WHITE, this, STRING_FLAGS.SOUND);
 			} else {
 				// display a simple message for all other cases
-				this.services.displayConstantStringValue?.(HCStrings.BackstabDamage, multiplier);
+				displaymsg?.displayConstantStringValue(
+					HCStrings.BackstabDamage,
+					GUIColors.WHITE,
+					multiplier,
+				);
 			}
 		} else if (this.services.hasFeedback?.(this.services.ftCombat)) {
 			// weapon is unsuitable for backstab
-			this.services.displayConstantString?.(HCStrings.BackstabBad);
+			this.svc().displaymsg?.displayConstantString(HCStrings.BackstabBad, GUIColors.WHITE);
 		}
 		return backstabDamage;
 	}
@@ -5567,13 +5701,13 @@ export class Actor extends Movable {
 			dodgy = false;
 		if (!target.Modified[IE.IE_DISABLEBACKSTAB] && !weaponImmunity && !dodgy) {
 			if (this.services.hasFeedback?.(this.services.ftCombat))
-				this.services.displayConstantString?.(HCStrings.BackstabFail);
+				this.svc().displaymsg?.displayConstantString(HCStrings.BackstabFail, GUIColors.WHITE);
 			return { damage: 0, multiplier: mult };
 		}
 		if (!wi.backstabbing) {
 			// weapon is unsuitable for sneak attack
 			if (this.services.hasFeedback?.(this.services.ftCombat))
-				this.services.displayConstantString?.(HCStrings.BackstabBad);
+				this.svc().displaymsg?.displayConstantString(HCStrings.BackstabBad, GUIColors.WHITE);
 			return { damage: 0, multiplier: mult };
 		}
 		// feats that change the sneak dice: arterial strike (-1d6) and hamstring (-2d6)
@@ -5605,7 +5739,11 @@ export class Actor extends Movable {
 		if (!sneakAttackDamage) {
 			sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
 			if (this.services.hasFeedback?.(this.services.ftCombat)) {
-				this.services.displayConstantStringValue?.(HCStrings.BackstabDamage, sneakAttackDamage);
+				this.svc().displaymsg?.displayConstantStringValue(
+					HCStrings.BackstabDamage,
+					GUIColors.WHITE,
+					sneakAttackDamage,
+				);
 			}
 		}
 		return { damage: sneakAttackDamage, multiplier: mult };
@@ -5842,7 +5980,7 @@ export class Actor extends Movable {
 		if (!modRange) return 0;
 		this.WMLevelMod =
 			wmLevelMods[(this.services.roll ?? coreRoll)(1, modRange, -1)]?.[lvl - 1] ?? 0;
-		this.services.setTokenAsString?.("LEVELDIF", Math.abs(this.WMLevelMod));
+		setTokenAsString(this, "LEVELDIF", Math.abs(this.WMLevelMod));
 		if (this.services.hasFeedback?.(this.services.ftStates)) {
 			if (this.WMLevelMod > 0)
 				this.services.displayConstantStringName?.(HCStrings.CasterLvlInc, this);
@@ -5943,7 +6081,7 @@ export class Actor extends Movable {
 		if (slotIndex >= (this.PCStats?.QSlots?.length ?? 0)) return 0;
 		let qslot = this.PCStats.QSlots[slotIndex];
 		// the first three buttons are hardcoded in gemrb; don't mess with them
-		if (this.svc().qSlotTranslation && slotIndex > 2) {
+		if (CFGCache.qSlotTranslation && slotIndex > 2) {
 			if (qslot === 119) {
 				qslot = 26; // ACT_WILDERNESS, yep...
 			} else if (qslot === 100 /* ACT_NONE */) {
@@ -5973,7 +6111,7 @@ export class Actor extends Movable {
 		const map = this.getCurrentArea();
 		if (!map) return;
 		// and not in panic
-		if (this.panicMode) return; // PanicMode::None = 0
+		if (this.panicMode !== PanicMode.None) return;
 		const game = this.services.game;
 		// there is no combat
 		if (game?.combatCounter) {
@@ -6034,7 +6172,7 @@ export class Actor extends Movable {
 	initButtons(cls, forced) {
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
-		let myrow = this.DefaultButtons;
+		let myrow = DefaultButtons;
 		const classcount = this.services.classcount ?? 0;
 		if (cls >= classcount) {
 			for (const otherButtons of this.services.otherGUIButtons ?? []) {
@@ -6044,9 +6182,7 @@ export class Actor extends Movable {
 				}
 			}
 		} else {
-			// guibt.2da is absent on the demo — keep DefaultButtons when no row
-			const row = (this.services.guibTDefaults ?? [])[cls];
-			if (row) myrow = row;
+			myrow = (this.services.guiBTDefaults ?? [])[cls] ?? DefaultButtons;
 		}
 		this.setActionButtonRow(myrow);
 	}
@@ -6070,8 +6206,7 @@ export class Actor extends Movable {
 		this.attacksperround = this.attackcount;
 		this.Timers.roundStart = gameTime;
 		// this might not be the right place, but let's give it a go
-		if (this.attacksperround && this.InParty)
-			this.services.autopause?.(this.services.autopauseEndRound, this);
+		if (this.attacksperround && this.InParty) this.svc().autopause?.(AUTOPAUSE.ENDROUND, this);
 	}
 
 	/** InitStatsOnLoad (Actor.cpp:6177–6211) — mechanical port, unverified (load-time stat/stance setup). */
@@ -6100,7 +6235,7 @@ export class Actor extends Movable {
 		// initial setup of modified stats
 		this.Modified = [...this.BaseStats];
 		// add wisdom/casting_ability bonus spells (typically done by RefreshEffects)
-		this.services.addBonusSpells?.(this);
+		this.svc().addBonusSpells?.(this); // AddBonusSpells (Actor.cpp:6209)
 	}
 
 	/** Interact (Actor.cpp:3514–3551) — reviewed against upstream (insult/compliment banter). */
@@ -6148,14 +6283,13 @@ export class Actor extends Movable {
 			if (this.hasSpellState(OpcodeParams.SS_SANCTUARY)) return true;
 			return false;
 		}
-		const spellRes = { ref: "" };
-		this.services.resolveSpellName?.(spellRes, spellnum);
+		const spellRes = { ref: resolveSpellNameFromNumber(spellnum) }; // ResolveSpellName
 		// cheap substitute: returns true if already affected by the exact spell
 		if (this.fxqueue.hasSource?.(spellRes.ref)) return true;
 		// return true if caster cannot cast
 		if (!caster.canCast?.(spellRes.ref, false)) return true;
 		if (!range) return false;
-		const srange = this.services.getSpellDistance?.(spellRes.ref, caster, this.Pos) ?? 0;
+		const srange = getSpellDistance(spellRes.ref, caster, this.Pos, this.svc().gameData);
 		return srange < range;
 	}
 
@@ -6201,7 +6335,7 @@ export class Actor extends Movable {
 		const itm = this.services.gameData?.getItem(wield.ItemResRef, true);
 		if (!itm) return 0;
 		// if the item is usable in weapon slot, then it is weapon
-		const weapon = this.services.checkItemType?.(itm, this.services.slotWeapon ?? 1) ?? 0;
+		const weapon = this.services.checkItemType?.(itm, SLOT.WEAPON) ?? 0;
 		return weapon > 0 ? 1 : 0;
 	}
 
@@ -6360,7 +6494,7 @@ export class Actor extends Movable {
 				if (this.services.hasFeedback?.(this.services.ftCombat)) {
 					this.displayStringOrVerbalConstant(HCStrings.WeaponIneffective, Verbal.WeaponIneffective);
 				}
-				this.services.autopause?.(this.services.autopauseUnusable, this);
+				this.svc().autopause?.(AUTOPAUSE.UNUSABLE, this);
 			}
 			return { damage: dmg, critical: crit };
 		}
@@ -6486,7 +6620,7 @@ export class Actor extends Movable {
 		this.playSwingSound(wi);
 		// figure out the time for our next attack (old time has the initiative in it)
 		this.attackcount--;
-		this.Timers.nextAttack += Math.floor((this.services.roundSize ?? 6) / this.attacksperround);
+		this.Timers.nextAttack += Math.floor(coreTime(this).round_size / this.attacksperround);
 		this.Timers.lastAttack = gameTime;
 		// debug messages (Actor.cpp:7488–7499): the "Attack" COMBAT line is built up
 		// and emitted once the outcome is known. `attackLog` also carries the
@@ -7074,8 +7208,8 @@ export class Actor extends Movable {
 		}
 		// friendly party summons' kills also grant xp
 		if (
-			killerActor.Modified[IE.IE_SEX] === this.services.sexSummon &&
-			killerActor.Modified[IE.IE_EA] === this.services.eaControlled
+			killerActor.Modified[IE.IE_SEX] === IE.SEX_SUMMON &&
+			killerActor.Modified[IE.IE_EA] === IE.EA_CONTROLLED
 		) {
 			grant = true;
 		} else if (killerActor.Modified[IE.IE_EA] === IE.EA_FAMILIAR) {
@@ -7220,7 +7354,7 @@ export class Actor extends Movable {
 			intoxMorale = intoxMod.queryFieldSigned(intoxLevel, "MORALE");
 		}
 		// the cutoff is at half of max, coinciding with where the intoxmod penalties start
-		if (this.BaseStats[IE.IE_INTOXICATION] >= 50) this.addPortraitIcon(this.services.piDrunk);
+		if (this.BaseStats[IE.IE_INTOXICATION] >= 50) this.addPortraitIcon(PI.DRUNK);
 		else this.disablePortraitIcon(this.services.piDrunk);
 		// morale recovery every xth AI cycle ... except for pst pcs
 		const mrec = this.getStat(IE.IE_MORALERECOVERYTIME);
@@ -7484,8 +7618,7 @@ export class Actor extends Movable {
 		// we need to look harder if we look for seenby anyone
 		for (const toCheck of visActors) {
 			if (seenby) {
-				if (this.services.withinRange?.(toCheck, this.Pos, toCheck.getVisualRange() / 2))
-					seeEnemy = true;
+				if (withinRange(toCheck, this.Pos, toCheck.getVisualRange() / 2)) seeEnemy = true;
 			} else {
 				seeEnemy = true;
 			}
@@ -7495,8 +7628,6 @@ export class Actor extends Movable {
 
 	/** SetActionButtonRow (Actor.cpp:9081–9086) — mechanical port, unverified. */
 	setActionButtonRow(ar) {
-		if (!ar || !this.PCStats?.QSlots) return; // no guibt row (demo) — keep defaults
-		const GUIBT_COUNT = this.services.guibTCount ?? 32;
 		for (let i = 0; i < GUIBT_COUNT; i++) {
 			this.PCStats.QSlots[i] = ar[i];
 		}
@@ -7753,11 +7884,10 @@ export class Actor extends Movable {
 
 	/** SetDefaultActions (Actor.cpp:308–314) — mechanical port, unverified (CFGCache default buttons). */
 	setDefaultActions(qslot, slot1, slot2, slot3) {
-		this.svc().qSlotTranslation = qslot;
-		this.DefaultButtons ??= [0, 0, 0];
-		this.DefaultButtons[0] = slot1;
-		this.DefaultButtons[1] = slot2;
-		this.DefaultButtons[2] = slot3;
+		CFGCache.qSlotTranslation = qslot;
+		DefaultButtons[0] = slot1;
+		DefaultButtons[1] = slot2;
+		DefaultButtons[2] = slot3;
 	}
 
 	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — mechanical port, unverified (marks quickslot equipped). */
@@ -7823,7 +7953,7 @@ export class Actor extends Movable {
 
 	/** SetFistStat (Actor.cpp:303–306) — mechanical port, unverified (CFGCache.fistStat). */
 	setFistStat(stat) {
-		this.svc().fistStat = stat;
+		CFGCache.fistStat = stat;
 	}
 
 	/** SetGradient (Actor.cpp:10330–10337) — mechanical port, unverified. */
@@ -7917,7 +8047,7 @@ export class Actor extends Movable {
 			this.Modal.Spell = spell;
 		} else {
 			const modalStates = this.services.modalStates ?? [];
-			if (state >= modalStates.length) {
+			if (state >= MODAL_COUNT) {
 				this.Modal.Spell = "";
 			} else {
 				if (state === Modal.BattleSong && this.BardSong) {
@@ -8041,7 +8171,7 @@ export class Actor extends Movable {
 		const slot = this.services.querySlot?.(0) ?? 0;
 		const slotCount = this.inventory?.getSlotCount?.() ?? Infinity;
 		if (!this.inventory || slot < 0 || slot >= slotCount) return;
-		const row = this.getBase(this.svc().fistStat);
+		const row = this.getBase(CFGCache.fistStat);
 		let col = this.getXPLevel(false);
 		// workaround for monk multiclasses: consider just their monk level, not the average
 		const monkLevel = this.getMonkLevel();
@@ -8131,7 +8261,7 @@ export class Actor extends Movable {
 		this.setStance(IE_ANI.READY);
 		this.Timers.lastAttack = 0;
 		this.secondround = false;
-		if (this.InParty) this.services.autopause?.(this.services.autopauseNoTarget, this);
+		if (this.InParty) this.svc().autopause?.(AUTOPAUSE.NOTARGET, this);
 	}
 
 	/** TouchAttack (Actor.cpp:11853–11897) — mechanical port, unverified (touch attack roll vs defense). */
@@ -8153,9 +8283,9 @@ export class Actor extends Movable {
 		else if (pro.form % 2 === 0) attackType = 2; // WEAPON_RANGED
 		const toHit = caster.getToHit(attackType, this);
 		// damage type, should be generic? ignore the armor bonus
-		const defense = this.getDefense(0, this.services.weaponBypass, caster);
+		const defense = this.getDefense(0, WEAPON_BYPASS, caster);
 		let fail;
-		if (this.services.isReverseToHit?.()) fail = roll + defense < toHit;
+		if (this.isReverseToHit()) fail = roll + defense < toHit;
 		else fail = toHit + roll < defense;
 		return !fail;
 	}
@@ -8244,7 +8374,7 @@ export class Actor extends Movable {
 		for (const toCheck of neighbours) {
 			if (toCheck.getStat(IE.IE_STATE_ID) & IE.STATE_CANTSEE) continue;
 			// additional visual range check from the perspective of the observer
-			if (!this.services.withinRange?.(toCheck, this.Pos, toCheck.getVisualRange() / 2)) continue;
+			if (!withinRange(toCheck, this.Pos, toCheck.getVisualRange() / 2)) continue;
 			// racial bonus (crehidemd.2da) — we use their search skill directly
 			targetDC =
 				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
@@ -8335,11 +8465,13 @@ export class Actor extends Movable {
 	turn(cleric, turnlevel) {
 		if (!turnlevel) return;
 		// determine if we see the cleric (distance)
-		if (!this.services.canSee?.(cleric, this, true, GA.NO_DEAD)) return;
+		if (!canSee(cleric, this, true, GA.NO_DEAD, (f) => this.svc().hasFeature(f))) return;
 		const turnPanicLevelMod = this.services.gameData?.getMiscRule?.("TURN_PANIC_LVL_MOD") ?? 0;
 		const turnDeathLevelMod = this.services.gameData?.getMiscRule?.("TURN_DEATH_LVL_MOD") ?? 0;
 		let evilcleric = false;
-		if (cleric && this.services.idAlignment?.(cleric, this.services.alEvil)) evilcleric = true;
+		if (cleric?.Type === ScriptableType.ST_ACTOR && idAlignment(cleric, IE.AL_EVIL)) {
+			evilcleric = true;
+		}
 		let level = this.getXPLevel(true);
 		const tl = turnlevel + RAND(0, 3);
 		// this is safely hardcoded i guess
@@ -8351,7 +8483,7 @@ export class Actor extends Movable {
 				if (this.services.gameData?.exists?.("panic", this.services.ieSplClassId)) {
 					this.services.applySpell?.("panic", this, cleric, level);
 				} else {
-					this.panic(cleric, 1 /* PanicMode::RunAway */);
+					this.panic(cleric, PanicMode.RunAway);
 				}
 			}
 			return;
@@ -8362,21 +8494,21 @@ export class Actor extends Movable {
 		if (tl >= level + turnDeathLevelMod) {
 			if (evilcleric) {
 				let fx = this.fxqueue.createEffect?.(
-					this.services.controlCreatureRef,
+					{ name: "ControlCreature", opcode: -1 }, // control_creature_ref (Actor.cpp:233)
 					IE.GEN_UNDEAD,
 					3,
 					FX_DURATION.INSTANT_LIMITED,
 				);
 				if (!fx)
 					fx = this.fxqueue.createEffect?.(
-						this.services.controlUndeadRef,
+						{ name: "ControlUndead2", opcode: -1 }, // control_undead_ref (Actor.cpp:238)
 						IE.GEN_UNDEAD,
 						3,
 						FX_DURATION.INSTANT_LIMITED,
 					);
 				if (fx) {
-					fx.Duration = (this.services.roundSec ?? 6) * 10;
-					fx.Target = this.services.fxTargetPreset;
+					fx.Duration = coreTime(this).round_sec * 10;
+					fx.Target = FX_TARGET.PRESET;
 					this.services.applyEffect?.(fx, this, cleric);
 					return;
 				}
@@ -8384,7 +8516,7 @@ export class Actor extends Movable {
 			}
 			this.die?.(cleric);
 		} else if (tl >= level + turnPanicLevelMod) {
-			this.panic(cleric, 1 /* PanicMode::RunAway */);
+			this.panic(cleric, PanicMode.RunAway);
 		}
 	}
 
@@ -8448,7 +8580,7 @@ export class Actor extends Movable {
 		if (
 			overheadHP &&
 			this.persistent() &&
-			game.gameTime % Math.floor((this.services.roundSize ?? 6) / 2) === 0
+			game.gameTime % Math.floor(coreTime(this).round_size / 2) === 0
 		) {
 			this.displayHeadHPRatio();
 		}
@@ -8671,7 +8803,7 @@ export class Actor extends Movable {
 		)
 			return;
 		let updated = false;
-		const hourSize = this.services.hourSize ?? 300;
+		const hourSize = coreTime(this).hour_size;
 		if (!this.Timers.lastRested) {
 			// just loaded the game; approximate last rest
 			this.Timers.lastRested = game.gameTime - 2 * hourSize * (2 * this.getBase(IE.IE_FATIGUE) + 1);
@@ -8690,7 +8822,7 @@ export class Actor extends Movable {
 			// pst has TNO regeneration stored there
 			const fatigueBonus =
 				this.services.getConstitutionBonus?.(
-					this.services.statConFatigue,
+					4 /* STAT_CON_FATIGUE (Interface.h:208) */,
 					this.Modified[IE.IE_CON],
 				) ?? 0;
 			if (this.Modified[IE.IE_FATIGUE] >= fatigueBonus)
@@ -8700,11 +8832,11 @@ export class Actor extends Movable {
 		const luckMod = this.services.resolveStatBonus?.(this, "luck") ?? 0; // fatigmod.2da
 		this.Modified[IE.IE_LUCK] += luckMod;
 		if (luckMod < 0) {
-			this.addPortraitIcon(this.services.piFatigue);
+			this.addPortraitIcon(PI.FATIGUE);
 			if (updated) {
 				// stagger the complaint, so long travels don't cause a fatigue choir
 				this.Timers.fatigueComplaintDelay =
-					(this.services.roll ?? coreRoll)(3, this.services.roundSize ?? 6, 0) * 5;
+					(this.services.roll ?? coreRoll)(3, coreTime(this).round_size, 0) * 5;
 			}
 		} else {
 			// the icon can be added manually; eg. by spcl321 in bg2 (berserker enrage)
@@ -9091,8 +9223,8 @@ function pcf_class(actor, _oldValue, newValue) {
 	const iwd2 = actor.creVersion === CREVersion.V2_2;
 	actor.resetMC();
 	actor.initButtons(actor.getActiveClass(), !iwd2);
-	if (iwd2 && actor.Ticks === 0 && actor.PCStats && actor.DefaultButtons) {
-		for (let i = 0; i < 3; i++) actor.PCStats.QSlots[i] = actor.DefaultButtons[i];
+	if (iwd2 && actor.Ticks === 0 && actor.PCStats) {
+		for (let i = 0; i < 3; i++) actor.PCStats.QSlots[i] = DefaultButtons[i];
 	}
 	actor.changeSorcererType(newValue);
 }
@@ -9516,6 +9648,64 @@ const PCF_FUNCTIONS = {
 	pcf_ea,
 	pcf_bounce,
 };
+
+const MODAL_COUNT = 6; // Modal::count (Actor.h:50–59)
+
+/**
+ * ReadModalStates (Actor.cpp:1634–1652) — modal.2da: per modal state the spell, action,
+ * entering/leaving/failed strrefs, the AoE-spell flag and the repeat-message flag. Always
+ * Modal::count entries (default-initialized when the table is missing).
+ */
+export function readModalStates(gameData) {
+	const states = Array.from({ length: MODAL_COUNT }, () => ({
+		spell: "",
+		action: "",
+		entering_str: ieStrRef.INVALID,
+		leaving_str: ieStrRef.INVALID,
+		failed_str: ieStrRef.INVALID,
+		aoe_spell: 0,
+		repeat_msg: 0,
+	}));
+	const table = gameData?.loadTable("modal", true);
+	if (!table) return states;
+	if (table.getRowCount() > MODAL_COUNT) {
+		Log(LogLevel.ERROR, "Actor", "Found new modal state in data! Nothing will happen.");
+	}
+	for (let i = 0; i < MODAL_COUNT; i++) {
+		states[i] = {
+			spell: table.queryField(i, 0),
+			action: table.queryField(i, 1),
+			entering_str: table.queryFieldAsStrRef(i, 2),
+			leaving_str: table.queryFieldAsStrRef(i, 3),
+			failed_str: table.queryFieldAsStrRef(i, 4),
+			aoe_spell: table.queryFieldUnsigned(i, 5),
+			repeat_msg: table.queryFieldUnsigned(i, 6),
+		};
+	}
+	return states;
+}
+
+/**
+ * The wild magic level modifiers of InitActorTables (Actor.cpp:2134–2148): lvlmodwm.2da,
+ * one column per roll, MAX_LEVEL rows each. Levels past the table read row `maxrow` (one past
+ * the end), i.e. the table's default value — upstream's `if (j < row) row = j` as written.
+ */
+export function loadWMLevelMods(gameData) {
+	const tm = gameData?.loadTable("lvlmodwm", true);
+	if (!tm) return [];
+	const modRange = tm.getColumnCount();
+	const maxrow = tm.getRowCount();
+	const mods = [];
+	for (let i = 0; i < modRange; i++) {
+		mods[i] = new Array(MAX_LEVEL);
+		for (let j = 0; j < MAX_LEVEL; j++) {
+			let row = maxrow;
+			if (j < row) row = j;
+			mods[i][j] = tm.queryFieldSigned(row, i);
+		}
+	}
+	return mods;
+}
 
 /**
  * Overlay tables (InitActorTables, Actor.cpp:1805–1814): overlay.2da column 0 is the

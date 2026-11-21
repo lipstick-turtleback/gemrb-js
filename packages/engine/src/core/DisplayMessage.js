@@ -251,8 +251,11 @@ export class DisplayMessage {
 		if (target?.overHead) target.overHead.setText(text);
 	}
 
-	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:336–349). */
+	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:350–372): the GUIColors
+	 * overload resolves the color first (:369–372). */
 	displayStringName(text, color, speaker) {
+		if (typeof color === "number")
+			return this.displayStringName(text, this.getColor(color), speaker);
 		if (!text.length || text === " ") return;
 		const { name, color: speaker_color } = this.getSpeakerColor(speaker);
 		if (name.length === 0) {
@@ -260,6 +263,12 @@ export class DisplayMessage {
 		} else {
 			this.displayMarkupString(formatName(speaker_color, name, color, text));
 		}
+	}
+
+	/** DisplayStringName(ieStrRef, color, speaker, flags) (DisplayMessage.cpp:343–348, 364–367). */
+	displayStringNameRef(str, color, speaker, flags = 0) {
+		if (str === STRREF_INVALID) return;
+		this.displayStringName(this.services.getString?.(str, flags) ?? "", color, speaker);
 	}
 
 	/** DisplayString(stridx, color, flags) (DisplayMessage.cpp:194–198). */
