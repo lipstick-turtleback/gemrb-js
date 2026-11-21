@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { logFormat } from "../src/core/Logging/MainLogger.js";
 import { openBifArchive } from "../src/index.js";
-import { parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
+import { importCreature, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import { parseItm } from "../src/plugins/ITMImporter/ITMImporter.js";
 import { parseSpl } from "../src/plugins/SPLImporter/SPLImporter.js";
 import { parseSto } from "../src/plugins/STOImporter/STOImporter.js";
@@ -305,10 +305,12 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.equal(area.scrollbar.isVisible(), false);
 
 	const manager = win.manager;
+	const imoen = importCreature(cache.peekCreature("IMOEN10"));
 	const pc = {
 		PCStats: new PCStatsStruct(),
 		getLongName: () => "From the party",
 		getStat: (stat) => (stat === IE.IE_CLASS ? 2 : 0),
+		getVerbalConstant: (index) => imoen.getVerbalConstant(index),
 	};
 	const gameData = new GameData({ loadTable: cache.peekTable });
 	const game = {
@@ -355,6 +357,17 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.equal(modal.getControl(0x10000006).text, "1 hour");
 	const done = modal.getControl(24);
 	assert.equal(done.text, getString(11973));
+	click(modal.getControl(26));
+	const biography = manager.modalWindow();
+	assert.equal(biography.windowId, 12);
+	assert.equal(biography.background.Frame.w, 864);
+	assert.equal(imoen.getVerbalConstant(74), 10233);
+	assert.ok(getString(10233).length > 500);
+	assert.equal(biography.getControl(0).text, getString(10233));
+	assert.equal(biography.focusedView(), biography.getControl(0));
+	assert.equal(biography.getControl(1).textarea, biography.getControl(0));
+	click(biography.getControl(2));
+	assert.equal(manager.getFocusWindow(), modal);
 	click(done);
 	assert.equal(manager.getFocusWindow(), win);
 });

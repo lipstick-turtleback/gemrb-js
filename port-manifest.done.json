@@ -1108,7 +1108,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -4552,9 +4552,21 @@
 			"source": "GUIScripts/GUIREC.py:31–74,666–769 + GUIScripts/GUICommon.py:263–431,682–722 (BG2 Records Information)",
 			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/engine/src/GUIScripts/GUICommon.js + apps/game/gui-window.js",
 			"status": "verified",
-			"notes": "r968: authored Information modal with live PCStats, party shares, class titles and time in party. Done and Escape close the modal. Biography script pending.",
+			"notes": "r968: authored Information modal with live PCStats, party shares, class titles and time in party. Done and Escape close the modal.",
 			"tests": [
 				"packages/engine/test/gui-records.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
+		},
+		{
+			"source": "GUIScripts/GUIRECCommon.py:25–28,402–417 + plugins/CREImporter/CREImporter.cpp:1339–1342 + GUIScripts/bg2/CharGenEnd.py:103–110 (BG2 Biography)",
+			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"status": "verified",
+			"notes": "r969: authored Biography modal reads CRE verbal slot 74. Live CRE import restores all BG2 verbal slots. Newly created BG2 characters use the regular TLK biography. Closing the nested modal restores the Information focus.",
+			"tests": [
+				"packages/engine/test/gui-records.test.js",
+				"packages/engine/test/cre-decode.test.js",
+				"packages/engine/test/boot-chargen.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			]
 		}

@@ -306,8 +306,7 @@ while the modal is open. The gray modal shadow is a half-transparent black
 pass below the modal art
 (`GUIScripts/GUIREC.py:31–74,666–769`, `core/GUI/Window.h:48–55`,
 `core/GUI/WindowManager.cpp:691–707`). The browser projects modal captions
-into DOM text over the authored art. Its Biography caption is disabled
-until the separate Biography script is ported.
+into DOM text over the authored art.
 
 Information reads the selected actor's long name and PCStats, plus raw
 totals and truncated shares of the whole party for chapter and lifetime
@@ -321,3 +320,20 @@ Time in party subtracts the join date adjusted by away time from the game
 clock. It sets the `GAMEDAYS` and `HOUR` tokens with 7,200 seconds per day
 and 300 per hour (`GUIScripts/GUICommon.py:682–722`,
 `plugins/GUIScript/GUIScript.cpp:4775–4781`).
+
+### Biography
+
+Information control 26 opens a second gray modal, window 12 of `GUIREC`.
+On BG2 and BG2:EE, the biography is the selected actor's CRE verbal string
+reference at index 74. The script resolves that reference into text area 0,
+whose authored scrollbar is control 1. Control 2 is Done and closes only
+Biography. Escape goes through the Window default. The browser gives focus
+to the biography text when it has content so the reader can scroll with the
+arrow keys. Closing a modal restores the previous preview window's focus
+(`GUIScripts/GUIRECCommon.py:25–28,402–417`,
+`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–26,73–77,673–695`).
+
+New BG2 characters use the default biography at TLK reference 33347
+(`GUIScripts/bg2/CharGenEnd.py:103–110`). Built-in biographies resolve through
+the game TLK. Custom biographies use auxiliary TLK data and await the save
+resource reader (`plugins/TLKImporter/TLKImporter.cpp:366–375`).

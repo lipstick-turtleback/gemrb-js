@@ -8,6 +8,7 @@
 // End GemRB port metadata
 
 import { distance } from "../Geometry.js";
+import { BitOp } from "../globals.js";
 import { Point } from "../Region.js";
 import { Control } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
@@ -49,6 +50,7 @@ export class Window extends ScrollView {
 		this.trackingView = null;
 		this.dragOrigin = null;
 		this.controls = new Set();
+		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 		this.addedToWindow(this);
 		this.scrollbarTemplate = scrollbarTemplate;
 		if (scrollbarTemplate) this.setVScroll(null);
@@ -253,6 +255,12 @@ export class Window extends ScrollView {
 	/** IsDraggable (Window.cpp) — modal windows are not draggable. */
 	isDraggable() {
 		return !(this.flags & WindowFlags.Modal);
+	}
+
+	/** DisplayModal (Window.cpp:73–77). */
+	displayModal(shadow = ModalShadow.None) {
+		this.modalShadow = shadow;
+		return this.manager?.presentModalWindow(this) ?? false;
 	}
 
 	/** Close (Window.cpp) — fire onclose, then destroy or order-back+hide. */

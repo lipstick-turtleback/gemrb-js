@@ -101,6 +101,7 @@ import {
 	loadWMLevelMods,
 	readModalStates,
 	updateActorConfig,
+	Verbal,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
 import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
@@ -2842,6 +2843,9 @@ export async function bootEngine({
 		actor.scriptName = name;
 		// the protagonist dialog (GAM/char-gen supply the real one later)
 		actor.setDialog("PLAYER1");
+		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
+		// for a newly created character without a custom BIO token.
+		if (gameType === "bg2" || gameType === "bg2ee") actor.StrRefs[Verbal.Bio] = 33347;
 		// the spellbook comes from the Actor ctor (Actor.h:479 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)

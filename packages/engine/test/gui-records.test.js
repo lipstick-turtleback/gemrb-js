@@ -5,6 +5,9 @@ import test from "node:test";
 import { Button } from "../src/core/GUI/Button.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Label } from "../src/core/GUI/Label.js";
+import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -89,7 +92,12 @@ test("Records opens Information as a modal with live party shares and closes by 
 		PCStats: stats,
 		getLongName: () => "Long Name",
 		getStat: (key) => (key === IE.IE_CLASS ? 2 : 0),
+		getVerbalConstant: (index) => {
+			assert.equal(index, 74);
+			return biographyRef;
+		},
 	};
+	let biographyRef = 301;
 	const other = { PCStats: { ...new PCStatsStruct(), KillsTotalXP: 10, KillsTotalCount: 3 } };
 	const tokens = new Map();
 	const game = {
@@ -99,8 +107,16 @@ test("Records opens Information as a modal with live party shares and closes by 
 		services: { getTokenDictionary: () => tokens },
 	};
 	const loadWindow = (id) => {
-		assert.equal(id, 4);
 		const modal = manager.createWindow(id, frame);
+		if (id === 12) {
+			const font = new Font(null, 10, 8);
+			font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+			const area = addControl(modal, 0, new TextArea(new Region(25, 25, 180, 90), font));
+			area.setScrollbar(addControl(modal, 1, new ScrollBar(new Region(205, 25, 8, 90))));
+			addControl(modal, 2, new Button(new Region(120, 180, 40, 20)));
+			return modal;
+		}
+		assert.equal(id, 4);
 		for (const [buttonId, x] of [
 			[24, 60],
 			[26, 120],
@@ -116,6 +132,7 @@ test("Records opens Information as a modal with live party shares and closes by 
 		if (ref === 10698) return `${tokens.get("GAMEDAYS")} day`;
 		if (ref === 10699) return "and";
 		if (ref === 10701) return `${tokens.get("HOUR")} hour`;
+		if (ref === 301) return "AAAA\n\n".repeat(16);
 		return `[${ref}]`;
 	};
 	bindRecordsWindow(records, actor, {
@@ -141,7 +158,7 @@ test("Records opens Information as a modal with live party shares and closes by 
 	assert.equal(modal.modalShadow, ModalShadow.Gray);
 	assert.equal(modal.focusedView(), modal.getControl(24));
 	assert.equal(modal.getControl(24).text, "[11973]");
-	assert.equal(modal.getControl(26).isDisabled(), true);
+	assert.equal(modal.getControl(26).text, "[18003]");
 	const label = (id) => modal.getControl(0x10000000 + id).text;
 	assert.deepEqual([0, 24, 5, 6, 7, 8].map(label), [
 		"Long Name",
@@ -163,6 +180,26 @@ test("Records opens Information as a modal with live party shares and closes by 
 	]);
 	click(10, 10);
 	assert.equal(manager.windows.length, 2);
+	click(140, 190);
+	let biography = manager.modalWindow();
+	assert.equal(biography.windowId, 12);
+	assert.equal(biography.modalShadow, ModalShadow.Gray);
+	const textArea = biography.getControl(0);
+	assert.equal(textArea.text, getString(301));
+	assert.equal(biography.focusedView(), textArea);
+	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true));
+	assert.ok(textArea.scrollview.scrollOffset().y < 0);
+	click(140, 190);
+	assert.deepEqual(manager.windows, [modal, records]);
+	assert.equal(manager.getFocusWindow(), modal);
+	assert.equal(modal.focusedView(), modal.getControl(26));
+
+	biographyRef = -1;
+	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
+	biography = manager.modalWindow();
+	assert.equal(biography.getControl(0).text, "");
+	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+	assert.deepEqual(manager.windows, [modal, records]);
 	click(70, 190);
 	assert.deepEqual(manager.windows, [records]);
 	assert.equal(manager.getFocusWindow(), records);

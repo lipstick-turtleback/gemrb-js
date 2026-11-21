@@ -668,3 +668,16 @@ game. Fixed in this pass:
   clears the press. Biography is disabled pending its GUI script
   (`Button.cpp:315–335,460–505`, `Control.cpp:271–294`,
   `Window.cpp:403–419`, `WindowManager.cpp:691–707`).
+
+## 2026-11-21 — CHU Biography and CRE verbal references
+
+- Records Information now opens the BG2 Biography modal and displays the
+  selected actor's TLK entry from CRE slot 74. The importer restores the
+  whole verbal table, and new BG2 characters use the standard biography
+  (`GUIScripts/GUIRECCommon.py:25–28,402–417`, `CREImporter.cpp:1339–1342`,
+  `GUIScripts/bg2/CharGenEnd.py:103–110`). Saved custom biographies still
+  need auxiliary TLK support.
+- Window follows GemRB's default destroy-on-close and DisplayModal path
+  (`Window.cpp:18–26,32–50,73–77`). The browser restores focus at each
+  level of the modal stack and includes scrollable text and scrollbars
+  in keyboard navigation.

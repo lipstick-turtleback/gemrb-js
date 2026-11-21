@@ -7,8 +7,9 @@ import test from "node:test";
 import { Control } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
-import { Window } from "../src/core/GUI/Window.js";
+import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
@@ -80,6 +81,7 @@ test("WindowManager routes screen points and keeps drag and release with the pre
 test("WindowManager treats disabled and modal windows as input barriers", () => {
 	const manager = new WindowManager();
 	const top = manager.createWindow(1, new Region(0, 0, 60, 60));
+	top.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
 	const game = manager.createWindow(0, new Region(0, 0, 120, 120));
 	manager.gameWin = game;
 	const control = new Control(new Region(0, 0, 120, 120));

@@ -7,12 +7,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { ByteWriter } from "../src/core/Streams/ByteWriter.js";
 import {
 	CRE_EMPTY_SLOT,
 	CRE_FIXED_SIZE,
 	CRE_ITEM_SLOTS,
 	decodeCreEffect,
+	importCreature,
 	parseCre,
 	serializeCre,
 	swapKitWords,
@@ -258,6 +260,18 @@ test("synthetic full-featured CRE round-trips byte-identically", () => {
 	});
 	const cre = parseCre({ name: "synthetic.cre", bytes: src });
 	assertIdentical(serializeCre(cre), src);
+});
+
+test("Live BG2 CRE import restores verbal slots and normalizes unset references", () => {
+	const strrefs = new Array(100).fill(UNSET);
+	strrefs[Verbal.BattleCry] = 500;
+	strrefs[Verbal.Bio] = 501;
+	const cre = parseCre({ name: "verbal.cre", bytes: syntheticCre({ strrefs }) });
+	const actor = importCreature(cre);
+	assert.equal(actor.getVerbalConstant(Verbal.BattleCry), 500);
+	assert.equal(actor.getVerbalConstant(Verbal.Bio), 501);
+	assert.equal(actor.getVerbalConstant(Verbal.Dialog), -1);
+	assert.equal(cre.strrefs[Verbal.Dialog], UNSET);
 });
 
 test("stub CRE (all sections empty) round-trips byte-identically", () => {

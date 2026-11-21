@@ -105,6 +105,7 @@ function mountTextArea(overlay, win, area, id) {
 function mountScrollbar(overlay, win, bar, textId) {
 	const target = document.createElement("div");
 	target.className = "chu-scrollbar";
+	if (bar.controlId != null) target.dataset.controlId = bar.controlId;
 	target.tabIndex = 0;
 	target.setAttribute("aria-label", "Scrollbar");
 	if (textId) {
@@ -140,6 +141,7 @@ function mountCaption(overlay, win, control, activate) {
 	target.className = button ? "chu-button" : "chu-label";
 	if (button) {
 		target.type = "button";
+		target.dataset.controlId = control.controlId;
 		target.addEventListener("focus", () => win.setFocused(control));
 		target.addEventListener("click", (event) => {
 			// Native Space and assistive activation follow the engine's focused action.
@@ -164,6 +166,12 @@ function mountCaption(overlay, win, control, activate) {
 		target.style.width = `${frame.w}px`;
 		target.style.height = `${frame.h}px`;
 	};
+}
+
+function tabStops(layer) {
+	return [...layer.querySelectorAll('[tabindex="0"], .chu-button:enabled')].filter(
+		(element) => !element.hidden,
+	);
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
@@ -235,7 +243,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		if (window !== win) {
 			layer.setAttribute("role", "dialog");
 			layer.setAttribute("aria-modal", "true");
-			layer.setAttribute("aria-label", eng.getString(11946));
+			layer.setAttribute("aria-label", eng.getString(window.windowId === 12 ? 18003 : 11946));
 		}
 		const textIds = new Map();
 		const updates = [];
@@ -307,10 +315,14 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		}
 	};
 	let focusedWindow = win;
-	let restoreFocus = null;
 	const repaint = () => {
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		const modal = manager.modalWindow();
+		const focus = manager.getFocusWindow();
+		const previous = layers.get(focusedWindow);
+		if (focusedWindow !== focus && previous?.layer.contains(document.activeElement)) {
+			previous.lastFocused = document.activeElement;
+		}
 		for (const [window, { layer }] of layers) {
 			if (manager.isOpenWindow(window)) continue;
 			layer.remove();
@@ -326,18 +338,20 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			const y = window.frame.y - win.frame.y;
 			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
 			drawView(window, x, y, window === win);
-			if (window === win && modal && focusedWindow === win) restoreFocus = document.activeElement;
 			layer.inert = modal !== null && window !== modal;
 			// Parent text is above the composed canvas, so hide it under the modal.
 			layer.style.visibility = layer.inert ? "hidden" : "";
 			for (const update of updates) update();
 		}
-		const focus = manager.getFocusWindow();
 		if (focusedWindow !== focus) {
 			focusedWindow = focus;
-			const button = layers.get(focus)?.layer.querySelector(".chu-button:enabled");
-			(modal ? (button ?? overlay) : (restoreFocus ?? overlay)).focus({ preventScroll: true });
-			if (!modal) restoreFocus = null;
+			const current = layers.get(focus);
+			const stops = current ? tabStops(current.layer) : [];
+			const id = focus?.focusedView()?.controlId;
+			const element = stops.includes(current?.lastFocused)
+				? current.lastFocused
+				: stops.find((stop) => id != null && Number(stop.dataset.controlId) === id);
+			(element ?? (modal ? stops[0] : null) ?? overlay).focus({ preventScroll: true });
 		}
 	};
 	bindPointer(overlay, win, events, repaint);
@@ -345,16 +359,16 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		if (event.key === "Tab") {
 			const modal = manager.modalWindow();
 			if (modal && event.type === "keydown") {
-				const buttons = [...layers.get(modal).layer.querySelectorAll(".chu-button:enabled")];
-				const index = buttons.indexOf(document.activeElement);
+				const stops = tabStops(layers.get(modal).layer);
+				const index = stops.indexOf(document.activeElement);
 				const offset = event.shiftKey ? -1 : 1;
 				const next =
-					index < 0
+					index < 0 || !stops.length
 						? event.shiftKey
-							? buttons.length - 1
+							? stops.length - 1
 							: 0
-						: (index + offset + buttons.length) % buttons.length;
-				(buttons[next] ?? overlay).focus({ preventScroll: true });
+						: (index + offset + stops.length) % stops.length;
+				(stops[next] ?? overlay).focus({ preventScroll: true });
 				event.preventDefault();
 			}
 			return;
@@ -378,8 +392,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		overlay,
 		hasModal: () => Boolean(manager.modalWindow()),
 		close() {
-			manager.modalWindow()?.close();
-			win.close();
+			for (const window of [...manager.windows]) window.close();
 		},
 	};
 }

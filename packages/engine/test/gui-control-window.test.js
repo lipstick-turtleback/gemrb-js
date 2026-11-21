@@ -81,13 +81,13 @@ test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () 
 		orderBack: (w) => calls.push(["back", w]),
 	};
 	const destroy = new Window(new Region(), mgr);
-	destroy.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 	let closed = 0;
 	destroy.setEventHandler(WindowAction.Closed, () => closed++);
 	destroy.close();
 	assert.equal(closed, 1);
 	assert.equal(calls[0][0], "close");
 	const keep = new Window(new Region(), mgr);
+	keep.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
 	keep.close();
 	assert.equal(calls[1][0], "back");
 	assert.equal(keep.isVisible(), false);
@@ -229,6 +229,7 @@ test("Window routes keys through hotkeys, focused view proxies and the Escape fa
 	};
 	win.setEventProxy(proxy);
 	assert.equal(key(97), true);
+	win.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
 	win.setEventHandler(WindowAction.Closed, () => events.push("close"));
 	assert.equal(key(GEM_KEY.ESCAPE), true);
 	assert.deepEqual(events, ["hotkey", "activate", "window proxy", "close"]);

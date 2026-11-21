@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
 import { getNextLevelExp, initActorTables } from "../src/core/CharGen.js";
-import { Actor } from "../src/core/Scriptable/Actor.js";
+import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
 import { IE_SPL } from "../src/core/Spell.js";
 import { IE_SPELL_TYPE_INNATE } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
@@ -96,6 +96,8 @@ test("fighter L7 CON16: rule-derived THAC0/saves/HP/lore/APR/gold (real disc)", 
 	assert.ok(gold >= 50 && gold <= 200 && gold % 10 === 0, `strtgold 5d4×10, got ${gold}`);
 	assert.ok(pc.getWeapon(false), "starting kit equipped a melee weapon");
 	assert.equal(pc.getDialog(), "PLAYER1", "protagonist dialog");
+	assert.equal(pc.getVerbalConstant(Verbal.Bio), 33347);
+	assert.ok(eng.getString(pc.getVerbalConstant(Verbal.Bio)).length > 0);
 	assert.ok(pc.getBase(IE.IE_XP) > 0, "starting XP (GUICG2.py:154)");
 });
 

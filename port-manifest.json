@@ -1213,8 +1213,8 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-21",
-		"round": 950,
-		"updated": "2026-11-20",
+		"round": 969,
+		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
 			"date": "2026-11-16",
@@ -1235,6 +1235,14 @@
 		}
 	},
 	"pending": [
+		{
+			"id": "authored-bg2-gui",
+			"priority": "P1",
+			"title": "Wire authored BG2 windows and GUI scripts",
+			"detail": "Records Information and Biography are usable in the CHU preview. Continue porting the Records actions and game menus. Resolve saved custom biographies from auxiliary TLK data.",
+			"cites": ["GUIREC.py", "GUIRECCommon.py", "TLKImporter.cpp"],
+			"source": "docs/engine/specs/bitmap-resources.md"
+		},
 		{
 			"id": "core-mirror-gemrb",
 			"priority": "P1",

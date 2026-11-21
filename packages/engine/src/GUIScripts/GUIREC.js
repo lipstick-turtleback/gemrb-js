@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
+import { ModalShadow } from "../core/GUI/Window.js";
 import { IE } from "../includes/ie_stats.js";
 import { getActorClassTitle, setCurrentDateTokens } from "./GUICommon.js";
+import { openBiographyWindow } from "./GUIRECCommon.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -75,7 +74,8 @@ function favouriteResource(entries) {
 }
 
 /** OpenInformationWindow (GUIREC.py:666–769). */
-function openInformationWindow(window, actor, { loadWindow, game, gameData, time, getString }) {
+function openInformationWindow(actor, services) {
+	const { loadWindow, game, gameData, time, getString } = services;
 	const stats = actor.PCStats;
 	if (!stats) return;
 	const information = loadWindow(4);
@@ -86,10 +86,9 @@ function openInformationWindow(window, actor, { loadWindow, game, gameData, time
 	done?.setText(text(11973));
 	done?.setAction(ControlAction.Click, () => information.close());
 	if (done) information.setFocused(done);
-	// The separate Biography script is pending. Display its caption in the disabled state.
 	const biography = information.getControl(26);
 	biography?.setText(text(18003));
-	biography?.setState(ButtonState.DISABLED);
+	biography?.setAction(ControlAction.Click, () => openBiographyWindow(actor, services));
 
 	set(0x10000000, actor.getLongName());
 	set(0x10000018, getActorClassTitle(actor, gameData, text));
@@ -106,9 +105,7 @@ function openInformationWindow(window, actor, { loadWindow, game, gameData, time
 		set(amount, String(stats[key]));
 		set(percent, `${total ? Math.trunc((stats[key] * 100) / total) : 0}%`);
 	}
-	information.modalShadow = ModalShadow.Gray;
-	information.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
-	window.manager.presentModalWindow(information);
+	information.displayModal(ModalShadow.Gray);
 }
 
 /** Information button setup for the BG2 Records window (GUIREC.py:31–74). */
@@ -116,5 +113,5 @@ export function bindRecordsWindow(window, actor, services) {
 	const information = window.getControl(1);
 	if (!information) return;
 	information.setText(services.getString(11946));
-	information.setAction(ControlAction.Click, () => openInformationWindow(window, actor, services));
+	information.setAction(ControlAction.Click, () => openInformationWindow(actor, services));
 }

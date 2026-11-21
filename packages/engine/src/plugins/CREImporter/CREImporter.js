@@ -220,6 +220,11 @@ export function importCreature(parsed, services = {}) {
 	});
 	base[IE.IE_TURNUNDEADLEVEL] = parsed.turnUndead ?? 0;
 	base[IE.IE_TRACKING] = parsed.tracking ?? 0;
+	// GetActorBG (CREImporter.cpp:1339–1342) restores all 100 verbal slots.
+	// Actor's verbal methods use signed -1 for ieStrRef::INVALID.
+	parsed.strrefs?.forEach((ref, index) => {
+		actor.StrRefs[index] = ref === 0xffffffff ? -1 : ref;
+	});
 
 	// CREImporter.cpp:827–828 — the voodoo ranges are not stored in the CRE.
 	base[IE.IE_VISUALRANGE] = Scriptable.VOODOO_VISUAL_RANGE;
