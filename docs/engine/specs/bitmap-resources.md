@@ -335,5 +335,6 @@ arrow keys. Closing a modal restores the previous preview window's focus
 
 New BG2 characters use the default biography at TLK reference 33347
 (`GUIScripts/bg2/CharGenEnd.py:103–110`). Built-in biographies resolve through
-the game TLK. Custom biographies use auxiliary TLK data and await the save
-resource reader (`plugins/TLKImporter/TLKImporter.cpp:366–375`).
+the game TLK. Custom biographies use the current save's
+[auxiliary talk table](./savegame.md#save-local-talk-table) when it is
+mounted (`plugins/TLKImporter/TLKImporter.cpp:363–372`).

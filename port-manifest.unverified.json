@@ -512,24 +512,6 @@
 			"target": "packages/core/src/formats/tlk.js",
 			"portPercent": 100
 		},
-		"plugins/TLKImporter/TlkOverride.cpp": {
-			"loc": 339,
-			"functions": 13,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/tlk.js",
-			"portPercent": 100
-		},
-		"plugins/TLKImporter/TlkOverride.h": {
-			"loc": 68,
-			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/tlk.js",
-			"portPercent": 100
-		},
 		"plugins/WAVReader/WAVReader.h": {
 			"loc": 48,
 			"functions": 0,

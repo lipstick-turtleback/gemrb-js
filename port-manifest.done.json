@@ -4102,9 +4102,10 @@
 			"tests": [
 				"packages/core/test/tlk.test.js",
 				"packages/core/test/tlk-real-disc.test.js",
-				"packages/engine/test/tlk-tags.test.js"
+				"packages/engine/test/tlk-tags.test.js",
+				"packages/engine/test/tlk-override.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it.",
+			"notes": "Phase 2 (core-mirror-gemrb): TLK byte decode folded INTO the engine plugin (from @grb/core formats/tlk.js, deleted), mirroring GemRB's single-file importer location. boot.js + consumers re-pointed to the engine plugin/barrel; core barrel export removed. Core primitives (BinaryReader/ByteWriter/errors) imported transitionally; DataStream transport conversion follows. Record shape unchanged. · r941: TLKImporter class: gender tokens, BuiltinToken, ExternalToken, ResolveTags, GetString flags; boot getString routes through it. · r970: OpenAux / CloseAux and reserved-ref lookup use the current save table. EE TOH V2 can override existing refs.",
 			"portPercent": 100
 		},
 		"plugins/TTFImporter/Freetype.cpp": {
@@ -4569,6 +4570,13 @@
 				"packages/engine/test/boot-chargen.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			]
+		},
+		{
+			"source": "plugins/TLKImporter/TlkOverride.cpp:19–108,251–285 + plugins/TLKImporter/TLKImporter.cpp:57–69,356–372 + core/Interface.cpp:2595–2611 (saved strings)",
+			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
+			"status": "verified",
+			"notes": "r970: original classic and EE auxiliary talk tables, with save-local mount/replacement and the CHU Biography consumer verified headlessly. Saved-world entry point and writing remain pending.",
+			"tests": ["packages/engine/test/tlk-override.test.js"]
 		}
 	]
 }

@@ -71,6 +71,36 @@ paths so consumers can resolve each cache filename unambiguously.
 injected compression service. Choosing and ordering cache files belongs
 to the save iterator.
 
+### Save-local talk table
+
+The archive can carry a classic `default.toh` plus `default.tot` or a
+combined Enhanced Edition `default.toh`. `Interface::LoadGame` opens the
+auxiliary strings after extracting the save and switching the game
+(`core/Interface.cpp:2595–2611`). `openSaveAux` reads the two entries
+through the SAV index and installs the table in the live `TLKImporter`.
+Opening an archive without auxiliary strings or starting a new campaign
+clears the previous table. Malformed replacements leave the current table
+available. Saved party and area loading still need to call this stage.
+
+Classic TOH starts with `TLK `, stores the entry count at byte 12,
+and has a 20-byte header followed by 28-byte entries. The first and last
+dwords of an entry are its string reference and absolute TOT offset.
+GemRB resolves the first matching entry. Each TOT segment is 524 bytes,
+with its 512 text bytes starting at byte 8 and its next pointer at byte 520. The next pointer is an absolute TOT offset or `0xffffffff` at the end.
+GemRB caps the final segment at 511 bytes so it has a NUL terminator.
+The JS reader also bounds offset reads and rejects loops per string
+(`plugins/TLKImporter/TlkOverride.h:19–33`, `TlkOverride.cpp:19–47,56–108,251–285`).
+
+The classic TLK reader uses the auxiliary table for the six biography
+slots (62016–62021), references at or above 450000, and reference zero when
+it is treated as empty (`plugins/TLKImporter/TLKImporter.cpp:356–372`).
+The combined format has version 2 at byte 4 and an entry-table offset at
+byte 16. Its 8-byte entries contain a string reference and a string offset
+relative to the entry table's start. Each string is NUL-terminated UTF-8
+and may override a reference from the original game TLK.
+(NearInfinity: `src/org/infinity/resource/to/TohResource.java:60–104,168–186`,
+`StringEntry2.java:31–42`. IESDP: `file_formats/ie_formats/toh_v2.htm:34–92`.)
+
 ## 4. GAM format
 
 Signatures (`GAMImporter.cpp:26-56`): `GAMEV0.0` GemRB native,

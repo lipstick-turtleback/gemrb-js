@@ -681,3 +681,15 @@ game. Fixed in this pass:
   (`Window.cpp:18–26,32–50,73–77`). The browser restores focus at each
   level of the modal stack and includes scrollable text and scrollbars
   in keyboard navigation.
+
+## 2026-11-21 — Read save-local strings from SAV
+
+- `TlkOverride` reads the classic TOH index and follows the TOT segment
+  chain on demand (`TlkOverride.cpp:19–47,56–108,251–285`). A malformed
+  replacement leaves the current string table installed. Invalid offsets
+  or loops affect only the damaged entry.
+- GemRB's source covers the classic pair. For EE's combined TOH use
+  NearInfinity's UTF-8 decoder (`StringEntry2.java:31–42`) where IESDP
+  describes ASCII. The engine reads the SAV entries in memory at the
+  equivalent of `Interface.cpp:2595–2611`. Saved-world loading can call this
+  stage when it replaces the world.

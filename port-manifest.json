@@ -1024,6 +1024,28 @@
 			"round": 544,
 			"notes": "stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended/play_bam_not_blended/change_background/multiple_vvc + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen) later slices CENSUS r863: missing fx_overlay (Overlay), ColorBoundInfringed, DamageLastHitter, RegisterTormentOpcodes.",
 			"portPercent": 80
+		},
+		"plugins/TLKImporter/TlkOverride.cpp": {
+			"loc": 339,
+			"functions": 13,
+			"kind": "parser",
+			"wave": 1,
+			"status": "partial",
+			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
+			"tests": ["packages/engine/test/tlk-override.test.js"],
+			"notes": "r970: classic TOH/TOT lookup and segmented read, EE combined V2 TOH, and in-memory SAV publication through TLKImporter. Save-local mutation, allocation and writing remain pending.",
+			"portPercent": null
+		},
+		"plugins/TLKImporter/TlkOverride.h": {
+			"loc": 68,
+			"functions": 0,
+			"kind": "parser",
+			"wave": 1,
+			"status": "partial",
+			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
+			"tests": ["packages/engine/test/tlk-override.test.js"],
+			"notes": "r970: TOH/TOT header and segment constants and read contract. The mutating API remains pending.",
+			"portPercent": null
 		}
 	},
 	"entries": [
@@ -1213,7 +1235,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-21",
-		"round": 969,
+		"round": 970,
 		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1239,7 +1261,7 @@
 			"id": "authored-bg2-gui",
 			"priority": "P1",
 			"title": "Wire authored BG2 windows and GUI scripts",
-			"detail": "Records Information and Biography are usable in the CHU preview. Continue porting the Records actions and game menus. Resolve saved custom biographies from auxiliary TLK data.",
+			"detail": "Records Information and Biography are usable in the CHU preview. Continue porting the Records actions and game menus. The auxiliary TLK reader is ready for the saved-world loader. Biography editing and writing the auxiliary table remain pending.",
 			"cites": ["GUIREC.py", "GUIRECCommon.py", "TLKImporter.cpp"],
 			"source": "docs/engine/specs/bitmap-resources.md"
 		},
@@ -1255,7 +1277,7 @@
 			"id": "authored-campaign-opening",
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
-			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Quick-weapon switches and ground-targeted item use are verified on the BG2 demo. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md.",
+			"detail": "Fresh BALDUR.GAM NPCs and NEWGAME.bcs reach and finish IMOEN10 rescue dialogue, recruiting the original Imoen actor headlessly; engine doors/regions and first-region area travel (AR0602 <-> AR0601, ChangeMap + host view swap) are wired. Persistent actors' one-shot scripted transfers defer while uncached destinations load; unit tests cover retry ordering and failure. Campaign loading now rejects missing/invalid required CREs and WMP before applying GAM state and resolves item expiry after roster restoration. Quick-weapon switches and ground-targeted item use are verified on the BG2 demo. Remaining: nonpersistent direct-fallback travel, live browser travel revalidation, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity, combat revalidation and save/reload. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md. Save-local talk tables can be mounted from the SAV index. Hook them into saved party and area loading.",
 			"cites": ["GAMImporter.cpp", "Game.cpp", "GameScript.cpp", "AREImporter.cpp"],
 			"source": "docs/engine/authored-start-plan.md"
 		},
@@ -1327,7 +1349,7 @@
 			"id": "parsers-rest",
 			"priority": "P3",
 			"title": "Remaining preservation parsers",
-			"detail": "TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).",
+			"detail": "BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).",
 			"source": "format-coverage.md gaps"
 		},
 		{

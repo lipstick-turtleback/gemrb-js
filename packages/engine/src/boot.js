@@ -2517,6 +2517,29 @@ export async function bootEngine({
 	});
 	tlkImporter.probeEndingNewline();
 
+	let auxLoad = 0;
+	/**
+	 * Interface::LoadGame (Interface.cpp:2595–2611) opens the auxiliary
+	 * talk table from the current SAV. The JS host keeps the entries in
+	 * memory, using the compressed archive index instead of a cache path.
+	 * @param {ReturnType<typeof import("./plugins/SAVImporter/SAVImporter.js").parseSav> | null} archive
+	 */
+	async function openSaveAux(archive = null) {
+		const request = ++auxLoad;
+		if (!archive) {
+			tlkImporter.closeAux();
+			return false;
+		}
+		const [toh, tot] = await Promise.all([
+			archive.getBytes("default.toh", compression),
+			archive.getBytes("default.tot", compression),
+		]);
+		if (request !== auxLoad) return false;
+		return tlkImporter.openAux(toh, tot, {
+			encoding: gameType === "bg2ee" ? "utf-8" : "windows-1252",
+		});
+	}
+
 	// --- inventory moves (the GUIScript DropDraggedItem role, GUIScript.cpp) ---
 	const itemTypes = new ItemTypeTable(
 		gameData.loadTable("itemtype", true),
@@ -2993,6 +3016,8 @@ export async function bootEngine({
 			},
 		);
 		importCampaignTemplate(game, gam, actors);
+		++auxLoad;
+		tlkImporter.closeAux();
 		worldMapArray = newWorldMap;
 		logger.message(
 			"Boot",
@@ -3030,6 +3055,7 @@ export async function bootEngine({
 		game,
 		createPartyMember,
 		loadCampaignTemplate,
+		openSaveAux,
 		prefetchClassAbilities,
 		moveInventoryItem,
 		slotLayout,

@@ -13,9 +13,12 @@
 // conversion to core/Streams DataStream follows. Record shape unchanged.
 
 import { BinaryFormatError } from "./../../core/errors.js";
+import { ieStrRef } from "../../core/ie_types.js";
 import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { STRING_FLAGS as SF } from "../../core/StringMgr.js";
 import { IE } from "../../includes/ie_stats.js";
+import { TlkOverride } from "./TlkOverride.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -146,15 +149,6 @@ export async function parseTlk(file, { encoding = "windows-1252" } = {}) {
 	return parseTlkSync(file, { encoding });
 }
 
-const IE_STRREF = Object.freeze({
-	INVALID: 0xffffffff,
-	BIO_START: 62016, // ie_types.h:38
-	BIO_END: 62016 + 5,
-	OVERRIDE_START: 450000,
-	DAYANDMONTH: 15981,
-	FIGHTERTYPE: 10174,
-});
-const SF = Object.freeze({ STRREFON: 1, SOUND: 2, SPEECH: 4, ALLOW_ZERO: 8, RESOLVE_TAGS: 16 });
 const CHARNAMEISGABBER = 26; // GFFlags::CHARNAMEISGABBER
 const IVAR_MAX = 32; // sizeof(ieVariable) - 1
 
@@ -173,8 +167,7 @@ function findToken(tokens, name) {
  * synchronous `Tlk` above); the game state the tokens read is injected:
  *   loadTable, hasFeature, getSpeaker (dialoghandler->GetSpeaker), getGame,
  *   getFirstSelectedActor, getDictionary, getTokenDictionary, getCalendar.
- * Deviations: the override TLK (ieStrRef::OVERRIDE_START / BIO strings) and the
- * string-sound playback are not wired here (audio is a host seam).
+ * The string-sound playback remains a host audio seam.
  */
 export class TLKImporter {
 	constructor(services = {}) {
@@ -193,7 +186,18 @@ export class TLKImporter {
 			});
 		}
 		this.hasEndingNewline = false;
+		this.overrideTlk = null;
 		this.tokenTable = undefined; // ExternalToken's function-static AutoTable
+	}
+
+	/** OpenAux (TLKImporter.cpp:57–69) after the save archive entries are available in memory. */
+	openAux(toh, tot, options) {
+		this.overrideTlk = toh ? new TlkOverride(toh, tot, options) : null;
+		return this.overrideTlk !== null;
+	}
+
+	closeAux() {
+		this.overrideTlk = null;
 	}
 
 	/** Open's trailing-newline probe (:93–95), run once the TLK is readable. */
@@ -230,7 +234,7 @@ export class TLKImporter {
 		const act = this.getActorFromSlot(slot);
 		const clss = act ? act.getActiveClass() : 0;
 		const tab = this.services.loadTable?.("classes");
-		if (!tab) return IE_STRREF.INVALID;
+		if (!tab) return ieStrRef.INVALID;
 		const row = tab.findTableValue("ID", clss, 0);
 		return tab.queryFieldAsStrRef(tab.getRowName(row), "NAME_REF");
 	}
@@ -240,7 +244,7 @@ export class TLKImporter {
 		const act = this.getActorFromSlot(slot);
 		const race = act ? act.getStat(IE.IE_RACE) : 0;
 		const tab = this.services.loadTable?.("racetext");
-		if (!tab) return IE_STRREF.INVALID;
+		if (!tab) return ieStrRef.INVALID;
 		const row = tab.findTableValue("ID", race, 0);
 		return tab.queryFieldAsStrRef(tab.getRowName(row), "NAME");
 	}
@@ -267,9 +271,9 @@ export class TLKImporter {
 				setToken: (k, v) => tokens?.set(k, String(v)),
 				getString: (s) => this.getString(s),
 			});
-			return this.getString(IE_STRREF.DAYANDMONTH, SF.RESOLVE_TAGS);
+			return this.getString(ieStrRef.DAYANDMONTH, SF.RESOLVE_TAGS);
 		}
-		if (Token === "FIGHTERTYPE") return this.getString(IE_STRREF.FIGHTERTYPE, 0);
+		if (Token === "FIGHTERTYPE") return this.getString(ieStrRef.FIGHTERTYPE, 0);
 		// allow this to be used by direct setting of the token
 		if (Token === "CLASS") return this.getString(this.classStrRef(-1), 0);
 		if (Token === "RACE") return this.getString(this.raceStrRef(-1), 0);
@@ -371,17 +375,19 @@ export class TLKImporter {
 		let type = 0;
 		const ref = strref >>> 0;
 		const empty = !(flags & SF.ALLOW_ZERO) && !ref;
-		if (
+		const reserved =
 			empty ||
-			ref >= IE_STRREF.OVERRIDE_START ||
-			(ref >= IE_STRREF.BIO_START && ref <= IE_STRREF.BIO_END)
-		) {
-			// OverrideTLK->ResolveAuxString — the override TLK is not wired (see class note)
-			string = this.services.resolveAuxString?.(ref) ?? "";
-			type = 0;
-		} else {
+			ref >= ieStrRef.OVERRIDE_START ||
+			(ref >= ieStrRef.BIO_START && ref <= ieStrRef.BIO_END);
+		// TLKImporter.cpp:363–372 routes the classic reserved refs to the save table.
+		// EE's combined TOH V2 can also override an existing dialog.tlk entry.
+		const override =
+			reserved || this.overrideTlk?.combined ? this.overrideTlk?.resolveAuxString(ref) : null;
+		if (override != null) {
+			string = override;
+		} else if (!reserved) {
 			const entry = this.services.getEntry?.(ref);
-			if (!entry || !entry.text) return "";
+			if (!entry?.text) return "";
 			type = entry.flags ?? 0;
 			if (type & 1) string = entry.text;
 		}
