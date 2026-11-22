@@ -573,6 +573,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			loadWindow: centeredWindow,
 			getString,
 			gs: eng.guiScript,
+			isEE: eng.isEE,
 		});
 	}
 	const shopping =

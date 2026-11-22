@@ -2,7 +2,13 @@
 
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE } from "../core/Interface.js";
-import { optButton, optCheckbox, optSlider, showOptionsDialog } from "./GUIOPTControls.js";
+import {
+	optButton,
+	optCheckbox,
+	optRadio,
+	optSlider,
+	showOptionsDialog,
+} from "./GUIOPTControls.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
@@ -22,6 +28,14 @@ export const gameplayOptionDefaults = Object.freeze({
 	"Volume Music": 100,
 	"Volume Movie": 100,
 	"Environmental Audio": 1,
+	"Brightness Correction": 0,
+	"Gamma Correction": 0,
+	BitsPerPixel: 16,
+	"Full Screen": 0,
+	"Translucent Shadows": 0,
+	SoftMirrorBlt: 0,
+	SoftSrcKeyBlt: 0,
+	SoftBltFast: 0,
 });
 
 const AUTO_PAUSE = [
@@ -44,7 +58,7 @@ export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
 	optButton(window, svc, 5, 13729, svc.onLoad);
 	optButton(window, svc, 6, 13730, svc.onSave);
-	optButton(window, svc, 7, 17162, null);
+	optButton(window, svc, 7, 17162, () => openVideoOptions(svc));
 	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
 	window.getControl(0x1000000b)?.setText("");
@@ -107,6 +121,83 @@ function openGameplayOptions(svc) {
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
+}
+
+/** OpenVideoOptionsWindow (GUIOPT.py:131–174). EE wires only Full Screen; the
+ * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
+export function openVideoOptions(svc) {
+	const window = svc.loadWindow(6);
+	const controls = { ...svc, helpControl: 33 };
+	if (!svc.isEE) {
+		optSlider(window, controls, {
+			id: 3,
+			label: 35,
+			name: 17129,
+			help: 17203,
+			variable: "Brightness Correction",
+			factor: 4,
+		});
+		optSlider(window, controls, {
+			id: 22,
+			label: 36,
+			name: 17128,
+			help: 17204,
+			variable: "Gamma Correction",
+		});
+		for (const [id, value] of [
+			[5, 16],
+			[6, 24],
+			[7, 32],
+		]) {
+			optRadio(window, controls, {
+				id,
+				label: 37,
+				name: 17205,
+				help: 18038,
+				variable: "BitsPerPixel",
+				value,
+				group: [5, 6, 7],
+			});
+		}
+	}
+	optCheckbox(window, controls, {
+		id: 9,
+		label: svc.isEE ? 15 : 38,
+		name: 17131,
+		help: 18000,
+		variable: "Full Screen",
+	});
+	if (!svc.isEE) {
+		optCheckbox(window, controls, {
+			id: 51,
+			label: 50,
+			name: 20617,
+			help: 20620,
+			variable: "Translucent Shadows",
+		});
+		optCheckbox(window, controls, {
+			id: 40,
+			label: 44,
+			name: 17134,
+			help: 15135,
+			variable: "SoftMirrorBlt",
+		});
+		optCheckbox(window, controls, {
+			id: 41,
+			label: 46,
+			name: 17136,
+			help: 18006,
+			variable: "SoftSrcKeyBlt",
+		});
+		optCheckbox(window, controls, {
+			id: 42,
+			label: 48,
+			name: 17135,
+			help: 18007,
+			variable: "SoftBltFast",
+		});
+	}
+	showOptionsDialog(window, controls, { done: 21, cancel: 32, help: 18038 });
 }
 
 /** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The browser audio

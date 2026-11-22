@@ -325,3 +325,67 @@ for (const [edition, install, env] of [
 		assert.equal(eng.dictionary.get("Volume Music"), 30, "slider position x10 persists");
 	});
 }
+
+for (const [edition, install, env, isEE] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA", false],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE", true],
+]) {
+	test(`BG2 ${edition} Video window Full Screen and BPP controls`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { openVideoOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		openVideoOptions({
+			loadWindow,
+			gs: eng.guiScript,
+			isEE,
+			getString: eng.getString,
+			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+			setOption: (name, value) => eng.setGameplayOption(name, value),
+		});
+		const video = manager.modalWindow();
+		assert.equal(video.windowId, 6, "Video window opens modally");
+		const fullscreen = video.getControl(9);
+		fullscreen.performAction(ControlAction.Click);
+		assert.equal(eng.dictionary.get("Full Screen"), 1, "Full Screen toggles on");
+		if (!isEE) {
+			video.getControl(6).performAction(ControlAction.Click); // 24 bpp
+			assert.equal(eng.dictionary.get("BitsPerPixel"), 24, "BPP radio sets value");
+			assert.equal(video.getControl(6).state, ButtonState.SELECTED);
+			assert.equal(video.getControl(5).state, ButtonState.UNPRESSED, "siblings deselected");
+		}
+	});
+}

@@ -359,3 +359,17 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   no-op seam, so volumes persist for a future consumer. Verified live: the Sound
   window renders the sliders; a data-gated test pins slider position ×10
   persistence on both editions. Video options window pending.
+
+## 2026-11-22 — Video options window completes the Options menu (round 1011)
+
+- The Options Graphics button opens the authored `GUIOPT` window 6
+  (`OpenVideoOptionsWindow`, `GUIOPT.py:131–174`). EE wires only Full Screen;
+  classic adds the brightness (factor 4) / gamma sliders, the BitsPerPixel radio
+  group (16/24/32) via a new `optRadio` helper (`OptRadio` + `PreselectRadioGroup`,
+  `GUIOPTControls.py:101–118`, `GUIOPT.py:116–125`), and the translucent-shadows /
+  software-blit checkboxes. Added the video defaults. These settings persist for
+  a future video consumer (the canvas does not yet apply brightness/gamma/BPP).
+  Verified live: the Graphics window renders sliders, color-depth radios and
+  checkboxes; a data-gated test pins Full Screen toggle and BPP radio selection
+  (with sibling deselection) on both editions. The Options menu is now fully
+  authored: Gameplay, Autopause, Feedback, Audio, Video, Quit, Load, Save.

@@ -67,6 +67,24 @@ export function optCheckbox(window, svc, { id, label, name, help, variable, bit 
 }
 
 /** OptDone / OptCancel (GUIOPTControls.py:109–131). Both close the current window. */
+/** OptRadio (GUIOPTControls.py:101–118) + PreselectRadioGroup (GUIOPT.py:116–125):
+ * a radio group sets the variable to the chosen button's value. */
+export function optRadio(window, svc, { id, label, name, help, variable, value, group }) {
+	const button = window.getControl(id);
+	button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+	button.setTooltip(svc.getString(name));
+	button.value = value;
+	const show = bindHelp(window, svc, button, label, help);
+	button.setAction(ControlAction.Click, () => {
+		svc.setOption(variable, value);
+		for (const sib of group) {
+			window.getControl(sib)?.setState(sib === id ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+		}
+		show();
+	});
+	button.setState(svc.getOption(variable) === value ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+}
+
 export function showOptionsDialog(window, svc, { done, cancel, help }) {
 	window.getControl(svc.helpControl).setText(svc.getString(help));
 	const close = () => window.close();
