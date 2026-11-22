@@ -344,14 +344,15 @@ test("Records level-up/export buttons reflect canLevelUp and exportable, and dis
 		[IE.IE_POLYMORPHED, 0],
 		[IE.IE_STATE_ID, 0],
 	]);
-	const actor = { getStat: (key) => stats.get(key) ?? 0 };
+	const actor = { getStat: (key) => stats.get(key) ?? 0, getScriptName: () => "F", name: "F" };
 	let leveled = 0;
 	let canLevel = true;
 	const services = {
 		getString: (ref) => `[${ref}]`,
-		loadWindow: () => null,
+		loadWindow: (id) => (id === 3 ? manager.createWindow(3, new Region(0, 0, 640, 480)) : null),
+		gameData: { loadTable: () => null },
 		canLevelUp: () => canLevel,
-		onLevelUp: () => leveled++,
+		levelUp: () => leveled++,
 	};
 	bindRecordsWindow(records, actor, services);
 	assert.equal(records.getControl(37).text, "[7175]");
@@ -366,7 +367,7 @@ test("Records level-up/export buttons reflect canLevelUp and exportable, and dis
 		"export enabled when exportable",
 	);
 	records.getControl(37).performAction(ControlAction.Click);
-	assert.equal(leveled, 1, "level-up click dispatches onLevelUp");
+	assert.equal(leveled, 1, "level-up click opens the window and applies the level-up");
 
 	// not enough XP → level-up disabled; dead → export disabled
 	canLevel = false;

@@ -426,3 +426,21 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   the NPC line and four numbered replies in the message window; clicking a reply
   advances the dialog. The interim DOM panel remains the fallback when no
   authored pane is loaded.
+
+## 2026-11-22 — Level-up information window first slice (round 1015)
+
+- Ported `GUIScripts/LevelUp.js`: `OpenLevelUpWindow` (`LevelUp.py:52–277`) loads
+  the authored `GUIREC` window 3, hides the "Character Generation" title
+  (`:60–62`, control 0x1000007e), sets the name/class-title labels, and shows the
+  level-up news in the info textarea (110) with Information (125) and Accept (0)
+  buttons. `GetLevelUpNews` (`:319–440`) reports the HP, saving-throw, THAC0 and
+  lore improvements (the spell/proficiency/skill/backstab/lay-on-hands limbs await
+  their sub-windows). The Records Level Up button now opens this window instead of
+  the direct auto-level seam.
+- Deviation (first slice): the engine `levelUp` is atomic, so the level-up is
+  applied on open (mirroring the irreversible setup phase upstream) and Done is
+  enabled immediately; the proficiency/skill/spell selection buttons stay disabled
+  pending their sub-windows (the engine auto-assigns them). Verified live: a
+  fighter with sufficient XP opens the window showing proficiency slots, skills
+  and the save-improvement news, and Accept closes it; data-gated tests pin the
+  level application, news and Done on both editions, plus synthetic news tests.
