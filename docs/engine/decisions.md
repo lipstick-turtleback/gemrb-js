@@ -499,3 +499,16 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   the visual button reach the engine `Button.OnMouseUp` correctly. The DOM caption
   target positioning for nested modal windows remains an accessibility nuance
   (keyboard/assistive activation); mouse interaction is faithful.
+
+## 2026-11-22 — Records BAM buttons mount as aligned DOM targets (round 1020)
+
+- Fixed the nested-modal DOM caption positioning nuance from rounds 1018–1019:
+  the level-up proficiency +/- and info buttons were drawn on canvas but never
+  DOM-mounted, because the records overlay was absent from `mountWindow`'s BAM
+  button branch. Added `records` to that branch (mount once, like the bottom pane,
+  so buttons gain actions after the async window open). The proficiency buttons
+  now mount as DOM click targets aligned with their canvas positions, enabling
+  both mouse and keyboard/assistive activation. Verified live: clicking the DOM
+  "+" button raises a star and decrements points-left (Bastard Sword 0→1, points
+  1→0) with a visible focus border. (The earlier probe confusion was duplicate
+  window-id 3 across the GUIW action bar and GUIREC level-up overlays.)

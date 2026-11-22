@@ -767,7 +767,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
 			} else if (
-				(inventory || options || store || hud || bottom || dialogButton) &&
+				(inventory || options || store || hud || bottom || dialogButton || records) &&
 				ctrl.ControlType === ControlType.BUTTON &&
 				((inventory && window === win) ||
 					ctrl.supportsAction(ControlAction.Click) ||
@@ -776,7 +776,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 					// Mount every bottom-pane button once: the action row changes with the
 					// selected PC/sub-row, so an empty slot now may gain an action later.
 					bottom ||
-					dialogButton)
+					dialogButton ||
+					records)
 			) {
 				updates.push(
 					mountCaption(
