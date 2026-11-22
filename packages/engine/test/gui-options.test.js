@@ -20,6 +20,8 @@ import {
 	Region,
 	WindowManager,
 } from "@grb/engine";
+import { Button } from "../src/core/GUI/Button.js";
+import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
@@ -160,3 +162,45 @@ for (const [edition, install, env] of [
 		assert.equal(said.at(-1), HCStrings.ApUnusable + AUTOPAUSE.TRAP);
 	});
 }
+
+test("Options Quit opens the Save/Quit/Cancel confirmation and dispatches", () => {
+	const manager = new WindowManager();
+	const options = manager.createWindow(2, new Region(0, 0, 300, 300));
+	let quit;
+	for (const cid of [5, 6, 7, 8, 9, 10, 11]) {
+		const b = new Button(new Region(10, cid * 22, 80, 20));
+		b.controlId = cid;
+		options.addSubview(b);
+		if (cid === 10) quit = b;
+	}
+	const loadWindow = (id) => {
+		assert.equal(id, 5);
+		const w = manager.createWindow(5, new Region(0, 0, 300, 200));
+		for (const cid of [0, 1, 2]) {
+			const b = new Button(new Region(10, cid * 25, 80, 20));
+			b.controlId = cid;
+			w.addSubview(b);
+		}
+		const label = new Label(new Region(10, 90, 200, 40));
+		label.controlId = 3;
+		w.addSubview(label);
+		return w;
+	};
+	let quitCalled = 0;
+	let saveCalled = 0;
+	bindOptionsWindow(options, {
+		loadWindow,
+		getString: (ref) => `[${ref}]`,
+		onQuit: () => quitCalled++,
+		onSave: () => saveCalled++,
+	});
+	assert.equal(quit.text, "[13731]");
+	quit.performAction(ControlAction.Click);
+	const msg = manager.modalWindow();
+	assert.equal(msg.windowId, 5, "Quit confirmation opens modally");
+	assert.equal(msg.getControl(3).text, "[16456]");
+	assert.equal(msg.getControl(1).text, "[15417]", "Quit Game button");
+	msg.getControl(1).performAction(ControlAction.Click);
+	assert.equal(quitCalled, 1, "Quit dispatches onQuit");
+	assert.equal(manager.modalWindow(), null, "confirmation closes");
+});

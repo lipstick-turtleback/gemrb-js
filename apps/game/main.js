@@ -1216,6 +1216,8 @@ async function boot(gameFilesystem, label, source = {}) {
 					? {
 							onLoad: () => loadButton.click(),
 							onSave: saves ? () => saveButton.click() : null,
+							// QuitGame (GUIOPT.py:275–284): return to the boot/start screen.
+							onQuit: () => window.location.assign(window.location.pathname),
 							getOption: getGameplayOption,
 							setOption: (name, value) => eng.setGameplayOption(name, value),
 							isDifficultyLocked: () =>

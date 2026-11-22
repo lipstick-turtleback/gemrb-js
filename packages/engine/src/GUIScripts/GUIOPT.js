@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { WindowAction } from "../core/GUI/Window.js";
+import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE } from "../core/Interface.js";
 import { optButton, optCheckbox, optSlider, showOptionsDialog } from "./GUIOPTControls.js";
 
@@ -32,13 +32,30 @@ const AUTO_PAUSE = [
 /** InitOptionsWindow (GUIOPT.py:32–75), BG2 and BG2:EE. */
 export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 11, 10308, () => window.close());
-	optButton(window, svc, 10, 13731, null);
+	optButton(window, svc, 10, 13731, () => openQuitMsgWindow(svc));
 	optButton(window, svc, 5, 13729, svc.onLoad);
 	optButton(window, svc, 6, 13730, svc.onSave);
 	optButton(window, svc, 7, 17162, null);
 	optButton(window, svc, 8, 17164, null);
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
 	window.getControl(0x1000000b)?.setText("");
+}
+
+/** OpenQuitMsgWindow (GUIOPT.py:241–273): Save / Quit / Cancel confirmation. */
+function openQuitMsgWindow(svc) {
+	const window = svc.loadWindow(5);
+	if (!window) return;
+	optButton(window, svc, 0, 15589, () => {
+		window.close();
+		svc.onSave?.();
+	});
+	optButton(window, svc, 1, 15417, () => {
+		window.close();
+		svc.onQuit?.();
+	});
+	optButton(window, svc, 2, 13727, () => window.close());
+	window.getControl(3)?.setText(svc.getString(16456));
+	window.displayModal(ModalShadow.Gray);
 }
 
 /** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */

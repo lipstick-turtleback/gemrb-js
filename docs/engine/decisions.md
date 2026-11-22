@@ -302,3 +302,14 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   branch) and deferred it: the engine `slotTable` QuerySlot/QuerySlotType
   indexing (row vs slot-index) makes quiver enumeration unreliable — a deeper
   engine slot-table concern outside the CHU UI port scope.
+
+## 2026-11-22 — Options Quit confirmation window (round 1007)
+
+- The Options Quit Game button (control 10) opens the authored `GUIOPT` window 5
+  (`OpenQuitMsgWindow`, `GUIOPT.py:241–273`): Save (15589) → save seam, Quit
+  (15417) → `onQuit`, Cancel (13727) → close, and the "Do you wish to save before
+  quitting?" message (16456), shown modally. The host `onQuit` returns to the
+  boot/start screen (`location.assign(pathname)`), mirroring `QuitGame` +
+  `SetNextScript("Start")`. Verified live: the circular BG2 quit dialog renders
+  over Options; Cancel closes it. A synthetic test pins the modal, buttons and
+  Quit dispatch. Video/Audio/Feedback option windows remain pending.
