@@ -80,6 +80,14 @@ export class TextContainer extends View {
 		this.layoutContents();
 	}
 
+	/** SetColors (TextContainer.cpp) — the foreground/background palette used by
+	 * selectable option spans (SpanSelector hover/selection). null fg → control color. */
+	setColors(fg, bg) {
+		this.fgColor = fg ?? null;
+		this.bgColor = bg ?? null;
+		this.markDirty();
+	}
+
 	layoutContents() {
 		const { font, text, margin } = this;
 		const width = this.frame.w - margin.left - margin.right;

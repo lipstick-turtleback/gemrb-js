@@ -9,11 +9,12 @@
 
 import { BitOp } from "../globals.js";
 import { Point, Region } from "../Region.js";
+import { Color } from "../RGBAColor.js";
 import { Control, ControlType } from "./Control.js";
 import { ScrollView } from "./ScrollView.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
 import { TextContainer } from "./TextSystem/TextContainer.js";
-import { AutoresizeFlags, ViewFlags } from "./View.js";
+import { AutoresizeFlags, View, ViewFlags } from "./View.js";
 
 /** TextArea flags (TextArea.h:225–227). */
 export const TextAreaFlags = Object.freeze({
@@ -21,6 +22,82 @@ export const TextAreaFlags = Object.freeze({
 	ClearHistory: 2, // purge old data as new data is added
 	Editable: 4, // text is editable
 });
+
+/** TextArea::SpanSelector (TextArea.cpp:18–208) — a vertical stack of selectable
+ * option spans (dialog replies / listbox rows). Each option is a TextContainer;
+ * hover and selection recolor the span, and selecting reports the option's value
+ * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable).
+ * The ContentContainer base is reduced to a View stack (the port's TextContainer
+ * lays out a single run); mouse hit-testing is projected by the host. */
+export class SpanSelector extends View {
+	constructor(ta, opts, numbered, margin) {
+		super(new Region(0, 0, ta.frame.w, 0));
+		this.ta = ta;
+		this.size = opts.length;
+		this.margin = margin;
+		this.selected = -1;
+		this.hoverSpan = null;
+		this.selectedSpan = null;
+		this.spans = [];
+		const width = Math.max(ta.frame.w - margin.left - margin.right, 0);
+		let y = margin.top;
+		for (let i = 0; i < opts.length; i++) {
+			const span = new TextContainer(new Region(margin.left, y, width, 0), ta.font);
+			span.setText(numbered ? `${i + 1}. - ${opts[i]}` : opts[i]);
+			span.setColors(ta.colors.options, ta.colors.background);
+			this.addSubview(span);
+			this.spans.push(span);
+			y += span.frame.h;
+		}
+		this.setFrameSize({ w: ta.frame.w, h: y + margin.bottom });
+	}
+
+	numOpts() {
+		return this.size;
+	}
+
+	textAtIndex(idx) {
+		return idx >= 0 && idx < this.spans.length ? this.spans[idx] : null;
+	}
+
+	/** MakeSelection (TextArea.cpp:131–152). */
+	makeSelection(idx) {
+		const span = this.textAtIndex(idx);
+		if (span === this.selectedSpan) return;
+		if (this.selectedSpan && this.selectedSpan !== span) {
+			this.selectedSpan.setColors(this.ta.colors.options, this.ta.colors.background);
+		}
+		this.selectedSpan = span;
+		if (span) span.setColors(this.ta.colors.selected, this.ta.colors.background);
+		this.selected = idx;
+		this.ta.updateStateWithSelection(idx);
+	}
+
+	/** ClearHover (TextArea.cpp:118–129). */
+	clearHover() {
+		if (!this.hoverSpan) return;
+		const color =
+			this.hoverSpan === this.selectedSpan ? this.ta.colors.selected : this.ta.colors.options;
+		this.hoverSpan.setColors(color, this.ta.colors.background);
+		this.hoverSpan = null;
+	}
+
+	/** OnMouseOver (TextArea.cpp:171–185) — host projects the hovered span. */
+	hover(span) {
+		this.clearHover();
+		if (span) {
+			this.hoverSpan = span;
+			span.setColors(this.ta.colors.hover, this.ta.colors.background);
+		}
+	}
+
+	/** OnKeyPress (TextArea.cpp:107–116): digits 1–9 select the matching option. */
+	onKeyPress(chr) {
+		if (chr < "1" || chr > "9") return false;
+		this.makeSelection(Number(chr) - 1);
+		return true;
+	}
+}
 
 /** TextArea (TextArea.cpp) — a multi-line text Control with an optional scrollbar. */
 export class TextArea extends Control {
@@ -30,6 +107,16 @@ export class TextArea extends Control {
 		this.font = font;
 		this.capsFont = capsFont;
 		this.textColor = null;
+		// TextArea.cpp:217–219 — selectable-option palette (GUIColors TA_LB_*,
+		// vendored defaults; the host may override from displaymsg.getColor).
+		this.colors = {
+			options: new Color(0xd7d7d7ff),
+			hover: new Color(0xffb400ff),
+			selected: new Color(0x376400ff),
+			background: null,
+		};
+		this.values = [];
+		this.selectOptions = null;
 		// TextArea.cpp:206–212 — the markup parser carries the text attributes.
 		this.parser = new GemMarkupParser();
 		this.scrollbar = null;
@@ -129,6 +216,38 @@ export class TextArea extends Control {
 		const resized = frame.w !== this.frame.w || frame.h !== this.frame.h;
 		super.setFrame(frame);
 		if (resized) this.updateTextFrame();
+	}
+
+	/** SetSelectOptions (TextArea.cpp:228–262) — install selectable dialog/listbox
+	 * options below the current text. `opts` are {value, text} pairs; `numbered`
+	 * prefixes "N. - ". The span stack reports the chosen value via UpdateState. */
+	setSelectOptions(opts, numbered = false) {
+		this.clearSelectOptions();
+		this.values = opts.map((o) => o.value);
+		const margin = { top: this.lineHeight(), right: 40, bottom: 10, left: 40 };
+		this.selectOptions = new SpanSelector(
+			this,
+			opts.map((o) => o.text),
+			numbered,
+			margin,
+		);
+		// sit below the dialog text (dialogBeginNode); the host scrolls it into view
+		this.selectOptions.setFrameOrigin(new Point(0, this.textContainer.frame.h));
+		this.scrollview.addSubviewInFrontOfView(this.selectOptions);
+		this.updateTextFrame();
+		this.markDirty();
+	}
+
+	/** ClearSelectOptions (TextArea.cpp) — drop the option stack and its values. */
+	clearSelectOptions() {
+		this.selectOptions?.removeFromSuperview();
+		this.selectOptions = null;
+		this.values = [];
+	}
+
+	/** UpdateStateWithSelection (TextArea.cpp) — report the chosen option's value. */
+	updateStateWithSelection(idx) {
+		this.setValue(idx >= 0 && idx < this.values.length ? this.values[idx] : 0xffffffff);
 	}
 
 	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar. */

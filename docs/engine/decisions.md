@@ -392,3 +392,21 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   faithful CONTINUE button that advances the dialog; a synthetic test pins the
   button labels, dispatch and hide. The dialog options in-textarea listbox remains
   pending (interim DOM panel handles choices).
+
+## 2026-11-22 — SpanSelector foundation for in-textarea dialog options (round 1013)
+
+- Ported the selectable-option foundation for the authored dialog/listbox:
+  `TextArea.SpanSelector` (`TextArea.cpp:18–208`) — a vertical stack of option
+  `TextContainer` spans with numbered prefixes ("N. - "), hover/selection
+  recoloring (`MakeSelection`/`ClearHover`/`OnMouseOver`), and digit 1–9 keyboard
+  selection (`OnKeyPress`). Selecting reports the option's value back through
+  `UpdateStateWithSelection` (`TextArea.cpp`) → `SetValue` (the bound dictionary
+  variable, e.g. DialogChoose). `TextArea.SetSelectOptions`/`ClearSelectOptions`
+  (`TextArea.cpp:228–262`) install the stack below the dialog text; added
+  `TextContainer.SetColors` and the TA_LB option/hover/selected palette
+  (`TextArea.cpp:217–219`, vendored GUIColors). The ContentContainer base is
+  reduced to a View stack (the port's TextContainer lays out a single run);
+  mouse hit-testing and canvas projection are the host's next step. Three
+  synthetic tests pin layout, selection/value reporting, recoloring, keyboard
+  and hover. The interim DOM panel still handles dialog choices until the host
+  projects these spans into the message window.
