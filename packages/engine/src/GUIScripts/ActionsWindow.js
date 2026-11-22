@@ -726,6 +726,14 @@ export function bindActionsWindow(win, svc) {
 	/** UpdateActionsWindow (ActionsWindow.py:384–547). */
 	function refresh() {
 		const selected = game.selected.length;
+		// UpdateActionsWindow resets each button before redrawing (ActionsWindow.py:425–431)
+		// so a new selection doesn't keep the previous PC's icons/tooltips in empty slots.
+		for (const btn of buttons) {
+			btn.setText("");
+			btn.setTooltip("");
+			btn.setPicture(null);
+			btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+		}
 		if (selected === 0) {
 			setActionLevel(UAW.STANDARD);
 			emptyControls();

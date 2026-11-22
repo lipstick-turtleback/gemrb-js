@@ -729,7 +729,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				((inventory && window === win) ||
 					ctrl.supportsAction(ControlAction.Click) ||
 					(store && ctrl.font) ||
-					((hud || bottom) && ctrl.tooltip))
+					((hud || bottom) && ctrl.tooltip) ||
+					// Mount every bottom-pane button once: the action row changes with the
+					// selected PC/sub-row, so an empty slot now may gain an action later.
+					bottom)
 			) {
 				updates.push(
 					mountCaption(

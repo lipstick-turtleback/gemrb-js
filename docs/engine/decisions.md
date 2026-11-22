@@ -207,3 +207,22 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   return on both GUIW packs; the gui-hud Use assertion updated for the authored
   sub-row. The action bar's standard, spell, and equipment rows are now all
   authored; remaining UAW levels (quick weapon/item ability selection) pending.
+
+## 2026-11-22 — Action-bar selection refresh and bottom-pane button mounting (round 1001)
+
+- Investigated a suspected action-bar selection-sync bug; the engine binding
+  was correct (a created mage's starting kit includes SW1H01, so its weapon
+  icon legitimately matches the fighter's). Two real improvements landed:
+  - `ActionsWindow.refresh` now resets each button's text/tooltip/picture
+    before redrawing, mirroring `UpdateActionsWindow` (`ActionsWindow.py:425–431`),
+    so switching PCs never leaves the previous PC's icon in an empty slot.
+  - Host projection fix (`gui-window.js`): `mountWindow` built the DOM button
+    set once, so an action slot that was empty at first mount (e.g. the
+    fighter's `ACT_NONE` slot 6) never gained a DOM element when a later
+    selection put an action there (the mage's Cast). The bottom pane now
+    mounts every button once and lets the per-refresh update show/hide it.
+    Verified live: a mage with memorized spells opens the spell sub-row
+    (Magic Missile/Shield icons + memo counts) via a real pointer click on Cast.
+- Note: synthetic `element.click()` (detail 0) only drives the keyboard/assistive
+  path; action buttons dispatch through the pointer capture path, so browser
+  checks must use real mouse clicks.
