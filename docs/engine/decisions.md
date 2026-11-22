@@ -347,3 +347,15 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   cover boot-time calls. Verified live: Options → Gameplay → Feedback renders
   the sliders and checkboxes reflecting 126 (to-hit off); a data-gated test pins
   the to-hit bit toggle on both editions. Video/Audio option windows pending.
+
+## 2026-11-22 — Audio options window (round 1010)
+
+- The Options Sound button opens the authored `GUIOPT` window 7
+  (`OpenAudioOptionsWindow`, `GUIOPT.py:208–232`): five volume sliders
+  (Ambients/SFX/Voices/Music/Movie, factor 10 → 0–100), the classic-only
+  Environmental Audio checkbox, a disabled Character Sounds button (sub-window
+  pending), and Done/Cancel. Added the volume defaults (100) and Environmental
+  Audio (1) to `gameplayOptionDefaults`. The browser audio service is a skipped
+  no-op seam, so volumes persist for a future consumer. Verified live: the Sound
+  window renders the sliders; a data-gated test pins slider position ×10
+  persistence on both editions. Video options window pending.

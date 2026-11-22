@@ -266,3 +266,62 @@ for (const [edition, install, env] of [
 		assert.equal(after & ~1, before & ~1, "other bits unchanged");
 	});
 }
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} Audio window volume sliders persist`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { openAudioOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		openAudioOptions({
+			loadWindow,
+			gs: eng.guiScript,
+			getString: eng.getString,
+			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+			setOption: (name, value) => eng.setGameplayOption(name, value),
+		});
+		const audio = manager.modalWindow();
+		assert.equal(audio.windowId, 7, "Audio window opens modally");
+		const music = audio.getControl(4);
+		assert.ok(music, "Volume Music slider present");
+		music.setPosition(3);
+		music.performAction(ControlAction.ValueChange);
+		assert.equal(eng.dictionary.get("Volume Music"), 30, "slider position x10 persists");
+	});
+}

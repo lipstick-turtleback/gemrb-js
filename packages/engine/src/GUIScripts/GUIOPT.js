@@ -16,6 +16,12 @@ export const gameplayOptionDefaults = Object.freeze({
 	"Effect Text Level": 126,
 	"GUI Feedback Level": 5,
 	"Locator Feedback Level": 2,
+	"Volume Ambients": 100,
+	"Volume SFX": 100,
+	"Volume Voices": 100,
+	"Volume Music": 100,
+	"Volume Movie": 100,
+	"Environmental Audio": 1,
 });
 
 const AUTO_PAUSE = [
@@ -39,7 +45,7 @@ export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 5, 13729, svc.onLoad);
 	optButton(window, svc, 6, 13730, svc.onSave);
 	optButton(window, svc, 7, 17162, null);
-	optButton(window, svc, 8, 17164, null);
+	optButton(window, svc, 8, 17164, () => openAudioOptions(svc));
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
 	window.getControl(0x1000000b)?.setText("");
 }
@@ -101,6 +107,35 @@ function openGameplayOptions(svc) {
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
+}
+
+/** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The browser audio
+ * service is a skipped no-op seam, so volumes persist for a future consumer. */
+export function openAudioOptions(svc) {
+	const window = svc.loadWindow(7);
+	const controls = { ...svc, helpControl: 14 };
+	for (const [id, label, name, help, variable] of [
+		[1, 16, 16514, 18008, "Volume Ambients"],
+		[2, 17, 16515, 18009, "Volume SFX"],
+		[3, 18, 16512, 18010, "Volume Voices"],
+		[4, 19, 16511, 18011, "Volume Music"],
+		[22, 20, 16546, 18012, "Volume Movie"],
+	]) {
+		optSlider(window, controls, { id, label, name, help, variable, factor: 10 });
+	}
+	// Environmental Audio is classic-only (GUIOPT.py:227–228).
+	if (window.getControl(26)) {
+		optCheckbox(window, controls, {
+			id: 26,
+			label: 28,
+			name: 20689,
+			help: 18022,
+			variable: "Environmental Audio",
+		});
+	}
+	// Character Sounds sub-window pending.
+	optButton(window, svc, 13, 17778, null);
+	showOptionsDialog(window, controls, { done: 24, cancel: 25, help: 18040 });
 }
 
 /** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
