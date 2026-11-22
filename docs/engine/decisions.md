@@ -469,3 +469,21 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   tests pin spend/refund/save on both editions. The window star/button projection,
   kit-column max and BG1 profsmax limbs are pending; the level-up window will drive
   this core next.
+
+## 2026-11-22 — Proficiency allocation wired into the level-up window (round 1018)
+
+- `OpenLevelUpWindow` now drives `setupProfsSelection`: the first seven weapprof
+  weapons render their name labels (0x10000000+24+i), +/- buttons (i*2+1/i*2+2 →
+  increment/decrement), star NO_IMAGE flags (i*5+j+48), the points-left label
+  (0x10000000+36, capped to assignable points), and info buttons (112+i → weapon
+  description in the textarea). Done calls `sel.save(pc)` before closing. Skill/
+  spell buttons stay disabled pending their sub-windows.
+- Fixed the async-modal repaint: `OpenLevelUpWindow` is async (awaits the engine
+  level-up), so the host repaint after the click ran before `displayModal`; added
+  a `repaint` service called after the modal opens and after each proficiency
+  redraw, so the Records window is correctly dimmed/inert under the level-up modal
+  (matching the sync Export/KitInfo windows). Verified live: the level-up window
+  renders cleanly over a dimmed Records window with weapon names, +/- buttons,
+  points-left and the proficiency news. The star BAM mounting and click hit-testing
+  in the records overlay are host nuances still to refine; the allocation core is
+  pinned headlessly (gui-profs.test.js).

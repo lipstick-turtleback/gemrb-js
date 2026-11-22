@@ -595,6 +595,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			createString: eng.createString,
 			canLevelUp: (a) => eng.canLevelUp(a)?.can ?? false,
 			levelUp: (a) => eng.levelUp(a),
+			repaint: () => repaint(),
 			onLevelUp: services.onLevelUp,
 			onExport: services.onExport,
 			saveCharacter: services.saveCharacter,

@@ -7,11 +7,13 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
 import { IE } from "../includes/ie_stats.js";
 import { getActorClassTitle } from "./GUICommon.js";
+import { setupProfsSelection } from "./LUProfsSelection.js";
 
 /** GetLevelUpNews (LevelUp.py:319–440) — the stat improvements gained on level up.
  * The port covers HP, saving throws, THAC0 and lore; the spell-slot, proficiency,
@@ -70,18 +72,66 @@ export async function openLevelUpWindow(pc, services) {
 	info?.setText(getString(13707));
 	info?.setAction(ControlAction.Click, () => area?.setText(news));
 
+	// Proficiency allocation (LUProfsSelection): the first seven weapons, +/- buttons
+	// and stars; scrolling and the skill/spell sub-windows are pending.
+	const className = result?.classes?.[0]?.name ?? "";
+	const sel = setupProfsSelection(pc, gameData, className, result?.profPoints ?? 0);
+	const NUM = 7;
+	if (sel) {
+		// cap points to what can actually be assigned (SetupProfsWindow:281–283)
+		let assignable = 0;
+		for (const r of sel.rows) assignable += Math.max(0, r.max - r.current);
+		let points = Math.min(result?.profPoints ?? 0, assignable);
+		const redraw = () => {
+			window.getControl(0x10000000 + 36)?.setText(String(points));
+			for (let i = 0; i < NUM; i++) {
+				const r = sel.rows[i];
+				window.getControl(0x10000000 + 24 + i)?.setText(r ? getString(r.name) : "");
+				const plus = window.getControl(i * 2 + 1);
+				const minus = window.getControl(i * 2 + 2);
+				const usable = r && r.max > 0;
+				plus?.setState(usable ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+				minus?.setState(usable ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+				for (let j = 0; j < 5; j++) {
+					const star = window.getControl(i * 5 + j + 48);
+					star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
+				}
+			}
+			services.repaint?.();
+		};
+		for (let i = 0; i < NUM; i++) {
+			window.getControl(i * 2 + 1)?.setAction(ControlAction.Click, () => {
+				if (points > 0 && sel.increment(i)) {
+					points--;
+					redraw();
+				}
+			});
+			window.getControl(i * 2 + 2)?.setAction(ControlAction.Click, () => {
+				if (sel.decrement(i)) {
+					points++;
+					redraw();
+				}
+			});
+			window.getControl(112 + i)?.setAction(ControlAction.Click, () => {
+				if (sel.rows[i]) area?.setText(getString(sel.rows[i].desc));
+			});
+		}
+		redraw();
+	}
+
 	const done = window.getControl(0);
 	done?.setText(getString(11962));
-	done?.setAction(ControlAction.Click, () => window.close());
+	done?.setAction(ControlAction.Click, () => {
+		sel?.save(pc);
+		window.close();
+	});
 	done?.setState(ButtonState.UNPRESSED);
 
-	// Proficiency / skill / spell selection buttons await their sub-windows.
-	for (const id of [
-		1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 21, 22, 23, 24, 112, 113, 114, 115, 116, 117, 118, 120, 121,
-		122, 123, 126,
-	]) {
+	// Skill / spell selection buttons await their sub-windows.
+	for (const id of [17, 18, 19, 20, 21, 22, 23, 24, 120, 121, 122, 123, 126]) {
 		window.getControl(id)?.setState(ButtonState.DISABLED);
 	}
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
+	services.repaint?.();
 }
