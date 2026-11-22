@@ -56,6 +56,7 @@ import {
 	AUTOPAUSE,
 	canMoveItem,
 	compressSave,
+	getDraggedItem,
 	ItemTypeTable,
 	loadGemRBFeatures,
 	mouseScrollSpeed,
@@ -86,6 +87,7 @@ import {
 	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
+import { reduceToHalf } from "./core/Orientation.js";
 import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
@@ -133,6 +135,9 @@ import {
 } from "./data/unhardcoded/index.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
+import { GS } from "./GUIScripts/MessageWindow.js";
+import { UAW } from "./includes/ie_action.js";
+import { IE_CURSOR } from "./includes/ie_cursors.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
@@ -992,7 +997,7 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  */
 /**
  * LoadGemRBINI's feature half for a GameType (Interface.cpp:1497–1591): parse the vendored
- * `unhardcoded/<gameType>/gemrb.ini` and return a hasFeature(flag) predicate.
+ * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
  */
 function loadGemRBINI(gameType, logger = mainLogger) {
 	const text = (gameType === "bg2ee" ? UNHARDCODED_BG2EE : UNHARDCODED_BG2)["gemrb.ini"];
@@ -1005,8 +1010,7 @@ function loadGemRBINI(gameType, logger = mainLogger) {
 		"Loading game type-specific GemRB setup '{}'",
 		`unhardcoded/${gameType}/gemrb.ini`,
 	);
-	const features = loadGemRBFeatures(parseIni(text));
-	return (flag) => features.has(flag);
+	return parseIni(text);
 }
 
 export async function bootEngine({
@@ -1047,7 +1051,9 @@ export async function bootEngine({
 	// vendored unhardcoded/<GameType> set, because our search path mounts bg2ee's set first for
 	// every game (game-sources.js), which would hand the classic demo EE's HasEEEffects=1.
 	// A host may still inject `hasFeature` (tests).
-	const hf = hasFeature ?? loadGemRBINI(gameType, logger);
+	const gameIni = loadGemRBINI(gameType, logger);
+	const features = loadGemRBFeatures(gameIni);
+	const hf = hasFeature ?? ((flag) => features.has(flag));
 	Spellbook.initializeSpellbook(hf); // static book-type init (Spellbook.cpp:42–55)
 
 	// --- game clock (Interface.cpp:895–914 ReadGameTimeTable) ---
@@ -1100,7 +1106,7 @@ export async function bootEngine({
 	let scriptTextQueue = Promise.resolve();
 	// Actions.cpp:1656–1671/1750–1788 pass (target, strref, flags), not
 	// (text, actor). Resolve TLK asynchronously in dispatch order and carry
-	// DS_HEAD to the host so scripted speech can be anchored to its speaker.
+	// DS_HEAD/DS_AREA into the source's overhead queue (GSUtils.cpp:515–520).
 	const displayScriptString = (target, strref, flags = 0) => {
 		if (typeof target === "number" && strref === undefined) {
 			emitString(`Experience: ${target}`, null);
@@ -1109,6 +1115,10 @@ export async function bootEngine({
 		if (!Number.isInteger(strref) || strref < 0 || strref === 0xffffffff) return;
 		scriptTextQueue = scriptTextQueue.then(async () => {
 			const text = await prefetchString(strref);
+			if (text && target?.overHead && flags & (DSF.HEAD | DSF.AREA)) {
+				target.overHead.setText(text, true, Boolean(flags & DSF.APPEND));
+				if (flags & DSF.AREA) target.overHead.fixPos(new Point(target.Pos));
+			}
 			emitString(text || `#${strref}`, target, {
 				overhead: Boolean(flags & DSF.HEAD),
 				area: Boolean(flags & DSF.AREA),
@@ -1937,9 +1947,7 @@ export async function bootEngine({
 	let eventFlag = 0;
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
-		resetActionBar: null,
-		displayHeadHPNames: null,
-		setCursor: null,
+		updateActionBar: null,
 		resolveKey: null,
 		pulsateBorder: null,
 	};
@@ -1953,6 +1961,17 @@ export async function bootEngine({
 			VideoDriver?.getDisplayRefreshRate?.() ?? 0,
 		);
 	let dialogHandler = null; // assigned after the script runtime exists
+	// Interface.cpp:1194–1223 reads the first frame in each cursor BAM cycle.
+	const cursorRef = gameIni.getKeyAsString("resources", "MainCursorsImage");
+	const scrollRef = gameIni.getKeyAsString("resources", "ScrollCursorBAM");
+	const cursorBam = cache.peekBamFactory(cursorRef);
+	const getCursorSprite = (index) =>
+		cursorBam
+			? cursorBam.getFrame(0, index)
+			: gameData.getAnySprite(cursorRef + String(index).padStart(2, "0"), 0, 0, true);
+	if (!getCursorSprite(IE_CURSOR.IE_CURSOR_NORMAL))
+		logger.warning("GUI", "Cursor art unavailable: {}", cursorRef);
+	let scrollCursor = null;
 	const coreGameControl = new GameControl(new Region(), {
 		get game() {
 			return gameRef.game;
@@ -1987,9 +2006,22 @@ export async function bootEngine({
 			const pause = !(coreGameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS);
 			setPauseImpl(pause);
 		},
-		resetActionBar: () => guiHooks.resetActionBar?.(),
-		displayHeadHPNames: (show) => guiHooks.displayHeadHPNames?.(show),
-		setCursor: (c) => guiHooks.setCursor?.(c),
+		// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
+		resetActionBar: () => {
+			dictionary.set("ActionLevel", UAW.STANDARD);
+			dictionary.delete("FormationPreset");
+			eventFlag |= EF_ACTION;
+		},
+		displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
+		getCursorSprite,
+		setScrollCursor: (orient, frame) => {
+			// Interface.cpp:3616–3622 folds sixteen orientations into eight BAM cycles.
+			scrollCursor =
+				orient === null
+					? null
+					: (cache.peekBamFactory(scrollRef)?.getFrame(frame, (6 - reduceToHalf(orient) / 2) & 7) ??
+						null);
+		},
 		resolveKey: (key, mod) => guiHooks.resolveKey?.(key, mod) ?? false,
 		pulsateBorder: (actor, enable) => guiHooks.pulsateBorder?.(actor, enable),
 		ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
@@ -2771,6 +2803,8 @@ export async function bootEngine({
 		if (v === -2) {
 			dialogHandler.endDialog();
 		} else if (v !== -3) {
+			// Interface.cpp:1935–1938 invokes GUIWORLD.DialogStarted before the first line.
+			if (v === -1) game.setControlStatus(GS.DIALOG, BitOp.OR);
 			dialogHandler.dialogChoose(v);
 			// the last node of a dialog can have a new-dialog action; don't interfere
 			const newvar = dialogDictionary.get("DialogChoose") ?? 0;
@@ -2908,6 +2942,8 @@ export async function bootEngine({
 		// the inventory entry points (DragItem … SetItemIcon, GUIScript.cpp)
 		gameData,
 		getGame: () => gameRef.game,
+		setCurrentContainer,
+		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
 		getPlt: cache.peekPlt,
@@ -2924,7 +2960,7 @@ export async function bootEngine({
 	function handleEvents() {
 		if (eventFlag & EF_ACTION) {
 			eventFlag &= ~EF_ACTION;
-			guiHooks.resetActionBar?.();
+			guiHooks.updateActionBar?.();
 		}
 		if (eventFlag & EF_RESETTARGET) {
 			eventFlag &= ~EF_RESETTARGET;
@@ -3664,6 +3700,19 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
+		/** WindowManager.cpp:478–528: game-window override, hover, then default. */
+		getGameCursor(surface, mouseDown = false) {
+			if (gameControl.inCutscene()) return { sprite: null, hidden: true, grey: false };
+			const override = getDraggedItem(gameData)?.cursor ?? scrollCursor;
+			const world = surface === "world";
+			const hovered = world
+				? coreGameControl.cursor(mouseDown)
+				: surface === "portrait"
+					? coreGameControl.getTargetActionCursor(coreGameControl.getTargetMode())
+					: null;
+			const sprite = override ?? hovered ?? getCursorSprite(Number(mouseDown));
+			return { sprite, hidden: false, grey: world && coreGameControl.isDisabledCursor() };
+		},
 		getQuickWeapon,
 		/** ActionsWindow.py:549–567 selects a quick weapon or arms an attack. */
 		pressQuickWeapon: (actor, slot) =>

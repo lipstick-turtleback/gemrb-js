@@ -104,6 +104,8 @@ export class GameControl {
 		this.formationBaseAngle = 0.0;
 		this.targetMode = TargetMode.None;
 		this.lastCursor = 0;
+		this.cursorIndex = null;
+		this.pointerOverWorld = true;
 		this.vpVector = new Point(0, 0);
 		this.numScrollCursor = 0;
 		this.screenFlags = 1 << ScreenFlags.CenterOnActor; // EnumBitset default
@@ -221,7 +223,7 @@ export class GameControl {
 	clearMouseState() {
 		this.isSelectionRect = false;
 		this.isFormationRotation = false;
-		this.setCursor?.(null);
+		this.cursorIndex = null;
 	}
 
 	/**
@@ -452,9 +454,38 @@ export class GameControl {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
 
-	/** Cursor (GameControl.cpp) — mechanical port, unverified. */
-	cursor() {
-		return this.services.getCursorSprite?.() ?? null;
+	/** DisplayHeadHPNames (GameControl.cpp:651–683). */
+	displayHeadHPNames(show, viewport = this.viewport) {
+		const game = this.services.game;
+		const area = this.currentArea();
+		if (!area) return;
+		const names = this.services.hasFeature?.(GFFlags.NAME_EVERYONE_ON_TAB);
+		if (show && !names) {
+			for (let i = 0; i < game.getPartySize(false); i++) game.getPC(i, true)?.displayHeadHPRatio();
+			return;
+		}
+		for (const actor of area.getActorsInRect(viewport, GA.NO_DEAD | GA.NO_UNSCHEDULED)) {
+			if (!show) actor.overHead.display(false);
+			else if (actor.InParty) actor.displayHeadHPRatio(true);
+			else actor.overHead.setText(actor.getName(), true, false);
+		}
+	}
+
+	/** Port seam for leaving the game viewport over DOM chrome. */
+	setPointerOverWorld(inside) {
+		this.pointerOverWorld = inside;
+		if (inside) return;
+		this.setLastActor(null);
+		if (this.overMe) this.overMe.Highlight = false;
+		this.overMe = null;
+	}
+
+	/** Cursor (GameControl.cpp:1284–1295): explicit override, then the hover frame pair. */
+	cursor(mouseDown = false) {
+		let index = this.cursorIndex;
+		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
+			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown);
+		return index === null ? null : (this.services.getCursorSprite?.(index) ?? null);
 	}
 
 	/**
@@ -630,7 +661,7 @@ export class GameControl {
 			default:
 				break;
 		}
-		if (curIdx !== -1) return this.services.getCursor?.(curIdx) ?? null;
+		if (curIdx !== -1) return this.services.getCursorSprite?.(curIdx) ?? null;
 		return null;
 	}
 
@@ -764,7 +795,7 @@ export class GameControl {
 		const selectedActor = this.getMainSelectedActor();
 		this.isFormationRotation = rotating;
 		this.formationBaseAngle = angleFromPoints(clickPoint, selectedActor.Pos);
-		this.services.setCursor?.(8 /* IE_CURSOR_USE */);
+		this.cursorIndex = IE_CURSOR.IE_CURSOR_USE;
 	}
 
 	/** IsDisabledCursor (GameControl.cpp:1492–1499) — mechanical port, unverified. */
@@ -1057,7 +1088,7 @@ export class GameControl {
 		if (this.overMe) return true;
 		if (states & GEM_MB.ACTION && !this.isFormationRotation) {
 			this.isSelectionRect = true;
-			this.services.setCursor?.(IE_CURSOR.IE_CURSOR_PRESSED);
+			this.cursorIndex = IE_CURSOR.IE_CURSOR_PRESSED;
 		}
 		return true;
 	}
@@ -1255,6 +1286,15 @@ export class GameControl {
 						? this.#guiColor(GUIColors.HOVERTARGETABLE, ip.outlineColor)
 						: this.#guiColor(GUIColors.TRAPCOLOR, ip.outlineColor);
 				ip.Highlight = true;
+			} else if (
+				this.overMe === ip &&
+				this.targetMode === TargetMode.None &&
+				(ip.Type === 2 /* ST_TRIGGER */ || ip.Type === 3) /* ST_TRAVEL */
+			) {
+				// Requested browser affordance: ordinary clickable regions also get
+				// a hover outline; GemRB outlines detected traps here (GameControl.cpp:466–484).
+				ip.Highlight = true;
+				ip.outlineColor = this.#guiColor(GUIColors.HOVERDOOR, ip.outlineColor);
 			}
 		}
 	}
@@ -1734,6 +1774,10 @@ export class GameControl {
 
 	/** UpdateCursor (GameControl.cpp:1349–1490): the cursor over the map, objects and actors. */
 	updateCursor() {
+		// Clear the prior object before early exits on unexplored tiles so the
+		// browser cannot keep a stale hover or act on it after the cursor moves.
+		if (this.overMe) this.overMe.Highlight = false;
+		this.overMe = null;
 		const area = this.currentArea();
 		if (!area) {
 			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
@@ -1754,13 +1798,9 @@ export class GameControl {
 			}
 		}
 		const tm = area.tileMap;
-		let overDoor = this.overMe?.Type === 4 /* ST_DOOR */ ? this.overMe : null;
-		if (overDoor) overDoor.Highlight = false;
-		let overContainer = this.overMe?.Type === 5 /* ST_CONTAINER */ ? this.overMe : null;
-		if (overContainer) overContainer.Highlight = false;
-		overDoor = tm?.getDoor(gameMousePos) ?? null;
+		const overDoor = tm?.getDoor(gameMousePos) ?? null;
 		this.overMe = overDoor;
-		overContainer = null;
+		let overContainer = null;
 		// ignore infopoints and containers beneath doors (pst mortuary door test)
 		if (overDoor) {
 			if (overDoor.visible()) nextCursor = overDoor.getCursor(this.targetMode, this.lastCursor);
@@ -1855,7 +1895,7 @@ export class GameControl {
 	 * The scale screen-clip is the host's (it scales the world buffer).
 	 */
 	willDraw() {
-		this.updateCursor();
+		if (this.pointerOverWorld) this.updateCursor();
 		const updateScripts = !(this.getDialogueFlags() & DF.FREEZE_SCRIPTS);
 		// keep the actor in the spotlight, but only when unpaused
 		if (this.screenFlags & (1 << ScreenFlags.AlwaysCenter) && updateScripts) {

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AreaMap, GA, GFFlags, IE, Point, Region, SearchmapPoint } from "../src/index.js";
+import { AreaMap, GA, GFFlags, IE, Point, Region, SearchmapPoint, TileMap } from "../src/index.js";
 
 const mkActor = (o = {}) => ({
 	InParty: false,
@@ -161,28 +161,23 @@ test("GetRandomEnemySeen pc group picks evil (Map.cpp:417–438)", () => {
 
 // ── ground piles (round 513) ────────────────────────────────────────────────
 
-test("GetPile existing + created container (Map.cpp:440–457)", () => {
+test("GetPile reuses the heap in the searchmap cell (Map.cpp:3237–3254)", () => {
 	const m = new AreaMap("test");
-	const existing = { name: "heap_0.0" };
-	m.tileMap = { getContainer: (name) => (name === "heap_0.0" ? existing : null) };
-	assert.equal(m.getPile(new Point(0, 0)), existing);
-	// no existing → create via the map's own AddContainer (Map.cpp:3247), which
-	// builds a Container and registers it on the tilemap.
-	const registered = [];
-	m.tileMap = { getContainer: () => null, addContainer: (c) => registered.push(c) };
-	const pile = m.getPile(new Point(0, 0));
-	assert.ok(pile, "pile created");
-	assert.equal(pile.getScriptName(), "heap_0.0");
+	m.tileMap = new TileMap();
+	const pile = m.getPile(new Point(34, 29));
+	assert.equal(pile.getScriptName(), "heap_2.2");
+	assert.deepEqual(pile.Pos, new Point(40, 30));
 	assert.equal(pile.containerType, 4 /* IE_CONTAINER_PILE */);
-	assert.ok(pile.BBox, "bbox set");
-	assert.equal(registered.length, 1, "registered on the tilemap");
+	assert.ok(pile.BBox.pointInside(new Point(34, 29)), "pile covers the search cell");
+	assert.equal(m.getPile(new Point(47, 35)), pile);
+	assert.equal(m.tileMap.getContainers().length, 1);
 });
 
-test("AddItemToLocation drops into pile (Map.cpp:459–463)", () => {
+test("AddItemToLocation drops into pile (Map.cpp:3256–3260)", () => {
 	const m = new AreaMap("test");
 	const added = [];
 	const pile = { addItem: (item) => added.push(item) };
-	m.tileMap = { getContainer: () => pile };
+	m.tileMap = { getContainerByPosition: () => pile };
 	m.addItemToLocation(new Point(0, 0), "item1");
 	assert.deepEqual(added, ["item1"]);
 });

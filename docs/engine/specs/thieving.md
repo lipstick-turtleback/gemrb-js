@@ -22,6 +22,16 @@ web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
 ## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–213`)
 
+Select a character with Thieving and press its action-bar button. The button
+arms one Pick mode with the authored self, enemy, dead and hidden filters
+(`ActionsWindow.py:1245–1250`). The hovered target chooses the operation.
+A door or chest shows a lock cursor in Pick mode, a discovered trap takes
+precedence, and an eligible creature shows the pickpocket cursor
+(`GameControl.cpp:1479–1484`, `Door.cpp:327–341`, `Container.cpp:64–78`).
+Left-clicking queues `PickLock`, `RemoveTraps`, or `PickPockets`
+(`GameControl.cpp:1819–1850`). Search reveals traps before disarming them.
+Escape or a stationary right-click cancels the mode.
+
 - `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
   (or the container's `openFailureText` custom string) `FT_ANY`.
 - BG2: `stat = GetStat(IE_LOCKPICKING)`.

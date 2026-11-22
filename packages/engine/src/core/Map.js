@@ -68,7 +68,7 @@ import {
 } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
-import { Container } from "./Scriptable/Container.js";
+import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
@@ -397,15 +397,15 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** GetPile (Map.cpp:440–457) — the ground pile container at a position. */
+	/** GetPile (Map.cpp:3237–3254) — the ground pile in this point's searchmap cell. */
 	getPile(position) {
-		const smPos = new SearchmapPoint(position.x, position.y);
+		const smPos = new SearchmapPoint(position);
 		const pileName = `heap_${smPos.x}.${smPos.y}`;
 		const center = smPos.toNavmapCenter();
-		let container = this.tileMap?.getContainer?.(pileName);
+		let container = this.tileMap?.getContainerByPosition(center, IE_CONTAINER_PILE);
 		if (!container) {
 			// upstream calls the map's own AddContainer (Map.cpp:3247), not a seam
-			container = this.addContainer(pileName, 4 /* IE_CONTAINER_PILE */, null);
+			container = this.addContainer(pileName, IE_CONTAINER_PILE, null);
 			if (!container) return null;
 			container.setPos?.(center);
 			// bounding box covers the search square.
@@ -2029,9 +2029,21 @@ export class AreaMap extends Scriptable {
 		vd.popDrawingBuffer();
 	}
 
-	/** DrawOverheadText (Map.cpp) — mechanical port, unverified (host text raster). */
-	drawOverheadText() {
-		this.services.drawOverheadText?.(this);
+	/** DrawOverheadText (Map.cpp:1183–1200), projected by the host's text layer. */
+	drawOverheadText(render) {
+		if (!render) {
+			this.services.drawOverheadText?.(this);
+			return;
+		}
+		const tileMap = this.tileMap;
+		for (const owner of [
+			...(tileMap?.getInfoPoints() ?? []),
+			...(tileMap?.getContainers() ?? []),
+			...(tileMap?.getDoors() ?? []),
+			...this.actors.toReversed(),
+		]) {
+			owner.overHead?.draw((msg, _height, _pos, _type, anchor) => render(owner, msg, anchor));
+		}
 	}
 
 	/** DrawPortal (Map.cpp) — mechanical port, unverified (host raster). */

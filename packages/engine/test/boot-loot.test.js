@@ -4,8 +4,9 @@
 // resref overload → Map.AddItemToLocation/GetPile, Actor.cpp:5808, Inventory.cpp:842).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView, Point } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { consolidateLoot } from "../src/plugins/GUIScript/GUIScript.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
@@ -82,4 +83,36 @@ test("a dying creature drops its inventory + gold into a ground pile (real disc)
 	assert.equal(gold.Usages[0], 25, "gold amount carried");
 	assert.equal(foe.BaseStats[45], 0, "actor gold zeroed");
 	assert.equal(foe.inventory.Slots[18], null, "sword left the actor");
+});
+
+test("Quick Loot gathers explored heaps and opens a container for the selected PC", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pump } = await bootLootArena();
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "LOOTER" });
+	pc.setPos(new Point(3666, 2878), true);
+	map.addActor(pc, true);
+	eng.game.joinParty(pc);
+	eng.game.selectActor(pc, true, 1);
+	const donor = map.getPile(new Point(3712, 2878));
+	const hiddenPile = map.getPile(new Point(3840, 2878));
+	const pile = map.getPile(pc.Pos);
+	pc.setPos(pile.Pos, true);
+	donor.inventory.addSlotItemRes("SW1H01", -1, 0, 0, 0);
+	hiddenPile.inventory.addSlotItemRes("SW1H01", -1, 0, 0, 0);
+	map.isExplored = (p) => p.equals(donor.Pos);
+	let opened;
+	eng.onContainerOpen = (actor, pile) => {
+		opened = [actor, pile];
+	};
+	assert.equal(consolidateLoot(eng.guiScript), true);
+	assert.ok(
+		eng.scriptRuntime.getCurrentContainer(pc) === pile,
+		"the actor's searchmap cell reuses its pile",
+	);
+	assert.equal(pile.inventory.getSlotItem(0)?.ItemResRef, "SW1H01");
+	assert.equal(donor.inventory.getSlotCount(), 0);
+	assert.equal(hiddenPile.inventory.getSlotCount(), 1);
+	pump(60, pc);
+	assert.ok(opened?.[0] === pc && opened?.[1] === pile, "UseContainer opens the gathered heap");
 });

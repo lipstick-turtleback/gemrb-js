@@ -6,9 +6,11 @@
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
-import { AutoresizeFlags, ViewFlags } from "../core/GUI/View.js";
+import { AutoresizeFlags } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
-import { Region } from "../core/Region.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Point, Region } from "../core/Region.js";
 
 /** GS_* screen flags (GUIDefines.py:176–184) — bits of Game.ControlStatus. */
 export const GS = Object.freeze({
@@ -44,7 +46,7 @@ function mwBG(size, pack, getBackgroundSprite) {
 }
 
 /** Bind the message pane (MessageWindow.py:22–79,154–260).
- * svc: { game, pack, getBackgroundSprite, optionsWin, portraitWin, actionsWin }. */
+ * svc: { game, pack, getBackgroundSprite, optionsWin, portraitWin, actionsWin, maxWidth }. */
 export function bindMessageWindow(win, svc) {
 	const { game, pack, getBackgroundSprite } = svc;
 	const area = win.getControl(1);
@@ -54,10 +56,21 @@ export function bindMessageWindow(win, svc) {
 
 	const expand = win.getControl(0);
 	const contract = win.getControl(3);
+	expand.setTooltip("Expand message log");
+	contract.setTooltip("Collapse message log");
 	// OnLoad resize flags (MessageWindow.py:30,33): the textarea and scrollbar
 	// track the pane height so text stays visible at every dialog size.
 	area.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
-	win.getControl(2)?.setAutoResizeFlags(AutoresizeFlags.ResizeVertical, BitOp.SET);
+	win
+		.getControl(2)
+		?.setAutoResizeFlags(AutoresizeFlags.ResizeRight | AutoresizeFlags.ResizeVertical, BitOp.SET);
+	contract.setAutoResizeFlags(
+		AutoresizeFlags.ResizeBottom | AutoresizeFlags.ResizeRight,
+		BitOp.SET,
+	);
+	// Browser layout caps the log width independently from the action bar. The
+	// authored right-hand controls stay anchored while the message text reflows.
+	const width = Math.min(win.frame.w, svc.maxWidth ?? win.frame.w);
 	const winSizes = { [GS.SMALLDIALOG]: 0, [GS.MEDIUMDIALOG]: 0, [GS.LARGEDIALOG]: 0 };
 	const minimized = new Map();
 	let mtaRestoreSize = null;
@@ -89,14 +102,23 @@ export function bindMessageWindow(win, svc) {
 		if (!(size in winSizes)) return;
 		const { bg, sprite } = mwBG(size, pack, getBackgroundSprite);
 		if (sprite) winSizes[size] = sprite.Frame.h;
-		if (!winSizes[size]) return;
-		if (size !== GS.SMALLDIALOG) {
-			const f = contract.frame;
-			expand.setFrame(new Region(f.x, f.y - (f.h + 6), f.w, f.h));
+		if (!winSizes[size]) {
+			Log(LogLevel.WARNING, "GUI", "Missing {} message-window background {}", pack, bg);
+			return;
 		}
+		const atEnd = area.scrollview.scrollOffset().y <= area.frame.h - area.contentHeight();
 		const frame = win.frame;
 		const diff = frame.h - winSizes[size];
-		win.setFrame(new Region(frame.x, frame.y + diff, frame.w, winSizes[size]));
+		win.setFrame(new Region(frame.x, frame.y + diff, width, winSizes[size]));
+		const f = contract.frame;
+		const y = size === GS.SMALLDIALOG ? f.y : f.y - (f.h + 6);
+		// GUIW13's authored expand/collapse controls overhang the right edge by four pixels.
+		const x = Math.min(f.x, width - f.w);
+		contract.setFrameOrigin(new Point(x, f.y));
+		expand.setFrame(new Region(x, y, f.w, f.h));
+		win.update();
+		win.scrollTo(new Point()); // The message history scrolls inside the fixed chrome.
+		if (atEnd) area.scrollTo(new Point(0, area.frame.h - area.contentHeight()));
 		win.setBackground(sprite);
 		game.setControlStatus(size + gsFlags, BitOp.SET);
 	}
@@ -108,41 +130,37 @@ export function bindMessageWindow(win, svc) {
 
 	/** UpdateControlStatus (MessageWindow.py:177–260). */
 	function updateControlStatus(init = false) {
-		expand.setState(ButtonState.UNPRESSED);
-		contract.setFlags(ViewFlags.Invisible | ViewFlags.Disabled, BitOp.NAND);
-		// PGUP/PGDN hotkeys stay with the host keymap (Control has no registry).
-		expand.setAction(ControlAction.Click, () => {
-			const { rest, expand: size } = gsFlagsOf();
-			setMWSize((size + 1) * 2, rest); // next size up; SetMWSize guards the range
-			updateControlStatus();
-		});
-		contract.setAction(ControlAction.Click, () => {
-			const { rest, expand: size } = gsFlagsOf();
-			setMWSize(Math.floor(size / 2) - 1, rest); // next size down: 6->2, 2->0
-			updateControlStatus();
-		});
 		const { rest, expand: size } = gsFlagsOf();
+		const dialog = Boolean(rest & GS.DIALOG);
 		if (init) {
-			// Owner preference: the pane starts expanded (its authored medium size),
-			// not the single-line small bar, so loading text is visible at once.
-			setMWSize(size === GS.SMALLDIALOG ? GS.MEDIUMDIALOG : size, rest);
+			setMWSize(size, rest);
 			if (game.controlStatus & GS.OPTIONPANE) toggleMinimize(svc.optionsWin, 0);
 			else toggleActionbarClock(false);
 			if (game.controlStatus & GS.PORTRAITPANE) toggleMinimize(svc.portraitWin, 0);
-		} else if (size === GS.LARGEDIALOG) {
-			if (mtaRestoreSize !== null && !(game.controlStatus & GS.DIALOG)) {
-				setMWSize(mtaRestoreSize, rest);
-				mtaRestoreSize = null;
-			} else {
-				expand.setState(ButtonState.DISABLED);
-			}
-		} else if (game.controlStatus & GS.DIALOG) {
+		}
+		if (dialog && size !== GS.LARGEDIALOG) {
 			mtaRestoreSize = size;
 			setMWSize(GS.LARGEDIALOG, rest); // a dialogue is running: maximum size
-		} else if (size === GS.SMALLDIALOG) {
-			contract.setFlags(ViewFlags.Invisible | ViewFlags.Disabled, BitOp.OR);
+		} else if (!dialog && mtaRestoreSize !== null) {
+			setMWSize(mtaRestoreSize, rest);
+			mtaRestoreSize = null;
 		}
+		const current = gsFlagsOf().expand;
+		expand.setState(current === GS.LARGEDIALOG ? ButtonState.DISABLED : ButtonState.UNPRESSED);
+		contract.setState(dialog ? ButtonState.DISABLED : ButtonState.UNPRESSED);
+		contract.setVisible(current !== GS.SMALLDIALOG);
 	}
+	// PGUP/PGDN hotkeys stay with the host keymap (Control has no registry).
+	expand.setAction(ControlAction.Click, () => {
+		const { rest, expand: size } = gsFlagsOf();
+		setMWSize((size + 1) * 2, rest); // next size up: 0->2, 2->6
+		updateControlStatus();
+	});
+	contract.setAction(ControlAction.Click, () => {
+		const { rest, expand: size } = gsFlagsOf();
+		setMWSize(Math.floor(size / 2) - 1, rest); // next size down: 6->2, 2->0
+		updateControlStatus();
+	});
 
 	// OnLoad wires the side-pane minimize buttons (MessageWindow.py:66–78).
 	const optMin = svc.optionsWin?.getControl(10);
@@ -155,6 +173,15 @@ export function bindMessageWindow(win, svc) {
 		portMin.setState(ButtonState.UNPRESSED);
 		portMin.setAction(ControlAction.Click, () => toggleMinimize(svc.portraitWin, GS.PORTRAITPANE));
 	}
+	// MessageWindow.py:65–69 binds restore controls where the CHU has them.
+	const restoreMenu = svc.actionsWin?.getControl(60);
+	const restoreParty = svc.actionsWin?.getControl(61);
+	if (restoreMenu && svc.optionsWin)
+		restoreMenu.setAction(ControlAction.Click, () => toggleMinimize(svc.optionsWin, GS.OPTIONPANE));
+	if (restoreParty && svc.portraitWin)
+		restoreParty.setAction(ControlAction.Click, () =>
+			toggleMinimize(svc.portraitWin, GS.PORTRAITPANE),
+		);
 
 	updateControlStatus(true);
 

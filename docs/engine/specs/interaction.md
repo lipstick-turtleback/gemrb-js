@@ -55,8 +55,9 @@ the click actions are the engine's.
 | Left click on an exit           | Every selected member flags `UseExit` and walks there (:2378–2392).                                                                                                               |
 | Left click on ground            | `CommandSelectedMovement` (:2402–2452): the party walks to integer formation points (`GetFormationPoint`, :137–229). Shift appends a waypoint; double click runs and centres.     |
 | Left drag                       | Selection rectangle (`OnMouseDrag`, :1523–1565); `WillDraw` highlights controllable actors inside; the release selects them (`MakeSelection`, :2681–2693).                        |
-| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point. Right drag rotates the formation.               |
-| Middle drag / click             | Pans (deltas are previous − current, `EventMgr.cpp:397–399`); a click without moving resets the zoom to 100%.                                                                     |
+| Right click                     | Press plays the hovered actor's selection sound (`TryDefaultTalk`); release cancels a target mode, else moves to the press point.                                                 |
+| Right drag                      | Browser binding for the engine's pan handler. Deltas are previous minus current (`GameControl.cpp:1523–1547`, `EventMgr.cpp:397–399`).                                            |
+| Wheel-button drag / click       | Drag rotates or aligns the formation through the engine's right-drag handler (`GameControl.cpp:1548–1554,2139–2152`). A stationary wheel click resets zoom to 100%.               |
 | Wheel                           | Zoom in 27 steps of 5% (`OnMouseWheelScroll`, :2454–2474); the viewport scales about its centre and screen points scale with it (`ConvertPointFromScreen`, :2916–2927).           |
 | Arrow keys                      | Scroll by "Keyboard Scroll Speed" (64 px) per frame while held; the newest of two opposite keys wins (:704–809, 1153–1189).                                                       |
 | Space / `0` / `-` / `=` / `7–9` | Pause toggle; select the first half of the party; the second half; everyone; pairs 1&2, 3&4, 5&6.                                                                                 |
@@ -96,9 +97,10 @@ shot spends the charge and applies the aura cooldown (`GameControl.cpp:1853–19
 the projectile there (`Actions.cpp:6923–6970`, `Actor.cpp:9488–9535`). Creature-targeted
 item use also sets facing before launching its projectile (`Actor.cpp:9917–9919`).
 
-Host-side by design: the keymap.ini GUI hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) open
-the interim DOM windows; TAB toggles the overhead names (owner
-preference, GemRB shows them while held). Edge scrolling is ported but off: the browser window
+The browser routes window hotkeys (`I`, `C`, `R`, `W`, `P`, `B`, `L`, `Z`) to the GUI.
+Holding Tab uses `DisplayHeadHPNames` (`GameControl.cpp:651–684,1153–1161`): classic BG2
+shows party HP ratios, and EE also names visible actors. Releasing Tab clears the overhead text.
+Edge scrolling is ported but off: the browser window
 edge is not the screen edge, so the host passes no `EdgeScrollOffset`. Input is ignored in
 dialog and cutscenes (`ignoreEvents`, GemRB's `IgnoreEvents` window flag).
 
@@ -113,8 +115,19 @@ switches use searchmap cells (`Triggers.cpp:1554–1577`, `Region.h:92–100`).
 The demo's demon release wheel verifies that the script can change its
 area variable through a click. The port uses region centers and supports
 existing action handlers. The keyed Jail Portal transfers the party
-through its original script. Authored use-point walking and region
-overhead text remain pending.
+through its original script. Authored use-point walking remains pending.
+
+The pointer uses frame 0 of the chosen cycle in the configured cursor BAM
+(`Interface.cpp:1194–1223`). In the world, `GameControl::Cursor` uses the odd
+cycle while a button is held and separates the disabled grey bit from the
+sprite index (`GameControl.cpp:1284–1295,1492–1499`). The portrait pane uses the
+current action cursor (`GameControl.cpp:1256–1282,2652–2658`). The game-window
+override for item drags and scroll arrows takes precedence over the hover
+cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`).
+The web cursor surface uses the sprite hotspot and lets inputs reach the
+underlying control. Doors, containers and discovered traps retain their engine
+outline rules (`GameControl.cpp:466–554`). The browser also outlines a hovered
+clickable information or travel region, as requested.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path

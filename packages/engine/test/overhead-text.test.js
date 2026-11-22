@@ -139,6 +139,12 @@ test("Draw renders live messages and drops expired ones (keeping slot 0)", () =>
 	const s = svc({ gameTime: 10 });
 	const oh = new OverHeadText(owner(ST_ACTOR, 1), s);
 	oh.setText("live"); // timeStartDisplaying=10
+	let anchor;
+	oh.draw((_msg, _height, _position, _type, point) => {
+		anchor = point;
+		return true;
+	});
+	assert.deepEqual(anchor, new Point(5, -44), "layout uses the engine circle-height offset");
 	oh.draw();
 	assert.deepEqual(s._rendered, [["live", 50, ST_ACTOR]]);
 	assert.equal(oh.isDisplaying(), true);

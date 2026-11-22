@@ -82,6 +82,7 @@ test("Imoen dialog opens: state line + trigger-filtered options, scripts freeze 
 		"BG2 dialog keeps time flowing",
 	);
 	assert.ok(eng.gameControl.getDialogueFlags() & DF_IN_DIALOG);
+	assert.ok(eng.game.controlStatus & 8, "DialogStarted sets the message-pane flag");
 });
 
 test("dialog choice: reply line, journal entry, next state, natural end (real disc)", {
@@ -114,6 +115,7 @@ test("dialog choice: reply line, journal entry, next state, natural end (real di
 		"dialog ended",
 	);
 	assert.ok(!eng.gameControl.inDialog(), "DF_IN_DIALOG cleared");
+	assert.equal(eng.game.controlStatus & 8, 0, "ending dialogue restores gameplay message size");
 	assert.equal(eng.dialogHandler.dlg, null);
 });
 

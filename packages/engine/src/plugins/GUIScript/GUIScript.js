@@ -34,6 +34,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "../../core/Inventory.js";
+import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { RAND } from "../../core/RNG.js";
@@ -256,6 +257,24 @@ const EF_SELECTION = 128; // Interface.h:161
 function scriptError(fn, message, data = "") {
 	Log(LogLevel.ERROR, "GUIScript", "{}: {}{}", fn, message, data ? ` (${data})` : "");
 	return null;
+}
+
+/** ConsolidateLoot (GUIScript.cpp:7989–8011). */
+export function consolidateLoot(gs) {
+	const game = gs.getGame();
+	const pc = game?.getFirstSelectedPC(true);
+	const map = game?.getCurrentArea();
+	if (!pc || !map)
+		return scriptError("ConsolidateLoot", "No selected party member or current area");
+	const action = gs.generateAction("UseContainer()");
+	if (!action) return scriptError("ConsolidateLoot", "UseContainer action unavailable");
+	map.moveVisibleGroundPiles(pc.Pos);
+	const pile = map.getPile(pc.Pos);
+	if (!pile)
+		return scriptError("ConsolidateLoot", "Could not create ground pile", map.getScriptName());
+	gs.setCurrentContainer(pc, pile);
+	pc.commandActor(action);
+	return true;
 }
 
 /** Feedback for CanUseItemType: HCStrings, or a custom strref when `custom` (Interface.cpp:2924–3010). */
@@ -794,7 +813,7 @@ export function readActionButtons(gs) {
 	const rows = [];
 	for (let i = 0; i < tab.getRowCount(); i++) {
 		rows.push({
-			cycles: [0, 1, 2, 3].map((c) => tab.queryFieldUnsigned(i, c, 0)),
+			cycles: [0, 1, 2, 3].map((c) => tab.queryFieldUnsigned(i, c, 8)),
 			tooltip: tab.queryFieldAsStrRef(i, 4),
 			resref: tab.queryField(i, 5),
 			event: tab.getRowName(i),
@@ -842,7 +861,7 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	};
 	btn.setAction(ControlAction.Click, findHandler("Pressed"));
 	btn.setAction(ControlAction.RightClick, findHandler("RightPressed"));
-	if (row.tooltip >= 0) btn.setTooltip(row.tooltip);
+	if (row.tooltip !== ieStrRef.INVALID) btn.setTooltip(row.tooltip);
 	return null;
 }
 

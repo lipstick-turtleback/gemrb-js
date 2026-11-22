@@ -4,6 +4,7 @@
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	BitOp,
 	ButtonFlags,
 	ButtonState,
 	bindActionsWindow,
@@ -43,6 +44,7 @@ import {
 	TextContainer,
 	updateActorDescription,
 	updateInventoryWindow,
+	ViewFlags,
 	WindowAction,
 	WindowManager,
 } from "@grb/engine";
@@ -138,16 +140,14 @@ function clipToContent(view, frame) {
 }
 
 /** Project the engine's wrapped lines and scroll offset into clipped DOM text. */
-function mountTextArea(overlay, win, area, id) {
+function mountTextArea(overlay, area, id) {
 	const { scrollview, textContainer } = area;
 	const { margin, font } = textContainer;
 	const clip = document.createElement("div");
 	clip.className = "chu-text-area";
 	clip.id = id;
-	clip.tabIndex = 0;
 	clip.setAttribute("role", "region");
 	clip.setAttribute("aria-label", "Text area");
-	clip.addEventListener("focus", () => win.setFocused(area));
 	clip.dataset.controlId = area.controlId;
 	clip.style.lineHeight = `${font.LineHeight}px`;
 	clip.style.fontSize = `${Math.max(1, font.LineHeight - 1)}px`;
@@ -322,8 +322,12 @@ function mountCaption(
 		const action =
 			!iconButton ||
 			control.supportsAction(ControlAction.Click) ||
+			control.supportsAction(ControlAction.RightClick) ||
 			control.supportsAction(ControlAction.DragDropDest);
-		target.hidden = (!action && !keepDisabled) || !control.isVisible() || frame.size.isInvalid();
+		target.hidden =
+			(!action && !(keepDisabled && control.tooltip)) ||
+			!control.isVisible() ||
+			frame.size.isInvalid();
 		const caption = button ? control.buttonText() : control.text;
 		target.textContent = iconButton ? "" : caption;
 		const portrait = control.portrait;
@@ -336,11 +340,12 @@ function mountCaption(
 		if (iconButton) {
 			const tip = control.tooltip;
 			const name = (typeof tip === "number" ? getString(tip) : tip) || caption;
-			target.title = name || "Equipment slot";
-			target.setAttribute("aria-label", target.title);
+			target.title = name || (keepDisabled ? "" : "Equipment slot");
+			if (target.title) target.setAttribute("aria-label", target.title);
+			else target.removeAttribute("aria-label");
 		}
 		if (button) {
-			target.disabled = control.isDisabled();
+			target.disabled = control.isDisabled() || !action;
 			if (control.flags & ButtonFlags.CHECKBOX) {
 				target.setAttribute("aria-pressed", String(control.state === ButtonState.SELECTED));
 			}
@@ -506,26 +511,33 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		(winIndex === 0 ? bindMenuWindow(win, hudServices) : bindPortraitWindow(win, hudServices));
 	hudBinding?.refresh();
 	const footer = store || bottom ? createWindow(winIndexFor(3)) : null;
+	const actionLayout = chu.windows[winIndexFor(3)];
+	const messageLayout = chu.windows[winIndexFor(12)];
+	// In the gameplay layout the log is slightly wider than the action bar.
+	// Cap the wider EE CHU message pane while preserving the original action art scale.
+	const messageWidth = Math.min(
+		messageLayout?.width ?? w.width,
+		Math.round((actionLayout?.width ?? w.width) * 1.1),
+	);
+	const hudWidth =
+		Math.max(messageWidth, actionLayout?.width ?? 0) +
+		(chu.windows[winIndexFor(0)]?.width ?? 0) +
+		(chu.windows[winIndexFor(1)]?.width ?? 0);
 	// GUISTORE.py:144–165 joins the shopping window and its toolbar along their edges.
 	// MessageWindow.py:43–47 stacks the action bar under the message pane; both load
 	// WINDOW_HCENTER, so the bar centers under the pane.
 	if (footer && bottom) {
 		footer.setFrameOrigin(
 			new Point(
-				win.frame.x + Math.trunc((win.frame.w - footer.frame.w) / 2),
+				win.frame.x + Math.trunc((messageWidth - footer.frame.w) / 2),
 				win.frame.y + win.frame.h,
 			),
 		);
 	} else {
 		footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
 	}
-	// The message pane grows upward to the large dialog size (window 7); the canvas
-	// spans that maximum so SetMWSize never draws outside it.
-	const largeH = bottom
-		? (chu.windows.find((entry) => entry.windowId === 7)?.height ?? w.height)
-		: w.height;
-	const width = Math.max(w.width, footer?.frame.w ?? 0);
-	const height = (bottom ? largeH : w.height) + (footer?.frame.h ?? 0);
+	const width = bottom ? messageWidth : Math.max(w.width, footer?.frame.w ?? 0);
+	const height = w.height + (store ? (footer?.frame.h ?? 0) : 0);
 	let messageBinding = null;
 	let actionsBinding = null;
 	if (bottom) {
@@ -536,6 +548,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			optionsWin: bottom.optionsWin,
 			portraitWin: bottom.portraitWin,
 			actionsWin: footer,
+			maxWidth: messageWidth,
 			onPaneChange: bottom.onPaneChange,
 		});
 		actionsBinding = bindActionsWindow(footer, {
@@ -545,11 +558,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			getFont: eng.cache.peekBamFont,
 			getString: (ref) => eng.getString(ref),
 			gc: eng.control,
+			vars: eng.dictionary,
 			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
 			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
-			openSpellbook: bottom.openSpellbook,
-			openEquipment: bottom.openEquipment,
 			playSound: bottom.playSound,
 		});
 	}
@@ -656,8 +668,28 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	canvas.className = "chu-art";
 	canvas.width = width;
 	canvas.height = height;
-	const video = createCanvasVideo(canvas);
-	const ctx = canvas.getContext("2d");
+	const mainVideo = createCanvasVideo(canvas);
+	const mainContext = canvas.getContext("2d");
+	const actionOverlay = bottom ? document.createElement("div") : null;
+	const actionCanvas = bottom ? document.createElement("canvas") : null;
+	let actionVideo = null;
+	let actionContext = null;
+	if (actionOverlay) {
+		actionOverlay.className = "chu-preview chu-bottom chu-action-bar";
+		actionOverlay.setAttribute("role", "toolbar");
+		actionOverlay.setAttribute("aria-label", "Character actions");
+		actionOverlay.style.width = `${footer.frame.w}px`;
+		actionOverlay.style.height = `${footer.frame.h}px`;
+		actionOverlay.style.bottom = "0";
+		actionCanvas.className = "chu-art";
+		actionCanvas.width = footer.frame.w;
+		actionCanvas.height = footer.frame.h;
+		actionOverlay.appendChild(actionCanvas);
+		actionVideo = createCanvasVideo(actionCanvas);
+		actionContext = actionCanvas.getContext("2d");
+	}
+	let video = mainVideo;
+	let ctx = mainContext;
 
 	const overlay = document.createElement("div");
 	overlay.className = "chu-preview";
@@ -669,7 +701,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	if (bottom) {
 		overlay.classList.add("chu-bottom");
 		overlay.setAttribute("role", "region");
-		overlay.setAttribute("aria-label", "Message window and action bar");
+		overlay.setAttribute("aria-label", "Message log");
 	}
 	if (slotMenu) overlay.classList.add("chu-slot-menu");
 	const topWindow = inventory || records || options || store;
@@ -698,7 +730,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		closeButton.addEventListener("click", () => win.close());
 		overlay.appendChild(closeButton);
 	}
-	overlay.tabIndex = 0;
+	if (!bottom && !dialogButton) overlay.tabIndex = 0;
 	overlay.style.width = `${width}px`;
 	overlay.style.height = `${height}px`;
 	overlay.style.left = `max(0px, calc(50% - ${width / 2}px))`;
@@ -709,6 +741,12 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		windowManager: manager,
 		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
 	});
+	const syncActionInput = () => {
+		if (!bottom) return false;
+		// DialogHandler.cpp:112,166 disables NOT_DLG windows. The host also
+		// blocks the game controls while a separate CHU top window has focus.
+		return footer.setFlags(ViewFlags.Disabled, bottom.canUseActions() ? BitOp.NAND : BitOp.OR);
+	};
 	const layers = new Map();
 	const mountWindow = (window, x, y) => {
 		const layer = document.createElement("div");
@@ -739,9 +777,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			if (!ctrl.isVisible() || ctrl.editable || !ctrl.textContainer) continue;
 			const id = `${chuName}-${window.windowId}-text-${ctrl.controlId}`;
 			textIds.set(ctrl, id);
-			updates.push(mountTextArea(layer, window, ctrl, id));
+			updates.push(mountTextArea(layer, ctrl, id));
 		}
 		const activate = (control) => {
+			if (!window.isReceivingEvents() || window.isDisabled()) return;
 			if (manager.modalWindow() && window !== manager.getFocusWindow()) return;
 			manager.focusWindow(window);
 			window.setFocused(control);
@@ -793,7 +832,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				);
 			}
 		}
-		overlay.appendChild(layer);
+		const surface = bottom && window === footer ? actionOverlay : overlay;
+		surface.appendChild(layer);
 		const projection = { layer, updates };
 		layers.set(window, projection);
 		return projection;
@@ -847,7 +887,21 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		if (!ctrl.isVisible()) return;
 		const origin = ctrl.convertPointToWindow(new Point());
 		const frame = new Region(origin.x + x, origin.y + y, ctrl.frame.w, ctrl.frame.h);
-		ctrl.drawBackground(video, frame);
+		if (bottom && ctrl === win && frame.w < w.width && ctrl.background) {
+			// Crop the middle of the MOS to keep both authored edges and the frame's
+			// original pixel scale. The message contents wrap to the narrower pane.
+			const sprite = ctrl.background;
+			const origin = new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y);
+			const left = Math.trunc(frame.w / 2);
+			video.blitSprite(sprite, origin, new Region(frame.x, frame.y, left, frame.h));
+			video.blitSprite(
+				sprite,
+				new Point(origin.x - (w.width - frame.w), origin.y),
+				new Region(frame.x + left, frame.y, frame.w - left, frame.h),
+			);
+		} else {
+			ctrl.drawBackground(video, frame);
+		}
 		if (
 			drawLabels &&
 			ctrl.ControlType === ControlType.LABEL &&
@@ -929,11 +983,20 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	};
 	let focusedWindow = win;
 	const repaint = () => {
+		syncActionInput();
 		hudBinding?.refresh();
-		actionsBinding?.refresh();
 		messageBinding?.refresh();
+		if (bottom) {
+			// SetMWSize keeps the bottom edge fixed (MessageWindow.py:154–164).
+			const paneHeight = win.frame.h;
+			if (canvas.height !== paneHeight) {
+				canvas.height = paneHeight;
+				overlay.style.height = `${paneHeight}px`;
+			}
+		}
 		overlay.dispatchEvent(new Event("chu-repaint"));
-		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		mainContext.clearRect(0, 0, canvas.width, canvas.height);
+		if (actionCanvas) actionContext.clearRect(0, 0, actionCanvas.width, actionCanvas.height);
 		const modal = manager.modalWindow();
 		if (closeButton) closeButton.disabled = Boolean(modal);
 		const focus = manager.getFocusWindow();
@@ -947,16 +1010,19 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			layers.delete(window);
 		}
 		for (const window of manager.windows.toReversed()) {
-			if (!window.isVisible()) continue;
+			const visible = window.isVisible();
+			const mounted = layers.get(window);
+			if (mounted) mounted.layer.hidden = !visible;
+			if (!visible) continue;
+			const inActionBar = bottom && window === footer;
+			ctx = inActionBar ? actionContext : mainContext;
+			video = inActionBar ? actionVideo : mainVideo;
 			if (window === modal && window.modalShadow !== ModalShadow.None) {
 				ctx.fillStyle = window.modalShadow === ModalShadow.Gray ? "#0008" : "#000";
 				ctx.fillRect(0, 0, canvas.width, canvas.height);
 			}
-			// The bottom canvas spans the large dialog size; anchor drawing to its top
-			// so the message pane grows upward within it (SetMWSize keeps the bottom edge).
-			const baseY = bottom ? win.frame.y + win.frame.h - largeH : win.frame.y;
-			const x = window.frame.x - win.frame.x;
-			const y = window.frame.y - baseY;
+			const x = inActionBar ? 0 : window.frame.x - win.frame.x;
+			const y = inActionBar ? 0 : window.frame.y - win.frame.y;
 			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
 			if (bottom) {
 				layer.style.inset = `${y}px auto auto ${x}px`;
@@ -964,9 +1030,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				layer.style.height = `${window.frame.h}px`;
 			}
 			drawView(window, x, y, window === win && !slotMenu);
-			layer.inert = modal !== null && window !== modal;
+			const coveredByModal = modal !== null && window !== modal;
+			layer.inert = coveredByModal || window.isDisabled();
 			// Parent text is above the composed canvas, so hide it under the modal.
-			layer.style.visibility = layer.inert ? "hidden" : "";
+			layer.style.visibility = coveredByModal ? "hidden" : "";
 			for (const update of updates) update();
 		}
 		const changedWindow = focusedWindow !== focus;
@@ -980,7 +1047,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				changedWindow && stops.includes(current?.lastFocused)
 					? current.lastFocused
 					: stops.find((stop) => id != null && Number(stop.dataset.controlId) === id);
-			const target = element ?? (changedWindow ? ((modal ? stops[0] : null) ?? overlay) : null);
+			const target =
+				element ?? (changedWindow && !bottom ? ((modal ? stops[0] : null) ?? overlay) : null);
 			if (target && target !== document.activeElement) target.focus({ preventScroll: true });
 		}
 	};
@@ -1005,23 +1073,25 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		repaint();
 		return true;
 	};
-	bindPointer(
-		overlay,
-		win,
-		{ width, height, originY: bottom ? win.frame.y + win.frame.h - largeH : undefined },
-		events,
-		repaint,
-		(event) => {
-			if (!draggedItem() || event.button !== 0) return;
-			const portrait = document
-				.elementFromPoint(event.clientX, event.clientY)
-				?.closest("[data-party-slot]");
-			const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
-			if (pc) giveItem(pc);
-		},
-	);
+	bindPointer(overlay, win, events, repaint, (event) => {
+		if (!draggedItem() || event.button !== 0) return;
+		const portrait = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest("[data-party-slot]");
+		const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
+		if (pc) giveItem(pc);
+	});
+	if (actionOverlay) bindPointer(actionOverlay, footer, events, repaint, () => {});
 	if (hud?.swapPortraits && winIndex === 1) {
 		let source;
+		// PortraitWindow.py:204–205 locates the corresponding actor while hovered.
+		overlay.addEventListener("pointerover", (event) => {
+			const slot = Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
+			if (slot) hud.locatePortrait?.(eng.game.findPC(slot));
+		});
+		overlay.addEventListener("pointerout", (event) => {
+			if (event.target.closest("[data-party-slot]")) hud.locatePortrait?.(null);
+		});
 		overlay.addEventListener("pointerdown", (event) => {
 			source =
 				event.button === 0 && Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
@@ -1038,8 +1108,13 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			source = null;
 		});
 	}
-	if (inventory) mountDragCursor(overlay, win, draggedItem);
 	const dispatchKey = (event) => {
+		if (
+			event.target.closest(".chu-preview") !== event.currentTarget ||
+			event.target.closest(".chu-text-option")
+		)
+			return;
+		if ((bottom || dialogButton) && event.key === "Escape") return; // GameControl owns HUD Escape.
 		if (event.key === "Tab") {
 			const modal = manager.modalWindow();
 			if (modal && event.type === "keydown") {
@@ -1064,6 +1139,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				return;
 		}
 		const key = keyEventFromDom(event);
+		if (key && bottom) {
+			const layer = event.target.closest(".chu-window-content");
+			if (layer === layers.get(footer)?.layer) manager.focusWindow(footer);
+			else if (layer === layers.get(win)?.layer) manager.focusWindow(win);
+		}
 		if (key && events.dispatchEvent(key)) {
 			event.preventDefault();
 			if (overlay.isConnected) repaint();
@@ -1071,6 +1151,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	};
 	overlay.addEventListener("keydown", dispatchKey);
 	overlay.addEventListener("keyup", dispatchKey);
+	actionOverlay?.addEventListener("keydown", dispatchKey);
+	actionOverlay?.addEventListener("keyup", dispatchKey);
 	win.setEventHandler(WindowAction.Closed, () => {
 		// InventoryClosed: an item still on the cursor goes to the backpack, else the ground
 		if (inventory) closeInventoryWindow(inventory);
@@ -1081,18 +1163,31 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		manager.cancelPointerTracking();
 		viewportObserver?.disconnect();
 		overlay.remove();
+		actionOverlay?.remove();
 		services.onClose?.(overlay);
 	});
 	repaint();
 	return {
 		overlay,
+		actionOverlay,
 		window: win,
-		paneHeight: height,
 		messageArea: messageBinding?.area ?? null,
+		pressActionButton(index) {
+			if (!bottom || actionOverlay.hidden || !bottom.canUseActions()) return false;
+			if (!actionsBinding.pressButton(index)) return false;
+			repaint();
+			return true;
+		},
 		repaint,
 		refresh() {
 			if (hudBinding?.refresh()) repaint();
-			if (bottom && (actionsBinding?.refresh() || messageBinding?.refresh())) repaint();
+			if (bottom) {
+				const inputChanged = syncActionInput();
+				const messageChanged = messageBinding.refresh();
+				// Button.cpp:460–505 keeps the pressed frame through pointer tracking.
+				const actionChanged = manager.trackingWin !== footer && actionsBinding.refresh();
+				if (inputChanged || messageChanged || actionChanged) repaint();
+			}
 		},
 		/** DisplayMarkupString's host seam: one message line into the authored pane. */
 		appendMessage(text) {
@@ -1104,11 +1199,18 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			stage.appendChild(overlay);
 			if (bottom) {
 				// Scale with the side panes (authored screen height) and anchor bottom-center.
+				overlay.style.top = "auto";
+				stage.appendChild(actionOverlay);
 				const fit = () => {
-					const scale = stage.clientHeight / bottom.screenHeight;
+					const scale = Math.min(
+						stage.clientHeight / bottom.screenHeight,
+						stage.clientWidth / hudWidth,
+					);
 					overlay.style.transform = `scale(${scale})`;
 					overlay.style.left = `${(stage.clientWidth - width * scale) / 2}px`;
-					overlay.style.top = `${stage.clientHeight - height * scale}px`;
+					overlay.style.bottom = `${footer.frame.h * scale}px`;
+					actionOverlay.style.transform = `scale(${scale})`;
+					actionOverlay.style.left = `${(stage.clientWidth - footer.frame.w * scale) / 2}px`;
 				};
 				viewportObserver = new ResizeObserver(fit);
 				viewportObserver.observe(stage);
@@ -1117,7 +1219,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			}
 			if (hud) {
 				const fit = () => {
-					const scale = stage.clientHeight / height;
+					const scale = Math.min(stage.clientHeight / height, stage.clientWidth / hudWidth);
 					overlay.style.left = winIndex === 0 ? "0" : "auto";
 					overlay.style.right = winIndex === 1 ? "0" : "auto";
 					overlay.style.top = "0";
@@ -1170,71 +1272,16 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	};
 }
 
-/**
- * Interface::DragItem sets the item icon as the game window's cursor (Interface.cpp:3155);
- * the browser projects it as a canvas that follows the pointer over the window.
- */
-function mountDragCursor(overlay, win, draggedItem) {
-	const cursor = document.createElement("canvas");
-	cursor.className = "chu-drag-cursor";
-	Object.assign(cursor.style, { position: "absolute", pointerEvents: "none", zIndex: "2" });
-	cursor.hidden = true;
-	overlay.appendChild(cursor);
-	let shown = null;
-	let at = null;
-	let warned = null;
-	const place = () => {
-		const op = draggedItem();
-		const sprite = op?.cursor ?? null;
-		if (op && !sprite && warned !== op) {
-			// ItemDragOp found no icon frame: the item is still carried, only unseen
-			warned = op;
-			mainLogger.event(
-				LOG_LEVEL.WARNING,
-				"GUI",
-				{ item: op.item.ItemResRef },
-				"Dragged item has no cursor icon",
-			);
-		}
-		cursor.hidden = !sprite || !at;
-		if (cursor.hidden) return;
-		if (shown !== sprite) {
-			shown = sprite;
-			cursor.width = sprite.Frame.w;
-			cursor.height = sprite.Frame.h;
-			createCanvasVideo(cursor).blitSprite(sprite, new Point(sprite.Frame.x, sprite.Frame.y));
-		}
-		cursor.style.left = `${at.x - sprite.Frame.x}px`;
-		cursor.style.top = `${at.y - sprite.Frame.y}px`;
-	};
-	overlay.addEventListener("pointermove", (event) => {
-		const rect = overlay.getBoundingClientRect();
-		if (!rect.width || !rect.height) return;
-		at = new Point(
-			Math.floor(((event.clientX - rect.left) * win.frame.w) / rect.width),
-			Math.floor(((event.clientY - rect.top) * win.frame.h) / rect.height),
-		);
-		place();
-	});
-	overlay.addEventListener("pointerleave", () => {
-		at = null;
-		place();
-	});
-	overlay.addEventListener("chu-repaint", place);
-}
-
 /** DOM pointer capture supplies drag events even outside the preview's bounds. */
-function bindPointer(overlay, win, { width, height, originY }, events, repaint, afterRelease) {
+function bindPointer(overlay, win, events, repaint, afterRelease) {
 	let activePointer = null;
 	let repeats = 1;
 	const dispatch = (event, type, delta) => {
 		const rect = overlay.getBoundingClientRect();
 		if (!rect.width || !rect.height) return;
-		// The bottom canvas spans the large dialog size, not the current pane frame.
-		const oy = originY ?? win.frame.y;
 		const pos = new Point(
-			win.frame.x + Math.floor(((event.clientX - rect.left) * width) / rect.width),
-			oy + Math.floor(((event.clientY - rect.top) * height) / rect.height),
+			win.frame.x + Math.floor(((event.clientX - rect.left) * overlay.offsetWidth) / rect.width),
+			win.frame.y + Math.floor(((event.clientY - rect.top) * overlay.offsetHeight) / rect.height),
 		);
 		events.dispatchEvent({
 			type,
@@ -1254,7 +1301,8 @@ function bindPointer(overlay, win, { width, height, originY }, events, repaint, 
 		if (
 			activePointer !== null ||
 			(event.button !== 0 && event.button !== 2) ||
-			event.target.closest(".chu-edit, .chu-close")
+			event.target.closest(".chu-preview") !== overlay ||
+			event.target.closest(".chu-edit, .chu-close, .chu-text-option")
 		)
 			return;
 		const target =
@@ -1292,7 +1340,11 @@ function bindPointer(overlay, win, { width, height, originY }, events, repaint, 
 	overlay.addEventListener(
 		"wheel",
 		(event) => {
-			if (event.target.closest("textarea.chu-edit")) return;
+			if (
+				event.target.closest(".chu-preview") !== overlay ||
+				event.target.closest("textarea.chu-edit")
+			)
+				return;
 			event.preventDefault();
 			// SDL convention, as in the world input adapter: each DOM event is one click,
 			// scaled by the speed (SDL20Video.cpp:919–938). View.cpp:749–770 divides it back out.

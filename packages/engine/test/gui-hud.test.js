@@ -16,6 +16,7 @@ import {
 	ControlAction,
 	createWindowFromChu,
 	extToType,
+	GA,
 	GS,
 	IE,
 	Modal,
@@ -309,8 +310,22 @@ for (const [edition, install, env, packs] of [
 		// the talk button leads the BG2 row and sets the talk target mode
 		assert.equal(row[0], 7 /* ACT_TALK */);
 		assert.equal(win.getControl(0).tooltip, 4933);
+		const actionArt = eng.cache.peekBamFactory("GUIBTACT");
+		const cursors = eng.cache.peekBamFactory("CURSORS");
+		assert.equal(eng.getGameCursor("gui").sprite, cursors.getFrame(0, 0));
+		assert.equal(eng.getGameCursor("gui", true).sprite, cursors.getFrame(0, 1));
+		assert.equal(Boolean(win.getControl(63)?.supportsAction(ControlAction.Click)), eng.isEE);
+		for (const [state, frame] of [
+			[ButtonState.UNPRESSED, 4],
+			[ButtonState.PRESSED, 5],
+			[ButtonState.SELECTED, 6],
+			[ButtonState.DISABLED, 7],
+		]) {
+			assert.equal(win.getControl(0).getStateImage(state), actionArt.getFrame(frame));
+		}
 		win.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.control.getTargetMode(), TargetMode.Talk);
+		assert.equal(eng.getGameCursor("portrait").sprite, cursors.getFrame(0, 18));
 		// attack button (row slot 1 is a weapon for the default row; find ACT_ATTACK)
 		const attackIdx = row.indexOf(15);
 		if (attackIdx >= 0) {
@@ -379,6 +394,12 @@ for (const [edition, install, env, packs] of [
 		binding.refresh();
 		const trow = thief.getActionButtonRow(new Array(12));
 		const stealthIdx = trow.indexOf(0);
+		const thievingIdx = trow.indexOf(1);
+		assert.ok(thievingIdx >= 0);
+		win.getControl(thievingIdx).performAction(ControlAction.Click);
+		assert.equal(eng.control.getTargetMode(), TargetMode.Pick);
+		assert.equal(eng.control.targetTypes, GA.NO_DEAD | GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN);
+		eng.control.resetTargetMode();
 		assert.ok(stealthIdx >= 0, "the thief row carries stealth");
 		assert.notEqual(win.getControl(stealthIdx).state, ButtonState.DISABLED);
 		win.getControl(stealthIdx).performAction(ControlAction.Click);
@@ -395,6 +416,9 @@ for (const [edition, install, env, packs] of [
 		assert.equal(eng.game.selected.length, 2);
 		assert.equal(win.getControl(0).tooltip, 4933); // talk
 		assert.equal(win.getControl(2).tooltip, 15924); // stop
+		assert.equal(win.getControl(1).getStateImage(), actionArt.getFrame(14), "group Attack art");
+		assert.equal(win.getControl(3).supportsAction(ControlAction.Click), false);
+		assert.equal(win.getControl(3).borders[1].enabled, false);
 		for (let i = 0; i < 5; i++) {
 			assert.ok(win.getControl(7 + i).flags & ButtonFlags.RADIOBUTTON);
 			assert.equal(win.getControl(7 + i).tooltip, 4935);
@@ -403,6 +427,12 @@ for (const [edition, install, env, packs] of [
 		assert.equal(eng.game.whichFormation, 2);
 		binding.refresh();
 		assert.equal(win.getControl(9).state, ButtonState.SELECTED);
+		win.getControl(9).performAction(ControlAction.RightClick);
+		assert.equal(win.getControl(10).picture, eng.cache.peekBamFactory("FORMA").getFrame(0, 0));
+		win.getControl(10).performAction(ControlAction.Click);
+		assert.equal(eng.game.formations[2], 10);
+		assert.equal(eng.game.whichFormation, 2);
+		assert.equal(win.getControl(0).tooltip, 4933, "preset selection returns to the group row");
 	});
 
 	test(`BG2 ${edition} GUIW message window appends, resizes and minimizes panes`, {
@@ -448,6 +478,11 @@ for (const [edition, install, env, packs] of [
 		const options = loadWindow(0);
 		const portraits = loadWindow(1);
 		const actions = loadWindow(3);
+		const authoredWidth = msg.frame.w;
+		const contractFrame = msg.getControl(3).frame;
+		const authoredExpandRight = Math.max(authoredWidth - contractFrame.x, contractFrame.w);
+		const maxWidth = Math.round(actions.frame.w * 1.1);
+		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND);
 		const binding = bindMessageWindow(msg, {
 			game: eng.game,
 			pack,
@@ -455,6 +490,7 @@ for (const [edition, install, env, packs] of [
 			optionsWin: options,
 			portraitWin: portraits,
 			actionsWin: actions,
+			maxWidth,
 		});
 		const area = msg.getControl(1);
 		assert.ok(area.flags & TextAreaFlags.AutoScroll);
@@ -463,32 +499,49 @@ for (const [edition, install, env, packs] of [
 		binding.append("Imoen: Ready for anything.");
 		assert.ok(area.text.includes("Imoen: Ready for anything.\n"));
 
-		// init defaults to the authored medium size (owner: log expanded by default)
+		// A new game starts at the compact size. The controls stay within its frame.
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
+		assert.equal(msg.frame.w, Math.min(authoredWidth, maxWidth));
+		assert.equal(msg.frame.w - msg.getControl(0).frame.x, authoredExpandRight);
+		assert.deepEqual(
+			msg.scrollOffset(),
+			new Point(),
+			"window chrome stays fixed while its history scrolls",
+		);
+		assert.equal(msg.getControl(3).isVisible(), false, "no collapse button at compact size");
+		const compactH = msg.frame.h;
+		assert.ok(msg.getControl(0).frame.y >= 0 && msg.getControl(0).frame.y < compactH);
+		// expand: compact -> medium -> large; the bottom edge stays fixed
+		const bottom = msg.frame.y + msg.frame.h;
+		msg.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
 		const mediumH = msg.frame.h;
-		assert.ok(mediumH > 0);
-		// expand: medium -> large; the bottom edge stays fixed
-		const bottom = msg.frame.y + msg.frame.h;
+		assert.ok(mediumH > compactH);
 		msg.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
 		assert.equal(msg.frame.y + msg.frame.h, bottom);
 		assert.ok(msg.frame.h > mediumH);
 		assert.equal(msg.getControl(0).state, ButtonState.DISABLED, "expand disabled at large");
-		// contract: large -> medium -> small, then expand back to medium
+		// contract: large -> medium -> small
 		msg.getControl(3).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
 		msg.getControl(3).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
-		msg.getControl(0).performAction(ControlAction.Click);
-		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		assert.equal(msg.frame.h, compactH);
+		assert.equal(msg.getControl(3).isVisible(), false);
 
 		// dialog forces large and restores afterwards (UpdateControlStatus)
 		eng.game.setControlStatus(GS.DIALOG, BitOp.OR);
 		assert.equal(binding.refresh(), true);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
+		assert.equal(
+			msg.getControl(3).performAction(ControlAction.Click),
+			false,
+			"replies keep the room they need",
+		);
 		eng.game.setControlStatus(GS.DIALOG, BitOp.NAND);
 		assert.equal(binding.refresh(), true);
-		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
 
 		// the side-pane minimize buttons (MessageWindow.py:66–78)
 		const optH = options.frame.h;

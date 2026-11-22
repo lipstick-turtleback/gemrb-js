@@ -11,7 +11,11 @@ import {
 	bootEngine,
 	ControlAction,
 	createWindowFromChu,
+	EventMgr,
 	extToType,
+	GEM_KEY,
+	GEM_MB,
+	IE,
 	parseChu,
 	TargetMode,
 	WindowManager,
@@ -78,6 +82,7 @@ for (const [edition, install, env, packs] of [
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			gc: eng.control,
+			vars: eng.dictionary,
 			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
 			spellCast: (a, t, s) => {
 				casts.push([t, s]);
@@ -107,12 +112,51 @@ for (const [edition, install, env, packs] of [
 		const empty = win.getControl(2);
 		assert.equal(empty.state, ButtonState.DISABLED);
 		assert.equal(empty.text, "");
+		assert.equal(empty.supportsAction(ControlAction.Click), false);
+
+		pc.setBase(IE.IE_CASTING, 4);
+		binding.refresh();
+		assert.equal(spellButtons[0].state, ButtonState.DISABLED, "wizard casting restriction");
+		pc.setBase(IE.IE_CASTING, 2);
+		binding.refresh();
+		assert.equal(
+			spellButtons[0].state,
+			ButtonState.UNPRESSED,
+			"priest restriction leaves mage spells available",
+		);
+		pc.setBase(IE.IE_CASTING, 0);
+
+		eng.control.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
+		assert.equal(binding.refresh(), true);
+		assert.equal(win.getControl(0).tooltip, 4933, "Escape restores the standard row");
+		win.getControl(castIdx).performAction(ControlAction.Click);
+		eng.control.onMouseUp({ x: 0, y: 0, button: GEM_MB.MENU }, 0);
+		assert.equal(binding.refresh(), true);
+		assert.equal(win.getControl(0).tooltip, 4933, "world right-click cancels a sub-row");
+		win.getControl(castIdx).performAction(ControlAction.Click);
 
 		// clicking a spell casts it (type mask + spellinfo index) and returns to standard
 		spellButtons[0].performAction(ControlAction.Click);
 		assert.deepEqual(casts[0], [1 << 1, 0], "cast the first mage spell");
 		assert.equal(casts.at(-1)[0], -1, "spell list reinitialized");
 		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+
+		const qs1 = row.indexOf(ACT.QSPELL1);
+		win.getControl(qs1).performAction(ControlAction.RightClick);
+		const other = eng.createPartyMember({ classId: 1, level: 5, name: "OTHER MAGE" });
+		eng.game.joinParty(other);
+		other.spellbook.setMemorizableSpellsCount(2, 1, 0);
+		eng.memorizeSpell(other, 1, 0, known[0].SpellResRef);
+		eng.game.selectActor(other, true, 1);
+		assert.equal(binding.refresh(), true);
+		assert.equal(win.getControl(0).tooltip, 4933, "switching mages cancels quick-slot assignment");
+		win.getControl(castIdx).performAction(ControlAction.Click);
+		win.getControl(0).performAction(ControlAction.Click);
+		assert.equal(
+			other.PCStats.QuickSpells[0],
+			"",
+			"normal Cast does not assign the prior actor's slot",
+		);
 	});
 
 	test(`BG2 ${edition} action bar Use opens the equipment sub-row and uses items`, {
@@ -197,6 +241,41 @@ for (const [edition, install, env, packs] of [
 		itemButton.performAction(ControlAction.Click);
 		assert.deepEqual(uses[0], [-1, 0, -1], "use the first equipment ability");
 		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+
+		const items = [];
+		pc.inventory.getEquipmentInfo(items, 0, 1);
+		const item = items[0];
+		let itemCount = 12;
+		pc.inventory.getEquipmentInfo = (out, start, count) => {
+			const remaining = Math.max(0, itemCount - start);
+			out.push(...Array(Math.min(count, remaining)).fill(item));
+			return remaining > count;
+		};
+		win.getControl(useIdx).performAction(ControlAction.Click);
+		assert.ok(win.getControl(0).picture && win.getControl(11).picture, "12 abilities fit one row");
+		win.getControl(0).performAction(ControlAction.Click);
+		itemCount = 21;
+		win.getControl(useIdx).performAction(ControlAction.Click);
+		assert.equal(
+			win.getControl(0).supportsAction(ControlAction.Click),
+			false,
+			"first page has no Back action",
+		);
+		win.getControl(11).performAction(ControlAction.Click);
+		assert.ok(win.getControl(10).picture, "the middle page fits the next 10 abilities");
+		assert.ok(win.getControl(0).supportsAction(ControlAction.Click), "middle page offers Back");
+		win.getControl(11).performAction(ControlAction.Click);
+		assert.equal(
+			win.getControl(11).supportsAction(ControlAction.Click),
+			false,
+			"last page has no Next action",
+		);
+		win.getControl(1).performAction(ControlAction.Click);
+		assert.deepEqual(
+			uses.at(-1),
+			[-1, 20, -1],
+			"the final page dispatches the correct ability index",
+		);
 	});
 
 	test(`BG2 ${edition} action bar right-click quick spell assigns a memorized spell`, {

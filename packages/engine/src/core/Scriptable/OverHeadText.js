@@ -180,18 +180,27 @@ export class OverHeadText {
 	 * (keeping the reserved slot 0), and hand each live message to the host render
 	 * seam. Returns nothing; the host reads the rendered state.
 	 */
-	draw() {
+	draw(render) {
 		if (!this.displaying) return;
 		const s = this.svc();
+		const renderMessage = render ?? s.renderMessage;
 		const height = this.getHeightOffset();
 		const timeMs = s.time.ticks2Ms(s.game.gameTime);
 		let show = false;
 		for (let i = 0; i < this.messages.length; i++) {
 			const msg = this.messages[i];
 			if (msg.timeStartDisplaying === 0) continue;
+			if (msg.timeStartDisplaying > timeMs) {
+				show = true;
+				continue;
+			}
+			// OverHeadText.cpp:169–176 positions the text before advancing the scroll.
+			const position = msg.pos.isInvalid() ? this.owner.Pos : msg.pos;
+			const scroll = msg.scrollOffset.isInvalid() ? 0 : maxScrollOffset - msg.scrollOffset.y;
+			const anchor = new Point(position.x, position.y - height - scroll);
 			if (msg.drawTiming(timeMs, s.hasFeature, s.time)) {
 				// rendering (font/color/viewport/background) is the host's job
-				if (s.renderMessage(msg, height, this.owner.Pos, this.owner.Type)) show = true;
+				if (renderMessage(msg, height, this.owner.Pos, this.owner.Type, anchor)) show = true;
 			} else if (i !== 0) {
 				// always keep the one reserved slot
 				this.messages.splice(i, 1);

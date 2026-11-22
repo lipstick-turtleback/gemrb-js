@@ -5,7 +5,7 @@
 		14px / 1.5 system-ui,
 		sans-serif;
 	color: #e3e6eb;
-	background: #101216;
+	background: #000;
 	--panel: rgba(21, 25, 31, 0.97);
 	--border: #343c48;
 	--muted: #9da7b6;
@@ -18,6 +18,7 @@ body {
 	margin: 0;
 	height: 100dvh;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
 	overflow: hidden;
 }
@@ -264,7 +265,7 @@ input[type="checkbox"] {
 	position: relative;
 	min-height: 0;
 	overflow: hidden;
-	background: #050607;
+	background: #000;
 }
 #view {
 	display: block;
@@ -272,6 +273,16 @@ input[type="checkbox"] {
 	height: 100%;
 	image-rendering: pixelated;
 	outline: none;
+}
+.game-cursor {
+	position: absolute;
+	inset: 0 auto auto 0;
+	z-index: 60;
+	pointer-events: none;
+	image-rendering: pixelated;
+}
+#stage.has-game-cursor :is(#view, .chu-preview, .chu-preview *) {
+	cursor: none;
 }
 .chu-preview {
 	position: absolute;
@@ -294,19 +305,16 @@ input[type="checkbox"] {
 .chu-hud-party {
 	transform-origin: top right;
 }
-/* The HUD/bottom overlays span more than their drawn windows (the bottom canvas
-   reserves the large dialog height). Let empty overlay space pass clicks through
-   to the world renderer; only the actual window layers capture pointer events.
-   bindPointer still receives bubbled events from the layers. */
+/* The bottom artwork is passive. Only buttons, reply rows and the scrollbar
+   receive pointer input. Events from those controls still bubble to the host. */
 .chu-hud,
 .chu-bottom {
 	pointer-events: none;
 }
-.chu-continue .chu-window-content {
+.chu-hud .chu-window-content {
 	pointer-events: auto;
 }
-.chu-hud .chu-window-content,
-.chu-bottom .chu-window-content {
+.chu-bottom :is(.chu-button:enabled, .chu-scrollbar[tabindex="0"], .chu-text-option) {
 	pointer-events: auto;
 }
 .chu-hud .chu-button {
@@ -338,7 +346,7 @@ input[type="checkbox"] {
 }
 .chu-bottom {
 	z-index: 8;
-	transform-origin: top left;
+	transform-origin: bottom left;
 }
 .chu-bottom .chu-button {
 	cursor: pointer;
@@ -347,7 +355,9 @@ input[type="checkbox"] {
 	cursor: default;
 }
 .chu-top-window-open #gameui :is(.dock, .win),
-.chu-top-window-open #combatlog {
+.chu-top-window-open #combatlog,
+/* GUICommonWindows.py:215–218 hides the action bar and log behind top windows. */
+.chu-top-window-open .chu-bottom {
 	visibility: hidden;
 }
 .chu-close {
@@ -374,8 +384,12 @@ input[type="checkbox"] {
 		serif;
 	color: #f4ead6;
 }
-.chu-label {
+.chu-label,
+.chu-text-area,
+#world-labels,
+#worldinfo {
 	pointer-events: none;
+	user-select: none;
 }
 .chu-button,
 .chu-button:hover:not(:disabled),
@@ -383,6 +397,7 @@ input[type="checkbox"] {
 	padding: 0;
 	border: 0;
 	background: transparent;
+	user-select: none;
 }
 .chu-scrollbar,
 .chu-slider {
@@ -459,64 +474,19 @@ fieldset {
 	position: absolute;
 	top: 0;
 	left: 0;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 3px;
 	width: max-content;
 	max-width: min(250px, 70vw);
+	padding: 2px 3px;
+	font:
+		14px / 1.25 Georgia,
+		serif;
 	text-align: center;
-}
-.world-name,
-.world-hp,
-.world-damage {
-	line-height: 1.1;
-	text-shadow:
-		0 1px 2px #000,
-		0 0 4px #000,
-		0 0 2px #000;
-}
-.world-name {
-	font-size: 13px;
-	font-weight: 700;
-	color: var(--actor-color);
+	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+	text-shadow: 0 1px 2px #000;
 }
-.world-hp {
-	color: #eef1f7;
-	font-size: 11px;
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-}
-.world-hp-bar {
-	width: 42px;
-	height: 5px;
-	border: 1px solid #11131a;
-	border-radius: 2px;
-	overflow: hidden;
-	background: #292c36;
-}
-.world-hp-fill {
-	height: 100%;
-	background: var(--actor-color);
-	transform-origin: left;
-}
-.world-speech {
-	padding: 5px 9px;
-	border-radius: 5px;
-	background: rgb(15 17 22 / 88%);
-	color: #fff6e5;
-	font-size: 14px;
-	font-weight: 500;
-	line-height: 1.35;
-	white-space: pre-line;
-	overflow-wrap: anywhere;
-}
-.world-damage {
-	color: #ffb39e;
-	font-size: 19px;
-	font-weight: 800;
-	font-variant-numeric: tabular-nums;
+.world-label-background {
+	background: rgb(0 0 0 / 62%);
 }
 
 /* Debug drawer › Log (log-console.js): one compact select per category. */
@@ -552,6 +522,7 @@ fieldset {
 	left: 0;
 	width: 100%;
 	pointer-events: auto;
+	user-select: none;
 	background: transparent;
 	border: 0;
 	padding: 0;

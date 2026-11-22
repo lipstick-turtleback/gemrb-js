@@ -8,6 +8,7 @@ import {
 	ADIRF,
 	ASI,
 	avatarStance,
+	BitOp,
 	BlitFlags,
 	BufferFormat,
 	bootEngine,
@@ -18,10 +19,11 @@ import {
 	GEM_ERROR,
 	GEM_MB,
 	GEM_OK,
+	GS,
+	GUIColors,
 	gameplayOptionDefaults,
 	HCStrings,
 	IE,
-	IE_CURSOR,
 	IF,
 	LOG_LEVEL,
 	MAX_ORIENT,
@@ -137,7 +139,7 @@ import { mountLab } from "./lab.js";
 import { createLogControl, mountLogPanel } from "./log-console.js";
 import { createGameLog } from "./ui/gamelog.js";
 import { mountGameUI } from "./ui/gameui.jsx";
-import { createWorldLabels, DAMAGE_DURATION, SPEECH_DURATION } from "./world-labels.js";
+import { createWorldLabels } from "./world-labels.js";
 
 const canvas = document.getElementById("view");
 const statusEl = document.getElementById("status");
@@ -407,11 +409,6 @@ async function boot(gameFilesystem, label, source = {}) {
 				}
 			: null;
 	const labels = createWorldLabels(document.getElementById("world-labels"));
-	const speech = new Map();
-	const damage = new Map();
-	const speak = (actor, text) => {
-		if (actor?.Pos && text.trim()) speech.set(actor, { text, start: performance.now() });
-	};
 	const actorName = (a) => a?.getName?.() || a?.creResRef || (a?.InParty ? "Party" : "Someone");
 
 	// The engine logs every debug event itself (boot.js logDebugEvent, Actor.js COMBAT
@@ -427,7 +424,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (amount > 0) {
 				const from = hitter && hitter !== target ? ` from ${actorName(hitter)}` : "";
 				logLine(`Takes ${amount} damage${from}`, target, "combat");
-				damage.set(target, { text: String(amount), start: performance.now() });
 			}
 		} else if (event.type === "travel-unavailable") {
 			requestDestination?.(event.area);
@@ -491,7 +487,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		logLine(plain, actor);
 		if (!actor) showInventoryFeedback?.(plain);
-		if (presentation?.overhead) speak(actor, plain);
 	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
@@ -515,8 +510,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			debugActor(ev.entity)?.name ?? "-",
 			text,
 		);
-		// Dialog speech also floats above the speaker's head (GemRB OverHeadText).
-		speak(ev.entity, text);
 		logLine(text || `#${ev.strRef}`, ev.entity, "dialog");
 		// Dialog lines reach the message window too (GemRB DisplayStringCore →
 		// DisplayStringName, GSUtils.cpp:512), colored by the speaker.
@@ -605,16 +598,17 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (!pane) return;
 			pane.overlay.classList.add("chu-continue");
 			pane.overlay.style.position = "absolute";
-			const mw = bottomPane.window.frame;
+			const actionOverlay = bottomPane.actionOverlay;
 			const cw = pane.window.frame;
 			pane.overlay.style.width = `${cw.w}px`;
 			pane.overlay.style.height = `${cw.h}px`;
-			pane.overlay.style.left = `${Math.trunc((mw.w - cw.w) / 2)}px`;
+			pane.overlay.style.left = `${Math.trunc((actionOverlay.offsetWidth - cw.w) / 2)}px`;
 			// GUIWORLD.py:46–50: the button sits at the message-window bottom (over the action bar).
-			pane.overlay.style.top = `${bottomPane.paneHeight - cw.h}px`;
+			pane.overlay.style.top = "auto";
+			pane.overlay.style.bottom = "0";
 			// The CHU button font field is empty; GemRB draws the label in the standard font.
 			pane.window.getControl(0).font = eng.cache.peekBamFont("NORMAL");
-			bottomPane.overlay.appendChild(pane.overlay);
+			actionOverlay.appendChild(pane.overlay);
 			continuePane = pane;
 		}
 		const svc = { getString: (r) => eng.getString(r), continueDialog: () => eng.continueDialog() };
@@ -759,6 +753,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Debug area jumps still need the global NPC roster from BALDUR.GAM.
 		setStatus("loading campaign and persistent characters…");
 		await eng.loadCampaignTemplate();
+		eng.game.setControlStatus(GS.DIALOGMASK, BitOp.NAND); // New campaigns open with the compact log.
 		// Provisional protagonist (CharGen.py:20 / CharGenEnd.py:112–140).
 		const startingParty = [
 			eng.createPartyMember({
@@ -826,6 +821,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		gc.setScalePercent(eng.game.zoomLevel);
 	} else {
 		map = eng.game.getMap(areaName, true);
+		gc.setScalePercent(65, true); // Closest GemRB zoom step to 1.5× on fresh area loads.
 	}
 	if (!map) throw new Error(`area ${areaName} not found`);
 
@@ -996,7 +992,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		return { poly: o.e.polygon, bbox: o.e.bbox };
 	};
-	let showNames = true; // GemRB DisplayHeadHPNames: TAB toggles overhead names/HP (owner: on by default)
 	const highlightEl = document.getElementById("highlight");
 
 	// Container loot window (ui/gameui.jsx LootWin): click a container to view/take items.
@@ -1028,8 +1023,16 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameUI.hideLoot();
 	};
 	eng.onContainerOpen = (actor, container) => {
+		registerPiles(); // Quick Loot can create the destination heap during this tick.
 		const obj = interactives.find((entry) => entry.container === container);
-		if (!obj) return;
+		if (!obj) {
+			mainLogger.warning(
+				"GUI",
+				"Container has no visible loot view: {}",
+				container.getScriptName(),
+			);
+			return;
+		}
 		obj.items = pileItems(container);
 		lootOpen = { obj, actor };
 		renderLoot(obj);
@@ -1456,6 +1459,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		getActive: () => guiActiveKey,
 		getSingleSelection: () => gameUI.getWindowPC(),
 		getTarget: () => gc.overMe,
+		locatePortrait: (actor) => gc.setLastActor(actor),
 		pick: usePortrait,
 		openInventory(pc) {
 			if (!pc || !canUseHUD() || guiActiveKey === "store") return;
@@ -1473,6 +1477,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (!isWorldInputBlocked() && canUseHUD()) eng.game.swapPCs(from, to);
 		},
 	};
+	eng.guiHooks.updateActionBar = () => bottomPane?.refresh();
 	// MessageWindow.py:51–63 places GUIW windows 0 and 1 on the viewport edges.
 	// The browser scales the authored panes to the stage height at any aspect ratio.
 	void (async () => {
@@ -1484,19 +1489,17 @@ async function boot(gameFilesystem, label, source = {}) {
 			for (const pane of hudPanes) pane.attach(stage);
 			stage.classList.add("has-chu-hud");
 			// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
-			// stacked below, bottom-center. Cast/Use open the interim spellbook/inventory
-			// until the UAW_SPELLS/UAW_EQUIPMENT sub-rows are ported (thin host seams).
+			// stacked below, bottom-center.
 			const bottom = await renderGuiWindow(eng, pack, 12, {
 				bottom: {
 					screenHeight: hudPanes[0].window.frame.h,
 					optionsWin: hudPanes[0].window,
 					portraitWin: hudPanes[1].window,
+					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
 					onPaneChange: () => {
 						hudPanes[0].repaint();
 						hudPanes[1].repaint();
 					},
-					openSpellbook: (type) => gameUI.openSpells?.(type ?? 1),
-					openEquipment: () => openTopWindow("inventory"),
 					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
 				},
 			});
@@ -1697,44 +1700,67 @@ async function boot(gameFilesystem, label, source = {}) {
 	const ema = (k, v) => {
 		pt[k] += (Math.min(v, 50) - pt[k]) * 0.1; // clamp startup/GC stalls so one outlier doesn't linger
 	};
-	let queuedActors = [];
-	// GemRB's cursor sprites (IE_CURSOR_*) projected as CSS cursors until the BAM cursors
-	// are drawn (the GRAY bit marks a disabled action).
-	const CSS_CURSOR = {
-		[IE_CURSOR.IE_CURSOR_BLOCKED]: "not-allowed",
-		[IE_CURSOR.IE_CURSOR_ATTACK]: "crosshair",
-		[IE_CURSOR.IE_CURSOR_CAST]: "crosshair",
-		[IE_CURSOR.IE_CURSOR_TALK]: "help",
-		[IE_CURSOR.IE_CURSOR_DEFEND]: "cell",
-		[IE_CURSOR.IE_CURSOR_TRAVEL]: "alias",
-		[IE_CURSOR.IE_CURSOR_DOOR]: "pointer",
-		[IE_CURSOR.IE_CURSOR_CHEST]: "pointer",
-		[IE_CURSOR.IE_CURSOR_TAKE]: "pointer",
-		[IE_CURSOR.IE_CURSOR_USE]: "pointer",
-		[IE_CURSOR.IE_CURSOR_INFO]: "pointer",
-		[IE_CURSOR.IE_CURSOR_STAIR]: "pointer",
-		[IE_CURSOR.IE_CURSOR_PASS]: "pointer",
-		[IE_CURSOR.IE_CURSOR_LOCK]: "pointer",
-		[IE_CURSOR.IE_CURSOR_LOCK2]: "pointer",
-		[IE_CURSOR.IE_CURSOR_PICK]: "grab",
-		[IE_CURSOR.IE_CURSOR_TRAP]: "grab",
-		[IE_CURSOR.IE_CURSOR_STEALTH]: "grab",
+	// WindowManager.cpp:499–528 draws the engine-selected sprite at the mouse
+	// hotspot in screen space, above the world and game windows.
+	const cursorCanvas = document.createElement("canvas");
+	cursorCanvas.className = "game-cursor";
+	cursorCanvas.hidden = true;
+	cursorCanvas.setAttribute("aria-hidden", "true");
+	const cursorVideo = createCanvasVideo(cursorCanvas);
+	stage.appendChild(cursorCanvas);
+	let pointer = null;
+	let lastCursorSprite = null;
+	let lastCursorGrey = false;
+	const updatePointer = (event) => {
+		if (event.pointerType === "touch") return;
+		pointer = { x: event.clientX, y: event.clientY, down: event.buttons !== 0 };
 	};
-	const cssCursor = (c) => {
-		if (c < 0) return "default";
-		if (c & IE_CURSOR.IE_CURSOR_GRAY) return "not-allowed";
-		return CSS_CURSOR[c & IE_CURSOR.IE_CURSOR_MASK] ?? "default";
+	for (const type of ["pointermove", "pointerdown", "pointerup"]) {
+		stage.addEventListener(type, updatePointer, { capture: true, signal: keyboard.signal });
+	}
+	const leavePointer = () => {
+		pointer = null;
 	};
-	let shownCursor = "";
+	stage.addEventListener("pointerleave", leavePointer, { signal: keyboard.signal });
+	window.addEventListener("blur", leavePointer, { signal: keyboard.signal });
+	keyboard.signal.addEventListener("abort", () => cursorCanvas.remove(), { once: true });
+	const drawCursor = () => {
+		const target = pointer && document.elementFromPoint(pointer.x, pointer.y);
+		const pane = target?.closest(".chu-preview");
+		const surface =
+			target === canvas
+				? "world"
+				: pane?.matches(".chu-hud-party")
+					? "portrait"
+					: pane
+						? "gui"
+						: null;
+		const state = surface && eng.getGameCursor(surface, pointer.down);
+		const sprite = state?.sprite;
+		stage.classList.toggle("has-game-cursor", Boolean(sprite || state?.hidden));
+		cursorCanvas.hidden = !sprite;
+		if (!sprite) return;
+		const frame = sprite.Frame;
+		if (sprite !== lastCursorSprite || state.grey !== lastCursorGrey) {
+			cursorCanvas.width = frame.w;
+			cursorCanvas.height = frame.h;
+			cursorVideo.blitSprite(
+				sprite,
+				frame.origin,
+				null,
+				state.grey ? BlitFlags.GREY : BlitFlags.NONE,
+			);
+			lastCursorSprite = sprite;
+			lastCursorGrey = state.grey;
+		}
+		const rect = stage.getBoundingClientRect();
+		cursorCanvas.style.transform = `translate(${pointer.x - rect.left - frame.x}px, ${pointer.y - rect.top - frame.y}px)`;
+	};
 	const drawWorld = () => {
 		const _t0 = performance.now();
 		// GameControl::WillDraw (GameControl.cpp:406–463): cursor, scrolling, rect highlight.
-		if (eng.game.getCurrentArea() === map) {
-			gc.willDraw();
-			const cursor = cssCursor(gc.lastCursor);
-			if (cursor !== shownCursor) canvas.style.cursor = shownCursor = cursor;
-		}
-		const now = _t0;
+		if (eng.game.getCurrentArea() === map) gc.willDraw();
+		drawCursor();
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
 		const vx = Math.floor(view.x);
@@ -1750,7 +1776,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (worldBuf) gameVideo.destroyBuffer(worldBuf);
 			worldBuf = gameVideo.createBuffer(new Region(0, 0, vw, vh), BufferFormat.DISPLAY);
 		}
-		worldBuf.ctx.fillStyle = "#101014";
+		worldBuf.ctx.fillStyle = "#000";
 		worldBuf.ctx.fillRect(0, 0, vw, vh);
 		gameVideo.pushDrawingBuffer(worldBuf);
 		gameVideo.setScreenClip(new Region(0, 0, vw, vh));
@@ -1776,10 +1802,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (params.get("nofog"))
 			dflags |= MapDebugFlags.SHOW_FOG_UNEXPLORED | MapDebugFlags.SHOW_FOG_INVISIBLE;
 		map.services.getDebugFlags = () => dflags;
-		queuedActors =
-			map.displayQueue.length || map.runQueue.length
-				? [...map.displayQueue, ...map.runQueue]
-				: map.actors;
 		map.drawMap(new Region(vx, vy, vw, vh), fogRenderer, dflags);
 		gameVideo.setScreenClip(null);
 		gameVideo.popDrawingBuffer();
@@ -1787,7 +1809,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalAlpha = 1;
 		ctx.globalCompositeOperation = "source-over";
-		ctx.fillStyle = "#101014";
+		ctx.fillStyle = "#000";
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(
@@ -1802,48 +1824,32 @@ async function boot(gameFilesystem, label, source = {}) {
 			vh * view.zoom,
 		);
 		const _t3 = performance.now();
-		// Label chrome uses screen pixels. The BAM cycle hotspot supplies the
-		// world-space head position, stable across frames within the same stance.
 		const _t4 = performance.now();
-		for (const [actor, line] of speech) {
-			if (now - line.start >= SPEECH_DURATION || actor.getCurrentArea?.() !== map)
-				speech.delete(actor);
-		}
-		for (const [actor, hit] of damage) {
-			if (now - hit.start >= DAMAGE_DURATION || actor.getCurrentArea?.() !== map)
-				damage.delete(actor);
-		}
 		const worldLabels = [];
-		if (!guiActiveKey) {
-			for (const actor of queuedActors) {
-				if (actorAlpha(actor) <= 0) continue;
-				const { Pos } = actor;
-				if (!actor.InParty && map.visibleBitmap && !params.get("nofog") && !map.isVisible(Pos))
-					continue;
-				const alive = !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
-				const named = alive && (showNames || actor === hoveredActor);
-				const showHP = named && (actor.InParty || actor === hoveredActor);
-				const hit = damage.get(actor);
-				const line = speech.get(actor);
-				const bar = alive && (showHP || selected.includes(actor) || Boolean(hit));
-				if (!named && !bar && !line && !hit) continue;
-				const hp = actor.getStat(IE.IE_HITPOINTS);
-				const max = actor.getStat(IE.IE_MAXHITPOINTS) || 1;
-				const rgn = actor.drawingRegion?.();
-				const head = rgn && rgn.h > 0 ? Pos.y - rgn.y : 24; // top of the drawn frame
-				worldLabels.push({
-					actor,
-					x: (Pos.x - view.x) * view.zoom,
-					y: (Pos.y - head - view.y) * view.zoom - 8,
-					name: named ? actor.getName?.() || actor.getScriptName?.() : "",
-					hp: showHP ? `${hp}/${max}` : "",
-					fill: bar ? Math.max(0, Math.min(1, hp / max)) : null,
-					color: speakerColor(actor),
-					line,
-					hit,
-				});
-			}
-		}
+		map.drawOverheadText((owner, msg, anchor) => {
+			const actor = owner.Type === ScriptableType.ST_ACTOR;
+			if (guiActiveKey || (actor && actorAlpha(owner) <= 0)) return true;
+			if (!owner.InParty && !params.get("nofog") && map.visibleBitmap && !map.isVisible(owner.Pos))
+				return true;
+			const colorKind = actor
+				? GUIColors.FLOAT_TXT_ACTOR
+				: owner.Type === ScriptableType.ST_TRIGGER
+					? GUIColors.FLOAT_TXT_INFO
+					: GUIColors.FLOAT_TXT_OTHER;
+			const color =
+				msg.color.r || msg.color.g || msg.color.b
+					? msg.color
+					: eng.guiScript.displaymsg.getColor(colorKind);
+			worldLabels.push({
+				msg,
+				x: (anchor.x - view.x) * view.zoom,
+				y: (anchor.y - view.y) * view.zoom,
+				text: markupToPlainText(msg.text),
+				color: `#${colorHex(color)}`,
+				background: eng.isEE,
+			});
+			return true;
+		});
 		const _t5a = performance.now();
 		labels.render(worldLabels);
 		const _t5 = performance.now();
@@ -1912,6 +1918,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		(ev.buttons & 4 ? GEM_MB.MIDDLE : 0) |
 		(ev.buttons & 2 ? GEM_MB.MENU : 0);
 	let pressed = 0; // buttons pressed on the canvas (drags and ups go to GameControl)
+	let auxiliaryPress = null;
 	let lastMouse = null;
 	const mouseEvent = (ev, extra = {}) => {
 		const p = toScreen(ev);
@@ -1930,6 +1937,19 @@ async function boot(gameFilesystem, label, source = {}) {
 		lastMouse = p;
 		return me;
 	};
+	gc.setPointerOverWorld(false);
+	canvas.addEventListener(
+		"pointerenter",
+		(event) => {
+			gc.setPointerOverWorld(true);
+			gc.onGlobalMouseMove(mouseEvent(event));
+			gc.onMouseOver();
+		},
+		{ signal: keyboard.signal },
+	);
+	canvas.addEventListener("pointerleave", () => gc.setPointerOverWorld(false), {
+		signal: keyboard.signal,
+	});
 	canvas.addEventListener("mousedown", (ev) => {
 		if (isWorldInputBlocked()) {
 			ev.preventDefault();
@@ -1938,7 +1958,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!eng.canIssuePlayerCommand()) return;
 		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
 		pressed |= BUTTON[ev.button] ?? 0;
-		gc.onMouseDown(mouseEvent(ev), modOf(ev));
+		const me = mouseEvent(ev);
+		if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
+			auxiliaryPress = { down: me, dragging: false };
+		} else {
+			gc.onMouseDown(me, me.mod);
+		}
 	});
 	window.addEventListener("mousemove", (ev) => {
 		if (isWorldInputBlocked()) return;
@@ -1946,7 +1971,22 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!pressed && !onCanvas) return;
 		const me = mouseEvent(ev);
 		gc.onGlobalMouseMove(me);
-		if (pressed) gc.onMouseDrag(me);
+		if (auxiliaryPress) {
+			const { down } = auxiliaryPress;
+			if (!auxiliaryPress.dragging) {
+				const dx = down.x - me.x;
+				const dy = down.y - me.y;
+				if (Math.hypot(dx, dy) <= 4) return;
+				auxiliaryPress.dragging = true;
+				// Start at the press point without the native right-press Talk action.
+				gc.onMouseDown({ ...down, button: GEM_MB.MIDDLE }, down.mod);
+				me.deltaX = dx;
+				me.deltaY = dy;
+			}
+			// Host preference swaps only the drag phases of GameControl.cpp:1523–1565.
+			me.buttonStates = down.button === GEM_MB.MENU ? GEM_MB.MIDDLE : GEM_MB.MENU;
+			gc.onMouseDrag(me);
+		} else if (pressed) gc.onMouseDrag(me);
 		else gc.onMouseOver(me);
 	});
 	window.addEventListener("mouseup", (ev) => {
@@ -1954,11 +1994,19 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!(pressed & button)) return;
 		pressed &= ~button;
 		const me = mouseEvent(ev);
+		const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
+		if (press) auxiliaryPress = null;
 		if (!eng.canIssuePlayerCommand()) {
 			gc.clearMouseState();
 			return;
 		}
-		gc.onMouseUp(me, modOf(ev));
+		if (press?.dragging && button === GEM_MB.MENU) {
+			gc.clearMouseState(); // panning has no click-release action
+			return;
+		}
+		if (press?.dragging) me.button = GEM_MB.MENU;
+		else if (press) gc.onMouseDown(press.down, press.down.mod);
+		gc.onMouseUp(me, me.mod);
 	});
 	canvas.addEventListener(
 		"wheel",
@@ -1975,6 +2023,23 @@ async function boot(gameFilesystem, label, source = {}) {
 	const onGameKeyDown = (ev) => {
 		if (ev.defaultPrevented) return;
 		if (ev.target.closest?.("input, textarea, [contenteditable]")) return;
+		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+		const functionKey = plain && /^F([1-9]|1[0-2])$/.exec(ev.key);
+		if (functionKey && !ev.repeat && bottomPane?.pressActionButton(Number(functionKey[1]) - 1)) {
+			ev.preventDefault();
+			return;
+		}
+		// GameControl.cpp:697 resets the row even when a HUD button has focus.
+		if (
+			ev.key === "Escape" &&
+			(bottomPane?.overlay.contains(ev.target) || bottomPane?.actionOverlay.contains(ev.target)) &&
+			!isWorldInputBlocked()
+		) {
+			const key = keyEventFromDom(ev);
+			gc.dispatchEvent(key);
+			ev.preventDefault();
+			return;
+		}
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
 		const inPreview = guiPreview?.overlay.contains(ev.target);
@@ -1989,14 +2054,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!inPreview && ev.target.closest?.("button, select, summary")) return;
 		if (inPreview || isWorldInputBlocked()) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
-		// GemRB DisplayHeadHPNames (GameControl.cpp:651–684) shows overhead names/HP while
-		// TAB is held; the host keeps them on by default and TAB toggles (owner preference).
-		if (ev.key === "Tab") {
-			showNames = !showNames;
-			ev.preventDefault();
-			return;
-		}
-		const plain = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
 		const key = keyEventFromDom(ev);
 		// The authored keymap takes precedence over the temporary browser shortcuts.
 		if (ev.metaKey && key?.keycode === eng.quickSaveKey) return;
@@ -2040,7 +2097,17 @@ async function boot(gameFilesystem, label, source = {}) {
 	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
 	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
 	// A window blur drops held keys (no keyup arrives): release the scroll keys.
-	window.addEventListener("blur", releaseScrollKeys, { signal: keyboard.signal });
+	window.addEventListener(
+		"blur",
+		() => {
+			pressed = 0;
+			auxiliaryPress = null;
+			gc.clearMouseState();
+			releaseScrollKeys();
+			gc.displayHeadHPNames(false);
+		},
+		{ signal: keyboard.signal },
+	);
 	// The toolbar status can wrap without a window resize. Track the actual
 	// viewport so the canvas buffer and click-to-world transform stay aligned.
 	const viewportObserver = new ResizeObserver(() => {
@@ -2125,8 +2192,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		if (now - lastHUDRefresh >= 100) {
 			lastHUDRefresh = now;
-			const hideGUI =
-				Boolean(eng.game.controlStatus & 16 /* CS_HIDEGUI */) || !eng.canIssuePlayerCommand();
+			const hideGUI = Boolean(eng.game.controlStatus & GS.HIDEGUI) || !eng.canIssuePlayerCommand();
 			for (const pane of hudPanes) {
 				pane.overlay.hidden = hideGUI;
 				pane.refresh();
@@ -2134,6 +2200,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			if (bottomPane) {
 				// GS_DIALOG keeps the message window visible during dialog (GUIWORLD.py:52–55).
 				bottomPane.overlay.hidden = hideGUI && !dialogActive;
+				bottomPane.actionOverlay.hidden = hideGUI && !dialogActive;
 				bottomPane.refresh();
 			}
 		}

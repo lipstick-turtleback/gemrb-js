@@ -523,3 +523,73 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   A data-gated test pins that scrolling shifts the visible weapon list on both
   editions. The scrollbar's DOM projection in the records overlay is still hidden
   (a host mount nuance); the scroll wiring itself is verified headlessly.
+
+## 2026-11-22 — Action bar artwork, input and compact message pane
+
+- `ReadActionButtons` reads the four `guibtact.2da` frame numbers as bytes
+  (`GUIScript.cpp:10462–10487,10544–10560`). The zero-bit query selected
+  frame 0 for every action state and made Talk, Cast, Use and Innate repeat
+  the Defend shield. The row now redraws on sprite changes even when frame
+  origins match, and releases stale actions and disabled borders between rows.
+- A single-character selection change restores the standard row
+  (`GUICommonWindows.py:343–353`). Escape and a world right-click cancel an
+  open sub-row through the shared `ActionLevel` dictionary variable
+  (`Interface.h:723–727`, `GameControl.cpp:687–701,2233–2263`). `EF_ACTION`
+  redraws without cancelling the current sub-row (`Interface.cpp:737–744`).
+  Cast and Innate check usable spellinfo (`GUIScript.cpp:8464–8481`), and
+  spell rows use the SPL header type for casting restrictions and disable
+  Identify (`GUIScript.cpp:8365–8379`, `Spellbook.py:261–266,312–330`).
+- Equipment paging reserves two arrow slots on multi-page rows and advances
+  ten abilities at a time, like the authored spell row. The bounds correction
+  avoids the out-of-range equipment slot math in `GUIScript.cpp:10646–10668,10712–10720`
+  on a twelve-control CHU and preserves the index passed to `UseItem`.
+- The browser projects the bottom HUD as passive artwork with DOM targets
+  for enabled buttons, the scrollbar and dialogue replies. The root and
+  history text stay out of the tab order. The overlay and canvas follow the
+  actual message height while keeping the bottom edge fixed
+  (`MessageWindow.py:154–174`). This supersedes the maximum-height canvas and
+  medium default from rounds 995–996. New campaigns open in the compact
+  size, saved games restore their size flag, and dialogue temporarily expands
+  the pane (`MessageWindow.py:218–243`). Top windows hide both panes until
+  closed (`GUICommonWindows.py:154–156,215–218`).
+- Based on the owner's gameplay references, the browser caps the log at
+  110% of the authored action window width. The EE pane reflows its text and
+  anchors its right-hand controls to that width. The browser crops the middle
+  of the MOS to retain both edges and the original pixel scale.
+- The action bar and message log are sibling browser surfaces, each with its
+  own canvas and input bounds. The action bar stays fixed as the log changes
+  height. Log text, CHU labels and world labels are non-selectable, passive
+  HTML. Buttons, replies, scrollbars and editable fields keep their input.
+- The HUD audit also wired authored restore buttons 60/61 (`MessageWindow.py:65–69`),
+  EE Quick Loot 63 (`ActionsWindow.py:1322–1325`, `GUIScript.cpp:8000–8011`),
+  formation preset editing and hex-indexed icons (`ActionsWindow.py:50–69,98–111`),
+  portrait hover location (`PortraitWindow.py:204–205`, `GUIScript.cpp:3249–3265`)
+  and the toolbar target filters including Thieving (`ActionsWindow.py:1236–1250`).
+  The engine sets the dialogue flag before the first authored dialogue state
+  (`Interface.cpp:1935–1938`, `GUIWORLD.py:44–55`).
+- Quick Loot exposed a ground-pile coordinate error. `Map.GetPile` converts
+  navmap pixels to a searchmap cell and reuses the pile at that cell's centre
+  (`Map.cpp:3237–3254`). Passing two numeric coordinates skipped conversion
+  and placed loot far off-map. The native loot test now checks the merged
+  pile opens for the selected character.
+
+## 2026-11-22 — World cursor, authored overhead text and browser controls
+
+- `Interface.cpp:1194–1223,3616–3622`, `GameControl.cpp:1256–1295,1492–1499`
+  and `WindowManager.cpp:478–528` choose the loaded cursor, its pressed variant,
+  overrides and grey targeting state. The browser draws that sprite at its
+  hotspot. Pointer exit clears world hover, and an early exit for an unexplored
+  tile clears the preceding object's hover. Clickable information and travel
+  regions gain an owner-requested hover outline alongside the original door,
+  container and discovered trap outlines (`GameControl.cpp:466–554`).
+- `DisplayHeadHPNames` follows the held-Tab behavior (`GameControl.cpp:651–683`)
+  and writes `Actor.overHead`. Script text enters the same queue at the
+  `GSUtils.cpp:515–520` seam. The host projects that text and position from
+  `Map.cpp:1183–1200` and `OverHeadText.cpp:154–194` into HTML. Damage uses the
+  engine's feedback rules (`Actor.cpp` DisplayCombatFeedback) rather than a
+  separate browser timer. The HTML projection uses CSS fonts and transparency.
+- Fresh map loads start at the 65% engine scale step, approximately 1.54×
+  magnification. Saved zoom is restored on load. The stage and both canvas
+  clears are black. The browser swaps right-drag and wheel-button drag so
+  they pan and align the formation respectively, while preserving the
+  stationary click behaviors (`GameControl.cpp:1523–1565,2233–2272`).
