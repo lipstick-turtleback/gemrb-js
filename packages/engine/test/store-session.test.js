@@ -166,4 +166,10 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	closed.sess.sv.pickpocket = () => 100;
 	closed.sess.sv.roll = () => 1;
 	assert.equal(closed.sess.steal(closed.pc, 0).reason, "no-steal");
+	for (const flag of [IE_INV_ITEM.UNSTEALABLE, IE_INV_ITEM.UNDROPPABLE]) {
+		const blocked = mk(100, 1);
+		blocked.sess.store.items[0].Flags |= flag;
+		assert.equal(blocked.sess.steal(blocked.pc, 0).reason, "no-steal");
+		assert.equal(blocked.slots.length, 0);
+	}
 });

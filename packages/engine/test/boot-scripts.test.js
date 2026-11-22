@@ -10,11 +10,14 @@ import { join } from "node:path";
 import test from "node:test";
 import { composeAreaView, IE_ANI, IF } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { GEM_MB, TargetMode } from "../src/core/GUI/GameControl.js";
+import { Point } from "../src/core/Region.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { CONT_LOCKED } from "../src/core/Scriptable/Container.js";
 import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
-import { IE } from "../src/includes/ie_stats.js";
+import { IE_CURSOR } from "../src/includes/ie_cursors.js";
+import { GA, IE } from "../src/includes/ie_stats.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 import { parseGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 
@@ -22,7 +25,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 
-async function bootArena() {
+async function bootArena(classId = 2) {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	let clock = 0;
@@ -40,7 +43,7 @@ async function bootArena() {
 	const authoredActors = [...map.actors];
 	map.actors.length = 0; // isolated arena
 	const pc = eng.createPartyMember({
-		classId: 2,
+		classId,
 		level: 7,
 		animId: 0x6000,
 		hp: 60,
@@ -51,6 +54,55 @@ async function bootArena() {
 	eng.game.joinParty(pc);
 	return { eng, map, pc, authoredActors, tick: (ms = 66) => (clock += ms) };
 }
+
+test("Thieving mode clicks a neutral creature and transfers gold through PickPockets", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
+}, async () => {
+	const { eng, map, pc, tick } = await bootArena(4);
+	map.Scripts.fill(null);
+	const victim = eng.createPartyMember({ classId: 2, name: "VICTIM", level: 1 });
+	victim.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+	victim.setBase(IE.IE_GOLD, 25);
+	victim.setPos(new Point(pc.Pos.x + 64, pc.Pos.y));
+	map.addActor(victim, true);
+	pc.setBase(IE.IE_PICKPOCKET, 200);
+	eng.game.selectActor(pc, true, 1);
+	map.isVisible = () => true;
+	map.isExplored = () => true;
+	const gc = eng.control;
+	gc.setScalePercent(100, true);
+	gc.targetTypes = GA.NO_DEAD | GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN;
+	gc.setTargetMode(TargetMode.Pick);
+	const click = (actor) => {
+		const screen = actor.SMPos.toNavmapCenter().sub(gc.viewport.origin);
+		const me = { ...screen, button: GEM_MB.ACTION, repeats: 1 };
+		gc.onGlobalMouseMove(me);
+		gc.onMouseOver(me);
+		gc.updateCursor();
+		const cursor = gc.lastCursor;
+		gc.onMouseDown(me, 0);
+		gc.onMouseUp(me, 0);
+		return cursor;
+	};
+	assert.notEqual(click(pc), IE_CURSOR.IE_CURSOR_PICK);
+	assert.equal(gc.getTargetMode(), TargetMode.Pick, "a self-click does not spend Thieving mode");
+	assert.equal(pc.getNextAction(), null);
+	assert.equal(click(victim), IE_CURSOR.IE_CURSOR_PICK);
+	assert.equal(gc.getTargetMode(), TargetMode.None);
+	assert.ok(pc.getNextAction(), "click queues the thieving action");
+	for (let i = 0; i < 120 && victim.getBase(IE.IE_GOLD) === 25; i++) {
+		tick();
+		eng.game.updateScripts();
+		eng.timer.update();
+	}
+	const stolen = 25 - victim.getBase(IE.IE_GOLD);
+	assert.ok(
+		stolen > 0,
+		`pickpocket did not finish from ${pc.Pos.x},${pc.Pos.y} to ${victim.Pos.x},${victim.Pos.y} (action ${pc.CurrentAction?.actionID}, skill ${pc.getStat(IE.IE_PICKPOCKET)})`,
+	);
+	const gold = pc.inventory.Slots.find((entry) => entry?.ItemResRef.toUpperCase() === "MISC07");
+	assert.equal(gold?.Usages[0], stolen);
+});
 
 test("PickLock and RemoveTraps actions resolve end to end on an engine container (lab scenarios)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",

@@ -805,7 +805,7 @@ export {
 	updateActorDescription,
 } from "./GUIScripts/GUIREC.js";
 export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
-export { bindStoreShoppingWindow } from "./GUIScripts/GUISTORE.js";
+export { bindStoreShoppingWindow, bindStoreStealWindow } from "./GUIScripts/GUISTORE.js";
 export {
 	closeContinueWindow,
 	nextDialogState,

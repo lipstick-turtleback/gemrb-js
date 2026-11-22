@@ -361,18 +361,20 @@ regions. The law, now ported end to end:
    `game.currentArea` changes. A failed load keeps the source intact
    (`GSUtils.cpp:1389`), so the party never falls out of the world.
 
-   One-shot scripted `LeaveAreaLUA` and `MoveBetweenAreas` reach
-   `MoveBetweenAreasCore` directly, without the clicked-exit retry. When the
-   browser's preparation service reports a persistent actor's cache miss, the script dispatcher
-   retains the current action and later actions until loading finishes. It
-   retries once prepared; failure instead executes GemRB's failed-load path,
-   releases the action and emits `script-travel-failed`. Successful cross-area
+   `LeaveArea`, its LUA variants, `MoveBetweenAreas` and `MoveGlobal` use the
+   script dispatcher's retry for direct transfers. This covers persistent
+   actors and area-local actors whose `MoveToArea` effect could not be created.
+   When the browser starts preparing an uncached destination, the dispatcher
+   retains the current action and its followers. Once preparation finishes,
+   the action attempts the move. A failed load releases the action and emits
+   `script-travel-failed` while keeping the actor on the source map. Successful cross-area
    transfers emit `actor-area-changed`. The host suspends subsequent simulation
    ticks and clock time during map or view preparation; work already inside the
    current map update may still finish before the suspension takes effect.
-   Nonpersistent actors keep GemRB's `MoveToArea` effect path, which does not
-   eagerly load the destination. If that effect is unavailable and the direct
-   fallback encounters an uncached map, it still fails rather than deferring.
+   Nonpersistent actors keep GemRB's `MoveToArea` effect path when the opcode
+   can be created. This path leaves destination loading until the normal area
+   loader needs it. Departure visuals play on the source map once the action
+   runs, and loading art and entry operands are written at the same point.
 
 Pinned headlessly on the demo disc (`boot-scripts.test.js` "first-region
 travel"): AR0602 → AR0601 lands at the authored `Exit0602` entrance, the cache

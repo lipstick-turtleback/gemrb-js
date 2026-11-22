@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB port: GUIScripts/GUISTORE.py — BG2 shopping and inventory-opened containers.
+// GemRB port: GUIScripts/GUISTORE.py — BG2 shopping, stealing and inventory-opened containers.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
@@ -14,6 +14,8 @@ import { IE_INV_ITEM } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
+import { DS } from "../includes/defsounds.js";
+import { IE } from "../includes/ie_stats.js";
 import { setItemIcon, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
@@ -83,7 +85,7 @@ function openItemAmountWindow(svc, entry, amount, select) {
 /** OpenStoreWindow (GUISTORE.py:215–264) and GetStore (GUIScript.cpp:7044–7055,7144–7163).
  * The host hands the existing services to its interim panel until their CHU scripts are ported.
  */
-function bindStoreFooter(footer, svc, close) {
+function bindStoreFooter(footer, svc, close, active = "buy") {
 	const { store } = svc.session;
 	press(footer, 0, svc.getString(11973), close);
 	const icon = footer.getControl(5);
@@ -99,7 +101,7 @@ function bindStoreFooter(footer, svc, close) {
 	setSprites(svc.gs, icon, storeIcon, 0, 0, 0, 0, 0);
 	icon.setState(ButtonState.LOCKED);
 
-	const services = [[0, 14288, null]];
+	const services = [[0, 14288, "buy"]];
 	if (!store.isBag()) {
 		for (const [flag, cycle, tip, tab] of [
 			[F.ID, 1, 14292, "identify"],
@@ -125,11 +127,135 @@ function bindStoreFooter(footer, svc, close) {
 		button.setTooltip(tip);
 		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 		button.setState(
-			i === 0 ? ButtonState.SELECTED : tab ? ButtonState.UNPRESSED : ButtonState.DISABLED,
+			tab === active ? ButtonState.SELECTED : tab ? ButtonState.UNPRESSED : ButtonState.DISABLED,
 		);
-		if (tab) button.setAction(ControlAction.Click, () => svc.openService(tab));
-		if (i === 0) button.setAction(ControlAction.Click, () => button.setState(ButtonState.SELECTED));
+		if (tab) {
+			button.setAction(ControlAction.Click, () => {
+				if (tab === active) button.setState(ButtonState.SELECTED);
+				else svc.openService(tab);
+			});
+		}
 	}
+}
+
+/** ErrorWindow (GUISTORE.py:1996–2010). */
+function showStoreError(svc, message) {
+	const dialog = svc.loadWindow(10);
+	dialog.getControl(3).setText(message);
+	const done = press(dialog, 0, svc.getString(11973), () => dialog.close());
+	dialog.displayModal(ModalShadow.Gray);
+	dialog.setFocused(done);
+}
+
+/** Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641). */
+export function bindStoreStealWindow(win, footer, svc) {
+	const { session, getString } = svc;
+	const { store } = session;
+	const rows = svc.isEE ? 6 : 4;
+	const offset = Number(svc.isEE);
+	const bars = [win.getControl(9 + offset), win.getControl(10 + offset)];
+	const backpack = win.getControl(37);
+	const number = svc.getFont("NUMBER");
+	let selected = null;
+	let slots;
+	let hasRoom;
+	bindStoreFooter(footer, svc, () => win.close(), "steal");
+	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
+	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
+
+	const steal = press(win, 1, getString(14179), () => {
+		const result = session.steal(svc.getPC(), store.items.indexOf(selected));
+		if (result.closed) {
+			win.close();
+			return;
+		}
+		if (result.ok) svc.playDefaultSound?.(DS.DS_STOLEN);
+		else
+			showStoreError(
+				svc,
+				result.reason === "space" ? getString(61794) : "The item could not be stolen.",
+			);
+		refresh();
+	});
+
+	function redraw() {
+		const pc = svc.getPC();
+		win.getControl(0x10000002).setText(getString(store.StoreName));
+		win.getControl(0x10000027).setText(pc.getName());
+		win.getControl(0x10000023).setText(String(session.game.partyGold));
+		steal.setState(selected && hasRoom ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		for (const side of [0, 1]) {
+			for (let i = 0; i < rows; i++) {
+				const button = win.getControl((side ? 11 + offset : 4) + i);
+				const label = win.getControl((side ? 0x10000019 : 0x1000000f) + i);
+				const entry = (side ? slots : store.items)[bars[side].value + i];
+				const item = setItemIcon(svc.gs, button, entry?.ItemResRef);
+				const name = item
+					? getString(item.getItemName(Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED)))
+					: "";
+				const eligible =
+					!side && item && session.canSteal(entry) && pc.getBase(IE.IE_PICKPOCKET) > 0;
+				button.setState(
+					!item
+						? ButtonState.DISABLED
+						: entry === selected && !side
+							? ButtonState.SELECTED
+							: eligible
+								? ButtonState.UNPRESSED
+								: ButtonState.LOCKED,
+				);
+				button.setText(item?.MaxStackAmount > 1 ? String(entry.Usages[0]) : "");
+				button.setTooltip(name);
+				label.setVisible(Boolean(item));
+				if (item) svc.gs.setToken("ITEMNAME", name);
+				label.setText(item ? getString(28337) : "");
+				button.setAction(ControlAction.RightClick, item && (() => infoWindow(svc, entry, item)));
+				button.setAction(
+					ControlAction.Click,
+					eligible
+						? () => {
+								selected = selected === entry ? null : entry;
+								redraw();
+							}
+						: null,
+				);
+			}
+		}
+	}
+
+	function refresh() {
+		const pc = svc.getPC();
+		const backpackSlots = svc.getBackpack().map((index) => pc.inventory.getSlotItem(index));
+		slots = backpackSlots.filter(Boolean); // GetSlots(SLOT_INVENTORY) defaults to occupied slots.
+		hasRoom = slots.length < backpackSlots.length;
+		if (!store.items.includes(selected)) selected = null;
+		bars[0].setValueRange(0, Math.max(0, store.items.length - rows));
+		bars[1].setValueRange(0, Math.max(0, slots.length - rows));
+		backpack.setState(hasRoom ? ButtonState.LOCKED : ButtonState.PRESSED);
+		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
+		redraw();
+	}
+
+	for (const side of [0, 1]) {
+		for (let i = 0; i < rows; i++) {
+			const button = win.getControl((side ? 11 + offset : 4) + i);
+			button.font = number;
+			button.setFlags(
+				ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.PICTURE,
+				BitOp.OR,
+			);
+			button.onMouseWheelScroll = (delta) => bars[side].onMouseWheelScroll(delta);
+		}
+	}
+	refresh();
+	for (const bar of bars) bar.setAction(ControlAction.ValueChange, redraw);
+	return {
+		selectPC() {
+			selected = null;
+			for (const bar of bars) bar.setValue(0);
+			refresh();
+		},
+	};
 }
 
 /** InitStoreShoppingWindow/UpdateStoreShoppingWindow (GUISTORE.py:282–472,1182–1297). */
@@ -178,17 +304,12 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			session.store.Name,
 			reason,
 		);
-		const dialog = svc.loadWindow(10);
-		dialog
-			.getControl(3)
-			.setText(
-				reason === "gold"
-					? getString(11047)
-					: (refusalMessage[reason] ?? "The transaction could not be completed."),
-			);
-		const done = press(dialog, 0, getString(11973), () => dialog.close());
-		dialog.displayModal(ModalShadow.Gray);
-		dialog.setFocused(done);
+		showStoreError(
+			svc,
+			reason === "gold"
+				? getString(11047)
+				: (refusalMessage[reason] ?? "The transaction could not be completed."),
+		);
 	}
 
 	function transact(side) {

@@ -132,6 +132,15 @@ A successful `LeaveArea` for the first PC also transfers familiars with
 an area (`Actions.cpp:2671–2684,3194–3275`, `GSUtils.cpp:1365–1417,2005–2016`,
 `Game.cpp:2597–2604`).
 
+`MoveGlobal` resolves its target actor and takes the same effect or direct
+branch. Its movement effect uses facing 0, and its direct move preserves
+the existing facing (`Actions.cpp:732–743`). `MoveBetweenAreasEffect`
+calls the point overload of `CreateVisualEffectCore` before moving the
+actor, so the VEF or VVC belongs to the source map
+(`Actions.cpp:2671–2684`, `GSUtils.cpp:960–979`). The browser only prepares
+an uncached destination for a direct transfer, and holds the action
+before it writes loading art or adds the departure visual.
+
 `MoveBetweenAreasCore` loads the destination without changing the current
 map, removes and reattaches the existing actor, then calls `SetPosition`
 and selects READY and the supplied facing (`GSUtils.cpp:1382–1417`).

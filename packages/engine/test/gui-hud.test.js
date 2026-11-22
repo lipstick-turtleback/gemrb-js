@@ -396,10 +396,15 @@ for (const [edition, install, env, packs] of [
 		const stealthIdx = trow.indexOf(0);
 		const thievingIdx = trow.indexOf(1);
 		assert.ok(thievingIdx >= 0);
-		win.getControl(thievingIdx).performAction(ControlAction.Click);
+		const thieving = win.getControl(thievingIdx);
+		assert.match(thieving.tooltip, new RegExp(`^F${thievingIdx + 1} .*Thieving`));
+		assert.ok(binding.pressButton(thievingIdx));
+		assert.equal(thieving.state, ButtonState.SELECTED);
 		assert.equal(eng.control.getTargetMode(), TargetMode.Pick);
 		assert.equal(eng.control.targetTypes, GA.NO_DEAD | GA.NO_SELF | GA.NO_ENEMY | GA.NO_HIDDEN);
 		eng.control.resetTargetMode();
+		binding.refresh();
+		assert.equal(thieving.state, ButtonState.UNPRESSED);
 		assert.ok(stealthIdx >= 0, "the thief row carries stealth");
 		assert.notEqual(win.getControl(stealthIdx).state, ButtonState.DISABLED);
 		win.getControl(stealthIdx).performAction(ControlAction.Click);

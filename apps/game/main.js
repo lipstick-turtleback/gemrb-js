@@ -1163,7 +1163,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const toggleGuiWindow = async (key, chu, win, actions = {}) => {
 		if (guiLoading || (isTopWindow(key) && guiPreview?.hasModal())) return;
-		if (guiActiveKey === key) {
+		if (guiActiveKey === key && !actions.beforeReplace) {
 			guiPreview.close();
 			return;
 		}
@@ -1218,6 +1218,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				preview.close();
 				return;
 			}
+			actions.beforeReplace?.();
 			guiPreview?.close();
 			guiPreview = preview;
 			guiActiveKey = key;
@@ -1312,11 +1313,11 @@ async function boot(gameFilesystem, label, source = {}) {
 		legacyStoreRef = ref;
 		gameUI.openStore(ref, actor, tab);
 	};
-	async function openAuthoredStore(ref, actor, fromInventory = false) {
+	async function openAuthoredStore(ref, actor, fromInventory = false, tab = "buy", switching) {
 		const request = ++storeRequest;
 		const isCurrent = () => request === storeRequest;
 		try {
-			const session = await eng.openStoreSession(ref);
+			const session = switching?.session ?? (await eng.openStoreSession(ref));
 			if (!isCurrent()) return;
 			if (!session) throw new Error("Store data is unavailable");
 			if (!session.store.isBag() && session.store.Type !== StoreType.Store) {
@@ -1330,15 +1331,26 @@ async function boot(gameFilesystem, label, source = {}) {
 				return;
 			}
 			let handoff = false;
-			const opened = await toggleGuiWindow("store", "GUISTORE", 2, {
+			const opened = await toggleGuiWindow("store", "GUISTORE", tab === "steal" ? 6 : 2, {
 				pc: actor,
 				isCurrent,
+				beforeReplace: switching?.handoff,
 				store: {
 					session,
-					openService(tab) {
-						handoff = true;
-						guiPreview.close();
-						openLegacyStore(ref, eng.game.getSelectedPCSingle(), tab);
+					openService(service) {
+						const pc = eng.game.getSelectedPCSingle();
+						if (service === "buy" || service === "steal") {
+							void openAuthoredStore(ref, pc, fromInventory, service, {
+								session,
+								handoff: () => {
+									handoff = true;
+								},
+							});
+						} else {
+							handoff = true;
+							guiPreview.close();
+							openLegacyStore(ref, pc, service);
+						}
 					},
 				},
 				afterClose() {
@@ -1351,7 +1363,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				gameUI.closeStore();
 				legacyStoreRef = "";
 			} else if (isCurrent() && guiActiveKey !== "store") {
-				openLegacyStore(ref, actor);
+				openLegacyStore(ref, actor, tab);
 			}
 		} catch (error) {
 			mainLogger.event(

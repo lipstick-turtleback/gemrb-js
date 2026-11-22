@@ -49,7 +49,7 @@ import {
 import { IE_ITEM } from "../Item.js";
 import { ieStrRef, resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
-import { logData } from "../Logging/Logging.js";
+import { log as Log, logData } from "../Logging/Logging.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -89,9 +89,11 @@ import {
 	canSee,
 	createItemCore,
 	createMovementEffect,
+	createVisualEffectCore,
+	createVisualEffectCorePoint,
 	getNearestEnemyOf,
 	getNearestOf,
-	getVVCEffect,
+	moveActorWithTravelEffect,
 	moveBetweenAreasCore,
 	ORIGIN_SEES_ENEMY,
 	paramCopyNoOverride,
@@ -569,24 +571,6 @@ function findOffScreenPoint(sender, flags, phase, runtime) {
 	return phase ? vpCenter : { x: 0, y: 0 };
 }
 
-/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:933–950). */
-function vvcEffect(effect, iterations, runtime) {
-	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	if (!gameData) return null;
-	const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
-	return getVVCEffect(effect, iterations, gameData, ticks, runtime.log);
-}
-
-/**
- * CreateVisualEffectCore actor overload (GSUtils.cpp:952–958): the effect sticks to the actor.
- * Upstream has no position here; every (Scriptable, Point, …) call is the point overload
- * below, which this function used to stand in for by attaching to the target instead of the area.
- */
-export function createVisualEffectCore(target, effect, iterations, runtime) {
-	const vvc = vvcEffect(effect, iterations, runtime);
-	if (vvc) target.addVVCell?.(vvc);
-}
-
 /** CreateCreatureCore (GSUtils.cpp:849–931) — verified: copy guard, STRING1 resref,
  * offscreen/object/offset/at-feet placement, addActor+position+orientation, LastMarked,
  * play-anim/death-variable, polymorph copy. Pinned by creature-core.test.js. */
@@ -936,29 +920,6 @@ export function moveGlobalObjectCore(sender, action, flags, runtime) {
 		if (actor === game?.getPC(0, false)) {
 			game.moveFamiliars(map.getScriptRef(), dest, -1);
 		}
-	}
-}
-
-/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979): a VEF composition, else a
- * VVC, placed on the area at `position`. The VEF branch was deferred until GetVEFObject existed. */
-export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
-	const area = sender.getCurrentArea();
-	if (!area) {
-		runtime.log?.("warning", "Skipping visual effect positioning due to missing area!");
-		return;
-	}
-	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
-	if (gameData?.exists?.(effect, SClassID.IE_VEF_CLASS_ID, true)) {
-		const vef = gameData.getVEFObject(effect, false);
-		if (!vef) return;
-		vef.Pos = new Point(position.x, position.y);
-		area.addVVCell(vef);
-		return;
-	}
-	const vvc = vvcEffect(effect, iterations, runtime);
-	if (vvc) {
-		vvc.setPos?.(position);
-		area.addVVCell(vvc);
 	}
 }
 
@@ -2907,12 +2868,16 @@ export const actionLinksBatch = [
 				return;
 			}
 			const game = runtime.matching.game;
-			if (
-				actor.persistent() ||
-				!createMovementEffect(game, actor, action.resref0Parameter, action.pointParameter, 0)
-			) {
-				moveBetweenAreasCore(game, actor, action.resref0Parameter, action.pointParameter, -1, true);
-			}
+			return moveActorWithTravelEffect(
+				game,
+				actor,
+				action.resref0Parameter,
+				action.pointParameter,
+				-1,
+				{
+					effectFace: 0,
+				},
+			);
 		},
 		0,
 	],
@@ -7155,22 +7120,25 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const snd = asActor(sender);
 			if (!snd) {
+				Log(LogLevel.WARNING, "PickPockets", "{} is not an actor", sender.getScriptName());
 				sender.releaseCurrentAction();
 				return;
 			}
 			const tar = runtime.matching.getStoredActorFromObject(sender, action);
 			const scr = asActor(tar);
 			if (!scr) {
+				Log(LogLevel.WARNING, "PickPockets", "{} has no pickpocket target", sender.getScriptName());
 				sender.releaseCurrentAction();
 				return;
 			}
 			const map = sender.getCurrentArea();
 			if (!map) {
+				Log(LogLevel.WARNING, "PickPockets", "{} has no current area", sender.getScriptName());
 				sender.releaseCurrentAction();
 				return;
 			}
-			// for PP one must go REALLY close
-			if (personalDistance(sender, tar) > 10) {
+			// Actions.cpp:4668 uses PersonalDistance(Scriptable*, Scriptable*), counting both circles.
+			if (personalDistanceScriptables(sender, tar) > 10) {
 				moveNearerTo(sender, tar, 10, 0, runtime);
 				return;
 			}
@@ -7178,7 +7146,7 @@ export const actionLinksBatch = [
 			let turnHostile = runtime.hasFeature(GFFlags.STEAL_IS_ATTACK);
 			let reportFailure = runtime.hasFeedback?.(32 /* FT_MISC */) ?? false;
 			let breakInvisibility = true;
-			const ppBehave = gameData?.loadTable("ppbehave");
+			const ppBehave = gameData?.loadTable("ppbehave", true);
 			if (ppBehave) {
 				turnHostile = ppBehave.queryFieldSigned("TURN_HOSTILE", "VALUE") === 1;
 				reportFailure = reportFailure && ppBehave.queryFieldSigned("REPORT_FAILURE", "VALUE") === 1;
@@ -7282,7 +7250,7 @@ export const actionLinksBatch = [
 					return;
 				}
 				const item = new CREItem();
-				createItemCore(
+				const created = createItemCore(
 					item,
 					(runtime.gameData ?? runtime.matching.game?.services?.gameData)?.GoldResRef ??
 						"MISC07" /* core->GoldResRef */,
@@ -7292,6 +7260,12 @@ export const actionLinksBatch = [
 					0,
 					itemCoreSvc(runtime),
 				);
+				// Actions.cpp:4771–4773 reports creation failure before debiting the victim.
+				if (!created) {
+					ppLog(LogLevel.ERROR, "could not create stolen gold", { money });
+					sender.releaseCurrentAction();
+					return;
+				}
 				scr.setBase(IE.IE_GOLD, scr.getBase(IE.IE_GOLD) - money);
 				if (ASI.SUCCESS !== snd.inventory.addSlotItem(item, SLOT_ONLYINVENTORY)) {
 					map.addItemToLocation(snd.Pos, item); // drop it at my feet

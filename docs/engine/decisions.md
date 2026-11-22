@@ -593,3 +593,39 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   clears are black. The browser swaps right-drag and wheel-button drag so
   they pan and align the formation respectively, while preserving the
   stationary click behaviors (`GameControl.cpp:1523–1565,2233–2272`).
+
+## 2026-11-22 — Thieving controls and merchant theft
+
+- The Thieving tooltip names the slot's function key and the button uses
+  its selected frame while Pick is armed. Pick clicks apply the same
+  self-filter as the hover cursor, an input correction at the browser
+  port's existing `GameControl` dispatch (`ActionsWindow.py:1245–1250`,
+  `GameControl.cpp:1334–1336,2352–2358,2580–2586`).
+- `PickPockets` measures approach distance between both actors' feet circles
+  (`Actions.cpp:4668–4671`, `Core.cpp:83–97`). The previous point-to-actor
+  overload left a gap after the pathfinder finished approaching, and the
+  action could release without attempting the theft. A BG2 demo test pins
+  hover, command, approach, and inventory transfer through the live runtime.
+- Store shopping and Steal switch between GUISTORE windows 2 and 6 on one
+  session. Steal uses the selected portrait, the authored CHU rows and
+  stock eligibility, and requires a free backpack slot. A failed check
+  closes the merchant through the existing session lifecycle
+  (`GUISTORE.py:537–632,1041–1051,1584–1641`,
+  `GUIScript.cpp:7248–7251,11996–12031`). Classic BG2 and EE pins use their
+  respective authored CHU packs. Other store services still use the interim
+  panel.
+
+## 2026-11-22 — Scripted moves on an uncached map
+
+- `LeaveArea`, the LUA variants, `MoveBetweenAreas` and `MoveGlobal` now
+  retain a direct move and its following actions when the browser has to
+  prepare the destination. This includes the fallback for local NPCs
+  when `CreateMovementEffect` cannot create `MoveToArea`
+  (`Actions.cpp:732–743,2671–2684,3194–3255`, `GSUtils.cpp:1365–1395`).
+  The normal effect path, projectile immunity and IWD2 original-save
+  branch all continue without preparing a map.
+- Loading art, entry operands and departure effects wait for action execution.
+  `MoveBetweenAreasEffect` uses the same area-position visual path as the
+  other script actions (`GSUtils.cpp:960–979`). The departure effect is
+  added once, on the source map. If destination preparation fails, the
+  actor stays in the source and the following script actions can run.

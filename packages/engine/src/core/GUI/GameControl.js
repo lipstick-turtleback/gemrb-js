@@ -29,6 +29,8 @@ import { GUIColors } from "../DisplayMessage.js";
 import { angleFromPoints, rotatePoint } from "../Geometry.js";
 import { GFFlags, setBits } from "../globals.js";
 import { resRefEquals, variableEquals } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { getOrient } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
 import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
@@ -1371,6 +1373,17 @@ export class GameControl {
 		else if (this.targetMode === TargetMode.Cast) type = 2;
 		else if (this.targetMode === TargetMode.Defend) type = 14;
 		else if (this.targetMode === TargetMode.Pick) type = 1;
+		// Keep Pick clicks consistent with the self-filtered cursor (GameControl.cpp:1334–1336).
+		// PerformSelectedAction's positional lookup can still find the actor under that cursor.
+		if (type === 1 && this.targetTypes & GA.NO_SELF && actor === game?.selected?.[0]) {
+			Log(
+				LogLevel.WARNING,
+				"GameControl",
+				"Pick cannot target the selected actor ({})",
+				actor.getGlobalID(),
+			);
+			return;
+		}
 		if (type !== 100 /* ACT_NONE */ && !actor.validTarget?.(this.targetTypes)) return;
 		// don't zero this for spell/item (multiple targets; target mode important)
 		if (this.targetMode !== TargetMode.Cast || !this.spellCount) this.resetTargetMode();

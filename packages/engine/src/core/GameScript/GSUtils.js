@@ -10,18 +10,22 @@
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.
 
 import { GA, IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { SLOT } from "../Inventory.js";
-import { DiffMode, RESREF_SIZE } from "../ie_types.js";
+import { DiffMode, RESREF_SIZE, resRefEquals } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { Scriptable } from "../Scriptable/Scriptable.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
+import { ACTION_DEFERRED } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
@@ -40,31 +44,76 @@ export function setMarkedSpell(sender, spellID) {
 
 /** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
 export function createMovementEffect(game, actor, area, position, face) {
-	if (actor.AreaName.slice(0, RESREF_SIZE).toLowerCase() === area.toLowerCase()) return false;
-	if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty)
-		return true;
+	const apply = prepareMovementEffect(game, actor, area, face);
+	if (!apply) return false;
+	apply(position);
+	return true;
+}
+
+// The browser must know whether the opcode exists before preparing a map.
+// Keep the effect application after authored loading art and departure visuals.
+function prepareMovementEffect(game, actor, area, face) {
+	if (resRefEquals(actor.AreaName, area)) return null;
+	if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty) {
+		// IWD2 original saves fake success for nonparty NPCs.
+		return () => {};
+	}
 
 	const effects = actor.fxqueue;
-	if (!effects) return false;
+	if (!effects) return null;
 	const opcode = effects.svc().resolveEffect({ name: "MoveToArea", opcode: -1 });
-	if (!Number.isInteger(opcode) || opcode < 0 || opcode >= MAX_EFFECTS) return false;
+	if (!Number.isInteger(opcode) || opcode < 0 || opcode >= MAX_EFFECTS) return null;
 	const effect = effects.createEffect(opcode, 0, face >>> 0, FX_DURATION.INSTANT_PERMANENT);
-	if (!effect) return false;
-	effect.setPosition(position);
-	effect.Source.invalidate();
-	effect.Resource = area;
-	const queue = new EffectQueue(effects.services);
-	queue.setOwner(actor);
-	queue.addEffect(effect);
-	// Interface's generic CheckImmunity is still pending. The generated effect
-	// has no source ref, power, school or secondary type, but can hit projectile immunity.
-	const protection = effects.svc().resolveEffect({ name: "Protection:Projectile", opcode: -1 });
+	if (!effect) return null;
+	return (position) => {
+		effect.setPosition(position);
+		effect.Source.invalidate();
+		effect.Resource = area;
+		const queue = new EffectQueue(effects.services);
+		queue.setOwner(actor);
+		queue.addEffect(effect);
+		// Interface's generic CheckImmunity is still pending. The generated effect
+		// has no source ref, power, school or secondary type, but can hit projectile immunity.
+		const protection = effects.svc().resolveEffect({ name: "Protection:Projectile", opcode: -1 });
+		if (
+			!actor.immuneToProjectile(effect.Projectile) &&
+			!(protection >= 0 && effects.hasEffectWithParam(protection, effect.Projectile))
+		)
+			queue.addAllEffects(actor, new Point(-1, -1));
+	};
+}
+
+/**
+ * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
+ * direct destination synchronously (GSUtils.cpp:1382–1395). A browser cache
+ * miss holds the action and its followers until the destination is prepared.
+ * Returns true only for a successful direct move.
+ */
+export function moveActorWithTravelEffect(
+	game,
+	actor,
+	area,
+	position,
+	face,
+	{ effectFace = face, beforeMove } = {},
+) {
+	const apply = actor.persistent() ? null : prepareMovementEffect(game, actor, area, effectFace);
 	if (
-		!actor.immuneToProjectile(effect.Projectile) &&
-		!(protection >= 0 && effects.hasEffectWithParam(protection, effect.Projectile))
+		!apply &&
+		area &&
+		game.services.prepareScriptTravel &&
+		!resRefEquals(area, actor.getCurrentArea()?.getScriptRef() ?? "") &&
+		!game.getMap(area, false) &&
+		game.services.prepareScriptTravel(area, actor) === "pending"
 	)
-		queue.addAllEffects(actor, new Point(-1, -1));
-	return true;
+		return ACTION_DEFERRED;
+
+	beforeMove?.();
+	if (apply) {
+		apply(position);
+		return false;
+	}
+	return moveBetweenAreasCore(game, actor, area, position, face, true);
 }
 
 /** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
@@ -74,10 +123,17 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	if (destination && destination !== source?.getScriptRef().toLowerCase()) {
 		const map = game.getMap(area, false);
 		if (!map) {
-			// Browser destinations can be absent from the synchronous cache. Unlike
-			// a clicked exit, this one-shot script action currently cannot retry;
-			// expose the failure instead of silently losing the transfer.
-			source?.services.onDebugEvent?.({ type: "script-travel-failed", actor, area });
+			const report = source?.services.onDebugEvent ?? game.services.onDebugEvent;
+			if (report) report({ type: "script-travel-failed", actor, area });
+			else
+				Log(
+					LogLevel.WARNING,
+					"GSUtils",
+					"{} ({}) could not travel to {}",
+					actor.getScriptName(),
+					actor.getGlobalID(),
+					area,
+				);
 			return false;
 		}
 		source?.removeActor(actor);
@@ -647,7 +703,7 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
 	if (!vvc) {
-		log("error", "Failed to create effect.");
+		log("error", `Failed to create effect ${effect}`);
 		return null;
 	}
 	if (iterations > 1) {
@@ -656,6 +712,53 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 		vvc.playOnce();
 	}
 	return vvc;
+}
+
+/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:933–950). */
+function vvcEffect(effect, iterations, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+	if (!gameData) {
+		runtime.log?.("warning", `Cannot create visual effect ${effect} without game data`);
+		return null;
+	}
+	const ticks = runtime.matching?.game?.time?.defaultTicksPerSec ?? 15;
+	return getVVCEffect(effect, iterations, gameData, ticks, runtime.log);
+}
+
+/**
+ * CreateVisualEffectCore actor overload (GSUtils.cpp:952–958): the effect sticks to the actor.
+ * Upstream has no position here; every (Scriptable, Point, …) call is the point overload
+ * below, which places it on the area.
+ */
+export function createVisualEffectCore(target, effect, iterations, runtime) {
+	const vvc = vvcEffect(effect, iterations, runtime);
+	if (vvc) target.addVVCell?.(vvc);
+}
+
+/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979): a VEF composition, else a
+ * VVC, placed on the area at `position`. The VEF branch was deferred until GetVEFObject existed. */
+export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
+	const area = sender.getCurrentArea();
+	if (!area) {
+		runtime.log?.("warning", "Skipping visual effect positioning due to missing area!");
+		return;
+	}
+	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
+	if (gameData?.exists?.(effect, SClassID.IE_VEF_CLASS_ID, true)) {
+		const vef = gameData.getVEFObject(effect, false);
+		if (!vef) {
+			runtime.log?.("warning", `Cannot create visual effect ${effect}: VEF load failed`);
+			return;
+		}
+		vef.Pos = new Point(position.x, position.y);
+		area.addVVCell(vef);
+		return;
+	}
+	const vvc = vvcEffect(effect, iterations, runtime);
+	if (vvc) {
+		vvc.setPos?.(position);
+		area.addVVCell(vvc);
+	}
 }
 
 /** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested. */

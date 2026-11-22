@@ -15,7 +15,7 @@ import { Color } from "../src/core/RGBAColor.js";
 import { Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
 import { StoreSession } from "../src/core/StoreSession.js";
 import { STRING_FLAGS } from "../src/core/StringMgr.js";
-import { bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
+import { bindStoreShoppingWindow, bindStoreStealWindow } from "../src/GUIScripts/GUISTORE.js";
 import { inventoryClosed, onDragItem } from "../src/GUIScripts/InventoryCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
@@ -241,7 +241,7 @@ test("BG2:EE equipment categories and bag transfers use GemRB's slot rules", {
 	assert.ok(pc.inventory.Slots.some((item) => item?.ItemResRef === "POTN08"));
 });
 
-function bindShopping(eng, session) {
+function bindShopping(eng, session, windowId = 2, services = {}) {
 	const bytes = eng.scheduler.getBytesSync("GUISTORE", extToType("chu"));
 	const chu = parseChu(bytes, "GUISTORE");
 	const manager = new WindowManager();
@@ -256,9 +256,10 @@ function bindShopping(eng, session) {
 				getAnimationFactory: eng.cache.peekBamFactory,
 			},
 		);
-	const window = loadWindow(2);
+	const window = loadWindow(windowId);
 	const footer = loadWindow(3);
-	const shop = bindStoreShoppingWindow(window, footer, {
+	const bind = windowId === 6 ? bindStoreStealWindow : bindStoreShoppingWindow;
+	const shop = bind(window, footer, {
 		session,
 		gs: eng.guiScript,
 		isEE: eng.isEE,
@@ -267,8 +268,95 @@ function bindShopping(eng, session) {
 		getFont: eng.cache.peekBamFont,
 		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
 		loadWindow,
+		...services,
 	});
 	return { window, footer, manager, shop };
+}
+
+for (const [root, dataFlag] of [
+	["bg2-demo/game", "GRB_TEST_DATA"],
+	["Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`GUISTORE Steal opens from the service bar and uses the selected thief (${root})`, {
+		skip: process.env[dataFlag] !== "1" && `set ${dataFlag}=1 to load the game data`,
+	}, async () => {
+		const eng = await bootInventory(root);
+		const thief = eng.createPartyMember({ classId: 4, name: "THIEF", level: 5 });
+		const fighter = eng.createPartyMember({ classId: 2, name: "FIGHTER", level: 5 });
+		for (const pc of [thief, fighter]) eng.game.joinParty(pc);
+		eng.game.selectPCSingle(thief.InParty);
+		const session = await eng.openStoreSession("ROGER");
+		const entry = session.store.items[0];
+		assert.ok(session.canSteal(entry), "Roger's authored store offers stealable stock");
+		entry.InfiniteSupply = 0;
+		entry.AmountInStock = 2;
+		let tab;
+		const services = {
+			openService: (name) => {
+				tab = name;
+			},
+		};
+		const buying = bindShopping(eng, session, 2, services);
+		const service = session.store.Flags & StoreActionFlags.ID ? 3 : 2;
+		buying.footer.getControl(service).performAction(ControlAction.Click);
+		assert.equal(tab, "steal");
+		const { window, footer, shop, manager } = bindShopping(eng, session, 6, services);
+		assert.equal(footer.getControl(service).state, ButtonState.SELECTED);
+		const item = window.getControl(4);
+		const steal = window.getControl(1);
+		assert.equal(steal.state, ButtonState.DISABLED);
+
+		eng.game.selectPCSingle(fighter.InParty);
+		fighter.setBase(IE.IE_PICKPOCKET, 0);
+		shop.selectPC();
+		assert.equal(item.state, ButtonState.LOCKED);
+		assert.equal(steal.state, ButtonState.DISABLED);
+
+		eng.game.selectPCSingle(thief.InParty);
+		thief.setBase(IE.IE_PICKPOCKET, 200);
+		session.sv.roll = () => 30;
+		shop.selectPC();
+		item.performAction(ControlAction.RightClick);
+		assert.equal(manager.modalWindow()?.windowId, 12);
+		manager.modalWindow().close();
+
+		item.performAction(ControlAction.Click);
+		assert.equal(item.state, ButtonState.SELECTED);
+		assert.equal(steal.state, ButtonState.UNPRESSED);
+		const backpack = eng.slotLayout().backpack;
+		const emptySlots = backpack.filter((slot) => !thief.inventory.getSlotItem(slot));
+		for (const slot of emptySlots) thief.inventory.setSlotItem(new CREItem(entry), slot);
+		shop.selectPC();
+		item.performAction(ControlAction.Click);
+		assert.equal(steal.state, ButtonState.DISABLED, "a full pack prevents the theft check");
+		for (const slot of emptySlots) thief.inventory.setSlotItem(null, slot);
+		shop.selectPC();
+		item.performAction(ControlAction.Click);
+		const gold = eng.game.partyGold;
+		steal.performAction(ControlAction.Click);
+		assert.equal(eng.game.partyGold, gold);
+		assert.equal(entry.AmountInStock, 1);
+		assert.ok(
+			thief.inventory.Slots.some(
+				(slot) => slot?.ItemResRef === entry.ItemResRef && slot.Flags & IE_INV_ITEM.STOLEN,
+			),
+		);
+
+		footer.getControl(1).performAction(ControlAction.Click);
+		assert.equal(tab, "buy");
+		let caught;
+		session.sv.stealFailed = (pc) => {
+			caught = pc;
+		};
+		thief.setBase(IE.IE_PICKPOCKET, 1);
+		thief.refreshEffectsNow();
+		session.sv.roll = () => 100;
+		assert.equal(steal.state, ButtonState.UNPRESSED);
+		steal.performAction(ControlAction.Click);
+		assert.ok(caught === thief);
+		assert.equal(entry.AmountInStock, 1);
+		assert.equal(manager.isOpenWindow(window), false);
+	});
 }
 
 test("BG2 GUISTORE opens a merchant, shows stock information and charges the selected total", {

@@ -57,7 +57,9 @@ change when selling a multi-unit stack.
 - **Steal.** GemRB compares Pick Pockets strictly against
   `1d100 + store StealFailure`. Success moves the stock as stolen
   goods, and failure dispatches `StealFailed` and closes the store.
-  The browser merchant does not expose this path. Creature
+  The browser merchant's Steal service opens the authored stock and
+  backpack window. Select the thief's portrait, choose a stock item,
+  and press Steal. Creature
   pickpocketing is [covered separately](../specs/thieving.md#pickpocket--actionscpp46474790-pickpockets-action).
   `GUIScripts/GUISTORE.py:1584–1600`.
 - **Drinks.** GemRB refuses when intoxication is already over 80,

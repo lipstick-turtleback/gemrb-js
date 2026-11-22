@@ -1,11 +1,10 @@
 # Thieving law (lockpicking, bashing, traps, pickpocket)
 
-**Status: ported** — `packages/sim/src/thieving.js`, tests
-`packages/sim/test/thieving.test.js` + `thieving-real-disc.test.js`.
-All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`);
-"BG2 branch" means the `game->GetGameType()` non-IWD path (the 3ED and IWD2
-branches are out of scope — deviation). Host: `apps/web/main.js`
-`executeAction` dispatch + tables loaded at area boot.
+The live engine routes the GUIW Thieving action through `core/GUI/GameControl.js`
+and `core/GameScript/ActionLinks.js`. Locks and traps resolve in
+`core/Scriptable/Highlightable.js` and its subclasses. The BG2 and BG2:EE
+branches are the current gameplay targets. Source citations refer to the local
+GemRB oracle under `_blobs_/gemrb-master/gemrb/`.
 
 ## Feedback gate (everything below inherits it)
 
@@ -22,15 +21,19 @@ web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
 ## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–213`)
 
-Select a character with Thieving and press its action-bar button. The button
-arms one Pick mode with the authored self, enemy, dead and hidden filters
+Select a single thief or bard and press Thieving on their action bar.
+The browser tooltip shows the F-key for that slot and the button stays
+selected until Pick mode ends. The button arms Pick mode with the authored
+self, enemy, dead and hidden filters
 (`ActionsWindow.py:1245–1250`). The hovered target chooses the operation.
-A door or chest shows a lock cursor in Pick mode, a discovered trap takes
-precedence, and an eligible creature shows the pickpocket cursor
+A locked door or chest shows a lock cursor in Pick mode, a discovered trap
+takes precedence, and an eligible creature shows the pickpocket cursor
 (`GameControl.cpp:1479–1484`, `Door.cpp:327–341`, `Container.cpp:64–78`).
 Left-clicking queues `PickLock`, `RemoveTraps`, or `PickPockets`
 (`GameControl.cpp:1819–1850`). Search reveals traps before disarming them.
-Escape or a stationary right-click cancels the mode.
+Escape or a stationary right-click cancels the mode. The port applies the
+existing hover self-filter to Pick clicks as well, so clicking the selected
+thief keeps the mode available (`GameControl.cpp:1334–1336,2352–2358,2580–2586`).
 
 - `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
   (or the container's `openFailureText` custom string) `FT_ANY`.
@@ -204,6 +207,8 @@ to unsigned −1 (`Actor.cpp:11574–11578`).
 
 ## Pickpocket — `Actions.cpp:4647–4790` (Pickpockets action)
 
+- The action approaches until the actor-to-actor personal distance is at most
+  10 (`Actions.cpp:4661–4671`). `Core.cpp:83–97` subtracts both feet circles.
 - `turnHostile = HasFeature(STEAL_IS_ATTACK)` — **true for BG2**
   (`globals.h:88`); `reportFailure = HasFeedback(FT_MISC)` (computed once).
 - `IE_EA > 200` aborts **before any roll**: `PickpocketEvil`
@@ -216,9 +221,11 @@ FindStealableItem(victim)`. `FindStealableItem`
   non-container slots / equipped+shield slots / items whose
   `(flags & 0x442) != IE_INV_ITEM_MOVABLE (0x400)`.
 - BG2 skill: `tgt = victim.GetStat(IE_PICKPOCKET)`; `tgt != 255` →
-  `skill = own - tgt + LuckyRoll(1, 100, 0, LR_CRITICAL)`, else `skill = 0`
-  (victim unarmed in stealing). Fail iff `skill < 50` — DC constant:
-  `SLTSTEAL.2DA` absent from the demo install.
+  `skill = own - tgt + LuckyRoll(1, 100, 0)`, else `skill = 0`
+  (victim unarmed in stealing). GemRB fails below DC 50 or uses an authored
+  slot DC from `SLTSTEAL.2DA` when available. Its source describes the
+  classic executable as comparing the skill difference against zero without
+  the additional roll (`Actions.cpp:4718–4730`).
 - Fail: `PickpocketFail` (gated `reportFailure`), BG2 →
   `victim->AttackedBy(ours)` (victim turns hostile, **no trigger**; EE-only
   `TRIGGER_PICKPOCKETFAILED 0x5d` not taken).
@@ -231,10 +238,23 @@ FindStealableItem(victim)`. `FindStealableItem`
   Else `victim.gold -= money`, stolen amount reported.
 - Then (only if gold rolled): `PickpocketDone` (gated `reportFailure`,
   live `FT_MISC`), verbal `PickedPocket` ungated `DS_CONSOLE`, XP
-  `GetXPBonus(SX_PICKPOCKET, level)` shared. **Demo: XPBONUS.2DA has no
-  PICKPOCKET row → 0 XP.** `MIC::Full && InParty` →
-  `PickpocketInventoryFull` (unreachable: our port has no PC inventory,
-  deviation).
+  `GetXPBonus(SX_PICKPOCKET, victim level)` shared. **Demo: XPBONUS.2DA has no
+  PICKPOCKET row → 0 XP.** When the thief's pack is full the item or gold
+  drops at the thief's feet and a party thief receives inventory-full feedback.
+
+## Shop theft — `GUISTORE.py:537–632,1041–1051,1584–1641`
+
+Open a merchant that offers Steal and choose the Steal service in the
+bottom toolbar. The authored window shows stock on the left and the
+selected portrait's backpack on the right. Choose one item, then press
+Steal. Right-click a row for item information. An empty backpack slot is
+required, and stock cannot be selected without a positive base Pick Pockets
+score (`GUIScript.cpp:7248–7251,8972–9032`).
+
+The action rolls `1d100 + store StealFailure` against modified Pick Pockets.
+The skill must strictly beat the roll. Success moves one copy and marks it
+stolen. Failure applies `StealFailed` and closes the merchant
+(`GUIScript.cpp:11996–12031`).
 
 ## XP + tables
 

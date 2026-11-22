@@ -16,6 +16,7 @@ import {
 	bindRecordsWindow,
 	bindSaveWindow,
 	bindStoreShoppingWindow,
+	bindStoreStealWindow,
 	ControlAction,
 	ControlType,
 	closeInventoryWindow,
@@ -624,9 +625,9 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			isEE: eng.isEE,
 		});
 	}
-	const shopping =
+	const storeBinding =
 		store &&
-		bindStoreShoppingWindow(win, footer, {
+		(winIndex === 6 ? bindStoreStealWindow : bindStoreShoppingWindow)(win, footer, {
 			...store,
 			gs: eng.guiScript,
 			isEE: eng.isEE,
@@ -634,6 +635,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			getBackpack: () => eng.slotLayout().backpack,
 			getFont: eng.cache.peekBamFont,
 			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			playDefaultSound: eng.scriptRuntime?.playDefaultSound,
 			loadWindow: centeredWindow,
 		});
 	footer?.setEventHandler(WindowAction.Closed, () => win.close());
@@ -1263,7 +1265,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 				inventory.refresh();
 			}
 			if (records) updateRecords(pc);
-			if (shopping) shopping.selectPC();
+			if (storeBinding) storeBinding.selectPC();
 			repaint();
 		},
 		close() {

@@ -201,6 +201,15 @@ export class StoreSession {
 		return { ok: false, reason };
 	}
 
+	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility. */
+	canSteal(entry) {
+		return (
+			Boolean(entry) &&
+			Boolean(this.store.Flags & StoreActionFlags.Steal) &&
+			Boolean(this.actionsFor(null, entry) & StoreActionFlags.Steal)
+		);
+	}
+
 	/**
 	 * Steal entry `index` (GUISTORE.StealPressed): a percentage pickpocket check — success when
 	 * the thief's skill beats Roll(1,100) + the store's steal-failure chance. Success moves one copy
@@ -210,8 +219,7 @@ export class StoreSession {
 	steal(pc, index) {
 		const si = this.store.items[index];
 		if (!si) return { ok: false, reason: "missing" };
-		if (!(this.store.Flags & StoreActionFlags.Steal) || si.Flags & IE_INV_ITEM.UNSTEALABLE)
-			return { ok: false, reason: "no-steal" };
+		if (!this.canSteal(si)) return { ok: false, reason: "no-steal" };
 		const skill = this.sv.pickpocket(pc);
 		const difficulty = this.sv.roll(1, 100, this.store.StealFailureChance);
 		if (skill <= difficulty) {
