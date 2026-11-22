@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 import { BitOp, GFFlags } from "../globals.js";
-import { Point } from "../Region.js";
+import { Point, Region } from "../Region.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
@@ -69,6 +69,29 @@ export class Button extends Control {
 		this.picture = null;
 		this.pictureList = [];
 		this.font = null; // SetFont (Button.cpp:391), e.g. NUMBER for stack counts
+		// ButtonBorder[MAX_NUM_BORDERS=3] (Button.h:55–63,176): selection/disabled overlays.
+		this.borders = Array(3).fill(null);
+	}
+
+	/** SetBorder (Button.cpp:369–378; GUIScript.cpp Button_SetBorder): the Python
+	 * order is (index, color, enabled, filled, rect); rect defaults to the full button. */
+	setBorder(index, color, enabled = false, filled = false, rect = null) {
+		if (index < 0 || index >= this.borders.length) return;
+		this.borders[index] = {
+			rect: rect ?? new Region(new Point(), this.frame.size),
+			color,
+			filled,
+			enabled,
+		};
+		this.markDirty();
+	}
+
+	/** EnableBorder (Button.cpp:380–388). */
+	enableBorder(index, enabled) {
+		const border = this.borders[index];
+		if (!border || border.enabled === enabled) return;
+		border.enabled = enabled;
+		this.markDirty();
 	}
 
 	/** SetAnchor (Button.cpp) — anchor point for ANCHOR buttons. */

@@ -721,11 +721,12 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation.",
+			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation. · r997: SetBorder/EnableBorder (369–388) and the ButtonBorder[3] registry (Button.h:55–63); the host draws enabled borders blended (DrawSelf 227–238). The BG2 action bar disabled overlay (border 1, filled {50,30,10,120}) is wired in ActionsWindow.js.",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
-				"packages/engine/test/gui-control-window.test.js"
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/gui-hud.test.js"
 			],
 			"portPercent": null
 		},

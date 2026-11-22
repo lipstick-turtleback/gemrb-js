@@ -10,6 +10,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
+import { Color } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
 import {
@@ -133,6 +134,8 @@ export function bindActionsWindow(win, svc) {
 		btn.font = numberFont;
 		btn.setText("");
 		btn.setTooltip("");
+		// BG2 disabled overlay (ActionsWindow.py:423–424): filled brown tint, border 1.
+		btn.setBorder(1, new Color(50, 30, 10, 120), false, true);
 	}
 
 	const firstSelected = () => game.selected[0] ?? null;
@@ -400,6 +403,7 @@ export function bindActionsWindow(win, svc) {
 				if (bookType === IE_SPELL_TYPE_WIZARD) state = ButtonState.DISABLED;
 			}
 			btn.setState(state);
+			btn.enableBorder(1, state === ButtonState.DISABLED);
 		}
 		if (summons) {
 			// UAW_BG2SUMMONS (ActionsWindow.py:487–503): group attack, no second

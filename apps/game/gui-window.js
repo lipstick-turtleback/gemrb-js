@@ -809,6 +809,24 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { frame, hasFeature });
+			// Button::DrawSelf borders (Button.cpp:227–238): enabled overlays, blended.
+			if (!(ctrl.flags & ButtonFlags.NO_IMAGE)) {
+				for (const border of ctrl.borders) {
+					if (!border?.enabled) continue;
+					const r = border.rect;
+					const x = frame.x + r.x;
+					const y = frame.y + r.y;
+					const { r: cr, g, b, a } = border.color;
+					const style = `rgba(${cr}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
+					if (border.filled) {
+						ctx.fillStyle = style;
+						ctx.fillRect(x, y, r.w, r.h);
+					} else {
+						ctx.strokeStyle = style;
+						ctx.strokeRect(x + 0.5, y + 0.5, r.w - 1, r.h - 1);
+					}
+				}
+			}
 			const portrait = ctrl.portrait;
 			if (portrait) {
 				// PortraitWindow.py:27–81,239–250 draws damage and selection against the portrait.

@@ -3602,8 +3602,10 @@ export async function bootEngine({
 			const before = game.gameTime;
 			game.restParty(checks, 0, hp);
 			const hours = Math.round((game.gameTime - before) / timeStruct.hour_size);
+			// Game.restParty already displays the rested message (#displayRested,
+			// Game.cpp:1996–2009); don't emit a second host line. The demo TLK entry
+			// lacks the token flag, so <DURATION> stays raw exactly as GemRB shows it.
 			const text = `Rested for ${hours} hour${hours === 1 ? "" : "s"}.`;
-			emitString(text, null);
 			return { ok: true, text };
 		},
 		/** LevelUp.py:471–478 — class abilities follow from the level-stat callbacks. */

@@ -130,3 +130,22 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - Still on the display seam: `DisplayMessage` token resolution (`<DURATION>`
   in the rest template) — `TLKImporter.resolveTags` exists but the rest path
   emits the raw template alongside the resolved line.
+
+## 2026-11-22 — Button borders and the rest-message duplicate (round 997)
+
+- Ported `Button::SetBorder`/`EnableBorder` (`Button.cpp:369–388`) and the
+  `ButtonBorder[3]` registry (`Button.h:55–63,176`). The host draws enabled
+  borders blended over the button image (`DrawSelf`, `Button.cpp:227–238`),
+  filled or outlined. `ActionsWindow.js` wires the BG2 disabled overlay
+  (`ActionsWindow.py:423–424,1320`): border 1, filled `{50,30,10,120}`,
+  enabled when a button is disabled — disabled action buttons now carry the
+  brown tint. Weapon selection stays on the BAM state frame (BG2 sets no
+  weapon border 0; `EnableBorder(0)` on the unset border draws nothing, as
+  upstream). Portrait selection borders keep their host projection for now.
+- Removed the host's redundant `Rested for N hours` line from `restParty`
+  (`boot.js`): `Game.restParty` already displays the rested message via
+  `#displayRested` (`Game.cpp:1996–2009`). The demo `dialog.tlk` entry 10690
+  has flags 3 (present+sound, no token bit 4), so `GetString(..., NONE)` leaves
+  `<DURATION>` raw — exactly as GemRB renders it on the demo data; this is
+  parity, not a bug. `TLKImporter.resolveTags` resolves the token when the
+  entry is flagged or `RESOLVE_TAGS` is passed (retail data).

@@ -316,8 +316,16 @@ for (const [edition, install, env, packs] of [
 		// a fighter has no thief levels: stealth/thieving/search are disabled
 		for (const act of [0, 1, 22]) {
 			const idx = row.indexOf(act);
-			if (idx >= 0) assert.equal(win.getControl(idx).state, ButtonState.DISABLED);
+			if (idx >= 0) {
+				const btn = win.getControl(idx);
+				assert.equal(btn.state, ButtonState.DISABLED);
+				// the BG2 disabled overlay (border 1) is enabled on disabled buttons
+				assert.equal(btn.borders[1]?.enabled, true);
+				assert.equal(btn.borders[1]?.filled, true);
+			}
 		}
+		// an enabled action button keeps the overlay off
+		assert.equal(win.getControl(0).borders[1]?.enabled, false);
 		// cast opens the spellbook seam (a fighter has no spells: cast is absent/disabled)
 		const castIdx = row.indexOf(2);
 		if (castIdx >= 0 && win.getControl(castIdx).state !== ButtonState.DISABLED) {
