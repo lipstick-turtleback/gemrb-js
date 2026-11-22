@@ -288,3 +288,17 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   `writeCharacter` script seam (ExportParty) shares this CRE writer. Verified
   live: typing a name enables Done, clicking exports the character and closes
   the window; a synthetic test pins the name→Done→save flow.
+
+## 2026-11-22 — Records Kit Info window (round 1006)
+
+- The Records Kit Description button opens the authored `GUIREC` window 24
+  (`OpenKitInfoWindow`, `GUIREC.py:172–210`): the class/kit description in a
+  TextArea with a Done button. Single-class PCs show `kitlist.HELP` for a kit or
+  `clastext.DESCSTR` for the base class; multi-class PCs show `clastext.DESCSTR`.
+  The dual-class previous-kit branch is pending. Verified live: the fighter
+  class description renders; a data-gated test pins the window, description and
+  Done close on both editions.
+- Investigated the ranged ammo/quiver selection (`SetupItemAbilities` ammo
+  branch) and deferred it: the engine `slotTable` QuerySlot/QuerySlotType
+  indexing (row vs slot-index) makes quiver enumeration unreliable — a deeper
+  engine slot-table concern outside the CHU UI port scope.

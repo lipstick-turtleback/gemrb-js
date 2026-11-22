@@ -411,3 +411,62 @@ test("Export window enables Done on name and saves the character", () => {
 	done.performAction(ControlAction.Click);
 	assert.equal(saved, "HERO", "Done saves the named character");
 });
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} Records Kit Info shows the class description`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
+		const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		openKitInfoWindow(pc, {
+			loadWindow,
+			getString: eng.getString,
+			gameData: eng.gameData,
+		});
+		const kitWin = manager.modalWindow();
+		assert.equal(kitWin.windowId, 24, "Kit Info window opens modally");
+		const text = kitWin.getControl(0).queryText();
+		assert.ok(text.length > 0, "class description shown");
+		assert.equal(kitWin.getControl(2).text, eng.getString(11973), "Done button labeled");
+		kitWin.getControl(2).performAction(ControlAction.Click);
+		assert.equal(manager.modalWindow(), null, "Done closes the window");
+	});
+}

@@ -109,6 +109,37 @@ function openInformationWindow(actor, services) {
 	information.displayModal(ModalShadow.Gray);
 }
 
+/** OpenKitInfoWindow (GUIREC.py:172–210): the kit or class description. The
+ * dual-class previous-kit branch is pending; single/multi-class use the current
+ * class/kit description (clastext.DESCSTR / kitlist.HELP). */
+export function openKitInfoWindow(actor, services) {
+	const { loadWindow, getString, gameData } = services;
+	const window = loadWindow(24);
+	if (!window) return;
+	const done = window.getControl(2);
+	done?.setText(getString(11973));
+	done?.setAction(ControlAction.Click, () => window.close());
+	const classText = gameData.loadTable("clastext", true);
+	const classes = gameData.loadTable("classes", true);
+	const kits = gameData.loadTable("kitlist", true);
+	const classRow = classText?.findTableValue("CLASSID", actor.getStat(IE.IE_CLASS)) ?? -1;
+	const className = classText?.getRowName(classRow) ?? "";
+	const multi = classes?.queryFieldUnsigned(className, "MULTI") ?? 0;
+	const kit = actor.getStat(IE.IE_KIT) >>> 0;
+	const kitRow = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
+	let descRef = -1;
+	if (multi) {
+		descRef = classText?.queryFieldAsStrRef(classRow, classText.getColumnIndex("DESCSTR"));
+	} else if (kitRow && kits) {
+		descRef = kits.queryFieldAsStrRef(kitRow, kits.getColumnIndex("HELP"));
+	} else {
+		descRef = classText?.queryFieldAsStrRef(classRow, classText.getColumnIndex("DESCSTR"));
+	}
+	window.getControl(0)?.setText(descRef >= 0 ? getString(descRef) : "");
+	window.displayModal(ModalShadow.Gray);
+	if (done) window.setFocused(done);
+}
+
 /** Exportable (GUIREC.py:228–233): exportable flag, not polymorphed, not dead. */
 function exportable(actor) {
 	return (
@@ -141,5 +172,5 @@ export function bindRecordsWindow(window, actor, services) {
 	// dual-class / reform party / kit info: labels set, flows pending
 	button(0, 7174, () => services.onDualClass?.(actor), services.canDualClass?.(actor) ?? false);
 	button(51, 16559, () => services.onReformParty?.(actor));
-	button(52, 61265, () => services.onKitInfo?.(actor));
+	button(52, 61265, () => openKitInfoWindow(actor, services));
 }
