@@ -853,6 +853,17 @@ export function setBAM(gs, btn, resref, cycle, frame) {
 	return btn;
 }
 
+/** GemRB.SetupQuickSpell (GUIScript.cpp:11039–11066): bind a memorized spell to a
+ * quick-spell slot; returns the spell's target type. */
+export function setupQuickSpell(gs, actor, slot, which, type) {
+	if (!actor.PCStats) return null; // no quick slots, not fatal
+	const spelldata = actor.spellbook.getSpellInfo(type, which);
+	if (!spelldata?.spellName) return scriptError("SetupQuickSpell", "Spell not found");
+	actor.PCStats.QuickSpells[slot] = spelldata.spellName;
+	actor.PCStats.QuickSpellBookType[slot] = type;
+	return spelldata.Target;
+}
+
 /** Button_SetSpellIcon (GUIScript.cpp:6380–6425) — memorized or spellbook icon. */
 export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKey = 0) {
 	if (!btn) return scriptError("SetSpellIcon", "no button");

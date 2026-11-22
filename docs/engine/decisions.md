@@ -241,3 +241,18 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   cross thin host seams pending their windows. Verified live: the Records window
   shows all labeled buttons with correct enable states. A synthetic test pins
   level-up/export enable/disable and the level-up dispatch.
+
+## 2026-11-22 — Quick-spell assignment from the action bar (round 1003)
+
+- Right-clicking a quick-spell slot (QSPELL1–3) now opens the spell selection
+  (`ActionQSpellRightPressed`, `ActionsWindow.py:606–614` → `UAW_QSPELLS`),
+  reusing the ported `SetupSpellIcons` with the priest|wizard|innate mask.
+  Picking a spell calls the new `setupQuickSpell` (`GUIScript.js`, port of
+  `GemRB.SetupQuickSpell`, `GUIScript.cpp:11039–11066`): it writes
+  `PCStats.QuickSpells[slot]`/`QuickSpellBookType[slot]` and returns the spell's
+  target type. `SpellPressed` (`ActionsWindow.py:1129–1163`) assigns the slot
+  when `QSpell` is set; self/none-target spells (5/7) skip casting, others
+  prepare `TARGET_MODE_CAST`. The standard row's `SetQSpellBtn` then shows the
+  assigned icon. `gui-spellbar.test.js` pins right-click → select → assign →
+  return on both GUIW packs. Quick weapon/item ability selection
+  (`SetupItemAbilities`) remains pending.

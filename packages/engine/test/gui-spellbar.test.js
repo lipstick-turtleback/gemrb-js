@@ -196,4 +196,85 @@ for (const [edition, install, env, packs] of [
 		assert.deepEqual(uses[0], [-1, 0, -1], "use the first equipment ability");
 		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
 	});
+
+	test(`BG2 ${edition} action bar right-click quick spell assigns a memorized spell`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const pc = eng.createPartyMember({ classId: 1, level: 5, name: "MAGE" });
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 1);
+		const book = pc.spellbook;
+		const known = book.spells[1][0].knownSpells;
+		book.setMemorizableSpellsCount(4, 1, 0);
+		eng.memorizeSpell(pc, 1, 0, known[0].SpellResRef);
+
+		let chu = null;
+		for (const name of packs) {
+			const bytes = eng.scheduler.getBytesSync(name, extToType("chu"));
+			if (bytes) {
+				chu = parseChu(bytes, name);
+				break;
+			}
+		}
+		assert.ok(chu);
+		const manager = new WindowManager();
+		const win = createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === 3),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+		const binding = bindActionsWindow(win, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont: eng.cache.peekBamFont,
+			gc: eng.control,
+			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
+			spellCast: (a, t, s) => eng.spellCast(a, t, s),
+			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			openSpellbook: () => {},
+			openEquipment: () => {},
+			playSound: () => {},
+		});
+		binding.refresh();
+		const row = pc.getActionButtonRow(new Array(12));
+		const qs1 = row.indexOf(ACT.QSPELL1);
+		assert.ok(qs1 >= 0, "the mage row carries a quick spell slot");
+		assert.equal(pc.PCStats.QuickSpells[0], "", "quick spell slot starts empty");
+
+		// right-click opens the spell selection (UAW_QSPELLS)
+		win.getControl(qs1).performAction(ControlAction.RightClick);
+		const spellButton = [...Array(12).keys()]
+			.map((i) => win.getControl(i))
+			.find((b) => b.picture && b.supportsAction(ControlAction.Click));
+		assert.ok(spellButton, "spell selection shown");
+
+		// clicking assigns the spell to the quick slot and returns to standard
+		spellButton.performAction(ControlAction.Click);
+		assert.equal(
+			pc.PCStats.QuickSpells[0],
+			known[0].SpellResRef.toUpperCase(),
+			"quick spell assigned",
+		);
+		assert.equal(pc.PCStats.QuickSpellBookType[0], 1 << 1, "mage book type stored");
+		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+	});
 }

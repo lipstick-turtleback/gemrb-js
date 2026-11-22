@@ -28,6 +28,7 @@ import {
 	setItemIcon,
 	setSpellIcon,
 	setSprites,
+	setupQuickSpell,
 } from "../plugins/GUIScript/GUIScript.js";
 
 // ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
@@ -152,6 +153,13 @@ export function bindActionsWindow(win, svc) {
 		if (sound) svc.playSound?.(sound);
 		refresh();
 	};
+	const assignQuickSpell = (which) => {
+		qSpellSlot = which;
+		setActionLevel(UAW.QSPELLS);
+		spellBookType =
+			(1 << IE_SPELL_TYPE_PRIEST) | (1 << IE_SPELL_TYPE_WIZARD) | (1 << IE_SPELL_TYPE_INNATE);
+		refresh();
+	};
 	const qspell = (which) => {
 		const pc = firstSelected();
 		if (pc) svc.spellCast?.(pc, -2, which);
@@ -185,6 +193,9 @@ export function bindActionsWindow(win, svc) {
 		QSpell1Pressed: () => qspell(0),
 		QSpell2Pressed: () => qspell(1),
 		QSpell3Pressed: () => qspell(2),
+		QSpell1RightPressed: () => assignQuickSpell(0),
+		QSpell2RightPressed: () => assignQuickSpell(1),
+		QSpell3RightPressed: () => assignQuickSpell(2),
 		TurnPressed: () => modal(Modal.TurnUndead, "act_06"),
 		TalkPressed: () => target(TargetMode.Talk),
 		// UAW_EQUIPMENT row pending: the host interim inventory stands in (thin seam).
@@ -469,6 +480,7 @@ export function bindActionsWindow(win, svc) {
 	let actionLevel = UAW.STANDARD;
 	let topIndex = 0;
 	let spellBookType = 0;
+	let qSpellSlot = null; // quick-spell slot being assigned (UAW_QSPELLS), else null
 	function setActionLevel(level) {
 		actionLevel = level;
 		if (level === UAW.STANDARD) topIndex = 0;
@@ -560,9 +572,20 @@ export function bindActionsWindow(win, svc) {
 	/** SpellPressed (ActionsWindow.py:1129–1163) — the JS port binds each button's
 	 * own (type, index) closure instead of the shared Spell/Type script vars. */
 	function spellPressed(pc, type, index) {
-		gc.setTargetMode(TargetMode.Cast);
-		svc.spellCast?.(pc, type, index);
-		svc.spellCast?.(pc, -1, 0); // reinit the spell list (SpellCast(pc,-1,0))
+		let target = null;
+		if (qSpellSlot !== null) {
+			// assigning a quick spell (SetupQuickSpell); self/none targets don't cast
+			target = setupQuickSpell(gs, pc, qSpellSlot, index, type);
+			qSpellSlot = null;
+		}
+		if (target === 5 || target === 7) {
+			gc.setTargetMode(TargetMode.None);
+			svc.spellCast?.(pc, -1, 0);
+		} else {
+			gc.setTargetMode(TargetMode.Cast);
+			svc.spellCast?.(pc, type, index);
+			svc.spellCast?.(pc, -1, 0); // reinit the spell list (SpellCast(pc,-1,0))
+		}
 		setActionLevel(UAW.STANDARD);
 		refresh();
 	}
@@ -744,7 +767,11 @@ export function bindActionsWindow(win, svc) {
 		} else {
 			for (const btn of buttons) btn.setVisible(true);
 			const pc = firstSelected();
-			if (actionLevel === UAW.SPELLS || actionLevel === UAW.INNATES) {
+			if (
+				actionLevel === UAW.SPELLS ||
+				actionLevel === UAW.INNATES ||
+				actionLevel === UAW.QSPELLS
+			) {
 				setupSpellIcons(pc, spellBookType, topIndex);
 			} else if (actionLevel === UAW.EQUIPMENT) {
 				setupEquipmentIcons(pc, topIndex);
