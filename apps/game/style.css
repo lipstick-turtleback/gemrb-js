@@ -540,3 +540,25 @@ fieldset {
 .log-filter button {
 	grid-column: 1 / -1;
 }
+
+/* SpanSelector dialog option rows projected into the message window. */
+.chu-text-options {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.chu-text-option {
+	position: absolute;
+	left: 0;
+	width: 100%;
+	pointer-events: auto;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	text-align: left;
+	font: inherit;
+	line-height: inherit;
+	cursor: pointer;
+	white-space: pre-wrap;
+}

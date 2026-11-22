@@ -158,8 +158,40 @@ function mountTextArea(overlay, win, area, id) {
 	const content = document.createElement("div");
 	let lines;
 	clip.appendChild(content);
+	// SpanSelector projection: selectable dialog/listbox option rows below the text.
+	const optionsEl = document.createElement("div");
+	optionsEl.className = "chu-text-options";
+	let selector;
+	clip.appendChild(optionsEl);
 	overlay.appendChild(clip);
 	return () => {
+		if (selector !== area.selectOptions) {
+			selector = area.selectOptions;
+			optionsEl.replaceChildren();
+			if (selector) {
+				selector.spans.forEach((span, idx) => {
+					const row = document.createElement("button");
+					row.type = "button";
+					row.className = "chu-text-option";
+					row.style.top = `${selector.frame.y + span.frame.y}px`;
+					row.textContent = span.text;
+					row.addEventListener("click", () => {
+						selector.makeSelection(idx);
+						area.onSelectOption?.(selector.ta.values[idx]);
+					});
+					row.addEventListener("mouseenter", () => selector.hover(span));
+					row.addEventListener("mouseleave", () => selector.clearHover());
+					optionsEl.appendChild(row);
+				});
+			}
+		}
+		if (selector) {
+			for (const [idx, row] of [...optionsEl.children].entries()) {
+				const span = selector.spans[idx];
+				const c = span?.fgColor;
+				row.style.color = c ? `rgb(${c.r}, ${c.g}, ${c.b})` : "";
+			}
+		}
 		if (lines !== textContainer.lines) {
 			lines = textContainer.lines;
 			content.replaceChildren(
@@ -207,6 +239,7 @@ function mountTextArea(overlay, win, area, id) {
 		clip.style.height = `${visible.h}px`;
 		const p = textContainer.convertPointToWindow(new Point());
 		content.style.transform = `translate(${p.x + margin.left - visible.x}px, ${p.y - visible.y}px)`;
+		optionsEl.style.transform = content.style.transform;
 	};
 }
 
@@ -1052,6 +1085,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		overlay,
 		window: win,
 		paneHeight: height,
+		messageArea: messageBinding?.area ?? null,
 		repaint,
 		refresh() {
 			if (hudBinding?.refresh()) repaint();

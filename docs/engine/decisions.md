@@ -410,3 +410,19 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   synthetic tests pin layout, selection/value reporting, recoloring, keyboard
   and hover. The interim DOM panel still handles dialog choices until the host
   projects these spans into the message window.
+
+## 2026-11-22 — Authored dialog options projected into the message window (round 1014)
+
+- Completed the authored dialog: the host projects the `SpanSelector` option
+  spans into the message window (`mountTextArea` renders selectable
+  `.chu-text-option` rows below the dialog text, colored by the span palette,
+  with hover and click → `MakeSelection` → `chooseDialogOption`). The dialog
+  handler's options event calls `messageArea.setSelectOptions` (numbered) and
+  binds `onSelectOption`; state/continue/end/ended clear the options. With the
+  authored pane active the interim dialog panel is hidden entirely — the message
+  window now carries the transcript, the selectable replies, and the continue/end
+  button, matching GemRB's GS_DIALOG message-window dialog. The bottom pane
+  exposes `messageArea` for the handler. Verified live: talking to Rielev shows
+  the NPC line and four numbered replies in the message window; clicking a reply
+  advances the dialog. The interim DOM panel remains the fallback when no
+  authored pane is loaded.

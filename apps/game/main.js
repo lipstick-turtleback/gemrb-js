@@ -632,16 +632,30 @@ async function boot(gameFilesystem, label, source = {}) {
 		continuePane.overlay.remove();
 		continuePane = null;
 	};
+	// Authored dialog options: selectable spans in the message window (SpanSelector).
+	const setMessageOptions = (opts) => {
+		const area = bottomPane?.messageArea;
+		if (!area) return;
+		area.onSelectOption = (index) => eng.chooseDialogOption(index);
+		area.setSelectOptions(opts, true);
+		bottomPane.repaint();
+	};
+	const clearMessageOptions = () => {
+		const area = bottomPane?.messageArea;
+		if (!area) return;
+		area.clearSelectOptions();
+		bottomPane.repaint();
+	};
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
 				dialogActive = true;
-				dialogEl.style.display = "flex";
-				dialogEl.classList.toggle("dialog-authored", Boolean(bottomPane));
+				dialogEl.style.display = bottomPane ? "none" : "flex";
+				clearMessageOptions();
 				hideDialogButton();
 				break;
 			case "line":
-				dialogEl.style.display = "flex";
+				dialogEl.style.display = bottomPane ? "none" : "flex";
 				addLine(ev);
 				break;
 			case "options": {
@@ -651,6 +665,15 @@ async function boot(gameFilesystem, label, source = {}) {
 				Promise.all(ev.options.map((opt) => eng.prefetchString(opt.strRef).catch(() => ""))).then(
 					(texts) => {
 						if (token !== dialogToken) return;
+						if (bottomPane?.messageArea) {
+							setMessageOptions(
+								ev.options.map((opt, i) => ({
+									value: opt.index,
+									text: texts[i] || `#${opt.strRef}`,
+								})),
+							);
+							return;
+						}
 						setOptions(
 							ev.options.map((opt, i) => ({
 								label: texts[i] || `#${opt.strRef}`,
@@ -674,11 +697,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			case "continue":
 				dialogToken++;
 				dialogOptions.replaceChildren();
+				clearMessageOptions();
 				void showDialogButton("continue");
 				break;
 			case "end":
 				dialogToken++;
 				dialogOptions.replaceChildren();
+				clearMessageOptions();
 				void showDialogButton("end");
 				break;
 			case "clear":
@@ -688,8 +713,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			case "ended":
 				dialogToken++;
 				dialogActive = false;
+				clearMessageOptions();
 				closeDialogButton();
-				dialogEl.classList.remove("dialog-authored");
 				dialogEl.style.display = "none";
 				dialogLines.replaceChildren();
 				dialogOptions.replaceChildren();
