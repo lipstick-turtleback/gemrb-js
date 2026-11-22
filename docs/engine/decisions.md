@@ -274,3 +274,17 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   multi-header items, so the test mocks a second header to exercise the sub-row
   and pins the single-header reset; clicking equips the chosen header
   (`Inventory.EquippedHeader`) and returns to standard, on both GUIW packs.
+
+## 2026-11-22 — Authored Export Character window (round 1005)
+
+- The Records Export button opens the authored `GUIREC` window 13
+  (`OpenExportWindow`, `GUIRECCommon.py:116–145`): instructions (10962), the
+  existing-export list (`ListResources CHR_EXPORTS`, shown as plain text — the
+  TextArea listbox selection is pending), a name field whose `ValueChange`
+  enables Done (`ExportEditChanged`, :152–159), and Done/Cancel. Done calls the
+  new `eng.exportCharacterBytes` seam (`putActor`/`exportCreature`, CREImporter)
+  and the host writes `characters/<name>.chr` through the save overlay
+  (`SaveFilesystem.commitNow` + `writeFileSync`), logging the result. The
+  `writeCharacter` script seam (ExportParty) shares this CRE writer. Verified
+  live: typing a name enables Done, clicking exports the character and closes
+  the window; a synthetic test pins the name→Done→save flow.

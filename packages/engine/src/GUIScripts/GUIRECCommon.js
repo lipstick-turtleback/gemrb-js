@@ -91,6 +91,34 @@ function openBiographyEditWindow(actor, { loadWindow, getString, createString })
 	window.setFocused(area);
 }
 
+/** OpenExportWindow (GUIRECCommon.py:116–145): name a character and write a .chr.
+ * The existing-export list (ListResources CHR_EXPORTS) shows as plain text; selecting
+ * a list entry to fill the name field awaits the TextArea listbox port. */
+export function openExportWindow(actor, services) {
+	const { loadWindow, getString, saveCharacter, listCharacters } = services;
+	const window = loadWindow(13);
+	if (!window) return;
+	window.getControl(2)?.setText(getString(10962));
+	const list = window.getControl(0);
+	if (list?.setText && listCharacters) list.setText(listCharacters().join("\n"));
+	const nameField = window.getControl(6);
+	const done = bindButton(window, 4, getString(11973), () => {
+		const name = nameField?.queryText()?.trim();
+		if (!name) return;
+		saveCharacter?.(actor, name);
+		window.close();
+	});
+	done?.setState(ButtonState.DISABLED);
+	bindButton(window, 5, getString(13727), () => window.close());
+	// ExportEditChanged (GUIRECCommon.py:152–159): enable Done once a name is typed.
+	nameField?.setAction(ControlAction.ValueChange, () => {
+		const name = nameField.queryText()?.trim();
+		done?.setState(name ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	});
+	window.displayModal(ModalShadow.Gray);
+	if (nameField) window.setFocused(nameField);
+}
+
 /** OpenBiographyWindow (GUIRECCommon.py:402–417), BG2 and BG2:EE path. */
 export function openBiographyWindow(actor, { loadWindow, getString }) {
 	const window = loadWindow(12);

@@ -143,7 +143,7 @@ import { loadBamFontFromFactory } from "./plugins/BAMImporter/BAMFontManager.js"
 import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
 import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
-import { importCreature, parseCre } from "./plugins/CREImporter/CREImporter.js";
+import { importCreature, parseCre, putActor } from "./plugins/CREImporter/CREImporter.js";
 import { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
@@ -3626,6 +3626,8 @@ export async function bootEngine({
 			return r;
 		},
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
+		/** SaveCharacter (GUIScript.cpp:12930–12946): serialize a PC to CRE bytes for export. */
+		exportCharacterBytes: (pc) => putActor(pc, { hasFeature: hf }),
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {
 			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];

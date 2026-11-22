@@ -1177,6 +1177,40 @@ async function boot(gameFilesystem, label, source = {}) {
 							void eng.levelUp(pc).then(() => guiPreview?.selectPC(pc));
 						}
 					: undefined,
+			// Records export (GUIRECCommon.py:116–145): write a .chr through the save overlay.
+			saveCharacter:
+				key === "record" && saves
+					? (pc, name) => {
+							const bytes = eng.exportCharacterBytes(pc);
+							void saves
+								.commitNow(() => {
+									saves.writeFileSync(`characters/${name}.chr`, bytes);
+									return GEM_OK;
+								})
+								.then((result) =>
+									mainLogger.event(
+										result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+										"SaveGame",
+										{ name },
+										result === GEM_OK ? "Exported character {}" : "Could not export character {}",
+										name,
+									),
+								);
+						}
+					: undefined,
+			listCharacters:
+				key === "record"
+					? () => {
+							try {
+								return filesystem
+									.listSync("characters")
+									.filter((n) => n.toLowerCase().endsWith(".chr"))
+									.map((n) => n.slice(0, -4));
+							} catch {
+								return [];
+							}
+						}
+					: undefined,
 			options:
 				key === "options"
 					? {

@@ -5,7 +5,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { IE } from "../includes/ie_stats.js";
 import { getActorClassTitle, setCurrentDateTokens } from "./GUICommon.js";
-import { openBiographyWindow, openCustomizeWindow } from "./GUIRECCommon.js";
+import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "./GUIRECCommon.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -137,7 +137,7 @@ export function bindRecordsWindow(window, actor, services) {
 	// level-up (GUIREC.py:43–46,106–111)
 	button(37, 7175, () => services.onLevelUp?.(actor), services.canLevelUp?.(actor) ?? false);
 	// export (GUIREC.py:63–66,92–97)
-	button(36, 13956, () => services.onExport?.(actor), exportable(actor));
+	button(36, 13956, () => openExportWindow(actor, services), exportable(actor));
 	// dual-class / reform party / kit info: labels set, flows pending
 	button(0, 7174, () => services.onDualClass?.(actor), services.canDualClass?.(actor) ?? false);
 	button(51, 16559, () => services.onReformParty?.(actor));

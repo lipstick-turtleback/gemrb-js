@@ -19,6 +19,7 @@ import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
 import { Table } from "../src/core/Table.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
 import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
+import { openExportWindow } from "../src/GUIScripts/GUIRECCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const classTables = new Map([
@@ -375,4 +376,38 @@ test("Records level-up/export buttons reflect canLevelUp and exportable, and dis
 	assert.equal(records.getControl(36).state, ButtonState.DISABLED, "export disabled when dead");
 	records.getControl(37).performAction(ControlAction.Click);
 	assert.equal(leveled, 1, "disabled level-up does not dispatch");
+});
+
+test("Export window enables Done on name and saves the character", () => {
+	const manager = new WindowManager();
+	const win = manager.createWindow(13, new Region(0, 0, 512, 480));
+	const font = new Font(null, 10, 8);
+	const add = (id, ctrl) => {
+		ctrl.controlId = id;
+		win.addSubview(ctrl);
+		return ctrl;
+	};
+	const list = add(0, new TextArea(new Region(10, 10, 200, 100), font));
+	add(2, new TextArea(new Region(10, 120, 200, 40), font));
+	const done = add(4, new Button(new Region(10, 200, 80, 20)));
+	add(5, new Button(new Region(100, 200, 80, 20)));
+	const name = add(6, new TextEdit(new Region(10, 170, 200, 20)));
+	let saved = null;
+	openExportWindow(
+		{},
+		{
+			loadWindow: () => win,
+			getString: (ref) => `[${ref}]`,
+			saveCharacter: (a, n) => {
+				saved = n;
+			},
+			listCharacters: () => ["EXISTING"],
+		},
+	);
+	assert.equal(list.text, "EXISTING", "existing exports listed");
+	assert.equal(done.state, ButtonState.DISABLED, "Done disabled without a name");
+	name.setText("HERO");
+	assert.equal(done.state, ButtonState.UNPRESSED, "Done enabled once a name is typed");
+	done.performAction(ControlAction.Click);
+	assert.equal(saved, "HERO", "Done saves the named character");
 });

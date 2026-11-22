@@ -562,6 +562,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			canLevelUp: (a) => eng.canLevelUp(a)?.can ?? false,
 			onLevelUp: services.onLevelUp,
 			onExport: services.onExport,
+			saveCharacter: services.saveCharacter,
+			listCharacters: services.listCharacters,
 		});
 	};
 	if (records) updateRecords(services.pc);
