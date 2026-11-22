@@ -10,7 +10,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
-import { CHG } from "../core/Item.js";
+import { CHG, ITEM_LOC } from "../core/Item.js";
 import { Color } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
@@ -28,6 +28,7 @@ import {
 	setItemIcon,
 	setSpellIcon,
 	setSprites,
+	setupQuickItemSlot,
 	setupQuickSpell,
 } from "../plugins/GUIScript/GUIScript.js";
 
@@ -208,6 +209,11 @@ export function bindActionsWindow(win, svc) {
 		QItem3Pressed: () => qitem(ACT.QSLOT3),
 		QItem4Pressed: () => qitem(ACT.QSLOT4),
 		QItem5Pressed: () => qitem(ACT.QSLOT5),
+		QItem1RightPressed: () => selectAbility(0, UAW.QITEMS),
+		QItem2RightPressed: () => selectAbility(1, UAW.QITEMS),
+		QItem3RightPressed: () => selectAbility(2, UAW.QITEMS),
+		QItem4RightPressed: () => selectAbility(3, UAW.QITEMS),
+		QItem5RightPressed: () => selectAbility(4, UAW.QITEMS),
 		InnatePressed: () => {
 			setActionLevel(UAW.INNATES);
 			spellBookType = 1 << IE_SPELL_TYPE_INNATE;
@@ -219,6 +225,10 @@ export function bindActionsWindow(win, svc) {
 		QWeapon2Pressed: () => qweapon(1),
 		QWeapon3Pressed: () => qweapon(2),
 		QWeapon4Pressed: () => qweapon(3),
+		QWeapon1RightPressed: () => selectAbility(0, UAW.QWEAPONS),
+		QWeapon2RightPressed: () => selectAbility(1, UAW.QWEAPONS),
+		QWeapon3RightPressed: () => selectAbility(2, UAW.QWEAPONS),
+		QWeapon4RightPressed: () => selectAbility(3, UAW.QWEAPONS),
 		BardSongPressed: () => modal(Modal.BattleSong, "act_01"),
 		StopPressed: stop,
 		SearchPressed: () => modal(Modal.DetectTraps),
@@ -481,6 +491,8 @@ export function bindActionsWindow(win, svc) {
 	let topIndex = 0;
 	let spellBookType = 0;
 	let qSpellSlot = null; // quick-spell slot being assigned (UAW_QSPELLS), else null
+	let abilitySlot = 0xffff; // inventory slot for ability selection (UAW_QWEAPONS/QITEMS)
+	let abilityOnly = UAW.QWEAPONS;
 	function setActionLevel(level) {
 		actionLevel = level;
 		if (level === UAW.STANDARD) topIndex = 0;
@@ -567,6 +579,68 @@ export function bindActionsWindow(win, svc) {
 			}
 			return 0;
 		});
+	}
+
+	/** ActionQWeapon/QItemRightPressed: open ability selection for a quick slot's item. */
+	const selectAbility = (which, only) => {
+		const pc = firstSelected();
+		if (!pc?.PCStats) return;
+		const slot =
+			only === UAW.QITEMS ? pc.PCStats.QuickItemSlots[which] : pc.PCStats.QuickWeaponSlots[which];
+		if (slot === 0xffff || slot == null) return;
+		abilitySlot = slot;
+		abilityOnly = only;
+		setActionLevel(only);
+		refresh();
+	};
+
+	/** SelectItemAbility (ActionsWindow.py:148–155): bind the chosen ability header. */
+	function selectItemAbility(pc, slot, ability) {
+		setupQuickItemSlot(gs, pc, 0, slot, ability, 1);
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** SetupItemAbilities (ActionsWindow.py:201–290) — the item ability-header core.
+	 * The ranged ammo/quiver selection is pending; single-header items reset to standard. */
+	function setupItemAbilities(pc, slot, only) {
+		const reset = () => {
+			setActionLevel(UAW.STANDARD);
+			setupControls(pc, false);
+		};
+		const slotItem = pc.inventory.getSlotItem(slot);
+		const item = slotItem && gs.gameData.getItem(slotItem.ItemResRef, true);
+		if (!item) return reset();
+		const headers = item.extHeaders ?? [];
+		const wantLoc = only === UAW.QITEMS ? ITEM_LOC.EQUIPMENT : ITEM_LOC.WEAPON;
+		const abilIdx = [];
+		for (let i = 0; i < headers.length; i++) {
+			if (headers[i].Location === wantLoc) abilIdx.push(i);
+		}
+		if (abilIdx.length <= 1) return reset(); // skip when there is only one choice
+		for (let i = 0; i < GUIBT_COUNT; i++) {
+			const btn = buttons[i];
+			if (i >= abilIdx.length) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setText("");
+				btn.setTooltip("");
+				btn.setPicture(null);
+				btn.enableBorder(1, false);
+				continue;
+			}
+			const hdr = abilIdx[i];
+			btn.setFlags(ButtonFlags.RADIOBUTTON, BitOp.SET);
+			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 5);
+			setItemIcon(gs, btn, slotItem.ItemResRef, hdr + 6);
+			btn.setText("");
+			btn.setAction(ControlAction.Click, () => selectItemAbility(pc, slot, hdr));
+			btn.setAction(ControlAction.RightClick, () => selectItemAbility(pc, slot, hdr));
+			btn.setState(ButtonState.UNPRESSED);
+			btn.enableBorder(1, false);
+			const tip = headers[hdr].Tooltip;
+			if (tip != null && tip >= 0) btn.setTooltip(`F${hdr} - ${svc.getString?.(tip) ?? ""}`);
+		}
 	}
 
 	/** SpellPressed (ActionsWindow.py:1129–1163) — the JS port binds each button's
@@ -773,6 +847,8 @@ export function bindActionsWindow(win, svc) {
 				actionLevel === UAW.QSPELLS
 			) {
 				setupSpellIcons(pc, spellBookType, topIndex);
+			} else if (actionLevel === UAW.QWEAPONS || actionLevel === UAW.QITEMS) {
+				setupItemAbilities(pc, abilitySlot, abilityOnly);
 			} else if (actionLevel === UAW.EQUIPMENT) {
 				setupEquipmentIcons(pc, topIndex);
 			} else {

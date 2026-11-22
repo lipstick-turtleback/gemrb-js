@@ -256,3 +256,21 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   assigned icon. `gui-spellbar.test.js` pins right-click → select → assign →
   return on both GUIW packs. Quick weapon/item ability selection
   (`SetupItemAbilities`) remains pending.
+
+## 2026-11-22 — Quick weapon/item ability selection (round 1004)
+
+- Right-clicking a quick weapon (QWEAPON1–4) or quick item (QITEM1–5) opens the
+  ability-header selection (`ActionQWeapon/QItemRightPressed` → `UAW_QWEAPONS`/
+  `UAW_QITEMS`). `ActionsWindow.js` ports the `SetupItemAbilities` core
+  (`ActionsWindow.py:201–290`): the item's ext headers filtered by location
+  (WEAPON for weapons, EQUIPMENT for items) render as radio buttons with
+  `SetItemIcon(resref, header+6)` and `F<n> - <tooltip>` labels; single-header
+  items reset to the standard row (only one choice). `SelectItemAbility`
+  (`:148–155`) calls the new `setupQuickItemSlot` (`GUIScript.js`, port of
+  `GemRB.SetupQuickItemSlot`, `GUIScript.cpp:11068–11092`): QuerySlot translation,
+  `setEquipped` header reset, `Actor.setupQuickSlot`, `cacheAllWeaponInfo`.
+  Note: `Item` uses `extHeaders` (camelCase) while `Spell` uses `ext_headers`.
+  The ranged ammo/quiver selection branch is pending. The demo has no
+  multi-header items, so the test mocks a second header to exercise the sub-row
+  and pins the single-header reset; clicking equips the chosen header
+  (`Inventory.EquippedHeader`) and returns to standard, on both GUIW packs.

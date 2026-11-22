@@ -509,6 +509,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			game: eng.game,
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
+			getString: (ref) => eng.getString(ref),
 			gc: eng.control,
 			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
 			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),

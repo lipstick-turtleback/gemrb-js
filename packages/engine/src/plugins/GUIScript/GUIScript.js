@@ -853,6 +853,16 @@ export function setBAM(gs, btn, resref, cycle, frame) {
 	return btn;
 }
 
+/** GemRB.SetupQuickItemSlot (GUIScript.cpp:11068–11092): set a quick slot's item
+ * and ability header, recaching weapon info. */
+export function setupQuickItemSlot(gs, actor, qslotID, slot, headerIndex = 0, translation = 1) {
+	const realSlot = translation ? gs.getGame().slotTable.querySlot(slot) : slot;
+	const inv = actor.inventory;
+	inv.setEquipped(inv.getEquipped(), headerIndex); // reset EquippedHeader
+	actor.setupQuickSlot(qslotID, realSlot, headerIndex);
+	inv.cacheAllWeaponInfo(); // after SetupQuickSlot so QuickWeaponHeaders is updated
+}
+
 /** GemRB.SetupQuickSpell (GUIScript.cpp:11039–11066): bind a memorized spell to a
  * quick-spell slot; returns the spell's target type. */
 export function setupQuickSpell(gs, actor, slot, which, type) {
