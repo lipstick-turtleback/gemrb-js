@@ -9,7 +9,8 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { BitOp } from "../core/globals.js";
-import { IE_INV_ITEM } from "../core/Inventory.js";
+import { getDraggedItem } from "../core/Interface.js";
+import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { CHG, ITEM_LOC } from "../core/Item.js";
 import { Color } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
@@ -22,6 +23,8 @@ import {
 import { UAW } from "../includes/ie_action.js";
 import { IE } from "../includes/ie_stats.js";
 import {
+	dragItem,
+	dropDraggedItem,
 	getInventoryInfo,
 	setActionIcon,
 	setBAM,
@@ -31,6 +34,7 @@ import {
 	setupQuickItemSlot,
 	setupQuickSpell,
 } from "../plugins/GUIScript/GUIScript.js";
+import { getEquippedAmmunition } from "./InventoryCommon.js";
 
 // ie_stats.py:375–386 — class-level indices for GetPlayerLevel.
 const IS = {
@@ -612,15 +616,65 @@ export function bindActionsWindow(win, svc) {
 		const item = slotItem && gs.gameData.getItem(slotItem.ItemResRef, true);
 		if (!item) return reset();
 		const headers = item.extHeaders ?? [];
+		const itemtype = gs.gameData.loadTable("itemtype");
+		// EE's itemtype.2da uses numeric row names, so fall back to the stable IE type IDs.
+		const rowIdx = (n, id) => {
+			const i = itemtype?.getRowIndex(n);
+			return i != null && i >= 0 ? i : id;
+		};
+		// ranged weapons list their quiver ammo first (SetupItemAbilities:212–258)
+		let ammotype = 0;
+		if (item.ItemType === rowIdx("BOW", 15)) ammotype = rowIdx("ARROW", 5);
+		else if (item.ItemType === rowIdx("XBOW", 27)) ammotype = rowIdx("BOLT", 31);
+		else if (item.ItemType === rowIdx("SLING", 18)) ammotype = rowIdx("BULLET", 14);
+		let ammoSlotCount = 0;
+		let currentButton = null;
+		if (ammotype && only === UAW.QWEAPONS) {
+			const st = gs.getGame().slotTable;
+			const currentAmmo = getEquippedAmmunition({ gs }, pc);
+			for (let row = 0; row < st.slots.length && ammoSlotCount < GUIBT_COUNT; row++) {
+				const qslot = st.querySlot(row);
+				if (st.querySlotType(qslot) !== SLOT.QUIVER) continue;
+				const ammoItem = pc.inventory.getSlotItem(qslot);
+				if (!ammoItem) continue;
+				const ammoData = gs.gameData.getItem(ammoItem.ItemResRef, true);
+				if (!ammoData || ammoData.ItemType !== ammotype) continue;
+				const btn = buttons[ammoSlotCount];
+				btn.setFlags(
+					ButtonFlags.RADIOBUTTON | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+					BitOp.SET,
+				);
+				setSprites(gs, btn, "guibtbut", 0, 0, 1, 3, 5);
+				setItemIcon(gs, btn, ammoItem.ItemResRef);
+				btn.setText(String(ammoItem.Usages[0]));
+				btn.setAction(ControlAction.Click, () => selectQuiverSlot(pc, qslot));
+				btn.setAction(ControlAction.RightClick, () => selectQuiverSlot(pc, qslot));
+				btn.setState(ButtonState.UNPRESSED);
+				btn.enableBorder(1, false);
+				const tip = ammoData.extHeaders?.[0]?.Tooltip;
+				if (tip != null && tip >= 0) btn.setTooltip(svc.getString?.(tip) ?? "");
+				if (currentAmmo === st.findSlot(qslot)) currentButton = btn;
+				ammoSlotCount++;
+			}
+			if (currentButton) currentButton.setState(ButtonState.SELECTED);
+		}
+		if (ammoSlotCount === 1) ammoSlotCount = 0; // skip when there is only one choice
+		// ability headers, filtered by location (SetupItemAbilities:260–290)
 		const wantLoc = only === UAW.QITEMS ? ITEM_LOC.EQUIPMENT : ITEM_LOC.WEAPON;
 		const abilIdx = [];
 		for (let i = 0; i < headers.length; i++) {
 			if (headers[i].Location === wantLoc) abilIdx.push(i);
 		}
-		if (abilIdx.length <= 1) return reset(); // skip when there is only one choice
-		for (let i = 0; i < GUIBT_COUNT; i++) {
-			const btn = buttons[i];
-			if (i >= abilIdx.length) {
+		const weaps = headers.filter((h) => h.Location === ITEM_LOC.WEAPON).length;
+		const abils = headers.filter((h) => h.Location === ITEM_LOC.EQUIPMENT).length;
+		let rmax = abilIdx.length;
+		if (only === UAW.QWEAPONS && weaps === 1 && ammoSlotCount <= 1) rmax = 0;
+		if (only === UAW.QITEMS && abils === 1) rmax = 0;
+		if (only === UAW.QWEAPONS && ammoSlotCount > 1) rmax = 0; // launchers handled by ammo
+		if (ammoSlotCount === 0 && rmax === 0) return reset();
+		for (let i = 0; i < GUIBT_COUNT - ammoSlotCount; i++) {
+			const btn = buttons[i + ammoSlotCount];
+			if (i >= rmax) {
 				btn.setState(ButtonState.DISABLED);
 				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 				btn.setText("");
@@ -641,6 +695,16 @@ export function bindActionsWindow(win, svc) {
 			const tip = headers[hdr].Tooltip;
 			if (tip != null && tip >= 0) btn.setTooltip(`F${hdr} - ${svc.getString?.(tip) ?? ""}`);
 		}
+	}
+
+	/** SelectQuiverSlot (ActionsWindow.py:158–168): equip the chosen ammo via drag/drop. */
+	function selectQuiverSlot(pc, qslot) {
+		if (!getDraggedItem(gs.gameData)) {
+			dragItem(gs, pc, qslot);
+			dropDraggedItem(gs, pc, qslot);
+		}
+		setActionLevel(UAW.STANDARD);
+		refresh();
 	}
 
 	/** SpellPressed (ActionsWindow.py:1129–1163) — the JS port binds each button's

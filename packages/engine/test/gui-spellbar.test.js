@@ -16,6 +16,7 @@ import {
 	TargetMode,
 	WindowManager,
 } from "@grb/engine";
+import { Inventory, SLOT } from "../src/core/Inventory.js";
 import { ITEM_LOC } from "../src/core/Item.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
@@ -363,5 +364,77 @@ for (const [edition, install, env, packs] of [
 		assert.equal(pc.inventory.EquippedHeader, 1, "second ability header equipped");
 		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
 		gd.getItem = origGetItem;
+	});
+
+	test(`BG2 ${edition} action bar right-click ranged weapon lists quiver ammo`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const pc = eng.createPartyMember({ classId: 2, level: 7, name: "FIGHTER" });
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 1);
+		const wslot = Inventory.getWeaponSlot() + 1;
+		pc.inventory.addSlotItemRes("BOW01", wslot, 0, 0, 0);
+		pc.inventory.addSlotItemRes("AROW01", 11, 20, 0, 0);
+		pc.inventory.addSlotItemRes("AROW02", 12, 15, 0, 0);
+		pc.PCStats.QuickWeaponSlots[0] = wslot;
+
+		let chu = null;
+		for (const name of packs) {
+			const bytes = eng.scheduler.getBytesSync(name, extToType("chu"));
+			if (bytes) {
+				chu = parseChu(bytes, name);
+				break;
+			}
+		}
+		assert.ok(chu);
+		const manager = new WindowManager();
+		const win = createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === 3),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+		const binding = bindActionsWindow(win, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont: eng.cache.peekBamFont,
+			getString: eng.getString,
+			gc: eng.control,
+			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
+			spellCast: (a, t, s) => eng.spellCast(a, t, s),
+			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			openSpellbook: () => {},
+			openEquipment: () => {},
+			playSound: () => {},
+		});
+		binding.refresh();
+		const row = pc.getActionButtonRow(new Array(12));
+		const w1 = row.indexOf(ACT.WEAPON1);
+		win.getControl(w1).performAction(ControlAction.RightClick);
+		const ammoButtons = [...Array(12).keys()]
+			.map((i) => win.getControl(i))
+			.filter((b) => b.picture && b.supportsAction(ControlAction.Click));
+		assert.ok(ammoButtons.length >= 2, "quiver ammo types listed");
+		assert.equal(ammoButtons[0].text, "20", "ammo stack count shown");
+		ammoButtons[0].performAction(ControlAction.Click);
+		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
 	});
 }

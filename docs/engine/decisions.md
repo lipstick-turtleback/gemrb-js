@@ -313,3 +313,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   `SetNextScript("Start")`. Verified live: the circular BG2 quit dialog renders
   over Options; Cancel closes it. A synthetic test pins the modal, buttons and
   Quit dispatch. Video/Audio/Feedback option windows remain pending.
+
+## 2026-11-22 — Ranged ammo/quiver selection completes SetupItemAbilities (round 1008)
+
+- Right-clicking a ranged quick weapon now lists its quiver ammo
+  (`SetupItemAbilities` ammo branch, `ActionsWindow.py:212–258`): the weapon's
+  item type maps to its ammo type (BOW→ARROW, XBOW→BOLT, SLING→BULLET), quiver
+  slots (`slotType === SLOT.QUIVER`) holding matching ammo render as radio
+  buttons with stack counts; the equipped ammo (`GetEquippedAmmunition`) is
+  preselected. `SelectQuiverSlot` (`:158–168`) equips via the drag/drop seam.
+  Ability headers follow the ammo buttons; single-choice cases reset to standard.
+- Correction to round 1006: the engine `SlotTable` is faithful to GemRB
+  (`QuerySlot` takes a file row, `QuerySlotType` a slot index); the earlier
+  "unreliable quiver enumeration" was a probe using a bitwise type check instead
+  of the exact `=== SLOT.QUIVER` the ammo branch uses. EE's `itemtype.2da` uses
+  numeric row names (classic uses BOW/ARROW), so the ammo type lookup falls back
+  to the stable IE type IDs (BOW 15, ARROW 5, …) when the name lookup misses.
+  A data-gated test pins two ammo types with counts on both editions.
