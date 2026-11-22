@@ -18,6 +18,7 @@ import {
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
+import { UAW } from "../includes/ie_action.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	getInventoryInfo,
@@ -175,7 +176,11 @@ export function bindActionsWindow(win, svc) {
 		StealthPressed: () => modal(Modal.Stealth, "act_07"),
 		ThievingPressed: () => target(TargetMode.Pick),
 		// UAW_SPELLS row pending: the host interim spellbook stands in (thin seam).
-		CastPressed: () => svc.openSpellbook?.(null),
+		CastPressed: () => {
+			setActionLevel(UAW.SPELLS);
+			spellBookType = (1 << IE_SPELL_TYPE_PRIEST) | (1 << IE_SPELL_TYPE_WIZARD);
+			refresh();
+		},
 		QSpell1Pressed: () => qspell(0),
 		QSpell2Pressed: () => qspell(1),
 		QSpell3Pressed: () => qspell(2),
@@ -188,7 +193,11 @@ export function bindActionsWindow(win, svc) {
 		QItem3Pressed: () => qitem(ACT.QSLOT3),
 		QItem4Pressed: () => qitem(ACT.QSLOT4),
 		QItem5Pressed: () => qitem(ACT.QSLOT5),
-		InnatePressed: () => svc.openSpellbook?.(IE_SPELL_TYPE_INNATE),
+		InnatePressed: () => {
+			setActionLevel(UAW.INNATES);
+			spellBookType = 1 << IE_SPELL_TYPE_INNATE;
+			refresh();
+		},
 		DefendPressed: () => target(TargetMode.Defend),
 		AttackPressed: () => target(TargetMode.Attack),
 		QWeapon1Pressed: () => qweapon(0),
@@ -198,6 +207,8 @@ export function bindActionsWindow(win, svc) {
 		BardSongPressed: () => modal(Modal.BattleSong, "act_01"),
 		StopPressed: stop,
 		SearchPressed: () => modal(Modal.DetectTraps),
+		LeftPressed: () => actionLeftPressed(),
+		RightPressed: () => actionRightPressed(),
 		DancePressed: () => modal(Modal.ShamanDance),
 	};
 
@@ -448,21 +459,218 @@ export function bindActionsWindow(win, svc) {
 		for (const btn of buttons) btn.setVisible(false);
 	}
 
+	// --- action-bar sub-rows (UAW_SPELLS / UAW_INNATES) -------------------------
+	// SetActionLevel (ActionsWindow.py:1665–1668). The JS port keeps the level in
+	// closure state instead of the ActionLevel/TopIndex/Type script vars.
+	let actionLevel = UAW.STANDARD;
+	let topIndex = 0;
+	let spellBookType = 0;
+	function setActionLevel(level) {
+		actionLevel = level;
+		if (level === UAW.STANDARD) topIndex = 0;
+	}
+
+	/** GetSpelldataIndex (GUIScript.cpp:8435–8448): the spell's index in the
+	 * type-filtered spellinfo list, which getSpellInfo(type, index) reads back. */
+	function spellDataIndex(book, type, level, resref) {
+		book.getSpellInfoSize(type); // ensure spellinfo is generated
+		let idx = 0;
+		for (const seh of book.spellinfo) {
+			if (!((1 << seh.type) & type)) continue;
+			if (seh.level === level && seh.spellName === resref) return idx;
+			idx++;
+		}
+		return -1;
+	}
+
+	/** GetUsableMemorizedSpells (Spellbook.py:32–73): non-depleted memorized spells,
+	 * deduplicated with a memo count, each carrying its spellinfo index. */
+	function getUsableMemorizedSpells(pc, bookType) {
+		const book = pc.spellbook;
+		if (!book) return [];
+		const counts = new Map();
+		for (let level = 0; level < 20; level++) {
+			for (const ms of book.spells[bookType]?.[level]?.memorizedSpells ?? []) {
+				if (!ms.Flags) continue; // depleted
+				const ref = ms.SpellResRef.toLowerCase();
+				counts.set(ref, (counts.get(ref) ?? 0) + 1);
+			}
+		}
+		const out = [];
+		const seen = new Set();
+		for (let level = 0; level < 20; level++) {
+			for (const ms of book.spells[bookType]?.[level]?.memorizedSpells ?? []) {
+				if (!ms.Flags) continue;
+				const ref = ms.SpellResRef.toLowerCase();
+				if (seen.has(ref)) continue;
+				seen.add(ref);
+				const spell = gs.gameData.getSpell(ref, true);
+				if (!spell) continue;
+				const index = spellDataIndex(book, 1 << bookType, level, ms.SpellResRef);
+				if (index < 0) continue;
+				out.push({
+					resref: ref,
+					name: spell.SpellName,
+					memoCount: counts.get(ref),
+					type: 1 << bookType,
+					index,
+					spellType: bookType,
+					spellLevel: level,
+					bookType,
+					nonHostile: 0,
+					spellSchool: spell.School ?? 0,
+				});
+			}
+		}
+		return out;
+	}
+
+	/** SortUsableSpells (Spellbook.py:76–95) via spldisp.2da. BG2's USE_ROW resolves
+	 * to DEFAULT (keys 0), so the list stays in memorization order. */
+	function sortUsableSpells(spells) {
+		const tab = gs.gameData.loadTable("spldisp");
+		if (!tab) return spells;
+		const layout = tab.getRowName(tab.queryFieldUnsigned("USE_ROW", "ROWS"));
+		const descending = tab.queryFieldUnsigned("DESCENDING", "ROWS");
+		const keys = ["KEY1", "KEY2", "KEY3"]
+			.map((k) => tab.queryField(layout, k))
+			.filter((k) => k && k !== "0" && k !== "*");
+		if (!keys.length) return spells;
+		const field = (sp, k) =>
+			({
+				SpellType: sp.spellType,
+				SpellLevel: sp.spellLevel,
+				BookType: sp.bookType,
+				NonHostile: sp.nonHostile,
+				SpellSchool: sp.spellSchool,
+			})[k] ?? 0;
+		return [...spells].sort((a, b) => {
+			for (const k of keys) {
+				const d = field(a, k) - field(b, k);
+				if (d) return descending ? -d : d;
+			}
+			return 0;
+		});
+	}
+
+	/** SpellPressed (ActionsWindow.py:1129–1163) — the JS port binds each button's
+	 * own (type, index) closure instead of the shared Spell/Type script vars. */
+	function spellPressed(pc, type, index) {
+		gc.setTargetMode(TargetMode.Cast);
+		svc.spellCast?.(pc, type, index);
+		svc.spellCast?.(pc, -1, 0); // reinit the spell list (SpellCast(pc,-1,0))
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** ActionLeftPressed / ActionRightPressed (ActionsWindow.py:684–712): scroll by 10. */
+	function actionLeftPressed() {
+		topIndex = topIndex > 10 ? topIndex - 10 : 0;
+		refresh();
+	}
+	function actionRightPressed() {
+		topIndex += 10;
+		refresh();
+	}
+
+	/** SetupSpellIcons (Spellbook.py:192–360) — the BG2 core path. Skipped pending:
+	 * IWD2 modal feats, the cleric/thief extra turning button, Nahal's surge
+	 * (BookType -1), and CheckSpecialSpell (spls pec.2da) disables. */
+	function setupSpellIcons(pc, bookType, start) {
+		// SetupSpellIcons:222–227 aggregates usable spells across the book-type mask.
+		const allSpells = [];
+		for (let t = 0; t < 16; t++) {
+			if (bookType & (1 << t)) allSpells.push(...getUsableMemorizedSpells(pc, t));
+		}
+		const spells = sortUsableSpells(allSpells);
+		if (!spells.length) {
+			// bail back to the standard row (SetupSpellIcons:228–233)
+			setActionLevel(UAW.STANDARD);
+			setupControls(pc, false);
+			return;
+		}
+		const more = spells.length > 12 || start > 0;
+		const buttonCount = GUIBT_COUNT - (more ? 2 : 0);
+		if (more) {
+			const btn = buttons[0];
+			btn.setText("");
+			if (start) {
+				setActionIcon(gs, btn, ACT.LEFT, 1, handlers);
+				btn.setState(ButtonState.UNPRESSED);
+			} else {
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setState(ButtonState.DISABLED);
+			}
+		}
+		// IE_CASTING order: item, cleric, mage, innate, class, song (Spellbook.py:262–266)
+		const disabledCasting = pc.getStat(IE.IE_CASTING);
+		const spellSections = [1, 4, 2, 1, 8, 1];
+		for (let i = 0; i < buttonCount; i++) {
+			const btn = buttons[i + (more ? 1 : 0)];
+			btn.setAction(ControlAction.RightClick, null);
+			const spellIdx = i + start;
+			if (spellIdx >= spells.length) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setText("");
+				btn.setTooltip("");
+				btn.setPicture(null);
+				btn.enableBorder(1, false);
+				continue;
+			}
+			const spell = spells[spellIdx];
+			const section = spell.spellType > 4 ? 1 : spellSections[spell.spellType];
+			const disabled = Boolean(disabledCasting & section);
+			if (disabled) {
+				btn.setState(ButtonState.DISABLED);
+			} else {
+				btn.setState(ButtonState.UNPRESSED);
+				btn.setAction(ControlAction.Click, () => spellPressed(pc, spell.type, spell.index));
+			}
+			setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
+			setSpellIcon(gs, btn, spell.resref, 1);
+			btn.setFlags(
+				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+				BitOp.SET,
+			);
+			btn.setTooltip(spell.name);
+			btn.setText(spell.memoCount > 0 ? String(spell.memoCount) : "");
+			btn.enableBorder(1, disabled);
+		}
+		if (more) {
+			const btn = buttons[buttonCount + 1];
+			setActionIcon(gs, btn, ACT.RIGHT, buttonCount + 1, handlers);
+			btn.setText("");
+			if (spells.length - start > 10) {
+				btn.setState(ButtonState.UNPRESSED);
+			} else {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+			}
+		}
+	}
+
 	let lastSnapshot = "";
 	/** UpdateActionsWindow (ActionsWindow.py:384–547). */
 	function refresh() {
 		const selected = game.selected.length;
 		if (selected === 0) {
+			setActionLevel(UAW.STANDARD);
 			emptyControls();
 		} else if (selected > 1) {
+			setActionLevel(UAW.STANDARD);
 			for (const btn of buttons) btn.setVisible(true);
 			groupControls();
 		} else {
 			for (const btn of buttons) btn.setVisible(true);
 			const pc = firstSelected();
-			// BG2 summons use the group-style row (ActionsWindow.py:447–455)
-			const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;
-			setupControls(pc, summons);
+			if (actionLevel === UAW.SPELLS || actionLevel === UAW.INNATES) {
+				setupSpellIcons(pc, spellBookType, topIndex);
+			} else {
+				// BG2 summons use the group-style row (ActionsWindow.py:447–455)
+				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;
+				setupControls(pc, summons);
+			}
 		}
 		const snapshot = buttons
 			.map(

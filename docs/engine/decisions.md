@@ -167,3 +167,26 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   level state machine and spell-var encoding) — a larger subsystem for a
   dedicated round; Cast/Use/Innate still open the interim spellbook/inventory
   through the thin host seams.
+
+## 2026-11-22 — Authored action-bar spell sub-row (round 999)
+
+- Cast and Innate now open the authored spell sub-row instead of the interim
+  spellbook. `ActionsWindow.js` gains the `UAW_*` action-level state
+  (`SetActionLevel`, `ActionsWindow.py:1665–1668`), `SetupSpellIcons`
+  (`Spellbook.py:192–360`) BG2 core, `GetUsableMemorizedSpells`/`SortUsableSpells`
+  (`Spellbook.py:32–95`, spldisp.2da — BG2's USE_ROW resolves to DEFAULT, no
+  sort), and `SpellPressed` (`ActionsWindow.py:1129–1163`). Memorized spells
+  render as icons (`SetSpellIcon`) with memo counts and spell-name tooltips;
+  left/right scroll buttons page by 10 (`ActionLeft/RightPressed`); clicking a
+  spell sets `TARGET_MODE_CAST`, casts via the engine `spellCast` seam, reinits
+  the spell list and returns to the standard row. The JS port binds each
+  button's own `(type, index)` closure instead of the shared `Spell`/`Type`
+  script vars (`SpellIndex + 1000<<BookType` encoding), and aggregates usable
+  spells across the book-type mask. `IE_CASTING` disables spell sections.
+- Fixed `SetSpellIcon` to read `spell.ext_headers` (snake_case), not
+  `extHeaders` — the memorized-icon BAM lookup was silently failing.
+- Skipped pending (marked): IWD2 modal feats, the cleric/thief extra turning
+  button, Nahal's surge (`BookType -1`), `CheckSpecialSpell` (spls pec.2da)
+  disables, and the `UAW_EQUIPMENT` sub-row (`SetupEquipmentIcons` — Use still
+  opens the interim inventory). `gui-spellbar.test.js` pins Cast → icons →
+  cast → return on both mounted GUIW packs.

@@ -866,7 +866,7 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 		Log(LogLevel.ERROR, "GUIScript", "SetSpellIcon: spell not found: {}", spellResRef);
 		return null;
 	}
-	const iconResRef = type ? spell.extHeaders?.[0]?.memorisedIcon : spell.SpellbookIcon;
+	const iconResRef = type ? spell.ext_headers?.[0]?.memorisedIcon : spell.SpellbookIcon;
 	const af = gs.gameData.getFactoryResource(iconResRef, SClassID.IE_BAM_CLASS_ID, true);
 	if (!af) return scriptError("SetSpellIcon", `${iconResRef} BAM not found`);
 	// PST packs four states in cycle 0; others overlay one picture (GUIScript.cpp:6408–6417)

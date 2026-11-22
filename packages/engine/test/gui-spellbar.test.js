@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The authored action-bar spell sub-row (Spellbook.SetupSpellIcons,
+// ActionsWindow.SpellPressed) — Cast opens memorized spell icons, clicking casts.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+	ACT,
+	ButtonState,
+	bindActionsWindow,
+	bootEngine,
+	ControlAction,
+	createWindowFromChu,
+	extToType,
+	parseChu,
+	TargetMode,
+	WindowManager,
+} from "@grb/engine";
+
+const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+
+for (const [edition, install, env, packs] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA", ["GUIW08", "GUIW"]],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE", ["GUIW13", "GUIW10", "GUIW"]],
+]) {
+	test(`BG2 ${edition} action bar Cast opens the spell sub-row and casts`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const pc = eng.createPartyMember({ classId: 1, level: 5, name: "MAGE" });
+		eng.game.joinParty(pc);
+		eng.game.selectActor(pc, true, 1);
+		const book = pc.spellbook;
+		const known = book.spells[1][0].knownSpells;
+		assert.ok(known.length >= 2, "a level-5 mage knows level-1 spells");
+		book.setMemorizableSpellsCount(4, 1, 0);
+		eng.memorizeSpell(pc, 1, 0, known[0].SpellResRef);
+		eng.memorizeSpell(pc, 1, 0, known[1].SpellResRef);
+
+		let chu = null;
+		for (const name of packs) {
+			const bytes = eng.scheduler.getBytesSync(name, extToType("chu"));
+			if (bytes) {
+				chu = parseChu(bytes, name);
+				break;
+			}
+		}
+		assert.ok(chu);
+		const manager = new WindowManager();
+		const win = createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === 3),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+		const casts = [];
+		const binding = bindActionsWindow(win, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont: eng.cache.peekBamFont,
+			gc: eng.control,
+			pressQuickWeapon: (a, s) => eng.pressQuickWeapon(a, s),
+			spellCast: (a, t, s) => {
+				casts.push([t, s]);
+				return eng.spellCast(a, t, s);
+			},
+			useItem: (a, s, h, f) => eng.useItem(a, s, h, f),
+			openSpellbook: () => {},
+			openEquipment: () => {},
+			playSound: () => {},
+		});
+		binding.refresh();
+		const row = pc.getActionButtonRow(new Array(12));
+		const castIdx = row.indexOf(ACT.CAST);
+		assert.ok(castIdx >= 0, "the mage row carries Cast");
+
+		// Cast switches to the spell sub-row: memorized icons with memo counts.
+		win.getControl(castIdx).performAction(ControlAction.Click);
+		const spellButtons = [];
+		for (let i = 0; i < 12; i++) {
+			const b = win.getControl(i);
+			if (b.picture && b.supportsAction(ControlAction.Click)) spellButtons.push(b);
+		}
+		assert.equal(spellButtons.length, 2, "two usable memorized spells shown");
+		assert.equal(spellButtons[0].text, "1", "memo count shown");
+		assert.equal(typeof spellButtons[0].tooltip, "number", "spell name strref tooltip");
+		// empty slots are disabled and cleared
+		const empty = win.getControl(2);
+		assert.equal(empty.state, ButtonState.DISABLED);
+		assert.equal(empty.text, "");
+
+		// clicking a spell casts it (type mask + spellinfo index) and returns to standard
+		spellButtons[0].performAction(ControlAction.Click);
+		assert.deepEqual(casts[0], [1 << 1, 0], "cast the first mage spell");
+		assert.equal(casts.at(-1)[0], -1, "spell list reinitialized");
+		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+	});
+}
