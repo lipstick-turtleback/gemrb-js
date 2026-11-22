@@ -455,3 +455,17 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   to await the engine level-up result. A synthetic test pins the profPoints news
   line; the data-gated window tests await the async open. The proficiency/skill/
   spell selection sub-windows (point allocation) remain pending.
+
+## 2026-11-22 — Proficiency allocation core (round 1017)
+
+- Ported `GUIScripts/LUProfsSelection.js` `setupProfsSelection` — the weapon-
+  proficiency point-allocation state for BG2/EE: the `weapprof.2da` rows past the
+  BG1 offset (8), each with its proficiency stat (col 0), name/description strrefs,
+  class-column max (capped 5) and current stars (`getStat & 0x07`). `increment`/
+  `decrement` mirror `ProfsLeftPress`/`ProfsRightPress` (`:399–427`/`:381–397`):
+  spend a point to raise toward the class max, refund down to the base stars.
+  `save` mirrors `ProfsSave` (`:429–451`): preserves the high bits (`& 0x38`) and
+  writes the new stars (the Proficiency effect application is pending). Data-gated
+  tests pin spend/refund/save on both editions. The window star/button projection,
+  kit-column max and BG1 profsmax limbs are pending; the level-up window will drive
+  this core next.

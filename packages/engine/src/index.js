@@ -814,6 +814,7 @@ export {
 } from "./GUIScripts/GUIWORLD.js";
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
+export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { bindMenuWindow } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS } from "./GUIScripts/MessageWindow.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
