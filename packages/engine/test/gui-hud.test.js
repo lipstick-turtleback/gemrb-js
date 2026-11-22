@@ -221,6 +221,10 @@ for (const [edition, install, env, packs] of [
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.selected, true);
 		assert.equal(portraits.getControl(1).portrait.target, true);
+		// selection/target now ride engine Button borders (SetupButtonBorders)
+		assert.equal(b0.borders[0].enabled, true);
+		assert.equal(b0.borders[1].enabled, false);
+		assert.equal(portraits.getControl(1).borders[1].enabled, true);
 		pc1.damage(3, 0, null, 0, 0, 0);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.hp, hp - 3);

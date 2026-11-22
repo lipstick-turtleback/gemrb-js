@@ -7,6 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { Region } from "../Region.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { View } from "./View.js";
 
@@ -51,6 +52,12 @@ export class Control extends View {
 		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
 		this.tooltip = null;
 		this.actions = new Map();
+	}
+
+	/** GetInsetFrame (GUIClasses.py:124–133): a frame inset by l/r/t/b, used for
+	 * button selection borders. Defaults: r=l, t=l, b=t. */
+	getInsetFrame(l = 0, r = l, t = l, b = t) {
+		return new Region(l, b, this.frame.w - (l + r), this.frame.h - (b + t));
 	}
 
 	/** SetValue (Control.cpp:119–132). */

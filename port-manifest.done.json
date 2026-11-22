@@ -721,7 +721,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation. · r997: SetBorder/EnableBorder (369–388) and the ButtonBorder[3] registry (Button.h:55–63); the host draws enabled borders blended (DrawSelf 227–238). The BG2 action bar disabled overlay (border 1, filled {50,30,10,120}) is wired in ActionsWindow.js.",
+			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation. · r997: SetBorder/EnableBorder (369–388) and the ButtonBorder[3] registry (Button.h:55–63); the host draws enabled borders blended (DrawSelf 227–238). The BG2 action bar disabled overlay (border 1, filled {50,30,10,120}) is wired in ActionsWindow.js. · r998: portrait selection/target borders migrated onto SetBorder/EnableBorder (PortraitWindow.py SetupButtonBorders 249–250, UpdatePortraitWindow 381/383); the host border pass draws last, over the damage overlay.",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
@@ -760,7 +760,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "not-started",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click.",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js"

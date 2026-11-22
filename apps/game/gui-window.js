@@ -809,6 +809,35 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			ctrl.drawImage(video, { frame, hasFeature });
+			const portrait = ctrl.portrait;
+			if (portrait) {
+				// PortraitWindow.py:27–81,239–250 draws damage and selection against the portrait.
+				const body = new Region(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6);
+				if (portrait.dead) {
+					ctx.fillStyle = "#252525b0";
+					ctx.fillRect(body.x, body.y, body.w, body.h);
+				} else {
+					const ratio = Math.min(1, portrait.hp / Math.max(1, portrait.maxHP));
+					ctx.fillStyle = "#a0000099";
+					ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
+				}
+				// Selection/target borders are engine Button borders (SetupButtonBorders),
+				// drawn by the border pass below, over the damage overlay.
+				if (ctrl.font) {
+					const lineHeight = ctrl.font.LineHeight;
+					const top = body.y + body.h - lineHeight * portrait.icons.length;
+					for (const [row, icons] of portrait.icons.entries()) {
+						drawText(
+							ctrl.font,
+							icons,
+							new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight),
+						);
+					}
+				}
+			}
+			// Button::DrawLabel (Button.cpp:224–290) for script-set fonts (stack counts)
+			if (ctrl.font && ctrl.text)
+				drawText(ctrl.font, ctrl.buttonText(), frame, buttonAlign(ctrl.flags));
 			// Button::DrawSelf borders (Button.cpp:227–238): enabled overlays, blended.
 			if (!(ctrl.flags & ButtonFlags.NO_IMAGE)) {
 				for (const border of ctrl.borders) {
@@ -827,37 +856,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 					}
 				}
 			}
-			const portrait = ctrl.portrait;
-			if (portrait) {
-				// PortraitWindow.py:27–81,239–250 draws damage and selection against the portrait.
-				const body = new Region(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6);
-				if (portrait.dead) {
-					ctx.fillStyle = "#252525b0";
-					ctx.fillRect(body.x, body.y, body.w, body.h);
-				} else {
-					const ratio = Math.min(1, portrait.hp / Math.max(1, portrait.maxHP));
-					ctx.fillStyle = "#a0000099";
-					ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
-				}
-				if (portrait.selected || portrait.target) {
-					ctx.strokeStyle = portrait.target ? "#ff0" : "#0f0";
-					ctx.strokeRect(body.x + 0.5, body.y + 0.5, body.w - 1, body.h - 1);
-				}
-				if (ctrl.font) {
-					const lineHeight = ctrl.font.LineHeight;
-					const top = body.y + body.h - lineHeight * portrait.icons.length;
-					for (const [row, icons] of portrait.icons.entries()) {
-						drawText(
-							ctrl.font,
-							icons,
-							new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight),
-						);
-					}
-				}
-			}
-			// Button::DrawLabel (Button.cpp:224–290) for script-set fonts (stack counts)
-			if (ctrl.font && ctrl.text)
-				drawText(ctrl.font, ctrl.buttonText(), frame, buttonAlign(ctrl.flags));
 		} else if (
 			ctrl.ControlType === ControlType.SLIDER ||
 			ctrl.ControlType === ControlType.SCROLLBAR

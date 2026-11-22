@@ -149,3 +149,21 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   `<DURATION>` raw — exactly as GemRB renders it on the demo data; this is
   parity, not a bug. `TLKImporter.resolveTags` resolves the token when the
   entry is flagged or `RESOLVE_TAGS` is passed (retail data).
+
+## 2026-11-22 — Portrait borders on the engine border API (round 998)
+
+- Migrated portrait selection/target borders from the host's custom stroke
+  onto the engine `Button` border API ported in round 997. `PortraitWindow.js`
+  now calls `SetupButtonBorders` (`PortraitWindow.py:249–250`): border 0 green
+  `{0,255,0,255}` inset `(4,3,4,3)`, border 1 yellow `{255,255,0,255}` inset
+  `(2,2,3,3)`, both outlines; `UpdatePortraitWindow` enables border 0 on
+  selection (`:381/383`) and border 1 on target. Added `Control.getInsetFrame`
+  (`GUIClasses.py:124–133`). The host border pass moved to draw last in the
+  button branch (`Button.cpp:224–238` order), so selection outlines render over
+  the damage overlay; the custom portrait stroke is removed. The border port
+  now generalizes across the action bar (disabled overlay) and portraits.
+- Scoped but deferred: the action-bar spell/equipment sub-rows
+  (`Spellbook.SetupSpellIcons`, `ActionsWindow.SpellPressed`, the `UAW_*` action
+  level state machine and spell-var encoding) — a larger subsystem for a
+  dedicated round; Cast/Use/Innate still open the interim spellbook/inventory
+  through the thin host seams.

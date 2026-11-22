@@ -4,6 +4,7 @@
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { BitOp } from "../core/globals.js";
+import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 
@@ -25,6 +26,15 @@ export function bindPortraitWindow(win, svc) {
 			BitOp.SET,
 		);
 		button.setState(ButtonState.LOCKED);
+		// SetupButtonBorders (PortraitWindow.py:249–250): green selection, yellow target.
+		button.setBorder(0, new Color(0, 255, 0, 255), false, false, button.getInsetFrame(4, 3, 4, 3));
+		button.setBorder(
+			1,
+			new Color(255, 255, 0, 255),
+			false,
+			false,
+			button.getInsetFrame(2, 2, 3, 3),
+		);
 		button.setAction(ControlAction.Click, () => pick(game.findPC(button.value), false));
 		button.setAction(ControlAction.ShiftClick, () => pick(game.findPC(button.value), true));
 		button.setAction(ControlAction.ControlClick, () => pick(game.findPC(button.value), true));
@@ -109,6 +119,8 @@ export function bindPortraitWindow(win, svc) {
 				icons,
 			};
 			button.setTooltip(`${name}\n${hp}/${maxHP}`);
+			button.enableBorder(0, selected);
+			button.enableBorder(1, target);
 			changed = true;
 		}
 		return changed;
