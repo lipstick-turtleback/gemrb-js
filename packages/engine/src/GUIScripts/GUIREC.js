@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { IE } from "../includes/ie_stats.js";
@@ -108,12 +109,37 @@ function openInformationWindow(actor, services) {
 	information.displayModal(ModalShadow.Gray);
 }
 
-/** Information and Customize button setup for the BG2 Records window (GUIREC.py:31–74). */
+/** Exportable (GUIREC.py:228–233): exportable flag, not polymorphed, not dead. */
+function exportable(actor) {
+	return (
+		Boolean(actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) &&
+		!actor.getStat(IE.IE_POLYMORPHED) &&
+		!(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)
+	);
+}
+
+/** Information and Customize button setup for the BG2 Records window (GUIREC.py:31–74).
+ * The level-up/export/dual-class/reform/kit buttons get their labels and enable states
+ * (UpdateRecordsWindow, GUIREC.py:88–115); their flows cross thin host seams pending the
+ * authored LevelUp/DualClass/Export windows. */
 export function bindRecordsWindow(window, actor, services) {
-	const information = window.getControl(1);
-	information?.setText(services.getString(11946));
-	information?.setAction(ControlAction.Click, () => openInformationWindow(actor, services));
-	const customize = window.getControl(50);
-	customize?.setText(services.getString(10645));
-	customize?.setAction(ControlAction.Click, () => openCustomizeWindow(actor, services));
+	const { getString } = services;
+	const button = (id, label, onClick, enabled = true) => {
+		const ctrl = window.getControl(id);
+		if (!ctrl) return;
+		ctrl.setText(getString(label));
+		ctrl.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		if (onClick) ctrl.setAction(ControlAction.Click, onClick);
+	};
+
+	button(1, 11946, () => openInformationWindow(actor, services));
+	button(50, 10645, () => openCustomizeWindow(actor, services));
+	// level-up (GUIREC.py:43–46,106–111)
+	button(37, 7175, () => services.onLevelUp?.(actor), services.canLevelUp?.(actor) ?? false);
+	// export (GUIREC.py:63–66,92–97)
+	button(36, 13956, () => services.onExport?.(actor), exportable(actor));
+	// dual-class / reform party / kit info: labels set, flows pending
+	button(0, 7174, () => services.onDualClass?.(actor), services.canDualClass?.(actor) ?? false);
+	button(51, 16559, () => services.onReformParty?.(actor));
+	button(52, 61265, () => services.onKitInfo?.(actor));
 }

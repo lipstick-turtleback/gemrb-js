@@ -226,3 +226,18 @@ into `archive/` (owner directive, round 864) — never edit past entries.
 - Note: synthetic `element.click()` (detail 0) only drives the keyboard/assistive
   path; action buttons dispatch through the pointer capture path, so browser
   checks must use real mouse clicks.
+
+## 2026-11-22 — Records window action buttons (round 1002)
+
+- `GUIREC.js bindRecordsWindow` now sets up the full BG2 button row
+  (`InitRecordsWindow`, `GUIREC.py:33–79`): dual-class (0), level-up (37),
+  information (1), reform party (51), customize (50), export (36), kit info (52),
+  with their TLK labels. Button enable states mirror `UpdateRecordsWindow`
+  (`GUIREC.py:88–115`): level-up gated by the engine `canLevelUp`, export by
+  `Exportable` (`GUIREC.py:228–233` — MC_EXPORTABLE, not polymorphed, not dead),
+  dual-class by a `canDualClass` service (pending). Information/Customize keep
+  their authored windows; level-up crosses to the engine `levelUp` seam (refresh
+  after) pending the authored LevelUp window; export/dual-class/reform/kit clicks
+  cross thin host seams pending their windows. Verified live: the Records window
+  shows all labeled buttons with correct enable states. A synthetic test pins
+  level-up/export enable/disable and the level-up dispatch.

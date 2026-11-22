@@ -1169,6 +1169,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const openTopWindow = (key) =>
 		toggleGuiWindow(key, topWindowPacks[key], 2, {
+			// Records level-up crosses to the engine levelUp seam pending the authored
+			// LevelUp window (GUIREC.py:46); refresh the pane afterwards.
+			onLevelUp:
+				key === "record"
+					? (pc) => {
+							void eng.levelUp(pc).then(() => guiPreview?.selectPC(pc));
+						}
+					: undefined,
 			options:
 				key === "options"
 					? {

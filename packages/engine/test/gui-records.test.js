@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button } from "../src/core/GUI/Button.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Label } from "../src/core/GUI/Label.js";
@@ -328,4 +328,51 @@ test("Records biography follows export, Clear, Revert, Done and Escape rules", (
 	press(editor, 1);
 	assert.equal(actor.StrRefs[Verbal.Bio], ieStrRef.OVERRIDE_START);
 	assert.deepEqual(updates.at(-1), [ieStrRef.OVERRIDE_START, "Changed imported biography"]);
+});
+
+test("Records level-up/export buttons reflect canLevelUp and exportable, and dispatch", () => {
+	const manager = new WindowManager();
+	const records = manager.createWindow(2, new Region(0, 0, 400, 400));
+	for (const id of [0, 1, 36, 37, 50, 51, 52]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		records.addSubview(b);
+	}
+	const stats = new Map([
+		[IE.IE_MC_FLAGS, IE.MC_EXPORTABLE],
+		[IE.IE_POLYMORPHED, 0],
+		[IE.IE_STATE_ID, 0],
+	]);
+	const actor = { getStat: (key) => stats.get(key) ?? 0 };
+	let leveled = 0;
+	let canLevel = true;
+	const services = {
+		getString: (ref) => `[${ref}]`,
+		loadWindow: () => null,
+		canLevelUp: () => canLevel,
+		onLevelUp: () => leveled++,
+	};
+	bindRecordsWindow(records, actor, services);
+	assert.equal(records.getControl(37).text, "[7175]");
+	assert.equal(
+		records.getControl(37).state,
+		ButtonState.UNPRESSED,
+		"level-up enabled when canLevelUp",
+	);
+	assert.equal(
+		records.getControl(36).state,
+		ButtonState.UNPRESSED,
+		"export enabled when exportable",
+	);
+	records.getControl(37).performAction(ControlAction.Click);
+	assert.equal(leveled, 1, "level-up click dispatches onLevelUp");
+
+	// not enough XP → level-up disabled; dead → export disabled
+	canLevel = false;
+	stats.set(IE.IE_STATE_ID, IE.STATE_DEAD);
+	bindRecordsWindow(records, actor, services);
+	assert.equal(records.getControl(37).state, ButtonState.DISABLED, "level-up disabled without XP");
+	assert.equal(records.getControl(36).state, ButtonState.DISABLED, "export disabled when dead");
+	records.getControl(37).performAction(ControlAction.Click);
+	assert.equal(leveled, 1, "disabled level-up does not dispatch");
 });

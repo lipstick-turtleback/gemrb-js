@@ -558,6 +558,9 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			time: eng.time,
 			getString: (ref) => eng.getString(ref),
 			createString: eng.createString,
+			canLevelUp: (a) => eng.canLevelUp(a)?.can ?? false,
+			onLevelUp: services.onLevelUp,
+			onExport: services.onExport,
 		});
 	};
 	if (records) updateRecords(services.pc);
