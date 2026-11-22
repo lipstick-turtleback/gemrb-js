@@ -512,3 +512,14 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   "+" button raises a star and decrements points-left (Bastard Sword 0→1, points
   1→0) with a visible focus border. (The earlier probe confusion was duplicate
   window-id 3 across the GUIW action bar and GUIREC level-up overlays.)
+
+## 2026-11-22 — Proficiency list scrolling (round 1021)
+
+- `OpenLevelUpWindow` now scrolls the proficiency list: a `topIndex` offsets the
+  seven visible weapon rows, and the proficiency scrollbar (control 108) gets
+  `setValueRange(0, rows.length - 7)` with a `ValueChange` handler that sets
+  `topIndex` and redraws (`ProfsScrollBar.OnChange → ProfsRedraw`,
+  `LUProfsSelection.py:308–312`). The +/- and info handlers index `topIndex + i`.
+  A data-gated test pins that scrolling shifts the visible weapon list on both
+  editions. The scrollbar's DOM projection in the records overlay is still hidden
+  (a host mount nuance); the scroll wiring itself is verified headlessly.

@@ -82,10 +82,12 @@ export async function openLevelUpWindow(pc, services) {
 		let assignable = 0;
 		for (const r of sel.rows) assignable += Math.max(0, r.max - r.current);
 		let points = Math.min(result?.profPoints ?? 0, assignable);
+		let topIndex = 0;
+		const maxScroll = Math.max(0, sel.rows.length - NUM);
 		const redraw = () => {
 			window.getControl(0x10000000 + 36)?.setText(String(points));
 			for (let i = 0; i < NUM; i++) {
-				const r = sel.rows[i];
+				const r = sel.rows[topIndex + i];
 				window.getControl(0x10000000 + 24 + i)?.setText(r ? getString(r.name) : "");
 				const plus = window.getControl(i * 2 + 1);
 				const minus = window.getControl(i * 2 + 2);
@@ -101,19 +103,29 @@ export async function openLevelUpWindow(pc, services) {
 		};
 		for (let i = 0; i < NUM; i++) {
 			window.getControl(i * 2 + 1)?.setAction(ControlAction.Click, () => {
-				if (points > 0 && sel.increment(i)) {
+				if (points > 0 && sel.increment(topIndex + i)) {
 					points--;
 					redraw();
 				}
 			});
 			window.getControl(i * 2 + 2)?.setAction(ControlAction.Click, () => {
-				if (sel.decrement(i)) {
+				if (sel.decrement(topIndex + i)) {
 					points++;
 					redraw();
 				}
 			});
 			window.getControl(112 + i)?.setAction(ControlAction.Click, () => {
-				if (sel.rows[i]) area?.setText(getString(sel.rows[i].desc));
+				const r = sel.rows[topIndex + i];
+				if (r) area?.setText(getString(r.desc));
+			});
+		}
+		// proficiency scrollbar (ProfsScrollBar.OnChange → ProfsRedraw, :308–312)
+		const sb = window.getControl(108);
+		if (sb?.setValueRange) {
+			sb.setValueRange(0, maxScroll);
+			sb.setAction(ControlAction.ValueChange, () => {
+				topIndex = Math.max(0, Math.min(maxScroll, sb.value));
+				redraw();
 			});
 		}
 		redraw();

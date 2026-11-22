@@ -90,6 +90,14 @@ for (const [edition, install, env] of [
 		assert.equal(pc.getStat(IE.IE_LEVEL), 2, "level-up applied to 2");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
+		// scrolling shifts the visible weapon list (ProfsRedraw via scrollbar)
+		const firstLabel = lu.getControl(0x10000000 + 24).text;
+		const sb = lu.getControl(108);
+		if (sb?.setValueRange) {
+			sb.setValue(5);
+			sb.performAction(1); // ValueChange
+			assert.notEqual(lu.getControl(0x10000000 + 24).text, firstLabel, "scroll shifts weapon list");
+		}
 		lu.getControl(0).performAction(0);
 		assert.equal(manager.modalWindow(), null, "Done closes the window");
 	});
