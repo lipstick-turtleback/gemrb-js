@@ -10,6 +10,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
+import { CHG } from "../core/Item.js";
 import { Color } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT } from "../core/Scriptable/PCStatStruct.js";
@@ -187,7 +188,10 @@ export function bindActionsWindow(win, svc) {
 		TurnPressed: () => modal(Modal.TurnUndead, "act_06"),
 		TalkPressed: () => target(TargetMode.Talk),
 		// UAW_EQUIPMENT row pending: the host interim inventory stands in (thin seam).
-		UseItemPressed: () => svc.openEquipment?.(),
+		UseItemPressed: () => {
+			setActionLevel(UAW.EQUIPMENT);
+			refresh();
+		},
 		QItem1Pressed: () => qitem(ACT.QSLOT1),
 		QItem2Pressed: () => qitem(ACT.QSLOT2),
 		QItem3Pressed: () => qitem(ACT.QSLOT3),
@@ -650,6 +654,74 @@ export function bindActionsWindow(win, svc) {
 		}
 	}
 
+	/** EquipmentPressed (ActionsWindow.py:1190–1200): use the equipped ability by
+	 * its equipment index (UseItem slot -1). */
+	function equipmentPressed(pc, index) {
+		gc.setTargetMode(TargetMode.Cast);
+		svc.useItem?.(pc, -1, index, -1);
+		setActionLevel(UAW.STANDARD);
+		refresh();
+	}
+
+	/** Window_SetupEquipmentIcons (GUIScript.cpp:10625–10710): equipped items with
+	 * usable ability headers, as item icons with charge counts. */
+	function setupEquipmentIcons(pc, start) {
+		const items = [];
+		const more = pc.inventory.getEquipmentInfo(items, start, GUIBT_COUNT - (start ? 1 : 0));
+		if (start || more) {
+			setActionIcon(gs, buttons[0], ACT.LEFT, 1, handlers);
+			buttons[0].setText("");
+			buttons[0].setState(start ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+			buttons[0].enableBorder(1, false);
+		}
+		let foundAny = false;
+		const loopCount = GUIBT_COUNT - (more ? 1 : 0);
+		for (let i = 0; i < loopCount; i++) {
+			const btn = buttons[i + (start ? 1 : 0)];
+			btn.setAction(ControlAction.Click, () => equipmentPressed(pc, start + i));
+			const item = items[i];
+			let picture = null;
+			if (item?.UseIcon) {
+				// cycle 1, falling back to cycle 0 (GUIScript.cpp:10665–10670)
+				picture =
+					gs.gameData.getBAMSprite(item.UseIcon, 1, 0, true) ??
+					gs.gameData.getBAMSprite(item.UseIcon, 0, 0, true);
+			}
+			if (!picture) {
+				btn.setState(ButtonState.DISABLED);
+				btn.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+				btn.setTooltip("");
+				btn.setPicture(null);
+				btn.enableBorder(1, false);
+			} else {
+				foundAny = true;
+				setSprites(gs, btn, "guibtbut", 0, 0, 1, 2, 3);
+				btn.setPicture(picture);
+				btn.setState(ButtonState.UNPRESSED);
+				btn.setFlags(
+					ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
+					BitOp.SET,
+				);
+				btn.setTooltip(item.Tooltip);
+				if (item.Charges && item.Charges !== 0xffff) setItemText(btn, item.Charges, false);
+				else if (!item.Charges && item.ChargeDepletion === CHG.NONE)
+					btn.setState(ButtonState.DISABLED);
+				btn.enableBorder(1, btn.state === ButtonState.DISABLED);
+			}
+		}
+		if (more) {
+			const btn = buttons[loopCount + 1];
+			setActionIcon(gs, btn, ACT.RIGHT, loopCount + 1, handlers);
+			btn.setText("");
+			btn.enableBorder(1, false);
+		}
+		if (!foundAny) {
+			// core->ResetActionBar (GUIScript.cpp:10707): back to the standard row
+			setActionLevel(UAW.STANDARD);
+			setupControls(pc, false);
+		}
+	}
+
 	let lastSnapshot = "";
 	/** UpdateActionsWindow (ActionsWindow.py:384–547). */
 	function refresh() {
@@ -666,6 +738,8 @@ export function bindActionsWindow(win, svc) {
 			const pc = firstSelected();
 			if (actionLevel === UAW.SPELLS || actionLevel === UAW.INNATES) {
 				setupSpellIcons(pc, spellBookType, topIndex);
+			} else if (actionLevel === UAW.EQUIPMENT) {
+				setupEquipmentIcons(pc, topIndex);
 			} else {
 				// BG2 summons use the group-style row (ActionsWindow.py:447–455)
 				const summons = pc.getStat(IE.IE_EA) >= IE.EA_CONTROLLABLE && pc.getStat(IE.IE_SEX) !== 7;

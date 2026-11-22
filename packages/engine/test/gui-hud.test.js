@@ -356,7 +356,12 @@ for (const [edition, install, env, packs] of [
 				"equipped ability enables Use",
 			);
 			win.getControl(useIdx).performAction(ControlAction.Click);
-			assert.deepEqual(opened.at(-1), ["equipment"]);
+			// Use now opens the authored equipment sub-row (an ability icon button)
+			const equipBtn = [...Array(12).keys()]
+				.map((i) => win.getControl(i))
+				.find((b) => b.picture && b.supportsAction(ControlAction.Click));
+			assert.ok(equipBtn, "Use opens the equipment sub-row");
+			equipBtn.performAction(ControlAction.Click); // uses item, returns to standard
 		}
 
 		// stop clears the actor's action queue

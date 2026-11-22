@@ -190,3 +190,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   disables, and the `UAW_EQUIPMENT` sub-row (`SetupEquipmentIcons` — Use still
   opens the interim inventory). `gui-spellbar.test.js` pins Cast → icons →
   cast → return on both mounted GUIW packs.
+
+## 2026-11-22 — Authored action-bar equipment sub-row (round 1000)
+
+- Use now opens the authored equipment sub-row, completing the action bar's
+  three main sub-rows (Cast/Innate spells, Use equipment). `ActionsWindow.js`
+  ports `Window_SetupEquipmentIcons` (`GUIScript.cpp:10625–10710`):
+  `Inventory.GetEquipmentInfo` fills the usable equipped-ability headers,
+  rendered as item icons (`UseIcon` BAM cycle 1→0 fallback) with charge counts
+  and tooltips; left/right scroll buttons page the list; an empty list resets
+  to the standard row (`core->ResetActionBar`). `EquipmentPressed`
+  (`ActionsWindow.py:1190–1200`) sets `TARGET_MODE_CAST` and uses the ability by
+  equipment index via the engine `useItem` seam (slot -1 →
+  `getEquipmentInfo(list, index, 1)`), then returns to standard. `CHG.NONE`
+  zero-charge headers disable. `gui-spellbar.test.js` pins Use → icon → use →
+  return on both GUIW packs; the gui-hud Use assertion updated for the authored
+  sub-row. The action bar's standard, spell, and equipment rows are now all
+  authored; remaining UAW levels (quick weapon/item ability selection) pending.
