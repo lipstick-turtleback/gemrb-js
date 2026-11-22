@@ -487,3 +487,15 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   points-left and the proficiency news. The star BAM mounting and click hit-testing
   in the records overlay are host nuances still to refine; the allocation core is
   pinned headlessly (gui-profs.test.js).
+
+## 2026-11-22 — Proficiency allocation verified live (round 1019)
+
+- Confirmed the level-up proficiency allocation works through the engine pointer
+  path: clicking a weapon's "+" button at its visual position raises a star and
+  decrements the points-left label (Bastard Sword 0→1 star, points 1→0), and Done
+  writes the stat (`sel.save`). The round-1018 "click hit-testing" caveat was a
+  probe artifact — it clicked the DOM caption target, whose screen position for a
+  nested modal window does not align with the canvas button; real mouse clicks at
+  the visual button reach the engine `Button.OnMouseUp` correctly. The DOM caption
+  target positioning for nested modal windows remains an accessibility nuance
+  (keyboard/assistive activation); mouse interaction is faithful.
