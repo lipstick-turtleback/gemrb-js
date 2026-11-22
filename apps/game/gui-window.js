@@ -428,6 +428,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const options = chuName === "GUIOPT" && services.options;
 	const hud = services.hud;
 	const bottom = winIndex === 12 ? services.bottom : null;
+	const dialogButton = winIndex === 9 ? services.dialogButton : null;
 	const store = chuName === "GUISTORE" && services.store;
 	const load = chuName === "GUILOAD" && services.onLoad;
 	const save = chuName === "GUISAVE" && services.onSave;
@@ -731,7 +732,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
 			} else if (
-				(inventory || options || store || hud || bottom) &&
+				(inventory || options || store || hud || bottom || dialogButton) &&
 				ctrl.ControlType === ControlType.BUTTON &&
 				((inventory && window === win) ||
 					ctrl.supportsAction(ControlAction.Click) ||
@@ -739,7 +740,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 					((hud || bottom) && ctrl.tooltip) ||
 					// Mount every bottom-pane button once: the action row changes with the
 					// selected PC/sub-row, so an empty slot now may gain an action later.
-					bottom)
+					bottom ||
+					dialogButton)
 			) {
 				updates.push(
 					mountCaption(
@@ -750,7 +752,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 						getString,
 						true,
 						null,
-						Boolean(hud || bottom),
+						Boolean(hud || bottom || dialogButton),
 					),
 				);
 			}
@@ -765,7 +767,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const drawText = (font, text, frame, align = 0, wrap = false) => {
 		if (!text) return;
 		// Other windows keep their earlier top-left label placement until re-verified.
-		const aligned = inventory !== null || store || hud || bottom;
+		const aligned = inventory !== null || store || hud || bottom || dialogButton;
 		let top = frame.y;
 		let lines = [{ text, y: 0 }];
 		const lineHeight = font.LineHeight;
@@ -1049,6 +1051,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	return {
 		overlay,
 		window: win,
+		paneHeight: height,
 		repaint,
 		refresh() {
 			if (hudBinding?.refresh()) repaint();

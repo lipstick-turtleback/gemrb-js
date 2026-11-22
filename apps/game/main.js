@@ -28,6 +28,9 @@ import {
 	MapDebugFlags,
 	mainLogger,
 	markupToPlainText,
+	nextDialogState,
+	openContinueMessageWindow,
+	openEndMessageWindow,
 	PixelFormat,
 	Point,
 	parseBam,
@@ -442,6 +445,9 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	let showInventoryFeedback = null;
 	let bottomPane = null; // authored GUIW message pane + action bar (MessageWindow.py)
+	let continuePane = null; // authored GUIW 9 dialog continue/end button (GUIWORLD.py)
+	let guiwPack = null;
+	let dialogActive = false; // GS_DIALOG: the message pane stays visible during dialog
 	// GemRB funnels every DisplayMessage path into the "MsgSys" textarea
 	// (DisplayMessage.cpp:133–138). The pane is built after boot, so buffer the
 	// loading narration and flush it once the pane exists.
@@ -590,16 +596,56 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		true,
 	);
+	// GUIWORLD.py:55,80–104: the dialog continue/end button (GUIW 9) sits at the
+	// message window bottom; options hide it (NextDialogState), ended closes it.
+	const showDialogButton = async (kind) => {
+		if (!bottomPane || !guiwPack) return;
+		if (!continuePane) {
+			const pane = await renderGuiWindow(eng, guiwPack, 9, { dialogButton: {} });
+			if (!pane) return;
+			pane.overlay.classList.add("chu-continue");
+			pane.overlay.style.position = "absolute";
+			const mw = bottomPane.window.frame;
+			const cw = pane.window.frame;
+			pane.overlay.style.width = `${cw.w}px`;
+			pane.overlay.style.height = `${cw.h}px`;
+			pane.overlay.style.left = `${Math.trunc((mw.w - cw.w) / 2)}px`;
+			// GUIWORLD.py:46–50: the button sits at the message-window bottom (over the action bar).
+			pane.overlay.style.top = `${bottomPane.paneHeight - cw.h}px`;
+			// The CHU button font field is empty; GemRB draws the label in the standard font.
+			pane.window.getControl(0).font = eng.cache.peekBamFont("NORMAL");
+			bottomPane.overlay.appendChild(pane.overlay);
+			continuePane = pane;
+		}
+		const svc = { getString: (r) => eng.getString(r), continueDialog: () => eng.continueDialog() };
+		if (kind === "end") openEndMessageWindow(continuePane.window, svc);
+		else openContinueMessageWindow(continuePane.window, svc);
+		continuePane.repaint();
+	};
+	const hideDialogButton = () => {
+		if (!continuePane) return;
+		nextDialogState(continuePane.window);
+		continuePane.repaint();
+	};
+	const closeDialogButton = () => {
+		if (!continuePane) return;
+		continuePane.overlay.remove();
+		continuePane = null;
+	};
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
+				dialogActive = true;
 				dialogEl.style.display = "flex";
+				dialogEl.classList.toggle("dialog-authored", Boolean(bottomPane));
+				hideDialogButton();
 				break;
 			case "line":
 				dialogEl.style.display = "flex";
 				addLine(ev);
 				break;
 			case "options": {
+				hideDialogButton();
 				const token = ++dialogToken;
 				dialogOptions.replaceChildren();
 				Promise.all(ev.options.map((opt) => eng.prefetchString(opt.strRef).catch(() => ""))).then(
@@ -627,11 +673,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			}
 			case "continue":
 				dialogToken++;
-				setOptions([{ label: "Continue…", kind: "nav", onClick: () => eng.continueDialog() }]);
+				dialogOptions.replaceChildren();
+				void showDialogButton("continue");
 				break;
 			case "end":
 				dialogToken++;
-				setOptions([{ label: "End dialog", kind: "nav", onClick: () => eng.closeDialogChoice() }]);
+				dialogOptions.replaceChildren();
+				void showDialogButton("end");
 				break;
 			case "clear":
 				dialogToken++;
@@ -639,6 +687,9 @@ async function boot(gameFilesystem, label, source = {}) {
 				break;
 			case "ended":
 				dialogToken++;
+				dialogActive = false;
+				closeDialogButton();
+				dialogEl.classList.remove("dialog-authored");
 				dialogEl.style.display = "none";
 				dialogLines.replaceChildren();
 				dialogOptions.replaceChildren();
@@ -1426,6 +1477,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			});
 			if (bottom) {
 				bottomPane = bottom;
+				guiwPack = pack;
 				for (const markup of messageBuffer) bottom.appendMessage(markup);
 				messageBuffer.length = 0;
 				bottom.attach(stage);
@@ -2055,7 +2107,8 @@ async function boot(gameFilesystem, label, source = {}) {
 				pane.refresh();
 			}
 			if (bottomPane) {
-				bottomPane.overlay.hidden = hideGUI;
+				// GS_DIALOG keeps the message window visible during dialog (GUIWORLD.py:52–55).
+				bottomPane.overlay.hidden = hideGUI && !dialogActive;
 				bottomPane.refresh();
 			}
 		}

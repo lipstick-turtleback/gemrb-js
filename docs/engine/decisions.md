@@ -373,3 +373,22 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   checkboxes; a data-gated test pins Full Screen toggle and BPP radio selection
   (with sibling deselection) on both editions. The Options menu is now fully
   authored: Gameplay, Autopause, Feedback, Audio, Video, Quit, Load, Save.
+
+## 2026-11-22 — Authored dialog continue/end button (round 1012)
+
+- Ported `GUIWORLD.js`: the dialog continue/end button window (GUIW 9) —
+  `OpenContinueMessageWindow`/`OpenEndMessageWindow` (`GUIWORLD.py:80–104`,
+  labels 9372/9371), `CloseContinueWindow` (`:69–72`, selects DialogOption without
+  closing to avoid flicker) and `NextDialogState` (`:74–79`, hides the button while
+  player options show). The host renders GUIW 9 at the message-window bottom
+  (`OpenDialogButton`, `:38–50`, over the action bar) on the dialog handler's
+  continue/end events, hides it on options, closes it on ended.
+- The message pane now stays visible during dialog (`GS_DIALOG`, `GUIWORLD.py:52–55`)
+  instead of hiding with the GUI, so the dialog transcript shows in the authored
+  message window; the interim dialog panel keeps only the player options, moved to
+  the top (`dialog-authored` CSS) so it no longer covers the pane. The CHU button
+  font field is empty, so the label draws in the standard NORMAL font (GemRB default).
+  Verified live: talking to Rielev shows the transcript in the message pane and a
+  faithful CONTINUE button that advances the dialog; a synthetic test pins the
+  button labels, dispatch and hide. The dialog options in-textarea listbox remains
+  pending (interim DOM panel handles choices).

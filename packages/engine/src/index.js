@@ -806,6 +806,12 @@ export {
 } from "./GUIScripts/GUIREC.js";
 export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
 export { bindStoreShoppingWindow } from "./GUIScripts/GUISTORE.js";
+export {
+	closeContinueWindow,
+	nextDialogState,
+	openContinueMessageWindow,
+	openEndMessageWindow,
+} from "./GUIScripts/GUIWORLD.js";
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { bindMenuWindow } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS } from "./GUIScripts/MessageWindow.js";

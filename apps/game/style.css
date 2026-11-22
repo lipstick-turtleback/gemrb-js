@@ -302,6 +302,9 @@ input[type="checkbox"] {
 .chu-bottom {
 	pointer-events: none;
 }
+.chu-continue .chu-window-content {
+	pointer-events: auto;
+}
 .chu-hud .chu-window-content,
 .chu-bottom .chu-window-content {
 	pointer-events: auto;
