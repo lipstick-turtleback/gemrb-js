@@ -32,16 +32,18 @@ function bindHelp(window, svc, control, label, help) {
 export function optSlider(
 	window,
 	svc,
-	{ id, label, name, help, variable, factor = 1, enabled = true },
+	{ id, label, name, help, variable, factor = 1, offset = 0, enabled = true },
 ) {
 	const slider = window.getControl(id);
 	slider.setTooltip(svc.getString(name));
 	const show = bindHelp(window, svc, slider, label, help);
 	const value = svc.getOption(variable);
 	// Match the pointer range when a loaded config value is beyond the last tick.
-	slider.setPosition(Math.max(0, Math.min(slider.knobStepsCount - 1, Math.trunc(value / factor))));
+	slider.setPosition(
+		Math.max(0, Math.min(slider.knobStepsCount - 1, Math.trunc((value - offset) / factor))),
+	);
 	slider.setAction(ControlAction.ValueChange, () => {
-		svc.setOption(variable, slider.getPosition() * factor);
+		svc.setOption(variable, slider.getPosition() * factor + offset);
 		show();
 	});
 	slider.setDisabled(!enabled);

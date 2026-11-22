@@ -13,6 +13,9 @@ export const gameplayOptionDefaults = Object.freeze({
 	"Heal Party on Rest": 0,
 	"Auto Pause State": 0,
 	"Auto Pause Center": 0,
+	"Effect Text Level": 126,
+	"GUI Feedback Level": 5,
+	"Locator Feedback Level": 2,
 });
 
 const AUTO_PAUSE = [
@@ -91,13 +94,47 @@ function openGameplayOptions(svc) {
 		help: 2242,
 		variable: "Heal Party on Rest",
 	});
-	optButton(window, svc, 5, 17163, null);
+	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
 	optButton(window, svc, 51, 816, null);
 	// These controls stay visible for their authored labels and artwork.
 	for (const id of [1, 19, 42, 47]) window.getControl(id).setDisabled(true);
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
+}
+
+/** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
+export function openFeedbackOptions(svc) {
+	const window = svc.loadWindow(9);
+	const controls = { ...svc, helpControl: 28 };
+	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
+	optSlider(window, controls, {
+		id: 8,
+		label: 30,
+		name: 13688,
+		help: 18024,
+		variable: "GUI Feedback Level",
+		offset: 1,
+	});
+	optSlider(window, controls, {
+		id: 9,
+		label: 31,
+		name: 17769,
+		help: 18025,
+		variable: "Locator Feedback Level",
+	});
+	// to-hit, combat, actions, states, selection, misc (GUIOPT.py:360–366)
+	for (const [id, label, name, help, bit] of [
+		[10, 32, 17149, 18026, 1],
+		[11, 33, 17150, 18027, 2],
+		[12, 34, 17151, 18028, 4],
+		[13, 35, 17152, 18029, 8],
+		[14, 36, 17181, 18030, 16],
+		[15, 37, 17153, 18031, 32],
+	]) {
+		optCheckbox(window, controls, { id, label, name, help, variable: "Effect Text Level", bit });
+	}
+	showOptionsDialog(window, controls, { done: 26, cancel: 27, help: 18043 });
 }
 
 /** OpenAutopauseOptionsWindow (GUIOPT.py:379–412). */

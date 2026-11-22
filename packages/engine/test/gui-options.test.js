@@ -204,3 +204,65 @@ test("Options Quit opens the Save/Quit/Cancel confirmation and dispatches", () =
 	assert.equal(quitCalled, 1, "Quit dispatches onQuit");
 	assert.equal(manager.modalWindow(), null, "confirmation closes");
 });
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} Feedback window toggles Effect Text Level bits`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { openFeedbackOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIOPT", extToType("chu")), "GUIOPT");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		const before = eng.dictionary.get("Effect Text Level") ?? 126;
+		openFeedbackOptions({
+			loadWindow,
+			gs: eng.guiScript,
+			getString: eng.getString,
+			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+			setOption: (name, value) => eng.setGameplayOption(name, value),
+		});
+		const fb = manager.modalWindow();
+		assert.equal(fb.windowId, 9, "Feedback window opens modally");
+		// control 10 is the to-hit bit (1); toggling flips that bit
+		const toHit = fb.getControl(10);
+		const wasSelected = toHit.state === ButtonState.SELECTED;
+		toHit.performAction(ControlAction.Click);
+		const after = eng.dictionary.get("Effect Text Level");
+		assert.equal(Boolean(after & 1), !wasSelected, "to-hit feedback bit toggled");
+		assert.equal(after & ~1, before & ~1, "other bits unchanged");
+	});
+}

@@ -2487,6 +2487,13 @@ export async function bootEngine({
 		// Interface::UpdateWorldMap (Interface.cpp:2624–2650): SetWorldmap swaps in a new WMP and
 		// carries over the status of every area the old map knew. It was an unset hook
 		script.runtime.displaymsg = displaymsg; // the engine's displaymsg-> for script actions
+		// Interface::HasFeedback (Interface.cpp:3040–3043) reads the Effect Text Level
+		// bitfield (default 126). Wire it now that the dictionary exists; the early
+		// all-pass defaults above cover boot-time calls before this point.
+		const hasFeedback = (type) => (dictionary.get("Effect Text Level") ?? 126) & type;
+		actorServices.hasFeedback = hasFeedback;
+		displaymsg.services.hasFeedback = hasFeedback;
+		script.runtime.hasFeedback = hasFeedback;
 		script.runtime.updateWorldMap = (wmResRef) => {
 			const bytes = scheduler.getBytesSync(String(wmResRef).toUpperCase(), extToType("wmp"));
 			let next = null;

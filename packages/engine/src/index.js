@@ -794,7 +794,11 @@ export {
 	updateInventoryWindow,
 } from "./GUIScripts/GUIINV.js";
 export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
-export { bindOptionsWindow, gameplayOptionDefaults } from "./GUIScripts/GUIOPT.js";
+export {
+	bindOptionsWindow,
+	gameplayOptionDefaults,
+	openFeedbackOptions,
+} from "./GUIScripts/GUIOPT.js";
 export {
 	bindRecordsWindow,
 	openKitInfoWindow,

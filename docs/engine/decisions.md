@@ -330,3 +330,20 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   numeric row names (classic uses BOW/ARROW), so the ammo type lookup falls back
   to the stable IE type IDs (BOW 15, ARROW 5, …) when the name lookup misses.
   A data-gated test pins two ammo types with counts on both editions.
+
+## 2026-11-22 — Feedback options window + live Effect Text Level (round 1009)
+
+- The Gameplay options' Feedback button opens the authored `GUIOPT` window 9
+  (`OpenFeedbackOptionsWindow`, `GUIOPT.py:342–371`): the Circle Feedback slider
+  (displays `GUI Feedback Level - 1`, via a new `offset` option on `optSlider`),
+  the Locator Feedback Level slider, and six `Effect Text Level` checkboxes
+  (to-hit/combat/actions/states/selection/misc bits 1–32), with Done/Cancel.
+  Added the feedback defaults (Effect Text Level 126, GUI Feedback Level 5,
+  Locator 2) to `gameplayOptionDefaults`.
+- Wired `Interface::HasFeedback` (`Interface.cpp:3040–3043`) to the Effect Text
+  Level bitfield (default 126) for the actor, displaymsg and script feedback
+  seams, replacing the all-pass deviation — the checkboxes now gate live
+  feedback. Reassigned after the dictionary exists; early all-pass defaults
+  cover boot-time calls. Verified live: Options → Gameplay → Feedback renders
+  the sliders and checkboxes reflecting 126 (to-hit off); a data-gated test pins
+  the to-hit bit toggle on both editions. Video/Audio option windows pending.
