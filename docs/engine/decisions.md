@@ -444,3 +444,14 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   fighter with sufficient XP opens the window showing proficiency slots, skills
   and the save-improvement news, and Accept closes it; data-gated tests pin the
   level application, news and Done on both editions, plus synthetic news tests.
+
+## 2026-11-22 — Level-up proficiency-points news (round 1016)
+
+- `levelUpActor` now returns `profPoints` — the weapon-proficiency points gained,
+  `floor(newLevel/rate) - floor(oldLevel/rate)` from `profs.2da` RATE
+  (`LUProfsSelection.py:184–218`); the primary class covers the common single-class
+  case (multi-class best-rate selection pending). `GetLevelUpNews` adds the
+  "Additional weapon proficiencies" line (5271) and `OpenLevelUpWindow` is now async
+  to await the engine level-up result. A synthetic test pins the profPoints news
+  line; the data-gated window tests await the async open. The proficiency/skill/
+  spell selection sub-windows (point allocation) remain pending.

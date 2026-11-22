@@ -16,8 +16,9 @@ import { getActorClassTitle } from "./GUICommon.js";
 /** GetLevelUpNews (LevelUp.py:319–440) — the stat improvements gained on level up.
  * The port covers HP, saving throws, THAC0 and lore; the spell-slot, proficiency,
  * skill, backstab and lay-on-hands limbs arrive with their selection sub-windows. */
-export function getLevelUpNews(pc, old, getString) {
+export function getLevelUpNews(pc, old, getString, profPoints = 0) {
 	let news = `${getString(5259)}\n\n`;
+	if (profPoints > 0) news += `${getString(5271)}: ${profPoints}\n\n`;
 	const saveRefs = [5277, 5278, 5279, 5282, 5292];
 	let changed = false;
 	for (let i = 0; i < 5; i++) {
@@ -42,7 +43,7 @@ export function getLevelUpNews(pc, old, getString) {
  * skill / spell selection sub-windows are pending, so their buttons stay disabled
  * and Done is enabled immediately (the engine auto-assigns them); the level-up is
  * applied on open, mirroring the irreversible setup phase upstream. */
-export function openLevelUpWindow(pc, services) {
+export async function openLevelUpWindow(pc, services) {
 	const { loadWindow, getString, gameData, levelUp } = services;
 	const window = loadWindow(3);
 	if (!window) return;
@@ -54,8 +55,8 @@ export function openLevelUpWindow(pc, services) {
 		lore: pc.getStat(IE.IE_LORE),
 		saves: [0, 1, 2, 3, 4].map((i) => pc.getStat(IE.IE_SAVEVSDEATH + i)),
 	};
-	levelUp?.(pc);
-	const news = getLevelUpNews(pc, old, getString);
+	const result = await levelUp?.(pc);
+	const news = getLevelUpNews(pc, old, getString, result?.profPoints ?? 0);
 
 	// name and class title (LevelUp.py:73–82)
 	window.getControl(0x10000000 + 90)?.setText(pc.getScriptName?.() ?? pc.name ?? "");

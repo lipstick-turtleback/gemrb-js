@@ -103,10 +103,22 @@ export function levelUpActor(actor, gameData, tables, opts = {}) {
 	setupLore(actor, gameData, tables, classes);
 	for (const c of check.classes) actor.setBase(LEVEL_STATS[c.idx], c.newLevel);
 	setupSpellSlots(actor, gameData, tables, classes);
+	// Proficiency points gained (LUProfsSelection.py:184–218): floor(newLevel/rate)
+	// - floor(oldLevel/rate) for the primary class (profs.2da RATE). Multi-class
+	// best-rate selection is pending; the primary class covers the common case.
+	let profPoints = 0;
+	const profsTable = gameData.loadTable("profs");
+	const primary = check.classes[0];
+	if (profsTable && primary) {
+		const rateCol = profsTable.getColumnIndex("RATE");
+		const rate = profsTable.queryFieldUnsigned(profsTable.getRowIndex(primary.name), rateCol) || 1;
+		profPoints = Math.floor(primary.newLevel / rate) - Math.floor(primary.level / rate);
+	}
 	return {
 		ok: true,
 		classes: check.classes,
 		hp,
+		profPoints,
 		from: check.classes[0].level,
 		to: check.classes[0].newLevel,
 	};

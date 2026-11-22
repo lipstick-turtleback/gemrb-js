@@ -16,6 +16,8 @@ test("GetLevelUpNews reports HP, save, THAC0 and lore improvements", () => {
 	assert.ok(news.includes("[5305]: 2"), "THAC0 reduced 20-18");
 	assert.ok(news.includes("[5377]: 6"), "lore gain 10-4");
 	assert.ok(news.includes("[5277]: 1"), "death save improved 13-12");
+	const withProfs = getLevelUpNews(pc, old, getString, 2);
+	assert.ok(withProfs.includes("[5271]: 2"), "proficiency points line");
 });
 
 test("GetLevelUpNews omits unchanged stats", () => {
@@ -77,7 +79,7 @@ for (const [edition, install, env] of [
 					getAnimationFactory: eng.cache.peekBamFactory,
 				},
 			);
-		openLevelUpWindow(pc, {
+		await openLevelUpWindow(pc, {
 			loadWindow,
 			getString: eng.getString,
 			gameData: eng.gameData,
