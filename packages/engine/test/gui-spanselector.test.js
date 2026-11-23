@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 
 const makeTextArea = () => {
 	const font = new Font(null, 10, 8);
@@ -73,4 +73,45 @@ test("SpanSelector keyboard digits select; hover recolors; clear resets", () => 
 	ta.clearSelectOptions();
 	assert.equal(ta.selectOptions, null, "clear removes the selector");
 	assert.deepEqual(ta.values, []);
+});
+
+const spanPoint = (sel, idx) => {
+	const frame = sel.textAtIndex(idx).frame;
+	return new Point(frame.x + 1, frame.y + 1);
+};
+
+test("SpanSelector mouse law: hover recolors, release selects, leave clears (TextArea.cpp:159–201)", () => {
+	const ta = makeTextArea();
+	ta.setSelectOptions([
+		{ value: 3, text: "Reply A" },
+		{ value: 4, text: "Reply B" },
+	]);
+	const sel = ta.selectOptions;
+	assert.equal(sel.onMouseOver(spanPoint(sel, 1)), true);
+	assert.equal(sel.hoverSpan, sel.textAtIndex(1));
+	assert.ok(sel.textAtIndex(1).fgColor.equals(ta.colors.hover), "span under the pointer hovers");
+	sel.onMouseLeave();
+	assert.equal(sel.hoverSpan, null, "leave clears the hover span");
+	assert.ok(
+		sel.textAtIndex(1).fgColor.equals(ta.colors.options),
+		"leave restores the option color",
+	);
+	assert.equal(sel.onMouseUp(spanPoint(sel, 0)), true);
+	assert.equal(ta.value, 3, "release over an option selects its value");
+	assert.equal(sel.selected, 0);
+	assert.ok(sel.textAtIndex(0).fgColor.equals(ta.colors.selected), "selected span recolors");
+});
+
+test("SpanSelector selection reports through the host seam (r1023 GUIWORLD.CloseContinueWindow)", () => {
+	const ta = makeTextArea();
+	ta.setSelectOptions([
+		{ value: 7, text: "Alpha" },
+		{ value: 9, text: "Beta" },
+	]);
+	const seen = [];
+	ta.onSelectOption = (value) => seen.push(value);
+	const sel = ta.selectOptions;
+	assert.equal(sel.onMouseUp(spanPoint(sel, 1)), true);
+	assert.equal(sel.onKeyPress("1"), true);
+	assert.deepEqual(seen, [9, 7], "mouse and key selections both project the chosen value");
 });

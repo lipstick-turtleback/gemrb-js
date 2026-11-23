@@ -40,9 +40,11 @@ export function openEndMessageWindow(window, svc) {
 }
 
 /** NextDialogState (GUIWORLD.py:74–79): hide the button while player options show. */
-export function nextDialogState(window) {
+export function nextDialogState(window, msgWin = null) {
 	const button = window?.getControl(0);
 	if (!button) return;
 	button.setVisible(false);
 	button.setState(ButtonState.DISABLED);
+	// GUIWORLD.py:79 GemRB.GetView("MSGWIN").Focus() — keyboard back to the pane.
+	msgWin?.manager?.focusWindow?.(msgWin);
 }

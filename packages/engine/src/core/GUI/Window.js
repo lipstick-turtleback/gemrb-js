@@ -19,7 +19,7 @@ import { Control, ControlAction } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { WindowScriptingRef } from "./GUIScriptInterface.js";
 import { ScrollView } from "./ScrollView.js";
-import { View } from "./View.js";
+import { View, ViewFlags } from "./View.js";
 
 const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
 
@@ -87,6 +87,15 @@ export class Window extends ScrollView {
 	/** CreateScriptingRef (Window.cpp:707–710) — windows alias as WindowScriptingRef. */
 	createScriptingRef(id, group) {
 		return new WindowScriptingRef(this, id, group);
+	}
+
+	/** Window::IsReceivingEvents (Window.cpp:257–260) — a window ignores the
+	 * IgnoreEvents flag for itself (only Disabled counts); the flag keeps it out
+	 * of WindowManager::GetFocusWindow while its controls still get mouse events
+	 * (NextEventWindow only asks IsVisible) and its controls' superview checks
+	 * resolve through this override (View.cpp:153–159). */
+	isReceivingEvents() {
+		return !this.isDisabled();
 	}
 
 	/**
@@ -330,7 +339,9 @@ export class Window extends ScrollView {
 			case EventType.MouseDown:
 				if (!inside) return false;
 				this.cancelPointerTracking();
-				if (event.button === GEM_MB.ACTION && !target?.isDisabled())
+				// DispatchMouseDown (Window.cpp:392–394): only a window that takes
+				// events raises itself; the HUD panes stay behind (IgnoreEvents).
+				if (event.button === GEM_MB.ACTION && (this.flags & ViewFlags.IgnoreEvents) === 0)
 					this.manager?.focusWindow?.(this);
 				if (target && !target.isDisabled()) {
 					this.setFocused(target);

@@ -49,9 +49,7 @@ const COLOR_KEY = {
 /** TextArea::SpanSelector (TextArea.cpp:18–208) — a vertical stack of selectable
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
  * hover and selection recolor the span, and selecting reports the option's value
- * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable).
- * The ContentContainer base is reduced to a View stack (the port's TextContainer
- * lays out a single run); mouse hit-testing is projected by the host. */
+ * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable). */
 export class SpanSelector extends View {
 	constructor(ta, opts, numbered, margin) {
 		super(new Region(0, 0, ta.frame.w, 0));
@@ -119,6 +117,37 @@ export class SpanSelector extends View {
 		if (chr < "1" || chr > "9") return false;
 		this.makeSelection(Number(chr) - 1);
 		return true;
+	}
+
+	/** TextAtPoint (TextArea.cpp:159–163) — the span under a selector-local point. */
+	textAtPoint(p) {
+		return this.subviewAt(p, true, false);
+	}
+
+	/** OnMouseOver (TextArea.cpp:165–178) — hover recolors the span under the
+	 * pointer; the selector-local point arrives already converted by the window. */
+	onMouseOver(point) {
+		const span = this.textAtPoint(point);
+		if (this.hoverSpan || span) this.markDirty();
+		this.clearHover();
+		if (span) {
+			this.hoverSpan = span;
+			span.setColors(this.ta.colors.hover, this.ta.colors.background);
+		}
+		return true;
+	}
+
+	/** OnMouseUp (TextArea.cpp:180–195) — release over a span selects it. */
+	onMouseUp(point) {
+		const span = this.textAtPoint(point);
+		if (span) this.makeSelection(this.spans.indexOf(span));
+		return true;
+	}
+
+	/** OnMouseLeave (TextArea.cpp:197–201). */
+	onMouseLeave() {
+		this.clearHover();
+		return super.onMouseLeave?.() ?? false;
 	}
 }
 
@@ -325,7 +354,12 @@ export class TextArea extends Control {
 
 	/** UpdateStateWithSelection (TextArea.cpp) — report the chosen option's value. */
 	updateStateWithSelection(idx) {
-		this.setValue(idx >= 0 && idx < this.values.length ? this.values[idx] : 0xffffffff);
+		const value = idx >= 0 && idx < this.values.length ? this.values[idx] : 0xffffffff;
+		this.setValue(value);
+		// Port seam (decisions.md r1023): GUIWORLD.py's CloseContinueWindow writes
+		// DialogChoose from the textarea state; the engine dialog pump already polls
+		// the dictionary, so the host projects the selected value into it.
+		this.onSelectOption?.(value);
 	}
 
 	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar. */

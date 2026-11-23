@@ -443,10 +443,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		}, 12000);
 	};
 	let showInventoryFeedback = null;
-	let bottomPane = null; // authored GUIW message pane + action bar (MessageWindow.py)
+	let bottomPane = null; // the engine-drawn GUIW message pane + action bar (MessageWindow.py)
 	let continuePane = null; // authored GUIW 9 dialog continue/end button (GUIWORLD.py)
-	let guiwPack = null;
-	let dialogActive = false; // GS_DIALOG: the message pane stays visible during dialog
 	// GemRB funnels every DisplayMessage path into the "MsgSys" textarea
 	// (DisplayMessage.cpp:133–138). The pane is built after boot, so buffer the
 	// loading narration and flush it once the pane exists.
@@ -592,61 +590,42 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		true,
 	);
-	// GUIWORLD.py:55,80–104: the dialog continue/end button (GUIW 9) sits at the
+	// GUIWORLD.py:25–47: the dialog continue/end button (GUIW 9) sits at the
 	// message window bottom; options hide it (NextDialogState), ended closes it.
-	const showDialogButton = async (kind) => {
-		if (!bottomPane || !guiwPack) return;
-		if (!continuePane) {
-			const pane = await renderGuiWindow(eng, guiwPack, 9, { dialogButton: {} });
-			if (!pane) return;
-			pane.overlay.classList.add("chu-continue");
-			pane.overlay.style.position = "absolute";
-			const actionOverlay = bottomPane.actionOverlay;
-			const cw = pane.window.frame;
-			pane.overlay.style.width = `${cw.w}px`;
-			pane.overlay.style.height = `${cw.h}px`;
-			pane.overlay.style.left = `${Math.trunc((actionOverlay.offsetWidth - cw.w) / 2)}px`;
-			// GUIWORLD.py:46–50: the button sits at the message-window bottom (over the action bar).
-			pane.overlay.style.top = "auto";
-			pane.overlay.style.bottom = "0";
-			// The CHU button font field is empty; GemRB draws the label in the standard font.
-			pane.window.getControl(0).font = eng.cache.peekBamFont("NORMAL");
-			actionOverlay.appendChild(pane.overlay);
-			continuePane = pane;
-		}
+	// Like upstream, it lives in the same window stack as the HUD panes.
+	const showDialogButton = (kind) => {
+		if (!continuePane) continuePane = hudCanvas?.openDialogButton() ?? null;
+		if (!continuePane) return;
 		const svc = { getString: (r) => eng.getString(r), continueDialog: () => eng.continueDialog() };
-		if (kind === "end") openEndMessageWindow(continuePane.window, svc);
-		else openContinueMessageWindow(continuePane.window, svc);
-		continuePane.repaint();
+		if (kind === "end") openEndMessageWindow(continuePane, svc);
+		else openContinueMessageWindow(continuePane, svc);
 	};
 	const hideDialogButton = () => {
 		if (!continuePane) return;
-		nextDialogState(continuePane.window);
-		continuePane.repaint();
+		nextDialogState(continuePane, hudCanvas?.msgWin);
 	};
 	const closeDialogButton = () => {
 		if (!continuePane) return;
-		continuePane.overlay.remove();
+		hudCanvas?.closeDialogButton();
 		continuePane = null;
 	};
 	// Authored dialog options: selectable spans in the message window (SpanSelector).
+	// Clicking/keying a span reports its value through TextArea.onSelectOption
+	// (GUIWORLD.py CloseContinueWindow's DialogChoose write).
 	const setMessageOptions = (opts) => {
-		const area = bottomPane?.messageArea;
+		const area = hudCanvas?.messageArea;
 		if (!area) return;
-		area.onSelectOption = (index) => eng.chooseDialogOption(index);
+		area.onSelectOption = (value) => eng.chooseDialogOption(value);
 		area.setSelectOptions(opts, true);
-		bottomPane.repaint();
 	};
 	const clearMessageOptions = () => {
-		const area = bottomPane?.messageArea;
+		const area = hudCanvas?.messageArea;
 		if (!area) return;
 		area.clearSelectOptions();
-		bottomPane.repaint();
 	};
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
-				dialogActive = true;
 				dialogEl.style.display = bottomPane ? "none" : "flex";
 				clearMessageOptions();
 				hideDialogButton();
@@ -709,7 +688,6 @@ async function boot(gameFilesystem, label, source = {}) {
 				break;
 			case "ended":
 				dialogToken++;
-				dialogActive = false;
 				clearMessageOptions();
 				closeDialogButton();
 				dialogEl.style.display = "none";
@@ -1519,6 +1497,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			// WindowManager::ScreenSize() (WindowManager.h:141) anchors
 			// Window::SetPosition (Window.cpp:262–280).
 			getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+			// MessageWindow.py:22–47 — the authored bottom pane (12) and action bar
+			// (3) are part of the same window stack; NOT_DLG gates the bar.
+			bottom: {
+				canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
+				onPaneChange: () => hudCanvas?.refresh(),
+				playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
+			},
 		});
 		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);
@@ -1526,27 +1511,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		stage.classList.add("has-chu-hud");
 		window.__grbHud = hudCanvas; // debug handle
-		// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
-		// stacked below, bottom-center.
-		const bottom = await renderGuiWindow(eng, pack, 12, {
-			bottom: {
-				screenHeight: hudCanvas.menuWin.frame.h,
-				optionsWin: hudCanvas.menuWin,
-				portraitWin: hudCanvas.partyWin,
-				canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
-				onPaneChange: () => {
-					hudCanvas.refresh();
-				},
-				playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
-			},
-		});
-		if (bottom) {
-			bottomPane = bottom;
-			window.__grbPane = bottom; // debug handle
-			guiwPack = pack;
-			for (const markup of messageBuffer) bottom.appendMessage(markup);
+		if (hudCanvas.msgWin) {
+			bottomPane = hudCanvas;
+			for (const markup of messageBuffer) hudCanvas.appendMessage(markup);
 			messageBuffer.length = 0;
-			bottom.attach(stage);
 			// The authored message pane is the game log now; close the interim drawer.
 			if (gameLog.isOpen()) gameLog.toggle();
 		} else {
@@ -2146,12 +2114,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			ev.preventDefault();
 			return;
 		}
-		// GameControl.cpp:697 resets the row even when a HUD button has focus.
-		if (
-			ev.key === "Escape" &&
-			(bottomPane?.overlay.contains(ev.target) || bottomPane?.actionOverlay.contains(ev.target)) &&
-			!isWorldInputBlocked()
-		) {
+		// GameControl.cpp:697 resets the row even when a HUD button has focus. The
+		// CHU HUD is part of the canvas, so any non-widget Escape reaches it.
+		if (ev.key === "Escape" && ev.target === canvas && !isWorldInputBlocked()) {
 			const key = keyEventFromDom(ev);
 			gc.dispatchEvent(key);
 			ev.preventDefault();
@@ -2207,6 +2172,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		const consumed = dispatchEngine(key);
 		if (!hudCanvas) gc.dispatchEvent(key);
 		if (consumed) {
+			ev.preventDefault();
+			return;
+		}
+		// SpanSelector's numbered hotkeys (TextArea.cpp:92–99 registers a KeyDown
+		// monitor when the options are numbered): digits 1–9 pick an option after
+		// the window chain, so they never reach the game hotkeys.
+		const selectOptions = hudCanvas?.messageArea?.selectOptions;
+		if (selectOptions && plain && /^[1-9]$/.test(ev.key)) {
+			selectOptions.onKeyPress(ev.key);
 			ev.preventDefault();
 			return;
 		}
@@ -2326,13 +2300,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			// r1019: the canvas HUD needs no DOM gate (WindowManager::DrawWindows
 			// skips invisible windows, WindowManager.cpp:285–318), just a refresh.
 			hudCanvas?.refresh();
-			if (bottomPane) {
-				// GS_DIALOG keeps the message window visible during dialog (GUIWORLD.py:52–55).
-				const bottomHidden = !bottomPane.window.isVisible() && !dialogActive;
-				bottomPane.overlay.hidden = bottomHidden;
-				bottomPane.actionOverlay.hidden = bottomHidden;
-				bottomPane.refresh();
-			}
 		}
 		// Freeze the clock while the host prepares resources or waits to start a manual save.
 		if (

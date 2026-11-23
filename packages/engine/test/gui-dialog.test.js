@@ -22,7 +22,7 @@ const makeWindow = () => {
 };
 
 test("GUIWORLD continue button shows Continue, dispatches DialogOption, and hides", () => {
-	const { win, button } = makeWindow();
+	const { manager, win, button } = makeWindow();
 	let chose = 0;
 	const svc = { getString: (ref) => `[${ref}]`, continueDialog: () => chose++ };
 	openContinueMessageWindow(win, svc);
@@ -41,6 +41,13 @@ test("GUIWORLD continue button shows Continue, dispatches DialogOption, and hide
 	nextDialogState(win);
 	assert.ok(!button.isVisible(), "NextDialogState hides the button");
 	assert.equal(button.state, ButtonState.DISABLED);
+
+	// GUIWORLD.py:79 GemRB.GetView("MSGWIN").Focus() — the pane takes the front.
+	const msgWin = manager.createWindow(12, new Region(0, 0, 640, 100));
+	manager.orderFront(win);
+	assert.equal(manager.windows[0], win);
+	nextDialogState(win, msgWin);
+	assert.equal(manager.windows[0], msgWin, "MSGWIN is focused back");
 });
 
 test("GUIWORLD closeContinueWindow selects DialogOption without a window", () => {

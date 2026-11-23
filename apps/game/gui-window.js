@@ -47,6 +47,7 @@ import {
 	updateInventoryWindow,
 	ViewFlags,
 	WindowAction,
+	WindowFlags,
 	WindowManager,
 	WindowPosition,
 } from "@grb/engine";
@@ -535,6 +536,98 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// comes SetPosition(pos) — the authored x/y in the CHU are ignored.
 	menuWin.setPosition(WindowPosition.Left | WindowPosition.Vmid);
 	partyWin.setPosition(WindowPosition.Right | WindowPosition.Vmid);
+	// All four HUD windows load borderless and event-ignoring in the GUIScripts
+	// (OptionsWin — MessageWindow.py:55, PortraitWin — PortraitWindow.py:263);
+	// the flag keeps them out of GetFocusWindow (WindowManager.cpp:341) while their
+	// buttons still take clicks (Window.cpp:257 keeps a window itself receiving).
+	const hudWindowFlags = WindowFlags.Borderless | ViewFlags.IgnoreEvents;
+	menuWin.setFlags(hudWindowFlags, BitOp.OR);
+	partyWin.setFlags(hudWindowFlags, BitOp.OR);
+
+	// MessageWindow.py:22–47 — the medium message pane (12) sits on the action bar
+	// (3); both load WINDOW_BOTTOM|WINDOW_HCENTER and the pane is lifted by the
+	// bar's height so the two stack bottom-center. Created after the side panes so
+	// they stay behind them in the window list (front = first created), and the
+	// dialog continue button (9) is created later still, exactly like upstream's
+	// "Dialog button shouldnt be in front" (GUIWORLD.py:41–47).
+	const msgIndex = winIndexFor(12);
+	const actIndex = winIndexFor(3);
+	const dlgIndex = winIndexFor(9);
+	const msgWin = msgIndex >= 0 ? createWindow(msgIndex) : null;
+	const actWin = msgWin && actIndex >= 0 ? createWindow(actIndex) : null;
+	if (msgWin && actWin) {
+		// MessageWindow.py:27,43 — both panes are borderless and ignore events at
+		// the window level; their controls still get the events (Window.cpp:257).
+		msgWin.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+		actWin.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+		// MessageWindow.py:49 MessageWindow.SetPos(x, y - ActionsWin.height).
+		msgWin.setFrameOrigin(new Point(msgWin.frame.x, msgWin.frame.y - actWin.frame.h));
+		msgWin.setFlags(hudWindowFlags, BitOp.OR);
+		actWin.setFlags(hudWindowFlags, BitOp.OR);
+	}
+	const bottomServices = services.bottom ?? null;
+	const messageBinding =
+		msgWin &&
+		bindMessageWindow(msgWin, {
+			game: eng.game,
+			pack: chuName,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			optionsWin: menuWin,
+			portraitWin: partyWin,
+			actionsWin: actWin,
+			maxWidth: msgWin.frame.w,
+			onPaneChange: () => bottomServices?.onPaneChange?.(),
+		});
+	const actionsBinding =
+		actWin &&
+		bindActionsWindow(actWin, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: eng.isEE,
+			getFont,
+			getString: (ref) => eng.getString(ref),
+			gc: eng.control ?? services.gameControl,
+			vars: eng.dictionary,
+			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
+			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
+			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
+			playSound: bottomServices?.playSound,
+		});
+	// DialogHandler.cpp:112,166 disables NOT_DLG windows outside a dialogue; the
+	// host also blocks the bar while a top window owns the game.
+	const syncActionInput = () =>
+		Boolean(actWin) &&
+		actWin.setFlags(
+			ViewFlags.Disabled,
+			(bottomServices?.canUseActions?.() ?? true) ? BitOp.NAND : BitOp.OR,
+		);
+	let dialogWin = null;
+	/** GUIWORLD.py OpenDialogButton (GUIWORLD.py:25–47) — the continue/end button
+	 * (GUIW 9) sits at the message window's bottom edge; demo builds shift it up
+	 * by its own height. */
+	const openDialogButton = () => {
+		if (dialogWin) return dialogWin;
+		if (!msgWin || dlgIndex < 0) return null;
+		const win = createWindow(dlgIndex);
+		win.setFlags(ViewFlags.IgnoreEvents, BitOp.OR); // GUIWORLD.py:27
+		const mf = msgWin.frame;
+		const offset = eng.gameType === "demo" ? win.frame.h : 0;
+		win.setFrameOrigin(new Point(mf.x, mf.y + mf.h - offset));
+		// The CHU button font field is empty; GemRB draws the label in the standard font.
+		win.getControl(0).font = getFont("NORMAL");
+		// GUIWORLD.py:40–47 — "Dialog button shouldnt be in front": raise the
+		// options and portrait panes over the just-created continue button.
+		manager.focusWindow(menuWin);
+		manager.focusWindow(partyWin);
+		dialogWin = win;
+		return win;
+	};
+	const closeDialogButton = () => {
+		if (!dialogWin) return;
+		dialogWin.close();
+		dialogWin = null;
+	};
+	syncActionInput();
 
 	const hud = services.hud;
 	const hudServices = hud && {
@@ -599,10 +692,35 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		events,
 		menuWin,
 		partyWin,
+		msgWin,
+		actWin,
 		refresh() {
 			hudBinding?.refresh();
 			portraitBinding?.refresh();
+			syncActionInput();
+			messageBinding?.refresh();
+			// Button.cpp:460–505 keeps the pressed frame through pointer tracking.
+			if (actWin && manager.trackingWin !== actWin) actionsBinding?.refresh();
 		},
+		/** DisplayMarkupString's host seam: one message line into the authored pane. */
+		appendMessage(text) {
+			if (!messageBinding) return false;
+			messageBinding.append(text);
+			return true;
+		},
+		get messageArea() {
+			return messageBinding?.area ?? null;
+		},
+		/** F1–F12 quick keys (keymap.ini) press the action bar's visible buttons. */
+		pressActionButton(index) {
+			if (!actionsBinding || !actWin?.isVisible() || !bottomServices?.canUseActions?.()) {
+				return false;
+			}
+			if (!actionsBinding.pressButton(index)) return false;
+			return true;
+		},
+		openDialogButton,
+		closeDialogButton,
 		// Upstream only re-anchors windows on a video-mode change through a
 		// GUIScript window reload (the WindowManager.cpp:66 TODO: "changing
 		// screen size should adjust window positions too" — no live
@@ -615,6 +733,11 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			manager.screen = new Region(0, 0, size.w ?? 0, size.h ?? 0);
 			menuWin.setPosition(WindowPosition.Left | WindowPosition.Vmid);
 			partyWin.setPosition(WindowPosition.Right | WindowPosition.Vmid);
+			if (msgWin && actWin) {
+				msgWin.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+				actWin.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+				msgWin.setFrameOrigin(new Point(msgWin.frame.x, msgWin.frame.y - actWin.frame.h));
+			}
 		},
 		paintPortraits,
 	};

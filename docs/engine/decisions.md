@@ -520,3 +520,44 @@ is the single EventMgr law.
   sets `trackingWin` (handled=true) and TAB reaches the GameControl tap.
 - Gate: unit 2831 pass / 0 fail (3039 total, 208 skipped), data run 3000
   pass / 39 skip / 0 fail.
+
+## 2026-11-23 — Bottom HUD retires the DOM mirror: MessageWindow/ActionsWindow/dialog button are engine windows (r1023)
+
+- **MessageWindow.py:22–49 ported into the host stack** (`apps/game/gui-window.js`):
+  window 12 loads `WINDOW_BOTTOM|WINDOW_HCENTER`, window 3 likewise, both get
+  `WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS` (:27, :43), and
+  `MessageWindow.SetPos(x, y − ActionsWin.height)` (:49) lifts the pane over the
+  bar. OptionsWin (0) and PortraitWin (1) take the same flag pair
+  (MessageWindow.py:55, PortraitWindow.py:263). Everything is **one**
+  `WindowManager` stack, so clicks, wheel and hover route through the ported
+  chain; the DOM rail/party/dock/#combatlog mocks are hidden by `has-chu-hud`
+  and the dialog panel stays on its `display:none` fallback.
+- **Window::IsReceivingEvents override** (Window.cpp:257–260): a window answers
+  `!IsDisabled()` regardless of `IgnoreEvents` — the flag only keeps it out of
+  `GetFocusWindow` (WindowManager.cpp:341's raw-flags loop, now ported verbatim;
+  the previous `find(isReceivingEvents)` approximated it) while its controls
+  still receive mouse events (`NextEventWindow` only asks `IsVisible`) and
+  `View::HandleEvent`'s superview recursion resolves through the override.
+  `DispatchMouseDown` (Window.cpp:392–394) now skips `Focus()` for event-ignoring
+  windows — the r1019 host-side order guard moves into the engine law.
+- **Dialog continue/end button** (GUIWORLD.py:25–47): `openDialogButton()` loads
+  window 9, sets `IE_GUI_VIEW_IGNORE_EVENTS` (:27), anchors it at the message
+  pane's bottom edge (demo builds shift it up by its own height; `GameCheck.IsGemRBDemo`
+  is `GameType == "demo"` — the BG2 demo data runs as `bg2`, so offset 0; the
+  engine now exposes `gameType` for the check) and re-focuses OPTWIN/PORTWIN
+  ("Dialog button shouldnt be in front", :40–47). `nextDialogState` also performs
+  `MSGWIN.Focus()` (GUIWORLD.py:79).
+- **Dialog text/options draw engine-side**: `SpanSelector` gained the upstream
+  mouse law (`TextAtPoint`/`OnMouseOver`/`OnMouseUp`/`OnMouseLeave`,
+  TextArea.cpp:159–201); `TextArea.updateStateWithSelection` reports the chosen
+  value through the `onSelectOption` seam, which the host projects into
+  `DialogChoose` (the CloseContinueWindow write) for the existing dialog pump.
+  `apps/game/main.js` no longer mounts the DOM option rows for the HUD; digits
+  1–9 go to the selector's `onKeyPress` (TextArea.cpp:92–99).
+- Live-verified on AR0602 (demo data): windows 0/1/12/3 at their anchored spots
+  with flags 268435462, the action bar and message pane paint (844/286 distinct
+  colors sampled), a pane press is consumed while a world press is not,
+  `openDialogButton()` anchors 1024×45 at (50,754) with order [1,0,12,3,9].
+- Parked: top windows (inventory/records/options/load/save/store) still use the
+  DOM mirror (`renderGuiWindow`) — next slices retire them the same way.
+- Gate: unit 2834 pass / 0 fail (3042 total, 208 skipped).

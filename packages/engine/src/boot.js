@@ -3848,6 +3848,9 @@ export async function bootEngine({
 		guiScript,
 		/** GameCheck.IsAnyEE (GameCheck.py) for the GUIScripts' EE branches. */
 		isEE: gameType === "bg2ee",
+		/** GemRB.GameType (GameCheck.IsGemRBDemo etc.); "bg2"/"bg2ee" here — the
+		 * GUIScripts/demo pack's "demo" type is GemRB's own demo game, not BG2-demo data. */
+		gameType,
 		/** GemRB.EvaluateString (GUIScript.cpp): GameScript::EvaluateString on the current area. */
 		evaluateString: (text) => {
 			const area = gameRef.game?.getCurrentArea?.();

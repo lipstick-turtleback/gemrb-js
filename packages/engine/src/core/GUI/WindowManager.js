@@ -115,11 +115,15 @@ export class WindowManager {
 		return fwin && fwin.flags & WindowFlags.Modal ? fwin : null;
 	}
 
-	/** GetFocusWindow (WindowManager.cpp:334–349). */
+	/** GetFocusWindow (WindowManager.cpp:334–349) — modal, then the first window
+	 * whose flags are free of IgnoreEvents/Invisible; gameWin is the fallback. */
 	getFocusWindow() {
-		return (
-			this.modalWindow() ?? this.windows.find((win) => win.isReceivingEvents()) ?? this.gameWin
-		);
+		const modal = this.modalWindow();
+		if (modal) return modal;
+		for (const win of this.windows) {
+			if ((win.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible)) === 0) return win;
+		}
+		return this.gameWin;
 	}
 
 	/** NextEventWindow (WindowManager.cpp:362–397). Mouse points are screen-relative at this layer. */
