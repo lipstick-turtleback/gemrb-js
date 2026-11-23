@@ -133,7 +133,10 @@ test("Invisible views skip Draw entirely", () => {
 	view.draw(video);
 	assert.equal(video.clipHistory.length, 0);
 	assert.equal(video.rects.length, 0);
-	assert.equal(view.needsDraw(), true); // early return leaves the dirty flag
+	// Draw early-returns, so the dirty flag survives — but NeedsDraw culls
+	// invisible views outright (View.cpp:92–95).
+	assert.equal(view.dirty, true);
+	assert.equal(view.needsDraw(), false);
 });
 
 test("View::Draw clips to the frame, draws in Will/DrawSelf/AfterSubviews/Did order and restores the clip", () => {

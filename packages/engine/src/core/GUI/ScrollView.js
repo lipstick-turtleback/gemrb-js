@@ -7,13 +7,27 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+// Faithful 1:1 port of GemRB core/GUI/ScrollView.h/.cpp (completed r1027).
+//
+// DEVIATIONS (documented in decisions.md r1027):
+//  - upstream SetVScroll(nullptr) fetches the default "SBGLOB" scrollbar through
+//    GetControl; the port has no global GUI dictionary, so the template is
+//    injected by the constructor (`scrollbarTemplate`).
+//  - upstream reads the global clock (`GetMilliseconds()`); the port injects it
+//    through `manager.services.getMilliseconds()` like Button (GUIAnimation r1018).
+//  - SetVScroll's previous-owner transfer is a port addition required by the
+//    injected-template model (upstream always deletes and re-copies SBGLOB).
+
 import { BitOp } from "../globals.js";
-import { Point, Region } from "../Region.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { Point, Region, Size } from "../Region.js";
 import { ControlAction } from "./Control.js";
-import { GEM_KEY } from "./EventMgr.js";
+import { GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { PointAnimation } from "./GUIAnimation.js";
 import { AutoresizeFlags, View, ViewFlags } from "./View.js";
 
-/** ScrollView::ContentView (ScrollView.cpp:15–63). */
+/** ScrollView::ContentView (ScrollView.cpp:15–91). */
 class ContentView extends View {
 	canLockFocus() {
 		return false; // ScrollView.h:29.
@@ -40,6 +54,8 @@ class ContentView extends View {
 		video.setScreenClip(clip);
 	}
 
+	/** SizeChanged (ScrollView.cpp:15–27): a resized content view scrolls the
+	 * parent by the size delta so the content keeps the same position. */
 	setFrame(frame) {
 		const dx = frame.w - this.frame.w;
 		const dy = frame.h - this.frame.h;
@@ -58,40 +74,64 @@ class ContentView extends View {
 		this.resizeToSubviews();
 	}
 
+	/** ResizeToSubviews (ScrollView.cpp:39–68): the content view behaves as if
+	 * RESIZE_WIDTH and RESIZE_HEIGHT were always set. */
 	resizeToSubviews() {
 		const parent = this.superView;
-		const bounds = Region.regionEnclosingRegions(this.subViews.map((view) => view.frame));
+		const newSize = new Size(parent.frame.w, parent.frame.h);
+		if (this.subViews.length) {
+			const bounds = Region.regionEnclosingRegions(this.subViews.map((view) => view.frame));
+			newSize.w = Math.max(newSize.w, bounds.w);
+			newSize.h = Math.max(newSize.h, bounds.h);
+		}
 		// Direct assignment avoids entering the autoresize pass again.
-		this.frame.w = Math.max(parent.frame.w, bounds.w);
-		this.frame.h = Math.max(parent.frame.h, bounds.h);
-		parent.updateScrollbars();
+		this.frame.w = newSize.w;
+		this.frame.h = newSize.h;
+		// "if (!sv->animation)" (ScrollView.cpp:65) — skip while a scroll animates.
+		if (!parent.animation.isPlaying()) parent.updateScrollbars();
 	}
 }
 
-/** ScrollView (ScrollView.cpp:86–403) with immediate scrolling and an optional vertical bar. */
+/** ScrollView (ScrollView.cpp:91–402) with immediate/animated scrolling and
+ * an optional vertical bar (horizontal is an upstream TODO — SetHScroll). */
 export class ScrollView extends View {
 	constructor(frame, scrollbarTemplate = null) {
 		super(frame);
-		this.vscroll = null;
-		this.savedSBWidth = 0;
+		this.animation = new PointAnimation(); // ScrollView.h:34 — ended until a timed ScrollTo
+		this.hscroll = null; // ScrollView.h:36
+		this.vscroll = null; // ScrollView.h:37
+		this.savedSBSize = new Size(); // ScrollView.h:38
 		this.scrollbarTemplate = scrollbarTemplate;
 		this.contentView = new ContentView(new Region(new Point(), this.frame.size));
 		this.contentView.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.contentView);
+		// Upstream always calls SetVScroll(nullptr) and fetches SBGLOB (ScrollView.cpp:99).
 		if (scrollbarTemplate) this.setVScroll(null);
 	}
 
-	/** SetVScroll (ScrollView.cpp:111–147). */
+	/** IsAnimated (ScrollView.h:64) — `static_cast<bool>(animation)`. */
+	isAnimated() {
+		return this.animation.isPlaying();
+	}
+
+	/** The host clock (deviation: upstream's global GetMilliseconds()). */
+	milliseconds() {
+		return this.window?.manager?.services?.getMilliseconds?.() ?? 0;
+	}
+
+	/** SetVScroll (ScrollView.cpp:111–146). */
 	setVScroll(scrollbar) {
 		let bar = scrollbar;
 		if (bar === this.vscroll && (bar || !this.scrollbarTemplate)) return;
+		// Port addition: a bar moving between views must leave its hidden state
+		// behind (the injected-template model has no fresh SBGLOB copy to make).
 		const previousOwner = bar?.superView;
 		if (previousOwner instanceof ScrollView && previousOwner.vscroll === bar) {
 			previousOwner.setVScroll(null);
 		}
 		if (this.vscroll) {
 			this.vscroll.setAction(ControlAction.ValueChange, null);
-			this.toggleScrollbar(true);
+			this.toggleScrollbar(this.vscroll, true); // restore the hidden width before detach
 			super.removeSubview(this.vscroll);
 		}
 		if (!bar && this.scrollbarTemplate) {
@@ -103,48 +143,117 @@ export class ScrollView extends View {
 				BitOp.SET,
 			);
 		}
+		// this update must be done before binding an action (ScrollView.cpp:133–135)
 		this.vscroll = bar;
 		if (bar) {
-			this.savedSBWidth = bar.frame.w;
+			this.savedSBSize.w = bar.frame.w; // ScrollView.cpp:129
 			this.updateScrollbars();
+			// ensure scrollbars are on top (ScrollView.cpp:139)
 			super.addSubviewInFrontOfView(bar, this.contentView);
 			bar.setAction(ControlAction.ValueChange, (sb) => {
-				this.scrollTo(new Point(this.scrollOffset().x, -sb.value));
+				this.scrollbarValueChange(sb);
 			});
 		}
 	}
 
-	/** ToggleScrollbar and UpdateScrollbars (ScrollView.cpp:154–198). */
-	toggleScrollbar(visible) {
-		const bar = this.vscroll;
+	/** SetHScroll (ScrollView.cpp:148–152) — "TODO: add horizontal scrollbars". */
+	setHScroll(_scrollbar) {}
+
+	/** ToggleScrollbar (ScrollView.cpp:154–176) — hide by zeroing the frame
+	 * dimension (views may not overlap), restore from savedSBSize. */
+	toggleScrollbar(bar, visible) {
 		if (bar.isVisible() === visible) return;
-		if (!visible) this.savedSBWidth = bar.frame.w;
 		bar.setVisible(visible);
-		bar.setFrameSize({ w: visible ? this.savedSBWidth : 0, h: bar.frame.h });
+		const dims = { w: bar.frame.w, h: bar.frame.h };
+		// "We have to change the frame size because we dont support overlapping views"
+		if (visible) {
+			if (bar === this.vscroll) dims.w = this.savedSBSize.w;
+			else dims.h = this.savedSBSize.h; // hscroll visible
+		} else if (bar === this.vscroll) {
+			this.savedSBSize.w = dims.w;
+			dims.w = 0;
+		} else {
+			// hscroll hidden
+			this.savedSBSize.h = dims.h;
+			dims.h = 0;
+		}
+		bar.setFrameSize(dims);
 	}
 
+	/** UpdateScrollbars (ScrollView.cpp:178–202) — "FIXME: this is assuming an
+	 * origin of 0,0". */
 	updateScrollbars() {
-		const bar = this.vscroll;
-		if (!bar) return;
-		const overflow = this.contentView.frame.h - this.contentRegion().h;
-		if (overflow > 0) bar.setValueRange(0, overflow);
-		this.toggleScrollbar(overflow > 0 && !(this.flags & ViewFlags.IgnoreEvents));
-		bar.setValue(-this.contentView.frame.y);
+		const mySize = this.contentRegion().size;
+		const contentFrame = this.contentView.frame;
+
+		if (this.hscroll && contentFrame.w > mySize.w) {
+			// TODO: add horizontal scrollbars (ScrollView.cpp:186)
+			this.hscroll.setValue(-contentFrame.origin.x);
+		}
+		if (this.vscroll) {
+			let show = false;
+			if (contentFrame.h > mySize.h) {
+				show = !(this.flags & ViewFlags.IgnoreEvents);
+				this.vscroll.setValueRange(0, contentFrame.h - mySize.h);
+			}
+			this.toggleScrollbar(this.vscroll, show);
+			this.vscroll.setValue(-contentFrame.origin.y);
+		}
 	}
 
-	/** ContentRegion (ScrollView.cpp:236–258). Edge bars reserve their width. */
+	/** ScrollbarValueChange (ScrollView.cpp:204–217). */
+	scrollbarValueChange(sb) {
+		const origin = this.contentView.frame.origin;
+		if (sb === this.hscroll) {
+			this.scrollTo(new Point(-sb.value, origin.y));
+		} else if (sb === this.vscroll) {
+			this.scrollTo(new Point(origin.x, -sb.value));
+		} else {
+			Log(LogLevel.ERROR, "ScrollView", "ScrollbarValueChange for unknown scrollbar");
+		}
+	}
+
+	/** WillDraw/DidDraw (ScrollView.cpp:219–233) — temporarily draw the content
+	 * at the animated origin, then restore the true ScrollTo location. */
+	willDraw(video, drawFrame, clip) {
+		if (this.isAnimated()) {
+			// temporarily change the origin for drawing purposes
+			this.contentView.setFrameOrigin(this.animation.next(this.milliseconds()));
+		}
+	}
+
+	didDraw(video, drawFrame, clip) {
+		if (this.isAnimated()) {
+			// restore the origin to the true location passed to ScrollTo
+			this.contentView.setFrameOrigin(this.animation.end);
+		}
+	}
+
+	/** ContentRegion (ScrollView.cpp:235–258). Edge bars reserve their width. */
 	contentRegion() {
 		const region = new Region(0, 0, this.frame.w, this.frame.h);
+		if (this.hscroll?.isVisible()) region.h -= this.hscroll.frame.h;
 		if (this.vscroll?.isVisible()) {
 			const bar = this.vscroll.frame;
-			if (bar.x === 0) region.x += bar.w;
-			if (bar.x === 0 || bar.x === this.frame.w - bar.w) region.w -= bar.w;
+			if (bar.x === 0) {
+				// scrollbar is the leftmost view
+				region.x += bar.w;
+				region.w -= bar.w;
+			} else if (bar.x === region.w - bar.w) {
+				// scrollbar is the rightmost view
+				region.w -= bar.w;
+			}
+			// custom scrollbars in the middle of the content view draw beneath it
 		}
 		return region;
 	}
 
+	/** FlagsChanged (ScrollView.cpp:260–271) — IgnoreEvents hides both bars. */
 	flagsChanged() {
-		if (this.vscroll && this.flags & ViewFlags.IgnoreEvents) this.toggleScrollbar(false);
+		if (this.flags & ViewFlags.IgnoreEvents) {
+			if (this.hscroll) this.toggleScrollbar(this.hscroll, false);
+			if (this.vscroll) this.toggleScrollbar(this.vscroll, false);
+		}
 	}
 
 	/** The public subview API addresses the content (ScrollView.cpp:273–292). */
@@ -172,27 +281,46 @@ export class ScrollView extends View {
 		return content.h > viewport.h + delta.y && content.w > viewport.w + delta.x;
 	}
 
-	/** ScrollOffset, SetScrollIncrement, ScrollDelta and ScrollTo (ScrollView.cpp:308–358). */
+	/** ScrollOffset, SetScrollIncrement, ScrollDelta and ScrollTo (ScrollView.cpp:301–352). */
 	scrollOffset() {
 		return this.contentView.frame.origin;
 	}
 
 	setScrollIncrement(increment) {
+		if (this.hscroll) this.hscroll.stepIncrement = increment;
 		if (this.vscroll) this.vscroll.stepIncrement = increment;
 	}
 
-	scrollDelta(delta) {
-		this.scrollTo(this.scrollOffset().add(delta));
+	scrollDelta(delta, duration = 0) {
+		this.scrollTo(this.contentView.frame.origin.add(delta), duration);
 	}
 
-	scrollTo(point) {
+	scrollTo(point, duration = 0) {
 		const content = this.contentView.frame;
-		const origin = new Point(
-			0 - Math.max(0, Math.min(content.w - this.frame.w, -point.x)),
-			0 - Math.max(0, Math.min(content.h - this.frame.h, -point.y)),
+		// clamp values so we dont scroll beyond the content (ScrollView.cpp:333–339)
+		const maxx = this.frame.w - content.w;
+		const maxy = this.frame.h - content.h;
+		const clamped = new Point(
+			Math.max(maxx, Math.min(0, point.x)) | 0, // `| 0` — Clamp() yields a plain int upstream (no -0)
+			Math.max(maxy, Math.min(0, point.y)) | 0,
 		);
-		this.contentView.setFrameOrigin(origin);
+
+		const current = this.isAnimated() ? this.animation.current : this.contentView.frame.origin;
+		this.contentView.setFrameOrigin(clamped);
 		this.updateScrollbars();
+
+		// set up animation if required (ScrollView.cpp:345–351)
+		if (duration) {
+			this.animation = new PointAnimation(
+				new Point(current.x, current.y),
+				clamped,
+				duration,
+				this.milliseconds(),
+			);
+		} else {
+			// cancel the existing animation (if any)
+			this.animation = new PointAnimation();
+		}
 	}
 
 	/** OnKeyPress (ScrollView.cpp:354–379). */
@@ -219,7 +347,7 @@ export class ScrollView extends View {
 		return true;
 	}
 
-	/** OnMouseWheelScroll (ScrollView.cpp:381–391). */
+	/** OnMouseWheelScroll (ScrollView.cpp:381–390). */
 	onMouseWheelScroll(delta) {
 		if (this.vscroll && delta.x === 0) {
 			const step = this.vscroll.stepIncrement;
@@ -228,5 +356,15 @@ export class ScrollView extends View {
 			this.scrollDelta(delta);
 		}
 		return true;
+	}
+
+	/** OnMouseDrag (ScrollView.cpp:392–400). The port carries the live button
+	 * mask on the event (`buttonStates`) instead of EventMgr's global static. */
+	onMouseDrag(me) {
+		if ((me.buttonStates ?? 0) & GEM_MB.ACTION) {
+			this.scrollDelta(new Point(me.deltaX ?? 0, me.deltaY ?? 0));
+			return true;
+		}
+		return false;
 	}
 }

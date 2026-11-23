@@ -678,3 +678,55 @@ is the single EventMgr law.
   three height regimes (≤1 line, <2 lines, ≥2 lines) and the exact-CENTER
   lowercase gate (on, off, and CENTER|MIDDLE bypass).
 - Gate: unit 2851/3059/208.
+
+## 2026-11-23 — ScrollView finishes: animated scrolling, draw-time origin swap, drag scrolling (r1027)
+
+- **`ScrollView`** (`core/GUI/ScrollView.cpp:91–402`) now mirrors the rest of the
+  upstream law:
+  - a value-type `PointAnimation animation` member (ScrollView.h:34); a timed
+    `ScrollTo(p, duration)` stores `Clamp(p, max, 0)` immediately, updates the
+    bars, then starts `PointAnimation(current, newP, duration)` — `current` is
+    the running animation's `Current()` when one is playing, else the content
+    origin (:331–352). Duration 0 resets the animation to a default-constructed,
+    already-ended instance (the upstream "cancel" idiom). Upstream's global
+    clock is injected via `manager.services.getMilliseconds()` (Button r1018);
+  - `WillDraw` temporarily sets the content origin to `animation.Next(now)` and
+    `DidDraw` restores `animation.end` — both gated on the animation _playing_
+    (`static_cast<bool>(animation)`, :219–233), so the ended default animation
+    is a no-op;
+  - `IsAnimated()` (ScrollView.h:64) → `animation.isPlaying()`. `View` gained the
+    `IsAnimated()` virtual (`View.h:154`, returns false) and `NeedsDraw` now
+    mirrors View.cpp:92–103: invalid-size or invisible views are culled outright,
+    then `dirty || IsAnimated()`. This is the upstream repaint law for Button
+    pulse/overlay animations (`Button.cpp:338–353`) and GameControl
+    (`GameControl.h:150`) — previously the port only consulted `dirty`;
+  - `ToggleScrollbar(sb, visible)` is bar-generic with the `Size savedSBSize`
+    pair: hiding zeroes the frame dimension (`views may not overlap`), showing
+    restores it from the saved size (:154–176). `FlagsChanged` hides both bars
+    on IgnoreEvents (:260–271);
+  - `UpdateScrollbars` reads the _content region_ size, sets the bar range only
+    while content overflows, hides when events are ignored, and mirrors the
+    origin into the value (:178–202); `ContentRegion` reserves a top/bottom
+    hscroll and only left/right edge vscrolls (:235–258);
+  - `ScrollbarValueChange` moved behind the bar action (hscroll/vertical/unknown
+    log, :204–217); `ScrollDelta(p, duration)` forwards to `ScrollTo`;
+  - `ContentView::ResizeToSubviews` uses the parent dimensions and skips the
+    scrollbar update while an animation runs (:39–68), and the content view
+    still scrolls its parent by the resize delta (:15–27);
+  - `OnMouseDrag` scrolls by the event delta when the action button is held
+    (:392–400). The port reads the live mask from the event (`buttonStates`),
+    the same convention Slider already uses, instead of EventMgr's process-wide
+    static.
+  - `SetHScroll` stays the upstream empty TODO (:148–152); `SetScrollIncrement`
+    feeds both bars.
+- Deviations (same three as the ScrollView header comment): injected SBGLOB
+  template (no global GetControl), injected clock, and the previous-owner
+  transfer of a bar between ScrollViews (required by the template injection;
+  upstream deletes and re-copies SBGLOB on every SetVScroll).
+- **Tests:** `gui-scrollview.test.js` pins the timed animation timeline
+  (start frame, half-way lerp, end at exact duration), needsDraw while
+  animating, DidDraw restoring the target, the hidden-bar width restore across
+  IgnoreEvents, and drag scrolling with/without the action button plus edge
+  clamping. `gui-draw.test.js` re-pins the invisible-view case to the faithful
+  `NeedsDraw` cull (the old pin asserted the pre-port dirty-only behavior).
+- Gate: unit 2854/3062/208; with data 3023/39/0.

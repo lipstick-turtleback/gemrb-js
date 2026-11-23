@@ -360,8 +360,18 @@ export class View {
 	markDirty() {
 		this.dirty = true;
 	}
+
+	/** IsAnimated (View.h:154) — continually drawing views override it
+	 * (Button.cpp:338, GameControl.h:150, ScrollView.h:64). */
+	isAnimated() {
+		return false;
+	}
+
+	/** NeedsDraw (View.cpp:92–103): cull anything that can't be seen, then
+	 * report dirty or animated. */
 	needsDraw() {
-		return this.dirty;
+		if (this.frame.size.isInvalid() || this.flags & ViewFlags.Invisible) return false;
+		return this.dirty || this.isAnimated();
 	}
 
 	/** DrawingFrame (View.cpp:190–193) — the frame in window/screen coordinates. */
