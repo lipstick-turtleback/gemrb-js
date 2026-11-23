@@ -748,16 +748,20 @@
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"notes": "r1029: full port — ctor (TextEdit(frame,-1,Point(3,3)), Done→Execute(QueryText), Select→recall/ALT-execute, LoadHistory), UpdateTextArea (1-based options over Retrieve(0..)=newest first), Execute (RunFunction Console.Exec, success = !IsNull, HistoryAdd runs either way), OnKeyPress Up/Down, HistorySetPos/Back/Forward (size_t unsigned wrap + clamp to Size), HistoryAdd (records the edit field's text), LoadHistory (ReadLine→StringFromUtf8, append, UpdateTextArea) and SaveHistory (Retrieve(size-1)..Retrieve(0), chronological file). Deviations: history stores the command string (upstream pair's first member is never read); RunFunction and GamePath are ctor services; SaveHistory is explicit (no destructor).",
+			"tests": ["packages/engine/test/gui-console.test.js"],
+			"portPercent": 100
 		},
 		"core/GUI/Console.h": {
 			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"notes": "r1029: HistoryMaxSize 10, the History circular buffer, HistPos and the Execute/History* method surface all mirrored in Console.js.",
+			"tests": ["packages/engine/test/gui-console.test.js"],
+			"portPercent": 100
 		},
 		"core/GUI/Control.cpp": {
 			"loc": 353,
@@ -788,12 +792,13 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41).",
+			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it.",
 			"tests": [
 				"packages/engine/test/gamecontrol-input.test.js",
 				"packages/platform-web/test/time-input.test.js",
 				"packages/engine/test/gui-eventmgr.test.js",
-				"packages/engine/test/gui-textedit.test.js"
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-console.test.js"
 			],
 			"portPercent": 40
 		},
@@ -1008,7 +1013,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea. · r995: AppendText (446–515) plain-text branch with AutoScroll bottom-pin and ClearHistory 100-line trim (TrimHistory 425–444); TextAreaFlags AutoScroll/ClearHistory/Editable (TextArea.h:225–227). Drives the authored GUIW message pane. · r996: AppendText markup branch (466–467) parses via GemMarkupParser into colored spans; the host projects them as DOM runs. · r1013: SpanSelector selectable option spans + SetSelectOptions/UpdateStateWithSelection (TextArea); SetColors (TextContainer) — dialog/listbox option foundation. · r1017: DrawSelf blits the speaker picture at the draw frame (cpp:245–250); UpdateTextFrame shifts/shrinks the container past the pic (cpp:292–302); SetScrollbar keeps the upstream authored-window-space law for the scrollbar frame (cpp:652–678). · r1023: SpanSelector mouse law ported (TextAtPoint/OnMouseOver/OnMouseUp/OnMouseLeave, TextArea.cpp:159–201) and UpdateStateWithSelection reports through onSelectOption (GUIWORLD CloseContinueWindow DialogChoose write). · r1028: the selection law is complete — UpdateState (539–570) finds the value, clamps unknown values to INVALID_VALUE + MakeSelection(-1), and fires Action::Select (ACTION_CUSTOM(0), TextArea.h:220) only when the OptionContext id/idx changed; UpdateStateWithSelection delegates span index → value (573–581); SelectAvailableOption (772–776); SetSelectOptions margins follow the content (dialog 10/20 w/ speaker pic, LineHeight/40/10 dialog text, (0,3) text-only list, textMargins when empty, 696–706) with the initial selectIdx = GetValue() on the text-only branch; ClearSelectOptions resets values/context/dialogBeginNode (637–650). SpanSelector carries the monitor-id context law (numbered ids from a counter, -1 for list selectors, 65–72). The host seam is now Action::Select (onSelectOption removed).",
+			"notes": "r961: imported scrollbar links use the regular font's line height as their step. · r962: TextArea expands its frame/margins and installs the scrollbar in its own ScrollView. · r963: plain text replacement clears the offset and sizes the scroll view from TextContainer. · r988: a web-native editing projection supports the authored BG2 Biography textarea. · r995: AppendText (446–515) plain-text branch with AutoScroll bottom-pin and ClearHistory 100-line trim (TrimHistory 425–444); TextAreaFlags AutoScroll/ClearHistory/Editable (TextArea.h:225–227). Drives the authored GUIW message pane. · r996: AppendText markup branch (466–467) parses via GemMarkupParser into colored spans; the host projects them as DOM runs. · r1013: SpanSelector selectable option spans + SetSelectOptions/UpdateStateWithSelection (TextArea); SetColors (TextContainer) — dialog/listbox option foundation. · r1017: DrawSelf blits the speaker picture at the draw frame (cpp:245–250); UpdateTextFrame shifts/shrinks the container past the pic (cpp:292–302); SetScrollbar keeps the upstream authored-window-space law for the scrollbar frame (cpp:652–678). · r1023: SpanSelector mouse law ported (TextAtPoint/OnMouseOver/OnMouseUp/OnMouseLeave, TextArea.cpp:159–201) and UpdateStateWithSelection reports through onSelectOption (GUIWORLD CloseContinueWindow DialogChoose write). · r1028: the selection law is complete — UpdateState (539–570) finds the value, clamps unknown values to INVALID_VALUE + MakeSelection(-1), and fires Action::Select (ACTION_CUSTOM(0), TextArea.h:220) only when the OptionContext id/idx changed; UpdateStateWithSelection delegates span index → value (573–581); SelectAvailableOption (772–776); SetSelectOptions margins follow the content (dialog 10/20 w/ speaker pic, LineHeight/40/10 dialog text, (0,3) text-only list, textMargins when empty, 696–706) with the initial selectIdx = GetValue() on the text-only branch; ClearSelectOptions resets values/context/dialogBeginNode (637–650). SpanSelector carries the monitor-id context law (numbered ids from a counter, -1 for list selectors, 65–72). The host seam is now Action::Select (onSelectOption removed). · r1029: QueryText returns the selected span's text when options are installed (ERROR log + \"\" without a selection, cpp:623–636); the console recall path reads it.",
 			"tests": [
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-controls.test.js",

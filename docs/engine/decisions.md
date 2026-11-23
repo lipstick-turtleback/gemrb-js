@@ -775,3 +775,51 @@ is the single EventMgr law.
   rejection (+ no Select fire), the bound-variable path recolor, the empty-area
   text margins, and fresh numbered context ids per install.
 - Gate: unit 2859/3067/208; with data 3028/39/0.
+
+## 2026-11-23 — Console port + EventMgr mod state + TextEdit max wrap (r1029)
+
+`core/GUI/Console.cpp` + `.h` → `packages/engine/src/core/GUI/Console.js`.
+
+- **Ctor** (`cpp:13–40`): `TextEdit(frame, -1, Point(3,3))`; `-1` as the unsigned
+  short ctor parameter reads 65535, so the command line is effectively unlimited
+  (`TextEdit.js` now masks `maxLength & 0xffff`). Return → `Action::Done` →
+  `Execute(QueryText())`; a linked TextArea gets an `Action::Select` handler:
+  `selected = histSize - value` (size_t wrap), ALT (`EventMgr::ModState`) →
+  `Execute(c->QueryText())` + `SelectAvailableOption(-1)`, else
+  `HistPos = selected; SetText(c->QueryText())`, then `SetFocus()`.
+- **UpdateTextArea** (`cpp:47–58`): options are `{ i+1, History.Retrieve(i) }` —
+  `Retrieve(0)` is the newest, so the top span is the newest command;
+  `SetValue(INVALID_VALUE)` then `SetSelectOptions(options, false)` (no context id).
+- **Execute** (`cpp:64–70`): non-empty → `RunFunction("Console","Exec",text)`,
+  success = `!ret.IsNull()`; `HistoryAdd()` runs whether or not it succeeded.
+- **HistorySetPos/Back/Forward** (`cpp:91–119`): unsigned-wrap then clamp to
+  `[0, Size]`; `Size` → clear the line + clear the span selection; otherwise the
+  linked area selects span `Size - HistPos - 1` (the non-textarea path uses
+  `Retrieve(HistPos)` instead — the two paths disagree upstream, and the port
+  keeps both).
+- **HistoryAdd** (`cpp:121–129`) records the edit field's text (`QueryText`), not
+  the executed argument: the ALT path runs the span text but stores whatever is
+  typed. Repeated commands move to the newest slot (CircularBuffer uniqueness).
+- **LoadHistory/SaveHistory** (`cpp:132–163`): the file is written descending
+  (`Retrieve(size-1)..Retrieve(0)`, i.e. chronologically oldest-first) and read
+  back line-by-line through `StringFromUtf8`, restoring the same order.
+  SaveHistory is exposed explicitly — JS has no destructor to carry the
+  `~Console` call. Path join and the scripting call are ctor services
+  (`{ runFunction, gamePath }`), the GameControl precedent; missing seams log
+  (rule 12) instead of vanishing.
+- **EventMgr mod state** (`EventMgr.cpp:52,141–153,207`): static `modKeys`,
+  `ModState(mod)`, `SetModState(mod, set)`; `DispatchEvent` stores `e.mod` for
+  every key event. This is what the ALT recall reads.
+- **TextArea.QueryText** (`cpp:623–636`): with options installed it returns the
+  selected span's text (ERROR log + `""` without a selection); the console
+  recall path depends on it.
+- Pinned quirk: after a selection is cleared (fresh line / `-1`), re-selecting
+  the span index that last fired does not re-fire `Action::Select`
+  (`UpdateState`'s OptionContext guard, `TextArea.cpp:561`) — the field is not
+  refilled until a different span is selected.
+- **Tests:** `gui-console.test.js` pins the unlimited buffer, Return execution
+  and history recording, failed/unbound commands still recorded, the full
+  Up/Down walk across spans and the fresh line (including the same-span gate),
+  move-to-newest dedupe, the 10-entry bound, ALT execution vs plain recall, and
+  load/save through the MemoryFilesystem seam.
+- Gate: unit 2867/3075/208; with data 3036/3075/39.

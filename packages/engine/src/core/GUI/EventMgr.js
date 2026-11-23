@@ -44,6 +44,19 @@ export const AllTouchMask =
 export const AllKeyMask = (1 << EventType.KeyDown) | (1 << EventType.KeyUp);
 export const eventMaskFromType = (t) => 1 << t;
 
+// EventMgr.cpp:52,143–152,207 — the static modifier bitmask. DispatchEvent
+// stores the last key event's mod; the controller stick toggle sets ALT
+// explicitly (View.cpp:866,885). Console/GameControl read it via modState.
+let modKeys = 0;
+
+/** EventMgr::ModState (EventMgr.cpp:141–144). */
+export const modState = (mod) => (modKeys & mod) !== 0;
+
+/** EventMgr::SetModState (EventMgr.cpp:146–153). */
+export const setModState = (mod, set) => {
+	modKeys = set ? modKeys | mod : modKeys & ~mod;
+};
+
 /** EventMgr (EventMgr.cpp) — distributes input events to GUI windows. */
 export class EventMgr {
 	constructor(services = {}) {
@@ -123,6 +136,7 @@ export class EventMgr {
 				this.lastKeyDown = e.time;
 			}
 			e.repeats = this.repeatCount;
+			modKeys = e.mod ?? 0; // EventMgr.cpp:207
 			const flags = (e.mod << 16) | e.keycode;
 			for (const cb of this.hotKeys.get(flags) ?? []) {
 				if (cb(e)) return true; // hotkey consumed

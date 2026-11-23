@@ -215,7 +215,14 @@ export class TextArea extends Control {
 		return this.textContainer.text;
 	}
 
+	/** QueryText (TextArea.cpp:623–636) — with options installed the answer is the
+	 * selected span's text (console history recall); no selection logs and yields "". */
 	queryText() {
+		if (this.selectOptions) {
+			if (this.selectOptions.selectedSpan) return this.selectOptions.selectedSpan.text;
+			Log(LogLevel.ERROR, "TextArea", "QueryText: no selection found (TextArea.cpp:629)");
+			return "";
+		}
 		return this.text;
 	}
 

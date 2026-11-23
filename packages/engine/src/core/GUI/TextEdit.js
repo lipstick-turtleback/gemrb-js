@@ -47,8 +47,9 @@ export class TextEdit extends Control {
 		this.addSubviewInFrontOfView(this.textContainer);
 		// TextEdit.cpp:25 — textContainer.callback = TextChanged.
 		this.textContainer.callback = () => this.textChanged();
-		/** Max edit text length (TextEdit.h:39). */
-		this.max = maxLength;
+		/** Max edit text length (TextEdit.h:39); the ctor takes unsigned short, so
+		 * -1 (Console.cpp:98) reads 65535 — effectively unlimited. */
+		this.max = maxLength & 0xffff;
 		this.bgMos = [null, null, null];
 		// TextEdit.cpp:28–30 — the CHU caret offsets become the content margin
 		// (SetMargin(top, right) also sets bottom=top, left=right), then the
