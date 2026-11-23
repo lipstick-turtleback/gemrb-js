@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { EventMgr, GEM_KEY, GEM_MOD } from "@grb/engine";
+import { EventMgr, GEM_KEY, GEM_MOD, gemFunctionX } from "@grb/engine";
 
+/** SDLVideo.cpp:57–110 TranslateKeycode — DOM key names to the shared GEM_* keys. */
 const SPECIAL_KEYS = {
 	ArrowLeft: GEM_KEY.LEFT,
 	ArrowRight: GEM_KEY.RIGHT,
@@ -10,7 +11,16 @@ const SPECIAL_KEYS = {
 	Enter: GEM_KEY.RETURN,
 	Tab: GEM_KEY.TAB,
 	Escape: GEM_KEY.ESCAPE,
+	Home: GEM_KEY.HOME,
+	End: GEM_KEY.END,
+	PageUp: GEM_KEY.PGUP,
+	PageDown: GEM_KEY.PGDOWN,
+	Delete: GEM_KEY.DELETE,
+	Backspace: GEM_KEY.BACKSPACE,
+	ScrollLock: GEM_KEY.GRAB,
 };
+// SDLVideo.cpp:104–109 — F1..F12 become GEM_FUNCTIONX(1)..(12).
+for (let i = 1; i <= 12; i++) SPECIAL_KEYS[`F${i}`] = gemFunctionX(i);
 
 export function modifiersFromDom(event) {
 	return (

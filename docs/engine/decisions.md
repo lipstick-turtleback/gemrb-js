@@ -47,6 +47,65 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   deferred Playwright until full code parity so the settled host can be
   tested against the direct runtime. [Repository rules](../../AGENTS.md)
 
+## 2026-11-24 — CommonWindow + keymap rows, faithful MWinBG/UpdateControlStatus, EF_CONTROL live wire (r1038)
+
+- **`GUIScripts/CommonWindow.py` ported** (`packages/engine/src/GUIScripts/CommonWindow.js`):
+  `SetGameGUIHidden`/`IsGameGUIHidden`/`ToggleGUIHidden` (GS_HIDEGUI OR/NAND),
+  `PortraitPanePress` (GS_PORTRAITPANE toggle), and `AddScrollbarProxy` —
+  a `View` spanning `leftctl.x … sbar.x` at the scrollbar's y/height, added in
+  front of control 99, `SetEventProxy(sbar)`; ids start at 1000. `GUISTORE.py`
+  shopping (`:446–455`) and steal (`:621–640`) stacks now use it; the host's
+  per-button wheel hacks are deleted. A missing control-99 sibling logs
+  WARNING and still attaches in front (rule 12; upstream would prepend).
+- **Keymap rows wired** in `boot.js`'s `runKeymapFunction`: Hide_Interface →
+  `CommonWindow.ToggleGUIHidden`, Right_Interface → `PortraitPanePress`,
+  Left_Interface → `MessageWindow.ToggleMenuWindow` (module-level dispatcher
+  over the bound pane, `MessageWindow.py:81–82`). `index.js` exports the
+  CommonWindow functions plus `consumeControlFlag`/`ControlStatus`/`EventFlags`/
+  `toggleViewsEnabled`/`toggleViewsVisible`.
+- **`MWinBG` ported faithfully** (`MessageWindow.py:85–122`), replacing the
+  hand-built candidate list: EE suffix `"9"` only when `IsAnyEE`; unknown
+  non-EE packs are `ValueError` upstream → ERROR log (rule 12); a
+  `HasResource(bg, RES_MOS)` miss bumps the process-wide `tries` and recurses
+  once to `GUIW08` (`IsBG2OrEE`) or `GUIW`; a second miss is `RuntimeError`
+  upstream → ERROR log. First use caches the sprite height into `WinSizes[size]`.
+  Seams: new svc `hasResource` (`gameData.exists(name, IE_MOS_CLASS_ID, true)`)
+  and `isAnyEE` (`eng.isEE`); `WinSizes` stays per binding (host rebinds follow
+  pack changes). Demo behaviour unchanged (GUIW10 art missing → GUIW08 art).
+- **`UpdateControlStatus` re-shaped to the upstream branch law**
+  (`MessageWindow.py:177–245`): top re-arm (Expand `SetDisabled(False)` +
+  ResizeTop + `GEM_PGUP`; Contract NAND(Invisible|Disabled) + ResizeBottom +
+  `GEM_PGDOWN`), then exactly one branch — init (size + OPTWIN/PORTWIN
+  minimize + clock), `Expand==LARGE` (restore or `SetDisabled(True)`),
+  `GS_DIALOG` (remember + LARGE), `SMALL` (`ContractButton` OR
+  Invisible|Disabled). The state-based `setState`/`setVisible` visuals and the
+  click handlers' extra `updateControlStatus()` calls are gone: upstream
+  applies those on the next EF_CONTROL tick, and the OnPress handlers only
+  `SetMWSize` (`:203–213`). Consequences now pinned: init at SMALL leaves the
+  collapse button armed; a contract click during a dialogue shrinks for one
+  tick and becomes the restore size (upstream quirk).
+- **Root cause of the live HIDE_CUT no-op fixed**: the `new Game({...})`
+  services in `boot.js` never carried `setEventFlag`, so
+  `Game::SetControlStatus` (`Game.cpp:1405–1412`) changed `ControlStatus` but
+  EF_CONTROL never reached `Interface::HandleEvents` — `h` updated CS_HIDEGUI
+  while the panes stayed visible. The Game services now feed the loop's
+  `eventFlag` closure; live AR0601: `h` hides all four HIDE_CUT windows on the
+  next tick, `h` again restores them, PGUP/PGDOWN grow 50→140→300 and back,
+  and expand disables only on the tick after reaching LARGE — exactly the
+  upstream EF_CONTROL law. (The headless browser throttles rAF, so the live
+  probe drove `updateGameLoop()` manually between key events.)
+- **SDL key table ported** (`packages/platform-web/src/input.js`):
+  Home/End/PageUp/PageDown/Delete/Backspace/ScrollLock(→GEM_GRAB) and F1–F12
+  (→`gemFunctionX`), per `SDLVideo.cpp:57–110`; pinned in `time-input.test.js`.
+  Without it PageUp/PageDown never reached the message-window hotkeys.
+- Tests: `gui-commonwindow.test.js` (4) pins the CommonWindow laws incl. proxy
+  order/hit-test/wheel forwarding; `gui-hud.test.js` now pins PGUP/PGDOWN,
+  ToggleMenuWindow, the branch law and the HIDE_CUT EF_CONTROL round-trip
+  (fake loop flag + `runGUIScript` mirror). Deviations recorded in the spec:
+  host width cap and contract x clamp in `setMWSize` remain (browser layout,
+  `specs/message-window-hud.md`), and `mwBackgroundName` returns null instead
+  of raising.
+
 ## 2026-11-23 — Message-window display resize law; AR0604 dialog pane fixed
 
 - The AR0604 (Aerie) dialog pane dropped the expand/contract buttons and the

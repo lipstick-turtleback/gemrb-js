@@ -17,6 +17,7 @@ import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
 import { setItemIcon, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { addScrollbarProxy } from "./CommonWindow.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
 /** SetupScrollBar's SetVarAssoc (GUISTORE.py:104–105): the bar value is the
@@ -252,8 +253,10 @@ export function bindStoreStealWindow(win, footer, svc) {
 				ButtonFlags.ALIGN_RIGHT | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.PICTURE,
 				BitOp.OR,
 			);
-			button.onMouseWheelScroll = (delta) => bars[side].onMouseWheelScroll(delta);
 		}
+		// GUISTORE.py:621–640 — SetupScrollBar(…, SWLBTN0/SWRBTN0) spans the wheel
+		// over the column (CommonWindow.py:19–30).
+		addScrollbarProxy(win, bars[side], win.getControl(side ? 11 + offset : 4));
 	}
 	refresh();
 	for (const bar of bars) bar.setAction(ControlAction.ValueChange, redraw);
@@ -445,9 +448,10 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				BitOp.OR,
 			);
 			if (side) setSprites(svc.gs, button, "GUIBTBUT", 0, 0, 1, 2, 5);
-			// AddScrollbarProxy (CommonWindow.py): wheel input follows the column.
-			button.onMouseWheelScroll = (delta) => bars[side].onMouseWheelScroll(delta);
 		}
+		// GUISTORE.py:446–455 — SetupScrollBar(…, LBTN0/RBTN0) spans the wheel over
+		// the column (CommonWindow.py:19–30).
+		addScrollbarProxy(win, bars[side], win.getControl(side ? 13 : 5));
 	}
 	refresh();
 	return {

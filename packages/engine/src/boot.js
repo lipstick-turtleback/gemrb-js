@@ -142,6 +142,7 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
@@ -2332,6 +2333,11 @@ export async function bootEngine({
 	const game = new Game({
 		gameData,
 		displaymsg,
+		// Interface::EventFlag (Interface.h:186) — Game::SetControlStatus raises
+		// EF_CONTROL (Game.cpp:1405–1412) and HandleEvents consumes it from the loop.
+		setEventFlag: (flag) => {
+			eventFlag |= flag;
+		},
 		// core->GetDictionary() — Heal Party on Rest, Bored Timeout, infravision, PlayMode
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
 		// core->GetTokenDictionary(): the script runtime's map (SetToken, <TOKEN> strings)
@@ -3429,10 +3435,11 @@ export async function bootEngine({
 			? binding.key
 			: null;
 	/** The keymap row's module function (KeyMap::ResolveName → Interface's script
-	 * dispatch). GUISAVE is engine-owned; every other row belongs to a host window
-	 * until the GUIScripts that own it are ported. Unhandled rows are logged and
-	 * reported unhandled (rule 12) — the key itself is still consumed, exactly like
-	 * a resolved keymap key upstream. */
+	 * dispatch). GUISAVE, CommonWindow and MessageWindow rows are engine-owned;
+	 * the other rows belong to host windows until the GUIScripts that own them
+	 * are ported. Unhandled rows are logged and reported unhandled (rule 12) —
+	 * the key itself is still consumed, exactly like a resolved keymap key
+	 * upstream. */
 	function runKeymapFunction(moduleName, functionName) {
 		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
 			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
@@ -3445,6 +3452,20 @@ export async function bootEngine({
 			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
 			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
 			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+			return true;
+		}
+		// CommonWindow.py:8–41 — Hide_Interface / Right_Interface rows.
+		if (moduleName === "CommonWindow" && functionName === "ToggleGUIHidden") {
+			toggleGUIHidden(game);
+			return true;
+		}
+		if (moduleName === "CommonWindow" && functionName === "PortraitPanePress") {
+			portraitPanePress(game);
+			return true;
+		}
+		// MessageWindow.py:81–82 — Left_Interface minimizes the options pane.
+		if (moduleName === "MessageWindow" && functionName === "ToggleMenuWindow") {
+			MessageWindowGui.toggleMenuWindow();
 			return true;
 		}
 		if (guiHooks.runKeymapFunction?.(moduleName, functionName) === true) return true;

@@ -298,7 +298,15 @@ export {
 	VariableSpec,
 	varHasContext,
 } from "./core/IniSpawn.js";
-export { getDraggedItem, initializeSearchPath } from "./core/Interface.js";
+export {
+	ControlStatus,
+	consumeControlFlag,
+	EventFlags,
+	getDraggedItem,
+	initializeSearchPath,
+	toggleViewsEnabled,
+	toggleViewsVisible,
+} from "./core/Interface.js";
 export {
 	CoreInitializationException,
 	CoreSettings,
@@ -827,6 +835,13 @@ export {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 export { bindActionsWindow } from "./GUIScripts/ActionsWindow.js";
+export {
+	addScrollbarProxy,
+	isGameGUIHidden,
+	portraitPanePress,
+	setGameGUIHidden,
+	toggleGUIHidden,
+} from "./GUIScripts/CommonWindow.js";
 export { getWindowPack } from "./GUIScripts/GUICommon.js";
 export {
 	closeInventoryWindow,
@@ -857,7 +872,7 @@ export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
-export { bindMessageWindow, GS } from "./GUIScripts/MessageWindow.js";
+export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";

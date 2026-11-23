@@ -16,23 +16,30 @@ import {
 	bootEngine,
 	ColorRed,
 	ControlAction,
+	consumeControlFlag,
 	createWindowFromChu,
+	EventFlags,
 	EventMgr,
 	extToType,
 	GA,
+	GEM_KEY,
 	GS,
 	IE,
 	Modal,
 	parseChu,
 	restPress,
+	SClassID,
 	TargetMode,
 	TextArea,
 	TextAreaFlags,
+	toggleMenuWindow,
+	ViewFlags,
 	WindowManager,
 } from "@grb/engine";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
+import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
 test("TextArea appends, autoscrolls to the bottom and trims history past 100 lines", () => {
 	const font = new Font(null, 10, 8);
@@ -553,6 +560,10 @@ for (const [edition, install, env, packs] of [
 		}
 		assert.ok(chu);
 		const manager = new WindowManager();
+		// MessageWindow.py:185,193 — the expand/contract buttons own global
+		// PGUP/PGDOWN hotkeys (Button.cpp:690–724), registered on the EventMgr.
+		const events = new EventMgr({ getMilliseconds: () => 0 });
+		manager.setEventMgr(events);
 		const loadWindow = (id) =>
 			createWindowFromChu(
 				chu,
@@ -578,6 +589,9 @@ for (const [edition, install, env, packs] of [
 			game: eng.game,
 			pack,
 			getBackgroundSprite: eng.cache.peekMosSprite,
+			// MWinBG's HasResource(bg, RES_MOS) probe (MessageWindow.py:112).
+			hasResource: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_MOS_CLASS_ID, true)),
+			isAnyEE: edition === "EE",
 			optionsWin: options,
 			portraitWin: portraits,
 			actionsWin: actions,
@@ -599,7 +613,9 @@ for (const [edition, install, env, packs] of [
 			new Point(),
 			"window chrome stays fixed while its history scrolls",
 		);
-		assert.equal(msg.getControl(3).isVisible(), false, "no collapse button at compact size");
+		// Init re-arms both buttons (MessageWindow.py:187,192 NAND-clear) and only
+		// a non-init call at SMALL hides the contract (MessageWindow.py:241–242).
+		assert.equal(msg.getControl(3).isVisible(), true, "init leaves the collapse button armed");
 		const compactH = msg.frame.h;
 		assert.ok(msg.getControl(0).frame.y >= 0 && msg.getControl(0).frame.y < compactH);
 		// expand: compact -> medium -> large; the bottom edge stays fixed
@@ -612,27 +628,49 @@ for (const [edition, install, env, packs] of [
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
 		assert.equal(msg.frame.y + msg.frame.h, bottom);
 		assert.ok(msg.frame.h > mediumH);
-		assert.equal(msg.getControl(0).state, ButtonState.DISABLED, "expand disabled at large");
+		// The next EF_CONTROL tick disables expand at the maximum size
+		// (MessageWindow.py:228–231).
+		MessageWindow.updateControlStatus();
+		assert.equal(msg.getControl(0).isDisabled(), true, "expand disabled at large");
 		// contract: large -> medium -> small
 		msg.getControl(3).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
 		msg.getControl(3).performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
 		assert.equal(msg.frame.h, compactH);
-		assert.equal(msg.getControl(3).isVisible(), false);
+		MessageWindow.updateControlStatus();
+		assert.equal(msg.getControl(3).isVisible(), false, "no collapse button at compact size");
+		assert.equal(msg.getControl(0).isDisabled(), false, "expand re-armed below the maximum");
 
-		// dialog forces large and restores afterwards (UpdateControlStatus)
+		// UpdateControlStatus binds PGUP/PGDOWN as global button hotkeys
+		// (MessageWindow.py:185,193): size up/down without clicking the chrome.
+		// The EF_CONTROL tick after each press re-arms the other button.
+		assert.equal(events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.PGUP, true)), true);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		MessageWindow.updateControlStatus();
+		assert.equal(events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.PGDOWN, true)), true);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
+
+		// A dialogue forces LARGE and remembers the pre-dialogue size
+		// (MessageWindow.py:218–239). The contract stays clickable: a click
+		// shrinks for one tick, the next UpdateControlStatus re-expands and the
+		// clicked size becomes the restore target (upstream quirk).
 		eng.game.setControlStatus(GS.DIALOG, BitOp.OR);
 		assert.equal(binding.refresh(), true);
 		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
-		assert.equal(
-			msg.getControl(3).performAction(ControlAction.Click),
-			false,
-			"replies keep the room they need",
-		);
+		assert.equal(msg.getControl(3).performAction(ControlAction.Click), true);
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG);
+		MessageWindow.updateControlStatus();
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.LARGEDIALOG);
 		eng.game.setControlStatus(GS.DIALOG, BitOp.NAND);
 		assert.equal(binding.refresh(), true);
-		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.SMALLDIALOG);
+		assert.equal(
+			eng.game.controlStatus & GS.DIALOGMASK,
+			GS.MEDIUMDIALOG,
+			"restores the clicked pre-dialogue size",
+		);
+		MessageWindow.updateControlStatus();
+		assert.equal(eng.game.controlStatus & GS.DIALOGMASK, GS.MEDIUMDIALOG, "no re-expansion");
 
 		// the side-pane minimize buttons (MessageWindow.py:66–78)
 		const optH = options.frame.h;
@@ -645,5 +683,33 @@ for (const [edition, install, env, packs] of [
 		portraits.getControl(8).performAction(ControlAction.Click);
 		assert.equal(portraits.frame.h, 5);
 		assert.ok(eng.game.controlStatus & GS.PORTRAITPANE);
+
+		// ToggleMenuWindow (MessageWindow.py:81–82) — the Left_Interface keymap row.
+		toggleMenuWindow();
+		assert.equal(options.frame.h, 5);
+		assert.ok(eng.game.controlStatus & GS.OPTIONPANE);
+		toggleMenuWindow();
+		assert.equal(options.frame.h, optH);
+		assert.equal(eng.game.controlStatus & GS.OPTIONPANE, 0);
+
+		// EF_CONTROL (Interface.cpp:746–755): CS_HIDEGUI mirrors the HIDE_CUT
+		// group's Invisible flag, then MessageWindow.UpdateControlStatus re-arms
+		// the pane. The loop flag is a boot-closure property, faked here.
+		const hudWins = [msg, options, portraits, actions];
+		const flags = { eventFlag: 0 };
+		// boot.js's GUI_SCRIPT_MODULES map, reduced to the one loop-driven row.
+		const runGUIScript = (moduleName, fnName) =>
+			moduleName === "MessageWindow" && fnName === "UpdateControlStatus"
+				? MessageWindow.updateControlStatus()
+				: null;
+		eng.game.setControlStatus(GS.HIDEGUI, BitOp.OR);
+		flags.eventFlag |= EventFlags.CONTROL;
+		assert.equal(consumeControlFlag(eng.game, flags, runGUIScript), true);
+		assert.equal(flags.eventFlag & EventFlags.CONTROL, 0, "flag cleared after the toggle");
+		for (const win of hudWins) assert.ok(win.flags & ViewFlags.Invisible, "HIDE_CUT hidden");
+		eng.game.setControlStatus(GS.HIDEGUI, BitOp.NAND);
+		flags.eventFlag |= EventFlags.CONTROL;
+		assert.equal(consumeControlFlag(eng.game, flags, runGUIScript), true);
+		for (const win of hudWins) assert.equal(win.flags & ViewFlags.Invisible, 0, "HIDE_CUT shown");
 	});
 }

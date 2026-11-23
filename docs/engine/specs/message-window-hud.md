@@ -11,10 +11,30 @@ resize law below, not the CHU/geometry code.
 
 - `SetMWSize(size)` picks the authored frame for `WinSizes[size]`, repositions
   the window so its **bottom edge stays fixed** above the action bar, and
-  re-clips the text area (`MessageWindow.py:133–174`). A new campaign opens
-  SMALL; saved games restore the flag; `OnDialogueChange` expands to LARGE
-  and the pre-dialogue size is restored afterwards
-  (`MTARestoreSize`, `MessageWindow.py:231,237`).
+  re-clips the text area (`MessageWindow.py:154–174`). A new campaign opens
+  SMALL; saved games restore the flag; a dialogue expands to LARGE and the
+  pre-dialogue size is restored afterwards (`MTARestoreSize`,
+  `MessageWindow.py:232,236`).
+- **`UpdateControlStatus(init)`** (`MessageWindow.py:177–245`) is the size law.
+  Every call re-arms both buttons (Expand: `SetDisabled(False)`, ResizeTop,
+  global `GEM_PGUP` hotkey `:187–189`; Contract:
+  `NAND(Invisible|Disabled)`, ResizeBottom, global `GEM_PGDOWN` hotkey
+  `:191–194`) and then runs **exactly one** branch (`:218–243`):
+  - **init** — `SetMWSize(Expand)`; when `GS_OPTIONPANE` minimize OPTWIN, else
+    `ToggleActionbarClock(False)`; when `GS_PORTRAITPANE` minimize PORTWIN.
+  - **Expand == LARGE** (non-init) — restore `MTARestoreSize` when it is set
+    and no dialogue runs, otherwise `ExpandButton.SetDisabled(True)`.
+  - **`GS_DIALOG`** — remember `Expand` in `MTARestoreSize`, `SetMWSize(LARGE)`.
+  - **Expand == SMALL** — `ContractButton.SetFlags(Invisible|Disabled, OR)`.
+
+  The `OnPress` handlers only call `SetMWSize` (`:203–213`); the
+  disabled/hidden visuals arrive with the next EF_CONTROL round-trip, so init
+  at SMALL leaves the collapse button armed until the first non-init call, and
+  a contract click during a dialogue shrinks for one tick before the next call
+  re-expands — the clicked size then becomes the restore target (upstream
+  quirk, `:228–243`). `GEM_PGUP`/`GEM_PGDOWN` are global Button hotkeys
+  (`Button.cpp:690–724`), so a press just runs the OnPress handler.
+
 - `GameState.ControlStatus` defaults to 0 (`Game.h:262`) — no dialog flag at
   boot, so the pane starts SMALL. `GUIWORLD.OnDialogueChange` sets
   `GS_DIALOG` (`GUIWORLD.py:52–53`); `MessageWindow.py:237` maps
@@ -50,11 +70,17 @@ lacking `GUIW13/19/20` lawfuly falls to `GUIW10`.
 | medium | `guiwdmb`    | `guwdmb`        |
 | large  | `guiwbtp3`   | `guwbtp3`       |
 
-Suffix: `GUIW08 → "8"`, `GUIW10 → "0"`, EE → `"9"`. It probes with
-`HasResource(bg, RES_MOS)` (**MOS**, not BAM); after two misses under the
-requested pack it recurses to the `GUIW08` art (`IsBG2OrEE` fallback), and it
-caches the _sprite height_ via `GetSprite(bg, -1, 0, 0, 1)["h"]` into
-`WinSizes[size]` when that size was authored 0 (`MessageWindow.py:120–121`).
+Suffix: `GUIW08 → "8"`, `GUIW10 → "0"`, EE (`IsAnyEE`) → `"9"`; any other
+non-`GUIW` pack without the EE flag is `ValueError("Unexpected window pack")`
+upstream (`MessageWindow.py:108–110`) — the interpreter-free port logs ERROR
+and returns null (rule 12). It probes `HasResource(bg, RES_MOS)` (**MOS**, not
+BAM) — the svc `hasResource` seam (`gameData.exists(name, IE_MOS_CLASS_ID)`).
+A hit resets the process-wide `tries` counter; a miss increments it and, while
+`tries <= 1`, recurses once into the `GUIW08` art (`IsBG2OrEE`) or `GUIW`
+otherwise; a second miss is `RuntimeError` upstream (`:112–118`), an ERROR log
+here. First use caches the _sprite height_ via `GetSprite(bg, -1, 0, 0, 1)["h"]`
+into `WinSizes[size]` when that size was authored 0 (`MessageWindow.py:119–121`);
+the port keeps `WinSizes` per binding (a host rebind follows a pack change).
 `GetSprite` first tries the BAM path — `GetFactoryResourceAs<AnimationFactory>
 (resref, IE_BAM_CLASS_ID)` then `AnimationFactory::GetFrame(frame, cycle)`
 (`GUIScript.cpp:3519–3565`) — and falls back to `SpriteFromPy` for MOS/BMP;
@@ -64,10 +90,10 @@ with `size` requested it returns `{w, h}` only.
 backgrounds `guwbtp20`, `guwbtp30`, `guiwdmb0` (verified live via
 `gameData.exists`), so on a `GUIW10`-sized pane GemRB itself resolves the
 large background to the 800-px `GUWBTP38` art and leaves a transparent right
-gutter inside the 1024-px window. The browser's candidate list
-`[base+suffix, base+"8", base]` reproduces that outcome. Reference shots of a
-full 1024-px stone frame come from a full BG2EE install, which ships the
-`GUIW10` art.
+gutter inside the 1024-px window. The port reaches the same outcome through
+the upstream retry (`GUIW10` miss → `tries = 1` → `GUIW08` recompute), not a
+hand-built candidate list. Reference shots of a full 1024-px stone frame come
+from a full BG2EE install, which ships the `GUIW10` art.
 
 ## Drawing and clipping
 
@@ -108,6 +134,12 @@ full 1024-px stone frame come from a full BG2EE install, which ships the
 - `GetContentRegion` shrinks the content area by the visible scrollbar's
   width/height (`ScrollView.cpp:232–258`).
 - `ScrollBar::DrawSelf` paints trough/knob from its BAMs (`ScrollBar.cpp:114+`).
+- **Scrollbar proxies**: `CommonWindow.AddScrollbarProxy` (`CommonWindow.py`)
+  creates a `IE_GUI_VIEW` spanning `leftctl.x … sbar.x` at the scrollbar's
+  y/height, `AddSubview`s it in front of control 99 and `SetEventProxy`s the
+  scrollbar onto it. GUISTORE's shopping and steal stacks use it
+  (`GUISTORE.py:446–455,621–640`) so wheel events over the item list reach the
+  authored scrollbar; the host's earlier per-button wheel hacks are gone.
 
 ## Text area
 
@@ -159,18 +191,26 @@ control-status bit — there is no per-window visibility API in play.
   fetching controls by alias.
 - **JS seams/deviations**: `ControlStatus`/`EventFlags` in `core/Interface.js`;
   `consumeControlFlag(game, {eventFlag}, runGUIScript)` mirrors the HandleEvents
-  slice with boot.js's loop flag exposed through a getter/setter adapter;
-  `MessageWindow.js` binds `updateControlStatus` and (port addition) re-applies
-  the current `CS_HIDEGUI` truth once at bind time because the host binds
-  mid-loop, and re-aliasing uses `overwrite=true` so host rebinds evict the
-  previous binding while CHU pack aliases survive; `GetViews`-empty gets a DEBUG
-  log (rule 12). The host no longer guesses: the 100 ms HUD poll just mirrors
-  `View::Invisible` of each pane window onto the DOM layer.
+  slice with boot.js's loop flag exposed through a getter/setter adapter. The
+  **`Game` constructor services in `boot.js` must carry `setEventFlag`** feeding
+  that same closure — without it `Game::SetControlStatus` updates
+  `ControlStatus` but raises EF_CONTROL into the void, so HIDE_CUT never hides
+  (the live HUD bug fixed in r1038). `MessageWindow.js` binds
+  `updateControlStatus` and (port addition) re-applies the current `CS_HIDEGUI`
+  truth once at bind time because the host binds mid-loop, and re-aliasing uses
+  `overwrite=true` so host rebinds evict the previous binding while CHU pack
+  aliases survive; `GetViews`-empty gets a DEBUG log (rule 12). `CommonWindow.js`
+  owns the keymap rows (`ToggleGUIHidden` ← Hide Interface, `PortraitPanePress`
+  ← Right Interface, `MessageWindow.ToggleMenuWindow` ← Left Interface) and
+  `AddScrollbarProxy`. The host no longer guesses: the 100 ms HUD poll just
+  mirrors `View::Invisible` of each pane window onto the DOM layer.
 
 ## Host seams (platform)
 
 - SV dimensions = host stage client size (GetWindowPack input).
 - `getBackgroundSprite` = `cache.peekMosSprite`, `getAnimationFactory` =
   `cache.peekBamFactory` (MWinBG MOS probe + GetSprite BAM path).
+- `hasResource` = `gameData.exists(name, IE_MOS_CLASS_ID, true)` — MWinBG's
+  `HasResource(bg, RES_MOS)`; `isAnyEE` = `eng.isEE` (`GameCheck.IsAnyEE`).
 - Pane canvas = per-pane `Video` display; the host's `video.resize()` on
   canvas growth is our seam for `ResizeSDLViewport` (see display resize law).
