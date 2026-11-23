@@ -2099,7 +2099,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// CHU scrollbars and text areas consume the wheel first
 			// (Window.js:274 MouseWheel → onMouseWheelScroll chain); unconsumed
 			// events keep zooming the world.
-			if (dispatchEngine(engineEvent(EventType.MouseWheel, mouseEvent(ev), { delta }))) return;
+			if (dispatchEngine(engineEvent(EventType.MouseScroll, mouseEvent(ev), { delta }))) return;
 			if (isWorldInputBlocked()) return;
 			gc.onMouseWheelScroll(delta);
 		},

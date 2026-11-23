@@ -174,7 +174,7 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	// ScrollBar is not per-pixel scrollable, so each wheel notch is one row (ScrollBar.cpp:211–221).
 	const wheel = () =>
 		root.dispatchEvent({
-			type: EventType.MouseWheel,
+			type: EventType.MouseScroll,
 			pos: new Point(70, 4),
 			delta: new Point(0, 1),
 		});

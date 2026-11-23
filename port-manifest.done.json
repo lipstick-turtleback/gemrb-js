@@ -888,7 +888,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it.",
+			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it. · r1033: upstream re-port (cpp:175–334): EventType renumbered to EventMgr.h:153–179 (MouseScroll), all masks exported; module statics mouseButtonFlags/fingerStates with MouseButtonState/MouseDown/FingerDown (cpp:51–54,155–168); shared mouse/touch press-repeat counter (DCDelay 250, MouseClickRadius 5, cpp:243–265) with the count riding the release; captureMouse/stopTextInput seams; RegisterHotKeyCallback refuses key<0x20 (cpp:328–354); AllMouseMask mirrors buttonStates (cpp:279–282), touch down/up/gesture bookkeeping (cpp:283–305), non-screen events stop text input (cpp:307–310). Remaining: Create*Event helpers for touch/wheel/redraw/controller.",
 			"tests": [
 				"packages/engine/test/gamecontrol-input.test.js",
 				"packages/platform-web/test/time-input.test.js",
@@ -896,15 +896,19 @@
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/gui-console.test.js"
 			],
-			"portPercent": 40
+			"portPercent": 65
 		},
 		"core/GUI/EventMgr.h": {
 			"loc": 316,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1033: GEM_MB/GEM_MOD/GEM_KEY, EventType 0–13 and every EventTypeMask ported (EventMgr.h:31–58,153–200); MouseClickRadius 5 (h:249) pinned. Remaining: Event struct helpers (CreateTouchEvent/CreateMouseWheelEvent/CreateControllerEvent/Redraw), GetMousePos accessor aliases.",
+			"tests": [
+				"packages/engine/test/gui-eventmgr.test.js"
+			],
+			"portPercent": 55
 		},
 		"core/GUI/GameControlDefs.h": {
 			"loc": 47,
@@ -1327,7 +1331,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor. · r1017: DrawWindows back-to-front with gameWin, modal shadow and occlusion (cpp:624–712); event routing keeps pos screen-absolute — Window.hitTest and Window.dispatchEvent own the single conversion (cpp:515); pointer-capture drag coords stay screen. · r1019: ScreenSize()/screen Region (cpp:53 seeding) re-synced at DrawWindows top so the canvas HUD's SetPosition anchors (Window.cpp:262–280) read the live video size. · r1020: CursorFeedback (h:42–47) + static ToolTipDelay 500 / TooltipTime; ToolTipData {tt,time,tooltipSound,reset}. DispatchEvent restarts TooltipTime and re-evaluates hoverWin on mouse/touch events (cpp:440–449: MouseLeave when the pointer leaves the hover window), TAB drops the remaining delay (:450–453); consumed screen targets become hoverWin and, on press, trackingWin (:458–467). DrawMouse (:476–497) + DrawTooltip (:531–585): MOUSE_NO_TOOLTIPS skip, held-press clock nudge, delay only while the current text is empty (flicker law), reset+SetText, halfW/halfH clamp keeping the upstream y lower-bound halfW quirk (:580), then tt.draw. DrawWindows ends with SetScreenClip(null) (:727). Deviations: the cursor sprite stays host-side (apps/game draws it) and the ONSCREEN_TEXT overhead branch is inert until GameControl exposes IsOverLastActor; tooltip audio goes through optional playTooltipSound/stopTooltipSound seams until the sound slicer lands. · r1022: DrawWindows composites each window through its back buffer in z-order with gameWin, then the modal window via drawWithoutComposition, into the HUD buffer the host swaps after the world scene — the CHU HUD draws above the world raster. Event taps registered in the ctor receive every event first (WindowManager.cpp:47). · r1023: GetFocusWindow ports the raw-flags loop (IgnoreEvents|Invisible) verbatim; with Window::IsReceivingEvents overridden to !IsDisabled the HUD panes stay clickable but never become the focus target.",
+			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor. · r1017: DrawWindows back-to-front with gameWin, modal shadow and occlusion (cpp:624–712); event routing keeps pos screen-absolute — Window.hitTest and Window.dispatchEvent own the single conversion (cpp:515); pointer-capture drag coords stay screen. · r1019: ScreenSize()/screen Region (cpp:53 seeding) re-synced at DrawWindows top so the canvas HUD's SetPosition anchors (Window.cpp:262–280) read the live video size. · r1020: CursorFeedback (h:42–47) + static ToolTipDelay 500 / TooltipTime; ToolTipData {tt,time,tooltipSound,reset}. DispatchEvent restarts TooltipTime and re-evaluates hoverWin on mouse/touch events (cpp:440–449: MouseLeave when the pointer leaves the hover window), TAB drops the remaining delay (:450–453); consumed screen targets become hoverWin and, on press, trackingWin (:458–467). DrawMouse (:476–497) + DrawTooltip (:531–585): MOUSE_NO_TOOLTIPS skip, held-press clock nudge, delay only while the current text is empty (flicker law), reset+SetText, halfW/halfH clamp keeping the upstream y lower-bound halfW quirk (:580), then tt.draw. DrawWindows ends with SetScreenClip(null) (:727). Deviations: the cursor sprite stays host-side (apps/game draws it) and the ONSCREEN_TEXT overhead branch is inert until GameControl exposes IsOverLastActor; tooltip audio goes through optional playTooltipSound/stopTooltipSound seams until the sound slicer lands. · r1022: DrawWindows composites each window through its back buffer in z-order with gameWin, then the modal window via drawWithoutComposition, into the HUD buffer the host swaps after the world scene — the CHU HUD draws above the world raster. Event taps registered in the ctor receive every event first (WindowManager.cpp:47). · r1023: GetFocusWindow ports the raw-flags loop (IgnoreEvents|Invisible) verbatim; with Window::IsReceivingEvents overridden to !IsDisabled the HUD panes stay clickable but never become the focus target. · r1033: DispatchEvent re-ported to WindowManager.cpp:399–474 — gated on EventMgr::MouseDown/FingerDown (module statics); unmatched releases without trackingWin return false; trackingWin receives every event while held (no pos requirement) and a controller release clears it; TouchGesture keeps tracking; empty stack returns false; AllMouseMask restarts TooltipTime and leaves hoverWin; TAB skips the delay; a press sets hoverWin+trackingWin; ESC closes a Disabled-but-not-Ignoring window.",
 			"tests": [
 				"packages/engine/test/gui-windowmanager.test.js",
 				"packages/engine/test/gui-tooltip.test.js",
@@ -1341,7 +1345,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1019: ScreenSize() accessor (WindowManager.h:141) ported — Window::SetPosition reads the manager's screen Region through it.",
+			"notes": "r1019: ScreenSize() accessor (WindowManager.h:141) ported — Window::SetPosition reads the manager's screen Region through it. · r1033: DispatchEvent law comments point at WindowManager.cpp:399–474; trackingWin/hoverWin roles pinned headlessly.",
 			"portPercent": null
 		},
 		"core/GUI/WorldMapControl.cpp": {

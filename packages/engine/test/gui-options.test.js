@@ -28,6 +28,10 @@ import { Sprite2D } from "../src/core/Sprite2D.js";
 
 test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrows", () => {
 	const manager = new WindowManager();
+	// Events flow through the EventMgr exactly like the host loop: it maintains
+	// the MouseDown()/FingerDown() statics the WindowManager gates on
+	// (EventMgr.cpp:279–282, WindowManager.cpp:399–474).
+	const events = new EventMgr({ windowManager: manager });
 	const win = manager.createWindow(0, new Region(20, 10, 150, 70));
 	const slider = new Slider(new Region(10, 10, 60, 20), new Point(3, 3), 10, 5);
 	const knob = new Sprite2D(new Region(1, 1, 5, 5));
@@ -36,17 +40,20 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	win.addSubview(slider);
 	const changes = [];
 	slider.setAction(ControlAction.ValueChange, () => changes.push(slider.getPosition()));
-	manager.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(33, 23), GEM_MB.ACTION, true));
+	events.dispatchEvent({
+		...EventMgr.createMouseBtnEvent(new Point(33, 23), GEM_MB.ACTION, true),
+		buttonStates: GEM_MB.ACTION,
+	});
 	assert.equal(slider.state, SliderImage.GrabbedKnob);
-	manager.dispatchEvent({
+	events.dispatchEvent({
 		type: EventType.MouseMove,
 		pos: new Point(95, 58),
 		buttonStates: GEM_MB.ACTION,
 	});
-	manager.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(95, 58), GEM_MB.ACTION, false));
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(95, 58), GEM_MB.ACTION, false));
 	assert.equal(slider.state, SliderImage.Knob);
 	assert.deepEqual(changes, [4]);
-	manager.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
+	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
 	assert.deepEqual(changes, [4, 3]);
 });
 

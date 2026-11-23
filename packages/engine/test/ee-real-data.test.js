@@ -287,7 +287,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.ok(area.scrollbar.isVisible());
 	const pos = area.convertPointToWindow(new Point(24, 24));
 	assert.equal(
-		win.dispatchEvent({ type: EventType.MouseWheel, pos, delta: new Point(0, -1) }),
+		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, -1) }),
 		true,
 	);
 	assert.equal(area.scrollview.scrollOffset().y, -area.font.LineHeight);

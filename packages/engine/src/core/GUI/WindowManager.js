@@ -14,7 +14,16 @@ import { Point, Region } from "../Region.js";
 import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
-import { EventType, GEM_KEY } from "./EventMgr.js";
+import {
+	AllMouseMask,
+	ControllerButtonDownMask,
+	ControllerButtonUpMask,
+	EventType,
+	eventMaskFromType,
+	fingerDown,
+	GEM_KEY,
+	mouseDown,
+} from "./EventMgr.js";
 import { ViewFlags } from "./View.js";
 import { ModalShadow, Window, WindowFlags } from "./Window.js";
 
@@ -317,18 +326,47 @@ export class WindowManager {
 		}
 	}
 
-	/** DispatchEvent (WindowManager.cpp:399–474), for mouse, key and redraw events. */
+	/** DispatchEvent (WindowManager.cpp:399–474), for mouse, key and redraw events.
+	 * The press/release routing keys off the EventMgr's live button state
+	 * (EventMgr::MouseDown/FingerDown), exactly like upstream. */
 	dispatchEvent(event) {
 		if (event.type === EventType.RedrawRequest) {
 			this.markAllDirty();
 			return true;
 		}
+		const eventMask = eventMaskFromType(event.type);
+		const isControllerButton = eventMask & (ControllerButtonUpMask | ControllerButtonDownMask);
+
+		if (!mouseDown() && !fingerDown() && !isControllerButton) {
+			if (event.type === EventType.MouseUp || event.type === EventType.TouchUp) {
+				// we don't deliver mouse up events if there isn't a corresponding
+				// mouse down (no trackingWin) (WindowManager.cpp:407–417)
+				if (!this.trackingWin) return false;
+				const tracking = this.trackingWin;
+				this.trackingWin = null;
+				if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+				return false; // the final release stays unconsumed
+			}
+			if (event.type !== EventType.TouchGesture) this.trackingWin = null;
+		} else if (event.pos && this.trackingWin && !isControllerButton) {
+			const tracking = this.trackingWin;
+			if (!tracking.isDisabled()) tracking.dispatchEvent(event);
+			return true;
+		}
+
+		// controller button UP: deliver to trackingWin if set, then clear it
+		if (event.type === EventType.ControllerButtonUp && this.trackingWin) {
+			const tracking = this.trackingWin;
+			this.trackingWin = null;
+			if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
+			return true;
+		}
+
+		if (!this.windows.length) return false;
+
 		// Mouse events restart the tooltip clock and re-evaluate hoverWin
 		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.
-		if (
-			(event.type >= EventType.MouseDown && event.type <= EventType.MouseWheel) ||
-			(event.type >= EventType.TouchDown && event.type <= EventType.TouchMove)
-		) {
+		if (eventMask & AllMouseMask) {
 			WindowManager.TooltipTime = this.#milliseconds();
 			if (event.pos) {
 				this.mousePos = event.pos;
@@ -343,21 +381,6 @@ export class WindowManager {
 				WindowManager.TooltipTime -= WindowManager.ToolTipDelay;
 			}
 		}
-		const tracking = this.trackingWin;
-		if (event.type === EventType.MouseUp && !event.buttonStates) {
-			if (!tracking) return false;
-			this.trackingWin = null;
-			if (tracking.isVisible() && !tracking.isDisabled()) this.#dispatchTo(tracking, event);
-			else tracking.cancelPointerTracking();
-			return false; // WindowManager.cpp:409–417 leaves the final release unconsumed.
-		}
-		if (event.pos && tracking) {
-			if (event.buttonStates) {
-				if (!tracking.isDisabled()) this.#dispatchTo(tracking, event);
-				return true;
-			}
-			this.cancelPointerTracking();
-		}
 
 		const modal = this.modalWindow();
 		for (const target of this.nextEventWindows(event)) {
@@ -367,7 +390,11 @@ export class WindowManager {
 			// hover window and, on a press, the tracking window.
 			if (event.pos && target.isVisible()) {
 				this.hoverWin = target;
-				if (event.type === EventType.MouseDown || event.type === EventType.TouchDown) {
+				if (
+					event.type === EventType.MouseDown ||
+					event.type === EventType.TouchDown ||
+					event.type === EventType.ControllerButtonDown
+				) {
 					this.trackingWin = target;
 				}
 			} else if (

@@ -414,7 +414,7 @@ export class Window extends ScrollView {
 					this.#dispatchMouse(tracking, "onMouseUp", pos, event);
 				}
 				return inside || Boolean(tracking);
-			case EventType.MouseWheel:
+			case EventType.MouseScroll:
 				if (!inside) return false;
 				// Window.cpp:557–567 retargets a missing or disabled target to the window.
 				this.#mouseWheelScroll(target && !target.isDisabled() ? target : this, event.delta);

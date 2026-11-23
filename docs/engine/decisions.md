@@ -909,7 +909,7 @@ mouse-dispatch law.
   `Action` enum is the zero-modifier key and anything above one byte is already
   packed.
 - **Dispatch** (`cpp:270–294`): `OnMouseUp` builds `(Click, mod, button,
-  repeats)` from the event, performs it, and clears the action timer; a
+repeats)` from the event, performs it, and clears the action timer; a
   multiple-click without its own handler re-dispatches with `repeats = 1`
   (there is never a triple+ handler). `OnMouseDown` starts the repeat timer only
   for a control with `repeatDelay` set and a handler for the held key.
@@ -936,3 +936,46 @@ mouse-dispatch law.
   control interval, release fire + clear, live retime), disable-clears-timer,
   RETURN, and the touch long-press menu click.
 - Gate: unit 2891/3099/208; with data 3060/3099/39; biome clean; build:web OK.
+
+## 2026-11-23 — EventMgr dispatch re-port: upstream event numbering + input statics (r1033)
+
+The EventMgr had drifted from `core/GUI/EventMgr.cpp` in ways that blocked the
+faithful WindowManager dispatch (`WindowManager.cpp:399–474` gates on
+`EventMgr::MouseDown()`/`FingerDown()`), so it was re-ported in place:
+
+- **EventType numbering** now matches upstream `EventMgr.h:153–179`
+  (`MouseMove=0 … RedrawRequest=13`); `MouseWheel` was renamed `MouseScroll`
+  everywhere (Window, hosts, tests). All masks (`AllMouseMask`, `AllKeyMask`,
+  `AllTouchMask`, controller masks) and `eventMaskFromType` are exported.
+- **Input statics** (`EventMgr.cpp:51–54`, `:155–168`): the port keeps the
+  upstream class statics at module scope — `mouseButtonFlags` (set to
+  `e.buttonStates` for every screen event, `cpp:279–282`), the `fingerStates`
+  map (down adds, up removes, gesture replaces, `cpp:283–305`) — exported as
+  `mouseButtonState`/`mouseDown`/`fingerDown` so the WindowManager queries them
+  without an instance, exactly like upstream.
+- **Shared press-repeat counter** (`EventMgr.cpp:243–265`): presses of the same
+  button within `DCDelay` (250 ms, `cpp:47`) and `MouseClickRadius` (5 px,
+  `EventMgr.h:249`) increment `repeats`; the same count rides the release
+  event. Presses call the `captureMouse`/`stopTextInput` seams; a release with
+  `buttonStates == 0` frees the capture.
+- **Hotkeys** (`cpp:328–354`): keys below `0x20` are refused (returns `false`);
+  a hotkey callback that returns true consumes the event, everything else
+  reaches the WindowManager tap first and the remaining monitors after
+  (`cpp:317–330`).
+- **WindowManager::DispatchEvent** (`WindowManager.cpp:399–474`) is now the
+  upstream algorithm: gated on `!MouseDown() && !FingerDown() && !controller`;
+  an unmatched `MouseUp`/`TouchUp` without `trackingWin` returns `false`; the
+  tracking window gets every event while a button is down (no position
+  requirement); a controller-button release goes to the tracking window and
+  clears it; `TouchGesture` does not clear tracking; `windows.empty()` returns
+  `false`; mouse events restart the tooltip clock and refresh `hoverWin`;
+  TAB skips the tooltip delay; a press makes the target both hover and tracking;
+  ESC closes a Disabled-but-not-Ignoring window.
+- **Test-harness consequence:** tests that dispatched straight to the
+  `WindowManager` bypassed these statics, so input now flows through an
+  `EventMgr` wrapping the manager (the host already does this). `gui-options`
+  was updated accordingly.
+- **Tests:** `gui-eventmgr.test.js` gained pins for the key<0x20 refusal, the
+  press-repeat counter (same button + radius + DCDelay, count riding the
+  release), the MouseDown/FingerDown statics, touch gesture finger bookkeeping,
+  the captureMouse/stopTextInput seams, and the ModState update from key events.

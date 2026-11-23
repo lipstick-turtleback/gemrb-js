@@ -119,7 +119,7 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	// Direct dispatch carries screen-space positions (Window.cpp:515 converts once).
 	const wheel = (x, y) =>
 		win.dispatchEvent({
-			type: EventType.MouseWheel,
+			type: EventType.MouseScroll,
 			pos: new Point(30 + x, 40 + y),
 			delta: new Point(0, -1),
 		});
@@ -286,7 +286,7 @@ test("Window scrolls its root content without moving its template bar or window 
 	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(0, -10));
 	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(72, 0));
 	win.dispatchEvent({
-		type: EventType.MouseWheel,
+		type: EventType.MouseScroll,
 		pos: new Point(35, 25), // screen space; Window converts once
 		delta: new Point(0, -1),
 	});

@@ -335,7 +335,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/chu.js",
+			"target": "packages/engine/src/plugins/CHUImporter/CHUImporter.js",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.h": {
