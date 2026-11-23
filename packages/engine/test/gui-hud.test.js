@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	aiPress,
 	ButtonFlags,
 	ButtonState,
 	bindActionsWindow,
@@ -13,14 +14,17 @@ import {
 	bindMessageWindow,
 	bindPortraitWindow,
 	bootEngine,
+	ColorRed,
 	ControlAction,
 	createWindowFromChu,
+	EventMgr,
 	extToType,
 	GA,
 	GS,
 	IE,
 	Modal,
 	parseChu,
+	restPress,
 	TargetMode,
 	TextArea,
 	TextAreaFlags,
@@ -51,7 +55,15 @@ test("TextArea appends, autoscrolls to the bottom and trims history past 100 lin
 	assert.ok(area.text.endsWith("line 199\n"));
 });
 
-const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const quiet = {
+	warning() {},
+	debug() {},
+	message() {},
+	error() {},
+	once() {},
+	event() {},
+	getLevel: () => 0,
+};
 
 for (const [edition, install, env, packs] of [
 	["classic", "bg2-demo/game", "GRB_TEST_DATA", ["GUIW08", "GUIW"]],
@@ -83,6 +95,10 @@ for (const [edition, install, env, packs] of [
 		}
 		assert.ok(chu, "a GUIW pack is mounted");
 		const manager = new WindowManager();
+		// WindowManager::eventMgr (WindowManager.h:76) — global button hotkeys
+		// (SetHotKey(key, 0, true)) ride the EventMgr's hotkey table.
+		const events = new EventMgr({ getMilliseconds: () => 0 });
+		manager.setEventMgr(events);
 		const loadWindow = (id) =>
 			createWindowFromChu(
 				chu,
@@ -114,7 +130,10 @@ for (const [edition, install, env, packs] of [
 			getFont: eng.cache.peekBamFont,
 			getAnimation: eng.cache.peekBamFactory,
 			getHours: () => hours,
+			getGameTime: () => hours * 300,
 			isPaused: () => paused,
+			getView: (name) => (name === "OPTWIN" ? menu : name === "PORTWIN" ? portraits : null),
+			getPartySize: () => eng.game.getPartySize(false),
 			invoke: (a) => invoked.push(a),
 			getActive: () => active,
 			actions: new Set([
@@ -132,6 +151,32 @@ for (const [edition, install, env, packs] of [
 			pick: (pc, toggle) => picked.push([pc?.InParty, toggle]),
 			openInventory: (pc) => openedInv.push(pc?.InParty),
 			selectAll: () => selectAlls++,
+			setVar: () => {},
+			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
+			getGUIFlags: () => eng.game.controlStatus,
+			gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
+		};
+		// The keymap rows the authored buttons/hotkeys resolve (keymap.2da): the
+		// host's RunFunction seam maps them onto its window actions.
+		const keymapActions = {
+			"GUICommonWindows.CloseTopWindow": "game",
+			"GUIMA.ToggleMapWindow": "map",
+			"GUIJRNL.ToggleJournalWindow": "journal",
+			"GUIINV.ToggleInventoryWindow": "inventory",
+			"GUIREC.ToggleRecordsWindow": "record",
+			"GUIOPT.ToggleOptionsWindow": "options",
+			"GUIMG.ToggleSpellWindow": "wizard",
+			"GUIPR.TogglePriestWindow": "priest",
+		};
+		eng.guiHooks.runKeymapFunction = (moduleName, functionName) => {
+			const row = `${moduleName}.${functionName}`;
+			// MenuWindow rows run the ported GUIScript functions (as the host does).
+			if (row === "MenuWindow.AIPress") return Boolean(aiPress(1, svc));
+			if (row === "MenuWindow.RestPress") return restPress(svc) ?? true;
+			const action = keymapActions[row];
+			if (!action) return false;
+			svc.invoke(action);
+			return true;
 		};
 		const menuBinding = bindMenuWindow(menu, svc);
 		const portraitBinding = bindPortraitWindow(portraits, svc);
@@ -139,11 +184,13 @@ for (const [edition, install, env, packs] of [
 		// MenuWindow.py:128–133 — the party button is disabled and imageless.
 		assert.equal(menu.getControl(8).state, ButtonState.DISABLED);
 		assert.ok(menu.getControl(8).flags & ButtonFlags.NO_IMAGE);
-		// option tooltips + checkbox flags; unsupported actions stay disabled
+		// InitOptionButton gives every option its tooltip and the OPT_BTN value
+		// (MenuWindow.py:65–79); the pressed state is the refresh loop's job.
 		assert.equal(menu.getControl(3).tooltip, eng.getString(16307)); // inventory
-		assert.ok(menu.getControl(3).flags & ButtonFlags.CHECKBOX);
-		assert.equal(menu.getControl(1).state, ButtonState.DISABLED); // map: no action
-		assert.equal(menu.getControl(2).state, ButtonState.DISABLED); // journal: no action
+		assert.equal(menu.getControl(1).tooltip, eng.getString(16310)); // map
+		assert.equal(menu.getControl(2).tooltip, eng.getString(16308)); // journal
+		assert.equal(menu.getControl(3).value, 3); // OPT_BTN = OptionControl['Inventory']
+		// clicking an option button runs its keymap row (SetHotKey(name, True))
 		menu.getControl(3).performAction(ControlAction.Click);
 		menu.getControl(0).performAction(ControlAction.Click);
 		assert.deepEqual(invoked, ["inventory", "game"]);
@@ -166,7 +213,6 @@ for (const [edition, install, env, packs] of [
 
 		// PortraitWindow.py:287–301 — AI toggle and select-all
 		const ai = portraits.getControl(6);
-		assert.ok(ai.flags & ButtonFlags.CHECKBOX);
 		// View::SetTooltip trims (View.cpp:661), so a trailing space in the StrRef is dropped
 		assert.equal(ai.tooltip, eng.getString(15917).trim()); // enable AI
 		ai.performAction(ControlAction.Click);
@@ -217,6 +263,15 @@ for (const [edition, install, env, packs] of [
 		]);
 		assert.deepEqual(openedInv, [1]);
 
+		// PortraitWindow.py:218–220 — the global digit hotkeys select the PC
+		// (GetPortraitButtons :92 + the per-PC binding share 0x31+slot upstream).
+		assert.equal(events.dispatchEvent(EventMgr.createKeyEvent(0x31, true)), true);
+		assert.equal(events.dispatchEvent(EventMgr.createKeyEvent(0x32, true)), true);
+		assert.deepEqual(picked.slice(-2), [
+			[1, false],
+			[2, false],
+		]);
+
 		// selection and target borders, damage and death overlays
 		single = pc1;
 		target = pc2;
@@ -232,6 +287,9 @@ for (const [edition, install, env, packs] of [
 		assert.equal(b0.portrait.hp, hp - 3);
 		assert.equal(b0.portrait.dead, false);
 		pc1.damage(hp, 0, null, 0, 0, 0);
+		// STATE_DEAD itself lands in CheckOnDeath when the death animation ends
+		// (Actor.cpp:5839); set it directly like a finished death.
+		pc1.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.dead, true);
 
@@ -246,6 +304,29 @@ for (const [edition, install, env, packs] of [
 		const cols = eng.isEE ? 4 : 3;
 		assert.equal(icons.length, Math.ceil(5 / cols));
 		assert.equal(icons[0].length, 5 % cols);
+
+		// GemRB.RestParty (GUIScript.cpp:11597–11635): the {Error, ErrorMsg,
+		// Cutscene} dict RealRestPress consumes. Without an area the check is
+		// refused with the MayNotRest StrRef.
+		const refused2 = eng.guiScript.restParty(15, 0, 1);
+		assert.equal(refused2.Error, true);
+		assert.equal(refused2.Cutscene, false);
+		assert.equal(typeof refused2.ErrorMsg, "number");
+		assert.ok(refused2.ErrorMsg > 0, "strings.2da resolves the refusal StrRef");
+		// GemRB.DisplayString (GUIScript.cpp:12033–12064) → the feedback sink
+		const shown = [];
+		eng.onDisplayString = (text) => shown.push(text);
+		eng.guiScript.displayString(refused2.ErrorMsg, ColorRed);
+		assert.deepEqual(shown, [eng.getString(refused2.ErrorMsg)]);
+		eng.onDisplayString = null;
+		// a runnable rest uses only Area|NoRepeats and advances the clock
+		const t0 = eng.game.gameTime;
+		const rested = eng.guiScript.restParty(0, 0, 1);
+		assert.equal(rested.Error, false);
+		assert.equal(rested.ErrorMsg, -1);
+		// Cutscene is Game::RestParty's return (drmtxt/player1d on this install)
+		assert.equal(typeof rested.Cutscene, "boolean");
+		assert.ok(eng.game.gameTime > t0, "the rest advanced the game time");
 	});
 
 	test(`BG2 ${edition} GUIW action bar binds the class row and dispatches actions`, {

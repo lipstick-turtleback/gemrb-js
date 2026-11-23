@@ -13,12 +13,14 @@
 // { gameControl, hasFeature, displaymsg, applySpell, log }; the inventory entry points
 // (DragItem … SetItemIcon) also read { gameData, getGame, itemTypes, setEventFlag }.
 
+import { AnimationFlags } from "../../core/Animation.js";
 import { getPaperdollImages, WeaponType } from "../../core/CharAnimations.js";
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
+import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import {
 	canMoveItem,
@@ -879,6 +881,43 @@ export function setViewTooltip(gs, view, value) {
 	if (typeof value === "number") view.setTooltip(gs.getString ? gs.getString(value) : "");
 	else view.setTooltip(value ?? "");
 	return null;
+}
+
+/** GemRB_Button_SetHotKey (GUIScript.cpp:2950–3005) — the keymap.2da row-name
+ * form the GUIScripts pass (`Button.SetHotKey("Inventory", True)`): resolve the
+ * row, repoint OnPress at the keymap function (GUIScript.cpp:2986–2996 import +
+ * SetAction) and bind the row's key (:3000 SetHotKey). */
+export function setKeymapHotKey(gs, btn, name, global = false) {
+	const func = gs.keyMap?.lookupFunction?.(String(name).toLowerCase());
+	if (!func) {
+		// GUIScript.cpp:2977–2980 logs a missing entry at DEBUG and returns None.
+		Log(LogLevel.DEBUG, "GUIScript", "SetHotKey: no keymap entry for {}", name);
+		return null;
+	}
+	btn.setAction(ControlAction.Click, () => gs.runKeymapFunction?.(func.moduleName, func.function));
+	btn.setHotKey(func.key, 0, global);
+	return btn;
+}
+
+/** GemRB_Button_SetAnimation (GUIScript.cpp:3583–3650) string form: the BAM
+ * cycle becomes a SpriteAnimation; the GAMEANIM flag (Animation::Flags::Unused
+ * repurposed) selects game-clock playback, which is why it is masked back out
+ * of the stored flags (:3636–3640). */
+export function setAnimation(gs, btn, resref, cycle = 0, flags = 0) {
+	if (!btn) return scriptError("SetAnimation", "no button");
+	if (resref === null || resref === undefined) {
+		btn.setAnimation(null);
+		return null;
+	}
+	const af = gs.gameData.getFactoryResource(resref, SClassID.IE_BAM_CLASS_ID, false);
+	if (!af) return scriptError("Button_SetAnimation", `${resref} BAM not found!`);
+	const anim = af.getCycle?.(cycle);
+	if (!anim) return scriptError("Button_SetAnimation", `${resref} cycle ${cycle} missing`);
+	anim.fps = af.fps;
+	anim.flags = (flags | AnimationFlags.Active) & ~AnimationFlags.Unused;
+	anim.gameAnimation = Boolean(flags & AnimationFlags.Unused);
+	btn.setAnimation(new SpriteAnimation(anim));
+	return btn;
 }
 
 /** GControl.SetBAM (GUIClasses.py:343–344) — SetPicture(GetSprite(...)). */

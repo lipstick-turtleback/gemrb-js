@@ -1093,3 +1093,68 @@ every upstream method except the debug-only GameControl helpers.
 - **Tests:** `gui-view.test.js` pins window rebinding, screen conversions, the
   proxy chain, both wheel paths (raw vs step, bubble, proxy) and the cursor
   precedence.
+
+## 2026-11-24 — Authored menu/portrait/clock panes bound to the CHU HUD; keymap and RestParty/DisplayString law (r1037)
+
+The left (OptionsWin, window 0) and right (PortraitWin, window 1) BG2 gameplay
+panes now run the authored GUIScript laws against the engine's window stack
+instead of host ad-hoc handlers. Both are pinned on the classic demo and the EE
+installation (`gui-hud.test.js`).
+
+- **MenuWindow** (`GUIScripts/MenuWindow.py:65–79,81–229,232–254,256–275,277–305,307–333`):
+  `InitOptionButton` sets the tooltip, binds the keymap row name via
+  `Button.SetHotKey(Index, True)` and the `OPT_BTN` var; normal games set no
+  CHECKBOX directive — the pressed state is the refresh loop's (the test pins
+  tooltip + OPT_BTN + keymap-routed click instead). `AIPress` toggles
+  `GS_PARTYAI` through `GameSetScreenFlags` (XOR), sets the `AI` var and the
+  `15917/15918` tooltips; `OnLockViewPress` rides the `SF_*` view flags (0/1 per
+  `GUIDefines.py:188–189`); `RestPress` closes the top window, waits two
+  `SetTimedEvent` frames for RunRestScripts, then `RestParty(15, dream, 1)` and
+  shows a refusal with `DisplayString(ErrorMsg, ColorRed)`.
+- **Clock** (`GUIScripts/Clock.py:10–52`): new `Clock.js` — `CGEAR` ring drawn as
+  a game-clock animation, the BG2 `CPEN` hand as a same-frame sub-button, and the
+  `CDIAL` frame `(hour+12)%24` with tooltip `16041` refreshed each game hour.
+- **PortraitWindow** (`GUIScripts/PortraitWindow.py:83–304,316–397`): the six
+  authored slots get the `'1'..'6'` global hotkeys and the `portrait` var (the
+  button Value is the party slot); `SetupPortraitButton` sets PICTURE/ALIGN flags,
+  LOCKED state, the ANCHOR inset (`7,7` on BG2), click/shift/control pick, the
+  right-press `OpenInventoryWindowClick` law (open, selection goes through the
+  host's `SELECT_REPLACE`), portrait-to-portrait drag swap, hover locate and the
+  per-PC digit hotkey (`'0'` for slot 10). Green/yellow selected/target borders
+  are engine `Button` borders; visibility follows the bag-open/dead-in-store
+  rules and the status icons pack per 3 (classic) or 4 (EE) columns.
+- **Hotkeys** (`core/GUI/Button.cpp:22,39–47,690–724`, `WindowManager.h:76`):
+  `Button.SetHotKey`/`UnregisterHotKey`/`HandleHotKey` ported; global bindings
+  register on the EventMgr hotkey table, so the portrait digits select PCs from
+  anywhere (pinned through a real `EventMgr` dispatch). `WindowManager` gains the
+  `setEventMgr` seam because the host owns the EventMgr instance.
+- **GUIScript bindings** (`plugins/GUIScript/GUIScript.cpp:2950–3005,3583–3650,
+11597–11635,12033–12064`): `GemRB_Button_SetHotKey` row-name form (lookup row,
+  repoint OnPress at the keymap function, bind the row key), `Button_SetAnimation`
+  (the `A_ANI_GAMEANIM` flag reuses `Animation::Flags::Unused`), `GemRB.RestParty`
+  returning `{ Error, ErrorMsg, Cutscene }` with `RestChecks.Area|NoRepeats` on a
+  runnable rest, and `GemRB.DisplayString` to the feedback sink.
+- **Keymap seam** (`core/KeyMap.cpp:94–128`, `core/GUI/GameControl.cpp:704–809`):
+  `GameControl.OnKeyPress` resolves group-0 rows on the default branch (and
+  `group<<20` with modifiers) through `KeyMap.ResolveKey → RunFunction`; the host
+  maps the ported rows onto `hudServices` (`MenuWindow.AIPress/RestPress`,
+  `GUICommonWindows.CloseTopWindow`, the `GUIMA/JRNL/INV/REC/OPT/MG/PR` toggles)
+  and boot logs every row with no consumer at WARNING (rule 12).
+
+**Split of the two flag vocabularies** (correction this round): `GS_*` bits are
+saved game control status (`Game::SetControlStatus`, `GUIScript.cpp:3136–3143`);
+`SF_*` bits are the GameControl's view screen flags (`GUIScript.cpp:3164–3170`).
+`SF_CENTERONACTOR/ALWAYSCENTER` are 0/1 (indices), not the old 2/4.
+
+**Host deviations (interim, documented at the seam):** the DOM top windows
+(inventory/record/options) are stand-ins queried as truthy `WIN_INV`/`WIN_STORE`/
+`WIN_RECORD`; `WINHEAL` and the rest return null, so the store/dead visibility
+rule treats them as closed until the authored windows land. Map/journal/spell
+rows resolve but `hud.invoke` logs "no host window yet". Edge scrolling is
+temporarily off in `apps/game/main.js` with `edgeScrollOffset = -1e7` while the
+CHU HUD owns the screen: `OnGlobalMouseMove` insets the mask with
+`ExpandAllSides(-offset)` (`GameControl.js:913–942`, `GameControl.cpp:1667–1714`),
+so a negative offset grows the mask beyond every position (no scroll), whereas
+the earlier positive value shifted it and made the world drift to the top-left
+for every mouse position. The engine law itself stays faithful — the positive
+offset case is still pinned in `gamecontrol-input.test.js`.

@@ -4,6 +4,7 @@
 // the view projection of the engine's GUI model (rule 5); the engine owns the controls.
 
 import {
+	aiPress,
 	BitOp,
 	ButtonFlags,
 	ButtonState,
@@ -40,6 +41,7 @@ import {
 	Point,
 	parseChu,
 	Region,
+	restPress,
 	ScrollView,
 	STRING_FLAGS,
 	TextContainer,
@@ -503,6 +505,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		windowManager: manager,
 		getMilliseconds: () => Date.now(),
 	});
+	// WindowManager::eventMgr (WindowManager.h:76) — Button::SetHotKey(..., global)
+	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
+	manager.setEventMgr(events);
 	// GameControl registers two event taps on the EventMgr (GameControl.cpp:116–118):
 	// OnGlobalMouseMove for MouseMoveMask and DispatchEvent for KeyDownMask. Taps see
 	// every event after the WindowManager and cannot consume it (EventMgr.cpp:317–330),
@@ -629,20 +634,105 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	syncActionInput();
 
 	const hud = services.hud;
+	// Interface::GetView (known windows the GUIScripts query). The host's DOM top
+	// windows only need a truthy stand-in: the ported laws test truthiness
+	// (PortraitWindow.py:389–392).
+	const HOST_VIEW = Object.freeze({});
+	const hudView = (name) => {
+		switch (name) {
+			case "OPTWIN":
+				return menuWin;
+			case "PORTWIN":
+				return partyWin;
+			case "ACTWIN":
+				return actWin;
+			case "MSGWIN":
+				return msgWin;
+			default:
+				break;
+		}
+		const active = hud?.getActive?.(); // GUICommonWindows guiActiveKey analogue
+		if (name === "WIN_INV") return active === "inventory" || active === "store" ? HOST_VIEW : null;
+		if (name === "WIN_STORE") return active === "store" ? HOST_VIEW : null;
+		if (name === "WIN_RECORD") return active === "record" ? HOST_VIEW : null;
+		// WINHEAL and the other authored windows have no host stand-in yet; the laws
+		// treat that as closed (documented deviation, r1037).
+		return null;
+	};
+	/** GamePause (GUIScript.cpp): 0/unset = unpause, 1 = pause, 2 = toggle. */
+	const gamePause = (mode) =>
+		eng.setPause(mode === 2 ? !eng.isPaused() : mode === 1, { forced: true });
 	const hudServices = hud && {
 		...hud,
+		// GameControlLocateActor (GameControl.cpp:1211–1220) → the host's locate seam.
+		locateActor: (pcID) => hud.locatePortrait?.(pcID),
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,
+		// GameCheck (GameCheck.py). The EE installation is "BG2OrEE": gears on, no
+		// HOW, no IWD/PST-specific rows.
+		isBG1: false,
+		isIWD1: false,
+		isIWD2: false,
+		isPST: false,
+		isBG2OrEE: true,
+		hasHOW: false,
+		gears: true,
+		maxPartySize: 6,
 		getFont,
 		getAnimation: eng.cache.peekBamFactory,
 		getHours: () => eng.time.getHour(eng.game.gameTime),
 		isPaused: () => eng.isPaused(),
+		getView: hudView,
+		getPartySize: () => eng.game.getPartySize?.(false) ?? 0,
+		// GameSetScreenFlags/GetGUIFlags (GS_* — Game::SetControlStatus, Game.cpp:1405)
+		// are the saved pane flags; GameControlSetScreenFlags (SF_*) is the view's.
+		setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
+		getGUIFlags: () => eng.game.controlStatus,
+		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
+		setVar: (name, value) => eng.dictionary.set(name, String(value)),
+		closeTopWindow: () => hud.closeTop?.(),
+		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
+		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
+		gamePause,
+		getGameTime: () => eng.game.gameTime,
+		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
+		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
+		// RunRestScripts: the area rest scripts are not ported yet (boot-plan), so the
+		// RestPress law falls back to the 2-frame RealRestPress timer.
+		runRestScripts: () => {
+			mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "RunRestScripts has no port consumer yet");
+			return false;
+		},
+		displayString: (ref, color) => eng.guiScript.displayString(ref, color),
 	};
 	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);
 	// the portrait face itself is a Button picture, drawn by Button::DrawSelf.
 	const hudBinding = bindMenuWindow(menuWin, hudServices);
 	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
+	// Interface::RunFunction (the keymap/SetHotKey seam): ported GUIScripts run
+	// against hudServices; windows the host still mirrors go through its action
+	// dispatch (hud.invoke). Unmapped rows fall through and boot logs them.
+	const keymapHandlers = hudServices && {
+		"MenuWindow.RestPress": () => restPress(hudServices),
+		"MenuWindow.AIPress": () => aiPress(1, hudServices),
+		"GUICommonWindows.CloseTopWindow": () => hudServices.closeTopWindow(),
+		"GUIMA.ToggleMapWindow": () => hud.invoke("map"),
+		"GUIJRNL.ToggleJournalWindow": () => hud.invoke("journal"),
+		"GUIINV.ToggleInventoryWindow": () => hud.invoke("inventory"),
+		"GUIREC.ToggleRecordsWindow": () => hud.invoke("record"),
+		"GUIOPT.ToggleOptionsWindow": () => hud.invoke("options"),
+		"GUIMG.ToggleSpellWindow": () => hud.invoke("wizard"),
+		"GUIPR.TogglePriestWindow": () => hud.invoke("priest"),
+	};
+	if (keymapHandlers) {
+		eng.guiHooks.runKeymapFunction = (moduleName, functionName) => {
+			const handler = keymapHandlers[`${moduleName}.${functionName}`];
+			if (!handler) return false; // boot logs the unhandled row (rule 12)
+			handler();
+			return true;
+		};
+	}
 
 	// Interim host overlay (retires when the engine draws these): the dead
 	// tint, the red HP damage flash and the status-icon rows that the DOM

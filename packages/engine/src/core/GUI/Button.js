@@ -16,7 +16,7 @@ import { Color, ColorBlack, ColorWhite } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
-import { GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { ColorAnimation, globalColorCycle } from "./GUIAnimation.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
@@ -81,6 +81,8 @@ export const ButtonState = Object.freeze({
 export class Button extends Control {
 	/** drawLabel logs a missing font once per instance (host wiring guard, rule 12). */
 	#warnedNoFont = false;
+	/** HotKeyCallback (Button.cpp:22) — one stable callback keeps (un)registration exact. */
+	#hotKeyCallback = null;
 
 	constructor(frame) {
 		super(frame);
@@ -107,6 +109,9 @@ export class Button extends Control {
 		this.overlayAnim = new ColorAnimation();
 		this.animation = null; // Holder<SpriteAnimation> (Button.h:169); null = unset.
 		this.pulseBorder = false; // pulseBorder (Button.cpp:156).
+		// hotKey (Button.h:189) — the binding SetHotKey installed; null = none.
+		this.hotKey = null;
+		this.#hotKeyCallback = (e) => this.handleHotKey(e);
 	}
 
 	/**
@@ -182,6 +187,64 @@ export class Button extends Control {
 	/** DoToggle (Button.cpp:592–595). */
 	doToggle() {
 		this.updateDictValue();
+	}
+
+	/** UnregisterHotKey (Button.cpp:39–47). The C++ destructor calls it for global
+	 * bindings; here it is also the re-bind preamble of SetHotKey. */
+	unregisterHotKey() {
+		const hotKey = this.hotKey;
+		if (!hotKey) return;
+		this.hotKey = null;
+		if (hotKey.global) {
+			this.getWindow()?.manager?.events?.unRegisterHotKeyCallback(
+				this.#hotKeyCallback,
+				hotKey.key,
+				hotKey.mod,
+			);
+		} else {
+			this.window?.unRegisterHotKeyCallback(this.#hotKeyCallback, hotKey.key);
+		}
+	}
+
+	/** SetHotKey (Button.cpp:690–711). A global binding rides the EventMgr hotkey
+	 * table (WindowManager.h:76 owns the EventMgr); a local one lives on the
+	 * window's key map (Window::RegisterHotKeyCallback). Key 0 clears. */
+	setHotKey(key, mod = 0, global = false) {
+		this.unregisterHotKey();
+		if (!key) return true; // Button.cpp:694–696
+		if (global) {
+			const events = this.getWindow()?.manager?.events;
+			if (!events?.registerHotKeyCallback(this.#hotKeyCallback, key, mod)) {
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"button {} global hotkey 0x{} not registered",
+					this.controlId ?? "",
+					key.toString(16),
+				);
+				return false;
+			}
+		} else if (!this.window?.registerHotKeyCallback(this.#hotKeyCallback, key)) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"button {} hotkey 0x{} has no window",
+				this.controlId ?? "",
+				key.toString(16),
+			);
+			return false;
+		}
+		this.hotKey = { key, mod, global };
+		return true;
+	}
+
+	/** HandleHotKey (Button.cpp:713–724): a key-down toggles and fires the action. */
+	handleHotKey(event) {
+		if (this.isReceivingEvents() && event.type === EventType.KeyDown) {
+			this.doToggle();
+			return this.performAction();
+		}
+		return false;
 	}
 
 	/** WillDraw (Button.cpp:85–93): a finished sprite animation becomes a static Picture. */

@@ -785,6 +785,16 @@ async function boot(gameFilesystem, label, source = {}) {
 	const gc = eng.control;
 	const vp = gc.viewport;
 	gc.setFrameSize(canvas.width, canvas.height);
+	// TEMP (owner): edge scrolling is off until the CHU HUD owns the screen.
+	// Upstream's GameControl frame is the whole window (GameControl.cpp:1667–1714),
+	// so a pointer can never leave it; the interim DOM layout lets the pointer sit
+	// outside the canvas, and the host then reports positions outside the frame.
+	// OnGlobalMouseMove insets the mask by ExpandAllSides(-EdgeScrollOffset), so a
+	// NEGATIVE offset grows it symmetrically: mask.x = frame.x + offset stays left
+	// of every position and mask.x + w = frame.right - offset stays right of every
+	// position, i.e. no edge scroll. (A positive offset shifts the mask instead and
+	// makes every position scroll up-left.) Remove when the frame covers the viewport.
+	gc.edgeScrollOffset = -1e7;
 
 	// Area floor (ARE -> WED -> TIS) + searchmap through the core pipeline.
 	let area = await composeAreaView({
@@ -1433,6 +1443,11 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
+		if (!menuActions[action]) {
+			// The keymap row resolved (keymap.2da) but the host has no window for it yet.
+			mainLogger.event(LOG_LEVEL.WARNING, "GUI", { action }, "Menu action has no host window yet");
+			return;
+		}
 		if (action === "wizard" || action === "priest") guiPreview?.close();
 		if (action !== "pause" || !guiPreview) void menuActions[action]?.();
 	};
@@ -1473,6 +1488,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		swapPortraits(from, to) {
 			if (!isWorldInputBlocked() && canUseHUD()) eng.game.swapPCs(from, to);
+		},
+		// GUICommonWindows.CloseTopWindow (GUICommonWindows.py:130–135): the focused
+		// top window closes; the G keymap row and the Escape path share it.
+		closeTop() {
+			if (!guiActiveKey) {
+				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "CloseTopWindow: no top window is open");
+				return;
+			}
+			guiPreview?.close?.();
 		},
 	};
 	eng.guiHooks.updateActionBar = () => bottomPane?.refresh();
@@ -2129,7 +2153,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		const guiKey = ev.key.toLowerCase();
 		if (guiActiveKey === "load" || guiActiveKey === "save") return;
 		const topWindow = { i: "inventory", r: "record", o: "options" }[guiKey];
-		if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && topWindow) {
+		if (!hudCanvas && !ev.ctrlKey && !ev.altKey && !ev.metaKey && topWindow) {
 			if (!ev.repeat) void openTopWindow(topWindow);
 			ev.preventDefault();
 			return;
@@ -2146,7 +2170,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
-		if (guiKey === "z" && plain) {
+		// With the CHU HUD the authored keymap owns these keys (KeyMap → RunFunction →
+		// MenuWindow.RestPress etc.), so the interim host shortcuts stand down.
+		if (!hudCanvas && guiKey === "z" && plain) {
 			eng.restParty(); // refusal reasons and the result go to the game log
 			ev.preventDefault();
 			return;
@@ -2158,7 +2184,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			p: "spells",
 			b: "store",
 		};
-		if (plain && uiWindow[guiKey]) {
+		if (!hudCanvas && plain && uiWindow[guiKey]) {
 			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
 			else if (guiKey === "w" || guiKey === "p") gameUI.openSpells?.(guiKey === "w" ? 1 : 0);
 			else gameUI.toggle(uiWindow[guiKey]);
@@ -2206,6 +2232,20 @@ async function boot(gameFilesystem, label, source = {}) {
 			gc.clearMouseState();
 			releaseScrollKeys();
 			gc.displayHeadHPNames(false);
+		},
+		{ signal: keyboard.signal },
+	);
+	// Leaving the window stops mousemove reports (SDL behaves the same), so an
+	// edge-scroll vector computed on the last move would keep panning forever.
+	// Drop mouse state and the viewport vector unless a drag is still in progress.
+	document.addEventListener(
+		"mouseleave",
+		(ev) => {
+			if (ev.buttons) return;
+			pressed = 0;
+			auxiliaryPress = null;
+			gc.vpVector.x = 0;
+			gc.vpVector.y = 0;
 		},
 		{ signal: keyboard.signal },
 	);

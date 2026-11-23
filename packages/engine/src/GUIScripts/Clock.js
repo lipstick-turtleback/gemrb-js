@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/Clock.py — the pause dial (CGEAR ring + CDIAL hour face).
+
+import { AnimationFlags } from "../core/Animation.js";
+import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { ViewFlags } from "../core/GUI/View.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
+import { setAnimation, setBAM, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+
+/** Interface::GamePause modes used by the dial (Clock.py:20 `GemRB.GamePause(2, 0)`). */
+export const GEM_PAUSE_ONCE = 2;
+
+/** CreateClockButton (Clock.py:10–28). svc seams: getAnimation, gamePause,
+ * isIWD2, isBG2OrEE, getMilliseconds, isPaused, getView, setGamedaysAndHourToken. */
+export function createClockButton(button, svc) {
+	if (!button) return null;
+
+	// Clock.py:14 IE_GUI_BUTTON_PICTURE | IE_GUI_BUTTON_NORMAL ("NORMAL" is 0).
+	button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+	// Clock.py:17 Button.SetAnimation("CGEAR", 0, A_ANI_GAMEANIM) — A_ANI_GAMEANIM
+	// (GUIDefines.py:170) is the repurposed Animation::Flags::Unused.
+	setAnimation(svc.gs, button, "CGEAR", 0, AnimationFlags.Unused);
+	button.setState(ButtonState.UNPRESSED); // SetState(IE_GUI_BUTTON_ENABLED)
+	button.setAction(ControlAction.Click, () => svc.gamePause?.(GEM_PAUSE_ONCE, 0));
+	if (svc.isIWD2) {
+		// Clock.py:21–22 — no button depression; the timer is an inset stone planet.
+		button.setState(ButtonState.LOCKED);
+	} else if (svc.isBG2OrEE) {
+		// Clock.py:23–26 — the CPEN hand is a same-frame sub-button: Button.CreateButton
+		// (GUIClasses.py:352–355) copies the parent frame with x=y=0.
+		const pen = new Button(new Region(0, 0, button.frame.w, button.frame.h));
+		pen.controlId = 0x10000009;
+		button.addSubview(pen);
+		pen.setFlags(ButtonFlags.PICTURE | ViewFlags.IgnoreEvents, BitOp.OR);
+		setAnimation(svc.gs, pen, "CPEN", 0, AnimationFlags.Unused);
+	}
+
+	updateClock(svc); // Clock.py:28
+	return button;
+}
+
+/** UpdateClock (Clock.py:30–52) — the hour face on the options or actions pane.
+ * Returns true when a dial was found and refreshed. */
+export function updateClock(svc) {
+	const optionsWin = svc.getView?.("OPTWIN");
+	const actionsWin = svc.getView?.("ACTWIN");
+
+	let clock = null;
+	if (optionsWin) {
+		if (svc.isIWD2) clock = optionsWin.getControl(10);
+		else if (optionsWin.getControl(9)) clock = optionsWin.getControl(9);
+		if (clock && !clock.isVisible()) clock = null;
+	}
+	if (!clock && actionsWin) clock = actionsWin.getControl(62);
+	if (!clock) return false;
+
+	// Clock.py:48–51 — one CDIAL frame per game hour ("(Hours+12)%24" maps midnight
+	// to the top of the dial). SetGamedaysAndHourToken refreshes the tokenised
+	// tooltip, so the string is refetched afterwards.
+	const hours = Math.trunc(((svc.getGameTime?.() ?? 0) % 7200) / 300);
+	svc.setGamedaysAndHourToken?.();
+	setBAM(svc.gs, clock, "CDIAL", 0, Math.trunc((hours + 12) % 24));
+	setViewTooltip(svc.gs, clock, 16041);
+	return true;
+}
+
+/** The dial is a plain refresh hook for hosts that poll it: returns true when
+ * the target exists and the hour changed since the last call. */
+export function makeDialRefresher(svc) {
+	let lastHour = null;
+	return () => {
+		const clock = svc.getView?.("OPTWIN")?.getControl?.(svc.isIWD2 ? 10 : 9);
+		if (!clock?.isVisible()) return false;
+		const hours = Math.trunc(((svc.getGameTime?.() ?? 0) % 7200) / 300);
+		if (hours === lastHour) return false;
+		lastHour = hours;
+		if (!updateClock(svc)) {
+			Log(LogLevel.DEBUG, "Clock", "dial refresh found no clock control");
+			return false;
+		}
+		return true;
+	};
+}

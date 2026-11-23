@@ -75,6 +75,17 @@ export class WindowManager {
 		// FadeColor (WindowManager.h) — screen-wide fade tint drawn over the game
 		// window when non-transparent (screen fade system; host sets it).
 		this.fadeColor = ColorBlack;
+		// EventMgr eventMgr (WindowManager.h:76). Upstream the manager owns the
+		// EventMgr it registers its own tap on; this port's host constructs the
+		// EventMgr (it also wires the GameControl taps) and attaches it here so
+		// Button::SetHotKey's global branch can reach it.
+		this.events = null;
+	}
+
+	/** Port seam for the WindowManager-owned `EventMgr eventMgr` member
+	 * (WindowManager.h:76): the host attaches the instance it dispatches through. */
+	setEventMgr(events) {
+		this.events = events;
 	}
 
 	/** SetTooltipDelay (WindowManager.cpp:31–34). */

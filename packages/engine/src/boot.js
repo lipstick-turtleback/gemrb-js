@@ -2005,6 +2005,11 @@ export async function bootEngine({
 		updateActionBar: null,
 		resolveKey: null,
 		pulsateBorder: null,
+		// Python imports a keymap row's module and calls the function
+		// (GUIScript.cpp:2986–2996). Engine-owned rows run in boot; the windows the
+		// host owns (GUIINV/GUIREC/GUIMA/GUIOPT, MenuWindow rest/AI …) come back
+		// through this hook, which returns true when it handled the function.
+		runKeymapFunction: null,
 	};
 	// The browser measures refresh after boot. Until GUIOPT supplies a live
 	// speed, derive Interface::Main's step from the current measurement.
@@ -3020,7 +3025,57 @@ export async function bootEngine({
 		setEventFlag: (flag) => {
 			eventFlag |= flag;
 		},
+		/** GemRB.RestParty (GUIScript.cpp:11597–11635) — the dict the Rest button's
+		 * law consumes (MenuWindow.py:315–333): check first, return { Error, ErrorMsg,
+		 * Cutscene }. ErrorMsg is a StrRef; the caller displays it. */
+		restParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
+		/** GemRB.DisplayString (GUIScript.cpp:12033–12064): strref + color → the
+		 * message window (MenuWindow.py:331 passes ColorRed). */
+		displayString: (ref, color) => displaymsg.displayStringRef(ref, color),
+		/** Interface::GetKeyMap (Interface.h:490) — the installation keymap the
+		 * GUIScripts' SetHotKey(name) resolves (GUIScript.cpp:2972). Declared below;
+		 * the getter runs only after boot. */
+		get keyMap() {
+			return keyMap;
+		},
+		/** The GUIScript-side RunFunction: SetHotKey(name) repointed a button's
+		 * OnPress at its keymap function (GUIScript.cpp:2986–2996), so clicking the
+		 * button runs the same row the key does. */
+		runKeymapFunction: (moduleName, functionName) => runKeymapFunction(moduleName, functionName),
 	};
+
+	/** GemRB_RestParty (GUIScript.cpp:11597–11635): CanPartyRest decides, the
+	 * reason becomes ErrorMsg; a runnable rest uses only Area|NoRepeats and
+	 * returns whether presentation started a dream cutscene. */
+	function restPartyScript(flags, dream, hp) {
+		const err = {};
+		const cannotRest = !gameRef.game.canPartyRest(flags, err);
+		if (cannotRest) return { Error: true, ErrorMsg: restErrorRef(err.reason), Cutscene: false };
+		const remaining = flags & (RestChecks.Area | RestChecks.NoRepeats);
+		return { Error: false, ErrorMsg: -1, Cutscene: gameRef.game.restParty(remaining, dream, hp) };
+	}
+
+	/** GUIScript.cpp:11622–11627: an unresolved reason falls back to MayNotRest
+	 * (NO_REST on builds without the AREA_OVERRIDE feature; this port resolves
+	 * the strings.2da entry first). */
+	function restErrorRef(reason) {
+		if (typeof reason === "number" || typeof reason === "bigint") return Number(reason);
+		const idx = typeof reason === "string" ? HCStrings[reason] : undefined;
+		if (idx !== undefined && strRefs.loadedTable) {
+			const ref = strRefs.get(idx, null);
+			if (ref !== -1) return ref;
+		}
+		const fallback = strRefs.loadedTable ? strRefs.get(HCStrings.MayNotRest, null) : -1;
+		if (fallback === -1) {
+			logger.event(
+				LOG_LEVEL.WARNING,
+				"GUIScript",
+				{ reason },
+				"RestParty error has no resolveable strref (strings.2da unavailable)",
+			);
+		}
+		return fallback;
+	}
 
 	/** Interface::HandleEvents (Interface.cpp:716–805) — the target-mode slice. EF_ACTION
 	 * (the action bar refresh) is the host GUI's. */
@@ -3361,17 +3416,8 @@ export async function bootEngine({
 				stream.close();
 			}
 		},
-		runFunction() {
-			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
-			// Worldm25 and the start screen's oldgame var. This host has no
-			// start screen, so use the active campaign and ToB-only GAM expansion.
-			const tobCampaign =
-				upper(worldMapRef) === "WORLDM25" ||
-				upper(game.currentCampaign) === "TOB" ||
-				game.expansion >= 5;
-			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
-			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
-			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+		runFunction(moduleName, functionName) {
+			runKeymapFunction(moduleName, functionName);
 		},
 	});
 	keyMap.initializeKeyMap("keymap.ini", "keymap");
@@ -3382,9 +3428,38 @@ export async function bootEngine({
 		binding.group === 0
 			? binding.key
 			: null;
-	// Only GUISAVE's authored shortcut has a consumer here. Other mapped keys
-	// still flow to the existing hotkey script and browser UI paths.
-	guiHooks.resolveKey = (key, group) => key === quickSaveKey && keyMap.resolveKey(key, group);
+	/** The keymap row's module function (KeyMap::ResolveName → Interface's script
+	 * dispatch). GUISAVE is engine-owned; every other row belongs to a host window
+	 * until the GUIScripts that own it are ported. Unhandled rows are logged and
+	 * reported unhandled (rule 12) — the key itself is still consumed, exactly like
+	 * a resolved keymap key upstream. */
+	function runKeymapFunction(moduleName, functionName) {
+		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
+			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
+			// Worldm25 and the start screen's oldgame var. This host has no
+			// start screen, so use the active campaign and ToB-only GAM expansion.
+			const tobCampaign =
+				upper(worldMapRef) === "WORLDM25" ||
+				upper(game.currentCampaign) === "TOB" ||
+				game.expansion >= 5;
+			const oldGame = dictionary.get("oldgame") ?? (tobCampaign ? 0 : 1);
+			const isTOB = oldGame === 0 && scheduler.hasSync("worldm25", extToType("wmp"));
+			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+			return true;
+		}
+		if (guiHooks.runKeymapFunction?.(moduleName, functionName) === true) return true;
+		logger.event(
+			LOG_LEVEL.WARNING,
+			"KeyMap",
+			{ moduleName, functionName },
+			"keymap function {} has no port consumer",
+			`${moduleName}.${functionName}`,
+		);
+		return false;
+	}
+	// KeyMap::ResolveKey (GameControl.cpp:704–725, :803–806): every group-0 row is
+	// the keymap's, not only the quick-save shortcut.
+	guiHooks.resolveKey = (key, group) => keyMap.resolveKey(key, group);
 
 	const readCampaignWorldMap = (bytes) =>
 		buildWorldMapArray(parseWmp({ name: `${worldMapRef}.wmp`, bytes }), {
@@ -3586,6 +3661,9 @@ export async function bootEngine({
 			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),
 		saveGameSlot,
 		quickSaveKey,
+		/** core->GetKeyMap (Interface.h:490) — the GUIScripts resolve SetHotKey
+		 * row names and the host checks authored key bindings through it. */
+		keyMap,
 		set onSaveRequested(callback) {
 			onSaveRequested = callback;
 		},
