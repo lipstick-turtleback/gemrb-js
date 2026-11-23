@@ -226,7 +226,14 @@ export {
 	TargetMode,
 } from "./core/GUI/GameControl.js";
 export { ColorAnimation, ColorCycle, globalColorCycle } from "./core/GUI/GUIAnimation.js";
-export { getGuiDictionary, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
+export {
+	getControl,
+	getControlRef,
+	getGuiDictionary,
+	registerScriptableControl,
+	registerScriptableWindow,
+	setGuiDictionary,
+} from "./core/GUI/GUIScriptInterface.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
 export { Progressbar } from "./core/GUI/Progressbar.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";

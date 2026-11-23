@@ -860,3 +860,34 @@ is the single EventMgr law.
   AddSubviewInFrontOfView stacking order, and the selection mirroring into the
   dictionary.
 - Gate: unit 2876/3084/208; with data 3045/3084/39.
+
+## 2026-11-23 — Control scripting ids: composite key + RegisterScriptableControl (r1031)
+
+`core/GUI/GUIScriptInterface.cpp` control half + CHUImporter wiring.
+
+- **ModifiedCtrlIdForWin** (`cpp:10–19`): a control aliased on a window is keyed
+  by the window id in the upper 32 bits, the plain control id in the low 32, and
+  the MSB set (so control 0 on window 0 stays distinct from a raw view id 0).
+  ScriptingId is `uint64_t` (`ScriptEngine.h:20`), so the port composes the key
+  with BigInt; windowless controls keep their plain numeric key in the global
+  `Control` group.
+- **GetControlRef/GetControl** (`cpp:21–42`): resolve through the window's own
+  scripting group (the window's first alias) when a window is given, else the
+  global `Control` group.
+- **RegisterScriptableControl** (`cpp:59–79`): alias under the window pack with
+  the composite key; `ControlID` is then set from the low 32 bits
+  (`(ieDword) id`, `cpp:72`) so GUIScript-visible ids stay the authored ones.
+  With `existing`, the alias is replaced in place — and, as upstream
+  (`View.cpp:894–912`), only when the old ref belongs to the same view.
+- **CHUImporter wiring** (`CHUImporter.cpp:372,466`): every instantiated control
+  is registered after window attachment and linking; a text-area-linked
+  scrollbar is registered too (upstream's "we still allow GUIScripts to get
+  ahold of it") and resolves under the window pack because `SetScrollbar` has
+  already parented it into the scroll view. Synthetic CHU control literals
+  without an id default to 0 at this boundary.
+- **Tests:** `gui-scripting-controls.test.js` pins the key composition (upper
+  window bits, MSB flag, 32-bit truncation), pack registration and lookup,
+  per-window independence for the same control id, duplicate refusal, in-place
+  replacement (including the wrong-owner refusal), the global windowless group,
+  and the CHUImporter integration incl. the linked scrollbar.
+- Gate: unit 2883/3091/208; with data 3052/3091/39.

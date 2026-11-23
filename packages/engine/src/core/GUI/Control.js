@@ -67,6 +67,7 @@ export class Control extends View {
 		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
 		this.actions = new Map();
 		this.varName = null; // Control.h:220 — VarName; null = unbound
+		this.controlId = 0; // Control.h:121 — ControlID (the CHU-authored id)
 	}
 
 	/** CreateScriptingRef (Control.cpp:347–350) — controls alias as ControlScriptingRef. */

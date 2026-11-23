@@ -13,7 +13,7 @@
 
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
-import { ScriptEngine, ScriptingRef } from "../ScriptEngine.js";
+import { ScriptEngine, ScriptingRef, scriptingRefCast } from "../ScriptEngine.js";
 
 /** ViewScriptingRef (GUIScriptInterface.h:14–26) — a View alias for one group.
  * Deviation: ScriptingClass() (the Python proxy class id) is not ported; our
@@ -106,4 +106,64 @@ export function registerScriptableWindow(win, pack, id) {
 		Log(LogLevel.WARNING, "GUI", "Window alias {} {} registered over an existing alias", pack, id);
 	}
 	return win.assignScriptingRef(id, pack);
+}
+
+// ScriptingId is uint64_t (ScriptEngine.h:20); the composite control key packs
+// the window id into the upper 32 bits and marks the low word as a control id.
+const CTRL_ID_MASK = 0xffffffffn;
+const WIN_ID_SHIFT = 32n;
+const CTRL_ID_FLAG = 0x8000000000000000n;
+const CONTROL_GROUP = "Control";
+
+/** ModifiedCtrlIdForWin (GUIScriptInterface.cpp:10–19) — control ids registered
+ * on a window use the window's scripting group and a composite 64-bit key so
+ * that control 0 on window 0 differs from a raw id-0 view. A windowless control
+ * keeps its plain id in the global "Control" group. */
+export function modifiedCtrlIdForWin(id, winref) {
+	if (!winref) return id;
+	const ctrlId = BigInt(id) & CTRL_ID_MASK;
+	return ctrlId | (BigInt(winref.Id) << WIN_ID_SHIFT) | CTRL_ID_FLAG;
+}
+
+/** GetControlRef (GUIScriptInterface.cpp:21–36) — resolve through the window's
+ * scripting group when one is given. Upstream's cast to ControlScriptingRef is
+ * unchecked here (the registry only holds refs assigned by the GUI side). */
+export function getControlRef(id, win) {
+	let group = CONTROL_GROUP;
+	let key = id;
+	if (win) {
+		const winref = win.firstScriptingRef();
+		if (winref) {
+			group = winref.scriptingGroup();
+			key = modifiedCtrlIdForWin(id, winref);
+		}
+	}
+	return ScriptEngine.getScriptingRef(group, key);
+}
+
+/** GetControl (GUIScriptInterface.cpp:38–42). */
+export function getControl(id, win) {
+	return scriptingRefCast(getControlRef(id, win));
+}
+
+/** RegisterScriptableControl (GUIScriptInterface.cpp:59–79) — alias a control
+ * under its window's pack (composite key), or globally as a bare "Control".
+ * ControlID keeps the plain lower-32-bit id (`(ieDword) id`, cpp:72) while the
+ * registry key carries the composite. An `existing` alias is replaced in place. */
+export function registerScriptableControl(ctrl, id, existing = null) {
+	if (!ctrl) return null;
+	let group = CONTROL_GROUP;
+	let key = id;
+	const win = ctrl.window;
+	if (win) {
+		const winref = win.firstScriptingRef();
+		if (winref) {
+			key = modifiedCtrlIdForWin(id, winref);
+			group = winref.scriptingGroup();
+		}
+	}
+	ctrl.controlId = Number(BigInt(key) & CTRL_ID_MASK);
+	return existing
+		? ctrl.replaceScriptingRef(existing, key, group)
+		: ctrl.assignScriptingRef(key, group);
 }

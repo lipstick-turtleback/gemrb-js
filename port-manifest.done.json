@@ -863,7 +863,8 @@
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/gui-tooltip.test.js",
-				"packages/engine/test/gui-dictvar.test.js"
+				"packages/engine/test/gui-dictvar.test.js",
+				"packages/engine/test/gui-scripting-controls.test.js"
 			],
 			"portPercent": null
 		},
@@ -872,8 +873,12 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1031: Control type/Action enums + INVALID_VALUE + ControlID (h:121, default 0) ported in Control.js. Remaining header law: packed ControlActionKey (type/mod/button/count, h:188–208), action repeat timer (SetActionInterval/StartActionTimer/TracksMouseDown), drag operations (DragOperation/AcceptsDragOperation/DragCursor), QueryText default.",
+			"tests": [
+				"packages/engine/test/gui-controls.test.js"
+			],
+			"portPercent": 60
 		},
 		"core/GUI/EventMgr.cpp": {
 			"loc": 536,
@@ -957,10 +962,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending. · r1025: port seam for core->GetDictionary() (Interface.cpp:2009–2013) — setGuiDictionary/getGuiDictionary; bootEngine installs the shared variable Map.",
+			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending. · r1025: port seam for core->GetDictionary() (Interface.cpp:2009–2013) — setGuiDictionary/getGuiDictionary; bootEngine installs the shared variable Map. · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place). · r1031: ModifiedCtrlIdForWin composite 64-bit control keys (cpp:10–19; BigInt — window id in the upper 32 bits, MSB flags a control id, low 32 kept), GetControlRef/GetControl resolving through the window's scripting group (cpp:21–42), RegisterScriptableControl (cpp:59–79; ControlID keeps the plain lower-32-bit id, windowless controls go to the global Control group, existing alias replaced in place).",
 			"tests": [
 				"packages/engine/test/gui-hide-cut.test.js",
-				"packages/engine/test/gui-dictvar.test.js"
+				"packages/engine/test/gui-dictvar.test.js",
+				"packages/engine/test/gui-scripting-controls.test.js"
 			],
 			"portPercent": null
 		},
@@ -970,7 +976,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer).",
+			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer). · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported. · r1031: GetControl/GetControlRef/RegisterScriptableControl declarations (h:122–127) ported; ControlScriptingRef.ScriptingClass() proxy selector still not ported.",
 			"portPercent": null
 		},
 		"core/GUI/Label.cpp": {
@@ -3933,9 +3939,10 @@
 				"packages/engine/test/chu-decode.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js",
-				"packages/platform-web/test/save-filesystem.test.js"
+				"packages/platform-web/test/save-filesystem.test.js",
+				"packages/engine/test/gui-scripting-controls.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, caret BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment).",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, caret BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment). · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack. · r1031: every instantiated control is aliased via RegisterScriptableControl (CHUImporter.cpp:466) after window attachment and linking; a text-area-linked scrollbar is registered too (cpp:372) and resolves under the window pack.",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {

@@ -22,7 +22,10 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
-import { registerScriptableWindow } from "../../core/GUI/GUIScriptInterface.js";
+import {
+	registerScriptableControl,
+	registerScriptableWindow,
+} from "../../core/GUI/GUIScriptInterface.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
@@ -483,13 +486,17 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			linked = getLinkedControl(win, c.textareaId, CHU_CONTROL.TEXTAREA);
 		}
 		if (ctrl) {
-			ctrl.controlId = c.controlId;
 			// Attach before linking so both views can convert their window-local positions.
 			win.addSubviewInFrontOfView(ctrl);
 			if (linked) {
 				if (c.type === CHU_CONTROL.TEXTAREA) ctrl.setScrollbar(linked);
 				else linked.setScrollbar(ctrl);
 			}
+			// CHUImporter.cpp:466 — every instantiated control is a scripting alias;
+			// a linked scrollbar is registered too (CHUImporter.cpp:372) once it is
+			// parented into the text area's scroll view, so it resolves under the
+			// window's pack.
+			registerScriptableControl(ctrl, c.controlId ?? 0);
 		}
 	}
 	return win;
