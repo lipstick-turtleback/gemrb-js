@@ -84,3 +84,73 @@ Headless verification (r1015): booting the real demo root resolves all 14 rows,
 - the host's interim `peekBamFont` seam in `apps/game/gui-window.js` now falls
   back to the BAM cache **after** the engine map, and retires entirely when the
   `Font::Print`/`RenderText` draw port lands (engine-drawn text, no DOM labels).
+
+## The draw layer: Print → RenderText → RenderLine → drawGlyph (r1016)
+
+Ported in `core/GUI/TextSystem/Font.js`; pinned by
+`packages/engine/test/font-render.test.js`. Call chain (upstream
+`Print` Font.cpp:491–537 → `RenderText` :246–400 → `RenderLine` :402–489 →
+`GlyphAtlasPage::Draw` :124–167):
+
+- `Print(rgn, string, alignment, colors, video, point)` — bails on an invalid
+  region (`Size.isInvalid()`); vertical alignment is applied **here** as a
+  y-offset on the working point: text height from `stringSize` (or
+  `LineHeight` under `IE_FONT_SINGLE_LINE`), `MIDDLE` → `y += trunc((rgn.h −
+h)/2)`, `BOTTOM` → `y += rgn.h − h`. When `NO_CALC` (`IE_FONT_NO_CALC`)
+  measured fewer chars than the string, the height is taken as `rgn.h` — the
+  BG2 GUIINV quirk (Font.cpp:516–521): a too-tall string scrolls _up_ out of
+  the box. A negative result is still applied.
+- `RenderText` — one loop iteration per line band of `LineHeight` pixels; a
+  physical line ends at `\n` or when `StringSize` (bounded, `forceBreak` on
+  input) says no more fits. Horizontal alignment is done via `linePoint.x`
+  before rendering (RIGHT → `rgn.w − lineSize.w`, CENTER halves it; negative
+  → rewind word by word to ≥ 0). Wrap law: after a consumed `linePos <
+line.length−1` the code assigns `linePos =` first non-whitespace **and only
+  then** `line = line.substr(linePos)` — the wrapped remainder starts at the
+  next word (no leading-space blit); `charCount` counts the skipped
+  whitespace. `linePos === 0` breaks (no-progress guard). Offscreen fast-path:
+  when `video.screenClip` does not intersect `rgn`, `renderLine` is skipped
+  and `linePoint.x = lineSize.w`. Trailing `\n` bumps `point.y` by one more
+  `LineHeight` (Font.cpp:388–394) — the point reports the top of the last
+  _rendered_ line.
+- `RenderLine` — word loop (`" "`-split; a word starting at the pen is a lone
+  `" "`): `StringSize` per word (forceBreak on input); at pen 0 with the word
+  forced → truncate `word = word.substr(0, numChars)` and end; otherwise
+  overflow → abort without drawing the word. Per char: skip `currChar >
+atlasIndexSize` (**upstream off-by-one `>` vs `size()` kept verbatim**),
+  skip `\r`/`\n` (they break lines, not glyphs), `dp.x -=
+getKerningOffset(prev, cur)` **before** the glyph (Font.cpp:454 — the table
+  value is subtracted), skip glyphs without pixels, blit via
+  `intersectsRegion` of the glyph rect with the line band (rare glyphs can
+  overlap lines, Font.cpp:463; non-intersection = done). Returns chars
+  consumed; mutates the point in place.
+- `drawGlyph` (the `GlyphAtlasPage::Draw` law, three shapes):
+  1. font **with background** + palette + bg color → blit the glyph sheet
+     `BLENDED|COLOR_MOD` tinted **bg**, then the **inverted sheet**
+     `ADD|COLOR_MOD` tinted **fg** (Font.cpp:139–158); fg `ColorBlack` skips
+     the second pass (adds nothing).
+  2. font without background + colors → one `BLENDED|COLOR_MOD` fg blit.
+  3. no colors → plain `BLENDED` tinted `ColorWhite` (host proxy shades by
+     tint; a white tint is a no-op shade).
+     The inverted sheet is built once at load time by BAMFontManager
+     (r1016): `applyPalette` against the palette with `255−rgb` flipped, alpha
+     kept (`BAMFontManager.js`, pinned in `bam-font.test.js`).
+
+## Draw-layer deviations (also in decisions.md, 2026-11-23)
+
+- **No glyph atlas**: upstream packs glyphs into `GlyphAtlasPage`s
+  (Font.cpp:52–216); we keep one sprite (+ inverted sprite) per glyph. The
+  atlas only fed `Draw`'s src rect and the `AtlasIndex.size()` bound — both
+  replaced by the per-glyph `sprite`/`atlasIndexSize` (max char+1 ever
+  registered, aliases included).
+- **Canvas out-buffer omitted**: `Print`'s `ieByte** canvas` mode (grow +
+  memcpy for offscreen text containers) has no caller in our port yet; when
+  one appears, the thin seam goes where the caller is.
+- **video is a method parameter** (`print(rgn, string, alignment, colors,
+video, point)`) instead of the global `VideoDriver->GetScreenClip()` /
+  `BlitSpriteRegion` — keeps the engine platform-free (rule 4); hosts pass
+  their Video proxy (`canvas-video.js` `blitSpriteRegion` is the ported
+  signature, and it subtracts `spr.Frame.x/y` from dst, hence the glyph
+  sprites carry `Frame.x/y = 0`).
+- `PrintColors` is a plain `{fg, bg}` pair; the C++ implicit-bg constructor
+  overloads are the caller's business.

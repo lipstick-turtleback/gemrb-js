@@ -64,11 +64,30 @@ export function loadBamFontFromFactory(factory, resRef, background = false) {
 				const glyphPalette = coverage ?? sprite.getPalette();
 				const colorKey = sprite.format?.HasColorKey ? sprite.format.ColorKey : -1;
 				// Keep the preview's RGBA glyph buffers and the shared factory sprites immutable.
+				const pixels = glyphPalette
+					? applyPalette(sprite.pixels, glyphPalette, colorKey)
+					: sprite.pixels;
+				// Background fonts add the fg over an inverted copy of the glyph
+				// (Font.cpp:139–149: palette r/g/b flipped, alpha untouched).
+				let invertedPixels = null;
+				if (background && glyphPalette) {
+					invertedPixels = applyPalette(
+						sprite.pixels,
+						{
+							colors: glyphPalette.colors.map((c) => ({
+								r: 255 - c.r,
+								g: 255 - c.g,
+								b: 255 - c.b,
+								a: c.a,
+							})),
+						},
+						colorKey,
+					);
+				}
 				fnt.createGlyphForCharSprite(chr, {
 					Frame: { w, h, y: stateIcons?.has(sprite) && x > 0 ? x : y },
-					pixels: glyphPalette
-						? applyPalette(sprite.pixels, glyphPalette, colorKey)
-						: sprite.pixels,
+					pixels,
+					invertedPixels,
 				});
 				seen.set(sprite, chr);
 			}

@@ -1010,18 +1010,22 @@
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. Font drawing remains a seam.",
-			"tests": ["packages/engine/test/font-core.test.js"],
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks.",
+			"tests": [
+				"packages/engine/test/font-core.test.js",
+				"packages/engine/test/font-render.test.js",
+				"packages/engine/test/bam-font.test.js"
+			],
+			"portPercent": 70
 		},
 		"core/GUI/TextSystem/Font.h": {
 			"loc": 202,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/GUI/TextSystem/GemMarkup.cpp": {
 			"loc": 252,

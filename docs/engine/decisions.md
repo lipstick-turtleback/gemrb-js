@@ -717,3 +717,35 @@ fonts.2da."` (:1249 ThrowException); unresolvable FONT_NAME → FATAL log +
   map) with the BAM cache only as fallback — the interim shim retires entirely
   once `Font::Print`/`RenderText` land and controls draw their own text.
   Next slice after this: engine text blit + Label/TextArea `DrawSelf`.
+
+## 2026-11-23 — Font draw layer: Print/RenderText/RenderLine + color blit laws ported
+
+r1016 ports the text-rendering half of `core/GUI/TextSystem/Font.cpp` into
+`core/GUI/TextSystem/Font.js`: `Print` (491–537) with the vertical-alignment /
+BG2 GUIINV neg-y law (`NO_CALC` + too-tall → height = rgn.h, offset may go
+negative), `RenderText` (246–400) — line bands of `LineHeight`, RIGHT/CENTER
+placement with word-by-word rewind, the exact wrap order (assign `linePos` to
+the first non-whitespace **then** slice the remainder — the wrapped line
+starts at the next word), the offscreen fast-path, the `linePos === 0`
+no-progress guard and the trailing-`\n` point bump, `RenderLine` (402–489) —
+word loop, forceBreak truncation at the line edge, kerning subtracted before
+the glyph (454), the upstream `currChar > AtlasIndex.size()` off-by-one kept
+verbatim, and the glyph-vs-line-band `intersectsRegion` abort — plus the
+three `GlyphAtlasPage::Draw` color laws (124–167): background fonts blit the
+sheet BLENDED|COLOR_MOD in **bg**, then the **inverted sheet** ADD|COLOR_MOD
+in **fg** (fg black = second pass skipped); plain fonts one COLOR_MOD fg
+blit; no colors = plain BLENDED. BAMFontManager now builds the inverted sheet
+at load (palette `255−rgb`, alpha kept) — pinned in `bam-font.test.js`; the
+whole draw law is pinned by `font-render.test.js` (recording Video fake).
+
+- **Deviations (all thin, all in `gui-fonts.md`)**: no glyph atlas (one
+  sprite + inverted sprite per glyph; `atlasIndexSize` replaces
+  `AtlasIndex.size()`); `Print`'s canvas out-buffer mode omitted (no caller
+  in this port yet); `video` is a method parameter rather than the global
+  `VideoDriver` (engine stays platform-free, rule 4); `PrintColors` is a
+  `{fg, bg}` pair. Host proxy note: `canvas-video.js` `blitSpriteRegion`
+  subtracts `spr.Frame.x/y` from dst, so glyph sprites pin `Frame.x/y = 0`.
+- **Why now**: this is the first step of the owner pivot — retire the
+  HTML/CSS DOM game-UI in favor of the real CHU/BAM UI drawn by the engine.
+  With `Font::Print` live, Label/TextArea can draw themselves (next slice),
+  which is the blocker for canvas-drawn OptionsWin/PortraitWin.
