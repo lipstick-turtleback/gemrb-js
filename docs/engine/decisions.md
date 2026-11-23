@@ -650,3 +650,31 @@ is the single EventMgr law.
   filtering, and the slider write/divide round trip. Radio and checkbox scripts
   (GUIOPTControls.py:36–56) now have their engine-side law.
 - Gate: unit 2848/3056/208.
+
+## 2026-11-23 — Label finishes: alignment metric flags, event immunity, QueryText (r1026)
+
+- **`Label`** (`core/GUI/Label.cpp:18–63`) is now a full mirror:
+  - the constructor runs upstream's order — `SetAlignment(CENTER|MIDDLE)`,
+    then `SetFlags(IgnoreEvents)`, then `SetText(string)` (:18–23) — so a label
+    never receives pointer or key events (`View::isReceivingEvents` false) and
+    the initial string goes through the same path as later `SetText` calls;
+  - `SetAlignment` derives the two metric bits from the authored frame height:
+    `frame.h <= font.LineHeight` ⇒ `IE_FONT_SINGLE_LINE`, otherwise
+    `frame.h < LineHeight * 2` ⇒ `IE_FONT_NO_CALC` (:52–58); the no-font case
+    also yields SINGLE_LINE, exactly as upstream's `!font ||` guard;
+  - both `SetText` and `SetAlignment` run the LOWER_LABEL_TEXT pass only when
+    `Alignment == IE_FONT_ALIGN_CENTER` literally — `CENTER|MIDDLE` (the ctor
+    default) does not qualify (:39, :61). BG2's `gemrb.ini` sets
+    `LowerLabelText = 0`, so the pass is inert on our target, but the law is
+    ported and feature-gated through `window.manager.services.hasFeature`;
+  - `QueryText` returns the stored string (:65–68) and the header's inline
+    `SetFont` is mirrored as an assignment helper.
+- CHU loading already matched upstream `GetLabel` (CHUImporter.cpp:291–335):
+  string ref → ctor text, `UseColor` from bit 1, forced-opaque fg/bg, right /
+  center / left then top / bottom / middle. `SetAlignment` now also supplies
+  the SINGLE_LINE/NO_CALC bits that CHU never stores, which is the upstream
+  split of authored alignment vs derived metric mode.
+- **Tests:** `gui-button-label.test.js` pins the ctor flag and QueryText, the
+  three height regimes (≤1 line, <2 lines, ≥2 lines) and the exact-CENTER
+  lowercase gate (on, off, and CENTER|MIDDLE bypass).
+- Gate: unit 2851/3059/208.

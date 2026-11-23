@@ -876,19 +876,23 @@
 		"core/GUI/Label.cpp": {
 			"loc": 73,
 			"functions": 5,
-			"kind": "seam",
+			"kind": "port",
 			"wave": 7,
-			"status": "partial",
-			"notes": "r1017: DrawSelf through the font (cpp:25–33) — UseColor gates the authored fg/bg pair, plain runs pass null colors; SetColors stores colors + marks dirty but does NOT set UseColor (cpp:44–48; UseColor is a CHU-authored flag). SetAlignment SINGLE_LINE/NO_CALC auto-flags still pending.",
-			"portPercent": null
+			"status": "verified",
+			"notes": "r1026: full Label mirror - ctor order (SetAlignment CENTER|MIDDLE, SetFlags IgnoreEvents, SetText; cpp:18-23), SetText lowercase pass gated on literal CENTER + LowerLabelText feature (cpp:35-42), SetColors (cpp:44-48), SetAlignment derives IE_FONT_SINGLE_LINE when !font or frame.h <= LineHeight and IE_FONT_NO_CALC when frame.h < LineHeight*2 (cpp:50-63), SetFont inline helper, QueryText (cpp:65-68), DrawSelf via Font::Print with/without PrintColors (cpp:25-33). LOWER_LABEL_TEXT is 0 in bg2 gemrb.ini (inert on target, law ported).",
+			"round": 1026,
+			"tests": ["packages/engine/test/gui-button-label.test.js"],
+			"portPercent": 100
 		},
 		"core/GUI/Label.h": {
 			"loc": 65,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 1026,
+			"notes": "r1026: LabelFlags UseColor (h) + class surface matched: ctor, SetText, SetColors, SetFont (inline), SetAlignment, QueryText, DrawSelf.",
+			"portPercent": 100
 		},
 		"core/GUI/MapControl.cpp": {
 			"loc": 379,
@@ -3535,7 +3539,7 @@
 				"packages/engine/test/ee-real-data.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			],
-			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, caret BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored).",
+			"notes": "Phase 2 (core-mirror-gemrb): CHU byte decode folded INTO the engine plugin on the faithful core/Streams DataStream (MemoryStream), mirroring CHUImporter.cpp Import/GetWindow/GetControl read order. Replaces @grb/core formats/chu.js (deleted). Record shape + parser deviations preserved (throws UnsupportedFormatError/BinaryFormatError; ResRefs upper-cased for inspection). Error classes still shared from @grb/core (absorbed in P2.3). Pinned by chu-decode.test.js. · r957: flagged MOS backgrounds attach to Window through the resource cache. · r958: GetButton binds all four states through the engine AnimationFactory with feature-flag and GUICTRL handling. · r960: GetSlider binds MOS and both cycle-zero BAM images and preserves signed coordinates and authored step geometry. · r961: GetScrollbar loads its six cycle sprites and links a TextArea by the low word of the authored reference in either control order. The text area's normal and initials fonts use GemRB's field order. · r985: GetTextEdit consumes the sequence word, reads the limit at 0x64, ignores DefaultString and loads the normal MOS. Labels retain their font resref and opaque authorship colors (CHUImporter.cpp:299–314) so the web host can honor the fonts.2da TTF preference. · r1018: GetButton injects services.getButtonFont() onto the Button (the Button::DrawLabel font seam upstream takes from the Game singleton, CHUImporter.cpp:250/278). · r1021: GetProgressbar (:118–166) + IE_GUI_PROGRESSBAR dispatch ported. · r1024: GetTextEdit wires the full control — font, caret BAM GetFrame(curCycle,curFrame) via services.getAnimationFactory, the Normal background MOS (three refs stored). · r1026: GetLabel alignment split confirmed against cpp:291-335 (right/center/left + top/bottom/middle; UseColor = bit 1; derived SINGLE_LINE/NO_CALC arrive from Label::SetAlignment).",
 			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {

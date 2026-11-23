@@ -14,11 +14,11 @@ the only place progress is reported; other docs link here instead of duplicating
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 326 (131,848 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 270 files · 58,398 LOC · **44.3%**                    |
+| Must-port files (kind port + parser)                          | 327 (131,921 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 271 files · 58,471 LOC · **44.3%**                    |
 | Behavioral coverage exists, 1:1 counterpart pending (partial) | 56 files · 73,450 LOC · 55.7%                         |
 | Not started                                                   | 0 files · 0 LOC                                       |
-| Host seams (GUI/Video/Audio boundaries)                       | 78 files — interface ported, implementation host-side |
+| Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 88 files — reasons in the ledger                      |
 
 Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
@@ -30,7 +30,7 @@ Weighting each partial file by its assessed `portPercent` gives the honest figur
 
 | Measure                                                      | LOC     | % of must-port |
 | ------------------------------------------------------------ | ------- | -------------- |
-| **Realistic done** (full files + assessed partial slices)    | 120,338 | **91.3%**      |
+| **Realistic done** (full files + assessed partial slices)    | 120,411 | **91.3%**      |
 | Remaining (realistic)                                        | 11,510  | 8.7%           |
 | · of which unassessed partials (0 files, counted as 0 above) | 0       | 0.0%           |
 
@@ -58,7 +58,7 @@ Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cp
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 9    | 4       | 0           | 0             | 70.5%    |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 27   | 9       | 0           | 0             | 39.0%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 6    | 2       | 0           | 116           | 1.4%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 7    | 2       | 0           | 115           | 1.7%     |
 | 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 84   | 7       | 0           | 4             | 34.9%    |
 
 ## Pending work queue (prioritized)
