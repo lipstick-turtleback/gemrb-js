@@ -13,6 +13,7 @@ import {
 	BufferFormat,
 	bootEngine,
 	Color,
+	ControlAction,
 	composeAreaView,
 	EventType,
 	FogMapData,
@@ -610,12 +611,12 @@ async function boot(gameFilesystem, label, source = {}) {
 		continuePane = null;
 	};
 	// Authored dialog options: selectable spans in the message window (SpanSelector).
-	// Clicking/keying a span reports its value through TextArea.onSelectOption
-	// (GUIWORLD.py CloseContinueWindow's DialogChoose write).
+	// Selecting a span fires TextArea Action::Select (ACTION_CUSTOM(0), TextArea.h:220)
+	// — the same seam GUIWORLD.py uses for its DialogChoose write.
 	const setMessageOptions = (opts) => {
 		const area = hudCanvas?.messageArea;
 		if (!area) return;
-		area.onSelectOption = (value) => eng.chooseDialogOption(value);
+		area.setAction(ControlAction.CustomAction, () => eng.chooseDialogOption(area.getValue()));
 		area.setSelectOptions(opts, true);
 	};
 	const clearMessageOptions = () => {

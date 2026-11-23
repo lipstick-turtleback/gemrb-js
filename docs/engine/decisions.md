@@ -730,3 +730,48 @@ is the single EventMgr law.
   clamping. `gui-draw.test.js` re-pins the invisible-view case to the faithful
   `NeedsDraw` cull (the old pin asserted the pre-port dirty-only behavior).
 - Gate: unit 2854/3062/208; with data 3023/39/0.
+
+## 2026-11-23 — TextArea selection law: OptionContext gating + Action::Select (r1028)
+
+- **`TextArea::UpdateState`** (`core/GUI/TextArea.cpp:539–570`) is now the ported
+  selection entry point, exactly as upstream:
+  - no selector → `ClearSelectOptions()` (safe state) and return;
+  - a value that is not among `values` → `SetValue(INVALID_VALUE)` +
+    `selectOptions->MakeSelection(-1)` (no Select action);
+  - otherwise the handler runs only when the `OptionContext` (monitor id +
+    selected index) changed or the requested index differs from the current
+    selection: snapshot the context, `MakeSelection(optIdx)` (recolors the span;
+    its own `UpdateStateWithSelection` reenters here and short-circuits on the
+    now-current span), `SetValue(values[optIdx])`, then
+    `PerformAction(Action::Select)` — `ACTION_CUSTOM(0)` (TextArea.h:220).
+    Handlers may reenter; the pre-change context snapshot is what guarantees a
+    single fire for click/key paths (the GUIScript direct-`UpdateState` path
+    fires twice upstream when MakeSelection switches a span; the port keeps
+    that observable quirk).
+- **`UpdateStateWithSelection`** (`cpp:573–581`) is now a thin delegate
+  (span index → value → `UpdateState`, out-of-range → `INVALID_VALUE`) instead
+  of writing the dictionary seam itself. **`SelectAvailableOption`**
+  (`cpp:772–776`) exposed (`-1` clears). **`LineCount`** (`cpp:279–287`) added.
+- **`SetSelectOptions`** (`cpp:687–714`) computes the margin from the content:
+  dialog text (non-empty area) → `Margin(LineHeight, 40, 10)` (or `(10, 20)`
+  with a speaker picture); a text-only list → `Margin(0, 3)` and
+  `selectIdx = GetValue()`; otherwise the area's text margins. The selector is
+  added to the scroll view and `MakeSelection(selectIdx)` runs once, so a
+  rebuilt list keeps its value. `dialogBeginNode` now gates the below-text
+  origin. **`ClearSelectOptions`** (`cpp:637–650`) also resets
+  `optionContext`/`dialogBeginNode`.
+- **`SpanSelector`** carries the upstream context-id law (`cpp:65–72`): numbered
+  (dialog) selectors get a fresh monitor id per install so a rebuilt dialog
+  re-fires Select, list selectors keep `-1`.
+- **Host seam drop:** `TextArea.onSelectOption` is removed — the dialog host
+  binds `ControlAction.CustomAction` (`apps/game/main.js`,
+  `apps/game/gui-window.js` rows only call `makeSelection`), which is the same
+  ghost of GUIWORLD's `DialogChoose` write but on the engine's real action path.
+- Deviation: the port has no EventMgr tap-monitor registry, so the context id is
+  a module counter for numbered selectors (equality-equivalent to the upstream
+  ids).
+- **Tests:** `gui-spanselector.test.js` pins Action::Select on mouse/key
+  selection, the no-double-fire guard (same span / same context), unknown-value
+  rejection (+ no Select fire), the bound-variable path recolor, the empty-area
+  text margins, and fresh numbered context ids per install.
+- Gate: unit 2859/3067/208; with data 3028/39/0.

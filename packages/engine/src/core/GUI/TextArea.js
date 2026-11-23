@@ -12,7 +12,7 @@ import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
-import { Control, ControlType } from "./Control.js";
+import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
 import { ScrollView } from "./ScrollView.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
 import { TextContainer } from "./TextSystem/TextContainer.js";
@@ -50,12 +50,17 @@ const COLOR_KEY = {
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
  * hover and selection recolor the span, and selecting reports the option's value
  * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable). */
+let nextSelectorId = 0;
+
 export class SpanSelector extends View {
 	constructor(ta, opts, numbered, margin) {
 		super(new Region(0, 0, ta.frame.w, 0));
 		this.ta = ta;
 		this.size = opts.length;
 		this.margin = margin;
+		// TextArea.cpp:65–72 — the context id is the key-monitor id, registered
+		// only for numbered (dialog) selectors; list (console) selectors use -1.
+		this.id = numbered ? ++nextSelectorId : -1;
 		this.selected = -1;
 		this.hoverSpan = null;
 		this.selectedSpan = null;
@@ -75,6 +80,11 @@ export class SpanSelector extends View {
 
 	numOpts() {
 		return this.size;
+	}
+
+	/** OptionContext (TextArea.h:37–55) — selector identity + selected index. */
+	context() {
+		return { id: this.id, selected: this.selected };
 	}
 
 	textAtIndex(idx) {
@@ -174,6 +184,11 @@ export class TextArea extends Control {
 		};
 		this.values = [];
 		this.selectOptions = null;
+		// TextArea.h:186 — previous (id, idx) so handlers fire only on change.
+		this.optionContext = { id: -1, idx: -1 };
+		// TextArea.cpp:690–692 — true when the area already holds text; options
+		// then sit below it (dialog); otherwise the list margins apply.
+		this.dialogBeginNode = false;
 		// TextArea.cpp:206–212 — the markup parser carries the text attributes.
 		this.parser = new GemMarkupParser();
 		this.scrollbar = null;
@@ -325,41 +340,121 @@ export class TextArea extends Control {
 		this.textContainer.setColors(this.colors.normal, this.colors.background);
 	}
 
-	/** SetSelectOptions (TextArea.cpp:228–262) — install selectable dialog/listbox
-	 * options below the current text. `opts` are {value, text} pairs; `numbered`
-	 * prefixes "N. - ". The span stack reports the chosen value via UpdateState. */
+	/** LineCount (TextArea.cpp:279–287) — content height rounded up to line height. */
+	lineCount() {
+		const rowHeight = this.lineHeight();
+		if (rowHeight > 0) return Math.ceil(this.contentHeight() / rowHeight);
+		return 0;
+	}
+
+	/** SetSelectOptions (TextArea.cpp:687–714) — install selectable dialog/listbox
+	 * options. The margin follows the content: below dialog text it is the dialog
+	 * margin, an empty area (console/listbox) uses the list margin and keeps the
+	 * current value as the initial selection. `opts` are {value, text} pairs;
+	 * `numbered` prefixes "N. - ". */
 	setSelectOptions(opts, numbered = false) {
-		this.clearSelectOptions();
+		this.clearSelectOptions(); // deletes previous options
+		// TextArea.cpp:690–692 — the last node before appending is the dialog end.
+		this.dialogBeginNode = this.text.length > 0;
+
 		this.values = opts.map((o) => o.value);
-		const margin = { top: this.lineHeight(), right: 40, bottom: 10, left: 40 };
+
+		// TextArea.cpp:696–706
+		let margin;
+		let selectIdx = -1;
+		if (this.dialogBeginNode) {
+			margin = this.speakerPic
+				? { top: 10, right: 20, bottom: 10, left: 20 }
+				: { top: this.lineHeight(), right: 40, bottom: 10, left: 40 };
+		} else if (this.lineCount() > 0) {
+			margin = { top: 0, right: 3, bottom: 0, left: 3 };
+			selectIdx = this.getValue();
+		} else {
+			margin = { ...this.margins };
+		}
+
 		this.selectOptions = new SpanSelector(
 			this,
 			opts.map((o) => o.text),
 			numbered,
 			margin,
 		);
-		// sit below the dialog text (dialogBeginNode); the host scrolls it into view
-		this.selectOptions.setFrameOrigin(new Point(0, this.textContainer.frame.h));
 		this.scrollview.addSubviewInFrontOfView(this.selectOptions);
+		// sit below the dialog text (TextArea.cpp:307–313, UpdateScrollview)
+		this.selectOptions.setFrameOrigin(
+			new Point(0, this.dialogBeginNode ? this.textContainer.frame.h : 0),
+		);
+		this.selectOptions.makeSelection(selectIdx);
 		this.updateTextFrame();
 		this.markDirty();
 	}
 
-	/** ClearSelectOptions (TextArea.cpp) — drop the option stack and its values. */
+	/** ClearSelectOptions (TextArea.cpp:637–650) — drop the option stack, its
+	 * values and the selection context. */
 	clearSelectOptions() {
+		this.values = [];
 		this.selectOptions?.removeFromSuperview();
 		this.selectOptions = null;
-		this.values = [];
+		this.dialogBeginNode = false;
+		this.optionContext = { id: -1, idx: -1 };
+		this.updateTextFrame();
 	}
 
-	/** UpdateStateWithSelection (TextArea.cpp) — report the chosen option's value. */
+	/** SelectAvailableOption (TextArea.cpp:772–776) — -1 clears the selection. */
+	selectAvailableOption(idx) {
+		this.selectOptions?.makeSelection(idx);
+	}
+
+	/** UpdateState (TextArea.cpp:539–570) — a bound variable or a selection reports
+	 * a value: recolor+select its option and fire the Select action. The previous
+	 * (id, idx) is remembered first because handlers may reenter here. */
+	updateState(opt) {
+		if (!this.selectOptions) {
+			// no selectable options present — set state to safe and return
+			this.clearSelectOptions();
+			return;
+		}
+
+		const optIdx = this.values.indexOf(opt);
+		if (optIdx === -1) {
+			this.setValue(INVALID_VALUE);
+			this.selectOptions.makeSelection(-1);
+			return;
+		}
+
+		// only run the handlers if the context has changed or the selection is
+		// different; handlers can trigger reentrancy back here (TextArea.cpp:558–567)
+		const ctx = this.selectOptions.context();
+		if (
+			this.optionContext.id !== ctx.id ||
+			this.optionContext.idx !== ctx.selected ||
+			optIdx !== this.selectOptions.selected
+		) {
+			this.optionContext = { id: ctx.id, idx: ctx.selected };
+
+			this.selectOptions.makeSelection(optIdx);
+
+			this.setValue(this.values[optIdx]);
+			// Action::Select = ACTION_CUSTOM(0) (TextArea.h:220)
+			this.performAction(ControlAction.CustomAction);
+		}
+	}
+
+	/** UpdateStateWithSelection (TextArea.cpp:573–581) — span index → value. */
 	updateStateWithSelection(idx) {
-		const value = idx >= 0 && idx < this.values.length ? this.values[idx] : 0xffffffff;
-		this.setValue(value);
-		// Port seam (decisions.md r1023): GUIWORLD.py's CloseContinueWindow writes
-		// DialogChoose from the textarea state; the engine dialog pump already polls
-		// the dictionary, so the host projects the selected value into it.
-		this.onSelectOption?.(value);
+		if (!this.selectOptions) {
+			Log(
+				LogLevel.ERROR,
+				"TextArea",
+				"UpdateStateWithSelection without a selector (TextArea.cpp:575 assert)",
+			);
+			return;
+		}
+		if (idx >= 0 && idx < this.selectOptions.numOpts()) {
+			this.updateState(this.values[idx]);
+		} else {
+			this.updateState(INVALID_VALUE);
+		}
 	}
 
 	/** SetScrollbar (TextArea.cpp:652–678) expands the text frame and installs the bar. */

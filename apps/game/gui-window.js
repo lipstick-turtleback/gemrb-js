@@ -169,10 +169,7 @@ function mountTextArea(overlay, area, id) {
 					row.className = "chu-text-option";
 					row.style.top = `${selector.frame.y + span.frame.y}px`;
 					row.textContent = span.text;
-					row.addEventListener("click", () => {
-						selector.makeSelection(idx);
-						area.onSelectOption?.(selector.ta.values[idx]);
-					});
+					row.addEventListener("click", () => selector.makeSelection(idx));
 					row.addEventListener("mouseenter", () => selector.hover(span));
 					row.addEventListener("mouseleave", () => selector.clearHover());
 					optionsEl.appendChild(row);

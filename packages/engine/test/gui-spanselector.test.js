@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -102,16 +103,93 @@ test("SpanSelector mouse law: hover recolors, release selects, leave clears (Tex
 	assert.ok(sel.textAtIndex(0).fgColor.equals(ta.colors.selected), "selected span recolors");
 });
 
-test("SpanSelector selection reports through the host seam (r1023 GUIWORLD.CloseContinueWindow)", () => {
+test("SpanSelector selection fires Action::Select through the control seam (r1023)", () => {
 	const ta = makeTextArea();
 	ta.setSelectOptions([
 		{ value: 7, text: "Alpha" },
 		{ value: 9, text: "Beta" },
 	]);
 	const seen = [];
-	ta.onSelectOption = (value) => seen.push(value);
+	// TextArea.h:220 — Action::Select = ACTION_CUSTOM(0)
+	ta.setAction(ControlAction.CustomAction, (c) => seen.push(c.getValue()));
 	const sel = ta.selectOptions;
 	assert.equal(sel.onMouseUp(spanPoint(sel, 1)), true);
 	assert.equal(sel.onKeyPress("1"), true);
-	assert.deepEqual(seen, [9, 7], "mouse and key selections both project the chosen value");
+	assert.deepEqual(seen, [9, 7], "mouse and key selections both fire Select with the value");
+});
+
+test("TextArea.UpdateState fires Select only when context or selection changes (TextArea.cpp:539–570)", () => {
+	const ta = makeTextArea();
+	ta.setSelectOptions([
+		{ value: 3, text: "A" },
+		{ value: 4, text: "B" },
+	]);
+	const seen = [];
+	ta.setAction(ControlAction.CustomAction, (c) => seen.push(c.getValue()));
+	const sel = ta.selectOptions;
+	sel.makeSelection(1);
+	assert.deepEqual(seen, [4], "first selection fires once");
+	sel.makeSelection(1);
+	assert.deepEqual(seen, [4], "reselecting the same span is a no-op (MakeSelection early return)");
+	ta.updateState(4);
+	assert.deepEqual(seen, [4], "unchanged context + selection does not fire again");
+	ta.selectAvailableOption(0);
+	assert.deepEqual(seen, [4, 3], "SelectAvailableOption routes through the same law");
+});
+
+test("TextArea.UpdateState rejects values that are not among the options", () => {
+	const ta = makeTextArea();
+	ta.setSelectOptions([
+		{ value: 3, text: "A" },
+		{ value: 4, text: "B" },
+	]);
+	const seen = [];
+	ta.setAction(ControlAction.CustomAction, (c) => seen.push(c.getValue()));
+	ta.selectAvailableOption(0);
+	ta.updateState(99);
+	assert.equal(ta.getValue(), INVALID_VALUE, "unknown value clamps the control back to INVALID");
+	assert.equal(ta.selectOptions.selected, -1, "selection cleared");
+	assert.deepEqual(seen, [3], "the invalid report does not fire Select");
+	ta.selectAvailableOption(-1);
+	assert.equal(ta.getValue(), INVALID_VALUE);
+	assert.deepEqual(seen, [3], "clearing the selection never fires Select");
+});
+
+test("TextArea.UpdateState from the bound-variable path recolors the matching span", () => {
+	const ta = makeTextArea();
+	ta.setSelectOptions([
+		{ value: 3, text: "A" },
+		{ value: 4, text: "B" },
+	]);
+	const sel = ta.selectOptions;
+	ta.updateState(4);
+	assert.equal(sel.selected, 1, "span for the reported value selected");
+	assert.ok(sel.textAtIndex(1).fgColor.equals(ta.colors.selected), "span recolored");
+	assert.equal(ta.getValue(), 4);
+});
+
+test("SetSelectOptions on an empty area keeps the text margins (TextArea.cpp:696–706)", () => {
+	const font = new Font(null, 10, 8);
+	const ta = new TextArea(new Region(0, 0, 400, 200), font);
+	ta.setSelectOptions(
+		[
+			{ value: 0, text: "First" },
+			{ value: 1, text: "Second" },
+		],
+		false,
+	);
+	assert.equal(ta.dialogBeginNode, false);
+	const sel = ta.selectOptions;
+	assert.equal(sel.frame.y, 0, "list options start at the top");
+	assert.equal(sel.textAtIndex(0).frame.x, 0, "no dialog margin without dialog text");
+	assert.equal(sel.id, -1, "list selectors use the -1 context id");
+});
+
+test("Numbered selectors get a fresh context id per install (TextArea.cpp:65–72)", () => {
+	const ta = makeTextArea();
+	ta.setSelectOptions([{ value: 0, text: "A" }], true);
+	const first = ta.selectOptions.id;
+	assert.notEqual(first, -1, "numbered selectors register a monitor id");
+	ta.setSelectOptions([{ value: 0, text: "A" }], true);
+	assert.notEqual(ta.selectOptions.id, first, "a rebuilt selector has a new id");
 });
