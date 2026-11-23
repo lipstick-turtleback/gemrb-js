@@ -341,15 +341,11 @@ export class TextArea extends Control {
 			return;
 		}
 		if (sb.textarea) sb.textarea.setScrollbar(null);
-		// Upstream (TextArea.cpp:652–678) treats the scrollbar frame origin as
-		// authored in window space (a sibling of the area on the window).
-		// convertPointToWindow is screen-absolute in this port, so undo the
-		// window origin for an already-attached bar; detached bars are window space.
+		// Upstream (TextArea.cpp:652–678) treats the scrollbar frame as window-space
+		// (a sibling of the area on the window); an attached bar converts through its
+		// superview chain, a detached one is already window-space.
 		let barOrigin = new Point(sb.frame.x, sb.frame.y);
-		if (sb.superView && this.window) {
-			const abs = sb.convertPointToWindow(new Point());
-			barOrigin = new Point(abs.x - this.window.frame.x, abs.y - this.window.frame.y);
-		}
+		if (sb.superView) barOrigin = sb.convertPointToWindow(new Point());
 		const textFrame = this.frame;
 		const combined = Region.regionEnclosingRegions(textFrame, new Region(barOrigin, sb.frame.size));
 		this.margins.top += textFrame.y - combined.y;

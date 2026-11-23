@@ -9,9 +9,12 @@
 
 import { distance } from "../Geometry.js";
 import { BitOp } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { BufferFormat } from "../Video/Video.js";
 import { Control, ControlAction } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { WindowScriptingRef } from "./GUIScriptInterface.js";
@@ -71,6 +74,10 @@ export class Window extends ScrollView {
 		this.dragOrigin = null;
 		this.itemDragSource = null;
 		this.controls = new Set();
+		this.backBuffer = null; // Window.h:164 — persistent window-local raster
+		this.scale = 100; // Window.h: scale percent (GUI never scales in this port)
+		this.scaleBuffer = null;
+		this.video = null; // port seam: the Video that owns backBuffer (no global driver)
 		this.setFlags(WindowFlags.DestroyOnClose, BitOp.OR);
 		this.addedToWindow(this);
 		this.scrollbarTemplate = scrollbarTemplate;
@@ -107,13 +114,65 @@ export class Window extends ScrollView {
 		this.setFrame(newFrame);
 	}
 
-	/** Window::DrawAfterSubviews (Window.cpp:158–168) — a disabled window is
-	 * darkened with a half-transparent black rect over the whole window.
-	 * Buffer coordinates map to the screen frame in this port's draw model. */
-	drawAfterSubviews(video, drawFrame, clip) {
+	/** RecreateBuffer (Window.cpp:130–148). Port seam: upstream creates the buffer
+	 * in the ctor through the global VideoDriver; here the buffer comes from the
+	 * Video threaded into Draw, created lazily on the first WillDraw. */
+	recreateBuffer() {
+		if (!this.video) return; // created on first draw (no global video driver)
+		const fmt =
+			this.flags & WindowFlags.AlphaChannel ? BufferFormat.DISPLAY_ALPHA : BufferFormat.DISPLAY;
+		this.backBuffer = this.video.createBuffer(
+			new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h),
+			fmt,
+		);
+		if (!this.backBuffer) {
+			Log(LogLevel.ERROR, "GUI", "Window {}: back buffer allocation failed", this.windowId);
+			return;
+		}
+		// the entire window must be invalidated, because the new buffer is blank
+		this.markDirty();
+	}
+
+	/** SizeChanged (Window.cpp:114–117). */
+	setFrame(r) {
+		const oldW = this.frame.w;
+		const oldH = this.frame.h;
+		super.setFrame(r);
+		if (oldW !== this.frame.w || oldH !== this.frame.h) this.recreateBuffer();
+	}
+
+	/** FlagsChanged (Window.cpp:119–128) — toggling AlphaChannel switches the
+	 * back buffer's format, so it is recreated. */
+	flagsChanged(oldFlags) {
+		super.flagsChanged(oldFlags);
+		if ((this.flags & WindowFlags.AlphaChannel) !== (oldFlags & WindowFlags.AlphaChannel))
+			this.recreateBuffer();
+	}
+
+	/** WillDraw (Window.cpp:170–179): the back buffer takes the window's screen
+	 * origin and becomes the drawing target — view coordinates stay window-local. */
+	willDraw(video) {
+		this.video = video;
+		if (!this.backBuffer) this.recreateBuffer();
+		if (!this.backBuffer) return;
+		this.backBuffer.setOrigin(this.frame.origin);
+		video.pushDrawingBuffer(this.backBuffer);
+	}
+
+	/** DrawWithoutComposition (Window.cpp:150–156) — draw, then hand the window's
+	 * buffer back for the manager's explicit composite (the modal path). */
+	drawWithoutComposition(video) {
+		this.draw(video);
+		video.popDrawingBuffer();
+		return this.backBuffer;
+	}
+
+	/** DrawAfterSubviews (Window.cpp:158–168) — a disabled window is darkened
+	 * with a half-transparent black rect over the whole (buffer-local) window. */
+	drawAfterSubviews(video) {
 		if (this.isDisabled()) {
 			video.drawRect(
-				new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h),
+				new Region(0, 0, this.frame.w, this.frame.h),
 				ColorBlack,
 				true,
 				BlitFlags.HALFTRANS | BlitFlags.BLENDED,

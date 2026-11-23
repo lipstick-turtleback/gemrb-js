@@ -95,14 +95,19 @@ export class EventMgr {
 		this.monitors.delete(id);
 	}
 
-	/** DispatchEvent (EventMgr.cpp:175+) — touch filter, key repeat, hotkeys, monitors,
-	 * then forward to the WindowManager. */
+	/** DispatchEvent (EventMgr.cpp:175–334) — touch filter, key repeat, hotkeys
+	 * (which alone can consume), then the event taps. The WindowManager registered
+	 * the first tap (WindowManager.cpp:47) and the GameControl registers MouseMove
+	 * and KeyDown taps (GameControl.cpp:116–118); taps get a copy of every event
+	 * and cannot consume it (EventMgr.cpp:317–330). The boolean return is a port
+	 * addition: it reports whether the WindowManager handled the event, which the
+	 * host uses to decide whether the game control should see it. */
 	dispatchEvent(e) {
-		if (!this.touchInputEnabled && eventMaskFromType(e.type) & AllTouchMask) return;
+		if (!this.touchInputEnabled && eventMaskFromType(e.type) & AllTouchMask) return false;
 		e.time = this.services.getMilliseconds?.() ?? 0;
 
 		if (e.type === EventType.TextInput) {
-			if (!e.text || e.text.length === 0) return;
+			if (!e.text || e.text.length === 0) return false;
 		} else if (eventMaskFromType(e.type) & AllKeyMask) {
 			if (e.type === EventType.KeyDown) {
 				if (e.keycode === this.repeatKey && e.time <= this.lastKeyDown + this.DPDelay) {
@@ -122,13 +127,12 @@ export class EventMgr {
 
 		if (e.pos) this.mousePos = e.pos;
 
-		// event taps (monitors) see every event first
-		for (const { mask, cb } of this.monitors.values()) {
-			if (mask === -1 || mask & eventMaskFromType(e.type)) {
-				if (cb(e)) return true;
-			}
+		// WindowManager first (registered in its ctor), then the remaining taps
+		// (GameControl's MouseMove/KeyDown monitors) in registration order.
+		const handled = this.services.windowManager?.dispatchEvent?.(e) ?? false;
+		for (const { mask, cb } of [...this.monitors.values()]) {
+			if (mask === -1 || mask & eventMaskFromType(e.type)) cb(e);
 		}
-
-		return this.services.windowManager?.dispatchEvent?.(e) ?? false;
+		return handled;
 	}
 }

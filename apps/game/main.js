@@ -931,9 +931,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	// layer is drawn by the engine FogRenderer through it — FillFog rects and the fogowar BAM
 	// borders with their per-direction mirrors (FogRenderer.cpp:186–189,389–393).
 	const gameVideo = createCanvasVideo(canvas);
-	gameVideo.pushDrawingBuffer(gameVideo.display); // the bottom of the buffer stack
-	setVideoDriver(gameVideo); // Interface.cpp:1086 — the engine-wide VideoDriver
 	window.__grbVideo = gameVideo; // debug handle
+	// No display push: upstream keeps the display as the render target and SwapBuffers
+	// composites only the pushed buffers onto it (SDL20Video.cpp:293–313).
+	setVideoDriver(gameVideo); // Interface.cpp:1086 — the engine-wide VideoDriver
 	const fogRenderer = new FogRenderer(false, {
 		videoDriver: gameVideo,
 		getFactoryResource: (ref) => eng.cache.peekBamFactory(ref),
@@ -1511,6 +1512,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		});
 		hudCanvas = await openHudCanvas(eng, pack, {
 			hud,
+			// GameControl (GameControl.cpp:116–118) registers its MouseMove/KeyDown
+			// event taps on the HUD's EventMgr; the host feeds the rest of its
+			// handlers only when the window manager reports an event unconsumed.
+			gameControl: gc,
 			// WindowManager::ScreenSize() (WindowManager.h:141) anchors
 			// Window::SetPosition (Window.cpp:262–280).
 			getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
@@ -1520,6 +1525,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		stage.classList.add("has-chu-hud");
+		window.__grbHud = hudCanvas; // debug handle
 		// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
 		// stacked below, bottom-center.
 		const bottom = await renderGuiWindow(eng, pack, 12, {
@@ -1724,6 +1730,11 @@ async function boot(gameFilesystem, label, source = {}) {
 	// the size of the visible world rect; the host scales that buffer onto the canvas (zoom is
 	// a host feature) and keeps only DOM text and HUD on top.
 	let worldBuf = null;
+	// Screen-sized scene buffer pushed below the GUI buffers, so SwapBuffers
+	// composites world → windows → HUD in upstream order (Interface.cpp:1061–1066,
+	// SDL20Video.cpp:293–313). Upstream the world draws inside gameWin; the host
+	// keeps its zoomed world raster as the bottom layer instead.
+	let sceneBuf = null;
 	// Per-stage frame timings (EMA, ms), shown in the fps overlay: map draw / present / labels.
 	const pt = { upd: 0, floor: 0, ent: 0, post: 0, lbl: 0, gpu: 0 };
 	const ema = (k, v) => {
@@ -1835,13 +1846,24 @@ async function boot(gameFilesystem, label, source = {}) {
 		gameVideo.setScreenClip(null);
 		gameVideo.popDrawingBuffer();
 		const _t1 = performance.now();
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		ctx.globalAlpha = 1;
-		ctx.globalCompositeOperation = "source-over";
-		ctx.fillStyle = "#000";
-		ctx.fillRect(0, 0, canvas.width, canvas.height);
-		ctx.imageSmoothingEnabled = false;
-		ctx.drawImage(
+		// The zoomed world raster becomes the bottom of the Video buffer stack.
+		// SwapBuffers then composites it below the pushed GUI window buffers
+		// (Interface.cpp:1061–1066 → WindowManager::DrawWindows + SwapBuffers).
+		if (!sceneBuf || sceneBuf.size().w !== canvas.width || sceneBuf.size().h !== canvas.height) {
+			if (sceneBuf) gameVideo.destroyBuffer(sceneBuf);
+			sceneBuf = gameVideo.createBuffer(
+				new Region(0, 0, canvas.width, canvas.height),
+				BufferFormat.DISPLAY,
+			);
+		}
+		const sctx = sceneBuf.ctx;
+		sctx.setTransform(1, 0, 0, 1, 0, 0);
+		sctx.globalAlpha = 1;
+		sctx.globalCompositeOperation = "source-over";
+		sctx.fillStyle = "#000";
+		sctx.fillRect(0, 0, canvas.width, canvas.height);
+		sctx.imageSmoothingEnabled = false;
+		sctx.drawImage(
 			worldBuf.canvas,
 			0,
 			0,
@@ -1886,43 +1908,45 @@ async function boot(gameFilesystem, label, source = {}) {
 		ema("ent", _t3 - _t1);
 		ema("post", _t4 - _t3);
 		ema("lbl", _t5 - _t5a);
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		if (isWorldInputBlocked()) {
-			ctx.fillStyle = "#0008";
-			ctx.fillRect(0, 0, canvas.width, canvas.height);
+			sctx.fillStyle = "#0008";
+			sctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
 		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
 		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
 		if (guiPreview && guiActiveKey !== "load")
 			guiPreview.overlay.style.opacity = String(1 - Math.min(1, fadeA / 255));
 		if (fadeA > 0) {
-			ctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
-			ctx.fillRect(0, 0, canvas.width, canvas.height);
+			sctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
+			sctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
 		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
 		if (gc.isSelectionRect) {
 			const r = gc.selectionRect();
-			ctx.strokeStyle = "#40ff40";
-			ctx.lineWidth = 1;
-			ctx.strokeRect(
+			sctx.strokeStyle = "#40ff40";
+			sctx.lineWidth = 1;
+			sctx.strokeRect(
 				(r.x - view.x) * view.zoom,
 				(r.y - view.y) * view.zoom,
 				r.w * view.zoom,
 				r.h * view.zoom,
 			);
 		}
-		// r1019: engine-drawn GUI on top of the world raster. The global
-		// ColorCycle steps once per frame before the GUI is drawn
-		// (Interface.cpp:1061–1063, Update() → ColorCycle), then the interim
-		// portrait overlay (host painter until the engine owns it), then the
-		// ported WindowManager::DrawWindows (WindowManager.cpp:285–318) blits
-		// the HUD window stack straight to the canvas (identity transform:
-		// canvas px == authored CHU coords; GUI is never scaled).
+		// Push the world layer, let the ported WindowManager push every GUI window
+		// (each into its persistent back buffer) plus the HUD buffer, then composite
+		// the whole stack in push order — world, windows, HUD — over a cleared screen
+		// (SDL20Video.cpp:293–313). The GUI is never scaled: canvas px == authored
+		// CHU coords (Window::WillDraw sets each buffer's frame origin).
+		gameVideo.pushDrawingBuffer(sceneBuf);
 		if (hudCanvas) {
 			globalColorCycle.advanceTime(Date.now());
-			hudCanvas.paintPortraits(ctx);
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
+		gameVideo.swapBuffers();
+		// Interim portrait decoration (dead tint, damage flash, status icons) stays a
+		// host painter above the composited HUD until PortraitWindow::DrawSelf owns it
+		// (docs/engine/decisions.md r1019/r1022).
+		if (hudCanvas) hudCanvas.paintPortraits(ctx);
 	};
 	drawWorld();
 
@@ -1937,6 +1961,8 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	window.__grbBoot = eng; // debug handle
 	window.__grbView = view; // debug handle
+	window.__grbDraw = drawWorld; // debug handle (rAF is paused on hidden pages)
+	window.__grbLayers = () => ({ worldBuf, sceneBuf }); // debug handle
 	window.__grbObjects = { interactives, shapeOf }; // debug handle
 	window.__grbControl = gc; // debug handle
 
@@ -1978,34 +2004,28 @@ async function boot(gameFilesystem, label, source = {}) {
 		lastMouse = p;
 		return me;
 	};
-	// r1019: the canvas HUD (WindowManager + EventMgr, openHudCanvas) gets first
-	// refusal on input, like upstream where every event goes through
-	// EventMgr::DispatchEvent and the GameControl proxies only receive what the
-	// windows did not consume (EventMgr.cpp:411–447; a consumed dispatchEvent
-	// returns true — WindowManager.cpp:160–258). Deviation, documented in
-	// decisions.md r1019: here GameControl is a host fallback, so a press has
-	// exactly one owner — the HUD only takes the left/right buttons (the host
-	// keeps middle-drag panning; upstream lets a window take every press), and
-	// move events are not forwarded to the HUD while the world is dragging.
-	const hudOwnedPress = () => Boolean(hudCanvas?.manager.trackingWin);
-	const hudInput = (me, type, delta) =>
-		hudCanvas &&
-		hudCanvas.events.dispatchEvent({
-			type,
-			pos: new Point(me.x, me.y),
-			delta: delta ?? { x: me.deltaX, y: me.deltaY },
-			button: me.button,
-			buttonStates: me.buttonStates,
-			mod: me.mod,
-			repeats: me.repeats,
-		});
+	// Every input event runs through the one engine EventMgr (EventMgr.cpp:175–334):
+	// its WindowManager tap dispatches to the CHU windows and the two GameControl taps
+	// observe MouseMove/KeyDown (GameControl.cpp:116–118). Only events the manager
+	// reports unconsumed reach the world handlers below — the host stand-in for the
+	// game window's View chain, which is not a CHU window yet.
+	const engineEvent = (type, me, extra = {}) => ({
+		type,
+		pos: new Point(me.x, me.y),
+		button: me.button,
+		buttonStates: me.buttonStates,
+		mod: me.mod,
+		repeats: me.repeats,
+		delta: { x: me.deltaX ?? 0, y: me.deltaY ?? 0 },
+		...extra,
+	});
+	const dispatchEngine = (e) => hudCanvas?.events.dispatchEvent(e) ?? false;
 	gc.setPointerOverWorld(false);
 	canvas.addEventListener(
 		"pointerenter",
 		(event) => {
 			gc.setPointerOverWorld(true);
-			gc.onGlobalMouseMove(mouseEvent(event));
-			gc.onMouseOver();
+			if (!hudCanvas) gc.onGlobalMouseMove(mouseEvent(event));
 		},
 		{ signal: keyboard.signal },
 	);
@@ -2016,9 +2036,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			// A pointer leaving the canvas produces a motion event at an
 			// off-screen position upstream (WindowManager.cpp:444–449 clears
 			// hoverWin) — the HUD tooltip must not linger over DOM windows.
-			hudCanvas?.events.dispatchEvent({
+			dispatchEngine({
 				type: EventType.MouseMove,
 				pos: new Point(-1, -1),
+				button: 0,
 				buttonStates: 0,
 				mod: 0,
 			});
@@ -2027,13 +2048,10 @@ async function boot(gameFilesystem, label, source = {}) {
 	);
 	canvas.addEventListener("mousedown", (ev) => {
 		const me = mouseEvent(ev);
-		// The canvas HUD hits first: a consumed press means no world action
+		// The CHU windows hit first: a consumed press means no world action
 		// (upstream EventMgr law — GameControl only sees unconsumed events).
-		if (
-			(me.button === GEM_MB.ACTION || me.button === GEM_MB.MENU) &&
-			hudInput(me, EventType.MouseDown)
-		) {
-			ev.preventDefault();
+		if (dispatchEngine(engineEvent(EventType.MouseDown, me))) {
+			if (ev.button === 1) ev.preventDefault();
 			return;
 		}
 		if (isWorldInputBlocked()) {
@@ -2051,19 +2069,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	window.addEventListener("mousemove", (ev) => {
 		const me = mouseEvent(ev);
-		// r1019: while the canvas HUD tracks a press it owns the pointer (moves
-		// go to it even when the world considers input blocked — e.g. an
-		// OptionsWin button opened a DOM top window); otherwise hover moves only
-		// pass to the HUD with no world drag active, and a HUD window that
-		// consumes the hover gets the world's GameControl hover skipped (the
-		// upstream proxy law).
-		if (hudCanvas && (hudOwnedPress() || (ev.target === canvas && !pressed && !auxiliaryPress))) {
-			if (hudInput(me, EventType.MouseMove)) return;
-		}
+		// The GameControl OnGlobalMouseMove tap (edge scroll) observes every move
+		// inside dispatchEngine; without a HUD the host feeds it directly.
+		const consumed = dispatchEngine(engineEvent(EventType.MouseMove, me));
+		if (!hudCanvas) gc.onGlobalMouseMove(me);
 		if (isWorldInputBlocked()) return;
 		const onCanvas = ev.target === canvas;
 		if (!pressed && !onCanvas) return;
-		gc.onGlobalMouseMove(me);
+		if (consumed) return; // a HUD window took the hover/drag motion
 		if (auxiliaryPress) {
 			const { down } = auxiliaryPress;
 			if (!auxiliaryPress.dragging) {
@@ -2084,16 +2097,15 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	window.addEventListener("mouseup", (ev) => {
 		const button = BUTTON[ev.button] ?? 0;
-		// A press owned by the canvas HUD releases there; the world never saw
-		// the press, so GameControl gets nothing (WM's unconsumed MouseUp at
-		// WindowManager.cpp:409–417 would reach a world with no matching down).
-		if (hudOwnedPress() && (button === GEM_MB.ACTION || button === GEM_MB.MENU)) {
-			hudInput(mouseEvent(ev), EventType.MouseUp);
+		const me = mouseEvent(ev);
+		// A press owned by a CHU window releases there; the world clears any own
+		// tracking so a press that started before the window opened cannot stick.
+		if (dispatchEngine(engineEvent(EventType.MouseUp, me))) {
+			pressed &= ~button;
 			return;
 		}
 		if (!(pressed & button)) return;
 		pressed &= ~button;
-		const me = mouseEvent(ev);
 		const press = auxiliaryPress?.down.button === button ? auxiliaryPress : null;
 		if (press) auxiliaryPress = null;
 		if (!eng.canIssuePlayerCommand()) {
@@ -2115,17 +2127,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
 			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
 			const delta = { x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() };
-			// Canvas-HUD scrollbars and text areas consume the wheel first
+			// CHU scrollbars and text areas consume the wheel first
 			// (Window.js:274 MouseWheel → onMouseWheelScroll chain); unconsumed
 			// events keep zooming the world.
-			if (
-				hudInput(
-					{ ...mouseEvent(ev), button: 0, buttonStates: statesOf(ev) },
-					EventType.MouseWheel,
-					delta,
-				)
-			)
-				return;
+			if (dispatchEngine(engineEvent(EventType.MouseWheel, mouseEvent(ev), { delta }))) return;
 			if (isWorldInputBlocked()) return;
 			gc.onMouseWheelScroll(delta);
 		},
@@ -2195,16 +2200,25 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		if (!key) return;
-		// Window::DispatchEvent → GameControl::DispatchEvent, then OnKeyPress (EventMgr.cpp)
-		const handled = gc.dispatchEvent(key) || gc.onKeyPress(key, key.mod);
-		if (handled) ev.preventDefault();
+		// EventMgr → WindowManager tap, then the GameControl KeyDown tap (DispatchEvent:
+		// TAB shows the names, ESCAPE resets the bar — GameControl.cpp:687–701) observes
+		// the key regardless. Only a key no window consumed reaches OnKeyPress, which is
+		// the game window's View::OnKeyPress (the host stand-in for that chain).
+		const consumed = dispatchEngine(key);
+		if (!hudCanvas) gc.dispatchEvent(key);
+		if (consumed) {
+			ev.preventDefault();
+			return;
+		}
+		if (gc.onKeyPress(key, key.mod)) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
 		if (ev.defaultPrevented || isWorldInputBlocked() || guiPreview?.overlay.contains(ev.target))
 			return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);
-		if (key && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
+		if (!key) return;
+		if (!dispatchEngine(key) && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
 	};
 	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
 	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });

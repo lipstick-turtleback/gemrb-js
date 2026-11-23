@@ -16,11 +16,12 @@ import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { ModalShadow, Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
+import { Point, Region } from "../src/core/Region.js";
 import { Color, ColorBlack, ColorWhite } from "../src/core/RGBAColor.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
 
-/** Recording Video stand-in: tracks clip history, blits and rects. */
+/** Recording Video stand-in: tracks clip history, blits, rects and the
+ * drawing-buffer stack (Video::PushDrawingBuffer / PopDrawingBuffer). */
 function fakeVideo(w = 100, h = 100) {
 	return {
 		screenSize: { w, h },
@@ -28,6 +29,9 @@ function fakeVideo(w = 100, h = 100) {
 		clipHistory: [],
 		blits: [],
 		rects: [],
+		buffers: [],
+		bufferStack: [],
+		drawingBuffer: null,
 		setScreenClip(clip) {
 			// Video.cpp:148–158: null restores the whole-screen clip.
 			const copy = clip ? new Region(clip.x, clip.y, clip.w, clip.h) : new Region(0, 0, w, h);
@@ -35,10 +39,42 @@ function fakeVideo(w = 100, h = 100) {
 			this.screenClip = copy;
 		},
 		blitSprite(spr, p) {
-			this.blits.push({ spr, x: p.x, y: p.y });
+			this.blits.push({ spr, x: p.x, y: p.y, buffer: this.drawingBuffer });
 		},
 		drawRect(rgn, color, fill = false, flags = 0) {
-			this.rects.push({ rgn: new Region(rgn), color, fill, flags });
+			this.rects.push({ rgn: new Region(rgn), color, fill, flags, buffer: this.drawingBuffer });
+		},
+		createBuffer(rect, format = 0) {
+			const buffer = {
+				rect: new Region(rect),
+				format,
+				clears: [],
+				origin() {
+					return new Point(this.rect.x, this.rect.y);
+				},
+				setOrigin(p) {
+					this.rect.x = p.x;
+					this.rect.y = p.y;
+				},
+				clear(rgn = null) {
+					this.clears.push(rgn ? new Region(rgn) : new Region(0, 0, this.rect.w, this.rect.h));
+				},
+			};
+			this.buffers.push(buffer);
+			return buffer;
+		},
+		destroyBuffer() {},
+		pushDrawingBuffer(buffer) {
+			this.bufferStack.push(buffer);
+			this.drawingBuffer = buffer;
+		},
+		popDrawingBuffer() {
+			// Video.cpp: the stack never loses its last buffer
+			if (this.bufferStack.length > 1) this.bufferStack.pop();
+			this.drawingBuffer = this.bufferStack.at(-1) ?? null;
+		},
+		blitVideoBuffer(buffer, p, flags = 0) {
+			this.blits.push({ buffer, x: p.x, y: p.y, flags });
 		},
 	};
 }
@@ -102,7 +138,11 @@ test("Invisible views skip Draw entirely", () => {
 
 test("View::Draw clips to the frame, draws in Will/DrawSelf/AfterSubviews/Did order and restores the clip", () => {
 	const video = fakeVideo();
+	// A parentless view is its own coordinate root (View.cpp:320–327), so give
+	// the view a root container to keep non-zero frame coordinates meaningful.
+	const root = new View(new Region(0, 0, 100, 100));
 	const view = new TrackedView(new Region(10, 10, 20, 20));
+	root.addSubview(view);
 	view.backgroundColor = new Color(4, 5, 6, 128);
 	view.draw(video);
 
@@ -206,7 +246,9 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 test("TextArea::DrawSelf blits the speaker picture and shrinks the container", () => {
 	const video = fakeVideo();
 	const font = stubFont(8);
+	const root = new View(new Region(0, 0, 200, 200));
 	const area = new TextArea(new Region(10, 20, 80, 40), font);
+	root.addSubview(area);
 	area.setSpeakerPicture({ frame: new Region(0, 0, 30, 20) });
 	assert.equal(area.textContainer.frame.x, 35); // TextArea.cpp:296–298 (pic.w + 5)
 	assert.equal(area.textContainer.frame.w, 80 - 35);
@@ -219,7 +261,9 @@ test("TextArea::DrawSelf blits the speaker picture and shrinks the container", (
 });
 
 test("ScrollView content is clipped to the parent's ContentRegion in window coords", () => {
+	const root = new View(new Region(0, 0, 200, 200));
 	const sv = new ScrollView(new Region(5, 5, 40, 20));
+	root.addSubview(sv);
 	const bar = new ScrollBar(new Region(32, 0, 8, 20));
 	sv.setVScroll(bar);
 	const content = new View(new Region(0, 0, 100, 100)); // overflows the viewport
@@ -243,10 +287,14 @@ test("Window draws a half-transparent black overlay over disabled windows", () =
 	const win = new Window(new Region(20, 20, 30, 30));
 	win.flags |= ViewFlags.Disabled;
 	win.draw(video);
+	// Window.cpp:158–168 draws Over Region(Point(), Dimensions()) — the
+	// overlay is buffer-local; the window origin lives on the back buffer.
 	assert.deepEqual(video.rects[0].color, ColorBlack);
 	assert.equal(video.rects[0].fill, true);
 	assert.equal(video.rects[0].flags, BlitFlags.HALFTRANS | BlitFlags.BLENDED);
-	assert.deepEqual(video.rects[0].rgn, new Region(20, 20, 30, 30));
+	assert.deepEqual(video.rects[0].rgn, new Region(0, 0, 30, 30));
+	assert.equal(video.rects[0].buffer, win.backBuffer);
+	assert.deepEqual(win.backBuffer.rect, new Region(20, 20, 30, 30));
 });
 
 test("WindowManager::DrawWindows draws back-to-front with gameWin, fade and occlusion", () => {
@@ -272,12 +320,27 @@ test("WindowManager::DrawWindows draws back-to-front with gameWin, fade and occl
 	assert.deepEqual(video.rects[0].rgn, new Region(0, 0, 100, 100)); // gameWin
 	assert.equal(video.rects[1].color.a, 128); // the fade blit
 	assert.equal(video.rects[1].flags, BlitFlags.BLENDED);
-	assert.deepEqual(video.rects[2].rgn, new Region(60, 60, 40, 40)); // side
+	assert.deepEqual(video.rects[2].rgn, new Region(0, 0, 40, 40)); // side, buffer-local
 	assert.equal(video.rects[2].color.r, 3);
+	assert.equal(video.rects[2].buffer, side.backBuffer);
 	assert.deepEqual(video.rects[3].rgn, new Region(0, 0, 50, 50)); // front last
+	assert.equal(video.rects[3].buffer, front.backBuffer);
 	assert.equal(video.rects.length, 4);
 	// the obscured `back` keeps its dirty flag (upstream skips drawing it)
 	assert.equal(back.needsDraw(), true);
+	// composition law: each window pushes its own persistent buffer (origin =
+	// window frame), then the cleared HUD buffer tops the stack
+	// (Window::WillDraw Window.cpp:170–179, WindowManager.cpp:624–727).
+	assert.deepEqual(
+		video.bufferStack.map((b) => [b.rect.x, b.rect.y, b.rect.w, b.rect.h]),
+		[
+			[0, 0, 100, 100],
+			[60, 60, 40, 40],
+			[0, 0, 50, 50],
+			[0, 0, 100, 100],
+		],
+	);
+	assert.equal(video.drawingBuffer, wm.hudBuf);
 });
 
 test("modal windows are drawn over a black shadow after everything else", () => {
@@ -297,22 +360,37 @@ test("modal windows are drawn over a black shadow after everything else", () => 
 	assert.equal(video.rects.length, 3);
 	assert.deepEqual(video.rects[0].rgn, new Region(0, 0, 60, 60)); // plain drawn first
 	assert.deepEqual(video.rects[0].color, new Color(1, 2, 3, 255));
-	// gray modal shadow = half-transparent black over the full screen
+	assert.equal(video.rects[0].buffer, plain.backBuffer);
+	// gray modal shadow = half-transparent black over the full screen, drawn
+	// into the HUD buffer (WindowManager.cpp:694–702)
 	assert.deepEqual(video.rects[1].rgn, new Region(0, 0, 100, 100));
 	assert.deepEqual(video.rects[1].color, ColorBlack);
-	assert.equal(video.rects[1].flags, BlitFlags.HALFTRANS | BlitFlags.BLENDED);
-	// ...then the modal window itself, on top
-	assert.deepEqual(video.rects[2].rgn, new Region(10, 10, 80, 80));
+	assert.equal(video.rects[1].flags, BlitFlags.HALFTRANS);
+	assert.equal(video.rects[1].buffer, wm.hudBuf);
+	// ...then the modal window itself, buffer-local (DrawWithoutComposition
+	// Window.cpp:150–156), composited onto the HUD buffer (:704–705)
+	assert.deepEqual(video.rects[2].rgn, new Region(0, 0, 80, 80));
 	assert.deepEqual(video.rects[2].color, new Color(9, 9, 9, 255));
+	const composited = video.blits.find((b) => b.buffer === modal.backBuffer);
+	assert.ok(composited);
+	assert.deepEqual([composited.x, composited.y], [0, 0]);
+	assert.equal(composited.flags, BlitFlags.BLENDED);
+	// the modal push/pop is balanced: only plain's buffer and the HUD remain
+	assert.deepEqual(video.bufferStack, [plain.backBuffer, wm.hudBuf]);
 	assert.equal(modal.needsDraw(), false);
 	assert.equal(plain.needsDraw(), false);
 });
 
-test("Window.draw clips to the window frame on screen", () => {
+test("Window.draw draws buffer-local; the screen origin rides on the back buffer", () => {
 	const video = fakeVideo();
 	const win = new Window(new Region(30, 40, 20, 20));
 	win.backgroundColor = new Color(0, 0, 0, 255);
 	win.draw(video);
-	assert.deepEqual(video.clipHistory[0], new Region(30, 40, 20, 20));
-	assert.deepEqual(video.rects[0].rgn, new Region(30, 40, 20, 20));
+	// WillDraw (Window.cpp:170–179) sets the back buffer's origin to the window
+	// frame, so views clip and draw in window-local coordinates.
+	assert.deepEqual(video.clipHistory[0], new Region(0, 0, 20, 20));
+	assert.deepEqual(video.rects[0].rgn, new Region(0, 0, 20, 20));
+	assert.equal(video.rects[0].buffer, win.backBuffer);
+	assert.equal(video.drawingBuffer, win.backBuffer);
+	assert.deepEqual(win.backBuffer.rect, new Region(30, 40, 20, 20));
 });

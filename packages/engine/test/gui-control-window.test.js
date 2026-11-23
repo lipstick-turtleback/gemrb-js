@@ -280,10 +280,11 @@ test("Window scrolls its root content without moving its template bar or window 
 	assert.deepEqual(win.contentRegion(), new Region(0, 0, 72, 50));
 	assert.equal(win.subviewAt(new Point(75, 5), false, true), bar);
 	assert.equal(win.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true)), true);
-	// convertPointToWindow ends at screen space (View.js terminus): window at
-	// (35,25), body scrolled 10 px up, vscroll at window-local (72,0).
-	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(35, 15));
-	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(107, 25));
+	// ToWindow/FromWindow terminate at the null superView, i.e. window-local
+	// (View.cpp:320–336); the window origin rides on its back buffer at
+	// composition (Window.cpp:170–179). Body scrolled 10 px up, vscroll at (72,0).
+	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(0, -10));
+	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(72, 0));
 	win.dispatchEvent({
 		type: EventType.MouseWheel,
 		pos: new Point(35, 25), // screen space; Window converts once

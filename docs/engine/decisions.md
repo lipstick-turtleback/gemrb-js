@@ -459,3 +459,64 @@ The Progressbar was the last CHU control type still stubbed (`kind: seam`,
   `gui-controls`/`gui-control-window` INVALID_VALUE assertions.
 - Gate: unit 2831 pass / 0 fail (3039 total, 208 skipped), data run 3000
   pass / 39 skip / 0 fail.
+
+## 2026-11-23 — Window back buffers + EventMgr tap law: HUD composites above the world (r1022)
+
+Supersedes the two r1019 interims "screen-absolute convert terminus" and
+"HUD-first Actions only; keyboard stays on gc.*", and the r1017 direct-to-screen
+terminus. Every GUI window now owns its upstream raster and the input pipeline
+is the single EventMgr law.
+
+- **Window back buffer** (`core/GUI/Window.js`): `recreateBuffer` (Window.cpp:130–148)
+  allocates the frame-sized buffer lazily on the first `willDraw` (the port seam —
+  upstream uses the global VideoDriver in the ctor); format follows `AlphaChannel`
+  (DISPLAY vs DISPLAY_ALPHA) and `flagsChanged` recreates on a format switch.
+  `willDraw` (Window.cpp:170–179) sets the buffer origin to `frame.origin` and
+  pushes it, so views draw **window-local**; `DrawWithoutComposition`
+  (Window.cpp:150–156) draws + pops and returns the buffer for the manager's
+  explicit modal composite; `drawAfterSubviews` darkens a disabled window
+  buffer-locally (Window.cpp:158–168, HALFTRANS|BLENDED).
+- **Convert terminus** (`View.cpp:310–356`): `convertPointToWindow/FromWindow`
+  return `p` unchanged when `superView` is null — a parentless view is its own
+  root, so coordinates stay window-local; the window's screen origin rides on its
+  back buffer at composition. `gui-control-window` expectations moved from
+  screen-absolute `(35,15)/(107,25)` to window-local `(0,−10)/(72,0)`.
+- **WindowManager::DrawWindows** (WindowManager.cpp:624–731): HUDBuf (DISPLAY,
+  screen-sized) is **cleared but not pushed** until the end; the game window
+  (absent in the HUD stack) draws + fades else draws transparent; windows draw
+  back-to-front (modal deferred, occlusion vs the front window only); HUDBuf is
+  pushed last; a modal's `Gray` shadow is a HALFTRANS black rect + the modal
+  buffer via `BlitVideoBuffer(Point(), BLENDED)`; `SetScreenClip(null)` closes.
+  `video.swapBuffers()` then clears and composites the pushed buffers in order,
+  so the push order IS the z-order: world → window buffers → HUDBuf
+  (SDL20Video.cpp:293–313).
+- **EventMgr taps** (`core/GUI/EventMgr.js`, EventMgr.cpp:175–334): touch filter →
+  key repeat (DPDelay) → **hotkeys are the only consumers** (`return true`) →
+  update mousePos → the WindowManager tap runs first (registered in its ctor,
+  WindowManager.cpp:47) → the remaining taps in registration order
+  (EventMgr.cpp:317–330) get every event and their return value is ignored.
+  `dispatchEvent` returns the _WindowManager's_ handled flag only (port addition:
+  the host uses it to decide whether the world sees the event).
+- **GameControl taps** (GameControl.cpp:116–118): `openHudCanvas` registers
+  `OnGlobalMouseMove` (MouseMoveMask; edge scroll, GameControl.cpp:1667–1714)
+  and `DispatchEvent` (KeyDownMask; TAB → DisplayHeadHPNames, ESCAPE →
+  ResetActionBar + EF_RESETTARGET, GameControl.cpp:687–701) on the HUD EventMgr.
+  Both observe even when a window consumed the event — TAB must show names while
+  typing too.
+- **Host routing** (`apps/game/main.js`): every DOM mousedown/move/up/wheel and
+  keydown/keyup is converted once and dispatched through
+  `hudCanvas.events.dispatchEvent`. Only an **unconsumed** event reaches the
+  world handlers (`gc.onMouseDown/Drag/Up/Over/onKeyPress/onKeyRelease`,
+  `onMouseWheelScroll`) — the host stand-in for the game window's View chain,
+  which is not a CHU window yet. The host's middle/right drag preference and
+  the DOM-button shortcuts sit on top of that law; they no longer bypass the
+  manager. `MouseUp` keeps upstream's unconsumed final-release flag
+  (WindowManager.cpp:409–417).
+- **Render pipeline** (`drawWorld`): the world raster (map + labels + shade +
+  fade + selection rect) is composited into a screen-sized `sceneBuf`, which is
+  pushed before `manager.drawWindows(gameVideo)`; `swapBuffers` composites
+  world → window buffers → HUDBuf. Live-verified on AR0601: worldBuf 234k lit
+  pixels, sceneBuf 555k, menu/party pane pixels above the world; a HUD press
+  sets `trackingWin` (handled=true) and TAB reaches the GameControl tap.
+- Gate: unit 2831 pass / 0 fail (3039 total, 208 skipped), data run 3000
+  pass / 39 skip / 0 fail.

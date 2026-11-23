@@ -61,7 +61,18 @@ test("manager.screenSize() reports the ctor seed and follows the draw video", ()
 	assert.deepEqual(manager.screenSize(), { w: 1280, h: 800 });
 	// DrawWindows realigns `screen` with the video device (WindowManager.cpp:53
 	// keeps the upstream value in sync with the real mode).
-	const video = { screenSize: { w: 800, h: 600 }, drawRect() {} };
+	const video = {
+		screenSize: { w: 800, h: 600 },
+		drawRect() {},
+		// DrawWindows creates the screen-sized HUD buffer before bailing out on
+		// an empty window list (WindowManager.cpp:624–631).
+		createBuffer: (rect) => ({
+			rect: new Region(rect),
+			clear() {},
+			setOrigin() {},
+		}),
+		pushDrawingBuffer() {},
+	};
 	manager.drawWindows(video); // window is invisible → no draws; the size sync must run anyway
 	assert.deepEqual(manager.screenSize(), { w: 800, h: 600 });
 	win.setPosition(RIGHT_VCENTER);

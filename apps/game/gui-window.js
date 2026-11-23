@@ -503,6 +503,18 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		windowManager: manager,
 		getMilliseconds: () => Date.now(),
 	});
+	// GameControl registers two event taps on the EventMgr (GameControl.cpp:116–118):
+	// OnGlobalMouseMove for MouseMoveMask and DispatchEvent for KeyDownMask. Taps see
+	// every event after the WindowManager and cannot consume it (EventMgr.cpp:317–330),
+	// so TAB shows the overhead names and ESCAPE resets the action bar even when a
+	// window handled the key. The game window itself is not a CHU window here, so the
+	// host calls the remaining GameControl handlers (OnMouseDown/Drag/Up, OnKeyPress,
+	// OnKeyRelease) only when the manager reports the event unconsumed.
+	const gameControl = services.gameControl;
+	if (gameControl) {
+		events.registerEventMonitor((e) => gameControl.onGlobalMouseMove(e), 1 << EventType.MouseMove);
+		events.registerEventMonitor((e) => gameControl.dispatchEvent(e), 1 << EventType.KeyDown);
+	}
 	// Interface::GetFont seam + BAM-cache fallback, same as the DOM path.
 	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
 	const createWindow = (index) =>

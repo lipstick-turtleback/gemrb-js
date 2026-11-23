@@ -8,9 +8,12 @@
 // End GemRB port metadata
 
 import { BitOp } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { BufferFormat } from "../Video/Video.js";
 import { EventType, GEM_KEY } from "./EventMgr.js";
 import { ViewFlags } from "./View.js";
 import { ModalShadow, Window, WindowFlags } from "./Window.js";
@@ -48,6 +51,10 @@ export class WindowManager {
 			reset: false,
 		};
 		this.cursorFeedback = CursorFeedback.MOUSE_ALL;
+		// HUDBuf (WindowManager.h) — the screen-sized overlay buffer for the modal
+		// and the tooltip; upstream allocates it in the ctor, this port on the
+		// first DrawWindows (the Video arrives with the draw call).
+		this.hudBuf = null;
 		// Port addition: upstream reads EventMgr::MousePos() in DrawMouse; the
 		// port keeps the last event position on the manager (dispatchEvent below).
 		this.mousePos = { x: 0, y: 0 };
@@ -139,28 +146,48 @@ export class WindowManager {
 		if (this.gameWin && !hitGameWindow) yield this.gameWin;
 	}
 
-	/** DrawWindows (WindowManager.cpp:624–712). Deviations (decisions.md
-	 * 2026-11-23 "Window draw deviation"): windows draw directly on the screen
-	 * video — no HUD/scale back buffers, no UseScaleBuffer path (GUI is never
-	 * scaled), no modal buffer BLENDED composition (the modal is drawn over the
-	 * shadow rect directly), and DrawWindowFrame (the "WINF*" ornate border
-	 * sprites) is not ported yet, so the drawFrame flag is tracked but inert. */
+	/** DrawWindows (WindowManager.cpp:624–727). Faithful composition law: every
+	 * visible window draws into its persistent back buffer (Window::WillDraw
+	 * pushes it with the window's screen origin), then the HUD buffer (screen
+	 * sized, cleared every frame) takes the modal window and the mouse tooltip.
+	 * The pushed buffers stay on the Video stack; the driver's SwapBuffers
+	 * composites them in push order (SDL20Video.cpp:293–313). Deviation
+	 * (decisions.md 2026-11-23): DrawWindowFrame (the "WINF*" ornate border
+	 * sprites) is not ported yet, so the drawFrame flag stays inert. */
 	drawWindows(video) {
 		// Keep the ScreenSize() seam aligned with the actual video device
 		// (upstream screen is the video's size; our hosts resize freely).
 		this.screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
-		if (!this.windows.length) return;
 		const screen = this.screen;
 
+		// HUDBuf (WindowManager.h; created in the upstream ctor) — the screen-sized
+		// overlay buffer for the modal window and the tooltip.
+		if (!this.hudBuf || this.hudBuf.rect.w !== screen.w || this.hudBuf.rect.h !== screen.h) {
+			if (this.hudBuf) video.destroyBuffer?.(this.hudBuf);
+			this.hudBuf = video.createBuffer(new Region(0, 0, screen.w, screen.h), BufferFormat.DISPLAY);
+		}
+		if (!this.hudBuf) {
+			Log(LogLevel.ERROR, "GUI", "HUD buffer allocation failed ({}x{})", screen.w, screen.h);
+			return;
+		}
+		this.hudBuf.clear();
+		if (!this.windows.length) return;
+
+		// draw the game window now (beneath everything else); it's not part of the windows collection
 		if (this.gameWin?.isVisible()) {
 			this.gameWin.draw(video);
 			// fade in the screen (WindowManager.cpp:634–637)
 			if ((this.fadeColor?.a ?? 0) > 0) {
 				video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
 			}
+		} else if (this.gameWin) {
+			// something must get drawn or else we get smearing (:649–655)
+			const buffer = this.gameWin.drawWithoutComposition(video);
+			if (buffer) {
+				buffer.clear();
+				video.pushDrawingBuffer(buffer);
+			}
 		}
-		// An invisible game window upstream pushes a cleared HUD buffer to fade
-		// its stale buffer; a direct-draw port simply draws no world.
 
 		const frontWin = this.windows[0];
 		const modalWin = this.modalWindow();
@@ -197,15 +224,18 @@ export class WindowManager {
 			win.draw(video);
 		}
 
+		video.pushDrawingBuffer(this.hudBuf);
+
+		let frameFlags = BlitFlags.NONE;
 		if (modalWin) {
 			if (modalWin.modalShadow !== ModalShadow.None) {
-				let frameFlags = BlitFlags.NONE;
 				if (modalWin.modalShadow === ModalShadow.Gray) frameFlags = BlitFlags.HALFTRANS;
-				video.drawRect(screen, ColorBlack, true, frameFlags | BlitFlags.BLENDED);
+				video.drawRect(screen, ColorBlack, true, frameFlags);
 			}
-			// drawFrame → DrawWindowFrame(...) not ported (see deviation note).
-			modalWin.draw(video);
+			const modalBuffer = modalWin.drawWithoutComposition(video);
+			if (modalBuffer) video.blitVideoBuffer(modalBuffer, new Point(), BlitFlags.BLENDED);
 		}
+		// drawFrame → DrawWindowFrame(...) not ported (see deviation note).
 
 		this.drawMouse(video);
 

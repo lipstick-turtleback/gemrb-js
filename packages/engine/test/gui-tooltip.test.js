@@ -35,6 +35,34 @@ function fakeVideo(screenW = 800, screenH = 600) {
 			this.blits.push({ spr, x: p.x, y: p.y, clip: null });
 		},
 		drawRect() {},
+		// Drawing-buffer stack (Video::PushDrawingBuffer); DrawWindows pushes each
+		// window back buffer and the screen-sized HUD buffer over it.
+		bufferStack: [],
+		drawingBuffer: null,
+		createBuffer(rect, format = 0) {
+			return {
+				rect: new Region(rect),
+				format,
+				origin() {
+					return new Point(this.rect.x, this.rect.y);
+				},
+				setOrigin(p) {
+					this.rect.x = p.x;
+					this.rect.y = p.y;
+				},
+				clear() {},
+			};
+		},
+		destroyBuffer() {},
+		pushDrawingBuffer(buffer) {
+			this.bufferStack.push(buffer);
+			this.drawingBuffer = buffer;
+		},
+		popDrawingBuffer() {
+			if (this.bufferStack.length > 1) this.bufferStack.pop();
+			this.drawingBuffer = this.bufferStack.at(-1) ?? null;
+		},
+		blitVideoBuffer() {},
 	};
 }
 

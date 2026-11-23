@@ -157,8 +157,10 @@ export class View {
 		this.markDirty();
 	}
 
-	/** DrawBackground (View.cpp:204–235) using a frame in drawing coordinates. */
-	drawBackground(video, frame = this.frame) {
+	/** DrawBackground (View.cpp:204–235). The no-argument path upstream picks the
+	 * view's drawing frame (window-local); callers inside View::Draw pass exactly
+	 * that frame. */
+	drawBackground(video, frame = this.drawingFrame()) {
 		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
 		if (!this.background) return;
 		const sprite = this.background;
@@ -268,23 +270,31 @@ export class View {
 		return new Point(p.x - this.frame.x, p.y - this.frame.y);
 	}
 
-	/** ToWindow/FromWindow (View.cpp). Deviation: upstream ends
-	 * the chain at a null superView and applies the window origin later through
-	 * the back buffer (Window::WillDraw → backBuffer->SetOrigin at composition);
-	 * this port draws directly on screen, so the root view's frame origin joins
-	 * the chain here, making ToWindow/FromWindow speak screen coordinates. */
+	/** ToWindow/FromWindow (View.cpp:310–338): the chain ends at the null
+	 * superView, so a Window root's coordinates stay window-local; upstream
+	 * applies the window position at composition through the window's back
+	 * buffer (Window::WillDraw → backBuffer->SetOrigin, Window.cpp:170–179). */
 	convertPointToWindow(p) {
 		if (this.superView) return this.superView.convertPointToWindow(this.convertPointToSuper(p));
-		return this.convertPointToSuper(p); // NULL superView is screen
+		return new Point(p.x, p.y); // NULL superView is the window/screen origin
 	}
 	convertPointFromWindow(p) {
 		if (this.superView) return this.convertPointFromSuper(this.superView.convertPointFromWindow(p));
-		return this.convertPointFromSuper(p); // NULL superView is screen
+		return this.convertPointFromSuper(p); // NULL superView is the window/screen origin
+	}
+	/** ConvertRegionToWindow/FromWindow (View.cpp:379–390). */
+	convertRegionToWindow(r) {
+		const origin = this.convertPointToWindow(r.origin);
+		return new Region(origin.x, origin.y, r.w, r.h);
+	}
+	convertRegionFromWindow(r) {
+		const origin = this.convertPointFromWindow(r.origin);
+		return new Region(origin.x, origin.y, r.w, r.h);
 	}
 	/** ConvertPointToScreen/FromScreen (View.cpp:338–356). Upstream walks the
 	 * same superView chain as ToWindow/FromWindow (the difference is only
-	 * virtuality — GameControl overrides FromScreen for zoom), so they are
-	 * aliases behind the same screen-absolute terminus deviation. */
+	 * virtuality — GameControl overrides FromScreen for zoom), so they alias the
+	 * same window-terminus chain. */
 	convertPointToScreen(p) {
 		return this.convertPointToWindow(p);
 	}
