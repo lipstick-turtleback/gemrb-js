@@ -874,6 +874,19 @@ export {
 	refreshInventoryWindow,
 	updateInventoryWindow,
 } from "./GUIScripts/GUIINV.js";
+export {
+	addUserEntry,
+	deleteEntry,
+	getGameTime as getJournalGameTime,
+	initJournalWindow,
+	nextChapterPress,
+	openJournalWindow,
+	prevChapterPress,
+	saveEntry as saveJournalEntry,
+	toggleJournalWindow,
+	toggleOrderWindow,
+	updateLogWindow,
+} from "./GUIScripts/GUIJRNL.js";
 export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
 export {
 	bindOptionsWindow,

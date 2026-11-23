@@ -85,7 +85,7 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { resRefEquals } from "./core/ie_types.js";
+import { ieStrRef, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
 import {
@@ -174,10 +174,13 @@ import {
 	parseGam,
 } from "./plugins/GAMImporter/GAMImporter.js";
 import {
+	getJournalEntry,
+	getJournalSize,
 	getQuickWeapon,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	pressQuickWeapon,
+	setJournalEntry,
 } from "./plugins/GUIScript/GUIScript.js";
 // IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
@@ -3024,6 +3027,28 @@ export async function bootEngine({
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
+		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
+		 * variable dictionary controls bind to. GetVar answers None (null) for a
+		 * missing key; SetVar stores the int32 value and runs the SetVar-side
+		 * UpdateActorConfig refresh. */
+		getVar: (name) => dictionary.get(String(name)) ?? null,
+		setVar: (name, value) => {
+			dictionary.set(String(name), Number(value) | 0);
+			refreshActorConfig();
+		},
+		/** GemRB.GetGameVar (GUIScript.cpp:4156–4192) — GLOBAL game variables. */
+		getGameVar: (name) => (gameRef.game?.getGlobal(String(name).toUpperCase(), 0) ?? 0) >>> 0,
+		getGameTime: () => gameRef.game?.gameTime ?? 0,
+		/** The journal bindings (GUIScript.cpp:4985–5121). New user text is
+		 * allocated through core->GetNextStrRef + UpdateString, i.e. the TLK
+		 * override table. */
+		getJournalSize: (chapter, section = -1) => getJournalSize(gameRef.game, chapter, section),
+		getJournalEntry: (chapter, index, section = -1) =>
+			getJournalEntry(gameRef.game, chapter, index, section),
+		setJournalEntry: (refOrText, section = -1, chapter = -1, feedback = ieStrRef.INVALID) =>
+			setJournalEntry(gameRef.game, refOrText, section, chapter, feedback, (text) =>
+				tlkImporter.updateString(ieStrRef.INVALID, text),
+			),
 		getPlt: cache.peekPlt,
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 		getPalette256: palettes256At,

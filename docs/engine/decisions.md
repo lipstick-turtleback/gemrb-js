@@ -1285,3 +1285,47 @@ managers, OpenWindowOnce/ToggleWindow store gate, selection/portrait laws,
 DefaultWinPos), the updated `gui-control-window.test.js` focus/close expectations
 and the real-data `save-filesystem.test.js` first-boot/second-boot biography round
 trip (the regression that exposed the stale-alias purge).
+
+## 2026-11-24 — GUIJRNL.py ported; journal GUIScript bindings (r1040)
+
+The journal/diary window is the engine's own script now, bound to the faithful
+CHU stack (`WindowManager.loadWindow` + the engine views), not a host invention.
+
+- **GUIJRNL.py:24–279** → `GUIScripts/GUIJRNL.js`: InitJournalWindow (WIN_JRNL
+  alias, YEARS STARTTIME//4500/STARTYEAR seed, chapter paging buttons 3/4 with
+  GEM_LEFT/GEM_RIGHT global hotkeys, section radios 7→2 / 8→4 / 9→0 / 6→1 bound
+  through `SetVarAssoc("Section", …)` with RADIOBUTTON flags, order button 10),
+  GetGameTime (GAMEDAYS/HOUR/YEAR tokens + DAYANDMONTH dict var, string 15980),
+  ToggleOrderWindow, UpdateLogWindow (chapter label 5 in ColorWhitish, list
+  TextArea 1 with the single-argument `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)` —
+  OP_SET, so it replaces the authored flags —, date/name sort label
+  0x1000000a, entry markup `[color=800000|003d00]`, user-note date titles,
+  bg1-style title-only entries print no body, the section-0 "Add" button),
+  SaveEntry, DeleteEntry (confirm pack GUIJRNL:8; the deletion itself upstream
+  TODO at GUIJRNL.py:129–130), AddUserEntry (DeleteControl 5, ReplaceSubview 0
+  with an editable NORMAL-font TextArea — ColorBlackish text on the f0b0 80
+  background —, focus, date title 0x10000005, Revert disabled, gray modal),
+  Prev/NextChapterPress (IsTOB first chapter 0) and Toggle/OpenJournalWindow
+  through the GUICommonWindows top-window loader (pack 2, pausing).
+- **GWindow.DeleteControl / ReplaceSubview** (GUIClasses.py:99–200): the port
+  clears the old view's scripting refs, removes it, recreates at the same id and
+  frame, inserts it in front of the old view and re-registers the alias in the
+  window's group.
+- **Journal bindings** (`plugins/GUIScript/GUIScript.cpp:4985–5121`) in
+  `plugins/GUIScript/GUIScript.js`: GetJournalSize(chapter, section=-1),
+  GetJournalEntry(chapter, index, section=-1) → {Text, GameTime, Section,
+  Chapter}, SetJournalEntry(strref|text, section=-1, chapter=-1, feedback) —
+  INVALID strref clears all, section -1 deletes one, text is allocated through
+  GetNextStrRef + UpdateString, chapter -1 resolves GLOBAL CHAPTER. The boot
+  `guiScript` facade exposes them (plus getVar/setVar on the GUI dictionary and
+  getGameVar/getGameTime) so the script's `svc` seam is the real engine.
+- **Upstream quirk kept:** ToggleOrderWindow writes 4627/4628 but
+  UpdateLogWindow immediately resets button 10's caption, so 4628 is visible
+  only for the duration of the toggle handler.
+
+Pinned by `gui-journal.test.js` (synthetic CHU windows: chapter/section
+filtering, add/delete bindings, date token and 15980 formatting, date vs name
+ordering, radio dict binding, chapter paging bounds, the user-note editor swap
+and save round trip, the confirm pack texts). Superseded host note: apps/game's
+`hud.invoke("journal")` still has no host window; the journal opens once the
+host loads GUIJRNL through the CHU stack.

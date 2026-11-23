@@ -993,3 +993,84 @@ export function getInventoryInfo(gs, actor) {
 		HasEquippedAbilities: actor.inventory.getEquipmentInfo([], 0, 0),
 	};
 }
+
+/** GemRB.GetJournalSize (GUIScript.cpp:5004–5027) — entries of one chapter, in
+ * one section (section -1 counts every section). */
+export function getJournalSize(game, chapter, section = -1) {
+	if (!game?.journal) {
+		Log(LogLevel.ERROR, "GUIScript", "GetJournalSize: no game loaded");
+		return 0;
+	}
+	let count = 0;
+	for (let i = 0; i < game.getJournalCount(); i++) {
+		const je = game.getJournalEntry(i);
+		if ((section === -1 || section === je.section) && chapter === je.chapter) count++;
+	}
+	return count;
+}
+
+/** GemRB.GetJournalEntry (GUIScript.cpp:5041–5068) — the chapter/section-local
+ * entry index as the Python dict {Text, GameTime, Section, Chapter}, or null. */
+export function getJournalEntry(game, chapter, index, section = -1) {
+	if (!game?.journal) {
+		Log(LogLevel.ERROR, "GUIScript", "GetJournalEntry: no game loaded");
+		return null;
+	}
+	let count = 0;
+	for (let i = 0; i < game.getJournalCount(); i++) {
+		const je = game.getJournalEntry(i);
+		if ((section === -1 || section === je.section) && chapter === je.chapter) {
+			if (index === count) {
+				return {
+					Text: je.strRef,
+					GameTime: je.gameTime,
+					Section: je.section,
+					Chapter: je.chapter,
+				};
+			}
+			count++;
+		}
+	}
+	return null;
+}
+
+/** GemRB.SetJournalEntry (GUIScript.cpp:5070–5121). A numeric ref with section
+ * -1 deletes (INVALID clears the whole journal); a non-numeric argument is new
+ * text, allocated through `updateString(text)` (core->GetNextStrRef +
+ * UpdateString). Chapter -1 means the current GLOBAL CHAPTER. */
+export function setJournalEntry(
+	game,
+	refOrText,
+	section = -1,
+	chapter = -1,
+	feedback = ieStrRef.INVALID,
+	updateString = null,
+) {
+	if (!game?.journal) {
+		Log(LogLevel.ERROR, "GUIScript", "SetJournalEntry: no game loaded");
+		return;
+	}
+	let strRef;
+	let dest = section;
+	if (typeof refOrText === "number" || typeof refOrText === "bigint") {
+		strRef = Number(refOrText) >>> 0;
+		if (strRef === ieStrRef.INVALID) dest = -1; // delete the whole journal
+	} else {
+		if (!updateString) {
+			Log(LogLevel.ERROR, "GUIScript", "SetJournalEntry: no string table for new text");
+			return;
+		}
+		strRef = updateString(String(refOrText));
+		if (strRef === undefined || Number(strRef) >>> 0 === ieStrRef.INVALID) {
+			Log(LogLevel.ERROR, "GUIScript", "SetJournalEntry: could not allocate a StrRef");
+			return;
+		}
+	}
+	if (dest === -1) {
+		game.journal.deleteJournalEntry(strRef);
+		return;
+	}
+	let group = chapter;
+	if (group === -1) group = game.getGlobal("CHAPTER", -1);
+	game.journal.addJournalEntry(strRef, dest, group, feedback);
+}
