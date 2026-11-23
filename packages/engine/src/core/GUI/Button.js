@@ -152,13 +152,36 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** SetState (Button.cpp:315–335), including the disabled view flag. */
-	setState(state) {
+	/** SetState (Button.cpp:315–335), including the disabled view flag. A button
+	 * entering SELECTED while bound pushes its value into the dictionary unless
+	 * the caller suppresses it (UpdateState's checkbox path). */
+	setState(state, setval = true) {
 		if (state < ButtonState.UNPRESSED || state > ButtonState.LOCKED_PRESSED) return;
 		this.setDisabled(state === ButtonState.DISABLED);
 		if (this.state === state) return;
 		this.state = state;
+		if (setval && state === ButtonState.SELECTED) this.updateDictValue();
 		this.markDirty();
+	}
+
+	/** GetDictOp (Button.cpp:560–571) — a checkbox XORs its bit, everything else SETs. */
+	getDictOp() {
+		return this.flags & ButtonFlags.CHECKBOX ? BitOp.XOR : BitOp.SET;
+	}
+
+	/** UpdateState (Button.cpp:573–590) — radio: exact value match; checkbox: bit test. */
+	updateState(sum) {
+		if (this.isDisabled()) return; // upstream FIXME kept: disabled wins over state
+		if (this.flags & ButtonFlags.RADIOBUTTON) {
+			this.setState(sum === this.value ? ButtonState.SELECTED : ButtonState.UNPRESSED);
+		} else if (this.flags & ButtonFlags.CHECKBOX) {
+			this.setState(sum & this.value ? ButtonState.SELECTED : ButtonState.UNPRESSED, false);
+		}
+	}
+
+	/** DoToggle (Button.cpp:592–595). */
+	doToggle() {
+		this.updateDictValue();
 	}
 
 	/** WillDraw (Button.cpp:85–93): a finished sprite animation becomes a static Picture. */
@@ -555,6 +578,14 @@ export class Button extends Control {
 			// if something was dropped, but it isn't handled here: it didn't happen
 			if (!this.supportsAction(ControlAction.DragDropDest)) return false;
 			return this.performAction(ControlAction.DragDropDest);
+		}
+		// the primary button always toggles; others only toggle non-check/radio
+		// buttons (Button.cpp:501–505)
+		if (
+			event?.button === GEM_MB.ACTION ||
+			!(this.flags & (ButtonFlags.CHECKBOX | ButtonFlags.RADIOBUTTON))
+		) {
+			this.doToggle();
 		}
 		return super.onMouseUp(point, event);
 	}

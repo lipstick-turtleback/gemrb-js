@@ -15,9 +15,9 @@ import { Point, Region } from "../Region.js";
 import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
-import { Control, ControlAction } from "./Control.js";
+import { Control, ControlAction, INVALID_VALUE } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
-import { WindowScriptingRef } from "./GUIScriptInterface.js";
+import { getGuiDictionary, WindowScriptingRef } from "./GUIScriptInterface.js";
 import { ScrollView } from "./ScrollView.js";
 import { View, ViewFlags } from "./View.js";
 
@@ -246,6 +246,13 @@ export class Window extends ScrollView {
 			else this.controls.delete(view);
 		}
 		for (const child of view.subViews) this.#trackControls(child, added);
+	}
+
+	/** RedrawControls (Window.cpp:284–291) — a variable changed: every control
+	 * bound to that name refreshes from the dictionary's current value. */
+	redrawControls(varname) {
+		const val = getGuiDictionary().get(varname) ?? INVALID_VALUE;
+		for (const control of this.controls) control.updateStateForVar(varname, val);
 	}
 
 	/** CHU control-ID lookup, including controls reparented into a TextArea. */

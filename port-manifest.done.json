@@ -721,14 +721,15 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "verified",
-			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation. · r997: SetBorder/EnableBorder (369–388) and the ButtonBorder[3] registry (Button.h:55–63); the host draws enabled borders blended (DrawSelf 227–238). The BG2 action bar disabled overlay (border 1, filled {50,30,10,120}) is wired in ActionsWindow.js. · r998: portrait selection/target borders migrated onto SetBorder/EnableBorder (PortraitWindow.py SetupButtonBorders 249–250, UpdatePortraitWindow 381/383); the host border pass draws last, over the damage overlay. · r1018: full faithful DrawSelf (107–240) + DrawLabel (243–312) in the engine: state image + SHADE_BASE half-trans, GREY_DISABLED_CONTROLS grey vs SEPIA picture, pushOffset sink on PRESSED, centered picture (vertical Frame.origin-biased blit vs HORIZONTAL rb.origin asymmetry) with ColorAnimation overlay via BlitGameSprite COLOR_MOD, BAM animation blit centered on this.frame with ONE_MINUS_DST for BlendBlack, pictureList composite stacks (center-first / BG1_PAPERDOLL / CENTER_PICTURES), label with anchor-branch asymmetry + single-line −5 margin shrink + 0.66-truncating disabled dim, borders after label with pulseBorder via GlobalColorCycle.Blend(White, color); WillDraw converts an ended SpriteAnimation to a static Picture + PerformAction(EndReached); DidDraw advances overlayAnim/animation through the DI clock (services.getMilliseconds). GlobalColorCycle/HasFeature are documented DI seams. CHUImporter injects services.getButtonFont. · r1020: OnMouseOver swallows the lock (LOCKED), OnMouseEnter presses when focused with the button held (PRESSED) and pulses a bordered button, OnMouseLeave unpresses and stops the pulse.",
+			"notes": "r958: resolves button sprite states, draws the base image and samples unpressed sprite transparency with picture exceptions. · r968: ordinary primary press/release state and capture cancellation. · r997: SetBorder/EnableBorder (369–388) and the ButtonBorder[3] registry (Button.h:55–63); the host draws enabled borders blended (DrawSelf 227–238). The BG2 action bar disabled overlay (border 1, filled {50,30,10,120}) is wired in ActionsWindow.js. · r998: portrait selection/target borders migrated onto SetBorder/EnableBorder (PortraitWindow.py SetupButtonBorders 249–250, UpdatePortraitWindow 381/383); the host border pass draws last, over the damage overlay. · r1018: full faithful DrawSelf (107–240) + DrawLabel (243–312) in the engine: state image + SHADE_BASE half-trans, GREY_DISABLED_CONTROLS grey vs SEPIA picture, pushOffset sink on PRESSED, centered picture (vertical Frame.origin-biased blit vs HORIZONTAL rb.origin asymmetry) with ColorAnimation overlay via BlitGameSprite COLOR_MOD, BAM animation blit centered on this.frame with ONE_MINUS_DST for BlendBlack, pictureList composite stacks (center-first / BG1_PAPERDOLL / CENTER_PICTURES), label with anchor-branch asymmetry + single-line −5 margin shrink + 0.66-truncating disabled dim, borders after label with pulseBorder via GlobalColorCycle.Blend(White, color); WillDraw converts an ended SpriteAnimation to a static Picture + PerformAction(EndReached); DidDraw advances overlayAnim/animation through the DI clock (services.getMilliseconds). GlobalColorCycle/HasFeature are documented DI seams. CHUImporter injects services.getButtonFont. · r1020: OnMouseOver swallows the lock (LOCKED), OnMouseEnter presses when focused with the button held (PRESSED) and pulses a bordered button, OnMouseLeave unpresses and stops the pulse. · r1025: GetDictOp (CHECKBOX ⇒ XOR, cpp:560–571), UpdateState radio exact / checkbox bit (cpp:573–590), DoToggle (cpp:592–595), SetState(state,setval) writes the dict on SELECTED (cpp:315–335), OnMouseUp toggles per button class (cpp:501–505).",
 			"tests": [
 				"packages/engine/test/gui-button-label.test.js",
 				"packages/engine/test/gui-button-draw.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/gui-hud.test.js",
-				"packages/engine/test/gui-tooltip.test.js"
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-dictvar.test.js"
 			],
 			"portPercent": 100
 		},
@@ -764,11 +765,12 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets. · r1014: Control::CreateScriptingRef override (cpp:347–350) lands with the alias block; rest still uncensused. · r1020: ControlAction renumbered to the GUIDefines.py IE_ACT_* values the GUI scripts pass (Click 0, Drag 1, Hover 2, HoverBegin 3, HoverEnd 4, ValueChange 5, DragDrop* 6–8, CustomAction/EndReached 9); SetFocus/IsFocused; OnMouseEnter/OnMouseLeave perform HoverBegin/HoverEnd (:296–304). · r1021: Control.h:118/218 INVALID_VALUE default + SetValueRange (:136–141 skips an unset value) + UpdateState (:135) hook pinned.",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets. · r1014: Control::CreateScriptingRef override (cpp:347–350) lands with the alias block; rest still uncensused. · r1020: ControlAction renumbered to the GUIDefines.py IE_ACT_* values the GUI scripts pass (Click 0, Drag 1, Hover 2, HoverBegin 3, HoverEnd 4, ValueChange 5, DragDrop* 6–8, CustomAction/EndReached 9); SetFocus/IsFocused; OnMouseEnter/OnMouseLeave perform HoverBegin/HoverEnd (:296–304). · r1021: Control.h:118/218 INVALID_VALUE default + SetValueRange (:136–141 skips an unset value) + UpdateState (:135) hook pinned. · r1025: dictionary binding ported — BindDictVariable/IsDictBound/UpdateStateForVar/DictVariable (cpp:101–106,179–204), SetValue writes the bound variable before ValueChange (cpp:119–132), UpdateDictValue applies GetDictOp (SET/XOR/OR/AND/NAND) and redraws the window (cpp:148–177), SetValueRange default max 0xffffffff (h:167), GetValue (h:162). Dictionary comes from the GUIScriptInterface seam (core->GetDictionary).",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js",
-				"packages/engine/test/gui-tooltip.test.js"
+				"packages/engine/test/gui-tooltip.test.js",
+				"packages/engine/test/gui-dictvar.test.js"
 			],
 			"portPercent": null
 		},
@@ -855,8 +857,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending.",
-			"tests": ["packages/engine/test/gui-hide-cut.test.js"],
+			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending. · r1025: port seam for core->GetDictionary() (Interface.cpp:2009–2013) — setGuiDictionary/getGuiDictionary; bootEngine installs the shared variable Map.",
+			"tests": [
+				"packages/engine/test/gui-hide-cut.test.js",
+				"packages/engine/test/gui-dictvar.test.js"
+			],
 			"portPercent": null
 		},
 		"core/GUI/GUIScriptInterface.h": {
@@ -972,15 +977,16 @@
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r960: step positions, authored knob states and draw coordinates wired into CHU preview. GUIOPT now uses pointer grab and track selection, drag, release, and keyboard steps.",
+			"status": "verified",
+			"notes": "r1025: full Slider law — ctor SetValueRange(1) (cpp:24), SetImage/DrawSelf state sprites (cpp:22–35,93–109), Get/SetPosition with the signed-short KnobStep and nearest-step rounding (cpp:38–81) plus the bound-variable write pos*GetValue (cpp:50), UpdateState divide-by-value (cpp:84–90), OnMouseDown knob grab vs jump, OnMouseUp/OnMouseDrag state and ValueChange (cpp:111–156). Port addition: arrow-key stepping for the browser-focusable control (documented deviation). Dictionary comes from the GUIScriptInterface seam.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/chu-createwindow.test.js",
 				"packages/engine/test/ee-real-data.test.js",
-				"packages/engine/test/gui-options.test.js"
+				"packages/engine/test/gui-options.test.js",
+				"packages/engine/test/gui-dictvar.test.js"
 			],
-			"portPercent": 0
+			"portPercent": 100
 		},
 		"core/GUI/Slider.h": {
 			"loc": 85,
@@ -1153,7 +1159,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus. · r1019: Window::SetPosition anchor law (cpp:262–280): Hmid/Vmid ORed pairs checked first (screen/2 − w/2 int halves), else Right/Bottom flush to the screen edge the WindowManager reports; LoadWindow's SetPosition call anchors OptionsWin left and PortraitWin right on the canvas HUD. · r1020: hoverView (Window.h) tracked in DispatchMouseMotion with leave/enter around the move (:361–386); Window::TooltipText delegates to hoverView (:226–231); OnMouseLeave clears the hover (:668–671); SubviewRemoved hands the hover to the former parent when the removed subtree owned it (:104–108). · r1022: window back buffers (cpp:130–179) — RecreateBuffer sizes a DISPLAY/DISPLAY_ALPHA buffer to the frame on WillDraw, SetOrigin puts it at the screen origin, drawWithoutComposition pops and hands the buffer to the manager composite (modal path), drawAfterSubviews darkens a disabled window buffer-local. · r1023: IsReceivingEvents override (Window.cpp:257–260) keeps an IgnoreEvents window receiving mouse events while View::HandleEvent superview checks resolve through it; DispatchMouseDown skips Focus() for event-ignoring windows. · r1024: DispatchEvent routes TextInput to the focused view before the receiving-events gate (cpp:489–491); TrySetFocus fires DidUnFocus/DidFocus around the switch (cpp:293–314).",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus. · r1019: Window::SetPosition anchor law (cpp:262–280): Hmid/Vmid ORed pairs checked first (screen/2 − w/2 int halves), else Right/Bottom flush to the screen edge the WindowManager reports; LoadWindow's SetPosition call anchors OptionsWin left and PortraitWin right on the canvas HUD. · r1020: hoverView (Window.h) tracked in DispatchMouseMotion with leave/enter around the move (:361–386); Window::TooltipText delegates to hoverView (:226–231); OnMouseLeave clears the hover (:668–671); SubviewRemoved hands the hover to the former parent when the removed subtree owned it (:104–108). · r1022: window back buffers (cpp:130–179) — RecreateBuffer sizes a DISPLAY/DISPLAY_ALPHA buffer to the frame on WillDraw, SetOrigin puts it at the screen origin, drawWithoutComposition pops and hands the buffer to the manager composite (modal path), drawAfterSubviews darkens a disabled window buffer-local. · r1023: IsReceivingEvents override (Window.cpp:257–260) keeps an IgnoreEvents window receiving mouse events while View::HandleEvent superview checks resolve through it; DispatchMouseDown skips Focus() for event-ignoring windows. · r1024: DispatchEvent routes TextInput to the focused view before the receiving-events gate (cpp:489–491); TrySetFocus fires DidUnFocus/DidFocus around the switch (cpp:293–314). · r1025: RedrawControls (cpp:284–291) offers a changed variable to every control's UpdateStateForVar.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/gui-window-position.test.js",
@@ -1161,7 +1167,8 @@
 				"packages/engine/test/gui-tooltip.test.js",
 				"packages/engine/test/gui-draw.test.js",
 				"packages/engine/test/gui-windowmanager.test.js",
-				"packages/engine/test/gui-textedit.test.js"
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/gui-dictvar.test.js"
 			],
 			"portPercent": null
 		},

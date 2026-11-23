@@ -51,6 +51,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
+import { setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
 import { Tooltip, TooltipBackground } from "./core/GUI/Tooltip.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
@@ -2666,6 +2667,9 @@ export async function bootEngine({
 	const storeEvents = { onOpen: null, onClose: null };
 	// core->GetDictionary(): one dictionary for the GUI, dialog and script actions
 	const dialogDictionary = dictionary;
+	// Controls bind to the same store through the port seam (Control.cpp:179's
+	// core->GetDictionary); the host also exposes it as eng.dictionary.
+	setGuiDictionary(dictionary);
 	if (script) {
 		dialogHandler = new DialogHandler({
 			game,

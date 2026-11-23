@@ -203,7 +203,7 @@ export {
 } from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
 export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button.js";
-export { Control, ControlAction, ControlType } from "./core/GUI/Control.js";
+export { Control, ControlAction, ControlType, INVALID_VALUE } from "./core/GUI/Control.js";
 export { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "./core/GUI/EventMgr.js";
 export {
 	DF,
@@ -217,6 +217,7 @@ export {
 	TargetMode,
 } from "./core/GUI/GameControl.js";
 export { ColorAnimation, ColorCycle, globalColorCycle } from "./core/GUI/GUIAnimation.js";
+export { getGuiDictionary, setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
 export { Progressbar } from "./core/GUI/Progressbar.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";

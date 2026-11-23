@@ -610,3 +610,43 @@ is the single EventMgr law.
   GUIRECCommon.py:152–159); the CHU limit pin reads `field.max` (the upstream
   `max` field, read at 0x64).
 - Gate: unit 2842/3050/208 (data run 3011 pass / 39 skip / 0 fail).
+
+## 2026-11-23 — GUI variable binding: Control dict laws, Button radio/checkbox, Slider state, Window::RedrawControls (r1025)
+
+- **`Control` now owns the dictionary binding** (`core/GUI/Control.cpp`):
+  `BindDictVariable(var, val, range)` blanks the old name, applies the range,
+  sets the value, then either mirrors it (SET) or adopts the dictionary's
+  current value through `UpdateStateForVar` (:179–199); `SetValue` writes the
+  bound variable before firing ValueChange (:119–132); `UpdateDictValue`
+  combines the current dictionary value with the control's value using
+  `GetDictOp` (SET replaces, XOR/OR/AND/NAND combine) and then redraws the
+  owning window (:148–177). `GetDictOp` defaults to SET (:247).
+- **Dictionary seam:** upstream reaches `core->GetDictionary()`
+  (Interface.cpp:2009–2013); the port exposes the same store as
+  `setGuiDictionary`/`getGuiDictionary` in `GUIScriptInterface.js`, and
+  `bootEngine` installs the very Map it already hands to the dialog pump and
+  `eng.dictionary` — so GUI scripts, dialog options and bound controls read one
+  store (rule 11: the upstream mechanism, only the singleton's holder differs).
+- **`Button`** (Button.cpp): `GetDictOp` is XOR for CHECKBOX (:560–571);
+  `UpdateState` selects radios on an exact value match and checkboxes on a bit
+  test, refusing to touch disabled buttons (:573–590); `DoToggle` pushes the
+  value (:592–595); `SetState(state, setval)` only writes the dictionary when a
+  button enters SELECTED (:315–335); `OnMouseUp` toggles on the primary button
+  and always for non-check/radio buttons (:501–505).
+- **`Slider`** (Slider.cpp): ctor range is `(1, MaxValueRange)` like
+  `SetValueRange(1)` (:24); `SetPosition` mirrors `pos * GetValue()` into the
+  bound variable (:50); `UpdateState` divides the incoming variable value by
+  `GetValue()` and adopts the step when it fits the range (:84–90) — the port
+  logs (rule 12) instead of dividing by zero, which is UB upstream.
+- **`Window::RedrawControls`** (Window.cpp:284–291): a variable change reads
+  the dictionary once and offers it to every control's `UpdateStateForVar`.
+- Deviation kept from the Slider port: the `onKeyPress` arrow handling is a
+  browser-focus affordance (no upstream keyboard path); `Control::OnMouseDrag`
+  is a no-op (`View.h:141` returns `TracksMouseDown()`), so the slider does not
+  re-dispatch it.
+- **Tests:** `gui-dictvar.test.js` pins the binding lifecycle (SET write,
+  range clamp, unbind stops writes), radio state exchange through a real
+  `WindowManager`/`Window`, checkbox XOR toggling, `UpdateStateForVar` name
+  filtering, and the slider write/divide round trip. Radio and checkbox scripts
+  (GUIOPTControls.py:36–56) now have their engine-side law.
+- Gate: unit 2848/3056/208.

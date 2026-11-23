@@ -51,6 +51,23 @@ export class ControlScriptingRef extends ViewScriptingRef {
 	}
 }
 
+// Port seam for core->GetDictionary() (Interface.cpp:2009–2013): the GUI
+// variable store that controls bind to (radio/checkbox/slider/scrollbar
+// state). Upstream reaches it through the core singleton; here the host
+// installs the same Map it exposes to the GUI scripts, and headless runs use
+// a private Map until one is installed.
+let guiDictionary = new Map();
+
+/** Install the GUI variable dictionary (the host's engine dictionary). */
+export function setGuiDictionary(map) {
+	guiDictionary = map ?? new Map();
+}
+
+/** Interface::GetDictionary (Interface.cpp:2009–2013). */
+export function getGuiDictionary() {
+	return guiDictionary;
+}
+
 /** GUIScriptInterface::GetWindow (core/GUI/GUIScriptInterface.cpp:39–43) — only
  * WindowScriptingRefs resolve (the C++ dynamic_cast filter). */
 export function getWindow(id = 0, group = "") {
