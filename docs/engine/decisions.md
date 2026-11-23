@@ -1059,3 +1059,37 @@ invalidation collapses any dirty region to the whole view). Pinned headlessly in
 `gui-draw.test.js` (both directions of the law) and verified live on AR0601:
 all 14 menu and 11 portrait-panel control regions keep their button art across
 window repaints at 60 fps.
+
+## 2026-11-23 — View.cpp surface completion: window binding, screen regions, cursor, wheel entry (r1036)
+
+Finished the remaining `View.cpp` methods; the ported View surface now covers
+every upstream method except the debug-only GameControl helpers.
+
+- **Window binding** (`View.cpp:475–489,555–563`): `AddedToView` re-binds the
+  whole subtree to the parent's window (the parent itself when it is a window
+  root) and `RemovedFromView` clears only the removed view — descendants keep
+  the stale window pointer until re-added, which is the upstream behaviour
+  (`gui-control-window.test.js` now pins that quirk instead of the old
+  recursive clearing). `GetWindow()` walks the superview chain.
+- **Region conversions** (`View.cpp:382–390`): `ConvertRegionToScreen` /
+  `ConvertRegionFromScreen` alongside the existing window-space pair.
+- **Proxy accessor** (`View.cpp:62–65`): `GetEventProxy`; the chain still
+  resolves at set time, so a proxy set before its own proxy keeps the old link
+  (pinned).
+- **Cursor overrides** (`View.h:216–217`, `View.cpp:57–60`, `Window.cpp:231–253`):
+  `SetCursor`/`Cursor` plus the Window override (dragged item cursor → window
+  override → hovered view override) and `IsDisabledCursor`. The base
+  `IsDisabledCursor` stays false: it reports the disabled state only in the
+  debug VIEWS mode, which the port does not have. The C++ `cursor` member is
+  ported as `cursorSprite` — a JS field named `cursor` would shadow the
+  `Cursor()` accessor ported as `cursor()`.
+- **Wheel entry** (`View.cpp:749–770`): the wheel-scaling law now lives on View
+  as upstream — step receivers divide the platform's speed-scaled clicks back
+  into steps (partial clicks still move one, direction preserved), per-pixel
+  receivers get the raw delta, the proxy is consulted before the view's own
+  handler, and unhandled deltas bubble through `MouseWheelScroll` (re-scaling
+  at each step ancestor, as upstream). The private `Window.#mouseWheelScroll`
+  fold is deleted; `Window` dispatch calls the inherited method.
+- **Tests:** `gui-view.test.js` pins window rebinding, screen conversions, the
+  proxy chain, both wheel paths (raw vs step, bubble, proxy) and the cursor
+  precedence.

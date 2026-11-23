@@ -472,7 +472,7 @@ export class Window extends ScrollView {
 			case EventType.MouseScroll:
 				if (!inside) return false;
 				// Window.cpp:557–567 retargets a missing or disabled target to the window.
-				this.#mouseWheelScroll(target && !target.isDisabled() ? target : this, event.delta);
+				(target && !target.isDisabled() ? target : this).mouseWheelScroll(event.delta);
 				return true;
 			default:
 				return false;
@@ -535,31 +535,19 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/**
-	 * MouseWheelScroll (View.cpp:749–770). The platform multiplies wheel clicks by
-	 * the scroll speed (SDL20Video.cpp:919–938); step scrollers divide it back out.
-	 * The scaled delta goes to the proxy, or bubbles to the parent when unhandled.
-	 */
-	#mouseWheelScroll(view, rawDelta) {
-		const receiver = view.eventProxy ?? view;
-		let delta = rawDelta;
-		if (!receiver.isPerPixelScrollable()) {
-			const speed = Math.max(1, this.manager?.services?.getMouseScrollSpeed?.() ?? 1);
-			const scale = (value) =>
-				value < 0
-					? Math.min(Math.trunc(value / speed), -1)
-					: value > 0
-						? Math.max(Math.trunc(value / speed), 1)
-						: 0;
-			delta = new Point(scale(delta.x), scale(delta.y));
-		}
-		if (view.eventProxy) {
-			view.eventProxy.onMouseWheelScroll?.(delta);
-			return;
-		}
-		if (!view.isReceivingEvents() || view.isDisabled()) return;
-		if (!view.onMouseWheelScroll?.(delta) && view.superView)
-			this.#mouseWheelScroll(view.superView, delta);
+	/** Cursor (Window.cpp:231–242) — the dragged item's cursor wins, else the
+	 * window's own override, else the hovered view's override. */
+	cursor() {
+		const dragged = this.manager?.services?.getDraggedItem?.();
+		if (dragged?.cursor) return dragged.cursor;
+		const own = super.cursor();
+		if (own) return own;
+		return this.hoverView?.cursor?.() ?? null;
+	}
+
+	/** IsDisabledCursor (Window.cpp:246–253) — the window or the hovered view. */
+	isDisabledCursor() {
+		return super.isDisabledCursor() || (this.hoverView?.isDisabledCursor?.() ?? false);
 	}
 
 	/** IsDraggable (Window.cpp) — modal windows are not draggable. */

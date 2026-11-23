@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AutoresizeFlags, View, ViewFlags } from "../src/core/GUI/View.js";
+import { Window } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
@@ -96,4 +97,149 @@ test("View draws its fill before the background sprite and offsets the sprite or
 		[frame, color, true],
 		[sprite, new Point(13, 9), frame],
 	]);
+});
+
+test("View: AddedToView/RemovedFromView rebind the window; GetWindow walks the chain (View.cpp:475–489,555–563)", () => {
+	const win = new Window(new Region(0, 0, 100, 100));
+	const mid = new View(new Region(5, 5, 50, 50));
+	const leaf = new View(new Region(1, 1, 10, 10));
+	win.addSubview(mid);
+	mid.addSubview(leaf);
+	assert.equal(leaf.window, win);
+	assert.equal(leaf.getWindow(), win);
+	assert.equal(win.getWindow(), win); // a window root is its own window
+	assert.equal(new View().getWindow(), null);
+
+	mid.removeSubview(leaf);
+	assert.equal(leaf.window, null);
+	assert.equal(leaf.getWindow(), null);
+
+	// re-adding to another window rebinds the whole subtree
+	const other = new Window(new Region(0, 0, 100, 100));
+	other.addSubview(leaf);
+	assert.equal(leaf.getWindow(), other);
+});
+
+test("View: ConvertRegionToScreen/FromScreen apply the window origin (View.cpp:382–390)", () => {
+	const win = new Window(new Region(30, 40, 100, 100));
+	const nested = new View(new Region(5, 6, 10, 10));
+	win.addSubview(nested);
+	assert.deepEqual(nested.convertRegionToScreen(new Region(1, 2, 3, 4)), new Region(36, 48, 3, 4));
+	assert.deepEqual(
+		nested.convertRegionFromScreen(new Region(36, 48, 3, 4)),
+		new Region(1, 2, 3, 4),
+	);
+});
+
+test("View: SetEventProxy resolves the chain; GetEventProxy returns the target", () => {
+	const a = new View();
+	const b = new View();
+	const c = new View();
+	b.setEventProxy(c); // resolves b → c
+	a.setEventProxy(b); // the chain is resolved at set time: a → c
+	assert.equal(a.getEventProxy(), c);
+	assert.equal(b.getEventProxy(), c);
+});
+
+test("View::MouseWheelScroll scales step receivers and passes per-pixel deltas raw (View.cpp:749–770)", () => {
+	const win = new Window(new Region(0, 0, 100, 100), {
+		services: { getMouseScrollSpeed: () => 14 },
+	});
+
+	// per-pixel receiver: every delta arrives untouched
+	const pixel = new View(new Region(0, 0, 50, 50));
+	win.addSubview(pixel);
+	const seen = [];
+	pixel.onMouseWheelScroll = (d) => {
+		seen.push([d.x, d.y]);
+		return true;
+	};
+	pixel.mouseWheelScroll(new Point(3, 28));
+	assert.deepEqual(seen, [[3, 28]]);
+
+	// step receiver: 28/14 = 2 steps; a partial click is one step, never zero
+	class StepView extends View {
+		isPerPixelScrollable() {
+			return false;
+		}
+	}
+	const step = new StepView(new Region(0, 0, 50, 50));
+	win.addSubview(step);
+	const steps = [];
+	step.onMouseWheelScroll = (d) => {
+		steps.push([d.x, d.y]);
+		return true;
+	};
+	step.mouseWheelScroll(new Point(0, 28));
+	step.mouseWheelScroll(new Point(0, -3));
+	step.mouseWheelScroll(new Point(1, 0));
+	assert.deepEqual(steps, [
+		[0, 2],
+		[0, -1],
+		[1, 0],
+	]);
+});
+
+test("View::MouseWheelScroll gives the scaled delta to a proxy and bubbles unhandled deltas (View.cpp:673–684,751)", () => {
+	const win = new Window(new Region(0, 0, 100, 100), {
+		services: { getMouseScrollSpeed: () => 10 },
+	});
+	class StepView extends View {
+		isPerPixelScrollable() {
+			return false;
+		}
+	}
+	const outer = new StepView(new Region(0, 0, 80, 80));
+	win.addSubview(outer);
+	const inner = new View(new Region(0, 0, 40, 40));
+	outer.addSubview(inner);
+
+	const outerSeen = [];
+	outer.onMouseWheelScroll = (d) => {
+		outerSeen.push(d.y);
+		return true;
+	};
+	const innerSeen = [];
+	inner.onMouseWheelScroll = (d) => {
+		innerSeen.push(d.y);
+		return false; // decline → bubble to the outer step view
+	};
+	inner.mouseWheelScroll(new Point(0, 30));
+	assert.deepEqual(innerSeen, [30]); // per-pixel inner keeps the raw delta
+	assert.deepEqual(outerSeen, [3]); // the step outer scales on its own entry
+
+	// a proxy receives the delta already scaled by the receiver's step size
+	const proxySeen = [];
+	inner.setEventProxy(outer);
+	outer.onMouseWheelScroll = (d) => {
+		proxySeen.push(d.y);
+		return false;
+	};
+	inner.mouseWheelScroll(new Point(0, 25));
+	assert.deepEqual(proxySeen, [2]); // 25/10 → 2, the proxy path does not bubble
+	assert.deepEqual(innerSeen, [30]); // a proxy replaces the view's own handler
+});
+
+test("Window::Cursor prefers the dragged item, then its own override, then the hovered view (Window.cpp:231–253)", () => {
+	const win = new Window(new Region(0, 0, 50, 50), { services: { getDraggedItem: () => null } });
+	assert.equal(win.cursor(), null);
+
+	const hoverSprite = { id: "hover" };
+	const hover = new View(new Region(0, 0, 10, 10));
+	hover.setCursor(hoverSprite);
+	win.addSubview(hover);
+	win.hoverView = hover;
+	assert.equal(win.cursor(), hoverSprite);
+	assert.equal(hover.getEventProxy?.(), null);
+
+	const own = { id: "own" };
+	win.setCursor(own);
+	assert.equal(win.cursor(), own);
+
+	const dragged = { cursor: { id: "drag" } };
+	win.manager.services.getDraggedItem = () => dragged;
+	assert.equal(win.cursor(), dragged.cursor);
+
+	// the port has no debug VIEWS mode, so the base never flags a disabled cursor
+	assert.equal(win.isDisabledCursor(), false);
 });

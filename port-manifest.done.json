@@ -5325,6 +5325,17 @@
 			"tests": [
 				"packages/engine/test/gui-draw.test.js"
 			]
+		},
+		{
+			"source": "core/GUI/View.cpp:62–65,382–390,475–489,555–563,749–770 + core/GUI/Window.cpp:231–253 (View surface completion)",
+			"target": "packages/engine/src/core/GUI/View.js + packages/engine/src/core/GUI/Window.js",
+			"status": "verified",
+			"notes": "r1036: AddedToView/RemovedFromView/GetWindow, ConvertRegionToScreen/FromScreen, GetEventProxy, SetCursor/Cursor override and IsDisabledCursor ported; the wheel-scaling law moved onto View as MouseWheelScroll, deleting the Window #mouseWheelScroll fold. RemovedFromView clears only the removed view (upstream keeps stale descendant window pointers).",
+			"tests": [
+				"packages/engine/test/gui-view.test.js",
+				"packages/engine/test/mouse-scroll-speed.test.js",
+				"packages/engine/test/gui-control-window.test.js"
+			]
 		}
 	]
 }

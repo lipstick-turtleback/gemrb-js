@@ -61,6 +61,9 @@ export class View {
 		this.background = null;
 		this.backgroundColor = null;
 		this.tooltip = ""; // View.h:250–251
+		// View.h `cursor` — the per-view override sprite. Named cursorSprite
+		// because a JS `cursor` field would shadow the Cursor() accessor.
+		this.cursorSprite = null;
 		this.dirty = true;
 		/** scriptingRefs (View.h:71) — aliases registered with the ScriptEngine. */
 		this.scriptingRefs = [];
@@ -126,6 +129,18 @@ export class View {
 	}
 	canUnlockFocus() {
 		return true;
+	}
+
+	/** IsDisabledCursor (View.cpp:145–151) — only the debug VIEWS mode reports the
+	 * disabled state; the port has no DebugMode switch (host debug flags live in
+	 * the host), so the base view never does. */
+	isDisabledCursor() {
+		return false;
+	}
+
+	/** GetEventProxy (View.cpp:62–65). */
+	getEventProxy() {
+		return this.eventProxy;
 	}
 
 	/** SetEventProxy (View.cpp:67–74) resolves to the last proxy. */
@@ -196,6 +211,26 @@ export class View {
 		this.#enter("TouchGesture", [this.#localEvent(gesture, gesture.pos)], () =>
 			this.superView?.touchGesture(gesture),
 		);
+	}
+
+	/** MouseWheelScroll (View.cpp:749–770): the platform multiplies wheel clicks by
+	 * the scroll speed (SDL20Video.cpp:919–938); step scrollers divide it back out
+	 * (never below one step per click). HandleEvent1 then gives the scaled delta to
+	 * the proxy, or to OnMouseWheelScroll, bubbling to the superview when unhandled. */
+	mouseWheelScroll(delta) {
+		const receiver = this.eventProxy ?? this;
+		let d = delta;
+		if (!receiver.isPerPixelScrollable()) {
+			const speed = Math.max(1, this.getWindow()?.manager?.services?.getMouseScrollSpeed?.() ?? 1);
+			const scale = (v) =>
+				v < 0
+					? Math.min(Math.trunc(v / speed), -1)
+					: v > 0
+						? Math.max(Math.trunc(v / speed), 1)
+						: 0;
+			d = new Point(scale(delta.x), scale(delta.y));
+		}
+		this.#enter("MouseWheelScroll", [d], () => this.superView?.mouseWheelScroll(d));
 	}
 
 	/** Controller entry points (View.cpp:788–801). */
@@ -319,6 +354,15 @@ export class View {
 		return this.tooltip;
 	}
 
+	/** Cursor / SetCursor (View.h:216–217, View.cpp:57–60) — an optional per-view
+	 * cursor sprite that overrides the standard one; the base returns it as-is. */
+	cursor() {
+		return this.cursorSprite;
+	}
+	setCursor(c) {
+		this.cursorSprite = c;
+	}
+
 	/** MouseEnter / MouseLeave (View.cpp:710–727) fire the OnMouse* hooks. */
 	mouseEnter(event) {
 		this.onMouseEnter?.(event);
@@ -389,7 +433,7 @@ export class View {
 		if (existing >= 0) this.subViews.splice(existing, 1);
 		this.subViews.splice(Math.min(idx, this.subViews.length), 0, front);
 		front.superView = this;
-		front.addedToWindow(this.window);
+		front.addedToView(this);
 		front.markDirty();
 		this.markDirty();
 		// View.cpp:419–428 notifies every ancestor about a newly attached view.
@@ -408,7 +452,7 @@ export class View {
 		if (i < 0) return null;
 		this.subViews.splice(i, 1);
 		v.superView = null;
-		v.addedToWindow(null);
+		v.removedFromView(this);
 		this.markDirty();
 		// View.cpp:446–455 delivers removals after unlinking the subtree.
 		for (let ancestor = this; ancestor; ancestor = ancestor.superView) {
@@ -430,10 +474,28 @@ export class View {
 		return false;
 	}
 
-	/** AddedToWindow (View.cpp:467–488), including descendants when reparented. */
+	/** AddedToWindow (View.cpp:467–473), including descendants when reparented. */
 	addedToWindow(window) {
 		this.window = window;
 		for (const child of this.subViews) child.addedToWindow(window);
+	}
+
+	/** AddedToView (View.cpp:475–484) — binding to a new parent re-binds the window
+	 * (the parent itself is the window when it is a window root). */
+	addedToView(view) {
+		const newwin = view.getWindow();
+		if (newwin !== this.window) this.addedToWindow(newwin);
+	}
+
+	/** RemovedFromView (View.cpp:486–489). */
+	removedFromView(_view) {
+		this.window = null;
+	}
+
+	/** GetWindow (View.cpp:555–563) — the owning window via the superview chain. */
+	getWindow() {
+		if (this.window) return this.window;
+		return this.superView?.getWindow?.() ?? null;
 	}
 
 	subviewAdded(_view, _parent) {}
@@ -466,6 +528,15 @@ export class View {
 	}
 	convertRegionFromWindow(r) {
 		const origin = this.convertPointFromWindow(r.origin);
+		return new Region(origin.x, origin.y, r.w, r.h);
+	}
+	/** ConvertRegionToScreen/FromScreen (View.cpp:382–390). */
+	convertRegionToScreen(r) {
+		const origin = this.convertPointToScreen(r.origin);
+		return new Region(origin.x, origin.y, r.w, r.h);
+	}
+	convertRegionFromScreen(r) {
+		const origin = this.convertPointFromScreen(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
 	}
 	/** ConvertPointToScreen/FromScreen (View.cpp:338–356). Upstream walks the same

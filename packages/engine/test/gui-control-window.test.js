@@ -352,5 +352,9 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	assert.equal(bar.state, 0);
 	assert.equal(bar.window, other);
 	other.removeSubview(group);
-	assert.equal(bar.window, null);
+	// RemovedFromView (View.cpp:486–489) only clears the removed view; descendants
+	// keep the stale window pointer until they are re-added (upstream quirk).
+	assert.equal(group.window, null);
+	assert.equal(bar.window, other);
+	assert.equal(group.getWindow(), null);
 });
