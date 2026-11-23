@@ -241,20 +241,36 @@ export class View {
 	subviewAdded(_view, _parent) {}
 	subviewRemoved(_view, _parent) {}
 
-	/** ConvertPointToSuper/FromSuper/ToWindow (View.cpp). */
+	/** ConvertPointToSuper/FromSuper (View.cpp). */
 	convertPointToSuper(p) {
 		return new Point(p.x + this.frame.x, p.y + this.frame.y);
 	}
 	convertPointFromSuper(p) {
 		return new Point(p.x - this.frame.x, p.y - this.frame.y);
 	}
+
+	/** ToWindow/FromWindow (View.cpp). Deviation: upstream ends
+	 * the chain at a null superView and applies the window origin later through
+	 * the back buffer (Window::WillDraw → backBuffer->SetOrigin at composition);
+	 * this port draws directly on screen, so the root view's frame origin joins
+	 * the chain here, making ToWindow/FromWindow speak screen coordinates. */
 	convertPointToWindow(p) {
-		return this.superView ? this.superView.convertPointToWindow(this.convertPointToSuper(p)) : p;
+		if (this.superView) return this.superView.convertPointToWindow(this.convertPointToSuper(p));
+		return this.convertPointToSuper(p); // NULL superView is screen
 	}
 	convertPointFromWindow(p) {
-		return this.superView
-			? this.convertPointFromSuper(this.superView.convertPointFromWindow(p))
-			: p;
+		if (this.superView) return this.convertPointFromSuper(this.superView.convertPointFromWindow(p));
+		return this.convertPointFromSuper(p); // NULL superView is screen
+	}
+	/** ConvertPointToScreen/FromScreen (View.cpp:338–356). Upstream walks the
+	 * same superView chain as ToWindow/FromWindow (the difference is only
+	 * virtuality — GameControl overrides FromScreen for zoom), so they are
+	 * aliases behind the same screen-absolute terminus deviation. */
+	convertPointToScreen(p) {
+		return this.convertPointToWindow(p);
+	}
+	convertPointFromScreen(p) {
+		return this.convertPointFromWindow(p);
 	}
 
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
@@ -301,6 +317,72 @@ export class View {
 	}
 	needsDraw() {
 		return this.dirty;
+	}
+
+	/** DrawingFrame (View.cpp:190–193) — the frame in window/screen coordinates. */
+	drawingFrame() {
+		const p = this.convertPointToWindow(new Point());
+		return new Region(p.x, p.y, this.frame.w, this.frame.h);
+	}
+
+	/** HasBackground (View.cpp:198–201). */
+	hasBackground() {
+		return (this.backgroundColor?.a ?? 0) > 0 || Boolean(this.background);
+	}
+
+	/** DrawSubviews (View.cpp:187–191). */
+	drawSubviews(video) {
+		for (const subview of this.subViews) {
+			subview.draw(video);
+		}
+	}
+
+	/** WillDraw / DidDraw (View.h:97–98) — subclass notification hooks.
+	 * ScrollView::ContentView clips here (ScrollView.cpp:72–91). */
+	willDraw(video, drawFrame, clip) {}
+	didDraw(video, drawFrame, clip) {}
+
+	/** DrawSelf / DrawAfterSubviews (View.h:103–104) — subclass raster hooks. */
+	drawSelf(video, drawFrame, clip) {}
+	drawAfterSubviews(video, drawFrame, clip) {}
+
+	/** Draw (View.cpp:237–273) — clip to the frame, draw if needed, recurse.
+	 * Deviations (both documented in gui-fonts.md "Draw chain" + decisions.md):
+	 * boolean dirty flag replaces the upstream DirtyAreas rectangle list, so
+	 * InvalidateSubviews / InvalidateDirtySubviewRegions are inert; the debug
+	 * VIEWS outline is omitted; video is threaded through as a parameter
+	 * because the port has no global VideoDriver. */
+	draw(video) {
+		if (this.flags & ViewFlags.Invisible) return;
+
+		const clip = video.screenClip;
+		const drawFrame = this.drawingFrame();
+		const intersect = clip.intersect(drawFrame);
+		if (intersect.size.isInvalid()) return; // outside the window/screen
+
+		// clip drawing to the view bounds, then restore after drawing
+		video.setScreenClip(intersect);
+
+		const needsDraw = this.needsDraw(); // before willDraw, else an animation update gets missed (View.cpp:252 comment)
+		// notify subclasses that drawing is about to happen
+		this.willDraw(video, drawFrame, intersect);
+
+		if (needsDraw) {
+			this.drawBackground(video);
+			this.drawSelf(video, drawFrame, intersect);
+		}
+
+		// always call draw on subviews because they can be dirty without us
+		this.drawSubviews(video);
+		// overlays like when disabled
+		if (needsDraw) {
+			this.drawAfterSubviews(video, drawFrame, intersect);
+		}
+		this.didDraw(video, drawFrame, intersect);
+		this.dirty = false;
+
+		// restore the screen clip (View.cpp:306–308)
+		video.setScreenClip(clip);
 	}
 
 	/** CreateScriptingRef (View.cpp:933–935) — the virtual the GUI side overrides. */
@@ -367,7 +449,6 @@ export class View {
 		return this.scriptingRefs.find((r) => r.Id === id && r.scriptingGroup() === group) ?? null;
 	}
 
-	/** FlagsChanged / Draw — override / host raster seam. */
+	/** FlagsChanged — subclass override hook. */
 	flagsChanged(_oldFlags) {}
-	draw() {}
 }

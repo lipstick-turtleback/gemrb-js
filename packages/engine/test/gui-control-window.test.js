@@ -116,14 +116,15 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	area.setScrollbar(bar);
 	area.setText("A\n".repeat(20));
 	assert.equal(bar.max, 134);
+	// Direct dispatch carries screen-space positions (Window.cpp:515 converts once).
 	const wheel = (x, y) =>
 		win.dispatchEvent({
 			type: EventType.MouseWheel,
-			pos: new Point(x, y),
+			pos: new Point(30 + x, 40 + y),
 			delta: new Point(0, -1),
 		});
 	const mouse = (type, x, y, buttonStates = 1) =>
-		win.dispatchEvent({ type, pos: new Point(x, y), buttonStates });
+		win.dispatchEvent({ type, pos: new Point(30 + x, 40 + y), buttonStates });
 	assert.equal(wheel(30, 26), true);
 	assert.equal(bar.value, 10);
 	assert.equal(wheel(67, 25), true);
@@ -279,9 +280,15 @@ test("Window scrolls its root content without moving its template bar or window 
 	assert.deepEqual(win.contentRegion(), new Region(0, 0, 72, 50));
 	assert.equal(win.subviewAt(new Point(75, 5), false, true), bar);
 	assert.equal(win.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.DOWN, true)), true);
-	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(0, -10));
-	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(72, 0));
-	win.dispatchEvent({ type: EventType.MouseWheel, pos: new Point(0, 0), delta: new Point(0, -1) });
+	// convertPointToWindow ends at screen space (View.js terminus): window at
+	// (35,25), body scrolled 10 px up, vscroll at window-local (72,0).
+	assert.deepEqual(body.convertPointToWindow(new Point()), new Point(35, 15));
+	assert.deepEqual(bar.convertPointToWindow(new Point()), new Point(107, 25));
+	win.dispatchEvent({
+		type: EventType.MouseWheel,
+		pos: new Point(35, 25), // screen space; Window converts once
+		delta: new Point(0, -1),
+	});
 	assert.equal(bar.value, 11);
 	win.setFrameSize({ w: 100, h: 60 });
 	assert.deepEqual(bar.frame, new Region(92, 0, 8, 60));

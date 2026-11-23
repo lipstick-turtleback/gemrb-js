@@ -9,7 +9,9 @@
 
 import { distance } from "../Geometry.js";
 import { BitOp } from "../globals.js";
-import { Point } from "../Region.js";
+import { Point, Region } from "../Region.js";
+import { ColorBlack } from "../RGBAColor.js";
+import { BlitFlags } from "../Sprite2D.js";
 import { Control, ControlAction } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { WindowScriptingRef } from "./GUIScriptInterface.js";
@@ -18,10 +20,14 @@ import { View } from "./View.js";
 
 const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
 
-/** WindowFlags (Window.h). */
+/** WindowFlags (Window.h:57–64). */
 export const WindowFlags = Object.freeze({
+	Draggable: 1,
+	Borderless: 2,
 	DestroyOnClose: 4,
+	AlphaChannel: 8,
 	Modal: 16,
+	NoSounds: 32,
 });
 
 /** Window::Action (Window.h). */
@@ -61,6 +67,20 @@ export class Window extends ScrollView {
 	/** CreateScriptingRef (Window.cpp:707–710) — windows alias as WindowScriptingRef. */
 	createScriptingRef(id, group) {
 		return new WindowScriptingRef(this, id, group);
+	}
+
+	/** Window::DrawAfterSubviews (Window.cpp:158–168) — a disabled window is
+	 * darkened with a half-transparent black rect over the whole window.
+	 * Buffer coordinates map to the screen frame in this port's draw model. */
+	drawAfterSubviews(video, drawFrame, clip) {
+		if (this.isDisabled()) {
+			video.drawRect(
+				new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h),
+				ColorBlack,
+				true,
+				BlitFlags.HALFTRANS | BlitFlags.BLENDED,
+			);
+		}
 	}
 
 	/** TrySetFocus / FocusedView (Window.cpp:293–314). */
@@ -127,9 +147,11 @@ export class Window extends ScrollView {
 		return match;
 	}
 
-	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art. */
+	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art.
+	 * Takes a screen point (event-space); the window converts once, then the chain
+	 * (View.js screen-absolute terminus) yields control-local points. */
 	hitTest(point) {
-		if (super.hitTest(point)) return true;
+		if (super.hitTest(this.convertPointFromWindow(point))) return true;
 		for (const control of this.controls) {
 			if (
 				control.isVisible() &&
@@ -179,7 +201,9 @@ export class Window extends ScrollView {
 	}
 
 	/** Mouse subset of DispatchEvent (Window.cpp:361–419,540–611).
-	 * Input positions are in window coordinates, as they are after ConvertPointFromScreen.
+	 * Input positions are in screen coordinates; like Window.cpp:515 we convert
+	 * once to window-local for the bounds check and subview hit test, while
+	 * control handlers get view-local points via convertPointFromWindow.
 	 */
 	dispatchEvent(event) {
 		const { pos, type } = event;
@@ -187,8 +211,8 @@ export class Window extends ScrollView {
 		if (type === EventType.KeyDown || type === EventType.KeyUp) return this.dispatchKey(event);
 		if (!pos) return false;
 		if (this.trackingView && !this.containsView(this.trackingView)) this.cancelPointerTracking();
-		const inside = this.frame.size.pointInside(pos);
-		const target = inside ? this.subviewAt(pos, false, true) : null;
+		const inside = this.frame.pointInside(pos);
+		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
 		const tracking = this.trackingView;
 		switch (type) {
 			case EventType.MouseDown:

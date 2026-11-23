@@ -151,6 +151,8 @@ export class TextArea extends Control {
 		this.selectable = false;
 		// TextArea.cpp:360–377,739–746. The host supplies the editable text input.
 		this.editable = false;
+		// TextArea.cpp:245–260 — speaker portrait (PST dialogue scrolls).
+		this.speakerPic = null;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
@@ -186,9 +188,34 @@ export class TextArea extends Control {
 	/** UpdateTextFrame and UpdateScrollview (TextArea.cpp:288–309,348–352). */
 	updateTextFrame() {
 		this.scrollview.update();
-		const region = this.scrollview.contentRegion();
-		this.textContainer.setFrameSize({ w: region.w + region.x, h: this.textContainer.frame.h });
+		const cr = this.scrollview.contentRegion();
+		// TextArea.cpp:292–302 — a speaker picture shrinks and shifts the
+		// container to make room for the image.
+		let w = cr.w + cr.x;
+		let x = 0;
+		if (this.speakerPic) {
+			x = this.speakerPic.frame.w + 5;
+			w -= x;
+		}
+		this.textContainer.setFrame(
+			new Region(x, this.textContainer.frame.y, w, this.textContainer.frame.h),
+		);
 		this.scrollview.update();
+	}
+
+	/** SetSpeakerPicture (TextArea.cpp:252–261). Deviation: the upstream
+	 * DIALOGUE_SCROLLS gate is inert here (PST-only feature, absent on BG2). */
+	setSpeakerPicture(pic) {
+		this.speakerPic = pic;
+		this.updateTextFrame();
+		this.markDirty();
+	}
+
+	/** TextArea::DrawSelf (TextArea.cpp:245–250) — the speaker portrait blit. */
+	drawSelf(video, drawFrame, clip) {
+		if (this.speakerPic) {
+			video.blitSprite(this.speakerPic, drawFrame.origin);
+		}
 	}
 
 	/** LineHeight / ContentHeight (TextArea.cpp:520–530). */
@@ -313,9 +340,16 @@ export class TextArea extends Control {
 			this.updateTextFrame();
 			return;
 		}
-		const windowOrigin = sb.superView ? sb.convertPointToWindow(new Point()) : sb.frame.origin;
 		if (sb.textarea) sb.textarea.setScrollbar(null);
-		const barOrigin = this.superView?.convertPointFromWindow(windowOrigin) ?? windowOrigin;
+		// Upstream (TextArea.cpp:652–678) treats the scrollbar frame origin as
+		// authored in window space (a sibling of the area on the window).
+		// convertPointToWindow is screen-absolute in this port, so undo the
+		// window origin for an already-attached bar; detached bars are window space.
+		let barOrigin = new Point(sb.frame.x, sb.frame.y);
+		if (sb.superView && this.window) {
+			const abs = sb.convertPointToWindow(new Point());
+			barOrigin = new Point(abs.x - this.window.frame.x, abs.y - this.window.frame.y);
+		}
 		const textFrame = this.frame;
 		const combined = Region.regionEnclosingRegions(textFrame, new Region(barOrigin, sb.frame.size));
 		this.margins.top += textFrame.y - combined.y;

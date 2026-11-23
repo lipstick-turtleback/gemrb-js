@@ -749,3 +749,54 @@ whole draw law is pinned by `font-render.test.js` (recording Video fake).
   HTML/CSS DOM game-UI in favor of the real CHU/BAM UI drawn by the engine.
   With `Font::Print` live, Label/TextArea can draw themselves (next slice),
   which is the blocker for canvas-drawn OptionsWin/PortraitWin.
+
+## 2026-11-23 — GUI draw chain ported: View::Draw, screen-absolute convert terminus, event-space law
+
+r1017 ports the window-drawing half of the pivot: the real
+`View::Draw` chain (View.cpp:237–273) in `View.js` — clip save/narrow/restore
+around `video.screenClip`, `needsDraw` evaluated **before** `WillDraw`,
+`DrawBackground`/`DrawSelf`/`DrawAfterSubviews` gated on it (cpp:256–267),
+`DrawSubviews` unconditional even for a clean parent (cpp:264), `DidDraw` the
+only unconditional step (cpp:267), `dirty` cleared only after a real draw
+(invisible/invalid-intersect early returns keep it set). `Label::DrawSelf`
+prints through the r1016 font with `UseColor` as an authored flag (Label.cpp:25–33,
+44–48); `TextContainer::WillDraw` runs the margin-clip law (TextContainer.cpp:293–313)
+and `DrawSelf` prints one run per colored segment; `TextArea` draws its
+speaker picture (TextArea.cpp:245–250, 292–302) and `SetScrollbar` keeps the
+upstream law that treats the bar's frame origin as **authored in window space**
+(cpp:652–678); `ScrollView::ContentView` clips to the parent `ContentRegion`
+(ScrollView.cpp:72–91); `Window::DrawAfterSubviews` paints the disabled
+overlay (Window.cpp:158–168); `WindowManager::DrawWindows` composes
+back-to-front with gameWin, fade rect, modal shadow and modal-on-top
+(WindowManager.cpp:624–712). Pinned by `gui-draw.test.js`,
+`gui-control-window.test.js`, `gui-windowmanager.test.js`; law in
+[`specs/gui-draw-chain.md`](specs/gui-draw-chain.md).
+
+- **Deviation — screen-absolute convert terminus**: upstream
+  `ConvertPointToWindow` stops at the window and the window origin is folded
+  in later via `backBuffer->SetOrigin(frame.origin)` at composite
+  (Window.cpp:170–177). This port has no back buffers and draws direct-to-screen,
+  so the **root view's frame origin joins the convert chain**:
+  `ToWindow/FromWindow` and `ToScreen/FromScreen` (aliased, cpp:338–356)
+  speak screen-absolute coordinates in both directions, and `DrawingFrame()`
+  already returns the screen frame — the old `Window` override and the two
+  WM pre-strips were removed. `TextArea::SetScrollbar` needed the one
+  compensating translation (detached bars stay authored window-space; an
+  attached bar's screen origin gets the window origin subtracted) — the
+  first bug this terminus exposed, plus two tests that had quietly assumed
+  the old window-local return.
+- **Event-space law**: `event.pos` stays screen-absolute through
+  `EventMgr → WindowManager → Window::DispatchEvent`, which converts
+  **exactly once** (the Window.cpp:515 `SubviewAt(ConvertPointFromScreen(...))`
+  pattern); control handlers receive view-local points, drag tracking stores
+  the screen origin and reconverts on release. Tests dispatch at screen coords.
+- **Small gaps kept open (documented, inert)**: `DrawWindowFrame`'s "WINF*"
+  edge pieces (flag tracked, unported — CHU windows draw their own chrome);
+  `WindowManager.fadeColor` is a plain field (full FadeColor system later);
+  TextContainer keeps the JS `lines[]/segments[]` model and the editable
+  caret waits for the TextEdit port.
+- **Why now**: with Label/TextContainer/TextArea drawing themselves, the
+  next slice is host wiring — `screenClip`/`setScreenClip` on the canvas
+  video proxy + one `winmgr.drawWindows(video)` call — which retires the
+  `gui-window.js` draw mirror and puts OptionsWin/PortraitWin on the canvas
+  at authored scale.

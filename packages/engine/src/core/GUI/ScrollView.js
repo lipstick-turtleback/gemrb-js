@@ -19,6 +19,27 @@ class ContentView extends View {
 		return false; // ScrollView.h:29.
 	}
 
+	/** ContentView::WillDraw (ScrollView.cpp:72–86) — clip content to the
+	 * parent's ContentRegion (window coordinates), restoring in DidDraw. */
+	willDraw(video, drawFrame, clip) {
+		const parent = this.superView;
+		const clipArea = parent.contentRegion();
+		const origin = parent.convertPointToWindow(clipArea.origin);
+		clipArea.x = origin.x;
+		clipArea.y = origin.y;
+
+		const intersect = clip.intersect(clipArea);
+		if (intersect.size.isInvalid()) return; // outside the window/screen
+
+		// clip drawing to the ContentRegion, then restore after drawing
+		video.setScreenClip(intersect);
+	}
+
+	/** ContentView::DidDraw (ScrollView.cpp:88–91) — restore View::Draw's saved clip. */
+	didDraw(video, drawFrame, clip) {
+		video.setScreenClip(clip);
+	}
+
 	setFrame(frame) {
 		const dx = frame.w - this.frame.w;
 		const dy = frame.h - this.frame.h;

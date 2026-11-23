@@ -7,8 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { Size } from "../../Region.js";
+import { Point, Region, Size } from "../../Region.js";
+import { ColorWhite } from "../../RGBAColor.js";
 import { View } from "../View.js";
+import { IE_FONT_ALIGN_LEFT, IE_FONT_ALIGN_TOP, PrintColors } from "./Font.js";
 
 /** TextContainer.cpp:81–210,282–286,556–615,644–667. Plain text uses one
  * font and the full line width. Mixed spans and exclusion regions need the markup port.
@@ -23,6 +25,9 @@ export class TextContainer extends View {
 		// color null → the control's text color. Layout stays single-font.
 		this.segments = [];
 		this.margin = { top: 0, right: 0, bottom: 0, left: 0 };
+		// SetColors (TextContainer.cpp) palette; null fg falls back to white.
+		this.fgColor = null;
+		this.bgColor = null;
 	}
 
 	setText(text) {
@@ -86,6 +91,64 @@ export class TextContainer extends View {
 		this.fgColor = fg ?? null;
 		this.bgColor = bg ?? null;
 		this.markDirty();
+	}
+
+	/** ContentContainer::WillDraw (TextContainer.cpp:293–313) — narrow the clip
+	 * by the content margins (kept in screen coordinates; the vertical margins
+	 * just shift/shorten it). */
+	willDraw(video, drawFrame, clip) {
+		const sc = new Region(clip.x, clip.y, clip.w, clip.h);
+
+		let diff = clip.x - drawFrame.x;
+		if (diff < this.margin.left) {
+			sc.x += this.margin.left - diff;
+			sc.w -= this.margin.left - diff;
+		}
+
+		diff = drawFrame.x + drawFrame.w - (clip.x + clip.w);
+		if (diff < this.margin.right) {
+			sc.w += this.margin.right - diff;
+		}
+
+		// TODO: if we ever support horizontal scrollbars these will need to be fixed (upstream comment)
+		sc.y += this.margin.top;
+		sc.h -= this.margin.top + this.margin.bottom;
+
+		video.setScreenClip(sc);
+	}
+
+	/** ContentContainer::DidDraw (TextContainer.cpp:315–318) — restore the saved clip. */
+	didDraw(video, drawFrame, clip) {
+		video.setScreenClip(clip);
+	}
+
+	/** ContentContainer::DrawSelf (TextContainer.cpp:320–341) + TextSpan::
+	 * DrawContentsInRegions (TextContainer.cpp:135–190). Deviation: this port
+	 * keeps the layout as `lines[]` + `segments[]` (single font) instead of the
+	 * upstream LayoutRegions canvas, so each laid-out line is printed directly
+	 * through the font at its band, left-aligned; colored segment runs advance
+	 * a pen and take their own fg (null → container fg → white). The debug
+	 * TEXT-mode margin outlines are omitted. Editable cursor blit
+	 * (TextContainer.cpp:714–719) waits for the TextEdit port. */
+	drawSelf(video, drawFrame, clip) {
+		if (!this.font || !this.lines.length) return;
+		const lh = this.font.LineHeight;
+		const width = this.frame.w - this.margin.left - this.margin.right;
+
+		for (const line of this.lines) {
+			const pen = new Point(drawFrame.x + this.margin.left, drawFrame.y + line.y);
+			const band = new Region(pen.x, pen.y, width, lh);
+			let pos = line.start;
+			while (pos < line.end) {
+				const seg = this.segments.find((s) => s.start <= pos && s.end > pos);
+				const end = seg ? Math.min(seg.end, line.end) : line.end;
+				const run = this.text.slice(pos, end);
+				const fg = seg?.color ?? this.fgColor;
+				const colors = fg || this.bgColor ? new PrintColors(fg ?? ColorWhite, this.bgColor) : null;
+				this.font.print(band, run, IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_LEFT, colors, video, pen);
+				pos = end;
+			}
+		}
 	}
 
 	layoutContents() {

@@ -9,9 +9,11 @@
 
 import { BitOp } from "../globals.js";
 import { Region } from "../Region.js";
+import { ColorBlack } from "../RGBAColor.js";
+import { BlitFlags } from "../Sprite2D.js";
 import { EventType, GEM_KEY } from "./EventMgr.js";
 import { ViewFlags } from "./View.js";
-import { Window, WindowFlags } from "./Window.js";
+import { ModalShadow, Window, WindowFlags } from "./Window.js";
 
 /** WindowManager (WindowManager.cpp) — the window stack (front = topmost). */
 export class WindowManager {
@@ -21,6 +23,9 @@ export class WindowManager {
 		this.windows = [];
 		this.gameWin = null;
 		this.trackingWin = null;
+		// FadeColor (WindowManager.h) — screen-wide fade tint drawn over the game
+		// window when non-transparent (screen fade system; host sets it).
+		this.fadeColor = ColorBlack;
 	}
 
 	/** MakeWindow (WindowManager.cpp) — new window at the back of the stack. */
@@ -70,12 +75,80 @@ export class WindowManager {
 		}
 		let hitGameWindow = false;
 		for (const win of this.windows) {
-			if (win.isVisible() && win.hitTest(win.convertPointFromSuper(event.pos))) {
+			// Event positions stay in screen space; Window.hitTest converts once
+			// (the Window.cpp:515 ConvertPointFromScreen step lives inside Window).
+			if (win.isVisible() && win.hitTest(event.pos)) {
 				if (win === this.gameWin) hitGameWindow = true;
 				yield win;
 			}
 		}
 		if (this.gameWin && !hitGameWindow) yield this.gameWin;
+	}
+
+	/** DrawWindows (WindowManager.cpp:624–712). Deviations (decisions.md
+	 * 2026-11-23 "Window draw deviation"): windows draw directly on the screen
+	 * video — no HUD/scale back buffers, no UseScaleBuffer path (GUI is never
+	 * scaled), no modal buffer BLENDED composition (the modal is drawn over the
+	 * shadow rect directly), and DrawWindowFrame (the "WINF*" ornate border
+	 * sprites) is not ported yet, so the drawFrame flag is tracked but inert. */
+	drawWindows(video) {
+		if (!this.windows.length) return;
+		const screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
+
+		if (this.gameWin?.isVisible()) {
+			this.gameWin.draw(video);
+			// fade in the screen (WindowManager.cpp:634–637)
+			if ((this.fadeColor?.a ?? 0) > 0) {
+				video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
+			}
+		}
+		// An invisible game window upstream pushes a cleared HUD buffer to fade
+		// its stale buffer; a direct-draw port simply draws no world.
+
+		const frontWin = this.windows[0];
+		const modalWin = this.modalWindow();
+		let drawFrame = false;
+
+		// draw windows back-to-front so the front window lands last
+		for (let i = this.windows.length - 1; i >= 0; --i) {
+			const win = this.windows[i];
+			if (!win.isVisible()) continue;
+			if (win === modalWin) {
+				// draw it later, over the modal shadow
+				drawFrame ||= !(win.flags & WindowFlags.Borderless);
+				continue;
+			}
+			// Note: occlusion is only checked against the front window, so
+			// windows under other windows are still drawn (upstream comment).
+			if (
+				(frontWin.flags & (WindowFlags.AlphaChannel | ViewFlags.Invisible)) === 0 &&
+				win !== frontWin &&
+				win.needsDraw()
+			) {
+				const intersect = frontWin.frame.intersect(win.frame);
+				if (intersect.w === win.frame.w && intersect.h === win.frame.h) {
+					continue; // obscured!
+				}
+			}
+			if (
+				!drawFrame &&
+				!(win.flags & WindowFlags.Borderless) &&
+				(win.frame.w < screen.w || win.frame.h < screen.h)
+			) {
+				drawFrame = true;
+			}
+			win.draw(video);
+		}
+
+		if (modalWin) {
+			if (modalWin.modalShadow !== ModalShadow.None) {
+				let frameFlags = BlitFlags.NONE;
+				if (modalWin.modalShadow === ModalShadow.Gray) frameFlags = BlitFlags.HALFTRANS;
+				video.drawRect(screen, ColorBlack, true, frameFlags | BlitFlags.BLENDED);
+			}
+			// drawFrame → DrawWindowFrame(...) not ported (see deviation note).
+			modalWin.draw(video);
+		}
 	}
 
 	/** DispatchEvent (WindowManager.cpp:399–474), for mouse, key and redraw events. */
@@ -119,9 +192,8 @@ export class WindowManager {
 	}
 
 	#dispatchTo(window, event) {
-		return window.dispatchEvent(
-			event.pos ? { ...event, pos: window.convertPointFromSuper(event.pos) } : event,
-		);
+		// Screen-space event pos; Window::DispatchEvent converts once (Window.cpp:515).
+		return window.dispatchEvent(event);
 	}
 
 	cancelPointerTracking() {
