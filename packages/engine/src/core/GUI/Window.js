@@ -12,6 +12,7 @@ import { BitOp } from "../globals.js";
 import { Point } from "../Region.js";
 import { Control, ControlAction } from "./Control.js";
 import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { WindowScriptingRef } from "./GUIScriptInterface.js";
 import { ScrollView } from "./ScrollView.js";
 import { View } from "./View.js";
 
@@ -55,6 +56,11 @@ export class Window extends ScrollView {
 		this.addedToWindow(this);
 		this.scrollbarTemplate = scrollbarTemplate;
 		if (scrollbarTemplate) this.setVScroll(null);
+	}
+
+	/** CreateScriptingRef (Window.cpp:707–710) — windows alias as WindowScriptingRef. */
+	createScriptingRef(id, group) {
+		return new WindowScriptingRef(this, id, group);
 	}
 
 	/** TrySetFocus / FocusedView (Window.cpp:293–314). */

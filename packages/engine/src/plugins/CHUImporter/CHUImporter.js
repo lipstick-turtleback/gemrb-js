@@ -22,6 +22,7 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { registerScriptableWindow } from "../../core/GUI/GUIScriptInterface.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
@@ -359,6 +360,16 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		new Region(w.x, w.y, w.width, w.height),
 		scrollbarTemplate,
 	);
+	// GUIFactory.cpp:14–22 (via CHUImporter's CreateWindow) gives every CHU
+	// window the (chuPack, windowId) scripting alias, logged like upstream.
+	if (!registerScriptableWindow(win, chu.name, w.windowId)) {
+		mainLogger.debug(
+			"GUIFactory",
+			"Unable to register window {} from CHU {}",
+			w.windowId,
+			chu.name,
+		);
+	}
 	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);

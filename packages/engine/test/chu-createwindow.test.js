@@ -113,7 +113,7 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 		refs.push(ref);
 		return ref === "BUTTON" ? factory : null;
 	};
-	const chu = { windows, controls };
+	const chu = { name: "synthetic", windows, controls };
 	const [four, three, invalid, textOnly, missing] = createWindowFromChu(chu, 0, {
 		hasFeature,
 		getAnimationFactory,
@@ -138,6 +138,7 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 
 test("CHU labels expose their font and authored colors", () => {
 	const chu = {
+		name: "synthetic-label",
 		windows: [
 			{ windowId: 0, x: 0, y: 0, width: 100, height: 50, firstControlIndex: 0, controlCount: 1 },
 		],

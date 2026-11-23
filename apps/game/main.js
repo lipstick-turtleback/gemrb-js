@@ -2214,15 +2214,19 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		if (now - lastHUDRefresh >= 100) {
 			lastHUDRefresh = now;
-			const hideGUI = Boolean(eng.game.controlStatus & GS.HIDEGUI) || !eng.canIssuePlayerCommand();
+			// HIDE_CUT law (Interface.cpp:1839–1847, consumed per-frame at :746–755):
+			// the engine's View::Invisible flag on each pane window is the truth now,
+			// so the DOM gate only mirrors it. The old CS_HIDEGUI || canIssuePlayerCommand
+			// heuristic is retired here (docs/engine/decisions.md).
 			for (const pane of hudPanes) {
-				pane.overlay.hidden = hideGUI;
+				pane.overlay.hidden = !pane.window.isVisible();
 				pane.refresh();
 			}
 			if (bottomPane) {
 				// GS_DIALOG keeps the message window visible during dialog (GUIWORLD.py:52–55).
-				bottomPane.overlay.hidden = hideGUI && !dialogActive;
-				bottomPane.actionOverlay.hidden = hideGUI && !dialogActive;
+				const bottomHidden = !bottomPane.window.isVisible() && !dialogActive;
+				bottomPane.overlay.hidden = bottomHidden;
+				bottomPane.actionOverlay.hidden = bottomHidden;
 				bottomPane.refresh();
 			}
 		}

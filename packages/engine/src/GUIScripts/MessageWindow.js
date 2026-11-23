@@ -5,9 +5,11 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { AutoresizeFlags } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
+import { toggleViewsVisible } from "../core/Interface.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region } from "../core/Region.js";
@@ -25,6 +27,17 @@ export const GS = Object.freeze({
 	OPTIONPANE: 32,
 	PORTRAITPANE: 64,
 });
+
+// UpdateControlStatus (MessageWindow.py:177–260) is module-level upstream, and
+// Interface::HandleEvents (Interface.cpp:754) calls it by name on EF_CONTROL.
+// Our port routes through the bound pane (bindMessageWindow installs it); a
+// module-level dispatcher keeps the GUIScript call signature identical.
+let boundUpdateControlStatus = null;
+
+/** UpdateControlStatus (MessageWindow.py:177–260) — the bound pane's handler. */
+export function updateControlStatus(init = false) {
+	return boundUpdateControlStatus?.(init) ?? null;
+}
 
 /** MWinBG (MessageWindow.py:85–122) — the size background for the window pack,
  * falling back GUIW13→GUIW08→GUIW when a MOS is absent. */
@@ -50,6 +63,11 @@ function mwBG(size, pack, getBackgroundSprite) {
  * svc: { game, pack, getBackgroundSprite, optionsWin, portraitWin, actionsWin, maxWidth }. */
 export function bindMessageWindow(win, svc) {
 	const { game, pack, getBackgroundSprite } = svc;
+	// MessageWindow.py:28–29 — the pane's scripting aliases. Upstream's OnLoad runs
+	// once per process; the host may rebind a fresh pane into the same group+id
+	// (pack change), so every alias overwrites its slot (deviation, decisions.md).
+	viewAddAlias(win, "MSGWIN", 0, true);
+	viewAddAlias(win, "HIDE_CUT", 0, true);
 	const area = win.getControl(1);
 	// OnLoad: autoscroll + history (MessageWindow.py:28–29).
 	area.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.OR);
@@ -65,6 +83,8 @@ export function bindMessageWindow(win, svc) {
 	// OnLoad resize flags (MessageWindow.py:30,33): the textarea and scrollbar
 	// track the pane height so text stays visible at every dialog size.
 	area.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
+	// MessageWindow.py:34 — the shared log control alias (MsgSys:0).
+	viewAddAlias(area, "MsgSys", 0, true);
 	win
 		.getControl(2)
 		?.setAutoResizeFlags(AutoresizeFlags.ResizeRight | AutoresizeFlags.ResizeVertical, BitOp.SET);
@@ -166,6 +186,22 @@ export function bindMessageWindow(win, svc) {
 		updateControlStatus();
 	});
 
+	// MessageWindow.py:44–45,56–58,62–63 — the HUD side-pane aliases. The HIDE_CUT
+	// ids (actions=1, options=2, portrait=3) are what ToggleViewsVisible toggles.
+	if (svc.actionsWin) {
+		viewAddAlias(svc.actionsWin, "HIDE_CUT", 1, true);
+		viewAddAlias(svc.actionsWin, "NOT_DLG", 0, true);
+	}
+	if (svc.optionsWin) {
+		viewAddAlias(svc.optionsWin, "OPTWIN", 0, true);
+		viewAddAlias(svc.optionsWin, "HIDE_CUT", 2, true);
+		viewAddAlias(svc.optionsWin, "NOT_DLG", 1, true);
+	}
+	if (svc.portraitWin) {
+		viewAddAlias(svc.portraitWin, "HIDE_CUT", 3, true);
+		viewAddAlias(svc.portraitWin, "NOT_DLG", 2, true);
+	}
+
 	// OnLoad wires the side-pane minimize buttons (MessageWindow.py:66–78).
 	const optMin = svc.optionsWin?.getControl(10);
 	if (optMin) {
@@ -187,6 +223,11 @@ export function bindMessageWindow(win, svc) {
 			toggleMinimize(svc.portraitWin, GS.PORTRAITPANE),
 		);
 
+	boundUpdateControlStatus = updateControlStatus;
+	// Port addition: upstream's OnLoad runs before the first MainLoop tick, so the
+	// fresh windows start with the current truth; the host binds mid-loop, so we
+	// apply the current CS_HIDEGUI state here (Interface.cpp:1839–1847).
+	toggleViewsVisible(!(game.controlStatus & GS.HIDEGUI), "HIDE_CUT", game);
 	updateControlStatus(true);
 
 	let lastDialog = Boolean(game.controlStatus & GS.DIALOG);

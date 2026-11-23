@@ -9,6 +9,7 @@
 
 import { Region } from "../Region.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
+import { ControlScriptingRef } from "./GUIScriptInterface.js";
 import { View } from "./View.js";
 
 /** IE_GUI_* control types (Control.h:13–24). */
@@ -52,6 +53,11 @@ export class Control extends View {
 		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
 		this.tooltip = null;
 		this.actions = new Map();
+	}
+
+	/** CreateScriptingRef (Control.cpp:347–350) — controls alias as ControlScriptingRef. */
+	createScriptingRef(id, group) {
+		return new ControlScriptingRef(this, id, group);
 	}
 
 	/** GetInsetFrame (GUIClasses.py:124–133): a frame inset by l/r/t/b, used for

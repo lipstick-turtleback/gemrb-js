@@ -651,3 +651,39 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   GemRB with identical data draws the same. `GetWindowPack` takes the host
   stage client size as the video dimensions (`GUICommon.py:21–71`): demo at
   1280×900 resolves `GUIW10`, at 1280×800 `GUIW08`.
+
+## 2026-11-23 — HIDE_CUT visibility law; CS_HIDEGUI round-trip replaces the host HUD heuristic
+
+- Ported the alias/visibility layer the HUD hides through, first pass of the
+  CHU-native UI pivot: the scripting-alias registry (`ScriptEngine::GUIDict`
+  `core/ScriptEngine.cpp:11–37`; `View` `scriptingRefs` +
+  `Create/Assign/Replace/Remove/Clear/GetScriptingRef` `core/View.cpp:895–966`,
+  tombstone group `__DEL__` `:914–918`), the ref classes `ViewScriptingRef`/
+  `WindowScriptingRef`/`ControlScriptingRef` (`GUIScriptInterface.h:14–120`),
+  `GetWindow`'s window-only cast (`core/GUIScriptInterface.cpp:39–43`), `GetViews`
+  (`:45–57`), `View.AddAlias` (`plugins/GUIScript/GUIScript.cpp:1087–1110`),
+  `RegisterScriptableWindow` (`core/GUIScriptInterface.cpp:81–87`) wired into
+  `createWindowFromChu` exactly where `GUIFactory::CreateWindow` does it
+  (`plugins/GUIFactory/GUIFactory.cpp:14–22`, failure → DEBUG log), the group
+  toggles `ToggleViewsVisible`/`ToggleViewsEnabled` (`core/Interface.cpp:1832–1853`)
+  and the `EF_CONTROL` slice of `Interface::HandleEvents` (`:746–755`), plus the
+  five `MessageWindow.py:22–79` `OnLoad` alias blocks (MSGWIN, MsgSys, HIDE_CUT
+  0–3, OPTWIN, NOT_DLG — BG2 uses the shared script, no own copy).
+  Laws in [`specs/message-window-hud.md`](specs/message-window-hud.md), pinned by
+  `packages/engine/test/gui-hide-cut.test.js`. `RegisterScriptableControl`/
+  `ModifiedCtrlIdForWin` (`core/GUIScriptInterface.cpp:8–16,58–78`) stay deferred
+  until GUI scripts fetch aliased controls.
+- **Host deviation retired** (rule 11): the `apps/game` 100 ms HUD poll computed
+  `hideGUI = CS_HIDEGUI || !canIssuePlayerCommand()` — a home-grown guess. Now it
+  only mirrors the engine's `View::Invisible` flag on each pane window, which the
+  HandleEvents round-trip owns (`Game::SetControlStatus` raises `EF_CONTROL`
+  `core/Game.cpp:500–510`; the toggle is the only writer). With the boot demo's
+  intro `CS_HIDEGUI` set, the HUD now legitimately starts hidden, as in GemRB.
+- Thin seams recorded: boot.js keeps the event-flag in its loop closure and hands
+  it to `consumeControlFlag` via a getter/setter adapter (`{ eventFlag }`);
+  `runGUIScript` dispatches by module through a static map (only `MessageWindow`
+  is loop-driven today); `bindMessageWindow` re-applies the current `CS_HIDEGUI`
+  truth once at bind time (port addition — upstream's `OnLoad` always runs before
+  the first tick) and uses `AddAlias(overwrite=true)` for host rebinds so CHU
+  pack aliases survive; `GetScriptingRef()` no-arg overload became
+  `firstScriptingRef()`; `ScriptingClass()`/`Clone`-based proxying not ported.

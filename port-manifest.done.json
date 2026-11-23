@@ -759,13 +759,13 @@
 			"functions": 30,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets.",
+			"status": "partial",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets. · r1014: Control::CreateScriptingRef override (cpp:347–350) lands with the alias block; rest still uncensused.",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js"
 			],
-			"portPercent": 0
+			"portPercent": null
 		},
 		"core/GUI/Control.h": {
 			"loc": 232,
@@ -825,8 +825,10 @@
 			"functions": 1,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1014: CreateWindow (cpp:14–22) mirrored in createWindowFromChu — MakeWindow + RegisterScriptableWindow(pack alias) + DEBUG refusal log; DestroyWindow path not wired.",
+			"tests": ["packages/engine/test/chu-createwindow.test.js"],
+			"portPercent": null
 		},
 		"core/GUI/GUIFactory.h": {
 			"loc": 45,
@@ -841,16 +843,19 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1014: ViewScriptingRef/WindowScriptingRef/ControlScriptingRef aliases, GetWindow window-only cast (cpp:39–43), GetViews (:45–57) and RegisterScriptableWindow (:81–87) ported; GetScriptGroupFromObject/RegisterScriptableControl/ModifiedCtrlIdForWin still pending.",
+			"tests": ["packages/engine/test/gui-hide-cut.test.js"],
+			"portPercent": null
 		},
 		"core/GUI/GUIScriptInterface.h": {
 			"loc": 149,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1014: ref-class trio ported (h:14–120); ScriptingClass() proxy-selector not ported (JS has no proxy layer).",
+			"portPercent": null
 		},
 		"core/GUI/Label.cpp": {
 			"loc": 73,
@@ -1082,10 +1087,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references.",
+			"notes": "r957: SetBackground, IsOpaque, and sprite-aware hit tests wired and verified in the engine; window drawing still has a host seam. · r960: shared background fill and sprite draw pass. · r962: window-relative coordinate conversion in both directions and SetFrame dispatch to resized subviews. · r965: keyboard dispatch uses flattened event proxies and focus gates. · r966: notify ancestors on attachment/removal and refresh descendants' window references. · r1014: scripting-alias block ported — Create/Assign/Replace/Remove/Clear/GetScriptingRef (cpp:895–966), __DEL__ tombstone; no-arg GetScriptingRef surfaced as firstScriptingRef().",
 			"tests": [
 				"packages/engine/test/gui-view.test.js",
-				"packages/engine/test/chu-createwindow.test.js"
+				"packages/engine/test/chu-createwindow.test.js",
+				"packages/engine/test/gui-hide-cut.test.js"
 			],
 			"portPercent": null
 		},
@@ -1095,6 +1101,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
+			"notes": "r1014: scriptingRefs storage + ref-class forward declarations land with the View.cpp alias block.",
 			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
@@ -1111,7 +1118,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -3562,13 +3569,14 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef.",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js",
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/gui-hud.test.js",
-				"packages/engine/test/gui-spellbar.test.js"
+				"packages/engine/test/gui-spellbar.test.js",
+				"packages/engine/test/gui-hide-cut.test.js"
 			],
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"portPercent": 0

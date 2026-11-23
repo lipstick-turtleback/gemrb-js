@@ -8,8 +8,12 @@
 // End GemRB port metadata
 
 import { BitOp, setBits } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
+import { ScriptEngine } from "../ScriptEngine.js";
+import { ViewScriptingRef } from "./GUIScriptInterface.js";
 
 /** AutoresizeFlags (View.h:42–54). */
 export const AutoresizeFlags = Object.freeze({
@@ -32,6 +36,10 @@ export const ViewFlags = Object.freeze({
 	IgnoreEvents: 1 << 28,
 });
 
+/** Counter backing RemoveScriptingRef's unique "__DEL__" tombstone ids
+ * (View.cpp:914–918 — `static ScriptingId id = 0`). */
+let removeScriptingId = 0;
+
 /** View (View.cpp) — the base GUI element. */
 export class View {
 	constructor(frame = new Region()) {
@@ -45,6 +53,8 @@ export class View {
 		this.background = null;
 		this.backgroundColor = null;
 		this.dirty = true;
+		/** scriptingRefs (View.h:71) — aliases registered with the ScriptEngine. */
+		this.scriptingRefs = [];
 	}
 
 	Frame() {
@@ -291,6 +301,70 @@ export class View {
 	}
 	needsDraw() {
 		return this.dirty;
+	}
+
+	/** CreateScriptingRef (View.cpp:933–935) — the virtual the GUI side overrides. */
+	createScriptingRef(id, group) {
+		return new ViewScriptingRef(this, id, group);
+	}
+
+	/** AssignScriptingRef (View.cpp:937–946) — register with the ScriptEngine;
+	 * a duplicate group+id refuses (ScriptEngine.cpp:13–27) and returns null. */
+	assignScriptingRef(id, group) {
+		const ref = this.createScriptingRef(id, group);
+		if (ScriptEngine.registerScriptingRef(ref)) {
+			this.scriptingRefs.push(ref);
+			return ref;
+		}
+		// Upstream silently deletes the ref here; rule 12 makes the refusal visible.
+		Log(LogLevel.WARNING, "GUI", "Alias {} {} refused: id already taken in that group", group, id);
+		return null;
+	}
+
+	/** ReplaceScriptingRef (View.cpp:894–912) — unregister the old alias, then
+	 * register the replacement under a new id+group. */
+	replaceScriptingRef(old, id, group) {
+		const it = this.scriptingRefs.indexOf(old);
+		if (it >= 0) {
+			// Upstream asserts the unregister; we log the failure instead.
+			if (!ScriptEngine.unregisterScriptingRef(old)) {
+				Log(LogLevel.WARNING, "GUI", "Alias {} {} was not registered", group, id);
+			}
+			const newref = this.createScriptingRef(id, group);
+			if (ScriptEngine.registerScriptingRef(newref)) {
+				this.scriptingRefs[it] = newref;
+				return newref;
+			}
+			// The slot is dropped, like the C++ failure path (returns nullptr).
+			this.scriptingRefs.splice(it, 1);
+		}
+		return null;
+	}
+
+	/** RemoveScriptingRef (View.cpp:914–918) — tombstone into "__DEL__" with a
+	 * per-call counter id, exactly like the upstream static id. */
+	removeScriptingRef(ref) {
+		return this.replaceScriptingRef(ref, removeScriptingId++, "__DEL__");
+	}
+
+	/** ClearScriptingRefs (View.cpp:920–932). */
+	clearScriptingRefs() {
+		for (const ref of this.scriptingRefs) {
+			if (!ScriptEngine.unregisterScriptingRef(ref)) {
+				Log(LogLevel.WARNING, "GUI", "Alias {} was not registered", ref.scriptingGroup());
+			}
+		}
+		this.scriptingRefs.length = 0;
+	}
+
+	/** GetScriptingRef (View.cpp:962–967) no-arg overload — the first alias. */
+	firstScriptingRef() {
+		return this.scriptingRefs[0] ?? null;
+	}
+
+	/** GetScriptingRef (View.cpp:948–960) — find our alias by id + group. */
+	getScriptingRef(id, group) {
+		return this.scriptingRefs.find((r) => r.Id === id && r.scriptingGroup() === group) ?? null;
 	}
 
 	/** FlagsChanged / Draw — override / host raster seam. */

@@ -22,7 +22,9 @@ import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
 import { FX_DURATION } from "./Effect.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
-import { GFFlags, strtounsigned } from "./globals.js";
+import { getViews } from "./GUI/GUIScriptInterface.js";
+import { ViewFlags } from "./GUI/View.js";
+import { BitOp, GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
@@ -936,4 +938,72 @@ export function dragItem(item, gameData) {
 	}
 	if (!item) return;
 	draggedItems.set(gameData, new ItemDragOp(item, gameData));
+}
+
+/** ControlStatus (Interface.h:68–75) — the CS_* game window status bits.
+ * GUIScripts/MessageWindow.js GS_* is the GUIScript mirror (GUIDefines.py:176–184). */
+export const ControlStatus = Object.freeze({
+	PARTY_AI: 1, // CS_PARTY_AI
+	MEDIUM: 2, // CS_MEDIUM (dialog size)
+	LARGE: 6, // CS_LARGE; CS_DIALOGSIZEMASK = 6
+	DIALOG: 8, // CS_DIALOG
+	HIDEGUI: 16, // CS_HIDEGUI
+	ACTION: 32, // CS_ACTION
+	PORTRAIT: 64, // CS_PORTRAIT
+});
+
+/** EventFlags (Interface.h:154–167) — the lazy-update bitmask Interface::MainLoop
+ * feeds to HandleEvents (Interface.cpp:716–805). */
+export const EventFlags = Object.freeze({
+	CONTROL: 1, // EF_CONTROL
+	SHOWMAP: 2, // EF_SHOWMAP
+	PORTRAIT: 4, // EF_PORTRAIT
+	ACTION: 8, // EF_ACTION
+	UPDATEANIM: 16, // EF_UPDATEANIM
+	SEQUENCER: 32, // EF_SEQUENCER
+	IDENTIFY: 64, // EF_IDENTIFY
+	SELECTION: 128, // EF_SELECTION
+	OPENSTORE: 256, // EF_OPENSTORE
+	EXPANSION: 512, // EF_EXPANSION
+	CREATEMAZE: 1024, // EF_CREATEMAZE
+	RESETTARGET: 2048, // EF_RESETTARGET
+	TARGETMODE: 4096, // EF_TARGETMODE
+	TEXTSCREEN: 8192, // EF_TEXTSCREEN
+});
+
+/** SetGroupViewFlags (Interface.cpp:1832–1837) — file-local inline upstream. */
+function setGroupViewFlags(views, flags, op) {
+	for (const view of views) view.setFlags(flags, op);
+}
+
+/** ToggleViewsVisible (Interface.cpp:1839–1847) — show/hide a scripting group;
+ * HIDE_CUT is the GUI chrome group and mirrors CS_HIDEGUI on the game. */
+export function toggleViewsVisible(visible, group, game = null) {
+	if (game && group === "HIDE_CUT") {
+		game.setControlStatus(ControlStatus.HIDEGUI, visible ? BitOp.NAND : BitOp.OR);
+	}
+	const views = getViews(group);
+	if (!views.length) {
+		// Upstream is silent; rule 12 surfaces a missing/empty alias group.
+		Log(LOG_LEVEL.DEBUG, "Core", "ToggleViewsVisible: group {} has no aliased views", group);
+	}
+	setGroupViewFlags(views, ViewFlags.Invisible, visible ? BitOp.NAND : BitOp.OR);
+}
+
+/** ToggleViewsEnabled (Interface.cpp:1849–1853) — the Disabled sibling. */
+export function toggleViewsEnabled(enabled, group) {
+	setGroupViewFlags(getViews(group), ViewFlags.Disabled, enabled ? BitOp.NAND : BitOp.OR);
+}
+
+/** The EF_CONTROL slice of Interface::HandleEvents (Interface.cpp:746–755) —
+ * "handle this before clearing EF_CONTROL or we do this every frame". Upstream
+ * reads the member Interface::EventFlag (Interface.h:186); our port keeps the
+ * flag in boot.js's loop closure, so `flags` is a {get,set}-backed {eventFlag}.
+ * Returns true when the flag was consumed (HandleEvents returns after it). */
+export function consumeControlFlag(game, flags, runGUIScript) {
+	if (!(flags.eventFlag & EventFlags.CONTROL)) return false;
+	toggleViewsVisible(!(game.controlStatus & ControlStatus.HIDEGUI), "HIDE_CUT", game);
+	flags.eventFlag &= ~EventFlags.CONTROL;
+	runGUIScript("MessageWindow", "UpdateControlStatus");
+	return true;
 }

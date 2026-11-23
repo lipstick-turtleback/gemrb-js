@@ -116,6 +116,57 @@ full 1024-px stone frame come from a full BG2EE install, which ships the
   (`TextArea.cpp:391–397`, `GUICommon.py` `COLOR_TYPE`). The browser projects
   the engine's styled spans into DOM (glyph law: DOM text, canvas chrome).
 
+## HIDE_CUT visibility law (alias groups + CS_HIDEGUI)
+
+The HUD windows hide and show as **groups**, through scripting aliases and one
+control-status bit — there is no per-window visibility API in play.
+
+- **Alias groups** (`MessageWindow.py:22–79`, shared by all game scripts — BG2
+  has no own copy): on `OnLoad` the windows alias themselves —
+  message window `MSGWIN`+`HIDE_CUT:0` (`:28–29`), its text area `MsgSys:0`
+  (`:34`), actions bar `HIDE_CUT:1`+`NOT_DLG:0` (`:44–45`), options window
+  `OPTWIN:0`+`HIDE_CUT:2`+`NOT_DLG:1` (`:56–58`), portrait window
+  `HIDE_CUT:3`+`NOT_DLG:2` (`:62–63`). `NOT_DLG` holds the side panes only —
+  the dialog phase shows the message window while hiding the rest.
+- **`View::AddAlias(group, id=0, overwrite=false)`**
+  (`plugins/GUIScript/GUIScript.cpp:1087–1110`): overwrite evicts the incumbent
+  by calling `RemoveScriptingRef` on **its owning object** (`GetObject()`), then
+  `AssignScriptingRef`. Registry law: `ScriptEngine::GUIDict` group→id→ref
+  (`core/ScriptEngine.cpp:11–37`, collision refused), `View::ReplaceScriptingRef`
+  (`core/View.cpp:895–912`) re-creates via virtual `CreateScriptingRef`,
+  `RemoveScriptingRef` tombstones the slot into group `__DEL__`
+  (`core/View.cpp:914–918`). Ref classes: `ViewScriptingRef`/`WindowScriptingRef`/
+  `ControlScriptingRef` (`GUIScriptInterface.h:14–120`); `GetWindow`
+  (`GUIScriptInterface.cpp:39–43`) resolves **only** `WindowScriptingRef`s.
+  Every CHU window gets a pack alias at creation:
+  `GUIFactory::CreateWindow` → `RegisterScriptableWindow(win, winPack, winId)`
+  (`plugins/GUIFactory/GUIFactory.cpp:14–22`, `core/GUIScriptInterface.cpp:81–87`).
+- **`ToggleViewsVisible(visible, group)`** (`core/Interface.cpp:1839–1847`): for
+  `group=="HIDE_CUT"` it first mirrors the intent into `Game::ControlStatus` —
+  `SetControlStatus(CS_HIDEGUI, visible ? NAND : OR)` (`CS_HIDEGUI` = 16,
+  `core/Game.h:68–75`) — then sets `View::Invisible` on every aliased view
+  (NAND on show, OR on hide; `SetGroupViewFlags`, `:1832–1837`).
+  `ToggleViewsEnabled` (`:1849–1853`) is the `View::Disabled` sibling.
+- **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:500–510`), and
+  **`Interface::HandleEvents`** consumes it after `EF_ACTION`
+  (`core/Interface.cpp:746–755`): toggle **before** clearing the flag ("handle
+  this before clearing EF_CONTROL / otherwise we do this every frame"), clear,
+  then `RunFunction("MessageWindow", "UpdateControlStatus")` and **return** — so
+  a control-status change is applied once, synchronously, on the next tick.
+- **Deferred**: `RegisterScriptableControl` + `ModifiedCtrlIdForWin`
+  (`core/GUIScriptInterface.cpp:8–16,58–78`) — the high-bit remap that lets
+  `GetControl` resolve aliased controls; unported, needed when GUI scripts start
+  fetching controls by alias.
+- **JS seams/deviations**: `ControlStatus`/`EventFlags` in `core/Interface.js`;
+  `consumeControlFlag(game, {eventFlag}, runGUIScript)` mirrors the HandleEvents
+  slice with boot.js's loop flag exposed through a getter/setter adapter;
+  `MessageWindow.js` binds `updateControlStatus` and (port addition) re-applies
+  the current `CS_HIDEGUI` truth once at bind time because the host binds
+  mid-loop, and re-aliasing uses `overwrite=true` so host rebinds evict the
+  previous binding while CHU pack aliases survive; `GetViews`-empty gets a DEBUG
+  log (rule 12). The host no longer guesses: the 100 ms HUD poll just mirrors
+  `View::Invisible` of each pane window onto the DOM layer.
+
 ## Host seams (platform)
 
 - SV dimensions = host stage client size (GetWindowPack input).

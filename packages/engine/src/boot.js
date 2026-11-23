@@ -56,6 +56,7 @@ import {
 	AUTOPAUSE,
 	canMoveItem,
 	compressSave,
+	consumeControlFlag,
 	getDraggedItem,
 	ItemTypeTable,
 	loadGemRBFeatures,
@@ -135,7 +136,13 @@ import {
 } from "./data/unhardcoded/index.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
-import { GS } from "./GUIScripts/MessageWindow.js";
+import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
+
+const { GS } = MessageWindowGui;
+// GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
+// loop-driven ones land here; the rest reach the host via guiHooks/binding seams.
+const GUI_SCRIPT_MODULES = Object.freeze({ MessageWindow: MessageWindowGui });
+
 import { UAW } from "./includes/ie_action.js";
 import { IE_CURSOR } from "./includes/ie_cursors.js";
 import { GA, IE } from "./includes/ie_stats.js";
@@ -1944,7 +1951,37 @@ export async function bootEngine({
 	const EF_OPENSTORE = 256;
 	const EF_TARGETMODE = 4096;
 	const EF_RESETTARGET = 2048;
+	const EF_CONTROL = 1; // EF_CONTROL (Interface.h:155) — handled via consumeControlFlag
 	let eventFlag = 0;
+	// Interface::HandleEvents (Interface.cpp:746–755) reads the Interface::EventFlag
+	// member; our loop state lives in this closure, so the adapter exposes it as a
+	// property for consumeControlFlag's clear (thinnest seam, docs/engine/decisions.md).
+	const loopFlags = {
+		get eventFlag() {
+			return eventFlag;
+		},
+		set eventFlag(value) {
+			eventFlag = value;
+		},
+	};
+	/** RunFunction (ScriptEngine.cpp) — the named-GUIScript dispatch that
+	 * Interface::HandleEvents uses (Interface.cpp:754). Modules our loop drives. */
+	function runGUIScript(moduleName, fnName, ...args) {
+		const mod = GUI_SCRIPT_MODULES[moduleName];
+		const fn = mod?.[fnName];
+		if (!fn) {
+			logger.event(
+				LOG_LEVEL.WARNING,
+				"GUIScript",
+				{ moduleName, fnName },
+				"RunFunction: {}.{} not available",
+				moduleName,
+				fnName,
+			);
+			return null;
+		}
+		return fn(...args);
+	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
 		updateActionBar: null,
@@ -2962,6 +2999,10 @@ export async function bootEngine({
 			eventFlag &= ~EF_ACTION;
 			guiHooks.updateActionBar?.();
 		}
+		// EF_CONTROL (Interface.cpp:746–755): HIDE_CUT visibility from CS_HIDEGUI,
+		// flag cleared after the toggle, then MessageWindow.UpdateControlStatus;
+		// HandleEvents returns after it.
+		if (consumeControlFlag(game, loopFlags, runGUIScript)) return;
 		if (eventFlag & EF_RESETTARGET) {
 			eventFlag &= ~EF_RESETTARGET;
 			eventFlag |= EF_TARGETMODE;
