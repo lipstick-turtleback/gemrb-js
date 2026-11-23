@@ -48,6 +48,7 @@ import {
 	ViewFlags,
 	WindowAction,
 	WindowManager,
+	WindowPosition,
 } from "@grb/engine";
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
@@ -428,6 +429,169 @@ function tabStops(layer) {
 }
 
 /** Render a CHU window's background + controls to a canvas (engine GUI model → view). */
+/**
+ * openHudCanvas (r1019) — the engine-drawn HUD: OptionsWin (window 0) and
+ * PortraitWin (window 1) live on ONE WindowManager + EventMgr and are drawn
+ * straight onto the game canvas by WindowManager::DrawWindows (r1017) with the
+ * ported Button/ScrollBar/Label DrawSelf chains (r1018). Placement is the
+ * upstream LoadWindow anchor law: Window::SetPosition (Window.cpp:262–280) —
+ * WINDOW_LEFT|WINDOW_VCENTER for OptionsWin (MessageWindow.py:52/54) and
+ * WINDOW_RIGHT|WINDOW_VCENTER for PortraitWin (PortraitWindow.py:255); GemRB
+ * never scales GUI, so the panes keep their authored CHU size.
+ *
+ * Deviations (docs/engine/decisions.md r1019): no per-window back buffers
+ * (direct-to-screen terminus, r1017 decision); the interim portrait overlay
+ * (dead tint, HP damage flash, status icon rows) is painted by the host in
+ * paintPortraits until the engine owns it; the bottom panel and top windows
+ * stay on the DOM mirror path (renderGuiWindow) until their own rounds.
+ */
+export async function openHudCanvas(eng, chuName, services = {}) {
+	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
+	if (!chuBytes) {
+		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
+		return null;
+	}
+	const chu = parseChu(chuBytes, chuName);
+	const winIndexFor = (id) => chu.windows.findIndex((window) => window.windowId === id);
+	const menuIndex = winIndexFor(0);
+	const partyIndex = winIndexFor(1);
+	if (menuIndex < 0 || partyIndex < 0) {
+		mainLogger.event(
+			LOG_LEVEL.WARNING,
+			"GUI",
+			{ chuName },
+			"authored HUD windows 0/1 missing from CHU",
+		);
+		return null;
+	}
+
+	// BAM fonts and TLK strings warm up through the same seams as the DOM path
+	// (Interface::GetFont, Interface.cpp:1665–1672; ResourceManager lazy loads).
+	const hudWindows = [chu.windows[menuIndex], chu.windows[partyIndex]];
+	const labelControls = hudWindows
+		.flatMap((win) =>
+			chu.controls.slice(win.firstControlIndex, win.firstControlIndex + win.controlCount),
+		)
+		.filter((c) => c && c.type === ControlType.LABEL);
+	await Promise.all([
+		loadLabelFonts(eng, chu.controls.filter(Boolean)),
+		Promise.all(
+			[...new Set(labelControls.map((c) => c.textStrRef))].map((ref) =>
+				eng.prefetchString?.(ref).catch(() => {}),
+			),
+		),
+	]);
+
+	const hasFeature = eng.gameData.services.hasFeature;
+	// ONE window stack for the canvas panes: OptionsWin and PortraitWin sit in
+	// the same stack exactly like upstream, where both live in the WindowManager
+	// the game window shares. getScreenSize feeds WindowManager::ScreenSize
+	// (WindowManager.h:141) → Window::SetPosition anchors (Window.cpp:266).
+	const manager = new WindowManager({
+		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
+		getDraggedItem: () => getDraggedItem(eng.gameData),
+		// DI seams for the ported Button/ScrollBar draw chain (GetMilliseconds /
+		// HasFeature — Button.cpp:100, 113): the engine has no global core.
+		getMilliseconds: () => Date.now(),
+		hasFeature,
+		getScreenSize: services.getScreenSize,
+	});
+	const events = new EventMgr({
+		windowManager: manager,
+		getMilliseconds: () => Date.now(),
+	});
+	// Interface::GetFont seam + BAM-cache fallback, same as the DOM path.
+	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
+	const createWindow = (index) =>
+		createWindowFromChu(chu, index, {
+			windowManager: manager,
+			getString: (r) => eng.getString(r),
+			getFont,
+			// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24).
+			getButtonFont: () => eng.getButtonFont?.() ?? null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+			hasFeature,
+		});
+	const menuWin = createWindow(menuIndex);
+	const partyWin = createWindow(partyIndex);
+	// WindowManager::LoadWindow (WindowManager.cpp:87–100): after the CHU load
+	// comes SetPosition(pos) — the authored x/y in the CHU are ignored.
+	menuWin.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	partyWin.setPosition(WindowPosition.Right | WindowPosition.Vmid);
+
+	const hud = services.hud;
+	const hudServices = hud && {
+		...hud,
+		gs: eng.guiScript,
+		game: eng.game,
+		isEE: eng.isEE,
+		getFont,
+		getAnimation: eng.cache.peekBamFactory,
+		getHours: () => eng.time.getHour(eng.game.gameTime),
+		isPaused: () => eng.isPaused(),
+	};
+	// GUIScript ports keep the action wiring (MenuWindow.js/PortraitWindow.js);
+	// the portrait face itself is a Button picture, drawn by Button::DrawSelf.
+	const hudBinding = bindMenuWindow(menuWin, hudServices);
+	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
+
+	// Interim host overlay (retires when the engine draws these): the dead
+	// tint, the red HP damage flash and the status-icon rows that the DOM
+	// mirror painted per portrait (PortraitWindow.py:27–81, 239–250).
+	const glyphCache = new WeakMap();
+	const paintGlyphs = (ctx, font, text, x, y) => {
+		let penX = x;
+		for (const ch of text) {
+			const glyph = font.getGlyph(ch.charCodeAt(0));
+			if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
+			const bitmap = glyphCache.get(glyph);
+			if (bitmap) ctx.drawImage(bitmap, penX, y + glyph.pos.y);
+			penX += glyph.size.w;
+		}
+	};
+	const paintPortraits = (ctx) => {
+		if (!partyWin.isVisible()) return;
+		for (const ctrl of partyWin.controls) {
+			if (!ctrl.isVisible() || !ctrl.portrait) continue;
+			const origin = ctrl.convertPointToWindow(new Point());
+			const x = partyWin.frame.x + origin.x;
+			const y = partyWin.frame.y + origin.y;
+			// PortraitWindow.py:27–48 paints inside a 3px inset of the button.
+			const body = new Region(x + 3, y + 3, ctrl.frame.w - 6, ctrl.frame.h - 6);
+			if (ctrl.portrait.dead) {
+				ctx.fillStyle = "#252525b0";
+				ctx.fillRect(body.x, body.y, body.w, body.h);
+			} else {
+				const ratio = Math.min(1, ctrl.portrait.hp / Math.max(1, ctrl.portrait.maxHP));
+				ctx.fillStyle = "#a0000099";
+				ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
+			}
+			// Status icon rows stack bottom-up (PortraitWindow.py:239–250).
+			if (ctrl.font) {
+				const lineHeight = ctrl.font.LineHeight;
+				const top = body.y + body.h - lineHeight * ctrl.portrait.icons.length;
+				ctrl.portrait.icons.forEach((icons, row) => {
+					paintGlyphs(ctx, ctrl.font, icons, body.x + 2, top + row * lineHeight);
+				});
+			}
+		}
+	};
+
+	return {
+		manager,
+		events,
+		menuWin,
+		partyWin,
+		refresh() {
+			hudBinding?.refresh();
+			portraitBinding?.refresh();
+		},
+		paintPortraits,
+	};
+}
+
 export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const draggedItem = () => getDraggedItem(eng.gameData);
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));

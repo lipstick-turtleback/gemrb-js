@@ -216,6 +216,7 @@ export {
 	SK,
 	TargetMode,
 } from "./core/GUI/GameControl.js";
+export { ColorAnimation, ColorCycle, globalColorCycle } from "./core/GUI/GUIAnimation.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { ScrollView } from "./core/GUI/ScrollView.js";
@@ -233,7 +234,13 @@ export {
 export { GemMarkupParser, markupToPlainText, parseColor } from "./core/GUI/TextSystem/GemMarkup.js";
 export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
-export { ModalShadow, Window, WindowAction, WindowFlags } from "./core/GUI/Window.js";
+export {
+	ModalShadow,
+	Window,
+	WindowAction,
+	WindowFlags,
+	WindowPosition,
+} from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";
 export {
 	BitOp,

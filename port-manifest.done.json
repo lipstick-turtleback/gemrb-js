@@ -1133,9 +1133,10 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus.",
+			"notes": "r964: recursive hit-testing, mouse capture through a drag and release, and parent wheel dispatch for the CHU preview. · r965: window hotkeys, focus negotiation, proxy key dispatch, and Escape close. · r966: Window inherits ScrollView and tracks nested controls, focus and capture during subtree changes. · r967: WindowManager routes mouse and keyboard input in the CHU preview. · r969: windows destroy on close by default and display-modal sets the window shadow before activating the modal. · r1014: Window::CreateScriptingRef override (cpp:707–710) gives windows their WindowScriptingRef. · r1017: DrawAfterSubviews half-transparent black overlay for disabled windows (cpp:158–168). Event-space law: DispatchEvent takes screen coords and converts once via ConvertPointFromWindow (cpp:515 pattern); DrawingFrame override dropped — base returns the absolute frame under the screen-absolute convert terminus. · r1019: Window::SetPosition anchor law (cpp:262–280): Hmid/Vmid ORed pairs checked first (screen/2 − w/2 int halves), else Right/Bottom flush to the screen edge the WindowManager reports; LoadWindow's SetPosition call anchors OptionsWin left and PortraitWin right on the canvas HUD.",
 			"tests": [
 				"packages/engine/test/gui-control-window.test.js",
+				"packages/engine/test/gui-window-position.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"portPercent": null
@@ -1145,8 +1146,9 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1019: WindowPosition enum (Window.h:38–44 = WINDOW_* of GUIDefines.py:155–160) ported alongside the SetPosition declaration.",
+			"portPercent": null
 		},
 		"core/GUI/WindowManager.cpp": {
 			"loc": 808,
@@ -1154,7 +1156,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor. · r1017: DrawWindows back-to-front with gameWin, modal shadow and occlusion (cpp:624–712); event routing keeps pos screen-absolute — Window.hitTest and Window.dispatchEvent own the single conversion (cpp:515); pointer-capture drag coords stay screen.",
+			"notes": "r967: route CHU preview keys, mouse events and redraws through EventMgr, with modal and disabled barriers, focus, screen-coordinate transforms, and pointer capture. Window stack relative ordering uses the requested neighbor. · r1017: DrawWindows back-to-front with gameWin, modal shadow and occlusion (cpp:624–712); event routing keeps pos screen-absolute — Window.hitTest and Window.dispatchEvent own the single conversion (cpp:515); pointer-capture drag coords stay screen. · r1019: ScreenSize()/screen Region (cpp:53 seeding) re-synced at DrawWindows top so the canvas HUD's SetPosition anchors (Window.cpp:262–280) read the live video size.",
 			"tests": ["packages/engine/test/gui-windowmanager.test.js"],
 			"portPercent": null
 		},
@@ -1163,8 +1165,9 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"notes": "r1019: ScreenSize() accessor (WindowManager.h:141) ported — Window::SetPosition reads the manager's screen Region through it.",
+			"portPercent": null
 		},
 		"core/GUI/WorldMapControl.cpp": {
 			"loc": 330,

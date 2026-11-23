@@ -14,6 +14,7 @@ import {
 	bootEngine,
 	Color,
 	composeAreaView,
+	EventType,
 	FogMapData,
 	FogRenderer,
 	GEM_ERROR,
@@ -23,6 +24,7 @@ import {
 	GUIColors,
 	gameplayOptionDefaults,
 	getWindowPack,
+	globalColorCycle,
 	HCStrings,
 	IE,
 	IF,
@@ -135,7 +137,7 @@ import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
-import { renderGuiWindow } from "./gui-window.js";
+import { openHudCanvas, renderGuiWindow } from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import { createLogControl, mountLogPanel } from "./log-console.js";
 import { createGameLog } from "./ui/gamelog.js";
@@ -1419,7 +1421,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		return true;
 	};
 	const isWorldInputBlocked = () => isTopWindow(guiActiveKey) || guiPreview?.hasModal();
-	let hudPanes = [];
+	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
+	// through one WindowManager + EventMgr (openHudCanvas); the bottom panel
+	// (12 + modal 3, MessageWindow.py:22–47) stays the DOM mirror until its round.
+	let hudCanvas = null;
 	const menuActions = {
 		game() {
 			guiPreview?.close();
@@ -1504,25 +1509,27 @@ async function boot(gameFilesystem, label, source = {}) {
 			// silent (ResourceManager.cpp:120–163).
 			hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
 		});
-		const panes = await Promise.all([0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })));
-		if (panes.some((pane) => !pane)) {
+		hudCanvas = await openHudCanvas(eng, pack, {
+			hud,
+			// WindowManager::ScreenSize() (WindowManager.h:141) anchors
+			// Window::SetPosition (Window.cpp:262–280).
+			getScreenSize: () => ({ w: canvas.width, h: canvas.height }),
+		});
+		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);
 			return;
 		}
-		hudPanes = panes;
-		for (const pane of hudPanes) pane.attach(stage);
 		stage.classList.add("has-chu-hud");
 		// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
 		// stacked below, bottom-center.
 		const bottom = await renderGuiWindow(eng, pack, 12, {
 			bottom: {
-				screenHeight: hudPanes[0].window.frame.h,
-				optionsWin: hudPanes[0].window,
-				portraitWin: hudPanes[1].window,
+				screenHeight: hudCanvas.menuWin.frame.h,
+				optionsWin: hudCanvas.menuWin,
+				portraitWin: hudCanvas.partyWin,
 				canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
 				onPaneChange: () => {
-					hudPanes[0].repaint();
-					hudPanes[1].repaint();
+					hudCanvas.refresh();
 				},
 				playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
 			},
@@ -1904,6 +1911,18 @@ async function boot(gameFilesystem, label, source = {}) {
 				r.h * view.zoom,
 			);
 		}
+		// r1019: engine-drawn GUI on top of the world raster. The global
+		// ColorCycle steps once per frame before the GUI is drawn
+		// (Interface.cpp:1061–1063, Update() → ColorCycle), then the interim
+		// portrait overlay (host painter until the engine owns it), then the
+		// ported WindowManager::DrawWindows (WindowManager.cpp:285–318) blits
+		// the HUD window stack straight to the canvas (identity transform:
+		// canvas px == authored CHU coords; GUI is never scaled).
+		if (hudCanvas) {
+			globalColorCycle.advanceTime(Date.now());
+			hudCanvas.paintPortraits(ctx);
+			hudCanvas.manager.drawWindows(gameVideo);
+		}
 	};
 	drawWorld();
 
@@ -1959,6 +1978,27 @@ async function boot(gameFilesystem, label, source = {}) {
 		lastMouse = p;
 		return me;
 	};
+	// r1019: the canvas HUD (WindowManager + EventMgr, openHudCanvas) gets first
+	// refusal on input, like upstream where every event goes through
+	// EventMgr::DispatchEvent and the GameControl proxies only receive what the
+	// windows did not consume (EventMgr.cpp:411–447; a consumed dispatchEvent
+	// returns true — WindowManager.cpp:160–258). Deviation, documented in
+	// decisions.md r1019: here GameControl is a host fallback, so a press has
+	// exactly one owner — the HUD only takes the left/right buttons (the host
+	// keeps middle-drag panning; upstream lets a window take every press), and
+	// move events are not forwarded to the HUD while the world is dragging.
+	const hudOwnedPress = () => Boolean(hudCanvas?.manager.trackingWin);
+	const hudInput = (me, type, delta) =>
+		hudCanvas &&
+		hudCanvas.events.dispatchEvent({
+			type,
+			pos: new Point(me.x, me.y),
+			delta: delta ?? { x: me.deltaX, y: me.deltaY },
+			button: me.button,
+			buttonStates: me.buttonStates,
+			mod: me.mod,
+			repeats: me.repeats,
+		});
 	gc.setPointerOverWorld(false);
 	canvas.addEventListener(
 		"pointerenter",
@@ -1973,6 +2013,16 @@ async function boot(gameFilesystem, label, source = {}) {
 		signal: keyboard.signal,
 	});
 	canvas.addEventListener("mousedown", (ev) => {
+		const me = mouseEvent(ev);
+		// The canvas HUD hits first: a consumed press means no world action
+		// (upstream EventMgr law — GameControl only sees unconsumed events).
+		if (
+			(me.button === GEM_MB.ACTION || me.button === GEM_MB.MENU) &&
+			hudInput(me, EventType.MouseDown)
+		) {
+			ev.preventDefault();
+			return;
+		}
 		if (isWorldInputBlocked()) {
 			ev.preventDefault();
 			return;
@@ -1980,7 +2030,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!eng.canIssuePlayerCommand()) return;
 		if (ev.button === 1) ev.preventDefault(); // no browser autoscroll on middle-drag
 		pressed |= BUTTON[ev.button] ?? 0;
-		const me = mouseEvent(ev);
 		if (me.button === GEM_MB.MENU || me.button === GEM_MB.MIDDLE) {
 			auxiliaryPress = { down: me, dragging: false };
 		} else {
@@ -1988,10 +2037,19 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 	});
 	window.addEventListener("mousemove", (ev) => {
+		const me = mouseEvent(ev);
+		// r1019: while the canvas HUD tracks a press it owns the pointer (moves
+		// go to it even when the world considers input blocked — e.g. an
+		// OptionsWin button opened a DOM top window); otherwise hover moves only
+		// pass to the HUD with no world drag active, and a HUD window that
+		// consumes the hover gets the world's GameControl hover skipped (the
+		// upstream proxy law).
+		if (hudCanvas && (hudOwnedPress() || (ev.target === canvas && !pressed && !auxiliaryPress))) {
+			if (hudInput(me, EventType.MouseMove)) return;
+		}
 		if (isWorldInputBlocked()) return;
 		const onCanvas = ev.target === canvas;
 		if (!pressed && !onCanvas) return;
-		const me = mouseEvent(ev);
 		gc.onGlobalMouseMove(me);
 		if (auxiliaryPress) {
 			const { down } = auxiliaryPress;
@@ -2013,6 +2071,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	});
 	window.addEventListener("mouseup", (ev) => {
 		const button = BUTTON[ev.button] ?? 0;
+		// A press owned by the canvas HUD releases there; the world never saw
+		// the press, so GameControl gets nothing (WM's unconsumed MouseUp at
+		// WindowManager.cpp:409–417 would reach a world with no matching down).
+		if (hudOwnedPress() && (button === GEM_MB.ACTION || button === GEM_MB.MENU)) {
+			hudInput(mouseEvent(ev), EventType.MouseUp);
+			return;
+		}
 		if (!(pressed & button)) return;
 		pressed &= ~button;
 		const me = mouseEvent(ev);
@@ -2034,10 +2099,22 @@ async function boot(gameFilesystem, label, source = {}) {
 		"wheel",
 		(ev) => {
 			ev.preventDefault();
-			if (isWorldInputBlocked()) return;
 			// SDL's wheel convention: positive y scrolls away from the user (zoom in).
 			// Each DOM event is one click, scaled by the speed (SDL20Video.cpp:919–938).
-			gc.onMouseWheelScroll({ x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() });
+			const delta = { x: 0, y: -Math.sign(ev.deltaY) * eng.getMouseScrollSpeed() };
+			// Canvas-HUD scrollbars and text areas consume the wheel first
+			// (Window.js:274 MouseWheel → onMouseWheelScroll chain); unconsumed
+			// events keep zooming the world.
+			if (
+				hudInput(
+					{ ...mouseEvent(ev), button: 0, buttonStates: statesOf(ev) },
+					EventType.MouseWheel,
+					delta,
+				)
+			)
+				return;
+			if (isWorldInputBlocked()) return;
+			gc.onMouseWheelScroll(delta);
 		},
 		{ passive: false },
 	);
@@ -2215,13 +2292,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (now - lastHUDRefresh >= 100) {
 			lastHUDRefresh = now;
 			// HIDE_CUT law (Interface.cpp:1839–1847, consumed per-frame at :746–755):
-			// the engine's View::Invisible flag on each pane window is the truth now,
-			// so the DOM gate only mirrors it. The old CS_HIDEGUI || canIssuePlayerCommand
-			// heuristic is retired here (docs/engine/decisions.md).
-			for (const pane of hudPanes) {
-				pane.overlay.hidden = !pane.window.isVisible();
-				pane.refresh();
-			}
+			// the engine's View::Invisible flag on each pane window is the truth now.
+			// r1019: the canvas HUD needs no DOM gate (WindowManager::DrawWindows
+			// skips invisible windows, WindowManager.cpp:285–318), just a refresh.
+			hudCanvas?.refresh();
 			if (bottomPane) {
 				// GS_DIALOG keeps the message window visible during dialog (GUIWORLD.py:52–55).
 				const bottomHidden = !bottomPane.window.isVisible() && !dialogActive;

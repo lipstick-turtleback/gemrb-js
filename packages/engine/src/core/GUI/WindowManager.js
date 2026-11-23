@@ -17,15 +17,25 @@ import { ModalShadow, Window, WindowFlags } from "./Window.js";
 
 /** WindowManager (WindowManager.cpp) — the window stack (front = topmost). */
 export class WindowManager {
-	/** @param {{ getMouseScrollSpeed?: () => number }} [services] core->GetMouseScrollSpeed */
+	/** @param {{ getMouseScrollSpeed?: () => number, getScreenSize?: () => {w:number,h:number} }} [services] */
 	constructor(services = {}) {
 		this.services = services;
 		this.windows = [];
 		this.gameWin = null;
 		this.trackingWin = null;
+		// screen (WindowManager.cpp:53) — the upstream ctor seeds it from the
+		// video device; this port's DI seam is services.getScreenSize, refreshed
+		// from the draw video each frame (WindowManager.h:141 ScreenSize()).
+		const seed = services.getScreenSize?.() ?? { w: 0, h: 0 };
+		this.screen = new Region(0, 0, seed.w ?? 0, seed.h ?? 0);
 		// FadeColor (WindowManager.h) — screen-wide fade tint drawn over the game
 		// window when non-transparent (screen fade system; host sets it).
 		this.fadeColor = ColorBlack;
+	}
+
+	/** ScreenSize (WindowManager.h:141) — Window::SetPosition anchors to this. */
+	screenSize() {
+		return { w: this.screen.w, h: this.screen.h };
 	}
 
 	/** MakeWindow (WindowManager.cpp) — new window at the back of the stack. */
@@ -92,8 +102,11 @@ export class WindowManager {
 	 * shadow rect directly), and DrawWindowFrame (the "WINF*" ornate border
 	 * sprites) is not ported yet, so the drawFrame flag is tracked but inert. */
 	drawWindows(video) {
+		// Keep the ScreenSize() seam aligned with the actual video device
+		// (upstream screen is the video's size; our hosts resize freely).
+		this.screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
 		if (!this.windows.length) return;
-		const screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
+		const screen = this.screen;
 
 		if (this.gameWin?.isVisible()) {
 			this.gameWin.draw(video);

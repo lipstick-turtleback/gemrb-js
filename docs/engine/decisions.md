@@ -278,3 +278,47 @@ back-to-front with gameWin, fade rect, modal shadow and modal-on-top
 - Pinned by `gui-button-draw.test.js` (23 tests: all four animation classes,
   10 Button draw laws, label laws, Will/DidDraw, both ScrollBar draw laws);
   law in [specs/gui-controls-draw.md](specs/gui-controls-draw.md).
+
+## 2026-11-23 — Canvas HUD: OptionsWin + PortraitWin engine-drawn (r1019)
+
+- **Engine anchor law ported**: `Window::SetPosition` (Window.cpp:262–280) +
+  the `WindowPosition` enum (Window.h:38–44 = `WINDOW_*` of GUIDefines.py:155–160).
+  `Hmid` (4|8) and `Vmid` (1|2) are ORed pairs checked **first**: Hmid →
+  `screen.w/2 − w/2`, else Right → `screen.w − w`; Vmid → `screen.h/2 − h/2`,
+  else Bottom → `screen.h − h`; integer halves (`Math.trunc`). The CHU-authored
+  x/y is ignored — `WindowManager::LoadWindow` (WindowManager.cpp:87) always
+  follows the load with `SetPosition(pos)`. `WindowManager` gained the
+  `screen` Region (seeded from `services.getScreenSize` ↔ cpp:53) + `screenSize()`
+  (WindowManager.h:141), re-synced at `drawWindows` top from the live
+  `video.screenSize` so anchors track resize. Pinned by
+  `gui-window-position.test.js` (5 tests, incl. the odd 1025×769 half law).
+- **Host pivot slice**: the DOM mirror of panes 0/1 retires. `openHudCanvas`
+  (apps/game/gui-window.js) builds **one** `WindowManager` + `EventMgr` holding
+  OptionsWin and PortraitWin exactly like upstream's game stack, anchors them
+  `Left|Vmid` (MessageWindow.py:52/54) and `Right|Vmid`
+  (PortraitWindow.py:255 — generic; no BG2 override), and draws them per frame
+  via `manager.drawWindows(gameVideo)` after `drawWorld()` — the r1017
+  screen-absolute convert terminus makes engine screen coords == canvas px ==
+  authored CHU px (CSS px canvas, no DPR, GUI never scaled).
+  `globalColorCycle.advanceTime(Date.now())` runs before the draw so button
+  pulse borders animate (GUIAnimation.cpp:14–95).
+- **Input law**: the canvas HUD gets first refusal through
+  `events.dispatchEvent` exactly like upstream EventMgr::DispatchEvent
+  (EventMgr.cpp:411–447); a consumed dispatch (true) skips the world
+  `GameControl` handlers (WindowManager.cpp:160–258). A press has exactly one
+  owner: `WindowManager.trackingWin` decides who receives move/up events,
+  HUD-first even while the world considers input blocked (cutscene hover, or
+  an OptionsWin button that just opened a DOM top window).
+  **Deviation**: middle-button presses stay with host pan (the HUD only takes
+  ACTION/MENU) — upstream lets a window take every press, but the host's
+  camera seam needs middle-drag. Keyboard stays on `gc.*` for now (EventMgr
+  key routing is a later slice). Wheel dispatches `EventType.MouseWheel`
+  (SDL convention, SDL20Video.cpp:919–938) so HUD scrollbars/textareas scroll
+  and unconsumed events keep zooming the world.
+- **Interims (all marked in code)**: the portrait overlay (dead tint, red HP
+  flash, status-icon rows — PortraitWindow.py:27–48, 239–250) is painted by
+  the host between the world draw and `drawWindows` until the engine owns it;
+  the bottom panel (panes 12+3) and all top windows/dialogs stay on the DOM
+  mirror path (`renderGuiWindow`) — a two-manager interim by design, retired
+  window-by-window. Window repositioning on canvas resize is not wired yet
+  (upstream re-loads windows on video-mode change).

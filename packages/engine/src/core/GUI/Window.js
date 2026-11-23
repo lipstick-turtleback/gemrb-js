@@ -30,6 +30,18 @@ export const WindowFlags = Object.freeze({
 	NoSounds: 32,
 });
 
+/** Window::WindowPosition (Window.h:38–44) — the WINDOW_* constants the GUI
+ * scripts pass to LoadWindow; identical values to GUIScripts GUIDefines.py
+ * WINDOW_TOP/BOTTOM/VCENTER/LEFT/RIGHT/HCENTER. */
+export const WindowPosition = Object.freeze({
+	Top: 1,
+	Bottom: 2,
+	Vmid: 3, // top + bottom = vmid
+	Left: 4,
+	Right: 8,
+	Hmid: 12, // left + right = hmid
+});
+
 /** Window::Action (Window.h). */
 export const WindowAction = Object.freeze({
 	Closed: 0,
@@ -67,6 +79,31 @@ export class Window extends ScrollView {
 	/** CreateScriptingRef (Window.cpp:707–710) — windows alias as WindowScriptingRef. */
 	createScriptingRef(id, group) {
 		return new WindowScriptingRef(this, id, group);
+	}
+
+	/**
+	 * SetPosition (Window.cpp:262–280): start at the screen's top-left, then
+	 * Hmid/Right (then Vmid/Bottom) shift the frame onto the screen edge or
+	 * middle using integer halves (C++ int division). Left/Top need no test —
+	 * the frame already sits at (0,0). Loaded via WindowManager::LoadWindow
+	 * (WindowManager.cpp:87–100), which calls this right after the CHU load.
+	 */
+	setPosition(pos) {
+		const screen = this.manager?.screenSize?.() ?? { w: 0, h: 0 };
+		const newFrame = new Region(new Point(0, 0), this.frame.size);
+		// adjust horizontal
+		if ((pos & WindowPosition.Hmid) === WindowPosition.Hmid) {
+			newFrame.x = Math.trunc(screen.w / 2) - Math.trunc(newFrame.w / 2);
+		} else if (pos & WindowPosition.Right) {
+			newFrame.x = screen.w - newFrame.w;
+		}
+		// adjust vertical
+		if ((pos & WindowPosition.Vmid) === WindowPosition.Vmid) {
+			newFrame.y = Math.trunc(screen.h / 2) - Math.trunc(newFrame.h / 2);
+		} else if (pos & WindowPosition.Bottom) {
+			newFrame.y = screen.h - newFrame.h;
+		}
+		this.setFrame(newFrame);
 	}
 
 	/** Window::DrawAfterSubviews (Window.cpp:158–168) — a disabled window is

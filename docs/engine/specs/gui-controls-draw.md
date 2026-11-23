@@ -139,3 +139,24 @@ thumb.h)`. `ScrollTo` always offsets **y** ("FIXME: horizontal broken",
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                   |
 | `gamedata->GetTextFont()` label fallback   | host-injected `services.getButtonFont` via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
 | `core->GetGUIFPS()` cycle advance          | host frame loop → `globalColorCycle.advanceTime` (Interface.cpp:1061)                        |
+
+## Window anchors — `Window::SetPosition` (Window.cpp:262–280)
+
+`WindowPosition` (Window.h:38–44 = `WINDOW_*`, GUIDefines.py:155–160):
+`Top 1, Bottom 2, Vmid 3, Left 4, Right 8, Hmid 12`. Law:
+
+1. Start from `Region(Point(), frame.size)` — CHU-authored x/y are ignored;
+   `WindowManager::LoadWindow` (cpp:87) always calls `SetPosition(pos)` after
+   loading.
+2. `(pos & Hmid) == Hmid` → `x = screen.w/2 − w/2` (**pair checked first**;
+   4|8==12 so Left|Right lands here); else `pos & Right` → `x = screen.w − w`.
+3. `(pos & Vmid) == Vmid` → `y = screen.h/2 − h/2`; else `pos & Bottom` →
+   `y = screen.h − h`. Halves are integer (`Math.trunc`).
+4. `screen` is the manager's `screen` Region (WindowManager.h:141
+   `ScreenSize()`), seeded at ctor (cpp:53) and re-synced from the live video
+   size at every `drawWindows` top.
+
+Host HUD anchors: OptionsWin `Left|Vmid` (MessageWindow.py:52/54), PortraitWin
+`Right|Vmid` (PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
+is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
+(Window.cpp:515).
