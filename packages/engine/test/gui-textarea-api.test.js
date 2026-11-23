@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { INVALID_VALUE } from "../src/core/GUI/Control.js";
+import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
+import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
+import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { View, ViewFlags } from "../src/core/GUI/View.js";
+import { BitOp } from "../src/core/globals.js";
+import { Point, Region } from "../src/core/Region.js";
+
+const makeFont = () => {
+	const font = new Font(null, 10, 8);
+	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
+	font.createGlyphForCharSprite(32, { Frame: { w: 2, h: 8, y: 8 } });
+	return font;
+};
+
+const makeTextArea = (frame = new Region(0, 0, 60, 60), caps = null) =>
+	new TextArea(frame, makeFont(), caps);
+
+test("TextArea ctor clears text and binds Selected (TextArea.cpp:227–235)", () => {
+	const area = makeTextArea();
+	assert.equal(area.queryText(), "");
+	assert.equal(area.isDictBound(), true);
+	assert.equal(area.dictVariable(), "Selected");
+	assert.equal(getGuiDictionary().get("Selected"), INVALID_VALUE);
+	assert.equal(area.textContainer.superView, area.scrollview.contentView);
+	assert.equal(area.eventProxy, area.scrollview, "non-editable areas proxy to the scroll view");
+	assert.equal(area.dialogScrollTarget, -1);
+});
+
+test("SetText is ClearText + AppendText and restores the container wiring (TextArea.cpp:381–389)", () => {
+	const area = makeTextArea();
+	area.setMargins({ top: 2, right: 3, bottom: 4, left: 5 });
+	area.setText("AA");
+	const first = area.textContainer;
+	assert.equal(area.text, "AA");
+	area.setText("AA AA");
+	assert.notEqual(area.textContainer, first, "ClearText rebuilds the container");
+	assert.equal(area.text, "AA AA", "replacing, not appending");
+	assert.deepEqual(area.textContainer.margin, { top: 2, right: 3, bottom: 4, left: 5 });
+	assert.equal(area.textContainer.superView, area.scrollview.contentView);
+	assert.deepEqual(area.scrollview.scrollOffset(), new Point(), "ClearText scrolls home");
+});
+
+test("Editable areas put the caret at the end and swap the event proxy (TextArea.cpp:354–379,389)", () => {
+	const area = makeTextArea();
+	area.setFlags(TextAreaFlags.Editable, BitOp.OR);
+	assert.equal(area.isEditable(), true);
+	assert.equal(Boolean(area.textContainer.flags & ViewFlags.IgnoreEvents), false);
+	assert.equal(area.eventProxy, area.textContainer);
+	area.setText("AA");
+	assert.equal(area.textContainer.cursorPos, 2);
+
+	area.setFlags(TextAreaFlags.Editable, BitOp.NAND);
+	assert.equal(Boolean(area.textContainer.flags & ViewFlags.IgnoreEvents), true);
+	assert.equal(area.textContainer.eventProxy, area.scrollview);
+	assert.equal(area.eventProxy, area.scrollview);
+});
+
+test("DidFocus/DidUnFocus reach the text container only when editable (TextArea.cpp:582–594)", () => {
+	const area = makeTextArea();
+	area.didFocus();
+	assert.equal(area.textContainer.focused, false);
+	area.setFlags(TextAreaFlags.Editable, BitOp.OR);
+	area.didFocus();
+	assert.equal(area.textContainer.focused, true);
+	area.didUnFocus();
+	assert.equal(area.textContainer.focused, false);
+});
+
+test("A cap font turns the first glyph into an initials span (TextArea.cpp:470–502)", () => {
+	const caps = new Font(null, 16, 12);
+	const area = makeTextArea(new Region(0, 0, 200, 60), caps);
+	area.appendText("  AA");
+	assert.deepEqual(
+		area.textContainer.segments.map((s) => ({
+			text: area.text.slice(s.start, s.end),
+			cap: s.cap,
+		})),
+		[
+			{ text: "  ", cap: false },
+			{ text: "A", cap: true },
+			{ text: "A", cap: false },
+		],
+	);
+	area.clearText();
+	area.appendText("   ");
+	assert.deepEqual(
+		area.textContainer.segments.map((s) => s.cap),
+		[false],
+		"whitespace-only text keeps a plain span",
+	);
+});
+
+test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cpp:425–444,614–621)", () => {
+	const area = makeTextArea();
+	area.setText("AA\nAA\nAA");
+	assert.equal(area.textContainer.lines.length, 3);
+	assert.equal(area.contentHeight(), area.textHeight());
+	assert.equal(area.optionsHeight(), 0);
+	assert.equal(area.lineCount(), 3);
+
+	area.setSelectOptions([{ value: 1, text: "option" }]);
+	assert.ok(area.optionsHeight() > 0);
+	assert.equal(area.contentHeight(), area.textHeight() + area.optionsHeight());
+	area.trimHistory(1);
+	assert.equal(area.text, "AA\nAA\nAA", "dialog history is never trimmed");
+
+	area.clearSelectOptions();
+	area.trimHistory(1);
+	assert.equal(area.text, "AA\nAA", "the top line is dropped outside dialogs");
+});
+
+test("Margins, dialog start and SetFont follow the container (TextArea.cpp:266–277,405–416,604–607)", () => {
+	const area = makeTextArea();
+	area.setMargins({ top: 1, right: 2, bottom: 3, left: 4 });
+	assert.deepEqual(area.getMargins(), { top: 1, right: 2, bottom: 3, left: 4 });
+	assert.deepEqual(area.textContainer.margin, { top: 1, right: 2, bottom: 3, left: 4 });
+
+	area.setText("AA\nAA");
+	const h = area.textHeight();
+	area.markDialogStart();
+	assert.equal(area.dialogScrollTarget, h);
+	area.clearDialogStart();
+	assert.equal(area.dialogScrollTarget, -1);
+
+	const textFont = makeFont();
+	const capFont = new Font(null, 20, 14);
+	area.setFont(textFont, 0);
+	assert.equal(area.font, textFont);
+	assert.equal(area.capsFont, null);
+	area.setFont(capFont, 1);
+	assert.equal(area.capsFont, capFont);
+});
+
+test("AddSubviewInFrontOfView with no anchor stacks after the scroll view (TextArea.cpp:596–602)", () => {
+	const area = makeTextArea();
+	const view = new View(new Region(0, 0, 4, 4));
+	area.addSubviewInFrontOfView(view);
+	assert.equal(view.superView, area);
+	assert.ok(
+		area.subViews.indexOf(view) > area.subViews.indexOf(area.scrollview),
+		"the view is drawn in front of the text",
+	);
+});
+
+test("A selection mirrors into the Selected dictionary variable (TextArea.cpp:235)", () => {
+	const area = makeTextArea();
+	area.setText("AA");
+	area.setSelectOptions([{ value: 7, text: "seven" }]);
+	area.selectAvailableOption(0);
+	assert.equal(getGuiDictionary().get("Selected"), 7);
+});

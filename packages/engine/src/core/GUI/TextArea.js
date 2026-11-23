@@ -197,6 +197,8 @@ export class TextArea extends Control {
 		this.editable = false;
 		// TextArea.cpp:245–260 — speaker portrait (PST dialogue scrolls).
 		this.speakerPic = null;
+		// TextArea.h:182 — dialog scroll target (-1 = derive from the dialog node).
+		this.dialogScrollTarget = -1;
 		// TextArea.cpp:214–235 installs its scroll view inside the control.
 		this.scrollview = new ScrollView(new Region(new Point(), this.frame.size), scrollbarTemplate);
 		this.scrollview.setScrollIncrement(this.font?.LineHeight ?? 1);
@@ -204,11 +206,10 @@ export class TextArea extends Control {
 		this.scrollview.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		this.addSubview(this.scrollview);
 		this.margins = { top: 0, right: 0, bottom: 0, left: 0 };
-		this.textContainer = new TextContainer(new Region(0, 0, this.frame.w, 0), font);
-		this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
-		this.scrollview.addSubview(this.textContainer);
-		// A non-editable TextArea gives keyboard events to its ScrollView (TextArea.cpp:739–746).
-		this.setEventProxy(this.scrollview);
+		// TextArea.cpp:227–231 — the ctor body is ClearSelectOptions + ClearText.
+		this.clearText();
+		// TextArea.cpp:235 — the selection mirrors into the GUI dictionary.
+		this.bindDictVariable("Selected", INVALID_VALUE);
 	}
 
 	get text() {
@@ -226,14 +227,74 @@ export class TextArea extends Control {
 		return this.text;
 	}
 
-	/** SetText (TextArea.cpp:381–389,730–750). Reset the scroll position before sizing new text. */
+	/** SetText (TextArea.cpp:381–389) — clear, append, and park the caret at the
+	 * end when the area is editable. */
 	setText(text) {
-		this.textContainer.setText("");
+		this.clearText();
+		this.appendText(String(text));
+		if (this.isEditable()) this.textContainer.cursorEnd();
+	}
+
+	/** Editable flag (TextAreaFlags.Editable, set through SetFlags by GUIScript). */
+	isEditable() {
+		return (this.flags & TextAreaFlags.Editable) !== 0;
+	}
+
+	/** ClearText (TextArea.cpp:729–750) — drop the text container, reset the
+	 * markup parser, rebuild the container and re-wire margins, colors, callback
+	 * and event proxies, then scroll home. */
+	clearText() {
+		this.dialogScrollTarget = -1;
+		this.textContainer?.removeFromSuperview();
+		this.parser.reset(); // reset in case any tags were left open from before
+		this.textContainer = new TextContainer(new Region(new Point(), this.frame.size), this.font);
+		this.textContainer.setColors(this.colors.normal, this.colors.background);
+		this.textContainer.setMargin(this.margins);
+		this.textContainer.callback = () => this.textChanged();
+		if (this.isEditable()) {
+			this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
+			this.setEventProxy(this.textContainer);
+		} else {
+			this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+			this.textContainer.setEventProxy(this.scrollview);
+			this.setEventProxy(this.scrollview);
+		}
+		this.scrollview.addSubviewInFrontOfView(this.textContainer);
+		this.updateTextFrame();
 		this.scrollview.scrollTo(new Point());
-		this.updateTextFrame();
-		this.textContainer.setText(text);
-		this.updateTextFrame();
-		this.markDirty();
+	}
+
+	/** TextChanged (TextArea.cpp:722–725) — a text edit fires Action::Change. */
+	textChanged() {
+		this.performAction(ControlAction.ValueChange);
+	}
+
+	/** GetMargins / SetMargins (TextArea.cpp:266–277). */
+	getMargins() {
+		return { ...this.margins };
+	}
+
+	setMargins(m) {
+		this.margins = { ...m };
+		this.textContainer?.setMargin(this.margins);
+	}
+
+	/** MarkDialogStart / ClearDialogStart (TextArea.cpp:604–607, TextArea.h:167) —
+	 * the dialog scroll target is the text container's height. */
+	markDialogStart() {
+		this.dialogScrollTarget = this.textContainer ? this.textContainer.frame.h : 0;
+	}
+
+	clearDialogStart() {
+		this.dialogScrollTarget = -1;
+	}
+
+	/** SetFont (TextArea.cpp:405–416) — which != 0 swaps the cap font. Existing
+	 * text keeps its font; only the markup parser follows the new one. */
+	setFont(newFont, which = 0) {
+		if (which) this.capsFont = newFont;
+		else this.font = newFont;
+		this.parser.resetAttributes(this.colors.normal, this.colors.initials);
 	}
 
 	/** UpdateTextFrame and UpdateScrollview (TextArea.cpp:288–309,348–352). */
@@ -269,19 +330,29 @@ export class TextArea extends Control {
 		}
 	}
 
-	/** LineHeight / ContentHeight (TextArea.cpp:520–530). */
+	/** LineHeight / TextHeight / OptionsHeight / ContentHeight
+	 * (TextArea.cpp:520–530,614–621). */
 	lineHeight() {
 		return this.font?.LineHeight ?? 1;
 	}
 
-	contentHeight() {
-		return this.textContainer.frame.h;
+	textHeight() {
+		return this.textContainer ? this.textContainer.frame.h : 0;
 	}
 
-	/** TrimHistory (TextArea.cpp:425–444) — drop the top exclusion band.
-	 * Dialog history is never trimmed upstream (dialogBeginNode); the port has
-	 * no in-textarea dialog options yet, so the guard arrives with them. */
+	optionsHeight() {
+		return this.selectOptions ? this.selectOptions.frame.h : 0;
+	}
+
+	contentHeight() {
+		return this.textHeight() + this.optionsHeight();
+	}
+
+	/** TrimHistory (TextArea.cpp:425–444) — drop the top exclusion band. Dialog
+	 * history is never trimmed (dialogBeginNode), so the whole conversation stays
+	 * addressable while options are installed. */
 	trimHistory(lines) {
+		if (this.dialogBeginNode) return;
 		const height = this.lineHeight() * lines;
 		this.scrollview.scrollDelta(new Point(0, height));
 		this.textContainer.deleteTopHeight(height);
@@ -302,18 +373,34 @@ export class TextArea extends Control {
 		}
 		if (text.length) {
 			if (text.includes("[")) {
-				// TextArea.cpp:466–467 — the markup branch
+				// TextArea.cpp:464–467 — the markup branch
 				this.parser.resetAttributes(this.textColor, this.textColor);
 				this.parser.parseMarkupStringIntoContainer(text, this.textContainer);
+			} else if (this.capsFont && this.capsFont !== this.font) {
+				// TextArea.cpp:470–502 — the first non-space glyph becomes a cap
+				// span in the initials font. Deviation: the flat span model gives
+				// the cap the text font's metrics (no per-glyph size override).
+				const textpos = text.search(/\S/u);
+				if (textpos !== -1) {
+					this.textContainer.appendText(text.slice(0, textpos));
+					this.textContainer.appendSpan(
+						text.slice(textpos, textpos + 1),
+						this.colors.initials,
+						true,
+					);
+					this.textContainer.appendText(text.slice(textpos + 1));
+				} else {
+					this.textContainer.appendText(text);
+				}
 			} else {
 				this.textContainer.appendText(text);
 			}
 		}
 		this.updateTextFrame();
-		if (this.flags & TextAreaFlags.AutoScroll) {
-			// scroll to the bottom (TextArea.cpp:505–510)
+		if (this.flags & TextAreaFlags.AutoScroll && !this.selectOptions) {
+			// scroll to the bottom (TextArea.cpp:507–511)
 			const bottom = this.contentHeight() - this.frame.h;
-			if (bottom > 0) this.scrollTo(new Point(0, -bottom));
+			if (bottom > 0) this.scrollToY(-bottom, 500);
 		}
 		this.markDirty();
 	}
@@ -500,7 +587,7 @@ export class TextArea extends Control {
 		this.updateTextFrame();
 	}
 
-	/** ScrollDelta and ScrollTo (TextArea.cpp:525–533). */
+	/** ScrollDelta / ScrollTo / ScrollToY (TextArea.cpp:525–545). */
 	scrollDelta(point) {
 		this.scrollview.scrollDelta(point);
 	}
@@ -509,10 +596,41 @@ export class TextArea extends Control {
 		this.scrollview.scrollTo(point);
 	}
 
-	flagsChanged() {
+	scrollToY(y, duration = 0) {
+		this.scrollview.scrollTo(new Point(0, y), duration);
+	}
+
+	/** DidFocus / DidUnFocus (TextArea.cpp:582–594) — editable areas forward the
+	 * focus to their text container (caret blink). */
+	didFocus() {
+		if (this.isEditable()) this.textContainer?.didFocus();
+	}
+
+	didUnFocus() {
+		if (this.isEditable()) this.textContainer?.didUnFocus();
+	}
+
+	/** AddSubviewInFrontOfView (TextArea.cpp:596–602) — a NULL `back` means the
+	 * text area's scroll view, since callers cannot reach it. */
+	addSubviewInFrontOfView(front, back = null) {
+		super.addSubviewInFrontOfView(front, back ?? this.scrollview);
+	}
+
+	flagsChanged(oldFlags) {
+		// TextArea::FlagsChanged (TextArea.cpp:354–379) — propagate IgnoreEvents
+		// and switch the event proxy with the Editable flag.
 		this.scrollview.setFlags(
 			ViewFlags.IgnoreEvents,
 			this.flags & ViewFlags.IgnoreEvents ? BitOp.OR : BitOp.NAND,
 		);
+		if (this.isEditable()) {
+			this.textContainer?.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
+			this.textContainer?.setEventProxy(null);
+			this.setEventProxy(this.textContainer);
+		} else if (oldFlags & TextAreaFlags.Editable) {
+			this.textContainer?.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+			this.textContainer?.setEventProxy(this.scrollview);
+			this.setEventProxy(this.scrollview);
+		}
 	}
 }

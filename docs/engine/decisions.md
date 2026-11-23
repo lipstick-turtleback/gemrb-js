@@ -823,3 +823,40 @@ is the single EventMgr law.
   move-to-newest dedupe, the 10-entry bound, ALT execution vs plain recall, and
   load/save through the MemoryFilesystem seam.
 - Gate: unit 2867/3075/208; with data 3036/3075/39.
+
+## 2026-11-23 — TextArea API completion: ctor body, ClearText, cap font, margins (r1030)
+
+`core/GUI/TextArea.cpp` + `.h` → `packages/engine/src/core/GUI/TextArea.js`.
+
+- **Ctor body** (`cpp:227–235`): after the frame/window setup the ctor is just
+  `ClearSelectOptions()` + `ClearText()`, then
+  `BindDictVariable("Selected", INVALID_VALUE)` — the selection lives in the GUI
+  dictionary under `Selected`.
+- **ClearText** (`cpp:245–296`): rebuild the parser/TextContainer (margins,
+  colors, callback → `TextChanged` → `Action::ValueChange`), re-seat it in front
+  of the scroll view, `UpdateScrollview`, `ScrollTo(0)`. Editable areas make the
+  container event-taking and proxy it; read-only areas proxy the scroll view on
+  both the container and the area.
+- **SetText** (`cpp:298–330`) = ClearText + AppendText + `CursorEnd` when
+  Editable. **AppendText** keeps the cap-font first-glyph span (`cpp:470–502`)
+  and the AutoScroll-to-bottom only when no select options are installed
+  (`cpp:510–524`, 500 ms).
+- **ContentHeight/TrimHistory** (`cpp:354–370, 391–445`): height is text +
+  options; TrimHistory is a no-op once `dialogBeginNode` is set, otherwise it
+  scrolls and drops the top band. **MarkDialogStart** stores the container
+  height as the dialog scroll target.
+- **SetFont(font, which)** (`cpp:717–746`): non-zero `which` swaps the cap font;
+  the parser attributes are always reset.
+- **DidFocus/DidUnFocus** are gated on Editable (read-only areas never take the
+  caret).
+- **AddSubviewInFrontOfView(front, back = scrollview)** (`cpp:776`) stacks the
+  caller's view right after the scroll view in the area's own subview list.
+- **SetSelectable** (`TextArea.h:160`) is declared but never defined in the
+  GemRB sources — nothing to port.
+- **Tests:** `gui-textarea-api.test.js` pins the ctor clears + `Selected`
+  binding, ClearText rebuild (margins/proxy/scroll reset), the Editable caret
+  and proxy switch, focus gating, cap-font initials spans,
+  ContentHeight/TrimHistory dialog guard, margins/dialog start/SetFont, the
+  AddSubviewInFrontOfView stacking order, and the selection mirroring into the
+  dictionary.
+- Gate: unit 2876/3084/208; with data 3045/3084/39.
