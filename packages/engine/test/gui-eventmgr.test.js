@@ -134,7 +134,9 @@ test("EventMgr: MouseDown/FingerDown statics track the live buttons (EventMgr.cp
 	assert.equal(mouseDown(), true);
 	assert.equal(mouseButtonState(4), true);
 	assert.equal(mouseButtonState(1), false);
-	mgr.dispatchEvent(EventMgr.createMouseBtnEvent({ x: 0, y: 0 }, 1, false));
+	// releasing a different button keeps the held bits (the release carries
+	// the live buttonStates and clears only its own bit)
+	mgr.dispatchEvent(EventMgr.createMouseBtnEvent({ x: 0, y: 0 }, 4, false));
 	assert.equal(mouseDown(), false, "release clears the flag (buttonStates 0)");
 
 	mgr.touchInputEnabled = true;
@@ -152,7 +154,7 @@ test("EventMgr: MouseDown/FingerDown statics track the live buttons (EventMgr.cp
 	assert.equal(fingerDown(), false, "a gesture replaces the finger set");
 });
 
-test("EventMgr: presses capture the mouse, all events stop text input (EventMgr.cpp:243–310)", async () => {
+test("EventMgr: presses capture the mouse, non-screen events stop text input (EventMgr.cpp:243–310)", async () => {
 	const { setModState, modState } = await import("../src/core/GUI/EventMgr.js");
 	const calls = [];
 	const mgr = new EventMgr({
@@ -171,6 +173,9 @@ test("EventMgr: presses capture the mouse, all events stop text input (EventMgr.
 	assert.deepEqual(calls, [["capture", false]], "unreleased-button release frees the capture");
 	calls.length = 0;
 	mgr.dispatchEvent(EventMgr.createKeyEvent(65, true));
+	assert.deepEqual(calls, [], "keys belong to the widget — a text session survives them");
+	calls.length = 0;
+	mgr.dispatchEvent(EventMgr.createRedrawRequestEvent());
 	assert.deepEqual(calls, [["stopText"]], "non-screen events stop text input");
 
 	// DispatchEvent stores the key modifier bits for ModState (EventMgr.cpp:207)
@@ -179,4 +184,138 @@ test("EventMgr: presses capture the mouse, all events stop text input (EventMgr.
 	assert.equal(modState(2), true);
 	mgr.dispatchEvent({ ...EventMgr.createKeyEvent(65, true), mod: 0 });
 	assert.equal(modState(2), false);
+});
+
+test("EventMgr: event helpers stamp upstream fields (EventMgr.cpp:380–530)", async () => {
+	const { mousePos } = await import("../src/core/GUI/EventMgr.js");
+	const cursor = mousePos();
+	const motion = EventMgr.createMouseMotionEvent({ x: 10, y: 20 }, 1);
+	assert.equal(motion.type, EventType.MouseMove);
+	assert.equal(motion.isScreen, true);
+	assert.equal(motion.mod, 1);
+	assert.equal(motion.buttonStates, 0, "carries the live mouse flags");
+	assert.equal(motion.deltaX, cursor.x - 10, "delta = MousePos − pos");
+	assert.equal(motion.deltaY, cursor.y - 20);
+
+	const key = EventMgr.createKeyEvent(0x41, true, 0);
+	assert.equal(key.isScreen, false);
+	assert.equal(key.character, 0x41);
+	assert.equal(EventMgr.createKeyEvent(0x41, true, 1).character, 0x41, "towupper('A') stays 'A'");
+	assert.equal(EventMgr.createKeyEvent(0x62, true, 1).character, 0x42, "shift uppercases");
+	assert.equal(
+		EventMgr.createKeyEvent(0x81, true).character,
+		0,
+		"non-printables have no character",
+	);
+
+	const wheel = EventMgr.createMouseWheelEvent({ x: 0, y: -3 });
+	assert.equal(wheel.type, EventType.MouseScroll);
+	assert.equal(wheel.deltaY, -3);
+	assert.equal(wheel.isScreen, true);
+
+	const down = EventMgr.createMouseBtnEvent({ x: 5, y: 5 }, 4, true);
+	assert.equal(down.type, EventType.MouseDown);
+	assert.equal(down.button, 4);
+	assert.equal(down.buttonStates, 4);
+	const up = EventMgr.createMouseBtnEvent({ x: 5, y: 5 }, 4, false);
+	assert.equal(up.type, EventType.MouseUp);
+	assert.equal(up.buttonStates, 0, "release clears the bit");
+
+	const redraw = EventMgr.createRedrawRequestEvent();
+	assert.equal(redraw.type, EventType.RedrawRequest);
+	assert.equal(redraw.isScreen, false);
+});
+
+test("EventMgr: touch/controller helpers (EventMgr.cpp:447–529)", () => {
+	const fingers = [
+		{ id: 1, x: 10, y: 20, deltaX: 2, deltaY: -1 },
+		{ id: 2, x: 30, y: 40, deltaX: -5, deltaY: 0 },
+	];
+	const touch = EventMgr.createTouchEvent(fingers, 2, true, 0.5);
+	assert.equal(touch.type, EventType.TouchDown);
+	assert.equal(touch.isScreen, true);
+	assert.equal(touch.numFingers, 2);
+	assert.equal(touch.pressure, 0.5);
+	assert.deepEqual(touch.pos, { x: 20, y: 30 }, "average of the fingers");
+	assert.equal(touch.deltaX, -5, "largest |deltaX| wins");
+	assert.equal(touch.deltaY, -1);
+	assert.equal(touch.fingers.length, 2);
+	assert.equal(
+		EventMgr.createTouchEvent(fingers, 6, true),
+		null,
+		"more than FINGER_MAX is refused",
+	);
+
+	const gesture = EventMgr.createTouchGesture(touch, 1.25, 0.5);
+	assert.equal(gesture.type, EventType.TouchGesture);
+	assert.equal(gesture.dTheta, 1.25);
+	assert.equal(gesture.dDist, 0.5);
+	assert.equal(gesture.numFingers, 2);
+
+	const axis = EventMgr.createControllerAxisEvent(0, 7, 0.5);
+	assert.equal(axis.type, EventType.ControllerAxis);
+	assert.equal(axis.axisDelta, 7);
+	assert.equal(axis.axisPct, 0.5);
+
+	const btn = EventMgr.createControllerButtonEvent(0, true);
+	assert.equal(btn.type, EventType.ControllerButtonDown);
+	assert.equal(btn.button, 0);
+	// button A is enum 0, so upstream's bitmask |= 0 never records it (EventMgr.cpp:511–519)
+	assert.equal(btn.buttonStates, 0);
+	assert.equal(btn.isScreen, true);
+	const b = EventMgr.createControllerButtonEvent(1, true); // B = bit 1
+	assert.equal(b.buttonStates, 1);
+	assert.equal(EventMgr.createControllerButtonEvent(1, false).buttonStates, 0);
+});
+
+test("EventMgr: controller buttons mirror onto the mouse flags (EventMgr.cpp:215–241)", async () => {
+	const {
+		controllerButtonState,
+		keyEventFromController,
+		mouseEventFromController,
+		mouseEventFromTouch,
+	} = await import("../src/core/GUI/EventMgr.js");
+	let t = 100;
+	const mgr = new EventMgr({ getMilliseconds: () => t });
+	mgr.services.windowManager = { dispatchEvent: () => false };
+
+	const down = EventMgr.createControllerButtonEvent(0, true); // A mirrors to GEM_MB_ACTION
+	mgr.dispatchEvent(down);
+	assert.equal(mouseDown(), true, "A mirrors into the mouse flags");
+	assert.equal(down.repeats, 1);
+
+	t = 200;
+	const again = EventMgr.createControllerButtonEvent(0, true);
+	mgr.dispatchEvent(again);
+	assert.equal(again.repeats, 2, "double-press within DCDelay");
+
+	const up = EventMgr.createControllerButtonEvent(0, false);
+	mgr.dispatchEvent(up);
+	assert.equal(up.repeats, 2, "the count rides the release");
+	assert.equal(mouseDown(), false, "release clears the mirrored mouse flag");
+
+	// A/B differ only in e.button — A is enum 0, which the buttonStates bitmask
+	// cannot record (EventMgr.cpp:511–519); B (bit 1) can
+	mgr.dispatchEvent(EventMgr.createControllerButtonEvent(1, true));
+	assert.equal(controllerButtonState(1), true);
+	mgr.dispatchEvent(EventMgr.createControllerButtonEvent(1, false));
+	assert.equal(controllerButtonState(1), false);
+
+	const stick = EventMgr.createControllerButtonEvent(7, true); // LEFTSTICK = MIDDLE
+	mgr.dispatchEvent(stick);
+	assert.equal(mouseButtonState(2), true);
+	mgr.dispatchEvent(EventMgr.createControllerButtonEvent(7, false));
+	assert.equal(mouseButtonState(2), false);
+
+	// converters (EventMgr.cpp:66–148)
+	assert.equal(keyEventFromController({ button: 11 }).keycode, 0x83, "DPad up → GEM_UP");
+	assert.equal(keyEventFromController({ button: 99 }).keycode, 0);
+	const me = mouseEventFromController({ button: 1, axis: 0, axisDelta: -4 });
+	assert.equal(me.button, 4, "B → GEM_MB_MENU");
+	assert.equal(me.deltaY, -4);
+	assert.equal(me.buttonStates, 0);
+	const touchMe = mouseEventFromTouch({ pos: { x: 3, y: 4 }, deltaX: 1, deltaY: 2 }, true);
+	assert.equal(touchMe.button, 1);
+	assert.equal(touchMe.buttonStates, 1);
+	assert.equal(touchMe.repeats, 1);
 });

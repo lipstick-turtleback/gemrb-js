@@ -979,3 +979,50 @@ faithful WindowManager dispatch (`WindowManager.cpp:399–474` gates on
   press-repeat counter (same button + radius + DCDelay, count riding the
   release), the MouseDown/FingerDown statics, touch gesture finger bookkeeping,
   the captureMouse/stopTextInput seams, and the ModState update from key events.
+
+## 2026-11-23 — EventMgr creation surface: event helpers, converters, controller statics (r1034)
+
+Completing the `EventMgr.h` mirror started in r1033:
+
+- **Event creation statics** (`EventMgr.cpp:380–530`) are now ported wholesale:
+  `createMouseMotionEvent` (buttonStates from the live statics, `delta =
+MousePos() − pos`, `isScreen`), `createMouseBtnEvent` (inherits the motion
+  event, sets/clears its bit in `buttonStates`; a missing button logs —
+  upstream asserts), `createMouseWheelEvent` (motion at `MousePos()` then the
+  given delta), `createKeyEvent` (printables below `GEM_LEFT` get a `character`,
+  SHIFT uppercases it via `towupper`), `createTouchEvent` (`FINGER_MAX` 5 —
+  larger arrives logged-refused; position = finger average, delta = largest
+  |component|), `createTouchGesture`, `createTextEvent`,
+  `createControllerAxisEvent`, `createControllerButtonEvent`,
+  `createRedrawRequestEvent`. Every helper stamps `mod` and `isScreen` exactly
+  like the C++ zero-initialised `Event`.
+- **Converters** (`EventMgr.cpp:66–148`): `mouseEventFromTouch`,
+  `mouseEventFromController` (A→ACTION, B→MENU, LEFTSTICK→MIDDLE; odd axis =
+  X delta) and `keyEventFromController` (DPad-only) are exported for the View
+  controller slice.
+- **Input statics completed**: static `mousePos` with `MousePos()`,
+  `FingerState(id)`, `NumFingersDown()`, `controllerButtonStates` with
+  `ControllerButtonState(btn)` — plus `InputAxis`, `ControllerButton`,
+  `FINGER_MAX`, `gemFunctionX`, `GEM_KEY.ALT/PGUP/PGDOWN/GRAB` and
+  `MOUSE_DRAG_RADIUS` from the header.
+- **Controller dispatch branch** (`EventMgr.cpp:215–241`): controller-button
+  events store `controllerButtonStates`, mirror A/B/LEFTSTICK into the mouse
+  button flags (stick motion then carries correct drag states) and count
+  double-presses within `DCDelay`, the count riding the release like the mouse
+  counter.
+- **Screen gate**: the press-repeat counter and the mouse/touch bookkeeping now
+  live behind the upstream `isScreen` branch; hosts build mouse events directly,
+  so a missing `isScreen` counts as screen (only the helpers and the
+  keyboard/text/redraw events stamp `false`). Consequence pinned in tests: key
+  events no longer stop text input — only non-screen events do
+  (`EventMgr.cpp:307–310`).
+- **Quirk preserved**: controller button A is enum 0, so upstream's
+  `buttonStates |= btn` can never record it; `e.button` is the only signal for
+  A. The port keeps that bitmask behaviour verbatim and the test pins it.
+- Not yet wired: the View-side controller consumption (`View.cpp`
+  OnControllerButtonDown/Up → these converters), and no host emits controller
+  events yet; the helpers exist so that slice can land without revisiting
+  EventMgr.
+- **Tests:** `gui-eventmgr.test.js` gained pins for every helper's fields, the
+  touch averaging/limits, the converters, the controller mirror into the mouse
+  flags and its double-press counter, and the keys-vs-redraw text-input law.

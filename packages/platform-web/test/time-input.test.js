@@ -92,6 +92,7 @@ test("DOM keys map to shared GemRB keycodes and modifier bits", () => {
 			keycode: GEM_KEY.DOWN,
 			character: "",
 			mod: GEM_MOD.SHIFT | GEM_MOD.ALT,
+			isScreen: false,
 		},
 	);
 	assert.deepEqual(keyEventFromDom({ type: "keyup", key: "R", ctrlKey: true }), {
@@ -99,6 +100,7 @@ test("DOM keys map to shared GemRB keycodes and modifier bits", () => {
 		keycode: 114,
 		character: "r",
 		mod: GEM_MOD.CTRL,
+		isScreen: false,
 	});
 	assert.equal(keyEventFromDom({ type: "keydown", key: "Enter" }).keycode, GEM_KEY.RETURN);
 	assert.equal(keyEventFromDom({ type: "keydown", key: "Escape" }).keycode, GEM_KEY.ESCAPE);

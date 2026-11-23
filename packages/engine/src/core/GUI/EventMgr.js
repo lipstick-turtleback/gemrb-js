@@ -7,6 +7,9 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+
 /** Mouse buttons, modifiers and special keys shared by GUI controls (EventMgr.h:31–58). */
 export const GEM_MB = Object.freeze({ ACTION: 1, MIDDLE: 2, MENU: 4 });
 export const GEM_MOD = Object.freeze({ SHIFT: 1, CTRL: 2, ALT: 4 });
@@ -19,9 +22,47 @@ export const GEM_KEY = Object.freeze({
 	RETURN: 0x86,
 	BACKSPACE: 0x87,
 	TAB: 0x88,
+	ALT: 0x89,
 	HOME: 0x8a,
 	END: 0x8b,
 	ESCAPE: 0x8c,
+	PGUP: 0x8d,
+	PGDOWN: 0x8e,
+	GRAB: 0x8f,
+});
+/** GEM_FUNCTIONX (EventMgr.h:58) — function keys occupy 0x90–0x9f. */
+export const gemFunctionX = (x) => 0x8f + x;
+
+/** EventMgr.h:63 — FINGER_MAX. */
+export const FINGER_MAX = 5;
+
+/** InputAxis (EventMgr.h:65–71). */
+export const InputAxis = Object.freeze({
+	INVALID: -1,
+	LEFT_X: 0,
+	LEFT_Y: 1,
+	RIGHT_X: 2,
+	RIGHT_Y: 3,
+});
+
+/** ControllerButton (EventMgr.h:73–89). */
+export const ControllerButton = Object.freeze({
+	INVALID: -1,
+	A: 0,
+	B: 1,
+	X: 2,
+	Y: 3,
+	BACK: 4,
+	GUIDE: 5,
+	START: 6,
+	LEFTSTICK: 7,
+	RIGHTSTICK: 8,
+	LEFTSHOULDER: 9,
+	RIGHTSHOULDER: 10,
+	DPAD_UP: 11,
+	DPAD_DOWN: 12,
+	DPAD_LEFT: 13,
+	DPAD_RIGHT: 14,
 });
 
 /** Event types (EventMgr.h:153–179) — the upstream Event::EventType numbering. */
@@ -62,6 +103,8 @@ export const eventMaskFromType = (t) => 1 << t;
 
 /** EventMgr.h:249 — radius within which consecutive presses count as a repeat. */
 const MOUSE_CLICK_RADIUS = 5;
+/** EventMgr.h:250 — radius for drag events (consumed by the View drag slice). */
+export const MOUSE_DRAG_RADIUS = 10;
 
 // EventMgr.cpp:52,143–152,207 — the static modifier bitmask. DispatchEvent
 // stores the last key event's mod; the controller stick toggle sets ALT
@@ -80,14 +123,76 @@ export const setModState = (mod, set) => {
 // statics; the port keeps them at module scope so the WindowManager can query
 // them exactly like EventMgr::MouseDown()/FingerDown() without an instance.
 let mouseButtonFlags = 0;
+let controllerButtonFlags = 0; // EventMgr.cpp:54 — controllerButtonStates
 const fingerStates = new Map();
+const staticMousePos = { x: 0, y: 0 }; // EventMgr.cpp:53 — static Point mousePos
 
 /** EventMgr::MouseButtonState (EventMgr.cpp:155–158). */
 export const mouseButtonState = (btn) => (mouseButtonFlags & btn) !== 0;
 /** EventMgr::MouseDown (EventMgr.cpp:160–163). */
 export const mouseDown = () => mouseButtonFlags !== 0;
+/** EventMgr::MousePos (EventMgr.h:305) — the static cursor position. */
+export const mousePos = () => ({ ...staticMousePos });
+/** EventMgr::FingerState (EventMgr.h:307). */
+export const fingerState = (id) => fingerStates.get(id) ?? null;
 /** EventMgr::FingerDown (EventMgr.cpp:165–168). */
 export const fingerDown = () => fingerStates.size !== 0;
+/** EventMgr::NumFingersDown (EventMgr.h:309). */
+export const numFingersDown = () => fingerStates.size;
+/** EventMgr::ControllerButtonState (EventMgr.cpp:170–173). */
+export const controllerButtonState = (btn) => (controllerButtonFlags & btn) !== 0;
+
+/** ControllerBtnToMouseBtn (EventMgr.cpp:82–93) — the mouse-mapped buttons. */
+function controllerBtnToMouseBtn(btn) {
+	switch (btn) {
+		case ControllerButton.A:
+			return GEM_MB.ACTION;
+		case ControllerButton.B:
+			return GEM_MB.MENU;
+		case ControllerButton.LEFTSTICK:
+			return GEM_MB.MIDDLE;
+		default:
+			return 0;
+	}
+}
+
+/** MouseEventFromTouch (EventMgr.cpp:66–79). */
+export function mouseEventFromTouch(te, down) {
+	return {
+		pos: { x: te.pos.x, y: te.pos.y },
+		deltaX: te.deltaX ?? 0,
+		deltaY: te.deltaY ?? 0,
+		buttonStates: down ? GEM_MB.ACTION : 0,
+		button: GEM_MB.ACTION,
+		repeats: 1,
+	};
+}
+
+/** MouseEventFromController (EventMgr.cpp:95–121). */
+export function mouseEventFromController(ce, down) {
+	const p = mousePos();
+	const btn = controllerBtnToMouseBtn(ce.button);
+	const odd = ((ce.axis ?? 0) & 1) !== 0; // ce.axis % 2 — right stick is X
+	return {
+		pos: p,
+		deltaX: odd ? ce.axisDelta : 0,
+		deltaY: odd ? 0 : ce.axisDelta,
+		buttonStates: down ? btn : 0,
+		button: btn,
+		repeats: ce.repeats ? ce.repeats : 1,
+	};
+}
+
+/** KeyEventFromController (EventMgr.cpp:123–148) — only the DPad maps. */
+export function keyEventFromController(ce) {
+	const map = {
+		[ControllerButton.DPAD_UP]: GEM_KEY.UP,
+		[ControllerButton.DPAD_DOWN]: GEM_KEY.DOWN,
+		[ControllerButton.DPAD_LEFT]: GEM_KEY.LEFT,
+		[ControllerButton.DPAD_RIGHT]: GEM_KEY.RIGHT,
+	};
+	return { keycode: map[ce.button] ?? 0 };
+}
 
 /** EventMgr (EventMgr.cpp) — distributes input events to GUI windows. */
 export class EventMgr {
@@ -107,21 +212,135 @@ export class EventMgr {
 		this.mouseRepeatCount = 0;
 		this.mouseRepeatButton = 0;
 		this.mouseRepeatPos = { x: 0, y: 0 };
+		// EventMgr.cpp:216–241 — the controller button press counter.
+		this.lastControllerDown = 0;
+		this.controllerRepeatCount = 0;
+		this.controllerRepeatButton = 0;
 		this.mousePos = { x: 0, y: 0 };
 	}
 
-	/** CreateMouseBtnEvent / CreateMouseMotionEvent / CreateKeyEvent (EventMgr.cpp). */
+	/** Event creation (EventMgr.cpp:380–530) — every helper is static, exactly
+	 * like upstream, and stamps the mode flags (isScreen, mod) the dispatch and
+	 * the Window conversion read. */
 	static createMouseBtnEvent(pos, button, down, mod = 0) {
-		return { type: down ? EventType.MouseDown : EventType.MouseUp, pos, button, mod };
+		if (!button) {
+			// upstream asserts (EventMgr.cpp:388); the port logs and keeps going
+			Log(LogLevel.ERROR, "EventMgr", "CreateMouseBtnEvent called without a button");
+		}
+		const e = EventMgr.createMouseMotionEvent(pos, mod);
+		if (down) {
+			e.type = EventType.MouseDown;
+			e.buttonStates |= button;
+		} else {
+			e.type = EventType.MouseUp;
+			e.buttonStates &= ~button;
+		}
+		e.button = button;
+		return e;
 	}
 	static createMouseMotionEvent(pos, mod = 0) {
-		return { type: EventType.MouseMove, pos, mod };
+		const p = mousePos();
+		return {
+			type: EventType.MouseMove,
+			pos,
+			mod,
+			buttonStates: mouseButtonFlags,
+			// delta = MousePos() - pos, the upstream direction (EventMgr.cpp:413)
+			deltaX: p.x - pos.x,
+			deltaY: p.y - pos.y,
+			isScreen: true,
+		};
+	}
+	static createMouseWheelEvent(vec, mod = 0) {
+		const e = EventMgr.createMouseMotionEvent(mousePos(), mod);
+		e.type = EventType.MouseScroll;
+		e.deltaX = vec.x;
+		e.deltaY = vec.y;
+		return e;
 	}
 	static createKeyEvent(keycode, down, mod = 0) {
-		return { type: down ? EventType.KeyDown : EventType.KeyUp, keycode, mod };
+		let character = 0;
+		if (keycode >= 0x20 && keycode < GEM_KEY.LEFT) {
+			// printable — SHIFT uppercases it (EventMgr.cpp:437–444; the raw
+			// keycode stays as-is, only the character translates)
+			character = keycode;
+			if (mod & GEM_MOD.SHIFT)
+				character = String.fromCharCode(character).toUpperCase().charCodeAt(0);
+		}
+		return {
+			type: down ? EventType.KeyDown : EventType.KeyUp,
+			keycode,
+			character,
+			mod,
+			isScreen: false,
+		};
+	}
+	static createTouchEvent(fingers, numFingers, down, pressure = 0.0) {
+		if (numFingers > FINGER_MAX) {
+			Log(
+				LogLevel.ERROR,
+				"EventMgr",
+				"cannot create a touch event with {} fingers; max is {}",
+				numFingers,
+				FINGER_MAX,
+			);
+			return null;
+		}
+		const e = {
+			type: down ? EventType.TouchDown : EventType.TouchUp,
+			pos: { x: 0, y: 0 },
+			deltaX: 0,
+			deltaY: 0,
+			fingers: [],
+			numFingers,
+			pressure,
+			mod: 0,
+			isScreen: true,
+		};
+		if (numFingers) {
+			for (let i = 0; i < numFingers; ++i) {
+				const f = fingers[i];
+				e.pos.x += f.x ?? f.pos?.x ?? 0;
+				e.pos.y += f.y ?? f.pos?.y ?? 0;
+				if (Math.abs(f.deltaX ?? 0) > Math.abs(e.deltaX)) e.deltaX = f.deltaX;
+				if (Math.abs(f.deltaY ?? 0) > Math.abs(e.deltaY)) e.deltaY = f.deltaY;
+				e.fingers[i] = f;
+			}
+			// the event position is the average of the fingers (EventMgr.cpp:482–483)
+			e.pos.x /= numFingers;
+			e.pos.y /= numFingers;
+		}
+		return e;
+	}
+	static createTouchGesture(touch, rotation, pinch) {
+		return {
+			...touch,
+			type: EventType.TouchGesture,
+			dTheta: rotation,
+			dDist: pinch,
+			mod: 0,
+			isScreen: true,
+		};
 	}
 	static createTextEvent(text) {
-		return { type: EventType.TextInput, text };
+		return { type: EventType.TextInput, text, isScreen: false };
+	}
+	static createControllerAxisEvent(axis, delta, pct) {
+		return { type: EventType.ControllerAxis, axis, axisPct: pct, axisDelta: delta, isScreen: true };
+	}
+	static createControllerButtonEvent(button, down) {
+		let states = controllerButtonFlags;
+		if (down) states |= button;
+		else states &= ~button;
+		return {
+			type: down ? EventType.ControllerButtonDown : EventType.ControllerButtonUp,
+			buttonStates: states,
+			button,
+			isScreen: true,
+		};
+	}
+	static createRedrawRequestEvent() {
+		return { type: EventType.RedrawRequest, isScreen: false };
 	}
 
 	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (EventMgr.cpp:328–354):
@@ -154,7 +373,8 @@ export class EventMgr {
 	}
 
 	/** DispatchEvent (EventMgr.cpp:175–334) — touch filter, key repeat, hotkeys
-	 * (which alone can consume), the shared press-repeat counters, then the event
+	 * (which alone can consume), the controller-button statics/counter, the shared
+	 * mouse/touch press-repeat counter and screen bookkeeping, then the event
 	 * taps. The WindowManager registered the first tap (WindowManager.cpp:47) and
 	 * the GameControl registers MouseMove and KeyDown taps (GameControl.cpp:116–118);
 	 * taps get a copy of every event and cannot consume it (EventMgr.cpp:317–330).
@@ -184,46 +404,84 @@ export class EventMgr {
 			for (const cb of this.hotKeys.get(flags) ?? []) {
 				if (cb(e)) return true; // hotkey consumed
 			}
-		} else if (mask & (MouseUpMask | MouseDownMask | TouchUpMask | TouchDownMask)) {
-			// shared mouse/touch repeat counter (EventMgr.cpp:243–265); the same
-			// count rides both the press and its release, like upstream
-			const pos = e.pos ?? { x: 0, y: 0 };
-			const btn = e.type === EventType.MouseDown ? (e.button ?? 0) : 0;
-			if (e.type === EventType.MouseDown || e.type === EventType.TouchDown) {
-				this.services.captureMouse?.(true);
-				this.services.stopTextInput?.();
+		} else if (mask & (ControllerButtonUpMask | ControllerButtonDownMask)) {
+			// controller button bookkeeping (EventMgr.cpp:215–241): the flags
+			// static, the A/B/LEFTSTICK mirror into the mouse flags so stick
+			// motion carries correct drag states, and the double-press counter
+			controllerButtonFlags = e.buttonStates ?? 0;
+			const mouseBtn = controllerBtnToMouseBtn(e.button ?? 0);
+			if (mouseBtn) {
+				if (e.type === EventType.ControllerButtonDown) mouseButtonFlags |= mouseBtn;
+				else mouseButtonFlags &= ~mouseBtn;
+			}
+			if (e.type === EventType.ControllerButtonDown) {
 				if (
-					btn === this.mouseRepeatButton &&
-					e.time <= this.lastMouseDown + this.DCDelay &&
-					withinRadius(this.mouseRepeatPos, pos, MOUSE_CLICK_RADIUS)
+					(e.button ?? 0) === this.controllerRepeatButton &&
+					e.time <= this.lastControllerDown + this.DCDelay
 				) {
-					this.mouseRepeatCount++;
+					this.controllerRepeatCount++;
 				} else {
-					this.mouseRepeatCount = 1;
+					this.controllerRepeatCount = 1;
 				}
-				this.mouseRepeatPos = pos;
-				this.mouseRepeatButton = btn;
-				this.lastMouseDown = e.time;
-			} else if (e.type === EventType.MouseUp && !(e.buttonStates ?? 0)) {
-				this.services.captureMouse?.(false);
+				this.controllerRepeatButton = e.button ?? 0;
+				this.lastControllerDown = e.time;
 			}
-			e.repeats = this.mouseRepeatCount;
-		}
+			e.repeats = this.controllerRepeatCount;
+		} else if (e.isScreen !== false) {
+			// Every mouse/touch event carries a screen position. Hosts build such
+			// events directly, so a missing isScreen flag counts as screen
+			// (only the helpers and keyboard/text/redraw events stamp false).
+			if (mask & (MouseUpMask | MouseDownMask | TouchUpMask | TouchDownMask)) {
+				// shared mouse/touch repeat counter (EventMgr.cpp:243–265); the same
+				// count rides both the press and its release, like upstream
+				const pos = e.pos ?? { x: 0, y: 0 };
+				const btn = e.type === EventType.MouseDown ? (e.button ?? 0) : 0;
+				if (e.type === EventType.MouseDown || e.type === EventType.TouchDown) {
+					this.services.captureMouse?.(true);
+					this.services.stopTextInput?.();
+					if (
+						btn === this.mouseRepeatButton &&
+						e.time <= this.lastMouseDown + this.DCDelay &&
+						withinRadius(this.mouseRepeatPos, pos, MOUSE_CLICK_RADIUS)
+					) {
+						this.mouseRepeatCount++;
+					} else {
+						this.mouseRepeatCount = 1;
+					}
+					this.mouseRepeatPos = pos;
+					this.mouseRepeatButton = btn;
+					this.lastMouseDown = e.time;
+				} else if (e.type === EventType.MouseUp && !(e.buttonStates ?? 0)) {
+					this.services.captureMouse?.(false);
+				}
+				e.repeats = this.mouseRepeatCount;
+			}
 
-		if (mask & AllMouseMask) {
-			// set/clear the appropriate buttons (EventMgr.cpp:279–282)
-			mouseButtonFlags = e.buttonStates ?? 0;
-			if (e.pos) this.mousePos = e.pos;
-		} else if (mask & AllTouchMask) {
-			// touch finger bookkeeping (EventMgr.cpp:283–305)
-			const fingers = e.fingers ?? [];
-			if (e.type === EventType.TouchDown && fingers[0]) fingerStates.set(fingers[0].id, fingers[0]);
-			else if (e.type === EventType.TouchUp && fingers[0]) fingerStates.delete(fingers[0].id);
-			else if (e.type === EventType.TouchGesture) {
-				fingerStates.clear();
-				for (const finger of fingers) fingerStates.set(finger.id, finger);
+			if (mask & AllMouseMask) {
+				// set/clear the appropriate buttons (EventMgr.cpp:279–282)
+				mouseButtonFlags = e.buttonStates ?? 0;
+				if (e.pos) {
+					this.mousePos = e.pos;
+					staticMousePos.x = e.pos.x;
+					staticMousePos.y = e.pos.y;
+				}
+			} else if (mask & AllTouchMask) {
+				// touch finger bookkeeping (EventMgr.cpp:283–305)
+				const fingers = e.fingers ?? [];
+				if (e.type === EventType.TouchDown && fingers[0])
+					fingerStates.set(fingers[0].id, fingers[0]);
+				else if (e.type === EventType.TouchUp && fingers[0]) fingerStates.delete(fingers[0].id);
+				else if (e.type === EventType.TouchGesture) {
+					fingerStates.clear();
+					for (const finger of fingers) fingerStates.set(finger.id, finger);
+				}
+				if ((e.numFingers ?? fingers.length) === 1 && e.pos) {
+					this.mousePos = e.pos;
+					staticMousePos.x = e.pos.x;
+					staticMousePos.y = e.pos.y;
+				}
 			}
-			if ((e.numFingers ?? fingers.length) === 1 && e.pos) this.mousePos = e.pos;
+			// controller axis events are screen events with no bookkeeping here
 		} else {
 			// non-screen events stop any native text input session (EventMgr.cpp:307–310)
 			this.services.stopTextInput?.();

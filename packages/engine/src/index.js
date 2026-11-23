@@ -206,12 +206,27 @@ export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button
 export { Console, HistoryMaxSize } from "./core/GUI/Console.js";
 export { Control, ControlAction, ControlType, INVALID_VALUE } from "./core/GUI/Control.js";
 export {
+	ControllerButton,
+	controllerButtonState,
 	EventMgr,
 	EventType,
+	FINGER_MAX,
+	fingerDown,
+	fingerState,
 	GEM_KEY,
 	GEM_MB,
 	GEM_MOD,
+	gemFunctionX,
+	InputAxis,
+	keyEventFromController,
+	MOUSE_DRAG_RADIUS,
 	modState,
+	mouseButtonState,
+	mouseDown,
+	mouseEventFromController,
+	mouseEventFromTouch,
+	mousePos,
+	numFingersDown,
 	setModState,
 } from "./core/GUI/EventMgr.js";
 export {

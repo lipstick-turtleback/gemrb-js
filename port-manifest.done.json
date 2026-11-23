@@ -888,7 +888,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it. · r1033: upstream re-port (cpp:175–334): EventType renumbered to EventMgr.h:153–179 (MouseScroll), all masks exported; module statics mouseButtonFlags/fingerStates with MouseButtonState/MouseDown/FingerDown (cpp:51–54,155–168); shared mouse/touch press-repeat counter (DCDelay 250, MouseClickRadius 5, cpp:243–265) with the count riding the release; captureMouse/stopTextInput seams; RegisterHotKeyCallback refuses key<0x20 (cpp:328–354); AllMouseMask mirrors buttonStates (cpp:279–282), touch down/up/gesture bookkeeping (cpp:283–305), non-screen events stop text input (cpp:307–310). Remaining: Create*Event helpers for touch/wheel/redraw/controller.",
+			"notes": "r925 (draw-move milestone 5): host builds MouseEvent/KeyboardEvent (GEM_MB/GEM_MOD/GEM_KEY, delta = previous − current). · r965: shared EventMgr key codes and DOM keyboard conversion route both world and CHU window input. · r1022: EventMgr::DispatchEvent tap law ported (cpp:175–334): touch filter, key-repeat DPDelay, hotkey consumers, mousePos update, WindowManager tap first, then remaining registered taps in order — taps observe and can never consume. dispatchEvent returns the WindowManager handled flag; the host routes world input only when it is false. GUI windows receive engine-built events (screen coordinates). · r1024: GEM_KEY completed — DELETE/RETURN/BACKSPACE/TAB/HOME/END/ESCAPE alongside the arrows (EventMgr.h:31–41). · r1029: static modKeys + ModState/SetModState (EventMgr.cpp:52,141–153); DispatchEvent stores the key event's mod (cpp:207) — Console's ALT recall reads it. · r1033: upstream re-port (cpp:175–334): EventType renumbered to EventMgr.h:153–179 (MouseScroll), all masks exported; module statics mouseButtonFlags/fingerStates with MouseButtonState/MouseDown/FingerDown (cpp:51–54,155–168); shared mouse/touch press-repeat counter (DCDelay 250, MouseClickRadius 5, cpp:243–265) with the count riding the release; captureMouse/stopTextInput seams; RegisterHotKeyCallback refuses key<0x20 (cpp:328–354); AllMouseMask mirrors buttonStates (cpp:279–282), touch down/up/gesture bookkeeping (cpp:283–305), non-screen events stop text input (cpp:307–310). Remaining: Create*Event helpers for touch/wheel/redraw/controller. · r1034: creation surface ported (cpp:380–530): CreateMouseMotion/Btn/Wheel, CreateKey (character + SHIFT towupper), CreateTouch (FINGER_MAX, averaged pos, max-abs delta), CreateTouchGesture, CreateText, CreateControllerAxis/Button, CreateRedrawRequest; free converters MouseEventFromTouch/MouseEventFromController/KeyEventFromController (cpp:66–148); controller-button dispatch branch (cpp:215–241: controllerButtonStates, A/B/LEFTSTICK mirror into the mouse flags, DCDelay double-press count riding the release); static MousePos/FingerState/NumFingersDown/ControllerButtonState; isScreen gate (host events without the flag count as screen); keys no longer stop text input (only non-screen events do, cpp:307–310).",
 			"tests": [
 				"packages/engine/test/gamecontrol-input.test.js",
 				"packages/platform-web/test/time-input.test.js",
@@ -896,7 +896,7 @@
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/gui-console.test.js"
 			],
-			"portPercent": 65
+			"portPercent": 85
 		},
 		"core/GUI/EventMgr.h": {
 			"loc": 316,
@@ -904,11 +904,11 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1033: GEM_MB/GEM_MOD/GEM_KEY, EventType 0–13 and every EventTypeMask ported (EventMgr.h:31–58,153–200); MouseClickRadius 5 (h:249) pinned. Remaining: Event struct helpers (CreateTouchEvent/CreateMouseWheelEvent/CreateControllerEvent/Redraw), GetMousePos accessor aliases.",
+			"notes": "r1033–r1034: GEM_MB/GEM_MOD/GEM_KEY (incl. ALT/PGUP/PGDOWN/GRAB, gemFunctionX), EventType 0–13 and every EventTypeMask, MouseClickRadius 5 / MouseDragRadius 10, FINGER_MAX, InputAxis, ControllerButton, all Event creators and converters, MousePos/FingerState/NumFingersDown/ControllerButtonState accessors ported. Remaining: View-side controller consumption of the converters.",
 			"tests": [
 				"packages/engine/test/gui-eventmgr.test.js"
 			],
-			"portPercent": 55
+			"portPercent": 85
 		},
 		"core/GUI/GameControlDefs.h": {
 			"loc": 47,
