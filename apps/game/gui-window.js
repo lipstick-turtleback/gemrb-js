@@ -588,6 +588,19 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			hudBinding?.refresh();
 			portraitBinding?.refresh();
 		},
+		// Upstream only re-anchors windows on a video-mode change through a
+		// GUIScript window reload (the WindowManager.cpp:66 TODO: "changing
+		// screen size should adjust window positions too" — no live
+		// repositioning); a canvas resize gets the same effect via a fresh
+		// SetPosition pass (Window.cpp:262–280) after the manager's screen
+		// Region (WindowManager.h:141) takes the new size.
+		resize() {
+			const size = services.getScreenSize?.();
+			if (!size) return;
+			manager.screen = new Region(0, 0, size.w ?? 0, size.h ?? 0);
+			menuWin.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+			partyWin.setPosition(WindowPosition.Right | WindowPosition.Vmid);
+		},
 		paintPortraits,
 	};
 }

@@ -2213,6 +2213,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		sizeCanvas();
 		gameVideo.resize(canvas.width, canvas.height);
 		gc.setFrameSize(canvas.width, canvas.height);
+		// Re-anchor the engine-drawn HUD panes to the new screen size
+		// (upstream effect of a video-mode window reload, WindowManager.cpp:66).
+		hudCanvas?.resize();
 		clampView();
 	});
 	viewportObserver.observe(stage);

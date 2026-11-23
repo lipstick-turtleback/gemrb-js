@@ -320,5 +320,7 @@ back-to-front with gameWin, fade rect, modal shadow and modal-on-top
   the host between the world draw and `drawWindows` until the engine owns it;
   the bottom panel (panes 12+3) and all top windows/dialogs stay on the DOM
   mirror path (`renderGuiWindow`) — a two-manager interim by design, retired
-  window-by-window. Window repositioning on canvas resize is not wired yet
-  (upstream re-loads windows on video-mode change).
+  window-by-window. Canvas resize re-anchors the two panes (`hudCanvas.resize()`
+  from the viewport ResizeObserver) — the upstream effect of a video-mode
+  window reload; the WindowManager.cpp:66 TODO confirms upstream does nothing
+  smarter live.
