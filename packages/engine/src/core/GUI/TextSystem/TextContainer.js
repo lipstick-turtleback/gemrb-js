@@ -9,8 +9,15 @@
 
 import { Point, Region, Size } from "../../Region.js";
 import { ColorWhite } from "../../RGBAColor.js";
+import { GEM_KEY } from "../EventMgr.js";
 import { View } from "../View.js";
-import { IE_FONT_ALIGN_LEFT, IE_FONT_ALIGN_TOP, PrintColors } from "./Font.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_TOP,
+	PrintColors,
+} from "./Font.js";
 
 /** TextContainer.cpp:81–210,282–286,556–615,644–667. Plain text uses one
  * font and the full line width. Mixed spans and exclusion regions need the markup port.
@@ -28,11 +35,47 @@ export class TextContainer extends View {
 		// SetColors (TextContainer.cpp) palette; null fg falls back to white.
 		this.fgColor = null;
 		this.bgColor = null;
+		// Editable cursor state (TextContainer.h:238–242).
+		this.cursorPos = 0;
+		this.printPos = 0;
+		this.cursorPoint = new Point();
+		this.focused = false;
+		this.alignment = IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_TOP;
+		// TextContainer.h callback → TextEdit::TextChanged (TextEdit.cpp:25).
+		this.callback = null;
+		// Port seam for core->GetCursorSprite() (TextContainer.cpp:714,755): the
+		// engine has no cursor layer, so the owning TextEdit hands over the CHU
+		// caret BAM frame (CHUImporter.cpp:243–253, TextEdit::SetCursor).
+		this.cursorSprite = null;
+	}
+
+	/** TextContainer.h:255 — Editable() follows the view's event-taking state. */
+	editable() {
+		return this.isReceivingEvents();
+	}
+
+	/** TextContainer::Text (TextContainer.cpp:682–706) — the flat run model keeps
+	 * one string in the `text` field (TextArea's host projection reads it too). */
+	getText() {
+		return this.text;
+	}
+
+	setFont(font) {
+		this.font = font;
+		this.layoutContents();
+	}
+
+	/** SetAlignment (TextContainer.h:…SetAlignment) — TextEdit passes
+	 * IE_FONT_ALIGN_MIDDLE|LEFT|SINGLE_LINE (TextEdit.cpp:21). */
+	setAlignment(align) {
+		this.alignment = align;
+		this.markDirty();
 	}
 
 	setText(text) {
 		this.text = text;
 		this.segments = text.length ? [{ start: 0, end: text.length, color: null, cap: false }] : [];
+		this.cursorPos = Math.min(this.cursorPos, this.text.length);
 		this.layoutContents();
 	}
 
@@ -69,6 +112,7 @@ export class TextContainer extends View {
 			this.segments = this.segments
 				.filter((s) => s.end > cut)
 				.map((s) => ({ ...s, start: Math.max(0, s.start - cut), end: s.end - cut }));
+			this.cursorPos = Math.max(0, this.cursorPos - cut);
 			this.layoutContents();
 		}
 		return cut;
@@ -80,17 +124,169 @@ export class TextContainer extends View {
 		if (resized) this.layoutContents();
 	}
 
-	setMargin(margin) {
-		this.margin = { ...margin };
+	/** SetMargin (TextContainer.h:200–204) — an object, or the C++ overloads:
+	 * (top, right) also sets bottom=top, left=right; (top) mirrors all sides. */
+	setMargin(top, right = null, bottom = null, left = null) {
+		if (top && typeof top === "object") {
+			this.margin = { ...top };
+		} else {
+			const r = right ?? top;
+			this.margin = { top, right: r, bottom: bottom ?? top, left: left ?? r };
+		}
 		this.layoutContents();
 	}
 
 	/** SetColors (TextContainer.cpp) — the foreground/background palette used by
-	 * selectable option spans (SpanSelector hover/selection). null fg → control color. */
+	 * selectable option spans (SpanSelector hover/selection) and plain runs. */
 	setColors(fg, bg) {
 		this.fgColor = fg ?? null;
 		this.bgColor = bg ?? null;
 		this.markDirty();
+	}
+
+	/** InsertText (TextContainer.cpp:971–990) — splice at the cursor, keep the run
+	 * plain (the C++ model rebuilds the trailing span the same way), then report
+	 * through the callback (TextEdit::TextChanged). */
+	insertText(string) {
+		const str = String(string);
+		if (!str) return;
+		const pos = Math.min(this.cursorPos, this.text.length);
+		this.text = this.text.slice(0, pos) + str + this.text.slice(pos);
+		this.#rebuildRun();
+		this.advanceCursor(str.length);
+		this.callback?.(this);
+	}
+
+	/** DeleteText (TextContainer.cpp:992–1008) — erase `len` characters before
+	 * the cursor, then step back over the gap. */
+	deleteText(len) {
+		if (len <= 0 || this.cursorPos <= 0) return;
+		const start = Math.max(0, this.cursorPos - len);
+		this.text = this.text.slice(0, start) + this.text.slice(this.cursorPos);
+		this.#rebuildRun();
+		this.advanceCursor(-len);
+		this.callback?.(this);
+	}
+
+	/** CursorHome / CursorEnd (TextContainer.cpp:928–941). */
+	cursorHome() {
+		this.cursorPos = 0;
+		this.markDirty();
+	}
+	cursorEnd() {
+		this.cursorPos = this.text.length;
+		this.markDirty();
+	}
+
+	/** AdvanceCursor (TextContainer.cpp:943–953) — clamped at both ends. */
+	advanceCursor(delta) {
+		this.cursorPos += delta;
+		if (this.cursorPos < 0) this.cursorHome();
+		else if (this.cursorPos >= this.text.length) this.cursorEnd();
+		else this.markDirty();
+	}
+
+	/** DidFocus / DidUnFocus (TextContainer.cpp:816–826). StartTextInput/
+	 * StopTextInput are the video driver's IME switch; the web host owns native
+	 * IME, so only the focused flag is tracked here. */
+	didFocus() {
+		this.focused = true;
+		this.markDirty();
+	}
+	didUnFocus() {
+		this.focused = false;
+		this.markDirty();
+	}
+
+	/** OnMouseDown / OnMouseDrag (TextContainer.cpp:828–841) — caret placement.
+	 * The point is already container-local (Window::#dispatchMouse converts once). */
+	onMouseDown(point) {
+		this.moveCursorToPoint(point);
+		return true;
+	}
+	onMouseDrag(point) {
+		this.moveCursorToPoint(point);
+		return true;
+	}
+
+	/** MoveCursorToPoint (TextContainer.cpp:771–814) — the line under the point,
+	 * then the character whose advance crosses its x; outside the layout the
+	 * cursor falls to the end (upstream's FIXME: right for left alignment). */
+	moveCursorToPoint(p) {
+		if (!this.editable()) return;
+		const lh = this.font?.LineHeight ?? 0;
+		const line = lh > 0 ? this.lines.find((l) => p.y >= l.y && p.y < l.y + lh) : null;
+		if (!line) {
+			this.cursorEnd();
+			return;
+		}
+		const target = p.x - this.margin.left;
+		const run = this.text.slice(line.start, line.end);
+		let numChars = 0;
+		while (
+			numChars < run.length &&
+			this.font.stringSizeWidth(run.slice(0, numChars + 1)) <= target
+		) {
+			numChars++;
+		}
+		this.cursorPos = line.start + numChars;
+		this.markDirty();
+	}
+
+	/** OnKeyPress (TextContainer.cpp:843–919) — deletion and navigation only;
+	 * typed characters arrive through OnTextInput (TextContainer.cpp:921–925). */
+	onKeyPress(key) {
+		if (!this.editable()) return false;
+		switch (key.keycode) {
+			case GEM_KEY.HOME:
+				this.cursorHome();
+				return true;
+			case GEM_KEY.END:
+				this.cursorEnd();
+				return true;
+			case GEM_KEY.LEFT:
+				this.advanceCursor(-1);
+				return true;
+			case GEM_KEY.RIGHT:
+				this.advanceCursor(1);
+				return true;
+			case GEM_KEY.UP:
+			case GEM_KEY.DOWN: {
+				// Line-to-line move with the same column offset (TextContainer.cpp:863–901).
+				const lh = this.font?.LineHeight ?? 0;
+				if (!this.lines.length || lh <= 0) return true;
+				const idx = this.lines.findIndex(
+					(l) => this.cursorPos >= l.start && this.cursorPos <= l.end,
+				);
+				if (idx < 0) return true;
+				const line = this.lines[idx];
+				const offset = this.cursorPos - line.start;
+				const next = key.keycode === GEM_KEY.UP ? this.lines[idx - 1] : this.lines[idx + 1];
+				if (!next) return true;
+				this.cursorPos = next.start + Math.min(offset, next.end - next.start);
+				this.markDirty();
+				return true;
+			}
+			case GEM_KEY.DELETE:
+				if (this.cursorPos < this.text.length) {
+					this.advanceCursor(1);
+					this.deleteText(1);
+				}
+				return true;
+			case GEM_KEY.BACKSPACE:
+				if (this.cursorPos > 0) this.deleteText(1);
+				return true;
+			case GEM_KEY.RETURN:
+				this.insertText("\n");
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/** OnTextInput (TextContainer.cpp:921–925). */
+	onTextInput(te) {
+		this.insertText(te.text);
 	}
 
 	/** ContentContainer::WillDraw (TextContainer.cpp:293–313) — narrow the clip
@@ -123,17 +319,21 @@ export class TextContainer extends View {
 	}
 
 	/** ContentContainer::DrawSelf (TextContainer.cpp:320–341) + TextSpan::
-	 * DrawContentsInRegions (TextContainer.cpp:135–190). Deviation: this port
-	 * keeps the layout as `lines[]` + `segments[]` (single font) instead of the
-	 * upstream LayoutRegions canvas, so each laid-out line is printed directly
-	 * through the font at its band, left-aligned; colored segment runs advance
+	 * DrawContentsInRegions (TextContainer.cpp:135–190) + the caret blit
+	 * (TextContainer.cpp:708–718,734–760). Deviation: this port keeps the layout
+	 * as `lines[]` + `segments[]` (single font) instead of the upstream
+	 * LayoutRegions canvas, so each laid-out line is printed directly through the
+	 * font at its band with the container alignment; colored segment runs advance
 	 * a pen and take their own fg (null → container fg → white). The debug
-	 * TEXT-mode margin outlines are omitted. Editable cursor blit
-	 * (TextContainer.cpp:714–719) waits for the TextEdit port. */
+	 * TEXT-mode margin outlines are omitted. */
 	drawSelf(video, drawFrame, clip) {
-		if (!this.font || !this.lines.length) return;
+		if (!this.font) return;
 		const lh = this.font.LineHeight;
 		const width = this.frame.w - this.margin.left - this.margin.right;
+		const vertical =
+			this.alignment & (IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_MIDDLE | IE_FONT_ALIGN_BOTTOM) ||
+			IE_FONT_ALIGN_TOP;
+		const align = vertical | IE_FONT_ALIGN_LEFT;
 
 		for (const line of this.lines) {
 			const pen = new Point(drawFrame.x + this.margin.left, drawFrame.y + line.y);
@@ -145,10 +345,39 @@ export class TextContainer extends View {
 				const run = this.text.slice(pos, end);
 				const fg = seg?.color ?? this.fgColor;
 				const colors = fg || this.bgColor ? new PrintColors(fg ?? ColorWhite, this.bgColor) : null;
-				this.font.print(band, run, IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_LEFT, colors, video, pen);
+				this.font.print(band, run, align, colors, video, pen);
 				pos = end;
 			}
 		}
+
+		// Caret (TextContainer.cpp:708–760): only an editable, focused container
+		// draws it; the sprite is the host-provided cursor (GetCursorSprite seam).
+		if (!this.focused || !this.editable() || !this.cursorSprite) return;
+		let caret = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top);
+		if (this.lines.length) {
+			const line =
+				this.lines.find((l) => this.cursorPos >= l.start && this.cursorPos <= l.end) ??
+				this.lines[this.lines.length - 1];
+			caret = new Point(
+				drawFrame.x +
+					this.margin.left +
+					this.font.stringSizeWidth(this.text.slice(line.start, this.cursorPos)),
+				drawFrame.y + line.y,
+			);
+		}
+		video.blitSprite(
+			this.cursorSprite,
+			new Point(caret.x, caret.y + (this.cursorSprite.Frame?.y ?? 0)),
+		);
+	}
+
+	/** Flat-run rebuild after an edit: the C++ InsertText/DeleteText erase the
+	 * trailing spans and append the merged text (TextContainer.cpp:983–984). */
+	#rebuildRun() {
+		this.segments = this.text.length
+			? [{ start: 0, end: this.text.length, color: null, cap: false }]
+			: [];
+		this.layoutContents();
 	}
 
 	layoutContents() {

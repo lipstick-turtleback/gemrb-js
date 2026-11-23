@@ -204,6 +204,9 @@ export class Window extends ScrollView {
 	#changeFocus(view) {
 		const old = this.focused;
 		this.focused = view;
+		// TrySetFocus (Window.cpp:293–314) — the views see the transition first.
+		old?.didUnFocus?.();
+		view?.didFocus?.();
 		if (old) this.eventHandlers.get(WindowAction.LostFocus)?.(old);
 		if (view) this.eventHandlers.get(WindowAction.GainedFocus)?.(view);
 		return this.focused;
@@ -328,6 +331,11 @@ export class Window extends ScrollView {
 	 */
 	dispatchEvent(event) {
 		const { pos, type } = event;
+		// DispatchEvent (Window.cpp:489–491) — typed text goes to the focused view.
+		if (type === EventType.TextInput) {
+			if (this.focused) this.focused.textInput(event);
+			return true;
+		}
 		if (!this.isReceivingEvents() || this.isDisabled()) return false;
 		if (type === EventType.KeyDown || type === EventType.KeyUp) return this.dispatchKey(event);
 		if (!pos) return false;

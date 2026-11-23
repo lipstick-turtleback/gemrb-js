@@ -71,7 +71,7 @@ test("Slider draws the active knob at its step and only notifies on a changed po
 test("TextEdit: truncates to maxLength", () => {
 	const e = new TextEdit(new Region(), 4);
 	e.setText("abcdef");
-	assert.equal(e.text, "abcd");
+	assert.equal(e.queryText(), "abcd");
 });
 
 test("TextArea links its current scrollbar and uses the regular font's line step", () => {

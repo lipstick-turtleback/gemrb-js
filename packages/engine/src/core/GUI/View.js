@@ -101,8 +101,15 @@ export class View {
 	isDisabled() {
 		return Boolean(this.flags & ViewFlags.Disabled);
 	}
+	/** IsReceivingEvents (View.cpp:153–159) — own flags plus the superview chain;
+	 * a hidden/disabled/ignoring parent silences its subtree. */
 	isReceivingEvents() {
-		return !(this.flags & (ViewFlags.IgnoreEvents | ViewFlags.Invisible));
+		const getEvents = !(
+			this.flags &
+			(ViewFlags.IgnoreEvents | ViewFlags.Invisible | ViewFlags.Disabled)
+		);
+		if (this.superView && getEvents) return this.superView.isReceivingEvents();
+		return getEvents;
 	}
 
 	/** CanLockFocus and CanUnlockFocus (View.h:218–219). */
@@ -127,6 +134,15 @@ export class View {
 	keyRelease(key, mod) {
 		return (this.eventProxy ?? this).onKeyRelease?.(key, mod) ?? false;
 	}
+
+	/** TextInput (View.cpp:702–708) — typed characters reach the proxy or view. */
+	textInput(te) {
+		(this.eventProxy ?? this).onTextInput?.(te);
+	}
+
+	/** DidFocus / DidUnFocus (View.h:220–221) — focus-change hooks. */
+	didFocus() {}
+	didUnFocus() {}
 	/** TracksMouseDown (View.h:223). A tracking view receives mouse up outside its frame. */
 	tracksMouseDown() {
 		return false;

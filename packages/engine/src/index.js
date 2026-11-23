@@ -223,7 +223,7 @@ export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { ScrollView } from "./core/GUI/ScrollView.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { COLOR_TYPE, TextArea, TextAreaFlags } from "./core/GUI/TextArea.js";
-export { TextEdit } from "./core/GUI/TextEdit.js";
+export { TextEdit, TextEditBG, TextEditFlags } from "./core/GUI/TextEdit.js";
 export {
 	Font,
 	FontStyle,

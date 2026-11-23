@@ -561,3 +561,52 @@ is the single EventMgr law.
 - Parked: top windows (inventory/records/options/load/save/store) still use the
   DOM mirror (`renderGuiWindow`) — next slices retire them the same way.
 - Gate: unit 2834 pass / 0 fail (3042 total, 208 skipped).
+
+## 2026-11-23 — Editable text lands: TextEdit/TextContainer law, IsReceivingEvents chain, TextInput routing (r1024)
+
+- **`TextEdit` is now the faithful control** (`core/GUI/TextEdit.cpp`): the ctor
+  builds the container with `MIDDLE|LEFT|SINGLE_LINE`, white/black colors, the
+  `TextChanged` callback, `SetMargin(p.y, p.x)`, `Alpha|Numeric` flags and
+  `textContainer.SetEventProxy(this)` (:16–33). `SetText` is **silent** —
+  clamp to `max`, replace, `CursorEnd` (:91–102); only typed input raises
+  `Action::Change`. `OnKeyPress` makes RETURN fire `Action::Done` and otherwise
+  forwards to the container, raising `Action::Change` when it consumed a key
+  (:52–67). `OnTextInput` enforces the remaining-buffer slice per key class
+  (:74–88): a character only breaks the loop when its class flag is off —
+  a space is none of alpha/punct/digit, so it passes. `SetBufferLength`
+  (:104–113), `SetBackground(ref,type)` / `SetBackground(type)` over the three
+  MOS refs, `SetAlignment`, and `DidFocus`/`DidUnFocus` forwarding (TextEdit.h:88–89)
+  complete the control. Known doc/code discrepancy: the header comment claims
+  `View::IgnoreEvents` is set on the container to interpose keys, but no code
+  does it — the port follows the code (the container takes keys and forwards
+  through the proxy).
+- **`TextContainer` editing** (`core/GUI/TextSystem/TextContainer.cpp`):
+  `Editable() = IsReceivingEvents()` (:255); HOME/END/LEFT/RIGHT and
+  UP/DOWN (offset recomputed inside the _current_ region, :877) / DELETE /
+  BACKSPACE / RETURN→newline (:843–919); `OnTextInput`→`InsertText`
+  (:921–925,:971–990); `DeleteText` (:992–1008); `MoveCursorToPoint`
+  (:771–814); `DidFocus`/`DidUnFocus` → the Start/StopTextInput seam (:816–826);
+  the caret blit runs only when `focused && Editable()` and uses the cursor
+  sprite (:708–760), which `CHUImporter::GetTextEdit` supplies as
+  `GetFrame(curCycle, curFrame)` (CHUImporter.cpp:205–258). The
+  `SetMargin(top,right)` overload sets bottom=top and left=right
+  (TextContainer.h:200–204) — needed for a control whose two authored numbers
+  are caret offsets, not four margins.
+- **`View::IsReceivingEvents`** (View.cpp:153–159) is the full chain: own
+  flags (`IgnoreEvents|Invisible|Disabled`) AND every superview;
+  `View::TextInput` (View.cpp:702–708) goes to the proxy or `OnTextInput`.
+  `Window::DispatchEvent` routes typed text to the focused view _before_ the
+  receiving-events gate (Window.cpp:489–491), and `TrySetFocus` fires
+  `DidUnFocus`/`DidFocus` around the switch (Window.cpp:293–314).
+- **Key codes completed** (EventMgr.h:31–41): DELETE 0x85, RETURN 0x86,
+  BACKSPACE 0x87, TAB 0x88, HOME 0x8a, END 0x8b, ESCAPE 0x8c join the arrows.
+- **Tests**: `gui-textedit.test.js` pins the whole chain headlessly (max
+  clamp + Change counter, Alpha/Numeric filter semantics, key nav/delete,
+  UP/DOWN region law, Window TextInput routing + click→caret, caret blit
+  conditions, SetText/SetBufferLength clamp, IsReceivingEvents chain incl. the
+  Window override). Three older tests used `setText` as a typing shortcut; they
+  now type through `textInput` (GUISAVE name, Export Done enable, web-save
+  round trip), which is how upstream enables Save (GUISAVE.py:224,
+  GUIRECCommon.py:152–159); the CHU limit pin reads `field.max` (the upstream
+  `max` field, read at 0x64).
+- Gate: unit 2842/3050/208 (data run 3011 pass / 39 skip / 0 fail).

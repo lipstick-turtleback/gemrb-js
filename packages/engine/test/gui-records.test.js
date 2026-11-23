@@ -407,7 +407,9 @@ test("Export window enables Done on name and saves the character", () => {
 	);
 	assert.equal(list.text, "EXISTING", "existing exports listed");
 	assert.equal(done.state, ButtonState.DISABLED, "Done disabled without a name");
-	name.setText("HERO");
+	// SetText is silent upstream (TextEdit.cpp:91–102); only typed input fires
+	// Action::Change, which ExportEditChanged watches (GUIRECCommon.py:152–159).
+	name.textInput({ text: "HERO" });
 	assert.equal(done.state, ButtonState.UNPRESSED, "Done enabled once a name is typed");
 	done.performAction(ControlAction.Click);
 	assert.equal(saved, "HERO", "Done saves the named character");

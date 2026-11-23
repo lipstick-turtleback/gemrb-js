@@ -28,7 +28,7 @@ import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { TextArea } from "../../core/GUI/TextArea.js";
-import { TextEdit } from "../../core/GUI/TextEdit.js";
+import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
@@ -457,8 +457,15 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			ctrl = getProgressbar(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
-			ctrl.font = services.getFont?.(c.font) ?? null;
-			// CHUImporter.cpp:234–255 ignores DefaultString and starts with the normal MOS.
+			ctrl.setFont(services.getFont?.(c.font) ?? null);
+			// CHUImporter.cpp:243–253 — the caret BAM frame (GetFrame(cycle, frame)).
+			const caret = c.cursor
+				? services.getAnimationFactory?.(c.cursor)?.getFrame(c.carotFrame ?? 0, c.carotCycle ?? 0)
+				: null;
+			ctrl.setCursor(caret ?? null);
+			ctrl.setBackgroundRef(c.background1 ?? null, TextEditBG.Normal);
+			// CHUImporter.cpp:234–258 ignores DefaultString and shows the normal MOS;
+			// the ref→sprite resolution is the loader's gamedata seam.
 			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			ctrl = new TextArea(

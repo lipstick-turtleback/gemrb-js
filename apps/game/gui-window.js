@@ -43,6 +43,7 @@ import {
 	ScrollView,
 	STRING_FLAGS,
 	TextContainer,
+	TextEditFlags,
 	updateActorDescription,
 	updateInventoryWindow,
 	ViewFlags,
@@ -379,8 +380,9 @@ function mountTextEdit(layer, win, control, repaint, label) {
 	const input = document.createElement(multiline ? "textarea" : "input");
 	if (!multiline) {
 		input.type = "text";
-		input.maxLength = control.maxLength;
-		if (control.numeric) input.inputMode = "numeric";
+		// The mock input mirrors the engine buffer (TextEdit.h:39,63–64).
+		input.maxLength = control.max;
+		if (control.flags & TextEditFlags.Numeric) input.inputMode = "numeric";
 	}
 	input.className = "chu-edit";
 	input.dataset.controlId = control.controlId;
@@ -394,7 +396,7 @@ function mountTextEdit(layer, win, control, repaint, label) {
 	let composing = false;
 	const edit = () => {
 		if (composing) return;
-		if (control.numeric) input.value = input.value.replace(/\D/gu, "");
+		if (control.flags & TextEditFlags.Numeric) input.value = input.value.replace(/\D/gu, "");
 		control.setText(input.value);
 		repaint();
 	};

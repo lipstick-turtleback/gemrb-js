@@ -331,22 +331,6 @@
 			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
 			"portPercent": 60
 		},
-		"core/GUI/TextEdit.cpp": {
-			"loc": 141,
-			"functions": 11,
-			"kind": "port",
-			"wave": 7,
-			"status": "partial",
-			"target": "packages/engine/src/core/GUI/TextEdit.js",
-			"round": 985,
-			"notes": "Constructor, length clamp, QueryText, Change and Return/Done dispatch run in the model. Native web input handles caret, selection, composition and deletion. Remaining generic setters and text-filter flags.",
-			"tests": [
-				"packages/engine/test/gui-controls.test.js",
-				"packages/engine/test/gui-save.test.js",
-				"packages/platform-web/test/save-filesystem.test.js"
-			],
-			"portPercent": 55
-		},
 		"core/Interface.cpp": {
 			"loc": 4292,
 			"functions": 156,

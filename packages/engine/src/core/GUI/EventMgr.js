@@ -15,8 +15,12 @@ export const GEM_KEY = Object.freeze({
 	RIGHT: 0x82,
 	UP: 0x83,
 	DOWN: 0x84,
+	DELETE: 0x85,
 	RETURN: 0x86,
+	BACKSPACE: 0x87,
 	TAB: 0x88,
+	HOME: 0x8a,
+	END: 0x8b,
 	ESCAPE: 0x8c,
 });
 

@@ -370,8 +370,13 @@ for (const { label, flag, folder, enhancedEdition } of [
 			panel.getControl(26 + index - scroll.value).performAction(ControlAction.Click);
 			const dialog = windows.modalWindow();
 			const field = dialog.getControl(3);
-			assert.equal(field.maxLength, 100, "the authored field length is read at 0x64");
-			field.setText(name);
+			assert.equal(field.max, 100, "the authored field length is read at 0x64");
+			// SetText is silent upstream (TextEdit.cpp:91–102); typed input raises
+			// Action::Change, which is what enables Save (GUISAVE.py:224). Clear the
+			// overwrite prefill first, standing in for the user's edit.
+			field.setText("");
+			field.textInput({ text: name });
+			assert.equal(field.queryText(), name);
 			assert.equal(dialog.getControl(7).performAction(ControlAction.Click), true);
 			assert.equal(await writeSlot, 0);
 		};

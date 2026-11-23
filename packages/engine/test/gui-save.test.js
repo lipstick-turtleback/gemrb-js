@@ -95,7 +95,11 @@ test("GUISAVE presents an empty row and accepts a name through the edit control"
 	assert.deepEqual(saved, []);
 	assert.equal(manager.modalWindow(), dialog);
 
-	name.setText("Camp/rest challenge");
+	// SetText is silent upstream (TextEdit.cpp:91–102); EditChange is wired to
+	// Action::Change (GUISAVE.py:224), which only typed input raises. The filter
+	// only rejects a wrong character class (TextEdit.cpp:74–88); a space is none
+	// of alpha/punct/digit, so it passes, and max clamps the insert to 12.
+	name.textInput({ text: "Camp/rest challenge" });
 	assert.equal(name.queryText(), "Camp/rest ch");
 	assert.equal(dialog.getControl(7).isDisabled(), false);
 	menu.key(GEM_KEY.RETURN);
