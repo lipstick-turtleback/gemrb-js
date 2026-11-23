@@ -85,10 +85,14 @@ test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () 
 		orderBack: (w) => calls.push(["back", w]),
 	};
 	const destroy = new Window(new Region(), mgr);
+	// Window.cpp:29–31 fires onclose only while the window still has a scripting
+	// ref, so alias it the way every CHU-loaded window is (GUIFactory.cpp:14–22).
+	assert.ok(registerScriptableWindow(destroy, "WCLOSEPACK", 3));
 	let closed = 0;
 	destroy.setEventHandler(WindowAction.Closed, () => closed++);
 	destroy.close();
 	assert.equal(closed, 1);
+	assert.equal(destroy.firstScriptingRef(), null, "destroy clears every alias");
 	assert.equal(calls[0][0], "close");
 	const keep = new Window(new Region(), mgr);
 	keep.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
@@ -98,13 +102,23 @@ test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () 
 });
 
 test("Window: focus gained/lost handlers; modal not draggable", () => {
+	// TrySetFocus (Window.cpp:293–314) only tells the views (DidFocus/DidUnFocus);
+	// window-level handlers belong to the manager's focus transitions (FocusLost
+	// and FocusGained, Window.cpp:55–66), so setFocused must not fire them.
 	const w = new Window(new Region());
 	let gained = 0;
+	let lost = 0;
 	w.setEventHandler(WindowAction.GainedFocus, () => gained++);
-	const v = {};
+	w.setEventHandler(WindowAction.LostFocus, () => lost++);
+	const v = { didFocus: () => {} };
 	w.setFocused(v);
 	assert.equal(w.focusedView(), v);
+	assert.equal(gained, 0);
+	assert.equal(lost, 0);
+	w.focusGained();
+	w.focusLost();
 	assert.equal(gained, 1);
+	assert.equal(lost, 1);
 	w.setFlags(WindowFlags.Modal, BitOp.OR);
 	assert.equal(w.isDraggable(), false);
 });
@@ -260,6 +274,8 @@ test("Window routes keys through hotkeys, focused view proxies and the Escape fa
 	win.setEventProxy(proxy);
 	assert.equal(key(97), true);
 	win.setFlags(WindowFlags.DestroyOnClose, BitOp.NAND);
+	// Window.cpp:29–31 — onclose fires only for a window that still has a ref.
+	assert.ok(registerScriptableWindow(win, "WKEYPACK", 7));
 	win.setEventHandler(WindowAction.Closed, () => events.push("close"));
 	assert.equal(key(GEM_KEY.ESCAPE), true);
 	assert.deepEqual(events, ["hotkey", "activate", "window proxy", "close"]);

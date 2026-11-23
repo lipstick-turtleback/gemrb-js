@@ -834,7 +834,11 @@ export {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
-export { bindActionsWindow } from "./GUIScripts/ActionsWindow.js";
+export {
+	bindActionsWindow,
+	setActionLevel,
+	updateActionsWindow,
+} from "./GUIScripts/ActionsWindow.js";
 export {
 	addScrollbarProxy,
 	isGameGUIHidden,
@@ -843,6 +847,27 @@ export {
 	toggleGUIHidden,
 } from "./GUIScripts/CommonWindow.js";
 export { getWindowPack } from "./GUIScripts/GUICommon.js";
+export {
+	buttonDragDestHandler,
+	buttonDragSourceHandler,
+	closeTopWindow,
+	createTopWinLoader,
+	defaultWinPos,
+	getSelectionChangeHandler,
+	openInventoryWindowClick,
+	openPSTDeathWindow,
+	openWaitForDiscWindow,
+	openWindowOnce,
+	portraitButtonOnPress,
+	portraitButtonOnShiftPress,
+	selectionChanged,
+	setSelectionChangeHandler,
+	setTopWindow,
+	snapPortraitWindow,
+	toggleAlwaysRun,
+	toggleWindow,
+	topWindowClosed,
+} from "./GUIScripts/GUICommonWindows.js";
 export {
 	closeInventoryWindow,
 	initInventoryWindow,

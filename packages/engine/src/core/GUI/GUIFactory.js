@@ -6,3 +6,65 @@
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { registerScriptableWindow } from "./GUIScriptInterface.js";
+
+/**
+ * GUIFactory (core/GUI/GUIFactory.h:31–50) — the abstract loader for GUI windows
+ * (and their controls). The concrete importer binds the window pack (a CHU, in
+ * this port the CHUImporter class) and the WindowManager that owns the windows.
+ * The three load hooks are the plugin's: GetWindow, GetWindowsCount,
+ * LoadWindowPack; only CreateWindow lives here.
+ */
+export class GUIFactory {
+	constructor() {
+		/** ResRef (ScriptingGroup) of the currently loaded window pack (GUIFactory.h:37). */
+		this.winPack = "";
+		/** WindowManager* — assigned by WindowManager::SetGUIFactory (GUIFactory.h:38). */
+		this.winmgr = null;
+	}
+
+	/** SetWindowManager (GUIFactory.h:41). */
+	setWindowManager(manager) {
+		this.winmgr = manager;
+	}
+
+	/** GetWindow (GUIFactory.h:44) — the plugin scans its loaded pack by window id. */
+	getWindow(_id) {
+		return null;
+	}
+
+	/** GetWindowsCount (GUIFactory.h:46). */
+	getWindowsCount() {
+		return 0;
+	}
+
+	/** LoadWindowPack (GUIFactory.h:48). */
+	loadWindowPack(_ref) {
+		return false;
+	}
+
+	/** CreateWindow (GUIFactory.cpp:14–22) — make a window under the manager and
+	 * give it the (windowPack, winId) scripting alias every CHU window carries
+	 * (RegisterScriptableWindow, GUIScriptInterface.cpp:81–87). */
+	createWindow(winId, frame) {
+		const win = this.winmgr?.makeWindow(frame) ?? null;
+		if (!win) {
+			Log(LogLevel.ERROR, "GUIFactory", "Unable to create window {} (no manager)", winId);
+			return null;
+		}
+		const ref = registerScriptableWindow(win, this.winPack, winId);
+		if (!ref) {
+			Log(
+				LogLevel.DEBUG,
+				"GUIFactory",
+				"Unable to register window {} from CHU {}",
+				winId,
+				this.winPack,
+			);
+		}
+		return win;
+	}
+}

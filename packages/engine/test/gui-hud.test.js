@@ -124,8 +124,8 @@ for (const [edition, install, env, packs] of [
 		const invoked = [];
 		const picked = [];
 		const openedInv = [];
-		let active = null;
-		let paused = false;
+		const active = null;
+		const paused = false;
 		let hours = 0;
 		let single = null;
 		let target = null;
@@ -202,17 +202,15 @@ for (const [edition, install, env, packs] of [
 		menu.getControl(0).performAction(ControlAction.Click);
 		assert.deepEqual(invoked, ["inventory", "game"]);
 
-		// refresh marks the open window and the pause state (MenuWindow.py:232–275)
-		active = "inventory";
-		paused = true;
-		assert.equal(menuBinding.refresh(), true);
-		assert.equal(menu.getControl(3).state, ButtonState.SELECTED);
-		assert.equal(menu.getControl(9).state, ButtonState.SELECTED);
-		assert.equal(menu.getControl(0).state, ButtonState.UNPRESSED);
-		assert.equal(menuBinding.refresh(), false, "no change, no repaint");
-		// Clock.py:25–52 — CDIAL frame (hour+12)%24 on the pause/clock button
+		// The option presses above ran their keymap rows; the pressed state itself
+		// belongs to the top-window law (GUICommonWindows.CreateTopWinLoader and
+		// TopWindowClosed drive OPTBTN + button states), not to this binder.
+		// Clock.py:30–52 — UpdateClock repaints the (hour+12)%24 dial frame when the
+		// game hour changes; the host refresh hook reports a changed face.
+		assert.equal(menuBinding.refresh(), true, "the first refresh paints the dial");
+		assert.equal(menuBinding.refresh(), false, "no hour change, no repaint");
 		hours = 5;
-		menuBinding.refresh();
+		assert.equal(menuBinding.refresh(), true);
 		const dial = eng.cache.peekBamFactory("CDIAL");
 		if (dial) {
 			assert.ok(menu.getControl(9).picture, "the clock button shows a dial frame");

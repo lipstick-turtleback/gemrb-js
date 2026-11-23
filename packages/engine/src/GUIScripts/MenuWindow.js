@@ -389,47 +389,18 @@ export function setupMenuWindowControls(win, svc) {
 }
 
 /**
- * The BG2 left-pane runtime: SetupMenuWindowControls + the pressed-state refresh
- * the host repaint loop drives (the upstream window focus updates, Clock.UpdateClock).
+ * The BG2 left-pane runtime: SetupMenuWindowControls plus the hour-face refresh
+ * the host drives. The option button's pressed state belongs to the top-window
+ * law (GUICommonWindows.CreateTopWinLoader/TopWindowClosed set OPTBTN and the
+ * button states; SelectionChanged refreshes the rows), so nothing here polls it.
  */
 export function bindMenuWindow(win, svc) {
 	setupMenuWindowControls(win, svc);
-	const { getActive } = svc;
-	const table = optionTables(svc);
-	const pause = win.getControl(table.control.Time);
-	let active;
-	let paused;
-	// The rows whose pressed state tracks the open window (the OPT_BTN refresh).
-	const bound = {
-		map: "Map",
-		journal: "Journal",
-		inventory: "Inventory",
-		record: table.stats,
-		wizard: table.mage,
-		priest: "Priest_Spells",
-		options: "Options",
-	};
 	const refreshDial = makeDialRefresher(svc);
+	// Clock.UpdateClock runs when the game hour changes (Game.cpp:1444) and on
+	// top-window open/close; the host repaint hook re-runs the dial check.
 	function refresh() {
-		const next = getActive?.();
-		const nextPause = svc.isPaused?.();
-		let changed = active !== next || paused !== nextPause;
-		active = next;
-		paused = nextPause;
-		if (changed) {
-			for (const [action, row] of Object.entries(bound)) {
-				const button = win.getControl(table.control[row]);
-				button?.setState(action === active ? ButtonState.SELECTED : ButtonState.UNPRESSED);
-			}
-			// Clock.py:52 — the dial shows the hour face; the pause state is its press.
-			pause?.setState(paused ? ButtonState.SELECTED : ButtonState.UNPRESSED);
-		}
-		// Clock.UpdateClock runs each frame upstream (via message-window updates);
-		// here the host polls the refresh hook.
-		if (refreshDial()) changed = true;
-		return changed;
+		return refreshDial();
 	}
-	// CreateClockButton runs UpdateClock once (Clock.py:28,52): initialize on bind.
-	refresh();
 	return { refresh };
 }

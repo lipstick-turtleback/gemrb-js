@@ -208,12 +208,32 @@ export class Window extends ScrollView {
 	#changeFocus(view) {
 		const old = this.focused;
 		this.focused = view;
-		// TrySetFocus (Window.cpp:293–314) — the views see the transition first.
+		// TrySetFocus (Window.cpp:293–314) — only the views see the transition;
+		// the window-level GainedFocus/LostFocus handlers belong to Window::Focus
+		// (Window.cpp:212–219), not to the control-focus change.
 		old?.didUnFocus?.();
 		view?.didFocus?.();
-		if (old) this.eventHandlers.get(WindowAction.LostFocus)?.(old);
-		if (view) this.eventHandlers.get(WindowAction.GainedFocus)?.(view);
 		return this.focused;
+	}
+	/** FocusLost / FocusGained (Window.cpp:54–66) — the window-level handlers. */
+	focusLost() {
+		this.eventHandlers.get(WindowAction.LostFocus)?.(this);
+	}
+	focusGained() {
+		this.eventHandlers.get(WindowAction.GainedFocus)?.(this);
+	}
+
+	/** HasFocus (Window.cpp:68–71) — the window manager's focus target. */
+	hasFocus() {
+		return this.manager?.getFocusWindow?.() === this;
+	}
+
+	/** Focus (Window.cpp:212–219). The upstream `responderStack.empty()` branch
+	 * fires the handler again for an already focused window; the responder stack
+	 * (Console/PST chat) is not ported, so the handler always fires. */
+	focus() {
+		if (!this.hasFocus()) this.manager?.focusWindow?.(this);
+		else this.focusGained();
 	}
 	focusedView() {
 		return this.focused;
@@ -561,15 +581,19 @@ export class Window extends ScrollView {
 		return this.manager?.presentModalWindow(this) ?? false;
 	}
 
-	/** Close (Window.cpp) — fire onclose, then destroy or order-back+hide. */
+	/** Close (Window.cpp:27–46) — fire onclose only while the window still has a
+	 * scripting ref, then destroy (clearing every alias) or order it back hidden
+	 * so the caller can show it later. The trailing reset drops input capture. */
 	close() {
-		this.cancelPointerTracking();
-		this.eventHandlers.get(WindowAction.Closed)?.(this);
+		if (this.firstScriptingRef()) this.eventHandlers.get(WindowAction.Closed)?.(this);
 		if (this.flags & WindowFlags.DestroyOnClose) {
+			this.clearScriptingRefs();
 			this.manager?.closeWindow?.(this);
 		} else {
 			this.manager?.orderBack?.(this);
 			this.setVisible(false);
 		}
+		this.trackingView = null;
+		this.hoverView = null;
 	}
 }

@@ -8,6 +8,7 @@
 // End GemRB port metadata
 
 import { BitOp } from "../globals.js";
+import { EventFlags } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
@@ -24,8 +25,18 @@ import {
 	GEM_KEY,
 	mouseDown,
 } from "./EventMgr.js";
+import { getWindow } from "./GUIScriptInterface.js";
 import { ViewFlags } from "./View.js";
 import { ModalShadow, Window, WindowFlags } from "./Window.js";
+
+/** View::~View (View.cpp:35–47) — destroying a view clears its scripting refs,
+ * detaches it and recursively deletes its subviews, each clearing its own refs.
+ * The port frees objects by GC, so CloseWindow runs this purge for the whole
+ * closed window subtree. */
+function destroyViewTree(view) {
+	view.clearScriptingRefs?.();
+	for (const sub of view.subViews) destroyViewTree(sub);
+}
 
 /** WindowManager::CursorFeedback (WindowManager.h:42–47). */
 export const CursorFeedback = Object.freeze({
@@ -48,6 +59,12 @@ export class WindowManager {
 		this.windows = [];
 		this.gameWin = null;
 		this.trackingWin = null;
+		// guifact (WindowManager.h) — the GUI factory that owns the window pack
+		// (WindowManager::LoadWindow / CreateWindow go through it).
+		this.guifact = null;
+		// closedWindows (WindowManager.h:69) — windows closed but kept around
+		// until DestroyClosedWindows runs (WindowManager.cpp:111–124).
+		this.closedWindows = [];
 		// hoverWin (WindowManager.h:82) — the window under the pointer; owns the tooltip.
 		this.hoverWin = null;
 		// ToolTipData (WindowManager.h:27–36): the tooltip instance, its deadline,
@@ -86,6 +103,50 @@ export class WindowManager {
 	 * (WindowManager.h:76): the host attaches the instance it dispatches through. */
 	setEventMgr(events) {
 		this.events = events;
+	}
+
+	/** SetGUIFactory (WindowManager.h) — bind the CHU importer (GUIFactory). */
+	setGUIFactory(guifact) {
+		this.guifact = guifact;
+		guifact?.setWindowManager?.(this);
+		return guifact;
+	}
+
+	/** LoadWindow (WindowManager.cpp:87–100) — switch the pack, then reuse the
+	 * already-aliased window (GetWindow) or instantiate it from the pack, anchor
+	 * it at the requested screen position and focus it. */
+	loadWindow(windowId, ref, pos) {
+		const loaded = this.guifact?.loadWindowPack?.(ref) ?? false;
+		if (!loaded) {
+			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window pack {} is unavailable", windowId, ref);
+			return null;
+		}
+		let win = getWindow(windowId, ref);
+		if (!win) win = this.guifact?.getWindow?.(windowId) ?? null;
+		if (win) {
+			// upstream assert(win->GetScriptingRef()): a pack window is always aliased
+			if (!win.firstScriptingRef?.()) {
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"LoadWindow {}: window {} has no scripting alias",
+					windowId,
+					ref,
+				);
+			}
+			// GUIScript.cpp:527–529: the GemRB.LoadWindow binding turns the RGBA
+			// buffer on for every loaded window (top-window loaders clear it again);
+			// that binding is folded into this seam.
+			win.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
+			win.setPosition(pos);
+			this.focusWindow(win);
+		}
+		return win;
+	}
+
+	/** CreateWindow (WindowManager.cpp:102–108) — create under the current pack. */
+	createPackWindow(windowId, frame) {
+		return this.guifact?.createWindow(windowId, frame) ?? null;
 	}
 
 	/** SetTooltipDelay (WindowManager.cpp:31–34). */
@@ -435,20 +496,50 @@ export class WindowManager {
 		tracking?.cancelPointerTracking();
 	}
 
-	/** CloseWindow (WindowManager.cpp) — drop from stack, clear modal. */
+	/** CloseWindow (WindowManager.cpp:252–310) — drop from stack, clear modal,
+	 * hover and tracking; the window beneath the closed front window is redrawn
+	 * and focused (the manual FocusGained is upstream's, because Focus() would
+	 * think the closed window is still in front). Borderless modal closes play
+	 * DS_WINDOW_CLOSE through the audio seam. */
 	closeWindow(win) {
 		if (!win || win === this.gameWin) return;
 		const idx = this.windows.indexOf(win);
 		if (idx < 0) return;
 		if (win === this.trackingWin) this.cancelPointerTracking();
 		if (win === this.modalWindow()) {
+			if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
+				this.services.playDefaultSound?.("DS_WINDOW_CLOSE", "GUI");
+			}
 			win.setFlags(WindowFlags.Modal, BitOp.NAND);
 		}
+		if (win === this.hoverWin) this.hoverWin = null;
+		const isFront = idx === 0;
 		this.windows.splice(idx, 1);
-		win.manager = null;
+		const newFrontWin = this.windows[0] ?? null;
+		if (newFrontWin) {
+			newFrontWin.markDirty();
+			if (isFront && newFrontWin.isVisible()) {
+				newFrontWin.focus();
+				newFrontWin.focusGained();
+			}
+		}
+		win.setVisible(false);
+		win.setDisabled(true);
+		// WindowManager.cpp:298 — the window object is queued, not deleted: a
+		// control callback may still be running inside it. Port deviation: the
+		// scripting refs are dropped right away (upstream keeps the controls'
+		// refs until DestroyClosedWindows deletes the object) because several
+		// engines may live in one JS process and the alias registry is process
+		// wide; the closed window is already script-inaccessible by contract
+		// ("regardless, the closed window is inaccessible for gui scripts").
+		this.closedWindows.push(win);
+		destroyViewTree(win);
 	}
 
-	/** OrderRelativeTo (WindowManager.cpp) — move win to front/back. */
+	/** OrderRelativeTo (WindowManager.cpp:194–244) — move win next to win2;
+	 * when the front window changes the tracking window drops (when it was the
+	 * moved window in that direction), hoverWin is recomputed at the current
+	 * pointer position, and the old/new front windows see FocusLost/FocusGained. */
 	orderRelativeTo(win, win2, front) {
 		if (!win || win === win2) return false;
 		const idx = this.windows.indexOf(win);
@@ -457,8 +548,22 @@ export class WindowManager {
 		this.windows.splice(idx, 1);
 		const targetIndex = this.windows.indexOf(win2) + (front ? 0 : 1);
 		this.windows.splice(targetIndex, 0, win);
-		if (oldFront !== this.windows[0] && this.trackingWin === (front ? win2 : win))
-			this.cancelPointerTracking();
+		const frontWin = this.windows[0];
+		if ((front && frontWin === win2) || win === frontWin) WindowManager.TooltipTime = 0;
+		if (oldFront !== frontWin) {
+			if (front) {
+				if (this.trackingWin === win2) this.trackingWin = null;
+			} else if (this.trackingWin === win) {
+				this.trackingWin = null;
+			}
+			const motion = { type: EventType.MouseMove, pos: { ...this.mousePos }, isScreen: true };
+			for (const target of this.nextEventWindows(motion)) {
+				this.hoverWin = target;
+				break;
+			}
+			oldFront?.focusLost();
+			frontWin?.focusGained();
+		}
 		return true;
 	}
 
@@ -471,33 +576,45 @@ export class WindowManager {
 		return this.orderRelativeTo(win, this.windows[this.windows.length - 1], false);
 	}
 
-	/** FocusWindow (WindowManager.cpp) — modal guard + order front + focus. */
+	/** FocusWindow (WindowManager.cpp:161–181) — focus is only possible above the
+	 * topmost modal; ordering the game window to the front raises EF_CONTROL so
+	 * the GUI follows the game layer. A disabled window can be raised but not
+	 * focused (the return reports that). */
 	focusWindow(win) {
 		const modal = this.modalWindow();
 		if (modal && win !== modal) {
 			const mi = this.windows.indexOf(modal);
 			const wi = this.windows.indexOf(win);
-			if (wi < mi) return false; // behind the modal window
+			if (wi === -1 || wi < mi) return false; // behind the modal window
 		}
 		if (this.orderFront(win)) {
-			win.setFocused(win.focusedView());
-			return true;
+			if (win === this.gameWin) this.services.setEventFlag?.(EventFlags.CONTROL);
+			return !win.isDisabled();
 		}
 		return false;
 	}
 
-	/** PresentModalWindow (WindowManager.cpp). */
+	/** PresentModalWindow (WindowManager.cpp:132–148). */
 	presentModalWindow(win) {
 		if (!this.isOpenWindow(win)) return false;
 		this.orderFront(win);
 		win.setDisabled(false);
 		win.setFlags(WindowFlags.Modal, BitOp.OR);
+		if (win.flags & WindowFlags.Borderless && (win.flags & WindowFlags.NoSounds) === 0) {
+			this.services.playDefaultSound?.("DS_WINDOW_OPEN", "GUI");
+		}
 		return true;
 	}
 
-	/** DestroyClosedWindows (WindowManager.cpp) — purge windows marked closed. */
+	/** DestroyClosedWindows (WindowManager.cpp:111–124) — drop the queued
+	 * windows once no callback is running inside them. A JS object is freed by
+	 * GC, so all that remains here is detaching it from the manager; the
+	 * scripting-ref purge (View.cpp:35–47) already happened in CloseWindow.
+	 * Called from MakeWindow (WindowManager.cpp:246) like upstream. */
 	destroyClosedWindows() {
-		this.windows = this.windows.filter((w) => !w.closed);
+		const doomed = this.closedWindows;
+		this.closedWindows = [];
+		for (const win of doomed) win.manager = null;
 	}
 
 	/** MarkAllDirty (WindowManager.cpp). */

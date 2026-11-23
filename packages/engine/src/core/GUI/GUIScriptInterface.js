@@ -75,6 +75,12 @@ export function getWindow(id = 0, group = "") {
 	return ref instanceof WindowScriptingRef ? ref.getObject() : null;
 }
 
+/** GemRB.GetView (plugins/GUIScript/GUIScript.cpp:1129–1159) with a string alias
+ * — any view alias in the group with that id; the id defaults to 0. */
+export function getScriptingView(group, id = 0) {
+	return ScriptEngine.getScriptingRef(group, id)?.getObject() ?? null;
+}
+
 /** GUIScriptInterface::GetViews (core/GUI/GUIScriptInterface.cpp:45–57) — every
  * view aliased into a scripting group, in registration order. */
 export function getViews(group) {

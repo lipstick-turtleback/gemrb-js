@@ -1217,3 +1217,71 @@ so a negative offset grows the mask beyond every position (no scroll), whereas
 the earlier positive value shifted it and made the world drift to the top-left
 for every mouse position. The engine law itself stays faithful — the positive
 offset case is still pinned in `gamecontrol-input.test.js`.
+
+## 2026-11-24 — LoadWindow stack made faithful; GUICommonWindows.py ported (r1039)
+
+The focus/close/top-window machinery the authored HUD scripts share is now the
+GemRB law instead of host improvisation.
+
+- **LoadWindow stack** (`core/GUI/GUIFactory.cpp:14–22`, `core/GUI/WindowManager.cpp:87–100`,
+  `plugins/CHUImporter/CHUImporter.cpp:377–495`, `plugins/GUIScript/GUIScript.cpp:527–529`):
+  `GUIFactory` is a real class again (winPack/winmgr, SetWindowManager, the three
+  plugin hooks) and `CHUImporter` extends it — LoadWindowPack reads the CHU through
+  the sync `getBytes(IE_CHU_CLASS_ID)` seam (missing pack logged), GetWindow scans
+  authored window ids and instantiates them with the manager, GetWindowsCount
+  reports the pack size. `WindowManager.loadWindow` loads the pack, reuses an
+  existing `(pack, id)` alias, then folds the GUIScript binding's RGBA flag in:
+  AlphaChannel OR, SetPosition, FocusWindow.
+- **Window close/focus** (`core/GUI/Window.cpp:27–71,212–219,293–314`): Close fires
+  the Closed handler only while the window still has a scripting ref; DestroyOnClose
+  clears the refs then CloseWindow, otherwise OrderBack + hide; trackingView and
+  hoverView drop. FocusLost/FocusGained call the window handlers with `this`;
+  HasFocus/Focus sit on the manager's focus target. TrySetFocus now only tells the
+  views (DidUnFocus/DidFocus) — the earlier port wrongly fired window-level
+  handlers from a control focus change.
+- **WindowManager** (`core/GUI/WindowManager.cpp:111–124,132–148,161–181,194–244,252–310`):
+  FocusWindow refuses below the topmost modal (`wi === -1 || wi < mi`), raises
+  EF_CONTROL when the game window is focused and reports the disabled state;
+  OrderRelativeTo resets TooltipTime, recomputes tracking/hover at the pointer and
+  hands FocusLost/FocusGained across a front change; CloseWindow queues the window
+  in `closedWindows`, plays DS_WINDOW_CLOSE for borderless modals, redraws and
+  focuses (manual FocusGained) the revealed front window and hides/disables the
+  closed one; MakeWindow runs DestroyClosedWindows; PresentModalWindow plays
+  DS_WINDOW_OPEN. **Deviation:** the scripting-ref purge of the closed subtree
+  (`View.cpp:35–47`) runs in CloseWindow rather than at the deferred deletion,
+  because several engines can live in one JS process while the alias registry is
+  process-wide (GemRB has one Game per process). Without it, a second boot's
+  `(pack, id)` control aliases collide with the first boot's closed windows and
+  resolve to stale controls.
+- **GUICommonWindows.py** (`GUIScripts/GUICommonWindows.py:112–379`): new
+  `GUICommonWindows.js` ports GetActorPortrait/UpdateAnimation/class-kit titles,
+  SetSelectionChangeHandler, CloseTopWindow/TopWindowClosed, DefaultWinPos,
+  CreateTopWinLoader (WIN_TOP focus guard, AlphaChannel NAND, initer, selection
+  handler + GainedFocus re-run, top window swap, pause state via GamePause(3,1) and
+  restore via GamePause(1,3), selected option button + OPTBTN, Return-To-Game,
+  GAMEWIN disable, ACTWIN/MSGWIN hide), SetTopWindow, OpenWindowOnce/ToggleWindow
+  (store gate), SnapPortraitWindow, the portrait press/shift/drag handlers,
+  SelectionChanged (SetActionLevel(UAW_STANDARD), UpdateActionsWindow or
+  UpdateMageSchool, UpdatePortraitWindow, Container.CloseContainerWindow, handler,
+  MenuWindow.UpdateMenuWindowControls) and the wait-for-disc/PST-death/always-run
+  helpers. Host seams (LoadWindow, GetView, vars, GamePause, UpdatePortraitWindow,
+  UpdateMageSchool, CloseContainerWindow, SnapPortraitWindow, open inventory,
+  execute string) are optional and logged when absent (rule 12); the pieces whose
+  Python modules are not ported yet (PortraitWindow.SnapPortraitWindow,
+  UpdatePortraitWindow, UpdateMageSchool) stay on those seams.
+- **Module-level GUI script surface**: `ActionsWindow.setActionLevel` /
+  `updateActionsWindow` now exist as the bound-bar registry
+  (`ActionsWindow.py:384,1665–1668`) so GUICommonWindows can drive the bar without
+  a host closure. `GemRB.GetView` (`GUIScript.cpp:1129–1159`) is
+  `getScriptingView(group, id = 0)`.
+- **MenuWindow**: the invented pressed-state polling is gone — `bindMenuWindow`
+  only advances the Clock.UpdateClock dial; the option button states belong to the
+  top-window open/close law and SelectionChanged.
+
+Pinned by `gui-common-windows.test.js` (synthetic CHUI packs: GUIFactory/CHUImporter
+stack, LoadWindow anchoring/alias reuse, the full top-window law with focus guard
+and pause bookkeeping, deferred closed-window destruction + alias reuse across
+managers, OpenWindowOnce/ToggleWindow store gate, selection/portrait laws,
+DefaultWinPos), the updated `gui-control-window.test.js` focus/close expectations
+and the real-data `save-filesystem.test.js` first-boot/second-boot biography round
+trip (the regression that exposed the stale-alias purge).

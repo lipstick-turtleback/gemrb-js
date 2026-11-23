@@ -1,0 +1,512 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUICommonWindows.py — shared code for managing top
+// windows (the sidebar windows opened from the left menu pane), the selection
+// change handler they install, and the portrait-pane selection/drag laws.
+//
+// Port seam: the GUI scripts take a `svc` object instead of the GemRB module:
+//   game (Interface), gameData, gs
+//   getView(group, id?)           GemRB.GetView
+//   getVar(name) / setVar(n, v)   GemRB.GetVar/SetVar (GUI dictionary)
+//   getString(ref), getSystemVariable(id), getWindowPack()
+//   loadWindow(id, pack, pos)     WindowManager.loadWindow (GemRB.LoadWindow)
+//   gamePause(mode, flags)        GemRB.GamePause
+//   gameSelectPC / gameSelectPCSingle / gameGetSelectedPCSingle /
+//   gameGetFirstSelectedPC / gameIsPCSelected / gameSwapPCs / actOnPC
+//   gameControl.{getTargetMode}, gameControlSetScreenFlags, gameControlToggleAlwaysRun
+//   updatePortraitWindow, updateMageSchool, closeContainerWindow, snapPortraitWindow,
+//   openInventoryWindow, executeString, getSingleSelection
+
+import { ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { WindowAction, WindowFlags } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { IE } from "../includes/ie_stats.js";
+import { setActionLevel, updateActionsWindow } from "./ActionsWindow.js";
+import { updateClock } from "./Clock.js";
+import { isGameGUIHidden } from "./CommonWindow.js";
+import { updateMenuWindowControls } from "./MenuWindow.js";
+
+// GUIDefines.py:155–161, 188–189, 193, 231, 316–317, 345–348.
+const WINDOW_TOP = 0x01;
+const WINDOW_HCENTER = 0x0c;
+const WINDOW_CENTER = 0x0f;
+const SF_CENTERONACTOR = 0;
+const TARGET_MODE_NONE = 0;
+const SELECT_REPLACE = 0x01;
+const SV_WIDTH = 1;
+const SV_HEIGHT = 2;
+const UAW_STANDARD = 0;
+const GE_SNAP_PORTWIN = 64;
+const MODAL_SHADOW_GRAY = 1;
+const GTV_INT = 1;
+const RES_2DA = "2DA";
+
+/** SelectionChangeHandler (GUICommonWindows.py:112) — installed by an open top
+ * window; while set, portrait presses only change the single selection. */
+let selectionChangeHandler = null;
+
+/** CreateTopWinLoader.PauseState (GUICommonWindows.py:148, 203) — the pause state
+ * captured when a pausing top window opened (restored when it closes). */
+let pauseState = null;
+
+/** DragButton (GUICommonWindows.py:303) — the portrait press that began a drag. */
+let dragButton = null;
+
+/** DiscWindow (GUICommonWindows.py:17) — the PST "insert disc" window. */
+let discWindow = null;
+
+/** GetView (GUICommonWindows.py uses GemRB.GetView everywhere) — scripting
+ * aliases first, then the host's named-view seam for hand-built HUD windows. */
+function getView(group, id = 0, svc = null) {
+	return getScriptingView(group, id) ?? svc?.getView?.(group, id) ?? null;
+}
+
+export function getSelectionChangeHandler() {
+	return selectionChangeHandler;
+}
+
+/** Read the bound value of a CHU control (`btn.Value` upstream). */
+function controlValue(btn) {
+	return btn?.getValue?.() ?? 0;
+}
+
+/** Table cell as a number (TableMgr GetValue with GTV_INT/GTV_REF). */
+function tableInt(table, row, col) {
+	if (!table || row == null || row < 0) return 0;
+	const c = table.getColumnIndex(col);
+	return c < 0 ? 0 : table.queryFieldUnsigned(row, c);
+}
+
+/** GetActorPortrait (GUICommonWindows.py:21–29) — PST only: the Pdolls column. */
+export function getActorPortrait(actor, which, svc) {
+	// only the lowest byte is meaningful here (OneByteAnimID)
+	const animId = (actor.getStat(IE.IE_ANIMATION_ID) ?? 0) & 255;
+	const row = `0x${animId.toString(16).toUpperCase().padStart(2, "0")}`;
+	const pdolls = svc.gameData?.loadTable?.("Pdolls") ?? null;
+	const index = pdolls?.getRowIndex?.(row) ?? -1;
+	return tableInt(pdolls, index, which);
+}
+
+/** UpdateAnimation (GUICommonWindows.py:31–65) — the EF_UPDATEANIM callback (PST):
+ * recompute the actor's ANIMATION_ID from its quick-slot weapon and Specific. */
+export function updateAnimation(svc) {
+	if (!svc.hasResource?.("ANIMS", RES_2DA, true)) {
+		// FIXME upstream: make a simpler version for non-pst too
+		Log(LogLevel.DEBUG, "GUICommonWindows", "UpdateAnimation: no ANIMS table, skipping");
+		return;
+	}
+	const pc = svc.gameGetSelectedPCSingle?.();
+	if (!pc) {
+		Log(LogLevel.WARNING, "GUICommonWindows", "UpdateAnimation without a single selection");
+		return;
+	}
+	const disguise = svc.getVar?.("APPEARANCE") ?? 0;
+	let animId = "";
+	if (disguise === 2)
+		animId = "DR"; // dustman
+	else if (disguise === 1)
+		animId = "ZO"; // zombie
+	else {
+		const slot = svc.getEquippedQuickSlot?.(pc) ?? 0;
+		const item = svc.getSlotItem?.(pc, slot) ?? null;
+		if (item) {
+			const header = svc.getItem?.(item.ItemResRef) ?? null;
+			if (header) animId = header.AnimationType ?? "";
+		}
+	}
+	const bios = svc.gameData?.loadTable?.("BIOS") ?? null;
+	const specific = pc.getStat(IE.IE_SPECIFIC) ?? 0;
+	const avatarName = bios?.getRowName?.(specific) ?? "";
+	const anims = svc.gameData?.loadTable?.("ANIMS") ?? null;
+	if (!anims || !avatarName) return;
+	const row = animId === "" ? "*" : animId;
+	const value = tableInt(anims, anims.getRowIndex?.(avatarName) ?? -1, row);
+	if (value < 0) return;
+	svc.setPlayerStat?.(pc, IE.IE_ANIMATION_ID, value);
+}
+
+/** GetActorRaceTitle (GUICommonWindows.py:68–72) — IWD2 race upper-case strref. */
+export function getActorRaceTitle(actor, svc) {
+	const raceName = svc.getRaceRowName?.(actor) ?? "";
+	const races = svc.gameData?.loadTable?.("races") ?? null;
+	return tableInt(races, races?.getRowIndex?.(raceName) ?? -1, "UPPERCASE");
+}
+
+/** GetKitIndex (GUICommonWindows.py:75–93) — IWD2 kit row for a primary class. */
+export function getKitIndex(actor, classIndex, svc) {
+	const kit = actor.getStat(IE.IE_KIT) ?? 0;
+	const classText = svc.gameData?.loadTable?.("clastext") ?? null;
+	const classes = svc.gameData?.loadTable?.("classes") ?? null;
+	if (!classText || !classes) {
+		Log(LogLevel.WARNING, "GUICommonWindows", "GetKitIndex: missing clastext/classes tables");
+		return 0;
+	}
+	const classId = tableInt(classText, classIndex, "CLASSID");
+	// skip the primary classes: in IWD2 classes and kits share the table
+	const kitOffset = classes.findTableValue("CLASS", 7);
+	let kitIndex = -1;
+	for (let ci = kitOffset; ci >= 0 && ci < classes.getRowCount(); ci++) {
+		const rowName = classes.getRowName(ci);
+		const baseClass = tableInt(classes, ci, "CLASS");
+		const textRow = classText.getRowIndex(rowName);
+		if (baseClass === classId && (kit & tableInt(classText, textRow, "CLASSID")) !== 0) {
+			// FIXME upstream: this returns the last kit only; multikit values unneeded
+			kitIndex = ci;
+		}
+	}
+	return kitIndex === -1 ? 0 : kitIndex;
+}
+
+/** GetActorClassTitle (GUICommonWindows.py:95–110) — IWD2 class title. */
+export function getActorClassTitle(actor, classIndex, svc) {
+	const classTitle = actor.getStat(IE.IE_TITLE1) ?? 0;
+	if (classTitle) return classTitle;
+	const kitIndex = getKitIndex(actor, classIndex, svc);
+	const classes = svc.gameData?.loadTable?.("classes") ?? null;
+	const classText = svc.gameData?.loadTable?.("clastext") ?? null;
+	const row = kitIndex === 0 ? classIndex : kitIndex;
+	const className = classes?.getRowName?.(row) ?? "";
+	const title = tableInt(classText, classText?.getRowIndex?.(className) ?? -1, "LOWER");
+	return title === "*" ? 0 : title;
+}
+
+/** SetSelectionChangeHandler (GUICommonWindows.py:112–128) — switching from a
+ * walking to a non-walking environment keeps the first selected PC as the
+ * single selection. (The upstream commented-out guard is a no-op condition;
+ * the enabled line is the `not current and new` transition below.) */
+export function setSelectionChangeHandler(handler, svc) {
+	if (!selectionChangeHandler && handler) {
+		const sel = svc.gameGetFirstSelectedPC?.();
+		if (sel) svc.gameSelectPCSingle?.(sel);
+	}
+	selectionChangeHandler = handler;
+}
+
+/** CloseTopWindow (GUICommonWindows.py:130–135) — only the focused top window
+ * may be closed; the pause dial is refreshed afterwards. */
+export function closeTopWindow(svc) {
+	const window = getView("WIN_TOP", 0, svc);
+	if (window?.hasFocus?.()) {
+		window.close();
+		updateClock(svc);
+	}
+}
+
+/** TopWindowClosed (GUICommonWindows.py:137–167) — the close half of the
+ * top-window law: unpress the remembered option button, press Return-to-Game,
+ * restore the pause state, re-enable GAMEWIN, show the action/message bars,
+ * un-snap the portrait pane, drop the selection handler and refresh the HUD. */
+export function topWindowClosed(window, svc) {
+	const optwin = getView("OPTWIN", 0, svc);
+	const btnId = svc.getVar?.("OPTBTN") ?? 0;
+	const button = optwin?.getControl?.(btnId) ?? null;
+	if (button) button.setState(ButtonState.UNPRESSED);
+	const rtgbtn = optwin?.getControl?.(0) ?? null; // return to game button
+	if (rtgbtn) rtgbtn.setState(ButtonState.SELECTED);
+	Log(LogLevel.DEBUG, "GUICommonWindows", "TopWindowClosed: pause state {}", pauseState);
+	if (pauseState !== null) svc.gamePause?.(pauseState, 3);
+
+	getView("GAMEWIN", 0, svc)?.setDisabled(false);
+
+	const iewd = Boolean(svc.isIWD2) || Boolean(svc.isPST);
+	if (!isGameGUIHidden(svc.game) && getView("ACTWIN", 0, svc) && !iewd) {
+		getView("ACTWIN", 0, svc)?.setVisible(true);
+		getView("MSGWIN", 0, svc)?.setVisible(true);
+	}
+	const invFeedback = getView("MsgSys", 1, svc);
+	if (svc.isIWD2 && invFeedback) {
+		getView("MSGWIN", 0, svc)?.removeSubview(invFeedback);
+		getView("MsgSys", 0, svc)?.setVisible(true);
+	}
+	snapPortraitWindow(false, svc);
+	setSelectionChangeHandler(null, svc);
+	selectionChanged(svc);
+}
+
+/** DefaultWinPos (GUICommonWindows.py:169–174) — IWD2 and small PST screens
+ * pin the top windows to the top center; everything else centers them. */
+export function defaultWinPos(svc) {
+	if (svc.isIWD2) return WINDOW_TOP | WINDOW_HCENTER;
+	if (svc.isPST && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) < 480 + 73)
+		return WINDOW_TOP | WINDOW_HCENTER;
+	return WINDOW_CENTER;
+}
+
+/**
+ * CreateTopWinLoader (GUICommonWindows.py:176–229) — the factory every
+ * `Open*Window = CreateTopWinLoader(...)` binding is built from. The returned
+ * closure takes the pressed option button (or null) and honors the top-window
+ * focus guard, the WF_ALPHA_CHANNEL reset, the initer, the WIN_TOP alias, the
+ * pause bookkeeping, the option-button pressed state and the HUD decluttering.
+ */
+export function createTopWinLoader(
+	svc,
+	id,
+	pack,
+	loader,
+	initer = null,
+	selectionHandler = null,
+	pause = false,
+	pos = defaultWinPos(svc),
+) {
+	const ret = (btn = null) => {
+		const topwin = getView("WIN_TOP", 0, svc);
+		// we cannot close the current WIN_TOP unless it has focus
+		if (topwin && topwin.hasFocus?.() === false) {
+			Log(LogLevel.DEBUG, "GUICommonWindows", "top window {} left open: it has no focus", id);
+			return null;
+		}
+
+		const window = loader(id, pack, pos);
+		if (window) {
+			// set this before calling initer so initer can change it if it wants
+			window.setFlags(WindowFlags.AlphaChannel, BitOp.NAND);
+			initer?.(window);
+			if (selectionHandler) {
+				selectionHandler(window);
+				window.setEventHandler(WindowAction.GainedFocus, () => {
+					selectionHandler(window);
+				});
+			}
+			setTopWindow(window, selectionHandler, svc);
+			window.setEventHandler(WindowAction.Closed, () => topWindowClosed(window, svc));
+
+			if (pause) {
+				// PauseState = GamePause(3, 1) queries the current pause state
+				pauseState = Number(svc.gamePause?.(3, 1) ?? 0);
+				svc.gamePause?.(1, 3); // pause (quiet + forced)
+			} else {
+				pauseState = null;
+			}
+
+			const optwin = getView("OPTWIN", 0, svc);
+			if (optwin) {
+				if (btn) {
+					btn.setState(ButtonState.SELECTED);
+					svc.setVar?.("OPTBTN", btn.controlId);
+				}
+				const rtgbtn = optwin.getControl?.(0) ?? null; // return to game button
+				if (rtgbtn) rtgbtn.setState(ButtonState.UNPRESSED);
+			}
+
+			getView("GAMEWIN", 0, svc)?.setDisabled(true);
+
+			const iewd = Boolean(svc.isIWD2) || Boolean(svc.isPST);
+			// hide some windows to declutter higher resolutions and avoid interaction
+			if (!isGameGUIHidden(svc.game) && getView("ACTWIN", 0, svc) && !iewd) {
+				getView("ACTWIN", 0, svc)?.setVisible(false);
+				getView("MSGWIN", 0, svc)?.setVisible(false);
+			}
+		}
+		return window;
+	};
+	return ret;
+}
+
+/** SetTopWindow (GUICommonWindows.py:231–268) — make `window` the WIN_TOP,
+ * closing the previous one (which runs its TopWindowClosed), then alias, focus,
+ * snap the portrait pane and install the selection handler. */
+export function setTopWindow(window, selectionHandler = null, svc) {
+	const topwin = getView("WIN_TOP", 0, svc);
+	if (topwin === window) return;
+
+	const pc = svc.gameGetSelectedPCSingle?.() ?? null;
+
+	let preserveSelection = false;
+	if (topwin) {
+		topwin.close(); // invalidates topwin, so keep using a different variable
+		preserveSelection = true;
+	}
+
+	if (window) {
+		viewAddAlias(window, "WIN_TOP", 0, false);
+		window.focus?.();
+
+		updateClock(svc);
+		snapPortraitWindow(true, svc);
+
+		const handler = selectionHandler ? () => selectionHandler(window) : null;
+		setSelectionChangeHandler(handler, svc);
+		// we are going to another topwin, so preserve the selection
+		if (preserveSelection && pc) svc.gameSelectPCSingle?.(pc);
+	} else {
+		setSelectionChangeHandler(null, svc);
+	}
+}
+
+/** OpenWindowOnce (GUICommonWindows.py:270–277) — focus an already open window,
+ * otherwise load it. */
+export function openWindowOnce(id, pack, pos = WINDOW_CENTER, svc) {
+	const window = getView(pack, id, svc);
+	if (window) {
+		window.focus?.();
+		return null;
+	}
+	return svc.loadWindow?.(id, pack, pos) ?? null;
+}
+
+/** ToggleWindow (GUICommonWindows.py:279–291) — close the open window (refreshing
+ * the pause dial), otherwise load it; a store blocks toggling anything else. */
+export function toggleWindow(id, pack, pos = WINDOW_CENTER, svc) {
+	// do nothing while in a store
+	if (getView("WIN_STORE", 0, svc)) return null;
+
+	const window = getView(pack, id, svc);
+	if (window) {
+		window.close();
+		updateClock(svc);
+		return null;
+	}
+	return svc.loadWindow?.(id, pack, pos) ?? null;
+}
+
+/** SnapPortraitWindow (GUICommonWindows.py:293–304) — PST/IWD2 and <=800-px
+ * screens never snap; the GUIEnhancements GE_SNAP_PORTWIN bit gates it on. */
+export function snapPortraitWindow(snap, svc) {
+	if (svc.isPST || svc.isIWD2) return; // not using a vertical window
+	if (((svc.getVar?.("GUIEnhancements") ?? 0) & GE_SNAP_PORTWIN) === 0 && snap) return;
+	if ((svc.getSystemVariable?.(SV_WIDTH) ?? 0) <= 800) return; // pointless
+	if (svc.snapPortraitWindow) svc.snapPortraitWindow(snap);
+	else {
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"SnapPortraitWindow({}): PortraitWindow.SnapPortraitWindow not ported",
+			snap,
+		);
+	}
+}
+
+/** OpenInventoryWindowClick (GUICommonWindows.py:306–309). */
+export function openInventoryWindowClick(btn, svc) {
+	svc.gameSelectPC?.(controlValue(btn), true, SELECT_REPLACE);
+	if (svc.openInventoryWindow) svc.openInventoryWindow();
+	else Log(LogLevel.WARNING, "GUICommonWindows", "OpenInventoryWindow is not wired");
+}
+
+/** ButtonDragSourceHandler (GUICommonWindows.py:312–314). */
+export function buttonDragSourceHandler(btn) {
+	dragButton = btn;
+}
+
+/** ButtonDragDestHandler (GUICommonWindows.py:315–329) — portrait-to-portrait
+ * drops swap party order; a drag with no source dropped on a portrait hands the
+ * dragged item to that PC. */
+export function buttonDragDestHandler(btn, svc) {
+	const pcID = controlValue(btn);
+	// DragButton is null for item drags started by clicking (not dragging) an item
+	if (dragButton) {
+		if (dragButton.varName === "portrait" && btn?.varName === "portrait") {
+			svc.gameSwapPCs?.(controlValue(dragButton), pcID);
+		}
+	} else if (btn?.varName === "portrait") {
+		svc.onDropItemToPC?.(pcID); // InventoryCommon.OnDropItemToPC
+	}
+	dragButton = null;
+}
+
+/** PortraitButtonOnPress (GUICommonWindows.py:331–348) — with a target mode
+ * active the press acts on the PC; otherwise it selects (a top window's handler
+ * narrows it to a single selection, and re-clicking centers the view). */
+export function portraitButtonOnPress(btn, svc) {
+	const pcID = controlValue(btn);
+	if ((svc.gameControl?.getTargetMode?.() ?? TARGET_MODE_NONE) !== TARGET_MODE_NONE) {
+		svc.actOnPC?.(pcID);
+		return;
+	}
+	if (!selectionChangeHandler) {
+		if (svc.gameIsPCSelected?.(pcID)) svc.gameControlSetScreenFlags?.(SF_CENTERONACTOR, BitOp.OR);
+		svc.gameSelectPC?.(pcID, true, SELECT_REPLACE);
+	} else {
+		svc.gameSelectPCSingle?.(pcID);
+	}
+}
+
+/** PortraitButtonOnShiftPress (GUICommonWindows.py:350–359) — shift-click
+ * toggles the PC in the selection (single selection while a top window runs). */
+export function portraitButtonOnShiftPress(btn, svc) {
+	const pcID = controlValue(btn);
+	if (!selectionChangeHandler) {
+		svc.gameSelectPC?.(pcID, !svc.gameIsPCSelected?.(pcID));
+	} else {
+		svc.gameSelectPCSingle?.(pcID);
+	}
+}
+
+/** SelectionChanged (GUICommonWindows.py:361–379) — run by the Game class when
+ * the PC selection changes: reset the action bar, refresh the portraits, close
+ * the container window, then the open top window's own handler and the menu. */
+export function selectionChanged(svc) {
+	setActionLevel(UAW_STANDARD);
+	if (!selectionChangeHandler) {
+		updateActionsWindow();
+	} else {
+		const pc = svc.gameGetSelectedPCSingle?.() ?? null;
+		if (svc.updateMageSchool) svc.updateMageSchool(pc);
+		else Log(LogLevel.DEBUG, "GUICommonWindows", "SelectionChanged: UpdateMageSchool not ported");
+	}
+
+	if (svc.updatePortraitWindow) svc.updatePortraitWindow();
+	else Log(LogLevel.DEBUG, "GUICommonWindows", "SelectionChanged: UpdatePortraitWindow not ported");
+	if (svc.closeContainerWindow) svc.closeContainerWindow();
+	else
+		Log(
+			LogLevel.DEBUG,
+			"GUICommonWindows",
+			"SelectionChanged: Container.CloseContainerWindow not ported",
+		);
+
+	if (selectionChangeHandler) selectionChangeHandler();
+	updateMenuWindowControls(svc);
+}
+
+/** OpenWaitForDiscWindow (GUICommonWindows.py:381–402) — PST's insert-disc box
+ * (a second call closes it). */
+export function openWaitForDiscWindow(discNum, svc) {
+	if (discWindow) {
+		discWindow.close();
+		discWindow = null;
+		return;
+	}
+	discWindow = svc.loadWindow?.(0, "GUIID", WINDOW_CENTER) ?? null;
+	if (!discWindow) {
+		Log(LogLevel.ERROR, "GUICommonWindows", "OpenWaitForDiscWindow: GUIID window unavailable");
+		return;
+	}
+	const label = discWindow.getControl?.(0) ?? null;
+	const discPath = "XX:";
+	const text = `${svc.getString?.(31483)} ${discNum} ${svc.getString?.(31569)} ${discPath}\n${svc.getString?.(49152)}`;
+	label?.setText?.(text);
+}
+
+/** ToggleAlwaysRun (GUICommonWindows.py:404–405). */
+export function toggleAlwaysRun(svc) {
+	svc.gameControlToggleAlwaysRun?.();
+}
+
+/** OpenPSTDeathWindow (GUICommonWindows.py:407–423) — PST's finale death screen
+ * reuses the main error window; the confirm button runs EndCredits(). */
+export function openPSTDeathWindow(svc) {
+	if (!svc.isPST) return;
+	const window = svc.loadWindow?.(25, svc.getWindowPack?.(), WINDOW_CENTER) ?? null;
+	if (!window) {
+		Log(LogLevel.ERROR, "GUICommonWindows", "OpenPSTDeathWindow: window 25 unavailable");
+		return;
+	}
+	// GetControl(0xfffffff) upstream, "-1 in the CHU": the authored id is 0xffffffff
+	const label =
+		window.getControl?.(0xffffffff) ??
+		window.getControl?.(-1) ??
+		window.getControl?.(0x0fffffff) ??
+		null;
+	label?.setText?.(48155);
+	const button = window.getControl?.(1) ?? null;
+	button?.setText?.(1403);
+	button?.setAction?.(ControlAction.Click, () => svc.executeString?.("EndCredits()"));
+	window.displayModal?.(MODAL_SHADOW_GRAY);
+}
+
+export { GTV_INT, WINDOW_CENTER, WINDOW_HCENTER, WINDOW_TOP };

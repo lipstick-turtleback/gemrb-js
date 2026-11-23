@@ -112,6 +112,9 @@ function canUseActionButton(pc, btnType) {
 	return capability > 0;
 }
 
+let boundActionsWindow = null;
+let boundVars = null;
+
 /** Bind the GUIW action bar (OpenActionsWindowControls, ActionsWindow.py:127–131).
  * svc: { gs, game, isEE, getFont, gc, pressQuickWeapon, spellCast, useItem,
  *        vars, playSound(ref) }. */
@@ -925,8 +928,7 @@ export function bindActionsWindow(win, svc) {
 	}
 
 	let lastSnapshot = [];
-	let lastSelection = [];
-	/** UpdateActionsWindow (ActionsWindow.py:384–547). */
+	let lastSelection = []; /** UpdateActionsWindow (ActionsWindow.py:384–547). */
 	function refresh() {
 		const selected = game.selected.length;
 		const pc = selected === 1 ? firstSelected() : null;
@@ -1006,7 +1008,7 @@ export function bindActionsWindow(win, svc) {
 	}
 
 	refresh();
-	return {
+	const api = {
 		refresh,
 		// SetActionIcon registers the row's function key (GUIScript.cpp:10563–10564).
 		pressButton(index) {
@@ -1014,4 +1016,30 @@ export function bindActionsWindow(win, svc) {
 			return button?.isVisible() && button.performAction(ControlAction.Click);
 		},
 	};
+	// ActionsWindow.py binds SetActionLevel/UpdateActionsWindow as module globals;
+	// the registry keeps that module-level surface for GUICommonWindows.
+	boundActionsWindow = api;
+	boundVars = vars;
+	return api;
+}
+
+/** SetActionLevel (ActionsWindow.py:1665–1668) — module-level form: park the
+ * level in the GUI dictionary for the bound bar's next refresh. */
+export function setActionLevel(level) {
+	if (!boundVars) {
+		Log(LogLevel.WARNING, "ActionsWindow", "setActionLevel({}) with no bound action bar", level);
+		return false;
+	}
+	boundVars.set("ActionLevel", level);
+	if (level === UAW.STANDARD) boundVars.set("SettingButtons", 0);
+	return true;
+}
+
+/** UpdateActionsWindow (ActionsWindow.py:384) — redraw the bound action bar. */
+export function updateActionsWindow() {
+	if (!boundActionsWindow) {
+		Log(LogLevel.WARNING, "ActionsWindow", "updateActionsWindow with no bound action bar");
+		return false;
+	}
+	return boundActionsWindow.refresh();
 }

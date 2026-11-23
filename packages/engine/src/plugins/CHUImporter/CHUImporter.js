@@ -22,6 +22,7 @@
 
 import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
+import { GUIFactory } from "../../core/GUI/GUIFactory.js";
 import {
 	registerScriptableControl,
 	registerScriptableWindow,
@@ -42,11 +43,14 @@ import {
 } from "../../core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log as Log } from "../../core/Logging/Logging.js";
 import { mainLogger } from "../../core/Logging/MainLogger.js";
 import { Point, Region } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
+import { SClassID } from "../../includes/SClassID.js";
 
 export const CHU_HEADER_SIZE = 20;
 export const CHU_WINDOW_SIZE = 0x1c;
@@ -500,4 +504,66 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 		}
 	}
 	return win;
+}
+
+/**
+ * CHUImporter (plugins/CHUImporter/CHUImporter.cpp) — the concrete GUIFactory:
+ * holds the currently loaded window pack and instantiates its windows on demand.
+ * `services` are the CHUImporter services createWindowFromChu takes (strings,
+ * fonts, MOS/BAM lookups, feature flags) plus `getBytes(ref, type)` — the sync
+ * GameData::GetResourceStream seam (ResourceManager.cpp:166) — and the
+ * `windowManager` that owns the created windows.
+ */
+export class CHUImporter extends GUIFactory {
+	constructor(services = {}) {
+		super();
+		this.services = services;
+		this.chu = null;
+	}
+
+	/** LoadWindowPack (CHUImporter.cpp:479–495) — read the pack CHU through the
+	 * GameData stream (IE_CHU_CLASS_ID). A ref that is already loaded is a no-op;
+	 * a missing or undecodable pack is logged and refused (rule 12). */
+	loadWindowPack(ref) {
+		if (ref === this.winPack && this.chu) return true;
+		const bytes = this.services.getBytes?.(ref, SClassID.IE_CHU_CLASS_ID) ?? null;
+		if (!bytes) {
+			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot find {}.chu!", ref);
+			return false;
+		}
+		let chu = null;
+		try {
+			chu = parseChu(bytes, ref);
+		} catch (e) {
+			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot load {}.chu! ({})", ref, e?.message ?? e);
+			return false;
+		}
+		if (!chu) {
+			Log(LogLevel.ERROR, "CHUImporter", "Error: Cannot load {}.chu!", ref);
+			return false;
+		}
+		this.chu = chu;
+		this.winPack = ref;
+		return true;
+	}
+
+	/** GetWindowsCount (CHUImporter.cpp:477). */
+	getWindowsCount() {
+		return this.chu?.windows?.length ?? 0;
+	}
+
+	/** GetWindow (CHUImporter.cpp:377–475) — scan the loaded pack for the authored
+	 * window id, then instantiate it (controls + scripting aliases) in the manager. */
+	getWindow(wid) {
+		if (!this.chu) {
+			Log(LogLevel.ERROR, "CHUImporter", "No data stream to read from, skipping controls");
+			return null;
+		}
+		const index = this.chu.windows.findIndex((w) => w.windowId === wid);
+		if (index < 0) return null;
+		return createWindowFromChu(this.chu, index, {
+			...this.services,
+			windowManager: this.winmgr ?? this.services.windowManager,
+		});
+	}
 }

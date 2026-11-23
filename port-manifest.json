@@ -1191,6 +1191,17 @@
 			"status": "in-progress",
 			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
 			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
+		},
+		{
+			"source": "GUIScripts/GUICommonWindows.py:112–379 + GUIScripts/ActionsWindow.py:384,1665–1668 (shared top-window machinery)",
+			"target": "packages/engine/src/GUIScripts/GUICommonWindows.js + packages/engine/src/core/GUI/{GUIFactory,WindowManager,Window,GUIScriptInterface}.js + packages/engine/src/plugins/CHUImporter/CHUImporter.js + packages/engine/src/GUIScripts/ActionsWindow.js",
+			"status": "in-progress",
+			"notes": "r1039: top-window loaders, WIN_TOP close/restore with pause bookkeeping, OpenWindowOnce/ToggleWindow, portrait press/shift/drag, SelectionChanged and SnapPortraitWindow, driven through documented svc seams; module-level setActionLevel/updateActionsWindow and getScriptingView added for the GUI scripts. Pending: host wiring in apps/game and the Python modules behind SnapPortraitWindow/UpdatePortraitWindow/UpdateMageSchool.",
+			"tests": [
+				"packages/engine/test/gui-common-windows.test.js",
+				"packages/engine/test/gui-control-window.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			]
 		}
 	],
 	"splitTargets": {
