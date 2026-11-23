@@ -12,6 +12,47 @@ function findUnsignedRow(table, column, value, start = 0) {
 	return -1;
 }
 
+/**
+ * GetWindowPack (GUICommon.py:21–71) — pick the GUIW* CHU window pack by screen
+ * size and resource presence. GemRB reads SV_WIDTH/SV_HEIGHT from the video
+ * driver (GUIScript.cpp:7481–7494 → VideoDriver::GetWidth/Height); our engine
+ * has no video driver, so the host passes its screen dimensions through the
+ * `width`/`height` params (port seam, docs/engine/decisions.md). `hasChu` is
+ * the HasResource("GUIW##", RES_CHU, 1) seam — GameData::exists silent
+ * (ResourceManager.cpp:120–163). PST/BG1 (GUICommon.py:25–28) and the
+ * widescreen-mod branch (:42–46) are ported but boot only supports BG2, so
+ * the game checks arrive as flags the host derives from the game type.
+ */
+export function getWindowPack({
+	width,
+	height,
+	isPST = false,
+	isBG1 = false,
+	isAnyEE = false,
+	hasWideScreenMod = false,
+	hasChu,
+}) {
+	const defaultPack = isPST ? "GUIWORLD" : "GUIW"; // GUICommon.py:25–28
+	// GUICommon.py:42–46: the widescreen mod only ever modifies guiw08/guiw10.
+	if (hasWideScreenMod) {
+		if (isBG1 || isPST) return defaultPack;
+		return "GUIW10";
+	}
+	if (isAnyEE) {
+		// GUICommon.py:48–71. guiw12/16/20-variants aside, the EE chain is
+		// 20 → 19 → 13 → 10; the commented-out 09/08/12/16 bands are dead
+		// upstream code ("misaligned message window", "very incomplete").
+		if (height >= 1500 && hasChu("GUIW20")) return "GUIW20";
+		if (height >= 768 && width >= 1920 && hasChu("GUIW19")) return "GUIW19";
+		if (height >= 768 && width > 1200 && hasChu("GUIW13")) return "GUIW13";
+		return "GUIW10";
+	}
+	if (height >= 768 && hasChu("GUIW10")) return "GUIW10"; // GUICommon.py:62–63
+	if (height >= 600 && hasChu("GUIW08")) return "GUIW08"; // GUICommon.py:64–65
+	// fallback to the smallest resolution (GUICommon.py:68)
+	return defaultPack;
+}
+
 /** GetActorClassTitle (GUICommon.py:263–303) for the BG2 class tables. */
 export function getActorClassTitle(actor, gameData, getString) {
 	const title = actor.getStat(IE.IE_TITLE1);

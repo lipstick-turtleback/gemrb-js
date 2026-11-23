@@ -5,12 +5,13 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { TextAreaFlags } from "../core/GUI/TextArea.js";
+import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { AutoresizeFlags } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Point, Region } from "../core/Region.js";
+import { Color } from "../core/RGBAColor.js";
 
 /** GS_* screen flags (GUIDefines.py:176–184) — bits of Game.ControlStatus. */
 export const GS = Object.freeze({
@@ -50,9 +51,12 @@ function mwBG(size, pack, getBackgroundSprite) {
 export function bindMessageWindow(win, svc) {
 	const { game, pack, getBackgroundSprite } = svc;
 	const area = win.getControl(1);
-	// OnLoad: autoscroll + history (MessageWindow.py:28–29). The dialog option
-	// colors (TA_COLOR_OPTIONS/HOVER) arrive with the in-textarea dialog port.
+	// OnLoad: autoscroll + history (MessageWindow.py:28–29).
 	area.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.OR);
+	// OnLoad option colors (MessageWindow.py:34–35): ColorWhite/ColorRed
+	// (GUIDefines.py:70,72) into TA_COLOR_OPTIONS/TA_COLOR_HOVER.
+	area.setColor(new Color(0xff0000ff), COLOR_TYPE.OPTIONS);
+	area.setColor(new Color(0xffffffff), COLOR_TYPE.HOVER);
 
 	const expand = win.getControl(0);
 	const contract = win.getControl(3);

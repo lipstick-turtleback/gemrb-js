@@ -22,6 +22,7 @@ import {
 	GS,
 	GUIColors,
 	gameplayOptionDefaults,
+	getWindowPack,
 	HCStrings,
 	IE,
 	IF,
@@ -1490,45 +1491,54 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 	};
 	eng.guiHooks.updateActionBar = () => bottomPane?.refresh();
-	// MessageWindow.py:51–63 places GUIW windows 0 and 1 on the viewport edges.
-	// The browser scales the authored panes to the stage height at any aspect ratio.
+	// MessageWindow.py:22–63 loads the window pack chosen by
+	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
+	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
+	// mode; our port seam is the stage's CSS pixels (docs/engine/decisions.md).
 	void (async () => {
-		const packs = eng.isEE ? ["GUIW13", "GUIW10", "GUIW"] : ["GUIW08", "GUIW"];
-		for (const pack of packs) {
-			const panes = await Promise.all([0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })));
-			if (panes.some((pane) => !pane)) continue;
-			hudPanes = panes;
-			for (const pane of hudPanes) pane.attach(stage);
-			stage.classList.add("has-chu-hud");
-			// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
-			// stacked below, bottom-center.
-			const bottom = await renderGuiWindow(eng, pack, 12, {
-				bottom: {
-					screenHeight: hudPanes[0].window.frame.h,
-					optionsWin: hudPanes[0].window,
-					portraitWin: hudPanes[1].window,
-					canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
-					onPaneChange: () => {
-						hudPanes[0].repaint();
-						hudPanes[1].repaint();
-					},
-					playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
-				},
-			});
-			if (bottom) {
-				bottomPane = bottom;
-				guiwPack = pack;
-				for (const markup of messageBuffer) bottom.appendMessage(markup);
-				messageBuffer.length = 0;
-				bottom.attach(stage);
-				// The authored message pane is the game log now; close the interim drawer.
-				if (gameLog.isOpen()) gameLog.toggle();
-			} else {
-				mainLogger.warning("GUI", "Could not load authored bottom panel");
-			}
+		const pack = getWindowPack({
+			width: stage.clientWidth,
+			height: stage.clientHeight,
+			isAnyEE: eng.isEE, // GameCheck.IsAnyEE (GameCheck.py), boot-derived
+			// GemRB.HasResource("GUIW##", RES_CHU, 1) → GameData::exists
+			// silent (ResourceManager.cpp:120–163).
+			hasChu: (name) => eng.gameData.exists(name, TYPE_BY_EXT.chu, true),
+		});
+		const panes = await Promise.all([0, 1].map((id) => renderGuiWindow(eng, pack, id, { hud })));
+		if (panes.some((pane) => !pane)) {
+			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);
 			return;
 		}
-		mainLogger.warning("GUI", "Could not load authored HUD windows");
+		hudPanes = panes;
+		for (const pane of hudPanes) pane.attach(stage);
+		stage.classList.add("has-chu-hud");
+		// MessageWindow.py:22–47: the medium message pane (12) with the action bar (3)
+		// stacked below, bottom-center.
+		const bottom = await renderGuiWindow(eng, pack, 12, {
+			bottom: {
+				screenHeight: hudPanes[0].window.frame.h,
+				optionsWin: hudPanes[0].window,
+				portraitWin: hudPanes[1].window,
+				canUseActions: () => eng.canIssuePlayerCommand() && !isWorldInputBlocked(),
+				onPaneChange: () => {
+					hudPanes[0].repaint();
+					hudPanes[1].repaint();
+				},
+				playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
+			},
+		});
+		if (bottom) {
+			bottomPane = bottom;
+			window.__grbPane = bottom; // debug handle
+			guiwPack = pack;
+			for (const markup of messageBuffer) bottom.appendMessage(markup);
+			messageBuffer.length = 0;
+			bottom.attach(stage);
+			// The authored message pane is the game log now; close the interim drawer.
+			if (gameLog.isOpen()) gameLog.toggle();
+		} else {
+			mainLogger.warning("GUI", `Could not load authored bottom panel from ${pack}`);
+		}
 	})().catch((error) =>
 		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
 	);

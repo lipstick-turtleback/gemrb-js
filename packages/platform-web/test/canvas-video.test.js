@@ -160,6 +160,28 @@ test("driver: the display buffer wraps the canvas at its size", () => {
 	assert.equal(video.display.size().w, 640);
 });
 
+test("driver: resize() follows a grown display and reopens the full screen clip", () => {
+	// Law the message-window host relies on: when the pane canvas grows
+	// (SetMWSize small→large, MessageWindow.py:133–155) and this canvas *is* the
+	// Video display, resize() must update screenSize and reset screenClip
+	// (setScreenClip(null) = full screen, Video.cpp:148–158), else everything
+	// below the old height is silently clipped (View blits hit an empty rect).
+	const { video, log } = driver();
+	assert.deepEqual(video.screenClip, new Region(0, 0, 320, 200));
+	video.resize(1024, 237);
+	assert.deepEqual(video.screenClip, new Region(0, 0, 1024, 237));
+	// A button blit in the grown area must survive the clip (not w=h=0).
+	const r = video.clippedDrawingRect(new Region(725, 177, 22, 22));
+	assert.deepEqual({ w: r.w, h: r.h }, { w: 22, h: 22 });
+	video.pushDrawingBuffer(video.display);
+	log.length = 0;
+	video.blitSprite(spr(), new Point(725, 177), null, 0);
+	assert.ok(
+		log.some((c) => c[0] === "drawImage"),
+		"blit must reach the display ctx",
+	);
+});
+
 test("driver: a mirrored, half-transparent blit flips around the destination", () => {
 	const { video, log } = driver();
 	video.pushDrawingBuffer(video.display);

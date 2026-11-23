@@ -220,7 +220,7 @@ export { Label, LabelFlags } from "./core/GUI/Label.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { ScrollView } from "./core/GUI/ScrollView.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";
-export { TextArea, TextAreaFlags } from "./core/GUI/TextArea.js";
+export { COLOR_TYPE, TextArea, TextAreaFlags } from "./core/GUI/TextArea.js";
 export { TextEdit } from "./core/GUI/TextEdit.js";
 export {
 	Font,
@@ -787,6 +787,7 @@ export {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 export { bindActionsWindow } from "./GUIScripts/ActionsWindow.js";
+export { getWindowPack } from "./GUIScripts/GUICommon.js";
 export {
 	closeInventoryWindow,
 	initInventoryWindow,

@@ -1285,7 +1285,7 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-11-22",
+		"ledgerGenerated": "2026-11-23",
 		"round": 982,
 		"updated": "2026-11-21",
 		"strategy": "docs/engine/full-port-roadmap.md",
@@ -1355,7 +1355,7 @@
 			"id": "authored-bg2-gui",
 			"priority": "P1",
 			"title": "Wire authored BG2 windows and GUI scripts",
-			"detail": "Inventory and Records open from the HUD and standard hotkeys. GUIINV binds equipment, cursor swaps, stack splitting, ground piles, party transfers, item details, ability selection and paperdoll rendering. Records Information and Biography plus Load, Save, and the GUIOPT Gameplay and Autopause dialogs are wired. GUISTORE shopping and containers bind selection, buy/sell and free transfers, item descriptions and quantities. The authored merchant Steal service uses the selected thief, stock selection and backpack checks, and closes on a caught attempt. Thieving shows its action hotkey and selected mode. PickPockets uses both actors’ circles for approach distance. The GUIW main screen is authored: left menu pane (MenuWindow.py), right portrait pane (PortraitWindow.py), bottom action bar (ActionsWindow.py standard/group rows, target modes, modal toggles, quick weapons/spells/items) and message window (MessageWindow.py small/medium/large sizing, autoscroll history, pane minimize). Cast/Innate and Use open the authored paged spell and equipment sub-rows. GUIBTACT state frames, Quick Loot, formation presets, casting restrictions, targeting filters and sub-row cancellation are wired. The remaining left HUD gaps are Map, Journal and authored spellbook windows. Remaining: GUIOPT fully authored (Gameplay/Autopause/Feedback/Audio/Video/Quit), specialist item actions, authored store service tabs and direct purchases into a bag, Records level-up (engine levelUp seam)/export/dual-class/reform/kit buttons labeled and state-gated; the LevelUp selection sub-windows and DualClass window (LevelUp info window done) (Export window done) pending, message-window speaker color/markup and DisplayMessage token resolution. Assess partial GUI seam files. The bottom HUD passes artwork and empty-space clicks to the world. The message pane starts compact in new campaigns, grows upward on demand or during dialogue, and is hidden with the action bar behind authored top windows. The browser caps its width at 110% of the action window and renders the two as separate passive surfaces. The world and GUI use the engine-selected BAM cursor, and world labels project the engine overhead queue.",
+			"detail": "Inventory and Records open from the HUD and standard hotkeys. GUIINV binds equipment, cursor swaps, stack splitting, ground piles, party transfers, item details, ability selection and paperdoll rendering. Records Information and Biography plus Load, Save, and the GUIOPT Gameplay and Autopause dialogs are wired. GUISTORE shopping and containers bind selection, buy/sell and free transfers, item descriptions and quantities. The authored merchant Steal service uses the selected thief, stock selection and backpack checks, and closes on a caught attempt. Thieving shows its action hotkey and selected mode. PickPockets uses both actors’ circles for approach distance. The GUIW main screen is authored: left menu pane (MenuWindow.py), right portrait pane (PortraitWindow.py), bottom action bar (ActionsWindow.py standard/group rows, target modes, modal toggles, quick weapons/spells/items) and message window (MessageWindow.py small/medium/large sizing, autoscroll history, pane minimize). Cast/Innate and Use open the authored paged spell and equipment sub-rows. GUIBTACT state frames, Quick Loot, formation presets, casting restrictions, targeting filters and sub-row cancellation are wired. The remaining left HUD gaps are Map, Journal and authored spellbook windows. Remaining: GUIOPT fully authored (Gameplay/Autopause/Feedback/Audio/Video/Quit), specialist item actions, authored store service tabs and direct purchases into a bag, Records level-up (engine levelUp seam)/export/dual-class/reform/kit buttons labeled and state-gated; the LevelUp selection sub-windows and DualClass window (LevelUp info window done) (Export window done) pending, message-window speaker color/markup and DisplayMessage token resolution. Assess partial GUI seam files. The bottom HUD passes artwork and empty-space clicks to the world. The message pane starts compact in new campaigns, grows upward on demand or during dialogue, and is hidden with the action bar behind authored top windows. The browser caps its width at 110% of the action window and renders the two as separate passive surfaces. The world and GUI use the engine-selected BAM cursor, and world labels project the engine overhead queue. The pane canvas and overlay now follow every SetMWSize growth through the pane video resize so post-growth blits survive the screen clip, and GetWindowPack/MWinBG background selection follows the authored ladder incl. the GUIW08 fallback when GUIW10 art is absent (specs/message-window-hud.md display-resize + MWinBG laws).",
 			"cites": [
 				"GUIINV.py",
 				"GUISTORE.py",
@@ -1375,7 +1375,12 @@
 				"GUIScript.cpp:10462–10487,10544–10560,10646–10723",
 				"GUICommonWindows.py:154–156,215–218,343–353",
 				"MessageWindow.py",
-				"Clock.py"
+				"Clock.py",
+				"MessageWindow.py:85–122,133–174,237",
+				"ScrollView.cpp:111–258",
+				"GUICommon.py:21–71",
+				"View.cpp:187,204–237",
+				"Video.cpp:54–69,148–158"
 			],
 			"source": "docs/engine/specs/bitmap-resources.md"
 		},

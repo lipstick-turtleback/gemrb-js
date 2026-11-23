@@ -27,6 +27,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
 		"esbuild": "^0.28.2",
+		"playwright": "^1.65.1",
 		"prettier": "^3.10.1",
 		"puppeteer-core": "^25.17.0"
 	},

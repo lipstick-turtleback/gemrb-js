@@ -514,12 +514,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const footer = store || bottom ? createWindow(winIndexFor(3)) : null;
 	const actionLayout = chu.windows[winIndexFor(3)];
 	const messageLayout = chu.windows[winIndexFor(12)];
-	// In the gameplay layout the log is slightly wider than the action bar.
-	// Cap the wider EE CHU message pane while preserving the original action art scale.
-	const messageWidth = Math.min(
-		messageLayout?.width ?? w.width,
-		Math.round((actionLayout?.width ?? w.width) * 1.1),
-	);
+	// MessageWindow.py loads the pack's authored windows; GemRB never rescales
+	// them (GUICommon.GetWindowPack picked the pack for the screen size), so
+	// the pane keeps its authored CHU width.
+	const messageWidth = messageLayout?.width ?? w.width;
 	const hudWidth =
 		Math.max(messageWidth, actionLayout?.width ?? 0) +
 		(chu.windows[winIndexFor(0)]?.width ?? 0) +
@@ -889,21 +887,9 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		if (!ctrl.isVisible()) return;
 		const origin = ctrl.convertPointToWindow(new Point());
 		const frame = new Region(origin.x + x, origin.y + y, ctrl.frame.w, ctrl.frame.h);
-		if (bottom && ctrl === win && frame.w < w.width && ctrl.background) {
-			// Crop the middle of the MOS to keep both authored edges and the frame's
-			// original pixel scale. The message contents wrap to the narrower pane.
-			const sprite = ctrl.background;
-			const origin = new Point(frame.x + sprite.Frame.x, frame.y + sprite.Frame.y);
-			const left = Math.trunc(frame.w / 2);
-			video.blitSprite(sprite, origin, new Region(frame.x, frame.y, left, frame.h));
-			video.blitSprite(
-				sprite,
-				new Point(origin.x - (w.width - frame.w), origin.y),
-				new Region(frame.x + left, frame.y, frame.w - left, frame.h),
-			);
-		} else {
-			ctrl.drawBackground(video, frame);
-		}
+		// View::DrawBackground (View.cpp:204–237): solid fill, then the MOS at its
+		// authored position — no crop, no stretch (MOSImporter carries no offsets).
+		ctrl.drawBackground(video, frame);
 		if (
 			drawLabels &&
 			ctrl.ControlType === ControlType.LABEL &&
@@ -990,10 +976,17 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		messageBinding?.refresh();
 		if (bottom) {
 			// SetMWSize keeps the bottom edge fixed (MessageWindow.py:154–164).
+			const paneWidth = win.frame.w;
 			const paneHeight = win.frame.h;
-			if (canvas.height !== paneHeight) {
+			if (canvas.width !== paneWidth || canvas.height !== paneHeight) {
+				canvas.width = paneWidth;
 				canvas.height = paneHeight;
+				overlay.style.width = `${paneWidth}px`;
 				overlay.style.height = `${paneHeight}px`;
+				// This canvas IS the pane's Video display: follow the growth so
+				// screenClip covers the whole pane. Our seam for upstream's
+				// ResizeSDLViewport (Interface.cpp:1094) after a GUI resize.
+				mainVideo.resize(paneWidth, paneHeight);
 			}
 		}
 		overlay.dispatchEvent(new Event("chu-repaint"));

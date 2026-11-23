@@ -370,5 +370,6 @@ gives an audit sequence and evidence format for comparing those rules with GemRB
 | [specs/journal.md](./specs/journal.md)                                                   | journal entries, sections, quest grouping                                                    |
 | [specs/feature-audit.md](./specs/feature-audit.md)                                       | playable-slice audit, integrated opening encounter                                           |
 | [specs/mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay-rule audit sequence + evidence format                                               |
+| [specs/message-window-hud.md](./specs/message-window-hud.md)                             | message-window CHU geometry, MWinBG art, scrollbar + display resize laws                     |
 | [archive/implementation-plan.md](./archive/implementation-plan.md)                       | (historical) early build/test order and mock boundaries                                      |
 | [parity-recheck-plan.md](./parity-recheck-plan.md)                                       | recursive code-vs-GemRB parity re-audit                                                      |

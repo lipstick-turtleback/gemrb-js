@@ -629,3 +629,25 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   other script actions (`GSUtils.cpp:960–979`). The departure effect is
   added once, on the source map. If destination preparation fails, the
   actor stays in the source and the following script actions can run.
+
+## 2026-11-23 — Message-window display resize law; AR0604 dialog pane fixed
+
+- The AR0604 (Aerie) dialog pane dropped the expand/contract buttons and the
+  bottom frame row while the CHU geometry was verified correct. Root cause:
+  each pane canvas _is_ its own `Video` display, and when `SetMWSize` grew
+  the SMALL pane to LARGE (`MessageWindow.py:133–174`, `MessageWindow.py:237`
+  dialogue path) the host resized the canvas but never followed with
+  `video.resize()`, so `screenClip` kept the pre-growth height 109 and
+  `clippedDrawingRect` (`Video.cpp:54–69`, `Video.cpp:148–158`) silently
+  zeroed every blit below it. `renderGuiWindow`'s repaint sync block now
+  resizes the pane video with the canvas — our thinnest seam for upstream's
+  viewport resize (`Interface.cpp:1094` `ResizeSDLViewport`). Pinned
+  headlessly by a `canvas-video.test.js` test; all laws recorded in the new
+  [`specs/message-window-hud.md`](specs/message-window-hud.md).
+- Data gap classified as lawful, not a bug: the BG2 demo lacks the `GUIW10`
+  message-window backgrounds (`guwbtp20`, `guwbtp30`, `guiwdmb0`), so
+  `MWinBG` (`MessageWindow.py:85–122`) falls back to the 800-px `GUIW08` art
+  inside the 1024-px `GUIW10` window and leaves a transparent right gutter —
+  GemRB with identical data draws the same. `GetWindowPack` takes the host
+  stage client size as the video dimensions (`GUICommon.py:21–71`): demo at
+  1280×900 resolves `GUIW10`, at 1280×800 `GUIW08`.

@@ -8,6 +8,8 @@
 // End GemRB port metadata
 
 import { BitOp } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { Control, ControlType } from "./Control.js";
@@ -22,6 +24,27 @@ export const TextAreaFlags = Object.freeze({
 	ClearHistory: 2, // purge old data as new data is added
 	Editable: 4, // text is editable
 });
+
+/** TextArea COLOR_TYPE indices (TextArea.h:115–123; the TA_COLOR_* mirrors at
+ * GUIDefines.py:63–68 the GUIScript passes to SetColor). */
+export const COLOR_TYPE = Object.freeze({
+	NORMAL: 0, // standard text color
+	INITIALS: 1,
+	BACKGROUND: 2,
+	OPTIONS: 3,
+	HOVER: 4,
+	SELECTED: 5,
+});
+
+/** COLOR_TYPE index → the `colors` slot key on TextArea. */
+const COLOR_KEY = {
+	[COLOR_TYPE.NORMAL]: "normal",
+	[COLOR_TYPE.INITIALS]: "initials",
+	[COLOR_TYPE.BACKGROUND]: "background",
+	[COLOR_TYPE.OPTIONS]: "options",
+	[COLOR_TYPE.HOVER]: "hover",
+	[COLOR_TYPE.SELECTED]: "selected",
+};
 
 /** TextArea::SpanSelector (TextArea.cpp:18–208) — a vertical stack of selectable
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
@@ -109,7 +132,12 @@ export class TextArea extends Control {
 		this.textColor = null;
 		// TextArea.cpp:217–219 — selectable-option palette (GUIColors TA_LB_*,
 		// vendored defaults; the host may override from displaymsg.getColor).
+		// TextArea.h:197 `colors[COLOR_TYPE_COUNT] = { ColorWhite }` — COLOR_NORMAL
+		// starts white; INITIALS/BACKGROUND take the zero Color (the port keeps
+		// BACKGROUND null as the "no background" sentinel for setColors).
 		this.colors = {
+			normal: new Color(0xffffffff),
+			initials: new Color(0),
 			options: new Color(0xd7d7d7ff),
 			hover: new Color(0xffb400ff),
 			selected: new Color(0x376400ff),
@@ -216,6 +244,29 @@ export class TextArea extends Control {
 		const resized = frame.w !== this.frame.w || frame.h !== this.frame.h;
 		super.setFrame(frame);
 		if (resized) this.updateTextFrame();
+	}
+
+	/** SetColor (TextArea.cpp:391–397) — recolor one palette slot, then refresh
+	 * the markup parser's base attributes and the text container's colors.
+	 * `attr` is a COLOR_TYPE index (the GUIScript's TA_COLOR_* value). The C++
+	 * asserts the index; the port logs and refuses instead (rule 12). */
+	setColor(color, attr) {
+		const key = COLOR_KEY[attr];
+		if (!key) {
+			Log(
+				LogLevel.Warning,
+				"TextArea",
+				"SetColor bad COLOR_TYPE %d (TextArea.cpp:393 asserts); colors untouched",
+				attr,
+			);
+			return;
+		}
+		this.colors[key] = color;
+		// TextArea.cpp:395 ResetAttributes(ftext, {normal,bg}, finit, {initials,bg});
+		// the port's parser signature carries no background (GemMarkup.js:62).
+		this.parser.resetAttributes(this.colors.normal, this.colors.initials);
+		// TextArea.cpp:396 textContainer->SetColors(normal, background)
+		this.textContainer.setColors(this.colors.normal, this.colors.background);
 	}
 
 	/** SetSelectOptions (TextArea.cpp:228–262) — install selectable dialog/listbox
