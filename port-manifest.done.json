@@ -858,15 +858,16 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets. · r1014: Control::CreateScriptingRef override (cpp:347–350) lands with the alias block; rest still uncensused. · r1020: ControlAction renumbered to the GUIDefines.py IE_ACT_* values the GUI scripts pass (Click 0, Drag 1, Hover 2, HoverBegin 3, HoverEnd 4, ValueChange 5, DragDrop* 6–8, CustomAction/EndReached 9); SetFocus/IsFocused; OnMouseEnter/OnMouseLeave perform HoverBegin/HoverEnd (:296–304). · r1021: Control.h:118/218 INVALID_VALUE default + SetValueRange (:136–141 skips an unset value) + UpdateState (:135) hook pinned. · r1025: dictionary binding ported — BindDictVariable/IsDictBound/UpdateStateForVar/DictVariable (cpp:101–106,179–204), SetValue writes the bound variable before ValueChange (cpp:119–132), UpdateDictValue applies GetDictOp (SET/XOR/OR/AND/NAND) and redraws the window (cpp:148–177), SetValueRange default max 0xffffffff (h:167), GetValue (h:162). Dictionary comes from the GUIScriptInterface seam (core->GetDictionary).",
+			"notes": "r961: shared bounded values and change-only ValueChange dispatch retain the slider's value API and drive vertical scrollbars. · r962: setting a null action removes its binding. · r965: Enter activates the bound default action on an enabled control. · r968: unmodified primary release dispatches the default click. · r998: GetInsetFrame (GUIClasses.py:124–133) for button selection-border insets. · r1014: Control::CreateScriptingRef override (cpp:347–350) lands with the alias block; rest still uncensused. · r1020: ControlAction renumbered to the GUIDefines.py IE_ACT_* values the GUI scripts pass (Click 0, Drag 1, Hover 2, HoverBegin 3, HoverEnd 4, ValueChange 5, DragDrop* 6–8, CustomAction/EndReached 9); SetFocus/IsFocused; OnMouseEnter/OnMouseLeave perform HoverBegin/HoverEnd (:296–304). · r1021: Control.h:118/218 INVALID_VALUE default + SetValueRange (:136–141 skips an unset value) + UpdateState (:135) hook pinned. · r1025: dictionary binding ported — BindDictVariable/IsDictBound/UpdateStateForVar/DictVariable (cpp:101–106,179–204), SetValue writes the bound variable before ValueChange (cpp:119–132), UpdateDictValue applies GetDictOp (SET/XOR/OR/AND/NAND) and redraws the window (cpp:148–177), SetValueRange default max 0xffffffff (h:167), GetValue (h:162). Dictionary comes from the GUIScriptInterface seam (core->GetDictionary). · r1032: SetAction/Scripting SetAction keyed by the packed ControlActionKey (Control.cpp:34–39, BuildKeyValue h:170–182), SetActionInterval retimes the live timer (:52–55), PerformAction() = ACTION_DEFAULT + the no-window WARNING (:58–92), FlagsChanged clears a disabled control's timer (:98–103), Clear/StartActionTimer via core->SetTimer with ActionRepeatDelay=250 then the control interval and the dict-bound SetValue refresh (:215–232), OnMouseUp/OnMouseDown dispatch (Click, mod, button, repeats) with the >1-repeats single-click fallback (:270–294), OnMouseEnter/Leave hover actions (:296–304), OnTouchDown/Up long-press → GEM_MB_MENU click (:306–347), OnKeyPress RETURN → PerformAction() (:326–333). JS selectors normalize: bare Click = the GUIClasses OnPress key (GUIClasses.py:269), RightClick/ShiftClick/ControlClick/DoubleClick strings = OnRightPress/OnShiftPress/OnDoublePress packed keys (GUIClasses.py:272–282). Remaining: DragOperation/AcceptsDragOperation/DragCursor (drag op slice).",
 			"tests": [
 				"packages/engine/test/gui-controls.test.js",
 				"packages/engine/test/gui-control-window.test.js",
 				"packages/engine/test/gui-tooltip.test.js",
 				"packages/engine/test/gui-dictvar.test.js",
-				"packages/engine/test/gui-scripting-controls.test.js"
+				"packages/engine/test/gui-scripting-controls.test.js",
+				"packages/engine/test/gui-control-actions.test.js"
 			],
-			"portPercent": null
+			"portPercent": 85
 		},
 		"core/GUI/Control.h": {
 			"loc": 232,
@@ -874,11 +875,12 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"notes": "r1031: Control type/Action enums + INVALID_VALUE + ControlID (h:121, default 0) ported in Control.js. Remaining header law: packed ControlActionKey (type/mod/button/count, h:188–208), action repeat timer (SetActionInterval/StartActionTimer/TracksMouseDown), drag operations (DragOperation/AcceptsDragOperation/DragCursor), QueryText default.",
+			"notes": "r1031: Control type/Action enums + INVALID_VALUE + ControlID (h:121, default 0) ported in Control.js. Remaining header law: drag operations (DragOperation/AcceptsDragOperation/DragCursor), QueryText default. r1032: ControlActionKey packing + repeatDelay/actionTimer members ported.",
 			"tests": [
-				"packages/engine/test/gui-controls.test.js"
+				"packages/engine/test/gui-controls.test.js",
+				"packages/engine/test/gui-control-actions.test.js"
 			],
-			"portPercent": 60
+			"portPercent": 80
 		},
 		"core/GUI/EventMgr.cpp": {
 			"loc": 536,

@@ -891,3 +891,48 @@ is the single EventMgr law.
   replacement (including the wrong-owner refusal), the global windowless group,
   and the CHUImporter integration incl. the linked scrollbar.
 - Gate: unit 2883/3091/208; with data 3052/3091/39.
+
+## 2026-11-23 — Control action keys + held-button repeat timer (r1032)
+
+`core/GUI/Control.cpp` action half, its `core->SetTimer` seam, and the CHU
+mouse-dispatch law.
+
+- **ControlActionKey** (`Control.h:170–182`, `Control.cpp:34–39`): handlers are
+  keyed by the packed 32-bit `type | mod<<8 | button<<16 | count<<24`, and
+  `PerformAction()` defaults to `ACTION_DEFAULT` = `(Click, 0, GEM_MB_ACTION, 1)`
+  (`Control.h:47`). The JS port keeps its plain selectors working by
+  normalizing them in `toActionKey`: a bare `ControlAction.Click` is the
+  GUIClasses `OnPress` sugar (`GUIClasses.py:269`), so it registers
+  `ACTION_DEFAULT`; the JS-only `RightClick`/`ShiftClick`/`ControlClick`/
+  `DoubleClick` strings register exactly the packed keys of `OnRightPress`/
+  `OnShiftPress`/`OnDoublePress` (`GUIClasses.py:272–282`); every other bare
+  `Action` enum is the zero-modifier key and anything above one byte is already
+  packed.
+- **Dispatch** (`cpp:270–294`): `OnMouseUp` builds `(Click, mod, button,
+  repeats)` from the event, performs it, and clears the action timer; a
+  multiple-click without its own handler re-dispatches with `repeats = 1`
+  (there is never a triple+ handler). `OnMouseDown` starts the repeat timer only
+  for a control with `repeatDelay` set and a handler for the held key.
+- **Repeat timer** (`cpp:215–232`, `:98–103`, `:52–55`): `StartActionTimer`
+  always starts at `ActionRepeatDelay` = 250 ms (`cpp:24`), then the handler
+  retimes the timer to the control's own `SetActionInterval` delay and re-applies
+  the dict-bound value before the stored action fires; `FlagsChanged` drops the
+  timer when the control is disabled. `SetActionInterval` shifts a live timer's
+  fire date like `Timer::SetInterval`.
+- **Timer seam**: `Interface::SetTimer` + the MainLoop timer deque
+  (`Interface.cpp:1030–1039` sweep, `:4232–4236` SetTimer) are ported in
+  `core/Interface.js` (`setTimer`/`updateTimers`) and driven from
+  `boot.js updateGameLoop` before `HandleEvents`, so held buttons repeat on the
+  real host.
+- **Touch/key**: `OnTouchDown/Up` (500 ms long-press timer → the
+  `GEM_MB_MENU` click, `cpp:306–347`) and `OnKeyPress` RETURN → `PerformAction()`
+  (`cpp:326–333`). Deviation: the short-tap `View::OnTouchDown/Up` forwarding is
+  omitted — the port has no base touch dispatch yet.
+- Known gap: `DragOperation`/`AcceptsDragOperation`/`DragCursor` (the drag-op
+  slice) remain unported; `Control.cpp` ledger stays `partial`.
+- **Tests:** `gui-control-actions.test.js` pins the packing law, selector
+  normalization, the release dispatch matrix (right/middle/modifiers/double and
+  the single-click fallback), the repeat timer (initial 250 ms, switch to the
+  control interval, release fire + clear, live retime), disable-clears-timer,
+  RETURN, and the touch long-press menu click.
+- Gate: unit 2891/3099/208; with data 3060/3099/39; biome clean; build:web OK.

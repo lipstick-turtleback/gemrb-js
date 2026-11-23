@@ -71,6 +71,7 @@ import {
 	setFontConfigResRefs,
 	summonCreature,
 	swapoutArea,
+	updateTimers,
 	writeGame,
 	writeWorldMap,
 } from "./core/Interface.js";
@@ -3046,6 +3047,9 @@ export async function bootEngine({
 
 	/** Interface.cpp:1892–1911,2466–2474 — timer permission precedes game scripts. */
 	function updateGameLoop() {
+		// The MainLoop sweeps its timer deque at the top of the frame (Interface.cpp:1030–1039;
+		// Control's held-button repeats ride these timers, see Control::StartActionTimer).
+		updateTimers(getMilliseconds());
 		handleEvents();
 		let advance = false;
 		if (gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS) timer.freeze();

@@ -8,12 +8,13 @@
 // End GemRB port metadata
 
 import { BitOp, setBits } from "../globals.js";
+import { setTimer } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Region } from "../Region.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { ControlScriptingRef, getGuiDictionary } from "./GUIScriptInterface.js";
-import { View } from "./View.js";
+import { View, ViewFlags } from "./View.js";
 
 /** IE_GUI_* control types (Control.h:13–24). */
 export const ControlType = Object.freeze({
@@ -57,8 +58,59 @@ export const ControlAction = Object.freeze({
 /** Control::INVALID_VALUE (Control.h:118) — unsigned value_t(-1). */
 export const INVALID_VALUE = 0xffffffff;
 
+/** ControlActionKey::BuildKeyValue (Control.h:170–182) — type, mod, button and
+ * count packed 8 bits each into the 32-bit ActionKey ("more than enough"). */
+export function controlActionKey(type, mod = 0, button = 0, count = 0) {
+	return (
+		((type & 0xff) | ((mod & 0xff) << 8) | ((button & 0xff) << 16) | ((count & 0xff) << 24)) >>> 0
+	);
+}
+
+/** ACTION_DEFAULT (Control.h:47) — Click, no modifier, primary button, once. */
+export const ACTION_DEFAULT_KEY = controlActionKey(ControlAction.Click, 0, GEM_MB.ACTION, 1);
+
+/** The packed keys behind GUIClasses.py's sugar helpers (GUIClasses.py:269–282):
+ * OnPress / OnRightPress / OnShiftPress / OnDoublePress. */
+const packedActionSelectors = {
+	[ControlAction.RightClick]: controlActionKey(ControlAction.Click, 0, GEM_MB.MENU, 1),
+	[ControlAction.ShiftClick]: controlActionKey(
+		ControlAction.Click,
+		GEM_MOD.SHIFT,
+		GEM_MB.ACTION,
+		1,
+	),
+	[ControlAction.ControlClick]: controlActionKey(
+		ControlAction.Click,
+		GEM_MOD.CTRL,
+		GEM_MB.ACTION,
+		1,
+	),
+	[ControlAction.DoubleClick]: controlActionKey(ControlAction.Click, 0, GEM_MB.ACTION, 2),
+};
+
+/** Normalize a JS-facing action selector to the packed ActionKey. A bare
+ * ControlAction.Click is the Python OnPress sugar (GUIClasses.py:269), so it maps
+ * to ACTION_DEFAULT; other bare Action enums and the GUIClasses string aliases map
+ * to ControlActionKey(type) via the C++ SetAction(handler, Action, button, mod,
+ * count) overload (Control.cpp:34–39); values above one byte are already packed. */
+function toActionKey(key) {
+	if (typeof key === "number") {
+		if (key > 0xff) return key >>> 0;
+		return key === ControlAction.Click ? ACTION_DEFAULT_KEY : controlActionKey(key);
+	}
+	const packed = packedActionSelectors[key];
+	if (packed !== undefined) return packed;
+	Log(LogLevel.ERROR, "GUI", "Unknown control action selector {}", key);
+	return ACTION_DEFAULT_KEY;
+}
+
 /** Control (Control.cpp) — a View with a type, value, tooltip and action handlers. */
 export class Control extends View {
+	/** Control::ActionRepeatDelay (Control.cpp:24) — the held-button repeat interval
+	 * (ms), used for the initial delay before switching to the control's own
+	 * SetActionInterval delay. */
+	static ActionRepeatDelay = 250;
+
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.INVALID;
@@ -68,6 +120,8 @@ export class Control extends View {
 		this.actions = new Map();
 		this.varName = null; // Control.h:220 — VarName; null = unbound
 		this.controlId = 0; // Control.h:121 — ControlID (the CHU-authored id)
+		this.repeatDelay = 0; // Control.h:209 — 0 = act on release only
+		this.actionTimer = null; // Control.h:211 — Timer* actionTimer
 	}
 
 	/** CreateScriptingRef (Control.cpp:347–350) — controls alias as ControlScriptingRef. */
@@ -168,37 +222,111 @@ export class Control extends View {
 		else this.updateStateForVar(this.varName, newValue);
 	}
 
-	/** SetAction / SupportsAction / PerformAction (Control.cpp:44–75). */
+	/** SetAction / SetActionInterval / SupportsAction / PerformAction
+	 * (Control.cpp:34–96) — every handler is keyed by the packed ActionKey. */
 	setAction(key, handler) {
-		if (handler) this.actions.set(key, handler);
-		else this.actions.delete(key);
+		const packed = toActionKey(key);
+		if (handler) this.actions.set(packed, handler);
+		else this.actions.delete(packed);
+	}
+	/** Control.cpp:52–55 — retime the live timer to the new interval. */
+	setActionInterval(interval) {
+		this.repeatDelay = interval;
+		if (this.actionTimer) this.actionTimer.setInterval(this.repeatDelay);
 	}
 	supportsAction(key) {
-		return this.actions.has(key);
+		return this.actions.has(toActionKey(key));
 	}
-	performAction(key) {
-		const h = this.actions.get(key);
-		if (!h || this.isDisabled()) return false;
+	performAction(key = ACTION_DEFAULT_KEY) {
+		if (this.isDisabled()) return false;
+		const h = this.actions.get(toActionKey(key));
+		if (!h) return false;
+		// a ScrollView's ScrollBar has no window set, something we rely on elsewhere
+		if (!this.window && this.ControlType !== ControlType.SCROLLBAR) {
+			Log(
+				LogLevel.WARNING,
+				"Control",
+				"Executing event handler for a control with no window. This most likely indicates a programming or scripting error.",
+			);
+		}
 		h(this);
 		return true;
 	}
 
-	/** Control.cpp:271–294, default unmodified primary action on release. */
-	onMouseDown() {
-		return true;
+	/** ClearActionTimer / StartActionTimer (Control.cpp:215–232). */
+	clearActionTimer() {
+		if (this.actionTimer) this.actionTimer.invalidate();
+		this.actionTimer = null;
 	}
+	startActionTimer(action, delay = 0) {
+		const handler = () => {
+			// switch to the control's actual repeat interval after the initial delay
+			this.setActionInterval(this.repeatDelay);
+			if (this.isDictBound()) this.setValue(this.getValue());
+			return action(this);
+		};
+		// always start with ActionRepeatDelay for a consistent first-fire delay
+		this.actionTimer = setTimer(handler, delay || Control.ActionRepeatDelay);
+	}
+
+	/** FlagsChanged (Control.cpp:98–103) — disabling a control drops its timer. */
+	flagsChanged(_oldFlags) {
+		if (this.actionTimer && this.flags & ViewFlags.Disabled) this.clearActionTimer();
+	}
+
+	/** OnMouseUp (Control.cpp:270–284) — keyed (Click, mod, button, repeats); a
+	 * multiple-click without its own handler falls back to a single click. */
 	onMouseUp(_point, event) {
-		if (event?.button === GEM_MB.MENU && !event.mod) {
-			this.performAction(ControlAction.RightClick);
-		} else if (event?.button === GEM_MB.ACTION) {
-			if (event.mod === GEM_MOD.SHIFT) this.performAction(ControlAction.ShiftClick);
-			else if (event.mod === GEM_MOD.CTRL) this.performAction(ControlAction.ControlClick);
-			else if (!event.mod) {
-				if (event.repeats === 2 && this.performAction(ControlAction.DoubleClick)) return true;
-				this.performAction(ControlAction.Click);
-			}
+		const key = controlActionKey(
+			ControlAction.Click,
+			event?.mod ?? 0,
+			event?.button ?? 0,
+			event?.repeats ?? 1,
+		);
+		if (this.supportsAction(key)) {
+			this.performAction(key);
+			this.clearActionTimer();
+		} else if ((event?.repeats ?? 1) > 1) {
+			// also try a single-click in case there is no doubleclick handler
+			// and there is never a triple+ click handler
+			this.onMouseUp(_point, { ...event, repeats: 1 });
 		}
-		return true;
+		return true; // always handled
+	}
+
+	/** OnMouseDown (Control.cpp:286–294) — a held key starts the repeat timer. */
+	onMouseDown(_point, event) {
+		const key = controlActionKey(
+			ControlAction.Click,
+			event?.mod ?? 0,
+			event?.button ?? 0,
+			event?.repeats ?? 1,
+		);
+		if (this.repeatDelay && this.supportsAction(key)) {
+			this.startActionTimer(this.actions.get(key));
+		}
+		return true; // always handled
+	}
+
+	/** OnTouchDown / OnTouchUp / HandleTouchActionTimer (Control.cpp:306–347):
+	 * a touch waits 500 ms, then switches the timer to the long-press timer which
+	 * sends the GEM_MB_MENU click. Deviation: the short-tap View::OnTouchDown/Up
+	 * forwarding is omitted — the port has no base touch dispatch yet. */
+	onTouchDown() {
+		this.startActionTimer((control) => control.handleTouchActionTimer(), 500);
+		return true; // always handled
+	}
+	onTouchUp(_te, _mod) {
+		if (this.actionTimer) {
+			this.clearActionTimer();
+			return true;
+		}
+		return false; // touch was already handled as a long press
+	}
+	handleTouchActionTimer() {
+		this.clearActionTimer();
+		const key = controlActionKey(ControlAction.Click, 0, GEM_MB.MENU, 1);
+		this.performAction(key);
 	}
 
 	/** SetFocus / IsFocused (Control.cpp:108–115). */
@@ -220,6 +348,6 @@ export class Control extends View {
 
 	/** OnKeyPress (Control.cpp:326–333) activates the default click action. */
 	onKeyPress(key) {
-		return key.keycode === GEM_KEY.RETURN && this.performAction(ControlAction.Click);
+		return key.keycode === GEM_KEY.RETURN && this.performAction();
 	}
 }

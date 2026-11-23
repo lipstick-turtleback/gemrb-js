@@ -37,6 +37,7 @@ import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
 import { dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
+import { Timer } from "./Timer.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
 export class SlotTable {
@@ -1112,4 +1113,33 @@ export function consumeControlFlag(game, flags, runGUIScript) {
 	flags.eventFlag &= ~EventFlags.CONTROL;
 	runGUIScript("MessageWindow", "UpdateControlStatus");
 	return true;
+}
+
+// --- Timers: Interface::SetTimer + the MainLoop timer deque ------------------
+// Interface.h:346 keeps `std::deque<Timer> timers`; SetTimer (Interface.cpp:4232–4236)
+// appends one and returns it, and the MainLoop (Interface.cpp:1030–1039) updates
+// every running timer once per frame, erasing the invalidated ones. The tick time
+// is passed in explicitly (platform time belongs to the host, like core/Timer.js).
+
+/** @type {Timer[]} */
+const timers = [];
+
+/** Interface::SetTimer (Interface.cpp:4232–4236) — repeats: -1 forever (the
+ * default, used by Control's action timer), >0 counts down, 0 fires once. */
+export function setTimer(handler, interval, repeats = -1) {
+	const timer = new Timer(interval, handler, repeats);
+	timers.push(timer);
+	return timer;
+}
+
+/** The timer sweep at the top of Interface::MainLoop's frame (Interface.cpp:1030–1039). */
+export function updateTimers(time = Date.now()) {
+	for (let i = 0; i < timers.length; ) {
+		if (timers[i].isRunning()) {
+			timers[i].update(time);
+			++i;
+		} else {
+			timers.splice(i, 1);
+		}
+	}
 }
