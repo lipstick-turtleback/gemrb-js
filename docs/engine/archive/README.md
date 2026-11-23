@@ -28,6 +28,8 @@ decision log is [decisions.md](../decisions.md).
 
 - [Decision log 2026-11-21, save writing, authored GUI and boot](decisions-2026-11-21-save-gui-and-boot.md)
 
+- [Decision log 2026-11-22, authored GUIW panel, options windows and proficiency flow](decisions-2026-11-22-authored-guiw-and-windows.md)
+
 The living [decision log](../decisions.md) is append-only but is archived here
 once it grows past ~500–700 lines: older entries are relocated verbatim into
 `decisions-rounds-X-Y.md`, never edited (owner directive, round 864).

@@ -36,6 +36,9 @@ export const ControlAction = Object.freeze({
 	CustomAction: 2,
 	DragDropCreate: 6,
 	DragDropDest: 8,
+	// EndReached (Button.h:83) = ACTION_CUSTOM(0) = CustomAction + 0 (Control.h:48) — the
+	// same numeric key upstream: Progressbar.h:36 and TextArea.h:220 Select share it too.
+	EndReached: 2,
 	// ControlActionKey (Control.cpp:271–282) variants of Click.
 	RightClick: "rightClick",
 	ShiftClick: "shiftClick",

@@ -7,12 +7,26 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { AnimationFlags } from "../Animation.js";
 import { BitOp, GFFlags } from "../globals.js";
-import { Point, Region } from "../Region.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+import { Point, Region, Size } from "../Region.js";
+import { Color, ColorBlack, ColorWhite } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
 import { GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { ColorAnimation, globalColorCycle } from "./GUIAnimation.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	PrintColors,
+} from "./TextSystem/Font.js";
 
 /** IE_GUI_BUTTON_* flags (Button.h:13–33). */
 export const ButtonFlags = Object.freeze({
@@ -34,6 +48,13 @@ export const ButtonFlags = Object.freeze({
 	HORIZONTAL: 0x00400000,
 	NO_TOOLTIP: 0x00800000,
 });
+
+/** IE_GUI_BUTTON_ALIGNMENT_FLAGS (Button.h:41): the four ALIGN_* bits OR-ed. */
+const ButtonAlignmentFlags =
+	ButtonFlags.ALIGN_LEFT |
+	ButtonFlags.ALIGN_RIGHT |
+	ButtonFlags.ALIGN_TOP |
+	ButtonFlags.ALIGN_BOTTOM;
 
 /** ButtonImage (Button.h:65–72). */
 export const ButtonImage = Object.freeze({
@@ -58,6 +79,9 @@ export const ButtonState = Object.freeze({
 
 /** Button (Button.cpp) — a Control with text + BAM image states + anchor. */
 export class Button extends Control {
+	/** drawLabel logs a missing font once per instance (host wiring guard, rule 12). */
+	#warnedNoFont = false;
+
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.BUTTON;
@@ -71,6 +95,26 @@ export class Button extends Control {
 		this.font = null; // SetFont (Button.cpp:391), e.g. NUMBER for stack counts
 		// ButtonBorder[MAX_NUM_BORDERS=3] (Button.h:55–63,176): selection/disabled overlays.
 		this.borders = Array(3).fill(null);
+		// hasText (Button.h:154) — set by SetText (Button.cpp:549–557); DrawLabel skips when false.
+		this.hasText = false;
+		this.textColor = new Color(ColorWhite.r, ColorWhite.g, ColorWhite.b, ColorWhite.a); // Button.h:157
+		this.textBGColor = new Color(ColorBlack.r, ColorBlack.g, ColorBlack.b, ColorBlack.a); // Button.h:158
+		// PushOffset = Point(2,2) (Button.h:174): pressed-state label/chrome nudge.
+		this.pushOffset = new Point(2, 2);
+		this.clipping = 1.0; // Clipping (Button.h:168): 0 = overlay over full button, 1 = none.
+		// overlayAnim value member (Button.h:170): default-constructed ColorAnimation is
+		// immediately ended (GUIAnimation.cpp:52), so it behaves as a no-op tint.
+		this.overlayAnim = new ColorAnimation();
+		this.animation = null; // Holder<SpriteAnimation> (Button.h:169); null = unset.
+		this.pulseBorder = false; // pulseBorder (Button.cpp:156).
+	}
+
+	/**
+	 * The DI clock seam for GetMilliseconds() (Button.cpp:100, 674): the engine has no
+	 * global core, so the host's clock arrives via manager.services (decision r1018).
+	 */
+	#clock() {
+		return this.window?.manager?.services?.getMilliseconds?.() ?? 0;
 	}
 
 	/** SetBorder (Button.cpp:369–378; GUIScript.cpp Button_SetBorder): the Python
@@ -101,6 +145,10 @@ export class Button extends Control {
 
 	setText(t) {
 		this.text = t;
+		// SetText (Button.cpp:549–557): hasText = Text.length()?1:0. DEVIATION: upstream
+		// transforms Text in place here (LOWERCASE else CAPS); the port keeps Text raw and
+		// transforms at draw time via buttonText() — DrawLabel prints buttonText().
+		this.hasText = Boolean(t && t.length);
 		this.markDirty();
 	}
 
@@ -110,6 +158,341 @@ export class Button extends Control {
 		this.setDisabled(state === ButtonState.DISABLED);
 		if (this.state === state) return;
 		this.state = state;
+		this.markDirty();
+	}
+
+	/** WillDraw (Button.cpp:85–93): a finished sprite animation becomes a static Picture. */
+	willDraw(video, drawFrame, clip) {
+		if (this.animation && this.animation.hasEnded()) {
+			const sprite = this.animation.current;
+			this.setAnimation(null);
+			this.setPicture(sprite);
+			this.performAction(ControlAction.EndReached);
+		}
+	}
+
+	/** DidDraw (Button.cpp:95–104): advance the time-based overlays each frame. */
+	didDraw(video, drawFrame, clip) {
+		const time = this.#clock();
+		if (this.overlayAnim?.isPlaying()) {
+			this.overlayAnim.next(time);
+		}
+		if (this.animation) {
+			this.animation.next(time);
+		}
+	}
+
+	/** DrawSelf (Button.cpp:107–240). DEVIATION: upstream's global core->HasFeature and
+	 * GlobalColorCycle are DI seams: hasFeature arrives via manager.services; the
+	 * globalColorCycle import ports GUIAnimation.cpp:17's global (advanced by the host
+	 * per frame, Interface.cpp:1061). */
+	drawSelf(video, drawFrame, clip) {
+		// Upstream mutates the pass-by-value rgn (PushOffset below); drawFrame is this
+		// view's own local in View::Draw, so the same mutation is safe and faithful.
+		let bf = BlitFlags.NONE;
+		let sepiaPic = false;
+		if (this.isDisabled()) {
+			if (this.window?.manager?.services?.hasFeature?.(GFFlags.GREY_DISABLED_CONTROLS)) {
+				bf |= BlitFlags.GREY;
+			} else {
+				sepiaPic = true;
+			}
+		}
+
+		// Button image (Button.cpp:122–145).
+		if (!(this.flags & ButtonFlags.NO_IMAGE)) {
+			let image = null;
+			switch (this.state) {
+				case ButtonState.FAKEPRESSED:
+				case ButtonState.PRESSED:
+					image = this.buttonImages[ButtonImage.Pressed];
+					break;
+				case ButtonState.SELECTED:
+					image = this.buttonImages[ButtonImage.Selected];
+					break;
+				case ButtonState.DISABLED:
+				case ButtonState.FAKEDISABLED:
+					image = this.buttonImages[ButtonImage.Disabled];
+					break;
+				default:
+					image = this.buttonImages[ButtonImage.Unpressed];
+					break;
+			}
+			const bf2 = this.flags & ButtonFlags.SHADE_BASE ? BlitFlags.HALFTRANS : BlitFlags.NONE;
+			if (image) {
+				video.blitSprite(image, new Point(drawFrame.x, drawFrame.y), null, bf | bf2);
+			}
+		}
+
+		if (this.state === ButtonState.PRESSED) {
+			// "shift the writing/border a bit" (Button.cpp:147–150)
+			drawFrame.x += this.pushOffset.x;
+			drawFrame.y += this.pushOffset.y;
+		}
+
+		// Button picture (Button.cpp:152–182). `picPos` stays declared for the (unused)
+		// later reads upstream; only the PICTURE branch touches it.
+		if (this.picture && this.flags & ButtonFlags.PICTURE) {
+			const picture = this.picture;
+			// Picture is drawn centered. C++ int division truncates toward zero.
+			const picPos = new Point(
+				Math.trunc(drawFrame.w / 2) - Math.trunc(picture.Frame.w / 2) + drawFrame.x,
+				Math.trunc(drawFrame.h / 2) - Math.trunc(picture.Frame.h / 2) + drawFrame.y,
+			);
+			if (this.flags & ButtonFlags.HORIZONTAL) {
+				picPos.x += picture.Frame.x;
+				picPos.y += picture.Frame.y;
+
+				// Clipping: 0 = overlay over full button, 1 = no overlay.
+				let overlayHeight = Math.trunc(picture.Frame.h * (1.0 - this.clipping));
+				if (overlayHeight < 0) overlayHeight = 0;
+				if (overlayHeight >= picture.Frame.h) overlayHeight = picture.Frame.h;
+				const buttonHeight = picture.Frame.h - overlayHeight;
+
+				if (overlayHeight) {
+					// TODO (upstream): "Add an option to add BlitFlags::GREY to the flags"
+					const col = this.overlayAnim.current ?? new Color();
+					video.blitGameSprite(picture, picPos, BlitFlags.COLOR_MOD, col);
+				}
+
+				const rb = new Region(picPos.x, picPos.y, picture.Frame.w, buttonHeight);
+				video.blitSprite(picture, new Point(rb.x, rb.y), rb, bf);
+			} else {
+				const r = new Region(
+					picPos.x,
+					picPos.y,
+					Math.trunc(picture.Frame.w * this.clipping),
+					picture.Frame.h,
+				);
+				if (sepiaPic) bf |= BlitFlags.SEPIA;
+				video.blitSprite(picture, new Point(picture.Frame.x + r.x, picture.Frame.y + r.y), r, bf);
+			}
+		}
+
+		// Button animation (Button.cpp:184–196).
+		if (this.animation) {
+			const animPicture = this.animation.current;
+			if (!animPicture) {
+				// DEVIATION: upstream dereferences Current() unconditionally (null = crash);
+				// logged and the animation blit skipped instead (rule 12: visible failure).
+				Log(LogLevel.ERROR, "Button", "animation of {} has no current frame", this.controlId ?? "");
+			} else {
+				const xOffs = Math.trunc(this.frame.w / 2) - Math.trunc(animPicture.Frame.w / 2);
+				const yOffs = Math.trunc(this.frame.h / 2) - Math.trunc(animPicture.Frame.h / 2);
+				const r = new Region(
+					drawFrame.x + xOffs,
+					drawFrame.y + yOffs,
+					Math.trunc(animPicture.Frame.w * this.clipping),
+					animPicture.Frame.h,
+				);
+				const bf2 =
+					this.animation.flags & AnimationFlags.BlendBlack
+						? BlitFlags.ONE_MINUS_DST
+						: BlitFlags.BLENDED;
+				if (this.flags & ButtonFlags.CENTER_PICTURES) {
+					video.blitSprite(
+						animPicture,
+						new Point(r.x + animPicture.Frame.x, r.y + animPicture.Frame.y),
+						r,
+						bf2,
+					);
+				} else {
+					video.blitSprite(animPicture, new Point(r.x, r.y), r, bf2);
+				}
+			}
+		}
+
+		// Composite pictures (paperdolls/description icons) (Button.cpp:198–222).
+		if (this.pictureList.length && this.flags & ButtonFlags.PICTURE) {
+			let iter = 0;
+			const first = this.pictureList[iter];
+			const offset = new Point();
+			if (this.flags & ButtonFlags.CENTER_PICTURES) {
+				// Center the hotspots of all pictures.
+				offset.x = Math.trunc(this.frame.w / 2);
+				offset.y = Math.trunc(this.frame.h / 2);
+			} else if (this.flags & ButtonFlags.BG1_PAPERDOLL) {
+				// Display as-is.
+			} else {
+				// Center the first picture, and align the rest to that.
+				offset.x = Math.trunc(this.frame.w / 2) - Math.trunc(first.Frame.w / 2) + first.Frame.x;
+				offset.y = Math.trunc(this.frame.h / 2) - Math.trunc(first.Frame.h / 2) + first.Frame.y;
+			}
+			const blitFlags = this.flags & ButtonFlags.HORIZONTAL ? BlitFlags.HALFTRANS : BlitFlags.NONE;
+			for (; iter < this.pictureList.length; ++iter) {
+				video.blitSprite(
+					this.pictureList[iter],
+					new Point(drawFrame.x + offset.x, drawFrame.y + offset.y),
+					null,
+					blitFlags,
+				);
+			}
+		}
+
+		// Button label (Button.cpp:224).
+		this.drawLabel(video, drawFrame);
+
+		if (!(this.flags & ButtonFlags.NO_IMAGE)) {
+			for (const border of this.borders) {
+				if (!border?.enabled) continue;
+				const frRect = border.rect;
+				const r = new Region(
+					new Point(drawFrame.x + frRect.x, drawFrame.y + frRect.y),
+					frRect.size,
+				);
+				if (this.pulseBorder && !border.filled) {
+					// GlobalColorCycle.Blend(ColorWhite, border.color) (Button.cpp:234).
+					const mix = globalColorCycle.blend(ColorWhite, border.color);
+					video.drawRect(r, mix, border.filled, BlitFlags.BLENDED);
+				} else {
+					video.drawRect(r, border.color, border.filled, BlitFlags.BLENDED);
+				}
+			}
+		}
+	}
+
+	/** DrawLabel (Button.cpp:243–312). DEVIATION: upstream prints the transformed Text;
+	 * the port prints buttonText() (raw Text + draw-time transform, see setText).
+	 * `video` is passed to Font::print (upstream uses the global VideoDriver there). */
+	drawLabel(video, rgn) {
+		if (!this.hasText) return;
+		// DEVIATION: upstream assumes a non-null font (ctor guarantees GetButtonFont());
+		// a missing font is a host wiring failure — logged, once per button.
+		if (!this.font) {
+			if (!this.#warnedNoFont) {
+				this.#warnedNoFont = true;
+				Log(
+					LogLevel.ERROR,
+					"Button",
+					"button {} has text but no font: host did not inject services.getButtonFont",
+					this.controlId ?? "",
+				);
+			}
+			return;
+		}
+
+		// "luckily there's no button which sinks when selected AND has a text label"
+		let align = 0;
+		if (this.flags & ButtonFlags.ALIGN_LEFT) {
+			align |= IE_FONT_ALIGN_LEFT;
+		} else if (this.flags & ButtonFlags.ALIGN_RIGHT) {
+			align |= IE_FONT_ALIGN_RIGHT;
+		} else {
+			align |= IE_FONT_ALIGN_CENTER;
+		}
+
+		if (this.flags & ButtonFlags.ALIGN_TOP) {
+			align |= IE_FONT_ALIGN_TOP;
+		} else if (this.flags & ButtonFlags.ALIGN_BOTTOM) {
+			align |= IE_FONT_ALIGN_BOTTOM;
+		} else {
+			align |= IE_FONT_ALIGN_MIDDLE;
+		}
+
+		const r = new Region(new Point(rgn.x, rgn.y), new Size(rgn.w, rgn.h));
+		if (
+			(this.flags & (ButtonFlags.PICTURE | ButtonFlags.ANCHOR)) ===
+			(ButtonFlags.PICTURE | ButtonFlags.ANCHOR)
+		) {
+			// Reuse mostly unused Anchor system to finetune label placement per-game via
+			// python; relative anchors from the aligned-to side. "nobody sets the anchor
+			// flags bit, so it doesn't come into play" (Button.cpp:273–275). NOTE the
+			// upstream asymmetry kept verbatim: LEFT tests flags, RIGHT tests align.
+			const anchor = this.anchor ?? { x: 0, y: 0 }; // Point default zero (Button.h:173)
+			if (this.flags & ButtonFlags.ALIGN_LEFT) {
+				r.x += anchor.x;
+				r.w -= anchor.x;
+			} else if (align & IE_FONT_ALIGN_RIGHT) {
+				r.w -= anchor.x;
+			}
+			if (align & IE_FONT_ALIGN_TOP) {
+				r.y += anchor.y;
+				r.h -= anchor.y;
+			} else if (align & IE_FONT_ALIGN_BOTTOM) {
+				r.h -= anchor.y;
+			}
+		} else if (this.flags & ButtonFlags.ANCHOR) {
+			const anchor = this.anchor ?? { x: 0, y: 0 };
+			r.x += anchor.x;
+			r.y += anchor.y;
+			r.w -= anchor.x;
+			r.h -= anchor.y;
+		} else {
+			const metrics = {
+				size: new Size(r.w, r.h),
+				numChars: 0,
+				numLines: 0,
+				forceBreak: false,
+			};
+			this.font.stringSize(this.buttonText(), metrics);
+			if (metrics.numLines === 1 && ButtonAlignmentFlags & this.flags) {
+				// FIXME (upstream): "I'm unsure when exactly this adjustment applies..."
+				// "we do know that if a button is multiline it should not have margins"
+				r.expandAllSides(-5);
+			}
+		}
+
+		const c = new Color(this.textColor.r, this.textColor.g, this.textColor.b, this.textColor.a);
+		if (this.state === ButtonState.DISABLED || this.isDisabled()) {
+			// ieByte compound assignment truncates (Button.cpp:305–309).
+			c.r = Math.trunc(c.r * 0.66);
+			c.g = Math.trunc(c.g * 0.66);
+			c.b = Math.trunc(c.b * 0.66);
+		}
+
+		const colors = new PrintColors(c, this.textBGColor);
+		this.font.print(r, this.buttonText(), align, colors, video);
+	}
+
+	/** IsAnimated (Button.cpp:338–353): anything that needs per-frame redraws. */
+	isAnimated() {
+		if (this.animation?.isActive()) return true;
+		if (this.overlayAnim?.isPlaying()) return true;
+		return this.pulseBorder;
+	}
+
+	/** IsOpaque (Button.cpp:355–367). DEVIATION: null-safe on a missing animation frame
+	 * (upstream dereferences Current() unconditionally). */
+	isOpaque() {
+		if (super.isOpaque()) return true;
+		if (this.animation && this.animation.current?.hasTransparency?.() === false) return true;
+		if (
+			this.picture &&
+			!(this.flags & ButtonFlags.NO_IMAGE) &&
+			this.picture.hasTransparency() === false
+		)
+			return true;
+		return false;
+	}
+
+	/** SetTextColor (Button.cpp:659–666). */
+	setTextColor(color, bg = false) {
+		if (bg) this.textBGColor = color;
+		else this.textColor = color;
+		this.markDirty();
+	}
+
+	/** EnablePulsating (Button.cpp:151–158). */
+	enablePulsating(pulse) {
+		this.pulseBorder = pulse;
+	}
+
+	/** SetAnimation (Button.cpp:616–627). DEVIATION: upstream stores a
+	 * "{ControlID}_ANIM" key in the core dictionary for GUIScript (Button.cpp:621–625);
+	 * the port has no dictionary seam, GUI scripts read button.animation directly. */
+	setAnimation(anim) {
+		this.animation = anim;
+		this.markDirty();
+	}
+
+	/** SetHorizontalOverlay (Button.cpp:669–677). DEVIATION: injected clock for the
+	 * ColorAnimation constructor (see GUIAnimation.js). */
+	setHorizontalOverlay(clip, src, dest) {
+		if (this.clipping > clip || !(this.flags & ButtonFlags.HORIZONTAL)) {
+			this.setFlags(ButtonFlags.HORIZONTAL, BitOp.OR);
+			this.overlayAnim = new ColorAnimation(src, dest, false, this.#clock());
+		}
+		this.clipping = clip;
 		this.markDirty();
 	}
 
@@ -211,35 +594,11 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
-	/** Base image, centered picture and the composite list (Button.cpp:109–221). */
-	drawImage(video, { frame = this.frame, state = this.state, hasFeature } = {}) {
-		const image = this.getStateImage(state);
-		let flags = this.flags & ButtonFlags.SHADE_BASE ? BlitFlags.HALFTRANS : BlitFlags.NONE;
-		if (this.isDisabled() && hasFeature?.(GFFlags.GREY_DISABLED_CONTROLS)) flags |= BlitFlags.GREY;
-		if (image) video.blitSprite(image, frame.origin, frame, flags);
-		if (this.picture && this.flags & ButtonFlags.PICTURE) {
-			const { w, h, x, y } = this.picture.Frame;
-			const position = new Point(
-				frame.x + Math.trunc(frame.w / 2) - Math.trunc(w / 2) + x,
-				frame.y + Math.trunc(frame.h / 2) - Math.trunc(h / 2) + y,
-			);
-			video.blitSprite(this.picture, position, frame, flags);
-		}
-		if (this.pictureList.length && this.flags & ButtonFlags.PICTURE) {
-			const first = this.pictureList[0].Frame;
-			let offset = new Point();
-			if (this.flags & ButtonFlags.CENTER_PICTURES) {
-				offset = new Point(Math.trunc(frame.w / 2), Math.trunc(frame.h / 2));
-			} else if (!(this.flags & ButtonFlags.BG1_PAPERDOLL)) {
-				offset = new Point(
-					Math.trunc(frame.w / 2) - Math.trunc(first.w / 2) + first.x,
-					Math.trunc(frame.h / 2) - Math.trunc(first.h / 2) + first.y,
-				);
-			}
-			const blit = this.flags & ButtonFlags.HORIZONTAL ? BlitFlags.HALFTRANS : BlitFlags.NONE;
-			const at = new Point(frame.x + offset.x, frame.y + offset.y);
-			for (const picture of this.pictureList) video.blitSprite(picture, at, null, blit);
-		}
+	/** @deprecated Thin delegate onto the ported drawSelf (View::Draw is the real entry;
+	 * kept while the DOM mirror still paints buttons through drawImage). The region is
+	 * copied — upstream DrawSelf mutates its pass-by-value rgn (PushOffset). */
+	drawImage(video, { frame = this.frame } = {}) {
+		this.drawSelf(video, new Region(frame.origin.x, frame.origin.y, frame.w, frame.h), null);
 	}
 
 	/** HitTest (Button.cpp:645–655) uses the unpressed image for every state. */

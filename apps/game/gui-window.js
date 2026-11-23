@@ -52,16 +52,6 @@ import {
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
-/** Button::DrawLabel's flag → IE_FONT_ALIGN_* mapping (Button.cpp:229–247). */
-function buttonAlign(flags) {
-	let align = IE_FONT_ALIGN_CENTER;
-	if (flags & ButtonFlags.ALIGN_LEFT) align = 0;
-	else if (flags & ButtonFlags.ALIGN_RIGHT) align = IE_FONT_ALIGN_RIGHT;
-	if (flags & ButtonFlags.ALIGN_TOP) align |= IE_FONT_ALIGN_TOP;
-	else if (flags & ButtonFlags.ALIGN_BOTTOM) align |= IE_FONT_ALIGN_BOTTOM;
-	return align;
-}
-
 function glyphCanvas(glyph) {
 	const { pixels, size } = glyph;
 	if (!pixels || size.w <= 0 || size.h <= 0) return null;
@@ -485,6 +475,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const manager = new WindowManager({
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
 		getDraggedItem: draggedItem,
+		// DI seams for the ported Button draw chain (GetMilliseconds / HasFeature —
+		// Button.cpp:100, 113): the engine has no global core, so the clock and the
+		// feature probe arrive through manager.services (decision r1018).
+		getMilliseconds: () => Date.now(),
+		hasFeature,
 	});
 	// CHU font refs resolve through the engine's fonts.2da map (Interface::GetFont,
 	// Interface.cpp:1665–1672; the map is built by LoadFonts, Interface.cpp:1245–1285,
@@ -496,6 +491,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			windowManager: manager,
 			getString: (r) => eng.getString(r),
 			getFont,
+			// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24) — CHU carries
+			// no button font (CHUImporter.cpp:250/278 set fonts only for TEXTEDIT and
+			// TEXTAREA), so the engine's fonts.2da button font is injected here.
+			getButtonFont: () => eng.getButtonFont?.() ?? null,
 			getBackgroundSprite: eng.cache.peekMosSprite,
 			getAnimationFactory: eng.cache.peekBamFactory,
 			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
@@ -903,10 +902,12 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		) {
 			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
-			ctrl.drawImage(video, { frame, hasFeature });
 			const portrait = ctrl.portrait;
 			if (portrait) {
-				// PortraitWindow.py:27–81,239–250 draws damage and selection against the portrait.
+				// PortraitWindow.py:27–81,239–250 draws damage and selection against the
+				// portrait. Interim host layer — retires when the engine Picture path
+				// supplies the portrait (r1019). Drawn before the engine pass so
+				// Button::DrawSelf's border overlays (Button.cpp:227–238) stay on top.
 				const body = new Region(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6);
 				if (portrait.dead) {
 					ctx.fillStyle = "#252525b0";
@@ -916,8 +917,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 					ctx.fillStyle = "#a0000099";
 					ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
 				}
-				// Selection/target borders are engine Button borders (SetupButtonBorders),
-				// drawn by the border pass below, over the damage overlay.
 				if (ctrl.font) {
 					const lineHeight = ctrl.font.LineHeight;
 					const top = body.y + body.h - lineHeight * portrait.icons.length;
@@ -930,27 +929,11 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 					}
 				}
 			}
-			// Button::DrawLabel (Button.cpp:224–290) for script-set fonts (stack counts)
-			if (ctrl.font && ctrl.text)
-				drawText(ctrl.font, ctrl.buttonText(), frame, buttonAlign(ctrl.flags));
-			// Button::DrawSelf borders (Button.cpp:227–238): enabled overlays, blended.
-			if (!(ctrl.flags & ButtonFlags.NO_IMAGE)) {
-				for (const border of ctrl.borders) {
-					if (!border?.enabled) continue;
-					const r = border.rect;
-					const x = frame.x + r.x;
-					const y = frame.y + r.y;
-					const { r: cr, g, b, a } = border.color;
-					const style = `rgba(${cr}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
-					if (border.filled) {
-						ctx.fillStyle = style;
-						ctx.fillRect(x, y, r.w, r.h);
-					} else {
-						ctx.strokeStyle = style;
-						ctx.strokeRect(x + 0.5, y + 0.5, r.w - 1, r.h - 1);
-					}
-				}
-			}
+			// Engine Button::DrawSelf (Button.cpp:107–240) is one faithful pass:
+			// state image, centered picture + stack, label (DrawLabel :243–312) and
+			// border overlays (:227–238). The raw mirror label + border loops retired
+			// with the r1018 port (engine is the single source of button chrome).
+			ctrl.drawImage(video, { frame });
 		} else if (
 			ctrl.ControlType === ControlType.SLIDER ||
 			ctrl.ControlType === ControlType.SCROLLBAR

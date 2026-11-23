@@ -148,20 +148,23 @@ test("ScrollBar draws both arrows and clips its tiled trough between them", () =
 	const blits = [];
 	const video = { blitSprite: (...args) => blits.push(args) };
 	bar.drawImage(video);
+	// r1018 faithful law (ScrollBar.cpp:114–157): arrows and the slider blit
+	// with **no clip rect** (upstream passes NULL); only the tiled trough is
+	// clipped to the region between the arrows.
 	const clip = new Region(10, 24, 7, 29);
 	assert.deepEqual(blits, [
-		[up, new Point(10, 20), bar.frame],
-		...[25, 30, 35, 40, 45, 50].map((y) => [trough, new Point(11, y), clip]),
-		[thumb, new Point(13, 38), bar.frame],
-		[down, new Point(10, 53), bar.frame],
+		[up, new Point(10, 20), null, undefined],
+		...[25, 30, 35, 40, 45, 50].map((y) => [trough, new Point(11, y), clip, undefined]),
+		[thumb, new Point(13, 38), null, undefined],
+		[down, new Point(10, 53), null, undefined],
 	]);
 
 	const short = new ScrollBar(new Region(0, 0, 7, 10), frames);
 	blits.length = 0;
 	short.drawImage(video);
 	assert.deepEqual(blits, [
-		[up, new Point(0, 0), short.frame],
-		[down, new Point(0, 4), short.frame],
+		[up, new Point(0, 0), null, undefined],
+		[down, new Point(0, 4), null, undefined],
 	]);
 	short.scrollTo({ y: 10 });
 	assert.equal(short.value, 0);

@@ -57,14 +57,17 @@ test("Button uses its unpressed alpha for hit testing and its state image for dr
 	assert.equal(button.hitTest({ x: 2, y: 0 }), false);
 	button.setDisabled(true);
 	button.setFlags(ButtonFlags.SHADE_BASE);
+	// r1018 law: DrawSelf reads the grey-vs-sepia feature through the DI seam
+	// (Button.cpp:100 core->HasFeature) and blits the STATE image, not the
+	// DISABLED image — SetDisabled only sets the View flag, never the state.
+	button.window = {
+		manager: { services: { hasFeature: (flag) => flag === GFFlags.GREY_DISABLED_CONTROLS } },
+	};
 	const calls = [];
 	const video = { blitSprite: (...args) => calls.push(args) };
-	button.drawImage(video, {
-		state: ButtonState.FAKEDISABLED,
-		hasFeature: (flag) => flag === GFFlags.GREY_DISABLED_CONTROLS,
-	});
+	button.drawImage(video);
 	assert.deepEqual(calls, [
-		[disabled, button.frame.origin, button.frame, BlitFlags.HALFTRANS | BlitFlags.GREY],
+		[unpressed, button.frame.origin, null, BlitFlags.HALFTRANS | BlitFlags.GREY],
 	]);
 	button.setFlags(ButtonFlags.NO_IMAGE);
 	button.drawImage(video);

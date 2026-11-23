@@ -371,6 +371,7 @@ gives an audit sequence and evidence format for comparing those rules with GemRB
 | [specs/feature-audit.md](./specs/feature-audit.md)                                       | playable-slice audit, integrated opening encounter                                           |
 | [specs/mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay-rule audit sequence + evidence format                                               |
 | [specs/message-window-hud.md](./specs/message-window-hud.md)                             | message-window CHU geometry, MWinBG art, scrollbar + display resize laws                     |
+| [specs/gui-controls-draw.md](./specs/gui-controls-draw.md)                               | Button/ScrollBar DrawSelf + GUIAnimation laws, DI seams                                      |
 | [specs/gui-draw-chain.md](./specs/gui-draw-chain.md)                                     | View::Draw chain, screen-absolute convert terminus, event-space law, WM composition          |
 | [specs/gui-fonts.md](./specs/gui-fonts.md)                                               | fonts.2da + LoadFonts/GetFont resolution, glyph/color blit laws                              |
 | [archive/implementation-plan.md](./archive/implementation-plan.md)                       | (historical) early build/test order and mock boundaries                                      |

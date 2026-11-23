@@ -234,6 +234,10 @@ export function parseChu(input, name = "<memory>") {
 /** GetButton (CHUImporter.cpp:41–116). */
 function getButton(c, frame, noImage, services) {
 	const button = new Button(frame);
+	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24): CHU carries a font
+	// only for TEXTEDIT (CHUImporter.cpp:250) and TEXTAREA (:278), so the engine's
+	// button font is injected by the creator (DI seam; no global core).
+	button.font = services.getButtonFont?.() ?? null;
 	button.setImages({
 		bam: c.image,
 		cycle: c.cycle,
