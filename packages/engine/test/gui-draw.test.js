@@ -29,7 +29,8 @@ function fakeVideo(w = 100, h = 100) {
 		blits: [],
 		rects: [],
 		setScreenClip(clip) {
-			const copy = new Region(clip.x, clip.y, clip.w, clip.h);
+			// Video.cpp:148–158: null restores the whole-screen clip.
+			const copy = clip ? new Region(clip.x, clip.y, clip.w, clip.h) : new Region(0, 0, w, h);
 			this.clipHistory.push(copy);
 			this.screenClip = copy;
 		},

@@ -51,6 +51,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
+import { Tooltip, TooltipBackground } from "./core/GUI/Tooltip.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
 	AUTOPAUSE,
@@ -3000,6 +3001,9 @@ export async function bootEngine({
 		// the inventory entry points (DragItem … SetItemIcon, GUIScript.cpp)
 		gameData,
 		getGame: () => gameRef.game,
+		// Interface::GetString seam — GUIScript resolves tooltip StrRefs through it
+		// (GUIScript.cpp:1399–1405 SetViewTooltipFromRef).
+		getString: (ref) => getString(ref),
 		setCurrentContainer,
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
@@ -3503,11 +3507,60 @@ export async function bootEngine({
 		});
 	}
 
+	// Interface::CreateTooltip (Interface.cpp:1973–1980) needs the TooltipBack art
+	// prepared at init (Interface.cpp:1535–1542): one BAM, frames 0/1/2 = center,
+	// left curl, right curl; TooltipMargin/TooltipSpeed come from the game ini.
+	const tooltipFontRef = gameIni.getKeyAsString("resources", "TooltipFont");
+	let tooltipBackground = null;
+	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
+	if (tooltipBackRef) {
+		const anim = cache.peekBamFactory(tooltipBackRef);
+		if (anim) {
+			const center = anim.getFrame(0, 0);
+			if (center) {
+				try {
+					tooltipBackground = new TooltipBackground(
+						center,
+						anim.getFrame(0, 1),
+						anim.getFrame(0, 2),
+					);
+					tooltipBackground.setAnimationSpeed(gameIni.getKeyAsInt("resources", "TooltipSpeed", 0));
+					tooltipBackground.setMargin(gameIni.getKeyAsInt("resources", "TooltipMargin", 10));
+				} catch (err) {
+					// rule 12: a half-configured curl pair must be visible, not silent
+					logger.warning(
+						"GUI",
+						"TooltipBack {} has incomplete curl frames: {}",
+						tooltipBackRef,
+						err.message,
+					);
+					tooltipBackground = new TooltipBackground(center);
+				}
+			} else {
+				logger.warning("GUI", "TooltipBack {} frame 0 missing", tooltipBackRef);
+			}
+		} else {
+			logger.warning("GUI", "TooltipBack art {} unavailable", tooltipBackRef);
+		}
+	}
+
 	return {
 		scheduler,
 		key,
 		cache,
 		gameData,
+		/** Interface::CreateTooltip (Interface.cpp:1973–1980) — the single WindowManager
+		 * tooltip: GUIColors TOOLTIP/TOOLTIPBG, the TooltipFont ResRef, TooltipBack art. */
+		createTooltip: () =>
+			new Tooltip(
+				"",
+				getFont(tooltipFontRef),
+				{
+					fg: displaymsg.getColor(GUIColors.TOOLTIP),
+					bg: displaymsg.getColor(GUIColors.TOOLTIPBG),
+				},
+				tooltipBackground,
+			),
 		// Interface::GetFont/GetTextFont/GetButtonFont (Interface.cpp:1665–1682) over the
 		// fonts.2da map (LoadFonts, Interface.cpp:1245–1285). CHU/GUIScript font refs
 		// resolve through this map, not through the BAM font cache directly.

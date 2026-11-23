@@ -35,6 +35,7 @@ import {
 	setSprites,
 	setupQuickItemSlot,
 	setupQuickSpell,
+	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
 
@@ -134,6 +135,7 @@ export function bindActionsWindow(win, svc) {
 	}
 
 	const firstSelected = () => game.selected[0] ?? null;
+	const setTooltip = (btn, tip) => setViewTooltip(gs, btn, tip);
 	const target = (mode, flags) => {
 		gc.setTargetMode(mode);
 		gc.targetTypes = flags;
@@ -469,7 +471,7 @@ export function bindActionsWindow(win, svc) {
 				vars.set("FormationPreset", i);
 				refresh();
 			});
-			btn.setTooltip(4935);
+			setTooltip(btn, 4935);
 			btn.setState(i === formation ? ButtonState.SELECTED : ButtonState.UNPRESSED);
 		}
 	}
@@ -824,7 +826,7 @@ export function bindActionsWindow(win, svc) {
 				ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
 				BitOp.SET,
 			);
-			btn.setTooltip(spell.name);
+			setTooltip(btn, spell.name);
 			btn.setText(spell.memoCount > 0 ? String(spell.memoCount) : "");
 		}
 		if (more) {
@@ -897,7 +899,7 @@ export function bindActionsWindow(win, svc) {
 					ButtonFlags.PICTURE | ButtonFlags.ALIGN_BOTTOM | ButtonFlags.ALIGN_RIGHT,
 					BitOp.SET,
 				);
-				btn.setTooltip(item.Tooltip);
+				setTooltip(btn, item.Tooltip);
 				if (item.Charges && item.Charges !== 0xffff) setItemText(btn, item.Charges, false);
 				else if (!item.Charges && item.ChargeDepletion === CHG.NONE)
 					btn.setState(ButtonState.DISABLED);

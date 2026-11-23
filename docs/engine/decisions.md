@@ -324,3 +324,97 @@ back-to-front with gameWin, fade rect, modal shadow and modal-on-top
   from the viewport ResizeObserver) — the upstream effect of a video-mode
   window reload; the WindowManager.cpp:66 TODO confirms upstream does nothing
   smarter live.
+
+## 2026-11-23 — Tooltip / hover port (r1020)
+
+- **Tooltip.cpp ported whole** (`core/GUI/Tooltip.js`, previously an 8-line stub):
+  `TooltipBackground` — ctor requires the center paper and _both or neither_
+  curl sprites (upstream asserts the pairing and would deref null at Draw;
+  the port throws with a message, rule 12); `Reset` seeds `animationPos` from
+  `left.w + right.w` when animated, else the 9999 sentinel; `MaxTextSize` =
+  `(bg.w − margin*2, bg.h)`; `Draw` expands the text rect by the margin,
+  centers the unroll (`dp.x = rgn.x + rgn.w/2 − animationPos/2`, truncating),
+  builds `bgclip = (dp.x + left.w, dp.y − bg.Frame.y, animationPos+1 − left.w −
+right.w, bg.h)`, blits paper + curls, **clips the text via SetScreenClip**,
+  then advances/clamps. `Tooltip` — `SetText` sizes with `forceBreak` against
+  `MaxTextSize`, resets the paper, `Draw` centers at the cursor, forces the
+  print rect height to `MaxTextSize().h`, re-centers vertically and prints
+  `CENTER|MIDDLE`.
+- **Dig-once finding, pinned**: upstream does **not** clamp a step overshoot in
+  the advancing draw — `if (animationPos < maxw) animationPos += speed; else
+animationPos = maxw;` (Tooltip.cpp:74–79). A large speed leaves `> maxw`
+  until the _next_ draw clamps it. The test pins both halves.
+- **WindowManager tooltip lifecycle** (WindowManager.cpp:420–585): static
+  `ToolTipDelay = 500` / `TooltipTime`, `ToolTipData {tt, time, tooltipSound,
+reset}`, `CursorFeedback` (MOUSE_ALL/NO_CURSOR/NO_TOOLTIPS/NONE). Mouse/touch
+  events restart `TooltipTime` and re-evaluate `hoverWin` (MouseLeave when the
+  pointer leaves it, :445–449); TAB subtracts the delay (:450–453); a consumed
+  screen target becomes `hoverWin` and a press `trackingWin` (:458–467).
+  `DrawMouse`/`DrawTooltip`: suppress on NO_TOOLTIPS, nudge the clock while a
+  press is held, apply the delay **only while the current text is empty**
+  (flicker law), `reset → SetText`, clamp with `halfW = w/2+16`, `halfH =
+h/2+11` keeping the upstream quirk that y's _lower_ bound also uses halfW
+  (:580), then draw. `DrawWindows` ends with `SetScreenClip(null)` (:727 —
+  null = full screen in `Video::SetScreenClip`).
+- **Hover plumbing**: `View` gains `tooltip`/`SetTooltip` (TrimString)/
+  `TooltipText` and MouseEnter/Leave hooks; `Window` tracks `hoverView` in
+  DispatchMouseMotion (leave/enter around the move), delegates `TooltipText`
+  to it, and hands the hover to the former parent when a removed subtree owned
+  it (:104–108); `Control` fires HoverBegin/HoverEnd and exposes SetFocus/
+  IsFocused; `Button` gets OnMouseOver (LOCKED swallows the over), OnMouseEnter
+  (press when focused with the button held, pulse a bordered button) and
+  OnMouseLeave (unpress, stop the pulse).
+- **ControlAction renumbering (faithfulness fix)**: the enum now uses the
+  `GUIDefines.py IE_ACT_*` numbers the GUI scripts pass (Click 0, Drag 1,
+  Hover 2, HoverBegin 3, HoverEnd 4, ValueChange 5, DragDrop* 6–8,
+  CustomAction/EndReached 9) instead of the earlier local numbering; two unit
+  tests that hard-coded `1` (old ValueChange) were re-pointed at the constant.
+- **StrRef fix**: `SetActionIcon` (GUIScript.cpp:10462–10560) was setting the
+  raw tooltip **StrRef number** as button text; it now resolves through the
+  `guiScript.getString` boot seam (SetViewTooltipFromRef, cpp:1399–1405) and
+  logs a script error when the seam is absent.
+- **Deviations (marked)**: the cursor sprite is host-drawn (the engine's
+  DrawMouse tooltip half only); the PST `ONSCREEN_TEXT` overhead branch is
+  inert until GameControl exposes `IsOverLastActor`; tooltip audio is an
+  optional `playTooltipSound`/`stopTooltipSound` service until the sound
+  slicer lands; a curl-less background draws the center paper with a DEBUG log
+  where upstream dereferences `leftbg`.
+- **Host wiring**: `boot.js` builds the Tooltip from `TooltipBack`/`TooltipFont`
+  assets + `TooltipSpeed`/`TooltipMargin` ini keys (defaults 0/10) behind
+  `services.createTooltip`; `apps/game` passes that seam and dispatches an
+  off-canvas MouseMove on `pointerleave` so the tooltip hover clears.
+- Pinned by `gui-tooltip.test.js` (20 tests), green with the full suite
+  (2827 pass / 0 fail).
+
+## 2026-11-23 — SetTooltip StrRef law across the GUI scripts (r1020b)
+
+The r1020 tooltip port exposed a systematic unfaithfulness in the Python-script
+ports: our `Button.SetTooltip(x)` callers passed the **StrRef integer** straight
+into `View::SetTooltip`, which stores text — so tooltips rendered as `16307`
+instead of the localized string. GemRB never sees the integer there: the
+Python binding `GemRB_View_SetTooltip` (`plugins/GUIScript/GUIScript.cpp:1431–1447`)
+converts an integer argument through `Interface::GetString`
+(`SetViewTooltipFromRef`, cpp:1399–1405) and passes only resulting text to
+`View::SetTooltip` (`core/GUI/View.cpp:658–661`, which also `TrimString`s).
+
+- **Single seam**: `setViewTooltip(gs, view, value)` in
+  `plugins/GUIScript/GUIScript.js` mirrors that binding law — number → StrRef
+  via `gs.getString`, anything else → literal text (nullish → `""`). No GUI
+  script resolves StrRefs itself any more.
+- **Routed call sites**: `MenuWindow.js` option tips (`MenuWindow.py:71`,
+  `OptionTip` StrRefs), `PortraitWindow.js` AI toggle (15917/15918) and
+  select-all (10485) (`PortraitWindow.py:271,281,300,305`),
+  `GUIINV.js` HP labels (17184/17378) (`InventoryCommon.py:828,840`),
+  `ActionsWindow.js` action (4935), spell (`spell.name` StrRef) and equipment
+  (`item.Tooltip` StrRef) tips (the local helper was deleted in favour of the
+  shared seam), `InventoryCommon.js` empty-slot map (12013/12011, `:1093–1120`)
+  and `SlotType.Tip` (`:1123`), and `GUISTORE.js` service tips
+  (`storetips`, `GUISTORE.py:71`). `setActionIcon`/`setSpellIcon` already used
+  the same resolution.
+- **Tests re-pointed**: `gui-hud`/`gui-spellbar` compared raw StrRefs; they now
+  compare against `eng.getString(n)` — and `.trim()` where the data string has
+  trailing whitespace, because upstream `SetTooltip` trims.
+- Also fixed two lint errors the r1020 files carried (`noParameterAssign` in
+  Tooltip.js, unreachable `return` in Window.js `DispatchMouseEvent`).
+- Gate: unit 2827/0 fail, data run 2996 pass / 39 skip / 0 fail, lint+format
+  and web bundle green.

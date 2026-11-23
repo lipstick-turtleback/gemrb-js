@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ControlAction } from "../src/core/GUI/Control.js";
 import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
 import { IE } from "../src/includes/ie_stats.js";
 
@@ -95,7 +96,7 @@ for (const [edition, install, env] of [
 		const sb = lu.getControl(108);
 		if (sb?.setValueRange) {
 			sb.setValue(5);
-			sb.performAction(1); // ValueChange
+			sb.performAction(ControlAction.ValueChange);
 			assert.notEqual(lu.getControl(0x10000000 + 24).text, firstLabel, "scroll shifts weapon list");
 		}
 		lu.getControl(0).performAction(0);

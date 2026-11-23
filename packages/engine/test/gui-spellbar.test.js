@@ -107,7 +107,13 @@ for (const [edition, install, env, packs] of [
 		}
 		assert.equal(spellButtons.length, 2, "two usable memorized spells shown");
 		assert.equal(spellButtons[0].text, "1", "memo count shown");
-		assert.equal(typeof spellButtons[0].tooltip, "number", "spell name strref tooltip");
+		const spellNames = known
+			.slice(0, 2)
+			.map((k) => eng.getString(eng.gameData.getSpell(k.SpellResRef, true).SpellName));
+		assert.ok(
+			spellNames.includes(spellButtons[0].tooltip),
+			"spell-name StrRef resolved to text (SetViewTooltipFromRef)",
+		);
 		// empty slots are disabled and cleared
 		const empty = win.getControl(2);
 		assert.equal(empty.state, ButtonState.DISABLED);
@@ -128,18 +134,26 @@ for (const [edition, install, env, packs] of [
 
 		eng.control.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
 		assert.equal(binding.refresh(), true);
-		assert.equal(win.getControl(0).tooltip, 4933, "Escape restores the standard row");
+		assert.equal(
+			win.getControl(0).tooltip,
+			eng.getString(4933),
+			"Escape restores the standard row",
+		);
 		win.getControl(castIdx).performAction(ControlAction.Click);
 		eng.control.onMouseUp({ x: 0, y: 0, button: GEM_MB.MENU }, 0);
 		assert.equal(binding.refresh(), true);
-		assert.equal(win.getControl(0).tooltip, 4933, "world right-click cancels a sub-row");
+		assert.equal(
+			win.getControl(0).tooltip,
+			eng.getString(4933),
+			"world right-click cancels a sub-row",
+		);
 		win.getControl(castIdx).performAction(ControlAction.Click);
 
 		// clicking a spell casts it (type mask + spellinfo index) and returns to standard
 		spellButtons[0].performAction(ControlAction.Click);
 		assert.deepEqual(casts[0], [1 << 1, 0], "cast the first mage spell");
 		assert.equal(casts.at(-1)[0], -1, "spell list reinitialized");
-		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933), "back to the standard Talk row");
 
 		const qs1 = row.indexOf(ACT.QSPELL1);
 		win.getControl(qs1).performAction(ControlAction.RightClick);
@@ -149,7 +163,11 @@ for (const [edition, install, env, packs] of [
 		eng.memorizeSpell(other, 1, 0, known[0].SpellResRef);
 		eng.game.selectActor(other, true, 1);
 		assert.equal(binding.refresh(), true);
-		assert.equal(win.getControl(0).tooltip, 4933, "switching mages cancels quick-slot assignment");
+		assert.equal(
+			win.getControl(0).tooltip,
+			eng.getString(4933),
+			"switching mages cancels quick-slot assignment",
+		);
 		win.getControl(castIdx).performAction(ControlAction.Click);
 		win.getControl(0).performAction(ControlAction.Click);
 		assert.equal(
@@ -240,7 +258,7 @@ for (const [edition, install, env, packs] of [
 		// clicking uses the item by equipment index (UseItem slot -1) and returns to standard
 		itemButton.performAction(ControlAction.Click);
 		assert.deepEqual(uses[0], [-1, 0, -1], "use the first equipment ability");
-		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933), "back to the standard Talk row");
 
 		const items = [];
 		pc.inventory.getEquipmentInfo(items, 0, 1);
@@ -356,7 +374,7 @@ for (const [edition, install, env, packs] of [
 			"quick spell assigned",
 		);
 		assert.equal(pc.PCStats.QuickSpellBookType[0], 1 << 1, "mage book type stored");
-		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933), "back to the standard Talk row");
 	});
 
 	test(`BG2 ${edition} action bar right-click weapon selects an ability header`, {
@@ -422,7 +440,11 @@ for (const [edition, install, env, packs] of [
 
 		// single-header weapon: right-click resets to standard (only one choice)
 		win.getControl(w1).performAction(ControlAction.RightClick);
-		assert.equal(win.getControl(0).tooltip, 4933, "single-header weapon stays on standard row");
+		assert.equal(
+			win.getControl(0).tooltip,
+			eng.getString(4933),
+			"single-header weapon stays on standard row",
+		);
 
 		// mock a second weapon header to exercise the ability sub-row
 		const gd = eng.guiScript.gameData;
@@ -441,7 +463,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(abilButtons.length, 2, "two ability headers shown");
 		abilButtons[1].performAction(ControlAction.Click);
 		assert.equal(pc.inventory.EquippedHeader, 1, "second ability header equipped");
-		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933), "back to the standard Talk row");
 		gd.getItem = origGetItem;
 	});
 
@@ -514,6 +536,6 @@ for (const [edition, install, env, packs] of [
 		assert.ok(ammoButtons.length >= 2, "quiver ammo types listed");
 		assert.equal(ammoButtons[0].text, "20", "ammo stack count shown");
 		ammoButtons[0].performAction(ControlAction.Click);
-		assert.equal(win.getControl(0).tooltip, 4933, "back to the standard Talk row");
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933), "back to the standard Talk row");
 	});
 }

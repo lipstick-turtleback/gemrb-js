@@ -5,7 +5,7 @@ import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { BitOp } from "../core/globals.js";
 import { Region } from "../core/Region.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 
 const options = [
 	[0, "game", 16313],
@@ -37,7 +37,8 @@ export function bindMenuWindow(win, svc) {
 	const bound = [];
 	for (const [id, action, tip] of options) {
 		const button = win.getControl(id);
-		button.setTooltip(tip);
+		// MenuWindow.py:71 — Button.SetTooltip(OptionTip[Index]) with a StrRef.
+		setViewTooltip(gs, button, tip);
 		button.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
 		if (!actions.has(action)) {
 			button.setState(ButtonState.DISABLED);

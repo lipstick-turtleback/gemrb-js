@@ -2009,9 +2009,22 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		{ signal: keyboard.signal },
 	);
-	canvas.addEventListener("pointerleave", () => gc.setPointerOverWorld(false), {
-		signal: keyboard.signal,
-	});
+	canvas.addEventListener(
+		"pointerleave",
+		() => {
+			gc.setPointerOverWorld(false);
+			// A pointer leaving the canvas produces a motion event at an
+			// off-screen position upstream (WindowManager.cpp:444–449 clears
+			// hoverWin) — the HUD tooltip must not linger over DOM windows.
+			hudCanvas?.events.dispatchEvent({
+				type: EventType.MouseMove,
+				pos: new Point(-1, -1),
+				buttonStates: 0,
+				mod: 0,
+			});
+		},
+		{ signal: keyboard.signal },
+	);
 	canvas.addEventListener("mousedown", (ev) => {
 		const me = mouseEvent(ev);
 		// The canvas HUD hits first: a consumed press means no world action

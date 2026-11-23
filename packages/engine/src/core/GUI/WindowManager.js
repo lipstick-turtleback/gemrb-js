@@ -8,21 +8,49 @@
 // End GemRB port metadata
 
 import { BitOp } from "../globals.js";
-import { Region } from "../Region.js";
+import { Point, Region } from "../Region.js";
 import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { EventType, GEM_KEY } from "./EventMgr.js";
 import { ViewFlags } from "./View.js";
 import { ModalShadow, Window, WindowFlags } from "./Window.js";
 
+/** WindowManager::CursorFeedback (WindowManager.h:42–47). */
+export const CursorFeedback = Object.freeze({
+	MOUSE_ALL: 0,
+	MOUSE_NO_CURSOR: 1,
+	MOUSE_NO_TOOLTIPS: 2,
+	MOUSE_NONE: 3,
+});
+
 /** WindowManager (WindowManager.cpp) — the window stack (front = topmost). */
 export class WindowManager {
-	/** @param {{ getMouseScrollSpeed?: () => number, getScreenSize?: () => {w:number,h:number} }} [services] */
+	/** static tick_t ToolTipDelay = 500 (WindowManager.cpp:25, :31–34). */
+	static ToolTipDelay = 500;
+	/** static tick_t TooltipTime = 0 (WindowManager.cpp:26). */
+	static TooltipTime = 0;
+
+	/** @param {{ getMouseScrollSpeed?: () => number, getScreenSize?: () => {w:number,h:number}, createTooltip?: () => any, getMilliseconds?: () => number }} [services] */
 	constructor(services = {}) {
 		this.services = services;
 		this.windows = [];
 		this.gameWin = null;
 		this.trackingWin = null;
+		// hoverWin (WindowManager.h:82) — the window under the pointer; owns the tooltip.
+		this.hoverWin = null;
+		// ToolTipData (WindowManager.h:27–36): the tooltip instance, its deadline,
+		// sound handle and reset flag. The tooltip itself comes from the DI seam
+		// that stands in for core->CreateTooltip() (WindowManager.cpp:37).
+		this.tooltip = {
+			tt: services.createTooltip?.() ?? null,
+			time: 0,
+			tooltipSound: null,
+			reset: false,
+		};
+		this.cursorFeedback = CursorFeedback.MOUSE_ALL;
+		// Port addition: upstream reads EventMgr::MousePos() in DrawMouse; the
+		// port keeps the last event position on the manager (dispatchEvent below).
+		this.mousePos = { x: 0, y: 0 };
 		// screen (WindowManager.cpp:53) — the upstream ctor seeds it from the
 		// video device; this port's DI seam is services.getScreenSize, refreshed
 		// from the draw video each frame (WindowManager.h:141 ScreenSize()).
@@ -31,6 +59,22 @@ export class WindowManager {
 		// FadeColor (WindowManager.h) — screen-wide fade tint drawn over the game
 		// window when non-transparent (screen fade system; host sets it).
 		this.fadeColor = ColorBlack;
+	}
+
+	/** SetTooltipDelay (WindowManager.cpp:31–34). */
+	static setTooltipDelay(delay) {
+		WindowManager.ToolTipDelay = delay;
+	}
+
+	/** SetCursorFeedback (WindowManager.cpp) — returns the previous mode. */
+	setCursorFeedback(feedback) {
+		const old = this.cursorFeedback;
+		this.cursorFeedback = feedback;
+		return old;
+	}
+
+	#milliseconds() {
+		return this.services.getMilliseconds?.() ?? Date.now();
 	}
 
 	/** ScreenSize (WindowManager.h:141) — Window::SetPosition anchors to this. */
@@ -162,6 +206,81 @@ export class WindowManager {
 			// drawFrame → DrawWindowFrame(...) not ported (see deviation note).
 			modalWin.draw(video);
 		}
+
+		this.drawMouse(video);
+
+		// upstream clears the screen clip at the end of DrawWindows (:727)
+		video.setScreenClip?.(null);
+	}
+
+	/**
+	 * DrawMouse (WindowManager.cpp:476–497). Deviation: the cursor itself is
+	 * drawn by the host on its own overlay (apps/game draws the authored cursor
+	 * sprite above the canvas), so only the tooltip half runs here. The PST
+	 * overhead-tooltip branch (ONSCREEN_TEXT + GameControl::IsOverLastActor) is
+	 * inert until GameControl exposes that seam to the manager.
+	 */
+	drawMouse(video) {
+		if (this.cursorFeedback === CursorFeedback.MOUSE_NONE) return;
+		this.drawTooltip(video, this.mousePos);
+	}
+
+	/** DrawTooltip (WindowManager.cpp:531–585) — delayed, clamped, hover-driven. */
+	drawTooltip(video, pos) {
+		if (this.cursorFeedback & CursorFeedback.MOUSE_NO_TOOLTIPS) return;
+		const tt = this.tooltip?.tt;
+		if (!tt) return; // headless/no-tooltip seam (core->CreateTooltip returned nothing)
+
+		if (this.trackingWin) {
+			// if the mouse is held down we don't want tooltips
+			WindowManager.TooltipTime = this.#milliseconds();
+		}
+
+		const currentText = tt.getText();
+		// only use the delay the first time, otherwise drawing can flicker
+		const delay = currentText.length === 0 ? WindowManager.ToolTipDelay : 0;
+		if (this.tooltip.time !== WindowManager.TooltipTime + delay) {
+			this.tooltip.time = WindowManager.TooltipTime + delay;
+			if (this.hoverWin) {
+				const text = this.hoverWin.tooltipText();
+				// avoid a cacophony when long-pressing tab
+				if (text !== currentText) this.tooltip.reset = true;
+			} else {
+				this.tooltip.reset = true;
+			}
+		}
+
+		if (this.hoverWin && WindowManager.TooltipTime && this.#milliseconds() >= this.tooltip.time) {
+			if (this.tooltip.reset) {
+				// reset the tooltip and restart the sound
+				const text = this.hoverWin.tooltipText();
+				tt.setText(text);
+				// Audio seam: upstream (re)plays DS_TOOLTIP (WindowManager.cpp:562–568);
+				// the port exposes it as a service until the sound slicer lands.
+				this.services.stopTooltipSound?.();
+				this.tooltip.tooltipSound = text.length
+					? (this.services.playTooltipSound?.() ?? null)
+					: null;
+				this.tooltip.reset = false;
+			}
+			if (tt.getText().length === 0) {
+				// nothing to draw
+				return;
+			}
+
+			// clamp pos so that the TT is all visible (TT draws centered at pos)
+			const halfW = Math.trunc(tt.textSize.w / 2) + 16;
+			const halfH = Math.trunc(tt.textSize.h / 2) + 11;
+			const p = new Point(
+				// upstream also clamps y's lower bound to halfW (WindowManager.cpp:580) — kept
+				Math.min(Math.max(pos.x, halfW), this.screen.w - halfW),
+				Math.min(Math.max(pos.y, halfW), this.screen.h - halfH),
+			);
+
+			tt.draw(video, p);
+		} else if (this.tooltip.reset && currentText.length !== 0) {
+			tt.setText("");
+		}
 	}
 
 	/** DispatchEvent (WindowManager.cpp:399–474), for mouse, key and redraw events. */
@@ -169,6 +288,26 @@ export class WindowManager {
 		if (event.type === EventType.RedrawRequest) {
 			this.markAllDirty();
 			return true;
+		}
+		// Mouse events restart the tooltip clock and re-evaluate hoverWin
+		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.
+		if (
+			(event.type >= EventType.MouseDown && event.type <= EventType.MouseWheel) ||
+			(event.type >= EventType.TouchDown && event.type <= EventType.TouchMove)
+		) {
+			WindowManager.TooltipTime = this.#milliseconds();
+			if (event.pos) {
+				this.mousePos = event.pos;
+				// handle when mouse leaves the window
+				if (this.hoverWin && !this.hoverWin.hitTest(event.pos)) {
+					this.hoverWin.mouseLeave(event);
+					this.hoverWin = null;
+				}
+			}
+		} else if (event.type === EventType.KeyDown && event.keycode === GEM_KEY.TAB) {
+			if (WindowManager.TooltipTime + WindowManager.ToolTipDelay > this.#milliseconds()) {
+				WindowManager.TooltipTime -= WindowManager.ToolTipDelay;
+			}
 		}
 		const tracking = this.trackingWin;
 		if (event.type === EventType.MouseUp && !event.buttonStates) {
@@ -190,8 +329,13 @@ export class WindowManager {
 		for (const target of this.nextEventWindows(event)) {
 			const handled = target.isDisabled() || this.#dispatchTo(target, event);
 			if (!handled && !(event.pos && target === modal)) continue;
-			if (event.type === EventType.MouseDown && target.isVisible() && this.isOpenWindow(target)) {
-				this.trackingWin = target;
+			// WindowManager.cpp:458–467 — a visible screen-event target becomes the
+			// hover window and, on a press, the tracking window.
+			if (event.pos && target.isVisible()) {
+				this.hoverWin = target;
+				if (event.type === EventType.MouseDown || event.type === EventType.TouchDown) {
+					this.trackingWin = target;
+				}
 			} else if (
 				event.type === EventType.KeyDown &&
 				event.keycode === GEM_KEY.ESCAPE &&

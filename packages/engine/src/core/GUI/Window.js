@@ -67,6 +67,7 @@ export class Window extends ScrollView {
 		this.eventHandlers = new Map();
 		this.hotKeys = new Map();
 		this.trackingView = null;
+		this.hoverView = null; // Window.h hoverView — the view under the pointer
 		this.dragOrigin = null;
 		this.itemDragSource = null;
 		this.controls = new Set();
@@ -155,9 +156,11 @@ export class Window extends ScrollView {
 		if (!this.focused && view.isVisible()) this.setFocused(view);
 	}
 
-	subviewRemoved(view) {
+	subviewRemoved(view, parent = null) {
 		this.#trackControls(view, false);
-		if (this.trackingView && view.containsView(this.trackingView)) this.cancelPointerTracking();
+		if (view.containsView(this.trackingView)) this.cancelPointerTracking();
+		// Window.cpp:104–108 — a removed subtree hands the hover to its former parent.
+		if (view.containsView(this.hoverView)) this.hoverView = parent;
 		if (this.focused && view.containsView(this.focused)) {
 			this.#changeFocus(null);
 			for (const control of this.controls) {
@@ -237,6 +240,19 @@ export class Window extends ScrollView {
 		return this.eventProxy ? this.keyPress(key, mod) : false;
 	}
 
+	/** TooltipText (Window.cpp:226–231) — the hovered control's text, else the
+	 * window's own tooltip (ScrollView forwards to View). */
+	tooltipText() {
+		if (this.hoverView) return this.hoverView.tooltipText();
+		return super.tooltipText();
+	}
+
+	/** Window::OnMouseLeave (Window.cpp:668–671) — DispatchMouseMotion(NULL). */
+	onMouseLeave(event) {
+		if (this.hoverView) this.hoverView.mouseLeave(event);
+		this.hoverView = null;
+	}
+
 	/** Mouse subset of DispatchEvent (Window.cpp:361–419,540–611).
 	 * Input positions are in screen coordinates; like Window.cpp:515 we convert
 	 * once to window-local for the bounds check and subview hit test, while
@@ -265,26 +281,31 @@ export class Window extends ScrollView {
 				}
 				return true;
 			case EventType.MouseMove:
+				// DispatchMouseMotion (Window.cpp:361–386): leave/enter fire around
+				// the move; hoverView follows the target even during drags.
+				if (this.hoverView && target !== this.hoverView) this.hoverView.mouseLeave(event);
+				if (target && target !== this.hoverView) target.mouseEnter(event);
 				if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS) {
 					if (!event.buttonStates) {
 						this.cancelPointerTracking();
-						break;
-					}
-					this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
-					// DispatchMouseMotion / DispatchMouseUp (Window.cpp:361–419), item drag slice.
-					if (
-						event.buttonStates === GEM_MB.ACTION &&
-						!event.mod &&
-						!this.itemDragSource &&
-						!this.manager?.services?.getDraggedItem?.() &&
-						tracking.supportsAction?.(ControlAction.DragDropCreate)
-					) {
-						this.itemDragSource = tracking;
-						tracking.performAction(ControlAction.DragDropCreate);
+					} else {
+						this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
+						// DispatchMouseMotion / DispatchMouseUp (Window.cpp:361–419), item drag slice.
+						if (
+							event.buttonStates === GEM_MB.ACTION &&
+							!event.mod &&
+							!this.itemDragSource &&
+							!this.manager?.services?.getDraggedItem?.() &&
+							tracking.supportsAction?.(ControlAction.DragDropCreate)
+						) {
+							this.itemDragSource = tracking;
+							tracking.performAction(ControlAction.DragDropCreate);
+						}
 					}
 				} else {
 					this.#dispatchMouse(target, "onMouseOver", pos);
 				}
+				this.hoverView = target;
 				return inside || Boolean(tracking);
 			case EventType.MouseUp:
 				if (this.itemDragSource) {
@@ -316,7 +337,6 @@ export class Window extends ScrollView {
 			default:
 				return false;
 		}
-		return inside || Boolean(tracking);
 	}
 
 	/** The DOM host may lose pointer capture or hide this window before a release. */

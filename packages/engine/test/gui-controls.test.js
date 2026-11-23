@@ -29,7 +29,7 @@ test("Slider: value clamps to range + ValueChange", () => {
 	const s = new Slider(new Region());
 	s.setValueRange(0, 10);
 	let changes = 0;
-	s.setAction(1, () => changes++);
+	s.setAction(ControlAction.ValueChange, () => changes++);
 	s.setValue(5);
 	assert.equal(s.value, 5);
 	s.setValue(99);

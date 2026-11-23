@@ -52,6 +52,7 @@ export class View {
 		this.eventProxy = null;
 		this.background = null;
 		this.backgroundColor = null;
+		this.tooltip = ""; // View.h:250–251
 		this.dirty = true;
 		/** scriptingRefs (View.h:71) — aliases registered with the ScriptEngine. */
 		this.scriptingRefs = [];
@@ -129,6 +130,24 @@ export class View {
 	/** TracksMouseDown (View.h:223). A tracking view receives mouse up outside its frame. */
 	tracksMouseDown() {
 		return false;
+	}
+
+	/** SetTooltip (View.cpp:658–662) — TrimString for proper vertical alignment. */
+	setTooltip(string) {
+		this.tooltip = String(string ?? "").trim();
+	}
+
+	/** TooltipText (View.h:251) — the string WindowManager shows after its delay. */
+	tooltipText() {
+		return this.tooltip;
+	}
+
+	/** MouseEnter / MouseLeave (View.cpp:710–727) fire the OnMouse* hooks. */
+	mouseEnter(event) {
+		this.onMouseEnter?.(event);
+	}
+	mouseLeave(event) {
+		this.onMouseLeave?.(event);
 	}
 
 	/** SetBackground (View.cpp:49–55). */

@@ -496,6 +496,39 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
+	/** OnMouseOver (Button.cpp:508–515): a LOCKED button swallows mouse-over. */
+	onMouseOver(point, event) {
+		if (this.state === ButtonState.LOCKED) return true;
+		return super.onMouseOver?.(point, event) ?? false;
+	}
+
+	/** OnMouseEnter (Button.cpp:517–532): pressed-while-focused + border pulse. */
+	onMouseEnter(point, event) {
+		super.onMouseEnter?.(point, event);
+		if (this.isFocused() && event?.buttonStates & GEM_MB.ACTION) {
+			this.setState(ButtonState.PRESSED);
+		}
+		for (const border of this.borders) {
+			if (border?.enabled) {
+				this.pulseBorder = !border.filled;
+				this.markDirty();
+				break;
+			}
+		}
+	}
+
+	/** OnMouseLeave (Button.cpp:534–548): release a hover press, stop the pulse. */
+	onMouseLeave(point, event) {
+		super.onMouseLeave?.(point, event);
+		// upstream also guards dop->dragView == this; the port has no DragOp here,
+		// so a leave always unpresses (marked deviation: drag cursor slice later)
+		if (this.state === ButtonState.PRESSED) this.setState(ButtonState.UNPRESSED);
+		if (this.pulseBorder) {
+			this.pulseBorder = false;
+			this.markDirty();
+		}
+	}
+
 	/** OnMouseDown (Button.cpp:460–479): with an item on the cursor only drop targets react. */
 	onMouseDown(point, event) {
 		if (

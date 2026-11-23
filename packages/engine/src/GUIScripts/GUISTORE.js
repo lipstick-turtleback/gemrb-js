@@ -16,7 +16,7 @@ import { log as Log } from "../core/Logging/Logging.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
-import { setItemIcon, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setItemIcon, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
 
 function press(win, id, text, action) {
@@ -124,7 +124,8 @@ function bindStoreFooter(footer, svc, close, active = "buy") {
 		}
 		const [cycle, tip, tab] = service;
 		setSprites(svc.gs, button, "GUISTBBC", cycle, 0, 1, 2, 0);
-		button.setTooltip(tip);
+		// GUISTORE.py:71 storetips are StrRefs; the binding resolves them via GetString.
+		setViewTooltip(svc.gs, button, tip);
 		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 		button.setState(
 			tab === active ? ButtonState.SELECTED : tab ? ButtonState.UNPRESSED : ButtonState.DISABLED,

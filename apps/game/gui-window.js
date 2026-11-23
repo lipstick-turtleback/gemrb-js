@@ -495,6 +495,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		getMilliseconds: () => Date.now(),
 		hasFeature,
 		getScreenSize: services.getScreenSize,
+		// WindowManager.cpp:37 tooltip(core->CreateTooltip()) — Interface builds it
+		// from the TooltipFont/TooltipBack config and the GUIColors (r1020).
+		createTooltip: () => eng.createTooltip?.() ?? null,
 	});
 	const events = new EventMgr({
 		windowManager: manager,

@@ -33,6 +33,7 @@ import {
 	isDraggingItem,
 	setItemIcon,
 	setSprites,
+	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 
 /** The MsgSys alias (InitInventoryWindow): feedback control cleared before every move. */
@@ -394,7 +395,7 @@ export function updateInventorySlot(svc, button, slot, type) {
 	);
 	if (!slot) {
 		button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
-		button.setTooltip({ inventory: 12013, ground: 12011, container: "" }[type]);
+		setViewTooltip(svc.gs, button, { inventory: 12013, ground: 12011, container: "" }[type]);
 		return;
 	}
 	const item = svc.gs.gameData.getItem(slot.ItemResRef, true);
@@ -430,7 +431,7 @@ export function updateSlot(svc, pc, slot) {
 	if (!slotItem) {
 		if (slotType.ResRef === "*") {
 			button.setPicture(null);
-			button.setTooltip(slotType.Tip);
+			setViewTooltip(svc.gs, button, slotType.Tip);
 		} else if (slotType.ResRef === "") {
 			button.setPicture(null);
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -438,7 +439,7 @@ export function updateSlot(svc, pc, slot) {
 		} else {
 			// SetPicture (Flags & 2) and SetBAM both resolve through GetSprite/GetAnySprite
 			button.setPicture(svc.gs.gameData.getAnySprite(slotType.ResRef, 0, 0, true));
-			button.setTooltip(slotType.Tip);
+			setViewTooltip(svc.gs, button, slotType.Tip);
 		}
 	}
 	const usable = () => {

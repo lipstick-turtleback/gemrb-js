@@ -6,7 +6,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { BitOp } from "../core/globals.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 
 const CS_PARTY_AI = 1; // Game.h:68
 
@@ -49,7 +49,7 @@ export function bindPortraitWindow(win, svc) {
 	ai.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
 	ai.setAction(ControlAction.Click, () => game.setControlStatus(CS_PARTY_AI, BitOp.XOR));
 	const all = win.getControl(7);
-	all.setTooltip(10485);
+	setViewTooltip(gs, all, 10485);
 	all.setAction(ControlAction.Click, () => svc.selectAll());
 	for (const id of [8, 9, 10]) win.getControl(id)?.setState(ButtonState.DISABLED);
 
@@ -60,7 +60,7 @@ export function bindPortraitWindow(win, svc) {
 		const aiEnabled = Boolean(game.controlStatus & CS_PARTY_AI);
 		if (aiEnabled !== previousAI) {
 			previousAI = aiEnabled;
-			ai.setTooltip(aiEnabled ? 15918 : 15917);
+			setViewTooltip(gs, ai, aiEnabled ? 15918 : 15917);
 			ai.setState(aiEnabled ? ButtonState.SELECTED : ButtonState.UNPRESSED);
 			changed = true;
 		}

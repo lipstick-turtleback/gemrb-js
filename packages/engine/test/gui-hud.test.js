@@ -140,7 +140,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(menu.getControl(8).state, ButtonState.DISABLED);
 		assert.ok(menu.getControl(8).flags & ButtonFlags.NO_IMAGE);
 		// option tooltips + checkbox flags; unsupported actions stay disabled
-		assert.equal(menu.getControl(3).tooltip, 16307); // inventory
+		assert.equal(menu.getControl(3).tooltip, eng.getString(16307)); // inventory
 		assert.ok(menu.getControl(3).flags & ButtonFlags.CHECKBOX);
 		assert.equal(menu.getControl(1).state, ButtonState.DISABLED); // map: no action
 		assert.equal(menu.getControl(2).state, ButtonState.DISABLED); // journal: no action
@@ -167,17 +167,18 @@ for (const [edition, install, env, packs] of [
 		// PortraitWindow.py:287–301 — AI toggle and select-all
 		const ai = portraits.getControl(6);
 		assert.ok(ai.flags & ButtonFlags.CHECKBOX);
-		assert.equal(ai.tooltip, 15917); // enable AI
+		// View::SetTooltip trims (View.cpp:661), so a trailing space in the StrRef is dropped
+		assert.equal(ai.tooltip, eng.getString(15917).trim()); // enable AI
 		ai.performAction(ControlAction.Click);
 		assert.ok(eng.game.controlStatus & 1, "party AI on");
 		portraitBinding.refresh();
 		assert.equal(ai.state, ButtonState.SELECTED);
-		assert.equal(ai.tooltip, 15918); // deactivate AI
+		assert.equal(ai.tooltip, eng.getString(15918).trim()); // deactivate AI
 		ai.performAction(ControlAction.Click);
 		assert.equal(eng.game.controlStatus & 1, 0);
 		portraits.getControl(7).performAction(ControlAction.Click);
 		assert.equal(selectAlls, 1);
-		assert.equal(portraits.getControl(7).tooltip, 10485);
+		assert.equal(portraits.getControl(7).tooltip, eng.getString(10485));
 
 		// empty party: every portrait hidden (UpdatePortraitWindow)
 		portraitBinding.refresh();
@@ -309,7 +310,7 @@ for (const [edition, install, env, packs] of [
 		const row = pc.getActionButtonRow(new Array(12));
 		// the talk button leads the BG2 row and sets the talk target mode
 		assert.equal(row[0], 7 /* ACT_TALK */);
-		assert.equal(win.getControl(0).tooltip, 4933);
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933));
 		const actionArt = eng.cache.peekBamFactory("GUIBTACT");
 		const cursors = eng.cache.peekBamFactory("CURSORS");
 		assert.equal(eng.getGameCursor("gui").sprite, cursors.getFrame(0, 0));
@@ -419,14 +420,14 @@ for (const [edition, install, env, packs] of [
 		eng.game.selectActor(pc, true, 0 /* SELECT_NORMAL */);
 		binding.refresh();
 		assert.equal(eng.game.selected.length, 2);
-		assert.equal(win.getControl(0).tooltip, 4933); // talk
-		assert.equal(win.getControl(2).tooltip, 15924); // stop
+		assert.equal(win.getControl(0).tooltip, eng.getString(4933)); // talk
+		assert.equal(win.getControl(2).tooltip, eng.getString(15924)); // stop
 		assert.equal(win.getControl(1).getStateImage(), actionArt.getFrame(14), "group Attack art");
 		assert.equal(win.getControl(3).supportsAction(ControlAction.Click), false);
 		assert.equal(win.getControl(3).borders[1].enabled, false);
 		for (let i = 0; i < 5; i++) {
 			assert.ok(win.getControl(7 + i).flags & ButtonFlags.RADIOBUTTON);
-			assert.equal(win.getControl(7 + i).tooltip, 4935);
+			assert.equal(win.getControl(7 + i).tooltip, eng.getString(4935));
 		}
 		win.getControl(9).performAction(ControlAction.Click);
 		assert.equal(eng.game.whichFormation, 2);
@@ -437,7 +438,11 @@ for (const [edition, install, env, packs] of [
 		win.getControl(10).performAction(ControlAction.Click);
 		assert.equal(eng.game.formations[2], 10);
 		assert.equal(eng.game.whichFormation, 2);
-		assert.equal(win.getControl(0).tooltip, 4933, "preset selection returns to the group row");
+		assert.equal(
+			win.getControl(0).tooltip,
+			eng.getString(4933),
+			"preset selection returns to the group row",
+		);
 	});
 
 	test(`BG2 ${edition} GUIW message window appends, resizes and minimizes panes`, {

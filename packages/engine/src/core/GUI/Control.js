@@ -28,17 +28,22 @@ export const ControlType = Object.freeze({
 	INVALID: 255,
 });
 
-/** Control::Action (Control.h:61–80) — ValueChange + CustomAction base. The drag-drop
- * keys keep GUIDefines.py's IE_ACT_DRAG_DROP_* numbers (Control.h:62 keeps them in sync). */
+/** Control::Action (Control.h:61–80) — the GUIDefines.py IE_ACT_* numbers
+ * (GUIDefines.py:103–112; Control.h:62 "Keep these synchronized"). */
 export const ControlAction = Object.freeze({
 	Click: 0,
-	ValueChange: 1,
-	CustomAction: 2,
+	Drag: 1,
+	Hover: 2,
+	HoverBegin: 3,
+	HoverEnd: 4,
+	ValueChange: 5,
 	DragDropCreate: 6,
+	DragDropSource: 7,
 	DragDropDest: 8,
+	CustomAction: 9,
 	// EndReached (Button.h:83) = ACTION_CUSTOM(0) = CustomAction + 0 (Control.h:48) — the
 	// same numeric key upstream: Progressbar.h:36 and TextArea.h:220 Select share it too.
-	EndReached: 2,
+	EndReached: 9,
 	// ControlActionKey (Control.cpp:271–282) variants of Click.
 	RightClick: "rightClick",
 	ShiftClick: "shiftClick",
@@ -54,7 +59,6 @@ export class Control extends View {
 		this.value = 0;
 		this.min = 0;
 		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
-		this.tooltip = null;
 		this.actions = new Map();
 	}
 
@@ -85,10 +89,6 @@ export class Control extends View {
 		this.min = min;
 		this.max = max;
 		return this.setValue(this.value);
-	}
-
-	setTooltip(t) {
-		this.tooltip = t;
 	}
 
 	/** SetAction / SupportsAction / PerformAction (Control.cpp:44–75). */
@@ -122,6 +122,23 @@ export class Control extends View {
 			}
 		}
 		return true;
+	}
+
+	/** SetFocus / IsFocused (Control.cpp:108–115). */
+	setFocus() {
+		this.window?.setFocused(this);
+		this.markDirty();
+	}
+	isFocused() {
+		return this.window?.focusedView() === this;
+	}
+
+	/** OnMouseEnter / OnMouseLeave (Control.cpp:296–304) fire the screen-event actions. */
+	onMouseEnter() {
+		this.performAction(ControlAction.HoverBegin);
+	}
+	onMouseLeave() {
+		this.performAction(ControlAction.HoverEnd);
 	}
 
 	/** OnKeyPress (Control.cpp:326–333) activates the default click action. */

@@ -20,6 +20,7 @@ import {
 	getSlotType,
 	isDraggingItem,
 	setSprites,
+	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getActorClassTitle } from "./GUICommon.js";
 import {
@@ -79,8 +80,8 @@ export function initInventoryWindow(window, svc) {
 			IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM | IE_FONT_SINGLE_LINE,
 		);
 	}
-	window.getControl(0x10000039)?.setTooltip(17184); // hp current
-	window.getControl(0x1000003a)?.setTooltip(17378); // hp max
+	setViewTooltip(svc.gs, window.getControl(0x10000039), 17184); // hp current
+	setViewTooltip(svc.gs, window.getControl(0x1000003a), 17378); // hp max
 	const slotCount = getSlotType(svc.gs, -1).Count;
 	for (let slot = 0; slot < slotCount; slot++) {
 		const slotType = getSlotType(svc.gs, slot + 1);

@@ -861,7 +861,23 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	};
 	btn.setAction(ControlAction.Click, findHandler("Pressed"));
 	btn.setAction(ControlAction.RightClick, findHandler("RightPressed"));
-	if (row.tooltip !== ieStrRef.INVALID) btn.setTooltip(row.tooltip);
+	// SetViewTooltipFromRef (GUIScript.cpp:1399–1405, called at :10560): the 2DA
+	// tooltip column is a StrRef, not text.
+	if (row.tooltip !== ieStrRef.INVALID) {
+		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(row.tooltip));
+		else scriptError("SetActionIcon", "gs.getString missing for tooltip StrRef");
+	}
+	return null;
+}
+
+/** GemRB_View_SetTooltip (GUIScript.cpp:1431–1447) — the Python binding law the
+ * GUI scripts' `Button.SetTooltip(x)` calls relied on: a string is literal text,
+ * an integer is a StrRef resolved through Interface::GetString
+ * (SetViewTooltipFromRef, :1399–1405). */
+export function setViewTooltip(gs, view, value) {
+	if (!view) return null;
+	if (typeof value === "number") view.setTooltip(gs.getString ? gs.getString(value) : "");
+	else view.setTooltip(value ?? "");
 	return null;
 }
 
@@ -918,7 +934,12 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 	} else {
 		btn.setPicture(af.getFrame(0, 0));
 	}
-	if (tooltip) btn.setTooltip(spell.SpellName);
+	// SetViewTooltipFromRef (GUIScript.cpp:1399–1405, called at :6438): resolve
+	// the spell-name StrRef to text.
+	if (tooltip) {
+		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(spell.SpellName));
+		else scriptError("SetSpellIcon", "gs.getString missing for tooltip StrRef");
+	}
 	return null;
 }
 
