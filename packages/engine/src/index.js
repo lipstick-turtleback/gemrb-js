@@ -218,6 +218,7 @@ export {
 } from "./core/GUI/GameControl.js";
 export { ColorAnimation, ColorCycle, globalColorCycle } from "./core/GUI/GUIAnimation.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
+export { Progressbar } from "./core/GUI/Progressbar.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { ScrollView } from "./core/GUI/ScrollView.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";

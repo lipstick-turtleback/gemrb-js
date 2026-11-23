@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { Control, ControlAction } from "../src/core/GUI/Control.js";
+import { Control, ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -293,7 +293,8 @@ test("Window scrolls its root content without moving its template bar or window 
 	win.setFrameSize({ w: 100, h: 60 });
 	assert.deepEqual(bar.frame, new Region(92, 0, 8, 60));
 	assert.deepEqual(win.frame.origin, new Point(35, 25));
-	assert.equal(template.value, 0);
+	// the template bar is never scrolled: it keeps the Control.h:218 unset default
+	assert.equal(template.value, INVALID_VALUE);
 });
 
 test("Window tracks controls and releases focus and pointer capture when a subtree leaves", () => {

@@ -418,3 +418,44 @@ converts an integer argument through `Interface::GetString`
   Tooltip.js, unreachable `return` in Window.js `DispatchMouseEvent`).
 - Gate: unit 2827/0 fail, data run 2996 pass / 39 skip / 0 fail, lint+format
   and web bundle green.
+
+## 2026-11-23 — Progressbar control + faithful Control value default (r1021)
+
+The Progressbar was the last CHU control type still stubbed (`kind: seam`,
+`not-started`); GUIMA/GUIWL and the charge bars in stores/spellbooks need it.
+
+- **Progressbar.cpp ported** (`core/GUI/Progressbar.js`): `isOpaque`,
+  `setImages`/`setAnimation`/`setSliderPos`, and the two `DrawSelf` laws
+  (Progressbar.cpp:36–100). _Linear_ (PST/IWD, `!KnobStepsCount`): the fill MOS
+  is clipped to `Count = (Value * w) / 100` computed in `ieDword` (C++ unsigned
+  wrap kept via `>>> 0`) at `Frame + KnobPos`, the cap MOS blits at
+  `Frame + CapPos` with `p.x += Count - cap.Frame.w`. _Animated_ (BG2):
+  `Count = Value * KnobStepsCount / 100` indexes one BAM cycle frame blitted at
+  `Point()` — an upstream quirk we keep verbatim (:62), the frame carries its
+  own offsets — and the end stage (`Value >= 100` with a knob count) blits
+  `BackGround2` at the frame origin. Missing sprites log a WARN instead of
+  drawing (rule 12).
+- **EndReached hook**: `Action::EndReached = ACTION_CUSTOM(0)` maps to
+  `ControlAction.EndReached`; it fires from `UpdateState(sum)` when `Value`
+  reaches 100 (Progressbar.cpp:100–106) — the virtual hook the GUI dictionary
+  calls once var binding lands (`Control.h:135`, still pending).
+- **Control value default made faithful**: `Control.h:218` initializes
+  `Value = INVALID_VALUE (-1)`; our port started at 0. `SetValueRange`
+  (Control.cpp:134–141) only re-clamps when the value is set, so an untouched
+  control stays `0xffffffff` (exported as `INVALID_VALUE`). Consequence in the
+  script ports: `GUISTORE.SetupScrollBar`'s `SetVarAssoc(var, GetVar(var) or 0,
+0, count)` (`GUISTORE.py:104–105`) is what seeds a store bar to 0 — the JS
+  port now calls a local `setupScrollBar()` doing exactly that, closing the
+  real-data GUISTORE regression the default exposed.
+- **CHUImporter**: `GetProgressbar` (`CHUImporter.cpp:118–166`) parses the
+  sequential fields (mosFile/mosFile2/bamFile/knobStepsCount/cycle/knob
+  pos/cap pos), `cycle & 0xff` selects the knob cycle, a zero knob count means
+  the linear bar (BAM ref reused as the cap MOS, :160), and a missing knob BAM
+  logs `"Couldn't create animationfactory for knob: {}"` before leaving the
+  animation null.
+- Pinned by `gui-progressbar.test.js` (linear base/cap/overflow, animated
+  frames + end stage, EndReached through `updateState`, synthetic CHU parse +
+  window build in both linear and animated shape) and the updated
+  `gui-controls`/`gui-control-window` INVALID_VALUE assertions.
+- Gate: unit 2831 pass / 0 fail (3039 total, 208 skipped), data run 3000
+  pass / 39 skip / 0 fail.

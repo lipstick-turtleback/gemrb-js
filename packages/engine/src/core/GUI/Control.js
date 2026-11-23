@@ -51,12 +51,15 @@ export const ControlAction = Object.freeze({
 	DoubleClick: "doubleClick",
 });
 
+/** Control::INVALID_VALUE (Control.h:118) — unsigned value_t(-1). */
+export const INVALID_VALUE = 0xffffffff;
+
 /** Control (Control.cpp) — a View with a type, value, tooltip and action handlers. */
 export class Control extends View {
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.INVALID;
-		this.value = 0;
+		this.value = INVALID_VALUE; // Control.h:218 — Value starts unset
 		this.min = 0;
 		this.max = 0xffffffff; // Control.h:117–118, unsigned value_t.
 		this.actions = new Map();
@@ -84,11 +87,18 @@ export class Control extends View {
 		return this.value;
 	}
 
-	/** SetValueRange (Control.cpp:134–145) — clamp the current value to the new bounds. */
+	/** SetValueRange (Control.cpp:134–145) — clamp the current value to the new bounds;
+	 * an unset (INVALID_VALUE) control stays unset (":140 if (Value != INVALID_VALUE)"). */
 	setValueRange(min, max) {
 		this.min = min;
 		this.max = max;
-		return this.setValue(this.value);
+		if (this.value !== INVALID_VALUE) return this.setValue(this.value);
+		return INVALID_VALUE;
+	}
+
+	/** UpdateState (Control.h:135) — the virtual hook a bound GUI variable calls. */
+	updateState(_sum) {
+		this.markDirty();
 	}
 
 	/** SetAction / SupportsAction / PerformAction (Control.cpp:44–75). */

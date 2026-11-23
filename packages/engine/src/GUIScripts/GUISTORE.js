@@ -2,7 +2,7 @@
 // GemRB port: GUIScripts/GUISTORE.py — BG2 shopping, stealing and inventory-opened containers.
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
-import { ControlAction } from "../core/GUI/Control.js";
+import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_RIGHT,
@@ -18,6 +18,13 @@ import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
 import { setItemIcon, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
+
+/** SetupScrollBar's SetVarAssoc (GUISTORE.py:104–105): the bar value is the
+ * top-index GUI variable, seeded to 0 while the GUI dictionary is unbound. */
+function setupScrollBar(bar, count) {
+	bar.setValueRange(0, Math.max(0, count));
+	if (bar.value === INVALID_VALUE) bar.setValue(0);
+}
 
 function press(win, id, text, action) {
 	const button = win.getControl(id);
@@ -230,8 +237,8 @@ export function bindStoreStealWindow(win, footer, svc) {
 		slots = backpackSlots.filter(Boolean); // GetSlots(SLOT_INVENTORY) defaults to occupied slots.
 		hasRoom = slots.length < backpackSlots.length;
 		if (!store.items.includes(selected)) selected = null;
-		bars[0].setValueRange(0, Math.max(0, store.items.length - rows));
-		bars[1].setValueRange(0, Math.max(0, slots.length - rows));
+		setupScrollBar(bars[0], store.items.length - rows);
+		setupScrollBar(bars[1], slots.length - rows);
 		backpack.setState(hasRoom ? ButtonState.LOCKED : ButtonState.PRESSED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);
 		redraw();
@@ -417,7 +424,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 				if (!lists[side].some((row) => row.allowed && row.entry === entry))
 					selected[side].delete(entry);
 			}
-			bars[side].setValueRange(0, Math.max(0, lists[side].length - rows));
+			setupScrollBar(bars[side], lists[side].length - rows);
 		}
 		backpack.setState(slots.every(([, entry]) => entry) ? ButtonState.PRESSED : ButtonState.LOCKED);
 		setEncumbranceLabels(win, 0x10000043, 0x10000044, pc, svc.getFont);

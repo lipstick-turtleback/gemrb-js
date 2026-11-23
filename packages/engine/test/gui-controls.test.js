@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ControlAction } from "../src/core/GUI/Control.js";
+import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -167,7 +167,9 @@ test("ScrollBar draws both arrows and clips its tiled trough between them", () =
 		[down, new Point(0, 4), null, undefined],
 	]);
 	short.scrollTo({ y: 10 });
-	assert.equal(short.value, 0);
+	// Control.h:218 — an untouched ScrollBar keeps the INVALID_VALUE default; the
+	// zero-travel guard leaves it unset (upstream's negative range keeps it too).
+	assert.equal(short.value, INVALID_VALUE);
 	assert.equal(short.axisPosFromValue(), 0);
 });
 
@@ -176,6 +178,9 @@ test("ScrollBar steps, jumps and drags with independent state for shared sprites
 	const bar = new ScrollBar(new Region(0, 0, 7, 40), frames);
 	const sibling = new ScrollBar(new Region(0, 0, 7, 40), frames);
 	bar.stepIncrement = 4;
+	// ScrollView::UpdateScrollbars seeds the attached bar with SetValue(-origin.y) = 0
+	// (ScrollView.cpp:198); a free-standing bar keeps the Control.h:218 INVALID_VALUE.
+	bar.setValue(0);
 	const changes = [];
 	bar.setAction(ControlAction.ValueChange, () => changes.push(bar.value));
 	const blits = [];
@@ -200,7 +205,7 @@ test("ScrollBar steps, jumps and drags with independent state for shared sprites
 	bar.onMouseDrag({ x: 2, y: 19 });
 	assert.equal(bar.value, 14);
 	assert.equal(frames[5].Frame.y, 3, "drag offset stays local to the active bar");
-	assert.equal(sibling.value, 0);
+	assert.equal(sibling.value, INVALID_VALUE, "the sibling bar stays untouched");
 	bar.onMouseUp();
 	bar.scrollDelta({ y: -1 });
 	bar.setValueRange(0, 20);

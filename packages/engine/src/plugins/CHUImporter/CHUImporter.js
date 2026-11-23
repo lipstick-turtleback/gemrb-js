@@ -24,6 +24,7 @@ import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.j
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { registerScriptableWindow } from "../../core/GUI/GUIScriptInterface.js";
 import { Label, LabelFlags } from "../../core/GUI/Label.js";
+import { Progressbar } from "../../core/GUI/Progressbar.js";
 import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { TextArea } from "../../core/GUI/TextArea.js";
@@ -39,7 +40,7 @@ import {
 import { WindowManager } from "../../core/GUI/WindowManager.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import { mainLogger } from "../../core/Logging/MainLogger.js";
-import { Region } from "../../core/Region.js";
+import { Point, Region } from "../../core/Region.js";
 import { Color } from "../../core/RGBAColor.js";
 import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
@@ -50,6 +51,7 @@ export const CHU_WINDOW_SIZE = 0x1c;
 /** Control type codes (IESDP "known control types"). */
 export const CHU_CONTROL = Object.freeze({
 	BUTTON: 0,
+	PROGRESSBAR: 1, // GemRB-specific (CHUImporter.cpp:443–445)
 	SLIDER: 2,
 	TEXTEDIT: 3,
 	TEXTAREA: 5,
@@ -100,6 +102,19 @@ function readControlBody(s, type) {
 				anchorY1: s.readByte(), // 0x1d
 				frameDisabled: s.readByte(), // 0x1e
 				anchorY2: s.readByte(), // 0x1f
+			};
+		case CHU_CONTROL.PROGRESSBAR:
+			// GetProgressbar (CHUImporter.cpp:118–166) sequential reads.
+			return {
+				mosFile: readResRef(s), // 0x0e
+				mosFile2: readResRef(s), // 0x16
+				bamFile: readResRef(s), // 0x1e
+				knobStepsCount: s.readWord(), // 0x26
+				cycle: s.readWord(), // 0x28
+				knobX: s.readWord(), // 0x2a
+				knobY: s.readWord(), // 0x2c
+				capX: s.readWord(), // 0x2e
+				capY: s.readWord(), // 0x30
 			};
 		case CHU_CONTROL.SLIDER:
 			return {
@@ -271,6 +286,35 @@ function getButton(c, frame, noImage, services) {
 	return button;
 }
 
+/** GetProgressbar (CHUImporter.cpp:118–166) — a GemRB-specific CHU control. */
+function getProgressbar(c, frame, services) {
+	const pbar = new Progressbar(frame, c.knobStepsCount ?? 0);
+	pbar.setSliderPos(new Point(c.knobX ?? 0, c.knobY ?? 0), new Point(c.capX ?? 0, c.capY ?? 0));
+
+	// MOS1 is the control background (View::SetBackground, :158), MOS2 fills the bar.
+	pbar.setBackground(services.getBackgroundSprite?.(c.mosFile) ?? null);
+	const fill = services.getBackgroundSprite?.(c.mosFile2) ?? null;
+	let cap = null;
+	if (c.knobStepsCount) {
+		const af = services.getAnimationFactory?.(c.bamFile);
+		if (af) {
+			// CHUImporter.cpp:153 — cycle & 0xff selects the knob animation.
+			pbar.setAnimation(af.getCycle((c.cycle ?? 0) & 0xff));
+		} else if (services.getAnimationFactory) {
+			(services.logger ?? mainLogger).error(
+				"CHUImporter",
+				"Couldn't create animationfactory for knob: {}",
+				c.bamFile,
+			);
+		}
+	} else {
+		// the linear (PST/IWD) bar reuses the BAM slot as the cap MOS (:160)
+		cap = services.getBackgroundSprite?.(c.bamFile) ?? null;
+	}
+	pbar.setImages(fill, cap);
+	return pbar;
+}
+
 /** GetSlider (CHUImporter.cpp:167–203). */
 function getSlider(c, frame, services) {
 	const slider = new Slider(
@@ -409,6 +453,8 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 			);
 		} else if (c.type === CHU_CONTROL.SLIDER) {
 			ctrl = getSlider(c, frame, services);
+		} else if (c.type === CHU_CONTROL.PROGRESSBAR) {
+			ctrl = getProgressbar(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
 			ctrl.font = services.getFont?.(c.font) ?? null;
