@@ -383,12 +383,16 @@ export class WindowManager {
 		}
 
 		const modal = this.modalWindow();
+		// Upstream checks event.isScreen (WindowManager.cpp:458–467); hosts build
+		// mouse/touch events directly, so a missing flag with a position counts as
+		// screen — controller button events are flagged screen and carry no pos.
+		const isScreenEvent = event.isScreen ?? Boolean(event.pos);
 		for (const target of this.nextEventWindows(event)) {
 			const handled = target.isDisabled() || this.#dispatchTo(target, event);
-			if (!handled && !(event.pos && target === modal)) continue;
+			if (!handled && !(isScreenEvent && target === modal)) continue;
 			// WindowManager.cpp:458–467 — a visible screen-event target becomes the
 			// hover window and, on a press, the tracking window.
-			if (event.pos && target.isVisible()) {
+			if (isScreenEvent && target.isVisible()) {
 				this.hoverWin = target;
 				if (
 					event.type === EventType.MouseDown ||

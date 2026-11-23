@@ -139,6 +139,55 @@ test("Invisible views skip Draw entirely", () => {
 	assert.equal(view.needsDraw(), false);
 });
 
+test("a parent repaint re-invalidates its clean subviews (View.cpp:121–134, 257)", () => {
+	const video = fakeVideo();
+	const win = new Window(new Region(10, 10, 60, 40));
+	win.backgroundColor = new Color(9, 8, 7, 255);
+	const child = new View(new Region(4, 4, 20, 20));
+	child.backgroundColor = new Color(1, 2, 3, 255);
+	win.addSubview(child);
+
+	win.draw(video);
+	assert.equal(video.rects.length, 2); // window bg, then the child
+	assert.equal(child.needsDraw(), false);
+
+	// Only the window is dirtied (e.g. a window-level repaint); the child was
+	// already clean, but InvalidateSubviews must redraw it over the fresh
+	// background instead of leaving a hole.
+	win.markDirty();
+	win.draw(video);
+	assert.equal(video.rects.length, 4);
+	assert.deepEqual(
+		video.rects.slice(2).map((r) => [r.rgn.x, r.rgn.y, r.color.r]),
+		[
+			[0, 0, 9], // window background repaint
+			[4, 4, 1], // child re-drawn on top
+		],
+	);
+});
+
+test("a dirty subview dirties a non-opaque parent (View.cpp:106–119, 162–185)", () => {
+	const video = fakeVideo();
+	const parent = new TrackedView(new Region(0, 0, 50, 50));
+	const child = new View(new Region(5, 5, 10, 10));
+	child.backgroundColor = new Color(1, 1, 1, 128); // translucent → not opaque
+	parent.addSubview(child);
+	parent.draw(video);
+	assert.equal(video.rects.length, 1); // only the child
+	assert.equal(parent.needsDraw(), false);
+
+	child.markDirty();
+	assert.equal(child.dirtySuperViewRegions().length, 1);
+	assert.equal(parent.needsDraw(), false); // the flag is not propagated eagerly
+	parent.draw(video);
+	// Draw runs InvalidateDirtySubviewRegions first, so the parent repainted and
+	// re-invalidated the child
+	assert.ok(parent.calls.includes("self"));
+	assert.equal(parent.calls.at(-1), "did");
+	assert.equal(video.rects.length, 2);
+	assert.deepEqual(video.rects[1].rgn, new Region(5, 5, 10, 10));
+});
+
 test("View::Draw clips to the frame, draws in Will/DrawSelf/AfterSubviews/Did order and restores the clip", () => {
 	const video = fakeVideo();
 	// A parentless view is its own coordinate root (View.cpp:320–327), so give

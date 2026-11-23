@@ -320,6 +320,28 @@ test("a middle drag pans the viewport; a middle click without moving resets the 
 	assert.equal(gc.getScalePercent(), 100);
 });
 
+test("OnGlobalMouseMove takes the position from the engine Event (pos) or the host MouseEvent (x/y)", () => {
+	const { gc } = setup();
+	gc.services.getMouseScrollSpeed = () => 10;
+	gc.edgeScrollOffset = 10; // core->config.EdgeScrollOffset
+	// EventMgr tap shape (EventMgr.js): the Event's position lives in `pos`.
+	gc.onGlobalMouseMove({ type: 0, pos: { x: 100, y: 50 }, buttonStates: 0 });
+	assert.deepEqual([gc.screenMousePos.x, gc.screenMousePos.y], [100, 50]);
+	assert.deepEqual([gc.gameMousePos().x, gc.gameMousePos().y], [100, 50]);
+	assert.deepEqual([gc.vpVector.x, gc.vpVector.y], [0, 0], "inside the edge band");
+	// Host-direct shape (no HUD): the MouseEvent itself carries x/y.
+	gc.onGlobalMouseMove({ x: 1000, y: 1000, buttonStates: 0 });
+	assert.deepEqual([gc.screenMousePos.x, gc.screenMousePos.y], [1000, 1000]);
+	assert.ok(gc.vpVector.x > 0 && gc.vpVector.y > 0, "outside the frame scrolls toward the cursor");
+	gc.onGlobalMouseMove({ type: 0, pos: { x: 0, y: 0 }, buttonStates: 0 });
+	assert.deepEqual(
+		[gc.screenMousePos.x, gc.screenMousePos.y],
+		[0, 0],
+		"engine events are not pinned to the origin",
+	);
+	assert.ok(gc.vpVector.x < 0 && gc.vpVector.y < 0);
+});
+
 test("MoveViewportTo clamps to the map: 64 px of overscroll sideways, none above (GameControl.cpp:1727–1795)", () => {
 	const { gc } = setup();
 	assert.equal(gc.moveViewportTo(new Point(-500, -500), false), false);

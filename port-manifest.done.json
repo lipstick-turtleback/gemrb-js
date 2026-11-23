@@ -5316,6 +5316,15 @@
 				"packages/engine/test/inventory.test.js",
 				"packages/engine/test/save-pipeline-real.test.js"
 			]
+		},
+		{
+			"source": "core/GUI/View.cpp:79–134,162–185,250–262 (dirty-invalidation law)",
+			"target": "packages/engine/src/core/GUI/View.js",
+			"status": "verified",
+			"notes": "r1035: MarkDirty(region) accepts the upstream region (unused, boolean flag); DirtySuperViewRegions / InvalidateDirtySubviewRegions / InvalidateSubviews ported verbatim. A repainting view now dirties every intersecting subview (fixing clean-controls holes after a window background repaint — the left/right HUD panel buttons vanished until clicked) and a dirty non-opaque subview dirties its parent. Live check on AR0601: menu and portrait panel buttons persist.",
+			"tests": [
+				"packages/engine/test/gui-draw.test.js"
+			]
 		}
 	]
 }

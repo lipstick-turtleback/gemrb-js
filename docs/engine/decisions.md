@@ -1026,3 +1026,36 @@ MousePos() − pos`, `isScreen`), `createMouseBtnEvent` (inherits the motion
 - **Tests:** `gui-eventmgr.test.js` gained pins for every helper's fields, the
   touch averaging/limits, the converters, the controller mirror into the mouse
   flags and its double-press counter, and the keys-vs-redraw text-input law.
+
+## 2026-11-23 — View::Draw dirty-invalidation law: a repaint re-invalidates subviews (r1035)
+
+The r1016 draw-chain port replaced upstream's dirty-rect list with a boolean
+`dirty` flag and declared `InvalidateSubviews` / `InvalidateDirtySubviewRegions`
+inert. That deviation was observable: the left/right HUD panels (menu window 0,
+portrait window 1) painted their buttons in the first window repaint and lost
+them on any later window-level repaint — the window background was redrawn while
+its controls, already clean, skipped `DrawSelf`, leaving holes where the button
+art should be ("buttons appear only after being clicked").
+
+Ported the upstream law verbatim (`core/GUI/View.cpp:79–134,162–185,250–262`):
+
+- `MarkDirty(region)` accepts the upstream region parameter (still unused — the
+  boolean flag stands in for the rect list).
+- `DirtySuperViewRegions()`: an opaque or invisible view reports nothing (it
+  covers its superview); a dirty/animated view reports its whole frame; otherwise
+  the subviews' regions bubble up converted to superview coordinates and clipped
+  to the frame.
+- `InvalidateDirtySubviewRegions()`: called at the top of `Draw`; any subview
+  reporting a dirty superview region marks the parent dirty, so a dirty control
+  always gets its background repainted under it.
+- `InvalidateSubviews(rgn)`: called when `needsDraw` before drawing the
+  background; marks every intersecting subview (and its subtree) dirty, so the
+  children are always redrawn on top of a fresh parent background.
+
+Consequences, all faithful to upstream: a clean control can no longer be erased
+by a parent repaint; a window repaint re-draws all of its controls; and an
+animated control makes its window repaint every frame (upstream's boolean
+invalidation collapses any dirty region to the whole view). Pinned headlessly in
+`gui-draw.test.js` (both directions of the law) and verified live on AR0601:
+all 14 menu and 11 portrait-panel control regions keep their button art across
+window repaints at 60 fps.

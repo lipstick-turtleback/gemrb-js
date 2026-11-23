@@ -8,6 +8,10 @@ import test from "node:test";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { Control, ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
+import {
+	registerScriptableControl,
+	registerScriptableWindow,
+} from "../src/core/GUI/GUIScriptInterface.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
@@ -154,6 +158,31 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	win.cancelPointerTracking();
 	assert.equal(win.trackingView, null);
 	assert.equal(bar.state, 0);
+});
+
+test("Window getControl resolves scripting aliases and never the default margin bar", () => {
+	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
+	const template = new ScrollBar(new Region(), sprites);
+	const win = new Window(new Region(0, 0, 100, 80), null, template);
+	// The ScrollView's own SBGLOB clone is tracked in Window::Controls
+	// (Window.cpp:79–85, ScrollView.cpp:111–146) but has no scripting alias, so
+	// a script lookup for id 0 must not resolve to it (Python GetControl is the
+	// alias lookup, GUIScriptInterface.cpp:38–42).
+	assert.ok([...win.controls].includes(win.vscroll));
+	assert.equal(win.getControl(0), null);
+	// Hand-built windows (headless hosts) register no aliases; the tracked
+	// control ids still resolve, minus the margin bars.
+	const authored = new Control(new Region(0, 0, 10, 10));
+	authored.controlId = 0;
+	win.addSubview(authored);
+	assert.equal(win.getControl(0), authored);
+	// With an alias both branches agree; the alias wins over a later impostor.
+	registerScriptableWindow(win, "WINCTRL", 1);
+	registerScriptableControl(authored, 0);
+	const impostor = new Control(new Region(0, 0, 10, 10));
+	impostor.controlId = 0;
+	win.addSubview(impostor);
+	assert.equal(win.getControl(0), authored);
 });
 
 test("Record text uses localized titles, base-stat differences and available resistance labels", () => {

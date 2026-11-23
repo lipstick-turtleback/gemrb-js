@@ -16,12 +16,16 @@ import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import { Control, ControlAction, INVALID_VALUE } from "./Control.js";
-import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
-import { getGuiDictionary, WindowScriptingRef } from "./GUIScriptInterface.js";
+import {
+	EventType,
+	mousePos as eventMgrMousePos,
+	GEM_KEY,
+	GEM_MB,
+	MOUSE_DRAG_RADIUS,
+} from "./EventMgr.js";
+import { getControlRef, getGuiDictionary, WindowScriptingRef } from "./GUIScriptInterface.js";
 import { ScrollView } from "./ScrollView.js";
 import { View, ViewFlags } from "./View.js";
-
-const MOUSE_DRAG_RADIUS = 10; // EventMgr.h:250
 
 /** WindowFlags (Window.h:57–64). */
 export const WindowFlags = Object.freeze({
@@ -255,14 +259,23 @@ export class Window extends ScrollView {
 		for (const control of this.controls) control.updateStateForVar(varname, val);
 	}
 
-	/** CHU control-ID lookup, including controls reparented into a TextArea. */
+	/** Python's window.GetControl (GUIScript.cpp:1152 → GUIScriptInterface.cpp:38–42)
+	 * resolves through the window's scripting aliases. The ScrollView's default
+	 * SBGLOB clone (ScrollView.cpp:111–146) has no alias, so it must never shadow
+	 * an authored control that carries the same id. Port seam: hand-built or
+	 * alias-less windows (headless hosts, GUI tests, a duplicate pack alias) fall
+	 * back to the window's own tracked controls — still skipping the margin bars. */
 	getControl(id) {
 		if (id == null) return null;
-		let match = null;
-		for (const control of this.controls) {
-			if (control.controlId === id) match = control;
+		if (this.firstScriptingRef()) {
+			const aliased = getControlRef(id, this)?.getObject?.();
+			if (aliased) return aliased;
 		}
-		return match;
+		for (const control of this.controls) {
+			if (control === this.vscroll || control === this.hscroll) continue;
+			if (control.controlId === id) return control;
+		}
+		return null;
 	}
 
 	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art.
@@ -331,10 +344,9 @@ export class Window extends ScrollView {
 		this.hoverView = null;
 	}
 
-	/** Mouse subset of DispatchEvent (Window.cpp:361–419,540–611).
-	 * Input positions are in screen coordinates; like Window.cpp:515 we convert
-	 * once to window-local for the bounds check and subview hit test, while
-	 * control handlers get view-local points via convertPointFromWindow.
+	/** Window::DispatchEvent (Window.cpp:489–611): text, keys, touch gestures,
+	 * controller buttons, then the screen-event path (positions are screen
+	 * coordinates; ConvertPointFromWindow converts once per hop).
 	 */
 	dispatchEvent(event) {
 		const { pos, type } = event;
@@ -344,13 +356,56 @@ export class Window extends ScrollView {
 			return true;
 		}
 		if (!this.isReceivingEvents() || this.isDisabled()) return false;
-		if (type === EventType.KeyDown || type === EventType.KeyUp) return this.dispatchKey(event);
+		const isControllerButton =
+			type === EventType.ControllerButtonDown || type === EventType.ControllerButtonUp;
+		if (!isControllerButton && (type === EventType.KeyDown || type === EventType.KeyUp))
+			return this.dispatchKey(event);
+
+		// TouchGesture goes straight to the tracking view (Window.cpp:500–503).
+		if (type === EventType.TouchGesture) {
+			if (this.trackingView) this.dispatchTouchGesture(this.trackingView, event);
+			return true;
+		}
+
+		// Controller buttons act at the cursor position (Window.cpp:536–573).
+		if (isControllerButton) {
+			const mp = eventMgrMousePos();
+			const screenPos = new Point(mp.x, mp.y);
+			if (!this.frame.pointInside(screenPos) && !this.trackingView) return true;
+			const target = this.subviewAt(this.convertPointFromWindow(screenPos), false, true) ?? this;
+			if (target !== this && target.isDisabled()) return true; // absorb the event
+			if (type === EventType.ControllerButtonDown) {
+				this.setFocused(target);
+				target.controllerButtonDown(event);
+				this.trackingView = target;
+				this.dragOrigin = new Point(screenPos.x, screenPos.y);
+			} else {
+				if (this.trackingView) this.trackingView.controllerButtonUp(event);
+				else target.controllerButtonUp(event);
+				this.trackingView = null;
+				this.dragOrigin = null;
+			}
+			return true;
+		}
+
 		if (!pos) return false;
 		if (this.trackingView && !this.containsView(this.trackingView)) this.cancelPointerTracking();
 		const inside = this.frame.pointInside(pos);
 		const target = inside ? this.subviewAt(this.convertPointFromWindow(pos), false, true) : null;
 		const tracking = this.trackingView;
 		switch (type) {
+			case EventType.TouchDown:
+			case EventType.TouchUp: {
+				// Window.cpp:584–609 — outside without tracking is absorbed; a
+				// disabled target absorbs the press.
+				if (!inside && !tracking) return true;
+				const touchTarget = target ?? this;
+				if (touchTarget !== this && touchTarget.isDisabled()) return true;
+				if (type === EventType.TouchDown)
+					this.dispatchTouchDown(touchTarget, event, event.mod ?? 0);
+				else this.dispatchTouchUp(touchTarget, event, event.mod ?? 0);
+				return true;
+			}
 			case EventType.MouseDown:
 				if (!inside) return false;
 				this.cancelPointerTracking();
@@ -422,6 +477,42 @@ export class Window extends ScrollView {
 			default:
 				return false;
 		}
+	}
+
+	/** DispatchTouchDown (Window.cpp:421–432) — one finger raises the window and
+	 * starts pointer tracking on the target; no drag origin upstream. */
+	dispatchTouchDown(target, te, mod = 0) {
+		if ((te.numFingers ?? 0) === 1 && (this.flags & ViewFlags.IgnoreEvents) === 0)
+			this.manager?.focusWindow?.(this);
+		this.setFocused(target);
+		target.touchDown(te, mod);
+		this.trackingView = target;
+	}
+
+	/** DispatchTouchUp (Window.cpp:434–451) — the item-drag drop first, then the
+	 * tracking view (or the target when none tracked). */
+	dispatchTouchUp(target, te, mod = 0) {
+		if (this.itemDragSource && (te.numFingers ?? 0) === 1) {
+			const source = this.itemDragSource;
+			this.cancelPointerTracking();
+			if (target !== source && this.manager?.services?.getDraggedItem?.()) {
+				target?.performAction?.(ControlAction.DragDropDest);
+			}
+		} else if (this.trackingView) {
+			if (this.trackingView === target || this.trackingView.tracksMouseDown?.()) {
+				this.trackingView.touchUp(te, mod);
+			}
+		} else if (target) {
+			target.touchUp(te, mod);
+		}
+		this.itemDragSource = null;
+		this.trackingView = null;
+	}
+
+	/** DispatchTouchGesture (Window.cpp:453–462) — straight to the target; the
+	 * drag/drop slice is upstream-incomplete for gestures too. */
+	dispatchTouchGesture(target, gesture) {
+		target.touchGesture(gesture);
 	}
 
 	/** The DOM host may lose pointer capture or hide this window before a release. */

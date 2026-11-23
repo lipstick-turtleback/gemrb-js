@@ -13,6 +13,14 @@ import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { ScriptEngine } from "../ScriptEngine.js";
+import {
+	ControllerButton,
+	GEM_MOD,
+	keyEventFromController,
+	mouseEventFromController,
+	mouseEventFromTouch,
+	setModState,
+} from "./EventMgr.js";
 import { ViewScriptingRef } from "./GUIScriptInterface.js";
 
 /** AutoresizeFlags (View.h:42–54). */
@@ -133,6 +141,159 @@ export class View {
 	}
 	keyRelease(key, mod) {
 		return (this.eventProxy ?? this).onKeyRelease?.(key, mod) ?? false;
+	}
+
+	/** HandleEvent (View.cpp:667–684): a proxy consumes the event; otherwise the
+	 * On<Event> hook runs when the view takes events, and an unhandled event
+	 * bubbles into the superview's entry point with the same (window-space)
+	 * event — each view converts the position for its own handlers. */
+	#enter(name, args, bubble) {
+		if (this.eventProxy) {
+			this.eventProxy[`on${name}`]?.(...args);
+			return;
+		}
+		if ((this.flags & (ViewFlags.Disabled | ViewFlags.IgnoreEvents)) === 0) {
+			const handled = this[`on${name}`]?.(...args) ?? false;
+			if (!handled) bubble?.();
+		}
+	}
+
+	/** Mouse entry points (View.cpp:729–747). Events arrive in window space;
+	 * handlers receive (view-local point, event) like the window dispatch path. */
+	mouseOver(me) {
+		this.#enter("MouseOver", this.#mouseArgs(me), () => this.superView?.mouseOver(me));
+	}
+	mouseDrag(me) {
+		this.#enter("MouseDrag", this.#mouseArgs(me), () => this.superView?.mouseDrag(me));
+	}
+	mouseDown(me, mod = 0) {
+		this.#enter("MouseDown", this.#mouseArgs(me, mod), () => this.superView?.mouseDown(me, mod));
+	}
+	mouseUp(me, mod = 0) {
+		this.#enter("MouseUp", this.#mouseArgs(me, mod), () => this.superView?.mouseUp(me, mod));
+	}
+	#mouseArgs(me, mod = 0) {
+		const local = this.#localEvent(me, me?.pos);
+		if (local && local !== me && local.mod === undefined) local.mod = mod;
+		return [local?.pos ?? me?.pos ?? null, local ?? me];
+	}
+	#localEvent(me, pos) {
+		return pos ? { ...me, pos: this.convertPointFromWindow(pos) } : me;
+	}
+
+	/** Touch entry points (View.cpp:773–786). */
+	touchDown(te, mod = 0) {
+		this.#enter("TouchDown", [this.#localEvent(te, te.pos), mod], () =>
+			this.superView?.touchDown(te, mod),
+		);
+	}
+	touchUp(te, mod = 0) {
+		this.#enter("TouchUp", [this.#localEvent(te, te.pos), mod], () =>
+			this.superView?.touchUp(te, mod),
+		);
+	}
+	touchGesture(gesture) {
+		this.#enter("TouchGesture", [this.#localEvent(gesture, gesture.pos)], () =>
+			this.superView?.touchGesture(gesture),
+		);
+	}
+
+	/** Controller entry points (View.cpp:788–801). */
+	controllerAxis(ce) {
+		this.#enter("ControllerAxis", [ce], () => this.superView?.controllerAxis(ce));
+	}
+	controllerButtonDown(ce) {
+		this.#enter("ControllerButtonDown", [ce], () => this.superView?.controllerButtonDown(ce));
+	}
+	controllerButtonUp(ce) {
+		this.#enter("ControllerButtonUp", [ce], () => this.superView?.controllerButtonUp(ce));
+	}
+
+	/** OnTouchDown / OnTouchUp (View.cpp:803–820) — one finger acts as the left
+	 * mouse button through the shared converter. The entry point already
+	 * converted the position to view space. */
+	onTouchDown(te, mod) {
+		if (te.numFingers !== 1) return false;
+		const me = mouseEventFromTouch(te, true);
+		return this.onMouseDown?.(me.pos, me) ?? false;
+	}
+	onTouchUp(te, mod) {
+		if (te.numFingers !== 1) return false;
+		const me = mouseEventFromTouch(te, false);
+		return this.onMouseUp?.(me.pos, me) ?? false;
+	}
+
+	/** OnTouchGesture (View.cpp:822–833) — one finger drags, two scroll. */
+	onTouchGesture(gesture) {
+		if (gesture.numFingers === 1) {
+			return this.onMouseDrag?.(mouseEventFromTouch(gesture, true)) ?? false;
+		}
+		if (gesture.numFingers === 2) {
+			return (
+				this.onMouseWheelScroll?.(new Point(gesture.deltaX ?? 0, gesture.deltaY ?? 0)) ?? false
+			);
+		}
+		return false;
+	}
+
+	/** OnControllerAxis (View.cpp:835–844) — a held mapped button drags, else hovers. */
+	onControllerAxis(ce) {
+		const me = mouseEventFromController(ce, true);
+		me.pos = this.convertPointFromWindow(me.pos);
+		if (me.buttonStates) return this.onMouseDrag?.(me) ?? false;
+		return this.onMouseOver?.(me) ?? false;
+	}
+
+	/** OnControllerButtonDown / Up (View.cpp:846–892): A/B/LEFTSTICK act as the
+	 * mouse button, START toggles pause, GUIDE opens text input, RIGHTSTICK is
+	 * the ALT modifier, and the DPad goes through the key path. The core-level
+	 * (TogglePause / StartTextInput) calls go through the manager service seam. */
+	onControllerButtonDown(ce) {
+		const btn = ce.button;
+		if (
+			btn === ControllerButton.A ||
+			btn === ControllerButton.B ||
+			btn === ControllerButton.LEFTSTICK
+		) {
+			const me = { ...mouseEventFromController(ce, true) };
+			me.pos = this.convertPointFromWindow(me.pos);
+			return this.onMouseDown?.(me.pos, me) ?? false;
+		}
+		if (btn === ControllerButton.START) {
+			this.window?.manager?.services?.togglePause?.();
+			return true;
+		}
+		if (btn === ControllerButton.GUIDE) {
+			this.window?.manager?.services?.startTextInput?.();
+			return true;
+		}
+		if (btn === ControllerButton.RIGHTSTICK) {
+			setModState(GEM_MOD.ALT, true);
+			return true;
+		}
+		const ke = this.#localKeyEvent(keyEventFromController(ce));
+		return this.onKeyPress?.(ke, 0) ?? false;
+	}
+	onControllerButtonUp(ce) {
+		const btn = ce.button;
+		if (
+			btn === ControllerButton.A ||
+			btn === ControllerButton.B ||
+			btn === ControllerButton.LEFTSTICK
+		) {
+			const me = { ...mouseEventFromController(ce, false) };
+			me.pos = this.convertPointFromWindow(me.pos);
+			return this.onMouseUp?.(me.pos, me) ?? false;
+		}
+		if (btn === ControllerButton.RIGHTSTICK) {
+			setModState(GEM_MOD.ALT, false);
+			return true;
+		}
+		const ke = this.#localKeyEvent(keyEventFromController(ce));
+		return this.onKeyRelease?.(ke, 0) ?? false;
+	}
+	#localKeyEvent(ke) {
+		return { ...ke, isScreen: false };
 	}
 
 	/** TextInput (View.cpp:702–708) — typed characters reach the proxy or view. */
@@ -307,15 +468,19 @@ export class View {
 		const origin = this.convertPointFromWindow(r.origin);
 		return new Region(origin.x, origin.y, r.w, r.h);
 	}
-	/** ConvertPointToScreen/FromScreen (View.cpp:338–356). Upstream walks the
-	 * same superView chain as ToWindow/FromWindow (the difference is only
-	 * virtuality — GameControl overrides FromScreen for zoom), so they alias the
-	 * same window-terminus chain. */
+	/** ConvertPointToScreen/FromScreen (View.cpp:338–356). Upstream walks the same
+	 * superView chain as ToWindow/FromWindow, but applies ConvertPointToSuper at
+	 * the root too — so a window's own frame origin (its screen position) lands in
+	 * the result. ToWindow/FromWindow stop short of that (fixed for the back
+	 * buffer, Window.cpp:170–179); aliasing the two pinned every screen point on
+	 * an offset window to window-local coordinates. */
 	convertPointToScreen(p) {
-		return this.convertPointToWindow(p);
+		const n = this.convertPointToSuper(p);
+		return this.superView ? this.superView.convertPointToScreen(n) : n;
 	}
 	convertPointFromScreen(p) {
-		return this.convertPointFromWindow(p);
+		const n = this.convertPointFromSuper(p);
+		return this.superView ? this.superView.convertPointFromScreen(n) : n;
 	}
 
 	/** SetFrame (View.cpp) — resize subviews per autoresize flags. */
@@ -357,8 +522,63 @@ export class View {
 		}
 	}
 
-	markDirty() {
+	markDirty(_rgn = null) {
+		// View.cpp:79–85 — the region parameter exists upstream for future partial
+		// redraws but is unused; any dirty region dirties the whole view.
 		this.dirty = true;
+	}
+
+	/** ConvertRegionToSuper/FromSuper (View.cpp:358–370). */
+	convertRegionToSuper(r) {
+		const origin = this.convertPointToSuper(r.origin);
+		return new Region(origin.x, origin.y, r.w, r.h);
+	}
+	convertRegionFromSuper(r) {
+		const origin = this.convertPointFromSuper(r.origin);
+		return new Region(origin.x, origin.y, r.w, r.h);
+	}
+
+	/** DirtySuperViewRegions (View.cpp:162–185) — the areas this view needs redrawn
+	 * in its superview's coordinates. An opaque or invisible view covers the
+	 * superview entirely (nothing to propagate); a dirty view reports its whole
+	 * frame; otherwise the subviews' regions bubble up clipped to our frame. */
+	dirtySuperViewRegions() {
+		if (this.isOpaque() || !this.isVisible()) return [];
+		if (this.needsDraw()) return [new Region(this.frame)];
+		const regions = [];
+		for (const subview of this.subViews) {
+			for (const r of subview.dirtySuperViewRegions()) {
+				regions.push(this.convertRegionToSuper(r).intersect(this.frame));
+			}
+		}
+		return regions;
+	}
+
+	/** InvalidateSubviews (View.cpp:121–134) — mark every subview intersecting
+	 * `rgn` (in our coordinates) dirty, recursively. Called when we repaint so the
+	 * children are redrawn on top of our fresh background instead of leaving holes. */
+	invalidateSubviews(rgn) {
+		if (rgn.size.isInvalid()) return;
+		for (const subview of this.subViews) {
+			const r = rgn.intersect(subview.frame);
+			if (!r.size.isInvalid()) {
+				const local = subview.convertRegionFromSuper(r);
+				subview.markDirty(local);
+				subview.invalidateSubviews(local);
+			}
+		}
+	}
+
+	/** InvalidateDirtySubviewRegions (View.cpp:106–119) — a dirty subview forces the
+	 * parent to repaint too (the boolean flag replaces the dirty-rect list, so a
+	 * single dirty subview dirties the whole parent). */
+	invalidateDirtySubviewRegions() {
+		for (const subview of this.subViews) {
+			if (subview.dirtySuperViewRegions().length) {
+				this.markDirty();
+				return;
+			}
+		}
 	}
 
 	/** IsAnimated (View.h:154) — continually drawing views override it
@@ -401,12 +621,12 @@ export class View {
 	drawSelf(video, drawFrame, clip) {}
 	drawAfterSubviews(video, drawFrame, clip) {}
 
-	/** Draw (View.cpp:237–273) — clip to the frame, draw if needed, recurse.
-	 * Deviations (both documented in gui-fonts.md "Draw chain" + decisions.md):
-	 * boolean dirty flag replaces the upstream DirtyAreas rectangle list, so
-	 * InvalidateSubviews / InvalidateDirtySubviewRegions are inert; the debug
-	 * VIEWS outline is omitted; video is threaded through as a parameter
-	 * because the port has no global VideoDriver. */
+	/** Draw (View.cpp:237–308) — clip to the frame, draw if needed, recurse.
+	 * Deviation (documented in decisions.md): the boolean dirty flag replaces the
+	 * upstream DirtyAreas rectangle list, but the invalidation law is the upstream
+	 * one — a repainting view dirties its intersecting subviews, and a dirty subview
+	 * dirties its parent. The debug VIEWS outline is omitted; video is threaded
+	 * through as a parameter because the port has no global VideoDriver. */
 	draw(video) {
 		if (this.flags & ViewFlags.Invisible) return;
 
@@ -418,11 +638,13 @@ export class View {
 		// clip drawing to the view bounds, then restore after drawing
 		video.setScreenClip(intersect);
 
+		this.invalidateDirtySubviewRegions();
 		const needsDraw = this.needsDraw(); // before willDraw, else an animation update gets missed (View.cpp:252 comment)
 		// notify subclasses that drawing is about to happen
 		this.willDraw(video, drawFrame, intersect);
 
 		if (needsDraw) {
+			this.invalidateSubviews(this.convertRegionFromSuper(this.frame));
 			this.drawBackground(video);
 			this.drawSelf(video, drawFrame, intersect);
 		}

@@ -278,8 +278,13 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 			return factory;
 		},
 	};
-	for (const controls of [chu.controls, chu.controls.toReversed()]) {
-		const window = createWindowFromChu({ ...chu, controls }, 0, services);
+	for (const [name, controls] of [
+		["SCROLLFWD", chu.controls],
+		["SCROLLREV", chu.controls.toReversed()],
+	]) {
+		// Distinct packs: the scripting registry keys control aliases per window
+		// (GUIScriptInterface.cpp:10–19), so two builds must not share an alias.
+		const window = createWindowFromChu({ ...chu, name, controls }, 0, services);
 		const text = window.contentView.subViews.find((ctrl) => ctrl.controlId === 4);
 		const bar = text.scrollbar;
 		assert.deepEqual(window.contentView.subViews, [text]);

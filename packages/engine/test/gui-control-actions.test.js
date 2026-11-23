@@ -187,7 +187,7 @@ test("Return performs the default action; other keys do not", () => {
 	assert.equal(fires, 1);
 });
 
-test("touch long-press sends the menu click; a short tap only clears the timer", () => {
+test("touch long-press sends the menu click; a short tap clicks like a mouse", () => {
 	const ctrl = new Control(new Region(0, 0, 10, 10));
 	const calls = [];
 	ctrl.setAction(ControlAction.RightClick, () => calls.push("menu"));
@@ -202,9 +202,13 @@ test("touch long-press sends the menu click; a short tap only clears the timer",
 	assert.equal(ctrl.actionTimer, null);
 	assert.equal(ctrl.onTouchUp(), false); // already handled as a long press
 
+	// a release before the 500 ms timer converts through the View one-finger
+	// mouse path (Control.cpp:313–324), so it clicks
+	const te = { numFingers: 1, pos: { x: 5, y: 5 } };
 	ctrl.onTouchDown();
-	assert.equal(ctrl.onTouchUp(), true);
+	assert.equal(ctrl.onTouchUp(te), true);
 	assert.equal(ctrl.actionTimer, null);
+	assert.deepEqual(calls, ["menu", "click"]);
 	updateTimers(99999);
-	assert.deepEqual(calls, ["menu"]);
+	assert.deepEqual(calls, ["menu", "click"], "the cleared timer never fires");
 });

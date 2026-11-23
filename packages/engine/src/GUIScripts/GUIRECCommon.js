@@ -2,6 +2,7 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { TextArea } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { ieStrRef } from "../core/ie_types.js";
@@ -53,7 +54,11 @@ function openBiographyEditWindow(actor, { loadWindow, getString, createString })
 		window.close();
 		return;
 	}
-	window.getControl(6)?.removeFromSuperview();
+	// GUIRECCommon.py:338 DeleteControl(6): the view dies, so its scripting
+	// refs are unregistered (View::~View → ClearScriptingRefs, View.cpp:35–37).
+	const dropped = window.getControl(6);
+	dropped?.clearScriptingRefs();
+	dropped?.removeFromSuperview();
 	const area = new TextArea(original.frame, original.font);
 	area.controlId = original.controlId;
 	area.editable = true;
@@ -61,6 +66,11 @@ function openBiographyEditWindow(actor, { loadWindow, getString, createString })
 	const parent = original.superView;
 	parent.addSubviewInFrontOfView(area, original);
 	original.removeFromSuperview();
+	// GUIRECCommon.py:366 ReplaceSubview: CreateSubview (GUIClasses.py:156–161)
+	// deletes the old control (clearing its refs) and aliases the new one under
+	// the same window id, so window.GetControl(id) resolves the replacement.
+	original.clearScriptingRefs();
+	registerScriptableControl(area, area.controlId);
 	let ref = actor.getVerbalConstant(Verbal.Bio);
 	area.setText(getString(ref));
 

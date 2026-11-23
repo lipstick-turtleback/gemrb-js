@@ -919,8 +919,13 @@ export class GameControl {
 		}
 		const mask = new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h);
 		mask.expandAllSides(-1 * this.edgeScrollOffset);
-		this.screenMousePos = new Point(e.x, e.y);
-		const mp = new Point(e.x, e.y); // View::ConvertPointFromScreen, unscaled
+		// Upstream reads the Event's mouse position (GameControl.cpp:1685). The port
+		// Event carries it as `pos` (EventMgr.js) while a host-built MouseEvent uses
+		// x/y directly — reading only x/y pinned screenMousePos to (0,0) under the
+		// HUD's event tap, so every hover/click resolved at the screen origin.
+		const pos = e.pos ?? { x: e.x, y: e.y };
+		this.screenMousePos = new Point(pos.x, pos.y);
+		const mp = new Point(pos.x, pos.y); // View::ConvertPointFromScreen, unscaled
 		let mousescrollspd = this.services.getMouseScrollSpeed?.() ?? 0;
 		mousescrollspd = Math.trunc((mousescrollspd * this.getScalePercent()) / 100);
 		if (mp.x < mask.x) this.vpVector.x = -mousescrollspd;

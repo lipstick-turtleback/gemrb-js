@@ -308,17 +308,20 @@ export class Control extends View {
 		return true; // always handled
 	}
 
-	/** OnTouchDown / OnTouchUp / HandleTouchActionTimer (Control.cpp:306–347):
+	/** OnTouchDown / OnTouchUp / HandleTouchActionTimer (Control.cpp:306–345):
 	 * a touch waits 500 ms, then switches the timer to the long-press timer which
-	 * sends the GEM_MB_MENU click. Deviation: the short-tap View::OnTouchDown/Up
-	 * forwarding is omitted — the port has no base touch dispatch yet. */
+	 * sends the GEM_MB_MENU click; a release before that converts through the
+	 * base View one-finger mouse path (`Control.cpp:313–324`). */
 	onTouchDown() {
 		this.startActionTimer((control) => control.handleTouchActionTimer(), 500);
 		return true; // always handled
 	}
-	onTouchUp(_te, _mod) {
+	onTouchUp(te, mod) {
 		if (this.actionTimer) {
+			// touch up before the timer triggered: send the touch down+up events
 			this.clearActionTimer();
+			View.prototype.onTouchDown.call(this, te, mod);
+			View.prototype.onTouchUp.call(this, te, mod);
 			return true;
 		}
 		return false; // touch was already handled as a long press

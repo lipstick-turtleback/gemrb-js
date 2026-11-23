@@ -201,7 +201,13 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 	assert.notEqual(win.vscroll, template);
 	assert.equal(win.vscroll.frames, template.frames);
 	const bars = [...win.controls].filter(
-		(control) => control.ControlType === CHU_CONTROL.SCROLLBAR && control.controlId != null,
+		(control) =>
+			control.ControlType === CHU_CONTROL.SCROLLBAR &&
+			control.controlId != null &&
+			// The window itself is a ScrollView with its default SBGLOB bar
+			// (ScrollView.cpp:99,111–146); Window::SubviewAdded tracks it in
+			// Window::Controls like any control (Window.cpp:79–85, View.cpp:422–426).
+			control !== win.vscroll,
 	);
 	assert.equal(bars.length, 6);
 	for (const bar of bars) {
@@ -218,17 +224,19 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		assert.equal(area.scrollbar, bar);
 		assert.ok(area.font.LineHeight > 0);
 		assert.equal(bar.stepIncrement, area.font.LineHeight);
-		const { scrollview, textContainer } = area;
+		const { scrollview } = area;
 		assert.equal(bar.superView, scrollview);
 		assert.equal(bar.isVisible(), false);
 		assert.equal(bar.sliderPxRange(), travel);
 		area.setText("A line of inventory text.\n".repeat(20));
+		// ClearText rebuilds the TextContainer (TextArea.cpp:729–750), so read the
+		// live one after every set.
 		assert.equal(bar.isVisible(), true);
-		assert.equal(bar.max, textContainer.frame.h - scrollview.frame.h);
+		assert.equal(bar.max, area.textContainer.frame.h - scrollview.frame.h);
 		assert.ok(bar.onMouseWheelScroll({ y: -1 }));
 		assert.equal(scrollview.scrollOffset().y, -bar.stepIncrement);
 		area.setText("Short text");
-		assert.equal(textContainer.lines.length, 1);
+		assert.equal(area.textContainer.lines.length, 1);
 		assert.equal(scrollview.scrollOffset().y, 0);
 		assert.equal(bar.isVisible(), false);
 	}
@@ -285,7 +293,10 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.ok(area.text.includes(`${getString(17380)}: 12 (-2)`));
 	assert.ok(area.text.includes(`${getString(32213)}: 12%`));
 	assert.ok(area.scrollbar.isVisible());
-	const pos = area.convertPointToWindow(new Point(24, 24));
+	// Window::DispatchEvent takes screen-space positions (Window.cpp:515) and
+	// converts once per hop; the record window sits at x=80, so build it via
+	// ToScreen (view→super chain + the window's own origin), not ToWindow.
+	const pos = area.convertPointToScreen(new Point(24, 24));
 	assert.equal(
 		win.dispatchEvent({ type: EventType.MouseScroll, pos, delta: new Point(0, -1) }),
 		true,

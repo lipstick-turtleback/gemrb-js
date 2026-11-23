@@ -1647,7 +1647,7 @@ function bindPointer(overlay, win, events, repaint, afterRelease) {
 			// scaled by the speed (SDL20Video.cpp:919–938). View.cpp:749–770 divides it back out.
 			const speed = win.manager?.services.getMouseScrollSpeed?.() ?? 1;
 			const delta = new Point(-Math.sign(event.deltaX) * speed, -Math.sign(event.deltaY) * speed);
-			if (!delta.isZero()) dispatch(event, EventType.MouseWheel, delta);
+			if (!delta.isZero()) dispatch(event, EventType.MouseScroll, delta);
 		},
 		{ passive: false },
 	);
