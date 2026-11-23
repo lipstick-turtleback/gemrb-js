@@ -687,3 +687,33 @@ into `archive/` (owner directive, round 864) — never edit past entries.
   the first tick) and uses `AddAlias(overwrite=true)` for host rebinds so CHU
   pack aliases survive; `GetScriptingRef()` no-arg overload became
   `firstScriptingRef()`; `ScriptingClass()`/`Clone`-based proxying not ported.
+
+## 2026-11-23 — fonts.2da layer: LoadFonts/GetFont ported; TTFImporter gap ruled inert
+
+- **`Interface::LoadFonts` ported** (`Interface.cpp:1245–1285`) into
+  `core/Interface.js` (`loadFonts`), called from `boot.js` in the MainInit
+  position — after palettes/defsound, **before `preloadColors()`** (:549 → :551).
+  It builds the `fonts` map (Interface.h:404) keyed by the uppercased
+  RESREF column; `getFont` (:1665–1672) resolves CHU/GUIScript font refs
+  case-insensitively, null on miss; `getTextFont`/`getButtonFont`
+  (:1674–1682) follow the `TextFont`/`ButtonFont` ini keys read like the
+  `ASSIGN_RESREF` lines (:1518, :1522, boot `setFontConfigResRefs`).
+  Spec: [`specs/gui-fonts.md`](specs/gui-fonts.md); pinned by
+  `packages/engine/test/fonts-table.test.js`.
+- **Fatal semantics kept fatal**: missing table → throw `"Cannot find
+fonts.2da."` (:1249 ThrowException); unresolvable FONT_NAME → FATAL log +
+  throw naming both refs. Upstream `error()` is `[[noreturn]]`
+  (Logging.h:37–43, exit(1)); a browser has no exit, so the port throws —
+  boot aborts either way (deviation).
+- **TTFImporter gap settled as inert** for all current data: `GetResourceHolder`'s
+  third argument is only a **preferredType hint** (`core/ResourceManager.h:48`),
+  any plugin that recognizes the stream is consulted. Classic and BG2EE
+  `fonts.2da` map `FONT_NAME == RESREF` entirely to BAMs (census on the real
+  demo table: 14 rows, PX_SIZE 14, FLAGS=1 only on STATES/STATES2), so
+  BAMFontManager loads every row regardless of the flag. Only a genuine
+  TTF-backed override (GemRB `demo/override/fonts.2da`) would need the plugin.
+- **Host seam narrowed**: the five `getFont: eng.cache.peekBamFont` sites in
+  `apps/game/gui-window.js` now resolve through `eng.getFont` (the fonts.2da
+  map) with the BAM cache only as fallback — the interim shim retires entirely
+  once `Font::Print`/`RenderText` land and controls draw their own text.
+  Next slice after this: engine text blit + Label/TextArea `DrawSelf`.

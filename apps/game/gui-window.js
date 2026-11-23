@@ -486,11 +486,16 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
 		getDraggedItem: draggedItem,
 	});
+	// CHU font refs resolve through the engine's fonts.2da map (Interface::GetFont,
+	// Interface.cpp:1665–1672; the map is built by LoadFonts, Interface.cpp:1245–1285,
+	// called from boot). The BAM-cache fallback covers a ResRef fonts.2da lacks in this
+	// install; it goes away once the engine draws its own text (Font::Print port).
+	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
 	const createWindow = (index, pack = chu) =>
 		createWindowFromChu(pack, index, {
 			windowManager: manager,
 			getString: (r) => eng.getString(r),
-			getFont: eng.cache.peekBamFont,
+			getFont,
 			getBackgroundSprite: eng.cache.peekMosSprite,
 			getAnimationFactory: eng.cache.peekBamFactory,
 			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
@@ -502,7 +507,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,
-		getFont: eng.cache.peekBamFont,
+		getFont,
 		getAnimation: eng.cache.peekBamFactory,
 		getHours: () => eng.time.getHour(eng.game.gameTime),
 		isPaused: () => eng.isPaused(),
@@ -554,7 +559,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			gs: eng.guiScript,
 			game: eng.game,
 			isEE: eng.isEE,
-			getFont: eng.cache.peekBamFont,
+			getFont,
 			getString: (ref) => eng.getString(ref),
 			gc: eng.control,
 			vars: eng.dictionary,
@@ -631,7 +636,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			isEE: eng.isEE,
 			getPC: () => eng.game.getSelectedPCSingle(),
 			getBackpack: () => eng.slotLayout().backpack,
-			getFont: eng.cache.peekBamFont,
+			getFont,
 			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
 			playDefaultSound: eng.scriptRuntime?.playDefaultSound,
 			loadWindow: centeredWindow,
@@ -646,7 +651,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			gs: eng.guiScript,
 			isEE: eng.isEE,
 			getPC: () => eng.game.getSelectedPCSingle(),
-			getFont: (ref) => eng.cache.peekBamFont(ref),
+			getFont,
 			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
 			getWindow: () => win,
 			loadWindow: centeredWindow,

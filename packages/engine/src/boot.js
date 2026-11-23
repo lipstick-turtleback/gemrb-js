@@ -57,11 +57,16 @@ import {
 	canMoveItem,
 	compressSave,
 	consumeControlFlag,
+	getButtonFont,
 	getDraggedItem,
+	getFont,
+	getTextFont,
 	ItemTypeTable,
+	loadFonts,
 	loadGemRBFeatures,
 	mouseScrollSpeed,
 	readItemServices,
+	setFontConfigResRefs,
 	summonCreature,
 	swapoutArea,
 	writeGame,
@@ -1783,6 +1788,16 @@ export async function bootEngine({
 	// RtRows stayed empty and ResolveRandomItem passed every placeholder through unresolved
 	if (!gameData.readRandomItems())
 		logTo(logger, LOG_LEVEL.WARNING, "Core", "Failed to initialize random treasure.");
+	// Interface::LoadFonts (Interface.cpp:1245–1285), called from MainInit at :549 —
+	// after palettes and the defsound table, before PreloadColors (:551). fonts.2da
+	// maps CHU font ResRefs (RESREF) to FontManager resources (FONT_NAME).
+	// Deviation: TTFImporter is unported, so BAMFontManager is the only FontManager
+	// plugin; upstream's FLAGS&1 preferBAM is just a preferredType hint
+	// (ResourceManager.h:48), so BAM-backed rows resolve regardless of the flag.
+	loadFonts({
+		loadTable: (name) => gameData.loadTable(name),
+		resolveFont: (fontName) => cache.peekBamFont(fontName),
+	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.
 	gameData.preloadColors();
@@ -2001,6 +2016,12 @@ export async function bootEngine({
 	// Interface.cpp:1194–1223 reads the first frame in each cursor BAM cycle.
 	const cursorRef = gameIni.getKeyAsString("resources", "MainCursorsImage");
 	const scrollRef = gameIni.getKeyAsString("resources", "ScrollCursorBAM");
+	// Interface.cpp:1518/:1522 ASSIGN_RESREF(ButtonFontResRef, "ButtonFont") /
+	// ASSIGN_RESREF(TextFontResRef, "TextFont") — the engine's default font ResRefs.
+	setFontConfigResRefs({
+		buttonFont: gameIni.getKeyAsString("resources", "ButtonFont"),
+		textFont: gameIni.getKeyAsString("resources", "TextFont"),
+	});
 	const cursorBam = cache.peekBamFactory(cursorRef);
 	const getCursorSprite = (index) =>
 		cursorBam
@@ -3487,6 +3508,12 @@ export async function bootEngine({
 		key,
 		cache,
 		gameData,
+		// Interface::GetFont/GetTextFont/GetButtonFont (Interface.cpp:1665–1682) over the
+		// fonts.2da map (LoadFonts, Interface.cpp:1245–1285). CHU/GUIScript font refs
+		// resolve through this map, not through the BAM font cache directly.
+		getFont,
+		getTextFont,
+		getButtonFont,
 		game,
 		createPartyMember,
 		loadCampaignTemplate,

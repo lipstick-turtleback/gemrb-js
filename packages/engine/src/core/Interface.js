@@ -8,6 +8,7 @@
 // End GemRB port metadata
 
 import { GA, IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { putArea } from "../plugins/AREImporter/AREImporter.js";
 import {
@@ -690,6 +691,111 @@ export function loadGemRBFeatures(ini) {
 		if (ini.getKeyAsBool("resources", game_flags[flag], false)) features.add(flag);
 	}
 	return features;
+}
+
+/**
+ * Interface.h `fonts` map (the member that GetFont reads, Interface.h:404): CHU font
+ * ResRef -> preloaded Font. Upstream ResRef keys are case-insensitive; we store the
+ * uppercased RESREF column value.
+ */
+const loadedFonts = new Map();
+
+// Interface.cpp:1518/:1522 ASSIGN_RESREF(ButtonFontResRef, "ButtonFont") /
+// ASSIGN_RESREF(TextFontResRef, "TextFont") — the [resources] ini keys the engine
+// defaults to (the vendored unhardcoded config ships TextFont = FLOATTXT,
+// ButtonFont = STONESML). bootEngine's Interface::Init equivalent sets them.
+let textFontResRef = "";
+let buttonFontResRef = "";
+
+/**
+ * Sets the engine default font ResRefs from the game ini. The two ASSIGN_RESREF lines
+ * in Interface::Init (Interface.cpp:1518, :1522).
+ */
+export function setFontConfigResRefs({ textFont = "", buttonFont = "" } = {}) {
+	textFontResRef = String(textFont).trim();
+	buttonFontResRef = String(buttonFont).trim();
+}
+
+/**
+ * Interface::GetFont (Interface.cpp:1665–1672) — the preloaded font for a CHU/GUIScript
+ * font ResRef, or null on a miss. Upstream is silent on the miss; logged at DEBUG as a
+ * marked port addition (rule 12).
+ */
+export function getFont(resref) {
+	const key = String(resref ?? "")
+		.trim()
+		.toUpperCase();
+	const font = loadedFonts.get(key) ?? null;
+	if (!font) Log(LOG_LEVEL.DEBUG, "Core", "Font ResRef {} not in the fonts.2da map", key);
+	return font;
+}
+
+/** Interface::GetTextFont (Interface.cpp:1674–1677) — TextArea/TextEdit/View default. */
+export function getTextFont() {
+	return getFont(textFontResRef);
+}
+
+/** Interface::GetButtonFont (Interface.cpp:1679–1682) — Button ctor default (Button.cpp:24). */
+export function getButtonFont() {
+	return getFont(buttonFontResRef);
+}
+
+/**
+ * Interface::LoadFonts (Interface.cpp:1245–1285), called from MainInit at
+ * Interface.cpp:549 (after palettes + defsound, before PreloadColors at :551). Reads
+ * fonts.2da and for each row loads the FONT_NAME resource through a FontManager plugin
+ * (BAM → BAMFontManager, TTF → TTFImporter), keying the resulting Font under the row's
+ * RESREF — the name CHU controls and GUIScript hand to GetFont (GUIScript.cpp:2005,
+ * :2015, :2069, :2563–2569). Both failures are fatal upstream: ThrowException for the
+ * missing table (:1249), error() = FATAL + exit(1) for the unresolvable font
+ * (Logging.h:37–43); this port throws instead of exiting (a browser has no exit).
+ * services: { loadTable(ref) -> Table|null, resolveFont(fontName, { pxSize, style,
+ * background, preferredType }) -> Font|null }.
+ * Deviation: TTFImporter is unported; BAMFontManager (BAMFontManager.cpp:34–100) is the
+ * only FontManager plugin we have. FLAGS&1 only picks a *preferredType* hint for
+ * ResourceManager::GetResourceHolder (ResourceManager.h:48) — any plugin recognizing
+ * the stream still loads it — so the classic/BG2EE tables (every FONT_NAME is a BAM)
+ * resolve fully; a TTF-backed row (e.g. GemRB's demo/override/fonts.2da) needs the
+ * plugin ported. pxSize/style are consumed by the TTF importer only, not BAM fonts
+ * ("not available in BAM fonts", the comment at Interface.cpp:1272).
+ */
+export function loadFonts(services = {}) {
+	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Fonts...");
+	const tab = services.loadTable?.("fonts") ?? null;
+	if (!tab) {
+		// Interface.cpp:1249 ThrowException("Cannot find fonts.2da.")
+		throw new Error("Cannot find fonts.2da.");
+	}
+	for (let row = 0; row < tab.getRowCount(); row++) {
+		const rowName = tab.getRowName(row);
+		const resref = tab.queryField(rowName, "RESREF");
+		const fontName = tab.queryField(rowName, "FONT_NAME");
+		const pxSize = tab.queryFieldUnsigned(rowName, "PX_SIZE");
+		const style = tab.queryFieldSigned(rowName, "STYLE");
+		const background = tab.queryFieldSigned(rowName, "BACKGRND") !== 0;
+		const preferredType =
+			(tab.queryFieldSigned(rowName, "FLAGS") & 1) !== 0
+				? SClassID.IE_BAM_CLASS_ID
+				: SClassID.IE_TTF_CLASS_ID;
+		const font =
+			services.resolveFont?.(fontName, { pxSize, style, background, preferredType }) ?? null;
+		if (!font) {
+			// error() is [[noreturn]] upstream (Logging.h:37–43): FATAL log + exit(1).
+			Log(
+				LOG_LEVEL.FATAL,
+				"Core",
+				"Unable to load font resource: {} for ResRef {} (check fonts.2da)",
+				fontName,
+				resref,
+			);
+			throw new Error(
+				`Unable to load font resource: ${fontName} for ResRef ${resref} (check fonts.2da)`,
+			);
+		}
+		loadedFonts.set(resref.trim().toUpperCase(), font);
+		Log(LOG_LEVEL.MESSAGE, "Core", "Loaded Font: {} for ResRef {}", fontName, resref);
+	}
+	Log(LOG_LEVEL.MESSAGE, "Core", "Fonts Loaded...");
 }
 
 // Summoned-creature allegiance modes (Interface.h:197–202).
