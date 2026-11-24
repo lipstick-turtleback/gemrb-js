@@ -419,7 +419,7 @@ export class TextArea extends Control {
 		const key = COLOR_KEY[attr];
 		if (!key) {
 			Log(
-				LogLevel.Warning,
+				LogLevel.WARNING,
 				"TextArea",
 				"SetColor bad COLOR_TYPE %d (TextArea.cpp:393 asserts); colors untouched",
 				attr,

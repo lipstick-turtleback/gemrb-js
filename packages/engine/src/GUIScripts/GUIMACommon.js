@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUIMACommon.py — the travel action shared by the GUIMA
+// and GUIWMAP scripts: read the world-map selection, close the top window and
+// move the party, advancing game time by the route's hours.
+
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { ColorWhite } from "../core/RGBAColor.js";
+import { closeTopWindow } from "./GUICommonWindows.js";
+import { getWorldMapControl } from "./GUIMA.js";
+
+/** GUIDefines.py:311 STR_AREANAME — GemRB.GetGameString index (GUIScript.cpp:289). */
+const STR_AREANAME = 1;
+/** GemRB.Log(LOG_MESSAGE, …) is LogLevel.MESSAGE (GUIDefines.py:340). */
+const LOG_MESSAGE = LogLevel.MESSAGE;
+
+/**
+ * MoveToNewArea (GUIMACommon.py:12–57) — port patch: the Python module imports
+ * GUIMA lazily for `WorldMapControl`; here the live getter keeps the same link.
+ * svc needs: getGameString(STR_AREANAME) (or `game.currentArea`), getView,
+ * gamePause, createMovement, executeString, setToken, displayString.
+ */
+export function moveToNewArea(svc) {
+	const control = getWorldMapControl();
+	if (!control) {
+		Log(LogLevel.ERROR, "GUIMACommon", "MoveToNewArea: no world map control");
+		return;
+	}
+	// no random encounters in pst, AFAIR (GUIMACommon.py:14)
+	const travel = control.getDestinationArea(!isPST(svc));
+	if (!travel) return;
+
+	const hours = travel.Distance;
+	closeTopWindow(svc);
+	const pstMap = svc.getView?.("WIN_PSTWMAP") ?? null;
+	if (pstMap) {
+		pstMap.close();
+		svc.gamePause?.(0, 0);
+	}
+
+	const currentArea = getGameString(svc, STR_AREANAME);
+	if (String(travel.Destination ?? "").toLowerCase() === String(currentArea).toLowerCase()) {
+		return;
+	}
+	if (hours === -1) {
+		Log(LogLevel.ERROR, "GUIMACommon", "Invalid target {}", JSON.stringify(travel));
+		return;
+	}
+
+	// pst drops you off in the center (GUIMACommon.py:30–34)
+	const entrance = travel.Entrance || "FROMMAP";
+	if (!svc.createMovement) {
+		Log(
+			LogLevel.ERROR,
+			"GUIMACommon",
+			"MoveToNewArea: no CreateMovement seam for {}",
+			travel.Destination,
+		);
+		return;
+	}
+	svc.createMovement(travel.Destination, entrance, travel.Direction ?? 0);
+
+	if (hours === 0) return;
+
+	// distance is stored in hours, but the action needs seconds
+	svc.executeString?.(`AdvanceTime(${hours * 300})`, 1);
+
+	// ~The journey took <DURATION>.~ but pst has it without the token (GUIMACommon.py:42–57)
+	if (isPST(svc)) {
+		// GemRB.DisplayString can only deal with resrefs, so cheat until noticed
+		Log(
+			LOG_MESSAGE,
+			"Actor",
+			`${svc.getString(19261)}${hours} ${svc.getString(hours > 1 ? 19313 : 19312)}`,
+		);
+	} else {
+		let time = "";
+		svc.setToken?.("HOUR", String(hours));
+		time = svc.getString(hours > 1 ? 10700 : 10701);
+		svc.setToken?.("DURATION", time);
+		svc.displayString?.(10689, ColorWhite);
+	}
+}
+
+/** GameCheck.IsPST() from the portable svc flag (boolean or function). */
+function isPST(svc) {
+	const flag = svc?.isPST;
+	return typeof flag === "function" ? Boolean(flag()) : Boolean(flag);
+}
+
+/** GemRB.GetGameString(1) (GUIScript.cpp:288–291) — the current area resref. */
+function getGameString(svc, index) {
+	if (svc.getGameString) return svc.getGameString(index);
+	return svc.game?.currentArea ?? svc.getGame?.()?.currentArea ?? "";
+}

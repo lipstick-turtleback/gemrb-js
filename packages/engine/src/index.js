@@ -855,6 +855,12 @@ export {
 	setGameGUIHidden,
 	toggleGUIHidden,
 } from "./GUIScripts/CommonWindow.js";
+export {
+	createScrollbarTemplate,
+	createView,
+	replaceSubview,
+	ViewType,
+} from "./GUIScripts/GUIClasses.js";
 export { getWindowPack } from "./GUIScripts/GUICommon.js";
 export {
 	buttonDragDestHandler,
@@ -897,6 +903,30 @@ export {
 	updateLogWindow,
 } from "./GUIScripts/GUIJRNL.js";
 export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
+export {
+	addNoteWindow,
+	changeTooltip,
+	getWorldMapControl,
+	hasMapNotes,
+	initMapWindow,
+	initWorldMapWindow,
+	mapC,
+	mapE,
+	mapN,
+	mapNE,
+	mapNW,
+	mapS,
+	mapSE,
+	mapSW,
+	mapW,
+	openMapWindow,
+	openTravelMapWindow,
+	openTravelWindow,
+	revealMap,
+	showMap,
+	toggleMapWindow,
+} from "./GUIScripts/GUIMA.js";
+export { moveToNewArea } from "./GUIScripts/GUIMACommon.js";
 export {
 	bindOptionsWindow,
 	gameplayOptionDefaults,

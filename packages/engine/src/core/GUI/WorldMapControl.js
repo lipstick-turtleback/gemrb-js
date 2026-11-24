@@ -35,8 +35,10 @@ import { GFFlags } from "../globals.js";
 import { resRefEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
+import { ADIRF } from "../Map.js";
 import { Point, Region, Size } from "../Region.js";
 import { Color } from "../RGBAColor.js";
+import { RAND } from "../RNG.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
@@ -128,6 +130,86 @@ export class WorldMapControl extends Control {
 	/** displaymsg->GetColor (DisplayMessage.cpp:248–251), via the injected DisplayMessage. */
 	displayColor(index, fallback) {
 		return this.services.displaymsg?.getColor?.(index) ?? fallback;
+	}
+
+	/**
+	 * GetDestinationArea (GUIScript.cpp:2849–2929) — the selected entry as the
+	 * travel dictionary GUIMACommon.MoveToNewArea reads. A blocked route or the
+	 * current area reports Distance -1 without Destination/Entrance; with
+	 * `evaluateEncounter` the WMP's random-encounter link may redirect the target.
+	 * @returns {{Target: string, Distance: number, Destination?: string, Entrance?: string, Direction?: number}|null}
+	 */
+	getDestinationArea(evaluateEncounter = false) {
+		const area = this.Area;
+		if (!area) return null; // no area was pointed on
+		const worldmap = this.worldMap();
+		if (!worldmap) {
+			this.warnOnce("GetDestinationArea without a world map");
+			return null;
+		}
+		const game = this.game;
+		const currentArea = game?.currentArea ?? "";
+		const dict = { Target: area.AreaName, Destination: area.AreaName };
+		if (resRefEquals(area.AreaName, currentArea)) {
+			dict.Distance = -1;
+			return dict;
+		}
+
+		const { link, encounter } = worldmap.getEncounterLink(area.AreaName) ?? {
+			link: null,
+			encounter: false,
+		};
+		if (!link) {
+			dict.Distance = -1;
+			return dict;
+		}
+		dict.Entrance = link.DestEntryPoint;
+		dict.Direction = link.DirectionFlags;
+		const distance = worldmap.getDistance(area.AreaName);
+		if (!evaluateEncounter) {
+			dict.Distance = distance;
+			return dict;
+		}
+
+		worldmap.clearEncounterArea();
+		if (!encounter) {
+			dict.Distance = distance;
+			return dict;
+		}
+
+		const ambush = () =>
+			this.services.displaymsg?.displayConstantString?.(HCStrings.Ambush, GUIColors.XPCHANGE);
+		if (link.EncounterChance >= 100) link.EncounterChance -= 100;
+
+		// bounty encounter (GUIScript.cpp:2897–2905)
+		const linkdest = worldmap.getEntry(link.AreaIndex);
+		const tmpresref = linkdest.AreaResRef;
+		if (game?.randomEncounter?.(tmpresref)) {
+			ambush();
+			dict.Destination = tmpresref;
+			dict.Entrance = "";
+			dict.Distance =
+				worldmap.getDistance(linkdest.AreaResRef) - Math.trunc((link.DistanceScale * 4) / 2);
+			worldmap.setEncounterArea(tmpresref, link);
+		} else {
+			// regular random encounter: find a valid encounter area (GUIScript.cpp:2906–2925)
+			const i = RAND(0, 4);
+			for (let j = 0; j < 5; j++) {
+				const areaRef = link.EncounterAreaResRef[(i + j) % 5];
+				if (areaRef && !resRefEquals(areaRef, currentArea)) {
+					ambush();
+					dict.Destination = areaRef;
+					dict.Entrance = "";
+					dict.Direction = ADIRF.CENTER;
+					dict.Distance =
+						worldmap.getDistance(linkdest.AreaResRef) - Math.trunc((link.DistanceScale * 4) / 2);
+					worldmap.setEncounterArea(areaRef, link);
+					break;
+				}
+			}
+			if (dict.Distance === undefined) dict.Distance = distance;
+		}
+		return dict;
 	}
 
 	/** GetMilliseconds() seam — the host clock (decision r1018). */

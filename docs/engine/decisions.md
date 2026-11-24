@@ -1450,3 +1450,63 @@ position + icon flags incl. EE Flags 1/2 and AUTOMAP_INI + hover/unvisited tints
   substitution + caption rect/tint/bg, missing-MOS logging, ScrollTo centering and
   clamp laws, ScrollDelta, the walkable hover hit test with the caption band and
   tooltip, cursors, drag/wheel/key panning, and mouse leave).
+
+## 2026-11-24 — GUIMA/GUIMACommon ported; GUIClasses CreateView/ReplaceSubview seam (r1043)
+
+The authored area-map and world-map GUI scripts run as engine code now, and the
+script-side control factory is in place, so the map/travel windows are built the
+same way GUIMA.py builds them (not by host code).
+
+- **GUIMA** → `GUIScripts/GUIMA.js` (`GUIMA.py:16–304`): `RevealMap` (GetVar
+  `MapControlX/Y` → `RevealArea(x, y, 30, 1)` → `GamePause(0, 0)` →
+  `MapWindow.Close`); `ShowMap` (OpenMapWindow, button 1 LOCKED, button 3 LOCKED
+  plus label `0x10000003` "" and the `ShowMapNotes = REVEAL_MAP(3)` VarAssoc,
+  Map OnPress → RevealMap, modal gray, pause); `InitMapWindow`
+  (`GUIMA.py:71–92`: label blanked, `Map.Focus()`, `IE_ACT_MOUSE_PRESS`/action/
+  2-repeat close, and with `HasMapNotes` — BG2/EE, IWD2, PST — button 3 gets
+  CHECKBOX|OR, the `ShowMapNotes = VIEW_NOTES(1)` bind, the Map VarAssoc, a
+  right-press AddNoteWindow handler and `SetStatus(1)`); `InitWorldMapWindow`
+  (WF_ALPHA_CHANNEL NAND, the BG2/EE `floattxt` font replacement, OnPress →
+  `GUIMACommon.MoveToNewArea`, `SetAction(ChangeTooltip, IE_ACT_MOUSE_ENTER)`,
+  `MapC()`, and the 200 ms N/S/NW…SE pan buttons; BG2/EE button 0 ENABLED opens
+  the area map); the loader-installed `ToggleMapWindow`/`OpenMapWindow`
+  (GUIMAP:2) and `OpenTravelMapWindow` (GUIWMAP, IWD2 :2 else :0);
+  `OpenTravelWindow` (`SetVarAssoc("Travel", Travel)`, and only for a non-None
+  destination `GetControl(0).SetState(DISABLED)`); `AddNoteWindow`
+  (`GUIMA.py:180–260`: label seed, AlphaChannel OR, OnClose restoring
+  `VIEW_NOTES`, the IWD2 `ReplaceSubview(1, TEXTAREA, "NORMAL")` + Editable +
+  ColorWhitish + center-minus-60-x placement, the eight `FLAG1` SetSprites radios
+  each RADIOBUTTON + `Color` bind + focus handoff, and set/remove/escape buttons
+  11973/13727/13957 with MakeDefault/MakeEscape); `ChangeTooltip`
+  (`"<23084>: <Distance>"` only for a live area and `Distance >= 0`);
+  `MapN…MapNW` = ±10 Scroll and `MapC` = `Scroll(0, 0, False)`.
+- **GUIMACommon** → `GUIScripts/GUIMACommon.js` (`GUIMACommon.py:12–57`):
+  MoveToNewArea reads `GetDestinationArea(not IsPST())`, stops on no selection,
+  closes the top window, closes WIN_PSTWMAP + pauses on PST, skips a lowercased
+  same-area destination, rejects hours == -1, builds `CreateMovement(dest,
+Entrance or "FROMMAP", Direction)`, returns on zero hours, then
+  `AdvanceTime(hours * 300)` plus either the PST log (19261 + hours + 19312/19313)
+  or the HOUR/DURATION tokens and DisplayString(10689, white).
+- **GUIClasses** → `GUIScripts/GUIClasses.js` (`GUIClasses.py:145–177` and the
+  `GUIScript.cpp` CreateView branches): `createView` builds BUTTON, LABEL,
+  TEXTAREA/TEXTEDIT/EDIT, PROGRESSBAR, SLIDER, SCROLLBAR, MAP (injecting the
+  FLAG1 note BAM) and WORLDMAP (font + areaIndicator frame) controls against the
+  svc seam; `replaceSubview` copies the frame into a fresh Region, inserts the
+  new view in front of the old one, removes the old from its parent, clears its
+  scripting refs and registers the replacement.
+- **Seam:** one `svc` object carries both the Python `GemRB.*` calls and the
+  kernel the mapped controls read (`getGame`, `getWorldMap`, `getGameData`,
+  `getCursorSprite`, `getDictionary`, `displaymsg`, `hasFeature`,
+  `isBG2OrEE`/`isBG1`/`isIWD2`/`isPST`), so GUIMA and the r1041/r1042 controls
+  share the same services. Deviations: `TextArea.SetBackground(None)` is a host
+  no-op (DOM overlay), and `ColorWhitish` is defined locally
+  (`GUIDefines.py:71`) because the engine `Color` table has no such entry; both
+  are marked in the import header.
+
+Pinned by `gui-guima.test.js` (38 pins: RevealMap; ShowMap locks/labels/rebinds +
+reveal click + close; InitMapWindow BG2 and BG1, missing control 2, world-map
+fonts/colors/scroll intervals/tooltip; the loaders and OpenTravelWindow; the
+note editor BG2 set/remove/cancel + IWD2 replacement/centering + missing GUIMAP;
+and MoveToNewArea's guards, FROMMAP fallback, zero-time, seconds/strings and PST
+paths). Still ahead: the `apps/game` svc adapter wiring and the WED small-map
+load into `Map::SmallMap`.

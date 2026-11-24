@@ -1,7 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUIClasses.py — the GView/GWindow scripting helpers the
+// window scripts use (the shared scrollbar template, ReplaceSubview/CreateSubview
+// and the CreateView control factory of GUIScript.cpp:1984–2116).
 
+import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { MapControl } from "../core/GUI/MapControl.js";
 import { ScrollBar } from "../core/GUI/ScrollBar.js";
+import { TextArea } from "../core/GUI/TextArea.js";
+import { View } from "../core/GUI/View.js";
+import { WorldMapControl } from "../core/GUI/WorldMapControl.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
+
+/** GUIClasses.py:83–91 IE_GUI_* view types SelectView accepts. */
+export const ViewType = Object.freeze({
+	BUTTON: 0,
+	PROGRESSBAR: 1,
+	SLIDER: 2,
+	EDIT: 3,
+	TEXTAREA: 5,
+	LABEL: 6,
+	SCROLLBAR: 7,
+	WORLDMAP: 8,
+	MAP: 9,
+	CONSOLE: 10,
+	VIEW: 254,
+});
 
 /** BG2 and BG2:EE's shared SBGLOB template (GUIClasses.py:15–41, Main.py:44–50). */
 export function createScrollbarTemplate(getAnimationFactory) {
@@ -10,4 +35,83 @@ export function createScrollbarTemplate(getAnimationFactory) {
 	// GUIScript.cpp:2021–2042 reads the six indices from the factory's cycle zero.
 	const frames = [0, 1, 2, 3, 5, 4].map((index) => factory.getFrame(index));
 	return frames.every(Boolean) ? new ScrollBar(new Region(), frames) : null;
+}
+
+/**
+ * GemRB.CreateView (GUIScript.cpp:1984–2003) — the control factory the window
+ * scripts call through ReplaceSubview/CreateSubview. Only the view types the
+ * ported GUIScripts need are implemented; services are the same seams the
+ * concrete control takes (getFont/getAnimationFactory/getGame/getWorldMap/…).
+ * `args` names the per-type constructor arguments:
+ *   TEXTAREA  { font }
+ *   MAP       { label }              — the linked note TextEdit
+ *   WORLDMAP  { font, anim, normal, selected, notVisited }
+ * @returns {import("../core/GUI/View.js").View}
+ */
+export function createView(id, type, frame, services = {}, args = {}) {
+	let view = null;
+	switch (type) {
+		case ViewType.TEXTAREA:
+			view = new TextArea(frame, args.font ?? null);
+			break;
+		case ViewType.MAP: {
+			// GUIScript.cpp:2053 — the note-flag BAM is always FLAG1.
+			const flags = services.getAnimationFactory?.("FLAG1") ?? null;
+			if (!flags)
+				Log(LogLevel.WARNING, "GUIClasses", "CreateView: FLAG1.BAM not found for IE_GUI_MAP");
+			const map = new MapControl(frame, flags, services);
+			map.LinkedLabel = args.label ?? null;
+			view = map;
+			break;
+		}
+		case ViewType.WORLDMAP: {
+			// GUIScript.cpp:2069–2075 — no colour args keeps the single-font ctor.
+			view = args.normal
+				? new WorldMapControl(
+						frame,
+						args.font ?? null,
+						args.normal,
+						args.selected,
+						args.notVisited,
+						services,
+					)
+				: new WorldMapControl(frame, args.font ?? null, undefined, undefined, undefined, services);
+			// GUIScript.cpp:2077–2080 — areaIndicator = bam->GetFrame(0, 0).
+			const bam = args.anim ? (services.getAnimationFactory?.(args.anim) ?? null) : null;
+			if (bam) view.areaIndicator = bam.getFrame(0, 0);
+			else if (args.anim) {
+				Log(LogLevel.ERROR, "GUIClasses", "CreateView: {} BAM not found!", args.anim);
+			}
+			break;
+		}
+		default:
+			// GUIScript.cpp:2100–2102 — every other type is a bare View.
+			view = new View(frame);
+			break;
+	}
+	view.controlId = id;
+	return view;
+}
+
+/**
+ * GUIClasses.py:145–158 GWindow.ReplaceSubview + CreateSubview — remove the old
+ * view (clearing its refs), build the replacement at the same id and frame, then
+ * alias it back under the window's group. `makeView(id, frame)` builds the view.
+ */
+export function replaceSubview(window, id, makeView) {
+	const subview = window?.getControl?.(id) ?? null;
+	if (!subview) {
+		Log(LogLevel.ERROR, "GUIClasses", "ReplaceSubview: window has no control {}", id);
+		return null;
+	}
+	const newId = subview.controlId & 0xffffffff;
+	const f = subview.frame;
+	const frame = new Region(f.x, f.y, f.w, f.h);
+	const parent = subview.superView;
+	const view = makeView(newId, frame);
+	parent.addSubviewInFrontOfView(view, subview);
+	subview.removeFromSuperview();
+	subview.clearScriptingRefs?.();
+	registerScriptableControl(view, newId);
+	return view;
 }
