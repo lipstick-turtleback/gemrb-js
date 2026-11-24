@@ -1930,3 +1930,78 @@ with control ids, scrollbar types, control counts and frame widths),
 blocking action) and the real-disc `boot-scripts.test.js` loot case (approach
 required, locked container gives feedback and never opens, unlocked opens and
 arms the trap check for the selected PC).
+
+## 2026-11-24 — The CHU click path is proven end to end; mouse-up and CHU refusals made faithful (r1054)
+
+The loot window is no longer just parsed and painted: a synthetic-but-real
+CHU pack (new `test/helpers/chu-pack.js`, byte layout of `CHUImporter::
+ParseCHU`) is opened through `Container.py`'s own `OpenContainerWindow`, a
+mouse event is pushed through `EventMgr` → `WindowManager` → `Window` →
+`Button`, and the pile + backpack inventories are checked afterwards. Nine
+pins in `gui-container-interaction.test.js` hold that path. Four laws came out
+of it, and one of them corrected the port.
+
+- **Mouse-up acts on the control under the cursor, not only on the control that
+  was pressed** (owner: `Window::DispatchMouseUp`, `core/GUI/Window.cpp:404–419`).
+  Upstream dispatches `trackingView->MouseUp` when `trackingView == target ||
+trackingView->TracksMouseDown()`, **else** `target->MouseUp(me, mod)`, and
+  clears `drag`/`trackingView` only _after_ the dispatch. Our `Window`
+  dispatched to the tracking view only, so a release that arrived with no
+  tracking view was silently swallowed. That was a port-side invention with no
+  oracle basis; it is gone. `Control::OnMouseUp` (`Control.cpp:270–284`) never
+  asks whether a press was seen — it computes `ControlActionKey(Click, mod,
+me.button, me.repeats)` and performs it — so a release really does click.
+  Two consequences pinned: (1) a release after `cancelPointerTracking()` fires
+  the button under the cursor; (2) `Button::SetState` calls
+  `SetDisabled(state == DISABLED)` (`Button.cpp:322`), so a LOCKED button is
+  _enabled_ and its press/release pair is an ordinary click.
+  Upstream's `if (target->IsDisabled()) … return true;` (`Window.cpp:585–588`)
+  is now mirrored for the release too: a disabled control absorbs the mouse-up
+  instead of acting. Our earlier `tracking.isDisabled() → cancelPointerTracking`
+  guard stays ahead of it (port addition: it resets a pressed control that was
+  hidden or disabled mid-drag; upstream has no `CancelTracking` at all).
+- **Refusals belong in the faithful log pipeline, and a host logger cannot see
+  them.** Every CHU refusal now goes through `Log(level, owner, fmt, …)`
+  (`core/Logging/Logging.js` ← `Logging.h:30–36`): bad CHU header
+  (`CHUImporter.cpp:32`), unloadable button BAM (`:90`, and the control is then
+  dropped by the caller's `if (ctrl)` gate at `:463` — _not_ created blind),
+  missing knob BAM (`:157`), missing scrollbar BAM (`:348`), unsupported control
+  type (`:462`), plus the GUIFactory DEBUG line when a window alias cannot be
+  registered (`core/GUI/GUIFactory.cpp:14–21`). The law: `(services.logger ??
+mainLogger).error(...)` reaches the console through the host adapter **only** —
+  it is invisible to `addLogWriter`, so it can never prove upstream `Log()`
+  parity. Tests capture with `toggleLogging(true)` + `addLogWriter` +
+  `setMainLogLevel(LogLevel.INTERNAL)` and read `msg.level`/`msg.owner`
+  structurally.
+- **Post-redraw dict ownership.** `Container.py:63–70` re-`SetVarAssoc`s every
+  one of the six ground slots on every redraw, and `Control::BindDictVariable`
+  (`Control.cpp:179–198`) writes the dictionary (`SetValue` → `UpdateDictValue`
+  for a `SET` control). So after any redraw the variable holds the value of the
+  **last bound** control — an empty slot binds `None` ⇒ `INVALID_VALUE`. Tests
+  must assert the visible effect plus `control.getValue()`, never the post-redraw
+  dictionary value; the three initial failures were all this.
+- **The BAM seam is now load-bearing for hosts.** Because an unloadable button BAM
+  drops the control (`CHUImporter.cpp:88–93` + `:463`), any host opening a real CHU
+  pack must pass `getAnimationFactory` (the synchronous `cache.peekBamFactory`) to
+  `createWindowFromChu`, or every button in the window vanishes and a script's
+  `GetControl(id)` gets `None`. `apps/game` already served it; the real-disc
+  `save-filesystem.test.js` harness did not, and the faithful skip surfaced exactly
+  that (its `getControl(50)` came back `null`). The engine behavior is right and
+  stays; the harness now wires the seam.
+- **Closing the container window is a GUI-behaviour tick, not a click.**
+  `core/Interface.cpp:1957–1971`: the window opens when a container is present
+  and `UseContainer`, and closes when the flag is gone. `leaveContainerAction`
+  (`Container.py:403–414` ⇒ `CloseCurrentContainer`) is therefore _not_ the
+  close; the harness mirrors the interface loop (`handleContainerBehaviour`)
+  rather than expecting the done button to close the window itself.
+- **Right-press is keyed on `GEM_MB_MENU`.** `Container.py:130` (PST) binds the
+  right handler with `RightPress` = `SetAction(GUIClasses.RightPress)`, whose
+  upstream key is `ControlActionKey(Click, 0, GEM_MB_MENU, 1)`; the port had been
+  registering it under `ControlAction.RightPress` (`Control.js`), a key no
+  upstream event ever produces. One-line fix in `Container.js`.
+- **Deviation recorded:** `createButtonLabel` / `createWindowLabel` are the
+  port-side names for `GButton.CreateLabel` / `GWindow.CreateLabel`
+  (`GUIClasses.py`) and skip the scripting-alias dance. Harmless:
+  `Window::GetControl` (`Window.cpp:243–250` port) falls back to scanning
+  `controls`, so `GetControl(0x10000036)` still finds the gold label that sits
+  _inside_ button 54.

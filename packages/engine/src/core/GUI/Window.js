@@ -483,10 +483,18 @@ export class Window extends ScrollView {
 						(tracking !== target && !tracking.tracksMouseDown()))
 				) {
 					this.cancelPointerTracking();
+				} else if (target?.isDisabled()) {
+					// DispatchEvent (Window.cpp:585–588): a disabled target absorbs the
+					// release; it is never handed the mouse-up.
+					return true;
 				} else {
+					// DispatchMouseUp (Window.cpp:404–419): the dispatch runs while the
+					// tracking bookkeeping is still in place; `drag` and `trackingView`
+					// are cleared only afterwards. With no tracking view upstream
+					// dispatches to the target under the cursor.
+					this.#dispatchMouse(tracking ?? target, "onMouseUp", pos, event);
 					this.trackingView = null;
 					this.dragOrigin = null;
-					this.#dispatchMouse(tracking, "onMouseUp", pos, event);
 				}
 				return inside || Boolean(tracking);
 			case EventType.MouseScroll:

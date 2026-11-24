@@ -288,6 +288,10 @@ for (const { label, flag, folder, enhancedEdition } of [
 					{
 						windowManager: windows,
 						getFont: engine.cache.peekBamFont,
+						// GetButton skips a control whose button BAM cannot be loaded
+						// (CHUImporter.cpp:88–93), so a real CHU pack needs the host's
+						// synchronous BAM seam or every button vanishes from the window.
+						getAnimationFactory: engine.cache.peekBamFactory,
 						getString: engine.getString,
 					},
 				);
@@ -341,7 +345,10 @@ for (const { label, flag, folder, enhancedEdition } of [
 				createWindowFromChu(
 					chu,
 					chu.windows.findIndex((window) => window.windowId === id),
-					{ windowManager: windows },
+					{
+						windowManager: windows,
+						getAnimationFactory: engine.cache.peekBamFactory,
+					},
 				);
 			const panel = loadWindow(0);
 			const saves = engine.getSaveGames();

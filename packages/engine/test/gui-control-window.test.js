@@ -37,7 +37,7 @@ test("Control: setValue fires ValueChange; action responder", () => {
 	assert.equal(changed, 1);
 });
 
-test("Ordinary buttons activate on primary release over the pressed control", () => {
+test("Ordinary buttons activate on primary release over the control under the cursor", () => {
 	const window = new Window(new Region(0, 0, 100, 100));
 	const button = new Button(new Region(10, 10, 40, 20));
 	window.addSubview(button);
@@ -55,9 +55,12 @@ test("Ordinary buttons activate on primary release over the pressed control", ()
 
 	pointer(true);
 	window.cancelPointerTracking();
+	// DispatchMouseUp (Window.cpp:415–417): with no tracking view the release is
+	// handed to the target under the cursor, and Control::OnMouseUp (Control.cpp
+	// :270–284) fires the key it computes — it never asks whether a press was seen.
 	pointer(false);
 	assert.equal(button.state, ButtonState.UNPRESSED);
-	assert.equal(clicks, 0);
+	assert.equal(clicks, 1);
 
 	pointer(true, 20, GEM_MOD.CTRL);
 	pointer(false, 20, GEM_MOD.CTRL);
@@ -65,17 +68,20 @@ test("Ordinary buttons activate on primary release over the pressed control", ()
 	pointer(false, 20, 0, GEM_MB.MENU);
 	pointer(true);
 	button.setDisabled(true);
+	// A tracked control that became disabled is still reset, not clicked.
 	pointer(false);
 	assert.equal(button.state, ButtonState.UNPRESSED);
 	assert.equal(button.isDisabled(), true);
-	assert.equal(clicks, 0);
+	assert.equal(clicks, 1);
 
 	button.setState(ButtonState.LOCKED);
+	// SetState re-enables the control: `SetDisabled(state == DISABLED)`
+	// (Button.cpp:322), so this press/release pair is an ordinary click.
 	pointer(true);
 	assert.equal(button.state, ButtonState.LOCKED_PRESSED);
 	pointer(false);
 	assert.equal(button.state, ButtonState.LOCKED);
-	assert.equal(clicks, 1);
+	assert.equal(clicks, 2);
 });
 
 test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () => {

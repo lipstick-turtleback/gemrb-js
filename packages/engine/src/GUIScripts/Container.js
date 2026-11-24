@@ -453,8 +453,10 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 			setViewTooltip(svc.gs, button, item.ItemNameIdentified);
 		}
 
+		// OnPress / OnRightPress (Container.py:291–292); the JS alias of the packed
+		// key (Click, 0, GEM_MB_MENU, 1) is ControlAction.RightClick (GUIClasses.py:269–273).
 		button.setAction(ControlAction.Click, pressHandler);
-		button.setAction(ControlAction.RightPress, rightPressHandler);
+		button.setAction(ControlAction.RightClick, rightPressHandler);
 	} else {
 		setItemIcon(svc.gs, button, "", 0);
 		setViewTooltip(svc.gs, button, 4273); // Ground Item
@@ -462,7 +464,7 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 		button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
 
 		button.setAction(ControlAction.Click, null);
-		button.setAction(ControlAction.RightPress, null);
+		button.setAction(ControlAction.RightClick, null);
 	}
 }
 

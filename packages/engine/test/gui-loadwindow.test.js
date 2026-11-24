@@ -26,105 +26,12 @@ import { Region } from "../src/core/Region.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
 import { SClassID } from "../src/includes/SClassID.js";
 import {
-	CHU_CONTROL,
 	CHUImporter,
 	createWindowFromChu,
 	parseChu,
 } from "../src/plugins/CHUImporter/CHUImporter.js";
 
-const CHU_HEADER_SIZE = 20;
-const CHU_WINDOW_SIZE = 28;
-const CHU_CONTROL_SLOT = 64;
-
-const encoder = new TextEncoder();
-
-function writeResRef(bytes, offset, ref) {
-	encoder.encodeInto(ref ?? "", bytes.subarray(offset, offset + 8));
-}
-
-/** Encode one control record (common 14-byte prefix + the fields we author). */
-function controlRecord(c) {
-	const bytes = new Uint8Array(CHU_CONTROL_SLOT);
-	const w = new DataView(bytes.buffer);
-	w.setUint32(0, c.controlId, true);
-	w.setUint16(4, c.x ?? 0, true);
-	w.setUint16(6, c.y ?? 0, true);
-	w.setUint16(8, c.width ?? 0, true);
-	w.setUint16(10, c.height ?? 0, true);
-	w.setUint8(12, c.type);
-	switch (c.type) {
-		case CHU_CONTROL.BUTTON: // CHUImporter.cpp:41–116
-			writeResRef(bytes, 14, c.image);
-			bytes[22] = c.cycle ?? 0;
-			bytes[23] = c.justification ?? 0;
-			bytes[24] = c.frameUnpressed ?? 0;
-			bytes[26] = c.framePressed ?? 1;
-			bytes[28] = c.frameSelected ?? 0;
-			bytes[30] = c.frameDisabled ?? 1;
-			break;
-		case CHU_CONTROL.LABEL: // CHUImporter.cpp:296–314
-			w.setUint32(14, c.textStrRef ?? 0, true);
-			writeResRef(bytes, 18, c.font);
-			w.setUint32(26, c.textColour ?? 0, true);
-			w.setUint32(30, c.backgroundColour ?? 0, true);
-			w.setUint16(34, c.justification ?? 0x08 | 0x20, true); // left | top
-			break;
-		case CHU_CONTROL.TEXTAREA: // CHUImporter.cpp:267–281
-			writeResRef(bytes, 14, c.fontMain);
-			writeResRef(bytes, 22, c.fontInitials);
-			w.setUint32(30, c.textColour ?? 0, true);
-			w.setUint32(34, c.initialsColour ?? 0, true);
-			w.setUint32(38, c.backgroundColour ?? 0, true);
-			w.setUint32(42, c.scrollbarId ?? 0, true);
-			break;
-		case CHU_CONTROL.SCROLLBAR: // CHUImporter.cpp:356–372
-			writeResRef(bytes, 14, c.image);
-			w.setUint16(22, c.cycle ?? 0, true);
-			w.setUint16(24, c.frameUpUnpressed ?? 0, true);
-			w.setUint16(26, c.frameUpPressed ?? 1, true);
-			w.setUint16(28, c.frameDownUnpressed ?? 2, true);
-			w.setUint16(30, c.frameDownPressed ?? 3, true);
-			w.setUint16(32, c.frameTrough ?? 4, true);
-			w.setUint16(34, c.frameSlider ?? 5, true);
-			w.setUint32(36, c.textareaId ?? 0, true);
-			break;
-		default:
-			break;
-	}
-	return bytes;
-}
-
-/** Encode a whole CHU pack: header, window table, control table, records. */
-function chuBytes(pack) {
-	const { windows, controls } = pack;
-	const controlsOffset = CHU_HEADER_SIZE + windows.length * CHU_WINDOW_SIZE;
-	const recordsOffset = controlsOffset + controls.length * 8;
-	const bytes = new Uint8Array(recordsOffset + controls.length * CHU_CONTROL_SLOT);
-	const view = new DataView(bytes.buffer);
-	encoder.encodeInto("CHUIV1  ", bytes.subarray(0, 8));
-	view.setUint32(8, windows.length, true);
-	view.setUint32(12, controlsOffset, true); // control table offset
-	view.setUint32(16, CHU_HEADER_SIZE, true); // window table offset
-	for (const [i, w] of windows.entries()) {
-		const o = CHU_HEADER_SIZE + i * CHU_WINDOW_SIZE;
-		view.setUint16(o + 0, w.windowId, true);
-		view.setUint16(o + 4, w.x ?? 0, true);
-		view.setUint16(o + 6, w.y ?? 0, true);
-		view.setUint16(o + 8, w.width, true);
-		view.setUint16(o + 10, w.height, true);
-		view.setUint16(o + 12, w.backgroundFlag ?? 0, true);
-		view.setUint16(o + 14, w.controlCount, true);
-		writeResRef(bytes, o + 16, w.backgroundMos);
-		view.setUint16(o + 24, w.firstControlIndex, true);
-	}
-	for (const [i, c] of controls.entries()) {
-		const rec = recordsOffset + i * CHU_CONTROL_SLOT;
-		view.setUint32(controlsOffset + i * 8, rec, true);
-		view.setUint32(controlsOffset + i * 8 + 4, CHU_CONTROL_SLOT, true); // length
-		bytes.set(controlRecord(c), rec);
-	}
-	return bytes;
-}
+import { CHU_CONTROL, chuBytes } from "./helpers/chu-pack.js";
 
 // The GUIW loot-window shape (GUICommon.py OpenContainerWindow drives buttons
 // 0–12, bars 52/53, labels 54 and the done button 51): a button, a label and a
@@ -199,6 +106,14 @@ const scrollFactory = new AnimationFactory(
 	[new CycleEntry(1, 0), new CycleEntry(6, 1)],
 	[0, 1, 2, 3, 4, 5],
 );
+// Buttons read frames 0–3 of their authored cycle (CHUImporter.cpp:98–108), so the
+// served BAM needs one six-frame cycle.
+const buttonFactory = new AnimationFactory(
+	"BUTTON",
+	frames,
+	[new CycleEntry(6, 0)],
+	[0, 1, 2, 3, 4, 5],
+);
 
 const font = { LineHeight: 12 };
 const SCREEN = { w: 800, h: 600 };
@@ -215,7 +130,8 @@ function makeManager(bytes) {
 		getString: (ref) => `str:${ref}`,
 		getFont: () => font,
 		getButtonFont: () => font,
-		getAnimationFactory: (ref) => (ref === "SCROLL" ? scrollFactory : null),
+		getAnimationFactory: (ref) =>
+			ref === "SCROLL" ? scrollFactory : ref === "BUTTON" ? buttonFactory : null,
 		hasFeature: () => false,
 	};
 	const manager = new WindowManager(services);
@@ -383,7 +299,8 @@ test("A CHU window built through the factory matches the direct path", () => {
 		windowManager: new WindowManager({ getScreenSize: () => SCREEN }),
 		getString: (r) => `str:${r}`,
 		getFont: () => font,
-		getAnimationFactory: (ref) => (ref === "SCROLL" ? scrollFactory : null),
+		getAnimationFactory: (ref) =>
+			ref === "SCROLL" ? scrollFactory : ref === "BUTTON" ? buttonFactory : null,
 	});
 	assert.deepEqual(
 		viaFactory.contentView.subViews.map((c) => c.controlId),
@@ -391,6 +308,38 @@ test("A CHU window built through the factory matches the direct path", () => {
 	);
 	// Window ids are aliased per pack group, so the alias still resolves.
 	assert.ok(getWindow(8, nameA));
+});
+
+test("A button whose BAM the loader cannot serve is skipped, not created blind", () => {
+	const { nameA, bytes } = freshPacks();
+	// The same single-button window, but authored with a BAM the services refuse.
+	bytes.set(
+		nameA,
+		chuBytes({
+			windows: [{ ...LOOT_WINDOW, controlCount: 1 }],
+			controls: [{ ...LOOT_CONTROLS[0], image: "NOBAM" }],
+		}),
+	);
+	const { manager } = makeManager(bytes);
+	let win = null;
+	const lines = captureLogs(() => {
+		win = manager.loadWindow(8, nameA, WindowPosition.Bottom);
+	});
+	assert.ok(win, "the window itself still loads");
+	// CHUImporter.cpp:88–93 — the control is dropped before it reaches the window,
+	// so a script's GetControl(0) gets None instead of an image-less button.
+	assert.equal(win.contentView.subViews.length, 0);
+	assert.equal(win.getControl(0), null);
+	// Rule 12: upstream logs the refusal, so we log it too.
+	assert.ok(
+		lines.some(
+			(m) =>
+				m.owner === "CHUImporter" &&
+				m.level === LogLevel.ERROR &&
+				m.message.includes("Cannot Load Button Images"),
+		),
+		"the skipped button is reported",
+	);
 });
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
