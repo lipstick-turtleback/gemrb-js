@@ -242,6 +242,59 @@ FindStealableItem(victim)`. `FindStealableItem`
   PICKPOCKET row → 0 XP.** When the thief's pack is full the item or gold
   drops at the thief's feet and a party thief receives inventory-full feedback.
 
+## How the Pick-mode cursor reaches the pointer — the chain that arms the whole flow
+
+The law above is invisible unless this chain is intact, because the mode never sets a
+CSS/browser cursor — upstream draws the cursor sprite itself:
+
+1. `Interface::EnterGameWorld` attaches the GameControl **as a subview of the game
+   window**: `gamewin->AddSubviewInFrontOfView(gc)` then `SetDisabled(false)`,
+   `SetVisible(true)`, `Focus()` (`Interface.cpp:878–882`); it is detached and deleted on
+   world exit (`Interface.cpp:832`).
+2. `WindowManager::NextEventWindow` walks the window list and, when nothing else is under
+   the pointer, returns the game window ("we made it though with no takers… send it to the
+   game win", `WindowManager.cpp:394–397`); `DispatchEvent` then records it as the hovered
+   window (`:457–461`). Over the world `hoverWin` **is** the game window.
+3. `WindowManager::DrawCursor` tries, in order: `gameWin->View::Cursor()` — a _qualified_
+   call, deliberately bypassing `Window::Cursor()` so only the game window's own override
+   (drag art, `Interface.cpp:3138,3155`) trumps everything — then `hoverWin->Cursor()`,
+   then the `CursorMouseUp`/`CursorMouseDown` statics (`:503–517`).
+4. `Window::Cursor()` (`Window.cpp:234–245`) returns drag art, else its own
+   `View::Cursor()` (`View.h:253`, the `cursor` field — null on the game window), else
+   **`hoverView->Cursor()`** — and the hovered view is the GameControl subview from step 1.
+5. `GameControl::Cursor()` (`GameControl.cpp:1284–1295`) maps `lastCursor & ~IE_CURSOR_GRAY`
+   (plus 1 while a button is held) to `core->Cursors[idx]`. `lastCursor` is the value
+   `UpdateCursor` chose from the mode and the hovered target (`:1349–1487`; the Pick branch
+   at `:1479–1485`, with the door/container overrides from `Door::GetCursor`
+   (`Door.cpp:327–341`: trap → `IE_CURSOR_TRAP`, locked → `IE_CURSOR_LOCK`) and
+   `Container::GetCursor` (`Container.cpp:64–78`: trap → `IE_CURSOR_TRAP`, locked →
+   `IE_CURSOR_LOCK2`, pickable-but-nothing-to-take → `IE_CURSOR_STEALTH | IE_CURSOR_GRAY`).
+6. The grey half of that value is what paints the "not a legal target" look:
+   `Window::IsDisabledCursor()` (`Window.cpp:247–253`) ORs in
+   `GameControl::IsDisabledCursor()` (`GameControl.cpp:1492–1499`), and `DrawCursor`
+   responds with `BlitGameSprite(cur, pos, GREY | BLENDED, ColorGray)`.
+
+`SetTargetMode` installs the _same_ sprite on the portrait window too
+(`GameControl.cpp:2650–2658` → `GetTargetActionCursor` → `IE_CURSOR_PICK`), so the mode is
+legible while the pointer sits over the party sheet; the two paths are independent and both
+are required. The mode is also entered implicitly: clicking an actor while the pick cursor
+is already up switches to it (`:2276–2300`).
+
+**Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
+`Door#getCursor` (`Door.js:155`), `Container#getCursor` (`Container.js:101`),
+`getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
+dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
+path (r1058). **Two links are still missing on the host side**: `GameControl` is not a
+`View` subclass in this port and nothing performs the `Interface.cpp:879` attach, so
+`Window#cursor()`/`#isDisabledCursor()` can never reach it and the world still shows the
+default arrow instead of the pick/lock/trap/greyed cursor; and the mode cannot be armed from
+the mouse — the CHUI action bar is composited (`gui-window.js:596`, painted by
+`renderGuiWindow`) but the host routes no pointer events into the window manager, while the
+interactive bar is the DOM one (`ui/gameui.jsx:968+`), which implements quick weapons, items
+and spells only — no Thieving button. Wiring those two is the increment that makes thieving
+playable, and it belongs with moving the GUI onto the engine's own surface rather than
+patching the DOM.
+
 ## Shop theft — `GUISTORE.py:537–632,1041–1051,1584–1641`
 
 Open a merchant that offers Steal and choose the Steal service in the

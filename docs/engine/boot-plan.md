@@ -182,6 +182,12 @@ and live use over new transcription.
 6. **Render fidelity** (carried over): faithful frame timing, PRO orientation
    cycles, area-animation flags, VVC layers, fog borders, wall occlusion (see
    `rendering-order.md`).
+7. **Make target modes visible**: `GameControl` is not a `View` subclass here, so the
+   `Interface.cpp:878–882` attach (`gamewin->AddSubviewInFrontOfView(gc)`) never happens and
+   the world cursor never shows talk/attack/cast/pick/lock/trap or its greyed form — see
+   `specs/thieving.md` § "How the Pick-mode cursor reaches the pointer". Needs pointer events
+   routed into the CHUI action bar (it is composited but event-less today) and a Thieving
+   button there — the DOM bar has quick weapons, items and spells only.
 
 ## Archive
 

@@ -2338,3 +2338,39 @@ modal Grey shadow → shadow rect + `HALFTRANS` edges).
 **Deviation retired.** `WindowManager.js`'s drawWindows doc no longer claims DrawWindowFrame is
 unported, and `gui-draw-chain.md` § "Window / WindowManager composition" now states the frame law
 (replacing the stale "WINF*" bullet).
+
+## 2026-11-24 — round 1060: the thieving flow re-read against the oracle — what is ported, what is unwired
+
+**Why.** The owner asked how pickpocketing/lockpicking are _expected_ to work. Re-read the
+oracle end to end (`Actions.cpp:4647–4790`, `Highlightable.cpp:171–213`,
+`GameControl.cpp:1349–1499,1819–1850,2276–2300,2650–2658`, `Door.cpp:327–341`,
+`Container.cpp:64–78`, `Interface.cpp:832,878–882`) and checked every link against this port.
+
+**Verdict on the mechanics.** Already ported and pinned — `specs/thieving.md` holds the law
+(distance 10 approach, `ppbehave`/`sltsteal`, the `RandomNumValue` slot choice, the AD&D
+`skill − tgt + LuckyRoll(1,100)` vs DC (default 50) branch, the gold quirk, noticed-attempt
+→ cure invisibility + hostile/trigger, XP; and for locks `difficulty == 100` unpickable,
+the deterministic BG2 `IE_LOCKPICKING < difficulty` compare — no roll at all — versus the
+3E `×7 + DEX` percent, `DS_PICKFAIL`/`DS_PICKLOCK`, `picklockfailed`/`unlocked` triggers,
+`ResetTargetMode`, `XP_LOCKPICK` shared). No behavior change was needed.
+
+**What was missing from the docs.** The chain that makes a target mode _legible_, i.e. how
+`lastCursor` becomes a sprite on screen: the game window is the hovered window over the world
+(`NextEventWindow` returns `gameWin` when nothing else is hit, `WindowManager.cpp:394–397`),
+`DrawCursor`'s qualified `gameWin->View::Cursor()` bypasses `Window::Cursor()` on purpose so
+only drag art trumps, and the mode cursor arrives through
+`Window::Cursor()` → `hoverView->Cursor()` → `GameControl::Cursor()` → `core->Cursors[]`
+— which works only because `Interface::EnterGameWorld` attaches the GameControl **as a
+subview of the game window** (`Interface.cpp:878–882`, torn down at `:832`), and the grey
+"illegal target" state rides `Window::IsDisabledCursor()` → `GameControl::IsDisabledCursor()`.
+Written into `specs/thieving.md` § "How the Pick-mode cursor reaches the pointer".
+
+**Gaps found (recorded, not fixed).** `GameControl` is not a `View` subclass in this port and
+nothing performs that attach, so the world shows the default arrow instead of
+`IE_CURSOR_PICK`/`LOCK`/`LOCK2`/`TRAP`/`STEALTH|GRAY`; and the mode cannot be armed from the
+mouse at all — the CHUI action bar is composited but receives no pointer events (the host
+only calls `renderGuiWindow`), while the interactive bar is the DOM one
+(`apps/game/ui/gameui.jsx:968+`), which has quick weapons, items and spells and no Thieving
+button. Both are the
+same GUI-on-the-engine-surface problem; filed as boot-plan "Next moves" item 7 rather than
+patched with a DOM shortcut (rule 13).
