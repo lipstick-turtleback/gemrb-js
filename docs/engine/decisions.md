@@ -1545,3 +1545,52 @@ Pinned by `gui-console-window.test.js` (10 pins: window flags/background/
 aliases/focus, the missing pack, toggle close/focus and outside-a-game, Exec
 success/error/missing seam, consoleServices dispatch, the ten shorthands with
 exact seam arguments, and their missing-seam logging).
+
+## 2026-11-24 — TextScreen.py ported; TextArea_SetChapterText binding (r1045)
+
+- **TextScreen** → `GUIScripts/TextScreen.js` (`TextScreen.py:1–209`): the
+  inter-chapter screen (GUICHAP) as engine code over the `svc` seam.
+  `startTextScreen` keeps the GemRB-demo early `GamePause(0, 3)` when
+  `SkipIntroVideos` is set and the game is not `completed`; otherwise pauses
+  (1, 3), mutes ambients, resolves the table name from
+  `GetGameString(STR_TEXTSCREEN = 2)` (IWD1 → "chapters" with chap0/chap1
+  music by empty/nonempty name, IWD2/GemRB-demo → "chapters", demo message
+  `"*"`), reads the `textscrn` row for window ID/MusicName/Message
+  (`DisplayString(Message, ColorRed)` unless `"*"`), then for BG2/EE reads the
+  table default (`GetValue(-1, -1)`) — a leading `*` means epilogue window 63
+  with the picture on control 4 (`SetPicture` + LOCKED), otherwise window 62
+  with the picture as the window background (`"NONE"` → none) — while the
+  other games take `ID = CHAPTER & 0x7fffffff`, `Row = Chapter + 1`. It then
+  `HardEndPL`s, plays `MusicName.mus` unless `"*"`, loads GUICHAP (OnClose →
+  `reactivateGame`), marks the text area (control 2) IgnoreEvents and paints
+  its INITIALS slot `ColorWhitish`, disables GAMEWIN, resolves the row with
+  `FindTextRow` (reputation switch when DEFAULT column 1 is -1), sets the
+  caption (control 0x10000000, only for positive numeric strrefs), binds the
+  done button (84 demo / 11973, EndTextScreen, `GEM_RETURN` = MakeDefault) and
+  replay button (85 / 16510), closes the top window, shows modal without a
+  shadow and replays the text.
+- **EndTextScreen / ReactivateGame / ReplayTextScreen** (`TextScreen.py:169–209`):
+  closing a live text screen ends the playlist, plays the GUI speech sound and
+  reactivates; reactivation re-enables GAMEWIN, restores the ambient volume,
+  unpauses with (0, 3) and sends `QuitGame` when the table was `25ecred`.
+  Replay plays the sound, walks the row's columns from 1 (`GetString(ref, 14)`,
+  blank paragraph between cells outside the demo) and forces the IWD count to
+  2 with the upstream hack.
+- **TextArea_SetChapterText** → `textAreaSetChapterText` in
+  `plugins/GUIScript/GUIScript.js` (`GUIScript.cpp:383–440`): ClearText, lead
+  padding of `CeilDiv(h, rowHeight)` newlines, the text, `newlines + 1`
+  trailing newlines, IgnoreEvents OR, `lines = ContentHeight / rowHeight`,
+  `ticksPerLine = int(11 · 12/rowHeight · 640/w · textSpeed)` and
+  `ScrollToY(-ContentHeight, lines · ticksPerLine)`.
+- **Deviations:** strings resolve through the `svc.getString` seam so the
+  `GetString(ref, 14)` sound/speech flags reach the host unchanged (sounds are
+  still skipped per the boot plan); `textAreaSetChapterText` falls back to the
+  seam object when no GUIScript facade is passed, and its text-speed read is
+  optional (0).
+
+Pinned by `gui-textscreen.test.js` (13 pins: FindTextRow DEFAULT/reputation,
+ToggleAmbients save/zero/restore, BG2 wiring incl. caption/buttons/hotkey/
+background/modal/text, the epilogue picture button, demo skip, empty table name
+reactivation, IWD chapter ID + count hack, Close→destroy handler + sound +
+reactivation, `25ecred` → QuitGame, demo-vs-blank paragraph joins, missing
+GUICHAP, and the chapter-text padding/scroll law with the logged null refusal).

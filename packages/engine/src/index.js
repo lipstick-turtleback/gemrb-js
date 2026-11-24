@@ -957,6 +957,15 @@ export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export {
+	endTextScreen,
+	findTextRow,
+	reactivateGame,
+	replayTextScreen,
+	startTextScreen,
+	textScreenState,
+	toggleAmbients,
+} from "./GUIScripts/TextScreen.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { UAW } from "./includes/ie_action.js";

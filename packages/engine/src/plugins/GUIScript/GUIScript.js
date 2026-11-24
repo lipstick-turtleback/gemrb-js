@@ -21,6 +21,7 @@ import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
+import { ViewFlags } from "../../core/GUI/View.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import {
 	canMoveItem,
@@ -925,6 +926,36 @@ export function setBAM(gs, btn, resref, cycle, frame) {
 	if (!btn) return scriptError("SetBAM", "no button");
 	btn.setPicture(gs.gameData.getAnySprite(resref, cycle, frame, true));
 	return btn;
+}
+
+/** GemRB.SetChapterText / TextArea_SetChapterText (GUIScript.cpp:383–440) — push
+ * the chapter text offscreen below, then scroll it out of the top; the pacing is
+ * scaled by the line height, the width and gamedata's text speed. */
+export function textAreaSetChapterText(gs, ta, text) {
+	if (!ta) return scriptError("TextArea_SetChapterText", "no text area");
+	ta.clearText();
+
+	const margins = ta.getMargins();
+	const rowHeight = ta.lineHeight();
+	if (!(rowHeight > 0)) return scriptError("TextArea_SetChapterText", "zero line height");
+	const h = ta.frame.h - (margins.top + margins.bottom);
+	const w = ta.frame.w - (margins.left + margins.right);
+	if (!(w > 0)) return scriptError("TextArea_SetChapterText", "no text width");
+	// insert enough newlines to push the text offscreen
+	const newlines = Math.ceil(h / rowHeight);
+	ta.appendText("\n".repeat(Math.max(0, newlines - 1)));
+	ta.appendText(String(text ?? ""));
+	// append again (+1 since there may not be a trailing newline) so it scrolls off
+	ta.appendText("\n".repeat(newlines + 1));
+
+	ta.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+	const lines = Math.floor(ta.contentHeight() / rowHeight);
+	const heightScale = 12.0 / rowHeight; // smaller text scrolls more slowly
+	const widthScale = 640.0 / w; // wider areas scroll more slowly
+	const textSpeed = gs?.gameData?.getTextSpeed?.() ?? 0;
+	const ticksPerLine = Math.trunc(11.0 * heightScale * widthScale * textSpeed);
+	ta.scrollToY(-ta.contentHeight(), lines * ticksPerLine);
+	return null;
 }
 
 /** GemRB.SetupQuickItemSlot (GUIScript.cpp:11068–11092): set a quick slot's item
