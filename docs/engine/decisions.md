@@ -1388,3 +1388,65 @@ flag/ellipse/NO_NOTES/unexplored notes, dictionary ClickHandle with the real
 TextEdit background switch, UpdateViewport, UpdateCursor, MapNoteAtPoint radius,
 all five mouse handlers and key forwarding, note color clamp) and one new
 `gui-textedit.test.js` pin for the SetBackground(type) overload.
+
+## 2026-11-24 — WorldMapControl ported (r1042)
+
+The last missing CHU control type — the GUIWMAP travel map — is engine code now,
+mirrored from `core/GUI/WorldMapControl.cpp:21–329` and its header.
+
+- **WorldMapControl** → `core/GUI/WorldMapControl.js`: constructor takes the
+  optional font plus the three label colors (defaults `0xf0f0f0ff` normal /
+  `0xff0000ff` selected / `0x8080f0ff` not-visited, `WorldMapControl.cpp:54–59`)
+  and builds `hoverAnim = ColorAnimation(displaymsg MAPICNBG, color_selected,
+true)`; `currentArea` starts as `game.WorldMapArea`, is replaced by the entry
+  ResRef when `gamedata->GetAreaAlias` hits (PST `wmaplay.2da`), then
+  `CalculateDistances(currentArea, NONE)` runs so variable-triggered areas appear
+  immediately. The ValueChange action re-runs CalculateDistances with the value
+  byte as the WMPDirection (`EnumIndex` cast; the unset 0xffffffff value becomes
+  255 = NONE, the same reason OnMouseOver bails on INVALID_VALUE).
+- **DrawSelf** (`WorldMapControl.cpp:69–162`): `MapToScreen = rgn.origin − Pos +
+p`; the WMP MOS blits at MapToScreen(0); the icon pass skips non-VISIBLE and
+  iconless entries, starts at `Blended`, adds `COLOR_MOD` unless AUTOMAP_INI
+  (or, for EE WMP `Flags != 0`, toggles it on bit 0 and adds `GREY` when Flags
+  == 2 — the upstream "currently a guess"), and tints hovered single-frame icons
+  with `hoverAnim.current`, unvisited with color_notvisited, visited with
+  MAPICNBG. The current-area indicator joins `offset − icon.origin` with the
+  indicator's own frame offset — vertical centering only under
+  JOURNAL_HAS_SECTIONS (BG2) — and with two matches (bg2 ar1700's bad data) the
+  second point wins. Captions are a second pass (icons never overlap labels):
+  the +10px-wide string is centered under the icon frame, tinted
+  hover/not-visited/normal with a MAPTXTBG background.
+- **Scrolling** (`WorldMapControl.cpp:164–190`): ScrollDelta → ScrollTo(Pos +
+  delta); a zero target centers on the current area entry (pos − frame/2), then
+  both axes Clamp to the MOS extent (`max(lower, min(v, upper))`,
+  `globals.h:262–266`). The wheel inverts y (game y grows downward), the action
+  button drags by the event delta, and the arrow keys pan by the dictionary's
+  "Keyboard Scroll Speed" (default 64).
+- **Hover hit test** (`WorldMapControl.cpp:192–259`): only WALKABLE entries
+  (VISIBLE|ACCESSIBLE) count; each rect is the icon frame widened to the +10px
+  caption width (recentered) and extended down by the caption height +
+  LineHeight; the closest squared distance wins. A hit swaps to IE_CURSOR_NORMAL,
+  stores `Area` and — when the pointed entry changed — sets the "TravelTime:
+  hours" tooltip from `HCStrings::TravelTime` and `WorldMap::GetDistance` (an
+  empty string or negative distance leaves it alone); no hit clears it.
+- **Port seam / deviations:** services are injected (getGame, getWorldMap,
+  getGameData, getCursorSprite, getDictionary, getString, displaymsg colors,
+  hasFeature) because the port has no `core` singleton. Event space: GemRB calls
+  `ConvertPointFromScreen(me.Pos())`; our View dispatch already delivers the
+  view-local point (r1017 law), so OnMouseOver uses it directly — documented at
+  the import header. Missing world map / MOS paths are logged (rule 12) instead
+  of upstream's null dereference, as a marked port addition.
+- **Not yet wired:** `CreateView`'s IE_GUI_WORLDMAP branch
+  (`GUIScript.cpp:1984–2116` — font resolution plus `areaIndicator =
+bam->GetFrame(0, 0)`) and the GUIMA/GUIMACommon/GUIWMAP script side remain the
+  next round, together with the IE_GUI_MAP branch and the general GUIClasses
+  ReplaceSubview/CreateView seam.
+
+Pinned by `gui-worldmap-control.test.js` (23 pins: constructor colors/type/
+cursor/alias/CalculateDistances, ValueChange byte, WillDraw shimmer, DrawSelf MOS
+position + icon flags incl. EE Flags 1/2 and AUTOMAP_INI + hover/unvisited tints
+
+- indicator single/two-match/JOURNAL_HAS_SECTIONS placement + nearest-entry
+  substitution + caption rect/tint/bg, missing-MOS logging, ScrollTo centering and
+  clamp laws, ScrollDelta, the walkable hover hit test with the caption band and
+  tooltip, cursors, drag/wheel/key panning, and mouse leave).

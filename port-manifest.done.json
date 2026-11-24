@@ -1252,16 +1252,24 @@
 			"functions": 11,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
+			"round": 1042,
+			"notes": "r1042: full mirror — ctor colors + ColorAnimation(MAPICNBG, selected, repeat), WORLDMAP type, GRAB cursor, currentArea via game.WorldMapArea→GetAreaAlias→entry ResRef, CalculateDistances(NONE) and the ValueChange action recalculating with the value byte; WillDraw advancing the shimmer; DrawSelf (MapToScreen origin−Pos+p, MOS blit, icon pass with BLENDED/COLOR_MOD/GREY flags and visited/unvisited/hover tints, area-indicator placement with the two-match defer and JOURNAL_HAS_SECTIONS centering, caption pass with +10 width centering below the icon and MAPTXTBG background); ScrollDelta/ScrollTo (zero-pos area centering, Clamp to MOS−frame); OnMouseOver walkable hit test (icon rect + caption band, closest squared distance, GRAB/NORMAL cursors, TravelTime tooltip), OnMouseDrag delta pan, OnMouseLeave, OnMouseDown/Up cursors, wheel y-inversion, and arrow keys via 'Keyboard Scroll Speed' (default 64). Services injected: getGame/getWorldMap/getGameData/getCursorSprite/getDictionary/getString/displaymsg.hasFeature; event-space deviation documented (dispatch already gives view-local points).",
+			"tests": ["packages/engine/test/gui-worldmap-control.test.js"],
+			"portPercent": 100
 		},
 		"core/GUI/WorldMapControl.h": {
 			"loc": 84,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
+			"round": 1042,
+			"notes": "r1042: class surface matched — Pos/Area/areaIndicator/hoverAnim fields, currentArea + the three label colors, the View::Scrollable pair (ScrollDelta/ScrollTo), and the private handler set (WillDraw, DrawSelf, OnMouseOver/Drag/Leave/Down/Up/WheelScroll, OnKeyPress).",
+			"tests": ["packages/engine/test/gui-worldmap-control.test.js"],
+			"portPercent": 100
 		},
 		"core/Holder.h": {
 			"loc": 24,
@@ -4913,6 +4921,13 @@
 				"packages/engine/test/gui-textedit.test.js",
 				"packages/engine/test/batch299-map-cursor-notes.test.js"
 			]
+		},
+		{
+			"source": "core/GUI/WorldMapControl.cpp:21–329 + core/GUI/WorldMapControl.h (WMP panning, area icons, indicator, captions, scroll/hover laws)",
+			"target": "packages/engine/src/core/GUI/WorldMapControl.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1042: the GUIWMAP travel control as engine code — default and explicit-color constructors, hover ColorAnimation from GUIColors MAPICNBG, currentArea resolution through game.WorldMapArea/GetAreaAlias, CalculateDistances(NONE) at build and on ValueChange (value byte as WMPDirection), DrawSelf (MOS at origin−Pos+p, icon flags BLENDED/COLOR_MOD/GREY incl. EE Flags 1/2 and AUTOMAP_INI, color_notvisited vs MAPICNBG vs the hover shimmer, area indicator with the two-indicator defer + JOURNAL_HAS_SECTIONS vertical centering, caption pass centered +10px wide under the icon with MAPTXTBG), ScrollTo/ScrollDelta with zero-pos area centering and MOS clamps, and the mouse/key laws (walkable hit test with the caption band, TravelTime tooltip, GRAB/NORMAL/pressed cursors, drag delta, y-inverted wheel, Keyboard Scroll Speed arrows). Still ahead: CreateView IE_GUI_WORLDMAP branch (font + areaIndicator BAM) and GUIMA/GUIWMAP wiring.",
+			"tests": ["packages/engine/test/gui-worldmap-control.test.js"]
 		}
 	]
 }

@@ -276,6 +276,7 @@ export {
 	WindowPosition,
 } from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";
+export { WorldMapControl } from "./core/GUI/WorldMapControl.js";
 export {
 	BitOp,
 	CHARGE_COUNTERS,
