@@ -27,14 +27,11 @@ const classTables = new Map([
 		"clastext",
 		new Table("2DA V1.0\n*\nCLASSID MIXED\nMAGE 1 3001\nFIGHTER 2 3002\nFIGHTER_MAGE 3 3003"),
 	],
-	[
-		"classes",
-		new Table("2DA V1.0\n*\nMULTI MC_WAS_ID\nMAGE 0 0x0010\nFIGHTER 0 0x0008\nFIGHTER_MAGE 3 0"),
-	],
+	["classes", new Table("2DA V1.0\n*\nMULTI MC_WAS_ID\nMAGE 0 16\nFIGHTER 0 8\nFIGHTER_MAGE 3 0")],
 	[
 		"kitlist",
 		new Table(
-			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 0x4000 0\n1 KIT 4000 4001 0x80000000 2",
+			"2DA V1.0\n*\nROWNAME LOWER MIXED UNUSABLE CLASS\n0 NONE 0 0 16384 0\n1 KIT 4000 4001 2147483648 2",
 		),
 	],
 ]);

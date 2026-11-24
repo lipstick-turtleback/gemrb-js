@@ -4991,6 +4991,16 @@
 			"status": "verified",
 			"notes": "r1050: the lazily loaded shared 2DA cache the character and spellbook screens read — Load loads classes/clskills/racetext/racedata(IWD2: racetext)/xplevel/strmod/strmodex/spldisp/itemtype/ability silently (loadTable(name, silent) seam; a failed required table logs a warning, the rule 12 addition over GemRB's Silent=True None), then the presence-gated kitlist/pdolls/aligns/weapprof/charprof/clastext, with ClassText aliasing Classes on IWD2. Module globals stay per-process like upstream (getCommonTables); Load is idempotent, resetCommonTables is test isolation. A missing svc.loadTable seam or thrown load is not swallowed.",
 			"tests": ["packages/engine/test/gui-commontables.test.js"]
+		},
+		{
+			"source": "GUIScripts/GUICommon.py:249–545 (GetRaceRowName … NamelessOneClass) + GUIScripts/ie_stats.py:45 (MC_WAS_ANY_CLASS)",
+			"target": "packages/engine/src/GUIScripts/GUICommon.js + packages/engine/test/gui-common-classes.test.js",
+			"status": "verified",
+			"notes": "r1051: the class/kit/race row helpers every character screen branches on, as engine code over the r1050 CommonTables state (tables param, getCommonTables fallback; a missing Load logs an error instead of GemRB's AttributeError): GetRaceRowName (explicit race id or IE_RACE through racetext ID; the IWD2 IDLUCommon.GetRace branch logs as unported), GetClassRowName (actor IE_CLASS / \"class\" id / \"index\" row modes, unknown type logs and throws like the Python RuntimeError, CLASSID miss answers \"\"), HasMultiClassBits (classes MULTI, wildcard/empty/NaN → 0 for npc classes), GetKitIndex (0xc000/0x4000 old-save encoding, the barbarian no-kit collision skip, KitList UNUSABLE lookup), GetKitRowName (ROWNAME or the class row when unkitted), IsDualClassed/IsDualClassedDetailed (MC_WAS_ANY_CLASS + classes MC_WAS_ID first class, the clastext CLASSID 1..15 second class, kit class status 1 old / 3 new / 2 otherwise, kit row name in slot 5, the invalid-combination warning), IsDualSwap (override old/new/mc tuple, \"*\" boilerplate refused), IsMultiClassed (name-ordered ids over the mask walk, verbose 0 and IWD2 short-circuits), IsNamelessOne/NamelessOneClass (PST IE_SPECIFIC 2). GetActorClassTitle was rewritten on top of these helpers (upstream call order) keeping its gameData fallback for hosts that have not loaded CommonTables; gui-records now uses decimal MC_WAS_ID/UNUSABLE values since TableMgr::FindValue matches numbers strictly.",
+			"tests": [
+				"packages/engine/test/gui-common-classes.test.js",
+				"packages/engine/test/gui-records.test.js"
+			]
 		}
 	]
 }

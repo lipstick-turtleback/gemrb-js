@@ -1755,3 +1755,40 @@ Pinned by `gui-commontables.test.js` (5 pins: the required-then-optional load
 order with all-silent calls, missing optionals staying null without an
 attempt, the IWD2 racetext/classes aliasing, idempotence across a second
 seam, and the reset isolation).
+
+## 2026-11-24 — GUICommon class/kit/race helpers ported (r1051)
+
+- **GUICommon helpers** → `GUIScripts/GUICommon.js` (`GUICommon.py:249–545`):
+  `GetRaceRowName`, `GetClassRowName`, `HasMultiClassBits`, `GetKitIndex`,
+  `GetKitRowName`, `IsDualClassed`, `IsDualClassedDetailed`, `IsDualSwap`,
+  `IsMultiClassed`, `IsNamelessOne` and `NamelessOneClass`, all reading the
+  r1050 `CommonTables` state passed as an optional `tables` argument (default
+  `getCommonTables()`, logged error when `Load` never ran — GemRB would
+  AttributeError). `MC_WAS_ANY_CLASS` is exported from `ie_stats.py:45`'s
+  flag set (`IE.MC_WAS_ANY`, 0x01f8).
+- **GetActorClassTitle** was rewritten on top of the helpers in the upstream
+  call order (`GetClassRowName` → `GetKitIndex` → `HasMultiClassBits` →
+  `IsDualClassedDetailed` → title refs), which also removes the old inline
+  duplicate of the dual-class detection. It keeps its
+  `(actor, gameData, getString)` signature and only falls back to loading
+  `classes`/`clastext`/`kitlist` through `gameData` when CommonTables is not
+  loaded, so existing hosts keep working until they call
+  `loadCommonTables(svc)`.
+- **Faithful lookups:** `classes`/`clastext` searches use
+  `Table.FindTableValue`, which matches numeric values only on strictly
+  numeric fields (`2DAImporter.cpp:159–183`). The synthetic `gui-records`
+  fixture therefore switched its `MC_WAS_ID`/`UNUSABLE` cells from hex to
+  decimal — real 2DA files store decimal ids, and the previous fixture was
+  only reachable through a local unsigned parser.
+- **Deviations (rule 12):** a bad `GetClassRowName` type parameter logs and
+  throws like the Python `RuntimeError`; the IWD2 `GetRaceRowName` branch
+  needs `IDLUCommon.GetRace`, which is not ported yet, so it logs a WARNING
+  and answers `None`; an unresolvable dual-class combination logs the
+  upstream warning and reports a single class.
+
+Pinned by `gui-common-classes.test.js` (11 pins: race rows incl. the IWD2
+refusal, every GetClassRowName mode plus the bad-type throw, MULTI wildcard
+handling, all kit encodings, the dual-class status matrix 2/1/3 with kit
+names, the invalid-combination refusal, IsDualSwap with overrides,
+IsMultiClassed ordering/verbose/IWD2/dual short-circuits, PST TNO
+detection, and GetActorClassTitle over explicit tables).

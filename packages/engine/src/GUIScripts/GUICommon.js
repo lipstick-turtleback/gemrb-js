@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
+// class/kit/race row helpers over CommonTables and the date tokens.
 
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
+import { getCommonTables } from "./CommonTables.js";
 
-function findUnsignedRow(table, column, value, start = 0) {
-	if (!table) return -1;
-	const index = table.getColumnIndex(column);
-	if (index < 0) return -1;
-	for (let row = start; row < table.getRowCount(); row++) {
-		if (table.queryFieldUnsigned(row, index) === value) return row;
+/** MC_WAS_ANY_CLASS (GUIScripts/ie_stats.py:45) — engine flag MC_WAS_ANY. */
+export const MC_WAS_ANY_CLASS = IE.MC_WAS_ANY;
+
+function resolveTables(tables) {
+	const resolved = tables ?? getCommonTables();
+	if (!resolved) {
+		// Upstream would AttributeError; rule 12 names the missing Load().
+		Log(LogLevel.ERROR, "GUICommon", "CommonTables is not loaded");
 	}
-	return -1;
+	return resolved ?? null;
 }
 
 /**
@@ -53,53 +60,260 @@ export function getWindowPack({
 	return defaultPack;
 }
 
+/** GetRaceRowName (GUICommon.py:249–261) — racetext row for an actor/race id. */
+export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = false) {
+	const t = resolveTables(tables);
+	if (!t?.Races) return null;
+	if (race === -1 && isIWD2Game) {
+		// upstream imports IDLUCommon.GetRace; that module is not ported yet
+		// (deviation, docs/engine/decisions.md r1051).
+		Log(LogLevel.WARNING, "GUICommon", "IWD2 race lookup needs IDLUCommon (unported)");
+		return null;
+	}
+	const raceId = race !== -1 ? race : actor.getStat(IE.IE_RACE);
+	const raceIndex = t.Races.findTableValue("ID", raceId);
+	if (raceIndex < 0) return null;
+	return t.Races.getRowName(raceIndex);
+}
+
+/** GetClassRowName (GUICommon.py:316–331) — (base) class row from clastext. */
+export function getClassRowName(value, which = -1, tables = null) {
+	const t = resolveTables(tables);
+	// only the "index" method is iwd2-ready (GUICommon.py:313)
+	if (which === "index") return t?.Classes?.getRowName(value) ?? "";
+
+	let classId;
+	if (which === -1) classId = value.getStat(IE.IE_CLASS);
+	else if (which === "class") classId = value;
+	else {
+		Log(LogLevel.ERROR, "GUICommon", "bad type parameter for GetClassRowName: {}", which);
+		throw new Error(`Bad type parameter for GetClassRowName: ${which}`);
+	}
+	const classIndex = t?.ClassText?.findTableValue("CLASSID", classId) ?? -1;
+	if (classIndex < 0) return "";
+	return t.ClassText.getRowName(classIndex);
+}
+
+/** HasMultiClassBits (GUICommon.py:333–341) — classes.2da MULTI mask. */
+export function hasMultiClassBits(actor, tables = null) {
+	const t = resolveTables(tables);
+	if (!t?.Classes) return 0;
+	const multiBits = t.Classes.queryField(getClassRowName(actor, -1, t), "MULTI");
+	// npc creature classes have no entries; treat them as single-classed
+	if (multiBits === "*" || multiBits === "" || multiBits === t.Classes.queryDefault()) return 0;
+	const bits = Number.parseInt(multiBits, 10);
+	if (Number.isNaN(bits)) {
+		Log(LogLevel.ERROR, "GUICommon", "non-numeric MULTI '{}' for class", multiBits);
+		return 0;
+	}
+	return bits;
+}
+
+/** GetKitIndex (GUICommon.py:305–314) — kitlist.2da row index, 0 = unkitted. */
+export function getKitIndex(actor, tables = null) {
+	const kit = actor.getStat(IE.IE_KIT) >>> 0;
+	// make sure original saves get translated properly
+	let kitIndex = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
+	// the barbarian kit id clashes with the no-kit value
+	if (kitIndex === 0 && kit !== 0x4000) {
+		const t = resolveTables(tables);
+		if (!t?.KitList) return 0;
+		const found = t.KitList.findTableValue("UNUSABLE", kit);
+		kitIndex = found < 0 ? 0 : found;
+	}
+	return kitIndex;
+}
+
+/** GetKitRowName (GUICommon.py:305–314) — plaintext kit name, class row when unkitted. */
+export function getKitRowName(pc, extraCheck = true, idx = -1, tables = null) {
+	const t = resolveTables(tables);
+	const kitIndex = idx === -1 ? getKitIndex(pc, t) : idx;
+	if (kitIndex && extraCheck) {
+		if (!t?.KitList) return "";
+		return t.KitList.queryField(t.KitList.getRowName(kitIndex), "ROWNAME");
+	}
+	return getClassRowName(pc, -1, t);
+}
+
+/** IsDualClassed (GUICommon.py:343–344). */
+export function isDualClassed(actor, tables = null) {
+	return isDualClassedDetailed(actor, false, tables)[0] > 0;
+}
+
+/**
+ * IsDualClassedDetailed (GUICommon.py:346–431) — [status, oldClass, newClass,
+ * kitName, null, kitRowName]; status 1 = old class kitted, 3 = new class
+ * kitted, 2 otherwise, 0 = not dual-classed.
+ */
+export function isDualClassedDetailed(actor, verbose = true, tables = null) {
+	const t = resolveTables(tables);
+	const multi = hasMultiClassBits(actor, t);
+	if (!multi) return [0, -1, -1, -1, -1, -1]; // also catches iwd2
+	const dualedFrom = actor.getStat(IE.IE_MC_FLAGS) & MC_WAS_ANY_CLASS;
+	if (!dualedFrom) return [0, -1, -1, -1, -1, -1];
+	if (!verbose) return [1, -1, -1, -1, -1, -1];
+
+	const kitIndex = getKitIndex(actor, t);
+	let kitName = "";
+	let kittedClassName = "";
+	if (kitIndex) {
+		kitName = getKitRowName(actor, true, kitIndex, t);
+		const kittedClass = t?.KitList?.queryField(String(kitIndex), "CLASS") ?? "";
+		const kittedClassIndex = t?.ClassText?.findTableValue("CLASSID", kittedClass) ?? -1;
+		kittedClassName = kittedClassIndex < 0 ? "" : t.ClassText.getRowName(kittedClassIndex);
+	}
+
+	// first (previous) class of the dual class
+	const firstClassIndex = t?.Classes?.findTableValue("MC_WAS_ID", dualedFrom) ?? -1;
+	const firstClassName = t?.Classes ? t.Classes.getRowName(firstClassIndex) : "";
+
+	// first class of the multiclass bunch that isn't the same as the first class
+	let secondClassName;
+	let found = false;
+	for (let i = 1; i < 16; i++) {
+		if ((multi & (1 << (i - 1))) === 0) continue;
+		const classIndex = t?.ClassText?.findTableValue("CLASSID", i) ?? -1;
+		const className = t?.ClassText ? t.ClassText.getRowName(classIndex) : "";
+		if (className === firstClassName) continue;
+		secondClassName = className;
+		found = true;
+		break;
+	}
+	if (!found) {
+		Log(
+			LogLevel.WARNING,
+			"IsDualClassed",
+			"invalid dualclass combination (dual from {}, multi {}, kit {}), treating as a single class",
+			dualedFrom,
+			multi,
+			kitIndex,
+		);
+		return [0, -1, -1, -1, -1, -1];
+	}
+
+	let status;
+	if (kittedClassName === firstClassName && kitIndex) status = 1;
+	else if (kittedClassName === secondClassName) status = 3;
+	else status = 2;
+	return [status, firstClassName, secondClassName, kitName, null, String(kitIndex)];
+}
+
+/** IsDualSwap (GUICommon.py:433–467) — 1 when the old class is stored first. */
+export function isDualSwap(actor, override = null, tables = null) {
+	const t = resolveTables(tables);
+	let dual = isDualClassedDetailed(actor, true, t);
+	if (override) {
+		const ci1 = t?.ClassText?.getRowName(t.ClassText.findTableValue("CLASSID", override.old)) ?? "";
+		const ci2 = t?.ClassText?.getRowName(t.ClassText.findTableValue("CLASSID", override.new)) ?? "";
+		dual = [2, ci1, ci2]; // TODO: mode 3 once a gui for it is added
+	}
+	if (!dual[0]) return 0; // not dual classed
+
+	// FIGHTER_MAGE becomes [FIGHTER, MAGE]
+	let classNames = getClassRowName(actor, -1, t).split("_");
+	if (override) classNames = getClassRowName(override.mc, "class", t).split("_");
+
+	const baseClass = dual[1];
+	if (baseClass === "*") return 0; // mod boilerplate
+	return classNames[0] === baseClass ? 1 : 0;
+}
+
+/**
+ * IsMultiClassed (GUICommon.py:469–522) — [numClasses, id1, id2, id3];
+ * verbose 0 leaves only [0]. IWD2 has its own class model, so nothing here.
+ */
+export function isMultiClassed(actor, verbose = 1, tables = null, isIWD2Game = false) {
+	if (isIWD2Game) return [0, -1, -1, -1];
+	const t = resolveTables(tables);
+	const multi = hasMultiClassBits(actor, t);
+	const dual = isDualClassed(actor, t);
+	// dual-class chars look like multi-class chars
+	if (!multi || dual) return [0, -1, -1, -1];
+	if (verbose === 0) return [multi, -1, -1, -1];
+
+	const classes = [0, 0, 0];
+	let numClasses = 0;
+	let mask = 1;
+	const classNames = getClassRowName(actor, -1, t).split("_");
+	const rowCount = t?.Classes?.getRowCount() ?? 0;
+	for (let i = 1; i < rowCount; i++) {
+		if ((multi & mask) === 0) {
+			mask = 1 << i;
+			continue;
+		}
+		// place classes by their order in the name, not by detection order
+		const currentName = getClassRowName(i, "class", t);
+		if (currentName === "*") break; // read past the single-class range
+		for (let j = 0; j < classNames.length; j++) {
+			if (classNames[j] === currentName) classes[j] = i;
+		}
+		numClasses++;
+		mask = 1 << i;
+	}
+	if (numClasses < 2) {
+		Log(
+			LogLevel.ERROR,
+			"IsMultiClassed",
+			"couldn't figure out the individual classes of multiclass ({})",
+			classNames.join(","),
+		);
+		return [0, -1, -1, -1];
+	}
+	return [numClasses, classes[0], classes[1], classes[2]];
+}
+
+/** IsNamelessOne (GUICommon.py:524–533) — PST TNO detection. */
+export function isNamelessOne(actor, isPST = false) {
+	if (!isPST) return false;
+	return actor.getStat(IE.IE_SPECIFIC) === 2;
+}
+
+/** NamelessOneClass (GUICommon.py:535–541) — TNO's class row, else null. */
+export function namelessOneClass(actor, isPST = false, tables = null) {
+	if (!isNamelessOne(actor, isPST)) return null;
+	return getClassRowName(actor, -1, tables);
+}
+
 /** GetActorClassTitle (GUICommon.py:263–303) for the BG2 class tables. */
-export function getActorClassTitle(actor, gameData, getString) {
+export function getActorClassTitle(actor, gameData, getString, tables = null) {
 	const title = actor.getStat(IE.IE_TITLE1);
 	if (title) return getString(title);
 
-	const classText = gameData.loadTable("clastext", true);
-	const classes = gameData.loadTable("classes", true);
-	const kits = gameData.loadTable("kitlist", true);
-	const classRow = (id) => classText?.findTableValue("CLASSID", id) ?? -1;
-	const mixedTitle = (row) =>
-		getString(classText?.queryFieldSigned(row, classText.getColumnIndex("MIXED")));
-	const row = classRow(actor.getStat(IE.IE_CLASS));
-	const multi = classes?.queryFieldUnsigned(classText?.getRowName(row) ?? "", "MULTI") ?? 0;
-	const flags = actor.getStat(IE.IE_MC_FLAGS);
+	// upstream reads the CommonTables globals; the gameData fallback keeps the
+	// older boot hosts working (CommonTables is the faithful path).
+	const t = tables ??
+		getCommonTables() ?? {
+			Classes: gameData?.loadTable?.("classes", true) ?? null,
+			ClassText: gameData?.loadTable?.("clastext", true) ?? null,
+			KitList: gameData?.loadTable?.("kitlist", true) ?? null,
+		};
+	const className = getClassRowName(actor, -1, t);
+	const kitIndex = getKitIndex(actor, t);
+	const multi = hasMultiClassBits(actor, t);
+	const dual = isDualClassedDetailed(actor, true, t);
+	const mcFlags = actor.getStat(IE.IE_MC_FLAGS);
+	const classTextRef = (row) => t?.ClassText?.queryFieldSigned(row, "MIXED") ?? 0;
 
-	// GUICommon.py:305–325 accepts both the indexed and usability flag encodings.
-	const kit = actor.getStat(IE.IE_KIT) >>> 0;
-	let kitRow = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
-	if (!kitRow && kit !== 0x4000) kitRow = Math.max(0, findUnsignedRow(kits, "UNUSABLE", kit, 1));
-	const kitTitle = () => getString(kits?.queryFieldSigned(kitRow, kits.getColumnIndex("MIXED")));
-
-	if (multi) {
-		// GUICommon.py:371–431 uses MC_WAS_ID for the previous class, and the
-		// other bit of the class combination for the new class.
-		const previous = flags & IE.MC_WAS_ANY;
-		if (previous) {
-			const oldName = classes.getRowName(findUnsignedRow(classes, "MC_WAS_ID", previous));
-			const oldRow = classText?.getRowIndex(oldName) ?? -1;
-			const kitted = kitRow
-				? classRow(kits?.queryFieldUnsigned(kitRow, kits.getColumnIndex("CLASS")))
-				: -1;
-			for (let id = 1; id < 16; id++) {
-				if (!(multi & (1 << (id - 1)))) continue;
-				const next = classRow(id);
-				if (next === oldRow || next < 0) continue;
-				return [
-					kitted === oldRow && kitRow ? kitTitle() : mixedTitle(oldRow),
-					kitted === next ? kitTitle() : mixedTitle(next),
-				].join(" / ");
-			}
-		}
-		return mixedTitle(row);
+	if (multi && dual[0] === 0) {
+		// true multi class
+		return getString(classTextRef(className));
 	}
 
-	if (flags & IE.MC_FALLEN_PALADIN) return getString(10371);
-	if (flags & IE.MC_FALLEN_RANGER) return getString(10369);
-	return kitRow ? getString(kits?.queryFieldSigned(kitRow, 2)) : mixedTitle(row);
+	if (dual[0]) {
+		// first (previous) kit or class of the dual class
+		const first =
+			dual[0] === 1 ? t?.KitList?.queryFieldSigned(dual[5], "MIXED") : classTextRef(dual[1]);
+		const second =
+			dual[0] === 3 ? (t?.KitList?.queryFieldSigned(dual[5], "MIXED") ?? 0) : classTextRef(dual[2]);
+		return `${getString(first ?? 0)} / ${getString(second)}`;
+	}
+
+	if (mcFlags & (IE.MC_FALLEN_PALADIN | IE.MC_FALLEN_RANGER)) {
+		return getString(mcFlags & IE.MC_FALLEN_PALADIN ? 10371 : 10369);
+	}
+
+	if (kitIndex) return getString(t?.KitList?.queryFieldSigned(kitIndex, 2) ?? 0);
+	return getString(classTextRef(className));
 }
 
 /** SetCurrentDateTokens / SetFullDateTokens (GUICommon.py:682–722). */
