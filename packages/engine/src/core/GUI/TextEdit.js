@@ -8,6 +8,8 @@
 // End GemRB port metadata
 
 import { BitOp } from "../globals.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { ColorBlack, ColorWhite } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
@@ -97,6 +99,21 @@ export class TextEdit extends Control {
 	 * MOS ref; the loader resolves it (gamedata->GetResourceHolder seam). */
 	setBackgroundRef(ref, type = TextEditBG.Normal) {
 		this.bgMos[type] = ref;
+	}
+
+	/** TextEdit::SetBackground(type) (TextEdit.cpp:131–138) — re-apply the stored
+	 * MOS for that state through the loader seam; a missing resource is a no-op
+	 * upstream (the `if (mos)` guard). A sprite argument stays View::SetBackground.
+	 * `services.getBackgroundSprite(ref)` is the gamedata seam (CHUImporter). */
+	setBackground(spriteOrType, type = TextEditBG.Normal) {
+		if (typeof spriteOrType === "number") {
+			const ref = this.bgMos[spriteOrType] ?? null;
+			const sprite = ref ? (this.services?.getBackgroundSprite?.(ref) ?? null) : null;
+			if (sprite) super.setBackground(sprite);
+			else Log(LogLevel.WARNING, "TextEdit", "SetBackground: no {} background for '{}'", type, ref);
+			return;
+		}
+		super.setBackground(spriteOrType);
 	}
 
 	/** View::SetCursor (CHUImporter.cpp:243–253 owns the CHU caret BAM frame).

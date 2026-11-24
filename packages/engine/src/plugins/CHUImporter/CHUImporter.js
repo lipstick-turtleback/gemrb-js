@@ -471,6 +471,8 @@ export function createWindowFromChu(chu, windowIndex, services = {}) {
 				: null;
 			ctrl.setCursor(caret ?? null);
 			ctrl.setBackgroundRef(c.background1 ?? null, TextEditBG.Normal);
+			// TextEdit.cpp:133 gamedata->GetResourceHolder seam for SetBackground(type)
+			ctrl.services = services;
 			// CHUImporter.cpp:234–258 ignores DefaultString and shows the normal MOS;
 			// the ref→sprite resolution is the loader's gamedata seam.
 			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null);

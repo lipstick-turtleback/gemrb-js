@@ -1329,3 +1329,62 @@ ordering, radio dict binding, chapter paging bounds, the user-note editor swap
 and save round trip, the confirm pack texts). Superseded host note: apps/game's
 `hud.invoke("journal")` still has no host window; the journal opens once the
 host loads GUIJRNL through the CHU stack.
+
+## 2026-11-24 — MapControl ported; MapNote class; TextEdit SetBackground(type) (r1041)
+
+The area-map control of the GUIMA window — the small map, fog, viewport
+rectangle, party circles and the note-state machine — is the engine's own
+`MapControl` now, mirrored from `core/GUI/MapControl.cpp:21–376`.
+
+- **MapControl** → `core/GUI/MapControl.js`: NOTE_STATE (NO_NOTES 0, VIEW_NOTES 1,
+  SET_NOTE 2, REVEAL 3, EDIT_NOTE 4) as the control value range; UpdateMap adopts
+  `Map::SmallMap` (`Map.h:287`) and re-marks dirty on an area change; WillDraw
+  centers the MOS in the frame (int division per term, `Origin() + (frame.w/2 −
+mos.w/2, frame.h/2 − mos.h/2)`) and toggles the linked label's IgnoreEvents /
+  focus for EDIT_NOTE; DrawFog paints `ColorBlack` points for unexplored cells
+  (loop divides by mosRgn, as upstream); ConvertPointToGame/FromGame round-trip
+  through the centered MOS; GetViewport scales the GameControl viewport into map
+  pixels; DrawSelf = black fill, MOS blit, fog (unless DEBUG_SHOW_FOG_UNEXPLORED
+  0x0800), green viewport outline, 6×4 party ellipses (ColorGreen selected /
+  ColorGreenDark) and the notes (FLAG1 `GetFrame(0, mn.color)` BAM blit centered
+  by its frame, or a 12×10 `MapNote::GetColor()` ellipse; unexplored notes are
+  skipped unless PST_STATE_FLAGS and player-added). ClickHandle writes the GUI
+  dictionary's MapControlX/Y and switches the linked EDIT text to TextEditBG
+  Editing; UpdateViewport calls `timer.SetMoveViewPort(ConvertPointToGame(p −
+viewport/2), 0, false)`; UpdateCursor maps REVEAL→CAST, SET_NOTE→GRAB, else
+  PRESSED while GEM_MB_ACTION is down; MapNoteAtPoint's radius is
+  `(FLAG1.w/2 or 5) × map/MOS scale`; the mouse handlers follow the upstream
+  state machine (press centers, drag scrolls in VIEW_NOTES, release runs
+  EDIT→VIEW / REVEAL / SET→EDIT / NO_NOTES / VIEW with ACTION centering and the
+  menu button editing an editable note) and arrows forward to GameControl.
+- **Services seam** (the port has no `core` singleton): `getGame`, `getGameControl`,
+  `getCursorSprite`, `getDebugFlags`, `hasFeature`, `setMoveViewPort` are injected;
+  ClickHandle defaults to the shared GUI dictionary (`getGuiDictionary()`).
+- **MapNote** (`Map.cpp:144–174,2770–2806`) in `core/Map.js`: a real class
+  (strref resolves through `services.getString`, color clamped 0–8,
+  `getColor()` from the nine-entry table, Pos/readonly/unknowns). `addMapNote`
+  keeps all three overloads — (point, note), (point, color, strref) as
+  fx_set_map_note calls it, and (point, color, text[, readonly, unknowns]) —
+  and now stores MapNote instances (plain records are upgraded); `getMapNoteCount`/
+  `getMapNote`/`mapNoteAtPoint` complete the accessors. Deviation noted inline:
+  the text overload cannot run `core->UpdateString`, so the text is kept inline
+  with strref INVALID.
+- **TextEdit::SetBackground(type)** (`TextEdit.cpp:126–138`): the JS control gains
+  the second overload — a TextEditBG slot re-resolves the stored MOS through
+  `services.getBackgroundSprite` (the gamedata seam, attached by CHUImporter's
+  TEXTEDIT branch); a missing ref is a logged no-op like upstream `if (mos)`.
+- **Not yet wired:** `CreateView`'s IE_GUI_MAP branch (`GUIScript.cpp:1984–2116`,
+  FLAG1 AnimationFactory → `new MapControl(rgn, flags)` → LinkedLabel) and
+  GUIMA.py/GUIMACommon.py (needs GUIClasses ReplaceSubview/CreateView and
+  CHUImporter map/worldmap instantiation) are the next round. The small-map MOS
+  is also not loaded yet: AREImporter's ChangeMap reads the WED name image into
+  `Map::SmallMap` (`AREImporter.cpp:372–410`), which the boot `changeMapTerrain`
+  seam still has to do.
+
+Pinned by `gui-map-control.test.js` (19 pins: constructor/range/adoption,
+centered mosRgn and label flags, game↔map round trip and viewport scaling,
+fog points and the debug flag, the full DrawSelf call law incl. party ellipse,
+flag/ellipse/NO_NOTES/unexplored notes, dictionary ClickHandle with the real
+TextEdit background switch, UpdateViewport, UpdateCursor, MapNoteAtPoint radius,
+all five mouse handlers and key forwarding, note color clamp) and one new
+`gui-textedit.test.js` pin for the SetBackground(type) overload.

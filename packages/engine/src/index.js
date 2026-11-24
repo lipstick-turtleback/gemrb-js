@@ -250,6 +250,7 @@ export {
 	setGuiDictionary,
 } from "./core/GUI/GUIScriptInterface.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
+export { MapControl, MapNoteState } from "./core/GUI/MapControl.js";
 export { Progressbar } from "./core/GUI/Progressbar.js";
 export { ScrollBar, ScrollBarImage } from "./core/GUI/ScrollBar.js";
 export { ScrollView } from "./core/GUI/ScrollView.js";
@@ -392,7 +393,14 @@ export {
 	routeGemRBLog,
 } from "./core/Logging/MainLogger.js";
 export { LRUCache } from "./core/LRUCache.js";
-export { ADIRF, AnimationObjectType, AreaMap, MapDebugFlags, selectObject } from "./core/Map.js";
+export {
+	ADIRF,
+	AnimationObjectType,
+	AreaMap,
+	MapDebugFlags,
+	MapNote,
+	selectObject,
+} from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export {
 	EFX_PROFILE_DEFAULT,

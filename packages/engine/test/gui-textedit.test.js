@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
-import { TextEdit, TextEditFlags } from "../src/core/GUI/TextEdit.js";
+import { TextEdit, TextEditBG, TextEditFlags } from "../src/core/GUI/TextEdit.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { BitOp } from "../src/core/globals.js";
@@ -196,6 +196,26 @@ test("TextEdit SetText/SetBufferLength clamp the buffer (TextEdit.cpp:91–113)"
 	edit.setBufferLength(9);
 	assert.equal(edit.max, 9);
 	assert.equal(edit.queryText(), "abcd", "growing keeps the text");
+});
+
+test("TextEdit SetBackground(type) re-applies the stored MOS through the loader seam (TextEdit.cpp:126–138)", () => {
+	const edit = makeEdit();
+	const normal = { name: "NORMAL" };
+	const editing = { name: "EDITING" };
+	edit.services = {
+		getBackgroundSprite: (ref) => ({ NORMAL: normal, EDITING: editing })[ref] ?? null,
+	};
+	edit.setBackgroundRef("NORMAL", TextEditBG.Normal);
+	edit.setBackgroundRef("EDITING", TextEditBG.Editing);
+	edit.setBackground(TextEditBG.Normal);
+	assert.equal(edit.background, normal);
+	edit.setBackground(TextEditBG.Editing);
+	assert.equal(edit.background, editing);
+	edit.setBackground(TextEditBG.Over); // no Over ref: upstream's `if (mos)` no-op
+	assert.equal(edit.background, editing, "a missing slot leaves the current background");
+	const sprite = { name: "RAW" };
+	edit.setBackground(sprite);
+	assert.equal(edit.background, sprite, "a sprite argument is the inherited View setter");
 });
 
 test("View::IsReceivingEvents follows flags and the superview chain (View.cpp:153–159)", () => {

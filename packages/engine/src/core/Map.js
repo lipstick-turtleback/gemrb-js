@@ -38,7 +38,7 @@ import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { AUTOPAUSE } from "./Interface.js";
-import { isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
+import { ieStrRef, isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
 import { P_EMPTY } from "./Particles.js";
 import {
@@ -66,7 +66,18 @@ import {
 	SearchmapPoint,
 	Size,
 } from "./Region.js";
-import { Color } from "./RGBAColor.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorBlueDark,
+	ColorGray,
+	ColorGreen,
+	ColorGreenDark,
+	ColorOrange,
+	ColorRed,
+	ColorViolet,
+} from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
 import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_SECRET } from "./Scriptable/Door.js";
@@ -161,6 +172,44 @@ const toRegion = (r) =>
 	r instanceof Region ? r : new Region(r?.x ?? 0, r?.y ?? 0, r?.w ?? 0, r?.h ?? 0);
 const AF_NOSAVE = 1; // Map.h:56
 
+/** MapNote::GetColor table (Map.cpp:158–176) — index 0..8. */
+const MAP_NOTE_COLORS = Object.freeze([
+	ColorBlack,
+	ColorGray,
+	ColorViolet,
+	ColorGreen,
+	ColorOrange,
+	ColorRed,
+	ColorBlue,
+	ColorBlueDark,
+	ColorGreenDark,
+]);
+
+/** MapNote (Map.h:147–162) — a map note anchored at Pos; a StrRef note resolves
+ * its text through core->GetString (Map.cpp:152–156). */
+export class MapNote {
+	constructor(strref, color, readonly, services = null) {
+		this.strref = strref ?? ieStrRef.INVALID;
+		this.color = Math.max(0, Math.min(8, color | 0));
+		this.text = null;
+		this.Pos = new Point();
+		this.readonly = Boolean(readonly);
+		this.unknowns = null;
+		if (
+			typeof this.strref === "number" &&
+			this.strref !== Number(ieStrRef.INVALID) &&
+			services?.getString
+		) {
+			this.text = services.getString(this.strref);
+		}
+	}
+
+	/** MapNote::GetColor (Map.cpp:160–176). */
+	getColor() {
+		return MAP_NOTE_COLORS[this.color];
+	}
+}
+
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
@@ -172,6 +221,7 @@ export class AreaMap extends Scriptable {
 		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles
 		this.mapnotes = []; // Map.h — map notes
+		this.SmallMap = services.smallMap ?? null; // Map.h:287 — the MapControl MOS
 		this.runQueue = [];
 		this.displayQueue = [];
 		this.hostilesVisible = false;
@@ -272,6 +322,16 @@ export class AreaMap extends Scriptable {
 		if (spell >= 3000) triggerType = TRIGGER.spellcastinnate;
 		else if (spell < 2000) triggerType = TRIGGER.spellcastpriest;
 		caster.addTrigger(new TriggerEntry(triggerType, caster.getGlobalID(), spell));
+	}
+
+	/** GetMapNoteCount (Map.h:571). */
+	getMapNoteCount() {
+		return this.mapnotes.length;
+	}
+
+	/** GetMapNote (Map.h:569). */
+	getMapNote(i) {
+		return this.mapnotes[i];
 	}
 
 	/** MapNoteAtPoint (Map.cpp:292–301). */
@@ -1460,12 +1520,24 @@ export class AreaMap extends Scriptable {
 	addMapNote(point, noteOrColor, textOrStrref, readonly = false, unknowns = null) {
 		// Overloads (Map.cpp:2770–2785): (point, MapNote) | (point, color, strref|text, readonly[, unknowns]).
 		// fx_set_map_note (FXOpcodes.cpp:7118) uses the (point, color, strref) form.
-		const note =
-			typeof noteOrColor === "object" && noteOrColor !== null
-				? noteOrColor
-				: typeof textOrStrref === "string"
-					? { text: textOrStrref, strref: undefined, color: noteOrColor, readonly, unknowns }
-					: { strref: textOrStrref, color: noteOrColor, readonly, text: null };
+		let note;
+		if (typeof noteOrColor === "object" && noteOrColor !== null) {
+			note =
+				noteOrColor instanceof MapNote
+					? noteOrColor
+					: new MapNote(noteOrColor.strref, noteOrColor.color, noteOrColor.readonly, this.services);
+			if (noteOrColor.text != null) note.text = noteOrColor.text;
+			if (noteOrColor.unknowns != null) note.unknowns = noteOrColor.unknowns;
+		} else if (typeof textOrStrref === "string") {
+			// MapNote(txt, c, readonly, garbage) also runs core->UpdateString (Map.cpp:149);
+			// the dynamic-string table is not ported, so the text is held inline instead.
+			note = new MapNote(ieStrRef.INVALID, noteOrColor, readonly);
+			note.text = textOrStrref;
+			note.unknowns = unknowns;
+		} else {
+			note = new MapNote(textOrStrref, noteOrColor, readonly, this.services);
+			note.unknowns = unknowns;
+		}
 		this.removeMapNote(point);
 		this.mapnotes.push(note);
 		this.mapnotes[this.mapnotes.length - 1].Pos = new Point(point.x, point.y); // Point value copy

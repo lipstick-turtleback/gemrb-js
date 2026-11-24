@@ -914,16 +914,27 @@
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/MapControl.js",
+			"round": 1041,
+			"notes": "r1041: full mirror — NOTE_STATE value range, UpdateMap (current area + SmallMap), WillDraw (MOS centering, linked-label IgnoreEvents/focus), DrawFog, ConvertPointTo/FromGame, GetViewport, DrawSelf (black fill, MOS, fog debug flag, viewport outline, party ellipses, FLAG1/ellipse notes with the unexplored skip), ClickHandle (MapControlX/Y + TextEditBG Editing), UpdateViewport via SetMoveViewPort, UpdateCursor, MapNoteAtPoint radius, OnMouseDown/Over/Drag/Up state machine, arrow key forwarding. Core seams injected: getGame/getGameControl/getCursorSprite/getDebugFlags/hasFeature/setMoveViewPort; ClickHandle defaults to the shared GUI dictionary.",
+			"tests": [
+				"packages/engine/test/gui-map-control.test.js",
+				"packages/engine/test/batch299-map-cursor-notes.test.js"
+			],
+			"portPercent": 100
 		},
 		"core/GUI/MapControl.h": {
 			"loc": 92,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/GUI/MapControl.js",
+			"round": 1041,
+			"notes": "r1041: class surface matched — NOTE_STATE enum as MapNoteState, mosRgn/notePos/mapFlags/MapMOS/MyMap/LinkedLabel fields, IsAnimated true, and the private handler set (ClickHandle, UpdateViewport, UpdateCursor, UpdateMap, MapNoteAtPoint, GetViewport, WillDraw, DrawSelf, DrawFog, ConvertPoint*, OnKeyPress, OnMouse*).",
+			"tests": ["packages/engine/test/gui-map-control.test.js"],
+			"portPercent": 100
 		},
 		"core/GUI/Progressbar.cpp": {
 			"loc": 96,
@@ -1054,8 +1065,11 @@
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"round": 1041,
+			"notes": "r1041: class surface complete — TextEditBG slots + the SetBackground(ResRef, type) / SetBackground(type) overload pair (type re-resolves the stored MOS through the CHU getBackgroundSprite seam) now mirror TextEdit.h:84–86 alongside the r1024 TextEdit body.",
+			"tests": ["packages/engine/test/gui-textedit.test.js"],
+			"portPercent": 100
 		},
 		"core/GUI/TextSystem/Font.cpp": {
 			"loc": 668,
@@ -4888,6 +4902,17 @@
 			"status": "verified",
 			"notes": "r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
 			"tests": ["packages/engine/test/gui-journal.test.js"]
+		},
+		{
+			"source": "core/GUI/MapControl.cpp:21–376 + core/GUI/MapControl.h (small-map MOS, fog, viewport rect, party circles, note states); core/Map.cpp:144–174,2770–2806 + core/Map.h:287 (MapNote class, note overloads, SmallMap); core/GUI/TextEdit.cpp:126–138 (SetBackground(type))",
+			"target": "packages/engine/src/core/GUI/MapControl.js + packages/engine/src/core/Map.js + packages/engine/src/core/GUI/TextEdit.js + packages/engine/src/plugins/CHUImporter/CHUImporter.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1041: the GUIMA area-map control as engine code — NOTE_STATE value range, UpdateMap adopting Map::SmallMap, WillDraw MOS centering + linked-label focus, DrawFog, ConvertPointTo/FromGame, GetViewport scaling, DrawSelf (black fill/MOS/fog debug flag/green viewport/party ellipses/FLAG1 notes with ellipse fallback and the unexplored skip), ClickHandle writing MapControlX/Y, UpdateViewport via SetMoveViewPort, UpdateCursor, MapNoteAtPoint radius, and the OnMouse* note state machine + arrow forwarding to GameControl. MapNote is now a class (GetColor table, color clamp, strref→text seam); addMapNote keeps all three overloads and stores MapNote instances. TextEdit gained SetBackground(type) resolving the stored MOS through the CHU gamedata seam. Still ahead: CreateView IE_GUI_MAP branch + GUIClasses ReplaceSubview for GUIMA.py, and AREImporter loading the WED small map into Map::SmallMap (boot changeMapTerrain).",
+			"tests": [
+				"packages/engine/test/gui-map-control.test.js",
+				"packages/engine/test/gui-textedit.test.js",
+				"packages/engine/test/batch299-map-cursor-notes.test.js"
+			]
 		}
 	]
 }
