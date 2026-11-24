@@ -2374,3 +2374,70 @@ only calls `renderGuiWindow`), while the interactive bar is the DOM one
 button. Both are the
 same GUI-on-the-engine-surface problem; filed as boot-plan "Next moves" item 7 rather than
 patched with a DOM shortcut (rule 13).
+
+## 2026-11-24 — round 1061: the spellbook's data path lands — the GemRB spell bindings, their two identity overloads, and the Spellbook.py module home
+
+The report that "the spellbook UI/window implementation is completely missing" was true, and
+the dig showed _why_ at two levels: no `GUIScripts/GUIMG.js`/`GUIPR.js` window script exists,
+and the GUIScript bindings those scripts read and write through were never ported either —
+`GUIScript.js` had `spellCast`, `setupQuickSpell` and `setSpellIcon`, but nothing for
+GetKnown*/GetMemorized*/Memorize/Unmemorize/Remove. A spellbook window built on an absent data
+path would have been a DOM ghost, so this round landed the path first.
+
+**The bindings (GUIScript.cpp:8094–8313, 8613–8760).** Ported as `getMemorizableSpellsCount`,
+`getKnownSpellsCount`, `getKnownSpell`, `getMemorizedSpellsCount`, `getMemorizedSpell`,
+`removeSpell`, `memorizeSpell`, `unmemorizeSpell` on the port's `(gs, actor, …)` binding
+convention (the caller resolves the actor, so no `GET_ACTOR_GLOBAL` seam). Three laws the
+spellbook depends on and that a re-derivation would have got wrong:
+
+- `GetKnownSpellsCount` / `GetMemorizedSpellsCount` treat **`Level < 0` as a different query**,
+  not a clamp: known sums levels 0–8 (:8198–8204); memorized asks either the castable-spell
+  cache size or the whole-book count (:8270–8277).
+- The cache-size branch goes to `GetSpellInfoSize`, whose `type` argument is a **book-type
+  bitfield** (`1 << seh.type`, Spellbook.cpp:984–1004), so passing the value
+  `IE_SPELL_TYPE_WIZARD` (1) selects level-0 _priest_ entries. Pinned deliberately, because
+  GUIMG only ever passes `level >= 0` and the trap is one refactor away.
+- `MemorizeSpell` resolves the **known spell at index** (not the resref) and forces
+  `enabled = 1` for the innate book — "memorisation defaults to depleted" (:8707–8713), with
+  the IWD2 variant keyed off `GFFlags::HAS_SPELLLIST` and `IE_IWD2_SPELL_INNATE` (8).
+
+**Two identity overloads were missing from `core/Spellbook.js`.** Upstream's write bindings act
+on the _object_ the query returned: `RemoveSpell(const CREKnownSpell*)`
+(`Spellbook.cpp:374–387`) and `UnmemorizeSpell(const CREMemorizedSpell*)` (`:765–780`) erase
+that one entry (plus its memorizations, for the known-spell form) and return success. The port
+had only the resref overloads, which clear **every book holding the resref** — a real
+behavioral difference for a dual-class/sorcerer book that knows the same spell on two levels.
+Landed as `removeKnownSpell()` / `unmemorizeKnownSpell()`, and the test pins the difference:
+the index form leaves the level-1 known entry and its memorization standing.
+
+**`GUIScripts/Spellbook.js` becomes the module's one home** (rule 13: upstream structure first,
+and Spellbook.py is the upstream home of the spellbook helpers the windows and the action bar
+share). Ported so far: `isSorcererBook` (Spellbook.py:688–690, CLSSKILL `BOOKTYPE` bit 1) and
+`hasSorcererBook` (`:691–705`, `"*"`/unresolved row → 0, else the BOOKTYPE value when it marks
+a sorcerer book) — the predicate that decides whether BG2:EE opens the mage page or the
+sorcerer charges page. The aggregation/learn families (`:32–190`, `:192–463`, `:464–687`,
+`:706–928`) stay pending, and `ActionsWindow.js` still carries its own `SetupSpellIcons` copy
+until this module grows the real one.
+
+**`GUICommon.js` picked up the three helpers GUIMG calls** (GUICommon.py:99–116, 734–739):
+`cantUseSpellbookWindow` (CLSSKILL `MAGESPELL`, or both priest columns, is `"*"`; IWD2 never
+disables the book), `getGuiSpellButtonCount` (24 on HOW/BG2:EE, 20 elsewhere) and
+`adjustWindowVisibility` (the book window stays on screen but disabled unless the selection is
+a live `GA_SELECT | GA_NO_DEAD` target).
+
+**Deviations recorded.** The bindings return JS booleans where GemRB returns `PyLong` 1/0 —
+the callers use truthiness, and `removeSpell`'s resref form passes the core's `knowSpell()`
+boolean through; only `MemorizeSpell`'s `enabled` parameter became a local (`usable`) because
+the linter rejects parameter assignment. Semantics unchanged.
+
+**Still missing for the window itself (filed, not stubbed).** `GUIMG.py` is a 839-line script
+whose BG2 core is Toggle/Init/Update + level navigation + the spell-info, unmemorize and
+remove confirmation windows (`:36–418`); the contingency/sequencer half (`:420–839`) is a
+BG2:EE-only feature set. Before it can be ported the CHUI control seams it leans on must
+exist: `SetVarAssoc`, `SetValue`/`Value`, `MakeDefault`, `MakeEscape`, `DeleteControl` and
+`SetPos` are absent from `core/GUI/{Button,Window}.js`, and the CHUI panes still receive no
+pointer events, so a book that paints cannot be clicked. Both are the same
+GUI-on-the-engine-surface problem as boot-plan item 7; no DOM shortcut was taken (rule 13).
+
+Pinned by `packages/engine/test/gui-spellbook.test.js` (8 tests). Ledger:
+`core/Spellbook.cpp` notes + `plugins/GUIScript/GUIScript.cpp` notes.

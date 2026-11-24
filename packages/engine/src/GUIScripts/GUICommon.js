@@ -4,8 +4,9 @@
 
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
+import { GA, IE } from "../includes/ie_stats.js";
 import { getCommonTables } from "./CommonTables.js";
+import { isBG2OrEE, isHOW, isIWD2 } from "./GameCheck.js";
 
 /** MC_WAS_ANY_CLASS (GUIScripts/ie_stats.py:45) — engine flag MC_WAS_ANY. */
 export const MC_WAS_ANY_CLASS = IE.MC_WAS_ANY;
@@ -329,4 +330,37 @@ export function setCurrentDateTokens(stats, game, time, getString) {
 	const hourText = getString(hours === 1 ? 10701 : 10700);
 	if (!days) return hourText;
 	return [getString(days === 1 ? 10698 : 10697), getString(10699), hourText].join(" ");
+}
+
+/** CantUseSpellbookWindow (GUICommon.py:99–110) — whether the class is barred from
+ * this book: the CLSSKILL MAGESPELL column (or both priest columns) is "*". IWD2 has
+ * per-class spell lists instead, so it never disables the book window. */
+export function cantUseSpellbookWindow(pc, svc, priest = false, tables = null) {
+	if (isIWD2(svc)) return false;
+
+	const className = getClassRowName(pc, -1, tables);
+	const classSkills = resolveTables(tables)?.ClassSkills;
+	if (priest) {
+		let cantCast = classSkills?.queryField(className, "DRUIDSPELL") === "*";
+		cantCast &&= classSkills?.queryField(className, "CLERICSPELL") === "*";
+		return cantCast;
+	}
+	return classSkills?.queryField(className, "MAGESPELL") === "*";
+}
+
+/** GetGUISpellButtonCount (GUICommon.py:112–116) — the spellbook page's spell buttons:
+ * HOW and the BG2/EE winpacks carry 24, the older ones 20. */
+export function getGuiSpellButtonCount(svc) {
+	return isHOW(svc) || isBG2OrEE(svc) ? 24 : 20;
+}
+
+/** AdjustWindowVisibility (GUICommon.py:734–739) — the book windows are disabled
+ * (kept on screen, greyed, unclickable) unless the selection is a live target and no
+ * extra game rule objects. */
+export function adjustWindowVisibility(window, pc, additionalCheck, svc) {
+	if (!additionalCheck && pc?.validTarget?.(GA.SELECT | GA.NO_DEAD)) {
+		window.setDisabled(false);
+	} else {
+		window.setDisabled(true);
+	}
 }

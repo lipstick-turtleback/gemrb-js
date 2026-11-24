@@ -47,6 +47,7 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_SILENT } from "../../core/Scriptable/Actor.js";
+import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
@@ -1355,4 +1356,92 @@ export function setJournalEntry(
 	let group = chapter;
 	if (group === -1) group = game.getGlobal("CHAPTER", -1);
 	game.journal.addJournalEntry(strRef, dest, group, feedback);
+}
+
+/* Spellbook window bindings — the data path GUIMG/GUIPR read and write through:
+ * GemRB.GetKnownSpell / GetKnownSpellsCount / GetMemorizedSpell /
+ * GetMemorizedSpellsCount / MemorizeSpell / UnmemorizeSpell / RemoveSpell. */
+
+/** GemRB.GetMemorizableSpellsCount (GUIScript.cpp:8094–8105) — "this isn't in the
+ * actor's spellbook, handles Wisdom"; Bonus defaults to 1. */
+export function getMemorizableSpellsCount(gs, actor, spellType, level, bonus = 1) {
+	return actor.spellbook.getMemorizableSpellsCount(spellType, level, Boolean(bonus));
+}
+
+/** GemRB.GetKnownSpellsCount (GUIScript.cpp:8190–8205): Level < 0 sums the nine levels. */
+export function getKnownSpellsCount(gs, actor, spellType, level = -1) {
+	if (level < 0) {
+		let tmp = 0;
+		for (let i = 0; i < 9; i++) tmp += actor.spellbook.getKnownSpellsCount(spellType, i);
+		return tmp;
+	}
+	return actor.spellbook.getKnownSpellsCount(spellType, level);
+}
+
+/** GemRB.GetKnownSpell (GUIScript.cpp:8227–8238) — { SpellResRef }. */
+export function getKnownSpell(gs, actor, spellType, level, index) {
+	const ks = actor.spellbook.getKnownSpell(spellType, level, index);
+	if (!ks) return scriptError("GetKnownSpell", "Spell not found!");
+	return { SpellResRef: ks.SpellResRef };
+}
+
+/** GemRB.GetMemorizedSpellsCount (GUIScript.cpp:8262–8279): Level < 0 asks the
+ * castable-spell cache size when castable, else the whole-book count. */
+export function getMemorizedSpellsCount(gs, actor, spellType, level, castable) {
+	const book = actor.spellbook;
+	if (level < 0) {
+		return castable
+			? book.getSpellInfoSize(spellType)
+			: book.getMemorizedSpellsCount(spellType, false);
+	}
+	return book.getMemorizedSpellsCount(spellType, level, castable);
+}
+
+/** GemRB.GetMemorizedSpell (GUIScript.cpp:8301–8313) — { SpellResRef, Flags };
+ * Flags is "castable" (0 = spent). */
+export function getMemorizedSpell(gs, actor, spellType, level, index) {
+	const ms = actor.spellbook.getMemorizedSpell(spellType, level, index);
+	if (!ms) return scriptError("GetMemorizedSpell", "Spell not found!");
+	return { SpellResRef: ms.SpellResRef, Flags: ms.Flags };
+}
+
+/** GemRB.RemoveSpell (GUIScript.cpp:8613–8635). Two forms, exactly as upstream
+ * probes the argument tuple: (actor, resref) → whether it was known, then it is
+ * removed from every book; (actor, type, level, index) → removes that one known
+ * entry and its memorizations, returning success. */
+export function removeSpell(gs, actor, ...rest) {
+	if (rest.length === 1) {
+		const [resRef] = rest;
+		const ret = actor.spellbook.knowSpell(resRef);
+		actor.spellbook.removeSpell(resRef);
+		return ret;
+	}
+	const [spellType, level, index] = rest;
+	const ks = actor.spellbook.getKnownSpell(spellType, level, index);
+	if (!ks) return scriptError("RemoveSpell", "Spell not known!");
+	return actor.spellbook.removeKnownSpell(ks);
+}
+
+/** GemRB.MemorizeSpell (GUIScript.cpp:8698–8718) — memorize the known spell at
+ * `index`; innate books auto-refresh ("memorisation defaults to depleted"). */
+export function memorizeSpell(gs, actor, spellType, level, index, enabled = 0) {
+	const ks = actor.spellbook.getKnownSpell(spellType, level, index);
+	if (!ks) return scriptError("MemorizeSpell", "Spell not found!");
+	let usable = enabled;
+	if (gs.hasFeature(GFFlags.HAS_SPELLLIST)) {
+		if (spellType === IE_IWD2_SPELL_INNATE) usable = 1;
+	} else if (spellType === IE_SPELL_TYPE_INNATE) {
+		usable = 1;
+	}
+	return actor.spellbook.memorizeSpell(ks, usable);
+}
+
+/** GemRB.UnmemorizeSpell (GUIScript.cpp:8741–8760) — drop the memorized spell at
+ * `index`; `onlyDepleted` limits removal to a spent (1) or unspent (2) copy. */
+export function unmemorizeSpell(gs, actor, spellType, level, index, onlyDepleted = 0) {
+	const ms = actor.spellbook.getMemorizedSpell(spellType, level, index);
+	if (!ms) return scriptError("UnmemorizeSpell", "Spell not found!");
+	return onlyDepleted
+		? actor.spellbook.unmemorizeSpell(ms.SpellResRef, false, onlyDepleted)
+		: actor.spellbook.unmemorizeKnownSpell(ms);
 }

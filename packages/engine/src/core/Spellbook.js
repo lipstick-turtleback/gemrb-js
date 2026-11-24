@@ -389,6 +389,22 @@ export class Spellbook {
 		return true;
 	}
 
+	/** UnmemorizeSpell(const CREMemorizedSpell*) (Spellbook.cpp:765–780) — drop one
+	 * memorized entry by identity; the GemRB.UnmemorizeSpell binding resolves the
+	 * object from the type/level/index first. */
+	unmemorizeKnownSpell(spell) {
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				const at = sm.memorizedSpells.indexOf(spell);
+				if (at === -1) continue;
+				sm.memorizedSpells.splice(at, 1);
+				this.clearSpellInfo();
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** UnmemorizeSpell(resref, deplete, flags) (Spellbook.cpp:782–813). */
 	unmemorizeSpell(spellRef, deplete = false, flags = 0) {
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
@@ -571,6 +587,24 @@ export class Spellbook {
 				this.clearSpellInfo();
 			}
 		}
+	}
+
+	/** RemoveSpell(const CREKnownSpell*) (Spellbook.cpp:374–387) — drop one known
+	 * spell by identity (the index-based GemRB.RemoveSpell binding resolves the
+	 * object first, so only that entry and its memorizations go, not every book
+	 * holding the same resref). */
+	removeKnownSpell(spell) {
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				const at = sm.knownSpells.indexOf(spell);
+				if (at === -1) continue;
+				sm.knownSpells.splice(at, 1);
+				this.removeMemorization(sm, spell.SpellResRef);
+				this.clearSpellInfo();
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** LearnSpell (Spellbook.cpp:459–501). The IWD2 FindSpellType lookup is
