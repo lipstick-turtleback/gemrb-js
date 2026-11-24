@@ -1648,3 +1648,52 @@ strref/string/bad-input law, and the var association with range clamping).
 Pinned by `gui-songs.test.js` (6 pins: BG2 list/binding/button texts, BG2 row
 → playlist, BG1 ColOffset list and column swap, credits per game family,
 DonePress ToB vs SoA, missing window/table refusals).
+
+## 2026-11-24 — PartyReform.py ported (r1048)
+
+- **PartyReform** → `GUIScripts/PartyReform.js`
+  (`PartyReform.py:1–128`): the GUIFORM/GUIWORLD reform windows.
+  `updateReformWindow` owns the excess-player label (`0x1000000f`), the Done
+  enable/disable on overflow, the remove button (`15`: strref 42514 PST /
+  17507 else, handler only while the selected PC is not `MC_EXPORTABLE`), the
+  seven-slot portrait loop (`GetPortraitButtons(…, 1)`; `MC_EXPORTABLE` →
+  `NO_IMAGE|LOCKED`, otherwise removable → ENABLED/DISABLED by the select
+  truthiness with the green selection border, `NOPORTSM` fallback) and the
+  close when nobody can be removed. `removePlayer` opens the confirmation
+  (window 25; HOW 0, PST 26), labels it (`0x0fffffff`: 28071 PST / 17518),
+  makes confirm/`cancel` default/escape (42514/17507, 4196/13727) and, on
+  confirm, calls `LeaveParty` with the per-family dialog flag (2 BG2/EE, 1
+  BG1, 0 else) and closes both windows through the `WIN_REFORM` alias.
+  `openReformPartyWindow` loads window 24 bottom+hcenter, aliases
+  `WIN_REFORM`, sets PICTURE/ALIGN_BOTTOM/ALIGN_LEFT with the green frame-0
+  border `inset(1,1,2,2)` and the `UpdateReformWindow(Value)` press, wires
+  Done (1403 PST / 11973) and deliberately re-binds Escape there so overflow
+  keeps the window open, saves/restores the GS hide flag and shows the window
+  with `ModalShadow Gray`.
+- **PortraitWindow.GetPortraitButtons** gained the upstream `ExtraSlots`
+  argument (`PortraitWindow.py:83`): 7 authored slots when reform asks for
+  one extra, and the MAX_PARTY_SIZE / IWD2 overflow guards keep their
+  upstream order before the generation loop, which stays unreachable at
+  `MAX_PARTY_SIZE = 6` (documented in the module).
+- **GUIScript bindings** `LeaveParty` (`GUIScript.cpp:10417–10455`) and
+  `GetPlayerPortrait` (`GUIScript.cpp:8778`): the actor is found by global id
+  (logged refusal), InitDialog 2 re-points the actor's dialog through the
+  pdialog POST row (`25POST_DIALOG_FILE` on expansion 5, else
+  `POST_DIALOG_FILE`; `Actions.cpp:3676–3695`), a living actor stops and
+  queues `Dialogue([PC])`, then `Game::LeaveParty(actor, false)` removes it
+  without returning critical items.
+- **Fix:** `WindowPosition.Hcenter` does not exist in the port (upstream
+  `WINDOW_HCENTER` = `Hmid` = LEFT|RIGHT); PartyReform uses `Hmid` so the
+  windows center horizontally.
+- **Note:** `AddAlias("WIN_REFORM", 0)` re-registration is refused (and
+  warned) while a previous reform window still holds the alias, matching the
+  ScriptEngine single-ref-per-id registry; the confirmation close therefore
+  resolves the alias only while it is live.
+
+Pinned by `gui-partyreform.test.js` (8 pins: the open wiring incl. alias,
+portrait flags/border and Done escape, the update law per selection incl. the
+exportable LOCKED slot and hidden overflow slots, the overflow label /
+disabled Done, the nobody-removable close, the confirm/cancel/leave-party
+flow incl. the pdialog POST row and the alias close, HOW/PST window ids and
+texts, the bottom+hcenter load position with the hide-flag restore, and the
+ExtraSlots portrait-slot count with the overflow guard).

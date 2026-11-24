@@ -12,7 +12,7 @@ import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { aiPress, createButton, initOptionButton, restPress } from "./MenuWindow.js";
 
 // PortraitWindow.py:18–19 — the two border slots.
-const FRAME_PC_SELECTED = 0;
+export const FRAME_PC_SELECTED = 0;
 const FRAME_PC_TARGET = 1;
 // GUIDefines.py:180 GS_PORTRAITPANE — the portrait-pane hide bit (GameScreen flags).
 const GS_PORTRAITPANE = 64;
@@ -24,18 +24,22 @@ export function minimizePortraits(svc) {
 }
 
 /**
- * GetPortraitButtons (PortraitWindow.py:83–183): the six authored slots, each
- * with its global hotkey and the `portrait` var association (which also sets the
+ * GetPortraitButtons (PortraitWindow.py:83–183): the authored slots, each with
+ * its global hotkey and the `portrait` var association (which also sets the
  * control Value — Control::BindDictVariable, Control.cpp:179–203 — so Button.Value
- * is the party slot exactly like upstream). Party sizes over six generate extra
- * runtime buttons upstream ("portraits" windows with overflow); only the party
- * reform path uses them, so they are not generated yet and the case is logged.
+ * is the party slot exactly like upstream). `extraSlots` widens the authored
+ * count for the party-reform window (PortraitWindow.py:81).
+ *
+ * The generation path for parties larger than the authored slots (:104–183)
+ * is unreachable with MAX_PARTY_SIZE = 6 — every call has PartySize > 6 return
+ * at the MAX_PARTY_SIZE guard before the loop — so the port keeps the same
+ * early-return order and logs the overflow instead of inventing layouts.
  */
-function getPortraitButtons(win, svc) {
+export function getPortraitButtons(win, svc, extraSlots = 0) {
 	const maxPartySize = svc.maxPartySize ?? 6;
-	const oldSlotCount = 6;
+	const oldSlotCount = 6 + extraSlots;
 	const list = [];
-	for (let i = 0; i < Math.min(oldSlotCount, maxPartySize); i++) {
+	for (let i = 0; i < Math.min(oldSlotCount, maxPartySize + extraSlots); i++) {
 		const btn = win.getControl(i);
 		if (!btn) {
 			Log(LogLevel.WARNING, "PortraitWindow", "GetPortraitButtons: control {} missing", i);
@@ -45,15 +49,31 @@ function getPortraitButtons(win, svc) {
 		btn.bindDictVariable("portrait", i + 1);
 		list.push(btn);
 	}
+	// nothing left to do
 	const partySize = svc.getPartySize?.() ?? 0;
-	if (partySize > oldSlotCount) {
+	if (partySize <= oldSlotCount) return list;
+
+	if (svc.isIWD2) {
 		// PortraitWindow.py:100–102 returns early for IWD2 (logged ERROR upstream).
+		Log(
+			LogLevel.ERROR,
+			"PortraitWindow",
+			"Parties larger than {} are currently not supported in IWD2! Using {} ...",
+			oldSlotCount,
+			oldSlotCount,
+		);
+		return list;
+	}
+	// GUIWORLD doesn't have a separate portraits window, so skip the generation
+	// magic when reforming an overflowing party (:104–106).
+	if (partySize > maxPartySize) {
 		Log(
 			LogLevel.WARNING,
 			"PortraitWindow",
-			"GetPortraitButtons: party size {} over the six authored slots is not generated yet",
+			"GetPortraitButtons: party size {} over the generated slots is not supported yet",
 			partySize,
 		);
+		return list;
 	}
 	return list;
 }

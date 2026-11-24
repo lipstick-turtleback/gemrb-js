@@ -969,6 +969,11 @@ export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";
 export { bindMessageWindow, GS, toggleMenuWindow } from "./GUIScripts/MessageWindow.js";
+export {
+	openReformPartyWindow,
+	removePlayer as removePartyPlayer,
+	updateReformWindow,
+} from "./GUIScripts/PartyReform.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
 export {
 	endTextScreen,

@@ -43,7 +43,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_SILENT } from "../../core/Scriptable/Actor.js";
-import { GA } from "../../includes/ie_stats.js";
+import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 
@@ -999,6 +999,54 @@ export function controlSetVarAssoc(
 		control.updateState(realVal);
 		dict.set(name, (val * control.getPosition()) >>> 0);
 	}
+	return null;
+}
+
+/** GemRB.GetPlayerPortrait (GUIScript.cpp:6029–6069) — { Sprite, ResRef } for a
+ * party slot, or null when the slot has no actor. `which` is SmallOrLarge. */
+export function getPlayerPortrait(gs, partyID, which = 0) {
+	const actor = gs.getGame()?.findPC(partyID) ?? null;
+	if (!actor) return null;
+	return {
+		Sprite: actor.copyPortrait(which) ?? null,
+		ResRef: which ? actor.SmallPortrait : actor.LargePortrait,
+	};
+}
+
+/** SetLeavePartyDialogFile (Actions.cpp:3676–3695) — swap the dialog to the
+ * pdialog POST row before the leave dialog starts. */
+function setLeavePartyDialogFile(gs, actor) {
+	const game = gs.getGame();
+	const gameData = gs.gameData ?? game?.services?.gameData ?? null;
+	const pdtable = gameData?.loadTable("pdialog", true);
+	if (!pdtable) {
+		scriptError("LeaveParty", "pdialog table missing", actor.getScriptName());
+		return;
+	}
+	const scriptname = actor.getScriptName();
+	if (pdtable.getRowIndex(scriptname) === -1) return;
+	const resRef =
+		game?.expansion === 5
+			? pdtable.queryField(scriptname, "25POST_DIALOG_FILE")
+			: pdtable.queryField(scriptname, "POST_DIALOG_FILE");
+	actor.setDialog(resRef);
+}
+
+/** GemRB.LeaveParty (GUIScript.cpp:10417–10455) — optionally start the leave
+ * dialog, then remove the member without returning critical items. */
+export function leaveParty(gs, globalId, initDialog = 0) {
+	const game = gs.getGame();
+	const actor = game?.getActorByGlobalID(globalId) ?? null;
+	if (!actor) return scriptError("LeaveParty", "actor not found", globalId);
+	if (initDialog) {
+		if (initDialog === 2) setLeavePartyDialogFile(gs, actor);
+		if (actor.getBase(IE.IE_HITPOINTS) > 0) {
+			actor.stop();
+			const action = gs.generateAction?.("Dialogue([PC])");
+			if (action) actor.addAction(action);
+		}
+	}
+	game.leaveParty(actor, false);
 	return null;
 }
 
