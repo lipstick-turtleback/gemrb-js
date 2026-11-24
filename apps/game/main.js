@@ -9,7 +9,6 @@ import {
 	ASI,
 	avatarStance,
 	BitOp,
-	BlitFlags,
 	BufferFormat,
 	bootEngine,
 	Color,
@@ -1748,67 +1747,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	const ema = (k, v) => {
 		pt[k] += (Math.min(v, 50) - pt[k]) * 0.1; // clamp startup/GC stalls so one outlier doesn't linger
 	};
-	// WindowManager.cpp:499–528 draws the engine-selected sprite at the mouse
-	// hotspot in screen space, above the world and game windows.
-	const cursorCanvas = document.createElement("canvas");
-	cursorCanvas.className = "game-cursor";
-	cursorCanvas.hidden = true;
-	cursorCanvas.setAttribute("aria-hidden", "true");
-	const cursorVideo = createCanvasVideo(cursorCanvas);
-	stage.appendChild(cursorCanvas);
-	let pointer = null;
-	let lastCursorSprite = null;
-	let lastCursorGrey = false;
-	const updatePointer = (event) => {
-		if (event.pointerType === "touch") return;
-		pointer = { x: event.clientX, y: event.clientY, down: event.buttons !== 0 };
-	};
-	for (const type of ["pointermove", "pointerdown", "pointerup"]) {
-		stage.addEventListener(type, updatePointer, { capture: true, signal: keyboard.signal });
-	}
-	const leavePointer = () => {
-		pointer = null;
-	};
-	stage.addEventListener("pointerleave", leavePointer, { signal: keyboard.signal });
-	window.addEventListener("blur", leavePointer, { signal: keyboard.signal });
-	keyboard.signal.addEventListener("abort", () => cursorCanvas.remove(), { once: true });
-	const drawCursor = () => {
-		const target = pointer && document.elementFromPoint(pointer.x, pointer.y);
-		const pane = target?.closest(".chu-preview");
-		const surface =
-			target === canvas
-				? "world"
-				: pane?.matches(".chu-hud-party")
-					? "portrait"
-					: pane
-						? "gui"
-						: null;
-		const state = surface && eng.getGameCursor(surface, pointer.down);
-		const sprite = state?.sprite;
-		stage.classList.toggle("has-game-cursor", Boolean(sprite || state?.hidden));
-		cursorCanvas.hidden = !sprite;
-		if (!sprite) return;
-		const frame = sprite.Frame;
-		if (sprite !== lastCursorSprite || state.grey !== lastCursorGrey) {
-			cursorCanvas.width = frame.w;
-			cursorCanvas.height = frame.h;
-			cursorVideo.blitSprite(
-				sprite,
-				frame.origin,
-				null,
-				state.grey ? BlitFlags.GREY : BlitFlags.NONE,
-			);
-			lastCursorSprite = sprite;
-			lastCursorGrey = state.grey;
-		}
-		const rect = stage.getBoundingClientRect();
-		cursorCanvas.style.transform = `translate(${pointer.x - rect.left - frame.x}px, ${pointer.y - rect.top - frame.y}px)`;
-	};
+	// The engine draws its own cursor: WindowManager::DrawMouse calls DrawCursor
+	// (WindowManager.cpp:492–495, 499–527) into the HUD buffer that drawWindows composites
+	// onto this canvas, so the host paints no arrow of its own (rule 13).
 	const drawWorld = () => {
 		const _t0 = performance.now();
 		// GameControl::WillDraw (GameControl.cpp:406–463): cursor, scrolling, rect highlight.
 		if (eng.game.getCurrentArea() === map) gc.willDraw();
-		drawCursor();
 		const sw = canvas.width / view.zoom;
 		const sh = canvas.height / view.zoom;
 		const vx = Math.floor(view.x);

@@ -2238,3 +2238,55 @@ check`) scans every `packages/engine/src/**/*.js` file. `error` (fails the gate)
   worker serialization, `Button.drawImage`/`ScrollBar.drawImage` (`@deprecated`, kept only while the
   interim host mirror calls them), and the GUIScript-side conveniences in `GUISAVE.js:58`,
   `MessageWindow.js:141`, `ActionsWindow.js:370`, `GUIRECCommon.js:141`, `GUIOPT.js:203`.
+
+## 2026-11-24 — round 1058: the cursor becomes engine pixels; the host stops painting it
+
+**Why.** r1057 documented the hint/cursor law but left the arrow on the host side: `apps/game/main.js`
+painted a DOM cursor canvas from `eng.getGameCursor(surface, down)`, so the browser arrow and the (future)
+engine arrow were two different decisions — precisely the bug behind the owner's complaint that the hint
+"gets unreadable". Rule 13's order says: port upstream's mechanism, make it the visible path, delete the
+stand-in. This round is that whole loop for the cursor.
+
+**Engine.**
+
+- `WindowManager::DrawMouse` (`core/GUI/WindowManager.cpp:476–497`) re-ported faithful: `cursorPos` and
+  `tooltipPos` both copied from `EventMgr::MousePos()`, the PST lift gated on `HasFeature(ONSCREEN_TEXT)`
+  through the `getGameControl` seam, and the law `if (tt.textSize.isZero() || hasFeature(ONSCREEN_TEXT))
+drawCursor(cursorPos);` (`:492–495`) — the arrow only while the hint has no text.
+- `WindowManager::DrawCursor` (`:499–527`) ported: `MOUSE_NO_CURSOR` return; priority
+  `gameWin->View::Cursor()` → `hoverWin->Cursor()` → `EventMgr::MouseDown() ? CursorMouseDown :
+CursorMouseUp`; the upstream `assert(cur)` (`:519`) becomes a logged refusal (rule 12) so a missing
+  cursor pack cannot take the frame loop down; `hoverWin->IsDisabledCursor()` blits
+  `GREY | BLENDED` over `ColorGray`, else `BlitSprite`.
+- The statics `CursorMouseUp`/`CursorMouseDown` (`WindowManager.h:45–46`) live on the ported class,
+  assigned by `Interface::LoadSprites`.
+- `Interface::LoadSprites` (`core/Interface.cpp:1192–1224`) ported as `loadSprites` in `core/Interface.js`
+  behind the `{cursorResref, bamFactory, imageSprite}` seam (the `MainCursorsImage` ini value,
+  `:1515`): BAM → one sprite per cycle at `GetFrame(0, i)`; non-BAM → `<resref>NN` until 99 or first miss;
+  `< IE_CURSOR_WAY` (46) throws upstream (`:1219–1222`). `boot.js` now calls this instead of its own
+  ad-hoc cursor loader; the PST ground circles (`:1226–1243`) stay skipped.
+- `GameControl::SetTargetMode` (`core/GUI/GameControl.cpp:2650–2658`) now installs the action cursor on
+  the portrait window (`getWindow(0, "PORTWIN")` → `setCursor(getTargetActionCursor(mode))`, the alias from
+  `PortraitWindow.py:262`), so target modes reach the pointer through `DrawCursor`'s priority chain like
+  everywhere else. The old header deviation ("SetTargetMode's cursor update is injected") is retired.
+
+**Host (stand-ins deleted).** `apps/game/main.js` loses the cursor canvas, the `pointer` tracking, the
+`elementFromPoint` surface pick and `drawCursor()` (56 lines); `style.css` loses `.game-cursor` and the
+`has-game-cursor` toggle, and the game canvas carries `cursor: none` so the browser arrow does not double
+the engine arrow. DOM chrome panes keep the browser arrow — they are the host's own UI, not engine windows,
+until CHUI moves them onto the engine surface (`WindowManager::DrawWindows`, `:700–730`).
+
+**Deviation recorded.** `boot.js getGameCursor(surface, mouseDown)` stays as a read-only seam for the
+interim DOM roster/action-bar panes only; its JSDoc now says so and it retires with those panes. It is not
+the game surface's cursor path anymore.
+
+**Pinned.** `packages/engine/test/gui-cursor.test.js` (12 tests): arrow drawn while the hint is empty and
+not while a text hint is up (`:492–495`, including the frame where the hint first appears — `DrawMouse`
+decides before `DrawTooltip` fills the text in, `:492–496`); `MOUSE_NONE` / `MOUSE_NO_CURSOR`; the
+gameWin → hoverWin → pressed/released priority; `IsDisabledCursor` greying; the no-art refusal;
+`loadSprites` BAM and `<NN>` paths, the fatal shortfall, and table rebuild on re-entry; `View::Cursor` as
+the override slot; and `SetTargetMode` installing/clearing the cursor on an aliased `PORTWIN`.
+
+**Behavioral note for the owner.** With the clock frozen a tooltip does not re-arm (`DrawTooltip` only
+resets when `TooltipTime + delay` changed, `:544–555`); live events advance `GetMilliseconds()` so this
+never shows — the test advances the clock to stay honest.

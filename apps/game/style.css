@@ -273,15 +273,10 @@ input[type="checkbox"] {
 	height: 100%;
 	image-rendering: pixelated;
 	outline: none;
-}
-.game-cursor {
-	position: absolute;
-	inset: 0 auto auto 0;
-	z-index: 60;
-	pointer-events: none;
-	image-rendering: pixelated;
-}
-#stage.has-game-cursor :is(#view, .chu-preview, .chu-preview *) {
+	/* The engine draws the arrow itself (WindowManager::DrawCursor,
+	   WindowManager.cpp:499–527) into this canvas, so the browser arrow is hidden
+	   over the game surface. DOM panes keep the browser arrow: they are the host's
+	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
 	cursor: none;
 }
 .chu-preview {

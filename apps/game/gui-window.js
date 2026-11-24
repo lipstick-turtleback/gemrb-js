@@ -513,6 +513,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// HasFeature — Button.cpp:100, 113): the engine has no global core.
 		getMilliseconds: () => Date.now(),
 		hasFeature,
+		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
+		// hint lift — the DI seam for that core global (rule 14).
+		getGameControl: () => services.gameControl ?? null,
 		getScreenSize: services.getScreenSize,
 		// WindowManager.cpp:37 tooltip(core->CreateTooltip()) — Interface builds it
 		// from the TooltipFont/TooltipBack config and the GUIColors (r1020).

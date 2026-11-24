@@ -7,12 +7,12 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BitOp } from "../globals.js";
+import { BitOp, GFFlags } from "../globals.js";
 import { EventFlags } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { ColorBlack } from "../RGBAColor.js";
+import { ColorBlack, ColorGray } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
@@ -26,7 +26,7 @@ import {
 	mouseDown,
 } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
-import { ViewFlags } from "./View.js";
+import { View, ViewFlags } from "./View.js";
 import { ModalShadow, Window, WindowFlags } from "./Window.js";
 
 /** View::~View (View.cpp:35–47) — destroying a view clears its scripting refs,
@@ -52,6 +52,12 @@ export class WindowManager {
 	static ToolTipDelay = 500;
 	/** static tick_t TooltipTime = 0 (WindowManager.cpp:26). */
 	static TooltipTime = 0;
+	/** static Holder<Sprite2D> CursorMouseUp/CursorMouseDown (WindowManager.h:45–46),
+	 * the standard arrow pair assigned from the engine cursor table by
+	 * Interface::LoadSprites (Interface.cpp:1222–1223) and cleared again when the
+	 * interface tears down (Interface.cpp:677–678). */
+	static CursorMouseUp = null;
+	static CursorMouseDown = null;
 
 	/** @param {{ getMouseScrollSpeed?: () => number, getScreenSize?: () => {w:number,h:number}, createTooltip?: () => any, getMilliseconds?: () => number }} [services] */
 	constructor(services = {}) {
@@ -329,15 +335,73 @@ export class WindowManager {
 	}
 
 	/**
-	 * DrawMouse (WindowManager.cpp:476–497). Deviation: the cursor itself is
-	 * drawn by the host on its own overlay (apps/game draws the authored cursor
-	 * sprite above the canvas), so only the tooltip half runs here. The PST
-	 * overhead-tooltip branch (ONSCREEN_TEXT + GameControl::IsOverLastActor) is
-	 * inert until GameControl exposes that seam to the manager.
+	 * DrawMouse (WindowManager.cpp:476–497). The hint and the cursor are one decision:
+	 * the arrow is drawn only while the tooltip has no text (or the game shows text
+	 * on-screen, PST), so a hint is never overdrawn by the pointer it sits on
+	 * (:492–495 — the only DrawCursor call site; on BG2 the unrolling scroll
+	 * `TooltipBackground` is the pointer visual while the hint is up). The PST
+	 * overhead lift needs GameControl::IsOverLastActor/GetOverheadOffset, both ported.
 	 */
 	drawMouse(video) {
 		if (this.cursorFeedback === CursorFeedback.MOUSE_NONE) return;
-		this.drawTooltip(video, this.mousePos);
+
+		const cursorPos = new Point(this.mousePos.x, this.mousePos.y);
+		const tooltipPos = new Point(cursorPos.x, cursorPos.y);
+
+		// pst displays actor name tooltips overhead, not at the mouse position
+		// to disambiguate for portrait buttons, we unfortunately can't just check for
+		// gameWin/gc focus (:483–490; core->GetGameControl is the getGameControl seam)
+		const gc = this.services.getGameControl?.() ?? null;
+		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) && gc?.isOverLastActor(tooltipPos)) {
+			tooltipPos.y -= gc.getOverheadOffset();
+		}
+
+		const tt = this.tooltip?.tt;
+		if (!tt || tt.textSize.isZero() || this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+			this.drawCursor(video, cursorPos);
+		}
+		this.drawTooltip(video, tooltipPos);
+	}
+
+	/**
+	 * DrawCursor (WindowManager.cpp:499–527) — the cursor draw priority is gamewin
+	 * (its View::cursor, what Interface installs for drag items), then hoverwin
+	 * (Window::Cursor, which falls through to the hovered view), then the pressed or
+	 * released default pair. `assert(cur)` (:519) becomes a logged refusal: a host may
+	 * boot without cursor art (Interface::LoadSprites is what fills the pair).
+	 */
+	drawCursor(video, pos) {
+		if (this.cursorFeedback & CursorFeedback.MOUSE_NO_CURSOR) return;
+
+		// Cursor draw priority (:503–507):
+		// 1. gamewin cursor trumps all (we use this for drag items and some others)
+		// 2. hoverwin cursor
+		// 3. hoverview cursor
+		// 4. WindowManager cursors
+		let cur = this.gameWin ? (View.prototype.cursor.call(this.gameWin) ?? null) : null;
+		if (!cur && this.hoverWin) cur = this.hoverWin.cursor();
+		if (!cur) {
+			// no cursor override (:516)
+			cur = mouseDown() ? WindowManager.CursorMouseDown : WindowManager.CursorMouseUp;
+		}
+		if (!cur) {
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"No cursor sprite to draw at ({}, {}): no cursor art is loaded",
+				pos.x,
+				pos.y,
+			);
+			return;
+		}
+
+		if (this.hoverWin?.isDisabledCursor()) {
+			// draw greyed cursor (:521–522)
+			video.blitGameSprite(cur, pos, BlitFlags.GREY | BlitFlags.BLENDED, ColorGray);
+		} else {
+			// draw normal cursor (:525)
+			video.blitSprite(cur, pos);
+		}
 	}
 
 	/** DrawTooltip (WindowManager.cpp:531–585) — delayed, clamped, hover-driven. */

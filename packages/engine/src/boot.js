@@ -61,12 +61,14 @@ import {
 	compressSave,
 	consumeControlFlag,
 	getButtonFont,
+	getCursorSprite,
 	getDraggedItem,
 	getFont,
 	getTextFont,
 	ItemTypeTable,
 	loadFonts,
 	loadGemRBFeatures,
+	loadSprites,
 	mouseScrollSpeed,
 	readItemServices,
 	setFontConfigResRefs,
@@ -158,7 +160,6 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 });
 
 import { UAW } from "./includes/ie_action.js";
-import { IE_CURSOR } from "./includes/ie_cursors.js";
 import { GA, IE } from "./includes/ie_stats.js";
 import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
@@ -2042,7 +2043,8 @@ export async function bootEngine({
 		dictionary.delete("FormationPreset");
 		eventFlag |= EF_ACTION;
 	};
-	// Interface.cpp:1194–1223 reads the first frame in each cursor BAM cycle.
+	// Interface.cpp:1515 ASSIGN_RESREF(MainCursorsImage, "MainCursorsImage") — the
+	// cursor table ResRef; Interface::LoadSprites reads it.
 	const cursorRef = gameIni.getKeyAsString("resources", "MainCursorsImage");
 	const scrollRef = gameIni.getKeyAsString("resources", "ScrollCursorBAM");
 	// Interface.cpp:1518/:1522 ASSIGN_RESREF(ButtonFontResRef, "ButtonFont") /
@@ -2051,13 +2053,19 @@ export async function bootEngine({
 		buttonFont: gameIni.getKeyAsString("resources", "ButtonFont"),
 		textFont: gameIni.getKeyAsString("resources", "TextFont"),
 	});
-	const cursorBam = cache.peekBamFactory(cursorRef);
-	const getCursorSprite = (index) =>
-		cursorBam
-			? cursorBam.getFrame(0, index)
-			: gameData.getAnySprite(cursorRef + String(index).padStart(2, "0"), 0, 0, true);
-	if (!getCursorSprite(IE_CURSOR.IE_CURSOR_NORMAL))
-		logger.warning("GUI", "Cursor art unavailable: {}", cursorRef);
+	// Interface::LoadSprites (Interface.cpp:1192–1224) fills the engine's cursor table
+	// and hands WindowManager the standard up/down pair (:1222–1223). Upstream treats a
+	// short table as fatal (:1219–1222); this host logs it and boots without cursor art,
+	// where DrawCursor reports the missing sprite (rule 12).
+	try {
+		loadSprites({
+			cursorResref: cursorRef,
+			bamFactory: (ref) => cache.peekBamFactory(ref),
+			imageSprite: (ref) => gameData.getAnySprite(ref, 0, 0, true),
+		});
+	} catch (error) {
+		logger.warning("GUI", "Cursor art unavailable ({}): {}", cursorRef, error.message);
+	}
 	let scrollCursor = null;
 	const coreGameControl = new GameControl(new Region(), {
 		get game() {
@@ -4004,7 +4012,14 @@ export async function bootEngine({
 		},
 		/** The ported GameControl the host feeds its input events to (draw-move milestone 5). */
 		control: coreGameControl,
-		/** WindowManager.cpp:478–528: game-window override, hover, then default. */
+		/**
+		 * Interim host seam (rule 13, decisions.md 2026-11-24 r1058): the game surface's
+		 * cursor is no longer the host's to resolve — WindowManager::DrawCursor draws it
+		 * (WindowManager.cpp:499–527), and GameControl::SetTargetMode now installs the
+		 * action cursor on the portrait window the way upstream does
+		 * (GameControl.cpp:2650–2658). This entry survives only for the host's own chrome
+		 * panes and retires with them.
+		 */
 		getGameCursor(surface, mouseDown = false) {
 			if (gameControl.inCutscene()) return { sprite: null, hidden: true, grey: false };
 			const override = getDraggedItem(gameData)?.cursor ?? scrollCursor;

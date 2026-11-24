@@ -222,6 +222,19 @@ returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), over
 `Window::Cursor()/IsDisabledCursor()` (`Window.h:128–129`) and `GameControl::Cursor()/IsDisabledCursor()`
 (`GameControl.h:194,121`).
 
+The table those statics point into is filled by `Interface::LoadSprites` (`Interface.cpp:1192–1224`, called
+from `MainInit` `:548`): `MainCursorsImage` (assigned `:1515`) is loaded, and either — for a BAM —
+`GetFrame(0, i)` runs once per cycle frame (`:1196–1204`), or — for a non-BAM pack — `"{resref}{NN}"`
+names are read with a two-digit index until 99 or the **first miss** (`:1205–1217`; an odd index is the
+pressed frame). Fewer than `IE_CURSOR_WAY` (46) loaded cursors is fatal: `ThrowException` (`:1219–1222`).
+`Cursors` (`Interface.h:374`) is then what `GameControl::GetTargetActionCursor`
+(`GameControl.cpp:1256–1282`) indexes for the talk/attack/cast/defend/pick sprites, and
+`GameControl::SetTargetMode` (`:2650–2658`) **installs** that sprite on the portrait window
+(`GetWindow(0, "PORTWIN")` → `Window::SetCursor`, the alias registered by `PortraitWindow.py:262`) —
+upstream has no separate cursor channel, so a target mode reaches the pointer purely through
+`DrawCursor`'s priority chain; `ResetTargetMode` (`:2661–2665`) runs the same call with `None`, i.e.
+`SetCursor(nullptr)`.
+
 `DrawTooltip` (`:531–585`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
 (:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
 sound plays once per reset (:557–568); then the position is clamped with
@@ -236,10 +249,12 @@ The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226�
 world-space actor tooltip exists anywhere upstream.**
 
 **Host stand-ins to delete (rule 13):** the browser-native `title=`/`aria-label` hint on CHUI buttons
-(`apps/game/gui-window.js`) and the host's DOM cursor canvas (`apps/game/main.js drawCursor`). Both predate
-the port of `DrawCursor`/`TooltipText`; both hide the engine mechanism, and together they are exactly why
-a hint reads as unreadable — the host paints the arrow straight through the hint that upstream would have
-replaced.
+(`apps/game/gui-window.js`) still stands in for `DrawTooltip`. The host's DOM cursor canvas is **gone**
+(r1058): `DrawCursor` is the visible path, the canvas keeps `cursor: none` so the browser arrow does not
+double the engine arrow, and `GameControl::SetTargetMode` installs the action cursor on the portrait window
+as upstream does. The remaining host-side cursor resolver (`boot.js getGameCursor`) survives only for the
+interim DOM chrome panes and retires with them. Together these stand-ins were exactly why a hint read as
+unreadable — the host painted the arrow straight through the hint that upstream would have replaced.
 
 ## 9. Door targets (round 73)
 

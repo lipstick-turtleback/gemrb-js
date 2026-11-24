@@ -19,8 +19,8 @@
 // its pointer/keyboard events into these calls. Formation/reticle drawing stays a host seam.
 //
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View
-// base class (window/cursor) is host-side. SetTargetMode's cursor update is
-// injected.
+// base class (window/cursor) reaches us through the host's window stack, and the
+// cursor sprites arrive as the getCursorSprite service (core->Cursors, Interface.h:374).
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
@@ -39,6 +39,7 @@ import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
+import { getWindow } from "./GUIScriptInterface.js";
 
 export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
@@ -172,8 +173,18 @@ export class GameControl {
 	}
 
 	/** SetTargetMode (GameControl.cpp:2652–2659) — cursor update is host-side. */
+	/**
+	 * SetTargetMode (GameControl.cpp:2650–2658). The mode also installs the action
+	 * cursor on the portrait window (`GetWindow(0, "PORTWIN")` → `Window::SetCursor`),
+	 * which WindowManager::DrawCursor then reads through its normal priority chain
+	 * (WindowManager.cpp:509–517): upstream has no separate cursor channel. The window
+	 * resolves through the "PORTWIN" alias PortraitWindow.py registers (:262), so with
+	 * no portrait window loaded — headless runs, or before the CHU HUD opens — there is
+	 * nothing to install and the standard arrow stays.
+	 */
 	setTargetMode(mode) {
 		this.targetMode = mode;
+		getWindow(0, "PORTWIN")?.setCursor(this.getTargetActionCursor(mode));
 	}
 
 	/** GetScreenFlags (GameControl.h:161). */

@@ -7,6 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { HCStrings } from "../includes/strrefs.js";
@@ -26,6 +27,7 @@ import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { Control, INVALID_VALUE } from "./GUI/Control.js";
 import { getViews, getWindow } from "./GUI/GUIScriptInterface.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
+import { WindowManager } from "./GUI/WindowManager.js";
 import { BitOp, GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
@@ -741,6 +743,65 @@ export function getTextFont() {
 /** Interface::GetButtonFont (Interface.cpp:1679–1682) — Button ctor default (Button.cpp:24). */
 export function getButtonFont() {
 	return getFont(buttonFontResRef);
+}
+
+/**
+ * Interface::Cursors (Interface.h:374) — the cursor sprite table, indexed by the
+ * IE_CURSOR_* values (ie_cursors.h). Filled by loadSprites.
+ */
+const cursors = [];
+
+/**
+ * Interface::LoadSprites (Interface.cpp:1192–1244), called from MainInit (:548) right
+ * after the resources are up, before the GUI is built. It reads the cursor table from
+ * the `MainCursorsImage` ResRef (:1515, assigned from the game ini) through upstream's
+ * two paths (:1196–1217): a BAM factory gives one sprite per cycle at frame 0, and a
+ * non-BAM cursor pack is read as `MainCursorsImage` + `NN` until the resources run out
+ * — the original layout, where the odd index is the pressed image. Fewer than
+ * IE_CURSOR_WAY cursors is fatal upstream (ThrowException :1219–1222); this port throws
+ * too, and the caller decides whether a missing cursor table is survivable. The
+ * standard pair is then handed to the WindowManager, which draws it whenever no window
+ * overrides the cursor (WindowManager.cpp:514–517).
+ * services: { cursorResref, bamFactory(resref) -> AnimationFactory|null,
+ *             imageSprite(resref) -> Sprite2D|null }.
+ * Deviation: the PST-only ground-circle block (:1226–1243, `GroundCircleBam` →
+ * `GroundCircles[size][i]`, scaled by `GroundCircleScale`) is not ported — it is fed by
+ * PST ini keys, no BG2 feature reads it, and the PST feature flags are inert here.
+ */
+export function loadSprites(services = {}) {
+	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Cursors...");
+	const resref = String(services.cursorResref ?? "").trim();
+	cursors.length = 0;
+	const anim = services.bamFactory?.(resref) ?? null;
+	if (anim) {
+		const count = anim.getCycleCount();
+		for (let i = 0; i < count; i++) cursors.push(anim.getFrame(0, i));
+	} else {
+		// support non-BAM cursors: load MainCursorsImage + XX until all images are
+		// exhausted; same layout as in the originals, with odd indices having the
+		// pressed cursor image (:1205–1217)
+		while (cursors.length < 99) {
+			const fileName = `${resref}${String(cursors.length).padStart(2, "0")}`;
+			const sprite = services.imageSprite?.(fileName) ?? null;
+			if (!sprite) break;
+			cursors.push(sprite);
+		}
+	}
+
+	// this is the last existing cursor type (:1219)
+	if (cursors.length < IE_CURSOR.IE_CURSOR_WAY) {
+		throw new Error(
+			`Failed to load enough cursors (${cursors.length} < ${IE_CURSOR.IE_CURSOR_WAY}).`,
+		);
+	}
+	WindowManager.CursorMouseUp = cursors[0];
+	WindowManager.CursorMouseDown = cursors[1];
+	return cursors.length;
+}
+
+/** core->Cursors[index] (Interface.h:374) — the cursor sprite for an IE_CURSOR_* index. */
+export function getCursorSprite(index) {
+	return cursors[index] ?? null;
 }
 
 /**
