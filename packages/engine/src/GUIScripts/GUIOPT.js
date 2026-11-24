@@ -200,7 +200,7 @@ export function openVideoOptions(svc) {
 	showOptionsDialog(window, controls, { done: 21, cancel: 32, help: 18038 });
 }
 
-/** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The browser audio
+/** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The host audio
  * service is a skipped no-op seam, so volumes persist for a future consumer. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7);

@@ -55,7 +55,7 @@ export function bindSaveWindow(
 		if (!window.manager) return;
 		window.setDisabled(false);
 		if (!deleted) {
-			// The selected slot may have changed in another browser tab.
+			// The selected slot may have changed in another host session elsewhere.
 			window.close();
 			return;
 		}

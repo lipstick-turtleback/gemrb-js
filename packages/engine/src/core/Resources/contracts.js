@@ -1,6 +1,6 @@
 /**
- * Platform-injected contracts shared by every GemRB.js host (Node, browser,
- * Electron). The engine core must never import `node:*` or use DOM globals;
+ * Platform-injected contracts shared by every GemRB.js host (Node, web,
+ * native). The engine core must never import `node:*` or use host globals;
  * it talks to the world exclusively through these interfaces.
  *
  * @module resources/contracts
@@ -72,7 +72,7 @@
 /**
  * @typedef {Object} VideoService
  * The raster seam (GemRB `Video` plugin). World raster only; text/windows may use
- * a DOM/UiService overlay (pixels-vs-DOM law). See docs/engine/platform-interface.md.
+ * a host UI overlay (the interim rendering-layer split). See docs/engine/platform-interface.md.
  * @property {(w: number, h: number) => Surface} createCanvas
  * @property {(src: Surface, dx: number, dy: number, opts?: object) => void} blit
  * @property {(src: Surface, dx: number, dy: number, dw: number, dh: number, opts?: object) => void} blitScaled

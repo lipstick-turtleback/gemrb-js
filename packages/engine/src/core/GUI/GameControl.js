@@ -16,7 +16,7 @@
 // Stage: the state, the flag accessors, the targeting actions and (draw-move milestone 5,
 // 2026-11-20) the input handlers — OnMouseOver/Down/Drag/Up/WheelScroll, OnGlobalMouseMove,
 // OnKeyPress/Release, DispatchEvent, UpdateCursor and WillDraw — are ported. The host turns
-// its DOM events into these calls. Formation/reticle drawing stays a host seam.
+// its pointer/keyboard events into these calls. Formation/reticle drawing stays a host seam.
 //
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View
 // base class (window/cursor) is host-side. SetTargetMode's cursor update is
@@ -473,7 +473,7 @@ export class GameControl {
 		}
 	}
 
-	/** Port seam for leaving the game viewport over DOM chrome. */
+	/** Port seam for leaving the game viewport over host chrome. */
 	setPointerOverWorld(inside) {
 		this.pointerOverWorld = inside;
 		if (inside) return;
@@ -1298,7 +1298,7 @@ export class GameControl {
 				this.targetMode === TargetMode.None &&
 				(ip.Type === 2 /* ST_TRIGGER */ || ip.Type === 3) /* ST_TRAVEL */
 			) {
-				// Requested browser affordance: ordinary clickable regions also get
+				// Owner-requested host affordance: ordinary clickable regions also get
 				// a hover outline; GemRB outlines detected traps here (GameControl.cpp:466–484).
 				ip.Highlight = true;
 				ip.outlineColor = this.#guiColor(GUIColors.HOVERDOOR, ip.outlineColor);
@@ -1793,7 +1793,7 @@ export class GameControl {
 	/** UpdateCursor (GameControl.cpp:1349–1490): the cursor over the map, objects and actors. */
 	updateCursor() {
 		// Clear the prior object before early exits on unexplored tiles so the
-		// browser cannot keep a stale hover or act on it after the cursor moves.
+		// a host cannot keep a stale hover or act on it after the cursor moves.
 		if (this.overMe) this.overMe.Highlight = false;
 		this.overMe = null;
 		const area = this.currentArea();

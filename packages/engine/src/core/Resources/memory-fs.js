@@ -1,6 +1,6 @@
 /**
- * In-memory GameFilesystem — used by tests and later by browser hosts that
- * materialize OPFS/IndexedDB contents. Case-insensitive, POSIX-style paths.
+ * In-memory GameFilesystem — used by tests and later by host adapters that
+ * materialize their own cached contents. Case-insensitive, POSIX-style paths.
  */
 
 /** @implements {import("./contracts.js").RandomAccessFile} */

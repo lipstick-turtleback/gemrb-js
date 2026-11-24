@@ -367,7 +367,7 @@ export function bindActionsWindow(win, svc) {
 			else if (modalState === Modal.DetectTraps) state = ButtonState.SELECTED;
 		} else if (action === ACT.THIEVING) {
 			if (!canUseActionButton(pc, action)) state = ButtonState.DISABLED;
-			// Browser feedback for the Pick mode armed by ActionsWindow.py:1245–1250.
+			// Host feedback for the Pick mode armed by ActionsWindow.py:1245–1250.
 			else if (gc.getTargetMode() === TargetMode.Pick) state = ButtonState.SELECTED;
 		} else if (action === ACT.DANCE) {
 			if (modalState === Modal.ShamanDance) state = ButtonState.SELECTED;

@@ -2020,7 +2020,7 @@ export async function bootEngine({
 		// through this hook, which returns true when it handled the function.
 		runKeymapFunction: null,
 	};
-	// The browser measures refresh after boot. Until GUIOPT supplies a live
+	// The host measures refresh after boot. Until GUIOPT supplies a live
 	// speed, derive Interface::Main's step from the current measurement.
 	const getMouseScrollSpeed = () =>
 		liveMouseScrollSpeed ??
@@ -2704,7 +2704,7 @@ export async function bootEngine({
 
 	// --- dialog (DialogHandler + the Interface.cpp:1915–1955 GUI-behaviour pump) ---
 	// Presentation crosses the emit seam as events; the host projects them to its
-	// DOM dialog panel (the interim GUI — the real CHU dialog window is a later
+	// host dialog panel (the interim GUI — the real CHU dialog window is a later
 	// milestone). The GUI-script callbacks upstream (DialogStarted/NextDialogState/
 	// Open*MessageWindow) become {type:"continue"|"end"} events here.
 	const dialogEvents = { onEvent: null };
@@ -3880,7 +3880,7 @@ export async function bootEngine({
 				}),
 			);
 		},
-		/** LeaveStore (GUIScript.cpp), also used by the browser for inventory-opened bags. */
+		/** LeaveStore (GUIScript.cpp), also used by the host for inventory-opened bags. */
 		leaveStore: (ref) => {
 			if (resRefEquals(script?.runtime.getCurrentStore()?.Name, ref)) {
 				script.runtime.closeCurrentStore();

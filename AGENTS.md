@@ -165,9 +165,58 @@ exists".)
     saves "did nothing" for days because a TypeError, a dropped `CanSave` message and
     host guards never reached the console.
 
+13. **1:1 port first — host conveniences never stand in for engine mechanisms.**
+    (owner directive, 2026-11-24) The target of `packages/engine` is a faithful 1:1
+    port of GemRB with as few differences as possible. Every "improvement" — crisper
+    4K text, a styled or external tooltip, custom hover behaviour, layout tweaks — is
+    added **later, by overriding a part of the proven 1:1 port** at a seam, not by
+    writing our own version now and not by letting the host do instead of the engine
+    what upstream does. So:
+    - No host stand-in for an upstream mechanism. A native `title=` attribute is not
+      our tooltip — `WindowManager::DrawMouse`/`DrawTooltip`
+      (`core/GUI/WindowManager.cpp:476–497, 531–585`) plus `Tooltip`/`TooltipBackground`
+      (`core/GUI/Tooltip.cpp`) are; a host DOM cursor painter is not our cursor —
+      `WindowManager::DrawCursor` (`:499–527`) is. A stand-in hides engine bugs behind
+      host behaviour and forks the law the engine is supposed to own.
+    - Where a platform boundary is genuinely unavoidable (rendering, control/input,
+      filesystem, time), the difference lives in `@grb/platform-*` or in a one-line host
+      seam, never inside `packages/engine/src/core/**` — and it is cited (`File.cpp:NN`)
+      and recorded in `docs/engine/decisions.md` the same session.
+    - Port order when a stand-in already exists: port upstream's mechanism → make it the
+      visible path → **delete the stand-in**. Leaving both in place is a bug.
+    - A deviation that merely convenience's a host (rather than being forced by a
+      platform boundary) is rejected; if upstream's behavior looks wrong in the harness,
+      the harness is the thing that is wrong.
+
+14. **The engine knows nothing about the browser.** (owner hard rule, 2026-11-24)
+    `packages/engine` is universal, standalone JS: the same code must be able to drive a
+    native Vulkan/GL host tomorrow. Therefore the engine source must not reference,
+    assume, or even mention the DOM, `document`/`window`/`navigator`, canvas elements,
+    HTML, CSS, element ids, `elementFromPoint`, `title=`/`aria-*` or any other
+    browser-only concept — neither in code nor in comments (write "the host", not "the
+    DOM"). The set of externally replaceable boundaries is **closed** and defined by the
+    GemRB platform classes the engine mirrors:
+    **video/drawing, audio, mouse + keyboard events, filesystem, time** (see
+    [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)), plus the
+    DI seams that stand in for `core->` globals. Everything else — windowing, layout,
+    fonts, tooltips, cursors, hit-testing, text popups — is engine logic that receives
+    those contracts and returns state; hosts observe and paint. If a piece of engine
+    behavior can only be seen in a browser, that is a leak to fix, not a host detail.
+
 ## Rendering layer split — pixels vs DOM
 
-The one rule that decides where any new visual belongs:
+> **Read this section as describing the _interim_ host, not the target.** (owner
+> directive, 2026-11-24; see rule 13) The target is the ported engine drawing its own
+> GUI — `WindowManager::DrawWindows`/`DrawMouse`/`DrawCursor`/`DrawTooltip`, CHU windows,
+> BAM fonts — through the video platform seam, exactly as upstream does. The DOM layer
+> below may **project engine state only**; it must never stand in for a mechanism that
+> exists upstream, and every such stand-in is deleted once its upstream mechanism lands.
+> Two live examples to retire: the native `title=` hint on CHUI buttons (upstream's hint
+> is `WindowManager.cpp:531–585` + `Tooltip.cpp`, drawn centered on the pointer with
+> `WindowManager.cpp:492–495` hiding the cursor while it is up) and the host's DOM cursor
+> canvas (upstream's cursor is `WindowManager.cpp:499–527`).
+
+The rule that decides where any _interim_ visual belongs:
 
 > **Glyphs and UI chrome → DOM. Bitmap art and world raster → canvas.**
 
@@ -185,7 +234,8 @@ The one rule that decides where any new visual belongs:
   message window, journal, dialog and tooltips were never world pixels. The
   DOM layer is our GUI layer; it gets crisp fonts, hit-testing, a11y and CSS
   animation for free, while the canvas stays 1:1 faithful to the original's
-  pixel output.
+  pixel output. (The separation is of _subsystems_, not of "chrome is ours to
+  design": the `core/GUI` side is ported and owns the look.)
 - World popups are still **engine state** projected by the view (e.g.
   `Scriptable.overHead` mirrors `OverHeadText`), so Node/headless parity is
   preserved: the DOM is a projection, never a source of truth.
@@ -196,8 +246,11 @@ small and easy as possible. The faithful end-state is to **port the real game UI
 logic, look — CHU/BAM windows, controls, BAM fonts — and GUI scripts); the assets
 (`GUIINV`/`GUIMG`/…) and much of the GUI logic (`WindowManager`, `CHUImporter`, controls,
 fonts) are already present/ported, so that is a dedicated future milestone. DOM chrome is
-therefore the _interim_, not the final look. See [`boot-plan.md`](docs/engine/boot-plan.md)
-§ "UI strategy" and § "Next moves".
+therefore the _interim_, not the final look, and it shrinks per rule 13's order: port the
+upstream mechanism → make it the visible path → delete the DOM stand-in. Later polish
+(4K-crisp text, styled tooltips, themes) is layered by **overriding** parts of that
+proven 1:1 port at a seam, never by editing the engine toward the polish. See
+[`boot-plan.md`](docs/engine/boot-plan.md) § "UI strategy" and § "Next moves".
 
 ## Tech stack
 

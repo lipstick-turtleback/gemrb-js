@@ -457,7 +457,7 @@ export class Window extends ScrollView {
 				// DispatchMouseDown (Window.cpp:395–398): focus the target, pass it the
 				// press, and track it — tracking the window is what makes the following
 				// moves a window drag (IsDraggable, Window.cpp:316–325; moving windows
-				// with OnMouseDrag is not ported, the host DOM chrome owns window move).
+				// with OnMouseDrag is not ported, the host owns window move).
 				this.setFocused(hit);
 				this.#dispatchMouse(hit, "onMouseDown", pos, event);
 				this.trackingView = hit;
@@ -588,7 +588,7 @@ export class Window extends ScrollView {
 		drag.dispose?.();
 	}
 
-	/** The DOM host may lose pointer capture or hide this window before a release.
+	/** A host may lose pointer capture or hide this window before a release.
 	 * Upstream has no such API; the closest law is `SubviewRemoved` (Window.cpp:97–102),
 	 * which clears both the tracking view and the drag when the tracked subtree
 	 * goes away, so a cancelled pointer ends the drag the same way. */

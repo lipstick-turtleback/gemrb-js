@@ -14,7 +14,7 @@
 // sink, with optional ANSI color.
 //
 // Deviations: FILE* becomes an injected sink function (the engine imports no
-// node:* / browser APIs — platform-interface.md). The fmt::text_style ANSI
+// node:* / host APIs — platform-interface.md). The fmt::text_style ANSI
 // styling is simplified to basic SGR codes (presentation); the plain
 // (ANSIColor.None) format follows the upstream F_STRING layout. createStdio-
 // LogWriter's NO_COLOR env probe and stdout dup are host bootstrap.

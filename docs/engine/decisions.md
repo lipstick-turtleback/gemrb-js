@@ -2176,3 +2176,65 @@ inventory (item {} destroyed)!` warning) — and the test pins both, including
   half of the drag cursor, and the last gap r1055 named — the
   `InventoryCommon.py`/`GUICommonWindows.py` call sites that consume
   `DragItem`/`DropDraggedItem`/`IsDraggingItem` from GUI scripts.
+
+## 2026-11-24 — The engine is declared browser-ignorant: purity guard, comment sweep, and the hint/cursor law (r1057)
+
+- **Owner directive (binding, 2026-11-24):** "get rid of all native html divs/tooltips and use as
+  much of original engine code as possible … get rid of dom related hacks as much as possible …
+  our target is to have 1 to 1 gem rb engine code ported with as little changes/differences as
+  possible, all other improvements like external tooltips or text rendering in 4k will be added and
+  implemented later by overriding some parts on proven 1 to 1 correctly ported engine code … the
+  ported universal js engine should have no references to dom or know about its existence (later we
+  may run the same engine to render all game to native vulkan for example, without any browser
+  stuff; so only filesystem/drawing/mouse and kb events are externally replaceable, while the
+  engine itself should be purely independent and universal)."
+- **Codified as AGENTS.md rule 13** ("1:1 port first — host conveniences never stand in for engine
+  mechanisms": no host stand-in, platform-boundary differences live in `@grb/platform-*` or a
+  one-line cited host seam, port order is port upstream → make it the visible path → **delete the
+  stand-in**) **and rule 14** ("the engine knows nothing about the browser": the replaceable
+  boundary set is **closed** — video/drawing, audio, mouse + keyboard, filesystem, time, plus the DI
+  seams standing in for `core->` — everything else is engine logic; host vocabulary is banned in
+  engine comments too, write "the host"). The "Rendering layer split — pixels vs DOM" section now
+  opens by declaring itself a description of the **interim host**, not the target, and the UI
+  strategy paragraph says polish is layered by **overriding** the proven port.
+- **Enforcement:** new `scripts/engine-purity.mjs` (`npm run check:purity`, now part of `npm run
+check`) scans every `packages/engine/src/**/*.js` file. `error` (fails the gate) = a real
+  dependency: `document.`, `navigator`, `localStorage`/`sessionStorage`/`indexedDB`,
+  `addEventListener`, `elementFromPoint`, `getElementById`, `querySelector`, `innerHTML`,
+  `classList`, `setAttribute`/`getAttribute`/`removeAttribute`, `aria-`, `requestAnimationFrame`,
+  `userAgent`, `FileReader`, `URL.createObjectURL`, and `window.<browser member>` — `window` as an
+  identifier stays legal because the GUI scripts name their window object exactly like the upstream
+  Python does. `warn` = host vocabulary in prose (`DOM`, browser, Canvas2D, WebGL, Electron,
+  IndexedDB, OPFS, HTML, CSS, aria).
+- **Result of the first run:** 0 hard errors in 384 engine files — the engine has **never** called a
+  browser API; every leak so far is (a) prose and (b) host-driven _behavior_. The 42 prose warnings
+  were reworded (38 edits: "the browser …" → "the host …", "DOM mirror" → "interim host mirror",
+  `RgbaCanvas`'s host list → "any GPU or CPU raster backend", `MemoryStream`'s "no synchronous file
+  I/O in the browser" → "synchronous file I/O stays outside the engine"). The guard is now green at
+  both severities and will keep it green.
+- **Hint/cursor law dug and documented** (rule 10) into
+  [`specs/interaction.md`](specs/interaction.md) § 8: `WindowManager::DrawMouse`
+  (`core/GUI/WindowManager.cpp:476–497`) puts the hint **centered on the pointer** by design
+  (`Tooltip::Draw` `core/GUI/Tooltip.cpp:109–130`), lifts it only for `ONSCREEN_TEXT` (`:486–490`,
+  `Interface.cpp:1446` — BG2 unset), and **does not draw the arrow at all while a text hint is up**
+  (`:492–495`, the single `DrawCursor` call site) — the unrolling scroll is the pointer visual then.
+  `DrawCursor` (`:499–527`) = `MOUSE_NO_CURSOR` guard, sprite priority gameWin → hoverWin →
+  `CursorMouseDown`/`CursorMouseUp` (statics `WindowManager.h:45–46` ← `Interface.cpp:1222–1223`),
+  grey via `IsDisabledCursor()`; `DrawTooltip` (`:531–585`) = `MOUSE_NO_TOOLTIPS`, `TooltipTime`,
+  delay only while empty, `DS_TOOLTIP` once per reset, clamp `+16/+11` with the y-bound `halfW`
+  quirk. This is the answer to "why is the hint rendered under the cursor and unreadable": upstream
+  never shows both, our interim host painted its own arrow over its own `title=` hint.
+- **Stand-ins to delete, in order:** (1) port `WindowManager::DrawMouse`'s cursor rule +
+  `DrawCursor` and the `SetCursor`/`IE_CURSOR_*` registry behind it, then drop the host cursor
+  canvas (`apps/game/main.js` `drawCursor`/`cursorCanvas`); (2) port `View/Window/Button::TooltipText`
+  and put the tooltip on the engine's own HUD surface (upstream composites a screen-sized `HUDBuf`
+  last, `WindowManager.cpp:700–730`), then drop `gui-window.js`'s `title=`/`aria-label`; (3) move GUI
+  rendering onto the engine surface so it is not hidden behind DOM chrome.
+- **Behavioral leaks the guard cannot see** (audit backlog, all in engine files, all conveniences for
+  a host that has no keyboard focus / loses pointer capture — each needs an upstream verdict):
+  `GameControl.js:1301` clickable-region outline, `Button.js:683` + `Slider.js:137` keyboard-focus
+  paths, `Window.js:591` `cancelPointerTracking()` (already recorded in r1055 as having no upstream
+  equivalent), `SaveGameIterator.js:146,234` host call-order guards, `PathFinderScheduler.js:198`
+  worker serialization, `Button.drawImage`/`ScrollBar.drawImage` (`@deprecated`, kept only while the
+  interim host mirror calls them), and the GUIScript-side conveniences in `GUISAVE.js:58`,
+  `MessageWindow.js:141`, `ActionsWindow.js:370`, `GUIRECCommon.js:141`, `GUIOPT.js:203`.

@@ -858,7 +858,7 @@ export class AreaMap extends Scriptable {
 			if (destination && !destination.isNoSave()) game.services.autosaveTravel?.();
 		}
 		if (!destination) {
-			// A browser cache miss may persist for many ticks while the party stands
+			// A host resource-cache miss may persist for many ticks while the party stands
 			// on an exit. Surface it once per destination, not once per simulation tick.
 			this._unavailableDestinations ??= new Set();
 			const key = newArea.toUpperCase();

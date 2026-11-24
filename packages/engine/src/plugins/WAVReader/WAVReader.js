@@ -19,7 +19,7 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
  * (`plugins/WAVReader/WAVReader.cpp:109–171`).
  *
  * Only the RIFF/fmt/data header is parsed here; the PCM sample data is handed
- * to the host audio backend (the browser decodes WAV natively), so the
+ * to the host audio backend (some hosts decode WAV natively), so the
  * RawPCMReader sample-reading loops are a host seam, not ported.
  */
 

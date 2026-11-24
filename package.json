@@ -11,7 +11,8 @@
 	],
 	"scripts": {
 		"test": "node --test \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
-		"check": "biome check . && prettier --check \"**/*.md\"",
+		"check": "biome check . && prettier --check \"**/*.md\" && node scripts/engine-purity.mjs",
+		"check:purity": "node scripts/engine-purity.mjs",
 		"check:fix": "biome check --write . && prettier --write \"**/*.md\"",
 		"format:md": "prettier --write \"**/*.md\"",
 		"inspect": "node apps/cli/index.js inspect",

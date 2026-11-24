@@ -187,7 +187,7 @@ export class ScrollBar extends Control {
 	}
 
 	/** @deprecated Thin delegate onto the ported drawSelf (View::Draw is the real entry;
-	 * kept while the DOM mirror still paints scrollbars through drawImage). */
+	 * kept while the interim host mirror still paints scrollbars through drawImage). */
 	drawImage(video, { frame = this.frame } = {}) {
 		this.drawSelf(video, frame, null);
 	}

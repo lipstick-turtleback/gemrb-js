@@ -195,7 +195,7 @@ export class PathFinderScheduler {
 	}
 
 	#workerRequest(request) {
-		// Node and browser message channels cannot clone a live actor or map.
+		// Host worker message channels cannot clone a live actor or map.
 		return {
 			instigatorIdentity: request.instigatorIdentity?.getGlobalID(),
 			source: request.source,

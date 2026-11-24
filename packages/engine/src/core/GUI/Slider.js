@@ -134,7 +134,7 @@ export class Slider extends Control {
 	}
 
 	onKeyPress({ keycode, mod }) {
-		// Keyboard access for the browser's focusable slider. Use the pointer's step range.
+		// Keyboard access for a host's focusable slider. Use the pointer's step range.
 		if (mod || (keycode !== GEM_KEY.LEFT && keycode !== GEM_KEY.RIGHT)) return false;
 		const last = Math.max(0, this.knobStepsCount - 1);
 		const position = Math.max(

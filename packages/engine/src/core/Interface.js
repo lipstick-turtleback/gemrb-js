@@ -751,7 +751,7 @@ export function getButtonFont() {
  * RESREF — the name CHU controls and GUIScript hand to GetFont (GUIScript.cpp:2005,
  * :2015, :2069, :2563–2569). Both failures are fatal upstream: ThrowException for the
  * missing table (:1249), error() = FATAL + exit(1) for the unresolvable font
- * (Logging.h:37–43); this port throws instead of exiting (a browser has no exit).
+ * (Logging.h:37–43); this port throws instead of exiting (a host may have no exit).
  * services: { loadTable(ref) -> Table|null, resolveFont(fontName, { pxSize, style,
  * background, preferredType }) -> Font|null }.
  * Deviation: TTFImporter is unported; BAMFontManager (BAMFontManager.cpp:34–100) is the

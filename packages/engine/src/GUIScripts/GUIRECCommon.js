@@ -138,7 +138,7 @@ export function openBiographyWindow(actor, { loadWindow, getString }) {
 	const ref = actor.getVerbalConstant(Verbal.Bio);
 	if (area) {
 		area.setText(ref > 0 && ref !== 0xffffffff ? getString(ref) : "");
-		// Put browser keyboard focus on the scrollable biography at open.
+		// Put the host's keyboard focus on the scrollable biography at open.
 		if (area.text) window.setFocused(area);
 	}
 	const done = window.getControl(2);

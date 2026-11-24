@@ -138,7 +138,7 @@ export function bindMessageWindow(win, svc) {
 	// MessageWindow.py:34 — the shared log control alias (MsgSys:0).
 	viewAddAlias(area, "MsgSys", 0, true);
 	win.getControl(2)?.setAutoResizeFlags(AutoresizeFlags.ResizeVertical, BitOp.SET);
-	// Browser layout caps the log width independently from the action bar. The
+	// Host layout caps the log width independently from the action bar. The
 	// authored right-hand controls stay anchored while the message text reflows.
 	const width = Math.min(win.frame.w, svc.maxWidth ?? win.frame.w);
 	const winSizes = { [GS.SMALLDIALOG]: 0, [GS.MEDIUMDIALOG]: 0, [GS.LARGEDIALOG]: 0 };

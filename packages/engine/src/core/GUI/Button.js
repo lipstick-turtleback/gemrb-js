@@ -680,7 +680,7 @@ export class Button extends Control {
 	}
 
 	onKeyPress(key) {
-		// The browser exposes inventory slots as keyboard-focusable controls.
+		// The host exposes inventory slots as keyboard-focusable controls.
 		if (key.keycode === GEM_KEY.RETURN && this.window?.manager?.services?.getDraggedItem?.()) {
 			return this.performAction(ControlAction.DragDropDest);
 		}
@@ -748,7 +748,7 @@ export class Button extends Control {
 	}
 
 	/** @deprecated Thin delegate onto the ported drawSelf (View::Draw is the real entry;
-	 * kept while the DOM mirror still paints buttons through drawImage). The region is
+	 * kept while the interim host mirror still paints buttons through drawImage). The region is
 	 * copied — upstream DrawSelf mutates its pass-by-value rgn (PushOffset). */
 	drawImage(video, { frame = this.frame } = {}) {
 		this.drawSelf(video, new Region(frame.origin.x, frame.origin.y, frame.w, frame.h), null);

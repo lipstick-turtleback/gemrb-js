@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // The GemRB Python module's action-bar entry points, as plain functions the host GUI
-// calls (there is no Python GUI: the interim DOM action bar plays the GUIScripts' part,
+// calls (there is no Python GUI: the interim host action bar plays the GUIScripts' part,
 // decisions.md 2026-11-20). `gs` carries what the C++ reaches through `core`:
 // { gameControl, hasFeature, displaymsg, applySpell, log }; the inventory entry points
 // (DragItem … SetItemIcon) also read { gameData, getGame, itemTypes, setEventFlag }.

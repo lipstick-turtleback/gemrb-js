@@ -143,7 +143,7 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 	}
 
 	const leader = game.getPC(0, true);
-	// The browser can call this before a party exists. GemRB's GUI assumes a leader.
+	// A host can call this before a party exists. GemRB's GUI assumes a leader.
 	if (!leader) return reject(GEM_ERROR);
 	const neighbours = area.getAllActorsInRadius(leader.Pos, GA.NO_DEAD | GA.NO_UNSCHEDULED, 15);
 	for (const neighbour of neighbours) {
@@ -231,7 +231,7 @@ export class SaveGameIterator {
 			.map((save) => [save.getPath(), slotPath(save.getSaveID() + 1)]);
 		let backup = null;
 		if (pruned) {
-			// Hold the pruned entry until the new slot succeeds. The browser also
+			// Hold the pruned entry until the new slot succeeds. A host may also
 			// commits all changes together; direct filesystems can reverse the moves.
 			const prefix = pathJoin(root, `.${pruned.getSlotName()}.pruned`);
 			backup = prefix;

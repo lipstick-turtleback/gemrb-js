@@ -50,7 +50,7 @@ export function createMovementEffect(game, actor, area, position, face) {
 	return true;
 }
 
-// The browser must know whether the opcode exists before preparing a map.
+// The host must know whether the opcode exists before preparing a map.
 // Keep the effect application after authored loading art and departure visuals.
 function prepareMovementEffect(game, actor, area, face) {
 	if (resRefEquals(actor.AreaName, area)) return null;
@@ -85,7 +85,7 @@ function prepareMovementEffect(game, actor, area, face) {
 
 /**
  * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
- * direct destination synchronously (GSUtils.cpp:1382–1395). A browser cache
+ * direct destination synchronously (GSUtils.cpp:1382–1395). A host resource cache
  * miss holds the action and its followers until the destination is prepared.
  * Returns true only for a successful direct move.
  */

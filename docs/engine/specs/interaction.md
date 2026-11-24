@@ -123,10 +123,11 @@ cycle while a button is held and separates the disabled grey bit from the
 sprite index (`GameControl.cpp:1284–1295,1492–1499`). The portrait pane uses the
 current action cursor (`GameControl.cpp:1256–1282,2652–2658`). The game-window
 override for item drags and scroll arrows takes precedence over the hover
-cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`).
-The web cursor surface uses the sprite hotspot and lets inputs reach the
+cursor, followed by the pressed or released default (`WindowManager.cpp:499–528`;
+the full draw rule, including "no arrow while a text hint is up", is §8).
+The interim host cursor surface uses the sprite hotspot and lets inputs reach the
 underlying control. Doors, containers and discovered traps retain their engine
-outline rules (`GameControl.cpp:466–554`). The browser also outlines a hovered
+outline rules (`GameControl.cpp:466–554`). The host also outlines a hovered
 clickable information or travel region, as requested.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -191,20 +192,54 @@ APR/saving throws/moverate.2da), container item transfer window (`OpenContainer`
 `GameControl.cpp:2040`), door `openText`/`unlockUI`, spellcasting-on-target cursor, party AI
 follow-on-click.
 
-## 8. Hover info chip (web host, not engine)
+## 8. Hint and cursor law (`WindowManager::DrawMouse`/`DrawCursor`/`DrawTooltip`)
 
-`apps/web/main.js updateActorTip` paints a DOM chip above the hovered actor's head every frame
-(`draw()` phase 3), showing name / `hp cur/max` / race+class (CRE bytes resolved through the IDS
-tables) / hostility word. **Deviation:** upstream tooltips exist only for GUI chrome — the
-Tooltip widget class (`GUI/Tooltip.h:35`, built by `Interface::CreateTooltip`
-`Interface.cpp:1973`, hung on the `WindowManager` `WindowManager.cpp:37`), content fed from
-`tooltips.2da` (`ItemMgr.h:29 tooltipTable`) via `Item.h:123 ieStrRef Tooltip`, plus worldmap
-points of interest (`WorldMap.h:66 GetTooltip`) — **no world-space actor tooltip exists
-anywhere in the tree**. The chip is a web-native convenience (text → DOM per the rendering
-split); every field it shows is live sim state read-only: `hp/hpMax` from Actor, race/class
-from the parsed CRE, and the same hostility verdict as §1 (`isHostileTo` → _hostile_,
-`isTalkable` → _talkable_, else _friendly_). It never mutates the sim (rule 5); the PC is
-excluded. It sits alongside the canvas hover-HP bar, not instead of it.
+The hint and the cursor are one decision made per frame in `WindowManager::DrawMouse`
+(`core/GUI/WindowManager.cpp:476–497`):
+
+- `cursorPos = EventMgr::MousePos()` and `tooltipPos = cursorPos` — the hint is **centered on the
+  pointer by design**: `Tooltip::Draw` (`core/GUI/Tooltip.cpp:109–130`) does `Region textr(pos,
+textSize); textr.x -= textr.w / 2;` under the comment "the tooltip is centered at pos", and with a
+  background also `textr.h = maxs.h; textr.y = pos.y - textr.h / 2;`, then `Print` with
+  `IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE`.
+- Only PST lifts it: `if (HasFeature(GFFlags::ONSCREEN_TEXT) && gc && gc->IsOverLastActor(tooltipPos))
+tooltipPos.y -= gc->GetOverHeadOffset();` (`:486–490`). `ONSCREEN_TEXT` = "OnScreenText"
+  (`Interface.cpp:1446`); BG2 does not set it, so BG2 never lifts.
+- **The arrow is not drawn at all while a hint with text is up**:
+  `if (tooltip.tt.TextSize().IsZero() || HasFeature(GFFlags::ONSCREEN_TEXT)) DrawCursor(cursorPos);`
+  (`:492–495`). `DrawCursor` has exactly this one call site, so on BG2 the unrolling scroll
+  (`TooltipBackground`, `Tooltip.cpp`, `margin` + animated `animationPos`,
+  `MaxTextSize() = (bg->Frame.w − margin*2, bg->Frame.h)`) _is_ the pointer visual while the hint shows.
+- Draw order is cursor then tooltip (`:494–496`), so even where both exist the hint wins the pixel.
+
+`DrawCursor` (`:499–527`): `if (cursorFeedback & MOUSE_NO_CURSOR) return;`; sprite priority
+`gameWin->View::Cursor()` ("gamewin cursor trumps all (we use this for drag items)") →
+`hoverWin->Cursor()` → `(EventMgr::MouseDown()) ? CursorMouseDown : CursorMouseUp`; then
+`hoverWin->IsDisabledCursor()` blits with `GREY | BLENDED` and `ColorGray`, else `BlitSprite(cur, pos)`.
+`CursorMouseUp`/`CursorMouseDown` are `WindowManager` statics (`WindowManager.h:45–46`), assigned from
+`Cursors[0]`/`Cursors[1]` in `Interface.cpp:1222–1223` (cleared `:679–680`). Virtuals: `View::Cursor()`
+returns `cursor` (`View.h:253`), `View::IsDisabledCursor()` (`View.h:184`), overridden by
+`Window::Cursor()/IsDisabledCursor()` (`Window.h:128–129`) and `GameControl::Cursor()/IsDisabledCursor()`
+(`GameControl.h:194,121`).
+
+`DrawTooltip` (`:531–585`): `MOUSE_NO_TOOLTIPS` returns (:533); a held press pushes `TooltipTime`
+(:538–540); `ToolTipDelay` (500 ms) applies **only while the text is empty** (:543); the `DS_TOOLTIP`
+sound plays once per reset (:557–568); then the position is clamped with
+`halfW = TextSize().w / 2 + 16`, `halfH = TextSize().h / 2 + 11`,
+`pos.x = Clamp(pos.x, halfW, screen.w − halfW)`, `pos.y = Clamp(pos.y, halfW, screen.h − halfH)`
+(:575–581 — the y lower bound using `halfW` is an upstream quirk we keep).
+
+The text comes from the hovered view: `Window::TooltipText()` (`Window.cpp:226–231`) →
+`hoverView->TooltipText()`, with `Button::TooltipText()` (`Button.cpp:396–437`) reading the control's
+`Tooltip` strref and an equipped item's `tooltips.2da` entry (`ItemMgr.h:29 tooltipTable`,
+`Item.h:123 ieStrRef Tooltip`); worldmap points of interest use `WorldMap.h:66 GetTooltip`. **No
+world-space actor tooltip exists anywhere upstream.**
+
+**Host stand-ins to delete (rule 13):** the browser-native `title=`/`aria-label` hint on CHUI buttons
+(`apps/game/gui-window.js`) and the host's DOM cursor canvas (`apps/game/main.js drawCursor`). Both predate
+the port of `DrawCursor`/`TooltipText`; both hide the engine mechanism, and together they are exactly why
+a hint reads as unreadable — the host paints the arrow straight through the hint that upstream would have
+replaced.
 
 ## 9. Door targets (round 73)
 
