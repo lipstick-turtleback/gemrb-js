@@ -12,7 +12,9 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { RES } from "./ieRestype.js";
 
-/** GUIDefines.py:318 SV_GAMEPATH — the game-folder system variable. */
+/** GUIDefines.py:316–318 — the GetSystemVariable ids GUI scripts ask for. */
+export const SV_WIDTH = 1;
+export const SV_HEIGHT = 2;
 const SV_GAMEPATH = 3;
 
 /** GameCheck.py:13 `GemRB.GetVar("MaxPartySize")`. The value lives in the GUI

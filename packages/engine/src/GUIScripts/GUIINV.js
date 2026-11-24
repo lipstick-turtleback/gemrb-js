@@ -106,7 +106,7 @@ export function updateInventoryWindow(window, svc) {
 	}
 	let count = 0;
 	if (!(pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD)) {
-		const container = getContainer(pc);
+		const container = getContainer(svc.gs, pc, 1); // GUIINV.py:112 autoselect
 		count = Math.max(0, (container?.ItemCount ?? 0) - 4);
 	}
 	const scrollBar = window.getControl(66);

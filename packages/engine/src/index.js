@@ -867,6 +867,17 @@ export {
 	toggleConsole,
 } from "./GUIScripts/Console.js";
 export {
+	bindContainer,
+	closeContainerWindow,
+	dropItemContainer,
+	getContainerWindowState,
+	openContainerWindow,
+	redrawContainerWindow,
+	setItemButton,
+	takeItemContainer,
+	updateContainerWindow,
+} from "./GUIScripts/Container.js";
+export {
 	hasBGT,
 	hasCA,
 	hasHOW,
@@ -896,6 +907,8 @@ export {
 	isTOB,
 	MAX_PARTY_SIZE,
 	maxPartySize,
+	SV_HEIGHT,
+	SV_WIDTH,
 	usesBG2GUI,
 } from "./GUIScripts/GameCheck.js";
 export {

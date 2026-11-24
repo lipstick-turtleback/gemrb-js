@@ -22,6 +22,8 @@ import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Contro
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
 import { getGuiDictionary } from "../../core/GUI/GUIScriptInterface.js";
+import { LabelFlags } from "../../core/GUI/Label.js";
+import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import {
@@ -37,10 +39,12 @@ import {
 	ItemExtHeader,
 	SLOT,
 	SLOT_EFFECT,
+	SLOT_ONLYINVENTORY,
 } from "../../core/Inventory.js";
 import { ieStrRef } from "../../core/ie_types.js";
 import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
+import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { GA, IE } from "../../includes/ie_stats.js";
@@ -655,24 +659,36 @@ export function getSlotItem(gs, actor, idx, translated = false) {
 		: null;
 }
 
-/** GemRB.GetContainer(pc, autoselect=1) (GUIScript.cpp:6753–6787), the pile at the actor's feet. */
-export function getContainer(actor) {
-	if (!actor) return scriptError("GetContainer", "Actor not found!");
-	const map = actor.getCurrentArea();
-	if (!map) return scriptError("GetContainer", "No current area!", actor.getScriptName());
-	// GetContainer should create an empty container
-	const container = map.getPile(actor.Pos);
-	if (!container)
-		return scriptError("GetContainer", "No current container!", actor.getScriptName());
+/** GetContainer (GUIScript.cpp:6753–6787) — the current container, or the pile
+ * at the actor's feet when autoselect is set. PartyID 0 resolves the first
+ * selected PC first, so the no-actor call still has an owner for the pile. */
+export function getContainer(gs, actor = null, autoselect = 0) {
+	const pc = actor ?? gs.getGame()?.getFirstSelectedPC(false) ?? null;
+	if (!pc) return scriptError("GetContainer", "Actor not found!");
+	let container;
+	if (autoselect) {
+		// autoselect works only with piles
+		const map = pc.getCurrentArea();
+		if (!map) return scriptError("GetContainer", "No current area!", pc.getScriptName());
+		container = map.getPile(pc.Pos);
+	} else {
+		container = gs.getCurrentContainer?.() ?? null;
+	}
+	if (!container) return scriptError("GetContainer", "No current container!");
 	return { Type: container.containerType, ItemCount: container.inventory.getSlotCount() };
 }
 
-/** GemRB.GetContainerItem(pc, index) (GUIScript.cpp:6815–6855) from the pile at the actor's feet. */
+/** GemRB.GetContainerItem(pc, index) (GUIScript.cpp:6815–6855) from the pile at
+ * the actor's feet, or from the current container when no actor is given. */
 export function getContainerItem(gs, actor, index) {
-	if (!actor) return scriptError("GetContainerItem", "Actor not found!");
-	const map = actor.getCurrentArea();
-	if (!map) return scriptError("GetContainerItem", "No current area!", actor.getScriptName());
-	const container = map.getPile(actor.Pos);
+	let container;
+	if (actor) {
+		const map = actor.getCurrentArea();
+		if (!map) return scriptError("GetContainerItem", "No current area!", actor.getScriptName());
+		container = map.getPile(actor.Pos);
+	} else {
+		container = gs.getCurrentContainer?.() ?? null;
+	}
 	if (!container) return scriptError("GetContainerItem", "No current container!");
 	if (index < 0 || index >= container.inventory.getSlotCount()) return null;
 	const ci = container.inventory.getSlotItem(index);
@@ -693,6 +709,133 @@ export function getContainerItem(gs, actor, index) {
 		ItemName: item.getItemName(identified),
 		ItemDesc: item.getItemDesc(identified),
 	};
+}
+
+/**
+ * GemRB.GetSlots(pc, SlotType, Flag) (GUIScript.cpp:8993–9050) — the member
+ * slots matching the type mask; Flag <0 empty, 0 all, >0 filled (default).
+ * Returns the slot-table ROW indices (GetSlotItem's untranslated form).
+ */
+export function getSlots(gs, actor, slotType, flag = 1) {
+	const slots = gs.getGame().slotTable;
+	const indices = [];
+	const maxCount = slots.slots.length; // core->SlotTypes
+	for (let i = 0; i < maxCount; i++) {
+		const id = slots.querySlot(i);
+		if ((slots.querySlotType(id) & slotType) !== slotType) continue;
+		const slot = actor.inventory.getSlotItem(id);
+		if (flag) {
+			if (flag < 0 && slot) continue;
+			if (flag > 0 && !slot) continue;
+		}
+		indices.push(i);
+	}
+	return indices;
+}
+
+/**
+ * GemRB.ChangeContainerItem(PartyID, slot, action) (GUIScript.cpp:6906–7010) —
+ * action 0 moves the PC's slot item into the container, 1 takes it back.
+ * Sound playback is the host seam (the boot plan skips sounds).
+ */
+export function changeContainerItem(gs, globalId, slot, action) {
+	const game = gs.getGame();
+	let actor;
+	let container;
+	if (globalId) {
+		actor = globalId > 1000 ? game.getActorByGlobalID(globalId) : game.findPC(globalId);
+		if (!actor) return scriptError("ChangeContainerItem", "Actor not found!");
+		const map = actor.getCurrentArea();
+		if (!map) return scriptError("ChangeContainerItem", "No current area!", actor.getScriptName());
+		container = map.getPile(actor.Pos);
+	} else {
+		actor = game.getFirstSelectedPC(false);
+		container = gs.getCurrentContainer?.() ?? null;
+	}
+	if (!actor) return scriptError("ChangeContainerItem", "Actor not found!");
+	if (!container) return scriptError("ChangeContainerItem", "No current container!");
+
+	const moveOpts = { hasFeature: gs.hasFeature, goldResRef: gs.gameData.GoldResRef };
+	let si;
+	let sound = "";
+	if (action) {
+		// get stuff from the container
+		if (slot < 0 || slot >= container.inventory.getSlotCount())
+			return scriptError("ChangeContainerItem", "Invalid Container slot!");
+		si = container.inventory.getSlotItem(slot);
+		const res = canMoveItem(si, moveOpts);
+		if (!res) {
+			Log(LogLevel.MESSAGE, "GUIScript", "Cannot move item, it is undroppable!");
+			return null;
+		}
+		// check for full inventory up front to prevent unnecessary shuffling
+		if (res === -1 && actor.inventory.findCandidateSlot(SLOT.INVENTORY, 0, si.ItemResRef) === -1) {
+			return null;
+		}
+		// Container::RemoveItem refreshes the pile's ground icons (Container.cpp:93–101)
+		si = container.removeItem(slot, 0);
+		if (!si) {
+			Log(LogLevel.WARNING, "GUIScript", "Cannot move item, there is something weird!");
+			return null;
+		}
+		sound = overrideSound(gs, si.ItemResRef, IS_DROP);
+		if (res !== -1) {
+			game.partyGold += res; // it is gold!
+		} else {
+			const added = actor.inventory.addSlotItem(si, SLOT_ONLYINVENTORY);
+			if (added !== ASI.SUCCESS) container.addItem(si); // put it back
+		}
+	} else {
+		// put stuff in the container
+		const pcSlot = gs.getGame().slotTable.querySlot(slot);
+		const pcItem = actor.inventory.getSlotItem(pcSlot);
+		if (!pcItem) {
+			// upstream would dereference the empty slot; rule 12 names it instead
+			Log(LogLevel.WARNING, "GUIScript", "Cannot move item, slot {} is empty!", slot);
+			return null;
+		}
+		const res = canMoveItem(pcItem, moveOpts);
+		if (!res) {
+			Log(LogLevel.MESSAGE, "GUIScript", "Cannot move item, it is undroppable!");
+			return null;
+		}
+		si = actor.inventory.removeItem(pcSlot);
+		if (!si) {
+			Log(LogLevel.WARNING, "GUIScript", "Cannot move item, there is something weird!");
+			return null;
+		}
+		sound = overrideSound(gs, si.ItemResRef, IS_GET);
+		actor.reinitQuickSlots();
+		if (res !== -1) {
+			game.partyGold += res; // it is gold!
+		} else {
+			container.addItem(si); // Container::AddItem refreshes pile ground icons
+		}
+	}
+	if (sound) {
+		if (gs.playSound) gs.playSound(sound);
+		else Log(LogLevel.DEBUG, "GUIScript", "item sound {} skipped (audio is a host seam)", sound);
+	}
+	return null;
+}
+
+/** IS_DROP / IS_GET (GUIScript.cpp:86–87) — the GetItemSound direction. */
+const IS_DROP = 0;
+const IS_GET = 1;
+
+/** OverrideSound (GUIScript.cpp:6865–6882): the PST pick/drop sound override
+ * columns win on builds with HAS_PICK_SOUND, otherwise item sounds.2da decides. */
+function overrideSound(gs, itemRef, col) {
+	const item = gs.gameData.getItem(itemRef);
+	if (!item) return "";
+	const candidate = col === IS_DROP ? item.ReplacementItem : item.DescriptionIcon;
+	if (gs.hasFeature?.(GFFlags.HAS_PICK_SOUND) && candidate) return candidate;
+	return gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
+}
+
+/** GemRB.LeaveContainer (GUIScript.cpp:6713–6729) — close the current container. */
+export function leaveContainer(gs) {
+	gs.closeCurrentContainer?.();
 }
 
 /**
@@ -998,6 +1141,22 @@ export function controlSetVarAssoc(
 	if (control.ControlType === ControlType.SLIDER) {
 		control.updateState(realVal);
 		dict.set(name, (val * control.getPosition()) >>> 0);
+	}
+	return null;
+}
+
+/** GemRB.Control_SetColor (GUIScript.cpp:1224–1249) — per-type text color law:
+ * a button's text (or background on COLOR_BACKGROUND), a label's text plus the
+ * UseColor flag, a text area's per-index palette slot. */
+export function controlSetColor(gs, control, color, colorType = COLOR_TYPE.NORMAL) {
+	if (!control) return scriptError("Control_SetColor", "no control");
+	if (control.ControlType === ControlType.BUTTON) {
+		control.setTextColor(color, colorType === COLOR_TYPE.BACKGROUND);
+	} else if (control.ControlType === ControlType.LABEL) {
+		control.setColors(color, ColorBlack);
+		control.setFlags(LabelFlags.UseColor, BitOp.OR);
+	} else if (control.ControlType === ControlType.TEXTAREA) {
+		control.setColor(color, colorType);
 	}
 	return null;
 }

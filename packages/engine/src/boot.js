@@ -35,6 +35,7 @@ import {
 import { DebugMode, inDebugMode } from "./core/Debug.js";
 import {
 	DF_FREEZE_SCRIPTS,
+	DF_IN_CONTAINER,
 	DF_IN_DIALOG,
 	DF_OPENCONTINUEWINDOW,
 	DF_OPENENDWINDOW,
@@ -143,6 +144,7 @@ import {
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
+import * as ContainerGui from "./GUIScripts/Container.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
@@ -150,7 +152,10 @@ import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 const { GS } = MessageWindowGui;
 // GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
 // loop-driven ones land here; the rest reach the host via guiHooks/binding seams.
-const GUI_SCRIPT_MODULES = Object.freeze({ MessageWindow: MessageWindowGui });
+const GUI_SCRIPT_MODULES = Object.freeze({
+	Container: ContainerGui,
+	MessageWindow: MessageWindowGui,
+});
 
 import { UAW } from "./includes/ie_action.js";
 import { IE_CURSOR } from "./includes/ie_cursors.js";
@@ -2058,10 +2063,7 @@ export async function bootEngine({
 		generateActionDirect: (text, target) =>
 			script?.textCompiler.generateActionDirect(text, target) ?? null,
 		setCurrentContainer: (actor, container) => setCurrentContainer(actor, container),
-		closeCurrentContainer: () => {
-			containerAccess = null;
-			containerEvents.onClose?.();
-		},
+		closeCurrentContainer: () => closeCurrentContainer(),
 		displayConstantString: (idx, actor) => emitString(hcString(idx, actor), actor),
 		displayConstantStringName: (idx, _color, actor) => emitString(hcString(idx, actor), actor),
 		getSpecialSpell: (ref) => gameData.getSpecialSpell(ref),
@@ -2107,9 +2109,28 @@ export async function bootEngine({
 	let cutSceneRunner = null; // Interface::CutSceneRunner (Interface.h:348)
 	let containerAccess = null;
 	const containerEvents = { onOpen: null, onClose: null };
+	/** Interface::SetCurrentContainer (Interface.cpp:3494–3501): abort when the
+	 * first selected PC is not the actor that opened the container. `open` is
+	 * the upstream UseContainer flag. */
 	const setCurrentContainer = (actor, container, open = false) => {
+		if (actor !== gameRef.game?.getFirstSelectedPC(false)) {
+			containerAccess = null;
+			return;
+		}
 		containerAccess = { actor, container, open };
 		if (open) containerEvents.onOpen?.(actor, container);
+	};
+	/** Interface::CloseCurrentContainer (Interface.cpp:3482–3492): drop the
+	 * UseContainer flag, remove an emptied ground pile, then clear the pointer.
+	 * The GUI window itself closes through the HandleGUIBehaviour container block. */
+	const closeCurrentContainer = () => {
+		if (containerAccess) containerAccess.open = false; // UseContainer = false
+		if (!containerAccess?.container) return -1;
+		const current = containerAccess.container;
+		current.getCurrentArea()?.tileMap?.cleanupContainer(current);
+		containerAccess = null;
+		containerEvents.onClose?.();
+		return 0;
 	};
 	const getCurrentContainer = (actor) => {
 		if (containerAccess?.actor !== actor) return null;
@@ -2897,6 +2918,21 @@ export async function bootEngine({
 		}
 	}
 
+	/** HandleGUIBehaviour's container half (Interface.cpp:1957–1971): a current
+	 * container with UseContainer opens the loot window; losing either closes it. */
+	function updateContainerBehaviour() {
+		const flg = gameControl.getDialogueFlags();
+		if (containerAccess?.container && containerAccess.open) {
+			if (!(flg & DF_IN_CONTAINER)) {
+				gameControl.setDialogueFlags(DF_IN_CONTAINER, BitOp.OR);
+				runGUIScript("Container", "OpenContainerWindow");
+			}
+		} else if (flg & DF_IN_CONTAINER) {
+			gameControl.setDialogueFlags(DF_IN_CONTAINER, BitOp.NAND);
+			runGUIScript("Container", "CloseContainerWindow");
+		}
+	}
+
 	// GameControl.cpp:2695–2706 — suppress player orders during a cutscene.
 	const canIssuePlayerCommand = () => !gameControl.inCutscene() && !gameControl.inDialog();
 
@@ -3024,6 +3060,10 @@ export async function bootEngine({
 		// (GUIScript.cpp:1399–1405 SetViewTooltipFromRef).
 		getString: (ref) => getString(ref),
 		setCurrentContainer,
+		/** Interface::GetCurrentContainer/CloseCurrentContainer (Interface.cpp:3477–3492)
+		 * for the ported Container.py bindings (PartyID 0 = the current container). */
+		getCurrentContainer: () => containerAccess?.container ?? null,
+		closeCurrentContainer,
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
@@ -3144,6 +3184,7 @@ export async function bootEngine({
 			return false;
 		if (advance) game.updateScripts();
 		updateDialogBehaviour();
+		updateContainerBehaviour();
 		// Port addition (specs/logging.md): the per-tick trace for the loop category.
 		// Guarded so a muted loop category costs one comparison per tick.
 		if (logger.isEnabled?.(LOG_LEVEL.DEBUG, "loop"))
@@ -3942,9 +3983,7 @@ export async function bootEngine({
 		clickInfoPoint,
 		clickContainer,
 		canAccessContainer,
-		closeContainer: () => {
-			containerAccess = null;
-		},
+		closeContainer: () => closeCurrentContainer(),
 		set onContainerOpen(fn) {
 			containerEvents.onOpen = fn;
 		},

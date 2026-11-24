@@ -5,6 +5,7 @@
 
 import { Console } from "../core/GUI/Console.js";
 import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { Label } from "../core/GUI/Label.js";
 import { MapControl } from "../core/GUI/MapControl.js";
 import { ScrollBar } from "../core/GUI/ScrollBar.js";
 import { TextArea } from "../core/GUI/TextArea.js";
@@ -97,6 +98,18 @@ export function createView(id, type, frame, services = {}, args = {}) {
 	}
 	view.controlId = id;
 	return view;
+}
+
+/**
+ * GWindow.CreateLabel (GUIClasses.py:171–173): a label child at an explicit
+ * frame, `(id, x, y, w, h, font, text, alignment)`.
+ */
+export function createWindowLabel(window, labelId, x, y, w, h, font, text, align) {
+	const label = new Label(new Region(x, y, w, h), font, text);
+	label.controlId = labelId;
+	label.setAlignment(align);
+	window.addSubview(label);
+	return label;
 }
 
 /**

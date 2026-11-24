@@ -22,7 +22,7 @@ import { ASI, IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventor
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Region } from "../core/Region.js";
-import { ColorWhite } from "../core/RGBAColor.js";
+import { ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import {
 	dragItem,
@@ -364,22 +364,45 @@ function openAbilitiesWindow(svc, pc, entry, headers, slot) {
 	window.setFocused(window.getControl(7));
 }
 
-/** SetEncumbranceLabels (InventoryCommon.py:1154–1194), the two-label BG2 branch. */
-export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont) {
+/** SetEncumbranceLabels (InventoryCommon.py:1154–1194). PST uses one button,
+ * IWD2 one label, everything else two labels. `ctx` carries the GameCheck
+ * family probes plus GetString and Control.SetColor for the colour branches. */
+export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont, ctx = {}) {
 	const encumbrance = pc.getStat(IE.IE_ENCUMBRANCE);
 	const maxEncumb = pc.getMaxEncumbrance();
 	const control = window.getControl(controlId);
-	const control2 = window.getControl(control2Id);
-	if (!control || !control2) {
-		Log(LogLevel.WARNING, "GUIScript", "Missing encumbrance labels {}/{}", controlId, control2Id);
+	if (!control) {
+		Log(LogLevel.WARNING, "GUIScript", "Missing encumbrance label {}", controlId);
 		return;
 	}
-	control.setText(`${encumbrance}:`);
-	control2.setText(`${maxEncumb}:`);
+	if (ctx.isPST) {
+		control.setText(`${encumbrance}:\n\n${maxEncumb}:`);
+	} else if (ctx.isIWD2 && control2Id == null) {
+		control.setText(`${encumbrance}/${maxEncumb}${ctx.getString?.(39537) ?? ""}`);
+	} else {
+		control.setText(`${encumbrance}:`);
+		if (control2Id == null) {
+			// shouldn't happen (InventoryCommon.py:1176)
+			Log(
+				LogLevel.WARNING,
+				"GUIScript",
+				"Missing second control parameter to SetEncumbranceLabels!",
+			);
+			return;
+		}
+		window.getControl(control2Id)?.setText(`${maxEncumb}:`);
+	}
 	const ratio = encumbrance / maxEncumb;
-	control.font =
-		getFont(ratio > 1.0 ? "NUMBER3" : ratio > 0.8 ? "NUMBER2" : "NUMBER") ?? control.font;
-	control.markDirty();
+	if (ctx.isIWD2 || ctx.isPST) {
+		const color = ratio > 1.0 ? ColorRed : ratio > 0.8 ? ColorYellow : ColorWhite;
+		ctx.setColor?.(control, color);
+		if (control2Id != null) ctx.setColor?.(window.getControl(control2Id), ColorRed);
+	} else {
+		control.setFont?.(
+			getFont(ratio > 1.0 ? "NUMBER3" : ratio > 0.8 ? "NUMBER2" : "NUMBER") ?? control.font,
+		);
+		control.markDirty();
+	}
 }
 
 /**

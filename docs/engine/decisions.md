@@ -1792,3 +1792,55 @@ handling, all kit encodings, the dual-class status matrix 2/1/3 with kit
 names, the invalid-combination refusal, IsDualSwap with overrides,
 IsMultiClassed ordering/verbose/IWD2/dual short-circuits, PST TNO
 detection, and GetActorClassTitle over explicit tables).
+
+## 2026-11-24 — Container.py and loot bindings ported (r1052)
+
+- **Loot window** → `GUIScripts/Container.js` (`Container.py:1–300`):
+  `OpenContainerWindow`, `UpdateContainerWindow`, `RedrawContainerWindow`,
+  `CloseContainerWindow`, `TakeItemContainer`, `DropItemContainer`,
+  `LeaveContainer` and the PST `SetItemButton` override. The geometry is the
+  authored one: six ground buttons in three columns on BG2/PST, ten in five
+  columns on IWD2, four backpack buttons, scrollbars 52/53 bound to
+  `LeftTopIndex`/`RightTopIndex`, and ranges
+  `max(0, (LeftCount-ground_size+leftdiv-1)//leftdiv)` and
+  `max(0, (RightCount-3)//2)`. Control 54 is the PST encumbrance button or the
+  full-backpack icon; 50 is the locked `containr.2da` type icon; 51 is Done
+  with Escape; BG2 at 768px gets the upstream 90px height correction.
+- **Bindings** (`GUIScript.cpp:6713–7010,8993–9050`): `GetContainer` now
+  accepts the scripting facade plus optional actor/autoselect, with PartyID 0
+  resolving the first selected PC; `GetContainerItem(0, index)` reads the
+  current container while an explicit actor reads the pile at their feet;
+  `GetSlots` returns slot-table row indices and implements the filled/empty/all
+  flag; `ChangeContainerItem` ports both directions, gold conversion, the
+  full-backpack precheck, AddSlotItem rollback, quick-slot refresh and
+  `Container::RemoveItem`/`AddItem` ground-icon refreshes
+  (`Container.cpp:93–113`). `OverrideSound` (`GUIScript.cpp:6865–6882`)
+  chooses ReplacementItem for IS_DROP and DescriptionIcon for IS_GET when
+  HAS_PICK_SOUND is present, otherwise `itemsnd.2da`; sound is played once
+  after the move branch.
+- **Shared helpers:** `Control_SetColor` (`GUIScript.cpp:1224–1249`) now
+  follows the button/label/TextArea laws; `SetEncumbranceLabels`
+  (`InventoryCommon.py:1156–1194`) ports the PST one-button, IWD2 one-label
+  and other-game two-label branches with their fonts/colors; and
+  `GWindow.CreateLabel` (`GUIClasses.py:171–173`) materializes an explicit
+  frame label. `GUIINV` was updated for the new `GetContainer` signature.
+- **Core loop:** `boot.js` now mirrors `Interface::SetCurrentContainer`
+  (`Interface.cpp:3494–3501`) including the selected-PC abort,
+  `CloseCurrentContainer` (`Interface.cpp:3482–3492`) including empty-pile
+  cleanup, and the `HandleGUIBehaviour` container half
+  (`Interface.cpp:1957–1971`) which opens on CurrentContainer+UseContainer and
+  closes on either clearing, through `DF_IN_CONTAINER`. The GameControl seam
+  defers the close closure so boot construction does not touch its TDZ.
+- **Marked host-boundary deviation:** `apps/game` does not yet expose the
+  CHU window-pack loader/window services required by `Container.js`, so the
+  host has not bound `bindContainer(svc)` yet. `RunFunction` therefore logs
+  the missing services (rule 12), while the existing host DOM loot projection
+  remains the interim visible path. This is the next host wiring seam, not a
+  second engine implementation. Item sound selection is ported; actual audio
+  playback remains the host seam under the boot plan's skipped-sound policy.
+
+Pinned by `gui-container.test.js` (17 headless pins plus one real-disc boot
+pin: PartyID/autoselect lookup, slot-row flags, both move directions, sound
+precedence, gold/full/rollback, control colors, all encumbrance branches,
+CreateLabel, BG2/PST/IWD2 window geometry and state, scrolling/icon shading,
+take/drop/leave, and the selected-PC/cleanup/DF_IN_CONTAINER loop).

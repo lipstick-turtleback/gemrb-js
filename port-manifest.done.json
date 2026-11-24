@@ -5001,6 +5001,13 @@
 				"packages/engine/test/gui-common-classes.test.js",
 				"packages/engine/test/gui-records.test.js"
 			]
+		},
+		{
+			"source": "GUIScripts/Container.py:1–300 + GUIScripts/InventoryCommon.py:1074–1194 + GUIScripts/GUIClasses.py:171–173 + plugins/GUIScript/GUIScript.cpp:6713–7010,8993–9050,1224–1249 + core/Interface.cpp:1957–1971,3477–3501",
+			"target": "packages/engine/src/GUIScripts/Container.js + packages/engine/src/GUIScripts/InventoryCommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/GUIScripts/GameCheck.js + packages/engine/src/GUIScripts/GUIINV.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/engine/src/index.js + packages/engine/test/gui-container.test.js",
+			"status": "verified",
+			"notes": "r1052: the authored loot window and its core bindings — Container Open/Update/Redraw/Close, BG2 six-slot vs IWD2 ten-slot ground geometry (3/5-column scroll units), backpack rows, full-inventory icon shading, PST numeric/one-button encumbrance branch, containr.2da type art/sounds, clock/Done/Escape and hidden-GUI save/restore; GetContainer/GetContainerItem PartyID-0/autoselect semantics, GetSlots row indices and filled/empty/all flags, ChangeContainerItem both directions with gold/full-inventory/rollback and OverrideSound HAS_PICK_SOUND precedence, LeaveContainer, Control_SetColor per control type, the complete SetEncumbranceLabels family branches and GWindow.CreateLabel. boot now mirrors SetCurrentContainer's selected-PC guard, CloseCurrentContainer pile cleanup and HandleGUIBehaviour's DF_IN_CONTAINER open/close pump; GUIINV's autoselect call follows the new GetContainer signature. Marked host-boundary deviation: apps/game does not yet expose CHU window-pack loading services, so Container remains unbound there and RunFunction logs the missing svc; the existing DOM loot projection is interim. Item sound selection is ported, while actual playback remains the host audio seam.",
+			"tests": ["packages/engine/test/gui-container.test.js"]
 		}
 	]
 }
