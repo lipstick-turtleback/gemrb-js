@@ -1730,3 +1730,28 @@ EE family + BG2Demo, UsesBG2GUI, the resource probes with a wrong-class
 negative, IsBGT incl. the unknown-mode refusal, the weidu.log scan
 (installed/uninstalled/missing file/missing seam/throwing read) and the
 ieRestype↔SClassID equality).
+
+## 2026-11-24 — CommonTables.py ported (r1050)
+
+- **CommonTables** → `GUIScripts/CommonTables.js` (`CommonTables.py:1–56`): the
+  lazy process-wide 2DA cache the character/spellbook screens share. `Load`
+  pulls `classes`, `clskills`, `racetext`, `racedata` (IWD2 re-uses
+  `racetext`), `xplevel`, `strmod`, `strmodex`, `spldisp`, `itemtype` and
+  `ability` silently, then the presence-gated `kitlist`, `pdolls`, `aligns`,
+  `weapprof`, `charprof` and `clastext` (IWD2: `ClassText` aliases
+  `Classes`). `Loaded` makes repeated calls no-ops; `getCommonTables()`
+  exposes the upstream globals and `resetCommonTables()` is test isolation
+  only.
+- **Seam:** `svc.loadTable(name, silent)` mirrors
+  `GemRB.LoadTable(name, AllowFileReloading=False, Silent=True)` and
+  `svc.hasResource(name, RES_2DA)` mirrors the probe; the module stays
+  platform-free. A required table that fails to load logs a WARNING — the
+  rule-12 addition over GemRB's `Silent=True` `None`.
+- **Note:** the port calls `LoadTable("racetext")` twice on IWD2 exactly like
+  upstream; the host cache normally returns the same table object, and the
+  test pins only the resolved table name.
+
+Pinned by `gui-commontables.test.js` (5 pins: the required-then-optional load
+order with all-silent calls, missing optionals staying null without an
+attempt, the IWD2 racetext/classes aliasing, idempotence across a second
+seam, and the reset isolation).

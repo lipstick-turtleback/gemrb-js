@@ -849,6 +849,11 @@ export {
 	updateActionsWindow,
 } from "./GUIScripts/ActionsWindow.js";
 export {
+	getCommonTables,
+	loadCommonTables,
+	resetCommonTables,
+} from "./GUIScripts/CommonTables.js";
+export {
 	addScrollbarProxy,
 	isGameGUIHidden,
 	portraitPanePress,
