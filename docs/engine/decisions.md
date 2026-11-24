@@ -2441,3 +2441,51 @@ GUI-on-the-engine-surface problem as boot-plan item 7; no DOM shortcut was taken
 
 Pinned by `packages/engine/test/gui-spellbook.test.js` (8 tests). Ledger:
 `core/Spellbook.cpp` notes + `plugins/GUIScript/GUIScript.cpp` notes.
+
+## 2026-11-24 — round 1062: GUIMG.js — the mage spellbook page, its slots and its confirmations
+
+With r1061's data path in place, `GUIScripts/GUIMG.js` could be ported for real: the GUIMG
+winpack's book page (`InitMageWindow` GUIMG.py:49–141, `UpdateMageWindow` `:143–233`), the
+level navigation (`:255–281`), the spell-info modal (`:283–312`) and the memorize /
+unmemorize / remove-confirm writes (`:314–418`), plus `ToggleSpellWindow` (`:36–47`) which
+picks the mage or sorcerer page from `Spellbook.HasSorcererBook`. `GUIPR.py` (priest) is the
+same shape and lands next.
+
+**Laws the port now owns:**
+
+- The memorized slot row is twelve buttons `3..14`, each `SPELFRAM`-framed, `LOCKED`,
+  un-animated, and `SetVarAssoc("Memorized", i)` — and it is the _binding_ that carries the
+  slot index into `btn.Value`: `Control::BindDictVariable` (`Control.cpp:179–196`) blanks the
+  var name, sets the range, **`SetValue(val)`**, then installs the name. The fake control in
+  the test had to mirror that law for the unmemorize path to address the right slot.
+- Depletion decides the click: a spent copy (`Flags != 0`) opens the "are you sure" window
+  (`:175–178`), an unspent one unmemorizes straight away, and only the spent one loses its
+  border (`EnableBorder(0, Flags == 0)`, `:181`).
+- Empty slots split at the memorizable count: usable below it (`IE_GUI_BUTTON_NORMAL` = 0),
+  picture-less at or above it (`:184–187`).
+- BG2 sorts the book by _resolved name_ but each button carries the **book index**
+  (`SetValue(knownSpells[i][1])`, `:214`) so `RemoveSpell` can address the entry; display
+  order and data order are deliberately different.
+- BG2:EE re-lays the 4×3 grid along the bottom of the book (`:106–124`, `width = 54 + 8*(1+sorcerer)`,
+  `y = 644`, `NO_IMAGE` because "the bam isn't centered, so let's cheat") and deletes the
+  leftover slot/sorcerer/label controls (`:126–131`, including the label at `0x10000000 + 51`).
+- The spell-info modal shows **erase** only for a book spell (`kind == "Memorized" or Sorcerer`
+  kills the button, `:294–299`); `kind` is upstream's `Button.VarName` and the port passes the
+  explicit `"Memorized"` at the two sites that bind that name — the comparison is identical.
+- `View_SetText` (`GUIScript.cpp:1391–1397`) accepts a StrRef _or_ literal text; the name
+  label feeds it `GetPlayerName(pc, 0)` which is already a string, so the port's text helper
+  resolves numbers and passes strings through.
+
+**Pending in this file, not stubbed (rule 13):** the EE contingencies button (`:61–78`, needs
+a `GemRB.CountEffects` binding doing name→opcode lookup) and the whole contingency / sequencer
+/ spell-list-exclusion half (`:420–839`).
+
+`SetPos` and `MakeDefault`/`MakeEscape` turned out **not** to be engine bindings at all: they
+are `GUIClasses.py:118–121, 346–350` wrappers — `GetFrame`/`SetFrame` and
+`SetHotKey(GEM_RETURN/GEM_ESCAPE)`. The port expresses them with `View.setFrameOrigin` and
+`setHotKey`, matching what `GUIMA.js:327–335` already does.
+
+Pinned by `packages/engine/test/gui-spellbook-window.test.js` (7 tests) on a recording
+CHUI-window stand-in — the window scripts stay testable headlessly, and the stand-in mirrors
+the real `setFlags`/`bindDictVariable` semantics rather than shortcutting them. What the
+player still cannot do is click it: the CHUI panes receive no pointer events (boot-plan item 7).
