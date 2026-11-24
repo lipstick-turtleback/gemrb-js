@@ -430,20 +430,40 @@ export class Window extends ScrollView {
 				else this.dispatchTouchUp(touchTarget, event, event.mod ?? 0);
 				return true;
 			}
-			case EventType.MouseDown:
+			case EventType.MouseDown: {
 				if (!inside) return false;
+				// DispatchEvent (Window.cpp:580–592): a press with the MENU (right)
+				// button resets the action bar wherever it lands that is not a live
+				// control — on empty window space (the press retargets to the window
+				// itself, Window.cpp:585–587) and on a disabled control (the press is
+				// absorbed, Window.cpp:588–591). Interface::ResetActionBar
+				// (Interface.h:723) zeroes ActionLevel and raises EF_ACTION, which is
+				// how BG2's action row falls back to the standard buttons when you
+				// right-click away from a Cast prompt.
+				const reset = event.button === GEM_MB.MENU;
+				if (target === null) {
+					if (reset) this.manager?.services?.resetActionBar?.();
+				} else if (target.isDisabled()) {
+					if (reset) this.manager?.services?.resetActionBar?.();
+					return true;
+				}
+				// Window.cpp:585–586 — the window itself absorbs a target-less press.
+				const hit = target ?? this;
 				this.cancelPointerTracking();
-				// DispatchMouseDown (Window.cpp:392–394): only a window that takes
+				// DispatchMouseDown (Window.cpp:391–393): only a window that takes
 				// events raises itself; the HUD panes stay behind (IgnoreEvents).
 				if (event.button === GEM_MB.ACTION && (this.flags & ViewFlags.IgnoreEvents) === 0)
 					this.manager?.focusWindow?.(this);
-				if (target && !target.isDisabled()) {
-					this.setFocused(target);
-					this.#dispatchMouse(target, "onMouseDown", pos, event);
-					this.trackingView = target;
-					this.dragOrigin = new Point(pos.x, pos.y);
-				}
+				// DispatchMouseDown (Window.cpp:395–398): focus the target, pass it the
+				// press, and track it — tracking the window is what makes the following
+				// moves a window drag (IsDraggable, Window.cpp:316–325; moving windows
+				// with OnMouseDrag is not ported, the host DOM chrome owns window move).
+				this.setFocused(hit);
+				this.#dispatchMouse(hit, "onMouseDown", pos, event);
+				this.trackingView = hit;
+				this.dragOrigin = new Point(pos.x, pos.y);
 				return true;
+			}
 			case EventType.MouseMove:
 				// DispatchMouseMotion (Window.cpp:350–384): leave/enter fire around
 				// the move, carrying the live drag; hoverView follows the target.

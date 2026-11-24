@@ -2030,6 +2030,18 @@ export async function bootEngine({
 			VideoDriver?.getDisplayRefreshRate?.() ?? 0,
 		);
 	let dialogHandler = null; // assigned after the script runtime exists
+	// Interface::ResetActionBar (Interface.h:723–727): resetting the level and asking
+	// for the action-bar redraw are two halves of one call. Upstream clears only
+	// ActionLevel; deleting FormationPreset here keeps a reset action row from
+	// re-rendering the preset's extra button (documented port addition). GameControl
+	// gets it through the services bag, the host's WindowManager through the boot
+	// result, so that a right-press on window chrome can reach it
+	// (Window.cpp:580–592).
+	const resetActionBar = () => {
+		dictionary.set("ActionLevel", UAW.STANDARD);
+		dictionary.delete("FormationPreset");
+		eventFlag |= EF_ACTION;
+	};
 	// Interface.cpp:1194–1223 reads the first frame in each cursor BAM cycle.
 	const cursorRef = gameIni.getKeyAsString("resources", "MainCursorsImage");
 	const scrollRef = gameIni.getKeyAsString("resources", "ScrollCursorBAM");
@@ -2079,11 +2091,7 @@ export async function bootEngine({
 			setPauseImpl(pause);
 		},
 		// Interface.h:723–727: resetting the level and requesting a redraw are distinct.
-		resetActionBar: () => {
-			dictionary.set("ActionLevel", UAW.STANDARD);
-			dictionary.delete("FormationPreset");
-			eventFlag |= EF_ACTION;
-		},
+		resetActionBar,
 		displayHeadHPNames: (show, viewport) => coreGameControl.displayHeadHPNames(show, viewport),
 		getCursorSprite,
 		setScrollCursor: (orient, frame) => {
@@ -3755,6 +3763,10 @@ export async function bootEngine({
 			onSaveRequested = callback;
 		},
 		getMouseScrollSpeed,
+		/** Interface::ResetActionBar (Interface.h:723–727) — Window::DispatchEvent
+		 * calls it for a right-press on window chrome or a disabled control
+		 * (Window.cpp:580–592), so the host's WindowManager services expose it. */
+		resetActionBar,
 		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3975,4294–4297). */
 		setGameplayOption(name, value, { startup = false } = {}) {
 			dictionary.set(name, value);

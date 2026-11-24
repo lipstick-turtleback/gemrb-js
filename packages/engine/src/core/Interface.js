@@ -23,14 +23,16 @@ import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
 import { FX_DURATION } from "./Effect.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
-import { getViews } from "./GUI/GUIScriptInterface.js";
-import { ViewFlags } from "./GUI/View.js";
+import { Control, INVALID_VALUE } from "./GUI/Control.js";
+import { getViews, getWindow } from "./GUI/GUIScriptInterface.js";
+import { DragOp, ViewFlags } from "./GUI/View.js";
 import { BitOp, GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
+import { Region } from "./Region.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { roll as coreRoll } from "./RNG.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
@@ -998,25 +1000,84 @@ export function canMoveItem(item, svc = {}) {
 }
 
 /**
- * ItemDragOp (Interface.h:258–266, Interface.cpp:180–196): the item lifted onto the
- * cursor and its dragging icon, frame 1 of the inventory icon BAM, else frame 0.
- * Interface::DragItem also sets it as the game window's cursor; the JS host projects
- * `cursor` at the pointer instead (the view owns the pointer image, rule 5).
+ * ItemDragOp::dragDummy (Interface.cpp:175–179): "DragOp should be initialized with
+ * the button we are dragging from; for now use a dummy until we truly implement this
+ * as a drag event". A plain Control over the zero-sized Region. Built on first use
+ * because `new Control()` here would need GUI/Control.js at module-evaluation time
+ * across the Interface.js ↔ GUI/Control.js cycle (Control.js imports this module for
+ * Interface::SetTimer) — the same reason Scriptable.js keeps such cross-module pieces
+ * local (Scriptable.js:205).
  */
-export class ItemDragOp {
+let itemDragDummy = null;
+function getItemDragDummy() {
+	itemDragDummy ??= new Control(new Region());
+	return itemDragDummy;
+}
+
+/**
+ * ItemDragOp (Interface.h:252–266, Interface.cpp:181–204): the item lifted onto the
+ * cursor and its dragging icon, frame 1 of the inventory icon BAM, else frame 0.
+ * Upstream derives it from `Control::ControlDragOp` over the static dummy control
+ * (`: ControlDragOp(&dragDummy)`) whose GUI variable is "itembutton" (see the
+ * destructor below), and carries the upstream TODO (Interface.h:252–257): "there is no
+ * reason why this can't be generated directly from the inventory button drag event
+ * using the button value as the slot id to get the appropriate CREItem". The JS port
+ * extends `DragOp` directly instead of `ControlDragOp`: ControlDragOp lives in
+ * GUI/Control.js, which imports this module, so a top-level `extends ControlDragOp`
+ * would close a module-evaluation cycle. Nothing of the base's law is lost — this
+ * operation is never installed as a `Window.drag` (only Control::DragOperation does
+ * that), so `dropView` stays null and ~ControlDragOp (Control.h:97–115) sends no
+ * DragDropSource/DragDropDest action; its ~DragOp tail, telling the source view that
+ * the drag is over, runs unchanged below.
+ * Interface::DragItem also installs `cursor` as the game window's cursor
+ * (Interface.cpp:3154–3155); the JS host projects it at the pointer instead (rule 5,
+ * Window.cursor over services.getDraggedItem).
+ */
+export class ItemDragOp extends DragOp {
 	constructor(item, gameData) {
+		// Control.h:83–84 — ControlDragOp(&dragDummy), whose cursor is
+		// Control::DragCursor; replaced by the item icon below.
+		const dummy = getItemDragDummy();
+		super(dummy, dummy.dragCursor());
 		this.item = item;
 		const itm = gameData?.getItem(item.ItemResRef);
-		// upstream asserts the item exists; log the broken resref instead of aborting
+		// upstream asserts the item exists (Interface.cpp:183); log the broken resref
+		// instead of aborting (rule 12).
 		if (!itm) Log(LOG_LEVEL.ERROR, "Core", "Dragged item {} has no ITM", item.ItemResRef);
 		const icon = itm?.ItemIcon ?? "";
+		// Interface.cpp:184–189 — frame 1 (the "dragging" frame) of the icon BAM,
+		// falling back to any / the smaller icon at frame 0.
 		this.cursor = icon
 			? (gameData.getAnySprite(icon, -1, 1, true) ?? gameData.getBAMSprite(icon, -1, 0, true))
 			: null;
+		// Interface.cpp:195–196 — "FIXME: this VarName is not consistent": the dummy
+		// source control is bound to the GUI variable "itembutton", the only
+		// variable-binding an interface drag ever carries.
+		dummy.bindDictVariable("itembutton", INVALID_VALUE);
+	}
+
+	/** Source / Destination (Control.h:84–92). */
+	source() {
+		return this.dragView;
+	}
+
+	destination() {
+		return this.dropView;
+	}
+
+	/** ~ItemDragOp (Interface.cpp:199–204): `GetWindow(0, "WIN_INV")` and `Focus()` —
+	 * the drop may have moved the window focus (a modal or a submenu opened under the
+	 * cursor), so releasing the item on the cursor hands the focus back to the
+	 * inventory. The base "destructor" runs afterwards, matching the C++ destruction
+	 * order (derived body → ~ControlDragOp → ~DragOp). */
+	dispose() {
+		getWindow(0, "WIN_INV")?.focus();
+		super.dispose();
 	}
 }
 
-// Interface::DraggedItem (Interface.h:334): one item on the cursor for the whole core.
+// Interface::DraggedItem (Interface.h:334, a std::unique_ptr): one item on the cursor
+// for the whole core; clearing it runs ~ItemDragOp.
 const draggedItems = new WeakMap();
 
 /** GetDraggedItem (Interface.h:538). */
@@ -1024,8 +1085,14 @@ export function getDraggedItem(gameData) {
 	return draggedItems.get(gameData) ?? null;
 }
 
-/** ReleaseDraggedItem (Interface.cpp:3135–3139). */
+/**
+ * ReleaseDraggedItem (Interface.cpp:3135–3139): `DraggedItem = nullptr` runs
+ * ~ItemDragOp (the WIN_INV refocus above). The trailing
+ * `GetGameWindow()->SetCursor(nullptr)` is the documented host deviation: the view
+ * projects `getDraggedItem()?.cursor` at the pointer, so nothing has to be undone.
+ */
 export function releaseDraggedItem(gameData) {
+	draggedItems.get(gameData)?.dispose();
 	draggedItems.delete(gameData);
 }
 
@@ -1033,7 +1100,10 @@ export function releaseDraggedItem(gameData) {
 export function dragItem(item, gameData) {
 	const draggedItem = getDraggedItem(gameData);
 	// We should drop the dragged item and pick this up, we shouldn't have a valid
-	// DraggedItem at this point. Anyway, if there is still a dragged item, it is destroyed.
+	// DraggedItem at this point. Anyway, if there is still a dragged item, it is
+	// destroyed (Interface.cpp:3145–3148: the WARNING, then the owned CREItem and the
+	// unique_ptr go away — ~ItemDragOp included). JS has no manual delete: the item
+	// simply becomes unreachable, and dispose() runs the destructor's law.
 	if (draggedItem) {
 		Log(
 			LOG_LEVEL.WARNING,

@@ -505,6 +505,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	const manager = new WindowManager({
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
 		getDraggedItem: () => getDraggedItem(eng.gameData),
+		// Window.cpp:580–592 hands the right-press that hit no live control to
+		// Interface::ResetActionBar (Interface.h:723–727); boot owns the dictionary
+		// and the event flag, so the reset arrives through the boot result.
+		resetActionBar: () => eng.resetActionBar(),
 		// DI seams for the ported Button/ScrollBar draw chain (GetMilliseconds /
 		// HasFeature — Button.cpp:100, 113): the engine has no global core.
 		getMilliseconds: () => Date.now(),
@@ -960,6 +964,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const manager = new WindowManager({
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
 		getDraggedItem: draggedItem,
+		// Window.cpp:580–592 — see the main stack's bag above.
+		resetActionBar: () => eng.resetActionBar(),
 		// DI seams for the ported Button draw chain (GetMilliseconds / HasFeature —
 		// Button.cpp:100, 113): the engine has no global core, so the clock and the
 		// feature probe arrive through manager.services (decision r1018).

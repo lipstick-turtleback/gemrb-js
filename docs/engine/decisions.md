@@ -2096,3 +2096,83 @@ engine relaxed.
   the `InventoryCommon.py:45/80/800/811` + `GUICommonWindows.py:295–311` wiring
   that consume them, and `core->ResetActionBar()` for `GEM_MB_MENU` presses
   (`Window.cpp:582–584`).
+
+## 2026-11-24 — The item drag becomes a real drag operation, and a right-press resets the action bar (r1056)
+
+r1055 closed with three named gaps in this area; two of them are the subject of
+this round: the interface-level `ItemDragOp` — which existed since `1c79ab80` at
+reduced fidelity — and `core->ResetActionBar()` for `GEM_MB_MENU` presses
+(`Window.cpp:582–584`). `test/gui-actionbar-reset.test.js` (new, six cases)
+pins both. It imports `GUI/Control.js` **before** `core/Interface.js` on
+purpose: that is the module order that made a top-level `extends` across the
+Interface.js ↔ GUI/Control.js cycle throw a TDZ `ReferenceError`, so the file
+doubles as the regression pin for the loading law.
+
+- **The dragged item is a `DragOp`, not a bag of fields** (`Interface.h:252–266`,
+  `Interface.cpp:181–204`): upstream constructs it as
+  `ItemDragOp : Control::ControlDragOp` over `static Control dragDummy` — the
+  same TODO GemRB carries there ("there is no reason why this can't be generated
+  directly from the inventory button drag event") is inherited verbatim. The port
+  derives it from `DragOp` directly: `ControlDragOp` lives in `GUI/Control.js`,
+  which imports `Interface.js` for `Interface::SetTimer`, so a top-level
+  `extends ControlDragOp` would close a module-evaluation cycle (precedent for
+  call-time-only use: `Scriptable.js:205`). No law is lost by that — the class
+  comment spells out why: this operation is **never installed as
+  `Window.drag`** (only `Control::DragOperation` does that), so `dropView` stays
+  null and `~ControlDragOp` (`Control.h:97–115`) sends neither
+  `DragDropSource` nor `DragDropDest` behind its `if (dst)` guard. The test
+  registers both handlers on the source and asserts they stay silent, and asserts
+  a real control (`varName = "INV01"`) refuses the drag: `"itembutton"` exists on
+  the dummy alone, so acceptance is never an item-drop path.
+- **The dummy carries the upstream's only variable binding**
+  (`Interface.cpp:175–179, 195–196`): `BindDictVariable("itembutton",
+INVALID_VALUE)` runs **last** in the constructor, and the dummy is created
+  lazily on first drag because `new Control()` at module-evaluation time would
+  need `GUI/Control.js` across that cycle. Every drag shares that one instance,
+  mirroring the `static` member, and the test pins the shared identity, the
+  `"itembutton"` binding, and `INVALID_VALUE` as its value. The upstream FIXME
+  ("this VarName is not consistent") is quoted in the code comment, not fixed.
+- **The drag picture is frame 1, else frame 0** (`Interface.cpp:184–189`):
+  `GetAnySprite(icon, -1, 1)` — the "holding" frame of the inventory BAM —
+  falling back to `GetBAMSprite(icon, -1, 0)`. A missing ITM logs
+  `Dragged item {} has no ITM` (`ERROR`, owner `Core`) and leaves
+  `cursor = null`, matching upstream's move of a null sprite through; upstream
+  asserts there, we log (rule 12).
+- **`~ItemDragOp` refocuses the inventory** (`Interface.cpp:199–204`): the drop
+  can have moved the window focus under the cursor, so clearing the operation
+  looks `GUIScriptInterface::GetWindow(0, "WIN_INV")` up and `Focus()`es it.
+  `Interface::DraggedItem` is a `std::unique_ptr` (`Interface.h:334`), which
+  means the destructor runs on **both** paths that clear it —
+  `ReleaseDraggedItem` (`Interface.cpp:3135–3139`) and `DragItem`'s destroy-old
+  branch (`:3141–3156`, with the `Forgot to call ReleaseDraggedItem when leaving
+inventory (item {} destroyed)!` warning) — and the test pins both, including
+  that the JS `dispose()` override runs its own body **before** `super.dispose()`
+  so the C++ destruction order (derived → `~ControlDragOp` → `~DragOp`) holds.
+- **`GEM_MB_MENU` resets the action bar** (`Window.cpp:579–592`): in upstream's
+  shared `default:` arm a press that resolves to no subview is retargeted to
+  `target = this` and a press on a disabled subview is absorbed with
+  `return true`, and **both** call `core->ResetActionBar()`
+  (`Interface.h:723–727`) — right-clicking empty window chrome, or a greyed-out
+  control, drops a queued action and returns the bar to the standard row. The
+  action button never resets. The engine cannot reach the host's action state,
+  so the reset is the thin seam `this.manager?.services?.resetActionBar?.()`
+  (same pattern as `GameControl.js:504/1150`); `apps/game/gui-window.js` fills
+  both `WindowManager` service bags with `eng.resetActionBar()`, and `boot.js`
+  defines it once — `ActionLevel = UAW.STANDARD` + `EF_ACTION` — and also exports
+  it. Deleting `FormationPreset` alongside it is a port addition for the host's
+  action-bar projection. `Window::DispatchMouseDown`
+  (`Window.cpp:388–401`) now runs its whole tail for that retargeted press
+  (raise the window only for `GEM_MB_ACTION`, `TrySetFocus(this)`,
+  `trackingView = this`, `dragOrigin`), which is why a right-press on empty space
+  tracks the window and releasing it dispatches nothing (`:410–412`).
+- **Deviations recorded:** the reset sits in the port's `MouseDown` case rather
+  than in a shared `default:` arm — for `GEM_MB_MENU` the behavior is identical
+  and the null-target/disabled handling of the other event types already lives in
+  their own cases (`Window.js:421–431, 513, 533–537`). `Interface::ReleaseDraggedItem`
+  also does `GetGameWindow()->SetCursor(nullptr)` upstream; the JS host projects
+  the drag sprite at the pointer instead, so there is no cursor to clear (rule 5).
+  `boot.js` additionally clears `FormationPreset`.
+- **Still unported here:** the upstream `SetCursor`/`IE_CURSOR_SWAP` registry
+  half of the drag cursor, and the last gap r1055 named — the
+  `InventoryCommon.py`/`GUICommonWindows.py` call sites that consume
+  `DragItem`/`DropDraggedItem`/`IsDraggingItem` from GUI scripts.
