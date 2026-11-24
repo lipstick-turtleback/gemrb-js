@@ -1010,6 +1010,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		eng.closeContainer();
 	};
 	// GameControl::OnMouseUp closes the open container (Interface::CloseCurrentContainer).
+	// Only the DOM LootWin needs this host bookkeeping; the authored window is
+	// closed by Container.py's CloseContainerWindow from the GUI-behaviour loop.
 	eng.onContainerClose = () => {
 		if (!lootOpen) return;
 		lootOpen = null;
@@ -1017,6 +1019,18 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	eng.onContainerOpen = (actor, container) => {
 		registerPiles(); // Quick Loot can create the destination heap during this tick.
+		// Rule 11: when the authored pack carries it, Container.py's OpenContainerWindow
+		// (run by the engine's GUI-behaviour loop on DF_IN_CONTAINER,
+		// Interface.cpp:1957–1971) draws GUIW window 8 on the canvas window stack, so
+		// the DOM LootWin stays shut. Log which loot path ran (rule 12).
+		if (hudCanvas?.hasContainerWindow?.()) {
+			mainLogger.debug(
+				"GUI",
+				"loot: authored Container window 8 (Container.py) for {}",
+				container.getScriptName?.() ?? container,
+			);
+			return;
+		}
 		const obj = interactives.find((entry) => entry.container === container);
 		if (!obj) {
 			mainLogger.warning(
@@ -1026,6 +1040,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
+		mainLogger.debug("GUI", "loot: DOM LootWin fallback for {}", obj.name);
 		obj.items = pileItems(container);
 		lootOpen = { obj, actor };
 		renderLoot(obj);

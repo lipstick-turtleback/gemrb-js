@@ -638,3 +638,30 @@ test("CopyGroundPilesTo: only (-1,-1) means 'keep each pile's position' (Region.
 		[7, 8],
 	]);
 });
+
+test("UseContainer refuses without an armed container or a close approach and says why (Actions.cpp:5817, 5822)", () => {
+	const logs = [];
+	const runtime = {
+		log: (level, message) => logs.push([level, message]),
+		maxOperatingDistance: 40,
+	};
+	const sender = {
+		Type: 0 /* ST_ACTOR */,
+		getScriptName: () => "PC1",
+		released: 0,
+		releaseCurrentAction() {
+			this.released++;
+		},
+	};
+	// Interface::SetCurrentContainer (Interface.cpp:3494–3501) never armed this actor's
+	// container (an unselected actor, or the selection moved on): the action must not
+	// die silently (rule 12).
+	handler("usecontainer")(sender, {}, runtime);
+	assert.equal(sender.released, 1, "the blocking action is released");
+	assert.deepEqual(logs, [["warning", "UseContainer: no container selected for PC1"]]);
+	// 21 retries from the same spot (int2Parameter) is the upstream give-up threshold.
+	runtime.getCurrentContainer = () => ({ getScriptName: () => "Shelf1" });
+	handler("usecontainer")(sender, { int2Parameter: 21 }, runtime);
+	assert.equal(sender.released, 2);
+	assert.equal(logs[1][1], "UseContainer: could not get close enough to container Shelf1");
+});

@@ -51,8 +51,9 @@ import { createWindowLabel } from "./GUIClasses.js";
 import { createButtonLabel, setEncumbranceLabels, updateInventorySlot } from "./InventoryCommon.js";
 
 /** WINDOW_BOTTOM | WINDOW_HCENTER (GUIDefines.py) — the loot window's anchor. */
-const CONTAINER_WINDOW_POS = WindowPosition.Bottom | WindowPosition.Hmid;
-const CONTAINER_WINDOW_ID = 8;
+export const CONTAINER_WINDOW_POS = WindowPosition.Bottom | WindowPosition.Hmid;
+/** The GUICommon pack's Container window (Container.py:16–21). */
+export const CONTAINER_WINDOW_ID = 8;
 const ANIM_STACK_BYTES = 0x8000; // GetSlots(pc, 0x8000) — the backpack slot type
 
 /** Container.py module state. */

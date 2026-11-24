@@ -1844,3 +1844,89 @@ pin: PartyID/autoselect lookup, slot-row flags, both move directions, sound
 precedence, gold/full/rollback, control colors, all encumbrance branches,
 CreateLabel, BG2/PST/IWD2 window geometry and state, scrolling/icon shading,
 take/drop/leave, and the selected-PC/cleanup/DF_IN_CONTAINER loop).
+
+## 2026-11-24 — CHUImporter becomes the host's window factory; authored loot window reaches the player (r1053)
+
+- **The factory finally has a consumer** → `apps/game/gui-window.js`
+  (`openHudCanvas`): `manager.setGUIFactory(new CHUImporter(services))`, which
+  also hands the factory back the manager (`WindowManager.setGUIFactory`,
+  `WindowManager.cpp:87–100` mirrors `SetGUIFactory` + `SetWindowManager`).
+  The factory's only resource need is a synchronous byte read —
+  `getBytes: (ref, type) => eng.scheduler.getBytesSync(ref, type)` — the JS
+  mirror of `ResourceManager::GetResourceStream`
+  (`core/ResourceManager.cpp:166`): lazy, on first use, no prefetch guessing
+  (rule 11). A `LoadWindow` for a pack not yet parsed re-parses the CHU; the
+  early return fires only when the requested pack already is `winPack`
+  (`CHUImporter.cpp:41–116`).
+- **Chain now live end to end**: GUIScript `LoadWindow`
+  (`GUIScript.cpp:527–529`) → `GUIFactory.loadWindowPack(ref)` →
+  `getWindow(id)` → `createWindowFromChu`, whose contract is pinned headlessly:
+  unparseable pack → `Log(ERROR, "GUI", "LoadWindow {}: window pack {} is
+unavailable")` + `null`; alias lookup by `(pack, id)` then by `id`, a
+  missing scripting alias logs a WARNING; the window arrives with
+  `WindowFlags.AlphaChannel` OR-ed on, positioned and focused.
+- **Authored window 8 replaces the DOM LootWin**: `bindContainer(windowServices)`
+  makes the r1052 `Container.js` script run for real, so a container click
+  loads `GUICommon`'s window 8 at `WINDOW_BOTTOM | WINDOW_HCENTER`
+  (`Container.py:16–21`). The DOM loot panel survives only as a
+  **capability-gated fallback** — `hudCanvas.hasContainerWindow()` asks the
+  parsed pack whether window 8 exists at all. It cannot be a state check:
+  `Interface::SetCurrentContainer` (`Interface.cpp:3494–3501`) fires
+  `onContainerOpen` before `updateContainerBehaviour` gets to run
+  `OpenContainerWindow`, so any runtime-state gate would race. One UI law
+  (rule 11): the fallback exists only for packs without the authored window.
+- **Real-disc CHU census for window 8** (BG2 demo, read by the new pin):
+  `GUIW` frame `{x:80, y:510, w:640, h:90}` with **19** controls (clock button
+  62 present); `GUIW10` frame `{x:-112, y:502, w:1024, h:98}` with **18**
+  (no 62). Control `268435510` = `0x10000036` is the **authored** gold LABEL —
+  matching `window.getControl(0x10000036)?.setText(String(partyGold))` — while
+  the encumbrance labels `0x10000045`/`0x10000046` are runtime-created, exactly
+  as `Container.py`'s `CreateLabel` calls imply.
+- **svc probe duality (accepted host-seam accommodation):** the ported scripts
+  ask about the game in two spellings of one law —
+  `Container.js`/`CommonTables.js` import the `GameCheck` **functions** that
+  read `svc.gameType` (`GameCheck.py:13–63`), while `Clock.js`,
+  `MenuWindow.js`, `PortraitWindow.js` and `GUICommonWindows.js` read the
+  **boolean fields** `svc.isPST` / `isBG2OrEE` / … . The host evaluates one
+  probe object from `eng.gameType` and publishes both families, so there is a
+  single source of truth behind the two shapes.
+- **`svc.gameControl` must be the core `GameControl` view**, not an ad-hoc
+  object: `GUICommon.py:770` creates `GameControl = GUIClasses.GView(ID=0,
+SCRIPT_GROUP="GC")`, i.e. the engine's own GameControl window. A bare proxy
+  installed with `setEventProxy` would swallow keystrokes — `Window.keyPress`
+  forwards to the proxy (`Window.js:351`) and `View.dispatchEvent` only
+  re-dispatches through it (`View.js:143–158`); a proxy without `onKeyPress`
+  loses the key silently (rule 12). The host therefore passes
+  `eng.control` (`core/GUI/GameControl.js`).
+- **Rule 12 sweep, and the stale harness it exposed:** `usecontainer` had two
+  silent early returns; both now log upstream's own refusal text — no container
+  armed (`Actions.cpp:5817`) and "could not get close enough"
+  (`Actions.cpp:5822`). Making them audible surfaced that the real-disc
+  `boot-scripts.test.js` loot case clicked with an **unselected** PC, which the
+  faithful `SetCurrentContainer` selected-PC guard added in r1052
+  (`Interface.cpp:3494–3501`) correctly refuses: a real panel click always
+  comes from the first selected PC. The harness now selects the actor it
+  clicks with; the engine behavior was right and stays untouched.
+- **Exports** (`packages/engine/src/index.js`): `CHUImporter`, `parseChu`,
+  `createWindowFromChu`, `CHU_CONTROL` and `CONTAINER_WINDOW_ID` /
+  `CONTAINER_WINDOW_POS`, so the host imports its public API instead of deep
+  paths. `getSystemVariable` on the host serves `SV_WIDTH`/`SV_HEIGHT` from
+  the host screen size and logs any other id rather than guessing;
+  `hasResource` is deliberately **not** provided yet — `GUIScript`'s
+  `HasResource` takes `ie_restype` RES ids while `eng.gameData.exists` takes
+  SClassIDs, and a half-mapped table would be a silent failure waiting to
+  happen; it lands with a real transcribed table.
+- **Deviation recorded:** the scripting alias table is process-global
+  (`GUIScriptInterface.js` ← `View.cpp:749–770`), so two engines in one Node
+  process contend for `("GUIW10", 8)`. Refusals are logged (rule 12); tests
+  use per-test pack names.
+
+Pinned by `gui-loadwindow.test.js` (8 pins: byte-synthesized packs prove the
+unavailable-pack ERROR + null, alias registration and the missing-alias
+WARNING, the AlphaChannel/position/focus tail, and the linked textarea +
+scrollbar records decoding; plus the real-disc `GUIW`/`GUIW10` window-8 pin
+with control ids, scrollbar types, control counts and frame widths),
+`actionlinks-sweep.test.js` (both `UseContainer` refusals log and release the
+blocking action) and the real-disc `boot-scripts.test.js` loot case (approach
+required, locked container gives feedback and never opens, unlocked opens and
+arms the trap check for the selected PC).

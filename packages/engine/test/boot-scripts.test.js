@@ -166,6 +166,9 @@ test("opening containers require approach and run the engine lock and trap check
 }, async () => {
 	const { eng, map, pc, tick } = await bootArena();
 	map.Scripts.fill(null);
+	// Interface::SetCurrentContainer (Interface.cpp:3494–3501) arms a container only
+	// for the first selected PC — a real panel click comes from a selected actor.
+	eng.game.selectActor(pc, true);
 	const shelf = map.tileMap.getContainer("Shelf1");
 	const opened = [];
 	const trapCalls = [];

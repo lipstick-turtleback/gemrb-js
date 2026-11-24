@@ -9,6 +9,7 @@ import {
 	ButtonFlags,
 	ButtonState,
 	bindActionsWindow,
+	bindContainer,
 	bindLoadWindow,
 	bindMenuWindow,
 	bindMessageWindow,
@@ -18,6 +19,8 @@ import {
 	bindSaveWindow,
 	bindStoreShoppingWindow,
 	bindStoreStealWindow,
+	CHUImporter,
+	CONTAINER_WINDOW_ID,
 	ControlAction,
 	ControlType,
 	closeInventoryWindow,
@@ -33,6 +36,13 @@ import {
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 	initInventoryWindow,
+	isBG1,
+	isBG2,
+	isBG2OrEE,
+	isGemRBDemo,
+	isIWD1,
+	isIWD2,
+	isPST,
 	LabelFlags,
 	LOG_LEVEL,
 	ModalShadow,
@@ -45,6 +55,8 @@ import {
 	SClassID,
 	ScrollView,
 	STRING_FLAGS,
+	SV_HEIGHT,
+	SV_WIDTH,
 	TextContainer,
 	TextEditFlags,
 	updateActorDescription,
@@ -523,18 +535,30 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	}
 	// Interface::GetFont seam + BAM-cache fallback, same as the DOM path.
 	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
-	const createWindow = (index) =>
-		createWindowFromChu(chu, index, {
-			windowManager: manager,
-			getString: (r) => eng.getString(r),
-			getFont,
-			// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24).
-			getButtonFont: () => eng.getButtonFont?.() ?? null,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			getAnimationFactory: eng.cache.peekBamFactory,
-			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
-			hasFeature,
-		});
+	// ONE service set for both CHU window builders: the host's direct panes below
+	// and the CHUImporter the GUIScript LoadWindow seam uses (r1053).
+	const windowCreateServices = {
+		windowManager: manager,
+		getString: (r) => eng.getString(r),
+		getFont,
+		// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24).
+		getButtonFont: () => eng.getButtonFont?.() ?? null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+		hasFeature,
+		// GUIFactory::LoadWindowPack (GUIFactory.cpp:14–22) needs the pack's bytes:
+		// the synchronous GameData read mirrors ResourceManager::GetResourceStream
+		// (ResourceManager.cpp:166), the same lazy read the GUIScript LoadWindow
+		// binding goes through upstream (no prefetch, rule 11).
+		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+	};
+	const createWindow = (index) => createWindowFromChu(chu, index, windowCreateServices);
+	// WindowManager::SetGUIFactory (WindowManager.h) hands the window stack its CHU
+	// reader, so GUIScript LoadWindow (GUIScript.cpp:503–533 → WindowManager.cpp:87–100)
+	// opens authored pack windows — GUICommon window 8 (Container.py) first — on this
+	// same manager and the game's draw loop paints them (rule 11: one window stack).
+	manager.setGUIFactory(new CHUImporter(windowCreateServices));
 	const menuWin = createWindow(menuIndex);
 	const partyWin = createWindow(partyIndex);
 	// WindowManager::LoadWindow (WindowManager.cpp:87–100): after the CHU load
@@ -666,6 +690,55 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	/** GamePause (GUIScript.cpp): 0/unset = unpause, 1 = pause, 2 = toggle. */
 	const gamePause = (mode) =>
 		eng.setPause(mode === 2 ? !eng.isPaused() : mode === 1, { forced: true });
+	/** GetSystemVariable (GUIScript.cpp:7481–7494) — the screen dimensions the GUI
+	 * scripts ask for; anything else is reported and answered with 0 (rule 12). */
+	const getSystemVariable = (id) => {
+		const size = services.getScreenSize?.() ?? { w: 0, h: 0 };
+		if (id === SV_WIDTH) return size.w ?? 0;
+		if (id === SV_HEIGHT) return size.h ?? 0;
+		mainLogger.warning("GUI", "GetSystemVariable({}) unsupported by the host", id);
+		return 0;
+	};
+	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
+	// GameCheck functions over svc.gameType (Container.js) and plain fields
+	// (svc.isIWD2 in Clock.js) — so both are derived from the same GameCheck law
+	// here and can never disagree.
+	const gameProbe = { gameType: eng.gameType };
+	/** The ported GUIScripts' GemRB-module seam (see GUIScripts/Container.js's
+	 * header): upstream the scripts call the C++ facade directly; the host injects
+	 * the same functions, and loadWindow goes through the CHUImporter above so a
+	 * script-opened window lands on THIS manager (WindowManager.cpp:87–100). */
+	const windowServices = {
+		gs: eng.guiScript,
+		game: eng.game,
+		// GameCheck reads GemRB.GameType directly.
+		gameType: eng.gameType,
+		isEE: eng.isEE,
+		isBG1: isBG1(gameProbe),
+		isBG2: isBG2(gameProbe),
+		isBG2OrEE: isBG2OrEE(gameProbe),
+		isGemRBDemo: isGemRBDemo(gameProbe),
+		isIWD1: isIWD1(gameProbe),
+		isIWD2: isIWD2(gameProbe),
+		isPST: isPST(gameProbe),
+		// GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot.
+		getWindowPack: () => chuName,
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? chuName, pos),
+		getView: hudView,
+		getFont,
+		getString: (ref) => eng.getString(ref),
+		getSystemVariable,
+		// Container.py:128 ContainerWindow.SetEventProxy(GUICommon.GameControl) —
+		// GUICommon.py:770's GC view IS the core GameControl, which here is the same
+		// View-derived instance the host feeds the EventMgr taps.
+		gameControl: eng.control ?? services.gameControl ?? null,
+		gamePause,
+		// Sound is the host's no-op seam (boot-plan); the call still reaches it.
+		playSound: (path, ...rest) => bottomServices?.playSound?.(path, ...rest) ?? false,
+	};
+	// RunFunction (Interface.cpp:754) calls a GUIScript's functions with no
+	// arguments, so the host binds the facade once per HUD (r1053 bind site).
+	bindContainer(windowServices);
 	const hudServices = hud && {
 		...hud,
 		// GameControlLocateActor (GameControl.cpp:1211–1220) → the host's locate seam.
@@ -814,6 +887,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		},
 		openDialogButton,
 		closeDialogButton,
+		/** Whether the authored pack carries GUICommon window 8, i.e. Container.py
+		 * can open the loot window on the canvas (Container.py:23–50; the host keeps
+		 * its interim DOM LootWin only for packs without it). */
+		hasContainerWindow: () => winIndexFor(CONTAINER_WINDOW_ID) >= 0,
 		// Upstream only re-anchors windows on a video-mode change through a
 		// GUIScript window reload (the WindowManager.cpp:66 TODO: "changing
 		// screen size should adjust window positions too" — no live

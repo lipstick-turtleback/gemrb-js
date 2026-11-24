@@ -6598,10 +6598,21 @@ export const actionLinksBatch = [
 			}
 			const container = runtime.getCurrentContainer?.(actor);
 			if (!container) {
+				// Actions.cpp:5817 — only Interface::SetCurrentContainer (Interface.cpp:3494–3501)
+				// arms this for the first selected PC, so a command from an unselected actor
+				// (or one superseded by a new selection) lands here and must say so.
+				runtime.log?.(
+					"warning",
+					`UseContainer: no container selected for ${sender.getScriptName?.()}`,
+				);
 				sender.releaseCurrentAction();
 				return;
 			}
 			if (action.int2Parameter > 20) {
+				runtime.log?.(
+					"warning",
+					`UseContainer: could not get close enough to container ${container.getScriptName?.()}`,
+				); // Actions.cpp:5822
 				sender.releaseCurrentAction(); // could not get close enough
 				return;
 			}
