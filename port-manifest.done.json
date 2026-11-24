@@ -4935,6 +4935,13 @@
 			"status": "verified",
 			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). Deviation: TextArea SetBackground(None) is a host no-op; ColorWhitish is defined locally (GUIDefines.py:71) since the engine Color table has no such entry. Still ahead: host svc wiring in apps/game and the WED small-map load into Map::SmallMap.",
 			"tests": ["packages/engine/test/gui-guima.test.js"]
+		},
+		{
+			"source": "GUIScripts/Console.py:12–117 + plugins/GUIScript/GUIScript.cpp:2103–2111 (CreateView IE_GUI_CONSOLE)",
+			"target": "packages/engine/src/GUIScripts/Console.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1044: the debug console window as engine code — OnLoad (console.chu: Invisible|Borderless|AlphaChannel OR, DESTROY_ON_CLOSE NAND, WIN_CON alias, translucent black window background, History: label, control 0 replaced by the Console control over the history TextArea with CONSOLE_CTL alias and OnFocus→focus, output control 1 as autoscrolling CONSOLE alias with the same background), ToggleConsole (close when visible, focus when hidden, silent outside a game), the gps/sps/mta/debug/cast/cc/ci/cv/ex/ev shorthands over GemRB seams, and Exec with the stdout capture (white cmd header + green/red output lines) driven by the host evaluation seam; createView gained the IE_GUI_CONSOLE branch. Marked deviation: upstream eval() has a live Python runtime, so the port takes evalConsoleCommand(cmd, scope, write) and logs a dropped command when absent; the Ctrl+Space hotkey registration (Interface.cpp:665–671) still awaits the Interface init port.",
+			"tests": ["packages/engine/test/gui-console-window.test.js"]
 		}
 	]
 }

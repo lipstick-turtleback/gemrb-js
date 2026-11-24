@@ -3,6 +3,7 @@
 // window scripts use (the shared scrollbar template, ReplaceSubview/CreateSubview
 // and the CreateView control factory of GUIScript.cpp:1984–2116).
 
+import { Console } from "../core/GUI/Console.js";
 import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { MapControl } from "../core/GUI/MapControl.js";
 import { ScrollBar } from "../core/GUI/ScrollBar.js";
@@ -46,6 +47,7 @@ export function createScrollbarTemplate(getAnimationFactory) {
  *   TEXTAREA  { font }
  *   MAP       { label }              — the linked note TextEdit
  *   WORLDMAP  { font, anim, normal, selected, notVisited }
+ *   CONSOLE   { textArea, consoleServices } — the history area + Console services
  * @returns {import("../core/GUI/View.js").View}
  */
 export function createView(id, type, frame, services = {}, args = {}) {
@@ -84,6 +86,10 @@ export function createView(id, type, frame, services = {}, args = {}) {
 			}
 			break;
 		}
+		case ViewType.CONSOLE:
+			// GUIScript.cpp:2103–2111 — Console(rgn, GetView<TextArea>(pyta)).
+			view = new Console(frame, args.textArea ?? null, args.consoleServices ?? services);
+			break;
 		default:
 			// GUIScript.cpp:2100–2102 — every other type is a bare View.
 			view = new View(frame);

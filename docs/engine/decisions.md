@@ -1510,3 +1510,38 @@ note editor BG2 set/remove/cancel + IWD2 replacement/centering + missing GUIMAP;
 and MoveToNewArea's guards, FROMMAP fallback, zero-time, seconds/strings and PST
 paths). Still ahead: the `apps/game` svc adapter wiring and the WED small-map
 load into `Map::SmallMap`.
+
+## 2026-11-24 — Console.py ported; CreateView IE_GUI_CONSOLE branch (r1044)
+
+The debug console window, its toggle and its command shorthands are engine code
+now, on top of the r1029 Console control.
+
+- **Console** → `GUIScripts/Console.js` (`Console.py:12–117`): `onLoad` loads
+  `console.chu` window 0 at WINDOW_TOP|WINDOW_HCENTER, ORs
+  INVISIBLE|BORDERLESS|ALPHA_CHANNEL, NANDs DESTROY_ON_CLOSE off, aliases
+  `WIN_CON`, paints the window with `{0,0,0,200}`, fills the History: label
+  (control 2), replaces control 0 with the Console control over the history
+  TextArea (control 3) aliased `CONSOLE_CTL`, 1 and focuses it on GainedFocus,
+  and aliases the autoscrolling output area (control 1) as `CONSOLE`, 1 with
+  the same background. `toggleConsole` closes a visible window and focuses a
+  hidden one (silent outside a game). `gps/sps/mta/debug/cast/cc/ci/cv/ex/ev`
+  mirror the module-level Python helpers over GemRB seams (`consoleScope`
+  binds them for one evaluation, `gps` writes its value into the capture like
+  `print`). `exec` runs one line through `evalConsoleCommand(cmd, scope,
+write)` and appends `[color=ffffff]cmd: [/color][color=00ff00]out[/color]`
+  lines to the `CONSOLE`, 1 TextArea — or the same header in red plus an error
+  log when the evaluation throws.
+- **CreateView** (`GUIScript.cpp:2103–2111`): the IE_GUI_CONSOLE branch builds
+  `Console(frame, textArea, services)`; `consoleServices(svc)` supplies the
+  history `gamePath` and routes `runFunction("Console", "Exec")` into `exec`.
+- **Deviations:** upstream evaluates with a live Python runtime; the port takes
+  an explicit `evalConsoleCommand` seam (a missing seam logs and drops the
+  command, marked as a port addition), and the Console control's own
+  constructor services stay injected as in r1029. The Ctrl+Space registration
+  (`Interface.cpp:665–671`) belongs to the Interface init port and is still
+  not wired.
+
+Pinned by `gui-console-window.test.js` (10 pins: window flags/background/
+aliases/focus, the missing pack, toggle close/focus and outside-a-game, Exec
+success/error/missing seam, consoleServices dispatch, the ten shorthands with
+exact seam arguments, and their missing-seam logging).

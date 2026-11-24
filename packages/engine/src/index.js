@@ -856,6 +856,12 @@ export {
 	toggleGUIHidden,
 } from "./GUIScripts/CommonWindow.js";
 export {
+	consoleScope,
+	exec as execConsoleCommand,
+	onLoad as initConsoleWindow,
+	toggleConsole,
+} from "./GUIScripts/Console.js";
+export {
 	createScrollbarTemplate,
 	createView,
 	replaceSubview,
