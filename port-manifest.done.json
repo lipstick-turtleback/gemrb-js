@@ -4956,6 +4956,13 @@
 			"status": "verified",
 			"notes": "r1046: the Play Movies window as engine code — OnLoad (GUIMOVIE window 0, list control 0, play/credits/done buttons 2/3/4, MOVIDESC filtered by the game variables named in its rows into the TextArea options, GTextArea.SetOptions = TextArea_SetOptions + SetVarAssoc(MovieIndex, 0), button strrefs 17318/15591/11973, PlayPress/CreditsPress/Close handlers, MakeEscape hotkey, window Focus), PlayPress (MovieIndex as a countdown over the enabled rows, PlayMovie(resref, 1)) and CreditsPress (BG1/BG2: close + SetNextScript(GUISONGS), else PlayMovie(CREDITS, 1)). New GUIScript bindings: textAreaSetOptions (list of strings/strrefs → selectable {value: index, text} spans, bad items refused with a log) and controlSetVarAssoc (BindDictVariable with optional range over the GUI dictionary; sliders keep the variable as a multiplier via updateState + position). Both sit on the already-ported Control.BindDictVariable/updateDictValue and TextArea.setSelectOptions/updateState paths. GUISONGS.py is the next sibling (needs LoadMusicPL + HasTOB).",
 			"tests": ["packages/engine/test/gui-movie.test.js"]
+		},
+		{
+			"source": "GUIScripts/GUISONGS.py:1–61",
+			"target": "packages/engine/src/GUIScripts/GUISONGS.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1047: the songs jukebox window (same GUIMOVIE pack) as engine code — OnLoad picks MUSIC with ColOffset 1 and CreditsRef \"credits\" on BG1, SONGLIST with ColOffset 0 and \"endcrdit\" on BG2/EE, lists column 0 from ColOffset to the row count through TextArea_SetOptions + SetVarAssoc(MovieIndex, 0), sets the play/credits/done texts and binds PlayPress/CreditsPress/DonePress (no default/escape hotkeys upstream). PlayPress reads row MovieIndex+ColOffset and column 1−ColOffset for the LoadMusicPL playlist resref; CreditsPress plays the credits movie; DonePress closes and sends Start2 when hasTOB, else Start. Playback and music remain host seams (services.playMovie / the music player), sounds skipped per the boot plan.",
+			"tests": ["packages/engine/test/gui-songs.test.js"]
 		}
 	]
 }

@@ -1626,3 +1626,25 @@ Pinned by `gui-movie.test.js` (7 pins: the filtered option list + MovieIndex
 binding + button texts/hotkey, the countdown play selection incl. out-of-range,
 credits on BG1/BG2 vs other games, missing window/table refusals, the options
 strref/string/bad-input law, and the var association with range clamping).
+
+## 2026-11-24 — GUISONGS.py ported (r1047)
+
+- **GUISONGS** → `GUIScripts/GUISONGS.js` (`GUISONGS.py:1–61`): the songs
+  jukebox reuses the GUIMOVIE pack. `onLoad` picks BG1 `MUSIC` (ColOffset 1,
+  credits `"credits"`) or BG2/EE `SONGLIST` (ColOffset 0, credits
+  `"endcrdit"`), lists column 0 from ColOffset to the row count via the
+  r1046 `TextArea_SetOptions` + `SetVarAssoc("MovieIndex", 0)` bindings, sets
+  the three button texts and binds the handlers (upstream adds neither
+  MakeDefault nor MakeEscape here). `playPress` reads row
+  `MovieIndex + ColOffset`, column `1 − ColOffset` for the `LoadMusicPL`
+  playlist resref; `creditsPress` plays the credits movie; `donePress` closes
+  and continues with `Start2` under ToB, else `Start`.
+- **Note:** on BG1 the option list is literally column 0 (playlist resrefs),
+  because upstream keeps the one `GetValue(i, 0)` expression for both table
+  layouts — a deliberate faithful quirk, pinned by the tests.
+- **Deviations:** playback/music stay host seams (`svc.playMovie`,
+  `svc.loadMusicPL`); the module keeps its globals and exposes `songsState()`.
+
+Pinned by `gui-songs.test.js` (6 pins: BG2 list/binding/button texts, BG2 row
+→ playlist, BG1 ColOffset list and column swap, credits per game family,
+DonePress ToB vs SoA, missing window/table refusals).
