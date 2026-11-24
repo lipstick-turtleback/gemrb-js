@@ -934,6 +934,12 @@ export {
 } from "./GUIScripts/GUIMA.js";
 export { moveToNewArea } from "./GUIScripts/GUIMACommon.js";
 export {
+	creditsPress as movieCreditsPress,
+	movieState,
+	onLoad as initMovieWindow,
+	playPress as playMoviePress,
+} from "./GUIScripts/GUIMOVIE.js";
+export {
 	bindOptionsWindow,
 	gameplayOptionDefaults,
 	openFeedbackOptions,

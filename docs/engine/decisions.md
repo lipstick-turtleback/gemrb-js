@@ -1594,3 +1594,35 @@ background/modal/text, the epilogue picture button, demo skip, empty table name
 reactivation, IWD chapter ID + count hack, Close→destroy handler + sound +
 reactivation, `25ecred` → QuitGame, demo-vs-blank paragraph joins, missing
 GUICHAP, and the chapter-text padding/scroll law with the logged null refusal).
+
+## 2026-11-24 — GUIMOVIE.py ported; Control_SetVarAssoc + TextArea_SetOptions bindings (r1046)
+
+- **GUIMOVIE** → `GUIScripts/GUIMOVIE.js` (`GUIMOVIE.py:1–60`): the Play Movies
+  window as engine code over the `svc` seam. `onLoad` builds the list from the
+  MOVIDESC rows whose game variable is 1 (column 0 strrefs), installs it via
+  `TextArea_SetOptions` + `SetVarAssoc("MovieIndex", 0)`, sets the play/credits/
+  done texts (17318/15591/11973), binds the three handlers, makes Escape the
+  done hotkey and focuses the window. `playPress` treats MovieIndex as a
+  countdown through the enabled rows and plays the hit with `PlayMovie(res, 1)`;
+  `creditsPress` closes the window and switches to the `GUISONGS` script on
+  BG1/BG2, otherwise plays `CREDITS`.
+- **Control_SetVarAssoc** → `controlSetVarAssoc` in
+  `plugins/GUIScript/GUIScript.js` (`GUIScript.cpp:1854–1885`): value → uint32
+  (or INVALID_VALUE for non-numbers), optional range, `BindDictVariable` over
+  the GUI dictionary; a slider then adopts the dictionary value through
+  `updateState` and re-writes the variable as `value × position`. The control
+  side (`BindDictVariable`, `updateDictValue`, `setValue`) already existed.
+- **TextArea_SetOptions** → `textAreaSetOptions` (`GUIScript.cpp:4695–4740`):
+  a list of strings or strrefs becomes `setSelectOptions([{value: index,
+text}], false)`; a number resolves through `GetString`, and any other item
+  type refuses the whole call with an error log (upstream returns NULL, which
+  surfaces as a Python exception — rule 12 wants the reason in the console).
+- **Deviations:** movie playback is a host seam (`svc.playMovie`, already the
+  engine's `services.playMovie` path); the module keeps its upstream globals
+  (`movieWindow`, `textAreaControl`, `moviesTable`) and exposes them through
+  `movieState()` for hosts/tests.
+
+Pinned by `gui-movie.test.js` (7 pins: the filtered option list + MovieIndex
+binding + button texts/hotkey, the countdown play selection incl. out-of-range,
+credits on BG1/BG2 vs other games, missing window/table refusals, the options
+strref/string/bad-input law, and the var association with range clamping).

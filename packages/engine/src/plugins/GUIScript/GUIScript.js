@@ -18,9 +18,10 @@ import { getPaperdollImages, WeaponType } from "../../core/CharAnimations.js";
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
-import { ControlAction } from "../../core/GUI/Control.js";
+import { ControlAction, ControlType, INVALID_VALUE } from "../../core/GUI/Control.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { SpriteAnimation } from "../../core/GUI/GUIAnimation.js";
+import { getGuiDictionary } from "../../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { BitOp, GFFlags } from "../../core/globals.js";
 import {
@@ -955,6 +956,49 @@ export function textAreaSetChapterText(gs, ta, text) {
 	const textSpeed = gs?.gameData?.getTextSpeed?.() ?? 0;
 	const ticksPerLine = Math.trunc(11.0 * heightScale * widthScale * textSpeed);
 	ta.scrollToY(-ta.contentHeight(), lines * ticksPerLine);
+	return null;
+}
+
+/** GemRB.TextArea_SetOptions (GUIScript.cpp:4695–4740) — a Python list of strings
+ * or strrefs becomes the TextArea's selectable options (value = list index). */
+export function textAreaSetOptions(gs, ta, list) {
+	if (!ta) return scriptError("TextArea_SetOptions", "no text area");
+	if (!Array.isArray(list)) return scriptError("TextArea_SetOptions", "options are not a list");
+	const options = [];
+	for (const [i, item] of list.entries()) {
+		let text;
+		if (typeof item === "number") text = gs?.getString?.(item) ?? "";
+		else if (typeof item === "string") text = item;
+		else return scriptError("TextArea_SetOptions", `option ${i} is neither a string nor a strref`);
+		options.push({ value: i, text });
+	}
+	ta.setSelectOptions(options, false);
+	return null;
+}
+
+/** GemRB.Control_SetVarAssoc (GUIScript.cpp:1854–1885) — bind a GUI dictionary
+ * variable (and optionally a value range) to the control; SetValue then mirrors
+ * the value into the dictionary. Sliders keep the variable as a multiplier. */
+export function controlSetVarAssoc(
+	gs,
+	control,
+	varName,
+	value,
+	min = INVALID_VALUE,
+	max = INVALID_VALUE,
+) {
+	if (!control) return scriptError("Control_SetVarAssoc", "no control");
+	let val = INVALID_VALUE;
+	if (typeof value === "number") val = value >>> 0;
+	const name = String(varName ?? "");
+	const dict = getGuiDictionary();
+	const realVal = dict.get(name) ?? 0;
+	control.bindDictVariable(name, val, min !== INVALID_VALUE ? [min, max] : null);
+	// restore variable for sliders, since it is only a multiplier for them
+	if (control.ControlType === ControlType.SLIDER) {
+		control.updateState(realVal);
+		dict.set(name, (val * control.getPosition()) >>> 0);
+	}
 	return null;
 }
 
