@@ -2489,3 +2489,27 @@ Pinned by `packages/engine/test/gui-spellbook-window.test.js` (7 tests) on a rec
 CHUI-window stand-in — the window scripts stay testable headlessly, and the stand-in mirrors
 the real `setFlags`/`bindDictVariable` semantics rather than shortcutting them. What the
 player still cannot do is click it: the CHUI panes receive no pointer events (boot-plan item 7).
+
+## 2026-11-24 — round 1063: authored-window key guard restored; host Close shortcut deleted; engine vocabulary swept
+
+The CHU input audit found one concrete `Window::OnKeyPress` divergence. GemRB
+checks `View::IgnoreEvents` first and returns `false` before Escape, root scrolling,
+or the event-proxy fallback (`core/GUI/Window.cpp:673–695`). The port checked Escape
+first, so a directly dispatched key could close an event-ignoring authored window.
+`Window.onKeyPress` now follows the upstream order and logs the ignored key at DEBUG;
+`gui-control-window.test.js` pins that neither the Closed handler nor the proxy runs
+until the flag is cleared.
+
+The host also projected an invented floating **Close** button outside the authored
+CHU layout for inventory, record and options windows. It duplicated engine-owned
+Escape/authored close behavior and was not a GemRB control, so its creation, modal
+disable bookkeeping, pointer exclusion and CSS are deleted. Authored controls and
+the engine key path remain the only close routes.
+
+The universal-engine vocabulary sweep removed the last explicit storage API name
+from `MainLogger.js` and the platform-specific renderer name from `Video.js`;
+engine source now describes persisted configuration and the injected host video
+plugin without naming a browser implementation. `gui-draw-chain.md` is corrected
+to the r1022 back-buffer coordinate law (window-local drawing, screen-space events),
+the r1059 ported window frame, and the r1024 TextEdit caret instead of retaining
+superseded direct-to-screen claims.

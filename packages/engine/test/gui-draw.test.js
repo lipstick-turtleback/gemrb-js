@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GlobalTimer } from "../src/core/GlobalTimer.js";
 import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
@@ -393,6 +394,40 @@ test("WindowManager::DrawWindows draws back-to-front with gameWin, fade and occl
 		],
 	);
 	assert.equal(video.drawingBuffer, wm.hudBuf);
+});
+
+test("WindowManager owns the transparent color GlobalTimer fades", () => {
+	const first = new WindowManager();
+	const second = new WindowManager();
+	assert.deepEqual(first.fadeColor, new Color(0, 0, 0, 0));
+	assert.notEqual(first.fadeColor, second.fadeColor);
+	assert.notEqual(first.fadeColor, ColorBlack);
+
+	const timer = new GlobalTimer({ windowManager: first });
+	timer.setFadeToColor(2);
+	timer.doFadeStep(1);
+	assert.equal(first.fadeColor.a, 127);
+	assert.equal(second.fadeColor.a, 0);
+	assert.equal(ColorBlack.a, 255, "the shared named black is never mutated");
+});
+
+test("DrawWindows keeps the screen fade when the host already drew the world", () => {
+	const video = fakeVideo(100, 100);
+	const manager = new WindowManager({ gameWindowDrawnExternally: true });
+	manager.gameWin.setVisible(true);
+	manager.gameWin.backgroundColor = new Color(10, 20, 30, 255);
+	manager.fadeColor = new Color(0, 0, 0, 128);
+	const previous = WindowManager.CursorMouseUp;
+	WindowManager.CursorMouseUp = { Frame: { w: 1, h: 1 } };
+	try {
+		manager.drawWindows(video);
+		assert.equal(video.rects.length, 1, "the external world is not painted again");
+		assert.equal(video.rects[0].color.a, 128);
+		assert.equal(video.rects[0].flags, BlitFlags.BLENDED);
+		assert.equal(video.blits.length, 1, "the cursor still composites above the world");
+	} finally {
+		WindowManager.CursorMouseUp = previous;
+	}
 });
 
 test("modal windows are drawn over a black shadow after everything else", () => {

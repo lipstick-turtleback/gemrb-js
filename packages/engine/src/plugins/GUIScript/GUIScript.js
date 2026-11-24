@@ -1040,7 +1040,9 @@ export function setKeymapHotKey(gs, btn, name, global = false) {
 		Log(LogLevel.DEBUG, "GUIScript", "SetHotKey: no keymap entry for {}", name);
 		return null;
 	}
-	btn.setAction(ControlAction.Click, () => gs.runKeymapFunction?.(func.moduleName, func.function));
+	btn.setAction(ControlAction.Click, () =>
+		gs.runKeymapFunction?.(func.moduleName, func.function, btn),
+	);
 	btn.setHotKey(func.key, 0, global);
 	return btn;
 }

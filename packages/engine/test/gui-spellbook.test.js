@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "../src/core/globals.js";
+import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { hasSorcererBook, isSorcererBook } from "../src/GUIScripts/Spellbook.js";
 import {
 	CREKnownSpell,
@@ -200,4 +201,22 @@ test("HasSorcererBook reads BOOKTYPE and its bit (Spellbook.py:688–705)", () =
 	assert.equal(hasSorcererBook(pc, "CLERIC", tables), 0, "a prepared book, not a sorcerer one");
 	assert.equal(hasSorcererBook(pc, "MONK", tables), 0, 'no book ("*")');
 	assert.equal(hasSorcererBook(pc, "", tables), 0, "unresolved class row");
+});
+
+test("HasSorcererBook falls back to loaded CommonTables (Spellbook.py:691–705)", () => {
+	resetCommonTables();
+	try {
+		loadCommonTables({
+			gameType: "bg2",
+			loadTable: (name) =>
+				name === "clskills"
+					? { queryField: (row) => (row === "SORCERER" ? "2" : row === "MAGE" ? "1" : "*") }
+					: {},
+			hasResource: () => false,
+		});
+		assert.equal(hasSorcererBook({}, "SORCERER"), "2");
+		assert.equal(hasSorcererBook({}, "MAGE"), 0);
+	} finally {
+		resetCommonTables();
+	}
 });

@@ -8,6 +8,7 @@
 // ActionsWindow.js carries its own SetupSpellIcons copy until this module grows the
 // real one (ledger note, core/GUIScript seams).
 
+import { getCommonTables } from "./CommonTables.js";
 import { getClassRowName } from "./GUICommon.js";
 
 /** IsSorcererBook (Spellbook.py:688–690) — CLSSKILL BOOKTYPE bit 1. */
@@ -24,7 +25,8 @@ export function hasSorcererBook(pc, cls = -1, tables = null) {
 	else if (cls !== -1) className = getClassRowName(cls, "class", tables);
 	else className = getClassRowName(pc, -1, tables);
 
-	const sorcererBook = tables?.ClassSkills?.queryField?.(className, "BOOKTYPE") ?? "*";
+	const resolved = tables ?? getCommonTables();
+	const sorcererBook = resolved?.ClassSkills?.queryField?.(className, "BOOKTYPE") ?? "*";
 	if (sorcererBook === "*" || className === "") return 0;
 	return isSorcererBook(sorcererBook) ? sorcererBook : 0;
 }

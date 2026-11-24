@@ -65,6 +65,8 @@ export const ModalShadow = Object.freeze({
 
 /** Window (Window.cpp:18–29) is a top-level ScrollView managed by WindowManager. */
 export class Window extends ScrollView {
+	#responderStack = [];
+
 	constructor(frame, manager = null, scrollbarTemplate = null) {
 		super(frame);
 		this.manager = manager;
@@ -219,12 +221,25 @@ export class Window extends ScrollView {
 		view?.didFocus?.();
 		return this.focused;
 	}
+	/** Responder::operator() (ViewInterfaces.h:57–64) — response callbacks keep a
+	 * stack entry for their duration, which suppresses reentrant Focus callbacks. */
+	#runEventHandler(action) {
+		const handler = this.eventHandlers.get(action);
+		if (!handler) return;
+		this.#responderStack.push(handler);
+		try {
+			handler(this);
+		} finally {
+			this.#responderStack.pop();
+		}
+	}
+
 	/** FocusLost / FocusGained (Window.cpp:54–66) — the window-level handlers. */
 	focusLost() {
-		this.eventHandlers.get(WindowAction.LostFocus)?.(this);
+		this.#runEventHandler(WindowAction.LostFocus);
 	}
 	focusGained() {
-		this.eventHandlers.get(WindowAction.GainedFocus)?.(this);
+		this.#runEventHandler(WindowAction.GainedFocus);
 	}
 
 	/** HasFocus (Window.cpp:68–71) — the window manager's focus target. */
@@ -232,12 +247,11 @@ export class Window extends ScrollView {
 		return this.manager?.getFocusWindow?.() === this;
 	}
 
-	/** Focus (Window.cpp:212–219). The upstream `responderStack.empty()` branch
-	 * fires the handler again for an already focused window; the responder stack
-	 * (Console/PST chat) is not ported, so the handler always fires. */
+	/** Focus (Window.cpp:212–219) — an already focused window fires again only
+	 * outside a response handler, matching the upstream responderStack guard. */
 	focus() {
 		if (!this.hasFocus()) this.manager?.focusWindow?.(this);
-		else this.focusGained();
+		else if (this.#responderStack.length === 0) this.focusGained();
 	}
 	focusedView() {
 		return this.focused;
@@ -303,8 +317,8 @@ export class Window extends ScrollView {
 	}
 
 	/** HitTest (Window.cpp:326–339) lets visible controls cover transparent window art.
-	 * Takes a screen point (event-space); the window converts once, then the chain
-	 * (View.js screen-absolute terminus) yields control-local points. */
+	 * Takes a screen point (event-space); the Window root strips its origin through
+	 * ConvertPointFromWindow, then the chain yields control-local points. */
 	hitTest(point) {
 		if (super.hitTest(this.convertPointFromWindow(point))) return true;
 		for (const control of this.controls) {
@@ -345,8 +359,18 @@ export class Window extends ScrollView {
 			: (this.onKeyRelease?.(event, event.mod) ?? false);
 	}
 
-	/** OnKeyPress (Window.cpp:673–695) handles Escape, root scrolling and the proxy. */
+	/** OnKeyPress (Window.cpp:673–695) handles IgnoreEvents, Escape, root scrolling and the proxy. */
 	onKeyPress(key, mod = 0) {
+		if (this.flags & ViewFlags.IgnoreEvents) {
+			Log(
+				LogLevel.DEBUG,
+				"GUI",
+				"Window {}: ignored key {} because IgnoreEvents is set",
+				this.windowId,
+				key.keycode,
+			);
+			return false;
+		}
 		if (key.keycode === GEM_KEY.ESCAPE && mod === 0) {
 			this.close();
 			return true;
@@ -646,7 +670,7 @@ export class Window extends ScrollView {
 	 * scripting ref, then destroy (clearing every alias) or order it back hidden
 	 * so the caller can show it later. The trailing reset drops input capture. */
 	close() {
-		if (this.firstScriptingRef()) this.eventHandlers.get(WindowAction.Closed)?.(this);
+		if (this.firstScriptingRef()) this.#runEventHandler(WindowAction.Closed);
 		if (this.flags & WindowFlags.DestroyOnClose) {
 			this.clearScriptingRefs();
 			this.manager?.closeWindow?.(this);

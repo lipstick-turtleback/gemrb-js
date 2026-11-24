@@ -23,7 +23,9 @@ import {
 	CONTAINER_WINDOW_ID,
 	ControlAction,
 	ControlType,
+	closeContainerWindow,
 	closeInventoryWindow,
+	closeTopWindow,
 	createWindowFromChu,
 	EventMgr,
 	EventType,
@@ -31,6 +33,7 @@ import {
 	GEM_KEY,
 	GEM_MB,
 	getDraggedItem,
+	getScriptingView,
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_RIGHT,
@@ -45,6 +48,7 @@ import {
 	isPST,
 	LabelFlags,
 	LOG_LEVEL,
+	loadCommonTables,
 	ModalShadow,
 	mainLogger,
 	onDropItemToPC,
@@ -57,11 +61,15 @@ import {
 	STRING_FLAGS,
 	SV_HEIGHT,
 	SV_WIDTH,
+	selectionChanged,
+	setCurrentDateTokens,
 	TextContainer,
 	TextEditFlags,
+	toggleSpellWindow,
 	updateActorDescription,
 	updateInventoryWindow,
 	ViewFlags,
+	viewAddAlias,
 	WindowAction,
 	WindowFlags,
 	WindowManager,
@@ -454,11 +462,9 @@ function tabStops(layer) {
  * WINDOW_RIGHT|WINDOW_VCENTER for PortraitWin (PortraitWindow.py:255); GemRB
  * never scales GUI, so the panes keep their authored CHU size.
  *
- * Deviations (docs/engine/decisions.md r1019): no per-window back buffers
- * (direct-to-screen terminus, r1017 decision); the interim portrait overlay
- * (dead tint, HP damage flash, status icon rows) is painted by the host in
- * paintPortraits until the engine owns it; the bottom panel and top windows
- * stay on the DOM mirror path (renderGuiWindow) until their own rounds.
+ * WindowManager composes the ported window buffers onto the game canvas
+ * (r1022). The interim portrait overlay (dead tint, HP damage flash, status icon
+ * rows) remains host-painted in paintPortraits until the engine owns it.
  */
 export async function openHudCanvas(eng, chuName, services = {}) {
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
@@ -520,6 +526,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// gamedata->GetResourceHolder<ImageMgr>(ref)->GetSprite2D() — the seam for it.
 		getImageMgr: (ref) => eng.cache.peekImageMgr?.(ref) ?? null,
 		getScreenSize: services.getScreenSize,
+		// The host already pushes its world raster below the GUI buffers. Keep the
+		// real gameWin in the input/cursor chain without drawing an empty buffer over it.
+		gameWindowDrawnExternally: true,
 		// WindowManager.cpp:37 tooltip(core->CreateTooltip()) — Interface builds it
 		// from the TooltipFont/TooltipBack config and the GUIColors (r1020).
 		createTooltip: () => eng.createTooltip?.() ?? null,
@@ -531,15 +540,20 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// WindowManager::eventMgr (WindowManager.h:76) — Button::SetHotKey(..., global)
 	// and the manager's own hotkey dispatch reach the EventMgr the host feeds.
 	manager.setEventMgr(events);
-	// GameControl registers two event taps on the EventMgr (GameControl.cpp:116–118):
-	// OnGlobalMouseMove for MouseMoveMask and DispatchEvent for KeyDownMask. Taps see
-	// every event after the WindowManager and cannot consume it (EventMgr.cpp:317–330),
-	// so TAB shows the overhead names and ESCAPE resets the action bar even when a
-	// window handled the key. The game window itself is not a CHU window here, so the
-	// host calls the remaining GameControl handlers (OnMouseDown/Drag/Up, OnKeyPress,
-	// OnKeyRelease) only when the manager reports the event unconsumed.
+	// GlobalTimer::DoFadeStep mutates WindowManager::FadeColor; the host's HUD
+	// manager is the one DrawWindows reads, not the temporary boot-time seam.
+	if (eng.timer) eng.timer.services.windowManager = manager;
+	// Interface.cpp:564,878–882 — alias the game window and attach the View-derived
+	// GameControl before the CHU panes load. World events and cursors then use the
+	// same WindowManager chain as every other view.
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
 	const gameControl = services.gameControl;
 	if (gameControl) {
+		manager.gameWin.addSubviewInFrontOfView(gameControl);
+		manager.gameWin.setDisabled(false);
+		manager.gameWin.setVisible(true);
+		// GameControl.cpp:116–118 — global mouse motion and TAB/ESCAPE taps observe
+		// every event after WindowManager and cannot consume it (EventMgr.cpp:317–330).
 		events.registerEventMonitor((e) => gameControl.onGlobalMouseMove(e), 1 << EventType.MouseMove);
 		events.registerEventMonitor((e) => gameControl.dispatchEvent(e), 1 << EventType.KeyDown);
 	}
@@ -678,6 +692,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	const HOST_VIEW = Object.freeze({});
 	const hudView = (name) => {
 		switch (name) {
+			case "GAMEWIN":
+				return manager.gameWin;
 			case "OPTWIN":
 				return menuWin;
 			case "PORTWIN":
@@ -697,9 +713,21 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// treat that as closed (documented deviation, r1037).
 		return null;
 	};
-	/** GamePause (GUIScript.cpp): 0/unset = unpause, 1 = pause, 2 = toggle. */
-	const gamePause = (mode) =>
-		eng.setPause(mode === 2 ? !eng.isPaused() : mode === 1, { forced: true });
+	/** GamePause (GUIScript.cpp:10138–10160): 0 off, 1 on, 2 toggle, 3 query;
+	 * bit 0 is quiet and bit 1 is forced. */
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, {
+			quiet: Boolean(flags & 1),
+			forced: Boolean(flags & 2),
+		});
+		return eng.isPaused() ? 1 : 0;
+	};
+	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
+	const hasTopWindow = () => Boolean(getTopWindow() || manager.modalWindow());
+	const getSingleSelection = () =>
+		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
 	/** GetSystemVariable (GUIScript.cpp:7481–7494) — the screen dimensions the GUI
 	 * scripts ask for; anything else is reported and answered with 0 (rule 12). */
 	const getSystemVariable = (id) => {
@@ -743,6 +771,33 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// View-derived instance the host feeds the EventMgr taps.
 		gameControl: eng.control ?? services.gameControl ?? null,
 		gamePause,
+		gameData: eng.gameData,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
+		gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
+		gameSelectPCSingle(selection) {
+			const slot = Number.isInteger(selection) ? selection : selection?.InParty;
+			if (!Number.isInteger(slot) || slot < 1) {
+				mainLogger.warning("GUI", "GameSelectPCSingle received invalid party slot {}", slot);
+				return false;
+			}
+			return eng.game.selectPCSingle(slot);
+		},
+		getSingleSelection,
+		getGameTime: () => eng.game.gameTime,
+		setGamedaysAndHourToken() {
+			const pc = eng.game.getSelectedPCSingle();
+			if (!pc?.PCStats) {
+				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "Date tokens have no selected character");
+				return false;
+			}
+			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
+			return true;
+		},
+		updatePortraitWindow: () => portraitBinding?.refresh() ?? false,
+		closeContainerWindow: () => closeContainerWindow(windowServices),
 		// Sound is the host's no-op seam (boot-plan); the call still reaches it.
 		playSound: (path, ...rest) => bottomServices?.playSound?.(path, ...rest) ?? false,
 	};
@@ -777,7 +832,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
 		getGUIFlags: () => eng.game.controlStatus,
 		gameControlSetScreenFlags: (flag, mode) => eng.control.setScreenFlags(flag, mode),
-		setVar: (name, value) => eng.dictionary.set(name, String(value)),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		getSingleSelection,
+		setGamedaysAndHourToken: () => windowServices.setGamedaysAndHourToken(),
 		closeTopWindow: () => hud.closeTop?.(),
 		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
 		setTimedEvent: (handler, count) => eng.game.setTimedEvent(handler, count),
@@ -797,6 +854,7 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	// the portrait face itself is a Button picture, drawn by Button::DrawSelf.
 	const hudBinding = bindMenuWindow(menuWin, hudServices);
 	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
+	eng.guiHooks.selectionChanged = () => selectionChanged(windowServices);
 	// Interface::RunFunction (the keymap/SetHotKey seam): ported GUIScripts run
 	// against hudServices; windows the host still mirrors go through its action
 	// dispatch (hud.invoke). Unmapped rows fall through and boot logs them.
@@ -809,14 +867,21 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"GUIINV.ToggleInventoryWindow": () => hud.invoke("inventory"),
 		"GUIREC.ToggleRecordsWindow": () => hud.invoke("record"),
 		"GUIOPT.ToggleOptionsWindow": () => hud.invoke("options"),
-		"GUIMG.ToggleSpellWindow": () => hud.invoke("wizard"),
+		"GUIMG.ToggleSpellWindow": (btn) => {
+			loadCommonTables({
+				gameType: eng.gameType,
+				loadTable: (name, silent) => eng.gameData.loadTable(name, silent),
+				hasResource: (name, type) => eng.gameData.exists(name, type, true),
+			});
+			return toggleSpellWindow(btn ?? menuWin.getControl(5), windowServices);
+		},
 		"GUIPR.TogglePriestWindow": () => hud.invoke("priest"),
 	};
 	if (keymapHandlers) {
-		eng.guiHooks.runKeymapFunction = (moduleName, functionName) => {
+		eng.guiHooks.runKeymapFunction = (moduleName, functionName, button = null) => {
 			const handler = keymapHandlers[`${moduleName}.${functionName}`];
 			if (!handler) return false; // boot logs the unhandled row (rule 12)
-			handler();
+			handler(button);
 			return true;
 		};
 	}
@@ -866,6 +931,17 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	return {
 		manager,
 		events,
+		setGameWindowDisabled(disabled) {
+			manager.gameWin.setDisabled(Boolean(disabled) || hasTopWindow());
+		},
+		toggleSpellbook(btn = menuWin.getControl(5)) {
+			return keymapHandlers["GUIMG.ToggleSpellWindow"](btn);
+		},
+		getTopWindow,
+		hasTopWindow,
+		closeTop() {
+			return closeTopWindow(windowServices);
+		},
 		menuWin,
 		partyWin,
 		msgWin,
@@ -911,6 +987,7 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			const size = services.getScreenSize?.();
 			if (!size) return;
 			manager.screen = new Region(0, 0, size.w ?? 0, size.h ?? 0);
+			manager.gameWin.setFrame(manager.screen);
 			menuWin.setPosition(WindowPosition.Left | WindowPosition.Vmid);
 			partyWin.setPosition(WindowPosition.Right | WindowPosition.Vmid);
 			if (msgWin && actWin) {
@@ -1210,7 +1287,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	}
 	if (slotMenu) overlay.classList.add("chu-slot-menu");
 	const topWindow = inventory || records || options || store;
-	let closeButton;
 	if (topWindow) {
 		overlay.classList.add("chu-top-window");
 		overlay.setAttribute("role", "dialog");
@@ -1226,14 +1302,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 							: "Store"
 						: "Character record",
 		);
-	}
-	if (topWindow && !store) {
-		closeButton = document.createElement("button");
-		closeButton.type = "button";
-		closeButton.className = "chu-close";
-		closeButton.textContent = "Close";
-		closeButton.addEventListener("click", () => win.close());
-		overlay.appendChild(closeButton);
 	}
 	if (!bottom && !dialogButton) overlay.tabIndex = 0;
 	overlay.style.width = `${width}px`;
@@ -1482,7 +1550,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		mainContext.clearRect(0, 0, canvas.width, canvas.height);
 		if (actionCanvas) actionContext.clearRect(0, 0, actionCanvas.width, actionCanvas.height);
 		const modal = manager.modalWindow();
-		if (closeButton) closeButton.disabled = Boolean(modal);
 		const focus = manager.getFocusWindow();
 		const previous = layers.get(focusedWindow);
 		if (focusedWindow !== focus && previous?.layer.contains(document.activeElement)) {
@@ -1786,7 +1853,7 @@ function bindPointer(overlay, win, events, repaint, afterRelease) {
 			activePointer !== null ||
 			(event.button !== 0 && event.button !== 2) ||
 			event.target.closest(".chu-preview") !== overlay ||
-			event.target.closest(".chu-edit, .chu-close, .chu-text-option")
+			event.target.closest(".chu-edit, .chu-text-option")
 		)
 			return;
 		const target =

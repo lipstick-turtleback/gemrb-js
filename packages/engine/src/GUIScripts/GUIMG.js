@@ -325,7 +325,7 @@ export function toggleMageWindow(btn, svc) {
 		"GUIMG",
 		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
 		(window) => initMageWindow(window, svc),
-		mageSelectionChanged,
+		(window) => mageSelectionChanged(window, svc),
 		true,
 	)(btn);
 }
@@ -337,7 +337,7 @@ export function openMageWindow(btn, svc) {
 		"GUIMG",
 		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
 		(window) => initMageWindow(window, svc),
-		mageSelectionChanged,
+		(window) => mageSelectionChanged(window, svc),
 		true,
 	)(btn);
 }
@@ -349,7 +349,7 @@ export function toggleSorcererWindow(btn, svc) {
 		"GUIMG",
 		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
 		(window) => initMageWindow(window, svc),
-		mageSelectionChanged,
+		(window) => mageSelectionChanged(window, svc),
 		true,
 	)(btn);
 }
@@ -361,7 +361,7 @@ export function openSorcererWindow(btn, svc) {
 		"GUIMG",
 		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
 		(window) => initMageWindow(window, svc),
-		mageSelectionChanged,
+		(window) => mageSelectionChanged(window, svc),
 		true,
 	)(btn);
 }

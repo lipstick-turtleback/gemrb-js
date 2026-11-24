@@ -63,7 +63,6 @@ export class WindowManager {
 	constructor(services = {}) {
 		this.services = services;
 		this.windows = [];
-		this.gameWin = null;
 		this.trackingWin = null;
 		// guifact (WindowManager.h) — the GUI factory that owns the window pack
 		// (WindowManager::LoadWindow / CreateWindow go through it).
@@ -98,9 +97,14 @@ export class WindowManager {
 		// from the draw video each frame (WindowManager.h:141 ScreenSize()).
 		const seed = services.getScreenSize?.() ?? { w: 0, h: 0 };
 		this.screen = new Region(0, 0, seed.w ?? 0, seed.h ?? 0);
-		// FadeColor (WindowManager.h) — screen-wide fade tint drawn over the game
-		// window when non-transparent (screen fade system; host sets it).
-		this.fadeColor = ColorBlack;
+		// WindowManager.cpp:57–59 — the real game window exists before any CHU
+		// window, starts hidden and is not part of the ordered windows collection.
+		this.gameWin = new Window(this.screen, this);
+		this.gameWin.setFlags(WindowFlags.Borderless | ViewFlags.Invisible, BitOp.SET);
+		this.gameWin.setFrame(this.screen);
+		// FadeColor (WindowManager.h) — a default-constructed Color is transparent;
+		// GlobalTimer mutates this instance while drawing reads its alpha.
+		this.fadeColor = new Color(0, 0, 0, 0);
 		// EventMgr eventMgr (WindowManager.h:76). Upstream the manager owns the
 		// EventMgr it registers its own tap on; this port's host constructs the
 		// EventMgr (it also wires the GameControl taps) and attaches it here so
@@ -256,6 +260,9 @@ export class WindowManager {
 		// (upstream screen is the video's size; our hosts resize freely).
 		this.screen = new Region(0, 0, video.screenSize?.w ?? 0, video.screenSize?.h ?? 0);
 		const screen = this.screen;
+		if (this.gameWin && (this.gameWin.frame.w !== screen.w || this.gameWin.frame.h !== screen.h)) {
+			this.gameWin.setFrame(screen);
+		}
 
 		// HUDBuf (WindowManager.h; created in the upstream ctor) — the screen-sized
 		// overlay buffer for the modal window and the tooltip.
@@ -268,22 +275,25 @@ export class WindowManager {
 			return;
 		}
 		this.hudBuf.clear();
-		if (!this.windows.length) return;
 
-		// draw the game window now (beneath everything else); it's not part of the windows collection
-		if (this.gameWin?.isVisible()) {
-			this.gameWin.draw(video);
-			// fade in the screen (WindowManager.cpp:634–637)
-			if ((this.fadeColor?.a ?? 0) > 0) {
-				video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
+		// Draw the game window beneath everything else; it is not in the windows collection.
+		// A host that already pushed its world raster keeps this as an input/cursor View
+		// without compositing a second, empty game-window buffer over that raster.
+		if (!this.services.gameWindowDrawnExternally) {
+			if (this.gameWin?.isVisible()) {
+				this.gameWin.draw(video);
+			} else if (this.gameWin) {
+				// something must get drawn or else we get smearing (:649–655)
+				const buffer = this.gameWin.drawWithoutComposition(video);
+				if (buffer) {
+					buffer.clear();
+					video.pushDrawingBuffer(buffer);
+				}
 			}
-		} else if (this.gameWin) {
-			// something must get drawn or else we get smearing (:649–655)
-			const buffer = this.gameWin.drawWithoutComposition(video);
-			if (buffer) {
-				buffer.clear();
-				video.pushDrawingBuffer(buffer);
-			}
+		}
+		if (this.gameWin?.isVisible() && (this.fadeColor?.a ?? 0) > 0) {
+			// fade in the screen (WindowManager.cpp:634–637), including an externally drawn world
+			video.drawRect(screen, this.fadeColor, true, BlitFlags.BLENDED);
 		}
 
 		const frontWin = this.windows[0];
@@ -583,8 +593,6 @@ export class WindowManager {
 			if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
 			return true;
 		}
-
-		if (!this.windows.length) return false;
 
 		// Mouse events restart the tooltip clock and re-evaluate hoverWin
 		// (WindowManager.cpp:440–449); TAB drops the remaining tooltip delay.

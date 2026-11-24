@@ -15,7 +15,7 @@ import {
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { View } from "../src/core/GUI/View.js";
+import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -127,6 +127,50 @@ test("Window: focus gained/lost handlers; modal not draggable", () => {
 	assert.equal(lost, 1);
 	w.setFlags(WindowFlags.Modal, BitOp.OR);
 	assert.equal(w.isDraggable(), false);
+});
+
+test("Window: Focus suppresses reentrant focus callbacks (Window.cpp:212–219)", () => {
+	const w = new Window(new Region());
+	const manager = { getFocusWindow: () => w, focusWindow: () => {} };
+	w.manager = manager;
+	let gained = 0;
+	w.setEventHandler(WindowAction.GainedFocus, () => {
+		gained++;
+		w.focus();
+	});
+	w.focus();
+	assert.equal(gained, 1, "the active response handler blocks the nested Focus");
+	w.focus();
+	assert.equal(gained, 2, "a later Focus still fires");
+});
+
+test("Window Escape and proxy fallback respect IgnoreEvents", () => {
+	const win = new Window(new Region(0, 0, 100, 80));
+	let closed = 0;
+	let proxied = 0;
+	assert.ok(registerScriptableWindow(win, "WIGNOREPACK", 1));
+	win.setEventHandler(WindowAction.Closed, () => closed++);
+	win.eventProxy = {
+		onKeyPress: () => {
+			proxied++;
+			return true;
+		},
+	};
+	win.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+	const escapeKey = EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true);
+	assert.equal(win.dispatchEvent(escapeKey), false);
+	assert.equal(closed, 0);
+	assert.equal(proxied, 0);
+	assert.equal(win.isVisible(), true);
+
+	win.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
+	const returnKey = EventMgr.createKeyEvent(GEM_KEY.RETURN, true);
+	assert.equal(win.dispatchEvent(returnKey), true);
+	assert.equal(proxied, 1);
+	assert.equal(closed, 0);
+
+	assert.equal(win.dispatchEvent(escapeKey), true);
+	assert.equal(closed, 1);
 });
 
 test("Window sends wheel, tracked thumb drag and outside release to nested scrolling controls", () => {

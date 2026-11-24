@@ -245,9 +245,11 @@ export {
 	getControl,
 	getControlRef,
 	getGuiDictionary,
+	getScriptingView,
 	registerScriptableControl,
 	registerScriptableWindow,
 	setGuiDictionary,
+	viewAddAlias,
 } from "./core/GUI/GUIScriptInterface.js";
 export { Label, LabelFlags } from "./core/GUI/Label.js";
 export { MapControl, MapNoteState } from "./core/GUI/MapControl.js";
@@ -919,7 +921,7 @@ export {
 	replaceSubview,
 	ViewType,
 } from "./GUIScripts/GUIClasses.js";
-export { getWindowPack } from "./GUIScripts/GUICommon.js";
+export { getWindowPack, setCurrentDateTokens } from "./GUIScripts/GUICommon.js";
 export {
 	buttonDragDestHandler,
 	buttonDragSourceHandler,
@@ -985,6 +987,7 @@ export {
 	toggleMapWindow,
 } from "./GUIScripts/GUIMA.js";
 export { moveToNewArea } from "./GUIScripts/GUIMACommon.js";
+export { toggleSpellWindow } from "./GUIScripts/GUIMG.js";
 export {
 	creditsPress as movieCreditsPress,
 	movieState,

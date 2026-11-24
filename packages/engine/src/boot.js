@@ -44,7 +44,7 @@ import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { Game, RestChecks, SELECT_REPLACE } from "./core/Game.js";
+import { EF_SELECTION, Game, RestChecks, SELECT_REPLACE } from "./core/Game.js";
 import { GameData } from "./core/GameData.js";
 import { actionLinksBatch, moveItemCore } from "./core/GameScript/ActionLinks.js";
 import { ParseBCS } from "./core/GameScript/ParseBCS.js";
@@ -52,7 +52,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
-import { setGuiDictionary } from "./core/GUI/GUIScriptInterface.js";
+import { setGuiDictionary, viewAddAlias } from "./core/GUI/GUIScriptInterface.js";
 import { Tooltip, TooltipBackground } from "./core/GUI/Tooltip.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
@@ -2012,6 +2012,7 @@ export async function bootEngine({
 	}
 	// Host GUI hooks the GameControl input path calls (the GUIScript/window side upstream).
 	const guiHooks = {
+		selectionChanged: null,
 		updateActionBar: null,
 		resolveKey: null,
 		pulsateBorder: null,
@@ -2115,6 +2116,7 @@ export async function bootEngine({
 		ignoreEvents: () => coreGameControl.inDialog() || hasScreenFlag(ScreenFlags.Cutscene),
 		getFirstSelectedActor: () => gameRef.game?.selected[0] ?? null, // Interface.cpp:3596–3602
 	});
+	viewAddAlias(coreGameControl, "GC", 0, true); // Interface.cpp:707
 	// core->GetDictionary() slice for the GameControl options (Interface.cpp LoadConfig);
 	// GemRB's defaults: no edge scrolling speed set by the host, keyboard scroll 64.
 	const dictionary = new Map([["Keyboard Scroll Speed", 64]]);
@@ -3128,7 +3130,8 @@ export async function bootEngine({
 		/** The GUIScript-side RunFunction: SetHotKey(name) repointed a button's
 		 * OnPress at its keymap function (GUIScript.cpp:2986–2996), so clicking the
 		 * button runs the same row the key does. */
-		runKeymapFunction: (moduleName, functionName) => runKeymapFunction(moduleName, functionName),
+		runKeymapFunction: (moduleName, functionName, button) =>
+			runKeymapFunction(moduleName, functionName, button),
 	};
 
 	/** GemRB_RestParty (GUIScript.cpp:11597–11635): CanPartyRest decides, the
@@ -3164,9 +3167,14 @@ export async function bootEngine({
 		return fallback;
 	}
 
-	/** Interface::HandleEvents (Interface.cpp:716–805) — the target-mode slice. EF_ACTION
-	 * (the action bar refresh) is the host GUI's. */
+	/** Interface::HandleEvents (Interface.cpp:716–805) — selection, action and target
+	 * refreshes. The HUD binds SelectionChanged's shared GUI service seam. */
 	function handleEvents() {
+		if (eventFlag & EF_SELECTION) {
+			eventFlag &= ~EF_SELECTION;
+			if (guiHooks.selectionChanged) guiHooks.selectionChanged();
+			else logger.event(LOG_LEVEL.DEBUG, "GUI", {}, "EF_SELECTION has no GUI binding yet");
+		}
 		if (eventFlag & EF_ACTION) {
 			eventFlag &= ~EF_ACTION;
 			guiHooks.updateActionBar?.();
@@ -3504,8 +3512,8 @@ export async function bootEngine({
 				stream.close();
 			}
 		},
-		runFunction(moduleName, functionName) {
-			runKeymapFunction(moduleName, functionName);
+		runFunction(moduleName, functionName, button = null) {
+			runKeymapFunction(moduleName, functionName, button);
 		},
 	});
 	keyMap.initializeKeyMap("keymap.ini", "keymap");
@@ -3522,7 +3530,7 @@ export async function bootEngine({
 	 * are ported. Unhandled rows are logged and reported unhandled (rule 12) —
 	 * the key itself is still consumed, exactly like a resolved keymap key
 	 * upstream. */
-	function runKeymapFunction(moduleName, functionName) {
+	function runKeymapFunction(moduleName, functionName, button = null) {
 		if (`${moduleName}.${functionName}`.toLowerCase() === "guisave.quicksavepressed") {
 			// GameCheck.py:64–65 and bg2/Start.py:15–31 select ToB via
 			// Worldm25 and the start screen's oldgame var. This host has no
@@ -3550,7 +3558,7 @@ export async function bootEngine({
 			MessageWindowGui.toggleMenuWindow();
 			return true;
 		}
-		if (guiHooks.runKeymapFunction?.(moduleName, functionName) === true) return true;
+		if (guiHooks.runKeymapFunction?.(moduleName, functionName, button) === true) return true;
 		logger.event(
 			LOG_LEVEL.WARNING,
 			"KeyMap",
@@ -4055,6 +4063,7 @@ export async function bootEngine({
 			return Boolean(area && script?.runtime.evaluateString(area, text));
 		},
 		dictionary,
+		getTokenDictionary: () => tokenDictionary,
 		registry,
 		projectileServer,
 		scriptRuntime: script?.runtime ?? null,

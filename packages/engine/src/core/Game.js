@@ -48,7 +48,7 @@ const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_PORTRAIT = 4; // Interface.h:156
 const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
-const EF_SELECTION = 128; // Interface.h:161
+export const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 const WB_HASWEATHER = 0x200; // Game.h:97
 const regeneration = { name: "State:Regenerating", opcode: -1 };
@@ -998,11 +998,12 @@ export class Game extends Scriptable {
 		this.pcs[idx2].InParty = tmp;
 	}
 
-	/** SelectPCSingle (Game.cpp:1654–1662). */
+	/** SelectPCSingle (Game.cpp:535–545). */
 	selectPCSingle(index) {
 		const actor = this.findPC(index);
 		if (!actor) return false;
 		this.selectedSingle = index;
+		this.services.setEventFlag?.(EF_SELECTION);
 		return true;
 	}
 

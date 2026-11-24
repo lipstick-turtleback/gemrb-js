@@ -427,7 +427,7 @@ export function createLogger({
 				categories[cat] = lvl === LOG_OFF ? "off" : logLevelName(lvl);
 			return { level: logLevelName(logger._level), categories, debugMode: getDebugModes() };
 		},
-		/** Apply a getConfig() object (e.g. restored from localStorage). Unknown categories are ignored. */
+		/** Apply a getConfig() object (e.g. restored from persisted configuration). Unknown categories are ignored. */
 		setConfig(cfg = {}) {
 			if (cfg.level !== undefined) logger.setLevel(cfg.level);
 			categoryLevels.clear();

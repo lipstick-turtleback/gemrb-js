@@ -3,6 +3,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
@@ -166,6 +167,7 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
  */
 export function bindPortraitWindow(win, svc, needcontrols = 1) {
+	viewAddAlias(win, "PORTWIN"); // PortraitWindow.py:262
 	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont, getTarget, getSingleSelection } = svc;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 

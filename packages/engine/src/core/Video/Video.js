@@ -14,7 +14,7 @@
 //
 // Stage: the buffer management + clipping are ported. The drawing primitives
 // (DrawRectImp/DrawLineImp/...), SwapBuffers and display creation are abstract
-// — the host video plugin (platform-web canvas) implements them.
+// — the host video plugin implements them.
 //
 // Sprite blits (milestone 1 of moving world drawing into the engine, 2026-11-19):
 // BlitGameSprite / BlitSprite(src, dst) / BlitSpriteClipped are pure virtuals in

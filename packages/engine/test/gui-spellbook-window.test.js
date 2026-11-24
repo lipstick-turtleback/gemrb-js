@@ -416,3 +416,241 @@ test("the spell-info window is modal, and erase only applies to book spells (:28
 	assert.equal(memo.getControl(6).actions.get(ControlAction.Click), null);
 	assert.equal(memo.getControl(6).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 });
+
+test("BG2:EE stock GUIMG opens, repages on selection and restores the HUD", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
+}, async () => {
+	const {
+		bindActionsWindow,
+		bootEngine,
+		CHUImporter,
+		createWindowFromChu,
+		EventMgr,
+		extToType,
+		getScriptingView,
+		parseChu,
+		selectionChanged,
+		setCurrentDateTokens,
+		SV_HEIGHT,
+		SV_WIDTH,
+		toggleSpellWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+	} = await import("../src/index.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	await eng.loadCampaignTemplate();
+	resetCommonTables();
+	try {
+		const tables = loadCommonTables({
+			gameType: eng.gameType,
+			loadTable: (name, silent) => eng.gameData.loadTable(name, silent),
+			hasResource: (name, type) => eng.gameData.exists(name, type, true),
+		});
+		assert.ok(tables.Classes && tables.ClassSkills && tables.ClassText);
+
+		const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+		const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+		manager.setEventMgr(events);
+		viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+		manager.setGUIFactory(
+			new CHUImporter({
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => eng.getButtonFont?.() ?? null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+				hasFeature: eng.gameData.services.hasFeature,
+				getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+			}),
+		);
+
+		const pack = "GUIW10";
+		const bytes = eng.scheduler.getBytesSync(pack, extToType("chu"));
+		assert.ok(bytes, "stock BG2:EE GUIW10 is mounted");
+		const chu = parseChu(bytes, pack);
+		const createHudWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: (ref) => eng.getString(ref),
+					getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+					getButtonFont: () => eng.getButtonFont?.() ?? null,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+					scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+					hasFeature: eng.gameData.services.hasFeature,
+				},
+			);
+		const menu = createHudWindow(0);
+		const actions = createHudWindow(3);
+		const messages = createHudWindow(12);
+		menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+		actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+		messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+		menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+		actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+		messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+		viewAddAlias(menu, "OPTWIN", 0, true);
+		viewAddAlias(actions, "ACTWIN", 0, true);
+		viewAddAlias(messages, "MSGWIN", 0, true);
+		const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+		const mage = eng.createPartyMember({ classId: 1, level: 5, name: "MAGE" });
+		const sorcerer = eng.createPartyMember({ classId: 19, level: 5, name: "SORCERER" });
+		mage.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
+		eng.game.joinParty(mage);
+		eng.game.joinParty(sorcerer);
+		assert.equal(eng.game.selectActor(mage, true, 1 /* SELECT_REPLACE */), true);
+		assert.equal(eng.game.selectPCSingle(mage.InParty), true);
+		bindActionsWindow(actions, {
+			gs: eng.guiScript,
+			game: eng.game,
+			isEE: true,
+			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+			getString: (ref) => eng.getString(ref),
+			gc: eng.control,
+			vars: eng.dictionary,
+			pressQuickWeapon: () => false,
+			spellCast: () => false,
+			useItem: () => false,
+			playSound: () => false,
+		});
+
+		const gamePause = (mode = 0, flags = 0) => {
+			if (mode === 3) return eng.isPaused() ? 1 : 0;
+			const on = mode === 2 ? !eng.isPaused() : mode === 1;
+			eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+			return eng.isPaused() ? 1 : 0;
+		};
+		const getSingleSelection = () => eng.game.getSelectedPCSingle();
+		const svc = {
+			gs: eng.guiScript,
+			game: eng.game,
+			gameData: eng.gameData,
+			gameType: eng.gameType,
+			isEE: true,
+			getVar: (name) => eng.guiScript.getVar(name),
+			setVar: (name, value) => eng.guiScript.setVar(name, value),
+			setToken: (name, value) => eng.guiScript.setToken(name, value),
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+			getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+			getView: (name) => views[name] ?? null,
+			loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
+			gameControl: eng.control,
+			gamePause,
+			gameGetSelectedPCSingle: getSingleSelection,
+			gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
+			gameSelectPCSingle(selection) {
+				return eng.game.selectPCSingle(Number.isInteger(selection) ? selection : selection.InParty);
+			},
+			getSingleSelection,
+			getGameTime: () => eng.game.gameTime,
+			setGamedaysAndHourToken() {
+				const pc = getSingleSelection();
+				if (!pc?.PCStats) return false;
+				setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
+				return true;
+			},
+			updatePortraitWindow: () => false,
+			closeContainerWindow: () => false,
+			playSound: () => false,
+		};
+		let selectionEvents = 0;
+		eng.guiHooks.selectionChanged = () => {
+			selectionEvents++;
+			selectionChanged(svc);
+		};
+
+		assert.equal(gamePause(3, 1), 0, "query does not unpause");
+		assert.equal(eng.isPaused(), false);
+		eng.guiScript.setVar("MageSpellLevel", 0);
+		const mageButton = menu.getControl(5);
+		toggleSpellWindow(mageButton, svc);
+		const book = getScriptingView("WIN_TOP", 0);
+		assert.equal(book.windowId, 2, "mage page");
+		assert.equal(eng.isPaused(), true);
+		assert.equal(manager.gameWin.isDisabled(), true);
+		assert.equal(actions.isVisible(), false);
+		assert.equal(messages.isVisible(), false);
+		assert.equal(mageButton.state, ButtonState.SELECTED);
+		assert.equal(eng.guiScript.getVar("OPTBTN"), 5);
+		assert.equal(book.getControl(61).value, 0, "EE level-radio offset");
+		assert.equal(book.getControl(3).frame.x, 100, "EE memorized-slot layout");
+		assert.equal(book.getControl(3).frame.y, 644);
+		assert.notEqual(
+			book.getControl(27).actions.get(ControlAction.Click),
+			null,
+			"known spell is live",
+		);
+		assert.equal(
+			book.getControl(27).tooltip,
+			eng.getString(eng.guiScript.gameData.getSpell("SPWI112", true).SpellName),
+		);
+
+		book.getControl(27).performAction(ControlAction.RightClick);
+		const info = manager.modalWindow();
+		assert.equal(info.windowId, 3, "spell information page");
+		assert.equal(info.modalShadow, ModalShadow.Gray);
+		info.close();
+
+		assert.equal(eng.game.selectPCSingle(sorcerer.InParty), true);
+		eng.updateGameLoop();
+		assert.equal(selectionEvents, 1, "selection event reaches the GUI");
+		assert.equal(eng.game.getSelectedPCSingle(), sorcerer);
+		assert.equal(
+			getScriptingView("WIN_TOP", 0).windowId,
+			8,
+			"selection event swaps to sorcerer page",
+		);
+		assert.equal(eng.isPaused(), true);
+		assert.equal(actions.isVisible(), false, "sorcerer repage stays decluttered");
+		assert.equal(messages.isVisible(), false, "sorcerer repage stays decluttered");
+		assert.equal(eng.game.selectPCSingle(mage.InParty), true);
+		eng.updateGameLoop();
+		assert.equal(
+			getScriptingView("WIN_TOP", 0).windowId,
+			2,
+			"selection event swaps back to mage page",
+		);
+		assert.equal(actions.isVisible(), false, "mage repage stays decluttered");
+		assert.equal(messages.isVisible(), false, "mage repage stays decluttered");
+
+		getScriptingView("WIN_TOP", 0).close();
+		assert.equal(getScriptingView("WIN_TOP", 0), null);
+		assert.equal(eng.isPaused(), false, "prior pause state restored");
+		assert.equal(manager.gameWin.isDisabled(), false);
+		assert.equal(actions.isVisible(), true);
+		assert.equal(messages.isVisible(), true);
+		assert.equal(mageButton.state, ButtonState.UNPRESSED);
+		assert.ok(eng.getTokenDictionary().has("GAMEDAYS"));
+		assert.ok(eng.getTokenDictionary().has("HOUR"));
+	} finally {
+		resetCommonTables();
+	}
+});

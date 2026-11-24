@@ -1,9 +1,9 @@
 # GUI draw chain — View / Window / WindowManager
 
-Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path, not the
-retiring DOM layer). Ported r1017; pinned by
-`packages/engine/test/gui-draw.test.js`, `gui-control-window.test.js` and
-`gui-windowmanager.test.js`.
+Behavioral law for the engine-drawn GUI layer (the CHU/BAM UI path). Ported
+r1017 and extended through r1063; pinned by
+`packages/engine/test/gui-draw.test.js`, `gui-control-window.test.js`,
+`gui-windowmanager.test.js`, `gui-windowframe.test.js` and `gui-textedit.test.js`.
 
 ## View::Draw (View.cpp:237–273)
 
@@ -29,40 +29,38 @@ The chain per draw, in order:
 9. `dirty = false`; restore `video.setScreenClip(clip)`.
 
 `drawingFrame()` = `Region(convertPointToWindow(Point()), size)` (View.cpp
-~306). Under the terminus rule below this is already screen-absolute, so
-`Window` needs no override.
+~306). Under the coordinate law below this is window-buffer-local, so `Window`
+needs no override.
 
-## Convert-chain terminus — screen-absolute (deviation)
+## Window-local drawing and screen-space events
 
 `ConvertPointToSuper/FromSuper` are plain `±frame.origin` (View.cpp:309+).
-`ToWindow/FromWindow` and `ToScreen/FromScreen` (View.cpp:338–356, aliased in
-JS — upstream's only difference is virtuality) walk the superView chain to a
-null superView. **Upstream** ends that chain at the window and strips the
-window origin later via `backBuffer->SetOrigin(frame.origin)` at composite
-(`Window::WillDraw`, Window.cpp:170–177), so its "window space" is window-local.
-This port draws directly on screen with no back buffers, so **the root view's
-frame origin joins the chain**: `ToWindow/FromWindow/ToScreen/FromScreen`
-speak screen-absolute coordinates both directions, and a root view's
-`convertPointToWindow(Point())` is its own `frame.origin`.
+`ToWindow/FromWindow` (View.cpp:310–338) walk the superView chain to a null
+superView **without adding the Window root's origin**: a Window's drawing
+space is window-local, exactly as upstream. The screen position is applied
+at composition by `backBuffer->SetOrigin(frame.origin)`
+(`Window::WillDraw`, Window.cpp:170–177). `ToScreen/FromScreen`
+(View.cpp:338–356) use the same chain but include the root conversion, so they
+alone translate between window-local and screen-absolute coordinates.
 
-Consequences pinned by tests: drawing clips/frames are screen-absolute;
+Consequences pinned by tests: drawing clips/frames are window-buffer-local;
 `Window.contentRegion()` and control `frame`s stay authored window-local (CHU
-space) — crossing into that space uses `convertPointFromWindow`.
+space). Event positions remain screen-absolute until `Window` converts them.
 
 ## Event-space law — convert exactly once, inside Window
 
 `EventMgr` → `WindowManager::DispatchEvent` keep `event.pos` screen-absolute
-all the way to `Window::DispatchEvent`, which mirrors Window.cpp:515
-(`SubviewAt(ConvertPointFromScreen(screenPos))`): one conversion to
-window-local for the inside-test and `subviewAt`, then handlers get
-**view-local** coordinates via `view.convertPointFromWindow(screenPos)`
+all the way to `Window::DispatchEvent`, mirroring Window.cpp:515. The port
+uses `convertPointFromWindow` at the Window root; because the root applies
+`convertPointFromSuper`, this strips the window origin exactly like upstream's
+screen conversion. `subviewAt` receives window-local coordinates, then handlers
+receive **view-local** coordinates via `view.convertPointFromWindow(screenPos)`
 (controls' `OnMouseDown(point)` etc. take view-local points; the superView
 mouse-up bubbling re-converts per view). `WindowManager::nextEventWindows`
 calls `win.hitTest(event.pos)` with the raw screen point — `Window::hitTest`
-does the same single conversion. Drag origin (`dragOrigin`) is stored screen;
+does the same root conversion. Drag origin (`dragOrigin`) is stored screen;
 capture release reconverts screen→local so a dragged control gets the
-pressed-space point. The pre-origin-strip in the WM that preceded this law
-double-subtracted the window origin once the terminus became screen-absolute.
+pressed-space point.
 
 ## Window / WindowManager composition
 
@@ -121,12 +119,12 @@ call (the Font.cpp:654 carry-over law).
 
 ## Deviations (this port)
 
-1. Direct-to-screen drawing: no HUDBuf / modal back buffers / scale buffer —
-   the host clears and repaints the full frame; the root-origin fold into the
-   convert chain replaces `backBuffer->SetOrigin` (see terminus section).
-2. `DrawWindowFrame` "WINF*" edges unported (tracked flag inert).
-3. `WindowManager.fadeColor` is a simple field (full FadeColor system not
+1. Window buffers are created lazily through the injected Video contract rather
+   than a global driver; the HUD, modal, and window buffer stack follows
+   `WindowManager::DrawWindows` and the host remains responsible for presenting
+   the completed frame. Scale buffers remain unported.
+2. `WindowManager.fadeColor` is a simple field (full FadeColor system not
    ported). Debug VIEWS/WINDOWS rect overlays omitted.
-4. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
-   upstream's `LayoutRegion` canvas; the editable caret/cursor path waits for
-   the TextEdit port.
+3. TextContainer layout keeps a JS `lines[] + segments[]` model instead of
+   upstream's `LayoutRegion` canvas; TextEdit and the editable caret/cursor path
+   are ported (r1024).

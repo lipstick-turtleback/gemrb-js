@@ -29,6 +29,16 @@ filesystem read/write — implemented by `@grb/platform-node` / `@grb/platform-w
 against the engine's contracts, targeting the web UI for now. Everything else stays
 platform-free inside the engine.
 
+**Default target and sequencing — BG2:EE first.** Make the original **BG2:EE**
+game files work perfectly with their **normal CHU UI and UI scripts**. That stock
+BG2:EE UI is the required target for all UI/UX, cursor, CHU, window-layout and
+button-behaviour checks; classic BG2 and demo packs are compatibility references,
+not the visual parity target. After BG2:EE is complete, add **IWD2:EE** and
+**PST:EE** support in that order. Keep the engine generic and game-neutral: mirror
+GemRB's game-type/feature branches and inject game data and configuration, but
+never hard-code BG2:EE layouts, resource names, control ids or behaviour into
+shared engine modules.
+
 The intent is **preservation**: original game data files are platform-agnostic
 and will outlive every executable, while engine binaries rot. Reimplementing
 the engine once, portably, means these legendary games run on any platform
@@ -104,7 +114,8 @@ exists".)
 
    ```sh
    npm test                          # unit tests (node --test)
-   GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
+   GRB_TEST_EE=1 npm test            # + real BG2:EE checks (default real-data target)
+   GRB_TEST_DATA=1 npm test          # + classic BG2 demo compatibility checks
    npm run check:fix && npm run check # biome lint+format
    npm run build:web                 # web bundle builds
    ```
@@ -202,6 +213,14 @@ exists".)
     fonts, tooltips, cursors, hit-testing, text popups — is engine logic that receives
     those contracts and returns state; hosts observe and paint. If a piece of engine
     behavior can only be seen in a browser, that is a leak to fix, not a host detail.
+
+15. **Port the generic GemRB engine, not a BG2:EE fork.** BG2:EE with its stock
+    CHU UI/scripts is the first completeness target, but shared engine code must remain valid for later
+    IWD2:EE and PST:EE support. Preserve upstream's generic classes, call order and
+    game/feature dispatch; keep per-game differences in GemRB's own configuration,
+    data tables, feature checks and game-specific script/module seams. A special case
+    that belongs to one game's CHU pack stays out of `core/` and `plugins/`; a BG2:EE
+    workaround must not silently become the behaviour of every Infinity Engine game.
 
 ## Rendering layer split — pixels vs DOM
 

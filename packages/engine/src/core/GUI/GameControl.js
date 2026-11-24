@@ -16,18 +16,18 @@
 // Stage: the state, the flag accessors, the targeting actions and (draw-move milestone 5,
 // 2026-11-20) the input handlers — OnMouseOver/Down/Drag/Up/WheelScroll, OnGlobalMouseMove,
 // OnKeyPress/Release, DispatchEvent, UpdateCursor and WillDraw — are ported. The host turns
-// its pointer/keyboard events into these calls. Formation/reticle drawing stays a host seam.
+// its pointer/keyboard events into GemRB events; WindowManager routes them through this
+// View exactly as upstream does. Formation/reticle drawing stays a host seam.
 //
-// Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View
-// base class (window/cursor) reaches us through the host's window stack, and the
-// cursor sprites arrive as the getCursorSprite service (core->Cursors, Interface.h:374).
+// Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; cursor sprites arrive as
+// the getCursorSprite service (core->Cursors, Interface.h:374).
 
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { angleFromPoints, rotatePoint } from "../Geometry.js";
-import { GFFlags, setBits } from "../globals.js";
+import { BitOp, GFFlags, setBits } from "../globals.js";
 import { resRefEquals, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -40,6 +40,7 @@ import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
+import { View, ViewFlags } from "./View.js";
 
 export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 
@@ -87,10 +88,10 @@ export const SCROLL_RIGHT = 1 << 1;
 export const SCROLL_UP = 1 << 2;
 export const SCROLL_DOWN = 1 << 3;
 
-/** GameControl (GameControl.h:44–100) — the state slice. */
-export class GameControl {
+/** GameControl (GameControl.h:44–100) — the world View and its control state. */
+export class GameControl extends View {
 	constructor(frame = new Region(), services = {}) {
-		this.frame = frame;
+		super(frame);
 		this.services = services;
 		// the dialog handler (host-injected) — Protagonist/Gabber read its speaker
 		this.dialogHandler = services.dialogHandler ?? null;
@@ -172,7 +173,6 @@ export class GameControl {
 		return this.targetMode;
 	}
 
-	/** SetTargetMode (GameControl.cpp:2652–2659) — cursor update is host-side. */
 	/**
 	 * SetTargetMode (GameControl.cpp:2650–2658). The mode also installs the action
 	 * cursor on the portrait window (`GetWindow(0, "PORTWIN")` → `Window::SetCursor`),
@@ -212,7 +212,7 @@ export class GameControl {
 		if (updated !== null) this.DialogueFlags = updated;
 		const ignore =
 			this.DialogueFlags & DF.IN_DIALOG || this.screenFlags & (1 << ScreenFlags.Cutscene);
-		this.services.setIgnoreEvents?.(ignore);
+		this.setFlags(ViewFlags.IgnoreEvents, ignore ? BitOp.OR : BitOp.NAND);
 	}
 
 	/** InDialog (GameControl.h:163). */
@@ -277,6 +277,7 @@ export class GameControl {
 			this.screenFlags &= ~(1 << ScreenFlags.Cutscene);
 			this.services.setCursorFeedback?.(this.services.mouseFeedback ?? 0);
 		}
+		this.setFlags(ViewFlags.IgnoreEvents, active || this.inDialog() ? BitOp.OR : BitOp.NAND);
 	}
 
 	/** CurrentArea (GameControl.cpp:2789) — the game's current area, injected. */
@@ -296,9 +297,9 @@ export class GameControl {
 		return actor ? actor.overHead.getHeightOffset() : 0;
 	}
 
-	/** IsDisabled — host View state (later stage). */
+	/** IsDisabled (View.cpp): the View flag, plus the host's legacy state seam. */
 	isDisabled() {
-		return this.services.isDisabled?.() ?? false;
+		return super.isDisabled() || (this.services.isDisabled?.() ?? false);
 	}
 
 	/** IsAnimated (GameControl.h:150) — always redraw unless disabled. */
@@ -495,6 +496,8 @@ export class GameControl {
 
 	/** Cursor (GameControl.cpp:1284–1295): explicit override, then the hover frame pair. */
 	cursor(mouseDown = false) {
+		const override = super.cursor();
+		if (override) return override;
 		let index = this.cursorIndex;
 		if (index === null && this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID)
 			index = (this.lastCursor & IE_CURSOR.IE_CURSOR_MASK) + Number(mouseDown);
@@ -545,8 +548,8 @@ export class GameControl {
 	}
 
 	/** DrawSelf (GameControl.cpp) — mechanical port, unverified. */
-	drawSelf(screen, clip) {
-		this.services.drawSelf?.(this, screen, clip);
+	drawSelf(video, drawFrame, clip) {
+		this.services.drawSelf?.(this, video, drawFrame, clip);
 	}
 
 	/** DrawTargetReticle (GameControl.cpp) — mechanical port, unverified. */
@@ -565,8 +568,8 @@ export class GameControl {
 	}
 
 	/** FlagsChanged (GameControl.cpp:2766–2773) — mechanical port, unverified. */
-	flagsChanged(oldflags) {
-		if ((this.controlFlags ?? 0) & 1 /* IgnoreEvents */) {
+	flagsChanged(_oldflags) {
+		if (this.flags & ViewFlags.IgnoreEvents) {
 			this.clearMouseState();
 			this.vpVector = new Point(0, 0);
 			this.scrollKeysDown = 0;
@@ -813,7 +816,7 @@ export class GameControl {
 
 	/** IsDisabledCursor (GameControl.cpp:1492–1499) — mechanical port, unverified. */
 	isDisabledCursor() {
-		let isDisabled = this.services.viewIsDisabledCursor?.() ?? false;
+		let isDisabled = super.isDisabledCursor() || (this.services.viewIsDisabledCursor?.() ?? false);
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
 			isDisabled = isDisabled || Boolean(this.lastCursor & IE_CURSOR.IE_CURSOR_GRAY);
 		}
@@ -1056,11 +1059,30 @@ export class GameControl {
 		return true;
 	}
 
+	// Window's View dispatch supplies (point, event); direct callers supply (mouse, mod).
+	#mouseArgs(point, eventOrMod) {
+		if (eventOrMod && typeof eventOrMod === "object" && "pos" in eventOrMod) {
+			const { pos, delta } = eventOrMod;
+			return {
+				me: {
+					...eventOrMod,
+					x: pos.x,
+					y: pos.y,
+					deltaX: eventOrMod.deltaX ?? delta?.x ?? 0,
+					deltaY: eventOrMod.deltaY ?? delta?.y ?? 0,
+				},
+				mod: eventOrMod.mod ?? 0,
+			};
+		}
+		return { me: point, mod: eventOrMod ?? 0 };
+	}
+
 	/**
 	 * OnMouseDown (GameControl.cpp:2164–2190). `me` = { x, y, button, buttonStates,
 	 * repeats, deltaX, deltaY } in the control's logical pixels (EventMgr.h MouseEvent).
 	 */
-	onMouseDown(me, mod) {
+	onMouseDown(point, eventOrMod) {
+		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) return true; // debug paint mode
 		const p = this.convertPointFromScreen(new Point(me.x, me.y));
 		this.gameClickPoint = new Point(p.x + this.viewport.x, p.y + this.viewport.y);
@@ -1081,7 +1103,8 @@ export class GameControl {
 	}
 
 	/** OnMouseDrag (GameControl.cpp:1523–1565). */
-	onMouseDrag(me) {
+	onMouseDrag(point, event) {
+		const { me } = this.#mouseArgs(point, event);
 		if ((me.mod ?? 0) & GEM_MOD.CTRL) {
 			this.services.debugPaint?.(this, me, false);
 			return true;
@@ -1139,7 +1162,8 @@ export class GameControl {
 	}
 
 	/** OnMouseUp (GameControl.cpp:2233–2350). */
-	onMouseUp(me, mod) {
+	onMouseUp(point, eventOrMod) {
+		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) {
 			this.services.debugPaint?.(this, me, me.button === GEM_MB.MENU);
 			return true;

@@ -10,15 +10,18 @@ import test from "node:test";
 import { Button } from "../src/core/GUI/Button.js";
 import { EventMgr, EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
-import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
+import { getWindow } from "../src/core/GUI/GUIScriptInterface.js";
 import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "../src/core/GUI/TextSystem/Font.js";
 import { Tooltip } from "../src/core/GUI/Tooltip.js";
-import { View } from "../src/core/GUI/View.js";
+import { View, ViewFlags } from "../src/core/GUI/View.js";
+import { WindowFlags } from "../src/core/GUI/Window.js";
 import { CursorFeedback, WindowManager } from "../src/core/GUI/WindowManager.js";
+import { BitOp } from "../src/core/globals.js";
 import { getCursorSprite, loadSprites } from "../src/core/Interface.js";
 import { Point, Region, Size } from "../src/core/Region.js";
 import { ColorGray } from "../src/core/RGBAColor.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
+import { bindPortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 
 function sprite(tag) {
@@ -72,8 +75,8 @@ function makeEnv(tip = null) {
 	WindowManager.setTooltipDelay(500);
 	WindowManager.CursorMouseUp = UP;
 	WindowManager.CursorMouseDown = DOWN;
-	// The stack keeps the front window at index 0 (getFocusWindow / NextEventWindow read
-	// it that way), so the tipped window is created before the fallback game window.
+	// The stack keeps the front window at index 0; the constructor's gameWin is
+	// already the fallback and is not part of this ordered collection.
 	let hover = null;
 	if (tip) {
 		hover = manager.makeWindow(new Region(10, 10, 100, 100));
@@ -81,7 +84,6 @@ function makeEnv(tip = null) {
 		ctrl.setTooltip(tip);
 		hover.addSubview(ctrl);
 	}
-	manager.gameWin = manager.makeWindow(new Region(0, 0, 800, 600));
 	return { manager, tooltip, clock, hover, video: fakeVideo() };
 }
 
@@ -98,7 +100,7 @@ test("DrawMouse: the arrow is drawn while the hint is empty, and not while it sh
 	// no window under the pointer (the game window is the fallback) → empty hint →
 	// the arrow is the pointer visual
 	manager.dispatchEvent(move(500, 500));
-	assert.equal(manager.hoverWin?.tooltipText(), "");
+	assert.equal(manager.hoverWin?.tooltipText() ?? "", "");
 	tooltip.setText("");
 	manager.drawMouse(video);
 	assert.equal(video.blits.length, 1);
@@ -326,7 +328,19 @@ test("View::Cursor is the per-view override slot the gamewin path reads (View.h:
 test("SetTargetMode installs the action cursor on the portrait window (GameControl.cpp:2650–2658)", () => {
 	const { manager } = makeEnv();
 	const portwin = manager.makeWindow(new Region(0, 0, 120, 400));
-	viewAddAlias(portwin, "PORTWIN");
+	bindPortraitWindow(
+		portwin,
+		{
+			isIWD2: true,
+			maxPartySize: 0,
+			getPartySize: () => 0,
+			getTarget: () => null,
+			getSingleSelection: () => null,
+			getView: () => null,
+		},
+		0,
+	);
+	assert.equal(getWindow(0, "PORTWIN"), portwin, "OpenPortraitWindow registers PORTWIN");
 	const art = {
 		[IE_CURSOR.IE_CURSOR_TALK]: sprite("talk"),
 		[IE_CURSOR.IE_CURSOR_ATTACK]: sprite("attack"),
@@ -343,4 +357,79 @@ test("SetTargetMode installs the action cursor on the portrait window (GameContr
 	gc.resetTargetMode();
 	assert.equal(gc.getTargetMode(), TargetMode.None);
 	assert.equal(portwin.cursor(), null);
+});
+
+test("WindowManager constructs the hidden borderless game window (WindowManager.cpp:57–59)", () => {
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 800, h: 600 }) });
+	assert.ok(manager.gameWin);
+	assert.deepEqual(manager.gameWin.frame, new Region(0, 0, 800, 600));
+	assert.equal(manager.gameWin.isVisible(), false);
+	assert.equal(manager.gameWin.flags & WindowFlags.Borderless, WindowFlags.Borderless);
+	assert.equal(manager.windows.includes(manager.gameWin), false);
+});
+
+test("gameWin hover routes the world cursor through its GameControl subview", () => {
+	const { manager, video } = makeEnv();
+	const attack = sprite("world-attack");
+	const gc = new GameControl(new Region(0, 0, 800, 600), {
+		getCursorSprite: (index) => (index === IE_CURSOR.IE_CURSOR_ATTACK ? attack : null),
+	});
+	manager.gameWin.addSubviewInFrontOfView(gc);
+	manager.gameWin.setVisible(true);
+	assert.ok(gc instanceof View);
+	assert.equal(gc.superView, manager.gameWin.contentView); // ScrollView.cpp:273–292
+	assert.equal(gc.getWindow(), manager.gameWin);
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 1000 });
+	events.registerEventMonitor((event) => gc.onGlobalMouseMove(event), 1 << EventType.MouseMove);
+	gc.cursorIndex = IE_CURSOR.IE_CURSOR_ATTACK;
+
+	assert.equal(manager.dispatchEvent(move(400, 300)), true);
+	assert.equal(manager.hoverWin, manager.gameWin);
+	assert.equal(manager.gameWin.hoverView, gc);
+	manager.drawCursor(video, new Point(400, 300));
+	assert.deepEqual(
+		video.blits.map((blit) => blit.spr),
+		[attack],
+	);
+
+	let downs = 0;
+	gc.onMouseDown = () => ++downs;
+	manager.gameWin.setDisabled(true);
+	assert.equal(manager.dispatchEvent(move(400, 300)), true);
+	manager.dispatchEvent({
+		type: EventType.MouseDown,
+		pos: new Point(400, 300),
+		button: GEM_MB.ACTION,
+		buttonStates: GEM_MB.ACTION,
+		mod: 0,
+	});
+	assert.equal(downs, 0, "GUICommonWindows.py:212–213 disables GAMEWIN");
+	manager.gameWin.setDisabled(false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+});
+
+test("Window-dispatched drag events preserve the EventMgr delta for panning", () => {
+	const { manager } = makeEnv();
+	const scrolled = [];
+	const gc = new GameControl(new Region(0, 0, 800, 600));
+	gc.scroll = (delta) => scrolled.push(delta);
+	manager.gameWin.addSubviewInFrontOfView(gc);
+	manager.gameWin.setVisible(true);
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 1000 });
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(100, 100), GEM_MB.MIDDLE, true));
+	events.dispatchEvent(EventMgr.createMouseMotionEvent(new Point(130, 120), 0));
+	assert.deepEqual(scrolled, [new Point(-30, -20)]);
+	events.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(130, 120), GEM_MB.MIDDLE, false));
+});
+
+test("dialogue and cutscene flags own GameControl IgnoreEvents", () => {
+	const gc = new GameControl();
+	gc.setDialogueFlags(1, BitOp.OR);
+	assert.equal(gc.flags & ViewFlags.IgnoreEvents, ViewFlags.IgnoreEvents);
+	gc.setCutSceneMode(false);
+	assert.equal(gc.flags & ViewFlags.IgnoreEvents, ViewFlags.IgnoreEvents);
+	gc.setDialogueFlags(1, BitOp.NAND);
+	assert.equal(gc.flags & ViewFlags.IgnoreEvents, 0);
+	gc.setCutSceneMode(true);
+	assert.equal(gc.flags & ViewFlags.IgnoreEvents, ViewFlags.IgnoreEvents);
 });

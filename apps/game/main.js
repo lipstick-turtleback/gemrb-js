@@ -1155,6 +1155,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	let guiPreview = null;
 	let guiActiveKey = null;
 	let guiLoading = null;
+	let hudCanvas = null;
 	const topWindowPacks = {
 		inventory: "GUIINV",
 		record: "GUIREC",
@@ -1191,6 +1192,13 @@ async function boot(gameFilesystem, label, source = {}) {
 			);
 			return;
 		}
+		if (topWindow && hudCanvas?.hasTopWindow()) {
+			hudCanvas.closeTop();
+			if (hudCanvas.hasTopWindow()) {
+				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", { key }, "Engine top window kept focus");
+				return;
+			}
+		}
 		if (usesPartySelection(key)) eng.game.selectPCSingle(pc.InParty);
 		const returnFocus = document.activeElement?.closest(".rail button, .chu-hud button") ?? canvas;
 		let wasPaused = false;
@@ -1206,6 +1214,7 @@ async function boot(gameFilesystem, label, source = {}) {
 					if (guiPreview?.overlay !== overlay) return;
 					guiPreview = null;
 					guiActiveKey = null;
+					syncGameWindowInput();
 					showInventoryFeedback = null;
 					if (topWindow) {
 						stage.classList.remove("chu-top-window-open");
@@ -1229,6 +1238,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			guiPreview?.close();
 			guiPreview = preview;
 			guiActiveKey = key;
+			syncGameWindowInput();
 			showInventoryFeedback = key === "inventory" ? preview.showFeedback : null;
 			if (topWindow) {
 				wasPaused = eng.isPaused();
@@ -1424,13 +1434,15 @@ async function boot(gameFilesystem, label, source = {}) {
 		guiPreview.overlay.focus({ preventScroll: true });
 		return true;
 	};
-	const isWorldInputBlocked = () => isTopWindow(guiActiveKey) || guiPreview?.hasModal();
+	const isWorldInputBlocked = () =>
+		Boolean(isTopWindow(guiActiveKey) || guiPreview?.hasModal() || hudCanvas?.hasTopWindow());
+	const syncGameWindowInput = () => hudCanvas?.setGameWindowDisabled(isWorldInputBlocked());
 	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
 	// through one WindowManager + EventMgr (openHudCanvas); the bottom panel
 	// (12 + modal 3, MessageWindow.py:22–47) stays the DOM mirror until its round.
-	let hudCanvas = null;
 	const menuActions = {
 		game() {
+			hudCanvas?.closeTop();
 			guiPreview?.close();
 			gameUI.close?.("spells");
 			canvas.focus({ preventScroll: true });
@@ -1438,10 +1450,14 @@ async function boot(gameFilesystem, label, source = {}) {
 		inventory: () => openTopWindow("inventory"),
 		record: () => openTopWindow("record"),
 		options: () => openTopWindow("options"),
-		wizard: () => gameUI.openSpells?.(1),
-		priest: () => gameUI.openSpells?.(0),
+		wizard: () => hudCanvas?.toggleSpellbook(),
+		priest: () => {
+			hudCanvas?.closeTop();
+			gameUI.openSpells?.(0);
+		},
 		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
 		rest() {
+			hudCanvas?.closeTop();
 			guiPreview?.close();
 			void eng.restParty();
 		},
@@ -1476,6 +1492,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		if (gameUI.onPickPC(pc)) return;
+		if (hudCanvas?.hasTopWindow()) {
+			eng.game.selectPCSingle(pc.InParty);
+			return;
+		}
 		if (gc.getTargetMode() !== TargetMode.None) gc.performActionOn(pc);
 		else if (toggle) eng.game.selectActor(pc, !selected.includes(pc));
 		else gc.selectActor(pc.InParty);
@@ -1484,7 +1504,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
 		getActive: () => guiActiveKey,
-		getSingleSelection: () => gameUI.getWindowPC(),
+		getSingleSelection: () =>
+			hudCanvas?.hasTopWindow() ? eng.game.getSelectedPCSingle() : gameUI.getWindowPC(),
 		getTarget: () => gc.overMe,
 		locatePortrait: (actor) => gc.setLastActor(actor),
 		pick: usePortrait,
@@ -1506,6 +1527,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		// GUICommonWindows.CloseTopWindow (GUICommonWindows.py:130–135): the focused
 		// top window closes; the G keymap row and the Escape path share it.
 		closeTop() {
+			if (hudCanvas?.hasTopWindow()) {
+				hudCanvas.closeTop();
+				return;
+			}
 			if (!guiActiveKey) {
 				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "CloseTopWindow: no top window is open");
 				return;
@@ -1865,14 +1890,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			sctx.fillStyle = "#0008";
 			sctx.fillRect(0, 0, canvas.width, canvas.height);
 		}
-		// Scripted fade-to/from-black (GlobalTimer.doFadeStep writes fadeColor.a).
-		const fadeA = eng.timer?.services?.windowManager?.fadeColor?.a ?? 0;
-		if (guiPreview && guiActiveKey !== "load")
-			guiPreview.overlay.style.opacity = String(1 - Math.min(1, fadeA / 255));
-		if (fadeA > 0) {
-			sctx.fillStyle = `rgba(0,0,0,${Math.min(1, fadeA / 255)})`;
-			sctx.fillRect(0, 0, canvas.width, canvas.height);
-		}
 		// GameControl::DrawSelf's selection rectangle (GameControl.cpp:597–600).
 		if (gc.isSelectionRect) {
 			const r = gc.selectionRect();
@@ -1892,6 +1909,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		// CHU coords (Window::WillDraw sets each buffer's frame origin).
 		gameVideo.pushDrawingBuffer(sceneBuf);
 		if (hudCanvas) {
+			syncGameWindowInput();
 			globalColorCycle.advanceTime(Date.now());
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
@@ -1958,10 +1976,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		return me;
 	};
 	// Every input event runs through the one engine EventMgr (EventMgr.cpp:175–334):
-	// its WindowManager tap dispatches to the CHU windows and the two GameControl taps
-	// observe MouseMove/KeyDown (GameControl.cpp:116–118). Only events the manager
-	// reports unconsumed reach the world handlers below — the host stand-in for the
-	// game window's View chain, which is not a CHU window yet.
+	// WindowManager dispatches to CHU windows and the real gameWin/GameControl View;
+	// the two GameControl taps observe MouseMove/KeyDown (GameControl.cpp:116–118).
+	// Only events the manager reports unconsumed reach the no-HUD world fallback below.
 	const engineEvent = (type, me, extra = {}) => ({
 		type,
 		pos: new Point(me.x, me.y),
@@ -2152,10 +2169,10 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		if (!key) return;
-		// EventMgr → WindowManager tap, then the GameControl KeyDown tap (DispatchEvent:
-		// TAB shows the names, ESCAPE resets the bar — GameControl.cpp:687–701) observes
-		// the key regardless. Only a key no window consumed reaches OnKeyPress, which is
-		// the game window's View::OnKeyPress (the host stand-in for that chain).
+		// EventMgr → WindowManager → focused View, then the GameControl KeyDown tap
+		// (DispatchEvent: TAB/ESCAPE — GameControl.cpp:687–701) observes the key regardless.
+		// With a HUD, the real gameWin/GameControl chain owns OnKeyPress; only the
+		// no-HUD fallback calls it directly.
 		const consumed = dispatchEngine(key);
 		if (!hudCanvas) gc.dispatchEvent(key);
 		if (consumed) {
@@ -2171,7 +2188,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			ev.preventDefault();
 			return;
 		}
-		if (gc.onKeyPress(key, key.mod)) ev.preventDefault();
+		if (!hudCanvas && gc.onKeyPress(key, key.mod)) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
 		if (ev.defaultPrevented || isWorldInputBlocked() || guiPreview?.overlay.contains(ev.target))
@@ -2179,7 +2196,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);
 		if (!key) return;
-		if (!dispatchEngine(key) && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
+		if (!dispatchEngine(key) && !hudCanvas && gc.onKeyRelease(key, key.mod)) ev.preventDefault();
 	};
 	window.addEventListener("keydown", onGameKeyDown, { signal: keyboard.signal });
 	window.addEventListener("keyup", onGameKeyUp, { signal: keyboard.signal });
