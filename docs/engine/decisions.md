@@ -1697,3 +1697,36 @@ disabled Done, the nobody-removable close, the confirm/cancel/leave-party
 flow incl. the pdialog POST row and the alias close, HOW/PST window ids and
 texts, the bottom+hcenter load position with the hide-flag restore, and the
 ExtraSlots portrait-slot count with the overflow guard).
+
+## 2026-11-24 — GameCheck.py ported (r1049)
+
+- **GameCheck** → `GUIScripts/GameCheck.js` (`GameCheck.py:1–116`): the
+  game-family probes (`IsPST` … `IsAnyEE`), the demo flags, `IsBGT` over the
+  PlayMode row, `IsTOB` (`worldm25` + `oldgame 0`), `UsesBG2GUI`, and the
+  installation probes (`HasTOB` with the BGEE exclusion, `HasHOW`,
+  `HasTOTL`, `HasBGT`, `HasTutu`, `HasTOTSC`, `HasCA`) as engine code on one
+  documented `svc` seam: `gameType`, `getVar`, `hasResource(name, SClassID)`,
+  `getSystemVariable`, `readTextFile`, `bg2Demo`. `HasMod` scans `weidu.log`
+  for the marker outside `Uninstalled` lines; the latin-1 read is a host seam
+  (platform layer), a missing log is the normal unmodded case (logged at
+  DEBUG), and a missing seam or a read exception is logged (rule 12).
+  `MAX_PARTY_SIZE` is `GetVar("MaxPartySize")` with the `InterfaceConfig`
+  default 6 (`maxPartySize(svc)`).
+- **ie_restype** → `GUIScripts/ieRestype.js` (`ie_restype.py:1–57`): the
+  GUIScripts-side resource class ids transcribed verbatim, with the upstream
+  "keep synchronized with SClassID.h" note pointing at `includes/SClassID.js`
+  (which the engine already carries); a test pins the shared values equal.
+- **Seam choice:** existing GUI scripts keep their convenience `svc` booleans
+  (`isBG2OrEE`, …) until their own rounds rewire them onto this module; the
+  new module is the canonical home so later scripts (GUIPR, GUIMG, LU*,
+  Main) can call the faithful predicates directly.
+- **Deviation:** `IsBGT`'s Python `KeyError` on an unknown mode becomes a
+  logged refusal (rule 12); the weidu.log path is built with "/" (engine
+  path convention, hosts map the separator).
+
+Pinned by `gui-gamecheck.test.js` (8 pins: MAX_PARTY_SIZE/dictionary
+override, the full family matrix incl. HOW⇒IWD1 and the bgee/bg2OrEE split,
+EE family + BG2Demo, UsesBG2GUI, the resource probes with a wrong-class
+negative, IsBGT incl. the unknown-mode refusal, the weidu.log scan
+(installed/uninstalled/missing file/missing seam/throwing read) and the
+ieRestype↔SClassID equality).

@@ -862,6 +862,38 @@ export {
 	toggleConsole,
 } from "./GUIScripts/Console.js";
 export {
+	hasBGT,
+	hasCA,
+	hasHOW,
+	hasMod,
+	hasTOB,
+	hasTOTL,
+	hasTOTSC,
+	hasTobEx,
+	hasTutu,
+	hasWideScreenMod,
+	isAnyEE,
+	isBG1,
+	isBG1OrEE,
+	isBG2,
+	isBG2Demo,
+	isBG2EE,
+	isBG2OrEE,
+	isBGEE,
+	isBGT,
+	isGemRBDemo,
+	isHOW,
+	isIWD,
+	isIWD1,
+	isIWD2,
+	isPST,
+	isPSTEE,
+	isTOB,
+	MAX_PARTY_SIZE,
+	maxPartySize,
+	usesBG2GUI,
+} from "./GUIScripts/GameCheck.js";
+export {
 	createScrollbarTemplate,
 	createView,
 	replaceSubview,
@@ -965,6 +997,7 @@ export {
 	openEndMessageWindow,
 } from "./GUIScripts/GUIWORLD.js";
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
+export { RES } from "./GUIScripts/ieRestype.js";
 export { getLevelUpNews, openLevelUpWindow } from "./GUIScripts/LevelUp.js";
 export { setupProfsSelection } from "./GUIScripts/LUProfsSelection.js";
 export { aiPress, bindMenuWindow, restPress } from "./GUIScripts/MenuWindow.js";

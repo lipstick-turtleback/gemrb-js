@@ -4977,6 +4977,13 @@
 			"status": "verified",
 			"notes": "r1048: LeaveParty(globalID, InitDialog) and GetPlayerPortrait(partyID, Which) bindings — GetPlayerPortrait returns { Sprite: actor.copyPortrait(which), ResRef: Small/LargePortrait }; LeaveParty finds the actor by global id (logged refusal), with InitDialog 2 swaps the dialog through the pdialog POST row (25POST_DIALOG_FILE on expansion 5, POST_DIALOG_FILE otherwise; the Actions.cpp:3676–3695 SetLeavePartyDialogFile path), a living actor stops and queues the Dialogue([PC]) action, then Game::LeaveParty(actor, false) removes it without returning critical items. Used by the PartyReform confirmation.",
 			"tests": ["packages/engine/test/gui-partyreform.test.js"]
+		},
+		{
+			"source": "GUIScripts/GameCheck.py:1–116 + GUIScripts/ie_restype.py:1–57",
+			"target": "packages/engine/src/GUIScripts/GameCheck.js + packages/engine/src/GUIScripts/ieRestype.js + packages/engine/src/index.js",
+			"status": "verified",
+			"notes": "r1049: the game-family and installation probes all GUI scripts branch on, as engine code on a documented svc seam (gameType, getVar, hasResource(name, SClassID, silent?), getSystemVariable, readTextFile, bg2Demo): IsPST…IsAnyEE, IsBG2Demo (the BG2Demo flag), IsGemRBDemo, IsBGT over the PlayMode row (unknown mode logs and refuses like the Python KeyError), IsTOB (worldm25 WMP + oldgame 0), UsesBG2GUI, HasTOB (BGEE excluded), HasHOW/HasTOTL/HasBGT/HasTutu/HasTOTSC/HasCA over the resource class ids, HasMod (weidu.log scan skipping Uninstalled lines; the latin-1 read is the host seam readTextFile and a missing file is the normal unmodded case logged at DEBUG, missing seam/exception logged), HasWideScreenMod/HasTobEx, and MAX_PARTY_SIZE (GetVar MaxPartySize, InterfaceConfig default 6). ie_restype.py is transcribed verbatim as ieRestype.js (RES_* class ids mirroring SClassID.h). Existing scripts keep their svc boolean fields until their rounds migrate them onto this module.",
+			"tests": ["packages/engine/test/gui-gamecheck.test.js"]
 		}
 	]
 }
