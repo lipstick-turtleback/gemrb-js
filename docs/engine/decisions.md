@@ -2290,3 +2290,51 @@ the override slot; and `SetTargetMode` installing/clearing the cursor on an alia
 **Behavioral note for the owner.** With the clock frozen a tooltip does not re-arm (`DrawTooltip` only
 resets when `TooltipTime + delay` changed, `:544–555`); live events advance `GetMilliseconds()` so this
 never shows — the test advances the clock to stay honest.
+
+## 2026-11-24 — round 1059: the ornate window frame is engine pixels (DrawWindowFrame + WinFrameEdge)
+
+**Why.** The CHUI window stack was complete except for one inert flag: `drawWindows` computed
+`drawFrame` but never consumed it, because `WindowManager::DrawWindowFrame` had never been ported
+(the r1022-era deviation note in `WindowManager.js`). CHUI windows draw their own chrome, so this is
+not about the game's main HUD — it is the mechanism upstream uses for framed windows (`MessageBox`-style
+pop-ups, the load screen) and it gates nothing else. Porting it removes the last "flag tracked but
+inert" in the GUI composition path.
+
+**What was dug.** Upstream never used a `WINF*` family — the frame art is **`STON`**:
+`WinFrameEdge` (`core/GUI/WindowManager.cpp:764–802`) builds `STON` + `08` (800 ≤ screen.w < 1024) or
+`10` (w ≥ 1024) + `L`/`R`/`T`/`B`, loads it as an `ImageMgr` resource
+(`gamedata->GetResourceHolder<ImageMgr>(refstr)->GetSprite2D()`, `:796–799`) and caches it in the
+manager's `winframes` map (`WindowManager.h:83`), **caching misses too** so a screen without frame art
+probes once. The map is per-instance, not static, because sprites must be released before the video
+driver is unloaded. Upstream's own TODO (probe `CSTON<width><height>` custom art) is carried as a comment.
+
+`DrawWindowFrame` (`:588–618`) drops the screen clip and blits the four edges onto the **current**
+buffer — in `DrawWindows` that is the HUD buffer, pushed after all window buffers (`:693`) — because the
+window buffers have no room for the frame and it must be drawn once per frame for all windows
+(`:589–593`). Geometry (`:605–617`): `v_margin = (screen.h − left.h)/2`,
+`h_margin = (screen.w − left.w − right.w − top.w)/2`; left `(h_margin, v_margin)`, right
+`(screen.w − right.w − h_margin, v_margin)`, top `(h_margin + left.w, v_margin)`, bottom
+`(h_margin + left.w, screen.h − bottom.h − v_margin)`. It assumes right/left share height and top/bottom
+share width, and that all four load or none do (`:600–601`).
+
+The `drawFrame` decision (`:658–690`): set by a non-borderless **modal** (`:670`) or by any other visible
+non-borderless window smaller than the screen in either axis (`:686–689`) — a window as big as the screen
+needs no frame. `frame_flags` comes from the modal shadow: `ModalShadow::Gray` → `HALFTRANS` (`:700–703`),
+and reaches all four edge blits.
+
+**Port.** `WindowManager#winFrameEdge(edge)` + `WindowManager#drawWindowFrame(video, flags)` in
+`core/GUI/WindowManager.js`, the `#winFrames` cache field (`winframes`, WindowManager.h:83), and the real
+call site replacing the inert comment. The resource load goes through the existing `getImageMgr` DI seam
+(same shape as `GameData.getAnySprite`'s ImageMgr fallback, `GameData.cpp:296–308`); the host wires it to
+`cache.peekImageMgr` in both CHUI window stacks' service bags. Upstream's silent miss becomes a logged
+WARNING naming the resource (rule 12), still cached so it is logged once.
+
+**Pinned.** `packages/engine/test/gui-windowframe.test.js` (5 tests): the width→`STON`/`STON08`/`STON10`
+family, the four-edge margin math on an 800×600 screen, clip dropped before the blits, `HALFTRANS`
+pass-through, cache behavior for hits and misses, and the `drawFrame` decision end-to-end through
+`drawWindows` (borderless → none; framed smaller than screen → four edges; full-screen framed → none;
+modal Grey shadow → shadow rect + `HALFTRANS` edges).
+
+**Deviation retired.** `WindowManager.js`'s drawWindows doc no longer claims DrawWindowFrame is
+unported, and `gui-draw-chain.md` § "Window / WindowManager composition" now states the frame law
+(replacing the stale "WINF*" bullet).

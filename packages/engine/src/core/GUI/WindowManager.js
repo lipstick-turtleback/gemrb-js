@@ -12,7 +12,7 @@ import { EventFlags } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
-import { ColorBlack, ColorGray } from "../RGBAColor.js";
+import { Color, ColorBlack, ColorGray } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
@@ -87,6 +87,9 @@ export class WindowManager {
 		// and the tooltip; upstream allocates it in the ctor, this port on the
 		// first DrawWindows (the Video arrives with the draw call).
 		this.hudBuf = null;
+		// winframes (WindowManager.h:83) — the STON* window-frame edge sprites live in the
+		// #winFrames field declared below (upstream keeps them non-static so they are
+		// released before the video driver is unloaded).
 		// Port addition: upstream reads EventMgr::MousePos() in DrawMouse; the
 		// port keeps the last event position on the manager (dispatchEvent below).
 		this.mousePos = { x: 0, y: 0 };
@@ -167,6 +170,9 @@ export class WindowManager {
 		return old;
 	}
 
+	/** winframes (WindowManager.h:83) — STON* window-frame edge sprites, cached per manager. */
+	#winFrames = new Map();
+
 	#milliseconds() {
 		return this.services.getMilliseconds?.() ?? Date.now();
 	}
@@ -242,9 +248,9 @@ export class WindowManager {
 	 * pushes it with the window's screen origin), then the HUD buffer (screen
 	 * sized, cleared every frame) takes the modal window and the mouse tooltip.
 	 * The pushed buffers stay on the Video stack; the driver's SwapBuffers
-	 * composites them in push order (SDL20Video.cpp:293–313). Deviation
-	 * (decisions.md 2026-11-23): DrawWindowFrame (the "WINF*" ornate border
-	 * sprites) is not ported yet, so the drawFrame flag stays inert. */
+	 * composites them in push order (SDL20Video.cpp:293–313). The drawFrame flag drives
+	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–618), which lands
+	 * on the HUD buffer above every window. */
 	drawWindows(video) {
 		// Keep the ScreenSize() seam aligned with the actual video device
 		// (upstream screen is the video's size; our hosts resize freely).
@@ -326,7 +332,9 @@ export class WindowManager {
 			const modalBuffer = modalWin.drawWithoutComposition(video);
 			if (modalBuffer) video.blitVideoBuffer(modalBuffer, new Point(), BlitFlags.BLENDED);
 		}
-		// drawFrame → DrawWindowFrame(...) not ported (see deviation note).
+		if (drawFrame) {
+			this.drawWindowFrame(video, frameFlags);
+		}
 
 		this.drawMouse(video);
 
@@ -402,6 +410,84 @@ export class WindowManager {
 			// draw normal cursor (:525)
 			video.blitSprite(cur, pos);
 		}
+	}
+
+	/**
+	 * WinFrameEdge (WindowManager.cpp:764–802) — the ornate frame's edge image for the
+	 * current screen width: `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024), plus
+	 * `L`/`R`/`T`/`B` per edge (0–3). Loaded as an image resource
+	 * (`gamedata->GetResourceHolder<ImageMgr>(refstr)->GetSprite2D()`, :796–799, the
+	 * `getImageMgr` seam) and cached — including a miss, so a screen without frame art
+	 * asks once (winframes, WindowManager.h:83). Upstream's note about probing
+	 * `CSTON<width><height>` custom art stands.
+	 */
+	winFrameEdge(edge) {
+		const screen = this.screen;
+		let ref = "STON";
+		if (screen.w >= 800 && screen.w < 1024) ref += "08";
+		else if (screen.w >= 1024) ref += "10";
+		switch (edge) {
+			case 0:
+				ref += "L";
+				break;
+			case 1:
+				ref += "R";
+				break;
+			case 2:
+				ref += "T";
+				break;
+			case 3:
+				ref += "B";
+				break;
+			default:
+				break;
+		}
+		if (this.#winFrames.has(ref)) return this.#winFrames.get(ref);
+		let frame = null;
+		const im = this.services.getImageMgr?.(ref) ?? null;
+		if (im) frame = im.getSprite2D?.() ?? null;
+		if (!frame) {
+			// Port addition (rule 12): upstream is silent, a missing border pack is loud.
+			Log(LogLevel.WARNING, "GUI", "Window frame edge '{}' unavailable", ref);
+		}
+		this.#winFrames.set(ref, frame);
+		return frame;
+	}
+
+	/**
+	 * DrawWindowFrame (WindowManager.cpp:588–618). The window buffers have no room for
+	 * the frame and it applies once per frame no matter how many windows ask for it, so
+	 * it is drawn on the current (HUD) buffer above everything else: the four edges
+	 * centered against the screen — left/right vertically centered with the pair
+	 * horizontally centered as a block, top/bottom filling between them.
+	 */
+	drawWindowFrame(video, flags) {
+		// the frame is screen-space, so drop any window clip (:594)
+		video.setScreenClip?.(null);
+		const screen = this.screen;
+		const leftEdge = this.winFrameEdge(0);
+		if (!leftEdge) return; // "we assume if one fails, they all do" (:600–601)
+		const rightEdge = this.winFrameEdge(1);
+		const topEdge = this.winFrameEdge(2);
+		const botEdge = this.winFrameEdge(3);
+
+		const leftW = leftEdge.Frame.w;
+		const rightW = rightEdge.Frame.w;
+		const vMargin = Math.trunc((screen.h - leftEdge.Frame.h) / 2);
+		// Also assume top and bottom are the same width. (:607)
+		const hMargin = Math.trunc((screen.w - leftW - rightW - topEdge.Frame.w) / 2);
+		// upstream's `const static Color dummy` is the all-zero tint; Video.blitGameSprite
+		// only reads it under COLOR_TINT/GREY, which the frame never sets.
+		const dummy = new Color();
+		video.blitGameSprite(leftEdge, new Point(hMargin, vMargin), flags, dummy);
+		video.blitGameSprite(rightEdge, new Point(screen.w - rightW - hMargin, vMargin), flags, dummy);
+		video.blitGameSprite(topEdge, new Point(hMargin + leftW, vMargin), flags, dummy);
+		video.blitGameSprite(
+			botEdge,
+			new Point(hMargin + leftW, screen.h - botEdge.Frame.h - vMargin),
+			flags,
+			dummy,
+		);
 	}
 
 	/** DrawTooltip (WindowManager.cpp:531–585) — delayed, clamped, hover-driven. */

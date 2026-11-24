@@ -516,6 +516,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
 		// hint lift — the DI seam for that core global (rule 14).
 		getGameControl: () => services.gameControl ?? null,
+		// WindowManager.cpp:796–799 loads the STON* frame edges through
+		// gamedata->GetResourceHolder<ImageMgr>(ref)->GetSprite2D() — the seam for it.
+		getImageMgr: (ref) => eng.cache.peekImageMgr?.(ref) ?? null,
 		getScreenSize: services.getScreenSize,
 		// WindowManager.cpp:37 tooltip(core->CreateTooltip()) — Interface builds it
 		// from the TooltipFont/TooltipBack config and the GUIColors (r1020).
@@ -974,6 +977,8 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		// feature probe arrive through manager.services (decision r1018).
 		getMilliseconds: () => Date.now(),
 		hasFeature,
+		// WindowManager.cpp:796–799 — the STON* frame-edge load seam (see the main stack).
+		getImageMgr: (ref) => eng.cache.peekImageMgr?.(ref) ?? null,
 	});
 	// CHU font refs resolve through the engine's fonts.2da map (Interface::GetFont,
 	// Interface.cpp:1665–1672; the map is built by LoadFonts, Interface.cpp:1245–1285,

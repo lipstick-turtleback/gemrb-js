@@ -73,8 +73,21 @@ double-subtracted the window origin once the terminus became screen-absolute.
   windows occluded by an opaque window later in the loop; then the game
   window (`GAME_WIN`, visible only — `fadeColor` applies as a full-screen
   BLENDED rect when it draws); then modal shadow rect, then the modal on top.
-- `DrawWindowFrame`'s "WINF*" edge-piece borders are **not ported** — the
-  flag is tracked but inert in this port (CHU windows draw their own chrome).
+- `DrawWindowFrame` (WindowManager.cpp:588–618), called from `DrawWindows` when
+  `drawFrame` is set (:708–710). The window buffers have no room for the frame and it
+  applies once per frame regardless of how many windows ask, so it is drawn on the
+  **current (HUD) buffer above every window** after the clip is dropped. `drawFrame` is
+  decided while walking the stack: a modal that is not `Borderless` sets it (:670), and
+  so does any other visible non-borderless window smaller than the screen in either axis
+  (:686–689) — a window as big as the screen needs no frame. The edges come from
+  `WinFrameEdge` (:764–802): `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024) +
+  `L`/`R`/`T`/`B`, loaded as `ImageMgr` resources and cached per manager (`winframes`,
+  WindowManager.h:83, misses included); "if one fails, they all do" (:600–601). Layout:
+  `v_margin = (screen.h − left.Frame.h) / 2`, `h_margin = (screen.w − left.w − right.w −
+top.w) / 2`; left `(h_margin, v_margin)`, right `(screen.w − right.w − h_margin,
+v_margin)`, top `(h_margin + left.w, v_margin)`, bottom `(h_margin + left.w,
+screen.h − bottom.Frame.h − v_margin)`. `frame_flags` is `HALFTRANS` when the modal
+  window's shadow is `ModalShadow::Gray` (:700–703) and reaches all four edges.
 
 ## ContentContainer / TextContainer (TextContainer.cpp)
 
