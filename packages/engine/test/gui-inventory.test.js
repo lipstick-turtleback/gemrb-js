@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "../src/boot.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { ControlAction } from "../src/core/GUI/Control.js";
+import { ControlAction, ControlDragOp } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { updateTimers } from "../src/core/Interface.js";
 import { ASI, CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
 import { Palette } from "../src/core/Palette.js";
 import { Point, Region } from "../src/core/Region.js";
@@ -28,32 +29,60 @@ import {
 } from "../src/plugins/GUIScript/GUIScript.js";
 import { parsePlt } from "../src/plugins/PLTImporter/PLTImporter.js";
 
-test("GUI drag creation routes the release to the destination under the pointer", () => {
-	let item = null;
-	const manager = { services: { getDraggedItem: () => item } };
-	const win = new Window(new Region(0, 0, 100, 40), manager);
+test("A control drag starts over the pressed control and hands the release to the destination", () => {
+	const order = [];
+	const win = new Window(new Region(0, 0, 100, 40), { services: {} });
 	const source = new Button(new Region(0, 0, 30, 30));
 	const dest = new Button(new Region(50, 0, 30, 30));
 	win.addSubview(source);
 	win.addSubview(dest);
-	let drops = 0;
 	source.setAction(ControlAction.DragDropCreate, () => {
-		item = "item";
+		// Control.cpp:236–248 — "we have to use a timer so that the dragop is set
+		// before the callback is called": the window already holds the operation.
+		assert.ok(win.drag instanceof ControlDragOp, "the drag operation is installed first");
+		assert.equal(win.drag.dragView, source);
+		order.push("create");
 	});
-	dest.setAction(ControlAction.DragDropDest, () => {
-		assert.equal(item, "item");
-		item = null;
-		drops++;
-	});
-	win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(5, 5), GEM_MB.ACTION, true));
+	source.setAction(ControlAction.DragDropSource, () => order.push("source"));
+	dest.setAction(ControlAction.DragDropDest, () => order.push("dest"));
+	// Press inside the source control, then pass the 10 px drag radius without
+	// leaving it: a drag starts only while the tracked view is also hovered
+	// (Window.cpp:373–376), and the hover target follows the pointer.
+	win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(15, 15), GEM_MB.ACTION, true));
+	assert.equal(win.drag, null, "a press alone drags nothing");
 	win.dispatchEvent({
 		type: EventType.MouseMove,
-		pos: new Point(55, 5),
+		pos: new Point(20, 15),
 		buttonStates: GEM_MB.ACTION,
 	});
-	win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(55, 5), GEM_MB.ACTION, false));
-	assert.equal(drops, 1);
-	assert.equal(item, null);
+	assert.equal(win.drag, null, "still inside the mouse-drag radius (EventMgr.h:249–250)");
+	win.dispatchEvent({
+		type: EventType.MouseMove,
+		pos: new Point(26, 15),
+		buttonStates: GEM_MB.ACTION,
+	});
+	const op = win.drag;
+	assert.ok(op instanceof ControlDragOp, "past the radius the tracked view hands out an op");
+	assert.deepEqual(order, [], "the create action waits for the timer sweep");
+	updateTimers();
+	assert.deepEqual(order, ["create"]);
+	// Out over the destination: no second operation, the same one rides along.
+	win.dispatchEvent({
+		type: EventType.MouseMove,
+		pos: new Point(55, 15),
+		buttonStates: GEM_MB.ACTION,
+	});
+	assert.equal(win.drag, op);
+	// The two controls share no variable name, so they accept each other
+	// (Control.cpp:251–261) and the release becomes a drop: Window.cpp:406–418 runs
+	// the source and destination actions, tells the source its drag is over, and
+	// the mouse-up itself reaches nobody.
+	assert.ok(
+		win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(55, 15), GEM_MB.ACTION, false)),
+	);
+	assert.deepEqual(order, ["create", "source", "dest"]);
+	assert.equal(win.drag, null, "drag = NULL after the dispatch (Window.cpp:417)");
+	assert.equal(win.trackingView, null);
 });
 
 test("PLT decodes bottom-up pixel bands using the selected equipment model colors", () => {

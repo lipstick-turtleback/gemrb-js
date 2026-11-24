@@ -222,14 +222,20 @@ test("Window touch dispatch tracks the control, clicks a short tap and absorbs o
 	assert.equal(ctrl.actionTimer, null);
 	ctrl.setFlags(ViewFlags.Disabled, BitOp.NAND);
 
-	// release while tracking but off-target: the view does not track mouse down,
-	// so its touch-up is not delivered (Window.cpp:441–447), and tracking clears
+	// release while tracking but off-target: the press armed the control's
+	// long-press timer, and Control::TracksMouseDown() is exactly "my action timer
+	// runs" (Control.h:141), so the touch-up is still delivered to the tracking
+	// view (Window.cpp:443–445) — which means "touch up before the timer
+	// triggered", i.e. the press and release become one synthetic tap (a click)
+	// on the control that was pressed (Control.cpp:313–325). Touch never creates a
+	// drag operation, so nothing here takes the drop branch.
 	assert.equal(win.dispatchEvent(touch(140, 100)), true);
 	assert.equal(win.trackingView, ctrl);
+	assert.ok(ctrl.actionTimer, "the long-press timer makes the control track the press");
 	assert.equal(win.dispatchEvent(touch(220, 180, 1, false)), true);
 	assert.equal(win.trackingView, null);
-	assert.deepEqual(calls, ["click"]);
-	ctrl.clearActionTimer();
+	assert.equal(ctrl.actionTimer, null, "the delivered touch-up cleared it");
+	assert.deepEqual(calls, ["click", "click"]);
 });
 
 test("Window gestures go straight to the tracking view; two fingers scroll", () => {

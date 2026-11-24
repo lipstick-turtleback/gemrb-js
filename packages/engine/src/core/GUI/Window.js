@@ -15,7 +15,7 @@ import { Point, Region } from "../Region.js";
 import { ColorBlack } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
-import { Control, ControlAction, INVALID_VALUE } from "./Control.js";
+import { Control, INVALID_VALUE } from "./Control.js";
 import {
 	EventType,
 	mousePos as eventMgrMousePos,
@@ -75,8 +75,12 @@ export class Window extends ScrollView {
 		this.hotKeys = new Map();
 		this.trackingView = null;
 		this.hoverView = null; // Window.h hoverView — the view under the pointer
-		this.dragOrigin = null;
-		this.itemDragSource = null;
+		this.dragOrigin = null; // Window.h dragOrigin — where the press happened
+		/** Window.h `drag` (UniqueDragOp drag) — the live drag operation that
+		 * DispatchMouseMotion started, or null. Releasing it (`endDrag`) is the JS
+		 * stand-in for `drag = NULL`, which in C++ runs ~DragOp/~ControlDragOp: the
+		 * drop actions plus the notice to the source control. */
+		this.drag = null;
 		this.controls = new Set();
 		this.backBuffer = null; // Window.h:164 — persistent window-local raster
 		this.scale = 100; // Window.h: scale percent (GUI never scales in this port)
@@ -441,25 +445,23 @@ export class Window extends ScrollView {
 				}
 				return true;
 			case EventType.MouseMove:
-				// DispatchMouseMotion (Window.cpp:361–386): leave/enter fire around
-				// the move; hoverView follows the target even during drags.
-				if (this.hoverView && target !== this.hoverView) this.hoverView.mouseLeave(event);
-				if (target && target !== this.hoverView) target.mouseEnter(event);
+				// DispatchMouseMotion (Window.cpp:350–384): leave/enter fire around
+				// the move, carrying the live drag; hoverView follows the target.
+				if (this.hoverView && target !== this.hoverView)
+					this.hoverView.mouseLeave(event, this.drag);
+				if (target && target !== this.hoverView) target.mouseEnter(event, this.drag);
 				if (tracking && distance(this.dragOrigin, pos) > MOUSE_DRAG_RADIUS) {
 					if (!event.buttonStates) {
+						// Window.cpp:379–381: a motion with no button held drops tracking.
 						this.cancelPointerTracking();
 					} else {
 						this.#dispatchMouse(tracking, "onMouseDrag", pos, event);
-						// DispatchMouseMotion / DispatchMouseUp (Window.cpp:361–419), item drag slice.
-						if (
-							event.buttonStates === GEM_MB.ACTION &&
-							!event.mod &&
-							!this.itemDragSource &&
-							!this.manager?.services?.getDraggedItem?.() &&
-							tracking.supportsAction?.(ControlAction.DragDropCreate)
-						) {
-							this.itemDragSource = tracking;
-							tracking.performAction(ControlAction.DragDropCreate);
+						// Window.cpp:373–376: the drag operation starts only when the
+						// tracked view is also the hovered one, and only while nothing is
+						// being dragged yet. Control::DragOperation (Control.cpp:232–250)
+						// refuses (returns null) for a control that is repeating.
+						if (tracking === target && !this.drag) {
+							this.drag = tracking.dragOperation?.() ?? null;
 						}
 					}
 				} else {
@@ -467,25 +469,31 @@ export class Window extends ScrollView {
 				}
 				this.hoverView = target;
 				return inside || Boolean(tracking);
-			case EventType.MouseUp:
-				if (this.itemDragSource) {
-					const source = this.itemDragSource;
-					this.cancelPointerTracking();
-					if (target !== source && this.manager?.services?.getDraggedItem?.()) {
-						target?.performAction?.(ControlAction.DragDropDest);
-					}
-					return true;
-				}
+			case EventType.MouseUp: {
+				// DispatchMouseUp (Window.cpp:404–419): an accepted drop comes first and
+				// swallows the release — the mouse-up reaches nobody, not even the source.
+				// `target` is the window itself when the release is outside every control
+				// (DispatchEvent, Window.cpp:582–584), so nothing here assumes a control.
 				if (
+					this.drag &&
+					this.drag.dragView !== target &&
+					target?.acceptsDragOperation?.(this.drag)
+				) {
+					this.drag.dropView = target;
+					target.completeDragOperation?.(this.drag);
+				} else if (
 					tracking &&
 					(!tracking.isReceivingEvents() ||
 						tracking.isDisabled() ||
 						(tracking !== target && !tracking.tracksMouseDown()))
 				) {
+					// Upstream dispatches nothing here either (Window.cpp:410–412); the
+					// port-side cancel unwinds the pressed state the control is left with.
 					this.cancelPointerTracking();
 				} else if (target?.isDisabled()) {
 					// DispatchEvent (Window.cpp:585–588): a disabled target absorbs the
-					// release; it is never handed the mouse-up.
+					// release; DispatchMouseUp is never reached, so upstream leaves the
+					// drag and the tracking alive — kept as it is.
 					return true;
 				} else {
 					// DispatchMouseUp (Window.cpp:404–419): the dispatch runs while the
@@ -493,10 +501,15 @@ export class Window extends ScrollView {
 					// are cleared only afterwards. With no tracking view upstream
 					// dispatches to the target under the cursor.
 					this.#dispatchMouse(tracking ?? target, "onMouseUp", pos, event);
-					this.trackingView = null;
-					this.dragOrigin = null;
 				}
+				// Window.cpp:417–418 — `drag = NULL` runs the operation's "destructor"
+				// (the DragDropSource/DragDropDest actions, then the source's
+				// CompleteDragOperation) before the tracking is dropped.
+				this.#endDrag();
+				this.trackingView = null;
+				this.dragOrigin = null;
 				return inside || Boolean(tracking);
+			}
 			case EventType.MouseScroll:
 				if (!inside) return false;
 				// Window.cpp:557–567 retargets a missing or disabled target to the window.
@@ -517,14 +530,14 @@ export class Window extends ScrollView {
 		this.trackingView = target;
 	}
 
-	/** DispatchTouchUp (Window.cpp:434–451) — the item-drag drop first, then the
-	 * tracking view (or the target when none tracked). */
+	/** DispatchTouchUp (Window.cpp:434–451) — an accepted one-finger drop first,
+	 * then the tracking view (or the target when none tracked). Note the order of
+	 * the two accept tests, and that a multi-finger release ignores the drag. */
 	dispatchTouchUp(target, te, mod = 0) {
-		if (this.itemDragSource && (te.numFingers ?? 0) === 1) {
-			const source = this.itemDragSource;
-			this.cancelPointerTracking();
-			if (target !== source && this.manager?.services?.getDraggedItem?.()) {
-				target?.performAction?.(ControlAction.DragDropDest);
+		if (this.drag && (te.numFingers ?? 0) === 1) {
+			if (target?.acceptsDragOperation?.(this.drag) && this.drag.dragView !== target) {
+				this.drag.dropView = target;
+				target.completeDragOperation?.(this.drag);
 			}
 		} else if (this.trackingView) {
 			if (this.trackingView === target || this.trackingView.tracksMouseDown?.()) {
@@ -533,7 +546,8 @@ export class Window extends ScrollView {
 		} else if (target) {
 			target.touchUp(te, mod);
 		}
-		this.itemDragSource = null;
+		// Window.cpp:448–449.
+		this.#endDrag();
 		this.trackingView = null;
 	}
 
@@ -543,13 +557,27 @@ export class Window extends ScrollView {
 		target.touchGesture(gesture);
 	}
 
-	/** The DOM host may lose pointer capture or hide this window before a release. */
+	/** `drag = NULL` (Window.cpp:417, 448, 102): releasing the operation runs its
+	 * "destructor", which fires the drop protocol and tells the source view that
+	 * its drag is over. The reference is dropped first so a handler running inside
+	 * the release can never see — or end — the same operation twice. */
+	#endDrag() {
+		const drag = this.drag;
+		if (!drag) return;
+		this.drag = null;
+		drag.dispose?.();
+	}
+
+	/** The DOM host may lose pointer capture or hide this window before a release.
+	 * Upstream has no such API; the closest law is `SubviewRemoved` (Window.cpp:97–102),
+	 * which clears both the tracking view and the drag when the tracked subtree
+	 * goes away, so a cancelled pointer ends the drag the same way. */
 	cancelPointerTracking() {
 		const tracking = this.trackingView;
 		const origin = this.dragOrigin;
+		this.#endDrag();
 		this.trackingView = null;
 		this.dragOrigin = null;
-		this.itemDragSource = null;
 		// Reset a pressed control even if it became hidden or disabled after mouse down.
 		if (tracking?.onMouseCancel) tracking.onMouseCancel();
 		else if (tracking && origin) tracking.onMouseUp?.(tracking.convertPointFromWindow(origin));
@@ -563,9 +591,14 @@ export class Window extends ScrollView {
 		}
 	}
 
-	/** Cursor (Window.cpp:231–242) — the dragged item's cursor wins, else the
-	 * window's own override, else the hovered view's override. */
+	/** Cursor (Window.cpp:231–242) — the drag operation's cursor wins, else the
+	 * window's own override, else the hovered view's override.
+	 * Deviation (documented, thin seam): the interface-level item drag
+	 * (Interface.h:334 `DraggedItem`, whose cursor upstream installs with
+	 * `GetGameWindow()->SetCursor`, Interface.cpp:3155) is not ported yet, so a
+	 * host-provided `getDraggedItem()` stands in for it below the control drag. */
 	cursor() {
+		if (this.drag?.cursor) return this.drag.cursor;
 		const dragged = this.manager?.services?.getDraggedItem?.();
 		if (dragged?.cursor) return dragged.cursor;
 		const own = super.cursor();
@@ -603,5 +636,9 @@ export class Window extends ScrollView {
 		}
 		this.trackingView = null;
 		this.hoverView = null;
+		// A closed window must not keep an operation that points into it; ending it
+		// tells the source control (Window.cpp:97–102 does the same for a removed
+		// subtree, and the port-side Close reset below already drops the tracking).
+		this.#endDrag();
 	}
 }

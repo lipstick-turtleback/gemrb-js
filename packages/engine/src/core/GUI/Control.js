@@ -7,6 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { IE_CURSOR } from "../../includes/ie_cursors.js";
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { BitOp, setBits } from "../globals.js";
 import { setTimer } from "../Interface.js";
 import { LogLevel } from "../Logging/Logger.js";
@@ -14,7 +16,7 @@ import { log as Log } from "../Logging/Logging.js";
 import { Region } from "../Region.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { ControlScriptingRef, getGuiDictionary } from "./GUIScriptInterface.js";
-import { View, ViewFlags } from "./View.js";
+import { DragOp, View, ViewFlags } from "./View.js";
 
 /** IE_GUI_* control types (Control.h:13–24). */
 export const ControlType = Object.freeze({
@@ -102,6 +104,48 @@ function toActionKey(key) {
 	if (packed !== undefined) return packed;
 	Log(LogLevel.ERROR, "GUI", "Unknown control action selector {}", key);
 	return ACTION_DEFAULT_KEY;
+}
+
+/**
+ * Control::ControlDragOp (Control.h:82–115) — a drag that started on a Control.
+ * The cursor sprite comes from the source control (Control::DragCursor), and the
+ * destructor is the drop protocol: `srckey = Action::DragDropSource`,
+ * `dstkey = Action::DragDropDest`, and **only when a destination accepted the
+ * drag** ("only send actions for successful drags", Control.h:105) the source and
+ * the destination run their actions. A refused or abandoned drag therefore fires
+ * nothing at all; the source still hears about it through `~DragOp`, which the
+ * derived body runs first by C++ destruction order and which `dispose()` mirrors
+ * here by calling the base last.
+ */
+export class ControlDragOp extends DragOp {
+	constructor(control) {
+		// Control.h:84 — explicit ControlDragOp(Control* c) : DragOp(c, c->DragCursor())
+		super(control, control.dragCursor());
+	}
+
+	/** Source / Destination (Control.h:86–92) — the typed accessors. */
+	source() {
+		return this.dragView;
+	}
+	destination() {
+		return this.dropView;
+	}
+
+	/** ~ControlDragOp (Control.h:94–115). */
+	dispose() {
+		const src = this.source();
+		const dst = this.destination();
+		if (dst) {
+			// Control.h:104–111 — the actions of a successful drag.
+			if (src?.supportsAction?.(ControlAction.DragDropSource)) {
+				src.performAction(ControlAction.DragDropSource);
+			}
+			if (dst.supportsAction?.(ControlAction.DragDropDest)) {
+				dst.performAction(ControlAction.DragDropDest);
+			}
+		}
+		super.dispose();
+	}
 }
 
 /** Control (Control.cpp) — a View with a type, value, tooltip and action handlers. */
@@ -272,6 +316,63 @@ export class Control extends View {
 	/** FlagsChanged (Control.cpp:98–103) — disabling a control drops its timer. */
 	flagsChanged(_oldFlags) {
 		if (this.actionTimer && this.flags & ViewFlags.Disabled) this.clearActionTimer();
+	}
+
+	/** DragOperation (Control.cpp:232–250) — start a drag of this control.
+	 * A control that is already repeating (its action timer runs, e.g. a held
+	 * scrollbar) never drags. A control with a `DragDropCreate` handler runs it
+	 * through a one-shot zero-delay timer: "we have to use a timer so that the
+	 * dragop is set before the callback is called" — the window installs the
+	 * operation it returns first, and the timer only fires on the next sweep
+	 * (Interface.cpp:1030–1039), long after this call has returned. Every control
+	 * hands out a ControlDragOp, even one with no handler at all. */
+	dragOperation() {
+		if (this.actionTimer) return null;
+		if (this.supportsAction(ControlAction.DragDropCreate)) {
+			const key = controlActionKey(ControlAction.DragDropCreate);
+			const handler = this.actions.get(key);
+			// core->SetTimer(h, 0, 0): repeats 0 = fire once (Timer.h:23, 51–64).
+			setTimer(() => handler(this), 0, 0);
+		}
+		return new ControlDragOp(this);
+	}
+
+	/** AcceptsDragOperation (Control.cpp:251–261) — "if 2 controls share the same
+	 * VarName we assume they are swappable…": two controls bound to the same GUI
+	 * variable accept each other's drags, everything else is refused. */
+	acceptsDragOperation(dop) {
+		if (dop instanceof ControlDragOp) {
+			const source = dop.source();
+			if (source === this) {
+				// Upstream asserts here (Control.cpp:255); rule 12 wants the refusal
+				// on the console instead (marked port addition).
+				Log(LogLevel.WARNING, "Control", "DragOp targeted the source control {}", this.controlId);
+				return false;
+			}
+			return this.varName === source.varName;
+		}
+		// View::AcceptsDragOperation (View.h:226) refuses anything that is not a
+		// control drag.
+		return false;
+	}
+
+	/** DragCursor (Control.cpp:263–268) — only the debug VIEWS overlay shows the
+	 * swap cursor; an ordinary control drags with no cursor of its own, and the
+	 * window then draws the standard one (Window::Cursor, Window.cpp:231–237). */
+	dragCursor() {
+		if (inDebugMode(DebugMode.VIEWS)) {
+			return this.window?.manager?.services?.getCursorSprite?.(IE_CURSOR.IE_CURSOR_SWAP) ?? null;
+		}
+		return null;
+	}
+
+	/** TracksMouseDown (Control.h:141) — a control keeps the press only while its
+	 * action (mouse-repeat) timer is running; that is exactly the state in which a
+	 * release somewhere else still belongs to it (Window::DispatchMouseUp,
+	 * Window.cpp:411). The drag law uses the same field: a repeating control never
+	 * starts a drag (Control.cpp:233). */
+	tracksMouseDown() {
+		return Boolean(this.actionTimer);
 	}
 
 	/** OnMouseUp (Control.cpp:270–284) — keyed (Click, mod, button, repeats); a

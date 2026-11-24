@@ -7,6 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DebugMode, inDebugMode } from "../Debug.js";
 import { BitOp, setBits } from "../globals.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -49,6 +50,33 @@ export const ViewFlags = Object.freeze({
 let removeScriptingId = 0;
 
 /** View (View.cpp) — the base GUI element. */
+/**
+ * View::DragOp (View.h:219–229, View.cpp:20–28) — one in-progress drag.
+ * `dragView` is the view the drag started on, `dropView` is the control that
+ * accepted it (still null while the pointer is moving, and forever null when the
+ * drag is refused), and `cursor` is the sprite drawn under the pointer instead of
+ * the standard one (View::Cursor, View.cpp:57–60 / Window.cpp:231–237).
+ *
+ * Lifetime law: C++ keeps the operation in `Window::drag` (a `UniqueDragOp`), so
+ * `drag = NULL` — which Window does after every release, and in SubviewRemoved —
+ * runs `~DragOp` (View.cpp:25–28), which always tells the source that its drag
+ * ended. JavaScript has no destructors, so the same law lives in `dispose()` and
+ * every place that clears a drag calls it (see Window#endDrag); forgetting it
+ * would leave the source holding a pressed state or a selection border.
+ */
+export class DragOp {
+	constructor(dragView, cursor = null) {
+		this.dragView = dragView; // View.h:221 — View* dragView
+		this.dropView = null; // View.h:222 — View* dropView (null until accepted)
+		this.cursor = cursor; // View.h:223 — Holder<Sprite2D> cursor
+	}
+
+	/** ~DragOp (View.cpp:25–28) — the source is always notified that the drag ended. */
+	dispose() {
+		this.dragView?.completeDragOperation?.(this);
+	}
+}
+
 export class View {
 	constructor(frame = new Region()) {
 		this.frame = new Region(frame);
@@ -65,6 +93,7 @@ export class View {
 		// because a JS `cursor` field would shadow the Cursor() accessor.
 		this.cursorSprite = null;
 		this.dirty = true;
+		this.debuginfo = false; // View.h:160 — the debug VIEWS overlay of this view
 		/** scriptingRefs (View.h:71) — aliases registered with the ScriptEngine. */
 		this.scriptingRefs = [];
 	}
@@ -363,12 +392,31 @@ export class View {
 		this.cursorSprite = c;
 	}
 
-	/** MouseEnter / MouseLeave (View.cpp:710–727) fire the OnMouse* hooks. */
-	mouseEnter(event) {
-		this.onMouseEnter?.(event);
+	/** DragOperation / AcceptsDragOperation / CompleteDragOperation
+	 * (View.h:225–227) — the base view neither starts nor accepts a drag, so it
+	 * hands out nothing, refuses everything and hears about nothing. Control
+	 * overrides all three (Control.cpp:232–268). */
+	dragOperation() {
+		return null;
 	}
-	mouseLeave(event) {
-		this.onMouseLeave?.(event);
+	acceptsDragOperation(_dop) {
+		return false;
+	}
+	completeDragOperation(_dop) {}
+
+	/** MouseEnter / MouseLeave (View.cpp:710–727) fire the OnMouse* hooks; the live
+	 * drag operation (null outside a drag) rides along so a hover can see what is
+	 * being dragged over it. The debug VIEWS overlay marks the hovered view. */
+	mouseEnter(event, drag = null) {
+		if (inDebugMode(DebugMode.VIEWS)) this.debuginfo = true; // View.cpp:712–714
+		this.onMouseEnter?.(event, drag);
+	}
+	mouseLeave(event, drag = null) {
+		if (inDebugMode(DebugMode.VIEWS)) {
+			this.debuginfo = false;
+			this.markDirty(); // View.cpp:721–724
+		}
+		this.onMouseLeave?.(event, drag);
 	}
 
 	/** SetBackground (View.cpp:49–55). */

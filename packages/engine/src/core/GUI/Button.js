@@ -603,16 +603,36 @@ export class Button extends Control {
 		}
 	}
 
-	/** OnMouseLeave (Button.cpp:534–548): release a hover press, stop the pulse. */
-	onMouseLeave(point, event) {
-		super.onMouseLeave?.(point, event);
-		// upstream also guards dop->dragView == this; the port has no DragOp here,
-		// so a leave always unpresses (marked deviation: drag cursor slice later)
-		if (this.state === ButtonState.PRESSED) this.setState(ButtonState.UNPRESSED);
+	/** OnMouseLeave (Button.cpp:534–548): release a hover press, stop the pulse.
+	 * A press is only unwound when no drag is running or when **this** button is
+	 * its source — while another control is being dragged the hovered button keeps
+	 * its pressed state (Button.cpp:540). */
+	onMouseLeave(event, drag = null) {
+		super.onMouseLeave?.(event, drag);
+		if (this.state === ButtonState.PRESSED && (!drag || drag.dragView === this)) {
+			this.setState(ButtonState.UNPRESSED);
+		}
 		if (this.pulseBorder) {
 			this.pulseBorder = false;
 			this.markDirty();
 		}
+	}
+
+	/** CompleteDragOperation (Button.cpp:440–447): the button that was dragged
+	 * loses its selection border — dropping an icon does not leave it framed. */
+	completeDragOperation(dop) {
+		if (dop.dragView === this) {
+			// this was the dragged view
+			this.enableBorder(1, false);
+		}
+		super.completeDragOperation?.(dop);
+	}
+
+	/** DragCursor (Button.cpp:450–456): the button picture — the item icon — rides
+	 * the cursor; otherwise the control's own (debug-only) drag cursor. */
+	dragCursor() {
+		if (this.picture) return this.picture;
+		return super.dragCursor();
 	}
 
 	/** OnMouseDown (Button.cpp:460–479): with an item on the cursor only drop targets react. */
@@ -630,17 +650,23 @@ export class Button extends Control {
 		return super.onMouseDown(point, event);
 	}
 
-	/** OnMouseUp (Button.cpp:481–505): a click while dragging an item is a drop. */
+	/** OnMouseUp (Button.cpp:481–506): a release while the interface-level code
+	 * holds a dragged item is a drop, and only the *first* press of a click
+	 * sequence counts as one (`me.repeats == 1`). */
 	onMouseUp(point, event) {
-		this.onMouseCancel();
-		if (
-			this.window?.manager?.services?.getDraggedItem?.() &&
-			event?.button === GEM_MB.ACTION &&
-			!event.mod
-		) {
+		if (this.window?.manager?.services?.getDraggedItem?.() && (event?.repeats ?? 1) === 1) {
 			// if something was dropped, but it isn't handled here: it didn't happen
 			if (!this.supportsAction(ControlAction.DragDropDest)) return false;
 			return this.performAction(ControlAction.DragDropDest);
+		}
+		// Button.cpp:494–499: a locked press snaps back to locked; anything else is
+		// released before the click is toggled. (The port-side onMouseCancel() that
+		// used to run here did the same unwind; upstream's own block is now inlined
+		// in upstream's order so a drop leaves the pressed state alone.)
+		if (this.state === ButtonState.LOCKED_PRESSED) {
+			this.setState(ButtonState.LOCKED);
+		} else if (this.state !== ButtonState.LOCKED) {
+			this.setState(ButtonState.UNPRESSED);
 		}
 		// the primary button always toggles; others only toggle non-check/radio
 		// buttons (Button.cpp:501–505)

@@ -2005,3 +2005,94 @@ mainLogger).error(...)` reaches the console through the host adapter **only** �
   `Window::GetControl` (`Window.cpp:243–250` port) falls back to scanning
   `controls`, so `GetControl(0x10000036)` still finds the gold label that sits
   _inside_ button 54.
+
+## 2026-11-24 — The drag-operation slice is ported: who creates a drag, who accepts it, and what a refused drop does (r1055)
+
+The named gap on `core/GUI/Control.cpp` ("Remaining: DragOperation/
+AcceptsDragOperation/DragCursor") is closed, together with the window half of
+the same law (`Window::DispatchMouseMotion`, `DispatchMouseUp`,
+`DispatchTouchUp`, `Cursor`, `SubviewRemoved`) and the `View::DragOp` class it
+is built on. `test/gui-dragop.test.js` (new, ten cases) pins it. Two older
+tests that had been asserting the port's shortcut were **re-pinned**, not the
+engine relaxed.
+
+- **A drag is created over the source, never over the destination**
+  (`Window.cpp:350–384`): motion past `EventMgr::mouseDragRadius`
+  (`EventMgr.h:249–250`) runs `trackingView->MouseDrag`, and the operation is
+  built only when `trackingView == target && drag == nullptr`. A pointer that
+  jumps straight onto the destination therefore creates nothing; the port's old
+  heuristic that let a 50 px hop land a drop is gone, and
+  `gui-inventory.test.js` now walks press → 20 px → 26 px (past the radius,
+  still over the source) → release. `Control::DragOperation`
+  (`Control.cpp:232–250`) refuses while the action timer runs, parks the
+  `DragDropCreate` callback on a zero-delay `core->SetTimer` "so that the dragop
+  is set before the callback is called", and still returns an operation for a
+  control with no create action. Headlessly that ordering is observable only
+  through an explicit `updateTimers()` sweep, which the test performs between
+  the events.
+- **Acceptance is variable-name equality** (`Control.cpp:251–261`): only a
+  `ControlDragOp` is accepted, never by the source itself, and then only when
+  `VarName == Source()->VarName` ("if 2 controls share the same VarName we
+  assume they are swappable") — the law `GUICommonWindows.py:295–311`
+  implements for the action bar. Two unbound controls share the empty
+  `ieVariable`, so they accept each other; the port stores `varName` as
+  `string | null` and compares that. Upstream's `assert(cdop->dragView != this)`
+  has no JS analogue and became a `Log(LogLevel.WARNING, "Control", …)`
+  (rule 12, marked port addition).
+- **A refused drop dispatches nothing** (`Window.cpp:400–420`).
+  `DispatchMouseUp` tries the drop first, then `trackingView->MouseUp` only if
+  the tracking view is the target or `TracksMouseDown()`, else `target->MouseUp`;
+  when a `Control` source is neither, upstream clears `drag`/`trackingView` and
+  delivers **nothing at all** — the pressed state was already unwound by
+  `Button::OnMouseLeave` (`Button.cpp:534–541`), which runs on the way out and
+  receives the live operation. Unwinding happens there, not at the release;
+  `Window.cancelPointerTracking()` stays only as a port-side net for the leaves
+  that never ran.
+- **`TracksMouseDown` was the missing keystone** (`Control.h:141`
+  `return bool(actionTimer)`; `View.h:223` default false; `ScrollBar.h:61`
+  true). Without the `Control` override the window's release law silently
+  degraded: a one-finger touch that ended elsewhere than the control it pressed
+  never reached `Control::OnTouchUp`, which upstream turns into a synthetic tap
+  (`Control.cpp:313–325`) because `OnTouchDown` always armed the 500 ms
+  long-press timer (`:306–311`). `gui-touch-controller.test.js` had been pinned
+  to the degraded one-click outcome and now pins the faithful two.
+- **Mouse and touch disagree on purpose** (`Window.cpp:434–451`):
+  `DispatchTouchUp` tests `AcceptsDragOperation` _before_ the
+  `dragView != target` check — the reverse of the mouse path — so a one-finger
+  release over the source does ask the source (and gets the refusal, plus the
+  WARNING above) yet drops nothing; a release with `numFingers != 1` ignores the
+  drag; and touch never _creates_ one, so an operation exists only if a mouse
+  got there first.
+- **`Button`'s drop branch is a different axis** (`Button.cpp:462–506`): it keys
+  on the interface-level `core->GetDraggedItem()` — the inventory item riding on
+  the cursor (`ItemDragOp`, `Interface.h:258–262`, still unported) — not on the
+  window's `DragOp`. An accepted _control_ drop never reaches `Button::OnMouseUp`
+  at all, and an item drop leaves the button pressed, unlike a plain release.
+  With `repeats > 1` the branch is skipped, but `Control::OnMouseUp`'s retry
+  (`:285–288`) re-enters `Button::OnMouseUp` with `repeats = 1` and performs the
+  drop anyway — pinned.
+- **Destructors, ported as `dispose()`**: `~DragOp` calls
+  `dragView->CompleteDragOperation(*this)` and `~ControlDragOp` runs the
+  source/destination actions before it (`Control.h:96–113`). JS has neither, so
+  `DragOp.dispose()` runs the same protocol and every site that writes
+  `drag = NULL` (`Window.cpp:102, 417, 448`) calls it, nulling `this.drag` first
+  so a re-entrant teardown cannot double-run.
+- **Deviations recorded:** `Control.dragOperation()` deliberately does not store
+  its zero-delay timer in `actionTimer` (upstream's stale non-null pointer would
+  make `TracksMouseDown()` permanently true in JS; the
+  `if (actionTimer) return null` guard is still mirrored). `Window`'s
+  `cancelPointerTracking()` has no upstream equivalent — upstream nulls
+  `trackingView` only in `SubviewRemoved` and in mouse motion that lost
+  `buttonStates`. `Window.cursor()` consults `services.getDraggedItem()?.cursor`
+  as the stand-in for the interface-level `ItemDragOp` cursor
+  (`Interface.cpp:3154–3155`), and the debug-VIEWS swap cursor comes from
+  `services.getCursorSprite(IE_CURSOR_SWAP)` because the engine holds no cursor
+  registry.
+- **Still unported (the next slice in this area):** the interface-level
+  `ItemDragOp` and `Interface::SetDraggedItem`/`ReleaseDraggedItem`
+  (`Interface.h:334/538/540`, `Interface.cpp:178–200, 3135–3156`, including the
+  `Forgot to call ReleaseDraggedItem when leaving inventory (item destroyed)!`
+  warning), the `GUIScript` `DragItem`/`DropDraggedItem`/`IsDraggingItem` API and
+  the `InventoryCommon.py:45/80/800/811` + `GUICommonWindows.py:295–311` wiring
+  that consume them, and `core->ResetActionBar()` for `GEM_MB_MENU` presses
+  (`Window.cpp:582–584`).
