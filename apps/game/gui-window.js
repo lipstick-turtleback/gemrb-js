@@ -788,6 +788,12 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		gameControl: eng.control ?? services.gameControl ?? null,
 		gamePause,
 		gameData: eng.gameData,
+		// GemRB.GetSpell / ApplySpell / PlaySound (GUIScript.cpp:8349–8377) — the
+		// temple cure pane needs these on the svc seam.
+		getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
+		applySpell: (ref, target, caster, level) =>
+			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		getActorById: (id) => eng.game?.getActorByGlobalID?.(id) ?? null,
 		// GemRB.RevealArea (GUIScript.cpp:10042–10054) — ExploreMapChunk on the
 		// current area's searchmap; the farsight reveal behind GUIMA.py:RevealMap.
 		revealArea: (x, y, radius, flags) => {

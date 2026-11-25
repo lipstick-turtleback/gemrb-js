@@ -2880,3 +2880,38 @@ identified name/description appended to the textarea).
 window 4 with the bar re-snapped, the uppercase store-name label, price "0"
 and Identify disabled for an empty pack. Deviation: heal/donate/rumour/rent
 tabs still log and stay.
+
+## 2026-11-25 — round 1075: the temple cure pane lands (GUISTORE.py:704–743, 1734–1746, 1843–1902)
+
+**Cure wiring (rule 13).** `bindStoreHealWindow` + `openStoreHealWindow` port
+InitStoreHealWindow (:704–738 — `WINHEAL` alias, radio rows `HWLBTN` 8+i,
+Heal button 5 = strref 8786, scrollbar 7), UpdateStoreHealWindow (:747–800 —
+`UpdateStoreCommon` title/gold, per-row `GetStoreCure` + `GetSpell`,
+`SetSpellIcon` cycle 1, the raise-dead shading law (:764–775: a living PC
+shades non-living spells and vice versa, red border `{200,0,0,100}`),
+ITEMNAME/ITEMCOST tokens, the selected row feeds the textarea with
+`GetSpellDesc` and enables Heal), GetRealCurePrice (:1734–1746 — `raisdead.2da`
+by `IE_CLASSLEVELSUM`, `sppr504` exact, `sppr712` ×150%), BuyHeal
+(:1843–1902 — gold precheck with the `spelltoocostly` error 11048, non-living
+spells cast from `Store['StoreOwner']` so the temple teleport works, sound from
+`storespl.2da` SOUND else the spell's CompletionSound), and InfoHealWindow
+(:1488–1510, the GUISTORE:14 cureinfo modal).
+
+**StoreButtons dug (rule 10).** `GetStore.StoreButtons`
+(`GUIScript.cpp:7047–7055`, `7144–7163`) is a per-StoreType action table
+(`StoreActionType` `Store.h:38–46`, `Optional = 0x80` dropped when
+`store->Flags` lacks `storeBits`), not a flag scan — the footer order differs
+by store kind (temple: Cure, Donate?, BuySell?, Identify?, …). The engine's
+footer now uses that table (`storeButtons()` in `GUISTORE.js`), and
+`OpenStoreWindow` opens the **first** action as the initial service (a temple
+shows its cure pane first, not shopping).
+
+Deviations: upstream's heal scrollbar hardcodes `- 4` (:735); the port uses the
+real row count (EE rows = 6). Donate/drinks/rooms tabs stay logged-and-stay
+(rule 12). Binds attach the footer only once the bar exists (upstream binds
+radios in OpenStoreWindow :239–257).
+
+`gui-inventory.test.js` gained the stock BG2:EE temple pin: TEMHELM opens
+GUISTORE:5 as the first service with the bar snapped below, the cure radio
+selected, gold + Heal labels, a living-PC cure row selectable (non-living rows
+shaded), price label matching `GetRealCurePrice`, and Heal charging the party.

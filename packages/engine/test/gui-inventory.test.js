@@ -758,3 +758,142 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	assert.equal(menu.isDisabled(), false);
 	assert.equal(eng.isPaused(), false);
 });
+
+test("BG2:EE temple store opens the cure pane as its first service", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		ButtonState,
+		CHUImporter,
+		createWindowFromChu,
+		extToType,
+		getScriptingView,
+		openStoreWindow,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		STRING_FLAGS,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+		ControlAction,
+	} = await import("@grb/engine");
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	const factory = new CHUImporter({
+		windowManager: manager,
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getButtonFont: () => null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature: eng.gameData.services.hasFeature,
+		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+	});
+	manager.setGUIFactory(factory);
+
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		chu,
+		chu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	eng.game.selectPCSingle(fighter.InParty);
+	eng.game.addGold(5000);
+
+	const session = await eng.openStoreSession("TEMHELM");
+	getScriptingView("GUISTORE", 5)?.close();
+	getScriptingView("GUISTORE", 3)?.close();
+	getScriptingView("WIN_TOP", 0)?.close();
+	getScriptingView("WIN_STORE", 0)?.close();
+
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		session,
+		storeRef: "TEMHELM",
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) =>
+			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
+		getPC: () => eng.game.getSelectedPCSingle(),
+		getBackpack: () => eng.slotLayout().backpack,
+		gamePause: (mode = 0, flags = 0) => {
+			if (mode === 3) return eng.isPaused() ? 1 : 0;
+			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+			return eng.isPaused() ? 1 : 0;
+		},
+		leaveStore: () => {},
+		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
+		applySpell: (ref, target, caster, level) =>
+			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
+		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
+	};
+
+	const bar = openStoreWindow(svc);
+	assert.equal(bar?.windowId, 3, "service bar");
+	// Temple StoreButtons (GUIScript.cpp:7079–7086): Cure is the first action.
+	const cure = getScriptingView("WIN_TOP", 0);
+	assert.equal(cure?.windowId, 5, "cure pane opened as the store's first service");
+	assert.equal(bar.frame.y, cure.frame.y + cure.frame.h, "bar snaps under the cure pane");
+	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "cure radio selected");
+	assert.equal(cure.getControl(0x10000001)?.text, String(eng.game.partyGold), "party gold label");
+	assert.equal(cure.getControl(5)?.text, eng.getString(8786), "Heal label (strref 8786)");
+
+	// Pick a cure the living PC can receive (GUISTORE.py:764–775 shades non-living).
+	const store = session.store;
+	let row = -1;
+	for (let i = 0; i < store.CuresCount; i++) {
+		const c = store.getCure(i);
+		const spell = eng.gameData.getSpell(c.CureResRef, true);
+		if (spell?.extHeaders?.[0]?.Target !== 3) {
+			row = i;
+			break;
+		}
+	}
+	assert.ok(row >= 0, "the temple offers a cure for a living PC");
+	cure.getControl(8 + row).performAction(ControlAction.Click);
+	assert.equal(
+		cure.getControl(5)?.state === ButtonState.DISABLED,
+		false,
+		"Heal enabled for the selection",
+	);
+	assert.equal(cure.getControl(0x10000003)?.text, String(store.getCure(row).Price), "price label");
+
+	const goldBefore = eng.game.partyGold;
+	cure.getControl(5).performAction(ControlAction.Click);
+	assert.equal(
+		eng.game.partyGold,
+		goldBefore - store.getCure(row).Price,
+		"BuyHeal charges the cure",
+	);
+});

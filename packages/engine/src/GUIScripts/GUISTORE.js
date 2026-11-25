@@ -20,7 +20,12 @@ import { Region } from "../core/Region.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
-import { setItemIcon, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import {
+	setItemIcon,
+	setSpellIcon,
+	setSprites,
+	setViewTooltip,
+} from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
@@ -120,19 +125,10 @@ function bindStoreFooter(footer, svc, close, active = "buy") {
 	setSprites(svc.gs, icon, storeIcon, 0, 0, 0, 0, 0);
 	icon.setState(ButtonState.LOCKED);
 
-	const services = [[0, 14288, "buy"]];
-	if (!store.isBag()) {
-		for (const [flag, cycle, tip, tab] of [
-			[F.ID, 1, 14292, "identify"],
-			[F.Steal, 2, 14291, "steal"],
-			[F.Donate, 4, 15013, null],
-			[F.Cure, 3, 12138, "cures"],
-			[F.Drink, 5, 14289, "drinks"],
-			[F.Rent, 6, 14287, "rooms"],
-		]) {
-			if (store.Flags & flag) services.push([cycle, tip, tab]);
-		}
-	}
+	// GUISTORE.py:187–195 store_funcs index the same action order; the sequence is
+	// Store['StoreButtons'] (GUIScript.cpp:7047–7055), not a flag scan.
+	const storetips = [14288, 14292, 14291, 12138, 15013, 14289, 14287];
+	const services = storeButtons(store).map(({ action, tab }) => [action, storetips[action], tab]);
 	for (let i = 0; i < 4; i++) {
 		const button = footer.getControl(i + 1);
 		const service = services[i];
@@ -179,7 +175,8 @@ export function bindStoreStealWindow(win, footer, svc) {
 	let selected = null;
 	let slots;
 	let hasRoom;
-	bindStoreFooter(footer, svc, () => win.close(), "steal");
+	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
+	if (footer) bindStoreFooter(footer, svc, () => win.close(), "steal");
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 
@@ -533,6 +530,41 @@ export function openStoreShoppingWindow(svc, button = null) {
 	return window;
 }
 
+/**
+ * GetStore StoreButtons (GUIScript.cpp:7047–7055, 7144–7163): the per-store-type
+ * footer sequence, StoreActionType values (Store.h:38–46). Optional actions
+ * (:0x80) appear only while the store's flag allows them; None slots are dropped.
+ * @param {import("../core/Store.js").Store} store
+ * @returns {Array<{ action: number, tab: string | null }>}
+ */
+function storeButtons(store) {
+	const OPTIONAL = 0x80;
+	const storeBits = [F.Buy | F.Sell, F.ID, F.Steal, F.Cure, F.Donate, F.Drink, F.Rent];
+	const tabs = ["buy", "identify", "steal", "cures", "donate", "drinks", "rooms"];
+	// EnumArray rows, in StoreType order (Store.h:30–38), verbatim from upstream.
+	const table = [
+		[0, 1 | OPTIONAL, 2 | OPTIONAL, 4 | OPTIONAL, 3 | OPTIONAL, 5 | OPTIONAL, 6 | OPTIONAL], // store
+		[5, 0 | OPTIONAL, 1 | OPTIONAL, 2 | OPTIONAL, 4 | OPTIONAL, 3 | OPTIONAL, 6 | OPTIONAL], // tavern
+		[6, 0 | OPTIONAL, 5 | OPTIONAL, 2 | OPTIONAL, 1 | OPTIONAL, 4 | OPTIONAL, 3 | OPTIONAL], // inn
+		[3, 4 | OPTIONAL, 0 | OPTIONAL, 1 | OPTIONAL, 2 | OPTIONAL, 5 | OPTIONAL, 6 | OPTIONAL], // temple
+		[0, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f], // iwd container (BG2Cont row)
+		[0, 1 | OPTIONAL, 5 | OPTIONAL, 3 | OPTIONAL, 0x7f, 0x7f, 0x7f], // own container
+		[0, 2 | OPTIONAL, 4 | OPTIONAL, 3 | OPTIONAL, 0x7f, 0x7f, 0x7f], // gemrb temple 2
+	];
+	const out = [];
+	for (const bit of table[Math.min(store.Type, table.length - 1)] ?? []) {
+		if (bit & OPTIONAL) {
+			const action = bit & ~OPTIONAL;
+			if (!(store.Flags & storeBits[action])) continue;
+			out.push({ action, tab: tabs[action] });
+		} else if (bit === 0x7f) {
+		} else {
+			out.push({ action: bit, tab: tabs[bit] });
+		}
+	}
+	return out;
+}
+
 /** IsValidStoreItem for ITEM_PC (GUIScript.cpp:7208–7258): the selected-item
  * flag report is upstream's hack (:7240–7243). */
 function eligible(pc, item, session) {
@@ -564,7 +596,8 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	const price = win.getControl(0x10000003);
 	textarea?.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
 
-	bindStoreFooter(footer, svc, () => win.close(), "identify");
+	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
+	if (footer) bindStoreFooter(footer, svc, () => win.close(), "identify");
 	identify.setText(getString(14133));
 	identify.setAction(ControlAction.Click, () => identifyPressed(win, svc));
 	identify.setAction(ControlAction.RightClick, () => infoIdentifyWindow(svc));
@@ -703,6 +736,186 @@ export function openStoreIdentifyWindow(svc, button = null) {
 	return window;
 }
 
+/** GetRealCurePrice (GUISTORE.py:1734–1746): raisdead.2da prices the raise-dead
+ * spells by the selected PC's class level sum. */
+function realCurePrice(cure, pc, svc) {
+	const table = svc.gameData?.loadTable?.("raisdead", true) ?? null;
+	if (!table) return cure.Price;
+	const levelSum = pc?.getStat?.(IE.IE_CLASSLEVELSUM) ?? 0;
+	const raising = Number(table.queryField(String(levelSum), "VALUE") ?? 0);
+	const ref = String(cure.CureResRef).toLowerCase();
+	if (ref === "sppr504") return raising;
+	if (ref === "sppr712") return Math.floor((150 * raising) / 100);
+	return cure.Price;
+}
+
+/** bindStoreHealWindow (GUISTORE.py:704–738 init, :747–800 update/redraw,
+ * :1734–1746 price, :1843–1902 BuyHeal; BG2/EE ids: HWSBAR 7, HEALBTN 5, HWTA
+ * 23, HWPRICE 0x10000003, gold 0x10000001, title 0x10000000, rows 8+i, labels
+ * 0x1000000c+i). */
+export function bindStoreHealWindow(win, footer, svc) {
+	const { session, getString } = svc;
+	const rows = svc.isEE ? 6 : 4;
+	viewAddAlias(win, "WINHEAL", 0, false);
+	const bar = win.getControl(7);
+	const heal = win.getControl(5);
+	const textarea = win.getControl(23);
+	const priceLabel = win.getControl(0x10000003);
+
+	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
+	if (footer) bindStoreFooter(footer, svc, () => win.close(), "cures");
+	heal.setText(getString(8786));
+	heal.setAction(ControlAction.Click, () => buyHeal(svc));
+	heal.setDisabled(true);
+	priceLabel.setText("0");
+
+	const rowButtons = Array.from({ length: rows }, (_, i) => {
+		const button = win.getControl(8 + i);
+		button.setValue(i);
+		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+		button.setAction(ControlAction.Click, () => {
+			svc.setVar?.("Index", i);
+			update();
+		});
+		button.setAction(ControlAction.RightClick, () => infoHealWindow(svc));
+		return { button, label: win.getControl(0x1000000c + i) };
+	});
+
+	function update() {
+		const store = session.store;
+		if (store.StoreName !== -1)
+			win.getControl(0x10000000).setText(getString(store.StoreName).toUpperCase());
+		win.getControl(0x10000001).setText(String(svc.game?.partyGold ?? 0));
+
+		const pc = svc.getPC();
+		const top = Number(svc.getVar?.("TopIndex") ?? 0);
+		const index = Number(svc.getVar?.("Index") ?? 0) + top;
+		// Upstream hardcodes "- 4" (:735); ItemButtonCount is the real row count.
+		const count = store.CuresCount - rows;
+		bar.setValueRange(0, Math.max(0, count));
+
+		for (const [i, row] of rowButtons.entries()) {
+			const cure = store.getCure(top + i);
+			if (cure) {
+				const spell = svc.getSpell?.(cure.CureResRef) ?? null;
+				setSpellIcon(svc.gs, row.button, cure.CureResRef, 1);
+				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+				row.button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+				const dead = Boolean((pc?.getStat?.(IE.IE_STATE_ID) ?? 0) & IE.STATE_DEAD);
+				const target = spell?.extHeaders?.[0]?.Target ?? spell?.ext_headers?.[0]?.Target ?? 0;
+				// Raise-dead/resurrect toggling (GUISTORE.py:764–775); IWD1/PST skip it.
+				if (
+					!svc.isIWD1?.() &&
+					!svc.isPST?.() &&
+					((dead && target !== 3) || (!dead && target === 3))
+				) {
+					row.button.setDisabled(true);
+					row.button.setBorder(0, { r: 200, g: 0, b: 0, a: 100 }, true, true);
+				} else {
+					row.button.setDisabled(false);
+					row.button.setBorder(0, null, false, false);
+				}
+				const curePrice = String(realCurePrice(cure, pc, svc));
+				svc.setToken?.("ITEMNAME", getString(spell?.SpellName ?? -1));
+				svc.setToken?.("ITEMCOST", curePrice);
+				row.label.setText(getString(10162));
+				if (top + i === index) {
+					textarea?.setText?.(getString(spell?.SpellDesc ?? -1));
+					priceLabel.setText(curePrice);
+					heal.setDisabled(false);
+				}
+			} else {
+				row.button.setDisabled(true);
+				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+				row.button.setFlags(ButtonFlags.PICTURE, BitOp.NAND);
+				row.button.setBorder(0, null, false, false);
+				row.label.setText("");
+			}
+		}
+	}
+
+	function buyHeal(svcInner) {
+		const top = Number(svcInner.getVar?.("TopIndex") ?? 0);
+		const index = Number(svcInner.getVar?.("Index") ?? 0) + top;
+		const cure = session.store.getCure(index);
+		if (!cure) {
+			Log(LogLevel.WARNING, "GUISTORE", "BuyHeal: cure {} is missing", index);
+			return;
+		}
+		const gold = svcInner.game?.partyGold ?? 0;
+		const price = realCurePrice(cure, svcInner.getPC(), svcInner);
+		if (gold < price) {
+			showStoreError(svcInner, getString(11048));
+			return;
+		}
+		svcInner.game?.addGold?.(-price);
+		const pc = svcInner.getPC();
+		const spell = svcInner.getSpell?.(cure.CureResRef) ?? null;
+		const target = spell?.extHeaders?.[0]?.Target ?? spell?.ext_headers?.[0]?.Target ?? 0;
+		// GUISTORE.py:1863–1868: non-living spells cast from the store owner so the
+		// temple teleport works; everything else casts from the PC itself.
+		const owner = target === 3 ? (svcInner.getActorById?.(session.store.StoreOwnerID) ?? null) : pc;
+		if (target === 3 && !owner) {
+			Log(
+				LogLevel.WARNING,
+				"GUISTORE",
+				"BuyHeal: temple owner {} is not reachable; casting without a caster",
+				session.store.StoreOwnerID,
+			);
+		}
+		svcInner.applySpell?.(cure.CureResRef, pc, owner ?? pc, 0);
+		// Sound: storespl.2da SOUND (:1894–1901), else the spell's own completion.
+		const spellTable = svcInner.gameData?.loadTable?.("storespl", true) ?? null;
+		const sound =
+			spellTable?.queryField(String(cure.CureResRef).toUpperCase(), "SOUND") ??
+			spell?.CompletionSound ??
+			"";
+		if (sound) svcInner.playSound?.(sound);
+		update();
+	}
+
+	function infoHealWindow(svcInner) {
+		const index =
+			Number(svcInner.getVar?.("Index") ?? 0) + Number(svcInner.getVar?.("TopIndex") ?? 0);
+		const cure = session.store.getCure(index);
+		if (!cure) return;
+		update();
+		// InfoHealWindow (GUISTORE.py:1488–1510): the cureinfo modal, GUISTORE:14.
+		const dialog = svcInner.loadWindow?.(14, "GUISTORE", storeWindowPlacement(svcInner));
+		if (!dialog) return;
+		const spell = svcInner.getSpell?.(cure.CureResRef) ?? null;
+		dialog.getControl(0x10000000).setText(getString(spell?.SpellName ?? -1));
+		const icon = dialog.getControl(2);
+		setSpellIcon(svc.gs, icon, cure.CureResRef, 1);
+		dialog.getControl(3).setText(getString(spell?.SpellDesc ?? -1));
+		press(dialog, 5, getString(11973), () => dialog.close());
+		dialog.displayModal(ModalShadow.Gray);
+	}
+
+	bar.setAction(ControlAction.ValueChange, update);
+	update();
+	return { selectPC: update };
+}
+
+/** OpenStoreHealWindow (GUISTORE.py:742–743, InitStoreHealWindow alias law). */
+export function openStoreHealWindow(svc, button = null) {
+	let bound = null;
+	const window = createTopWinLoader(
+		svc,
+		5,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			bound = bindStoreHealWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		() => bound?.selectPC(),
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
 /** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
 export function openStoreStealWindow(svc, button = null) {
 	const window = createTopWinLoader(
@@ -735,7 +948,8 @@ export function openStoreWindow(svc) {
 		return null;
 	}
 	storeSvc = svc;
-	storeTab = svc.tab ?? "buy";
+	// The first StoreButtons action is the store's own service (temple: cures).
+	storeTab = svc.tab ?? storeButtons(store)[0]?.tab ?? "buy";
 	const inventory = view("WIN_INV", svc) ?? null;
 
 	// ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits.
@@ -749,7 +963,7 @@ export function openStoreWindow(svc) {
 	const openService = (tab) => {
 		// Re-selecting the current service keeps the window; a fresh open still loads.
 		if (tab === storeTab && view("WIN_TOP", svc)) return view("WIN_TOP", svc);
-		if (tab !== "buy" && tab !== "steal" && tab !== "identify") {
+		if (tab !== "buy" && tab !== "steal" && tab !== "identify" && tab !== "cures") {
 			Log(
 				LogLevel.WARNING,
 				"GUISTORE",
@@ -765,7 +979,9 @@ export function openStoreWindow(svc) {
 				? openStoreStealWindow(svc)
 				: tab === "identify"
 					? openStoreIdentifyWindow(svc)
-					: openStoreShoppingWindow(svc),
+					: tab === "cures"
+						? openStoreHealWindow(svc)
+						: openStoreShoppingWindow(svc),
 		);
 		if (!topwin) return null;
 		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
