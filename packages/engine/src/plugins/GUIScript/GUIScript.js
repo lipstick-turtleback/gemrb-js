@@ -46,7 +46,7 @@ import { LogLevel } from "../../core/Logging/Logger.js";
 import { log as Log } from "../../core/Logging/Logging.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
-import { UI_SILENT } from "../../core/Scriptable/Actor.js";
+import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
@@ -1446,4 +1446,55 @@ export function unmemorizeSpell(gs, actor, spellType, level, index, onlyDepleted
 	return onlyDepleted
 		? actor.spellbook.unmemorizeSpell(ms.SpellResRef, false, onlyDepleted)
 		: actor.spellbook.unmemorizeKnownSpell(ms);
+}
+
+/** GemRB.HasSpecialSpell (GUIScript.cpp:11729–11752) — memorized spell whose splspec.2da
+ * row carries the requested flag bit (`useup` rides into Spellbook::HaveSpell as flags). */
+export function hasSpecialSpell(gs, actor, specialType, useup = 0) {
+	const special = gs.gameData.getSpecialSpells();
+	if (special.length === 0) {
+		return scriptError("HasSpecialSpell", "Game has no splspec.2da table!");
+	}
+	for (let i = special.length; i-- > 0; ) {
+		if (specialType & special[i].flags && actor.spellbook?.haveSpell(special[i].resref, useup)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// ReadSpecialItems (GUIScript.cpp:7786–7798) — itemspec.2da: row name = resref,
+// column 0 = the special-use bitfield (1 = identify). Cached like the C++ statics.
+let specialItems = null;
+
+function readSpecialItems(gs) {
+	const table = gs.gameData.loadTable?.("itemspec") ?? null;
+	if (!table) {
+		Log(LogLevel.WARNING, "GUIScript", "ReadSpecialItems: itemspec.2da failed to load");
+		specialItems = [];
+		return specialItems;
+	}
+	const rows = table.getRowCount?.() ?? 0;
+	specialItems = Array.from({ length: rows }, (_unused, i) => ({
+		resref: table.getRowName?.(i) ?? "",
+		value: table.queryFieldSigned?.(i, 0) ?? 0,
+	}));
+	return specialItems;
+}
+
+/** GemRB.HasSpecialItem (GUIScript.cpp:11673–11712) — itemtype 1 = identify. The
+ * candidate must still have charges (Usages[0]); `useup` spends one use through
+ * UseItem with the silent/fake/no-aura flags. */
+export function hasSpecialItem(gs, actor, itemtype, useup = 0) {
+	if (!specialItems) readSpecialItems(gs);
+	for (let i = specialItems.length; i-- > 0; ) {
+		if (!(itemtype & specialItems[i].value)) continue;
+		const slot = actor.inventory.findItem(specialItems[i].resref, 0);
+		if (slot === -1) continue;
+		const si = actor.inventory.getSlotItem(slot);
+		if (!si?.Usages[0]) continue;
+		if (useup) return actor.useItem(slot, 0, actor, UI_SILENT | UI_FAKE | UI_NOAURA) ? 1 : 0;
+		return 1;
+	}
+	return 0;
 }

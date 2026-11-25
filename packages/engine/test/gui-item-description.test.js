@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ControlAction } from "../src/core/GUI/Control.js";
+import { BitOp } from "../src/core/globals.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import {
 	LSR_FULL,
@@ -50,7 +51,7 @@ function fakeItem(resref, extHeaders, slots, extra = {}) {
 		ItemType: extra.ItemType ?? 0,
 		Dialog: extra.Dialog ?? "",
 		DialogName: extra.DialogName ?? -1,
-		LoreToID: 0,
+		LoreToID: extra.LoreToID ?? 0,
 		getItemName: () => "Name",
 		getItemDesc: () => "Desc",
 		_slots: slots,
@@ -368,6 +369,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 				slot === 14
 					? { ItemResRef: "fam01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.UNDROPPABLE }
 					: { ItemResRef: "talk01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.IDENTIFIED },
+			changeItemFlag: () => {},
 		},
 	};
 
@@ -382,4 +384,118 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 	windows[5].getControl(9).fn();
 	assert.equal(press.use, 14); // header 0, forced target 5 via the useItem seam
 	resetCommonTables();
+});
+
+/** A mutable slot entry the plugin reads through getSlotItem. */
+function makeSlotEntry(resref, flags = 0) {
+	return { ItemResRef: resref, Usages: [5, 0, 0], Flags: flags };
+}
+
+test("The identify chain marks items identified through spell or scroll (InventoryCommon.py:970–1023)", () => {
+	const press = {};
+	const windows = {};
+	function control() {
+		return {
+			text: "",
+			state: 0,
+			setText(t) {
+				this.text = t;
+			},
+			setState(s) {
+				this.state = s;
+			},
+			setFlags() {},
+			setPicture() {},
+			setAction(_a, fn) {
+				this.fn = fn;
+			},
+		};
+	}
+	function makeWindow(id) {
+		const win = {
+			controls: {},
+			getControl(cid) {
+				if (!(cid in win.controls)) win.controls[cid] = control();
+				return win.controls[cid];
+			},
+			setEventProxy: () => {},
+			displayModal: () => {},
+			setFocused: () => {},
+			close: () => {},
+		};
+		windows[id] = win;
+		return win;
+	}
+
+	const entry = makeSlotEntry("sw02");
+	const unidentified = fakeItem("sw02", [{ features: [] }], [], { LoreToID: 99 });
+	const pc = {
+		getStat: (stat) => (stat === IE.IE_CLASS ? 1 : stat === IE.IE_LORE ? 5 : 20),
+		getAbilityBonus: () => 2,
+		inventory: {
+			getSlotItem: () => entry,
+			changeItemFlag: (_slot, flags, op) => {
+				if (op === BitOp.OR) entry.Flags |= flags;
+			},
+			findItem: (ref) => (ref === "sw01" ? 20 : -1),
+		},
+		spellbook: { haveSpell: (ref) => ref === "SPCL462" },
+		useItem: () => true,
+	};
+	const svc = {
+		gs: {
+			itemTypes: { checkItemType: () => false, canUseItemType: () => 1 },
+			gameData: {
+				getItem: () => unidentified,
+				exists: () => false,
+				getAnySprite: () => null,
+				getSpecialSpells: () => [{ resref: "SPCL462", flags: 1 }],
+				loadTable: (name) =>
+					name === "itemspec"
+						? { getRowCount: () => 1, getRowName: () => "sw01", queryFieldSigned: () => 1 }
+						: null,
+			},
+			resolveEffect: () => -1,
+			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
+			getVar: () => 0,
+		},
+		getPC: () => pc,
+		loadWindow: makeWindow,
+		getString: (ref) => `str${ref}`,
+		refresh: () => {},
+		useItem: () => {},
+		playDefaultSound: (index) => {
+			press.default = index;
+		},
+		isBG2OrEE: () => true,
+		isIWD2: () => false,
+		isPST: () => false,
+	};
+
+	openItemInfoWindow(svc, { value: 4 }, false);
+	// an unidentified item shows the Identify button (strref 14133)
+	assert.equal(windows[5].getControl(8).text, "str14133");
+	windows[5].getControl(8).fn();
+
+	assert.equal(windows[9].getControl(0).text, "str17105");
+	assert.equal(windows[9].getControl(1).text, "str17106");
+	assert.equal(windows[9].getControl(2).text, "str13727");
+	assert.equal(windows[9].getControl(3).text, "str19394");
+	windows[9].getControl(0).fn();
+
+	assert.equal(press.default, 30); // DEF_IDENTIFY
+	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the spell identified the item");
+	// reopened info: identified, so the label clears and no Identify button remains
+	assert.equal(windows[5].getControl(0x1000000b).text, "");
+	assert.notEqual(windows[5].getControl(8).text, "str14133");
+
+	// without the spell, the spell button is disabled and the scroll path works
+	pc.spellbook.haveSpell = () => false;
+	entry.Flags = 0;
+	openItemInfoWindow(svc, { value: 4 }, false);
+	assert.equal(windows[5].getControl(8).text, "str14133");
+	windows[5].getControl(8).fn();
+	assert.equal(windows[9].getControl(0).state, 3); // ButtonState.DISABLED
+	windows[9].getControl(1).fn();
+	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the identify scroll was used");
 });

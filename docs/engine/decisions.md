@@ -3287,3 +3287,33 @@ Ported the remaining portrait law and deleted the DOM party rail:
   `LearnFromScroll` flags/consumption/tutorial global, the read press closing
   the description window and opening the error window (success `10830`/`GAM_44`,
   full book `32097`/`EFF_M10`), and the dialog/familiar presses.
+
+## 2026-11-25 — round 1092: the identify chain lands on the engine side
+
+- **`TryAutoIdentification`** (`InventoryCommon.py:595–630`) replaces the inline lore
+  check in `openItemInfoWindow`: the persistent `IdentifiedItems` set (module global,
+  like upstream) rides the `GUIEnhancements & GE_PERSISTENT_IDENTIFICATION` bit
+  (`GUIDefines.py:330`), and identification writes through `Inventory::ChangeItemFlag`
+  (`Inventory.cpp:911–921`) exactly like `MarkAsIdentified` (`:585–592`). The IWD2
+  arcana/alchemy roll-feedback branch (`:612–630`) logs as pending — BG2/EE law only.
+- **`IdentifyItemWindow`** (`InventoryCommon.py:996–1023`) is authored: GUIINV window
+  9, spell button 17105 and scroll button 17106 (PST strrefs kept as dispatch), escape
+  13727, prompt 19394. The buttons disable when the actor has neither route; pressing
+  one closes the window and runs `IdentifyUseSpell` / `IdentifyUseScroll` (`:970–994`),
+  which mark the item and reopen the info window — the upstream `ItemPress` order.
+- **The plugin predicates are ported** (`plugins/GUIScript/GUIScript.js`):
+  `hasSpecialSpell` (`GUIScript.cpp:11729–11752` — splspec.2da flag bits against the
+  spellbook, `useup` passed as `HaveSpell` flags; missing table raises through
+  `scriptError`) and `hasSpecialItem` (`:11673–11712` — itemspec.2da rows cached like
+  the C++ statics (`ReadSpecialItems`, `:7786–7798`), a candidate must still have
+  `Usages[0]`, and `useup` spends one use via `UseItem(slot, 0, self,
+UI_SILENT|UI_FAKE|UI_NOAURA)`).
+- **The identify sound** reaches `defsound.2da` index 30 (`DEF_IDENTIFY`,
+  `ie_sounds.py:25`) through the new `playDefaultSound` host seam
+  (`GUIScript.cpp:3738–3751`, `PlayDefaultSound`).
+- **Description-window order respected**: Identify first (`InventoryCommon.py:430–436`),
+  then `CAN_SELECT` (`:427`) — an unidentified item shows the Identify button (14133)
+  instead of abilities.
+- **Pinned**: `gui-item-description.test.js` grew the identify test — spell route marks
+  and plays 30; without the spell the spell button is `ButtonState.DISABLED` and the
+  scroll route (itemspec + charges) identifies.

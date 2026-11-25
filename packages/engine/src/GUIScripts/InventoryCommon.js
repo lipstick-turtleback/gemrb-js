@@ -32,6 +32,8 @@ import {
 	getContainerItem,
 	getSlotItem,
 	getSlotType,
+	hasSpecialItem,
+	hasSpecialSpell,
 	isDraggingItem,
 	setItemIcon,
 	setSprites,
@@ -40,6 +42,95 @@ import {
 import { getCommonTables } from "./CommonTables.js";
 import { getClassRowName } from "./GUICommon.js";
 import { cannotLearnSlotSpell, learnFromScroll } from "./Spellbook.js";
+
+/** GUIEnhancements bits (GUIDefines.py:323–331). */
+export const GUI_ENHANCEMENTS = Object.freeze({
+	CONTAINERS: 1,
+	TRY_IDENTIFY_ON_TRANSFER: 2,
+	ALWAYS_OPEN_CONTAINER_ITEMS: 4,
+	UNFOCUS_STOPS_SCROLLING: 8,
+	MARK_SCROLLS: 16,
+	PERSISTENT_IDENTIFICATION: 32,
+	SNAP_PORTWIN: 64,
+});
+
+/** ie_spells.py:24 — SP_IDENTIFY: any spell that cannot be cast from the menu. */
+export const SP_IDENTIFY = 1;
+
+/** ie_sounds.py:25 — DEF_IDENTIFY, the identify sound index into defsound.2da. */
+export const DEF_IDENTIFY = 30;
+
+/** InventoryCommon.py:571–582 — the persistent IdentifiedItems set (global). */
+const identifiedItems = new Set();
+
+/** MarkAsIdentified (InventoryCommon.py:585–592). */
+function markAsIdentified(pc, nativeSlot, slotItem) {
+	pc.inventory.changeItemFlag(nativeSlot, IE_INV_ITEM.IDENTIFIED, BitOp.OR);
+	slotItem.Flags |= IE_INV_ITEM.IDENTIFIED;
+	identifiedItems.add(String(slotItem.ItemResRef).toUpperCase());
+}
+
+/** TryAutoIdentification (InventoryCommon.py:595–630). The BG2/EE law is the lore
+ * check; the persistent-identification enhancement bit rides GUIEnhancements. The
+ * IWD2 arcana/alchemy roll-feedback branch (:612–630) is pending (ledger). */
+function tryAutoIdentification(svc, pc, item, nativeSlot, slotItem, enabled = true) {
+	if (!enabled || slotItem.Flags & IE_INV_ITEM.IDENTIFIED) return false;
+	const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
+	if (enhancements & GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION) {
+		if (identifiedItems.has(String(slotItem.ItemResRef).toUpperCase())) {
+			markAsIdentified(pc, nativeSlot, slotItem);
+			return true;
+		}
+	}
+	if (svc.isIWD2?.()) {
+		Log(LogLevel.DEBUG, "GUIScript", "TryAutoIdentification: IWD2 arcana/alchemy branch pending");
+	}
+	if (item.LoreToID <= pc.getStat(IE.IE_LORE)) {
+		markAsIdentified(pc, nativeSlot, slotItem);
+		return true;
+	}
+	return false;
+}
+
+/** IdentifyUseSpell / IdentifyUseScroll (InventoryCommon.py:970–994): identify with a
+ * memorised Identify spell or a charged scroll-like item, then reopen the info window
+ * (ItemPress closes the pressed window; OpenItemInfoWindow follows). */
+function identifyUseSpell(svc, pc, entry, nativeSlot) {
+	hasSpecialSpell(svc.gs, pc, SP_IDENTIFY, 1);
+	markAsIdentified(pc, nativeSlot, entry);
+	svc.playDefaultSound?.(DEF_IDENTIFY);
+	openItemInfoWindow(svc, { value: entry.Slot }, false);
+}
+
+function identifyUseScroll(svc, pc, entry, nativeSlot) {
+	if (hasSpecialItem(svc.gs, pc, 1, 1)) markAsIdentified(pc, nativeSlot, entry);
+	svc.playDefaultSound?.(DEF_IDENTIFY);
+	openItemInfoWindow(svc, { value: entry.Slot }, false);
+}
+
+/** IdentifyItemWindow (InventoryCommon.py:996–1023): GUIINV window 9 — spell and item
+ * buttons, disabled when the actor has neither, escape, and the prompt text. */
+function identifyItemWindow(svc, pc, entry, nativeSlot) {
+	const pst = svc.isPST?.() ?? false;
+	const window = svc.loadWindow(9);
+	bindDialogButton(window, 0, svc.getString(pst ? 4259 : 17105), () => {
+		window.close();
+		identifyUseSpell(svc, pc, entry, nativeSlot);
+	});
+	if (!hasSpecialSpell(svc.gs, pc, SP_IDENTIFY, 0)) {
+		window.getControl(0).setState(ButtonState.DISABLED);
+	}
+	bindDialogButton(window, 1, svc.getString(pst ? 4260 : 17106), () => {
+		window.close();
+		identifyUseScroll(svc, pc, entry, nativeSlot);
+	});
+	if (!hasSpecialItem(svc.gs, pc, 1, 0)) {
+		window.getControl(1).setState(ButtonState.DISABLED);
+	}
+	bindDialogButton(window, 2, svc.getString(pst ? 4196 : 13727), () => window.close());
+	window.getControl(3).setText(svc.getString(pst ? 4258 : 19394));
+	window.displayModal(ModalShadow.Gray);
+}
 
 /** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of GemRB.GetItem(). */
 export const ITM_ACTIONS = Object.freeze({
@@ -284,8 +375,8 @@ export function openItemInfoWindow(svc, button, ground) {
 	if (!item) return;
 	let identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const nativeSlot = ground ? -1 : gs.getGame().slotTable.querySlot(slot);
-	if (!ground && !identified && item.LoreToID <= pc.getStat(IE.IE_LORE)) {
-		pc.inventory.getSlotItem(nativeSlot).Flags |= IE_INV_ITEM.IDENTIFIED;
+	// OpenItemInfoWindow (InventoryCommon.py:571–582): auto-identify before the display.
+	if (!ground && tryAutoIdentification(svc, pc, item, nativeSlot, entry)) {
 		identified = true;
 		svc.refresh();
 	}
@@ -361,9 +452,16 @@ export function openItemInfoWindow(svc, button, ground) {
 		}
 	}
 	const headers = item.extHeaders.slice(0, 3);
-	// The select branch (InventoryCommon.py:427) is the item's CAN_SELECT bit — header
-	// count > 1 on a non-scroll; identification only gates the Identify button (:431).
-	if (fn.function & ITM_ACTIONS.SELECT) {
+	// Identify first (InventoryCommon.py:430–436), then the select branch (:427): the
+	// item's CAN_SELECT bit — header count > 1 on a non-scroll.
+	if (!ground && !identified) {
+		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+		abilities.setState(ButtonState.UNPRESSED);
+		bindDialogButton(window, 8, svc.getString(14133), () => {
+			window.close();
+			identifyItemWindow(svc, pc, entry, nativeSlot);
+		});
+	} else if (fn.function & ITM_ACTIONS.SELECT) {
 		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		abilities.setState(ButtonState.UNPRESSED);
 		bindDialogButton(window, 8, svc.getString(11960), () => {

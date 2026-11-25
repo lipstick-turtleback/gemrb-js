@@ -616,6 +616,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		closeContainerWindow: () => closeContainerWindow(windowServices),
 		// Sound is the host's no-op seam (boot-plan); the call still reaches it.
 		playSound: (path, ...rest) => bottomServices?.playSound?.(path, ...rest) ?? false,
+		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
+		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
 	// RunFunction (Interface.cpp:754) calls a GUIScript's functions with no
 	// arguments, so the host binds the facade once per HUD (r1053 bind site).
