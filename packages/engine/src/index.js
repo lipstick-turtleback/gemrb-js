@@ -969,7 +969,7 @@ export {
 	toggleOrderWindow,
 	updateLogWindow,
 } from "./GUIScripts/GUIJRNL.js";
-export { bindLoadWindow } from "./GUIScripts/GUILOAD.js";
+export { bindLoadWindow, openLoadWindow } from "./GUIScripts/GUILOAD.js";
 export {
 	addNoteWindow,
 	changeTooltip,

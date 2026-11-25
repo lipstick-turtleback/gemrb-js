@@ -54,6 +54,7 @@ import {
 	ModalShadow,
 	mainLogger,
 	onDropItemToPC,
+	openLoadWindow,
 	openSaveWindow,
 	Point,
 	parseChu,
@@ -848,6 +849,18 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		deleteSaveGame: (slot) => eng.deleteSaveGame(slot),
 		saveGame: (slot, name, preview) =>
 			eng.saveGame(name, slot ?? null, preview, { displaySuccess: false }),
+		// GUILOAD.py:135–150 — the chosen slot reaches the host reload boundary.
+		loadGame: (slot) => {
+			if (!services.onLoadGame) {
+				mainLogger.warning(
+					"GUI",
+					"GUILOAD.LoadGamePress: host load seam is unavailable for {}",
+					slot?.getName?.() ?? slot,
+				);
+				return false;
+			}
+			return services.onLoadGame(slot);
+		},
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
@@ -1064,6 +1077,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		openSaveWindow(video) {
 			windowServices.gamePreview = () => manager.getScreenshotPreview(video);
 			return openSaveWindow(windowServices);
+		},
+		/** GUILOAD.py:22–67 — the authored load screen on the HUD manager. */
+		openLoadWindow() {
+			return openLoadWindow(windowServices);
 		},
 		getTopWindow,
 		hasTopWindow,

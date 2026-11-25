@@ -2782,3 +2782,25 @@ the top-window pages, which pause).
 stock BG2:EE HUD pin: preview captured once, game window disabled again, no
 pause, empty slot row (15304), Save label (15588), the confirm dialog opening
 with Done disabled until a name is typed, and Cancel closing both windows.
+
+## 2026-11-25 — round 1071: the authored load screen on the HUD; the slot-row law is the visible path
+
+**Load wiring (rule 13).** `loadButton.onclick` and the GUIOPT page's Load
+button no longer open the host DOM load window on the HUD path: they call
+`hudCanvas.openLoadWindow()`, which runs the engine `openLoadWindow`
+(`GUILOAD.py:22–67`) on the HUD manager — `SetSaveDir` token, `GUILOAD:0`,
+cancel 34 (13727), the four slot rows (26/30 + preview 1+i + portraits 40+),
+the `TopIndex` scroll proxy, and `LoadGamePress`'s GUIOPT:4 abandon-confirm law
+already ported in `bindLoadWindow`. The host half of `LoadGamePress`
+(GUILOAD.py:135–150) is `loadFromSlot`: reload the page bound to the chosen
+slot — the browser boundary for `Interface::LoadGame`, through the `loadGame`
+seam (a missing seam logs, rule 12). The DOM harness window stays only as the
+fallback without a HUD canvas.
+
+No pause and no top-window law here: like `GUISAVE.py`, upstream loads the pack
+window directly (`GUILOAD = GemRB.LoadWindow(0, "GUILOAD")`), so the engine
+loader mirrors that exactly.
+
+`gui-load.test.js` gained the stock BG2:EE pin: the screen opens as window 0 on
+the HUD manager, the cancel/load labels land (13727/15590), an empty slot list
+keeps the load row disabled with no confirm dialog, and Cancel closes it.

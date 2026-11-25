@@ -1569,7 +1569,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			},
 			// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
 			// and the config save on pane close; browser storage/reload boundaries.
-			onLoad: () => loadButton.onclick?.(),
+			onLoad: () => hudCanvas?.openLoadWindow() ?? loadButton.onclick?.(),
+			onLoadGame: (slot) => void loadFromSlot(slot),
 			onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveMenu(),
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
@@ -1739,18 +1740,19 @@ async function boot(gameFilesystem, label, source = {}) {
 		};
 	}
 	loadButton.disabled = false;
+	/** LoadGamePress's host half (GUILOAD.py:135–150): reload the page bound to the
+	 * chosen slot — the browser boundary for Interface::LoadGame. */
+	async function loadFromSlot(slot) {
+		mainLogger.message("SaveGame", "Loading '{}' from {}", slot.getName(), slot.getPath());
+		await saves?.whenIdle();
+		const url = new URL(location.href);
+		for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
+		for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
+		url.searchParams.set("save", slot.getPath());
+		location.assign(url.toString());
+	}
 	loadButton.onclick = () =>
-		toggleGuiWindow("load", "GUILOAD", 0, {
-			async onLoad(slot) {
-				mainLogger.message("SaveGame", "Loading '{}' from {}", slot.getName(), slot.getPath());
-				await saves?.whenIdle();
-				const url = new URL(location.href);
-				for (const key of ["area", "debug", "game", "imported"]) url.searchParams.delete(key);
-				for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
-				url.searchParams.set("save", slot.getPath());
-				location.assign(url.toString());
-			},
-		});
+		hudCanvas?.openLoadWindow() ?? toggleGuiWindow("load", "GUILOAD", 0, { onLoad: loadFromSlot });
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
 	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and

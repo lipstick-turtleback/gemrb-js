@@ -202,3 +202,98 @@ test("GUILOAD scrolls the four rows and confirms the selected native slot", () =
 	assert.equal(row.isDisabled(), true);
 	assert.equal(row.performAction(ControlAction.Click), false);
 });
+
+test("BG2:EE stock GUILOAD opens on the HUD with the slot-row law", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		CHUImporter,
+		extToType,
+		getScriptingView,
+		openLoadWindow,
+		SV_HEIGHT,
+		SV_WIDTH,
+		viewAddAlias,
+		WindowFlags,
+		WindowPosition,
+		createWindowFromChu,
+		BitOp,
+		ButtonState,
+	} = await import("@grb/engine");
+	const { bootEngine } = await import("../src/boot.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	let loaded = null;
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => (name === "GAMEWIN" ? manager.gameWin : null),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUILOAD", pos),
+		getSaveGames: () => eng.getSaveGames(),
+		loadGame: (slot) => {
+			loaded = slot;
+		},
+	};
+
+	// Clear a stale GUILOAD alias left by earlier tests (Window.cpp:38–39).
+	getScriptingView("GUILOAD", 0)?.close();
+
+	const window = openLoadWindow(svc);
+	assert.equal(window?.windowId, 0, "authored GUILOAD screen");
+	assert.equal(window.getControl(34)?.text, eng.getString(13727), "cancel label");
+	assert.equal(window.getControl(26)?.text, eng.getString(15590), "load label");
+	// With no slots the load row stays disabled and clicking it opens no dialog.
+	assert.equal(window.getControl(26)?.state, ButtonState.DISABLED);
+	window.getControl(26).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(loaded, null);
+
+	// Cancel closes the screen (GUILOAD.py:26–29).
+	window.getControl(34).performAction(ControlAction.Click);
+	assert.equal(getScriptingView("GUILOAD", 0), null);
+});
