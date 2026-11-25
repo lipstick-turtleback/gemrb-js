@@ -1570,7 +1570,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
 			// and the config save on pane close; browser storage/reload boundaries.
 			onLoad: () => loadButton.onclick?.(),
-			onSave: () => openSaveMenu(),
+			onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveMenu(),
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
 			// InventoryCommon.openBag — a container opens the authored store pane.

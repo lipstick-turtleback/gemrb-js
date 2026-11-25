@@ -422,6 +422,31 @@ export class WindowManager {
 		}
 	}
 
+	/** GetScreenshot (WindowManager.cpp:734–756): a shot of one window's buffer, or
+	 * the whole screen redrawn without mouse elements, scaled down by ratio. The
+	 * video driver's GetScreenshot is the injected seam (Video.js, Video.h:169). */
+	getScreenshot(video, win = null, scaleDownRatio = 0) {
+		let screenshot;
+		if (win) {
+			// "we don't really care if we are managing the window" (:737)
+			const winBuf = win.drawWithoutComposition(video);
+			screenshot = video.getScreenshot(new Region(new Point(0, 0), win.frame.size), winBuf);
+		} else {
+			const mouseState = this.setCursorFeedback(CursorFeedback.MOUSE_NONE);
+			this.drawWindows(video);
+			video.swapBuffers?.(0);
+			screenshot = video.getScreenshot(this.screen);
+			this.setCursorFeedback(mouseState);
+		}
+		if (scaleDownRatio) screenshot = video.spriteScaleDown(screenshot, scaleDownRatio);
+		return screenshot;
+	}
+
+	/** GetScreenshotPreview (WindowManager.cpp:757–762) — the save-preview shot. */
+	getScreenshotPreview(video) {
+		return this.getScreenshot(video, this.gameWin, 5);
+	}
+
 	/**
 	 * WinFrameEdge (WindowManager.cpp:764–802) — the ornate frame's edge image for the
 	 * current screen width: `STON` + `08` (800 ≤ w < 1024) or `10` (w ≥ 1024), plus

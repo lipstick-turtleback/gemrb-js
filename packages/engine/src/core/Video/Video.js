@@ -29,6 +29,8 @@
 // branch and the colour-key palette hack (SDLVideo.cpp:456–476) are skipped: engine
 // sprites are decoded RGBA, never RLE or paletted.
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region } from "../Region.js";
 import { Color } from "../RGBAColor.js";
 import { BlitFlags } from "../Sprite2D.js";
@@ -431,6 +433,17 @@ export class Video {
 			small.Frame.y = Math.trunc(sprite.Frame.y / ratio);
 		}
 		return small;
+	}
+
+	/** GetScreenshot (Video.h:169) — driver-implemented upstream (SDL20Video.cpp:732–754);
+	 * this port injects it as `services.getScreenshot(region, buffer)`. */
+	getScreenshot(rgn, buffer = null) {
+		const shot = this.services.getScreenshot?.(rgn, buffer) ?? null;
+		if (!shot) {
+			// Upstream reads the renderer framebuffer; rule 12 names the missing seam.
+			Log(LogLevel.ERROR, "Video", "GetScreenshot: the video driver seam is unavailable");
+		}
+		return shot;
 	}
 
 	/** GetDisplayRefreshRate (Video.h:137), 0 when the host cannot tell. */

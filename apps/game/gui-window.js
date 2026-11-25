@@ -54,6 +54,7 @@ import {
 	ModalShadow,
 	mainLogger,
 	onDropItemToPC,
+	openSaveWindow,
 	Point,
 	parseChu,
 	Region,
@@ -842,6 +843,11 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			}
 			return services.onOpenBag(ref, pc);
 		},
+		// GUISAVE.py seams: the save slot list, delete, and save through the host overlay.
+		getSaveGames: () => eng.getSaveGames(),
+		deleteSaveGame: (slot) => eng.deleteSaveGame(slot),
+		saveGame: (slot, name, preview) =>
+			eng.saveGame(name, slot ?? null, preview, { displaySuccess: false }),
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
@@ -1051,6 +1057,13 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// GUIREC.py:218 menu control 4 (Stats) — the authored records page.
 		toggleRecords(btn = menuWin.getControl(4)) {
 			return keymapHandlers["GUIREC.ToggleRecordsWindow"](btn);
+		},
+		/** GUISAVE.py:31–151 — the authored save screen on the HUD manager. The
+		 * screenshot seam reads the live video right before the screen opens
+		 * (GetGamePreview, GUIScript.cpp:4537–4548). */
+		openSaveWindow(video) {
+			windowServices.gamePreview = () => manager.getScreenshotPreview(video);
+			return openSaveWindow(windowServices);
 		},
 		getTopWindow,
 		hasTopWindow,

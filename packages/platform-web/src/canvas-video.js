@@ -16,7 +16,15 @@
 // - Dither parity uses top-left screen coordinates (GL's gl_FragCoord is bottom-left).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { BlitFlags, BufferFormat, Region, Sprite2D, Video, VideoBuffer } from "@grb/engine";
+import {
+	BlitFlags,
+	BufferFormat,
+	PixelFormat,
+	Region,
+	Sprite2D,
+	Video,
+	VideoBuffer,
+} from "@grb/engine";
 
 const F = BlitFlags;
 
@@ -390,6 +398,18 @@ export function createCanvasVideo(canvas, opts = {}) {
 		// CreateSprite (SDLVideo.cpp:340–366): the surface pitch follows the format's
 		// bytes per pixel — a paletted light is w bytes a row, not w * 4
 		createSprite: (rgn, pixels, fmt) => new Sprite2D(rgn, pixels, fmt, rgn.w * (fmt?.Bpp ?? 4)),
+		/** GetScreenshot (SDL20Video.cpp:732–754): read the renderer target — the
+		 * given buffer's canvas, else the display — into an RGBA sprite. The engine
+		 * scales previews itself (WindowManager.cpp:750–754). */
+		getScreenshot: (rgn, buffer = null) => {
+			const w = rgn.w || video.screenSize.w;
+			const h = rgn.h || video.screenSize.h;
+			const ctx = buffer?.ctx ?? video.display?.ctx ?? canvas.getContext("2d");
+			if (!ctx) return null;
+			const data = ctx.getImageData(rgn.x, rgn.y, w, h).data;
+			const fmt = PixelFormat.rgba32Bit();
+			return new Sprite2D(new Region(0, 0, w, h), new Uint8Array(data.buffer), fmt, w * 4);
+		},
 		getMilliseconds,
 		getVirtualRefreshCap: () => 0,
 		getDisplayRefreshRate: () => refreshRate,

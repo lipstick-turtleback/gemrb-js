@@ -4,6 +4,8 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 
 const ROWS = 4;
 const PORTRAITS = 6;
@@ -120,6 +122,37 @@ export function bindSaveWindow(
 	window.setEventProxy(scrollbar);
 	window.setFocused(rows[0].save);
 	update();
+}
+
+/** OpenSaveWindow (GUISAVE.py:31–151) — the save screen does not pause: the game
+ * window is re-enabled only while the preview screenshot is taken (GUISAVE.py:35–38,
+ * GetGamePreview via WindowManager::GetScreenshotPreview, WindowManager.cpp:757–762),
+ * then disabled again. */
+export function openSaveWindow(svc) {
+	const gameWin = svc.getView?.("GAMEWIN") ?? null;
+	let preview = null;
+	if (gameWin) {
+		gameWin.setDisabled(false);
+		preview = svc.gamePreview?.() ?? null;
+		gameWin.setDisabled(true);
+	} else {
+		preview = svc.gamePreview?.() ?? null;
+	}
+	const window = svc.loadWindow(0, "GUISAVE");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIScript", "OpenSaveWindow: the GUISAVE pack is unavailable");
+		return null;
+	}
+	bindSaveWindow(window, {
+		saves: svc.getSaveGames?.() ?? [],
+		getString: svc.getString,
+		loadWindow: (id) => svc.loadWindow(id, "GUISAVE"),
+		preview,
+		chapter: svc.getGameVar?.("CHAPTER") ?? 0,
+		onSave: svc.saveGame,
+		onDelete: svc.deleteSaveGame,
+	});
+	return window;
 }
 
 /** OpenConfirmWindow / ConfirmedSaveGame / EditChange (GUISAVE.py:175–267). */

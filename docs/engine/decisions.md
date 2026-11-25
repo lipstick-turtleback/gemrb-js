@@ -2756,3 +2756,29 @@ authored CHU control background shows instead — recorded deviation.
 `gui-records.test.js` gained the stock BG2:EE top-window pin (pause, declutter,
 SELECTED menu button, labels: name, AC, HP, STR, race, alignment, gender, class
 title, stat overview, restore on toggle).
+
+## 2026-11-25 — round 1070: the authored save screen on the HUD; the screenshot law lands (Video.h:169)
+
+**Save wiring (rule 13).** `main.js` `onSave` no longer opens the host save
+menu on the HUD path: `hudCanvas.openSaveWindow(gameVideo)` runs the engine
+`openSaveWindow` — `GUISAVE.py:31–151` — on the HUD manager with the BG2 slot
+rows already ported in `bindSaveWindow`. The host DOM save menu stays only as
+the fallback when no HUD canvas exists.
+
+**Screenshot law dug (rule 11).** `GemRB.GetGamePreview` (GUIScript.cpp:4537–4548)
+is `WindowManager::GetScreenshotPreview` → `GetScreenshot(gameWin, 5)`
+(WindowManager.cpp:734–762): draw the window without composition, read the
+renderer target through `Video::GetScreenshot` (`Video.h:169`,
+SDL20Video.cpp:732–754 — reads the buffer's texture or the display), then
+`SpriteScaleDown`. Ported: `Video.getScreenshot` as the injected driver seam
+(rule 12 logs when missing), `WindowManager.getScreenshot/getScreenshotPreview`,
+and the canvas driver's `getScreenshot` (reads the buffer canvas or the display
+canvas — the platform boundary, cited). `openSaveWindow` mirrors
+GUISAVE.py:35–39 exactly: the game window is re-enabled only while the preview
+is captured, then disabled again; the save screen never pauses (contrast with
+the top-window pages, which pause).
+
+`gui-save.test.js` gained a headless pin of the 1/5 preview scale law and the
+stock BG2:EE HUD pin: preview captured once, game window disabled again, no
+pause, empty slot row (15304), Save label (15588), the confirm dialog opening
+with Done disabled until a name is typed, and Cancel closing both windows.
