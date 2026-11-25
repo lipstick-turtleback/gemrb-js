@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { formatName } from "../src/core/DisplayMessage.js";
 import { INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
@@ -8,6 +9,7 @@ import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
+import { Color } from "../src/core/RGBAColor.js";
 
 const makeFont = () => {
 	const font = new Font(null, 10, 8);
@@ -152,4 +154,23 @@ test("A selection mirrors into the Selected dictionary variable (TextArea.cpp:23
 	area.setSelectOptions([{ value: 7, text: "seven" }]);
 	area.selectAvailableOption(0);
 	assert.equal(getGuiDictionary().get("Selected"), 7);
+});
+
+test("DisplayMessage speaker markup resolves to colored runs (DisplayMessage.cpp:13–18, GemMarkup.cpp:140–160)", () => {
+	const area = makeTextArea(new Region(0, 0, 240, 60));
+	area.appendText(
+		formatName(new Color(0x80, 0, 0, 0xff), "PC1", new Color(0xff, 0x11, 0x00, 0xff), "Hello"),
+	);
+	assert.equal(area.text, "PC1 - Hello", "markup tags are parsed away, text stays");
+	assert.deepEqual(
+		area.textContainer.segments.map((s) => ({
+			text: area.text.slice(s.start, s.end),
+			color: s.color?.packed() ?? null,
+		})),
+		[
+			{ text: "PC1 - ", color: 0x800000ff },
+			{ text: "Hello", color: 0xff1100ff },
+		],
+		"speaker name keeps its palette color, body keeps the message color",
+	);
 });

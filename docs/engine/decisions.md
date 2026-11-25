@@ -3211,3 +3211,17 @@ Ported the remaining portrait law and deleted the DOM party rail:
   state projected), and the save-slot preview/menu seam. `aria-*` on removed
   targets was host convenience, not engine law; the engine's own tooltip and
   hover law carry the same information (r1085).
+
+## 2026-11-25 — round 1089: message-window speaker markup resolves to coloured runs
+
+- **Verified, not re-implemented** (rule 13): `DisplayMessage` already ports the
+  markup format strings (`DisplayMessage.cpp:13–18`) — `formatName` puts the
+  speaker's palette colour (Actor major colour via `GetSpeakerColor`,
+  DisplayMessage.cpp:149–175) and the message colour into `[color=…]` tags, and
+  the message pane is a `TextArea` (MessageWindow.py binds `MSGWIN` control 1),
+  whose `AppendText` parses markup into coloured spans
+  (`TextArea.cpp:446–515` → `GemMarkup.cpp:140–160`). No host re-coloring exists.
+- **Pinned headlessly**: `gui-textarea-api.test.js` now appends a
+  `formatName(speaker, "PC1", body, "Hello")` line and asserts the runs carry
+  `0x800000ff` (name) and `0xff1100ff` (body) with the tags parsed away. The
+  ledger's pending clause for this is closed.
