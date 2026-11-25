@@ -3737,3 +3737,20 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - No code change; this is the verification pass that closes the r1109 drag fix
   (`Interface.setTimerClock`), whose scheduling log and refusal logs (rule 12)
   stayed silent exactly where success is lawful.
+
+## 2026-11-25 — round 1111: journal fills, engine tooltip draws
+
+- Journal page (`GUIJRNL.py`) verified live in AR0601: hotkey `j` loads window 2
+  from the GUIJRNL pack; `UpdateLogWindow` fills the text area from the engine's
+  journal store — an added quest entry renders as its title plus the date line
+  (`Day 0, Hour 7 (14 Flamerule, 1369)`), and a missing TLK strref logs a warning
+  instead of silently printing nothing (rule 12). Default section is Quests (1),
+  chapter comes from the `CHAPTER` game variable, exactly upstream.
+- The engine tooltip is the visible path (rule 13): hovering a portrait draws
+  `WindowManager`'s tooltip — `FIGHTER / 84/84` — through the overlay buffer,
+  built by `Interface::CreateTooltip` (`Interface.cpp:1973–1980`) from
+  `game.ini` TooltipFont/TooltipBack and GUIColors. No host `title=` stands-in
+  on CHU controls; the only remaining native `title=` is the world-object hover
+  hint, which upstream has no CHU control for.
+- Headless law already pinned (`gui-journal.test.js`, tooltip tests); this is the
+  live-parity confirmation pass.
