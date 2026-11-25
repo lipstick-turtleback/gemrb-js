@@ -279,51 +279,7 @@ input[type="checkbox"] {
 	   own chrome, not engine windows, until CHUI moves onto the engine surface. */
 	cursor: none;
 }
-.chu-preview {
-	position: absolute;
-	z-index: 10;
-	overflow: hidden;
-	touch-action: none;
-}
-.chu-slot-menu {
-	z-index: 16;
-	transform-origin: top left;
-}
-.chu-top-window {
-	overflow: visible;
-	transform-origin: top left;
-}
-.chu-hud {
-	z-index: 8;
-	transform-origin: top left;
-}
-.chu-hud-party {
-	transform-origin: top right;
-}
-/* The bottom artwork is passive. Only buttons, reply rows and the scrollbar
-   receive pointer input. Events from those controls still bubble to the host. */
-.chu-hud,
-.chu-bottom {
-	pointer-events: none;
-}
-.chu-hud .chu-window-content {
-	pointer-events: auto;
-}
-.chu-bottom :is(.chu-button:enabled, .chu-scrollbar[tabindex="0"], .chu-text-option) {
-	pointer-events: auto;
-}
-.chu-hud .chu-button {
-	cursor: pointer;
-}
-.chu-hud .chu-button:disabled {
-	cursor: default;
-}
-/* Portrait buttons are hit areas only: the picture, the blood/grey HP overlay
-   and the icon rows are engine-drawn (Button::DrawSelf + SetupDamageInfo,
-   PortraitWindow.py:25–81). No text styling here — it would cover the art. */
-.chu-hud .chu-portrait {
-	cursor: pointer;
-}
+
 .has-chu-hud #gameui > :is(.rail, .party) {
 	display: none;
 }
@@ -333,91 +289,16 @@ input[type="checkbox"] {
 .has-chu-hud #combatlog {
 	display: none;
 }
-.chu-bottom {
-	z-index: 8;
-	transform-origin: bottom left;
-}
-.chu-bottom .chu-button {
-	cursor: pointer;
-}
-.chu-bottom .chu-button:disabled {
-	cursor: default;
-}
+/* GUICommonWindows.py:215–218 hides the action bar and log behind top windows.
+   The action bar lives on the engine canvas now, so only the DOM chrome hides. */
 .chu-top-window-open #gameui :is(.dock, .win),
-.chu-top-window-open #combatlog,
-/* GUICommonWindows.py:215–218 hides the action bar and log behind top windows. */
-.chu-top-window-open .chu-bottom {
+.chu-top-window-open #combatlog {
 	visibility: hidden;
 }
-.chu-art {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-}
-.chu-window-content {
-	position: absolute;
-	overflow: hidden;
-}
-.chu-label,
-.chu-button,
-.chu-edit {
-	position: absolute;
-	overflow: hidden;
-	font:
-		16px Georgia,
-		serif;
-	color: #f4ead6;
-}
-.chu-label,
-.chu-text-area,
 #world-labels,
 #worldinfo {
 	pointer-events: none;
 	user-select: none;
-}
-.chu-button,
-.chu-button:hover:not(:disabled),
-.chu-button:active:not(:disabled) {
-	padding: 0;
-	border: 0;
-	background: transparent;
-	user-select: none;
-}
-.chu-scrollbar,
-.chu-slider {
-	position: absolute;
-}
-.chu-edit {
-	box-sizing: border-box;
-	padding: 0 3px;
-	border: 0;
-	background: transparent;
-}
-textarea.chu-edit {
-	overflow: auto;
-	overscroll-behavior: contain;
-	resize: none;
-}
-.chu-button:focus-visible,
-.chu-scrollbar:focus-visible,
-.chu-slider:focus-visible,
-.chu-edit:focus-visible,
-.chu-text-area:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
-}
-.chu-text-area {
-	position: absolute;
-	overflow: hidden;
-	font-family: Georgia, serif;
-	color: #f4ead6;
-	white-space: pre;
-}
-.chu-text-area div {
-	position: absolute;
-}
-.chu-text-area > div {
-	inset: 0;
 }
 #empty {
 	position: absolute;
@@ -493,27 +374,4 @@ fieldset {
 }
 .log-filter button {
 	grid-column: 1 / -1;
-}
-
-/* SpanSelector dialog option rows projected into the message window. */
-.chu-text-options {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-}
-.chu-text-option {
-	position: absolute;
-	left: 0;
-	width: 100%;
-	pointer-events: auto;
-	user-select: none;
-	background: transparent;
-	border: 0;
-	padding: 0;
-	margin: 0;
-	text-align: left;
-	font: inherit;
-	line-height: inherit;
-	cursor: pointer;
-	white-space: pre-wrap;
 }

@@ -3186,3 +3186,28 @@ Ported the remaining portrait law and deleted the DOM party rail:
 - **Dead DOM picker deleted**: `Portrait`, `PartyPicker` and `charName` in
   `gameui.jsx` (unused — party selection is the engine's PortraitWindow press
   law) and their `.who` CSS block (gameui.css 517 → 480 lines).
+
+## 2026-11-25 — round 1088: the CHU DOM overlay mounts are retired; the canvas is the input path
+
+- **Dead stand-ins deleted** (rule 13): `gui-window.js` lost its five unused
+  overlay mount helpers — `mountTextArea` (DOM projection of TextArea lines +
+  SpanSelector option rows), `mountCaption` (DOM button/label text over the
+  engine's `Button::DrawLabel` / `Label::DrawSelf`), `mountScrollbar`,
+  `mountSlider`, `mountTextEdit` — plus `tabStops`, and ~140 lines of `.chu-*`
+  CSS that styled DOM elements nothing creates anymore (style.css 519 → 376).
+  The merge from the remote sweep had already dropped the call sites; these
+  were the leftover definitions.
+- **The visible path is the engine**: CHU windows are drawn by
+  `WindowManager::DrawWindows` through the video seam (controls' `DrawSelf` —
+  Button.cpp:107–240, Label.cpp:25, TextContainer.cpp:320–344, TextArea.cpp:245,
+  ScrollBar.cpp:114), and input reaches controls through the canvas listeners →
+  `EventMgr` → `WindowManager::dispatchEvent` (WindowManager.cpp:589–673), which
+  hit-tests each window top-down. The engine cursor (`WindowManager::DrawCursor`,
+  :499–527) is the pointer affordance over buttons; dialog replies select through
+  `TextArea::OnMouseUp`/`SpanSelector::MakeSelection` (TextArea.cpp:180–195), not
+  DOM buttons.
+- **What stays DOM**: `has-chu-hud`/`chu-top-window-open` hide rules (the DOM
+  chrome still exists during boot), `#world-labels`/`#worldinfo` (engine overhead
+  state projected), and the save-slot preview/menu seam. `aria-*` on removed
+  targets was host convenience, not engine law; the engine's own tooltip and
+  hover law carry the same information (r1085).
