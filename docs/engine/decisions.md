@@ -3057,3 +3057,15 @@ duplicates of the engine records and spellbook pages. Both are deleted:
   the authored Container window (GUIW 8), as documented.
 
 Totals stay: the deleted paths were duplicates, not behavior.
+
+## 2026-11-25 — round 1081: the DOM action bar is gone (rule 13)
+
+`ActionsWindow.py` is ported engine-side (`core/GUI` bindings + the HUD's
+`actionsBinding`, standard/group rows, quick weapons/spells/items, target modes,
+modal toggles) and is drawn by the HUD's `WindowManager` on the canvas. The
+interim Preact `ActionBar`/`Dock` (quick-slot rows, memorized-spell buttons,
+resize handles) duplicated that law, so it is deleted along with the host's
+`gameUI.onCast`/`gameUI.onUseItem` arming hooks — spell and item use now go
+through the authored spell/equipment sub-rows (`ActionsWindow.js`), exactly as
+upstream. The rail keeps inventory/character/options/log/pause/rest as
+shortcuts into the engine windows.

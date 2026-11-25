@@ -461,256 +461,6 @@ function ActionButton({
 
 /** Bottom action bar for the selected character: quick weapons, usable items, memorized
  * spells. Click arms/uses; armed targets are shown with a cancel affordance. */
-function ActionBar({ eng, assets, pc, api }) {
-	const blocked = !eng.canIssuePlayerCommand?.();
-	const armed = api.getArmed?.() ?? null;
-	const inv = pc.inventory;
-	const L = eng.slotLayout();
-	// ActionsWindow.py:1581–1635 reads the quickslot mapping, including fist and magic slots.
-	const weapons = L.weapons.map((_, i) => eng.getQuickWeapon(pc, i));
-	const equippedSlot = inv.getEquippedSlot();
-	// usable consumables across quick + backpack slots, deduped by resref
-	const items = new Map();
-	for (const i of [...L.quick, ...L.backpack]) {
-		const slot = inv.getSlotItem(i);
-		const ref = slot?.ItemResRef?.toUpperCase();
-		if (!ref || !/^(POTN|SCRL|WAND)/.test(ref) || !(slot.Usages?.[0] > 0)) continue;
-		items.set(ref, (items.get(ref) ?? 0) + (slot.Usages[0] || 1));
-	}
-	// memorized spells grouped by level, deduped with a count
-	const spells = [];
-	const book = pc.spellbook;
-	if (book) {
-		for (let type = 0; type < book.getTypes(); type++) {
-			for (let lvl = 0; lvl < book.getSpellLevelCount(type); lvl++) {
-				const counts = new Map();
-				for (const ms of book.spells[type][lvl].memorizedSpells)
-					if (ms.Flags) counts.set(ms.SpellResRef, (counts.get(ms.SpellResRef) ?? 0) + 1);
-				for (const [ref, n] of counts) spells.push({ ref, n, lvl, type });
-			}
-		}
-	}
-	const hp = pc.getStat(IE.IE_HITPOINTS);
-	const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
-	const who = (
-		<div class="ab-who">
-			<Portrait assets={assets} pc={pc} />
-			<div class="ab-who-txt">
-				<span class="ab-who-line">
-					<b>{charName(pc)}</b>
-					<small>
-						{hp}/{mhp}
-					</small>
-				</span>
-				<span class="ab-hp">
-					<i style={{ width: `${Math.max(0, Math.min(100, (hp / mhp) * 100))}%` }} />
-				</span>
-				<button
-					type="button"
-					class="ab-stop"
-					title="Stop all selected characters"
-					onClick={() => eng.stopParty()}
-				>
-					■ Stop
-				</button>
-			</div>
-			{armed && (
-				<button type="button" class="ab-cancel" onClick={() => api.onCancel?.()}>
-					Cancel ✕<small>pick a target</small>
-				</button>
-			)}
-		</div>
-	);
-	const weaponRow = (
-		<div class="ab-row">
-			{weapons.map(({ slot, item }, i) => {
-				const single = slot === Inventory.getFistSlot() || slot === Inventory.getMagicSlot();
-				return item?.ItemResRef &&
-					(!single || weapons.findIndex((weapon) => weapon.slot === slot) === i) ? (
-					<ActionButton
-						key={i}
-						assets={assets}
-						eng={eng}
-						kind="item"
-						ref_={item.ItemResRef}
-						equipped={equippedSlot === slot}
-						disabled={blocked}
-						label={equippedSlot === slot ? "Attack with" : "Equip"}
-						onClick={() => eng.pressQuickWeapon(pc, i)}
-					/>
-				) : (
-					<span key={i} class="ab empty" />
-				);
-			})}
-		</div>
-	);
-	const itemRow = (
-		<div class="ab-row">
-			{[...items].map(([ref, n]) => (
-				<ActionButton
-					key={ref}
-					assets={assets}
-					eng={eng}
-					kind="item"
-					ref_={ref}
-					count={n}
-					armed={armed === ref}
-					disabled={blocked}
-					label={ref.startsWith("POTN") ? "Drink" : "Use on a target"}
-					onClick={() => api.onUseItem?.(pc, ref)}
-				/>
-			))}
-			{items.size === 0 && <span class="muted">No usable items</span>}
-		</div>
-	);
-	const spellRow = (
-		<div class="ab-row">
-			{spells.map((sp, idx) => (
-				<>
-					{idx > 0 && (spells[idx - 1].lvl !== sp.lvl || spells[idx - 1].type !== sp.type) && (
-						<span class="sep" />
-					)}
-					<ActionButton
-						key={`${sp.type}${sp.lvl}${sp.ref}`}
-						assets={assets}
-						eng={eng}
-						kind="spell"
-						ref_={sp.ref}
-						count={sp.n}
-						armed={armed === sp.ref}
-						disabled={blocked}
-						label={`${BOOKS[sp.type] ?? "Spell"} level ${sp.lvl + 1}`}
-						onClick={() => api.onCast?.(pc, sp.ref, sp.type)}
-					/>
-				</>
-			))}
-			{spells.length === 0 && <span class="muted">No memorized spells</span>}
-		</div>
-	);
-	const formation = (
-		<select
-			class="ab-form"
-			value={eng.getFormationInfo().selected}
-			onChange={(e) => eng.setFormation(Number(e.currentTarget.value))}
-			aria-label="Party formation"
-		>
-			{eng.getFormationInfo().names.map((n, i) => (
-				<option key={i} value={i}>
-					{n}
-				</option>
-			))}
-		</select>
-	);
-	return (
-		<Dock
-			id="actionbar"
-			label={`${charName(pc)} actions`}
-			sections={[
-				{ id: "who", body: who, width: 170, min: 150 },
-				{ id: "weapons", title: "Weapons", body: weaponRow, width: 200, min: 60 },
-				{ id: "items", title: "Items", body: itemRow, width: 200, min: 60 },
-				{ id: "spells", title: "Spells", body: spellRow, fill: true, min: 120 },
-				{ id: "formation", title: "Formation", body: formation, width: 150, min: 90 },
-			]}
-		/>
-	);
-}
-
-/**
- * Full-width action dock pinned to the bottom of the viewport. Sections sit side by side,
- * separated by drag handles that resize them (widths persisted per section; double-click a
- * handle to reset). Each section clips its content and scrolls horizontally — the mouse wheel
- * scrolls sideways too. One `fill` section takes the remaining width; a handle resizes the
- * neighbour that is not the filler.
- */
-function Dock({ id, label, sections }) {
-	const key = `grb.ui.${id}.widths`;
-	const [widths, setWidths] = useState(() => {
-		try {
-			return JSON.parse(localStorage.getItem(key) ?? "null") ?? {};
-		} catch {
-			return {};
-		}
-	});
-	const drag = useRef(null);
-	const save = (w) => {
-		try {
-			localStorage.setItem(key, JSON.stringify(w));
-		} catch {
-			/* storage unavailable */
-		}
-	};
-	const widthOf = (s) => widths[s.id] ?? s.width;
-	const out = [];
-	sections.forEach((s, i) => {
-		if (i > 0) {
-			const a = sections[i - 1];
-			// resize the left neighbour unless it is the filler, else the right one (inverted)
-			const target = a.fill ? s : a;
-			const sign = a.fill ? -1 : 1;
-			out.push(
-				<hr
-					key={`h-${s.id}`}
-					class="dock-handle"
-					aria-orientation="vertical"
-					aria-label={`Resize ${target.title ?? target.id}`}
-					title="Drag to resize · double-click to reset"
-					onPointerDown={(e) => {
-						const el = e.currentTarget.parentElement.querySelector(`[data-sec="${target.id}"]`);
-						drag.current = { x: e.clientX, w: el.getBoundingClientRect().width };
-						e.currentTarget.setPointerCapture(e.pointerId);
-					}}
-					onPointerMove={(e) => {
-						const d = drag.current;
-						if (!d) return;
-						const w = Math.max(target.min ?? 40, Math.round(d.w + sign * (e.clientX - d.x)));
-						setWidths((o) => ({ ...o, [target.id]: w }));
-					}}
-					onPointerUp={() => {
-						if (drag.current) setWidths((o) => (save(o), o));
-						drag.current = null;
-					}}
-					onDblClick={() =>
-						setWidths((o) => {
-							const { [target.id]: _, ...rest } = o;
-							save(rest);
-							return rest;
-						})
-					}
-				/>,
-			);
-		}
-		out.push(
-			<section
-				key={s.id}
-				class={`dock-sec ${s.fill ? "fill" : ""}`}
-				data-sec={s.id}
-				aria-label={s.title}
-				style={s.fill ? { minWidth: s.min } : { flexBasis: widthOf(s), minWidth: s.min }}
-			>
-				{s.title && <h5>{s.title}</h5>}
-				<div
-					class="dock-scroll"
-					onWheel={(e) => {
-						const el = e.currentTarget;
-						if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) {
-							el.scrollLeft += e.deltaY;
-							e.preventDefault();
-						}
-					}}
-				>
-					{s.body}
-				</div>
-			</section>,
-		);
-	});
-	return (
-		<div class="actionbar dock" role="toolbar" aria-label={label}>
-			{out}
-		</div>
-	);
-}
-
 const MENU = [
 	["inventory", "Inventory", "I", "🎒"],
 	["character", "Character record", "R", "🛡"],
@@ -719,7 +469,6 @@ const MENU = [
 	["pause", "Pause / resume", "Space", "⏯"],
 	["rest", "Rest", "Z", "🛏"],
 ];
-
 /** Left rail: one button per game window / command, with its hotkey. */
 function Menu({ open, toggle, eng, api }) {
 	const log = document.getElementById("combatlog");
@@ -883,7 +632,6 @@ function GameUI({ eng, compression, api }) {
 				}}
 			/>
 			{eng.isPaused() && <div class="paused-badge">Paused</div>}
-			<ActionBar eng={eng} assets={assets} pc={pc} api={api} />
 			{loot &&
 				win(
 					"loot",
@@ -897,16 +645,13 @@ function GameUI({ eng, compression, api }) {
 }
 
 /**
- * Mount the UI into `root`. Returns an api: toggle(id), showLoot(l),
- * and a settable `onCast(pc, spellRef)` hook the host uses to arm spell targeting.
+ * Mount the UI into `root`. Returns an api: toggle(id), showLoot(l), hideLoot().
  */
 export function mountGameUI(root, { eng, compression }) {
 	const api = {
 		toggle() {},
 		showLoot() {},
 		hideLoot() {},
-		onCast: null,
-		onUseItem: null,
 		onCancel: null,
 		getArmed: null,
 	};

@@ -1101,35 +1101,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// calls GemRB.SpellCast with the spellbook type and its spell info index, an item
 	// button GemRB.UseItem with its slot and first ability. Self/no-target uses happen at
 	// once; the rest arm GameControl's cast target mode, and the next map click casts.
-	gameUI.onCast = (caster, ref, type = -1) => {
-		const book = caster.spellbook;
-		book.clearSpellInfo(); // GemRB.SpellCast(pc, -1, 0): reinit the spell list
-		const want = ref.toUpperCase();
-		for (let t = 0; t < book.getTypes(); t++) {
-			if (type >= 0 && t !== type) continue;
-			for (let i = 0; ; i++) {
-				const seh = book.getSpellInfo(1 << t, i);
-				if (!seh) break;
-				if (seh.spellName.toUpperCase() !== want) continue;
-				if (eng.spellCast(caster, 1 << t, i)) setStatus(`Casting ${ref}`);
-				return;
-			}
-		}
-	};
-	gameUI.onUseItem = (pc, ref) => {
-		const want = ref.toUpperCase();
-		const L = eng.slotLayout();
-		const slot = [...L.quick, ...L.backpack].find((i) => {
-			const it = pc.inventory.getSlotItem(i);
-			return it?.ItemResRef?.toUpperCase() === want && it.Usages?.[0] > 0;
-		});
-		if (slot !== undefined) {
-			const header = pc.PCStats?.getHeaderForSlot(slot);
-			if (eng.useItem(pc, slot, header >= 0 && header !== 0xffff ? header : 0)) {
-				setStatus(`Using ${ref}`);
-			}
-		}
-	};
 	// The armed spell or item is GameControl's cast target mode (SetupCasting/SetupItemUse).
 	gameUI.getArmed = () => {
 		if (gc.getTargetMode() !== TargetMode.Cast) return null;
