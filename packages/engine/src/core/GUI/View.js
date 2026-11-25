@@ -606,7 +606,13 @@ export class View {
 	setFrame(r) {
 		const oldSize = new Size(this.frame.w, this.frame.h);
 		this.frame = new Region(r);
-		if (!oldSize.equals(this.frame.size)) this.resizeSubviews(oldSize);
+		if (!oldSize.equals(this.frame.size)) {
+			this.resizeSubviews(oldSize);
+			// View::SetFrameSize (View.cpp:621–632): ResizeSubviews then the
+			// virtual SizeChanged hook, which subclasses use to relayout content
+			// their autoresize flags cannot express (SpanSelector, TextArea.cpp:78–95).
+			this.sizeChanged(oldSize);
+		}
 		this.markDirty();
 	}
 	setFrameOrigin(p) {
@@ -615,6 +621,10 @@ export class View {
 	setFrameSize(s) {
 		this.setFrame(new Region(this.frame.x, this.frame.y, s.w, s.h));
 	}
+
+	/** SizeChanged (View.h — virtual) — fired by SetFrameSize after ResizeSubviews
+	 * (View.cpp:631). The base does nothing; content-relaying views override it. */
+	sizeChanged(_oldSize) {}
 
 	/** ResizeSubviews (View.cpp) — autoresize horizontal + vertical. */
 	resizeSubviews(oldSize) {
@@ -643,8 +653,16 @@ export class View {
 
 	markDirty(_rgn = null) {
 		// View.cpp:79–85 — the region parameter exists upstream for future partial
-		// redraws but is unused; any dirty region dirties the whole view.
+		// redraws but is unused; any dirty region dirties the whole view. Deviation
+		// (decisions.md r1102): the boolean flag replaces the DirtyAreas rectangle
+		// list, so the rectangle-level bubble (DirtySuperViewRegions, View.cpp:162–
+		// 185) is emulated by marking ancestors too — without it a removed subview's
+		// stale pixels keep its window buffer smeared (the upstream "smearing"
+		// comment, WindowManager.cpp:649–655).
 		this.dirty = true;
+		for (let ancestor = this.superView; ancestor; ancestor = ancestor.superView) {
+			ancestor.dirty = true;
+		}
 	}
 
 	/** ConvertRegionToSuper/FromSuper (View.cpp:358–370). */
@@ -671,6 +689,14 @@ export class View {
 			}
 		}
 		return regions;
+	}
+
+	/** InvalidationRegion (View.cpp:245 — Draw passes ConvertRegionFromSuper(frame)).
+	 * Window overrides it: its drawing happens inside its own back buffer, so the
+	 * region is buffer-local (Window.cpp:170–179) — the port's window-local clip
+	 * law (deviation, decisions.md). */
+	invalidationRegion() {
+		return this.convertRegionFromSuper(this.frame);
 	}
 
 	/** InvalidateSubviews (View.cpp:121–134) — mark every subview intersecting
@@ -763,7 +789,7 @@ export class View {
 		this.willDraw(video, drawFrame, intersect);
 
 		if (needsDraw) {
-			this.invalidateSubviews(this.convertRegionFromSuper(this.frame));
+			this.invalidateSubviews(this.invalidationRegion());
 			this.drawBackground(video);
 			this.drawSelf(video, drawFrame, intersect);
 		}

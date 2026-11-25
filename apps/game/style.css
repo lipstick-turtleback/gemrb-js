@@ -266,12 +266,15 @@ input[type="checkbox"] {
 	min-height: 0;
 	overflow: hidden;
 	background: #000;
+	/* The engine renders a fixed video frame (main.js FRAME_W/FRAME_H); the host
+	   letterboxes it and scales it smoothly to whatever viewport it has. */
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 #view {
 	display: block;
-	width: 100%;
-	height: 100%;
-	image-rendering: pixelated;
+	image-rendering: auto;
 	outline: none;
 	/* The engine draws the arrow itself (WindowManager::DrawCursor,
 	   WindowManager.cpp:499–527) into this canvas, so the browser arrow is hidden

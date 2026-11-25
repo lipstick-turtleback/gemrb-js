@@ -10,12 +10,16 @@ import { join } from "node:path";
 import test from "node:test";
 import { composeAreaView, IE_ANI, IF } from "@grb/engine";
 import { bootEngine } from "../src/boot.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_MB, TargetMode } from "../src/core/GUI/GameControl.js";
-import { Point } from "../src/core/Region.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { Point, Region } from "../src/core/Region.js";
 import { seedInstance } from "../src/core/RNG.js";
 import { CONT_LOCKED } from "../src/core/Scriptable/Container.js";
 import { INFO_DOOR } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
+import { GetContinueWindow } from "../src/GUIScripts/GUIWORLD.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 import { GA, IE } from "../src/includes/ie_stats.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
@@ -24,6 +28,26 @@ import { parseGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+
+/** Stand-in CHU window stack so GUIWORLD's Continue/End button (window 9)
+ * exists in headless arenas (GUIWORLD.py:22–47 OpenDialogButton). */
+function dialogWindowStack(eng) {
+	const manager = new WindowManager();
+	manager.setGUIFactory({
+		loadWindowPack: () => true,
+		getWindow: () => {
+			const win = manager.createWindow(9, new Region(37, 798, 846, 58));
+			const button = new Button(new Region(0, 0, 846, 58));
+			button.controlId = 0;
+			win.addSubview(button);
+			return win;
+		},
+		getWindowsCount: () => 1,
+	});
+	eng.guiHooks.windowManager = manager;
+	eng.guiHooks.windowPack = () => "GUIW13";
+	return manager;
+}
 
 async function bootArena(classId = 2) {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
@@ -36,6 +60,7 @@ async function bootArena(classId = 2) {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	dialogWindowStack(eng);
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
@@ -297,6 +322,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
+	const guiManager = dialogWindowStack(eng);
 	const events = [];
 	const feedback = [];
 	const autosaves = [];
@@ -410,8 +436,8 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 		"the host receives the opening line",
 	);
 	assert.ok(
-		events.some((event) => event.type === "options" || event.type === "continue"),
-		"the host receives dialogue controls",
+		events.some((event) => event.type === "options"),
+		"the host receives the option list (DialogHandler.cpp:432–443)",
 	);
 	let cursor = 0;
 	let chosen = 0;
@@ -421,8 +447,17 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 			if (ev.type === "options" && ev.options.length) {
 				eng.chooseDialogOption(ev.options[0].index);
 				chosen++;
-			} else if (ev.type === "continue") eng.continueDialog();
-			else if (ev.type === "end") eng.closeDialogChoice();
+			}
+		}
+		// GUIWORLD.py / Interface.cpp:1947–1954: DF_OPENCONTINUEWINDOW / DF_OPENENDWINDOW
+		// are the Continue and End buttons; the headless driver "clicks" them by
+		// writing DialogChoose = DialogOption (GUIWORLD.py CloseContinueWindow).
+		// GUIWORLD.py: the pump hid or opened the Continue/End button on window 9;
+		// the headless driver presses whatever button the engine shows.
+		const cw = GetContinueWindow();
+		if (cw) {
+			const btn = cw.getControl(0);
+			if (btn?.isVisible() && !btn.isDisabled()) btn.performAction(ControlAction.Click);
 		}
 		clock += 66;
 		eng.updateGameLoop();

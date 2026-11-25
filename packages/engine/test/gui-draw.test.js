@@ -103,6 +103,10 @@ function stubFont(lineHeight = 8) {
 			metrics.numLines = 1;
 			return { w: fit * 5, h: lineHeight, numChars: fit, numLines: 1 };
 		},
+		/** StringSizeWidth (Font.cpp:136–145) — the advance of a whole string. */
+		stringSizeWidth(text) {
+			return text.length * 5;
+		},
 	};
 }
 
@@ -179,7 +183,10 @@ test("a dirty subview dirties a non-opaque parent (View.cpp:106–119, 162–185
 
 	child.markDirty();
 	assert.equal(child.dirtySuperViewRegions().length, 1);
-	assert.equal(parent.needsDraw(), false); // the flag is not propagated eagerly
+	// r1102: the boolean dirty flag emulates the upstream rectangle bubble by
+	// marking ancestors eagerly, so stale pixels under a changed subview never
+	// smear (WindowManager.cpp:649–655).
+	assert.equal(parent.needsDraw(), true, "ancestors dirty eagerly");
 	parent.draw(video);
 	// Draw runs InvalidateDirtySubviewRegions first, so the parent repainted and
 	// re-invalidated the child
@@ -267,7 +274,8 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 	assert.deepEqual(
 		tc.lines.map((l) => [l.start, l.end, l.y]),
 		[
-			[0, 6, 2],
+			[0, 5, 2],
+			[5, 6, 2],
 			[6, 8, 10],
 		],
 	);
@@ -293,7 +301,7 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 	);
 	assert.equal(font.prints[0].colors, null);
 	assert.deepEqual(font.prints[1].colors, new PrintColors(new Color(255, 0, 0, 255), null));
-	assert.equal(font.prints[1].penX, 27); // pen advanced 2 + 5 glyphs × 5 px
+	assert.equal(font.prints[1].rgn.x, 27); // pen advanced 2 + 5 glyphs × 5 px (TextContainer.cpp:93)
 });
 
 test("TextArea::DrawSelf blits the speaker picture and shrinks the container", () => {

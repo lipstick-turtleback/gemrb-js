@@ -50,6 +50,9 @@ export const ControlAction = Object.freeze({
 	// EndReached (Button.h:83) = ACTION_CUSTOM(0) = CustomAction + 0 (Control.h:48) — the
 	// same numeric key upstream: Progressbar.h:36 and TextArea.h:220 Select share it too.
 	EndReached: 9,
+	// TextArea::Action::Select (TextArea.h:220) — "selection event such as dialog
+	// or a listbox", also ACTION_CUSTOM(0); DialogHandler.cpp:436 binds it.
+	Select: 9,
 	// ControlActionKey (Control.cpp:271–282) variants of Click.
 	RightClick: "rightClick",
 	ShiftClick: "shiftClick",

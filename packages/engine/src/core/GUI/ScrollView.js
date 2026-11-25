@@ -103,6 +103,13 @@ export class ScrollView extends View {
 		this.savedSBSize = new Size(); // ScrollView.h:38
 		this.scrollbarTemplate = scrollbarTemplate;
 		this.contentView = new ContentView(new Region(new Point(), this.frame.size));
+		// ScrollView.cpp:96–97: the content view grows with the scrollview (RESIZE_WIDTH
+		// | RESIZE_HEIGHT feed TextContainer's unbounded layout frame, TextContainer.cpp:558–566)
+		// and its subviews autoresize in both directions.
+		this.contentView.setFlags(
+			AutoresizeFlags.RESIZE_WIDTH | AutoresizeFlags.RESIZE_HEIGHT,
+			BitOp.OR,
+		);
 		this.contentView.setAutoResizeFlags(AutoresizeFlags.ResizeAll, BitOp.SET);
 		super.addSubviewInFrontOfView(this.contentView);
 		// Upstream always calls SetVScroll(nullptr) and fetches SBGLOB (ScrollView.cpp:99).

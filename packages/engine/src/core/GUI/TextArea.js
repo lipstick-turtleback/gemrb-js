@@ -50,17 +50,25 @@ const COLOR_KEY = {
  * option spans (dialog replies / listbox rows). Each option is a TextContainer;
  * hover and selection recolor the span, and selecting reports the option's value
  * back to the TextArea (UpdateStateWithSelection → the bound dictionary variable). */
-let nextSelectorId = 0;
-
 export class SpanSelector extends View {
 	constructor(ta, opts, numbered, margin) {
 		super(new Region(0, 0, ta.frame.w, 0));
+		// TextArea.cpp:21 — the selector must not stretch with the textarea's width
+		// resize; its own SizeChanged relayouts the option rows.
+		this.setFlags(AutoresizeFlags.RESIZE_WIDTH, BitOp.NAND);
 		this.ta = ta;
 		this.size = opts.length;
 		this.margin = margin;
-		// TextArea.cpp:65–72 — the context id is the key-monitor id, registered
-		// only for numbered (dialog) selectors; list (console) selectors use -1.
-		this.id = numbered ? ++nextSelectorId : -1;
+		// TextArea.cpp:28–29 — width of the "N. - " numerical prefix column, so the
+		// option text columns stay aligned. Deviation: the prefix is concatenated
+		// into the span text instead of a right-aligned TextSpan with numFrame
+		// (engine TextContainer has no per-span frame layout), so wrapped options
+		// indent at margin.left rather than at numWidth.
+		const numWidth = ta.font?.stringSizeWidth?.(`${opts.length}. - `) ?? 0;
+		this.numWidth = numWidth + 3;
+		// TextArea.cpp:65–72 — the context id is the EventMgr key-monitor id,
+		// registered only for numbered (dialog) selectors; list selectors use -1.
+		this.id = -1;
 		this.selected = -1;
 		this.hoverSpan = null;
 		this.selectedSpan = null;
@@ -69,6 +77,8 @@ export class SpanSelector extends View {
 		let y = margin.top;
 		for (let i = 0; i < opts.length; i++) {
 			const span = new TextContainer(new Region(margin.left, y, width, 0), ta.font);
+			// TextArea.cpp:39 — option spans stretch horizontally with the selector.
+			span.setAutoResizeFlags(AutoresizeFlags.ResizeHorizontal, BitOp.SET);
 			span.setText(numbered ? `${i + 1}. - ${opts[i]}` : opts[i]);
 			span.setColors(ta.colors.options, ta.colors.background);
 			this.addSubview(span);
@@ -76,6 +86,37 @@ export class SpanSelector extends View {
 			y += span.frame.h;
 		}
 		this.setFrameSize({ w: ta.frame.w, h: y + margin.bottom });
+		// TextArea.cpp:65–68 — digits 1–9 select an option through a global
+		// EventMgr KeyDown monitor (the pane window never takes focus).
+		if (numbered) {
+			const events = ta.window?.manager?.events;
+			this.events = events ?? null;
+			if (events) {
+				this.id = events.registerEventMonitor((event) => {
+					const chr = event.character ?? String.fromCharCode(event.keycode ?? 0);
+					return this.onKeyPress(chr);
+				});
+			} else {
+				Log(
+					LogLevel.WARNING,
+					"TextArea",
+					"SpanSelector: no EventMgr attached; digit keys cannot select dialog options",
+				);
+			}
+		}
+	}
+
+	/** SpanSelector::SizeChanged (TextArea.cpp:78–95) — after a resize, re-lay the
+	 * option rows inside the margins and grow the selector to cover them. */
+	sizeChanged(_oldSize) {
+		const { margin } = this;
+		const width = Math.max(this.frame.w - margin.left - margin.right, 0);
+		let y = margin.top;
+		for (const span of this.spans) {
+			span.setFrame(new Region(margin.left, y, width, span.frame.h));
+			y += span.frame.h;
+		}
+		this.frame.h = Math.max(this.frame.h, y + margin.bottom);
 	}
 
 	numOpts() {
@@ -487,6 +528,11 @@ export class TextArea extends Control {
 	 * values and the selection context. */
 	clearSelectOptions() {
 		this.values = [];
+		// TextArea.cpp:637–650 — the selector's EventMgr monitor is unregistered
+		// before the view goes away (UnRegisterEventMonitor, EventMgr.cpp).
+		if (this.selectOptions?.id >= 0) {
+			this.selectOptions.events?.unRegisterEventMonitor(this.selectOptions.id);
+		}
 		this.selectOptions?.removeFromSuperview();
 		this.selectOptions = null;
 		this.dialogBeginNode = false;

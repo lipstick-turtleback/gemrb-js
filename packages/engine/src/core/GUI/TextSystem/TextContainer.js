@@ -10,7 +10,7 @@
 import { Point, Region, Size } from "../../Region.js";
 import { ColorWhite } from "../../RGBAColor.js";
 import { GEM_KEY } from "../EventMgr.js";
-import { View } from "../View.js";
+import { AutoresizeFlags, View } from "../View.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_LEFT,
@@ -90,12 +90,15 @@ export class TextContainer extends View {
 
 	/** AppendContent (TextContainer.cpp:600–647) for a GemMarkup TextSpan:
 	 * a colored (and optionally cap-font) run. The seam keeps one font; `cap`
-	 * is carried for the initials-font port. */
-	appendSpan(text, color = null, cap = false) {
+	 * is carried for the initials-font port. `paragraph` mirrors the markup
+	 * `[p]` block (GemMarkup.cpp:148–152,172–177 → TextSpan frame.w=-1): the
+	 * span takes the remainder of the current line (TextSpan::LayoutInFrameAtPoint,
+	 * TextContainer.cpp:38–44) and everything after it starts on a new line. */
+	appendSpan(text, color = null, cap = false, paragraph = false) {
 		if (!text.length) return;
 		const start = this.text.length;
 		this.text += text;
-		this.segments.push({ start, end: this.text.length, color, cap });
+		this.segments.push({ start, end: this.text.length, color, cap, paragraph });
 		this.layoutContents();
 	}
 
@@ -336,8 +339,9 @@ export class TextContainer extends View {
 		const align = vertical | IE_FONT_ALIGN_LEFT;
 
 		for (const line of this.lines) {
-			const pen = new Point(drawFrame.x + this.margin.left, drawFrame.y + line.y);
-			const band = new Region(pen.x, pen.y, width, lh);
+			// The layout point carries the line's x offset: inline spans continue
+			// after the previous run, paragraph rows start at 0 (TextSpan layout).
+			const pen = new Point(drawFrame.x + this.margin.left + (line.x ?? 0), drawFrame.y + line.y);
 			let pos = line.start;
 			while (pos < line.end) {
 				const seg = this.segments.find((s) => s.start <= pos && s.end > pos);
@@ -345,7 +349,13 @@ export class TextContainer extends View {
 				const run = this.text.slice(pos, end);
 				const fg = seg?.color ?? this.fgColor;
 				const colors = fg || this.bgColor ? new PrintColors(fg ?? ColorWhite, this.bgColor) : null;
-				this.font.print(band, run, align, colors, video, pen);
+				// TextSpan::DrawContentsInRegions (TextContainer.cpp:93–251): the print
+				// region is absolute (layoutPoint + drawOrigin) and Print takes no point,
+				// so Font::RenderText's dp stays at zero — passing the pen as `point`
+				// would double the offset and push glyphs outside the narrowed clip.
+				const band = new Region(pen.x, pen.y, width - (pen.x - drawFrame.x - this.margin.left), lh);
+				this.font.print(band, run, align, colors, video);
+				pen.x += this.font.stringSizeWidth(run);
 				pos = end;
 			}
 		}
@@ -382,34 +392,90 @@ export class TextContainer extends View {
 
 	layoutContents() {
 		const { font, text, margin } = this;
-		const width = this.frame.w - margin.left - margin.right;
+		// ContentContainer::LayoutContentsFrom (TextContainer.cpp:558–566): with
+		// RESIZE_WIDTH the layout frame is unbounded (the container grows to the
+		// content); otherwise the frame minus the margins bounds the wrap.
+		const width =
+			this.flags & AutoresizeFlags.RESIZE_WIDTH ? 32767 : this.frame.w - margin.left - margin.right;
 		this.lines = [];
 		this.frame.h = 0;
 		this.markDirty();
 		if (!text.length || !font?.stringSize || font.LineHeight <= 0 || width <= 0) return;
 
-		let start = 0;
+		// Segment walk mirroring ContentContainer::LayoutContentsFrom with
+		// TextSpan::LayoutForPointInRegion (TextContainer.cpp:81–210, 556–615):
+		// inline spans flow at the current layout point, a paragraph span
+		// (frame.w == -1) claims the remainder of the current line and wraps
+		// inside it; once a block occupies the line remainder the following
+		// content drops below it with x reset (the exclusion advance at
+		// TextContainer.cpp:572–587).
+		let x = 0;
 		let y = margin.top;
-		let newline = text.indexOf("\n");
-		while (start < text.length) {
-			const boundary = newline === -1 ? text.length : newline + 1;
-			let end = boundary;
-			if (newline !== start) {
-				const metrics = { size: new Size(width, font.LineHeight), forceBreak: true };
-				font.stringSize(text.slice(start, boundary), metrics);
-				end = start + metrics.numChars;
+		// The container's height is the bottom of the last laid-out row (the layout
+		// point itself may already sit below a hard break).
+		let lastBottom = 0;
+		for (const seg of this.segments) {
+			const run = text.slice(seg.start, seg.end);
+			if (!run.length) continue;
+			let pos = 0;
+			let avail = width - x;
+			let endedOnNewline = false;
+			while (pos < run.length) {
+				const newline = run.indexOf("\n", pos);
+				const boundary = newline === -1 ? run.length : newline + 1;
+				let end = boundary;
+				if (newline !== pos) {
+					const metrics = { size: new Size(avail, font.LineHeight), forceBreak: true };
+					font.stringSize(run.slice(pos, boundary), metrics);
+					end = pos + metrics.numChars;
+				}
+				// An unfit glyph cannot advance the span. Keep the two-row no-fit guard
+				// from TextSpan::LayoutForPointInRegion even after earlier rows fit.
+				if (end === pos) {
+					y += 2 * font.LineHeight;
+					this.frame.h = y + margin.bottom;
+					return;
+				}
+				this.lines.push({ start: seg.start + pos, end: seg.start + end, y, x });
+				lastBottom = y + font.LineHeight;
+				const consumed = run.slice(pos, end);
+				if (newline === pos) {
+					// an explicit newline ends the row
+					x = 0;
+					y += font.LineHeight;
+					avail = width;
+					pos = boundary;
+					endedOnNewline = true;
+					continue;
+				}
+				if (end < boundary) {
+					// word wrap inside the span: the next row starts fresh
+					x = 0;
+					y += font.LineHeight;
+					avail = width;
+					pos = end;
+					endedOnNewline = false;
+					continue;
+				}
+				pos = end;
+				if (newline !== -1) {
+					// the chunk fit whole up to its newline: the row ends here
+					x = 0;
+					y += font.LineHeight;
+					avail = width;
+					endedOnNewline = true;
+				} else {
+					x += font.stringSizeWidth(consumed);
+					endedOnNewline = false;
+				}
 			}
-			// An unfit glyph cannot advance the span. Keep the two-row no-fit guard
-			// from TextSpan::LayoutForPointInRegion even after earlier rows fit.
-			if (end === start) {
-				y += 2 * font.LineHeight;
-				break;
+			// A [p] block fills the line it ends on (frame.w == -1 spans the
+			// remainder), so the next content begins below it.
+			if (seg.paragraph && !endedOnNewline) {
+				x = 0;
+				y += font.LineHeight;
 			}
-			this.lines.push({ start, end, y });
-			start = end;
-			y += font.LineHeight;
-			if (newline !== -1 && start === boundary) newline = text.indexOf("\n", start);
 		}
-		this.frame.h = y + margin.bottom;
+		this.frame.h = lastBottom + margin.bottom;
 	}
 }

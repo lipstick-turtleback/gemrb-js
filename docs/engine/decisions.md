@@ -3502,3 +3502,81 @@ kitRowIndex]` (GUICommon.js:185–232); GUIREC passes `gs.tables` so hosts can
 - **Pinned**: `interface-write-character.test.js` (EE profile-only path, classic
   game path, NO_BIOGRAPHY, failure −1) and the Records export test now asserts
   the `ListResources` option spans + close-on-save.
+
+## 2026-11-25 — round 1102: dialogue UI law — selection, reply, and the classic pane
+
+- **Print law (TextContainer.cpp:93, 249–251; Font.cpp:295, 456):** upstream builds an
+  ABSOLUTE print region (`lineRgn = layoutPoint + drawOrigin`) and calls `Print(...)`
+  with **no point**; `Font::RenderText` re-adds `lineRgn.origin` with dp=0. The port was
+  passing the pen as `point`, double-offsetting glyphs outside the margin-narrowed clip
+  — dialogue text drew nothing. Now: absolute band + pen advance via
+  `font.stringSizeWidth(run)`; `layoutContents()` folds `margin.top` into `line.y`, so
+  `drawSelf` must NOT re-add it.
+- **Dispatch law (Window.cpp:489–611):** `Window::DispatchEvent` has **no flags guard** —
+  an IgnoreEvents pane (MessageWindow.py:23) still dispatches screen events to its
+  controls; IgnoreEvents only steers `GetFocusWindow` (WindowManager.cpp:341). The port's
+  `isReceivingEvents()` guard was removed; `Window::HitTest` falls back to the control
+  list (Window.cpp:326–338); mouse events bubble through the superView chain with
+  per-view conversion (View.cpp:667–684 macro).
+- **Resize law:** `View::SetFrameSize` calls `ResizeSubviews` + virtual `SizeChanged`
+  (View.cpp:621–632) — port seam `View.sizeChanged()`; ScrollView contentView takes
+  `RESIZE_WIDTH|RESIZE_HEIGHT, OR` + `ResizeAll` (ScrollView.cpp:96–97); TextContainer
+  lays out at SHRT_MAX width under RESIZE_WIDTH (TextContainer.cpp:558–566).
+- **SpanSelector rewrite (TextArea.cpp:18–95):** `RESIZE_WIDTH NAND`, `numWidth =
+StringSizeWidth("N. - ") + 3`, spans `ResizeHorizontal`, `SizeChanged` relayouts, a
+  numbered selector registers a global EventMgr KeyDown monitor (digits 1–9 select — the
+  pane never takes focus) and unregisters it on clear; the context id IS the monitor id,
+  lists stay −1 (TextArea.cpp:65–72). Deviation: the number prefix is concatenated into
+  the span text (no TextSpan numFrame hanging indent).
+- **Select action key (TextArea.h:220):** `Action::Select = ACTION_CUSTOM(0)`, the same
+  numeric key as CustomAction/EndReached; DialogHandler.cpp:436 binds it on MsgSys. The
+  port enum had no `Select`, so `toActionKey` fell back to `ACTION_DEFAULT_KEY` and
+  silently _replaced_ the pane's Click handler — selection never reached
+  `DialogChoose`. Live AR0604 now advances through states (probe
+  `scripts/probe-click-option.mjs`: state 26 → reply "I'm not going anywhere…" → state
+  31, engine-drawn CONTINUE button).
+- **Handler recursion law (TextArea.cpp:546–560, 145):** UpdateState remembers the
+  context _before_ MakeSelection, so the recursive UpdateStateWithSelection re-fires the
+  Select handler — "beware, this will recursively call this function" — pinned as a
+  double fire, not a bug.
+- **Classic pane via host seam:** pane width is CHU-authored
+  (`CHUImporter::GetWindow` reads the WE region verbatim, CHUImporter.cpp:402–412);
+  GemRB picks GUIW13 (1206px) for >1200px stages (GUICommon.py:55, "kinda works").
+  Commercial BG2:EE scales its classic UI to widescreen, which is exactly the
+  HasWideScreenMod branch (GUICommon.py:42–46 → GUIW10, 855px). The host reports EE as
+  mod-equivalent (`apps/game/main.js`) — a documented seam deviation, the engine chain
+  untouched. EE sprite sizes verified: small 50, medium 140, large 300
+  (`guwbtp29/guiwdmb9/guwbtp39`; MessageWindow.py:86–116).
+- **Dialog button placement deviation:** GemRB parks Continue/End at the pane's left
+  edge (GUIWORLD.py:32); commercial EE centers it under the pane — `GUIWORLD.openDialogButton`
+  centers horizontally, vertical placement stays upstream.
+- **Dirty bubble deviation:** the boolean dirty flag replaces the DirtyAreas rectangle
+  list (r1016 law), so `View.markDirty` now marks ancestors eagerly — the faithful
+  emulation of the rectangle bubble through `DirtySuperViewRegions`
+  (View.cpp:162–185); without it, removed option spans smear the window buffer
+  (WindowManager.cpp:649–655 "smearing"). Residual: cleared rows can still smear in an
+  expanded pane when the window repaint is gated; a headless redraw test is the next pin.
+- **Pinned:** `gui-textarea-draw.test.js` (glyph blits inside the margin clip, option rows
+  below state text), `gui-dialog-click.test.js` (screen MouseDown/Up through the pane
+  selects the option under the cursor), `gui-spanselector.test.js` (digit monitor,
+  unregister on clear/reinstall, Select handler fires with the option value incl. the
+  upstream double-fire), `gui-dialog.test.js` (button centred under pane).
+
+## 2026-11-25 — round 1102b: fixed 1024×768 video frame, host-scaled (owner directive)
+
+- The host now runs **one fixed video mode** (`FRAME_W/FRAME_H = 1024×768` in
+  `apps/game/main.js`): world + CHU GUI render into that frame, and the host
+  letterboxes/scales it to any viewport. GemRB's law: the whole engine runs at
+  `Video::screenSize` (Video.cpp:54–69); CHU windows are authored regions
+  (CHUImporter.cpp:402–412), never resized; `GUICommon.GetWindowPack` reads
+  `SV_WIDTH/SV_HEIGHT` (GUICommon.py:21–71). 1024×768 is the mode GUIW10 was
+  authored for, so every window lands at its authored region and the pack ladder
+  reads the video mode exactly — the stage-CSS seam and the EE
+  `HasWideScreenMod` stand-in are retired.
+- Scaling is a **platform seam** (drawing), cited here; the engine never sees the
+  browser size (rule 14). `image-rendering: auto` gives smooth scaling; a later
+  milestone may switch the platform driver to WebGL with post-processing shaders
+  (CRT, FSR-like scaling) and a resizable window mode.
+- Input mapping is unaffected: client→canvas coordinates already scale by the
+  canvas rect ratio (main.js pointer handlers), so authored CHU hit-testing holds
+  at any display size.

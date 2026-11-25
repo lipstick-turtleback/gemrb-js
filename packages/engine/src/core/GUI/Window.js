@@ -152,6 +152,16 @@ export class Window extends ScrollView {
 		this.markDirty();
 	}
 
+	/** InvalidationRegion (View.js) override: WillDraw pushes the window's back
+	 * buffer (Window.cpp:170–179), so every draw — including the blank-buffer
+	 * repaint after RecreateBuffer — happens in buffer-local coordinates. The
+	 * upstream ConvertRegionFromSuper(frame) is screen-space; in this port a
+	 * screen-space region never intersects the buffer-local subview frames, so a
+	 * blank buffer would never be refilled (deviation, decisions.md). */
+	invalidationRegion() {
+		return new Region(0, 0, this.frame.w, this.frame.h);
+	}
+
 	/** SizeChanged (Window.cpp:114–117). */
 	setFrame(r) {
 		const oldW = this.frame.w;
@@ -403,7 +413,13 @@ export class Window extends ScrollView {
 			if (this.focused) this.focused.textInput(event);
 			return true;
 		}
-		if (!this.isReceivingEvents() || this.isDisabled()) return false;
+		// Window::DispatchEvent (Window.cpp:489–611) carries no flags guard: an
+		// IgnoreEvents window (the HUD panes, MessageWindow.py:23) still dispatches
+		// screen events to its controls — IgnoreEvents only matters for GetFocusWindow
+		// (WindowManager.cpp:341) and for the window itself becoming a target. A
+		// disabled window is absorbed by the manager loop (WindowManager.cpp:458–467),
+		// not here. The earlier own-flags guard silenced the whole pane subtree, so
+		// dialogue options never received clicks.
 		const isControllerButton =
 			type === EventType.ControllerButtonDown || type === EventType.ControllerButtonUp;
 		if (!isControllerButton && (type === EventType.KeyDown || type === EventType.KeyUp))

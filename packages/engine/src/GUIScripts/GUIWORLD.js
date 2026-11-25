@@ -2,49 +2,162 @@
 // GemRB port metadata (generated)
 // Upstream: GUIScripts/GUIWORLD.py
 // Purpose: Dialog continue/end button window (GUIW 9).
-// Readiness: seam
+// Readiness: ported
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { ViewFlags } from "../core/GUI/View.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { Point } from "../core/Region.js";
+import { setGameGUIHidden } from "./CommonWindow.js";
+import { closeContainerWindow } from "./Container.js";
+import { isGemRBDemo } from "./GameCheck.js";
+import { closeTopWindow } from "./GUICommonWindows.js";
+import { GS } from "./MessageWindow.js";
 
-/** CloseContinueWindow (GUIWORLD.py:69–72): select DialogOption without closing the
- * window (avoids flicker — the next state may reuse it). */
-export function closeContinueWindow(svc) {
-	svc.continueDialog?.();
+/** GUIWORLD.py `ContinueWindow = None` — the module-global continue/end window. */
+let continueWindow = null;
+
+/** The module-global, for tests and the host's state projection. */
+export function GetContinueWindow() {
+	return continueWindow;
 }
 
-/** OpenContinueMessageWindow (GUIWORLD.py:80–92): the Continue button. */
-export function openContinueMessageWindow(window, svc) {
-	const button = window.getControl(0);
-	if (!button) return;
-	button.setVisible(true);
-	button.setState(ButtonState.UNPRESSED);
-	button.setText(svc.getString(9372));
-	button.setAction(ControlAction.Click, () => closeContinueWindow(svc));
-	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
+/** OpenDialogButton (GUIWORLD.py:22–47): load window `id` from the current
+ * window pack, ignore window-level events, sit it under the message pane, and
+ * push the focus back to the side panes so the button never steals it. */
+export function OpenDialogButton(id, svc) {
+	const pack = svc.windowPack?.() ?? "";
+	const win = svc.windowManager?.loadWindow?.(id, pack, 0);
+	if (!win) {
+		Log(
+			LogLevel.ERROR,
+			"GUIWORLD",
+			"OpenDialogButton: window {} of pack {} is unavailable",
+			id,
+			pack,
+		);
+		return null;
+	}
+	win.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
+
+	const msgWin = svc.getView?.("MSGWIN", 0) ?? null;
+	if (msgWin) {
+		// GUIWORLD.py:32–34 — in the demo pack the button overlaps the pane
+		// (the pane's bottom edge is the screen edge); elsewhere it sits below.
+		const offset = isGemRBDemo(svc) ? win.frame.h : 0;
+		// Deviation (decisions.md r1102): original BG2:EE centres the Continue /
+		// End-dialogue button under the pane; GemRB places it at the pane's left
+		// edge (GUIWORLD.py:32). The vertical placement is upstream's law.
+		const x = msgWin.frame.x + (msgWin.frame.w - win.frame.w) / 2;
+		win.setFrameOrigin(new Point(Math.round(x), msgWin.frame.y + msgWin.frame.h - offset));
+	}
+
+	// GUIWORLD.py:37–42 "Dialog button shouldnt be in front"
+	for (const name of ["OPTWIN", "PORTWIN"]) {
+		svc.getView?.(name, 0)?.focus?.();
+	}
+	return win;
 }
 
-/** OpenEndMessageWindow (GUIWORLD.py:94–104): the End Dialog button. */
-export function openEndMessageWindow(window, svc) {
-	const button = window.getControl(0);
-	if (!button) return;
-	button.setVisible(true);
-	button.setState(ButtonState.UNPRESSED);
-	button.setText(svc.getString(9371));
-	button.setAction(ControlAction.Click, () => closeContinueWindow(svc));
-	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
+/** DialogStarted (GUIWORLD.py:49–56): force-close any top/container window,
+ * reveal the GUI, mark the screen as dialog, and open the continue button.
+ * Deviation (decisions.md r1102): commercial BG2:EE hides the side columns
+ * (menu + portraits) while a dialogue runs; GemRB keeps them. The hide is
+ * scoped to OPTWIN/PORTWIN only — the pane and action bar stay law-visible. */
+let sideVisibility = null;
+export function DialogStarted(svc) {
+	closeTopWindow(svc);
+	closeContainerWindow(svc);
+	setGameGUIHidden(svc.game, false);
+	sideVisibility = {
+		OPTWIN: svc.getView?.("OPTWIN", 0)?.isVisible?.() ?? true,
+		PORTWIN: svc.getView?.("PORTWIN", 0)?.isVisible?.() ?? true,
+	};
+	for (const name of ["OPTWIN", "PORTWIN"]) svc.getView?.(name, 0)?.setVisible(false);
+	// GemRB.GameSetScreenFlags(GS_DIALOG, OP_OR) drives the pane sizing through
+	// the game's control status (MessageWindow.UpdateControlStatus reads it).
+	svc.game?.setControlStatus(GS.DIALOG, BitOp.OR);
+	continueWindow = OpenDialogButton(9, svc);
+	// The hide runs AFTER OpenDialogButton: raising focus to OPTWIN/PORTWIN
+	// re-shows them (FocusWindow → OrderFront, WindowManager.cpp:161–181), so
+	// hiding first would be undone. EE keeps the dialogue area clear of the
+	// side columns.
+	for (const name of ["OPTWIN", "PORTWIN"]) svc.getView?.(name, 0)?.setVisible(false);
 }
 
-/** NextDialogState (GUIWORLD.py:74–79): hide the button while player options show. */
-export function nextDialogState(window, msgWin = null) {
-	const button = window?.getControl(0);
+/** NextDialogState (GUIWORLD.py:74–79): hide the button while player options
+ * are on screen, then hand keyboard focus back to the message pane. */
+export function NextDialogState(svc) {
+	if (!continueWindow) return;
+	const button = continueWindow.getControl?.(0) ?? null;
 	if (!button) return;
 	button.setVisible(false);
-	button.setState(ButtonState.DISABLED);
-	// GUIWORLD.py:79 GemRB.GetView("MSGWIN").Focus() — keyboard back to the pane.
-	msgWin?.manager?.focusWindow?.(msgWin);
+	button.setDisabled(true);
+	// GUIWORLD.py:79 GemRB.GetView("MSGWIN").Focus()
+	svc.getView?.("MSGWIN", 0)?.focus?.();
+}
+
+/** DialogEnded (GUIWORLD.py:57–64): refresh the action bar, clear the button's
+ * global hotkey (console keys must not fire it later), and close it. */
+export function DialogEnded(svc) {
+	svc.updateActionBar?.();
+	// r1102 deviation: restore the side columns to their pre-dialogue state.
+	if (sideVisibility) {
+		svc.getView?.("OPTWIN", 0)?.setVisible(sideVisibility.OPTWIN);
+		svc.getView?.("PORTWIN", 0)?.setVisible(sideVisibility.PORTWIN);
+		sideVisibility = null;
+	}
+	if (!continueWindow) return;
+	continueWindow.getControl?.(0)?.setHotKey?.(null, 0, true);
+	continueWindow.close?.();
+	continueWindow = null;
+}
+
+/** CloseContinueWindow (GUIWORLD.py:69–72): `SetVar("DialogChoose", GetVar("DialogOption"))`
+ * — select the option without closing the window (avoids flicker; the next state
+ * may reuse it). The pump reads DialogChoose on its next tick (Interface.cpp:1929). */
+export function CloseContinueWindow(svc) {
+	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption", -2) ?? -2);
+}
+
+/** OpenContinueMessageWindow (GUIWORLD.py:80–92): the Continue button.
+ * Deviation: `Button.MakeDefault(True)` (:91) has no C++ binding in the oracle
+ * checkout (`GUIScript.cpp` has no MakeDefault), so the port omits it; the
+ * click action is the visible path. */
+export function OpenContinueMessageWindow(svc, window = continueWindow) {
+	const button = window?.getControl?.(0) ?? null;
+	if (!button) {
+		Log(LogLevel.WARNING, "GUIWORLD", "OpenContinueMessageWindow: no continue button window");
+		return;
+	}
+	button.setVisible(true);
+	button.setDisabled(false);
+	// GUIWORLD.py:83 — the continue button takes the window focus.
+	window.focus?.();
+	const strref = isGemRBDemo(svc) ? 66 : 9372;
+	button.setText(svc.getString?.(strref) ?? "");
+	button.setAction(ControlAction.Click, () => CloseContinueWindow(svc));
+	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
+}
+
+/** OpenEndMessageWindow (GUIWORLD.py:94–105): the End Dialog button.
+ * Same MakeDefault deviation as above (:105). */
+export function OpenEndMessageWindow(svc, window = continueWindow) {
+	const button = window?.getControl?.(0) ?? null;
+	if (!button) {
+		Log(LogLevel.WARNING, "GUIWORLD", "OpenEndMessageWindow: no continue button window");
+		return;
+	}
+	button.setVisible(true);
+	button.setDisabled(false);
+	const strref = isGemRBDemo(svc) ? 67 : 9371;
+	button.setText(svc.getString?.(strref) ?? "");
+	button.setAction(ControlAction.Click, () => CloseContinueWindow(svc));
+	button.setFlags(ButtonFlags.NO_TOOLTIP, BitOp.OR);
 }

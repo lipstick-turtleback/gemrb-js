@@ -1043,10 +1043,14 @@ export {
 	openStoreWindow,
 } from "./GUIScripts/GUISTORE.js";
 export {
-	closeContinueWindow,
-	nextDialogState,
-	openContinueMessageWindow,
-	openEndMessageWindow,
+	CloseContinueWindow,
+	DialogEnded,
+	DialogStarted,
+	GetContinueWindow,
+	NextDialogState,
+	OpenContinueMessageWindow,
+	OpenDialogButton,
+	OpenEndMessageWindow,
 } from "./GUIScripts/GUIWORLD.js";
 export { onDropItemToPC } from "./GUIScripts/InventoryCommon.js";
 export { RES } from "./GUIScripts/ieRestype.js";

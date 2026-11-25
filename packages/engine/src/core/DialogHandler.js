@@ -29,12 +29,15 @@ import {
 	DF_TALKCOUNT,
 	DF_UNBREAKABLE,
 } from "./DialogFlags.js";
+import { GUIColors } from "./DisplayMessage.js";
 import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
+import { ControlAction } from "./GUI/Control.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { JournalSection } from "./Journal.js";
 import { Point } from "./Region.js";
 import { IF } from "./Scriptable/Scriptable.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 
 const DIALOG_MOVE_SPEED = 75; // DialogHandler.cpp:25
 const CS_DIALOG = 8; // Game.h:72
@@ -59,6 +62,16 @@ export class DialogHandler {
 		setCutSceneMode = () => {},
 		setEventFlag = () => {},
 		hasMessageArea = () => true,
+		// Interface::GetMessageTextArea (Interface.cpp:3029–3031) — GetControl<TextArea>("MsgSys", 0).
+		// DialogHandler.cpp:264–269,420–431 append the dialogue lines through it;
+		// displaymsg->DisplayStringName carries the speaker markup (DisplayMessage.cpp:23–28).
+		getMessageTextArea = () => null,
+		displayStringNameRef = () => {},
+		getString = () => "",
+		// GUIWORLD callbacks the pump and EndDialog run (Interface.cpp:1924–1955,
+		// DialogHandler.cpp:167): DialogStarted / NextDialogState / OpenContinue… /
+		// DialogEnded.
+		runGUIScript = () => {},
 	}) {
 		Object.assign(this, {
 			game,
@@ -73,6 +86,10 @@ export class DialogHandler {
 			setCutSceneMode,
 			setEventFlag,
 			hasMessageArea,
+			getMessageTextArea,
+			displayStringNameRef,
+			getString,
+			runGUIScript,
 		});
 		this.journal = journal;
 		const { Main, Unsolved, Solved, UserBit } = JournalSection;
@@ -137,6 +154,14 @@ export class DialogHandler {
 	/** EndDialog (DialogHandler.cpp:131–175). */
 	endDialog(tryToBreak = false) {
 		if (!this.dlg || (tryToBreak && this.gameControl.getDialogueFlags() & DF_UNBREAKABLE)) return;
+		// DialogHandler.cpp:142–147: reset the message text area (portrait, options,
+		// dialog-start anchor) before anything else.
+		const ta = this.getMessageTextArea();
+		if (ta) {
+			ta.setSpeakerPicture(null);
+			ta.clearSelectOptions();
+			ta.clearDialogStart();
+		}
 		this.emit({ type: "clear" });
 		const speaker = this.getSpeaker();
 		const target = asActor(this.getTarget());
@@ -151,6 +176,8 @@ export class DialogHandler {
 		this.ds = null;
 		this.dlg = null;
 		this.toggleViewsEnabled(true, "NOT_DLG");
+		// DialogHandler.cpp:167: GUIWORLD.DialogEnded closes the continue button.
+		this.runGUIScript("GUIWORLD", "DialogEnded");
 		this.emit({ type: "ended" });
 		this.game.setControlStatus(CS_DIALOG, BitOp.NAND);
 		this.gameControl.setDialogueFlags(0, BitOp.SET);
@@ -208,7 +235,21 @@ export class DialogHandler {
 	/** DialogChooseTransition (DialogHandler.cpp:259–367). */
 	#chooseTransition(transition, target, speaker) {
 		this.#updateJournal(transition);
+		// DialogHandler.cpp:264–269: the reply line goes into the message text
+		// area itself (newline + DisplayStringName with the party dialog colour).
 		if (transition.textStrRef !== ieStrRef.INVALID) {
+			const ta = this.getMessageTextArea();
+			if (!ta) {
+				this.runtime.log("warning", "Dialog reply has no message text area", "DialogHandler");
+			} else {
+				ta.appendText("\n");
+			}
+			this.displayStringNameRef(
+				transition.textStrRef,
+				GUIColors.DIALOGPARTY,
+				speaker,
+				STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH | STRING_FLAGS.ALLOW_ZERO,
+			);
 			this.emit({
 				type: "line",
 				entity: speaker,
@@ -291,6 +332,23 @@ export class DialogHandler {
 			this.gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW, BitOp.OR);
 			break;
 		}
+		// DialogHandler.cpp:432–438: the options are installed on the message text
+		// area itself, numbered, with the Select action routing back into
+		// DialogChoose. (Deviation: the port resolves the strrefs through the
+		// getString seam instead of TextArea's own StringMgr reach.)
+		const ta = this.getMessageTextArea();
+		if (ta) {
+			ta.setSelectOptions(
+				options.map((opt) => ({
+					value: opt.index,
+					text: this.getString(opt.strRef, STRING_FLAGS.NONE),
+				})),
+				true,
+			);
+			ta.setAction(ControlAction.Select, (control) => this.dialogChoose(control.getValue()));
+		} else {
+			this.runtime.log("warning", "Dialog options have no message text area", "DialogHandler");
+		}
 		this.emit({ type: "options", options: options.reverse() });
 		if (!count) {
 			this.runtime.log("warning", "There were no valid dialog options!", "DialogHandler");
@@ -333,6 +391,25 @@ export class DialogHandler {
 			return false;
 		}
 		this.emit({ type: "state", index, target });
+		// DialogHandler.cpp:419–431: the NPC line, speaker portrait, and the
+		// dialog-start scroll anchor are applied on the message text area.
+		const ta = this.getMessageTextArea();
+		if (ta) {
+			ta.markDialogStart();
+			if (asActor(target)) {
+				const portrait = target.copyPortrait?.(1) ?? null;
+				if (portrait) ta.setSpeakerPicture(portrait);
+			}
+			ta.appendText("\n");
+		} else {
+			this.runtime.log("warning", "Dialog state has no message text area", "DialogHandler");
+		}
+		this.displayStringNameRef(
+			this.ds.StrRef,
+			GUIColors.DIALOG,
+			target,
+			STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+		);
 		this.emit({
 			type: "line",
 			entity: target,

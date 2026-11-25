@@ -357,32 +357,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			ViewFlags.Disabled,
 			(bottomServices?.canUseActions?.() ?? true) ? BitOp.NAND : BitOp.OR,
 		);
-	let dialogWin = null;
-	/** GUIWORLD.py OpenDialogButton (GUIWORLD.py:25–47) — the continue/end button
-	 * (GUIW 9) sits at the message window's bottom edge; demo builds shift it up
-	 * by its own height. */
-	const openDialogButton = () => {
-		if (dialogWin) return dialogWin;
-		if (!msgWin || dlgIndex < 0) return null;
-		const win = createWindow(dlgIndex);
-		win.setFlags(ViewFlags.IgnoreEvents, BitOp.OR); // GUIWORLD.py:27
-		const mf = msgWin.frame;
-		const offset = eng.gameType === "demo" ? win.frame.h : 0;
-		win.setFrameOrigin(new Point(mf.x, mf.y + mf.h - offset));
-		// The CHU button font field is empty; GemRB draws the label in the standard font.
-		win.getControl(0).font = getFont("NORMAL");
-		// GUIWORLD.py:40–47 — "Dialog button shouldnt be in front": raise the
-		// options and portrait panes over the just-created continue button.
-		manager.focusWindow(menuWin);
-		manager.focusWindow(partyWin);
-		dialogWin = win;
-		return win;
-	};
-	const closeDialogButton = () => {
-		if (!dialogWin) return;
-		dialogWin.close();
-		dialogWin = null;
-	};
+	// GUIWORLD.py's continue/end button (GUIW 9) is opened by the engine pump
+	// (boot updateDialogBehaviour → GUIWORLD.dialogStarted/openDialogButton); the
+	// host no longer creates it (rule 13: the engine owns the window stack).
 	syncActionInput();
 
 	const hud = services.hud;
@@ -687,6 +664,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	const hudBinding = bindMenuWindow(menuWin, hudServices);
 	const portraitBinding = bindPortraitWindow(partyWin, hudServices);
 	eng.guiHooks.selectionChanged = () => selectionChanged(windowServices);
+	// GUIWORLD runs against this manager and the host's current window pack
+	// (boot dialogGuiSvc): LoadWindow(9, pack) lands in the same stack (r1102).
+	eng.guiHooks.windowManager = manager;
+	eng.guiHooks.windowPack = () => chuName;
 	// Interface::RunFunction (the keymap/SetHotKey seam): ported GUIScripts run
 	// against hudServices; windows the host still mirrors go through its action
 	// dispatch (hud.invoke). Unmapped rows fall through and boot logs them.
@@ -869,8 +850,6 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			if (!actionsBinding.pressButton(index)) return false;
 			return true;
 		},
-		openDialogButton,
-		closeDialogButton,
 		/** Whether the authored pack carries GUICommon window 8, i.e. Container.py
 		 * can open the loot window on the canvas (Container.py:23–50; the host keeps
 		 * its interim DOM LootWin only for packs without it). */

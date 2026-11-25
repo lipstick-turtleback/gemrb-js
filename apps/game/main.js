@@ -12,7 +12,6 @@ import {
 	BufferFormat,
 	bootEngine,
 	Color,
-	ControlAction,
 	composeAreaView,
 	EventType,
 	FogMapData,
@@ -33,9 +32,6 @@ import {
 	MapDebugFlags,
 	mainLogger,
 	markupToPlainText,
-	nextDialogState,
-	openContinueMessageWindow,
-	openEndMessageWindow,
 	PixelFormat,
 	Point,
 	parseBam,
@@ -467,19 +463,12 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 
 	let bottomPane = null; // the engine-drawn GUIW message pane + action bar (MessageWindow.py)
-	let continuePane = null; // authored GUIW 9 dialog continue/end button (GUIWORLD.py)
 	let hudCanvas = null;
 	// GemRB funnels every DisplayMessage path into the "MsgSys" textarea
 	// (DisplayMessage.cpp:133–138). The pane is built after boot, so buffer the
 	// loading narration and flush it once the pane exists.
 	const messageBuffer = [];
 	const colorHex = (color) => color?.packed?.().toString(16).padStart(8, "0").toUpperCase();
-	/** DisplayStringName markup (DisplayMessage.cpp:350–372): colored speaker name. */
-	const speakerMarkup = (actor, text) => {
-		const { name, color } = eng.guiScript?.displaymsg?.getSpeakerColor?.(actor) ?? {};
-		if (!name) return `[p]${text}[/p]`;
-		return `[color=${colorHex(color)}]${name} - [/color][p]${text}[/p]`;
-	};
 	/** Route one game message to the authored pane (or the boot buffer). */
 	const gameMessage = (text, actor, presentation) => {
 		let markup = text;
@@ -514,7 +503,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!actor) hudCanvas?.showFeedback?.(plain);
 	};
 
-	let dialogToken = 0; // drops option lists that resolve after the state moved on
+	// Dialogue lines reach the authored pane through the engine itself: DialogHandler
+	// appends the newline + DisplayStringName markup into MsgSys (DialogHandler.cpp:
+	// 264–269, 420–431). The host only mirrors the line into the debug log.
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
 		mainLogger.event(
@@ -527,101 +518,25 @@ async function boot(gameFilesystem, label, source = {}) {
 			text,
 		);
 		logLine(text || `#${ev.strRef}`, ev.entity, "dialog");
-		// Dialog lines reach the message window too (GemRB DisplayStringCore →
-		// DisplayStringName, GSUtils.cpp:512), colored by the speaker.
-		gameMessage(speakerMarkup(ev.entity, text || `#${ev.strRef}`));
 	};
-	// GUIWORLD.py:25–47: the dialog continue/end button (GUIW 9) sits at the
-	// message window bottom; options hide it (NextDialogState), ended closes it.
-	// Like upstream, it lives in the same window stack as the HUD panes.
-	const showDialogButton = (kind) => {
-		if (!continuePane) continuePane = hudCanvas?.openDialogButton() ?? null;
-		if (!continuePane) return;
-		const svc = { getString: (r) => eng.getString(r), continueDialog: () => eng.continueDialog() };
-		if (kind === "end") openEndMessageWindow(continuePane, svc);
-		else openContinueMessageWindow(continuePane, svc);
-	};
-	const hideDialogButton = () => {
-		if (!continuePane) return;
-		nextDialogState(continuePane, hudCanvas?.msgWin);
-	};
-	const closeDialogButton = () => {
-		if (!continuePane) return;
-		hudCanvas?.closeDialogButton();
-		continuePane = null;
-	};
-	// Authored dialog options: selectable spans in the message window (SpanSelector).
-	// Selecting a span fires TextArea Action::Select (ACTION_CUSTOM(0), TextArea.h:220)
-	// — the same seam GUIWORLD.py uses for its DialogChoose write.
-	const setMessageOptions = (opts) => {
-		const area = hudCanvas?.messageArea;
-		if (!area) return;
-		area.setAction(ControlAction.CustomAction, () => eng.chooseDialogOption(area.getValue()));
-		area.setSelectOptions(opts, true);
-	};
-	const clearMessageOptions = () => {
-		const area = hudCanvas?.messageArea;
-		if (!area) return;
-		area.clearSelectOptions();
-	};
+	// The dialogue UI is engine-owned now: GUIWORLD opens/closes the continue/end
+	// button (GUIWORLD.py), DialogHandler installs the numbered options on MsgSys
+	// (DialogHandler.cpp:432–438). The host projects nothing but the debug log.
 	eng.onDialogEvent = (ev) => {
+		// Engine law owns the pane, options, and continue/end button; the host only
+		// mirrors lines/constants into the debug log (rule 5: projection, no truth).
 		switch (ev.type) {
-			case "state":
-				hideDialogButton();
-				break;
 			case "line":
 				addLine(ev);
-				break;
-			case "options": {
-				hideDialogButton();
-				const token = ++dialogToken;
-				Promise.all(ev.options.map((opt) => eng.prefetchString(opt.strRef).catch(() => ""))).then(
-					(texts) => {
-						if (token !== dialogToken) return;
-						if (bottomPane?.messageArea) {
-							setMessageOptions(
-								ev.options.map((opt, i) => ({
-									value: opt.index,
-									text: texts[i] || `#${opt.strRef}`,
-								})),
-							);
-							return;
-						}
-						mainLogger.warning(
-							"DialogHandler",
-							"Dialog options dropped: the authored message area is not mounted",
-						);
-					},
-				);
-				break;
-			}
-			case "continue":
-				dialogToken++;
-				clearMessageOptions();
-				void showDialogButton("continue");
-				break;
-			case "end":
-				dialogToken++;
-				clearMessageOptions();
-				void showDialogButton("end");
-				break;
-			case "clear":
-				dialogToken++;
-				break;
-			case "ended":
-				dialogToken++;
-				clearMessageOptions();
-				closeDialogButton();
 				break;
 			case "feedback":
 				eng.prefetchString(ev.constant).then((t) => {
 					if (!t) return;
 					logLine(t);
-					gameMessage(t);
 				});
 				break;
 			default:
-				break; // verbal/separator — audio skipped, no DOM projection
+				break; // state/options/continue/end/clear/ended — engine-driven UI
 		}
 	};
 
@@ -693,9 +608,22 @@ async function boot(gameFilesystem, label, source = {}) {
 	setStatus(`loading ${areaName}…`);
 
 	const stage = document.getElementById("stage");
+	// Fixed video mode — GemRB runs the whole engine (world + CHU GUI) at ONE
+	// screen size (Video::screenSize, Video.cpp:54–69; every CHU pack is authored
+	// for it, CHUImporter reads window regions verbatim). 1024×768 is the pack
+	// GUIW10 was authored for, so every window lands at its authored region.
+	// The platform seam scales this buffer to whatever the host viewport is
+	// (letterbox); the engine never learns the browser size. Deviation noted in
+	// decisions.md r1102; a resizable window mode returns later.
+	const FRAME_W = 1024;
+	const FRAME_H = 768;
 	const sizeCanvas = () => {
-		canvas.width = stage.clientWidth;
-		canvas.height = stage.clientHeight;
+		canvas.width = FRAME_W;
+		canvas.height = FRAME_H;
+		// Letterbox the fixed frame into the viewport with smooth scaling.
+		const scale = Math.min(stage.clientWidth / FRAME_W, stage.clientHeight / FRAME_H);
+		canvas.style.width = `${Math.max(1, Math.floor(FRAME_W * scale))}px`;
+		canvas.style.height = `${Math.max(1, Math.floor(FRAME_H * scale))}px`;
 	};
 	sizeCanvas();
 	const gc = eng.control;
@@ -1196,11 +1124,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	// MessageWindow.py:22–63 loads the window pack chosen by
 	// GUICommon.GetWindowPack (GUICommon.py:21–71) from the screen size and
 	// resource presence. In GemRB the size is SV_WIDTH/SV_HEIGHT = the video
-	// mode; our port seam is the stage's CSS pixels (docs/engine/decisions.md).
+	// mode; the host now runs a fixed 1024×768 video frame (the mode GUIW10 is
+	// authored for), so the ladder reads exactly the video mode — the stage-CSS
+	// seam and the HasWideScreenMod stand-in are retired (decisions.md r1102).
 	void (async () => {
 		const pack = getWindowPack({
-			width: stage.clientWidth,
-			height: stage.clientHeight,
+			width: canvas.width,
+			height: canvas.height,
 			isAnyEE: eng.isEE, // GameCheck.IsAnyEE (GameCheck.py), boot-derived
 			// GemRB.HasResource("GUIW##", RES_CHU, 1) → GameData::exists
 			// silent (ResourceManager.cpp:120–163).
@@ -1241,6 +1171,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		stage.classList.add("has-chu-hud");
 		window.__grbHud = hudCanvas; // debug handle
+		window.__grbGameVideo = gameVideo; // debug handle: the video the draw loop composites
 		if (hudCanvas.msgWin) {
 			bottomPane = hudCanvas;
 			for (const markup of messageBuffer) hudCanvas.appendMessage(markup);

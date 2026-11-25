@@ -52,7 +52,7 @@ import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { GlobalTimer } from "./core/GlobalTimer.js";
 import { GameControl, ScreenFlags } from "./core/GUI/GameControl.js";
-import { setGuiDictionary, viewAddAlias } from "./core/GUI/GUIScriptInterface.js";
+import { getScriptingView, setGuiDictionary, viewAddAlias } from "./core/GUI/GUIScriptInterface.js";
 import { Tooltip, TooltipBackground } from "./core/GUI/Tooltip.js";
 import { BitOp, GFFlags } from "./core/globals.js";
 import {
@@ -93,6 +93,8 @@ import {
 import { ieStrRef, resRefEquals } from "./core/ie_types.js";
 import { KeyMap } from "./core/KeyMap.js";
 import { canLevelUp, levelUpActor } from "./core/LevelUp.js";
+import { LogLevel } from "./core/Logging/Logger.js";
+import { log as Log } from "./core/Logging/Logging.js";
 import {
 	LOG_LEVEL,
 	logTo,
@@ -152,6 +154,7 @@ import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js
 import * as ContainerGui from "./GUIScripts/Container.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
+import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 
 const { GS } = MessageWindowGui;
@@ -160,6 +163,7 @@ const { GS } = MessageWindowGui;
 const GUI_SCRIPT_MODULES = Object.freeze({
 	Container: ContainerGui,
 	MessageWindow: MessageWindowGui,
+	GUIWORLD: GUIWORLDGui,
 });
 
 import { UAW } from "./includes/ie_action.js";
@@ -1848,7 +1852,14 @@ export async function bootEngine({
 		// displaymsg call (roll strings, constant strings, rest messages) went nowhere.
 		getString: (strref, flags) => getString(strref, flags),
 		displayMessage: (text, color, target) => emitString(text, target ?? null, { color }),
-		displayMarkup: (text) => emitString(text, null),
+		// DisplayMarkupString (DisplayMessage.cpp:133–138) appends into the MsgSys
+		// TextArea (Interface::GetMessageTextArea, Interface.cpp:3029–3031); only when
+		// no message area exists yet (boot narration) does the host seam project it.
+		displayMarkup: (text) => {
+			const ta = getScriptingView("MsgSys", 0);
+			if (ta?.appendText) ta.appendText(text);
+			else emitString(text, null);
+		},
 		getPalette16: (idx) => palettes16At(idx)?.colors ?? null,
 		// Interface::HasFeedback (Interface.cpp:3040–3043) gates DisplayMsgCentered and
 		// DisplayConstantStringName; without it every refusal (CanSave's "can't save"
@@ -2025,14 +2036,8 @@ export async function bootEngine({
 		const mod = GUI_SCRIPT_MODULES[moduleName];
 		const fn = mod?.[fnName];
 		if (!fn) {
-			logger.event(
-				LOG_LEVEL.WARNING,
-				"GUIScript",
-				{ moduleName, fnName },
-				"RunFunction: {}.{} not available",
-				moduleName,
-				fnName,
-			);
+			// Engine-side refusal (rule 12): Log works headless, hosts project it.
+			Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
 			return null;
 		}
 		return fn(...args);
@@ -2775,6 +2780,16 @@ export async function bootEngine({
 			setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
 			setEventFlag: () => {},
 			hasMessageArea: () => true,
+			// Interface::GetMessageTextArea (Interface.cpp:3029–3031): the MsgSys alias
+			// registered by MessageWindow.OnLoad (MessageWindow.py:34).
+			getMessageTextArea: () => getScriptingView("MsgSys", 0),
+			displayStringNameRef: (strRef, color, speaker, flags) =>
+				displaymsg.displayStringNameRef(strRef, color, speaker, flags),
+			getString: (strRef, flags) => getString(strRef, flags),
+			// DialogHandler.cpp:167 runs GUIWORLD.DialogEnded; the pump below runs
+			// the rest (Interface.cpp:1924–1955).
+			runGUIScript: (moduleName, fnName, ...args) =>
+				runGUIScript(moduleName, fnName, ...(args.length ? args : [dialogGuiSvc()])),
 		});
 		script.runtime.dialogHandler = dialogHandler;
 	}
@@ -2941,6 +2956,24 @@ export async function bootEngine({
 		return { ok: false, hc: why === HCStrings.count ? undefined : why };
 	}
 
+	/** The GUIScript service object GUIWORLD runs against: the host's window
+	 * stack (WindowManager + pack) arrives through guiHooks; scripting aliases
+	 * resolve first, exactly like the Python GetView. */
+	function dialogGuiSvc() {
+		return {
+			...(guiHooks.windowServices ?? {}),
+			windowManager: guiHooks.windowManager ?? null,
+			windowPack: guiHooks.windowPack ?? (() => ""),
+			getView: (name, id = 0) =>
+				getScriptingView(name, id) ?? guiHooks.windowServices?.getView?.(name, id) ?? null,
+			game,
+			gameType,
+			getString: (strRef) => getString(strRef, 0),
+			dictionary: dialogDictionary,
+			updateActionBar: () => guiHooks.updateActionBar?.(),
+		};
+	}
+
 	/** HandleGUIBehaviour's dialog pump (Interface.cpp:1924–1955), once per tick. */
 	function updateDialogBehaviour() {
 		if (!dialogHandler) return;
@@ -2952,19 +2985,25 @@ export async function bootEngine({
 			dialogHandler.endDialog();
 		} else if (v !== -3) {
 			// Interface.cpp:1935–1938 invokes GUIWORLD.DialogStarted before the first line.
-			if (v === -1) game.setControlStatus(GS.DIALOG, BitOp.OR);
+			if (v === -1) runGUIScript("GUIWORLD", "DialogStarted", dialogGuiSvc());
 			dialogHandler.dialogChoose(v);
+			// Interface.cpp:1939–1941: while no continue/end window is queued, the
+			// button hides behind the player options.
+			if (!(gameControl.getDialogueFlags() & (DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW))) {
+				runGUIScript("GUIWORLD", "NextDialogState", dialogGuiSvc());
+			}
 			// the last node of a dialog can have a new-dialog action; don't interfere
 			const newvar = dialogDictionary.get("DialogChoose") ?? 0;
 			if (v === -1 || newvar !== -1) dialogDictionary.set("DialogChoose", -3);
 		}
 		if (flg & DF_OPENCONTINUEWINDOW) {
-			dialogEvents.onEvent?.({ type: "continue" });
+			runGUIScript("GUIWORLD", "OpenContinueMessageWindow", dialogGuiSvc());
 			gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW, BitOp.NAND);
 		} else if (flg & DF_OPENENDWINDOW) {
-			dialogEvents.onEvent?.({ type: "end" });
+			runGUIScript("GUIWORLD", "OpenEndMessageWindow", dialogGuiSvc());
 			gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW | DF_OPENENDWINDOW, BitOp.NAND);
 		}
+		dialogEvents.onEvent?.({ type: "state", flags: flg });
 	}
 
 	/** HandleGUIBehaviour's container half (Interface.cpp:1957–1971): a current

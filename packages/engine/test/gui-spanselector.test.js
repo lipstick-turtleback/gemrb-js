@@ -185,11 +185,73 @@ test("SetSelectOptions on an empty area keeps the text margins (TextArea.cpp:696
 	assert.equal(sel.id, -1, "list selectors use the -1 context id");
 });
 
-test("Numbered selectors get a fresh context id per install (TextArea.cpp:65–72)", () => {
+test("Numbered selectors register a key monitor id; lists stay -1 (TextArea.cpp:65–72)", () => {
+	// Upstream registers a global EventMgr KeyDown monitor (digits 1–9 select an
+	// option); the id IS the monitor id, so it only exists with an EventMgr.
+	let monitorId = 0;
+	const monitors = [];
+	const events = {
+		registerEventMonitor(cb) {
+			monitorId++;
+			monitors.push({ id: monitorId, cb });
+			return monitorId;
+		},
+		unRegisterEventMonitor(id) {
+			const m = monitors.find((m) => m.id === id);
+			if (m) monitors.splice(monitors.indexOf(m), 1);
+		},
+	};
 	const ta = makeTextArea();
-	ta.setSelectOptions([{ value: 0, text: "A" }], true);
+	ta.window = { manager: { events }, redrawControls() {} };
+	ta.setSelectOptions(
+		[
+			{ value: 0, text: "A" },
+			{ value: 1, text: "B" },
+		],
+		true,
+	);
 	const first = ta.selectOptions.id;
 	assert.notEqual(first, -1, "numbered selectors register a monitor id");
-	ta.setSelectOptions([{ value: 0, text: "A" }], true);
+	assert.equal(monitors.length, 1, "exactly one monitor attached");
+	// The monitor selects by digit (SpanSelector::KeyEvent, TextArea.cpp:97–101).
+	monitors[0].cb({ keycode: "2".charCodeAt(0), character: "2" });
+	assert.equal(ta.selectOptions.selected, 1, "digit key selected option 2");
+	assert.equal(ta.value, 1, "the selection reports the option value");
+	ta.setSelectOptions(
+		[
+			{ value: 0, text: "A" },
+			{ value: 1, text: "B" },
+		],
+		true,
+	);
 	assert.notEqual(ta.selectOptions.id, first, "a rebuilt selector has a new id");
+	assert.equal(monitors.length, 1, "the old monitor was unregistered");
+	ta.clearSelectOptions();
+	assert.equal(monitors.length, 0, "clearing unregisters the monitor");
+});
+
+test("TextArea selection fires the bound Select action (TextArea.h:220, DialogHandler.cpp:436)", () => {
+	// ACTION_CUSTOM(0) is shared by CustomAction/EndReached/Select; the dialog
+	// handler binds Select and TextArea::UpdateState performs it on selection.
+	const ta = makeTextArea();
+	const seen = [];
+	ta.setAction(ControlAction.Select, (control) => seen.push(control.getValue()));
+	ta.setSelectOptions(
+		[
+			{ value: 7, text: "A" },
+			{ value: 9, text: "B" },
+		],
+		true,
+	);
+	assert.ok(ta.supportsAction(ControlAction.Select), "Select handler registered");
+	assert.ok(ta.supportsAction(ControlAction.CustomAction), "Select shares ACTION_CUSTOM(0)");
+	ta.updateStateWithSelection(1);
+	// Upstream fires twice: UpdateState remembers the context BEFORE MakeSelection
+	// (the old selection is still in it), so the recursive UpdateStateWithSelection
+	// sees a changed context and runs the handler again — "beware, this will
+	// recursively call this function" (TextArea.cpp:546–560,145).
+	assert.deepEqual(seen.slice(0, 2), [9, 9], "selection routed the option value to the handler");
+	ta.selectOptions.makeSelection(0);
+	assert.ok(seen.length > 2, "reselection fired the handler again");
+	assert.equal(seen.at(-1), 7, "the reselection reported the new option value");
 });

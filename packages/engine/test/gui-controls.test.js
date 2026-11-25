@@ -132,7 +132,7 @@ test("TextContainer includes vertical margins and stops when even one glyph cann
 	const text = new TextContainer(new Region(0, 0, 14, 0), font);
 	text.setMargin({ top: 2, right: 1, bottom: 3, left: 1 });
 	text.setText("A\nX");
-	assert.deepEqual(text.lines, [{ start: 0, end: 2, y: 2 }]);
+	assert.deepEqual(text.lines, [{ start: 0, end: 2, y: 2, x: 0 }]);
 	assert.equal(text.frame.h, 35, "two unfit rows are reserved before the attempt stops");
 });
 
