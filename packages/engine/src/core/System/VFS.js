@@ -93,6 +93,9 @@ export function resolveFilePath(filePath, homePath = "") {
 // calls (AGENTS.md rule 4: filesystem read/write is platform code). Deviation: the binding is a
 // module-level singleton exactly like the OS is to GemRB — one booted engine per realm.
 
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
+
 /** @type {import("../Resources/contracts.js").GameFilesystem|null} */
 let platformFilesystem = null;
 
@@ -119,6 +122,24 @@ export function fileExists(path) {
 }
 
 /** MakeDirectory (VFS.cpp:439–461) — mkdir, true when made or already there. */
+/** FileStream::Create write half — the platform filesystem's sync write. DEVIATION:
+ * upstream opens a typed FileStream; the port writes whole bytes through the
+ * injected filesystem adapter (docs/engine/decisions.md r1101). */
+export function writeFileSync(path, bytes) {
+	const fs = platformFilesystem;
+	if (!fs?.writeFileSync) {
+		Log(LogLevel.WARNING, "VFS", "WriteFile: the host filesystem is read-only: {}", path);
+		return false;
+	}
+	try {
+		fs.writeFileSync(path, bytes);
+		return true;
+	} catch (error) {
+		Log(LogLevel.WARNING, "VFS", "WriteFile failed: {} ({})", path, error.message);
+		return false;
+	}
+}
+
 export function makeDirectory(path) {
 	return platformFilesystem?.makeDirectorySync?.(path) ?? false;
 }

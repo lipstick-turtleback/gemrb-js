@@ -37,12 +37,22 @@ import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
 import { Region } from "./Region.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
+import { typeExt } from "./ResourceSource.js";
 import { roll as coreRoll } from "./RNG.js";
+import { Verbal } from "./Scriptable/Actor.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
+import { STRING_FLAGS } from "./StringMgr.js";
+import { mbStringFromString } from "./Strings/StringConversion.js";
 import { ExtFilter, OrPredicate } from "./System/FileFilters.js";
-import { DirectoryIterator, dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
+import {
+	DirectoryIterator,
+	dirExists,
+	pathJoin,
+	pathJoinExt,
+	writeFileSync,
+} from "./System/VFS.js";
 import { Timer } from "./Timer.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
@@ -1323,4 +1333,60 @@ export function updateTimers(time = Date.now()) {
 			timers.splice(i, 1);
 		}
 	}
+}
+
+/** Interface::WriteCharacter (Interface.cpp:3780–3811) — export an actor to a
+ * .chr file (and the .bio string) in the game or user-profile characters dir.
+ * GemRB's EE build writes only to the user profile dir (chrPaths[0]="" at
+ * :3789); on this host the profile dir is supplied by the host filesystem
+ * adapter (`userProfilePath`, `writeFile`), otherwise the export fails loudly. */
+export function writeCharacter(
+	{ config, hasFeature, putActor, getString, userProfilePath = "", writeFile = null },
+	name,
+	actor,
+) {
+	if (!actor) {
+		// upstream returns -1 silently; rule 12 names the failure
+		Log(LogLevel.WARNING, "Core", "WriteCharacter: no actor");
+		return -1;
+	}
+	if (!putActor) {
+		Log(LogLevel.ERROR, "Core", "WriteCharacter: the ActorMgr importer is unavailable");
+		return -1;
+	}
+	const chrPaths = [
+		pathJoin(config.GamePath, config.GameCharactersPath),
+		pathJoin(userProfilePath, config.GameProfile, config.GameCharactersPath),
+	];
+	if (hasFeature?.(GFFlags.HAS_EE_EFFECTS)) chrPaths[0] = "";
+	let saved = false;
+	let path = "";
+	for (const chrPath of chrPaths) {
+		if (!chrPath) continue;
+		const bytes = putActor(actor);
+		if (!bytes) continue;
+		const write = writeFile ?? writeFileSync;
+		if (!write(pathJoinExt(chrPath, name, typeExt(SClassID.IE_CHR_CLASS_ID)), bytes)) continue;
+		saved = true;
+		path = chrPath;
+		break;
+	}
+	if (!saved) {
+		Log(LogLevel.WARNING, "Core", "Character cannot be saved: {}", name);
+		return -1;
+	}
+	// write the BIO string (:3805–3810), never embedding the string reference
+	if (!hasFeature?.(GFFlags.NO_BIOGRAPHY)) {
+		const text = getString?.(actor.getVerbalConstant(Verbal.Bio), STRING_FLAGS.STRREFOFF) ?? "";
+		const write = writeFile ?? writeFileSync;
+		if (
+			!write(
+				pathJoinExt(path, name, typeExt(SClassID.IE_BIO_CLASS_ID, false)),
+				mbStringFromString(text),
+			)
+		) {
+			Log(LogLevel.WARNING, "Core", "WriteCharacter: biography could not be written: {}", name);
+		}
+	}
+	return 0;
 }

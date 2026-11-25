@@ -530,10 +530,6 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		levelUp: (pc) => eng.levelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
-		saveCharacter: services.saveCharacter
-			? (pc, name) => services.saveCharacter(pc, name)
-			: undefined,
-		listCharacters: services.listCharacters ? () => services.listCharacters() : undefined,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
 			const win = getScriptingView("WIN_INV", 0);

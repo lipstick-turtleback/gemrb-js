@@ -76,6 +76,7 @@ import {
 	summonCreature,
 	swapoutArea,
 	updateTimers,
+	writeCharacter,
 	writeGame,
 	writeWorldMap,
 } from "./core/Interface.js";
@@ -1052,6 +1053,8 @@ export async function bootEngine({
 	hasFeature,
 	logger = mainLogger,
 	getMilliseconds = () => Date.now(),
+	userProfilePath = "",
+	writeCharacterFile = null,
 }) {
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
@@ -3124,6 +3127,21 @@ export async function bootEngine({
 		 * TextArea_ListResources seam (GUIScript.cpp:4619–4694). */
 		getResourceDirectory: (type, profile = false) =>
 			getResourceDirectory({ config, gameData, hasFeature: hf }, type, profile),
+		// Interface::WriteCharacter (Interface.cpp:3780–3811); the host may redirect
+		// the user-profile dir and the file write (platform filesystem boundary).
+		writeCharacter: (name, actor) =>
+			writeCharacter(
+				{
+					config,
+					hasFeature: hf,
+					putActor: (a) => putActor(a, { hasFeature: hf }),
+					getString,
+					userProfilePath,
+					writeFile: writeCharacterFile,
+				},
+				name,
+				actor,
+			),
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
 		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
 		 * variable dictionary controls bind to. Python None round-trips through
@@ -4069,7 +4087,6 @@ export async function bootEngine({
 		},
 		canLevelUp: (pc) => canLevelUp(pc, gameData, classTables),
 		/** SaveCharacter (GUIScript.cpp:12930–12946): serialize a PC to CRE bytes for export. */
-		exportCharacterBytes: (pc) => putActor(pc, { hasFeature: hf }),
 		/** Per-class level, XP share and XP for the next level (multiclass aware, no dual-class). */
 		classProgress: (pc) => {
 			const row = classTables.id2ClassName[pc.getStat(IE.IE_CLASS)];
@@ -4145,6 +4162,20 @@ export async function bootEngine({
 		projectileServer,
 		scriptRuntime: script?.runtime ?? null,
 		textCompiler: script?.textCompiler ?? null,
+		// ExportParty (Actions.cpp:6182–6192) → Interface::WriteCharacter
+		writeCharacter: (name, actor) =>
+			writeCharacter(
+				{
+					config,
+					hasFeature: hf,
+					putActor: (a) => putActor(a, { hasFeature: hf }),
+					getString,
+					userProfilePath,
+					writeFile: writeCharacterFile,
+				},
+				name,
+				actor,
+			),
 		timer,
 		gameControl,
 		dialogHandler,

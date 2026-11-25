@@ -17,6 +17,12 @@ import { ieStrRef } from "../src/core/ie_types.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
+import {
+	DirectoryIterator,
+	getPlatformFilesystem,
+	pathJoin,
+	setPlatformFilesystem,
+} from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
 import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
@@ -392,25 +398,46 @@ test("Export window enables Done on name and saves the character", () => {
 	add(5, new Button(new Region(100, 200, 80, 20)));
 	const name = add(6, new TextEdit(new Region(10, 170, 200, 20)));
 	let saved = null;
-	openExportWindow(
-		{},
-		{
-			loadWindow: () => win,
-			getString: (ref) => `[${ref}]`,
-			saveCharacter: (a, n) => {
-				saved = n;
+	const previous = getPlatformFilesystem();
+	setPlatformFilesystem({
+		listSync: (path) => (path === "/game/characters" ? ["existing.chr"] : []),
+		isDirectorySync: (path) => path === "/game/characters",
+		existsSync: (path) => path === "/game/characters" || path.startsWith("/game/characters/"),
+	});
+	try {
+		openExportWindow(
+			{},
+			{
+				loadWindow: () => win,
+				getString: (ref) => `[${ref}]`,
+				gs: {
+					getResourceDirectory: (_type, profile = false) =>
+						new DirectoryIterator(
+							profile ? pathJoin("", "gemrb", "characters") : pathJoin("/game", "characters"),
+						),
+					writeCharacter: (name) => {
+						saved = name;
+						return 0;
+					},
+				},
 			},
-			listCharacters: () => ["EXISTING"],
-		},
-	);
-	assert.equal(list.text, "EXISTING", "existing exports listed");
-	assert.equal(done.state, ButtonState.DISABLED, "Done disabled without a name");
-	// SetText is silent upstream (TextEdit.cpp:91–102); only typed input fires
-	// Action::Change, which ExportEditChanged watches (GUIRECCommon.py:152–159).
-	name.textInput({ text: "HERO" });
-	assert.equal(done.state, ButtonState.UNPRESSED, "Done enabled once a name is typed");
-	done.performAction(ControlAction.Click);
-	assert.equal(saved, "HERO", "Done saves the named character");
+		);
+		assert.deepEqual(
+			list.selectOptions.spans.map((span) => span.text),
+			["existing"],
+			"exports listed via ListResources (CHR_EXPORTS)",
+		);
+		assert.equal(done.state, ButtonState.DISABLED, "Done disabled without a name");
+		// SetText is silent upstream (TextEdit.cpp:91–102); only typed input fires
+		// Action::Change, which ExportEditChanged watches (GUIRECCommon.py:152–159).
+		name.textInput({ text: "HERO" });
+		assert.equal(done.state, ButtonState.UNPRESSED, "Done enabled once a name is typed");
+		done.performAction(ControlAction.Click);
+		assert.equal(saved, "HERO", "Done saves the named character");
+		assert.equal(manager.windows.length, 0, "ExportDonePress closes the window (:459–465)");
+	} finally {
+		setPlatformFilesystem(previous);
+	}
 });
 
 for (const [edition, install, env] of [

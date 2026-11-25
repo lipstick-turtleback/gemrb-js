@@ -135,29 +135,28 @@ function openBiographyEditWindow(actor, { loadWindow, getString, createString })
 	window.setFocused(area);
 }
 
-/** OpenExportWindow (GUIRECCommon.py:116–145): name a character and write a .chr.
- * The existing-export list (ListResources CHR_EXPORTS) shows as plain text; selecting
- * a list entry to fill the name field awaits the TextArea listbox port. */
+/** OpenExportWindow (GUIRECCommon.py:431–457): name a character and write a .chr.
+ * The existing exports come from TextArea::ListResources(CHR_EXPORTS); Done is
+ * disabled until a name is typed (ExportEditChanged, :474–480). */
 export function openExportWindow(actor, services) {
-	const { loadWindow, getString, saveCharacter, listCharacters } = services;
-	const window = loadWindow(13);
+	const { loadWindow, getString, gs } = services;
+	const window = loadWindow(13, "GUIREC");
 	if (!window) return;
 	window.getControl(2)?.setText(getString(10962));
 	const list = window.getControl(0);
-	if (list?.setText && listCharacters) list.setText(listCharacters().join("\n"));
+	if (list && gs?.getResourceDirectory)
+		textAreaListResources(gs, list, RESOURCE_DIRECTORY.CHR_EXPORTS);
 	const nameField = window.getControl(6);
 	const done = bindButton(window, 4, getString(11973), () => {
-		const name = nameField?.queryText()?.trim();
-		if (!name) return;
-		saveCharacter?.(actor, name);
+		// ExportDonePress (:459–465): save under the typed name, then close.
+		gs?.writeCharacter?.(nameField?.queryText() ?? "", actor);
 		window.close();
 	});
 	done?.setState(ButtonState.DISABLED);
-	bindButton(window, 5, getString(13727), () => window.close());
-	// ExportEditChanged (GUIRECCommon.py:152–159): enable Done once a name is typed.
+	const cancel = bindButton(window, 5, getString(13727), () => window.close());
+	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 	nameField?.setAction(ControlAction.ValueChange, () => {
-		const name = nameField.queryText()?.trim();
-		done?.setState(name ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		done?.setState(nameField.queryText() ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 	});
 	window.displayModal(ModalShadow.Gray);
 	if (nameField) window.setFocused(nameField);

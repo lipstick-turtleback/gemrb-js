@@ -3475,3 +3475,30 @@ kitRowIndex]` (GUICommon.js:185–232); GUIREC passes `gs.tables` so hosts can
 - **Dug law**: `TextArea::AppendText` treats a string containing `[` as **markup**
   (`TextArea.cpp:464–467`) — the parser strips bracketed colour codes, so test
   stubs (and any synthetic text) must avoid `[` unless markup is intended.
+
+## 2026-11-25 — round 1101: Interface::WriteCharacter and the export window
+
+- **WriteCharacter (Interface.cpp:3780–3811)** ported into `core/Interface.js`:
+  two candidate paths — `GamePath/GameCharactersPath` and
+  `UserProfilePath()/GameProfile/GameCharactersPath`; **HAS_EE_EFFECTS clears the
+  game path (:3789)**, so EE exports land only in the profile dir; the ActorMgr
+  import writes the CRE body (`putActor`), then the biography is written as raw
+  MBString with `STRING_FLAGS.STRREFOFF` unless NO_BIOGRAPHY (:3805–3810). A
+  failed write logs "Character cannot be saved: name" and returns −1 (:3801–3804).
+- **Filesystem boundary**: upstream uses a typed `FileStream`; the port adds
+  `VFS.writeFileSync` (whole bytes through the injected platform filesystem) and
+  boot's `writeCharacterFile` / `userProfilePath` options. `apps/game` redirects
+  exports into its save overlay (`gemrb/characters/*.chr|.bio`) — recorded as the
+  host's user-profile stand-in; the profile listing stays empty on this host
+  (the DEBUG line in `getResourceDirectory` already names it).
+- **GUIRECCommon.OpenExportWindow (:431–457)** rewritten on engine mechanisms:
+  `TextArea::ListResources(CHR_EXPORTS)` (extension stripped, sorted), Done
+  disabled until `ExportEditChanged (:474–480)` sees a name, `ExportDonePress`
+  calls `GemRB.SaveCharacter` → engine `writeCharacter`, then closes (:459–465).
+  The host `saveCharacter`/`listCharacters` seams and boot's
+  `exportCharacterBytes` convenience were **deleted** (rule 13).
+- **ExportParty (Actions.cpp:6182–6192)** now reaches the same engine path via
+  `runtime.writeCharacter`.
+- **Pinned**: `interface-write-character.test.js` (EE profile-only path, classic
+  game path, NO_BIOGRAPHY, failure −1) and the Records export test now asserts
+  the `ListResources` option spans + close-on-save.

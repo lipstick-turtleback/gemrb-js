@@ -282,6 +282,30 @@ async function boot(gameFilesystem, label, source = {}) {
 		input,
 		time,
 		getMilliseconds: gameClock,
+		// Interface::WriteCharacter (Interface.cpp:3780–3811): the EE build exports
+		// .chr files to the user-profile dir; the save overlay stands in for it.
+		writeCharacterFile: (path, bytes) => {
+			if (!saves) return false;
+			let dir = "";
+			for (const part of path.split("/").slice(0, -1)) {
+				if (!part) continue;
+				dir = dir ? `${dir}/${part}` : part;
+				saves.makeDirectorySync(dir);
+			}
+			if (!saves.writeFileSync(path, bytes)) return false;
+			void saves
+				.commitNow(() => GEM_OK)
+				.then((result) =>
+					mainLogger.event(
+						result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+						"SaveGame",
+						{ path },
+						result === GEM_OK ? "Exported {}" : "Could not export {}",
+						path,
+					),
+				);
+			return true;
+		},
 	});
 	const gameplayConfigKey = "grb.gameplayOptions";
 	const getGameplayOption = (name) =>
@@ -1205,39 +1229,9 @@ async function boot(gameFilesystem, label, source = {}) {
 			onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveScreen(),
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
-			// GUIREC.py:46 and GUIRECCommon.py:116–145: the level-up refresh and the
-			// .chr export list/write cross the host's save overlay and filesystem.
+			// GUIREC.py:46: the level-up refresh; the .chr export now runs through
+			// Interface::WriteCharacter (boot writeCharacterFile seam).
 			onLevelUp: (pc) => void eng.levelUp(pc).then(() => hudCanvas?.refresh()),
-			saveCharacter: saves
-				? (pc, name) => {
-						const bytes = eng.exportCharacterBytes(pc);
-						void saves
-							.commitNow(() => {
-								saves.writeFileSync(`characters/${name}.chr`, bytes);
-								return GEM_OK;
-							})
-							.then((result) =>
-								mainLogger.event(
-									result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
-									"SaveGame",
-									{ name },
-									result === GEM_OK ? "Exported character {}" : "Could not export character {}",
-									name,
-								),
-							);
-					}
-				: undefined,
-			listCharacters: () => {
-				try {
-					return filesystem
-						.listSync("characters")
-						.filter((n) => n.toLowerCase().endsWith(".chr"))
-						.map((n) => n.slice(0, -4));
-				} catch (error) {
-					mainLogger.warning("SaveGame", "Character export list failed: {}", error.message);
-					return [];
-				}
-			},
 			// InventoryCommon.openBag — a container opens the authored store pane.
 			onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 		});
