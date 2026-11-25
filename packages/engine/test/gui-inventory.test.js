@@ -1159,3 +1159,152 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 	// SetPlayerStat clamps to the stats-table max, so only the increase is pinned.
 	assert.ok(fighter.getStat(IE.IE_INTOXICATION) > intoxBefore, "intoxication rises");
 });
+
+test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		ButtonState,
+		CHUImporter,
+		createWindowFromChu,
+		extToType,
+		getScriptingView,
+		openStoreWindow,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		STRING_FLAGS,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+		ControlAction,
+	} = await import("@grb/engine");
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	const factory = new CHUImporter({
+		windowManager: manager,
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getButtonFont: () => null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature: eng.gameData.services.hasFeature,
+		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+	});
+	manager.setGUIFactory(factory);
+
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		chu,
+		chu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	eng.game.selectPCSingle(fighter.InParty);
+	eng.game.addGold(50);
+
+	const session = await eng.openStoreSession("BERNARD");
+	getScriptingView("GUISTORE", 7)?.close();
+	getScriptingView("GUISTORE", 11)?.close();
+	getScriptingView("GUISTORE", 3)?.close();
+	getScriptingView("WIN_TOP", 0)?.close();
+	getScriptingView("WIN_STORE", 0)?.close();
+
+	let restCalls = 0;
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		session,
+		storeRef: "BERNARD",
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) =>
+			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
+		getPC: () => eng.game.getSelectedPCSingle(),
+		getBackpack: () => eng.slotLayout().backpack,
+		gamePause: (mode = 0, flags = 0) => {
+			if (mode === 3) return eng.isPaused() ? 1 : 0;
+			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+			return eng.isPaused() ? 1 : 0;
+		},
+		leaveStore: () => {},
+		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
+		applySpell: (ref, target, caster, level) =>
+			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
+		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
+		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+		// The inn pin stubs RestParty (GUIScript.cpp:11597–11635) so no area check
+		// or day advance runs; the RentConfirm law around it stays engine-owned.
+		restParty: () => {
+			restCalls++;
+			return { Error: false, ErrorMsg: -1, Cutscene: false };
+		},
+	};
+
+	const bar = openStoreWindow(svc);
+	assert.equal(bar?.windowId, 3, "service bar");
+	// Inn StoreButtons (GUIScript.cpp:7075–7082): RoomRent is the mandatory first action.
+	const rent = getScriptingView("WIN_TOP", 0);
+	assert.equal(rent?.windowId, 7, "rent pane opened as the inn's first service");
+	assert.equal(bar.frame.y, rent.frame.y + rent.frame.h, "bar snaps under the rent pane");
+	assert.equal(rent.getControl(11)?.text, eng.getString(14293), "Rent button label");
+	assert.equal(rent.getControl(4)?.text, eng.getString(14294), "first room name");
+	assert.equal(rent.getControl(0x1000000d)?.text, "1", "price label for room 0");
+	assert.equal(
+		rent.getControl(11)?.state,
+		ButtonState.ENABLED,
+		"Rent enabled with a room selected",
+	);
+
+	rent.getControl(5).performAction(ControlAction.Click); // radio room 1
+	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price follows RentIndex");
+
+	rent.getControl(11).performAction(ControlAction.Click); // RentRoom
+	const confirm = manager.windows.find((w) => w.windowId === 11 && !w.closed);
+	assert.ok(confirm, "rent confirm modal opened");
+	assert.equal(confirm.getControl(0)?.text, eng.getString(17199), "Rest label");
+	assert.equal(confirm.getControl(1)?.text, eng.getString(13727), "Cancel label");
+	assert.equal(confirm.getControl(3)?.text, eng.getString(15358), "confirmrest text");
+
+	const goldBefore = eng.game.partyGold;
+	confirm.getControl(0).performAction(ControlAction.Click); // RentConfirm
+	// Async press path: RentConfirm awaits restParty then rewrites the pane.
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(restCalls, 1, "RestParty ran once");
+	assert.equal(eng.game.partyGold, goldBefore - 6, "the room price was charged");
+	assert.equal(rent.getControl(12)?.text, eng.getString(16476), "restedfor feedback");
+	assert.equal(rent.getControl(11)?.state, ButtonState.DISABLED, "Rent disabled after resting");
+	assert.equal(
+		manager.windows.find((w) => w.windowId === 11 && !w.closed),
+		undefined,
+		"confirm window closed",
+	);
+});

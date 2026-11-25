@@ -3084,6 +3084,10 @@ export async function bootEngine({
 	}
 
 	// The GUIScript module's `core` and `displaymsg` services.
+	// Py_NoneAsInt (GUIScript.cpp:3924): the magic int32 standing in for Python None
+	// inside the GUI variable dictionary.
+	const PY_NONE_AS_INT = -12345;
+
 	const guiScript = {
 		gameControl: coreGameControl,
 		hasFeature: hf,
@@ -3106,12 +3110,18 @@ export async function bootEngine({
 		itemTypes,
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
 		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
-		 * variable dictionary controls bind to. GetVar answers None (null) for a
-		 * missing key; SetVar stores the int32 value and runs the SetVar-side
-		 * UpdateActorConfig refresh. */
-		getVar: (name) => dictionary.get(String(name)) ?? null,
+		 * variable dictionary controls bind to. Python None round-trips through
+		 * the `Py_NoneAsInt` magic (GUIScript.cpp:3924): SetVar(None) stores
+		 * -12345 and GetVar answers None (null) for it or a missing key. */
+		getVar: (name) => {
+			const value = dictionary.get(String(name));
+			return value === undefined || value === PY_NONE_AS_INT ? null : value;
+		},
 		setVar: (name, value) => {
-			dictionary.set(String(name), Number(value) | 0);
+			dictionary.set(
+				String(name),
+				value === null || value === undefined ? PY_NONE_AS_INT : Number(value) | 0,
+			);
 			refreshActorConfig();
 		},
 		/** GemRB.GetGameVar (GUIScript.cpp:4156–4192) — GLOBAL game variables. */
@@ -3815,6 +3825,9 @@ export async function bootEngine({
 			const index = dialog.findRandomState(pc, script.runtime);
 			return index >= 0 ? (dialog.getState(index)?.StrRef ?? -1) : -1;
 		},
+		/** GemRB.RestParty (GUIScript.cpp:11597–11635) in the sync binding shape
+		 * the inn RentConfirm path consumes ({Error, ErrorMsg, Cutscene}). */
+		syncRestParty: (flags, dream, hp) => restPartyScript(flags, dream, hp),
 		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
 		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
 			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),

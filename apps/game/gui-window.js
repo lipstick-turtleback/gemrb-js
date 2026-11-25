@@ -797,6 +797,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// GemRB.GetRumour (GUIScript.cpp:7815–7831) behind Interface::GetRumour
 		// (Interface.cpp:3551–3569) — tavern/donate rumour generation.
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+		// GemRB.RestParty (GUIScript.cpp:11597–11635) — the inn RentConfirm path.
+		restParty: (flags, dream, hp) => eng.syncRestParty?.(flags, dream, hp) ?? null,
 		// GemRB.RevealArea (GUIScript.cpp:10042–10054) — ExploreMapChunk on the
 		// current area's searchmap; the farsight reveal behind GUIMA.py:RevealMap.
 		revealArea: (x, y, radius, flags) => {

@@ -1173,6 +1173,148 @@ export function openStoreRumourWindow(svc, button = null) {
 	return window;
 }
 
+/** BG2/BG2:EE room tables (GUISTORE.py:72–73). */
+const roomNamesBG2 = [14294, 14295, 14296, 14297];
+const roomDescBG2 = [17389, 17517, 17521, 17519];
+
+/** bindStoreRentWindow (GUISTORE.py:890–935 init, :937–963 update,
+ * RentRoom :1806? and RentConfirm :1932–1957; BG2 ids: room icons 0–3, radio
+ * labels 4–7, RentBTN 11, RENTTA 12, title 0x10000008, gold 0x10000009,
+ * RENTLBL 0x1000000d). */
+export function bindStoreRentWindow(win, footer, svc) {
+	const { session, getString } = svc;
+	viewAddAlias(win, "WINRENT", 0, false);
+	const rentBtn = win.getControl(11);
+	const rentTA = win.getControl(12);
+	const rentLbl = win.getControl(0x1000000d);
+	if (footer) bindStoreFooter(footer, svc, () => win.close(), "rooms");
+
+	// First priced room seeds RentIndex (:907–913); -1 disables the Rent button.
+	let rentIndex = -1;
+	for (let i = 0; i < 4; i++) {
+		if ((session.store.RoomPrices[i] ?? 0) >= 0) {
+			rentIndex = i;
+			break;
+		}
+	}
+	svc.setVar?.("RentIndex", rentIndex);
+
+	for (let i = 0; i < 4; i++) {
+		const ok = session.store.RoomPrices[i];
+		const icon = win.getControl(i);
+		icon.setAction(ControlAction.Click, () => update());
+		const radio = win.getControl(i + 4);
+		radio.setText(getString(roomNamesBG2[i]));
+		radio.setAction(ControlAction.Click, () => {
+			svc.setVar?.("RentIndex", i);
+			update();
+		});
+		radio.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
+		if (!ok) {
+			// Upstream DISABLED here ("disabled room icons are selected, not
+			// disabled", :922) — the engine port keeps the same state law.
+			icon.setState(ButtonState.DISABLED);
+			radio.setState(ButtonState.DISABLED);
+		} else {
+			radio.setValue(i);
+		}
+	}
+
+	rentBtn.setText(getString(14293));
+	rentBtn.setAction(ControlAction.Click, () => rentRoom(svc));
+
+	function update() {
+		const portwin = view("PORTWIN", svc);
+		if (portwin) portwin.setDisabled(true); // :938–940
+		if (session.store.StoreName !== -1)
+			win.getControl(0x10000008).setText(getString(session.store.StoreName).toUpperCase());
+		win.getControl(0x10000009).setText(String(svc.game?.partyGold ?? 0));
+		const index = svc.getVar?.("RentIndex");
+		if (index !== null && index !== undefined && index >= 0) {
+			rentTA?.setText(getString(roomDescBG2[index]));
+			rentLbl.setText(String(session.store.RoomPrices[index] ?? 0));
+			rentBtn.setState(ButtonState.ENABLED);
+		} else {
+			rentLbl.setText("0");
+			rentBtn.setState(ButtonState.DISABLED);
+		}
+	}
+
+	async function rentRoom(svcInner) {
+		const index = svcInner.getVar?.("RentIndex");
+		const price = index >= 0 ? (session.store.RoomPrices[index] ?? 0) : 0;
+		const gold = svcInner.game?.partyGold ?? 0;
+		if (gold < price) {
+			showStoreError(svcInner, getString(11051)); // roomtoocostly
+			return;
+		}
+
+		// RentRoom (:1815–1831): the GUISTORE:11 confirm modal.
+		const confirm = svcInner.loadWindow?.(11, "GUISTORE", storeWindowPlacement(svcInner));
+		if (!confirm) {
+			Log(LogLevel.WARNING, "GUISTORE", "RentRoom: GUISTORE:11 rent confirm window missing");
+			return;
+		}
+		press(confirm, 0, getString(17199), () => rentConfirm(svcInner, confirm));
+		press(confirm, 1, getString(13727), () => confirm.close());
+		confirm.getControl(3)?.setText(getString(15358));
+		confirm.displayModal(ModalShadow.Gray);
+	}
+
+	async function rentConfirm(svcInner, confirm) {
+		const index = svcInner.getVar?.("RentIndex");
+		const price = index >= 0 ? (session.store.RoomPrices[index] ?? 0) : 0;
+		svcInner.game?.addGold?.(-price);
+		const restTable = svcInner.gameData?.loadTable?.("restheal", true) ?? null;
+		const healFor = Number(restTable?.queryField(String(index ?? 0), "0") ?? 0);
+		if (!svcInner.restParty) {
+			Log(LogLevel.WARNING, "GUISTORE", "RentConfirm: no restParty seam on svc");
+		}
+		const result = svcInner.restParty?.(18, 1, healFor);
+		const info =
+			result instanceof Promise
+				? await result
+				: (result ?? { Error: true, ErrorMsg: -1, Cutscene: false });
+		confirm.close();
+		if (info.Error) {
+			showStoreError(svcInner, getString(info.ErrorMsg ?? -1));
+			return;
+		}
+		if (info.Cutscene) {
+			closeStoreWindow(svcInner);
+			return;
+		}
+		// restedfor (GUISTORE.py:1950–1956): HP token, index cleared, room enabled.
+		svcInner.setToken?.("HP", String(healFor));
+		rentTA?.setText(getString(16476));
+		svcInner.setVar?.("RentIndex", null);
+		win.getControl((index ?? 0) + 4)?.setState(ButtonState.ENABLED);
+		update();
+	}
+
+	update();
+	return { selectPC: update };
+}
+
+/** OpenStoreRentWindow (GUISTORE.py:965–966). */
+export function openStoreRentWindow(svc, button = null) {
+	let bound = null;
+	const window = createTopWinLoader(
+		svc,
+		7,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			bound = bindStoreRentWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		() => bound?.selectPC(),
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
 /** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
 export function openStoreStealWindow(svc, button = null) {
 	const window = createTopWinLoader(
@@ -1226,7 +1368,8 @@ export function openStoreWindow(svc) {
 			tab !== "identify" &&
 			tab !== "cures" &&
 			tab !== "donate" &&
-			tab !== "drinks"
+			tab !== "drinks" &&
+			tab !== "rooms"
 		) {
 			Log(
 				LogLevel.WARNING,
@@ -1249,7 +1392,9 @@ export function openStoreWindow(svc) {
 							? openStoreDonateWindow(svc)
 							: tab === "drinks"
 								? openStoreRumourWindow(svc)
-								: openStoreShoppingWindow(svc),
+								: tab === "rooms"
+									? openStoreRentWindow(svc)
+									: openStoreShoppingWindow(svc),
 		);
 		if (!topwin) return null;
 		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);

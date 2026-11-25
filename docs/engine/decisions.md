@@ -2978,3 +2978,34 @@ which earlier rounds left unwired.
 GUISTORE:8 as its first service (Drink is the mandatory tavern action in the
 StoreButtons table), bar snapped below, rumours label, locked quality image,
 row name+cost, gold deduction, intoxication increase.
+
+## 2026-11-25 — round 1078: the inn rent pane lands (GUISTORE.py:890–966, 1932–1957)
+
+**Rent wiring (rule 13).** `bindStoreRentWindow` + `openStoreRentWindow` port
+InitStoreRentWindow (:890–935 — `WINRENT` alias, four room icons 0–3 and radio
+labels 4–7 from `roomnames` 14294–14297, unpriced rooms DISABLED ("disabled
+room icons are selected, not disabled", :922), `RentIndex` seeded to the first
+priced room (:907–913), Rent button 11 = strref 14293), UpdateStoreRentWindow
+(:937–963 — `PORTWIN` disabled while the pane is up, roomdesc 17389/17517/
+17521/17519, price label, Rent enabled/disabled) and RentRoom (:1806–1831, the
+GUISTORE:11 modal — Rest 17199 / Cancel 13727 / confirmrest 15358, gray modal)
+plus RentConfirm (:1932–1957 — gold charge, `restheal.2da` heal amount,
+`RestParty(18, 1, healFor)`, error window on refusal, cutscene closes the store,
+otherwise `restedfor` 16476 with the HP token and `RentIndex = None`).
+
+**Law dig (rule 10): Python None in the GUI dictionary.** `SetVar(None)` stores
+the `Py_NoneAsInt` magic `-12345` (`GUIScript.cpp:3924, 3961`) and `GetVar`
+answers None for it (`:4060`). The engine's `setVar` coerced `null` to `0`, so
+after a rest the pane re-selected room 0 and rewrote `restedfor` back to the
+room description. `boot.js` now round-trips the magic exactly.
+
+**RestParty seam.** The sync binding shape ({Error, ErrorMsg, Cutscene},
+`GUIScript.cpp:11597–11635`) is exposed on the boot API as `syncRestParty`; the
+host forwards it for RentConfirm (the async `restParty` host button keeps its
+own GameControl path).
+
+`gui-inventory.test.js` gained the stock BG2:EE inn pin: BERNARD opens GUISTORE:7
+as its first service (RoomRent is the mandatory inn action), radio 1 moves the
+price label, Rent opens GUISTORE:11 with Rest/Cancel/confirmrest, confirming
+charges the room, runs RestParty once, shows `restedfor`, disables Rent and
+closes the modal.

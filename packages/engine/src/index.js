@@ -1036,6 +1036,7 @@ export {
 	openStoreDonateWindow,
 	openStoreHealWindow,
 	openStoreIdentifyWindow,
+	openStoreRentWindow,
 	openStoreRumourWindow,
 	openStoreShoppingWindow,
 	openStoreStealWindow,
