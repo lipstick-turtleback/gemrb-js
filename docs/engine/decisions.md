@@ -3786,3 +3786,16 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - Live probe coordinates must come from the engine frame chain (window +
   control + selector + span origins × canvas scale); puppeteer rejects NaN, so
   probe points are validated before dispatch.
+
+## 2026-11-25 — round 1114: item info window is authored content; dead seams gone
+
+- Right-clicking an inventory item in AR0601 shows the authored GUIINV item
+  window (`InventoryCommon.py:376–553`): "ITEM" header, the item icon BAM,
+  the identified name ("Bastard Sword"), the full description and the
+  STATISTICS block (damage, speed factor, proficiency type, weight), and the
+  DONE button. Nothing host-drawn (rule 13).
+- The retired host seams `svc.pick` / `svc.openInventory` have no callers left
+  (`PortraitWindow` presses run `GUICommonWindows` law since r1107); the only
+  inventory-open seam left is `svc.openInventoryWindow`
+  (`GUICommonWindows.js:386` — a thin host seam for the same authored call) and
+  `reopenInventory` for the store flow (`GUISTORE.js:1436`).
