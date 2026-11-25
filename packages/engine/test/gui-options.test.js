@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	BitOp,
 	ButtonState,
 	bindOptionsWindow,
 	bootEngine,
@@ -71,7 +72,7 @@ for (const [edition, install, env] of [
 		);
 		const logger = {
 			warning() {},
-			debug() {},
+			debug: (l, m) => console.warn("DBG D", l, m),
 			message() {},
 			error() {},
 			once() {},
@@ -396,3 +397,155 @@ for (const [edition, install, env, isEE] of [
 		}
 	});
 }
+
+test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
+}, async () => {
+	const {
+		CHUImporter,
+		getScriptingView,
+		SV_HEIGHT,
+		SV_WIDTH,
+		selectionChanged,
+		toggleOptionsWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowPosition,
+	} = await import("../src/index.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning: (l, m) => console.warn("DBG W", l, m),
+		debug() {},
+		message() {},
+		error: (l, m) => console.warn("DBG E", l, m),
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	const optBytes = eng.scheduler.getBytesSync("GUIW10", extToType("chu"));
+	assert.ok(optBytes, "stock BG2:EE GUIW10 is mounted");
+	const hudChu = parseChu(optBytes, "GUIW10");
+	const createHudWindow = (id) =>
+		createWindowFromChu(
+			hudChu,
+			hudChu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				hasFeature: eng.gameData.services.hasFeature,
+			},
+		);
+	const menu = createHudWindow(0);
+	const actions = createHudWindow(3);
+	const messages = createHudWindow(12);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+	messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+	viewAddAlias(actions, "ACTWIN", 0, true);
+	viewAddAlias(messages, "MSGWIN", 0, true);
+	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+	const fighter = eng.createPartyMember({ classId: 0, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
+
+	let saveConfigCalls = 0;
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+		return eng.isPaused() ? 1 : 0;
+	};
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => views[name] ?? null,
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIOPT", pos),
+		gamePause,
+		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+		setOption: (name, value) => eng.setGameplayOption(name, value),
+		saveConfig: () => saveConfigCalls++,
+		onQuit: () => {},
+		onLoad: () => {},
+		onSave: () => {},
+	};
+	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
+
+	const optionsButton = menu.getControl(7); // optionTables Options control
+	// Earlier tests in this file left GUIOPT windows open; ToggleWindow finds the
+	// pack alias and would close that stale window instead of loading ours
+	// (GUICommonWindows.py:279–291). Closing it clears its aliases (Window.cpp:38–39).
+	getScriptingView("GUIOPT", 2)?.close();
+
+	toggleOptionsWindow(svc, optionsButton);
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored options page");
+	assert.equal(eng.isPaused(), true, "GUIOPT.py:104 pauses");
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(actions.isVisible(), false);
+	assert.equal(messages.isVisible(), false);
+	assert.equal(optionsButton.state, ButtonState.SELECTED);
+	assert.equal(eng.guiScript.getVar("OPTBTN"), 7);
+
+	// InitOptionsWindow binds the pane buttons; Gameplay opens modally (GUIOPT.py:286)
+	page.getControl(9).performAction(ControlAction.Click);
+	const gameplay = manager.modalWindow();
+	assert.equal(gameplay.windowId, 8, "Gameplay pane opens modally");
+	assert.notEqual(gameplay.getControl(40), null, "help control 40 bound");
+	gameplay.getControl(7).performAction(ControlAction.Click); // Done
+	assert.equal(manager.modalWindow(), null, "Done closes the pane");
+	assert.ok(saveConfigCalls > 0, "pane close saves the configuration (GUIOPT.py:291)");
+
+	toggleOptionsWindow(svc, optionsButton);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+	assert.equal(actions.isVisible(), true);
+	assert.equal(messages.isVisible(), true);
+	assert.equal(optionsButton.state, ButtonState.UNPRESSED);
+});

@@ -2,6 +2,7 @@
 
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE } from "../core/Interface.js";
+import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	optButton,
 	optCheckbox,
@@ -64,6 +65,35 @@ export function bindOptionsWindow(window, svc) {
 	window.getControl(0x1000000b)?.setText("");
 }
 
+/** ToggleOptionsWindow (GUIOPT.py:104) — top window 2, pausing. The pressed
+ * option button arrives through the keymap's RunFunction seam (GUIScript.cpp
+ * passes it); GUIOPT.py declares none, but CreateTopWinLoader's closure takes it
+ * for OPTBTN. */
+export function toggleOptionsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIOPT",
+		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
+		(window) => bindOptionsWindow(window, svc),
+		null,
+		true,
+	)(button);
+}
+
+/** OpenOptionsWindow (GUIOPT.py:105) — open once, pausing. */
+export function openOptionsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIOPT",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(window) => bindOptionsWindow(window, svc),
+		null,
+		true,
+	)(button);
+}
+
 /** OpenQuitMsgWindow (GUIOPT.py:241–273): Save / Quit / Cancel confirmation. */
 function openQuitMsgWindow(svc) {
 	const window = svc.loadWindow(5);
@@ -97,7 +127,8 @@ function openGameplayOptions(svc) {
 			help,
 			variable,
 			factor,
-			enabled: id !== 12 || !svc.isDifficultyLocked(),
+			// GUIOPT.py:310–313 — Nightmare Mode locks the difficulty slider.
+			enabled: id !== 12 || svc.getVar?.("Nightmare Mode") !== 1,
 		});
 	}
 	optCheckbox(window, controls, {

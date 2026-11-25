@@ -32,6 +32,7 @@ import {
 	extToType,
 	GEM_KEY,
 	GEM_MB,
+	gameplayOptionDefaults,
 	getDraggedItem,
 	getScriptingView,
 	IE_FONT_ALIGN_BOTTOM,
@@ -69,6 +70,7 @@ import {
 	TextEditFlags,
 	toggleJournalWindow,
 	toggleMapWindow,
+	toggleOptionsWindow,
 	togglePriestWindow,
 	toggleSpellWindow,
 	updateActorDescription,
@@ -802,6 +804,17 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			else map.removeMapNote(new Point(x, y));
 			return true;
 		},
+		// GUIOPT.py:32–75 binds Load/Save/Quit buttons; the config save fires on pane
+		// close (GUIOPT.py:286–292). Browser storage and page reload are platform
+		// boundaries, so these arrive as thin host seams.
+		onLoad: () => services.onLoad?.(),
+		onSave: () => services.onSave?.(),
+		onQuit: () => services.onQuit?.(),
+		saveConfig: () => services.saveConfig?.(),
+		// GUIOPTControls.js reads/writes the gameplay dictionary variables; boot
+		// already restored persisted values into eng.dictionary.
+		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
+		setOption: (name, value) => eng.setGameplayOption(name, value),
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
@@ -908,7 +921,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"GUIJRNL.ToggleJournalWindow": (btn) => toggleJournalWindow(windowServices, btn ?? null),
 		"GUIINV.ToggleInventoryWindow": () => hud.invoke("inventory"),
 		"GUIREC.ToggleRecordsWindow": () => hud.invoke("record"),
-		"GUIOPT.ToggleOptionsWindow": () => hud.invoke("options"),
+		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
+		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
 		"GUIMG.ToggleSpellWindow": (btn) => {
 			loadCommonTables({
 				gameType: eng.gameType,
@@ -995,6 +1009,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// GUIMA.py menu control 1 — the authored map page.
 		toggleMap(btn = menuWin.getControl(1)) {
 			return keymapHandlers["GUIMA.ToggleMapWindow"](btn);
+		},
+		// GUIOPT.py menu control 7 — the authored options page.
+		toggleOptions(btn = menuWin.getControl(7)) {
+			return keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn);
 		},
 		getTopWindow,
 		hasTopWindow,

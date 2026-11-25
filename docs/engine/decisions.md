@@ -2641,3 +2641,38 @@ dictionary as `MapControlX`/`MapControlY` (`MapControl.cpp:199–208`) for
 real `GUIW10` menu control, `WIN_TOP` is `GUIMAP:2`, the map view replaces
 control 2, the note label starts empty, mouse-up records the cell, and toggling
 again restores visibility, the game window and the unpressed button.
+
+## 2026-11-25 — round 1067: the authored options page pauses behind the top-window law
+
+**Options wiring (rule 13).** `GUIOPT.ToggleOptionsWindow` was a host
+`hud.invoke("options")` warning row; it now calls the engine
+`toggleOptionsWindow` — `GUIOPT.py:104–105`'s `CreateTopWinLoader(2, "GUIOPT",
+ToggleWindow/OpenWindowOnce, InitOptionsWindow, None, True)` — so the authored
+`GUIOPT:2` page opens paused, disables the game window, declutters the HUD and
+records `OPTBTN`, with `bindOptionsWindow` binding Load/Save/Quit and the three
+pane buttons. The HUD's menu control 7 and the Options hotkey drive it;
+`menuActions.options` routes through `hudCanvas.toggleOptions()` (the interim DOM
+harness keeps the fallback for runs without the HUD canvas).
+
+**Option seams.** `windowServices` gained the gameplay dictionary seams
+`getOption`/`setOption` (`GUIOPTControls.js:40,46` — the dictionary variables,
+boot restores persisted values) plus thin host boundaries for Load/Save/Quit and
+the config save on pane close (`GUIOPT.py:286–292`; browser storage and page
+reload are platform boundaries, so they stay one-line seams).
+
+**Difficulty-lock law moved into the engine (rule 11).** The old
+`svc.isDifficultyLocked()` seam was a host-vocabulary guess; the upstream law is
+`GUIOPT.py:310–313`: if `GetVar("Nightmare Mode") == 1` the Difficulty slider is
+disabled. Engine code now reads that dictionary variable directly.
+
+**Scripting-alias hygiene in tests.** `ToggleWindow` resolves the pack alias
+(`GUICommonWindows.py:279–291`), so a GUIOPT window left open by an earlier test
+in the same process made the loader close the stale window instead of loading
+the new one. The live pin closes the leftover alias first (`Window.cpp:38–39`
+clears aliases on close); this is a test-process isolation note, not an engine
+deviation.
+
+`gui-options.test.js` gained the stock BG2:EE pin: the page opens paused from
+the real `GUIW10` menu control, the Gameplay pane opens modally with its help
+control, Done closes it and fires the config save, and toggling again restores
+pause, HUD visibility and the unpressed button.

@@ -1449,7 +1449,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		},
 		inventory: () => openTopWindow("inventory"),
 		record: () => openTopWindow("record"),
-		options: () => openTopWindow("options"),
+		options: () => hudCanvas?.toggleOptions() ?? openTopWindow("options"),
 		journal: () => hudCanvas?.toggleJournal(),
 		map: () => hudCanvas?.toggleMap(),
 		wizard: () => hudCanvas?.toggleSpellbook(),
@@ -1567,6 +1567,12 @@ async function boot(gameFilesystem, label, source = {}) {
 				onPaneChange: () => hudCanvas?.refresh(),
 				playSound: () => {}, // audio is a skipped no-op seam (boot-plan)
 			},
+			// GUIOPT.py:32–75, 275–284 — the options page's Load/Save/Quit buttons
+			// and the config save on pane close; browser storage/reload boundaries.
+			onLoad: () => loadButton.onclick?.(),
+			onSave: () => openSaveMenu(),
+			onQuit: () => window.location.assign(window.location.pathname),
+			saveConfig: saveGameplayConfig,
 		});
 		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);

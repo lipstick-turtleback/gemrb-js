@@ -998,6 +998,8 @@ export {
 	bindOptionsWindow,
 	gameplayOptionDefaults,
 	openFeedbackOptions,
+	openOptionsWindow,
+	toggleOptionsWindow,
 } from "./GUIScripts/GUIOPT.js";
 export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
 export {
