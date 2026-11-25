@@ -10,7 +10,7 @@ import { Window } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
 import { Point, Region } from "../src/core/Region.js";
 import { Color } from "../src/core/RGBAColor.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 test("View: hit-test respects frame + Invisible/IgnoreEvents", () => {
@@ -95,7 +95,7 @@ test("View draws its fill before the background sprite and offsets the sprite or
 	);
 	assert.deepEqual(calls, [
 		[frame, color, true],
-		[sprite, new Point(13, 9), frame],
+		[sprite, new Point(13, 9), frame, BlitFlags.NONE],
 	]);
 });
 

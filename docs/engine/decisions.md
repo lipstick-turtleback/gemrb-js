@@ -421,3 +421,24 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - No code change: the layout is the CHU, not our renderer. A wider bar is a
   later "look" milestone (GUIW13 + resizable window), layered by overriding
   at a seam, not by repositioning controls here.
+
+## Round 1119 — LevelUp proficiency window: pack arg, star sprites, scrollbar paging (GUIREC 3)
+
+- `LevelUp.py:63` passes **LoadWindow(3, "GUIREC")**; the host seam defaulted the pack
+  to the HUD's GUIW pack, so the alias lookup landed on the HUD action bar (same id 3)
+  and the level-up script silently rewired the wrong window. The pack argument is now
+  mandatory in `GUIScripts/LevelUp.js` — same law as r1108's pack fix.
+- **ProfsRedraw** (`LUProfsSelection.py:316–373`) ported fully for BG2/EE: invalid
+  weapprof rows stay in their positions (`:262–264` only subtract them from ProfCount);
+  a row with MaxProf 0 disables its +/- pair AND sets NO_IMAGE on both (`:340–347`);
+  stars get `SetSprites("GUIPFC",0,0,0,0,0)` every redraw (`:365`, GUIScript.cpp:2386–2414)
+  and NO_IMAGE per allocated star count (`:366–371`). The skip list feeds the scrollbar's
+  starting value (`:373`), then `SetVarAssoc("ProfsTopIndex", value, 0, ProfCount)` and
+  `AddScrollbarProxy` over the press column (`:308–312`).
+- Host `windowServices` gained `getAnimationFactory` (the BAM factory seam the
+  SetSprites binding uses). Live AR0601: LEVEL UP opens the authored window — prof-points
+  label, weapon rows, +/- allocation, star sprite visible, wheel-scroll shifts the row
+  window (Bastard Sword → Two-Handed Sword). Pinned in gui-levelup.test.js (star NO_IMAGE
+  law, scroll shift); fighter gains a prof point crossing level 5→6 (profs.2da RATE).
+- Probe law learned: GUI scripts that `await` (levelUp, dialog) must settle before a
+  live probe asserts modal state; synchronous checks read the pre-await state.

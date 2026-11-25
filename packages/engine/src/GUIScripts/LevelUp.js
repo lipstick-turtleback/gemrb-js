@@ -7,11 +7,14 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { IE } from "../includes/ie_stats.js";
+import { addScrollbarProxy } from "./CommonWindow.js";
 import { getActorClassTitle } from "./GUICommon.js";
 import { setupProfsSelection } from "./LUProfsSelection.js";
 
@@ -47,7 +50,9 @@ export function getLevelUpNews(pc, old, getString, profPoints = 0) {
  * applied on open, mirroring the irreversible setup phase upstream. */
 export async function openLevelUpWindow(pc, services) {
 	const { loadWindow, getString, gameData, levelUp } = services;
-	const window = loadWindow(3);
+	// LevelUp.py:63 — LoadWindow(3, "GUIREC"): the pack argument is mandatory,
+	// otherwise the alias lookup lands on the HUD's GUIW window with the same id.
+	const window = loadWindow(3, "GUIREC");
 	if (!window) return;
 	// hide the "Character Generation" title (LevelUp.py:60–62, BG2/EE)
 	window.getControl(0x1000007e)?.removeFromSuperview();
@@ -72,34 +77,59 @@ export async function openLevelUpWindow(pc, services) {
 	info?.setText(getString(13707));
 	info?.setAction(ControlAction.Click, () => area?.setText(news));
 
-	// Proficiency allocation (LUProfsSelection): the first seven weapons, +/- buttons
-	// and stars; scrolling and the skill/spell sub-windows are pending.
+	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE branch,
+	// :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows, text
+	// area 110, scrollbar 108). Skill/spell sub-windows are pending.
 	const className = result?.classes?.[0]?.name ?? "";
 	const sel = setupProfsSelection(pc, gameData, className, result?.profPoints ?? 0);
 	const NUM = 7;
 	if (sel) {
 		// cap points to what can actually be assigned (SetupProfsWindow:281–283)
 		let assignable = 0;
-		for (const r of sel.rows) assignable += Math.max(0, r.max - r.current);
+		for (const r of sel.rows) if (r.valid) assignable += Math.max(0, r.max - r.current);
 		let points = Math.min(result?.profPoints ?? 0, assignable);
 		let topIndex = 0;
-		const maxScroll = Math.max(0, sel.rows.length - NUM);
+		// ProfCount (:266–278): rows minus the visible buttons, minus invalid rows.
+		const invalidCount = sel.rows.filter((r) => !r.valid).length;
+		const profCount = sel.rows.length - NUM - invalidCount;
+		// Star.SetSprites("GUIPFC", 0, 0, 0, 0, 0) (ProfsRedraw :365) — the same
+		// frame for every state; GUIScript.cpp:2386–2414 loads the BAM frames.
+		const starBam = services.getAnimationFactory?.("GUIPFC") ?? null;
+		if (!starBam)
+			Log(LogLevel.WARNING, "LevelUp", "GUIPFC star BAM not found; stars stay flag-only");
 		const redraw = () => {
 			window.getControl(0x10000000 + 36)?.setText(String(points));
 			for (let i = 0; i < NUM; i++) {
 				const r = sel.rows[topIndex + i];
-				window.getControl(0x10000000 + 24 + i)?.setText(r ? getString(r.name) : "");
+				window.getControl(0x10000000 + 24 + i)?.setText(r?.valid ? getString(r.name) : "");
 				const plus = window.getControl(i * 2 + 1);
 				const minus = window.getControl(i * 2 + 2);
-				const usable = r && r.max > 0;
-				plus?.setState(usable ? ButtonState.UNPRESSED : ButtonState.DISABLED);
-				minus?.setState(usable ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+				if (!r || r.max === 0) {
+					// ProfsRedraw :340–347: disabled + no image on an unusable row
+					plus?.setState(ButtonState.DISABLED);
+					minus?.setState(ButtonState.DISABLED);
+					plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+					minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+				} else {
+					plus?.setState(ButtonState.UNPRESSED);
+					minus?.setState(ButtonState.UNPRESSED);
+					plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+					minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+				}
 				for (let j = 0; j < 5; j++) {
 					const star = window.getControl(i * 5 + j + 48);
+					if (star && starBam) {
+						const frame = starBam.getFrame?.(0, 0) ?? null;
+						star.setImage(ButtonImage.Unpressed, frame);
+						star.setImage(ButtonImage.Pressed, frame);
+						star.setImage(ButtonImage.Selected, frame);
+						star.setImage(ButtonImage.Disabled, frame);
+					}
 					star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
 				}
 			}
 			services.repaint?.();
+			return sel.scrollProjection(topIndex, NUM).scrollValue;
 		};
 		for (let i = 0; i < NUM; i++) {
 			window.getControl(i * 2 + 1)?.setAction(ControlAction.Click, () => {
@@ -116,19 +146,24 @@ export async function openLevelUpWindow(pc, services) {
 			});
 			window.getControl(112 + i)?.setAction(ControlAction.Click, () => {
 				const r = sel.rows[topIndex + i];
-				if (r) area?.setText(getString(r.desc));
+				if (r?.valid) area?.setText(getString(r.desc));
 			});
 		}
-		// proficiency scrollbar (ProfsScrollBar.OnChange → ProfsRedraw, :308–312)
+		// proficiency scrollbar (:308–312): OnChange → ProfsRedraw, the proxy over
+		// the press column, then SetVarAssoc("ProfsTopIndex", value, 0, ProfCount).
 		const sb = window.getControl(108);
 		if (sb?.setValueRange) {
-			sb.setValueRange(0, maxScroll);
 			sb.setAction(ControlAction.ValueChange, () => {
-				topIndex = Math.max(0, Math.min(maxScroll, sb.value));
+				topIndex = Math.max(0, Math.min(profCount, sb.value));
 				redraw();
 			});
+			if (window.getControl(112)) addScrollbarProxy(window, sb, window.getControl(112));
+			const initialValue = redraw();
+			sb.setValueRange(0, Math.max(0, profCount));
+			sb.setValue(initialValue);
+		} else {
+			redraw();
 		}
-		redraw();
 	}
 
 	const done = window.getControl(0);

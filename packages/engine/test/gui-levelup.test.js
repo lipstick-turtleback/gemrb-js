@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ButtonFlags } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -63,8 +64,9 @@ for (const [edition, install, env] of [
 			logger: quiet,
 		});
 		await eng.loadCampaignTemplate();
-		const pc = eng.createPartyMember({ classId: 2, level: 1, name: "FIGHTER" });
-		pc.setBase(IE.IE_XP, 2000);
+		// level 5 -> 6 crosses the fighter prof rate, so SetupProfsWindow gets a point
+		const pc = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+		pc.setBase(IE.IE_XP, 32000);
 		assert.equal(eng.canLevelUp(pc).can, true, "fighter can level up");
 		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
 		const manager = new WindowManager();
@@ -88,9 +90,25 @@ for (const [edition, install, env] of [
 		});
 		const lu = manager.modalWindow();
 		assert.equal(lu.windowId, 3, "LevelUp window opens modally");
-		assert.equal(pc.getStat(IE.IE_LEVEL), 2, "level-up applied to 2");
+		assert.ok(pc.getStat(IE.IE_LEVEL) >= 6, "level-up applied past level 5");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
+		// Star.SetSprites("GUIPFC") + NO_IMAGE law (ProfsRedraw :358–371): stars show
+		// only while the allocated stars exceed the index; unusable rows keep their
+		// +/- pair disabled with no image (:340–347).
+		let row = -1;
+		for (let i = 0; i < 7; i++) {
+			if (!(lu.getControl(i * 2 + 1).flags & ButtonFlags.NO_IMAGE)) {
+				row = i;
+				break;
+			}
+		}
+		assert.ok(row >= 0, "at least one usable weapon row");
+		const star = lu.getControl(row * 5 + 48);
+		assert.equal(star.flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE, "no stars yet");
+		lu.getControl(row * 2 + 1).performAction(ControlAction.Click);
+		assert.equal(star.flags & ButtonFlags.NO_IMAGE, 0, "allocated star visible after +");
+
 		// scrolling shifts the visible weapon list (ProfsRedraw via scrollbar)
 		const firstLabel = lu.getControl(0x10000000 + 24).text;
 		const sb = lu.getControl(108);

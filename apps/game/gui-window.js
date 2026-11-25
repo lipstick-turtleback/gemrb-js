@@ -463,6 +463,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		gameControl: eng.control ?? services.gameControl ?? null,
 		gamePause,
 		gameData: eng.gameData,
+		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
+		// gamedata->GetFactoryResourceAs<AnimationFactory>; the cache seam mirrors it.
+		getAnimationFactory: eng.cache.peekBamFactory,
 		// GemRB.GetSpell / ApplySpell / PlaySound (GUIScript.cpp:8349–8377) — the
 		// temple cure pane needs these on the svc seam.
 		getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
