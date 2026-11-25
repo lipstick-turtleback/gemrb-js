@@ -312,6 +312,7 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 | [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)     | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist                                                                               |
 | [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)             | player-facing BG2 rules in gameplay order, with port-coverage links                                                                                       |
 | [`docs/engine/testing-areas.md`](docs/engine/testing-areas.md)                 | live-test area map: `AR0601` = UI pages/hotkeys/spells/character (no dialogue), `AR0604` = dialogue, `AR0602` = cutscene — check before any live UI probe |
+| [`docs/engine/lessons-learned.md`](docs/engine/lessons-learned.md)             | recurring error classes + generic prevention checklist (rule 17): consult before porting/UI work; refresh every 10–20 commits                             |
 | [`docs/engine/specs/`](docs/engine/specs/)                                     | per-subsystem behavior specs (the law for each port), indexed in overview.md                                                                              |
 | [`docs/engine/decisions.md`](docs/engine/decisions.md)                         | dated log of design decisions (append-only; archived past ~500–700 lines)                                                                                 |
 | [`docs/engine/archive/`](docs/engine/archive/README.md)                        | historical plans/audits + decision-log archives (through 373, 374–573, 574–823)                                                                           |
@@ -386,3 +387,12 @@ port there.
     holds only permanent tooling; if a probe earns a lasting home, promote it
     deliberately, otherwise it stays in `grb-tmp/`. Delete stale `grb-tmp/` items
     when they stop mattering instead of committing them.
+
+17. **Lessons-learned loop — check the file, refresh the rules.** (owner directive,
+    2026-11-25) Before starting any porting/UI work, consult
+    [`docs/engine/lessons-learned.md`](docs/engine/lessons-learned.md): it carries the
+    recurring error classes (dropped seam arguments, one-clock, pack/id collisions,
+    async-settle probes, authored geometry, silent refusals) and the generic prevention
+    checklist. **Every 10–20 commits**, re-audit the commits since the last refresh and
+    append any new recurring error family as a generic prevention rule there — generic
+    rules only; per-round detail stays in `decisions.md`.

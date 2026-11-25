@@ -442,3 +442,18 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   law, scroll shift); fighter gains a prof point crossing level 5→6 (profs.2da RATE).
 - Probe law learned: GUI scripts that `await` (levelUp, dialog) must settle before a
   live probe asserts modal state; synchronous checks read the pre-await state.
+
+## Round 1120 — lessons-learned doc + rule 17 (refresh every 10–20 commits)
+
+- `docs/engine/lessons-learned.md` (owner directive): recurring error classes distilled
+  from recent commits with **generic prevention rules** — dropped seam arguments
+  (pack r1108/r1119, blit flags r1117), `undefined`-as-skip platform adapters, one-clock
+  (r1109), header defaults (r1108), pack/id window collisions (r1119), asserting state
+  before an async GUI flow settles (r1119 probe), probes guessing live shapes
+  (`controls` is a Map; packed action keys; real mouse events), authored geometry vs
+  "renderer bug" (r1118), host gates vs EventMgr hotkey law (r1106), erase/dirty law
+  (r1117), silent refusals (rule 12), 2DA base-0 parse semantics, and table-derived
+  test expectations instead of remembered constants.
+- AGENTS.md gains **rule 17**: consult the file before porting/UI work; every 10–20
+  commits re-audit the commits since the last refresh and append new recurring classes
+  (generic rules only; per-round detail stays in decisions.md). Doc-map row added.
