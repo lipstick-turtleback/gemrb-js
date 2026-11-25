@@ -3317,3 +3317,16 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
 - **Pinned**: `gui-item-description.test.js` grew the identify test — spell route marks
   and plays 30; without the spell the spell button is `ButtonState.DISABLED` and the
   scroll route (itemspec + charges) identifies.
+
+## 2026-11-25 — round 1093: GUIEnhancement bits drive inventory behavior
+
+- **GE_TRY_IDENTIFY_ON_TRANSFER** (`GUIDefines.py:325`) now runs in
+  `bindItemSlotActions`: every slot binding tries `TryAutoIdentification` on the item
+  the character receives (`InventoryCommon.py:795–804` — "characters should
+  auto-identify any item they receive"), gated by the enhancement bit, so a transfer
+  never shows an unidentified label twice.
+- **GE_ALWAYS_OPEN_CONTAINER_ITEMS** (`:327`) short-circuits the description page for
+  bags: the store opens and the page closes without drawing the container button
+  (`InventoryCommon.py:483–486`).
+- **Pinned** in `gui-item-description.test.js`: the transfer bit marks the slot item
+  through `ChangeItemFlag`; the container bit calls the bag seam and closes window 5.

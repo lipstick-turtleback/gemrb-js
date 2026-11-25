@@ -301,6 +301,24 @@ export function bindItemSlotActions(svc, button, slot, location) {
 		ControlAction.ShiftClick,
 		slot ? () => openItemAmountWindow(svc, button, ground) : null,
 	);
+	if (slot && !ground) {
+		// "characters should auto-identify any item they receive" (:795–804)
+		const pc = svc.getPC();
+		const entry = getSlotItem(svc.gs, pc, slot);
+		if (!entry) return;
+		const item = svc.gs.gameData.getItem(entry.ItemResRef, true);
+		if (!item) return;
+		const enhancements = svc.gs.getVar?.("GUIEnhancements") ?? 0;
+		const nativeSlot = svc.gs.getGame().slotTable.querySlot(slot);
+		tryAutoIdentification(
+			svc,
+			pc,
+			item,
+			nativeSlot,
+			entry,
+			Boolean(enhancements & GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER),
+		);
+	}
 }
 
 function readSlot(svc, pc, slot, ground) {
@@ -422,6 +440,12 @@ export function openItemInfoWindow(svc, button, ground) {
 			readItemWindow(svc, pc, entry, nativeSlot, fn.spell);
 		});
 	} else if (!ground && fn.function & ITM_ACTIONS.STUFF) {
+		// GE_ALWAYS_OPEN_CONTAINER_ITEMS (:483–486): skip the page, open the store.
+		if ((svc.gs.getVar?.("GUIEnhancements") ?? 0) & GUI_ENHANCEMENTS.ALWAYS_OPEN_CONTAINER_ITEMS) {
+			svc.openBag(entry.ItemResRef, pc);
+			window.close();
+			return;
+		}
 		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 		use.setState(ButtonState.UNPRESSED);
 		// InventoryCommon.py:487–492 per-game strrefs.

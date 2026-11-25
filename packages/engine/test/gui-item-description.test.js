@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ControlAction } from "../src/core/GUI/Control.js";
 import { BitOp } from "../src/core/globals.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
 import {
@@ -14,6 +13,7 @@ import {
 } from "../src/core/Spellbook.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
+	bindItemSlotActions,
 	ITM_ACTIONS,
 	itemFunction,
 	openItemInfoWindow,
@@ -498,4 +498,95 @@ test("The identify chain marks items identified through spell or scroll (Invento
 	assert.equal(windows[9].getControl(0).state, 3); // ButtonState.DISABLED
 	windows[9].getControl(1).fn();
 	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the identify scroll was used");
+});
+
+test("GUIEnhancement bits: auto-identify on transfer and open-container passthrough", () => {
+	const actions = {};
+	const button = {
+		value: 4,
+		setAction(action, fn) {
+			actions[action] = fn;
+		},
+	};
+	const entry = makeSlotEntry("sw02");
+	const item = fakeItem("sw02", [{ features: [] }], [], { LoreToID: 99 });
+	const pc = {
+		getStat: (stat) => (stat === IE.IE_LORE ? 100 : 20),
+		inventory: {
+			getSlotItem: () => entry,
+			changeItemFlag: (_slot, flags, op) => {
+				if (op === BitOp.OR) entry.Flags |= flags;
+			},
+		},
+	};
+	const svc = {
+		gs: {
+			itemTypes: { checkItemType: () => false },
+			gameData: { getItem: () => item },
+			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
+			getVar: (name) => (name === "GUIEnhancements" ? 2 : 0), // GE_TRY_IDENTIFY_ON_TRANSFER
+		},
+		getPC: () => pc,
+	};
+	bindItemSlotActions(svc, button, 4, "inventory");
+	assert.ok(entry.Flags & IE_INV_ITEM.IDENTIFIED, "the transfer bit auto-identifies");
+
+	// GE_ALWAYS_OPEN_CONTAINER_ITEMS: the bag opens straight from the description page
+	const bagEntry = makeSlotEntry("bag01", IE_INV_ITEM.IDENTIFIED);
+	const bagItem = fakeItem("bag01", [{ features: [] }], [SLOT.BAG]);
+	const closed = [];
+	const opened = [];
+	const svc2 = {
+		gs: {
+			itemTypes: { checkItemType: (it, slot) => it._slots.includes(slot), canUseItemType: () => 1 },
+			gameData: {
+				getItem: () => bagItem,
+				exists: () => true,
+				getAnySprite: () => null,
+			},
+			resolveEffect: () => -1,
+			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
+			getVar: (name) => (name === "GUIEnhancements" ? 4 : 0),
+		},
+		getPC: () => ({
+			getStat: () => 20,
+			inventory: { getSlotItem: () => bagEntry, changeItemFlag: () => {} },
+		}),
+		loadWindow: () => {
+			const win = {
+				controls: {},
+				getControl(cid) {
+					if (!(cid in win.controls)) win.controls[cid] = control();
+					return win.controls[cid];
+				},
+				setEventProxy: () => {},
+				displayModal: () => {},
+				setFocused: () => {},
+				close: () => closed.push(true),
+			};
+			return win;
+		},
+		getString: (ref) => `str${ref}`,
+		refresh: () => {},
+		openBag: (ref) => opened.push(ref),
+		useItem: () => {},
+		isBG2OrEE: () => true,
+		isIWD2: () => false,
+		isPST: () => false,
+	};
+	function control() {
+		return {
+			text: "",
+			setText(t) {
+				this.text = t;
+			},
+			setState() {},
+			setFlags() {},
+			setPicture() {},
+			setAction() {},
+		};
+	}
+	openItemInfoWindow(svc2, { value: 4 }, false);
+	assert.deepEqual(opened, ["bag01"]);
+	assert.deepEqual(closed, [true]);
 });
