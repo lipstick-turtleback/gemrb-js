@@ -1182,3 +1182,131 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 	assert.equal(messages.isVisible(), true);
 	assert.equal(mapButton.state, ButtonState.UNPRESSED);
 });
+
+test("BG2:EE GUIW10 map page chains to the authored GUIWMAP travel pane", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
+}, async () => {
+	const {
+		bootEngine,
+		ButtonState,
+		CHUImporter,
+		ControlAction,
+		createWindowFromChu,
+		EventMgr,
+		extToType,
+		getScriptingView,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		toggleMapWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+		WorldMapControl,
+	} = await import("../src/index.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => eng.getButtonFont?.() ?? null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		chu,
+		chu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => eng.getButtonFont?.() ?? null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		isBG2OrEE: true,
+		isIWD2: false,
+		isBG1: false,
+		isPST: false,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => (name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : null),
+		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
+		gameControl: eng.control,
+		gamePause: () => 0,
+		// GemRB.GetWorldMap/CreateMovement/ExecuteString (GUIScript.cpp:2773–2789).
+		getWorldMap: (area) => eng.getWorldMap(area),
+		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
+		executeString: () => 0,
+	};
+
+	// Close stale aliases left by earlier tests (Window.cpp:38–39).
+	getScriptingView("WIN_TOP", 0)?.close();
+	getScriptingView("GUIMAP", 0)?.close();
+
+	toggleMapWindow(svc, menu.getControl(1));
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored map page");
+
+	// GUIMA.py:65 — the map page's World Map button opens GUIWMAP:0 once.
+	page.getControl(1).performAction(ControlAction.Click);
+	const travel = getScriptingView("WIN_TOP", 0);
+	assert.equal(travel?.windowId, 0, "authored travel pane (GUIMA.py:174)");
+	const wm = travel.getControl(4);
+	assert.ok(wm instanceof WorldMapControl, "control 4 replaced with the world map");
+	// GUIMA.py:134–142 — EE scroll buttons; center is 11.
+	assert.equal(travel.getControl(11)?.state, ButtonState.UNPRESSED);
+	assert.equal(eng.isPaused(), false, "the travel pane does not pause");
+
+	// Done reopens the map page (GUIMA.py:163–167).
+	travel.getControl(0).performAction(ControlAction.Click);
+	assert.equal(getScriptingView("WIN_TOP", 0)?.windowId, 2, "Done returns to the map page");
+});

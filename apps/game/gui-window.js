@@ -861,6 +861,11 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			}
 			return services.onLoadGame(slot);
 		},
+		// GemRB.GetWorldMap / CreateMovement / ExecuteString (GUIScript.cpp:2773–2789)
+		// — the GUIWMAP travel pane's kernel seams.
+		getWorldMap: (area) => eng.getWorldMap(area),
+		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
+		executeString: (text) => eng.evaluateString?.(null, text) ?? 0,
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),

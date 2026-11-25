@@ -126,7 +126,7 @@ import {
 	Verbal,
 } from "./core/Scriptable/Actor.js";
 import { CONT_DISABLED } from "./core/Scriptable/Container.js";
-import { TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
+import { CT, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
 import { resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
@@ -1159,6 +1159,28 @@ export async function bootEngine({
 	const registry = new OpcodeRegistry();
 	const gameRef = { game: null }; // filled below; service closures read it lazily
 	let worldMapArray = null; // WMP array loaded with the campaign (Interface::LoadGame)
+
+	/** Interface::GetWorldMap (Interface.cpp:1292–1302) — FindAndSetCurrentMap then
+	 * GetWorldMap(index). Shared by the game-control services and the boot API. */
+	function worldMapFor(area) {
+		if (!worldMapArray) return null;
+		const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
+		return worldMapArray.getWorldMap(idx);
+	}
+
+	/** GemRB.CreateMovement (GUIScript.cpp:2773–2789): TEAM_MOVEMENT games send
+	 * the whole party (CT_WHOLE), the rest only the members coming closer
+	 * (CT_GO_CLOSER); the current map drives MoveToNewArea (Map.cpp:258–354). */
+	function createMovement(area, entrance, direction = 0) {
+		const map = game.getCurrentArea();
+		if (!map) {
+			logger.warning("GUI", "CreateMovement: no current area for {}", area);
+			return false;
+		}
+		const everyone = hf(GFFlags.TEAM_MOVEMENT) ? CT.WHOLE : CT.GO_CLOSER;
+		map.moveToNewArea(area, entrance, direction >>> 0, everyone, null, game);
+		return true;
+	}
 	const fxctx = {
 		hasFeature: hf,
 		roll, // core->Roll(dice,sides,add) — NOT uniform RAND
@@ -2399,11 +2421,8 @@ export async function bootEngine({
 		getFirstSelectedPC: (forced) => game.getFirstSelectedPC(forced),
 		// Interface::GetWorldMap (Interface.cpp:1292–1302) — FindAndSetCurrentMap then
 		// GetWorldMap(index); the WMP array is loaded with the campaign (LoadGame).
-		getWorldMap: (area) => {
-			if (!worldMapArray) return null;
-			const idx = worldMapArray.findAndSetCurrentMap(area ?? game.currentArea);
-			return worldMapArray.getWorldMap(idx);
-		},
+		getWorldMap: worldMapFor,
+		createMovement,
 		swapOutArea: writeCachedArea,
 		loadMapResource: (name) => {
 			const record = cache.peekArea(name);
@@ -3776,6 +3795,9 @@ export async function bootEngine({
 		loadSavedGame,
 		getSaveGames: () => saveGames.getSaveGames(),
 		deleteSaveGame: (save) => saveGames.deleteSaveGame(save),
+		// GUIWMAP travel law needs these GemRB bindings on the boot API (r1072).
+		getWorldMap: worldMapFor,
+		createMovement,
 		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
 		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
 			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),

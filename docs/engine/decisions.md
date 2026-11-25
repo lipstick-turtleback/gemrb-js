@@ -2804,3 +2804,24 @@ loader mirrors that exactly.
 `gui-load.test.js` gained the stock BG2:EE pin: the screen opens as window 0 on
 the HUD manager, the cancel/load labels land (13727/15590), an empty slot list
 keeps the load row disabled with no confirm dialog, and Cancel closes it.
+
+## 2026-11-25 — round 1072: the GUIWMAP travel pane rides the HUD chain; GemRB.CreateMovement dug
+
+**Travel wiring (rule 13).** The engine `GUIMA.js` loader chain was already
+complete (`initMapWindow` binds control 1 → `openTravelWindow`,
+GUIMA.py:65; `OpenTravelMapWindow` = GUIWMAP:0, GUIMA.py:174–175), but the host
+`svc` never carried the world-map kernel, so the pane could not open on the
+HUD. `boot.js` now ports **GemRB.CreateMovement** (`GUIScript.cpp:2773–2789`):
+the binding — not `Map.cpp` — reads `TEAM_MOVEMENT` (`GFFlags:3`) and sends
+`CT_WHOLE` (3) for team-movement games, `CT_GO_CLOSER` (2) otherwise, onto the
+current map's `MoveToNewArea` (Map.cpp:258–354) with a null actor. Boot exposes
+`createMovement`/`getWorldMap` (Interface.cpp:1292–1302) once, shared with the
+game-control services; `gui-window.js` adds the `getWorldMap`, `createMovement`
+and `executeString` seams. No host stand-in existed for travel; nothing to
+delete.
+
+`gui-guima.test.js` gained the stock BG2:EE chain pin: the authored map page's
+World Map button opens GUIWMAP:0 behind the top-window law (control 4 replaced
+with the `WorldMapControl`, GUIMA.py:103), EE scroll button 11 lands unpressed
+(GUIMA.py:134–142), the pane does not pause, and Done reopens the map page
+(GUIMA.py:163–167).
