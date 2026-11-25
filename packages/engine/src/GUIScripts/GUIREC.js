@@ -10,7 +10,12 @@ import { ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBACol
 import { IE } from "../includes/ie_stats.js";
 import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { displayAC, getActorClassTitle, setCurrentDateTokens } from "./GUICommon.js";
+import {
+	displayAC,
+	getActorClassTitle,
+	isDualClassedDetailed,
+	setCurrentDateTokens,
+} from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "./GUIRECCommon.js";
 import { openLevelUpWindow } from "./LevelUp.js";
@@ -118,11 +123,10 @@ function openInformationWindow(actor, services) {
 	information.displayModal(ModalShadow.Gray);
 }
 
-/** OpenKitInfoWindow (GUIREC.py:172–210): the kit or class description. The
- * dual-class previous-kit branch is pending; single/multi-class use the current
- * class/kit description (clastext.DESCSTR / kitlist.HELP). */
+/** OpenKitInfoWindow (GUIREC.py:771–806): the kit or class description, with the
+ * dual-class branches assembling the previous and current class/kit texts. */
 export function openKitInfoWindow(actor, services) {
-	const { loadWindow, getString, gameData } = services;
+	const { loadWindow, getString, gameData, gs } = services;
 	// OpenKitInfoWindow (GUIREC.py:771–774): its own GUIREC pack, not the GUIW pack.
 	const window = loadWindow(24, "GUIREC");
 	if (!window) return;
@@ -134,18 +138,49 @@ export function openKitInfoWindow(actor, services) {
 	const kits = gameData.loadTable("kitlist", true);
 	const classRow = classText?.findTableValue("CLASSID", actor.getStat(IE.IE_CLASS)) ?? -1;
 	const className = classText?.getRowName(classRow) ?? "";
+	const descCol = classText?.getColumnIndex("DESCSTR") ?? -1;
+	const helpCol = kits?.getColumnIndex("HELP") ?? -1;
+	const classDesc = (row) => {
+		if (!classText || row < 0 || descCol < 0) return "";
+		const ref = classText.queryFieldAsStrRef(row, descCol);
+		return ref >= 0 ? getString(ref) : "";
+	};
+	const kitHelp = (row) => {
+		if (!kits || row < 0 || helpCol < 0) return "";
+		const ref = kits.queryFieldAsStrRef(row, helpCol);
+		return ref >= 0 ? getString(ref) : "";
+	};
 	const multi = classes?.queryFieldUnsigned(className, "MULTI") ?? 0;
+	// IsDualClassedDetailed (:779–799): status 1 = old kit, 2 = plain pair, 3 = new kit
+	const dual = isDualClassedDetailed(actor, true, gs?.tables ?? null);
 	const kit = actor.getStat(IE.IE_KIT) >>> 0;
 	const kitRow = (kit & 0xc000) === 0x4000 ? kit & 0xfff : 0;
-	let descRef = -1;
-	if (multi) {
-		descRef = classText?.queryFieldAsStrRef(classRow, classText.getColumnIndex("DESCSTR"));
-	} else if (kitRow && kits) {
-		descRef = kits.queryFieldAsStrRef(kitRow, kits.getColumnIndex("HELP"));
+	let text = "";
+	if (multi && dual[0] === 0) {
+		text = classDesc(classRow); // true multi class
+	} else if (dual[0]) {
+		// first (previous) kit or class (:787–791)
+		if (dual[0] === 1) {
+			const prevKit = kits?.getRowIndex(String(dual[5])) ?? -1;
+			text = kitHelp(prevKit);
+		} else {
+			text = classDesc(classText?.getRowIndex(dual[1]) ?? -1);
+		}
+		text += "\n\n";
+		if (dual[0] === 3) {
+			const newKit = kits?.getRowIndex(String(dual[5])) ?? -1;
+			text += kitHelp(newKit);
+		} else {
+			text += classDesc(classText?.getRowIndex(dual[2]) ?? -1);
+		}
+	} else if (kitRow) {
+		// GetValue(KitIndex, 3) — the HELP column by index (:796)
+		text =
+			kits?.queryFieldAsStrRef(kitRow, 3) >= 0 ? getString(kits.queryFieldAsStrRef(kitRow, 3)) : "";
 	} else {
-		descRef = classText?.queryFieldAsStrRef(classRow, classText.getColumnIndex("DESCSTR"));
+		text = classDesc(classRow);
 	}
-	window.getControl(0)?.setText(descRef >= 0 ? getString(descRef) : "");
+	window.getControl(0)?.setText(text);
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
 }

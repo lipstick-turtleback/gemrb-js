@@ -3460,3 +3460,18 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
   when the doll BAM exists. The Customize colour button opens the editor now.
 - **Pinned** in `gui-paperdoll.test.js`: picker row/offset, band re-selection,
   toggle-then-close picking band 9, Done saving all seven colour stats.
+
+## 2026-11-25 — round 1100: kit info window dual-class branches
+
+- `OpenKitInfoWindow` (GUIREC.py:771–806) now ports the full description law:
+  true multi class → `clastext.DESCSTR`; dual class → previous text
+  (status 1: `kitlist.HELP` of the old kit row; else `clastext.DESCSTR` of the
+  previous class) + "\n\n" + current text (status 3: kit HELP of the new kit;
+  else DESCSTR of the current class); unkitted single → DESCSTR; kitted single →
+  `kitlist.GetValue(KitIndex, 3)` — the HELP column by raw index (:796).
+  `isDualClassedDetailed` returns `[status, firstName, secondName, kitName, null,
+kitRowIndex]` (GUICommon.js:185–232); GUIREC passes `gs.tables` so hosts can
+  inject CommonTables.
+- **Dug law**: `TextArea::AppendText` treats a string containing `[` as **markup**
+  (`TextArea.cpp:464–467`) — the parser strips bracketed colour codes, so test
+  stubs (and any synthetic text) must avoid `[` unless markup is intended.

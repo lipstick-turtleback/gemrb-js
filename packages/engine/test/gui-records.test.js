@@ -764,3 +764,49 @@ test("The customize page gates on MC_EXPORTABLE and the game checks (GUIRECCommo
 	);
 	assert.equal(pst.getControl(9).text, "", "no biography button in PST");
 });
+
+test("the kit info window assembles the dual-class previous+current texts (GUIREC.py:779–799)", async () => {
+	const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
+	const manager = new WindowManager();
+	const win = manager.createWindow(24, new Region(0, 0, 300, 220));
+	const area = new TextArea(new Font(null, 10, 8), new Region(10, 10, 280, 180));
+	area.controlId = 0;
+	win.addSubview(area);
+	const done = new Button(new Region(10, 200, 60, 20));
+	done.controlId = 2;
+	win.addSubview(done);
+
+	const classText = {
+		findTableValue: (col, value) => (col === "CLASSID" ? Number(value) : -1),
+		getRowName: (i) => ["FIGHTER", "MAGE"][i] ?? "",
+		getRowIndex: (name) => (name === "FIGHTER" ? 0 : name === "MAGE" ? 1 : -1),
+		getColumnIndex: (col) => (col === "DESCSTR" ? 0 : -1),
+		queryFieldAsStrRef: (row) => 1000 + row,
+	};
+	const tables = {
+		Classes: {
+			findTableValue: (col, value) => (col === "MC_WAS_ID" && value === IE.MC_WAS_FIGHTER ? 0 : -1),
+			getRowName: () => "FIGHTER",
+			queryField: () => "17", // MULTI bits 1|5 (fighter + mage)
+			queryDefault: () => "*",
+			queryFieldUnsigned: (row, col) => (col === "MULTI" ? 0x11 : 0),
+		},
+		ClassText: classText,
+		KitList: null,
+	};
+	const pc = {
+		getStat: (stat) => (stat === IE.IE_MC_FLAGS ? IE.MC_WAS_FIGHTER : stat === IE.IE_CLASS ? 1 : 0),
+	};
+	openKitInfoWindow(pc, {
+		loadWindow: () => win,
+		// plain strings: TextArea treats "[" as markup (TextArea.cpp:464–467)
+		getString: (ref) => `d${ref}`,
+		gameData: {
+			loadTable: (name) =>
+				name === "clastext" ? classText : name === "classes" ? tables.Classes : null,
+		},
+		gs: { tables },
+	});
+	// dual status 2: previous class + blank line + current class (:787–795)
+	assert.equal(area.queryText(), "d1000\n\nd1001");
+});
