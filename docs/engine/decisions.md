@@ -3131,3 +3131,25 @@ Ported the remaining portrait law and deleted the DOM party rail:
   `.ga-*`/`.figure`/`.inv-side`/`.tiles`/`.tile`/`.pack`/`.qty`, `.win-foot`/`.hint`/
   `.weight`, `.gold`/`.msg` — plus their unused tokens (`--ui-gold`, `--ui-good`,
   `--ui-warn`, `--party-w`, `--dock-h`). The combat log docks at `bottom: 8px`.
+
+## 2026-11-25 — round 1085: portrait hover crash, host glyph rows, tooltip law dug
+
+- **`locateActor` crash fixed** (browser): `PortraitWindow` HoverBegin hands the
+  pcID, but `GameControl::SetLastActor` (GameControl.cpp:2808–2826) takes the
+  Actor — the host seam now resolves `eng.game.findPC(pcID)` and passes `null`
+  for HoverEnd (-1). (`lastActor.getGlobalID is not a function` gone.)
+- **Host glyph rows deleted** (rule 13): `paintPortraits` no longer rasterizes
+  the status-icon rows; the engine prints `Button.SetText` rows through
+  `DrawLabel` (Button.cpp:243–312). `paintGlyphs`/`glyphCanvas` and the stale
+  "DOM mirror painted" comment are removed; only the dead/HP tint remains as the
+  interim canvas overlay.
+- **Tooltip law dug** (Tooltip.cpp:13–128, Interface.cpp:1521–1541): BG2:EE
+  `TooltipBack = TOOLSCRL` (margin 5, speed 10). EE frames probed: paper pos(96,24)
+  182×46, left curl pos(0,24) 15×48, right curl pos(7,24) 15×48. `TooltipBackground::Draw`
+  clips the paper to `dp.x + leftW … dp.x + animationPos - 14` and slides `dp`
+  as the paper unrolls (`dp.x = rect.x + rect.w/2 − animationPos/2`); the ctor
+  Resets before `SetAnimationSpeed` lands, so the roll only starts on
+  `Tooltip::SetText` (:99). At the clamped `maxw` the right curl's raster
+  (xpos 7) lands **6px past** the paper's clipped edge — an upstream seam (the
+  paper's edge pixels are transparent there), not our bug. Pinned headlessly in
+  `gui-tooltip.test.js` (reset order, unroll clamp, steady geometry).

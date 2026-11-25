@@ -90,17 +90,6 @@ import {
 import { createCanvasVideo } from "@grb/platform-web/canvas-video";
 import { keyEventFromDom, modifiersFromDom } from "@grb/platform-web/input";
 
-function glyphCanvas(glyph) {
-	const { pixels, size } = glyph;
-	if (!pixels || size.w <= 0 || size.h <= 0) return null;
-	const canvas = document.createElement("canvas");
-	canvas.width = size.w;
-	canvas.height = size.h;
-	const clamped = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length);
-	canvas.getContext("2d").putImageData(new ImageData(clamped, size.w, size.h), 0, 0);
-	return canvas;
-}
-
 const labelFontCache = new WeakMap();
 let nextLabelFont = 0;
 
@@ -935,7 +924,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	const hudServices = hud && {
 		...hud,
 		// GameControlLocateActor (GameControl.cpp:1211–1220) → the host's locate seam.
-		locateActor: (pcID) => hud.locatePortrait?.(pcID),
+		// GameControl::SetLastActor (GameControl.cpp:2808–2826) takes the Actor;
+		// HoverEnd passes -1 (no actor → clears the highlight).
+		locateActor: (pcID) => hud.locatePortrait?.(pcID >= 0 ? eng.game.findPC(pcID) : null),
 		// PortraitWindow.py:325–351 SetIcons reads the dialog/store vars; the
 		// level-up icon comes from LUCommon.CanLevelUp (core/LevelUp.js port).
 		getVar: (name) => eng.guiScript.getVar(name),
@@ -1042,20 +1033,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		};
 	}
 
-	// Interim host overlay (retires when the engine draws these): the dead
-	// tint, the red HP damage flash and the status-icon rows that the DOM
-	// mirror painted per portrait (PortraitWindow.py:27–81, 239–250).
-	const glyphCache = new WeakMap();
-	const paintGlyphs = (ctx, font, text, x, y) => {
-		let penX = x;
-		for (const ch of text) {
-			const glyph = font.getGlyph(ch.charCodeAt(0));
-			if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
-			const bitmap = glyphCache.get(glyph);
-			if (bitmap) ctx.drawImage(bitmap, penX, y + glyph.pos.y);
-			penX += glyph.size.w;
-		}
-	};
+	// Interim host overlay (retires when the engine draws it): the dead tint
+	// and the red HP damage flash per portrait (PortraitWindow.py:27–81).
 	const paintPortraits = (ctx) => {
 		if (!partyWin.isVisible()) return;
 		for (const ctrl of partyWin.controls) {
@@ -1073,14 +1052,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 				ctx.fillStyle = "#a0000099";
 				ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
 			}
-			// Status icon rows stack bottom-up (PortraitWindow.py:239–250).
-			if (ctrl.font) {
-				const lineHeight = ctrl.font.LineHeight;
-				const top = body.y + body.h - lineHeight * ctrl.portrait.icons.length;
-				ctrl.portrait.icons.forEach((icons, row) => {
-					paintGlyphs(ctx, ctrl.font, icons, body.x + 2, top + row * lineHeight);
-				});
-			}
+			// Effect glyphs are drawn by the engine: Button.SetText rows print through
+			// DrawLabel (Button.cpp:243–312) in the States font (r1083).
 		}
 	};
 
