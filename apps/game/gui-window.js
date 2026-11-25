@@ -68,6 +68,7 @@ import {
 	setCurrentDateTokens,
 	TextContainer,
 	TextEditFlags,
+	toggleInventoryWindow,
 	toggleJournalWindow,
 	toggleMapWindow,
 	toggleOptionsWindow,
@@ -815,6 +816,28 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// already restored persisted values into eng.dictionary.
 		getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 		setOption: (name, value) => eng.setGameplayOption(name, value),
+		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
+		getPC: () => eng.game.getSelectedPCSingle(),
+		vars: eng.dictionary,
+		getWindow: () => getScriptingView("WIN_INV", 0),
+		refresh: () => {
+			const win = getScriptingView("WIN_INV", 0);
+			if (win) updateInventoryWindow(win, windowServices);
+		},
+		inCombat: () => eng.evaluateString?.("ActuallyInCombat()") ?? false,
+		useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
+		setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
+		openBag: (ref, pc) => {
+			if (!services.onOpenBag) {
+				mainLogger.warning(
+					"GUI",
+					"InventoryCommon.openBag: host store seam is unavailable for {}",
+					ref,
+				);
+				return false;
+			}
+			return services.onOpenBag(ref, pc);
+		},
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
@@ -919,7 +942,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"GUIMA.ToggleMapWindow": (btn) => toggleMapWindow(windowServices, btn ?? null),
 		// GUIJRNL.py:253 — the authored journal page pauses behind the top-window law.
 		"GUIJRNL.ToggleJournalWindow": (btn) => toggleJournalWindow(windowServices, btn ?? null),
-		"GUIINV.ToggleInventoryWindow": () => hud.invoke("inventory"),
+		// bg2/GUIINV.py:124 — the authored inventory page pauses behind the top-window law.
+		"GUIINV.ToggleInventoryWindow": (btn) => toggleInventoryWindow(windowServices, btn ?? null),
 		"GUIREC.ToggleRecordsWindow": () => hud.invoke("record"),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
 		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
@@ -1013,6 +1037,11 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// GUIOPT.py menu control 7 — the authored options page.
 		toggleOptions(btn = menuWin.getControl(7)) {
 			return keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn);
+		},
+		// bg2/GUIINV.py:124 — the authored inventory page (no menu button; the
+		// hotkey and portrait-button paths reach it with no pressed button).
+		toggleInventory(btn = null) {
+			return keymapHandlers["GUIINV.ToggleInventoryWindow"](btn);
 		},
 		getTopWindow,
 		hasTopWindow,

@@ -2676,3 +2676,38 @@ deviation.
 the real `GUIW10` menu control, the Gameplay pane opens modally with its help
 control, Done closes it and fires the config save, and toggling again restores
 pause, HUD visibility and the unpressed button.
+
+## 2026-11-25 — round 1068: the authored inventory page pauses behind the top-window law; the WIN_INV alias lands
+
+**Inventory wiring (rule 13).** `GUIINV.ToggleInventoryWindow` was a host
+`hud.invoke("inventory")` warning row; it now calls the engine
+`toggleInventoryWindow` — `bg2/GUIINV.py:124–125`'s
+`CreateTopWinLoader(2, "GUIINV", ToggleWindow/OpenWindowOnce, InitInventoryWindow,
+UpdateInventoryWindow, True)` — so the authored `GUIINV:2` page opens paused,
+declutters the HUD and updates slots on selection. `menuActions.inventory` routes
+through `hudCanvas.toggleInventory()` (the DOM harness keeps its fallback without
+the HUD canvas). `windowServices` gained the InventoryCommon seams: `getPC`,
+`vars` (the shared GUI dictionary), `getWindow`, `refresh`, `inCombat`,
+`useItem`, `setGlobal` and `openBag` (a thin host seam into the store flow; a
+missing seam logs, rule 12).
+
+**Alias law dug (rule 11).** `GUIINV.py:27` aliases the inventory window as
+`WIN_INV`; the engine port had no alias, so `InventoryCommon.getWindow()` found
+nothing and `updateSlot` crashed when the loader's selection handler ran before
+`SetTopWindow`. `InitInventoryWindow` now calls `viewAddAlias(window,
+"WIN_INV", 0, true)` and the host seam reads that alias — upstream's lookup
+order, not a host workaround. The same pack-alias stale-window hygiene applies
+to the live pin (closing a leftover alias from earlier tests,
+`Window.cpp:38–39`).
+
+**Action bar Thieving re-checked.** The authored bar already binds
+`ActionThievingPressed` through `setupControls`' action row and
+`SetActionIcon` handler resolution (`ActionsWindow.py:1245–1252, 1259–1321`);
+`gui-hud.test.js` pins its tooltip. Boot-plan item 7's "no Thieving button"
+claim was stale — the remaining bar gap is only the World Map travel pane
+(`GUIWMAP:0`, which needs `Map::CreateMovement`).
+
+`gui-inventory.test.js` gained the stock BG2:EE pin: the page opens paused from
+the loader, the game window is disabled, the HUD declutters, the EE message text
+area (control 64) and the locked paperdoll exist, the name label fills, and
+toggling again restores pause, visibility and focus.

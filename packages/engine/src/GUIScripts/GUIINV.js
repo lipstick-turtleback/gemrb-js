@@ -3,6 +3,7 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_LEFT,
@@ -23,6 +24,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getActorClassTitle } from "./GUICommon.js";
+import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	bindItemSlotActions,
 	createButtonLabel,
@@ -39,6 +41,8 @@ const groundSlots = (svc) => 5 + (svc.isEE ? 3 : 0);
 
 /** InitInventoryWindow (GUIINV.py:23–103). */
 export function initInventoryWindow(window, svc) {
+	// GUIINV.py:27 — the inventory window's scripting alias.
+	viewAddAlias(window, "WIN_INV", 0, true);
 	// info label, game paused, etc: the EEs use a text area instead of a label
 	window.msgSys = window.getControl(svc.isEE ? 64 : 0x1000003f) ?? null;
 	window.msgSys?.setText?.("");
@@ -122,6 +126,35 @@ export function updateInventoryWindow(window, svc) {
 /** Close handler: InventoryClosed (InventoryCommon.py:32–43). */
 export function closeInventoryWindow(svc) {
 	inventoryClosed(svc);
+}
+
+/** ToggleInventoryWindow (bg2/GUIINV.py:124) — top window 2, pausing. The
+ * pressed button arrives through the keymap's RunFunction seam (GUIScript.cpp
+ * passes it); GUIINV.py declares none, but CreateTopWinLoader's closure takes it
+ * for OPTBTN. */
+export function toggleInventoryWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIINV",
+		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
+		(window) => initInventoryWindow(window, svc),
+		(window) => updateInventoryWindow(window, svc),
+		true,
+	)(button);
+}
+
+/** OpenInventoryWindow (bg2/GUIINV.py:125) — open once, pausing. */
+export function openInventoryWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIINV",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(window) => initInventoryWindow(window, svc),
+		(window) => updateInventoryWindow(window, svc),
+		true,
+	)(button);
 }
 
 /** RefreshInventoryWindow (GUIINV.py:132–226): labels and the ground pile, keeping TopIndex. */

@@ -1447,7 +1447,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			gameUI.close?.("spells");
 			canvas.focus({ preventScroll: true });
 		},
-		inventory: () => openTopWindow("inventory"),
+		inventory: () => hudCanvas?.toggleInventory() ?? openTopWindow("inventory"),
 		record: () => openTopWindow("record"),
 		options: () => hudCanvas?.toggleOptions() ?? openTopWindow("options"),
 		journal: () => hudCanvas?.toggleJournal(),
@@ -1573,6 +1573,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			onSave: () => openSaveMenu(),
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
+			// InventoryCommon.openBag — a container opens the authored store pane.
+			onOpenBag: (ref, actor) => void openAuthoredStore(ref, actor, true),
 		});
 		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);

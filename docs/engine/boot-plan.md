@@ -187,8 +187,9 @@ and live use over new transcription.
    subview) and pointer hover, press and drag already reach the WindowManager
    chain (window-level mousemove tap + the preview overlays' captured press/move
    dispatch; `DrawCursor` draws the mode cursor, `specs/thieving.md`). Remaining:
-   a Thieving button in the authored action bar — the DOM bar carries quick
-   weapons, items and spells only.
+   the World Map travel pane (`GUIWMAP:0`), which still needs `Map::CreateMovement`
+   ported (the Thieving button already rides `setupControls`' action row —
+   `ActionsWindow.py:1245–1252, 1259–1321`).
 
 ## Archive
 

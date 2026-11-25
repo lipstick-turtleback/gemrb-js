@@ -946,7 +946,9 @@ export {
 export {
 	closeInventoryWindow,
 	initInventoryWindow,
+	openInventoryWindow,
 	refreshInventoryWindow,
+	toggleInventoryWindow,
 	updateInventoryWindow,
 } from "./GUIScripts/GUIINV.js";
 export {
