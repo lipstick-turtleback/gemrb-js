@@ -20,6 +20,8 @@ import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
+import { openPortraitWindow } from "./GUIPortraitCommon.js";
+
 const DEFAULT_BIOGRAPHY = 33347;
 
 function bindButton(window, id, text, onPress) {
@@ -42,7 +44,7 @@ export function openCustomizeWindow(actor, services) {
 	const pending = (name) => () =>
 		Log(LogLevel.WARNING, "GUIRECCommon", "{} is pending (GUIRECCommon.py:115–128)", name);
 
-	const portrait = bindButton(window, 0, getString(11961), pending("OpenPortraitSelectWindow"));
+	const portrait = bindButton(window, 0, getString(11961), () => openPortraitWindow(services));
 	const sound = bindButton(window, 1, getString(10647), () => openSoundWindow(services));
 	// The colour button exists only outside IWD2 (:77–83); its PaperDoll window is pending.
 	if (!isIWD2) {

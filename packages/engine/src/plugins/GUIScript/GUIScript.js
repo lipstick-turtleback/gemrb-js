@@ -48,6 +48,8 @@ import { log as Log } from "../../core/Logging/Logging.js";
 import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
+import { PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
+import { SCR } from "../../core/Scriptable/Scriptable.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { EndsWithFilter } from "../../core/System/FileFilters.js";
 import { DirectoryIterator } from "../../core/System/VFS.js";
@@ -1176,6 +1178,53 @@ export function getPlayerPortrait(gs, partyID, which = 0) {
 		Sprite: actor.copyPortrait(which) ?? null,
 		ResRef: which ? actor.SmallPortrait : actor.LargePortrait,
 	};
+}
+
+/** GemRB.FillPlayerInfo (GUIScript.cpp:6294–6379) — apply the chosen portraits,
+ * rebuild the animation id (avprefix chain), optionally clear the chargen PCStats
+ * (keeping away-time, happiness, sound folder/set and portrait states), drop the
+ * hover flag, and force-reinit the action bar. */
+export function fillPlayerInfo(gs, actor, portrait1 = null, portrait2 = null, clear = 0) {
+	if (!actor) {
+		scriptError("FillPlayerInfo", "no actor for the party slot");
+		return false;
+	}
+	if (portrait1) actor.setPortrait(portrait1, 1);
+	if (portrait2) actor.setPortrait(portrait2, 2);
+
+	const code = actor.updateAnimationID(false);
+	if (code === -1) {
+		scriptError("FillPlayerInfo", "avprefix table contains no entries.");
+	} else if (code === -2) {
+		scriptError("FillPlayerInfo", "Couldn't load avprefix table.");
+	} else if (code === -3) {
+		scriptError("FillPlayerInfo", "Couldn't load an avprefix subtable.");
+	}
+
+	// clear several fields (only useful for chargen; upstream notes it matters in
+	// iwd2 today) — fixes random action-bar mess, kill stats, join time (:6357–6372)
+	if (clear) {
+		const old = actor.PCStats;
+		if (old) {
+			const fresh = new PCStatsStruct();
+			fresh.AwayTime = old.AwayTime;
+			fresh.unknown10 = old.unknown10;
+			fresh.Happiness = old.Happiness;
+			fresh.SoundFolder = old.SoundFolder;
+			fresh.States = old.States;
+			fresh.SoundSet = old.SoundSet;
+			actor.PCStats = fresh;
+		}
+	}
+
+	actor.setOver(false);
+	actor.initButtons(actor.getActiveClass?.() ?? 0, true);
+
+	// what about multiplayer? (:6375–6378)
+	if (actor.InParty === 1 && gs.hasFeature?.(GFFlags.HAS_DPLAYER)) {
+		actor.setScript("DPLAYER3", SCR.DEFAULT, false);
+	}
+	return true;
 }
 
 /** SetLeavePartyDialogFile (Actions.cpp:3676–3695) — swap the dialog to the

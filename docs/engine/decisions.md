@@ -3407,3 +3407,28 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
 - **Pinned** in `gui-script-window.test.js`: option order/texts (None,
   title+desc double newline, custom via token), preview on Select, Done applying
   `[custom1, SCR.CLASS, true]`.
+
+## 2026-11-25 — round 1098: the portrait sub-window and FillPlayerInfo
+
+- **FillPlayerInfo** (`GUIScript.cpp:6294–6379`) is ported as a plugin wrapper:
+  `Actor::SetPortrait` for both sizes (`Actor.js:8119–8129`), `updateAnimationID(false)`
+  with the three upstream avprefix error messages surfaced (rule 12), the `clear`
+  PCStats reset keeping away-time/unknown10/happiness/sound folder+set/portrait
+  states (`:6357–6372`), `setOver(false)`, forced `initButtons`, and the
+  `HAS_DPLAYER` → `DPLAYER3` default-slot script for party slot 1 (`:6375–6378`).
+- **GUIPortraitCommon** authored (`GUIPortraitCommon.py`) for the GUIREC appearance
+  mode: window 18 with `PICTURE|NO_IMAGE` locked preview, radio left/right buttons
+  cycling through the **PICTURES** table skipping other genders (`PortraitNext/Prev`,
+  `:213–233`), the current row found by stripping the size suffix (`FindPortraitRow`,
+  `:144–154` — note upstream strips lowercase `m/s` only, so EE resrefs arrive
+  lowercase), preview drawn as row name + `PortraitSuffix["set"]` (`:420–425`),
+  Cancel (13727 MakeEscape), Custom (17545), Done applying **FillPlayerInfo** with
+  the `large`/`small` suffixes (`PortraitApplySelection`, `:273–286`).
+- **PortraitCustomPress** (`:339–406`) lands with it: window 19, blank picture
+  previews, the two `CHR_PORTRAITS` lists (mode 1 = medium `M`, mode 0 = small `S`)
+  with `Row1`/`Row2` dict bindings, the `PortraitCommonCustom` relabel/preview law
+  (`:289–337`) including the RowVar==RowCount "no selection yet" guard, Done disabled
+  until a pair exists, Cancel keeping the appearance window open (abort).
+- **Pinned** in `gui-portrait-window.test.js`: row lookup from the current resref,
+  gender-skipping cycling, Done applying `[p0M, p0S]` + `setOver(false)` + forced
+  `initButtons`, window closing.
