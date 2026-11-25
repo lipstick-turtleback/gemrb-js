@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
-import { getActorClassTitle, setCurrentDateTokens } from "./GUICommon.js";
+import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
+import { getCommonTables } from "./CommonTables.js";
+import { displayAC, getActorClassTitle, setCurrentDateTokens } from "./GUICommon.js";
+import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "./GUIRECCommon.js";
 import { openLevelUpWindow } from "./LevelUp.js";
 
@@ -154,6 +161,13 @@ function exportable(actor) {
  * The level-up/export/dual-class/reform/kit buttons get their labels and enable states
  * (UpdateRecordsWindow, GUIREC.py:88–115); their flows cross thin host seams pending the
  * authored LevelUp/DualClass/Export windows. */
+/** A capability seam: core ports return {can, reason}; hosts may pass a boolean. */
+function capability(fn, actor) {
+	const result = fn?.(actor);
+	if (result === undefined || result === null) return false;
+	return typeof result === "boolean" ? result : Boolean(result.can);
+}
+
 export function bindRecordsWindow(window, actor, services) {
 	const { getString } = services;
 	const button = (id, label, onClick, enabled = true) => {
@@ -167,11 +181,168 @@ export function bindRecordsWindow(window, actor, services) {
 	button(1, 11946, () => openInformationWindow(actor, services));
 	button(50, 10645, () => openCustomizeWindow(actor, services));
 	// level-up (GUIREC.py:43–46,106–111)
-	button(37, 7175, () => openLevelUpWindow(actor, services), services.canLevelUp?.(actor) ?? false);
+	button(
+		37,
+		7175,
+		() => openLevelUpWindow(actor, services),
+		capability(services.canLevelUp, actor),
+	);
 	// export (GUIREC.py:63–66,92–97)
 	button(36, 13956, () => openExportWindow(actor, services), exportable(actor));
 	// dual-class / reform party / kit info: labels set, flows pending
-	button(0, 7174, () => services.onDualClass?.(actor), services.canDualClass?.(actor) ?? false);
+	button(0, 7174, () => services.onDualClass?.(actor), capability(services.canDualClass, actor));
 	button(51, 16559, () => services.onReformParty?.(actor));
 	button(52, 61265, () => openKitInfoWindow(actor, services));
+}
+
+/** GetStatColor (GUIREC.py:234–241): modified vs base stat highlight. */
+function getStatColor(actor, stat) {
+	const a = actor.getStat(stat);
+	const b = actor.getBase(stat);
+	if (a === b) return ColorWhite;
+	if (a < b) return ColorYellow;
+	return ColorGreen;
+}
+
+let recordsLastPC = null;
+
+/** UpdateRecordsWindow (GUIREC.py:88–215): button eligibility, portrait, labels,
+ * stat colours, race/alignment/gender, and the description on PC change. */
+export function updateRecordsWindow(window, svc) {
+	const pc = svc.getPC?.();
+	if (!pc) {
+		// Upstream GetSelectedPCSingle returns 0 and the labels crash; rule 12 names it.
+		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
+		return;
+	}
+	const enable = (id, on) =>
+		window.getControl(id)?.setState(on ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	enable(36, exportable(pc));
+	enable(0, capability(svc.canDualClass, pc));
+	enable(37, capability(svc.canLevelUp, pc));
+
+	window.getControl(0x1000000e)?.setText(pc.getName());
+
+	// Portrait (GUIREC.py:112–121). The CHU control already carries its frame art;
+	// upstream's NOPORTMD/NOPORTLG background sprite is not ported (Button.cpp:598
+	// takes only the sprite), so the authored control background shows instead.
+	const portrait = window.getControl(2);
+	if (portrait) {
+		portrait.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
+		portrait.setState(ButtonState.LOCKED);
+		const info = getPlayerPortrait(svc.gs, pc.InParty, 0);
+		portrait.setPicture(info?.Sprite ?? null);
+	}
+
+	displayAC(pc, window, 0x10000028, svc);
+
+	const hpNow = window.getControl(0x10000029);
+	if (hpNow) {
+		hpNow.setText(String(pc.getStat(IE.IE_HITPOINTS)));
+		hpNow.setTooltip(svc.getString(17184));
+	}
+	const hpMax = window.getControl(0x1000002a);
+	if (hpMax) {
+		hpMax.setText(String(pc.getStat(IE.IE_MAXHITPOINTS)));
+		hpMax.setTooltip(svc.getString(17378));
+	}
+
+	// Stats (GUIREC.py:139–171): the 18/xx strength form, coloured by base delta.
+	const str = pc.getStat(IE.IE_STR);
+	const strExtra = pc.getStat(IE.IE_STREXTRA);
+	const setStat = (id, text, stat) => {
+		const label = window.getControl(id);
+		if (!label) return;
+		label.setText(String(text));
+		// Label.SetColors (Label.cpp:45) on CHU labels; Button.SetTextColor elsewhere.
+		if (label.setColors) label.setColors(getStatColor(pc, stat), ColorBlack);
+		else label.setTextColor?.(getStatColor(pc, stat));
+	};
+	setStat(
+		0x1000002f,
+		// "%d/%02d" (GUIREC.py:141–142): the two-digit strength form.
+		strExtra > 0 && str === 18 ? `${str}/${String(strExtra % 100).padStart(2, "0")}` : str,
+		IE.IE_STR,
+	);
+	setStat(0x10000009, pc.getStat(IE.IE_DEX), IE.IE_DEX);
+	setStat(0x1000000a, pc.getStat(IE.IE_CON), IE.IE_CON);
+	setStat(0x1000000b, pc.getStat(IE.IE_INT), IE.IE_INT);
+	setStat(0x1000000c, pc.getStat(IE.IE_WIS), IE.IE_WIS);
+	setStat(0x1000000d, pc.getStat(IE.IE_CHR), IE.IE_CHR);
+
+	window.getControl(0x10000030)?.setText(getActorClassTitle(pc, svc.gameData, svc.getString));
+
+	const tables = getCommonTables();
+	// Race (GUIREC.py:178–181): racetext row ID == race stat, NAME column.
+	if (tables?.Races) {
+		const row = tables.Races.findTableValue("ID", String(pc.getStat(IE.IE_RACE)));
+		if (row >= 0) {
+			const name = tables.Races.queryField(row, "NAME");
+			window.getControl(0x1000000f)?.setText(svc.getString(Number(name)));
+		}
+	} else {
+		Log(LogLevel.WARNING, "GUIScript", "Records window: racetext table is not loaded");
+	}
+
+	// Alignment (GUIREC.py:184–187): aligns column 3 holds the alignment value.
+	const aligns = tables?.Aligns;
+	if (aligns) {
+		let row = -1;
+		for (let i = 0; i < aligns.getRowCount(); i++) {
+			if (Number(aligns.queryField(i, 3)) === pc.getStat(IE.IE_ALIGNMENT)) {
+				row = i;
+				break;
+			}
+		}
+		if (row >= 0) window.getControl(0x10000010)?.setText(aligns.queryField(row, 0));
+	} else {
+		Log(LogLevel.WARNING, "GUIScript", "Records window: aligns table is not loaded");
+	}
+
+	// Gender (GUIREC.py:189–193): 7198 male, 7199 female.
+	window.getControl(0x10000011)?.setText(svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 7198 : 7199));
+
+	if (recordsLastPC !== pc.InParty) {
+		recordsLastPC = pc.InParty;
+		updateActorDescription(window, pc, svc.getString);
+	}
+}
+
+/** ToggleRecordsWindow (GUIREC.py:218) — top window 2, pausing; the pressed
+ * menu button arrives through the keymap seam (GUIScript.cpp passes it). */
+export function toggleRecordsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIREC",
+		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
+		(window) => initRecordsWindow(window, svc),
+		(window) => updateRecordsWindow(window, svc),
+		true,
+	)(button);
+}
+
+/** OpenRecordsWindow (GUIREC.py:219) — open once, pausing. */
+export function openRecordsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIREC",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(window) => initRecordsWindow(window, svc),
+		(window) => updateRecordsWindow(window, svc),
+		true,
+	)(button);
+}
+
+/** InitRecordsWindow (GUIREC.py:33–74): bind the buttons, then the description. */
+function initRecordsWindow(window, svc) {
+	const pc = svc.getPC?.();
+	if (!pc) {
+		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
+		return;
+	}
+	bindRecordsWindow(window, pc, svc);
+	updateActorDescription(window, pc, svc.getString);
+	recordsLastPC = pc.InParty;
 }

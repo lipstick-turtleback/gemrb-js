@@ -470,3 +470,156 @@ for (const [edition, install, env] of [
 		assert.equal(manager.modalWindow(), null, "Done closes the window");
 	});
 }
+
+test("BG2:EE stock GUIREC opens behind the top-window law and fills the record labels", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		CHUImporter,
+		getScriptingView,
+		selectionChanged,
+		SV_HEIGHT,
+		SV_WIDTH,
+		toggleRecordsWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowPosition,
+	} = await import("@grb/engine");
+	const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	const hudChu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const createHudWindow = (id) =>
+		createWindowFromChu(
+			hudChu,
+			hudChu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				hasFeature: eng.gameData.services.hasFeature,
+			},
+		);
+	const menu = createHudWindow(0);
+	const actions = createHudWindow(3);
+	const messages = createHudWindow(12);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+	messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+	viewAddAlias(actions, "ACTWIN", 0, true);
+	viewAddAlias(messages, "MSGWIN", 0, true);
+	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	// A fresh PC has alignment 0 (no aligns row); the stock label needs a real value.
+	fighter.setBase(IE.IE_ALIGNMENT, 0x22);
+	eng.game.joinParty(fighter);
+	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
+
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+		return eng.isPaused() ? 1 : 0;
+	};
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => views[name] ?? null,
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIREC", pos),
+		gamePause,
+		getPC: () => eng.game.getSelectedPCSingle(),
+		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
+		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
+		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
+		updatePortraitWindow: () => false,
+		closeContainerWindow: () => false,
+		playSound: () => false,
+	};
+	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
+
+	// Clear a stale GUIREC alias left by earlier tests (Window.cpp:38–39).
+	getScriptingView("GUIREC", 2)?.close();
+
+	toggleRecordsWindow(svc, menu.getControl(4));
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored records page");
+	assert.equal(eng.isPaused(), true, "GUIREC.py:218 pauses");
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(actions.isVisible(), false);
+	assert.equal(messages.isVisible(), false);
+	assert.equal(menu.getControl(4).state, ButtonState.SELECTED);
+
+	// UpdateRecordsWindow labels (GUIREC.py:98–193).
+	assert.equal(page.getControl(0x1000000e)?.text, fighter.getName(), "name label");
+	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
+	assert.match(page.getControl(0x10000028)?.text ?? "", /^\d+$/, "AC label numeric");
+	assert.equal(page.getControl(0x10000029)?.text, String(fighter.getStat(IE.IE_HITPOINTS)));
+	assert.equal(page.getControl(0x1000002a)?.text, String(fighter.getStat(IE.IE_MAXHITPOINTS)));
+	assert.equal(page.getControl(0x1000002f)?.text, String(fighter.getStat(IE.IE_STR)));
+	assert.ok(page.getControl(0x1000000f)?.text.length > 0, "race label filled");
+	assert.ok(page.getControl(0x10000010)?.text.length > 0, "alignment label filled");
+	assert.equal(page.getControl(0x10000011)?.text, eng.getString(7198), "gender label");
+	assert.ok(page.getControl(0x10000030)?.text.length > 0, "class title filled");
+	assert.ok(page.getControl(45)?.text.length > 0, "stat overview filled");
+
+	toggleRecordsWindow(svc, null);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+	assert.equal(actions.isVisible(), true);
+	assert.equal(messages.isVisible(), true);
+	assert.equal(menu.getControl(4).state, ButtonState.UNPRESSED);
+});

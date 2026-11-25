@@ -1448,7 +1448,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			canvas.focus({ preventScroll: true });
 		},
 		inventory: () => hudCanvas?.toggleInventory() ?? openTopWindow("inventory"),
-		record: () => openTopWindow("record"),
+		record: () => hudCanvas?.toggleRecords() ?? openTopWindow("record"),
 		options: () => hudCanvas?.toggleOptions() ?? openTopWindow("options"),
 		journal: () => hudCanvas?.toggleJournal(),
 		map: () => hudCanvas?.toggleMap(),

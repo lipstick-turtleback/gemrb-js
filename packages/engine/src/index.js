@@ -921,7 +921,12 @@ export {
 	replaceSubview,
 	ViewType,
 } from "./GUIScripts/GUIClasses.js";
-export { getWindowPack, setCurrentDateTokens } from "./GUIScripts/GUICommon.js";
+export {
+	displayAC,
+	getACStyleBonus,
+	getWindowPack,
+	setCurrentDateTokens,
+} from "./GUIScripts/GUICommon.js";
 export {
 	buttonDragDestHandler,
 	buttonDragSourceHandler,
@@ -1007,7 +1012,10 @@ export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
 export {
 	bindRecordsWindow,
 	openKitInfoWindow,
+	openRecordsWindow,
+	toggleRecordsWindow,
 	updateActorDescription,
+	updateRecordsWindow,
 } from "./GUIScripts/GUIREC.js";
 export { bindSaveWindow } from "./GUIScripts/GUISAVE.js";
 export {

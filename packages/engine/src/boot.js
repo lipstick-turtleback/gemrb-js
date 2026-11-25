@@ -145,6 +145,7 @@ import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
+import { loadCommonTables } from "./GUIScripts/CommonTables.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
@@ -3133,6 +3134,14 @@ export async function bootEngine({
 		runKeymapFunction: (moduleName, functionName, button) =>
 			runKeymapFunction(moduleName, functionName, button),
 	};
+
+	// GUICommon.py:18 — importing the GUI script layer runs CommonTables.Load()
+	// once; booting the GUI facade is the engine's equivalent moment (r1069).
+	loadCommonTables({
+		loadTable: (name, silent) => gameData.loadTable(name, silent),
+		hasResource: (name, type, silent = true) => gameData.exists(name, type, silent),
+		gameType,
+	});
 
 	/** GemRB_RestParty (GUIScript.cpp:11597–11635): CanPartyRest decides, the
 	 * reason becomes ErrorMsg; a runnable rest uses only Area|NoRepeats and

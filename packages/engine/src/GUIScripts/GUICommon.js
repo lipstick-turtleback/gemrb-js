@@ -77,6 +77,42 @@ export function getRaceRowName(actor, race = -1, tables = null, isIWD2Game = fal
 	return t.Races.getRowName(raceIndex);
 }
 
+/** GetACStyleBonus (GUICommon.py:778–793): the stylbonu.2da AC bonus for the
+ * current combat style. The combat-details seam comes from the host-facing
+ * report (`boot.js` combatDetails), mirroring GemRB's GetCombatDetails(pc, 0). */
+const W_STYLE_ROWS = {
+	[IE.IE_PROFICIENCY2WEAPON]: "TWOWEAPON",
+	[IE.IE_PROFICIENCY2HANDED]: "TWOHANDED",
+	[IE.IE_PROFICIENCYSINGLEWEAPON]: "SINGLEWEAPON",
+	[IE.IE_PROFICIENCYSWORDANDSHIELD]: "SWORDANDSHIELD",
+};
+
+export function getACStyleBonus(actor, gameData, combatDetails) {
+	const cd = combatDetails?.(actor, 0) ?? null;
+	// GetCombatDetails returns an empty report for dead actors (CombatDetails.js).
+	if (!cd || Object.keys(cd).length === 0) return 0;
+	const stat = cd.Style % 1000;
+	const stars = Math.floor(cd.Style / 1000);
+	if (stat === 0) return 0;
+	const rowName = W_STYLE_ROWS[stat];
+	if (!rowName) return 0;
+	const styleTable = gameData.loadTable("stylbonu", true);
+	if (!styleTable) return 0;
+	return styleTable.queryFieldSigned(`${rowName}-${stars}`, "AC");
+}
+
+/** DisplayAC (GUICommon.py:772–777): AC + style bonus on the record label. */
+export function displayAC(actor, window, labelId, svc) {
+	const label = window.getControl(labelId);
+	if (!label) return;
+	label.setText(
+		String(
+			actor.getStat(IE.IE_ARMORCLASS) + getACStyleBonus(actor, svc.gameData, svc.combatDetails),
+		),
+	);
+	label.setTooltip(svc.getString(17183));
+}
+
 /** GetClassRowName (GUICommon.py:316–331) — (base) class row from clastext. */
 export function getClassRowName(value, which = -1, tables = null) {
 	const t = resolveTables(tables);

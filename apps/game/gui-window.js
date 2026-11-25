@@ -73,6 +73,7 @@ import {
 	toggleMapWindow,
 	toggleOptionsWindow,
 	togglePriestWindow,
+	toggleRecordsWindow,
 	toggleSpellWindow,
 	updateActorDescription,
 	updateInventoryWindow,
@@ -819,6 +820,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// GUIINV/InventoryCommon seams: the top window is the inventory window here.
 		getPC: () => eng.game.getSelectedPCSingle(),
 		vars: eng.dictionary,
+		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
+		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
+		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
 			const win = getScriptingView("WIN_INV", 0);
@@ -944,7 +948,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"GUIJRNL.ToggleJournalWindow": (btn) => toggleJournalWindow(windowServices, btn ?? null),
 		// bg2/GUIINV.py:124 — the authored inventory page pauses behind the top-window law.
 		"GUIINV.ToggleInventoryWindow": (btn) => toggleInventoryWindow(windowServices, btn ?? null),
-		"GUIREC.ToggleRecordsWindow": () => hud.invoke("record"),
+		// GUIREC.py:218 — the authored records page pauses behind the top-window law.
+		"GUIREC.ToggleRecordsWindow": (btn) => toggleRecordsWindow(windowServices, btn ?? null),
 		// GUIOPT.py:104 — the authored options page (GUIOPT:2) pauses behind the top-window law.
 		"GUIOPT.ToggleOptionsWindow": (btn) => toggleOptionsWindow(windowServices, btn ?? null),
 		"GUIMG.ToggleSpellWindow": (btn) => {
@@ -1042,6 +1047,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		// hotkey and portrait-button paths reach it with no pressed button).
 		toggleInventory(btn = null) {
 			return keymapHandlers["GUIINV.ToggleInventoryWindow"](btn);
+		},
+		// GUIREC.py:218 menu control 4 (Stats) — the authored records page.
+		toggleRecords(btn = menuWin.getControl(4)) {
+			return keymapHandlers["GUIREC.ToggleRecordsWindow"](btn);
 		},
 		getTopWindow,
 		hasTopWindow,

@@ -2711,3 +2711,48 @@ claim was stale — the remaining bar gap is only the World Map travel pane
 the loader, the game window is disabled, the HUD declutters, the EE message text
 area (control 64) and the locked paperdoll exist, the name label fills, and
 toggling again restores pause, visibility and focus.
+
+## 2026-11-25 — round 1069: the authored records page; CommonTables loads at the GUI-boot moment; mixed-column QueryField fixed
+
+**Records wiring (rule 13).** `GUIREC.ToggleRecordsWindow` was a host
+`hud.invoke("record")` row; the engine now ports
+`GUIREC.py:218–219` (`CreateTopWinLoader(2, "GUIREC", ToggleWindow/OpenWindowOnce,
+InitRecordsWindow, UpdateRecordsWindow, True)`) plus `InitRecordsWindow`
+(GUIREC.py:33–74) and `UpdateRecordsWindow` (GUIREC.py:88–215): export/dual-class/
+level-up eligibility states, locked portrait slot with `GetPlayerPortrait`,
+`DisplayAC` (GUICommon.py:772–777) with the stylbonu style bonus
+(GUICommon.py:778–793), HP labels with tooltips 17184/17378, the `%d/%02d`
+strength form, stat colours from `GetStatColor` (GUIREC.py:234–241), class title,
+race/alignment/gender labels, and the stat overview on PC change. Menu control 4
+(Stats) and `menuActions.record` route through `hudCanvas.toggleRecords()`.
+
+**CommonTables boot moment dug (rule 11).** `GUICommon.py:18` runs
+`CommonTables.Load()` at module import — the engine had `loadCommonTables` but no
+caller, so `getCommonTables()` stayed null and the record labels (race, class via
+`ClassText`) silently answered empty. `boot.js` now calls it when the GUI facade
+is assembled (its equivalent import moment), through the
+`loadTable`/`hasResource`/`gameType` seam.
+
+**Table law bug.** `Table.queryField(numericRow, "NAME")` passed the column name
+straight to the numeric core overload and answered the table default (`-1`) — the
+EE `racetext` NAME lookup for row 0 came back `-1` while `queryField("HUMAN",
+"NAME")` worked. The wrapper now resolves a named column for numeric rows too
+(upstream's overload pair takes both indexes; our callers mix them, documented in
+`Table.js`).
+
+**Capability shape.** Core ports return `{can, reason}`; `GUIREC.js` normalises
+boolean-or-`{can}` seams (`capability`), so a `{can: false}` object no longer
+reads as enabled. Host `windowServices` passes `.can` booleans plus
+`combatDetails`.
+
+**Facts dug:** a freshly created PC has `IE_ALIGNMENT = 0`, which matches no
+`aligns` row (column 3 holds hex values like `0x22`), so stock records show no
+alignment until the stat is real; `createPartyMember` classId 0 has no
+`clastext` row (classes start at 1) — fixtures use classId 2 for a fighter.
+The portrait background sprite (`NOPORTMD/NOPORTLG`, GUIREC.py:119–121) is not
+ported: `Button::SetPicture` takes only the sprite (`Button.cpp:598`), so the
+authored CHU control background shows instead — recorded deviation.
+
+`gui-records.test.js` gained the stock BG2:EE top-window pin (pause, declutter,
+SELECTED menu button, labels: name, AC, HP, STR, race, alignment, gender, class
+title, stat overview, restore on toggle).
