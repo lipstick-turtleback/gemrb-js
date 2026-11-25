@@ -3115,6 +3115,10 @@ export async function bootEngine({
 		closeCurrentContainer,
 		generateAction: (text) => script?.textCompiler.generateAction(text) ?? null,
 		itemTypes,
+		// EffectQueue::ResolveEffect (EffectQueue.cpp:141–150) — the GUI scripts resolve
+		// named EffectRefs (fx_learn_spell_ref, GUIScript.cpp:102, 9181) through the
+		// opcode registry, exactly as the C++ plugin's Globals singleton does.
+		resolveEffect: (ref) => registry.resolveEffect(ref),
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
 		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
 		 * variable dictionary controls bind to. Python None round-trips through

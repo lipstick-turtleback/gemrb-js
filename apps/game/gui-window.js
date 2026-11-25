@@ -575,6 +575,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		getWorldMap: (area) => eng.getWorldMap(area),
 		createMovement: (area, entrance, direction) => eng.createMovement(area, entrance, direction),
 		executeString: (text) => eng.evaluateString?.(null, text) ?? 0,
+		// GemRB.ExecuteString on an acting PC (GUIScript.cpp:2694–2712) — the item
+		// dialog (DialogItemWindow) needs `Myself` to be that actor.
+		executeStringForActor: (actor, text) => eng.evaluateString?.(actor, text) ?? 0,
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),

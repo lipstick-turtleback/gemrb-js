@@ -3239,3 +3239,51 @@ Ported the remaining portrait law and deleted the DOM party rail:
   `setPause`/clock law (the `Paused` badge is pure projection), rest is
   `MenuWindow.RestPress`, the game log is Debug-only. The DOM loot shell stays
   only for packs without the authored container window (Container.py:23–50).
+
+## 2026-11-25 — round 1091: the item description window dispatches its special uses
+
+- **`GetItem`'s `Function` bits are engine-side** (`GUIScript.cpp:9164–9202`):
+  `itemFunction` (InventoryCommon.js) computes `CAN_DRINK` (potion itemtype),
+  `CAN_READ` (copyable scroll — the 2nd header's 1st feature must resolve to
+  `Spell:Learn`, `GUIScript.cpp:9170–9187`, and the spell resref rides along),
+  `CAN_STUFF` (bag itemtype _and_ a store file exists, `:9191–9198` — the pst
+  eye-item law) and `CAN_SELECT` (more headers on a non-scroll, `:9188–9190`).
+  The name→opcode lookup reaches the opcode registry through a new
+  `guiScript.resolveEffect` seam (boot.js), mirroring
+  `EffectQueue::ResolveEffect(fx_learn_spell_ref)` (`GUIScript.cpp:102, 9181`);
+  an unresolved ref keeps opcode `-1`, so a scroll stays unread — upstream's own
+  behavior before the FX table binds.
+- **Spellbook.js grew the scroll-learning law**: `hasSpell`
+  (`Spellbook.py:677–687`, case-insensitive resref scan of the known-spell row),
+  `cannotLearnSlotSpell` (`:706–730` — sorcerer book → `LSR_STAT`, known spell,
+  core+ intelligence gate via `GetAbilityBonus(IE_INT,1)`, level-full gate via
+  `GetAbilityBonus(IE_INT,2)`) and `learnFromScroll` (`:880–896` —
+  `LS_STATS|LS_ADDXP` learn, destroy exactly one scroll, `TutorialLesson=20`
+  for `ttscrl01`).
+- **The description window (GUIINV window 5) now follows the upstream dispatch
+  order** (`InventoryCommon.py:455–516`): drink → read → container → dialog →
+  familiar → locked. `readItemWindow` (`:897–945`) opens `openErrorWindow`
+  (`:872–881`, GUIINV window 7, close button 11973, text area control 3) with
+  the success/failure strrefs and sounds (`GAM_44` / `EFF_M10`). The dialog
+  branch runs `StartDialogOverride(dialog, Myself, 0, 0, 1)` on the _acting PC_
+  (`DialogItemWindow`, `:960–968`) through a new `executeStringForActor` host
+  seam; the familiar branch (`item.Type==38` + `IE_INV_ITEM_UNDROPPABLE`,
+  `:512–516, 865–870`) reuses the `useItem(pc, slot, 0, 5)` seam.
+- **Select-branch fidelity**: the abilities button follows the plugin's
+  `CAN_SELECT` bit, not the item's identified state (`InventoryCommon.py:427`);
+  identification only gates the Identify button (`:431–442`), which is still
+  pending (`IdentifyItemWindow`, `:996–1035`).
+- **Deviation recorded**: `GameCheck.HasTOB()` is answered by `isBG2OrEE` —
+  BG2:EE ships Throne of Bhaal, so its failure strrefs (72873/72874/48806)
+  apply; the PST/demo strref sets (`:910–911, 924–928`) land with those games.
+  The container fallback stays the literal "Open container" for packs with no
+  bag strref (`:490–492`).
+- **Lint fix**: `GemMarkup.js:158` keeps `parseInt(token, 0)` — upstream parses
+  the state-icon codepoint with `wcstoul(..., 0)` (`GemMarkup.cpp:229`), an
+  auto hex/decimal radix; Biome's `useParseIntRadix` is suppressed with a cite.
+  This was the one error-level diagnostic the gate had been missing.
+- **Pinned** (`gui-item-description.test.js`, 6 tests): the `Function` bit
+  matrix, the `HasSpell` scan, every `CannotLearnSlotSpell` gate, the
+  `LearnFromScroll` flags/consumption/tutorial global, the read press closing
+  the description window and opening the error window (success `10830`/`GAM_44`,
+  full book `32097`/`EFF_M10`), and the dialog/familiar presses.

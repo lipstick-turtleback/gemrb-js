@@ -155,6 +155,8 @@ export class GemMarkupParser {
 				case STATE.INT:
 					if (ch === "]") {
 						// state icons: a numeric character code, invalid as unicode text
+						// (GemMarkup.cpp:229 — wcstoul with base 0, i.e. auto hex/decimal)
+						// biome-ignore lint/correctness/useParseIntRadix: base 0 mirrors wcstoul's auto-detect
 						token = String.fromCodePoint(parseInt(token, 0) || 0);
 						this.state = STATE.TEXT;
 						continue;
