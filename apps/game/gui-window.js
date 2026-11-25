@@ -79,6 +79,7 @@ import {
 	toggleSpellWindow,
 	updateActorDescription,
 	updateInventoryWindow,
+	updateRecordsWindow,
 	ViewFlags,
 	viewAddAlias,
 	WindowAction,
@@ -739,6 +740,12 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		return eng.isPaused() ? 1 : 0;
 	};
 	const getTopWindow = () => getScriptingView("WIN_TOP", 0) ?? null;
+	// Which authored page currently holds WIN_TOP (the host's rail needs it for pick/give).
+	let topPage = null;
+	const trackTop = (page, result) => {
+		topPage = result ? page : null;
+		return result;
+	};
 	const hasTopWindow = () => Boolean(getTopWindow() || manager.modalWindow());
 	const getSingleSelection = () =>
 		hasTopWindow() ? eng.game.getSelectedPCSingle() : (hud?.getSingleSelection?.() ?? null);
@@ -836,6 +843,12 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
+		levelUp: (pc) => eng.levelUp(pc),
+		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
+		saveCharacter: services.saveCharacter
+			? (pc, name) => services.saveCharacter(pc, name)
+			: undefined,
+		listCharacters: services.listCharacters ? () => services.listCharacters() : undefined,
 		getWindow: () => getScriptingView("WIN_INV", 0),
 		refresh: () => {
 			const win = getScriptingView("WIN_INV", 0);
@@ -1062,41 +1075,41 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			manager.gameWin.setDisabled(Boolean(disabled) || hasTopWindow());
 		},
 		toggleSpellbook(btn = menuWin.getControl(5)) {
-			return keymapHandlers["GUIMG.ToggleSpellWindow"](btn);
+			return trackTop("wizard", keymapHandlers["GUIMG.ToggleSpellWindow"](btn));
 		},
 		togglePriestSpellbook(btn = menuWin.getControl(6)) {
-			return keymapHandlers["GUIPR.TogglePriestWindow"](btn);
+			return trackTop("priest", keymapHandlers["GUIPR.TogglePriestWindow"](btn));
 		},
 		toggleJournal(btn = menuWin.getControl(2)) {
-			return keymapHandlers["GUIJRNL.ToggleJournalWindow"](btn);
+			return trackTop("journal", keymapHandlers["GUIJRNL.ToggleJournalWindow"](btn));
 		},
 		// GUIMA.py menu control 1 — the authored map page.
 		toggleMap(btn = menuWin.getControl(1)) {
-			return keymapHandlers["GUIMA.ToggleMapWindow"](btn);
+			return trackTop("map", keymapHandlers["GUIMA.ToggleMapWindow"](btn));
 		},
 		// GUIOPT.py menu control 7 — the authored options page.
 		toggleOptions(btn = menuWin.getControl(7)) {
-			return keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn);
+			return trackTop("options", keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn));
 		},
 		// bg2/GUIINV.py:124 — the authored inventory page (no menu button; the
 		// hotkey and portrait-button paths reach it with no pressed button).
 		toggleInventory(btn = null) {
-			return keymapHandlers["GUIINV.ToggleInventoryWindow"](btn);
+			return trackTop("inventory", keymapHandlers["GUIINV.ToggleInventoryWindow"](btn));
 		},
 		// GUIREC.py:218 menu control 4 (Stats) — the authored records page.
 		toggleRecords(btn = menuWin.getControl(4)) {
-			return keymapHandlers["GUIREC.ToggleRecordsWindow"](btn);
+			return trackTop("records", keymapHandlers["GUIREC.ToggleRecordsWindow"](btn));
 		},
 		/** GUISAVE.py:31–151 — the authored save screen on the HUD manager. The
 		 * screenshot seam reads the live video right before the screen opens
 		 * (GetGamePreview, GUIScript.cpp:4537–4548). */
 		openSaveWindow(video) {
 			windowServices.gamePreview = () => manager.getScreenshotPreview(video);
-			return openSaveWindow(windowServices);
+			return trackTop("save", openSaveWindow(windowServices));
 		},
 		/** GUILOAD.py:22–67 — the authored load screen on the HUD manager. */
 		openLoadWindow() {
-			return openLoadWindow(windowServices);
+			return trackTop("load", openLoadWindow(windowServices));
 		},
 		/** GUISTORE.py:166–260 — the authored store pane on the HUD manager: the
 		 * service bar (GUISTORE:3) snaps below the shopping/steal top window. */
@@ -1117,12 +1130,53 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 				playDefaultSound: (sound) => eng.scriptRuntime?.playDefaultSound?.(sound),
 			};
 			if (actor) svc.getPC = () => actor;
-			return openStoreWindow(svc);
+			return trackTop("store", openStoreWindow(svc));
 		},
 		getTopWindow,
 		hasTopWindow,
+		/** Which authored page holds WIN_TOP right now ("inventory", "records", …). */
+		getTopPage: () => topPage,
 		closeTop() {
+			topPage = null;
 			return closeTopWindow(windowServices);
+		},
+		hasModal: () => Boolean(manager.modalWindow()),
+		/** InventoryCommon.OnDropItemToPC (InventoryCommon.py:161–171) — the party
+		 * rail drop while the authored inventory page is up. */
+		giveItem(pc) {
+			if (!topPage || manager.modalWindow() || !getDraggedItem(eng.gameData)) return false;
+			const inv = getScriptingView("WIN_INV", 0);
+			if (!inv) {
+				mainLogger.warning("GUI", "OnDropItemToPC: no inventory page for {}", pc?.Name ?? pc);
+				return false;
+			}
+			onDropItemToPC(windowServices, pc);
+			this.refresh();
+			return true;
+		},
+		/** Selection refresh for the rail while an authored top page is open:
+		 * GUIINV.py's UpdateInventoryWindow (TopIndex reset, GUIScript.cpp:8778) or
+		 * GUIREC.py's UpdateRecordsWindow. */
+		selectPC(pc) {
+			if (!topPage) return false;
+			eng.game.selectPCSingle(pc.InParty);
+			if (topPage === "inventory") {
+				getScriptingView("WIN_INV", 0)?.getControl(66)?.setValue(0);
+				windowServices.refresh();
+			} else if (topPage === "records") {
+				const win = getTopWindow();
+				if (win) updateRecordsWindow(win, windowServices);
+			}
+			this.refresh();
+			return true;
+		},
+		/** The inventory page's feedback line (InventoryCommon's msgSys). */
+		showFeedback(text) {
+			const inv = getScriptingView("WIN_INV", 0);
+			if (!inv) return false;
+			inv.msgSys?.setText(text);
+			this.refresh();
+			return true;
 		},
 		menuWin,
 		partyWin,
@@ -1180,932 +1234,4 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		},
 		paintPortraits,
 	};
-}
-
-export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
-	const draggedItem = () => getDraggedItem(eng.gameData);
-	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
-	if (!chuBytes) {
-		mainLogger.event(LOG_LEVEL.WARNING, "GUI", { chuName }, "CHU resource unavailable");
-		return null;
-	}
-	const chu = parseChu(chuBytes, chuName);
-	const winIndexFor = (id, pack = chu) =>
-		pack.windows.findIndex((window) => window.windowId === id);
-	const rootIndex = winIndexFor(winIndex);
-	const w = chu.windows[rootIndex];
-	if (!w) {
-		mainLogger.event(
-			LOG_LEVEL.WARNING,
-			"GUI",
-			{ chuName, window: winIndex },
-			"CHU window unavailable",
-		);
-		return null;
-	}
-
-	// The TLK string service may be asynchronous. BAM fonts are loaded on lookup.
-	const controls = chu.controls.slice(w.firstControlIndex, w.firstControlIndex + w.controlCount);
-	const stringRefs = controls.filter((c) => c.type === ControlType.LABEL).map((c) => c.textStrRef);
-	const records = chuName === "GUIREC" && services.pc;
-	const options = chuName === "GUIOPT" && services.options;
-	const hud = services.hud;
-	const bottom = winIndex === 12 ? services.bottom : null;
-	const dialogButton = winIndex === 9 ? services.dialogButton : null;
-	const load = chuName === "GUILOAD" && services.onLoad;
-	const save = chuName === "GUISAVE" && services.onSave;
-	const slotMenu = load || save;
-	const confirmationBytes = load ? await eng.scheduler.getBytes("GUIOPT", extToType("chu")) : null;
-	if (load && !confirmationBytes) return null;
-	const confirmation = confirmationBytes && parseChu(confirmationBytes, "GUIOPT");
-	const confirmationIndex = confirmation?.windows.findIndex((win) => win.windowId === 4);
-	if (confirmationIndex === -1) return null;
-	const [labelFonts] = await Promise.all([
-		loadLabelFonts(eng, chu.controls.filter(Boolean)),
-		Promise.all([...new Set(stringRefs)].map((ref) => eng.prefetchString?.(ref).catch(() => {}))),
-	]);
-	const hasFeature = eng.gameData.services.hasFeature;
-	const manager = new WindowManager({
-		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
-		getDraggedItem: draggedItem,
-		// Window.cpp:580–592 — see the main stack's bag above.
-		resetActionBar: () => eng.resetActionBar(),
-		// DI seams for the ported Button draw chain (GetMilliseconds / HasFeature —
-		// Button.cpp:100, 113): the engine has no global core, so the clock and the
-		// feature probe arrive through manager.services (decision r1018).
-		getMilliseconds: () => Date.now(),
-		hasFeature,
-		// WindowManager.cpp:796–799 — the STON* frame-edge load seam (see the main stack).
-		getImageMgr: (ref) => eng.cache.peekImageMgr?.(ref) ?? null,
-	});
-	// CHU font refs resolve through the engine's fonts.2da map (Interface::GetFont,
-	// Interface.cpp:1665–1672; the map is built by LoadFonts, Interface.cpp:1245–1285,
-	// called from boot). The BAM-cache fallback covers a ResRef fonts.2da lacks in this
-	// install; it goes away once the engine draws its own text (Font::Print port).
-	const getFont = (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null;
-	const createWindow = (index, pack = chu) =>
-		createWindowFromChu(pack, index, {
-			windowManager: manager,
-			getString: (r) => eng.getString(r),
-			getFont,
-			// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24) — CHU carries
-			// no button font (CHUImporter.cpp:250/278 set fonts only for TEXTEDIT and
-			// TEXTAREA), so the engine's fonts.2da button font is injected here.
-			getButtonFont: () => eng.getButtonFont?.() ?? null,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			getAnimationFactory: eng.cache.peekBamFactory,
-			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
-			hasFeature,
-		});
-	const win = createWindow(rootIndex);
-	const hudServices = hud && {
-		...hud,
-		gs: eng.guiScript,
-		game: eng.game,
-		isEE: eng.isEE,
-		getFont,
-		getAnimation: eng.cache.peekBamFactory,
-		getHours: () => eng.time.getHour(eng.game.gameTime),
-		isPaused: () => eng.isPaused(),
-	};
-	const hudBinding =
-		hud &&
-		(winIndex === 0 ? bindMenuWindow(win, hudServices) : bindPortraitWindow(win, hudServices));
-	hudBinding?.refresh();
-	const footer = bottom ? createWindow(winIndexFor(3)) : null;
-	const actionLayout = chu.windows[winIndexFor(3)];
-	const messageLayout = chu.windows[winIndexFor(12)];
-	// MessageWindow.py loads the pack's authored windows; GemRB never rescales
-	// them (GUICommon.GetWindowPack picked the pack for the screen size), so
-	// the pane keeps its authored CHU width.
-	const messageWidth = messageLayout?.width ?? w.width;
-	const hudWidth =
-		Math.max(messageWidth, actionLayout?.width ?? 0) +
-		(chu.windows[winIndexFor(0)]?.width ?? 0) +
-		(chu.windows[winIndexFor(1)]?.width ?? 0);
-	// GUISTORE.py:144–165 joins the shopping window and its toolbar along their edges.
-	// MessageWindow.py:43–47 stacks the action bar under the message pane; both load
-	// WINDOW_HCENTER, so the bar centers under the pane.
-	if (footer && bottom) {
-		footer.setFrameOrigin(
-			new Point(
-				win.frame.x + Math.trunc((messageWidth - footer.frame.w) / 2),
-				win.frame.y + win.frame.h,
-			),
-		);
-	} else {
-		footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
-	}
-	const width = bottom ? messageWidth : Math.max(w.width, footer?.frame.w ?? 0);
-	const height = w.height;
-	let messageBinding = null;
-	let actionsBinding = null;
-	if (bottom) {
-		messageBinding = bindMessageWindow(win, {
-			game: eng.game,
-			pack: chuName,
-			getBackgroundSprite: eng.cache.peekMosSprite,
-			hasResource: (name) => Boolean(eng.gameData?.exists?.(name, SClassID.IE_MOS_CLASS_ID, true)),
-			isAnyEE: eng.isEE,
-			optionsWin: bottom.optionsWin,
-			portraitWin: bottom.portraitWin,
-			actionsWin: footer,
-			maxWidth: messageWidth,
-			onPaneChange: bottom.onPaneChange,
-		});
-		actionsBinding = bindActionsWindow(footer, {
-			gs: eng.guiScript,
-			game: eng.game,
-			isEE: eng.isEE,
-			getFont,
-			getString: (ref) => eng.getString(ref),
-			gc: eng.control,
-			vars: eng.dictionary,
-			pressQuickWeapon: (actor, slot) => eng.pressQuickWeapon(actor, slot),
-			spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
-			useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
-			playSound: bottom.playSound,
-		});
-	}
-	const getString = (ref) => eng.getString(ref);
-	const centeredWindow = (id) => {
-		const dialog = createWindow(winIndexFor(id));
-		dialog.setFrameOrigin(
-			new Point(
-				win.frame.x + Math.trunc((width - dialog.frame.w) / 2),
-				win.frame.y + Math.trunc((height - dialog.frame.h) / 2),
-			),
-		);
-		return dialog;
-	};
-	if (load) {
-		bindLoadWindow(win, {
-			saves: eng.getSaveGames(),
-			getString: (ref) => eng.getString(ref),
-			loadConfirmation() {
-				const dialog = createWindow(confirmationIndex, confirmation);
-				dialog.setFrameOrigin(
-					new Point(
-						win.frame.x + Math.trunc((win.frame.w - dialog.frame.w) / 2),
-						win.frame.y + Math.trunc((win.frame.h - dialog.frame.h) / 2),
-					),
-				);
-				return dialog;
-			},
-			onLoad: services.onLoad,
-		});
-		// The browser opens the load screen over the running game viewport.
-		win.displayModal();
-	}
-	const updateRecords = (pc) => {
-		fillRecordWindow(win, pc, services.IE);
-		updateActorDescription(win, pc, getString);
-		bindRecordsWindow(win, pc, {
-			loadWindow: centeredWindow,
-			game: eng.game,
-			gameData: eng.gameData,
-			time: eng.time,
-			getString: (ref) => eng.getString(ref),
-			createString: eng.createString,
-			canLevelUp: (a) => eng.canLevelUp(a)?.can ?? false,
-			levelUp: (a) => eng.levelUp(a),
-			repaint: () => repaint(),
-			onLevelUp: services.onLevelUp,
-			onExport: services.onExport,
-			saveCharacter: services.saveCharacter,
-			listCharacters: services.listCharacters,
-		});
-	};
-	if (records) updateRecords(services.pc);
-	if (options) {
-		bindOptionsWindow(win, {
-			...options,
-			loadWindow: centeredWindow,
-			getString,
-			gs: eng.guiScript,
-			isEE: eng.isEE,
-		});
-	}
-	footer?.setEventHandler(WindowAction.Closed, () => win.close());
-
-	// GUIINV.py (InitInventoryWindow + UpdateInventoryWindow) on the selected PC. The
-	// engine's EF_SELECTION → UpdateInventoryWindow refresh is the `refresh` hook here.
-	let inventory = null;
-	if (chuName === "GUIINV" && eng.guiScript) {
-		inventory = {
-			gs: eng.guiScript,
-			isEE: eng.isEE,
-			getPC: () => eng.game.getSelectedPCSingle(),
-			getFont,
-			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
-			getWindow: () => win,
-			loadWindow: centeredWindow,
-			vars: new Map(),
-			inCombat: () => eng.evaluateString?.("ActuallyInCombat()") ?? false,
-			setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
-			useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
-			openBag: (ref, pc) => {
-				for (const window of [...manager.windows]) window.close();
-				services.onOpenBag(ref, pc);
-			},
-			refresh: () => updateInventoryWindow(win, inventory),
-		};
-		initInventoryWindow(win, inventory);
-		updateInventoryWindow(win, inventory);
-	}
-
-	const canvas = document.createElement("canvas");
-	canvas.className = "chu-art";
-	canvas.width = width;
-	canvas.height = height;
-	const mainVideo = createCanvasVideo(canvas);
-	const mainContext = canvas.getContext("2d");
-	const actionOverlay = bottom ? document.createElement("div") : null;
-	const actionCanvas = bottom ? document.createElement("canvas") : null;
-	let actionVideo = null;
-	let actionContext = null;
-	if (actionOverlay) {
-		actionOverlay.className = "chu-preview chu-bottom chu-action-bar";
-		actionOverlay.setAttribute("role", "toolbar");
-		actionOverlay.setAttribute("aria-label", "Character actions");
-		actionOverlay.style.width = `${footer.frame.w}px`;
-		actionOverlay.style.height = `${footer.frame.h}px`;
-		actionOverlay.style.bottom = "0";
-		actionCanvas.className = "chu-art";
-		actionCanvas.width = footer.frame.w;
-		actionCanvas.height = footer.frame.h;
-		actionOverlay.appendChild(actionCanvas);
-		actionVideo = createCanvasVideo(actionCanvas);
-		actionContext = actionCanvas.getContext("2d");
-	}
-	let video = mainVideo;
-	let ctx = mainContext;
-
-	const overlay = document.createElement("div");
-	overlay.className = "chu-preview";
-	if (hud) {
-		overlay.classList.add("chu-hud", winIndex === 0 ? "chu-hud-menu" : "chu-hud-party");
-		overlay.setAttribute("role", winIndex === 0 ? "navigation" : "complementary");
-		overlay.setAttribute("aria-label", winIndex === 0 ? "Game windows" : "Party");
-	}
-	if (bottom) {
-		overlay.classList.add("chu-bottom");
-		overlay.setAttribute("role", "region");
-		overlay.setAttribute("aria-label", "Message log");
-	}
-	if (slotMenu) overlay.classList.add("chu-slot-menu");
-	const topWindow = inventory || records || options;
-	if (topWindow) {
-		overlay.classList.add("chu-top-window");
-		overlay.setAttribute("role", "dialog");
-		overlay.setAttribute(
-			"aria-label",
-			inventory ? "Inventory" : options ? "Options" : "Character record",
-		);
-	}
-	if (!bottom && !dialogButton) overlay.tabIndex = 0;
-	overlay.style.width = `${width}px`;
-	overlay.style.height = `${height}px`;
-	overlay.style.left = `max(0px, calc(50% - ${width / 2}px))`;
-	overlay.style.top = `max(0px, calc(50% - ${height / 2}px))`;
-	overlay.appendChild(canvas);
-	let viewportObserver = null;
-	const events = new EventMgr({
-		windowManager: manager,
-		getMilliseconds: () => eng.platform?.time?.now?.() ?? 0,
-	});
-	const syncActionInput = () => {
-		if (!bottom) return false;
-		// DialogHandler.cpp:112,166 disables NOT_DLG windows. The host also
-		// blocks the game controls while a separate CHU top window has focus.
-		return footer.setFlags(ViewFlags.Disabled, bottom.canUseActions() ? BitOp.NAND : BitOp.OR);
-	};
-	const layers = new Map();
-	const mountWindow = (window, x, y) => {
-		const layer = document.createElement("div");
-		layer.className = "chu-window-content";
-		layer.dataset.windowId = window.windowId;
-		layer.style.inset = `${y}px auto auto ${x}px`;
-		layer.style.width = `${window.frame.w}px`;
-		layer.style.height = `${window.frame.h}px`;
-		if (slotMenu || (window !== win && window !== footer)) {
-			layer.setAttribute("role", "dialog");
-			layer.setAttribute("aria-modal", "true");
-			layer.setAttribute(
-				"aria-label",
-				getString(
-					load
-						? 15590
-						: save
-							? 15588
-							: options
-								? ({ 8: 17165, 10: 17166 }[window.windowId] ?? 13696)
-								: ({ 12: 18003, 17: 10645, 23: 18003 }[window.windowId] ?? 11946),
-				),
-			);
-		}
-		const textIds = new Map();
-		const updates = [];
-		for (const ctrl of window.controls) {
-			if (!ctrl.isVisible() || ctrl.editable || !ctrl.textContainer) continue;
-			const id = `${chuName}-${window.windowId}-text-${ctrl.controlId}`;
-			textIds.set(ctrl, id);
-			updates.push(mountTextArea(layer, ctrl, id));
-		}
-		const activate = (control) => {
-			if (!window.isReceivingEvents() || window.isDisabled()) return;
-			if (manager.modalWindow() && window !== manager.getFocusWindow()) return;
-			manager.focusWindow(window);
-			window.setFocused(control);
-			events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.RETURN, true));
-			if (overlay.isConnected) repaint();
-		};
-		for (const ctrl of window.controls) {
-			const nativeFont = labelFonts.get(ctrl.fontResRef);
-			if (ctrl.ControlType === ControlType.SCROLLBAR) {
-				updates.push(mountScrollbar(layer, window, ctrl, textIds.get(ctrl.textarea)));
-			} else if (options && ctrl.ControlType === ControlType.SLIDER) {
-				updates.push(mountSlider(layer, window, ctrl));
-			} else if (ctrl.ControlType === ControlType.EDIT || ctrl.editable) {
-				const label = ctrl.numeric
-					? "Stack amount"
-					: ctrl.editable
-						? getString(18003)
-						: window.getControl(0x10000000)?.text || "Save game name";
-				updates.push(mountTextEdit(layer, window, ctrl, repaint, label));
-			} else if (
-				(ctrl.ControlType === ControlType.BUTTON && ctrl.text && !ctrl.font) ||
-				(ctrl.ControlType === ControlType.LABEL && (slotMenu || window !== win || nativeFont))
-			) {
-				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
-			} else if (
-				(inventory || options || hud || bottom || dialogButton || records) &&
-				ctrl.ControlType === ControlType.BUTTON &&
-				((inventory && window === win) ||
-					ctrl.supportsAction(ControlAction.Click) ||
-					((hud || bottom) && ctrl.tooltip) ||
-					// Mount every bottom-pane button once: the action row changes with the
-					// selected PC/sub-row, so an empty slot now may gain an action later.
-					bottom ||
-					dialogButton ||
-					records)
-			) {
-				updates.push(
-					mountCaption(
-						layer,
-						window,
-						ctrl,
-						activate,
-						getString,
-						true,
-						null,
-						Boolean(hud || bottom || dialogButton),
-					),
-				);
-			}
-		}
-		const surface = bottom && window === footer ? actionOverlay : overlay;
-		surface.appendChild(layer);
-		const projection = { layer, updates };
-		layers.set(window, projection);
-		return projection;
-	};
-	const glyphCache = new WeakMap();
-	/** One line of BAM-font text placed by IE_FONT_ALIGN_* in `frame`. */
-	const drawText = (font, text, frame, align = 0, wrap = false) => {
-		if (!text) return;
-		// Other windows keep their earlier top-left label placement until re-verified.
-		const aligned = inventory !== null || hud || bottom || dialogButton;
-		let top = frame.y;
-		let lines = [{ text, y: 0 }];
-		const lineHeight = font.LineHeight;
-		// Label::DrawSelf (Label.cpp:25–32) bounds the font layout to the label region.
-		if (wrap && frame.h >= lineHeight * 2 && font.stringSizeWidth(text) > frame.w) {
-			const layout = new TextContainer(new Region(0, 0, frame.w, frame.h), font);
-			layout.setText(text);
-			lines = layout.lines
-				.slice(0, Math.floor(frame.h / lineHeight))
-				.map(({ start, end, y }) => ({ text: text.slice(start, end).trim(), y }));
-		}
-		if (aligned) {
-			const textHeight = lines.length * lineHeight;
-			if (align & IE_FONT_ALIGN_BOTTOM) top = frame.y + frame.h - textHeight;
-			else if (!(align & IE_FONT_ALIGN_TOP)) top = frame.y + Math.trunc((frame.h - textHeight) / 2);
-		}
-		if (wrap) {
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(frame.x, frame.y, frame.w, frame.h);
-			ctx.clip();
-		}
-		for (const line of lines) {
-			let penX = frame.x;
-			if (aligned) {
-				const width = font.stringSizeWidth(line.text);
-				if (align & IE_FONT_ALIGN_RIGHT) penX += frame.w - width;
-				else if (align & IE_FONT_ALIGN_CENTER) penX += Math.trunc((frame.w - width) / 2);
-			}
-			for (const ch of line.text) {
-				const glyph = font.getGlyph(ch.charCodeAt(0));
-				if (!glyphCache.has(glyph)) glyphCache.set(glyph, glyphCanvas(glyph));
-				const bitmap = glyphCache.get(glyph);
-				if (bitmap) ctx.drawImage(bitmap, penX, top + line.y + glyph.pos.y);
-				penX += glyph.size.w;
-			}
-		}
-		if (wrap) ctx.restore();
-	};
-	const drawView = (ctrl, x, y, drawLabels) => {
-		if (!ctrl.isVisible()) return;
-		const origin = ctrl.convertPointToWindow(new Point());
-		const frame = new Region(origin.x + x, origin.y + y, ctrl.frame.w, ctrl.frame.h);
-		// View::DrawBackground (View.cpp:204–237): solid fill, then the MOS at its
-		// authored position — no crop, no stretch (MOSImporter carries no offsets).
-		ctrl.drawBackground(video, frame);
-		if (
-			drawLabels &&
-			ctrl.ControlType === ControlType.LABEL &&
-			ctrl.font &&
-			!labelFonts.has(ctrl.fontResRef)
-		) {
-			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment);
-		} else if (ctrl.ControlType === ControlType.BUTTON) {
-			const portrait = ctrl.portrait;
-			if (portrait) {
-				// PortraitWindow.py:27–81,239–250 draws damage and selection against the
-				// portrait. Interim host layer — retires when the engine Picture path
-				// supplies the portrait (r1019). Drawn before the engine pass so
-				// Button::DrawSelf's border overlays (Button.cpp:227–238) stay on top.
-				const body = new Region(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6);
-				if (portrait.dead) {
-					ctx.fillStyle = "#252525b0";
-					ctx.fillRect(body.x, body.y, body.w, body.h);
-				} else {
-					const ratio = Math.min(1, portrait.hp / Math.max(1, portrait.maxHP));
-					ctx.fillStyle = "#a0000099";
-					ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
-				}
-				if (ctrl.font) {
-					const lineHeight = ctrl.font.LineHeight;
-					const top = body.y + body.h - lineHeight * portrait.icons.length;
-					for (const [row, icons] of portrait.icons.entries()) {
-						drawText(
-							ctrl.font,
-							icons,
-							new Region(body.x + 2, top + row * lineHeight, body.w - 2, lineHeight),
-						);
-					}
-				}
-			}
-			// Engine Button::DrawSelf (Button.cpp:107–240) is one faithful pass:
-			// state image, centered picture + stack, label (DrawLabel :243–312) and
-			// border overlays (:227–238). The raw mirror label + border loops retired
-			// with the r1018 port (engine is the single source of button chrome).
-			ctrl.drawImage(video, { frame });
-		} else if (
-			ctrl.ControlType === ControlType.SLIDER ||
-			ctrl.ControlType === ControlType.SCROLLBAR
-		) {
-			ctrl.drawImage(video, { frame });
-		}
-
-		for (const child of ctrl.subViews) {
-			if (ctrl instanceof ScrollView && child === ctrl.contentView) {
-				// ScrollView.cpp:65–84 clips the content separately from its scrollbar.
-				const clip = ctrl.contentRegion();
-				if (clip.size.isInvalid()) continue;
-				ctx.save();
-				ctx.beginPath();
-				ctx.rect(frame.x + clip.x, frame.y + clip.y, clip.w, clip.h);
-				ctx.clip();
-				drawView(child, x, y, drawLabels);
-				ctx.restore();
-			} else {
-				drawView(child, x, y, drawLabels);
-			}
-		}
-	};
-	let focusedWindow = win;
-	const repaint = () => {
-		syncActionInput();
-		hudBinding?.refresh();
-		messageBinding?.refresh();
-		if (bottom) {
-			// SetMWSize keeps the bottom edge fixed (MessageWindow.py:154–164).
-			const paneWidth = win.frame.w;
-			const paneHeight = win.frame.h;
-			if (canvas.width !== paneWidth || canvas.height !== paneHeight) {
-				canvas.width = paneWidth;
-				canvas.height = paneHeight;
-				overlay.style.width = `${paneWidth}px`;
-				overlay.style.height = `${paneHeight}px`;
-				// This canvas IS the pane's Video display: follow the growth so
-				// screenClip covers the whole pane. Our seam for upstream's
-				// ResizeSDLViewport (Interface.cpp:1094) after a GUI resize.
-				mainVideo.resize(paneWidth, paneHeight);
-			}
-		}
-		overlay.dispatchEvent(new Event("chu-repaint"));
-		mainContext.clearRect(0, 0, canvas.width, canvas.height);
-		if (actionCanvas) actionContext.clearRect(0, 0, actionCanvas.width, actionCanvas.height);
-		const modal = manager.modalWindow();
-		const focus = manager.getFocusWindow();
-		const previous = layers.get(focusedWindow);
-		if (focusedWindow !== focus && previous?.layer.contains(document.activeElement)) {
-			previous.lastFocused = document.activeElement;
-		}
-		for (const [window, { layer }] of layers) {
-			if (manager.isOpenWindow(window)) continue;
-			layer.remove();
-			layers.delete(window);
-		}
-		for (const window of manager.windows.toReversed()) {
-			const visible = window.isVisible();
-			const mounted = layers.get(window);
-			if (mounted) mounted.layer.hidden = !visible;
-			if (!visible) continue;
-			const inActionBar = bottom && window === footer;
-			ctx = inActionBar ? actionContext : mainContext;
-			video = inActionBar ? actionVideo : mainVideo;
-			if (window === modal && window.modalShadow !== ModalShadow.None) {
-				ctx.fillStyle = window.modalShadow === ModalShadow.Gray ? "#0008" : "#000";
-				ctx.fillRect(0, 0, canvas.width, canvas.height);
-			}
-			const x = inActionBar ? 0 : window.frame.x - win.frame.x;
-			const y = inActionBar ? 0 : window.frame.y - win.frame.y;
-			const { layer, updates } = layers.get(window) ?? mountWindow(window, x, y);
-			if (bottom) {
-				layer.style.inset = `${y}px auto auto ${x}px`;
-				layer.style.width = `${window.frame.w}px`;
-				layer.style.height = `${window.frame.h}px`;
-			}
-			drawView(window, x, y, window === win && !slotMenu);
-			const coveredByModal = modal !== null && window !== modal;
-			layer.inert = coveredByModal || window.isDisabled();
-			// Parent text is above the composed canvas, so hide it under the modal.
-			layer.style.visibility = coveredByModal ? "hidden" : "";
-			for (const update of updates) update();
-		}
-		const changedWindow = focusedWindow !== focus;
-		const control = focus?.focusedView();
-		if (changedWindow || control?.editable) {
-			focusedWindow = focus;
-			const current = layers.get(focus);
-			const stops = current ? tabStops(current.layer) : [];
-			const id = control?.controlId;
-			const element =
-				changedWindow && stops.includes(current?.lastFocused)
-					? current.lastFocused
-					: stops.find((stop) => id != null && Number(stop.dataset.controlId) === id);
-			const target =
-				element ?? (changedWindow && !bottom ? ((modal ? stops[0] : null) ?? overlay) : null);
-			if (target && target !== document.activeElement) target.focus({ preventScroll: true });
-		}
-	};
-	if (save) {
-		bindSaveWindow(win, {
-			saves: eng.getSaveGames(),
-			getString,
-			loadWindow: (id) => createWindow(chu.windows.findIndex((window) => window.windowId === id)),
-			preview: services.preview,
-			chapter: eng.game.getGlobal("CHAPTER", 0),
-			onSave: services.onSave,
-			onDelete: services.onDelete,
-			onSlotsChanged: () => {
-				if (overlay.isConnected) repaint();
-			},
-		});
-		win.displayModal();
-	}
-	const giveItem = (pc) => {
-		if (!inventory || manager.modalWindow() || !draggedItem()) return false;
-		onDropItemToPC(inventory, pc);
-		repaint();
-		return true;
-	};
-	bindPointer(overlay, win, events, repaint, (event) => {
-		if (!draggedItem() || event.button !== 0) return;
-		const portrait = document
-			.elementFromPoint(event.clientX, event.clientY)
-			?.closest("[data-party-slot]");
-		const pc = portrait && eng.game.findPC(Number(portrait.dataset.partySlot));
-		if (pc) giveItem(pc);
-	});
-	if (actionOverlay) bindPointer(actionOverlay, footer, events, repaint, () => {});
-	if (hud?.swapPortraits && winIndex === 1) {
-		let source;
-		// PortraitWindow.py:204–205 locates the corresponding actor while hovered.
-		overlay.addEventListener("pointerover", (event) => {
-			const slot = Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
-			if (slot) hud.locatePortrait?.(eng.game.findPC(slot));
-		});
-		overlay.addEventListener("pointerout", (event) => {
-			if (event.target.closest("[data-party-slot]")) hud.locatePortrait?.(null);
-		});
-		overlay.addEventListener("pointerdown", (event) => {
-			source =
-				event.button === 0 && Number(event.target.closest("[data-party-slot]")?.dataset.partySlot);
-		});
-		overlay.addEventListener("pointerup", (event) => {
-			const target = Number(
-				document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-party-slot]")
-					?.dataset.partySlot,
-			);
-			if (source && target && source !== target && !draggedItem()) {
-				hud.swapPortraits(source, target);
-				repaint();
-			}
-			source = null;
-		});
-	}
-	const dispatchKey = (event) => {
-		if (
-			event.target.closest(".chu-preview") !== event.currentTarget ||
-			event.target.closest(".chu-text-option")
-		)
-			return;
-		if ((bottom || dialogButton) && event.key === "Escape") return; // GameControl owns HUD Escape.
-		if (event.key === "Tab") {
-			const modal = manager.modalWindow();
-			if (modal && event.type === "keydown") {
-				const stops = tabStops(layers.get(modal).layer);
-				const index = stops.indexOf(document.activeElement);
-				const offset = event.shiftKey ? -1 : 1;
-				const next =
-					index < 0 || !stops.length
-						? event.shiftKey
-							? stops.length - 1
-							: 0
-						: (index + offset + stops.length) % stops.length;
-				(stops[next] ?? overlay).focus({ preventScroll: true });
-				event.preventDefault();
-			}
-			return;
-		}
-		if (event.metaKey) return;
-		if (event.target.matches?.(".chu-edit")) {
-			if (event.isComposing) return;
-			if (event.key !== "Escape" && !(event.target.tagName === "INPUT" && event.key === "Enter"))
-				return;
-		}
-		const key = keyEventFromDom(event);
-		if (key && bottom) {
-			const layer = event.target.closest(".chu-window-content");
-			if (layer === layers.get(footer)?.layer) manager.focusWindow(footer);
-			else if (layer === layers.get(win)?.layer) manager.focusWindow(win);
-		}
-		if (key && events.dispatchEvent(key)) {
-			event.preventDefault();
-			if (overlay.isConnected) repaint();
-		}
-	};
-	overlay.addEventListener("keydown", dispatchKey);
-	overlay.addEventListener("keyup", dispatchKey);
-	actionOverlay?.addEventListener("keydown", dispatchKey);
-	actionOverlay?.addEventListener("keyup", dispatchKey);
-	win.setEventHandler(WindowAction.Closed, () => {
-		// InventoryClosed: an item still on the cursor goes to the backpack, else the ground
-		if (inventory) closeInventoryWindow(inventory);
-		if (footer?.manager) {
-			footer.setEventHandler(WindowAction.Closed, null);
-			footer.close();
-		}
-		manager.cancelPointerTracking();
-		viewportObserver?.disconnect();
-		overlay.remove();
-		actionOverlay?.remove();
-		services.onClose?.(overlay);
-	});
-	repaint();
-	return {
-		overlay,
-		actionOverlay,
-		window: win,
-		messageArea: messageBinding?.area ?? null,
-		pressActionButton(index) {
-			if (!bottom || actionOverlay.hidden || !bottom.canUseActions()) return false;
-			if (!actionsBinding.pressButton(index)) return false;
-			repaint();
-			return true;
-		},
-		repaint,
-		refresh() {
-			if (hudBinding?.refresh()) repaint();
-			if (bottom) {
-				const inputChanged = syncActionInput();
-				const messageChanged = messageBinding.refresh();
-				// Button.cpp:460–505 keeps the pressed frame through pointer tracking.
-				const actionChanged = manager.trackingWin !== footer && actionsBinding.refresh();
-				if (inputChanged || messageChanged || actionChanged) repaint();
-			}
-		},
-		/** DisplayMarkupString's host seam: one message line into the authored pane. */
-		appendMessage(text) {
-			if (!messageBinding || !overlay.isConnected) return;
-			messageBinding.append(text);
-			repaint();
-		},
-		attach(stage) {
-			stage.appendChild(overlay);
-			if (bottom) {
-				// Scale with the side panes (authored screen height) and anchor bottom-center.
-				overlay.style.top = "auto";
-				stage.appendChild(actionOverlay);
-				const fit = () => {
-					const scale = Math.min(
-						stage.clientHeight / bottom.screenHeight,
-						stage.clientWidth / hudWidth,
-					);
-					overlay.style.transform = `scale(${scale})`;
-					overlay.style.left = `${(stage.clientWidth - width * scale) / 2}px`;
-					overlay.style.bottom = `${footer.frame.h * scale}px`;
-					actionOverlay.style.transform = `scale(${scale})`;
-					actionOverlay.style.left = `${(stage.clientWidth - footer.frame.w * scale) / 2}px`;
-				};
-				viewportObserver = new ResizeObserver(fit);
-				viewportObserver.observe(stage);
-				fit();
-				return;
-			}
-			if (hud) {
-				const fit = () => {
-					const scale = Math.min(stage.clientHeight / height, stage.clientWidth / hudWidth);
-					overlay.style.left = winIndex === 0 ? "0" : "auto";
-					overlay.style.right = winIndex === 1 ? "0" : "auto";
-					overlay.style.top = "0";
-					overlay.style.transform = `scale(${scale})`;
-				};
-				viewportObserver = new ResizeObserver(fit);
-				viewportObserver.observe(stage);
-				fit();
-				return;
-			}
-			if (!slotMenu && !topWindow) return;
-			// Keep the whole CHU visible on browser viewports smaller than the original UI.
-			const fit = () => {
-				const marginX = topWindow ? 184 : 0;
-				const marginY = topWindow ? 76 : 0;
-				const scale = Math.min(
-					1,
-					(stage.clientWidth - marginX) / width,
-					(stage.clientHeight - marginY) / height,
-				);
-				overlay.style.transform = `scale(${scale})`;
-				overlay.style.left = `${(stage.clientWidth - width * scale) / 2}px`;
-				overlay.style.top = `${(stage.clientHeight - height * scale) / 2}px`;
-			};
-			viewportObserver = new ResizeObserver(fit);
-			viewportObserver.observe(stage);
-			fit();
-		},
-		hasModal: () => Boolean(manager.modalWindow()),
-		giveItem,
-		showFeedback(text) {
-			if (!inventory || !overlay.isConnected) return;
-			win.msgSys?.setText(text);
-			repaint();
-		},
-		selectPC(pc) {
-			if (!inventory && !records) return;
-			eng.game.selectPCSingle(pc.InParty);
-			if (inventory) {
-				win.getControl(66)?.setValue(0);
-				inventory.refresh();
-			}
-			if (records) updateRecords(pc);
-			repaint();
-		},
-		close() {
-			for (const window of [...manager.windows]) if (window.manager) window.close();
-		},
-	};
-}
-
-/** DOM pointer capture supplies drag events even outside the preview's bounds. */
-function bindPointer(overlay, win, events, repaint, afterRelease) {
-	let activePointer = null;
-	let repeats = 1;
-	const dispatch = (event, type, delta) => {
-		const rect = overlay.getBoundingClientRect();
-		if (!rect.width || !rect.height) return;
-		const pos = new Point(
-			win.frame.x + Math.floor(((event.clientX - rect.left) * overlay.offsetWidth) / rect.width),
-			win.frame.y + Math.floor(((event.clientY - rect.top) * overlay.offsetHeight) / rect.height),
-		);
-		events.dispatchEvent({
-			type,
-			pos,
-			delta,
-			button: [GEM_MB.ACTION, GEM_MB.MIDDLE, GEM_MB.MENU][event.button] ?? 0,
-			buttonStates:
-				(event.buttons & 1 ? GEM_MB.ACTION : 0) |
-				(event.buttons & 2 ? GEM_MB.MENU : 0) |
-				(event.buttons & 4 ? GEM_MB.MIDDLE : 0),
-			mod: modifiersFromDom(event),
-			repeats,
-		});
-		if (overlay.isConnected) repaint();
-	};
-	overlay.addEventListener("pointerdown", (event) => {
-		if (
-			activePointer !== null ||
-			(event.button !== 0 && event.button !== 2) ||
-			event.target.closest(".chu-preview") !== overlay ||
-			event.target.closest(".chu-edit, .chu-text-option")
-		)
-			return;
-		const target =
-			event.target.closest(".chu-text-area, .chu-scrollbar, .chu-slider, .chu-button") ?? overlay;
-		target.focus({ preventScroll: true });
-		activePointer = event.pointerId;
-		repeats = 1;
-		overlay.setPointerCapture(activePointer);
-		dispatch(event, EventType.MouseDown);
-	});
-	// SDL supplies a native repeat count (Control.cpp:271–282). In the browser the
-	// compatibility MouseEvent carries it, in between pointerdown and pointerup.
-	overlay.addEventListener("mousedown", (event) => {
-		if (activePointer === null) return;
-		event.preventDefault();
-		repeats = event.detail || 1;
-	});
-	overlay.addEventListener("pointermove", (event) => {
-		// Hover motion is already routed engine-wide by the window-level mousemove
-		// tap (WindowManager::NextEventWindow sets hoverWin; DrawMouse/DrawTooltip
-		// raise the authored tooltip and hide the cursor, WindowManager.cpp:476–497).
-		// Only the captured drag needs dispatching here, one event per frame.
-		if (event.pointerId === activePointer) dispatch(event, EventType.MouseMove);
-	});
-	overlay.addEventListener("pointerup", (event) => {
-		if (event.pointerId !== activePointer) return;
-		activePointer = null;
-		dispatch(event, EventType.MouseUp);
-		afterRelease(event);
-	});
-	const cancel = (event) => {
-		if (event.pointerId !== activePointer) return;
-		activePointer = null;
-		win.manager?.cancelPointerTracking();
-		repaint();
-	};
-	overlay.addEventListener("pointercancel", cancel);
-	overlay.addEventListener("lostpointercapture", cancel);
-	overlay.addEventListener(
-		"wheel",
-		(event) => {
-			if (
-				event.target.closest(".chu-preview") !== overlay ||
-				event.target.closest("textarea.chu-edit")
-			)
-				return;
-			event.preventDefault();
-			// SDL convention, as in the world input adapter: each DOM event is one click,
-			// scaled by the speed (SDL20Video.cpp:919–938). View.cpp:749–770 divides it back out.
-			const speed = win.manager?.services.getMouseScrollSpeed?.() ?? 1;
-			const delta = new Point(-Math.sign(event.deltaX) * speed, -Math.sign(event.deltaY) * speed);
-			if (!delta.isZero()) dispatch(event, EventType.MouseScroll, delta);
-		},
-		{ passive: false },
-	);
-	overlay.addEventListener("contextmenu", (event) => {
-		if (!event.target.closest(".chu-edit")) event.preventDefault();
-	});
-}
-
-/** GUIREC.py UpdateRecordsWindow control IDs (0x10000000 + offset). */
-const REC_IDS = {
-	name: 0x1000000e,
-	hp: 0x10000029,
-	maxhp: 0x1000002a,
-	str: 0x1000002f,
-	dex: 0x10000009,
-	con: 0x1000000a,
-	int: 0x1000000b,
-	wis: 0x1000000c,
-	chr: 0x1000000d,
-	class: 0x10000030,
-	race: 0x1000000f,
-	align: 0x10000010,
-	sex: 0x10000011,
-};
-
-/** Fill the record window's dynamic labels from the engine actor (GUIREC.py projection). */
-export function fillRecordWindow(win, pc, IE) {
-	const set = (id, txt) => {
-		const c = win.getControl(id);
-		if (c?.setText) c.setText(String(txt));
-	};
-	const stat = (i) => pc.getStat(i);
-	set(REC_IDS.name, pc.getName?.() || pc.getScriptName?.() || "");
-	set(REC_IDS.hp, stat(IE.IE_HITPOINTS));
-	set(REC_IDS.maxhp, stat(IE.IE_MAXHITPOINTS));
-	const str = stat(IE.IE_STR);
-	const strx = stat(IE.IE_STREXTRA);
-	set(REC_IDS.str, strx > 0 && str === 18 ? `${str}/${String(strx % 100).padStart(2, "0")}` : str);
-	set(REC_IDS.dex, stat(IE.IE_DEX));
-	set(REC_IDS.con, stat(IE.IE_CON));
-	set(REC_IDS.int, stat(IE.IE_INT));
-	set(REC_IDS.wis, stat(IE.IE_WIS));
-	set(REC_IDS.chr, stat(IE.IE_CHR));
-	set(REC_IDS.sex, stat(IE.IE_SEX) === 1 ? "Male" : "Female");
 }

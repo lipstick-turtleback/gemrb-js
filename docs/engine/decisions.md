@@ -3028,3 +3028,32 @@ gone — port the mechanism, make it the visible path, delete the stand-in:
   which forwards to `hudCanvas.openStore` and logs a WARNING when the HUD canvas is
   not mounted (rule 12 — no silent store failure). `eng.onStoreClose` now just
   closes the HUD top window (engine `CloseStoreWindow` law).
+
+## 2026-11-25 — round 1080: one window stack (rule 13) — the renderGuiWindow harness is gone
+
+The host kept a _second_ authored-window path next to the HUD: `renderGuiWindow`
+built GUIINV/GUIREC/GUIOPT/GUISAVE/GUILOAD pages on a throwaway `WindowManager`
+for the no-HUD fallback, and `gameui.jsx` carried DOM `CharacterWin`/`SpellsWin`
+duplicates of the engine records and spellbook pages. Both are deleted:
+
+- **`gui-window.js`**: `renderGuiWindow` (~900 lines) removed. `openHudCanvas` is
+  the only window stack; it gained the rail APIs the harness had provided, now
+  delegating to engine law: `getTopPage()`, `hasModal()`, `giveItem(pc)` →
+  `InventoryCommon.onDropItemToPC` (InventoryCommon.py:161–171), `selectPC(pc)` →
+  GUIINV's TopIndex reset + `updateInventoryWindow` / GUIREC's
+  `updateRecordsWindow`, and `showFeedback(text)` onto the inventory page's
+  msgSys. `windowServices` gained the records seams (`levelUp`, `onLevelUp`,
+  `saveCharacter`, `listCharacters`, GUIREC.py:46 + GUIRECCommon.py:116–145).
+- **`main.js`**: `guiPreview`/`toggleGuiWindow`/`openTopWindow`/`guiActiveKey`/
+  `guiLoading` are gone; menu actions call `hudCanvas.toggle*` (rule-12 WARNING
+  when the HUD canvas is not mounted), the save/load buttons reach
+  `openSaveWindow(gameVideo)`/`openLoadWindow`, `syncGameWindowInput` mirrors the
+  engine top-window state into the stage class and releases held scroll keys
+  (GameControl.cpp:1116–1124), and the no-HUD keyboard fallbacks (I/R/O/Z/C/W/P)
+  stand down — the authored keymap owns those keys on the HUD's EventMgr.
+- **`gameui.jsx`**: DOM `CharacterWin`/`SpellsWin` and the dock "Spells" entry
+  deleted; the rail still routes inventory/character/options through
+  `api.onToggle` into the engine windows. `LootWin` stays only for packs without
+  the authored Container window (GUIW 8), as documented.
+
+Totals stay: the deleted paths were duplicates, not behavior.

@@ -283,162 +283,6 @@ const className = (eng, pc) => {
 };
 const charName = (pc) => pc.getName?.(-1) || pc.getScriptName?.() || "Unnamed";
 
-function CharacterWin({ eng, assets, pc, pcs, setPc }) {
-	const [tab, setTab] = useState("overview");
-	const [note, setNote] = useState("");
-	const gender = pc.getStat(IE.IE_SEX) === 2 ? "Female" : "Male";
-	const row = (label, value) => (
-		<div class="kv" key={label}>
-			<span>{label}</span>
-			<b>{value}</b>
-		</div>
-	);
-	const cd = eng.combatDetails(pc, 0);
-	const dmg = eng.damageRange(cd);
-	const str = pc.getStat(IE.IE_STR);
-	const extra = pc.getStat(IE.IE_STREXTRA);
-	const tabs = [
-		["overview", "Overview"],
-		["saves", "Saves & resistances"],
-	];
-	return (
-		<div class="rec">
-			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
-			<div class="rec-grid">
-				<aside class="rec-id">
-					<Portrait assets={assets} pc={pc} large />
-					<b>{charName(pc)}</b>
-					<span class="muted">{className(eng, pc)}</span>
-					<span class="muted">{gender}</span>
-					{(() => {
-						const lu = eng.canLevelUp(pc);
-						return (
-							<button
-								type="button"
-								class="btn primary"
-								disabled={!lu.can}
-								title={
-									lu.can
-										? `Advance to level ${lu.newLevel}`
-										: lu.reason === "unsupported-class"
-											? "This class combination is not supported yet"
-											: "Not enough experience"
-								}
-								onClick={async () => {
-									const r = await eng.levelUp(pc);
-									setNote(
-										r.ok
-											? `${r.classes.map((c) => `${c.name[0]}${c.name.slice(1).toLowerCase()} ${c.level} → ${c.newLevel}`).join(", ")}  (+${r.hp} HP)`
-											: "Can't level up.",
-									);
-								}}
-							>
-								Level up
-							</button>
-						);
-					})()}
-					{note && <span class="msg">{note}</span>}
-					{eng.classProgress(pc).map((c) => (
-						<div class="xp" key={c.name}>
-							<div class="xp-line">
-								<span>
-									{c.name[0]}
-									{c.name.slice(1).toLowerCase()}
-								</span>
-								<b>Level {c.level}</b>
-							</div>
-							<span class="xp-bar" aria-hidden="true">
-								<i
-									style={{
-										width: `${c.next ? Math.max(0, Math.min(100, (c.xp / c.next) * 100)) : 100}%`,
-									}}
-								/>
-							</span>
-							<small>{c.next ? `${c.xp} / ${c.next} XP` : `${c.xp} XP`}</small>
-						</div>
-					))}
-					{row("Lore", Math.max(0, pc.getStat(IE.IE_LORE)))}
-					{row("Reputation", eng.game.reputation)}
-				</aside>
-				<section>
-					<div class="tabs" role="tablist">
-						{tabs.map(([id, label]) => (
-							<button
-								type="button"
-								role="tab"
-								key={id}
-								class={tab === id ? "on" : ""}
-								aria-selected={tab === id}
-								onClick={() => setTab(id)}
-							>
-								{label}
-							</button>
-						))}
-					</div>
-					{tab === "overview" && (
-						<div class="cols">
-							<div>
-								<h4>Abilities</h4>
-								{ABILITIES.map(([n, stat]) =>
-									row(
-										n,
-										stat === IE.IE_STR && str === 18 && extra ? `18/${extra}` : pc.getStat(stat),
-									),
-								)}
-							</div>
-							<div>
-								<h4>Combat</h4>
-								{row("Armor class", pc.getStat(IE.IE_ARMORCLASS))}
-								{row(
-									"Hit points",
-									`${pc.getStat(IE.IE_HITPOINTS)} / ${pc.getStat(IE.IE_MAXHITPOINTS)}`,
-								)}
-								{row("THAC0", pc.getStat(IE.IE_TOHIT))}
-								{row("Attacks / round", pc.getStat(IE.IE_NUMBEROFATTACKS) / 2)}
-								{dmg && row("Damage", `${dmg.min}–${dmg.max}`)}
-							</div>
-							{cd.AC && (
-								<div>
-									<h4>Armor class breakdown</h4>
-									{row("Natural", cd.AC.Natural)}
-									{row("Armor", cd.AC.Armor)}
-									{row("Shield", cd.AC.Shield)}
-									{row("Deflection", cd.AC.Deflection)}
-									{row("Dexterity", cd.AC.Dexterity)}
-									{row("Other", cd.AC.Generic)}
-								</div>
-							)}
-							{cd.ToHitStats && (
-								<div>
-									<h4>To-hit breakdown</h4>
-									{row("Base THAC0", cd.ToHitStats.Base)}
-									{row("Weapon", cd.ToHitStats.Weapon)}
-									{row("Proficiency", cd.ToHitStats.Proficiency)}
-									{row("Ability", cd.ToHitStats.Ability)}
-									{row("Other", cd.ToHitStats.Generic)}
-								</div>
-							)}
-						</div>
-					)}
-					{tab === "saves" && (
-						<div class="cols">
-							<div>
-								<h4>Saving throws</h4>
-								{SAVES.map(([n, stat]) => row(n, pc.getStat(stat)))}
-							</div>
-							<div>
-								<h4>Resistances</h4>
-								{RESISTS.map(([n, stat]) => row(n, `${pc.getStat(stat)}%`))}
-							</div>
-						</div>
-					)}
-				</section>
-			</div>
-		</div>
-	);
-}
-
-/** Spell icon + name for one spellbook entry, resolved asynchronously. */
 function useSpell(eng, assets, ref) {
 	const [info, setInfo] = useState(null);
 	useEffect(() => {
@@ -496,122 +340,6 @@ function SlotIcon({ eng, assets, ref_, ready, onClick }) {
 	);
 }
 
-/** Spellbook: Known (book tabs + level pager) | Memorized (slots per level). */
-function SpellsWin({ eng, assets, pc, pcs, setPc, initialType }) {
-	const book = pc.spellbook;
-	const types = [];
-	for (let type = 0; book && type < book.getTypes(); type++) {
-		const known = Array.from(
-			{ length: book.getSpellLevelCount(type) },
-			(_, l) => book.spells[type][l],
-		).some((sm) => sm.knownSpells.length || sm.SlotCount);
-		if (known) types.push(type);
-	}
-	const [type, setType] = useState(initialType);
-	const [lvl, setLvl] = useState(0);
-	const [, bump] = useState(0);
-	const t = types.includes(type) ? type : (types[0] ?? 0);
-	const levels = book ? book.getSpellLevelCount(t) : 0;
-	const L = Math.min(lvl, Math.max(0, levels - 1));
-	const sm = book?.spells[t]?.[L];
-	const countMem = (sml, ref) =>
-		sml.memorizedSpells.filter((m) => m.SpellResRef.toUpperCase() === ref.toUpperCase()).length;
-	const free = sm ? sm.SlotCountWithBonus - sm.memorizedSpells.length : 0;
-	return (
-		<div class="spells">
-			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
-			{types.length === 0 && <p class="muted">{charName(pc)} knows no spells.</p>}
-			{types.length > 0 && (
-				<>
-					<div class="tabs" role="tablist">
-						{types.map((ty) => (
-							<button
-								type="button"
-								role="tab"
-								key={ty}
-								class={ty === t ? "on" : ""}
-								onClick={() => setType(ty)}
-							>
-								{BOOKS[ty] ?? `Book ${ty}`}
-							</button>
-						))}
-					</div>
-					<div class="cols">
-						<div>
-							<h4>Known</h4>
-							<div class="pager">
-								<button
-									type="button"
-									disabled={L <= 0}
-									onClick={() => setLvl(L - 1)}
-									aria-label="Previous level"
-								>
-									‹
-								</button>
-								<b>Level {L + 1}</b>
-								<button
-									type="button"
-									disabled={L >= levels - 1}
-									onClick={() => setLvl(L + 1)}
-									aria-label="Next level"
-								>
-									›
-								</button>
-							</div>
-							{sm?.knownSpells.length === 0 && <p class="muted">No spells known at this level.</p>}
-							{sm?.knownSpells.map((ks) => (
-								<KnownRow
-									key={ks.SpellResRef}
-									eng={eng}
-									assets={assets}
-									entry={{ ref: ks.SpellResRef, mem: countMem(sm, ks.SpellResRef) }}
-									canMemorize={free > 0}
-									onMemorize={() => {
-										eng.memorizeSpell(pc, t, L, ks.SpellResRef);
-										bump((n) => n + 1);
-									}}
-								/>
-							))}
-						</div>
-						<div>
-							<h4>Memorized</h4>
-							{Array.from({ length: levels }, (_, l) => {
-								const m = book.spells[t][l];
-								if (!m.SlotCountWithBonus && !m.memorizedSpells.length) return null;
-								const total = Math.max(m.SlotCountWithBonus, m.memorizedSpells.length);
-								return (
-									<div key={l} class="mrow">
-										<span class="lv">{l + 1}</span>
-										<div class="mslots">
-											{Array.from({ length: total }, (_, i) => {
-												const ms = m.memorizedSpells[i];
-												return (
-													<SlotIcon
-														key={i}
-														eng={eng}
-														assets={assets}
-														ref_={ms?.SpellResRef}
-														ready={Boolean(ms?.Flags)}
-														onClick={() => {
-															eng.unmemorizeSpell(pc, t, l, ms.SpellResRef);
-															bump((n) => n + 1);
-														}}
-													/>
-												);
-											})}
-										</div>
-									</div>
-								);
-							})}
-							<p class="muted">New picks become ready after the party rests.</p>
-						</div>
-					</div>
-				</>
-			)}
-		</div>
-	);
-}
-
 function LootRow({ assets, entry, onTake, disabled }) {
 	const info = useItem(assets, entry.resref);
 	const qty = entry.usages?.[0] > 1 ? entry.usages[0] : 0;
@@ -632,12 +360,6 @@ function LootRow({ assets, entry, onTake, disabled }) {
 		</button>
 	);
 }
-
-/**
- * Container / ground-pile contents (GemRB GUICONT: the container window opened by
- * Container::Open → GameControl). Interim DOM projection: the host owns the take logic
- * (Inventory::RemoveItem → AddSlotItem); this only lists and forwards clicks.
- */
 function LootWin({ assets, loot }) {
 	const { title, actor, items, onTake, onTakeAll } = loot;
 	const canTake = loot.canTake(); // re-evaluated on the 4 Hz projection tick
@@ -992,7 +714,6 @@ function Dock({ id, label, sections }) {
 const MENU = [
 	["inventory", "Inventory", "I", "🎒"],
 	["character", "Character record", "R", "🛡"],
-	["spells", "Spells", "S", "📖"],
 	["log", "Game log", "L", "📜"],
 	["options", "Options", "O", "⚙"],
 	["pause", "Pause / resume", "Space", "⏯"],
@@ -1084,7 +805,6 @@ function GameUI({ eng, compression, api }) {
 	const [open, setOpen] = useState({});
 	const [order, setOrder] = useState([]);
 	const [current, setCurrent] = useState(null);
-	const [spellType, setSpellType] = useState(null);
 	const [loot, setLoot] = useState(null);
 	// 4 Hz projection refresh of engine state (HP, gold, selection…)
 	useEffect(() => {
@@ -1121,11 +841,6 @@ function GameUI({ eng, compression, api }) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
 	api.toggle = toggle;
-	api.openSpells = (type) => {
-		setSpellType(type);
-		setOpen((o) => ({ ...o, spells: !o.spells || spellType !== type }));
-		raise("spells");
-	};
 	api.close = close;
 	api.showLoot = (l) => {
 		setLoot(l);
@@ -1169,14 +884,6 @@ function GameUI({ eng, compression, api }) {
 			/>
 			{eng.isPaused() && <div class="paused-badge">Paused</div>}
 			<ActionBar eng={eng} assets={assets} pc={pc} api={api} />
-			{win("character", "Character record", 640, { x: 120, y: 24 }, <CharacterWin {...shared} />)}
-			{win(
-				"spells",
-				"Spells",
-				560,
-				{ x: 150, y: 24 },
-				<SpellsWin key={spellType} {...shared} initialType={spellType} />,
-			)}
 			{loot &&
 				win(
 					"loot",
@@ -1190,7 +897,7 @@ function GameUI({ eng, compression, api }) {
 }
 
 /**
- * Mount the UI into `root`. Returns an api: toggle(id), openSpells(type), showLoot(l),
+ * Mount the UI into `root`. Returns an api: toggle(id), showLoot(l),
  * and a settable `onCast(pc, spellRef)` hook the host uses to arm spell targeting.
  */
 export function mountGameUI(root, { eng, compression }) {

@@ -7,7 +7,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -19,7 +21,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Animation.js",
-			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"tests": [
+				"packages/engine/test/batch9-animation.test.js"
+			],
 			"round": 385,
 			"notes": "fps frame-delta advance, Once/loop, synced phase, mirror; time/freeze injected; starttime==0 sentinel kept",
 			"portPercent": 100
@@ -31,7 +35,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Animation.js",
-			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"tests": [
+				"packages/engine/test/batch9-animation.test.js"
+			],
 			"round": 385,
 			"notes": "Flags enum + Animation frame-playback contract",
 			"portPercent": 100
@@ -60,7 +66,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/AnimationFactory.js",
-			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"tests": [
+				"packages/engine/test/batch9-animation.test.js"
+			],
 			"round": 385,
 			"notes": "CycleEntry + BAM frame-store contract",
 			"portPercent": 100
@@ -72,7 +80,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -84,7 +94,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ArchiveImporter.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "abstract BIF/SAV/CBF archive contract",
 			"portPercent": 100
@@ -111,7 +123,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/AreaAnimation.js",
-			"tests": ["packages/engine/test/batch10-tile-areaanim.test.js"],
+			"tests": [
+				"packages/engine/test/batch10-tile-areaanim.test.js"
+			],
 			"round": 386,
 			"notes": "Flags enum + area-animation data shape; flags/animFlags union → one field",
 			"portPercent": 100
@@ -251,7 +265,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Bitmap.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "1-bit LSB-first packing; GetAt oobval fog-edge law",
 			"portPercent": 100
@@ -264,7 +280,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/BucketPriorityQueue.js",
 			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage.",
-			"tests": ["packages/engine/test/find-path.test.js"],
+			"tests": [
+				"packages/engine/test/find-path.test.js"
+			],
 			"round": 367,
 			"portPercent": 100
 		},
@@ -275,7 +293,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Cache.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "RCCache refcount semantics; upstream RefCount typo noted",
 			"portPercent": 100
@@ -287,7 +307,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Calendar.js",
-			"tests": ["packages/engine/test/time.test.js"],
+			"tests": [
+				"packages/engine/test/time.test.js"
+			],
 			"round": 317,
 			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk",
 			"portPercent": 100
@@ -299,7 +321,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Calendar.js",
-			"tests": ["packages/engine/test/time.test.js"],
+			"tests": [
+				"packages/engine/test/time.test.js"
+			],
 			"round": 317,
 			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk",
 			"portPercent": 100
@@ -322,7 +346,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/CharAnimations.js",
-			"tests": ["packages/engine/test/batch48-charanimations.test.js"],
+			"tests": [
+				"packages/engine/test/batch48-charanimations.test.js"
+			],
 			"round": 480,
 			"notes": "stage 2: AV column indices, MAX_ANIMS, AnimCode file-layout codes, PSTCode, armor/weapon/ranged types, PaletteType, AvatarStruct; animation-selection class methods later stage",
 			"portPercent": 100
@@ -334,7 +360,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Compressor.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "abstract compression plugin contract (decompress/compress)",
 			"portPercent": 100
@@ -346,7 +374,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Core.js",
-			"tests": ["packages/engine/test/core.test.js"],
+			"tests": [
+				"packages/engine/test/core.test.js"
+			],
 			"round": 362,
 			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept · r926: WithinAudibleRange/PersonalDistance/EARelation call the Actor's camelCase methods (Shout crash fixed).",
 			"portPercent": 100
@@ -369,7 +399,10 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Debug.js",
-			"tests": ["packages/engine/test/globals.test.js", "packages/engine/test/logging.test.js"],
+			"tests": [
+				"packages/engine/test/globals.test.js",
+				"packages/engine/test/logging.test.js"
+			],
 			"round": 309,
 			"notes": "2026-11-19 logging: getDebugModes() port accessor for host tooling; the log category filter syncs ACTIONS/TRIGGERS/CUTSCENE/VARIABLES/PATHFINDER/PROJECTILES/GUI bits (specs/logging.md).",
 			"portPercent": 100
@@ -381,7 +414,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Debug.js",
-			"tests": ["packages/engine/test/globals.test.js"],
+			"tests": [
+				"packages/engine/test/globals.test.js"
+			],
 			"round": 309,
 			"portPercent": 100
 		},
@@ -392,7 +427,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Dialog.js",
-			"tests": ["packages/engine/test/dialog.test.js"],
+			"tests": [
+				"packages/engine/test/dialog.test.js"
+			],
 			"round": 345,
 			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState.",
 			"portPercent": 100
@@ -404,7 +441,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Dialog.js",
-			"tests": ["packages/engine/test/dialog.test.js"],
+			"tests": [
+				"packages/engine/test/dialog.test.js"
+			],
 			"round": 345,
 			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState.",
 			"portPercent": 100
@@ -416,7 +455,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/DialogHandler.js",
-			"tests": ["packages/engine/test/dialog-handler.test.js"],
+			"tests": [
+				"packages/engine/test/dialog-handler.test.js"
+			],
 			"round": 346,
 			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected. CENSUS r863 genuine gaps: GetLocalActorByGlobalID, SetVar. CENSUS CORRECTION r869: SetVar (DialogHandler.cpp:487) is already inlined in setSpeaker/setTarget (dictionary DLG_SPEAKER/DLG_TARGET = InParty, id = getGlobalID). Not a gap. r922 (verified end-to-end): wired at boot (loadDialog→importDialog, emit→host DOM panel, dictionary, gameControl flags); driven by the Interface.cpp:1924–1955 pump port (eng.updateDialogBehaviour). Pinned by boot-dialog.test.js: Imoen tree opens (trigger-filtered options), reply/journal/state advance, textless-FINAL end window, PLAYER1 story gates. BG2 parity: ForceDialogPause=0 → no DF_FREEZE_SCRIPTS (time flows during dialog).",
 			"portPercent": 100
@@ -428,7 +469,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/DialogHandler.js",
-			"tests": ["packages/engine/test/dialog-handler.test.js"],
+			"tests": [
+				"packages/engine/test/dialog-handler.test.js"
+			],
 			"round": 346,
 			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected.",
 			"portPercent": 100
@@ -440,7 +483,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/DialogMgr.js",
-			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"tests": [
+				"packages/engine/test/batch2-managers.test.js"
+			],
 			"round": 378,
 			"notes": "abstract DLG loader contract (getDialog/getCondition)",
 			"portPercent": 100
@@ -470,7 +515,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/DisplayMessage.js",
-			"tests": ["packages/engine/test/batch35-displaymessage.test.js"],
+			"tests": [
+				"packages/engine/test/batch35-displaymessage.test.js"
+			],
 			"round": 413,
 			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected",
 			"portPercent": 100
@@ -482,7 +529,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Effect.js",
-			"tests": ["packages/engine/test/effect.test.js"],
+			"tests": [
+				"packages/engine/test/effect.test.js"
+			],
 			"round": 313,
 			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos",
 			"portPercent": 100
@@ -494,7 +543,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Effect.js",
-			"tests": ["packages/engine/test/effect.test.js"],
+			"tests": [
+				"packages/engine/test/effect.test.js"
+			],
 			"round": 313,
 			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos",
 			"portPercent": 100
@@ -506,7 +557,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -529,7 +582,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/EnumIndex.js",
-			"tests": ["packages/engine/test/batch44-enumindex.test.js"],
+			"tests": [
+				"packages/engine/test/batch44-enumindex.test.js"
+			],
 			"round": 420,
 			"notes": "enum helpers collapsed to JS: enumIndex clamp, formatAs identity, EnumIterator range, EnumArray keyed array; SFINAE/under_t has no JS equivalent",
 			"portPercent": 100
@@ -541,7 +596,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Factory.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "AddFactoryObject/IsLoaded/GetFactoryObject; case-insensitive ResRef match",
 			"portPercent": 100
@@ -553,7 +610,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Factory.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "flat factory registry contract",
 			"portPercent": 100
@@ -565,7 +624,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/FactoryObject.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "factory record (resRef + SuperClassID)",
 			"portPercent": 100
@@ -577,7 +638,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/FontManager.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "ID tag FontMgr (upstream spelling)",
 			"portPercent": 100
@@ -589,7 +652,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/FontManager.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "font plugin base; GetFont(pxSize, style, background) abstract",
 			"portPercent": 100
@@ -616,7 +681,9 @@
 			"wave": 4,
 			"status": "verified",
 			"target": "packages/engine/src/core/GameScript/Matching.js",
-			"tests": ["packages/engine/test/matching.test.js"],
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			],
 			"round": 338,
 			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected.",
 			"portPercent": 100
@@ -628,7 +695,9 @@
 			"wave": 4,
 			"status": "verified",
 			"target": "packages/engine/src/core/GameScript/ParseBCS.js",
-			"tests": ["packages/engine/test/parse-bcs.test.js"],
+			"tests": [
+				"packages/engine/test/parse-bcs.test.js"
+			],
 			"round": 339,
 			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus. Phase 2: the compiled-BCS decoder (parseBcs + ScriptObject/Action/Response/Trigger/Condition/ResponseBlock records) moved from @grb/core formats/bcs.js into engine/core/GameScript/BCS.js (GemRB has no BCS plugin; BCS loading is GameScript::CacheScript + ParseBCS.cpp). boot.js prefetch dependency-scanning uses it; the structural streaming reader is ParseBCS.js. core bcs.js deleted; bcs tests re-pointed. BCS dual port reconciled: ParseBCS is the single engine BCS parser (GemRB has only ParseBCS.cpp). The sim-era BCS.js/parseBcs retired from the engine -> test/helpers/ParseBcsReference.js (test-only differential oracle for the real-disc cross-check). boot dependency scan now uses ParseBCS.readScript (actionID/string0Parameter). bcs.test migrated to ParseBCS; redundant bcs-real-disc.test removed.",
 			"portPercent": 100
@@ -640,7 +709,9 @@
 			"wave": 4,
 			"status": "verified",
 			"target": "packages/engine/src/core/GameScript/ParseText.js",
-			"tests": ["packages/engine/test/parse-text.test.js"],
+			"tests": [
+				"packages/engine/test/parse-text.test.js"
+			],
 			"round": 344,
 			"notes": "Structural GenerateAction/GenerateTrigger and direct action compiler, including merged strings, dialogue IDS layouts and ActionOverride. Synthetic and BG2 dialogue coverage. r927 (verified): the string0/variable0/resref0 parameter union (GameScript.h:196) ported via ActionParams.js accessor aliases on ParseText/ParseBCS records — text-compiled UseItem/Spell actions now satisfy resref0-reading handlers.",
 			"portPercent": 100
@@ -652,7 +723,9 @@
 			"wave": 4,
 			"status": "verified",
 			"target": "packages/engine/src/core/GameScript/Targets.js",
-			"tests": ["packages/engine/test/targets-valid.test.js"],
+			"tests": [
+				"packages/engine/test/targets-valid.test.js"
+			],
 			"round": 337,
 			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m)).",
 			"portPercent": 100
@@ -664,7 +737,9 @@
 			"wave": 4,
 			"status": "verified",
 			"target": "packages/engine/src/core/GameScript/Targets.js",
-			"tests": ["packages/engine/test/targets-valid.test.js"],
+			"tests": [
+				"packages/engine/test/targets-valid.test.js"
+			],
 			"round": 337,
 			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m)).",
 			"portPercent": 100
@@ -676,7 +751,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Geometry.js",
-			"tests": ["packages/engine/test/geometry.test.js"],
+			"tests": [
+				"packages/engine/test/geometry.test.js"
+			],
 			"round": 308,
 			"portPercent": 100
 		},
@@ -687,7 +764,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Geometry.js",
-			"tests": ["packages/engine/test/geometry.test.js"],
+			"tests": [
+				"packages/engine/test/geometry.test.js"
+			],
 			"round": 308,
 			"portPercent": 100
 		},
@@ -698,7 +777,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/GlobalTimer.js",
-			"tests": ["packages/engine/test/time.test.js"],
+			"tests": [
+				"packages/engine/test/time.test.js"
+			],
 			"round": 317,
 			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)",
 			"portPercent": 100
@@ -710,7 +791,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/GlobalTimer.js",
-			"tests": ["packages/engine/test/time.test.js"],
+			"tests": [
+				"packages/engine/test/time.test.js"
+			],
 			"round": 317,
 			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)",
 			"portPercent": 100
@@ -741,7 +824,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1018: ButtonFlags/ALIGNMENT_FLAGS, ButtonImage, State enum, ButtonBorder[3], PushOffset(2,2), Clipping=1.0, default-ended overlayAnim, hasText ported (Button.h:13–33,41,65–72,87–98,154–174).",
-			"tests": ["packages/engine/test/gui-button-draw.test.js"],
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Console.cpp": {
@@ -751,7 +836,9 @@
 			"wave": 7,
 			"status": "ported",
 			"notes": "r1029: full port — ctor (TextEdit(frame,-1,Point(3,3)), Done→Execute(QueryText), Select→recall/ALT-execute, LoadHistory), UpdateTextArea (1-based options over Retrieve(0..)=newest first), Execute (RunFunction Console.Exec, success = !IsNull, HistoryAdd runs either way), OnKeyPress Up/Down, HistorySetPos/Back/Forward (size_t unsigned wrap + clamp to Size), HistoryAdd (records the edit field's text), LoadHistory (ReadLine→StringFromUtf8, append, UpdateTextArea) and SaveHistory (Retrieve(size-1)..Retrieve(0), chronological file). Deviations: history stores the command string (upstream pair's first member is never read); RunFunction and GamePath are ctor services; SaveHistory is explicit (no destructor).",
-			"tests": ["packages/engine/test/gui-console.test.js"],
+			"tests": [
+				"packages/engine/test/gui-console.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Console.h": {
@@ -761,7 +848,9 @@
 			"wave": 7,
 			"status": "ported",
 			"notes": "r1029: HistoryMaxSize 10, the History circular buffer, HistPos and the Execute/History* method surface all mirrored in Console.js.",
-			"tests": ["packages/engine/test/gui-console.test.js"],
+			"tests": [
+				"packages/engine/test/gui-console.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Control.cpp": {
@@ -821,7 +910,9 @@
 			"wave": 7,
 			"status": "partial",
 			"notes": "r1033–r1034: GEM_MB/GEM_MOD/GEM_KEY (incl. ALT/PGUP/PGDOWN/GRAB, gemFunctionX), EventType 0–13 and every EventTypeMask, MouseClickRadius 5 / MouseDragRadius 10, FINGER_MAX, InputAxis, ControllerButton, all Event creators and converters, MousePos/FingerState/NumFingersDown/ControllerButtonState accessors ported. Remaining: View-side controller consumption of the converters.",
-			"tests": ["packages/engine/test/gui-eventmgr.test.js"],
+			"tests": [
+				"packages/engine/test/gui-eventmgr.test.js"
+			],
 			"portPercent": 85
 		},
 		"core/GUI/GameControlDefs.h": {
@@ -839,7 +930,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1018: full port — ColorCycle (steps[6,4,2,0,2,4,6,8], uint32 `>>>` AdvanceTime, Blend (c1*step+c2*(8−step))>>3 with alpha=c1.a), PointAnimation (truncating lerp, Next stops generating once ended), ColorAnimation (default = ended no-op; alpha forced 0xff; timeOffset=(now>>>7)&7; GenerateNext reverses Blend(end, begin) so HasEnded converges; repeat never ends), SpriteAnimation (wraps BAM Animation, null-frame keeps current, endReached), GlobalColorCycle instance (advance wiring lands with the shared-WindowManager round).",
-			"tests": ["packages/engine/test/gui-button-draw.test.js"],
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/GUIAnimation.h": {
@@ -849,7 +942,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1018: Next/HasEnded/IsPlaying/IsOpaque-free base class + subclass members ported alongside the .cpp (GUIAnimation.h:26–158).",
-			"tests": ["packages/engine/test/gui-button-draw.test.js"],
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/GUIFactory.cpp": {
@@ -859,7 +954,9 @@
 			"wave": 7,
 			"status": "partial",
 			"notes": "r1014: CreateWindow (cpp:14–22) mirrored in createWindowFromChu — MakeWindow + RegisterScriptableWindow(pack alias) + DEBUG refusal log; DestroyWindow path not wired. · r1039: real GUIFactory class (h:31–50) — winPack/winmgr, SetWindowManager and the GetWindow/GetWindowsCount/LoadWindowPack hooks; CreateWindow (cpp:14–22) = MakeWindow + RegisterScriptableWindow pack alias, refusals logged (rule 12). CHUImporter extends it (loadWindowPack/getWindow/getWindowsCount). · r1053: first consumer wired at the host — openHudCanvas hands the factory a synchronous getBytes seam (eng.scheduler.getBytesSync ↔ ResourceManager::GetResourceStream, ResourceManager.cpp:166), so a GUIScript LoadWindow parses the CHU on first use and only early-returns when the pack already is winPack.",
-			"tests": ["packages/engine/test/chu-createwindow.test.js"],
+			"tests": [
+				"packages/engine/test/chu-createwindow.test.js"
+			],
 			"portPercent": null
 		},
 		"core/GUI/GUIFactory.h": {
@@ -901,7 +998,9 @@
 			"status": "verified",
 			"notes": "r1026: full Label mirror - ctor order (SetAlignment CENTER|MIDDLE, SetFlags IgnoreEvents, SetText; cpp:18-23), SetText lowercase pass gated on literal CENTER + LowerLabelText feature (cpp:35-42), SetColors (cpp:44-48), SetAlignment derives IE_FONT_SINGLE_LINE when !font or frame.h <= LineHeight and IE_FONT_NO_CALC when frame.h < LineHeight*2 (cpp:50-63), SetFont inline helper, QueryText (cpp:65-68), DrawSelf via Font::Print with/without PrintColors (cpp:25-33). LOWER_LABEL_TEXT is 0 in bg2 gemrb.ini (inert on target, law ported).",
 			"round": 1026,
-			"tests": ["packages/engine/test/gui-button-label.test.js"],
+			"tests": [
+				"packages/engine/test/gui-button-label.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Label.h": {
@@ -938,7 +1037,9 @@
 			"target": "packages/engine/src/core/GUI/MapControl.js",
 			"round": 1041,
 			"notes": "r1041: class surface matched — NOTE_STATE enum as MapNoteState, mosRgn/notePos/mapFlags/MapMOS/MyMap/LinkedLabel fields, IsAnimated true, and the private handler set (ClickHandle, UpdateViewport, UpdateCursor, UpdateMap, MapNoteAtPoint, GetViewport, WillDraw, DrawSelf, DrawFog, ConvertPoint*, OnKeyPress, OnMouse*).",
-			"tests": ["packages/engine/test/gui-map-control.test.js"],
+			"tests": [
+				"packages/engine/test/gui-map-control.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.cpp": {
@@ -948,7 +1049,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1021: faithful Progressbar (Progressbar.cpp:29–100): linear (PST/IWD) fill clipped from KnobPos + cap right-aligned to Count; animated (BG2) one BAM frame per knob step at Point() (upstream quirk :62), end stage blits BackGround2 when Value >= 100 and KnobStepsCount; EndReached fires through Control::UpdateState; CHUImporter::GetProgressbar parses the sequential fields and dispatches IE_GUI_PROGRESSBAR.",
-			"tests": ["packages/engine/test/gui-progressbar.test.js"],
+			"tests": [
+				"packages/engine/test/gui-progressbar.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Progressbar.h": {
@@ -958,7 +1061,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1021: Progressbar.h:26–97 shape (KnobStepsCount, KnobPos/CapPos, PBarAnim/PBarCap/BackGround2, Action::EndReached = ControlAction.EndReached) mirrored in Progressbar.js.",
-			"tests": ["packages/engine/test/gui-progressbar.test.js"],
+			"tests": [
+				"packages/engine/test/gui-progressbar.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/ScrollBar.cpp": {
@@ -983,7 +1088,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1018: IMAGE_TYPE order, StepIncrement, TracksMouseDown, and the UP_PRESS/DOWN_PRESS/SLIDER_GRAB/SLIDER_HORIZONTAL #defines (h:22–26) exported.",
-			"tests": ["packages/engine/test/gui-button-draw.test.js"],
+			"tests": [
+				"packages/engine/test/gui-button-draw.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/ScrollView.cpp": {
@@ -1006,7 +1113,9 @@
 			"wave": 7,
 			"status": "verified",
 			"notes": "r1027: members and virtuals ported with the .cpp -- PointAnimation animation, hscroll/vscroll, savedSBSize, ContentView (canLockFocus false, SizeChanged/SubviewAdded/SubviewRemoved, WillDraw/DidDraw clip), IsAnimated (:64), ToggleScrollbar/UpdateScrollbars private helpers, Scroll/CanScroll/ContentRegion API.",
-			"tests": ["packages/engine/test/gui-scrollview.test.js"],
+			"tests": [
+				"packages/engine/test/gui-scrollview.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/Slider.cpp": {
@@ -1073,7 +1182,9 @@
 			"status": "verified",
 			"round": 1041,
 			"notes": "r1041: class surface complete — TextEditBG slots + the SetBackground(ResRef, type) / SetBackground(type) overload pair (type re-resolves the stored MOS through the CHU getBackgroundSprite seam) now mirror TextEdit.h:84–86 alongside the r1024 TextEdit body.",
-			"tests": ["packages/engine/test/gui-textedit.test.js"],
+			"tests": [
+				"packages/engine/test/gui-textedit.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/Font.cpp": {
@@ -1105,7 +1216,9 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "r996: ParseColor (13–86) and the GemMarkupParser state machine (115–249) ported — [color]/[cap]/[p]/[int=]/[+] tags into colored TextContainer spans; markupToPlainText strips tags for overhead speech and the debug log. [p] inline-block vertical growth simplified to the seam's whole-line wrap.",
-			"tests": ["packages/engine/test/gui-markup.test.js"],
+			"tests": [
+				"packages/engine/test/gui-markup.test.js"
+			],
 			"portPercent": 0
 		},
 		"core/GUI/TextSystem/GemMarkup.h": {
@@ -1148,7 +1261,9 @@
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/core/GUI/Tooltip.js",
-			"tests": ["packages/engine/test/gui-tooltip.test.js"],
+			"tests": [
+				"packages/engine/test/gui-tooltip.test.js"
+			],
 			"round": 1020,
 			"notes": "r1020: full port — TooltipBackground (ctor curl pairing assert, Reset seeds animationPos from left.w+right.w when animated else 9999, MaxTextSize = bg.w−margin*2 × bg.h, Draw paper/curl blits + bgclip SetScreenClip + trunc unroll advance; upstream keeps the overshoot of one step and clamps on the NEXT draw — no same-frame clamp, pinned). Tooltip (SetText stringSize with maxTextSize/forceBreak metrics + background reset, Draw centered at pos with text height forced to MaxTextSize().h then re-centered vertically, CENTER|MIDDLE print). Deviations: curl-less background draws the center paper with a DEBUG log where upstream dereferences leftbg (marked addition, Tooltip.cpp:57); a missing font is logged once (rule 12) instead of crashing.",
 			"portPercent": 100
@@ -1160,7 +1275,9 @@
 			"wave": 7,
 			"status": "verified",
 			"target": "packages/engine/src/core/GUI/Tooltip.js",
-			"tests": ["packages/engine/test/gui-tooltip.test.js"],
+			"tests": [
+				"packages/engine/test/gui-tooltip.test.js"
+			],
 			"round": 1020,
 			"notes": "r1020: data layout ported — animationSpeed/animationPos(9999)/margin(5) fields and the public textSize Size (Tooltip.h:46).",
 			"portPercent": 100
@@ -1190,7 +1307,9 @@
 			"wave": 7,
 			"status": "partial",
 			"notes": "r1014: scriptingRefs storage + ref-class forward declarations land with the View.cpp alias block. | r1027: IsAnimated virtual (:154) declared; the NeedsDraw cull + animated contract documented (:167-171). · r1055: DragOp declared and ported (h:205–235 — dragView/dropView/cursor and the DragOperation/AcceptsDragOperation/CompleteDragOperation no-op trio h:225–227), TracksMouseDown default false (h:223, the value View::OnMouseDrag returns by default, h:141) and the debuginfo highlight flag (h:160).",
-			"tests": ["packages/engine/test/gui-scrollview.test.js"],
+			"tests": [
+				"packages/engine/test/gui-scrollview.test.js"
+			],
 			"portPercent": null
 		},
 		"core/GUI/ViewInterfaces.h": {
@@ -1266,7 +1385,9 @@
 			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
 			"round": 1042,
 			"notes": "r1042: full mirror — ctor colors + ColorAnimation(MAPICNBG, selected, repeat), WORLDMAP type, GRAB cursor, currentArea via game.WorldMapArea→GetAreaAlias→entry ResRef, CalculateDistances(NONE) and the ValueChange action recalculating with the value byte; WillDraw advancing the shimmer; DrawSelf (MapToScreen origin−Pos+p, MOS blit, icon pass with BLENDED/COLOR_MOD/GREY flags and visited/unvisited/hover tints, area-indicator placement with the two-match defer and JOURNAL_HAS_SECTIONS centering, caption pass with +10 width centering below the icon and MAPTXTBG background); ScrollDelta/ScrollTo (zero-pos area centering, Clamp to MOS−frame); OnMouseOver walkable hit test (icon rect + caption band, closest squared distance, GRAB/NORMAL cursors, TravelTime tooltip), OnMouseDrag delta pan, OnMouseLeave, OnMouseDown/Up cursors, wheel y-inversion, and arrow keys via 'Keyboard Scroll Speed' (default 64). Services injected: getGame/getWorldMap/getGameData/getCursorSprite/getDictionary/getString/displaymsg.hasFeature; event-space deviation documented (dispatch already gives view-local points).",
-			"tests": ["packages/engine/test/gui-worldmap-control.test.js"],
+			"tests": [
+				"packages/engine/test/gui-worldmap-control.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/GUI/WorldMapControl.h": {
@@ -1278,7 +1399,9 @@
 			"target": "packages/engine/src/core/GUI/WorldMapControl.js",
 			"round": 1042,
 			"notes": "r1042: class surface matched — Pos/Area/areaIndicator/hoverAnim fields, currentArea + the three label colors, the View::Scrollable pair (ScrollDelta/ScrollTo), and the private handler set (WillDraw, DrawSelf, OnMouseOver/Drag/Leave/Down/Up/WheelScroll, OnKeyPress).",
-			"tests": ["packages/engine/test/gui-worldmap-control.test.js"],
+			"tests": [
+				"packages/engine/test/gui-worldmap-control.test.js"
+			],
 			"portPercent": 100
 		},
 		"core/Holder.h": {
@@ -1299,7 +1422,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ImageFactory.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "ctor tags IE_BMP_CLASS_ID; getSprite2D getter",
 			"portPercent": 100
@@ -1311,7 +1436,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ImageFactory.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "FactoryObject wrapping a decoded bitmap",
 			"portPercent": 100
@@ -1323,7 +1450,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ImageMgr.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "ID tag ImageMgr; GetPalette -1; GetImageFactory wraps sprite",
 			"portPercent": 100
@@ -1335,7 +1464,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ImageMgr.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "image plugin base; GetSprite2D abstract, GetPalette default, GetImageFactory",
 			"portPercent": 100
@@ -1347,7 +1478,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ImageWriter.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "abstract image-writer contract (putImage)",
 			"portPercent": 100
@@ -1361,7 +1494,9 @@
 			"purpose": "INI-driven area spawn scripts and creature placement.",
 			"round": 415,
 			"target": "packages/engine/src/core/IniSpawn.js",
-			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
+			"tests": [
+				"packages/engine/test/batch24-inispawn.test.js"
+			],
 			"notes": "full INI spawn system: data shapes + GetDiffMode/ParsePointDef + SelectSpawnPoint + ReadCreature/ReadSpawnEntry/PrepareSpawnPoints/AssignScripts + SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn + SpawnCreature + nameless respawn; Map/Actor/game services injected",
 			"portPercent": 100
 		},
@@ -1372,7 +1507,9 @@
 			"wave": 5,
 			"status": "verified",
 			"target": "packages/engine/src/core/IniSpawn.js",
-			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
+			"tests": [
+				"packages/engine/test/batch24-inispawn.test.js"
+			],
 			"round": 415,
 			"notes": "full INI spawn system: data shapes + GetDiffMode/ParsePointDef + SelectSpawnPoint + ReadCreature/ReadSpawnEntry/PrepareSpawnPoints/AssignScripts + SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn + SpawnCreature + nameless respawn; Map/Actor/game services injected",
 			"portPercent": 100
@@ -1384,7 +1521,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/InterfaceConfig.js",
-			"tests": ["packages/engine/test/batch32-interfaceconfig.test.js"],
+			"tests": [
+				"packages/engine/test/batch32-interfaceconfig.test.js"
+			],
 			"round": 410,
 			"notes": "CoreSettings + CoreInitializationException + LoadFromDictionary/Stream/CFG/Args + SanityCheck; LoadDefaultCFG (platform path search) injected",
 			"portPercent": 100
@@ -1396,7 +1535,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/InterfaceConfig.js",
-			"tests": ["packages/engine/test/batch32-interfaceconfig.test.js"],
+			"tests": [
+				"packages/engine/test/batch32-interfaceconfig.test.js"
+			],
 			"round": 410,
 			"notes": "CoreSettings + CoreInitializationException + LoadFromDictionary/Stream/CFG/Args + SanityCheck; LoadDefaultCFG (platform path search) injected",
 			"portPercent": 100
@@ -1408,7 +1549,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Item.js",
-			"tests": ["packages/engine/test/item.test.js"],
+			"tests": [
+				"packages/engine/test/item.test.js"
+			],
 			"round": 313,
 			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)",
 			"portPercent": 100
@@ -1420,7 +1563,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Item.js",
-			"tests": ["packages/engine/test/item.test.js"],
+			"tests": [
+				"packages/engine/test/item.test.js"
+			],
 			"round": 313,
 			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)",
 			"portPercent": 100
@@ -1432,7 +1577,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -1444,7 +1591,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -1456,7 +1605,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/KeyMap.js",
-			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"tests": [
+				"packages/engine/test/batch7-timer-keymap.test.js"
+			],
 			"round": 383,
 			"notes": "INI parse (reserved/unmappable/multi-char skips), group-gated resolve; table/INI/runFunction injected · r986: boot uses the mounted INI before the resource fallback and dispatches GUISAVE::QuickSavePressed.",
 			"portPercent": 100
@@ -1468,7 +1619,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/KeyMap.js",
-			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"tests": [
+				"packages/engine/test/batch7-timer-keymap.test.js"
+			],
 			"round": 383,
 			"notes": "keymap Function record + KeyMap contract",
 			"portPercent": 100
@@ -1495,7 +1648,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Light.js",
-			"tests": ["packages/engine/test/batch12-light.test.js"],
+			"tests": [
+				"packages/engine/test/batch12-light.test.js"
+			],
 			"round": 388,
 			"notes": "CreateLight contract",
 			"portPercent": 100
@@ -1507,7 +1662,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Logging/Logger.js",
-			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"tests": [
+				"packages/engine/test/batch8-logging.test.js"
+			],
 			"round": 384,
 			"notes": "FATAL immediate, else queue+process; LevelFormat presentation",
 			"portPercent": 100
@@ -1534,7 +1691,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Logging/Loggers/Stdio.js",
-			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"tests": [
+				"packages/engine/test/batch8-logging.test.js"
+			],
 			"round": 384,
 			"notes": "[owner LEVEL]: message format; FILE* -> injected sink; ANSI simplified",
 			"portPercent": 100
@@ -1546,7 +1705,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Logging/Loggers/Stdio.js",
-			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"tests": [
+				"packages/engine/test/batch8-logging.test.js"
+			],
 			"round": 384,
 			"notes": "ANSIColor + StreamLogWriter contract",
 			"portPercent": 100
@@ -1574,7 +1735,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Logging/Logging.js",
-			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"tests": [
+				"packages/engine/test/batch8-logging.test.js"
+			],
 			"round": 384,
 			"notes": "global logging API (Log/error fmt)",
 			"portPercent": 100
@@ -1586,7 +1749,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/LRUCache.js",
-			"tests": ["packages/engine/test/batch20-lrucache.test.js"],
+			"tests": [
+				"packages/engine/test/batch20-lrucache.test.js"
+			],
 			"round": 396,
 			"notes": "linked-list LRU cache: SetAt/Lookup/Touch/Remove/evict + predicate; template <T,PRED> → value + injected predicate",
 			"portPercent": 100
@@ -1598,7 +1763,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MapMgr.js",
-			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"tests": [
+				"packages/engine/test/batch2-managers.test.js"
+			],
 			"round": 378,
 			"notes": "abstract ARE loader contract (day/night variant)",
 			"portPercent": 100
@@ -1610,7 +1777,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MapReverb.js",
-			"tests": ["packages/engine/test/batch22-mapreverb.test.js"],
+			"tests": [
+				"packages/engine/test/batch22-mapreverb.test.js"
+			],
 			"round": 398,
 			"notes": "Map::MapReverb profile loading: name->preset + decay override, area-type fallback, obtainProfile; gamedata injected",
 			"portPercent": 100
@@ -1622,7 +1791,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MapReverb.js",
-			"tests": ["packages/engine/test/batch22-mapreverb.test.js"],
+			"tests": [
+				"packages/engine/test/batch22-mapreverb.test.js"
+			],
 			"round": 398,
 			"notes": "EFX reverb presets (26) + MapReverbProperties + profile constants",
 			"portPercent": 100
@@ -1634,7 +1805,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MoviePlayer.js",
-			"tests": ["packages/engine/test/batch47-movieplayer.test.js"],
+			"tests": [
+				"packages/engine/test/batch47-movieplayer.test.js"
+			],
 			"round": 439,
 			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
 			"portPercent": 100
@@ -1646,7 +1819,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MoviePlayer.js",
-			"tests": ["packages/engine/test/batch47-movieplayer.test.js"],
+			"tests": [
+				"packages/engine/test/batch47-movieplayer.test.js"
+			],
 			"round": 439,
 			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
 			"portPercent": 100
@@ -1658,7 +1833,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MurmurHash.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "incremental Murmur3_32; BigInt cross-check pinned",
 			"portPercent": 100
@@ -1670,7 +1847,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MurmurHash.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "incremental Murmur3_32; BigInt cross-check pinned",
 			"portPercent": 100
@@ -1682,7 +1861,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/MusicMgr.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "abstract playlist music manager contract (9 methods)",
 			"portPercent": 100
@@ -1694,7 +1875,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/OccupancyBitmap.js",
-			"tests": ["packages/engine/test/batch21-occupancybitmap.test.js"],
+			"tests": [
+				"packages/engine/test/batch21-occupancybitmap.test.js"
+			],
 			"round": 397,
 			"notes": "3-level hierarchical bitmap; BigInt 64-bit words + de Bruijn CTZ; template <SLOTS> → ctor arg",
 			"portPercent": 100
@@ -1706,7 +1889,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Orientation.js",
-			"tests": ["packages/engine/test/movable.test.js"],
+			"tests": [
+				"packages/engine/test/movable.test.js"
+			],
 			"round": 322,
 			"notes": "16-orient compass + GetOrient/GetNextFace/OrientedOffset/helpers",
 			"portPercent": 100
@@ -1718,7 +1903,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Palette.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier Phase 2: canonical Palette extended with byte-loaders (fromBGRA/fromBGR/fromBGRX/fromRGBA), applyPalette raster expansion, rgbaBytes/get accessors. The sim-era core/formats/palette.js (rgba-buffer) + rle.js duplicates deleted; rendering decoders now use this Palette + engine Video/RLE.",
 			"portPercent": 100
@@ -1730,7 +1917,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Palette.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier",
 			"portPercent": 100
@@ -1742,7 +1931,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PalettedImageMgr.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "ID tag PalettedImageMgr",
 			"portPercent": 100
@@ -1754,7 +1945,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PalettedImageMgr.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "false-color image base; GetSprite2D(type, paletteIndex[8]) abstract",
 			"portPercent": 100
@@ -1766,7 +1959,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Particles.js",
-			"tests": ["packages/engine/test/batch19-particles.test.js"],
+			"tests": [
+				"packages/engine/test/batch19-particles.test.js"
+			],
 			"round": 395,
 			"notes": "AddNew/AddParticles/Update per-path physics (30fps), Draw, sprklclr colors; Game/VideoDriver/time/fragments injected, dice Roll inline",
 			"portPercent": 100
@@ -1778,7 +1973,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Particles.js",
-			"tests": ["packages/engine/test/batch19-particles.test.js"],
+			"tests": [
+				"packages/engine/test/batch19-particles.test.js"
+			],
 			"round": 395,
 			"notes": "spark enums (phase/type/path/spawn) + Element + Particles contract",
 			"portPercent": 100
@@ -1791,7 +1988,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/PathFinderRequest.js",
 			"notes": "Copied actor and point request data, request types and priorities, wrapping numeric IDs.",
-			"tests": ["packages/engine/test/pathfinder-scheduler.test.js"],
+			"tests": [
+				"packages/engine/test/pathfinder-scheduler.test.js"
+			],
 			"round": 370,
 			"portPercent": 100
 		},
@@ -1833,7 +2032,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Plugin.js",
-			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"tests": [
+				"packages/engine/test/batch2-managers.test.js"
+			],
 			"round": 378,
 			"notes": "Plugin empty base; ImporterBase stays in ResourceMgr.js (stream limb deferred)",
 			"portPercent": 100
@@ -1867,7 +2068,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PluginMgr.js",
-			"tests": ["packages/engine/test/batch13-pluginmgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch13-pluginmgr.test.js"
+			],
 			"round": 389,
 			"notes": "register/get plugins, resources, drivers, lifecycle hooks; GetDriver std::map lexicographic fallback kept",
 			"portPercent": 100
@@ -1879,7 +2082,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PluginMgr.js",
-			"tests": ["packages/engine/test/batch13-pluginmgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch13-pluginmgr.test.js"
+			],
 			"round": 389,
 			"notes": "singleton plugin/resource/driver registry contract; template helpers collapse to getPlugin",
 			"portPercent": 100
@@ -1892,7 +2097,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
-			"tests": ["packages/engine/test/info-point.test.js"],
+			"tests": [
+				"packages/engine/test/info-point.test.js"
+			],
 			"round": 363,
 			"portPercent": 100
 		},
@@ -1904,7 +2111,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
-			"tests": ["packages/engine/test/info-point.test.js"],
+			"tests": [
+				"packages/engine/test/info-point.test.js"
+			],
 			"round": 363,
 			"portPercent": 100
 		},
@@ -1915,7 +2124,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/PolymorphCache.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "polymorph form record (ResRef + stat vector)",
 			"portPercent": 100
@@ -1927,7 +2138,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/ProjectileMgr.js",
-			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"tests": [
+				"packages/engine/test/batch2-managers.test.js"
+			],
 			"round": 378,
 			"notes": "abstract PRO loader contract (open/getProjectile)",
 			"portPercent": 100
@@ -1939,7 +2152,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/ProjectileServer.js",
-			"tests": ["packages/engine/test/batch41-projectileserver.test.js"],
+			"tests": [
+				"packages/engine/test/batch41-projectileserver.test.js"
+			],
 			"round": 417,
 			"notes": "projectile registry: gemprjtl/projectl symbol loading (gemrb overrides), areapro explosions, PrepareSymbols/AddSymbols, GetExplosion, lazy PRO load + explosion field fill; symbol/table/projectile factories injected",
 			"portPercent": 100
@@ -1951,7 +2166,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/ProjectileServer.js",
-			"tests": ["packages/engine/test/batch41-projectileserver.test.js"],
+			"tests": [
+				"packages/engine/test/batch41-projectileserver.test.js"
+			],
 			"round": 417,
 			"notes": "projectile registry: gemprjtl/projectl symbol loading (gemrb overrides), areapro explosions, PrepareSymbols/AddSymbols, GetExplosion, lazy PRO load + explosion field fill; symbol/table/projectile factories injected",
 			"portPercent": 100
@@ -1963,7 +2180,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Region.js",
-			"tests": ["packages/engine/test/region.test.js"],
+			"tests": [
+				"packages/engine/test/region.test.js"
+			],
 			"round": 308,
 			"portPercent": 100
 		},
@@ -1974,7 +2193,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Region.js",
-			"tests": ["packages/engine/test/region.test.js"],
+			"tests": [
+				"packages/engine/test/region.test.js"
+			],
 			"round": 308,
 			"portPercent": 100
 		},
@@ -1985,7 +2206,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Resource.js",
-			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"tests": [
+				"packages/engine/test/batch4-image-mgr.test.js"
+			],
 			"round": 380,
 			"notes": "Resource = ImporterBase alias; ResRefMap/ResourceHolder are JS idioms",
 			"portPercent": 100
@@ -1997,7 +2220,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceDesc.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "getters + Create dispatch (_create field avoids method collision)",
 			"portPercent": 100
@@ -2009,7 +2234,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceDesc.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "resource type descriptor contract",
 			"portPercent": 100
@@ -2021,7 +2248,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceSource.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "abstract source contract + TypeExt table (from ResourceManager.cpp:17); BIOGRAPHY_RES injected",
 			"portPercent": 100
@@ -2033,7 +2262,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/RNG.js",
-			"tests": ["packages/engine/test/rng.test.js"],
+			"tests": [
+				"packages/engine/test/rng.test.js"
+			],
 			"round": 309,
 			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed",
 			"portPercent": 100
@@ -2045,7 +2276,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/RNG.js",
-			"tests": ["packages/engine/test/rng.test.js"],
+			"tests": [
+				"packages/engine/test/rng.test.js"
+			],
 			"round": 309,
 			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed",
 			"portPercent": 100
@@ -2057,7 +2290,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SaveGame.js",
-			"tests": ["packages/engine/test/batch30-savegame.test.js"],
+			"tests": [
+				"packages/engine/test/batch30-savegame.test.js"
+			],
 			"round": 414,
 			"notes": "data shape + getters + constructor + resource accessors (GetPortrait/GetPreview/GetGame/GetWmap/GetSave); fs/manager injected",
 			"portPercent": 100
@@ -2084,7 +2319,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SaveGameAREExtractor.js",
-			"tests": ["packages/engine/test/batch31-savegameareextractor.test.js"],
+			"tests": [
+				"packages/engine/test/batch31-savegameareextractor.test.js"
+			],
 			"round": 407,
 			"notes": "SAV ARE-extractor contract + registry",
 			"portPercent": 100
@@ -2106,7 +2343,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SaveGameMgr.js",
-			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"tests": [
+				"packages/engine/test/batch2-managers.test.js"
+			],
 			"round": 378,
 			"notes": "abstract GAM loader contract; loadGame version default GAMVersion.GemRB",
 			"portPercent": 100
@@ -2118,7 +2357,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/CombatInfo.js",
-			"tests": ["packages/engine/test/combat-info.test.js"],
+			"tests": [
+				"packages/engine/test/combat-info.test.js"
+			],
 			"round": 336,
 			"notes": "ArmorClass + ToHitStats + SetBonusInternal fully ported; totals mirror into Modified[IE_ARMORCLASS]/[IE_TOHIT], natural/base into BaseStats CENSUS CORRECTION r872: SetBonus (ArmorClass/ToHitStats) is already ported as the private #set method (setBonusInternal + RefreshTotal). Not a gap.",
 			"portPercent": 100
@@ -2130,7 +2371,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/CombatInfo.js",
-			"tests": ["packages/engine/test/combat-info.test.js"],
+			"tests": [
+				"packages/engine/test/combat-info.test.js"
+			],
 			"round": 336,
 			"notes": "ArmorClass + ToHitStats + SetBonusInternal fully ported; totals mirror into Modified[IE_ARMORCLASS]/[IE_TOHIT], natural/base into BaseStats",
 			"portPercent": 100
@@ -2142,7 +2385,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
-			"tests": ["packages/engine/test/overhead-text.test.js"],
+			"tests": [
+				"packages/engine/test/overhead-text.test.js"
+			],
 			"round": 353,
 			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292). · r927 (truthfulness sweep 1): methods camelCase; callers that crashed or no-oped now work.",
 			"portPercent": 100
@@ -2154,7 +2399,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
-			"tests": ["packages/engine/test/overhead-text.test.js"],
+			"tests": [
+				"packages/engine/test/overhead-text.test.js"
+			],
 			"round": 353,
 			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292).",
 			"portPercent": 100
@@ -2166,7 +2413,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
-			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
+			"tests": [
+				"packages/engine/test/pc-stat-struct.test.js"
+			],
 			"round": 354,
 			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it). · r929 (truthfulness sweep 3): methods camelCase; callers read {slot, headerindex} (quick items, favourites, kill records live).",
 			"portPercent": 100
@@ -2178,7 +2427,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
-			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
+			"tests": [
+				"packages/engine/test/pc-stat-struct.test.js"
+			],
 			"round": 354,
 			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it).",
 			"portPercent": 100
@@ -2205,7 +2456,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/Selectable.js",
-			"tests": ["packages/engine/test/movable.test.js"],
+			"tests": [
+				"packages/engine/test/movable.test.js"
+			],
 			"round": 322,
 			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation",
 			"portPercent": 100
@@ -2217,7 +2470,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/TileObject.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "SetOpen/ClosedTiles replace arrays (free → GC)",
 			"portPercent": 100
@@ -2229,7 +2484,9 @@
 			"wave": 2,
 			"status": "verified",
 			"target": "packages/engine/src/core/Scriptable/TileObject.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "tiled map object data class",
 			"portPercent": 100
@@ -2273,7 +2530,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ScriptEngine.js",
-			"tests": ["packages/engine/test/batch46-scriptengine.test.js"],
+			"tests": [
+				"packages/engine/test/batch46-scriptengine.test.js"
+			],
 			"round": 422,
 			"notes": "Register/UnregisterScriptingRef + RunFunction dispatch; GUIDict registry, case-insensitive groups; Python call injected",
 			"portPercent": 100
@@ -2285,7 +2544,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/ScriptEngine.js",
-			"tests": ["packages/engine/test/batch46-scriptengine.test.js"],
+			"tests": [
+				"packages/engine/test/batch46-scriptengine.test.js"
+			],
 			"round": 440,
 			"notes": "registry (Register/Unregister/GetScriptingRef) + ScriptingRef/ScriptingRefCast + Parameter (type-erasure collapse) + RunFunction/init/loadScript/execString; the Python interpreter is the host scripting seam (injected)",
 			"portPercent": 100
@@ -2297,7 +2558,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SoundMgr.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "ID tag SoundMgr",
 			"portPercent": 100
@@ -2309,7 +2572,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SoundMgr.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "sound resource base; GetLengthMs integer-division duration",
 			"portPercent": 100
@@ -2355,7 +2620,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -2367,7 +2634,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Sprite2D.js",
-			"tests": ["packages/engine/test/batch43-sprite2d.test.js"],
+			"tests": [
+				"packages/engine/test/batch43-sprite2d.test.js"
+			],
 			"round": 435,
 			"notes": "BlitFlags + data shape + copy + GetIterator/GetPixel/HasTransparency/IsPixelTransparent/LockSprite + SetPalette/SetColorKey/ConvertFormatTo (RLE decode) · r957: GetIterator reads real sprite buffers through the engine PixelFormatIterator.",
 			"portPercent": 100
@@ -2379,7 +2648,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Sprite2D.js",
-			"tests": ["packages/engine/test/batch43-sprite2d.test.js"],
+			"tests": [
+				"packages/engine/test/batch43-sprite2d.test.js"
+			],
 			"round": 435,
 			"notes": "BlitFlags + data shape + copy + GetIterator/GetPixel/HasTransparency/IsPixelTransparent/LockSprite + SetPalette/SetColorKey/ConvertFormatTo (RLE decode); pixel iterator injected via format.makeIterator",
 			"portPercent": 100
@@ -2391,7 +2662,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SpriteSheet.js",
-			"tests": ["packages/engine/test/batch11-tileoverlay-spritesheet.test.js"],
+			"tests": [
+				"packages/engine/test/batch11-tileoverlay-spritesheet.test.js"
+			],
 			"round": 387,
 			"notes": "sprite atlas; MapSheetSegment clip+cache, null region; template KeyType → Map; videoDriver injected",
 			"portPercent": 100
@@ -2403,7 +2676,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SrcMgr.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "reversed-fill parse + RandomRef weighted choice; stream loader injected",
 			"portPercent": 100
@@ -2415,7 +2690,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SrcMgr.js",
-			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"tests": [
+				"packages/engine/test/batch3-io-src.test.js"
+			],
 			"round": 379,
 			"notes": "SrcVector weighted string table + SrcMgr cache contract",
 			"portPercent": 100
@@ -2427,7 +2704,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Store.js",
-			"tests": ["packages/engine/test/store.test.js"],
+			"tests": [
+				"packages/engine/test/store.test.js"
+			],
 			"round": 315,
 			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected",
 			"portPercent": 100
@@ -2439,7 +2718,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Store.js",
-			"tests": ["packages/engine/test/store.test.js"],
+			"tests": [
+				"packages/engine/test/store.test.js"
+			],
 			"round": 315,
 			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected",
 			"portPercent": 100
@@ -2451,7 +2732,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -2463,7 +2746,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/DataStream.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 874,
 			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation) r874 mechanical-copy (unverified): ported the last two name-absent methods — WriteFilling (DataStream.cpp:62, zero-padding in 256-byte chunks) and NeedEndianSwap (13, isBigEndian() !== IsDataBigEndian, reusing the ported swab.isBigEndian). DataStream.cpp now fully covered. Phase 2: added readByteSigned (ReadScalar<ieByteSigned>, sign extension at byte width) for the CRE HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321); pinned in streams.test.js. Unblocks the CRE decode fold. Phase 2: IE encryption (GEM_ENCRYPTION_KEY/isEncrypted/decryptEncrypted/decryptIfEncrypted) moved from @grb/core formats/encr.js into engine/core/Streams/Encryption.js (DataStream.cpp:13-56 encryption law); DataStream + scheduler import it.",
 			"portPercent": 100
@@ -2475,7 +2760,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/DataStream.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)",
 			"portPercent": 100
@@ -2518,7 +2805,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/MemoryStream.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "Uint8Array transport; no partial reads; seek END subtracts",
 			"portPercent": 100
@@ -2530,7 +2819,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/MemoryStream.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "Uint8Array transport; no partial reads; seek END subtracts",
 			"portPercent": 100
@@ -2557,7 +2848,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/SlicedStream.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold",
 			"portPercent": 100
@@ -2569,7 +2862,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/Streams/SlicedStream.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold",
 			"portPercent": 100
@@ -2581,7 +2876,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/StringMgr.js",
-			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"tests": [
+				"packages/engine/test/batch7-timer-keymap.test.js"
+			],
 			"round": 383,
 			"notes": "TLK string-manager contract + StringBlock + STRING_FLAGS",
 			"portPercent": 100
@@ -2593,7 +2890,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/CString.js",
-			"tests": ["packages/engine/test/batch6-cstring-view.test.js"],
+			"tests": [
+				"packages/engine/test/batch6-cstring-view.test.js"
+			],
 			"round": 382,
 			"notes": "stricmp/strnicmp + CstrHash/Eq/Less CI functors + FixedSizeString; 32-bit hash deviation",
 			"portPercent": 100
@@ -2616,7 +2915,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/String.js",
-			"tests": ["packages/engine/test/batch42-string.test.js"],
+			"tests": [
+				"packages/engine/test/batch42-string.test.js"
+			],
 			"round": 418,
 			"notes": "string helpers: FindFirstOf/FindFirstNotOf/FindLastNotOf, trim family, Explode, SubStr, case fold, Count, AsRanges; u16string -> native JS string, trim returns new string, npos=-1",
 			"portPercent": 100
@@ -2628,7 +2929,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/StringConversion.js",
-			"tests": ["packages/engine/test/batch29-stringconversion.test.js"],
+			"tests": [
+				"packages/engine/test/batch29-stringconversion.test.js"
+			],
 			"round": 405,
 			"notes": "decode via TextDecoder, UTF-8 encode via TextEncoder; non-UTF-8 encode injected; TLK encoding injected",
 			"portPercent": 100
@@ -2640,7 +2943,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/StringConversion.js",
-			"tests": ["packages/engine/test/batch29-stringconversion.test.js"],
+			"tests": [
+				"packages/engine/test/batch29-stringconversion.test.js"
+			],
 			"round": 405,
 			"notes": "EncodingStruct + conversion declarations",
 			"portPercent": 100
@@ -2652,7 +2957,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/StringMap.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "Set keeps first key; Merge inserts absent only",
 			"portPercent": 100
@@ -2664,7 +2971,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/StringMap.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "case-insensitive map; HeterogeneousStringKey collapses to JS strings",
 			"portPercent": 100
@@ -2676,7 +2985,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/StringView.js",
-			"tests": ["packages/engine/test/batch6-cstring-view.test.js"],
+			"tests": [
+				"packages/engine/test/batch6-cstring-view.test.js"
+			],
 			"round": 382,
 			"notes": "string_view (data+begin+len); erase truncates the view",
 			"portPercent": 100
@@ -2688,7 +2999,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/UTF8Comparison.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "getCodepoint OR-mask quirk kept; locale tolower → JS toLowerCase",
 			"portPercent": 100
@@ -2700,7 +3013,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Strings/UTF8Comparison.js",
-			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"tests": [
+				"packages/engine/test/batch5-strings-source.test.js"
+			],
 			"round": 381,
 			"notes": "UTF8_stricmp declaration",
 			"portPercent": 100
@@ -2712,7 +3027,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/SymbolMgr.js",
-			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"tests": [
+				"packages/engine/test/batch2-managers.test.js"
+			],
 			"round": 378,
 			"notes": "abstract IDS symbol-table contract; GetValue overloads collapse to getValue(key)",
 			"portPercent": 100
@@ -2724,7 +3041,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/System/FileFilters.js",
-			"tests": ["packages/engine/test/batch6-cstring-view.test.js"],
+			"tests": [
+				"packages/engine/test/batch6-cstring-view.test.js"
+			],
 			"round": 382,
 			"notes": "ExtFilter/EndsWithFilter predicates (Predicate base replaced); CI match",
 			"portPercent": 100
@@ -2736,7 +3055,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/System/swab.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "swabConst/swabs/IsBigEndian ported verbatim (overlapping-safe end-walk)",
 			"portPercent": 100
@@ -2748,7 +3069,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/System/swab.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "byte-pair swap utilities; JS Uint8Array view",
 			"portPercent": 100
@@ -2760,7 +3083,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Table.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads",
 			"portPercent": 100
@@ -2772,7 +3097,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Tile.js",
-			"tests": ["packages/engine/test/batch10-tile-areaanim.test.js"],
+			"tests": [
+				"packages/engine/test/batch10-tile-areaanim.test.js"
+			],
 			"round": 386,
 			"notes": "dual-animation map tile; GetAnimation tileIndex fallback + indexed overload collapse",
 			"portPercent": 100
@@ -2784,7 +3111,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/TileOverlay.js",
-			"tests": ["packages/engine/test/batch11-tileoverlay-spritesheet.test.js"],
+			"tests": [
+				"packages/engine/test/batch11-tileoverlay-spritesheet.test.js"
+			],
 			"round": 387,
 			"notes": "visible-tile range, om-mask overlay blending (BG1 vs layered water), global tint; videoDriver/game/hasFeature injected",
 			"portPercent": 100
@@ -2796,7 +3125,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/TileOverlay.js",
-			"tests": ["packages/engine/test/batch11-tileoverlay-spritesheet.test.js"],
+			"tests": [
+				"packages/engine/test/batch11-tileoverlay-spritesheet.test.js"
+			],
 			"round": 387,
 			"notes": "64px tile grid + overlay contract",
 			"portPercent": 100
@@ -2808,7 +3139,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/Timer.js",
-			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"tests": [
+				"packages/engine/test/batch7-timer-keymap.test.js"
+			],
 			"round": 383,
 			"notes": "repeating/one-shot timer; GetMilliseconds platform time injected",
 			"portPercent": 100
@@ -2820,7 +3153,9 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/TypeID.js",
-			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"tests": [
+				"packages/engine/test/batch1-foundations.test.js"
+			],
 			"round": 377,
 			"notes": "resource type tag (description string)",
 			"portPercent": 100
@@ -2832,7 +3167,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/VEFObject.js",
-			"tests": ["packages/engine/test/batch17-vefobject.test.js"],
+			"tests": [
+				"packages/engine/test/batch17-vefobject.test.js"
+			],
 			"round": 393,
 			"notes": "single-VVC wrap, AddEntry, Load2DA/LoadVEF/ReadEntry, lazy create fallthrough, UpdateDrawingState/Draw, GetSingleObject; gamedata/game/time injected Phase 2: the sim-era core parseVef decoder retired as redundant — the faithful VEFObject.loadVEF (batch17 test) is canonical. · r937: Game time read from Game.gameTime (was GameTime: NaN schedules).",
 			"portPercent": 100
@@ -2844,7 +3181,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/VEFObject.js",
-			"tests": ["packages/engine/test/batch17-vefobject.test.js"],
+			"tests": [
+				"packages/engine/test/batch17-vefobject.test.js"
+			],
 			"round": 393,
 			"notes": "VEFTypes + ScheduleEntry + composite-effect contract",
 			"portPercent": 100
@@ -2871,7 +3210,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Video/Pixels.js",
-			"tests": ["packages/engine/test/batch50-pixels.test.js"],
+			"tests": [
+				"packages/engine/test/batch50-pixels.test.js"
+			],
 			"round": 436,
 			"notes": "PixelFormat + factories + Pixel24Bit + PixelIterator + PixelFormatIterator (InitImp/ReadRGBA/WriteRGBA) + shaders (Tint/Greyscale/Sepia/Blend/Additive) + blenders (OneMinusSrcA/TintDst/SrcRGBA) + RGBBlendingPipeline",
 			"portPercent": 100
@@ -2883,7 +3224,9 @@
 			"wave": 6,
 			"status": "verified",
 			"target": "packages/engine/src/core/Video/RLE.js",
-			"tests": ["packages/engine/test/batch23-rle.test.js"],
+			"tests": [
+				"packages/engine/test/batch23-rle.test.js"
+			],
 			"round": 416,
 			"notes": "DecodeRLEData + FindRLEPos decoders + RLEIterator (RLE-aware pixel navigation, PixelIterator base fields inlined); leftward-over-literals advance loops (upstream quirk kept)",
 			"portPercent": 100
@@ -2910,7 +3253,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/WorldMap.js",
-			"tests": ["packages/engine/test/worldmap.test.js"],
+			"tests": [
+				"packages/engine/test/worldmap.test.js"
+			],
 			"round": 319,
 			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core",
 			"portPercent": 100
@@ -2922,7 +3267,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/ResourceMgr.js",
-			"tests": ["packages/engine/test/table.test.js"],
+			"tests": [
+				"packages/engine/test/table.test.js"
+			],
 			"round": 318,
 			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
 			"portPercent": 100
@@ -2945,7 +3292,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/CircularBuffer.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "unique move-to-back, front eviction, newest-first Retrieve",
 			"portPercent": 100
@@ -2968,7 +3317,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/damages.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"portPercent": 100
 		},
@@ -2979,7 +3330,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/defsounds.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"portPercent": 100
 		},
@@ -2990,7 +3343,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/errors.js",
-			"tests": ["packages/engine/test/globals.test.js"],
+			"tests": [
+				"packages/engine/test/globals.test.js"
+			],
 			"round": 309,
 			"portPercent": 100
 		},
@@ -3166,7 +3521,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/globals.js",
-			"tests": ["packages/engine/test/globals.test.js"],
+			"tests": [
+				"packages/engine/test/globals.test.js"
+			],
 			"round": 309,
 			"notes": "GFFlags registry + BitOp/SetBits + strto*; Distance/Feet2Pixels family ported in Core.js (round 310)",
 			"portPercent": 100
@@ -3178,7 +3535,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/ie_cursors.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"portPercent": 100
 		},
@@ -3189,7 +3548,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/ie_feats.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"notes": "75 feat indices + count 96",
 			"portPercent": 100
@@ -3201,7 +3562,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/ie_stats.js",
-			"tests": ["packages/engine/test/core.test.js"],
+			"tests": [
+				"packages/engine/test/core.test.js"
+			],
 			"round": 337,
 			"notes": "486 constants mechanically transcribed (EA/GEN/GENDER/SEX/STATE/EXTSTATE/MC/AL + all IE_* stat ids); composites >>> 0",
 			"portPercent": 100
@@ -3213,7 +3576,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/ie_types.js",
-			"tests": ["packages/engine/test/ie-types.test.js"],
+			"tests": [
+				"packages/engine/test/ie-types.test.js"
+			],
 			"round": 309,
 			"notes": "ieStrRef + ieVarsMap + MakeVariable + DiffMode; ie* aliases are the masking conventions",
 			"portPercent": 100
@@ -3225,7 +3590,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/opcode_params.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "RPD/COND/EYE/SS vocabularies (174) + PI portrait icons (73)",
 			"portPercent": 100
@@ -3237,7 +3604,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/overlays.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"portPercent": 100
 		},
@@ -3325,7 +3694,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/RGBAColor.js",
-			"tests": ["packages/engine/test/color-palette.test.js"],
+			"tests": [
+				"packages/engine/test/color-palette.test.js"
+			],
 			"round": 311,
 			"notes": "g/b swap quirk in +,-,/ kept; +=/*= member-wise; uchar wrap; ColorOrange=yellow",
 			"portPercent": 100
@@ -3337,7 +3708,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/SClassID.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"notes": "resource class IDs + PLUGIN enum",
 			"portPercent": 100
@@ -3349,7 +3722,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/strrefs.js",
-			"tests": ["packages/engine/test/streams.test.js"],
+			"tests": [
+				"packages/engine/test/streams.test.js"
+			],
 			"round": 312,
 			"notes": "HCStrings strings.2da indices (201)",
 			"portPercent": 100
@@ -3361,7 +3736,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/core/versions.js",
-			"tests": ["packages/engine/test/ie-types.test.js"],
+			"tests": [
+				"packages/engine/test/ie-types.test.js"
+			],
 			"round": 309,
 			"portPercent": 100
 		},
@@ -3372,7 +3749,9 @@
 			"wave": 0,
 			"status": "verified",
 			"target": "packages/engine/src/includes/voodooconst.js",
-			"tests": ["packages/engine/test/constants.test.js"],
+			"tests": [
+				"packages/engine/test/constants.test.js"
+			],
 			"round": 311,
 			"portPercent": 100
 		},
@@ -3396,7 +3775,9 @@
 			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
 			"round": 856,
 			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from @grb/core formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. GemRB oracle 2DA suite green.",
-			"tests": ["packages/core/test/gemrb-oracle-2da.test.js"],
+			"tests": [
+				"packages/core/test/gemrb-oracle-2da.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.cpp": {
@@ -3406,7 +3787,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
-			"tests": ["packages/core/test/acm.test.js"],
+			"tests": [
+				"packages/core/test/acm.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from @grb/core formats/acm.js (deleted). BinaryReader/errors imported from core transitionally.",
 			"portPercent": 100
 		},
@@ -3439,7 +3822,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
-			"tests": ["packages/engine/test/bam.test.js", "packages/engine/test/ee-real-data.test.js"],
+			"tests": [
+				"packages/engine/test/bam.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
 			"round": 956,
 			"notes": "BAM V1/BAMCV1 with paletted color-key sprites, real FLT mapping and physical frames in the factory. BAM V2 copies PVRZ blocks from each frame's range, retaining the last page across frames. Both versions preserve signed origins. Synthetic and opt-in EE tests cover the factory and decoded sprites.",
 			"portPercent": 100
@@ -3556,7 +3942,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
-			"tests": ["packages/core/test/bmp.test.js", "packages/engine/test/bmp.test.js"],
+			"tests": [
+				"packages/core/test/bmp.test.js",
+				"packages/engine/test/bmp.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): BMP decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r936: BMPImporter is an ImageMgr (Import/GetSprite2D/GetPalette) over decodeBmp; boot resolves GetResourceHolder<ImageMgr> through it.",
 			"portPercent": 100
 		},
@@ -3569,7 +3958,9 @@
 			"notes": "r977: PutImage writes 24-bit bottom-up BMPs with four-byte row padding; byte round-trip through BMPImporter",
 			"round": 977,
 			"target": "packages/engine/src/plugins/BMPWriter/BMPWriter.js",
-			"tests": ["packages/engine/test/save-writing.test.js"],
+			"tests": [
+				"packages/engine/test/save-writing.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.h": {
@@ -3629,7 +4020,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js",
-			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
+			"tests": [
+				"packages/core/test/dlg.test.js",
+				"packages/engine/test/dialog.test.js"
+			],
 			"round": 345,
 			"notes": "Phase 2 (core-mirror-gemrb): DLG byte decode (parseDlg + DLG_TR_* flags) moved INTO the engine DLGImporter plugin from @grb/core formats/dlg.js (deleted), mirroring DLGImporter.cpp single-file location. DialogHandler + dialog tests + harness re-pointed. No import cycle (Dialog.js imports only RNG). BinaryFormatError imported from core transitionally.",
 			"portPercent": 100
@@ -3641,7 +4035,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/core/src/formats/dlg.js",
-			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
+			"tests": [
+				"packages/core/test/dlg.test.js",
+				"packages/engine/test/dialog.test.js"
+			],
 			"round": 345,
 			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js.",
 			"portPercent": 100
@@ -3685,7 +4082,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef. · r1020: SetActionIcon resolves button_0_0 tooltip StrRefs through the guiScript getString seam (SetViewTooltipFromRef, cpp:1399–1405) instead of setting the raw StrRef as text; a missing seam logs a script error. · r1020b: setViewTooltip (GUIScript.cpp:1431–1447) is now the single seam for every GUI-script Tooltip call: MenuWindow option tips, PortraitWindow AI/select-all, GUIINV HP labels, ActionsWindow action/spell/item tips, InventoryCommon slot tips (12013/12011, SlotType.Tip) and GUISTORE service tips all resolve integer StrRefs through GetString; literal strings pass through, and View::SetTooltip trims (View.cpp:661). · r1040: journal bindings GetJournalSize/GetJournalEntry/SetJournalEntry (cpp:4985–5121) ported — INVALID strref clears all, section -1 deletes one, text allocated via GetNextStrRef+UpdateString, chapter -1 resolves GLOBAL CHAPTER; boot guiScript facade gains getVar/setVar/getGameVar/getGameTime and the journal calls for GUIJRNL.js. · r1061: the spellbook window bindings — GetMemorizableSpellsCount/GetKnownSpellsCount/GetKnownSpell/GetMemorizedSpellsCount/GetMemorizedSpell (GUIScript.cpp:8094–8313) + RemoveSpell/MemorizeSpell/UnmemorizeSpell (:8613–8760); the data path GUIMG/GUIPR read and write through · r1062: GUIScripts/GUIMG.js (the mage spellbook page) lands on these bindings + setSprites/setSpellIcon/setAnimation/setViewTooltip · r1064: GUIScripts/GUIPR.js ports the priest page, level navigation, memorize/unmemorize confirmations and spell-info modal; apps/game menu control 6 opens the authored pack instead of the host panel. Mage and priest spell-info windows proxy events through Window.SetEventProxy(Text), and modal load failures log context. · r1065: GUIJRNL.ToggleJournalWindow routes to the authored journal page (journal seams and IsTOB on the HUD svc); the pressed option button reaches CreateTopWinLoader so the OPTBTN/SELECTED law matches GUIMG/GUIPR; the native title= hint on CHU icon buttons is retired — WindowManager hover/DrawTooltip is the visible hint path. · r1066: GUIMA.ToggleMapWindow opens the authored GUIMAP:2 page (RevealArea/SetMapnote seams per GUIScript.cpp:10042–10054, 9845–9862); GUIMA.py:170 omits the pause parameter, so the map page disables the game window without pausing; MapControl mouse-up publishes MapControlX/Y per MapControl.cpp:199–208. · r1067: GUIOPT.ToggleOptionsWindow opens the authored GUIOPT:2 page with bindOptionsWindow; getOption/setOption dictionary seams feed GUIOPTControls.js; the difficulty slider lock follows GUIOPT.py:310–313 (Nightmare Mode) inside the engine, replacing the host seam. · r1068: GUIINV.ToggleInventoryWindow opens the authored GUIINV:2 page paused; InitInventoryWindow aliases WIN_INV per GUIINV.py:27 so InventoryCommon.getWindow/updateSlot resolve; inventory seams (getPC, vars, refresh, useItem, openBag) sit on the HUD svc. · r1069: GUIREC.ToggleRecordsWindow opens the authored GUIREC:2 page paused with the full UpdateRecordsWindow label law; CommonTables.Load now runs at the GUI-boot moment (GUICommon.py:18); Table.queryField resolves named columns for numeric rows. · r1070: the authored GUISAVE screen opens on the HUD (openSaveWindow mirrors GUISAVE.py:35–39: preview via WindowManager::GetScreenshotPreview through the Video::GetScreenshot seam, game window live only during the shot, no pause). · r1071: the authored GUILOAD screen opens on the HUD (openLoadWindow mirrors GUILOAD.py:22–67 directly — no top-window law, no pause; LoadGamePress reaches the host reload seam). · r1072: the GUIWMAP travel pane opens from the authored map page on the HUD; GemRB.CreateMovement (GUIScript.cpp:2773–2789) is ported on boot with the TEAM_MOVEMENT CT dispatch. · r1073: the authored store pane opens on the HUD (openStoreWindow: service top window first, GUISTORE:3 bar snapped below with IgnoreEvents + WIN_STORE alias, menu dimmed, pause only outside an inventory; Close restores). · r1074: the store identify window (GUISTORE:4) opens from footer radio 2 — UpdateStoreCommon labels, IsValidStoreItem ITEM_PC rows with borders and tokens, aggregate IDPrice, gold-checked IdentifyPressed. · r1075: the temple cure pane (GUISTORE:5) lands — StoreButtons per-type footer order, raisdead cure pricing, non-living shading, owner-cast raise dead, GUISTORE:14 cureinfo modal. · r1076: the donate pane (GUISTORE:9) lands — numeric entry clamp, DONATE animation, Interface::GetRumour (DLG FindRandomState) on the boot API, repmod reputation feedback. · r1077: the tavern rumour pane (GUISTORE:8) lands — TVRNQUL quality image, ITEMNAMECOST drink rows, GulpDrink intoxication + GetRumour, scroll-shifted rows. · r1078: the inn rent pane (GUISTORE:7) + GUISTORE:11 confirm modal land — room radios, restheal/RestParty, restedfor feedback; SetVar(None) now round-trips Py_NoneAsInt (GUIScript.cpp:3924). · r1079: rule-13 store stand-ins deleted — the DOM barter window, the second renderGuiWindow store projection and openAuthoredStore/openLegacyStore are gone; hudCanvas.openStore (engine GUISTORE) is the only store path, with a rule-12 warning when the HUD is not mounted.",
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe · r926: GemRB_SpellCast / GemRB_UseItem ported (GUIScript.js spellCast/useItem) for the host action bar. · r950: SetEquippedQuickSlot checks curses, paired offhands and feedback (10939–10984). The action bar uses the quickslot mapping and attack mode from ActionsWindow.py. · r952: battle action-bar lookup rejects empty quickslot markers before reading inventory (ActionsWindow.py:1601–1607). Provisional party creation initializes PCStats before the starting kit. · r954: Paired weapon sets skip unequipping an empty offhand (GUIScript.cpp:10966–10970); demo verifies direct disabled-slot equip falls back to fists. GUIINV now uses the JS binding slice for slot queries, drag/drop, cursor/equipment restrictions, icon sprites and PLT paperdolls. · r995: ReadActionButtons/SetActionIcon (10462–10560, guibtact.2da cycles+tooltip+handler lookup), SetSpellIcon (6380–6425), GetInventoryInfo (8778–8800), SetItemIcon weapon icons 4/5 with projectile stack (6462–6568); GUIClasses.SetBAM. Case-insensitive handler match because the engine 2DA parser uppercases row names. · r999: SetSpellIcon reads spell.ext_headers (snake_case), fixing the memorized-icon lookup. · r1000: Window_SetupEquipmentIcons (10625–10710) ported into ActionsWindow.js (equipment icons, charge counts, scroll, EquipmentPressed via UseItem slot -1). · r1003: SetupQuickSpell (11039–11066) ported (setupQuickSpell) — binds a memorized spell to a quick-spell slot, returns its target type. · r1004: SetupQuickItemSlot (11068–11092) ported (setupQuickItemSlot) — quick slot item/ability header with weapon-info recache. · r1014: View_AddAlias (cpp:1087–1110) ported as viewAddAlias — overwrite evicts via the incumbent owner RemoveScriptingRef. · r1020: SetActionIcon resolves button_0_0 tooltip StrRefs through the guiScript getString seam (SetViewTooltipFromRef, cpp:1399–1405) instead of setting the raw StrRef as text; a missing seam logs a script error. · r1020b: setViewTooltip (GUIScript.cpp:1431–1447) is now the single seam for every GUI-script Tooltip call: MenuWindow option tips, PortraitWindow AI/select-all, GUIINV HP labels, ActionsWindow action/spell/item tips, InventoryCommon slot tips (12013/12011, SlotType.Tip) and GUISTORE service tips all resolve integer StrRefs through GetString; literal strings pass through, and View::SetTooltip trims (View.cpp:661). · r1040: journal bindings GetJournalSize/GetJournalEntry/SetJournalEntry (cpp:4985–5121) ported — INVALID strref clears all, section -1 deletes one, text allocated via GetNextStrRef+UpdateString, chapter -1 resolves GLOBAL CHAPTER; boot guiScript facade gains getVar/setVar/getGameVar/getGameTime and the journal calls for GUIJRNL.js. · r1061: the spellbook window bindings — GetMemorizableSpellsCount/GetKnownSpellsCount/GetKnownSpell/GetMemorizedSpellsCount/GetMemorizedSpell (GUIScript.cpp:8094–8313) + RemoveSpell/MemorizeSpell/UnmemorizeSpell (:8613–8760); the data path GUIMG/GUIPR read and write through · r1062: GUIScripts/GUIMG.js (the mage spellbook page) lands on these bindings + setSprites/setSpellIcon/setAnimation/setViewTooltip · r1064: GUIScripts/GUIPR.js ports the priest page, level navigation, memorize/unmemorize confirmations and spell-info modal; apps/game menu control 6 opens the authored pack instead of the host panel. Mage and priest spell-info windows proxy events through Window.SetEventProxy(Text), and modal load failures log context. · r1065: GUIJRNL.ToggleJournalWindow routes to the authored journal page (journal seams and IsTOB on the HUD svc); the pressed option button reaches CreateTopWinLoader so the OPTBTN/SELECTED law matches GUIMG/GUIPR; the native title= hint on CHU icon buttons is retired — WindowManager hover/DrawTooltip is the visible hint path. · r1066: GUIMA.ToggleMapWindow opens the authored GUIMAP:2 page (RevealArea/SetMapnote seams per GUIScript.cpp:10042–10054, 9845–9862); GUIMA.py:170 omits the pause parameter, so the map page disables the game window without pausing; MapControl mouse-up publishes MapControlX/Y per MapControl.cpp:199–208. · r1067: GUIOPT.ToggleOptionsWindow opens the authored GUIOPT:2 page with bindOptionsWindow; getOption/setOption dictionary seams feed GUIOPTControls.js; the difficulty slider lock follows GUIOPT.py:310–313 (Nightmare Mode) inside the engine, replacing the host seam. · r1068: GUIINV.ToggleInventoryWindow opens the authored GUIINV:2 page paused; InitInventoryWindow aliases WIN_INV per GUIINV.py:27 so InventoryCommon.getWindow/updateSlot resolve; inventory seams (getPC, vars, refresh, useItem, openBag) sit on the HUD svc. · r1069: GUIREC.ToggleRecordsWindow opens the authored GUIREC:2 page paused with the full UpdateRecordsWindow label law; CommonTables.Load now runs at the GUI-boot moment (GUICommon.py:18); Table.queryField resolves named columns for numeric rows. · r1070: the authored GUISAVE screen opens on the HUD (openSaveWindow mirrors GUISAVE.py:35–39: preview via WindowManager::GetScreenshotPreview through the Video::GetScreenshot seam, game window live only during the shot, no pause). · r1071: the authored GUILOAD screen opens on the HUD (openLoadWindow mirrors GUILOAD.py:22–67 directly — no top-window law, no pause; LoadGamePress reaches the host reload seam). · r1072: the GUIWMAP travel pane opens from the authored map page on the HUD; GemRB.CreateMovement (GUIScript.cpp:2773–2789) is ported on boot with the TEAM_MOVEMENT CT dispatch. · r1073: the authored store pane opens on the HUD (openStoreWindow: service top window first, GUISTORE:3 bar snapped below with IgnoreEvents + WIN_STORE alias, menu dimmed, pause only outside an inventory; Close restores). · r1074: the store identify window (GUISTORE:4) opens from footer radio 2 — UpdateStoreCommon labels, IsValidStoreItem ITEM_PC rows with borders and tokens, aggregate IDPrice, gold-checked IdentifyPressed. · r1075: the temple cure pane (GUISTORE:5) lands — StoreButtons per-type footer order, raisdead cure pricing, non-living shading, owner-cast raise dead, GUISTORE:14 cureinfo modal. · r1076: the donate pane (GUISTORE:9) lands — numeric entry clamp, DONATE animation, Interface::GetRumour (DLG FindRandomState) on the boot API, repmod reputation feedback. · r1077: the tavern rumour pane (GUISTORE:8) lands — TVRNQUL quality image, ITEMNAMECOST drink rows, GulpDrink intoxication + GetRumour, scroll-shifted rows. · r1078: the inn rent pane (GUISTORE:7) + GUISTORE:11 confirm modal land — room radios, restheal/RestParty, restedfor feedback; SetVar(None) now round-trips Py_NoneAsInt (GUIScript.cpp:3924). · r1079: rule-13 store stand-ins deleted — the DOM barter window, the second renderGuiWindow store projection and openAuthoredStore/openLegacyStore are gone; hudCanvas.openStore (engine GUISTORE) is the only store path, with a rule-12 warning when the HUD is not mounted. · r1080: the whole renderGuiWindow harness is deleted — openHudCanvas is the only window stack; the rail APIs (getTopPage/hasModal/giveItem/selectPC/showFeedback) delegate to InventoryCommon/GUIINV/GUIREC engine law, records export seams ride windowServices, and the DOM CharacterWin/SpellsWin plus the no-HUD keyboard fallbacks are gone.",
 			"tests": [
 				"packages/engine/test/guiscript-spellcast.test.js",
 				"packages/engine/test/quickslot.test.js",
@@ -3769,7 +4166,9 @@
 			"status": "verified",
 			"round": 482,
 			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
-			"tests": ["packages/engine/test/ini-decode.test.js"],
+			"tests": [
+				"packages/engine/test/ini-decode.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): INI decode (KeyValueGroup/IniFile/parseIni) moved verbatim INTO the engine plugin, mirroring INIImporter.cpp location. Text format (GemRB ReadLine loop); parser keeps text-in shape. core formats/ini.js deleted + barrel export removed; ini.test migrated. Zero active engine consumers (IniSpawn wiring later). Empty-section quirk + case-insensitive lookup preserved.",
 			"portPercent": 100
 		},
@@ -3795,7 +4194,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
-			"tests": ["packages/engine/test/mos.test.js", "packages/engine/test/ee-real-data.test.js"],
+			"tests": [
+				"packages/engine/test/mos.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			],
 			"notes": "MOS V1/MOSCV1 palette blocks and pure-green key, and MOS V2 on-demand PVRZ rectangles with last-page reuse and ordered RGBA copies. Used by the CHU preview and CLI export. Synthetic tests pin bounds, alpha and resource lookup, and the opt-in BG2:EE suite verifies shipped resources. · r957: synchronous MOSCV1 import and GetSprite2D feed CHU windows.",
 			"round": 955,
 			"portPercent": 100
@@ -3955,7 +4357,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js",
-			"tests": ["packages/engine/test/gui-inventory.test.js"],
+			"tests": [
+				"packages/engine/test/gui-inventory.test.js"
+			],
 			"notes": "PLT V1 import and layered palette rendering ported from PLTImporter.cpp:22–72. The same module also retains the engine's PAL parser.",
 			"portPercent": 100
 		},
@@ -3966,7 +4370,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
-			"tests": ["packages/core/test/png.test.js"],
+			"tests": [
+				"packages/core/test/png.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): PNG decode folded INTO the engine plugin from @grb/core formats/png.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows.",
 			"portPercent": 100
 		},
@@ -4156,7 +4562,9 @@
 			"wave": 7,
 			"status": "not-started",
 			"notes": "SDL 2 driver → platform-web canvas-video.js (r921): RenderCopyShaded + Shaders/BlitRGBA.glsl (COLOR_MOD/ALPHA_MOD/HALFTRANS/GREY/SEPIA/stencil channels + dither), SetTextureBlendMode, UpdateRenderTarget and the Draw*Imp primitives mirrored on canvas 2D.",
-			"tests": ["packages/platform-web/test/canvas-video.test.js"],
+			"tests": [
+				"packages/platform-web/test/canvas-video.test.js"
+			],
 			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
@@ -4232,7 +4640,9 @@
 			"status": "verified",
 			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
 			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from @grb/core formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseSpl DataView -> MemoryStream seek-per-field helpers (u32/u16/u8/ref/ascii) preserving every offset; ResRefs NUL-trim + upper-case. Effect blocks via readEffectV1(ms, offset). SPL layout pins green. · r933: the cgtable Initializer (GameData.initCastingGraphics).",
-			"tests": ["packages/engine/test/spl-decode.test.js"],
+			"tests": [
+				"packages/engine/test/spl-decode.test.js"
+			],
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.cpp": {
@@ -4258,7 +4668,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
-			"tests": ["packages/core/test/tis.test.js", "packages/engine/test/terrain-tilemap.test.js"],
+			"tests": [
+				"packages/core/test/tis.test.js",
+				"packages/engine/test/terrain-tilemap.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): TIS decode folded INTO the engine plugin from @grb/core formats (deleted), on the canonical engine Palette (core/Palette.js Color-array per Palette.h, extended with fromBGRA/fromBGR/fromBGRX/fromRGBA/applyPalette/rgbaBytes/get). RLE reconciled to engine Video/RLE.js. BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTile(int)/GetTile(indexes, secondary) (:54–85) and GetTilePaletted's key rule as Sprite2D/Tile.",
 			"portPercent": 100
 		},
@@ -4285,7 +4698,9 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
-			"tests": ["packages/engine/test/tlk-override.test.js"],
+			"tests": [
+				"packages/engine/test/tlk-override.test.js"
+			],
 			"notes": "r970: TOH/TOT header and segment constants and read contract. The mutating API remains pending. · r976 assessed 50%: header/segment constants and read contract ported; mutation declarations pending. · r987: update and allocation API are covered. Classic linked records persist natively, with no retained free list in compact snapshots.",
 			"portPercent": 100
 		},
@@ -4374,7 +4789,9 @@
 			"status": "verified",
 			"round": 482,
 			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
-			"tests": ["packages/core/test/wav.test.js"],
+			"tests": [
+				"packages/core/test/wav.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): WAV decode folded INTO the engine plugin from @grb/core formats/wav.js (deleted). BinaryReader/errors imported from core transitionally.",
 			"portPercent": 100
 		},
@@ -4385,7 +4802,10 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
-			"tests": ["packages/core/test/area.test.js", "packages/engine/test/terrain-tilemap.test.js"],
+			"tests": [
+				"packages/core/test/area.test.js",
+				"packages/engine/test/terrain-tilemap.test.js"
+			],
 			"notes": "Phase 2 (core-mirror-gemrb): WED decode folded INTO the engine plugin from @grb/core formats/wed.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · r924 (draw-move milestone 4): GetTileMap/AddOverlay (:76–190) ported; GetDoorIndices via readDoor in the area load.",
 			"portPercent": 100
 		},
@@ -4412,13 +4832,19 @@
 			"source": "plugins/TLKImporter/TLKImporter.cpp",
 			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
 			"status": "verified",
-			"tests": ["packages/engine/test/tlk.test.js", "packages/engine/test/tlk-real-disc.test.js"]
+			"tests": [
+				"packages/engine/test/tlk.test.js",
+				"packages/engine/test/tlk-real-disc.test.js"
+			]
 		},
 		{
 			"source": "plugins/GAMImporter / SAVImporter",
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js",
 			"status": "verified",
-			"tests": ["packages/engine/test/gam.test.js", "packages/engine/test/journal.test.js"],
+			"tests": [
+				"packages/engine/test/gam.test.js",
+				"packages/engine/test/journal.test.js"
+			],
 			"spec": "docs/engine/specs/savegame.md",
 			"notes": "Round 233: stale not-started status corrected — native GAM/SAV round-trip landed (M6); orchestration in sim/save.js + actor-save.js (own entries below).",
 			"round": 233
@@ -4437,7 +4863,10 @@
 			"source": "core/ProjectileServer.cpp + core/GlobalTimer.cpp:119–184 + core/GameScript/GameScript.cpp:1736–1801 + Interface.cpp:3679–3719",
 			"target": "packages/engine/src/boot.js (combat wiring)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-combat.test.js", "packages/engine/test/boot.test.js"],
+			"tests": [
+				"packages/engine/test/boot-combat.test.js",
+				"packages/engine/test/boot.test.js"
+			],
 			"notes": "r920 boot-combat wiring: OpcodeRegistry + buildFxOpcodes bound from effects.ids; per-actor EffectQueue factory (createFxqueue) with dispatch services; ProjectileServer over cached projectl/gemprjtl IDS + PRO records (copyProjectile structural copy); InitializeIEScript runtime from the game IDS tables (action/trigger/object/gemact/gemtrig/instant/chase/svtriobj + script.2da object layout) — host commands attacks via textCompiler.generateActionDirect(\"NIDSpecial3()\", target) + commandActor (GameControl.cpp:1803–1807); gametime.2da TimeStruct (round 90 / attack round 100 ticks); ApplyEffect/ApplyEffectQueue (immunity+bounce redirect); TLK string cache bridging async dialog.tlk to the sync getString seam; GlobalTimer tick (fog→effects→projectiles→advanceTime); map seams updateActorState (attack projectile launch at swing frame) + checkOnDeath (STATE_DEAD finalization); BG2 REVERSE_TOHIT feature default; feedback seams (displayStringName/displayConstantStringName/displayMsgAtLocation → eng.onDisplayString). Verified headlessly (3230/3230) and in headless Chromium (scripts/probe-boot-combat.mjs: click-attack → damage → death → movement).",
 			"round": 920
 		},
@@ -4470,7 +4899,9 @@
 			"source": "core/Scriptable/Actor.cpp:1977–2060 (InitActorTables) + GUIScripts/bg2/CharGenEnd.py:19–90 + GUIScripts/LUCommon.py:192–457 + GUIScripts/GUICommon.py:137–157 + core/Interface.cpp:3996–4011",
 			"target": "packages/engine/src/core/CharGen.js + boot.js (chargen wiring)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-chargen.test.js"],
+			"tests": [
+				"packages/engine/test/boot-chargen.test.js"
+			],
 			"notes": "r923 rule-derived party: InitActorTables class system (levelStats/className2ID/multiclassIDs/maxLevelForHpRoll/classesiwd2/xpCap; first-row-wins ID→name so BARBARIAN does not shadow FIGHTER), SetupSavingThrows/SetupThaco/SetupLore/SetupHP (single-class focus, BG2 max-HP default), CharGenEnd core (APR 2, gold, EA_PC, starting XP GUICG2.py:154), ResolveClassAbilities→applyClab, GetConstitutionBonus. createPartyMember builds from charbase.cre + these laws + a demo-verified starting kit; class-level services (getFighterLevel…=getClassLevel(ISCLASS)) and CON-bonus services wired. clastext vendored from GemRB unhardcoded/bg2 (demo lacks it) as loadTable fallback. TLK names: getLongName/getShortName resolve CRE strrefs via getString; getDefaultName added; host prefetches area actor names. Pins: fighter/mage/cleric L7 progressions, class mapping, CON bonus.",
 			"round": 923
 		},
@@ -4478,7 +4909,10 @@
 			"source": "plugins/SPLImporter/SPLImporter.cpp + core/Spellbook.cpp + GUIScripts/LevelUp.py:565–591 + core/Scriptable/Scriptable.cpp (cast chain) + core/Projectile.cpp (SecondaryTarget)",
 			"target": "packages/engine/src/core/CharGen.js (setupSpellSlots) + boot.js (spell wiring) + apps/game (spell bar)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-spells.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/boot-spells.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r924 spellcasting: importSpell + FeatureBlock (SPL/ITM EFF V1 mapping), per-PC spellbook + MXSPLWIZ/MXSPLPRS slots + starting spells, eng.castSpellCommand (Spell action + global-ID target placeholder), services (getSpell/displaymsg/makeQueue/applyEffectQueue/getProjectileByIndex/createPCStats/resetCleanup), START_ACTIVE feature default. Six latent bugs fixed: EFFECT_DICED flags, dice-vs-RAND roll seams, resetCleanup accumulation, Point reference sharing, missing SecondaryTarget call, EffectQueue service loss in area-projectile child queues. Magic Missile (damage+deplete) and Bless (area buff, stable) pinned headlessly + browser. Deferred: touch-range FindPath blocked-goal edge.",
 			"round": 924
 		},
@@ -4486,7 +4920,10 @@
 			"source": "core/Core.cpp:84–98 (PersonalDistance Scriptable overload) + core/GameScript/GSUtils.cpp:2322 (SpellCore range check) + core/PathFinder.cpp:938 (AdjustPositionDirected dig)",
 			"target": "packages/engine/src/core/GameScript/ActionLinks.js (six call sites)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-spells.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/boot-spells.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r925 touch spells: six action cores used the one-circle personalDistance overload with two scriptables; upstream resolves to the both-circles overload. Fixed → Cure Light Wounds casts from touch range without a bogus approach (heal + depletion pinned headlessly and in the browser probe, sequenced Cure→Bless). The r924 deferred pathfinder edge was this bug, not a pathfinder defect; the blocked-goal adjustment geometry is upstream-faithful (documented in decisions r925).",
 			"round": 925
 		},
@@ -4494,7 +4931,10 @@
 			"source": "core/Inventory.cpp:173–212,923–1064 (EquipItem/AddSlotEffects/RemoveSlotEffects) + core/Scriptable/Actor.cpp:5081–5135 (SetMap) + plugins/FXOpcodes/FXOpcodes.cpp:980–1035 (AC op0)",
 			"target": "packages/engine/src/core/Inventory.js + Scriptable/Actor.js + Map.js + plugins/FXOpcodes/handlers.js",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-equipping.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/boot-equipping.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r926 equipping: svc seams delegated to real methods, Actor.setMap first-area init ported, Map.addActor aligned with upstream, op0 natural-AC branch completed (leather AC 8), addSlotEffects services + idempotency, RemoveSlotEffects ported, spellbook as Actor ctor member (fixes fxDisableSpellcasting on imported creatures), createPartyMember resets charbase eqslot. Two pins updated to the faithful SetMap searchmap sequence. Mock concessions: setMap inventory guard, cacheAllWeaponInfo Owner guard.",
 			"round": 926
 		},
@@ -4502,7 +4942,10 @@
 			"source": "core/GameScript/GameScript.h:155–163,196–204 (parameter union) + core/Scriptable/Actor.cpp:9957–9970 (ChargeItem) + core/GameScript/Actions.cpp:6820 (UseItem)",
 			"target": "packages/engine/src/core/GameScript/ActionParams.js + ParseText.js + ParseBCS.js + Scriptable/Actor.js + boot.js (kit) + apps/game (item bar)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-items.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/boot-items.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r927 item use: string/resref union accessors, ChargeItem CHG constant fix (BREAK fall-through), CHG_DAY guards, kit potion POTN54→POTN08 (POTN54 has no headers on demo) with default charges (-1). Host item bar drinks via UseItem(ref,Myself). Potion heal + consumption pinned headlessly and in the browser probe.",
 			"round": 927
 		},
@@ -4510,7 +4953,10 @@
 			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4741 (fxCastSpell) + core/GameScript/GameScript.cpp (ScriptRuntime) + core/Interface.cpp:328–401 (unhardcoded mounting)",
 			"target": "packages/engine/src/core/GameScript/GameScript.js + boot.js (gemact fallback, useItemCommand) + apps/game (item bar scrolls)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-items.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/boot-items.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r928 scrolls: resistance (SCRL03 +50 acid) and cast-spell (SCRL1B → SPWI217 Scorcher 3d6) verified. ScriptRuntime.generateActionDirect assigned; vendored shared gemact.ids merged under the game partial gemact (ForceSpellRES opcode 113). eng.useItemCommand helper (clean global-ID target). Host item bar lists scrolls with target mode; fighter kit carries SCRL03.",
 			"round": 928
 		},
@@ -4529,7 +4975,10 @@
 			"source": "core/Map.cpp:1024–1143 (interleaved entity painter pass, actor depth key Pos.y)",
 			"target": "packages/engine/src/core/Map.js",
 			"status": "verified",
-			"tests": ["packages/engine/test/map-drawables.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/map-drawables.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r930 depth sort: actors + projectiles merged by feet Pos.y ascending (back-to-front occlusion); projectiles previously invisible now draw as interim streaks interleaved by Pos.y. painterOrder pure helper pinned (3). Remaining height layers (ground piles/area anim/VVC) + projectile BAM art ahead. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 930
 		},
@@ -4537,7 +4986,10 @@
 			"source": "core/Projectile.cpp (BAMRes1, travelData.anim per orientation) + plugins/PROImporter (projectile BAM setup)",
 			"target": "packages/engine/src/core/Projectile.js",
 			"status": "verified",
-			"tests": ["packages/engine/test/batch18-projectile.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/batch18-projectile.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r931 projectile BAM art: decode BAMRes1 cycles (embedded V1 palette), animate in the painter pass (replaces interim streak). projectileFrame orientation%cycles.length is interim pending PRO per-orientation travelData.anim mapping. 3 pins. SPMAGMIS 6-frame single cycle verified. · r923: re-pointed from apps/game/sprites.js (deleted) to the engine port.",
 			"round": 931
 		},
@@ -4545,7 +4997,10 @@
 			"source": "core/Map.cpp:3086–3118 (UpdateFog) + core/FogRenderer.cpp:46–108 (DrawFog cell coalescing)",
 			"target": "apps/game/main.js (CanvasFogRenderer fillFog seam + draw call)",
 			"status": "verified",
-			"tests": ["packages/engine/test/boot-fog.test.js", "scripts/probe-boot-combat.mjs"],
+			"tests": [
+				"packages/engine/test/boot-fog.test.js",
+				"scripts/probe-boot-combat.mjs"
+			],
 			"notes": "r932 fog of war: engine explored/visible masks (already computed by Map.updateFog) rendered via the ported FogRenderer with a host fillFog canvas seam (opaque unexplored / translucent shrouded). Drawn after entities, before UI. Hard cell edges interim (BAM border seams stubs). 2 pins + probe fog assertion.",
 			"round": 932
 		},
@@ -4577,7 +5032,10 @@
 			"source": "host convenience (not a GemRB GUI control) — KEY resource enumeration + ?area= override",
 			"target": "apps/game/index.html (#areas) + main.js (dropdown + IndexedDB handle persistence) + sprites.js (listAreaRefs)",
 			"status": "verified",
-			"tests": ["apps/game/area-list.test.js", "scripts/probe-areas.mjs"],
+			"tests": [
+				"apps/game/area-list.test.js",
+				"scripts/probe-areas.mjs"
+			],
 			"notes": "r935 zone loader: #areas dropdown lists every ARE (listAreaRefs filters KEY keys by TYPE_BY_EXT.are=1010); onchange reloads with ?area= (clean re-boot, avoids duplicating per-boot listeners/RAF loop). Picked-folder handle persisted to IndexedDB + recovered with read-permission re-request. listAreaRefs pin + probe-areas.mjs (358 areas, AR0601 reload).",
 			"round": 935
 		},
@@ -4636,14 +5094,18 @@
 			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js (parseSto on MemoryStream/DataStream)",
 			"status": "verified",
 			"notes": "First proven decode-fold of the core-mirror-gemrb restructure: decode lives in the engine plugin (GemRB location) on the faithful DataStream, not @grb/core's invented BinaryReader. readU32->readDword, readU16->readWord, readResRef->readResRef, seek->GEM_STREAM_START. Behavior-preserving (resrefs null-padded ASCII; version gate throws). Template for the remaining formats.",
-			"tests": ["packages/engine/test/sto-decode.test.js"]
+			"tests": [
+				"packages/engine/test/sto-decode.test.js"
+			]
 		},
 		{
 			"source": "plugins/CHUImporter/CHUImporter.cpp:27– (Import: signature + header + windows + typed controls)",
 			"target": "packages/engine/src/plugins/CHUImporter/CHUImporter.js (parseChu on MemoryStream/DataStream)",
 			"status": "verified",
 			"notes": "Second decode-fold of core-mirror-gemrb (after STO). CHU has zero active consumers (GUI milestone later), so the fold is clean. Decode reads through the faithful DataStream; signature read raw 8 bytes like GemRB (CHUIV1  ), windows/controls seek+sequential read. Behavior-preserving vs the pinned core test.",
-			"tests": ["packages/engine/test/chu-decode.test.js"]
+			"tests": [
+				"packages/engine/test/chu-decode.test.js"
+			]
 		},
 		{
 			"source": "plugins/PROImporter/PROImporter.cpp:17–143 (Open + GetProjectile + GetAreaExtension)",
@@ -4702,21 +5164,27 @@
 			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js (getTileMap, addOverlay), TISImporter.js (Tis.getTileSprite/getTile), core/TileMap.js, Scriptable/Door.js; boot loadAreaTerrain",
 			"status": "verified",
 			"notes": "Terrain draws from the engine TileMap; the host floor bake is gone. decisions.md 2026-11-20.",
-			"tests": ["packages/engine/test/terrain-tilemap.test.js"]
+			"tests": [
+				"packages/engine/test/terrain-tilemap.test.js"
+			]
 		},
 		{
 			"source": "core/GUI/GameControl input handlers (OnMouse*/OnKey*/DispatchEvent/UpdateCursor/WillDraw) + Interface HandleEvents slice (draw-move milestone 5)",
 			"target": "packages/engine/src/core/GUI/GameControl.js; boot.js (one GameControl, EventFlag/handleEvents); apps/game/main.js DOM→GameControl events",
 			"status": "verified",
 			"notes": "Input goes through the engine GameControl; the host only translates DOM events. decisions.md 2026-11-20.",
-			"tests": ["packages/engine/test/gamecontrol-input.test.js"]
+			"tests": [
+				"packages/engine/test/gamecontrol-input.test.js"
+			]
 		},
 		{
 			"source": "plugins/GUIScript GemRB_SpellCast + GemRB_UseItem (action-bar targeting)",
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js; boot eng.spellCast/useItem; apps/game action bar",
 			"status": "verified",
 			"notes": "Spell/item targeting goes through GameControl's cast mode. decisions.md 2026-11-20.",
-			"tests": ["packages/engine/test/guiscript-spellcast.test.js"]
+			"tests": [
+				"packages/engine/test/guiscript-spellcast.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635 + core/GUI/Window.cpp:361–419,540–611 (records text and scrollbar dispatch)",
@@ -4767,35 +5235,46 @@
 			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
 			"status": "verified",
 			"notes": "r970: original classic and EE auxiliary talk tables, with save-local mount/replacement and the CHU Biography consumer verified headlessly. Saved-world entry point and writing remain pending.",
-			"tests": ["packages/engine/test/tlk-override.test.js"]
+			"tests": [
+				"packages/engine/test/tlk-override.test.js"
+			]
 		},
 		{
 			"source": "plugins/GAMImporter/GAMImporter.cpp:158–200,309–318,336–532 + core/Interface.cpp:2507–2611 + plugins/SAVImporter/SAVImporter.cpp:44–55 (BG2 saved campaign load)",
 			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/GAMImporter/GAMImporter.js + packages/engine/src/plugins/SAVImporter/SAVImporter.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "r971: classic and EE saved campaigns restore party, area state, auxiliary biography and WMP. Browser supports an explicit slot path at startup. Save writing and the in-game menu remain pending.",
-			"tests": ["packages/engine/test/tlk-override.test.js"]
+			"tests": [
+				"packages/engine/test/tlk-override.test.js"
+			]
 		},
 		{
 			"source": "plugins/GAMImporter/GAMImporter.cpp:146–155,497,838–846,873 + core/Interface.cpp:864–876,3573–3594 (saved-game viewport and EE GAM header)",
 			"target": "packages/engine/src/plugins/GAMImporter/GAMImporter.js + packages/engine/src/boot.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "r972: round-trips the EE-specific GAM header, restores the game state and applies saved scale after entering the first selected member’s area. Classic padding remains opaque.",
-			"tests": ["packages/engine/test/gam.test.js", "packages/engine/test/tlk-override.test.js"]
+			"tests": [
+				"packages/engine/test/gam.test.js",
+				"packages/engine/test/tlk-override.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUILOAD.py:22–150 + core/SaveGameIterator.cpp:42–110,213–339 + core/GUI/Button.cpp:109–181,598–614 + core/GUI/View.cpp:749–770 (BG2 load menu)",
 			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/core/SaveGameIterator.js + packages/engine/src/core/GUI/Button.js + apps/game/gui-window.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "r973: read-only native slot discovery with game date, preview and portraits; authored GUILOAD rows, scrollbar wheel proxy and GUIOPT confirmation open the chosen slot. Deleting slots, the wheel speed scaling and save writing remain pending.",
-			"tests": ["packages/engine/test/gui-load.test.js"]
+			"tests": [
+				"packages/engine/test/gui-load.test.js"
+			]
 		},
 		{
 			"source": "core/Interface.cpp:996–1013,3541–3549 + core/Video/Video.h:137 + plugins/SDLVideo/SDLVideo.h:59 (mouse scroll speed)",
 			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Video/Video.js + packages/engine/src/boot.js + packages/platform-web/src/canvas-video.js",
 			"status": "verified",
 			"notes": "r974: GetMouseScrollSpeed returns Interface::Main's derived per-frame step (refresh rate or CapFPS, doubled) instead of the raw variable. The web video measures its refresh rate from animation frames. GUIOPT's SetMouseScrollSpeed override remains pending.",
-			"tests": ["packages/engine/test/mouse-scroll-speed.test.js"]
+			"tests": [
+				"packages/engine/test/mouse-scroll-speed.test.js"
+			]
 		},
 		{
 			"source": "core/GUI/View.cpp:673–684,749–770 + core/GUI/View.h:123 + core/GUI/ScrollBar.h:91 + core/GUI/Window.cpp:557–567 + plugins/SDLVideo/SDL20Video.cpp:919–938 (wheel speed scaling)",
@@ -4812,7 +5291,10 @@
 			"target": "packages/engine/src/boot.js",
 			"status": "verified",
 			"notes": "r976: clab tables load lazily as in ApplyClab_internal (no eager warm-up of multiclass cells); an empty IDS is an empty table, so BG2EE's empty gemtrig.ids shadows the shared overrides as in GemRB.",
-			"tests": ["packages/engine/test/boot.test.js", "packages/engine/test/ee-real-data.test.js"]
+			"tests": [
+				"packages/engine/test/boot.test.js",
+				"packages/engine/test/ee-real-data.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUISAVE.py:31–151,175–305 + core/GUI/TextEdit.cpp:52–124 (BG2 Save window)",
@@ -4883,7 +5365,9 @@
 			"target": "packages/engine/src/core/GUI/View.js",
 			"status": "verified",
 			"notes": "r1035: MarkDirty(region) accepts the upstream region (unused, boolean flag); DirtySuperViewRegions / InvalidateDirtySubviewRegions / InvalidateSubviews ported verbatim. A repainting view now dirties every intersecting subview (fixing clean-controls holes after a window background repaint — the left/right HUD panel buttons vanished until clicked) and a dirty non-opaque subview dirties its parent. Live check on AR0601: menu and portrait panel buttons persist.",
-			"tests": ["packages/engine/test/gui-draw.test.js"]
+			"tests": [
+				"packages/engine/test/gui-draw.test.js"
+			]
 		},
 		{
 			"source": "core/GUI/View.cpp:62–65,382–390,475–489,555–563,749–770 + core/GUI/Window.cpp:231–253 (View surface completion)",
@@ -4901,28 +5385,36 @@
 			"target": "packages/engine/src/GUIScripts/MenuWindow.js + packages/engine/src/GUIScripts/Clock.js + packages/engine/src/index.js + apps/game/gui-window.js",
 			"status": "verified",
 			"notes": "r1037: InitOptionButton/SetupMenuWindowControls/UpdateMenuWindowControls/OnLockViewPress/AIPress/RestPress/RealRestPress and the per-game option tables; createClockButton/updateClock (CGEAR gameanim ring, CPEN hand sub-button, CDIAL hour frame, tooltip 16041). GS_* flags ride GameSetScreenFlags and SF_* flags GameControlSetScreenFlags, matching GUIScript.cpp:3136–3170. · r1039: bindMenuWindow no longer invents the OPT_BTN pressed-state poll — top-window open/close (GUICommonWindows) and SelectionChanged own the button states; the host refresh hook only advances the Clock.UpdateClock dial.",
-			"tests": ["packages/engine/test/gui-hud.test.js"]
+			"tests": [
+				"packages/engine/test/gui-hud.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/PortraitWindow.py:83–304,316–397 (BG2 portrait pane)",
 			"target": "packages/engine/src/GUIScripts/PortraitWindow.js + packages/engine/src/index.js + apps/game/gui-window.js",
 			"status": "verified",
 			"notes": "r1037: six authored slots with digit global hotkeys and the portrait var, SetupPortraitButton (PICTURE/ANCHOR/LOCKED, pick/shift/control, OpenInventoryWindowClick right press, drag swap, hover locate, per-PC hotkey), SetupButtonBorders, MinimizePortraits (GS_PORTRAITPANE) and UpdatePortraitWindow visibility/icon-row/border/tooltip law.",
-			"tests": ["packages/engine/test/gui-hud.test.js"]
+			"tests": [
+				"packages/engine/test/gui-hud.test.js"
+			]
 		},
 		{
 			"source": "core/GUI/Button.cpp:22,39–47,690–724 + core/GUI/WindowManager.h:76 + plugins/GUIScript/GUIScript.cpp:2950–3005,3583–3650,11597–11635,12033–12064 + core/KeyMap.cpp:94–128 + core/GUI/GameControl.cpp:704–809 (hotkeys, keymap and GUIScript rest/string law)",
 			"target": "packages/engine/src/core/GUI/Button.js + packages/engine/src/core/GUI/WindowManager.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js",
 			"status": "verified",
 			"notes": "r1037: Button SetHotKey/UnregisterHotKey/HandleHotKey (global bindings on the EventMgr hotkey table); WindowManager setEventMgr seam; GemRB_Button_SetHotKey row-name form repointing OnPress at the keymap function; Button_SetAnimation with the A_ANI_GAMEANIM flag; GemRB.RestParty { Error, ErrorMsg, Cutscene } using RestChecks.Area|NoRepeats and GemRB.DisplayString into the feedback sink. Unhandled keymap rows log at WARNING (rule 12).",
-			"tests": ["packages/engine/test/gui-hud.test.js"]
+			"tests": [
+				"packages/engine/test/gui-hud.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/bg2/GUIJRNL.py:24–279 + plugins/GUIScript/GUIScript.cpp:4985–5121 (journal window and journal bindings)",
 			"target": "packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
-			"tests": ["packages/engine/test/gui-journal.test.js"]
+			"tests": [
+				"packages/engine/test/gui-journal.test.js"
+			]
 		},
 		{
 			"source": "core/GUI/MapControl.cpp:21–376 + core/GUI/MapControl.h (small-map MOS, fog, viewport rect, party circles, note states); core/Map.cpp:144–174,2770–2806 + core/Map.h:287 (MapNote class, note overloads, SmallMap); core/GUI/TextEdit.cpp:126–138 (SetBackground(type))",
@@ -4940,70 +5432,90 @@
 			"target": "packages/engine/src/core/GUI/WorldMapControl.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1042: the GUIWMAP travel control as engine code — default and explicit-color constructors, hover ColorAnimation from GUIColors MAPICNBG, currentArea resolution through game.WorldMapArea/GetAreaAlias, CalculateDistances(NONE) at build and on ValueChange (value byte as WMPDirection), DrawSelf (MOS at origin−Pos+p, icon flags BLENDED/COLOR_MOD/GREY incl. EE Flags 1/2 and AUTOMAP_INI, color_notvisited vs MAPICNBG vs the hover shimmer, area indicator with the two-indicator defer + JOURNAL_HAS_SECTIONS vertical centering, caption pass centered +10px wide under the icon with MAPTXTBG), ScrollTo/ScrollDelta with zero-pos area centering and MOS clamps, and the mouse/key laws (walkable hit test with the caption band, TravelTime tooltip, GRAB/NORMAL/pressed cursors, drag delta, y-inverted wheel, Keyboard Scroll Speed arrows). Still ahead: CreateView IE_GUI_WORLDMAP branch (font + areaIndicator BAM) and GUIMA/GUIWMAP wiring.",
-			"tests": ["packages/engine/test/gui-worldmap-control.test.js"]
+			"tests": [
+				"packages/engine/test/gui-worldmap-control.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUIMA.py:16–304 + GUIScripts/GUIMACommon.py:12–57 + GUIScripts/GUIClasses.py:145–177 + plugins/GUIScript/GUIScript.cpp CreateView (IE_GUI_MAP/IE_GUI_WORLDMAP branches)",
 			"target": "packages/engine/src/GUIScripts/GUIMA.js + packages/engine/src/GUIScripts/GUIMACommon.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). Deviation: TextArea SetBackground(None) is a host no-op; ColorWhitish is defined locally (GUIDefines.py:71) since the engine Color table has no such entry. Still ahead: host svc wiring in apps/game and the WED small-map load into Map::SmallMap.",
-			"tests": ["packages/engine/test/gui-guima.test.js"]
+			"tests": [
+				"packages/engine/test/gui-guima.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/Console.py:12–117 + plugins/GUIScript/GUIScript.cpp:2103–2111 (CreateView IE_GUI_CONSOLE)",
 			"target": "packages/engine/src/GUIScripts/Console.js + packages/engine/src/GUIScripts/GUIClasses.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1044: the debug console window as engine code — OnLoad (console.chu: Invisible|Borderless|AlphaChannel OR, DESTROY_ON_CLOSE NAND, WIN_CON alias, translucent black window background, History: label, control 0 replaced by the Console control over the history TextArea with CONSOLE_CTL alias and OnFocus→focus, output control 1 as autoscrolling CONSOLE alias with the same background), ToggleConsole (close when visible, focus when hidden, silent outside a game), the gps/sps/mta/debug/cast/cc/ci/cv/ex/ev shorthands over GemRB seams, and Exec with the stdout capture (white cmd header + green/red output lines) driven by the host evaluation seam; createView gained the IE_GUI_CONSOLE branch. Marked deviation: upstream eval() has a live Python runtime, so the port takes evalConsoleCommand(cmd, scope, write) and logs a dropped command when absent; the Ctrl+Space hotkey registration (Interface.cpp:665–671) still awaits the Interface init port.",
-			"tests": ["packages/engine/test/gui-console-window.test.js"]
+			"tests": [
+				"packages/engine/test/gui-console-window.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/TextScreen.py:1–209 + plugins/GUIScript/GUIScript.cpp:383–440 (TextArea_SetChapterText)",
 			"target": "packages/engine/src/GUIScripts/TextScreen.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1045: the inter-chapter text screen (GUICHAP) as engine code — StartTextScreen (GemRB-demo SkipIntroVideos early GamePause(0,3), GamePause(1,3) + ambient mute, STR_TEXTSCREEN table name, IWD1 chap0/chap1 vs IWD2/GemRB-demo chapters, textscrn row → window ID/MusicName/Message, DisplayString(ColorRed), BG2/EE default-value picture (leading * → window 63 epilogue PicButton SetPicture + LOCKED, else window 62 SetBackground; NONE → none), non-BG2 ID=CHAPTER&0x7fffffff + Row=Chapter+1, HardEndPL + LoadMusicPL(name.mus), GUICHAP load with OnClose→ReactivateGame, text area IgnoreEvents + ColorWhitish INITIALS, GAMEWIN disable, FindTextRow reputation rows, caption 0x10000000 only for positive numeric strrefs, done button 84/11973 + GEM_RETURN MakeDefault, replay button 85/16510, CloseTopWindow, modal shadow none, then ReplayTextScreen), ToggleAmbients save/zero/restore over the Volume Ambients var, EndTextScreen (Close, HardEndPL, GUI speech sound, ReactivateGame), ReactivateGame (enable GAMEWIN, unmute, GamePause(0,3), 25ecred → SetNextScript(QuitGame)), ReplayTextScreen (GetColumnCount, IWD count hack 2, blank-paragraph separator outside the demo, GetString(cell,14)) and the TextArea_SetChapterText binding (CeilDiv lead padding, text, +1 trailing newlines, IgnoreEvents OR, lines = ContentHeight/rowHeight, ticksPerLine = int(11*12/rowHeight*640/width*textspeed), ScrollToY(-ContentHeight)). Marked deviations: strings resolve through the svc getString seam (the sound/speech flags reach the host, sounds still skipped per boot plan); gs defaults to svc when the facade is absent.",
-			"tests": ["packages/engine/test/gui-textscreen.test.js"]
+			"tests": [
+				"packages/engine/test/gui-textscreen.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUIMOVIE.py:1–60 + plugins/GUIScript/GUIScript.cpp:1854–1885 (Control_SetVarAssoc) + GUIScript.cpp:4695–4740 (TextArea_SetOptions)",
 			"target": "packages/engine/src/GUIScripts/GUIMOVIE.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1046: the Play Movies window as engine code — OnLoad (GUIMOVIE window 0, list control 0, play/credits/done buttons 2/3/4, MOVIDESC filtered by the game variables named in its rows into the TextArea options, GTextArea.SetOptions = TextArea_SetOptions + SetVarAssoc(MovieIndex, 0), button strrefs 17318/15591/11973, PlayPress/CreditsPress/Close handlers, MakeEscape hotkey, window Focus), PlayPress (MovieIndex as a countdown over the enabled rows, PlayMovie(resref, 1)) and CreditsPress (BG1/BG2: close + SetNextScript(GUISONGS), else PlayMovie(CREDITS, 1)). New GUIScript bindings: textAreaSetOptions (list of strings/strrefs → selectable {value: index, text} spans, bad items refused with a log) and controlSetVarAssoc (BindDictVariable with optional range over the GUI dictionary; sliders keep the variable as a multiplier via updateState + position). Both sit on the already-ported Control.BindDictVariable/updateDictValue and TextArea.setSelectOptions/updateState paths. GUISONGS.py is the next sibling (needs LoadMusicPL + HasTOB).",
-			"tests": ["packages/engine/test/gui-movie.test.js"]
+			"tests": [
+				"packages/engine/test/gui-movie.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUISONGS.py:1–61",
 			"target": "packages/engine/src/GUIScripts/GUISONGS.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1047: the songs jukebox window (same GUIMOVIE pack) as engine code — OnLoad picks MUSIC with ColOffset 1 and CreditsRef \"credits\" on BG1, SONGLIST with ColOffset 0 and \"endcrdit\" on BG2/EE, lists column 0 from ColOffset to the row count through TextArea_SetOptions + SetVarAssoc(MovieIndex, 0), sets the play/credits/done texts and binds PlayPress/CreditsPress/DonePress (no default/escape hotkeys upstream). PlayPress reads row MovieIndex+ColOffset and column 1−ColOffset for the LoadMusicPL playlist resref; CreditsPress plays the credits movie; DonePress closes and sends Start2 when hasTOB, else Start. Playback and music remain host seams (services.playMovie / the music player), sounds skipped per the boot plan.",
-			"tests": ["packages/engine/test/gui-songs.test.js"]
+			"tests": [
+				"packages/engine/test/gui-songs.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/PartyReform.py:1–128 + GUIScripts/PortraitWindow.py:83–183 (ExtraSlots)",
 			"target": "packages/engine/src/GUIScripts/PartyReform.js + packages/engine/src/GUIScripts/PortraitWindow.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1048: the party-reformation windows as engine code — UpdateReformWindow (excess-player label 0x1000000f, Done disabled on overflow, remove button 15 text 42514/17507 bound only while the selected PC is not MC_EXPORTABLE, the GetPortraitButtons(ExtraSlots 1) loop hiding slots past the party size and stopping, MC_EXPORTABLE → NO_IMAGE+LOCKED vs enabled with the green selection border on the select match, NOPORTSM portrait fallback, close when nobody can be removed), RemovePlayer (window 25, HOW 0, PST 26, label 0x0fffffff 28071/17518, confirm 1 42514/17507 MakeDefault → LeaveParty with dialog 2 BG2/EE, 1 BG1, 0 else and both windows closed through the WIN_REFORM alias, cancel 2 4196/13727 MakeEscape), OpenReformPartyWindow (window 24 bottom+hcenter, WIN_REFORM alias, PICTURE/ALIGN_BOTTOM/ALIGN_LEFT portrait buttons with the green frame-0 border inset(1,1,2,2) and the UpdateReformWindow(Value) press, Done 1403/11973 re-binding Escape so overflow keeps the window open, GS hide-flag save/restore, ModalShadow Gray, UpdateReformWindow(1)). PortraitWindow.GetPortraitButtons gained the ExtraSlots argument (7 authored slots, the MAX_PARTY_SIZE/IWD2 overflow guards before the generation loop that is unreachable at MAX_PARTY_SIZE 6).",
-			"tests": ["packages/engine/test/gui-partyreform.test.js"]
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js"
+			]
 		},
 		{
 			"source": "plugins/GUIScript/GUIScript.cpp:10417–10455 (LeaveParty) + GUIScript.cpp:8778 (GetPlayerPortrait)",
 			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js",
 			"status": "verified",
 			"notes": "r1048: LeaveParty(globalID, InitDialog) and GetPlayerPortrait(partyID, Which) bindings — GetPlayerPortrait returns { Sprite: actor.copyPortrait(which), ResRef: Small/LargePortrait }; LeaveParty finds the actor by global id (logged refusal), with InitDialog 2 swaps the dialog through the pdialog POST row (25POST_DIALOG_FILE on expansion 5, POST_DIALOG_FILE otherwise; the Actions.cpp:3676–3695 SetLeavePartyDialogFile path), a living actor stops and queues the Dialogue([PC]) action, then Game::LeaveParty(actor, false) removes it without returning critical items. Used by the PartyReform confirmation.",
-			"tests": ["packages/engine/test/gui-partyreform.test.js"]
+			"tests": [
+				"packages/engine/test/gui-partyreform.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GameCheck.py:1–116 + GUIScripts/ie_restype.py:1–57",
 			"target": "packages/engine/src/GUIScripts/GameCheck.js + packages/engine/src/GUIScripts/ieRestype.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1049: the game-family and installation probes all GUI scripts branch on, as engine code on a documented svc seam (gameType, getVar, hasResource(name, SClassID, silent?), getSystemVariable, readTextFile, bg2Demo): IsPST…IsAnyEE, IsBG2Demo (the BG2Demo flag), IsGemRBDemo, IsBGT over the PlayMode row (unknown mode logs and refuses like the Python KeyError), IsTOB (worldm25 WMP + oldgame 0), UsesBG2GUI, HasTOB (BGEE excluded), HasHOW/HasTOTL/HasBGT/HasTutu/HasTOTSC/HasCA over the resource class ids, HasMod (weidu.log scan skipping Uninstalled lines; the latin-1 read is the host seam readTextFile and a missing file is the normal unmodded case logged at DEBUG, missing seam/exception logged), HasWideScreenMod/HasTobEx, and MAX_PARTY_SIZE (GetVar MaxPartySize, InterfaceConfig default 6). ie_restype.py is transcribed verbatim as ieRestype.js (RES_* class ids mirroring SClassID.h). Existing scripts keep their svc boolean fields until their rounds migrate them onto this module.",
-			"tests": ["packages/engine/test/gui-gamecheck.test.js"]
+			"tests": [
+				"packages/engine/test/gui-gamecheck.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/CommonTables.py:1–56",
 			"target": "packages/engine/src/GUIScripts/CommonTables.js + packages/engine/src/index.js",
 			"status": "verified",
 			"notes": "r1050: the lazily loaded shared 2DA cache the character and spellbook screens read — Load loads classes/clskills/racetext/racedata(IWD2: racetext)/xplevel/strmod/strmodex/spldisp/itemtype/ability silently (loadTable(name, silent) seam; a failed required table logs a warning, the rule 12 addition over GemRB's Silent=True None), then the presence-gated kitlist/pdolls/aligns/weapprof/charprof/clastext, with ClassText aliasing Classes on IWD2. Module globals stay per-process like upstream (getCommonTables); Load is idempotent, resetCommonTables is test isolation. A missing svc.loadTable seam or thrown load is not swallowed.",
-			"tests": ["packages/engine/test/gui-commontables.test.js"]
+			"tests": [
+				"packages/engine/test/gui-commontables.test.js"
+			]
 		},
 		{
 			"source": "GUIScripts/GUICommon.py:249–545 (GetRaceRowName … NamelessOneClass) + GUIScripts/ie_stats.py:45 (MC_WAS_ANY_CLASS)",

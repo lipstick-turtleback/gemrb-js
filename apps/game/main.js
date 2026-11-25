@@ -136,7 +136,7 @@ import { SaveFilesystem } from "@grb/platform-web/save-filesystem";
 import { createTimeService } from "@grb/platform-web/time";
 import { createVideoService } from "@grb/platform-web/video";
 import { listAreaRefs } from "./area-list.js";
-import { openHudCanvas, renderGuiWindow } from "./gui-window.js";
+import { openHudCanvas } from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import { createLogControl, mountLogPanel } from "./log-console.js";
 import { createGameLog } from "./ui/gamelog.js";
@@ -441,7 +441,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			worldInfoEl.style.display = "none";
 		}, 12000);
 	};
-	let showInventoryFeedback = null;
+
 	let bottomPane = null; // the engine-drawn GUIW message pane + action bar (MessageWindow.py)
 	let continuePane = null; // authored GUIW 9 dialog continue/end button (GUIWORLD.py)
 	// GemRB funnels every DisplayMessage path into the "MsgSys" textarea
@@ -486,7 +486,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			return;
 		}
 		logLine(plain, actor);
-		if (!actor) showInventoryFeedback?.(plain);
+		if (!actor) hudCanvas?.showFeedback?.(plain);
 	};
 
 	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
@@ -1151,173 +1151,27 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	// One viewport frame: floor source-rect blit + culled actors under the camera transform.
 	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while open.
-	let guiPreview = null;
-	let guiActiveKey = null;
-	let guiLoading = null;
+	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while
+	// open. The HUD canvas is the ONLY top-window path (rule 13 — the second
+	// renderGuiWindow harness and its DOM fallbacks are deleted with r1080).
 	let hudCanvas = null;
-	const topWindowPacks = {
-		inventory: "GUIINV",
-		record: "GUIREC",
-		options: "GUIOPT",
-	};
-	const isTopWindow = (key) => Object.hasOwn(topWindowPacks, key);
-	const usesPartySelection = (key) => key === "inventory" || key === "record";
+	const hudTopPage = () => hudCanvas?.getTopPage?.() ?? null;
+	const hudTopOpen = () => Boolean(hudCanvas?.hasTopWindow?.());
+	const hudModal = () => Boolean(hudCanvas?.hasModal?.());
+	const warnNoHud = (what) =>
+		mainLogger.warning("GUI", "Open{}: the HUD canvas is not mounted", what);
+	// GameControl.cpp:1116–1124: held scroll keys are released when the GUI takes focus.
 	const releaseScrollKeys = () => {
 		gc.scrollKeysDown = 0;
 		gc.scrollKeysActive = 0;
 		gc.applyKeyScrolling();
 	};
-	const toggleGuiWindow = async (key, chu, win, actions = {}) => {
-		if (guiLoading || (isTopWindow(key) && guiPreview?.hasModal())) return;
-		if (guiActiveKey === key && !actions.beforeReplace) {
-			guiPreview.close();
-			return;
-		}
-		const topWindow = isTopWindow(key);
-		const selectedPC = usesPartySelection(guiActiveKey)
-			? eng.game.getSelectedPCSingle()
-			: eng.game.getFirstSelectedPC(true);
-		const pc = actions.pc ?? selectedPC;
-		if (topWindow && (!eng.canIssuePlayerCommand() || (usesPartySelection(key) && !pc))) {
-			mainLogger.event(
-				LOG_LEVEL.MESSAGE,
-				"GUI",
-				{ chu },
-				"Window cannot open in the current game state",
-			);
-			return;
-		}
-		if (topWindow && hudCanvas?.hasTopWindow()) {
-			hudCanvas.closeTop();
-			if (hudCanvas.hasTopWindow()) {
-				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", { key }, "Engine top window kept focus");
-				return;
-			}
-		}
-		if (usesPartySelection(key)) eng.game.selectPCSingle(pc.InParty);
-		const returnFocus = document.activeElement?.closest(".rail button, .chu-hud button") ?? canvas;
-		let wasPaused = false;
-		guiLoading = key;
-		try {
-			if ((key === "load" || key === "save") && saves) await saves.refresh();
-			const preview = await renderGuiWindow(eng, chu, win, {
-				pc,
-				IE,
-				...actions,
-				onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
-				onClose(overlay) {
-					if (guiPreview?.overlay !== overlay) return;
-					guiPreview = null;
-					guiActiveKey = null;
-					syncGameWindowInput();
-					showInventoryFeedback = null;
-					if (topWindow) {
-						stage.classList.remove("chu-top-window-open");
-						eng.setPause(wasPaused, { forced: true, quiet: true });
-					}
-					(key === "save" ? saveButton : key === "load" ? loadButton : returnFocus).focus({
-						preventScroll: true,
-					});
-					actions.afterClose?.();
-				},
-			});
-			if (!preview) {
-				if (topWindow) setStatus(`Could not open ${key}`);
-				return;
-			}
-			if (actions.isCurrent && !actions.isCurrent()) {
-				preview.close();
-				return;
-			}
-			actions.beforeReplace?.();
-			guiPreview?.close();
-			guiPreview = preview;
-			guiActiveKey = key;
-			syncGameWindowInput();
-			showInventoryFeedback = key === "inventory" ? preview.showFeedback : null;
-			if (topWindow) {
-				wasPaused = eng.isPaused();
-				eng.setPause(true, { forced: true, quiet: true });
-				gc.clearMouseState();
-				closeLoot();
-				stage.classList.add("chu-top-window-open");
-			}
-			preview.attach(stage);
-			releaseScrollKeys();
-			preview.overlay.focus({ preventScroll: true });
-			return true;
-		} catch (e) {
-			setStatus(`Could not open the ${key} window`);
-			mainLogger.event(
-				LOG_LEVEL.WARNING,
-				"Window",
-				{ chu, window: win },
-				"GUI window render failed: {}",
-				e?.message,
-			);
-		} finally {
-			guiLoading = null;
-		}
+	const syncGameWindowInput = () => {
+		hudCanvas?.setGameWindowDisabled(hudTopOpen() || hudModal());
+		if (hudTopOpen()) releaseScrollKeys(); // GameControl.cpp:1116–1124 GUI focus law
+		stage.classList.toggle("chu-top-window-open", hudTopOpen());
 	};
-	const openTopWindow = (key) =>
-		toggleGuiWindow(key, topWindowPacks[key], 2, {
-			// Records level-up crosses to the engine levelUp seam pending the authored
-			// LevelUp window (GUIREC.py:46); refresh the pane afterwards.
-			onLevelUp:
-				key === "record"
-					? (pc) => {
-							void eng.levelUp(pc).then(() => guiPreview?.selectPC(pc));
-						}
-					: undefined,
-			// Records export (GUIRECCommon.py:116–145): write a .chr through the save overlay.
-			saveCharacter:
-				key === "record" && saves
-					? (pc, name) => {
-							const bytes = eng.exportCharacterBytes(pc);
-							void saves
-								.commitNow(() => {
-									saves.writeFileSync(`characters/${name}.chr`, bytes);
-									return GEM_OK;
-								})
-								.then((result) =>
-									mainLogger.event(
-										result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
-										"SaveGame",
-										{ name },
-										result === GEM_OK ? "Exported character {}" : "Could not export character {}",
-										name,
-									),
-								);
-						}
-					: undefined,
-			listCharacters:
-				key === "record"
-					? () => {
-							try {
-								return filesystem
-									.listSync("characters")
-									.filter((n) => n.toLowerCase().endsWith(".chr"))
-									.map((n) => n.slice(0, -4));
-							} catch {
-								return [];
-							}
-						}
-					: undefined,
-			options:
-				key === "options"
-					? {
-							onLoad: () => loadButton.click(),
-							onSave: saves ? () => saveButton.click() : null,
-							// QuitGame (GUIOPT.py:275–284): return to the boot/start screen.
-							onQuit: () => window.location.assign(window.location.pathname),
-							getOption: getGameplayOption,
-							setOption: (name, value) => eng.setGameplayOption(name, value),
-							isDifficultyLocked: () =>
-								eng.game.hofMode || eng.dictionary.get("Nightmare Mode") === 1,
-							saveConfig: saveGameplayConfig,
-						}
-					: null,
-		});
+
 	/** GUISTORE.py:166–260 on the HUD canvas: the engine store pane is the only
 	 * store path (rule 13 — the DOM barter stand-in is deleted with r1079). */
 	const openEngineStore = (ref, actor = null, fromInventory = false) => {
@@ -1327,7 +1181,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				"OpenStoreWindow: the HUD canvas is not mounted for store '{}'",
 				ref,
 			);
-			if (fromInventory) void openTopWindow("inventory");
+			if (fromInventory) menuActions.inventory?.();
 			return;
 		}
 		void hudCanvas.openStore(ref, actor, fromInventory);
@@ -1338,52 +1192,53 @@ async function boot(gameFilesystem, label, source = {}) {
 		hudCanvas?.closeTop();
 	};
 	gameUI.onRequestStore = (ref) => openEngineStore(ref);
-	gameUI.isAuthoredWindowOpen = (id) =>
-		id === "character" ? guiActiveKey === "record" : guiActiveKey === id;
-	gameUI.getWindowPC = () => usesPartySelection(guiActiveKey) && eng.game.getSelectedPCSingle();
+	gameUI.isAuthoredWindowOpen = (id) => hudTopPage() === (id === "character" ? "records" : id);
+	gameUI.getWindowPC = () =>
+		(hudTopPage() === "inventory" || hudTopPage() === "records") && eng.game.getSelectedPCSingle();
 	gameUI.onToggle = (id) => {
 		if (id === "inventory" || id === "character" || id === "options") {
-			void openTopWindow(id === "character" ? "record" : id);
+			invokeMenuAction(id === "character" ? "record" : id);
 			return true;
 		}
-		return isTopWindow(guiActiveKey);
+		return hudTopOpen();
 	};
 	gameUI.onPickPC = (actor) => {
-		if (guiPreview?.hasModal()) return true;
-		if (!isTopWindow(guiActiveKey)) return false;
-		if (!usesPartySelection(guiActiveKey)) return true;
-		if (!guiPreview.giveItem(actor)) guiPreview.selectPC(actor);
-		guiPreview.overlay.focus({ preventScroll: true });
+		if (hudModal()) return true;
+		const page = hudTopPage();
+		if (!page) return false;
+		if (page === "inventory" || page === "records") {
+			// InventoryCommon.py:161–171 give-drop first, selection otherwise.
+			if (!hudCanvas?.giveItem?.(actor)) hudCanvas?.selectPC?.(actor);
+			syncGameWindowInput();
+			return true;
+		}
 		return true;
 	};
-	const isWorldInputBlocked = () =>
-		Boolean(isTopWindow(guiActiveKey) || guiPreview?.hasModal() || hudCanvas?.hasTopWindow());
-	const syncGameWindowInput = () => hudCanvas?.setGameWindowDisabled(isWorldInputBlocked());
+	const isWorldInputBlocked = () => hudTopOpen() || hudModal();
+
 	// r1019: OptionsWin + PortraitWin are engine-drawn on the game canvas
 	// through one WindowManager + EventMgr (openHudCanvas); the bottom panel
 	// (12 + modal 3, MessageWindow.py:22–47) stays the DOM mirror until its round.
 	const menuActions = {
 		game() {
 			hudCanvas?.closeTop();
-			guiPreview?.close();
 			gameUI.close?.("spells");
 			canvas.focus({ preventScroll: true });
 		},
-		inventory: () => hudCanvas?.toggleInventory() ?? openTopWindow("inventory"),
-		record: () => hudCanvas?.toggleRecords() ?? openTopWindow("record"),
-		options: () => hudCanvas?.toggleOptions() ?? openTopWindow("options"),
-		journal: () => hudCanvas?.toggleJournal(),
-		map: () => hudCanvas?.toggleMap(),
-		wizard: () => hudCanvas?.toggleSpellbook(),
-		priest: () => hudCanvas?.togglePriestSpellbook(),
+		inventory: () => hudCanvas?.toggleInventory() ?? warnNoHud("InventoryWindow"),
+		record: () => hudCanvas?.toggleRecords() ?? warnNoHud("RecordsWindow"),
+		options: () => hudCanvas?.toggleOptions() ?? warnNoHud("OptionsWindow"),
+		journal: () => hudCanvas?.toggleJournal() ?? warnNoHud("JournalWindow"),
+		map: () => hudCanvas?.toggleMap() ?? warnNoHud("MapWindow"),
+		wizard: () => hudCanvas?.toggleSpellbook() ?? warnNoHud("SpellbookWindow"),
+		priest: () => hudCanvas?.togglePriestSpellbook() ?? warnNoHud("PriestSpellbookWindow"),
 		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
 		rest() {
 			hudCanvas?.closeTop();
-			guiPreview?.close();
 			void eng.restParty();
 		},
 	};
-	const canUseHUD = () => eng.canIssuePlayerCommand() && !guiPreview?.hasModal();
+	const canUseHUD = () => eng.canIssuePlayerCommand() && !hudModal();
 	const invokeMenuAction = (action) => {
 		if (!canUseHUD()) {
 			mainLogger.event(
@@ -1399,8 +1254,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			mainLogger.event(LOG_LEVEL.WARNING, "GUI", { action }, "Menu action has no host window yet");
 			return;
 		}
-		if (action === "wizard" || action === "priest") guiPreview?.close();
-		if (action !== "pause" || !guiPreview) void menuActions[action]?.();
+		menuActions[action]?.();
+		syncGameWindowInput();
 	};
 	const usePortrait = (pc, toggle) => {
 		if (!pc || !canUseHUD()) {
@@ -1424,7 +1279,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	const hud = {
 		actions: new Set(Object.keys(menuActions)),
 		invoke: invokeMenuAction,
-		getActive: () => guiActiveKey,
+		getActive: () => hudTopPage(),
 		getSingleSelection: () =>
 			hudCanvas?.hasTopWindow() ? eng.game.getSelectedPCSingle() : gameUI.getWindowPC(),
 		getTarget: () => gc.overMe,
@@ -1432,12 +1287,13 @@ async function boot(gameFilesystem, label, source = {}) {
 		pick: usePortrait,
 		openInventory(pc) {
 			if (!pc || !canUseHUD()) return;
-			if (guiActiveKey === "inventory") {
-				guiPreview.selectPC(pc);
+			if (hudTopPage() === "inventory") {
+				hudCanvas?.selectPC(pc);
 				return;
 			}
 			eng.game.selectActor(pc, true, 1 /* SELECT_REPLACE */);
-			void toggleGuiWindow("inventory", topWindowPacks.inventory, 2, { pc });
+			menuActions.inventory?.();
+			syncGameWindowInput();
 		},
 		selectAll() {
 			if (!isWorldInputBlocked() && canUseHUD()) eng.game.selectActor(null, true);
@@ -1450,13 +1306,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		closeTop() {
 			if (hudCanvas?.hasTopWindow()) {
 				hudCanvas.closeTop();
+				syncGameWindowInput();
 				return;
 			}
-			if (!guiActiveKey) {
-				mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "CloseTopWindow: no top window is open");
-				return;
-			}
-			guiPreview?.close?.();
+			mainLogger.event(LOG_LEVEL.DEBUG, "GUI", {}, "CloseTopWindow: no top window is open");
 		},
 	};
 	eng.guiHooks.updateActionBar = () => bottomPane?.refresh();
@@ -1493,9 +1346,42 @@ async function boot(gameFilesystem, label, source = {}) {
 			// and the config save on pane close; browser storage/reload boundaries.
 			onLoad: () => hudCanvas?.openLoadWindow() ?? loadButton.onclick?.(),
 			onLoadGame: (slot) => void loadFromSlot(slot),
-			onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveMenu(),
+			onSave: () => hudCanvas?.openSaveWindow(gameVideo) ?? openSaveScreen(),
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
+			// GUIREC.py:46 and GUIRECCommon.py:116–145: the level-up refresh and the
+			// .chr export list/write cross the host's save overlay and filesystem.
+			onLevelUp: (pc) => void eng.levelUp(pc).then(() => hudCanvas?.refresh()),
+			saveCharacter: saves
+				? (pc, name) => {
+						const bytes = eng.exportCharacterBytes(pc);
+						void saves
+							.commitNow(() => {
+								saves.writeFileSync(`characters/${name}.chr`, bytes);
+								return GEM_OK;
+							})
+							.then((result) =>
+								mainLogger.event(
+									result === GEM_OK ? LOG_LEVEL.MESSAGE : LOG_LEVEL.WARNING,
+									"SaveGame",
+									{ name },
+									result === GEM_OK ? "Exported character {}" : "Could not export character {}",
+									name,
+								),
+							);
+					}
+				: undefined,
+			listCharacters: () => {
+				try {
+					return filesystem
+						.listSync("characters")
+						.filter((n) => n.toLowerCase().endsWith(".chr"))
+						.map((n) => n.slice(0, -4));
+				} catch (error) {
+					mainLogger.warning("SaveGame", "Character export list failed: {}", error.message);
+					return [];
+				}
+			},
 			// InventoryCommon.openBag — a container opens the authored store pane.
 			onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 		});
@@ -1520,7 +1406,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	stage.addEventListener(
 		"pointerdown",
 		(event) => {
-			if (!guiPreview?.hasModal() || guiPreview.overlay.contains(event.target)) return;
+			if (!hudModal()) return;
 			event.preventDefault();
 			event.stopPropagation();
 		},
@@ -1543,17 +1429,13 @@ async function boot(gameFilesystem, label, source = {}) {
 	saveButton.title = saves ? "Save into browser storage" : saveUnavailable;
 	let manualSavePending = false;
 	const saveOperation = async (write, success, failure) => {
-		if (manualSavePending || guiLoading || saveButton.onclick !== openSaveMenu) {
+		if (manualSavePending || saveButton.onclick !== openSaveScreen) {
 			mainLogger.event(
 				LOG_LEVEL.WARNING,
 				"SaveGame",
-				{ manualSavePending, guiLoading, attached: saveButton.onclick === openSaveMenu },
+				{ manualSavePending, attached: saveButton.onclick === openSaveScreen },
 				"Save request ignored: {}",
-				manualSavePending
-					? "another save is in progress"
-					: guiLoading
-						? `the ${guiLoading} window is loading`
-						: "this game is no longer active",
+				manualSavePending ? "another save is in progress" : "this game is no longer active",
 			);
 			return false;
 		}
@@ -1569,7 +1451,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				"{}",
 				result === GEM_OK ? success : `${failure} (engine result ${result})`,
 			);
-			if (saveButton.onclick === openSaveMenu) setStatus(result === GEM_OK ? success : failure);
+			if (saveButton.onclick === openSaveScreen) setStatus(result === GEM_OK ? success : failure);
 			return result === GEM_OK;
 		} catch (error) {
 			mainLogger.event(
@@ -1580,53 +1462,32 @@ async function boot(gameFilesystem, label, source = {}) {
 				failure,
 				error?.message,
 			);
-			if (saveButton.onclick === openSaveMenu) setStatus(`${failure} (${error.message})`);
+			if (saveButton.onclick === openSaveScreen) setStatus(`${failure} (${error.message})`);
 			return false;
 		} finally {
 			manualSavePending = false;
-			if (saveButton.onclick === openSaveMenu) {
+			if (saveButton.onclick === openSaveScreen) {
 				saveButton.disabled = false;
 				loadButton.disabled = false;
 			}
 		}
 	};
-	const openSaveMenu = () => {
-		if (guiLoading) return;
-		if (guiActiveKey === "save") {
-			guiPreview.close();
-			return;
-		}
+	const openSaveScreen = () => {
 		if (pendingLoads.size || swapping) {
 			setStatus("Wait for the area to finish loading");
 			return;
 		}
-		let preview;
-		try {
-			preview = screenshotPreview();
-		} catch (error) {
-			setStatus(error.message);
+		if (!hudCanvas) {
+			warnNoHud("SaveWindow");
+			setStatus("Could not open the save screen");
 			return;
 		}
-		void toggleGuiWindow("save", "GUISAVE", 0, {
-			preview,
-			onSave: (slot, name, preview) =>
-				saveOperation(
-					() => eng.saveGame(name, slot, preview, { displaySuccess: false }),
-					`Saved "${name}" in browser storage`,
-					"The game could not be saved",
-				),
-			onDelete: (slot) =>
-				saveOperation(
-					() => (eng.deleteSaveGame(slot) ? GEM_OK : GEM_ERROR),
-					`Deleted "${slot.getName()}"`,
-					"The save could not be deleted",
-				),
-		});
+		hudCanvas.openSaveWindow(gameVideo);
 	};
 	if (saves) {
-		saveButton.onclick = openSaveMenu;
+		saveButton.onclick = openSaveScreen;
 		eng.onSaveRequested = (write, kind) => {
-			if (saveButton.onclick !== openSaveMenu) return;
+			if (saveButton.onclick !== openSaveScreen) return;
 			if (kind === "quicksave") {
 				void saveOperation(
 					() => write(screenshotPreview(), { displaySuccess: false }),
@@ -1646,7 +1507,7 @@ async function boot(gameFilesystem, label, source = {}) {
 						kind,
 						result,
 					);
-					if (result === GEM_OK && saveButton.onclick === openSaveMenu)
+					if (result === GEM_OK && saveButton.onclick === openSaveScreen)
 						setStatus("Autosaved in browser storage");
 				})
 				.catch((error) => {
@@ -1657,7 +1518,7 @@ async function boot(gameFilesystem, label, source = {}) {
 						"Autosave failed: {}",
 						error?.message,
 					);
-					if (saveButton.onclick === openSaveMenu) setStatus(`Autosave failed: ${error.message}`);
+					if (saveButton.onclick === openSaveScreen) setStatus(`Autosave failed: ${error.message}`);
 				});
 		};
 	}
@@ -1673,8 +1534,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		url.searchParams.set("save", slot.getPath());
 		location.assign(url.toString());
 	}
-	loadButton.onclick = () =>
-		hudCanvas?.openLoadWindow() ?? toggleGuiWindow("load", "GUILOAD", 0, { onLoad: loadFromSlot });
+	loadButton.onclick = () => hudCanvas?.openLoadWindow() ?? warnNoHud("LoadWindow");
 	const highlightCreaturesEl = document.getElementById("highlight-creatures");
 	// Actor::Draw gates (Actor.cpp:8670–8708): not IF_VISIBLE or IE_AVATARREMOVAL ⇒ not drawn at all;
 	// otherwise alpha = 255 − IE_TRANSLUCENT, with invisible enemies fully hidden (trans 255) and
@@ -1788,7 +1648,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		const worldLabels = [];
 		map.drawOverheadText((owner, msg, anchor) => {
 			const actor = owner.Type === ScriptableType.ST_ACTOR;
-			if (guiActiveKey || (actor && actorAlpha(owner) <= 0)) return true;
+			if (hudTopOpen() || (actor && actorAlpha(owner) <= 0)) return true;
 			if (!owner.InParty && !params.get("nofog") && map.visibleBitmap && !map.isVisible(owner.Pos))
 				return true;
 			const colorKind = actor
@@ -2057,17 +1917,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		}
 		// Keep normal keyboard navigation in the host controls. World hotkeys
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
-		const inPreview = guiPreview?.overlay.contains(ev.target);
 		const guiKey = ev.key.toLowerCase();
-		if (guiActiveKey === "load" || guiActiveKey === "save") return;
-		const topWindow = { i: "inventory", r: "record", o: "options" }[guiKey];
-		if (!hudCanvas && !ev.ctrlKey && !ev.altKey && !ev.metaKey && topWindow) {
-			if (!ev.repeat) void openTopWindow(topWindow);
-			ev.preventDefault();
-			return;
-		}
-		if (!inPreview && ev.target.closest?.("button, select, summary")) return;
-		if (inPreview || isWorldInputBlocked()) return;
+		if (ev.target.closest?.("button, select, summary")) return;
+		if (isWorldInputBlocked()) return;
 		if (ev.key === "Tab" && ev.shiftKey) return;
 		const key = keyEventFromDom(ev);
 		// The authored keymap takes precedence over the temporary browser shortcuts.
@@ -2080,21 +1932,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		// keymap.ini GUI hotkeys (GUIScript windows): rest, log and the Preact windows.
 		// With the CHU HUD the authored keymap owns these keys (KeyMap → RunFunction →
 		// MenuWindow.RestPress etc.), so the interim host shortcuts stand down.
-		if (!hudCanvas && guiKey === "z" && plain) {
-			eng.restParty(); // refusal reasons and the result go to the game log
-			ev.preventDefault();
-			return;
-		}
-		const uiWindow = {
-			l: "log",
-			c: "character",
-			w: "spells",
-			p: "spells",
-		};
-		if (!hudCanvas && plain && uiWindow[guiKey]) {
-			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
-			else if (guiKey === "w" || guiKey === "p") gameUI.openSpells?.(guiKey === "w" ? 1 : 0);
-			else gameUI.toggle(uiWindow[guiKey]);
+		if (guiKey === "l" && plain) {
+			window.dispatchEvent(new Event("grb-toggle-log"));
 			ev.preventDefault();
 			return;
 		}
@@ -2121,8 +1960,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!hudCanvas && gc.onKeyPress(key, key.mod)) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
-		if (ev.defaultPrevented || isWorldInputBlocked() || guiPreview?.overlay.contains(ev.target))
-			return;
+		if (ev.defaultPrevented || isWorldInputBlocked()) return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);
 		if (!key) return;
@@ -2254,10 +2092,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			pendingLoads.size ||
 			swapping ||
 			manualSavePending ||
-			guiLoading === "save" ||
-			guiLoading === "load" ||
-			guiActiveKey === "save" ||
-			guiActiveKey === "load"
+			hudTopPage() === "save" ||
+			hudTopPage() === "load"
 		) {
 			suspendClock();
 			drawWorld();
