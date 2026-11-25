@@ -1026,11 +1026,13 @@ export {
 	songsState,
 } from "./GUIScripts/GUISONGS.js";
 export {
+	bindStoreDonateWindow,
 	bindStoreHealWindow,
 	bindStoreIdentifyWindow,
 	bindStoreShoppingWindow,
 	bindStoreStealWindow,
 	closeStoreWindow,
+	openStoreDonateWindow,
 	openStoreHealWindow,
 	openStoreIdentifyWindow,
 	openStoreShoppingWindow,

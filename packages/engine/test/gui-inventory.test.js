@@ -897,3 +897,131 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		"BuyHeal charges the cure",
 	);
 });
+
+test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		ButtonState,
+		CHUImporter,
+		createWindowFromChu,
+		extToType,
+		getScriptingView,
+		openStoreWindow,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		STRING_FLAGS,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+		ControlAction,
+	} = await import("@grb/engine");
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	const factory = new CHUImporter({
+		windowManager: manager,
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getButtonFont: () => null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature: eng.gameData.services.hasFeature,
+		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+	});
+	manager.setGUIFactory(factory);
+
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		chu,
+		chu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	eng.game.selectPCSingle(fighter.InParty);
+	eng.game.addGold(300);
+
+	const session = await eng.openStoreSession("TEMHELM");
+	getScriptingView("GUISTORE", 9)?.close();
+	getScriptingView("GUISTORE", 3)?.close();
+	getScriptingView("WIN_TOP", 0)?.close();
+	getScriptingView("WIN_STORE", 0)?.close();
+
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		session,
+		storeRef: "TEMHELM",
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) =>
+			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
+		getPC: () => eng.game.getSelectedPCSingle(),
+		getBackpack: () => eng.slotLayout().backpack,
+		gamePause: (mode = 0, flags = 0) => {
+			if (mode === 3) return eng.isPaused() ? 1 : 0;
+			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+			return eng.isPaused() ? 1 : 0;
+		},
+		leaveStore: () => {},
+		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
+		applySpell: (ref, target, caster, level) =>
+			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
+		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
+		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+	};
+
+	const bar = openStoreWindow(svc);
+	// TEMHELM's flag-gated sequence: cure, donate, buy, identify (radio 2).
+	bar.getControl(2).performAction(ControlAction.Click);
+	const donateWin = getScriptingView("WIN_TOP", 0);
+	assert.equal(donateWin?.windowId, 9, "donate window opened");
+	assert.equal(
+		bar.frame.y,
+		donateWin.frame.y + donateWin.frame.h,
+		"bar snaps below the donate window",
+	);
+	assert.equal(donateWin.getControl(5)?.queryText?.(), "0", "entry starts at 0");
+	// SetDisabled (Button.cpp:315–335) marks the view flag; the state stays UNPRESSED.
+	assert.equal(donateWin.getControl(3)?.isDisabled?.(), true, "Donate disabled with no amount");
+
+	donateWin.getControl(6).performAction(ControlAction.Click); // STOPLUS
+	assert.equal(donateWin.getControl(5)?.queryText?.(), "1", "plus raises the amount");
+	assert.equal(donateWin.getControl(3)?.isDisabled?.(), false, "Donate enabled");
+
+	const goldBefore = eng.game.partyGold;
+	donateWin.getControl(3).performAction(ControlAction.Click);
+	assert.equal(eng.game.partyGold, goldBefore - 1, "DonateGold charges the entry");
+	assert.ok(
+		donateWin.getControl(0)?.queryText?.().includes(eng.getString(10469)),
+		"donor feedback text",
+	);
+});

@@ -3798,6 +3798,23 @@ export async function bootEngine({
 		// GUIWMAP travel law needs these GemRB bindings on the boot API (r1072).
 		getWorldMap: worldMapFor,
 		createMovement,
+		/** GemRB.GetRumour (GUIScript.cpp:7815–7831): the percent roll, then
+		 * Interface::GetRumour (Interface.cpp:3551–3569) — rerandomize and pick a
+		 * random eligible dialog state's StrRef (-1 when none). */
+		getRumour: (percent, resRef) => {
+			const rand =
+				script?.runtime?.rand ?? ((min, max) => Math.floor(Math.random() * (max - min + 1)) + min);
+			if (rand(0, 99) >= percent) return -1;
+			const rec = cache.peekDlg(resRef);
+			if (!rec) {
+				logger.error("Interface", "Cannot load dialog: {}", resRef);
+				return -1;
+			}
+			const dialog = importDialog(rec, script.runtime);
+			const pc = game.getSelectedPCSingle(false);
+			const index = dialog.findRandomState(pc, script.runtime);
+			return index >= 0 ? (dialog.getState(index)?.StrRef ?? -1) : -1;
+		},
 		/** CreateSaveGame (SaveGameIterator.cpp:627–698): a new or replaced named slot. */
 		saveGame: (slotname, save = null, preview = null, { displaySuccess = true } = {}) =>
 			saveGames.createSaveGame(save, slotname, preview, false, displaySuccess),

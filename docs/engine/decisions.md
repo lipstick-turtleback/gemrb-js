@@ -2915,3 +2915,33 @@ radios in OpenStoreWindow :239–257).
 GUISTORE:5 as the first service with the bar snapped below, the cure radio
 selected, gold + Heal labels, a living-PC cure row selectable (non-living rows
 shaded), price label matching `GetRealCurePrice`, and Heal charging the party.
+
+## 2026-11-25 — round 1076: the temple donate pane lands (GUISTORE.py:634–700, 1802–1835)
+
+**Donate wiring (rule 13).** `bindStoreDonateWindow` + `openStoreDonateWindow`
+port InitStoreDonateWindow (:634–686 — `WINDONAT` alias, graphics control 10
+picture+LOCKED, Donate button 3 = strref 15101, numeric-only entry field 5
+(`ALPHACHARS` OP_NAND), +/− buttons with `SetActionInterval(50)`, clamped to
+party gold), UpdateStoreDonateWindow (:688–698 — `UpdateStoreCommon`, gold
+clamp rewrites the field, Donate disabled at 0) and DonateGold (:1802–1835 —
+textarea autoscroll, the `DONATE` BAM animation played once (`A_ANI_PLAYONCE` =
+`AnimationFlags.Once`, ScriptedAnimation.h:21), `donarumr.2da` RUMORRATE ×
+donation capped at 100 → `GetRumour`, gold deduction,
+`IncreaseReputation` (GUIScript.cpp:7754–7769: repmod row 8 limit, row 4 raise),
+`donorgood`/`donorfail` feedback text, `DEF_DONATE1/2` sounds).
+
+**GetRumour port.** `Interface::GetRumour` (`Interface.cpp:3551–3569`) rides the
+boot API: the `GemRB.GetRumour` roll (`GUIScript.cpp:7815–7831`) then loads the
+rumour DLG and `Dialog::FindRandomState` (`Dialog.cpp:35–53`) picks a random
+eligible state's StrRef; a missing dialog logs ERROR, as upstream.
+
+**Law digs (rule 10).** `Button::SetDisabled` marks the view flag and leaves the
+state (`Button.cpp:315–335`) — pins assert `isDisabled()`, not `state`.
+`TextArea::AppendText` is the append path (`TextArea.cpp:446`); the donate and
+identify panes had `textarea?.append?.()` silent no-ops (rule 12 violation) —
+fixed to `appendText` with a WARNING when the control is missing.
+
+`gui-inventory.test.js` gained the stock BG2:EE donate pin: TEMHELM radio 2
+opens GUISTORE:9 with the bar snapped below, entry "0" → Donate disabled, plus
+→ 1 → enabled, Donate deducts gold and the donor-feedback text lands in the
+textarea.

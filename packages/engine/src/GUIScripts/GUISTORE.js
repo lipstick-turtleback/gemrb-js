@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUISTORE.py — BG2 shopping, stealing and inventory-opened containers.
 
+import { AnimationFlags } from "../core/Animation.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
+import { TextEdit, TextEditFlags } from "../core/GUI/TextEdit.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_RIGHT,
@@ -21,6 +23,7 @@ import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
 import {
+	setAnimation,
 	setItemIcon,
 	setSpellIcon,
 	setSprites,
@@ -685,10 +688,18 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 			if (!result.ok) continue;
 			const item = pc.inventory.getSlotItem(index);
 			const gameItem = svcInner.session.sv.getItem(item?.ItemResRef ?? "");
-			textarea?.append?.(getString(gameItem?.ItemNameIdentified ?? -1));
-			textarea?.append?.("\n\n");
-			textarea?.append?.(getString(gameItem?.ItemDescIdentified ?? -1));
-			textarea?.append?.("\n\n\n");
+			if (textarea) {
+				textarea.appendText(getString(gameItem?.ItemNameIdentified ?? -1));
+				textarea.appendText("\n\n");
+				textarea.appendText(getString(gameItem?.ItemDescIdentified ?? -1));
+				textarea.appendText("\n\n\n");
+			} else {
+				Log(
+					LogLevel.WARNING,
+					"GUISTORE",
+					"IdentifyPressed: identify window has no textarea control 23",
+				);
+			}
 		}
 		// session.identify charges IDPrice per item (ChangeStoreItem SHOP_ID,
 		// GUIScript.cpp:7544–7554); the precheck above mirrors the aggregate test.
@@ -916,6 +927,124 @@ export function openStoreHealWindow(svc, button = null) {
 	return window;
 }
 
+/** IncreaseReputation (GUIScript.cpp:7754–7769): the donation must reach the
+ * repmod.2da limit (row 8) before reputation row 4 raises it. */
+function increaseReputation(svc, donation) {
+	const limit = svc.gameData?.getReputationMod?.(8) ?? 0;
+	if (limit > donation) return 0;
+	const increase = svc.gameData?.getReputationMod?.(4) ?? 0;
+	if (increase) svc.game?.setReputation((svc.game?.reputation ?? 0) + increase);
+	return increase;
+}
+
+/** bindStoreDonateWindow (GUISTORE.py:634–686 init, :688–698 update,
+ * :1802–1835 DonateGold; BG2 ids: DONATE 3, field 5, + 6, − 7, title
+ * 0x10000007, gold 0x10000008, graphics 10). */
+export function bindStoreDonateWindow(win, footer, svc) {
+	const { session, getString } = svc;
+	viewAddAlias(win, "WINDONAT", 0, false);
+	const textarea = win.getControl(0);
+	const graphics = win.getControl(10);
+	const donate = win.getControl(3);
+	const field = win.getControl(5);
+
+	if (footer) bindStoreFooter(footer, svc, () => win.close(), "donate");
+	if (graphics) {
+		graphics.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+		graphics.setState(ButtonState.LOCKED);
+	}
+	donate.setText(getString(15101));
+	donate.setAction(ControlAction.Click, () => donateGold(svc));
+
+	field.setText("0");
+	field.setAction(TextEdit.Action.Change, () => update());
+	field.setFlags(TextEditFlags.Alpha, BitOp.NAND); // numeric-only entry (GUISTORE.py:662)
+	win.setFocused(field);
+
+	const setAmount = (amount) => {
+		const max = svc.game?.partyGold ?? 0;
+		let number = amount;
+		if (number < 0) number = 0;
+		else if (number > max) number = max;
+		field.setText(String(number));
+		donate.setDisabled(!number);
+	};
+	const plus = win.getControl(6);
+	const minus = win.getControl(7);
+	plus.setAction(ControlAction.Click, () => setAmount(Number(field.queryText?.() ?? "0") + 1));
+	plus.setActionInterval(50);
+	minus.setAction(ControlAction.Click, () => setAmount(Number(field.queryText?.() ?? "0") - 1));
+	minus.setActionInterval(50);
+
+	function update() {
+		if (session.store.StoreName !== -1)
+			win.getControl(0x10000007).setText(getString(session.store.StoreName).toUpperCase());
+		win.getControl(0x10000008).setText(String(svc.game?.partyGold ?? 0));
+		// int("0"+text) tolerates empty/garbage entries the way upstream does.
+		let donation = Number.parseInt(field.queryText?.() ?? "0", 10);
+		if (!Number.isFinite(donation)) donation = 0;
+		const gold = svc.game?.partyGold ?? 0;
+		if (donation > gold) {
+			donation = gold;
+			field.setText(String(gold));
+		}
+		donate.setDisabled(!donation);
+	}
+
+	function donateGold(svcInner) {
+		if (textarea) {
+			textarea.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+		} else {
+			Log(LogLevel.WARNING, "GUISTORE", "DonateGold: donate window has no textarea control 0");
+		}
+		if (graphics) setAnimation(svcInner.gs, graphics, "DONATE", 0, AnimationFlags.Once);
+		let donation = Number.parseInt(field.queryText?.() ?? "0", 10);
+		if (!Number.isFinite(donation)) donation = 0;
+
+		// Donations can buy a rumour (donarumr.2da factor, capped at 100 —
+		// GUISTORE.py:1815–1821, the cap is from the original).
+		const rumourTable = svcInner.gameData?.loadTable?.("donarumr", true) ?? null;
+		const factor = Number(rumourTable?.queryField("RUMORRATE", "VALUE") ?? 0);
+		const chance = Math.min(factor * donation, 100);
+		const text = svcInner.getRumour?.(chance, session.store.RumoursTemple ?? "") ?? -1;
+		svcInner.game?.addGold?.(-donation);
+		const good = increaseReputation(svcInner, donation);
+		if (textarea) {
+			textarea.appendText(getString(good ? 10468 : 10469));
+			textarea.appendText("\n\n");
+			if (text > -1) {
+				textarea.appendText(getString(text));
+				textarea.appendText("\n\n");
+			}
+		}
+
+		svcInner.playSound?.(good ? DS.DS_DONATE1 : DS.DS_DONATE2);
+		update();
+	}
+
+	update();
+	return { selectPC: update };
+}
+
+/** OpenStoreDonateWindow (GUISTORE.py:699–700). */
+export function openStoreDonateWindow(svc, button = null) {
+	let bound = null;
+	const window = createTopWinLoader(
+		svc,
+		9,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			bound = bindStoreDonateWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		() => bound?.selectPC(),
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
 /** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
 export function openStoreStealWindow(svc, button = null) {
 	const window = createTopWinLoader(
@@ -963,7 +1092,13 @@ export function openStoreWindow(svc) {
 	const openService = (tab) => {
 		// Re-selecting the current service keeps the window; a fresh open still loads.
 		if (tab === storeTab && view("WIN_TOP", svc)) return view("WIN_TOP", svc);
-		if (tab !== "buy" && tab !== "steal" && tab !== "identify" && tab !== "cures") {
+		if (
+			tab !== "buy" &&
+			tab !== "steal" &&
+			tab !== "identify" &&
+			tab !== "cures" &&
+			tab !== "donate"
+		) {
 			Log(
 				LogLevel.WARNING,
 				"GUISTORE",
@@ -981,7 +1116,9 @@ export function openStoreWindow(svc) {
 					? openStoreIdentifyWindow(svc)
 					: tab === "cures"
 						? openStoreHealWindow(svc)
-						: openStoreShoppingWindow(svc),
+						: tab === "donate"
+							? openStoreDonateWindow(svc)
+							: openStoreShoppingWindow(svc),
 		);
 		if (!topwin) return null;
 		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
