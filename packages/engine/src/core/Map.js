@@ -319,7 +319,10 @@ export class AreaMap extends Scriptable {
 		// AREImporter.cpp:1485–1486. Slot zero is night and slot one is day.
 		this.dreams = [services.area?.dream1 ?? "", services.area?.dream2 ?? ""];
 		this.restHeader =
-			services.restHeader ?? services.areaEntities?.restHeader ?? services.area?.restHeader ?? emptyRestHeader();
+			services.restHeader ??
+			services.areaEntities?.restHeader ??
+			services.area?.restHeader ??
+			emptyRestHeader();
 		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
 		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);
 		const fogSize = this.fogMapSize();

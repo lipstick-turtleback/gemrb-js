@@ -12,7 +12,7 @@
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { FT } from "../DisplayMessage.js";
 import { GFFlags } from "../globals.js";
-import { ASI, ieInventoryType, Inventory } from "../Inventory.js";
+import { ASI, Inventory, ieInventoryType } from "../Inventory.js";
 import { ieStrRef } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
@@ -89,7 +89,11 @@ export class Container extends Highlightable {
 	refreshGroundIcons() {
 		const gd = this.services.gameData;
 		if (!gd) {
-			Log(LogLevel.ERROR, "Container", `RefreshGroundIcons ${this.getScriptName()}: missing gameData`);
+			Log(
+				LogLevel.ERROR,
+				"Container",
+				`RefreshGroundIcons ${this.getScriptName()}: missing gameData`,
+			);
 			return;
 		}
 		this.groundicons ??= [null, null, null];
@@ -146,7 +150,11 @@ export class Container extends Highlightable {
 		const s = this.svc();
 		if (s.displaymsg) s.displaymsg.displayMsgAtLocation("ContBashDone", FT.ANY, actor, actor);
 		else {
-			Log(LogLevel.WARNING, "Container", "TryBashLock: missing displaymsg; using legacy message seam");
+			Log(
+				LogLevel.WARNING,
+				"Container",
+				"TryBashLock: missing displaymsg; using legacy message seam",
+			);
 			s.displayMsg?.("ContBashDone", actor);
 		}
 		this.setContainerLocked(false);

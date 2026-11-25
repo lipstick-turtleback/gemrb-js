@@ -217,7 +217,9 @@ export function fileModificationTime(path) {
 		const date = value instanceof Date ? value : new Date(value);
 		if (Number.isNaN(date.getTime())) throw new Error("invalid modification timestamp");
 		const year = date.getFullYear();
-		const day = Math.floor((Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, 0, 1)) / 86400000);
+		const day = Math.floor(
+			(Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, 0, 1)) / 86400000,
+		);
 		return {
 			tm_sec: date.getSeconds(),
 			tm_min: date.getMinutes(),
@@ -418,7 +420,13 @@ export function removeDirectory(path) {
 /** Directory rename used by PruneQuickSave (SaveGameIterator.cpp:370–381). */
 export function renameDirectory(from, to) {
 	if (typeof platformFilesystem?.renameDirectorySync !== "function") {
-		Log(LogLevel.WARNING, "VFS", "RenameDirectory has no writable host filesystem: {} -> {}", from, to);
+		Log(
+			LogLevel.WARNING,
+			"VFS",
+			"RenameDirectory has no writable host filesystem: {} -> {}",
+			from,
+			to,
+		);
 		return false;
 	}
 	try {
@@ -426,7 +434,14 @@ export function renameDirectory(from, to) {
 		if (!renamed) Log(LogLevel.WARNING, "VFS", "RenameDirectory failed: {} -> {}", from, to);
 		return renamed;
 	} catch (error) {
-		Log(LogLevel.WARNING, "VFS", "RenameDirectory failed for {} -> {}: {}", from, to, error.message);
+		Log(
+			LogLevel.WARNING,
+			"VFS",
+			"RenameDirectory failed for {} -> {}: {}",
+			from,
+			to,
+			error.message,
+		);
 		return false;
 	}
 }
@@ -506,14 +521,25 @@ export class DirectoryIterator {
 		this.entries = [];
 		this.index = 0;
 		if (typeof platformFilesystem?.listSync !== "function") {
-			Log(LogLevel.WARNING, "VFS", "DirectoryIterator cannot open directory without a host filesystem: {}", this.Path);
+			Log(
+				LogLevel.WARNING,
+				"VFS",
+				"DirectoryIterator cannot open directory without a host filesystem: {}",
+				this.Path,
+			);
 			return;
 		}
 		try {
 			if (dirExists(this.Path)) this.entries = platformFilesystem.listSync(this.Path);
 			this.#skip();
 		} catch (error) {
-			Log(LogLevel.WARNING, "VFS", "DirectoryIterator cannot read directory {}: {}", this.Path, error.message);
+			Log(
+				LogLevel.WARNING,
+				"VFS",
+				"DirectoryIterator cannot read directory {}: {}",
+				this.Path,
+				error.message,
+			);
 			this.entries = [];
 			this.index = 0;
 		}

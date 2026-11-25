@@ -598,13 +598,8 @@ export class Inventory {
 
 	/** KillSlot (Inventory.cpp:329–474) — unverified, mechanically translated. */
 	killSlot(index) {
-		const {
-			querySlotEffects,
-			removeSlotEffects,
-			cacheAllWeaponInfo,
-			getItem,
-			setEventFlag,
-		} = this.svc();
+		const { querySlotEffects, removeSlotEffects, cacheAllWeaponInfo, getItem, setEventFlag } =
+			this.svc();
 		if (this.InventoryType === ieInventoryType.HEAP) {
 			this.Slots.splice(index, 1);
 			return;
@@ -660,7 +655,7 @@ export class Inventory {
 				this.updateWeaponAnimation();
 				break;
 			case SLOT_EFFECT.MAGIC:
-			case SLOT_EFFECT.MELEE:
+			case SLOT_EFFECT.MELEE: {
 				// Reset Equipped if it was the removed item.
 				if (eqslot === index) {
 					recache = false;
@@ -721,13 +716,17 @@ export class Inventory {
 				// Reset Equipped if it is a ranged weapon slot, but not the magic weapon slot.
 				this.updateWeaponAnimation();
 				break;
+			}
 			case SLOT_EFFECT.HEAD:
 				this.Owner?.setUsedHelmet?.("");
 				recache = false;
 				break;
 			case SLOT_EFFECT.ITEM:
 				// Remove the armor type only if this item is responsible for it.
-				if (((itm.AnimationType?.[0]?.charCodeAt(0) ?? 49) - 49) === this.Owner?.getBase?.(IE.IE_ARMOR_TYPE)) {
+				if (
+					(itm.AnimationType?.[0]?.charCodeAt(0) ?? 49) - 49 ===
+					this.Owner?.getBase?.(IE.IE_ARMOR_TYPE)
+				) {
 					this.Owner?.setBase?.(IE.IE_ARMOR_TYPE, 0);
 				}
 				recache = false;

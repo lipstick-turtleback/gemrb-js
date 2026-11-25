@@ -106,7 +106,12 @@ export class TileProps {
 		this.size = new Size(frameSize?.w ?? 0, frameSize?.h ?? 0);
 		// TODO(unverified): TileProps.cpp:33–34 — C++ asserts abort on malformed Bpp/pitch; JS logs and refuses the buffer.
 		if (props.format?.Bpp !== 4 || props.getPitch?.() !== this.size.w * 4) {
-			Log(LogLevel.ERROR, "TileProps", "Sprite storage must be 32-bit and tightly pitched: {}", this.size);
+			Log(
+				LogLevel.ERROR,
+				"TileProps",
+				"Sprite storage must be 32-bit and tightly pitched: {}",
+				this.size,
+			);
 			return;
 		}
 		if (this.size.isInvalid()) return;
@@ -122,7 +127,12 @@ export class TileProps {
 			}
 		}
 		if (!view) {
-			Log(LogLevel.ERROR, "TileProps", "Sprite pixel buffer is not aligned uint32 storage: {}", this.size);
+			Log(
+				LogLevel.ERROR,
+				"TileProps",
+				"Sprite pixel buffer is not aligned uint32 storage: {}",
+				this.size,
+			);
 			return;
 		}
 		this.propPtr = view;

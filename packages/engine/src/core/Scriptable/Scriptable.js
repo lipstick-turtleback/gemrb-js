@@ -601,7 +601,11 @@ export class Scriptable {
 					changed = script.update(continuing, done) || changed;
 				} catch (error) {
 					// Repository logging addition: upstream lets this exception escape.
-					log(LogLevel.ERROR, "Scriptable", `Script ${script.getName?.() ?? this.scriptName} failed: ${error.message}`);
+					log(
+						LogLevel.ERROR,
+						"Scriptable",
+						`Script ${script.getName?.() ?? this.scriptName} failed: ${error.message}`,
+					);
 				} finally {
 					if (script.dead) {
 						script.dispose();

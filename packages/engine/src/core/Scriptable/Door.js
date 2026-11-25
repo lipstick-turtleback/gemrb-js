@@ -174,7 +174,8 @@ export class Door extends Highlightable {
 		} else {
 			if (!(this.Flags & DOOR_LOCKED)) return;
 			this.Flags &= ~DOOR_LOCKED;
-			if (playsound && this.UnLockSound) this.services.playSound?.(this.UnLockSound, this.toOpen[0]);
+			if (playsound && this.UnLockSound)
+				this.services.playSound?.(this.UnLockSound, this.toOpen[0]);
 		}
 	}
 
@@ -306,7 +307,11 @@ export class Door extends Highlightable {
 			// trigger without wall groups; preserve its drawing until that external migration.
 			if (!legacyDoorTriggers.has(this)) {
 				legacyDoorTriggers.add(this);
-				Log(LogLevel.WARNING, "Door", `UpdateDoor ${this.ID}: legacy trigger lacks SetState/wall groups`);
+				Log(
+					LogLevel.WARNING,
+					"Door",
+					`UpdateDoor ${this.ID}: legacy trigger lacks SetState/wall groups`,
+				);
 			}
 			if (this.doorTrigger) this.doorTrigger.isOpen = open;
 		}

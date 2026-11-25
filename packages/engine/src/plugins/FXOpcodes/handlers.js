@@ -4813,7 +4813,15 @@ function fxCrash() {
 
 /** fx_unknown (FXOpcodes.cpp:8667–8671) — unverified, mechanically translated. */
 function fxUnknown(_owner, _target, fx) {
-	log(LogLevel.ERROR, "FXOpcodes", "fx_unknown({}): P1: {} P2: {} ResRef: {}", fx.Opcode, fx.Parameter1, fx.Parameter2, fx.Resource);
+	log(
+		LogLevel.ERROR,
+		"FXOpcodes",
+		"fx_unknown({}): P1: {} P2: {} ResRef: {}",
+		fx.Opcode,
+		fx.Parameter1,
+		fx.Parameter2,
+		fx.Resource,
+	);
 	return FX_RESULT.NOT_APPLIED;
 }
 

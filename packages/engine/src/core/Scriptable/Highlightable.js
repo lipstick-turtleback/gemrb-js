@@ -13,12 +13,12 @@ import { IE } from "../../includes/ie_stats.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { hasItemCore, removeStoreItem } from "../GameScript/GSUtils.js";
 import { GFFlags } from "../globals.js";
+import { SLOT } from "../Inventory.js";
 import { ieStrRef, variableEquals } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log } from "../Logging/Logging.js";
 import { Point } from "../Region.js";
 import { Color } from "../RGBAColor.js";
-import { SLOT } from "../Inventory.js";
 import { BlitFlags } from "../Sprite2D.js";
 import { STRING_FLAGS } from "../StringMgr.js";
 import { VideoDriver } from "../Video/Video.js";
@@ -78,7 +78,11 @@ export class Highlightable extends Scriptable {
 			s.displaymsg[method](...args);
 			return;
 		}
-		Log(LogLevel.WARNING, "Highlightable", `Missing displaymsg.${method}; using legacy message seam`);
+		Log(
+			LogLevel.WARNING,
+			"Highlightable",
+			`Missing displaymsg.${method}; using legacy message seam`,
+		);
 		if (method === "displayRollStringName") {
 			s.displayRoll?.(...args);
 			return;
@@ -197,14 +201,7 @@ export class Highlightable extends Scriptable {
 			);
 		}
 		if (roll < adjLockDiff || lockDifficulty === 100) {
-			this.#feedback(
-				"displayMsgAtLocation",
-				failStr,
-				FT.ANY,
-				actor,
-				actor,
-				GUIColors.XPCHANGE,
-			);
+			this.#feedback("displayMsgAtLocation", failStr, FT.ANY, actor, actor, GUIColors.XPCHANGE);
 			return false;
 		}
 		this.addTrigger(new TriggerEntry(TRIGGER.unlocked, actor.getGlobalID()));
@@ -226,14 +223,7 @@ export class Highlightable extends Scriptable {
 					STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
 				);
 			} else {
-				this.#feedback(
-					"displayMsgAtLocation",
-					failStr,
-					FT.ANY,
-					actor,
-					actor,
-					GUIColors.XPCHANGE,
-				);
+				this.#feedback("displayMsgAtLocation", failStr, FT.ANY, actor, actor, GUIColors.XPCHANGE);
 			}
 			return false;
 		}
@@ -284,7 +274,11 @@ export class Highlightable extends Scriptable {
 		const gameData = s.gameData ?? s.game?.services?.gameData;
 		const checkItemType = s.checkItemType ?? s.game?.services?.checkItemType;
 		if (!gameData || !checkItemType) {
-			Log(LogLevel.ERROR, "Highlightable", `TryUnlock ${this.KeyResRef}: missing gameData/checkItemType`);
+			Log(
+				LogLevel.ERROR,
+				"Highlightable",
+				`TryUnlock ${this.KeyResRef}: missing gameData/checkItemType`,
+			);
 			return false;
 		}
 		const hasItem = (a) =>

@@ -176,11 +176,12 @@ export class TileMap {
 	 * A prebuilt Door remains accepted for AREImporter; the raw overload uses the canonical
 	 * Door constructor and assigns its overlay/trigger at the thin representation seam.
 	 */
-	addDoor(door, name, flags, closedIndex, indices, doorTrigger) {
-		if (arguments.length === 1) {
+	addDoor(door, ...args) {
+		if (args.length === 0) {
 			this.doors.push(door);
 			return door;
 		}
+		const [name, flags, closedIndex, indices, doorTrigger] = args;
 		const created = new Door(this.services, this.overlays[0] ?? null, doorTrigger);
 		created.Flags = flags;
 		created.closedIndex = closedIndex;
@@ -232,7 +233,12 @@ export class TileMap {
 			this.containers.splice(i, 1);
 			return 1;
 		}
-		Log(LogLevel.ERROR, "TileMap", "Invalid container cleanup: {}", container.getScriptName?.() ?? "");
+		Log(
+			LogLevel.ERROR,
+			"TileMap",
+			"Invalid container cleanup: {}",
+			container.getScriptName?.() ?? "",
+		);
 		return 1;
 	}
 
@@ -317,7 +323,12 @@ export class TileMap {
 	getTile(idx) {
 		if (typeof idx === "string") {
 			// TODO(unverified): TileMap.h:72 — GetTile(const char*) is declared upstream but has no definition in TileMap.cpp.
-			Log(LogLevel.WARNING, "TileMap", "Named GetTile is undefined upstream and unavailable: {}", idx);
+			Log(
+				LogLevel.WARNING,
+				"TileMap",
+				"Named GetTile is undefined upstream and unavailable: {}",
+				idx,
+			);
 			return null;
 		}
 		if (idx < 0 || idx >= this.tiles.length) return null;

@@ -376,8 +376,7 @@ export class EffectQueue {
 
 	/** CreateEffectCopy (EffectQueue.cpp:369–379), including EffectRef overload. */
 	createEffectCopy(oldfx, opcode, param1, param2) {
-		const op =
-			typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op === 0xffffffff || op < 0) return null;
 		const fx = oldfx.clone();
 		fx.Opcode = op;
@@ -830,7 +829,12 @@ export class EffectQueue {
 		if (!spell) return; // can be hit until all the iwd2 clabs are implemented
 		// upstream Log(WARNING) if ext_headers.length > 1 (removing only the first)
 		if (spell.ext_headers.length > 1) {
-			Log(LogLevel.WARNING, "EffectQueue", "Spell {} has more than one extended header, removing only first!", removed);
+			Log(
+				LogLevel.WARNING,
+				"EffectQueue",
+				"Spell {} has more than one extended header, removing only first!",
+				removed,
+			);
 		}
 		const sph = spell.getExtHeader(0);
 		if (!sph) return; // some iwd2 clabs are only markers
@@ -841,7 +845,13 @@ export class EffectQueue {
 			const fx = this.createEffectCopy(origfx, origfx.Opcode, origfx.Parameter1, origfx.Parameter2);
 			if (!fx) continue;
 			fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
-			Log(LogLevel.DEBUG, "EffectQueue", "Manually removing effect {} (from {})", fx.Opcode, removed);
+			Log(
+				LogLevel.DEBUG,
+				"EffectQueue",
+				"Manually removing effect {} (from {})",
+				fx.Opcode,
+				removed,
+			);
 			this.applyEffect(ownerActor, fx, 1, 0);
 		}
 		this.svc().freeSpell?.(spell, removed, false);
@@ -1065,7 +1075,13 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
-				Log(LogLevel.ERROR, "EffectQueue", "Unknown delay type: {} (from {})", delayType(fx.TimingMode & 0xff), fx.TimingMode);
+				Log(
+					LogLevel.ERROR,
+					"EffectQueue",
+					"Unknown delay type: {} (from {})",
+					delayType(fx.TimingMode & 0xff),
+					fx.TimingMode,
+				);
 				break;
 		}
 
@@ -1306,7 +1322,12 @@ export class EffectQueue {
 				} else {
 					const spell = s.getSpell(fx.SourceRef, true);
 					if (!spell) {
-						Log(LogLevel.ERROR, "EffectQueue", "Evasion source spell '{}' is missing", fx.SourceRef);
+						Log(
+							LogLevel.ERROR,
+							"EffectQueue",
+							"Evasion source spell '{}' is missing",
+							fx.SourceRef,
+						);
 					} else {
 						const resourceName = s.getString?.(spell.SpellName) ?? "";
 						if (s.setDictionaryValue) s.setDictionaryValue("RESOURCE", resourceName);
@@ -1318,7 +1339,13 @@ export class EffectQueue {
 			}
 			fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
 		} else if (saved) {
-			Log(LogLevel.MESSAGE, "EffectQueue", "{} saved against effect: {}", actor.getName?.() ?? "unknown", s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode);
+			Log(
+				LogLevel.MESSAGE,
+				"EffectQueue",
+				"{} saved against effect: {}",
+				actor.getName?.() ?? "unknown",
+				s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode,
+			);
 			return FX_RESULT.NOT_APPLIED;
 		} else {
 			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
@@ -1510,7 +1537,13 @@ export class EffectQueue {
 				return FX_RESULT.APPLIED;
 			}
 			default:
-				Log(LogLevel.MESSAGE, "EffectQueue", "Unknown FX target type: {} ({})", targetType, fx.Target);
+				Log(
+					LogLevel.MESSAGE,
+					"EffectQueue",
+					"Unknown FX target type: {} ({})",
+					targetType,
+					fx.Target,
+				);
 				return FX_RESULT.ABORT;
 		}
 	}
@@ -1929,7 +1962,12 @@ export class EffectQueue {
 		let i = 0;
 		for (const fx of this.effects) {
 			if (fx.Opcode >= MAX_EFFECTS) {
-				Log(LogLevel.FATAL, "EffectQueue", "Encountered opcode off the charts: {}! Report this immediately!", fx.Opcode);
+				Log(
+					LogLevel.FATAL,
+					"EffectQueue",
+					"Encountered opcode off the charts: {}! Report this immediately!",
+					fx.Opcode,
+				);
 				return buffer;
 			}
 			const desc = this.svc().getOpcodeDesc(fx.Opcode);

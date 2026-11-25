@@ -320,11 +320,22 @@ export class Movable extends Selectable {
 	}
 
 	/** ScheduleFindPath (Movable.cpp:644–697) — unverified, mechanically translated. */
-	scheduleFindPath(requestType, source, destination, minDistance, optionalMap = null, extraFlags = 0) {
+	scheduleFindPath(
+		requestType,
+		source,
+		destination,
+		minDistance,
+		optionalMap = null,
+		extraFlags = 0,
+	) {
 		// TODO(unverified): Movable.cpp:646 — Map.runAway still passes flags in the old
 		// fifth slot. Accept that call shape only until its external migration lands.
 		if (typeof optionalMap === "number") {
-			Log(LogLevel.WARNING, "Movable", "ScheduleFindPath: legacy fifth-argument flags; pass (null, flags)");
+			Log(
+				LogLevel.WARNING,
+				"Movable",
+				"ScheduleFindPath: legacy fifth-argument flags; pass (null, flags)",
+			);
 			extraFlags = optionalMap;
 			optionalMap = null;
 		}

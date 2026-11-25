@@ -32,8 +32,8 @@ import { angleFromPoints } from "./Geometry.js";
 import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 import { createLight } from "./Light.js";
-import { error, log } from "./Logging/Logging.js";
 import { LogLevel } from "./Logging/Logger.js";
+import { error, log } from "./Logging/Logging.js";
 import {
 	flipOrientation,
 	getMathyOrientation,
@@ -47,10 +47,10 @@ import {
 } from "./Orientation.js";
 import { RGBModifier } from "./Palette.js";
 import { GemPolygon } from "./Polygon.js";
-import { P_HOLD } from "./ScriptedAnimation.js";
 import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
+import { P_HOLD } from "./ScriptedAnimation.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
@@ -67,7 +67,12 @@ function copyEffectQueue(eq) {
 
 /** GameTime (Projectile.cpp:1047,1718,1744) — unverified, mechanically translated. */
 function projectileGameTime(services = {}) {
-	return services.getGameTime?.() ?? services.getGame?.()?.gameTime ?? services.getGame?.()?.GameTime ?? 0;
+	return (
+		services.getGameTime?.() ??
+		services.getGame?.()?.gameTime ??
+		services.getGame?.()?.GameTime ??
+		0
+	);
 }
 
 // GA_BIGBAD (Actor.h:157).
@@ -594,7 +599,7 @@ export class Projectile {
 			log(LogLevel.WARNING, "Projectile", `no path for line targeting of ${this.projectileName}`);
 			return;
 		}
-		let first = Array.isArray(beg) ? 0 : (beg ?? 0);
+		const first = Array.isArray(beg) ? 0 : (beg ?? 0);
 		const lastEnd = Array.isArray(beg) ? nodes.length : (end ?? nodes.length);
 		if (first < 0 || lastEnd > nodes.length || first >= lastEnd) {
 			log(LogLevel.WARNING, "Projectile", `invalid line-target range ${first}..${lastEnd}`);
@@ -622,7 +627,8 @@ export class Projectile {
 				const { distance: lineDistance, proj } = personalLineDistance(s, d, target);
 				if (lineDistance > 1) continue;
 				if (proj < 0 && groupStart !== 0 && nodes[groupStart - 1].orient === orient) continue;
-				if (proj > 1 && groupEnd !== nodes.length - 1 && nodes[groupEnd + 1].orient === orient) continue;
+				if (proj > 1 && groupEnd !== nodes.length - 1 && nodes[groupEnd + 1].orient === orient)
+					continue;
 				if (this.effects.checkImmunity(target) <= 0) continue;
 				const effects = copyEffectQueue(this.effects);
 				effects.setOwner(original);
@@ -677,7 +683,11 @@ export class Projectile {
 		this.Target = tar;
 		const target = this.area?.getActorByGlobalID?.(tar);
 		if (!target) {
-			log(LogLevel.WARNING, "Projectile", `target ${tar} not found; expiring ${this.projectileName}`);
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				`target ${tar} not found; expiring ${this.projectileName}`,
+			);
 			this.state = ProjectileState.EXPIRED;
 			return;
 		}
@@ -723,7 +733,11 @@ export class Projectile {
 		// TODO(unverified): boot.js:1464–1510 exposes only a one-shot playSound seam returning 0;
 		// retain it until PlaybackHandle stop/isPlaying contracts are injected (Projectile.cpp:327–332).
 		if (!this.soundFallbackWarned) {
-			log(LogLevel.WARNING, "Projectile", "missile PlaybackHandle seam missing; using one-shot audio fallback");
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				"missile PlaybackHandle seam missing; using one-shot audio fallback",
+			);
 			this.soundFallbackWarned = true;
 		}
 		if (!this.soundFallbackActive) {
@@ -761,7 +775,11 @@ export class Projectile {
 		// TODO(unverified): boot.js:1503 has only a no-op playAreaSound seam; the explicit
 		// AudioPreset::Spatial playback overload is not exposed yet (Projectile.cpp:1492,1787).
 		if (!this.explosionSoundWarned) {
-			log(LogLevel.WARNING, "Projectile", "spatial missile playback seam missing; using playAreaSound fallback");
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				"spatial missile playback seam missing; using playAreaSound fallback",
+			);
 			this.explosionSoundWarned = true;
 		}
 		this.services.playAreaSound?.(ref, this.Pos);
@@ -1086,8 +1104,7 @@ export class Projectile {
 			this.Orientation = act ? act.getOrientation() : getOrient(this.Pos, this.Destination);
 			this.NewOrientation = this.Orientation;
 			this.Pos = this.Destination;
-			this.duration =
-				projectileGameTime(s) + this.Extension.Delay * this.Extension.ExplosionCount;
+			this.duration = projectileGameTime(s) + this.Extension.Delay * this.Extension.ExplosionCount;
 			this.initExplodingPhase1(); // draw immediately (host seam)
 			this.setupWall?.(); // the wall area of effect is not circular
 		}
@@ -1318,7 +1335,11 @@ export class Projectile {
 			vvc = s.getScriptedAnimation?.(this.Extension.VVCRes, false) ?? null;
 		}
 		if (!vvc) {
-			log(LogLevel.WARNING, "Projectile", `explosion VVC ${this.Extension.VVCRes} could not be loaded`);
+			log(
+				LogLevel.WARNING,
+				"Projectile",
+				`explosion VVC ${this.Extension.VVCRes} could not be loaded`,
+			);
 			return;
 		}
 		if (this.Extension.APFlags & APF.VVCPAL) {
@@ -1327,7 +1348,11 @@ export class Projectile {
 				if (!pal32) {
 					// TODO(unverified): upstream dereferences the missing palette; JS logs instead of
 					// throwing an unlogged TypeError (Projectile.cpp:1517–1518).
-					log(LogLevel.WARNING, "Projectile", `explosion palette ${this.Extension.ExplColor} not found`);
+					log(
+						LogLevel.WARNING,
+						"Projectile",
+						`explosion palette ${this.Extension.ExplColor} not found`,
+					);
 					return;
 				}
 				vvc.Tint = pal32[PALSIZE / 2];
@@ -1367,7 +1392,8 @@ export class Projectile {
 		if (this.extensionDelay) {
 			this.extensionDelay--;
 			// scorchers hit at the start then have a delayed hit at the end.
-			if (this.ExtFlags & PEF.LINE && projectileGameTime(this.services) % 5 === 0) this.lineTarget();
+			if (this.ExtFlags & PEF.LINE && projectileGameTime(this.services) % 5 === 0)
+				this.lineTarget();
 			return this.state;
 		}
 		// 0 and 1 have the same effect (1 explosion).
@@ -1383,7 +1409,7 @@ export class Projectile {
 			this.services.setScreenShake?.({ x: this.Shake, y: this.Shake }, this.Shake);
 			this.Shake = 0;
 		}
-		if ((this.Extension.AFlags & PAF.SECONDARY) && this.Extension.FragProjIdx) {
+		if (this.Extension.AFlags & PAF.SECONDARY && this.Extension.FragProjIdx) {
 			if (this.Extension.APFlags & APF.TILED) this.spawnFragments(this.Extension);
 			else this.spawnFragment(this.Pos);
 		}
@@ -1398,7 +1424,8 @@ export class Projectile {
 		if (this.Extension.Spread) this.spawnChildren();
 		if (this.ExtFlags & PEF.WALL) {
 			this.extensionDelay = 5; // check more often; limiting is per-actor
-			if (this.duration < projectileGameTime(this.services)) nextState = ProjectileState.BURNING_DOWN;
+			if (this.duration < projectileGameTime(this.services))
+				nextState = ProjectileState.BURNING_DOWN;
 		} else if (this.extensionExplosionCount) {
 			this.extensionDelay = this.Extension.Delay;
 		} else {

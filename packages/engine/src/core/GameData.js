@@ -25,6 +25,7 @@ import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
+import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { Factory } from "./Factory.js";
@@ -34,11 +35,10 @@ import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
 import { Palette } from "./Palette.js";
+import { typeExt } from "./ResourceSource.js";
 import { Color, ColorRed } from "./RGBAColor.js";
 import { RAND, roll } from "./RNG.js";
-import { typeExt } from "./ResourceSource.js";
 import { ScriptedAnimation } from "./ScriptedAnimation.js";
-import { IE_ANI } from "./CharAnimations.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { SrcMgr } from "./SrcMgr.js";
 import { CacheFileStream, CachePath } from "./Streams/FileCache.js";
@@ -291,7 +291,8 @@ export class GameData {
 			return null;
 		}
 		const actor = this.services.loadCreature?.(ref, partySlot) ?? null;
-		if (!actor) Log(LogLevel.WARNING, "GameData", "GetCreature could not load {} (slot {})", ref, partySlot);
+		if (!actor)
+			Log(LogLevel.WARNING, "GameData", "GetCreature could not load {} (slot {})", ref, partySlot);
 		return actor;
 	}
 
@@ -1236,7 +1237,13 @@ export class GameData {
 					this.factory.addFactoryObject(animationFactory);
 					return animationFactory;
 				} catch (error) {
-					Log(LogLevel.WARNING, "GameData", "BAM factory {} could not be loaded: {}", resName, error.message);
+					Log(
+						LogLevel.WARNING,
+						"GameData",
+						"BAM factory {} could not be loaded: {}",
+						resName,
+						error.message,
+					);
 					return null;
 				}
 			}
@@ -1523,7 +1530,12 @@ export class GameData {
 	loadCreature(creature, partySlot, character = false, versionOverride = CREVersion.GemRB) {
 		if (character) {
 			// TODO(unverified): GameData.cpp:65–79 — .chr profile/game paths need config, UserProfilePath and a character ActorMgr stream seam.
-			Log(LogLevel.ERROR, "GameData", "LoadCreature character path is unavailable for {}", creature);
+			Log(
+				LogLevel.ERROR,
+				"GameData",
+				"LoadCreature character path is unavailable for {}",
+				creature,
+			);
 			return -1;
 		}
 		const actor = this.getCreature(creature, partySlot);
@@ -1531,7 +1543,9 @@ export class GameData {
 		if (versionOverride !== CREVersion.GemRB) actor.creVersion = versionOverride;
 		const game = this.services.getGame?.() ?? null;
 		actor.AreaName = game?.currentArea ?? "";
-		actor.setStance?.(actor.BaseStats?.[IE.IE_STATE_ID] & IE.STATE_DEAD ? IE_ANI.TWITCH : IE_ANI.AWAKE);
+		actor.setStance?.(
+			actor.BaseStats?.[IE.IE_STATE_ID] & IE.STATE_DEAD ? IE_ANI.TWITCH : IE_ANI.AWAKE,
+		);
 		actor.setOrientation?.(Orient.S, false);
 		if (!game) {
 			Log(LogLevel.ERROR, "GameData", "LoadCreature requires the Game seam for {}", creature);

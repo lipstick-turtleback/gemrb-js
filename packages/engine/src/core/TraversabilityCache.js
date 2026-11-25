@@ -10,7 +10,12 @@
 // TraversabilityCache.cpp:36–61,68–84,305–318 and TraversabilityCache.h:54–78.
 
 import { GA } from "../includes/ie_stats.js";
-import { Point, SEARCHMAP_TILE_HEIGHT as H, SearchmapPoint, SEARCHMAP_TILE_WIDTH as W } from "./Region.js";
+import {
+	SEARCHMAP_TILE_HEIGHT as H,
+	Point,
+	SearchmapPoint,
+	SEARCHMAP_TILE_WIDTH as W,
+} from "./Region.js";
 import { Selectable } from "./Scriptable/Selectable.js";
 
 export const EMPTY_ACTOR_TOKEN = 0; // TraversabilityCache.h:54
@@ -42,8 +47,7 @@ export function computeActorFootprint(pos, circleSize, width, height) {
 				tile.x <= this.lastX &&
 				tile.y >= this.firstY &&
 				tile.y <= this.lastY &&
-				(this.ellipseR < 1 ||
-					tile.toNavmapCenter().isWithinEllipse(this.ellipseR, this.centre))
+				(this.ellipseR < 1 || tile.toNavmapCenter().isWithinEllipse(this.ellipseR, this.centre))
 			);
 		},
 	};

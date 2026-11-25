@@ -43,9 +43,7 @@ const gammaCurves = () => ({
 	gamma10toGamma22: Array.from({ length: 256 }, (_, i) =>
 		Math.floor(0.5 + (i / 255) ** (1 / 2.2) * 255),
 	),
-	gamma22toGamma10: Array.from({ length: 256 }, (_, i) =>
-		Math.floor(0.5 + (i / 255) ** 2.2 * 255),
-	),
+	gamma22toGamma10: Array.from({ length: 256 }, (_, i) => Math.floor(0.5 + (i / 255) ** 2.2 * 255)),
 });
 
 /** ApplyFlagsForColor (Video.cpp:270–296) — unverified, mechanically translated. */

@@ -18,9 +18,10 @@
  */
 
 import { SpecialSpell } from "./GameData.js";
-import { Log, LogLevel } from "./Logging/Logging.js";
 import { GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
 export const HS_DEPLETE = 1; // Spellbook.h:21

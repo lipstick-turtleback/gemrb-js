@@ -1577,8 +1577,6 @@ export async function bootEngine({
 		makeProjectile: () => new Projectile({ services: projectileServices }),
 		copyProjectile,
 	});
-	// Actor.cpp:284–285 sizes projectile immunity from the core's ProjectileServer.
-	actorServices.projectileServer = projectileServer;
 	// Pre-fetch every PRO the projectile lists name (best-effort; missing ones
 	// fall back to CreateDefaultProjectile exactly like upstream).
 	const proRefs = new Set();
@@ -1823,6 +1821,8 @@ export async function bootEngine({
 			return applyEffectQueueCore(q, actor, caster);
 		},
 	};
+	// Actor.cpp:284–285 sizes projectile immunity from the core's ProjectileServer.
+	actorServices.projectileServer = projectileServer;
 	// GetSmokeAnim (Projectile.cpp:199–206) reads the same CharAnimations statics
 	projectileServices.getAvatarsCount = actorServices.getAvatarsCount;
 	projectileServices.getAvatarStruct = actorServices.getAvatarStruct;

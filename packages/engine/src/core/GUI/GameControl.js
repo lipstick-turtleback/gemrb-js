@@ -86,7 +86,8 @@ const DEBUG_SHOW_SEARCHMAP = 0x20; // Map.h:235
 const DEBUG_SHOW_MATERIALMAP = 0x40; // Map.h:236
 const DEBUG_SHOW_HEIGHTMAP = 0x80; // Map.h:237
 const DEBUG_SHOW_LIGHTMAP = 0x100; // Map.h:238
-const DEBUG_SHOW_MAPS_ALL = DEBUG_SHOW_SEARCHMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_LIGHTMAP;
+const DEBUG_SHOW_MAPS_ALL =
+	DEBUG_SHOW_SEARCHMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_LIGHTMAP;
 
 /** ActorDump (GameControl.h:143–144). */
 export const ActorDump = Object.freeze({ Anims: 0, Stats: 1 });
@@ -942,7 +943,12 @@ export class GameControl extends View {
 		else if (dump === ActorDump.Anims) {
 			const anims = actor.getAnims?.();
 			if (!anims) {
-				Log(LogLevel.ERROR, "GameControl", "DumpActorInfo: {} has no animations", actor.getScriptName?.());
+				Log(
+					LogLevel.ERROR,
+					"GameControl",
+					"DumpActorInfo: {} has no animations",
+					actor.getScriptName?.(),
+				);
 				return;
 			}
 			Log(LogLevel.MESSAGE, "GameControl", "Anim ID: {:#x}", anims.getAnimationID());
@@ -1229,7 +1235,10 @@ export class GameControl extends View {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) {
 			const p = this.convertPointFromScreen(new Point(me.x, me.y));
-			this.debugPaint(new Point(p.x + this.viewport.x, p.y + this.viewport.y), me.button === GEM_MB.MENU);
+			this.debugPaint(
+				new Point(p.x + this.viewport.x, p.y + this.viewport.y),
+				me.button === GEM_MB.MENU,
+			);
 			return true;
 		}
 		// "heh, i found no better place"

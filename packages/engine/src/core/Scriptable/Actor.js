@@ -3876,7 +3876,7 @@ export class Actor extends Movable {
 		return this.ShortName || this.services.getString?.(this.ShortStrRef) || "";
 	}
 	getLongName() {
-		return this.LongName || (this.services.getString?.(this.LongStrRef) || this.getScriptName());
+		return this.LongName || this.services.getString?.(this.LongStrRef) || this.getScriptName();
 	}
 	/** GetDefaultName (Actor.h:687–690) — unverified, mechanically translated. */
 	getDefaultName() {
@@ -3945,7 +3945,8 @@ export class Actor extends Movable {
 		const colorCount = this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)
 			? this.Modified[IE.IE_COLORCOUNT]
 			: 7;
-		for (let i = 0; i < colorCount; i++) lines[lines.length - 1] += `   ${this.Modified[IE.IE_COLORS + i]}`;
+		for (let i = 0; i < colorCount; i++)
+			lines[lines.length - 1] += `   ${this.Modified[IE.IE_COLORS + i]}`;
 		lines.push(
 			`WaitCounter: ${this.getWait()}`,
 			`LastTarget: ${this.objects.LastTarget} ${this.getActorNameByID(this.objects.LastTarget)}    `,

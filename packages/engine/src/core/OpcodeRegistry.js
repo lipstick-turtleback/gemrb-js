@@ -21,7 +21,8 @@
 import { EFFECT_FLAGS, MAX_EFFECTS } from "./EffectQueue.js";
 import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
-import { error, LogLevel, log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { error, log as Log } from "./Logging/Logging.js";
 
 /** EffectDesc (EffectQueue.h:118–142). */
 export function makeEffectDesc(name, fn, flags = 0, opcode = -1) {
@@ -129,7 +130,8 @@ export class OpcodeRegistry {
 			const name = String(rawName ?? "");
 			if (!name) continue;
 			const desc = this.findEffect(name);
-			if (!desc) error("EffectQueue", "A critical scripting file has an unregistered effect: {}", name);
+			if (!desc)
+				error("EffectQueue", "A critical scripting file has an unregistered effect: {}", name);
 			this.opcodes[i] = { ...desc };
 			// reverse-link the opcode number (skip the *Crash* style '*' entries)
 			if (desc.opcode !== -1 && name[0] !== "*" && !clear) {

@@ -19,11 +19,11 @@
 // Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
 // becomes a plain array indexed by the Direction value.
 
+import { LogLevel } from "./Logging/Logger.js";
+import { log } from "./Logging/Logging.js";
 import { BasePoint, Point, Region, Size } from "./Region.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
 
 /** FogMapData (FogRenderer.h:20–42). */
 export class FogMapData {
@@ -96,7 +96,11 @@ export class FogRenderer {
 		// FogRenderer.cpp:38–44: geometry only when the driver can draw raw geometry
 		// TODO(unverified): headless seam defaults to geometry-capable without an injected driver; upstream defaults to VideoDriver::CanDrawRawGeometry() == false (FogRenderer.cpp:38–44).
 		if (!this.videoDriver && !doBAMRendering) {
-			log(LogLevel.WARNING, "FogRenderer", "No video driver injected; using the headless geometry default");
+			log(
+				LogLevel.WARNING,
+				"FogRenderer",
+				"No video driver injected; using the headless geometry default",
+			);
 		}
 		this.videoCanRenderGeometry =
 			!doBAMRendering && (this.videoDriver ? this.videoDriver.canDrawRawGeometry() : true);
@@ -276,7 +280,11 @@ export class FogRenderer {
 		if (!needsBorder) return;
 		if (!this.videoDriver) {
 			// TODO(unverified): missing video seam logs and skips the upstream border raster (FogRenderer.cpp:343–387).
-			log(LogLevel.WARNING, "FogRenderer", "Cannot draw viewport borders: no video driver injected");
+			log(
+				LogLevel.WARNING,
+				"FogRenderer",
+				"Cannot draw viewport borders: no video driver injected",
+			);
 			return;
 		}
 		const FUZZ_AMT = 8;
@@ -311,7 +319,12 @@ export class FogRenderer {
 		}
 
 		if (vp.x + vp.w > mapSize.w) {
-			const r = new Region(mapSize.w - vp.x, Math.max(0, -vp.y), vp.x + vp.w - mapSize.w, mapSize.h);
+			const r = new Region(
+				mapSize.w - vp.x,
+				Math.max(0, -vp.y),
+				vp.x + vp.w - mapSize.w,
+				mapSize.h,
+			);
 			this.videoDriver.drawRect(r, ColorBlack, true);
 			r.x -= FUZZ_AMT;
 			r.w = FUZZ_AMT;
@@ -327,9 +340,14 @@ export class FogRenderer {
 		const f = flags | BAM_FLAGS[direction];
 		// TODO(unverified): a missing BAM sprite or blit seam logs and skips the upstream raster (FogRenderer.cpp:186–189).
 		if (!spr || !(this.videoDriver || this.services.blitGameSprite)) {
-			log(LogLevel.WARNING, "FogRenderer", "Cannot draw fog BAM cell: sprite or blit service missing", {
-				direction,
-			});
+			log(
+				LogLevel.WARNING,
+				"FogRenderer",
+				"Cannot draw fog BAM cell: sprite or blit service missing",
+				{
+					direction,
+				},
+			);
 			return false;
 		}
 		if (this.videoDriver) this.videoDriver.blitGameSprite(spr, p, f);
@@ -346,9 +364,14 @@ export class FogRenderer {
 		// no fog BAM / blit service loaded -> let the caller fill the cell instead
 		if (!this.fogSprites?.length || !(this.videoDriver || this.services?.blitGameSprite)) {
 			// TODO(unverified): unavailable BAM/geometry host paths log and request the canonical fill fallback (FogRenderer.cpp:280–289).
-			log(LogLevel.WARNING, "FogRenderer", "Cannot draw directional fog cell: no renderer available", {
-				direction,
-			});
+			log(
+				LogLevel.WARNING,
+				"FogRenderer",
+				"Cannot draw directional fog cell: no renderer available",
+				{
+					direction,
+				},
+			);
 			return false;
 		}
 		return this.drawFogCellByDirectionBAMs(p, direction, flags);
@@ -400,7 +423,11 @@ export class FogRenderer {
 	renderFogGeometry() {
 		// TODO(unverified): the raw-geometry service is a host seam in place of VideoDriver::DrawRawGeometry (FogRenderer.cpp:191–278).
 		if (typeof this.services.drawRawGeometry !== "function") {
-			log(LogLevel.WARNING, "FogRenderer", "Cannot draw fog geometry: raw-geometry service missing");
+			log(
+				LogLevel.WARNING,
+				"FogRenderer",
+				"Cannot draw fog geometry: raw-geometry service missing",
+			);
 			return false;
 		}
 		this.services.drawRawGeometry(this.fogVertices, this.fogColors, BlitFlags.BLENDED);
@@ -465,9 +492,14 @@ export class FogRenderer {
 		const spr = this.fogSprites?.[direction];
 		// TODO(unverified): a missing viewport-border BAM/blit seam logs and skips the upstream raster (FogRenderer.cpp:334–341).
 		if (!spr || !(this.videoDriver || this.services.blitSprite)) {
-			log(LogLevel.WARNING, "FogRenderer", "Cannot draw fog viewport border: sprite or blit service missing", {
-				direction,
-			});
+			log(
+				LogLevel.WARNING,
+				"FogRenderer",
+				"Cannot draw fog viewport border: sprite or blit service missing",
+				{
+					direction,
+				},
+			);
 			return;
 		}
 		if (this.videoDriver) this.videoDriver.blitSprite(spr, p, r, flags);

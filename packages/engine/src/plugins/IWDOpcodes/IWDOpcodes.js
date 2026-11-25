@@ -22,16 +22,22 @@ import { GUIColors } from "../../core/DisplayMessage.js";
 import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
-import { GFFlags } from "../../core/globals.js";
 import { idAlignment } from "../../core/GameScript/StatTriggerLinks.js";
+import { GFFlags } from "../../core/globals.js";
 import { ieStrRef, isStar } from "../../core/ie_types.js";
-import { log, LogLevel } from "../../core/Logging/Logging.js";
+import { LogLevel } from "../../core/Logging/Logger.js";
+import { log } from "../../core/Logging/Logging.js";
 import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
 import { Actor, MOD_TYPE, PanicMode } from "../../core/Scriptable/Actor.js";
 import { ModalFeat } from "../../core/Scriptable/PCStatStruct.js";
-import { IF, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "../../core/Scriptable/Scriptable.js";
+import {
+	IF,
+	TEF_PROCESSED_EFFECTS,
+	TRIGGER,
+	TriggerEntry,
+} from "../../core/Scriptable/Scriptable.js";
 import { IE_IWD2_SPELL_INNATE } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
@@ -596,12 +602,21 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 	if (fx.Parameter2 === 4) {
 		const turner = ctx.getCasterObject?.();
 		if (!(turner instanceof Actor)) {
-			log(LogLevel.ERROR, "IwdOpcodes", "fx_turn_undead2: missing caster for {} on {}", fx.SourceRef, target.getName?.());
+			log(
+				LogLevel.ERROR,
+				"IwdOpcodes",
+				"fx_turn_undead2: missing caster for {} on {}",
+				fx.SourceRef,
+				target.getName?.(),
+			);
 			return FX_RESULT.NOT_APPLIED;
 		}
 		const check = turner.luckyRoll(1, 20, 1) + turner.getAbilityBonus(IE.IE_CHR);
 		const levelMod = check < 10 ? Math.trunc((check - 9) / 3) - 1 : Math.trunc((check - 10) / 3);
-		const maxTurnableLevel = Math.max(0, Math.min(50, turner.getStat(IE.IE_TURNUNDEADLEVEL) + levelMod));
+		const maxTurnableLevel = Math.max(
+			0,
+			Math.min(50, turner.getStat(IE.IE_TURNUNDEADLEVEL) + levelMod),
+		);
 		const levelSum = target.getStat(IE.IE_CLASSLEVELSUM);
 		if (maxTurnableLevel < levelSum) {
 			ctx.setDictionary?.({ RESOURCE: fx.SourceRef });
@@ -615,7 +630,12 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 
 	const turnedBy = () => {
 		if (!owner) {
-			log(LogLevel.ERROR, "IwdOpcodes", "fx_turn_undead2: missing owner for turnedby on {}", target.getName?.());
+			log(
+				LogLevel.ERROR,
+				"IwdOpcodes",
+				"fx_turn_undead2: missing owner for turnedby on {}",
+				target.getName?.(),
+			);
 			return false;
 		}
 		target.addTrigger(new TriggerEntry(TRIGGER.turnedby, owner.getGlobalID()));
@@ -652,7 +672,12 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 			if (fx.Parameter1) target.turn(owner, fx.Parameter1);
 			else if (owner instanceof Actor) target.turn(owner, owner.getStat(IE.IE_TURNUNDEADLEVEL));
 			else {
-				log(LogLevel.ERROR, "IwdOpcodes", "fx_turn_undead2: non-Actor owner for turn level on {}", target.getName?.());
+				log(
+					LogLevel.ERROR,
+					"IwdOpcodes",
+					"fx_turn_undead2: non-Actor owner for turn level on {}",
+					target.getName?.(),
+				);
 				return FX_RESULT.NOT_APPLIED;
 			}
 			break;
@@ -672,11 +697,20 @@ function fx_turn_undead3(_owner, target, _fx, ctx) {
 	let maxTurnedLevels = turner.luckyRoll(2, 6, 2) + turner.getAbilityBonus(IE.IE_CHR);
 	if (turner.hasFeat(Feat.ImprovedTurning)) maxTurnedLevels += 2;
 	const flags = GA.NO_SELF | GA.NO_DEAD | GA.NO_LOS | GA.NO_UNSCHEDULED;
-	const targets = area.getAllActorsInRadius(target.Pos, flags, Math.trunc(turner.getVisualRange() / 2), turner);
+	const targets = area.getAllActorsInRadius(
+		target.Pos,
+		flags,
+		Math.trunc(turner.getVisualRange() / 2),
+		turner,
+	);
 	const turnUndeadStat = turner.getStat(IE.IE_TURNUNDEADLEVEL);
 	const evil = idAlignment(turner, IE.AL_EVIL);
 	for (const subTarget of targets) {
-		if (subTarget.getStat(IE.IE_GENERAL) !== IE.GEN_UNDEAD || subTarget.hasSpellState(OpcodeParams.SS_TURNED)) continue;
+		if (
+			subTarget.getStat(IE.IE_GENERAL) !== IE.GEN_UNDEAD ||
+			subTarget.hasSpellState(OpcodeParams.SS_TURNED)
+		)
+			continue;
 		const levelSum = subTarget.getStat(IE.IE_CLASSLEVELSUM);
 		// Upstream intentionally never reduces maxTurnedLevels per target.
 		if (maxTurnableLevel < levelSum || maxTurnedLevels < levelSum) continue;
@@ -686,7 +720,12 @@ function fx_turn_undead3(_owner, target, _fx, ctx) {
 		// The boot spell-application seam is shared with this plugin.
 		if (!ctx.applySpell) {
 			// TODO(unverified): supply the spell-application seam to TurnUndead3 (IWDOpcodes.cpp:1697).
-			log(LogLevel.ERROR, "IwdOpcodes", "fx_turn_undead3: missing applySpell seam for '{}'", turningSpell);
+			log(
+				LogLevel.ERROR,
+				"IwdOpcodes",
+				"fx_turn_undead3: missing applySpell seam for '{}'",
+				turningSpell,
+			);
 			continue;
 		}
 		ctx.applySpell(turningSpell, subTarget, target, turnUndeadStat);
@@ -704,7 +743,9 @@ function fx_area_effect(owner, target, fx, ctx) {
 	const map = target ? target.getCurrentArea() : game?.getCurrentArea?.();
 	if (!map) return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) {
-		fx.Parameter3 = fx.Parameter3 ? fx.Parameter3 * ctx.defaultTicksPerSec() : ctx.defaultTicksPerSec();
+		fx.Parameter3 = fx.Parameter3
+			? fx.Parameter3 * ctx.defaultTicksPerSec()
+			: ctx.defaultTicksPerSec();
 		fx.Parameter4 = 0;
 	}
 	const gameTime = game?.gameTime ?? ctx.getGameTime();
@@ -718,7 +759,12 @@ function fx_area_effect(owner, target, fx, ctx) {
 	const makeQueue = ctx.makeQueue ?? ctx.makeEffectQueue;
 	if (!makeQueue || !ctx.applyEffectQueue) {
 		// TODO(unverified): wire spell effect-block queue factories into the IWD fx context (IWDOpcodes.cpp:2466–2469).
-		log(LogLevel.ERROR, "IwdOpcodes", "fx_area_effect: missing effect-block queue seams for '{}'", fx.Resource);
+		log(
+			LogLevel.ERROR,
+			"IwdOpcodes",
+			"fx_area_effect: missing effect-block queue seams for '{}'",
+			fx.Resource,
+		);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	const spell = base.clone();
@@ -728,7 +774,14 @@ function fx_area_effect(owner, target, fx, ctx) {
 		applyEffectQueue: ctx.applyEffectQueue,
 	});
 	queue.setOwner(owner);
-	queue.affectAllInRange(map, fx.Pos, 0, 0, Math.trunc(fx.Parameter1 / 16), fx.Parameter2 & AE_TARGETEXCL ? target : null);
+	queue.affectAllInRange(
+		map,
+		fx.Pos,
+		0,
+		0,
+		Math.trunc(fx.Parameter1 / 16),
+		fx.Parameter2 & AE_TARGETEXCL ? target : null,
+	);
 	return fx.Parameter2 & AE_REPEAT ? FX_RESULT.APPLIED : FX_RESULT.NOT_APPLIED;
 }
 
@@ -739,26 +792,43 @@ function fx_projectile_use_effect_list(owner, target, fx, ctx) {
 	if (!map) return FX_RESULT.NOT_APPLIED;
 	const base = ctx.getSpell?.(fx.Resource, true);
 	if (!base) {
-		log(LogLevel.ERROR, "IwdOpcodes", "fx_projectile_use_effect_list: missing spell '{}'", fx.Resource);
+		log(
+			LogLevel.ERROR,
+			"IwdOpcodes",
+			"fx_projectile_use_effect_list: missing spell '{}'",
+			fx.Resource,
+		);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	const pro = ctx.getProjectileByIndex?.(fx.Parameter2);
 	if (!pro) {
-		log(LogLevel.ERROR, "IwdOpcodes", "fx_projectile_use_effect_list: missing projectile {}", fx.Parameter2);
+		log(
+			LogLevel.ERROR,
+			"IwdOpcodes",
+			"fx_projectile_use_effect_list: missing projectile {}",
+			fx.Parameter2,
+		);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	const makeQueue = ctx.makeQueue ?? ctx.makeEffectQueue;
 	if (!makeQueue || !ctx.applyEffectQueue) {
 		// TODO(unverified): wire spell effect-block queue factories into the IWD fx context (IWDOpcodes.cpp:2686).
-		log(LogLevel.ERROR, "IwdOpcodes", "fx_projectile_use_effect_list: missing effect-block queue seams for '{}'", fx.Resource);
+		log(
+			LogLevel.ERROR,
+			"IwdOpcodes",
+			"fx_projectile_use_effect_list: missing effect-block queue seams for '{}'",
+			fx.Resource,
+		);
 		return FX_RESULT.NOT_APPLIED;
 	}
 	const spell = base.clone();
-	pro.setEffects(spell.getEffectBlock(owner, fx.Pos, 0, fx.CasterLevel, fx.Parameter2, {
-		...ctx,
-		makeQueue,
-		applyEffectQueue: ctx.applyEffectQueue,
-	}));
+	pro.setEffects(
+		spell.getEffectBlock(owner, fx.Pos, 0, fx.CasterLevel, fx.Parameter2, {
+			...ctx,
+			makeQueue,
+			applyEffectQueue: ctx.applyEffectQueue,
+		}),
+	);
 	pro.setCaster(fx.CasterID, fx.CasterLevel);
 	map.addProjectile(pro, fx.Pos, target ? target.getGlobalID() : fx.Pos, false);
 	return FX_RESULT.NOT_APPLIED;
@@ -2413,8 +2483,18 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ACVsDamageTypeModifierIWD2", wrap(fx_ac_vs_damage_type_modifier_iwd2), 0, -1),
 		makeEffectDesc("AnimateDead", wrap(fx_animate_dead), 0, -1),
 		makeEffectDesc("SummonMonster2", wrap(fx_summon_monster2), EFFECT_FLAGS.NO_ACTOR, -1),
-		makeEffectDesc("IWDMonsterSummoning", wrap(fx_iwd_monster_summoning), EFFECT_FLAGS.DICED | EFFECT_FLAGS.NO_ACTOR, -1),
-		makeEffectDesc("SummonShadowMonster", wrap(fx_summon_shadow_monster), EFFECT_FLAGS.NO_ACTOR, -1),
+		makeEffectDesc(
+			"IWDMonsterSummoning",
+			wrap(fx_iwd_monster_summoning),
+			EFFECT_FLAGS.DICED | EFFECT_FLAGS.NO_ACTOR,
+			-1,
+		),
+		makeEffectDesc(
+			"SummonShadowMonster",
+			wrap(fx_summon_shadow_monster),
+			EFFECT_FLAGS.NO_ACTOR,
+			-1,
+		),
 		makeEffectDesc("BurningBlood", wrap(fx_burning_blood), EFFECT_FLAGS.DICED, -1),
 		makeEffectDesc("BurningBlood2", wrap(fx_burning_blood2), EFFECT_FLAGS.NO_LEVEL_CHECK, -1),
 		makeEffectDesc("SalamanderAura", wrap(fx_salamander_aura), 0, 0xff),
