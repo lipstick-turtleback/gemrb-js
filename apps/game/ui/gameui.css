@@ -244,43 +244,6 @@
 	scrollbar-width: thin;
 	scrollbar-color: var(--ui-line) transparent;
 }
-/* party member picker inside windows */
-#gameui .who {
-	display: flex;
-	gap: 6px;
-	margin: 0 0 12px;
-}
-#gameui .who button {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	min-width: 0;
-	padding: 3px 10px 3px 3px;
-	font-size: 13px;
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-line);
-	border-radius: 999px;
-}
-#gameui .who button:hover {
-	border-color: color-mix(in srgb, var(--ui-accent) 50%, var(--ui-line));
-}
-#gameui .who button.on {
-	background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-raised));
-	border-color: var(--ui-accent);
-}
-#gameui .who .portrait,
-#gameui .who .face {
-	width: 24px;
-	height: 24px;
-	border-radius: 50%;
-	font-size: 12px;
-}
-#gameui .who span:not(.face) {
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
 /* ---------------------------------------------------------------- loot */
 #gameui .loot {
 	display: flex;

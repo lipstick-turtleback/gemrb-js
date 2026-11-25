@@ -318,17 +318,11 @@ input[type="checkbox"] {
 .chu-hud .chu-button:disabled {
 	cursor: default;
 }
+/* Portrait buttons are hit areas only: the picture, the blood/grey HP overlay
+   and the icon rows are engine-drawn (Button::DrawSelf + SetupDamageInfo,
+   PortraitWindow.py:25–81). No text styling here — it would cover the art. */
 .chu-hud .chu-portrait {
-	padding: 3px 5px;
-	color: white;
-	font:
-		bold 13px Georgia,
-		serif;
-	text-align: left;
-	align-content: start;
-	text-shadow:
-		1px 1px 2px black,
-		-1px -1px 2px black;
+	cursor: pointer;
 }
 .has-chu-hud #gameui > :is(.rail, .party) {
 	display: none;

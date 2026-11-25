@@ -347,9 +347,14 @@ function mountCaption(
 		target.textContent = iconButton ? "" : caption;
 		const portrait = control.portrait;
 		if (portrait) {
+			// The portrait picture and the blood/grey overlay are engine-drawn
+			// (Button::DrawSelf + SetupDamageInfo, PortraitWindow.py:25–81); the DOM
+			// target is a hit area only — painting HP text over it would cover the
+			// engine art. aria-label keeps the hint accessible (rule 6), mirroring
+			// the engine tooltip text (:73–75).
 			target.dataset.partySlot = control.value;
 			target.classList.add("chu-portrait");
-			target.textContent = `${portrait.hp}/${portrait.maxHP}`;
+			target.setAttribute("aria-label", `${portrait.name ?? ""}\n${portrait.hp}/${portrait.maxHP}`);
 			target.setAttribute("aria-pressed", String(portrait.selected));
 		}
 		if (iconButton) {
