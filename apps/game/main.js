@@ -1451,10 +1451,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		record: () => openTopWindow("record"),
 		options: () => openTopWindow("options"),
 		wizard: () => hudCanvas?.toggleSpellbook(),
-		priest: () => {
-			hudCanvas?.closeTop();
-			gameUI.openSpells?.(0);
-		},
+		priest: () => hudCanvas?.togglePriestSpellbook(),
 		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),
 		rest() {
 			hudCanvas?.closeTop();

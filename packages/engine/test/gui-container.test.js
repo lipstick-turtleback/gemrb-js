@@ -756,7 +756,15 @@ test("LeaveContainer informs the core; the loop owns window close (Container.py:
 	}
 });
 
-const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
+const quiet = {
+	warning() {},
+	debug() {},
+	message() {},
+	error() {},
+	event() {},
+	once() {},
+	getLevel: () => 0,
+};
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 

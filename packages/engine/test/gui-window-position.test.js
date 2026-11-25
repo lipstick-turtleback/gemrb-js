@@ -72,6 +72,7 @@ test("manager.screenSize() reports the ctor seed and follows the draw video", ()
 			setOrigin() {},
 		}),
 		pushDrawingBuffer() {},
+		popDrawingBuffer() {},
 	};
 	manager.drawWindows(video); // window is invisible → no draws; the size sync must run anyway
 	assert.deepEqual(manager.screenSize(), { w: 800, h: 600 });

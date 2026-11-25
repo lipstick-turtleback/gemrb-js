@@ -999,6 +999,7 @@ export {
 	gameplayOptionDefaults,
 	openFeedbackOptions,
 } from "./GUIScripts/GUIOPT.js";
+export { togglePriestWindow } from "./GUIScripts/GUIPR.js";
 export {
 	bindRecordsWindow,
 	openKitInfoWindow,

@@ -1,7 +1,6 @@
-// Round 1062: the mage spellbook window — GUIScripts/GUIMG.py (the GUIMG winpack).
-// Pins InitMageWindow (:49–141), UpdateMageWindow (:143–233), the level buttons
-// (:255–281), the spell-info window (:283–312) and the memorize path (:314–333),
-// plus GUICommon.py:99–116/734–739 as they gate the book window.
+// Round 1064: the mage and priest spellbook windows — GUIScripts/GUIMG.py and
+// GUIPR.py. Pins Init/Update, level navigation, spell info, memorize/unmemorize
+// confirmations and the GUICommon.py:99–116/734–739 book-window gates.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -10,9 +9,15 @@ import { Animation } from "../src/core/Animation.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { BitOp } from "../src/core/globals.js";
-import { CREKnownSpell, IE_SPELL_TYPE_WIZARD, Spellbook } from "../src/core/Spellbook.js";
+import {
+	CREKnownSpell,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+	Spellbook,
+} from "../src/core/Spellbook.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
 	initMageWindow,
@@ -23,11 +28,26 @@ import {
 	refreshMageLevel,
 	updateMageWindow,
 } from "../src/GUIScripts/GUIMG.js";
+import {
+	initPriestWindow,
+	onPriestMemorizeSpell,
+	onPriestRemoveSpell,
+	onPriestUnmemorizeSpell,
+	openPriestSpellInfoWindow,
+	openPriestSpellRemoveWindow,
+	openPriestSpellUnmemorizeWindow,
+	priestNextLevelPress,
+	priestPrevLevelPress,
+	refreshPriestLevel,
+	togglePriestWindow,
+	updatePriestWindow,
+} from "../src/GUIScripts/GUIPR.js";
 
 /** A control that records what the script asked it to do (a CHUI stand-in). */
 function makeControl(id) {
 	return {
 		id,
+		superView: null,
 		frame: { x: 10, y: 20, w: 32, h: 32 },
 		value: null,
 		flags: 0,
@@ -95,6 +115,9 @@ function makeControl(id) {
 		setAnimation(anim) {
 			this.animation = anim;
 		},
+		setEventProxy(proxy) {
+			this.eventProxy = proxy;
+		},
 		removeFromSuperview() {
 			this.removed = true;
 		},
@@ -110,21 +133,39 @@ function makeWindow(id) {
 		id,
 		controls,
 		disabledState: null,
-		// AdjustWindowVisibility (GUICommon.py:736–738) disables the book in place.
+		eventProxy: null,
 		setDisabled(disable) {
 			this.disabledState = disable;
 		},
+		setEventProxy(proxy) {
+			this.eventProxy = proxy;
+		},
+		focus() {
+			this.focused = true;
+		},
 		getControl(cid) {
 			if (!controls.has(cid)) controls.set(cid, makeControl(cid));
-			return controls.get(cid);
+			const control = controls.get(cid);
+			control.superView = this;
+			return control;
 		},
 	};
 }
 
+const spell = (resref, name, desc) => ({
+	SpellName: name,
+	SpellDesc: desc,
+	SpellResRef: resref,
+	SpellbookIcon: resref,
+	ext_headers: [{ memorisedIcon: resref }],
+});
 const SPELLS = {
-	SPWI112: { SpellName: 11200, SpellDesc: 11201, SpellResRef: "SPWI112" },
-	SPWI113: { SpellName: 11300, SpellDesc: 11301, SpellResRef: "SPWI113" },
-	SPWI114: { SpellName: 11400, SpellDesc: 11401, SpellResRef: "SPWI114" },
+	SPWI112: spell("SPWI112", 11200, 11201),
+	SPWI113: spell("SPWI113", 11300, 11301),
+	SPWI114: spell("SPWI114", 11400, 11401),
+	SPPR112: spell("SPPR112", 21200, 21201),
+	SPPR113: spell("SPPR113", 21300, 21301),
+	SPPR114: spell("SPPR114", 21400, 21401),
 };
 
 /** The svc a CHUI window script is called with (gs = the GUIScript context). */
@@ -197,6 +238,23 @@ function makeWizard(knownRefs, memorized = [], slots = null) {
 	};
 }
 
+function makePriest(knownRefs, memorized = [], slots = null) {
+	const spellbook = new Spellbook();
+	for (const ref of knownRefs)
+		spellbook.addKnownSpell(new CREKnownSpell(ref, 0, IE_SPELL_TYPE_PRIEST));
+	const sm = spellbook.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
+	sm.SlotCountWithBonus = slots ?? Math.max(knownRefs.length, memorized.length, 1);
+	for (const [ref, flags] of memorized) {
+		sm.memorizedSpells.push({ SpellResRef: ref, Flags: flags });
+	}
+	return {
+		spellbook,
+		getName: () => "Imoen",
+		getStat: () => 5, // CLERIC
+		validTarget: () => true,
+	};
+}
+
 /** CommonTables with a mage row that can cast and a monk row that cannot. */
 function loadFakeTables(svc) {
 	resetCommonTables();
@@ -209,6 +267,8 @@ function loadFakeTables(svc) {
 				return {
 					queryField: (row, column) => {
 						if (column === "MAGESPELL") return row === "MONK" ? "*" : "5";
+						if (column === "DRUIDSPELL" || column === "CLERICSPELL")
+							return row === "MONK" ? "*" : "5";
 						if (column === "BOOKTYPE") return row === "SORCERER" ? "2" : "1";
 						return "0";
 					},
@@ -219,7 +279,7 @@ function loadFakeTables(svc) {
 			if (name === "clastext")
 				return {
 					findTableValue: (column, classId) => (column === "CLASSID" ? classId : 0),
-					getRowName: (i) => (i === 2 ? "MONK" : "MAGE"),
+					getRowName: (i) => ({ 2: "MONK", 5: "CLERIC", 19: "SORCERER" })[i] ?? "MAGE",
 				};
 			if (name === "spldisp") return { queryFieldUnsigned: () => 0 };
 			return { queryField: () => "0", queryFieldSigned: () => 0, queryFieldUnsigned: () => 0 };
@@ -232,6 +292,13 @@ function initBook(svc, win) {
 	initMageWindow(win, svc);
 	svc.setVar("MageSpellLevel", 0);
 	refreshMageLevel(svc);
+	return win;
+}
+
+function initPriestBook(svc, win) {
+	initPriestWindow(win, svc);
+	svc.setVar("PriestSpellLevel", 0);
+	refreshPriestLevel(svc);
 	return win;
 }
 
@@ -406,6 +473,8 @@ test("the spell-info window is modal, and erase only applies to book spells (:28
 	assert.equal(info.modal, ModalShadow.Gray);
 	assert.equal(info.getControl(0x0fffffff).text, "S11200");
 	assert.equal(info.getControl(3).text, "S11201");
+	assert.equal(info.eventProxy, info.getControl(3), "the window proxies events to its text");
+	assert.equal(info.getControl(2).eventProxy, undefined, "the icon is not the event proxy");
 	assert.equal(info.getControl(5).text, "S15416"); // Back
 	// erase is live for a known spell (:297–299)
 	assert.equal(info.getControl(6).text, "S63668");
@@ -417,7 +486,216 @@ test("the spell-info window is modal, and erase only applies to book spells (:28
 	assert.equal(memo.getControl(6).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 });
 
-test("BG2:EE stock GUIMG opens, repages on selection and restores the HUD", {
+test("InitPriestWindow arms seven level radios, twelve slots and the EE bottom row (GUIPR.py:26–76)", () => {
+	const svc = makeSvc({ gameType: "bg2ee", pc: makePriest(["SPPR112"]) });
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+
+	assert.deepEqual(win.getControl(1).hotkeys, [{ key: GEM_KEY.LEFT, modifiers: 0, global: true }]);
+	assert.deepEqual(win.getControl(2).hotkeys, [{ key: GEM_KEY.RIGHT, modifiers: 0, global: true }]);
+	for (let i = 0; i < 7; i++) {
+		const radio = win.getControl(55 + i);
+		assert.equal(radio.flags & ButtonFlags.RADIOBUTTON, ButtonFlags.RADIOBUTTON, `radio ${i}`);
+		assert.deepEqual(radio.binds, [{ name: "PriestSpellLevel", value: i }]);
+	}
+	assert.equal(win.getControl(55).state, ButtonState.SELECTED);
+
+	for (let i = 0; i < 12; i++) {
+		const slot = win.getControl(3 + i);
+		assert.equal(slot.state, ButtonState.LOCKED, `slot ${i}`);
+		assert.equal(slot.animation, null, `slot ${i} animation`);
+		assert.deepEqual(slot.binds, [{ name: "Memorized", value: i }]);
+		assert.deepEqual(slot.borders[0], { index: 0, alpha: 64, locked: true });
+		assert.equal(
+			slot.flags & ButtonFlags.NO_IMAGE,
+			i === 0 ? 0 : ButtonFlags.NO_IMAGE,
+			`slot ${i} image flag after repaging`,
+		);
+	}
+	assert.equal(win.getControl(3).frame.x, 100);
+	assert.equal(win.getControl(3).frame.y, 644);
+	assert.equal(win.getControl(7).frame.x, 348, "the second four-slot row starts after 248px");
+	assert.equal(win.getControl(50).state, ButtonState.LOCKED, "BG2:EE carries 24 book buttons");
+});
+
+test("UpdatePriestWindow splits spent and ready slots, then clears unusable empties (:78–166)", () => {
+	const pc = makePriest(
+		["SPPR112"],
+		[
+			["SPPR112", 1],
+			["SPPR112", 0],
+		],
+		4,
+	);
+	const svc = makeSvc({ gameType: "bg2ee", pc });
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+
+	const spent = win.getControl(3);
+	const ready = win.getControl(4);
+	assert.equal(spent.tooltip, "S21200");
+	spent.actions.get(ControlAction.Click)();
+	assert.equal(svc.loaded.at(-1).id, "GUIPR:5", "a spent copy asks for confirmation");
+	ready.actions.get(ControlAction.Click)();
+	assert.equal(pc.spellbook.getMemorizedSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false), 1);
+	assert.deepEqual(svc.sounds, ["GAM_44"]);
+	assert.notEqual(ready.animation, null);
+	assert.deepEqual(spent.borders.at(-1), { enabled: false, index: 0 });
+	assert.deepEqual(ready.borders.at(-1), { enabled: true, index: 0 });
+
+	assert.equal(win.getControl(5).flags, 0, "an empty slot below the limit is usable");
+	assert.equal(win.getControl(5).actions.get(ControlAction.Click), null);
+	assert.equal(win.getControl(11).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
+	assert.equal(win.getControl(0x10000032).text, "S10345");
+	assert.equal(win.getControl(0x10000035).text, "Imoen");
+	assert.equal(svc.tokens.get("SPELLLEVEL"), "1");
+	assert.equal(win.focused, true);
+});
+
+test("UpdatePriestWindow sorts by resolved name while binding the original book index (:130–163)", () => {
+	const pc = makePriest(["SPPR114", "SPPR112", "SPPR113"]);
+	const svc = makeSvc({
+		gameType: "bg2ee",
+		pc,
+		strings: { 21200: "Zeta", 21300: "Mid", 21400: "Alpha" },
+	});
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+
+	assert.deepEqual(
+		[27, 28, 29].map((id) => win.getControl(id).value),
+		[0, 2, 1],
+	);
+	assert.deepEqual(
+		[27, 28, 29].map((id) => win.getControl(id).tooltip),
+		["Alpha", "Mid", "Zeta"],
+	);
+	assert.deepEqual(win.getControl(27).binds.at(-1), { name: "Memorized", value: 0 });
+	win.getControl(27).actions.get(ControlAction.RightClick)();
+	assert.equal(svc.loaded.at(-1).getControl(0x0fffffff).text, "Alpha");
+	assert.equal(win.getControl(30).actions.get(ControlAction.Click), null);
+	assert.equal(win.getControl(30).tooltip, "");
+});
+
+test("priest level navigation clamps at seven pages and selects the matching radio (:171–197)", () => {
+	const svc = makeSvc({ gameType: "bg2ee", pc: makePriest(["SPPR112"]) });
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+
+	priestPrevLevelPress(svc);
+	assert.equal(svc.getVar("PriestSpellLevel"), 0);
+	priestNextLevelPress(svc);
+	assert.equal(svc.getVar("PriestSpellLevel"), 1);
+	assert.equal(win.getControl(56).state, ButtonState.SELECTED);
+	for (let i = 0; i < 20; i++) priestNextLevelPress(svc);
+	assert.equal(svc.getVar("PriestSpellLevel"), 6);
+	assert.equal(win.getControl(61).state, ButtonState.SELECTED);
+});
+
+test("memorizing a priest spell fills a slot, plays and flashes (:223–242)", () => {
+	const pc = makePriest(["SPPR112"]);
+	const svc = makeSvc({ gameType: "bg2ee", pc });
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+	const bookButton = win.getControl(27);
+
+	onPriestMemorizeSpell(bookButton, svc);
+	assert.equal(pc.spellbook.getMemorizedSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false), 1);
+	assert.deepEqual(svc.sounds, ["GAM_24"]);
+	assert.notEqual(bookButton.animation, null);
+	bookButton.actions.get(ControlAction.EndReached)();
+	assert.equal(win.getControl(3).tooltip, "S21200");
+});
+
+test("the priest spell-info window is modal and proxies events to its text (:199–221)", () => {
+	const svc = makeSvc({ gameType: "bg2ee", pc: makePriest(["SPPR112"]) });
+	loadFakeTables(svc);
+	const info = openPriestSpellInfoWindow(SPELLS.SPPR112, svc);
+
+	assert.equal(info.id, "GUIPR:3");
+	assert.equal(info.modal, ModalShadow.Gray);
+	assert.equal(info.getControl(0x0fffffff).text, "S21200");
+	assert.equal(info.getControl(3).text, "S21201");
+	assert.equal(info.eventProxy, info.getControl(3));
+	assert.equal(info.getControl(2).eventProxy, undefined);
+	assert.equal(info.getControl(5).text, "S15416");
+	info.getControl(5).actions.get(ControlAction.Click)();
+	assert.equal(info.closed, true);
+});
+
+test("priest unmemorize confirmation copies the slot index and wires default/escape (:244–308)", () => {
+	const pc = makePriest(["SPPR112"], [["SPPR112", 1]]);
+	const svc = makeSvc({ gameType: "bg2ee", pc });
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+	const spent = win.getControl(3);
+	const confirm = openPriestSpellUnmemorizeWindow(spent, svc);
+
+	assert.equal(confirm.getControl(0).value, 0);
+	assert.equal(confirm.getControl(3).text, "S11824");
+	assert.equal(confirm.getControl(0).text, "S17507");
+	assert.equal(confirm.getControl(1).text, "S13727");
+	assert.deepEqual(confirm.getControl(0).hotkeys, [
+		{ key: GEM_KEY.RETURN, modifiers: 0, global: true },
+	]);
+	assert.deepEqual(confirm.getControl(1).hotkeys, [
+		{ key: GEM_KEY.ESCAPE, modifiers: 0, global: true },
+	]);
+	confirm.getControl(0).actions.get(ControlAction.Click)();
+	assert.equal(pc.spellbook.getMemorizedSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false), 0);
+	assert.deepEqual(svc.sounds, ["GAM_44"]);
+	assert.equal(confirm.closed, true);
+	assert.notEqual(spent.animation, null);
+
+	const cancel = openPriestSpellUnmemorizeWindow(spent, svc);
+	cancel.getControl(1).actions.get(ControlAction.Click)();
+	assert.equal(cancel.closed, true);
+
+	const deadRemove = openPriestSpellRemoveWindow(svc);
+	assert.equal(deadRemove.modal, ModalShadow.Gray);
+	assert.equal(deadRemove.getControl(3).text, "S11824");
+	assert.notEqual(deadRemove.getControl(0).actions.get(ControlAction.Click), null);
+});
+
+test("priest pages hide sorcerer slots and disable classes with no priest book (:99–105)", () => {
+	const pc = makePriest([]);
+	const svc = makeSvc({ gameType: "bg2ee", pc });
+	loadFakeTables(svc);
+
+	pc.getStat = () => 19;
+	const sorcererWin = initPriestBook(svc, makeWindow("GUIPR:2"));
+	for (let i = 0; i < 12; i++) {
+		const flags = sorcererWin.getControl(3 + i).flags;
+		assert.equal(flags & ViewFlags.Invisible, ViewFlags.Invisible);
+		assert.equal(flags & ViewFlags.Disabled, ViewFlags.Disabled);
+	}
+
+	pc.getStat = () => 2;
+	const monkWin = initPriestBook(svc, makeWindow("GUIPR:2"));
+	assert.equal(monkWin.disabledState, true);
+});
+
+test("OnPriestRemoveSpell preserves the upstream button-as-window quirk (:310–320)", () => {
+	const pc = makePriest(["SPPR112"]);
+	const svc = makeSvc({ gameType: "bg2ee", pc });
+	loadFakeTables(svc);
+	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+	const buttonAsWindow = {
+		value: 0,
+		getValue: () => 0,
+		getControl: (id) => win.getControl(id),
+		setDisabled: (disabled) => {
+			win.disabledState = disabled;
+		},
+		focus: () => win.focus(),
+	};
+
+	onPriestRemoveSpell(buttonAsWindow, svc);
+	assert.equal(pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 0), 0);
+	assert.equal(win.getControl(27).actions.get(ControlAction.Click), null);
+});
+
+test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
 }, async () => {
 	const {
@@ -433,6 +711,7 @@ test("BG2:EE stock GUIMG opens, repages on selection and restores the HUD", {
 		setCurrentDateTokens,
 		SV_HEIGHT,
 		SV_WIDTH,
+		togglePriestWindow,
 		toggleSpellWindow,
 		viewAddAlias,
 		WindowFlags,
@@ -650,6 +929,46 @@ test("BG2:EE stock GUIMG opens, repages on selection and restores the HUD", {
 		assert.equal(mageButton.state, ButtonState.UNPRESSED);
 		assert.ok(eng.getTokenDictionary().has("GAMEDAYS"));
 		assert.ok(eng.getTokenDictionary().has("HOUR"));
+
+		const cleric = eng.createPartyMember({ classId: 5, level: 5, name: "CLERIC" });
+		// The window resolves icons by resref; reuse the mounted wizard spell so this
+		// CHU integration check does not depend on a particular priest spell record.
+		cleric.spellbook.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_PRIEST));
+		eng.game.joinParty(cleric);
+		assert.equal(eng.game.selectActor(cleric, true, 1 /* SELECT_REPLACE */), true);
+		assert.equal(eng.game.selectPCSingle(cleric.InParty), true);
+		eng.guiScript.setVar("PriestSpellLevel", 0);
+		const priestButton = menu.getControl(6);
+		togglePriestWindow(priestButton, svc);
+		refreshPriestLevel(svc);
+		const priestBook = getScriptingView("WIN_TOP", 0);
+		assert.equal(priestBook.windowId, 2, "priest page");
+		assert.equal(priestBook.getControl(55).value, 0, "seven level radios start at 55");
+		assert.equal(priestBook.getControl(3).frame.x, 100, "EE memorized-slot layout");
+		assert.equal(priestBook.getControl(3).frame.y, 644);
+		assert.notEqual(priestBook.getControl(27).actions.get(ControlAction.Click), null);
+		assert.equal(
+			priestBook.getControl(27).tooltip,
+			eng.getString(eng.guiScript.gameData.getSpell("SPWI112", true).SpellName),
+		);
+		assert.equal(eng.isPaused(), true);
+		assert.equal(priestButton.state, ButtonState.SELECTED);
+		assert.equal(eng.guiScript.getVar("OPTBTN"), 6);
+
+		priestBook.getControl(27).performAction(ControlAction.RightClick);
+		const priestInfo = manager.modalWindow();
+		assert.equal(priestInfo.windowId, 3);
+		assert.ok(
+			priestInfo.eventProxy === priestInfo.getControl(3).getEventProxy(),
+			"the window resolves the text area's event proxy",
+		);
+		priestInfo.close();
+		priestBook.close();
+		assert.equal(getScriptingView("WIN_TOP", 0), null);
+		assert.equal(eng.isPaused(), false);
+		assert.equal(priestButton.state, ButtonState.UNPRESSED);
+		assert.equal(actions.isVisible(), true);
+		assert.equal(messages.isVisible(), true);
 	} finally {
 		resetCommonTables();
 	}

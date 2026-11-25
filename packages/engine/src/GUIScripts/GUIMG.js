@@ -395,7 +395,10 @@ export function refreshMageLevel(svc) {
 /** OpenMageSpellInfoWindow (GUIMG.py:283–312) — the modal spell description. */
 export function openMageSpellInfoWindow(spell, kind, svc) {
 	const win = svc.loadWindow?.(3, "GUIMG");
-	if (!win) return null;
+	if (!win) {
+		Log(LogLevel.ERROR, "GUIMG", "OpenMageSpellInfoWindow: cannot load GUIMG window 3");
+		return null;
+	}
 
 	// back
 	let button = win.getControl(5);
@@ -422,7 +425,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 	const text = win.getControl(3);
 	if (text) {
 		setTextRef(text, spell?.SpellDesc, svc);
-		icon?.setEventProxy?.(text); // Window.SetEventProxy(Text)
+		win.setEventProxy(text); // Window.SetEventProxy(Text)
 	}
 
 	win.displayModal(ModalShadow.Gray);
@@ -462,8 +465,17 @@ export function onMageMemorizeSpell(btn, svc) {
 
 /** OpenMageSpellRemoveWindow (GUIMG.py:335–364) — "are you sure", then close both. */
 export function openMageSpellRemoveWindow(parentWin, spellIndex, svc) {
-	const win = svc.loadWindow?.(isBG2OrEE(svc) ? 101 : 5, "GUIMG");
-	if (!win) return null;
+	const windowId = isBG2OrEE(svc) ? 101 : 5;
+	const win = svc.loadWindow?.(windowId, "GUIMG");
+	if (!win) {
+		Log(
+			LogLevel.ERROR,
+			"GUIMG",
+			"OpenMageSpellRemoveWindow: cannot load GUIMG window {}",
+			windowId,
+		);
+		return null;
+	}
 
 	setTextRef(win.getControl(3), 63745, svc); // "Are you sure you want to ....?"
 
@@ -487,8 +499,17 @@ export function openMageSpellRemoveWindow(parentWin, spellIndex, svc) {
 
 /** OpenMageSpellUnmemorizeWindow (GUIMG.py:366–395). */
 export function openMageSpellUnmemorizeWindow(btn, svc) {
-	const win = svc.loadWindow?.(isBG2OrEE(svc) ? 101 : 5, "GUIMG");
-	if (!win) return null;
+	const windowId = isBG2OrEE(svc) ? 101 : 5;
+	const win = svc.loadWindow?.(windowId, "GUIMG");
+	if (!win) {
+		Log(
+			LogLevel.ERROR,
+			"GUIMG",
+			"OpenMageSpellUnmemorizeWindow: cannot load GUIMG window {}",
+			windowId,
+		);
+		return null;
+	}
 
 	setTextRef(win.getControl(3), 11824, svc); // "Are you sure you want to ....?"
 

@@ -65,6 +65,7 @@ import {
 	setCurrentDateTokens,
 	TextContainer,
 	TextEditFlags,
+	togglePriestWindow,
 	toggleSpellWindow,
 	updateActorDescription,
 	updateInventoryWindow,
@@ -875,7 +876,14 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 			});
 			return toggleSpellWindow(btn ?? menuWin.getControl(5), windowServices);
 		},
-		"GUIPR.TogglePriestWindow": () => hud.invoke("priest"),
+		"GUIPR.TogglePriestWindow": (btn) => {
+			loadCommonTables({
+				gameType: eng.gameType,
+				loadTable: (name, silent) => eng.gameData.loadTable(name, silent),
+				hasResource: (name, type) => eng.gameData.exists(name, type, true),
+			});
+			return togglePriestWindow(btn ?? menuWin.getControl(6), windowServices);
+		},
 	};
 	if (keymapHandlers) {
 		eng.guiHooks.runKeymapFunction = (moduleName, functionName, button = null) => {
@@ -936,6 +944,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		},
 		toggleSpellbook(btn = menuWin.getControl(5)) {
 			return keymapHandlers["GUIMG.ToggleSpellWindow"](btn);
+		},
+		togglePriestSpellbook(btn = menuWin.getControl(6)) {
+			return keymapHandlers["GUIPR.TogglePriestWindow"](btn);
 		},
 		getTopWindow,
 		hasTopWindow,

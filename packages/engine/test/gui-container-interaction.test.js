@@ -707,12 +707,14 @@ test("a release without a press dispatches nothing, and closing the window stops
 	assert.ok(win.isVisible());
 	session.handleContainerBehaviour();
 	assert.equal(getContainerWindowState().window, null, "CloseContainerWindow ran");
+	assert.deepEqual(session.manager.windows, [], "the closed loot window left the manager stack");
+	assert.equal(mouseDown(), false, "the done-button release cleared mouse bookkeeping");
 	// Window::Close ordered the bar back and hid it (Window.cpp:27–46), so a
-	// later click can no longer reach it. The release is still dispatched:
-	// mouseButtonFlags is module state (EventMgr.cpp:243–247) and a dangling
-	// press would leak into the next test.
+	// later click can no longer reach it. NextEventWindow falls back to the game
+	// window when no CHU window is under the pointer (WindowManager.cpp:457–461).
 	const press = EventMgr.createMouseBtnEvent(pos, GEM_MB.ACTION, true);
-	assert.equal(session.events.dispatchEvent(press), false, "no window took the press");
+	assert.equal(session.events.dispatchEvent(press), true, "the game window takes the press");
+	assert.equal(session.manager.trackingWin, session.manager.gameWin);
 	session.events.dispatchEvent(EventMgr.createMouseBtnEvent(pos, GEM_MB.ACTION, false));
 	assert.equal(mouseDown(), false, "the press bookkeeping was released");
 	assert.deepEqual(inventoryRefs(session.inventory), []);

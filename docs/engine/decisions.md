@@ -2513,3 +2513,52 @@ plugin without naming a browser implementation. `gui-draw-chain.md` is corrected
 to the r1022 back-buffer coordinate law (window-local drawing, screen-space events),
 the r1059 ported window frame, and the r1024 TextEdit caret instead of retaining
 superseded direct-to-screen claims.
+
+## 2026-11-24 — round 1064: GUIPR.js — the priest spellbook replaces the host panel; spell-info event proxies corrected
+
+`GUIScripts/GUIPR.js` now mirrors `GUIPR.py:26–320`: the seven level radios
+(`55..61`), twelve memorized slots (`3..14`), known-spell row (`27..50` on
+BG2:EE), paging, memorize/unmemorize writes, spell information and the two
+confirmation functions. `apps/game` opens it from authored menu control 6 through
+`togglePriestWindow`; the temporary spell-panel dispatch is deleted. The port is
+exported beside the mage window and uses the existing top-window loader for pause,
+focus and HUD restoration.
+
+**Laws pinned:**
+
+- BG2:EE re-lays the twelve slots in three four-button rows at `y = 644`, width
+  62, `x = 100 + row * 248 + col * 62`, and applies `NO_IMAGE` because the authored
+  frame is not centered (`GUIPR.py:61–68`). The first usable empty slot loses that
+  flag during repaging; slots at or above the memorizable count regain it.
+- A spent memorization (`Flags != 0`) opens the shared confirmation, which copies
+  the slot index into its Remove button; a ready copy unmemorizes immediately.
+  Return is the default action, Escape cancels, and success plays `GAM_44` plus
+  the flash animation (`:175–184,270–308`).
+- BG2/EE sorts known spells by resolved spell name, but each button uses
+  `SetVarAssoc("Memorized", originalBookIndex)` so memorize still addresses the
+  unsorted book (`:130–163`). Sorcerer-book actors hide and disable all twelve
+  slots; classes with neither priest spell column disable the window.
+- Priest spell information is the authored `GUIPR` modal with Back, icon, name and
+  description. `OpenPriestSpellRemoveWindow` and `OnPriestRemoveSpell` remain dead
+  upstream paths; the latter's button-as-window argument quirk is preserved.
+- Both mage and priest information windows now call `Window.SetEventProxy(Text)`,
+  not `Icon.SetEventProxy(Text)` (`GUIPR.py:217`, `GUIMG.py:310`). This follows
+  `View::SetEventProxy` through the text area's existing proxy chain to its
+  scroll view. All six modal load failures in the two scripts now log their pack,
+  window id and caller instead of returning silently (rule 12).
+
+`gui-spellbook-window.test.js` now covers both books with nine new priest pins
+and the corrected mage proxy. Its stock BG2:EE integration opens both packs from
+the real `GUIW10` menu controls, verifies their authored layouts, live known-spell
+actions, tooltips, spell-info modal/event proxy, mage-to-sorcerer repaging, pause
+state and HUD restoration. `chu-parse.test.js` also parses the demo's real `GUIPR`.
+The broader live-pointer limitation for authored CHU panes remains recorded in the
+boot plan; no host-side stand-in was retained.
+
+The full gate also exposed two stale GUI test doubles: the container interaction
+pin expected an unmatched press to be dropped, but `NextEventWindow` deliberately
+falls back to the game window (`WindowManager.cpp:457–461`, documented in
+`specs/thieving.md`); the window-position video double lacked the draw stack's
+`popDrawingBuffer`. The demo's real-container boot fixture also lacked the
+logger's `event` hook now used by `boot.js` event dispatch. These pins now
+assert/model the established engine contracts.
