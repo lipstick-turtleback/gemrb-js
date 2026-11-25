@@ -10,11 +10,17 @@
 // Highlightable.h and the shared outline and trap state from Highlightable.cpp.
 
 import { IE } from "../../includes/ie_stats.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
+import { hasItemCore, removeStoreItem } from "../GameScript/GSUtils.js";
 import { GFFlags } from "../globals.js";
-import { variableEquals } from "../ie_types.js";
+import { ieStrRef, variableEquals } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point } from "../Region.js";
 import { Color } from "../RGBAColor.js";
+import { SLOT } from "../Inventory.js";
 import { BlitFlags } from "../Sprite2D.js";
+import { STRING_FLAGS } from "../StringMgr.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
@@ -56,6 +62,29 @@ export class Highlightable extends Scriptable {
 	/** IsLocked (Highlightable.h:25) — base default; Door/Container override. */
 	isLocked() {
 		return false;
+	}
+
+	/** GetOriginalName (Highlightable.h:30) — unverified, mechanically translated. */
+	getOriginalName() {
+		return this.OriginalName;
+	}
+
+	// TODO(unverified): DisplayMessage.cpp:153–180,194–203,343–348 — standalone hosts
+	// must supply the canonical displaymsg object; retain their legacy message seam only
+	// until that dependency is wired, and make the missing roll presentation visible.
+	#feedback(method, ...args) {
+		const s = this.svc();
+		if (typeof s.displaymsg?.[method] === "function") {
+			s.displaymsg[method](...args);
+			return;
+		}
+		Log(LogLevel.WARNING, "Highlightable", `Missing displaymsg.${method}; using legacy message seam`);
+		if (method === "displayRollStringName") {
+			s.displayRoll?.(...args);
+			return;
+		}
+		const value = args[0];
+		s.displayMsg?.(typeof value === "number" ? (s.getString?.(value) ?? value) : value, args[2]);
 	}
 
 	setCursor(index) {
@@ -100,7 +129,7 @@ export class Highlightable extends Scriptable {
 		}
 	}
 
-	/** DetectTrap (Highlightable.cpp:81–104) — search skill vs trap difficulty. */
+	/** DetectTrap (Highlightable.cpp:215–238) — unverified, mechanically translated. */
 	detectTrap(skill, actorID) {
 		if (!this.canDetectTrap() || this.TrapDetected || !this.Scripts[0]) return;
 		let sk = skill;
@@ -108,9 +137,21 @@ export class Highlightable extends Scriptable {
 		const s = this.services;
 		const detective = s.game?.getActorByGlobalID?.(actorID);
 		let check = 0;
+		if (!detective) {
+			Log(LogLevel.ERROR, "Highlightable", `DetectTrap: actor ${actorID} not found`);
+			return;
+		}
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
-			const bonus = detective?.getAbilityBonus?.(IE.IE_INT) ?? 0;
-			s.displayRoll?.(13, detective, sk - bonus, Math.floor(this.TrapDetectionDiff / 5), bonus);
+			const bonus = detective.getAbilityBonus(IE.IE_INT);
+			this.#feedback(
+				"displayRollStringName",
+				ieStrRef.ROLL13,
+				GUIColors.LIGHTGREY,
+				detective,
+				sk - bonus,
+				Math.floor(this.TrapDetectionDiff / 5),
+				bonus,
+			);
 			check = sk * 7;
 		} else {
 			check = Math.floor(sk / 2) + (s.roll?.(1, Math.floor(sk / 2), 0) ?? 0);
@@ -118,11 +159,18 @@ export class Highlightable extends Scriptable {
 		if (check > this.TrapDetectionDiff) {
 			this.setTrapDetected(1);
 			this.addTrigger(new TriggerEntry(TRIGGER.detected, actorID));
-			s.displayMsg?.("TrapFound", detective);
+			this.#feedback(
+				"displayMsgAtLocation",
+				"TrapFound",
+				FT.ANY,
+				detective,
+				detective,
+				GUIColors.WHITE,
+			);
 		}
 	}
 
-	/** TryBashLock (Highlightable.cpp:106–137) — strength check vs lock DC. */
+	/** TryBashLock (Highlightable.cpp:134–169) — unverified, mechanically translated. */
 	tryBashLock(actor, lockDifficulty, failStr) {
 		const s = this.services;
 		let bonus;
@@ -137,8 +185,26 @@ export class Highlightable extends Scriptable {
 			roll = actor.luckyRoll(1, 10, bonus, 0);
 		}
 		actor.faceTarget(this);
+		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
+			this.#feedback(
+				"displayRollStringName",
+				ieStrRef.ROLL1,
+				GUIColors.LIGHTGREY,
+				actor,
+				roll,
+				bonus,
+				adjLockDiff,
+			);
+		}
 		if (roll < adjLockDiff || lockDifficulty === 100) {
-			s.displayMsg?.(failStr, actor);
+			this.#feedback(
+				"displayMsgAtLocation",
+				failStr,
+				FT.ANY,
+				actor,
+				actor,
+				GUIColors.XPCHANGE,
+			);
 			return false;
 		}
 		this.addTrigger(new TriggerEntry(TRIGGER.unlocked, actor.getGlobalID()));
@@ -147,26 +213,62 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryPickLock (Highlightable.cpp:139–180) — open-lock skill vs difficulty. */
+	/** TryPickLock (Highlightable.cpp:171–210) — unverified, mechanically translated. */
 	tryPickLock(actor, lockDifficulty, customFailStr, failStr) {
 		const s = this.services;
 		if (lockDifficulty === 100) {
-			s.displayMsg?.(customFailStr || failStr, actor);
+			if (customFailStr && customFailStr !== ieStrRef.INVALID) {
+				this.#feedback(
+					"displayStringNameRef",
+					customFailStr,
+					GUIColors.XPCHANGE,
+					actor,
+					STRING_FLAGS.SOUND | STRING_FLAGS.SPEECH,
+				);
+			} else {
+				this.#feedback(
+					"displayMsgAtLocation",
+					failStr,
+					FT.ANY,
+					actor,
+					actor,
+					GUIColors.XPCHANGE,
+				);
+			}
 			return false;
 		}
 		let stat = actor.getStat(IE.IE_LOCKPICKING);
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
 			const skill = actor.getSkill?.(IE.IE_LOCKPICKING) ?? stat;
 			stat = skill === 0 ? 0 : stat * 7; // trained skill; ×7 to percent
+			if (skill !== 0) {
+				const dexmod = actor.getAbilityBonus(IE.IE_DEX);
+				this.#feedback(
+					"displayRollStringName",
+					ieStrRef.ROLL11,
+					GUIColors.LIGHTGREY,
+					actor,
+					stat - dexmod,
+					lockDifficulty,
+					dexmod,
+				);
+			}
 		}
 		if (stat < lockDifficulty) {
-			s.displayMsg?.("LockpickFailed", actor);
+			this.#feedback(
+				"displayMsgAtLocation",
+				"LockpickFailed",
+				FT.ANY,
+				actor,
+				actor,
+				GUIColors.XPCHANGE,
+			);
 			this.addTrigger(new TriggerEntry(TRIGGER.picklockfailed, actor.getGlobalID()));
 			s.playSound?.("DS_PICKFAIL");
 			return false;
 		}
 		s.resetTargetMode?.();
-		s.displayMsg?.("LockpickDone", actor);
+		this.#feedback("displayMsgAtLocation", "LockpickDone", FT.ANY, actor, actor);
 		s.playSound?.("DS_PICKLOCK");
 		this.addTrigger(new TriggerEntry(TRIGGER.unlocked, actor.getGlobalID()));
 		this.immediateEvent();
@@ -175,18 +277,26 @@ export class Highlightable extends Scriptable {
 		return true;
 	}
 
-	/** TryUnlock (Highlightable.cpp:182–224) — key check across the party. */
+	/** TryUnlock (Highlightable.cpp:81–132) — unverified, mechanically translated. */
 	tryUnlock(actor, removeKey = false) {
 		if (!this.KeyResRef) return false;
-		const s = this.services;
-		const hasItem = (a) => (a.inventory?.countItems?.(this.KeyResRef) ?? 0) > 0;
+		const s = this.svc();
+		const gameData = s.gameData ?? s.game?.services?.gameData;
+		const checkItemType = s.checkItemType ?? s.game?.services?.checkItemType;
+		if (!gameData || !checkItemType) {
+			Log(LogLevel.ERROR, "Highlightable", `TryUnlock ${this.KeyResRef}: missing gameData/checkItemType`);
+			return false;
+		}
+		const hasItem = (a) =>
+			a?.inventory && hasItemCore(a.inventory, this.KeyResRef, 0, gameData, checkItemType);
 		let haskey = null;
 		if (actor.InParty) {
 			const game = s.game;
 			const size = game?.getPartySize?.(false) ?? 0;
 			for (let idx = 0; idx < size; idx++) {
 				const pc = game?.findPC?.(idx + 1);
-				if (pc && hasItem(pc)) {
+				if (!pc) continue;
+				if (hasItem(pc)) {
 					haskey = pc;
 					break;
 				}
@@ -196,11 +306,29 @@ export class Highlightable extends Scriptable {
 		}
 		if (!haskey) return false;
 		if (!removeKey) return true;
-		haskey.inventory?.removeItem?.(this.KeyResRef, 0);
+		const result = haskey.inventory.removeItemByRef(this.KeyResRef, 0, 0);
+		if (result.slot === -1) {
+			let i = haskey.inventory.getSlotCount();
+			while (i--) {
+				const itemSlot = haskey.inventory.getSlotItem(i);
+				if (!itemSlot) continue;
+				const itemStore = gameData.getItem(itemSlot.ItemResRef);
+				if (!itemStore) continue;
+				try {
+					if (checkItemType(itemStore, SLOT.BAG)) {
+						removeStoreItem(itemSlot.ItemResRef, this.KeyResRef, gameData, 0, (level, message) =>
+							Log(level === "error" ? LogLevel.ERROR : LogLevel.WARNING, "Highlightable", message),
+						);
+					}
+				} finally {
+					gameData.freeItem(itemStore, itemSlot.ItemResRef);
+				}
+			}
+		}
 		return true;
 	}
 
-	/** TryDisarm (Highlightable.cpp:226–246) — disarm skill vs trap DC. */
+	/** TryDisarm (Highlightable.cpp:274–317) — unverified, mechanically translated. */
 	tryDisarm(actor) {
 		if (!this.Trapped || !this.TrapDetected) return;
 		const s = this.services;
@@ -218,17 +346,29 @@ export class Highlightable extends Scriptable {
 			roll = s.roll?.(1, Math.floor(skill / 2), 0) ?? 0;
 			skill = Math.floor(skill / 2);
 		}
+		if (this.svc().hasFeature(GFFlags.RULES_3ED)) {
+			this.#feedback(
+				"displayRollStringName",
+				ieStrRef.ROLL6,
+				GUIColors.LIGHTGREY,
+				actor,
+				roll,
+				skill - bonus,
+				bonus,
+				trapDC,
+			);
+		}
 		if (skill + roll + bonus > trapDC) {
 			this.addTrigger(new TriggerEntry(TRIGGER.disarmed, actor.getGlobalID()));
 			this.Trapped = 0;
-			s.displayMsg?.("DisarmDone", actor);
+			this.#feedback("displayMsgAtLocation", "DisarmDone", FT.ANY, actor, actor);
 			const xp = s.getXPBonus?.("XP_DISARM", actor.getXPLevel(1)) ?? 0;
 			s.game?.shareXP?.(xp, 1); // SX_DIVIDE
 			s.resetTargetMode?.();
 			s.playSound?.("DS_DISARMED");
 		} else {
 			this.addTrigger(new TriggerEntry(TRIGGER.disarmfailed, actor.getGlobalID()));
-			s.displayMsg?.("DisarmFail", actor);
+			this.#feedback("displayMsgAtLocation", "DisarmFail", FT.ANY, actor, actor);
 			this.triggerTrap(skill, actor.getGlobalID());
 		}
 		this.immediateEvent();

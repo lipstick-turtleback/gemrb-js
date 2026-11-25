@@ -23,6 +23,7 @@ import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { Scriptable } from "../Scriptable/Scriptable.js";
+import { getSpellDistance as canonicalGetSpellDistance } from "../Spell.js";
 import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { ACTION_DEFERRED } from "./ScriptFlags.js";
@@ -31,6 +32,8 @@ import { Targets } from "./Targets.js";
 const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DOOR, ST_CONTAINER } =
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+// TODO(unverified): DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) remain host-injected seams in boot.js; migrating their text/audio policy requires cross-file service wiring.
 
 /** SetMarkedSpell (Actions.cpp:5687–5703), also used by Triggers.cpp:2343–2349. */
 export function setMarkedSpell(sender, spellID) {
@@ -157,6 +160,12 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	if (actor.InParty) game.services.centerOnActor?.(actor);
 	return true;
 }
+
+/** MIC (GSUtils.h:54–60) — unverified, mechanically translated. */
+export const MIC = Object.freeze({ Invalid: -2, Full: -1, NoItem: 0, GotItem: 1 });
+
+/** MNT (GSUtils.h:62–67) — unverified, mechanically translated. */
+export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
@@ -301,6 +310,16 @@ export function getHPPercent(sender) {
 // Spell-number resolution lives in Spell.js (the cast pipeline needs it
 // without importing GSUtils, which would close an import cycle via Movable).
 export { resolveSpellName, resolveSpellNameFromNumber, resolveSpellNumber } from "../Spell.js";
+
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — unverified, mechanically translated. */
+export function getSpellDistance(
+	spellRes,
+	sender,
+	target = new Point(),
+	gameData = sender?.services?.gameData,
+) {
+	return canonicalGetSpellDistance(spellRes, sender, target, gameData);
+}
 
 /**
  * ResolveItemName (GSUtils.cpp:195–204) — the item in the actor's slot, if
@@ -661,12 +680,17 @@ export function objectCopy(object) {
 	// The spread carries objectName/objectNameVar (the union storage views) when
 	// present; re-setting objectName explicitly would add an undefined key to
 	// selectors that have none, so only the array/region members need deep copies.
-	return {
+	const copy = {
 		...object,
 		objectFields: [...object.objectFields],
 		objectFilters: [...object.objectFilters],
 		objectRect: new Region(object.objectRect),
 	};
+	for (const alias of ["objectNameVar", "objectNameRef"]) {
+		if (Object.hasOwn(object, alias))
+			Object.defineProperty(copy, alias, Object.getOwnPropertyDescriptor(object, alias));
+	}
+	return copy;
 }
 
 /**

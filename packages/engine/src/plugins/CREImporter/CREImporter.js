@@ -247,17 +247,17 @@ export function importCreature(parsed, services = {}, { deferItemExpiry = false 
 	base[IE.IE_VISUALRANGE] = Scriptable.VOODOO_VISUAL_RANGE;
 	base[IE.IE_DIALOGRANGE] = VOODOO_DIALOG_RANGE;
 
-	// Identity carried for the later TLK / script / dialog wiring.
-	actor.creLongStrRef = parsed.longStrRef;
-	// CREImporter.cpp:821–823: ShortStrRef == -1 falls back to LongStrRef.
-	actor.creShortStrRef = parsed.shortStrRef === -1 ? parsed.longStrRef : parsed.shortStrRef;
+	// Identity carried for the later TLK / script / dialog wiring (CREImporter.cpp:817–826).
+	actor.LongStrRef = parsed.longStrRef === 0xffffffff ? -1 : parsed.longStrRef;
+	actor.ShortStrRef = actor.LongStrRef;
+	if (parsed.shortStrRef !== 0xffffffff) actor.ShortStrRef = parsed.shortStrRef;
 	actor.SmallPortrait = parsed.smallPortrait;
 	actor.LargePortrait = parsed.largePortrait;
 	// Warm the TLK name cache so the sync getName seam resolves the display name
 	// (e.g. "Irenicus") rather than falling back to the script name ("CSJon").
 	// Fire-and-forget: dynamically created creatures (CreateCreature) resolve next frame.
-	services.prefetchString?.(actor.creLongStrRef)?.catch?.(() => {});
-	services.prefetchString?.(actor.creShortStrRef)?.catch?.(() => {});
+	services.prefetchString?.(actor.LongStrRef)?.catch?.(() => {});
+	services.prefetchString?.(actor.ShortStrRef)?.catch?.(() => {});
 	// ReadDialog (CREImporter.cpp:802–810): "NONE" (case-insensitive) resets empty.
 	actor.setDialog((parsed.dialogResRef ?? "").toUpperCase() === "NONE" ? "" : parsed.dialogResRef);
 	actor.scriptName = parsed.scriptName;
@@ -417,8 +417,8 @@ export function exportCreature(actor, services = {}) {
 	if (variablesCount || varEffects.length) totSceff = 1;
 
 	// PutHeader (:2011–2279)
-	cre.longStrRef = (actor.LongStrRef ?? actor.creLongStrRef ?? INVALID_STRREF) >>> 0;
-	cre.shortStrRef = (actor.ShortStrRef ?? actor.creShortStrRef ?? INVALID_STRREF) >>> 0;
+	cre.longStrRef = (actor.LongStrRef ?? INVALID_STRREF) >>> 0;
+	cre.shortStrRef = (actor.ShortStrRef ?? INVALID_STRREF) >>> 0;
 	cre.flags = base[IE.IE_MC_FLAGS] >>> 0;
 	cre.xpValue = base[IE.IE_XPVALUE] >>> 0;
 	cre.xp = base[IE.IE_XP] >>> 0;

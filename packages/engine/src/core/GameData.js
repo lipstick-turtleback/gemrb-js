@@ -21,21 +21,31 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
+import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
 import { putStore } from "../plugins/STOImporter/STOImporter.js";
 import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
 import { RCCache } from "./Cache.js";
 import { ScriptableType } from "./Core.js";
+import { MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
+import { Factory } from "./Factory.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef, isStar } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { log as Log } from "./Logging/Logging.js";
+import { Orient } from "./Orientation.js";
 import { Palette } from "./Palette.js";
 import { Color, ColorRed } from "./RGBAColor.js";
 import { RAND, roll } from "./RNG.js";
+import { typeExt } from "./ResourceSource.js";
+import { ScriptedAnimation } from "./ScriptedAnimation.js";
+import { IE_ANI } from "./CharAnimations.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { SrcMgr } from "./SrcMgr.js";
 import { CacheFileStream, CachePath } from "./Streams/FileCache.js";
 import { pathJoinExt } from "./System/VFS.js";
 import { Table } from "./Table.js";
 import { VEFObject } from "./VEFObject.js";
+import { CREVersion } from "./versions.js";
 
 /** SevenEyes spell resrefs (GameData.h:38). */
 export const SevenEyes = [
@@ -93,6 +103,39 @@ const BONUS_NAMES = [
 	"CRITICALROLL",
 ];
 const NO_BONUS = new Array(9).fill(0);
+const badSpellProtEntry = Object.freeze({ value: 0, stat: 65535, relation: 0 }); // GameData.h:41–45
+
+/** Explore (GameData.h:101–121) — unverified, mechanically translated. */
+export class Explore {
+	constructor(hasFeature = () => false) {
+		this.hasFeature = hasFeature;
+		this.LargeFog = 0;
+		this.VisibilityPerimeter = 0;
+		this.VisibilityMasks = Array.from({ length: MAX_VISIBILITY }, () => []);
+		this.inited = false;
+	}
+
+	/** Init (GameData.cpp:1048–1112) — unverified, mechanically translated. */
+	init() {
+		this.LargeFog = this.hasFeature(GFFlags.SMALL_FOG) ? 0 : 1;
+		// Explore.js already owns the canonical Init/AddLOS circle. Transpose its ray-major
+		// samples into GameData's distance-major VisibilityMasks without reimplementing it.
+		const rays = VISIBILITY_RAYS[this.LargeFog];
+		this.VisibilityPerimeter = rays.length;
+		this.VisibilityMasks = Array.from({ length: MAX_VISIBILITY }, (_, distance) =>
+			rays.map((ray) => ray[distance]),
+		);
+	}
+
+	/** Get (GameData.h:110–117) — unverified, mechanically translated. */
+	get() {
+		if (!this.inited) {
+			this.init();
+			this.inited = true;
+		}
+		return this;
+	}
+}
 
 // GetXPBonus's static ignore flag (GameData.cpp:1021): once xpbonus is missing,
 // never try to load it again.
@@ -175,6 +218,9 @@ export class GameData {
 		this.ItemCache = new RCCache();
 		this.SpellCache = new RCCache();
 		this.EffectCache = new Map();
+		this.PaletteCache = new Map(); // GameData.h:238
+		this.factory = new Factory(); // GameData.h:239
+		this.Visibility = new Explore((flag) => this.svc().hasFeature(flag)); // GameData.h:264
 		this.tables = new Map();
 		this.lists = new Map(); // GetListFrom2DA cache (Interface.h:295 `lists`)
 		// random-treasure state (Interface.h:692–693): case-insensitive ResRefMap
@@ -206,6 +252,7 @@ export class GameData {
 		this._ignoreRacialTHAC0 = false;
 		this._ignoreDifficulty = false;
 		this._ignoreFist = false;
+		this._ignoreMonkBonus = false;
 		this._ignoreAreaAlias = false;
 		this._ignoreItemUse = false;
 		this.spellProt = []; // ReadSpellProtTable (GameData.cpp:643)
@@ -237,9 +284,15 @@ export class GameData {
 		};
 	}
 
-	/** GetCreature (GameData.cpp:49–58). The injected CRE importer returns a fresh actor. */
-	getCreature(ref) {
-		return ref ? (this.services.loadCreature?.(ref) ?? null) : null;
+	/** GetCreature (GameData.cpp:49–58) — unverified, mechanically translated. */
+	getCreature(ref, partySlot = 0) {
+		if (!ref) {
+			Log(LogLevel.WARNING, "GameData", "GetCreature refused an empty resref");
+			return null;
+		}
+		const actor = this.services.loadCreature?.(ref, partySlot) ?? null;
+		if (!actor) Log(LogLevel.WARNING, "GameData", "GetCreature could not load {} (slot {})", ref, partySlot);
+		return actor;
 	}
 
 	/** Spawns::Get (Map.cpp:49–84), cached per game data instance. */
@@ -744,7 +797,10 @@ export class GameData {
 	/** GetMiscRule (GameData.cpp:995–1001). */
 	getMiscRule(rowName) {
 		const miscRule = this.loadTable("miscrule", true);
-		if (!miscRule) return 0;
+		if (!miscRule) {
+			Log(LogLevel.ERROR, "GameData", "GetMiscRule requires missing table miscrule.2da");
+			return 0;
+		}
 		return miscRule.queryFieldSigned(rowName, "VALUE");
 	}
 
@@ -893,7 +949,10 @@ export class GameData {
 	 */
 	getVBData(rowName) {
 		const vbDetails = this.loadTable("vcdetail", true);
-		if (!vbDetails) return 0;
+		if (!vbDetails) {
+			Log(LogLevel.ERROR, "GameData", "GetVBData requires missing table vcdetail.2da");
+			return 0;
+		}
 		return vbDetails.queryFieldSigned(rowName, "VALUE");
 	}
 
@@ -976,7 +1035,10 @@ export class GameData {
 	getSurgeSpell(idx) {
 		if (this.SurgeSpells.length === 0) {
 			const table = this.loadTable("wildmag");
-			if (!table) return null;
+			if (!table) {
+				Log(LogLevel.ERROR, "GameData", "GetSurgeSpell requires missing table wildmag.2da");
+				return null;
+			}
 			for (let i = 0; i < table.getRowCount(); i++) {
 				this.SurgeSpells.push({
 					spell: table.queryField(i, 0),
@@ -984,7 +1046,9 @@ export class GameData {
 				});
 			}
 		}
-		return this.SurgeSpells[idx] ?? null;
+		const spell = this.SurgeSpells[idx] ?? null;
+		if (!spell) Log(LogLevel.WARNING, "GameData", "GetSurgeSpell index {} is out of range", idx);
+		return spell;
 	}
 
 	/** GetWeaponStyleBonus (GameData.cpp:858–875) — stylbonu.2da. */
@@ -1099,7 +1163,7 @@ export class GameData {
 	}
 
 	/** GetAnySprite (GameData.cpp:296–308) — mechanical port, unverified. */
-	getAnySprite(resRef, cycle, frame, silent) {
+	getAnySprite(resRef, cycle, frame, silent = true) {
 		const img = this.getBAMSprite(resRef, cycle, frame, silent);
 		if (img) return img;
 		if (frame > 0) return null;
@@ -1143,11 +1207,62 @@ export class GameData {
 		return this.colors.get(row) ?? ColorRed;
 	}
 
-	/** GetFactoryResource (GameData.cpp:310–360) — mechanical port, unverified (host factory seam). */
-	getFactoryResource(resName, type, silent) {
-		if (!resName) return null;
-		// already cached / loaded via the injected resource factory
-		return this.services.getFactoryResource?.(resName, type, silent) ?? null;
+	/** GetFactoryResource (GameData.cpp:310–360) — unverified, mechanically translated. */
+	getFactoryResource(resName, type, silent = false) {
+		if (!resName) {
+			Log(LogLevel.WARNING, "GameData", "GetFactoryResource refused an empty resref");
+			return null;
+		}
+		const objectIndex = this.factory.isLoaded(resName, type);
+		if (objectIndex !== -1) return this.factory.getFactoryObject(objectIndex);
+		switch (type) {
+			case SClassID.IE_BAM_CLASS_ID: {
+				const stream = this.getResourceStream(resName, type, silent);
+				if (!stream) return null;
+				if (!(stream.data instanceof Uint8Array)) {
+					// TODO(unverified): GameData.cpp:321–328 — AnimationMgr needs a byte-readable BAM stream seam.
+					Log(LogLevel.WARNING, "GameData", "BAM factory stream is not byte-readable: {}", resName);
+					return null;
+				}
+				try {
+					const bam = parseBamSync(
+						{ name: resName, bytes: stream.data },
+						{ compression: this.services.compression, scheduler: this.services.scheduler },
+					);
+					const animationFactory = bam.getAnimationFactory({
+						getMilliseconds: this.services.getMilliseconds,
+						getAnimationFPS: (ref) => this.getAnimationFPS(ref),
+					});
+					this.factory.addFactoryObject(animationFactory);
+					return animationFactory;
+				} catch (error) {
+					Log(LogLevel.WARNING, "GameData", "BAM factory {} could not be loaded: {}", resName, error.message);
+					return null;
+				}
+			}
+			case SClassID.IE_BMP_CLASS_ID: {
+				const imageMgr = this.services.getImageMgr?.(resName, silent);
+				if (!imageMgr) return null;
+				const imageFactory = imageMgr.getImageFactory(resName);
+				this.factory.addFactoryObject(imageFactory);
+				return imageFactory;
+			}
+			default:
+				Log(LogLevel.MESSAGE, "KEYImporter", "{} files are not supported!", typeExt(type));
+				return null;
+		}
+	}
+
+	/** GetFactoryResourceAs (GameData.h:168–173) — unverified, mechanically translated. */
+	getFactoryResourceAs(resName, type, silent = false) {
+		return this.getFactoryResource(resName, type, silent);
+	}
+
+	/** AddFactoryResource (GameData.h:175–182) — unverified, mechanically translated. */
+	addFactoryResource(FactoryClass, ...args) {
+		const object = new FactoryClass(...args);
+		this.factory.addFactoryObject(object);
+		return object;
 	}
 
 	/**
@@ -1165,6 +1280,10 @@ export class GameData {
 		if (!fistWeap && this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 			if (cls !== 20) return defaultFist;
 			fistWeap = this.loadTable("monkfist", true);
+			if (!fistWeap) {
+				Log(LogLevel.ERROR, "GameData", "GetFist requires missing monkfist.2da");
+				return defaultFist;
+			}
 			return fistWeap.queryField(String(level), "RESREF");
 		}
 		if (!fistWeap) {
@@ -1261,7 +1380,7 @@ export class GameData {
 	}
 
 	/** GetMonkBonus (GameData.cpp:820–858) — mechanical port, unverified. */
-	getMonkBonus(bonusType, level, actor) {
+	getMonkBonus(bonusType, level, actor = null) {
 		if (level === 0) return 0; // not a monk
 		if (this._ignoreMonkBonus) return 0;
 		const monkBon = this.loadTable("monkbon", true);
@@ -1272,13 +1391,20 @@ export class GameData {
 		// ees externalized just APR, linear: bonus = class levels / value (floor)
 		if (bonusType === 0) {
 			const weaponMisc = this.loadTable("clswpbon", true);
-			if (!weaponMisc) return 0;
+			if (!weaponMisc) {
+				Log(LogLevel.ERROR, "GameData", "GetMonkBonus requires missing clswpbon.2da");
+				return 0;
+			}
+			if (!actor) {
+				Log(LogLevel.ERROR, "GameData", "GetMonkBonus APR requires an actor");
+				return 0;
+			}
 			const className = actor.getClassName(actor.getActiveClass());
 			const kitName = actor.getKitName(actor.getBase(IE.IE_KIT));
 			let bonus = weaponMisc.queryFieldSigned(className, "UNARMED_DIVISOR");
 			bonus += weaponMisc.queryFieldSigned(kitName, "UNARMED_DIVISOR");
 			if (bonus === 0) return 0;
-			return Math.min(6, Math.floor(level / bonus));
+			return Math.min(6, Math.trunc(level / bonus));
 		}
 		// extend the last level value to infinity
 		const cols = monkBon.getColumnCount();
@@ -1288,7 +1414,6 @@ export class GameData {
 
 	/** GetPalette (GameData.cpp:132–150) — verified (2026-11-20 sweep). */
 	getPalette(resname) {
-		this.PaletteCache ??= new Map();
 		const key = String(resname ?? "").toUpperCase(); // ResRef keys compare without case
 		if (this.PaletteCache.has(key)) return this.PaletteCache.get(key);
 		const im = this.services.getImageMgr?.(resname);
@@ -1304,20 +1429,48 @@ export class GameData {
 		return palette;
 	}
 
-	/** GetScriptedAnimation (GameData.cpp:239–257) — mechanical port, unverified (host VVC/BAM seam). */
+	/** GetScriptedAnimation (GameData.cpp:239–257) — unverified, mechanically translated. */
 	getScriptedAnimation(effect, doublehint) {
-		// VVC resource, else a BAM animation factory wrapper
-		return this.services.getScriptedAnimation?.(effect, doublehint) ?? null;
+		const options = {
+			getFactoryResource: (ref, type = SClassID.IE_BAM_CLASS_ID, silent = false) =>
+				this.getFactoryResource(ref, type, silent),
+			getPalette: (ref) => this.getPalette(ref),
+			getPalette16: this.services.getPalette16 ?? (() => []),
+			game: this.services.getGame?.() ?? null,
+			getMilliseconds: this.services.getMilliseconds,
+			audio: this.services.audio ?? null,
+			getDictionary: this.services.getDictionary ?? null,
+		};
+		let ret = null;
+		if (this.exists(effect, SClassID.IE_VVC_CLASS_ID, true)) {
+			ret = new ScriptedAnimation(options);
+			const stream = this.getResourceStream(effect, SClassID.IE_VVC_CLASS_ID);
+			if (!stream) {
+				Log(LogLevel.ERROR, "GameData", "VVC resource {} could not be opened", effect);
+			} else if (!ret.loadVVC(stream)) {
+				// ScriptedAnimation.cpp:201–204,280–284 logs and returns the partially built object.
+				Log(LogLevel.ERROR, "GameData", "VVC {} is invalid or its BAM is missing", effect);
+			}
+		} else {
+			const animationFactory = this.getFactoryResourceAs(effect, SClassID.IE_BAM_CLASS_ID);
+			if (animationFactory) {
+				ret = new ScriptedAnimation(options);
+				ret.loadAnimationFactory(animationFactory, doublehint ? 2 : 0);
+			}
+		}
+		if (ret) ret.ResName = effect;
+		return ret;
 	}
 
 	/**
 	 * GetSpellProt (GameData.cpp:660–668) — the idx-th splprot entry, lazily
-	 * loading the table; a zeroed badEntry when out of range (idx is unsigned
-	 * upstream, so negatives also miss). Feeds EffectQueue.checkIWDTargeting.
+	 * loading the table; the default badEntry when out of range (idx is unsigned
+	 * upstream, so negatives also miss), including stat = USHRT_MAX. Feeds
+	 * EffectQueue.checkIWDTargeting.
 	 */
 	getSpellProt(idx) {
 		if (this.spellProt.length === 0) this.readSpellProtTable();
-		if (idx < 0 || idx >= this.spellProt.length) return { stat: 0, value: 0, relation: 0 };
+		if (idx < 0 || idx >= this.spellProt.length) return badSpellProtEntry;
 		return this.spellProt[idx];
 	}
 
@@ -1366,10 +1519,25 @@ export class GameData {
 		return this.services.getResourceStream?.(resRef, type, silent) ?? null;
 	}
 
-	/** LoadCreature (GameData.cpp:60–120) — mechanical port, unverified (CRE importer seam). */
-	loadCreature(creature, partySlot, character, versionOverride) {
-		// .chr (character) vs .cre resource, resolved by the injected CRE importer
-		return this.services.loadCreature?.(creature, partySlot, character, versionOverride) ?? -1;
+	/** LoadCreature (GameData.cpp:60–105) — unverified, mechanically translated. */
+	loadCreature(creature, partySlot, character = false, versionOverride = CREVersion.GemRB) {
+		if (character) {
+			// TODO(unverified): GameData.cpp:65–79 — .chr profile/game paths need config, UserProfilePath and a character ActorMgr stream seam.
+			Log(LogLevel.ERROR, "GameData", "LoadCreature character path is unavailable for {}", creature);
+			return -1;
+		}
+		const actor = this.getCreature(creature, partySlot);
+		if (!actor) return -1;
+		if (versionOverride !== CREVersion.GemRB) actor.creVersion = versionOverride;
+		const game = this.services.getGame?.() ?? null;
+		actor.AreaName = game?.currentArea ?? "";
+		actor.setStance?.(actor.BaseStats?.[IE.IE_STATE_ID] & IE.STATE_DEAD ? IE_ANI.TWITCH : IE_ANI.AWAKE);
+		actor.setOrientation?.(Orient.S, false);
+		if (!game) {
+			Log(LogLevel.ERROR, "GameData", "LoadCreature requires the Game seam for {}", creature);
+			return -1;
+		}
+		return partySlot === 0 ? game.addNPC(actor) : game.joinParty(actor, 3); // JP_JOIN | JP_INITPOS
 	}
 
 	/**
@@ -1387,7 +1555,10 @@ export class GameData {
 	 */
 	preloadColors() {
 		const colorTable = this.loadTable("colors", true);
-		if (!colorTable) return;
+		if (!colorTable) {
+			Log(LogLevel.ERROR, "GameData", "PreloadColors requires missing table colors.2da");
+			return;
+		}
 		for (let r = 0; r < colorTable.getRowCount(); r++) {
 			const c = colorTable.queryFieldUnsigned(r, 0);
 			this.colors.set(colorTable.getRowName(r), new Color(c));
@@ -1423,7 +1594,10 @@ export class GameData {
 	readResRefTable(tableName, data) {
 		data.length = 0;
 		const tm = this.loadTable(tableName);
-		if (!tm) return false;
+		if (!tm) {
+			Log(LogLevel.WARNING, "GameData", "ReadResRefTable could not load {}", tableName);
+			return false;
+		}
 		const count = tm.getRowCount();
 		for (let i = 0; i < count; i++) {
 			let ref = tm.queryField(i, 0);

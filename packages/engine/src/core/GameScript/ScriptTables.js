@@ -227,6 +227,9 @@ function readObjectLayouts(table, links, log) {
 	const dialogIDSOrder = dialogIDSTableNames.map((_, i) =>
 		orderRow === TABLE_NPOS ? i : table.queryFieldSigned(orderRow, i + 1) - 1,
 	);
+	/** Layout counts (GameScript.cpp:1695–1719) — unverified, mechanically translated. */
+	const dialogObjectIDSCount = dialogIDSTableNames.length;
+	const objectFieldsCount = objectIDSCount - extraParametersCount;
 	const idTargets = objectIDSTableNames.map((name) => {
 		const match = links.find(([link]) => link === name.toLowerCase());
 		if (!match) log("warning", `Couldn't assign ids target: ${name}`);
@@ -234,8 +237,10 @@ function readObjectLayouts(table, links, log) {
 	});
 	return {
 		objectIDSCount,
+		dialogObjectIDSCount,
 		maxObjectNesting,
 		extraParametersCount,
+		objectFieldsCount,
 		hasAdditionalRect,
 		hasTriggerPoint,
 		objectIDSTableNames,

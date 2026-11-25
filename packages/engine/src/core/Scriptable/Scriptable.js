@@ -67,6 +67,7 @@ const EF_PORTRAIT = 4; // Interface.h:156
 const EF_ACTION = 8; // Interface.h:157
 const BATTLE_SONG = 1; // Actor.h:50–56
 const SHAMAN_DANCE = 5;
+const invalidMapAccessors = new WeakSet();
 
 // pst trap flags (portal) (Scriptable.h:54–55)
 export const PORTAL_CURSOR = 1;
@@ -384,14 +385,28 @@ export class Scriptable {
 	getCurrentArea() {
 		return this.area;
 	}
+	/** SetMap (Scriptable.cpp:108–115) — unverified, mechanically translated. */
 	setMap(map) {
+		// TODO(unverified): Scriptable.cpp:110 — Map has no GetCurrentArea accessor yet;
+		// warn once per map and use the real-map self-reference default in the interim.
+		if (map && typeof map.getCurrentArea !== "function") {
+			if (!invalidMapAccessors.has(map)) {
+				invalidMapAccessors.add(map);
+				log(LogLevel.WARNING, "Scriptable", "SetMap: map lacks GetCurrentArea; assuming self-map");
+			}
+		} else if (map && map.getCurrentArea() !== map) {
+			log(LogLevel.ERROR, "Scriptable", "Invalid map set!");
+		}
 		this.area = map;
 	}
 
-	/** SetScript (Scriptable.cpp:120–138). */
+	/** SetScript (Scriptable.cpp:120–138) — unverified, mechanically translated. */
 	setScript(name, index, ai = false) {
 		if (!Number.isInteger(index) || index < 0 || index >= MAX_SCRIPTS) {
-			throw new RangeError("Invalid script index");
+			// JavaScript safety addition: C++ only checks the upper bound; a negative
+			// index would otherwise corrupt the script array instead of matching its error path.
+			log(LogLevel.ERROR, "Scriptable", `Invalid script index: ${index}!`);
+			return;
 		}
 		const previous = this.Scripts[index];
 		if (previous?.running) {
@@ -584,6 +599,9 @@ export class Scriptable {
 			if (script) {
 				try {
 					changed = script.update(continuing, done) || changed;
+				} catch (error) {
+					// Repository logging addition: upstream lets this exception escape.
+					log(LogLevel.ERROR, "Scriptable", `Script ${script.getName?.() ?? this.scriptName} failed: ${error.message}`);
 				} finally {
 					if (script.dead) {
 						script.dispose();
@@ -700,6 +718,21 @@ export class Scriptable {
 
 	// --- action queue (Scriptable.cpp:371–505) ---
 	/** AddAction (Scriptable.cpp:377–411). */
+	/** AddAction(string) (Scriptable.cpp:371–375) — unverified, mechanically translated. */
+	addActionString(actStr) {
+		const s = this.svc();
+		const generateAction = s.generateAction ?? s.scriptRuntime?.generateAction;
+		if (typeof generateAction !== "function") {
+			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}): missing GenerateAction seam`);
+			return;
+		}
+		try {
+			this.addAction(generateAction(actStr), s.scriptRuntime);
+		} catch (error) {
+			log(LogLevel.ERROR, "Scriptable", `AddAction(${actStr}) failed: ${error.message}`);
+		}
+	}
+
 	addAction(aC, runtime = this.services.scriptRuntime) {
 		if (!aC) {
 			runtime?.log("warning", `AA: NULL action encountered for ${this.scriptName}!`);

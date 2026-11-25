@@ -39,6 +39,8 @@ import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { AUTOPAUSE } from "./Interface.js";
 import { ieStrRef, isStar, RESREF_SIZE, variableEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
+import { error as fatalError, log } from "./Logging/Logging.js";
 import { Orient } from "./Orientation.js";
 import { P_EMPTY } from "./Particles.js";
 import {
@@ -74,9 +76,12 @@ import {
 	ColorGray,
 	ColorGreen,
 	ColorGreenDark,
+	ColorMagenta,
 	ColorOrange,
 	ColorRed,
 	ColorViolet,
+	ColorWhite,
+	ColorYellow,
 } from "./RGBAColor.js";
 import { roll as coreRoll, RAND } from "./RNG.js";
 import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
@@ -98,6 +103,7 @@ import { STRING_FLAGS } from "./StringMgr.js";
 import { TileProps } from "./TileProps.js";
 import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
+import { AREVersion } from "./versions.js";
 import { WMPDirection } from "./WorldMap.js";
 
 // ieVariable comparison (ie_types.h:103): no case, 32 characters
@@ -114,23 +120,57 @@ const DEBUG_SHOW_CONTAINERS = 0x02;
 const DEBUG_SHOW_DOORS = 0x04;
 const DEBUG_SHOW_DOORS_SECRET = 0x08;
 const DEBUG_SHOW_DOORS_DISABLED = 0x10;
+const DEBUG_SHOW_DOORS_ALL = DEBUG_SHOW_DOORS | DEBUG_SHOW_DOORS_SECRET | DEBUG_SHOW_DOORS_DISABLED;
+const DEBUG_SHOW_SEARCHMAP = 0x20;
+const DEBUG_SHOW_MATERIALMAP = 0x40;
+const DEBUG_SHOW_HEIGHTMAP = 0x80;
+const DEBUG_SHOW_LIGHTMAP = 0x0100;
+const DEBUG_SHOW_MAPS_ALL =
+	DEBUG_SHOW_LIGHTMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_SEARCHMAP;
 const DEBUG_SHOW_WALLS = 0x0200;
-const DEBUG_SHOW_WALLS_ALL = 0x0200 | 0x0400;
+const DEBUG_SHOW_WALLS_ANIM_COVER = 0x0400;
+const DEBUG_SHOW_WALLS_ALL = DEBUG_SHOW_WALLS | DEBUG_SHOW_WALLS_ANIM_COVER;
 const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800;
 const DEBUG_SHOW_FOG_INVISIBLE = 0x1000;
+const DEBUG_SHOW_FOG_ALL = DEBUG_SHOW_FOG_UNEXPLORED | DEBUG_SHOW_FOG_INVISIBLE;
 export const MapDebugFlags = Object.freeze({
 	SHOW_INFOPOINTS: DEBUG_SHOW_INFOPOINTS,
 	SHOW_CONTAINERS: DEBUG_SHOW_CONTAINERS,
 	SHOW_DOORS: DEBUG_SHOW_DOORS,
 	SHOW_DOORS_SECRET: DEBUG_SHOW_DOORS_SECRET,
+	SHOW_DOORS_DISABLED: DEBUG_SHOW_DOORS_DISABLED,
+	SHOW_DOORS_ALL: DEBUG_SHOW_DOORS_ALL,
+	SHOW_SEARCHMAP: DEBUG_SHOW_SEARCHMAP,
+	SHOW_MATERIALMAP: DEBUG_SHOW_MATERIALMAP,
+	SHOW_HEIGHTMAP: DEBUG_SHOW_HEIGHTMAP,
+	SHOW_LIGHTMAP: DEBUG_SHOW_LIGHTMAP,
+	SHOW_MAPS_ALL: DEBUG_SHOW_MAPS_ALL,
 	SHOW_WALLS: DEBUG_SHOW_WALLS,
+	SHOW_WALLS_ANIM_COVER: DEBUG_SHOW_WALLS_ANIM_COVER,
+	SHOW_WALLS_ALL: DEBUG_SHOW_WALLS_ALL,
 	SHOW_FOG_UNEXPLORED: DEBUG_SHOW_FOG_UNEXPLORED,
 	SHOW_FOG_INVISIBLE: DEBUG_SHOW_FOG_INVISIBLE,
+	SHOW_FOG_ALL: DEBUG_SHOW_FOG_ALL,
 });
 const AF_DREAM = 8; // Map.h:60
 const ANI_PRI_BACKGROUND = -9999; // AreaAnimation.h:18
+const WF_BASELINE = 1; // Polygon.h:53
 const WF_DITHER = 2; // Polygon.h:54
 const WF_COVERANIMS = 8; // Polygon.h:58
+const WF_DISABLED = 0x80; // Polygon.h:64
+const emptyRestHeader = () => ({
+	strrefs: new Array(10).fill(0),
+	creatureRefs: new Array(10).fill(""),
+	creatureNum: 0,
+	difficulty: 0,
+	duration: 0,
+	randomWalkDistance: 0,
+	followDistance: 0,
+	maximum: 0,
+	enabled: 0,
+	dayChance: 0,
+	nightChance: 0,
+});
 
 /** AnimationObjectType (Map.h) — what SelectObject picks next. */
 const ObjectType = Object.freeze({
@@ -194,7 +234,7 @@ export class MapNote {
 		this.text = null;
 		this.Pos = new Point();
 		this.readonly = Boolean(readonly);
-		this.unknowns = null;
+		this.unknowns = [0, 0, 0, 0, 0];
 		if (
 			typeof this.strref === "number" &&
 			this.strref !== Number(ieStrRef.INVALID) &&
@@ -227,8 +267,49 @@ export class AreaMap extends Scriptable {
 		this.hostilesVisible = false;
 		this.lastGoCloser = 0;
 		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
+		this.INISpawn = services.INISpawn ?? null;
+		this.Rain = services.Rain ?? services.area?.rainProbability ?? 0;
+		this.Snow = services.Snow ?? services.area?.snowProbability ?? 0;
+		this.Fog = services.Fog ?? services.area?.fogProbability ?? 0;
+		this.Lightning = services.Lightning ?? services.area?.lightningProbability ?? 0;
+		this.version = services.version ?? services.area?.version ?? AREVersion.V1_0;
+		this.WEDResRef = services.WEDResRef ?? services.area?.wedResRef ?? "";
+		this.Background = services.Background ?? null;
+		this.BgDuration = services.BgDuration ?? 0;
+		this.LastSaveTime = services.LastSaveTime ?? 0;
+		this.AreaDifficulty = services.AreaDifficulty ?? 0;
+		this.origAreaDiff = services.origAreaDiff ?? this.AreaDifficulty;
+		this.SongList = services.SongList ?? services.area?.songs?.songList ?? new Array(10).fill(0);
+		this.debugFlags = services.debugFlags ?? 0;
+		this.tracking = services.tracking ?? {
+			areaName: "",
+			text: ieStrRef.INVALID,
+			enabled: false,
+			difficulty: 0,
+		};
+		this.animations = services.animations ?? [];
+		this.wallPolygons = services.wallPolygons ?? [];
+		this.wallGroups = services.wallGroups ?? [];
+		this.vvcCells = services.vvcCells ?? [];
+		this.particles = services.particles ?? [];
+		this.ambients = services.ambients ?? [];
+		this.wallStencil = services.wallStencil ?? null;
+		this.stencilViewport = services.stencilViewport ?? new Region();
+		this.objectStencils = services.objectStencils ?? new Map();
+		this.reverb = services.reverb ?? null;
+		this.reverbID = services.reverbID ?? -1;
+		this.dayAmbients = services.dayAmbients ?? {
+			Ambient1: services.area?.songs?.dayAmbients?.ambient1 ?? "",
+			Ambient2: services.area?.songs?.dayAmbients?.ambient2 ?? "",
+			AmbientVol: services.area?.songs?.dayAmbients?.volume ?? 0,
+		};
+		this.nightAmbients = services.nightAmbients ?? {
+			Ambient1: services.area?.songs?.nightAmbients?.ambient1 ?? "",
+			Ambient2: services.area?.songs?.nightAmbients?.ambient2 ?? "",
+			AmbientVol: services.area?.songs?.nightAmbients?.volume ?? 0,
+		};
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
-		this.AreaType = services.AreaType ?? services.area?.areaType ?? 0;
+		this.AreaType = services.AreaType ?? services.area?.areaType ?? AREA_TYPE.UNINITIALIZED;
 		this.DayNight = services.DayNight ?? false; // Map.h — current day/night tileset
 		this.AreaFlags = services.AreaFlags ?? services.area?.areaFlags ?? 0;
 		this.entrances = [];
@@ -237,7 +318,8 @@ export class AreaMap extends Scriptable {
 		);
 		// AREImporter.cpp:1485–1486. Slot zero is night and slot one is day.
 		this.dreams = [services.area?.dream1 ?? "", services.area?.dream2 ?? ""];
-		this.restHeader = services.restHeader ?? services.areaEntities?.restHeader ?? null;
+		this.restHeader =
+			services.restHeader ?? services.areaEntities?.restHeader ?? services.area?.restHeader ?? emptyRestHeader();
 		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
 		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);
 		const fogSize = this.fogMapSize();
@@ -279,8 +361,12 @@ export class AreaMap extends Scriptable {
 		return count;
 	}
 
-	/** GetProjectileCount (Map.cpp:274–278). */
-	getProjectileCount() {
+	/** GetProjectileCount (Map.cpp:891–895) — unverified, mechanically translated. */
+	getProjectileCount(iter) {
+		if (iter && typeof iter === "object") {
+			if ("value" in iter) iter.value = 0;
+			else iter.index = 0;
+		}
 		return this.projectiles.length;
 	}
 
@@ -818,8 +904,15 @@ export class AreaMap extends Scriptable {
 		this.entrances.push({ name, pos: new Point(pos.x, pos.y), face: face & 0xffff });
 	}
 
-	getEntrance(name) {
-		return this.entrances.find((entrance) => entrance.name === name) ?? null;
+	/** GetEntrance (Map.cpp:2558–2578) — unverified, mechanically translated. */
+	getEntrance(nameOrIndex) {
+		if (typeof nameOrIndex === "number") return this.entrances[nameOrIndex] ?? null;
+		return this.entrances.find((entrance) => entrance.name === nameOrIndex) ?? null;
+	}
+
+	/** GetEntranceCount (Map.h:506) — unverified, mechanically translated. */
+	getEntranceCount() {
+		return this.entrances.length;
 	}
 
 	/** Entrance placement (Map.cpp:284–330). */
@@ -976,7 +1069,7 @@ export class AreaMap extends Scriptable {
 		else this.services.blockSearchMapFor?.(actor);
 	}
 
-	adjustPosition(point, radius, size) {
+	adjustPosition(point, radius = new Size(), size = -1) {
 		if (this.tileProps)
 			adjustPosition(this.tileProps, point, radius, size, this.services.randomFlip);
 		else this.services.adjustPosition?.(point, radius, size);
@@ -1431,9 +1524,15 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** GetSpawn (Map.cpp:3121–3129, ie_types.h:103). */
-	getSpawn(name) {
-		return this.spawns.find((spawn) => sameName(spawn.name, name)) ?? null;
+	/** GetSpawn (Map.cpp:3121–3129) — unverified, mechanically translated. */
+	getSpawn(nameOrIndex) {
+		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
+		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
+	}
+
+	/** GetSpawnCount (Map.h:587) — unverified, mechanically translated. */
+	getSpawnCount() {
+		return this.spawns.length;
 	}
 
 	/** GetSpawnRadius (Map.cpp:3131–3139). First authored spawn inside the strict radius. */
@@ -1577,7 +1676,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** AdjustPositionNavmap (Map.cpp:2673–2678) — mechanical port, unverified. */
-	adjustPositionNavmap(goal, radius) {
+	adjustPositionNavmap(goal, radius = new Size()) {
 		const smptGoal = { x: Math.floor(goal.x / 16), y: Math.floor(goal.y / 12) }; // SearchmapPoint(goal)
 		this.adjustPosition(smptGoal, radius);
 		// goal = smptGoal.ToNavmapCenter()
@@ -2488,7 +2587,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** PlayAreaSong (Map.cpp:2222–2281) — mechanical port, unverified (music playlist continuation). */
-	playAreaSong(songType, restart, hard) {
+	playAreaSong(songType, restart = true, hard = false) {
 		const musicMgr = this.services.musicMgr;
 		this._silentAreas ??= new Set();
 		const scriptName = this.getScriptName();
@@ -2585,18 +2684,19 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** RandomWalk (Map.cpp:2696–2699) — mechanical port, unverified (PathFinder seam). */
+	/** RandomWalk (Map.cpp:2696–2699) — unverified, mechanically translated. */
 	randomWalk(s, size, radius, caller, outStep) {
-		return (
-			this.services.calculateRandomWalkPoint?.(
-				this.tileProps,
-				s,
-				size,
-				radius,
-				caller?.getSpeed?.() ?? 0,
-				outStep,
-			) ?? false
+		const step = calculateRandomWalkPoint(
+			this.tileProps,
+			s,
+			size,
+			radius,
+			caller?.getSpeed?.() ?? 0,
+			caller ? this.getStepTime(caller) : 0,
 		);
+		if (!step) return false;
+		if (outStep && typeof outStep === "object") Object.assign(outStep, step);
+		return true;
 	}
 
 	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
@@ -2645,7 +2745,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** SetAmbients (Map.cpp:2747–2761) — mechanical port, unverified (ambient/reverb seam). */
-	setAmbients(ambs, id) {
+	setAmbients(ambs, id = -1) {
 		this.services.ambientMgr?.removeAmbients?.(this.ambients);
 		this.ambients = ambs;
 		this.reverbID = id;
@@ -2705,7 +2805,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** Sparkle (Map.cpp:3330–3380) — mechanical port, unverified (particle spawn). */
-	sparkle(duration, color, type, pos, fragAnimID, zpos) {
+	sparkle(duration, color, type, pos, fragAnimID = 0, zpos = 0) {
 		const Zpos = zpos || 30;
 		let path = 2; // SP_PATH_FLIT
 		let grow = 2; // SP_SPAWN_SOME

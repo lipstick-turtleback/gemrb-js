@@ -22,28 +22,36 @@ import { putGame } from "../plugins/GAMImporter/GAMImporter.js";
 import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
 import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
+import { FT } from "./DisplayMessage.js";
 import { FX_DURATION } from "./Effect.js";
 import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { Control, INVALID_VALUE } from "./GUI/Control.js";
-import { getViews, getWindow } from "./GUI/GUIScriptInterface.js";
+import {
+	getGuiDictionary,
+	getScriptingView,
+	getViews,
+	getWindow,
+} from "./GUI/GUIScriptInterface.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
-import { WindowManager } from "./GUI/WindowManager.js";
+import { CursorFeedback, WindowManager } from "./GUI/WindowManager.js";
 import { BitOp, GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
-import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { makeVariable, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
 import { Region } from "./Region.js";
 import { RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
 import { typeExt } from "./ResourceSource.js";
-import { roll as coreRoll } from "./RNG.js";
+import { roll as coreRoll, RAND } from "./RNG.js";
 import { Verbal } from "./Scriptable/Actor.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
+import { StreamError } from "./Streams/DataStream.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
 import { STRING_FLAGS } from "./StringMgr.js";
+import { stringToUpper } from "./Strings/String.js";
 import { mbStringFromString } from "./Strings/StringConversion.js";
 import { ExtFilter, OrPredicate } from "./System/FileFilters.js";
 import {
@@ -54,6 +62,10 @@ import {
 	writeFileSync,
 } from "./System/VFS.js";
 import { Timer } from "./Timer.js";
+
+// FeedbackType already has its canonical home in DisplayMessage.js; Interface.h:243–253 only
+// declares the same bit values, so re-export them instead of maintaining a second table.
+export { FT as FeedbackType };
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
 export class SlotTable {
@@ -441,30 +453,45 @@ export function writeWorldMap(folder, services) {
 	return 0;
 }
 
+/** CompressSave (Interface.cpp:3895–3948) — unverified, mechanically translated. */
 /**
- * CompressSave (Interface.cpp:3895–3950) — pack the cached .ARE/.STO/.WMP files, then
- * .TOT/.TOH, into <GameNameResRef>.sav in folder.
+ * CompressSave — pack the cached .ARE/.STO/.WMP files, then .TOT/.TOH, into
+ * <GameNameResRef>.sav in folder.
  *
  * Unvisited AREs are copied directly from the immutable running archive first.
- * Other entries still in the archive stand in for the files GemRB extracts into
- * CachePath on load. The in-memory input stays readable even if its slot is overwritten.
+ * When overriding the running save, its retained AREs are already in ares.blb;
+ * that blob is copied as an already-compressed SAV entry and the extractor's
+ * locations are rebased before the copy. Other entries still in the archive
+ * stand in for the files GemRB extracts into CachePath on load. The in-memory
+ * input stays readable even if its slot is overwritten.
  * @param {{ gameNameResRef: string, compression: { deflateSync: Function },
  *   runningSave?: { names: string[], getBytesSync: Function } | null,
  *   saveGameAREExtractor?: import("./SaveGameAREExtractor.js").SaveGameAREExtractor,
  *   serializeAux?: () => {name: string, bytes: Uint8Array}[],
  *   savedExtension: (name: string) => number, log?: Function }} services
  */
-export function compressSave(folder, _overrideRunning, services) {
+export function compressSave(folder, overrideRunning, services) {
 	const { compression, runningSave, savedExtension, saveGameAREExtractor } = services;
 	const str = createOutput(folder, services.gameNameResRef, "sav");
-	if (!str) return GEM_ERROR;
+	if (!str) {
+		Log(LogLevel.ERROR, "Interface", "Cannot create save archive in {}", folder);
+		return GEM_ERROR;
+	}
 	const start = services.getMilliseconds?.() ?? 0;
 	try {
-		createArchive(str);
-		if (saveGameAREExtractor?.copyRetainedAREs(str) === GEM_ERROR) return GEM_ERROR;
+		if (!createArchive(str)) {
+			Log(LogLevel.ERROR, "Interface", "Cannot initialize save archive in {}", folder);
+			return GEM_ERROR;
+		}
+		if (!overrideRunning) {
+			if (!saveGameAREExtractor || saveGameAREExtractor.copyRetainedAREs(str) === GEM_ERROR) {
+				Log(LogLevel.ERROR, "Interface", "Failed to copy ARE files into new save game.");
+				return GEM_ERROR;
+			}
+		}
 		const prefix = `${CachePath}/`.toLowerCase();
 		const auxFiles = services.serializeAux?.() ?? [];
-		const auxNames = new Set(auxFiles.map((file) => file.name));
+		const auxNames = new Set(auxFiles.map((file) => file.name.toLowerCase()));
 		const files = [...cacheDirectory]
 			.filter(
 				([path]) =>
@@ -474,16 +501,38 @@ export function compressSave(folder, _overrideRunning, services) {
 			.filter((file) => !auxNames.has(file.name.toLowerCase()));
 		for (const { name, bytes } of auxFiles) files.push({ name, bytes: () => bytes });
 		const cached = new Set(files.map((file) => file.name.toLowerCase()));
-		const running = (runningSave?.names ?? [])
-			.filter((name) => !name.endsWith(".are") && !cached.has(name.toLowerCase()))
-			.map((name) => ({ name, bytes: () => runningSave.getBytesSync(name, compression) }));
+		const running = overrideRunning
+			? []
+			: (runningSave?.names ?? [])
+					.filter((name) => !name.toLowerCase().endsWith(".are") && !cached.has(name.toLowerCase()))
+					.map((name) => ({ name, bytes: () => runningSave.getBytesSync(name, compression) }));
 		const rest = [...files, ...running];
 		// .tot and .toh should be saved last, because they are updated when an .are is saved
 		for (const priority of [2, 1]) {
 			for (const file of rest) {
 				if (savedExtension(file.name) !== priority) continue;
-				if (file.name.toLowerCase().endsWith(".blb")) continue; // IsBlobSaveItem: no blob in the port
-				addToSaveGame(str, file.name, file.bytes(), compression);
+				const bytes = file.bytes();
+				if (!bytes) {
+					Log(LogLevel.ERROR, "Interface", "Failed to open save entry {}", file.name);
+					return GEM_ERROR;
+				}
+				const lower = file.name.toLowerCase();
+				const isBlob = lower.indexOf(".blb") === lower.length - 4;
+				if (isBlob) {
+					if (!overrideRunning) continue;
+					if (!saveGameAREExtractor) {
+						Log(LogLevel.ERROR, "Interface", "Cannot rebase retained AREs without an extractor");
+						return GEM_ERROR;
+					}
+					saveGameAREExtractor.updateSaveGame(str.Pos);
+					if (str.write(bytes) !== bytes.length) {
+						Log(LogLevel.ERROR, "Interface", "Failed to copy compressed save entry {}", file.name);
+						return GEM_ERROR;
+					}
+				} else if (!addToSaveGame(str, file.name, bytes, compression)) {
+					Log(LogLevel.ERROR, "Interface", "Failed to add save entry {}", file.name);
+					return GEM_ERROR;
+				}
 			}
 		}
 	} finally {
@@ -550,6 +599,69 @@ export function writeGame(folder, game, services) {
 	return 0;
 }
 
+/** SaveConfig (Interface.cpp:2384–2425) — unverified, mechanically translated. */
+export function saveConfig({
+	config,
+	dictionary = getGuiDictionary(),
+	defaults = null,
+	fileStream = FileStream,
+} = {}) {
+	if (!config?.GamePath || !config?.SavePath || typeof dictionary?.get !== "function") {
+		Log(LogLevel.ERROR, "Interface", "SaveConfig: paths or variable dictionary unavailable");
+		return false;
+	}
+	// Preserve the upstream branch exactly: a pre-prefixed INIConfig leaves gemrbINI empty.
+	const gemrbINI = iniConfig.startsWith("gem-") ? "" : `gem-${iniConfig}`;
+	let iniPath = pathJoin(config.GamePath, gemrbINI);
+	const stream = new fileStream();
+	if (!stream.create(iniPath)) {
+		iniPath = pathJoin(config.SavePath, gemrbINI);
+		if (!stream.create(iniPath)) {
+			Log(LogLevel.ERROR, "Interface", "SaveConfig: cannot create {}", iniPath);
+			stream.close();
+			return false;
+		}
+	}
+	try {
+		if (defaults?.tags) {
+			let contents = "";
+			for (const group of defaults.tags) {
+				contents += `[${group.getName()}]\n`;
+				for (const key of group.kvMap.keys()) {
+					if (!dictionary.has?.(key)) {
+						Log(LogLevel.ERROR, "Interface", "SaveConfig: variable {} missing", key);
+						continue;
+					}
+					contents += `${key} = ${dictionary.get(key)}\n`;
+				}
+			}
+			const bytes = mbStringFromString(contents);
+			if (stream.write(bytes) !== bytes.length) {
+				Log(LogLevel.ERROR, "Interface", "SaveConfig: failed writing {}", iniPath);
+			}
+		} else {
+			Log(LogLevel.ERROR, "Interface", "Unable to open GemRB defaults for {}", iniPath);
+		}
+	} finally {
+		stream.close();
+	}
+	return true;
+}
+
+// Interface::mousescrollspd (Interface.h:341) starts at 10; Main replaces it through
+// SetMouseScrollSpeed before the first frame.
+let mouseScrollSpeedValue = 10;
+
+/** SetMouseScrollSpeed (Interface.cpp:3541–3544) — unverified, mechanically translated. */
+export function setMouseScrollSpeed(speed) {
+	mouseScrollSpeedValue = speed * 2;
+}
+
+/** GetMouseScrollSpeed (Interface.cpp:3546–3549) — unverified, mechanically translated. */
+export function getMouseScrollSpeed() {
+	return mouseScrollSpeedValue;
+}
+
 /**
  * Interface::Main's scroll-speed setup (Interface.cpp:996–1013) and
  * SetMouseScrollSpeed (Interface.cpp:3541–3544): the per-frame edge-scroll step
@@ -567,7 +679,8 @@ export function mouseScrollSpeed(speed, capFPS = 0, refreshRate = 0) {
 	} else if (capFPS >= 30) {
 		value = scrollSpeed(capFPS);
 	}
-	return value * 2;
+	setMouseScrollSpeed(value);
+	return mouseScrollSpeedValue;
 }
 
 /**
@@ -742,12 +855,21 @@ export const game_flags = Object.freeze([
 	"OrderedKnownSpells",
 ]);
 
+// Interface::MaximumAbility / INIConfig / TextCursorBam (Interface.h:308, :350, :695).
+// The first two start at their header defaults; LoadGemRBINI replaces them below.
+let maximumAbility = 0;
+let iniConfig = "baldur.ini";
+let textCursorResRef = "";
+
 /**
  * The GFFlags half of LoadGemRBINI (Interface.cpp:1584–1591): every flag is set or cleared from
- * its `[resources]` key, defaulting to off. Returns the set of enabled GFFlags values.
+ * its `[resources]` key, defaulting to off. Also retains the scalar MaximumAbility, INIConfig and
+ * TextCursorBAM values consumed by Interface's accessors. Returns the enabled GFFlags values.
  * Not ported here (other ini keys): fonts/cursors/tooltip resrefs, FistStat, StepTime,
- * GroundCircleBAM*, INIConfig, MaximumAbility, TextScreenSpeed, MaxFXOpcode.
- * @param {{ getKeyAsBool(tag: string, key: string, def: boolean): boolean }} ini
+ * GroundCircleBAM*, TextScreenSpeed, MaxFXOpcode.
+ * @param {{ getKeyAsBool(tag: string, key: string, def: boolean): boolean,
+ *   getKeyAsInt?: (tag: string, key: string, def: number) => number,
+ *   getKeyAsString?: (tag: string, key: string, def?: string) => string }} ini
  * @returns {Set<number>}
  */
 export function loadGemRBFeatures(ini) {
@@ -755,7 +877,103 @@ export function loadGemRBFeatures(ini) {
 	for (let flag = 0; flag < game_flags.length; flag++) {
 		if (ini.getKeyAsBool("resources", game_flags[flag], false)) features.add(flag);
 	}
+	maximumAbility = ini.getKeyAsInt?.("resources", "MaximumAbility", 25) ?? 25;
+	const configuredIni = ini.getKeyAsString?.("resources", "INIConfig");
+	if (configuredIni) iniConfig = String(configuredIni);
+	textCursorResRef = String(ini.getKeyAsString?.("resources", "TextCursorBAM", "") ?? "");
 	return features;
+}
+
+/** GetMaximumAbility (Interface.cpp:3950–3953) — unverified, mechanically translated. */
+export function getMaximumAbility() {
+	return maximumAbility;
+}
+
+// Interface::musiclist (Interface.h:376), appended by ReadMusicTable in table order.
+const musiclist = [];
+
+/** ReadMusicTable (Interface.cpp:924–935) — unverified, mechanically translated. */
+export function readMusicTable(tableName, column, { loadTable } = {}) {
+	if (typeof loadTable !== "function") {
+		Log(LogLevel.ERROR, "Interface", "ReadMusicTable {}: no table loader", tableName);
+		return false;
+	}
+	const table = loadTable(tableName);
+	if (!table) {
+		Log(LogLevel.DEBUG, "Interface", "ReadMusicTable {}: table unavailable", tableName);
+		return false;
+	}
+	for (let row = 0; row < table.getRowCount(); row++) {
+		musiclist.push(String(table.queryField(row, column) ?? ""));
+	}
+	return true;
+}
+
+/** GetMusicPlaylist (Interface.cpp:981–985) — unverified, mechanically translated. */
+export function getMusicPlaylist(songType) {
+	const index = songType >>> 0;
+	return index < musiclist.length ? musiclist[index] : "*";
+}
+
+/** DisableMusicPlaylist (Interface.cpp:987–992) — unverified, mechanically translated. */
+export function disableMusicPlaylist(songType) {
+	const index = songType >>> 0;
+	if (index < musiclist.length) musiclist[index] = "*";
+}
+
+/** ReadSoundChannelsTable (Interface.cpp:957–978) — unverified, mechanically translated. */
+export function readSoundChannelsTable({ loadTable, audioSettings } = {}) {
+	if (typeof loadTable !== "function") {
+		Log(LogLevel.ERROR, "Interface", "ReadSoundChannelsTable: no table loader");
+		return false;
+	}
+	const table = loadTable("sndchann");
+	if (!table) {
+		Log(LogLevel.DEBUG, "Interface", "ReadSoundChannelsTable: sndchann unavailable");
+		return false;
+	}
+	// TODO(unverified): AudioSettings.UpdateChannel has no concrete JS implementation; boot must inject it (Interface.cpp:975).
+	if (typeof audioSettings?.updateChannel !== "function") {
+		Log(
+			LogLevel.ERROR,
+			"Interface",
+			"ReadSoundChannelsTable: audio channel settings seam unavailable",
+		);
+		return false;
+	}
+	const volumeColumn = table.getColumnIndex("VOLUME");
+	for (let row = 0; row < table.getRowCount(); row++) {
+		let name = String(table.getRowName(row) ?? "");
+		if (name === "ACTION") name = "ACTIONS";
+		else if (name === "SWING") name = "SWINGS";
+		audioSettings.updateChannel(name, table.queryFieldSigned(row, volumeColumn));
+	}
+	return true;
+}
+
+/** GetResRefFrom2DA (Interface.cpp:4108–4126) — unverified, mechanically translated. */
+export function getResRefFrom2DA(resref, { loadTable } = {}) {
+	const resources = ["", "", ""];
+	if (typeof loadTable !== "function") {
+		Log(LogLevel.ERROR, "Interface", "GetResRefFrom2DA {}: no table loader", resref);
+		return resources;
+	}
+	const table = loadTable(resref);
+	if (!table) {
+		Log(LogLevel.DEBUG, "Interface", "GetResRefFrom2DA {}: table unavailable", resref);
+		return resources;
+	}
+	const rows = table.getRowCount();
+	if (rows < 1) {
+		Log(LogLevel.WARNING, "Interface", "GetResRefFrom2DA {}: table has no rows", resref);
+		return resources;
+	}
+	const row = RAND(0, rows - 1);
+	const columns = Math.min(table.getColumnCount(), 3);
+	for (let column = 0; column < columns; column++) {
+		resources[column] = String(table.queryField(row, column) ?? "");
+	}
+	return resources;
 }
 
 /**
@@ -811,6 +1029,10 @@ export function getButtonFont() {
  */
 const cursors = [];
 
+// Interface::gamedata is a core singleton upstream; the port keeps only the sprite lookup needed
+// by the no-argument GetCursorSprite overload, installed with the other cursor resources.
+let textCursorSource = null;
+
 /**
  * Interface::LoadSprites (Interface.cpp:1192–1244), called from MainInit (:548) right
  * after the resources are up, before the GUI is built. It reads the cursor table from
@@ -831,6 +1053,7 @@ const cursors = [];
 export function loadSprites(services = {}) {
 	Log(LOG_LEVEL.MESSAGE, "Core", "Loading Cursors...");
 	const resref = String(services.cursorResref ?? "").trim();
+	textCursorSource = typeof services.getBAMSprite === "function" ? services.getBAMSprite : null;
 	cursors.length = 0;
 	const anim = services.bamFactory?.(resref) ?? null;
 	if (anim) {
@@ -859,9 +1082,15 @@ export function loadSprites(services = {}) {
 	return cursors.length;
 }
 
-/** core->Cursors[index] (Interface.h:374) — the cursor sprite for an IE_CURSOR_* index. */
+// The existing numeric overload is the separate Cursors[index] table accessor (Interface.h:374).
+/** GetCursorSprite (Interface.cpp:3611–3614) — unverified, mechanically translated. */
 export function getCursorSprite(index) {
-	return cursors[index] ?? null;
+	if (index !== undefined) return cursors[index] ?? null;
+	if (typeof textCursorSource !== "function") {
+		Log(LogLevel.ERROR, "Interface", "GetCursorSprite: text cursor sprite source unavailable");
+		return null;
+	}
+	return textCursorSource(textCursorResRef, 0, 0) ?? null;
 }
 
 /**
@@ -1269,6 +1498,152 @@ export const EventFlags = Object.freeze({
 	TEXTSCREEN: 8192, // EF_TEXTSCREEN
 });
 
+/** Quit flags (Interface.h:143–150). */
+export const QuitFlags = Object.freeze({
+	NORMAL: 0,
+	QUITGAME: 1,
+	EXITGAME: 2,
+	CHANGESCRIPT: 4,
+	LOADGAME: 8,
+	ENTERGAME: 16,
+	KILL: 32,
+});
+
+/** PauseState (Interface.h:230–234). */
+export const PauseState = Object.freeze({
+	Off: 0,
+	On: 1,
+	Toggle: 2,
+});
+
+// Interface::QuitFlag / nextScript (Interface.h:344, :365). boot's loop consumes these through
+// the small accessors below; keeping them here preserves SetNextScript's atomic flag update.
+let quitFlag = QuitFlags.NORMAL;
+let nextScript = "";
+
+/** Port seam for the Interface::QuitFlag field (Interface.h:365). */
+export function getQuitFlag() {
+	return quitFlag;
+}
+
+/** Port seam for the Interface::QuitFlag field (Interface.h:365). */
+export function setQuitFlag(flags) {
+	quitFlag = flags >>> 0;
+}
+
+/** Port seam for the Interface::nextScript field (Interface.h:344). */
+export function getNextScript() {
+	return nextScript;
+}
+
+/** The QF_CHANGESCRIPT half of HandleFlags (Interface.cpp:889–893). */
+export function consumeNextScript() {
+	if (!(quitFlag & QuitFlags.CHANGESCRIPT)) return null;
+	quitFlag &= ~QuitFlags.CHANGESCRIPT;
+	return nextScript;
+}
+
+/** SetNextScript (Interface.cpp:4238–4242) — unverified, mechanically translated. */
+export function setNextScript(script) {
+	nextScript = String(script);
+	quitFlag |= QuitFlags.CHANGESCRIPT;
+}
+
+/** AskAndExit (Interface.cpp:1988–2007) — unverified, mechanically translated. */
+export function askAndExit({
+	dictionary = getGuiDictionary(),
+	game = null,
+	moviePlayer = null,
+	setPause = null,
+	runGUIScript = null,
+} = {}) {
+	if (typeof dictionary?.get !== "function" || typeof dictionary?.set !== "function") {
+		Log(LogLevel.ERROR, "Interface", "AskAndExit: variable dictionary unavailable");
+		return;
+	}
+	const askExit = dictionary.get("AskAndExit") ?? 0;
+	if (typeof moviePlayer?.isPlaying === "function" && moviePlayer.isPlaying()) {
+		if (typeof moviePlayer.stop !== "function") {
+			Log(LogLevel.ERROR, "Interface", "AskAndExit: movie stop seam unavailable");
+			return;
+		}
+		moviePlayer.stop();
+	}
+	if (game && !askExit) {
+		if (typeof setPause !== "function" || typeof runGUIScript !== "function") {
+			Log(LogLevel.ERROR, "Interface", "AskAndExit: pause or GUIScript seam unavailable");
+			return;
+		}
+		setPause(PauseState.On);
+		dictionary.set("AskAndExit", 1);
+		runGUIScript("GUIOPT", "OpenQuitMsgWindow");
+		Log(LogLevel.MESSAGE, "Info", "Press ctrl-c (or close the window) again to quit GemRB.");
+	} else {
+		quitFlag |= QuitFlags.EXITGAME;
+	}
+}
+
+/** ApplyTooltipDelay (Interface.cpp:4259–4276) — unverified, mechanically translated. */
+export function applyTooltipDelay(hasFeature, dictionary = getGuiDictionary()) {
+	if (typeof hasFeature !== "function" || typeof dictionary?.get !== "function") {
+		Log(LogLevel.ERROR, "Interface", "ApplyTooltipDelay: feature or dictionary seam unavailable");
+		return;
+	}
+	const tooltipDelay = Number(dictionary.get("Tooltips") ?? 0);
+	const delay = hasFeature(GFFlags.PST_STATE_FLAGS)
+		? tooltipDelay >= 119
+			? 0x7fffffff
+			: tooltipDelay * 21
+		: tooltipDelay >= 100
+			? 0x7fffffff
+			: tooltipDelay * 25;
+	WindowManager.setTooltipDelay(delay);
+}
+
+/** PlayingMovie (Interface.cpp:4278–4282) — unverified, mechanically translated. */
+export function playingMovie(moviePlayer) {
+	if (!moviePlayer) return false;
+	if (typeof moviePlayer.isPlaying !== "function") {
+		Log(LogLevel.ERROR, "Interface", "PlayingMovie: movie state seam unavailable");
+		return false;
+	}
+	return moviePlayer.isPlaying();
+}
+
+/** PlayMovie (Interface.cpp:2107–2248) — unverified, mechanically translated. */
+export function playMovie(movieRef) {
+	if (String(movieRef) === "*") {
+		Log(LogLevel.DEBUG, "Interface", "PlayMovie: empty movie reference");
+		return -1;
+	}
+	// TODO(unverified): movie overrides, subtitle tables, modal playback and audio shutdown need the boot movie/audio seams (Interface.cpp:2112–2246).
+	Log(LogLevel.ERROR, "Interface", "PlayMovie {}: playback seam unavailable", movieRef);
+	return -1;
+}
+
+/** WaitForDisc (Interface.cpp:4216–4230) — unverified, mechanically translated. */
+export function waitForDisc(discNumber, path) {
+	// TODO(unverified): the disc prompt and synchronous disc-polling loop need the GUIScript/video/CD-path seams (Interface.cpp:4218–4229).
+	Log(
+		LogLevel.ERROR,
+		"Interface",
+		"WaitForDisc {} {}: disc prompt seam unavailable",
+		discNumber,
+		path,
+	);
+}
+
+/** IsConsoleWindowOpen (Interface.cpp:4284–4289) — unverified, mechanically translated. */
+export function isConsoleWindowOpen() {
+	const consoleWindow = getWindow(0, "WIN_CON");
+	if (!consoleWindow) return false;
+	if (typeof consoleWindow.hasFocus !== "function") {
+		Log(LogLevel.ERROR, "Interface", "IsConsoleWindowOpen: window focus seam unavailable");
+		return false;
+	}
+	return consoleWindow.hasFocus();
+}
+
 /** SetGroupViewFlags (Interface.cpp:1832–1837) — file-local inline upstream. */
 function setGroupViewFlags(views, flags, op) {
 	for (const view of views) view.setFlags(flags, op);
@@ -1291,6 +1666,130 @@ export function toggleViewsVisible(visible, group, game = null) {
 /** ToggleViewsEnabled (Interface.cpp:1849–1853) — the Disabled sibling. */
 export function toggleViewsEnabled(enabled, group) {
 	setGroupViewFlags(getViews(group), ViewFlags.Disabled, enabled ? BitOp.NAND : BitOp.OR);
+}
+
+/** LoadInitialValues (Interface.cpp:1855–1885) — unverified, mechanically translated. */
+export function loadInitialValues(name, map, { config } = {}) {
+	if (!config?.GamePath) {
+		Log(LogLevel.ERROR, "Interface", "LoadInitialValues: GamePath is unavailable");
+		return;
+	}
+	const stream = FileStream.openFile(pathJoin(config.GamePath, "var.var"));
+	if (!stream) {
+		Log(LogLevel.DEBUG, "Interface", "LoadInitialValues: var.var unavailable");
+		return;
+	}
+	try {
+		const decode = (bytes) => String.fromCharCode(...bytes);
+		// The first 40-byte name and its dword are the file header, not a variable.
+		if (stream.read(40) === StreamError || stream.readDword() === StreamError) {
+			Log(LogLevel.WARNING, "Interface", "LoadInitialValues: truncated var.var header");
+			return;
+		}
+		while (stream.Pos < stream.size) {
+			const bytes = stream.read(40);
+			if (bytes === StreamError) {
+				Log(LogLevel.WARNING, "Interface", "LoadInitialValues: truncated var.var entry");
+				return;
+			}
+			const value = stream.readDword();
+			if (value === StreamError) {
+				Log(LogLevel.WARNING, "Interface", "LoadInitialValues: truncated var.var entry");
+				return;
+			}
+			const record = decode(bytes);
+			if (!String(name).startsWith(record.slice(0, 6))) continue;
+			const variable = stringToUpper(makeVariable(record.slice(8, 40)));
+			map.set(variable, value);
+		}
+	} finally {
+		stream.close();
+	}
+}
+
+/** GetMessageLabel (Interface.cpp:3024–3027) — unverified, mechanically translated. */
+export function getMessageLabel() {
+	return getScriptingView("MsgSys", 1);
+}
+
+/** GetMessageTextArea (Interface.cpp:3029–3032) — unverified, mechanically translated. */
+export function getMessageTextArea(which = 0) {
+	return getScriptingView("MsgSys", which);
+}
+
+/** LoadProgress (Interface.cpp:3116–3133) — unverified, mechanically translated. */
+export function loadProgress(percent, { useAsLibrary = false, winmgr = null, video = null } = {}) {
+	if (useAsLibrary) {
+		Log(LogLevel.DEBUG, "Interface", "LoadProgress: skipped in library mode");
+		return;
+	}
+	if (
+		typeof winmgr?.setCursorFeedback !== "function" ||
+		typeof winmgr?.drawWindows !== "function" ||
+		typeof video?.swapBuffers !== "function"
+	) {
+		Log(LogLevel.ERROR, "Interface", "LoadProgress: window manager or video seam unavailable");
+		return;
+	}
+	const previous = winmgr.setCursorFeedback(CursorFeedback.MOUSE_NONE);
+	try {
+		winmgr.drawWindows(video);
+	} catch (error) {
+		Log(LogLevel.ERROR, "Interface", "LoadProgress: drawing failed: {}", error.message);
+		throw error;
+	} finally {
+		winmgr.setCursorFeedback(previous);
+	}
+	const progress = getScriptingView("LOAD_PROG", 0);
+	if (progress) {
+		progress.setValue(percent);
+		if (percent === 100) progress.setDisabled(true);
+	} else {
+		Log(LogLevel.DEBUG, "Interface", "LoadProgress: LOAD_PROG control unavailable");
+	}
+	video.swapBuffers(0);
+}
+
+/** DisableGameControl (Interface.cpp:3625–3629) — unverified, mechanically translated. */
+export function disableGameControl(disable, { gameControl = null, inCutSceneMode = false } = {}) {
+	if (!gameControl || inCutSceneMode) {
+		Log(LogLevel.DEBUG, "Interface", "DisableGameControl: no editable game control");
+		return;
+	}
+	gameControl.setFlags(ViewFlags.IgnoreEvents, disable ? BitOp.OR : BitOp.NAND);
+}
+
+/** StupidityDetector (Interface.cpp:3084–3114) — unverified, mechanically translated. */
+export function stupidityDetector(path, { protectedExtension } = {}) {
+	if (typeof protectedExtension !== "function") {
+		Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: extension guard unavailable", path);
+		return true;
+	}
+	const directory = new DirectoryIterator(path);
+	directory.setFlags(DirectoryIterator.All, true);
+	if (!directory.valid()) {
+		Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: cannot open", path);
+		return true;
+	}
+	do {
+		const name = directory.getName();
+		if (directory.isDirectory()) {
+			if (name === "." || name === "..") continue;
+			Log(LogLevel.ERROR, "Interface", "StupidityDetector {}: contains directory {}", path, name);
+			return true;
+		}
+		if (protectedExtension(name)) {
+			Log(
+				LogLevel.ERROR,
+				"Interface",
+				"StupidityDetector {}: contains protected file {}",
+				path,
+				name,
+			);
+			return true;
+		}
+	} while (directory.next().valid());
+	return false;
 }
 
 /** The EF_CONTROL slice of Interface::HandleEvents (Interface.cpp:746–755) —

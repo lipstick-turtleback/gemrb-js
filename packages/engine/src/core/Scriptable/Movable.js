@@ -24,8 +24,10 @@ import { GA, IE } from "../../includes/ie_stats.js";
 // imported for local use and re-exported for the Scriptable consumers that import
 // them from Movable.
 import { IE_ANI, MAX_ANIMS } from "../CharAnimations.js";
-import { distance, feet2Pixels, personalDistance } from "../Core.js";
+import { distance, feet2Pixels, personalDistance, ScriptableType } from "../Core.js";
 import { angleFromPoints, squaredDistance } from "../Geometry.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
 import { PF, scaleDeltas } from "../PathFinder.js";
 import {
@@ -83,6 +85,7 @@ export class Movable extends Selectable {
 		this.NewOrientation = Orient.S;
 		this.AttackMovements = [100, 0, 0];
 		this.pathRequestId = NULL_PATH_REQUEST_ID;
+		this.pathRequestMap = null;
 		this.movementState = MovementState.NoMovement;
 		this.path = []; // PathNode[] ({ point })
 		this.currentStep = 0;
@@ -104,6 +107,11 @@ export class Movable extends Selectable {
 		this.AreaName = "";
 		this.HomeLocation = new Point(0, 0);
 		this.maxWalkDistance = 0;
+	}
+
+	/** Movable::~Movable (Movable.cpp:164–169) — unverified, mechanically translated. */
+	dispose() {
+		this.cancelPathRequest();
 	}
 
 	getMovementState() {
@@ -154,6 +162,12 @@ export class Movable extends Selectable {
 	getPath() {
 		return this.path;
 	}
+	/** GetNextStep (Movable.h:141) — unverified, mechanically translated. */
+	getNextStep(offset) {
+		const next = this.currentStep + offset;
+		if (next < this.path.length) return this.path[next];
+		return { point: new Point(0, 0), orient: 0, waypoint: false };
+	}
 	getPathTries() {
 		return this.pathTries;
 	}
@@ -187,23 +201,32 @@ export class Movable extends Selectable {
 		this.StanceID = arg & 0xff;
 	}
 
-	/** SetStance (Movable.cpp:49–93) — death guard + random attack animation. */
 	/** GetRandomWalkCounter (Movable.h:178). */
 	getRandomWalkCounter() {
 		return this.randomWalkCounter;
 	}
 
+	/** SetStance (Movable.cpp:49–93) — unverified, mechanically translated. */
 	setStance(arg) {
 		const { rand } = this.svc();
 		if (
 			(this.StanceID === IE_ANI.TWITCH || this.StanceID === IE_ANI.DIE) &&
 			arg !== IE_ANI.TWITCH
 		) {
-			if (this.getInternalFlag() & IF.REALLYDIED) return; // stance overridden by death
+			if (this.getInternalFlag() & IF.REALLYDIED) {
+				Log(LogLevel.WARNING, "Movable", "Stance overridden by death");
+				return;
+			}
 		}
 		if (arg >= MAX_ANIMS) {
 			this.setStanceDirect(IE_ANI.AWAKE);
+			Log(LogLevel.ERROR, "Movable", `Tried to set invalid stance id(${arg})`);
 			return;
+		}
+		const actor = this.Type === ScriptableType.ST_ACTOR;
+		if (this.StanceID === IE_ANI.CONJURE && this.StanceID !== arg && this.castingSound) {
+			this.castingSound.stop();
+			this.castingSound = null;
 		}
 		this.setStanceDirect(arg);
 		if (this.StanceID === IE_ANI.ATTACK) {
@@ -213,11 +236,15 @@ export class Movable extends Selectable {
 				this.setStanceDirect(IE_ANI.ATTACK_SLASH);
 			else this.setStanceDirect(IE_ANI.ATTACK_JAB);
 		}
+		if (actor) this.playArmorSound();
 	}
 
-	/** SetOrientation (Movable.cpp:95–110). */
+	/** SetOrientation (Movable.cpp:95–105) — unverified, mechanically translated. */
 	setOrientation(value, slow) {
 		this.NewOrientation = value;
+		if (this.NewOrientation !== this.Orientation && this.Type === ScriptableType.ST_ACTOR) {
+			this.playArmorSound();
+		}
 		if (!slow) this.Orientation = this.NewOrientation;
 	}
 	setOrientationFromPoints(from, to, slow) {
@@ -228,11 +255,11 @@ export class Movable extends Selectable {
 		this.AttackMovements = [...amc];
 	}
 
-	/** GetMostLikelyPosition (Movable.cpp:26–42). */
+	/** GetMostLikelyPosition (Movable.cpp:26–42) — unverified, mechanically translated. */
 	getMostLikelyPosition() {
 		if (this.path.length === 0) return this.Pos;
 		const halfway = Math.trunc(this.path.length / 2);
-		const node = this.path[halfway];
+		const node = this.getNextStep(halfway);
 		if (node?.point && !node.point.isZero()) {
 			return node.point.add(new Point(8, 6));
 		}
@@ -292,10 +319,18 @@ export class Movable extends Selectable {
 		return FindPathRequestPriority.Normal;
 	}
 
-	/** ScheduleFindPath (Movable.cpp:644–697). */
-	scheduleFindPath(requestType, source, destination, minDistance, extraFlags = 0) {
-		const map = this.getCurrentArea();
+	/** ScheduleFindPath (Movable.cpp:644–697) — unverified, mechanically translated. */
+	scheduleFindPath(requestType, source, destination, minDistance, optionalMap = null, extraFlags = 0) {
+		// TODO(unverified): Movable.cpp:646 — Map.runAway still passes flags in the old
+		// fifth slot. Accept that call shape only until its external migration lands.
+		if (typeof optionalMap === "number") {
+			Log(LogLevel.WARNING, "Movable", "ScheduleFindPath: legacy fifth-argument flags; pass (null, flags)");
+			extraFlags = optionalMap;
+			optionalMap = null;
+		}
+		const map = optionalMap ?? this.getCurrentArea();
 		const walking = requestType === FindPathRequestType.WalkTo;
+		const actor = this.Type === ScriptableType.ST_ACTOR;
 		this.cancelPathRequest();
 		const request = new FindPathRequest({
 			requestType,
@@ -308,12 +343,13 @@ export class Movable extends Selectable {
 			actorSMPos: this.SMPos,
 			actorCircleSize: this.circleSize,
 			minDistance,
-			actorSpeed: this.getSpeed?.() ?? 0,
+			actorSpeed: actor ? (this.getSpeed?.() ?? 0) : 0,
 			pathfindingFlags: PF.SIGHT | extraFlags | (walking ? PF.ACTORS_ARE_BLOCKING : 0),
-			canRePathIgnoringActors: walking && this.validTarget(GA.CAN_BUMP, null, map?.game),
+			canRePathIgnoringActors: walking && actor && this.validTarget(GA.CAN_BUMP, null, map?.game),
 			blocksSearchMaps: this.blocksSearchMap(),
-			selfBumpable: this.validTarget(GA.ONLY_BUMPABLE, null, map?.game),
+			selfBumpable: !actor || this.validTarget(GA.ONLY_BUMPABLE, null, map?.game),
 		});
+		this.pathRequestMap = map;
 		this.setMovementState(MovementState.FindPathScheduled);
 		if (map) this.pathRequestId = map.getPathFinderScheduler().requestPath(request);
 		else this.onPathCalculated([], request);
@@ -321,9 +357,10 @@ export class Movable extends Selectable {
 
 	cancelPathRequest() {
 		if (this.pathRequestId) {
-			this.getCurrentArea()?.getPathFinderScheduler().cancelPath(this.pathRequestId);
+			this.pathRequestMap?.getPathFinderScheduler().cancelPath(this.pathRequestId);
 		}
 		this.pathRequestId = NULL_PATH_REQUEST_ID;
+		this.pathRequestMap = null;
 	}
 
 	/** TrimStaleLeadingSteps (Movable.cpp:577–615). */
@@ -348,6 +385,7 @@ export class Movable extends Selectable {
 	/** OnPathCalculated (Movable.cpp:699–779). */
 	onPathCalculated(next, request) {
 		this.pathRequestId = NULL_PATH_REQUEST_ID;
+		this.pathRequestMap = null;
 		const { requestType, minDistance, source, destination } = request;
 		if (requestType === FindPathRequestType.RunAway) {
 			this.path = next;
@@ -453,7 +491,7 @@ export class Movable extends Selectable {
 	/** DoStep (Movable.cpp:319–546). */
 	doStep(walkScale, tick, game) {
 		if (!this.hasMovementInProgress()) {
-			if (this.bumped) this.#bumpBack(game);
+			if (this.bumped) this.bumpBack(game);
 			return;
 		}
 		const time = tick || game?.Ticks || this.svc().getGameTicks();
@@ -470,6 +508,7 @@ export class Movable extends Selectable {
 			if (result) this.onPathCalculated(result.path, result.request);
 			else if (!scheduler.isRequestLive(this.pathRequestId)) {
 				this.pathRequestId = NULL_PATH_REQUEST_ID;
+				this.pathRequestMap = null;
 				this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);
 			}
 		}
@@ -665,10 +704,17 @@ export class Movable extends Selectable {
 		return tileDistanceToSegment(point, bumper.Destination, bumper.Destination) > clearance;
 	}
 
-	/** BumpBack (Movable.cpp:270–309). */
-	#bumpBack(game) {
+	/** BumpBack (Movable.cpp:270–309) — unverified, mechanically translated. */
+	bumpBack(game = this.services.game) {
+		if (this.Type !== ScriptableType.ST_ACTOR) {
+			Log(LogLevel.WARNING, "Movable", `BumpBack called on non-actor type ${this.Type}`);
+			return;
+		}
 		const area = this.getCurrentArea();
-		if (!area) return;
+		if (!area) {
+			Log(LogLevel.WARNING, "Movable", `BumpBack ${this.getScriptName()}: no current area`);
+			return;
+		}
 		area.clearSearchMapFor(this);
 		const flags = area.getBlocked(this.oldPos);
 		const { PASSABLE, ACTOR } = PATH_MAP_FLAGS;

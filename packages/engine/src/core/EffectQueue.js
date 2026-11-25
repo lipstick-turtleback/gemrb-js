@@ -17,11 +17,12 @@
 // + handler dispatch) is the behavioral heart and lands in the next slice;
 // applyAllEffects takes an injected applyEffect + opcode-flags resolver here.
 //
-// The MATCH_* macros become predicate helpers; the timing helpers mask the
-// low byte (upstream takes ieByte, truncating the ABSOLUTE 0x1000 bit).
+// The MATCH_* macros become predicate helpers. DelayType/IsRemovable/NeedPrepare/
+// IsEquipped take ieWord upstream; only IsLive/TriggeredEffect truncate to ieByte.
 
 import { DAMAGE } from "../includes/damages.js";
 import { GA, IE } from "../includes/ie_stats.js";
+import { HCStrings } from "../includes/strrefs.js";
 import { eaRelation, withinRange } from "./Core.js";
 import { Effect, FX_DURATION, FX_RESIST, FX_TARGET } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
@@ -198,15 +199,15 @@ const fx_equipped = [
 	false,
 ];
 
+/** DelayType (EffectQueue.cpp:278–285). */
 export function delayType(timingmode) {
-	const t = timingmode & 0xff;
-	if (t >= MAX_TIMING_MODE) return TimingType.Invalid;
-	return fx_prepared[t];
+	if (timingmode >= MAX_TIMING_MODE) return TimingType.Invalid;
+	return fx_prepared[timingmode];
 }
+/** IsRemovable (EffectQueue.cpp:287–294). */
 export function isRemovable(timingmode) {
-	const t = timingmode & 0xff;
-	if (t >= MAX_TIMING_MODE) return true;
-	return fx_removable[t];
+	if (timingmode >= MAX_TIMING_MODE) return true;
+	return fx_removable[timingmode];
 }
 export function isLive(timingmode) {
 	const t = timingmode & 0xff;
@@ -218,15 +219,15 @@ export function triggeredEffect(timingmode) {
 	if (t >= MAX_TIMING_MODE) return false;
 	return fx_triggered[t];
 }
+/** NeedPrepare (EffectQueue.cpp:261–267). */
 export function needPrepare(timingmode) {
-	const t = timingmode & 0xff;
-	if (t >= MAX_TIMING_MODE) return false;
-	return fx_relative[t];
+	if (timingmode >= MAX_TIMING_MODE) return false;
+	return fx_relative[timingmode];
 }
+/** IsEquipped (EffectQueue.cpp:253–259). */
 export function isEquipped(timingmode) {
-	const t = timingmode & 0xff;
-	if (t >= MAX_TIMING_MODE) return false;
-	return fx_equipped[t];
+	if (timingmode >= MAX_TIMING_MODE) return false;
+	return fx_equipped[timingmode];
 }
 
 /**
@@ -305,6 +306,7 @@ export class EffectQueue {
 			getOpcodeDesc: () => null, // { flags, fn, strref } | null
 			attackedBy: () => {},
 			displayString: () => {},
+			displayConstantStringName: () => {},
 			hasOpcodeWithSource: () => false,
 			hasEffectWithParamPair: () => null,
 			pstflags: false,
@@ -372,11 +374,13 @@ export class EffectQueue {
 		return fx;
 	}
 
-	/** CreateEffectCopy (EffectQueue.cpp:369–379). */
+	/** CreateEffectCopy (EffectQueue.cpp:369–379), including EffectRef overload. */
 	createEffectCopy(oldfx, opcode, param1, param2) {
-		if (opcode === 0xffffffff) return null;
+		const op =
+			typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
+		if (op === 0xffffffff || op < 0) return null;
 		const fx = oldfx.clone();
-		fx.Opcode = opcode;
+		fx.Opcode = op;
 		fx.Parameter1 = param1;
 		fx.Parameter2 = param2;
 		return fx;
@@ -447,7 +451,7 @@ export class EffectQueue {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
-			if (fx.Resource !== resource) continue;
+			if (!resRefEquals(fx.Resource, resource)) continue;
 			return fx;
 		}
 		return null;
@@ -490,7 +494,7 @@ export class EffectQueue {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
-			if (removed !== fx.SourceRef) continue;
+			if (!resRefEquals(removed, fx.SourceRef)) continue;
 			if (sourceFx && sourceFx === fx) continue;
 			return fx;
 		}
@@ -610,6 +614,8 @@ export class EffectQueue {
 
 	/** DecreaseParam1OfEffect (EffectQueue.cpp:2263–2280). */
 	decreaseParam1OfEffect(opcode, amount) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
+		if (opcode < 0) return false;
 		let found = false;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -775,15 +781,17 @@ export class EffectQueue {
 		}
 	}
 
-	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */
+	/** CountEffects (EffectQueue.cpp:2211–2234) — EffectRef overload and wildcards. */
 	countEffects(opcode, param1 = 0xffffffff, param2 = 0xffffffff, resource = "", source = "") {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
+		if (opcode < 0) return 0;
 		let cnt = 0;
 		for (const fx of this.effects) {
 			if (opcode !== 0xffffffff && fx.Opcode !== opcode) continue;
 			if (param1 !== 0xffffffff && fx.Parameter1 !== param1) continue;
 			if (param2 !== 0xffffffff && fx.Parameter2 !== param2) continue;
-			if (resource !== "" && fx.Resource !== resource) continue;
-			if (source !== "" && fx.SourceRef !== source) continue;
+			if (resource !== "" && !resRefEquals(fx.Resource, resource)) continue;
+			if (source !== "" && !resRefEquals(fx.SourceRef, source)) continue;
 			cnt++;
 		}
 		return cnt;
@@ -791,8 +799,10 @@ export class EffectQueue {
 
 	// --- removal (mark JUST_EXPIRED; Cleanup sweeps) ---
 
-	/** RemoveAllEffects(opcode) (EffectQueue.cpp:1321–1329). */
+	/** RemoveAllEffects (EffectQueue.cpp:1321–1329,1503–1510) — opcode/EffectRef. */
 	removeAllEffects(opcode) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
+		if (opcode < 0) return;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
@@ -810,7 +820,7 @@ export class EffectQueue {
 	removeAllEffectsBySource(removed) {
 		for (const fx of this.effects) {
 			if (!isLive(fx.TimingMode)) continue;
-			if (removed !== fx.SourceRef) continue;
+			if (!resRefEquals(removed, fx.SourceRef)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
 		const ownerActor = this.Owner?.getStat ? this.Owner : null;
@@ -819,6 +829,9 @@ export class EffectQueue {
 		const spell = this.svc().getSpell?.(removed, true);
 		if (!spell) return; // can be hit until all the iwd2 clabs are implemented
 		// upstream Log(WARNING) if ext_headers.length > 1 (removing only the first)
+		if (spell.ext_headers.length > 1) {
+			Log(LogLevel.WARNING, "EffectQueue", "Spell {} has more than one extended header, removing only first!", removed);
+		}
 		const sph = spell.getExtHeader(0);
 		if (!sph) return; // some iwd2 clabs are only markers
 		for (const origfx of sph.features) {
@@ -828,6 +841,7 @@ export class EffectQueue {
 			const fx = this.createEffectCopy(origfx, origfx.Opcode, origfx.Parameter1, origfx.Parameter2);
 			if (!fx) continue;
 			fx.Parameter1 = (0xffffffff - fx.Parameter1) >>> 0; // over/underflow intentional
+			Log(LogLevel.DEBUG, "EffectQueue", "Manually removing effect {} (from {})", fx.Opcode, removed);
 			this.applyEffect(ownerActor, fx, 1, 0);
 		}
 		this.svc().freeSpell?.(spell, removed, false);
@@ -852,7 +866,7 @@ export class EffectQueue {
 				)
 					continue;
 			}
-			if (removed !== fx.SourceRef) continue;
+			if (!resRefEquals(removed, fx.SourceRef)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
 	}
@@ -865,13 +879,14 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllEffectsWithResource (EffectQueue.cpp:1513–1524). */
+	/** RemoveAllEffectsWithResource (EffectQueue.cpp:1513–1531). */
 	removeAllEffectsWithResource(opcode, resource) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
 		if (opcode < 0) return;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
-			if (fx.Resource !== resource) continue;
+			if (!resRefEquals(fx.Resource, resource)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
 	}
@@ -885,7 +900,7 @@ export class EffectQueue {
 		let removed = "";
 		for (const fx of this.effects) {
 			if (fx.Power > level) continue;
-			if (removed && removed !== fx.SourceRef) continue;
+			if (removed && !resRefEquals(removed, fx.SourceRef)) continue;
 			if (flags & RL.MATCHSCHOOL && fx.PrimaryType !== match) continue;
 			if (flags & RL.MATCHSECTYPE && fx.SecondaryType !== match) continue;
 			// if dispellable was not set, or the effect is dispellable, remove it
@@ -901,8 +916,9 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllEffectsWithParam (EffectQueue.cpp:1572–1585) — param1=false matches Parameter2. */
+	/** RemoveAllEffectsWithParam (EffectQueue.cpp:1572–1598) — param1=false matches Parameter2. */
 	removeAllEffectsWithParam(opcode, param, param1 = false) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
 		if (opcode < 0) return;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -919,25 +935,27 @@ export class EffectQueue {
 		this.removeAllEffectsWithParam(this.svc().resolveEffect(effectReference), param1, true);
 	}
 
-	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587–1601). */
+	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1601–1619). */
 	removeAllEffectsWithParamAndResource(opcode, param2, resource) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
 		if (opcode < 0) return;
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter2 !== param2) continue;
-			if (resource && fx.Resource !== resource) continue;
+			if (resource && !resRefEquals(fx.Resource, resource)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 		}
 	}
 
-	/** RemoveEquippingEffects (EffectQueue.cpp:1396–1409). */
+	/** RemoveEquippingEffects (EffectQueue.cpp:1396–1408). */
 	removeEquippingEffects(slotCode) {
 		let removed = false;
 		for (const fx of this.effects) {
-			if (fx.InventorySlot !== slotCode) continue;
-			if ((fx.TimingMode & 0xff) !== FX_DURATION.INSTANT_WHILE_EQUIPPED) continue;
+			if (!isEquipped(fx.TimingMode)) continue;
+			if (slotCode !== 0xffffffff && fx.InventorySlot !== (slotCode | 0)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+			this.removeBonusMemorizations(fx);
 			removed = true;
 		}
 		return removed;
@@ -975,7 +993,7 @@ export class EffectQueue {
 	 * injected; the timing law (first-apply preparation, delayed trigger,
 	 * duration expiry, result handling) is ported 1:1.
 	 */
-	applyEffect(target, fx, first_apply = 0, resistance = 0) {
+	applyEffect(target, fx, first_apply = 0, resistance = 1) {
 		const s = this.svc();
 		if (fx.TimingMode === FX_DURATION.JUST_EXPIRED) return FX_RESULT.NOT_APPLIED;
 		if (fx.Opcode >= MAX_EFFECTS) {
@@ -1047,6 +1065,7 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
+				Log(LogLevel.ERROR, "EffectQueue", "Unknown delay type: {} (from {})", delayType(fx.TimingMode & 0xff), fx.TimingMode);
 				break;
 		}
 
@@ -1096,7 +1115,7 @@ export class EffectQueue {
 		// tobex SF_LIMIT_EFFECT_STACKING (0x800000)
 		if (
 			fx.SavingThrowType & 0x800000 &&
-			s.hasOpcodeWithSource(target, fx.Opcode, fx.SourceRef, fx)
+			target?.fxqueue?.hasOpcodeWithSource(fx.Opcode, fx.SourceRef, fx)
 		) {
 			res = FX_RESULT.APPLIED; // skip execution, keep around
 		} else {
@@ -1118,6 +1137,7 @@ export class EffectQueue {
 				}
 				break;
 			default:
+				Log(LogLevel.ERROR, "EffectQueue", "Unknown effect result '{}', aborting ...", res);
 				break;
 		}
 		return res;
@@ -1128,7 +1148,7 @@ export class EffectQueue {
 		const { opcodeFlags } = this.svc();
 		for (const fx of this.effects) {
 			const first = opcodeFlags(fx.Opcode) & EFFECT_FLAGS.REINIT_ON_LOAD ? 1 : 0;
-			this.applyEffect(target, fx, first, 0);
+			this.applyEffect(target, fx, first, 1);
 		}
 	}
 
@@ -1280,10 +1300,25 @@ export class EffectQueue {
 				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
 			) {
 				fx.Parameter1 = 0; // evasion: no damage
+				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — unverified, mechanically translated. */
+				if (!fx.SourceRef || fx.SourceType !== 2) {
+					s.displayConstantStringName(actor, HCStrings.Evaded2);
+				} else {
+					const spell = s.getSpell(fx.SourceRef, true);
+					if (!spell) {
+						Log(LogLevel.ERROR, "EffectQueue", "Evasion source spell '{}' is missing", fx.SourceRef);
+					} else {
+						const resourceName = s.getString?.(spell.SpellName) ?? "";
+						if (s.setDictionaryValue) s.setDictionaryValue("RESOURCE", resourceName);
+						else s.setDictionary?.({ RESOURCE: resourceName });
+						s.displayConstantStringName(actor, HCStrings.Evaded1);
+					}
+				}
 				return FX_RESULT.NOT_APPLIED;
 			}
 			fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
 		} else if (saved) {
+			Log(LogLevel.MESSAGE, "EffectQueue", "{} saved against effect: {}", actor.getName?.() ?? "unknown", s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode);
 			return FX_RESULT.NOT_APPLIED;
 		} else {
 			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
@@ -1297,6 +1332,7 @@ export class EffectQueue {
 
 	/** BonusForParam2 (EffectQueue.cpp:1942–1952) — sum Parameter1 of matching live effects. */
 	bonusForParam2(opcode, param2) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
 		if (opcode < 0) return 0;
 		let sum = 0;
 		for (const fx of this.effects) {
@@ -1310,6 +1346,7 @@ export class EffectQueue {
 
 	/** MaxParam1 (EffectQueue.cpp:1964–1978) — extreme signed Parameter1 of matching live effects. */
 	maxParam1(opcode, positive) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
 		if (opcode < 0) return 0;
 		let max = 0;
 		for (const fx of this.effects) {
@@ -1323,6 +1360,7 @@ export class EffectQueue {
 
 	/** BonusAgainstCreature (EffectQueue.cpp:1890–1930) — ids-targeted bonus sum. */
 	bonusAgainstCreature(opcode, actor) {
+		if (typeof opcode !== "number") opcode = this.svc().resolveEffect(opcode);
 		if (opcode < 0) return 0;
 		let sum = 0;
 		for (const fx of this.effects) {
@@ -1387,6 +1425,11 @@ export class EffectQueue {
 		} else if (this.Owner) {
 			fx.CasterID = this.Owner.getGlobalID();
 			fx.setSourcePosition(this.Owner.Pos);
+		}
+		/** AddEffect caster-level fallback (EffectQueue.cpp:478–486) — unverified, mechanically translated. */
+		if (!fx.CasterLevel) {
+			const caster = s.getCasterObject?.(fx);
+			if (caster?.getAnyActiveCasterLevel) fx.CasterLevel = caster.getAnyActiveCasterLevel();
 		}
 		let targetType = fx.Target;
 		if (
@@ -1467,6 +1510,7 @@ export class EffectQueue {
 				return FX_RESULT.APPLIED;
 			}
 			default:
+				Log(LogLevel.MESSAGE, "EffectQueue", "Unknown FX target type: {} ({})", targetType, fx.Target);
 				return FX_RESULT.ABORT;
 		}
 	}
@@ -1642,7 +1686,7 @@ export class EffectQueue {
 	}
 
 	/** AddWeaponEffects (EffectQueue.cpp:2020–2040) — mechanical port, unverified. */
-	addWeaponEffects(fxqueue, fxRef, param2) {
+	addWeaponEffects(fxqueue, fxRef, param2 = 1) {
 		const opcode = this.svc().resolveEffect(fxRef);
 		if (opcode < 0) return;
 		const p = new Point(-1, -1);
@@ -1879,16 +1923,20 @@ export class EffectQueue {
 		}
 	}
 
-	/** dump (EffectQueue.cpp:2155–2171) — mechanical port, unverified. */
-	dump(print) {
+	/** dump (EffectQueue.cpp:2155–2170). */
+	dump(print = true) {
 		let buffer = "EFFECT QUEUE:\n";
 		let i = 0;
 		for (const fx of this.effects) {
-			if (fx.Opcode >= MAX_EFFECTS) return buffer;
+			if (fx.Opcode >= MAX_EFFECTS) {
+				Log(LogLevel.FATAL, "EffectQueue", "Encountered opcode off the charts: {}! Report this immediately!", fx.Opcode);
+				return buffer;
+			}
 			const desc = this.svc().getOpcodeDesc(fx.Opcode);
 			const opcodeName = desc?.name ?? "unknown opcode";
 			buffer += ` ${i++}: 0x${fx.Opcode.toString(16)}: ${opcodeName} (${fx.Parameter1}, ${fx.Parameter2}) S:${fx.SourceRef}\n`;
 		}
+		if (print) Log(LogLevel.DEBUG, "EffectQueue", "{}", buffer);
 		return buffer;
 	}
 

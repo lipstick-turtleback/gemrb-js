@@ -4811,6 +4811,12 @@ function fxCrash() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_unknown (FXOpcodes.cpp:8667–8671) — unverified, mechanically translated. */
+function fxUnknown(_owner, _target, fx) {
+	log(LogLevel.ERROR, "FXOpcodes", "fx_unknown({}): P1: {} P2: {} ResRef: {}", fx.Opcode, fx.Parameter1, fx.Parameter2, fx.Resource);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // MaybeTransformTo (FXOpcodes.cpp:3701) — an expiring create-item effect becomes
 // a delayed remove-item effect inheriting the parameters.
 function maybeTransformTo(fx, ref, ctx) {
@@ -5439,12 +5445,12 @@ export function buildFxOpcodes(ctx = {}) {
 		),
 		makeEffectDesc("MoveToArea", wrap(fxMoveToArea), EFFECT_FLAGS.REINIT_ON_LOAD),
 		makeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),
-		makeEffectDesc("CharismaModifier", wrap(makeMainStatModifier(IE.IE_CHR, chrPre)), 0),
-		makeEffectDesc("ConstitutionModifier", wrap(makeMainStatModifier(IE.IE_CON)), 0),
-		makeEffectDesc("DexterityModifier", wrap(makeMainStatModifier(IE.IE_DEX, dexPre)), 0),
-		makeEffectDesc("IntelligenceModifier", wrap(makeMainStatModifier(IE.IE_INT)), 0),
-		makeEffectDesc("StrengthModifier", wrap(makeMainStatModifier(IE.IE_STR, strPre)), 0),
-		makeEffectDesc("WisdomModifier", wrap(makeMainStatModifier(IE.IE_WIS)), 0),
+		makeEffectDesc("CharismaModifier", wrap(makeMainStatModifier(IE.IE_CHR, chrPre)), UNDO),
+		makeEffectDesc("ConstitutionModifier", wrap(makeMainStatModifier(IE.IE_CON)), UNDO),
+		makeEffectDesc("DexterityModifier", wrap(makeMainStatModifier(IE.IE_DEX, dexPre)), UNDO),
+		makeEffectDesc("IntelligenceModifier", wrap(makeMainStatModifier(IE.IE_INT)), UNDO),
+		makeEffectDesc("StrengthModifier", wrap(makeMainStatModifier(IE.IE_STR, strPre)), UNDO),
+		makeEffectDesc("WisdomModifier", wrap(makeMainStatModifier(IE.IE_WIS)), UNDO),
 		// fx_generic_effect (FXOpcodes.cpp) — handled elsewhere, just sticks
 		makeEffectDesc(
 			"ACVsCreatureType",
@@ -5608,7 +5614,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ExperienceModifier", wrap(fxExperience), 0),
 		makeEffectDesc("ExploreModifier", wrap(fxExplore), 0),
 		makeEffectDesc("AuraCleansingModifier", wrap(fxAuraCleansing), 0),
-		makeEffectDesc("MoraleBreakModifier", wrap(fxMoraleBreak), 0),
+		makeEffectDesc("MoraleBreakModifier", wrap(fxMoraleBreak), UNDO),
 		makeEffectDesc("GoldModifier", wrap(fxGold), 0),
 		makeEffectDesc("ReputationModifier", wrap(fxReputation), 0),
 		makeEffectDesc("MeleeHitModifier", wrap(fxMeleeHit), 0),
@@ -5685,7 +5691,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("CriticalMissModifier", wrap(fxGenericEffect), 0),
 		makeEffectDesc("IgnoreReputationBreakingPoint", wrap(fxGenericEffect), 0),
 		makeEffectDesc("Cure:Invisible2", wrap(fxCureInvisible), 0),
-		makeEffectDesc("ModifyGlobalVariable", wrap(fxModifyGlobalVariable), 0),
+		makeEffectDesc("ModifyGlobalVariable", wrap(fxModifyGlobalVariable), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("ModifyLocalVariable", wrap(fxModifyLocalVariable), 0),
 		makeEffectDesc("Spell:Remove", wrap(fxRemoveSpell), 0),
 		makeEffectDesc("Spell:Learn", wrap(fxLearnSpell), 0),
@@ -5708,8 +5714,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ChangeCritical", wrap(fxGenericEffect), 0),
 		makeEffectDesc("DamageVsCreature", wrap(fxGenericEffect), 0),
 		makeEffectDesc("EnchantmentVsCreatureType", wrap(fxGenericEffect), 0),
-		makeEffectDesc("SummonCreature", wrap(fxSummonCreature), 0),
-		makeEffectDesc("UnsummonCreature", wrap(fxUnsummonCreature), 0),
+		makeEffectDesc("SummonCreature", wrap(fxSummonCreature), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("UnsummonCreature", wrap(fxUnsummonCreature), EFFECT_FLAGS.NO_LEVEL_CHECK),
 		makeEffectDesc("PauseTarget", wrap(fxPauseTarget), 0),
 		makeEffectDesc("State:Set", wrap(fxSetState), 0),
 		makeEffectDesc("State:Berserk", wrap(fxSetBerserk), 0),
@@ -5718,7 +5724,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("InvisibleDetection", wrap(fxSeeInvisible), 0),
 		makeEffectDesc("Reveal:Creatures", wrap(fxRevealCreatures), 0),
 		makeEffectDesc("PortraitChange", wrap(fxPortraitChange), 0),
-		makeEffectDesc("Reveal:Area", wrap(fxRevealArea), 0),
+		makeEffectDesc("Reveal:Area", wrap(fxRevealArea), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("Reveal:Magic", wrap(fxRevealMagic), 0),
 		makeEffectDesc("Reveal:Tracks", wrap(fxRevealTracks), 0),
 		makeEffectDesc("DetectAlignment", wrap(fxDetectAlignment), 0),
@@ -5769,7 +5775,7 @@ export function buildFxOpcodes(ctx = {}) {
 			wrap(fxActivateSpellSequencer),
 			EFFECT_FLAGS.PRESET_TARGET,
 		),
-		makeEffectDesc("RemoveProjectile", wrap(fxRemoveProjectile), 0),
+		makeEffectDesc("RemoveProjectile", wrap(fxRemoveProjectile), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("MonsterSummoning", wrap(fxMonsterSummoning), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("RestoreSpells", wrap(fxRestoreSpells), 0),
 		makeEffectDesc("IWDEEMonsterSummoning", wrap(fxIwdeeMonsterSummoning), EFFECT_FLAGS.NO_ACTOR),
@@ -5789,7 +5795,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Unlock", wrap(fxKnock), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("CastingGlow", wrap(fxCastingGlow), 0),
 		makeEffectDesc("CastingGlow2", wrap(fxCastingGlow), 0),
-		makeEffectDesc("IWDVisualSpellHit", wrap(fxIwdVisualSpellHit), 0),
+		makeEffectDesc("IWDVisualSpellHit", wrap(fxIwdVisualSpellHit), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("DrainItems", wrap(fxDrainItems), 0),
 		makeEffectDesc("DrainSpells", wrap(fxDrainSpells), 0),
 		makeEffectDesc("RemoveCreature", wrap(fxRemoveCreature), EFFECT_FLAGS.NO_ACTOR),
@@ -5820,14 +5826,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("SetTrap", wrap(fxSetTrap), 0),
 		makeEffectDesc("AlterAnimation", wrap(fxAlterAnimation), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("CutScene2", wrap(fxCutScene2), EFFECT_FLAGS.NO_ACTOR),
-		makeEffectDesc("Usability:ItemUsability", wrap(fxItemUsability), 0),
+		makeEffectDesc("Usability:ItemUsability", wrap(fxItemUsability), EFFECT_FLAGS.NO_LEVEL_CHECK),
 		makeEffectDesc("ModalStateCheck", wrap(fxModalStateCheck), 0),
 		makeEffectDesc("FindTraps", wrap(fxFindTraps), 0),
 		makeEffectDesc("*Crash*", wrap(fxCrash), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("MakeUnselectable", wrap(fxCrash), 0),
 		makeEffectDesc("Spell:ApplySpellOnMove", wrap(fxCrash), 0),
 		makeEffectDesc("DisplayEyesOverlay", wrap(fxCrash), 0),
-		makeEffectDesc("Unknown", wrap(fxCrash), 0),
+		makeEffectDesc("Unknown", wrap(fxUnknown), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("Item:CreateDays", wrap(fxCreateItemDays), 0),
 		makeEffectDesc("Item:CreateMagic", wrap(fxCreateMagicItem), 0),
 		makeEffectDesc("Item:CreateInSlot", wrap(fxCreateItemInSlot), 0),

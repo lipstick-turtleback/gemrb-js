@@ -38,6 +38,7 @@ import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
+import { TileProperty } from "../TileProps.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { getWindow } from "./GUIScriptInterface.js";
 import { View, ViewFlags } from "./View.js";
@@ -81,6 +82,14 @@ export const TargetMode = Object.freeze({
 const EF_RESETTARGET = 2048; // Interface.h:165
 const EF_ACTION = 8; // Interface.h:157
 const DNJ_BIRD = 1; // ie_stats.h — DONOTJUMP value for birds
+const DEBUG_SHOW_SEARCHMAP = 0x20; // Map.h:235
+const DEBUG_SHOW_MATERIALMAP = 0x40; // Map.h:236
+const DEBUG_SHOW_HEIGHTMAP = 0x80; // Map.h:237
+const DEBUG_SHOW_LIGHTMAP = 0x100; // Map.h:238
+const DEBUG_SHOW_MAPS_ALL = DEBUG_SHOW_SEARCHMAP | DEBUG_SHOW_MATERIALMAP | DEBUG_SHOW_HEIGHTMAP | DEBUG_SHOW_LIGHTMAP;
+
+/** ActorDump (GameControl.h:143–144). */
+export const ActorDump = Object.freeze({ Anims: 0, Stats: 1 });
 
 // Scroll direction bits (GameControl.h:70–73).
 export const SCROLL_LEFT = 1 << 0;
@@ -90,6 +99,9 @@ export const SCROLL_DOWN = 1 << 3;
 
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
+	static DebugFlags = 0; // GameControl.h:88
+	static DebugPropVal = 0; // GameControl.h:89
+
 	constructor(frame = new Region(), services = {}) {
 		super(frame);
 		this.services = services;
@@ -905,6 +917,56 @@ export class GameControl extends View {
 		return this.services.onCheatKeyRelease?.(this, key, mod) ?? false;
 	}
 
+	/** DumpActorInfo (GameControl.cpp:842–873) — unverified, mechanically translated. */
+	dumpActorInfo(dump, area) {
+		if (!area) {
+			Log(LogLevel.ERROR, "GameControl", "DumpActorInfo: no current area");
+			return;
+		}
+		const mouse = this.gameMousePos();
+		let actor = area.getActorByGlobalID?.(this.lastActorID) ?? area.getActorAt?.(mouse, 0);
+		if (!actor) {
+			for (let i = area.getActorCount(true) - 1; i >= 0; i--) {
+				const candidate = area.getActor(i, true);
+				if (candidate?.isOver?.(mouse)) {
+					actor = candidate;
+					break;
+				}
+			}
+		}
+		if (!actor) {
+			Log(LogLevel.DEBUG, "GameControl", "DumpActorInfo: no actor at {}", mouse);
+			return;
+		}
+		if (dump === ActorDump.Stats) Log(LogLevel.MESSAGE, "GameControl", "{}", actor.dump());
+		else if (dump === ActorDump.Anims) {
+			const anims = actor.getAnims?.();
+			if (!anims) {
+				Log(LogLevel.ERROR, "GameControl", "DumpActorInfo: {} has no animations", actor.getScriptName?.());
+				return;
+			}
+			Log(LogLevel.MESSAGE, "GameControl", "Anim ID: {:#x}", anims.getAnimationID());
+			Log(LogLevel.MESSAGE, "GameControl", "BloodColor: {}", anims.getBloodColor());
+			Log(LogLevel.MESSAGE, "GameControl", "Flags: {:#x}", anims.getFlags());
+		}
+	}
+
+	/** DebugPaint (GameControl.cpp:1501–1521) — unverified, mechanically translated. */
+	debugPaint(point, sample) {
+		if (!(GameControl.DebugFlags & DEBUG_SHOW_MAPS_ALL)) return;
+		const area = this.currentArea();
+		if (!area) {
+			Log(LogLevel.ERROR, "GameControl", "DebugPaint: no current area");
+			return;
+		}
+		let property = TileProperty.SEARCH_MAP;
+		if (GameControl.DebugFlags & DEBUG_SHOW_MATERIALMAP) property = TileProperty.MATERIAL;
+		else if (GameControl.DebugFlags & DEBUG_SHOW_HEIGHTMAP) property = TileProperty.ELEVATION;
+		else if (GameControl.DebugFlags & DEBUG_SHOW_LIGHTMAP) property = TileProperty.LIGHTING;
+		if (sample) GameControl.DebugPropVal = area.tileProps.queryTileProp(point, property);
+		else area.tileProps.setTileProp(point, property, GameControl.DebugPropVal);
+	}
+
 	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
 	onControllerButtonDown(ce) {
 		switch (ce.button) {
@@ -1106,7 +1168,8 @@ export class GameControl extends View {
 	onMouseDrag(point, event) {
 		const { me } = this.#mouseArgs(point, event);
 		if ((me.mod ?? 0) & GEM_MOD.CTRL) {
-			this.services.debugPaint?.(this, me, false);
+			const p = this.convertPointFromScreen(new Point(me.x, me.y));
+			this.debugPaint(new Point(p.x + this.viewport.x, p.y + this.viewport.y), false);
 			return true;
 		}
 		// at closer zoom, mouse and move speed may not be colinear due to hitting almost 0
@@ -1165,7 +1228,8 @@ export class GameControl extends View {
 	onMouseUp(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) {
-			this.services.debugPaint?.(this, me, me.button === GEM_MB.MENU);
+			const p = this.convertPointFromScreen(new Point(me.x, me.y));
+			this.debugPaint(new Point(p.x + this.viewport.x, p.y + this.viewport.y), me.button === GEM_MB.MENU);
 			return true;
 		}
 		// "heh, i found no better place"

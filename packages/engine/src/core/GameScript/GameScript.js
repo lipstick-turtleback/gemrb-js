@@ -17,11 +17,14 @@ import { bg2TimeStruct, ScriptableType } from "../Core.js";
 import { DebugMode, inDebugMode } from "../Debug.js";
 import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { BitOp, GFFlags } from "../globals.js";
+import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { Journal } from "../Journal.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log as Log, logData } from "../Logging/Logging.js";
+import { Point, Region } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
+import { defineStringUnion } from "./ActionParams.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
 import { ParseBCS } from "./ParseBCS.js";
 import {
@@ -37,6 +40,8 @@ import {
 	AF_NONE,
 	AF_SCR_INSTANT,
 	AF_SLEEP,
+	MAX_NESTING,
+	MAX_OBJECT_FIELDS,
 	MAX_TRIGGERS,
 	TF_NEGATE,
 	TF_SAVED,
@@ -64,13 +69,114 @@ export function scriptDebugLog(bit, message, ...args) {
 	Log(LogLevel.DEBUG, "GameScript", message, ...args);
 }
 
-/** Object selector → short text for logs (Object::dump role, GameScript.cpp:2357). */
-export function describeObject(object) {
-	if (!object) return "<NULL>";
-	if (object.objectName) return `"${object.objectName}"`;
-	const filters = object.objectFilters?.filter(Boolean) ?? [];
-	const fields = object.objectFields?.filter(Boolean) ?? [];
-	return `[${[...filters.map((f) => `filter ${f}`), ...fields.map((f) => `ids ${f}`)].join(" ")}]`;
+/** Object (GameScript.h:121–139) — unverified, mechanically translated. */
+export function makeObject() {
+	const object = {
+		objectFields: Array(MAX_OBJECT_FIELDS).fill(0),
+		objectFilters: Array(MAX_NESTING).fill(0),
+		objectRect: new Region(),
+		objectName: "",
+	};
+	for (const alias of ["objectNameVar", "objectNameRef"]) {
+		Object.defineProperty(object, alias, {
+			get() {
+				return this.objectName.slice(0, alias === "objectNameVar" ? IE_VARIABLE_SIZE : RESREF_SIZE);
+			},
+			set(value) {
+				this.objectName = value;
+			},
+			enumerable: alias === "objectNameVar",
+			configurable: true,
+		});
+	}
+	return object;
+}
+
+/** Trigger (GameScript.h:141–168) — unverified, mechanically translated. */
+export function makeTrigger() {
+	return defineStringUnion({
+		triggerID: 0,
+		int0Parameter: 0,
+		flags: 0,
+		int1Parameter: 0,
+		int2Parameter: 0,
+		pointParameter: new Point(),
+		objectParameter: null,
+		string0Parameter: "",
+		string1Parameter: "",
+	});
+}
+
+/** Action::MakeAction (GameScript.cpp:2377–2381) — unverified, mechanically translated. */
+export function makeAction() {
+	return defineStringUnion({
+		actionID: 0,
+		objects: [null, null, null],
+		int0Parameter: 0,
+		pointParameter: new Point(),
+		int1Parameter: 0,
+		int2Parameter: 0,
+		string0Parameter: "",
+		string1Parameter: "",
+		flags: 0,
+	});
+}
+
+// TODO(unverified): Canary::AssertCanary calls (GameScript.cpp:2319,2360,2384) have no JS lifetime analogue.
+/** Object::dump (GameScript.cpp:2318–2339) — unverified, mechanically translated. */
+export function dumpObject(object, print = true) {
+	let buffer;
+	if (object.objectName?.[0]) {
+		buffer = `Object: ${object.objectName}\n`;
+		if (print) Log(LogLevel.DEBUG, "GameScript", "{}", buffer);
+		return buffer;
+	}
+	buffer = `IDS Targeting: ${object.objectFields.map((field) => `${field} `).join("")}\n`;
+	buffer += `Filters: ${object.objectFilters.map((filter) => `${filter} `).join("")}\n`;
+	if (print) Log(LogLevel.DEBUG, "GameScript", "{}", buffer);
+	return buffer;
+}
+
+/** Object::isNull (GameScript.cpp:2342–2356) — unverified, mechanically translated. */
+export function objectIsNull(object, objectFieldsCount = 7) {
+	if (object.objectName?.[0]) return false;
+	if (object.objectFilters[0]) return false;
+	for (let i = 0; i < objectFieldsCount; i++) {
+		if (object.objectFields[i]) return false;
+	}
+	return true;
+}
+
+/** Trigger::dump (GameScript.cpp:2358–2375) — unverified, mechanically translated. */
+export function dumpTrigger(trigger) {
+	const point = trigger.pointParameter;
+	let buffer = `Trigger: ${trigger.triggerID}\n`;
+	buffer += `Int parameters: ${trigger.int0Parameter} ${trigger.int1Parameter} ${trigger.int2Parameter}\n`;
+	buffer += `Point: (${point.x}, ${point.y})\n`;
+	buffer += `String0: ${trigger.string0Parameter}\n`;
+	buffer += `String1: ${trigger.string1Parameter}\n`;
+	buffer += trigger.objectParameter ? dumpObject(trigger.objectParameter, false) : "No object\n";
+	buffer += "\n";
+	Log(LogLevel.DEBUG, "GameScript", "{}", buffer);
+	return buffer;
+}
+
+/** Action::dump (GameScript.cpp:2383–2402) — unverified, mechanically translated. */
+export function dumpAction(action) {
+	const point = action.pointParameter;
+	let buffer = `Int0: ${action.int0Parameter}, Int1: ${action.int1Parameter}, Int2: ${action.int2Parameter}\n`;
+	buffer += `String0: ${action.string0Parameter}, String1: ${action.string1Parameter}\n`;
+	buffer += `Point: (${point.x}, ${point.y})\n`;
+	for (let i = 0; i < 3; i++) {
+		buffer += action.objects[i]
+			? `${i + 1}. ${dumpObject(action.objects[i], false)}`
+			: `${i + 1}. Object - NULL\n`;
+	}
+	// TODO(unverified): Action::dump refcount (GameScript.cpp:2399) is unavailable with JS GC; omit that debug-only field.
+	Log(LogLevel.WARNING, "GameScript", "Action::dump cannot report the C++ shared_ptr refcount");
+	buffer += `actionID: ${action.actionID}\n`;
+	Log(LogLevel.DEBUG, "GameScript", "{}", buffer);
+	return buffer;
 }
 
 /** JSON-friendly action payload for logs (PrintAction role, GameScript.cpp:1559). */
@@ -78,7 +184,7 @@ function actionLogData(name, sender, action) {
 	return {
 		action: name,
 		sender: sender?.getScriptName?.() || null,
-		objects: action.objects?.map((o) => (o ? describeObject(o) : null)) ?? [],
+		objects: action.objects?.map((o) => (o ? dumpObject(o, false) : null)) ?? [],
 		int: [action.int0Parameter, action.int1Parameter, action.int2Parameter],
 		str: [action.string0Parameter, action.string1Parameter].filter(Boolean),
 		point: action.pointParameter ? [action.pointParameter.x, action.pointParameter.y] : null,
@@ -213,19 +319,25 @@ export class ScriptRuntime {
 		return Boolean(this.triggerFlags[id] & TF_SAVED);
 	}
 
-	/** CacheScript and constructor (GameScript.cpp:1804–1809,1816–1849). */
-	createScript(name, owner, level, ai = false) {
+	/** CacheScript (GameScript.cpp:1816–1849) — unverified, mechanically translated. */
+	cacheScript(name, ai = false) {
 		// ResRef comparison folds case, and the cache key excludes the resource type.
 		const key = name.toLowerCase();
-		let script = this.bcsCache.getResource(key);
-		if (!script) {
-			const type = ai ? SClassID.IE_BS_CLASS_ID : SClassID.IE_BCS_CLASS_ID;
-			const stream = this.readScriptStream(name, type);
-			if (stream) script = this.parser.readScript(stream);
-			if (script) this.bcsCache.setAt(key, script);
-		}
-		const instance = new GameScript(name, owner, script, this);
-		instance.scriptlevel = level;
+		const cachedScript = this.bcsCache.getResource(key);
+		if (cachedScript) return cachedScript;
+		const type = ai ? SClassID.IE_BS_CLASS_ID : SClassID.IE_BCS_CLASS_ID;
+		const stream = this.readScriptStream(name, type);
+		if (!stream) return null;
+		const script = this.parser.readScript(stream);
+		if (script) this.bcsCache.setAt(key, script);
+		return script;
+	}
+
+	/** createScript (GameScript.cpp:1804–1809) — unverified, mechanically translated. */
+	createScript(name, owner, level = 0, ai = false) {
+		const key = name.toLowerCase();
+		const script = this.cacheScript(name, ai);
+		const instance = new GameScript(name, owner, script, this, level);
 		if (script) instance.releaseCachedScript = () => this.bcsCache.decRef(key, true);
 		return instance;
 	}
@@ -393,7 +505,7 @@ export class ScriptRuntime {
 				if (!(filter >= 21 && filter < 27))
 					this.log(
 						"error",
-						`ActionOverride failed: target ${describeObject(overrider)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
+						`ActionOverride failed: target ${dumpObject(overrider, false)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
 					);
 			}
 			return;
@@ -437,7 +549,7 @@ export class ScriptRuntime {
 			) {
 				this.log(
 					"warning",
-					`${actionName}: target ${describeObject(targetObject)} not found (sender ${sender.getScriptName?.() || sender.Type})`,
+					`${actionName}: target ${dumpObject(targetObject, false)} not found (sender ${sender.getScriptName?.() || sender.Type})`,
 				);
 			}
 		}
@@ -475,11 +587,13 @@ export class ScriptRuntime {
 }
 
 export class GameScript {
-	constructor(name, owner, script, runtime) {
+	/** GameScript (GameScript.cpp:1804–1809) — unverified, mechanically translated. */
+	constructor(name, owner, script, runtime, scriptLevel = 0) {
 		this.name = name;
 		this.owner = owner;
 		this.script = script;
 		this.runtime = runtime;
+		this.scriptlevel = scriptLevel;
 		this.lastResponseBlock = -1;
 		this.running = false;
 		this.dead = false;
@@ -548,18 +662,13 @@ export class GameScript {
 			const target = this.runtime.matching.getScriptableFromObject(sender, firstAction.objects[1]);
 			if (!target) {
 				// GemRB logs the bare message + dumps the object in CUTSCENE debug mode
-				// (GameScript.cpp:1970–1973); surface the cutscene + target inline so the
-				// missing runner is identifiable without a debugger.
+				// (GameScript.cpp:1970–1973); retain the cutscene and sender as context.
 				const obj = firstAction.objects[1];
-				const objDesc = obj?.objectName
-					? `"${obj.objectName}"`
-					: obj?.objectFields
-						? `filters [${obj.objectFilters?.join(".") ?? ""}], fields [${obj.objectFields.join(".")}]`
-						: "none";
 				this.runtime.log(
 					"error",
-					`Failed to find CutSceneID target in cutscene "${this.name}": object ${objDesc} not found (sender "${sender.getScriptName?.()}")`,
+					`Failed to find CutSceneID target in cutscene "${this.name}" (sender "${sender.getScriptName?.()}")`,
 				);
+				if (inDebugMode(DebugMode.CUTSCENE) && obj) dumpObject(obj);
 				continue;
 			}
 			this.runtime.setCutSceneRunner(target);
@@ -571,24 +680,5 @@ export class GameScript {
 			this.runtime.executeResponse(response, target);
 			target.releaseCurrentAction();
 		}
-	}
-
-	/** CacheScript (GameScript.cpp:1816–1849) — mechanical port, unverified (BCS cache seam). */
-	cacheScript(resRef, aIScript) {
-		const type = aIScript ? 0x40a /* IE_BS_CLASS_ID */ : 0x405 /* IE_BCS_CLASS_ID */;
-		const cachedScript = this.services.bcsCache?.getResource?.(resRef);
-		if (cachedScript) return cachedScript;
-		const stream = this.services.getResourceStream?.(resRef, type);
-		if (!stream) return null;
-		const line = stream.readLine?.(10) ?? "";
-		if (!line.startsWith("SC")) return null; // not a compiled script file
-		const newScript = this.services.bcsCache?.setAt?.(resRef) ?? { responseBlocks: [] };
-		while (true) {
-			const rB = this.readResponseBlock?.(stream);
-			if (!rB) break;
-			newScript.responseBlocks.push(rB);
-			stream.readLine?.(10);
-		}
-		return newScript;
 	}
 }

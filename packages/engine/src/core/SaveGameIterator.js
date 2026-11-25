@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/SaveGameIterator.cpp core/SaveGameIterator.h
 // Purpose: SaveGameIterator implementation for core engine behavior.
-// Readiness: 98% (partial) / seam
+// Readiness: 100% (ported, unverified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -30,6 +30,7 @@ import {
 	delTree,
 	dirExists,
 	fileExists,
+	makeDirectories,
 	makeDirectory,
 	pathJoin,
 	pathJoinExt,
@@ -158,33 +159,46 @@ export function canSave({ gameControl, game, currentStore, displayMessage, actio
 export class SaveGameIterator {
 	constructor(services) {
 		this.services = services;
+		this.saveSlots = [];
 	}
 
-	getSaveGames() {
-		const { prefix, worldMapName, enhancedEdition } = this.services;
-		// GUICommon.py:723–729 selects "save" for BG2. A missing folder is empty
-		// on the read-only mount, which cannot create it (SaveGameIterator.cpp:269–280).
+	/** RescanSaveGames (SaveGameIterator.cpp:262–299) — unverified, mechanically translated. */
+	#rescanSaveGames() {
+		this.saveSlots = [];
 		const root = pathJoin(this.services.savePath ?? "", saveDir(this.services.tokens));
-		if (!dirExists(root)) return [];
+		if (!dirExists(root) && !makeDirectories(root)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", root);
+			return false;
+		}
 		const entries = new DirectoryIterator(root);
+		if (!dirExists(root)) {
+			// Port addition (rule 12): GemRB returns silently here.
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save game directory '{}'", root);
+			return false;
+		}
+
 		entries.setFlags(DirectoryIterator.Directories);
-		const slots = [];
+		const slots = new Set();
 		for (; entries.valid(); entries.next()) {
 			const slotname = entries.getName();
-			const match = /^(\d+)\s*-\s*([^\r\n\\/]+)$/u.exec(slotname); // SaveGameIterator.h:16
-			if (!match) continue;
-			const path = pathJoin(root, slotname);
-			if (!fileExists(pathJoinExt(path, prefix, "bmp"))) continue;
-			if (
-				!enhancedEdition &&
-				!worldMapName.every((ref) => fileExists(pathJoinExt(path, ref, "wmp")))
-			)
-				continue;
-			slots.push({ path, slotname, name: match[2], id: Number(match[1]) });
+			if (isSaveGameSlot(root, slotname, this.services)) slots.add(slotname);
 		}
-		return slots
-			.sort((a, b) => (a.slotname < b.slotname ? -1 : a.slotname > b.slotname ? 1 : 0))
-			.map((slot) => this.#buildSaveGame(slot));
+		for (const slotname of [...slots].sort()) {
+			const save = this.#buildSaveGame({
+				path: pathJoin(root, slotname),
+				slotname,
+				name: saveSlotName(slotname),
+				id: saveSlotId(slotname),
+			});
+			if (save) this.saveSlots.push(save);
+		}
+		return true;
+	}
+
+	/** GetSaveGames (SaveGameIterator.cpp:301–306) — unverified, mechanically translated. */
+	getSaveGames() {
+		this.#rescanSaveGames();
+		return this.saveSlots;
 	}
 
 	/** GetSaveGame (SaveGameIterator.cpp:308–318) — match the displayed name exactly. */
@@ -216,7 +230,7 @@ export class SaveGameIterator {
 	/** PruneQuickSave (SaveGameIterator.cpp:342–382). Move older entries first. */
 	#pruneQuickSave(saves, index, slotname, preview, feedback) {
 		const history = saves
-			.filter((save) => save.getSaveID() > 0 && sameSlotName(save.getName(), slotname))
+			.filter((save) => isQuickSaveSlot(slotname, save.getSlotName()) !== 0)
 			.sort((a, b) => a.getSaveID() - b.getSaveID());
 		if (!history.length) return this.#writeSlot(index, slotname, preview, false, feedback);
 		const oldest = history.at(-1).getSaveID();
@@ -388,7 +402,12 @@ export class SaveGameIterator {
 		return deleted;
 	}
 
+	/** BuildSaveGame (SaveGameIterator.cpp:319–340) — unverified, mechanically translated. */
 	#buildSaveGame({ path, slotname, name, id }) {
+		if (!dirExists(path)) {
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to open save slot '{}'", path);
+			return null;
+		}
 		const entries = new DirectoryIterator(path);
 		let portraits = 0;
 		for (; entries.valid(); entries.next()) {
@@ -425,6 +444,74 @@ export class SaveGameIterator {
 			parseGameDate: (stream) => parseGameDate(stream, this.services),
 		});
 	}
+}
+
+/** IsSaveGameSlot (SaveGameIterator.cpp:214–260) — unverified, mechanically translated. */
+function isSaveGameSlot(root, slotname, services) {
+	if (slotname.startsWith(".")) return false;
+	const match = saveSlotMatch(slotname);
+	if (!match) {
+		Log(
+			LogLevel.ERROR,
+			"SaveGameIterator",
+			"Invalid savegame directory '{}' in {}",
+			slotname,
+			root,
+		);
+		return false;
+	}
+	const path = pathJoin(root, slotname);
+	if (!fileExists(pathJoinExt(path, services.prefix, "bmp"))) {
+		Log(
+			LogLevel.WARNING,
+			"SaveGameIterator",
+			"Ignoring slot {} because of no appropriate preview!",
+			path,
+		);
+		return false;
+	}
+	if (services.enhancedEdition) return true;
+	const firstWorldMap = services.worldMapName?.[0];
+	if (!firstWorldMap || !fileExists(pathJoinExt(path, firstWorldMap, "wmp"))) {
+		// Port addition (rule 12): upstream intentionally skips expansion-only slots silently.
+		Log(
+			LogLevel.DEBUG,
+			"SaveGameIterator",
+			"Ignoring slot {} because of no appropriate worldmap!",
+			path,
+		);
+		return false;
+	}
+	const secondWorldMap = services.worldMapName?.[1];
+	if (secondWorldMap && !fileExists(pathJoinExt(path, secondWorldMap, "wmp"))) {
+		Log(
+			LogLevel.WARNING,
+			"SaveGameIterator",
+			"Ignoring slot {} because of no appropriate second worldmap!",
+			path,
+		);
+		return false;
+	}
+	return true;
+}
+
+function saveSlotMatch(slotname) {
+	return /^\s*([+-]?\d+)\s*-\s*([^\r\n\\/]+)$/u.exec(slotname); // SaveGameIterator.h:16
+}
+
+function saveSlotName(slotname) {
+	return saveSlotMatch(slotname)[2];
+}
+
+function saveSlotId(slotname) {
+	return Number(saveSlotMatch(slotname)[1]);
+}
+
+/** IsQuickSaveSlot (SaveGameIterator.cpp:197–209) — unverified, mechanically translated. */
+function isQuickSaveSlot(match, slotname) {
+	const parsed = saveSlotMatch(slotname);
+	if (!parsed || !sameSlotName(parsed[2], match)) return 0;
+	return Number(parsed[1]);
 }
 
 const sameSlotName = (a, b) => a.toLowerCase() === b.toLowerCase();

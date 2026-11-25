@@ -19,11 +19,41 @@
 // Resolution is case-insensitive (stricmp), matching the upstream bsearch.
 
 import { EFFECT_FLAGS, MAX_EFFECTS } from "./EffectQueue.js";
+import { GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { error, LogLevel, log as Log } from "./Logging/Logging.js";
 
 /** EffectDesc (EffectQueue.h:118–142). */
 export function makeEffectDesc(name, fn, flags = 0, opcode = -1) {
 	return { name, fn, flags, opcode, strref: ieStrRef.INVALID };
+}
+
+/** Globals::Init efftext row scan (EffectQueue.cpp:108–118). */
+function lookupEffText(table, opcode) {
+	const validName = (name) => {
+		const text = String(name);
+		return /^[+-]?\d+$/.test(text) && Number(text) === opcode;
+	};
+	if (typeof table.getRowCount === "function") {
+		for (let row = table.getRowCount(); row-- > 0; ) {
+			if (validName(table.getRowName(row))) return table.queryFieldAsStrRef(row, 1);
+		}
+		return ieStrRef.INVALID;
+	}
+	if (table instanceof Map) {
+		if (table.has(opcode) && typeof table.get(opcode) === "number") return table.get(opcode);
+		for (const [name, strref] of table) {
+			if (validName(name)) return strref;
+		}
+		return ieStrRef.INVALID;
+	}
+	if (Array.isArray(table)) {
+		for (const row of table) {
+			if (Array.isArray(row) && validName(row[0])) return row[1] ?? ieStrRef.INVALID;
+		}
+		return ieStrRef.INVALID;
+	}
+	return table[opcode] ?? ieStrRef.INVALID;
 }
 
 /**
@@ -65,19 +95,22 @@ export class OpcodeRegistry {
 				if (!this._byName.has(key)) this._byName.set(key, d);
 			}
 		}
-		return this._byName.get(String(name).toUpperCase()) ?? null;
+		const desc = this._byName.get(String(name).toUpperCase()) ?? null;
+		if (!desc) Log(LogLevel.WARNING, "EffectQueue", "Couldn't assign effect: {}", name);
+		return desc;
 	}
 
 	/**
 	 * Globals::Init (EffectQueue.cpp:65–123) — bind opcode numbers from the
 	 * effects.ids symbol table. `effectsIds` maps opcode → name (Map, object, or
-	 * array of [opcode, name]). `efftext` (optional) maps opcode → display strref.
-	 * `hasFeature` resolves pstflags/iwd2fx.
+	 * array of [opcode, name]). `efftext` accepts table rows [opcode-name, strref]
+	 * or the host's opcode-keyed compatibility map. `hasFeature` resolves flags.
 	 */
 	init(effectsIds, options = {}) {
 		const { efftext = null, hasFeature = () => false, clear = false } = options;
-		this.pstflags = hasFeature(0x3d /* PST_STATE_FLAGS placeholder */);
-		this.iwd2fx = hasFeature(0x1000 /* ENHANCED_EFFECTS placeholder */);
+		this.pstflags = hasFeature(GFFlags.PST_STATE_FLAGS);
+		this.iwd2fx = hasFeature(GFFlags.ENHANCED_EFFECTS);
+		if (effectsIds == null) error("EffectQueue", "A critical scripting file is missing!");
 		if (clear) this.opcodes = new Array(MAX_EFFECTS).fill(null);
 
 		const entries =
@@ -87,23 +120,24 @@ export class OpcodeRegistry {
 					? effectsIds
 					: Object.entries(effectsIds).map(([k, v]) => [Number(k), v]);
 
-		for (const [opcode, name] of entries) {
+		for (const [opcode, rawName] of entries) {
 			const i = Number(opcode);
-			if (!Number.isInteger(i) || i < 0 || i >= MAX_EFFECTS) continue;
-			if (name == null || name === "") continue;
-			const desc = this.findEffect(name);
-			if (!desc) continue; // unregistered name — skipped (upstream asserts)
-			this.opcodes[i] = desc;
-			// reverse-link the opcode number (skip the *Crash* style '*' entries)
-			if (desc.opcode !== -1 && name[0] !== "*" && !clear) {
-				// clashing opcode — upstream errors; keep the first binding
+			if (!Number.isInteger(i) || i < 0 || i >= MAX_EFFECTS) {
+				Log(LogLevel.ERROR, "EffectQueue", "Invalid effect opcode '{}' for '{}'", opcode, rawName);
 				continue;
 			}
-			desc.opcode = i;
-			if (efftext) {
-				const strref = efftext.get ? efftext.get(i) : efftext[i];
-				desc.strref = strref !== undefined ? strref : ieStrRef.INVALID;
+			const name = String(rawName ?? "");
+			if (!name) continue;
+			const desc = this.findEffect(name);
+			if (!desc) error("EffectQueue", "A critical scripting file has an unregistered effect: {}", name);
+			this.opcodes[i] = { ...desc };
+			// reverse-link the opcode number (skip the *Crash* style '*' entries)
+			if (desc.opcode !== -1 && name[0] !== "*" && !clear) {
+				error("EffectQueue", "Clashing Opcodes FN: {} vs. {}, {}", i, desc.opcode, name);
 			}
+			desc.opcode = i;
+			this.opcodes[i].opcode = i;
+			if (efftext) this.opcodes[i].strref = lookupEffText(efftext, i);
 		}
 	}
 

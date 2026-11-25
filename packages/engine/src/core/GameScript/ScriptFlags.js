@@ -11,6 +11,8 @@
 
 export const ACF_MISSING_OBJECT = 0x2000; // GameScript.h:71
 export const ACF_PRECOMPILED = 0x4000; // GameScript.h:72
+/** ACF_FOLLOW_DONE (GameScript.h:73) — unverified, mechanically translated. */
+export const ACF_FOLLOW_DONE = 0x10000000;
 export const TF_MISSING_OBJECT = 8; // GameScript.h:83
 export const TF_PRECOMPILED = 16; // GameScript.h:84
 export const MAX_OBJECT_FIELDS = 10; // GameScript.h:86
@@ -26,6 +28,10 @@ export const MAX_ACTIONS = 500; // GameScript.h:338
 export const ACF_OVERRIDE = 1; // GameScript.h:69
 export const ACF_REALLOW_SCRIPTS = 0x1000; // GameScript.h:70
 export const TF_NEGATE = 1; // GameScript.h:80
+/** TF_APPLIED (GameScript.h:81) — unverified, mechanically translated. */
+export const TF_APPLIED = 2;
+/** TF_ADDED (GameScript.h:82) — unverified, mechanically translated. */
+export const TF_ADDED = 4;
 export const AF_NONE = 0; // GameScript.h:292
 export const AF_IMMEDIATE = 1;
 export const AF_CONTINUE = 2;
@@ -42,12 +48,16 @@ export const AF_IWD2_OVERRIDE = 16384;
 // until an asynchronously prepared resource is available.
 export const ACTION_DEFERRED = Symbol("action deferred for resource loading");
 
+/** TF_NONE (GameScript.h:252) — unverified, mechanically translated. */
+export const TF_NONE = 0;
 export const TF_CONDITION = 1; // GameScript.h:253 (trigger metadata)
 export const TF_SAVED = 2; // GameScript.h:254 (trigger metadata)
 export const AF_CHASE = 1024; // GameScript.h:306
 export const AF_FILE_MASK = AF_SCR_INSTANT - 1; // GameScript.h:310
 export const MAX_OBJECTS = 256; // GameScript.h:339
 export const AF_MERGESTRINGS = 8; // GameScript.h:297
+/** AF_RESTRICTED (GameScript.h:300) — unverified, mechanically translated. */
+export const AF_RESTRICTED = 16;
 export const TF_MERGESTRINGS = 8; // GameScript.h:255 (trigger metadata)
 export const AF_DIRECT = 256; // GameScript.h:304
 export const AF_INVALID = 128; // GameScript.h:303

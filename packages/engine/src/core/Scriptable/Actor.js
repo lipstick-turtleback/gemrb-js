@@ -78,7 +78,14 @@ import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
-import { ACT, GUIBT_COUNT, MAX_QSLOTS, PCStatsStruct } from "./PCStatStruct.js";
+import {
+	ACT,
+	GUIBT_COUNT,
+	MAX_PORTRAIT_ICONS,
+	MAX_QSLOTS,
+	PCState,
+	PCStatsStruct,
+} from "./PCStatStruct.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
@@ -119,7 +126,18 @@ export const CFGCache = {
 	translucentShadows: 0,
 	fistStat: IE.IE_CLASS, // Actor.cpp:110 (SetFistStat)
 	qSlotTranslation: false, // Actor.cpp:114 (SetDefaultActions, iwd2)
+	currentGameType: null, // Actor.cpp:97 — one-time InitActorTables gate
+	stateInvisible: IE.STATE_INVISIBLE, // Actor.cpp:111,1667–1671
+	spellStatesSize: 6, // Actor.cpp:112,2062
+	checkAbilities: false, // Actor.cpp:113,1674
 };
+
+let projectileCountWarningShown = false;
+
+/** VVCSort (Actor.cpp:9246–9249) — unverified, mechanically translated. */
+export function vvcSort(lhs, rhs) {
+	return lhs.YOffset < rhs.YOffset;
+}
 
 // DefaultButtons (Actor.cpp:166–168) — the static default action bar row; SetDefaultActions
 // (iwd2 Start.py) rewrites its first three slots.
@@ -951,14 +969,28 @@ export class Actor extends Movable {
 
 	constructor(services = {}) {
 		super(ScriptableType.ST_ACTOR, services);
-		// default the forced-action AI to the faithful OverrideActions port
-		// Actor.h:516 — WeaponInfo weaponInfo[2]{} is a value member, always present.
-		this.weaponInfo = [createWeaponInfo(), createWeaponInfo()];
-		// Actor.h:523 — the fx_polymorph cache: the last form's resref and polystat stats
-		this.polymorphCache = null;
-		// Actor.cpp:1673 — ReverseToHit = HasFeature(REVERSE_TOHIT); true for every
-		// game except IWD2 (static upstream, instance here). BG2 boot injects the flag.
-		this.ReverseToHit = services.hasFeature?.(GFFlags.REVERSE_TOHIT) ? 1 : 0;
+		// Actor.cpp:249 — pathfinding retry budget starts clean for every actor.
+		this.resetPathTries();
+		// Actor.h:297–316 — value-initialized timer block; only nextComment is randomized.
+		this.Timers = {
+			lastOverrideCheck: 0,
+			lastAttack: 0,
+			nextAttack: 0,
+			nextComment: 100 + RAND(0, 350),
+			nextWalkSound: 0,
+			roundStart: 0,
+			removalTime: 0,
+			fatigueComplaintDelay: 0,
+			lastScriptCheck: 0,
+			lastConBonus: 0,
+			lastRested: 0,
+			lastFatigueCheck: 0,
+			remainingTalkSoundTime: 0,
+			lastTalkTimeCheckAt: 0,
+			lastPosTicks: 0,
+			checkHP: 2,
+			checkHPTime: 0,
+		};
 		// Inventory inventory (Actor.h:478) — a value member set up in the ctor
 		// (Actor.cpp:267–270); ReadInventory (CREImporter.cpp:1088–1145) sizes it.
 		// Deviation: an injected `services.inventory` stands in for headless tests.
@@ -967,85 +999,154 @@ export class Actor extends Movable {
 			this.inventory.setInventoryType(ieInventoryType.CREATURE);
 			this.inventory.setOwner(this);
 		}
+		// Actor.h:516 — WeaponInfo weaponInfo[2]{} is a value member, always present.
+		this.weaponInfo = [createWeaponInfo(), createWeaponInfo()];
+		// Actor.h:523 — the fx_polymorph cache: the last form's resref and polystat stats.
+		this.polymorphCache = null;
+		// Actor.cpp:1673 — ReverseToHit = HasFeature(REVERSE_TOHIT); true for every
+		// game except IWD2 (static upstream, instance here). BG2 boot injects the flag.
+		this.ReverseToHit = services.hasFeature?.(GFFlags.REVERSE_TOHIT) ? 1 : 0;
+		// The actor's own effect queue; owner binding is Actor.cpp:269.
+		this.fxqueue = services.fxqueue ?? services.createFxqueue?.() ?? null;
+		this.fxqueue?.setOwner?.(this);
+		// Spellbook is a by-value member upstream (Actor.h:479).
+		this.spellbook = services.spellbook ?? new Spellbook(services);
+
+		// InitActorTables is canonical in CharGen.js and runs once during boot, before actors.
+		CFGCache.stateInvisible = this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE;
+		CFGCache.checkAbilities = Boolean(services.hasFeature?.(GFFlags.CHECK_ABILITIES));
+
 		this.BaseStats = new Array(MAX_STATS).fill(0);
 		this.Modified = new Array(MAX_STATS).fill(0);
 		this.PrevStats = null;
 		this.pcfRegistry = new Map(); // stat index → fn(actor, old, new)
 		this.maximumValues = MAXIMUM_VALUES;
-		// Timers (Actor.h) — the delayed-HP hack state
-		this.Timers = {
-			checkHP: 0,
-			checkHPTime: 0,
-			lastConBonus: 0,
-			lastScriptCheck: 0,
-			lastPosTicks: 0,
-			nextComment: 0, // ResetCommentTime (Actor.cpp:11359)
-			lastOverrideCheck: 0, // OverrideActions confusion round gate (Actor.cpp:4023)
-		};
-		this.WMLevelMod = 0; // Actor.h:500 — wild magic caster-level modifier
-		this.creVersion = services.creVersion ?? CREVersion.V1_1;
-		this.Spawned = Boolean(services.spawned); // Actor.h — authored ARE or runtime spawn.
-		this.InParty = services.InParty ?? false; // Actor.h:466
+		// Actor.cpp:280 — hated-race defaults are 0xff, not the zero used by other stats.
+		for (let i = 0; i < 7; i++) this.BaseStats[IE.IE_HATEDRACE2 + i] = 0xff;
+
+		// Actor.cpp:284–285 — projectile immunity is sized from the projectile server.
+		const projectileCount =
+			services.getHighestProjectileNumber?.() ??
+			services.projectileServer?.getHighestProjectileNumber?.() ??
+			services.game?.projectileServer?.getHighestProjectileNumber?.();
+		if (Number.isInteger(projectileCount) && projectileCount >= 0) {
+			this.projectileImmunity = new Array(projectileCount).fill(false);
+		} else {
+			this.projectileImmunity = [];
+			if (!projectileCountWarningShown) {
+				projectileCountWarningShown = true;
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					"TODO(unverified): getHighestProjectileNumber service is required to size projectileImmunity (Actor.cpp:284–285).",
+				);
+			}
+		}
+
+		// Actor.h:454–555 — remaining value-member defaults.
+		this.DeathCounters = [0, 0, 0, 0];
+		this.BardSong = "";
+		this.PCStats = null;
+		this.SmallPortrait = "";
+		this.LargePortrait = "";
+		this.ShortName = "";
+		this.LongName = "";
+		this.ShortStrRef = -1; // Actor.h:465
+		this.LongStrRef = -1; // Actor.h:466
+		this.UsedExit = "";
+		this.LastArea = "";
+		this.ShieldRef = "";
+		this.HelmetRef = "";
+		this.WeaponRef = "";
+		this.multiclass = 0;
 		this.GotLUFeedback = false; // Actor.h:499 — level-up feedback latch (pcf_xp)
-		this.panicMode = PanicMode.None; // Actor.h:511 (never assigned upstream either)
-		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
+		this.WMLevelMod = 0; // Actor.h:500 — wild magic caster-level modifier
+		this.panicMode = PanicMode.None; // Actor.h:511
+		this.vfxDict = new Map();
+		this.vfxQueue = [];
+		this.castingSound = null;
+		this.attackcount = 0;
+		this.usedLeftHand = false;
+		this.LastDamageType = 0;
+		this.LastDamage = 0;
+		this.BackstabResRef = "*";
+		this.currentStance = { anim: [], shadow: [] };
+		this.playedCommandSound = false;
+		this.AttackStance = 0;
+		this.attackProjectile = null;
+		this.secondround = false;
+		this.attacksperround = 0;
+		this._drawingRegion = new Region();
+		this.wildSurgeMods = makeWildSurgeMods();
+		this.creVersion = services.creVersion ?? CREVersion.GemRB;
+		this.Spawned = Boolean(services.spawned);
+		this.InParty = services.InParty ?? 0;
+		this.AppearanceFlags = services.AppearanceFlags ?? 0;
 		// Actor.h:471–476. BG2 CREs leave them empty (CREImporter.cpp:1382–1383), and
 		// CheckOnDeath still sets the empty KillVar global (Actor.cpp CheckOnDeath).
-		// They were undeclared, so a kill created an `undefined` global that crashed
-		// the GAM writer and broke every later save.
 		this.KillVar = "";
 		this.IncKillVar = "";
 		this.SetDeathVar = 0;
 		this.IncKillCount = 0;
-		this.deadArea = ""; // Actor.h — the area the actor died in (Reset on resurrect)
-		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
+		this.deadArea = "";
+		this.appearance = services.appearance ?? 0xffffff;
 		this.InTrap = 0;
 		this.disarmTrap = 0;
 		this.lastExit = 0;
 		this.walkScale = 0;
-		this.Modal = { State: Modal.None }; // Actor.h:293
-		this.FollowOffset = new Point(0, 0); // Actor.h:502 — follow lastfollowed at this offset
+		this.Modal = {
+			State: Modal.None,
+			Spell: "",
+			LingeringSpell: "",
+			LingeringCount: 0,
+			LastApplyTime: 0,
+			FirstApply: true,
+		};
+		this.FollowOffset = new Point(0, 0);
 		this.TalkCount = services.TalkCount ?? 0;
 		this.InteractCount = services.InteractCount ?? 0;
-		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
-		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
-		this.weapSlotCount = 4; // Actor.h:542 — overridden by CreateDerivedStatsBG.
-		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
-		// (chunky-death / animation selection reads it).
-		this.lastDamageType = 0;
-		this.LastDamage = 0; // Actor.h:520 — the numeric damage of the most recent hit
-		this.InterruptCasting = false; // Actor.h — set by sleep/unconscious to break casting
-		// the ArmorClass + ToHitStats combat objects (Actor.h:514–515), owned by the
-		// actor and mirrored into Modified[IE_ARMORCLASS]/[IE_TOHIT]. services may
-		// inject a substitute (tests).
+		this.StrRefs = new Array(100).fill(0);
+		this.anims = null;
+		this.timeStartStep = 0;
+		this.previousStates = "";
+		this.weapSlotCount = 4;
+		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: -1 };
+		// Actor.cpp:287 — roll the initial saving throws before constructing AC/ToHit.
+		this.rollSaves();
 		this.AC = services.AC ?? new ArmorClass(services);
 		this.ToHit = services.ToHit ?? new ToHitStats(services);
-		// Actor.cpp:288–289 — bind the owner so the totals mirror into the arrays
 		this.AC.setOwner(this);
 		this.ToHit.setOwner(this);
-		this.StrRefs = new Array(100).fill(-1); // Verbal.count — verbal-constant strrefs
-		this.anims = null; // Actor.h — CharAnimations (set by the host on load)
-		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
-		this.previousStates = null; // last PCStats->States key (portrait diff)
-		this.UnselectableTimer = 0; // Actor.h — the no-select countdown (ValidTarget GA_SELECT)
-		// the actor's own effect queue (EffectQueue slice wires the real type);
-		// createFxqueue is the boot factory seam (one queue per actor). Owner
-		// binding is Actor.cpp:269 (fxqueue.SetOwner(this)).
-		this.fxqueue = services.fxqueue ?? services.createFxqueue?.() ?? null;
-		this.fxqueue?.setOwner?.(this);
-		// Spellbook is a by-value member upstream (Actor.h:479) — every actor has
-		// one (creatures cast innates; equipping effects may query it).
-		this.spellbook = services.spellbook ?? new Spellbook(services);
-		// post_change_functions (Actor.cpp:1525–1526) is a static table upstream —
-		// the ported PCFs are always wired, not opt-in.
-		this.registerDefaultPCFs();
-		this.projectileImmunity = [];
-		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
-		this.spellStatesSize = services.spellStatesSize ?? 8; // 256 bits
+		this.spellStatesSize = services.spellStatesSize ?? CFGCache.spellStatesSize;
 		this.spellStates = new Array(this.spellStatesSize).fill(0);
-		// wild surge payload mods (Actor.h:524) — zero until a surge rolls
-		this.wildSurgeMods = makeWildSurgeMods();
-		// portrait-icon presentation state (PCStats-gated; full PCStats is later)
+		this.IWDSound = Boolean(services.hasFeature?.(GFFlags.SOUNDS_INI));
+		this.ignoredFields = {
+			unknownIWDByte1: 0,
+			difficultyMargin: 0,
+			pstColorBytes: new Array(10).fill(0),
+			pstPersonalSpace: 0,
+			pstOverlayOffset: 0,
+			pstWord1: 0,
+			pstWord2: 0,
+			pstBG1colors: new Array(7).fill(0),
+			pstDwords: new Array(36).fill(0),
+			saveGlobalID: 0,
+			savelocalID: 0,
+			viewPos: new Point(0, 0),
+			CREResRef: "",
+			IWDAutoSaveLoc: 0,
+			IWDUnknowns: new Array(15).fill(0),
+			IWDUnknowns2: new Array(3).fill(0),
+			IgnoredGender: 0,
+			maybeStar: 0,
+			altName: "",
+			iwd2XPValue: 0,
+			origScriptName: "",
+			iwd2DRLevel: 0,
+		};
+		// post_change_functions (Actor.cpp:1525–1526) is a static table upstream.
+		this.registerDefaultPCFs();
+		// Portrait-icon presentation state (PCStats-gated; full PCStats is later).
 		this.hasPCStats = services.hasPCStats ?? false;
 		this.portraitStates = new Set();
 	}
@@ -1928,7 +2029,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetArmorSkillPenalty (Actor.cpp:2562–2607) — armor/shield check penalty. */
-	getArmorSkillPenalty(profcheck = 0) {
+	getArmorSkillPenalty(profcheck = 1) {
 		const result = { armor: 0, shield: 0, total: 0 };
 		if (!this.third) return result;
 		const s = this.services;
@@ -2309,8 +2410,9 @@ export class Actor extends Movable {
 	}
 
 	/** RollSaves (Actor.cpp:3233–3242) — pre-roll d(saveDiceSides) per save type. */
+	/** RollSaves (Actor.cpp:290–300) — unverified, mechanically translated. */
 	rollSaves() {
-		const { rand, saveDiceSides } = this.svc();
+		const { rand = RAND, saveDiceSides } = this.svc();
 		const sides = saveDiceSides ?? 20;
 		if (this.InternalFlags & IF.USEDSAVE) {
 			for (let i = 0; i < this.lastSave.savingThrow.length; i++) {
@@ -2462,6 +2564,22 @@ export class Actor extends Movable {
 	getRangerLevel() {
 		return this.services.getRangerLevel?.(this) ?? this.getClassLevel(9);
 	}
+
+	/** IsRunning (Actor.h:789) — unverified, mechanically translated. */
+	isRunning() {
+		return Boolean(this.InternalFlags & IF.RUNFLAGS);
+	}
+
+	/** IsWarrior (Actor.h:1024) — unverified, mechanically translated. */
+	isWarrior() {
+		return Boolean(
+			this.getFighterLevel() ||
+				this.getBarbarianLevel() ||
+				this.getRangerLevel() ||
+				this.getPaladinLevel(),
+		);
+	}
+
 	getSorcererLevel() {
 		return this.services.getSorcererLevel?.(this) ?? this.getClassLevel(10);
 	}
@@ -2599,13 +2717,17 @@ export class Actor extends Movable {
 		if (this.blocksSearchMap()) map.blockSearchMapFor?.(this);
 	}
 
-	/**
-	 * ResetStats (Actor.cpp:2669–2700) — capture prev, Modified = BaseStats.
-	 * The spellbook/AC/ToHit/projectile cleanup are injected hooks (later slices).
-	 */
+	/** ResetStats (Actor.cpp:2669–2700) — unverified, mechanically translated. */
 	resetStats(init = false) {
-		const cleanup = this.services.resetCleanup;
-		if (cleanup) cleanup(this);
+		this.spellbook?.clearBonus();
+		this.BardSong = "";
+		this.projectileImmunity.length = 0;
+		if (this.PCStats) {
+			this.PCStats.States = Array.from({ length: MAX_PORTRAIT_ICONS }, () => new PCState());
+		}
+		this.spellStates = new Array(this.spellStatesSize).fill(0);
+		this.AC?.ResetAll();
+		this.ToHit?.ResetAll();
 		let prev;
 		if (init) {
 			this.InternalFlags |= IF.INITIALIZED;
@@ -3734,7 +3856,7 @@ export class Actor extends Movable {
 		if (!flags) return super.getDialog();
 		if (this.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return "";
 		if (this.InternalFlags & IF.NOINT && this.CurrentAction) {
-			if (flags > GD_CHECK) busy(this.ShortName ?? this.getLongName());
+			if (flags > GD_CHECK) busy(this.getShortName() || this.getLongName());
 			return "";
 		}
 		return super.getDialog();
@@ -3751,20 +3873,89 @@ export class Actor extends Movable {
 	/** GetShortName (Actor.h:677) — the tooltip/short name. The TLK strref from
 	 * the CRE resolves through the host's prefetched string cache (getString). */
 	getShortName() {
-		return this.ShortName ?? this.services.getString?.(this.creShortStrRef) ?? "";
+		return this.ShortName || this.services.getString?.(this.ShortStrRef) || "";
 	}
 	getLongName() {
-		return this.LongName ?? (this.services.getString?.(this.creLongStrRef) || this.getScriptName());
+		return this.LongName || (this.services.getString?.(this.LongStrRef) || this.getScriptName());
 	}
-	/** GetDefaultName — the name combat feedback tokens use (TARGETNAME). */
+	/** GetDefaultName (Actor.h:687–690) — unverified, mechanically translated. */
 	getDefaultName() {
-		return this.getShortName() || this.getScriptName();
+		return this.TalkCount ? this.getLongName() : this.getShortName();
 	}
 	hasMovementInProgress() {
 		return super.hasMovementInProgress();
 	}
-	dump() {
-		return `Actor ${this.getScriptName()}`;
+	/** dump (Actor.cpp:5004–5069) — unverified, mechanically translated. */
+	dump(print = true) {
+		const hex = (value) => `0x${(value >>> 0).toString(16)}`;
+		const lines = [
+			`Debugdump of Actor ${this.getName()} (${this.getShortName()}, ${this.getDefaultName()}):`,
+			`Scripts:${this.Scripts.map((script) => ` ${script?.getName?.() ?? "<none>"}`).join("")}`,
+			`Area:       ${this.AreaName} ${this.Pos} Dest: ${this.Destination}`,
+			`Dialog:     ${this.Dialog}    TalkCount:  ${this.TalkCount}`,
+			`Global ID:  ${this.getGlobalID()}   PartySlot: ${this.InParty}`,
+			`Script name: ${String(this.scriptName).padEnd(32)}    Current action: ${this.CurrentAction?.actionID ?? -1}    Total: ${this.actionQueue.length}`,
+			`Int. Flags: ${hex(this.InternalFlags)}    MC Flags: ${hex(this.Modified[IE.IE_MC_FLAGS])}`,
+			`State: ${hex(this.BaseStats[IE.IE_STATE_ID])}     current state: ${hex(this.Modified[IE.IE_STATE_ID])}`,
+			`Allegiance: ${this.BaseStats[IE.IE_EA]}   current allegiance: ${this.Modified[IE.IE_EA]}`,
+			`Class:      ${this.BaseStats[IE.IE_CLASS]}   current class: ${this.Modified[IE.IE_CLASS]}    Kit: ${this.Modified[IE.IE_KIT]} (base: ${this.BaseStats[IE.IE_KIT]})`,
+			`Race:       ${this.BaseStats[IE.IE_RACE]}   current race: ${this.Modified[IE.IE_RACE]}`,
+			`Gender:     ${this.BaseStats[IE.IE_SEX]}   current gender: ${this.Modified[IE.IE_SEX]}`,
+			`Specifics:  ${this.BaseStats[IE.IE_SPECIFIC]}   current specifics: ${this.Modified[IE.IE_SPECIFIC]}`,
+			`Alignment:  ${hex(this.BaseStats[IE.IE_ALIGNMENT])}   current alignment: ${hex(this.Modified[IE.IE_ALIGNMENT])}`,
+			`Morale:     ${this.BaseStats[IE.IE_MORALE]}   current morale: ${this.Modified[IE.IE_MORALE]}`,
+			`Moralebreak: ${this.Modified[IE.IE_MORALEBREAK]}   Morale recovery: ${this.Modified[IE.IE_MORALERECOVERYTIME]}`,
+			`Visualrange: ${this.Modified[IE.IE_VISUALRANGE]} (Explorer: ${this.Modified[IE.IE_EXPLORE]})`,
+			`Fatigue: ${this.BaseStats[IE.IE_FATIGUE]}   Luck: ${this.Modified[IE.IE_LUCK] | 0}   Intoxication: ${this.BaseStats[IE.IE_INTOXICATION]}`,
+			`Movement rate: ${this.BaseStats[IE.IE_MOVEMENTRATE]} (current: ${this.Modified[IE.IE_MOVEMENTRATE]})`,
+			"",
+			`Levels (average: ${this.getXPLevel(true)}):`,
+		];
+		const classNames = [
+			"FIGHTER",
+			"MAGE",
+			"THIEF",
+			"BARBARIAN",
+			"BARD",
+			"CLERIC",
+			"DRUID",
+			"MONK",
+			"PALADIN",
+			"RANGER",
+			"SORCERER",
+			"SHAMAN",
+			"CLASS13",
+		];
+		if (this.services.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS)) {
+			classNames[1] = "WIZARD";
+			classNames[2] = "ROGUE";
+		}
+		let levelLine = "";
+		for (let i = 0; i < classNames.length; i++) {
+			const level = this.getClassLevel(i);
+			if (level) levelLine += `${classNames[i]}: ${level}    `;
+		}
+		lines.push(
+			levelLine,
+			`current HP: ${this.BaseStats[IE.IE_HITPOINTS]}`,
+			`Mod[IE_ANIMATION_ID]: ${hex(this.Modified[IE.IE_ANIMATION_ID])} ResRef: ${this.anims?.ResRefBase ?? "unknown"} Stance: ${this.getStance()}`,
+			`TURNUNDEADLEVEL: ${this.BaseStats[IE.IE_TURNUNDEADLEVEL]} current: ${this.Modified[IE.IE_TURNUNDEADLEVEL]}`,
+			"Colors:   ",
+		);
+		const colorCount = this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)
+			? this.Modified[IE.IE_COLORCOUNT]
+			: 7;
+		for (let i = 0; i < colorCount; i++) lines[lines.length - 1] += `   ${this.Modified[IE.IE_COLORS + i]}`;
+		lines.push(
+			`WaitCounter: ${this.getWait()}`,
+			`LastTarget: ${this.objects.LastTarget} ${this.getActorNameByID(this.objects.LastTarget)}    `,
+			`LastSpellTarget: ${this.objects.LastSpellTarget} ${this.getActorNameByID(this.objects.LastSpellTarget)}`,
+			`LastTalked: ${this.objects.LastTalker} ${this.getActorNameByID(this.objects.LastTalker)}`,
+		);
+		let buffer = `${lines.join("\n")}\n${this.inventory.dump(false)}${this.spellbook.dump(false)}`;
+		buffer += this.fxqueue?.dump?.(false) ?? "";
+		if (print) Log(LogLevel.DEBUG, "Actor", "{}", buffer);
+		return buffer;
 	}
 
 	/** AddAnimation (Actor.cpp:2320–2337) — mechanical port, unverified (scripted animation overlay). */
@@ -3828,16 +4019,23 @@ export class Actor extends Movable {
 		this.setBase(xpStat, e);
 	}
 
-	/** AddVVCell (Actor.cpp:9280+) — reviewed against upstream (vfxDict multimap insert). */
+	/** AddVVCell (Actor.cpp:9280–9294) — unverified, mechanically translated. */
 	addVVCell(vvc) {
 		vvc.setPos?.(this.Pos);
 		this.vfxDict ??= new Map();
 		const key = vvc.ResName ?? "";
 		if (!this.vfxDict.has(key)) this.vfxDict.set(key, []);
 		this.vfxDict.get(key).push(vvc);
-		// vfxQueue owns the VVC (upstream vfxQueue.insert); rendered by Draw/UpdateDrawingState
+		// std::multiset::insert: upper bound preserves insertion order among equal keys.
 		this.vfxQueue ??= [];
-		this.vfxQueue.push(vvc);
+		let lo = 0;
+		let hi = this.vfxQueue.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if (vvcSort(this.vfxQueue[mid], vvc)) lo = mid + 1;
+			else hi = mid;
+		}
+		this.vfxQueue.splice(lo, 0, vvc);
 	}
 
 	/** AdvanceAnimations (Actor.cpp:8402–8473) — reviewed against upstream (stance anim parts in z-order). */
@@ -4104,7 +4302,7 @@ export class Actor extends Movable {
 	}
 
 	/** ChargeItem (Actor.cpp:9924–9971) — reviewed against upstream (item charge use + break). */
-	chargeItem(slot, header, item, itm, silent, expend) {
+	chargeItem(slot, header, item, itm, silent, expend = true) {
 		let creItem = item;
 		let itemObj = itm;
 		if (!itemObj) {
@@ -4805,7 +5003,7 @@ export class Actor extends Movable {
 	}
 
 	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — mechanical port, unverified (overhead HP text). */
-	displayHeadHPRatio(showName) {
+	displayHeadHPRatio(showName = false) {
 		if (!this.hasVisibleHP()) return;
 		const hp = `${this.Modified[IE.IE_HITPOINTS]}/${this.Modified[IE.IE_MAXHITPOINTS]}`;
 		if (showName) {
@@ -4816,7 +5014,7 @@ export class Actor extends Movable {
 	}
 
 	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — mechanical port, unverified. */
-	displayStringOrVerbalConstant(str, vcStat, vcCount) {
+	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
 		const strref = this.services.getStringReference?.(str);
 		if (strref != null && strref !== -1) {
 			this.services.displayStringCore?.(this, strref, 1 | 4 /* DS_CONSOLE | DS_CIRCLE */);
@@ -4948,7 +5146,7 @@ export class Actor extends Movable {
 		if (tint.a === 0) return;
 		let f = flags;
 		const anims = this.getAnims?.();
-		if (!anims?.lockPalette) {
+		if (!anims?.paletteLocked) {
 			f |= BlitFlags.COLOR_MOD;
 			if (tint.a < 255) f |= BlitFlags.ALPHA_MOD;
 		}
@@ -5346,7 +5544,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetHit (Actor.cpp:4116–4139) — reviewed against upstream (damage stance + wake + disruption). */
-	getHit(damage, killingBlow) {
+	getHit(damage = 0, killingBlow = false) {
 		if (!this.immobile() && !(this.InternalFlags & IF.REALLYDIED) && !killingBlow) {
 			this.setStance(IE_ANI.DAMAGE);
 			const beingHitCount = this.services.gameData?.getVBData?.("BEING_HIT_COUNT") ?? 0;
@@ -5376,7 +5574,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetHpAdjustment (Actor.cpp:6137–6173) — reviewed against upstream (CON HP bonus per level). */
-	getHpAdjustment(multiplier, modified) {
+	getHpAdjustment(multiplier, modified = true) {
 		// only player classes get this bonus; skip dead actors on load so we don't screw their hp
 		if (
 			!this.hasPlayerClass() ||
@@ -5662,7 +5860,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetSkill (Actor.cpp:10391–10420) — reviewed against upstream. */
-	getSkill(skill, ids) {
+	getSkill(skill, ids = false) {
 		const skillstats = this.services.skillstats ?? this.skillstats ?? [];
 		const stat2skill = this.services.stat2skill ?? [];
 		let s = skill;
@@ -6368,7 +6566,7 @@ export class Actor extends Movable {
 	}
 
 	/** IsInvisibleTo (Actor.cpp:11482–11512) — reviewed against upstream. */
-	isInvisibleTo(checker, flags = 0) {
+	isInvisibleTo(checker, flags = 5) {
 		if (this.third) {
 			if (this.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_SEENPARTY) return false;
 			// also false if the current action is a dialog one
@@ -6905,7 +7103,7 @@ export class Actor extends Movable {
 	}
 
 	/** PlayDamageAnimation (Actor.cpp:2432–2502) — mechanical port, unverified (blood/spark overlays). */
-	playDamageAnimation(type, hit) {
+	playDamageAnimation(type, hit = true) {
 		const anims = this.getAnims?.();
 		if (!anims) return;
 		let flags = 1; // AA_PLAYONCE
@@ -7106,7 +7304,7 @@ export class Actor extends Movable {
 	}
 
 	/** PlaySelectionSound (Actor.cpp:3745–3792) — reviewed against upstream (rare-select + soundset fallback). */
-	playSelectionSound(force) {
+	playSelectionSound(force = false) {
 		this.playedCommandSound = false;
 		// pst uses a slider in lieu of buttons, so the frequency value is off by 1
 		let frequency = (this.svc().selectionSndFreq ?? 0) + (this.svc().pstflags ? 1 : 0);
@@ -7681,7 +7879,7 @@ export class Actor extends Movable {
 		this.clearCurrentStanceAnims();
 		const oldAnims = this.getAnims?.();
 		if (oldAnims) {
-			if (oldAnims.lockPalette) recover = oldAnims.PartPalettes?.[0 /* PaletteType::MAIN */];
+			if (oldAnims.paletteLocked) recover = oldAnims.PartPalettes?.[0 /* PaletteType::MAIN */];
 			// take ownership so the palette won't be deleted
 			if (recover) {
 				paletteResRef = oldAnims.PaletteResRef?.[0] ?? "";
@@ -7708,7 +7906,7 @@ export class Actor extends Movable {
 		anims.PartPalettes ??= [];
 		anims.PartPalettes[0] = recover;
 		if (recover) {
-			anims.lockPalette = true;
+			anims.paletteLocked = true;
 			anims.PaletteResRef ??= [];
 			anims.PaletteResRef[0] = paletteResRef;
 		}
@@ -7865,7 +8063,7 @@ export class Actor extends Movable {
 		if (index > 6) return;
 		// don't modify the modified stats if the colors were locked (for this ai cycle)
 		const anims = this.getAnims?.();
-		if (anims && anims.lockPalette) return;
+		if (anims && anims.paletteLocked) return;
 		let value;
 		if (shift === 15) {
 			// put gradient in all four bytes of value
@@ -7886,7 +8084,7 @@ export class Actor extends Movable {
 	}
 
 	/** SetColorMod (Actor.cpp:8120–8152) — mechanical port, unverified. */
-	setColorMod(location, type, speed, color, phase) {
+	setColorMod(location, type, speed, color, phase = -1) {
 		const ca = this.getAnims?.();
 		if (!ca) return;
 		if (location === 0xff) {
@@ -7970,7 +8168,7 @@ export class Actor extends Movable {
 	}
 
 	/** SetFeatValue (Actor.cpp:10013–10031) — mechanical port, unverified. */
-	setFeatValue(idx, value, init) {
+	setFeatValue(idx, value, init = true) {
 		if (idx >= Feat.count) return;
 		const featMax = this.services.featMax ?? [];
 		const v = Math.max(0, Math.min(value, featMax[idx] ?? 0));
@@ -8001,7 +8199,7 @@ export class Actor extends Movable {
 	}
 
 	/** SetLeader (Actor.cpp:8154–8159) — mechanical port, unverified. */
-	setLeader(actor, offset) {
+	setLeader(actor, offset = 0) {
 		this.objects.LastFollowed = actor.getGlobalID();
 		this.FollowOffset ??= new Point(0, 0);
 		this.FollowOffset.x = offset;
@@ -8116,7 +8314,7 @@ export class Actor extends Movable {
 	}
 
 	/** SetPortrait (Actor.cpp:9168–9188) — mechanical port, unverified. */
-	setPortrait(portraitRef, which) {
+	setPortrait(portraitRef, which = 0) {
 		if (!portraitRef) return;
 		if (this.InParty) this.services.setEventFlag?.(4 /* EF_PORTRAIT */);
 		if (which !== 1) this.SmallPortrait = portraitRef;
@@ -8164,7 +8362,7 @@ export class Actor extends Movable {
 	}
 
 	/** SetUsedShield (Actor.cpp:10070–10082) — reviewed against upstream. */
-	setUsedShield(animationType, wt) {
+	setUsedShield(animationType, wt = 100 /* IE_ANI_WEAPON_INVALID */) {
 		this.ShieldRef = animationType;
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -8175,7 +8373,7 @@ export class Actor extends Movable {
 	}
 
 	/** SetUsedWeapon (Actor.cpp:10039–10068) — reviewed against upstream. */
-	setUsedWeapon(animationType, meleeAnimation, wt) {
+	setUsedWeapon(animationType, meleeAnimation, wt = 100 /* IE_ANI_WEAPON_INVALID */) {
 		this.WeaponRef = animationType;
 		const anims = this.getAnims?.();
 		if (!anims) return;
@@ -8336,9 +8534,9 @@ export class Actor extends Movable {
 		if (this.third && continuation) return this.tryToHideIWD2();
 		let roll = 0;
 		if (this.third) {
-			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
+			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
 		} else {
-			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0));
+			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0).total);
 			if (roll === 1) {
 				// critical failure
 				hideFailed(this);
@@ -8401,7 +8599,7 @@ export class Actor extends Movable {
 		else if (ea <= IE.EA_GOODCUTOFF) flags |= GA.NO_ALLY;
 		const neighbours =
 			this.area?.getAllActorsInRadius?.(this.Pos, flags, this.getVisualRange() / 2, this) ?? [];
-		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
+		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0).total);
 		let targetDC = 0;
 		// visibility check, you can try hiding while enemies are nearby
 		let skill = this.getSkill(IE.IE_HIDEINSHADOWS);
@@ -8558,7 +8756,7 @@ export class Actor extends Movable {
 	unlockPalette() {
 		const anims = this.getAnims?.();
 		if (!anims) return;
-		anims.lockPalette = false;
+		anims.paletteLocked = false;
 		anims.setColors?.(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
 	}
 
@@ -8991,7 +9189,7 @@ export class Actor extends Movable {
 	}
 
 	/** UseItem (Actor.cpp:9819–9922) — reviewed against upstream (use quick item on a target). */
-	useItem(slot, header, target, flags, damage) {
+	useItem(slot, header, target, flags, damage = 0) {
 		const tar = target?.Type === 0 /* ST_ACTOR */ ? target : null;
 		if (!tar) return this.useItemPoint(slot, header, target.Pos, flags);
 		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
@@ -9131,7 +9329,7 @@ export class Actor extends Movable {
 	}
 
 	/** VerbalConstant (Actor.cpp:3577–3611) — reviewed against upstream (soundset wav vs strref). */
-	verbalConstant(start, count, flags) {
+	verbalConstant(start, count = 1, flags = 0) {
 		const vcMap = this.services.vcMap ?? [];
 		const vb = vcMap[start] ?? start;
 		if (vb !== Verbal.Die) {

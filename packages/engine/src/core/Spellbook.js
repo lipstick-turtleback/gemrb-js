@@ -18,6 +18,7 @@
  */
 
 import { SpecialSpell } from "./GameData.js";
+import { Log, LogLevel } from "./Logging/Logging.js";
 import { GFFlags } from "./globals.js";
 import { resRefEquals } from "./ie_types.js";
 
@@ -890,6 +891,31 @@ export class Spellbook {
 				}
 			}
 		}
+	}
+
+	/** dump (Spellbook.cpp:1126–1154) — unverified, mechanically translated. */
+	dump(print = true) {
+		let buffer = "SPELLBOOK:\n";
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
+			for (const spellMemo of this.spells[type]) {
+				if (spellMemo.knownSpells.length) buffer += " Known spells:\n";
+				let index = 0;
+				for (const knownSpell of spellMemo.knownSpells) {
+					if (!knownSpell) continue;
+					buffer += ` ${String(index).padStart(2)}: ${knownSpell.SpellResRef} L: ${knownSpell.Level} T: ${knownSpell.Type}\n`;
+					index++;
+				}
+				if (spellMemo.memorizedSpells.length) buffer += " Memorized spells:\n";
+				index = 0;
+				for (const memorizedSpell of spellMemo.memorizedSpells) {
+					if (!memorizedSpell) continue;
+					buffer += ` ${String(index).padStart(2)}: ${memorizedSpell.SpellResRef} 0x${(memorizedSpell.Flags >>> 0).toString(16)}\n`;
+					index++;
+				}
+			}
+		}
+		if (print) Log(LogLevel.DEBUG, "Spellbook", "{}", buffer);
+		return buffer;
 	}
 }
 

@@ -162,8 +162,7 @@ export function exportGame(game, services) {
 			for (const entry of entries) data.u16(entry.second);
 		}
 		data.resRef((stats.SoundSet ?? "").toUpperCase());
-		// GemRB keeps one LongStrRef; here the CRE's lives in creLongStrRef (CREImporter.cpp:817).
-		const longStrRef = (ac.LongStrRef ?? ac.creLongStrRef ?? INVALID_STRREF) >>> 0;
+		const longStrRef = (ac.LongStrRef ?? INVALID_STRREF) >>> 0;
 		return {
 			selected: ac.Selected ? 1 : 0,
 			partyOrder: (ac.InParty - 1) & 0xffff,

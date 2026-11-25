@@ -13,8 +13,11 @@
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance } from "../Core.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { Highlightable } from "./Highlightable.js";
@@ -32,19 +35,58 @@ export const DOOR_SECRET = 128;
 export const DOOR_FOUND = 256;
 export const DOOR_TRANSPARENT = 512;
 export const DOOR_KEY = 1024;
+export const DOOR_SLIDE = 2048;
+export const DOOR_WARNINGTEXTDISPLAYED = 0x1000;
 export const DOOR_HIDDEN = 8192;
+export const DOOR_USEUPKEY = 0x4000;
 export const DOOR_LOCKEDINFOTEXT = 0x8000; // Door.h:33 — iwd2, custom locked text
+export const DOOR_WARNINGINFOTEXT = 0x10000;
+
+const EF_TARGETMODE = 4096; // Interface.h:165
+const missingStencilReset = new WeakSet();
+const legacyDoorTriggers = new WeakSet();
+
+/** DoorTrigger (Door.cpp:22–50) — unverified, mechanically translated. */
+export class DoorTrigger {
+	constructor(openTrigger = null, openWalls = [], closedTrigger = null, closedWalls = []) {
+		this.openWalls = openWalls;
+		this.closedWalls = closedWalls;
+		this.openTrigger = openTrigger;
+		this.closedTrigger = closedTrigger;
+		this.isOpen = false;
+	}
+
+	/** SetState (Door.cpp:27–40) — unverified, mechanically translated. */
+	setState(open, map) {
+		this.isOpen = Boolean(open);
+		for (const wall of this.openWalls) wall.setDisabled(!this.isOpen);
+		for (const wall of this.closedWalls) wall.setDisabled(this.isOpen);
+		// TODO(unverified): Door.cpp:39 — Map.ResetStencilViewport is not ported;
+		// the wall state changes, but the host cannot yet invalidate its stencil viewport.
+		if (typeof map?.resetStencilViewport === "function") map.resetStencilViewport();
+		else if (map && !missingStencilReset.has(map)) {
+			missingStencilReset.add(map);
+			Log(LogLevel.WARNING, "DoorTrigger", "SetState: map lacks ResetStencilViewport");
+		}
+	}
+
+	/** StatePolygon (Door.cpp:42–50) — unverified, mechanically translated. */
+	statePolygon(open = this.isOpen) {
+		return open ? this.openTrigger : this.closedTrigger;
+	}
+}
 
 export class Door extends Highlightable {
-	constructor(services = {}) {
+	/** Door (Door.cpp:52–55) — unverified, mechanically translated. */
+	constructor(services = {}, overlay = null, trigger = null) {
 		super(4, services); // ST_DOOR (Core.js:41)
 		this.LinkedInfo = "";
 		this.ID = "";
-		this.overlay = null;
+		this.overlay = overlay;
 		this.tiles = [];
 		this.Flags = 0;
 		this.closedIndex = 0;
-		this.doorTrigger = null;
+		this.doorTrigger = trigger ?? new DoorTrigger();
 		this.ClosedBBox = new Region(0, 0, 0, 0);
 		this.open_ib = [];
 		this.closed_ib = [];
@@ -83,11 +125,20 @@ export class Door extends Highlightable {
 		return Boolean(this.Flags & (DOOR_CANTCLOSE | DOOR_LOCKED));
 	}
 
-	/** SetDoorOpen (Door.cpp) — the blocking-actor push is a host seam. */
+	/** SetDoorOpen (Door.cpp:231–272) — unverified, mechanically translated. */
 	setDoorOpen(open, playsound = false, openerID = 0, addTrigger = true) {
-		const wasOpen = Boolean(this.isOpen());
-		// Door.cpp:241–266: trapped and harmless doors send different triggers;
-		// the zero opener used during import is still a valid trigger argument.
+		if (playsound) {
+			const area = this.getCurrentArea();
+			if (!area) {
+				Log(LogLevel.ERROR, "Door", `SetDoorOpen ${this.ID}: no current area for actor push`);
+				return;
+			}
+			if (this.blockedOpen(open, 0) && !open) {
+				area.jumpActors(false);
+				return;
+			}
+			area.jumpActors(true);
+		}
 		if (addTrigger) {
 			const trigger = open
 				? this.Trapped
@@ -98,8 +149,6 @@ export class Door extends Highlightable {
 					: TRIGGER.harmlessclosed;
 			this.addTrigger(new TriggerEntry(trigger, openerID));
 		}
-		if (open) this.Flags |= DOOR_OPEN;
-		else this.Flags &= ~DOOR_OPEN;
 		if (
 			open &&
 			this.Ticks > 0 &&
@@ -109,30 +158,24 @@ export class Door extends Highlightable {
 			this.setDoorLocked(false, playsound);
 		this.toggleTiles(open ? 1 : 0, playsound);
 		this.updateDoor();
-		if (wasOpen !== Boolean(this.isOpen()))
-			this.services.onDebugEvent?.({
-				type: "door",
-				door: this,
-				open: Boolean(this.isOpen()),
-				locked: this.isLocked(),
-				openerID,
-			});
+		const s = this.svc();
+		if (typeof s.setEventFlag === "function") s.setEventFlag(EF_TARGETMODE);
+		else Log(LogLevel.WARNING, "Door", `SetDoorOpen ${this.ID}: missing SetEventFlag seam`);
 	}
 
-	/** SetDoorLocked (Door.cpp). */
+	/** SetDoorLocked (Door.cpp:144–161) — unverified, mechanically translated. */
 	setDoorLocked(locked, playsound = false) {
 		if (locked) {
 			if (this.Flags & DOOR_LOCKED) return;
 			this.Flags |= DOOR_LOCKED;
 			// pst closes the door on lock (Dead Nations).
 			if (this.svc().hasFeature(GFFlags.REVERSE_DOOR)) this.setDoorOpen(false, playsound, 0);
-			if (playsound && this.LockSound) this.services.playSound?.(this.LockSound);
+			if (playsound && this.LockSound) this.services.playSound?.(this.LockSound, this.toOpen[0]);
 		} else {
 			if (!(this.Flags & DOOR_LOCKED)) return;
 			this.Flags &= ~DOOR_LOCKED;
-			if (playsound && this.UnLockSound) this.services.playSound?.(this.UnLockSound);
+			if (playsound && this.UnLockSound) this.services.playSound?.(this.UnLockSound, this.toOpen[0]);
 		}
-		this.services.onDebugEvent?.({ type: "door-lock", door: this, locked: this.isLocked() });
 	}
 
 	/** CanDetectTrap / TrapResets (Door.cpp / Door.h). */
@@ -151,40 +194,45 @@ export class Door extends Highlightable {
 		);
 	}
 
-	/** GetCursor (Door.cpp). */
+	/** GetCursor (Door.cpp:327–350) — unverified, mechanically translated. */
 	getCursor(targetMode, lastCursor) {
 		if (!this.visible()) {
-			if (targetMode === 0) return this.services.getAreaCursor?.(this.Pos) ?? lastCursor;
+			if (targetMode === 0) {
+				const area = this.getCurrentArea();
+				if (typeof area?.getCursor === "function") return area.getCursor(this.Pos);
+				Log(LogLevel.WARNING, "Door", `GetCursor ${this.ID}: missing area cursor seam`);
+				return lastCursor;
+			}
 			return lastCursor | IE_CURSOR.IE_CURSOR_GRAY;
 		}
 		if (targetMode === 5) {
 			// TargetMode::Pick
 			if (this.visibleTrap(false)) return IE_CURSOR.IE_CURSOR_TRAP;
-			if (this.Flags & DOOR_LOCKED) return IE_CURSOR.IE_CURSOR_LOCK2;
+			if (this.Flags & DOOR_LOCKED) return IE_CURSOR.IE_CURSOR_LOCK;
+			return IE_CURSOR.IE_CURSOR_STEALTH | IE_CURSOR.IE_CURSOR_GRAY;
 		}
 		return this.Cursor;
 	}
 
-	/** TryDetectSecret (Door.cpp). */
+	/** TryDetectSecret (Door.cpp:283–296) — unverified, mechanically translated. */
 	tryDetectSecret(skill, actorID) {
 		if (this.Type !== 4 || !(this.Flags & DOOR_SECRET)) return;
 		if (this.visible()) return;
-		if (skill > this.DiscoveryDiff) {
+		if (skill > (this.DiscoveryDiff | 0)) {
 			this.Flags |= DOOR_FOUND;
 			this.services.playFoundSecret?.();
 			if (this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)) {
 				this.addTrigger(new TriggerEntry(TRIGGER.secreddoordetected, this.getGlobalID()));
 			} else {
-				this.addTrigger(new TriggerEntry(TRIGGER.detected, actorID)); // Door.cpp:293
+				this.addTrigger(new TriggerEntry(TRIGGER.detected, actorID));
 			}
-			this.services.displayMsg?.("SecretDoorFound", actorID);
 		}
 	}
 
 	/** HitTest (Door.cpp) — state polygon or the open/closed bbox. */
 	hitTest(p) {
 		if (this.Flags & DOOR_HIDDEN) return false;
-		const poly = this.doorTrigger?.statePolygon?.();
+		const poly = this.doorTrigger?.statePolygon?.(Boolean(this.Flags & DOOR_OPEN));
 		if (poly) {
 			if (!poly.pointIn(p)) return false;
 		} else if (this.Flags & DOOR_OPEN) {
@@ -195,10 +243,16 @@ export class Door extends Highlightable {
 		return true;
 	}
 
-	/** TryBashLock (Door.cpp) — bash marks the door broken. */
+	/** TryBashLock (Door.cpp:317–324) — unverified, mechanically translated. */
 	tryBashLock(actor) {
 		if (!super.tryBashLock(actor, this.LockDifficulty, "DoorBashFail")) return;
-		this.services.displayMsg?.("DoorBashDone", actor);
+		const s = this.svc();
+		if (s.displaymsg) {
+			s.displaymsg.displayMsgAtLocation("DoorBashDone", FT.ANY, actor, actor, GUIColors.XPCHANGE);
+		} else {
+			Log(LogLevel.WARNING, "Door", "TryBashLock: missing displaymsg; using legacy message seam");
+			s.displayMsg?.("DoorBashDone", actor);
+		}
 		this.setDoorLocked(false, true);
 		this.Flags |= DOOR_BROKEN;
 	}
@@ -241,30 +295,41 @@ export class Door extends Highlightable {
 		this.Flags = (this.Flags & ~DOOR_OPEN) | (Boolean(State) === !reverse ? DOOR_OPEN : 0);
 	}
 
+	/** UpdateDoor (Door.cpp:65–101) — unverified, mechanically translated. */
 	updateDoor() {
-		// Door.cpp:65–99: clear the other state's impeded cells, then stamp the
-		// current state's cells, preserving terrain and actor bits.
-		const open = Boolean(this.isOpen());
-		const outline = this.doorTrigger?.statePolygon?.(open);
-		this.outline = outline ?? null; // Door.cpp:68 — the Highlightable outline
-		if (outline?.BBox) {
+		const area = this.getCurrentArea();
+		const open = Boolean(this.Flags & DOOR_OPEN);
+		if (typeof this.doorTrigger?.setState === "function") {
+			this.doorTrigger.setState(open, area);
+		} else {
+			// TODO(unverified): Door.cpp:67 — AREImporter still installs a polygon-only
+			// trigger without wall groups; preserve its drawing until that external migration.
+			if (!legacyDoorTriggers.has(this)) {
+				legacyDoorTriggers.add(this);
+				Log(LogLevel.WARNING, "Door", `UpdateDoor ${this.ID}: legacy trigger lacks SetState/wall groups`);
+			}
+			if (this.doorTrigger) this.doorTrigger.isOpen = open;
+		}
+		this.outline = this.doorTrigger?.statePolygon?.(open) ?? null;
+		if (this.outline?.BBox) {
 			this.Pos = new Point(
-				outline.BBox.x + Math.trunc(outline.BBox.w / 2),
-				outline.BBox.y + Math.trunc(outline.BBox.h / 2),
+				this.outline.BBox.x + Math.trunc(this.outline.BBox.w / 2),
+				this.outline.BBox.y + Math.trunc(this.outline.BBox.h / 2),
 			);
+			this.setPos(this.Pos); // Door.cpp:74 — keep SMPos synchronized
 		}
-		const props = this.getCurrentArea()?.tileProps;
-		if (props) {
-			const mask = PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE;
-			const flags =
-				PATH_MAP_FLAGS.DOOR_IMPASSABLE |
-				(this.Flags & DOOR_TRANSPARENT ? 0 : PATH_MAP_FLAGS.DOOR_OPAQUE);
-			for (const p of open ? this.closed_ib : this.open_ib)
-				props.paintSearchMap(p, props.querySearchMap(p) & ~mask);
-			for (const p of open ? this.open_ib : this.closed_ib)
-				props.paintSearchMap(p, (props.querySearchMap(p) & ~mask) | flags);
+		const pmdflags =
+			this.Flags & DOOR_TRANSPARENT
+				? PATH_MAP_FLAGS.DOOR_IMPASSABLE
+				: PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE;
+		if (open) {
+			this.impedeBlocks(this.closed_ib, PATH_MAP_FLAGS.IMPASSABLE);
+			this.impedeBlocks(this.open_ib, pmdflags);
+		} else {
+			this.impedeBlocks(this.open_ib, PATH_MAP_FLAGS.IMPASSABLE);
+			this.impedeBlocks(this.closed_ib, pmdflags);
 		}
-		const info = this.LinkedInfo && this.getCurrentArea()?.tileMap?.getInfoPoint(this.LinkedInfo);
+		const info = this.LinkedInfo && area?.tileMap?.getInfoPoint(this.LinkedInfo);
 		if (info) info.Flags = open ? info.Flags & ~INFO_DOOR : info.Flags | INFO_DOOR;
 		this.services.updateDoor?.(this);
 	}
@@ -274,7 +339,10 @@ export class Door extends Highlightable {
 		const points = open ? this.open_ib : this.closed_ib;
 		let blocked = false;
 		const area = this.getCurrentArea();
-		if (!area?.tileProps) return false;
+		if (!area?.tileProps) {
+			Log(LogLevel.WARNING, "Door", `BlockedOpen ${this.ID}: missing area tile properties`);
+			return false;
+		}
 		// getting all impeded actors flagged for jump
 		const rgn = new Region(0, 0, SEARCHMAP_TILE_WIDTH, SEARCHMAP_TILE_HEIGHT);
 		for (const p of points) {
@@ -289,7 +357,7 @@ export class Door extends Highlightable {
 				}
 			}
 		}
-		if (this.Flags & 2048 /* DOOR_SLIDE */ || forceOpen) return false;
+		if (this.Flags & DOOR_SLIDE || forceOpen) return false;
 		return blocked;
 	}
 
@@ -315,10 +383,13 @@ export class Door extends Highlightable {
 		return { point: p, distance: dist };
 	}
 
-	/** ImpedeBlocks (Door.cpp:57–63) — mechanical port, unverified. */
+	/** ImpedeBlocks (Door.cpp:57–63) — unverified, mechanically translated. */
 	impedeBlocks(points, value) {
 		const tileProps = this.getCurrentArea()?.tileProps;
-		if (!tileProps) return;
+		if (!tileProps) {
+			Log(LogLevel.WARNING, "Door", `ImpedeBlocks ${this.ID}: missing area tile properties`);
+			return;
+		}
 		for (const point of points) {
 			const tmp = tileProps.querySearchMap(point) & 207; // NOTDOOR = ACTOR|AREAMASK
 			tileProps.paintSearchMap(point, tmp | value);
@@ -348,5 +419,24 @@ export class Door extends Highlightable {
 	/** SetTiles (Door.cpp:132–135) — replace the door's tile indices. */
 	setTiles(tiles) {
 		this.tiles = tiles;
+	}
+
+	/** dump (Door.cpp:365–385) — unverified, mechanically translated. */
+	dump() {
+		const yesNo = (value) => (value ? "Yes" : "No");
+		let buffer = `Debugdump of Door ${this.getScriptName()}:\n`;
+		buffer += `Door Global ID: ${this.getGlobalID()}\n`;
+		buffer += `Position: ${this.Pos}\n`;
+		buffer += `Door Open: ${yesNo(this.isOpen())}\n`;
+		buffer += `Door Locked: ${yesNo(this.Flags & DOOR_LOCKED)}\tDifficulty: ${this.LockDifficulty}\n`;
+		buffer += `Door Trapped: ${yesNo(this.Trapped)}\tDifficulty: ${this.TrapRemovalDiff}\n`;
+		if (this.Trapped) {
+			buffer += `Trap Permanent: ${yesNo(this.Flags & DOOR_RESET)} Detectable: ${yesNo(this.Flags & DOOR_DETECTABLE)}\n`;
+		}
+		buffer += `Secret door: ${yesNo(this.Flags & DOOR_SECRET)} (Found: ${yesNo(this.Flags & DOOR_FOUND)})\n`;
+		const script = this.Scripts[0]?.getName?.() ?? "NONE";
+		buffer += `Script: ${script}, Key (${this.KeyResRef}) removed: ${yesNo(this.Flags & DOOR_KEY)}, Dialog: ${this.Dialog}\n`;
+		Log(LogLevel.DEBUG, "Door", buffer);
+		return buffer;
 	}
 }

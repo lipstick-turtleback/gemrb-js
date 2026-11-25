@@ -543,25 +543,6 @@
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState (LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 stubs); Setup/DoStep/Draw/Payload later stages",
 			"portPercent": 80
 		},
-		"core/SaveGameIterator.cpp": {
-			"loc": 715,
-			"functions": 15,
-			"kind": "port",
-			"wave": 1,
-			"status": "partial",
-			"round": 986,
-			"notes": "save-folder enumeration/create/delete — platform fs adapter | SaveGame resource accessors ported (round 414) | r973: read-only GetSaveGames + ParseGameDate in core/SaveGameIterator.js; create/delete pending · r977 re-assessed as a port (was marked a 100% seam): ParseGameDate, GetSaveGames, CreateSaveGame(named slot), CreateSavePath, DoSaveGame (live writers injected), DeleteSaveGame ported; CanSave, CreateSaveGame(index, quicksave), PruneQuickSave/GetHole/IsQuickSaveSlot and GetSaveGame(name) pending · r982: DoSaveGame is wired in boot (eng.saveGame) with the real writers; a demo game saves, lists, loads and saves again. · r983: CanSave restrictions verified and wired into eng.saveGame; browser named saves persist through the OPFS VFS overlay. · r984: numbered SaveGame slots and exact name lookup, including script and Map::MoveToNewArea autosaves. · r986: PruneQuickSave/GetHole/IsQuickSaveSlot ported with corrected countdown, reversible directory moves and same-index series protection.",
-			"tests": [
-				"packages/engine/test/batch30-savegame.test.js",
-				"packages/engine/test/gui-load.test.js",
-				"packages/engine/test/save-writing.test.js",
-				"packages/engine/test/save-pipeline-real.test.js",
-				"packages/engine/test/boot-scripts.test.js",
-				"packages/platform-web/test/save-filesystem.test.js"
-			],
-			"target": "packages/engine/src/core/SaveGameIterator.js",
-			"portPercent": 98
-		},
 		"core/Scriptable/Actor.cpp": {
 			"loc": 11905,
 			"functions": 295,
@@ -1101,8 +1082,9 @@
 				"packages/engine/test/tlk-override.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			],
-			"notes": "r970: classic TOH/TOT lookup and segmented read, EE combined V2 TOH, and in-memory SAV publication through TLKImporter. Save-local mutation, allocation and writing remain pending. · r976 assessed 55%: Init/GetLength/GetString/LocateString/ResolveAuxString and read-only GetAuxHdr/GetAuxTlk (TlkOverride.cpp:19–110,251–339) ported; UpdateString/ClaimFreeSegment/ReleaseSegment/GetNextStrRef/GetNewStrRef and the create paths (:111–250) pending. · r987: UpdateString/GetNextStrRef/GetNewStrRef and classic native writing, plus EE TOH V2 snapshots. The port compacts changed entries when writing SAV, replacing the writable CachePath files and free-list management.",
-			"portPercent": 95
+			"notes": "r970: classic TOH/TOT lookup and segmented read, EE combined V2 TOH, and in-memory SAV publication through TLKImporter. Save-local mutation, allocation and writing remain pending. · r976 assessed 55%: Init/GetLength/GetString/LocateString/ResolveAuxString and read-only GetAuxHdr/GetAuxTlk (TlkOverride.cpp:19–110,251–339) ported; UpdateString/ClaimFreeSegment/ReleaseSegment/GetNextStrRef/GetNewStrRef and the create paths (:111–250) pending. · r987: UpdateString/GetNextStrRef/GetNewStrRef and classic native writing, plus EE TOH V2 snapshots. The port compacts changed entries when writing SAV, replacing the writable CachePath files and free-list management. · r1128 mechanical sweep (unverified): Init/CloseResources/GetLength/GetString/LocateString/GetNextStrRef/GetNewStrRef and AuxCount/FreeOffset state are explicit; repeated override refs update in place. TODO(unverified): ClaimFreeSegment/ReleaseSegment/GetAuxHdr/GetAuxTlk remain compact-snapshot/boot file-stream seams, malformed Init keeps the existing BinaryFormatError contract, and ResolveAuxString keeps null for missing/damaged entries instead of the upstream empty string.",
+			"portPercent": 97,
+			"round": 1128
 		}
 	},
 	"entries": [
@@ -1349,7 +1331,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-25",
-		"round": 1125,
+		"round": 1128,
 		"updated": "2026-11-25",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {

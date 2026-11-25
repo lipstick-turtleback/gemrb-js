@@ -13,6 +13,8 @@ import { personalDistance, ScriptableType } from "../Core.js";
 import { ENP } from "../Game.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log as Log } from "../Logging/Logging.js";
 import { GemPolygon } from "../Polygon.js";
 import { Point, Region } from "../Region.js";
 import { Highlightable } from "./Highlightable.js";
@@ -123,8 +125,14 @@ export class InfoPoint extends Highlightable {
 		return this.Flags & this.usePointFlag;
 	}
 
+	/** TryBashLock (InfoPoint.h:23) — unverified, mechanically translated. */
+	tryBashLock(_actor) {}
+
+	/** TryPickLock (InfoPoint.h:24) — unverified, mechanically translated. */
+	tryPickLock(_actor) {}
+
 	/** CheckTravel (InfoPoint.cpp:62–87). */
-	checkTravel(actor, game) {
+	checkTravel(actor, game = this.services.game) {
 		if (this.Flags & TRAP.DEACTIVATED) return CT.CANTMOVE;
 		const extendedParty = actor.isInExtendedParty();
 		if (this.usePointFlag !== _TRAVEL_NONPC && !extendedParty && this.Flags & _TRAVEL_NONPC)
@@ -212,5 +220,35 @@ export class InfoPoint extends Highlightable {
 		}
 		actor.objects.LastMarked = this.getGlobalID();
 		return true;
+	}
+
+	/** dump (InfoPoint.cpp:213–256) — unverified, mechanically translated. */
+	dump() {
+		const yesNo = (value) => (value ? "Yes" : "No");
+		const headings = {
+			[ScriptableType.ST_TRIGGER]: "InfoPoint",
+			[ScriptableType.ST_PROXIMITY]: "Trap",
+			[ScriptableType.ST_TRAVEL]: "Travel",
+		};
+		let buffer = `Debugdump of ${headings[this.Type] ?? "Unsupported"} Region ${this.getScriptName()}:\n`;
+		buffer += `Region Global ID: ${this.getGlobalID()}\n`;
+		buffer += `Position: ${this.Pos}\n`;
+		buffer += `TalkPos: ${this.TalkPos}\n`;
+		buffer += `UsePoint: ${this.UsePoint}  (on: ${yesNo(this.getUsePoint())})\n`;
+		buffer += `TrapLaunch: ${this.TrapLaunch}\n`;
+		if (this.Type === ScriptableType.ST_TRAVEL) {
+			buffer += `Destination Area: ${this.Destination} Entrance: ${this.EntranceName}\n`;
+		} else if (this.Type === ScriptableType.ST_PROXIMITY) {
+			buffer += `TrapDetected: ${this.TrapDetected}, Trapped: ${yesNo(this.Trapped)}\n`;
+			buffer += `Trap detection: ${this.TrapDetectionDiff}%, Trap removal: ${this.TrapRemovalDiff}%\n`;
+		} else if (this.Type === ScriptableType.ST_TRIGGER) {
+			buffer += `InfoString: ${this.overHead.getText()}\n`;
+		}
+		const script = this.Scripts[0]?.getName?.() ?? "NONE";
+		buffer += `Script: ${script}, Key: ${this.KeyResRef}, Dialog: ${this.Dialog}\n`;
+		buffer += `Deactivated: ${yesNo(this.Flags & TRAP.DEACTIVATED)}\n`;
+		buffer += `Active: ${yesNo(this.InternalFlags & IF.ACTIVE)}\n`;
+		Log(LogLevel.DEBUG, "InfoPoint", buffer);
+		return buffer;
 	}
 }

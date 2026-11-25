@@ -434,7 +434,7 @@ export class CharAnimations {
 		this.stanceID = 0;
 		this.previousStanceID = 0;
 		this.nextStanceID = 0;
-		this.lockPalette = false; // CharAnimations.h
+		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
 		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, () => ({
 			phase: 0,
@@ -609,7 +609,7 @@ export class CharAnimations {
 			}
 		}
 		// set by sanctuary and stoneskin (override global colors).
-		this.lockPalette = false;
+		this.paletteLocked = false;
 	}
 
 	/** GetAnimation (CharAnimations.cpp:813–905) — stance substitution + cycle
@@ -945,7 +945,7 @@ export class CharAnimations {
 				);
 				pal.copyColors(colors.colorData());
 			}
-			if (this.lockPalette) return;
+			if (this.paletteLocked) return;
 		}
 
 		// handle color mods
@@ -2458,18 +2458,16 @@ export class CharAnimations {
 		}
 	}
 
-	/** LockPalette (CharAnimations.cpp:439–452) — mechanical port, unverified. Named `LockPalette` (as in C++) because
-	 * the `lockPalette` bool field shares its lowercase spelling: the field shadowed the method, so
-	 * `anims.lockPalette?.(…)` threw "not a function" for every animated actor (fx_stoneskin etc.). */
-	LockPalette(gradients) {
-		if (this.lockPalette) return;
+	/** LockPalette (CharAnimations.cpp:439–452) — unverified, mechanically translated. */
+	lockPalette(gradients) {
+		if (this.paletteLocked) return;
 		// cannot lock colors for PST animations
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
 		// force initialisation of animation
 		this.setColors(gradients);
 		this.getAnimation(this.stanceID, Orient.S);
 		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
-		if (this.PartPalettes[PaletteType.MAIN]) this.lockPalette = true;
+		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
 	}
 
 	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — mechanical port, unverified (Arundel/FFG/fire giants). */

@@ -114,6 +114,25 @@
 			],
 			"portPercent": 100
 		},
+		"core/SaveGameIterator.cpp": {
+			"loc": 715,
+			"functions": 15,
+			"kind": "port",
+			"wave": 1,
+			"status": "ported",
+			"round": 1128,
+			"notes": "save-folder enumeration/create/delete — platform fs adapter | SaveGame resource accessors ported (round 414) | r973: read-only GetSaveGames + ParseGameDate in core/SaveGameIterator.js; create/delete pending · r977 re-assessed as a port (was marked a 100% seam): ParseGameDate, GetSaveGames, CreateSaveGame(named slot), CreateSavePath, DoSaveGame (live writers injected), DeleteSaveGame ported; CanSave, CreateSaveGame(index, quicksave), PruneQuickSave/GetHole/IsQuickSaveSlot and GetSaveGame(name) pending · r982: DoSaveGame is wired in boot (eng.saveGame) with the real writers; a demo game saves, lists, loads and saves again. · r983: CanSave restrictions verified and wired into eng.saveGame; browser named saves persist through the OPFS VFS overlay. · r984: numbered SaveGame slots and exact name lookup, including script and Map::MoveToNewArea autosaves. · r986: PruneQuickSave/GetHole/IsQuickSaveSlot ported with corrected countdown, reversible directory moves and same-index series protection. · r1128 mechanical sweep (unverified): RescanSaveGames now owns save_slots, first-access MakeDirectories, ordered rescan, IsSaveGameSlot diagnostics and IsQuickSaveSlot; GetSaveGames/GetSaveGame use the upstream rescan lifecycle.",
+			"tests": [
+				"packages/engine/test/batch30-savegame.test.js",
+				"packages/engine/test/gui-load.test.js",
+				"packages/engine/test/save-writing.test.js",
+				"packages/engine/test/save-pipeline-real.test.js",
+				"packages/engine/test/boot-scripts.test.js",
+				"packages/platform-web/test/save-filesystem.test.js"
+			],
+			"target": "packages/engine/src/core/SaveGameIterator.js",
+			"portPercent": 100
+		},
 		"core/Streams/FileCache.cpp": {
 			"loc": 46,
 			"functions": 0,

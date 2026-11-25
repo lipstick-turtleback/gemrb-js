@@ -366,6 +366,17 @@ for `AF_DIALOG`. The runtime's action table holds those flags. The host can
 call before a party exists, so that call returns an error. In BG2, the first
 cutscene check includes dialogue (`Interface.h:457`, `Interface.cpp:2452–2463`).
 
+`GetSaveGames` and `GetSaveGame` call `RescanSaveGames` on every access
+(`SaveGameIterator.cpp:262–317`). The iterator clears `save_slots`, creates the
+save root on first access, collects matching slot directories in sorted order,
+and rebuilds each `SaveGame`. `IsSaveGameSlot` requires the preview BMP and,
+outside EE, the first world map plus the optional second world map
+(`SaveGameIterator.cpp:214–260`). Invalid directory names and missing previews
+or second world maps are logged; the port also logs the upstream-silent first
+world-map rejection at debug level (rule 12). `IsQuickSaveSlot` supplies the
+case-insensitive slot-name/age match used by quicksave pruning
+(`SaveGameIterator.cpp:197–209`).
+
 The browser's **Save game** button opens the mounted installation's GUISAVE
 window. It shows four rows, including a trailing empty slot. The date combines
 the live chapter title and saved game time. A name confirmation opens with
