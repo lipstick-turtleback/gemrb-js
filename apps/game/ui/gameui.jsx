@@ -1,5 +1,5 @@
 // Simple BG2-style game UI (Preact): left menu, party roster, and draggable windows for
-// Inventory, Character record, Spells and Barter. It is a pure projection of engine state
+// Inventory, Character record and Spells. It is a pure projection of engine state
 // (rule 5: engine is model, host is view) — interim DOM chrome until the CHU windows are
 // fully ported (AGENTS.md "UI implementation strategy").
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -612,234 +612,6 @@ function SpellsWin({ eng, assets, pc, pcs, setPc, initialType }) {
 	);
 }
 
-const REASONS = {
-	gold: "Not enough gold.",
-	stock: "Not enough in stock.",
-	space: "No room in that backpack.",
-	"bag-full": "The bag is full.",
-	unsellable: "The merchant won't buy that.",
-	"not-for-sale": "This merchant isn't selling.",
-	"no-identify": "This merchant doesn't identify items.",
-	identified: "Already identified.",
-	unavailable: "That room isn't available.",
-	"not-an-inn": "This isn't an inn.",
-	caught: "You were caught stealing!",
-	"no-steal": "You can't steal that.",
-	missing: "That item isn't there.",
-};
-
-/** Barter window over an engine StoreSession (eng.openStoreSession): Buy / Sell / Identify,
- * plus Rooms (inns), Drinks (taverns) and Cures (temples). All rules live in the engine. */
-function StoreWin({ eng, assets, pc, pcs, setPc, storeRef, initialTab, openStore }) {
-	const [sess, setSess] = useState(null); // null = none/loading, false = not found
-	const [tab, setTab] = useState("buy");
-	const [msg, setMsg] = useState({ text: "", ok: true });
-	const [input, setInput] = useState(storeRef ?? "");
-	const [, bump] = useState(0);
-	useEffect(() => {
-		setTab(initialTab);
-		setInput(storeRef ?? "");
-		setSess(null);
-		if (!storeRef) return;
-		let alive = true;
-		eng
-			.openStoreSession(storeRef)
-			.then(async (s) => {
-				if (s) await assets.name(s.store.StoreName);
-				if (alive) setSess(s ?? false);
-			})
-			.catch(() => alive && setSess(false));
-		return () => {
-			alive = false;
-		};
-	}, [eng, assets, initialTab, storeRef]);
-	const done = (r, okText) => {
-		setMsg({ ok: r.ok, text: r.ok ? okText : (REASONS[r.reason] ?? "That didn't work.") });
-		if (r.closed) openStore(""); // a failed theft ends the visit
-		bump((n) => n + 1);
-	};
-	const L = eng.slotLayout();
-	const sellables = [];
-	if (sess) {
-		for (const i of [...L.quick, ...L.backpack]) {
-			const slot = pc.inventory.getSlotItem(i);
-			if (slot?.ItemResRef) sellables.push([i, slot]);
-		}
-	}
-	const type = sess?.store.Type;
-	const isBag = sess?.store.isBag();
-	const tabs = isBag
-		? [
-				["buy", "Contents"],
-				["sell", "Backpack"],
-			]
-		: [
-				["buy", "Buy"],
-				["sell", "Sell"],
-				["identify", "Identify"],
-			];
-	if (sess && !isBag && sess.store.Flags & 8 /* StoreActionFlags.Steal */)
-		tabs.push(["steal", "Steal"]);
-	if (type === 2) tabs.push(["rooms", "Rooms"]);
-	if (sess?.store.drinks.length) tabs.push(["drinks", "Drinks"]);
-	if (sess?.store.cures.length) tabs.push(["cures", "Cures"]);
-	const cur = tabs.some(([id]) => id === tab) ? tab : "buy";
-	const ROOMS = ["Peasant", "Merchant", "Noble", "Royal"];
-	return (
-		<div class="store">
-			<PartyPicker assets={assets} pcs={pcs} current={pc} onPick={setPc} />
-			{!isBag && (
-				<form
-					class="storepick"
-					onSubmit={(e) => {
-						e.preventDefault();
-						openStore(input.trim());
-					}}
-				>
-					<input
-						value={input}
-						onInput={(e) => setInput(e.currentTarget.value)}
-						placeholder="store resref (e.g. STO0101)"
-					/>
-					<button type="submit">Open</button>
-					<span class="gold">⛁ {eng.game.partyGold}</span>
-				</form>
-			)}
-			{msg.text && <p class={msg.ok ? "msg" : "msg bad"}>{msg.text}</p>}
-			{sess === false && <p class="muted">Store not found.</p>}
-			{!storeRef && <p class="muted">Talk to a merchant, or enter a store resref.</p>}
-			{sess && (
-				<>
-					<div class="tabs" role="tablist">
-						{tabs.map(([id, label]) => (
-							<button
-								type="button"
-								role="tab"
-								key={id}
-								class={cur === id ? "on" : ""}
-								onClick={() => setTab(id)}
-							>
-								{label}
-							</button>
-						))}
-					</div>
-					{cur === "buy" &&
-						sess.store.items.map((si, idx) => (
-							<StoreRow
-								key={`${idx}${si.ItemResRef}`}
-								assets={assets}
-								ref_={si.ItemResRef}
-								cost={isBag ? null : sess.price("sell", si.ItemResRef)}
-								label={isBag ? "Take" : "Buy"}
-								sub={si.InfiniteSupply === -1 ? "∞" : `x${si.AmountInStock}`}
-								onAct={() =>
-									done(sess.buy(pc, idx), `${isBag ? "Took" : "Bought"} ${si.ItemResRef}.`)
-								}
-							/>
-						))}
-					{cur === "sell" &&
-						sellables.map(([i, slot]) => {
-							const can = sess.actionsFor(pc, slot) & 2; /* StoreActionFlags.Sell */
-							return (
-								<StoreRow
-									key={i}
-									assets={assets}
-									ref_={slot.ItemResRef}
-									cost={isBag ? null : sess.price("buy", slot.ItemResRef, slot.Usages?.[0] ?? 1)}
-									label={isBag ? "Store" : "Sell"}
-									disabled={!can}
-									sub={can ? "" : isBag ? "Cannot store" : "not wanted"}
-									onAct={() =>
-										done(sess.sell(pc, i), `${isBag ? "Stored" : "Sold"} ${slot.ItemResRef}.`)
-									}
-								/>
-							);
-						})}
-					{cur === "steal" &&
-						sess.store.items.map((si, idx) => (
-							<StoreRow
-								key={`${idx}${si.ItemResRef}`}
-								assets={assets}
-								ref_={si.ItemResRef}
-								cost={0}
-								label="Steal"
-								sub={`${Math.max(0, Math.min(100, pc.getStat(IE.IE_PICKPOCKET) - 1 - sess.store.StealFailureChance))}%`}
-								onAct={() => done(sess.steal(pc, idx), `You lifted ${si.ItemResRef}.`)}
-							/>
-						))}
-					{cur === "identify" &&
-						sellables
-							.filter(([, slot]) => !(slot.Flags & 1))
-							.map(([i, slot]) => (
-								<StoreRow
-									key={i}
-									assets={assets}
-									ref_={slot.ItemResRef}
-									cost={sess.store.IDPrice}
-									label="Identify"
-									onAct={() => done(sess.identify(pc, i), `Identified ${slot.ItemResRef}.`)}
-								/>
-							))}
-					{cur === "rooms" &&
-						ROOMS.map((n, tier) => (
-							<div class="srow" key={n}>
-								<span class="nm">{n} room</span>
-								<b>{sess.store.RoomPrices[tier]}</b>
-								<button
-									type="button"
-									disabled={!(sess.store.AvailableRooms & (1 << tier))}
-									onClick={() => done(sess.rentRoom(tier), `Rented a ${n.toLowerCase()} room.`)}
-								>
-									Rent
-								</button>
-							</div>
-						))}
-					{cur === "drinks" &&
-						sess.store.drinks.map((d, i) => (
-							<div class="srow" key={i}>
-								<span class="nm">Drink #{i + 1}</span>
-								<b>{d.Price}</b>
-								<button type="button" onClick={() => done(sess.buyDrink(i), "Cheers!")}>
-									Buy
-								</button>
-							</div>
-						))}
-					{cur === "cures" &&
-						sess.store.cures.map((c, i) => (
-							<div class="srow" key={i}>
-								<span class="nm">{c.CureResRef}</span>
-								<b>{c.Price}</b>
-								<button
-									type="button"
-									onClick={() => done(sess.buyCure(i, pc), `Cured ${charName(pc)}.`)}
-								>
-									Cast on {charName(pc)}
-								</button>
-							</div>
-						))}
-				</>
-			)}
-		</div>
-	);
-}
-
-function StoreRow({ assets, ref_, cost, label, onAct, disabled, sub }) {
-	const info = useItem(assets, ref_);
-	return (
-		<div class="srow">
-			{info?.icon ? <img src={info.icon} alt="" /> : <span class="ph" />}
-			<span class="nm">
-				{info?.name ?? ref_} {sub ? <i>{sub}</i> : null}
-			</span>
-			<b>{cost}</b>
-			<button type="button" disabled={disabled} onClick={onAct}>
-				{label}
-			</button>
-		</div>
-	);
-}
-
-/** One container item: icon, resolved name, stack size; the whole row takes it. */
 function LootRow({ assets, entry, onTake, disabled }) {
 	const info = useItem(assets, entry.resref);
 	const qty = entry.usages?.[0] > 1 ? entry.usages[0] : 0;
@@ -1221,7 +993,6 @@ const MENU = [
 	["inventory", "Inventory", "I", "🎒"],
 	["character", "Character record", "R", "🛡"],
 	["spells", "Spells", "S", "📖"],
-	["store", "Barter", "B", "⚖"],
 	["log", "Game log", "L", "📜"],
 	["options", "Options", "O", "⚙"],
 	["pause", "Pause / resume", "Space", "⏯"],
@@ -1313,8 +1084,6 @@ function GameUI({ eng, compression, api }) {
 	const [open, setOpen] = useState({});
 	const [order, setOrder] = useState([]);
 	const [current, setCurrent] = useState(null);
-	const [storeRef, setStoreRef] = useState("");
-	const [storeTab, setStoreTab] = useState("buy");
 	const [spellType, setSpellType] = useState(null);
 	const [loot, setLoot] = useState(null);
 	// 4 Hz projection refresh of engine state (HP, gold, selection…)
@@ -1333,10 +1102,6 @@ function GameUI({ eng, compression, api }) {
 	};
 	const close = (id) => {
 		if (id === "loot") loot?.onClose?.();
-		if (id === "store") {
-			setStoreRef("");
-			api.onCloseStore?.();
-		}
 		setOpen((o) => ({ ...o, [id]: false }));
 	};
 	// Esc closes the frontmost open window
@@ -1362,17 +1127,6 @@ function GameUI({ eng, compression, api }) {
 		raise("spells");
 	};
 	api.close = close;
-	api.openStore = (ref, actor, tab = "buy") => {
-		if (actor) setCurrent(actor);
-		setStoreRef(ref);
-		setStoreTab(tab);
-		setOpen((o) => ({ ...o, store: true }));
-		raise("store");
-	};
-	api.closeStore = () => {
-		setStoreRef("");
-		setOpen((o) => ({ ...o, store: false }));
-	};
 	api.showLoot = (l) => {
 		setLoot(l);
 		setOpen((o) => (o.loot ? o : { ...o, loot: true }));
@@ -1423,21 +1177,6 @@ function GameUI({ eng, compression, api }) {
 				{ x: 150, y: 24 },
 				<SpellsWin key={spellType} {...shared} initialType={spellType} />,
 			)}
-			{win(
-				"store",
-				"Barter",
-				560,
-				{ x: 110, y: 24 },
-				<StoreWin
-					{...shared}
-					storeRef={storeRef}
-					initialTab={storeTab}
-					openStore={(ref) => {
-						if (ref) api.onRequestStore?.(ref);
-						else close("store");
-					}}
-				/>,
-			)}
 			{loot &&
 				win(
 					"loot",
@@ -1451,14 +1190,12 @@ function GameUI({ eng, compression, api }) {
 }
 
 /**
- * Mount the UI into `root`. Returns an api: toggle(id), openStore(ref), closeStore(),
+ * Mount the UI into `root`. Returns an api: toggle(id), openSpells(type), showLoot(l),
  * and a settable `onCast(pc, spellRef)` hook the host uses to arm spell targeting.
  */
 export function mountGameUI(root, { eng, compression }) {
 	const api = {
 		toggle() {},
-		openStore() {},
-		closeStore() {},
 		showLoot() {},
 		hideLoot() {},
 		onCast: null,

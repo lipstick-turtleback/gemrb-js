@@ -156,7 +156,7 @@ export function getKitIndex(actor, tables = null) {
 		const t = resolveTables(tables);
 		if (!t?.KitList) return 0;
 		const found = t.KitList.findTableValue("UNUSABLE", kit);
-		kitIndex = found < 0 ? 0 : found;
+		kitIndex = Math.max(0, found);
 	}
 	return kitIndex;
 }

@@ -17,8 +17,6 @@ import {
 	bindPortraitWindow,
 	bindRecordsWindow,
 	bindSaveWindow,
-	bindStoreShoppingWindow,
-	bindStoreStealWindow,
 	CHUImporter,
 	CONTAINER_WINDOW_ID,
 	ControlAction,
@@ -1214,7 +1212,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const hud = services.hud;
 	const bottom = winIndex === 12 ? services.bottom : null;
 	const dialogButton = winIndex === 9 ? services.dialogButton : null;
-	const store = chuName === "GUISTORE" && services.store;
 	const load = chuName === "GUILOAD" && services.onLoad;
 	const save = chuName === "GUISAVE" && services.onSave;
 	const slotMenu = load || save;
@@ -1275,7 +1272,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		hud &&
 		(winIndex === 0 ? bindMenuWindow(win, hudServices) : bindPortraitWindow(win, hudServices));
 	hudBinding?.refresh();
-	const footer = store || bottom ? createWindow(winIndexFor(3)) : null;
+	const footer = bottom ? createWindow(winIndexFor(3)) : null;
 	const actionLayout = chu.windows[winIndexFor(3)];
 	const messageLayout = chu.windows[winIndexFor(12)];
 	// MessageWindow.py loads the pack's authored windows; GemRB never rescales
@@ -1300,7 +1297,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		footer?.setFrameOrigin(new Point(win.frame.x, win.frame.y + win.frame.h));
 	}
 	const width = bottom ? messageWidth : Math.max(w.width, footer?.frame.w ?? 0);
-	const height = w.height + (store ? (footer?.frame.h ?? 0) : 0);
+	const height = w.height;
 	let messageBinding = null;
 	let actionsBinding = null;
 	if (bottom) {
@@ -1389,19 +1386,6 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			isEE: eng.isEE,
 		});
 	}
-	const storeBinding =
-		store &&
-		(winIndex === 6 ? bindStoreStealWindow : bindStoreShoppingWindow)(win, footer, {
-			...store,
-			gs: eng.guiScript,
-			isEE: eng.isEE,
-			getPC: () => eng.game.getSelectedPCSingle(),
-			getBackpack: () => eng.slotLayout().backpack,
-			getFont,
-			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
-			playDefaultSound: eng.scriptRuntime?.playDefaultSound,
-			loadWindow: centeredWindow,
-		});
 	footer?.setEventHandler(WindowAction.Closed, () => win.close());
 
 	// GUIINV.py (InitInventoryWindow + UpdateInventoryWindow) on the selected PC. The
@@ -1470,21 +1454,13 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 		overlay.setAttribute("aria-label", "Message log");
 	}
 	if (slotMenu) overlay.classList.add("chu-slot-menu");
-	const topWindow = inventory || records || options || store;
+	const topWindow = inventory || records || options;
 	if (topWindow) {
 		overlay.classList.add("chu-top-window");
 		overlay.setAttribute("role", "dialog");
 		overlay.setAttribute(
 			"aria-label",
-			inventory
-				? "Inventory"
-				: options
-					? "Options"
-					: store
-						? store.session.store.isBag()
-							? "Container"
-							: "Store"
-						: "Character record",
+			inventory ? "Inventory" : options ? "Options" : "Character record",
 		);
 	}
 	if (!bottom && !dialogButton) overlay.tabIndex = 0;
@@ -1563,11 +1539,10 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			) {
 				updates.push(mountCaption(layer, window, ctrl, activate, getString, false, nativeFont));
 			} else if (
-				(inventory || options || store || hud || bottom || dialogButton || records) &&
+				(inventory || options || hud || bottom || dialogButton || records) &&
 				ctrl.ControlType === ControlType.BUTTON &&
 				((inventory && window === win) ||
 					ctrl.supportsAction(ControlAction.Click) ||
-					(store && ctrl.font) ||
 					((hud || bottom) && ctrl.tooltip) ||
 					// Mount every bottom-pane button once: the action row changes with the
 					// selected PC/sub-row, so an empty slot now may gain an action later.
@@ -1600,7 +1575,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 	const drawText = (font, text, frame, align = 0, wrap = false) => {
 		if (!text) return;
 		// Other windows keep their earlier top-left label placement until re-verified.
-		const aligned = inventory !== null || store || hud || bottom || dialogButton;
+		const aligned = inventory !== null || hud || bottom || dialogButton;
 		let top = frame.y;
 		let lines = [{ text, y: 0 }];
 		const lineHeight = font.LineHeight;
@@ -1653,7 +1628,7 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			ctrl.font &&
 			!labelFonts.has(ctrl.fontResRef)
 		) {
-			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment, Boolean(store));
+			drawText(ctrl.font, ctrl.text, frame, ctrl.alignment);
 		} else if (ctrl.ControlType === ControlType.BUTTON) {
 			const portrait = ctrl.portrait;
 			if (portrait) {
@@ -1991,14 +1966,13 @@ export async function renderGuiWindow(eng, chuName, winIndex, services = {}) {
 			repaint();
 		},
 		selectPC(pc) {
-			if ((!inventory && !records && !store) || manager.modalWindow()) return;
+			if (!inventory && !records) return;
 			eng.game.selectPCSingle(pc.InParty);
 			if (inventory) {
 				win.getControl(66)?.setValue(0);
 				inventory.refresh();
 			}
 			if (records) updateRecords(pc);
-			if (storeBinding) storeBinding.selectPC();
 			repaint();
 		},
 		close() {

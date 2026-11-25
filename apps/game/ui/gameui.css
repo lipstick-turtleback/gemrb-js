@@ -92,7 +92,6 @@
 #gameui .tabs button,
 #gameui .pager button,
 #gameui .srow button,
-#gameui .storepick button,
 #gameui .qty button,
 #gameui .ab-stop {
 	padding: 5px 12px;
@@ -104,7 +103,6 @@
 #gameui .btn:hover:not(:disabled),
 #gameui .pager button:hover:not(:disabled),
 #gameui .srow button:hover:not(:disabled),
-#gameui .storepick button:hover,
 #gameui .qty button:hover {
 	background: var(--ui-hover);
 	border-color: color-mix(in srgb, var(--ui-accent) 50%, var(--ui-line));
@@ -795,29 +793,6 @@
 	border-color: var(--ui-bad);
 }
 
-/* ---------------------------------------------------------------- store */
-#gameui .storepick {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin: 0 0 10px;
-}
-#gameui .storepick input {
-	flex: 1;
-	min-width: 0;
-	padding: 5px 8px;
-	font:
-		13px ui-monospace,
-		monospace;
-	color: inherit;
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-line);
-	border-radius: var(--ui-radius-sm);
-}
-#gameui .storepick .gold {
-	margin-left: 6px;
-	font-size: 14px;
-}
 #gameui .srow {
 	display: grid;
 	grid-template-columns: 40px 1fr auto auto;
@@ -1390,6 +1365,7 @@
 	color: var(--ui-accent);
 }
 #dialog .line.choice b {
+	/* biome-ignore lint/complexity/noImportantStyles: choice color overrides the dialog line's palette state */
 	color: var(--ui-accent) !important;
 }
 #dialog-options {
@@ -1448,8 +1424,10 @@
 /* narrow viewports: windows take the full width */
 @media (max-width: 720px) {
 	#gameui .win {
+		/* biome-ignore lint/complexity/noImportantStyles: the responsive rule must beat the window's inline drag position/width (ui/gameui.jsx Win) */
 		left: 8px !important;
 		right: 8px;
+		/* biome-ignore lint/complexity/noImportantStyles: the responsive rule must beat the window's inline drag position/width (ui/gameui.jsx Win) */
 		width: auto !important;
 	}
 	#gameui .inv-top,

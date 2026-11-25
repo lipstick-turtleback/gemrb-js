@@ -3009,3 +3009,22 @@ as its first service (RoomRent is the mandatory inn action), radio 1 moves the
 price label, Rent opens GUISTORE:11 with Rest/Cancel/confirmrest, confirming
 charges the room, runs RestParty once, shows `restedfor`, disables Rent and
 closes the modal.
+
+## 2026-11-25 — round 1079: the store stand-ins are deleted (rule 13)
+
+With every store pane ported engine-side (r1073–r1078), the host's store harness is
+gone — port the mechanism, make it the visible path, delete the stand-in:
+
+- **DOM barter window deleted** (`ui/gameui.jsx`): the `StoreWin` component, its
+  tabs/buy/sell/steal/identify rows, `REASONS` table, the "Barter" dock entry, the
+  store keyboard fallback, and `api.openStore/closeStore` (`gameui.css` store
+  selectors removed). The engine HUD store is now the only store UI.
+- **Second engine store path deleted** (`gui-window.js` `renderGuiWindow`): the old
+  `services.store` projection (`bindStoreShoppingWindow`/`bindStoreStealWindow` on a
+  throwaway `WindowManager`) was a duplicate of the HUD manager owned by
+  `GUISTORE.js openStoreWindow`/`gui-window.js openStore`. Dead code removed; the
+  store imports dropped with it.
+- **main.js**: `openLegacyStore`/`openAuthoredStore` replaced by `openEngineStore`,
+  which forwards to `hudCanvas.openStore` and logs a WARNING when the HUD canvas is
+  not mounted (rule 12 — no silent store failure). `eng.onStoreClose` now just
+  closes the HUD top window (engine `CloseStoreWindow` law).

@@ -42,7 +42,6 @@ import {
 	Region,
 	ScriptableType,
 	SLOT_ONLYINVENTORY,
-	StoreType,
 	setVideoDriver,
 	stanceAnimRef,
 	TargetMode,
@@ -1160,10 +1159,9 @@ async function boot(gameFilesystem, label, source = {}) {
 		inventory: "GUIINV",
 		record: "GUIREC",
 		options: "GUIOPT",
-		store: "GUISTORE",
 	};
 	const isTopWindow = (key) => Object.hasOwn(topWindowPacks, key);
-	const usesPartySelection = (key) => key === "inventory" || key === "record" || key === "store";
+	const usesPartySelection = (key) => key === "inventory" || key === "record";
 	const releaseScrollKeys = () => {
 		gc.scrollKeysDown = 0;
 		gc.scrollKeysActive = 0;
@@ -1180,10 +1178,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			? eng.game.getSelectedPCSingle()
 			: eng.game.getFirstSelectedPC(true);
 		const pc = actions.pc ?? selectedPC;
-		if (
-			topWindow &&
-			((key !== "store" && !eng.canIssuePlayerCommand()) || (usesPartySelection(key) && !pc))
-		) {
+		if (topWindow && (!eng.canIssuePlayerCommand() || (usesPartySelection(key) && !pc))) {
 			mainLogger.event(
 				LOG_LEVEL.MESSAGE,
 				"GUI",
@@ -1209,8 +1204,7 @@ async function boot(gameFilesystem, label, source = {}) {
 				pc,
 				IE,
 				...actions,
-				onOpenBag: (ref, actor) =>
-					void (hudCanvas?.openStore(ref, actor, true) ?? openAuthoredStore(ref, actor, true)),
+				onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 				onClose(overlay) {
 					if (guiPreview?.overlay !== overlay) return;
 					guiPreview = null;
@@ -1324,103 +1318,30 @@ async function boot(gameFilesystem, label, source = {}) {
 						}
 					: null,
 		});
-	let storeRequest = 0;
-	let closeStoreFromEngine = false;
-	let legacyStoreRef = "";
-	const openLegacyStore = (ref, actor, tab) => {
-		legacyStoreRef = ref;
-		gameUI.openStore(ref, actor, tab);
-	};
-	async function openAuthoredStore(ref, actor, fromInventory = false, tab = "buy", switching) {
-		const request = ++storeRequest;
-		const isCurrent = () => request === storeRequest;
-		try {
-			const session = switching?.session ?? (await eng.openStoreSession(ref));
-			if (!isCurrent()) return;
-			if (!session) throw new Error("Store data is unavailable");
-			if (!session.store.isBag() && session.store.Type !== StoreType.Store) {
-				openLegacyStore(
-					ref,
-					actor,
-					{ [StoreType.Inn]: "rooms", [StoreType.Tavern]: "drinks", [StoreType.Temple]: "cures" }[
-						session.store.Type
-					],
-				);
-				return;
-			}
-			let handoff = false;
-			const opened = await toggleGuiWindow("store", "GUISTORE", tab === "steal" ? 6 : 2, {
-				pc: actor,
-				isCurrent,
-				beforeReplace: switching?.handoff,
-				store: {
-					session,
-					openService(service) {
-						const pc = eng.game.getSelectedPCSingle();
-						if (service === "buy" || service === "steal") {
-							void openAuthoredStore(ref, pc, fromInventory, service, {
-								session,
-								handoff: () => {
-									handoff = true;
-								},
-							});
-						} else {
-							handoff = true;
-							guiPreview.close();
-							openLegacyStore(ref, pc, service);
-						}
-					},
-				},
-				afterClose() {
-					if (handoff || closeStoreFromEngine) return;
-					eng.leaveStore(ref);
-					if (fromInventory && !guiLoading) void openTopWindow("inventory");
-				},
-			});
-			if (opened) {
-				gameUI.closeStore();
-				legacyStoreRef = "";
-			} else if (isCurrent() && guiActiveKey !== "store") {
-				openLegacyStore(ref, actor, tab);
-			}
-		} catch (error) {
-			mainLogger.event(
-				LOG_LEVEL.WARNING,
-				"Store",
-				{ ref },
-				"Could not open store: {}",
-				error.message,
+	/** GUISTORE.py:166–260 on the HUD canvas: the engine store pane is the only
+	 * store path (rule 13 — the DOM barter stand-in is deleted with r1079). */
+	const openEngineStore = (ref, actor = null, fromInventory = false) => {
+		if (!hudCanvas) {
+			mainLogger.warning(
+				"GUI",
+				"OpenStoreWindow: the HUD canvas is not mounted for store '{}'",
+				ref,
 			);
-			if (isCurrent()) {
-				setStatus(`Could not open ${ref}`);
-				if (fromInventory) void openTopWindow("inventory");
-			}
+			if (fromInventory) void openTopWindow("inventory");
+			return;
 		}
-	}
-	eng.onStoreOpen = (ref) => void (hudCanvas?.openStore(ref) ?? openAuthoredStore(ref)); // StartStore / EF_OPENSTORE
+		void hudCanvas.openStore(ref, actor, fromInventory);
+	};
+	eng.onStoreOpen = (ref) => openEngineStore(ref); // StartStore / EF_OPENSTORE
 	eng.onStoreClose = () => {
-		storeRequest++;
-		closeStoreFromEngine = true;
-		try {
-			if (guiActiveKey === "store") guiPreview.close();
-			gameUI.closeStore();
-			legacyStoreRef = "";
-		} finally {
-			closeStoreFromEngine = false;
-		}
+		// Engine-side CloseStoreWindow: the HUD top window owns the panes.
+		hudCanvas?.closeTop();
 	};
-	gameUI.onRequestStore = (ref) => void (hudCanvas?.openStore(ref) ?? openAuthoredStore(ref));
-	gameUI.onCloseStore = () => {
-		if (!legacyStoreRef) return;
-		const ref = legacyStoreRef;
-		legacyStoreRef = "";
-		eng.leaveStore(ref);
-	};
+	gameUI.onRequestStore = (ref) => openEngineStore(ref);
 	gameUI.isAuthoredWindowOpen = (id) =>
 		id === "character" ? guiActiveKey === "record" : guiActiveKey === id;
 	gameUI.getWindowPC = () => usesPartySelection(guiActiveKey) && eng.game.getSelectedPCSingle();
 	gameUI.onToggle = (id) => {
-		if (guiActiveKey === "store") return true;
 		if (id === "inventory" || id === "character" || id === "options") {
 			void openTopWindow(id === "character" ? "record" : id);
 			return true;
@@ -1464,7 +1385,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	};
 	const canUseHUD = () => eng.canIssuePlayerCommand() && !guiPreview?.hasModal();
 	const invokeMenuAction = (action) => {
-		if (!canUseHUD() || (guiActiveKey === "store" && action !== "game")) {
+		if (!canUseHUD()) {
 			mainLogger.event(
 				LOG_LEVEL.MESSAGE,
 				"GUI",
@@ -1510,7 +1431,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		locatePortrait: (actor) => gc.setLastActor(actor),
 		pick: usePortrait,
 		openInventory(pc) {
-			if (!pc || !canUseHUD() || guiActiveKey === "store") return;
+			if (!pc || !canUseHUD()) return;
 			if (guiActiveKey === "inventory") {
 				guiPreview.selectPC(pc);
 				return;
@@ -1576,8 +1497,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
 			// InventoryCommon.openBag — a container opens the authored store pane.
-			onOpenBag: (ref, actor) =>
-				void (hudCanvas?.openStore(ref, actor, true) ?? openAuthoredStore(ref, actor, true)),
+			onOpenBag: (ref, actor) => void openEngineStore(ref, actor, true),
 		});
 		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);
@@ -2170,7 +2090,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			c: "character",
 			w: "spells",
 			p: "spells",
-			b: "store",
 		};
 		if (!hudCanvas && plain && uiWindow[guiKey]) {
 			if (uiWindow[guiKey] === "log") window.dispatchEvent(new Event("grb-toggle-log"));
