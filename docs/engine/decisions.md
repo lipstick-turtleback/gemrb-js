@@ -3225,3 +3225,17 @@ Ported the remaining portrait law and deleted the DOM party rail:
   `formatName(speaker, "PC1", body, "Hello")` line and asserts the runs carry
   `0x800000ff` (name) and `0xff1100ff` (body) with the tags parsed away. The
   ledger's pending clause for this is closed.
+
+## 2026-11-25 — round 1090: the DOM menu rail retires behind the authored MenuWindow pane
+
+- **Stand-in deleted** (rule 13): `Menu`, the `MENU` hotkey table and every
+  `.rail` CSS rule are gone from `gameui.jsx` / `gameui.css` (−60 lines each),
+  plus the `has-chu-hud` rail hide in `style.css` and the now-unused
+  `gameUI.onToggle` / `gameUI.isAuthoredWindowOpen` seams in `main.js`. The
+  engine's GUIW window 0 pane is the menu: `bindMenuWindow` wires its buttons to
+  the same authored actions (MenuWindow.py rows), and the keymap rows keep the
+  I/R/O hotkeys (r1030-era wiring) — no second open-windows mechanism remains.
+- **Pause/rest/log affordances** are engine-side too: pause is the engine's
+  `setPause`/clock law (the `Paused` badge is pure projection), rest is
+  `MenuWindow.RestPress`, the game log is Debug-only. The DOM loot shell stays
+  only for packs without the authored container window (Container.py:23–50).

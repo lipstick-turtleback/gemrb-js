@@ -1,7 +1,7 @@
-// Simple BG2-style game UI (Preact): left menu, party roster, and draggable windows for
-// Inventory, Character record and Spells. It is a pure projection of engine state
-// (rule 5: engine is model, host is view) — interim DOM chrome until the CHU windows are
-// fully ported (AGENTS.md "UI implementation strategy").
+// Host chrome (Preact): draggable window shells that project engine state (loot, spells,
+// gold) while the CHU panes — menu, portraits, action bar, message log — are drawn by the
+// engine through WindowManager (rule 5: engine is model, host is view). The menu rail and
+// party picker are retired (r1090): the authored GUIW panes are the visible path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { decodeBmp, IE, Inventory, parseBam, TYPE_BY_EXT } from "@grb/engine";
@@ -353,63 +353,6 @@ function ActionButton({
 	);
 }
 
-/** Bottom action bar for the selected character: quick weapons, usable items, memorized
- * spells. Click arms/uses; armed targets are shown with a cancel affordance. */
-const MENU = [
-	["inventory", "Inventory", "I", "🎒"],
-	["character", "Character record", "R", "🛡"],
-	["log", "Game log", "L", "📜"],
-	["options", "Options", "O", "⚙"],
-	["pause", "Pause / resume", "Space", "⏯"],
-	["rest", "Rest", "Z", "🛏"],
-];
-/** Left rail: one button per game window / command, with its hotkey. */
-function Menu({ open, toggle, eng, api }) {
-	const log = document.getElementById("combatlog");
-	const logOpen = log ? log.style.display !== "none" : false;
-	const unread = Number(log?.dataset.unread ?? 0);
-	return (
-		<nav class="rail" aria-label="Game windows">
-			{MENU.map(([id, label, key, glyph]) => {
-				const on =
-					id === "log"
-						? logOpen
-						: id === "pause"
-							? eng?.isPaused()
-							: open[id] || api.isAuthoredWindowOpen?.(id);
-				return (
-					<button
-						type="button"
-						key={id}
-						class={on ? "on" : ""}
-						aria-pressed={Boolean(on)}
-						title={`${label} (${key})`}
-						aria-label={label}
-						onClick={() => {
-							if (api.onToggle?.(id)) return;
-							return id === "log"
-								? window.dispatchEvent(new Event("grb-toggle-log"))
-								: id === "rest"
-									? void eng.restParty()
-									: id === "pause"
-										? eng.setPause(!eng.isPaused(), { forced: true })
-										: toggle(id);
-						}}
-					>
-						<span class="glyph" aria-hidden="true">
-							{glyph}
-						</span>
-						<kbd>{key === "Space" ? "␣" : key}</kbd>
-						{id === "log" && unread > 0 && !logOpen ? (
-							<em class="badge">{unread > 99 ? "99+" : unread}</em>
-						) : null}
-					</button>
-				);
-			})}
-		</nav>
-	);
-}
-
 /** The host chrome: draggable window shells that project engine state (loot,
  * spells, gold) while the CHU panes themselves are drawn by the engine. */
 function GameUI({ eng, compression, api }) {
@@ -464,7 +407,7 @@ function GameUI({ eng, compression, api }) {
 		setOpen((o) => ({ ...o, loot: false }));
 	};
 	const z = (id) => 10 + order.indexOf(id);
-	if (!pc) return <Menu open={open} toggle={toggle} eng={eng} api={api} />;
+	if (!pc) return null;
 	const win = (id, title, width, initial, body) =>
 		open[id] && (
 			<Win
@@ -481,7 +424,6 @@ function GameUI({ eng, compression, api }) {
 		);
 	return (
 		<>
-			<Menu open={open} toggle={toggle} eng={eng} api={api} />
 			{eng.isPaused() && <div class="paused-badge">Paused</div>}
 			{loot &&
 				win(

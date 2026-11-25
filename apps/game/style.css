@@ -280,9 +280,6 @@ input[type="checkbox"] {
 	cursor: none;
 }
 
-.has-chu-hud #gameui > :is(.rail, .party) {
-	display: none;
-}
 /* The authored CHU HUD replaces the interim dock; the message pane replaces the
    game log drawer (still toggleable inline via Debug). */
 .has-chu-hud #gameui .dock,

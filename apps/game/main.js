@@ -1056,16 +1056,8 @@ async function boot(gameFilesystem, label, source = {}) {
 		hudCanvas?.closeTop();
 	};
 	gameUI.onRequestStore = (ref) => openEngineStore(ref);
-	gameUI.isAuthoredWindowOpen = (id) => hudTopPage() === (id === "character" ? "records" : id);
 	gameUI.getWindowPC = () =>
 		(hudTopPage() === "inventory" || hudTopPage() === "records") && eng.game.getSelectedPCSingle();
-	gameUI.onToggle = (id) => {
-		if (id === "inventory" || id === "character" || id === "options") {
-			invokeMenuAction(id === "character" ? "record" : id);
-			return true;
-		}
-		return hudTopOpen();
-	};
 	gameUI.onPickPC = (actor) => {
 		if (hudModal()) return true;
 		const page = hudTopPage();
