@@ -47,10 +47,10 @@ const state = await page
 	.catch((e) => ({ evalError: String(e) }));
 console.log("STATE:", JSON.stringify(state));
 const uniq = [...new Set(warnings)];
-console.log("WARNINGS (" + uniq.length + " unique):");
-for (const w of uniq.slice(0, 30)) console.log("  " + w.slice(0, 140));
-console.log("ERRORS (" + errors.length + "):");
-for (const e of [...new Set(errors)].slice(0, 10)) console.log("  " + e.slice(0, 160));
+console.log(`WARNINGS (${uniq.length} unique):`);
+for (const w of uniq.slice(0, 30)) console.log(`  ${w.slice(0, 140)}`);
+console.log(`ERRORS (${errors.length}):`);
+for (const e of [...new Set(errors)].slice(0, 10)) console.log(`  ${e.slice(0, 160)}`);
 await page.screenshot({ path: `diag-${AREA}.png` });
-console.log("screenshot: diag-" + AREA + ".png");
+console.log(`screenshot: diag-${AREA}.png`);
 await browser.close();

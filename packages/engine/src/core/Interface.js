@@ -32,6 +32,7 @@ import { BitOp, GFFlags, strtounsigned } from "./globals.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT, sanitizeItem } from "./Inventory.js";
 import { IE_ITEM } from "./Item.js";
 import { RESREF_SIZE, resRefEquals } from "./ie_types.js";
+import { LogLevel } from "./Logging/Logger.js";
 import { log as Log } from "./Logging/Logging.js";
 import { LOG_LEVEL } from "./Logging/MainLogger.js";
 import { Region } from "./Region.js";
@@ -40,7 +41,8 @@ import { roll as coreRoll } from "./RNG.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
 import { FileStream } from "./Streams/FileStream.js";
-import { dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
+import { ExtFilter, OrPredicate } from "./System/FileFilters.js";
+import { DirectoryIterator, dirExists, pathJoin, pathJoinExt } from "./System/VFS.js";
 import { Timer } from "./Timer.js";
 
 /** SlotType and the slottype.2da half of InitSlotTypes (Interface.h:80–88, Interface.cpp:2730–2800). */
@@ -282,6 +284,54 @@ export class ItemTypeTable {
 // overrides are skipped — a host has no OS user profile dir (UserProfilePath() == "" upstream
 // returns early the same way); GemRB's own override/ and unhardcoded/ dirs are the vendored
 // static maps (StaticDirectoryImporter); the Cache dir is FileCache's in-memory CachePath.
+
+/** RESOURCE_DIRECTORY (Interface.h:236–241). */
+export const RESOURCE_DIRECTORY = Object.freeze({
+	CHR_PORTRAITS: 0,
+	CHR_SOUNDS: 1,
+	CHR_EXPORTS: 2,
+	CHR_SCRIPTS: 3,
+});
+
+/**
+ * GetResourceDirectory (Interface.cpp:2267–2305). `profile` mirrors the user-profile
+ * branch: the host has no OS profile dir (UserProfilePath() == "" upstream returns
+ * the same way), so a profile listing is simply empty — rule 12 names it.
+ */
+export function getResourceDirectory({ config, gameData, hasFeature }, type, profile = false) {
+	let resourcePath = "";
+	let filter = null;
+	switch (type) {
+		case RESOURCE_DIRECTORY.CHR_PORTRAITS:
+			resourcePath = config.GamePortraitsPath;
+			filter = new ExtFilter("bmp");
+			if (gameData?.isAvailable?.(SClassID.IE_PNG_CLASS_ID)) {
+				filter = new OrPredicate(filter, new ExtFilter("png"));
+			}
+			break;
+		case RESOURCE_DIRECTORY.CHR_SOUNDS:
+			resourcePath = config.GameSoundsPath;
+			if (!hasFeature?.(GFFlags.SOUNDFOLDERS)) filter = new ExtFilter("wav");
+			break;
+		case RESOURCE_DIRECTORY.CHR_EXPORTS:
+			resourcePath = config.GameCharactersPath;
+			filter = new ExtFilter("chr");
+			break;
+		case RESOURCE_DIRECTORY.CHR_SCRIPTS:
+			resourcePath = config.GameScriptsPath;
+			filter = new OrPredicate(new ExtFilter("bs"), new ExtFilter("bcs"));
+			break;
+		default:
+			Log(LogLevel.ERROR, "Interface", "Unknown resource directory type: {}!", type);
+	}
+	const basePath = profile ? pathJoin("", config.GameProfile) : config.GamePath;
+	if (profile) {
+		Log(LogLevel.DEBUG, "Interface", "GetResourceDirectory: no user profile dir on this host");
+	}
+	const dirIt = new DirectoryIterator(pathJoin(basePath, resourcePath));
+	dirIt.setFilterPredicate(filter);
+	return dirIt;
+}
 
 /** AddGameOverrides(home=false) (Interface.cpp:205–279). */
 function addGameOverrides(rm, config) {

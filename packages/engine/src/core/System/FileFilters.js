@@ -52,3 +52,15 @@ export class EndsWithFilter {
 		return strnicmp(this.endMatch, fname.slice(fpos), this.endMatch.length) === 0;
 	}
 }
+
+/** OrPredicate (FileFilters.h:53–70) — true when either predicate matches. */
+export class OrPredicate {
+	constructor(a, b) {
+		this.a = a;
+		this.b = b;
+	}
+
+	test(name) {
+		return this.a.test(name) || this.b.test(name);
+	}
+}

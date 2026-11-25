@@ -64,6 +64,7 @@ import {
 	getCursorSprite,
 	getDraggedItem,
 	getFont,
+	getResourceDirectory,
 	getTextFont,
 	ItemTypeTable,
 	loadFonts,
@@ -3119,6 +3120,10 @@ export async function bootEngine({
 		// named EffectRefs (fx_learn_spell_ref, GUIScript.cpp:102, 9181) through the
 		// opcode registry, exactly as the C++ plugin's Globals singleton does.
 		resolveEffect: (ref) => registry.resolveEffect(ref),
+		/** Interface::GetResourceDirectory (Interface.cpp:2267–2305) — the GUI
+		 * TextArea_ListResources seam (GUIScript.cpp:4619–4694). */
+		getResourceDirectory: (type, profile = false) =>
+			getResourceDirectory({ config, gameData, hasFeature: hf }, type, profile),
 		setToken: (name, value) => tokenDictionary.set(name, String(value)),
 		/** GemRB.GetVar/SetVar (GUIScript.cpp:4053–4074, 3971–3978) — the GUI
 		 * variable dictionary controls bind to. Python None round-trips through

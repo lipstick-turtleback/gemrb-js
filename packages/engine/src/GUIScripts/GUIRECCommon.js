@@ -3,14 +3,21 @@
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import {
+	getScriptingView,
+	registerScriptableControl,
+	viewAddAlias,
+} from "../core/GUI/GUIScriptInterface.js";
 import { TextArea } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
+import { RESOURCE_DIRECTORY } from "../core/Interface.js";
 import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { IE } from "../includes/ie_stats.js";
+import { SClassID } from "../includes/SClassID.js";
+import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
 
@@ -35,7 +42,7 @@ export function openCustomizeWindow(actor, services) {
 		Log(LogLevel.WARNING, "GUIRECCommon", "{} is pending (GUIRECCommon.py:115–128)", name);
 
 	const portrait = bindButton(window, 0, getString(11961), pending("OpenPortraitSelectWindow"));
-	const sound = bindButton(window, 1, getString(10647), pending("OpenSoundWindow"));
+	const sound = bindButton(window, 1, getString(10647), () => openSoundWindow(services));
 	// The colour button exists only outside IWD2 (:77–83); its PaperDoll window is pending.
 	if (!isIWD2) {
 		const color = bindButton(window, 2, getString(10646), pending("PaperDoll.OpenPaperDollWindow"));
@@ -166,4 +173,156 @@ export function openBiographyWindow(actor, { loadWindow, getString }) {
 	done?.setText(getString(11973));
 	done?.setAction(ControlAction.Click, () => window.close());
 	window.displayModal(ModalShadow.Gray);
+}
+
+// The available sounds (GUIRECCommon.py:40–48): iwd uses numeric suffixes, other
+// games the letter set; SoundSequence2 is the "default" voice set.
+const SOUND_SEQUENCE_IWD = Array.from({ length: 31 }, (_unused, i) =>
+	String(i + 1).padStart(2, "0"),
+);
+const SOUND_SEQUENCE = [
+	"a",
+	"b",
+	"c",
+	"d",
+	"e",
+	"f",
+	"g",
+	"h",
+	"i",
+	"j",
+	"k",
+	"l",
+	"m",
+	"s",
+	"t",
+	"u",
+	"v",
+	"_",
+	"x",
+	"y",
+	"z",
+	"0",
+	"1",
+	"2",
+	"3",
+	"4",
+	"5",
+	"6",
+	"7",
+	"8",
+	"9",
+];
+const SOUND_SEQUENCE2 = [
+	"03",
+	"08",
+	"09",
+	"10",
+	"11",
+	"17",
+	"18",
+	"19",
+	"20",
+	"21",
+	"22",
+	"38",
+	"39",
+];
+let soundIndex = 0;
+
+/** NextSound (GUIRECCommon.py:214–218). */
+function nextSound(sequence) {
+	soundIndex++;
+	if (soundIndex >= sequence.length) soundIndex = 0;
+}
+
+/** AddDefaultVoiceSet (GUICommon.py:792–799): BG1/BG2-EE prepend "default". */
+function addDefaultVoiceSet(voiceList, voices, svc) {
+	if (svc.isBG1 || svc.isBG2OrEE) {
+		voiceList.setSelectOptions(
+			["default", ...voices].map((text, i) => ({ value: i, text })),
+			false,
+		);
+		return true;
+	}
+	return false;
+}
+
+/** OverrideDefaultVoiceSet (GUICommon.py:801–810): a gendered stand-in for the
+ * missing "defaulta" wav. */
+function overrideDefaultVoiceSet(svc, gender, charSound) {
+	let sound = charSound;
+	if (sound === "default" && !svc.hasResource?.("defaulta", SClassID.IE_WAV_CLASS_ID)) {
+		if (svc.isBG1) sound = ["", "mainm", "mainf"][gender] ?? "";
+		else if (svc.isBG2OrEE) sound = ["", "male005", "female4"][gender] ?? "";
+	}
+	return sound;
+}
+
+/** OpenSoundWindow (GUIRECCommon.py:120–156): GUIREC window 20, the voice list,
+ * the preselected current set, play/done/cancel. */
+export function openSoundWindow(svc) {
+	const pc = svc.getPC?.();
+	if (!pc) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "OpenSoundWindow: no selected PC");
+		return null;
+	}
+	const oldVoiceSet = pc.getSoundFolder();
+	const window = svc.loadWindow(20, "GUIREC");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIRECCommon", "OpenSoundWindow: window 20 failed");
+		return null;
+	}
+	viewAddAlias(window, "SUB_WIN", 0);
+
+	const voiceList = window.getControl(5);
+	const voices = textAreaListResources(svc.gs, voiceList, RESOURCE_DIRECTORY.CHR_SOUNDS);
+	const defaultAdded = addDefaultVoiceSet(voiceList, voices, svc);
+	// preselect the current voice (:137–141), else "default"
+	const idx = voices.includes(oldVoiceSet) ? voices.indexOf(oldVoiceSet) + Number(defaultAdded) : 0;
+	voiceList.bindDictVariable("Selected", idx);
+
+	window.getControl(8)?.setText(svc.getString(11315));
+	const done = bindButton(window, 10, svc.getString(11973), () => {
+		const charSound = overrideDefaultVoiceSet(svc, pc.getStat(IE.IE_SEX), voiceList.queryText());
+		pc.setSoundFolder(charSound);
+		(getScriptingView("SUB_WIN", 0) ?? window).close();
+	});
+	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault
+	const cancel = bindButton(window, 11, svc.getString(13727), () => {
+		// CloseSoundWindow (:158–162): restore the previous voice set
+		pc.setSoundFolder(oldVoiceSet);
+		(getScriptingView("SUB_WIN", 0) ?? window).close();
+	});
+	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
+
+	bindButton(window, 7, svc.getString(17318), () => {
+		// PlaySoundPressed (:164–199)
+		const seq = svc.isIWD1 || svc.isIWD2 ? SOUND_SEQUENCE_IWD : SOUND_SEQUENCE;
+		let charSound = voiceList.queryText();
+		if (charSound === "default") {
+			charSound = overrideDefaultVoiceSet(svc, pc.getStat(IE.IE_SEX), charSound);
+		}
+		const seqUsed = voiceList.queryText() === "default" ? SOUND_SEQUENCE2 : seq;
+		let voiceSet = charSound;
+		if (svc.isIWD1 || svc.isIWD2) {
+			pc.setSoundFolder(charSound);
+			voiceSet = pc.getSoundFolder(1);
+		}
+		const tmp = soundIndex;
+		let exhausted = false;
+		while (!svc.hasResource?.(voiceSet + seqUsed[soundIndex], SClassID.IE_WAV_CLASS_ID)) {
+			nextSound(seqUsed);
+			if (soundIndex === tmp) {
+				exhausted = true;
+				break;
+			}
+		}
+		if (!exhausted) nextSound(seqUsed);
+		// PlaySound (GUIScript.cpp:3738–3751): resref + CHARACT channel
+		svc.playSound?.(voiceSet + seqUsed[soundIndex], `CHARACT${pc.InParty - 1}`);
+	});
+
+	window.displayModal(ModalShadow.Gray);
+	return window;
 }

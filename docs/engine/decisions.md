@@ -3360,3 +3360,30 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
   the SCRPDESC table load (`:63`) rides the script window.
 - **Pinned** in `gui-records.test.js`: pack `[17, "GUIREC"]`, exportable vs locked
   states, IWD2 colour absence, PST biography absence.
+
+## 2026-11-25 — round 1096: the sound sub-window and the resource-directory seam
+
+- **Interface::GetResourceDirectory** (`Interface.cpp:2267–2305`) is ported: per-type
+  path + filters (portraits BMP∨PNG when the PNG class is available, sounds WAV
+  unless the game uses sound folders, exports CHR, scripts BS∨BCS). The user-profile
+  branch exists but the host has no profile dir, so it logs and yields an empty
+  listing — upstream `UserProfilePath() == ""` behaves the same way.
+- **TextArea::ListResources** (`GUIScript.cpp:4619–4694`) with **ExtractPaths**
+  (`:4582–4608`): entry names lose their extension, and CHR_SOUNDS also drops the
+  trailing soundset letter (`male005A.wav → male005`). The suffix filter (`EndsWithFilter`)
+  and the game→profile two-pass loop are faithful; results sort and install as select
+  options.
+- **OpenSoundWindow** (`GUIRECCommon.py:120–199`) is authored: GUIREC window 20 with
+  the `SUB_WIN` alias, the voice list, **AddDefaultVoiceSet** (`GUICommon.py:792–799`,
+  "default" prepended for BG1/BG2-EE), the current set preselected via the
+  `Selected` dict binding, **PlaySoundPressed** probing the letter/numeric sequences
+  (wrap-on-full behavior of `NextSound`), **OverrideDefaultVoiceSet** gendered
+  fallback when `defaulta` is missing, Done applying `Actor::SetSoundFolder` and
+  Cancel restoring the old set. The Customize button now opens it instead of logging
+  pending.
+- **Gate note**: two error-level `useTemplate` diagnostics in `scripts/diag-area.mjs`
+  and `scripts/port-filesystem-audit.mjs` were fixed (unsafe autofix), and
+  `overrideDefaultVoiceSet` keeps its parameter unassigned (Biome `noParameterAssign`).
+- **Pinned** in `gui-sound.test.js`: the CHR_SOUNDS filter pipeline (wav + trailing
+  A, dot-hidden skipped), default preselect, Done/Cancel soundset law, play probe
+  answer `male005b` on channel `CHARACT0`.

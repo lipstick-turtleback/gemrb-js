@@ -30,6 +30,7 @@ import {
 	canMoveItem,
 	dragItem as coreDragItem,
 	getDraggedItem,
+	RESOURCE_DIRECTORY,
 	releaseDraggedItem,
 } from "../../core/Interface.js";
 import {
@@ -48,6 +49,8 @@ import { ColorBlack } from "../../core/RGBAColor.js";
 import { RAND } from "../../core/RNG.js";
 import { UI_FAKE, UI_NOAURA, UI_SILENT } from "../../core/Scriptable/Actor.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
+import { EndsWithFilter } from "../../core/System/FileFilters.js";
+import { DirectoryIterator } from "../../core/System/VFS.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
@@ -1497,4 +1500,73 @@ export function hasSpecialItem(gs, actor, itemtype, useup = 0) {
 		return 1;
 	}
 	return 0;
+}
+
+// ExtractPaths (GUIScript.cpp:4582–4608) — collect directory entry names without
+// their extension; CHR_SOUNDS also drops the trailing soundset letter.
+function extractPaths(strings, dirIt, type, dirs) {
+	if (!dirIt.valid()) return;
+	do {
+		const name = dirIt.getName();
+		if (name[0] === "." || dirIt.isDirectory() !== dirs) continue;
+		let pos = name.lastIndexOf(".");
+		if (pos === -1) continue;
+		if (type === RESOURCE_DIRECTORY.CHR_SOUNDS) {
+			if (pos === 0) continue;
+			pos -= 1;
+		}
+		strings.push(name.slice(0, pos));
+	} while (dirIt.next().valid());
+}
+
+/** TextArea::ListResources (GUIScript.cpp:4619–4694) — list the resources of a type
+ * as selectable options in the TextArea, from the game dir and the (empty on this
+ * host) profile dir, sorted. Returns the option strings. `gs.getResourceDirectory`
+ * is the Interface::GetResourceDirectory seam. */
+export function textAreaListResources(gs, textArea, type, flags = 0) {
+	const getDir = gs.getResourceDirectory;
+	if (!getDir) {
+		scriptError("TextArea_ListResources", "resource directory seam is unavailable");
+		return [];
+	}
+	let dirs = false;
+	let dirIt = getDir(type, false);
+	if (type === RESOURCE_DIRECTORY.CHR_PORTRAITS) {
+		let suffix = "S";
+		if (flags & 1) suffix = "M";
+		if (flags & 2) suffix = "L";
+		dirIt.setFilterPredicate(new EndsWithFilter(suffix), true);
+	} else if (type === RESOURCE_DIRECTORY.CHR_SOUNDS) {
+		if (gs.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
+			dirs = true;
+		} else {
+			dirIt.setFilterPredicate(new EndsWithFilter("A"), true);
+		}
+	}
+	const itflags = DirectoryIterator.Files | (dirs ? DirectoryIterator.Directories : 0);
+	dirIt.setFlags(itflags, true);
+
+	const strings = [];
+	// entries from both the game and user paths; both or neither may be empty
+	// (:4661–4685)
+	let searchedProfile = false;
+	for (let i = 0; i < 2; i++) {
+		if (!dirIt.valid() || i === 1) {
+			dirIt = getDir(type, true);
+			dirIt.setFlags(itflags, true);
+			searchedProfile = true;
+		}
+		if (!dirIt.valid() && strings.length === 0) {
+			textArea.setSelectOptions([], false);
+			return strings;
+		}
+		extractPaths(strings, dirIt, type, dirs);
+		if (searchedProfile) break;
+	}
+	strings.sort();
+	textArea.setSelectOptions(
+		strings.map((text, i) => ({ value: i, text })),
+		false,
+	);
+	return strings;
 }
