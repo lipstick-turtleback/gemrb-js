@@ -14,6 +14,7 @@ import { displayAC, getActorClassTitle, setCurrentDateTokens } from "./GUICommon
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "./GUIRECCommon.js";
 import { openLevelUpWindow } from "./LevelUp.js";
+import { openReformPartyWindow } from "./PartyReform.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -122,7 +123,8 @@ function openInformationWindow(actor, services) {
  * class/kit description (clastext.DESCSTR / kitlist.HELP). */
 export function openKitInfoWindow(actor, services) {
 	const { loadWindow, getString, gameData } = services;
-	const window = loadWindow(24);
+	// OpenKitInfoWindow (GUIREC.py:771–774): its own GUIREC pack, not the GUIW pack.
+	const window = loadWindow(24, "GUIREC");
 	if (!window) return;
 	const done = window.getControl(2);
 	done?.setText(getString(11973));
@@ -189,9 +191,13 @@ export function bindRecordsWindow(window, actor, services) {
 	);
 	// export (GUIREC.py:63–66,92–97)
 	button(36, 13956, () => openExportWindow(actor, services), exportable(actor));
-	// dual-class / reform party / kit info: labels set, flows pending
+	// dual-class label: the DualClassWindow flow is pending (LevelUp law).
 	button(0, 7174, () => services.onDualClass?.(actor), capability(services.canDualClass, actor));
-	button(51, 16559, () => services.onReformParty?.(actor));
+	// OpenRecReformPartyWindow (GUIREC.py:222–225): back to the game, then the reform page.
+	button(51, 16559, () => {
+		toggleRecordsWindow(services);
+		openReformPartyWindow(services);
+	});
 	button(52, 61265, () => openKitInfoWindow(actor, services));
 }
 

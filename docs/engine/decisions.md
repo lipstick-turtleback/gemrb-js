@@ -3330,3 +3330,17 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
   (`InventoryCommon.py:483–486`).
 - **Pinned** in `gui-item-description.test.js`: the transfer bit marks the slot item
   through `ChangeItemFlag`; the container bit calls the bag seam and closes window 5.
+
+## 2026-11-25 — round 1094: the reform party button runs the engine chain
+
+- **OpenRecReformPartyWindow** (`GUIREC.py:222–225`) is now the visible path: pressing
+  Records control 51 calls `toggleRecordsWindow(svc)` then
+  `PartyReform.openReformPartyWindow(svc)` — the upstream "returns to the game before
+  continuing" order. The host's `onReformParty` stand-in was dropped (rule 13).
+- **Kit info pack deviation fixed**: `OpenKitInfoWindow` (`GUIREC.py:771–774`) loads
+  window 24 on its **own GUIREC pack**, not the generic GUIW pack — PartyReform uses
+  the same id on `GUICommon.GetWindowPack()`, so the pack argument is what separates
+  the two pages.
+- **Pinned** in `gui-records.test.js`: the reform press opens window 24 on the GUIW
+  pack, sets Done (11973) and registers the `WIN_REFORM` alias; the kit press records
+  `[24, "GUIREC"]`.

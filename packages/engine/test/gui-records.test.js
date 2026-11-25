@@ -5,6 +5,7 @@ import test from "node:test";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -622,4 +623,86 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	assert.equal(actions.isVisible(), true);
 	assert.equal(messages.isVisible(), true);
 	assert.equal(menu.getControl(4).state, ButtonState.UNPRESSED);
+});
+
+test("The reform party button returns to the game and opens the reform page (GUIREC.py:222–225)", () => {
+	const manager = new WindowManager();
+	const records = manager.createWindow(2, new Region(0, 0, 400, 400));
+	for (const id of [0, 1, 36, 37, 50, 51, 52]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		records.addSubview(b);
+	}
+	const reform = manager.createWindow(24, new Region(0, 0, 400, 200));
+	for (const id of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		reform.addSubview(b);
+	}
+	const actor = { getStat: () => 0, getScriptName: () => "F", name: "F", PCStats: null };
+	const packs = [];
+	const services = {
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id, pack) => {
+			packs.push([id, pack ?? ""]);
+			return id === 24 ? reform : id === 2 ? records : null;
+		},
+		getWindowPack: () => "GUIW",
+		getPC: () => actor,
+		game: {
+			controlStatus: 0,
+			setControlStatus: () => {},
+			findPC: (i) => ({
+				getStat: () => 0,
+				InParty: i,
+				copyPortrait: () => null,
+				SmallPortrait: "",
+				LargePortrait: "",
+			}),
+			party: [],
+		},
+		gs: { gameData: { getAnySprite: () => null, loadTable: () => null } },
+		getPartySize: () => 6,
+		maxPartySize: 6,
+		isBG2OrEE: true,
+		isPST: false,
+		gameData: { loadTable: () => null },
+	};
+	bindRecordsWindow(records, actor, services);
+	assert.equal(records.getControl(51).text, "[16559]");
+	records.getControl(51).performAction(ControlAction.Click);
+	// ToggleRecordsWindow then PartyReform.OpenReformPartyWindow (window 24, GUIW pack)
+	assert.deepEqual(packs.at(-1), [24, "GUIW"]);
+	assert.equal(reform.getControl(8).text, "[11973]"); // Done, BG2/EE strref
+	assert.ok(getScriptingView("WIN_REFORM", 0), "the reform page carries its alias");
+});
+
+test("Kit info opens on its own GUIREC pack (GUIREC.py:771–774)", () => {
+	const manager = new WindowManager();
+	const records = manager.createWindow(2, new Region(0, 0, 400, 400));
+	for (const id of [52]) {
+		const b = new Button(new Region(10, 20, 80, 18));
+		b.controlId = id;
+		records.addSubview(b);
+	}
+	const kit = manager.createWindow(24, new Region(0, 0, 300, 200));
+	for (const id of [0, 2]) {
+		const b = new Button(new Region(10, id * 20, 80, 18));
+		b.controlId = id;
+		kit.addSubview(b);
+	}
+	const packs = [];
+	const actor = { getStat: () => 0, getScriptName: () => "F", name: "F" };
+	const services = {
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id, pack) => {
+			packs.push([id, pack ?? ""]);
+			return kit;
+		},
+		gameData: { loadTable: () => null },
+	};
+	bindRecordsWindow(records, actor, services);
+	records.getControl(52).performAction(ControlAction.Click);
+	assert.deepEqual(packs.at(-1), [24, "GUIREC"]);
+	assert.equal(kit.getControl(2).text, "[11973]");
 });
