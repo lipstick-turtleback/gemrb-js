@@ -234,55 +234,6 @@ function Win({ id, title, onClose, z, onFocus, children, width, initial }) {
 	);
 }
 
-/** Portrait tile: the actor's CRE portrait BMP, or a letter placeholder until it loads. */
-function Portrait({ assets, pc, large }) {
-	const ref = large ? pc.LargePortrait : pc.SmallPortrait;
-	const [url, setUrl] = useState(null);
-	useEffect(() => {
-		let alive = true;
-		setUrl(null);
-		assets.portrait(ref).then((u) => alive && setUrl(u));
-		return () => {
-			alive = false;
-		};
-	}, [assets, ref]);
-	return url ? (
-		<img class="portrait" src={url} alt="" />
-	) : (
-		<span class="face">{charName(pc).slice(0, 1)}</span>
-	);
-}
-
-/** Which party member a window shows: portrait chips, one per PC. */
-function PartyPicker({ assets, pcs, current, onPick }) {
-	if (pcs.length < 2) return null;
-	return (
-		<div class="who" role="tablist" aria-label="Party member">
-			{pcs.map((pc) => (
-				<button
-					type="button"
-					role="tab"
-					key={pc.getGlobalID()}
-					class={pc === current ? "on" : ""}
-					aria-selected={pc === current}
-					title={charName(pc)}
-					onClick={() => onPick(pc)}
-				>
-					<Portrait assets={assets} pc={pc} />
-					<span>{charName(pc)}</span>
-				</button>
-			))}
-		</div>
-	);
-}
-
-const className = (eng, pc) => {
-	const id = pc.getStat(IE.IE_CLASS);
-	const raw = pc.services?.id2ClassName?.[id] ?? `Class ${id}`;
-	return raw.replaceAll("_", " / ");
-};
-const charName = (pc) => pc.getName?.(-1) || pc.getScriptName?.() || "Unnamed";
-
 function LootRow({ assets, entry, onTake, disabled }) {
 	const info = useItem(assets, entry.resref);
 	const qty = entry.usages?.[0] > 1 ? entry.usages[0] : 0;
@@ -459,7 +410,8 @@ function Menu({ open, toggle, eng, api }) {
 	);
 }
 
-/** Right column: party portraits with HP; click to select. */
+/** The host chrome: draggable window shells that project engine state (loot,
+ * spells, gold) while the CHU panes themselves are drawn by the engine. */
 function GameUI({ eng, compression, api }) {
 	const assets = useMemo(() => makeAssets(eng, compression), [eng, compression]);
 	const [, tick] = useState(0);

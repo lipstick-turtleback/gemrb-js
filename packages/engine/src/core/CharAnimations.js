@@ -1298,7 +1298,7 @@ export class CharAnimations {
 		}
 		if (orient > 9) {
 			d += "e";
-			ed.Suffix = (ed.Suffix ?? "") + "e";
+			ed.Suffix = `${ed.Suffix ?? ""}e`;
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -1367,7 +1367,7 @@ export class CharAnimations {
 		}
 		if (orient > 9) {
 			d += "e";
-			ed.Suffix = (ed.Suffix ?? "") + "e";
+			ed.Suffix = `${ed.Suffix ?? ""}e`;
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -1465,7 +1465,7 @@ export class CharAnimations {
 		}
 		if (o >= 5) {
 			d += "e";
-			ed.Suffix = (ed.Suffix ?? "") + "e";
+			ed.Suffix = `${ed.Suffix ?? ""}e`;
 		}
 		ed.Cycle = c;
 		return { dest: d, cycle: c, equipData: ed };
@@ -1810,7 +1810,7 @@ export class CharAnimations {
 				c = 8 + h;
 				break;
 		}
-		let d = dest + "g1";
+		let d = `${dest}g1`;
 		if (orient > 9) d += "e";
 		return { dest: d, cycle: c };
 	}
@@ -2480,7 +2480,7 @@ export class CharAnimations {
 			this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
 			this.PaletteResRef ??= new Array(PaletteType.MAX).fill("");
 			const main = this.PartPalettes[PaletteType.MAIN];
-			if (!main || !main.equals?.(palette)) {
+			if (!main?.equals?.(palette)) {
 				this.PaletteResRef[PaletteType.MAIN] = "";
 				if (palette) this.PartPalettes[PaletteType.MAIN] = palette;
 				this.setupColors(PaletteType.MAIN);

@@ -200,7 +200,7 @@ function insertStubs(jsSrc, className, stubs) {
 		}
 	}
 	if (depth !== 0) return null;
-	return jsSrc.slice(0, i) + "\n" + stubs.join("\n") + "\n" + jsSrc.slice(i);
+	return `${jsSrc.slice(0, i)}\n${stubs.join("\n")}\n${jsSrc.slice(i)}`;
 }
 
 let totalStubs = 0;

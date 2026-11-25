@@ -3173,3 +3173,16 @@ Ported the remaining portrait law and deleted the DOM party rail:
   overlay call — `Button::DrawSelf` now blits the portrait picture and the
   animated overlay through the video seam (`COLOR_MOD` shading is implemented in
   `canvas-video.js` `shadeRGBA`, BlitRGBA.glsl:23–49).
+
+## 2026-11-25 — round 1087: the portrait hit area stops covering the engine art
+
+- **DOM portrait text deleted** (rule 13): the CHU portrait targets no longer
+  paint `hp/maxHP` over the button (`gui-window.js`); the engine draws the
+  picture plus the blood/grey overlay (r1086). The target keeps the hit area,
+  `data-party-slot`, `aria-pressed`, and an `aria-label` mirroring the engine
+  tooltip text (`name\nhp/maxHP`, PortraitWindow.py:73–75) as the host's own
+  accessibility API (rule 6). The Georgia white-text styling in `style.css` is
+  gone — it would have covered the portrait art.
+- **Dead DOM picker deleted**: `Portrait`, `PartyPicker` and `charName` in
+  `gameui.jsx` (unused — party selection is the engine's PortraitWindow press
+  law) and their `.who` CSS block (gameui.css 517 → 480 lines).
