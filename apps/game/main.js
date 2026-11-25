@@ -1450,6 +1450,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		inventory: () => openTopWindow("inventory"),
 		record: () => openTopWindow("record"),
 		options: () => openTopWindow("options"),
+		journal: () => hudCanvas?.toggleJournal(),
 		wizard: () => hudCanvas?.toggleSpellbook(),
 		priest: () => hudCanvas?.togglePriestSpellbook(),
 		pause: () => eng.setPause(!eng.isPaused(), { forced: true }),

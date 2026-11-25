@@ -2562,3 +2562,46 @@ falls back to the game window (`WindowManager.cpp:457–461`, documented in
 `popDrawingBuffer`. The demo's real-container boot fixture also lacked the
 logger's `event` hook now used by `boot.js` event dispatch. These pins now
 assert/model the established engine contracts.
+
+## 2026-11-25 — round 1065: the authored journal page opens from the HUD; the native title= hint retires
+
+**Journal wiring (rule 13, stand-in deleted).** `GUIJRNL.js` was already
+engine-complete (journal bindings r1040, fake pins in `gui-journal.test.js`), but
+the HUD stood it in with `hud.invoke("journal")` — an unmapped row that only
+logged a warning. Now the authored page is the visible path:
+`apps/game/gui-window.js` routes keymap row `GUIJRNL.ToggleJournalWindow` to the
+engine `toggleJournalWindow`, `windowServices` gains the seams GUIJRNL.py needs
+(`getGameVar`, `getJournalSize/Entry`, `setJournalEntry`, `hasResource`,
+`isTOB` per `GameCheck.py:65–66`), menu control 2 and the Journal hotkey open
+`GUIJRNL:2` on the HUD's own WindowManager, and `menuActions.journal` calls
+`hudCanvas.toggleJournal()`. The host journal drawer remains only as the interim
+debug log, not the journal UI.
+
+**Pressed-button law.** `CreateTopWinLoader`'s closure takes the pressed option
+button (`GUICommonWindows.py:176–229`): the button gets `ButtonState.SELECTED`
+and `OPTBTN` records its id, restored by `TopWindowClosed`. `GUIJRNL.py` declares
+`ToggleJournalWindow()` with no arguments, but `Interface::RunFunction` hands the
+button through (`GUIScript.cpp:RunFunction` button parameter), so the engine
+signatures accept an optional button exactly like GUIMG/GUIPR.
+
+**Native tooltip stand-in retired.** The `title=` hint on CHU icon buttons is
+gone (rule 13): hover motion reaches `WindowManager::NextEventWindow` engine-wide
+(the window-level mousemove tap sets `hoverWin`), so `DrawMouse`/`DrawTooltip`
+(`WindowManager.cpp:476–497, 531–585`) raise the authored tooltip and hide the
+cursor while it is up. `aria-label` stays — it is the host's own accessibility
+API (rule 6), not a visual hint. The overlay preview's own `pointermove` dispatch
+stays capture-only: the window-level tap already delivers one motion event per
+frame; a second per overlay would double the tooltip clock (`WindowManager.cpp:442–467`).
+
+**Live EE pin.** `gui-journal.test.js` gains the stock BG2:EE integration: the
+authored page opens paused behind the top-window law, the HUD declutters,
+`OPTBTN` records control 2, `WIN_JRNL` aliases the page, the chapter label and
+entry `TextArea` exist, and toggling again restores pause, HUD visibility and the
+button's unpressed state.
+
+**Fixture note (rule 11 dig).** `Game::SelectActor` gates on
+`validTarget(GA.SELECT | NO_DEAD)` (`Game.cpp:SelectActor`); a party fighter
+created outside a loaded area fails that gate while a cleric selects, so
+area-less GUI fixtures use `selectPCSingle` (the party-slot path), which works
+for both. In the live host the area is loaded and the world selection path is
+normal.

@@ -12,6 +12,7 @@ import { Label } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window } from "../src/core/GUI/Window.js";
+import { BitOp } from "../src/core/globals.js";
 import { Journal } from "../src/core/Journal.js";
 import { Region } from "../src/core/Region.js";
 import {
@@ -304,4 +305,164 @@ test("AddUserEntry swaps in an editable area and SaveEntry writes a user note", 
 	assert.equal(confirmWin.getControl(3).text, "(57669)");
 	confirmWin.getControl(0).performAction(ControlAction.Click);
 	win.clearScriptingRefs();
+});
+
+test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the HUD", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
+}, async () => {
+	const {
+		bootEngine,
+		CHUImporter,
+		createWindowFromChu,
+		EventMgr,
+		extToType,
+		getScriptingView,
+		parseChu,
+		selectionChanged,
+		setCurrentDateTokens,
+		SV_HEIGHT,
+		SV_WIDTH,
+		toggleJournalWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+	} = await import("../src/index.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => eng.getButtonFont?.() ?? null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	const pack = "GUIW10";
+	const bytes = eng.scheduler.getBytesSync(pack, extToType("chu"));
+	assert.ok(bytes, "stock BG2:EE GUIW10 is mounted");
+	const chu = parseChu(bytes, pack);
+	const createHudWindow = (id) =>
+		createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => eng.getButtonFont?.() ?? null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+				hasFeature: eng.gameData.services.hasFeature,
+			},
+		);
+	const menu = createHudWindow(0);
+	const actions = createHudWindow(3);
+	const messages = createHudWindow(12);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+	messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+	viewAddAlias(actions, "ACTWIN", 0, true);
+	viewAddAlias(messages, "MSGWIN", 0, true);
+	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+	const fighter = eng.createPartyMember({ classId: 0, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
+
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+		return eng.isPaused() ? 1 : 0;
+	};
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		isTOB: false,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getGameVar: (name) => eng.guiScript.getGameVar(name),
+		getGameTime: () => eng.game.gameTime,
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => views[name] ?? null,
+		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
+		getJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
+		getJournalEntry: (chapter, index, section) =>
+			eng.guiScript.getJournalEntry(chapter, index, section),
+		setJournalEntry: (refOrText, section, chapter, feedback) =>
+			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
+		gamePause,
+		gameControl: eng.control,
+		updatePortraitWindow: () => false,
+		closeContainerWindow: () => false,
+		playSound: () => false,
+	};
+	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
+
+	const journalButton = menu.getControl(2); // optionTables Journal control
+	toggleJournalWindow(svc, journalButton);
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored journal page");
+	assert.equal(getScriptingView("WIN_JRNL", 0), page, "InitJournalWindow aliased WIN_JRNL");
+	assert.equal(eng.isPaused(), true, "the top-window law pauses");
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(actions.isVisible(), false);
+	assert.equal(messages.isVisible(), false);
+	assert.equal(journalButton.state, ButtonState.SELECTED);
+	assert.equal(eng.guiScript.getVar("OPTBTN"), 2);
+
+	// the authored page carries the chapter label and the entry list
+	assert.ok(page.getControl(5).text.length > 0, "chapter name label");
+	assert.equal(page.getControl(1).controlId, 1, "the journal TextArea");
+
+	// toggling again closes it and restores the HUD
+	toggleJournalWindow(svc, journalButton);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+	assert.equal(actions.isVisible(), true);
+	assert.equal(messages.isVisible(), true);
+	assert.equal(journalButton.state, ButtonState.UNPRESSED);
 });

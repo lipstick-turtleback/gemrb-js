@@ -380,8 +380,11 @@ export function nextChapterPress(svc) {
 	}
 }
 
-/** ToggleJournalWindow (GUIJRNL.py:253) — top window 2, pausing. */
-export function toggleJournalWindow(svc) {
+/** ToggleJournalWindow (GUIJRNL.py:253) — top window 2, pausing. The pressed
+ * option button arrives through the keymap's RunFunction seam (GUIScript.cpp
+ * passes it); GUIJRNL.py itself declares none, but CreateTopWinLoader's closure
+ * takes it for the OPTBTN pressed state. */
+export function toggleJournalWindow(svc, button = null) {
 	return createTopWinLoader(
 		svc,
 		2,
@@ -390,11 +393,11 @@ export function toggleJournalWindow(svc) {
 		(window) => initJournalWindow(window, svc),
 		null,
 		true,
-	)(null);
+	)(button);
 }
 
 /** OpenJournalWindow (GUIJRNL.py:254) — open once, pausing. */
-export function openJournalWindow(svc) {
+export function openJournalWindow(svc, button = null) {
 	return createTopWinLoader(
 		svc,
 		2,
@@ -403,5 +406,5 @@ export function openJournalWindow(svc) {
 		(window) => initJournalWindow(window, svc),
 		null,
 		true,
-	)(null);
+	)(button);
 }

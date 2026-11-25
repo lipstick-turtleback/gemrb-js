@@ -46,6 +46,7 @@ import {
 	isIWD1,
 	isIWD2,
 	isPST,
+	isTOB,
 	LabelFlags,
 	LOG_LEVEL,
 	loadCommonTables,
@@ -65,6 +66,7 @@ import {
 	setCurrentDateTokens,
 	TextContainer,
 	TextEditFlags,
+	toggleJournalWindow,
 	togglePriestWindow,
 	toggleSpellWindow,
 	updateActorDescription,
@@ -355,8 +357,11 @@ function mountCaption(
 		if (iconButton) {
 			const tip = control.tooltip;
 			const name = (typeof tip === "number" ? getString(tip) : tip) || caption;
-			target.title = name || (keepDisabled ? "" : "Equipment slot");
-			if (target.title) target.setAttribute("aria-label", target.title);
+			// The authored hint is WindowManager::DrawMouse/DrawTooltip state drawn on
+			// the GUI buffer (WindowManager.cpp:531–585); the native title= stand-in is
+			// retired with hover routing (rule 13). aria-label stays as the host's own
+			// accessibility API (rule 6), not a visual hint.
+			if (name) target.setAttribute("aria-label", name);
 			else target.removeAttribute("aria-label");
 		}
 		if (button) {
@@ -776,6 +781,16 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
+		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
+		getGameVar: (name) => eng.guiScript.getGameVar(name),
+		isTOB: isTOB(gameProbe),
+		// The journal bindings (GUIScript.cpp:4985–5121) GUIJRNL.js reads and writes.
+		getJournalSize: (chapter, section) => eng.guiScript.getJournalSize(chapter, section),
+		getJournalEntry: (chapter, index, section) =>
+			eng.guiScript.getJournalEntry(chapter, index, section),
+		setJournalEntry: (refOrText, section, chapter, feedback) =>
+			eng.guiScript.setJournalEntry(refOrText, section, chapter, feedback),
 		gameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
 		gameGetFirstSelectedPC: () => eng.game.getFirstSelectedPC(),
 		gameSelectPCSingle(selection) {
@@ -864,7 +879,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"MenuWindow.AIPress": () => aiPress(1, hudServices),
 		"GUICommonWindows.CloseTopWindow": () => hudServices.closeTopWindow(),
 		"GUIMA.ToggleMapWindow": () => hud.invoke("map"),
-		"GUIJRNL.ToggleJournalWindow": () => hud.invoke("journal"),
+		// GUIJRNL.py:253 — the authored journal page pauses behind the top-window law.
+		"GUIJRNL.ToggleJournalWindow": (btn) => toggleJournalWindow(windowServices, btn ?? null),
 		"GUIINV.ToggleInventoryWindow": () => hud.invoke("inventory"),
 		"GUIREC.ToggleRecordsWindow": () => hud.invoke("record"),
 		"GUIOPT.ToggleOptionsWindow": () => hud.invoke("options"),
@@ -947,6 +963,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		},
 		togglePriestSpellbook(btn = menuWin.getControl(6)) {
 			return keymapHandlers["GUIPR.TogglePriestWindow"](btn);
+		},
+		toggleJournal(btn = menuWin.getControl(2)) {
+			return keymapHandlers["GUIJRNL.ToggleJournalWindow"](btn);
 		},
 		getTopWindow,
 		hasTopWindow,
@@ -1883,6 +1902,10 @@ function bindPointer(overlay, win, events, repaint, afterRelease) {
 		repeats = event.detail || 1;
 	});
 	overlay.addEventListener("pointermove", (event) => {
+		// Hover motion is already routed engine-wide by the window-level mousemove
+		// tap (WindowManager::NextEventWindow sets hoverWin; DrawMouse/DrawTooltip
+		// raise the authored tooltip and hide the cursor, WindowManager.cpp:476–497).
+		// Only the captured drag needs dispatching here, one event per frame.
 		if (event.pointerId === activePointer) dispatch(event, EventType.MouseMove);
 	});
 	overlay.addEventListener("pointerup", (event) => {
