@@ -104,12 +104,14 @@ function setupButtonBorders(button, isIWD2) {
  * AddStatusFlagLabel (PortraitWindow.py:222–230): the label that carries the
  * dialog / shopping / level-up icons (glyph indices in the States BAM font).
  */
-function addStatusFlagLabel(button, pcID, svc, statesFont) {
+function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 	// :223–226 — BG2/EE centers the label; classic aligns it top-right.
 	const align = svc.isBG2OrEE
 		? IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_CENTER | IE_FONT_SINGLE_LINE
 		: IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_RIGHT | IE_FONT_SINGLE_LINE;
-	const label = createButtonLabel(button, 199 + pcID, statesFont, "", align);
+	// PortraitWindow.py:20–22 resolves StatesFont once; the label draws glyph
+	// indices through the loaded BAM font (GUIScript.cpp CreateView label args).
+	const label = createButtonLabel(button, 199 + pcID, svc.getFont(statesFontRef), "", align);
 	label.frame = button.getInsetFrame(4); // :226 SetFrame(GetInsetFrame(4))
 	// GUIScript.cpp:2102–2105 RegisterScriptableControl — Window.GetControl(199+pcID)
 	// must find the created label (:349 FlagLabel.SetText).

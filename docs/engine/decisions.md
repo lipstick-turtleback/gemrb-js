@@ -3111,3 +3111,23 @@ Ported the remaining portrait law and deleted the DOM party rail:
 - **DOM `Roster` deleted** from `gameui.jsx`: selection, shift/ctrl multi-select,
   right-click inventory, hover-locate and drag swap are the authored portrait
   bindings; the chrome only projects the selected PC.
+
+## 2026-11-25 — round 1084: BARTER_PC lives; DOM chrome shrinks again (rule 13)
+
+- **`Interface::SetCurrentStore`/`CloseCurrentStore` var law** (Interface.cpp:3512–3536)
+  ported in `boot.js`: opening a store sets `BARTER_PC` to the selected PC's party
+  slot (`GetSelectedPCSingle().InParty` — set once at open, never updated when the
+  PC changes), a failed open and a close set it to 0. The portrait shopping icon
+  (PortraitWindow.SetIcons :335) is now live end-to-end; pinned in
+  `boot-items.test.js` (open/close/failed-open) and in `gui-hud.test.js`
+  (icon 155 while bartering with no `WIN_INV`).
+- **Label font bug fixed**: `AddStatusFlagLabel` was passing the font _ref string_
+  to `Label`, so `Label.drawSelf` hit `this.font.print is not a function` in the
+  web build. Upstream resolves `StatesFont` once (PortraitWindow.py:20–22); the
+  port now resolves it through `svc.getFont` before `Button.CreateLabel`.
+- **Dead DOM chrome deleted** (rule 5/13 — projection only, no stand-ins):
+  unused `KnownRow`/`SlotIcon`/`useSpell` in `gameui.jsx`, and the dead CSS blocks
+  — `.party`/`.pc` (the party rail is gone), `.tabs`, `.slot`, `.inv-top`/`.doll`/
+  `.ga-*`/`.figure`/`.inv-side`/`.tiles`/`.tile`/`.pack`/`.qty`, `.win-foot`/`.hint`/
+  `.weight`, `.gold`/`.msg` — plus their unused tokens (`--ui-gold`, `--ui-good`,
+  `--ui-warn`, `--party-w`, `--dock-h`). The combat log docks at `bottom: 8px`.

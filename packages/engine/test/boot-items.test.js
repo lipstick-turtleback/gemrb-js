@@ -337,7 +337,15 @@ test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3510–3539
 	const store = rt.setCurrentStore("TEMPLE", 7);
 	assert.equal(store, eng.gameData.getStore("TEMPLE"), "was a {Name, owner} stand-in");
 	assert.equal(store.getOwnerID(), 7);
+	// Interface.cpp:3534 — opening the store sets BARTER_PC (set once, not updated
+	// when changing PC); PortraitWindow.SetIcons (:335) keys the shopping icon on it.
+	assert.equal(
+		eng.guiScript.getVar("BARTER_PC"),
+		eng.game.getSelectedPCSingle()?.InParty ?? 0,
+		"SetCurrentStore sets BARTER_PC to the pcID (:3534)",
+	);
 	rt.closeCurrentStore();
+	assert.equal(eng.guiScript.getVar("BARTER_PC"), 0, "CloseCurrentStore clears it (:3514)");
 	const { defineStringUnion } = await import("../src/core/GameScript/ActionParams.js");
 	const act = defineStringUnion({
 		string0Parameter: "TEMPLE",
@@ -350,4 +358,7 @@ test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3510–3539
 	const s = eng.gameData.getStore("TEMPLE");
 	assert.deepEqual([s.SellMarkup, s.BuyMarkup, s.DepreciationRate], [150, 40, 5]);
 	assert.equal(rt.getCurrentStore(), null, "closed again");
+	assert.equal(eng.guiScript.getVar("BARTER_PC"), 0, "the batch's close clears it (:3514)");
+	assert.equal(rt.setCurrentStore("NOPESTORE", 7), null, "a missing store opens nothing");
+	assert.equal(eng.guiScript.getVar("BARTER_PC"), 0, "a failed open clears it (:3530)");
 });

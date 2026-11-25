@@ -2604,6 +2604,7 @@ export async function bootEngine({
 			const store = currentStore && gameData.getStore(currentStore.Name);
 			gameData.saveStore(store); // CloseCurrentStore saves it (:3512)
 			currentStore = null;
+			dictionary.set("BARTER_PC", 0); // :3514 — the shopping portrait icon clears
 			storeEvents.onClose?.();
 		};
 		// core->CanMoveItem (Interface.cpp:3632): PickUpItem read an unset hook and never picked up
@@ -2616,7 +2617,13 @@ export async function bootEngine({
 				script.runtime.closeCurrentStore(); // not simply delete the old store, but save it
 			}
 			currentStore = gameData.getStore(ref);
-			if (!currentStore) return null;
+			if (!currentStore) {
+				dictionary.set("BARTER_PC", 0); // :3530 — a failed open clears the icon
+				return null;
+			}
+			// :3534 — set when opening the store and NOT updated when changing PC:
+			// PortraitWindow.SetIcons (:335) shows the shopping icon for this PC only.
+			dictionary.set("BARTER_PC", gameRef.game?.getSelectedPCSingle()?.InParty ?? 0);
 			if (owner) currentStore.setOwnerID(owner);
 			return currentStore;
 		};

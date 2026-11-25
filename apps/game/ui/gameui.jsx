@@ -283,63 +283,6 @@ const className = (eng, pc) => {
 };
 const charName = (pc) => pc.getName?.(-1) || pc.getScriptName?.() || "Unnamed";
 
-function useSpell(eng, assets, ref) {
-	const [info, setInfo] = useState(null);
-	useEffect(() => {
-		let alive = true;
-		(async () => {
-			await eng.cache.prefetchSpell(ref).catch(() => {});
-			const spl = eng.gameData.getSpell(ref, true);
-			if (!spl || !alive) return;
-			const [name, icon] = await Promise.all([
-				assets.name(spl.SpellName),
-				assets.icon(spl.SpellbookIcon ?? ""),
-			]);
-			if (alive) setInfo({ name, icon });
-		})();
-		return () => {
-			alive = false;
-		};
-	}, [assets, eng, ref]);
-	return info;
-}
-
-function KnownRow({ eng, assets, entry, canMemorize, onMemorize }) {
-	const info = useSpell(eng, assets, entry.ref);
-	return (
-		<button
-			type="button"
-			class={`spell ${entry.mem ? "ready" : ""}`}
-			disabled={!canMemorize}
-			onClick={onMemorize}
-			title={canMemorize ? "Memorize" : "No free slot at this level"}
-		>
-			{info?.icon ? <img src={info.icon} alt="" /> : <span class="ph" />}
-			<span>{info?.name || entry.ref}</span>
-			{entry.mem ? <b>×{entry.mem}</b> : null}
-		</button>
-	);
-}
-
-function SlotIcon({ eng, assets, ref_, ready, onClick }) {
-	const info = useSpell(eng, assets, ref_ ?? "");
-	return (
-		<button
-			type="button"
-			class={`mslot ${ref_ ? (ready ? "ready" : "pending") : "empty"}`}
-			disabled={!ref_}
-			onClick={onClick}
-			title={
-				ref_
-					? `${info?.name ?? ref_} — ${ready ? "ready" : "needs rest"} · click to forget`
-					: "Empty slot"
-			}
-		>
-			{ref_ && info?.icon ? <img src={info.icon} alt="" /> : null}
-		</button>
-	);
-}
-
 function LootRow({ assets, entry, onTake, disabled }) {
 	const info = useItem(assets, entry.resref);
 	const qty = entry.usages?.[0] > 1 ? entry.usages[0] : 0;

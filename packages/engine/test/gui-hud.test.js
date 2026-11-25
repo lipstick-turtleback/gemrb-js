@@ -277,6 +277,15 @@ for (const [edition, install, env, packs] of [
 			String.fromCharCode(154, 238, 238),
 			"dialog icon padded with the BG2/EE blanks",
 		);
+
+		// BARTER_PC (Interface.cpp:3534) with no WIN_INV open: shopping icon 155.
+		svc.getVar = (name) => (name === "BARTER_PC" ? p1.value : 0);
+		portraitBinding.refresh();
+		assert.equal(
+			portraits.getControl(199 + p1.value)?.text,
+			String.fromCharCode(155, 238, 238),
+			"shopping icon when the PC is bartering (:335)",
+		);
 		svc.getVar = () => 0;
 		svc.canLevelUp = () => true;
 		portraitBinding.refresh();
