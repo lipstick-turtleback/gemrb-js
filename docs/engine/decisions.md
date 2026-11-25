@@ -401,3 +401,23 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   silently skip or blend a background.
 - Pinned: `gui-draw.test.js` asserts the background sprite is blitted with
   `BlitFlags::NONE`. Live AR0604 scroll frames are clean (grb-tmp probes).
+
+## 2026-11-25 — round 1118: bottom action bar geometry is authored GUIW10, not a bug
+
+- Owner-reported "wrong size": right black rectangle (~26 px) and a wide black
+  cell around the loot-all diamond. Live dump matched CHU pack **GUIW10**
+  exactly (`grb-tmp` dumps of `data/GUICHUI.bif` locator 20, window 3):
+  window `770×58` at `x0,y710`, bg MOS **GUWBTP10**, buttons `54×54` at
+  `x=68,122,177,231,299,353,407,461,528,582,636,689`, loot-all control 63 at
+  `x9,y13,32×32`.
+- The black strip is authored: `GUWBTP10` decodes to **744×57** (`GUIMosc.bif`
+  locator 112), so `View::DrawBackground` (`View.cpp:204–235`) paints 744 px
+  and leaves the window's last 26 px uncovered — upstream carries the same
+  caveat comment ("areas outside the BG wouldn't get redrawn"). The loot-all
+  diamond is a 32×32 BAM inside a black-left cell in GUIW10 as authored; the
+  full-width EE bar belongs to **GUIW13**, which GemRB only picks when
+  `width > 1200` (`GUICommon.py:25–47 GetWindowPack`). Our fixed video frame
+  is 1024×768, so GUIW10 is the correct pack.
+- No code change: the layout is the CHU, not our renderer. A wider bar is a
+  later "look" milestone (GUIW13 + resizable window), layered by overriding
+  at a seam, not by repositioning controls here.
