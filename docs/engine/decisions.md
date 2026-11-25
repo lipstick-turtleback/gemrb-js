@@ -3719,3 +3719,21 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - `Control.dragOperation` logs its DragDropCreate scheduling (rule 12 mark);
   `gui-dragop.test.js` pins the one-clock law (zero-delay timer fires once, on
   the installed clock only).
+
+## 2026-11-25 — round 1110: drag laws verified live (equip, portrait swap, records)
+
+- Live AR0601 mouse drags now exercise the whole chain, and the results are the
+  authored law:
+  - Inventory grid → paperdoll: `GUIINV` binds `OnAutoEquip` as `DragDropDest`
+    (`bg2/GUIINV.py:66`, `InventoryCommon.py:64–78`); the sword lifted from the
+    grid equips into the doll slot and the source empties.
+  - Portrait → portrait: `PortraitWindow.py:204` binds
+    `GUICommonWindows.ButtonDragDestHandler` (`:299–313`), which runs
+    `GameSwapPCs` — the party order swaps (`findPlayer(1)↔findPlayer(2)`) and
+    `SelectedSingle` follows its PC.
+- Records page (`GUIREC.py:88–215`) fills live: hotkey `CHARACTER_RECORD` (key
+  `r`) loads window 24 from the GUIREC pack and the labels show the selected
+  PC's abilities (STR 14 / DEX 16 / CON 10), class `FIGHTER`, race `human`.
+- No code change; this is the verification pass that closes the r1109 drag fix
+  (`Interface.setTimerClock`), whose scheduling log and refusal logs (rule 12)
+  stayed silent exactly where success is lawful.
