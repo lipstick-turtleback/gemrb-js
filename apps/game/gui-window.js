@@ -936,6 +936,22 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		...hud,
 		// GameControlLocateActor (GameControl.cpp:1211–1220) → the host's locate seam.
 		locateActor: (pcID) => hud.locatePortrait?.(pcID),
+		// PortraitWindow.py:325–351 SetIcons reads the dialog/store vars; the
+		// level-up icon comes from LUCommon.CanLevelUp (core/LevelUp.js port).
+		getVar: (name) => eng.guiScript.getVar(name),
+		canLevelUp: (pc) => Boolean(eng.canLevelUp?.(pc)?.can),
+		// GUICommonWindows.py:304–309 / :310–313 — portrait drags: swap party slots,
+		// or hand the dragged item to the PC under the pointer.
+		swapPortraits: (from, to) => eng.game.swapPCs?.(from, to),
+		dropItemToPC: (pcID) => {
+			const pc = eng.game.findPC(pcID);
+			if (!pc) {
+				mainLogger.warning("PortraitWindow", "OnDropItemToPC: no party member {}", pcID);
+				return;
+			}
+			hud.giveItem?.(pc);
+		},
+
 		gs: eng.guiScript,
 		game: eng.game,
 		isEE: eng.isEE,

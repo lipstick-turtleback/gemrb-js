@@ -517,43 +517,11 @@ function Menu({ open, toggle, eng, api }) {
 }
 
 /** Right column: party portraits with HP; click to select. */
-function Roster({ eng, assets, pcs, current, onPick }) {
-	return (
-		<aside class="party" aria-label="Party">
-			{pcs.map((pc, i) => {
-				const hp = pc.getStat(IE.IE_HITPOINTS);
-				const mhp = Math.max(1, pc.getStat(IE.IE_MAXHITPOINTS));
-				const pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
-				const sel = eng.game.selected.includes(pc);
-				return (
-					<button
-						type="button"
-						key={pc.getGlobalID()}
-						data-party-slot={pc.InParty}
-						class={`pc ${pc === current ? "on" : ""} ${sel ? "selected" : ""} ${pct <= 25 ? "low" : ""}`}
-						aria-pressed={sel}
-						onClick={() => onPick(pc)}
-						title={`${charName(pc)} — ${hp}/${mhp} HP`}
-					>
-						<Portrait assets={assets} pc={pc} />
-						<span class="n">{i + 1}</span>
-						<span class="nm">{charName(pc)}</span>
-						<span class="hp" aria-hidden="true">
-							<i style={{ width: `${pct}%` }} />
-						</span>
-					</button>
-				);
-			})}
-		</aside>
-	);
-}
-
 function GameUI({ eng, compression, api }) {
 	const assets = useMemo(() => makeAssets(eng, compression), [eng, compression]);
 	const [, tick] = useState(0);
 	const [open, setOpen] = useState({});
 	const [order, setOrder] = useState([]);
-	const [current, setCurrent] = useState(null);
 	const [loot, setLoot] = useState(null);
 	// 4 Hz projection refresh of engine state (HP, gold, selection…)
 	useEffect(() => {
@@ -561,9 +529,9 @@ function GameUI({ eng, compression, api }) {
 		return () => clearInterval(t);
 	}, []);
 	const pcs = eng.game.pcs;
-	const pc =
-		api.getWindowPC?.() ||
-		(pcs.includes(current) ? current : (eng.game.selected.find((a) => pcs.includes(a)) ?? pcs[0]));
+	// Party selection is the engine's PortraitWindow press law; the chrome
+	// projects the selected PC (rule 5).
+	const pc = api.getWindowPC?.() || (eng.game.selected.find((a) => pcs.includes(a)) ?? pcs[0]);
 	const raise = (id) => setOrder((o) => [...o.filter((x) => x !== id), id]);
 	const toggle = (id) => {
 		setOpen((o) => ({ ...o, [id]: !o[id] }));
@@ -602,7 +570,6 @@ function GameUI({ eng, compression, api }) {
 	};
 	const z = (id) => 10 + order.indexOf(id);
 	if (!pc) return <Menu open={open} toggle={toggle} eng={eng} api={api} />;
-	const shared = { eng, assets, pc, pcs, setPc: setCurrent };
 	const win = (id, title, width, initial, body) =>
 		open[id] && (
 			<Win
@@ -620,17 +587,6 @@ function GameUI({ eng, compression, api }) {
 	return (
 		<>
 			<Menu open={open} toggle={toggle} eng={eng} api={api} />
-			<Roster
-				eng={eng}
-				assets={assets}
-				pcs={pcs}
-				current={pc}
-				onPick={(p) => {
-					if (api.onPickPC?.(p)) return;
-					setCurrent(p);
-					eng.game.selectActor?.(p, true, 1 /* SELECT_REPLACE */);
-				}}
-			/>
 			{eng.isPaused() && <div class="paused-badge">Paused</div>}
 			{loot &&
 				win(

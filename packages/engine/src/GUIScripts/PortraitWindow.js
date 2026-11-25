@@ -3,13 +3,20 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import { registerScriptableControl, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	IE_FONT_SINGLE_LINE,
+} from "../core/GUI/TextSystem/Font.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Color } from "../core/RGBAColor.js";
 import { IE } from "../includes/ie_stats.js";
 import { setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
+import { createButtonLabel } from "./InventoryCommon.js";
 import { aiPress, createButton, initOptionButton, restPress } from "./MenuWindow.js";
 
 // PortraitWindow.py:18–19 — the two border slots.
@@ -93,6 +100,40 @@ function setupButtonBorders(button, isIWD2) {
 	}
 }
 
+/**
+ * AddStatusFlagLabel (PortraitWindow.py:222–230): the label that carries the
+ * dialog / shopping / level-up icons (glyph indices in the States BAM font).
+ */
+function addStatusFlagLabel(button, pcID, svc, statesFont) {
+	// :223–226 — BG2/EE centers the label; classic aligns it top-right.
+	const align = svc.isBG2OrEE
+		? IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_CENTER | IE_FONT_SINGLE_LINE
+		: IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_RIGHT | IE_FONT_SINGLE_LINE;
+	const label = createButtonLabel(button, 199 + pcID, statesFont, "", align);
+	label.frame = button.getInsetFrame(4); // :226 SetFrame(GetInsetFrame(4))
+	// GUIScript.cpp:2102–2105 RegisterScriptableControl — Window.GetControl(199+pcID)
+	// must find the created label (:349 FlagLabel.SetText).
+	registerScriptableControl(label, 199 + pcID);
+	return label;
+}
+
+/**
+ * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
+ * (154) / shopping (155) icon, then the level-up icon (255) with padding.
+ * BARTER_PC is set by Interface::OpenStore (Interface.cpp:3514–3534); until that
+ * slice lands the shopping icon simply never appears.
+ */
+function portraitFlagText(pcID, svc, views) {
+	const blank = svc.isBG2OrEE ? String.fromCharCode(238) : String.fromCharCode(32);
+	let flag = blank;
+	if (svc.getVar?.("DLG_SPEAKER") === pcID) flag = String.fromCharCode(154);
+	else if (svc.getVar?.("BARTER_PC") === pcID && !views.inventory) flag = String.fromCharCode(155);
+	const levelUp = svc.canLevelUp ? Boolean(svc.canLevelUp(svc.game?.findPC(pcID) ?? null)) : false;
+	if (levelUp)
+		return svc.isBG2OrEE ? flag + blank + String.fromCharCode(255) : String.fromCharCode(255);
+	return svc.isBG2OrEE ? flag + blank + blank : "";
+}
+
 /** SetupPortraitButton (PortraitWindow.py:185–220) — flags, anchors, borders,
  * the click/drag/hover actions and the per-PC hotkey. The GameControl target
  * mode and selection rules live in the host's pick handler
@@ -141,20 +182,25 @@ function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
 			// :304–309 — only portrait-to-portrait drags swap party slots.
 			if (drag.varName === "portrait" && button.varName === "portrait") {
 				svc.swapPortraits?.(drag.value, pcID);
-			} else if (button.varName === "portrait") {
-				Log(
-					LogLevel.DEBUG,
-					"PortraitWindow",
-					"ButtonDragDestHandler: item-to-portrait drop not ported",
-				);
 			}
+		} else if (button.varName === "portrait") {
+			// :310–313 — DragButton is null for an inventory item drag; a portrait
+			// under the pointer receives it via InventoryCommon.OnDropItemToPC.
+			if (svc.dropItemToPC) svc.dropItemToPC(pcID);
+			else
+				Log(
+					LogLevel.WARNING,
+					"PortraitWindow",
+					"ButtonDragDestHandler: no dropItemToPC seam, item-to-portrait drop refused",
+				);
 		}
 		svc._dragButton = null;
 	});
 	button.setAction(ControlAction.HoverBegin, () => locateActor?.(pcID));
 	button.setAction(ControlAction.HoverEnd, () => locateActor?.(-1));
 
-	// :212–215 — the status-flag and HP labels are painted by the host overlay.
+	// :212–215 — AddStatusFlagLabel (the HP label is IWD-only, :214–215).
+	addStatusFlagLabel(button, pcID, svc, statesFont);
 	setupButtonBorders(button, svc.isIWD2);
 
 	// :218–220 — per-PC hotkeys ('0' selects the tenth slot).
@@ -257,6 +303,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const name = actor.getName();
 			const selected = single ? single === actor : Boolean(svc.game?.selected?.includes(actor));
 			const targetHere = target === actor;
+			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
+			const flag = portraitFlagText(pcID, svc, views);
 			const old = button.portrait;
 			if (old?.actor !== actor || old.ref !== portrait) {
 				button.setPicture(
@@ -272,16 +320,18 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				old.selected === selected &&
 				old.target === targetHere &&
 				old.states === states &&
-				old.name === name
+				old.name === name &&
+				old.flag === flag
 			)
 				continue;
 
-			// :352–362 — status icons in rows; BG2EE/IWD2 use four columns.
+			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
+			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
 			const columns = isIWD2 || isEE ? 4 : 3;
-			const icons = [];
+			const rows = [];
 			const extra = states.length % columns;
-			if (extra) icons.push(states.slice(0, extra));
-			for (let i = extra; i < states.length; i += columns) icons.push(states.slice(i, i + columns));
+			if (extra) rows.push(states.slice(0, extra));
+			for (let i = extra; i < states.length; i += columns) rows.push(states.slice(i, i + columns));
 			button.portrait = {
 				actor,
 				ref: portrait,
@@ -292,8 +342,11 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				target: targetHere,
 				states,
 				name,
-				icons,
+				flag,
 			};
+			button.setText(rows.join("\n")); // Button.SetText (Button.cpp:549–557)
+			// :349–350 FlagLabel.SetText — the label carries the icon glyph string.
+			win.getControl(199 + pcID)?.setText(flag);
 			button.setTooltip(`${name}\n${hp}/${maxHP}`);
 			button.enableBorder(FRAME_PC_SELECTED, selected);
 			button.enableBorder(FRAME_PC_TARGET, targetHere);

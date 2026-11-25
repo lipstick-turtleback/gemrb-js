@@ -3086,3 +3086,28 @@ WARNING naming the missing pane — never a silent DOM fallback.
 CSS hygiene with it: the dead `record`, `spells`, `action dock` and `dialog`
 sections (chrome whose components were retired in r1080/r1081) are removed; the
 base button rule now covers only `.btn`.
+
+## 2026-11-25 — round 1083: portraits own the drag, icons and party selection (rule 13)
+
+Ported the remaining portrait law and deleted the DOM party rail:
+
+- **`PortraitWindow.js` `ButtonDragDestHandler` (GUICommonWindows.py:302–313)**:
+  a portrait-to-portrait drag swaps party slots; when there is no `DragButton`
+  (an inventory item drag) the portrait under the pointer receives the item via
+  `InventoryCommon.OnDropItemToPC` (InventoryCommon.py:161–171). The host wires
+  `swapPortraits`/`dropItemToPC` seams; a missing seam is a rule-12 WARNING.
+- **`AddStatusFlagLabel` (PortraitWindow.py:222–230)** ported as a real engine
+  label (id 199+pcID, BG2/EE top-center alignment, inset frame 4), registered
+  through `RegisterScriptableControl` (GUIScript.cpp:2102–2105) so
+  `Window.GetControl(199+pcID)` finds it like upstream.
+- **`SetIcons` flag text (PortraitWindow.py:325–351)**: blank slot (238 on
+  BG2/EE), dialog icon 154 when `DLG_SPEAKER` matches, shopping icon 155 when
+  `BARTER_PC` matches and no `WIN_INV` is open (`BARTER_PC` is written by
+  `Interface::OpenStore`, Interface.cpp:3514–3534 — still unported, so that
+  icon stays absent), level-up icon 255 padded with blanks.
+- **Effect glyphs now print through `Button.SetText` rows** (:352–362, four
+  columns on BG2EE/IWD2, DrawLabel in the States font) instead of a host-side
+  icon list.
+- **DOM `Roster` deleted** from `gameui.jsx`: selection, shift/ctrl multi-select,
+  right-click inventory, hover-locate and drag swap are the authored portrait
+  bindings; the chrome only projects the selected PC.

@@ -129,10 +129,13 @@ for (const [edition, install, env, packs] of [
 		let hours = 0;
 		let single = null;
 		let target = null;
+		const swaps = [];
+		const drops = [];
 		let selectAlls = 0;
 		const svc = {
 			gs: eng.guiScript,
 			game: eng.game,
+			isBG2OrEE: true,
 			isEE: eng.isEE,
 			getFont: eng.cache.peekBamFont,
 			getAnimation: eng.cache.peekBamFactory,
@@ -157,6 +160,8 @@ for (const [edition, install, env, packs] of [
 			getSingleSelection: () => single,
 			pick: (pc, toggle) => picked.push([pc?.InParty, toggle]),
 			openInventory: (pc) => openedInv.push(pc?.InParty),
+			swapPortraits: (from, to) => swaps.push([from, to]),
+			dropItemToPC: (pcID) => drops.push(pcID),
 			selectAll: () => selectAlls++,
 			setVar: () => {},
 			setGUIFlags: (value, mode) => eng.game.setControlStatus(value, mode),
@@ -230,6 +235,62 @@ for (const [edition, install, env, packs] of [
 		portraits.getControl(7).performAction(ControlAction.Click);
 		assert.equal(selectAlls, 1);
 		assert.equal(portraits.getControl(7).tooltip, eng.getString(10485));
+
+		// GUICommonWindows.py:302–313 ButtonDragDestHandler: a portrait-to-portrait
+		// drag swaps party slots; with no DragButton (an inventory item drag) the
+		// portrait under the pointer receives the item via OnDropItemToPC.
+		const p1 = portraits.getControl(0);
+		const p2 = portraits.getControl(1);
+		const p3 = portraits.getControl(2);
+		assert.equal(p1.varName, "portrait"); // PortraitWindow.py:187 bindDictVariable
+		svc._dragButton = p1;
+		p2.performAction(ControlAction.DragDropDest);
+		assert.deepEqual(
+			swaps,
+			[[p1.value, p2.value]],
+			"portrait drag swaps slots (GUICommonWindows.py:304–309)",
+		);
+		assert.equal(svc._dragButton, null, "the drag button is cleared after the drop");
+		p3.performAction(ControlAction.DragDropDest);
+		assert.deepEqual(drops, [p3.value], "item drag drops onto the PC under the pointer (:310–313)");
+
+		// PortraitWindow.py:222–230 AddStatusFlagLabel + :325–351 SetIcons: the flag
+		// label carries the dialog icon (154), then the level-up icon (255) padded
+		// with the BG2/EE blank (238).
+		// A synthetic party makes the portraits visible (UpdatePortraitWindow :376–388).
+		const fakePC = (pcID) => ({
+			InParty: pcID,
+			getName: () => `PC${pcID}`,
+			getStat: () => 10,
+			SmallPortrait: "PORTSM",
+			copyPortrait: () => null,
+			PCStats: { getStateString: () => "" },
+		});
+		svc.getPartySize = () => 3;
+		svc.game = { findPC: (id) => fakePC(id) };
+		assert.equal(portraits.getControl(199 + p1.value)?.text, "", "label starts empty");
+		svc.getVar = (name) => (name === "DLG_SPEAKER" ? p1.value : 0);
+		svc.canLevelUp = () => false;
+		portraitBinding.refresh();
+		assert.equal(
+			portraits.getControl(199 + p1.value)?.text,
+			String.fromCharCode(154, 238, 238),
+			"dialog icon padded with the BG2/EE blanks",
+		);
+		svc.getVar = () => 0;
+		svc.canLevelUp = () => true;
+		portraitBinding.refresh();
+		assert.equal(
+			portraits.getControl(199 + p1.value)?.text,
+			String.fromCharCode(238, 238, 255),
+			"level-up icon after the two blanks (BG2/EE)",
+		);
+
+		// Restore the empty-party view for the assertions below.
+		svc.game = eng.game;
+		svc.getPartySize = () => eng.game.getPartySize(false);
+		delete svc.getVar;
+		delete svc.canLevelUp;
 
 		// empty party: every portrait hidden (UpdatePortraitWindow)
 		portraitBinding.refresh();
@@ -305,10 +366,11 @@ for (const [edition, install, env, packs] of [
 		pc2.PCStats.enableState(3);
 		pc2.PCStats.enableState(4);
 		portraitBinding.refresh();
-		const icons = portraits.getControl(1).portrait.icons;
+		// SetIcons (:352–362) prints the effect glyphs as the button label rows.
+		const rows = portraits.getControl(1).text.split("\n");
 		const cols = eng.isEE ? 4 : 3;
-		assert.equal(icons.length, Math.ceil(5 / cols));
-		assert.equal(icons[0].length, 5 % cols);
+		assert.equal(rows.length, Math.ceil(5 / cols));
+		assert.equal(rows[0].length, 5 % cols);
 
 		// GemRB.RestParty (GUIScript.cpp:11597–11635): the {Error, ErrorMsg,
 		// Cutscene} dict RealRestPress consumes. Without an area the check is
