@@ -171,3 +171,7 @@ file into a round-by-round log — that is `decisions.md`'s job.
   positional number; derive fixture ids from the table itself in tests. When a
   compatibility data set lacks a table the law needs (BG2 demo has no
   `THIEFSCL.2DA`/`THIEFSKL.2DA`), name the gap as a skip reason, not a failure.
+
+- **Also covers helper seams:** script service bags (`getSpell`, `loadTable`,
+  `setToken`) must be provided by every caller — a missing one makes a learn/save
+  path silently learn nothing; test fixtures replicate the host's service bag.

@@ -219,3 +219,85 @@ for (const [edition, install, env] of [
 		assert.equal(manager.modalWindow(), null, "Done closes the window");
 	});
 }
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} LevelUp Done learns the new priest spells (SaveNewSpells)`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async () => {
+		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
+			"@grb/engine"
+		);
+		const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
+		const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
+		const { IE_SPELL_TYPE_PRIEST } = await import("../src/core/Spellbook.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		loadCommonTables(eng.gameData);
+		// clastext CLASSID: cleric = 3
+		const pc = eng.createPartyMember({ classId: 3, level: 2, name: "CLERIC" });
+		pc.setBase(IE.IE_XP, 6000);
+		assert.equal(eng.canLevelUp(pc).can, true, "cleric can level up");
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		await openLevelUpWindow(pc, {
+			loadWindow,
+			getString: eng.getString,
+			gameData: eng.gameData,
+			levelUp: (a) => eng.levelUp(a),
+			getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
+			setToken: (name, value) => eng.getTokenDictionary?.().set(name, value),
+		});
+		const lu = manager.modalWindow();
+		const news = lu.getControl(110).queryText();
+		assert.ok(news.includes(eng.getString(5373)), "divine spell slot news");
+		// Cleric levels 2->4 unlock spell level 2 slots; spend any proficiency points
+		// first (RedrawSkills gating), then SaveNewSpells learns SPPR2xx on Done.
+		const sum = lu.getControl(0x10000000 + 36);
+		for (let i = 0; i < 30 && Number(sum.text) > 0; i++) {
+			for (let r = 0; r < 7; r++) {
+				const plus = lu.getControl(r * 2 + 1);
+				if (!(plus.flags & ButtonFlags.NO_IMAGE)) plus.performAction(ControlAction.Click);
+			}
+		}
+		assert.equal(Number(sum.text), 0, "proficiency points spent");
+		const before = pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 1);
+		lu.getControl(0).performAction(0);
+		assert.equal(manager.modalWindow(), null, "Done closes");
+		const after = pc.spellbook.getKnownSpellsCount(IE_SPELL_TYPE_PRIEST, 1);
+		assert.ok(after > before, `priest spell level 2 learned (${before} -> ${after})`);
+		assert.ok(after > 0);
+	});
+}

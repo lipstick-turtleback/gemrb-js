@@ -478,3 +478,19 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   classes.2da row index — added as lessons-learned class 14.
 - Live AR0601: fighter level 9 window shows blank SKILLS column, +/- rows, scrollbar,
   ACCEPT disabled while a proficiency point remains.
+
+## Round 1122 — priest spell save (GetNewSpells / SaveNewSpells / LearnPriestSpells)
+
+- `Spellbook.js`: GetClassFlag (:898–905 cleric/paladin 0x4000, druid/ranger/shaman
+  0x8000), GetPriestSpellTable (:627–633 MXSPLDRU→MXSPLPRS fallback),
+  GetLearnablePriestSpells (:590–623 aligns col3→col5 usability vs SpellExclusion
+  (ExclusionSchool), SpellDivine (PriestType, GUIScript.cpp:8371), hidespl skip),
+  LearnPriestSpells (:749–768, min(7) cap). IWD2 domain walk logged pending.
+- `LevelUp.js`: GetNewSpells (:603–657 per-class MXSPL slot counts incl. specialist
+  +1), divine/wizard slot news (:392–412, 5373/5374 + token LEVEL 61269), and
+  SaveNewSpells (:648–700) on Done: SetMemorizableSpellsCount per level, then
+  LearnPriestSpells for castable divine levels.
+- Unit test EE: cleric 2→4 shows divine slot news, Done learns priest spell level 2
+  (SPPR2xx); prof points must be spent first (RedrawSkills gate).
+- Seam lesson: script helper seams (getSpell) must be in the service bag of every
+  caller — a missing one silently no-ops the learn path; added to lessons class 2.

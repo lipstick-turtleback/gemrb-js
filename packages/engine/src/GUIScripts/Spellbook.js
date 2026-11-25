@@ -13,6 +13,7 @@
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import {
+	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 	LS_ADDXP,
 	LS_STATS,
@@ -24,7 +25,9 @@ import {
 } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { getCommonTables } from "./CommonTables.js";
+import { isIWD2 } from "./GameCheck.js";
 import { getClassRowName } from "./GUICommon.js";
+import { RES } from "./ieRestype.js";
 
 /** IsSorcererBook (Spellbook.py:688–690) — CLSSKILL BOOKTYPE bit 1. */
 export function isSorcererBook(bookmode) {
@@ -93,4 +96,70 @@ export function learnFromScroll(svc, pc, slot, itemResRef, spellRef) {
 		svc.setGlobal?.("TutorialLesson", "GLOBAL", 20);
 	}
 	return ret;
+}
+
+/** GetClassFlag (Spellbook.py:898–905): the divine spell class mask a caster table
+ * grants — cleric/paladin 0x4000, druid/ranger/shaman 0x8000. */
+export function getClassFlag(tableName) {
+	if (tableName === "MXSPLPRS" || tableName === "MXSPLPAL") return 0x4000;
+	if (tableName === "MXSPLDRU" || tableName === "MXSPLRAN" || tableName === "MXSPLSHM")
+		return 0x8000;
+	return 0;
+}
+
+/** GetPriestSpellTable (Spellbook.py:627–633): EE/Tweaks ship no separate druid
+ * table, so a missing MXSPLDRU falls back to MXSPLPRS. */
+export function getPriestSpellTable(tableName, svc) {
+	if (isIWD2(svc)) return tableName;
+	if (!svc.hasResource?.(tableName, RES.RES_2DA) && tableName === "MXSPLDRU") return "MXSPLPRS";
+	return tableName;
+}
+
+/** GetLearnablePriestSpells (Spellbook.py:590–623) — the SPPR resrefs learnable at
+ * a spell level: the alignment usability bits (aligns col3 → col5) must not hit the
+ * spell's exclusion schools, and the divine class mask must not hit SpellDivine
+ * (PriestType, GUIScript.cpp:8371). IWD2 domain spells (:597–602) await their tables. */
+export function getLearnablePriestSpells(classFlag, alignment, level, svc) {
+	const learnable = [];
+	const tables = getCommonTables();
+	const aligns = tables?.Aligns;
+	// Aligns.FindValue(3, Alignment) then GetValue(v, 5) (:593–595); an unlisted
+	// alignment reads the table default (0) → no exclusions, like upstream npos.
+	const alignRow = aligns?.findTableValue?.(3, alignment) ?? -1;
+	const usability = aligns && alignRow >= 0 ? aligns.queryFieldUnsigned(alignRow, 5) : 0;
+	if (isIWD2(svc)) {
+		Log(LogLevel.WARNING, "Spellbook", "IWD2 domain spell walk pending; treating as non-IWD2");
+	}
+	const spellsTable = svc.gameData?.loadTable?.("spells");
+	const hideTable = svc.gameData?.loadTable?.("hidespl", true);
+	let spellCount = spellsTable?.queryFieldSigned?.("PRIEST", String(level)) ?? 0;
+	if (hideTable) spellCount = 99; // max for a two-char suffix (:606–607)
+	for (let i = 0; i < spellCount; i++) {
+		const ref = `SPPR${level}${String(i + 1).padStart(2, "0")}`;
+		if (hideTable && hideTable.queryFieldSigned(ref, "IS_HIDDEN")) continue;
+		const ms = svc.getSpell?.(ref, true);
+		if (!ms) continue; // GetSpell silent (:613–615); the missing resref is normal here
+		if (classFlag & ms.PriestType) continue; // SpellDivine
+		if (usability & ms.ExclusionSchool) continue; // SpellExclusion
+		learnable.push(ref);
+	}
+	return learnable;
+}
+
+/** LearnPriestSpells (Spellbook.py:749–768): learn every priest spell up to the
+ * casting level the character just reached. Mask is the cleric/druid class flag. */
+export function learnPriestSpells(pc, level, mask, svc) {
+	const booktype = IE_SPELL_TYPE_PRIEST;
+	// IWD2 keeps domain books (IE_IWD2_SPELL_DOMAIN masks); its walk is pending.
+	const castingLevel = isIWD2(svc) ? Math.min(9, level) : Math.min(7, level);
+	const alignment = pc.getStat(IE.IE_ALIGNMENT);
+	for (let i = 0; i < castingLevel; i++) {
+		const learnable = getLearnablePriestSpells(mask, alignment, i + 1, svc);
+		for (const spell of learnable) {
+			// LearnPriestSpell (:738–748) → GemRB.LearnSpell(pc, spell) plain form.
+			if (hasSpell(pc, booktype, i, spell) < 0) {
+				pc.learnSpell(spell, 0, -1);
+			}
+		}
+	}
 }

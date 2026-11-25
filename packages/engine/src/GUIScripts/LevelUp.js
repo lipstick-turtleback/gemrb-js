@@ -13,16 +13,19 @@ import { ModalShadow } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
+import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import { getActorClassTitle } from "./GUICommon.js";
+import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { setupProfsSelection } from "./LUProfsSelection.js";
 import { setupSkillsWindow } from "./LUSkillsSelection.js";
+import { getClassFlag, getPriestSpellTable, learnPriestSpells } from "./Spellbook.js";
 
 /** GetLevelUpNews (LevelUp.py:319–440) — the stat improvements gained on level up.
  * The port covers HP, saving throws, THAC0 and lore; the spell-slot, proficiency,
  * skill, backstab and lay-on-hands limbs arrive with their selection sub-windows. */
-export function getLevelUpNews(pc, old, getString, profPoints = 0) {
+export function getLevelUpNews(pc, old, getString, profPoints = 0, spells = null, services = null) {
 	let news = `${getString(5259)}\n\n`;
 	if (profPoints > 0) news += `${getString(5271)}: ${profPoints}\n\n`;
 	const saveRefs = [5277, 5278, 5279, 5282, 5292];
@@ -41,6 +44,26 @@ export function getLevelUpNews(pc, old, getString, profPoints = 0) {
 	if (hp !== old.hp) news += `${getString(5293)}: ${hp - old.hp}\n`;
 	const lore = pc.getStat(IE.IE_LORE);
 	if (lore > old.lore) news += `${getString(5377)}: ${lore - old.lore}\n\n`;
+	// New spell slots (GetLevelUpNews :392–412): 5373 divine / 5374 wizard, then
+	// "Level <LEVEL> Spells" (61269) per level with a new count.
+	if (spells?.deltaD > 0) {
+		news += `${getString(5373)}\n`;
+		for (let i = 0; i < spells.newD.length; i++) {
+			if (spells.newD[i] - spells.oldD[i] === 0) continue;
+			services?.setToken?.("LEVEL", String(i + 1));
+			news += `${getString(61269)}: ${spells.newD[i] - spells.oldD[i]}\n`;
+		}
+		news += "\n";
+	}
+	if (spells?.deltaW > 0) {
+		news += `${getString(5374)}\n`;
+		for (let i = 0; i < spells.newW.length; i++) {
+			if (spells.newW[i] - spells.oldW[i] === 0) continue;
+			services?.setToken?.("LEVEL", String(i + 1));
+			news += `${getString(61269)}: ${spells.newW[i] - spells.oldW[i]}\n`;
+		}
+		news += "\n";
+	}
 	return news;
 }
 
@@ -64,7 +87,9 @@ export async function openLevelUpWindow(pc, services) {
 		saves: [0, 1, 2, 3, 4].map((i) => pc.getStat(IE.IE_SAVEVSDEATH + i)),
 	};
 	const result = await levelUp?.(pc);
-	const news = getLevelUpNews(pc, old, getString, result?.profPoints ?? 0);
+	// GetNewSpells (LevelUp.py:603–657): slot counts at the new vs old level per class.
+	const spells = getNewSpells(pc, result?.classes ?? [], services);
+	const news = getLevelUpNews(pc, old, getString, result?.profPoints ?? 0, spells, services);
 
 	// name and class title (LevelUp.py:73–82)
 	window.getControl(0x10000000 + 90)?.setText(pc.getScriptName?.() ?? pc.name ?? "");
@@ -208,6 +233,7 @@ export async function openLevelUpWindow(pc, services) {
 		// LevelUpDonePress (:458–477): profs then skills are committed on Done.
 		sel?.save(pc);
 		skills?.save();
+		saveNewSpells(pc, spells, services);
 		window.close();
 	});
 	// Spell selection awaits LUSpellSelection (sorcerer limb opens after Done,
@@ -217,4 +243,102 @@ export async function openLevelUpWindow(pc, services) {
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
 	services.repaint?.();
+}
+
+/** GetNewSpells (LevelUp.py:603–657): per-class slot counts at the new level vs the
+ * start level, from the MXSPLxxx tables (mage adds +1 per level for specialists). */
+function getNewSpells(pc, classes, services) {
+	const out = {
+		deltaW: 0,
+		deltaD: 0,
+		newW: new Array(9).fill(0),
+		newD: new Array(7).fill(0),
+		oldW: new Array(9).fill(0),
+		oldD: new Array(7).fill(0),
+		casterFlags: [],
+	};
+	const tables = getCommonTables();
+	for (const c of classes) {
+		if (!c.name) break;
+		const startLevel = c.level;
+		const classSkills = tables?.ClassSkills;
+		const clericTable = classSkills?.queryField?.(c.name, "CLERICSPELL") ?? "*";
+		const druidTable = classSkills?.queryField?.(c.name, "DRUIDSPELL") ?? "*";
+		const mageTable = classSkills?.queryField?.(c.name, "MAGESPELL") ?? "*";
+		if (mageTable !== "*") {
+			// Specialist kits grant one extra spell per level (:632–646)
+			const kit = getKitIndex(pc, tables);
+			const specialist = kit && tables?.KitList?.queryField?.(kit, 7) === 1 ? 1 : 0;
+			const mt = services?.gameData?.loadTable?.(mageTable, true);
+			if (!mt) {
+				Log(LogLevel.WARNING, "LevelUp", "mage spell table {} missing", mageTable);
+				continue;
+			}
+			for (let j = 0; j < mt.getColumnCount(0); j++) {
+				out.newW[j] = mt.queryFieldSigned(String(c.newLevel), String(j + 1));
+				out.oldW[j] = mt.queryFieldSigned(String(startLevel), String(j + 1));
+				if (out.newW[j] > 0) out.newW[j] += specialist;
+				if (out.oldW[j] > 0) out.oldW[j] += specialist;
+			}
+			out.deltaW = out.newW.reduce((a, b) => a + b, 0) - out.oldW.reduce((a, b) => a + b, 0);
+		} else if (clericTable !== "*") {
+			const ct = services?.gameData?.loadTable?.(clericTable, true);
+			if (!ct) {
+				Log(LogLevel.WARNING, "LevelUp", "cleric spell table {} missing", clericTable);
+				continue;
+			}
+			for (let j = 0; j < ct.getColumnCount(0); j++) {
+				out.newD[j] = ct.queryFieldSigned(String(c.newLevel), String(j + 1));
+				out.oldD[j] = ct.queryFieldSigned(String(startLevel), String(j + 1));
+			}
+			out.deltaD = out.newD.reduce((a, b) => a + b, 0) - out.oldD.reduce((a, b) => a + b, 0);
+			out.casterFlags.push(getClassFlag(clericTable));
+		} else if (druidTable !== "*") {
+			// Clerics keep precedence in multis (:655–666)
+			const resolved = getPriestSpellTable(druidTable, services);
+			const dt = services?.gameData?.loadTable?.(resolved, true);
+			if (!dt) {
+				Log(LogLevel.WARNING, "LevelUp", "druid spell table {} missing", resolved);
+				continue;
+			}
+			for (let j = 0; j < dt.getColumnCount(0); j++) {
+				out.newD[j] = dt.queryFieldSigned(String(c.newLevel), String(j + 1));
+				out.oldD[j] = dt.queryFieldSigned(String(startLevel), String(j + 1));
+			}
+			out.deltaD = out.newD.reduce((a, b) => a + b, 0) - out.oldD.reduce((a, b) => a + b, 0);
+			out.casterFlags.push(getClassFlag(druidTable));
+		}
+	}
+	return out;
+}
+
+/** SaveNewSpells (LevelUp.py:648–700) on Done: set the new memorizable slot counts,
+ * then — for divine casters whose level is castable — learn every priest spell the
+ * character gained but does not know yet (LearnPriestSpells Spellbook.py:749–768). */
+function saveNewSpells(pc, spells, services) {
+	if (!spells) return;
+	const book = pc.spellbook;
+	if (!book) {
+		Log(LogLevel.WARNING, "LevelUp", "no spellbook on actor; spell save skipped");
+		return;
+	}
+	if (spells.deltaW > 0) {
+		for (let i = 0; i < spells.newW.length; i++) {
+			if (spells.newW[i] > 0)
+				book.setMemorizableSpellsCount(spells.newW[i], IE_SPELL_TYPE_WIZARD, i);
+		}
+	}
+	if (spells.deltaD <= 0) {
+		if (spells.deltaW <= 0) Log(LogLevel.DEBUG, "LevelUp", "no new spell slots to save");
+		return; // druids and clerics count (:676)
+	}
+	for (let i = 0; i < spells.newD.length; i++) {
+		if (spells.newD[i] > 0) book.setMemorizableSpellsCount(spells.newD[i], IE_SPELL_TYPE_PRIEST, i);
+		// Bonus spells don't unlock the level (:684–687).
+		if (book.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, i, 0) <= 0) continue;
+		for (const flag of spells.casterFlags) {
+			if (flag === 0) continue;
+			learnPriestSpells(pc, i + 1, flag, services);
+		}
+	}
 }
