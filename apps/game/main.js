@@ -1696,7 +1696,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		// apply on the canvas/body; Shift-Tab can always leave the canvas.
 		const guiKey = ev.key.toLowerCase();
 		if (ev.target.closest?.("button, select, summary")) return;
-		if (isWorldInputBlocked()) return;
+		// No world-input gate here: keymap hotkeys run through the EventMgr hotkey
+		// table regardless of an open top window (EventMgr.cpp:196–213,
+		// Button::HandleHotKey Button.cpp:713–722), so pressing 'j' again closes the
+		// journal. The gate is for world mouse input, not for keys.
 		if (ev.key === "Tab" && ev.shiftKey) return;
 		const key = keyEventFromDom(ev);
 		// The authored keymap takes precedence over the temporary browser shortcuts.
@@ -1737,7 +1740,10 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!hudCanvas && gc.onKeyPress(key, key.mod)) ev.preventDefault();
 	};
 	const onGameKeyUp = (ev) => {
-		if (ev.defaultPrevented || isWorldInputBlocked()) return;
+		// Releases go to the engine regardless of an open top window (GameControl's
+		// KeyDown tap observes every event — GameControl.cpp:116–118), so held
+		// scroll keys clear while a page is open.
+		if (ev.defaultPrevented) return;
 		if (ev.target.closest?.("button, input, select, textarea, summary, [contenteditable]")) return;
 		const key = keyEventFromDom(ev);
 		if (!key) return;

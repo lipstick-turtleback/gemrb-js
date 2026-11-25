@@ -252,6 +252,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		manager.gameWin.addSubviewInFrontOfView(gameControl);
 		manager.gameWin.setDisabled(false);
 		manager.gameWin.setVisible(true);
+		// Interface.cpp:882 — gamewin->Focus(): without it GetFocusWindow
+		// (WindowManager.cpp:341) finds nothing and OnKeyPress never runs, so the
+		// keymap hotkeys (Journal/Map/Records...) die.
+		manager.gameWin.focus();
 		// GameControl.cpp:116–118 — global mouse motion and TAB/ESCAPE taps observe
 		// every event after WindowManager and cannot consume it (EventMgr.cpp:317–330).
 		events.registerEventMonitor((e) => gameControl.onGlobalMouseMove(e), 1 << EventType.MouseMove);

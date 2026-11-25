@@ -3643,3 +3643,23 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - **Platform seam (rule 13, video boundary):** `drawPointsImp` (SDL20Video.cpp:651–663)
   batches contiguous same-row runs into one `fillPx` span; identical pixels, same
   order. 125 ms → 5 ms per frame on the fixed 1024×768 frame, live-measured.
+
+## 2026-11-25 — round 1106: page hotkeys live + live-test area map (owner)
+
+- **Owner directive:** live UI checks use **AR0601** (no dialogue) for inventory /
+  journal / records / spells / character, **AR0604** for dialogue, **AR0602** for
+  cutscene scripting only. Recorded in `docs/engine/testing-areas.md` (with the law:
+  `DialogHandler::BeginDialog` disables `NOT_DLG` views — DialogHandler.cpp:112,166 —
+  so menu hotkeys are legitimately dead in a dialogue area) and referenced from
+  AGENTS.md's doc map.
+- **gameWin focus (Interface.cpp:882):** the HUD attaches GameControl and enables
+  gameWin but never called `gamewin->Focus()`; without it `GetFocusWindow`
+  (WindowManager.cpp:341–349) has no eligible window for TAB/ESCAPE handling and the
+  GameControl key path is incomplete. Added the focused call.
+- **Host keyboard gate removed:** main.js blocked _keys_ while a top window was open
+  (`isWorldInputBlocked`) — a host stand-in for world-mouse gating. Upstream hotkeys
+  run through the EventMgr hotkey table regardless of the open page
+  (EventMgr.cpp:196–213, Button::HandleHotKey Button.cpp:713–722), so a second
+  press must close the page. Keys now always dispatch to the engine; the gate stays
+  for world mouse input. Live-verified in AR0601: j/m/r/i each open the authored
+  page (864×710 GUIW frame, PAUSED dial, HUD bar decluttered) and close again.
