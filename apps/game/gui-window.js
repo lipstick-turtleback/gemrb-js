@@ -59,6 +59,7 @@ import {
 	restPress,
 	SClassID,
 	ScrollView,
+	SearchmapPoint,
 	STRING_FLAGS,
 	SV_HEIGHT,
 	SV_WIDTH,
@@ -67,6 +68,7 @@ import {
 	TextContainer,
 	TextEditFlags,
 	toggleJournalWindow,
+	toggleMapWindow,
 	togglePriestWindow,
 	toggleSpellWindow,
 	updateActorDescription,
@@ -778,6 +780,28 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		gameControl: eng.control ?? services.gameControl ?? null,
 		gamePause,
 		gameData: eng.gameData,
+		// GemRB.RevealArea (GUIScript.cpp:10042–10054) — ExploreMapChunk on the
+		// current area's searchmap; the farsight reveal behind GUIMA.py:RevealMap.
+		revealArea: (x, y, radius, flags) => {
+			const map = eng.game.getCurrentArea();
+			if (!map) {
+				mainLogger.warning("GUI", "RevealArea: no current area to explore");
+				return false;
+			}
+			map.exploreMapChunk(new SearchmapPoint(new Point(x, y)), radius, Boolean(flags));
+			return true;
+		},
+		// GemRB.SetMapnote (GUIScript.cpp:9845–9862) — add or clear a map note.
+		setMapnote: (x, y, color, text) => {
+			const map = eng.game.getCurrentArea();
+			if (!map) {
+				mainLogger.warning("GUI", "SetMapnote: no current area for the note");
+				return false;
+			}
+			if (text) map.addMapNote(new Point(x, y), color, text, false);
+			else map.removeMapNote(new Point(x, y));
+			return true;
+		},
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		setToken: (name, value) => eng.guiScript.setToken(name, value),
@@ -878,7 +902,8 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		"MenuWindow.RestPress": () => restPress(hudServices),
 		"MenuWindow.AIPress": () => aiPress(1, hudServices),
 		"GUICommonWindows.CloseTopWindow": () => hudServices.closeTopWindow(),
-		"GUIMA.ToggleMapWindow": () => hud.invoke("map"),
+		// GUIMA.py:170 — the authored farsight map page (GUIMAP:2) on the HUD.
+		"GUIMA.ToggleMapWindow": (btn) => toggleMapWindow(windowServices, btn ?? null),
 		// GUIJRNL.py:253 — the authored journal page pauses behind the top-window law.
 		"GUIJRNL.ToggleJournalWindow": (btn) => toggleJournalWindow(windowServices, btn ?? null),
 		"GUIINV.ToggleInventoryWindow": () => hud.invoke("inventory"),
@@ -966,6 +991,10 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		},
 		toggleJournal(btn = menuWin.getControl(2)) {
 			return keymapHandlers["GUIJRNL.ToggleJournalWindow"](btn);
+		},
+		// GUIMA.py menu control 1 — the authored map page.
+		toggleMap(btn = menuWin.getControl(1)) {
+			return keymapHandlers["GUIMA.ToggleMapWindow"](btn);
 		},
 		getTopWindow,
 		hasTopWindow,

@@ -2605,3 +2605,39 @@ created outside a loaded area fails that gate while a cleric selects, so
 area-less GUI fixtures use `selectPCSingle` (the party-slot path), which works
 for both. In the live host the area is loaded and the world selection path is
 normal.
+
+## 2026-11-25 — round 1066: the authored map page opens from the HUD menu button
+
+**Map wiring (rule 13).** Keymap row `GUIMA.ToggleMapWindow` now opens the
+authored `GUIMAP:2` page on the HUD's WindowManager instead of the host's
+`hud.invoke("map")` warning stand-in. Menu control 1 and the Map hotkey drive
+`toggleMapWindow(windowServices, btn)`; `menuActions.map` calls
+`hudCanvas.toggleMap()`. `windowServices` gained the two GemRB bindings GUIMA.py
+needs: `RevealArea` (`GUIScript.cpp:10042–10054` — `ExploreMapChunk` on the
+**current area's searchmap**, not a worldmap fog trick) and `SetMapnote`
+(`GUIScript.cpp:9845–9862` — add a note when text is present, remove it when it
+is empty), both reaching `Map.exploreMapChunk`/`addMapNote`/`removeMapNote`; a
+missing current area logs instead of silently returning (rule 12).
+
+**Pause law dug (rule 11).** `GUIMA.py:170`'s `ToggleMapWindow` omits the
+`CreateTopWinLoader` pause parameter while `GUIJRNL.py:253` passes `True`: the
+map page disables the game window and declutters the HUD but does **not** pause
+the game. The live pin asserts exactly that; the earlier draft assumed pause and
+failed against the oracle-derived behavior.
+
+**Pressed-button law.** Same as r1065: `toggleMapWindow`/`openMapWindow` accept
+the optional pressed button that `Interface::RunFunction` hands through, so the
+`OPTBTN`/`SELECTED` state and the `TopWindowClosed` restore match the authored
+menu law (`GUICommonWindows.py:176–229`).
+
+**Map control law.** `InitMapWindow` replaces CHU control 2 with the engine
+`MapControl` view via `ReplaceSubview` (`GUIClasses.py:145–158`,
+`GUIScript.cpp:1984–2116`); mouse-up publishes the clicked cell into the GUI
+dictionary as `MapControlX`/`MapControlY` (`MapControl.cpp:199–208`) for
+`RevealMap`/note placement — the pin drives `onMouseUp`, not a synthetic
+`performAction`, because the publish is the mouse-up path.
+
+`gui-guima.test.js` gained the stock BG2:EE integration: page opens from the
+real `GUIW10` menu control, `WIN_TOP` is `GUIMAP:2`, the map view replaces
+control 2, the note label starts empty, mouse-up records the cell, and toggling
+again restores visibility, the game window and the unpressed button.

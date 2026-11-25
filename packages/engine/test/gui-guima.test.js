@@ -1009,3 +1009,176 @@ test("MoveToNewArea without a CreateMovement seam logs and stops", () => {
 	assert.deepEqual(svc.calls.exec, []);
 	assert.equal(svc.calls.tokens.size, 0);
 });
+
+test("BG2:EE stock GUIMAP opens from the authored menu button and restores the HUD", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
+}, async () => {
+	const {
+		bootEngine,
+		CHUImporter,
+		createWindowFromChu,
+		EventMgr,
+		extToType,
+		getScriptingView,
+		MapControl,
+		parseChu,
+		Point,
+		selectionChanged,
+		setCurrentDateTokens,
+		SV_HEIGHT,
+		SV_WIDTH,
+		SearchmapPoint,
+		toggleMapWindow,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+	} = await import("../src/index.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+		getMilliseconds: () => 0,
+	});
+	await eng.loadCampaignTemplate();
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	manager.setGUIFactory(
+		new CHUImporter({
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref),
+			getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => eng.getButtonFont?.() ?? null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+			hasFeature: eng.gameData.services.hasFeature,
+			getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+		}),
+	);
+
+	const pack = "GUIW10";
+	const bytes = eng.scheduler.getBytesSync(pack, extToType("chu"));
+	assert.ok(bytes, "stock BG2:EE GUIW10 is mounted");
+	const chu = parseChu(bytes, pack);
+	const createHudWindow = (id) =>
+		createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: (ref) => eng.getString(ref),
+				getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+				getButtonFont: () => eng.getButtonFont?.() ?? null,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+				scrollbarTemplate: eng.cache.peekScrollbarTemplate?.(),
+				hasFeature: eng.gameData.services.hasFeature,
+			},
+		);
+	const menu = createHudWindow(0);
+	const actions = createHudWindow(3);
+	const messages = createHudWindow(12);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	actions.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	messages.setPosition(WindowPosition.Bottom | WindowPosition.Hmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	actions.setFlags(WindowFlags.Borderless, BitOp.OR);
+	messages.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+	viewAddAlias(actions, "ACTWIN", 0, true);
+	viewAddAlias(messages, "MSGWIN", 0, true);
+	const views = { OPTWIN: menu, ACTWIN: actions, MSGWIN: messages, GAMEWIN: manager.gameWin };
+
+	const fighter = eng.createPartyMember({ classId: 0, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	assert.equal(eng.game.selectPCSingle(fighter.InParty), true);
+
+	const dict = eng.guiScript.getVar; // boot shares one Map with GUIScriptInterface
+	const gamePause = (mode = 0, flags = 0) => {
+		if (mode === 3) return eng.isPaused() ? 1 : 0;
+		const on = mode === 2 ? !eng.isPaused() : mode === 1;
+		eng.setPause(on, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+		return eng.isPaused() ? 1 : 0;
+	};
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref),
+		getFont: (ref) => eng.getFont?.(ref) ?? eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) => views[name] ?? null,
+		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
+		gameControl: eng.control,
+		gamePause,
+		getGameTime: () => eng.game.gameTime,
+		setGamedaysAndHourToken() {
+			const pc = eng.game.getSelectedPCSingle();
+			if (!pc?.PCStats) return false;
+			setCurrentDateTokens(pc.PCStats, eng.game, eng.time, (ref) => eng.getString(ref));
+			return true;
+		},
+		revealArea: (x, y, radius, flags) => {
+			const map = eng.game.getCurrentArea();
+			if (!map) return false;
+			map.exploreMapChunk(new SearchmapPoint(new Point(x, y)), radius, Boolean(flags));
+			return true;
+		},
+		updatePortraitWindow: () => false,
+		closeContainerWindow: () => false,
+		playSound: () => false,
+	};
+	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
+
+	const mapButton = menu.getControl(1); // optionTables Map control
+	toggleMapWindow(svc, mapButton);
+	const page = getScriptingView("WIN_TOP", 0);
+	assert.equal(page.windowId, 2, "authored map page");
+	// GUIMA.py:170 omits the pause parameter (unlike GUIJRNL.py:253): the map page
+	// disables the game window and declutters the HUD but does not pause.
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), true);
+	assert.equal(actions.isVisible(), false);
+	assert.equal(messages.isVisible(), false);
+	assert.equal(mapButton.state, ButtonState.SELECTED);
+	assert.equal(eng.guiScript.getVar("OPTBTN"), 1);
+
+	// InitMapWindow replaced the picture control with the engine Map view
+	assert.ok(page.getControl(2) instanceof MapControl, "control 2 is the Map view");
+	assert.equal(page.getControl(0x10000003)?.text ?? "", "");
+
+	// Mouse-up on the map publishes the clicked cell (MapControl.cpp:199–208)
+	page.getControl(2).onMouseUp(new Point(40, 40), { button: 0, repeats: 1, mod: 0 });
+	assert.notEqual(dict("MapControlX"), null, "MapControl bound MapControlX");
+
+	toggleMapWindow(svc, mapButton);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(eng.isPaused(), false);
+	assert.equal(manager.gameWin.isDisabled(), false);
+	assert.equal(actions.isVisible(), true);
+	assert.equal(messages.isVisible(), true);
+	assert.equal(mapButton.state, ButtonState.UNPRESSED);
+});

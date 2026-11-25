@@ -188,7 +188,7 @@ and live use over new transcription.
    chain (window-level mousemove tap + the preview overlays' captured press/move
    dispatch; `DrawCursor` draws the mode cursor, `specs/thieving.md`). Remaining:
    a Thieving button in the authored action bar — the DOM bar carries quick
-   weapons, items and spells only — and the authored Map page (`GUIMAP:2`).
+   weapons, items and spells only.
 
 ## Archive
 

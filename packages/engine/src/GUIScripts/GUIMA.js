@@ -203,26 +203,28 @@ export function initWorldMapWindow(window, svc) {
 	return worldMapControl;
 }
 
-/** ToggleMapWindow (GUIMA.py:170) — GUIMAP:2, toggling. */
-export function toggleMapWindow(svc) {
+/** ToggleMapWindow (GUIMA.py:170) — GUIMAP:2, toggling. The pressed option
+ * button arrives through the keymap's RunFunction seam (GUIScript.cpp passes it);
+ * GUIMA.py declares none, but CreateTopWinLoader's closure takes it for OPTBTN. */
+export function toggleMapWindow(svc, button = null) {
 	return createTopWinLoader(
 		svc,
 		2,
 		"GUIMAP",
 		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
 		(window) => initMapWindow(window, svc),
-	)(null);
+	)(button);
 }
 
 /** OpenMapWindow (GUIMA.py:171) — GUIMAP:2, open once. */
-export function openMapWindow(svc) {
+export function openMapWindow(svc, button = null) {
 	return createTopWinLoader(
 		svc,
 		2,
 		"GUIMAP",
 		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
 		(window) => initMapWindow(window, svc),
-	)(null);
+	)(button);
 }
 
 /** OpenTravelMapWindow (GUIMA.py:173–174) — GUIWMAP:0 (GUIWMAP:2 on IWD2). */
