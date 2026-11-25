@@ -789,6 +789,8 @@ export function createResourceCache(
 
 	return {
 		scheduler,
+		/** Debug seam: the item currently on the cursor (GUIScript DraggedItem). */
+		draggedItem: () => getDraggedItem(gameData),
 		prefetchTable: async (ref) => loadTable(ref),
 		peekTable: loadTable,
 		prefetchAvatarTables: async () => loadAvatarRows(),

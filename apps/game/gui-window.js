@@ -748,6 +748,7 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 	return {
 		manager,
 		events,
+		chuName, // debug: the resolved GUICommon window pack
 		setGameWindowDisabled(disabled) {
 			manager.gameWin.setDisabled(Boolean(disabled) || hasTopWindow());
 		},

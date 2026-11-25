@@ -140,7 +140,7 @@ export class Game extends Scriptable {
 		this.kaputz = new ieVarsMap();
 		this.pcs = [];
 		this.selected = []; // Game.h — selected actors
-		this.selectedSingle = -1; // Game.h — SelectedSingle
+		this.selectedSingle = 1; // Game.h:246 — SelectedSingle defaults to 1 (the first PC)
 		this.crtable = null; // Game.h — moncrate.2da
 		this.restmovies = []; // Game.h — rest movie list by area type
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)

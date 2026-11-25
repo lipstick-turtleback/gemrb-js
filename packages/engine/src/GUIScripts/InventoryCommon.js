@@ -112,7 +112,8 @@ function identifyUseScroll(svc, pc, entry, nativeSlot) {
  * buttons, disabled when the actor has neither, escape, and the prompt text. */
 function identifyItemWindow(svc, pc, entry, nativeSlot) {
 	const pst = svc.isPST?.() ?? false;
-	const window = svc.loadWindow(9);
+	// InventoryCommon.py:997 — the party picker window lives in the GUIINV pack.
+	const window = svc.loadWindow(9, "GUIINV");
 	bindDialogButton(window, 0, svc.getString(pst ? 4259 : 17105), () => {
 		window.close();
 		identifyUseSpell(svc, pc, entry, nativeSlot);
@@ -208,7 +209,10 @@ export function onDragItem(svc, btn) {
 	}
 	clearMsgSys(svc);
 	if (!isDraggingItem(svc.gs)) {
-		if (!slotItem) return;
+		if (!slotItem) {
+			Log(LogLevel.DEBUG, "GUIScript", "OnDragItem: slot {} is empty, nothing to lift", slot);
+			return;
+		}
 		dragItem(svc.gs, pc, slot, 0, 0);
 		if (slot === 2) svc.setGlobal?.("APPEARANCE", "GLOBAL", 0); // reset disguise
 	} else {
@@ -344,7 +348,8 @@ function openItemAmountWindow(svc, button, ground) {
 	const entry = readSlot(svc, pc, slot, ground);
 	const item = entry && gs.gameData.getItem(entry.ItemResRef, true);
 	if (!(item?.MaxStackAmount > 1 && entry.Usages0 > 1)) return;
-	const window = svc.loadWindow(4);
+	// InventoryCommon.py:705 — the item amount window lives in the GUIINV pack.
+	const window = svc.loadWindow(4, "GUIINV");
 	const icon = window.getControl(0);
 	icon.setFlags(ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE, BitOp.SET);
 	setItemIcon(gs, icon, entry.ItemResRef);
@@ -407,7 +412,8 @@ export function openItemInfoWindow(svc, button, ground) {
 		else read = scrollLearnerClass(pc);
 	}
 	if (read) read = Boolean(gs.itemTypes.canUseItemType(SLOT.ALL, item, pc, false));
-	const window = svc.loadWindow(5);
+	// InventoryCommon.py:370 — the item info window lives in the GUIINV pack.
+	const window = svc.loadWindow(5, "GUIINV");
 	window.getControl(0x10000000).setText(svc.getString(item.getItemName(identified)));
 	window.getControl(0x1000000b)?.setText(identified ? "" : svc.getString(17108));
 	const icon = window.getControl(2);
@@ -564,7 +570,8 @@ function scrollFailureRef(svc, ret) {
 /** OpenErrorWindow (InventoryCommon.py:872–881): GUIINV window 7, one close button
  * (BG2 strref 11973) and the message text area. */
 function openErrorWindow(svc, strref) {
-	const window = svc.loadWindow(7);
+	// InventoryCommon.py:883 — the item name window lives in the GUIINV pack.
+	const window = svc.loadWindow(7, "GUIINV");
 	bindDialogButton(window, 0, svc.getString(11973), () => window.close());
 	window.getControl(3).setText(svc.getString(strref));
 	window.displayModal(ModalShadow.Gray);
@@ -581,7 +588,8 @@ function dialogItemWindow(svc, pc, dialogRef) {
 
 /** AbilitiesItemWindow (InventoryCommon.py:1032–1071), SetupQuickItemSlot (GUIScript.cpp:10899–10919). */
 function openAbilitiesWindow(svc, pc, entry, headers, slot) {
-	const window = svc.loadWindow(6);
+	// InventoryCommon.py:1037 — the item amount (stack) window lives in the GUIINV pack.
+	const window = svc.loadWindow(6, "GUIINV");
 	let selected = Math.max(0, Math.min(headers.length - 1, entry.Header));
 	const refresh = () => {
 		for (let i = 0; i < headers.length; i++) {

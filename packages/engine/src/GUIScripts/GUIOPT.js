@@ -96,7 +96,7 @@ export function openOptionsWindow(svc, button = null) {
 
 /** OpenQuitMsgWindow (GUIOPT.py:241–273): Save / Quit / Cancel confirmation. */
 function openQuitMsgWindow(svc) {
-	const window = svc.loadWindow(5);
+	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
 	if (!window) return;
 	optButton(window, svc, 0, 15589, () => {
 		window.close();
@@ -113,7 +113,7 @@ function openQuitMsgWindow(svc) {
 
 /** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */
 function openGameplayOptions(svc) {
-	const window = svc.loadWindow(8);
+	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
 	const controls = { ...svc, helpControl: 40 };
 	for (const [id, label, name, help, variable, factor] of [
 		[2, 22, 17144, 18018, "Mouse Scroll Speed", 5],
@@ -157,7 +157,7 @@ function openGameplayOptions(svc) {
 /** OpenVideoOptionsWindow (GUIOPT.py:131–174). EE wires only Full Screen; the
  * classic brightness/gamma/BPP/blit controls persist for a future video consumer. */
 export function openVideoOptions(svc) {
-	const window = svc.loadWindow(6);
+	const window = svc.loadWindow(6, "GUIOPT"); // GUIOPT.py:134
 	const controls = { ...svc, helpControl: 33 };
 	if (!svc.isEE) {
 		optSlider(window, controls, {
@@ -234,7 +234,7 @@ export function openVideoOptions(svc) {
 /** OpenAudioOptionsWindow (GUIOPT.py:208–232): volume sliders. The host audio
  * service is a skipped no-op seam, so volumes persist for a future consumer. */
 export function openAudioOptions(svc) {
-	const window = svc.loadWindow(7);
+	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
 	const controls = { ...svc, helpControl: 14 };
 	for (const [id, label, name, help, variable] of [
 		[1, 16, 16514, 18008, "Volume Ambients"],
@@ -262,7 +262,7 @@ export function openAudioOptions(svc) {
 
 /** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */
 export function openFeedbackOptions(svc) {
-	const window = svc.loadWindow(9);
+	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
 	const controls = { ...svc, helpControl: 28 };
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
 	optSlider(window, controls, {
@@ -296,7 +296,7 @@ export function openFeedbackOptions(svc) {
 
 /** OpenAutopauseOptionsWindow (GUIOPT.py:379–412). */
 function openAutopauseOptions(svc) {
-	const window = svc.loadWindow(10);
+	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
 	const controls = { ...svc, helpControl: 15 };
 	for (const [id, label, name, help, flag] of AUTO_PAUSE) {
 		if (id === 26 && !window.getControl(id)) continue; // GUIOPT.py:404

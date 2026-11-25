@@ -185,6 +185,7 @@ test("LearnFromScroll learns with the stats flags, consumes one scroll, fires th
 test("The item description window dispatches special uses in the upstream order (InventoryCommon.py:455–516)", () => {
 	const press = {};
 	const made = [];
+	const packs = [];
 	function fakeControl() {
 		return {
 			text: "",
@@ -221,7 +222,8 @@ test("The item description window dispatches special uses in the upstream order 
 			getGame: () => ({ slotTable: { querySlot: (i) => 10 + i } }),
 		},
 		getPC: () => pc,
-		loadWindow: (id) => {
+		loadWindow: (id, pack) => {
+			packs.push([id, pack]);
 			const win = {
 				controls: {},
 				getControl(id2) {
@@ -281,6 +283,9 @@ test("The item description window dispatches special uses in the upstream order 
 
 	loadMageTables();
 	openItemInfoWindow(svc, { value: 4 }, false);
+	// InventoryCommon.py:370 — the info window comes from the GUIINV pack, not the
+	// main window pack.
+	assert.deepEqual(packs.at(-1), [5, "GUIINV"]);
 	// control 9 carries the Read strref (17104), and pressing closes then reads
 	const use = windows[5].getControl(9);
 	assert.equal(use.text, "str17104");

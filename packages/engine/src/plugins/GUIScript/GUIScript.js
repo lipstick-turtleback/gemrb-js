@@ -450,7 +450,10 @@ export function dragItem(gs, actor, slot, count = 0, type = 0) {
 		actor.reinitQuickSlots();
 		gs.setEventFlag?.(EF_SELECTION);
 	}
-	if (!si) return;
+	if (!si) {
+		Log(LogLevel.DEBUG, "GUIScript", "DragItem: nothing could be lifted from slot {}", slot);
+		return;
+	}
 	// if res is positive, it is gold!
 	const res = canMoveItem(si, { hasFeature: gs.hasFeature, goldResRef: gs.gameData.GoldResRef });
 	if (res > 0) {

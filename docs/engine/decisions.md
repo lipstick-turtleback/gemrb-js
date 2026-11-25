@@ -3680,3 +3680,21 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - gui-hud.test.js re-pinned to the law's exact call sequence (EE + demo both pass);
   live AR0601: portrait click replaces selection, shift toggles, right-click selects
   the Fighter and opens the authored inventory page.
+
+## 2026-11-25 — round 1108: SelectedSingle default + inventory windows live in their own packs
+
+- `Game.h:246` — `SelectedSingle` defaults to **1**, not -1. Our default left
+  `GetSelectedPCSingle` null right after boot, so the inventory page said "no
+  selected PC" and its slot handlers never ran. Faithful default restored.
+- `InventoryCommon.py:370,705,883,997,1037` load windows **from the GUIINV pack**
+  (info/amount/name/picker windows), not the main window pack; `GUIOPT.py:134–382`
+  likewise loads from `GUIOPT`. The engine was passing no pack, so these loads hit
+  the GUIW pack and found nothing. Pack args added at all sites with cites.
+- `WindowManager::LoadWindow` returned `null` silently when the pack had no such
+  window; upstream `GUIScript.cpp:528` aborts. Rule 12: logged ERROR refusal added.
+- Rule 12 marks: `OnDragItem` empty-slot lift and `DragItem` failed lift now log
+  debug refusals; boot exposes `draggedItem()` debug seam; the HUD debug handle
+  carries `chuName` (the resolved window pack).
+- Live AR0601: right-clicking an inventory item now opens the authored GUIINV
+  info window (frame 864×710, visible). Unit test pins the pack law
+  (`gui-item-description.test.js` asserts `[5, "GUIINV"]`).

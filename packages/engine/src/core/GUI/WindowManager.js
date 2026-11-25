@@ -136,6 +136,12 @@ export class WindowManager {
 		}
 		let win = getWindow(windowId, ref);
 		if (!win) win = this.guifact?.getWindow?.(windowId) ?? null;
+		if (!win) {
+			// GUIScript.cpp:528 ABORT_IF_NULL — the script aborts on a missing window;
+			// rule 12 turns that into a logged refusal instead of a silent null.
+			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window {} not found in the pack", windowId, ref);
+			return null;
+		}
 		if (win) {
 			// upstream assert(win->GetScriptingRef()): a pack window is always aliased
 			if (!win.firstScriptingRef?.()) {
