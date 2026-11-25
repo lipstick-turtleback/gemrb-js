@@ -3069,3 +3069,20 @@ resize handles) duplicated that law, so it is deleted along with the host's
 through the authored spell/equipment sub-rows (`ActionsWindow.js`), exactly as
 upstream. The rail keeps inventory/character/options/log/pause/rest as
 shortcuts into the engine windows.
+
+## 2026-11-25 — round 1082: the DOM dialog panel is gone (rule 13)
+
+Dialog display is engine law end to end: lines go to the authored message pane
+with the speaker markup (`DisplayMessage.cpp:350–372` via
+`displaymsg.getSpeakerColor`), options are `TextArea::SpanSelector` spans in the
+message window (`TextArea.cpp:18–208`, numbered hotkeys registered at
+`:92–99`), and the continue/end button is the GUIW 9 pane
+(`GUIWORLD.py:25–47`). The interim `#dialog` panel (transcript, speaker name,
+face initial, DOM option buttons, its 1–9 key handler) duplicated all of that,
+so it is deleted from `apps/game/main.js`, `apps/game/index.html` and the CSS.
+When the authored message area is somehow not mounted, the refusal is a rule-12
+WARNING naming the missing pane — never a silent DOM fallback.
+
+CSS hygiene with it: the dead `record`, `spells`, `action dock` and `dialog`
+sections (chrome whose components were retired in r1080/r1081) are removed; the
+base button rule now covers only `.btn`.

@@ -444,6 +444,7 @@ async function boot(gameFilesystem, label, source = {}) {
 
 	let bottomPane = null; // the engine-drawn GUIW message pane + action bar (MessageWindow.py)
 	let continuePane = null; // authored GUIW 9 dialog continue/end button (GUIWORLD.py)
+	let hudCanvas = null;
 	// GemRB funnels every DisplayMessage path into the "MsgSys" textarea
 	// (DisplayMessage.cpp:133–138). The pane is built after boot, so buffer the
 	// loading narration and flush it once the pane exists.
@@ -489,15 +490,6 @@ async function boot(gameFilesystem, label, source = {}) {
 		if (!actor) hudCanvas?.showFeedback?.(plain);
 	};
 
-	// --- Dialog panel (the interim DOM GUI for the ported DialogHandler) ---
-	// Events carry strRefs; the TLK reads are async, so lines/options render as
-	// their strings land. Responses write the DialogChoose variable the engine
-	// pump consumes (the GUIWORLD.py role).
-	const dialogEl = document.getElementById("dialog");
-	const dialogLines = document.getElementById("dialog-lines");
-	const dialogOptions = document.getElementById("dialog-options");
-	const dialogName = document.getElementById("dialog-name");
-	const dialogFace = document.getElementById("dialog-face");
 	let dialogToken = 0; // drops option lists that resolve after the state moved on
 	const addLine = async (ev) => {
 		const text = await eng.prefetchString(ev.strRef).catch(() => "");
@@ -514,81 +506,7 @@ async function boot(gameFilesystem, label, source = {}) {
 		// Dialog lines reach the message window too (GemRB DisplayStringCore →
 		// DisplayStringName, GSUtils.cpp:512), colored by the speaker.
 		gameMessage(speakerMarkup(ev.entity, text || `#${ev.strRef}`));
-		// The panel keeps the running transcript of this conversation; the newest NPC
-		// line is highlighted and older ones dim.
-		for (const old of dialogLines.querySelectorAll(".line.current"))
-			old.classList.remove("current");
-		const div = document.createElement("div");
-		div.className = `line current${ev.reply ? " reply" : ""}`;
-		const b = document.createElement("b");
-		b.textContent = actorName(ev.entity);
-		b.style.color = speakerColor(ev.entity);
-		const span = document.createElement("span");
-		span.textContent = text || `#${ev.strRef}`;
-		div.append(b, span);
-		dialogLines.append(div);
-		if (!ev.reply) {
-			const name = actorName(ev.entity);
-			dialogName.textContent = name;
-			dialogName.style.color = speakerColor(ev.entity);
-			dialogFace.textContent = (name || "?").slice(0, 1);
-		}
-		scrollDialogToBottom();
 	};
-	const scrollDialogToBottom = () => {
-		dialogLines.scrollTop = dialogLines.scrollHeight;
-	};
-	// Option rows are numbered (keys 1–9) and keep the table's order.
-	const setOptions = (entries) => {
-		dialogOptions.replaceChildren(
-			...entries.map(({ label, onClick, kind }, i) => {
-				const btn = document.createElement("button");
-				btn.type = "button";
-				btn.className = kind ?? "";
-				const n = document.createElement("kbd");
-				n.textContent = kind ? "↵" : String(i + 1);
-				btn.append(n, document.createTextNode(label));
-				btn.addEventListener("click", () => {
-					const chosen = label;
-					dialogOptions.replaceChildren();
-					if (!kind) {
-						const mine = document.createElement("div");
-						mine.className = "line choice";
-						mine.append(
-							Object.assign(document.createElement("b"), { textContent: "You" }),
-							Object.assign(document.createElement("span"), { textContent: chosen }),
-						);
-						for (const old of dialogLines.querySelectorAll(".line.current"))
-							old.classList.remove("current");
-						dialogLines.append(mine);
-						scrollDialogToBottom();
-						gameMessage(speakerMarkup(eng.game.getSelectedPCSingle?.(), chosen));
-					}
-					onClick();
-				});
-				return btn;
-			}),
-		);
-		scrollDialogToBottom();
-	};
-	window.addEventListener(
-		"keydown",
-		(ev) => {
-			if (dialogEl.style.display !== "flex" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-			const btns = [...dialogOptions.querySelectorAll("button")];
-			const pick =
-				/^[1-9]$/.test(ev.key) && !btns[0]?.classList.contains("nav")
-					? btns[Number(ev.key) - 1]
-					: (ev.key === "Enter" || ev.key === " ") && btns.length === 1
-						? btns[0]
-						: null;
-			if (!pick) return;
-			ev.preventDefault();
-			ev.stopPropagation();
-			pick.click();
-		},
-		true,
-	);
 	// GUIWORLD.py:25–47: the dialog continue/end button (GUIW 9) sits at the
 	// message window bottom; options hide it (NextDialogState), ended closes it.
 	// Like upstream, it lives in the same window stack as the HUD panes.
@@ -625,18 +543,14 @@ async function boot(gameFilesystem, label, source = {}) {
 	eng.onDialogEvent = (ev) => {
 		switch (ev.type) {
 			case "state":
-				dialogEl.style.display = bottomPane ? "none" : "flex";
-				clearMessageOptions();
 				hideDialogButton();
 				break;
 			case "line":
-				dialogEl.style.display = bottomPane ? "none" : "flex";
 				addLine(ev);
 				break;
 			case "options": {
 				hideDialogButton();
 				const token = ++dialogToken;
-				dialogOptions.replaceChildren();
 				Promise.all(ev.options.map((opt) => eng.prefetchString(opt.strRef).catch(() => ""))).then(
 					(texts) => {
 						if (token !== dialogToken) return;
@@ -649,21 +563,9 @@ async function boot(gameFilesystem, label, source = {}) {
 							);
 							return;
 						}
-						setOptions(
-							ev.options.map((opt, i) => ({
-								label: texts[i] || `#${opt.strRef}`,
-								onClick: () => {
-									mainLogger.event(
-										LOG_LEVEL.MESSAGE,
-										"DialogHandler",
-										{ index: opt.index, strRef: opt.strRef, text: texts[i] },
-										"choice #{}: {}",
-										opt.index,
-										texts[i],
-									);
-									eng.chooseDialogOption(opt.index);
-								},
-							})),
+						mainLogger.warning(
+							"DialogHandler",
+							"Dialog options dropped: the authored message area is not mounted",
 						);
 					},
 				);
@@ -671,29 +573,21 @@ async function boot(gameFilesystem, label, source = {}) {
 			}
 			case "continue":
 				dialogToken++;
-				dialogOptions.replaceChildren();
 				clearMessageOptions();
 				void showDialogButton("continue");
 				break;
 			case "end":
 				dialogToken++;
-				dialogOptions.replaceChildren();
 				clearMessageOptions();
 				void showDialogButton("end");
 				break;
 			case "clear":
 				dialogToken++;
-				dialogOptions.replaceChildren();
 				break;
 			case "ended":
 				dialogToken++;
 				clearMessageOptions();
 				closeDialogButton();
-				dialogEl.style.display = "none";
-				dialogLines.replaceChildren();
-				dialogOptions.replaceChildren();
-				dialogName.textContent = "";
-				dialogFace.textContent = "";
 				break;
 			case "feedback":
 				eng.prefetchString(ev.constant).then((t) => {
@@ -1125,7 +1019,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	// GUICommonWindows.CreateTopWinLoader: authored top windows pause the game while
 	// open. The HUD canvas is the ONLY top-window path (rule 13 — the second
 	// renderGuiWindow harness and its DOM fallbacks are deleted with r1080).
-	let hudCanvas = null;
 	const hudTopPage = () => hudCanvas?.getTopPage?.() ?? null;
 	const hudTopOpen = () => Boolean(hudCanvas?.hasTopWindow?.());
 	const hudModal = () => Boolean(hudCanvas?.hasModal?.());
