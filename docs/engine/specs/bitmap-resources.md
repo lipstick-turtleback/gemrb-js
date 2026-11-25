@@ -275,6 +275,13 @@ authored ID. Removing a subtree clears pointer tracking for its descendants
 and offers focus to an eligible remaining control
 (`core/GUI/View.cpp:419–488,534–561`, `core/GUI/Window.cpp:79–119`).
 
+A scriptable view's `Window` attribute is the owning `Window` returned by
+`View::GetWindow()`, not its immediate `superView`; nested controls can have a
+plain container between themselves and the window
+(`plugins/GUIScript/GUIScript.cpp:13502–13515`, `core/GUI/View.cpp:467–473`).
+Callbacks that need `Window.GetControl` must resolve through this owning-window
+contract.
+
 The BG2 and BG2:EE `SBGLOB` template uses `GUISCRCW` cycle zero in frame
 order `0, 1, 2, 3, 5, 4`. ScrollViews copy the template, sharing sprites and
 keeping their own values and state. The default bar aligns to the right
@@ -293,7 +300,11 @@ including visible controls over transparent window art. A disabled window
 blocks input from reaching windows below it. A modal window is the only
 target, including for pointer events outside its frame
 (`core/GUI/WindowManager.cpp:334–397,456–473`,
-`core/GUI/Window.cpp:326–339`).
+`core/GUI/Window.cpp:326–339`). The host must deliver presses on the engine
+surface unchanged: a host-level modal guard that cancels `pointerdown` also
+suppresses the compatibility mouse press and makes every modal control
+unclickable. Modal isolation belongs to `NextEventWindow`, not to a second
+input gate.
 
 A press records the target window. Motion with a button held continues
 to that window, and the final release clears tracking after dispatch.

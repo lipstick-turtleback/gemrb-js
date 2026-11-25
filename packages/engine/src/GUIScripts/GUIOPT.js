@@ -2,6 +2,8 @@
 
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { AUTOPAUSE } from "../core/Interface.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
 	optButton,
@@ -13,10 +15,14 @@ import {
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
+	Tooltips: 50,
 	"Mouse Scroll Speed": 10,
 	"Keyboard Scroll Speed": 64,
 	"Difficulty Level": 0,
 	"Always Dither": 0,
+	Gore: 0,
+	Infravision: 1,
+	Weather: 1,
 	"Heal Party on Rest": 0,
 	"Auto Pause State": 0,
 	"Auto Pause Center": 0,
@@ -29,6 +35,11 @@ export const gameplayOptionDefaults = Object.freeze({
 	"Volume Music": 100,
 	"Volume Movie": 100,
 	"Environmental Audio": 1,
+	Subtitles: 0,
+	"Attack Sounds": 1,
+	Footsteps: 1,
+	"Command Sounds Frequency": 2,
+	"Selection Sounds Frequency": 2,
 	"Brightness Correction": 0,
 	"Gamma Correction": 0,
 	BitsPerPixel: 16,
@@ -111,11 +122,17 @@ function openQuitMsgWindow(svc) {
 	window.displayModal(ModalShadow.Gray);
 }
 
+/** OpenHotkeyOptionsWindow (GUIOPT.py:528–531) remains an authored button and a logged TODO. */
+function openHotkeyOptions() {
+	Log(LogLevel.WARNING, "GUIOPT", "OpenHotkeyOptionsWindow is not implemented (GUIOPT.py:528–531)");
+}
+
 /** OpenGameplayOptionsWindow (GUIOPT.py:286–338). Changes take effect as controls move. */
-function openGameplayOptions(svc) {
+export function openGameplayOptions(svc) {
 	const window = svc.loadWindow(8, "GUIOPT"); // GUIOPT.py:296
 	const controls = { ...svc, helpControl: 40 };
 	for (const [id, label, name, help, variable, factor] of [
+		[1, 21, 17143, 18017, "Tooltips", 10],
 		[2, 22, 17144, 18018, "Mouse Scroll Speed", 5],
 		[3, 23, 17145, 18019, "Keyboard Scroll Speed", 5],
 		[12, 24, 13911, 18020, "Difficulty Level", 1],
@@ -139,6 +156,27 @@ function openGameplayOptions(svc) {
 		variable: "Always Dither",
 	});
 	optCheckbox(window, controls, {
+		id: 19,
+		label: 27,
+		name: 17182,
+		help: 18023,
+		variable: "Gore",
+	});
+	optCheckbox(window, controls, {
+		id: 42,
+		label: 44,
+		name: 11795,
+		help: 11797,
+		variable: "Infravision",
+	});
+	optCheckbox(window, controls, {
+		id: 47,
+		label: 46,
+		name: 20618,
+		help: 20619,
+		variable: "Weather",
+	});
+	optCheckbox(window, controls, {
 		id: 50,
 		label: 48,
 		name: 2241,
@@ -146,9 +184,7 @@ function openGameplayOptions(svc) {
 		variable: "Heal Party on Rest",
 	});
 	optButton(window, svc, 5, 17163, () => openFeedbackOptions(svc));
-	optButton(window, svc, 51, 816, null);
-	// These controls stay visible for their authored labels and artwork.
-	for (const id of [1, 19, 42, 47]) window.getControl(id).setDisabled(true);
+	optButton(window, svc, 51, 816, openHotkeyOptions);
 	optButton(window, svc, 6, 17166, () => openAutopauseOptions(svc));
 	window.setEventHandler(WindowAction.Closed, svc.saveConfig);
 	showOptionsDialog(window, controls, { done: 7, cancel: 20, help: 18042 });
@@ -255,9 +291,57 @@ export function openAudioOptions(svc) {
 			variable: "Environmental Audio",
 		});
 	}
-	// Character Sounds sub-window pending.
-	optButton(window, svc, 13, 17778, null);
-	showOptionsDialog(window, controls, { done: 24, cancel: 25, help: 18040 });
+	// Character Sounds (GUIOPT.py:218,242–282).
+	optButton(window, svc, 13, 17778, () => openCharacterSoundsWindow(svc));
+	showOptionsDialog(window, controls, {
+		done: 24,
+		cancel: 25,
+		help: 18040,
+		onClose: svc.saveConfig,
+	});
+}
+
+/** OpenCharacterSoundsWindow (GUIOPT.py:242–282). */
+export function openCharacterSoundsWindow(svc) {
+	const window = svc.loadWindow(12, "GUIOPT"); // GUIOPT.py:245
+	const controls = { ...svc, helpControl: 16 };
+	for (const [id, label, name, help, variable] of [
+		[5, 20, 17138, 18015, "Subtitles"],
+		[6, 18, 17139, 18013, "Attack Sounds"],
+		[7, 19, 17140, 18014, "Footsteps"],
+	]) {
+		optCheckbox(window, controls, { id, label, name, help, variable });
+	}
+	const showHelp = (help) => () => window.getControl(16).setText(svc.getString(help));
+	for (const [id, value] of [
+		[8, 3],
+		[9, 2],
+		[10, 1],
+	]) {
+		optRadio(window, controls, {
+			id,
+			label: 21,
+			variable: "Command Sounds Frequency",
+			value,
+			group: [8, 9, 10],
+			action: showHelp(18016),
+		});
+	}
+	for (const [id, value] of [
+		[58, 3],
+		[59, 2],
+		[60, 1],
+	]) {
+		optRadio(window, controls, {
+			id,
+			label: 57,
+			variable: "Selection Sounds Frequency",
+			value,
+			group: [58, 59, 60],
+			action: showHelp(11352),
+		});
+	}
+	showOptionsDialog(window, controls, { done: 24, cancel: 25, help: 18041 });
 }
 
 /** OpenFeedbackOptionsWindow (GUIOPT.py:342–371): Effect Text Level bits + feedback sliders. */

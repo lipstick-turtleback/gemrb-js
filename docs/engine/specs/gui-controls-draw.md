@@ -160,3 +160,96 @@ Host HUD anchors: OptionsWin `Left|Vmid` (MessageWindow.py:52/54), PortraitWin
 `Right|Vmid` (PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
 is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
 (Window.cpp:515).
+
+## Gameplay Options controls — GUIOPT window 8
+
+`OpenGameplayOptionsWindow` authors help control 40 (strref 18042), Done 7 and
+Cancel 20, then binds the controls below (`GUIScripts/GUIOPT.py:292–329`). The
+shared helpers are `OptSlider`, `OptCheckbox`, `OptButton` and `OptBuddyLabel`
+(`GUIScripts/GUIOPTControls.py:27–107`).
+
+| Slider | Buddy label | Tooltip strref | Help strref | Dictionary variable     | Factor |
+| ------ | ----------- | -------------- | ----------- | ----------------------- | ------ |
+| 1      | 21          | 17143          | 18017       | `Tooltips`              | 10     |
+| 2      | 22          | 17144          | 18018       | `Mouse Scroll Speed`    | 5      |
+| 3      | 23          | 17145          | 18019       | `Keyboard Scroll Speed` | 5      |
+| 12     | 24          | 13911          | 18020       | `Difficulty Level`      | 1      |
+
+- `SetVarAssoc(variable, factor)` makes the dictionary value the slider's own
+  units: step = `trunc(value / factor)`, clamped to the authored knob range;
+  moving the knob writes `position * factor` immediately. The port keeps
+  `Slider::SetPosition`/`UpdateState` and the nearest-step pointer law
+  (`core/GUI/Slider.cpp:38–90,111–156`). Thus the default `Tooltips=50` opens at
+  step 5 and one step right writes 60.
+- Every slider's buddy label inherits its tooltip and a Click action that shows
+  the help strref in control 40. Tooltips and Mouse Scroll Speed also run their
+  authored live-update callbacks (`GUIOPT.py:332–338`); the engine consumers
+  read the updated dictionary value rather than a cached startup copy.
+- `Nightmare Mode == 1` disables slider 12 (`GUIOPT.py:310–313`).
+
+| Checkbox | Buddy label | Tooltip strref | Help strref | Dictionary bit       |
+| -------- | ----------- | -------------- | ----------- | -------------------- |
+| 14       | 25          | 13697          | 18021       | `Always Dither`      |
+| 19       | 27          | 17182          | 18023       | `Gore`               |
+| 42       | 44          | 11795          | 11797       | `Infravision`        |
+| 47       | 46          | 20618          | 20619       | `Weather`            |
+| 50       | 48          | 2241           | 2242        | `Heal Party on Rest` |
+
+`OptCheckbox` sets `IE_GUI_BUTTON_CHECKBOX`, uses BG2/EE `ROUNDBUT` frames
+`0,0,1,2,3`, binds the dictionary bit, and installs the help callback
+(`GUIOPTControls.py:69–99`). A press XORs bit 0 and refreshes SELECTED versus
+UNPRESSED; the buddy label carries the same tooltip and help Click action.
+Defaults are `Always Dither=0`, `Gore=0`, `Infravision=1`, `Weather=1`, and
+`Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`), also
+used by the host's configuration persistence.
+
+Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real
+Click action (`GUIOPT.py:326–327`). Upstream's target only prints a TODO and
+returns (`GUIOPT.py:528–531`), so the port keeps the button enabled and logs
+that same missing-window warning instead of leaving it disabled or inventing a
+hotkey editor.
+
+Pins: `packages/engine/test/gui-options.test.js` covers the synthetic window,
+classic demo and stock BG2:EE packs. Live AR0601 verification drags slider 1
+from step 5 to 6 (`Tooltips=60`), toggles Gore/Infravision/Weather and their
+visible states, checks inherited tooltips/help text, clicks Assign Keys, and
+records no page errors.
+
+## Character Sounds controls — GUIOPT window 12
+
+Audio Options button 13 is authored with strref 17778 and opens window 12
+modally (`GUIScripts/GUIOPT.py:208–230,242–282`). The child owns help control 16
+(strref 18041), Done 24 and Cancel 25. Both child buttons only close the child;
+Audio Options Done/Cancel then close the parent and call `TrySavingConfiguration`
+(`GUIOPT.py:204–206`).
+
+| Checkbox | Buddy label | Tooltip strref | Help strref | Dictionary variable |
+| -------- | ----------- | -------------- | ----------- | ------------------- |
+| 5        | 20          | 17138          | 18015       | `Subtitles`         |
+| 6        | 18          | 17139          | 18013       | `Attack Sounds`     |
+| 7        | 19          | 17140          | 18014       | `Footsteps`         |
+
+The defaults are `Subtitles=0`, `Attack Sounds=1` and `Footsteps=1`
+(`packages/engine/src/data/unhardcoded/shared.js:343–371`). Each checkbox uses
+the shared BG2 `ROUNDBUT` binding, XORs its own bit and refreshes its visible
+state. Writes also refresh `CFGCache`, matching `GemRB.SetVar`'s mandatory
+`UpdateActorConfig` call (`plugins/GUIScript/GUIScript.cpp:3971–3974`), so Attack
+Sounds and Footsteps affect `Actor.cpp:1584–1585` consumers immediately.
+
+| Radio group                | Control ids | Buddy label | Values (Always/Seldom/Never) | Click help |
+| -------------------------- | ----------- | ----------- | ---------------------------- | ---------- |
+| Command Sounds Frequency   | 8, 9, 10    | 21          | 3, 2, 1                      | 18016      |
+| Selection Sounds Frequency | 58, 59, 60  | 57          | 3, 2, 1                      | 11352      |
+
+Both variables default to 2. `OptRadio` carries the group value and custom help
+action; `PreselectRadioGroup`'s visible selected/unpressed law is applied after
+all three controls exist (`GUIOPT.py:113–125,257–274`). The radio buddy labels
+have no focused text in this upstream call, so their BG2 Click clears the help
+area (`GUIOPTControls.py:143–164`; `None` clears text at
+`GUIScript.cpp:1342–1347`).
+
+Pins: `packages/engine/test/gui-options.test.js` covers the synthetic parent,
+child, both real-data packs, dictionary writes, `CFGCache`, help clearing and
+the parent/child save boundary. Live stock BG2:EE AR0601 verification opens the
+window from Audio Options, clicks every checkbox and both radio groups, checks
+help text and selected states, then closes child and parent with no page errors.

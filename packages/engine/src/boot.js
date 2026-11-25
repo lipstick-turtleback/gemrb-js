@@ -3932,15 +3932,13 @@ export async function bootEngine({
 		 * calls it for a right-press on window chrome or a disabled control
 		 * (Window.cpp:580–592), so the host's WindowManager services expose it. */
 		resetActionBar,
-		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3975,4294–4297). */
+		/** GUIOPT variable writes (GUIOPT.py:286–338; GUIScript.cpp:3971–3974,4294–4297). */
 		setGameplayOption(name, value, { startup = false } = {}) {
 			dictionary.set(name, value);
+			if (name === "Difficulty Level") game.difficulty = value;
+			if (!startup) refreshActorConfig();
 			if (name === "Mouse Scroll Speed" && !startup) {
 				liveMouseScrollSpeed = value * 2; // Interface::SetMouseScrollSpeed (Interface.cpp:3541–3544)
-			}
-			if (name === "Difficulty Level") {
-				game.difficulty = value;
-				refreshActorConfig();
 			}
 		},
 		openSaveAux,

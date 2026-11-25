@@ -109,13 +109,16 @@ Look improvements belong at a documented seam later, not in a "fix".
 
 ### 9. Host gates intercepting engine event law
 
-_Symptom:_ hotkeys dead on second press, pages stuck open (r1106).
-_Root cause:_ host keyboard gate standing in for `EventMgr::DispatchEvent`,
-where hotkeys run **first** (`EventMgr.cpp:196–213`).
+_Symptom:_ hotkeys dead on second press, pages stuck open (r1106); modal buttons
+render and hover but never receive a click (r1125).
+_Root cause:_ host keyboard or pointer gates standing in for `EventMgr::DispatchEvent`
+/ `WindowManager::NextEventWindow`. Cancelling `pointerdown` also suppresses the
+compatibility mouse press before the engine canvas sees it.
 _Prevention:_ never gate keys the EventMgr hotkey table handles; dialogue
 greying is `ToggleViewsEnabled("NOT_DLG")` (`DialogHandler.cpp:112,166`) — a
-dead menu hotkey during dialogue is upstream law, not a bug. Host owns camera
-mouse only.
+dead menu hotkey during dialogue is upstream law, not a bug. Likewise, do not
+cancel surface presses to imitate a modal: `NextEventWindow` already makes the
+modal the only target (`WindowManager.cpp:362–397`). Host owns camera mouse only.
 
 ### 10. Erase/dirty law (ghost trails)
 

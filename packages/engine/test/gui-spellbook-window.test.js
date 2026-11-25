@@ -48,6 +48,7 @@ function makeControl(id) {
 	return {
 		id,
 		superView: null,
+		window: null,
 		frame: { x: 10, y: 20, w: 32, h: 32 },
 		value: null,
 		flags: 0,
@@ -79,6 +80,9 @@ function makeControl(id) {
 		},
 		getValue() {
 			return this.value;
+		},
+		getWindow() {
+			return this.window ?? this.superView?.getWindow?.() ?? null;
 		},
 		setText(t) {
 			this.text = t;
@@ -147,6 +151,7 @@ function makeWindow(id) {
 			if (!controls.has(cid)) controls.set(cid, makeControl(cid));
 			const control = controls.get(cid);
 			control.superView = this;
+			control.window = this;
 			return control;
 		},
 	};
@@ -450,6 +455,8 @@ test("memorizing from the book fills a slot, plays and flashes (:314–333)", ()
 	initBook(svc, win);
 
 	const bookButton = win.getControl(27);
+	bookButton.window = null;
+	bookButton.superView = { getWindow: () => win };
 	assert.equal(bookButton.getValue(), 0);
 	onMageMemorizeSpell(bookButton, svc);
 
@@ -598,6 +605,8 @@ test("memorizing a priest spell fills a slot, plays and flashes (:223–242)", (
 	loadFakeTables(svc);
 	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
 	const bookButton = win.getControl(27);
+	bookButton.window = null;
+	bookButton.superView = { getWindow: () => win };
 
 	onPriestMemorizeSpell(bookButton, svc);
 	assert.equal(pc.spellbook.getMemorizedSpellsCount(IE_SPELL_TYPE_PRIEST, 0, false), 1);
@@ -887,15 +896,18 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			null,
 			"known spell is live",
 		);
-		assert.equal(
-			book.getControl(27).tooltip,
-			eng.getString(eng.guiScript.gameData.getSpell("SPWI112", true).SpellName),
-		);
+		const mageSpell = eng.guiScript.gameData.getSpell("SPWI112", true);
+		assert.notEqual(mageSpell.SpellDesc, 0xffffffff, "mage description strref imported");
+		const mageDescription = eng.getString(mageSpell.SpellDesc);
+		assert.ok(mageDescription.length > 0, "mage description resolves to text");
+		assert.equal(book.getControl(27).tooltip, eng.getString(mageSpell.SpellName));
 
 		book.getControl(27).performAction(ControlAction.RightClick);
 		const info = manager.modalWindow();
 		assert.equal(info.windowId, 3, "spell information page");
 		assert.equal(info.modalShadow, ModalShadow.Gray);
+		assert.equal(info.getControl(3).text, mageDescription);
+		assert.ok(info.getControl(3).text.length > 0, "mage information text is visible");
 		info.close();
 
 		assert.equal(eng.game.selectPCSingle(sorcerer.InParty), true);
@@ -947,10 +959,10 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		assert.equal(priestBook.getControl(3).frame.x, 100, "EE memorized-slot layout");
 		assert.equal(priestBook.getControl(3).frame.y, 644);
 		assert.notEqual(priestBook.getControl(27).actions.get(ControlAction.Click), null);
-		assert.equal(
-			priestBook.getControl(27).tooltip,
-			eng.getString(eng.guiScript.gameData.getSpell("SPWI112", true).SpellName),
-		);
+		const priestSpell = eng.guiScript.gameData.getSpell("SPWI112", true);
+		const priestDescription = eng.getString(priestSpell.SpellDesc);
+		assert.ok(priestDescription.length > 0, "priest description resolves to text");
+		assert.equal(priestBook.getControl(27).tooltip, eng.getString(priestSpell.SpellName));
 		assert.equal(eng.isPaused(), true);
 		assert.equal(priestButton.state, ButtonState.SELECTED);
 		assert.equal(eng.guiScript.getVar("OPTBTN"), 6);
@@ -962,6 +974,8 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 			priestInfo.eventProxy === priestInfo.getControl(3).getEventProxy(),
 			"the window resolves the text area's event proxy",
 		);
+		assert.equal(priestInfo.getControl(3).text, priestDescription);
+		assert.ok(priestInfo.getControl(3).text.length > 0, "priest information text is visible");
 		priestInfo.close();
 		priestBook.close();
 		assert.equal(getScriptingView("WIN_TOP", 0), null);

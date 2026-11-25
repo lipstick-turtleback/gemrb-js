@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Control } from "../src/core/GUI/Control.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { Control, ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
@@ -77,6 +78,50 @@ test("WindowManager routes screen points and keeps drag and release with the pre
 	assert.equal(otherDowns, 1);
 	manager.closeWindow(second);
 	assert.equal(manager.trackingWin, null);
+});
+
+test("WindowManager: modal controls receive press and release while the world is blocked", () => {
+	const manager = new WindowManager();
+	const events = new EventMgr({ windowManager: manager });
+	const game = manager.createWindow(0, new Region(0, 0, 120, 120));
+	manager.gameWin = game;
+	const world = new Control(game.frame);
+	game.addSubview(world);
+	let worldDowns = 0;
+	world.onMouseDown = () => ++worldDowns;
+	const modal = manager.createWindow(3, new Region(0, 0, 120, 120));
+	const back = new Button(new Region(20, 70, 80, 30));
+	modal.addSubview(back);
+	let clicks = 0;
+	back.setAction(ControlAction.Click, () => {
+		clicks++;
+		modal.close();
+	});
+	assert.equal(manager.presentModalWindow(modal), true);
+	const point = new Point(60, 85);
+	assert.equal(
+		events.dispatchEvent({
+			type: EventType.MouseDown,
+			pos: point,
+			button: GEM_MB.ACTION,
+			buttonStates: GEM_MB.ACTION,
+		}),
+		true,
+	);
+	assert.equal(manager.trackingWin, modal);
+	assert.equal(
+		events.dispatchEvent({
+			type: EventType.MouseUp,
+			pos: point,
+			button: GEM_MB.ACTION,
+			buttonStates: 0,
+		}),
+		false,
+	);
+	assert.equal(clicks, 1);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(manager.trackingWin, null);
+	assert.equal(worldDowns, 0);
 });
 
 test("WindowManager treats disabled and modal windows as input barriers", () => {

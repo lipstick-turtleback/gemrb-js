@@ -16,6 +16,7 @@ import {
 	gameplayOptionDefaults,
 	HCStrings,
 	IE,
+	openGameplayOptions,
 	Point,
 	parseChu,
 	Region,
@@ -26,6 +27,7 @@ import { Label } from "../src/core/GUI/Label.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
 import { Sprite2D } from "../src/core/Sprite2D.js";
+import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
 test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrows", () => {
 	const manager = new WindowManager();
@@ -56,6 +58,170 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	assert.deepEqual(changes, [4]);
 	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
 	assert.deepEqual(changes, [4, 3]);
+});
+
+test("Gameplay Options binds authored labels, help, sliders, checkboxes, and Hotkeys", () => {
+	const manager = new WindowManager();
+	const window = manager.createWindow(8, new Region(0, 0, 640, 480));
+	window.assignScriptingRef(0, "TEST");
+	for (const id of [1, 2, 3, 12, 14, 19, 42, 47, 50]) {
+		const slider = id <= 3 || id === 12;
+		const control = slider
+			? new Slider(new Region(10, id * 25, 60, 20), new Point(3, 3), 10, 10)
+			: new Button(new Region(10, id * 25, 20, 20));
+		control.controlId = id;
+		window.addSubview(control);
+	}
+	for (const id of [21, 22, 23, 24, 25, 27, 44, 46, 48, 40, 5, 6, 7, 20, 51]) {
+		const control =
+			id === 40
+				? new Label(new Region(10, 430, 200, 30))
+				: new Button(new Region(10, id * 25, 80, 20));
+		control.controlId = id;
+		window.addSubview(control);
+	}
+	const options = { ...gameplayOptionDefaults };
+	let saved = 0;
+	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
+	openGameplayOptions({
+		loadWindow: () => window,
+		getString: (ref) => `[${ref}]`,
+		gs: { gameData: { getFactoryResource: () => factory } },
+		getOption: (name) => options[name],
+		setOption: (name, value) => {
+			options[name] = value;
+		},
+		saveConfig: () => saved++,
+	});
+	const tooltips = window.getControl(1);
+	assert.equal(tooltips.getPosition(), 5);
+	assert.equal(tooltips.tooltip, "[17143]");
+	assert.equal(window.getControl(21).tooltip, "[17143]");
+	window.getControl(21).performAction(ControlAction.Click);
+	assert.equal(window.getControl(40).queryText(), "[18017]");
+	tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+	assert.equal(options.Tooltips, 60);
+	assert.equal(window.getControl(40).queryText(), "[18017]");
+	for (const [id, label, variable, name, help, initial] of [
+		[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
+		[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
+		[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
+	]) {
+		const checkbox = window.getControl(id);
+		assert.equal(checkbox.state, initial);
+		assert.equal(checkbox.tooltip, `[${name}]`);
+		assert.equal(window.getControl(label).tooltip, `[${name}]`);
+		window.getControl(label).performAction(ControlAction.Click);
+		assert.equal(window.getControl(40).queryText(), `[${help}]`);
+		checkbox.performAction(ControlAction.Click);
+		assert.equal(options[variable], initial === ButtonState.SELECTED ? 0 : 1);
+		assert.equal(
+			checkbox.state,
+			initial === ButtonState.SELECTED ? ButtonState.UNPRESSED : ButtonState.SELECTED,
+		);
+	}
+	assert.equal(window.getControl(51).text, "[816]");
+	assert.equal(window.getControl(51).state, ButtonState.UNPRESSED);
+	assert.equal(window.getControl(51).supportsAction(ControlAction.Click), true);
+	assert.equal(window.getControl(51).performAction(ControlAction.Click), true);
+	assert.equal(saved, 0);
+	window.getControl(7).performAction(ControlAction.Click);
+	assert.equal(saved, 1);
+});
+
+test("Audio Options opens Character Sounds with authored checkboxes, radios, help, and close actions", () => {
+	const manager = new WindowManager();
+	const audio = manager.createWindow(7, new Region(0, 0, 640, 480));
+	const sounds = manager.createWindow(12, new Region(0, 0, 640, 480));
+	for (const id of [1, 2, 3, 4, 22]) {
+		const slider = new Slider(new Region(10, id * 22, 60, 20), new Point(3, 3), 10, 10);
+		slider.controlId = id;
+		audio.addSubview(slider);
+	}
+	for (const id of [13, 16, 17, 18, 19, 20, 24, 25]) {
+		const button = new Button(new Region(10, id * 22, 80, 20));
+		button.controlId = id;
+		audio.addSubview(button);
+	}
+	const audioHelp = new Label(new Region(10, 430, 200, 30));
+	audioHelp.controlId = 14;
+	audio.addSubview(audioHelp);
+	for (const id of [5, 6, 7, 8, 9, 10, 18, 19, 20, 21, 24, 25, 57, 58, 59, 60]) {
+		const button = new Button(new Region(10, id * 7, 80, 20));
+		button.controlId = id;
+		sounds.addSubview(button);
+	}
+	const soundHelp = new Label(new Region(10, 430, 200, 30));
+	soundHelp.controlId = 16;
+	sounds.addSubview(soundHelp);
+	const options = { ...gameplayOptionDefaults };
+	let saved = 0;
+	const factory = { getFrame: (frame) => new Sprite2D(new Region(0, 0, 16, 16)) };
+	const svc = {
+		loadWindow: (id) => (id === 7 ? audio : sounds),
+		getString: (ref) => `[${ref}]`,
+		gs: { gameData: { getFactoryResource: () => factory } },
+		getOption: (name) => options[name],
+		setOption: (name, value) => {
+			options[name] = value;
+		},
+		saveConfig: () => saved++,
+	};
+	openAudioOptions(svc);
+	assert.equal(manager.modalWindow(), audio);
+	const characterSounds = audio.getControl(13);
+	assert.equal(characterSounds.text, "[17778]");
+	assert.equal(characterSounds.state, ButtonState.UNPRESSED);
+	assert.equal(characterSounds.performAction(ControlAction.Click), true);
+	assert.equal(manager.modalWindow(), sounds);
+	assert.equal(soundHelp.queryText(), "[18041]");
+	for (const [id, label, variable, name, help, initial] of [
+		[5, 20, "Subtitles", 17138, 18015, ButtonState.UNPRESSED],
+		[6, 18, "Attack Sounds", 17139, 18013, ButtonState.SELECTED],
+		[7, 19, "Footsteps", 17140, 18014, ButtonState.SELECTED],
+	]) {
+		const checkbox = sounds.getControl(id);
+		assert.equal(checkbox.state, initial);
+		assert.equal(checkbox.tooltip, `[${name}]`);
+		assert.equal(sounds.getControl(label).tooltip, `[${name}]`);
+		sounds.getControl(label).performAction(ControlAction.Click);
+		assert.equal(soundHelp.queryText(), `[${help}]`);
+		checkbox.performAction(ControlAction.Click);
+		assert.equal(options[variable], initial === ButtonState.SELECTED ? 0 : 1);
+		assert.equal(
+			checkbox.state,
+			initial === ButtonState.SELECTED ? ButtonState.UNPRESSED : ButtonState.SELECTED,
+		);
+	}
+	for (const [ids, selected] of [
+		[[8, 9, 10], 9],
+		[[58, 59, 60], 59],
+	]) {
+		assert.equal(sounds.getControl(selected).state, ButtonState.SELECTED);
+		for (const id of ids) {
+			if (id !== selected) assert.equal(sounds.getControl(id).state, ButtonState.UNPRESSED);
+		}
+	}
+	sounds.getControl(8).performAction(ControlAction.Click);
+	assert.equal(options["Command Sounds Frequency"], 3);
+	assert.equal(sounds.getControl(8).state, ButtonState.SELECTED);
+	assert.equal(sounds.getControl(9).state, ButtonState.UNPRESSED);
+	assert.equal(sounds.getControl(10).state, ButtonState.UNPRESSED);
+	assert.equal(soundHelp.queryText(), "[18016]");
+	sounds.getControl(21).performAction(ControlAction.Click);
+	assert.equal(soundHelp.queryText(), "", "radio buddy's absent focused text clears help");
+	sounds.getControl(60).performAction(ControlAction.Click);
+	assert.equal(options["Selection Sounds Frequency"], 1);
+	assert.equal(sounds.getControl(60).state, ButtonState.SELECTED);
+	assert.equal(sounds.getControl(58).state, ButtonState.UNPRESSED);
+	assert.equal(sounds.getControl(59).state, ButtonState.UNPRESSED);
+	assert.equal(soundHelp.queryText(), "[11352]");
+	sounds.getControl(24).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), audio);
+	assert.equal(saved, 0, "Character Sounds Done only closes the child window");
+	audio.getControl(25).performAction(ControlAction.Click);
+	assert.equal(manager.modalWindow(), null);
+	assert.equal(saved, 1, "Audio Cancel closes and saves the configuration");
 });
 
 for (const [edition, install, env] of [
@@ -124,6 +290,29 @@ for (const [edition, install, env] of [
 		root.getControl(9).performAction(ControlAction.Click);
 		const gameplay = manager.modalWindow();
 		assert.equal(gameplay.windowId, 8);
+		const tooltips = gameplay.getControl(1);
+		assert.equal(tooltips.getPosition(), 5);
+		assert.equal(tooltips.tooltip, eng.getString(17143));
+		gameplay.getControl(21).performAction(ControlAction.Click);
+		assert.equal(gameplay.getControl(40).queryText(), eng.getString(18017));
+		tooltips.onKeyPress({ keycode: GEM_KEY.RIGHT });
+		assert.equal(ref("Tooltips"), 60);
+		for (const [id, label, variable, name, help, initial] of [
+			[19, 27, "Gore", 17182, 18023, ButtonState.UNPRESSED],
+			[42, 44, "Infravision", 11795, 11797, ButtonState.SELECTED],
+			[47, 46, "Weather", 20618, 20619, ButtonState.SELECTED],
+		]) {
+			const checkbox = gameplay.getControl(id);
+			assert.equal(checkbox.state, initial);
+			assert.equal(checkbox.tooltip, eng.getString(name));
+			assert.equal(gameplay.getControl(label).tooltip, eng.getString(name));
+			gameplay.getControl(label).performAction(ControlAction.Click);
+			assert.equal(gameplay.getControl(40).queryText(), eng.getString(help));
+			checkbox.performAction(ControlAction.Click);
+			assert.equal(ref(variable), initial === ButtonState.SELECTED ? 0 : 1);
+		}
+		assert.equal(gameplay.getControl(51).text, eng.getString(816));
+		assert.equal(gameplay.getControl(51).state, ButtonState.UNPRESSED);
 		gameplay.getControl(2).onKeyPress({ keycode: GEM_KEY.RIGHT });
 		assert.equal(ref("Mouse Scroll Speed"), 15);
 		assert.equal(eng.getMouseScrollSpeed(), 30);
@@ -279,10 +468,11 @@ for (const [edition, install, env] of [
 	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
 	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
 ]) {
-	test(`BG2 ${edition} Audio window volume sliders persist`, {
+	test(`BG2 ${edition} Audio and Character Sounds controls persist and refresh actor config`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
 		const { openAudioOptions } = await import("../src/GUIScripts/GUIOPT.js");
+		const { CFGCache } = await import("../src/core/Scriptable/Actor.js");
 		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 		const { nodeCompression } = await import("@grb/platform-node/compression");
 		const path = decodeURIComponent(
@@ -317,12 +507,24 @@ for (const [edition, install, env] of [
 					getAnimationFactory: eng.cache.peekBamFactory,
 				},
 			);
+		let saved = 0;
+		for (const [name, value] of [
+			["Effect Text Level", 126],
+			["Subtitles", 0],
+			["Attack Sounds", 1],
+			["Footsteps", 1],
+			["Command Sounds Frequency", 2],
+			["Selection Sounds Frequency", 2],
+		]) {
+			eng.setGameplayOption(name, value);
+		}
 		openAudioOptions({
 			loadWindow,
 			gs: eng.guiScript,
 			getString: eng.getString,
 			getOption: (name) => eng.dictionary.get(name) ?? gameplayOptionDefaults[name],
 			setOption: (name, value) => eng.setGameplayOption(name, value),
+			saveConfig: () => saved++,
 		});
 		const audio = manager.modalWindow();
 		assert.equal(audio.windowId, 7, "Audio window opens modally");
@@ -331,6 +533,53 @@ for (const [edition, install, env] of [
 		music.setPosition(3);
 		music.performAction(ControlAction.ValueChange);
 		assert.equal(eng.dictionary.get("Volume Music"), 30, "slider position x10 persists");
+		const characterSounds = audio.getControl(13);
+		assert.equal(characterSounds.text, eng.getString(17778));
+		assert.equal(characterSounds.state, ButtonState.UNPRESSED);
+		characterSounds.performAction(ControlAction.Click);
+		const sounds = manager.modalWindow();
+		assert.equal(sounds.windowId, 12, "Character Sounds opens above Audio Options");
+		assert.equal(sounds.getControl(16).queryText(), eng.getString(18041));
+		for (const [id, label, variable, name, help, initial] of [
+			[5, 20, "Subtitles", 17138, 18015, ButtonState.UNPRESSED],
+			[6, 18, "Attack Sounds", 17139, 18013, ButtonState.SELECTED],
+			[7, 19, "Footsteps", 17140, 18014, ButtonState.SELECTED],
+		]) {
+			const checkbox = sounds.getControl(id);
+			assert.equal(checkbox.state, initial);
+			assert.equal(checkbox.tooltip, eng.getString(name));
+			assert.equal(sounds.getControl(label).tooltip, eng.getString(name));
+			sounds.getControl(label).performAction(ControlAction.Click);
+			assert.equal(sounds.getControl(16).queryText(), eng.getString(help));
+			checkbox.performAction(ControlAction.Click);
+			assert.equal(eng.dictionary.get(variable), initial === ButtonState.SELECTED ? 0 : 1);
+		}
+		assert.equal(CFGCache.warCries, 0, "Attack Sounds refreshes Actor config immediately");
+		assert.equal(CFGCache.footstepSnds, 0, "Footsteps refreshes Actor config immediately");
+		assert.equal(sounds.getControl(9).state, ButtonState.SELECTED);
+		assert.equal(sounds.getControl(59).state, ButtonState.SELECTED);
+		sounds.getControl(8).performAction(ControlAction.Click);
+		assert.equal(eng.dictionary.get("Command Sounds Frequency"), 3);
+		assert.equal(CFGCache.commandSndFreq, 3);
+		assert.equal(sounds.getControl(8).state, ButtonState.SELECTED);
+		assert.equal(sounds.getControl(9).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(10).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(16).queryText(), eng.getString(18016));
+		sounds.getControl(21).performAction(ControlAction.Click);
+		assert.equal(sounds.getControl(16).queryText(), "");
+		sounds.getControl(60).performAction(ControlAction.Click);
+		assert.equal(eng.dictionary.get("Selection Sounds Frequency"), 1);
+		assert.equal(CFGCache.selectionSndFreq, 1);
+		assert.equal(sounds.getControl(60).state, ButtonState.SELECTED);
+		assert.equal(sounds.getControl(58).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(59).state, ButtonState.UNPRESSED);
+		assert.equal(sounds.getControl(16).queryText(), eng.getString(11352));
+		sounds.getControl(24).performAction(ControlAction.Click);
+		assert.equal(manager.modalWindow(), audio);
+		assert.equal(saved, 0, "Character Sounds Done does not save the parent configuration");
+		audio.getControl(25).performAction(ControlAction.Click);
+		assert.equal(manager.modalWindow(), null);
+		assert.equal(saved, 1, "Audio Cancel saves the configuration");
 	});
 }
 

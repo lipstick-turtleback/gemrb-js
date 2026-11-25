@@ -1004,7 +1004,9 @@ export {
 export {
 	bindOptionsWindow,
 	gameplayOptionDefaults,
+	openCharacterSoundsWindow,
 	openFeedbackOptions,
+	openGameplayOptions,
 	openOptionsWindow,
 	toggleOptionsWindow,
 } from "./GUIScripts/GUIOPT.js";

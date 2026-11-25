@@ -1187,15 +1187,6 @@ async function boot(gameFilesystem, label, source = {}) {
 	})().catch((error) =>
 		mainLogger.warning("GUI", "Could not open authored HUD: {}", error.message),
 	);
-	stage.addEventListener(
-		"pointerdown",
-		(event) => {
-			if (!hudModal()) return;
-			event.preventDefault();
-			event.stopPropagation();
-		},
-		{ capture: true },
-	);
 	// WindowManager::GetScreenshotPreview (WindowManager.cpp:734–762) captures the
 	// game window alone at one fifth the original dimensions.
 	const screenshotPreview = () => {

@@ -437,7 +437,7 @@ export function onMageMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = mageSpellLevel;
-	const win = btn.superView;
+	const win = btn.getWindow(); // btn.Window (GUIMG.py:318)
 
 	const complete = () => {
 		const memCnt = getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false);

@@ -9,6 +9,16 @@ learn-chance roll is skipped at Normal difficulty (the sim's operating point; in
 on the demo); the full book-type/level/slot `Spellbook` model + GetBookMask remain
 unported (see Deviations).
 
+## SPL description strings
+
+SPL V1 stores `SpellDesc` at byte offset 80 and `SpellDescIdentified` at 84;
+both are TLK strrefs, not inline text (`plugins/SPLImporter/SPLImporter.cpp:119–120`,
+cross-checked by NearInfinity `src/org/infinity/resource/spl/SplResource.java:379–380`).
+The importer maps both onto the engine `Spell`. The authored mage and priest
+information windows display `SpellDesc` (`GUIScripts/GUIMG.py:308`,
+`GUIScripts/GUIPR.py:217`), so dropping either decode leaves a valid but blank
+modal even when the spell name and icon load correctly.
+
 ## Opcode
 
 **Spell:Learn = 0x93 = 147** (`fx_learn_spell`, FXOpcodes.cpp:4787):

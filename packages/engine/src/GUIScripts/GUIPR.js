@@ -318,7 +318,7 @@ export function onPriestMemorizeSpell(btn, svc) {
 	const gs = svc.gs;
 	const pc = svc.game?.getSelectedPCSingle?.();
 	const level = priestSpellLevel;
-	const win = btn.superView;
+	const win = btn.getWindow(); // btn.Window (GUIPR.py:227)
 
 	const complete = () => {
 		const memCnt = getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false);

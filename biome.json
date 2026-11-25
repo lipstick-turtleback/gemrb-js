@@ -21,6 +21,18 @@
 		"indentWidth": 2,
 		"lineWidth": 100
 	},
+	"overrides": [
+		{
+			"includes": [
+				"port-manifest.json",
+				"port-manifest.done.json",
+				"port-manifest.unverified.json"
+			],
+			"formatter": {
+				"enabled": false
+			}
+		}
+	],
 	"javascript": {
 		"formatter": {
 			"quoteStyle": "double",
