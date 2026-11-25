@@ -295,6 +295,35 @@ for (const [edition, install, env, packs] of [
 			"level-up icon after the two blanks (BG2/EE)",
 		);
 
+		// SetupDamageInfo (PortraitWindow.py:25–81) — the blood overlay law:
+		// clipping = HP ratio, animated 0x70→0xf7 red band, and a full grey
+		// overlay for a dead portrait (:40–42, :61–64).
+		const dmgPC = (pcID) => ({
+			InParty: pcID,
+			getName: () => `PC${pcID}`,
+			getStat: (stat) =>
+				stat === IE.IE_HITPOINTS
+					? pcID === 1
+						? 28
+						: pcID === 2
+							? 0
+							: 10
+					: stat === IE.IE_MAXHITPOINTS
+						? 56
+						: 0,
+			SmallPortrait: "PORTSM",
+			copyPortrait: () => null,
+			PCStats: { getStateString: () => "" },
+		});
+		svc.game = { findPC: (id) => dmgPC(id) };
+		portraitBinding.refresh();
+		assert.equal(p1.clipping, 28 / 56, "blood overlay clips at the HP ratio (:31–38)");
+		assert.ok(p1.overlayAnim.isPlaying(), "the blood overlay animates (Button.cpp:669–677)");
+		assert.equal(p1.overlayAnim.begin.r, 0x70, "blood overlay starts at 0x70 (:62)");
+		assert.equal(p1.tooltip, "PC1\n28/56", "tooltip carries name + ratio (:73–75)");
+		assert.equal(p2.clipping, 0, "dead portrait gets the full grey overlay (:40–42)");
+		assert.equal(p2.overlayAnim.begin.r, 64, "grey overlay colour is 64,64,64 (:41)");
+
 		// Restore the empty-party view for the assertions below.
 		svc.game = eng.game;
 		svc.getPartySize = () => eng.game.getPartySize(false);

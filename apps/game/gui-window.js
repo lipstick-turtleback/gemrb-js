@@ -467,8 +467,8 @@ function tabStops(layer) {
  * never scales GUI, so the panes keep their authored CHU size.
  *
  * WindowManager composes the ported window buffers onto the game canvas
- * (r1022). The interim portrait overlay (dead tint, HP damage flash, status icon
- * rows) remains host-painted in paintPortraits until the engine owns it.
+ * (r1022). Portraits are engine-drawn: Button::DrawSelf blits the picture and
+ * SetupDamageInfo overlays it (PortraitWindow.py:25–81, Button.cpp:159–175).
  */
 export async function openHudCanvas(eng, chuName, services = {}) {
 	const chuBytes = await eng.scheduler.getBytes(chuName, extToType("chu"));
@@ -1033,30 +1033,6 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		};
 	}
 
-	// Interim host overlay (retires when the engine draws it): the dead tint
-	// and the red HP damage flash per portrait (PortraitWindow.py:27–81).
-	const paintPortraits = (ctx) => {
-		if (!partyWin.isVisible()) return;
-		for (const ctrl of partyWin.controls) {
-			if (!ctrl.isVisible() || !ctrl.portrait) continue;
-			const origin = ctrl.convertPointToWindow(new Point());
-			const x = partyWin.frame.x + origin.x;
-			const y = partyWin.frame.y + origin.y;
-			// PortraitWindow.py:27–48 paints inside a 3px inset of the button.
-			const body = new Region(x + 3, y + 3, ctrl.frame.w - 6, ctrl.frame.h - 6);
-			if (ctrl.portrait.dead) {
-				ctx.fillStyle = "#252525b0";
-				ctx.fillRect(body.x, body.y, body.w, body.h);
-			} else {
-				const ratio = Math.min(1, ctrl.portrait.hp / Math.max(1, ctrl.portrait.maxHP));
-				ctx.fillStyle = "#a0000099";
-				ctx.fillRect(body.x, body.y + body.h * ratio, body.w, body.h * (1 - ratio));
-			}
-			// Effect glyphs are drawn by the engine: Button.SetText rows print through
-			// DrawLabel (Button.cpp:243–312) in the States font (r1083).
-		}
-	};
-
 	return {
 		manager,
 		events,
@@ -1221,6 +1197,5 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 				msgWin.setFrameOrigin(new Point(msgWin.frame.x, msgWin.frame.y - actWin.frame.h));
 			}
 		},
-		paintPortraits,
 	};
 }

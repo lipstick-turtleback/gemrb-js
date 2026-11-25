@@ -1569,10 +1569,6 @@ async function boot(gameFilesystem, label, source = {}) {
 			hudCanvas.manager.drawWindows(gameVideo);
 		}
 		gameVideo.swapBuffers();
-		// Interim portrait decoration (dead tint, damage flash, status icons) stays a
-		// host painter above the composited HUD until PortraitWindow::DrawSelf owns it
-		// (docs/engine/decisions.md r1019/r1022).
-		if (hudCanvas) hudCanvas.paintPortraits(ctx);
 	};
 	drawWorld();
 

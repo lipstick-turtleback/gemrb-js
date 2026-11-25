@@ -3153,3 +3153,23 @@ Ported the remaining portrait law and deleted the DOM party rail:
   (xpos 7) lands **6px past** the paper's clipped edge — an upstream seam (the
   paper's edge pixels are transparent there), not our bug. Pinned headlessly in
   `gui-tooltip.test.js` (reset order, unroll clamp, steady geometry).
+
+## 2026-11-25 — round 1086: SetupDamageInfo lives; host portrait tint deleted (rule 13)
+
+- **PortraitWindow.py:25–81 `SetupDamageInfo` ported** into
+  `GUIScripts/PortraitWindow.js` and called from the refresh loop at
+  `EnablePortrait`'s spot (:376–378, after `SetIcons`). The law: ratio
+  `hp/maxHP` (:31–38); dead → `SetOverlay(0, grey 64)` over the whole portrait
+  (:40–42); living → `SetOverlay(ratio, 0x70→0xf7)` blood animation (:61–64);
+  severity bands (white/green/yellow/orange/red) drive the IWD2 `GUIHITPT` bar
+  (:44–58, :66–71 — `SetBAM` = `SetPicture(GetSprite)`, GUIClasses.py:343–344)
+  and the IWD HP label colour (:77–81); the tooltip is `name\nhp/maxHP`
+  (:73–75). Engine `Button.setPictureClipping` added (Button.h:143 — just moves
+  `Clipping`; the draw path Button.cpp:159–175 interprets it). The BG2 path
+  always takes the blood overlay (no `Old Portrait Health` var needed); the
+  IWD2 branches warn per rule 12 when the authored bar/label is missing.
+- **Host stand-in deleted**: `paintPortraits` (dead tint + red damage flash) is
+  gone from `apps/game/gui-window.js`, along with its export and the `main.js`
+  overlay call — `Button::DrawSelf` now blits the portrait picture and the
+  animated overlay through the video seam (`COLOR_MOD` shading is implemented in
+  `canvas-video.js` `shadeRGBA`, BlitRGBA.glsl:23–49).

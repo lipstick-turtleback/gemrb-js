@@ -136,6 +136,100 @@ function portraitFlagText(pcID, svc, views) {
 	return svc.isBG2OrEE ? flag + blank + blank : "";
 }
 
+/**
+ * SetupDamageInfo (PortraitWindow.py:25–81) — the portrait health law. The blood
+ * overlay is `Button.SetOverlay` → `Button::SetHorizontalOverlay`
+ * (Button.cpp:669–677): clipping `ratio` keeps the top `ratio` of the portrait
+ * picture untinted and colours the damaged band with the animated src→dest pair
+ * (Button.cpp:159–172); a dead actor gets a full grey overlay (:40–42). BG2/EE
+ * always takes the blood path; the IWD2 branch scales the authored GUIHITPT bar
+ * (:66–71). `hp == "?"` has no JS equivalent — engine stats are numeric.
+ */
+function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
+	// :31–38 the damage ratio
+	const ratio = maxHP < 1 ? 0.0 : hp / maxHP;
+
+	// :40–42 dead → grey overlay over the whole portrait
+	if (hp < 1 || dead) {
+		const grey = new Color(64, 64, 64, 255);
+		button.setHorizontalOverlay(0, grey, grey);
+	}
+
+	// :44–58 the severity band and label colour
+	let band = 0;
+	let color;
+	if (ratio === 1.0) {
+		band = 0;
+		color = new Color(255, 255, 255);
+	} else if (ratio >= 0.75) {
+		band = 1;
+		color = new Color(0, 255, 0);
+	} else if (ratio >= 0.5) {
+		band = 2;
+		color = new Color(255, 255, 0);
+	} else if (ratio >= 0.25) {
+		band = 3;
+		color = new Color(255, 128, 0);
+	} else {
+		band = 4;
+		color = new Color(255, 0, 0);
+	}
+
+	if (svc.getVar?.("Old Portrait Health") || !isIWD2) {
+		// :61–64 the blood overlay on a living, non-dead actor
+		if (hp >= 1 && !dead) {
+			button.setHorizontalOverlay(ratio, new Color(0x70, 0, 0, 0xff), new Color(0xf7, 0, 0, 0xff));
+		}
+	} else {
+		// :66–71 the IWD2 hp bar: GUIHITPT frame `band` (SetBAM = SetPicture of
+		// GetSprite, GUIClasses.py:343–344) clipped to `ratio`
+		const hpBar = button.window?.getControl(button.value - 1 + 50);
+		if (hpBar) {
+			const barAnim = svc.getAnimationFactory?.("GUIHITPT");
+			if (barAnim) hpBar.setPicture(barAnim.getFrame(band, 0));
+			else
+				Log(
+					LogLevel.WARNING,
+					"GUI",
+					"SetupDamageInfo: GUIHITPT bar art missing for pc {}",
+					button.value,
+				);
+			hpBar.setPictureClipping(ratio);
+			hpBar.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+			hpBar.setState(ButtonState.LOCKED);
+		} else {
+			// rule 12: the authored IWD2 bar is missing from this CHU pack
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"SetupDamageInfo: no HP bar (control {}) for pc {}",
+				button.value - 1 + 50,
+				button.value,
+			);
+		}
+	}
+
+	// :73–75 the tooltip carries the name and the HP ratio
+	button.setTooltip(`${actor.getName()}\n${hp}/${maxHP}`);
+
+	// :77–81 the IWD HP label recolours with the severity band
+	if (svc.isIWD1 || isIWD2) {
+		const hpLabel = button.window?.getControl(99 + button.value);
+		if (hpLabel) hpLabel.setTextColor(color);
+		else
+			Log(
+				LogLevel.WARNING,
+				"GUI",
+				"SetupDamageInfo: no HP label (control {}) for pc {}",
+				99 + button.value,
+				button.value,
+			);
+	}
+
+	// `band` is consumed by the GUIHITPT frame above; unused on the BG2 path.
+	return band;
+}
+
 /** SetupPortraitButton (PortraitWindow.py:185–220) — flags, anchors, borders,
  * the click/drag/hover actions and the per-PC hotkey. The GameControl target
  * mode and selection rules live in the host's pick handler
@@ -349,7 +443,8 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			button.setText(rows.join("\n")); // Button.SetText (Button.cpp:549–557)
 			// :349–350 FlagLabel.SetText — the label carries the icon glyph string.
 			win.getControl(199 + pcID)?.setText(flag);
-			button.setTooltip(`${name}\n${hp}/${maxHP}`);
+			// EnablePortrait (:376–378): SetIcons, then SetupDamageInfo.
+			setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2);
 			button.enableBorder(FRAME_PC_SELECTED, selected);
 			button.enableBorder(FRAME_PC_TARGET, targetHere);
 			changed = true;

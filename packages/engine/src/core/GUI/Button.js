@@ -571,6 +571,12 @@ export class Button extends Control {
 		this.markDirty();
 	}
 
+	/** SetPictureClipping (Button.h:143) — just moves `Clipping`; the draw path
+	 * (Button.cpp:159–175) interprets it, so no dirty mark upstream. */
+	setPictureClipping(clip) {
+		this.clipping = clip;
+	}
+
 	/** SetHorizontalOverlay (Button.cpp:669–677). DEVIATION: injected clock for the
 	 * ColorAnimation constructor (see GUIAnimation.js). */
 	setHorizontalOverlay(clip, src, dest) {
