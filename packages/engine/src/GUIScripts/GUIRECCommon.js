@@ -15,6 +15,7 @@ import { ieStrRef } from "../core/ie_types.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
+import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
@@ -48,7 +49,7 @@ export function openCustomizeWindow(actor, services) {
 		const color = bindButton(window, 2, getString(10646), pending("PaperDoll.OpenPaperDollWindow"));
 		if (!exportable) color?.setState(ButtonState.DISABLED);
 	}
-	const script = bindButton(window, 3, getString(17111), pending("OpenScriptWindow"));
+	const script = bindButton(window, 3, getString(17111), () => openScriptWindow(services));
 	if (!exportable) {
 		portrait?.setState(ButtonState.DISABLED);
 		sound?.setState(ButtonState.DISABLED);
@@ -322,6 +323,94 @@ export function openSoundWindow(svc) {
 		// PlaySound (GUIScript.cpp:3738–3751): resref + CHARACT channel
 		svc.playSound?.(voiceSet + seqUsed[soundIndex], `CHARACT${pc.InParty - 1}`);
 	});
+
+	window.displayModal(ModalShadow.Gray);
+	return window;
+}
+
+/** OpenScriptWindow (GUIRECCommon.py:220–296): GUIREC window 11 — the script list
+ * built from SCRPDESC rows (with the manual "none" entry first, to keep the display
+ * order), the selected-script preview, and Done applying SetPlayerScript. */
+export function openScriptWindow(svc) {
+	const pc = svc.getPC?.();
+	if (!pc) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "OpenScriptWindow: no selected PC");
+		return null;
+	}
+	const scriptsTable = svc.gs.gameData?.loadTable?.("scrdesc", true);
+	if (!scriptsTable) {
+		Log(LogLevel.WARNING, "GUIRECCommon", "OpenScriptWindow: SCRPDESC table missing");
+	}
+	const window = svc.loadWindow(11, "GUIREC");
+	if (!window) {
+		Log(LogLevel.ERROR, "GUIRECCommon", "OpenScriptWindow: window 11 failed");
+		return null;
+	}
+	viewAddAlias(window, "SUB_WIN", 0);
+
+	const scriptArea = window.getControl(2);
+	const scripts = textAreaListResources(svc.gs, scriptArea, RESOURCE_DIRECTORY.CHR_SCRIPTS);
+
+	// (filename, idx) → display text; the "none" entry is prepended manually (:229–232)
+	const options = new Map([["none", { idx: 0, text: "None\n" }]]);
+	const defaultCount = scriptsTable?.getRowCount?.() ?? 0;
+	let idx = 0;
+	for (const script of scripts) {
+		idx += 1;
+		let scriptIndex = -1;
+		// case-insensitive match; FindValue cannot lowercase resrefs (:236–241)
+		for (let i = 0; i < defaultCount; i++) {
+			const name = scriptsTable.getRowName(i);
+			if (name?.toLowerCase() === script.toLowerCase()) {
+				scriptIndex = i;
+				break;
+			}
+		}
+		if (scriptIndex === -1) {
+			svc.setToken?.("script", script);
+			options.set(script, { idx, text: `${svc.getString(17167)}\n` });
+		} else {
+			const title = scriptsTable.queryFieldAsStrRef(scriptIndex, 0);
+			if (title >= 0) {
+				const desc = scriptsTable.queryFieldAsStrRef(scriptIndex, 1);
+				let txt = svc.getString(title);
+				if (desc >= 0) txt += ` ${svc.getString(desc).trimEnd()}`;
+				options.set(script, { idx, text: `${txt}\n\n` });
+			} else {
+				// an empty SCRPDESC row means "none": drop the entry (:252–253)
+				idx -= 1;
+			}
+		}
+	}
+	scriptArea.setSelectOptions(
+		[...options.values()].map((o, i) => ({ value: i, text: o.text })),
+		false,
+	);
+	const optionList = [...options.entries()].map(([filename, o]) => ({ filename, idx: o.idx }));
+	const findScriptFile = (selected) =>
+		optionList.find((entry) => entry.idx === selected)?.filename ?? "";
+
+	const selectedArea = window.getControl(4);
+	scriptArea.setAction?.(ControlAction.CustomAction, (ta) => {
+		const name = findScriptFile(ta.getValue());
+		const entry = options.get(name);
+		if (entry) selectedArea?.setText(entry.text);
+	});
+
+	// GetPlayerScript (:261–266): the class slot, None when empty
+	let script = pc.getScript(SCR.CLASS, true);
+	if (!script) script = "None";
+	const scriptIndex = optionList.find((entry) => entry.filename === script)?.idx ?? 0;
+	scriptArea.bindDictVariable("Selected", scriptIndex);
+
+	const done = bindButton(window, 5, svc.getString(11973), () => {
+		// DoneScriptWindow (:299–304)
+		pc.setScript(findScriptFile(svc.gs.getVar("Selected") ?? 0), SCR.CLASS, true);
+		(getScriptingView("SUB_WIN", 0) ?? window).close();
+	});
+	done?.setHotKey?.(GEM_KEY.RETURN, 0, false); // MakeDefault
+	const cancel = bindButton(window, 6, svc.getString(13727), () => window.close());
+	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 
 	window.displayModal(ModalShadow.Gray);
 	return window;

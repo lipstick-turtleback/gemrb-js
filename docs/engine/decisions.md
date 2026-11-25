@@ -3387,3 +3387,23 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
 - **Pinned** in `gui-sound.test.js`: the CHR_SOUNDS filter pipeline (wav + trailing
   A, dot-hidden skipped), default preselect, Done/Cancel soundset law, play probe
   answer `male005b` on channel `CHARACT0`.
+
+## 2026-11-25 — round 1097: the script sub-window lands
+
+- **OpenScriptWindow** (`GUIRECCommon.py:220–304`) is authored: GUIREC window 11 +
+  `SUB_WIN` alias; the script list comes from `TextArea_ListResources(CHR_SCRIPTS)`
+  (BS∨BCS filter from round 1096), descriptions built from **SCRPDESC** rows — the
+  manual `"none"` entry stays first to preserve display order (`:229–232`), a matched
+  row shows title + description (`:245–251`), an empty SCRPDESC row drops the entry
+  (`:252–253`), and a custom script tokenises `script` into strref 17167
+  (`SetToken("script", …)` + `GetString`).
+- **Selection law**: `OnSelect` previews the chosen entry into control 4
+  (`UpdateScriptSelection`, `:274–277`); the class slot preselects via the `Selected`
+  dict binding (`GetPlayerScript` default index `SCR_CLASS`, `None` → "None",
+  `:261–266`). Done runs **SetPlayerScript** on the class slot with `ai=true`
+  (`GUIScript.cpp:6232–6244` → `Scriptable::SetScript`, `Scriptable.cpp:120–136`)
+  through the ported `Actor.setScript`, then closes `SUB_WIN`. Cancel is MakeEscape
+  and only closes.
+- **Pinned** in `gui-script-window.test.js`: option order/texts (None,
+  title+desc double newline, custom via token), preview on Select, Done applying
+  `[custom1, SCR.CLASS, true]`.
