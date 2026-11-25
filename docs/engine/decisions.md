@@ -457,3 +457,24 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - AGENTS.md gains **rule 17**: consult the file before porting/UI work; every 10–20
   commits re-audit the commits since the last refresh and append new recurring classes
   (generic rules only; per-round detail stays in decisions.md). Doc-map row added.
+
+## Round 1121 — LUSkillsSelection port + LevelUp Done gating (RedrawSkills)
+
+- `GUIScripts/LUSkillsSelection.js`: SetupSkillsWindow offset branches (:69–137 BG2/EE
+  levelup press 120 / +/- 17–24 / sum 37 / names 32 / points 43 / textarea 110 /
+  scrollbar 109; classic, dualclass, chargen, PST branches dispatched generically),
+  GetAvailableSkillPoints (:200–296: THIEFSKILL detection via clskills, thiefscl kit
+  column with class fallback, thiefskl START_POINTS/LEVEL_POINTS, cap by total
+  assignable, display mods = stat − base), SkillsRedraw (:318–350 enable/disable +
+  NO_IMAGE law), SkillIncrease/DecreasePress (:370–408, refund only above base,
+  LUSKILLS_MAX 250), SkillsSave (:420–423 write value − display mod).
+  Deviation: Window.AliasControls pairs kept as local refs (numeric scripting refs).
+- `LevelUp.js`: autohide skill rows (:254–257 HideSkills), SetupSkillsWindow call,
+  shared RedrawSkills (:294–316) gates ACCEPT on profs+skills points (HLACount stays
+  0 until lunumab/HLA lands); Done press commits ProfsSave + SkillsSave (:458–477).
+- Unit tests: fighter window Done-gating + thief allocation law (EE green; classic
+  demo skipped — the demo install ships no THIEFSCL.2DA/THIEFSKL.2DA, named skip).
+  Fixture law learned: IE_CLASS is the clastext CLASSID (THIEF=4), not the
+  classes.2da row index — added as lessons-learned class 14.
+- Live AR0601: fighter level 9 window shows blank SKILLS column, +/- rows, scrollbar,
+  ACCEPT disabled while a proficiency point remains.

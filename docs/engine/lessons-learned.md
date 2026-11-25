@@ -158,3 +158,16 @@ Every 10–20 commits: read `git log` since the last refresh, find any error cla
 that recurred (or a new one), and append/edit a rule here. Keep entries generic
 (the family + prevention), cite the exemplar rounds lightly, and never turn this
 file into a round-by-round log — that is `decisions.md`'s job.
+
+### 14. Numeric identity vs table row index
+
+- **Symptom:** a fixture asks for "classId 6 = THIEF" and gets PALADIN; the skills
+  window silently finds no thief rows.
+- **Root cause:** stat ids and 2DA row indices are different namespaces.
+  `IE_CLASS` is the `CLASSID` column of `clastext.2da` (GUICommon.GetClassRowName
+  resolves it via `FindTableValue("CLASSID", …)`), not the `classes.2da` row index.
+- **Prevention:** resolve any id through the upstream lookup helper/table
+  (`getClassRowName`, `columnIndex`, `rowIndex`) — never through a remembered
+  positional number; derive fixture ids from the table itself in tests. When a
+  compatibility data set lacks a table the law needs (BG2 demo has no
+  `THIEFSCL.2DA`/`THIEFSKL.2DA`), name the gap as a skip reason, not a failure.

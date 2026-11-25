@@ -91,7 +91,9 @@
 			"target": "packages/engine/src/core/FogRenderer.js",
 			"round": 447,
 			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs",
-			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
+			"tests": [
+				"packages/engine/test/batch53-fogrenderer.test.js"
+			],
 			"portPercent": 50
 		},
 		"core/Game.cpp": {
@@ -534,7 +536,9 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
-			"tests": ["packages/engine/test/batch18-projectile.test.js"],
+			"tests": [
+				"packages/engine/test/batch18-projectile.test.js"
+			],
 			"round": 485,
 			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState (LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 stubs); Setup/DoStep/Draw/Payload later stages",
 			"portPercent": 80
@@ -692,7 +696,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
 			"round": 564,
-			"tests": ["packages/engine/test/stat-trigger-links.test.js"],
+			"tests": [
+				"packages/engine/test/stat-trigger-links.test.js"
+			],
 			"portPercent": 75
 		},
 		"core/Scriptable/Highlightable.cpp": {
@@ -749,7 +755,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
-			"tests": ["packages/engine/test/info-point.test.js"],
+			"tests": [
+				"packages/engine/test/info-point.test.js"
+			],
 			"round": 528,
 			"portPercent": 90
 		},
@@ -871,7 +879,9 @@
 			"wave": 1,
 			"status": "partial",
 			"round": 490,
-			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
+			"tests": [
+				"packages/engine/test/batch59-spellbook.test.js"
+			],
 			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo; ORDERED_KNOWN_SPELLS name ordering + dump debug later stages",
 			"portPercent": 85
 		},
@@ -899,7 +909,9 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/System/VFS.js",
-			"tests": ["packages/engine/test/batch49-vfs.test.js"],
+			"tests": [
+				"packages/engine/test/batch49-vfs.test.js"
+			],
 			"round": 665,
 			"notes": "COMPLETE on the engine side (re-assessed r665): path helpers PathDelimiter/PathListSeparator, PathAppend/PathJoin/PathJoinExt/FixPath/ExtractFileFromPath/ResolveFilePath all ported. The fs ops (FileExists/DirExists/FileModificationTime/MakeDirectory/DelTree/HomePath/DirectoryIterator/ResolveCase) are the platform seam — owned by the @grb/platform-* adapters, not unported engine behavior.",
 			"portPercent": 55
@@ -962,7 +974,9 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileProps.js",
-			"tests": ["packages/engine/test/search-map-runtime.test.js"],
+			"tests": [
+				"packages/engine/test/search-map-runtime.test.js"
+			],
 			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
 			"round": 529,
 			"portPercent": 70
@@ -1054,7 +1068,9 @@
 			"wave": 3,
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
-			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
+			"tests": [
+				"packages/engine/test/batch58-iwdopcodes.test.js"
+			],
 			"round": 907,
 			"notes": "stages 1-20: 56 prior handlers + cutscene/protection_from_evil/armor_of_faith + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/modal combat feats/etc.) later slices CENSUS r863: ~56 missing opcodes are IWD2-specific (feats/summons/eye spells); low priority for BG2 parity. r875 mechanical-copy (unverified): ported UndepleteSourceInnate + the IWD2 modal feats fx_power_attack/fx_expertise/fx_rapid_shot (IWDOpcodes.cpp:453/454/457), registered PowerAttack/Expertise/RapidShot (0x453/0x454/0x457); added a displayConstantStringNameString ctx seam. Sanity-checked apply/stop/no-feat/mutual-exclusion/AC-bonus/tohit-malus/already-set paths. r876 mechanical-copy (unverified): ported fx_arterial_strike/fx_hamstring (IWDOpcodes.cpp:455/456), registered ArterialStrike/HamString (0x455/0x456) — default fx.Resource to ARTSTR/HAMSTR, set BackstabResRef when star, mutual exclusion. All five IWD2 modal feats now ported (PowerAttack/Expertise/ArterialStrike/HamString/RapidShot). r877 mechanical-copy (unverified): ported fx_damage_reduction/fx_missile_damage_reduction (default 5*Parameter2 reduction, consumed by GetDamageReduction) + fx_heroic_inspiration (below-half-HP +1 hit/damage/saves + heroic icon), registered DamageReduction/HeroicInspiration/MissileDamageReduction (0x436/0x438/0x443). r878 mechanical-copy (unverified): ported fx_blink (pulsating translucence + spell failure + etherealness) and fx_disguise (avatar animation set/restore), registered Blink/Disguise (0x433/0x437). CENSUS CORRECTION: fx_slippery_mind/SlipperyMind was ALREADY ported (a duplicate was caught and removed) — the IWD2 name-diff tail continues to over-count. r879 mechanical-copy (unverified): ported fx_prayer/fx_curse (IWD2 Prayer2/Curse2, ±1 to hit + all saves + good/bad-prayer extended state, same pattern as the ported fx_recitation), registered Prayer2/Curse2 (0xf4/0xf5). r880 mechanical-copy (unverified): ported fx_tenser_transformation (temp HP + AC/to-hit/fortitude/str/con bonuses) and fx_globe_invulnerability (minor/major globe spell-state + minor-globe stat + overlay/icon), registered TensersTransformation/GlobeInvulnerability (0x444/0x450); added the STAT_BIT_OR macro. r881 mechanical-copy (unverified): ported fx_storm_shell (+15 fire/cold/electricity resist), fx_tortoise_shell (held+helpless immobility with Parameter2 opt-out), fx_aegis (physical/elemental/magic resist + 2 saves + stoneskins floor), registered StormShell/Aegis/TortoiseShell (0x422/0x426/0x432). r882 mechanical-copy (unverified): ported fx_resilient_sphere (held+helpless, combined SS_HELD|SS_RESILIENT value kept verbatim), fx_protection_from_elements (+15 fire/cold/acid/elec + 2ed magic fire/cold resist), fx_energy_drain (-5 HP/level, level drain, -param1 saves, -5 max HP/level), registered ResilientSphere/ProtectionFromElements/EnergyDrain (0x414/0x423/0x431). r883 mechanical-copy (unverified): ported fx_executioner_eyes (+4 critical-hit bonus +4 to hit), registered ExecutionerEyes (0x427). CENSUS CORRECTION: fx_suppress_hp/SuppressHP was ALREADY ported (a duplicate was caught and removed) — always check existing registrations before porting. r884 mechanical-copy (unverified): ported fx_alicorn_lance (-2 AC + glow) and fx_entropy_shield (projectile-immunity list via the r860 GetListFrom2DA), registered AlicornLance/EntropyShield (0x448/0x421); added a ctx.getListFrom2DA seam. r885 mechanical-copy (unverified): ported the gaze attacks fx_beholder_dispel_magic (SPIN164) and fx_jackalwere_gaze (SPIN179) — cast on actors within 300 via the umberhulk-gaze area-iteration pattern, registered BeholderDispelMagic/JackalWereGaze (0x125/0x127); added a ctx.applySpell seam. r886 mechanical-copy (unverified): ported fx_summon_ally/fx_summon_enemy (summon resource creature as ally/enemy via createUnsummonEffect+summonCreature), registered SummonAlly/SummonEnemy (0x42d/0x42e); added EAM_ALLY/EAM_ENEMY constants. CENSUS CORRECTION: ACVsDamageTypeModifierIWD2 was ALREADY ported as ACvsDamageType (opcode 0) — a name-variant duplicate was caught and removed. r887 mechanical-copy (unverified): ported fx_overlay_iwd (IWD1 Overlay2 — 14-mode overlay switch, mode 0 also sets the minor-globe stat), registered Overlay2 (0xf2). r888 mechanical-copy (unverified): ported fx_visual_effect_iwd2 (overlay-by-type + entangle/globe/grease/web stat bit-or, bounce modes not-applied) and fx_persistent_use_effect_list (interval spell cast via Parameter3 countdown), registered VisualEffectIWD2/PersistentUseEffectList (0x413/0x434). r889 mechanical-copy (unverified): ported fx_summon_creature2 (summon Parameter1 copies, eamods alignment mode, mode 3 at source / FX_TARGET_PRESET at fx.Pos), registered SummonCreature2 (0x103); added EAM_SOURCEENEMY/EAM_DEFAULT/eamods + FX_TARGET import. r890 mechanical-copy (unverified): ported fx_restoration (strip diseased states 4-9/13-15 via removeAllEffectsWithParam + detrimental str/int/wis/con/dex/cha modifiers via removeAllDetrimentalEffects at the base score), registered Restoration (0x447). r891 mechanical-copy (unverified): ported fx_barbarian_rage (tireless at barbarian level 20, else FATIGUE malus spell just before expiry via GetCasterObject), registered BarbarianRage (0x440). Dug GetCasterObject macro (EffectQueue.h:83 = GetGame()->GetActorByGlobalID(fx->CasterID)) and ApplyDamageNearby (IWDOpcodes.cpp:319, area damage within 20) for the remaining shroud/vitriolic opcodes. r892 mechanical-copy (unverified): ported the ApplyDamageNearby helper (IWDOpcodes.cpp:319, damage effect on actors within 20) + fx_vitriolic_sphere (periodic acid damage + dice-charge decrement), registered VitriolicSphere (0x119). r893 mechanical-copy (unverified): ported fx_shroud_of_flame (first-apply duration, shroud extstate + color mod, periodic fire damage to target + nearby via ApplyDamageNearby), registered ShroudOfFlame (0x116). r894 mechanical-copy (unverified): ported fx_shroud_of_flame2 (spell-state variant, effsof1/effsof2 periodic spell casts), registered ShroudOfFlame2 (0x116, same opcode annotation as ShroudOfFlame — the registry is name-keyed and effects.ids determines the binding). Dug resref_sof1=effsof1/resref_sof2=effsof2 (IWDOpcodes.cpp:1463-1464). r895 mechanical-copy (unverified): ported fx_rod_of_smithing (5% instant-death/8d3 vs outsiders, 1d8+3 vs golems via CheckIWDTargeting, Death/Damage effect creation), registered RodOfSmithing (0x123). Dug fx_death_ref=Death (0xd). r896 mechanical-copy (unverified): ported fx_mace_of_disruption (race/level chance table vs undead/tanari, IWDVisualSpellHit + Death effects on success), registered MaceOfDisruption (0x11c). Dug fx_iwd_visual_spell_hit_ref=IWDVisualSpellHit (0xe9). r897 mechanical-copy (unverified): ported fx_harpy_wail (SPIN166/EFF_P111 defaults, wail sound + gaze-pattern spell cast within 300), registered HarpyWail (0x126); added a ctx.playSound seam. r898 mechanical-copy (unverified): ported fx_summon_pomab (pomab 2DA table, RAND pick, summon the two resrefs at the listed positions with the real-index swap), registered SummonPomab (0x106); added a ctx.loadTable seam (Table.queryField/queryFieldSigned numeric-index API). r899 mechanical-copy (unverified): ported fx_call_lightning (DELAY_PERMANENT timing, random seen enemy via Map.getRandomEnemySeen, resource spell or electricity dice, LightningDissipate message when no victim), registered CallLightning (0x449); added a ctx.displayConstantStringName seam. r900 mechanical-copy (unverified): ported fx_day_blindness (extended-night/day gates, dark-elf/duergar CheckIWDTargeting penalty, save/to-hit/skill penalties), registered DayBlindness (0x435); added AT_OUTDOOR/AT_DAYNIGHT/AT_EXTENDED_NIGHT (Map.h MapEnv). r901 mechanical-copy (unverified): ported fx_soul_eater (eye-of-spirit dispel, soul damage, on kill summon souleatr + caster str/dex/con +1 for a turn), registered SoulEater (0x115, NO_LEVEL_CHECK); imported Actor/IF/EFFECT_FLAGS, added ctx.turnSec seam. Dug EYE_SPIRIT=4, fx_eye_spirit_ref=EyeOfTheSpirit. r902 mechanical-copy (unverified): ported fx_cloak_of_fear (eye-of-mind dispel, DELAY_PERMANENT timing, resource spell or UmberHulkGaze on nearby actors — upstream applies to the target, kept verbatim), registered CloakOfFear (0x109). r903 mechanical-copy (unverified): ported fx_effects_on_struck (hitby trigger + last-hitter in spell range -> cast resource spell back), registered EffectsOnStruck (0x429); imported TRIGGER/TEF_PROCESSED_EFFECTS, added ctx.getSpellDistance seam. r904 mechanical-copy (unverified): ported fx_animal_rage (spell-state mode, berserk check + SeeCore nearest-enemy face), registered AnimalRage (0x117); added a ctx.seeCore seam (GSUtils.seeCore with the GameScript runtime). r905 mechanical-copy (unverified): ported fx_cleave (SeeCore nearest enemy in weapon range -> reset attackcount/timers, retarget, PerformAttack + roll feedback), registered Cleave (0x442); imported withinPersonalRange/ieStrRef, added getDictionaryValue/setDictionaryValue/displayRollStringName seams. Note: Control2=fx_control(0x412), ControlUndead2=fx_control_undead(0x425) aliases. r906 mechanical-copy (unverified): ported fx_control_undead (blood-rage/prot-from-evil immunity, general gate, eye-mind dispel, 5 charm/domination modes, EA set via STAT_SET_PCF), registered ControlUndead (0x107) + ControlUndead2 alias (0x425). r907 mechanical-copy (unverified): ported fx_control (prot-from-evil deflection, slippery-mind delayed save, charm/dire/controlled feedback, EA alignment), registered Control2 (0x412). · r950: effect names Color:FadeRGB / ACVsDamageTypeModifierIWD2 as upstream.",
 			"portPercent": 99
@@ -1095,7 +1111,9 @@
 			"target": "packages/engine/src/core/ResourceManager.js (+ core/Resources/game-sources.js facade, plugins/DirectoryImporter, plugins/KEYImporter)",
 			"status": "in-progress",
 			"notes": "override > loose data dir > chitin.key ordering per Interface.cpp:InitAddResourceSources",
-			"tests": ["packages/engine/test/encr.test.js"]
+			"tests": [
+				"packages/engine/test/encr.test.js"
+			]
 		},
 		{
 			"source": "core/EffectQueue.{h,cpp} + core/Effect.cpp:181 (timing tables, ApplyEffect, PrepareDuration, Cleanup)",
@@ -1123,14 +1141,20 @@
 			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
 			"target": "packages/engine/src/core/Avatars.js",
 			"status": "in-progress",
-			"tests": ["packages/engine/test/avatars.test.js", "_archive_/web-ui/sprites.test.js"],
+			"tests": [
+				"packages/engine/test/avatars.test.js",
+				"_archive_/web-ui/sprites.test.js"
+			],
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
 			"target": "packages/engine/src/core/Paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "in-progress",
-			"tests": ["packages/engine/test/paperdoll.test.js", "_archive_/web-ui/sprites.test.js"],
+			"tests": [
+				"packages/engine/test/paperdoll.test.js",
+				"_archive_/web-ui/sprites.test.js"
+			],
 			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
 		},
 		{
@@ -1193,7 +1217,9 @@
 			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
 			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name·race·type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
 			"status": "in-progress",
-			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
+			"tests": [
+				"e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"
+			],
 			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
 		},
 		{
@@ -1210,63 +1236,99 @@
 	],
 	"splitTargets": {
 		"packages/engine/src/index.js": {
-			"sources": ["core/Interface.h"],
+			"sources": [
+				"core/Interface.h"
+			],
 			"purpose": "Public JavaScript API over the portable GemRB subsystems."
 		},
 		"packages/engine/src/core/OpcodeRegistry.js": {
-			"sources": ["core/EffectQueue.cpp"],
+			"sources": [
+				"core/EffectQueue.cpp"
+			],
 			"purpose": "Effect opcode registration and name resolution."
 		},
 		"packages/engine/src/core/Spawn.js": {
-			"sources": ["core/Map.h", "core/Map.cpp"],
+			"sources": [
+				"core/Map.h",
+				"core/Map.cpp"
+			],
 			"purpose": "Area spawn records and authored creature groups."
 		},
 		"packages/engine/src/core/DialogFlags.js": {
-			"sources": ["core/GUI/GameControl.h"],
+			"sources": [
+				"core/GUI/GameControl.h"
+			],
 			"purpose": "Dialog and world-script gating flags."
 		},
 		"packages/engine/src/core/GameScript/VariableLinks.js": {
-			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/Triggers.cpp"],
+			"sources": [
+				"core/GameScript/Actions.cpp",
+				"core/GameScript/Triggers.cpp"
+			],
 			"purpose": "BCS variable reads, writes, and comparisons."
 		},
 		"packages/engine/src/core/GameScript/TravelLinks.js": {
-			"sources": ["core/GameScript/Actions.cpp"],
+			"sources": [
+				"core/GameScript/Actions.cpp"
+			],
 			"purpose": "BCS area travel and exit actions."
 		},
 		"packages/engine/src/core/Rest.js": {
-			"sources": ["core/Game.cpp"],
+			"sources": [
+				"core/Game.cpp"
+			],
 			"purpose": "Selection and targeting of spells cast during party rest."
 		},
 		"packages/engine/src/core/GameScript/ScriptTables.js": {
-			"sources": ["core/GameScript/GameScript.cpp"],
+			"sources": [
+				"core/GameScript/GameScript.cpp"
+			],
 			"purpose": "Build BCS action, trigger, and object dispatch from IDS tables."
 		},
 		"packages/engine/src/core/GameScript/ScriptVariables.js": {
-			"sources": ["core/GameScript/GSUtils.cpp"],
+			"sources": [
+				"core/GameScript/GSUtils.cpp"
+			],
 			"purpose": "Resolve BCS variable scope and storage."
 		},
 		"packages/engine/src/core/PathFinderWorker.js": {
-			"sources": ["core/PathFinderScheduler.cpp"],
+			"sources": [
+				"core/PathFinderScheduler.cpp"
+			],
 			"purpose": "Portable snapshot-based route calculation for workers."
 		},
 		"packages/engine/src/core/GameScript/ActionLinks.js": {
-			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/GameScript.cpp"],
+			"sources": [
+				"core/GameScript/Actions.cpp",
+				"core/GameScript/GameScript.cpp"
+			],
 			"purpose": "Dispatch authored BCS actions to the direct engine."
 		},
 		"packages/engine/src/core/Journal.js": {
-			"sources": ["core/Game.cpp", "core/Game.h"],
+			"sources": [
+				"core/Game.cpp",
+				"core/Game.h"
+			],
 			"purpose": "Quest journal entries and section rules."
 		},
 		"packages/engine/src/core/GameScript/StatTriggerLinks.js": {
-			"sources": ["core/GameScript/Triggers.cpp", "core/GameScript/GSUtils.cpp"],
+			"sources": [
+				"core/GameScript/Triggers.cpp",
+				"core/GameScript/GSUtils.cpp"
+			],
 			"purpose": "BCS stat, state, time, and world perception queries."
 		},
 		"packages/engine/src/core/GameScript/DialogLinks.js": {
-			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/Triggers.cpp"],
+			"sources": [
+				"core/GameScript/Actions.cpp",
+				"core/GameScript/Triggers.cpp"
+			],
 			"purpose": "BCS dialog initiation and dialog-state queries."
 		},
 		"packages/engine/src/core/GameScript/JournalLinks.js": {
-			"sources": ["core/GameScript/Actions.cpp"],
+			"sources": [
+				"core/GameScript/Actions.cpp"
+			],
 			"purpose": "BCS quest journal updates."
 		},
 		"packages/engine/src/core/ResourceMgr.js": {
@@ -1287,7 +1349,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-25",
-		"round": 1120,
+		"round": 1121,
 		"updated": "2026-11-25",
 		"strategy": "docs/engine/full-port-roadmap.md",
 		"census": {
@@ -1314,7 +1376,12 @@
 			"priority": "P0",
 			"title": "Complete the authored BG2 opening and playable campaign",
 			"detail": "Booting works: fresh BALDUR.GAM + NEWGAME.bcs run the IMOEN10 rescue and recruit Imoen headlessly; door/region travel (AR0602 <-> AR0601), and native classic/EE saves load (GAM roster, SAV area/WMP/TOH, EE header, startup camera) from the URL or the authored Load menu. Direct LeaveArea, MoveBetweenAreas and MoveGlobal transfers retry after the browser prepares an uncached destination, including the area-local fallback. Remaining: live browser travel revalidation, batch scripted travel across uncached maps, character generation, GAM/VAR state restoration, dialogue choice polish, rendering fidelity and combat revalidation. Keep debug-party previews separate. See docs/engine/authored-start-plan.md and docs/engine/specs/bg2-new-game-audit.md.",
-			"cites": ["GAMImporter.cpp", "Game.cpp", "GameScript.cpp", "AREImporter.cpp"],
+			"cites": [
+				"GAMImporter.cpp",
+				"Game.cpp",
+				"GameScript.cpp",
+				"AREImporter.cpp"
+			],
 			"source": "docs/engine/authored-start-plan.md"
 		},
 		{
@@ -1344,7 +1411,13 @@
 			"priority": "P1",
 			"title": "Verify the 86 unchecked mechanical ports, BG2-live first",
 			"detail": "86 methods are still transcribed-but-unchecked. Order by what BG2 runs: StatTriggerLinks (29: AnimState, AreaFlag, Frame, OnScreen, CalendarDay, Summoned, InMyGroup, Vacant, IsRotation, IsFacingObject, Delay, CheckAreaDiffLevel, …), Actor (3, incl. applyClabInternal/ApplyClabEntry now on the lazy clab path), ActionLinks (4, BitGlobal family), Projectile (3), Inventory (2), CharAnimations (2), then the IWD-only IWDOpcodes (32) last. Review against upstream, add a headless test, flip the marker.",
-			"cites": ["Triggers.cpp", "Actor.cpp", "Actions.cpp", "Projectile.cpp", "Inventory.cpp"],
+			"cites": [
+				"Triggers.cpp",
+				"Actor.cpp",
+				"Actions.cpp",
+				"Projectile.cpp",
+				"Inventory.cpp"
+			],
 			"source": "docs/engine/port-status.md (Verification status)"
 		},
 		{
@@ -1352,14 +1425,17 @@
 			"priority": "P1",
 			"title": "Port the BG2-relevant Interface.cpp slices (largest remaining file)",
 			"detail": "Interface.cpp is the biggest remaining file (~2,790 LOC unported, 35%). Slice by consumer, not by order: GetRumour (rumour dialogs), GetToken/SetToken, CanUseItemType/GetShieldFailure on slotmatrix+itemtypedata, and the remaining Main/loop pieces the host still owns. Each slice: cite, port into its GemRB home, unit test.",
-			"cites": ["Interface.cpp", "Interface.h"],
+			"cites": [
+				"Interface.cpp",
+				"Interface.h"
+			],
 			"source": "docs/engine/port-status.md (Prioritized remaining work)"
 		},
 		{
 			"id": "authored-bg2-gui",
 			"priority": "P1",
 			"title": "Wire authored BG2 windows and GUI scripts",
-			"detail": "Inventory and Records open from the HUD and standard hotkeys. GUIINV binds equipment, cursor swaps, stack splitting, ground piles, party transfers, item details, ability selection and paperdoll rendering. Records Information and Biography plus Load, Save, and the GUIOPT Gameplay and Autopause dialogs are wired. GUISTORE shopping and containers bind selection, buy/sell and free transfers, item descriptions and quantities. The authored merchant Steal service uses the selected thief, stock selection and backpack checks, and closes on a caught attempt. Thieving shows its action hotkey and selected mode. PickPockets uses both actors’ circles for approach distance. The GUIW main screen is authored: left menu pane (MenuWindow.py), right portrait pane (PortraitWindow.py), bottom action bar (ActionsWindow.py standard/group rows, target modes, modal toggles, quick weapons/spells/items) and message window (MessageWindow.py small/medium/large sizing, autoscroll history, pane minimize). Cast/Innate and Use open the authored paged spell and equipment sub-rows. GUIBTACT state frames, Quick Loot, formation presets, casting restrictions, targeting filters and sub-row cancellation are wired. Mage and priest spellbooks, the journal page, the farsight map page, the options page, the inventory page and the records page now open the authored GUIMG/GUIPR/GUIJRNL/GUIMAP/GUIOPT/GUIINV/GUIREC packs from the HUD menu buttons and their keymap rows, with level paging, memorization, confirmations, spell information, chapter sorting, map-note coordinates, gameplay-option sliders/checkboxes, slot updates through the WIN_INV alias, record labels (portrait, AC with stylbonu bonus, coloured stats, race/alignment/gender via CommonTables loaded at the GUI-boot moment), the save screen's screenshot-preview law (Video::GetScreenshot seam, 1/5 scale, game window briefly live), the load screen's slot-row law with the GUIOPT:4 abandon confirm, the GUIWMAP travel pane chain (GemRB.CreateMovement port, CT dispatch), the store pane's bar-under-service placement law with radio service switching by the StoreButtons table (shopping, steal, identify, temple cures with the raisdead price law, donations with the donarumr/repmod rumour law, tavern drinks with the intoxication and tavern-rumour law, inn rooms with the RestParty/rentconfirm law), and pause/HUD restoration (the map page follows GUIMA.py:170 and does not pause); hover, press and drag reach the HUD's WindowManager (tooltip law visible, native title= hint retired), while the World Map travel pane (GUIWMAP, pending Map::CreateMovement) remains. Remaining: GUIOPT fully authored (Gameplay/Autopause/Feedback/Audio/Video/Quit), specialist item actions, Records level-up (engine levelUp seam)/export/dual-class/reform/kit buttons labeled and state-gated; the LevelUp selection sub-windows and DualClass window (LevelUp info window done) (Export window done) pending, message-window speaker colour/markup resolved (r1089 pin) Assess partial GUI seam files. The bottom HUD passes artwork and empty-space clicks to the world. The message pane starts compact in new campaigns, grows upward on demand or during dialogue, and is hidden with the action bar behind authored top windows. The browser caps its width at 110% of the action window and renders the two as separate passive surfaces. The world and GUI use the engine-selected BAM cursor, and world labels project the engine overhead queue. The pane canvas and overlay now follow every SetMWSize growth through the pane video resize so post-growth blits survive the screen clip, and GetWindowPack/MWinBG background selection follows the authored ladder incl. the GUIW08 fallback when GUIW10 art is absent (specs/message-window-hud.md display-resize + MWinBG laws). CommonWindow.py is ported (Hide/Right/Left Interface keymap rows via ToggleGUIHidden/PortraitPanePress/ToggleMenuWindow, AddScrollbarProxy for the GUISTORE stacks), the message pane follows the upstream UpdateControlStatus branch law, and Game::SetControlStatus raises EF_CONTROL inside the live loop so CS_HIDEGUI toggles HIDE_CUT. DOM overlay mounts retired (r1088): the canvas is the CHU input path — hit-testing, cursor, button labels and dialog replies are engine-drawn and engine-dispatched. DOM menu rail retired (r1090): the authored GUIW menu pane + keymap rows are the only window-opening path. Specialist item uses landed (r1091): the item description window dispatches drink/read/container/dialog/familiar in the upstream order — ReadItemWindow with the Spellbook.py gates (:677–730, :880–896), OpenErrorWindow (:872–881), StartDialogOverride on the acting PC, ReleaseFamiliar, and the plugin’s GetItem Function bits (GUIScript.cpp:9164–9202); IdentifyItemWindow (:996–1035) and the PST/demo strref sets stay pending. Identify chain landed (r1092): TryAutoIdentification with the persistent IdentifiedItems set (InventoryCommon.py:585–630), IdentifyItemWindow (GUIINV 9, :996–1023) whose spell/scroll buttons are gated by HasSpecialSpell/HasSpecialItem (GUIScript.cpp:11729–11752, 11673–11712 — splspec/itemspec tables), MarkAsIdentified through Inventory.changeItemFlag, and the DEF_IDENTIFY default sound; the IWD2 arcana/alchemy roll-feedback branch (:612–630) stays pending. GUIEnhancement bits wired (r1093): GE_TRY_IDENTIFY_ON_TRANSFER auto-identifies received items in bindItemSlotActions (:795–804) and GE_ALWAYS_OPEN_CONTAINER_ITEMS opens the bag straight from the description page (:483–486). Reform party landed on the engine path (r1094): the Records button toggles the page and opens PartyReform.openReformPartyWindow (GUIREC.py:222–225), replacing the host stand-in; KitInfo loads its own GUIREC pack (:774). Customize page faithful (r1095): GUIREC pack, MC_EXPORTABLE gating on portrait/sound/colour/biography, no colour control in IWD2, no biography control in BG1/PST, Done enabled and Cancel MakeEscape; portrait/sound/script sub-windows pending and their presses log. Sound sub-window landed (r1096): Interface::GetResourceDirectory (:2267–2305) + TextArea_ListResources (GUIScript.cpp:4619–4694) + GUIRECCommon OpenSoundWindow (:120–199) — voice listing, default voice, preselect, play probe, Done/Cancel through Actor.setSoundFolder. Script sub-window landed (r1097): GUIRECCommon OpenScriptWindow (:220–304) — CHR_SCRIPTS listing, SCRPDESC description build (manual none entry, custom token row, empty-row drop), Select preview, Done SetPlayerScript on the class slot. Portrait sub-window landed (r1098): GUIPortraitCommon GUIREC mode (:46–425) — PICTURES row lookup, gender-filtered left/right cycling, FillPlayerInfo plugin (GUIScript.cpp:6294–6379); custom portrait pair window (:339–406) rides it. PaperDoll colour editor landed (r1099): OpenPaperDollWindow (:143–217) window 21 + the clowncol picker (:257–327) window 22; SetBAM palette law (GetSprite palidx, Palette::CopyColors 4..15) and UpdatePaperDoll for GUIINV (:167–176). Kit info dual-class texts landed (r1100): OpenKitInfoWindow (:779–799) assembles previous+current class/kit descriptions from IsDualClassedDetailed statuses 1/2/3. Character export landed (r1101): Interface::WriteCharacter (:3780–3811) drives the export window and ExportParty; the host saveCharacter/listCharacters stand-ins are deleted (filesystem boundary only). Dialogue UI law landed (r1102): TextContainer prints an absolute band with no point (TextContainer.cpp:93,249–251) and advances the pen by stringSizeWidth; Window dispatches screen events even under IgnoreEvents (Window.cpp:489–611); View.sizeChanged seam + ScrollView contentView resize flags (View.cpp:621–632, ScrollView.cpp:96–97); SpanSelector follows TextArea.cpp:18–95 (numWidth, ResizeHorizontal spans, EventMgr digit monitor + unregister); ControlAction.Select = ACTION_CUSTOM(0) routes TextArea selection into DialogChoose (TextArea.h:220, DialogHandler.cpp:436) and dialogue advances live on AR0604; the host selects the classic GUIW10 pack for EE like GemRB’s widescreen-mod branch (GUICommon.py:42–46) and centres the dialog button under the pane (GUIWORLD.py:32 deviation); View.markDirty bubbles ancestors to kill buffer smearing. Host runs a fixed 1024×768 video frame (Video::screenSize law) letterbox-scaled to the viewport; pack ladder reads the video mode, GUIW10 lands authored (decisions.md r1102b). HUD registers the upstream view aliases (MSGWIN/MsgSys/ACTWIN/OPTWIN/PORTWIN + HIDE_CUT 0-3 + NOT_DLG 0-2, MessageWindow.py:28-63); DialogHandler now disables/enables NOT_DLG through Interface::ToggleViewsEnabled (DialogHandler.cpp:112,166) — the EE side-hide deviation retracted; smearing law pinned in gui-spanselector.test.js. Party AI button clicks route MenuWindow.Toggle_AI (keymap repoint, GUIScript.cpp:2986-2996) into aiPress: CS_PARTY_AI XOR on Game::SetControlStatus, tooltip/state update, Scriptable script gating (Scriptable.cpp:337). ACTWIN alias added in ActionsWindow.js (ActionsWindow.py:125); duplicate host aliases removed (engine scripts own MSGWIN/OPTWIN/PORTWIN/HIDE_CUT/NOT_DLG). Map-page fog perf: DrawFog emits packed Int32Array (x,y) rows (vector<BasePoint> layout, MapControl.cpp:45-68) and the canvas seam batches contiguous runs into fill spans (SDL20Video.cpp:651-663) - 125ms to 5ms per drawWindows with the map page open; per-frame redraw is authentic (View::NeedsDraw animated, View.cpp:96-104). Page hotkeys live (r1106): gamewin->Focus() added (Interface.cpp:882) and the host keyboard gate removed — keymap hotkeys run via the EventMgr hotkey table while a top page is open (EventMgr.cpp:196-213, Button.cpp:713-722), so j/m/r/i open and close authored pages in AR0601; live area map docs/engine/testing-areas.md (AR0601 pages, AR0604 dialogue, AR0602 cutscene). Portrait presses now run GUICommonWindows.PortraitButtonOnPress/OnShiftPress directly (PortraitWindow.py:198-205, GUICommonWindows.py:306-359): target-mode ActOnPC, selectionChangeHandler narrowing, SF_CENTERONACTOR, SELECT_REPLACE, shift/ctrl toggles; right-click OpenInventoryWindowClick with needControls. Host pick stand-in deleted; gui-hud.test.js re-pinned; live AR0601 verified. Inventory page live (r1108): SelectedSingle defaults to 1 (Game.h:246) so GetSelectedPCSingle works from boot; GUIINV item windows load from the GUIINV pack (InventoryCommon.py:370,705,883,997,1037) and GUIOPT dialogs from GUIOPT (:134-382) — pack args added; LoadWindow missing-window refusal logged (GUIScript.cpp:528 ABORT_IF_NULL, rule 12); live AR0601 right-click opens the authored item info window. Inventory drag law live (r1109): Interface.setTimerClock DI seam installs the host GetMilliseconds clock so Timer.h:26-29 fire dates and the MainLoop sweep (Interface.cpp:1030-1039) agree — Control::DragOperation's SetTimer(h,0,0) (Control.cpp:232-250) now lifts items; real mouse drag moves SW1H01 slot10->slot11 in AR0601. Verified live (r1110): grid->paperdoll drop auto-equips (bg2/GUIINV.py:66, InventoryCommon.py:64-78); portrait->portrait drag swaps party order via ButtonDragDestHandler (GUICommonWindows.py:299-313, PortraitWindow.py:204); records page fills abilities/class/race from GUIREC pack window 24. Live (r1111): journal page fills quest entries with title+date from the engine journal store (GUIJRNL.py UpdateLogWindow); engine tooltip (Interface.cpp:1973-1980, WindowManager DrawMouse) draws on hover — CHU controls have no host title= stand-in. Dialogue replies clickable live (r1112, AR0604): NPC click opens the CHU pane; SpanSelector OnMouseUp (TextArea.cpp:180-195) -> UpdateStateWithSelection (:573-581) -> Select handler (DialogHandler.cpp:436) -> DialogChoose (:369-449) advances; menu hotkeys stay dead under NOT_DLG (DialogHandler.cpp:112,166). Dialog continue/end flow live (r1113): reply-less state raises DF_OPENENDWINDOW; boot updateDialogBehaviour runs GUIWORLD.OpenEndMessageWindow (GUIWORLD.py:94-105, Interface.cpp:1939-1941); clicking the authored button ends the dialogue and menu hotkeys revive (NOT_DLG re-enable, DialogHandler.cpp:166). Item info window authored live (r1114): right-click shows GUIINV item window with icon, identified name, description and STATISTICS (InventoryCommon.py:376-553); dead host seams svc.pick/svc.openInventory pruned (no callers since r1107). Decision log archived (r1115): rounds 1038-1100 relocated verbatim to docs/engine/archive/decisions-rounds-1038-1100.md; living log 372 lines. Journal menu-page tab law live (r1116): HUD menu opens authored Journal; BY NAME tab flips sort header (UpdateLogWindow); addJournalEntry renders with game date line; continue/end dialog flags pinned headlessly. Scroll ghosting fixed (r1117): View.DrawBackground must blit the window background with BlitFlags::NONE (View.cpp:204-235, Video.h:150-157); the omitted flags argument silently skipped the background blit. Pinned in gui-draw.test.js; AR0604 scroll frames clean. LevelUp prof window authored (r1119): pack arg mandatory (LevelUp.py:63), invalid-row skip/NO_IMAGE law, GUIPFC star SetSprites, scrollbar paging + proxy pinned live.",
+			"detail": "Inventory and Records open from the HUD and standard hotkeys. GUIINV binds equipment, cursor swaps, stack splitting, ground piles, party transfers, item details, ability selection and paperdoll rendering. Records Information and Biography plus Load, Save, and the GUIOPT Gameplay and Autopause dialogs are wired. GUISTORE shopping and containers bind selection, buy/sell and free transfers, item descriptions and quantities. The authored merchant Steal service uses the selected thief, stock selection and backpack checks, and closes on a caught attempt. Thieving shows its action hotkey and selected mode. PickPockets uses both actors’ circles for approach distance. The GUIW main screen is authored: left menu pane (MenuWindow.py), right portrait pane (PortraitWindow.py), bottom action bar (ActionsWindow.py standard/group rows, target modes, modal toggles, quick weapons/spells/items) and message window (MessageWindow.py small/medium/large sizing, autoscroll history, pane minimize). Cast/Innate and Use open the authored paged spell and equipment sub-rows. GUIBTACT state frames, Quick Loot, formation presets, casting restrictions, targeting filters and sub-row cancellation are wired. Mage and priest spellbooks, the journal page, the farsight map page, the options page, the inventory page and the records page now open the authored GUIMG/GUIPR/GUIJRNL/GUIMAP/GUIOPT/GUIINV/GUIREC packs from the HUD menu buttons and their keymap rows, with level paging, memorization, confirmations, spell information, chapter sorting, map-note coordinates, gameplay-option sliders/checkboxes, slot updates through the WIN_INV alias, record labels (portrait, AC with stylbonu bonus, coloured stats, race/alignment/gender via CommonTables loaded at the GUI-boot moment), the save screen's screenshot-preview law (Video::GetScreenshot seam, 1/5 scale, game window briefly live), the load screen's slot-row law with the GUIOPT:4 abandon confirm, the GUIWMAP travel pane chain (GemRB.CreateMovement port, CT dispatch), the store pane's bar-under-service placement law with radio service switching by the StoreButtons table (shopping, steal, identify, temple cures with the raisdead price law, donations with the donarumr/repmod rumour law, tavern drinks with the intoxication and tavern-rumour law, inn rooms with the RestParty/rentconfirm law), and pause/HUD restoration (the map page follows GUIMA.py:170 and does not pause); hover, press and drag reach the HUD's WindowManager (tooltip law visible, native title= hint retired), while the World Map travel pane (GUIWMAP, pending Map::CreateMovement) remains. Remaining: GUIOPT fully authored (Gameplay/Autopause/Feedback/Audio/Video/Quit), specialist item actions, Records level-up (engine levelUp seam)/export/dual-class/reform/kit buttons labeled and state-gated; the LevelUp selection sub-windows and DualClass window (LevelUp info window done) (Export window done) pending, message-window speaker colour/markup resolved (r1089 pin) Assess partial GUI seam files. The bottom HUD passes artwork and empty-space clicks to the world. The message pane starts compact in new campaigns, grows upward on demand or during dialogue, and is hidden with the action bar behind authored top windows. The browser caps its width at 110% of the action window and renders the two as separate passive surfaces. The world and GUI use the engine-selected BAM cursor, and world labels project the engine overhead queue. The pane canvas and overlay now follow every SetMWSize growth through the pane video resize so post-growth blits survive the screen clip, and GetWindowPack/MWinBG background selection follows the authored ladder incl. the GUIW08 fallback when GUIW10 art is absent (specs/message-window-hud.md display-resize + MWinBG laws). CommonWindow.py is ported (Hide/Right/Left Interface keymap rows via ToggleGUIHidden/PortraitPanePress/ToggleMenuWindow, AddScrollbarProxy for the GUISTORE stacks), the message pane follows the upstream UpdateControlStatus branch law, and Game::SetControlStatus raises EF_CONTROL inside the live loop so CS_HIDEGUI toggles HIDE_CUT. DOM overlay mounts retired (r1088): the canvas is the CHU input path — hit-testing, cursor, button labels and dialog replies are engine-drawn and engine-dispatched. DOM menu rail retired (r1090): the authored GUIW menu pane + keymap rows are the only window-opening path. Specialist item uses landed (r1091): the item description window dispatches drink/read/container/dialog/familiar in the upstream order — ReadItemWindow with the Spellbook.py gates (:677–730, :880–896), OpenErrorWindow (:872–881), StartDialogOverride on the acting PC, ReleaseFamiliar, and the plugin’s GetItem Function bits (GUIScript.cpp:9164–9202); IdentifyItemWindow (:996–1035) and the PST/demo strref sets stay pending. Identify chain landed (r1092): TryAutoIdentification with the persistent IdentifiedItems set (InventoryCommon.py:585–630), IdentifyItemWindow (GUIINV 9, :996–1023) whose spell/scroll buttons are gated by HasSpecialSpell/HasSpecialItem (GUIScript.cpp:11729–11752, 11673–11712 — splspec/itemspec tables), MarkAsIdentified through Inventory.changeItemFlag, and the DEF_IDENTIFY default sound; the IWD2 arcana/alchemy roll-feedback branch (:612–630) stays pending. GUIEnhancement bits wired (r1093): GE_TRY_IDENTIFY_ON_TRANSFER auto-identifies received items in bindItemSlotActions (:795–804) and GE_ALWAYS_OPEN_CONTAINER_ITEMS opens the bag straight from the description page (:483–486). Reform party landed on the engine path (r1094): the Records button toggles the page and opens PartyReform.openReformPartyWindow (GUIREC.py:222–225), replacing the host stand-in; KitInfo loads its own GUIREC pack (:774). Customize page faithful (r1095): GUIREC pack, MC_EXPORTABLE gating on portrait/sound/colour/biography, no colour control in IWD2, no biography control in BG1/PST, Done enabled and Cancel MakeEscape; portrait/sound/script sub-windows pending and their presses log. Sound sub-window landed (r1096): Interface::GetResourceDirectory (:2267–2305) + TextArea_ListResources (GUIScript.cpp:4619–4694) + GUIRECCommon OpenSoundWindow (:120–199) — voice listing, default voice, preselect, play probe, Done/Cancel through Actor.setSoundFolder. Script sub-window landed (r1097): GUIRECCommon OpenScriptWindow (:220–304) — CHR_SCRIPTS listing, SCRPDESC description build (manual none entry, custom token row, empty-row drop), Select preview, Done SetPlayerScript on the class slot. Portrait sub-window landed (r1098): GUIPortraitCommon GUIREC mode (:46–425) — PICTURES row lookup, gender-filtered left/right cycling, FillPlayerInfo plugin (GUIScript.cpp:6294–6379); custom portrait pair window (:339–406) rides it. PaperDoll colour editor landed (r1099): OpenPaperDollWindow (:143–217) window 21 + the clowncol picker (:257–327) window 22; SetBAM palette law (GetSprite palidx, Palette::CopyColors 4..15) and UpdatePaperDoll for GUIINV (:167–176). Kit info dual-class texts landed (r1100): OpenKitInfoWindow (:779–799) assembles previous+current class/kit descriptions from IsDualClassedDetailed statuses 1/2/3. Character export landed (r1101): Interface::WriteCharacter (:3780–3811) drives the export window and ExportParty; the host saveCharacter/listCharacters stand-ins are deleted (filesystem boundary only). Dialogue UI law landed (r1102): TextContainer prints an absolute band with no point (TextContainer.cpp:93,249–251) and advances the pen by stringSizeWidth; Window dispatches screen events even under IgnoreEvents (Window.cpp:489–611); View.sizeChanged seam + ScrollView contentView resize flags (View.cpp:621–632, ScrollView.cpp:96–97); SpanSelector follows TextArea.cpp:18–95 (numWidth, ResizeHorizontal spans, EventMgr digit monitor + unregister); ControlAction.Select = ACTION_CUSTOM(0) routes TextArea selection into DialogChoose (TextArea.h:220, DialogHandler.cpp:436) and dialogue advances live on AR0604; the host selects the classic GUIW10 pack for EE like GemRB’s widescreen-mod branch (GUICommon.py:42–46) and centres the dialog button under the pane (GUIWORLD.py:32 deviation); View.markDirty bubbles ancestors to kill buffer smearing. Host runs a fixed 1024×768 video frame (Video::screenSize law) letterbox-scaled to the viewport; pack ladder reads the video mode, GUIW10 lands authored (decisions.md r1102b). HUD registers the upstream view aliases (MSGWIN/MsgSys/ACTWIN/OPTWIN/PORTWIN + HIDE_CUT 0-3 + NOT_DLG 0-2, MessageWindow.py:28-63); DialogHandler now disables/enables NOT_DLG through Interface::ToggleViewsEnabled (DialogHandler.cpp:112,166) — the EE side-hide deviation retracted; smearing law pinned in gui-spanselector.test.js. Party AI button clicks route MenuWindow.Toggle_AI (keymap repoint, GUIScript.cpp:2986-2996) into aiPress: CS_PARTY_AI XOR on Game::SetControlStatus, tooltip/state update, Scriptable script gating (Scriptable.cpp:337). ACTWIN alias added in ActionsWindow.js (ActionsWindow.py:125); duplicate host aliases removed (engine scripts own MSGWIN/OPTWIN/PORTWIN/HIDE_CUT/NOT_DLG). Map-page fog perf: DrawFog emits packed Int32Array (x,y) rows (vector<BasePoint> layout, MapControl.cpp:45-68) and the canvas seam batches contiguous runs into fill spans (SDL20Video.cpp:651-663) - 125ms to 5ms per drawWindows with the map page open; per-frame redraw is authentic (View::NeedsDraw animated, View.cpp:96-104). Page hotkeys live (r1106): gamewin->Focus() added (Interface.cpp:882) and the host keyboard gate removed — keymap hotkeys run via the EventMgr hotkey table while a top page is open (EventMgr.cpp:196-213, Button.cpp:713-722), so j/m/r/i open and close authored pages in AR0601; live area map docs/engine/testing-areas.md (AR0601 pages, AR0604 dialogue, AR0602 cutscene). Portrait presses now run GUICommonWindows.PortraitButtonOnPress/OnShiftPress directly (PortraitWindow.py:198-205, GUICommonWindows.py:306-359): target-mode ActOnPC, selectionChangeHandler narrowing, SF_CENTERONACTOR, SELECT_REPLACE, shift/ctrl toggles; right-click OpenInventoryWindowClick with needControls. Host pick stand-in deleted; gui-hud.test.js re-pinned; live AR0601 verified. Inventory page live (r1108): SelectedSingle defaults to 1 (Game.h:246) so GetSelectedPCSingle works from boot; GUIINV item windows load from the GUIINV pack (InventoryCommon.py:370,705,883,997,1037) and GUIOPT dialogs from GUIOPT (:134-382) — pack args added; LoadWindow missing-window refusal logged (GUIScript.cpp:528 ABORT_IF_NULL, rule 12); live AR0601 right-click opens the authored item info window. Inventory drag law live (r1109): Interface.setTimerClock DI seam installs the host GetMilliseconds clock so Timer.h:26-29 fire dates and the MainLoop sweep (Interface.cpp:1030-1039) agree — Control::DragOperation's SetTimer(h,0,0) (Control.cpp:232-250) now lifts items; real mouse drag moves SW1H01 slot10->slot11 in AR0601. Verified live (r1110): grid->paperdoll drop auto-equips (bg2/GUIINV.py:66, InventoryCommon.py:64-78); portrait->portrait drag swaps party order via ButtonDragDestHandler (GUICommonWindows.py:299-313, PortraitWindow.py:204); records page fills abilities/class/race from GUIREC pack window 24. Live (r1111): journal page fills quest entries with title+date from the engine journal store (GUIJRNL.py UpdateLogWindow); engine tooltip (Interface.cpp:1973-1980, WindowManager DrawMouse) draws on hover — CHU controls have no host title= stand-in. Dialogue replies clickable live (r1112, AR0604): NPC click opens the CHU pane; SpanSelector OnMouseUp (TextArea.cpp:180-195) -> UpdateStateWithSelection (:573-581) -> Select handler (DialogHandler.cpp:436) -> DialogChoose (:369-449) advances; menu hotkeys stay dead under NOT_DLG (DialogHandler.cpp:112,166). Dialog continue/end flow live (r1113): reply-less state raises DF_OPENENDWINDOW; boot updateDialogBehaviour runs GUIWORLD.OpenEndMessageWindow (GUIWORLD.py:94-105, Interface.cpp:1939-1941); clicking the authored button ends the dialogue and menu hotkeys revive (NOT_DLG re-enable, DialogHandler.cpp:166). Item info window authored live (r1114): right-click shows GUIINV item window with icon, identified name, description and STATISTICS (InventoryCommon.py:376-553); dead host seams svc.pick/svc.openInventory pruned (no callers since r1107). Decision log archived (r1115): rounds 1038-1100 relocated verbatim to docs/engine/archive/decisions-rounds-1038-1100.md; living log 372 lines. Journal menu-page tab law live (r1116): HUD menu opens authored Journal; BY NAME tab flips sort header (UpdateLogWindow); addJournalEntry renders with game date line; continue/end dialog flags pinned headlessly. Scroll ghosting fixed (r1117): View.DrawBackground must blit the window background with BlitFlags::NONE (View.cpp:204-235, Video.h:150-157); the omitted flags argument silently skipped the background blit. Pinned in gui-draw.test.js; AR0604 scroll frames clean. LevelUp prof window authored (r1119): pack arg mandatory (LevelUp.py:63), invalid-row skip/NO_IMAGE law, GUIPFC star SetSprites, scrollbar paging + proxy pinned live. LevelUp skills limb (r1121): LUSkillsSelection offsets+redraw+points law wired, Done gated by RedrawSkills (profs+skills+HLA).",
 			"cites": [
 				"GUIINV.py",
 				"GUIREC.py",
@@ -1403,7 +1479,10 @@
 			"priority": "P1",
 			"title": "Close GSUtils.cpp and GameScript.h residue",
 			"detail": "GSUtils.cpp (53%, ~1,280 LOC left) and GameScript.h (40%, ~870 LOC left) are the next-largest script-engine gaps after Interface.cpp. Census the unported functions/records against BG2 BCS usage, port the used ones with tests, and mark IWD/PST-only remainder explicitly.",
-			"cites": ["GSUtils.cpp", "GameScript.h"],
+			"cites": [
+				"GSUtils.cpp",
+				"GameScript.h"
+			],
 			"source": "docs/engine/port-status.md (Prioritized remaining work)"
 		},
 		{
@@ -1429,7 +1508,11 @@
 			"priority": "P2",
 			"title": "BG2:EE support gaps (script symbols + ARE serializer round-trip)",
 			"detail": "EE data loads and parses cleanly (CRE/ITM/SPL/STO census; TLK lang/en_US UTF-8 fixed). Remaining: EE-only script symbols absent from GemRB (FollowPath/DisableAI/ContinueGame/WaitForVoiceChannel/PlaySoundThroughVoice) and restpartyex/movetosavedlocation EE synonym-id collisions; ARE serializer fails byte-round-trip on EE areas (-96B: section ordering + EE map-note stride) while parseAre/parseAreEntities load fine. Port EE symbols from IESDP/EE behavior and make serializeAre preserve original section offsets/note stride.",
-			"cites": ["AREImporter.cpp", "GameScript.cpp", "Interface.cpp"],
+			"cites": [
+				"AREImporter.cpp",
+				"GameScript.cpp",
+				"Interface.cpp"
+			],
 			"source": "docs/engine/decisions.md"
 		},
 		{
@@ -1444,7 +1527,11 @@
 			"priority": "P2",
 			"title": "IWD/PST-specific effect opcodes (r863 misclassified as BG2)",
 			"detail": "Correction r869: these are NOT BG2-relevant. Color:FadeRGB(fx_fade_rgb e8)/Overlay2(fx_overlay_iwd f2)/Prayer2(fx_prayer f4)/Curse2(fx_curse f5) are IWD; Overlay(fx_overlay c9)/TintScreen(fx_tint_screen c3) are PST. Cure:ImprovedInvisible is commented out (dead). Prayer2/Curse2 alias the ported fx_prayer/fx_curse handlers at IWD opcode slots. Low priority for BG2 parity; needed for full IWD/PST coverage.",
-			"cites": ["FXOpcodes.cpp", "IWDOpcodes.cpp", "PSTOpcodes.cpp (fx_overlay)"],
+			"cites": [
+				"FXOpcodes.cpp",
+				"IWDOpcodes.cpp",
+				"PSTOpcodes.cpp (fx_overlay)"
+			],
 			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
@@ -1452,7 +1539,10 @@
 			"priority": "P2",
 			"title": "IWD2-specific effect opcodes (~50)",
 			"detail": "IWD2-specific effect opcodes. All five modal feats done (PowerAttack/Expertise r875, ArterialStrike/HamString r876, RapidShot r875). NOTE (r875 census correction): the raw opcode-name diffs OVER-COUNT missing opcodes — many are name variants of ported handlers (e.g. C++ Color:FadeRGB = JS FadeRGB) or already ported under camelCase; the handler-name diff is unreliable (C++ snake_case vs JS camelCase). Remaining genuine IWD2 tail: summons (SummonCreature2/SummonPomab/SummonAlly/SummonEnemy), control (ControlUndead/Control2), eye-spell shells (ShroudOfFlame/EntropyShield/StormShell/Aegis/TortoiseShell), and combat feats (Cleave/ArterialStrike/HamString/BarbarianRage/TensersTransformation) — most need IWD2 spell-state/summon infra. Low BG2 priority.",
-			"cites": ["IWDOpcodes.cpp", "FXOpcodes.cpp"],
+			"cites": [
+				"IWDOpcodes.cpp",
+				"FXOpcodes.cpp"
+			],
 			"source": "port-manifest.json meta.census.opcodes (r863)"
 		},
 		{
@@ -1460,7 +1550,10 @@
 			"priority": "P2",
 			"title": "Correct PST VAR records before wiring initial variables",
 			"detail": "Disconnected VarFile.js currently uses overlapping 40-byte records. GemRB reads 44 bytes (40 text plus dword), skips the first record and filters scope. Correct the codec and synthetic fixtures, then wire the root var.var fallback when GAM has no globals. PST-specific; not a required BG2 data file.",
-			"cites": ["Interface.cpp:1855–1884", "GAMImporter.cpp:202–205"],
+			"cites": [
+				"Interface.cpp:1855–1884",
+				"GAMImporter.cpp:202–205"
+			],
 			"source": "docs/engine/specs/bg2-new-game-audit.md"
 		},
 		{
@@ -1468,7 +1561,11 @@
 			"priority": "P3",
 			"title": "Area script pass dependencies",
 			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate, queued or worker-backed requests. Fog owns the explored and visible masks and activates authored spawn points. Port actor state/death and INI spawns.",
-			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinderScheduler.cpp:823"],
+			"cites": [
+				"Map.cpp:424–646",
+				"Actor.cpp:5788",
+				"PathFinderScheduler.cpp:823"
+			],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{
@@ -1490,7 +1587,10 @@
 			"priority": "P3",
 			"title": "Deferred perf optimizations (not behavior gaps)",
 			"detail": "PathFinderScheduler worker-thread loop and TraversabilityCache incremental CachedActorsState diff. The engine rebuilds the equivalent snapshot each frame; these are perf-only and documented as deferred (r665). Port only if profiling demands.",
-			"cites": ["PathFinderScheduler.cpp", "TraversabilityCache.cpp"],
+			"cites": [
+				"PathFinderScheduler.cpp",
+				"TraversabilityCache.cpp"
+			],
 			"source": "port-manifest.json census notes (r863)"
 		},
 		{
@@ -1505,7 +1605,9 @@
 			"priority": "P2",
 			"title": "Interface::GetString layer (Strref On, ALL_STRINGS_TAGGED)",
 			"detail": "boot getString calls the TLK importer directly, skipping Interface::GetString (Interface.cpp:1354–1374): the Strref On debug flags and ALL_STRINGS_TAGGED (BG1/PST/IWD resolve tags in every string). BG2 is unaffected (AllStringsTagged = 0).",
-			"cites": ["Interface.cpp"],
+			"cites": [
+				"Interface.cpp"
+			],
 			"source": "docs/engine/decisions.md"
 		}
 	]

@@ -17,6 +17,7 @@ import { IE } from "../includes/ie_stats.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { getActorClassTitle } from "./GUICommon.js";
 import { setupProfsSelection } from "./LUProfsSelection.js";
+import { setupSkillsWindow } from "./LUSkillsSelection.js";
 
 /** GetLevelUpNews (LevelUp.py:319–440) — the stat improvements gained on level up.
  * The port covers HP, saving throws, THAC0 and lore; the spell-slot, proficiency,
@@ -83,11 +84,25 @@ export async function openLevelUpWindow(pc, services) {
 	const className = result?.classes?.[0]?.name ?? "";
 	const sel = setupProfsSelection(pc, gameData, className, result?.profPoints ?? 0);
 	const NUM = 7;
+	// Points still unspent in each sub-window; RedrawSkills gates Done on both (:311–316).
+	let profPointsLeft = 0;
+	let skills = null;
+	/** RedrawSkills (LevelUp.py:294–316): Done unlocks only when every point is spent;
+	 * the HLA button stays off until lunumab/HLA selection lands (:202–241, :304–309). */
+	const redrawSkills = () => {
+		window.getControl(126)?.setState(ButtonState.DISABLED);
+		if (profPointsLeft === 0 && (skills?.pointsLeft ?? 0) === 0) {
+			done?.setState(ButtonState.UNPRESSED);
+		} else {
+			done?.setState(ButtonState.DISABLED);
+		}
+	};
+	const done = window.getControl(0);
 	if (sel) {
 		// cap points to what can actually be assigned (SetupProfsWindow:281–283)
 		let assignable = 0;
 		for (const r of sel.rows) if (r.valid) assignable += Math.max(0, r.max - r.current);
-		let points = Math.min(result?.profPoints ?? 0, assignable);
+		profPointsLeft = Math.min(result?.profPoints ?? 0, assignable);
 		let topIndex = 0;
 		// ProfCount (:266–278): rows minus the visible buttons, minus invalid rows.
 		const invalidCount = sel.rows.filter((r) => !r.valid).length;
@@ -98,7 +113,7 @@ export async function openLevelUpWindow(pc, services) {
 		if (!starBam)
 			Log(LogLevel.WARNING, "LevelUp", "GUIPFC star BAM not found; stars stay flag-only");
 		const redraw = () => {
-			window.getControl(0x10000000 + 36)?.setText(String(points));
+			window.getControl(0x10000000 + 36)?.setText(String(profPointsLeft));
 			for (let i = 0; i < NUM; i++) {
 				const r = sel.rows[topIndex + i];
 				window.getControl(0x10000000 + 24 + i)?.setText(r?.valid ? getString(r.name) : "");
@@ -133,15 +148,17 @@ export async function openLevelUpWindow(pc, services) {
 		};
 		for (let i = 0; i < NUM; i++) {
 			window.getControl(i * 2 + 1)?.setAction(ControlAction.Click, () => {
-				if (points > 0 && sel.increment(topIndex + i)) {
-					points--;
+				if (profPointsLeft > 0 && sel.increment(topIndex + i)) {
+					profPointsLeft--;
 					redraw();
+					redrawSkills();
 				}
 			});
 			window.getControl(i * 2 + 2)?.setAction(ControlAction.Click, () => {
 				if (sel.decrement(topIndex + i)) {
-					points++;
+					profPointsLeft++;
 					redraw();
+					redrawSkills();
 				}
 			});
 			window.getControl(112 + i)?.setAction(ControlAction.Click, () => {
@@ -166,18 +183,37 @@ export async function openLevelUpWindow(pc, services) {
 		}
 	}
 
-	const done = window.getControl(0);
+	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
+	// carries both per class.
+	const classes = result?.classes ?? [{ name: "", level: 0, newLevel: 0 }];
+	const level1 = classes.map((c) => c.level);
+	const level2 = classes.map((c) => c.newLevel);
+
+	// Autohide the skill rows first (LevelUp.py:254–257, HideSkills :279–293);
+	// SetupSkillsWindow shows them for thieves / rangers / bards only.
+	for (let i = 0; i < 4; i++) {
+		window.getControl(0x10000000 + 32 + i)?.setText("");
+		window.getControl(i * 2 + 17)?.setState(ButtonState.DISABLED);
+		window.getControl(i * 2 + 17)?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		window.getControl(i * 2 + 18)?.setState(ButtonState.DISABLED);
+		window.getControl(i * 2 + 18)?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+		window.getControl(0x10000000 + 43 + i)?.setText("");
+	}
+	// SetupSkillsWindow (LUSkillsSelection.py:48–198, BG2/EE levelup branch :69–77):
+	// press 120, +/- 17–24, sum 37, names 32, points 43, textarea 110, scrollbar 109.
+	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services);
+
 	done?.setText(getString(11962));
 	done?.setAction(ControlAction.Click, () => {
+		// LevelUpDonePress (:458–477): profs then skills are committed on Done.
 		sel?.save(pc);
+		skills?.save();
 		window.close();
 	});
-	done?.setState(ButtonState.UNPRESSED);
-
-	// Skill / spell selection buttons await their sub-windows.
-	for (const id of [17, 18, 19, 20, 21, 22, 23, 24, 120, 121, 122, 123, 126]) {
-		window.getControl(id)?.setState(ButtonState.DISABLED);
-	}
+	// Spell selection awaits LUSpellSelection (sorcerer limb opens after Done,
+	// LevelUp.py:271–277); HLA awaits lunumab — both stay off here.
+	window.getControl(126)?.setState(ButtonState.DISABLED);
+	redrawSkills();
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
 	services.repaint?.();

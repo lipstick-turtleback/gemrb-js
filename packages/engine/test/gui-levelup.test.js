@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ButtonFlags } from "../src/core/GUI/Button.js";
+import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
 import { IE } from "../src/includes/ie_stats.js";
@@ -118,6 +118,104 @@ for (const [edition, install, env] of [
 			assert.notEqual(lu.getControl(0x10000000 + 24).text, firstLabel, "scroll shifts weapon list");
 		}
 		lu.getControl(0).performAction(0);
+		assert.equal(manager.modalWindow(), null, "Done closes the window");
+	});
+}
+
+for (const [edition, install, env] of [
+	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+]) {
+	test(`BG2 ${edition} LevelUp skills window allocates thief points (LUSkillsSelection)`, {
+		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
+	}, async (t) => {
+		const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
+			"@grb/engine"
+		);
+		const { openLevelUpWindow } = await import("../src/GUIScripts/LevelUp.js");
+		const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
+		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const path = decodeURIComponent(
+			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		);
+		const quiet = {
+			warning() {},
+			debug() {},
+			message() {},
+			error() {},
+			once() {},
+			getLevel: () => 0,
+		};
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(path),
+			compression: nodeCompression,
+			config: { gamePath: path },
+			logger: quiet,
+		});
+		await eng.loadCampaignTemplate();
+		loadCommonTables(eng.gameData);
+		// The BG2 demo install ships no THIEFSCL.2DA/THIEFSKL.2DA, so the thief
+		// allocation cannot run there (compatibility reference, not the parity target).
+		if (!eng.gameData.loadTable?.("thiefscl", true)) {
+			t.skip("demo data lacks thiefscl.2da");
+			return;
+		}
+		const pc = eng.createPartyMember({ classId: 4, level: 5, name: "THIEF" });
+		pc.setBase(IE.IE_XP, 40000);
+		assert.equal(eng.canLevelUp(pc).can, true, "thief can level up");
+		const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+		const manager = new WindowManager();
+		const loadWindow = (id) =>
+			createWindowFromChu(
+				chu,
+				chu.windows.findIndex((w) => w.windowId === id),
+				{
+					windowManager: manager,
+					getString: eng.getString,
+					getFont: eng.cache.peekBamFont,
+					getBackgroundSprite: eng.cache.peekMosSprite,
+					getAnimationFactory: eng.cache.peekBamFactory,
+				},
+			);
+		await openLevelUpWindow(pc, {
+			loadWindow,
+			getString: eng.getString,
+			gameData: eng.gameData,
+			levelUp: (a) => eng.levelUp(a),
+		});
+		const lu = manager.modalWindow();
+		// BG2/EE levelup branch (:69–77): names at 32, +/- pairs at 17–24, sum at 37.
+		assert.ok(lu.getControl(0x10000000 + 32).text.length > 0, "first skill name shown");
+		const sum = lu.getControl(0x10000000 + 37);
+		const start = Number(sum.text);
+		assert.ok(start > 0, `thief gets skill points (${start})`);
+		assert.equal(lu.getControl(0).state, ButtonState.DISABLED, "Done locked while points remain");
+		const pickRow = lu.getControl(17);
+		assert.equal(pickRow.flags & ButtonFlags.NO_IMAGE, 0, "skill + enabled");
+		const pointsLabel = lu.getControl(0x10000000 + 43);
+		const before = Number(pointsLabel.text);
+		pickRow.performAction(ControlAction.Click);
+		assert.equal(Number(sum.text), start - 1, "one point spent");
+		assert.equal(Number(pointsLabel.text), before + 1, "skill value raised");
+		// SkillDecreasePress (:370–390): refunds only down to the actor's own base
+		// stat, so the pool grows by everything that was displayed above the base.
+		const base = pc.getBase(
+			eng.gameData.loadTable("skills").queryFieldUnsigned("PICK_POCKETS", "ID"),
+		);
+		for (let i = 0; i < 60; i++) lu.getControl(18).performAction(ControlAction.Click);
+		assert.equal(Number(pointsLabel.text), base, "stat refunded to base");
+		assert.ok(Number(sum.text) > start, "refunds return points above the base only");
+		// Allocate everything: Done unlocks only at 0 left (RedrawSkills :311–316).
+		for (let i = 0; i < 260 && Number(sum.text) > 0; i++)
+			pickRow.performAction(ControlAction.Click);
+		assert.equal(Number(sum.text), 0, "all points allocated");
+		assert.ok(Number(pointsLabel.text) <= 250, "LUSKILLS_MAX cap (:392–408)");
+		assert.equal(lu.getControl(0).state, ButtonState.UNPRESSED, "Done unlocked at zero points");
+		lu.getControl(0).performAction(0);
+		// SkillsSave (:420–423): the allocated value lands on the actor stat.
+		const skillID = eng.gameData.loadTable("skills").queryFieldUnsigned("PICK_POCKETS", "ID");
+		assert.ok(pc.getStat(skillID) > before, "pick pockets stat raised by save");
 		assert.equal(manager.modalWindow(), null, "Done closes the window");
 	});
 }
