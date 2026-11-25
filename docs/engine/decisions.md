@@ -370,3 +370,18 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   inventory-open seam left is `svc.openInventoryWindow`
   (`GUICommonWindows.js:386` — a thin host seam for the same authored call) and
   `reopenInventory` for the store flow (`GUISTORE.js:1436`).
+
+## 2026-11-25 — round 1116: journal menu page tab law live (AR0601)
+
+- The HUD menu button opens the authored Journal page (`GUIJRNL.py`), and the
+  tab buttons are real engine controls: clicking **BY NAME** flips the sort
+  header from "Sorted by date" to "Sorted by name" (`UpdateLogWindow` fills
+  the title control), and reopening the page re-applies the module defaults
+  (section Quests, sorted by date) exactly as upstream's module state.
+- A live `addJournalEntry(strref, section, group, false)` entry renders with
+  the game-date line (`Day 0, Hour 7 (14 Flamerule, 1369)`) — the engine owns
+  the date law, the host projects nothing.
+- Dialogue continue/end flags are pinned headlessly (`dialog-handler.test.js`
+  asserts `DF_OPENCONTINUEWINDOW`; `gui-dialog.test.js` pins
+  `OpenContinueMessageWindow` label 9372 and the DialogOption dispatch); the
+  authored AR0604 flow exercises the end variant live.
