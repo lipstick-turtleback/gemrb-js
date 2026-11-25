@@ -14,6 +14,7 @@ decision log is [decisions.md](../decisions.md).
 - [Decision log rounds 574–823](decisions-rounds-574-823.md)
 - [Decision log rounds 824–893](decisions-rounds-824-893.md)
 - [Decision log rounds 894–937 and early core absorption](decisions-rounds-894-937-and-core-absorption.md)
+- [Decision log rounds 1038–1100](decisions-rounds-1038-1100.md)
 - [Decision log from early boot](decisions-early-boot.md)
 - [Decision log 2026-11-17 to 2026-11-18](decisions-2026-11-17-to-18.md)
 - [Decision log 2026-11-19](decisions-2026-11-19.md)
