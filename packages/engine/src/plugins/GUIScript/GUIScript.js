@@ -14,7 +14,11 @@
 // (DragItem … SetItemIcon) also read { gameData, getGame, itemTypes, setEventFlag }.
 
 import { AnimationFlags } from "../../core/Animation.js";
-import { getPaperdollImages, WeaponType } from "../../core/CharAnimations.js";
+import {
+	getPaperdollImages,
+	setupPaperdollColours,
+	WeaponType,
+} from "../../core/CharAnimations.js";
 import { squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
 import { ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
@@ -1056,7 +1060,7 @@ export function setKeymapHotKey(gs, btn, name, global = false) {
  * cycle becomes a SpriteAnimation; the GAMEANIM flag (Animation::Flags::Unused
  * repurposed) selects game-clock playback, which is why it is masked back out
  * of the stored flags (:3636–3640). */
-export function setAnimation(gs, btn, resref, cycle = 0, flags = 0) {
+export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null) {
 	if (!btn) return scriptError("SetAnimation", "no button");
 	if (resref === null || resref === undefined) {
 		btn.setAnimation(null);
@@ -1069,14 +1073,35 @@ export function setAnimation(gs, btn, resref, cycle = 0, flags = 0) {
 	anim.fps = af.fps;
 	anim.flags = (flags | AnimationFlags.Active) & ~AnimationFlags.Unused;
 	anim.gameAnimation = Boolean(flags & AnimationFlags.Unused);
+	if (cols) {
+		// Button_SetAnimation (GUIScript.cpp:3621–3629): the paperdoll palette from
+		// the colour stats, shared across the cycle's sprites.
+		const indices = cols.slice(0, 8).map(Number);
+		const palette = setupPaperdollColours(indices, 0, gs.getPalette16);
+		const frame = anim.getFrame?.(0);
+		if (palette && frame?.getPalette?.()) frame.getPalette().copyColors(palette.colors);
+	}
 	btn.setAnimation(new SpriteAnimation(anim));
 	return btn;
 }
 
 /** GControl.SetBAM (GUIClasses.py:343–344) — SetPicture(GetSprite(...)). */
-export function setBAM(gs, btn, resref, cycle, frame) {
+export function setBAM(gs, btn, resref, cycle, frame, pal = -1) {
 	if (!btn) return scriptError("SetBAM", "no button");
-	btn.setPicture(gs.gameData.getAnySprite(resref, cycle, frame, true));
+	// Button::SetBAM (GUIClasses.py:343–344) — GetSprite(resref, pal, cycle, frame)
+	let sprite = gs.gameData.getAnySprite(resref, cycle, frame, true);
+	if (sprite && pal >= 0) {
+		// GetSprite (GUIScript.cpp:3555–3562): replace colors 4..15 with the palette
+		const copy = sprite.copy?.() ?? sprite;
+		const palette = copy.getPalette?.()?.copy?.();
+		const pal16 = gs.getPalette16?.(pal);
+		if (palette && pal16) {
+			palette.copyColors(4, pal16.slice(0, 12));
+			copy.setPalette(palette);
+			sprite = copy;
+		}
+	}
+	btn.setPicture(sprite);
 	return btn;
 }
 

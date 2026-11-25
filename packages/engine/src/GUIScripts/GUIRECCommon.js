@@ -21,6 +21,7 @@ import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
 import { openPortraitWindow } from "./GUIPortraitCommon.js";
+import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
 const DEFAULT_BIOGRAPHY = 33347;
 
@@ -48,7 +49,9 @@ export function openCustomizeWindow(actor, services) {
 	const sound = bindButton(window, 1, getString(10647), () => openSoundWindow(services));
 	// The colour button exists only outside IWD2 (:77–83); its PaperDoll window is pending.
 	if (!isIWD2) {
-		const color = bindButton(window, 2, getString(10646), pending("PaperDoll.OpenPaperDollWindow"));
+		const color = bindButton(window, 2, getString(10646), () =>
+			openPaperDollWindow(services, actor, "GUIREC", colorStatsFromPC(actor)),
+		);
 		if (!exportable) color?.setState(ButtonState.DISABLED);
 	}
 	const script = bindButton(window, 3, getString(17111), () => openScriptWindow(services));

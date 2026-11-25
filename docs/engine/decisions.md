@@ -3432,3 +3432,31 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
 - **Pinned** in `gui-portrait-window.test.js`: row lookup from the current resref,
   gender-skipping cycling, Done applying `[p0M, p0S]` + `setOver(false)` + forced
   `initButtons`, window closing.
+
+## 2026-11-25 — round 1099: the PaperDoll colour editor
+
+- **PaperDoll.js** authored: `ColorStatsFromPC` (:65–74), `SaveStats`/`ResetStats`
+  (:219–229), `GetActorPaperDoll0` (:117–141 — chargen anim id 0x2000 rebuilt from
+  avprefr race + avprefc class prefix + avprefg gender, then `pdolls.2da` row
+  `0x…` column `LEVELn`; the `"*"` guess falls back to the avatar armour level +
+  `INV` and logs a missing BAM), `OpenPaperDollWindow` (:143–217, GUIREC window 21
+  with aliased controls DOLL/HAIR/SKIN/MAJOR/MINOR/DONE/CANCEL),
+  `SelectColorForPC`/`OpenColorPicker` (:231–327, GUIREC window 22, offset 1).
+- **Dug laws**: `ACTION_WINDOW_CLOSED = 0` (`GUIDefines.py:163`) is the window-level
+  `Closed` handler (`Window.cpp:31–39`) — engine `Window.setEventHandler(WindowAction.Closed)`
+  fires it exactly when a scripting ref exists. `AliasControls`/`GetControlAlias`
+  (`GUIClasses.py:210–220`) map to `viewAddAlias` + `getScriptingView(alias, windowId)`.
+- **SetBAM** is the python wrapper (`GUIClasses.py:343–344`) =
+  `SetPicture(GetSprite(resref, pal, cycle, frame))`; `GetSprite` palette law
+  (`GUIScript.cpp:3555–3562`): copy the sprite, replace palette colours **4..15**
+  with `core->GetPalette16(palidx)[0..11]` (`Palette::CopyColors(offset, begin, end)`).
+  `Button_SetAnimation` gained the same paperdoll palette path
+  (`:3621–3629`: `*pal = SetupPaperdollColours(indices, 0)` shared across the cycle).
+- **Radio law**: a radio button only toggles on the primary mouse button
+  (`Button.cpp:501–505`); `bindDictVariable` writes `PickedColor` through the toggle,
+  and the picker restores the value after the `SetVarAssoc` sweep (:311) — the
+  current band is re-selected with `ButtonState.SELECTED` (:312–314).
+- **UpdatePaperDoll** for GUIINV (:167–176): centred picture, recoloured animation
+  when the doll BAM exists. The Customize colour button opens the editor now.
+- **Pinned** in `gui-paperdoll.test.js`: picker row/offset, band re-selection,
+  toggle-then-close picking band 9, Done saving all seven colour stats.
