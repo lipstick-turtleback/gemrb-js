@@ -318,6 +318,30 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		msgWin.setFlags(hudWindowFlags, BitOp.OR);
 		actWin.setFlags(hudWindowFlags, BitOp.OR);
 	}
+	// View.AddAlias law (GUIScript.cpp:1087–1107): MessageWindow.py:28–45 aliases
+	// MSGWIN, HIDE_CUT 0, MsgSys, ACTWIN, HIDE_CUT 1, NOT_DLG 0; :56–58 OPTWIN,
+	// HIDE_CUT 2, NOT_DLG 1; PortraitWindow.py:262 PORTWIN (+ MessageWindow.py:62–63
+	// HIDE_CUT 3, NOT_DLG 2). HIDE_CUT drives the Hide-Interface toggle
+	// (Interface.cpp:749); NOT_DLG is disabled/enabled by DialogHandler
+	// (DialogHandler.cpp:112,166) so dialogue greys the action bar and side
+	// columns — engine law, no host stand-in.
+	if (msgWin) {
+		viewAddAlias(msgWin, "MSGWIN");
+		viewAddAlias(msgWin, "HIDE_CUT", 0);
+		const msgTA = msgWin.getControl?.(1);
+		if (msgTA) viewAddAlias(msgTA, "MsgSys", 0);
+	}
+	if (actWin) {
+		viewAddAlias(actWin, "ACTWIN");
+		viewAddAlias(actWin, "HIDE_CUT", 1);
+		viewAddAlias(actWin, "NOT_DLG", 0);
+	}
+	viewAddAlias(menuWin, "OPTWIN");
+	viewAddAlias(menuWin, "HIDE_CUT", 2);
+	viewAddAlias(menuWin, "NOT_DLG", 1);
+	viewAddAlias(partyWin, "PORTWIN");
+	viewAddAlias(partyWin, "HIDE_CUT", 3);
+	viewAddAlias(partyWin, "NOT_DLG", 2);
 	const bottomServices = services.bottom ?? null;
 	const messageBinding =
 		msgWin &&

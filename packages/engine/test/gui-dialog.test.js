@@ -145,13 +145,3 @@ test("CloseContinueWindow writes DialogChoose from DialogOption (GUIWORLD.py:69â
 	});
 	assert.equal(vars.DialogChoose, 5);
 });
-
-test("Dialogue hides the side columns (EE look, r1102 deviation) and restores them", () => {
-	const { optWin, portWin, svc } = makeStack();
-	DialogStarted(svc);
-	assert.equal(optWin.isVisible(), false, "menu pane hidden during dialogue");
-	assert.equal(portWin.isVisible(), false, "portrait pane hidden during dialogue");
-	DialogEnded(svc);
-	assert.equal(optWin.isVisible(), true, "menu pane restored");
-	assert.equal(portWin.isVisible(), true, "portrait pane restored");
-});

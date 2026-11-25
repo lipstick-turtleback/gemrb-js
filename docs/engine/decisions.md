@@ -3580,3 +3580,24 @@ StringSizeWidth("N. - ") + 3`, spans `ResizeHorizontal`, `SizeChanged` relayouts
 - Input mapping is unaffected: client→canvas coordinates already scale by the
   canvas rect ratio (main.js pointer handlers), so authored CHU hit-testing holds
   at any display size.
+
+## 2026-11-25 — round 1103: view aliases + NOT_DLG dialogue law; EE side-hide deviation retracted
+
+- **View alias law (GUIScript.cpp:1087–1107):** scripts resolve windows by the
+  alias they register — MessageWindow.py:28–45 adds MSGWIN, HIDE_CUT 0, MsgSys,
+  ACTWIN, HIDE_CUT 1, NOT_DLG 0; :56–58 OPTWIN, HIDE_CUT 2, NOT_DLG 1;
+  PortraitWindow.py:262 PORTWIN (MessageWindow.py:62–63 add its HIDE_CUT 3 /
+  NOT_DLG 2). The host HUD had only GAMEWIN aliased, so every
+  `GemRB.GetView("OPTWIN")` call silently returned nothing. HUD now registers the
+  exact upstream alias set.
+- **Dialogue greys, not hides:** `DialogHandler::BeginDialog/EndDialog` call
+  `ToggleViewsEnabled(false/true, "NOT_DLG")` (DialogHandler.cpp:112,166;
+  Interface.cpp:1849–1853 sets the Disabled flag). Game.cpp:1662 disables it on
+  party death. The engine seam in boot.js was a no-op; it now runs the engine's
+  own law through GUIScriptInterface.GetViews. The earlier “hide OPTWIN/PORTWIN
+  during dialogue” deviation is **retracted** — live screenshots show the
+  authored disabled look (dimmed bar + side columns), matching GemRB.
+- **Smearing pin (WindowManager.cpp:649–655):** `gui-spanselector.test.js` now
+  proves clearing dialog options dirties the window and its opaque background
+  blit erases the leftover rows (the boolean-flag emulation of the upstream
+  dirty-rectangle bubble).

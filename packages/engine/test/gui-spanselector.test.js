@@ -4,7 +4,9 @@ import test from "node:test";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { Point, Region } from "../src/core/Region.js";
+import { Window, WindowFlags } from "../src/core/GUI/Window.js";
+import { Point, Region, Size } from "../src/core/Region.js";
+import { Video } from "../src/core/Video/Video.js";
 
 const makeTextArea = () => {
 	const font = new Font(null, 10, 8);
@@ -254,4 +256,59 @@ test("TextArea selection fires the bound Select action (TextArea.h:220, DialogHa
 	ta.selectOptions.makeSelection(0);
 	assert.ok(seen.length > 2, "reselection fired the handler again");
 	assert.equal(seen.at(-1), 7, "the reselection reported the new option value");
+});
+
+test("clearing options repaints the window background (no smearing)", () => {
+	// WindowManager.cpp:649–655 calls leftover option rows "smearing": upstream
+	// bubbles the dirty rectangles up to the window (View.cpp:162–185), whose
+	// opaque background blit erases them. The port's boolean dirty flag must
+	// mark ancestors so the same repaint happens.
+	const blits = [];
+	const video = new Video({
+		createDriverDisplay: () => 0,
+		newVideoBuffer: (r) => ({
+			rect: new Region(r),
+			size: () => new Size(r.w, r.h),
+			setOrigin: () => {},
+			clear: () => {},
+		}),
+		blitSpriteNativeClipped: (spr, _src, dst) =>
+			blits.push({ name: spr?.name, x: dst.x, y: dst.y, w: dst.w, h: dst.h }),
+	});
+	video.createDisplay({ w: 855, h: 300 }, 32, false, "", false);
+	const font = new Font(null, 10, 8);
+	for (const c of "AB")
+		font.createGlyphForCharSprite(c.charCodeAt(0), {
+			Frame: new Region(0, 0, 5, 7),
+			pixels: new Uint8Array(35).fill(255),
+			getPalette: () => null,
+			hasTransparency: () => true,
+		});
+	const win = new Window(new Region(0, 570, 855, 300), WindowFlags.Borderless);
+	win.video = video;
+	win.setBackground({
+		name: "pane-bg",
+		Frame: new Region(0, 0, 808, 300),
+		pixels: new Uint8Array(808 * 300).fill(9),
+		hasTransparency: () => false,
+	});
+	const ta = new TextArea(new Region(10, 10, 800, 280), font);
+	win.addSubview(ta);
+	ta.appendText("state");
+	ta.setSelectOptions(
+		[
+			{ value: 0, text: "A" },
+			{ value: 1, text: "B" },
+		],
+		true,
+	);
+	win.draw(video);
+	blits.length = 0;
+	ta.clearSelectOptions();
+	assert.ok(win.dirty, "removing option spans dirties the window");
+	win.draw(video);
+	assert.ok(
+		blits.some((b) => b.name === "pane-bg"),
+		"the window background blit must erase the leftover option rows",
+	);
 });

@@ -67,28 +67,17 @@ export function OpenDialogButton(id, svc) {
 
 /** DialogStarted (GUIWORLD.py:49–56): force-close any top/container window,
  * reveal the GUI, mark the screen as dialog, and open the continue button.
- * Deviation (decisions.md r1102): commercial BG2:EE hides the side columns
- * (menu + portraits) while a dialogue runs; GemRB keeps them. The hide is
- * scoped to OPTWIN/PORTWIN only — the pane and action bar stay law-visible. */
-let sideVisibility = null;
+ * Side columns are DISABLED by DialogHandler::BeginDialog
+ * (DialogHandler.cpp:112 — ToggleViewsEnabled(false, "NOT_DLG")), the upstream
+ * law; no visibility deviation here. */
 export function DialogStarted(svc) {
 	closeTopWindow(svc);
 	closeContainerWindow(svc);
 	setGameGUIHidden(svc.game, false);
-	sideVisibility = {
-		OPTWIN: svc.getView?.("OPTWIN", 0)?.isVisible?.() ?? true,
-		PORTWIN: svc.getView?.("PORTWIN", 0)?.isVisible?.() ?? true,
-	};
-	for (const name of ["OPTWIN", "PORTWIN"]) svc.getView?.(name, 0)?.setVisible(false);
 	// GemRB.GameSetScreenFlags(GS_DIALOG, OP_OR) drives the pane sizing through
 	// the game's control status (MessageWindow.UpdateControlStatus reads it).
 	svc.game?.setControlStatus(GS.DIALOG, BitOp.OR);
 	continueWindow = OpenDialogButton(9, svc);
-	// The hide runs AFTER OpenDialogButton: raising focus to OPTWIN/PORTWIN
-	// re-shows them (FocusWindow → OrderFront, WindowManager.cpp:161–181), so
-	// hiding first would be undone. EE keeps the dialogue area clear of the
-	// side columns.
-	for (const name of ["OPTWIN", "PORTWIN"]) svc.getView?.(name, 0)?.setVisible(false);
 }
 
 /** NextDialogState (GUIWORLD.py:74–79): hide the button while player options
@@ -107,12 +96,6 @@ export function NextDialogState(svc) {
  * global hotkey (console keys must not fire it later), and close it. */
 export function DialogEnded(svc) {
 	svc.updateActionBar?.();
-	// r1102 deviation: restore the side columns to their pre-dialogue state.
-	if (sideVisibility) {
-		svc.getView?.("OPTWIN", 0)?.setVisible(sideVisibility.OPTWIN);
-		svc.getView?.("PORTWIN", 0)?.setVisible(sideVisibility.PORTWIN);
-		sideVisibility = null;
-	}
 	if (!continueWindow) return;
 	continueWindow.getControl?.(0)?.setHotKey?.(null, 0, true);
 	continueWindow.close?.();

@@ -75,6 +75,7 @@ import {
 	setFontConfigResRefs,
 	summonCreature,
 	swapoutArea,
+	toggleViewsEnabled,
 	updateTimers,
 	writeCharacter,
 	writeGame,
@@ -2776,7 +2777,11 @@ export async function bootEngine({
 				dialogEvents.onEvent?.(ev);
 			},
 			setCircleSize: (actor) => actor?.setCircleSize?.(),
-			toggleViewsEnabled: () => {}, // host view seam (no-op interim)
+			// Interface::ToggleViewsEnabled (Interface.cpp:1849–1853) — DialogHandler
+			// disables/enables the NOT_DLG group around a dialogue
+			// (DialogHandler.cpp:112,166); the views live on the host's WindowManager,
+			// reached through the engine's own alias law (GUIScriptInterface.cpp:45–57).
+			toggleViewsEnabled: (enabled, group) => toggleViewsEnabled(enabled, group),
 			setCutSceneMode: (mode) => gameControl.setCutSceneMode(mode),
 			setEventFlag: () => {},
 			hasMessageArea: () => true,
