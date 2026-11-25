@@ -1025,3 +1025,137 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 		"donor feedback text",
 	);
 });
+
+test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		ButtonState,
+		CHUImporter,
+		createWindowFromChu,
+		extToType,
+		getScriptingView,
+		IE,
+		openStoreWindow,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		STRING_FLAGS,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+		ControlAction,
+	} = await import("@grb/engine");
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	const factory = new CHUImporter({
+		windowManager: manager,
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getButtonFont: () => null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature: eng.gameData.services.hasFeature,
+		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+	});
+	manager.setGUIFactory(factory);
+
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		chu,
+		chu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	eng.game.selectPCSingle(fighter.InParty);
+	eng.game.addGold(1000);
+
+	const session = await eng.openStoreSession("GORCH");
+	getScriptingView("GUISTORE", 8)?.close();
+	getScriptingView("GUISTORE", 3)?.close();
+	getScriptingView("WIN_TOP", 0)?.close();
+	getScriptingView("WIN_STORE", 0)?.close();
+
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		session,
+		storeRef: "GORCH",
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) =>
+			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
+		getPC: () => eng.game.getSelectedPCSingle(),
+		getBackpack: () => eng.slotLayout().backpack,
+		gamePause: (mode = 0, flags = 0) => {
+			if (mode === 3) return eng.isPaused() ? 1 : 0;
+			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+			return eng.isPaused() ? 1 : 0;
+		},
+		leaveStore: () => {},
+		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
+		applySpell: (ref, target, caster, level) =>
+			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
+		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
+		getActorById: (id) => eng.game.getActorByGlobalID?.(id) ?? null,
+		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
+	};
+
+	const bar = openStoreWindow(svc);
+	assert.equal(bar?.windowId, 3, "service bar");
+	// Tavern StoreButtons (GUIScript.cpp:7072–7078): Drink is the mandatory first action.
+	const rumour = getScriptingView("WIN_TOP", 0);
+	assert.equal(rumour?.windowId, 8, "rumour pane opened as the tavern's first service");
+	assert.equal(bar.frame.y, rumour.frame.y + rumour.frame.h, "bar snaps under the rumour pane");
+	assert.equal(rumour.getControl(11)?.queryText?.(), eng.getString(14144), "rumours label");
+	assert.equal(rumour.getControl(12)?.state, ButtonState.LOCKED, "tavern quality image locked");
+	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "drinks radio selected");
+
+	const drink = session.store.getDrink(0);
+	assert.ok(drink, "the tavern sells drinks");
+	// ITEMNAMECOST (10162) renders "<name>—<price> GP" from the row's tokens;
+	// update() runs row-by-row, so tokens resolve against this row at draw time.
+	assert.ok(
+		rumour.getControl(0)?.text.includes(eng.getString(drink.DrinkName)),
+		"row label carries the drink name",
+	);
+	assert.ok(
+		rumour.getControl(0)?.text.includes(String(drink.Price)),
+		"row label carries the price",
+	);
+
+	const goldBefore = eng.game.partyGold;
+	const intoxBefore = fighter.getStat(IE.IE_INTOXICATION);
+	rumour.getControl(0).performAction(ControlAction.Click);
+	assert.equal(eng.game.partyGold, goldBefore - drink.Price, "GulpDrink charges the drink");
+	// GulpDrink raises intoxication by the drink's Strength (GUISTORE.py:1922–1924);
+	// SetPlayerStat clamps to the stats-table max, so only the increase is pinned.
+	assert.ok(fighter.getStat(IE.IE_INTOXICATION) > intoxBefore, "intoxication rises");
+});

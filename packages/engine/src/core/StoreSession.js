@@ -32,7 +32,12 @@ export function storeFromRecord(rec, name = "", itemServices = null) {
 	s.AvailableRooms = rec.roomFlags;
 	s.RoomPrices = [...rec.roomPrices];
 	s.purchased_categories = [...rec.purchasedCategories];
-	s.drinks = rec.drinks.map((d) => ({ ...d, Price: d.price, DrinkName: d.nameStrRef }));
+	s.drinks = rec.drinks.map((d) => ({
+		...d,
+		Price: d.price,
+		DrinkName: d.nameStrRef,
+		Strength: d.strength, // STODrink::Strength (Store.h:103) — GulpDrink law
+	}));
 	s.cures = rec.cures.map((c) => ({ CureResRef: c.resref, Price: c.price }));
 	s.DrinksCount = s.drinks.length;
 	s.CuresCount = s.cures.length;

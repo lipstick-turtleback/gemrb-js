@@ -2945,3 +2945,36 @@ fixed to `appendText` with a WARNING when the control is missing.
 opens GUISTORE:9 with the bar snapped below, entry "0" → Donate disabled, plus
 → 1 → enabled, Donate deducts gold and the donor-feedback text lands in the
 textarea.
+
+## 2026-11-25 — round 1077: the tavern rumour pane lands (GUISTORE.py:806–888, 1906–1930)
+
+**Rumour wiring (rule 13).** `bindStoreRumourWindow` + `openStoreRumourWindow`
+port InitStoreRumourWindow (:806–847 — `WINRUMOR` alias, textarea 11 seeded
+with strref 14144, the tavern quality image `TVRNQUL{(Flags>>9)&3}` locked on
+control 12 (:827–831), the scrollbar unhidden as "falsely linked to a TextArea"
+(:833–835), scroll range `DrinkCount - 5` (:842)), UpdateStoreRumourWindow
+(:849–886 — `UpdateStoreCommon`, `ItemButtonCount + 1` drink rows, ITEMNAME/
+ITEMCOST tokens rendered by strref 10162, empty rows disabled) and GulpDrink
+(:1906–1930 — autoscroll textarea, the >80 intoxication refusal with `toodrunk`
+10832, the `drinktoocostly` 11049 error window, gold deduction,
+`IE_INTOXICATION += Drink.Strength`, `GetRumour(Strength, TavernRumour)`,
+`DEF_DRUNK`).
+
+**Law digs (rule 10).** EE `ItemButtonCount = 6` (`GUISTORE.py:44–47`) so a
+tavern shows 7 drink rows; control 5 is BOTH the scrollbar and drink row 5 in
+GUISTORE:8 — rows must be built before the scroll wiring, or `setValue` fires
+the scroll callback into an uninitialized row table. `SetPlayerStat` clamps to
+the stats-table max (`Scriptable.cpp`), so the >80 `toodrunk` branch is
+unreachable on BG2-era intoxication ranges; the pin asserts the increase, not
+the refusal. `storeFromRecord` had dropped the drink `strength` field — mapped
+to `STODrink.Strength` (`Store.h:103`).
+
+Deviations: upstream `Window.DeleteControl` (:820–823, BG1 price labels) has no
+C++ binding in the oracle checkout to port; the engine hides those labels
+instead. Heal rows now also scroll (the `SetupScrollBar` callback, :727–735),
+which earlier rounds left unwired.
+
+`gui-inventory.test.js` gained the stock BG2:EE tavern pin: GORCH opens
+GUISTORE:8 as its first service (Drink is the mandatory tavern action in the
+StoreButtons table), bar snapped below, rumours label, locked quality image,
+row name+cost, gold deduction, intoxication increase.

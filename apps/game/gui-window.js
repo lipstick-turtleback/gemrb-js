@@ -794,6 +794,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		applySpell: (ref, target, caster, level) =>
 			eng.scriptRuntime?.applySpell?.(ref, target, caster, level),
 		getActorById: (id) => eng.game?.getActorByGlobalID?.(id) ?? null,
+		// GemRB.GetRumour (GUIScript.cpp:7815–7831) behind Interface::GetRumour
+		// (Interface.cpp:3551–3569) — tavern/donate rumour generation.
+		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// GemRB.RevealArea (GUIScript.cpp:10042–10054) — ExploreMapChunk on the
 		// current area's searchmap; the farsight reveal behind GUIMA.py:RevealMap.
 		revealArea: (x, y, radius, flags) => {

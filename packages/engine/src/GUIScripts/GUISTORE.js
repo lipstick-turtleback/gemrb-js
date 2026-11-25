@@ -779,6 +779,11 @@ export function bindStoreHealWindow(win, footer, svc) {
 	heal.setAction(ControlAction.Click, () => buyHeal(svc));
 	heal.setDisabled(true);
 	priceLabel.setText("0");
+	// SetupScrollBar's callback (:727–735): scrolling shifts the cure rows.
+	bar?.setAction(ControlAction.ValueChange, () => {
+		svc.setVar?.("TopIndex", bar.value);
+		update();
+	});
 
 	const rowButtons = Array.from({ length: rows }, (_, i) => {
 		const button = win.getControl(8 + i);
@@ -1045,6 +1050,129 @@ export function openStoreDonateWindow(svc, button = null) {
 	return window;
 }
 
+/** bindStoreRumourWindow (GUISTORE.py:806–847 init, :849–886 update,
+ * :1906–1930 GulpDrink; BG2 ids: textarea 11, tavern quality 12, scrollbar 5,
+ * drink rows 0..ItemButtonCount, title 0x10000011, gold 0x10000012). */
+export function bindStoreRumourWindow(win, footer, svc) {
+	const { session, getString } = svc;
+	const rows = svc.isEE ? 6 : 4; // ItemButtonCount (GUISTORE.py:44–47)
+	viewAddAlias(win, "WINRUMOR", 0, false);
+	const textarea = win.getControl(11);
+	const quality = win.getControl(12);
+	const bar = win.getControl(5);
+	// Upstream deletes the BG1 price labels (:820–823); the engine Window has
+	// no DeleteControl binding upstream to port, so the labels are hidden.
+	for (let i = 0; i < 5; i++) win.getControl(0x10000005 + i)?.setVisible(false);
+	if (textarea) textarea.setText(getString(14144));
+	else Log(LogLevel.WARNING, "GUISTORE", "Rumour window has no textarea control 11");
+	if (quality) {
+		// Tavern quality image (:827–831): TVRNQUL0–3 chosen by flags bits 9–10.
+		setSprites(svc.gs, quality, `TVRNQUL${(session.store.Flags >> 9) & 3}`, 0, 0, 0, 0, 0);
+		quality.setState(ButtonState.LOCKED);
+	}
+	bar?.setVisible(true); // "falsely linked to a TextArea" (:833–835)
+	setupScrollBar(bar, session.store.drinks.length - 5); // upstream scroll law (:842)
+
+	// Control 5 is BOTH the scrollbar and drink row 5 in the EE CHU (the same
+	// "falsely linked" quirk upstream lives with), so rows must exist before the
+	// scroll wiring can fire.
+	const rowButtons = Array.from({ length: rows + 1 }, (_, i) => {
+		const button = win.getControl(i);
+		button.setValue(i);
+		button.setAction(ControlAction.Click, () => gulpDrink(svc, i));
+		return button;
+	});
+
+	bar?.setAction(ControlAction.ValueChange, () => {
+		svc.setVar?.("TopIndex", bar.value);
+		update();
+	});
+
+	function update() {
+		if (session.store.StoreName !== -1)
+			win.getControl(0x10000011).setText(getString(session.store.StoreName).toUpperCase());
+		win.getControl(0x10000012).setText(String(svc.game?.partyGold ?? 0));
+		const top = Number(svc.getVar?.("TopIndex") ?? 0);
+		for (const [i, button] of rowButtons.entries()) {
+			const drink = session.store.getDrink(top + i);
+			if (drink) {
+				svc.setToken?.("ITEMNAME", getString(drink.DrinkName));
+				svc.setToken?.("ITEMCOST", String(drink.Price));
+				button.setText(getString(10162));
+				button.setState(ButtonState.ENABLED);
+			} else {
+				button.setText("");
+				button.setDisabled(true);
+			}
+		}
+	}
+
+	function gulpDrink(svcInner, row) {
+		if (textarea) {
+			textarea.setFlags(TextAreaFlags.AutoScroll, BitOp.OR);
+		} else {
+			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: rumour window has no textarea control 11");
+		}
+		const pc = svcInner.getPC?.();
+		if (!pc) {
+			Log(LogLevel.WARNING, "GUISTORE", "GulpDrink: no selected PC");
+			return;
+		}
+		const intox = pc.getStat(IE.IE_INTOXICATION) ?? 0;
+		if (intox > 80) {
+			// Too drunk (:1913–1916): the drink is refused, no gold is spent.
+			if (textarea) {
+				textarea.appendText(getString(10832));
+				textarea.appendText("\n\n");
+			}
+			return;
+		}
+		const index = Number(svcInner.getVar?.("TopIndex") ?? 0) + row;
+		const drink = session.store.getDrink(index);
+		if (!drink) {
+			Log(LogLevel.WARNING, "GUISTORE", `GulpDrink: no drink at index ${index}`);
+			return;
+		}
+		const gold = svcInner.game?.partyGold ?? 0;
+		if (gold < drink.Price) {
+			showStoreError(svcInner, getString(11049)); // drinktoocostly
+			return;
+		}
+		svcInner.session?.buyDrink?.(index);
+		// GulpDrink law (:1922–1924): intoxication rises by the drink's Strength.
+		pc.setBase(IE.IE_INTOXICATION, intox + drink.Strength);
+		const text = svcInner.getRumour?.(drink.Strength, session.store.RumoursTavern ?? "") ?? -1;
+		if (text > -1 && textarea) {
+			textarea.appendText(getString(text));
+			textarea.appendText("\n\n");
+		}
+		svcInner.playSound?.(DS.DS_DRUNK);
+		update();
+	}
+
+	update();
+	return { selectPC: update };
+}
+
+/** OpenStoreRumourWindow (GUISTORE.py:887–888). */
+export function openStoreRumourWindow(svc, button = null) {
+	let bound = null;
+	const window = createTopWinLoader(
+		svc,
+		8,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			bound = bindStoreRumourWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		() => bound?.selectPC(),
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
 /** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
 export function openStoreStealWindow(svc, button = null) {
 	const window = createTopWinLoader(
@@ -1097,7 +1225,8 @@ export function openStoreWindow(svc) {
 			tab !== "steal" &&
 			tab !== "identify" &&
 			tab !== "cures" &&
-			tab !== "donate"
+			tab !== "donate" &&
+			tab !== "drinks"
 		) {
 			Log(
 				LogLevel.WARNING,
@@ -1118,7 +1247,9 @@ export function openStoreWindow(svc) {
 						? openStoreHealWindow(svc)
 						: tab === "donate"
 							? openStoreDonateWindow(svc)
-							: openStoreShoppingWindow(svc),
+							: tab === "drinks"
+								? openStoreRumourWindow(svc)
+								: openStoreShoppingWindow(svc),
 		);
 		if (!topwin) return null;
 		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
