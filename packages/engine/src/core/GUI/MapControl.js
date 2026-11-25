@@ -83,21 +83,32 @@ export class MapControl extends Control {
 	}
 
 	/** DrawFog (MapControl.cpp:45–68) — black dots on the unexplored cells. The loop
-	 * divides by mosRgn (not rgn) upstream; callers always pass mosRgn. */
+	 * divides by mosRgn (not rgn) upstream; callers always pass mosRgn.
+	 * Deviation (perf, forced by JS): upstream accumulates `std::vector<BasePoint>`
+	 * (contiguous 2-int rows); the JS equivalent is a packed Int32Array of x,y pairs
+	 * instead of 300k+ Point objects per repaint, and the scanline runs are emitted
+	 * in row order so the video seam can batch them into fill spans
+	 * (SDL20Video.cpp:651–663 draws the vector as points). */
 	drawFog(video, rgn) {
 		if (!this.MyMap) return;
 		const mapsize = this.MyMap.getSize();
-		const points = [];
+		const points = new Int32Array(rgn.w * rgn.h * 2);
+		let n = 0;
+		// Upstream passes gameP by value each cell; a reused scratch point is the
+		// JS equivalent of that stack copy.
+		const gameP = new Point();
 		for (let py = 0; py < rgn.h; py++) {
-			const gameY = Math.trunc((py * mapsize.h) / this.mosRgn.h);
+			gameP.y = Math.trunc((py * mapsize.h) / this.mosRgn.h);
 			for (let px = 0; px < rgn.w; px++) {
-				const gameX = Math.trunc((px * mapsize.w) / this.mosRgn.w);
-				if (!this.MyMap.isExplored(new Point(gameX, gameY))) {
-					points.push(new Point(px + rgn.origin.x, py + rgn.origin.y));
+				gameP.x = Math.trunc((px * mapsize.w) / this.mosRgn.w);
+				if (!this.MyMap.isExplored(gameP)) {
+					points[n] = px + rgn.origin.x;
+					points[n + 1] = py + rgn.origin.y;
+					n += 2;
 				}
 			}
 		}
-		video.drawPoints(points, ColorBlack);
+		video.drawPoints(points.subarray(0, n), ColorBlack);
 	}
 
 	/** ConvertPointToGame (MapControl.cpp:70–82). */

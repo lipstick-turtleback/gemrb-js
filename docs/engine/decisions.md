@@ -3625,3 +3625,21 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   `game.controlStatus & CS_PARTY_AI`. The chip look is the authored GUIBTACT
   frames 46–49 (`PortraitWindow.py:289–290`); EE ships those chips taller than
   the classic frames — kept faithful, polish later by override.
+
+## 2026-11-25 — round 1105: map-page fog perf (the 5fps culprit)
+
+- **Measured cause:** `MapControl::DrawFog` (MapControl.cpp:45–68) walks every pixel
+  of the small-map MOS (~1M cells). The port allocated a `Point` object per unexplored
+  cell (~991k/frame) and the canvas seam drew each with a separate `fillRect` —
+  125 ms per `drawWindows` call ⇒ ~5 fps with the map page open. The redraw every
+  frame is _authentic_: `View::NeedsDraw` returns true for animated views
+  (View.cpp:96–104) and MapControl is animated (actor dots move — pinned in
+  `gui-map-control.test.js`).
+- **Ported shape law:** upstream accumulates `std::vector<BasePoint>` — contiguous
+  row-major 2-int storage. JS equivalent = a packed `Int32Array` of (x,y) pairs;
+  the reused scratch game-position point mirrors the C++ stack copy. No algorithm
+  change: same divide-by-mosRgn mapping, same row order
+  (gui-map-control.test.js now pins the packed row-major output).
+- **Platform seam (rule 13, video boundary):** `drawPointsImp` (SDL20Video.cpp:651–663)
+  batches contiguous same-row runs into one `fillPx` span; identical pixels, same
+  order. 125 ms → 5 ms per frame on the fixed 1024×768 frame, live-measured.

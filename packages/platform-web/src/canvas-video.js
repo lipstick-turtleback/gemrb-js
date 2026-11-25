@@ -502,11 +502,34 @@ export function createCanvasVideo(canvas, opts = {}) {
 			primitive(color, flags, (ctx, replace) => fillPx(ctx, replace, p.x, p.y, 1, 1));
 		},
 
-		/** DrawPointsImp (SDL20Video.cpp:651–663). */
+		/** DrawPointsImp (SDL20Video.cpp:651–663). SDL blits the contiguous point
+		 * vector; a per-pixel canvas fillRect is 300k+ calls for the map-page fog,
+		 * so contiguous runs (row-major, as MapControl::DrawFog emits) collapse into
+		 * one fill span per run — same pixels, same order. Accepts packed x,y pairs
+		 * (typed array) or {x,y} objects. */
 		drawPointsImp(points, color, flags) {
 			if (!points.length) return;
 			primitive(color, flags, (ctx, replace) => {
-				for (const p of points) fillPx(ctx, replace, p.x, p.y, 1, 1);
+				const flat = typeof points[0] === "number";
+				let runY = -1;
+				let runStart = 0;
+				let runLen = 0;
+				const flush = () => {
+					if (runLen) fillPx(ctx, replace, runStart, runY, runLen, 1);
+				};
+				for (let i = 0; i < points.length; i += flat ? 2 : 1) {
+					const x = flat ? points[i] : points[i].x;
+					const y = flat ? points[i + 1] : points[i].y;
+					if (y === runY && x === runStart + runLen) {
+						runLen++;
+						continue;
+					}
+					flush();
+					runY = y;
+					runStart = x;
+					runLen = 1;
+				}
+				flush();
 			});
 		},
 

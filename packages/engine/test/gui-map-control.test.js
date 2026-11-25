@@ -201,13 +201,17 @@ test("DrawFog paints black points for unexplored cells (MapControl.cpp:45–68)"
 	control.drawFog(video, control.mosRgn);
 	const points = video.calls[0].points;
 	assert.equal(video.calls[0].color, ColorBlack);
+	assert.ok(points instanceof Int32Array, "packed x,y pairs, the JS shape of vector<BasePoint>");
+	const pairs = [];
+	for (let i = 0; i < points.length; i += 2) pairs.push([points[i], points[i + 1]]);
 	assert.deepEqual(
-		points.map((p) => [p.x, p.y]),
+		pairs,
 		[
 			[1, 0],
 			[0, 1],
 			[1, 1],
 		],
+		"row-major runs, so the video seam can batch them into fill spans",
 	);
 });
 
