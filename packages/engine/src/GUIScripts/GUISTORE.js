@@ -3,22 +3,32 @@
 
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
+import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 } from "../core/GUI/TextSystem/Font.js";
-import { ModalShadow } from "../core/GUI/Window.js";
+import { ViewFlags } from "../core/GUI/View.js";
+import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
 import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
+import { Region } from "../core/Region.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { DS } from "../includes/defsounds.js";
 import { IE } from "../includes/ie_stats.js";
 import { setItemIcon, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
+import { createTopWinLoader, openWindowOnce } from "./GUICommonWindows.js";
 import { createButtonLabel, setEncumbranceLabels } from "./InventoryCommon.js";
+
+/** GUICommonWindows.getView (GUICommonWindows.js:63–65) — alias lookup first,
+ * then the host svc seam. */
+function view(name, svc) {
+	return getScriptingView(name, 0) ?? svc?.getView?.(name, 0) ?? null;
+}
 
 /** SetupScrollBar's SetVarAssoc (GUISTORE.py:104–105): the bar value is the
  * top-index GUI variable, seeded to 0 while the GUI dictionary is unbound. */
@@ -282,7 +292,9 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const backpack = win.getControl(44);
 	const number = svc.getFont("NUMBER");
 
-	bindStoreFooter(footer, svc, () => win.close());
+	// GUISTORE.py binds the footer radio bar in OpenStoreWindow (:239–257), after
+	// the store bar exists; a loader without it binds later (deviation noted).
+	if (footer) bindStoreFooter(footer, svc, () => win.close());
 	createButtonLabel(backpack, 0x10000043, number, "", IE_FONT_ALIGN_TOP);
 	createButtonLabel(backpack, 0x10000044, number, "", IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_BOTTOM);
 	win.getControl(50).setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -463,4 +475,164 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 			refresh();
 		},
 	};
+}
+
+/** GUISTORE.py:97–102 — StoreWindowPlacement: BG2/BG2EE centers the store bar;
+ * IWD2 puts it at the top. */
+function storeWindowPlacement(svc) {
+	return svc?.isIWD2
+		? WindowPosition.Hmid | WindowPosition.Top
+		: WindowPosition.Hmid | WindowPosition.Vmid;
+}
+
+/** PositionStoreWinRelativeTo (GUISTORE.py:146–162) — the service window sits
+ * above the store bar, which snaps below it (IWD2 overlaps instead).
+ * Deviation: upstream's zero-size escape button (CreateButton(99,0,0,0,0)) has
+ * no engine CreateButton port yet; the host keymap already closes top windows
+ * on Escape. */
+function positionStoreWinRelativeTo(topwin) {
+	if (!storeWindow) return;
+	const frame = new Region(
+		topwin.frame.x,
+		topwin.frame.y,
+		storeWindow.frame.w,
+		storeWindow.frame.h,
+	);
+	if (!svcIsIWD2()) frame.y = topwin.frame.y + topwin.frame.h;
+	storeWindow.setFrame(frame);
+}
+
+let storeWindow = null;
+let storeTab = "buy";
+let storeSvc = null;
+
+function svcIsIWD2() {
+	return Boolean(storeSvc?.isIWD2);
+}
+
+/** OpenStoreShoppingWindow (GUISTORE.py:468) + InitStoreShoppingWindow's WINSHOP
+ * alias (:282–287). The selection handler is UpdateStoreShoppingWindow's party
+ * rebind, exposed by bindStoreShoppingWindow's returned selectPC(). */
+export function openStoreShoppingWindow(svc, button = null) {
+	let bound = null;
+	const window = createTopWinLoader(
+		svc,
+		2,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			viewAddAlias(win, "WINSHOP", 0, true);
+			bound = bindStoreShoppingWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		() => bound?.selectPC(),
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
+/** OpenStoreStealWindow (GUISTORE.py:632), BG2 ids handled inside the bind. */
+export function openStoreStealWindow(svc, button = null) {
+	const window = createTopWinLoader(
+		svc,
+		6,
+		"GUISTORE",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(win) => {
+			bindStoreStealWindow(win, svc.getView?.("WIN_STORE") ?? null, svc);
+			positionStoreWinRelativeTo(win);
+		},
+		null,
+		false,
+		storeWindowPlacement(svc),
+	)(button);
+	return window;
+}
+
+/** OpenStoreWindow (GUISTORE.py:166–260), BG2/EE law. svc carries the store
+ * session (`svc.session`), getPC, getBackpack, loadWindow, getView, setVar,
+ * gamePause, leaveStore, and optionally reopenInventory. The service bar (GUISTORE:3)
+ * loads after the top window so the placement snap (PositionStoreWinRelativeTo,
+ * :146–162) lands; footer tabs re-run the service law through openService.
+ * Deviation (rule 12): the identify/heal/donate/rumour/rent windows are not
+ * ported yet — those footer tabs log and leave the current service open. */
+export function openStoreWindow(svc) {
+	const store = svc.session?.store ?? null;
+	if (!store) {
+		Log(LogLevel.ERROR, "GUISTORE", "OpenStoreWindow: no store session on svc");
+		return null;
+	}
+	storeSvc = svc;
+	storeTab = svc.tab ?? "buy";
+	const inventory = view("WIN_INV", svc) ?? null;
+
+	// ChangeStoreView (GUISTORE.py:172–180): focus the top window, live portraits.
+	const changeView = (fn) => {
+		const top = view("WIN_TOP", svc);
+		top?.focus?.();
+		view("PORTWIN", svc)?.setDisabled(false);
+		return fn();
+	};
+
+	const openService = (tab) => {
+		// Re-selecting the current service keeps the window; a fresh open still loads.
+		if (tab === storeTab && view("WIN_TOP", svc)) return view("WIN_TOP", svc);
+		if (tab !== "buy" && tab !== "steal") {
+			Log(
+				LogLevel.WARNING,
+				"GUISTORE",
+				"OpenStoreWindow: service '{}' is not ported yet; staying on '{}'",
+				tab,
+				storeTab,
+			);
+			return null;
+		}
+		storeTab = tab;
+		const topwin = changeView(() =>
+			tab === "steal" ? openStoreStealWindow(svc) : openStoreShoppingWindow(svc),
+		);
+		if (!topwin) return null;
+		if (storeWindow) bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), tab);
+		return topwin;
+	};
+	svc.openService = openService;
+
+	const topwin = openService(storeTab);
+	if (!topwin) return null;
+
+	// repmodst rides the session price law (boot.openStoreSession); storespl and
+	// the temple tables belong to the heal increment (deviation above).
+	if (!inventory) svc.gamePause?.(1, 3); // GUISTORE.py:202–204
+	svc.setVar?.("Action", 0);
+
+	storeWindow = svc.loadWindow?.(3, "GUISTORE", storeWindowPlacement(svc)) ?? null;
+	if (!storeWindow) {
+		Log(LogLevel.ERROR, "GUISTORE", "OpenStoreWindow: the GUISTORE:3 bar is unavailable");
+		return null;
+	}
+	storeWindow.setFlags(ViewFlags.IgnoreEvents, BitOp.OR); // GUISTORE.py:218
+	viewAddAlias(storeWindow, "WIN_STORE", 0, true); // :222
+	positionStoreWinRelativeTo(topwin);
+
+	view("OPTWIN", svc)?.setDisabled(true); // GUISTORE.py:225–227
+	bindStoreFooter(storeWindow, svc, () => closeStoreWindow(svc), storeTab);
+	return storeWindow;
+}
+
+/** CloseStoreWindow (GUISTORE.py:112–137). */
+export function closeStoreWindow(svc) {
+	if (storeWindow) {
+		storeWindow.close();
+		storeWindow = null;
+	}
+	svc.leaveStore?.(svc.storeRef ?? "");
+	view("OPTWIN", svc)?.setDisabled(false);
+	view("PORTWIN", svc)?.setDisabled(false);
+	if (view("WIN_INV", svc)) svc.reopenInventory?.();
+	else {
+		svc.gamePause?.(0, 3);
+		const top = view("WIN_TOP", svc);
+		top?.close?.();
+	}
 }

@@ -621,3 +621,128 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 	assert.equal(actions.isVisible(), true);
 	assert.equal(messages.isVisible(), true);
 });
+
+test("BG2:EE stock GUISTORE opens the service bar under the shopping top window", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const {
+		BitOp,
+		ButtonState,
+		CHUImporter,
+		extToType,
+		getScriptingView,
+		openStoreWindow,
+		parseChu,
+		SV_HEIGHT,
+		SV_WIDTH,
+		viewAddAlias,
+		WindowFlags,
+		WindowManager,
+		WindowPosition,
+		createWindowFromChu,
+		ControlAction,
+	} = await import("@grb/engine");
+	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
+
+	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
+	const events = new EventMgr({ windowManager: manager, getMilliseconds: () => 0 });
+	manager.setEventMgr(events);
+	viewAddAlias(manager.gameWin, "GAMEWIN", 0, true);
+	const factory = new CHUImporter({
+		windowManager: manager,
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getButtonFont: () => null,
+		getBackgroundSprite: eng.cache.peekMosSprite,
+		getAnimationFactory: eng.cache.peekBamFactory,
+		hasFeature: eng.gameData.services.hasFeature,
+		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
+	});
+	manager.setGUIFactory(factory);
+
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIW10", extToType("chu")), "GUIW10");
+	const menu = createWindowFromChu(
+		chu,
+		chu.windows.findIndex((w) => w.windowId === 0),
+		{
+			windowManager: manager,
+			getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+			getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+			getButtonFont: () => null,
+			getBackgroundSprite: eng.cache.peekMosSprite,
+			getAnimationFactory: eng.cache.peekBamFactory,
+			hasFeature: eng.gameData.services.hasFeature,
+		},
+	);
+	menu.setPosition(WindowPosition.Left | WindowPosition.Vmid);
+	menu.setFlags(WindowFlags.Borderless, BitOp.OR);
+	viewAddAlias(menu, "OPTWIN", 0, true);
+
+	const fighter = eng.createPartyMember({ classId: 2, level: 5, name: "FIGHTER" });
+	eng.game.joinParty(fighter);
+	eng.game.selectPCSingle(fighter.InParty);
+
+	const session = await eng.openStoreSession("ROGER");
+	// Clear stale GUISTORE aliases left by the harness binds above (Window.cpp:38–39).
+	getScriptingView("GUISTORE", 2)?.close();
+	getScriptingView("GUISTORE", 3)?.close();
+	getScriptingView("GUISTORE", 6)?.close();
+	getScriptingView("WIN_TOP", 0)?.close();
+	getScriptingView("WIN_STORE", 0)?.close();
+
+	const svc = {
+		gs: eng.guiScript,
+		game: eng.game,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		isEE: true,
+		session,
+		tab: "buy",
+		storeRef: "ROGER",
+		getVar: (name) => eng.guiScript.getVar(name),
+		setVar: (name, value) => eng.guiScript.setVar(name, value),
+		setToken: (name, value) => eng.guiScript.setToken(name, value),
+		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
+		getFont: (ref) => eng.cache.peekBamFont?.(ref) ?? null,
+		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
+		getView: (name) =>
+			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
+		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
+		getPC: () => eng.game.getSelectedPCSingle(),
+		getBackpack: () => eng.slotLayout().backpack,
+		gamePause: (mode = 0, flags = 0) => {
+			if (mode === 3) return eng.isPaused() ? 1 : 0;
+			eng.setPause(mode === 1, { quiet: Boolean(flags & 1), forced: Boolean(flags & 2) });
+			return eng.isPaused() ? 1 : 0;
+		},
+		leaveStore: () => {},
+	};
+
+	const bar = openStoreWindow(svc);
+	assert.equal(bar?.windowId, 3, "GUISTORE service bar");
+	const shop = getScriptingView("WIN_TOP", 0);
+	assert.equal(shop?.windowId, 2, "shopping window is the top window");
+	// PositionStoreWinRelativeTo (GUISTORE.py:146–162): the bar snaps below the shop.
+	assert.equal(bar.frame.y, shop.frame.y + shop.frame.h, "bar sits under the service window");
+	assert.equal(eng.isPaused(), true, "a store with no inventory open pauses (GUISTORE.py:202)");
+	assert.equal(menu.isDisabled(), true, "the menu is dimmed while shopping (GUISTORE.py:225)");
+	assert.equal(bar.getControl(0)?.text, eng.getString(11973), "Done label");
+	assert.equal(bar.getControl(1)?.state, ButtonState.SELECTED, "buy radio selected");
+	assert.ok(shop.getControl(0x10000003)?.text, "store name label");
+
+	// Roger's footer radios: 1=buy, 2=identify (unported → stays), 3=steal.
+	bar.getControl(2).performAction(ControlAction.Click);
+	assert.equal(getScriptingView("WIN_TOP", 0)?.windowId, 2, "identify is not ported yet");
+	// Steal tab (GUISTORE.py:632): the top window becomes GUISTORE:6.
+	bar.getControl(3).performAction(ControlAction.Click);
+	const steal = getScriptingView("WIN_TOP", 0);
+	assert.equal(steal?.windowId, 6, "steal window opened");
+	assert.equal(bar.frame.y, steal.frame.y + steal.frame.h, "bar follows the service window");
+
+	// CloseStoreWindow (GUISTORE.py:112–137): unpause, menu live, windows gone.
+	bar.getControl(0).performAction(ControlAction.Click);
+	assert.equal(getScriptingView("WIN_STORE", 0), null);
+	assert.equal(getScriptingView("WIN_TOP", 0), null);
+	assert.equal(menu.isDisabled(), false);
+	assert.equal(eng.isPaused(), false);
+});

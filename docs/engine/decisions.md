@@ -2825,3 +2825,35 @@ World Map button opens GUIWMAP:0 behind the top-window law (control 4 replaced
 with the `WorldMapControl`, GUIMA.py:103), EE scroll button 11 lands unpressed
 (GUIMA.py:134–142), the pane does not pause, and Done reopens the map page
 (GUIMA.py:163–167).
+
+## 2026-11-25 — round 1073: the authored store pane opens on the HUD (GUISTORE.py:166–260 dug)
+
+**Store wiring (rule 13).** `openBag`, `eng.onStoreOpen` (StartStore /
+EF_OPENSTORE) and `gameUI.onRequestStore` now route through
+`hudCanvas.openStore(ref)` → engine `openStoreWindow` on the HUD manager; the
+DOM store harness stays only as the fallback without a HUD canvas. The law
+(GUIScripts/GUISTORE.py): `ChangeStoreView` (:172–180) focuses WIN_TOP and keeps
+portraits live; the service window opens **first** via
+`CreateTopWinLoader(windowIDs["shop"], ..., StoreWindowPlacement)` (:468,
+placement = HCENTER|VCENTER, GUISTORE.py:97–102); then the store bar
+(`GUISTORE:3`) loads with `IgnoreEvents` (:218), alias `WIN_STORE` (:222), and
+`PositionStoreWinRelativeTo` snaps it below the service window (:146–162); the
+menu is dimmed (:225–227); the game pauses only when the inventory is not the
+top window (:202–204); footer radios (`GUISTBBC` sprites, storetips :71) switch
+services. `CloseStoreWindow` (:112–137) closes the bar, leaves the store,
+re-enables OPTWIN/PORTWIN, and either reopens the inventory or unpause-closes
+the top window.
+
+**Deviations (recorded):** identify/heal/donate/rumour/rent windows are not
+ported yet — those footer tabs log (rule 12) and stay on the current service.
+`bindStoreShoppingWindow`/`bindStoreStealWindow` bind the footer only when one
+is passed (upstream binds radios in OpenStoreWindow after the bar exists).
+Upstream's zero-size escape button (`CreateButton(99,0,0,0,0)`, :152) has no
+engine `View::CreateButton` port yet; the host keymap closes top windows on
+Escape.
+
+`gui-inventory.test.js` gained the stock BG2:EE pin: Roger's store opens bar 3
+under shop 2 (frame snap), pauses without an inventory open, dims the menu,
+labels Done 11973 and the store name, keeps identify on buy, opens the steal
+window (GUISTORE:6) from radio 3 with the bar re-snapped, and Close restores
+pause, menu and windows.

@@ -54,8 +54,10 @@ import {
 	ModalShadow,
 	mainLogger,
 	onDropItemToPC,
+	openInventoryWindow,
 	openLoadWindow,
 	openSaveWindow,
+	openStoreWindow,
 	Point,
 	parseChu,
 	Region,
@@ -1086,6 +1088,27 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		/** GUILOAD.py:22–67 — the authored load screen on the HUD manager. */
 		openLoadWindow() {
 			return openLoadWindow(windowServices);
+		},
+		/** GUISTORE.py:166–260 — the authored store pane on the HUD manager: the
+		 * service bar (GUISTORE:3) snaps below the shopping/steal top window. */
+		async openStore(ref, actor = null, fromInventory = false, tab = "buy") {
+			const session = await eng.openStoreSession(ref);
+			if (!session) {
+				mainLogger.warning("GUI", "OpenStoreWindow: store '{}' is unavailable", ref);
+				return null;
+			}
+			const svc = {
+				...windowServices,
+				session,
+				tab,
+				storeRef: ref,
+				getBackpack: () => eng.slotLayout().backpack,
+				leaveStore: () => eng.leaveStore(ref),
+				reopenInventory: () => openInventoryWindow(windowServices),
+				playDefaultSound: (sound) => eng.scriptRuntime?.playDefaultSound?.(sound),
+			};
+			if (actor) svc.getPC = () => actor;
+			return openStoreWindow(svc);
 		},
 		getTopWindow,
 		hasTopWindow,

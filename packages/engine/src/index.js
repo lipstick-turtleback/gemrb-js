@@ -1025,7 +1025,14 @@ export {
 	playPress as playSongsPress,
 	songsState,
 } from "./GUIScripts/GUISONGS.js";
-export { bindStoreShoppingWindow, bindStoreStealWindow } from "./GUIScripts/GUISTORE.js";
+export {
+	bindStoreShoppingWindow,
+	bindStoreStealWindow,
+	closeStoreWindow,
+	openStoreShoppingWindow,
+	openStoreStealWindow,
+	openStoreWindow,
+} from "./GUIScripts/GUISTORE.js";
 export {
 	closeContinueWindow,
 	nextDialogState,

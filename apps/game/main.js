@@ -1209,7 +1209,8 @@ async function boot(gameFilesystem, label, source = {}) {
 				pc,
 				IE,
 				...actions,
-				onOpenBag: (ref, actor) => void openAuthoredStore(ref, actor, true),
+				onOpenBag: (ref, actor) =>
+					void (hudCanvas?.openStore(ref, actor, true) ?? openAuthoredStore(ref, actor, true)),
 				onClose(overlay) {
 					if (guiPreview?.overlay !== overlay) return;
 					guiPreview = null;
@@ -1396,7 +1397,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			}
 		}
 	}
-	eng.onStoreOpen = (ref) => void openAuthoredStore(ref); // StartStore / EF_OPENSTORE
+	eng.onStoreOpen = (ref) => void (hudCanvas?.openStore(ref) ?? openAuthoredStore(ref)); // StartStore / EF_OPENSTORE
 	eng.onStoreClose = () => {
 		storeRequest++;
 		closeStoreFromEngine = true;
@@ -1408,7 +1409,7 @@ async function boot(gameFilesystem, label, source = {}) {
 			closeStoreFromEngine = false;
 		}
 	};
-	gameUI.onRequestStore = (ref) => void openAuthoredStore(ref);
+	gameUI.onRequestStore = (ref) => void (hudCanvas?.openStore(ref) ?? openAuthoredStore(ref));
 	gameUI.onCloseStore = () => {
 		if (!legacyStoreRef) return;
 		const ref = legacyStoreRef;
@@ -1575,7 +1576,8 @@ async function boot(gameFilesystem, label, source = {}) {
 			onQuit: () => window.location.assign(window.location.pathname),
 			saveConfig: saveGameplayConfig,
 			// InventoryCommon.openBag — a container opens the authored store pane.
-			onOpenBag: (ref, actor) => void openAuthoredStore(ref, actor, true),
+			onOpenBag: (ref, actor) =>
+				void (hudCanvas?.openStore(ref, actor, true) ?? openAuthoredStore(ref, actor, true)),
 		});
 		if (!hudCanvas) {
 			mainLogger.warning("GUI", `Could not load authored HUD windows from ${pack}`);
