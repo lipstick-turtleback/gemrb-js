@@ -3344,3 +3344,19 @@ UI_SILENT|UI_FAKE|UI_NOAURA)`).
 - **Pinned** in `gui-records.test.js`: the reform press opens window 24 on the GUIW
   pack, sets Done (11973) and registers the `WIN_REFORM` alias; the kit press records
   `[24, "GUIREC"]`.
+
+## 2026-11-25 — round 1095: the customize page follows its exportable law
+
+- **OpenCustomizeWindow** (`GUIRECCommon.py:54–113`) now loads window 17 on the
+  **GUIREC pack** and gates portrait/sound/colour/biography buttons on
+  `IE_MC_FLAGS & MC_EXPORTABLE` (upstream disables them for non-exportable
+  characters; the script button is never gated). The blanket "disable everything"
+  stand-in is gone.
+- **Game dispatch respected**: the colour button exists only outside IWD2 (`:77–83`),
+  the biography button only outside BG1/PST (`:90–96`). Done is explicitly enabled
+  (`:102`) and Cancel gets `MakeEscape` (`:105`, `GUIClasses.py:349–350`).
+- **Pending sub-windows** (`:115–128`: portrait select, sound, PaperDoll colour,
+  script) keep their buttons live but log the pending action on press (rule 12) —
+  the SCRPDESC table load (`:63`) rides the script window.
+- **Pinned** in `gui-records.test.js`: pack `[17, "GUIREC"]`, exportable vs locked
+  states, IWD2 colour absence, PST biography absence.

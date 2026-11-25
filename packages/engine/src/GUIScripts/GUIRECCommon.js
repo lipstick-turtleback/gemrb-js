@@ -2,10 +2,13 @@
 
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { TextArea } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { ieStrRef } from "../core/ie_types.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { IE } from "../includes/ie_stats.js";
 
@@ -18,31 +21,49 @@ function bindButton(window, id, text, onPress) {
 	return button;
 }
 
-/** OpenCustomizeWindow (GUIRECCommon.py:54–113), biography controls. */
+/** OpenCustomizeWindow (GUIRECCommon.py:54–113). Buttons enable only for an
+ * exportable character; the portrait/sound/script sub-windows (:115–128) are
+ * pending, so their presses log instead of doing nothing. */
 export function openCustomizeWindow(actor, services) {
-	const { loadWindow, getString, createString } = services;
-	const window = loadWindow(17);
+	const { loadWindow, getString, createString, isIWD2, isBG1, isPST } = services;
+	const exportable = Boolean(actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE);
+	// The SCRPDESC table rides the script sub-window (:63), pending with it.
+	const window = loadWindow(17, "GUIREC");
 	if (!window) return;
-	// Portrait, sound, colour and script are separate Customize actions awaiting their own ports.
-	for (const [id, ref] of [
-		[0, 11961],
-		[1, 10647],
-		[2, 10646],
-		[3, 17111],
-	]) {
-		bindButton(window, id, getString(ref))?.setState(ButtonState.DISABLED);
+
+	const pending = (name) => () =>
+		Log(LogLevel.WARNING, "GUIRECCommon", "{} is pending (GUIRECCommon.py:115–128)", name);
+
+	const portrait = bindButton(window, 0, getString(11961), pending("OpenPortraitSelectWindow"));
+	const sound = bindButton(window, 1, getString(10647), pending("OpenSoundWindow"));
+	// The colour button exists only outside IWD2 (:77–83); its PaperDoll window is pending.
+	if (!isIWD2) {
+		const color = bindButton(window, 2, getString(10646), pending("PaperDoll.OpenPaperDollWindow"));
+		if (!exportable) color?.setState(ButtonState.DISABLED);
 	}
-	const biography = bindButton(window, 9, getString(18003), () =>
-		openBiographyEditWindow(actor, services),
-	);
-	if (!(actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) || !createString)
-		biography?.setState(ButtonState.DISABLED);
+	const script = bindButton(window, 3, getString(17111), pending("OpenScriptWindow"));
+	if (!exportable) {
+		portrait?.setState(ButtonState.DISABLED);
+		sound?.setState(ButtonState.DISABLED);
+	}
+
+	// Biography (:90–96): absent in BG1/PST.
+	if (!isBG1 && !isPST) {
+		const biography = bindButton(window, 9, getString(18003), () =>
+			openBiographyEditWindow(actor, services),
+		);
+		if (!exportable || !createString) biography?.setState(ButtonState.DISABLED);
+	}
+
 	window.getControl(5)?.setText(getString(11327));
 	const close = () => window.close();
 	const done = bindButton(window, 7, getString(11973), close);
-	bindButton(window, 8, getString(13727), close);
+	done?.setState(ButtonState.UNPRESSED); // SetState(IE_GUI_BUTTON_ENABLED) (:102)
+	const cancel = bindButton(window, 8, getString(13727), close);
+	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape (:105)
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
+	return window;
 }
 
 /** OpenBiographyEditWindow (GUIRECCommon.py:308–399), BG2 and BG2:EE path. */

@@ -20,7 +20,7 @@ import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
 import { Table } from "../src/core/Table.js";
 import { getActorClassTitle } from "../src/GUIScripts/GUICommon.js";
 import { bindRecordsWindow } from "../src/GUIScripts/GUIREC.js";
-import { openExportWindow } from "../src/GUIScripts/GUIRECCommon.js";
+import { openCustomizeWindow, openExportWindow } from "../src/GUIScripts/GUIRECCommon.js";
 import { IE } from "../src/includes/ie_stats.js";
 
 const classTables = new Map([
@@ -705,4 +705,62 @@ test("Kit info opens on its own GUIREC pack (GUIREC.py:771–774)", () => {
 	records.getControl(52).performAction(ControlAction.Click);
 	assert.deepEqual(packs.at(-1), [24, "GUIREC"]);
 	assert.equal(kit.getControl(2).text, "[11973]");
+});
+
+test("The customize page gates on MC_EXPORTABLE and the game checks (GUIRECCommon.py:54–113)", () => {
+	const manager = new WindowManager();
+	function makePage(id) {
+		const win = manager.createWindow(id, new Region(0, 0, 300, 200));
+		for (const cid of [0, 1, 2, 3, 5, 7, 8, 9]) {
+			const b = new Button(new Region(10, cid * 20, 80, 18));
+			b.controlId = cid;
+			win.addSubview(b);
+		}
+		return win;
+	}
+	const packs = [];
+	const services = (flags) => ({
+		getString: (ref) => `[${ref}]`,
+		loadWindow: (id, pack) => {
+			packs.push([id, pack ?? ""]);
+			return makePage(17);
+		},
+		createString: () => 0,
+		...flags,
+	});
+	const actor = (mcFlags) => ({ getStat: (s) => (s === IE.IE_MC_FLAGS ? mcFlags : 0) });
+
+	// exportable BG2/EE: portrait/sound/biography enabled, colour enabled
+	const win = openCustomizeWindow(
+		actor(IE.MC_EXPORTABLE),
+		services({ isBG2OrEE: true, isPST: false, isBG1: false, isIWD2: false }),
+	);
+	assert.deepEqual(packs.at(-1), [17, "GUIREC"]);
+	assert.equal(win.getControl(0).state, ButtonState.UNPRESSED, "portrait enabled when exportable");
+	assert.equal(win.getControl(9).state, ButtonState.UNPRESSED, "biography enabled when exportable");
+	assert.equal(win.getControl(2).text, "[10646]");
+	assert.equal(win.getControl(5).text, "[11327]");
+
+	// not exportable: portrait/sound/colour/biography disabled, script stays live
+	const locked = openCustomizeWindow(
+		actor(0),
+		services({ isBG2OrEE: true, isPST: false, isBG1: false, isIWD2: false }),
+	);
+	assert.equal(locked.getControl(0).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(1).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(2).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(9).state, ButtonState.DISABLED);
+	assert.equal(locked.getControl(3).state, ButtonState.UNPRESSED, "script button is not gated");
+
+	// IWD2 has no colour control; PST has no biography control
+	const iwd = openCustomizeWindow(
+		actor(IE.MC_EXPORTABLE),
+		services({ isIWD2: true, isBG1: false, isPST: false }),
+	);
+	assert.equal(iwd.getControl(2).text, "", "no colour button in IWD2");
+	const pst = openCustomizeWindow(
+		actor(IE.MC_EXPORTABLE),
+		services({ isPST: true, isBG1: false, isIWD2: false }),
+	);
+	assert.equal(pst.getControl(9).text, "", "no biography button in PST");
 });
