@@ -456,6 +456,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		getView: hudView,
 		getFont,
 		getString: (ref) => eng.getString(ref),
+		// core->GetTokenDictionary (Interface.h) — <CLASS>/<LEVEL>/<NEXTLEVEL> tokens
+		// for the record-sheet overview (GUIREC.GetStatOverview).
+		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
 		getSystemVariable,
 		// Container.py:128 ContainerWindow.SetEventProxy(GUICommon.GameControl) —
 		// GUICommon.py:770's GC view IS the core GameControl, which here is the same

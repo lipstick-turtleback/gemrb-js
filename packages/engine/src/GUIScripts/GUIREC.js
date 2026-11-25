@@ -7,19 +7,35 @@ import { BitOp } from "../core/globals.js";
 import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
+import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
+import { isBG1, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	displayAC,
 	getActorClassTitle,
+	getClassRowName,
+	getKitIndex,
 	isDualClassedDetailed,
+	isDualSwap,
+	isMultiClassed,
 	setCurrentDateTokens,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
-import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "./GUIRECCommon.js";
+import {
+	getAbilityBonuses,
+	getBonusSpells,
+	getValidSkill,
+	openBiographyWindow,
+	openCustomizeWindow,
+	openExportWindow,
+	typeSetStats,
+} from "./GUIRECCommon.js";
 import { openLevelUpWindow } from "./LevelUp.js";
+import { getNextLevelExp } from "./LUCommon.js";
 import { openReformPartyWindow } from "./PartyReform.js";
+import { hasSpell } from "./Spellbook.js";
 
 const LORE = 9459;
 const SAVING_THROWS = 17379;
@@ -386,4 +402,365 @@ function initRecordsWindow(window, svc) {
 	bindRecordsWindow(window, pc, svc);
 	updateActorDescription(window, pc, svc.getString);
 	recordsLastPC = pc.InParty;
+}
+
+/** GetClassTitles (GUIREC.py:283–397): the class/level/XP header of the record
+ * sheet, for multi-, dual- and single-classed characters. Tokens CLASS/LEVEL/
+ * EXPERIENCE/NEXTLEVEL resolve through the TLK dictionary (:1114). */
+function getClassTitles(pc, levelDiff, svc, tables) {
+	const getString = (ref) => svc.getString?.(ref) ?? "";
+	const tokens = svc.getTokenDictionary?.();
+	const stats = [];
+	const classTitle = getActorClassTitle(pc, svc.gameData, getString, tables);
+	tokens?.set("CLASS", classTitle);
+	const cls = getClassRowName(pc, -1, tables);
+	const dual = isDualClassedDetailed(pc, true, tables);
+	const multi = isMultiClassed(pc, 1, tables);
+	const xp = pc.getStat(IE.IE_XP);
+	const levelDrain = pc.getStat(IE.IE_LEVELDRAIN);
+
+	if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
+		stats.push([11829, 1, "c"]); // DEAD
+		stats.push("\n");
+	}
+
+	const levels = [pc.getStat(IE.IE_LEVEL), pc.getStat(IE.IE_LEVEL2), pc.getStat(IE.IE_LEVEL3)];
+	const mixedOf = (classRow, kitIndex) => {
+		// KitList/class text MIXED strrefs expand to strings (GTV_REF, :611).
+		const kitClass =
+			Number.parseInt(tables?.KitList?.queryField?.(String(kitIndex), "CLASS") ?? "0", 10) || 0;
+		if (kitIndex && kitClass === classRow) {
+			return getString(tables.KitList.queryFieldAsStrRef(String(kitIndex), "MIXED"));
+		}
+		return getString(tables?.ClassText?.queryFieldAsStrRef?.(classRow, "MIXED") ?? -1);
+	};
+
+	if (multi[0] > 1) {
+		stats.push([19721, 1, "c"]); // Multiclassed
+		for (let i = 0; i < multi[0]; i++) {
+			const classRow = getClassRowName(multi[i + 1], "class", tables);
+			const kit = getKitIndex(pc, tables);
+			tokens?.set("CLASS", mixedOf(multi[i + 1], kit));
+			tokens?.set(
+				"LEVEL",
+				String(levels[i] + (levelDiff[i] ?? 0) - Math.floor(levelDrain / multi[0])),
+			);
+			tokens?.set("EXPERIENCE", String(Math.floor(xp / multi[0])));
+			if (levelDrain) {
+				stats.push([getString(19720), 1, "d"]);
+				stats.push([getString(57435), 1, "d"]); // LEVEL DRAINED
+			} else {
+				tokens?.set(
+					"NEXTLEVEL",
+					String(getNextLevelExp(levels[i] + (levelDiff[i] ?? 0), classRow, tables)),
+				);
+				stats.push([getString(16480), "", "d"]);
+			}
+			stats.push("\n");
+		}
+	} else if (dual[0] > 0) {
+		stats.push([19722, 1, "c"]); // Dual classed
+		// levels are stored in class order; the active class does not matter (:342–345)
+		let dl = [levels[0], levels[1], levels[2]];
+		if (isDualSwap(pc, null, tables)) dl = [dl[1], dl[0], dl[2]];
+		dl[0] += levelDiff[0] ?? 0;
+		tokens?.set("CLASS", mixedOf(dual[1], Number(dual[5]) || 0));
+		tokens?.set("LEVEL", String(dl[0] - levelDrain));
+		tokens?.set("EXPERIENCE", String(xp));
+		if (levelDrain) {
+			stats.push([getString(19720), 1, "d"]);
+			stats.push([getString(57435), 1, "d"]);
+		} else {
+			tokens?.set("NEXTLEVEL", String(getNextLevelExp(dl[0], dual[1], tables)));
+			stats.push([getString(16480), "", "d"]);
+		}
+		stats.push("\n");
+
+		// the first (inactive) class, shown second (:362–378)
+		const firstTitle =
+			dual[0] === 1
+				? getString(tables?.KitList?.queryFieldAsStrRef?.(String(dual[5]), "MIXED") ?? -1)
+				: mixedOf(dual[1], 0);
+		tokens?.set("CLASS", firstTitle);
+		tokens?.set("LEVEL", String(dl[1]));
+		// the XP table holds classes only; the first class' XP is its level minimum (:370–374)
+		tokens?.set(
+			"EXPERIENCE",
+			String(tables?.NextLevel?.queryFieldSigned?.(dual[1], String(dl[1])) ?? 0),
+		);
+		stats.push([dl[0] <= dl[1] ? 19719 : 19720, 1, "c"]); // inactive / active
+		stats.push("\n");
+	} else {
+		const level = pc.getStat(IE.IE_LEVEL) + (levelDiff[0] ?? 0);
+		tokens?.set("LEVEL", String(level - levelDrain));
+		tokens?.set("EXPERIENCE", String(xp));
+		if (levelDrain) {
+			stats.push([19720, 1, "c"]);
+			stats.push([57435, 1, "c"]); // LEVEL DRAINED
+		} else {
+			tokens?.set("NEXTLEVEL", String(getNextLevelExp(level, cls, tables)));
+			stats.push([16480, 1, "c"]);
+		}
+		stats.push("\n");
+	}
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetEffectIcons (GUIREC.py:398–413): the states.bam icon block; hidden during
+ * the level-up preview (sum(LevelDiff) != 0). statdesc rows are cycle − 66. */
+function getEffectIcons(pc, levelDiff, svc) {
+	const stats = [];
+	if ((levelDiff[0] ?? 0) + (levelDiff[1] ?? 0) + (levelDiff[2] ?? 0) === 0) {
+		const effects = pc.PCStats?.getStateString?.() ?? "";
+		const stateTable = svc.gameData?.loadTable?.("statdesc", true);
+		if (!stateTable) {
+			Log(LogLevel.WARNING, "GUIREC", "GetEffectIcons: statdesc table missing");
+			return typeSetStats(stats, pc, svc);
+		}
+		for (const ch of effects) {
+			const cycle = ch.charCodeAt(0) - 66;
+			const ref = stateTable.queryFieldAsStrRef?.(String(cycle), "DESCRIPTION");
+			if (ref === undefined || ref < 0) {
+				Log(
+					LogLevel.WARNING,
+					"GUIREC",
+					"GetEffectIcons: no statdesc row {} for state {}",
+					cycle,
+					ch.charCodeAt(0),
+				);
+				continue;
+			}
+			stats.push([svc.getString?.(ref) ?? "", ch.charCodeAt(0), "a"]);
+		}
+	}
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetProficiencies (GUIREC.py:415–445): THAC0 breakdown and APR, with the
+ * dual-wield off-hand row on BG2/EE. */
+function getProficiencies(pc, cdet, svc) {
+	const stats = [];
+	const tohit = cdet.ToHitStats ?? { Base: 0, Total: 0 };
+	stats.push([8442, 1, "c"]); // proficiencies
+	if (isBG2OrEE(svc)) {
+		stats.push([61932, tohit.Base, "0"]); // base THAC0
+		if (pc.isDualWielding?.()) {
+			stats.push([56911, tohit.Total, "0"]); // main hand
+			const off = svc.combatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
+			stats.push([56910, off.Total, "0"]); // off-hand
+		} else {
+			stats.push([9457, tohit.Total, "0"]);
+		}
+	} else {
+		stats.push([9457, `${tohit.Base} (${tohit.Total})`, "0"]);
+	}
+	const apr = cdet.APR ?? 0;
+	// the odd attack gets the "+1" icon (frame count +1, :437–441)
+	const aprText = String(Math.floor(apr / 2)) + (apr & 1 ? "[+int=189]" : " ");
+	stats.push([9458, aprText, ""]);
+	return typeSetStats(stats, pc, svc);
+}
+
+function getLore(pc, svc) {
+	return typeSetStats([[9459, Math.max(pc.getStat(IE.IE_LORE), 0), "0"]], pc, svc); // GUIREC.py:447–453
+}
+
+function getMagicResistance(pc, svc) {
+	const stats = [];
+	if (isBG1(svc) || isIWD1(svc)) stats.push([19224, pc.getStat(IE.IE_RESISTMAGIC), ""]); // :457–464
+	return typeSetStats(stats, pc, svc);
+}
+
+function getPartyReputation(pc, svc) {
+	const rep = svc.game?.reputation ?? 0;
+	return typeSetStats([[9465, getReputation(Math.floor(rep / 10), svc), ""]], pc, svc); // :466–473
+}
+
+/** GetReputation (GUIREC.py:659–666): reptxt row + the numeric value. */
+function getReputation(repvalue, svc) {
+	const table = svc.gameData?.loadTable?.("reptxt");
+	if (!table) {
+		Log(LogLevel.WARNING, "GUIREC", "GetReputation: reptxt table missing");
+		return `(${repvalue})`;
+	}
+	const clamped = Math.min(repvalue, 20);
+	return `${svc.getString?.(table.queryFieldAsStrRef(clamped, 0)) ?? ""} (${repvalue})`;
+}
+
+/** GetSkills (GUIREC.py:475–504): thief skills gated by GetValidSkill, the BG2
+ * additions, backstab/turn-undead and Layhands-in-band if the innate exists. */
+function getSkills(pc, svc, tables) {
+	const stats = [];
+	stats.push([9460, getValidSkill(pc, IE.IE_LOCKPICKING, svc, tables), ""]);
+	stats.push([9462, getValidSkill(pc, IE.IE_TRAPS, svc, tables), ""]);
+	stats.push([9463, getValidSkill(pc, IE.IE_PICKPOCKET, svc, tables), ""]);
+	stats.push([9461, getValidSkill(pc, IE.IE_STEALTH, svc, tables), ""]);
+	const hated = pc.getStat(IE.IE_HATEDRACE);
+	if (hated) {
+		const hateTable = svc.gameData?.loadTable?.("haterace");
+		const row = hateTable?.findTableValue?.(1, hated) ?? -1;
+		if (row >= 0) {
+			stats.push([15982, svc.getString?.(hateTable.queryFieldAsStrRef(row, 0)) ?? "", ""]);
+		}
+	}
+	if (isBG2OrEE(svc) || isIWD1(svc)) {
+		stats.push([34120, getValidSkill(pc, IE.IE_HIDEINSHADOWS, svc, tables), ""]);
+		stats.push([34121, getValidSkill(pc, IE.IE_DETECTILLUSIONS, svc, tables), ""]);
+		stats.push([34122, getValidSkill(pc, IE.IE_SETTRAPS, svc, tables), ""]);
+	}
+	stats.push([12128, pc.getStat(IE.IE_BACKSTABDAMAGEMULTIPLIER), "x"]);
+	stats.push([12126, pc.getStat(IE.IE_TURNUNDEADLEVEL), ""]);
+	if (hasSpell(pc, IE_SPELL_TYPE_INNATE, 0, "SPCL211") >= 0) {
+		stats.push([12127, pc.getStat(IE.IE_LAYONHANDSAMOUNT), ""]); // :500–503
+	}
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetActiveAIscript (GUIREC.py:506–514): the script the character runs. */
+function getActiveAIscript(pc, svc) {
+	const stats = [[2078, pc.scriptName ?? "", ""]];
+	stats.push("\n");
+	return typeSetStats(stats, pc, svc);
+}
+
+function getSavingThrows(pc, svc) {
+	const stats = [SAVING_THROWS, ...SAVES.map(([ref, stat]) => [ref, stat, "s"])];
+	stats.push("\n\n"); // GUIREC.py:516–531
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetWeaponProficiencies (GUIREC.py:535–559): the first 7 rows are BG1 style;
+ * BG2/EE starts at row 8. */
+function getWeaponProficiencies(pc, svc) {
+	const stats = [9466];
+	const table = svc.gameData?.loadTable?.("weapprof");
+	if (!table) {
+		Log(LogLevel.WARNING, "GUIREC", "GetWeaponProficiencies: weapprof table missing");
+		stats.push("\n");
+		return typeSetStats(stats, pc, svc);
+	}
+	const offset = isBG2OrEE(svc) ? 8 : 0;
+	for (let i = offset; i < table.getRowCount(); i++) {
+		const text = table.queryFieldSigned(i, 1); // strref of the weapon name
+		let stat = Number.parseInt(table.queryField(i, 0), 10) || 0;
+		if (isBG1(svc)) stat += IE.IE_PROFICIENCYBASTARDSWORD;
+		stats.push([text, pc.getStat(stat) & 0x07, "+"]);
+	}
+	stats.push("\n");
+	return typeSetStats(stats, pc, svc);
+}
+
+function getACBonuses(pc, svc) {
+	const stats = [
+		11766,
+		[11770, pc.getStat(IE.IE_ACCRUSHINGMOD), "p"],
+		[11767, pc.getStat(IE.IE_ACMISSILEMOD), "p"],
+		[11769, pc.getStat(IE.IE_ACPIERCINGMOD), "p"],
+		[11768, pc.getStat(IE.IE_ACSLASHINGMOD), "p"],
+		"\n",
+	]; // GUIREC.py:561–576
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetResistances (GUIREC.py:578–637): BG2/EE shows the full block with its own
+ * headings; other games use the smaller strref set. */
+function getResistances(pc, svc) {
+	const stats = [];
+	if (isBG2OrEE(svc)) stats.push(RESISTANCES);
+	else if (!isBG1(svc)) stats.push(15544);
+	if (isBG2OrEE(svc)) {
+		stats.push([32213, pc.getStat(IE.IE_RESISTFIRE), "%"]);
+		stats.push([32222, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
+		stats.push([32214, pc.getStat(IE.IE_RESISTCOLD), "%"]);
+		stats.push([32223, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
+	} else if (isBG1(svc)) {
+		stats.push([14012, pc.getStat(IE.IE_RESISTFIRE), "%"]);
+		stats.push([14077, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
+		stats.push([14014, pc.getStat(IE.IE_RESISTCOLD), "%"]);
+		stats.push([14078, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
+	} else {
+		stats.push([15545, pc.getStat(IE.IE_RESISTFIRE), "%"]);
+		stats.push([15579, pc.getStat(IE.IE_RESISTMAGICFIRE), "%"]);
+		stats.push([15546, pc.getStat(IE.IE_RESISTCOLD), "%"]);
+		stats.push([15580, pc.getStat(IE.IE_RESISTMAGICCOLD), "%"]);
+	}
+	const elecRef = isBG1(svc) || isIWD1(svc) ? 14013 : 32220;
+	const acidRef = isBG1(svc) || isIWD1(svc) ? 14015 : 32221;
+	stats.push([elecRef, pc.getStat(IE.IE_RESISTELECTRICITY), "%"]);
+	stats.push([acidRef, pc.getStat(IE.IE_RESISTACID), "%"]);
+	if (isBG2OrEE(svc)) stats.push([62146, pc.getStat(IE.IE_RESISTMAGIC), "%"]);
+	stats.push([isIWD2(svc) ? 40319 : 32233, pc.getStat(IE.IE_MAGICDAMAGERESISTANCE), "%"]);
+	stats.push([11767, pc.getStat(IE.IE_RESISTMISSILE), "%"]);
+	stats.push([11768, pc.getStat(IE.IE_RESISTSLASHING), "%"]);
+	stats.push([11769, pc.getStat(IE.IE_RESISTPIERCING), "%"]);
+	stats.push([11770, pc.getStat(IE.IE_RESISTCRUSHING), "%"]);
+	stats.push([14017, pc.getStat(IE.IE_RESISTPOISON), "%"]);
+	stats.push("\n");
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetWeaponStyleBonuses (GUIREC.py:639–657): stylbonu rows "STYLE-profcount". */
+function getWeaponStyleBonuses(pc, cdet, svc) {
+	const stats = [];
+	if (isBG2OrEE(svc)) {
+		stats.push(32131); // Weapon Style bonuses
+		const style = cdet.Style ?? 0;
+		const profCount = Math.floor(style / 1000);
+		if (profCount) {
+			const styles = {
+				[IE.IE_PROFICIENCY2WEAPON]: "TWOWEAPON",
+				[IE.IE_PROFICIENCY2HANDED]: "TWOHANDED",
+				[IE.IE_PROFICIENCYSINGLEWEAPON]: "SINGLEWEAPON",
+				[IE.IE_PROFICIENCYSWORDANDSHIELD]: "SWORDANDSHIELD",
+			};
+			const bonusRefs = {
+				THAC0_RIGHT: 56911,
+				THAC0_LEFT: 56910,
+				DAMAGE_RIGHT: 10336,
+				DAMAGE_LEFT: 10336,
+				CRITICALROLL: 32140,
+				SPEED: 32141,
+				AC_BASE: 10339,
+				AC_MISSILE: 10340,
+			};
+			const table = svc.gameData?.loadTable?.("stylbonu", true);
+			if (!table) {
+				Log(LogLevel.WARNING, "GUIREC", "GetWeaponStyleBonuses: stylbonu table missing");
+			} else {
+				const stat = style % 1000;
+				const row = `${styles[stat] ?? ""}-${profCount}`;
+				const cols = table.getColNamesCount();
+				for (let col = 0; col < cols; col++) {
+					const colName = table.getColumnName(col);
+					stats.push([bonusRefs[colName] ?? -1, table.queryFieldSigned(row, colName), ""]);
+				}
+			}
+		}
+		stats.push("\n");
+	}
+	return typeSetStats(stats, pc, svc);
+}
+
+/** GetStatOverview (GUIREC.py:256–282): the full record-sheet text for the
+ * information window and the LevelUp INFORMATION toggle. `levelDiff` shows the
+ * post-level-up preview (LevelUpInfoPress :449–451). */
+export function getStatOverview(pc, levelDiff = [0, 0, 0], svc) {
+	const tables = getCommonTables();
+	const cdet = svc.combatDetails?.(pc, 0) ?? null;
+	let text = getClassTitles(pc, levelDiff, svc, tables);
+	text += getEffectIcons(pc, levelDiff, svc);
+	if (cdet && Object.keys(cdet).length) text += getProficiencies(pc, cdet, svc);
+	text += getLore(pc, svc);
+	text += getMagicResistance(pc, svc);
+	text += getPartyReputation(pc, svc);
+	text += getSkills(pc, svc, tables);
+	text += getActiveAIscript(pc, svc);
+	text += getSavingThrows(pc, svc);
+	text += getWeaponProficiencies(pc, svc);
+	text += getACBonuses(pc, svc);
+	text += getAbilityBonuses(pc, svc);
+	text += getBonusSpells(pc, svc);
+	text += getResistances(pc, svc);
+	if (cdet && Object.keys(cdet).length) text += getWeaponStyleBonuses(pc, cdet, svc);
+	return text;
 }

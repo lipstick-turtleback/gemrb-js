@@ -6,7 +6,7 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG2OrEE, isHOW, isIWD2 } from "./GameCheck.js";
+import { isBG2OrEE, isHOW, isIWD2, isPST } from "./GameCheck.js";
 
 /** MC_WAS_ANY_CLASS (GUIScripts/ie_stats.py:45) — engine flag MC_WAS_ANY. */
 export const MC_WAS_ANY_CLASS = IE.MC_WAS_ANY;
@@ -399,4 +399,23 @@ export function adjustWindowVisibility(window, pc, additionalCheck, svc) {
 	} else {
 		window.setDisabled(true);
 	}
+}
+
+/** IsWarrior (GUICommon.py:644–672): a class name containing a warrior candidate;
+ * a dual-classed character whose FIRST class was a warrior is not one (there are no
+ * warrior-to-warrior duals, so the new class check stands). */
+export function isWarrior(actor, svc, tables = null) {
+	const t = resolveTables(tables);
+	const className = getClassRowName(actor, -1, t);
+	const hasWarriorName = (name) =>
+		["FIGHTER", "PALADIN", "RANGER", "MONK", "BARBARIAN"].some((c) => name.includes(c));
+	if (isPST(svc)) return hasWarriorName(className); // no column there (:646–648)
+	const warrior = hasWarriorName(className);
+	if (isDualClassed(actor, t)) {
+		const dualedFrom = actor.getStat(IE.IE_MC_FLAGS) & MC_WAS_ANY_CLASS;
+		const firstIndex = t?.Classes?.findTableValue?.("MC_WAS_ID", dualedFrom) ?? -1;
+		const firstName = t?.Classes?.getRowName?.(firstIndex) ?? "";
+		if (hasWarriorName(firstName)) return 0;
+	}
+	return warrior;
 }

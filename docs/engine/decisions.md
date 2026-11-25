@@ -494,3 +494,26 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
   (SPPR2xx); prof points must be spent first (RedrawSkills gate).
 - Seam lesson: script helper seams (getSpell) must be in the service bag of every
   caller — a missing one silently no-ops the learn path; added to lessons class 2.
+
+## Round 1123 — GetStatOverview: the full record sheet behind the LevelUp INFORMATION button
+
+- `GUIRECCommon.js`: TypeSetStats (:594–690) — tuple formatter with the '+', 'p',
+  's', 'x', 'a' (states-font icon), 'c', '0' types, heading fallback, [p] wrapping,
+  PST noP law; GetValidSkill (:486–500) with the BG2 MOVE_SILENTLY rename;
+  GetAbilityBonuses (:510–565) and GetBonusSpells (:567–589).
+- `GUIREC.js`: GetStatOverview (:256–282) with all limbs — GetClassTitles
+  (:283–397 multi/dual/single + level drain, MIXED strrefs expanded via GTV_REF),
+  GetEffectIcons (:398–413 statdesc cycle−66), GetProficiencies (:415–445
+  dual-wield off-hand, odd-APR icon), GetLore, GetMagicResistance,
+  GetPartyReputation (reptxt clamp 20), GetSkills (haterace, BG2 additions,
+  Layhands SPCL211), GetActiveAIscript, GetSavingThrows, GetWeaponProficiencies
+  (BG2EE offset 8), GetACBonuses, GetResistances (per-game strref sets),
+  GetWeaponStyleBonuses (stylbonu "STYLE-profcount").
+- `GUICommon.js`: IsWarrior (:644–672). `LUCommon.js`: GetNextLevelExp (:15–25).
+- `LevelUp.js`: LevelUpInfoPress (:442–456) wired — press 1 shows news,
+  press 2 shows the overview with LevelDiff (post-level-up preview).
+- Host `windowServices` gained getTokenDictionary (core->GetTokenDictionary) so
+  <CLASS>/<LEVEL>/<EXPERIENCE>/<NEXTLEVEL>/<SPELLLEVEL> resolve in TLK strings.
+- Live AR0601: fighter lvl 11 overview with Experience line, Saving Throws,
+  Armor Class Modifiers, Ability Bonuses, Resistances (first press keeps news —
+  the InfoCounter law).

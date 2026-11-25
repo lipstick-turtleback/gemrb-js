@@ -18,6 +18,7 @@ import { IE } from "../includes/ie_stats.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
+import { getStatOverview } from "./GUIREC.js";
 import { setupProfsSelection } from "./LUProfsSelection.js";
 import { setupSkillsWindow } from "./LUSkillsSelection.js";
 import { getClassFlag, getPriestSpellTable, learnPriestSpells } from "./Spellbook.js";
@@ -97,11 +98,18 @@ export async function openLevelUpWindow(pc, services) {
 
 	const area = window.getControl(110);
 	area?.setText(news);
-	// Info button (125) alternates news / stat overview (LevelUpInfoPress); the
-	// overview limb is pending, so it keeps the news for now.
+	// Info button (125) alternates news / stat overview (LevelUpInfoPress :442–456);
+	// GetStatOverview runs with LevelDiff so the post-level-up sheet is shown (:450).
+	let infoCounter = 0;
+	const levelDiff = [0, 1, 2].map(
+		(i) => (result?.classes?.[i]?.newLevel ?? 0) - (result?.classes?.[i]?.level ?? 0),
+	);
 	const info = window.getControl(125);
 	info?.setText(getString(13707));
-	info?.setAction(ControlAction.Click, () => area?.setText(news));
+	info?.setAction(ControlAction.Click, () => {
+		area?.setText(infoCounter % 2 ? getStatOverview(pc, levelDiff, services) : news);
+		infoCounter += 1;
+	});
 
 	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE branch,
 	// :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows, text

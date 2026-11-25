@@ -16,10 +16,14 @@ import { LogLevel } from "../core/Logging/Logger.js";
 import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 
+import { getCommonTables } from "./CommonTables.js";
+import { isBG1, isBG2OrEE, isPST } from "./GameCheck.js";
+import { getClassRowName, getKitRowName, isWarrior } from "./GUICommon.js";
 import { openPortraitWindow } from "./GUIPortraitCommon.js";
 import { colorStatsFromPC, openPaperDollWindow } from "./PaperDoll.js";
 
@@ -418,4 +422,184 @@ export function openScriptWindow(svc) {
 
 	window.displayModal(ModalShadow.Gray);
 	return window;
+}
+
+/** SkillStatNames (GUIRECCommon.py:481–485): the clskills column backing each skill
+ * stat. BG2 renames MOVE_SILENTLY for IE_STEALTH (:484–485), resolved per call so
+ * every game keeps its own mapping. */
+function skillStatName(stat, svc) {
+	const names = {
+		[IE.IE_PICKPOCKET]: "PICK_POCKETS",
+		[IE.IE_LOCKPICKING]: "OPEN_LOCKS",
+		[IE.IE_TRAPS]: "FIND_TRAPS",
+		[IE.IE_STEALTH]: isBG2OrEE(svc) ? "MOVE_SILENTLY" : "STEALTH",
+		[IE.IE_HIDEINSHADOWS]: "HIDE_IN_SHADOWS",
+		[IE.IE_DETECTILLUSIONS]: "DETECT_ILLUSION",
+		[IE.IE_SETTRAPS]: "SET_TRAPS",
+	};
+	return names[stat] ?? "";
+}
+
+/** GetValidSkill (GUIRECCommon.py:486–500): a skill stat only counts when the class
+ * or kit actually grants it (kits like dark moon monks exceed the base class). */
+export function getValidSkill(pc, stat, svc, tables = null) {
+	const val = pc.getStat(stat);
+	if (val < 0) return 0;
+	const resolved = tables ?? getCommonTables();
+	const skillsTable = resolved?.ClassSkills;
+	if (!skillsTable) {
+		Log(
+			LogLevel.WARNING,
+			"GUIRECCommon",
+			"GetValidSkill: clskills table missing for stat {}",
+			stat,
+		);
+		return 0;
+	}
+	const column = skillStatName(stat, svc);
+	const classSkill = skillsTable.queryFieldSigned(column, getClassRowName(pc, -1, resolved));
+	const kitSkill = skillsTable.queryFieldSigned(column, getKitRowName(pc, true, -1, resolved));
+	if (kitSkill + classSkill === 0) return 0;
+	return val;
+}
+
+/** TypeSetStats (GUIRECCommon.py:594–690): the record-sheet formatter. Entries are
+ * [strref, value, type] tuples; a bare string/number is a heading line, and the
+ * whole block is wrapped in the [p]…[/p] paragraph markup unless effects already
+ * opened one. The upstream try/except around the tuple unpack maps to the same
+ * heading fallback here. */
+export function typeSetStats(stats, pc, svc, recolor = false) {
+	const res = [];
+	let lines = 0;
+	let noP = false;
+	const getString = (ref) => svc.getString?.(ref) ?? "";
+	// "everyone but bg1 has it somewhere" (:601–609)
+	const strNone = isBG2OrEE(svc)
+		? getString(61560)
+		: isBG1(svc)
+			? null
+			: isPST(svc)
+				? getString(41275)
+				: getString(17093);
+	const GB = (stat) => pc.getStat(stat, 1);
+	const GS = (stat) => pc.getStat(stat);
+
+	for (const s of stats) {
+		try {
+			if (!Array.isArray(s)) throw new TypeError("not a stat tuple");
+			const [strref, val, stattype] = s;
+			if (val === 0 && stattype !== "0") continue;
+			const value = val === null || val === undefined ? strNone : val;
+			if (stattype === "+") {
+				res.push(`${getString(strref)} ${"+" * value}`);
+			} else if (stattype === "d") {
+				res.push(strref); // already resolved string
+			} else if (stattype === "p") {
+				const resolvedString = typeof strref === "number" ? getString(strref) : strref;
+				res.push(value > 0 ? `${resolvedString}: +${value}` : `${resolvedString}: ${value}`);
+			} else if (stattype === "s") {
+				// base and modified, the delta shown only when they differ (:643–649)
+				const base = GB(value);
+				const stat = GS(value);
+				const baseStr = `${getString(strref)}: ${stat}`;
+				res.push(base === stat ? baseStr : `${baseStr} (${stat - base})`);
+			} else if (stattype === "x") {
+				res.push(`${getString(strref)}: x${value}`);
+			} else if (stattype === "a") {
+				// '%' is the separator glyph in the states font (:655–657)
+				res.push(`[cap][int=${value}]%[/cap][p]${getString(strref)}[/p]`);
+				noP = true;
+			} else if (stattype === "b") {
+				res.push(`${strref}: ${value}`);
+			} else if (stattype === "c") {
+				res.push(getString(strref));
+			} else if (stattype === "0") {
+				res.push(`${getString(strref)}: ${value}`);
+			} else {
+				res.push(`${getString(strref)}: ${value}${stattype}`);
+			}
+			lines = 1;
+		} catch {
+			// the upstream except (:662–679): headings, blank lines, recolouring
+			if (s === null || s === undefined) {
+				if (!lines) res.push(strNone ?? "");
+				res.push("");
+			} else if (typeof s === "string") {
+				if (s === "\n".repeat(s.length)) {
+					// avoid "double" newlines (we join later) (:666–670)
+					if (res.length) res[res.length - 1] += s;
+				} else {
+					res.push(s);
+				}
+			} else if (recolor) {
+				res.push(`[color=FFFFFF]${getString(s)}[/color]`);
+			} else {
+				res.push(getString(s));
+			}
+			lines = 0;
+		}
+	}
+
+	// effects only need a bump at the end, but pst doesn't show the icons (:682–689)
+	if (isPST(svc)) noP = true;
+	const body = res.join("\n");
+	return noP ? `${body}\n[p] [/p]` : `[p]${body}[/p]`;
+}
+
+/** GetAbilityBonuses (GUIRECCommon.py:510–565): the strength/dexterity/con/int
+ * bonus block of the record sheet. GA is Actor::GetAbilityBonus on the stat value. */
+export function getAbilityBonuses(pc, svc, expand = true) {
+	const isPst = isPST(svc);
+	const names = isPst
+		? [4228, 4229, 4230, 4231, 4232, 4233, 4234, 4235, 4236, 4237, 4240]
+		: [10315, 10332, 10336, 10337, 10338, 10339, 10340, 10341, 10342, 10343, 10347];
+	const stats = [];
+	stats.push(names[0]); // Ability bonuses
+	const ga = (stat, col) => pc.getAbilityBonus?.(stat, col, pc.getStat(stat)) ?? 0;
+	const str = pc.getStat(IE.IE_STR);
+	const ex = pc.getStat(IE.IE_STREXTRA);
+	stats.push([names[1], pc.getAbilityBonus?.(IE.IE_STR, 0, str, ex) ?? 0, "p"]); // to hit
+	stats.push([names[2], pc.getAbilityBonus?.(IE.IE_STR, 1, str, ex) ?? 0, "p"]); // damage
+	stats.push([names[3], pc.getAbilityBonus?.(IE.IE_STR, 2, str, ex) ?? 0, "0"]); // open doors
+	stats.push([names[4], pc.getAbilityBonus?.(IE.IE_STR, 3, str, ex) ?? 0, "0"]); // weight allowance
+	stats.push([names[5], ga(IE.IE_DEX, 2), "0"]); // AC
+	stats.push([names[6], ga(IE.IE_DEX, 1), "p"]); // missile adjustment
+	if (!isPst) stats.push([names[7], ga(IE.IE_DEX, 0), "p"]); // reaction
+	// dual-classed chars get no CON bonus while the primary class is inactive
+	stats.push([names[8], ga(IE.IE_CON, isWarrior(pc, svc) ? 1 : 0), "p"]);
+	if (!isPst) {
+		// chance to learn a spell only matters once wizard slots exist (:550–552)
+		if (pc.spellbook?.getMemorizableSpellsCount?.(IE_SPELL_TYPE_WIZARD, 0, 0) > 0) {
+			stats.push([names[9], ga(IE.IE_INT, 0), "%"]);
+		}
+	}
+	stats.push([names[10], ga(IE.IE_REPUTATION, 0), isPst ? "p" : "0"]); // reaction to rep
+	if (expand) {
+		stats.push("\n");
+		return typeSetStats(stats, pc, svc);
+	}
+	return stats;
+}
+
+/** GetBonusSpells (GUIRECCommon.py:567–589): the priest bonus-slot block; nothing
+ * without level-1 priest slots. SPELLLEVEL tokens resolve via the TLK dictionary. */
+export function getBonusSpells(pc, svc, expand = true) {
+	const stats = [];
+	if (pc.spellbook?.getMemorizableSpellsCount?.(IE_SPELL_TYPE_PRIEST, 0, 0) === 0) {
+		return expand ? typeSetStats(stats, pc, svc) : [];
+	}
+	if (!isPST(svc)) stats.push(10344); // title always displayed in pst (:573–574)
+	const tokens = svc.getTokenDictionary?.();
+	for (let level = 0; level < 7; level++) {
+		tokens?.set("SPELLLEVEL", String(level + 1));
+		const base = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, 0);
+		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level) - base;
+		if (bonus)
+			stats.push(isPST(svc) ? [4239, bonus, "p"] : [svc.getString?.(10345) ?? "", bonus, "p"]);
+	}
+	if (expand) {
+		stats.push("\n");
+		return typeSetStats(stats, pc, svc);
+	}
+	return stats;
 }

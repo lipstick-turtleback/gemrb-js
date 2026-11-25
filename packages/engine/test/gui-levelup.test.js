@@ -86,12 +86,26 @@ for (const [edition, install, env] of [
 			loadWindow,
 			getString: eng.getString,
 			gameData: eng.gameData,
+			gameType: eng.gameType,
 			levelUp: (a) => eng.levelUp(a),
 		});
 		const lu = manager.modalWindow();
 		assert.equal(lu.windowId, 3, "LevelUp window opens modally");
 		assert.ok(pc.getStat(IE.IE_LEVEL) >= 6, "level-up applied past level 5");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
+		// LevelUpInfoPress (:442–456): the second press shows the post-level-up
+		// stat overview (GUIREC.GetStatOverview), not the news.
+		const area = lu.getControl(110);
+		lu.getControl(125).performAction(ControlAction.Click);
+		assert.ok(area.queryText().includes(eng.getString(5259)), "first press keeps the news");
+		lu.getControl(125).performAction(ControlAction.Click);
+		const overview = area.queryText();
+		// the [p] markup is consumed by TextArea::SetText (:446–515), not echoed back
+		assert.ok(!overview.includes("[p]"), "paragraph markup parsed, not literal");
+		assert.ok(overview.includes(eng.getString(10315)), "ability bonuses heading");
+		assert.ok(overview.includes(eng.getString(17379)), "saving throws heading");
+		assert.ok(overview.includes(eng.getString(32204)), "BG2 resistances heading");
+		assert.ok(overview.includes(eng.getString(16480)), "<CLASS>: Level <LEVEL> header");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
 		// Star.SetSprites("GUIPFC") + NO_IMAGE law (ProfsRedraw :358–371): stars show
 		// only while the allocated stars exceed the index; unusable rows keep their
@@ -182,6 +196,7 @@ for (const [edition, install, env] of [
 			loadWindow,
 			getString: eng.getString,
 			gameData: eng.gameData,
+			gameType: eng.gameType,
 			levelUp: (a) => eng.levelUp(a),
 		});
 		const lu = manager.modalWindow();
@@ -276,6 +291,7 @@ for (const [edition, install, env] of [
 			loadWindow,
 			getString: eng.getString,
 			gameData: eng.gameData,
+			gameType: eng.gameType,
 			levelUp: (a) => eng.levelUp(a),
 			getSpell: (ref) => eng.gameData?.getSpell?.(ref, true) ?? null,
 			setToken: (name, value) => eng.getTokenDictionary?.().set(name, value),

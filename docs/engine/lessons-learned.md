@@ -175,3 +175,7 @@ file into a round-by-round log — that is `decisions.md`'s job.
 - **Also covers helper seams:** script service bags (`getSpell`, `loadTable`,
   `setToken`) must be provided by every caller — a missing one makes a learn/save
   path silently learn nothing; test fixtures replicate the host's service bag.
+
+- **Numeric ids collide across packs at runtime too:** live probes must select the
+  pack instance (control count, modal, pack name), not `windows.find(id === N)` —
+  the HUD action bar shares ids with CHU pages (GUIW10 window 3 vs GUIREC window 3).
