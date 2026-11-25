@@ -3773,3 +3773,16 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - Note for live probes: actor positions are `Scriptable.Pos` (not `.x/.y`);
   `FindNPC`/`FindPC` take a script-name string or one-based party index
   (`Game.cpp:171–205`), not a predicate.
+
+## 2026-11-25 — round 1113: dialog continue/end window flow live (AR0604)
+
+- After a reply, the reply-less state raised `DF_OPENENDWINDOW`; boot's
+  `updateDialogBehaviour` ran `GUIWORLD.OpenEndMessageWindow`
+  (`GUIWORLD.py:94–105` via `Interface.cpp:1939–1941`), the authored button
+  ("end dialogue") appeared, and a real mouse click on it cleared the prompt.
+- The views came back: pressing `i` right after the click opened the inventory
+  page again — the `NOT_DLG` re-enable (`DialogHandler.cpp:166`) is the live
+  path, not a host workaround.
+- Live probe coordinates must come from the engine frame chain (window +
+  control + selector + span origins × canvas scale); puppeteer rejects NaN, so
+  probe points are validated before dispatch.
