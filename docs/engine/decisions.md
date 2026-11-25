@@ -517,3 +517,33 @@ True)` resolves the keymap.2da row and repoints OnPress at its module function,
 - Live AR0601: fighter lvl 11 overview with Experience line, Saving Throws,
   Armor Class Modifiers, Ability Bonuses, Resistances (first press keeps news —
   the InfoCounter law).
+
+## Round 1124 — DualClass.py: the authored dual-class window chain replaces the host seam
+
+- `GUIScripts/DualClass.js`: DualClassWindow (:40–125, GUIREC 5), DCMainClassPress
+  (:292–349, GUIREC 6 with CanDualInto :402–437 gates — dualclas kit row,
+  aligns col3 hex→col4 conversion, alignmnt, abdcdsrq MIN_*), DCClassSelect
+  (:351–383), DCClassDonePress (:385–399), DCMainSkillsPress → DCOpenProfsWindow
+  (:458–493, GUIREC 15), DCProfsRedraw/Done (:495–541 — mage slot count from the
+  class spell table, priest/druid casting mask via GetRowName(0), spell _window_
+  pending on LUSpellSelection and logged), OpenSkillsWindow (:553–585, GUIREC 7),
+  back/cancel steps (:247–278), DCMainDonePress (:135–245) through the engine
+  core dualClass (MC_WAS flag, combo row, swap layout, XP, THAC0/saves,
+  usability). Wizard-slot zeroing moved out of core/DualClass.js to the GUI
+  (DualClass.py:530–534 guards NewMageSpells).
+- `LUProfsSelection.js`: SetupProfsWindow (:60–313) ported — the BG2/EE offset
+  ladder (levelup 36/1/48/24/112/7/110/108, dualclass 40/50/0/41/66/8/74/78,
+  chargen 9/11/27/1/69/8/68/78), FIRST_LEVEL points (:188–190), rate/multi
+  budget (:192–218), assignable cap (:281–283), ProfsRedraw (:339–373), press/+/-
+  (:375–427 with ProfsCallback), scrollbar (:306–312), ProfsSave dualclass
+  back-bits law (:438–444), ProfsNullify. LevelUp.js now runs on this shared
+  limb (no duplicated +/- law).
+- `LUSkillsSelection.js`: SkillsNullify (:426–433) added to the setup state.
+- `GUIREC.js`: records button 0 → openDualClassWindow; the host `onDualClass`
+  seam deleted (rule 13); host gained the `dualClass` service seam.
+- Fixture law: party CREs carry the extended alignment byte (aligns col3 hex,
+  TRUE_NEUTRAL 0x22) and dual-class targets need 17 in the gating prime stat
+  (abdcdsrq) — CHARBASE defaults refuse, like GemRB.
+- EE unit pins 5→6→15→7 with the swap layout (IE_LEVEL 7 parked, IE_LEVEL2 1),
+  XP reset and wizard slots from MXSPLWIZ. Live AR0601: records button enables
+  with INT 17 + 0x22, chain opens, Done dual-classes.

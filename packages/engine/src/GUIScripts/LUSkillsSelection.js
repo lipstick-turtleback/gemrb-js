@@ -441,6 +441,7 @@ export function setupSkillsWindow(
 	}
 
 	redraw();
+	const pointsInitial = pointsLeft;
 	return {
 		assignable,
 		get pointsLeft() {
@@ -449,5 +450,19 @@ export function setupSkillsWindow(
 		indices,
 		redraw,
 		save,
+		/** SkillsNullify (LUSkillsSelection.py:426–433): zero every pick (and the
+		 * actor's skill stats when a PC is passed); the budget returns to setup. */
+		nullify(actor = null) {
+			for (let i = 0; i < skillsTable.getRowCount(); i++) {
+				skillValues[i] = 0;
+				skillBase[i] = 0;
+				if (actor) {
+					const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
+					actor.setBase(skillID, 0);
+				}
+			}
+			pointsLeft = pointsInitial;
+			redraw(2);
+		},
 	};
 }

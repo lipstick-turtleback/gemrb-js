@@ -179,3 +179,11 @@ file into a round-by-round log — that is `decisions.md`'s job.
 - **Numeric ids collide across packs at runtime too:** live probes must select the
   pack instance (control count, modal, pack name), not `windows.find(id === N)` —
   the HUD action bar shares ids with CHU pages (GUIW10 window 3 vs GUIREC window 3).
+
+- **Fixture actors must mirror real CRE data for gating laws:** eligibility
+  tables read authentic bytes — CRE extended alignment (hex `aligns` col3) and
+  prime-stat gates (`abdcdsrq` 17). A synthesized member with defaults refuses,
+  exactly like upstream; pin the refusal _reason_, not just the button state.
+- **Scrollbar topIndex breaks visible-index assumptions:** +/- button `i` acts on
+  `rows[topIndex + i]` (the skip-adjusted start), so never pin an allocation by
+  mapping button index to table row; pin the stars/points projection instead.

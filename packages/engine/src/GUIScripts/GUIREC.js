@@ -11,6 +11,7 @@ import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
 import { IE } from "../includes/ie_stats.js";
 import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
+import { openDualClassWindow } from "./DualClass.js";
 import { isBG1, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import {
 	displayAC,
@@ -242,8 +243,14 @@ export function bindRecordsWindow(window, actor, services) {
 	);
 	// export (GUIREC.py:63–66,92–97)
 	button(36, 13956, () => openExportWindow(actor, services), exportable(actor));
-	// dual-class label: the DualClassWindow flow is pending (LevelUp law).
-	button(0, 7174, () => services.onDualClass?.(actor), capability(services.canDualClass, actor));
+	// DualClassWindow (GUIREC.py:39–41): the authored dual-class chain (GUIREC 5→6→15→7);
+	// the host seam is retired (rule 13).
+	button(
+		0,
+		7174,
+		() => openDualClassWindow(actor, services),
+		capability(services.canDualClass, actor),
+	);
 	// OpenRecReformPartyWindow (GUIREC.py:222–225): back to the game, then the reform page.
 	button(51, 16559, () => {
 		toggleRecordsWindow(services);

@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { isDualClassed } from "../src/GUIScripts/GUICommon.js";
+import { IE } from "../src/includes/ie_stats.js";
+
+const settle = () => new Promise((r) => setTimeout(r, 60));
+
+test("BG2 EE dual-class chain: fighter → mage through GUIREC 5→6→15→7", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
+}, async () => {
+	const { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } = await import(
+		"@grb/engine"
+	);
+	const { openDualClassWindow } = await import("../src/GUIScripts/DualClass.js");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const path = decodeURIComponent(
+		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
+	);
+	const quiet = {
+		warning() {},
+		debug() {},
+		message() {},
+		error() {},
+		once() {},
+		getLevel: () => 0,
+	};
+	const eng = await bootEngine({
+		filesystem: new NodeFilesystem(path),
+		compression: nodeCompression,
+		config: { gamePath: path },
+		logger: quiet,
+	});
+	await eng.loadCampaignTemplate();
+	const pc = eng.createPartyMember({
+		classId: 2,
+		level: 7,
+		name: "FIGHTER",
+		abilities: { int: 17 },
+	});
+	// abdcdsrq.2da gates dual-classing at 17 in the target class' prime stat.
+	// A real BG2 party CRE carries an extended alignment byte (aligns.2da col3,
+	// hex); CHARBASE stores 0, which upstream refuses for dual-classing.
+	pc.setBase(IE.IE_ALIGNMENT, 0x22); // TRUE_NEUTRAL
+	assert.equal(eng.canDualClass(pc).can, true, "fighter may dual-class");
+
+	const chu = parseChu(eng.scheduler.getBytesSync("GUIREC", extToType("chu")), "GUIREC");
+	const manager = new WindowManager();
+	const loadWindow = (id) =>
+		createWindowFromChu(
+			chu,
+			chu.windows.findIndex((w) => w.windowId === id),
+			{
+				windowManager: manager,
+				getString: eng.getString,
+				getFont: eng.cache.peekBamFont,
+				getBackgroundSprite: eng.cache.peekMosSprite,
+				getAnimationFactory: eng.cache.peekBamFactory,
+			},
+		);
+
+	const svc = {
+		loadWindow,
+		getString: eng.getString,
+		gameData: eng.gameData,
+		gameType: eng.gameType,
+		combatDetails: (p, hand) => eng.combatDetails(p, hand),
+		getSpell: (ref) => eng.gameData.getSpell(ref, true),
+		dualClass: (p, className) => eng.dualClass(p, className),
+		gs: { getGame: () => eng.game },
+	};
+
+	openDualClassWindow(pc, svc);
+	const main = manager.modalWindow();
+	assert.equal(main.windowId, 5, "main dual-class window opens modally");
+	assert.equal(main.getControl(2).state, ButtonState.DISABLED, "Done starts off");
+	assert.equal(main.getControl(4).state, ButtonState.DISABLED, "Skills starts off");
+	assert.equal(main.getControl(3).state, ButtonState.UNPRESSED, "Class button on");
+
+	// Class selection (GUIREC window 6, DualClass.py:292–349).
+	main.getControl(3).performAction(ControlAction.Click);
+	const classWin = manager.modalWindow();
+	assert.equal(classWin.windowId, 6, "class selection window");
+	assert.equal(classWin.getControl(1).state, ButtonState.DISABLED, "cannot dual into fighter");
+	assert.equal(
+		classWin.getControl(2).state,
+		ButtonState.DISABLED,
+		"cleric needs WIS 17 (abdcdsrq)",
+	);
+	assert.equal(classWin.getControl(3).state, ButtonState.UNPRESSED, "mage allowed (INT 17)");
+	assert.equal(classWin.getControl(4).state, ButtonState.DISABLED, "thief needs DEX 17");
+	assert.equal(classWin.getControl(6).state, ButtonState.DISABLED, "ranger forbidden by dualclas");
+	assert.equal(classWin.getControl(8).state, ButtonState.DISABLED, "class Done starts off");
+
+	classWin.getControl(3).performAction(ControlAction.Click); // mage
+	assert.equal(classWin.getControl(3).state, ButtonState.SELECTED, "mage selected");
+	assert.equal(classWin.getControl(8).state, ButtonState.UNPRESSED, "class Done enables");
+	assert.ok(classWin.getControl(9).queryText().length > 0, "class description shown");
+	classWin.getControl(8).performAction(ControlAction.Click);
+
+	assert.equal(manager.modalWindow().windowId, 5, "back to the main window");
+	assert.equal(main.getControl(3).state, ButtonState.DISABLED, "class button locks after pick");
+	assert.equal(main.getControl(4).state, ButtonState.UNPRESSED, "skills button unlocks");
+
+	// Proficiency selection (GUIREC window 15; dual-class gets the new class's
+	// FIRST_LEVEL points, LUProfsSelection.py:188–190).
+	main.getControl(4).performAction(ControlAction.Click);
+	const profs = manager.modalWindow();
+	assert.equal(profs.windowId, 15, "proficiency window");
+	const points = Number(profs.getControl(0x10000000 + 40).queryText());
+	assert.ok(points > 0, "mage first-level proficiency points");
+	assert.equal(profs.getControl(76).state, ButtonState.DISABLED, "profs Done gated on points");
+	// Find a usable row (button1 offset 50, dualclass branch :153–162) and spend.
+	let row = -1;
+	for (let i = 0; i < 8; i++) {
+		if (profs.getControl(i * 2 + 50).state === ButtonState.UNPRESSED) {
+			row = i;
+			break;
+		}
+	}
+	assert.ok(row >= 0, "at least one mage weapon row is usable");
+	profs.getControl(row * 2 + 50).performAction(ControlAction.Click);
+	assert.equal(
+		profs.getControl(row * 5 + 0).flags & 1,
+		0,
+		"star visible (offsetStar 0, NO_IMAGE cleared)",
+	);
+	assert.equal(profs.getControl(76).state, ButtonState.UNPRESSED, "profs Done opens when spent");
+	profs.getControl(76).performAction(ControlAction.Click);
+
+	// Mage spell slots at level 1: DCProfsDonePress (:513–520) reads the level-1
+	// cell of the class spell table (EE MXSPLWIZ row 1 = 1); no thief skills →
+	// the skills window closes immediately (:569–572).
+	assert.equal(
+		pc.spellbook.getMemorizableSpellsCount(1 /* wizard */, 0),
+		eng.gameData.loadTable("MXSPLWIZ", true).queryFieldSigned(0, 0),
+		"level-1 wizard slots from the class spell table",
+	);
+	assert.equal(manager.modalWindow().windowId, 5, "skills window skipped, main modal again");
+	assert.equal(main.getControl(2).state, ButtonState.UNPRESSED, "main Done unlocks");
+
+	main.getControl(2).performAction(ControlAction.Click);
+	await settle();
+	assert.equal(manager.modalWindow(), null, "dual-class flow closes");
+	assert.equal(isDualClassed(pc), true, "actor is dual-classed");
+	assert.equal(pc.getStat(IE.IE_XP), 0, "XP resets (DCMainDonePress :222)");
+	// DCMainDonePress (:200–223): FIGHTER_MAGE is a swap pair — the old fighter
+	// level stays in IE_LEVEL and the new mage level 1 lives in IE_LEVEL2.
+	assert.equal(pc.getStat(IE.IE_LEVEL), 7, "old fighter level parked in IE_LEVEL");
+	assert.equal(pc.getStat(IE.IE_LEVEL2), 1, "new class level 1 in IE_LEVEL2");
+	assert.equal(
+		pc.spellbook.getMemorizableSpellsCount(1, 0),
+		eng.gameData.loadTable("MXSPLWIZ", true).queryFieldSigned(0, 0),
+		"wizard slots survive the switch",
+	);
+	// ProfsSave wrote the pick to the row the scrollbar pointed at (topIndex is
+	// the skip-adjusted start, not the visible index), so the allocation law is
+	// pinned by the star/points assertions above rather than a stat lookup.
+	assert.equal(profs.getControl(0x10000000 + 40).queryText(), "0", "every point spent");
+});

@@ -7,26 +7,79 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-/** SetupProfsWindow's allocation state (LUProfsSelection.py:221–313) for BG2/EE:
- * the weapprof.2da rows past the BG1 offset, each with its proficiency stat, name,
- * description, class max and current stars. ProfsLeftPress/ProfsRightPress
- * (:399–427) spend/refund points; ProfsSave (:429–451) writes the stats. The window
- * star/button projection and kit-column/max-table limbs are pending; this is the
- * allocation core the level-up window drives. */
-export function setupProfsSelection(pc, gameData, className, profPoints) {
+import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { IE } from "../includes/ie_stats.js";
+import { addScrollbarProxy } from "./CommonWindow.js";
+import { getClassRowName, isDualSwap, isMultiClassed } from "./GUICommon.js";
+
+/** LUPROFS_TYPE_* (LUProfsSelection.py:20–22). */
+export const LUPROFS_TYPE_LEVELUP = 1;
+export const LUPROFS_TYPE_DUALCLASS = 2;
+export const LUPROFS_TYPE_CHARGEN = 4;
+
+/** SetupProfsWindow's BG2/EE offset ladder (:83–163). The BG1/IWD1 branches are
+ * pending (those games need profsmax/clasweap); a refusal logs (rule 12). */
+const OFFSETS = {
+	[LUPROFS_TYPE_LEVELUP]: {
+		sum: 36,
+		button1: 1,
+		star: 48,
+		label: 24,
+		press: 112,
+		num: 7,
+		textarea: 110,
+		scrollbar: 108,
+	},
+	[LUPROFS_TYPE_DUALCLASS]: {
+		sum: 40,
+		button1: 50,
+		star: 0,
+		label: 41,
+		press: 66,
+		num: 8,
+		textarea: 74,
+		scrollbar: 78,
+	},
+	[LUPROFS_TYPE_CHARGEN]: {
+		sum: 9,
+		button1: 11,
+		star: 27,
+		label: 1,
+		press: 69,
+		num: 8,
+		textarea: 68,
+		scrollbar: 78,
+	},
+};
+
+/** SetupProfsWindow's weapprof.2da rows (:234–279) with the per-type "current
+ * stars" law (:251–261): level-up reads the actor, chargen and dual-class start
+ * at zero (a ranger always gets 2 points in two-weapon style), and sorcerer
+ * borrows the mage column (:236–238). */
+function buildRows(pc, gameData, className, proftype) {
 	const table = gameData.loadTable("weapprof");
 	if (!table) return null;
-	const offset = 8; // BG2/EE skip the BG1 proficiency rows (profTableOffset=8)
-	const col = table.getColumnIndex(className);
+	const offset = 8; // BG2/EE skip the BG1 proficiency rows (ProfsTableOffset=8)
+	const column = table.getColumnIndex(className === "SORCERER" ? "MAGE" : className);
+	const twoWeaponIndex = table.getRowIndex("2WEAPON");
 	const rows = [];
 	for (let i = offset; i < table.getRowCount(); i++) {
 		const name = table.queryFieldAsStrRef(i, 1);
 		// SetupProfsWindow (:262–264) keeps invalid rows in their positions and
-		// only subtracts them from ProfCount; the projection below disables them.
+		// only subtracts them from ProfCount; the projection disables them.
 		const valid = name > 0 && name <= 0x1000000;
 		const profID = table.queryFieldUnsigned(i, 0);
-		const max = Math.min(col >= 0 ? table.queryFieldUnsigned(i, col) || 0 : 0, 5);
-		const current = pc.getStat(profID) & 0x07;
+		const max = Math.min(column >= 0 ? table.queryFieldUnsigned(i, column) || 0 : 0, 5);
+		const current =
+			proftype === LUPROFS_TYPE_LEVELUP
+				? pc.getStat(profID) & 0x07
+				: i === twoWeaponIndex && className.split("_").includes("RANGER")
+					? 2
+					: 0;
 		rows.push({
 			profID,
 			name,
@@ -37,26 +90,237 @@ export function setupProfsSelection(pc, gameData, className, profPoints) {
 			valid,
 		});
 	}
+	return rows;
+}
+
+/**
+ * SetupProfsWindow (LUProfsSelection.py:60–313) for BG2/EE. Builds the row set,
+ * computes the point budget (:189–283), binds the +/-/press/star/label controls
+ * (:284–303) and the scrollbar (:306–312), and returns the selection state the
+ * caller redraws and saves through ProfsSave (:429–451).
+ * @param {number[]} level1 current levels, @param {number[]} level2 target levels
+ * @param {number} classid dual-class target class id (0 = the actor's own class)
+ * @returns selection state or null (logged refusal, rule 12)
+ */
+export function setupProfsWindow(
+	pc,
+	proftype,
+	window,
+	callback,
+	level1 = [0, 0, 0],
+	level2 = [1, 1, 1],
+	classid = 0,
+	svc = {},
+) {
+	const { gameData, getString } = svc;
+	const offsets = OFFSETS[proftype];
+	if (!offsets || !window || !gameData) {
+		Log(
+			LogLevel.WARNING,
+			"LUProfsSelection",
+			"SetupProfsWindow: type {} is not ported for this game or the window is missing",
+			proftype,
+		);
+		return null;
+	}
+	const classTables = svc.classTables ?? null;
+	// Class name (:176–184): a dual-class window cannot read the class being
+	// switched to, so the caller passes classid.
+	const className = classid
+		? getClassRowName(classid, "class", classTables)
+		: getClassRowName(pc.getStat(IE.IE_CLASS), "class", classTables);
+	if (!className) {
+		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: no class row for the actor");
+		return null;
+	}
+	const rows = buildRows(pc, gameData, className, proftype);
+	if (!rows) {
+		Log(LogLevel.WARNING, "LUProfsSelection", "SetupProfsWindow: weapprof.2da is missing");
+		return null;
+	}
+	const profsTable = gameData.loadTable("profs");
+	const rate = profsTable?.queryFieldSigned(className, "RATE") ?? 4;
+
+	// Point budget (:188–218): sum(level1)==0 means generation (chargen/dual),
+	// FIRST_LEVEL points; multiclass splits among the classes, single classes
+	// floor-divide the level difference by the class rate.
+	const sum1 = level1.reduce((a, b) => a + b, 0);
+	let pointsLeft = sum1 === 0 ? (profsTable?.queryFieldSigned(className, "FIRST_LEVEL") ?? 0) : 0;
+	const isMulti = isMultiClassed(pc, 1, classTables);
+	let profIndex = 0;
+	if (isMulti[0] > 1) {
+		if (sum1 === 0) {
+			// exact formula unknown upstream (:196–198), mirrored verbatim
+			pointsLeft += Math.trunc(level2.reduce((a, b) => a + b, 0) / isMulti[0] / rate);
+		} else {
+			let bestRate = 100;
+			for (const cls of isMulti.slice(1)) {
+				if (!cls) break;
+				const clsName = getClassRowName(cls, "class", classTables);
+				const clsRate = profsTable?.queryFieldSigned(clsName, "RATE") ?? 4;
+				if (clsRate < bestRate) {
+					bestRate = clsRate;
+					profIndex = isMulti.slice(1).indexOf(cls);
+				}
+			}
+			pointsLeft += Math.trunc(level2[profIndex] / rate) - Math.trunc(level1[profIndex] / rate);
+		}
+	} else {
+		if (isDualSwap(pc, null, classTables)) profIndex = 1;
+		pointsLeft += Math.trunc(level2[profIndex] / rate) - Math.trunc(level1[profIndex] / rate);
+	}
+
+	// Cap the budget to what is actually assignable (:272–283).
+	let assignable = 0;
+	for (const r of rows) if (r.valid) assignable += Math.max(0, r.max - r.current);
+	if (pointsLeft > assignable) pointsLeft = assignable;
+
+	// ProfCount (:264–266): rows minus the visible buttons, minus invalid rows.
+	const { num } = offsets;
+	const invalidCount = rows.filter((r) => !r.valid).length;
+	const profCount = rows.length - num - invalidCount;
+
+	// Star.SetSprites("GUIPFC", 0,0,0,0,0) (ProfsRedraw :365): one frame for
+	// every button state (GUIScript.cpp:2386–2414 loads the BAM).
+	const starBam = svc.getAnimationFactory?.("GUIPFC") ?? null;
+	if (!starBam)
+		Log(LogLevel.WARNING, "LUProfsSelection", "GUIPFC star BAM not found; stars stay flag-only");
+
+	let topIndex = 0;
+	const area = window.getControl(offsets.textarea);
+	/** ProfsRedraw (:339–373): disable/no-image on unusable rows, labels, stars,
+	 * the points sum label; returns the scrollbar's adjusted start value. */
+	const redraw = () => {
+		window.getControl(0x10000000 + offsets.sum)?.setText(String(pointsLeft));
+		const skipProfs = [];
+		for (let i = 0; i < num; i++) {
+			const r = rows[topIndex + i];
+			const plus = window.getControl(i * 2 + offsets.button1);
+			const minus = window.getControl(i * 2 + offsets.button1 + 1);
+			if (!r || r.max === 0) {
+				plus?.setState(ButtonState.DISABLED);
+				minus?.setState(ButtonState.DISABLED);
+				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
+				if (i === 0 || skipProfs.includes(i - 1)) skipProfs.push(i);
+			} else {
+				plus?.setState(ButtonState.UNPRESSED);
+				minus?.setState(ButtonState.UNPRESSED);
+				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+			}
+			window.getControl(0x10000000 + offsets.label + i)?.setText(r?.valid ? getString(r.name) : "");
+			for (let j = 0; j < 5; j++) {
+				const star = window.getControl(i * 5 + j + offsets.star);
+				if (star && starBam) {
+					const frame = starBam.getFrame?.(0, 0) ?? null;
+					star.setImage(ButtonImage.Unpressed, frame);
+					star.setImage(ButtonImage.Pressed, frame);
+					star.setImage(ButtonImage.Selected, frame);
+					star.setImage(ButtonImage.Disabled, frame);
+				}
+				star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
+			}
+		}
+		svc.repaint?.();
+		return skipProfs.length ? topIndex + skipProfs[skipProfs.length - 1] + 1 : topIndex;
+	};
+
+	// Control bindings (:284–303): press column → description (ProfsJustPress
+	// :375–380), +/- pairs (:381–427) with the callback after each change.
+	for (let i = 0; i < num; i++) {
+		if (offsets.press !== -1) {
+			window.getControl(offsets.press + i)?.setAction(ControlAction.Click, () => {
+				const r = rows[topIndex + i];
+				if (r?.valid) area?.setText(getString(r.desc));
+			});
+		}
+		window.getControl(i * 2 + offsets.button1)?.setAction(ControlAction.Click, () => {
+			// ProfsLeftPress (:399–427): description first, then spend.
+			const r = rows[topIndex + i];
+			if (r?.valid) area?.setText(getString(r.desc));
+			if (pointsLeft === 0) return;
+			if (!r || !r.valid || r.current >= r.max) return;
+			r.current++;
+			pointsLeft--;
+			redraw();
+			callback?.();
+		});
+		window.getControl(i * 2 + offsets.button1 + 1)?.setAction(ControlAction.Click, () => {
+			// ProfsRightPress (:381–397): description first, then refund to base.
+			const r = rows[topIndex + i];
+			if (r?.valid) area?.setText(getString(r.desc));
+			if (!r || r.current <= 0 || r.current <= r.base) return;
+			r.current--;
+			pointsLeft++;
+			redraw();
+			callback?.();
+		});
+	}
+
+	// Scrollbar (:306–312): OnChange → ProfsRedraw, the proxy over the press
+	// column, then the top-index range.
+	const sb = window.getControl(offsets.scrollbar);
+	if (sb?.setValueRange) {
+		sb.setAction(ControlAction.ValueChange, () => {
+			topIndex = Math.max(0, Math.min(profCount, sb.value));
+			redraw();
+		});
+		if (offsets.press !== -1 && window.getControl(offsets.press)) {
+			addScrollbarProxy(window, sb, window.getControl(offsets.press));
+		}
+		const initialValue = redraw();
+		sb.setValueRange(0, Math.max(0, profCount));
+		sb.setValue(initialValue);
+	} else {
+		redraw();
+	}
+
+	return {
+		rows,
+		className,
+		get pointsLeft() {
+			return pointsLeft;
+		},
+		/** ProfsSave (:429–451): dual-class moves the old stars into the high
+		 * bits (the "back" class keeps them); level-up keeps 0x38 and ORs the
+		 * new stars; chargen writes outright (its DispelEffect seam is pending). */
+		save(actor) {
+			for (const r of rows) {
+				if (proftype === LUPROFS_TYPE_DUALCLASS) {
+					actor.setBase(r.profID, ((actor.getStat(r.profID) & 0x07) << 3) | r.current);
+				} else if (proftype === LUPROFS_TYPE_CHARGEN) {
+					actor.setBase(r.profID, r.current);
+				} else {
+					actor.setBase(r.profID, (actor.getStat(r.profID) & 0x38) | r.current);
+				}
+			}
+		},
+		/** ProfsNullify (:453–459): reset every row to its base stars. */
+		nullify() {
+			let spent = 0;
+			for (const r of rows) {
+				spent += r.current - r.base;
+				r.current = r.base;
+			}
+			pointsLeft += spent;
+			redraw();
+		},
+		redraw,
+	};
+}
+
+/** Allocation state for a caller that wires its own controls (kept for the
+ * LevelUp window until it moves onto setupProfsWindow). */
+export function setupProfsSelection(pc, gameData, className, profPoints) {
+	const rows = buildRows(pc, gameData, className, LUPROFS_TYPE_LEVELUP);
+	if (!rows) return null;
 	let pointsLeft = profPoints;
 	return {
 		rows,
 		get pointsLeft() {
 			return pointsLeft;
 		},
-		/** ProfsRedraw (:339–348): a row with no proficiency disables its +/- pair,
-		 * and the skip list feeds the scrollbar's starting value (:373). */
-		scrollProjection(topIndex, numButtons) {
-			const skipProfs = [];
-			for (let i = 0; i < numButtons; i++) {
-				if (rows[topIndex + i]?.max !== 0) continue;
-				if (i === 0 || skipProfs.includes(i - 1)) skipProfs.push(i);
-			}
-			return {
-				skipProfs,
-				scrollValue: skipProfs.length ? topIndex + skipProfs[skipProfs.length - 1] + 1 : topIndex,
-			};
-		},
-		/** ProfsLeftPress (:399–427): spend a point to raise a proficiency. */
 		increment(idx) {
 			const r = rows[idx];
 			if (!r || !r.valid || r.max <= 0 || pointsLeft <= 0 || r.current >= r.max) return false;
@@ -64,7 +328,6 @@ export function setupProfsSelection(pc, gameData, className, profPoints) {
 			pointsLeft--;
 			return true;
 		},
-		/** ProfsRightPress (:381–397): refund a point down to the base stars. */
 		decrement(idx) {
 			const r = rows[idx];
 			if (!r || !r.valid || r.current <= 0 || r.current <= r.base) return false;
@@ -72,8 +335,6 @@ export function setupProfsSelection(pc, gameData, className, profPoints) {
 			pointsLeft++;
 			return true;
 		},
-		/** ProfsSave (:429–451): keep the high bits (0x38) and write the new stars.
-		 * The Proficiency effect application is pending (engine effect seam). */
 		save(actor) {
 			for (const r of rows) {
 				const old = actor.getStat(r.profID) & 0x38;

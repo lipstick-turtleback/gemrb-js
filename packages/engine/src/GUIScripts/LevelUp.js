@@ -19,7 +19,7 @@ import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { getActorClassTitle, getKitIndex } from "./GUICommon.js";
 import { getStatOverview } from "./GUIREC.js";
-import { setupProfsSelection } from "./LUProfsSelection.js";
+import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "./LUProfsSelection.js";
 import { setupSkillsWindow } from "./LUSkillsSelection.js";
 import { getClassFlag, getPriestSpellTable, learnPriestSpells } from "./Spellbook.js";
 
@@ -111,129 +111,39 @@ export async function openLevelUpWindow(pc, services) {
 		infoCounter += 1;
 	});
 
-	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE branch,
-	// :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows, text
-	// area 110, scrollbar 108). Skill/spell sub-windows are pending.
-	const className = result?.classes?.[0]?.name ?? "";
-	const sel = setupProfsSelection(pc, gameData, className, result?.profPoints ?? 0);
-	const NUM = 7;
-	// Points still unspent in each sub-window; RedrawSkills gates Done on both (:311–316).
-	let profPointsLeft = 0;
-	let skills = null;
-	/** RedrawSkills (LevelUp.py:294–316): Done unlocks only when every point is spent;
-	 * the HLA button stays off until lunumab/HLA selection lands (:202–241, :304–309). */
-	const redrawSkills = () => {
-		window.getControl(126)?.setState(ButtonState.DISABLED);
-		if (profPointsLeft === 0 && (skills?.pointsLeft ?? 0) === 0) {
-			done?.setState(ButtonState.UNPRESSED);
-		} else {
-			done?.setState(ButtonState.DISABLED);
-		}
-	};
-	const done = window.getControl(0);
-	if (sel) {
-		// cap points to what can actually be assigned (SetupProfsWindow:281–283)
-		let assignable = 0;
-		for (const r of sel.rows) if (r.valid) assignable += Math.max(0, r.max - r.current);
-		profPointsLeft = Math.min(result?.profPoints ?? 0, assignable);
-		let topIndex = 0;
-		// ProfCount (:266–278): rows minus the visible buttons, minus invalid rows.
-		const invalidCount = sel.rows.filter((r) => !r.valid).length;
-		const profCount = sel.rows.length - NUM - invalidCount;
-		// Star.SetSprites("GUIPFC", 0, 0, 0, 0, 0) (ProfsRedraw :365) — the same
-		// frame for every state; GUIScript.cpp:2386–2414 loads the BAM frames.
-		const starBam = services.getAnimationFactory?.("GUIPFC") ?? null;
-		if (!starBam)
-			Log(LogLevel.WARNING, "LevelUp", "GUIPFC star BAM not found; stars stay flag-only");
-		const redraw = () => {
-			window.getControl(0x10000000 + 36)?.setText(String(profPointsLeft));
-			for (let i = 0; i < NUM; i++) {
-				const r = sel.rows[topIndex + i];
-				window.getControl(0x10000000 + 24 + i)?.setText(r?.valid ? getString(r.name) : "");
-				const plus = window.getControl(i * 2 + 1);
-				const minus = window.getControl(i * 2 + 2);
-				if (!r || r.max === 0) {
-					// ProfsRedraw :340–347: disabled + no image on an unusable row
-					plus?.setState(ButtonState.DISABLED);
-					minus?.setState(ButtonState.DISABLED);
-					plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-					minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-				} else {
-					plus?.setState(ButtonState.UNPRESSED);
-					minus?.setState(ButtonState.UNPRESSED);
-					plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
-					minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
-				}
-				for (let j = 0; j < 5; j++) {
-					const star = window.getControl(i * 5 + j + 48);
-					if (star && starBam) {
-						const frame = starBam.getFrame?.(0, 0) ?? null;
-						star.setImage(ButtonImage.Unpressed, frame);
-						star.setImage(ButtonImage.Pressed, frame);
-						star.setImage(ButtonImage.Selected, frame);
-						star.setImage(ButtonImage.Disabled, frame);
-					}
-					star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
-				}
-			}
-			services.repaint?.();
-			return sel.scrollProjection(topIndex, NUM).scrollValue;
-		};
-		for (let i = 0; i < NUM; i++) {
-			window.getControl(i * 2 + 1)?.setAction(ControlAction.Click, () => {
-				if (profPointsLeft > 0 && sel.increment(topIndex + i)) {
-					profPointsLeft--;
-					redraw();
-					redrawSkills();
-				}
-			});
-			window.getControl(i * 2 + 2)?.setAction(ControlAction.Click, () => {
-				if (sel.decrement(topIndex + i)) {
-					profPointsLeft++;
-					redraw();
-					redrawSkills();
-				}
-			});
-			window.getControl(112 + i)?.setAction(ControlAction.Click, () => {
-				const r = sel.rows[topIndex + i];
-				if (r?.valid) area?.setText(getString(r.desc));
-			});
-		}
-		// proficiency scrollbar (:308–312): OnChange → ProfsRedraw, the proxy over
-		// the press column, then SetVarAssoc("ProfsTopIndex", value, 0, ProfCount).
-		const sb = window.getControl(108);
-		if (sb?.setValueRange) {
-			sb.setAction(ControlAction.ValueChange, () => {
-				topIndex = Math.max(0, Math.min(profCount, sb.value));
-				redraw();
-			});
-			if (window.getControl(112)) addScrollbarProxy(window, sb, window.getControl(112));
-			const initialValue = redraw();
-			sb.setValueRange(0, Math.max(0, profCount));
-			sb.setValue(initialValue);
-		} else {
-			redraw();
-		}
-	}
-
 	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
 	// carries both per class.
 	const classes = result?.classes ?? [{ name: "", level: 0, newLevel: 0 }];
 	const level1 = classes.map((c) => c.level);
 	const level2 = classes.map((c) => c.newLevel);
 
-	// Autohide the skill rows first (LevelUp.py:254–257, HideSkills :279–293);
-	// SetupSkillsWindow shows them for thieves / rangers / bards only.
-	for (let i = 0; i < 4; i++) {
-		window.getControl(0x10000000 + 32 + i)?.setText("");
-		window.getControl(i * 2 + 17)?.setState(ButtonState.DISABLED);
-		window.getControl(i * 2 + 17)?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-		window.getControl(i * 2 + 18)?.setState(ButtonState.DISABLED);
-		window.getControl(i * 2 + 18)?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-		window.getControl(0x10000000 + 43 + i)?.setText("");
-	}
-	// SetupSkillsWindow (LUSkillsSelection.py:48–198, BG2/EE levelup branch :69–77):
-	// press 120, +/- 17–24, sum 37, names 32, points 43, textarea 110, scrollbar 109.
+	const done = window.getControl(0);
+	let skills = null;
+	/** RedrawSkills (LevelUp.py:294–316): Done unlocks only when every point is spent;
+	 * the HLA button stays off until lunumab/HLA selection lands (:202–241, :304–309). */
+	const redrawSkills = () => {
+		window.getControl(126)?.setState(ButtonState.DISABLED);
+		if ((sel?.pointsLeft ?? 0) === 0 && (skills?.pointsLeft ?? 0) === 0) {
+			done?.setState(ButtonState.UNPRESSED);
+		} else {
+			done?.setState(ButtonState.DISABLED);
+		}
+	};
+
+	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE levelup
+	// branch :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows,
+	// text area 110, scrollbar 108). Spell sub-windows are pending.
+	const sel = setupProfsWindow(
+		pc,
+		LUPROFS_TYPE_LEVELUP,
+		window,
+		() => redrawSkills(),
+		level1,
+		level2,
+		0,
+		services,
+	);
+
 	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services);
 
 	done?.setText(getString(11962));

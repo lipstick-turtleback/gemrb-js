@@ -1,0 +1,424 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: GUIScripts/DualClass.py
+// Purpose: Dual-class window chain — main (GUIREC 5), class select (6),
+// proficiency select (15), thief skill select (7), and the Done sequence.
+// Readiness: ported (spells limb pending on LUSpellSelection)
+// Priority: wave 7
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { ModalShadow } from "../core/GUI/Window.js";
+import { BitOp } from "../core/globals.js";
+import { LogLevel } from "../core/Logging/Logger.js";
+import { log as Log } from "../core/Logging/Logging.js";
+import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { IE } from "../includes/ie_stats.js";
+import { getPlayerPortrait } from "../plugins/GUIScript/GUIScript.js";
+import { isBG2OrEE } from "./GameCheck.js";
+import { getActorClassTitle, getKitRowName } from "./GUICommon.js";
+import { LUPROFS_TYPE_DUALCLASS, setupProfsWindow } from "./LUProfsSelection.js";
+import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "./LUSkillsSelection.js";
+import { getClassFlag, getPriestSpellTable, learnPriestSpells } from "./Spellbook.js";
+
+/** DualClass.py module state (:26–38); one flow is live at a time (ShowModal
+ * chain), so the module-level shape mirrors upstream's globals. */
+let flow = null;
+
+/** CanDualInto (DualClass.py:402–437): the dualclas.2da kit row, the alignment
+ * conversion (aligns col3→col4, then alignmnt), and the abdcdsrq minimums. */
+function canDualInto(index, pc, svc) {
+	const { gameData, classTables } = svc ?? {};
+	if (!flow || !gameData || index < 0 || index >= flow.classes.length) return false;
+	const dual = gameData.loadTable("dualclas", true);
+	if (!dual?.queryFieldSigned(flow.kitName, flow.classes[index])) return false;
+
+	// Alignment (DualClass.py:416–421): Aligns.FindValue(3, stat) — the hex
+	// VALUE column parses to the extended alignment the CRE stores.
+	const aligns = gameData.loadTable("aligns", true);
+	const alignmnt = gameData.loadTable("alignmnt", true);
+	const alignment = pc.getStat(IE.IE_ALIGNMENT);
+	let row = -1;
+	if (aligns) {
+		for (let i = 0; i < aligns.getRowCount(); i++) {
+			if (Number(aligns.queryField(i, 3)) === alignment) {
+				row = i;
+				break;
+			}
+		}
+	}
+	const col = row >= 0 ? aligns.queryField(row, 4) : "";
+	if (!col || col === "-1") return false;
+	if (!alignmnt?.queryFieldSigned(flow.classes[index], col)) return false;
+
+	// Ability minimums (DualClass.py:424–433): abdcdsrq MIN_* columns.
+	// SafeStatEval (GUICommon.py:760–767) is a name→IE lookup; "MIN_STR" → IE_STR.
+	const statTable = gameData.loadTable("abdcdsrq", true);
+	const r = statTable?.getRowIndex(flow.classes[index]) ?? -1;
+	if (r >= 0) {
+		for (let s = 0; s < 6; s++) {
+			const stat = IE[`IE_${statTable.getColumnName(s).slice(4)}`];
+			if (pc.getStat(stat) < statTable.queryFieldSigned(r, s)) return false;
+		}
+	}
+	return true;
+}
+
+/** DualClassWindow (DualClass.py:40–125): main window, buttons, labels, portrait. */
+export function openDualClassWindow(pc, svc) {
+	const { loadWindow, getString, gameData } = svc;
+	const window = loadWindow(5, "GUIREC");
+	if (!window) {
+		Log(LogLevel.WARNING, "DualClass", "DualClassWindow: GUIREC window 5 is unavailable");
+		return null;
+	}
+	const dual = gameData?.loadTable("dualclas", true);
+	if (!dual) {
+		Log(LogLevel.WARNING, "DualClass", "DualClassWindow: dualclas.2da is missing");
+		window.close();
+		return null;
+	}
+	flow = {
+		pc,
+		svc,
+		window,
+		step: 1,
+		classes: Array.from({ length: dual.getColumnCount() }, (_, c) => dual.getColumnName(c)),
+		kitName: getKitRowName(pc, true, -1, svc.classTables),
+		className: "",
+		classIndex: -1,
+		newClassId: 0,
+		newMageSpells: 0,
+		newPriestMask: 0,
+		profsSel: null,
+		skillsSel: null,
+		classWindow: null,
+		profsWindow: null,
+		skillsWindow: null,
+	};
+
+	const button = (id, label, onPress, enabled, extra = null) => {
+		const ctrl = window.getControl(id);
+		if (!ctrl) return;
+		if (label) ctrl.setText(getString(label));
+		ctrl.setState(enabled ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+		if (onPress) ctrl.setAction(ControlAction.Click, onPress);
+		extra?.(ctrl);
+	};
+
+	// done (off), cancel (on, escape), class (on, default), skills (off), back (on)
+	button(2, 11973, () => dcMainDonePress(), false);
+	button(1, 13727, () => dcMainCancelPress(), true);
+	button(3, 11959, () => dcMainClassPress(), true);
+	button(4, 17372, () => dcMainSkillsPress(), false);
+	button(5, isBG2OrEE(svc) ? 15416 : null, () => dcMainBackPress(), true);
+
+	// Portrait (DualClass.py:90–92): LOCKED, picture over NOPORTMD.
+	const picture = window.getControl(6);
+	picture?.setState(ButtonState.LOCKED);
+	picture?.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.OR);
+	const portrait = getPlayerPortrait(svc.gs, pc.InParty, 0);
+	if (portrait?.Sprite)
+		picture?.setPicture?.(portrait.Sprite); // Button.setPicture takes only the sprite (Button.cpp:598); the NOPORTMD background is not ported
+	else
+		Log(LogLevel.WARNING, "DualClass", "DualClassWindow: no portrait sprite for PC {}", pc.InParty);
+
+	window.getControl(7)?.setText(getString(10811));
+	window.getControl(0x10000008)?.setText(pc.getName());
+	window
+		.getControl(0x10000009)
+		?.setText(getActorClassTitle(pc, gameData, getString, svc.classTables));
+
+	window.displayModal(ModalShadow.Gray);
+	return flow;
+}
+
+/** DCMainClassPress (DualClass.py:292–349): the six class buttons, gated per CanDualInto. */
+function dcMainClassPress() {
+	const { pc, svc } = flow;
+	const window = flow.svc.loadWindow(6, "GUIREC");
+	if (!window) {
+		Log(LogLevel.WARNING, "DualClass", "DCMainClassPress: GUIREC window 6 is unavailable");
+		return;
+	}
+	flow.classWindow = window;
+	flow.classIndex = -1;
+	const classText = svc.gameData?.loadTable("clastext", true);
+	for (let i = 0; i < 6; i++) {
+		const ctrl = window.getControl(i + 1);
+		if (!ctrl) continue;
+		const ref = classText?.queryFieldSigned(flow.classes[i] ?? "", "LOWER") ?? 0;
+		ctrl.setText(svc.getString(ref));
+		ctrl.setAction(ControlAction.Click, () => dcClassSelect(i));
+		ctrl.setState(canDualInto(i, pc, svc) ? ButtonState.UNPRESSED : ButtonState.DISABLED);
+	}
+	const done = window.getControl(8);
+	done?.setText(svc.getString(11973));
+	done?.setState(ButtonState.DISABLED);
+	done?.setAction(ControlAction.Click, () => dcClassDonePress());
+	const back = window.getControl(7);
+	back?.setText(svc.getString(15416));
+	back?.setState(ButtonState.UNPRESSED);
+	back?.setAction(ControlAction.Click, () => dcClassBackPress());
+	window.getControl(9)?.setText(svc.getString(10949));
+	window.displayModal(ModalShadow.Gray);
+}
+
+/** DCClassSelect (DualClass.py:351–383): toggle selection, description in the text area. */
+function dcClassSelect(index) {
+	const window = flow.classWindow;
+	if (!window) return;
+	if (flow.classIndex >= 0) window.getControl(flow.classIndex + 1)?.setState(ButtonState.UNPRESSED);
+	if (flow.classIndex === index) {
+		window.getControl(8)?.setState(ButtonState.DISABLED);
+		flow.classIndex = -1;
+		return;
+	}
+	flow.classIndex = index;
+	window.getControl(index + 1)?.setState(ButtonState.SELECTED);
+	window.getControl(8)?.setState(ButtonState.UNPRESSED);
+	const classText = flow.svc.gameData?.loadTable("clastext", true);
+	const ref = classText?.queryFieldSigned(flow.classes[index] ?? "", "DESCSTR") ?? 0;
+	window.getControl(9)?.setText(flow.svc.getString(ref));
+}
+
+/** DCClassDonePress (DualClass.py:385–399): store the class, return to main. */
+function dcClassDonePress() {
+	flow.classWindow?.close();
+	flow.classWindow = null;
+	flow.window?.displayModal(ModalShadow.Gray);
+	flow.window?.getControl(3)?.setState(ButtonState.DISABLED);
+	flow.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
+	flow.className = flow.classes[flow.classIndex];
+	if (!flow.className) {
+		Log(LogLevel.WARNING, "DualClass", "DCClassDonePress: no class selected");
+		return;
+	}
+	const classText = flow.svc.gameData?.loadTable("clastext", true);
+	flow.newClassId = classText?.queryFieldSigned(flow.className, "CLASSID") ?? 0;
+	flow.step = 2;
+}
+
+/** DCClassBackPress (DualClass.py:439–444). */
+function dcClassBackPress() {
+	flow.classWindow?.close();
+	flow.classWindow = null;
+	flow.window?.displayModal(ModalShadow.Gray);
+}
+
+/** DCMainSkillsPress (DualClass.py:446–456) → DCOpenProfsWindow (:458–493). */
+function dcMainSkillsPress() {
+	flow.window?.getControl(4)?.setState(ButtonState.DISABLED);
+	flow.step = 3;
+	const window = flow.svc.loadWindow(15, "GUIREC");
+	if (!window) {
+		Log(LogLevel.WARNING, "DualClass", "DCOpenProfsWindow: GUIREC window 15 is unavailable");
+		return;
+	}
+	flow.profsWindow = window;
+	flow.profsSel = setupProfsWindow(
+		flow.pc,
+		LUPROFS_TYPE_DUALCLASS,
+		window,
+		() => dcProfsRedraw(),
+		[0, 0, 0],
+		[1, 1, 1],
+		flow.newClassId,
+		flow.svc,
+	);
+	const done = window.getControl(76);
+	done?.setText(flow.svc.getString(11973));
+	done?.setState(ButtonState.DISABLED);
+	done?.setAction(ControlAction.Click, () => dcProfsDonePress());
+	const cancel = window.getControl(77);
+	cancel?.setText(flow.svc.getString(13727));
+	cancel?.setState(ButtonState.UNPRESSED);
+	cancel?.setAction(ControlAction.Click, () => dcProfsCancelPress());
+	window.displayModal(ModalShadow.Gray);
+	flow.profsSel?.redraw();
+}
+
+/** DCProfsRedraw (DualClass.py:495–505): Done unlocks when every point is spent. */
+function dcProfsRedraw() {
+	const done = flow.profsWindow?.getControl(76);
+	done?.setState(
+		flow.profsSel && flow.profsSel.pointsLeft === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED,
+	);
+}
+
+/** DCProfsDonePress (DualClass.py:507–541): spells limb, skills window, Done on main. */
+function dcProfsDonePress() {
+	const { pc, svc } = flow;
+	const clskills = svc.gameData?.loadTable("clskills", true);
+	// Mage spells (:513–520): LUSpellSelection is pending — the slot count is set
+	// and the refusal is logged (rule 12); NewMageSpells keeps the wizard slots.
+	const mageTable = clskills?.queryField(flow.className, "MAGESPELL") ?? "*";
+	if (mageTable !== "*") {
+		Log(
+			LogLevel.WARNING,
+			"DualClass",
+			"DCProfsDonePress: spell selection window is pending (LUSpellSelection) for {}",
+			flow.className,
+		);
+		const table = svc.gameData?.loadTable(mageTable, true);
+		pc.spellbook?.setMemorizableSpellsCount(
+			table?.queryFieldSigned(0, 0) ?? 0,
+			IE_SPELL_TYPE_WIZARD,
+			0,
+		);
+		flow.newMageSpells = 1;
+	}
+	// Priest/druid casting (:522–534): the level-0 row of the spell table says
+	// whether the class casts at all (paladins and rangers start later).
+	const clericTable = clskills?.queryField(flow.className, "CLERICSPELL") ?? "*";
+	const druidTable = clskills?.queryField(flow.className, "DRUIDSPELL") ?? "*";
+	for (const tableName of [clericTable, druidTable]) {
+		if (tableName === "*") continue;
+		const flag = getClassFlag(tableName);
+		const resolved = tableName === druidTable ? getPriestSpellTable(tableName, svc) : tableName;
+		const table = svc.gameData?.loadTable(resolved, true);
+		if (table?.getRowName(0) === "1") flow.newPriestMask = flag;
+		break;
+	}
+	openSkillsWindow();
+	flow.window?.getControl(2)?.setState(ButtonState.UNPRESSED);
+	flow.profsWindow?.close();
+	flow.profsWindow = null;
+	flow.window?.displayModal(ModalShadow.Gray);
+}
+
+/** DCProfsCancelPress (DualClass.py:543–551). */
+function dcProfsCancelPress() {
+	flow.profsWindow?.close();
+	flow.profsWindow = null;
+	flow.window?.displayModal(ModalShadow.Gray);
+	dcMainBackPress();
+}
+
+/** OpenSkillsWindow (DualClass.py:553–585): thief skills for the new class. */
+function openSkillsWindow() {
+	const window = flow.svc.loadWindow(7, "GUIREC");
+	if (!window) {
+		Log(LogLevel.WARNING, "DualClass", "OpenSkillsWindow: GUIREC window 7 is unavailable");
+		return;
+	}
+	flow.skillsWindow = window;
+	flow.skillsSel = setupSkillsWindow(
+		flow.pc,
+		LUSKILLS_TYPE_DUALCLASS,
+		window,
+		() => dcSkillsRedraw(),
+		[0, 0, 0],
+		[1, 1, 1],
+		flow.svc,
+		{ classid: flow.newClassId },
+	);
+	if (!flow.skillsSel?.pointsLeft) {
+		// Upstream closes the window when there is nothing to assign (:569–572).
+		window.close();
+		flow.skillsWindow = null;
+		return;
+	}
+	window.getControl(24)?.setText(flow.svc.getString(15416));
+	window.getControl(24)?.setAction(ControlAction.Click, () => dcSkillsBackPress());
+	const done = window.getControl(25);
+	done?.setText(flow.svc.getString(11973));
+	done?.setState(ButtonState.DISABLED);
+	done?.setAction(ControlAction.Click, () => dcSkillsDonePress());
+	window.getControl(22)?.setText(flow.svc.getString(17248));
+	window.displayModal(ModalShadow.Gray);
+	flow.skillsSel?.redraw?.();
+}
+
+/** DCSkillsRedraw (DualClass.py:587–596). */
+function dcSkillsRedraw() {
+	const done = flow.skillsWindow?.getControl(25);
+	done?.setState(
+		flow.skillsSel && flow.skillsSel.pointsLeft <= 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED,
+	);
+}
+
+/** DCSkillsBackPress (DualClass.py:598–605): nullify the picks, back a step. */
+function dcSkillsBackPress() {
+	flow.skillsWindow?.close();
+	flow.skillsWindow = null;
+	flow.window?.displayModal(ModalShadow.Gray);
+	flow.skillsSel?.nullify?.();
+	dcMainBackPress();
+}
+
+/** DCSkillsDonePress (DualClass.py:607–612). */
+function dcSkillsDonePress() {
+	flow.skillsWindow?.close();
+	flow.skillsWindow = null;
+}
+
+/** DCMainBackPress (DualClass.py:257–278): revert to the previous step. */
+function dcMainBackPress() {
+	if (flow.step === 2) {
+		flow.window?.getControl(4)?.setState(ButtonState.DISABLED);
+		flow.window?.getControl(3)?.setState(ButtonState.UNPRESSED);
+		flow.step = 1;
+	} else if (flow.step === 3) {
+		flow.window?.getControl(4)?.setState(ButtonState.UNPRESSED);
+		// Un-learn the level-1 mage spells (:265–269) — RemoveKnownSpells is
+		// pending, so only the slot budget is reverted (logged, rule 12).
+		if (flow.newMageSpells) {
+			Log(
+				LogLevel.WARNING,
+				"DualClass",
+				"DCMainBackPress: RemoveKnownSpells is pending; wizard slots revert to 0",
+			);
+			pcWizardSlots(flow.pc);
+		}
+		flow.skillsSel?.nullify?.();
+		flow.newPriestMask = 0;
+		flow.newMageSpells = 0;
+		flow.step = 2;
+	}
+}
+
+function pcWizardSlots(pc) {
+	for (let i = 0; i < 9; i++) pc.spellbook?.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, i);
+}
+
+/** DCMainCancelPress (DualClass.py:247–255): back to step 1, then close. */
+function dcMainCancelPress() {
+	while (flow.step > 1) dcMainBackPress();
+	flow.window?.close();
+	flow = null;
+}
+
+/** DCMainDonePress (DualClass.py:135–245): save picks, switch class, close.
+ * The numeric class switch runs through the engine core (core/DualClass.js
+ * dualClass — MC flags, combo row, dual level layout, XP, THAC0/saves, item
+ * usability); the kit-ability CLAB swap is covered there by ApplyKit. */
+async function dcMainDonePress() {
+	const { pc, svc } = flow;
+	if (!flow.className) {
+		Log(LogLevel.WARNING, "DualClass", "DCMainDonePress: no class was selected");
+		return;
+	}
+	flow.profsSel?.save(pc); // LUProfsSelection.ProfsSave (dualclass back-bits law :438–444)
+	flow.skillsSel?.save?.(pc); // LUSkillsSelection.SkillsSave (:467)
+	if (flow.newPriestMask) {
+		learnPriestSpells(pc, 1, flow.newPriestMask, svc); // DualClass.py:525–528
+		pc.spellbook?.setMemorizableSpellsCount(1, IE_SPELL_TYPE_PRIEST, 0);
+	}
+	if (!flow.newMageSpells) pcWizardSlots(pc); // :530–534 — zero the old casting
+	const result = await svc.dualClass?.(pc, flow.className);
+	if (!result?.ok) {
+		Log(
+			LogLevel.WARNING,
+			"DualClass",
+			"DCMainDonePress: the class switch refused ({})",
+			result?.reason ?? "no dualClass seam",
+		);
+		return;
+	}
+	flow.window?.close();
+	flow = null;
+	svc.repaint?.();
+}

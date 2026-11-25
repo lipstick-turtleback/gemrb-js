@@ -518,6 +518,9 @@ export async function openHudCanvas(eng, chuName, services = {}) {
 		vars: eng.dictionary,
 		combatDetails: (pc, hand) => eng.combatDetails(pc, hand),
 		canDualClass: (pc) => eng.canDualClass(pc)?.can ?? false,
+		// DCMainDonePress numeric core (boot DualClass.js port): the GUI chain
+		// saves picks, then asks the engine to switch the class.
+		dualClass: (pc, className) => eng.dualClass(pc, className),
 		canLevelUp: (pc) => eng.canLevelUp(pc)?.can ?? false,
 		levelUp: (pc) => eng.levelUp(pc),
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
